@@ -39,7 +39,7 @@
 在 `frontend/` 以 `pnpm add yaml`（eemeli/yaml，沒有相依套件）新增唯一的解析器，只在 `label-config/config-document.ts` 使用：
 
 - **YAML**：`parseDocument(text, { schema: "core", uniqueKeys: true, maxAliasCount: 100, customTags: [], prettyErrors: true })`。有 `doc.errors` 時取第一筆的 `linePos[0]`（`{ line, col }`，從 1 起算）組「第 {行} 行第 {字} 字：{原因}」（Q8）；`doc.warnings` 也當錯誤（未知 tag 會落在這裡）。通過後 `doc.toJS({ maxAliasCount: 100 })` 交給 `validateTaskConfig`。
-- **序列化**：`stringify(value, { schema: "core" })`，核心 schema 會替 `"001"`、`"yes"` 這類會被讀成數字或布林的字串加引號（system-design §前端要遵守的技術約束 第 4 條）。
+- **序列化**：`stringify(value, { schema: "core" })`，核心 schema 會替 `"001"`、`"true"` 這類在 YAML 1.2 核心 schema 下會被讀成數字或布林的字串加引號；`yes`、`no` 在 YAML 1.2 不是布林，序列化時不加引號，讀回來仍是字串，來回照樣不失真（system-design §前端要遵守的技術約束 第 4 條）。
 - **JSON**：同一個 `parseDocument`，`schema: "json"`，其餘選項相同，錯誤位置同上；通過後**再以 `JSON.parse` 確認是 JSON**，`JSON.parse` 失敗而 `yaml` 沒報錯時（例如沒加引號的鍵、尾逗號），位置取 `yaml` 文件裡第一個不符 JSON 的節點的 `range[0]` 換算行與字。序列化用 `JSON.stringify(value, null, 2)`。
 - 重複的鍵、alias 炸開、自訂 tag 都在解析時判錯，不進檢查。
 
@@ -85,7 +85,7 @@
 
 ### D6. 帶入的形狀辨識與資料集鍵名（Q16；system-design §交給 design 第 6 列）
 
-Worker 的 `prefill-scan.ts` 逐欄、逐筆判斷形狀，一欄所有非缺值的紀錄形狀一致才算那種形狀，不一致是 `mixed`（多標籤那兩種回資料錯誤，其餘視同對不上）：
+Worker 的 `prefill-scan.ts` 逐欄、逐筆判斷形狀，一欄所有非缺值的紀錄形狀一致才算那種形狀，不一致是 `mixed`（多標籤那兩種回資料錯誤，其餘視同對不上）。一欄所有紀錄都是缺值（沒有這個鍵、`null`）時是 `empty`：它不是 `unknown`，跨檔合併時 `empty` 讓位給另一個檔案辨識出的形狀（同一欄在第一個檔案全是缺值、第二個檔案是 `label` 時，合併結果是 `label`），而 兩個檔案的形狀不同（含一邊是 `unknown`）時合併為 `mixed`：兩邊都是多標籤的清單形狀才回資料錯誤 `mixed_shapes`，其餘 `mixed` 視同對不上、不帶入（`merge-prefill.ts`）。合併後仍是 `empty` 的欄位不對應任何輸出類型、不帶入、不報錯：
 
 | 形狀          | 一筆的值                                                                                                                                                                                    | 反例（判成 `unknown`，對不上、不帶入、不報錯）             |
 | :------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------- |

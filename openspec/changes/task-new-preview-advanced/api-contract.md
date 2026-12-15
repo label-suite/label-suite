@@ -85,25 +85,26 @@ JSON 欄位用 camelCase（`ResponseModel`）；`template` 與整份設定裡的
 
 #### `TaskPrefillDeclaration`（新增）
 
-| 欄位     | 型別             | nullable | 說明                                                                                                                                                                                                                        |
-| :------- | :--------------- | :------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shapes` | `PrefillShape[]` | 否       | 這一種接受的資料形狀，至少一個、不重複。多種輸出類型可以宣告同一種形狀（序列標註與實體辨識都是 `spans`）；一欄只在恰好對到一種已選類型時帶入，對不上或對到多種都不帶入，兩欄對到同一種時都不帶入（Q11，前端 `planPrefill`） |
-| `seeds`  | string           | 是       | 帶入時要由資料種出的設定欄位 key（`fields[].key` 之一）；`null` 代表只初始化預覽、不改設定                                                                                                                                  |
+| 欄位             | 型別             | nullable | 說明                                                                                                                                                                                                                                                                 |
+| :--------------- | :--------------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shapes`         | `PrefillShape[]` | 否       | 這一種接受的資料形狀，至少一個、不重複。多種輸出類型可以宣告同一種形狀（序列標註與實體辨識都是 `spans`）；一欄只在恰好對到一種已選類型時帶入，對不上或對到多種都不帶入，兩欄對到同一種時都不帶入（Q11，前端 `planPrefill`）                                          |
+| `seeds`          | string           | 是       | 帶入時要由資料種出的設定欄位 key（`fields[].key` 之一）；`null` 代表只初始化預覽、不改設定                                                                                                                                                                           |
+| `selectionLimit` | string           | 是       | **S157 的上限**：這種輸出類型自己一個 `kind` 為 `number` 的欄位 key，帶入的預標記選了比它的值還多的節點時，指出第一列並擋下；`null` 代表沒有這個檢查。只有 `shapes` 含 `label_list` 或 `label_paths` 時才可能有值，服務啟動時檢查。現值只有多標籤是 `max_selections` |
 
 `PrefillShape` 是封閉集合（OpenAPI `enum`）：`label`、`label_list`、`label_paths`、`spans`、`triples`、`number`、`number_map`、`text`。每一種形狀的資料長相與可以種的欄位種類見 `system-design.md` §帶入的種法；資料集裡的確切鍵名照 Q16，由 design 列表。前端對它做窮舉的 `switch`，後端多一個值而前端沒有對應時型別檢查就失敗。
 
 現值（實作時寫進 `output_settings.json`）：
 
-| 輸出類型                  | `shapes`                        | `seeds`          |
-| :------------------------ | :------------------------------ | :--------------- |
-| `sequence_tagging`        | `["spans"]`                     | `null`           |
-| `entity_recognition`      | `["spans"]`                     | `null`           |
-| `relation_identification` | `["triples"]`                   | `relation_types` |
-| `single_label`            | `["label"]`                     | `label_options`  |
-| `multi_label`             | `["label_list", "label_paths"]` | `label_options`  |
-| `single_dimension`        | `["number"]`                    | `null`           |
-| `multi_dimension`         | `["number_map"]`                | `dimensions`     |
-| `free_text`               | `["text"]`                      | `null`           |
+| 輸出類型                  | `shapes`                        | `seeds`          | `selectionLimit` |
+| :------------------------ | :------------------------------ | :--------------- | :--------------- |
+| `sequence_tagging`        | `["spans"]`                     | `null`           | `null`           |
+| `entity_recognition`      | `["spans"]`                     | `null`           | `null`           |
+| `relation_identification` | `["triples"]`                   | `relation_types` | `null`           |
+| `single_label`            | `["label"]`                     | `label_options`  | `null`           |
+| `multi_label`             | `["label_list", "label_paths"]` | `label_options`  | `max_selections` |
+| `single_dimension`        | `["number"]`                    | `null`           | `null`           |
+| `multi_dimension`         | `["number_map"]`                | `dimensions`     | `null`           |
+| `free_text`               | `["text"]`                      | `null`           | `null`           |
 
 #### `TaskEntitySource`（新增）
 
@@ -187,7 +188,11 @@ JSON 欄位用 camelCase（`ResponseModel`）；`template` 與整份設定裡的
                 "max_selections": 0,
                 "allow_bypass": true
               },
-              "prefill": { "shapes": ["label_list", "label_paths"], "seeds": "label_options" },
+              "prefill": {
+                "shapes": ["label_list", "label_paths"],
+                "seeds": "label_options",
+                "selectionLimit": "max_selections"
+              },
               "entitySource": null
             }
           }
@@ -204,7 +209,11 @@ JSON 欄位用 camelCase（`ResponseModel`）；`template` 與整份設定裡的
             "settings": {
               "preview": "relation_triples",
               "template": null,
-              "prefill": { "shapes": ["triples"], "seeds": "relation_types" },
+              "prefill": {
+                "shapes": ["triples"],
+                "seeds": "relation_types",
+                "selectionLimit": null
+              },
               "entitySource": {
                 "key": "source_output",
                 "outputType": "entity_recognition"
@@ -331,19 +340,19 @@ JSON 欄位用 camelCase（`ResponseModel`）；`template` 與整份設定裡的
 | `outputColumns` | string[]                                                              | 用途是輸出的欄位名稱；**只有這些欄位的值會被讀進彙總**                                                      |
 | `limits`        | `{ maxDepth, maxNodes, maxTextLength, distinctValuesMax, errorsMax }` | 取自 `LabelTreeField`、`TaskCreationLimits.prefillDistinctValuesMax` 與前端常數 `PREFILL_ERRORS_MAX`（100） |
 
-**回應** `PrefillFileSummary`（全部有上限，照 `summary-budget.ts` 的預算檢查，超出就判為資料錯誤）：
+**回應** `PrefillFileSummary`（全部有上限；頁面照 `summary-budget.ts` 的做法檢查，超出就拒收，整次帶入當成「讀不出」：改用預設設定、不擋前進（Q25），**不是**資料錯誤，因為拿不到列號）：
 
-| 欄位          | 型別                               | 說明                                                                                                                                                                                                    |
-| :------------ | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `recordCount` | integer                            | 這個檔案在資料列來源下的筆數，給跨檔連續編號                                                                                                                                                            |
-| `columns`     | `[string, PrefillColumnSummary][]` | 每一個輸出欄位一份                                                                                                                                                                                      |
-| `firstRecord` | `PrefillFirstRecord \| null`       | 只有含預覽那一筆的檔案有：#760 D4 的「第一筆」，也就是檔案清單裡第一個取得出紀錄的檔案、在目前資料列來源下的第一筆。內容是每個輸出欄位的完整預標記，**不含任何輸入欄位的內容或長度**，Worker 不檢查位置 |
+| 欄位          | 型別                               | 說明                                                                                                                                                                                                                                                                                                                                                              |
+| :------------ | :--------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recordCount` | integer                            | 這個檔案在資料列來源下的筆數，給跨檔連續編號                                                                                                                                                                                                                                                                                                                      |
+| `columns`     | `[string, PrefillColumnSummary][]` | 每一個輸出欄位一份                                                                                                                                                                                                                                                                                                                                                |
+| `firstRecord` | `PrefillFirstRecord \| null`       | **每個檔案**都回：這個檔案在目前資料列來源下的第一筆，每個輸出欄位的完整預標記（字串最多 `PREFILL_TEXT_MAX`，10,000 字；作答框依 `max_length` 截斷在畫面做）；沒有紀錄時是 `null`。請求沒有「你是第一個檔案」的旗標，頁面以 `firstPrefillRecord` 依檔案順序取第一個不是 `null` 的，就是 #760 D4 的「第一筆」。**不含任何輸入欄位的內容或長度**，Worker 不檢查位置 |
 
-`PrefillColumnSummary`：`shape`（`PrefillShape`、`"mixed"` 或 `"unknown"`）；依形狀的彙總（不重複值、合併的樹、每個鍵的最小值最大值與有沒有小數、不重複的語意類型，各依出現順序）；`selectionCounts`（integer[]，第 c 個是「選了至少 c 個的第一列」，長度不超過 `maxNodes`，給 S157 不重讀就能指出列）；`errors`（`{ row, code }[]`，`row` 從 1 起算，最多 `errorsMax` 筆；路徑段不是字串也是資料錯誤）與 `errorCount`。
+`PrefillColumnSummary`：`shape`（`PrefillShape`、`"mixed"`、`"unknown"` 或 `"empty"`；`empty` 是這個檔案在這一欄完全沒有值，`unknown` 是有值但認不出，跨檔合併時 `empty` 不蓋掉別的檔案認得出的形狀）；依形狀的彙總（不重複值、合併的樹、每個鍵的最小值最大值與有沒有小數（最多 1,000 個鍵）、不重複的語意類型，各依出現順序）；`selectionCounts`（integer[]，第 c 個是「選了至少 c 個的第一列」，長度不超過 `maxNodes`，給 S157 不重讀就能指出列）；`errors`（`{ row, code }[]`，`row` 從 1 起算，最多 `errorsMax` 筆）與 `errorCount`。`code` 是 `mixed_shapes`、`non_string_segment`、`other_parent`、`not_from_root`、`too_many_values` 五個之一，觸發條件與原因文字見 `system-design.md` §資料錯誤的代碼。`not_from_root` 同時涵蓋「路徑沒有從根開始」與「對不上任何一條完整路徑」（S159，維護者 2026-12-15 裁定）；停在分支節點的路徑不算錯誤。
 
 位置檢查（S162、Q12）在頁面以 `checkPrefillPositions` 做：原文長度 L 取 #760 `FirstRecordView` 裡第一個輸入欄位那一格，項目對也只看第一個輸入欄位（維護者 2026-12-15 裁定，規格缺口記在 #1079）。依那一格的種類（照 design D7）：`text` → L 是 `length`（完整長度；畫面上單一項目截在 500 字、項目對每塊截在 300 字）；`empty` → L 是 0；`raw`（含對話串與未確認的物件）、`omitted`，或整個檢視是 `null` → 只略過 `end > L`。`start`、`end` 不是整數、`start < 0` 或 `start >= end` 不論哪一種都一律拒絕。被拒的放進 `rejected`，其餘照常。
 
-頁面以 `mergePrefillSummaries` 依檔案順序合併（列號加上前面檔案的 `recordCount`），再以 `planPrefill` 依 `TaskPrefillDeclaration` 對到輸出類型並種出設定，最後經 `validateTaskConfig`。合併後列號跨檔連續（Q7）；資料錯誤併進第二步的問題清單、排在設定問題之後，「下一步」因此不能點（Q1）；讀不出檔案或被取消不擋前進（Q25）。換資料集、資料列來源或欄位用途時清掉「已帶過」的依據，再進第二步重新帶入並覆蓋上次帶入的值（Q4）。結果只在新增任務的記憶體 store。
+頁面以 `mergePrefillSummaries` 依檔案順序合併（列號加上前面檔案的 `recordCount`；沒有資料錯誤時與一次讀完相同，有錯誤時第一筆錯誤的列號與代碼相同，畫面只顯示第一筆），再以 `planPrefill` 依 `TaskPrefillDeclaration` 對到輸出類型並種出設定，最後經 `validateTaskConfig`。合併後列號跨檔連續（Q7）；資料錯誤併進第二步的問題清單、排在設定問題之後，「下一步」因此不能點（Q1）；讀不出檔案或被取消不擋前進（Q25）。換資料集、資料列來源或欄位用途時清掉「已帶過」的依據，再進第二步重新帶入並覆蓋上次帶入的值（Q4）。結果只在新增任務的記憶體 store。
 
 ## 預期的 openapi.json 與前端型別異動
 
@@ -393,6 +402,7 @@ JSON 欄位用 camelCase（`ResponseModel`）；`template` 與整份設定裡的
 | Q6            | `TaskOutputSettings.template` 是單一物件或 `null`，沒有範本清單，不保留組合範本                                                |
 | Q7、Q8        | 資料錯誤的列號跨檔連續；設定內容錯誤的位置由 `ConfigProblem.path` 組成                                                         |
 | Q11           | `TaskPrefillDeclaration.shapes` 只宣告接受的形狀；對應規則在前端                                                               |
+| Q1（S157）    | `TaskPrefillDeclaration.selectionLimit` 宣告上限讀哪個欄位，不靠欄位順序推測（Hard Rule 5）                                    |
 | Q12           | `PrefillFileSummary.firstRecord` 是唯一做位置檢查的地方                                                                        |
 | Q14           | 整份設定的形狀與 `selection_mismatch`                                                                                          |
 | Q15、Q17、Q18 | `TaskCreationLimits` 多 `configFileMaxBytes`、`itemNameMaxLength`、`prefillDistinctValuesMax`；`item_names_invalid` 含字數上限 |

@@ -50,13 +50,14 @@
 1. **觸發**：進第二步時，若第一步有用途是輸出的欄位、而且「帶入的依據」（檔案 id 的清單、資料列來源、輸出欄位與輸入欄位的清單）還沒有帶過，就為**每一個檔案**排一個 `prefill` 工作，依檔案順序跑在既有的佇列裡（一次一個）。「已帶過」記在 store 的 `prefill.basis`。換資料集、資料列來源或欄位用途時清掉 `basis`，下一次進第二步就對新資料重新帶入，覆蓋上次帶入的值；「只做一次」指同一份資料只帶一次（Q4）。
 2. **Worker 讀什麼**：請求帶目前的資料列來源與**輸出欄位的名稱清單**。Worker 從 `File` 重新讀，逐筆只取輸出欄位的值；輸入欄位不讀（位置檢查用 #760 第一筆檢視的 `length`，見第 3 條）。用途是背景、不使用的欄位**不讀進任何彙總**（Hard Rule 6；負向測試見「前端要遵守的技術約束」第 6 條）。
 3. **Worker 回什麼**：每一個輸出欄位一份 `PrefillColumnSummary`，全部有上限：
-   - `shape`：辨識出的形狀（`PrefillShape` 之一），或 `mixed`、`unknown`；
-   - 依形狀的彙總：`label` 的不重複值（出現順序；超過 `prefillDistinctValuesMax`（500）就停，記一筆資料錯誤，列號是第 501 個值第一次出現的那一列，Q18）、`label_list` 與 `label_paths` 合併出的樹（出現順序、合併共同前綴；走訪時套 `maxDepth`、`maxNodes`、`maxTextLength`，超過即停並記錯誤）、`number_map` 每個鍵的最小值、最大值與有沒有小數（鍵的順序取第一筆）、`triples` 的不重複語意類型（出現順序）；
+   - `shape`：辨識出的形狀（`PrefillShape` 之一），或 `mixed`（混用）、`unknown`（有值但認不出）、`empty`（這個檔案在這一欄完全沒有值）。`empty` 與 `unknown` 分開，跨檔合併時「沒有值」不會蓋掉另一個檔案認得出的形狀，「認不出」才會；
+   - 依形狀的彙總：`label` 的不重複值（出現順序；超過 `prefillDistinctValuesMax`（500）就停，記一筆資料錯誤，列號是第 501 個值第一次出現的那一列，Q18）、`label_list` 與 `label_paths` 合併出的樹（出現順序、合併共同前綴；走訪時套 `maxDepth`、`maxNodes`、`maxTextLength`，超過即停並記錯誤）、`number_map` 每個鍵的最小值、最大值與有沒有小數（鍵的順序取第一筆，最多 `PREFILL_KEYS_MAX`（1,000）個鍵）、`triples` 的不重複語意類型（出現順序）；
    - `selectionCounts`：每一列選了幾個節點時，「選了至少 c 個的第一列」的陣列（長度不超過 `maxNodes`），讓 S157 在建立者改「最多可選數量」之後**不必重讀檔案**就能指出是哪一列；
-   - `errors`：資料錯誤，每一筆是 `{ row, column, code }`，`row` 是這個檔案在資料列來源下的第幾筆（從 1 起算，合併後跨檔連續，Q7），路徑段不是字串（含數字）判資料錯誤，每個檔案最多留前 `PREFILL_ERRORS_MAX` 筆，另回總數；
-   - `firstRecord`：只對預覽用的那一筆，也就是 #760 D4 的「第一筆」——檔案清單裡第一個取得出紀錄的檔案、在目前資料列來源下的第一筆——回每一個輸出欄位的**完整預標記**（span 與三元組的位置、標籤、文字；作答框的文字依 `max_length` 截斷），不在 Worker 裡檢查位置。
+   - `errors`：資料錯誤，每一筆是 `{ row, column, code }`，`row` 是這個檔案在資料列來源下的第幾筆（從 1 起算，合併後跨檔連續，Q7），路徑段不是字串（含數字）判資料錯誤，每個檔案最多留前 `PREFILL_ERRORS_MAX` 筆，另回總數；代碼見下方「資料錯誤的代碼」；
+   - `firstRecord`：**每個檔案**都回自己在目前資料列來源下的第一筆（沒有紀錄時是 `null`），內容是每一個輸出欄位的**完整預標記**（span 與三元組的位置、標籤、文字）；字串最多 `PREFILL_TEXT_MAX`（10,000）字，作答框依 `max_length` 截斷是在畫面做，不在 Worker。請求裡沒有「你是第一個檔案」的旗標，所以由頁面以 `firstPrefillRecord(files)` 依檔案順序取第一個不是 `null` 的，那就是 #760 D4 的「第一筆」（檔案清單裡第一個取得出紀錄的檔案）。Worker 不檢查位置。
    - 位置檢查在主執行緒以純函式 `checkPrefillPositions(firstRecord, firstRecordView)` 做：原文長度 L 取 #760 `FirstRecordView` 裡**第一個輸入欄位**那一格（項目對時也只看第一個輸入欄位，維護者 2026-12-15 裁定，規格缺口記在 #1079），依那一格的種類（照 design D7）：`text` → L 是它的 `length`；`empty` → L 是 0；`raw`（不論有沒有 `turns`，含對話串與未確認的物件）、`omitted`，或整個 `firstRecord` 檢視是 `null` → 沒有 L，**只略過 `end > L` 這一條**。不論哪一種，`start`、`end` 不是整數、`start < 0` 或 `start >= end` 都一律拒絕。被拒的 span 或三元組放進 `rejected`，其餘照常。位置檢查只做這一筆，其餘紀錄不檢查位置（S162、Q12）。
-4. **合併**：主執行緒以純函式 `mergePrefillSummaries(files)` 依檔案順序合併：列號加上前面檔案在同一個資料列來源下的筆數（彙總裡已有），所以跨檔連續編號；樹、不重複值與語意類型依檔案順序接續出現順序。合併的結果與一次讀完所有紀錄相同。
+4. **合併**：主執行緒以純函式 `mergePrefillSummaries(files)` 依檔案順序合併：列號加上前面檔案在同一個資料列來源下的筆數（彙總裡已有），所以跨檔連續編號；樹、不重複值與語意類型依檔案順序接續出現順序。沒有資料錯誤時，合併結果與一次讀完所有紀錄**相同**；有資料錯誤時，**第一筆錯誤的列號與代碼相同**，之後各檔的錯誤可能不同（每個檔案各自在自己的上限停下），畫面只顯示第一筆，所以不影響使用者看到的內容。
+   - **彙總超過預算**：頁面照 `summary-budget.ts` 的做法檢查每份彙總，超出就拒收，整次帶入當成「讀不出」（Q25：改用預設設定、不擋前進），**不是**資料錯誤，因為拿不到列號。樹的節點與層數、不重複值、`number_map` 的鍵數與錯誤筆數都有上限，正常資料碰不到。
 5. **對應與種出**：純函式 `planPrefill(columns, chosen)` 依每一種已選輸出類型宣告的 `prefill.shapes` 把欄位對到類型：一欄只在形狀**恰好對到一種**已選類型時帶入；對不上或對到多種就不帶入那一欄，也不顯示錯誤；兩欄對到同一種類型時兩欄都不帶入（Q11）。再依「形狀 × 欄位種類」把彙總種進 `prefill.seeds` 指的那個欄位，最後**以 `validate_task_config` 檢查種出來的整份設定**；有任何問題就整份不套用、保留原來的設定。資料錯誤（S157–S159）併進第二步的問題清單，排在設定問題之後，「下一步」因此不能點、原因顯示在設定面板最下方（Q1）；文字是「第 {列} 列「{欄名}」：{原因}」（Q7）。讀不出檔案或被取消不算資料錯誤，不擋前進（Q25）（§階層標籤 第 12 條、S112、S158、S159）。
 6. **生命週期**：彙總與帶入結果放在新增任務的記憶體 store，和第一步的彙總一樣不寫 `sessionStorage`、`localStorage` 或 IndexedDB，`clearTaskNewDraft()` 時一併清除並終止還在跑的 Worker；換資料集、換資料列來源或改欄位用途時取消還在跑的帶入工作（沿用 `cancelJob`），舊的結果不會晚到。
 
@@ -153,6 +154,7 @@ classDiagram
     <<config output_settings_parts.py 新增>>
     +shapes tuple~PrefillShape~
     +seeds str | None
+    +selection_limit str | None
   }
   class EntitySourceEntry {
     <<config output_settings_parts.py 新增>>
@@ -210,6 +212,7 @@ classDiagram
     <<schema 新增>>
     +shapes list~PrefillShape~
     +seeds str | None
+    +selection_limit str | None
   }
   class TaskEntitySource {
     <<schema 新增>>
@@ -259,18 +262,41 @@ classDiagram
 
 種法只依形狀與被種欄位的種類，不依輸出類型。載入時擋下不在下表的組合。
 
-| 形狀          | 資料長相（鍵名照 Q16，由 design 列表） | 可以種的欄位種類 | 種法                                                                     | 預覽的初始化（只用第一筆）     |
-| :------------ | :------------------------------------- | :--------------- | :----------------------------------------------------------------------- | :----------------------------- |
-| `label`       | 字串                                   | `label_list`     | 所有紀錄出現過的值依出現順序去重，顏色依調色盤順序                       | 預選對應的那一個               |
-| `label_list`  | 字串的清單                             | `label_tree`     | 一層的樹，識別碼取值本身                                                 | 選取第一筆的那些節點           |
-| `label_paths` | 字串路徑的清單                         | `label_tree`     | 依所有紀錄第一次出現的順序合併共同前綴；資料錯誤見 §從資料集帶入 第 4 條 | 選取第一筆的路徑終點           |
-| `spans`       | 位置、標籤                             | —                | 不種設定                                                                 | 依位置落位，超出原文的拒那一筆 |
-| `triples`     | 兩端的位置與文字、關係、選填的語意類型 | `tag_list`       | 出現過的語意類型依出現順序去重；認不出就維持空的                         | 帶入三元組，超出原文的拒那一筆 |
-| `number`      | 數字                                   | —                | 不種設定                                                                 | 滑桿設到那個值                 |
-| `number_map`  | 物件、值都是數字                       | `dimension_list` | 鍵取第一筆的順序；每個鍵的範圍依所有紀錄的最小、最大值與有沒有小數推斷   | 每條滑桿設到第一筆的值         |
-| `text`        | 字串                                   | —                | 不種設定                                                                 | 作答框預填                     |
+| 形狀          | 資料長相（鍵名照 Q16，由 design 列表） | 可以種的欄位種類 | 種法                                                                                                 | 預覽的初始化（只用第一筆）     |
+| :------------ | :------------------------------------- | :--------------- | :--------------------------------------------------------------------------------------------------- | :----------------------------- |
+| `label`       | 字串                                   | `label_list`     | 所有紀錄出現過的值依出現順序去重，顏色依調色盤順序                                                   | 預選對應的那一個               |
+| `label_list`  | 字串的清單                             | `label_tree`     | 一層的樹，識別碼取值本身                                                                             | 選取第一筆的那些節點           |
+| `label_paths` | 字串路徑的清單                         | `label_tree`     | 依所有紀錄第一次出現的順序合併共同前綴；資料錯誤見 §從資料集帶入 第 4 條                             | 選取第一筆的路徑終點           |
+| `spans`       | 位置、標籤                             | —                | 不種設定                                                                                             | 依位置落位，超出原文的拒那一筆 |
+| `triples`     | 兩端的位置與文字、關係、選填的語意類型 | `tag_list`       | 出現過的語意類型依出現順序去重；認不出就維持空的                                                     | 帶入三元組，超出原文的拒那一筆 |
+| `number`      | 數字                                   | —                | 不種設定                                                                                             | 滑桿設到那個值                 |
+| `number_map`  | 物件、值都是數字                       | `dimension_list` | 鍵取第一筆的順序；每個鍵的範圍依所有紀錄的最小、最大值與有沒有小數推斷，規則見下方「維度範圍的推斷」 | 每條滑桿設到第一筆的值         |
+| `text`        | 字串                                   | —                | 不種設定                                                                                             | 作答框預填                     |
 
-每一種輸出類型的宣告（值在實作時寫進 `output_settings.json`）：序列標註與實體辨識 `spans`、關係識別 `triples`（種 `relation_types`）、單一標籤 `label`（種 `label_options`）、多標籤 `label_list` 與 `label_paths`（種 `label_options`）、單維度 `number`、多維度 `number_map`（種 `dimensions`）、自由文字 `text`。
+### 維度範圍的推斷（S133）
+
+§從資料集帶入 第 5 條只給方向（0 到 1 用小數間距、有負值對稱擴展、值很大就放大上限），實作定的規則如下（主 session 依授權採用，與規格方向一致）。設某一個鍵所有紀錄的值：
+
+1. 全部在 0 到 1 之間 → 範圍 0 到 1，間距 0.01
+2. 有任何負值 → 對稱範圍 ±M，M = max(ceil(1.5 × 最大絕對值), 5)
+3. 其他 → 下限：最小值小於 1 時是 0，否則是 1；上限：最大值大於 5 時是 ceil(1.5 × 最大值)，否則是 5
+4. 第 2、3 條的間距：有任何小數就是 0.1，否則 1
+
+### 資料錯誤的代碼
+
+Worker 回的 `errors[].code`，前端自己的封閉集合（不經 API）。訊息照 Q7 組成「第 {列} 列「{欄名}」：{原因}」。
+
+| 代碼                 | 觸發條件                                                                                                                                                                                                                                                              | 原因文字（ui-design §文案「資料錯誤的原因」）                                                   |
+| :------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------- |
+| `mixed_shapes`       | 同一欄混用兩種形狀（例如扁平與階層）                                                                                                                                                                                                                                  | 混用扁平與階層標籤格式／mixes flat and hierarchical label formats                               |
+| `non_string_segment` | 路徑裡有不是字串的段（含數字，Ready gate 落差 4）                                                                                                                                                                                                                     | 路徑裡有不是字串的段／has a path segment that is not a string                                   |
+| `other_parent`       | 同一個識別碼出現在不同上層之下                                                                                                                                                                                                                                        | 同一個識別碼出現在不同上層之下／has the same ID under different parents                         |
+| `not_from_root`      | 路徑只是某一條完整路徑的後段，沒有從根開始（例：別列有 `[emotion, joy]`，這一列是 `[joy]`）；S158 的「沒有從根開始」與 S159 的「對不上任何一條完整路徑」都是這一條（維護者 2026-12-15 裁定）。停在分支節點的路徑是選了那個分支，**不算錯誤**（§階層標籤 第 4、15 條） | 路徑沒有從根開始，對不上任何一條完整路徑／path doesn't start at a root and matches no full path |
+| `too_many_values`    | 單一標籤的不重複值超過 `prefillDistinctValuesMax`（500）；列號是第 501 個值第一次出現的那一列                                                                                                                                                                         | 不重複的值超過 500 個／has more than 500 distinct values                                        |
+
+S157 的「超過最多可選數量」不是 Worker 的代碼：頁面以 `selectionCounts` 與 `prefill.selectionLimit` 指的欄位值算出，文字是 ui-design §文案「超過最多可選數量」那一列。
+
+每一種輸出類型的宣告（值在實作時寫進 `output_settings.json`）：序列標註與實體辨識 `spans`、關係識別 `triples`（種 `relation_types`）、單一標籤 `label`（種 `label_options`）、多標籤 `label_list` 與 `label_paths`（種 `label_options`，`selectionLimit` 是 `max_selections`）、單維度 `number`、多維度 `number_map`（種 `dimensions`）、自由文字 `text`。
 
 ### `validate_output_settings` 對 `label_tree` 的規則
 
@@ -337,7 +363,7 @@ classDiagram
 
 1. `label_tree` 欄位帶 `maxDepth`、`maxNodes`、`maxTextLength`，都是正整數；預設值與範本都通過這三個上限
 2. `template` 沒有或是物件；範本片段**在每一種語言下**通過 `validate_output_settings`，沒有任何問題
-3. `prefill` 沒有或是物件：`shapes` 非空、值都在 `PrefillShape`、不重複；`seeds` 沒有，或是這種輸出類型自己的欄位 key，而且每一個形狀與那個欄位的種類都在「帶入的種法」表裡
+3. `prefill` 沒有或是物件：`shapes` 非空、值都在 `PrefillShape`、不重複；`seeds` 沒有，或是這種輸出類型自己的欄位 key，而且每一個形狀與那個欄位的種類都在「帶入的種法」表裡；`selectionLimit` 沒有或是 `null`，或是這種輸出類型自己一個 `kind` 為 `number` 的欄位 key，而且只有 `shapes` 含 `label_list` 或 `label_paths` 時才能有值
 4. `entitySource` 沒有或是物件：`outputType` 在名單裡而且不是自己、那一種也宣告了 `spans` 形狀；`key` 不與自己的欄位、共通欄位、`rejectedKeys`、`retiredKeys` 撞名；宣告 `entitySource` 的那一種自己的 `prefill.shapes` 要有 `triples`（單獨使用時的既有實體取自它，Q2）
 5. 同一種形狀被多種輸出類型宣告**不算錯**（序列標註與實體辨識都是 `spans`）；多個相符時怎麼對應是前端 `planPrefill` 的規則（Q11）
 
@@ -468,7 +494,7 @@ sequenceDiagram
 
   Page->>Store: 建立者改了多標籤的 max_selections（或帶入剛完成）
   Store->>Cond: stepTwoConditions(draft)
-  Cond->>Cond: k = max_selections；k 為 0 或比可選節點總數大時視同不限
+  Cond->>Cond: k = prefill.selectionLimit 指的欄位值（多標籤是 max_selections）；k 為 0 或比可選節點總數大時視同不限
   alt 不限，或 selectionCounts 的最大值不超過 k
     Cond-->>Store: 沒有資料問題
   else 超過
@@ -576,7 +602,7 @@ stateDiagram-v2
 
 給 ui-design、design 與前端實作；畫面、版面與文案以 ui-design 為準。#760 的七條照舊，以下是本單多的。
 
-1. **依宣告，不依 key**：範本按鈕依 `template`（`null` 時用預設設定）；帶入依 `prefill.shapes` 與 `prefill.seeds`；整合模式依 `entitySource`；項目對名稱卡依輸入類型的 `itemNameFallbacks` 是不是 `null`；階層樹的上限讀 `maxDepth`、`maxNodes`、`maxTextLength`。程式裡不出現 `outputType === "relation_identification"` 或 `inputType === "item_pair"` 這類分支。整合預覽元件以「宣告了 `entitySource` 的類型的 `preview`」加「來源類型的 `preview`」組出，不以輸出類型的 key 登錄。
+1. **依宣告，不依 key**：範本按鈕依 `template`（`null` 時用預設設定）；帶入依 `prefill.shapes`、`prefill.seeds` 與 `prefill.selectionLimit`（S157 的上限讀哪個欄位，不找「第一個 `number` 欄位」）；整合模式依 `entitySource`；項目對名稱卡依輸入類型的 `itemNameFallbacks` 是不是 `null`；階層樹的上限讀 `maxDepth`、`maxNodes`、`maxTextLength`。程式裡不出現 `outputType === "relation_identification"` 或 `inputType === "item_pair"` 這類分支。整合預覽元件以「宣告了 `entitySource` 的類型的 `preview`」加「來源類型的 `preview`」組出，不以輸出類型的 key 登錄。
 2. **一套檢查、不先正規化**：三個入口與離開條件都呼叫 `validateTaskConfig`；它與後端以共用案例清單對齊。入口拿到的原始內容先檢查，通過才寫回；任何入口都不在檢查前改寫內容。
 3. **整份寫回、不寫一半**：檢查不通過時 store 一個欄位都不改（§階層標籤 第 12 條「不會只建出一半的樹」）。
 4. **識別碼穩定**：改節點名稱不改 `id`；新增節點的 `id` 由前端產生、在樹裡唯一；兩種格式的序列化保留節點順序、`id`、名稱、葉節點顏色與 `max_selections`，以 `fromConfigDocument(parse(serialize(x)))` 等於 `x` 的性質測試鎖住 S171（YAML 一律以核心 schema 序列化，`"001"`、`"yes"` 這類值加引號）。
@@ -645,19 +671,21 @@ system-analysis 的待決 1–13 與 M1–M4 都已由 clarification 決議；�
 
 原本列為技術待決的各列，已決議或屬於技術選擇的，改成下表。
 
-| #   | 題目                                        | 決定                                                                                                                                                                                                  | 依據                                |
-| :-- | :------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------- |
-| 1   | `validate_task_config` 在本單沒有端點呼叫它 | 本單實作並以案例清單測試；#762 在建立端點呼叫它                                                                                                                                                       | clarification「交給後續產出」design |
-| 2   | 共用案例清單的擴充                          | `output_settings_cases.json` 加階層樹與 `source_output` 的案例；整份設定另開 `task_config_cases.json`（每一條 `ConfigProblemCode` 一正一反，加上包住的片段問題與路徑），前端以 Vitest `each` 讀同一份 | 技術選擇                            |
-| 3   | 整份設定的形狀與內容區能不能改第一步        | 形狀 `{ input_type, item_names?, outputs: [{ type, config }] }`；`input_type` 與輸出類型集合是第一步的鏡像，改了就以 `selection_mismatch` 擋下                                                        | Q14                                 |
-| 5   | 上傳設定檔的副檔名與上限                    | `.yaml`、`.yml`、`.json`；1 MB（`configFileMaxBytes`），超過不讀並提示                                                                                                                                | Q15                                 |
-| 7   | 合法但落在預覽截斷之外的預標記              | 畫面上單一項目截在 500 字、項目對每塊截在 300 字，位置仍以完整長度 `length` 檢查；合法但落在截斷之外的保留在設定與預覽狀態裡、不算拒絕，要不要另外說明由 ui-design 定                                 | 技術選擇                            |
-| 8   | 項目對名稱的字數上限                        | 100 字（`itemNameMaxLength`），超過以 `item_names_invalid` 擋下                                                                                                                                       | Q17                                 |
-| 9   | 單一標籤帶入的不重複值上限                  | 500（`prefillDistinctValuesMax`），超過判資料錯誤、不帶入，指出第 501 個值出現的列                                                                                                                    | Q18                                 |
-| 10  | 帶入要重讀整份資料集                        | 沿用一次一個 Worker 的佇列與進度；讀取中「下一步」不能點；讀不出或取消不影響手動設定、不擋前進                                                                                                        | Q25；技術選擇                       |
-| 11  | span 位置的單位                             | 沿用 #760 預覽的 JavaScript 字串索引，Worker 的完整長度也以同一種單位算；#762 的後端重驗照同一種單位                                                                                                  | 技術選擇；#762                      |
-| 13  | 帶入的錯誤清單與彙總的大小                  | 每個檔案的錯誤最多 `PREFILL_ERRORS_MAX`（100）筆並回總數；樹在 `maxNodes` 加一時停止；不重複值在 500 加一時停止；彙總照 `summary-budget.ts` 檢查，超出就整份判為資料錯誤                              | 技術選擇；Q18                       |
-| 14  | 階層樹的檢查與 #762 的請求解析              | 規則以迴圈走訪、數到上限就停；#762 的請求 body 以 `dict` 接設定、交給 `validate_task_config`，不以遞迴的 Pydantic 類別解析                                                                            | 技術選擇；#762                      |
+| #   | 題目                                        | 決定                                                                                                                                                                                                                                                                             | 依據                                         |
+| :-- | :------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------- |
+| 1   | `validate_task_config` 在本單沒有端點呼叫它 | 本單實作並以案例清單測試；#762 在建立端點呼叫它                                                                                                                                                                                                                                  | clarification「交給後續產出」design          |
+| 2   | 共用案例清單的擴充                          | `output_settings_cases.json` 加階層樹與 `source_output` 的案例；整份設定另開 `task_config_cases.json`（每一條 `ConfigProblemCode` 一正一反，加上包住的片段問題與路徑），前端以 Vitest `each` 讀同一份                                                                            | 技術選擇                                     |
+| 3   | 整份設定的形狀與內容區能不能改第一步        | 形狀 `{ input_type, item_names?, outputs: [{ type, config }] }`；`input_type` 與輸出類型集合是第一步的鏡像，改了就以 `selection_mismatch` 擋下                                                                                                                                   | Q14                                          |
+| 5   | 上傳設定檔的副檔名與上限                    | `.yaml`、`.yml`、`.json`；1 MB（`configFileMaxBytes`），超過不讀並提示                                                                                                                                                                                                           | Q15                                          |
+| 7   | 合法但落在預覽截斷之外的預標記              | 畫面上單一項目截在 500 字、項目對每塊截在 300 字，位置仍以完整長度 `length` 檢查；合法但落在截斷之外的保留在設定與預覽狀態裡、不算拒絕，要不要另外說明由 ui-design 定                                                                                                            | 技術選擇                                     |
+| 8   | 項目對名稱的字數上限                        | 100 字（`itemNameMaxLength`），超過以 `item_names_invalid` 擋下                                                                                                                                                                                                                  | Q17                                          |
+| 9   | 單一標籤帶入的不重複值上限                  | 500（`prefillDistinctValuesMax`），超過判資料錯誤、不帶入，指出第 501 個值出現的列                                                                                                                                                                                               | Q18                                          |
+| 10  | 帶入要重讀整份資料集                        | 沿用一次一個 Worker 的佇列與進度；讀取中「下一步」不能點；讀不出或取消不影響手動設定、不擋前進                                                                                                                                                                                   | Q25；技術選擇                                |
+| 11  | span 位置的單位                             | 沿用 #760 預覽的 JavaScript 字串索引，Worker 的完整長度也以同一種單位算；#762 的後端重驗照同一種單位                                                                                                                                                                             | 技術選擇；#762                               |
+| 13  | 帶入的錯誤清單與彙總的大小                  | 每個檔案的錯誤最多 `PREFILL_ERRORS_MAX`（100）筆並回總數；樹在 `maxNodes` 加一時停止；不重複值在 500 加一時停止；`number_map` 最多 1,000 個鍵；`firstRecord` 的字串最多 10,000 字；彙總照 `summary-budget.ts` 檢查，超出就拒收、整次帶入當成「讀不出」（不是資料錯誤，沒有列號） | 技術選擇；Q18                                |
+| 14  | 階層樹的檢查與 #762 的請求解析              | 規則以迴圈走訪、數到上限就停；#762 的請求 body 以 `dict` 接設定、交給 `validate_task_config`，不以遞迴的 Pydantic 類別解析                                                                                                                                                       | 技術選擇；#762                               |
+| 15  | S157 的「最多可選數量」讀哪個欄位           | **宣告**：`prefill.selectionLimit` 指向這種輸出類型自己的一個 `number` 欄位（多標籤是 `max_selections`），載入時檢查；不用「第一個 `number` 欄位」的推測，新增類型時欄位順序改變也不會讀錯                                                                                       | Hard Rule 5；技術選擇                        |
+| 16  | 維度範圍的推斷                              | 照上方「維度範圍的推斷」四條                                                                                                                                                                                                                                                     | §從資料集帶入 第 5 條；主 session 依授權採用 |
 
 ## 交給 design
 
