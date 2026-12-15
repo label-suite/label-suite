@@ -206,7 +206,10 @@
       "minNotBelowMax": "「{{name}}」的最小值要小於最大值",
       "stepNotPositive": "「{{name}}」的間距要大於 0",
       "tooFewItems": "{{name}}至少要有一個維度",
-      "prefix": "{{n}}. {{name}}：{{message}}"
+      "prefix": "{{n}}. {{name}}：{{message}}",
+      "prefillReading": "正在從資料集帶入預設值，請稍候",
+      "saveFirst": "請先儲存 Code 內容",
+      "selectionMismatch": "輸入類型與輸出類型要和第一步一致"
     },
     "tree": {
       "name": "標籤分類樹",
@@ -252,6 +255,21 @@
       "title": "項目對名稱",
       "first": "項目一名稱",
       "second": "項目二名稱"
+    },
+    "prefill": {
+      "reading": "正在從資料集帶入預設值…",
+      "failed": "無法從資料集帶入預設值，已改用預設設定。"
+    },
+    "dataError": {
+      "row": "第 {{row}} 列「{{column}}」：{{reason}}",
+      "tooManySelected": "第 {{row}} 列「{{column}}」預選 {{count}} 個標籤，超過最多可選數量（{{max}}），請調整資料或上限。",
+      "reasons": {
+        "mixed_shapes": "混用扁平與階層標籤格式",
+        "non_string_segment": "路徑裡有不是字串的段",
+        "other_parent": "同一個識別碼出現在不同上層之下",
+        "not_from_root": "路徑沒有從根開始，對不上任何一條完整路徑",
+        "too_many_values": "不重複的值超過 500 個"
+      }
     }
   }
 }

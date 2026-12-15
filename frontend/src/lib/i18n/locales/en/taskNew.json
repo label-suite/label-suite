@@ -206,7 +206,10 @@
       "minNotBelowMax": "The minimum of \"{{name}}\" must be less than its maximum.",
       "stepNotPositive": "The step of \"{{name}}\" must be greater than 0.",
       "tooFewItems": "{{name}} needs at least one dimension.",
-      "prefix": "{{n}}. {{name}}: {{message}}"
+      "prefix": "{{n}}. {{name}}: {{message}}",
+      "prefillReading": "Filling in defaults from the dataset. Please wait.",
+      "saveFirst": "Please save code changes before continuing",
+      "selectionMismatch": "Input and output types must match Step 1."
     },
     "tree": {
       "name": "Label taxonomy",
@@ -252,6 +255,21 @@
       "title": "Item pair labels",
       "first": "Item 1 label",
       "second": "Item 2 label"
+    },
+    "prefill": {
+      "reading": "Filling in defaults from the dataset…",
+      "failed": "Couldn't fill defaults from the dataset; using the default settings."
+    },
+    "dataError": {
+      "row": "Row {{row}}, column \"{{column}}\": {{reason}}",
+      "tooManySelected": "Row {{row}}, column \"{{column}}\" preselects {{count}} labels, exceeding max selections ({{max}}). Adjust the data or the limit.",
+      "reasons": {
+        "mixed_shapes": "mixes flat and hierarchical label formats",
+        "non_string_segment": "has a path segment that is not a string",
+        "other_parent": "has the same ID under different parents",
+        "not_from_root": "path doesn't start at a root and matches no full path",
+        "too_many_values": "has more than 500 distinct values"
+      }
     }
   }
 }
