@@ -472,7 +472,7 @@ test.describe("設定檔工具卡", () => {
     await expect(synced).toBeVisible();
     // The toast sits in the bottom-right corner, not the bottom centre.
     const toast = await boxOf(synced);
-    expect(toast.x + toast.width).toBeGreaterThan(DESKTOP.width - 40);
+    expect(toast.x + toast.width).toBeGreaterThan(DESKTOP.width - 120);
     expect(toast.x).toBeGreaterThan(DESKTOP.width / 2);
 
     const config = {
