@@ -41,7 +41,7 @@ export function ConfigToolsHost({ options }: ConfigToolsHostProps) {
       </button>
       <ul aria-label="notices">
         {notices.map((notice, i) => (
-          <li key={i} data-variant={notice.variant}>
+          <li key={i} data-variant={notice.variant} data-placement={notice.placement}>
             {notice.message}
           </li>
         ))}

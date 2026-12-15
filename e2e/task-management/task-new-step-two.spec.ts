@@ -468,7 +468,12 @@ test.describe("設定檔工具卡", () => {
     await expect(action(page, "下一步")).toBeDisabled();
     await page.getByRole("button", { name: "儲存" }).click();
     await expect(first).toHaveValue("positive");
-    await expect(page.getByText("Code 設定已同步", { exact: true })).toBeVisible();
+    const synced = page.getByText("Code 設定已同步", { exact: true });
+    await expect(synced).toBeVisible();
+    // The toast sits in the bottom-right corner, not the bottom centre.
+    const toast = await boxOf(synced);
+    expect(toast.x + toast.width).toBeGreaterThan(DESKTOP.width - 40);
+    expect(toast.x).toBeGreaterThan(DESKTOP.width / 2);
 
     const config = {
       input_type: "single_item",

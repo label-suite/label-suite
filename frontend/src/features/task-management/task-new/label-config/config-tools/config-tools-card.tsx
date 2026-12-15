@@ -12,6 +12,9 @@ import { ConfigEditorPanel } from "./config-editor";
 import type { UploadResult } from "./read-config-file";
 import { TemplateRow } from "./template-row";
 
+/** The tool card's toasts sit in the bottom-right corner (prototype `.toast-container`). */
+const NOTICE_PLACEMENT = "bottom-end";
+
 /** Props of {@link ConfigToolsCard}. */
 export interface ConfigToolsCardProps {
   /** The settings editor's text, format and state. */
@@ -79,11 +82,15 @@ export function ConfigToolsCard({
         }),
         read: t("labelConfig.configTools.readFailed"),
       }[result.refused];
-      notify({ variant: "error", message });
+      notify({ variant: "error", message, placement: NOTICE_PLACEMENT });
       return;
     }
     onLoad(result.text, result.format);
-    notify({ variant: "success", message: t("labelConfig.configTools.uploaded") });
+    notify({
+      variant: "success",
+      message: t("labelConfig.configTools.uploaded"),
+      placement: NOTICE_PLACEMENT,
+    });
   };
 
   return (
@@ -96,7 +103,11 @@ export function ConfigToolsCard({
         maxFileBytes={maxFileBytes}
         onTemplate={(key) => {
           onTemplate(key);
-          notify({ variant: "success", message: t("labelConfig.configTools.templateLoaded") });
+          notify({
+            variant: "success",
+            message: t("labelConfig.configTools.templateLoaded"),
+            placement: NOTICE_PLACEMENT,
+          });
         }}
         onUpload={upload}
       />
@@ -107,7 +118,13 @@ export function ConfigToolsCard({
         onEdit={onEdit}
         onFormat={onFormat}
         onSave={() => {
-          if (onSave()) notify({ variant: "success", message: t("labelConfig.configTools.saved") });
+          if (onSave()) {
+            notify({
+              variant: "success",
+              message: t("labelConfig.configTools.saved"),
+              placement: NOTICE_PLACEMENT,
+            });
+          }
         }}
       />
     </Card>

@@ -94,7 +94,10 @@ describe("ConfigToolsCard", () => {
     expect(tools.next()).toBeDisabled();
     expect(blocker()).toHaveTextContent("請先儲存 Code 內容");
     expect(screen.getByRole("textbox", { name: "標籤選項 1" })).toHaveValue("正向");
-    expect(within(tools.notices()).getByText("範本已載入，請按「儲存」套用")).toBeInTheDocument();
+    expect(within(tools.notices()).getByText("範本已載入，請按「儲存」套用")).toHaveAttribute(
+      "data-placement",
+      "bottom-end",
+    );
 
     await tools.user.click(tools.save());
 
@@ -131,7 +134,10 @@ describe("ConfigToolsCard", () => {
       expect(tools.editor()).toHaveValue(text);
     });
     expect(format("JSON")).toHaveAttribute("aria-pressed", "true");
-    expect(within(tools.notices()).getByText("設定檔已載入，請按「儲存」套用")).toBeInTheDocument();
+    expect(within(tools.notices()).getByText("設定檔已載入，請按「儲存」套用")).toHaveAttribute(
+      "data-placement",
+      "bottom-end",
+    );
     expect(getTaskNewDraft().outputSettings).toBe(before);
     expect(screen.getByRole("textbox", { name: "標籤選項 1" })).toHaveValue("positive");
     expect(tools.save()).toBeEnabled();
@@ -147,6 +153,7 @@ describe("ConfigToolsCard", () => {
       "設定檔格式錯誤，請上傳 YAML / YML / JSON",
     );
     expect(notice).toHaveAttribute("data-variant", "error");
+    expect(notice).toHaveAttribute("data-placement", "bottom-end");
     expect(tools.editor()).toHaveValue(before);
     expect(tools.save()).toBeDisabled();
   });
@@ -183,10 +190,9 @@ describe("ConfigToolsCard", () => {
     await tools.user.click(tools.save());
 
     expect(screen.getByRole("textbox", { name: "標籤選項 3" })).toHaveValue("負向");
-    expect(within(tools.notices()).getByText("Code 設定已同步")).toHaveAttribute(
-      "data-variant",
-      "success",
-    );
+    const synced = within(tools.notices()).getByText("Code 設定已同步");
+    expect(synced).toHaveAttribute("data-variant", "success");
+    expect(synced).toHaveAttribute("data-placement", "bottom-end");
     expect(tools.save()).toBeDisabled();
     expect(errorLine()).toBeNull();
     expect(tools.next()).toBeEnabled();
