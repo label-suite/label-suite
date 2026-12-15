@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<!-- Spec: docs/specs/06-admin/03-report-management.mdx（規格 06-03 回報管理）；畫面依 #1073 核可的草稿元素 16–21 -->
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="../../assets/logo/icon-colored.svg">
+  <title>Label Suite — 回報管理</title>
+  <link rel="stylesheet" href="../../assets/tokens.css" />
+  <link rel="stylesheet" href="../shared/modal.css" />
+  <link rel="stylesheet" href="../shared/sidebar.css" />
+  <link rel="stylesheet" href="../shared/button.css" />
+  <link rel="stylesheet" href="../shared/empty-state.css" />
+  <link rel="stylesheet" href="../shared/content-tabs.css" />
+  <link rel="stylesheet" href="../shared/issue-report.css" />
+  <script src="../../assets/theme-fouc.js"></script>
+  <style>
+    :root {
+      --navbar-mobile-height: 84px;
+      --navbar-mobile-top-height: 64px;
+    }
+
+    /* ── Reset（同 user-management.html） ───────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-surface); color: var(--color-ink);
+      line-height: 1.8; min-height: 100vh; display: flex;
+    }
+    a { color: inherit; text-decoration: none; }
+    :where(button, input, select) { font: inherit; cursor: pointer; }
+    .hidden { display: none !important; }
+
+    main { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
+    .layout { max-width: 1280px; width: 100%; margin: 0 auto; padding: var(--space-lg); padding-bottom: 96px; }
+
+    .page-header { margin-bottom: var(--space-lg); }
+    .page-main-title {
+      font-family: var(--font-serif-display);
+      font-size: 28px; line-height: 1.3; font-weight: 700; color: var(--color-ink); margin: 0;
+    }
+
+    /* ── 篩選列（同 user-management.html） ─────────────────────── */
+    .filter-bar { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; margin-bottom: var(--space-lg); }
+    .search-wrap { position: relative; flex: 1; min-width: 240px; max-width: 380px; }
+    .search-icon {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      width: 15px; height: 15px; color: var(--color-ink-muted); pointer-events: none;
+    }
+    .search-input {
+      width: 100%; padding: 9px 12px 9px 36px;
+      border: 1px solid var(--color-border-control); border-radius: var(--radius-md);
+      font-size: 14px; color: var(--color-ink); background: var(--color-white); outline: none;
+    }
+    .search-input::placeholder { color: var(--color-ink-muted); }
+    .search-input:focus, .filter-select:focus, .page-size-select:focus {
+      border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent);
+    }
+    .filter-select, .page-size-select {
+      padding: 9px 32px 9px 12px; border: 1px solid var(--color-border-control);
+      border-radius: var(--radius-md); font-size: 14px; color: var(--color-ink);
+      background: var(--color-white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235E6B7F' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 10px center;
+      appearance: none; -webkit-appearance: none; outline: none;
+    }
+    .page-size-select { padding: 5px 28px 5px 10px; font-size: 13px; }
+    html[data-theme="dark"] .filter-select,
+    html[data-theme="dark"] .page-size-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); }
+
+    /* ── 表格（同 user-management.html） ───────────────────────── */
+    .table-container {
+      background: var(--color-white); border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg); overflow: hidden; margin-bottom: var(--space-lg);
+    }
+    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; text-align: left; border-collapse: collapse; font-size: 14px; min-width: 860px; }
+    thead tr { background: var(--color-slate-50); }
+    th { padding: 12px 16px; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; color: var(--color-ink-muted); border-bottom: 1px solid var(--color-border); white-space: nowrap; }
+    tbody tr { border-bottom: 1px solid var(--color-border-muted); transition: background var(--dur-fast); cursor: pointer; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--color-slate-50); }
+    tbody tr:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--color-primary); }
+    td { padding: 12px 16px; color: var(--color-ink); vertical-align: top; }
+    td.td-muted { color: var(--color-text-soft); white-space: nowrap; }
+    td.td-id { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+    .td-summary { font-weight: 600; }
+    /* 規格 06-03 Q4：等待送出的列淡黃底，並寫出嘗試次數與最後失敗時間。 */
+    tbody tr.is-pending { background: var(--color-warning-bg); }
+    tbody tr.is-pending:hover { background: color-mix(in srgb, var(--color-warning-bg) 70%, var(--color-slate-50)); }
+    .attempt-note { display: block; margin-top: 2px; font-size: 12px; color: var(--color-warning); white-space: nowrap; }
+
+    .pagination {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-md); flex-wrap: wrap;
+      padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--color-border);
+      font-size: 13px; color: var(--color-text-soft);
+    }
+    .pagination-controls { display: flex; align-items: center; gap: var(--space-xs); }
+    .page-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 32px; height: 32px; border-radius: var(--radius-md);
+      border: 1px solid var(--color-border); background: var(--color-white);
+      font-size: 13px; color: var(--color-ink);
+    }
+    .page-btn.active { background: var(--color-primary); color: var(--color-on-cta); border-color: var(--color-primary); }
+    .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* 讀不到清單：說明＋追蹤碼那一行（07-01 Q26、07-05 Q19，草稿元素 2）＋重試 */
+    .load-error { padding: 40px 20px; text-align: center; }
+    .load-error .ir-trace-line { justify-content: center; margin-bottom: var(--space-md); }
+    .load-error p.load-error-text { margin: 0; color: var(--color-ink); }
+
+    /* ── 詳情面板（版面同 shared/audit-drawer.css） ───────────────── */
+    .rp-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: var(--z-modal);
+      opacity: 0; pointer-events: none; transition: opacity var(--dur-normal) var(--ease-standard);
+    }
+    .rp-overlay.open { opacity: 1; pointer-events: auto; }
+    .rp-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: 520px; max-width: 100%;
+      background: var(--color-white); z-index: calc(var(--z-modal) + 10);
+      display: flex; flex-direction: column; visibility: hidden;
+      transform: translateX(100%); transition: transform var(--dur-normal) var(--ease-standard), visibility 0s var(--dur-normal);
+      border-left: 1px solid var(--color-border); box-shadow: var(--shadow-xl);
+    }
+    .rp-drawer.open { transform: translateX(0); visibility: visible; transition: transform var(--dur-normal) var(--ease-standard); }
+    .rp-header {
+      display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
+      padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--color-border); flex-shrink: 0;
+    }
+    .rp-header-left { display: flex; align-items: center; gap: 8px; }
+    .rp-id { font-family: var(--font-mono); font-size: 14px; font-weight: 600; }
+    .rp-body { flex: 1; overflow-y: auto; padding: var(--space-lg); }
+    .rp-summary { font-family: var(--font-serif-display); font-size: 20px; font-weight: 700; line-height: 1.4; margin: 0 0 var(--space-md); }
+    .rp-section { margin-top: var(--space-lg); }
+    .rp-section-title { font-size: 13px; font-weight: 700; color: var(--color-ink); margin: 0 0 8px; }
+    .rp-send {
+      display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap;
+      padding: 10px 14px; border: 1px solid var(--color-warning-border); border-radius: var(--radius-md);
+      background: var(--color-warning-bg); color: var(--color-warning); font-size: 13px;
+    }
+    .rp-send-error { margin-top: 8px; }
+    .rp-trace { display: flex; flex-direction: column; gap: 2px; }
+    .rp-trace .ir-trace-line { margin: 0; font-size: 13px; }
+    .rp-trace .ir-trace-line > span:first-child { display: none; } /* 標題已是「追蹤碼」，不再重複 */
+    .rp-recording { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+    .rp-recording-note { color: var(--color-text-soft); }
+    .rp-log { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+    .rp-log li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--color-border-muted); }
+    .rp-log li:last-child { border-bottom: none; }
+    .rp-log-time { color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
+    .rp-log-empty { font-size: 13px; color: var(--color-text-soft); }
+    .rp-tracker-link { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* ── Toast（同 user-management.html） ───────────────────────── */
+    .toast-container {
+      position: fixed; top: 24px; left: 50%; transform: translateX(-50%);
+      z-index: var(--z-toast); width: min(384px, calc(100vw - 32px)); pointer-events: none;
+    }
+    .toast {
+      display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px;
+      border: 1px solid transparent; border-radius: var(--radius-md);
+      font-size: 14px; font-weight: 600; box-shadow: var(--shadow-md);
+      opacity: 0; visibility: hidden; transition: opacity var(--dur-fast), visibility 0s var(--dur-fast);
+    }
+    .toast.visible { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--dur-fast); }
+    .toast-success { color: var(--color-success); background: var(--color-success-bg); border-color: var(--color-success-border); }
+    .toast-info    { color: var(--color-info);    background: var(--color-info-bg);    border-color: var(--color-info-border); }
+
+    /* ── 原型狀態切換（原型鷹架，不是產品介面；同 role-settings.html） ── */
+    .proto-toggle-bar {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: calc(100vw - 32px);
+      background: rgba(30,27,75,0.92); border-radius: 20px; padding: 8px 16px;
+      z-index: calc(var(--z-toast) - 1); box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+    .proto-toggle-bar span { font-size: 11px; color: rgba(255,255,255,0.5); line-height: 28px; white-space: nowrap; }
+    .proto-btn {
+      height: 28px; padding: 0 12px; border-radius: 12px; border: none;
+      font-size: 11px; font-weight: 600; white-space: nowrap;
+    }
+    .proto-btn.active  { background: var(--color-primary); color: var(--color-on-cta); }
+    .proto-btn.inactive { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.7); }
+    .proto-btn.inactive:hover { background: rgba(255,255,255,0.2); }
+
+    @media (max-width: 767px) {
+      .layout { padding: var(--space-md); padding-bottom: 160px; }
+      .filter-bar { flex-direction: column; align-items: stretch; }
+      .search-wrap { max-width: 100%; }
+      .rp-drawer { top: auto; left: 0; width: 100%; height: 88vh; border-left: none; border-top: 1px solid var(--color-border); border-radius: var(--radius-xl) var(--radius-xl) 0 0; transform: translateY(100%); }
+      .rp-drawer.open { transform: translateY(0); }
+      .proto-toggle-bar { bottom: 8px; padding: 6px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="sharedSidebarMount"></div>
+  <script src="../shared/sidebar.js"></script>
+  <script src="../shared/issue-report.js"></script>
+  <script>
+    /* 一次性的參數 report（從側欄通知點進來要打開的那一筆）：在 mountSidebar() 記下工作頁籤的網址之前
+       就從網址拿掉，只留在這個變數裡，否則切回這個頁籤時會再打開一次，也會多出一個帶參數的頁籤
+       （做法同 task-list.html 的 TaskListOneShotParams）。 */
+    window.ReportManagementOneShot = (function () {
+      var params = new URLSearchParams(window.location.search);
+      var report = params.get('report');
+      if (report === null) return { report: null };
+      params.delete('report');
+      var search = params.toString();
+      history.replaceState(history.state, '', location.pathname + (search ? '?' + search : '') + location.hash);
+      return { report: report };
+    }());
+    window.LabelSuiteSharedSidebar.mountSidebar({
+      mountId:       'sharedSidebarMount',
+      activeNav:     'admin',
+      dashboardHref: '../dashboard/dashboard.html',
+      taskHref:      '../task-management/task-list.html',
+      profileHref:   '../account/profile.html',
+      loginHref:     '../account/login.html',
+      brandHref:     '../dashboard/dashboard.html',
+      adminHref:     'user-management.html',
+      userName:      'Iris Tsai',
+      roleIndicator: '系統管理員',
+    });
+  </script>
+
+  <main>
+    <div class="layout">
+
+      <div class="page-header">
+        <h1 class="page-main-title">回報管理</h1>
+      </div>
+
+      <!-- 規格 06-03 Q1：系統管理的第三個分頁 -->
+      <div class="admin-tabs" id="adminTabs" role="tablist" aria-label="管理功能分頁">
+        <a id="tabUsers" class="admin-tab" href="user-management.html" role="tab" aria-selected="false">使用者管理</a>
+        <a id="tabRoles" class="admin-tab" href="role-settings.html" role="tab" aria-selected="false">角色設定</a>
+        <a id="tabReports" class="admin-tab active" href="report-management.html" role="tab" aria-selected="true">回報管理</a>
+      </div>
+
+      <!-- 規格 06-03 §回報清單：議題追蹤沒有回應時顯示上一次取得的狀態 -->
+      <div class="ir-banner ir-banner-warning hidden" id="staleBanner" role="status">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+        <div class="ir-banner-body"><p>狀態暫時無法更新</p></div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          </svg>
+          <input type="search" id="searchInput" class="search-input" placeholder="搜尋編號、摘要、回報者或追蹤碼…" aria-label="搜尋回報" />
+        </div>
+        <select class="filter-select" id="statusFilter" aria-label="狀態篩選">
+          <option value="">全部狀態</option>
+          <option value="pending">等待送出</option>
+          <option value="sent">已送出</option>
+          <option value="resolved">已解決</option>
+          <option value="wontfix">不處理</option>
+        </select>
+        <select class="filter-select" id="categoryFilter" aria-label="類別篩選">
+          <option value="">全部類別</option>
+          <option value="系統錯誤">系統錯誤</option>
+          <option value="畫面顯示問題">畫面顯示問題</option>
+          <option value="功能建議">功能建議</option>
+          <option value="使用問題">使用問題</option>
+        </select>
+        <select class="filter-select" id="impactFilter" aria-label="影響程度篩選">
+          <option value="">全部程度</option>
+          <option value="無法繼續工作">無法繼續工作</option>
+          <option value="可以繞過">可以繞過</option>
+          <option value="小問題">小問題</option>
+        </select>
+      </div>
+
+      <div class="table-container">
+        <div class="table-scroll">
+          <table aria-label="回報清單">
+            <thead>
+              <tr>
+                <th scope="col">編號</th>
+                <th scope="col">摘要</th>
+                <th scope="col">類別</th>
+                <th scope="col">影響程度</th>
+                <th scope="col">回報者</th>
+                <th scope="col">狀態</th>
+                <th scope="col">回報時間</th>
+              </tr>
+            </thead>
+            <tbody id="reportTbody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination">
+          <span id="paginationInfo"></span>
+          <div class="pagination-controls">
+            <label for="pageSizeSelect">每頁</label>
+            <select class="page-size-select" id="pageSizeSelect">
+              <option value="20">20 筆</option>
+              <option value="50">50 筆</option>
+              <option value="100">100 筆</option>
+            </select>
+            <button type="button" class="page-btn" id="prevPageBtn" aria-label="上一頁">‹</button>
+            <button type="button" class="page-btn" id="nextPageBtn" aria-label="下一頁">›</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- 回報詳情（規格 06-03 §回報詳情，草稿元素 18） -->
+  <div class="rp-overlay" id="detailOverlay"></div>
+  <aside class="rp-drawer" id="detailDrawer" role="dialog" aria-modal="true" aria-labelledby="detailSummary" data-testid="report-detail">
+    <div class="rp-header">
+      <div class="rp-header-left"><span class="rp-id" id="detailId"></span><span id="detailStatus"></span></div>
+      <button type="button" class="modal-close" id="detailCloseBtn" aria-label="關閉">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="rp-body" id="detailBody"></div>
+  </aside>
+
+  <!-- 刪除錄製的確認（規格 06-03 §刪除錄製，草稿元素 20） -->
+  <div class="modal-overlay" id="deleteRecordingModal">
+    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="deleteRecTitle" aria-describedby="deleteRecDesc">
+      <h2 class="modal-title" id="deleteRecTitle">刪除這筆回報的錄製？</h2>
+      <p class="modal-desc" id="deleteRecDesc">刪除後無法復原，回報者也看不到這段錄製。回報的文字內容會保留。</p>
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" id="deleteRecCancelBtn">取消</button>
+        <button type="button" class="btn-danger" id="deleteRecConfirmBtn">刪除錄製</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" aria-live="polite"><div class="toast" id="toast"></div></div>
+
+  <!-- 原型狀態切換：叫出正常操作走不到的情況 -->
+  <div class="proto-toggle-bar" role="group" aria-label="原型狀態切換">
+    <span>原型狀態</span>
+    <button class="proto-btn active" data-proto-state="normal" type="button">正常</button>
+    <button class="proto-btn inactive" data-proto-state="load-error" type="button">讀不到清單</button>
+    <button class="proto-btn inactive" data-proto-state="stale" type="button">狀態暫時無法更新</button>
+    <button class="proto-btn inactive" data-proto-state="empty" type="button">沒有任何回報</button>
+    <button class="proto-btn inactive" data-proto-state="resend-fail" type="button">下一次重送失敗</button>
+    <button class="proto-btn inactive" data-proto-state="already-sent" type="button">下一次重送前已被送出</button>
+  </div>
+
+  <script src="../../assets/theme.js"></script>
+  <script src="../shared/modal-focus.js"></script>
+  <script>
+  (function () {
+    /* 模擬資料：草稿元素 17 的五筆。回報者帳號已刪除時顯示「已刪除的使用者 #短碼」（06-03 §回報詳情）。 */
+    var ADMIN_NAME = '陳管理';
+    var REPORTS = [
+      {
+        id: 'R-0043', summary: '匯入的檔案一直轉圈', category: '系統錯誤', impact: '無法繼續工作',
+        reporter: { name: '陳怡君', email: 'yijun@example.com' }, status: 'pending', attempts: 3, lastFail: '14:20',
+        time: '今天 14:11', fullTime: '2026/12/14 14:11',
+        description: '上傳 2 MB 的 CSV 後一直轉圈，等了五分鐘都沒有結果。', expected: '預期看到匯入結果；實際一直轉圈。',
+        traces: ['9c1d7e2a'], role: '平台成員；這個任務的專案負責人', page: '任務詳情', lang: '繁體中文', device: 'Chrome · 1440 × 900',
+        recording: { state: 'attached', seconds: 42 }, log: []
+      },
+      {
+        id: 'R-0042', summary: '匯出按鈕按了沒有反應', category: '系統錯誤', impact: '可以繞過',
+        reporter: { name: '王小明', email: 'xiaoming@example.com' }, status: 'sent',
+        time: '今天 14:05', fullTime: '2026/12/14 14:05',
+        description: '任務已完成，在任務詳情按「匯出 JSON」後畫面沒有任何變化，也沒有下載檔案。', expected: '',
+        traces: ['4b07f1c3', 'e81a20d9'], role: '平台成員；這個任務的專案負責人', page: '任務詳情', lang: '繁體中文', device: 'Chrome · 1440 × 900',
+        recording: { state: 'attached', seconds: 65 }, log: []
+      },
+      {
+        id: 'R-0037', summary: '深色模式下標籤看不清楚', category: '畫面顯示問題', impact: '小問題',
+        reporter: { name: '林佳穎', email: 'jiaying@example.com' }, status: 'sent',
+        time: '12/12 10:21', fullTime: '2026/12/12 10:21',
+        description: '切到深色模式後，任務列表的標籤文字和底色太接近。', expected: '',
+        traces: [], role: '平台成員', page: '任務列表', lang: '繁體中文', device: 'Safari · 1280 × 800',
+        recording: { state: 'none' }, log: []
+      },
+      {
+        id: 'R-0021', summary: '試標結果載入很久', category: '系統錯誤', impact: '可以繞過',
+        reporter: { name: '已刪除的使用者 #k3f9q2', email: '—' }, status: 'resolved',
+        time: '12/03 16:40', fullTime: '2026/12/03 16:40',
+        description: '打開試標結果要等超過 30 秒，重新整理後才出現。', expected: '',
+        traces: ['a3f9c210'], role: '平台成員；這個任務的標記員', page: '任務詳情', lang: '繁體中文', device: 'Chrome · 1920 × 1080',
+        recording: { state: 'expired' },
+        log: [{ time: '12/03 17:02', action: '手動重送 · 成功', actor: '已刪除的使用者 #p8x1m4' }]
+      },
+      {
+        id: 'R-0009', summary: '希望可以匯出成 Excel', category: '功能建議', impact: '小問題',
+        reporter: { name: '王小明', email: 'xiaoming@example.com' }, status: 'wontfix',
+        time: '11/28 09:12', fullTime: '2026/11/28 09:12',
+        description: '目前只能匯出 JSON 與 CSV，希望多一個 Excel。', expected: '',
+        traces: [], role: '平台成員', page: '任務詳情', lang: 'English', device: 'Edge · 1536 × 864',
+        recording: { state: 'deleted' },
+        log: [{ time: '11/29 10:02', action: '刪除錄製', actor: ADMIN_NAME }]
+      }
+    ];
+    var STATUS = {
+      pending: { label: '等待送出', cls: 'ir-chip-pending' },
+      sent: { label: '已送出', cls: 'ir-chip-sent' },
+      resolved: { label: '已解決', cls: 'ir-chip-resolved' },
+      wontfix: { label: '不處理', cls: 'ir-chip-wontfix' }
+    };
+
+    var proto = 'normal';
+    var page = 1;
+    var openId = null;
+    var openTrigger = null;
+    var replay = null;
+    var resendError = null; // 這一筆最近一次手動重送失敗的提示，不自動消失（06-03 §手動重送 第 3 條）
+
+    var tbody = document.getElementById('reportTbody');
+    var searchInput = document.getElementById('searchInput');
+    var statusFilter = document.getElementById('statusFilter');
+    var categoryFilter = document.getElementById('categoryFilter');
+    var impactFilter = document.getElementById('impactFilter');
+    var pageSizeSelect = document.getElementById('pageSizeSelect');
+    var drawer = document.getElementById('detailDrawer');
+    var overlay = document.getElementById('detailOverlay');
+    var detailBody = document.getElementById('detailBody');
+
+    function h(tag, attrs, children) {
+      var el = document.createElement(tag);
+      Object.keys(attrs || {}).forEach(function (key) {
+        var val = attrs[key];
+        if (val === null || val === undefined || val === false) return;
+        if (key === 'className') el.className = val;
+        else if (key === 'text') el.textContent = val;
+        else if (key.indexOf('on') === 0 && typeof val === 'function') el.addEventListener(key.slice(2), val);
+        else el.setAttribute(key, val);
+      });
+      (children || []).forEach(function (c) {
+        if (c === null || c === undefined || c === false) return;
+        el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      });
+      return el;
+    }
+    function chip(status) { return h('span', { className: 'ir-chip ' + STATUS[status].cls, text: STATUS[status].label }); }
+    function attemptText(r) { return '已嘗試 ' + r.attempts + ' 次 · 最後失敗 ' + r.lastFail; }
+
+    var toastTimer = null;
+    function showToast(text, kind) {
+      var toast = document.getElementById('toast');
+      toast.className = 'toast toast-' + (kind || 'success') + ' visible';
+      toast.textContent = text;
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(function () { toast.classList.remove('visible'); }, 3000);
+    }
+
+    // ── 回報清單（06-03 §回報清單） ───────────────────────────────
+    function filtered() {
+      if (proto === 'empty') return [];
+      var q = searchInput.value.trim().toLowerCase();
+      return REPORTS.filter(function (r) {
+        if (statusFilter.value && r.status !== statusFilter.value) return false;
+        if (categoryFilter.value && r.category !== categoryFilter.value) return false;
+        if (impactFilter.value && r.impact !== impactFilter.value) return false;
+        if (!q) return true;
+        /* 第 1 條：回報編號、摘要、回報者姓名或 Email、附上的追蹤碼，部分符合、不分大小寫。 */
+        return [r.id, r.summary, r.reporter.name, r.reporter.email].concat(r.traces)
+          .some(function (v) { return v.toLowerCase().indexOf(q) !== -1; });
+      });
+    }
+    function hasFilter() {
+      return !!(searchInput.value.trim() || statusFilter.value || categoryFilter.value || impactFilter.value);
+    }
+
+    function emptyRow(children) {
+      return h('tr', { className: 'empty-state-row' }, [h('td', { colspan: '7', className: 'empty-state-td' }, children)]);
+    }
+
+    function renderList() {
+      tbody.replaceChildren();
+      document.getElementById('staleBanner').classList.toggle('hidden', proto !== 'stale');
+      var pagination = document.getElementById('pagination');
+
+      if (proto === 'load-error') {
+        /* 07-01 Q26 的追蹤碼那一行，加上 07-05 Q19 的「回報問題」（草稿元素 2）。 */
+        var trace = window.LabelSuiteIssueReport.renderTraceLine('3e8b0f61');
+        tbody.appendChild(h('tr', { className: 'error-row' }, [h('td', { colspan: '7' }, [
+          h('div', { className: 'load-error', role: 'alert' }, [
+            h('p', { className: 'load-error-text', text: '平台暫時沒有回應，請稍後再試。' }),
+            trace,
+            h('button', { type: 'button', className: 'btn-ghost', text: '重試', onclick: function () { setProto('normal'); } })
+          ])
+        ])]));
+        pagination.classList.add('hidden');
+        return;
+      }
+
+      var rows = filtered();
+      if (!rows.length) {
+        pagination.classList.add('hidden');
+        if (proto === 'empty' && !hasFilter()) {
+          tbody.appendChild(emptyRow([h('div', { className: 'empty-state empty-state-cell' }, [h('p', { className: 'empty-state-title', text: '目前沒有回報' })])]));
+        } else {
+          tbody.appendChild(emptyRow([h('div', { className: 'empty-state empty-state-cell' }, [
+            h('p', { className: 'empty-state-title', text: '找不到符合條件的回報' }),
+            h('button', { type: 'button', className: 'btn-ghost empty-state-action', text: '清除篩選', onclick: clearFilters })
+          ])]));
+        }
+        return;
+      }
+
+      pagination.classList.remove('hidden');
+      var size = Number(pageSizeSelect.value);
+      var pages = Math.max(1, Math.ceil(rows.length / size));
+      page = Math.min(page, pages);
+      rows.slice((page - 1) * size, page * size).forEach(function (r) {
+        var statusCell = h('td', null, [chip(r.status)]);
+        if (r.status === 'pending') statusCell.appendChild(h('span', { className: 'attempt-note', text: attemptText(r) }));
+        var tr = h('tr', {
+          className: r.status === 'pending' ? 'is-pending' : null, tabindex: '0', 'data-report-id': r.id,
+          'aria-label': r.id + ' ' + r.summary
+        }, [
+          h('td', { className: 'td-id', text: r.id }),
+          h('td', { className: 'td-summary', text: r.summary }),
+          h('td', { className: 'td-muted', text: r.category }),
+          h('td', { className: 'td-muted', text: r.impact }),
+          h('td', { text: r.reporter.name }),
+          statusCell,
+          h('td', { className: 'td-muted', text: r.time })
+        ]);
+        tr.addEventListener('click', function () { openDetail(r.id, tr); });
+        tr.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(r.id, tr); }
+        });
+        tbody.appendChild(tr);
+      });
+      document.getElementById('paginationInfo').textContent = '共 ' + rows.length + ' 筆 · 第 ' + page + ' / ' + pages + ' 頁';
+      document.getElementById('prevPageBtn').disabled = page <= 1;
+      document.getElementById('nextPageBtn').disabled = page >= pages;
+    }
+
+    function clearFilters() {
+      searchInput.value = '';
+      statusFilter.value = '';
+      categoryFilter.value = '';
+      impactFilter.value = '';
+      page = 1;
+      renderList();
+      searchInput.focus();
+    }
+
+    [searchInput, statusFilter, categoryFilter, impactFilter].forEach(function (el) {
+      el.addEventListener(el === searchInput ? 'input' : 'change', function () { page = 1; renderList(); });
+    });
+    pageSizeSelect.addEventListener('change', function () { page = 1; renderList(); });
+    document.getElementById('prevPageBtn').addEventListener('click', function () { page -= 1; renderList(); });
+    document.getElementById('nextPageBtn').addEventListener('click', function () { page += 1; renderList(); });
+
+    // ── 回報詳情（06-03 §回報詳情、§回放錄製、§手動重送、§刪除錄製、§處理紀錄） ──
+    function find(id) { return REPORTS.filter(function (r) { return r.id === id; })[0]; }
+
+    function openDetail(id, trigger) {
+      if (!find(id)) return;
+      if (openId !== id) resendError = null;
+      openId = id;
+      openTrigger = trigger || null;
+      renderDetail();
+      overlay.classList.add('open');
+      drawer.classList.add('open');
+      document.getElementById('detailCloseBtn').focus();
+    }
+
+    function closeDetail() {
+      if (!openId) return;
+      stopReplay();
+      openId = null;
+      overlay.classList.remove('open');
+      drawer.classList.remove('open');
+      /* 第 5 條：回到清單，捲動位置與篩選保留。 */
+      var row = openTrigger && document.contains(openTrigger) ? openTrigger : null;
+      if (row) row.focus();
+    }
+
+    function stopReplay() {
+      if (replay && replay.stop) replay.stop();
+      replay = null;
+    }
+
+    function dlRow(dl, label, value) {
+      dl.appendChild(h('dt', { text: label }));
+      dl.appendChild(h('dd', null, [value]));
+    }
+
+    function renderDetail() {
+      var r = find(openId);
+      if (!r) return;
+      stopReplay();
+      document.getElementById('detailId').textContent = r.id;
+      document.getElementById('detailStatus').replaceChildren(chip(r.status));
+      detailBody.replaceChildren();
+      detailBody.appendChild(h('h2', { className: 'rp-summary', id: 'detailSummary', text: r.summary }));
+
+      /* 第 3、4 條（Q3、Q4）：等待送出 → 嘗試次數與「重送」；其他狀態 → 「在議題追蹤開啟」（新分頁）。 */
+      if (r.status === 'pending') {
+        var resendBtn = h('button', { type: 'button', className: 'btn-secondary', 'data-testid': 'resend-button', text: r.resending ? '重送中…' : '重送', onclick: function () { resend(r); } });
+        if (r.resending) resendBtn.disabled = true;
+        detailBody.appendChild(h('div', { className: 'rp-send' }, [h('span', { text: attemptText(r) }), resendBtn]));
+        if (resendError) {
+          detailBody.appendChild(h('div', { className: 'ir-banner ir-banner-error rp-send-error', role: 'alert' }, [
+            h('div', { className: 'ir-banner-body' }, [h('p', { text: resendError })])
+          ]));
+        }
+      } else {
+        /* 原型：議題追蹤是模擬的，連結只開一個空白分頁。 */
+        detailBody.appendChild(h('a', { className: 'btn-secondary rp-tracker-link', href: 'about:blank', target: '_blank', rel: 'noopener noreferrer', 'data-testid': 'open-in-tracker' }, ['在議題追蹤開啟 ↗']));
+      }
+
+      var dl = h('dl', { className: 'ir-dl rp-section' });
+      dlRow(dl, '類別', r.category);
+      dlRow(dl, '影響程度', r.impact);
+      dlRow(dl, '問題描述', r.description);
+      dlRow(dl, '預期與實際', r.expected || '—');
+      var traceWrap = h('div', { className: 'rp-trace' });
+      if (r.traces.length) {
+        r.traces.forEach(function (t) { traceWrap.appendChild(window.LabelSuiteIssueReport.renderTraceLine(t, { withReport: false })); });
+      } else {
+        traceWrap.appendChild(document.createTextNode('—'));
+      }
+      dlRow(dl, '追蹤碼', traceWrap);
+      dlRow(dl, '回報者', r.reporter.name + ' · ' + r.reporter.email);
+      dlRow(dl, '角色與頁面', r.role + ' · ' + r.page);
+      dlRow(dl, '語言與裝置', r.lang + ' · ' + r.device);
+      dlRow(dl, '回報時間', r.fullTime);
+      detailBody.appendChild(dl);
+
+      detailBody.appendChild(renderRecordingSection(r));
+
+      var logSection = h('section', { className: 'rp-section', 'aria-labelledby': 'logTitle' }, [h('h3', { className: 'rp-section-title', id: 'logTitle', text: '處理紀錄' })]);
+      if (!r.log.length) {
+        logSection.appendChild(h('p', { className: 'rp-log-empty', text: '尚無處理紀錄' }));
+      } else {
+        var list = h('ul', { className: 'rp-log' });
+        r.log.forEach(function (entry) {
+          list.appendChild(h('li', null, [h('span', { className: 'rp-log-time', text: entry.time }), h('span', { text: entry.action + ' · ' + entry.actor })]));
+        });
+        logSection.appendChild(list);
+      }
+      detailBody.appendChild(logSection);
+    }
+
+    function renderRecordingSection(r) {
+      var section = h('section', { className: 'rp-section', 'aria-labelledby': 'recTitle' }, [h('h3', { className: 'rp-section-title', id: 'recTitle', text: '錄製' })]);
+      var row = h('div', { className: 'rp-recording' });
+      if (r.recording.state === 'attached') {
+        row.appendChild(h('span', { className: 'ir-mono', text: fmt(r.recording.seconds) }));
+        row.appendChild(h('button', { type: 'button', className: 'btn-secondary', 'aria-expanded': replay ? 'true' : 'false', text: '回放', onclick: function (e) {
+          if (replay) { stopReplay(); var old = section.querySelector('.ir-replay'); if (old) old.remove(); e.currentTarget.setAttribute('aria-expanded', 'false'); return; }
+          replay = window.LabelSuiteIssueReport.renderReplay(r.recording.seconds);
+          section.appendChild(replay);
+          e.currentTarget.setAttribute('aria-expanded', 'true');
+        } }));
+        row.appendChild(h('button', { type: 'button', className: 'ir-btn ir-btn-danger-outline', 'data-testid': 'delete-recording-button', text: '刪除錄製', onclick: function (e) { askDelete(r, e.currentTarget); } }));
+      } else {
+        var text = r.recording.state === 'expired' ? '錄製已超過保存期限' : r.recording.state === 'deleted' ? '錄製已刪除' : '沒有附上錄製';
+        row.appendChild(h('span', { className: 'rp-recording-note', text: text }));
+      }
+      section.appendChild(row);
+      return section;
+    }
+
+    function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+    function nowTime() { var d = new Date(); return '今天 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+
+    function resend(r) {
+      if (r.resending) return;
+      r.resending = true;
+      resendError = null;
+      renderDetail();
+      window.setTimeout(function () {
+        r.resending = false;
+        if (proto === 'already-sent') {
+          /* 06-03 §邊界情況：按之前已被自動送出，或另一位管理員先按 → 「這筆已經送出」，詳情更新成已送出。 */
+          r.status = 'sent';
+          showToast('這筆已經送出', 'info');
+        } else if (proto === 'resend-fail') {
+          r.attempts += 1;
+          r.lastFail = nowTime().slice(3);
+          r.log.unshift({ time: nowTime(), action: '手動重送 · 失敗', actor: ADMIN_NAME });
+          resendError = '議題追蹤沒有回應，這筆仍在等待送出，系統會繼續自動重送。';
+        } else {
+          r.status = 'sent';
+          r.log.unshift({ time: nowTime(), action: '手動重送 · 成功', actor: ADMIN_NAME });
+          showToast('已送到議題追蹤');
+        }
+        renderDetail();
+        renderList();
+        var focusTarget = detailBody.querySelector('[data-testid="open-in-tracker"], [data-testid="resend-button"]');
+        if (focusTarget) focusTarget.focus();
+      }, 900);
+    }
+
+    // ── 刪除錄製 ───────────────────────────────────────────────
+    var deleteModal = document.getElementById('deleteRecordingModal');
+    var deleteTarget = null;
+    function askDelete(r, trigger) {
+      deleteTarget = r;
+      deleteModal.classList.add('show');
+      window.LabelSuiteModalFocus.open(deleteModal, { trigger: trigger, onClose: cancelDelete });
+      document.getElementById('deleteRecCancelBtn').focus();
+    }
+    function cancelDelete() {
+      deleteModal.classList.remove('show');
+      window.LabelSuiteModalFocus.close(deleteModal);
+      deleteTarget = null;
+    }
+    document.getElementById('deleteRecCancelBtn').addEventListener('click', cancelDelete);
+    document.getElementById('deleteRecConfirmBtn').addEventListener('click', function () {
+      var r = deleteTarget;
+      deleteModal.classList.remove('show');
+      window.LabelSuiteModalFocus.close(deleteModal);
+      deleteTarget = null;
+      if (!r) return;
+      r.recording = { state: 'deleted' };
+      r.log.unshift({ time: nowTime(), action: '刪除錄製', actor: ADMIN_NAME });
+      renderDetail();
+      showToast('已刪除錄製');
+      document.getElementById('detailCloseBtn').focus();
+    });
+
+    document.getElementById('detailCloseBtn').addEventListener('click', closeDetail);
+    overlay.addEventListener('click', closeDetail);
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !openId || deleteModal.classList.contains('show')) return;
+      if (document.getElementById('issueReportOverlay') && document.getElementById('issueReportOverlay').classList.contains('show')) return;
+      closeDetail();
+    });
+
+    // ── 原型狀態切換 ─────────────────────────────────────────────
+    function setProto(next) {
+      proto = next;
+      document.querySelectorAll('[data-proto-state]').forEach(function (btn) {
+        var on = btn.getAttribute('data-proto-state') === next;
+        btn.classList.toggle('active', on);
+        btn.classList.toggle('inactive', !on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      renderList();
+    }
+    document.querySelectorAll('[data-proto-state]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', btn.classList.contains('active') ? 'true' : 'false');
+      btn.addEventListener('click', function () { setProto(btn.getAttribute('data-proto-state')); });
+    });
+
+    renderList();
+    /* 06-03 §新回報通知 第 2 條：從側欄通知點進來（report=R-0043）→ 打開那一筆的詳情。 */
+    var linked = window.ReportManagementOneShot.report;
+    if (linked) {
+      var row = tbody.querySelector('[data-report-id="' + linked.replace(/[^A-Za-z0-9-]/g, '') + '"]');
+      openDetail(linked, row);
+    }
+  })();
+  </script>
+</body>
+</html>

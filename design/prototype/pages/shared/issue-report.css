@@ -1,0 +1,495 @@
+/* 問題回報（規格 07-05、06-03；#1073）
+ * 回報視窗、錄製中標示、錄製說明、回放，以及追蹤碼那一行（07-01 Q26 加上 07-05 Q19 的「回報問題」）。
+ * sidebar.js 在每一頁載入這支樣式，有些頁面沒有引用 modal.css 或 button.css，
+ * 所以這裡的元件全部自帶樣式、一律用 ir- 開頭，顏色只用 design/system/tokens 的 token。 */
+
+/* ── 回報視窗 ─────────────────────────────────────────────── */
+.ir-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal, 300);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-md, 16px);
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+}
+.ir-overlay.show { display: flex; }
+
+.ir-dialog {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.ir-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-lg) 0;
+}
+.ir-title {
+  margin: 0;
+  font-family: var(--font-serif-display, inherit);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+.ir-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ir-close:hover { background: var(--color-slate-50); color: var(--color-ink); }
+.ir-close svg { width: 16px; height: 16px; }
+
+.ir-tabs {
+  display: flex;
+  gap: var(--space-lg);
+  padding: 0 var(--space-lg);
+  margin-top: var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+}
+.ir-tab {
+  padding: 8px 0;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-soft);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.ir-tab:hover { color: var(--color-primary-strong); }
+.ir-tab[aria-selected="true"] {
+  color: var(--color-primary-strong);
+  border-bottom-color: var(--color-primary);
+  font-weight: 600;
+}
+
+.ir-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-lg);
+}
+.ir-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  border-top: 1px solid var(--color-border);
+}
+
+/* ── 按鈕 ─────────────────────────────────────────────────── */
+.ir-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background var(--dur-fast, 150ms), border-color var(--dur-fast, 150ms), color var(--dur-fast, 150ms);
+}
+.ir-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+.ir-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ir-btn:focus-visible,
+.ir-tab:focus-visible,
+.ir-close:focus-visible,
+.ir-link-btn:focus-visible,
+.ir-row:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+.ir-btn-primary { background: var(--color-cta); color: var(--color-on-cta); }
+.ir-btn-primary:hover:not(:disabled) { background: var(--color-cta-hover); }
+.ir-btn-ghost { background: var(--color-white); color: var(--color-ink); border-color: var(--color-border-control); }
+.ir-btn-ghost:hover:not(:disabled) { border-color: var(--color-primary); color: var(--color-primary-strong); background: var(--color-primary-soft-bg); }
+.ir-btn-danger { background: var(--color-error); color: var(--color-on-cta); }
+.ir-btn-danger:hover:not(:disabled) { opacity: 0.9; }
+.ir-btn-danger-outline { background: var(--color-white); color: var(--color-error); border-color: var(--color-error-border); }
+.ir-btn-danger-outline:hover:not(:disabled) { background: var(--color-error-bg); }
+.ir-btn-sm { min-height: 30px; padding: 0 10px; font-size: 12px; }
+
+/* 文字按鈕：追蹤碼那一行的「複製」「回報問題」、「返回清單」 */
+.ir-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ir-link-btn:hover { text-decoration: underline; }
+
+/* ── 表單 ─────────────────────────────────────────────────── */
+.ir-field { margin-bottom: var(--space-lg); border: none; padding: 0; min-width: 0; }
+.ir-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.ir-req { color: var(--color-error); margin-left: 3px; }
+.ir-optional { font-weight: 400; color: var(--color-text-soft); }
+.ir-counter { font-size: 12px; font-weight: 400; color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
+.ir-input,
+.ir-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.ir-textarea { min-height: 88px; resize: vertical; }
+.ir-input::placeholder, .ir-textarea::placeholder { color: var(--color-ink-muted); }
+.ir-input:focus, .ir-textarea:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+.ir-input[aria-invalid="true"], .ir-textarea[aria-invalid="true"] { border-color: var(--color-error); }
+.ir-error-text { margin: 6px 0 0; font-size: 12px; color: var(--color-error); }
+.ir-hint { margin: 4px 0 0; font-size: 12px; color: var(--color-text-soft); }
+
+/* 類別與影響程度：選項卡 */
+.ir-choices { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ir-choices-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ir-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 10px 36px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  cursor: pointer;
+}
+.ir-choice:hover { border-color: var(--color-primary-border); }
+.ir-choice input { position: absolute; left: 12px; top: 13px; margin: 0; accent-color: var(--color-primary); }
+.ir-choice:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-soft-bg); }
+.ir-choice:has(input:focus-visible) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent); }
+.ir-choice-title { font-size: 13px; font-weight: 600; color: var(--color-ink); }
+.ir-choice-desc { font-size: 12px; line-height: 1.5; color: var(--color-text-soft); }
+.ir-choices[aria-invalid="true"] .ir-choice { border-color: var(--color-error-border); }
+
+/* 區塊（錄製、追蹤碼、會一起送出的資訊） */
+.ir-box {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-slate-50);
+  padding: 12px 14px;
+}
+.ir-box-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ir-box-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--color-ink); }
+.ir-box-desc { margin: 0; font-size: 12px; color: var(--color-text-soft); }
+.ir-box-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.ir-trace-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ir-trace-item label {
+  display: grid;
+  grid-template-columns: 18px 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ir-trace-item input { margin: 0; accent-color: var(--color-primary); }
+.ir-trace-time { color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
+.ir-trace-page { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-mono { font-family: var(--font-mono); font-size: 12px; }
+.ir-empty-line { margin: 10px 0 0; font-size: 13px; color: var(--color-text-soft); }
+
+.ir-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.ir-details dl { margin: 10px 0 0; }
+
+/* 唯讀資料列（會一起送出的資訊、我的回報詳情、回報管理詳情） */
+.ir-dl { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 13px; }
+.ir-dl dt { color: var(--color-text-soft); }
+.ir-dl dd { margin: 0; color: var(--color-ink); word-break: break-word; white-space: pre-wrap; }
+
+/* 橫幅：表單上方的錯誤、錄製中、狀態暫時無法更新 */
+.ir-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: var(--space-md);
+  padding: 10px 14px;
+  border: 1px solid;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+.ir-banner svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; }
+.ir-banner-error { background: var(--color-error-bg); border-color: var(--color-error-border); color: var(--color-error); }
+.ir-banner-warning { background: var(--color-warning-bg); border-color: var(--color-warning-border); color: var(--color-warning); }
+.ir-banner-info { background: var(--color-info-bg); border-color: var(--color-info-border); color: var(--color-info); }
+.ir-banner-body { flex: 1; min-width: 0; }
+.ir-banner p { margin: 0; }
+
+/* ── 追蹤碼那一行（07-01 Q26 ＋ 07-05 Q19） ─────────────────── */
+.ir-trace-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--color-text-soft);
+}
+.ir-trace-line .ir-trace-code { font-family: var(--font-mono); color: var(--color-ink); user-select: all; }
+.ir-trace-sep { color: var(--color-border-hover, var(--color-border)); }
+
+/* ── 送出成功 ─────────────────────────────────────────────── */
+.ir-success { text-align: center; padding: var(--space-xl) var(--space-md); }
+.ir-success-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  margin-bottom: var(--space-md);
+}
+.ir-success-icon svg { width: 24px; height: 24px; }
+.ir-success h3 { margin: 0 0 6px; font-size: 18px; font-weight: 700; color: var(--color-ink); }
+.ir-success p { margin: 0 0 4px; color: var(--color-text-soft); }
+.ir-success-actions { display: flex; justify-content: center; gap: var(--space-sm); margin-top: var(--space-lg); }
+
+/* ── 狀態標籤（草稿裁定：等待送出＝警示、已送出＝主色、已解決＝成功、不處理＝中性） ─ */
+.ir-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.ir-chip-pending  { background: var(--color-warning-bg); color: var(--color-warning); border-color: var(--color-warning-border); }
+.ir-chip-sent     { background: var(--color-primary-soft-bg); color: var(--color-primary-strong); border-color: var(--color-primary-border); }
+.ir-chip-resolved { background: var(--color-success-bg); color: var(--color-success); border-color: var(--color-success-border); }
+.ir-chip-wontfix  { background: var(--color-slate-50); color: var(--color-text-soft); border-color: var(--color-border); }
+
+/* ── 我的回報 ─────────────────────────────────────────────── */
+.ir-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
+.ir-list li + li { border-top: 1px solid var(--color-border-muted, var(--color-border)); }
+.ir-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  background: var(--color-white);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ir-row:hover { background: var(--color-slate-50); }
+.ir-row-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.ir-row-summary { font-weight: 600; color: var(--color-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-row-meta { grid-column: 1 / -1; font-size: 12px; color: var(--color-text-soft); }
+.ir-empty { text-align: center; padding: var(--space-2xl, 48px) var(--space-md); }
+.ir-empty p { margin: 0 0 var(--space-md); color: var(--color-text-soft); }
+
+.ir-detail-head { display: flex; align-items: center; gap: 8px; margin: var(--space-md) 0 4px; }
+.ir-detail-title { margin: 0 0 var(--space-md); font-size: 16px; font-weight: 700; color: var(--color-ink); }
+.ir-muted-note { margin: var(--space-md) 0 0; font-size: 12px; color: var(--color-text-soft); }
+
+/* ── 回放（規格 07-05 Q8：資料內容在回放裡是灰色區塊） ──────── */
+.ir-replay {
+  margin-top: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  overflow: hidden;
+}
+.ir-replay-screen { position: relative; padding: 12px 14px 14px; background: var(--color-surface); }
+.ir-replay-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 12px; font-weight: 600; color: var(--color-ink); }
+.ir-mask { display: block; height: 10px; margin-bottom: 6px; border-radius: 4px; background: var(--color-border); }
+.ir-mask-box { height: 44px; margin: 10px 0; border-radius: var(--radius-md); }
+.ir-replay-options { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.ir-replay-options span {
+  padding: 3px 10px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  font-size: 12px;
+  color: var(--color-ink);
+}
+.ir-replay-submit { margin-top: 10px; text-align: right; }
+.ir-replay-submit span {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ir-replay-cursor {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-error) 70%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-error) 20%, transparent);
+  pointer-events: none;
+  transition: left 600ms var(--ease-standard, ease), top 600ms var(--ease-standard, ease);
+}
+.ir-replay-controls { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--color-border); }
+.ir-replay-controls input[type="range"] { flex: 1; accent-color: var(--color-primary); }
+.ir-replay-time { font-size: 12px; color: var(--color-text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ir-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.ir-icon-btn svg { width: 14px; height: 14px; }
+
+/* ── 錄製說明（小對話框，疊在頁面上） ───────────────────────── */
+.ir-mini-overlay { z-index: calc(var(--z-modal, 300) + 10); }
+.ir-mini { width: min(420px, 100%); padding: var(--space-lg); }
+.ir-mini p { margin: 8px 0 var(--space-lg); color: var(--color-text-soft); }
+.ir-mini .ir-actions { display: flex; justify-content: flex-end; gap: var(--space-sm); }
+
+/* ── 錄製中標示（規格 07-05 Q20：桌機右下角，手機畫面上方） ──── */
+.ir-recpill {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: var(--z-toast, 400);
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-white);
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.ir-recpill.show { display: inline-flex; }
+.ir-recdot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-error); animation: ir-blink 1.2s ease-in-out infinite; }
+.ir-rectime { font-variant-numeric: tabular-nums; color: var(--color-text-soft); }
+@keyframes ir-blink { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .ir-recdot { animation: none; }
+  .ir-replay-cursor { transition: none; }
+}
+
+/* ── 原型狀態切換（原型鷹架，不是產品介面；配色比照 role-settings.html 的切換列）。
+   放在回報視窗最下方，不壓住「送出」。 ── */
+.ir-proto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+  background: rgba(30, 27, 75, 0.92);
+  font-family: var(--font-sans);
+}
+.ir-proto span { font-size: 11px; line-height: 26px; color: rgba(255, 255, 255, 0.5); white-space: nowrap; }
+.ir-proto button {
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ir-proto button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-on-cta); }
+
+/* 頁面自己的原型狀態切換列會壓在回報視窗上，視窗開著時先收起來。 */
+body.ir-open .proto-toggle-bar { display: none; }
+
+/* ── 手機 ─────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  .ir-overlay { padding: 0; }
+  .ir-dialog { width: 100%; height: 100%; max-height: none; border-radius: 0; border: none; }
+  .ir-mini-overlay { padding: var(--space-md); }
+  .ir-mini { height: auto; border-radius: var(--radius-xl); border: 1px solid var(--color-border); }
+  .ir-choices, .ir-choices-3 { grid-template-columns: minmax(0, 1fr); }
+  .ir-dl { grid-template-columns: 96px minmax(0, 1fr); }
+  /* 放在品牌列正下方，不蓋住品牌列的按鈕，也不擋底部導覽。 */
+  .ir-recpill { top: calc(var(--navbar-mobile-top-height, 64px) + 8px); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); }
+  .ir-proto { border-radius: 0; padding: 6px 10px; }
+}

@@ -1,4 +1,7 @@
 (function () {
+  /* 問題回報（#1073）：回報視窗的程式與樣式跟這支檔案放在同一個資料夾，由這裡載入，
+     每一頁就不必各自引用。document.currentScript 只在檔案第一次執行時讀得到。 */
+  var SIDEBAR_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
   var SYSTEM_ROLE_STORAGE_KEY = 'labelsuite.systemRole';
   var LANG_STORAGE_KEY = 'labelsuite.lang';
   var ACTIVE_TASK_TYPE_STORAGE_KEY = 'labelsuite.activeTaskType';
@@ -53,6 +56,56 @@
    * 清除跟著登出走，比照旁邊的 clearStoredSystemRole()（FR-018／ADR-037：不讓下一個
    * 人繼承上一位的東西）。 */
   var AVATAR_STORAGE_KEY = 'label-suite-profile-avatar';
+
+  /* 規格 07-05 Q23、07-01 §回報問題 第 7 條：這個部署沒有設定議題追蹤時，側欄、手機品牌列與
+     追蹤碼那一行都沒有「回報問題」。原型用網址參數 tracker=off 叫出這個狀態（tracker=on 還原），
+     記在 sessionStorage，換頁後仍然有效。回報管理照常進得來（規格 06-03 §邊界情況）。 */
+  var ISSUE_TRACKER_OFF_STORAGE_KEY = 'labelsuite.issueTrackerOff';
+
+  function isIssueTrackerConfigured() {
+    try {
+      var param = new URLSearchParams(window.location.search).get('tracker');
+      if (param === 'off') window.sessionStorage.setItem(ISSUE_TRACKER_OFF_STORAGE_KEY, '1');
+      if (param === 'on') window.sessionStorage.removeItem(ISSUE_TRACKER_OFF_STORAGE_KEY);
+      return window.sessionStorage.getItem(ISSUE_TRACKER_OFF_STORAGE_KEY) !== '1';
+    } catch (error) {
+      return true;
+    }
+  }
+
+  /* 規格 07-01 §回報問題 第 1～3 條：入口的名稱（收合時也是圖示的無障礙名稱）。 */
+  var issueReportEntryI18n = {
+    zh: { label: '回報問題' },
+    en: { label: 'Report a problem' }
+  };
+
+  function updateIssueReportEntryLanguage(lang) {
+    var label = issueReportEntryI18n[normalizeLang(lang)].label;
+    ['issueReportBtn', 'mobileIssueReportBtn'].forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (!btn) return;
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+    });
+  }
+
+  /* 載入回報視窗（pages/shared/issue-report.js 與 .css）。載入完成後由它自己接上兩個入口按鈕。 */
+  function loadIssueReportModule() {
+    /* 頁面自己引用了這支檔案（回報管理頁要用回放與追蹤碼那一行）：已經載入，只要接上入口。 */
+    if (window.LabelSuiteIssueReport) { window.LabelSuiteIssueReport.bindEntries(); return; }
+    if (!SIDEBAR_SCRIPT_SRC || document.getElementById('issueReportScript')) return;
+    var base = SIDEBAR_SCRIPT_SRC.replace(/sidebar\.js(\?.*)?$/, '');
+    if (!document.querySelector('link[href$="issue-report.css"]')) {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = base + 'issue-report.css';
+      document.head.appendChild(link);
+    }
+    var script = document.createElement('script');
+    script.id = 'issueReportScript';
+    script.src = base + 'issue-report.js';
+    document.body.appendChild(script);
+  }
 
   function readStoredAvatar() {
     try { return window.localStorage.getItem(AVATAR_STORAGE_KEY) || null; } catch (error) { return null; }
@@ -290,7 +343,8 @@
       eventDryRunAllDone: function (task) { return '「' + task + '」的試標已全部完成，可進入正式標記'; },
       eventFormalAnnotationAllDone: function (task) { return '「' + task + '」的正式標記已全部完成'; },
       eventAssignmentAnnotator: function (task) { return '你已被分配「' + task + '」的標記清單'; },
-      eventAssignmentReviewer: function (task) { return '你已被分配「' + task + '」的審核清單'; }
+      eventAssignmentReviewer: function (task) { return '你已被分配「' + task + '」的審核清單'; },
+      eventIssueReportCreated: '有新的問題回報'
     },
     en: {
       bellAriaLabel: 'Notifications',
@@ -302,7 +356,8 @@
       eventDryRunAllDone: function (task) { return 'All annotators completed dry run for "' + task + '"'; },
       eventFormalAnnotationAllDone: function (task) { return 'All annotators completed formal annotation for "' + task + '"'; },
       eventAssignmentAnnotator: function (task) { return 'You have been assigned an annotation list for "' + task + '"'; },
-      eventAssignmentReviewer: function (task) { return 'You have been assigned a review list for "' + task + '"'; }
+      eventAssignmentReviewer: function (task) { return 'You have been assigned a review list for "' + task + '"'; },
+      eventIssueReportCreated: 'New problem report'
     }
   };
 
@@ -448,6 +503,7 @@
 
     updateShortcutHelpLanguage(normalizedLang);
     updateAdminSubmenuLanguage(normalizedLang);
+    updateIssueReportEntryLanguage(normalizedLang);
     updateL0NavLanguage(normalizedLang);
     updateRoleIndicatorLanguage(normalizedLang);
 
@@ -544,10 +600,12 @@
    * single-link behavior (FR-019D). */
   var ADMIN_USER_MANAGEMENT_FILE = 'user-management.html';
   var ADMIN_ROLE_SETTINGS_FILE = 'role-settings.html';
+  /* 規格 06-03 Q1：「系統管理」次選單的第三項「回報管理」。 */
+  var ADMIN_REPORT_MANAGEMENT_FILE = 'report-management.html';
 
   var adminSubmenuI18n = {
-    zh: { users: '使用者管理', roles: '角色設定' },
-    en: { users: 'User Management', roles: 'Role Settings' }
+    zh: { users: '使用者管理', roles: '角色設定', reports: '回報管理' },
+    en: { users: 'User Management', roles: 'Role Settings', reports: 'Report Management' }
   };
 
   /* issue singyichen/label-suite#944: FR-020 / FR-020A -- resolves navAnnotation / roleIndicator
@@ -571,8 +629,14 @@
     return adminHref.replace(ADMIN_USER_MANAGEMENT_FILE, ADMIN_ROLE_SETTINGS_FILE);
   }
 
+  function getReportManagementHref(adminHref) {
+    if (!adminHref || adminHref.indexOf(ADMIN_USER_MANAGEMENT_FILE) === -1) return adminHref;
+    return adminHref.replace(ADMIN_USER_MANAGEMENT_FILE, ADMIN_REPORT_MANAGEMENT_FILE);
+  }
+
   function getCurrentAdminSubKey() {
     var path = window.location.pathname;
+    if (path.indexOf(ADMIN_REPORT_MANAGEMENT_FILE) !== -1) return 'report-management';
     if (path.indexOf(ADMIN_ROLE_SETTINGS_FILE) !== -1) return 'role-settings';
     if (path.indexOf(ADMIN_USER_MANAGEMENT_FILE) !== -1) return 'user-management';
     return null;
@@ -582,6 +646,7 @@
     var translations = adminSubmenuI18n[normalizeLang(lang)];
     setTextById('navAdminSubUsersLabel', translations.users);
     setTextById('navAdminSubRolesLabel', translations.roles);
+    setTextById('navAdminSubReportsLabel', translations.reports);
   }
 
   /* issue singyichen/label-suite#1041 FR-021: re-resolves all six L0 labels on every language
@@ -623,6 +688,10 @@
     submenu.setAttribute('aria-hidden', expanded ? 'false' : 'true');
   }
 
+  /* 規格 06-03 Q13：降級成平台成員後，「有新的問題回報」從通知清單消失、也不算未讀；
+     升回系統管理員時重新出現。通知區塊掛上後把重畫函式放在這裡，角色一改就重算。 */
+  var refreshNotificationsForRole = null;
+
   function applySystemRole(systemRole) {
     var normalizedRole = normalizeSystemRole(systemRole);
     var adminItem = document.getElementById('navAdminItem');
@@ -630,6 +699,7 @@
       adminItem.classList.toggle('hidden', shouldHideAdminByRole(normalizedRole));
     }
     persistSystemRole(normalizedRole);
+    if (refreshNotificationsForRole) refreshNotificationsForRole();
   }
 
   function navItem(config, activeNav) {
@@ -654,6 +724,8 @@
     var usersCurrentClass = currentSub === 'user-management' ? ' current' : '';
     var rolesCurrentAttr = currentSub === 'role-settings' ? ' aria-current="page"' : '';
     var rolesCurrentClass = currentSub === 'role-settings' ? ' current' : '';
+    var reportsCurrentAttr = currentSub === 'report-management' ? ' aria-current="page"' : '';
+    var reportsCurrentClass = currentSub === 'report-management' ? ' current' : '';
 
     return '' +
       '<div class="nav-link-group' + hiddenClass + '" id="' + config.itemId + '">' +
@@ -672,6 +744,9 @@
           '</a>' +
           '<a class="nav-sublink' + rolesCurrentClass + '" id="navAdminSubRoles" data-testid="admin-nav-role-settings-link" role="menuitem" href="' + config.roleSettingsHref + '"' + rolesCurrentAttr + '>' +
             '<span id="navAdminSubRolesLabel">角色設定</span>' +
+          '</a>' +
+          '<a class="nav-sublink' + reportsCurrentClass + '" id="navAdminSubReports" data-testid="admin-nav-report-management-link" role="menuitem" href="' + config.reportManagementHref + '"' + reportsCurrentAttr + '>' +
+            '<span id="navAdminSubReportsLabel">回報管理</span>' +
           '</a>' +
         '</div>' +
       '</div>';
@@ -1084,7 +1159,7 @@
     'task-list': 'task-management', 'task-new': 'task-management', 'task-detail': 'task-management',
     'annotation-workspace': 'annotation', 'annotation-list': 'annotation',
     'dataset-analysis-list': 'dataset', 'dataset-analysis-detail': 'dataset',
-    'user-management': 'admin', 'role-settings': 'admin',
+    'user-management': 'admin', 'role-settings': 'admin', 'report-management': 'admin',
     profile: 'profile'
   };
 
@@ -1101,13 +1176,13 @@
       dashboard: '儀表板', 'task-list': '任務管理', 'task-new': '新增任務',
       'task-detail': '任務詳情', 'annotation-list': '標記清單',
       'dataset-analysis-list': '資料集分析', 'dataset-analysis-detail': '資料集分析',
-      'user-management': '使用者管理', 'role-settings': '角色設定', profile: '個人設定'
+      'user-management': '使用者管理', 'role-settings': '角色設定', 'report-management': '回報管理', profile: '個人設定'
     },
     en: {
       dashboard: 'Dashboard', 'task-list': 'Task Management', 'task-new': 'New Task',
       'task-detail': 'Task Detail', 'annotation-list': 'Annotation List',
       'dataset-analysis-list': 'Dataset Analytics', 'dataset-analysis-detail': 'Dataset Analytics',
-      'user-management': 'User Management', 'role-settings': 'Role Settings', profile: 'Profile'
+      'user-management': 'User Management', 'role-settings': 'Role Settings', 'report-management': 'Report Management', profile: 'Profile'
     }
   };
 
@@ -2024,6 +2099,7 @@
         itemId: 'navAdminItem',
         hidden: shouldHideAdminByRole(systemRole),
         roleSettingsHref: roleSettingsHref,
+        reportManagementHref: getReportManagementHref(adminHref),
         icon: workspaceNavIconSvg('admin', 'nav-icon')
       },
       {
@@ -2035,6 +2111,7 @@
       },
     ];
 
+    var trackerConfigured = isIssueTrackerConfigured();
     var userChipHref = activeNav === 'profile' ? '#' : profileHref;
     var userChipAriaCurrent = activeNav === 'profile' ? ' aria-current="page"' : '';
 
@@ -2068,6 +2145,12 @@
               '<span id="mobileNotificationBadge" class="notif-badge hidden" aria-hidden="true"></span>' +
             '</span>' +
           '</button>' +
+          /* 規格 07-01 §回報問題 第 3 條（07-05 Q20）：手機的入口在品牌列，與語言、外觀、通知、登出並列。
+             Lucide "message-square-warning"。 */
+          (trackerConfigured ?
+            '<button id="mobileIssueReportBtn" class="mobile-issue-report-btn" data-testid="mobile-issue-report-button" type="button" aria-label="回報問題" title="回報問題" aria-haspopup="dialog">' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v2"/><path d="M12 13h.01"/></svg>' +
+            '</button>' : '') +
           '<button id="mobileLogoutBtn" class="mobile-top-logout" aria-label="登出" title="登出">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>' +
           '</button>' +
@@ -2084,6 +2167,12 @@
             '<button id="shortcutHelpBtn" class="sidebar-utility-btn" data-testid="shortcut-help-button" type="button" aria-label="快捷鍵" title="快捷鍵">' +
               '<svg class="sidebar-utility-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01"/><path d="M10 9h.01"/><path d="M14 9h.01"/><path d="M18 9h.01"/><path d="M8 13h8"/></svg>' +
             '</button>' +
+            /* 規格 07-01 §回報問題 第 1、2 條（07-05 Q19）：快捷鍵總覽旁；收合時快捷鍵入口隱藏，這一顆仍在，
+               只剩圖示，無障礙名稱「回報問題」。 */
+            (trackerConfigured ?
+              '<button id="issueReportBtn" class="sidebar-utility-btn" data-testid="issue-report-button" type="button" aria-label="回報問題" title="回報問題" aria-haspopup="dialog">' +
+                '<svg class="sidebar-utility-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v2"/><path d="M12 13h.01"/></svg>' +
+              '</button>' : '') +
             '<button id="sidebarThemeToggleBtn" class="sidebar-utility-btn sidebar-theme-toggle-btn" data-testid="sidebar-theme-toggle" type="button" aria-label="切換為深色模式" title="切換為深色模式">' +
               '<svg class="sidebar-utility-icon" data-theme-toggle-icon="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>' +
               '<svg class="sidebar-utility-icon" data-theme-toggle-icon="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>' +
@@ -2184,8 +2273,11 @@
     applySidebarCollapsed(initialCollapsed);
     updateShortcutHelpLanguage(readStoredLang());
     updateAdminSubmenuLanguage(readStoredLang());
+    updateIssueReportEntryLanguage(readStoredLang());
     syncSidebarThemeToggle();
     mountWorkspaceTabBar();
+    /* 沒有設定議題追蹤時回報視窗也打不開（規格 07-05 Q23），所以不載入。 */
+    if (isIssueTrackerConfigured()) loadIssueReportModule();
 
     var loginHref = opts.loginHref || '../account/login.html';
     ['mobileLogoutBtn', 'logoutBtn'].forEach(function (id) {
@@ -2348,6 +2440,28 @@
       }
     ];
 
+    /* 規格 07-04 第 9 列、06-03 §新回報通知（Q6～Q8、Q13）：只有系統管理員有這一則，
+       降級成平台成員後從清單消失、也不算未讀。內容是回報編號、摘要與回報者，沒有「相關的任務」；
+       點它進回報管理並打開那一筆。 */
+    var reportManagementHref = getReportManagementHref(opts.adminHref || '#');
+    mockNotifs.unshift({
+      id: 'report-R-0043',
+      type: 'issue_report_created',
+      actorName: { zh: '陳怡君', en: 'Yijun Chen' },
+      reportId: 'R-0043',
+      reportSummary: { zh: '匯入的檔案一直轉圈', en: 'Import keeps spinning' },
+      href: reportManagementHref + (reportManagementHref.indexOf('?') === -1 ? '?' : '&') + 'report=R-0043',
+      time: { zh: '3 分鐘前', en: '3 minutes ago' },
+      read: false
+    });
+
+    function visibleNotifs() {
+      var isAdmin = readStoredSystemRole() === 'super_admin';
+      return mockNotifs.filter(function (n) {
+        return n.type !== 'issue_report_created' || isAdmin;
+      });
+    }
+
     function getLocalizedValue(value, lang) {
       var normalizedLang = normalizeLang(lang);
       if (value && typeof value === 'object') {
@@ -2374,14 +2488,19 @@
     function renderNotifList(lang) {
       if (!notifList) return;
       while (notifList.firstChild) notifList.removeChild(notifList.firstChild);
-      if (mockNotifs.length === 0) {
+      var shown = visibleNotifs();
+      if (shown.length === 0) {
         var emptyDiv = document.createElement('div');
         emptyDiv.className = 'empty-state empty-state-compact';
         emptyDiv.textContent = notificationI18n[normalizeLang(lang)].emptyText;
         notifList.appendChild(emptyDiv);
         return;
       }
-      mockNotifs.forEach(function (n) {
+      shown.forEach(function (n) {
+        if (n.type === 'issue_report_created') {
+          notifList.appendChild(renderIssueReportNotif(n, lang));
+          return;
+        }
         var isAssign = n.type === 'assignment_created_annotator' || n.type === 'assignment_created_reviewer';
         var itemDiv = document.createElement('div');
         itemDiv.className = 'notif-item' + (n.read ? ' is-read' : '');
@@ -2416,8 +2535,53 @@
       });
     }
 
+    /* 第 9 列：標題「有新的問題回報」，第二行是回報編號與摘要，第三行是回報者與時間。
+       整則是連結。全部用 textContent 寫入，摘要是使用者填的文字。 */
+    function renderIssueReportNotif(n, lang) {
+      var t = notificationI18n[normalizeLang(lang)];
+      var itemLink = document.createElement('a');
+      itemLink.className = 'notif-item notif-item-link' + (n.read ? ' is-read' : '');
+      itemLink.href = n.href;
+      itemLink.setAttribute('data-testid', 'notif-issue-report');
+
+      var iconSpan = document.createElement('span');
+      iconSpan.className = 'notif-item-icon notif-icon-report';
+      // Lucide message-square-warning — static markup, no user data
+      iconSpan.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v2"/><path d="M12 13h.01"/></svg>';
+      itemLink.appendChild(iconSpan);
+
+      var bodyDiv = document.createElement('div');
+      bodyDiv.className = 'notif-item-body';
+      var titleP = document.createElement('p');
+      titleP.className = 'notif-item-text';
+      titleP.textContent = t.eventIssueReportCreated;
+      bodyDiv.appendChild(titleP);
+      var reportP = document.createElement('p');
+      reportP.className = 'notif-item-sub';
+      var idSpan = document.createElement('span');
+      idSpan.className = 'notif-item-mono';
+      idSpan.textContent = n.reportId;
+      reportP.appendChild(idSpan);
+      reportP.appendChild(document.createTextNode(' ' + getLocalizedValue(n.reportSummary, lang)));
+      bodyDiv.appendChild(reportP);
+      var timeSpan = document.createElement('span');
+      timeSpan.className = 'notif-item-time';
+      timeSpan.textContent = getLocalizedValue(n.actorName, lang) + ' · ' + getLocalizedValue(n.time, lang);
+      bodyDiv.appendChild(timeSpan);
+      itemLink.appendChild(bodyDiv);
+
+      if (!n.read) {
+        var dotSpan = document.createElement('span');
+        dotSpan.className = 'notif-item-dot';
+        dotSpan.setAttribute('aria-hidden', 'true');
+        itemLink.appendChild(dotSpan);
+      }
+      itemLink.addEventListener('click', function () { n.read = true; });
+      return itemLink;
+    }
+
     function updateNotifBadge() {
-      var unread = mockNotifs.filter(function (n) { return !n.read; }).length;
+      var unread = visibleNotifs().filter(function (n) { return !n.read; }).length;
       var badgeText = unread > 9 ? '9+' : String(unread);
       [notifBadge, document.getElementById('mobileNotificationBadge')].forEach(function (el) {
         if (!el) return;
@@ -2429,6 +2593,11 @@
         }
       });
     }
+
+    refreshNotificationsForRole = function () {
+      updateNotifBadge();
+      if (notifDropdown && !notifDropdown.classList.contains('hidden')) renderNotifList(readStoredLang());
+    };
 
     function setNotifBellsExpanded(expanded) {
       [notifBellBtn, document.getElementById('mobileNotificationBellBtn')].forEach(function (btn) {
@@ -2631,6 +2800,7 @@
     readStoredAvatar: readStoredAvatar,
     writeStoredAvatar: writeStoredAvatar,
     clearStoredAvatar: clearStoredAvatar,
+    isIssueTrackerConfigured: isIssueTrackerConfigured,
     BYPASS_WORDING: BYPASS_WORDING,
     ONE_TIME_LINK_WORDING: ONE_TIME_LINK_WORDING,
   };

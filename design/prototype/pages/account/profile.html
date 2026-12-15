@@ -1010,6 +1010,17 @@
                 <td class="col-ch"><div class="toggle-wrap"><label class="toggle-switch"><input type="checkbox" id="ne6-inapp" checked aria-label="你被分配審核清單 — 站內通知" /><span class="toggle-slider"></span></label></div></td>
                 <td class="col-ch"><div class="toggle-wrap"><label class="toggle-switch"><input type="checkbox" id="ne6-email" checked aria-label="你被分配審核清單 — 電子郵件" /><span class="toggle-slider"></span></label></div></td>
               </tr>
+              <!-- 規格 01-04 §通知設定 第 3 條、06-03 Q7（#1073）：第七列只有系統管理員看得到 -->
+              <tr id="notifE7Row" class="hidden">
+                <td>
+                  <p class="event-name" id="notifE7Name">有新的問題回報</p>
+                  <div class="event-meta">
+                    <span class="event-trigger" id="notifE7Trigger">有人送出問題回報時通知我</span>
+                  </div>
+                </td>
+                <td class="col-ch"><div class="toggle-wrap"><label class="toggle-switch"><input type="checkbox" id="ne7-inapp" checked aria-label="有新的問題回報 — 站內通知" /><span class="toggle-slider"></span></label></div></td>
+                <td class="col-ch"><div class="toggle-wrap"><label class="toggle-switch"><input type="checkbox" id="ne7-email" checked aria-label="有新的問題回報 — 電子郵件" /><span class="toggle-slider"></span></label></div></td>
+              </tr>
             </tbody>
           </table>
 
@@ -1257,6 +1268,8 @@
         notifE5Trigger:          '有新的標記清單指派給我時通知我',
         notifE6Name:             '你被分配審核清單',
         notifE6Trigger:          '有新的審核清單指派給我時通知我',
+        notifE7Name:             '有新的問題回報',
+        notifE7Trigger:          '有人送出問題回報時通知我',
         saveNotifLabel:          '儲存設定',
         toastNotifSuccess:       '通知設定已儲存',
         errNameRequired:         '姓名為必填欄位',
@@ -1354,6 +1367,8 @@
         notifE5Trigger:          'Notify me when a new annotation list is assigned to me',
         notifE6Name:             'You are assigned a review list',
         notifE6Trigger:          'Notify me when a new review list is assigned to me',
+        notifE7Name:             'New problem report',
+        notifE7Trigger:          'Notify me when someone submits a problem report',
         saveNotifLabel:          'Save settings',
         toastNotifSuccess:       'Notification settings saved',
         errNameRequired:         'Name is required',
@@ -1408,8 +1423,15 @@
         'notifE4Name', 'notifE4Trigger',
         'notifE5Name', 'notifE5Trigger',
         'notifE6Name', 'notifE6Trigger',
+        'notifE7Name', 'notifE7Trigger',
         'saveNotifLabel',
       ];
+
+      /* 規格 01-04 §通知設定 第 3 條：第七列只有系統管理員看得到。 */
+      const notifE7Row = document.getElementById('notifE7Row');
+      if (notifE7Row) {
+        notifE7Row.classList.toggle('hidden', window.LabelSuiteSharedSidebar.getStoredSystemRole() !== 'super_admin');
+      }
 
       window.LabelSuiteSharedSidebar.updateUserChip({
         roleLabel: window.LabelSuiteSharedSidebar.getStoredSystemRole() === 'super_admin'
