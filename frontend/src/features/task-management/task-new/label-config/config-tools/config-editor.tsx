@@ -59,7 +59,7 @@ export function ConfigEditorPanel({
         onChange={(event) => {
           onEdit(event.target.value);
         }}
-        className="h-60 min-h-60 bg-(--color-code-bg) font-mono text-(length:--text-caption) text-(--color-code-fg)"
+        className="h-60 min-h-60 bg-code font-mono text-(length:--text-caption) text-code-foreground"
       />
       {error === null ? null : (
         <Alert variant="error" id={errorId} data-testid="config-error" className="mt-1.5 py-2">

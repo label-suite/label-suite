@@ -25,7 +25,8 @@ export function TaxonomyColorInput({ color, label, onChange }: TaxonomyColorInpu
       <ColorDot color={paintColor(color)} className="size-4" />
       <Input
         type="color"
-        value={color ?? "#000000"}
+        // Without a colour the browser's own default shows; the square shows the palette.
+        value={color ?? ""}
         aria-label={label}
         className="absolute inset-0 size-full cursor-pointer p-0 opacity-0"
         onChange={(event) => {

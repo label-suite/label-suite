@@ -111,6 +111,9 @@ const EXPECTED_LIGHT_MAPPING: Record<string, string> = {
   "--official-run": "var(--color-accent)",
   "--official-run-bg": "var(--color-accent-bg)",
   "--official-run-border": "var(--color-accent-border)",
+  // The New Task settings editor's ground and text (task-new-preview-advanced, F6): only token names.
+  "--code": "var(--color-code-bg)",
+  "--code-foreground": "var(--color-code-fg)",
 };
 
 /**
