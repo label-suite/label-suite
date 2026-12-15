@@ -221,7 +221,9 @@ function placement(phone: boolean) {
     avoidCollisions: !phone,
     className: cn(
       "flex w-(--radix-popover-trigger-width) flex-col gap-0 p-0 shadow-xl",
-      phone ? "max-h-[78vh] rounded-t-(--radius-xl) rounded-b-none" : "max-h-[min(70vh,480px)]",
+      phone
+        ? "z-(--z-modal) max-h-[78vh] rounded-t-(--radius-xl) rounded-b-none"
+        : "max-h-[min(70vh,480px)]",
     ),
   };
 }

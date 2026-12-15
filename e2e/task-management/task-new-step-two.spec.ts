@@ -559,6 +559,15 @@ test.describe("工具卡與選擇器的版面", () => {
         expect(Math.abs(panelBox.y + panelBox.height - viewport.height)).toBeLessThan(2);
         expect(Math.abs(panelBox.width - viewport.width)).toBeLessThan(2);
       }
+      // The panel's lowest point must hit the panel itself, not the bottom navigation over it.
+      const lowestHit = await panel.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height - 4);
+        return hit !== null && element.contains(hit);
+      });
+      expect(lowestHit).toBe(true);
+      // An option is clickable without force, so Playwright's own hit-test passes.
+      await panel.getByTestId("taxonomy-preview-option").last().click({ trial: true });
     });
   }
 });

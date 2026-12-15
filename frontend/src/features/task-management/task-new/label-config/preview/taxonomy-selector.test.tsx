@@ -226,6 +226,15 @@ describe("TaxonomySelector", () => {
       expect(screen.getByTestId("taxonomy-selector-sheet-anchor")).toHaveClass("fixed", "bottom-0");
     });
 
+    it("階層選擇器 手機 390: the sheet sits on the modal layer, above the bottom navigation", async () => {
+      windowWidth(390);
+      await open();
+
+      const sheet = screen.getByRole("dialog", { name: /選擇階層標籤/ });
+      expect(sheet).toHaveClass("z-(--z-modal)");
+      expect(sheet).not.toHaveClass("z-(--z-dropdown)");
+    });
+
     it("stays a dropdown under the trigger on a wide window", async () => {
       windowWidth(1470);
       await open();
