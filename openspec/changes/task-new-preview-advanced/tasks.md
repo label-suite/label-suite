@@ -34,7 +34,7 @@
 - **共用層**：本單不改 `frontend/src/components/`、`frontend/src/app/`（測試檔除外）與 `frontend/src/lib/` 的程式；`frontend/src/lib/i18n/locales/{zh-TW,en}/taskNew.json` 只在既有分組加字（D 風險最後一列）。
 - **提交**：每組完成、通過該組的檢查後提交，以 `git commit -o <該組的路徑>` 指定檔案；該組要能單獨 build、測試全綠。不得用 `git stash`、`git reset --hard` 或 `--amend`；commit 帶 `Co-Authored-By` trailer。
 - **範圍**：
-  - 不改 `backend/app/core/`、`docs/specs/`、`docs/specs/00-prd.mdx`、`design/prototype/`、`design/system/tokens/`。例外：規劃階段已提交、以 spec-writing 改的 `docs/specs/03-task-management/02-task-new.mdx`（S157 與 Q24，`25f9a421`），以及 ops 在歸檔時依 `AGENTS.md` §Spec delivery progress 改的 `docs/specs/03-task-management/index.mdx` 實作進度格；實作 task 不再動這兩個檔。
+  - 不改 `backend/app/core/`、`docs/specs/`、`docs/specs/00-prd.mdx`、`design/prototype/`、`design/system/tokens/`。例外：規劃階段已提交、以 spec-writing 改的 `docs/specs/03-task-management/02-task-new.mdx`（S157 與 Q24，`25f9a421`；實作中依維護者 2026-12-15 裁定補的 Q25，`35e42afd`），以及 ops 在歸檔時依 `AGENTS.md` §Spec delivery progress 改的 `docs/specs/03-task-management/index.mdx` 實作進度格；實作 task 不再動這兩個檔。
   - `design/system/` 只改 `components/button.md`（5.1，Q20）與 `design-gaps.md`（3.2，Q21）。
   - 不做建立任務的端點與它對 `validate_task_config` 的呼叫（#762）；不做標記工作區（#778、#779）。
   - 沒有 migration，沒有 `[@dba]` task（sd §資料模型異動）。
@@ -149,8 +149,8 @@
 
 本組只做跨組的整合檢查，不補前面各組欠的測試或文件。
 
-- [ ] 8.1 後端整體：共同約定的後端全套檢查七項，PostgreSQL 回合 0 skipped；`git diff --stat origin/main -- backend/app/core backend/alembic` 沒有任何檔案。[@backend-developer]
-- [ ] 8.2 前端與 E2E 整體：前端全套檢查四項與前端契約漂移檢查；`E2E_BASE_URL=http://localhost:5761 E2E_API_URL=http://localhost:8761 pnpm --filter e2e test` 全套旅程（含既有的 `e2e/task-management/task-new*.spec.ts`）；`pnpm --filter e2e test:static`；`node scripts/check-component-reuse.mjs`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict`、`pnpm exec openspec validate task-new-preview-advanced --strict` 都通過；`git diff --stat 3b556405..HEAD -- design/prototype design/system/tokens docs/specs ':(exclude)docs/specs/03-task-management/index.mdx'` 沒有任何檔案（`3b556405` 是 tasks 定稿的 commit，之前已提交的 S157 對齊不算；`index.mdx` 留給 ops 改實作進度格）。[@frontend-developer]
+- [x] 8.1 後端整體：共同約定的後端全套檢查七項，PostgreSQL 回合 0 skipped；`git diff --stat origin/main -- backend/app/core backend/alembic` 沒有任何檔案。[@backend-developer]
+- [ ] 8.2 前端與 E2E 整體：前端全套檢查四項與前端契約漂移檢查；`E2E_BASE_URL=http://localhost:5761 E2E_API_URL=http://localhost:8761 pnpm --filter e2e test` 全套旅程（含既有的 `e2e/task-management/task-new*.spec.ts`）；`pnpm --filter e2e test:static`；`node scripts/check-component-reuse.mjs`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict`、`pnpm exec openspec validate task-new-preview-advanced --strict` 都通過；`git diff --stat origin/main...HEAD -- design/prototype design/system/tokens docs/specs ':(exclude)docs/specs/03-task-management/index.mdx' ':(exclude)docs/specs/03-task-management/02-task-new.mdx'` 沒有任何檔案，且 `git log --format=%h origin/main..HEAD -- docs/specs/03-task-management/02-task-new.mdx` 只有 `25f9a421` 與 `35e42afd`（以三點差異只看本分支的改動，合併 main 帶進來的不算；`index.mdx` 留給 ops 改實作進度格）。[@frontend-developer]
 
 ## Workflow follow-up
 
