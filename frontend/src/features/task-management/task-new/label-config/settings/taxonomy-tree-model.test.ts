@@ -14,9 +14,11 @@ import {
   moveNode,
   newLeaf,
   nextNodeId,
+  nodeAt,
   readTree,
   removeNode,
   treeMessage,
+  treeMessageOf,
   updateNode,
   type TreeNode,
 } from "./taxonomy-tree-model";
@@ -123,5 +125,56 @@ describe("treeMessage", () => {
 
   it("has nothing for a valid tree", () => {
     expect(treeMessage(FIELD, TREE)).toBeNull();
+  });
+});
+
+describe("taxonomy tree model edges", () => {
+  it("reads a malformed node as blank fields and an empty branch", () => {
+    expect(readTree([null, { id: 1, name: 2, color: 3, children: "x" }])).toEqual([
+      { id: "", name: "", color: null, children: [] },
+      { id: "", name: "", color: null, children: [] },
+    ]);
+  });
+
+  it("finds a node by its path and reports a missing one as undefined", () => {
+    expect(nodeAt(TREE, [0, 1])?.id).toBe("anger");
+    expect(nodeAt(TREE, [0, 5])).toBeUndefined();
+    expect(nodeAt(TREE, [])).toBeUndefined();
+  });
+
+  it("leaves the tree as it is for an empty path", () => {
+    expect(updateNode(TREE, [], (node) => ({ ...node, name: "x" }))).toEqual(TREE);
+    expect(removeNode(TREE, []).map((node) => node.id)).toEqual(["surprise"]);
+    expect(addSibling(TREE, [], leaf("x")).map((node) => node.id)).toEqual([
+      "emotion",
+      "x",
+      "surprise",
+    ]);
+    expect(moveNode(TREE, [], -1)).toEqual(TREE);
+  });
+
+  it("does not move the last node further down", () => {
+    expect(moveNode(TREE, [1], 1)).toEqual(TREE);
+  });
+
+  it("words an empty optional tree as no problem", () => {
+    expect(treeMessage({ ...FIELD, required: false }, [])).toBeNull();
+  });
+
+  it.each([
+    ["required", ["label_options"], "empty"],
+    ["too_many_nodes", ["label_options"], "tooManyNodes"],
+    ["blank_item", ["label_options", 0, "name"], "blank"],
+    ["too_long", ["label_options", 0, "name"], "tooLong"],
+    ["duplicate_id", ["label_options", 1, "id"], "duplicateId"],
+    ["too_deep", ["label_options", 0], "tooDeep"],
+    ["branch_color", ["label_options", 0, "color"], "branchColor"],
+    ["invalid_color", ["label_options", 0, "color"], "invalidColor"],
+    ["wrong_type", ["label_options", 0, "color"], "invalidColor"],
+    ["wrong_type", ["label_options", 0, "children"], "children"],
+    ["wrong_type", ["label_options", 0, "name"], "blank"],
+    ["unknown_key", ["label_options", 0, "x"], null],
+  ] as const)("maps the code %s at %j to %s", (code, path, message) => {
+    expect(treeMessageOf([...path], code)).toBe(message);
   });
 });
