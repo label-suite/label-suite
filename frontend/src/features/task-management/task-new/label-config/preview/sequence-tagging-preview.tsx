@@ -6,6 +6,8 @@ import { snapSelection } from "../snap-selection";
 import { blockingSpans, type SpanRange } from "../span-rules";
 import { MarkedSpanList } from "./marked-span-list";
 import type { OutputPreviewProps } from "./output-preview-props";
+import { PrefillErrorList } from "./prefill-error-list";
+import { prefilledSpans } from "./prefill-values";
 import { colorFor, labelsOf, snapUnitOf, sourceText, spanFieldKeys } from "./preview-source";
 import { OmittedSource, TypeChips } from "./span-parts";
 import { SpanRejection } from "./span-rejection";
@@ -54,8 +56,8 @@ function refusalOf(
 }
 
 /** The sequence preview's trial state: marks that never overlap. */
-function useSequenceMarks(text: string, snap: string, locale: string) {
-  const [marks, setMarks] = useState<Mark[]>([]);
+function useSequenceMarks(text: string, snap: string, locale: string, initial: readonly Mark[]) {
+  const [marks, setMarks] = useState<Mark[]>([...initial]);
   const [pending, setPending] = useState<Pending | null>(null);
   const onSelect = (range: SpanRange) => {
     const snapped = snapSelection(text, range, snap, locale);
@@ -81,6 +83,8 @@ function useSequenceMarks(text: string, snap: string, locale: string) {
  * way; pressing a type then keeps the selection and adds nothing (S165).
  * Touching a mark is fine (S163). Word snapping applies when the drag ends.
  * When the text was too large to bring back, no selectable text is drawn.
+ * The prefilled spans are the starting marks; a legal one past the shown cut
+ * is only listed, and the rejected ones are listed under the text (S162).
  */
 export function SequenceTaggingPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
@@ -91,6 +95,7 @@ export function SequenceTaggingPreview(props: OutputPreviewProps) {
     text,
     snapUnitOf(props),
     props.locale,
+    prefilledSpans(props.prefill?.value),
   );
   const inside = isInside(pending, marks);
   const textMarks: TextMark[] = marks.map((mark, index) => ({
@@ -123,6 +128,7 @@ export function SequenceTaggingPreview(props: OutputPreviewProps) {
         />
       )}
       <SpanRejection message={refusalOf(pending, marks, text, t)} />
+      <PrefillErrorList rejected={props.prefill?.rejected ?? []} />
       <TypeChips
         title={t("labelConfig.preview.labelTypes")}
         labels={labels}

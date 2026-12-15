@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BlockedScreen } from "@/components/blocked-screen";
-import { useActiveTabBlocked, useActiveTabFresh } from "@/features/app-shell";
+import { showToast, useActiveTabBlocked, useActiveTabFresh } from "@/features/app-shell";
 import { TaskNewView, useTaskNew } from "@/features/task-management";
 import { TASK_LIST_HREF } from "@/lib/route-paths";
 
@@ -17,7 +17,8 @@ const FRAME =
  * §元件樹): a composition layer inside the signed-in shell. It reads the
  * active tab's marks, the New Task model and the unsaved-work wiring, and
  * draws the wizard or, once an open tab has lost the create cell, the blocked
- * screen alone (clarification Q16). A newly opened tab that cannot be used
+ * screen alone (clarification Q16). Step two's config tool card raises its
+ * notices through the shell's toast. A newly opened tab that cannot be used
  * leaves for the task list while it shows the skeleton. The browser title is
  * 「Label Suite — 新增任務」 in every state.
  */
@@ -55,6 +56,7 @@ export function TaskNewPage() {
         model={screen === "leaving" ? { ...model, status: "loading" } : model}
         onCancel={unsaved.cancel}
         leave={unsaved.leave}
+        notify={showToast}
       />
     </div>
   );

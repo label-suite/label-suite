@@ -1,58 +1,48 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
-import { cn } from "@/lib/utils";
-
+import { useDataProblemMessage } from "../use-data-problem-message";
 import type { OutputPreviewProps } from "./output-preview-props";
-import { labelOptions } from "./preview-source";
+import { prefilledSelection } from "./prefill-values";
+import { selectorNodes } from "./selector-nodes";
+import { TaxonomySelector } from "./taxonomy-selector";
 
-/** The declaration's limit on how many may be ticked; 0 (or none) is no limit. */
+/** The limit the declaration's `prefill.selectionLimit` names (Q26); 0 (or none) is no limit. */
 function limitOf(props: OutputPreviewProps): number {
-  const key = props.type.declaration.fields.find((field) => field.kind === "number")?.key;
-  const value = key === undefined ? undefined : props.type.settings[key];
+  const key = props.type.declaration.prefill?.selectionLimit ?? null;
+  const value = key === null ? undefined : props.type.settings[key];
   return typeof value === "number" && value > 0 ? value : 0;
 }
 
 /**
- * The multi-label preview, one level this time (ui-design §八種預覽互動「多標籤」;
- * M3): one checkbox per root label. With a limit above 0, the unticked
- * options are disabled once the limit is reached and come back when one is
- * unticked; 0 means no limit. The searchable tree selector is #761's.
+ * The multi-label preview (ui-design §階層選擇器; spec task-label-config
+ * 「單一標籤與多標籤預覽」「階層選擇器」): the searchable tree selector. The
+ * selection is trial state of this preview only; it follows nodes by id, so
+ * a leaf that becomes a branch stays selected (S109) and a deleted node drops
+ * out of the selection (S167). It starts on the preview record's prefilled
+ * selection, never cut to the limit (S157); the prefill's data problems are
+ * the lines below the trigger (S158, S159, E4).
  */
 export function MultiLabelPreview(props: OutputPreviewProps) {
-  const [ticked, setTicked] = useState<string[]>([]);
-  const limit = limitOf(props);
-  const full = limit > 0 && ticked.length >= limit;
-
+  const { t } = useTranslation("taskNew");
+  const message = useDataProblemMessage();
+  const errors = (props.prefill?.problems ?? []).map(message);
+  const [selected, setSelected] = useState<readonly string[]>(() =>
+    prefilledSelection(props.prefill?.value),
+  );
+  const nodes = selectorNodes(props);
+  const known = new Set(nodes.map((node) => node.id));
+  const live = selected.filter((id) => known.has(id));
   return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="sr-only">{props.type.name}</legend>
-      {labelOptions(props).map((label) => {
-        const checked = ticked.includes(label.name);
-        const disabled = full && !checked;
-        return (
-          <label
-            key={label.name}
-            data-testid="taxonomy-preview-option"
-            className={cn(
-              "flex min-h-8 items-center gap-(--space-sm) rounded-(--radius-sm) px-2 py-1 text-(length:--text-meta) font-semibold text-foreground",
-              disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-card",
-            )}
-          >
-            <input
-              type="checkbox"
-              checked={checked}
-              disabled={disabled}
-              className="size-4 cursor-[inherit] accent-ring"
-              onChange={() => {
-                setTicked(
-                  checked ? ticked.filter((name) => name !== label.name) : [...ticked, label.name],
-                );
-              }}
-            />
-            {label.name}
-          </label>
-        );
-      })}
-    </fieldset>
+    <TaxonomySelector
+      nodes={nodes}
+      selected={live}
+      limit={limitOf(props)}
+      errors={errors}
+      label={props.type.name || t("labelConfig.selector.title")}
+      onToggle={(id) => {
+        setSelected(live.includes(id) ? live.filter((item) => item !== id) : [...live, id]);
+      }}
+    />
   );
 }

@@ -5,6 +5,7 @@ import { EmptyCompact } from "@/components/ui/empty";
 
 import { regressionColor } from "../entity-palette";
 import type { OutputPreviewProps } from "./output-preview-props";
+import { prefilledNumbers } from "./prefill-values";
 import { RegressionSlider } from "./regression-slider";
 
 /** One dimension as the preview reads it. */
@@ -56,11 +57,14 @@ function isNumber(value: unknown): value is number {
  * The single and multi dimension previews (ui-design §八種預覽互動「單維度」
  * 「多維度」): per dimension its name after a dot in its data colour, then the
  * slider row. Colour only helps: names, values and bounds are all text. No
- * dimension at all shows 「請先新增維度」, never a blank (S146).
+ * dimension at all shows 「請先新增維度」, never a blank (S146). A slider
+ * starts at the prefilled value: the one number, or the value under its
+ * dimension's name (S133).
  */
 export function DimensionPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
   const dimensions = dimensionsOf(props);
+  const prefilled = prefilledNumbers(props.prefill?.value);
   if (dimensions.length === 0)
     return <EmptyCompact>{t("labelConfig.preview.noDimensions")}</EmptyCompact>;
 
@@ -87,6 +91,7 @@ export function DimensionPreview(props: OutputPreviewProps) {
                 max={max}
                 step={step}
                 color={regressionColor(index)}
+                initial={prefilled.single ?? prefilled.byName.get(name) ?? null}
               />
             ) : null}
           </div>

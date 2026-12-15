@@ -1,47 +1,13 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { snapSelection } from "../snap-selection";
-import type { SpanRange } from "../span-rules";
 import { MarkedSpanList } from "./marked-span-list";
 import type { OutputPreviewProps } from "./output-preview-props";
+import { PrefillErrorList } from "./prefill-error-list";
+import { prefilledSpans } from "./prefill-values";
 import { colorFor, labelsOf, snapUnitOf, sourceText, spanFieldKeys } from "./preview-source";
 import { OmittedSource, TypeChips } from "./span-parts";
 import { SpanText } from "./span-text";
-
-/** One trial entity: a range and its type. */
-interface Entity extends SpanRange {
-  /** The type's name. */
-  label: string;
-}
-
-/** The entity preview's trial state: both orders of type and drag (S87–S90). */
-function useEntityMarks(text: string, snap: string, locale: string) {
-  const [entities, setEntities] = useState<Entity[]>([]);
-  const [active, setActive] = useState<string | null>(null);
-  const [pending, setPending] = useState<SpanRange | null>(null);
-
-  const onSelect = (range: SpanRange) => {
-    const snapped = snapSelection(text, range, snap, locale);
-    if (active === null) setPending(snapped);
-    else setEntities([...entities, { ...snapped, label: active }]);
-  };
-  const onType = (label: string) => {
-    if (active === label) {
-      setActive(null);
-      return;
-    }
-    setActive(label);
-    if (pending !== null) {
-      setEntities([...entities, { ...pending, label }]);
-      setPending(null);
-    }
-  };
-  const onDelete = (index: number) => {
-    setEntities(entities.filter((_, i) => i !== index));
-  };
-  return { entities, active, pending, onSelect, onType, onDelete };
-}
+import { useEntityMarks } from "./use-entity-marks";
 
 /**
  * The entity recognition preview (ui-design §八種預覽互動「實體辨識」): both
@@ -55,7 +21,12 @@ export function EntityRecognitionPreview(props: OutputPreviewProps) {
   const labels = labelsOf(props.type.settings[spanFieldKeys(props).labels]);
   const source = sourceText(props.record, t("labelConfig.preview.sequenceSample"));
   const text = source.kind === "text" ? source.text : "";
-  const marks = useEntityMarks(text, snapUnitOf(props), props.locale);
+  const marks = useEntityMarks(
+    text,
+    snapUnitOf(props),
+    props.locale,
+    prefilledSpans(props.prefill?.value),
+  );
 
   return (
     <div className="flex flex-col gap-(--space-sm)">
@@ -73,6 +44,7 @@ export function EntityRecognitionPreview(props: OutputPreviewProps) {
           testId="sequence-source-text"
         />
       )}
+      <PrefillErrorList rejected={props.prefill?.rejected ?? []} />
       <TypeChips
         title={t("labelConfig.preview.entityTypes")}
         labels={labels}

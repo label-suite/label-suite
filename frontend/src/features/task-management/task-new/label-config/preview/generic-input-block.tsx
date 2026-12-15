@@ -9,14 +9,26 @@ export interface GenericInputBlockProps {
   blocks: readonly PreviewBlock[];
   /** The chosen input type's field count; two titles an item pair's blocks. */
   inputFieldCount: number;
+  /** The item-name card's names as typed; a blank one keeps the default title. */
+  itemNames?: readonly string[];
+}
+
+/** The typed name when it is not blank, else the default title. */
+function titleOf(typed: string | undefined, fallback: string | null): string | null {
+  return typed !== undefined && typed.trim() !== "" ? typed : fallback;
 }
 
 /**
  * The generic 「原始文本」 block (ui-design §預覽的共通規則 第 2 條): shown once,
  * with one text block for one input and two titled blocks for an item pair
- * (the columns' original names; 句子 A／B before any dataset).
+ * (the item-name card's names; a blank one falls back to the column's
+ * original name, or 句子 A／B before any dataset).
  */
-export function GenericInputBlock({ blocks, inputFieldCount }: GenericInputBlockProps) {
+export function GenericInputBlock({
+  blocks,
+  inputFieldCount,
+  itemNames = [],
+}: GenericInputBlockProps) {
   const { t } = useTranslation("taskNew");
   const sample = t("labelConfig.preview.sample");
   const pairWithoutData =
@@ -24,15 +36,18 @@ export function GenericInputBlock({ blocks, inputFieldCount }: GenericInputBlock
   const shown: { title: string | null; block: PreviewBlock }[] = pairWithoutData
     ? [
         {
-          title: t("labelConfig.preview.pairSample.first"),
+          title: titleOf(itemNames[0], t("labelConfig.preview.pairSample.first")),
           block: { column: null, content: { kind: "sample" } },
         },
         {
-          title: t("labelConfig.preview.pairSample.second"),
+          title: titleOf(itemNames[1], t("labelConfig.preview.pairSample.second")),
           block: { column: null, content: { kind: "sample" } },
         },
       ]
-    : blocks.map((block) => ({ title: blocks.length > 1 ? block.column : null, block }));
+    : blocks.map((block, index) => ({
+        title: blocks.length > 1 ? titleOf(itemNames[index], block.column) : null,
+        block,
+      }));
 
   return (
     <section

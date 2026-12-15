@@ -1,0 +1,101 @@
+/**
+ * The dataset prefill's pure transitions (system-design §狀態 從資料集帶入;
+ * clarification Q4, Q25): progress, reset and the answers that finish, refuse
+ * or are ignored.
+ */
+import { beforeEach, describe, expect, it } from "vitest";
+
+import type { PrefillFileSummary } from "./dataset/prefill-scan";
+import { prefillLimits } from "./draft-jobs";
+import { prefillProgress, receivePrefill, resetPrefill, startPrefill } from "./draft-prefill";
+import { getTaskNewDraft, resetTaskNewDraft } from "./task-new-draft-store";
+import { OPTIONS_ZH } from "./task-new-fixtures.test-helper";
+
+const SUMMARY: PrefillFileSummary = { recordCount: 0, columns: [], firstRecord: null };
+
+beforeEach(() => {
+  resetTaskNewDraft();
+});
+
+function reading(fileIds: string[]) {
+  return startPrefill(getTaskNewDraft(), "basis", fileIds, [1, 2]);
+}
+
+describe("startPrefill and resetPrefill", () => {
+  it("starts reading with the basis and jobs, and resets back to idle", () => {
+    const started = reading(["a", "b"]);
+
+    expect(started.prefill).toMatchObject({ status: "reading", basis: "basis", jobIds: [1, 2] });
+    expect(resetPrefill(started).prefill).toMatchObject({ status: "idle", basis: null });
+  });
+
+  it("returns the same draft when there is nothing to reset", () => {
+    const draft = getTaskNewDraft();
+
+    expect(resetPrefill(draft)).toBe(draft);
+  });
+});
+
+describe("prefillProgress", () => {
+  it("shares one file's percent over every file and keeps the draft when nothing moves", () => {
+    const started = reading(["a", "b"]);
+
+    const half = prefillProgress(started, "b", 50);
+    expect(half.prefill.progress).toBe(75);
+    expect(prefillProgress(half, "b", 50)).toBe(half);
+  });
+
+  it("ignores a file that is not being read and a prefill that is not reading", () => {
+    const started = reading(["a"]);
+
+    expect(prefillProgress(started, "other", 40)).toBe(started);
+    expect(prefillProgress(getTaskNewDraft(), "a", 40)).toBe(getTaskNewDraft());
+  });
+});
+
+describe("receivePrefill", () => {
+  it("ignores an answer when no prefill is reading or the file is not one of its files", () => {
+    const idle = getTaskNewDraft();
+    const started = reading(["a"]);
+
+    expect(receivePrefill(idle, "a", SUMMARY, OPTIONS_ZH)).toBe(idle);
+    expect(receivePrefill(started, "other", SUMMARY, OPTIONS_ZH)).toBe(started);
+  });
+
+  it("marks the prefill unreadable for a file that could not be read or without options", () => {
+    const started = reading(["a", "b"]);
+
+    expect(receivePrefill(started, "a", null, OPTIONS_ZH).prefill).toMatchObject({
+      status: "unreadable",
+      jobIds: [],
+    });
+    expect(receivePrefill(started, "a", SUMMARY, null).prefill.status).toBe("unreadable");
+  });
+
+  it("waits for the other files and finishes on the last answer", () => {
+    const started = reading(["a", "b"]);
+
+    const waiting = receivePrefill(started, "a", SUMMARY, OPTIONS_ZH);
+    expect(waiting.prefill.status).toBe("reading");
+
+    const done = receivePrefill(waiting, "b", SUMMARY, OPTIONS_ZH);
+    expect(done.prefill).toMatchObject({ progress: 100, jobIds: [], version: 1 });
+    expect(done.prefill.plan).not.toBeNull();
+    expect(["done", "failed"]).toContain(done.prefill.status);
+  });
+});
+
+describe("prefillLimits", () => {
+  it("uses the shipped limits without options and the tree's own with them", () => {
+    expect(prefillLimits(null)).toMatchObject({
+      maxDepth: 8,
+      maxNodes: 500,
+      maxTextLength: 100,
+      distinctValuesMax: 500,
+    });
+    expect(prefillLimits(OPTIONS_ZH).distinctValuesMax).toBe(
+      OPTIONS_ZH.limits.prefillDistinctValuesMax,
+    );
+    expect(prefillLimits({ ...OPTIONS_ZH, categories: [] }).maxNodes).toBe(500);
+  });
+});

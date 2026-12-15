@@ -1030,7 +1030,7 @@
       },
       "LabelTreeField": {
         "additionalProperties": false,
-        "description": "A tree of labels; ``add_label`` names its add-root button.",
+        "description": "A tree of labels; ``add_label`` names its add-root button.\n\n``max_depth`` counts the roots as level 1; ``max_text_length`` limits a node's id and\nits name, each in code points. The default and every template keep all three.",
         "properties": {
           "addLabel": {
             "title": "Addlabel",
@@ -1067,6 +1067,18 @@
             "title": "Label",
             "type": "string"
           },
+          "maxDepth": {
+            "title": "Maxdepth",
+            "type": "integer"
+          },
+          "maxNodes": {
+            "title": "Maxnodes",
+            "type": "integer"
+          },
+          "maxTextLength": {
+            "title": "Maxtextlength",
+            "type": "integer"
+          },
           "required": {
             "title": "Required",
             "type": "boolean"
@@ -1079,6 +1091,9 @@
           "required",
           "hint",
           "addLabel",
+          "maxDepth",
+          "maxNodes",
+          "maxTextLength",
           "default"
         ],
         "title": "LabelTreeField",
@@ -2026,6 +2041,19 @@
         ],
         "title": "PermissionKeyData",
         "type": "object"
+      },
+      "PrefillShape": {
+        "enum": [
+          "label",
+          "label_list",
+          "label_paths",
+          "spans",
+          "triples",
+          "number",
+          "number_map",
+          "text"
+        ],
+        "type": "string"
       },
       "ProfileData": {
         "additionalProperties": false,
@@ -2990,14 +3018,26 @@
       },
       "TaskCreationLimits": {
         "additionalProperties": false,
-        "description": "The three limits of the first New Task step.\n\nAttributes:\n    task_name_max_length: The most characters a task name may have.\n    dataset_file_max_bytes: The largest dataset file, in bytes.\n    dataset_min_records: The fewest records the merged dataset may have.",
+        "description": "The limits of the New Task steps.\n\nAttributes:\n    task_name_max_length: The most characters a task name may have.\n    dataset_file_max_bytes: The largest dataset file, in bytes.\n    dataset_min_records: The fewest records the merged dataset may have.\n    config_file_max_bytes: The largest settings file step two reads, in bytes.\n    item_name_max_length: The most code points of each item-pair name.\n    prefill_distinct_values_max: The most distinct values a single-label column\n        may seed.",
         "properties": {
+          "configFileMaxBytes": {
+            "title": "Configfilemaxbytes",
+            "type": "integer"
+          },
           "datasetFileMaxBytes": {
             "title": "Datasetfilemaxbytes",
             "type": "integer"
           },
           "datasetMinRecords": {
             "title": "Datasetminrecords",
+            "type": "integer"
+          },
+          "itemNameMaxLength": {
+            "title": "Itemnamemaxlength",
+            "type": "integer"
+          },
+          "prefillDistinctValuesMax": {
+            "title": "Prefilldistinctvaluesmax",
             "type": "integer"
           },
           "taskNameMaxLength": {
@@ -3008,14 +3048,17 @@
         "required": [
           "taskNameMaxLength",
           "datasetFileMaxBytes",
-          "datasetMinRecords"
+          "datasetMinRecords",
+          "configFileMaxBytes",
+          "itemNameMaxLength",
+          "prefillDistinctValuesMax"
         ],
         "title": "TaskCreationLimits",
         "type": "object"
       },
       "TaskCreationOptionsData": {
         "additionalProperties": false,
-        "description": "What the New Task page offers, from the platform's configuration only.\n\nNo user, task, dataset or permission-matrix content is part of it.\n\nAttributes:\n    categories: The categories, in configuration order.\n    input_types: The input types, in configuration order.\n    auto_input_guess: The rule for guessing input fields.\n    limits: The three limits.",
+        "description": "What the New Task page offers, from the platform's configuration only.\n\nNo user, task, dataset or permission-matrix content is part of it.\n\nAttributes:\n    categories: The categories, in configuration order.\n    input_types: The input types, in configuration order.\n    auto_input_guess: The rule for guessing input fields.\n    limits: The limits.",
         "properties": {
           "autoInputGuess": {
             "$ref": "#/components/schemas/TaskAutoInputGuess"
@@ -3170,13 +3213,47 @@
         "title": "TaskDimensionKeys",
         "type": "object"
       },
+      "TaskEntitySource": {
+        "additionalProperties": false,
+        "description": "Where an output type's entities can come from when both are chosen.\n\nAttributes:\n    key: The settings key recording the source; never a field key.\n    output_type: The source output type's key.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "outputType"
+        ],
+        "title": "TaskEntitySource",
+        "type": "object"
+      },
       "TaskInputTypeOption": {
         "additionalProperties": false,
-        "description": "One input type of a new task.\n\nAttributes:\n    key: The stable key, the task configuration's ``input_type``.\n    name: The name in the request's language.\n    input_field_count: How many input fields it takes exactly; positive.",
+        "description": "One input type of a new task.\n\nAttributes:\n    key: The stable key, the task configuration's ``input_type``.\n    name: The name in the request's language.\n    input_field_count: How many input fields it takes exactly; positive.\n    item_name_fallbacks: One name per input field in the request's language, used\n        when the dataset gives none; ``None`` when it has no item names.",
         "properties": {
           "inputFieldCount": {
             "title": "Inputfieldcount",
             "type": "integer"
+          },
+          "itemNameFallbacks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itemnamefallbacks"
           },
           "key": {
             "title": "Key",
@@ -3190,7 +3267,8 @@
         "required": [
           "key",
           "name",
-          "inputFieldCount"
+          "inputFieldCount",
+          "itemNameFallbacks"
         ],
         "title": "TaskInputTypeOption",
         "type": "object"
@@ -3486,8 +3564,18 @@
       },
       "TaskOutputSettings": {
         "additionalProperties": false,
-        "description": "One output type's settings declaration in the request's language.\n\nAttributes:\n    preview: The preview interaction; the frontend picks the component by it.\n    renders_input: Whether its preview shows the input itself.\n    renders_evidence: Whether its preview shows the background reference on top.\n    shows_preview_title: Whether its preview card has the output type's name.\n    preview_order: Its place among the previews, smaller first; never tied.\n    fields: The panel fields in order; the shared ``allow_bypass`` comes last.\n    rejected_keys: Keys a fragment carrying them is wrong for.\n    retired_keys: Old keys removed when settings are read in; never a field key.",
+        "description": "One output type's settings declaration in the request's language.\n\nAttributes:\n    preview: The preview interaction; the frontend picks the component by it.\n    renders_input: Whether its preview shows the input itself.\n    renders_evidence: Whether its preview shows the background reference on top.\n    shows_preview_title: Whether its preview card has the output type's name.\n    preview_order: Its place among the previews, smaller first; never tied.\n    fields: The panel fields in order; the shared ``allow_bypass`` comes last.\n    rejected_keys: Keys a fragment carrying them is wrong for.\n    retired_keys: Old keys removed when settings are read in; never a field key.\n    template: Its default template, a whole settings fragment whose ``text`` values\n        are in the request's language; ``None`` when its defaults are the template.\n    prefill: What it takes from a dataset, or ``None`` when it takes nothing.\n    entity_source: Where its entities can come from, or ``None``.",
         "properties": {
+          "entitySource": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskEntitySource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "fields": {
             "items": {
               "discriminator": {
@@ -3537,6 +3625,16 @@
             "title": "Fields",
             "type": "array"
           },
+          "prefill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskPrefillDeclaration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "preview": {
             "enum": [
               "span_tagging",
@@ -3580,6 +3678,18 @@
           "showsPreviewTitle": {
             "title": "Showspreviewtitle",
             "type": "boolean"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template"
           }
         },
         "required": [
@@ -3590,7 +3700,10 @@
           "previewOrder",
           "fields",
           "rejectedKeys",
-          "retiredKeys"
+          "retiredKeys",
+          "template",
+          "prefill",
+          "entitySource"
         ],
         "title": "TaskOutputSettings",
         "type": "object"
@@ -3650,6 +3763,48 @@
           "traceId"
         ],
         "title": "TaskOutputTypeCatalogDataResponse",
+        "type": "object"
+      },
+      "TaskPrefillDeclaration": {
+        "additionalProperties": false,
+        "description": "What an output type takes from a dataset in step two.\n\nAttributes:\n    shapes: The dataset shapes it takes, at least one, none repeated.\n    seeds: The field key the data seeds, or ``None`` when only the preview starts\n        from the data.\n    selection_limit: The own ``number`` field key holding how many nodes one record\n        may select; a record selecting more blocks the step. ``None`` when there is\n        no such check.",
+        "properties": {
+          "seeds": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seeds"
+          },
+          "selectionLimit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectionlimit"
+          },
+          "shapes": {
+            "items": {
+              "$ref": "#/components/schemas/PrefillShape"
+            },
+            "title": "Shapes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shapes",
+          "seeds",
+          "selectionLimit"
+        ],
+        "title": "TaskPrefillDeclaration",
         "type": "object"
       },
       "TaskRejectedKey": {

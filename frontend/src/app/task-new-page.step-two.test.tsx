@@ -3,7 +3,7 @@
  * 「第二步的設定在換步與切換頁籤時保留」; spec task-label-config
  * 「新增一種輸出類型不必改流程」「第二步分成標記設定與標記預覽兩塊」).
  */
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -18,13 +18,26 @@ import {
   optionsHandler,
 } from "@/features/task-management/task-new/task-new-fixtures.test-helper";
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+import { i18n } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 
 import { NEW_PATH, openAt, stepOne, tabNames, uploadFiles } from "./task-new-page.test-helper";
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllGlobals();
+  await i18n.changeLanguage("zh-TW");
 });
+
+const editor = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: /YAML \/ JSON/ });
+const nextButton = () => screen.getByRole("button", { name: /^(下一步|Next)$/ });
+
+/** Switches the interface language and waits for the options in it. */
+async function switchToEnglish() {
+  await act(async () => {
+    await i18n.changeLanguage("en");
+  });
+  await screen.findByRole("heading", { level: 2, name: "Label configuration" });
+}
 
 /** Fills step one with the `array` sample, single item, and `chips`, then presses Next. */
 async function reachStepTwo(user: UserEvent, category: string, types: string[]) {
@@ -169,4 +182,111 @@ describe("TaskNewPage step two", () => {
       expect(workspace.firstElementChild).toHaveAccessibleName("標記設定");
     },
   );
+
+  it("切回頁籤還原第二步的設定 (設定內容區): the draft and its unsaved state stay, the bypass tick is cleared", async () => {
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachStepTwo(user, "分類", ["單一標籤"]);
+    await user.type(editor(), "# typed");
+    await user.click(screen.getByRole("button", { name: "無法判定 (Bypass)" }));
+
+    await user.click(screen.getByRole("link", { name: "儀表板" }));
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    await user.click(screen.getByRole("tab", { name: "新增任務" }));
+
+    await screen.findByRole("heading", { level: 2, name: "標記設定檔" });
+    expect(editor().value).toContain("# typed");
+    expect(screen.getByRole("button", { name: "儲存" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "無法判定 (Bypass)" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("[03-02-S141] switches default instructions with the language, editor included", async () => {
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachStepTwo(user, "生成", ["自由文字"]);
+
+    await switchToEnglish();
+
+    expect(screen.getByDisplayValue("Read the following content")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Enter your response")).toBeInTheDocument();
+    expect(editor().value).toContain("input_instruction: Read the following content");
+  });
+
+  it("只換仍是預設值的欄位", async () => {
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachStepTwo(user, "生成", ["自由文字"]);
+    const output = screen.getByRole("textbox", { name: "作答區說明" });
+    await user.clear(output);
+    await user.type(output, "請寫摘要");
+
+    await switchToEnglish();
+
+    expect(screen.getByDisplayValue("Read the following content")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("請寫摘要")).toBeInTheDocument();
+  });
+
+  it("[03-02-S142] keeps an unsaved editor and its labels when the language switches", async () => {
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachStepTwo(user, "生成", ["自由文字"]);
+    await user.type(editor(), "# typed");
+    const typed = editor().value;
+
+    await switchToEnglish();
+
+    expect(editor()).toHaveValue(typed);
+    expect(screen.getByDisplayValue("請閱讀以下內容")).toBeInTheDocument();
+  });
+
+  it("[03-02-S76] stops Next while the editor is unsaved, without saving or overwriting it", async () => {
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachStepTwo(user, "分類", ["單一標籤"]);
+    await user.type(editor(), "# typed");
+    const typed = editor().value;
+
+    await user.click(nextButton());
+
+    expect(nextButton()).toBeDisabled();
+    expect(screen.getByTestId("step-two-blocker")).toHaveTextContent("請先儲存 Code 內容");
+    expect(editor()).toHaveValue(typed);
+    expect(screen.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeInTheDocument();
+  });
+
+  it("設定內容有錯時擋下前進", async () => {
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachStepTwo(user, "分類", ["單一標籤"]);
+    await user.click(editor());
+    await user.paste("\n: [");
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(screen.getByTestId("config-error")).toHaveTextContent(/^第 \d+ 行第 \d+ 字：/);
+    expect(nextButton()).toBeDisabled();
+  });
+
+  it("用預設值就能前進", async () => {
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachStepTwo(user, "分類", ["單一標籤"]);
+
+    expect(screen.getByRole("button", { name: "儲存" })).toBeDisabled();
+    expect(nextButton()).toBeEnabled();
+  });
+
+  it("必填設定沒過時不能前進", async () => {
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachStepTwo(user, "分類", ["單一標籤"]);
+
+    await user.clear(screen.getByRole("textbox", { name: "標籤選項 1" }));
+
+    expect(nextButton()).toBeDisabled();
+    expect(screen.getByTestId("step-two-blocker")).toHaveTextContent("請完成所有必填欄位");
+  });
 });

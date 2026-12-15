@@ -1,0 +1,37 @@
+import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/ui/button";
+
+/** Props of {@link TaxonomySelectedTag}. */
+export interface TaxonomySelectedTagProps {
+  /** The node's name, the only text shown (S108). */
+  name: string;
+  /** The full path, 「emotion › joy」, in the remove button's name. */
+  path: string;
+  /** The remove button was pressed. */
+  onRemove: () => void;
+}
+
+/** One selected label as a pill: the node's name and a remove button (ui-design §階層選擇器 第 1 條). */
+export function TaxonomySelectedTag({ name, path, onRemove }: TaxonomySelectedTagProps) {
+  const { t } = useTranslation("taskNew");
+  return (
+    <span
+      data-testid="taxonomy-selected-path"
+      className="inline-flex items-center gap-1 rounded-full border border-ring/45 bg-accent py-0.5 pr-0.5 pl-2.5 text-(length:--text-label) font-semibold text-accent-foreground"
+    >
+      {name}
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="size-5 rounded-full p-0"
+        aria-label={t("labelConfig.selector.remove", { path })}
+        onClick={onRemove}
+      >
+        <X aria-hidden="true" className="size-3" />
+      </Button>
+    </span>
+  );
+}

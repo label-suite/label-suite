@@ -20,6 +20,7 @@ from app.modules.task.statuses import AnnotationStage, TaskStatus
 __all__ = [
     "MAX_TASK_LIST_LIMIT",
     "FieldKind",
+    "PrefillShape",
     "PreviewKind",
     "OutputTypeOption",
     "TaskAutoInputGuess",
@@ -37,10 +38,12 @@ __all__ = [
     "TaskCreationOutputType",
     "TaskDimension",
     "TaskDimensionKeys",
+    "TaskEntitySource",
     "TaskInputTypeOption",
     "TaskLabelItem",
     "TaskLabelNode",
     "TaskOutputSettings",
+    "TaskPrefillDeclaration",
     "TaskRejectedKey",
     "TaskSettingChoice",
     "TaskSettingField",
@@ -79,6 +82,22 @@ PreviewKind = Literal[
     "free_text",
 ]
 """The closed set of preview interactions; the frontend picks a preview component by it."""
+
+type PrefillShape = Literal[
+    "label",
+    "label_list",
+    "label_paths",
+    "spans",
+    "triples",
+    "number",
+    "number_map",
+    "text",
+]
+"""The closed set of dataset shapes an output type can take values from.
+
+A ``type`` alias, so OpenAPI names it as its own component for the frontend's exhaustive
+checks.
+"""
 
 TaskListKeyword = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 """The list keyword: 0 to 200 characters once surrounding whitespace is removed."""
@@ -229,10 +248,17 @@ class LabelListField(_SettingField):
 
 
 class LabelTreeField(_SettingField):
-    """A tree of labels; ``add_label`` names its add-root button."""
+    """A tree of labels; ``add_label`` names its add-root button.
+
+    ``max_depth`` counts the roots as level 1; ``max_text_length`` limits a node's id and
+    its name, each in code points. The default and every template keep all three.
+    """
 
     kind: Literal["label_tree"]
     add_label: str
+    max_depth: int
+    max_nodes: int
+    max_text_length: int
     default: list[TaskLabelNode]
 
 
@@ -314,6 +340,35 @@ class TaskRejectedKey(ResponseModel):
     message: str
 
 
+class TaskPrefillDeclaration(ResponseModel):
+    """What an output type takes from a dataset in step two.
+
+    Attributes:
+        shapes: The dataset shapes it takes, at least one, none repeated.
+        seeds: The field key the data seeds, or ``None`` when only the preview starts
+            from the data.
+        selection_limit: The own ``number`` field key holding how many nodes one record
+            may select; a record selecting more blocks the step. ``None`` when there is
+            no such check.
+    """
+
+    shapes: list[PrefillShape]
+    seeds: str | None
+    selection_limit: str | None
+
+
+class TaskEntitySource(ResponseModel):
+    """Where an output type's entities can come from when both are chosen.
+
+    Attributes:
+        key: The settings key recording the source; never a field key.
+        output_type: The source output type's key.
+    """
+
+    key: str
+    output_type: str
+
+
 class TaskOutputSettings(ResponseModel):
     """One output type's settings declaration in the request's language.
 
@@ -326,6 +381,10 @@ class TaskOutputSettings(ResponseModel):
         fields: The panel fields in order; the shared ``allow_bypass`` comes last.
         rejected_keys: Keys a fragment carrying them is wrong for.
         retired_keys: Old keys removed when settings are read in; never a field key.
+        template: Its default template, a whole settings fragment whose ``text`` values
+            are in the request's language; ``None`` when its defaults are the template.
+        prefill: What it takes from a dataset, or ``None`` when it takes nothing.
+        entity_source: Where its entities can come from, or ``None``.
     """
 
     preview: PreviewKind
@@ -336,6 +395,9 @@ class TaskOutputSettings(ResponseModel):
     fields: list[TaskSettingField]
     rejected_keys: list[TaskRejectedKey]
     retired_keys: list[str]
+    template: dict[str, object] | None
+    prefill: TaskPrefillDeclaration | None
+    entity_source: TaskEntitySource | None
 
 
 class TaskCreationOutputType(ResponseModel):
@@ -378,11 +440,14 @@ class TaskInputTypeOption(ResponseModel):
         key: The stable key, the task configuration's ``input_type``.
         name: The name in the request's language.
         input_field_count: How many input fields it takes exactly; positive.
+        item_name_fallbacks: One name per input field in the request's language, used
+            when the dataset gives none; ``None`` when it has no item names.
     """
 
     key: str
     name: str
     input_field_count: int
+    item_name_fallbacks: list[str] | None
 
 
 class TaskAutoInputGuess(ResponseModel):
@@ -399,17 +464,24 @@ class TaskAutoInputGuess(ResponseModel):
 
 
 class TaskCreationLimits(ResponseModel):
-    """The three limits of the first New Task step.
+    """The limits of the New Task steps.
 
     Attributes:
         task_name_max_length: The most characters a task name may have.
         dataset_file_max_bytes: The largest dataset file, in bytes.
         dataset_min_records: The fewest records the merged dataset may have.
+        config_file_max_bytes: The largest settings file step two reads, in bytes.
+        item_name_max_length: The most code points of each item-pair name.
+        prefill_distinct_values_max: The most distinct values a single-label column
+            may seed.
     """
 
     task_name_max_length: int
     dataset_file_max_bytes: int
     dataset_min_records: int
+    config_file_max_bytes: int
+    item_name_max_length: int
+    prefill_distinct_values_max: int
 
 
 class TaskCreationOptionsData(ResponseModel):
@@ -421,7 +493,7 @@ class TaskCreationOptionsData(ResponseModel):
         categories: The categories, in configuration order.
         input_types: The input types, in configuration order.
         auto_input_guess: The rule for guessing input fields.
-        limits: The three limits.
+        limits: The limits.
     """
 
     categories: list[TaskCategoryOption]

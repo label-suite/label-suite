@@ -4,8 +4,14 @@ import { useState } from "react";
 import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
 import { defaultSettings, type OutputSettingsValue } from "./output-config";
 import { StepTwoCard } from "./step-two-card";
-import { NO_SETTINGS_EDITOR, stepTwoConditions } from "./step-two-conditions";
-import { chosenOutputTypes, stepTwoProblems } from "./step-two-state";
+import { toConfigDocument } from "./config-document";
+import { BLANK_EDITOR } from "./config-editor";
+import { IDLE_PREFILL } from "./prefill/prefill-state";
+import { stepTwoConditions } from "./step-two-conditions";
+import { chosenOutputTypes } from "./step-two-state";
+import { taskConfigCatalog, validateTaskConfig } from "./validate-task-config";
+
+const CATALOG = taskConfigCatalog(OPTIONS_ZH);
 
 /** Props of {@link StepTwoHost}. */
 export interface StepTwoHostProps {
@@ -33,7 +39,22 @@ export function StepTwoHost({ keys, patch = {} }: StepTwoHostProps) {
     ),
   );
   const chosen = chosenOutputTypes(keys, OPTIONS_ZH, values);
-  const conditions = stepTwoConditions(stepTwoProblems(chosen), NO_SETTINGS_EDITOR);
+  const draft = {
+    inputTypeKey: "single_item",
+    outputTypeKeys: keys,
+    outputSettings: values,
+    itemNames: [],
+  };
+  const conditions = stepTwoConditions({
+    prefillReading: IDLE_PREFILL.status === "reading",
+    configProblems: validateTaskConfig(
+      toConfigDocument(draft, CATALOG),
+      { inputType: "single_item", outputTypes: keys },
+      CATALOG,
+    ),
+    dataProblems: [],
+    editorStatus: BLANK_EDITOR.status,
+  });
   return (
     <>
       <StepTwoCard

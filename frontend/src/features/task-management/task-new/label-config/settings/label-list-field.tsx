@@ -1,7 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { LabelListField, LabelTreeField } from "@/api/generated/label-suite.schemas";
+import type { LabelListField } from "@/api/generated/label-suite.schemas";
 import { Button } from "@/components/ui/button";
 import { ColorDot } from "@/components/ui/color-dot";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { paintColor, paletteColor } from "../entity-palette";
 import { describedProps, invalidProps, type FieldEditorProps } from "./field-a11y";
 import { FieldFrame } from "./field-frame";
 
-/** One list row as the editor reads it: a name and a stored colour (null for a tree root). */
+/** One list row as the editor reads it: a name and a stored colour. */
 interface Row {
   /** The name as typed. */
   name: string;
@@ -28,14 +28,6 @@ function rowsOf(value: unknown): Row[] {
     name: isRecord(item) && typeof item.name === "string" ? item.name : "",
     color: isRecord(item) && typeof item.color === "string" ? item.color : null,
   }));
-}
-
-/** A tree root's id not used by any other root. */
-function freshId(items: readonly unknown[]): string {
-  const used = new Set(items.map((item) => (isRecord(item) ? String(item.id) : "")));
-  let index = items.length + 1;
-  while (used.has(`label_${String(index)}`)) index += 1;
-  return `label_${String(index)}`;
 }
 
 /** Props of {@link LabelListRow}. */
@@ -87,7 +79,7 @@ function LabelListRow({ row, name, invalid, onRename, onRemove }: LabelListRowPr
  * A list of named, coloured labels (ui-design §設定面板「清單欄位」): each row is
  * its colour square (display only), the name box and a remove button; a
  * dashed add button below appends an unnamed row in the next palette colour.
- * A `label_tree` is edited as its root level only this time (M3).
+ * A `label_tree` has its own editor (`TaxonomyTreeField`).
  */
 export function LabelListEditor({
   field,
@@ -95,7 +87,7 @@ export function LabelListEditor({
   settings,
   onChange,
   blocker,
-}: FieldEditorProps<LabelListField | LabelTreeField>) {
+}: FieldEditorProps<LabelListField>) {
   const { t } = useTranslation("taskNew");
   const raw = settings[field.key];
   const items: readonly unknown[] = Array.isArray(raw) ? raw : [];
@@ -115,12 +107,7 @@ export function LabelListEditor({
     );
   };
   const add = () => {
-    const color = paletteColor(items.length);
-    const row =
-      field.kind === "label_tree"
-        ? { id: freshId(items), name: "", color, children: [] }
-        : { name: "", color };
-    onChange(field.key, [...items, row]);
+    onChange(field.key, [...items, { name: "", color: paletteColor(items.length) }]);
   };
 
   return (

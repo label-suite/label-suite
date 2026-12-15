@@ -5,7 +5,13 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { chosenOf, defaultValues, previewRecord } from "../label-config.test-helper";
+import {
+  chosenOf,
+  defaultValues,
+  previewPrefillOf,
+  previewRecord,
+} from "../label-config.test-helper";
+import type { PreviewPrefill } from "../draft-preview";
 import type { OutputSettingsValue } from "../output-config";
 import type { PreviewRecord } from "../preview-text";
 import { LabelPreviewPanel } from "./label-preview-panel";
@@ -14,6 +20,7 @@ function panel(
   keys: string[],
   record: PreviewRecord | null,
   values: Record<string, OutputSettingsValue> = defaultValues(keys),
+  prefill?: PreviewPrefill,
 ) {
   return render(
     <LabelPreviewPanel
@@ -21,6 +28,7 @@ function panel(
       record={record}
       inputFieldCount={1}
       locale="zh-TW"
+      prefill={prefill}
     />,
   );
 }
@@ -65,13 +73,18 @@ describe("FreeTextPreview", () => {
     expect(screen.queryByText("請閱讀以下內容")).toBeNull();
   });
 
-  it("[03-02-S120] prefills the answer from the first Output column only", () => {
-    panel(
-      ["free_text"],
-      previewRecord(
-        { text: "輸入", context: "背景", answer: "標準回答" },
-        { text: "input", context: "evidence", answer: "output" },
-      ),
+  it("[03-02-S120] prefills the answer from the prefilled Output column", () => {
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["free_text"])}
+        record={previewRecord(
+          { text: "輸入", context: "背景", answer: "標準回答" },
+          { text: "input", context: "evidence", answer: "output" },
+        )}
+        inputFieldCount={1}
+        locale="zh-TW"
+        prefill={previewPrefillOf({ free_text: { value: { shape: "label", value: "標準回答" } } })}
+      />,
     );
 
     expect(answer()).toHaveValue("標準回答");
@@ -89,23 +102,63 @@ describe("FreeTextPreview", () => {
     expect(screen.queryByText("這一欄內容太大，無法預覽")).toBeNull();
   });
 
-  it("leaves the answer empty under the notice when the output value was omitted", () => {
+  it("leaves the answer empty under the notice when the matched output value was omitted", () => {
     const record = previewRecord(
       { text: "輸入", answer: "x" },
       { text: "input", answer: "output" },
     );
-    panel(["free_text"], {
-      ...record,
-      firstRecord: {
-        columns: ["text", "answer"],
-        view: {
-          cells: [{ kind: "text", text: "輸入", length: 2, truncated: false }, { kind: "omitted" }],
+    panel(
+      ["free_text"],
+      {
+        ...record,
+        firstRecord: {
+          columns: ["text", "answer"],
+          view: {
+            cells: [
+              { kind: "text", text: "輸入", length: 2, truncated: false },
+              { kind: "omitted" },
+            ],
+          },
         },
       },
-    });
+      undefined,
+      previewPrefillOf({
+        free_text: { value: { shape: "label", value: "x" }, column: "answer" },
+      }),
+    );
 
     expect(answer()).toHaveValue("");
     expect(screen.getByText("這一欄內容太大，無法預覽")).toBeInTheDocument();
+  });
+
+  it("reads only the matched Output column: an omitted first Output does not clear the answer", () => {
+    const record = previewRecord(
+      { text: "輸入", big: "x", answer: "標準回答" },
+      { text: "input", big: "output", answer: "output" },
+    );
+    panel(
+      ["free_text"],
+      {
+        ...record,
+        firstRecord: {
+          columns: ["text", "big", "answer"],
+          view: {
+            cells: [
+              { kind: "text", text: "輸入", length: 2, truncated: false },
+              { kind: "omitted" },
+              { kind: "text", text: "標準回答", length: 4, truncated: false },
+            ],
+          },
+        },
+      },
+      undefined,
+      previewPrefillOf({
+        free_text: { value: { shape: "label", value: "標準回答" }, column: "answer" },
+      }),
+    );
+
+    expect(answer()).toHaveValue("標準回答");
+    expect(screen.queryByText("這一欄內容太大，無法預覽")).toBeNull();
   });
 
   it("[03-02-S154] (screen half) leaves the input card empty, without the background, the output or the sample", () => {

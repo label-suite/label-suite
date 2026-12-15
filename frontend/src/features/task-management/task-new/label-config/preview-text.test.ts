@@ -243,31 +243,25 @@ describe("evidenceBlocks", () => {
 });
 
 describe("outputPrefill", () => {
-  it("takes the first Output column's value, and only an Output column's", () => {
+  it("reads the matched Output column's value, and only an Output column's", () => {
     const roles = { text: "input", context: "evidence", answer: "output" } as const;
+    const full = record({ text: "輸入", context: "背景", answer: "標準回答" }, roles);
 
-    expect(
-      outputPrefill(record({ text: "輸入", context: "背景", answer: "標準回答" }, roles)),
-    ).toEqual({
+    expect(outputPrefill(full, "answer")).toEqual({
       kind: "text",
       text: "標準回答",
       truncated: false,
     });
-    expect(
-      outputPrefill(
-        record({ text: "輸入", context: "背景" }, { text: "input", context: "evidence" }),
-      ),
-    ).toEqual({
-      kind: "none",
-    });
-    expect(outputPrefill(null)).toEqual({ kind: "none" });
+    expect(outputPrefill(full, "context")).toEqual({ kind: "none" });
+    expect(outputPrefill(full, null)).toEqual({ kind: "none" });
+    expect(outputPrefill(null, "answer")).toEqual({ kind: "none" });
   });
 
-  it("is omitted, not prefilled, when the output value was left out", () => {
+  it("is omitted, not prefilled, when the matched output value was left out", () => {
     const base = record({ answer: "x" }, { answer: "output" });
 
-    expect(outputPrefill({ ...base, firstRecord: { columns: ["answer"], view: null } })).toEqual({
-      kind: "omitted",
-    });
+    expect(
+      outputPrefill({ ...base, firstRecord: { columns: ["answer"], view: null } }, "answer"),
+    ).toEqual({ kind: "omitted" });
   });
 });

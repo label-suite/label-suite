@@ -31,7 +31,15 @@
       "name": { "zh-TW": "單一項目", "en": "Single item" },
       "inputFieldCount": 1
     },
-    { "key": "item_pair", "name": { "zh-TW": "項目對", "en": "Item pair" }, "inputFieldCount": 2 }
+    {
+      "key": "item_pair",
+      "name": { "zh-TW": "項目對", "en": "Item pair" },
+      "inputFieldCount": 2,
+      "itemNames": [
+        { "zh-TW": "句子 A", "en": "Sentence A" },
+        { "zh-TW": "句子 B", "en": "Sentence B" }
+      ]
+    }
   ],
   "autoInputGuess": {
     "cues": ["text", "content", "sentence", "passage", "document", "body", "context"],

@@ -16,6 +16,7 @@ import {
   PREVIEW_TURN_TEXT_MAX,
   REF_MAX,
 } from "./record-views";
+import { PREFILL_ERRORS_MAX, scanPrefill, type PrefillFileSummary } from "./prefill-scan";
 import { SUMMARY_BUDGET, payloadWeight } from "./summary-budget";
 import { MAX_CANDIDATES, MAX_COLUMNS, readWorkerMessage } from "./worker-messages";
 
@@ -236,5 +237,149 @@ describe("readWorkerMessage", () => {
     expect(payloadWeight(full)).toBeGreaterThan(SUMMARY_BUDGET);
 
     expect(readWorkerMessage(result({ ...outcome, summary: full }))).toBeNull();
+  });
+});
+
+describe("readWorkerMessage: the prefill answer", () => {
+  const LIMITS = {
+    maxDepth: 8,
+    maxNodes: 500,
+    maxTextLength: 100,
+    distinctValuesMax: 500,
+    errorsMax: PREFILL_ERRORS_MAX,
+  };
+
+  /** A real prefill summary, as the Worker builds it, to bend in each test. */
+  function prefillSummary(): PrefillFileSummary {
+    const records = [
+      {
+        sentiment: "pos",
+        labels: [["emotion", "joy"]],
+        scores: { valence: 0.2 },
+        spans: [{ start: 0, end: 3, label: "PER" }],
+        relations: [
+          {
+            e1: { start: 0, end: 2, text: "a" },
+            rel: "is",
+            e2: { start: 3, end: 5, text: "b" },
+            relation_type: "causes",
+          },
+        ],
+      },
+      { sentiment: "neg", labels: [["emotion", 1]] },
+    ];
+    return scanPrefill(records, {
+      sourcePath: [],
+      outputColumns: ["sentiment", "labels", "scores", "spans", "relations"],
+      limits: LIMITS,
+    });
+  }
+
+  function prefill(summary: unknown): unknown {
+    return { type: "prefill", requestId: REQUEST, summary };
+  }
+
+  it("accepts the summary the Worker builds, and a null summary", () => {
+    const summary = prefillSummary();
+
+    expect(readWorkerMessage(prefill(summary))).toEqual({
+      type: "prefill",
+      requestId: REQUEST,
+      summary,
+    });
+    expect(readWorkerMessage(prefill(null))).toEqual({
+      type: "prefill",
+      requestId: REQUEST,
+      summary: null,
+    });
+  });
+
+  it("refuses a summary missing a field or with a key beyond the schema", () => {
+    const summary = prefillSummary();
+    const without = (value: object, key: string) =>
+      Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
+    const withoutFirst = without(summary, "firstRecord");
+    const [name, columnSummary] = summary.columns[0] ?? ["", {}];
+    const withoutCount = without(columnSummary, "errorCount");
+
+    expect(readWorkerMessage(prefill(withoutFirst))).toBeNull();
+    expect(readWorkerMessage(prefill({ ...summary, extra: 1 }))).toBeNull();
+    expect(readWorkerMessage(prefill({ ...summary, columns: [[name, withoutCount]] }))).toBeNull();
+    expect(readWorkerMessage({ type: "prefill", requestId: REQUEST })).toBeNull();
+  });
+
+  it("refuses values of the wrong shape", () => {
+    const summary = prefillSummary();
+    const bend = (column: Record<string, unknown>) => ({
+      ...summary,
+      columns: [["sentiment", { ...summary.columns[0]?.[1], ...column }]],
+    });
+
+    expect(readWorkerMessage(prefill(bend({ shape: "text" })))).toBeNull();
+    expect(readWorkerMessage(prefill(bend({ values: [["pos", 0]] })))).toBeNull();
+    expect(readWorkerMessage(prefill(bend({ errors: [{ row: 1, code: "nope" }] })))).toBeNull();
+    expect(
+      readWorkerMessage(prefill(bend({ tree: [{ id: 1, parent: null, row: 1 }] }))),
+    ).toBeNull();
+    expect(readWorkerMessage(prefill({ ...summary, recordCount: -1 }))).toBeNull();
+    expect(
+      readWorkerMessage(
+        prefill({
+          ...summary,
+          firstRecord: {
+            values: [["spans", { shape: "spans", value: [{ start: "0", end: 3, label: "A" }] }]],
+          },
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      readWorkerMessage(
+        prefill({
+          ...summary,
+          firstRecord: {
+            values: [
+              ["spans", { shape: "spans", value: [{ start: Infinity, end: 3, label: "A" }] }],
+            ],
+          },
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  it("位置是 1.5 的回應通過驗證: positions only have to be finite numbers", () => {
+    const summary = {
+      ...prefillSummary(),
+      firstRecord: {
+        values: [
+          ["spans", { shape: "spans", value: [{ start: 1.5, end: -2, label: "A" }] }],
+          [
+            "relations",
+            {
+              shape: "triples",
+              value: [
+                {
+                  e1: { start: 5, end: 5, text: "a" },
+                  rel: "is",
+                  e2: { start: 0.5, end: 9, text: "b" },
+                  relationType: null,
+                },
+              ],
+            },
+          ],
+        ],
+      },
+    };
+
+    expect(readWorkerMessage(prefill(summary))).not.toBeNull();
+  });
+
+  it("refuses a prefill summary over the budget", () => {
+    const summary = prefillSummary();
+    const heavy = {
+      ...summary,
+      firstRecord: { values: [["text", { shape: "label", value: "x".repeat(SUMMARY_BUDGET) }]] },
+    };
+
+    expect(readWorkerMessage(prefill(heavy))).toBeNull();
   });
 });

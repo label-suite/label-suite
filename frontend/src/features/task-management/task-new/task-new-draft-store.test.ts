@@ -14,12 +14,22 @@ import type {
 import { datasetSample, toFile, type CaseName } from "./dataset/dataset-samples.test-helper";
 import type { DatasetWorkerPort, DatasetWorkerRequest } from "./dataset/dataset-worker-client";
 import { analyzeDatasetBytes, previewDatasetPage } from "./dataset/analyze-dataset";
+import { scanPrefillBytes } from "./dataset/prefill-scan";
 import { decodeDatasetText } from "./dataset/record-source";
 import type { FieldRole } from "./field-role";
+import { stepTwoModel } from "./label-config/draft-preview";
 import { OPTIONS_EN, OPTIONS_ZH } from "./task-new-fixtures.test-helper";
 import {
   addDatasetFiles,
   clearTaskNewDraft,
+  closeDatasetPreview,
+  loadMoreDatasetPreview,
+  openDatasetPreview,
+  editConfigText,
+  loadConfigText,
+  saveConfigText,
+  setConfigFormat,
+  setItemName,
   currentRoles,
   getTaskNewDraft,
   isTaskNewDirty,
@@ -57,6 +67,9 @@ const SETTINGS: TaskOutputSettings = {
   ],
   rejectedKeys: [],
   retiredKeys: [],
+  template: null,
+  prefill: null,
+  entitySource: null,
 };
 
 const OPTIONS: TaskCreationOptionsData = {
@@ -78,14 +91,21 @@ const OPTIONS: TaskCreationOptionsData = {
     },
   ],
   inputTypes: [
-    { key: "one", name: "單一甲", inputFieldCount: 1 },
-    { key: "two", name: "成對乙", inputFieldCount: 2 },
+    { key: "one", name: "單一甲", inputFieldCount: 1, itemNameFallbacks: null },
+    { key: "two", name: "成對乙", inputFieldCount: 2, itemNameFallbacks: ["甲", "乙"] },
   ],
   autoInputGuess: {
     cues: ["text", "content", "sentence", "passage", "document", "body", "context"],
     limitWithoutInputType: 1,
   },
-  limits: { taskNameMaxLength: 100, datasetFileMaxBytes: 1_000_000, datasetMinRecords: 2 },
+  limits: {
+    taskNameMaxLength: 100,
+    datasetFileMaxBytes: 1_000_000,
+    datasetMinRecords: 2,
+    configFileMaxBytes: 1_048_576,
+    itemNameMaxLength: 100,
+    prefillDistinctValuesMax: 500,
+  },
 };
 
 /** The bytes each uploaded File stands for. */
@@ -94,6 +114,16 @@ const contents = new Map<File, Uint8Array>();
 let workers: { terminated: boolean }[] = [];
 /** When false, the stand-in never answers, so a file stays reading. */
 let answering = true;
+/** Every request a stand-in was sent, in order. */
+let requests: DatasetWorkerRequest[] = [];
+/** When set, preview answers wait here until released, like a real Worker's. */
+let heldAnswers: (() => void)[] | null = null;
+
+function releaseAnswers(): void {
+  const waiting = heldAnswers ?? [];
+  heldAnswers = null;
+  for (const answer of waiting) answer();
+}
 
 function fakeWorker(): DatasetWorkerPort {
   const state = { terminated: false };
@@ -107,6 +137,7 @@ function fakeWorker(): DatasetWorkerPort {
       state.terminated = true;
     },
     postMessage: (request: DatasetWorkerRequest) => {
+      requests.push(request);
       if (!answering) return;
       const deliver = (data: Record<string, unknown>): void => {
         send({ ...data, requestId: request.requestId });
@@ -115,12 +146,20 @@ function fakeWorker(): DatasetWorkerPort {
       deliver({ type: "progress", loaded: bytes.length, total: bytes.length });
       if (request.kind === "preview") {
         const decoded = decodeDatasetText(bytes);
-        deliver({
-          type: "preview",
-          page: decoded.ok
-            ? previewDatasetPage(decoded.text, request.sourcePath, request.page)
-            : null,
-        });
+        const answer = () => {
+          deliver({
+            type: "preview",
+            page: decoded.ok
+              ? previewDatasetPage(decoded.text, request.sourcePath, request.page)
+              : null,
+          });
+        };
+        if (heldAnswers === null) answer();
+        else heldAnswers.push(answer);
+        return;
+      }
+      if (request.kind === "prefill") {
+        deliver({ type: "prefill", summary: scanPrefillBytes(bytes, request) });
         return;
       }
       const { append, sourcePath } = request;
@@ -174,7 +213,9 @@ function fileId(name: string): string {
 
 beforeEach(() => {
   workers = [];
+  requests = [];
   answering = true;
+  heldAnswers = null;
   resetTaskNewDraft({ createWorker: fakeWorker });
   setTaskNewOptions(OPTIONS);
 });
@@ -476,21 +517,36 @@ describe("step-two settings (第二步的設定在換步與切換頁籤時保留
     expect(settings.sequence_tagging?.snap_unit).toBe("character");
   });
 
-  it("takes default texts in the language of entering step two, and keeps them after a switch", () => {
+  it("[03-02-S141] (store half) switches a still-default text with the language, not an edited one", () => {
     setOutputTypeKeys(["free_text"]);
     setTaskNewOptions(OPTIONS_EN);
-
     setStep(2);
     expect(getTaskNewDraft().outputSettings.free_text?.input_instruction).toBe(
       "Read the following content",
     );
+    setOutputSetting("free_text", "output_instruction", "Write a summary");
 
     setTaskNewOptions(OPTIONS_ZH);
-    setStep(1);
+
+    expect(getTaskNewDraft().outputSettings.free_text).toMatchObject({
+      input_instruction: "請閱讀以下內容",
+      output_instruction: "Write a summary",
+    });
+    expect(getTaskNewDraft().configEditor.text).toContain("請閱讀以下內容");
+  });
+
+  it("[03-02-S142] (store half) keeps every text when the editor has an unsaved change", () => {
+    setOutputTypeKeys(["free_text"]);
+    setTaskNewOptions(OPTIONS_EN);
     setStep(2);
+    editConfigText("draft");
+
+    setTaskNewOptions(OPTIONS_ZH);
+
     expect(getTaskNewDraft().outputSettings.free_text?.input_instruction).toBe(
       "Read the following content",
     );
+    expect(getTaskNewDraft().configEditor.text).toBe("draft");
   });
 
   it("moves on to step three", () => {
@@ -606,5 +662,450 @@ describe("browser storage", () => {
     expect(setItem).not.toHaveBeenCalled();
     expect(getItem).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe("step two's prefill, editor and item names (#761)", () => {
+  /** Records with an Input `text`, an Output `sentiment` and a context that is never read. */
+  function sentiments(values: string[]): Record<string, unknown>[] {
+    return values.map((sentiment) => ({ text: "內容", sentiment, context: "SECRET-CTX" }));
+  }
+
+  function prefillRequests(): DatasetWorkerRequest[] {
+    return requests.filter((request) => request.kind === "prefill");
+  }
+
+  beforeEach(() => {
+    setTaskNewOptions(OPTIONS_ZH);
+    setCategoryKeys(["classification"]);
+    setOutputTypeKeys(["single_label"]);
+    setInputTypeKey("single_item");
+  });
+
+  function enterWithSentiments(values: string[], name = "a.json"): void {
+    upload(jsonFile(name, sentiments(values)));
+    setFieldRole("sentiment", "output");
+    setStep(2);
+  }
+
+  function labelNames(): unknown {
+    const options = getTaskNewDraft().outputSettings.single_label?.label_options;
+    return Array.isArray(options)
+      ? options.map((item: unknown) =>
+          typeof item === "object" && item !== null && "name" in item ? item.name : null,
+        )
+      : null;
+  }
+
+  it("[03-02-S131] (store half) seeds the options from the Output column on entering step two", () => {
+    enterWithSentiments(["neg", "pos", "neg", "neu"]);
+
+    expect(labelNames()).toEqual(["neg", "pos", "neu"]);
+    expect(getTaskNewDraft().prefill.status).toBe("done");
+    const [request] = prefillRequests();
+    expect(request).toMatchObject({ kind: "prefill", outputColumns: ["sentiment"] });
+  });
+
+  it("[03-02-S135] (store half) reads the same data only once and keeps edits", () => {
+    enterWithSentiments(["neg", "pos", "neu"]);
+    const options = getTaskNewDraft().outputSettings.single_label?.label_options;
+    const renamed = Array.isArray(options)
+      ? options.map((item: unknown, i) => (i === 2 ? { name: "neutral", color: "#10B981" } : item))
+      : [];
+    setOutputSetting("single_label", "label_options", renamed);
+
+    setStep(1);
+    setStep(2);
+
+    expect(prefillRequests()).toHaveLength(1);
+    expect(labelNames()).toEqual(["neg", "pos", "neutral"]);
+  });
+
+  it("換資料集後重新帶入: another dataset is read again and overwrites the seeded values", () => {
+    enterWithSentiments(["neg", "pos"]);
+    setStep(1);
+    removeDatasetFile(fileId("a.json"));
+
+    enterWithSentiments(["yes", "no"], "b.json");
+
+    expect(prefillRequests()).toHaveLength(2);
+    expect(labelNames()).toEqual(["yes", "no"]);
+  });
+
+  it("改欄位用途後重新帶入: changing a column's role reads again", () => {
+    upload(
+      jsonFile("a.json", [
+        { text: "x", sentiment: "neg", mood: "calm" },
+        { text: "y", sentiment: "pos", mood: "angry" },
+      ]),
+    );
+    setFieldRole("sentiment", "output");
+    setStep(2);
+    setStep(1);
+    setFieldRole("sentiment", "unused");
+    setFieldRole("mood", "output");
+
+    setStep(2);
+
+    expect(prefillRequests()).toHaveLength(2);
+    expect(labelNames()).toEqual(["calm", "angry"]);
+  });
+
+  it("沒有輸出欄位時用預設值: no Output column reads nothing", () => {
+    upload(jsonFile("a.json", sentiments(["neg", "pos"])));
+    setStep(2);
+
+    expect(prefillRequests()).toHaveLength(0);
+    expect(getTaskNewDraft().prefill.status).toBe("idle");
+    expect(labelNames()).toEqual(["positive", "neutral", "negative"]);
+  });
+
+  it("讀取中回上一步會取消帶入: going back while reading cancels, and entering again reads again", () => {
+    upload(jsonFile("a.json", sentiments(["neg", "pos"])));
+    setFieldRole("sentiment", "output");
+    answering = false;
+    setStep(2);
+    expect(getTaskNewDraft().prefill.status).toBe("reading");
+
+    setStep(1);
+    expect(getTaskNewDraft().prefill.status).toBe("idle");
+    expect(workers.at(-1)?.terminated).toBe(true);
+
+    answering = true;
+    setStep(2);
+    expect(prefillRequests()).toHaveLength(2);
+    expect(labelNames()).toEqual(["neg", "pos"]);
+  });
+
+  it("帶入讀取失敗時改用預設值: a file that cannot be read keeps the defaults", () => {
+    upload(jsonFile("a.json", sentiments(["neg", "pos"])));
+    setFieldRole("sentiment", "output");
+    const file = getTaskNewDraft().files[0]?.file;
+    if (file !== undefined) contents.set(file, new Uint8Array([0xff]));
+
+    setStep(2);
+
+    expect(getTaskNewDraft().prefill.status).toBe("unreadable");
+    expect(labelNames()).toEqual(["positive", "neutral", "negative"]);
+  });
+
+  it("[03-02-S140] (store half) sets the item names from the Input columns and resets them when the data changes", () => {
+    setInputTypeKey("item_pair");
+    upload(jsonFile("a.json", [{ premise: "p", hypothesis: "h", label: "x" }]));
+    setFieldRole("premise", "input");
+    setFieldRole("hypothesis", "input");
+    setStep(2);
+    expect(getTaskNewDraft().itemNames).toEqual(["premise", "hypothesis"]);
+    setItemName(0, "前提");
+
+    setStep(1);
+    setStep(2);
+    expect(getTaskNewDraft().itemNames).toEqual(["前提", "hypothesis"]);
+
+    setStep(1);
+    removeDatasetFile(fileId("a.json"));
+    setStep(2);
+    expect(getTaskNewDraft().itemNames).toEqual(["句子 A", "句子 B"]);
+  });
+
+  it("an input type without item names has none in the draft or the config", () => {
+    setStep(2);
+
+    expect(getTaskNewDraft().itemNames).toEqual([]);
+    expect(getTaskNewDraft().configEditor.text).not.toContain("item_names");
+  });
+
+  it("[03-02-S73] (store half) a synced editor follows the settings", () => {
+    setStep(2);
+    expect(getTaskNewDraft().configEditor.text).toContain("positive");
+
+    setOutputSetting("single_label", "label_options", [{ name: "正向", color: "#10B981" }]);
+
+    expect(getTaskNewDraft().configEditor).toMatchObject({ status: "synced" });
+    expect(getTaskNewDraft().configEditor.text).toContain("正向");
+  });
+
+  it("an unsaved editor is not overwritten and cannot switch format", () => {
+    setStep(2);
+    editConfigText("typed");
+
+    setOutputSetting("single_label", "label_options", [{ name: "正向", color: "#10B981" }]);
+    setConfigFormat("json");
+
+    expect(getTaskNewDraft().configEditor).toMatchObject({
+      text: "typed",
+      status: "unsaved",
+      format: "yaml",
+    });
+    expect(isTaskNewDirty()).toBe(true);
+  });
+
+  it("[03-02-S78] (store half) a template or an upload only loads the draft as unsaved", () => {
+    setStep(2);
+    const settings = getTaskNewDraft().outputSettings;
+
+    loadConfigText('{"input_type": "single_item"}', "json");
+
+    expect(getTaskNewDraft().configEditor).toMatchObject({
+      text: '{"input_type": "single_item"}',
+      format: "json",
+      status: "unsaved",
+    });
+    expect(getTaskNewDraft().outputSettings).toBe(settings);
+  });
+
+  it("[03-02-S74] (store half) saving valid text writes it all back and syncs", () => {
+    setStep(2);
+    editConfigText(getTaskNewDraft().configEditor.text.replace("name: negative", "name: 負向"));
+
+    expect(saveConfigText()).toBe(true);
+
+    expect(labelNames()).toEqual(["positive", "neutral", "負向"]);
+    expect(getTaskNewDraft().configEditor).toMatchObject({ status: "synced", problem: null });
+  });
+
+  it("[03-02-S75] (store half) saving invalid text writes nothing and keeps the text and the first problem", () => {
+    setStep(2);
+    const settings = getTaskNewDraft().outputSettings;
+    editConfigText("input_type: item_pair\noutputs: []\n");
+
+    expect(saveConfigText()).toBe(false);
+
+    expect(getTaskNewDraft().outputSettings).toBe(settings);
+    expect(getTaskNewDraft().configEditor).toMatchObject({
+      text: "input_type: item_pair\noutputs: []\n",
+      status: "error",
+      problem: {
+        kind: "config",
+        problem: { path: ["input_type"], code: "selection_mismatch", outputType: null },
+      },
+    });
+    editConfigText("still typing");
+    expect(getTaskNewDraft().configEditor.status).toBe("error");
+  });
+
+  it("switches the format of a synced editor", () => {
+    setStep(2);
+
+    setConfigFormat("json");
+
+    expect(getTaskNewDraft().configEditor.format).toBe("json");
+    expect(JSON.parse(getTaskNewDraft().configEditor.text)).toMatchObject({
+      input_type: "single_item",
+    });
+  });
+
+  it("清除後帶入結果與草稿都是空的: clearing empties the prefill, the editor and the names", () => {
+    enterWithSentiments(["neg", "pos"]);
+    editConfigText("草稿字");
+
+    clearTaskNewDraft();
+
+    const cleared = getTaskNewDraft();
+    expect(cleared.prefill).toMatchObject({ status: "idle", basis: null, plan: null });
+    expect(cleared.prefill.summaries.size).toBe(0);
+    expect(cleared.configEditor.status).toBe("synced");
+    expect(cleared.configEditor.text).not.toContain("草稿字");
+    expect(cleared.itemNames).toEqual([]);
+  });
+
+  it("[03-02-S157] (model half) a row over the limit blocks until the limit is raised, without reading again", () => {
+    setCategoryKeys(["classification"]);
+    setOutputTypeKeys(["multi_label"]);
+    upload(
+      jsonFile("a.json", [
+        { text: "a", labels: ["joy"] },
+        { text: "b", labels: ["joy", "fear"] },
+        { text: "c", labels: ["joy", "fear", "calm"] },
+      ]),
+    );
+    setFieldRole("labels", "output");
+    setStep(2);
+    setOutputSetting("multi_label", "max_selections", 2);
+
+    expect(stepTwoModel(getTaskNewDraft(), OPTIONS_ZH).conditions).toEqual({
+      canProceed: false,
+      reason: {
+        kind: "data",
+        problem: {
+          kind: "too_many_selected",
+          row: 3,
+          column: "labels",
+          count: 3,
+          max: 2,
+          outputType: "multi_label",
+        },
+      },
+      problem: null,
+    });
+
+    setOutputSetting("multi_label", "max_selections", 3);
+
+    expect(stepTwoModel(getTaskNewDraft(), OPTIONS_ZH).conditions.canProceed).toBe(true);
+    expect(prefillRequests()).toHaveLength(1);
+  });
+
+  it("[03-02-S157] reads the limit only from prefill.selectionLimit; without one there is no check", () => {
+    const noLimit: TaskCreationOptionsData = {
+      ...OPTIONS_ZH,
+      categories: OPTIONS_ZH.categories.map((category) => ({
+        ...category,
+        outputTypes: category.outputTypes.map((type) =>
+          type.settings.prefill === null
+            ? type
+            : {
+                ...type,
+                settings: {
+                  ...type.settings,
+                  prefill: { ...type.settings.prefill, selectionLimit: null },
+                },
+              },
+        ),
+      })),
+    };
+    setCategoryKeys(["classification"]);
+    setOutputTypeKeys(["multi_label"]);
+    upload(
+      jsonFile("a.json", [
+        { text: "a", labels: ["joy", "fear", "calm"] },
+        { text: "b", labels: ["joy"] },
+      ]),
+    );
+    setFieldRole("labels", "output");
+    setStep(2);
+    setOutputSetting("multi_label", "max_selections", 1);
+
+    expect(stepTwoModel(getTaskNewDraft(), OPTIONS_ZH).conditions.reason).toMatchObject({
+      kind: "data",
+      problem: { kind: "too_many_selected", row: 1, count: 3, max: 1 },
+    });
+    expect(stepTwoModel(getTaskNewDraft(), noLimit).conditions.canProceed).toBe(true);
+  });
+
+  it("帶入讀取中下一步不能點: the model reports the reading prefill first", () => {
+    upload(jsonFile("a.json", sentiments(["neg", "pos"])));
+    setFieldRole("sentiment", "output");
+    answering = false;
+
+    setStep(2);
+
+    expect(stepTwoModel(getTaskNewDraft(), OPTIONS_ZH).conditions.reason).toEqual({
+      kind: "prefill_reading",
+    });
+  });
+
+  it("不是輸出的欄位不會成為預填: nothing of the context column reaches the draft", () => {
+    enterWithSentiments(["neg", "pos"]);
+
+    const { prefill, outputSettings, configEditor } = getTaskNewDraft();
+    const held = JSON.stringify({
+      plan: prefill.plan,
+      checked: prefill.checked,
+      summaries: [...prefill.summaries.values()],
+      outputSettings,
+      text: configEditor.text,
+    });
+    expect(held).not.toContain("SECRET-CTX");
+    expect(held).not.toContain("context");
+  });
+});
+
+describe("the single-file preview", () => {
+  /** A file whose first record runs over one preview page of 1,000,000 characters. */
+  function longFile(): File {
+    setTaskNewOptions({
+      ...OPTIONS,
+      limits: { ...OPTIONS.limits, datasetFileMaxBytes: 5_000_000 },
+    });
+    return jsonFile("rows.json", [{ text: "a".repeat(1_500_000) }, { text: "b" }]);
+  }
+
+  it("opens on the first page, loads the next one and closes", () => {
+    upload(longFile());
+    const id = fileId("rows.json");
+    heldAnswers = [];
+
+    openDatasetPreview(id);
+    releaseAnswers();
+    const first = getTaskNewDraft().preview;
+    expect(first).toMatchObject({ fileId: id, jobId: null });
+    expect(first?.pages).toHaveLength(1);
+    expect(first?.count).toBeGreaterThan(1);
+
+    heldAnswers = [];
+    loadMoreDatasetPreview();
+    releaseAnswers();
+    expect(getTaskNewDraft().preview?.pages).toHaveLength(2);
+
+    closeDatasetPreview();
+    expect(getTaskNewDraft().preview).toBeNull();
+  });
+
+  it("asks for nothing more once every record is shown or while a page is on its way", () => {
+    upload(longFile());
+    const id = fileId("rows.json");
+    heldAnswers = [];
+    openDatasetPreview(id);
+    releaseAnswers();
+    const total = getTaskNewDraft().preview?.count ?? 0;
+    for (let page = 1; page < total; page += 1) {
+      heldAnswers = [];
+      loadMoreDatasetPreview();
+      releaseAnswers();
+    }
+    const before = requests.length;
+
+    loadMoreDatasetPreview();
+
+    expect(getTaskNewDraft().preview?.pages).toHaveLength(total);
+    expect(requests).toHaveLength(before);
+  });
+
+  it("does nothing to load more when no preview is open", () => {
+    loadMoreDatasetPreview();
+
+    expect(getTaskNewDraft().preview).toBeNull();
+    expect(requests).toHaveLength(0);
+  });
+
+  it("keeps the preview waiting for a page that is still on its way", () => {
+    upload(longFile());
+    const id = fileId("rows.json");
+    answering = false;
+
+    openDatasetPreview(id);
+    const waiting = getTaskNewDraft().preview;
+    const before = requests.length;
+    loadMoreDatasetPreview();
+
+    expect(waiting?.jobId).not.toBeNull();
+    expect(waiting?.pages).toEqual([]);
+    expect(requests).toHaveLength(before);
+  });
+
+  it("replaces a preview still waiting, and closing one stops its page", () => {
+    upload(longFile());
+    const id = fileId("rows.json");
+    answering = false;
+
+    openDatasetPreview(id);
+    const first = getTaskNewDraft().preview?.jobId;
+    openDatasetPreview(id);
+    const second = getTaskNewDraft().preview?.jobId;
+    closeDatasetPreview();
+
+    expect(second).not.toBe(first);
+    expect(getTaskNewDraft().preview).toBeNull();
+  });
+
+  it("opens a preview for a file that is gone without a job", () => {
+    openDatasetPreview("file-missing");
+
+    expect(getTaskNewDraft().preview).toEqual({
+      fileId: "file-missing",
+      pages: [],
+      count: null,
+      jobId: null,
+    });
   });
 });

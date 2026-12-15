@@ -14,6 +14,7 @@ import {
   analyzeDatasetBytes,
   previewDatasetPage,
 } from "./analyze-dataset";
+import { scanPrefillBytes } from "./prefill-scan";
 import { decodeDatasetText } from "./record-source";
 
 /** One stand-in the test can drive. */
@@ -72,6 +73,10 @@ export function workerStandIns(pageSize = PREVIEW_PAGE_CHARACTERS): WorkerStandI
               ? previewDatasetPage(decoded.text, request.sourcePath, request.page, pageSize)
               : null,
           });
+          return;
+        }
+        if (request.kind === "prefill") {
+          deliver({ type: "prefill", summary: scanPrefillBytes(bytes, request) });
           return;
         }
         const { append, sourcePath } = request;

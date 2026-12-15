@@ -198,7 +198,12 @@
       "unnamed": "(unnamed)",
       "valueInput": "{{name}} 數值輸入",
       "answerPlaceholder": "在此輸入回答…",
-      "count": "{{count}} / {{max}}"
+      "count": "{{count}} / {{max}}",
+      "unifiedTitle": "整合預覽",
+      "notEntity": "該選取不是資料中的既有實體，請選取已高亮的實體",
+      "notMarked": "該選取不是已標記的實體，請先在上方標記實體",
+      "entityNotice": "{{name}}需要資料集裡已有實體才能建立關係。若要自己標出實體，請回到第一步同時選擇「{{source}}」。",
+      "prefillRejected": "預標記 offset ({{start}}, {{end}}) 超出文本範圍，已略過該筆。"
     },
     "blocker": {
       "required": "請完成所有必填欄位",
@@ -206,7 +211,126 @@
       "minNotBelowMax": "「{{name}}」的最小值要小於最大值",
       "stepNotPositive": "「{{name}}」的間距要大於 0",
       "tooFewItems": "{{name}}至少要有一個維度",
-      "prefix": "{{n}}. {{name}}：{{message}}"
+      "prefix": "{{n}}. {{name}}：{{message}}",
+      "prefillReading": "正在從資料集帶入預設值，請稍候",
+      "saveFirst": "請先儲存 Code 內容",
+      "selectionMismatch": "輸入類型與輸出類型要和第一步一致"
+    },
+    "tree": {
+      "name": "標籤分類樹",
+      "newLabel": "新標籤",
+      "namePlaceholder": "顯示名稱",
+      "idPlaceholder": "node_id",
+      "nameLabel": "顯示名稱 {{id}}",
+      "idLabel": "節點 ID {{name}}",
+      "addChild": "新增子標籤至 {{name}}",
+      "addSibling": "在後方新增同層標籤 {{name}}",
+      "moveUp": "上移 {{name}}",
+      "moveDown": "下移 {{name}}",
+      "delete": "刪除 {{name}}",
+      "collapse": "收合 {{name}}",
+      "expand": "展開 {{name}}，含 {{count}} 個子標籤",
+      "color": "顏色：{{name}}",
+      "errors": {
+        "empty": "請至少新增一個標籤。",
+        "tooManyNodes": "標籤樹不可超過 {{max}} 個節點。",
+        "blank": "每個節點都需要 ID 與顯示名稱。",
+        "tooLong": "節點 ID 與名稱不得超過 {{max}} 字。",
+        "duplicateId": "節點 ID 必須在整棵樹中唯一。",
+        "tooDeep": "標籤樹深度不可超過 {{max}} 層。",
+        "branchColor": "只有葉節點可以設定顏色。",
+        "children": "子節點必須是節點清單。",
+        "invalidColor": "顏色格式不正確。"
+      },
+      "announce": {
+        "root": "已新增根標籤。",
+        "child": "已新增子標籤。",
+        "sibling": "已新增同層標籤。",
+        "deleted": "已刪除標籤。",
+        "limit": "已達標籤樹限制。",
+        "deletedBranch": "已刪除「{{name}}」與底下 {{count}} 個子標籤。"
+      },
+      "deleteDialog": {
+        "title": "刪除標籤分支？",
+        "description_one": "將一併刪除此分支與其 {{count}} 個子節點，此操作無法復原。",
+        "description_other": "將一併刪除此分支與其 {{count}} 個子節點，此操作無法復原。",
+        "cancel": "取消",
+        "confirm": "刪除"
+      }
+    },
+    "itemPair": {
+      "title": "項目對名稱",
+      "first": "項目一名稱",
+      "second": "項目二名稱"
+    },
+    "prefill": {
+      "reading": "正在從資料集帶入預設值…",
+      "failed": "無法從資料集帶入預設值，已改用預設設定。",
+      "done": "已從資料集帶入預設值。"
+    },
+    "dataError": {
+      "row": "第 {{row}} 列「{{column}}」：{{reason}}",
+      "tooManySelected": "第 {{row}} 列「{{column}}」預選 {{count}} 個標籤，超過最多可選數量（{{max}}），請調整資料或上限。",
+      "reasons": {
+        "mixed_shapes": "混用扁平與階層標籤格式",
+        "non_string_segment": "路徑裡有不是字串的段",
+        "other_parent": "同一個識別碼出現在不同上層之下",
+        "not_from_root": "路徑沒有從根開始，對不上任何一條完整路徑",
+        "too_many_values": "不重複的值超過 500 個"
+      }
+    },
+    "selector": {
+      "trigger": "選擇標籤",
+      "triggerCount": "已選 {{count}} 個 — 選擇標籤",
+      "title": "選擇階層標籤",
+      "close": "關閉標籤選擇器",
+      "search": "搜尋標籤名稱（含上層分類）",
+      "options": "可選標籤",
+      "noMatch": "找不到符合的標籤。",
+      "remove": "移除 {{path}}",
+      "added": "已新增 {{name}}，共已選 {{count}} 個",
+      "removed": "已移除 {{name}}，共已選 {{count}} 個",
+      "overLimit": "最多可選數量（{{max}}）大於可選節點數（{{count}}），視為不限。"
+    },
+    "bypass": {
+      "label": "無法判定 (Bypass)",
+      "prefixed": "{{name}}：無法判定 (Bypass)"
+    },
+    "configTools": {
+      "title": "從範本開始或者上傳設定檔",
+      "template": "套用預設範本：{{name}}",
+      "upload": "上傳設定檔（YAML / JSON）",
+      "code": "Code",
+      "editorLabel": "YAML / JSON 設定",
+      "save": "儲存",
+      "uploaded": "設定檔已載入，請按「儲存」套用",
+      "templateLoaded": "範本已載入，請按「儲存」套用",
+      "saved": "Code 設定已同步",
+      "badFormat": "設定檔格式錯誤，請上傳 YAML / YML / JSON",
+      "tooLarge": "設定檔超過 {{mb}} MB 上限",
+      "readFailed": "讀取設定檔失敗，請重試",
+      "syntaxAt": "第 {{line}} 行第 {{col}} 字：{{reason}}",
+      "problemAt": "{{type}} › {{path}}：{{reason}}",
+      "pathOnly": "{{path}}：{{reason}}",
+      "reasons": {
+        "syntax": "格式錯誤",
+        "duplicateKey": "重複的鍵",
+        "alias": "別名超過上限",
+        "tag": "不支援的標記",
+        "wrongType": "型別不正確",
+        "required": "缺少必填項目",
+        "unknownKey": "不認得的設定鍵",
+        "unknownOutputType": "不認得的輸出類型",
+        "duplicateOutput": "同一種輸出類型出現兩次",
+        "itemNamesInvalid": "項目對名稱要是兩個不超過 {{max}} 字的文字",
+        "sourceMismatch": "實體來源與選擇不一致",
+        "blankItem": "不能有空白項目",
+        "notAnOption": "不是可選的值",
+        "belowMinimum": "小於最小值",
+        "notAnInteger": "要是整數",
+        "blankText": "不能空白",
+        "retiredKey": "已停用的設定鍵"
+      }
     }
   }
 }

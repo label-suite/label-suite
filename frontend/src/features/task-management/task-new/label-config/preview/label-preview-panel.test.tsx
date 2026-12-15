@@ -106,7 +106,7 @@ describe("LabelPreviewPanel", () => {
     expect(screen.queryByText("背景參考 (Evidence)")).toBeNull();
   });
 
-  it("[03-02-S173] orders single label before free text whatever the tick order", () => {
+  it("[03-02-S173] 預覽的先後固定: single label before free text whatever the tick order", () => {
     renderPreview(["free_text", "single_label"]);
 
     expect(previewKinds()).toEqual(["single_choice", "free_text"]);
@@ -119,14 +119,6 @@ describe("LabelPreviewPanel", () => {
     expect(
       screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent),
     ).toEqual(["單一標籤"]);
-  });
-
-  it("實體辨識與關係識別是兩塊獨立預覽: two separate previews, free text last", () => {
-    renderPreview(["free_text", "relation_identification", "entity_recognition"]);
-
-    expect(previewKinds()).toEqual(["entity_spans", "relation_triples", "free_text"]);
-    expect(screen.getByRole("region", { name: "實體辨識" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "關係識別" })).toBeInTheDocument();
   });
 
   it("項目對的兩個小標: shows 原始文本 once, the two blocks titled by their columns", () => {

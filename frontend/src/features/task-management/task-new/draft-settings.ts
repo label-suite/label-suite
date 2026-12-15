@@ -5,8 +5,12 @@
  */
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
-import type { TaskNewDraft, TaskNewStep } from "./draft-transitions";
+import { currentRoles, type TaskNewDraft, type TaskNewStep } from "./draft-transitions";
+import { columnsWithRole } from "./field-role";
+import type { ConfigDraft } from "./label-config/config-document";
+import { regenerateEditor } from "./label-config/config-editor";
 import { defaultSettings, type OutputSettingsValue } from "./label-config/output-config";
+import { taskConfigCatalog } from "./label-config/validate-task-config";
 
 /** Keeps only the settings of output types still chosen; the rest are dropped. */
 export function keepChosenSettings(draft: TaskNewDraft): TaskNewDraft {
@@ -46,8 +50,38 @@ export function fillDefaultSettings(
 }
 
 /**
+ * The item-pair names on entering step two (spec §項目對名稱 第 3、4、7 條;
+ * S140): for an input type with fallback names, step one's Input columns in
+ * order, a fallback where there is none. They are set again only when the
+ * input type or the Input columns changed since; an input type without names
+ * has none.
+ */
+export function initItemNames(
+  draft: TaskNewDraft,
+  options: TaskCreationOptionsData | null,
+): TaskNewDraft {
+  const type = options?.inputTypes.find((entry) => entry.key === draft.inputTypeKey);
+  const fallbacks = type?.itemNameFallbacks ?? null;
+  if (fallbacks === null) {
+    return draft.itemNames.length === 0 && draft.itemNamesBasis === null
+      ? draft
+      : { ...draft, itemNames: [], itemNamesBasis: null };
+  }
+  const columns = draft.dataset.profile?.columns ?? [];
+  const inputs = columnsWithRole(columns, currentRoles(draft).roles, "input");
+  const basis = JSON.stringify({ type: draft.inputTypeKey, inputs });
+  if (basis === draft.itemNamesBasis) return draft;
+  return {
+    ...draft,
+    itemNames: fallbacks.map((fallback, i) => inputs[i] ?? fallback),
+    itemNamesBasis: basis,
+  };
+}
+
+/**
  * Moves to a step. Entering step two gives each chosen output type without
- * settings its defaults, in the language of that moment.
+ * settings its defaults, in the language of that moment, and sets the item
+ * names when the data they come from changed.
  */
 export function moveToStep(
   draft: TaskNewDraft,
@@ -55,7 +89,49 @@ export function moveToStep(
   options: TaskCreationOptionsData | null,
 ): TaskNewDraft {
   const moved = { ...draft, step };
-  return step === 2 ? fillDefaultSettings(moved, options) : moved;
+  return step === 2 ? initItemNames(fillDefaultSettings(moved, options), options) : moved;
+}
+
+/** Sets one item name as typed; an empty name is kept and shown as the fallback. */
+export function withItemName(draft: TaskNewDraft, index: number, name: string): TaskNewDraft {
+  if (index < 0 || index >= draft.itemNames.length) return draft;
+  return { ...draft, itemNames: draft.itemNames.map((value, i) => (i === index ? name : value)) };
+}
+
+/** The part of the draft the whole config mirrors. */
+export function configDraftOf(draft: TaskNewDraft): ConfigDraft {
+  return {
+    inputTypeKey: draft.inputTypeKey,
+    outputTypeKeys: draft.outputTypeKeys,
+    outputSettings: draft.outputSettings,
+    itemNames: draft.itemNames,
+  };
+}
+
+/**
+ * The settings editor after a change: a synced editor's text follows the
+ * settings (S73); an unsaved or failed one is never overwritten. Only a
+ * change to what the config mirrors regenerates it.
+ */
+export function syncEditor(
+  previous: TaskNewDraft,
+  next: TaskNewDraft,
+  options: TaskCreationOptionsData | null,
+): TaskNewDraft {
+  if (options === null || next.configEditor.status !== "synced") return next;
+  const unchanged =
+    previous.outputSettings === next.outputSettings &&
+    previous.itemNames === next.itemNames &&
+    previous.inputTypeKey === next.inputTypeKey &&
+    previous.outputTypeKeys === next.outputTypeKeys &&
+    next.configEditor.text !== "";
+  if (unchanged) return next;
+  const configEditor = regenerateEditor(
+    next.configEditor,
+    configDraftOf(next),
+    taskConfigCatalog(options),
+  );
+  return configEditor === next.configEditor ? next : { ...next, configEditor };
 }
 
 /** Sets one key of an output type's settings; the other keys are kept. */

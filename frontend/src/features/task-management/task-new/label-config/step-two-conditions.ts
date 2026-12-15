@@ -1,39 +1,117 @@
 /**
- * The three conditions for leaving step two (design D5; spec task-creation
- * 「離開第二步的三個條件」): every chosen output type passes the checker, the
- * settings content has no error, and the settings content editor has no
- * unsaved change. The editor is #761's; until then callers pass
- * `{ hasError: false, hasUnsaved: false }` (Q2).
+ * Step two's leave conditions (design D4; clarification Q1, Q25; spec
+ * task-creation 「第二步的下一步由三個條件決定」). 「下一步」 can be pressed
+ * only when none of these holds, and the first reason found is the one shown,
+ * in this fixed order:
+ *
+ * 1. the dataset prefill is still reading: only that is shown (Q25);
+ * 2. a problem of the whole config (`validateTaskConfig`), panel by panel and
+ *    field by field;
+ * 3. a prefill data problem, by row (settings problems come first, Q1);
+ * 4. the settings editor is unsaved or has an error: 「請先儲存 Code 內容」
+ *    (S76); the editor's own error row says why.
+ *
+ * A prefill that could not be read, or was cancelled, is no reason (Q25). It
+ * only reads; nothing is rewritten.
  */
-import type { SettingsProblem } from "./validate-label-config";
+import type { PrefillErrorCode } from "../dataset/prefill-scan";
+import type { ConfigEditorStatus } from "./config-editor";
+import {
+  settingsProblemCodes,
+  type SettingsProblem,
+  type SettingsProblemCode,
+} from "./validate-label-config";
+import type { ConfigProblem } from "./validate-task-config";
 
-/** The settings content editor's state (#761). */
-export interface SettingsEditorState {
-  /** The content does not parse or does not pass. */
-  hasError: boolean;
-  /** The content has a change not saved yet. */
-  hasUnsaved: boolean;
+/** A data problem the prefill found, shown as 「第 {列} 列「{欄名}」：…」. */
+export type DataProblem =
+  | {
+      kind: "data_error";
+      /** The row, from 1 across files. */
+      row: number;
+      /** The output column. */
+      column: string;
+      /** What is wrong. */
+      code: PrefillErrorCode;
+      /** The output type it blocks. */
+      outputType: string;
+    }
+  | {
+      kind: "too_many_selected";
+      /** The first row selecting more than the limit. */
+      row: number;
+      /** The output column. */
+      column: string;
+      /** How many that row selects. */
+      count: number;
+      /** The limit, 「最多可選數量」. */
+      max: number;
+      /** The output type it blocks. */
+      outputType: string;
+    };
+
+/** What step two's leave conditions read. */
+export interface StepTwoInputs {
+  /** The dataset prefill is still reading. */
+  prefillReading: boolean;
+  /** The whole config's problems, from `validateTaskConfig`. */
+  configProblems: readonly ConfigProblem[];
+  /** The prefill's data problems, by row. */
+  dataProblems: readonly DataProblem[];
+  /** The settings editor's status. */
+  editorStatus: ConfigEditorStatus;
 }
 
-/** No settings content editor this time (Q2). */
-export const NO_SETTINGS_EDITOR: SettingsEditorState = { hasError: false, hasUnsaved: false };
+/** Why 「下一步」 cannot be pressed. */
+export type StepTwoReason =
+  | { kind: "prefill_reading" }
+  | { kind: "settings"; problem: SettingsProblem }
+  | { kind: "config"; problem: ConfigProblem }
+  | { kind: "data"; problem: DataProblem }
+  | { kind: "editor_unsaved" };
 
-/** Whether step two may be left, and the first problem to show. */
+/** Whether step two may be left, and the first reason to show. */
 export interface StepTwoConditions {
   /** 「下一步」 may be pressed. */
   canProceed: boolean;
-  /** The first checker problem, shown below the panels; null when there is none. */
+  /** The first reason; null when there is none. */
+  reason: StepTwoReason | null;
+  /** The first reason when it is a settings fragment's problem, for the panels to point at. */
   problem: SettingsProblem | null;
 }
 
-/** Step two's leave conditions. It only reads; nothing is rewritten. */
-export function stepTwoConditions(
-  problems: readonly SettingsProblem[],
-  editor: SettingsEditorState,
-): StepTwoConditions {
-  const [problem = null] = problems;
+function isSettingsCode(code: string): code is SettingsProblemCode {
+  return settingsProblemCodes.some((known) => known === code);
+}
+
+/** A problem inside an output's `config`, as its fragment problem; null otherwise. */
+function fragmentProblem(problem: ConfigProblem): SettingsProblem | null {
+  const [outputs, , config, ...path] = problem.path;
+  if (outputs !== "outputs" || config !== "config" || problem.outputType === null) return null;
+  if (!isSettingsCode(problem.code)) return null;
+  return { outputType: problem.outputType, path, code: problem.code };
+}
+
+function firstReason(inputs: StepTwoInputs): StepTwoReason | null {
+  if (inputs.prefillReading) return { kind: "prefill_reading" };
+  const [config] = inputs.configProblems;
+  if (config !== undefined) {
+    const fragment = fragmentProblem(config);
+    return fragment === null
+      ? { kind: "config", problem: config }
+      : { kind: "settings", problem: fragment };
+  }
+  const [data] = inputs.dataProblems;
+  if (data !== undefined) return { kind: "data", problem: data };
+  return inputs.editorStatus === "synced" ? null : { kind: "editor_unsaved" };
+}
+
+/** Step two's leave conditions. */
+export function stepTwoConditions(inputs: StepTwoInputs): StepTwoConditions {
+  const reason = firstReason(inputs);
   return {
-    canProceed: problem === null && !editor.hasError && !editor.hasUnsaved,
-    problem,
+    canProceed: reason === null,
+    reason,
+    problem: reason?.kind === "settings" ? reason.problem : null,
   };
 }

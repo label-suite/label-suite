@@ -3,12 +3,42 @@ import { useTranslation } from "react-i18next";
 
 import { Separator } from "@/components/ui/separator";
 
+import type { PreviewPrefill } from "../draft-preview";
 import { orderPreviews } from "../preview-order";
 import { evidenceBlocks, inputBlocks, type PreviewRecord } from "../preview-text";
 import type { ChosenOutputType } from "../step-two-state";
+import { EntityRelationPreview } from "./entity-relation-preview";
 import { EvidenceBlock } from "./evidence-block";
 import { GenericInputBlock } from "./generic-input-block";
 import { OutputPreview } from "./output-preview";
+import { NO_PREFILL, type OutputPreviewProps, type TypePrefill } from "./output-preview-props";
+
+/** One type's share of the prefill. */
+function typePrefill(prefill: PreviewPrefill | undefined, key: string): TypePrefill {
+  if (prefill === undefined) return NO_PREFILL;
+  return {
+    value: prefill.firstValues.get(key) ?? null,
+    rejected: prefill.rejected.get(key) ?? [],
+    problems: prefill.problems.get(key) ?? [],
+    column: prefill.sources.get(key) ?? null,
+  };
+}
+
+/**
+ * The type declaring an `entitySource` whose source is chosen too, with that
+ * source (design D8): the two make one unified preview. Read from the
+ * declarations, never from keys (Hard Rule 5).
+ */
+function unifiedPair(
+  chosen: readonly ChosenOutputType[],
+): { entity: ChosenOutputType; relation: ChosenOutputType } | null {
+  for (const relation of chosen) {
+    const source = relation.declaration.entitySource;
+    const entity = chosen.find((type) => type.key === source?.outputType);
+    if (source !== null && entity !== undefined) return { entity, relation };
+  }
+  return null;
+}
 
 /** Props of {@link LabelPreviewPanel}. */
 export interface LabelPreviewPanelProps {
@@ -20,6 +50,13 @@ export interface LabelPreviewPanelProps {
   inputFieldCount: number;
   /** The interface language. */
   locale: string;
+  /** The item-name card's names as typed, for the pair's small titles. */
+  itemNames?: readonly string[];
+  /**
+   * The dataset prefill; each new version starts every preview over, its
+   * 無法判定 tick too (S130). Absent: the defaults.
+   */
+  prefill?: PreviewPrefill;
 }
 
 /**
@@ -29,19 +66,25 @@ export interface LabelPreviewPanelProps {
  * type's preview in `previewOrder`, separated by rules. Everything is read
  * from the declarations (`rendersEvidence`, `rendersInput`), never from keys.
  * Each type's preview keeps its own trial state and reads its settings live,
- * so changing one type's settings redraws only that preview.
+ * so changing one type's settings redraws only that preview. A type taking
+ * its entities from another chosen type joins it in one unified preview, in
+ * the source's place.
  */
 export function LabelPreviewPanel({
   chosen,
   record,
   inputFieldCount,
   locale,
+  itemNames = [],
+  prefill,
 }: LabelPreviewPanelProps) {
   const { t } = useTranslation("taskNew");
   const evidence = chosen.some((type) => type.declaration.rendersEvidence)
     ? evidenceBlocks(record)
     : [];
   const generic = !chosen.some((type) => type.declaration.rendersInput);
+  const pair = unifiedPair(chosen);
+  const version = String(prefill?.version ?? 0);
   const ordered = orderPreviews(chosen.map((type) => ({ type, settings: type.declaration }))).map(
     (entry) => entry.type,
   );
@@ -66,22 +109,39 @@ export function LabelPreviewPanel({
         ) : null}
         {generic ? (
           <>
-            <GenericInputBlock blocks={inputBlocks(record)} inputFieldCount={inputFieldCount} />
+            <GenericInputBlock
+              blocks={inputBlocks(record)}
+              inputFieldCount={inputFieldCount}
+              itemNames={itemNames}
+            />
             <Separator />
           </>
         ) : null}
-        {ordered.map((type, index) => (
-          <Fragment key={type.key}>
-            {index > 0 ? <Separator /> : null}
-            <OutputPreview
-              key={type.key}
-              type={type}
-              chosen={chosen}
-              record={record}
-              locale={locale}
-            />
-          </Fragment>
-        ))}
+        {ordered
+          .filter((type) => type !== pair?.relation)
+          .map((type, index) => {
+            const props = (of: ChosenOutputType): OutputPreviewProps => ({
+              type: of,
+              chosen,
+              record,
+              locale,
+              prefill: typePrefill(prefill, of.key),
+            });
+            return (
+              <Fragment key={type.key}>
+                {index > 0 ? <Separator /> : null}
+                {type === pair?.entity ? (
+                  <EntityRelationPreview
+                    key={`${type.key}-${version}`}
+                    entity={props(pair.entity)}
+                    relation={props(pair.relation)}
+                  />
+                ) : (
+                  <OutputPreview key={`${type.key}-${version}`} {...props(type)} />
+                )}
+              </Fragment>
+            );
+          })}
       </div>
     </section>
   );

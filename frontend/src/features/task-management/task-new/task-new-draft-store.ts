@@ -11,6 +11,11 @@
  * The store keeps each file's `File` and the Worker's compact summaries,
  * never a parsed file or a record (design D2, revised): another record source
  * or a page of the single-file preview is read again by a fresh Worker.
+ *
+ * Step two adds (#761 design D3; system-design §狀態): the settings editor's
+ * draft, the dataset prefill's status and result, and the item names. The
+ * prefill reads every file again for its Output columns on entering step two,
+ * once per basis (Q4); going back a step or clearing cancels it.
  */
 import { useSyncExternalStore } from "react";
 
@@ -36,8 +41,9 @@ import {
   type TaskNewDraft,
   type TaskNewStep,
 } from "./draft-transitions";
-import { keepChosenSettings, moveToStep, withOutputSetting } from "./draft-settings";
+import { keepChosenSettings, moveToStep, syncEditor, withOutputSetting } from "./draft-settings";
 import { missingSummaries, pendingKey, type SummaryJob } from "./draft-jobs";
+import * as stepTwo from "./task-new-step-two-store";
 import {
   declineDialogue,
   detectDialogue,
@@ -49,6 +55,18 @@ import type { FieldRole } from "./field-role";
 
 export { currentRoles };
 export type { TaskNewDraft, TaskNewStep };
+export {
+  closeDatasetPreview,
+  loadMoreDatasetPreview,
+  openDatasetPreview,
+} from "./task-new-preview-store";
+export {
+  editConfigText,
+  loadConfigText,
+  saveConfigText,
+  setConfigFormat,
+  setItemName,
+} from "./task-new-step-two-store";
 
 let draft: TaskNewDraft = BLANK_DRAFT;
 let options: TaskCreationOptionsData | null = null;
@@ -63,7 +81,7 @@ const pending = new Set<string>();
  * answer at once and change the draft again.
  */
 function update(change: (current: TaskNewDraft) => TaskNewDraft): void {
-  const changed = change(draft);
+  const changed = syncEditor(draft, change(draft), options);
   const { draft: next, jobs } = missingSummaries(changed, pending);
   if (next === draft) return;
   draft = next;
@@ -109,10 +127,13 @@ function createReader(createWorker?: DatasetWorkerFactory): DatasetReader {
     },
     events: {
       progress: (fileId, progress, job) => {
-        if (job.kind !== "preview") updateFile(fileId, { status: "reading", progress });
+        if (job.kind === "prefill") stepTwo.prefillAnswerProgress(fileId, progress);
+        else if (job.kind !== "preview") updateFile(fileId, { status: "reading", progress });
       },
       analyzing: (fileId, job) => {
-        if (job.kind !== "preview") updateFile(fileId, { status: "analyzing", progress: 100 });
+        if (job.kind === "summarize" || job.kind === "read") {
+          updateFile(fileId, { status: "analyzing", progress: 100 });
+        }
       },
       accepted: (fileId, summary, job) => {
         settle(fileId, job);
@@ -138,6 +159,9 @@ function createReader(createWorker?: DatasetWorkerFactory): DatasetReader {
           };
         });
       },
+      prefill: (fileId, summary) => {
+        stepTwo.receivePrefillAnswer(fileId, summary);
+      },
       preview: (fileId, page, job) => {
         update((current) => {
           const shown = current.preview;
@@ -161,6 +185,18 @@ function createReader(createWorker?: DatasetWorkerFactory): DatasetReader {
 
 let reader = createReader();
 
+/**
+ * The store's internals for its step-two half (task-new-step-two-store.ts)
+ * only: applying a change, the reader and the current options.
+ */
+export const taskNewStoreInternals = {
+  update: (change: (current: TaskNewDraft) => TaskNewDraft): void => {
+    update(change);
+  },
+  reader: (): DatasetReader => reader,
+  options: (): TaskCreationOptionsData | null => options,
+};
+
 /** The current content. */
 export function getTaskNewDraft(): TaskNewDraft {
   return draft;
@@ -179,14 +215,20 @@ export function useTaskNewDraft(): TaskNewDraft {
   return useSyncExternalStore(subscribeTaskNewDraft, getTaskNewDraft);
 }
 
-/** Hands the store the creation options its guesses and limits come from. */
+/**
+ * Hands the store the creation options its guesses and limits come from. A
+ * new language's options switch every still-default setting (Q13).
+ */
 export function setTaskNewOptions(next: TaskCreationOptionsData): void {
+  const previous = options;
   options = next;
+  if (previous !== null && previous !== next) stepTwo.switchSettingsLanguage(previous, next);
 }
 
 /** True when the page differs from a blank first step (ui-design §狀態管理「未儲存回報」). */
 export function isTaskNewDirty(): boolean {
   return (
+    draft.configEditor.status !== "synced" ||
     draft.taskName !== "" ||
     draft.files.length > 0 ||
     draft.categoryKeys.length > 0 ||
@@ -196,7 +238,7 @@ export function isTaskNewDirty(): boolean {
   );
 }
 
-/** Empties the content and terminates every Worker still reading. */
+/** Empties the content and terminates every Worker still reading, the prefill's too. */
 export function clearTaskNewDraft(): void {
   reader.cancelAll();
   pending.clear();
@@ -219,10 +261,13 @@ export function setTaskName(taskName: string): void {
 
 /**
  * Moves to a step. Entering step two gives each chosen output type without
- * settings its defaults, in the language of that moment (design D5).
+ * settings its defaults, in the language of that moment (design D5), and
+ * starts the dataset prefill; leaving it while the prefill reads cancels it.
  */
 export function setStep(step: TaskNewStep): void {
+  if (step !== 2 && draft.prefill.status === "reading") stepTwo.stopPrefill();
   update((current) => moveToStep(current, step, options));
+  if (step === 2) stepTwo.startPrefillIfNeeded();
 }
 
 /** Sets one key of an output type's settings; the others are kept. */
@@ -342,47 +387,4 @@ export function setDialogueField(part: keyof DialogueMapping, value: string | nu
     ...current,
     dialogue: setDialogueMapping(current.dialogue, part, value),
   }));
-}
-
-/** Asks a Worker for page `page` of the open preview's record. */
-function askPreviewPage(fileId: string, page: number): number | null {
-  const file = draft.files.find((entry) => entry.id === fileId);
-  if (file === undefined) return null;
-  const queued = reader.enqueue(fileId, file.file, {
-    kind: "preview",
-    sourcePath: draft.sourcePath,
-    page,
-  });
-  return "jobId" in queued ? queued.jobId : null;
-}
-
-/**
- * Opens the single-file preview: a fresh Worker reads the file and sends the
- * first page of the first record under the current source, else the file's
- * own (the fallback of spec 「預覽單一檔案的第一筆紀錄」). The page holds no
- * record of its own to show.
- */
-export function openDatasetPreview(fileId: string): void {
-  const open = draft.preview;
-  if (open?.jobId != null) reader.cancelJob(open.jobId);
-  const jobId = askPreviewPage(fileId, 0);
-  update((current) => ({ ...current, preview: { fileId, pages: [], count: null, jobId } }));
-}
-
-/** Asks for the open preview's next page, unless one is on its way or none is left. */
-export function loadMoreDatasetPreview(): void {
-  const open = draft.preview;
-  if (open === null || open.jobId !== null || open.count === null) return;
-  if (open.pages.length >= open.count) return;
-  const jobId = askPreviewPage(open.fileId, open.pages.length);
-  update((current) =>
-    current.preview === null ? current : { ...current, preview: { ...current.preview, jobId } },
-  );
-}
-
-/** Closes the single-file preview and stops the page it was waiting for. */
-export function closeDatasetPreview(): void {
-  const open = draft.preview;
-  if (open?.jobId != null) reader.cancelJob(open.jobId);
-  update((current) => ({ ...current, preview: null }));
 }

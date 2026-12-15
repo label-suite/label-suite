@@ -24,6 +24,11 @@ export interface ChosenOutputType {
   settings: OutputSettingsValue;
   /** Its panel number, from 1 in tick order. */
   number: number;
+  /**
+   * The name of the type its entities come from (`entitySource`), in the
+   * current language, whether chosen or not; null without an entity source.
+   */
+  entitySourceName: string | null;
 }
 
 /** The chosen output types that have a declaration and settings, in tick order. */
@@ -41,9 +46,12 @@ export function chosenOutputTypes(
     .flatMap((key) => {
       const type = types.get(key);
       const settings = values[key];
+      const source = type?.settings.entitySource ?? null;
+      const entitySourceName =
+        source === null ? null : (types.get(source.outputType)?.name ?? null);
       return type === undefined || settings === undefined
         ? []
-        : [{ key, name: type.name, declaration: type.settings, settings }];
+        : [{ key, name: type.name, declaration: type.settings, settings, entitySourceName }];
     })
     .map((type, index) => ({ ...type, number: index + 1 }));
 }

@@ -13,9 +13,17 @@ import math
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Literal, TypeGuard, get_args
+from typing import TYPE_CHECKING, Any, Literal, TypeGuard, get_args
 
+from app.modules.task.label_tree_rules import COLOR, validate_label_tree
 from app.modules.task.schemas import FieldKind, PreviewKind
+
+if TYPE_CHECKING:
+    from app.modules.task.output_settings_parts import (
+        EntitySourceEntry,
+        PrefillEntry,
+        TemplateEntry,
+    )
 
 __all__ = [
     "DIMENSION_PARTS",
@@ -36,6 +44,9 @@ ProblemCode = Literal[
     "blank_item",
     "invalid_color",
     "duplicate_id",
+    "too_deep",
+    "too_many_nodes",
+    "branch_color",
     "not_an_option",
     "below_minimum",
     "not_an_integer",
@@ -58,7 +69,6 @@ _Found = list[tuple[SettingsPath, ProblemCode]]
 
 _RANK = {code: rank for rank, code in enumerate(get_args(ProblemCode))}
 _KEY = re.compile(r"[a-z_]+")
-_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 
 
 def is_key(value: object) -> bool:
@@ -108,6 +118,9 @@ class FieldEntry:
             ``minimum``, ``integer``, ``minItems``, ``dimensionKeys``).
         options: A ``choice``'s option values in order, each with its labels.
         default: The default value; a ``text`` default holds one text per language.
+        max_depth: A ``label_tree``'s most levels, the roots being level 1.
+        max_nodes: A ``label_tree``'s most nodes in the whole tree.
+        max_text_length: A ``label_tree``'s most code points of a node's id and of its name.
     """
 
     key: str
@@ -119,6 +132,9 @@ class FieldEntry:
     constraints: Mapping[str, Any] = field(default_factory=dict)
     options: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
     default: Any = None
+    max_depth: int | None = None
+    max_nodes: int | None = None
+    max_text_length: int | None = None
 
     def default_for(self, locale: str) -> Any:
         """Return a fresh copy of the default; a ``text`` default in ``locale``.
@@ -160,6 +176,9 @@ class OutputSettingsEntry:
         fields: Its own fields in panel order, without the shared ones.
         rejected_keys: Keys a fragment carrying them is wrong for.
         retired_keys: Old keys removed when settings are read in.
+        template: Its default template, or ``None`` when its defaults are the template.
+        prefill: What it takes from a dataset, or ``None`` when it takes nothing.
+        entity_source: Where its entities can come from, or ``None``.
     """
 
     key: str
@@ -171,6 +190,9 @@ class OutputSettingsEntry:
     fields: tuple[FieldEntry, ...]
     rejected_keys: tuple[RejectedKeyEntry, ...]
     retired_keys: tuple[str, ...]
+    template: "TemplateEntry | None" = None
+    prefill: "PrefillEntry | None" = None
+    entity_source: "EntitySourceEntry | None" = None
 
 
 def _empty(field: FieldEntry, path: SettingsPath) -> _Found:
@@ -184,56 +206,26 @@ def _name(path: SettingsPath, item: Mapping[str, Any], blank: ProblemCode) -> _F
     return [((*path, "name"), blank)] if not name.strip() else []
 
 
-def _label(path: SettingsPath, item: object, *, nullable_color: bool) -> _Found:
+def _label(path: SettingsPath, item: object) -> _Found:
     if not isinstance(item, Mapping):
         return [(path, "wrong_type")]
     found = _name(path, item, "blank_item")
     color = item.get("color")
-    if color is None and nullable_color:
-        return found
     if not isinstance(color, str):
         return [*found, ((*path, "color"), "wrong_type")]
-    return found if _COLOR.fullmatch(color) else [*found, ((*path, "color"), "invalid_color")]
+    return found if COLOR.fullmatch(color) else [*found, ((*path, "color"), "invalid_color")]
 
 
 def _label_list(field: FieldEntry, path: SettingsPath, value: object) -> _Found:
     if not isinstance(value, list):
         return [(path, "wrong_type")]
-    found = [
-        p for i, item in enumerate(value) for p in _label((*path, i), item, nullable_color=False)
-    ]
+    found = [p for i, item in enumerate(value) for p in _label((*path, i), item)]
     return found if value else _empty(field, path)
-
-
-def _node(path: SettingsPath, node: Mapping[str, Any], seen: set[str]) -> _Found:
-    found = _label(path, node, nullable_color=True)
-    node_id = node.get("id")
-    if not isinstance(node_id, str):
-        found.append(((*path, "id"), "wrong_type"))
-    elif node_id in seen:
-        found.append(((*path, "id"), "duplicate_id"))
-    seen.add(str(node_id))
-    if not isinstance(node.get("children"), list):
-        found.append(((*path, "children"), "wrong_type"))
-    return found
 
 
 def _label_tree(field: FieldEntry, path: SettingsPath, value: object) -> _Found:
-    if not isinstance(value, list):
-        return [(path, "wrong_type")]
-    found: _Found = []
-    seen: set[str] = set()
-    stack: list[tuple[SettingsPath, object]] = [((*path, i), n) for i, n in enumerate(value)][::-1]
-    while stack:
-        node_path, node = stack.pop()
-        if not isinstance(node, Mapping):
-            found.append((node_path, "wrong_type"))
-            continue
-        found.extend(_node(node_path, node, seen))
-        children = node.get("children")
-        if isinstance(children, list):
-            stack.extend([((*node_path, "children", i), c) for i, c in enumerate(children)][::-1])
-    return found if value else _empty(field, path)
+    found = validate_label_tree(field, path, value)
+    return found if value != [] else _empty(field, path)
 
 
 def _tag_list(field: FieldEntry, path: SettingsPath, value: object) -> _Found:
@@ -351,6 +343,13 @@ def _check_field(field: FieldEntry, settings: Mapping[str, Any]) -> _Found:
     return [(path, "wrong_type")]
 
 
+def _entity_source(entry: OutputSettingsEntry, settings: Mapping[str, Any]) -> _Found:
+    source = entry.entity_source
+    if source is None or source.key not in settings:
+        return []
+    return [] if settings[source.key] == source.output_type else [((source.key,), "not_an_option")]
+
+
 def _settings_level(
     entry: OutputSettingsEntry, declared: set[str], settings: Mapping[str, Any]
 ) -> _Found:
@@ -378,7 +377,8 @@ def validate_output_settings(
 
     Returns:
         Every problem: by field in declaration order, the problems of one field in
-        ``ProblemCode`` order; then rejected, retired and unknown keys, each in the
+        ``ProblemCode`` order; then an entity-source key not holding the source output
+        type (``not_an_option``); then rejected, retired and unknown keys, each in the
         fragment's key order. Empty when there is none.
     """
     if not isinstance(settings, Mapping):
@@ -387,6 +387,9 @@ def validate_output_settings(
     found: _Found = []
     for item in fields:
         found.extend(sorted(_check_field(item, settings), key=lambda problem: _RANK[problem[1]]))
+    found.extend(_entity_source(entry, settings))
     declared = {key for item in fields for key in item.settings_keys()}
+    if entry.entity_source is not None:
+        declared.add(entry.entity_source.key)
     found.extend(_settings_level(entry, declared, settings))
     return [SettingsProblem(entry.key, path, code) for path, code in found]

@@ -54,6 +54,8 @@ import {
   type TurnShape,
 } from "./record-views";
 import { isFirstRecord } from "./first-record-check";
+import { readPrefillSummary } from "./prefill-check";
+import type { PrefillFileSummary, PrefillLimits } from "./prefill-scan";
 import { MAX_COLUMNS, count, exact, finite, list, pair, text } from "./message-guards";
 import { SUMMARY_BUDGET, summaryWeight } from "./summary-budget";
 
@@ -77,6 +79,19 @@ export type DatasetWorkerRequest =
       sourcePath: SourcePath | null;
       /** The page, from 0. */
       page: number;
+    }
+  | {
+      /** Read the file again and summarize its output columns for the prefill. */
+      kind: "prefill";
+      /** The job's id; every message back carries it. */
+      requestId: number;
+      file: File;
+      /** The current record source. */
+      sourcePath: SourcePath;
+      /** The output columns' names; nothing else is read. */
+      outputColumns: string[];
+      /** The bounds of the summary. */
+      limits: PrefillLimits;
     };
 
 /** What a Worker sends back. */
@@ -84,7 +99,8 @@ export type DatasetWorkerMessage =
   | { type: "progress"; requestId: number; loaded: number; total: number }
   | { type: "analyzing"; requestId: number }
   | { type: "result"; requestId: number; outcome: DatasetReadOutcome }
-  | { type: "preview"; requestId: number; page: PreviewPage | null };
+  | { type: "preview"; requestId: number; page: PreviewPage | null }
+  | { type: "prefill"; requestId: number; summary: PrefillFileSummary | null };
 
 /** How many record sources a summary may list (the Worker keeps the best ones). */
 export const MAX_CANDIDATES = MAX_SOURCE_CANDIDATES;
@@ -286,6 +302,27 @@ function readPage(value: unknown): PreviewPage | null | undefined {
     : undefined;
 }
 
+function readProgress(
+  data: Readonly<Record<string, unknown>>,
+  requestId: number,
+): DatasetWorkerMessage | null {
+  return exact(data, ["type", "requestId", "loaded", "total"]) &&
+    count(data.loaded) &&
+    count(data.total)
+    ? { type: "progress", requestId, loaded: data.loaded, total: data.total }
+    : null;
+}
+
+/** The prefill answer (#761); null for anything unexpected. */
+function readPrefill(
+  data: Readonly<Record<string, unknown>>,
+  requestId: number,
+): DatasetWorkerMessage | null {
+  if (!exact(data, ["type", "requestId", "summary"])) return null;
+  const summary = readPrefillSummary(data.summary);
+  return summary === undefined ? null : { type: "prefill", requestId, summary };
+}
+
 /** Validates a Worker message; null for anything unexpected. */
 export function readWorkerMessage(data: unknown): DatasetWorkerMessage | null {
   if (!isPlainObject(data) || !count(data.requestId)) return null;
@@ -294,16 +331,14 @@ export function readWorkerMessage(data: unknown): DatasetWorkerMessage | null {
     case "analyzing":
       return exact(data, ["type", "requestId"]) ? { type: "analyzing", requestId } : null;
     case "progress":
-      return exact(data, ["type", "requestId", "loaded", "total"]) &&
-        count(data.loaded) &&
-        count(data.total)
-        ? { type: "progress", requestId, loaded: data.loaded, total: data.total }
-        : null;
+      return readProgress(data, requestId);
     case "preview": {
       if (!exact(data, ["type", "requestId", "page"])) return null;
       const page = readPage(data.page);
       return page === undefined ? null : { type: "preview", requestId, page };
     }
+    case "prefill":
+      return readPrefill(data, requestId);
     case "result": {
       if (!exact(data, ["type", "requestId", "outcome"])) return null;
       const outcome = readOutcome(data.outcome);

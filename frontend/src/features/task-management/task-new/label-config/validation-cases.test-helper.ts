@@ -53,6 +53,15 @@ function dimensionKeys(value: unknown): TaskDimensionKeys {
   };
 }
 
+/** A `label_tree`'s three limits; a case without them gets the shipped values. */
+function treeLimits(raw: Record<string, unknown>) {
+  return {
+    maxDepth: numberOrNull(raw, "maxDepth") ?? 8,
+    maxNodes: numberOrNull(raw, "maxNodes") ?? 500,
+    maxTextLength: numberOrNull(raw, "maxTextLength") ?? 100,
+  };
+}
+
 /** One case field fragment as a declared field; names are the key, defaults fixed. */
 function fieldFromCase(raw: unknown): SettingField {
   if (!isRecord(raw)) throw new Error("case field is not an object");
@@ -62,7 +71,13 @@ function fieldFromCase(raw: unknown): SettingField {
     case "label_list":
       return { ...common, kind: "label_list", addLabel: key, default: [] };
     case "label_tree":
-      return { ...common, kind: "label_tree", addLabel: key, default: [] };
+      return {
+        ...common,
+        kind: "label_tree",
+        addLabel: key,
+        ...treeLimits(raw),
+        default: [],
+      };
     case "tag_list":
       return { ...common, kind: "tag_list", placeholder: null, default: [] };
     case "choice": {
@@ -111,6 +126,12 @@ function strings(value: unknown, name: string): string[] {
   return value;
 }
 
+function entitySource(value: unknown): TaskOutputSettings["entitySource"] {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value)) throw new Error("case entitySource is not an object");
+  return { key: text(value, "key"), outputType: text(value, "outputType") };
+}
+
 /** The checker's declaration for one case's fragment. */
 export function declarationFromCase(declaration: unknown): TaskOutputSettings {
   if (!isRecord(declaration) || !Array.isArray(declaration.fields)) {
@@ -128,6 +149,9 @@ export function declarationFromCase(declaration: unknown): TaskOutputSettings {
       message: key,
     })),
     retiredKeys: strings(declaration.retiredKeys, "retiredKeys"),
+    template: null,
+    prefill: null,
+    entitySource: entitySource(declaration.entitySource),
   };
 }
 

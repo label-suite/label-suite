@@ -7,7 +7,8 @@
  * A job is one of: the first `read` of a file (checked against the dataset's
  * current source and columns when it is appended), a `summarize` of a file
  * already read under another record source, or one `preview` page of its
- * first record. Every job reads the file again from its `File`: the page
+ * first record, or a `prefill` summary of its output columns for step two
+ * (#761 api-contract §帶入的資料不經 API). Every job reads the file again from its `File`: the page
  * keeps only the Worker's compact summaries, never a parsed file.
  *
  * Every job gets an id, sent to its Worker as the request id; a message that
@@ -25,6 +26,7 @@
  * or data URL may be used.
  */
 import type { FileSummary, PreviewPage } from "./analyze-dataset";
+import type { PrefillFileSummary, PrefillLimits } from "./prefill-scan";
 import type { AppendContext, DatasetBlockReason, SourcePath } from "./record-source";
 import {
   readWorkerMessage,
@@ -38,7 +40,14 @@ export type { DatasetWorkerMessage, DatasetWorkerRequest } from "./worker-messag
 export type DatasetJob =
   | { kind: "read" }
   | { kind: "summarize"; sourcePath: SourcePath }
-  | { kind: "preview"; sourcePath: SourcePath | null; page: number };
+  | { kind: "preview"; sourcePath: SourcePath | null; page: number }
+  | {
+      kind: "prefill";
+      sourcePath: SourcePath;
+      /** The output columns' names; the Worker reads nothing else (Hard Rule 6). */
+      outputColumns: readonly string[];
+      limits: PrefillLimits;
+    };
 
 /** A job as the reader runs it: with its id. */
 export type TrackedJob = DatasetJob & {
@@ -77,6 +86,8 @@ export interface DatasetReaderEvents {
   blocked: (fileId: string, reason: DatasetReadFailure, job: TrackedJob) => void;
   /** One page of the single-file preview; null when the file could not be shown. */
   preview: (fileId: string, page: PreviewPage | null, job: TrackedJob) => void;
+  /** A prefill job's summary; null when the file could not be read again. */
+  prefill?: (fileId: string, summary: PrefillFileSummary | null, job: TrackedJob) => void;
 }
 
 /** How a reader is set up. */
@@ -157,16 +168,27 @@ function requestFor(queued: QueuedJob, append: () => AppendContext | null): Data
   if (job.kind === "preview") {
     return { kind: "preview", requestId, file, sourcePath: job.sourcePath, page: job.page };
   }
+  if (job.kind === "prefill") {
+    return {
+      kind: "prefill",
+      requestId,
+      file,
+      sourcePath: job.sourcePath,
+      outputColumns: [...job.outputColumns],
+      limits: job.limits,
+    };
+  }
   if (job.kind === "summarize") {
     return { kind: "summarize", requestId, file, append: null, sourcePath: job.sourcePath };
   }
   return { kind: "summarize", requestId, file, append: append(), sourcePath: null };
 }
 
-/** A preview job ends only with a page, any other job only with a result. */
+/** A preview job ends only with a page, a prefill job only with its summary, any other with a result. */
 function allowed(job: TrackedJob, message: DatasetWorkerMessage): boolean {
   if (message.type === "preview") return job.kind === "preview";
-  if (message.type === "result") return job.kind !== "preview";
+  if (message.type === "prefill") return job.kind === "prefill";
+  if (message.type === "result") return job.kind !== "preview" && job.kind !== "prefill";
   return true;
 }
 
@@ -194,6 +216,9 @@ function deliver(
     case "preview":
       events.preview(current.id, message.page, current.job);
       return true;
+    case "prefill":
+      events.prefill?.(current.id, message.summary, current.job);
+      return true;
     case "result":
       if (message.outcome.status === "accepted") {
         events.accepted(current.id, message.outcome.summary, current.job);
@@ -220,6 +245,7 @@ export function createDatasetReader(options: DatasetReaderOptions): DatasetReade
 
   const fail = (current: ActiveJob): void => {
     if (current.job.kind === "preview") events.preview(current.id, null, current.job);
+    else if (current.job.kind === "prefill") events.prefill?.(current.id, null, current.job);
     else events.blocked(current.id, "unreadable", current.job);
     finish(current);
   };

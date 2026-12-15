@@ -14,6 +14,7 @@ import type {
   BooleanField,
   ErrorResponse,
   LabelListField,
+  PrefillShape,
   TaskCreationOptionsData,
   TaskCreationOptionsDataResponse,
   TaskCreationOutputType,
@@ -29,7 +30,92 @@ const AUTO_INPUT_GUESS = {
   limitWithoutInputType: 1,
 };
 
-const LIMITS = { taskNameMaxLength: 100, datasetFileMaxBytes: 209715200, datasetMinRecords: 2 };
+const LIMITS = {
+  taskNameMaxLength: 100,
+  datasetFileMaxBytes: 209715200,
+  datasetMinRecords: 2,
+  configFileMaxBytes: 1048576,
+  itemNameMaxLength: 100,
+  prefillDistinctValuesMax: 500,
+};
+
+/** The step-two declarations without the fields, as `output_settings.json` declares them. */
+type Advanced = Pick<TaskOutputSettings, "template" | "prefill" | "entitySource">;
+
+const prefill = (
+  shapes: PrefillShape[],
+  seeds: string | null = null,
+  selectionLimit: string | null = null,
+): Advanced["prefill"] => ({ shapes, seeds, selectionLimit });
+
+/** Every output type's template, prefill shapes and entity source in `locale`. */
+function advanced(locale: Locale): Record<string, Advanced> {
+  const none = { template: null, entitySource: null };
+  return {
+    sequence_tagging: {
+      template: {
+        entities: [
+          { name: "PER", color: "#6366F1" },
+          { name: "ORG", color: "#10B981" },
+          { name: "LOC", color: "#F59E0B" },
+        ],
+        snap_unit: "character",
+        allow_bypass: true,
+      },
+      prefill: prefill(["spans"]),
+      entitySource: null,
+    },
+    entity_recognition: {
+      template: {
+        entities: [
+          { name: "target", color: "#EC4899" },
+          { name: "aspect", color: "#14B8A6" },
+          { name: "opinion", color: "#0EA5E9" },
+        ],
+        snap_unit: "character",
+        allow_overlapping: true,
+        allow_bypass: true,
+      },
+      prefill: prefill(["spans"]),
+      entitySource: null,
+    },
+    relation_identification: {
+      template: {
+        relation_types: ["has_aspect", "has_opinion", "sentiment_of"],
+        allow_bypass: true,
+      },
+      prefill: prefill(["triples"], "relation_types"),
+      entitySource: { key: "source_output", outputType: "entity_recognition" },
+    },
+    single_label: { ...none, prefill: prefill(["label"], "label_options") },
+    multi_label: {
+      ...none,
+      prefill: prefill(["label_list", "label_paths"], "label_options", "max_selections"),
+    },
+    single_dimension: { ...none, prefill: prefill(["number"]) },
+    multi_dimension: {
+      template: {
+        dimensions: [
+          { name: "valence", min: 1, max: 9, step: 1 },
+          { name: "arousal", min: 1, max: 9, step: 1 },
+        ],
+        allow_bypass: true,
+      },
+      prefill: prefill(["number_map"], "dimensions"),
+      entitySource: null,
+    },
+    free_text: {
+      template: {
+        input_instruction: word(["請閱讀以下內容", "Read the following content"], locale),
+        output_instruction: word(["請輸入回答", "Enter your response"], locale),
+        max_length: 512,
+        allow_bypass: true,
+      },
+      prefill: prefill(["text"]),
+      entitySource: null,
+    },
+  };
+}
 
 type Locale = "zh-TW" | "en";
 type Words = readonly [zh: string, en: string];
@@ -104,7 +190,7 @@ const FLAGS = { rendersInput: false, rendersEvidence: false, showsPreviewTitle: 
 
 /** Every output type's settings declaration in `locale`, as the backend sends it. */
 function outputSettings(locale: Locale): Record<string, TaskOutputSettings> {
-  const own: Record<string, TaskOutputSettings> = {
+  const own: Record<string, Omit<TaskOutputSettings, keyof Advanced>> = {
     sequence_tagging: {
       preview: "span_tagging",
       rendersInput: true,
@@ -218,6 +304,9 @@ function outputSettings(locale: Locale): Record<string, TaskOutputSettings> {
           required: true,
           hint: null,
           addLabel: word(["新增根標籤", "Add root label"], locale),
+          maxDepth: 8,
+          maxNodes: 500,
+          maxTextLength: 100,
           default: [
             { id: "emotion", name: "emotion", color: null, children: [] },
             { id: "surprise", name: "surprise", color: "#F59E0B", children: [] },
@@ -318,11 +407,13 @@ function outputSettings(locale: Locale): Record<string, TaskOutputSettings> {
       retiredKeys: ["show_reference", "show_reference_to_annotator"],
     },
   };
+  const declared = advanced(locale);
   return Object.fromEntries(
-    Object.entries(own).map(([key, entry]) => [
-      key,
-      { ...entry, fields: [...entry.fields, bypass(locale)] },
-    ]),
+    Object.entries(own).map(([key, entry]) => {
+      const extra = declared[key];
+      if (extra === undefined) throw new Error(`no stand-in advanced declaration for ${key}`);
+      return [key, { ...entry, fields: [...entry.fields, bypass(locale)], ...extra }];
+    }),
   );
 }
 
@@ -377,8 +468,13 @@ export const OPTIONS_ZH: TaskCreationOptionsData = {
     },
   ],
   inputTypes: [
-    { key: "single_item", name: "單一項目", inputFieldCount: 1 },
-    { key: "item_pair", name: "項目對", inputFieldCount: 2 },
+    { key: "single_item", name: "單一項目", inputFieldCount: 1, itemNameFallbacks: null },
+    {
+      key: "item_pair",
+      name: "項目對",
+      inputFieldCount: 2,
+      itemNameFallbacks: ["句子 A", "句子 B"],
+    },
   ],
   autoInputGuess: AUTO_INPUT_GUESS,
   limits: LIMITS,
@@ -423,8 +519,13 @@ export const OPTIONS_EN: TaskCreationOptionsData = {
     },
   ],
   inputTypes: [
-    { key: "single_item", name: "Single item", inputFieldCount: 1 },
-    { key: "item_pair", name: "Item pair", inputFieldCount: 2 },
+    { key: "single_item", name: "Single item", inputFieldCount: 1, itemNameFallbacks: null },
+    {
+      key: "item_pair",
+      name: "Item pair",
+      inputFieldCount: 2,
+      itemNameFallbacks: ["Sentence A", "Sentence B"],
+    },
   ],
   autoInputGuess: AUTO_INPUT_GUESS,
   limits: LIMITS,

@@ -149,14 +149,19 @@ export function evidenceBlocks(record: PreviewRecord | null): PreviewBlock[] {
 }
 
 /**
- * The free-text answer box's prefill: the first Output column's first value
- * (S120), `none` without a dataset or an Output column. Only Output columns
- * are read.
+ * The free-text answer box's prefill: the first value of `column`, the Output
+ * column the dataset prefill matched to free text (S120, Q11); `none`
+ * without a dataset, without a matched column, or when `column` is not an
+ * Output column. Only Output columns are read.
  */
-export function outputPrefill(record: PreviewRecord | null): PreviewContent | { kind: "none" } {
-  if (record === null) return { kind: "none" };
-  const [column] = columnsWithRole(record.columns, record.roles, "output");
-  if (column === undefined) return { kind: "none" };
+export function outputPrefill(
+  record: PreviewRecord | null,
+  column: string | null,
+): PreviewContent | { kind: "none" } {
+  if (record === null || column === null) return { kind: "none" };
+  if (!columnsWithRole(record.columns, record.roles, "output").includes(column)) {
+    return { kind: "none" };
+  }
   const cell = cellOf(record.firstRecord, column);
   if (cell.kind === "text") return { kind: "text", text: cell.text, truncated: cell.truncated };
   if (cell.kind === "raw") return { kind: "text", text: cell.json, truncated: cell.truncated };

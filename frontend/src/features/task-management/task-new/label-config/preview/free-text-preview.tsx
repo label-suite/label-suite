@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { inputBlocks, outputPrefill } from "../preview-text";
 import type { OutputPreviewProps } from "./output-preview-props";
+import { prefilledText } from "./prefill-values";
 import { PreviewContentView } from "./preview-content";
 
 /** The declaration's two instruction texts (in field order) and its length limit. */
@@ -28,17 +29,21 @@ function freeTextSettings(props: OutputPreviewProps) {
  * instruction, the answer box and its count. The headings are the creator's
  * words, never column names (S122), and a cleared one stays empty (S155).
  * The input card is left out only beside an `entity_spans` preview, read from
- * the interaction kind (Q18; E6). The answer box is prefilled from the first
- * Output column only (S120); without one it is empty, and when that value
- * was too large it is empty under the 「無法預覽」 notice (M13).
+ * the interaction kind (Q18; E6). The answer box starts from the dataset
+ * prefill, the Output column matched to free text (S120, Q11); without one it
+ * is empty (S121), and when that matched column's value was too large to
+ * preview it is empty under the 「無法預覽」 notice (M13).
  */
 export function FreeTextPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
   const id = useId();
   const { input, output, maxLength } = freeTextSettings(props);
   const withEntities = props.chosen.some((type) => type.declaration.preview === "entity_spans");
-  const prefill = outputPrefill(props.record);
-  const [answer, setAnswer] = useState(prefill.kind === "text" ? prefill.text : "");
+  // Only the Output column matched to free text decides 「無法預覽」 (Q11).
+  const omitted = outputPrefill(props.record, props.prefill?.column ?? null).kind === "omitted";
+  const [answer, setAnswer] = useState(() =>
+    omitted ? "" : (prefilledText(props.prefill?.value) ?? ""),
+  );
   const characters = Array.from(answer).length;
 
   return (
@@ -67,7 +72,7 @@ export function FreeTextPreview(props: OutputPreviewProps) {
       >
         {output}
       </h5>
-      {prefill.kind === "omitted" ? (
+      {omitted ? (
         <p className="text-(length:--text-meta) text-muted-foreground">
           {t("labelConfig.preview.omitted")}
         </p>
@@ -77,7 +82,8 @@ export function FreeTextPreview(props: OutputPreviewProps) {
           data-testid="generation-answer-input"
           aria-labelledby={`${id}-output`}
           placeholder={t("labelConfig.preview.answerPlaceholder")}
-          value={answer}
+          value={props.bypassed === true ? "" : answer}
+          disabled={props.bypassed === true}
           onChange={(event) => {
             // The limit counts characters (code points), as the checker does, not UTF-16 units.
             const typed = Array.from(event.target.value);

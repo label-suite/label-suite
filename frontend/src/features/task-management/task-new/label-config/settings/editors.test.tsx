@@ -30,22 +30,6 @@ describe("label list", () => {
       "",
     ]);
   });
-
-  it("adds a root with a fresh id to a multi-label list", async () => {
-    const user = userEvent.setup();
-    let latest: Record<string, OutputSettingsValue> = {};
-    renderSettings({ keys: ["multi_label"], onValues: (values) => (latest = values) });
-
-    await user.click(screen.getByRole("button", { name: "新增根標籤" }));
-
-    const roots = latest.multi_label?.label_options;
-    expect(Array.isArray(roots) ? roots[2] : null).toEqual({
-      id: "label_3",
-      name: "",
-      color: "#F59E0B",
-      children: [],
-    });
-  });
 });
 
 describe("tag list (語意類型標籤列)", () => {

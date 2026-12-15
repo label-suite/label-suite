@@ -6,12 +6,16 @@ import { render } from "@testing-library/react";
 
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
+import type { PrefillValue } from "../dataset/prefill-scan";
 import { firstRecordView } from "../dataset/record-views";
 import { EMPTY_DIALOGUE, type DialogueState } from "../field-preview/dialogue-detect";
 import type { FieldRole } from "../field-role";
 import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
+import type { PreviewPrefill } from "./draft-preview";
 import { defaultSettings, type OutputSettingsValue } from "./output-config";
+import type { RejectedAnnotation } from "./prefill/check-prefill-positions";
 import type { PreviewRecord } from "./preview-text";
+import type { DataProblem } from "./step-two-conditions";
 import { chosenOutputTypes, type ChosenOutputType } from "./step-two-state";
 import { StatefulSettings, type StatefulSettingsProps } from "./stateful-settings.test-helper";
 
@@ -69,3 +73,34 @@ export const CONFIRMED_DIALOGUE: DialogueState = {
   declined: false,
   mapping: { text: "text", speaker: "speaker", turnId: "utt_id", replyTo: "reply_to" },
 };
+
+/** One type's prefill in a test: its first-record value, rejected annotations and data problems. */
+export interface TestTypePrefill {
+  /** The checked first-record value. */
+  value?: PrefillValue | null;
+  /** The rejected pre-annotations. */
+  rejected?: RejectedAnnotation[];
+  /** The data problems. */
+  problems?: DataProblem[];
+  /** The Output column the prefill matched to this type. */
+  column?: string;
+}
+
+/** The previews' prefill of `entries`, keyed by output type, at `version`. */
+export function previewPrefillOf(
+  entries: Record<string, TestTypePrefill>,
+  version = 1,
+): PreviewPrefill {
+  const list = Object.entries(entries);
+  return {
+    version,
+    firstValues: new Map(
+      list.flatMap(([key, entry]) => ("value" in entry ? [[key, entry.value ?? null]] : [])),
+    ),
+    rejected: new Map(list.map(([key, entry]) => [key, entry.rejected ?? []])),
+    problems: new Map(list.map(([key, entry]) => [key, entry.problems ?? []])),
+    sources: new Map(
+      list.flatMap(([key, entry]) => (entry.column === undefined ? [] : [[key, entry.column]])),
+    ),
+  };
+}

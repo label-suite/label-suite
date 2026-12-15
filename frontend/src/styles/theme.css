@@ -99,6 +99,10 @@
   --official-run: var(--color-accent);
   --official-run-bg: var(--color-accent-bg);
   --official-run-border: var(--color-accent-border);
+
+  /* The New Task settings editor's ground and text (task-new-preview-advanced): only token names. */
+  --code: var(--color-code-bg);
+  --code-foreground: var(--color-code-fg);
 }
 
 /*
@@ -166,5 +170,7 @@ html[data-theme="dark"] {
   --color-official-run: var(--official-run);
   --color-official-run-bg: var(--official-run-bg);
   --color-official-run-border: var(--official-run-border);
+  --color-code: var(--code);
+  --color-code-foreground: var(--code-foreground);
   --shadow-card: var(--card-shadow);
 }

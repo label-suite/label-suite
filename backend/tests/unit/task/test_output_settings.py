@@ -321,3 +321,199 @@ def test_load_reads_a_file(tmp_path: Path) -> None:
     catalog = OutputSettingsCatalog.load(path, OUTPUT_TYPE_CATALOG)
 
     assert catalog.declaration("single_label").preview == "single_choice"
+
+
+def _chain(depth: int) -> list[Raw]:
+    tree: list[Raw] = []
+    for level in range(depth, 0, -1):
+        tree = [{"id": f"l{level}", "name": f"l{level}", "color": None, "children": tree}]
+    return tree
+
+
+def _nine_level_template(data: Raw) -> None:
+    template = {"label_options": _chain(9), "max_selections": 0, "allow_bypass": True}
+    _declaration(data, "multi_label")["template"] = template
+
+
+def _template_with_reference(data: Raw) -> None:
+    _declaration(data, "free_text")["template"]["show_reference_to_annotator"] = True
+
+
+def _template_with_blank_english(data: Raw) -> None:
+    _declaration(data, "free_text")["template"]["input_instruction"]["en"] = ""
+
+
+def _zero_max_nodes(data: Raw) -> None:
+    _declaration(data, "multi_label")["fields"][0]["maxNodes"] = 0
+
+
+def _unknown_shape(data: Raw) -> None:
+    _declaration(data, "single_label")["prefill"]["shapes"] = ["sentence"]
+
+
+def _seeds_missing_field(data: Raw) -> None:
+    _declaration(data, "single_label")["prefill"]["seeds"] = "labels"
+
+
+def _source_is_itself(data: Raw) -> None:
+    source = _declaration(data, "relation_identification")["entitySource"]
+    source["outputType"] = "relation_identification"
+
+
+def _source_key_is_a_field(data: Raw) -> None:
+    _declaration(data, "relation_identification")["entitySource"]["key"] = "relation_types"
+
+
+ADVANCED: dict[str, tuple[Callable[[Raw], None], tuple[str, ...]]] = {
+    "a nine-level template": (_nine_level_template, ("multi_label template (en)", "too_deep")),
+    "a template with a retired key": (_template_with_reference, ("retired_key",)),
+    "a template with a blank English text": (
+        _template_with_blank_english,
+        ("free_text template (en)", "blank_text"),
+    ),
+    "maxNodes is zero": (_zero_max_nodes, ("maxNodes is not a positive integer",)),
+    "a shape outside the closed set": (_unknown_shape, ("shape 'sentence'",)),
+    "seeds names no own field": (_seeds_missing_field, ("seeds 'labels'",)),
+    "the entity source is itself": (_source_is_itself, ("is itself",)),
+    "the entity source key is a field key": (_source_key_is_a_field, ("'relation_types'",)),
+}
+
+
+@pytest.mark.parametrize("name", list(ADVANCED))
+def test_an_advanced_declaration_that_breaks_a_rule_refuses_to_load(name: str) -> None:
+    """Scenario: 進階宣告不合規則時服務起不來 (output_settings.json)."""
+    data = _shipped()
+    breaks, words = ADVANCED[name]
+    breaks(data)
+
+    with pytest.raises(OutputSettingsError) as raised:
+        OutputSettingsCatalog.from_data(data, OUTPUT_TYPE_CATALOG)
+
+    for word in words:
+        assert word in str(raised.value)
+
+
+def test_every_advanced_problem_is_listed_at_once() -> None:
+    """Scenario: 進階宣告不合規則時服務起不來 (all problems, not only the first).
+
+    A field that fails to build leaves no declaration to check a template against, so
+    the zero ``maxNodes`` stays out of this combination.
+    """
+    data = _shipped()
+    others = {name: v for name, v in ADVANCED.items() if v[0] is not _zero_max_nodes}
+    for breaks, _ in others.values():
+        breaks(data)
+
+    with pytest.raises(OutputSettingsError) as raised:
+        OutputSettingsCatalog.from_data(data, OUTPUT_TYPE_CATALOG)
+
+    for _, words in others.values():
+        for word in words:
+            assert word in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("change", "words"),
+    [
+        ({"prefill": []}, "prefill is not an object"),
+        ({"prefill": {"shapes": []}}, "shapes is not a non-empty list"),
+        ({"prefill": {"shapes": ["label", "label"]}}, "shape 'label' repeats"),
+        ({"prefill": {"shapes": ["number"], "seeds": "label_options"}}, "cannot seed"),
+        ({"prefill": {"shapes": ["label"], "extra": 1}}, "prefill extra is not allowed"),
+        ({"template": "positive"}, "template is not an object"),
+        ({"entitySource": {"key": "source_output", "outputType": "legacy"}}, "not in the catalog"),
+    ],
+)
+def test_the_shape_of_an_advanced_declaration_is_checked(change: Raw, words: str) -> None:
+    data = _shipped()
+    _declaration(data, "single_label").update(change)
+
+    with pytest.raises(OutputSettingsError, match=words):
+        OutputSettingsCatalog.from_data(data, OUTPUT_TYPE_CATALOG)
+
+
+def test_an_entity_source_needs_triples_and_a_spans_source() -> None:
+    data = _shipped()
+    _declaration(data, "relation_identification")["prefill"] = None
+    _declaration(data, "entity_recognition")["prefill"]["shapes"] = ["label"]
+    _declaration(data, "entity_recognition")["prefill"]["seeds"] = None
+
+    with pytest.raises(OutputSettingsError) as raised:
+        OutputSettingsCatalog.from_data(data, OUTPUT_TYPE_CATALOG)
+
+    assert "does not declare the triples shape" in str(raised.value)
+    assert "'entity_recognition' does not declare the spans shape" in str(raised.value)
+
+
+PREFILL = {
+    "sequence_tagging": (("spans",), None, None),
+    "entity_recognition": (("spans",), None, None),
+    "relation_identification": (("triples",), "relation_types", None),
+    "single_label": (("label",), "label_options", None),
+    "multi_label": (("label_list", "label_paths"), "label_options", "max_selections"),
+    "single_dimension": (("number",), None, None),
+    "multi_dimension": (("number_map",), "dimensions", None),
+    "free_text": (("text",), None, None),
+}
+
+
+def test_the_shipped_advanced_declarations() -> None:
+    tree = OUTPUT_SETTINGS_CATALOG.declaration("multi_label").fields[0]
+
+    assert (tree.max_depth, tree.max_nodes, tree.max_text_length) == (8, 500, 100)
+    for key, (shapes, seeds, limit) in PREFILL.items():
+        prefill = OUTPUT_SETTINGS_CATALOG.declaration(key).prefill
+        assert prefill is not None
+        assert (prefill.shapes, prefill.seeds, prefill.selection_limit) == (shapes, seeds, limit)
+    sources = {
+        key: OUTPUT_SETTINGS_CATALOG.declaration(key).entity_source
+        for key in OUTPUT_TYPE_CATALOG.keys()
+    }
+    relation = sources.pop("relation_identification")
+    assert relation is not None
+    assert (relation.key, relation.output_type) == ("source_output", "entity_recognition")
+    assert set(sources.values()) == {None}
+
+
+TEMPLATED = [
+    key for key in PREVIEW_ORDER if OUTPUT_SETTINGS_CATALOG.declaration(key).template is not None
+]
+"""The output types with a template; the others use their defaults as the template."""
+
+
+def test_the_templated_output_types() -> None:
+    assert TEMPLATED == [
+        "sequence_tagging",
+        "entity_recognition",
+        "relation_identification",
+        "multi_dimension",
+        "free_text",
+    ]
+
+
+@pytest.mark.parametrize("locale", SUPPORTED_LOCALES)
+@pytest.mark.parametrize("key", TEMPLATED)
+def test_every_template_has_no_problem(key: str, locale: str) -> None:
+    entry = OUTPUT_SETTINGS_CATALOG.declaration(key)
+    common = OUTPUT_SETTINGS_CATALOG.common_fields()
+    assert entry.template is not None
+
+    template = entry.template.settings_for(locale)
+
+    assert validate_output_settings(entry, common, template) == []
+    assert template["allow_bypass"] is True
+
+
+def test_templates_follow_the_language_and_carry_no_reference_key() -> None:
+    """Scenario: 宣告裡的參考答案鍵只是要移除的舊鍵 (template half)."""
+    template = OUTPUT_SETTINGS_CATALOG.declaration("free_text").template
+
+    assert template is not None
+    zh, en = template.settings_for("zh-TW"), template.settings_for("en")
+    assert set(en) == {"input_instruction", "output_instruction", "max_length", "allow_bypass"}
+    assert "show_reference" not in en
+    assert "show_reference_to_annotator" not in zh
+    assert en["input_instruction"] == "Read the following content"
+    assert zh["input_instruction"] == "請閱讀以下內容"
+    en["max_length"] = 1
+    assert template.settings_for("en")["max_length"] == 512
