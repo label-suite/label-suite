@@ -65,6 +65,7 @@ function setup() {
     accepted: vi.fn<DatasetReaderEvents["accepted"]>(),
     blocked: vi.fn<DatasetReaderEvents["blocked"]>(),
     preview: vi.fn<DatasetReaderEvents["preview"]>(),
+    prefill: vi.fn<NonNullable<DatasetReaderEvents["prefill"]>>(),
   };
   const reader = createDatasetReader({
     createWorker: () => {
@@ -297,5 +298,85 @@ describe("createDatasetReader", () => {
 
     expect(events.accepted).not.toHaveBeenCalled();
     expect(events.blocked).toHaveBeenCalledWith("a", "unreadable", { kind: "read", id: 1 });
+  });
+});
+
+describe("createDatasetReader: the prefill job", () => {
+  const LIMITS = {
+    maxDepth: 8,
+    maxNodes: 500,
+    maxTextLength: 100,
+    distinctValuesMax: 500,
+    errorsMax: 100,
+  };
+  const JOB = {
+    kind: "prefill" as const,
+    sourcePath: ["train"],
+    outputColumns: ["relations"],
+    limits: LIMITS,
+  };
+  const SUMMARY_OUT = { recordCount: 0, columns: [], firstRecord: null };
+
+  it("不是輸出的欄位不會成為預填或實體來源: the request lists only the output columns", () => {
+    const { reader, workers } = setup();
+
+    reader.enqueue("a", file("a.json"), JOB);
+
+    const request = workers[0]?.requests[0];
+    expect(request).toMatchObject({
+      kind: "prefill",
+      requestId: 1,
+      sourcePath: ["train"],
+      outputColumns: ["relations"],
+      limits: LIMITS,
+    });
+    expect(Object.keys(request ?? {}).sort()).toEqual(
+      ["file", "kind", "limits", "outputColumns", "requestId", "sourcePath"].sort(),
+    );
+  });
+
+  it("passes the validated summary on and ends the job", () => {
+    const { reader, workers, events } = setup();
+    reader.enqueue("a", file("a.json"), JOB);
+
+    workers[0]?.send({ type: "prefill", summary: SUMMARY_OUT });
+
+    expect(events.prefill).toHaveBeenCalledWith("a", SUMMARY_OUT, { ...JOB, id: 1 });
+    expect(workers[0]?.terminated).toBe(true);
+  });
+
+  it("reports a failure, a bad summary or a step-one result as a null summary", () => {
+    const { reader, workers, events } = setup();
+    reader.enqueue("a", file("a.json"), JOB);
+    reader.enqueue("b", file("b.json"), JOB);
+    reader.enqueue("c", file("c.json"), JOB);
+
+    workers[0]?.fail();
+    workers[1]?.send({ type: "prefill", summary: { recordCount: 0 } });
+    workers[2]?.send({ type: "result", outcome: { status: "accepted", summary: SUMMARY } });
+
+    expect(events.prefill.mock.calls.map(([id, summary]) => [id, summary])).toEqual([
+      ["a", null],
+      ["b", null],
+      ["c", null],
+    ]);
+    expect(events.blocked).not.toHaveBeenCalled();
+  });
+
+  it("refuses a prefill answer to a step-one job", () => {
+    const { reader, workers, events } = setup();
+    reader.enqueue("a", file("a.json"));
+
+    workers[0]?.send({ type: "prefill", summary: SUMMARY_OUT });
+
+    expect(events.prefill).not.toHaveBeenCalled();
+    expect(events.blocked).toHaveBeenCalledWith("a", "unreadable", { kind: "read", id: 1 });
+  });
+
+  it("does not check the size of a file it reads again", () => {
+    const { reader, workers } = setup();
+
+    expect(reader.enqueue("a", file("a.json", MAX_BYTES + 1), JOB)).toEqual({ jobId: 1 });
+    expect(workers).toHaveLength(1);
   });
 });

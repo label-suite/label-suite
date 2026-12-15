@@ -14,6 +14,7 @@ import type {
 import { datasetSample, toFile, type CaseName } from "./dataset/dataset-samples.test-helper";
 import type { DatasetWorkerPort, DatasetWorkerRequest } from "./dataset/dataset-worker-client";
 import { analyzeDatasetBytes, previewDatasetPage } from "./dataset/analyze-dataset";
+import { scanPrefillBytes } from "./dataset/prefill-scan";
 import { decodeDatasetText } from "./dataset/record-source";
 import type { FieldRole } from "./field-role";
 import { OPTIONS_EN, OPTIONS_ZH } from "./task-new-fixtures.test-helper";
@@ -131,6 +132,10 @@ function fakeWorker(): DatasetWorkerPort {
             ? previewDatasetPage(decoded.text, request.sourcePath, request.page)
             : null,
         });
+        return;
+      }
+      if (request.kind === "prefill") {
+        deliver({ type: "prefill", summary: scanPrefillBytes(bytes, request) });
         return;
       }
       const { append, sourcePath } = request;

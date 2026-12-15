@@ -1,13 +1,15 @@
 /**
  * The dataset Web Worker entry (task-new-basics design D2). One Worker reads
  * one file for one job: progress while reading, `analyzing` while parsing,
- * then a compact `FileSummary` (or one page of the preview record), every
+ * then a compact `FileSummary` (or one page of the preview record, or a
+ * prefill summary of the output columns only), every
  * message carrying the request's id. The parsed file never
  * leaves the Worker, which the page terminates after the answer. The main
  * thread creates it with
  * `new Worker(new URL("./dataset-worker.ts", import.meta.url), { type: "module" })`.
  */
 import { analyzeDatasetText, previewDatasetPage } from "./analyze-dataset";
+import { scanPrefillText, type PrefillLimits, type PrefillScanRequest } from "./prefill-scan";
 import { readDatasetText } from "./read-dataset-stream";
 import { isPlainObject, type AppendContext, type SourcePath } from "./record-source";
 import type { DatasetWorkerMessage } from "./worker-messages";
@@ -32,6 +34,41 @@ function appendContext(value: unknown): AppendContext | null {
   return { sourcePath, columns: names };
 }
 
+const LIMIT_KEYS = [
+  "maxDepth",
+  "maxNodes",
+  "maxTextLength",
+  "distinctValuesMax",
+  "errorsMax",
+] as const;
+
+function limitsOf(value: unknown): PrefillLimits | null {
+  if (!isPlainObject(value)) return null;
+  const limits: Record<string, number> = {};
+  for (const key of LIMIT_KEYS) {
+    const limit = value[key];
+    if (typeof limit !== "number" || !Number.isSafeInteger(limit) || limit < 0) return null;
+    limits[key] = limit;
+  }
+  return {
+    maxDepth: limits.maxDepth ?? 0,
+    maxNodes: limits.maxNodes ?? 0,
+    maxTextLength: limits.maxTextLength ?? 0,
+    distinctValuesMax: limits.distinctValuesMax ?? 0,
+    errorsMax: limits.errorsMax ?? 0,
+  };
+}
+
+/** The prefill job's request; null when it is not shaped as the page sends it. */
+function prefillRequest(request: Readonly<Record<string, unknown>>): PrefillScanRequest | null {
+  const sourcePath = pathOf(request.sourcePath);
+  const limits = limitsOf(request.limits);
+  const { outputColumns } = request;
+  if (sourcePath === null || limits === null || !Array.isArray(outputColumns)) return null;
+  const columns = outputColumns.filter((column): column is string => typeof column === "string");
+  return { sourcePath, outputColumns: columns, limits };
+}
+
 async function run(
   request: Readonly<Record<string, unknown>>,
   file: File,
@@ -42,6 +79,16 @@ async function run(
   });
   post({ type: "analyzing", requestId });
   const sourcePath = pathOf(request.sourcePath);
+  if (request.kind === "prefill") {
+    // Only the output columns are read (Hard Rule 6); the parsed file stays here.
+    const scan = prefillRequest(request);
+    post({
+      type: "prefill",
+      requestId,
+      summary: read.ok && scan !== null ? scanPrefillText(read.text, scan) : null,
+    });
+    return;
+  }
   if (request.kind === "preview") {
     const page = typeof request.page === "number" ? request.page : 0;
     post({
