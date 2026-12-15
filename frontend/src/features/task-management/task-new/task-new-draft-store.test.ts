@@ -17,10 +17,16 @@ import { analyzeDatasetBytes, previewDatasetPage } from "./dataset/analyze-datas
 import { scanPrefillBytes } from "./dataset/prefill-scan";
 import { decodeDatasetText } from "./dataset/record-source";
 import type { FieldRole } from "./field-role";
+import { stepTwoModel } from "./label-config/draft-preview";
 import { OPTIONS_EN, OPTIONS_ZH } from "./task-new-fixtures.test-helper";
 import {
   addDatasetFiles,
   clearTaskNewDraft,
+  editConfigText,
+  loadConfigText,
+  saveConfigText,
+  setConfigFormat,
+  setItemName,
   currentRoles,
   getTaskNewDraft,
   isTaskNewDirty,
@@ -105,6 +111,8 @@ const contents = new Map<File, Uint8Array>();
 let workers: { terminated: boolean }[] = [];
 /** When false, the stand-in never answers, so a file stays reading. */
 let answering = true;
+/** Every request a stand-in was sent, in order. */
+let requests: DatasetWorkerRequest[] = [];
 
 function fakeWorker(): DatasetWorkerPort {
   const state = { terminated: false };
@@ -118,6 +126,7 @@ function fakeWorker(): DatasetWorkerPort {
       state.terminated = true;
     },
     postMessage: (request: DatasetWorkerRequest) => {
+      requests.push(request);
       if (!answering) return;
       const deliver = (data: Record<string, unknown>): void => {
         send({ ...data, requestId: request.requestId });
@@ -189,6 +198,7 @@ function fileId(name: string): string {
 
 beforeEach(() => {
   workers = [];
+  requests = [];
   answering = true;
   resetTaskNewDraft({ createWorker: fakeWorker });
   setTaskNewOptions(OPTIONS);
@@ -491,21 +501,36 @@ describe("step-two settings (第二步的設定在換步與切換頁籤時保留
     expect(settings.sequence_tagging?.snap_unit).toBe("character");
   });
 
-  it("takes default texts in the language of entering step two, and keeps them after a switch", () => {
+  it("[03-02-S141] (store half) switches a still-default text with the language, not an edited one", () => {
     setOutputTypeKeys(["free_text"]);
     setTaskNewOptions(OPTIONS_EN);
-
     setStep(2);
     expect(getTaskNewDraft().outputSettings.free_text?.input_instruction).toBe(
       "Read the following content",
     );
+    setOutputSetting("free_text", "output_instruction", "Write a summary");
 
     setTaskNewOptions(OPTIONS_ZH);
-    setStep(1);
+
+    expect(getTaskNewDraft().outputSettings.free_text).toMatchObject({
+      input_instruction: "請閱讀以下內容",
+      output_instruction: "Write a summary",
+    });
+    expect(getTaskNewDraft().configEditor.text).toContain("請閱讀以下內容");
+  });
+
+  it("[03-02-S142] (store half) keeps every text when the editor has an unsaved change", () => {
+    setOutputTypeKeys(["free_text"]);
+    setTaskNewOptions(OPTIONS_EN);
     setStep(2);
+    editConfigText("draft");
+
+    setTaskNewOptions(OPTIONS_ZH);
+
     expect(getTaskNewDraft().outputSettings.free_text?.input_instruction).toBe(
       "Read the following content",
     );
+    expect(getTaskNewDraft().configEditor.text).toBe("draft");
   });
 
   it("moves on to step three", () => {
@@ -621,5 +646,313 @@ describe("browser storage", () => {
     expect(setItem).not.toHaveBeenCalled();
     expect(getItem).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe("step two's prefill, editor and item names (#761)", () => {
+  /** Records with an Input `text`, an Output `sentiment` and a context that is never read. */
+  function sentiments(values: string[]): Record<string, unknown>[] {
+    return values.map((sentiment) => ({ text: "內容", sentiment, context: "SECRET-CTX" }));
+  }
+
+  function prefillRequests(): DatasetWorkerRequest[] {
+    return requests.filter((request) => request.kind === "prefill");
+  }
+
+  beforeEach(() => {
+    setTaskNewOptions(OPTIONS_ZH);
+    setCategoryKeys(["classification"]);
+    setOutputTypeKeys(["single_label"]);
+    setInputTypeKey("single_item");
+  });
+
+  function enterWithSentiments(values: string[], name = "a.json"): void {
+    upload(jsonFile(name, sentiments(values)));
+    setFieldRole("sentiment", "output");
+    setStep(2);
+  }
+
+  function labelNames(): unknown {
+    const options = getTaskNewDraft().outputSettings.single_label?.label_options;
+    return Array.isArray(options)
+      ? options.map((item: unknown) =>
+          typeof item === "object" && item !== null && "name" in item ? item.name : null,
+        )
+      : null;
+  }
+
+  it("[03-02-S131] (store half) seeds the options from the Output column on entering step two", () => {
+    enterWithSentiments(["neg", "pos", "neg", "neu"]);
+
+    expect(labelNames()).toEqual(["neg", "pos", "neu"]);
+    expect(getTaskNewDraft().prefill.status).toBe("done");
+    const [request] = prefillRequests();
+    expect(request).toMatchObject({ kind: "prefill", outputColumns: ["sentiment"] });
+  });
+
+  it("[03-02-S135] (store half) reads the same data only once and keeps edits", () => {
+    enterWithSentiments(["neg", "pos", "neu"]);
+    const options = getTaskNewDraft().outputSettings.single_label?.label_options;
+    const renamed = Array.isArray(options)
+      ? options.map((item: unknown, i) => (i === 2 ? { name: "neutral", color: "#10B981" } : item))
+      : [];
+    setOutputSetting("single_label", "label_options", renamed);
+
+    setStep(1);
+    setStep(2);
+
+    expect(prefillRequests()).toHaveLength(1);
+    expect(labelNames()).toEqual(["neg", "pos", "neutral"]);
+  });
+
+  it("換資料集後重新帶入: another dataset is read again and overwrites the seeded values", () => {
+    enterWithSentiments(["neg", "pos"]);
+    setStep(1);
+    removeDatasetFile(fileId("a.json"));
+
+    enterWithSentiments(["yes", "no"], "b.json");
+
+    expect(prefillRequests()).toHaveLength(2);
+    expect(labelNames()).toEqual(["yes", "no"]);
+  });
+
+  it("改欄位用途後重新帶入: changing a column's role reads again", () => {
+    upload(
+      jsonFile("a.json", [
+        { text: "x", sentiment: "neg", mood: "calm" },
+        { text: "y", sentiment: "pos", mood: "angry" },
+      ]),
+    );
+    setFieldRole("sentiment", "output");
+    setStep(2);
+    setStep(1);
+    setFieldRole("sentiment", "unused");
+    setFieldRole("mood", "output");
+
+    setStep(2);
+
+    expect(prefillRequests()).toHaveLength(2);
+    expect(labelNames()).toEqual(["calm", "angry"]);
+  });
+
+  it("沒有輸出欄位時用預設值: no Output column reads nothing", () => {
+    upload(jsonFile("a.json", sentiments(["neg", "pos"])));
+    setStep(2);
+
+    expect(prefillRequests()).toHaveLength(0);
+    expect(getTaskNewDraft().prefill.status).toBe("idle");
+    expect(labelNames()).toEqual(["positive", "neutral", "negative"]);
+  });
+
+  it("讀取中回上一步會取消帶入: going back while reading cancels, and entering again reads again", () => {
+    upload(jsonFile("a.json", sentiments(["neg", "pos"])));
+    setFieldRole("sentiment", "output");
+    answering = false;
+    setStep(2);
+    expect(getTaskNewDraft().prefill.status).toBe("reading");
+
+    setStep(1);
+    expect(getTaskNewDraft().prefill.status).toBe("idle");
+    expect(workers.at(-1)?.terminated).toBe(true);
+
+    answering = true;
+    setStep(2);
+    expect(prefillRequests()).toHaveLength(2);
+    expect(labelNames()).toEqual(["neg", "pos"]);
+  });
+
+  it("帶入讀取失敗時改用預設值: a file that cannot be read keeps the defaults", () => {
+    upload(jsonFile("a.json", sentiments(["neg", "pos"])));
+    setFieldRole("sentiment", "output");
+    const file = getTaskNewDraft().files[0]?.file;
+    if (file !== undefined) contents.set(file, new Uint8Array([0xff]));
+
+    setStep(2);
+
+    expect(getTaskNewDraft().prefill.status).toBe("unreadable");
+    expect(labelNames()).toEqual(["positive", "neutral", "negative"]);
+  });
+
+  it("[03-02-S140] (store half) sets the item names from the Input columns and resets them when the data changes", () => {
+    setInputTypeKey("item_pair");
+    upload(jsonFile("a.json", [{ premise: "p", hypothesis: "h", label: "x" }]));
+    setFieldRole("premise", "input");
+    setFieldRole("hypothesis", "input");
+    setStep(2);
+    expect(getTaskNewDraft().itemNames).toEqual(["premise", "hypothesis"]);
+    setItemName(0, "前提");
+
+    setStep(1);
+    setStep(2);
+    expect(getTaskNewDraft().itemNames).toEqual(["前提", "hypothesis"]);
+
+    setStep(1);
+    removeDatasetFile(fileId("a.json"));
+    setStep(2);
+    expect(getTaskNewDraft().itemNames).toEqual(["句子 A", "句子 B"]);
+  });
+
+  it("an input type without item names has none in the draft or the config", () => {
+    setStep(2);
+
+    expect(getTaskNewDraft().itemNames).toEqual([]);
+    expect(getTaskNewDraft().configEditor.text).not.toContain("item_names");
+  });
+
+  it("[03-02-S73] (store half) a synced editor follows the settings", () => {
+    setStep(2);
+    expect(getTaskNewDraft().configEditor.text).toContain("positive");
+
+    setOutputSetting("single_label", "label_options", [{ name: "正向", color: "#10B981" }]);
+
+    expect(getTaskNewDraft().configEditor).toMatchObject({ status: "synced" });
+    expect(getTaskNewDraft().configEditor.text).toContain("正向");
+  });
+
+  it("an unsaved editor is not overwritten and cannot switch format", () => {
+    setStep(2);
+    editConfigText("typed");
+
+    setOutputSetting("single_label", "label_options", [{ name: "正向", color: "#10B981" }]);
+    setConfigFormat("json");
+
+    expect(getTaskNewDraft().configEditor).toMatchObject({
+      text: "typed",
+      status: "unsaved",
+      format: "yaml",
+    });
+    expect(isTaskNewDirty()).toBe(true);
+  });
+
+  it("[03-02-S78] (store half) a template or an upload only loads the draft as unsaved", () => {
+    setStep(2);
+    const settings = getTaskNewDraft().outputSettings;
+
+    loadConfigText('{"input_type": "single_item"}', "json");
+
+    expect(getTaskNewDraft().configEditor).toMatchObject({
+      text: '{"input_type": "single_item"}',
+      format: "json",
+      status: "unsaved",
+    });
+    expect(getTaskNewDraft().outputSettings).toBe(settings);
+  });
+
+  it("[03-02-S74] (store half) saving valid text writes it all back and syncs", () => {
+    setStep(2);
+    editConfigText(getTaskNewDraft().configEditor.text.replace("name: negative", "name: 負向"));
+
+    expect(saveConfigText()).toBe(true);
+
+    expect(labelNames()).toEqual(["positive", "neutral", "負向"]);
+    expect(getTaskNewDraft().configEditor).toMatchObject({ status: "synced", problem: null });
+  });
+
+  it("[03-02-S75] (store half) saving invalid text writes nothing and keeps the text and the first problem", () => {
+    setStep(2);
+    const settings = getTaskNewDraft().outputSettings;
+    editConfigText("input_type: item_pair\noutputs: []\n");
+
+    expect(saveConfigText()).toBe(false);
+
+    expect(getTaskNewDraft().outputSettings).toBe(settings);
+    expect(getTaskNewDraft().configEditor).toMatchObject({
+      text: "input_type: item_pair\noutputs: []\n",
+      status: "error",
+      problem: {
+        kind: "config",
+        problem: { path: ["input_type"], code: "selection_mismatch", outputType: null },
+      },
+    });
+    editConfigText("still typing");
+    expect(getTaskNewDraft().configEditor.status).toBe("error");
+  });
+
+  it("switches the format of a synced editor", () => {
+    setStep(2);
+
+    setConfigFormat("json");
+
+    expect(getTaskNewDraft().configEditor.format).toBe("json");
+    expect(JSON.parse(getTaskNewDraft().configEditor.text)).toMatchObject({
+      input_type: "single_item",
+    });
+  });
+
+  it("清除後帶入結果與草稿都是空的: clearing empties the prefill, the editor and the names", () => {
+    enterWithSentiments(["neg", "pos"]);
+    editConfigText("草稿字");
+
+    clearTaskNewDraft();
+
+    const cleared = getTaskNewDraft();
+    expect(cleared.prefill).toMatchObject({ status: "idle", basis: null, plan: null });
+    expect(cleared.prefill.summaries.size).toBe(0);
+    expect(cleared.configEditor.status).toBe("synced");
+    expect(cleared.configEditor.text).not.toContain("草稿字");
+    expect(cleared.itemNames).toEqual([]);
+  });
+
+  it("[03-02-S157] (model half) a row over the limit blocks until the limit is raised, without reading again", () => {
+    setCategoryKeys(["classification"]);
+    setOutputTypeKeys(["multi_label"]);
+    upload(
+      jsonFile("a.json", [
+        { text: "a", labels: ["joy"] },
+        { text: "b", labels: ["joy", "fear"] },
+        { text: "c", labels: ["joy", "fear", "calm"] },
+      ]),
+    );
+    setFieldRole("labels", "output");
+    setStep(2);
+    setOutputSetting("multi_label", "max_selections", 2);
+
+    expect(stepTwoModel(getTaskNewDraft(), OPTIONS_ZH).conditions).toEqual({
+      canProceed: false,
+      reason: {
+        kind: "data",
+        problem: {
+          kind: "too_many_selected",
+          row: 3,
+          column: "labels",
+          count: 3,
+          max: 2,
+          outputType: "multi_label",
+        },
+      },
+      problem: null,
+    });
+
+    setOutputSetting("multi_label", "max_selections", 3);
+
+    expect(stepTwoModel(getTaskNewDraft(), OPTIONS_ZH).conditions.canProceed).toBe(true);
+    expect(prefillRequests()).toHaveLength(1);
+  });
+
+  it("帶入讀取中下一步不能點: the model reports the reading prefill first", () => {
+    upload(jsonFile("a.json", sentiments(["neg", "pos"])));
+    setFieldRole("sentiment", "output");
+    answering = false;
+
+    setStep(2);
+
+    expect(stepTwoModel(getTaskNewDraft(), OPTIONS_ZH).conditions.reason).toEqual({
+      kind: "prefill_reading",
+    });
+  });
+
+  it("不是輸出的欄位不會成為預填: nothing of the context column reaches the draft", () => {
+    enterWithSentiments(["neg", "pos"]);
+
+    const { prefill, outputSettings, configEditor } = getTaskNewDraft();
+    const held = JSON.stringify({
+      plan: prefill.plan,
+      checked: prefill.checked,
+      summaries: [...prefill.summaries.values()],
+      outputSettings,
+      text: configEditor.text,
+    });
+    expect(held).not.toContain("SECRET-CTX");
+    expect(held).not.toContain("context");
   });
 });

@@ -34,7 +34,9 @@ import {
   type ListTitleState,
 } from "./field-preview/list-title";
 import type { FieldRole } from "./field-role";
+import { BLANK_EDITOR, type ConfigEditor } from "./label-config/config-editor";
 import type { OutputSettingsValue } from "./label-config/output-config";
+import { IDLE_PREFILL, type DraftPrefill } from "./label-config/prefill/prefill-state";
 
 /** Where one accepted file is in its reading. */
 export type DraftFileStatus = "queued" | "reading" | "analyzing" | "ready";
@@ -125,6 +127,14 @@ export interface TaskNewDraft {
   preview: DatasetPreview | null;
   /** Each chosen output type's step-two settings, by output type key (design D5). */
   outputSettings: Readonly<Record<string, OutputSettingsValue>>;
+  /** Step two's settings editor: its text, format and status (#761 design D3). */
+  configEditor: ConfigEditor;
+  /** The dataset prefill: its status, what it was read from, and its result (#761). */
+  prefill: DraftPrefill;
+  /** The item-pair name card's text as typed; empty for an input type without names. */
+  itemNames: readonly string[];
+  /** The input type and columns the names were set from; they reset when it changes (Q4). */
+  itemNamesBasis: string | null;
 }
 
 const NO_ROLES: SourceRoles = { roles: new Map(), assigned: new Set() };
@@ -145,6 +155,10 @@ export const BLANK_DRAFT: TaskNewDraft = {
   dataset: EMPTY_DATASET,
   preview: null,
   outputSettings: {},
+  configEditor: BLANK_EDITOR,
+  prefill: IDLE_PREFILL,
+  itemNames: [],
+  itemNamesBasis: null,
 };
 
 /** The current source's roles. */

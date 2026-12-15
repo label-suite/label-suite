@@ -1,48 +1,132 @@
 /**
- * Step two's three leave conditions (design D5; spec task-creation 「離開第二步的三個條件」).
+ * Step two's leave conditions (design D4; clarification Q1, Q25; spec
+ * task-creation 「第二步的下一步由三個條件決定」).
  */
 import { describe, expect, it } from "vitest";
 
-import { chosenOf, defaultValues } from "./label-config.test-helper";
-import { NO_SETTINGS_EDITOR, stepTwoConditions } from "./step-two-conditions";
-import { stepTwoProblems } from "./step-two-state";
+import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
+import { toConfigDocument, type ConfigDraft } from "./config-document";
+import { defaultValues } from "./label-config.test-helper";
+import { stepTwoConditions, type DataProblem, type StepTwoInputs } from "./step-two-conditions";
+import { taskConfigCatalog, validateTaskConfig } from "./validate-task-config";
 
+const CATALOG = taskConfigCatalog(OPTIONS_ZH);
 const KEYS = ["relation_identification", "single_label"];
 
-describe("stepTwoConditions", () => {
-  it("沒有設定內容區時用預設值就能前進: proceeds on the defaults, empty semantic types included", () => {
-    const conditions = stepTwoConditions(stepTwoProblems(chosenOf(KEYS)), NO_SETTINGS_EDITOR);
+function problemsOf(values = defaultValues(KEYS)) {
+  const draft: ConfigDraft = {
+    inputTypeKey: "single_item",
+    outputTypeKeys: KEYS,
+    outputSettings: values,
+    itemNames: [],
+  };
+  return validateTaskConfig(
+    toConfigDocument(draft, CATALOG),
+    { inputType: "single_item", outputTypes: KEYS },
+    CATALOG,
+  );
+}
 
-    expect(conditions).toEqual({ canProceed: true, problem: null });
+const DATA: DataProblem = {
+  kind: "data_error",
+  row: 2,
+  column: "labels",
+  code: "mixed_shapes",
+  outputType: "multi_label",
+};
+
+function inputs(change: Partial<StepTwoInputs> = {}): StepTwoInputs {
+  return {
+    prefillReading: false,
+    configProblems: problemsOf(),
+    dataProblems: [],
+    editorStatus: "synced",
+    ...change,
+  };
+}
+
+function broken() {
+  const values = defaultValues(KEYS);
+  return problemsOf({ ...values, single_label: { ...values.single_label, label_options: [] } });
+}
+
+describe("stepTwoConditions", () => {
+  it("用預設值就能前進: proceeds on the defaults, empty semantic types included", () => {
+    expect(stepTwoConditions(inputs())).toEqual({ canProceed: true, reason: null, problem: null });
   });
 
-  it("[03-02-S76] (rule half) stops on an unsaved editor change and rewrites nothing", () => {
-    const values = defaultValues(KEYS);
-    const before = structuredClone(values);
+  it("帶入讀取中下一步不能點: while the prefill reads, only that reason shows", () => {
+    const conditions = stepTwoConditions(
+      inputs({
+        prefillReading: true,
+        configProblems: broken(),
+        dataProblems: [DATA],
+        editorStatus: "unsaved",
+      }),
+    );
 
-    const conditions = stepTwoConditions(stepTwoProblems(chosenOf(KEYS, values)), {
-      hasError: false,
-      hasUnsaved: true,
+    expect(conditions).toEqual({
+      canProceed: false,
+      reason: { kind: "prefill_reading" },
+      problem: null,
     });
+  });
+
+  it("必填設定沒過時不能前進: a settings problem names the field, before data problems", () => {
+    const conditions = stepTwoConditions(
+      inputs({ configProblems: broken(), dataProblems: [DATA], editorStatus: "error" }),
+    );
 
     expect(conditions.canProceed).toBe(false);
-    expect(values).toEqual(before);
-  });
-
-  it("設定內容有錯時擋下前進: stops on an editor error", () => {
-    expect(
-      stepTwoConditions(stepTwoProblems(chosenOf(KEYS)), { hasError: true, hasUnsaved: false })
-        .canProceed,
-    ).toBe(false);
-  });
-
-  it("stops on a checker problem and names the first one", () => {
-    const values = defaultValues(KEYS);
-    const broken = { ...values, single_label: { ...values.single_label, label_options: [] } };
-
-    expect(stepTwoConditions(stepTwoProblems(chosenOf(KEYS, broken)), NO_SETTINGS_EDITOR)).toEqual({
-      canProceed: false,
+    expect(conditions.problem).toEqual({
+      outputType: "single_label",
+      path: ["label_options"],
+      code: "required",
+    });
+    expect(conditions.reason).toEqual({
+      kind: "settings",
       problem: { outputType: "single_label", path: ["label_options"], code: "required" },
     });
+  });
+
+  it("a whole-config problem outside a fragment is its own reason", () => {
+    const problem = {
+      path: ["item_names", 0],
+      code: "item_names_invalid",
+      outputType: null,
+    } as const;
+
+    const conditions = stepTwoConditions(inputs({ configProblems: [problem] }));
+
+    expect(conditions).toEqual({
+      canProceed: false,
+      reason: { kind: "config", problem },
+      problem: null,
+    });
+  });
+
+  it("[03-02-S157] a data problem comes after settings problems and before the editor", () => {
+    const conditions = stepTwoConditions(inputs({ dataProblems: [DATA], editorStatus: "unsaved" }));
+
+    expect(conditions).toEqual({
+      canProceed: false,
+      reason: { kind: "data", problem: DATA },
+      problem: null,
+    });
+  });
+
+  it.each(["unsaved", "error"] as const)(
+    "[03-02-S76] (rule half) an editor that is %s asks to save first",
+    (editorStatus) => {
+      expect(stepTwoConditions(inputs({ editorStatus }))).toEqual({
+        canProceed: false,
+        reason: { kind: "editor_unsaved" },
+        problem: null,
+      });
+    },
+  );
+
+  it("帶入讀取失敗時改用預設值: a prefill that could not be read does not stop", () => {
+    expect(stepTwoConditions(inputs({ prefillReading: false })).canProceed).toBe(true);
   });
 });
