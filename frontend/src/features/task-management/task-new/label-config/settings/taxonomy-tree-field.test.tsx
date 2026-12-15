@@ -72,8 +72,9 @@ describe("TaxonomyTreeField", () => {
     setup();
 
     const row = within(item("emotion")).getByTestId("taxonomy-node-name-input").closest("div");
-    expect(row).toHaveClass("max-[480px]:flex-wrap");
+    expect(row).toHaveClass("max-[480px]:grid", "max-[480px]:grid-cols-[auto_minmax(0,1fr)]");
     expect(screen.getByRole("textbox", { name: "節點 ID emotion" })).toHaveClass(
+      "max-[480px]:col-start-2",
       "max-[480px]:w-full",
     );
     for (const name of ["新增子標籤至", "在後方新增同層標籤", "上移", "下移", "刪除"]) {

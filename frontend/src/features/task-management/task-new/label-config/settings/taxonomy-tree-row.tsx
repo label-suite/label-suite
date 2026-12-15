@@ -68,7 +68,7 @@ export interface TaxonomyTreeRowProps {
 }
 
 const ACTIONS_CLASSES =
-  "flex shrink-0 items-center gap-1 max-[480px]:flex-wrap opacity-0 transition-opacity duration-(--dur-fast) group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none";
+  "flex shrink-0 items-center gap-1 max-[480px]:col-start-2 max-[480px]:min-w-0 max-[480px]:flex-wrap opacity-0 transition-opacity duration-(--dur-fast) group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none";
 
 /** Props of {@link RowLead}. */
 interface RowLeadProps {
@@ -219,15 +219,17 @@ export function TaxonomyTreeRow({
         if (event.target === event.currentTarget) actions.onKeyDown(event);
       }}
     >
-      <div className="group/row flex items-center gap-(--space-xs) rounded-(--radius-sm) px-1 py-1 hover:bg-muted max-[480px]:flex-wrap">
-        <RowLead
-          node={node}
-          label={label}
-          expanded={expanded}
-          descendants={descendants}
-          actions={actions}
-        />
-        <span className="flex min-w-0 flex-1 items-center gap-(--space-xs) max-[480px]:basis-0">
+      <div className="group/row flex items-center gap-(--space-xs) rounded-(--radius-sm) px-1 py-1 hover:bg-muted max-[480px]:grid max-[480px]:grid-cols-[auto_minmax(0,1fr)]">
+        <span className="flex items-center gap-(--space-xs)">
+          <RowLead
+            node={node}
+            label={label}
+            expanded={expanded}
+            descendants={descendants}
+            actions={actions}
+          />
+        </span>
+        <span className="flex min-w-0 flex-1 items-center gap-(--space-xs) max-[480px]:basis-auto">
           <Input
             value={node.name}
             placeholder={t("labelConfig.tree.namePlaceholder")}
@@ -249,7 +251,7 @@ export function TaxonomyTreeRow({
           placeholder={t("labelConfig.tree.idPlaceholder")}
           aria-label={t("labelConfig.tree.idLabel", { name: node.name })}
           data-testid="taxonomy-node-id-input"
-          className="h-8 w-32 max-[480px]:w-full border-transparent font-mono text-(length:--text-label) text-muted-foreground hover:border-input"
+          className="h-8 w-32 max-[480px]:col-start-2 max-[480px]:w-full border-transparent font-mono text-(length:--text-label) text-muted-foreground hover:border-input"
           onChange={(event) => {
             actions.onSetId(event.target.value);
           }}

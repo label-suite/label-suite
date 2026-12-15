@@ -587,6 +587,7 @@ test.describe("工具卡與選擇器的版面", () => {
     const id = await boxOf(row.getByTestId("taxonomy-node-id-input"));
     expect(name.width).toBeGreaterThan(100);
     expect(id.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+    expect(Math.abs(id.x - name.x)).toBeLessThan(2);
     const buttons = row.getByRole("button", {
       name: /^(新增子標籤至|在後方新增同層標籤|上移|下移|刪除) /,
     });
@@ -596,5 +597,6 @@ test.describe("工具卡與選擇器的版面", () => {
       expect(box.height).toBeCloseTo(36, 0);
       expect(box.y).toBeGreaterThanOrEqual(id.y + id.height - 1);
     }
+    expect(Math.abs((await boxOf(buttons.first())).x - name.x)).toBeLessThan(2);
   });
 });
