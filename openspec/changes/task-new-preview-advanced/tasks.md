@@ -58,7 +58,7 @@
   - 修改 `backend/app/modules/task/creation_options.json`：`item_pair` 的 `itemNames` 是「句子 A」「句子 B」／`Sentence A`、`Sentence B`。
   - 先寫測試：`backend/tests/unit/task/test_creation_options.py` 加「`item_pair` 的 `itemNames` 只有一個時建構失敗」「缺英文時建構失敗」「`inputFieldCount` 為 2 卻沒有 `itemNames` 時建構失敗」；正式設定建構成功。
   - 驗證：`cd backend && uv run pytest tests/unit/task/test_creation_options.py`；`uv run mypy --strict app`。[@backend-developer]
-- [ ] 1.4 整份設定的檢查 `validate_task_config`（sd §`validate_task_config` 的規則、§技術決定 第 1–3 列；api-contract §整份設定與 `ConfigProblem`；D5；Q14、Q17；spec `task-label-config`「整份設定的檢查」）：
+- [x] 1.4 整份設定的檢查 `validate_task_config`（sd §`validate_task_config` 的規則、§技術決定 第 1–3 列；api-contract §整份設定與 `ConfigProblem`；D5；Q14、Q17；spec `task-label-config`「整份設定的檢查」）：
   - 新增 `backend/app/modules/task/task_config_rules.py`：`validate_task_config(document, selection, catalog) -> list[ConfigProblem]`、`ConfigProblem(path, code, output_type)`、`ConfigProblemCode`（八個值）；純函式、不改輸入、不丟例外；排序照 api-contract。本單沒有 Router 或 Service 呼叫它（#762 接上）。
   - 新增 `backend/tests/unit/task/task_config_cases.json`（形狀照 D5：`selection`、`declarations`、`itemNameFallbacks`、`document`、`expected`）：八個 `ConfigProblemCode` 各一正一反；`item_names` 101 字判 `item_names_invalid`、`""` 不是錯誤；包住片段問題時路徑接在 `["outputs", i, "config"]` 之後；spec「問題清單從整份設定的根開始」「實體來源記錄與選擇不一致時判錯」「同一種輸出類型出現兩次時判錯」三例。新增轉換輔助 `backend/tests/unit/task/task_config_case_support.py`。
   - 先寫測試：`backend/tests/unit/task/test_task_config_cases.py` 以 parametrize 逐筆比對；確認檢查後輸入沒有被改動。

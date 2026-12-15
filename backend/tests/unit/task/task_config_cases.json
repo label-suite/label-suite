@@ -1,0 +1,1745 @@
+[
+  {
+    "name": "a valid whole config has no problem",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": []
+  },
+  {
+    "name": "wrong_type: a root that is not an object",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": [
+      {
+        "type": "single_label",
+        "config": {
+          "label_options": [
+            {
+              "name": "positive",
+              "color": "#10B981"
+            }
+          ],
+          "allow_bypass": true
+        }
+      }
+    ],
+    "expected": [
+      {
+        "path": [],
+        "code": "wrong_type",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "wrong_type: outputs that are not a list",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": {
+        "single_label": {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      }
+    },
+    "expected": [
+      {
+        "path": ["outputs"],
+        "code": "wrong_type",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "wrong_type: an output that is not an object",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        },
+        "multi_label"
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs", 1],
+        "code": "wrong_type",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "wrong_type: a config that is not an object, at the config",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": "positive"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs", 0, "config"],
+        "code": "wrong_type",
+        "outputType": "single_label"
+      }
+    ]
+  },
+  {
+    "name": "required: a missing input_type and outputs",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {},
+    "expected": [
+      {
+        "path": ["input_type"],
+        "code": "required",
+        "outputType": null
+      },
+      {
+        "path": ["outputs"],
+        "code": "required",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "required: an output without type or config",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        },
+        {}
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs", 1, "type"],
+        "code": "required",
+        "outputType": null
+      },
+      {
+        "path": ["outputs", 1, "config"],
+        "code": "required",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "item_names_invalid: blank names have no problem and fall back when shown",
+    "selection": {
+      "inputType": "item_pair",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": ["句子 A", "句子 B"],
+    "document": {
+      "input_type": "item_pair",
+      "item_names": ["", "  "],
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": []
+  },
+  {
+    "name": "unknown_key: extra keys at the root and in an output",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "extra": 1,
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          },
+          "note": "x"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["extra"],
+        "code": "unknown_key",
+        "outputType": null
+      },
+      {
+        "path": ["outputs", 0, "note"],
+        "code": "unknown_key",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "unknown_output_type: a type outside the output types",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        },
+        {
+          "type": "legacy_type",
+          "config": {}
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs", 1, "type"],
+        "code": "unknown_output_type",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "unknown_output_type: a type that is not a string",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        },
+        {
+          "type": 7,
+          "config": {}
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs", 1, "type"],
+        "code": "unknown_output_type",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "duplicate_output: the same output type twice, at the second type",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        },
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs", 1, "type"],
+        "code": "duplicate_output",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "duplicate_output: two different output types have no problem",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["entity_recognition", "relation_identification"]
+    },
+    "declarations": {
+      "entity_recognition": {
+        "fields": [
+          {
+            "key": "entities",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      },
+      "relation_identification": {
+        "fields": [
+          {
+            "key": "relation_types",
+            "kind": "tag_list",
+            "required": false
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": [],
+        "entitySource": {
+          "key": "source_output",
+          "outputType": "entity_recognition"
+        }
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "entity_recognition",
+          "config": {
+            "entities": [
+              {
+                "name": "target",
+                "color": "#EC4899"
+              }
+            ],
+            "allow_bypass": true
+          }
+        },
+        {
+          "type": "relation_identification",
+          "config": {
+            "relation_types": ["causes"],
+            "allow_bypass": true,
+            "source_output": "entity_recognition"
+          }
+        }
+      ]
+    },
+    "expected": []
+  },
+  {
+    "name": "selection_mismatch: another input type than the first step",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "item_pair",
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["input_type"],
+        "code": "selection_mismatch",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "selection_mismatch: another set of output types than the first step",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["entity_recognition", "relation_identification"]
+    },
+    "declarations": {
+      "entity_recognition": {
+        "fields": [
+          {
+            "key": "entities",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      },
+      "relation_identification": {
+        "fields": [
+          {
+            "key": "relation_types",
+            "kind": "tag_list",
+            "required": false
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": [],
+        "entitySource": {
+          "key": "source_output",
+          "outputType": "entity_recognition"
+        }
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "entity_recognition",
+          "config": {
+            "entities": [
+              {
+                "name": "target",
+                "color": "#EC4899"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs"],
+        "code": "selection_mismatch",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "selection_mismatch: the same set in another order has no problem",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["entity_recognition", "relation_identification"]
+    },
+    "declarations": {
+      "entity_recognition": {
+        "fields": [
+          {
+            "key": "entities",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      },
+      "relation_identification": {
+        "fields": [
+          {
+            "key": "relation_types",
+            "kind": "tag_list",
+            "required": false
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": [],
+        "entitySource": {
+          "key": "source_output",
+          "outputType": "entity_recognition"
+        }
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "relation_identification",
+          "config": {
+            "relation_types": ["causes"],
+            "allow_bypass": true,
+            "source_output": "entity_recognition"
+          }
+        },
+        {
+          "type": "entity_recognition",
+          "config": {
+            "entities": [
+              {
+                "name": "target",
+                "color": "#EC4899"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": []
+  },
+  {
+    "name": "item_names_invalid: one name where the input type takes two",
+    "selection": {
+      "inputType": "item_pair",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": ["句子 A", "句子 B"],
+    "document": {
+      "input_type": "item_pair",
+      "item_names": ["前提"],
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["item_names"],
+        "code": "item_names_invalid",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "item_names_invalid: a name over 100 characters, at that name",
+    "selection": {
+      "inputType": "item_pair",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": ["句子 A", "句子 B"],
+    "document": {
+      "input_type": "item_pair",
+      "item_names": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "hypothesis"
+      ],
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["item_names", 0],
+        "code": "item_names_invalid",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "item_names_invalid: a name of exactly 100 characters has no problem",
+    "selection": {
+      "inputType": "item_pair",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": ["句子 A", "句子 B"],
+    "document": {
+      "input_type": "item_pair",
+      "item_names": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "hypothesis"
+      ],
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": []
+  },
+  {
+    "name": "item_names_invalid: a name that is not a string",
+    "selection": {
+      "inputType": "item_pair",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": ["句子 A", "句子 B"],
+    "document": {
+      "input_type": "item_pair",
+      "item_names": ["premise", 2],
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["item_names", 1],
+        "code": "item_names_invalid",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "item_names_invalid: missing where the input type has fallback names",
+    "selection": {
+      "inputType": "item_pair",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": ["句子 A", "句子 B"],
+    "document": {
+      "input_type": "item_pair",
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["item_names"],
+        "code": "item_names_invalid",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "item_names_invalid: present where the input type has none",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "item_names": ["a"],
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["item_names"],
+        "code": "item_names_invalid",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "source_mismatch: the source is chosen but not recorded",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["entity_recognition", "relation_identification"]
+    },
+    "declarations": {
+      "entity_recognition": {
+        "fields": [
+          {
+            "key": "entities",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      },
+      "relation_identification": {
+        "fields": [
+          {
+            "key": "relation_types",
+            "kind": "tag_list",
+            "required": false
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": [],
+        "entitySource": {
+          "key": "source_output",
+          "outputType": "entity_recognition"
+        }
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "entity_recognition",
+          "config": {
+            "entities": [
+              {
+                "name": "target",
+                "color": "#EC4899"
+              }
+            ],
+            "allow_bypass": true
+          }
+        },
+        {
+          "type": "relation_identification",
+          "config": {
+            "relation_types": ["causes"],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs", 1, "config", "source_output"],
+        "code": "source_mismatch",
+        "outputType": "relation_identification"
+      }
+    ]
+  },
+  {
+    "name": "source_mismatch: recorded while the source is not chosen",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["relation_identification"]
+    },
+    "declarations": {
+      "relation_identification": {
+        "fields": [
+          {
+            "key": "relation_types",
+            "kind": "tag_list",
+            "required": false
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": [],
+        "entitySource": {
+          "key": "source_output",
+          "outputType": "entity_recognition"
+        }
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "relation_identification",
+          "config": {
+            "relation_types": ["causes"],
+            "allow_bypass": true,
+            "source_output": "entity_recognition"
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs", 0, "config", "source_output"],
+        "code": "source_mismatch",
+        "outputType": "relation_identification"
+      }
+    ]
+  },
+  {
+    "name": "source_mismatch: alone without a record has no problem",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["relation_identification"]
+    },
+    "declarations": {
+      "relation_identification": {
+        "fields": [
+          {
+            "key": "relation_types",
+            "kind": "tag_list",
+            "required": false
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": [],
+        "entitySource": {
+          "key": "source_output",
+          "outputType": "entity_recognition"
+        }
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "relation_identification",
+          "config": {
+            "relation_types": ["causes"],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": []
+  },
+  {
+    "name": "source_mismatch: a record of another type is also not_an_option",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["entity_recognition", "relation_identification"]
+    },
+    "declarations": {
+      "entity_recognition": {
+        "fields": [
+          {
+            "key": "entities",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      },
+      "relation_identification": {
+        "fields": [
+          {
+            "key": "relation_types",
+            "kind": "tag_list",
+            "required": false
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": [],
+        "entitySource": {
+          "key": "source_output",
+          "outputType": "entity_recognition"
+        }
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "entity_recognition",
+          "config": {
+            "entities": [
+              {
+                "name": "target",
+                "color": "#EC4899"
+              }
+            ],
+            "allow_bypass": true
+          }
+        },
+        {
+          "type": "relation_identification",
+          "config": {
+            "relation_types": ["causes"],
+            "allow_bypass": true,
+            "source_output": "single_label"
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs", 1, "config", "source_output"],
+        "code": "not_an_option",
+        "outputType": "relation_identification"
+      }
+    ]
+  },
+  {
+    "name": "問題清單從整份設定的根開始",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["multi_label"]
+    },
+    "declarations": {
+      "multi_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_tree",
+            "required": true,
+            "maxDepth": 8,
+            "maxNodes": 500,
+            "maxTextLength": 100
+          },
+          {
+            "key": "max_selections",
+            "kind": "number",
+            "required": false,
+            "minimum": 0,
+            "integer": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "multi_label",
+          "config": {
+            "label_options": [
+              {
+                "id": "a",
+                "name": "A",
+                "color": "#10B981",
+                "children": [
+                  {
+                    "id": "b",
+                    "name": "B",
+                    "children": []
+                  }
+                ]
+              }
+            ],
+            "max_selections": 0,
+            "allow_bypass": true
+          }
+        }
+      ],
+      "extra": 1
+    },
+    "expected": [
+      {
+        "path": ["extra"],
+        "code": "unknown_key",
+        "outputType": null
+      },
+      {
+        "path": ["outputs", 0, "config", "label_options", 0, "color"],
+        "code": "branch_color",
+        "outputType": "multi_label"
+      }
+    ]
+  },
+  {
+    "name": "實體來源記錄與選擇不一致時判錯",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["entity_recognition", "relation_identification"]
+    },
+    "declarations": {
+      "entity_recognition": {
+        "fields": [
+          {
+            "key": "entities",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      },
+      "relation_identification": {
+        "fields": [
+          {
+            "key": "relation_types",
+            "kind": "tag_list",
+            "required": false
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": [],
+        "entitySource": {
+          "key": "source_output",
+          "outputType": "entity_recognition"
+        }
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "entity_recognition",
+          "config": {
+            "entities": [
+              {
+                "name": "target",
+                "color": "#EC4899"
+              }
+            ],
+            "allow_bypass": true
+          }
+        },
+        {
+          "type": "relation_identification",
+          "config": {
+            "relation_types": ["causes"],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs", 1, "config", "source_output"],
+        "code": "source_mismatch",
+        "outputType": "relation_identification"
+      }
+    ]
+  },
+  {
+    "name": "同一種輸出類型出現兩次時判錯",
+    "selection": {
+      "inputType": "single_item",
+      "outputTypes": ["single_label"]
+    },
+    "declarations": {
+      "single_label": {
+        "fields": [
+          {
+            "key": "label_options",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      }
+    },
+    "itemNameFallbacks": null,
+    "document": {
+      "input_type": "single_item",
+      "outputs": [
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        },
+        {
+          "type": "single_label",
+          "config": {
+            "label_options": [
+              {
+                "name": "positive",
+                "color": "#10B981"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ]
+    },
+    "expected": [
+      {
+        "path": ["outputs", 1, "type"],
+        "code": "duplicate_output",
+        "outputType": null
+      }
+    ]
+  },
+  {
+    "name": "order: the root, item_names, then each output: its type, its source, its fragment",
+    "selection": {
+      "inputType": "item_pair",
+      "outputTypes": ["entity_recognition", "relation_identification"]
+    },
+    "declarations": {
+      "entity_recognition": {
+        "fields": [
+          {
+            "key": "entities",
+            "kind": "label_list",
+            "required": true
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": []
+      },
+      "relation_identification": {
+        "fields": [
+          {
+            "key": "relation_types",
+            "kind": "tag_list",
+            "required": false
+          },
+          {
+            "key": "allow_bypass",
+            "kind": "boolean",
+            "required": false
+          }
+        ],
+        "rejectedKeys": [],
+        "retiredKeys": [],
+        "entitySource": {
+          "key": "source_output",
+          "outputType": "entity_recognition"
+        }
+      }
+    },
+    "itemNameFallbacks": ["句子 A", "句子 B"],
+    "document": {
+      "outputs": [
+        {
+          "type": "relation_identification",
+          "config": {
+            "relation_types": "causes",
+            "allow_bypass": true
+          }
+        },
+        {
+          "type": "entity_recognition",
+          "config": {
+            "entities": [
+              {
+                "name": "target",
+                "color": "#EC4899"
+              }
+            ],
+            "allow_bypass": true
+          }
+        },
+        {
+          "type": "entity_recognition",
+          "config": {
+            "entities": [
+              {
+                "name": "target",
+                "color": "#EC4899"
+              }
+            ],
+            "allow_bypass": true
+          }
+        }
+      ],
+      "item_names": ["前提"],
+      "input_type": "item_pair",
+      "extra": 1
+    },
+    "expected": [
+      {
+        "path": ["extra"],
+        "code": "unknown_key",
+        "outputType": null
+      },
+      {
+        "path": ["item_names"],
+        "code": "item_names_invalid",
+        "outputType": null
+      },
+      {
+        "path": ["outputs", 0, "config", "source_output"],
+        "code": "source_mismatch",
+        "outputType": "relation_identification"
+      },
+      {
+        "path": ["outputs", 0, "config", "relation_types"],
+        "code": "wrong_type",
+        "outputType": "relation_identification"
+      },
+      {
+        "path": ["outputs", 2, "type"],
+        "code": "duplicate_output",
+        "outputType": null
+      }
+    ]
+  }
+]
