@@ -724,6 +724,21 @@
     document.getElementById('detailCloseBtn').addEventListener('click', closeDetail);
     overlay.addEventListener('click', closeDetail);
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab' && openId && !deleteModal.classList.contains('show')) {
+        /* 詳情面板是 aria-modal：Tab／Shift+Tab 只在面板裡循環，焦點不會跑到後面的清單與篩選。 */
+        var focusables = Array.prototype.filter.call(
+          drawer.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+          function (el) { return el.offsetParent !== null; }
+        );
+        if (!focusables.length) return;
+        var first = focusables[0];
+        var last = focusables[focusables.length - 1];
+        var current = document.activeElement;
+        if (!drawer.contains(current)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+        else if (e.shiftKey && current === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && current === last) { e.preventDefault(); first.focus(); }
+        return;
+      }
       if (e.key !== 'Escape' || !openId || deleteModal.classList.contains('show')) return;
       if (document.getElementById('issueReportOverlay') && document.getElementById('issueReportOverlay').classList.contains('show')) return;
       closeDetail();

@@ -16,6 +16,8 @@
 
   var DRAFT_KEY = 'labelsuite.issueReport.draft';
   var RECORDING_KEY = 'labelsuite.issueReport.recording';
+  /* 這次登入裡送出的回報（模擬）：換頁、重新整理後「我的回報」仍看得到，編號也接著往下編。登出時由 sidebar.js 清掉。 */
+  var SUBMITTED_KEY = 'labelsuite.issueReport.submitted';
   var MAX_RECORDING_SECONDS = 300; // 規格 07-05 Q4：最長 5 分鐘
   var SUMMARY_MAX = 80;
   var TEXT_MAX = 2000;
@@ -87,7 +89,8 @@
       recording: { state: 'none' }
     }
   ];
-  var nextReportNumber = 44;
+  var FIRST_NEW_REPORT_NUMBER = 44;
+  (readJSON(SUBMITTED_KEY) || []).slice().reverse().forEach(function (r) { myReports.unshift(r); });
 
   var state = {
     tab: 'new',
@@ -412,6 +415,11 @@
   }
 
   function render() {
+    /* 重畫會拿掉目前有焦點的按鈕（例如「回放」「移除錄製」）：先記下它的 data-fk，畫完再把焦點放回同一個控制項，
+       找不到就放在錄製區塊或內容區，焦點不會掉出視窗。 */
+    var active = document.activeElement;
+    var hadFocusInside = !!(dialog && active && dialog.contains(active));
+    var focusKey = hadFocusInside && active.getAttribute ? active.getAttribute('data-fk') : null;
     tabNew.setAttribute('aria-selected', state.tab === 'new' ? 'true' : 'false');
     tabMine.setAttribute('aria-selected', state.tab === 'mine' ? 'true' : 'false');
     bodyEl.setAttribute('aria-labelledby', state.tab === 'new' ? 'issueReportTabNew' : 'issueReportTabMine');
@@ -426,6 +434,12 @@
       footerEl.style.display = 'none';
     } else {
       renderForm();
+    }
+    if (hadFocusInside && !dialog.contains(document.activeElement)) {
+      var target = (focusKey && dialog.querySelector('[data-fk="' + focusKey + '"]')) ||
+        dialog.querySelector('[data-testid="recording-box"] button') || bodyEl;
+      if (target === bodyEl) bodyEl.setAttribute('tabindex', '-1');
+      target.focus();
     }
   }
 
@@ -504,7 +518,7 @@
     box.appendChild(h('div', { className: 'ir-box-head' }, [
       h('p', { className: 'ir-box-title', text: '已附上錄製 ' + fmt(draft.recordingSeconds) }),
       h('div', { className: 'ir-box-actions' }, [
-        h('button', { type: 'button', className: 'ir-btn ir-btn-ghost ir-btn-sm', 'aria-expanded': state.replayOpen ? 'true' : 'false', text: '回放', onclick: function () {
+        h('button', { type: 'button', className: 'ir-btn ir-btn-ghost ir-btn-sm', 'aria-expanded': state.replayOpen ? 'true' : 'false', 'data-fk': 'replay', text: '回放', onclick: function () {
           if (state.replayOpen) { stopReplay(); } else { state.replayOpen = true; }
           render();
         } }),
@@ -635,12 +649,12 @@
       } else if (state.proto === 'server-error') {
         state.banner = { kind: 'error', text: '平台暫時沒有回應，請稍後再試。', trace: '7d3e19b4' };
       } else {
-        var id = 'R-' + String(nextReportNumber).padStart(4, '0');
-        nextReportNumber += 1;
+        var submitted = readJSON(SUBMITTED_KEY) || [];
+        var id = 'R-' + String(FIRST_NEW_REPORT_NUMBER + submitted.length).padStart(4, '0');
         var otherTraces = draft.otherTraces.split(/[,，\n]/).map(function (t) { return t.trim(); }).filter(Boolean);
         var traces = draft.checked.slice();
         otherTraces.forEach(function (t) { if (traces.indexOf(t) === -1) traces.push(t); });
-        myReports.unshift({
+        var report = {
           id: id,
           /* 07-05 Q13：議題追蹤沒有回應時使用者照樣看到「已收到回報」，狀態是「等待送出」。 */
           status: state.proto === 'tracker-down' ? 'pending' : 'sent',
@@ -648,7 +662,10 @@
           description: draft.description.trim(), expected: draft.expected.trim(), traces: traces,
           page: currentPageName(), time: '剛剛', fullTime: '剛剛',
           recording: draft.recordingSeconds === null ? { state: 'none' } : { state: 'attached', seconds: draft.recordingSeconds }
-        });
+        };
+        myReports.unshift(report);
+        submitted.unshift(report);
+        writeJSON(SUBMITTED_KEY, submitted);
         state.lastSubmittedId = id;
         state.view = 'success';
         stopReplay();

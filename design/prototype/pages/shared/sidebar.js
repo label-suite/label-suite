@@ -2297,6 +2297,10 @@
           window.sessionStorage.removeItem(WORKSPACE_TAB_STORAGE_KEY);
           window.sessionStorage.removeItem(WORKSPACE_TAB_SCROLL_STORAGE_KEY);
           window.sessionStorage.removeItem(WORKSPACE_TAB_REOPEN_STORAGE_KEY); // MODIFIED FR-018 (issue singyichen/label-suite#1099 G3)
+          /* 規格 07-05：登出就捨棄錄製；回報視窗已填的內容與這次登入送出的回報也不留給下一位使用者（#1073）。 */
+          ['draft', 'recording', 'submitted'].forEach(function (key) {
+            window.sessionStorage.removeItem('labelsuite.issueReport.' + key);
+          });
         } catch (error) {
           // Ignore storage errors in prototype mode.
         }
