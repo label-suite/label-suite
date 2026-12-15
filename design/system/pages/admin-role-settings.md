@@ -12,9 +12,9 @@
 
 | 視圖 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
-| `#state-default` | 開 `pages/admin/role-settings.html` | [App Shell](../components/app-shell.md)、[Content Tabs](../components/content-tabs.md)（`.admin-tabs`，`:465`–`:467`，帶 `role="tablist"`／`aria-selected`）、[Data Table](../components/data-table.md)（權限矩陣 `.matrix-table`，`:508`）、[Button](../components/button.md)（「編輯」`:478`）、[Badge](../components/badge.md)（本頁自己的 `.badge`，`:366`） |
-| `#state-dirty` | 點「編輯」（`:478`）後改任一格、還沒儲存 | [Alert Banner](../components/alert-banner.md)（本頁的 `.dirty-banner`，`:386`）、[Button](../components/button.md)（「取消」`:493`、「儲存」`:496`） |
-| `#state-conflict` | 開兩個分頁，兩邊都進編輯；先在一邊儲存，再到另一邊儲存（`saveMatrix`，`:1955`，比對 `localStorage` 版本） | [Alert Banner](../components/alert-banner.md)（`.conflict-banner`，`:399`，含「重新載入」）、[Toast](../components/toast.md)（error）。儲存鈕停用 |
+| `#state-default` | 開 `pages/admin/role-settings.html` | [App Shell](../components/app-shell.md)、[Content Tabs](../components/content-tabs.md)（`.admin-tabs`，`:465`–`:467`，帶 `role="tablist"`／`aria-selected`）、[Data Table](../components/data-table.md)（權限矩陣 `.matrix-table`，`:508`）、[Button](../components/button.md)（「編輯」`:479`）、[Badge](../components/badge.md)（本頁自己的 `.badge`，`:366`） |
+| `#state-dirty` | 點「編輯」（`:479`）後改任一格、還沒儲存 | [Alert Banner](../components/alert-banner.md)（本頁的 `.dirty-banner`，`:386`）、[Button](../components/button.md)（「取消」`:493`、「儲存」`:496`） |
+| `#state-conflict` | 開兩個分頁，兩邊都進編輯；先在一邊儲存，再到另一邊儲存（`saveMatrix`，`:1958`，比對 `localStorage` 版本） | [Alert Banner](../components/alert-banner.md)（`.conflict-banner`，`:399`，含「重新載入」）、[Toast](../components/toast.md)（error）。儲存鈕停用 |
 | `#toast-saved` | 編輯後儲存成功 | [Toast](../components/toast.md)（本頁自己的 `.toast*`，`:249`；容器 `:1127`） |
 
 下面三個狀態原本交付包沒有列（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）：
@@ -22,7 +22,7 @@
 | 狀態 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
 | `#modal-audit-log` | 點「操作紀錄」鈕（`#auditLogBtn`），`openAuditDrawer()` 從右側滑出抽屜 | [Sheet](../components/sheet.md)（`.audit-drawer`，`shared/audit-drawer.css:4`–`:30`，見下）、[Modal](../components/modal.md) 的 `.modal-close`（`shared/audit-drawer.js:43`）、[Empty State](../components/empty-state.md)（`empty-state-compact`，`shared/audit-drawer.js:51`） |
-| `#modal-dirty` | 編輯中改任一格後按「取消」或切走（`:1864`） | [Modal](../components/modal.md)（`#dirtyModal`，`:1105`，`role="dialog"`／`aria-modal`）、[Button](../components/button.md)（`.btn-danger`，`:1119`） |
+| `#modal-dirty` | 編輯中改任一格後按「取消」或切走（`:1867`） | [Modal](../components/modal.md)（`#dirtyModal`，`:1105`，`role="dialog"`／`aria-modal`）、[Button](../components/button.md)（`.btn-danger`，`:1119`） |
 | `#state-stored-invalid` | `localStorage` 的 `labelsuite.roleSettings.matrix` 不合法時重新整理（`#storedInvalidBanner`，`:436`） | [Alert Banner](../components/alert-banner.md) |
 
 ## 這一頁專屬的
@@ -37,4 +37,4 @@
 
 ## 業務行為
 
-連回規格 [`06-admin/02-role-settings.mdx`](../../../docs/specs/06-admin/02-role-settings.mdx)。本頁的 UXC 落點：UXC-03（`beforeunload` `:1846`、取消守門 `:1864`）、UXC-07（`:2061`）、UXC-10（Esc／Enter，`:1853`）。
+連回規格 [`06-admin/02-role-settings.mdx`](../../../docs/specs/06-admin/02-role-settings.mdx)。本頁的 UXC 落點：UXC-03（`beforeunload` `:1849`、取消守門 `:1867`）、UXC-07（`:2064`）、UXC-10（Esc／Enter，`:1856`）。

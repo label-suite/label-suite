@@ -480,12 +480,12 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | 參數 | 值 | 作用 |
 |------|-----|------|
-| `role` | `reviewer` \| 其他 | 工作頁籤記的是標記還是審核模式（`sidebar.js:750`）。**各頁另有自己的 `role` 解讀與值域，見下** |
-| `task_id` | 任務代號 | 工作頁籤的去重鍵與標題（`sidebar.js:749`、`:761`、`:764`）。**兩個頁面把它當成必填的路由閘，見下** |
-| `ap_stage` | `r<N>` \| `official` | **只有任務詳情讀**（`sidebar.js:767`）：頁籤上的試標／正式階段徽章（`:767`、`:772`） |
-| `sim_logged_in` | `1` | 不論登入旗標如何都**導走**（`sidebar.js:108`）。只有呼叫 `redirectIfLoggedIn()` 的**四個帳號頁**有作用（`:94`） |
+| `role` | `reviewer` \| 其他 | 工作頁籤記的是標記還是審核模式（`sidebar.js:825`）。**各頁另有自己的 `role` 解讀與值域，見下** |
+| `task_id` | 任務代號 | 工作頁籤的去重鍵與標題（`sidebar.js:824`、`:836`、`:839`）。**兩個頁面把它當成必填的路由閘，見下** |
+| `ap_stage` | `r<N>` \| `official` | **只有任務詳情讀**（`sidebar.js:842`）：頁籤上的試標／正式階段徽章（`:842`、`:847`） |
+| `sim_logged_in` | `1` | 不論登入旗標如何都**導走**（`sidebar.js:161`）。只有呼叫 `redirectIfLoggedIn()` 的**四個帳號頁**有作用（`:147`） |
 | `tracker` | `off` \| `on` | `off` 模擬這個部署沒有設定議題追蹤：側欄、手機品牌列與追蹤碼那一行都沒有「回報問題」，側欄也不載入回報視窗（規格 07-05 Q23）。`/admin/report-management` 例外：它自己載入 `issue-report.js` 來畫追蹤碼那一行與回放，但那一行同樣不顯示「回報問題」；記在 `sessionStorage`，換頁後仍然有效，`on` 還原 |
-| `sim_logged_out` | `1` | 不論登入旗標如何都**留在本頁**（`sidebar.js:107`）。登入旗標（`labelsuite.loggedIn`，`:48`）一寫下去，那四個帳號頁都會把你導開，而它們沒有側欄可以登出，所以這是唯一的回頭路（`:92`–`:93`） |
+| `sim_logged_out` | `1` | 不論登入旗標如何都**留在本頁**（`sidebar.js:160`）。登入旗標（`labelsuite.loggedIn`，`:51`）一寫下去，那四個帳號頁都會把你導開，而它們沒有側欄可以登出，所以這是唯一的回頭路（`:145`–`:146`） |
 
 `pages/annotation/annotation-workspace.data.js`（標記清單、工作區、儀表板、任務詳情、新增任務、資料集分析詳情都載入它）：
 
@@ -504,7 +504,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `sim_delete_error` | `/task-management/task-list` | 刪除任務時模擬失敗 |
 | `sim_hold` | `/account/verify-email` | 擋住驗證成功後的那一次導向，讓成功面板留在畫面上 |
 | `sim_logged_in` ／ `sim_logged_out` | `/account/login`、`/account/register`、`/account/forgot-password`、`/account/reset-password` | 見上。**只有這四頁呼叫 `redirectIfLoggedIn()`**；其餘 15 頁帶這兩個參數沒有作用 |
-| `sim_no_mail` | `/account/login`、`/account/register`、`/account/profile` | 只認 `1`：模擬這個部署沒有設定寄信服務。登入頁隱藏「還沒有帳號？ 前往註冊」整列（`login.html:569`）；註冊頁不顯示表單，改顯示說明卡（`register.html:656`），說明卡的「回到登入」帶著同一個參數；個人設定的「變更」Email 不可點並多一行說明（`profile.html:1618`） |
+| `sim_no_mail` | `/account/login`、`/account/register`、`/account/profile` | 只認 `1`：模擬這個部署沒有設定寄信服務。登入頁隱藏「還沒有帳號？ 前往註冊」整列（`login.html:569`）；註冊頁不顯示表單，改顯示說明卡（`register.html:656`），說明卡的「回到登入」帶著同一個參數；個人設定的「變更」Email 不可點並多一行說明（`profile.html:1640`） |
 | `sim_google_no_account` | `/account/login` | 只認 `1`：模擬用 Google 登入卻沒有對應帳號，進頁即顯示錯誤橫幅與那一句說明（`login.html:578`）；送出或換語言時收起 |
 
 ### 各頁專屬
@@ -518,7 +518,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `/account/profile` | `sim_no_mail` |
 | `/account/verify-email` | `sim_hold` |
 | `/admin/report-management` | `report`（回報編號，例如 `R-0043`）：打開那一筆的詳情；讀完就從網址拿掉，不記進工作頁籤 |
-| `/admin/user-management` | `role`（`user` \| `super_admin`，`user-management.html:958` 的 `VALID_URL_ROLES`；不在清單內的值忽略）、`q`、`status`、`limit`、`offset` |
+| `/admin/user-management` | `role`（`user` \| `super_admin`，`user-management.html:961` 的 `VALID_URL_ROLES`；不在清單內的值忽略）、`q`、`status`、`limit`、`offset` |
 | `/task-management/task-list` | `keyword`、`status`、`output_type`、`run_stage`、`task_role`、`limit`、`offset`、`view`（只認 `empty` 與 `error`）、`unauthorized`、`sim_delete_error` |
 | `/task-management/task-detail` | `task_role`（`project_leader` \| `reviewer` \| `annotator`，不給或不認得一律落到 `annotator`）；**`role` 是它的別名，`task_role` 優先**（`task-detail.html:5082`）、`status`、`sim_403`，以及 `URL_VIEW_STATE` 那 **16 個**畫面狀態參數（見下表） |
 | `/annotation/annotation-list` | `role`（`reviewer` \| `project_leader` \| `annotator`：**清單本體只二分** `reviewer`／`annotator`（`annotation-list.html:1059`），`project_leader` 只改側欄那一項的名稱與角色標示（`:422`–`:425`））、`run_type`、`status`、`q`、`notice`（`no_actionable_review`，而且要同時 `role=reviewer`）、`entry`（只認 `nav`：不帶 `task_id` 時列出可挑的任務，不顯示「尚未選擇任務」，`annotation-list.html:1070`）、`view`（只認 `empty`，而且只在不帶 `task_id`、帶 `entry=nav` 時有作用：可挑的任務清單當成空的，顯示空狀態，`:1073`）、`limit`、`offset` |
@@ -540,7 +540,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 > | `task-management/task-detail.html:5050` | `URL_VIEW_STATE`（16 個） | 是——就是下表 |
 > | `annotation/annotation-workspace.config.js:1560` | `LIST_VIEW_STATE_KEYS`（`:1544`）＋ `LIST_IDENTITY_KEYS`（`:1552`） | 是——見 §各頁專屬 的工作區那一列 |
 > | `dataset/dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS`（`:2510`，只有 `s_state`） | 否，那個名字已在表上 |
-> | `shared/sidebar.js:732` | `oldParams.get(key)`，列舉既有鍵 | 否，只比對有沒有變 |
+> | `shared/sidebar.js:807` | `oldParams.get(key)`，列舉既有鍵 | 否，只比對有沒有變 |
 >
 > 第一版只列了兩處並宣稱「所以這一節現在是完整的」——**那句話是錯的**，漏掉中間兩處（判例：[PR #400](https://github.com/label-suite/label-suite/pull/400) 的獨立審查）。要掃參數就得把這四處都走過。
 

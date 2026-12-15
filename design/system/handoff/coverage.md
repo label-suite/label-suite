@@ -46,7 +46,7 @@
 
 | 參數 | 讀它的程式 | 契約現況 |
 | :--- | :--- | :--- |
-| `sim_no_mail` | `login.html:569`、`register.html:656`、`profile.html:1618`（#683、#704） | `navigation.mdx` §網址參數 的 `sim_*` 表與各頁專屬表都沒有 |
+| `sim_no_mail` | `login.html:569`、`register.html:656`、`profile.html:1640`（#683、#704） | `navigation.mdx` §網址參數 的 `sim_*` 表與各頁專屬表都沒有 |
 | `sim_google_no_account` | `login.html:578`（#705） | 同上 |
 
 兩個都是 `sim_` 模擬旗標，規格 01-01 §用 Google 帳號登入 也點名了 `?sim_google_no_account=1`，但契約沒有跟上。維護者 2026-11-30 裁定在同一張 PR 補進 `navigation.mdx`（1.3.2：§模擬旗標 `sim_*` 表與 §各頁專屬 的三列帳號頁），交付包因此釘在補完的那個 commit，**兩個方向各 0 筆**。四個視圖已收為 `#sim-no-mail`（login、register、profile）與 `account/login#sim-google-no-account`。
@@ -199,19 +199,19 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 | 視圖 | 證據（摘要） |
 | :--- | :--- |
-| `#state-theme-dark` | 主題鈕 `sidebar.js:2087`／`:2061`；載入 `theme.js` 的 11 頁走它的 `setChoice()`（`sidebar.js:364`–`:367` 提前 return），其餘 5 個帳號頁走 `:370`／`:374` |
-| `#state-lang-en` | `#langToggle` `sidebar.js:2053`／`#mobileLangToggle` `:2057` → `applyGlobalLanguage()` `:427` |
-| `#state-sidebar-collapsed` | **桌機**（`sidebar.js:513` 的 `min-width: 768px`）收合 → `body.sidebar-collapsed` `:2531` |
+| `#state-theme-dark` | 主題鈕 `sidebar.js:2176`／`:2138`；載入 `theme.js` 的 11 頁走它的 `setChoice()`（`sidebar.js:419`–`:422` 提前 return），其餘 5 個帳號頁走 `:425`／`:429` |
+| `#state-lang-en` | `#langToggle` `sidebar.js:2130`／`#mobileLangToggle` `:2134` → `applyGlobalLanguage()` `:482` |
+| `#state-sidebar-collapsed` | **桌機**（`sidebar.js:569` 的 `min-width: 768px`）收合 → `body.sidebar-collapsed` `:2704` |
 | `#state-mobile` | `sidebar.css` 的 `@media (max-width: 767px)`：另一套版面，另有 `#mobileLangToggle`／`#mobileThemeToggleBtn`／`#mobileLogoutBtn` |
-| `#state-user-chip` | `#userAvatar` `sidebar.js:2104`、`#userName`、`#roleIndicator` `:2107`；頭像取自 `label-suite-profile-avatar` `:55` |
-| `#state-logout` | `#logoutBtn` `sidebar.js:2110`／`#mobileLogoutBtn` `:2071`，一次清掉 7 個 storage 鍵 |
-| `#modal-notification` | `#notificationDropdown` `sidebar.js:2266`、`#notifMarkAllBtn` `:2281`、`#notificationBadge` |
-| `#modal-shortcut` | `#shortcutHelpModal` `sidebar.js:2115`，開關在 `:2215` |
-| `#role-super-admin` | `sidebar.js:536` 在不是 `super_admin` 時隱藏 `#navAdminItem` `:628` |
-| `#state-admin-submenu-open` | `sidebar.js:539`–`:541` 的 `System Administration` 子選單：桌機且未收合才展開成兩個連結 |
-| `#state-active-task-type` | `labelsuite.activeTaskType` `sidebar.js:4` 決定標記作業那一項的標籤與 `#roleIndicator`；那一項的連結另帶 `entry=nav`（`sidebar.js:1970`–`:1972`，#610） |
-| `#state-workspace-tabs` | 頁籤列 `workspace-tab-bar` `sidebar.js:1525`、總覽選單、重開、全部關閉與三種通知；6 個 sessionStorage 鍵 |
-| `#param-ap-stage` | **任務詳情**才讀（`pageKind`，`sidebar.js:763`）：`:770`／`:773` 設 `stageBadge` → `data-stage-badge` `:1253` |
+| `#state-user-chip` | `#userAvatar` `sidebar.js:2193`、`#userName`、`#roleIndicator` `:2196`；頭像取自 `label-suite-profile-avatar` `:58` |
+| `#state-logout` | `#logoutBtn` `sidebar.js:2199`／`#mobileLogoutBtn` `:2154`，一次清掉 7 個 storage 鍵 |
+| `#modal-notification` | `#notificationDropdown` `sidebar.js:2362`、`#notifMarkAllBtn` `:2377`、`#notificationBadge` |
+| `#modal-shortcut` | `#shortcutHelpModal` `sidebar.js:2204`，開關在 `:2311` |
+| `#role-super-admin` | `sidebar.js:592` 在不是 `super_admin` 時隱藏 `#navAdminItem` `:697` |
+| `#state-admin-submenu-open` | `sidebar.js:595`–`:597` 的 `System Administration` 子選單：桌機且未收合才展開成兩個連結 |
+| `#state-active-task-type` | `labelsuite.activeTaskType` `sidebar.js:7` 決定標記作業那一項的標籤與 `#roleIndicator`；那一項的連結另帶 `entry=nav`（`sidebar.js:2045`–`:2047`，#610） |
+| `#state-workspace-tabs` | 頁籤列 `workspace-tab-bar` `sidebar.js:1600`、總覽選單、重開、全部關閉與三種通知；6 個 sessionStorage 鍵 |
+| `#param-ap-stage` | **任務詳情**才讀（`pageKind`，`sidebar.js:838`）：`:845`／`:848` 設 `stageBadge` → `data-stage-badge` `:1328` |
 
 ### 為什麼它自成一個條目
 
@@ -888,7 +888,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | 移除 | 1 | `account/verify-email#sim-logged-out` |
 | 受影響 | **26** | `evidence` 指到 `docs/prototype/navigation.mdx` 的全部視圖 |
 
-新增與移除**不是**這次來源變動造成的，是**修掉上一版的一個錯**：`verify-email.html` 根本不呼叫 `redirectIfLoggedIn()`（它那三處都是註解），唯四呼叫的是 login、register、forgot-password 與 reset-password（`sidebar.js:95` 自己寫「四頁在載入時呼叫」）。那是 [PR #394](https://github.com/label-suite/label-suite/pull/394) 補 `sim_logged_out` 時挑錯了頁面，寫 §網址參數 時才查出來。
+新增與移除**不是**這次來源變動造成的，是**修掉上一版的一個錯**：`verify-email.html` 根本不呼叫 `redirectIfLoggedIn()`（它那三處都是註解），唯四呼叫的是 login、register、forgot-password 與 reset-password（`sidebar.js:148` 自己寫「四頁在載入時呼叫」）。那是 [PR #394](https://github.com/label-suite/label-suite/pull/394) 補 `sim_logged_out` 時挑錯了頁面，寫 §網址參數 時才查出來。
 
 ### 應重驗的批次
 

@@ -57,7 +57,7 @@ prototype 的遮罩是寫死的 `rgba(0,0,0,0.3)`（`:5`）；實作不照抄色
 | 關閉後焦點回到開啟它的按鈕：開啟時把 `trigger` 交給 `LabelSuiteModalFocus.open`，`modal-focus.js` 存成 `_modalFocusReturnEl`，關閉時由 `LabelSuiteModalFocus.close` 讀回 `returnEl` 並聚焦 | `shared/audit-drawer.js:77`、`:93`；`modal-focus.js:32`、`:80`–`:84` |
 | 關閉時 `inert`，畫面外的關閉鈕不在 Tab 順序裡 | `shared/audit-drawer.js:89` |
 
-無障礙語意：面板是 `role="dialog"`、`aria-modal="true"`，以 `aria-labelledby` 指向標題（`shared/audit-drawer.js:36`–`:37`）；關閉鈕的可讀名稱是「關閉」（`data-close-label`，`admin/user-management.html:647`）；內容是唯讀資料時不需要 `aria-describedby`。
+無障礙語意：面板是 `role="dialog"`、`aria-modal="true"`，以 `aria-labelledby` 指向標題（`shared/audit-drawer.js:36`–`:37`）；關閉鈕的可讀名稱是「關閉」（`data-close-label`，`admin/user-management.html:648`）；內容是唯讀資料時不需要 `aria-describedby`。
 
 ## 樣式出處
 
@@ -79,5 +79,5 @@ prototype 的遮罩是寫死的 `rgba(0,0,0,0.3)`（`:5`）；實作不照抄色
 
 | 畫面 | 怎麼用 |
 | :--- | :--- |
-| `admin/user-management#modal-audit-log` | 某一列的異動紀錄（`user-management.html:614`、`:647`；共用檔 `shared/audit-drawer.js`） |
+| `admin/user-management#modal-audit-log` | 某一列的異動紀錄（`user-management.html:615`、`:648`；共用檔 `shared/audit-drawer.js`） |
 | `admin/role-settings#modal-audit-log` | 角色設定的操作紀錄（`role-settings.html:1166` 以 `<script src="../shared/audit-drawer.js">` 載入同一份共用檔，見 [`admin-role-settings.md`](../pages/admin-role-settings.md)） |
