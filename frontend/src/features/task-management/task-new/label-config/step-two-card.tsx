@@ -4,6 +4,7 @@ import { StepCard, type StepCardProps } from "../basic-info-card";
 import type { PreviewRecord } from "./preview-text";
 import { LabelConfigWorkspace } from "./label-config-workspace";
 import { LabelPreviewPanel } from "./preview/label-preview-panel";
+import type { ItemPairNamesCardProps } from "./settings/item-pair-names-card";
 import { LabelSettingsPanel } from "./settings/label-settings-panel";
 import { StepTwoBlocker } from "./settings/step-two-blocker";
 import type { StepTwoConditions } from "./step-two-conditions";
@@ -25,6 +26,8 @@ export interface StepTwoCardProps {
   inputFieldCount: number;
   /** Sets one key of one output type's settings. */
   onChange: (outputType: string, key: string, value: unknown) => void;
+  /** The item-name card; null (the default) for an input type without item names. */
+  itemNames?: ItemPairNamesCardProps | null;
 }
 
 /**
@@ -39,6 +42,7 @@ export function StepTwoCard({
   record,
   inputFieldCount,
   onChange,
+  itemNames = null,
 }: StepTwoCardProps) {
   const { t, i18n } = useTranslation("taskNew");
   return (
@@ -48,6 +52,7 @@ export function StepTwoCard({
           <LabelSettingsPanel
             chosen={chosen}
             onChange={onChange}
+            itemNames={itemNames}
             blocker={{ problem: conditions.problem, blockerId: BLOCKER_ID }}
             footer={<StepTwoBlocker id={BLOCKER_ID} problem={conditions.problem} chosen={chosen} />}
           />
@@ -58,6 +63,7 @@ export function StepTwoCard({
             record={record}
             inputFieldCount={inputFieldCount}
             locale={i18n.language}
+            itemNames={itemNames?.names ?? []}
           />
         }
       />

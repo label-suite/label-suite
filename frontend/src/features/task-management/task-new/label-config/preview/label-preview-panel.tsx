@@ -20,6 +20,8 @@ export interface LabelPreviewPanelProps {
   inputFieldCount: number;
   /** The interface language. */
   locale: string;
+  /** The item-name card's names as typed, for the pair's small titles. */
+  itemNames?: readonly string[];
 }
 
 /**
@@ -36,6 +38,7 @@ export function LabelPreviewPanel({
   record,
   inputFieldCount,
   locale,
+  itemNames = [],
 }: LabelPreviewPanelProps) {
   const { t } = useTranslation("taskNew");
   const evidence = chosen.some((type) => type.declaration.rendersEvidence)
@@ -66,7 +69,11 @@ export function LabelPreviewPanel({
         ) : null}
         {generic ? (
           <>
-            <GenericInputBlock blocks={inputBlocks(record)} inputFieldCount={inputFieldCount} />
+            <GenericInputBlock
+              blocks={inputBlocks(record)}
+              inputFieldCount={inputFieldCount}
+              itemNames={itemNames}
+            />
             <Separator />
           </>
         ) : null}

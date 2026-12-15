@@ -247,6 +247,11 @@
         "cancel": "取消",
         "confirm": "刪除"
       }
+    },
+    "itemPair": {
+      "title": "項目對名稱",
+      "first": "項目一名稱",
+      "second": "項目二名稱"
     }
   }
 }

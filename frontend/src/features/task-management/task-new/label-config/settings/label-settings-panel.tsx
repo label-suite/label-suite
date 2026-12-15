@@ -5,6 +5,7 @@ import { Accordion } from "@/components/ui/accordion";
 
 import type { ChosenOutputType } from "../step-two-state";
 import type { FieldProblem } from "./field-a11y";
+import { ItemPairNamesCard, type ItemPairNamesCardProps } from "./item-pair-names-card";
 import { OutputTypePanel } from "./output-type-panel";
 
 /** Props of {@link LabelSettingsPanel}. */
@@ -17,6 +18,11 @@ export interface LabelSettingsPanelProps {
   blocker: FieldProblem;
   /** The blocker line, below the panels. */
   footer: ReactNode;
+  /**
+   * The item-name card above the panels; null (the default) for an input
+   * type whose `itemNameFallbacks` is null, which has no card.
+   */
+  itemNames?: ItemPairNamesCardProps | null;
 }
 
 /**
@@ -34,7 +40,13 @@ function dependencyOf(type: ChosenOutputType, chosen: readonly ChosenOutputType[
  * the first does (S71). Panels open independently; which are open is not
  * kept, so it is worked out again on every visit.
  */
-export function LabelSettingsPanel({ chosen, onChange, blocker, footer }: LabelSettingsPanelProps) {
+export function LabelSettingsPanel({
+  chosen,
+  onChange,
+  blocker,
+  footer,
+  itemNames = null,
+}: LabelSettingsPanelProps) {
   const { t } = useTranslation("taskNew");
   const open =
     chosen.length <= 2
@@ -52,6 +64,7 @@ export function LabelSettingsPanel({ chosen, onChange, blocker, footer }: LabelS
       >
         {t("labelConfig.settingsTitle")}
       </h3>
+      {itemNames === null ? null : <ItemPairNamesCard {...itemNames} />}
       <Accordion defaultValue={open}>
         {chosen.map((type) => (
           <OutputTypePanel

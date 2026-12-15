@@ -247,6 +247,11 @@
         "cancel": "Cancel",
         "confirm": "Delete"
       }
+    },
+    "itemPair": {
+      "title": "Item pair labels",
+      "first": "Item 1 label",
+      "second": "Item 2 label"
     }
   }
 }
