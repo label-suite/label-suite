@@ -12,8 +12,18 @@ import type { DatasetRecord } from "./dataset/record-source";
 import type { FieldRole } from "./field-role";
 import { evaluateStepOne, type StepOneInput } from "./step-one-conditions";
 
-const SINGLE: TaskInputTypeOption = { key: "one_x", name: "單一甲", inputFieldCount: 1 };
-const PAIR: TaskInputTypeOption = { key: "two_x", name: "成對乙", inputFieldCount: 2 };
+const SINGLE: TaskInputTypeOption = {
+  key: "one_x",
+  name: "單一甲",
+  inputFieldCount: 1,
+  itemNameFallbacks: null,
+};
+const PAIR: TaskInputTypeOption = {
+  key: "two_x",
+  name: "成對乙",
+  inputFieldCount: 2,
+  itemNameFallbacks: ["甲", "乙"],
+};
 
 function recordsOf(count: number, extra: (index: number) => DatasetRecord = () => ({})) {
   return Array.from({ length: count }, (_, index) => ({

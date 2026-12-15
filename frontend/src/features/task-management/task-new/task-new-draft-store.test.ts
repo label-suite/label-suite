@@ -57,6 +57,9 @@ const SETTINGS: TaskOutputSettings = {
   ],
   rejectedKeys: [],
   retiredKeys: [],
+  template: null,
+  prefill: null,
+  entitySource: null,
 };
 
 const OPTIONS: TaskCreationOptionsData = {
@@ -78,14 +81,21 @@ const OPTIONS: TaskCreationOptionsData = {
     },
   ],
   inputTypes: [
-    { key: "one", name: "單一甲", inputFieldCount: 1 },
-    { key: "two", name: "成對乙", inputFieldCount: 2 },
+    { key: "one", name: "單一甲", inputFieldCount: 1, itemNameFallbacks: null },
+    { key: "two", name: "成對乙", inputFieldCount: 2, itemNameFallbacks: ["甲", "乙"] },
   ],
   autoInputGuess: {
     cues: ["text", "content", "sentence", "passage", "document", "body", "context"],
     limitWithoutInputType: 1,
   },
-  limits: { taskNameMaxLength: 100, datasetFileMaxBytes: 1_000_000, datasetMinRecords: 2 },
+  limits: {
+    taskNameMaxLength: 100,
+    datasetFileMaxBytes: 1_000_000,
+    datasetMinRecords: 2,
+    configFileMaxBytes: 1_048_576,
+    itemNameMaxLength: 100,
+    prefillDistinctValuesMax: 500,
+  },
 };
 
 /** The bytes each uploaded File stands for. */
