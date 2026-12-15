@@ -1,0 +1,392 @@
+# API Contract
+
+本 change 不新增端點。第二步的整合預覽、階層標籤、無法判定、從資料集帶入、項目對名稱與設定檔工具要的宣告，都掛在既有的 `getTaskCreationOptions` 回應裡，做法是**新增欄位**（理由見 `system-design.md` §為什麼宣告與整份設定的檢查都放在後端）。第二步的設定值、設定內容區的文字、帶入的彙總與預覽的試標都只在瀏覽器，建立任務之前不送到後端；建立任務的端點屬 #762。
+
+本契約只寫這次改到的部分。`getTaskCreationOptions` 沒有改的部分（請求、標頭、其餘回應欄位、錯誤）以 #759、#760 的契約與 `backend/openapi.json` 為準，不重抄：
+
+- #759：`openspec/changes/archive/2026-12-12-task-new-basics/api-contract.md`
+- #760：`openspec/changes/archive/2026-12-12-task-new-output-settings/api-contract.md`
+
+system-analysis 的待決 1–13、需求矛盾 M1–M4、system-design 的技術待決第 1–14 列與 ui-design 的 U1–U5 都**維持待決**。本契約的欄位形狀不依賴任何一題的答案；答案只改設定檔的內容（例如範本寫幾份、`datasetShapes` 列哪些形狀）或前端的純函式，見「依賴的待決問題」。
+
+## 端點總覽
+
+| Method | Path                            | operationId              | 模組（tag） | 角色                                                           | 異動                                                                                                                                            |
+| :----- | :------------------------------ | :----------------------- | :---------- | :------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/task-creation-options` | `getTaskCreationOptions` | `task`      | 平台成員、系統管理員（「建立新任務」那一格開著）；不看任務角色 | 修改：`LabelTreeField` 多三個上限；`TaskOutputSettings` 多 `templates`、`prefill`、`entitySource`；`TaskInputTypeOption` 多 `itemNameFallbacks` |
+
+- **operationId 不變**：仍是 `getTaskCreationOptions`，由 `generate_unique_id_function`（`app/core/openapi.py` 的 `generate_operation_id`）算出，不手寫、不覆寫。沒有新路徑，不會產生新的 operationId。
+- **tag 不變**：`task`，等於 `backend/app/modules/task/`（[A1 §OpenAPI tag](../../../docs/development/rules/api-agent-rules.mdx#openapi-tag)）。
+- **不是 BREAKING**：只在既有元件加必有的欄位，加上幾個新元件；既有欄位的名稱、型別、順序與錯誤都不變。前端第一步只讀輸入類型的 `key`、`name`、`inputFieldCount`，第二步既有的程式只讀 #760 的欄位，都不受影響。重新產生 `frontend/src/api/generated/` 之後型別多幾個欄位。
+
+## 常駐文件異動
+
+- 常駐文件：`docs/diagrams/architecture/endpoint-authorization.mdx`
+
+| 文件                         | 節        | 異動     | 摘要                                                                                                                                                                                                           |
+| :--------------------------- | :-------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `endpoint-authorization.mdx` | §端點     | 修改     | `getTaskCreationOptions` 那一列的遮蔽欄：回應內容加上階層樹的上限、範本、帶入的資料形狀、實體來源與項目對的退回名稱（規劃中），註明範本是平台寫的預設設定、載入時擋下舊鍵。角色、`task.create` 與 PRD 的格不變 |
+| `endpoint-authorization.mdx` | §決策紀錄 | 新增一列 | 2026-12-15，規劃，待實作後依程式校正                                                                                                                                                                           |
+
+`error-codes.mdx` 不改：沒有新的錯誤碼，這個端點會回的錯誤碼也沒變；本單新增的問題代碼（`too_deep`、`selection_mismatch` 等）是設定檢查的結果，本單不經任何端點回傳，不是 API 錯誤碼。`endpoint-authorization.mdx` 那一列沒有超出 PRD §權限矩陣，只用「03 新增任務」，兩個系統角色都是 `C`。
+
+## getTaskCreationOptions
+
+- **Method / Path**：`GET /api/v1/task-creation-options`
+- **模組（tag）**：`task`
+- **角色**：不變，照 #759 的契約：
+  - 授權依賴 `require_permission(task.create)`：只認 httpOnly cookie，角色取自資料庫；呼叫者系統角色的「建立新任務」那一格，與 PRD 上限取交集後是開的才放行。
+  - 平台成員與系統管理員（含 Seeder 管理員）都可以；不讀任務角色，因為這一頁在任務存在之前使用。
+  - 每次請求都重看權限，不快取。
+- **用途（本單新增的部分）**：範本按鈕、階層樹的上限、從資料集帶入時的形狀對應與要種出的欄位、整合模式的實體來源、項目對名稱卡的退回名稱。第二步仍不另發請求。
+
+### Request
+
+不變。
+
+| 位置   | 欄位              | 型別   | 必填 | 驗證                                                                                                                                                        |
+| :----- | :---------------- | :----- | :--- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| header | `Accept-Language` | string | 否   | 依 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 協商 `en` 或 `zh-TW`；缺少或空白時為 `en`；協商失敗回 `406` |
+| cookie | access token      | —      | 是   | httpOnly cookie；不收 `Authorization` header                                                                                                                |
+
+沒有 path、query 或 body。未宣告的 query 參數一律忽略（A2）。`GET` 不經 CSRF 驗證。
+
+### Response
+
+- 成功是 `200`，包一層 envelope。
+- 外層的 `message` 與 `Content-Language` 依 A8 固定為 `Success`、`en`；`data` 裡給人看的字隨請求語言（A8 第二層）。
+- 本單新增、隨語言改變的字：範本的 `name`、範本 `settings` 裡 `text` 種類欄位的值，以及 `itemNameFallbacks`。
+- 不隨語言改變：三個上限、範本的 `key`、範本 `settings` 的其餘值、`prefill`、`entitySource`。
+- 回應標頭不變：`Cache-Control: private, no-store`、`Vary: Accept-Language`。
+
+JSON 欄位用 camelCase（`ResponseModel`）；範本 `settings` 與整份設定裡的設定片段是**資料**，鍵沿用設定片段自己的 snake_case（`label_options`、`max_selections`、`source_output`），與 #760 的 `default` 相同。
+
+#### `LabelTreeField`（修改）
+
+| 欄位            | 型別    | nullable | 說明                                                                                    |
+| :-------------- | :------ | :------- | :-------------------------------------------------------------------------------------- |
+| （#760 的欄位） | —       | —        | 不變：`key`、`kind`（`label_tree`）、`label`、`required`、`hint`、`addLabel`、`default` |
+| `maxDepth`      | integer | 否       | **新增**。最多幾層，根算第 1 層；正整數，現值 8（§階層標籤 第 11 條）                   |
+| `maxNodes`      | integer | 否       | **新增**。整棵樹最多幾個節點；正整數，現值 500                                          |
+| `maxTextLength` | integer | 否       | **新增**。識別碼與顯示名稱各最多幾個字，以 Unicode code point 計；正整數，現值 100      |
+
+`default` 與每一份範本都已在服務啟動時通過這三個上限。
+
+#### `TaskOutputSettings`（修改）
+
+| 欄位            | 型別                     | nullable | 說明                                                                                                                                                              |
+| :-------------- | :----------------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| （#760 的欄位） | —                        | —        | 不變：`preview`、`rendersInput`、`rendersEvidence`、`showsPreviewTitle`、`previewOrder`、`fields`、`rejectedKeys`、`retiredKeys`                                  |
+| `templates`     | `TaskSettingsTemplate[]` | 否       | **新增**。這一種輸出類型的預設範本，依設定順序；**可以是空陣列**。空的時候前端以 `fields[].default` 組出的預設設定當作唯一的一份範本（待決 4 決定寫不寫範本內容） |
+| `prefill`       | `TaskPrefillDeclaration` | 是       | **新增**。從資料集帶入時這一種接受的資料形狀與要種出的欄位；`null` 代表這一種不從資料集帶入                                                                       |
+| `entitySource`  | `TaskEntitySource`       | 是       | **新增**。這一種的實體可以來自另一種輸出類型（整合模式）；`null` 代表沒有。現值只有關係識別有                                                                     |
+
+#### `TaskSettingsTemplate`（新增）
+
+| 欄位       | 型別   | nullable | 說明                                                                                                                                                                                                                                                                                                                  |
+| :--------- | :----- | :------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`      | string | 否       | 範本的穩定 key，只含小寫字母與底線；同一種輸出類型裡不重複                                                                                                                                                                                                                                                            |
+| `name`     | string | 否       | 請求語言的範本名稱。按鈕文字由前端組（ui-design §文案，待決 4）；一種只有一份範本時前端可以不顯示它                                                                                                                                                                                                                   |
+| `settings` | object | 否       | 這一種輸出類型的完整設定片段（包含共通的 `allow_bypass`），形狀與 `fields` 的宣告一致，`text` 種類的值已取請求語言那一份。服務啟動時已在每一種語言下通過 `validate_output_settings`。OpenAPI 是 `additionalProperties: true` 的物件；前端型別是 `Record<string, unknown>`，讀進來時照 `fields` 的宣告收窄，不用 `any` |
+
+點範本之後怎麼套用（直接套用或載入設定內容區、有未儲存改動時要不要確認）是待決 5，與回應形狀無關。
+
+#### `TaskPrefillDeclaration`（新增）
+
+| 欄位     | 型別             | nullable | 說明                                                                                                                                                               |
+| :------- | :--------------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shapes` | `PrefillShape[]` | 否       | 這一種接受的資料形狀，至少一個、不重複。多種輸出類型可以宣告同一種形狀（序列標註與實體辨識都是 `spans`）；多個相符時怎麼對應是前端 `planPrefill` 的規則（待決 11） |
+| `seeds`  | string           | 是       | 帶入時要由資料種出的設定欄位 key（`fields[].key` 之一）；`null` 代表只初始化預覽、不改設定                                                                         |
+
+`PrefillShape` 是封閉集合（OpenAPI `enum`）：`label`、`label_list`、`label_paths`、`spans`、`triples`、`number`、`number_map`、`text`。每一種形狀的資料長相與可以種的欄位種類見 `system-design.md` §帶入的種法；資料集裡的確切鍵名是技術待決第 6 列。前端對它做窮舉的 `switch`，後端多一個值而前端沒有對應時型別檢查就失敗。
+
+現值（實作時寫進 `output_settings.json`）：
+
+| 輸出類型                  | `shapes`                        | `seeds`          |
+| :------------------------ | :------------------------------ | :--------------- |
+| `sequence_tagging`        | `["spans"]`                     | `null`           |
+| `entity_recognition`      | `["spans"]`                     | `null`           |
+| `relation_identification` | `["triples"]`                   | `relation_types` |
+| `single_label`            | `["label"]`                     | `label_options`  |
+| `multi_label`             | `["label_list", "label_paths"]` | `label_options`  |
+| `single_dimension`        | `["number"]`                    | `null`           |
+| `multi_dimension`         | `["number_map"]`                | `dimensions`     |
+| `free_text`               | `["text"]`                      | `null`           |
+
+#### `TaskEntitySource`（新增）
+
+| 欄位            | 型別             | nullable | 說明                                                                                                                                                                                                       |
+| :-------------- | :--------------- | :------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`           | string           | 否       | 記錄寫在這一種設定片段的哪一個鍵；現值 `source_output`。不會和這一種的欄位、共通欄位、`rejectedKeys`、`retiredKeys` 撞名，也不出現在 `fields`（面板上沒有這個控制項，由第一步的選擇推得）                  |
+| `outputType`    | string           | 否       | 實體的來源輸出類型 key；現值 `entity_recognition`。兩種都選時進整合模式、片段寫入 `key: outputType`；來源沒選時片段沒有這個鍵（§整合預覽 第 4、5、7 條）                                                   |
+| `datasetShapes` | `PrefillShape[]` | 否       | 單獨使用、沒有來源輸出類型時，資料集裡哪些形狀的值可以當唯讀實體；可以是空陣列。只從用途是輸出的欄位取。現值待待決 3：選 a 是 `["triples"]`、選 b 是 `["triples", "spans"]`；選 c 不在這個形狀能表達的範圍 |
+
+#### `TaskInputTypeOption`（修改）
+
+| 欄位                | 型別     | nullable | 說明                                                                                                                                                                                                           |
+| :------------------ | :------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| （#759 的欄位）     | —        | —        | 不變：`key`、`name`、`inputFieldCount`                                                                                                                                                                         |
+| `itemNameFallbacks` | string[] | 是       | **新增**。請求語言的每一個輸入欄位的退回名稱，長度等於 `inputFieldCount`；`null` 代表這種輸入類型沒有項目對名稱卡。現值：`item_pair` 是「句子 A」「句子 B」，`single_item` 是 `null`（§項目對名稱 第 4、8 條） |
+
+項目對名稱卡的預設值是第一步兩個輸入欄位的原始欄位名稱，由前端從第一步取；取不到時才用 `itemNameFallbacks`（S136、S168）。
+
+#### 範例
+
+請求 `Accept-Language: zh-TW`。只列這次新增的部分；範本的內容與英文字是**示意**，以待決 4 與 ui-design §文案 的結果為準。
+
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "categories": [
+      {
+        "key": "classification",
+        "name": "分類",
+        "selection": "single",
+        "outputTypes": [
+          {
+            "key": "multi_label",
+            "name": "多標籤",
+            "settings": {
+              "preview": "tree_choice",
+              "rendersInput": false,
+              "rendersEvidence": false,
+              "showsPreviewTitle": true,
+              "previewOrder": 50,
+              "fields": [
+                {
+                  "key": "label_options",
+                  "kind": "label_tree",
+                  "label": "標籤選項",
+                  "required": true,
+                  "hint": null,
+                  "addLabel": "新增根標籤",
+                  "maxDepth": 8,
+                  "maxNodes": 500,
+                  "maxTextLength": 100,
+                  "default": [
+                    { "id": "emotion", "name": "emotion", "color": null, "children": [] },
+                    { "id": "surprise", "name": "surprise", "color": "#F59E0B", "children": [] }
+                  ]
+                }
+              ],
+              "rejectedKeys": [],
+              "retiredKeys": [],
+              "templates": [
+                {
+                  "key": "default",
+                  "name": "多標籤",
+                  "settings": {
+                    "label_options": [
+                      {
+                        "id": "emotion",
+                        "name": "emotion",
+                        "color": null,
+                        "children": [
+                          { "id": "joy", "name": "joy", "color": "#10B981", "children": [] }
+                        ]
+                      }
+                    ],
+                    "max_selections": 0,
+                    "allow_bypass": true
+                  }
+                }
+              ],
+              "prefill": { "shapes": ["label_list", "label_paths"], "seeds": "label_options" },
+              "entitySource": null
+            }
+          }
+        ]
+      },
+      {
+        "key": "sequence",
+        "name": "序列",
+        "selection": "multiple",
+        "outputTypes": [
+          {
+            "key": "relation_identification",
+            "name": "關係識別",
+            "settings": {
+              "preview": "relation_triples",
+              "templates": [],
+              "prefill": { "shapes": ["triples"], "seeds": "relation_types" },
+              "entitySource": {
+                "key": "source_output",
+                "outputType": "entity_recognition",
+                "datasetShapes": ["triples"]
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "inputTypes": [
+      { "key": "single_item", "name": "單一項目", "inputFieldCount": 1, "itemNameFallbacks": null },
+      {
+        "key": "item_pair",
+        "name": "項目對",
+        "inputFieldCount": 2,
+        "itemNameFallbacks": ["句子 A", "句子 B"]
+      }
+    ]
+  }
+}
+```
+
+（每個大分類只列一種輸出類型；`relation_identification` 的 `settings` 省略了 #760 的欄位；`fields` 的 `maxDepth` 等三個鍵只出現在 `label_tree` 欄位。）
+
+### 共用的檢查規則
+
+這組規則在本單**不經任何端點回傳**：第二步的檢查在前端完成，本單沒有送出設定的請求。下面是前後端共同的形狀，前後端以共用案例清單對齊（system-design 技術待決第 2 列）；#762 建立任務的錯誤回應要沿用它。
+
+#### `SettingsProblemCode` 新增的三個值
+
+#760 的 16 個值與意思不變。新的三個排在 `duplicate_id` 之後（同一個欄位內的排列順序）；`blank_item` 與 `too_long` 多適用 `label_tree`。
+
+| `code`                 | 觸發條件                                               | 路徑                                                    | 適用的 `kind` | 對到的驗收 |
+| :--------------------- | :----------------------------------------------------- | :------------------------------------------------------ | :------------ | :--------- |
+| `too_deep`             | 節點在第 `maxDepth + 1` 層；同一條分支只回最淺的那一個 | 那個節點，例 `["label_options", 0, "children", 0, ...]` | `label_tree`  | S112       |
+| `too_many_nodes`       | 節點總數超過 `maxNodes`；只回一次，走訪停止            | 欄位本身，例 `["label_options"]`                        | `label_tree`  | S112       |
+| `branch_color`         | 有子節點的節點帶顏色（不默默拿掉）                     | 那個節點的 `color`                                      | `label_tree`  | S160       |
+| `blank_item`（加適用） | 節點的識別碼或名稱去空白後是空的                       | 那個節點的 `id` 或 `name`                               | `label_tree`  | S160       |
+| `too_long`（加適用）   | 節點的識別碼或名稱超過 `maxTextLength`                 | 那個節點的 `id` 或 `name`                               | `label_tree`  | S112       |
+| `required`（不變）     | 必填的樹是空的（沒有根節點）                           | 欄位本身                                                | `label_tree`  | S160       |
+| `wrong_type`（不變）   | 節點的 `children` 不是清單（不當成葉節點）             | 那個節點的 `children`                                   | `label_tree`  | S112、S160 |
+
+宣告了 `entitySource` 的輸出類型，片段裡的 `entitySource.key` 不判 `unknown_key`；它的值不是 `entitySource.outputType` 時判 `not_an_option`。
+
+#### 整份設定與 `ConfigProblem`
+
+整份設定是設定內容區顯示與儲存的內容，也是 #762 建立任務時要送的設定（形狀是技術待決第 3 列的提案，鍵是資料、用 snake_case）：
+
+| 鍵           | 型別     | 必填                                              | 說明                                                                                      |
+| :----------- | :------- | :------------------------------------------------ | :---------------------------------------------------------------------------------------- |
+| `input_type` | string   | 是                                                | 第一步選的輸入類型 key                                                                    |
+| `item_names` | string[] | 輸入類型的 `itemNameFallbacks` 不是 `null` 時才有 | 長度等於 `inputFieldCount`；去空白後為空不是錯誤，顯示時退回預設                          |
+| `outputs`    | object[] | 是                                                | 每一項 `{ "type": 輸出類型 key, "config": 設定片段 }`；順序不檢查，以第一步的勾選順序為準 |
+
+一個問題（Python 是 `ConfigProblem(path, code, output_type)`；前端用 camelCase）：
+
+| 欄位         | 型別                                         | 說明                                                                                       |
+| :----------- | :------------------------------------------- | :----------------------------------------------------------------------------------------- |
+| `path`       | (string \| integer)[]                        | 從整份設定的根開始，例 `["outputs", 1, "config", "label_options", 0, "children", 2, "id"]` |
+| `code`       | `ConfigProblemCode` 或 `SettingsProblemCode` | 下表之一，或片段問題原本的代碼                                                             |
+| `outputType` | string \| null                               | 問題在某一種輸出類型的片段裡時是它的 key，否則是 `null`                                    |
+
+| `ConfigProblemCode`   | 觸發條件                                                                                         | 路徑                                    | 對到的驗收    |
+| :-------------------- | :----------------------------------------------------------------------------------------------- | :-------------------------------------- | :------------ |
+| `wrong_type`          | 根不是物件；`outputs` 不是清單；某一項不是物件；`config` 不是物件                                | 那一層                                  | S75           |
+| `required`            | 缺 `input_type` 或 `outputs`；某一項缺 `type` 或 `config`                                        | 那個鍵                                  | S75           |
+| `unknown_key`         | 根或某一項帶了以外的鍵                                                                           | 那個鍵                                  | S75           |
+| `unknown_output_type` | `type` 不在輸出類型名單                                                                          | `["outputs", i, "type"]`                | S75           |
+| `duplicate_output`    | 同一種輸出類型出現兩次                                                                           | 第二次的 `["outputs", i, "type"]`       | S75           |
+| `selection_mismatch`  | `input_type` 或輸出類型的集合與第一步不同（處理方式是技術待決第 3 列）                           | `["input_type"]` 或 `["outputs"]`       | S75           |
+| `item_names_invalid`  | 有退回名稱的輸入類型：`item_names` 不是恰好那幾個字串；沒有退回名稱的輸入類型卻帶了 `item_names` | `["item_names"]` 或 `["item_names", i]` | S161          |
+| `source_mismatch`     | 宣告了 `entitySource` 的那一種：來源也在 `outputs` 裡卻沒有記錄，或記錄了但來源不在 `outputs` 裡 | `["outputs", i, "config", key]`         | S97、S98      |
+| （片段的代碼）        | 每一項的 `config` 經 `validate_output_settings`，路徑接在 `["outputs", i, "config"]` 之後        | —                                       | S112、S160 等 |
+
+排序：根層、`item_names`、`outputs` 的每一項依序；同一項先 `type` 的問題、再 `source_mismatch`、再片段的問題（片段內照 #760 的排序）。語法錯誤不是 `ConfigProblem`，由前端的解析器回行與字（待決 7）。訊息字面由前端依 `code` 組出，後端不回訊息文字。
+
+### 欄位遮蔽
+
+| 欄位 | 誰看不到 | 遮蔽後的值 |
+| :--- | :------- | :--------- |
+| 無   | —        | —          |
+
+回應只有平台設定與常數，新增的上限、範本、帶入形狀、實體來源與退回名稱也一樣；沒有任何使用者、任務、資料集或權限矩陣的內容，也不隨呼叫者改變。
+
+**測試集答案隔離**：無風險。
+
+- 這個端點不讀資料集、標準答案或任何受保護紀錄。
+- 範本是平台寫的預設設定，不含答案；服務啟動時以 `validate_output_settings` 檢查每一份範本，帶著 `retiredKeys`（例如「顯示參考答案給標記者」）的範本讓服務起不來。
+- `prefill` 與 `entitySource` 只宣告形狀與鍵名，不含任何資料值；它們也只讓前端讀**用途是輸出**的欄位（見下一節）。
+- 標記員呼叫得到這個端點也只拿到同一份設定（Hard Rule 6；ADR-006 D4）。
+
+### 錯誤
+
+不變。錯誤外層的 `message` 依 A8 隨 `Accept-Language`；訊息不含權限鍵、角色、內部識別碼或堆疊。
+
+| HTTP | code                 | 觸發條件                                                         |
+| :--- | :------------------- | :--------------------------------------------------------------- |
+| 401  | `AUTH_REQUIRED`      | 沒有 access cookie、token 驗不過或過期，或帳號已停用或刪除       |
+| 403  | `PERMISSION_DENIED`  | 呼叫者系統角色的「建立新任務」那一格關閉、缺列，或矩陣版本列缺漏 |
+| 405  | `METHOD_NOT_ALLOWED` | 用 `GET` 以外的 method                                           |
+| 406  | `NOT_ACCEPTABLE`     | `Accept-Language` 協商失敗                                       |
+| 500  | `INTERNAL_ERROR`     | 讀權限矩陣失敗或其他未預期的錯誤                                 |
+
+沒有 `400`、`404`、`409`、`422`。`output_settings.json` 或 `creation_options.json` 的新宣告不合規則時（範本過不了檢查、形狀不在集合、`itemNames` 個數不對），服務在啟動時就以 `OutputSettingsError` 或 `TaskCreationOptionsError` 失敗，不會在請求時回錯誤。
+
+## 帶入的資料不經 API：Worker 的訊息契約
+
+瀏覽器內的契約，不是 HTTP，但前端的 Worker 與頁面要照它對齊；它取代 ui-design §資料來源「預覽與帶入的資料」那一列的「做法待 `system-design.md` 定」。訊息照 #759 的做法帶 request id，頁面逐欄驗證 Worker 回的訊息（`worker-messages.ts`、`message-guards.ts`），不合就當成讀不出來。
+
+**請求**（每個檔案一個工作，依上傳順序排進既有的佇列）：
+
+| 欄位            | 型別                                               | 說明                                                              |
+| :-------------- | :------------------------------------------------- | :---------------------------------------------------------------- |
+| `kind`          | `"prefill"`                                        | 工作種類                                                          |
+| `sourcePath`    | `SourcePath`                                       | 目前的資料列來源                                                  |
+| `outputColumns` | string[]                                           | 用途是輸出的欄位名稱；**只有這些欄位的值會被讀進彙總**            |
+| `inputColumns`  | string[]                                           | 用途是輸入的欄位名稱；Worker 只回它們的字串長度，不回內容         |
+| `limits`        | `{ maxDepth, maxNodes, maxTextLength, errorsMax }` | 取自 `LabelTreeField` 與前端常數 `PREFILL_ERRORS_MAX`（提案 100） |
+
+**回應** `PrefillFileSummary`（全部有上限，照 `summary-budget.ts` 的預算檢查，超出就判為資料錯誤）：
+
+| 欄位          | 型別                               | 說明                                                                                                          |
+| :------------ | :--------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| `recordCount` | integer                            | 這個檔案在資料列來源下的筆數，給跨檔連續編號                                                                  |
+| `columns`     | `[string, PrefillColumnSummary][]` | 每一個輸出欄位一份                                                                                            |
+| `firstRecord` | `PrefillFirstRecord \| null`       | 只有第一個檔案有：第一筆每個輸出欄位的完整預標記，以完整原文長度檢查過，分成 `accepted` 與 `rejected`（S162） |
+
+`PrefillColumnSummary`：`shape`（`PrefillShape`、`"mixed"` 或 `"unknown"`）；依形狀的彙總（不重複值、合併的樹、每個鍵的最小值最大值與有沒有小數、不重複的語意類型，各依出現順序）；`selectionCounts`（integer[]，第 c 個是「選了至少 c 個的第一列」，長度不超過 `maxNodes`，給 S157 不重讀就能指出列）；`errors`（`{ row, code }[]`，`row` 從 1 起算，最多 `errorsMax` 筆）與 `errorCount`。
+
+頁面以 `mergePrefillSummaries` 依檔案順序合併（列號加上前面檔案的 `recordCount`），再以 `planPrefill` 依 `TaskPrefillDeclaration` 對到輸出類型並種出設定，最後經 `validateTaskConfig`。結果只在新增任務的記憶體 store。
+
+## 預期的 openapi.json 與前端型別異動
+
+由實作那一組重新匯出與產生，不手寫。
+
+- `backend/openapi.json` 與 `docs/diagrams/architecture/api.openapi.json`：
+  - `/api/v1/task-creation-options` 的路徑、method、`operationId`、`tags`、回應碼都不變。
+  - `LabelTreeField` 多三個必有的 integer：`maxDepth`、`maxNodes`、`maxTextLength`。
+  - `TaskOutputSettings` 多三個必有的欄位：`templates`（`TaskSettingsTemplate` 的陣列）、`prefill`（`TaskPrefillDeclaration` 或 `null`）、`entitySource`（`TaskEntitySource` 或 `null`）。
+  - `TaskInputTypeOption` 多 `itemNameFallbacks`（string 陣列或 `null`），必有。
+  - 新元件：`TaskSettingsTemplate`（`settings` 是 `additionalProperties: true` 的物件）、`TaskPrefillDeclaration`、`TaskEntitySource`；`PrefillShape` 是 `enum`，八個值。
+  - 其餘元件不變。`SettingsProblem` 與 `ConfigProblem` 本單不出現在 OpenAPI，因為沒有端點回它們；#762 的錯誤回應用到時才加。
+- `frontend/src/api/generated/`：`pnpm --filter frontend api:generate` 後多上面的欄位與型別。
+  - 前端只經這份產生的 client 呼叫（A6）。
+  - `TaskSettingsTemplate.settings` 產生的型別是 `{ [key: string]: unknown }`，不得以 `any` 接。
+  - 對 `PrefillShape` 做窮舉的 `switch`。
+  - `ConfigProblemCode` 與新的 `SettingsProblemCode` 值由前端的檢查模組自己定義，前後端一致靠共用案例清單，不是靠產生的型別。
+
+## 與 ui-design 的對齊
+
+`ui-design.md` §資料來源 有三列「待對齊」，答案如下；快取鍵與重讀時機照 ui-design 寫的，和建立選項相同。
+
+| ui-design 預期的資料                                                 | 本契約                                                                                                                                                                                                                         |
+| :------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 範本按鈕的範本內容與按鈕文字，放在 `settings` 宣告裡、以輸出類型為鍵 | 一致：`settings.templates[]`（`key`、`name`、`settings`）。空陣列時以預設設定當唯一一份範本。按鈕文字仍由 ui-design §文案 組（例「套用預設範本：{輸出類型名稱}」），`name` 只在同一種有多份範本時才需要顯示；內容與文字待 SA-4 |
+| 帶入用的形狀判斷由 `settings` 宣告提供                               | 一致：`settings.prefill`（`shapes`、`seeds`）。形狀**辨識**（一欄資料是哪一種形狀）在 Worker，形狀**對應**（對到哪一種輸出類型）依宣告；多個相符時的規則待 SA-11                                                               |
+| 預覽與帶入的資料（第一筆、所有紀錄的輸出欄位、完整原文）             | 不經 API。**與 ui-design 的預期不同**：資料不是第一步讀檔時就產生，而是進第二步時另排一種 Worker 工作 `prefill` 從 `File` 重讀（理由見 `system-design.md` §從資料集帶入的資料從哪裡來）；訊息契約見上一節                      |
+
+第三列的差異會影響畫面：ui-design §畫面狀態「loading」寫「帶入用的資料在第一步讀資料集時就已產生」，並留了「若帶入另跑非同步計算，進第二步時的等待畫面待對齊」。帶入確實是非同步的，所以第二步要有「帶入讀取中」的狀態（system-design 技術待決第 10 列提案：讀取中下一步不能點），以及帶入被取消、失敗時的呈現。這是 ui-design 要補的一處，交給 ui-ux 回修；不需要維護者決定。
+
+另有兩點和 ui-design 的寫法一致、在此確認：
+
+- 實體來源的記錄（S97、S98）由 `entitySource` 宣告推得，面板上沒有控制項，與 ui-design §整合預覽 相同。
+- 項目對名稱卡是否出現依 `itemNameFallbacks` 是不是 `null`，不依輸入類型的 key；退回名稱的字由後端依語言給，ui-design §文案 的「句子 A／句子 B」與英文寫進 `creation_options.json`。
+
+## 依賴的待決問題
+
+全部維持待決；下表只寫答案會改到本契約的哪裡。沒有列的題目（SA-1、2、5–10、12、13，技術待決第 1、2、4、7、10–14 列，U1–U5）不影響回應形狀。
+
+| 待決                                                     | 會改到本契約的哪裡                                                                                                                                 |
+| :------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SA-3（單獨使用時實體的來源）                             | `entitySource.datasetShapes` 的現值；選 c（非輸出欄位）時本契約的形狀表達不了，而且 Worker 請求要多一種欄位，與 Hard Rule 6 的界線衝突，要回到規劃 |
+| SA-4（範本的內容與數量）                                 | `templates` 的內容；保留「實體辨識＋關係識別」組合範本時，要在回應多一個跨輸出類型的範本宣告（新元件），屬純新增                                   |
+| SA-11（形狀相同時怎麼對應）                              | 不改回應；只改前端 `planPrefill`                                                                                                                   |
+| 技術待決第 3 列（整份設定的形狀與 `selection_mismatch`） | 「整份設定與 `ConfigProblem`」一節的形狀與代碼                                                                                                     |
+| 技術待決第 5 列（上傳設定檔的上限）                      | 不改回應；若要前後端共用同一個值，`TaskCreationLimits` 可多一個常數（純新增）                                                                      |
+| 技術待決第 6 列（資料集裡的鍵名）                        | 不改回應；改 Worker 的形狀辨識                                                                                                                     |
+| 技術待決第 8、9 列（項目對名稱字數、不重複值上限）       | 若定了上限而且要前後端共用，`TaskInputTypeOption` 或 `TaskPrefillDeclaration` 會多一個參數（純新增），`item_names_invalid` 的條件跟著改            |
