@@ -55,7 +55,7 @@
    - `selectionCounts`：每一列選了幾個節點時，「選了至少 c 個的第一列」的陣列（長度不超過 `maxNodes`），讓 S157 在建立者改「最多可選數量」之後**不必重讀檔案**就能指出是哪一列；
    - `errors`：資料錯誤，每一筆是 `{ row, column, code }`，`row` 是這個檔案在資料列來源下的第幾筆（從 1 起算，合併後跨檔連續，Q7），路徑段不是字串（含數字）判資料錯誤，每個檔案最多留前 `PREFILL_ERRORS_MAX` 筆，另回總數；
    - `firstRecord`：只對預覽用的那一筆，也就是 #760 D4 的「第一筆」——檔案清單裡第一個取得出紀錄的檔案、在目前資料列來源下的第一筆——回每一個輸出欄位的**完整預標記**（span 與三元組的位置、標籤、文字；作答框的文字依 `max_length` 截斷），不在 Worker 裡檢查位置。
-   - 位置檢查在主執行緒以純函式 `checkPrefillPositions(firstRecord, firstRecordView)` 做：原文長度取 #760 `FirstRecordView` 裡**第一個輸入欄位**那一格的 `length`（`text` 格；項目對時也只看第一個輸入欄位，維護者 2026-12-15 裁定，規格缺口記在 #1079）；超出的 span 或三元組放進 `rejected`，其餘照常。那一格是對話串（`raw` 帶 `turns`）或 `omitted` 時**不做位置檢查**、全部照常載入。位置檢查只做這一筆，其餘紀錄不檢查位置（S162、Q12）。
+   - 位置檢查在主執行緒以純函式 `checkPrefillPositions(firstRecord, firstRecordView)` 做：原文長度 L 取 #760 `FirstRecordView` 裡**第一個輸入欄位**那一格（項目對時也只看第一個輸入欄位，維護者 2026-12-15 裁定，規格缺口記在 #1079），依那一格的種類（照 design D7）：`text` → L 是它的 `length`；`empty` → L 是 0；`raw`（不論有沒有 `turns`，含對話串與未確認的物件）、`omitted`，或整個 `firstRecord` 檢視是 `null` → 沒有 L，**只略過 `end > L` 這一條**。不論哪一種，`start`、`end` 不是整數、`start < 0` 或 `start >= end` 都一律拒絕。被拒的 span 或三元組放進 `rejected`，其餘照常。位置檢查只做這一筆，其餘紀錄不檢查位置（S162、Q12）。
 4. **合併**：主執行緒以純函式 `mergePrefillSummaries(files)` 依檔案順序合併：列號加上前面檔案在同一個資料列來源下的筆數（彙總裡已有），所以跨檔連續編號；樹、不重複值與語意類型依檔案順序接續出現順序。合併的結果與一次讀完所有紀錄相同。
 5. **對應與種出**：純函式 `planPrefill(columns, chosen)` 依每一種已選輸出類型宣告的 `prefill.shapes` 把欄位對到類型：一欄只在形狀**恰好對到一種**已選類型時帶入；對不上或對到多種就不帶入那一欄，也不顯示錯誤；兩欄對到同一種類型時兩欄都不帶入（Q11）。再依「形狀 × 欄位種類」把彙總種進 `prefill.seeds` 指的那個欄位，最後**以 `validate_task_config` 檢查種出來的整份設定**；有任何問題就整份不套用、保留原來的設定。資料錯誤（S157–S159）併進第二步的問題清單，排在設定問題之後，「下一步」因此不能點、原因顯示在設定面板最下方（Q1）；文字是「第 {列} 列「{欄名}」：{原因}」（Q7）。讀不出檔案或被取消不算資料錯誤，不擋前進（Q25）（§階層標籤 第 12 條、S112、S158、S159）。
 6. **生命週期**：彙總與帶入結果放在新增任務的記憶體 store，和第一步的彙總一樣不寫 `sessionStorage`、`localStorage` 或 IndexedDB，`clearTaskNewDraft()` 時一併清除並終止還在跑的 Worker；換資料集、換資料列來源或改欄位用途時取消還在跑的帶入工作（沿用 `cancelJob`），舊的結果不會晚到。
@@ -493,17 +493,21 @@ sequenceDiagram
   Worker-->>Store: firstRecord（預覽那一筆的完整預標記，未檢查位置）
   Store->>Check: firstRecord、#760 的 FirstRecordView
   Check->>Check: 取第一個輸入欄位那一格（項目對也只看第一個）
-  alt 那一格是 text
+  alt text
     Check->>Check: L = 那一格的 length（完整長度，不是畫面上的 500 字或項目對的 300 字）
-    loop 每一個 span 或三元組的每一端
-      alt 0 ≤ start < end ≤ L
-        Check->>Check: 放進 accepted
-      else 超出原文
-        Check->>Check: 放進 rejected（位置、欄）
-      end
+  else empty
+    Check->>Check: L = 0
+  else raw（含對話串與未確認的物件）、omitted，或整個檢視是 null
+    Check->>Check: 沒有 L，略過 end > L
+  end
+  loop 每一個 span 或三元組的每一端
+    alt start、end 不是整數，或 start < 0，或 start >= end
+      Check->>Check: 放進 rejected（一律，不看格子種類）
+    else 有 L 而且 end > L
+      Check->>Check: 放進 rejected（位置、欄）
+    else
+      Check->>Check: 放進 accepted
     end
-  else 對話串（raw 帶 turns）或 omitted
-    Check->>Check: 不檢查位置，全部放進 accepted
   end
   Check-->>Store: accepted、rejected
   Store->>Preview: accepted 落位；rejected 列在預覽的錯誤清單
