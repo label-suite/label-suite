@@ -1807,6 +1807,105 @@
     ]
   },
   {
+    "name": "entity source: the source key holding the source output type has no problem",
+    "outputType": "relation_identification",
+    "declaration": {
+      "fields": [
+        {
+          "key": "relation_types",
+          "kind": "tag_list",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": [],
+      "entitySource": {
+        "key": "source_output",
+        "outputType": "entity_recognition"
+      }
+    },
+    "settings": {
+      "relation_types": ["causes"],
+      "allow_bypass": true,
+      "source_output": "entity_recognition"
+    },
+    "expected": []
+  },
+  {
+    "name": "entity source: a source key holding another value is not_an_option",
+    "outputType": "relation_identification",
+    "declaration": {
+      "fields": [
+        {
+          "key": "relation_types",
+          "kind": "tag_list",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": [],
+      "entitySource": {
+        "key": "source_output",
+        "outputType": "entity_recognition"
+      }
+    },
+    "settings": {
+      "relation_types": [],
+      "source_output": "sequence_tagging",
+      "legacy": 1
+    },
+    "expected": [
+      {
+        "path": ["source_output"],
+        "code": "not_an_option"
+      },
+      {
+        "path": ["legacy"],
+        "code": "unknown_key"
+      }
+    ]
+  },
+  {
+    "name": "entity source: without an entity source the key is unknown_key",
+    "outputType": "relation_identification",
+    "declaration": {
+      "fields": [
+        {
+          "key": "relation_types",
+          "kind": "tag_list",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "relation_types": [],
+      "source_output": "entity_recognition"
+    },
+    "expected": [
+      {
+        "path": ["source_output"],
+        "code": "unknown_key"
+      }
+    ]
+  },
+  {
     "name": "choice: a declared option has no problem",
     "outputType": "sequence_tagging",
     "declaration": {

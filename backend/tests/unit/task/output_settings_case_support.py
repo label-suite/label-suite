@@ -14,6 +14,7 @@ from typing import Any
 
 from app.core.i18n import SUPPORTED_LOCALES
 from app.modules.task.output_settings import FieldEntry, OutputSettingsEntry, RejectedKeyEntry
+from app.modules.task.output_settings_parts import EntitySourceEntry
 
 CASES_FILE_NAME = "output_settings_cases.json"
 """The shared case list, next to this file."""
@@ -39,6 +40,12 @@ def _field(raw: Mapping[str, Any]) -> FieldEntry:
     )
 
 
+def _entity_source(raw: Mapping[str, Any] | None) -> EntitySourceEntry | None:
+    if raw is None:
+        return None
+    return EntitySourceEntry(key=raw["key"], output_type=raw["outputType"])
+
+
 def entry_from_case(
     output_type: str, declaration: Mapping[str, Any]
 ) -> tuple[OutputSettingsEntry, tuple[FieldEntry, ...]]:
@@ -46,7 +53,7 @@ def entry_from_case(
 
     The last field (``allow_bypass``) becomes the shared field; the others are the output
     type's own fields. Names are the key in every language; the preview kind and flags are
-    fixed values.
+    fixed values. An ``entitySource`` (``key`` and ``outputType``) is carried over.
     """
     fields = tuple(_field(raw) for raw in declaration["fields"])
     entry = OutputSettingsEntry(
@@ -61,5 +68,6 @@ def entry_from_case(
             RejectedKeyEntry(key=key, messages=_names(key)) for key in declaration["rejectedKeys"]
         ),
         retired_keys=tuple(declaration["retiredKeys"]),
+        entity_source=_entity_source(declaration.get("entitySource")),
     )
     return entry, fields[-1:]

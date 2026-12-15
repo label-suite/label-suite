@@ -1,0 +1,227 @@
+"""The step-two declarations of an output type (task-new-preview-advanced system-design).
+
+Besides its fields, an output type in ``output_settings.json`` may declare a ``template``
+(one settings fragment whose ``text`` values hold every language), a ``prefill`` (the
+dataset shapes it takes and the field those shapes seed) and an ``entitySource`` (the
+output type its entities can come from, and the fragment key recording it). The readers
+here only collect problems as text, as ``output_settings._Reader`` does, so every problem
+of the whole file is raised together and the service does not start.
+"""
+
+import copy
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any, get_args
+
+from app.core.i18n import SUPPORTED_LOCALES
+from app.modules.task.output_settings_rules import (
+    FieldEntry,
+    OutputSettingsEntry,
+    is_key,
+    validate_output_settings,
+)
+from app.modules.task.schemas import PrefillShape
+
+__all__ = [
+    "EntitySourceEntry",
+    "PrefillEntry",
+    "TemplateEntry",
+    "check_entity_sources",
+    "check_template",
+    "read_entity_source",
+    "read_prefill",
+    "read_template",
+]
+
+_SHAPES: tuple[str, ...] = get_args(PrefillShape)
+_SEEDABLE: Mapping[str, str] = {
+    "label": "label_list",
+    "label_list": "label_tree",
+    "label_paths": "label_tree",
+    "triples": "tag_list",
+    "number_map": "dimension_list",
+}
+"""The field kind each shape can seed; a shape not listed seeds nothing."""
+
+
+@dataclass(frozen=True)
+class TemplateEntry:
+    """An output type's default template; immutable.
+
+    Attributes:
+        settings: The fragment as declared; a ``text`` field's value holds one text per
+            supported language.
+        text_keys: The fragment keys of the output type's ``text`` fields.
+    """
+
+    settings: Mapping[str, Any]
+    text_keys: tuple[str, ...]
+
+    def settings_for(self, locale: str) -> dict[str, Any]:
+        """Return a fresh copy of the fragment with every ``text`` value in ``locale``.
+
+        A ``text`` value that does not hold one text per language is kept as declared.
+        """
+        settings = copy.deepcopy(dict(self.settings))
+        for key in self.text_keys:
+            value = settings.get(key)
+            if isinstance(value, Mapping) and locale in value:
+                settings[key] = value[locale]
+        return settings
+
+
+@dataclass(frozen=True)
+class PrefillEntry:
+    """What an output type takes from a dataset.
+
+    Attributes:
+        shapes: The dataset shapes it takes, at least one, none repeated.
+        seeds: The own field key the shapes seed, or ``None`` when they seed no setting.
+    """
+
+    shapes: tuple[PrefillShape, ...]
+    seeds: str | None
+
+
+@dataclass(frozen=True)
+class EntitySourceEntry:
+    """Where an output type's entities can come from.
+
+    Attributes:
+        key: The fragment key recording the source; never a field, rejected or retired key.
+        output_type: The source output type's key; never the output type itself.
+    """
+
+    key: str
+    output_type: str
+
+
+def _keys(where: str, raw: Mapping[str, Any], allowed: set[str], problems: list[str]) -> None:
+    problems.extend(f"{where} {name} is not allowed" for name in sorted(set(raw) - allowed))
+
+
+def read_template(
+    where: str, raw: object, fields: Iterable[FieldEntry], problems: list[str]
+) -> TemplateEntry | None:
+    """Read a ``template``; ``None`` when it is absent or not an object (a problem)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, Mapping):
+        problems.append(f"{where} template is not an object")
+        return None
+    texts = tuple(field.key for field in fields if field.kind == "text")
+    for key in texts:
+        value = raw.get(key)
+        if key in raw and not (
+            isinstance(value, Mapping)
+            and all(isinstance(value.get(locale), str) for locale in SUPPORTED_LOCALES)
+        ):
+            problems.append(f"{where} template {key} is not text in every language")
+    return TemplateEntry(settings=copy.deepcopy(dict(raw)), text_keys=texts)
+
+
+def _shapes(where: str, raw: object, problems: list[str]) -> tuple[PrefillShape, ...]:
+    if not isinstance(raw, list) or not raw:
+        problems.append(f"{where} prefill shapes is not a non-empty list")
+        return ()
+    shapes: list[PrefillShape] = []
+    for value in raw:
+        if value not in _SHAPES:
+            problems.append(f"{where} prefill shape {value!r} is not in the closed set")
+        elif value in shapes:
+            problems.append(f"{where} prefill shape {value!r} repeats")
+        else:
+            shapes.append(value)
+    return tuple(shapes)
+
+
+def read_prefill(
+    where: str, raw: object, fields: Iterable[FieldEntry], problems: list[str]
+) -> PrefillEntry | None:
+    """Read a ``prefill``; ``None`` when it is absent or not an object (a problem).
+
+    ``seeds`` must be ``None`` or one of the output type's own field keys, and every
+    declared shape must be able to seed that field's kind.
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, Mapping):
+        problems.append(f"{where} prefill is not an object")
+        return None
+    _keys(f"{where} prefill", raw, {"shapes", "seeds"}, problems)
+    shapes = _shapes(where, raw.get("shapes"), problems)
+    seeds = raw.get("seeds")
+    if seeds is None:
+        return PrefillEntry(shapes=shapes, seeds=None)
+    kinds = {field.key: field.kind for field in fields}
+    if not isinstance(seeds, str) or seeds not in kinds:
+        problems.append(f"{where} prefill seeds {seeds!r} is not one of its own field keys")
+        return PrefillEntry(shapes=shapes, seeds=None)
+    for shape in shapes:
+        if _SEEDABLE.get(shape) != kinds[seeds]:
+            problems.append(f"{where} prefill shape {shape!r} cannot seed {kinds[seeds]} {seeds!r}")
+    return PrefillEntry(shapes=shapes, seeds=seeds)
+
+
+def read_entity_source(where: str, raw: object, problems: list[str]) -> EntitySourceEntry | None:
+    """Read an ``entitySource``; ``None`` when it is absent or not an object (a problem)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, Mapping):
+        problems.append(f"{where} entitySource is not an object")
+        return None
+    _keys(f"{where} entitySource", raw, {"key", "outputType"}, problems)
+    key, output_type = raw.get("key"), raw.get("outputType")
+    if not is_key(key):
+        problems.append(f"{where} entitySource key {key!r} is not lower-case letters and '_'")
+    if not isinstance(output_type, str):
+        problems.append(f"{where} entitySource outputType is not a string")
+    return EntitySourceEntry(key=str(key), output_type=str(output_type))
+
+
+def check_entity_sources(
+    entries: Mapping[str, OutputSettingsEntry],
+    common: tuple[FieldEntry, ...],
+    known: set[str],
+    problems: list[str],
+) -> None:
+    """Check every entity source against the other declarations.
+
+    The source must be another output type of the catalog that takes ``spans``; the
+    declaring type must take ``triples`` (its own entities come from them when it is used
+    alone); the recording key must not be any key its fragment already has a use for.
+    """
+    shared = {key for field in common for key in field.settings_keys()}
+    for entry in entries.values():
+        source = entry.entity_source
+        if source is None:
+            continue
+        where = f"output type {entry.key!r} entitySource"
+        if source.output_type == entry.key:
+            problems.append(f"{where} outputType {source.output_type!r} is itself")
+        elif source.output_type not in known:
+            problems.append(f"{where} outputType {source.output_type!r} is not in the catalog")
+        else:
+            other = entries.get(source.output_type)
+            if other is not None and (other.prefill is None or "spans" not in other.prefill.shapes):
+                problems.append(f"{where} source {other.key!r} does not declare the spans shape")
+        if entry.prefill is None or "triples" not in entry.prefill.shapes:
+            problems.append(f"{where} needs its prefill, which does not declare the triples shape")
+        own = {key for field in entry.fields for key in field.settings_keys()}
+        taken = own | shared | {item.key for item in entry.rejected_keys} | set(entry.retired_keys)
+        if source.key in taken:
+            problems.append(f"{where} key {source.key!r} is a field, rejected or retired key")
+
+
+def check_template(
+    entry: OutputSettingsEntry, common: tuple[FieldEntry, ...], problems: list[str]
+) -> None:
+    """Check an output type's template in every supported language."""
+    if entry.template is None:
+        return
+    for locale in SUPPORTED_LOCALES:
+        settings = entry.template.settings_for(locale)
+        for problem in validate_output_settings(entry, common, settings):
+            problems.append(
+                f"{entry.key} template ({locale}) has {problem.code} at {list(problem.path)}"
+            )

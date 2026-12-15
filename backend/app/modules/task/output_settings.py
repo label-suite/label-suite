@@ -17,6 +17,13 @@ from pathlib import Path
 from typing import Any, get_args
 
 from app.core.i18n import SUPPORTED_LOCALES
+from app.modules.task.output_settings_parts import (
+    check_entity_sources,
+    check_template,
+    read_entity_source,
+    read_prefill,
+    read_template,
+)
 from app.modules.task.output_settings_rules import (
     DIMENSION_PARTS,
     FieldEntry,
@@ -56,7 +63,7 @@ _PREVIEWS: tuple[str, ...] = get_args(PreviewKind)
 _FIELD_ATTRIBUTES = frozenset({"key", "kind", "required", "label", "hint", "default"})
 _PARAMETERS: Mapping[str, tuple[str, ...]] = {
     "label_list": ("addLabel",),
-    "label_tree": ("addLabel",),
+    "label_tree": ("addLabel", "maxDepth", "maxNodes", "maxTextLength"),
     "tag_list": ("placeholder",),
     "choice": ("options",),
     "boolean": (),
@@ -67,6 +74,12 @@ _PARAMETERS: Mapping[str, tuple[str, ...]] = {
 }
 _TEXTS = {"addLabel": False, "placeholder": True}
 """The localized parameters, each with whether it may be null."""
+_TREE_LIMITS = {
+    "maxDepth": "max_depth",
+    "maxNodes": "max_nodes",
+    "maxTextLength": "max_text_length",
+}
+"""A ``label_tree``'s limits and the ``FieldEntry`` attribute each one becomes."""
 
 
 def _dimension_keys(value: object) -> bool:
@@ -82,6 +95,9 @@ _CHECKS: Mapping[str, tuple[Any, str]] = {
     "integer": (lambda v: isinstance(v, bool), "is not a boolean"),
     "maxLength": (lambda v: v is None or is_positive(v), "is not a positive integer or null"),
     "minItems": (is_positive, "is not a positive integer"),
+    "maxDepth": (is_positive, "is not a positive integer"),
+    "maxNodes": (is_positive, "is not a positive integer"),
+    "maxTextLength": (is_positive, "is not a positive integer"),
     "dimensionKeys": (_dimension_keys, "is not the keys of name, min, max and step"),
 }
 """The non-localized check parameters: a predicate on the value and what is wrong."""
@@ -213,6 +229,7 @@ class _Reader:
         if params is None or len(self.problems) > before:
             return None
         options = params.pop("options", {})
+        limits = {a: params.pop(n) for n, a in _TREE_LIMITS.items() if n in params}
         return FieldEntry(
             key=key,
             kind=kind,
@@ -223,6 +240,7 @@ class _Reader:
             constraints=params,
             options=options,
             default=default,
+            **limits,
         )
 
     def fields(self, where: str, raw: list[Any]) -> tuple[FieldEntry, ...] | None:
@@ -237,7 +255,9 @@ class _Reader:
             messages=self.texts(where, item.get("message"), "message"),
         )
 
-    def entry(self, where: str, raw: object) -> OutputSettingsEntry | None:
+    def entry(
+        self, where: str, raw: object, common: tuple[FieldEntry, ...]
+    ) -> OutputSettingsEntry | None:
         if not isinstance(raw, Mapping):
             self.problems.append(f"{where} is not an object")
             return None
@@ -270,6 +290,7 @@ class _Reader:
         )
         if fields is None or preview not in _PREVIEWS or not isinstance(order, int):
             return None
+        template = read_template(where, raw.get("template"), (*fields, *common), self.problems)
         return OutputSettingsEntry(
             key=key,
             preview=preview,
@@ -280,6 +301,9 @@ class _Reader:
             fields=fields,
             rejected_keys=rejected,
             retired_keys=retired,
+            template=template,
+            prefill=read_prefill(where, raw.get("prefill"), fields, self.problems),
+            entity_source=read_entity_source(where, raw.get("entitySource"), self.problems),
         )
 
     def collisions(self, entry: OutputSettingsEntry, common: tuple[FieldEntry, ...]) -> None:
@@ -362,9 +386,10 @@ class OutputSettingsCatalog:
                 declared twice or is not in the catalog; a kind or preview is outside its
                 closed set; a field carries a parameter of another kind or a parameter
                 of the wrong type; a field key repeats or is a shared, rejected or retired
-                key; a text misses a supported language; two preview orders tie; or a
-                default fails ``validate_output_settings`` in some language. The message
-                names every problem found.
+                key; a text misses a supported language; two preview orders tie; a
+                default or template fails ``validate_output_settings`` in some language;
+                or a ``prefill`` or ``entitySource`` breaks a rule of
+                ``output_settings_parts``. The message names every problem found.
         """
         if not isinstance(data, Mapping):
             raise OutputSettingsError("the output settings are not an object")
@@ -373,17 +398,22 @@ class OutputSettingsCatalog:
             "commonFields", reader.items("commonFields", data.get("commonFields"))
         )
         raw = reader.items("outputTypes", data.get("outputTypes"))
-        entries = [reader.entry(f"outputTypes[{index}]", item) for index, item in enumerate(raw)]
+        shared = common or ()
+        entries = [
+            reader.entry(f"outputTypes[{index}]", item, shared) for index, item in enumerate(raw)
+        ]
         reader.coverage(raw, catalog)
-        for entry in entries:
-            if entry is not None and common is not None:
-                before = len(reader.problems)
-                reader.collisions(entry, common)
-                if len(reader.problems) == before:
-                    reader.defaults(entry, common)
+        built = {entry.key: entry for entry in entries if entry is not None}
+        for entry in built.values():
+            before = len(reader.problems)
+            reader.collisions(entry, shared)
+            if len(reader.problems) == before and common is not None:
+                reader.defaults(entry, common)
+                check_template(entry, common, reader.problems)
+        check_entity_sources(built, shared, set(catalog.keys()), reader.problems)
         if reader.problems or common is None:
             raise OutputSettingsError("; ".join(reader.problems))
-        return cls({entry.key: entry for entry in entries if entry is not None}, common)
+        return cls(built, common)
 
     @classmethod
     def load(cls, path: Path, catalog: OutputTypeCatalog) -> "OutputSettingsCatalog":

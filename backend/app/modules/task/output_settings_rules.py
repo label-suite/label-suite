@@ -13,10 +13,17 @@ import math
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Literal, TypeGuard, get_args
+from typing import TYPE_CHECKING, Any, Literal, TypeGuard, get_args
 
 from app.modules.task.label_tree_rules import COLOR, validate_label_tree
 from app.modules.task.schemas import FieldKind, PreviewKind
+
+if TYPE_CHECKING:
+    from app.modules.task.output_settings_parts import (
+        EntitySourceEntry,
+        PrefillEntry,
+        TemplateEntry,
+    )
 
 __all__ = [
     "DIMENSION_PARTS",
@@ -169,6 +176,9 @@ class OutputSettingsEntry:
         fields: Its own fields in panel order, without the shared ones.
         rejected_keys: Keys a fragment carrying them is wrong for.
         retired_keys: Old keys removed when settings are read in.
+        template: Its default template, or ``None`` when its defaults are the template.
+        prefill: What it takes from a dataset, or ``None`` when it takes nothing.
+        entity_source: Where its entities can come from, or ``None``.
     """
 
     key: str
@@ -180,6 +190,9 @@ class OutputSettingsEntry:
     fields: tuple[FieldEntry, ...]
     rejected_keys: tuple[RejectedKeyEntry, ...]
     retired_keys: tuple[str, ...]
+    template: "TemplateEntry | None" = None
+    prefill: "PrefillEntry | None" = None
+    entity_source: "EntitySourceEntry | None" = None
 
 
 def _empty(field: FieldEntry, path: SettingsPath) -> _Found:
@@ -330,6 +343,13 @@ def _check_field(field: FieldEntry, settings: Mapping[str, Any]) -> _Found:
     return [(path, "wrong_type")]
 
 
+def _entity_source(entry: OutputSettingsEntry, settings: Mapping[str, Any]) -> _Found:
+    source = entry.entity_source
+    if source is None or source.key not in settings:
+        return []
+    return [] if settings[source.key] == source.output_type else [((source.key,), "not_an_option")]
+
+
 def _settings_level(
     entry: OutputSettingsEntry, declared: set[str], settings: Mapping[str, Any]
 ) -> _Found:
@@ -357,7 +377,8 @@ def validate_output_settings(
 
     Returns:
         Every problem: by field in declaration order, the problems of one field in
-        ``ProblemCode`` order; then rejected, retired and unknown keys, each in the
+        ``ProblemCode`` order; then an entity-source key not holding the source output
+        type (``not_an_option``); then rejected, retired and unknown keys, each in the
         fragment's key order. Empty when there is none.
     """
     if not isinstance(settings, Mapping):
@@ -366,6 +387,9 @@ def validate_output_settings(
     found: _Found = []
     for item in fields:
         found.extend(sorted(_check_field(item, settings), key=lambda problem: _RANK[problem[1]]))
+    found.extend(_entity_source(entry, settings))
     declared = {key for item in fields for key in item.settings_keys()}
+    if entry.entity_source is not None:
+        declared.add(entry.entity_source.key)
     found.extend(_settings_level(entry, declared, settings))
     return [SettingsProblem(entry.key, path, code) for path, code in found]

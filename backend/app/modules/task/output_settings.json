@@ -87,7 +87,30 @@
           }
         }
       ],
-      "retiredKeys": []
+      "retiredKeys": [],
+      "template": {
+        "entities": [
+          {
+            "name": "PER",
+            "color": "#6366F1"
+          },
+          {
+            "name": "ORG",
+            "color": "#10B981"
+          },
+          {
+            "name": "LOC",
+            "color": "#F59E0B"
+          }
+        ],
+        "snap_unit": "character",
+        "allow_bypass": true
+      },
+      "prefill": {
+        "shapes": ["spans"],
+        "seeds": null
+      },
+      "entitySource": null
     },
     {
       "key": "entity_recognition",
@@ -166,7 +189,31 @@
         }
       ],
       "rejectedKeys": [],
-      "retiredKeys": []
+      "retiredKeys": [],
+      "template": {
+        "entities": [
+          {
+            "name": "target",
+            "color": "#EC4899"
+          },
+          {
+            "name": "aspect",
+            "color": "#14B8A6"
+          },
+          {
+            "name": "opinion",
+            "color": "#0EA5E9"
+          }
+        ],
+        "snap_unit": "character",
+        "allow_overlapping": true,
+        "allow_bypass": true
+      },
+      "prefill": {
+        "shapes": ["spans"],
+        "seeds": null
+      },
+      "entitySource": null
     },
     {
       "key": "relation_identification",
@@ -193,7 +240,19 @@
         }
       ],
       "rejectedKeys": [],
-      "retiredKeys": []
+      "retiredKeys": [],
+      "template": {
+        "relation_types": ["has_aspect", "has_opinion", "sentiment_of"],
+        "allow_bypass": true
+      },
+      "prefill": {
+        "shapes": ["triples"],
+        "seeds": "relation_types"
+      },
+      "entitySource": {
+        "key": "source_output",
+        "outputType": "entity_recognition"
+      }
     },
     {
       "key": "single_label",
@@ -232,7 +291,13 @@
         }
       ],
       "rejectedKeys": [],
-      "retiredKeys": []
+      "retiredKeys": [],
+      "template": null,
+      "prefill": {
+        "shapes": ["label"],
+        "seeds": "label_options"
+      },
+      "entitySource": null
     },
     {
       "key": "multi_label",
@@ -254,6 +319,9 @@
             "zh-TW": "新增根標籤",
             "en": "Add root label"
           },
+          "maxDepth": 8,
+          "maxNodes": 500,
+          "maxTextLength": 100,
           "default": [
             {
               "id": "emotion",
@@ -283,7 +351,13 @@
         }
       ],
       "rejectedKeys": [],
-      "retiredKeys": []
+      "retiredKeys": [],
+      "template": null,
+      "prefill": {
+        "shapes": ["label_list", "label_paths"],
+        "seeds": "label_options"
+      },
+      "entitySource": null
     },
     {
       "key": "single_dimension",
@@ -316,7 +390,13 @@
         }
       ],
       "rejectedKeys": [],
-      "retiredKeys": []
+      "retiredKeys": [],
+      "template": null,
+      "prefill": {
+        "shapes": ["number"],
+        "seeds": null
+      },
+      "entitySource": null
     },
     {
       "key": "multi_dimension",
@@ -352,7 +432,29 @@
         }
       ],
       "rejectedKeys": [],
-      "retiredKeys": []
+      "retiredKeys": [],
+      "template": {
+        "dimensions": [
+          {
+            "name": "valence",
+            "min": 1,
+            "max": 9,
+            "step": 1
+          },
+          {
+            "name": "arousal",
+            "min": 1,
+            "max": 9,
+            "step": 1
+          }
+        ],
+        "allow_bypass": true
+      },
+      "prefill": {
+        "shapes": ["number_map"],
+        "seeds": "dimensions"
+      },
+      "entitySource": null
     },
     {
       "key": "free_text",
@@ -412,7 +514,24 @@
         }
       ],
       "rejectedKeys": [],
-      "retiredKeys": ["show_reference", "show_reference_to_annotator"]
+      "retiredKeys": ["show_reference", "show_reference_to_annotator"],
+      "template": {
+        "input_instruction": {
+          "zh-TW": "請閱讀以下內容",
+          "en": "Read the following content"
+        },
+        "output_instruction": {
+          "zh-TW": "請輸入回答",
+          "en": "Enter your response"
+        },
+        "max_length": 512,
+        "allow_bypass": true
+      },
+      "prefill": {
+        "shapes": ["text"],
+        "seeds": null
+      },
+      "entitySource": null
     }
   ]
 }

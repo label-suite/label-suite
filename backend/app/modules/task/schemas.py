@@ -80,6 +80,18 @@ PreviewKind = Literal[
 ]
 """The closed set of preview interactions; the frontend picks a preview component by it."""
 
+PrefillShape = Literal[
+    "label",
+    "label_list",
+    "label_paths",
+    "spans",
+    "triples",
+    "number",
+    "number_map",
+    "text",
+]
+"""The closed set of dataset shapes an output type can take values from."""
+
 TaskListKeyword = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 """The list keyword: 0 to 200 characters once surrounding whitespace is removed."""
 
