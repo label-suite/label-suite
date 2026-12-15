@@ -31,15 +31,16 @@ function freeTextSettings(props: OutputPreviewProps) {
  * The input card is left out only beside an `entity_spans` preview, read from
  * the interaction kind (Q18; E6). The answer box starts from the dataset
  * prefill, the Output column matched to free text (S120, Q11); without one it
- * is empty (S121), and when the first Output value was too large to preview
- * it is empty under the 「無法預覽」 notice (M13).
+ * is empty (S121), and when that matched column's value was too large to
+ * preview it is empty under the 「無法預覽」 notice (M13).
  */
 export function FreeTextPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
   const id = useId();
   const { input, output, maxLength } = freeTextSettings(props);
   const withEntities = props.chosen.some((type) => type.declaration.preview === "entity_spans");
-  const omitted = outputPrefill(props.record).kind === "omitted";
+  // Only the Output column matched to free text decides 「無法預覽」 (Q11).
+  const omitted = outputPrefill(props.record, props.prefill?.column ?? null).kind === "omitted";
   const [answer, setAnswer] = useState(() =>
     omitted ? "" : (prefilledText(props.prefill?.value) ?? ""),
   );

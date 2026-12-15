@@ -52,7 +52,7 @@ function relation(types: string[], value: PrefillValue | null = triples(TRIPLE),
       chosen={chosen}
       record={record}
       locale="zh-TW"
-      prefill={{ value, rejected: [], problems: [] }}
+      prefill={{ value, rejected: [], problems: [], column: null }}
     />
   );
 }

@@ -42,6 +42,8 @@ export interface PreviewPrefill {
   rejected: ReadonlyMap<string, RejectedAnnotation[]>;
   /** The data problems, by output type. */
   problems: ReadonlyMap<string, DataProblem[]>;
+  /** The Output column each prefilled type was matched to (Q11), by output type. */
+  sources: ReadonlyMap<string, string>;
 }
 
 /** Step two's model: the chosen types, the leave conditions and the input field count. */
@@ -152,6 +154,7 @@ export function previewPrefillFrom(
     firstValues,
     rejected,
     problems: groupBy(problems, (problem) => problem.outputType),
+    sources: new Map(prefill.plan?.sources ?? []),
   };
 }
 

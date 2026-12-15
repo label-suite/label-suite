@@ -20,6 +20,7 @@ function typePrefill(prefill: PreviewPrefill | undefined, key: string): TypePref
     value: prefill.firstValues.get(key) ?? null,
     rejected: prefill.rejected.get(key) ?? [],
     problems: prefill.problems.get(key) ?? [],
+    column: prefill.sources.get(key) ?? null,
   };
 }
 

@@ -82,6 +82,8 @@ export interface TestTypePrefill {
   rejected?: RejectedAnnotation[];
   /** The data problems. */
   problems?: DataProblem[];
+  /** The Output column the prefill matched to this type. */
+  column?: string;
 }
 
 /** The previews' prefill of `entries`, keyed by output type, at `version`. */
@@ -97,5 +99,8 @@ export function previewPrefillOf(
     ),
     rejected: new Map(list.map(([key, entry]) => [key, entry.rejected ?? []])),
     problems: new Map(list.map(([key, entry]) => [key, entry.problems ?? []])),
+    sources: new Map(
+      list.flatMap(([key, entry]) => (entry.column === undefined ? [] : [[key, entry.column]])),
+    ),
   };
 }

@@ -13,10 +13,12 @@ export interface TypePrefill {
   rejected: readonly RejectedAnnotation[];
   /** The data problems blocking this type's prefill (S157–S159). */
   problems: readonly DataProblem[];
+  /** The Output column the prefill matched to this type (Q11); null when none. */
+  column: string | null;
 }
 
-/** No prefill: the defaults, nothing rejected, no problem. */
-export const NO_PREFILL: TypePrefill = { value: null, rejected: [], problems: [] };
+/** No prefill: the defaults, nothing rejected, no problem, no column. */
+export const NO_PREFILL: TypePrefill = { value: null, rejected: [], problems: [], column: null };
 
 /** The prefill a preview starts from: without its value while 「無法判定」 is ticked (S124). */
 export function prefillWhile(
