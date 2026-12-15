@@ -172,3 +172,273 @@ describe("TaskNewView step two", () => {
     expect(draft.files).toEqual([]);
   });
 });
+
+/** Records with an Input `text`, an Output `sentiment` and a `summary` that may be Output too. */
+function sentimentFile(values: string[], name = "a.json"): File {
+  return new File(
+    [
+      JSON.stringify(
+        values.map((sentiment, i) => ({
+          text: `內容${String(i)}`,
+          sentiment,
+          summary: `摘要${String(i)}`,
+        })),
+      ),
+    ],
+    name,
+  );
+}
+
+function roleSelect(column: string): HTMLElement {
+  return screen.getByRole("combobox", { name: `角色：${column}` });
+}
+
+async function finishReading() {
+  await act(async () => {
+    await finishAll(standIns);
+  });
+}
+
+/** Step one with `file` read, `outputs` set to Output, and these chips ticked; then 下一步. */
+async function enterWith(
+  user: UserEvent,
+  file: File,
+  outputs: string[],
+  chips: [category: string, ...types: string[]][],
+  inputType = "單一項目",
+  inputs: string[] = [],
+) {
+  await user.type(await screen.findByRole("textbox", { name: "任務名稱" }), "任務");
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (input === null) throw new Error("no file input");
+  await user.upload(input, file);
+  await finishReading();
+  for (const column of inputs) await user.selectOptions(roleSelect(column), "input");
+  for (const column of outputs) await user.selectOptions(roleSelect(column), "output");
+  for (const [category, ...types] of chips) {
+    await user.click(screen.getByRole("checkbox", { name: category }));
+    for (const type of types)
+      await user.click(
+        screen.getByRole(category === "序列" || category === "生成" ? "checkbox" : "radio", {
+          name: type,
+        }),
+      );
+  }
+  await user.click(screen.getByRole("radio", { name: inputType }));
+  await user.click(next());
+}
+
+/** Back on step one: removes the file and reads `file` instead. */
+async function replaceDataset(user: UserEvent, file: File) {
+  await user.click(back());
+  await user.click(screen.getByRole("button", { name: /^移除/ }));
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (input === null) throw new Error("no file input");
+  await user.upload(input, file);
+  await finishReading();
+}
+
+const editorText = () =>
+  screen.getByRole<HTMLTextAreaElement>("textbox", { name: "YAML / JSON 設定" }).value;
+const option = (n: number) => screen.getByRole("textbox", { name: `標籤選項 ${String(n)}` });
+const prefillJobs = () => standIns.workers.filter((worker) => worker.request?.kind === "prefill");
+
+describe("TaskNewView step two wiring (#761)", () => {
+  it("帶入讀取中下一步不能點, then the Output column's values fill the panel", async () => {
+    const user = renderHost();
+    await enterWith(user, sentimentFile(["neg", "pos"]), ["sentiment"], [["分類", "單一標籤"]]);
+
+    expect(screen.getByText("正在從資料集帶入預設值…")).toBeInTheDocument();
+    expect(next()).toBeDisabled();
+    await finishReading();
+
+    expect(screen.queryByText("正在從資料集帶入預設值…")).toBeNull();
+    expect(option(1)).toHaveValue("neg");
+    expect(option(2)).toHaveValue("pos");
+    expect(editorText()).toContain("name: neg");
+    expect(next()).toBeEnabled();
+  });
+
+  it("[03-02-S135] reads the same data once: an edit survives going back and in again", async () => {
+    const user = renderHost();
+    await enterWith(user, sentimentFile(["neg", "pos"]), ["sentiment"], [["分類", "單一標籤"]]);
+    await finishReading();
+    await user.clear(option(1));
+    await user.type(option(1), "負面");
+    const jobs = prefillJobs().length;
+
+    await user.click(back());
+    await user.click(next());
+
+    expect(prefillJobs()).toHaveLength(jobs);
+    expect(option(1)).toHaveValue("負面");
+  });
+
+  it("換資料集後重新帶入", async () => {
+    const user = renderHost();
+    await enterWith(user, sentimentFile(["neg", "pos"]), ["sentiment"], [["分類", "單一標籤"]]);
+    await finishReading();
+
+    await replaceDataset(user, sentimentFile(["好", "壞"], "b.json"));
+    await user.selectOptions(roleSelect("sentiment"), "output");
+    await user.click(next());
+    await finishReading();
+
+    expect(option(1)).toHaveValue("好");
+    expect(option(2)).toHaveValue("壞");
+  });
+
+  it("改欄位用途後重新帶入", async () => {
+    const user = renderHost();
+    await enterWith(user, sentimentFile(["neg", "pos"]), ["sentiment"], [["分類", "單一標籤"]]);
+    await finishReading();
+
+    await user.click(back());
+    await user.selectOptions(roleSelect("sentiment"), "unused");
+    await user.selectOptions(roleSelect("summary"), "output");
+    await user.click(next());
+    await finishReading();
+
+    expect(option(1)).toHaveValue("摘要0");
+  });
+
+  it("讀取中回上一步會取消帶入, and entering again reads again", async () => {
+    const user = renderHost();
+    await enterWith(user, sentimentFile(["neg", "pos"]), ["sentiment"], [["分類", "單一標籤"]]);
+    const [job] = prefillJobs();
+
+    await user.click(back());
+
+    expect(job?.terminated).toBe(true);
+    expect(getTaskNewDraft().prefill.status).toBe("idle");
+    await user.click(next());
+    expect(screen.getByText("正在從資料集帶入預設值…")).toBeInTheDocument();
+    await finishReading();
+    expect(option(1)).toHaveValue("neg");
+  });
+
+  it("帶入讀取中確認離開會停止讀取", async () => {
+    const user = renderHost();
+    await enterWith(user, sentimentFile(["neg", "pos"]), ["sentiment"], [["分類", "單一標籤"]]);
+    const [job] = prefillJobs();
+
+    act(() => {
+      clearTaskNewDraft();
+    });
+
+    expect(job?.terminated).toBe(true);
+    expect(getTaskNewDraft().prefill.status).toBe("idle");
+  });
+
+  it("fills the free-text answer box from the Output column", async () => {
+    const user = renderHost();
+    await enterWith(user, sentimentFile(["neg", "pos"]), ["summary"], [["生成", "自由文字"]]);
+    await finishReading();
+
+    expect(screen.getByTestId("generation-answer-input")).toHaveValue("摘要0");
+  });
+
+  it("[03-02-S130] a new dataset clears the bypass ticks", async () => {
+    const user = renderHost();
+    await enterWith(user, sentimentFile(["neg", "pos"]), ["sentiment"], [["分類", "單一標籤"]]);
+    await finishReading();
+    const bypass = () => screen.getByRole("button", { name: "無法判定 (Bypass)" });
+    await user.click(bypass());
+    expect(bypass()).toHaveAttribute("aria-pressed", "true");
+
+    await replaceDataset(user, sentimentFile(["neg", "pos"], "b.json"));
+    await user.selectOptions(roleSelect("sentiment"), "output");
+    await user.click(next());
+    await finishReading();
+
+    expect(bypass()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("[03-02-S140] sets the item names again from a new dataset's Input columns", async () => {
+    const user = renderHost();
+    const pair = (a: string, b: string, name: string) =>
+      new File(
+        [JSON.stringify([0, 1].map((i) => ({ [a]: `甲${String(i)}`, [b]: `乙${String(i)}` })))],
+        name,
+      );
+    await enterWith(
+      user,
+      pair("premise", "hypothesis", "a.json"),
+      [],
+      [["分類", "單一標籤"]],
+      "項目對",
+      ["premise", "hypothesis"],
+    );
+    const first = () => screen.getByRole("textbox", { name: "項目一名稱" });
+    expect(first()).toHaveValue("premise");
+    await user.clear(first());
+    await user.type(first(), "前提");
+
+    await replaceDataset(user, pair("claim", "evidence", "b.json"));
+    await user.selectOptions(roleSelect("claim"), "input");
+    await user.selectOptions(roleSelect("evidence"), "input");
+    await user.click(next());
+
+    expect(first()).toHaveValue("claim");
+    expect(screen.getByRole("textbox", { name: "項目二名稱" })).toHaveValue("evidence");
+  });
+
+  it("[03-02-S97][03-02-S98] records the entity source only when both types are chosen", async () => {
+    const user = renderHost();
+    await reachStepTwo(user, [["序列", "實體辨識", "關係識別"]]);
+    expect(editorText()).toContain("source_output: entity_recognition");
+
+    await user.click(back());
+    await user.click(screen.getByRole("checkbox", { name: "實體辨識" }));
+    await user.click(next());
+
+    expect(editorText()).not.toContain("source_output");
+    expect(editorText()).toContain("- type: relation_identification");
+  });
+
+  it("[03-02-S100] keeps the relation settings when entity recognition is unticked", async () => {
+    const user = renderHost();
+    await reachStepTwo(user, [["序列", "實體辨識", "關係識別"]]);
+    const tags = screen.getByRole("textbox", { name: "語意類型標籤" });
+    await user.type(tags, "causes{Enter}");
+    expect(editorText()).toContain("- causes");
+
+    await user.click(back());
+    await user.click(screen.getByRole("checkbox", { name: "實體辨識" }));
+    await user.click(next());
+
+    expect(editorText()).toContain("- causes");
+    expect(editorText()).not.toContain("type: entity_recognition");
+    expect(editorText()).not.toContain("source_output");
+  });
+
+  it("[03-02-S169] going back to untick one type drops only its settings", async () => {
+    const user = renderHost();
+    await reachStepTwo(user, [["序列", "序列標註", "實體辨識"]]);
+    const per = screen.getByRole("textbox", { name: "標籤類型 1" });
+    await user.clear(per);
+    await user.type(per, "PERSON");
+
+    await user.click(back());
+    await user.click(screen.getByRole("checkbox", { name: "實體辨識" }));
+    await user.click(next());
+
+    expect(screen.getByRole("textbox", { name: "標籤類型 1" })).toHaveValue("PERSON");
+    expect(editorText()).toContain("name: PERSON");
+    expect(editorText()).not.toContain("entity_recognition");
+  });
+
+  it("keeps an unsaved editor draft through 上一步", async () => {
+    const user = renderHost();
+    await reachStepTwo(user, [["分類", "單一標籤"]]);
+    const editor = screen.getByRole("textbox", { name: "YAML / JSON 設定" });
+    await user.type(editor, "# typed");
+
+    await user.click(back());
+    await user.click(next());
+
+    expect(editorText()).toContain("# typed");
+    expect(screen.getByRole("button", { name: "儲存" })).toBeEnabled();
+    expect(next()).toBeDisabled();
+  });
+});

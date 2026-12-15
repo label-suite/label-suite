@@ -119,7 +119,7 @@
   - 先寫同名 `*.test.tsx`：`[03-02-S183]`、「點範本只載入不套用」、「有未儲存改動時範本直接取代草稿」、`[03-02-S78]`、「副檔名不對時不讀」、「超過 1 MB 時不讀」、`[03-02-S73]`、`[03-02-S74]`、`[03-02-S75]`、「設定內容不能改第一步的選擇」、`[03-02-S170]`（`aria-disabled` 與 `aria-describedby`）、「有未儲存改動時設定欄位不覆寫內容」、`[03-02-S171]` 的畫面那一半、`[03-02-S150]`、`[03-02-S152]`、「在設定內容區移除舊參考答案鍵」、`[03-02-S153]`、`[03-02-S161]`、「項目對名稱超過 100 字時不套用」、`[03-02-S112]` 與 `[03-02-S160]` 的設定內容那一半、「子節點不是清單時擋下」、「第 9 層不能新增」的設定內容那一半。
   - 在 `design/system/components/button.md`「與前端 `Button` 變體的對照」補五列：`.template-btn`、`.taxonomy-action-btn`、`.taxonomy-disclosure`、`.taxonomy-selector-close`、已選標籤的移除鈕，變體照 ud §待維護者確認 M1，「一致程度」照實寫出底色、框線與 hover 的差異（Q20）。
   - 驗證：`pnpm --filter frontend test src/features/task-management/task-new/label-config/config-tools/`；`node scripts/check-component-reuse.mjs`；`pnpm check:specs`。[@frontend-developer]
-- [ ] 5.2 頁面接線與換步（D3、D4；ud §頁面與路由 §進入、離開與返回、§狀態管理；Q4、Q13、Q25；spec `task-creation` 六個修改與新增的 Requirement、`task-label-config`「帶入只做一次且換資料後重新帶入」「設定內容的語言切換」「帶入只讀用途是輸出的欄位」）：
+- [x] 5.2 頁面接線與換步（D3、D4；ud §頁面與路由 §進入、離開與返回、§狀態管理；Q4、Q13、Q25；spec `task-creation` 六個修改與新增的 Requirement、`task-label-config`「帶入只做一次且換資料後重新帶入」「設定內容的語言切換」「帶入只讀用途是輸出的欄位」）：
   - 修改 `frontend/src/features/task-management/task-new/task-new-view.tsx`、`use-task-new.ts`（進第二步時依 `basis` 排帶入工作、讀取中點「上一步」取消）。
   - 先寫測試：
     - `task-new/task-new-view.test.tsx` 擴充：`[03-02-S135]`、「換資料集後重新帶入」、「改欄位用途後重新帶入」、`[03-02-S140]`、`[03-02-S130]` 的頁面那一半、`[03-02-S100]`（以設定內容驗，Q24）、`[03-02-S97]`、`[03-02-S98]`、「取消一種輸出類型只移除那一種」、`[03-02-S169]`、「回第一步再回來設定還在」、「讀取中回上一步會取消帶入」、「帶入讀取中確認離開會停止讀取」、「確認離開後第二步的設定與預覽資料一起清掉」。

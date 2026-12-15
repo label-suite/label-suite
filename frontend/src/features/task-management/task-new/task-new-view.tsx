@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
 
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+import type { ToastNotice } from "@/components/ui/toast";
 
 import { BasicInfoCard } from "./basic-info-card";
 import { DatasetField } from "./dataset/dataset-field";
 import { FieldPreview } from "./field-preview/field-preview";
+import { configToolsProps } from "./label-config/config-tools/config-tools-props";
 import { previewRecordOf, stepTwoModel } from "./label-config/draft-preview";
 import { StepTwoCard } from "./label-config/step-two-card";
 import { LeaveConfirmDialog, type LeaveConfirmDialogProps } from "./leave-confirm-dialog";
@@ -14,7 +16,7 @@ import { StepIndicator } from "./step-indicator";
 import { StepOneBlockerBanner } from "./step-one-blocker-banner";
 import { TaskNameField } from "./task-name-field";
 import { StepThreeSkeleton } from "./step-three-skeleton";
-import { setOutputSetting, setStep, setTaskName } from "./task-new-draft-store";
+import { setItemName, setOutputSetting, setStep, setTaskName } from "./task-new-draft-store";
 import { TaskNewHeader } from "./task-new-header";
 import { TaskNewLoadError } from "./task-new-load-error";
 import { TaskNewSkeleton } from "./task-new-skeleton";
@@ -30,6 +32,8 @@ export interface TaskNewViewProps {
   onCancel: () => void;
   /** The leave question, owned by the page (it also serves closing the tab). */
   leave: LeaveConfirmDialogProps;
+  /** Raises a notice in the shell (the config tool card's toasts); none when absent. */
+  notify?: (notice: ToastNotice) => void;
 }
 
 /** Props of {@link Wizard}. */
@@ -57,12 +61,16 @@ function useStepFocus(step: number) {
   return titleRef;
 }
 
-function Wizard({ model, options, conditions, onCancel, leave }: WizardProps) {
+const IGNORE_NOTICE = (): void => undefined;
+
+function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardProps) {
   const text = useConditionText();
   const { draft } = model;
   const titleRef = useStepFocus(draft.step);
   const inputTypeMessage = conditions.fields.inputType;
   const stepTwo = stepTwoModel(draft, options);
+  const hasItemNames =
+    options.inputTypes.find((type) => type.key === draft.inputTypeKey)?.itemNameFallbacks != null;
 
   return (
     <>
@@ -96,6 +104,10 @@ function Wizard({ model, options, conditions, onCancel, leave }: WizardProps) {
           record={previewRecordOf(draft)}
           inputFieldCount={stepTwo.inputFieldCount}
           onChange={setOutputSetting}
+          itemNames={hasItemNames ? { names: stepTwo.itemNames, onChange: setItemName } : null}
+          prefill={{ status: draft.prefill.status, progress: draft.prefill.progress }}
+          previewPrefill={stepTwo.prefill}
+          configTools={configToolsProps(draft, options, notify ?? IGNORE_NOTICE)}
         />
       ) : null}
       {draft.step === 3 ? <StepThreeSkeleton titleRef={titleRef} /> : null}
@@ -125,7 +137,7 @@ function Wizard({ model, options, conditions, onCancel, leave }: WizardProps) {
  * screen), and otherwise the header, banner, step progress, the current
  * step's card and the action bar.
  */
-export function TaskNewView({ model, onCancel, leave }: TaskNewViewProps) {
+export function TaskNewView({ model, onCancel, leave, notify }: TaskNewViewProps) {
   const { status, options, conditions } = model;
 
   return (
@@ -144,6 +156,7 @@ export function TaskNewView({ model, onCancel, leave }: TaskNewViewProps) {
           conditions={conditions}
           onCancel={onCancel}
           leave={leave}
+          notify={notify}
         />
       ) : null}
     </div>
