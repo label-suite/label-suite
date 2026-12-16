@@ -1,6 +1,6 @@
 # 覆蓋核對
 
-交付包版本：commit `c3bea0a0ab9a858dbf7961ae598d28fd62d24632`，prototype tree `2f027ea02934cbcfd6322ae7fa4f4795b9aba905`。
+交付包版本：commit `a5804ff215479ac82db9669c7f1afc653d870bf9`，prototype tree `1301863eaa874374e53fbcfcacefd11397699b1c`。
 產生依據：[`design-handoff` skill](../../../.claude/skills/design-handoff/SKILL.md) 的步驟 4。工作源頭是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)。
 
 **本次是第二十版**（第十九次重跑）。差異見 §九。
@@ -85,7 +85,7 @@
 
 | 位置 | 名字從哪來 | 宣告新參數 |
 | :--- | :--- | ---: |
-| `task-detail.html:5348` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
+| `task-detail.html:5355` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
 | `annotation-workspace.config.js:1560` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
 | `dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
 | `sidebar.js:732` | 列舉既有鍵 | 0 |
@@ -292,10 +292,10 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 | 欄位 | 第十九版 | 本版 | |
 | :--- | :--- | :--- | :--- |
-| `commit` | `b73ed9aa5c36` | `c3bea0a0ab9a` | 必然變（#1093 分支最後一個改 prototype 的提交，已併入 main） |
-| `prototypeTree` | `1e0b9c0a639e` | `2f027ea02934` | **變了** |
+| `commit` | `b73ed9aa5c36` | `a5804ff21547` | 必然變（#1093 分支最後一個改 prototype 的提交，已併入 main） |
+| `prototypeTree` | `1e0b9c0a639e` | `1301863eaa87` | **變了** |
 | `specsTree` | `95fe333afde8` | `8ce21898090b` | **變了** |
-| `navigationBlob` | `8a7563d5e005` | `02d38b36b31e` | **變了**（1.5.0） |
+| `navigationBlob` | `8a7563d5e005` | `14e427efdba1` | **變了**（1.5.0） |
 
 | 類 | 數 | 內容 |
 | :--- | ---: | :--- |

@@ -2,16 +2,16 @@
   "packageVersion": 1,
   "generatedAt": "2026-12-16",
   "source": {
-    "commit": "c3bea0a0ab9a858dbf7961ae598d28fd62d24632",
-    "prototypeTree": "2f027ea02934cbcfd6322ae7fa4f4795b9aba905",
+    "commit": "a5804ff215479ac82db9669c7f1afc653d870bf9",
+    "prototypeTree": "1301863eaa874374e53fbcfcacefd11397699b1c",
     "specsTree": "8ce21898090b75dba447eac98614f99c56b28415",
-    "navigationBlob": "02d38b36b31e1335d57ae130862344676f450ab2",
+    "navigationBlob": "14e427efdba1af88e7e54953d159300c027739d8",
     "referenceDesignDocs": {
       "repo": "singyichen/label-suite",
       "commit": "faf8335"
     },
     "openWith": [
-      "git switch --detach c3bea0a0ab9a858dbf7961ae598d28fd62d24632",
+      "git switch --detach a5804ff215479ac82db9669c7f1afc653d870bf9",
       "pnpm prototype"
     ]
   },
@@ -2315,7 +2315,7 @@
         },
         {
           "id": "task-management/task-detail#role-annotator",
-          "how": "加 `?task_role=annotator`（或 `?role=`；不給、或給不認得的值都 fail closed 落到 annotator）。**這一頁不算繪給標記員看**——`task-detail.html:5434` 直接導到 `./task-list.html?unauthorized=annotator`",
+          "how": "加 `?task_role=annotator`（或 `?role=`；不給、或給不認得的值都 fail closed 落到 annotator）。**這一頁不算繪給標記員看**——`task-detail.html:5441` 直接導到 `./task-list.html?unauthorized=annotator`",
           "spec": "docs/specs/03-task-management/03-task-detail.mdx#誰進得來誰看得到哪些分頁",
           "evidence": [
             "design/prototype/pages/task-management/task-detail.html"
