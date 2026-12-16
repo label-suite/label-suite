@@ -1899,7 +1899,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 標記員的吸附能力與他人不同 | 答案**必須照常納入**一致性、共識與差異比對；**不得標記為可疑、降權或排除**，**不得事後對齊詞界** |
 | 序列標記的畫面 | **不得出現**預先切格的逐格點選版面、`B-`／`I-`／`E-`／`S-` 前綴的標籤鈕或「標記方案」呈現 |
 | 序列標記的範圍起點大於等於終點、起點小於 0、終點超出文本長度 | **阻擋提交**並顯示可定位的錯誤 |
-| <mark>配對任務的範圍，或三元組帶位置的一端</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>記在兩段的其中一段，起訖從那一段開頭算；相交、驗證、差異比對與爭議項都**連同段落**一起看（見[§項目對任務的位置](#項目對任務的位置)）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
+| <mark>配對任務的範圍，或三元組帶位置的一端</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>記在兩段的其中一段，起訖從那一段開頭算；驗證、差異比對與爭議項都**連同段落**一起看，序列標記的範圍不得相交也只比同一段（見[§項目對任務的位置](#項目對任務的位置)）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | <mark>配對任務的範圍終點超出它所在那一段的長度，或記的段落不存在</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>**阻擋提交**並顯示可定位的錯誤</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 序列標記沒有任何範圍且沒宣告「無法判定」 | 阻擋提交；建立任一筆後解除 |
 | 沒先圈選文字就點實體類型按鈕 | 顯示錯誤提示，**不得建立實體** |
