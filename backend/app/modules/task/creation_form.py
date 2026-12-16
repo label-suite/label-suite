@@ -4,7 +4,8 @@ The route declares no form or file parameter, so FastAPI never reads the body: t
 authorization dependencies decide first, and only then does ``task_create_form`` read
 it. The stream is bounded before any chunk reaches the parser: more than
 ``TASK_CREATE_REQUEST_MAX_BYTES`` in total is ``413``. The parser takes exactly one
-``payload`` field (at most ``TASK_CREATE_PAYLOAD_MAX_BYTES``) and up to two groups of
+``payload`` part (a plain field, or a file part typed ``application/json`` whatever its
+file name; at most ``TASK_CREATE_PAYLOAD_MAX_BYTES``) and up to two groups of
 attachments; any other part, a second ``payload``, a part of the wrong kind or an unsafe
 file name is ``422`` without echoing the name sent. Each attachment is spooled to a
 temporary file while its SHA-256 is computed, so the service never reads it twice. Every
@@ -57,7 +58,12 @@ TASK_CREATE_REQUEST_MAX_BYTES = (
 """The largest whole request: the payload limit plus both groups' attachment limits."""
 
 _PAYLOAD = "payload"
+_JSON = "application/json"
 _MAX_FILES = len(ATTACHMENT_GROUPS) * GUIDELINE_ATTACHMENTS_MAX_COUNT
+
+
+def _media_type(value: str | None) -> str:
+    return (value or "").partition(";")[0].strip().lower()
 
 
 def get_task_create_request_limit() -> int:
@@ -136,11 +142,12 @@ class _CreateParser(MultiPartParser):
         super().__init__(
             headers,
             stream,
-            max_files=_MAX_FILES,
+            max_files=_MAX_FILES + 1,
             max_fields=1,
             max_part_size=TASK_CREATE_PAYLOAD_MAX_BYTES,
         )
         self.digests: dict[int, Any] = {}
+        self._payload_bytes = 0
 
     def on_headers_finished(self) -> None:
         # python-multipart strips legacy Windows paths; apply the filename policy first.
@@ -158,7 +165,14 @@ class _CreateParser(MultiPartParser):
         file = self._current_part.file
         if name not in (_PAYLOAD, *ATTACHMENT_GROUPS):
             raise invalid_form()
-        if (name == _PAYLOAD) != (file is None):
+        if name == _PAYLOAD:
+            # A client may send the JSON ``payload`` as a plain field or as a file part
+            # (``filename="blob"``) typed ``application/json``; the name is ignored.
+            self._payload_bytes = 0
+            if file is not None and _media_type(file.headers.get("content-type")) != _JSON:
+                raise invalid_form(name)
+            return
+        if file is None:
             raise invalid_form(name)
         if file is not None:
             try:
@@ -169,8 +183,12 @@ class _CreateParser(MultiPartParser):
 
     def on_part_data(self, data: bytes, start: int, end: int) -> None:
         file = self._current_part.file
-        if file is not None:
+        if file is not None and id(file) in self.digests:
             self.digests[id(file)].update(data[start:end])
+        elif file is not None:
+            self._payload_bytes += end - start
+            if self._payload_bytes > TASK_CREATE_PAYLOAD_MAX_BYTES:
+                raise invalid_form()
         super().on_part_data(data, start, end)
 
     def on_end(self) -> None:
@@ -183,10 +201,16 @@ class _CreateParser(MultiPartParser):
 
 def _fields(form: FormData) -> TaskCreateFields:
     values = form.getlist(_PAYLOAD)
-    if len(values) != 1 or not isinstance(values[0], str):
+    if len(values) != 1:
         raise invalid_form(_PAYLOAD)
+    sent = values[0]
+    if isinstance(sent, UploadFile):
+        sent.file.seek(0)
+        text: str | bytes = sent.file.read(TASK_CREATE_PAYLOAD_MAX_BYTES + 1)
+    else:
+        text = sent
     try:
-        return TaskCreateFields.model_validate_json(values[0])
+        return TaskCreateFields.model_validate_json(text)
     except ValidationError as exc:
         raise RequestValidationError(
             [

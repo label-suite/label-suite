@@ -8,6 +8,7 @@ a rule code, never the value or file name that was sent. Nothing is written by a
 them. The outer ``message`` follows ``Accept-Language``.
 """
 
+import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,11 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.creation_form import get_task_create_request_limit
+from app.modules.task.creation_form import (
+    TASK_CREATE_PAYLOAD_MAX_BYTES,
+    get_task_create_request_limit,
+)
+from app.modules.task.models import Task
 from tests.support.avatars import JPEG, WEBP, png
 from tests.support.browser import Browser
 from tests.support.profile import assert_error
@@ -29,6 +34,7 @@ from tests.support.task_create import (
     config_for,
     form_parts,
     payload,
+    row_counts,
     send_create,
 )
 from tests.support.task_list import sign_in
@@ -92,6 +98,46 @@ async def test_a_payload_that_breaks_the_contract_is_invalid(
     body = assert_error(response, 422, "VALIDATION_FAILED")
     assert body["errors"]
     assert {(e["location"], e["field"]) for e in body["errors"]} == {("body", field)}
+    await assert_nothing_written(account_db, uploads)
+
+
+def _json_part(text: bytes, content_type: str = "application/json") -> list[Any]:
+    return [("payload", ("blob", text, content_type))]
+
+
+async def test_a_payload_sent_as_a_json_file_part_is_accepted(
+    member: Browser, account_db: AsyncSession
+) -> None:
+    """Scenario: the generated client sends payload as a Blob part named blob."""
+    response = await send_create(member, parts=_json_part(json.dumps(payload()).encode()))
+
+    assert response.status_code == 201, response.text
+    assert (await row_counts(account_db))[Task.__tablename__] == 1
+
+
+async def test_a_payload_file_part_that_is_not_json_is_invalid(
+    member: Browser, account_db: AsyncSession, uploads: Path
+) -> None:
+    """Scenario: payload as a file part of another content type."""
+    parts = _json_part(json.dumps(payload()).encode(), "text/plain")
+    response = await send_create(member, parts=parts)
+
+    body = assert_error(response, 422, "VALIDATION_FAILED")
+    assert {(e["location"], e["field"]) for e in body["errors"]} == {("body", "payload")}
+    await assert_nothing_written(account_db, uploads)
+
+
+async def test_an_oversized_payload_file_part_fails_like_the_text_field(
+    member: Browser, account_db: AsyncSession, uploads: Path
+) -> None:
+    """Scenario: both forms of an over-limit payload give the same error."""
+    big = json.dumps(payload(name="x" * TASK_CREATE_PAYLOAD_MAX_BYTES)).encode()
+    as_file = await send_create(member, parts=_json_part(big))
+    as_text = await send_create(member, parts=form_parts(big.decode()))
+
+    file_body = assert_error(as_file, 422, "VALIDATION_FAILED")
+    text_body = assert_error(as_text, 422, "VALIDATION_FAILED")
+    assert file_body["errors"] == text_body["errors"]
     await assert_nothing_written(account_db, uploads)
 
 
