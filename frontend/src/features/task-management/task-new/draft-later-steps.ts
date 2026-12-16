@@ -4,16 +4,26 @@
  * draft store only asks here whether they differ from a blank start, clears
  * them in order, hears of their changes, and tells step three it is being
  * entered. Kept apart so the draft store stays within its size limit.
+ * Clearing also deletes this tab's save for a reload (design D3), and the
+ * whole page is read here as one snapshot for that save.
  */
-import { clearCreateAttempt, subscribeCreateAttempt } from "./create/create-attempt-store";
+import {
+  clearCreateAttempt,
+  getCreateAttempt,
+  subscribeCreateAttempt,
+} from "./create/create-attempt-store";
+import { getDraftPersistence } from "./draft-persistence-browser";
+import type { TaskNewSnapshot } from "./draft-saved";
 import {
   clearGuidelines,
+  getGuidelinesState,
   isGuidelinesDirty,
   subscribeGuidelines,
 } from "./guidelines/task-new-guidelines-store";
 import {
   clearStartup,
   enterStartup,
+  getStartupState,
   isStartupDirty,
   subscribeStartup,
 } from "./startup/task-new-startup-store";
@@ -39,11 +49,22 @@ export function laterStepsDirty(): boolean {
   return isStartupDirty() || isGuidelinesDirty();
 }
 
-/** Empties steps three and four, then the create attempt. */
+/** Empties steps three and four, the create attempt, and this tab's save. */
 export function clearLaterSteps(): void {
   clearStartup();
   clearGuidelines();
   clearCreateAttempt();
+  void getDraftPersistence().clear();
+}
+
+/** The whole page as one snapshot. */
+export function getTaskNewSnapshot(): TaskNewSnapshot {
+  return {
+    draft: getTaskNewDraft(),
+    startup: getStartupState(),
+    guidelines: getGuidelinesState(),
+    attempt: getCreateAttempt(),
+  };
 }
 
 /** Subscribes to all three; returns the unsubscribe function. */

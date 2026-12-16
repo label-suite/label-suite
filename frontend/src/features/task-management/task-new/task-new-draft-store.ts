@@ -1,9 +1,10 @@
 /**
  * The New Task page's content, kept outside the component tree so it survives
  * switching tabs (task-new-basics design D4; ui-design §狀態管理). One
- * module-level store, read with `useSyncExternalStore`; it lives only in
- * memory and never touches sessionStorage, localStorage or IndexedDB, since
- * a dataset may hold answers and personal data.
+ * module-level store, read with `useSyncExternalStore`. It never touches
+ * browser storage itself: the save for a reload, kept only for this browser
+ * tab and this sign-in since a dataset may hold answers and personal data, goes
+ * through `draft-persistence.ts` alone (#762 design D3).
  *
  * `clearTaskNewDraft()` empties it and terminates any Worker still reading;
  * the app clears it once no New Task tab is left (design D4).

@@ -20,6 +20,10 @@ import type { FieldRole } from "./field-role";
 import { stepTwoModel } from "./label-config/draft-preview";
 import { OPTIONS_EN, OPTIONS_ZH } from "./task-new-fixtures.test-helper";
 import { beginCreateAttempt, getCreateAttempt } from "./create/create-attempt-store";
+import { getTaskNewSnapshot } from "./draft-later-steps";
+import { TAB_ID_KEY, createDraftPersistence } from "./draft-persistence";
+import { setDraftPersistence } from "./draft-persistence-browser";
+import { channelHub, memoryDatabase, tabDeps } from "./draft-persistence.test-helper";
 import {
   addGuidelineFiles,
   getGuidelinesState,
@@ -760,9 +764,17 @@ describe("memory (the page holds no records)", () => {
 });
 
 describe("browser storage", () => {
-  it("never touches sessionStorage, localStorage or IndexedDB", () => {
+  afterEach(() => {
+    setDraftPersistence(null);
+  });
+
+  it("never touches browser storage itself: saving goes only through draft-persistence", async () => {
+    const saving = createDraftPersistence(tabDeps(memoryDatabase(), channelHub(), "tab-a"));
+    const clear = vi.spyOn(saving, "clear");
+    setDraftPersistence(saving);
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     const getItem = vi.spyOn(Storage.prototype, "getItem");
+    const removeItem = vi.spyOn(Storage.prototype, "removeItem");
     const open = vi.fn();
     vi.stubGlobal("indexedDB", { open });
 
@@ -773,10 +785,29 @@ describe("browser storage", () => {
     upload(sampleFile("array"));
     setFieldRole("label", "output");
     clearTaskNewDraft();
+    await saving.flush();
 
+    expect(clear).toHaveBeenCalledTimes(1);
     expect(setItem).not.toHaveBeenCalled();
     expect(getItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it("clearing deletes this tab's save and its tab id", async () => {
+    const deps = tabDeps(memoryDatabase(), channelHub(), "tab-a");
+    const saving = createDraftPersistence(deps);
+    setDraftPersistence(saving);
+    setTaskName("情感分類");
+    saving.scheduleSave(getTaskNewSnapshot(), "account-a");
+    await saving.flush();
+    expect(await saving.load("account-a")).not.toBeNull();
+
+    clearTaskNewDraft();
+    await saving.flush();
+
+    expect(await saving.load("account-a")).toBeNull();
+    expect(deps.tabIds.getItem(TAB_ID_KEY)).toBeNull();
   });
 });
 

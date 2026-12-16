@@ -15,6 +15,25 @@ import {
   clearWorkspaceTabs,
   getWorkspaceTabsSnapshot,
 } from "@/features/app-shell";
+import {
+  createDraftPersistence,
+  type DraftPersistence,
+} from "@/features/task-management/task-new/draft-persistence";
+import { setDraftPersistence } from "@/features/task-management/task-new/draft-persistence-browser";
+import {
+  channelHub,
+  memoryDatabase,
+  tabDeps,
+  type MemoryDatabase,
+} from "@/features/task-management/task-new/draft-persistence.test-helper";
+import { getTaskNewSnapshot } from "@/features/task-management/task-new/draft-later-steps";
+import { ownerOf } from "@/features/task-management/task-new/draft-saved";
+import {
+  getTaskNewDraft,
+  resetTaskNewDraft,
+  setTaskName,
+} from "@/features/task-management/task-new/task-new-draft-store";
+import { optionsHandler } from "@/features/task-management/task-new/task-new-fixtures.test-helper";
 import { healthOkHandler } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 import {
@@ -186,5 +205,82 @@ describe("clearing the tabs when the session ends (design D10)", () => {
     await waitFor(() => {
       expect(answered).toBe(0);
     });
+  });
+});
+
+describe("deleting another account's New Task saves (task-new-create design D3)", () => {
+  let database: MemoryDatabase;
+  let hub: ReturnType<typeof channelHub>;
+  let saving: DraftPersistence;
+
+  /** Another browser tab's save for `owner`. */
+  async function saveElsewhere(tabId: string, owner: string): Promise<DraftPersistence> {
+    const other = createDraftPersistence(tabDeps(database, hub, tabId));
+    other.scheduleSave(getTaskNewSnapshot(), owner);
+    await other.flush();
+    return other;
+  }
+
+  /** The owners of the saves still stored. */
+  function owners(): Set<string | undefined> {
+    return new Set([...database.entries.values()].map((value) => ownerOf(value)?.ownerAccountId));
+  }
+
+  beforeEach(() => {
+    database = memoryDatabase();
+    hub = channelHub();
+    saving = createDraftPersistence(tabDeps(database, hub, "this-tab"));
+    setDraftPersistence(saving);
+    resetTaskNewDraft();
+    server.use(optionsHandler());
+  });
+
+  afterEach(() => {
+    setDraftPersistence(null);
+    resetTaskNewDraft();
+  });
+
+  it("deletes another account's saves once the first account after a full load is read", async () => {
+    await saveElsewhere("tab-admin", SAMPLE_ADMIN.id);
+    await saveElsewhere("tab-member", SPEC_MEMBER.id);
+
+    openAt(LANDING);
+    await tabNames();
+
+    await waitFor(() => {
+      expect(owners()).toEqual(new Set([SPEC_MEMBER.id]));
+    });
+  });
+
+  it("deletes the earlier account's saves when the account changes", async () => {
+    const current = openAt("/task-management/task-new");
+    await screen.findByRole("textbox", { name: "任務名稱" });
+    setTaskName("情感分類");
+    await saveElsewhere("tab-member", SPEC_MEMBER.id);
+    await saving.flush();
+    expect(owners()).toEqual(new Set([SPEC_MEMBER.id]));
+
+    account = SAMPLE_ADMIN;
+    await act(async () => {
+      await current.navigate("/task-management/task-list");
+    });
+
+    await waitFor(() => {
+      expect(owners()).toEqual(new Set());
+    });
+  });
+
+  it("keeps the content in memory when the same account is read again", async () => {
+    const current = openAt("/task-management/task-new");
+    await screen.findByRole("textbox", { name: "任務名稱" });
+    setTaskName("情感分類");
+    await saveElsewhere("tab-member", SPEC_MEMBER.id);
+
+    await act(async () => {
+      await current.navigate("/task-management/task-list");
+    });
+
+    expect(owners()).toEqual(new Set([SPEC_MEMBER.id]));
+    expect(getTaskNewDraft().taskName).toBe("情感分類");
   });
 });

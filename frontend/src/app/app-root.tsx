@@ -7,7 +7,7 @@ import {
   subscribeWorkspaceTabs,
 } from "@/features/app-shell";
 import { useCachedSessionState } from "@/features/auth";
-import { clearTaskNewDraft } from "@/features/task-management";
+import { clearTaskNewDraft, purgeTaskNewSavedDrafts } from "@/features/task-management";
 
 import { SessionCheckContext, createSessionCheckMark } from "./session-check";
 
@@ -33,15 +33,27 @@ import { SessionCheckContext, createSessionCheckMark } from "./session-check";
  * closing it untouched, closing it on the blocked screen, an eviction, Close
  * all, or the session's end emptying the tab list. One subscription here
  * covers every path, and features/task-management never reads the tabs.
+ *
+ * The first account read after a full page load, and every change of account
+ * after that, deletes New Task's reload saves of any other account; once
+ * nobody is signed in, every save goes (task-new-create design D3; Hard Rule
+ * 6). The content in memory is left alone.
  */
 export function AppRoot() {
   const mark = useRef(createSessionCheckMark());
   const { pathname } = useLocation();
   const session = useCachedSessionState();
 
+  const accountId =
+    session === undefined ? undefined : session.kind === "signedIn" ? session.user.id : null;
+
   useEffect(() => {
     if (session?.kind === "signedOut") clearWorkspaceTabs();
   }, [session]);
+
+  useEffect(() => {
+    if (accountId !== undefined) purgeTaskNewSavedDrafts(accountId);
+  }, [accountId]);
 
   useEffect(
     () =>
