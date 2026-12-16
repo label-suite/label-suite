@@ -11,20 +11,40 @@ content is made up and holds no ground-truth answer (Hard Rule 6).
 import copy
 import hashlib
 import io
+import json
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
+import httpx
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.task.models import (
+    Task,
+    TaskConfigVersion,
+    TaskCreationRequest,
+    TaskGuidelineVersion,
+    TaskMembership,
+)
 from app.modules.task.schemas import AttachmentGroup, TaskCreateAttachment
+from tests.support.browser import Browser
 
 __all__ = [
     "CREATE",
     "MARKDOWN",
     "PDF",
+    "FilePart",
+    "assert_nothing_written",
     "attachment",
     "config_for",
+    "form_parts",
     "fragment",
     "payload",
+    "row_counts",
+    "send_create",
+    "stored_files",
     "unique_key",
 ]
 
@@ -146,3 +166,85 @@ def attachment(
 def unique_key() -> str:
     """Return a fresh ``Idempotency-Key`` value."""
     return str(uuid.uuid4())
+
+
+FilePart = tuple[str, str, bytes]
+"""One attachment to send: the form part (group), the file name and the bytes."""
+
+FormParts = list[tuple[str, tuple[str | None, bytes, str]]]
+
+TABLES = (Task, TaskConfigVersion, TaskGuidelineVersion, TaskMembership, TaskCreationRequest)
+"""The five tables a creation writes."""
+
+
+def form_parts(body: object = None, files: Sequence[FilePart] = ()) -> FormParts:
+    """Return the multipart parts: ``payload`` first, then the files in order.
+
+    Args:
+        body: The ``payload``: a JSON object to encode, a ``str`` sent as it is, or
+            ``None`` for ``payload()``.
+        files: The attachments to send.
+    """
+    text = body if isinstance(body, str) else json.dumps(payload() if body is None else body)
+    parts: FormParts = [("payload", (None, text.encode(), "application/json"))]
+    parts.extend(
+        (group, (name, content, "application/octet-stream")) for group, name, content in files
+    )
+    return parts
+
+
+async def send_create(
+    browser: Browser,
+    body: object = None,
+    files: Sequence[FilePart] = (),
+    *,
+    key: str | None = None,
+    omit_key: bool = False,
+    parts: FormParts | None = None,
+    headers: Mapping[str, str] | None = None,
+    csrf: bool = True,
+) -> httpx.Response:
+    """Send ``POST /api/v1/tasks`` as the New Task page does.
+
+    Args:
+        browser: The signed-in device.
+        body: The ``payload`` (see ``form_parts``).
+        files: The attachments.
+        key: The ``Idempotency-Key``; a fresh one when omitted.
+        omit_key: Send no ``Idempotency-Key`` at all.
+        parts: Raw parts to send instead of ``body`` and ``files``.
+        headers: More request headers.
+        csrf: Whether to copy the CSRF cookie into the header.
+    """
+    sent = dict(headers or {})
+    if not omit_key:
+        sent["Idempotency-Key"] = key if key is not None else unique_key()
+    return await browser.request(
+        "POST",
+        CREATE,
+        csrf=csrf,
+        files=parts if parts is not None else form_parts(body, files),
+        headers=sent,
+    )
+
+
+async def row_counts(db: AsyncSession) -> dict[str, int]:
+    """Return how many rows each of the five creation tables holds, by table name."""
+    await db.rollback()
+    counts: dict[str, int] = {}
+    for model in TABLES:
+        counts[model.__tablename__] = (
+            await db.scalar(select(func.count()).select_from(model))
+        ) or 0
+    return counts
+
+
+def stored_files(root: Path) -> list[Path]:
+    """Return every regular file under the upload storage root."""
+    return [path for path in root.rglob("*") if path.is_file()] if root.exists() else []
+
+
+async def assert_nothing_written(db: AsyncSession, root: Path) -> None:
+    """Assert that no creation table has a row and the upload storage holds no file."""
+    assert set((await row_counts(db)).values()) == {0}
+    assert stored_files(root) == []

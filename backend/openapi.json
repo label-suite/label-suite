@@ -3021,6 +3021,61 @@
         "title": "TaskCategoryOption",
         "type": "object"
       },
+      "TaskCreatedData": {
+        "additionalProperties": false,
+        "description": "The created task, or on a replay the task the first send created.\n\nAttributes:\n    task_id: The task ID.",
+        "properties": {
+          "taskId": {
+            "format": "uuid",
+            "title": "Taskid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskId"
+        ],
+        "title": "TaskCreatedData",
+        "type": "object"
+      },
+      "TaskCreatedDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskCreatedData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskCreatedDataResponse",
+        "type": "object"
+      },
       "TaskCreationLimits": {
         "additionalProperties": false,
         "description": "The limits of the New Task steps.\n\nAttributes:\n    task_name_max_length: The most characters a task name may have.\n    dataset_file_max_bytes: The largest dataset file, in bytes.\n    dataset_min_records: The fewest records the merged dataset may have.\n    config_file_max_bytes: The largest settings file step two reads, in bytes.\n    item_name_max_length: The most code points of each item-pair name.\n    prefill_distinct_values_max: The most distinct values a single-label column\n        may seed.\n    guideline_text_max_length: The most code points of each guideline text.\n    guideline_attachments_max_count: The most attachments each guideline group may\n        have.\n    guideline_attachment_max_bytes: The largest guideline attachment, in bytes.",
@@ -7814,6 +7869,388 @@
           }
         },
         "summary": "List Tasks",
+        "tags": [
+          "task"
+        ]
+      },
+      "post": {
+        "description": "Create a draft task from the four New Task steps, with its guideline attachments.\n\nThe caller becomes the task's project leader. Sending the same creation again within\n24 hours returns the task it created without writing anything; sending other content\nunder the same key is a conflict. The task's configuration, guideline and settings\nare checked again here, the same way the page checks them.",
+        "operationId": "createTask",
+        "parameters": [
+          {
+            "description": "Account that opened the New Task page.",
+            "in": "header",
+            "name": "X-Expected-Account-Id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "title": "X-Expected-Account-Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The same UUID for every send of one creation.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "payload": {
+                  "contentType": "application/json"
+                }
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "annotatorAttachments": {
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
+                  "payload": {
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "additionalProperties": false,
+                      "description": "The four New Task steps as one request; every field is required.\n\nAttributes:\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    config: The whole step-two configuration (``input_type``, ``item_names``,\n        ``outputs``), keys in snake_case.\n    field_roles: Each dataset column and what it is used for.\n    list_title: The column shown as each record's title, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None`` when there is no thread.\n    row_source: The path to the records inside the dataset file.\n    dataset_record_count: How many records the browser counted.\n    sampling_value: Records sampled per round.\n    isolation_enabled: Whether data isolation is on.\n    annotator_guideline_text: The annotators' guideline text; may be empty.\n    reviewer_guideline_text: The reviewers' guideline text; may be empty.\n    force_guideline: Whether the guideline is shown before annotating starts.",
+                      "properties": {
+                        "annotatorGuidelineText": {
+                          "title": "Annotatorguidelinetext",
+                          "type": "string"
+                        },
+                        "categories": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "title": "Categories",
+                          "type": "array"
+                        },
+                        "config": {
+                          "additionalProperties": true,
+                          "title": "Config",
+                          "type": "object"
+                        },
+                        "datasetRecordCount": {
+                          "title": "Datasetrecordcount",
+                          "type": "integer"
+                        },
+                        "fieldRoles": {
+                          "additionalProperties": {
+                            "enum": [
+                              "unused",
+                              "evidence",
+                              "input",
+                              "output"
+                            ],
+                            "type": "string"
+                          },
+                          "maxProperties": 1000,
+                          "title": "Fieldroles",
+                          "type": "object"
+                        },
+                        "forceGuideline": {
+                          "title": "Forceguideline",
+                          "type": "boolean"
+                        },
+                        "inputType": {
+                          "title": "Inputtype",
+                          "type": "string"
+                        },
+                        "isolationEnabled": {
+                          "title": "Isolationenabled",
+                          "type": "boolean"
+                        },
+                        "listTitle": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Listtitle"
+                        },
+                        "name": {
+                          "title": "Name",
+                          "type": "string"
+                        },
+                        "outputTypes": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "title": "Outputtypes",
+                          "type": "array"
+                        },
+                        "reviewerGuidelineText": {
+                          "title": "Reviewerguidelinetext",
+                          "type": "string"
+                        },
+                        "rowSource": {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "minimum": 0,
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "maxItems": 3,
+                          "title": "Rowsource",
+                          "type": "array"
+                        },
+                        "samplingValue": {
+                          "title": "Samplingvalue",
+                          "type": "integer"
+                        },
+                        "threadFields": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "description": "Which columns make a conversation thread; each value is a column name.\n\nAttributes:\n    column: The column holding the thread.\n    text: The column holding each turn's text.\n    speaker: The speaker column, or ``None``.\n    turn_id: The turn ID column, or ``None``.\n    reply_to: The column a turn replies through, or ``None``.",
+                              "properties": {
+                                "column": {
+                                  "title": "Column",
+                                  "type": "string"
+                                },
+                                "replyTo": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "title": "Replyto"
+                                },
+                                "speaker": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "title": "Speaker"
+                                },
+                                "text": {
+                                  "title": "Text",
+                                  "type": "string"
+                                },
+                                "turnId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "title": "Turnid"
+                                }
+                              },
+                              "required": [
+                                "column",
+                                "text",
+                                "speaker",
+                                "turnId",
+                                "replyTo"
+                              ],
+                              "title": "TaskThreadFields",
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "categories",
+                        "inputType",
+                        "outputTypes",
+                        "config",
+                        "fieldRoles",
+                        "listTitle",
+                        "threadFields",
+                        "rowSource",
+                        "datasetRecordCount",
+                        "samplingValue",
+                        "isolationEnabled",
+                        "annotatorGuidelineText",
+                        "reviewerGuidelineText",
+                        "forceGuideline"
+                      ],
+                      "title": "TaskCreateFields",
+                      "type": "object"
+                    },
+                    "type": "string"
+                  },
+                  "reviewerAttachments": {
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "payload"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCreatedDataResponse"
+                }
+              }
+            },
+            "description": "A repeat of an earlier creation; nothing new was written."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCreatedDataResponse"
+                }
+              }
+            },
+            "description": "The task was created as a draft led by the caller.",
+            "headers": {
+              "Location": {
+                "description": "Where the created task will be read.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Task",
         "tags": [
           "task"
         ]

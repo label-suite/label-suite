@@ -46,6 +46,7 @@ from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.health.router import router as health_router
+from app.modules.task.router import IDEMPOTENCY_KEY_HEADER
 from app.modules.task.router import router as task_router
 from app.modules.task.service import TaskRoleReader
 
@@ -93,6 +94,7 @@ CORS_ALLOWED_HEADERS = [
     CORRELATION_ID_HEADER,
     CSRF_HEADER,
     EXPECTED_ACCOUNT_HEADER,
+    IDEMPOTENCY_KEY_HEADER,
 ]
 CORS_EXPOSED_HEADERS = [CORRELATION_ID_HEADER]
 

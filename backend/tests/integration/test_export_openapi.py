@@ -317,7 +317,7 @@ def test_account_operations_keep_paths_ids_and_response_models(
             }
 
 
-def test_only_profile_form_operations_accept_the_optional_expected_account(
+def test_only_profile_forms_and_create_task_accept_the_optional_expected_account(
     exported_contract: dict[str, Any],
 ) -> None:
     operations = set()
@@ -331,7 +331,12 @@ def test_only_profile_form_operations_accept_the_optional_expected_account(
                         "uuid",
                     )
                     operations.add(operation["operationId"])
-    assert operations == {"getCurrentProfile", "updateCurrentProfile", "updateCurrentProfileAvatar"}
+    assert operations == {
+        "getCurrentProfile",
+        "updateCurrentProfile",
+        "updateCurrentProfileAvatar",
+        "createTask",
+    }
 
 
 def test_current_profile_documents_its_cache_control_header(
