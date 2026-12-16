@@ -1,0 +1,200 @@
+/**
+ * Reading and saving the settings tab (task-settings-edit design D11; ui-design
+ * §資料來源, §儲存的狀態; api-contract §介面文字的來源). It wraps the generated
+ * hooks only; the app-wide defaults for retries, focus and reconnect stay.
+ *
+ * - The settings are read when the settings tab is entered and again when the
+ *   page comes back to it; a section switch remounts the page too, but does not
+ *   read again (`markSectionSwitch`). The options carry the interface language
+ *   in their key, keeping the last names while a new language is read.
+ * - A read refused with `403 PERMISSION_DENIED` or `404 NOT_FOUND` is a lost
+ *   permission for the page to handle; any other failure is this tab's own.
+ * - A save writes the answer into the settings cache and invalidates the task
+ *   read, so the header and the Edit entries follow. Nothing is optimistic.
+ * - A save's failure is classified by its code alone (spec frontend-i18n): the
+ *   result never carries the backend's message, only a 400's paths and codes.
+ *   A `401` goes to the sign-in guard and is not classified here.
+ */
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
+
+import { classifyRejection, isApiError } from "@/api/api-error";
+import {
+  getGetTaskQueryKey,
+  getGetTaskSettingsDetailQueryKey,
+  getGetTaskSettingsOptionsQueryKey,
+  type updateTaskBasicInfo,
+  useCreateTaskBasicInfoImpact,
+  useGetTaskSettingsDetail,
+  useGetTaskSettingsOptions,
+  useUpdateTaskBasicInfo,
+  useUpdateTaskLabelConfig,
+} from "@/api/generated/label-suite";
+import type {
+  TaskBasicInfoDraft,
+  TaskBasicInfoUpdate,
+  TaskCreationOptionsData,
+  TaskLabelConfigUpdate,
+  TaskSettingResetData,
+  TaskSettingsDetailData,
+} from "@/api/generated/label-suite.schemas";
+
+/** A settings save's answer as the client hands it over. */
+type SavedAnswer = Awaited<ReturnType<typeof updateTaskBasicInfo>>;
+
+/** What the settings tab draws from its reads. */
+export type SettingsReadStatus = "loading" | "failed" | "accessLoss" | "ready";
+
+/** The two reads, folded. */
+export interface TaskSettingsRead {
+  /** What to draw. */
+  status: SettingsReadStatus;
+  /** The stored settings; null before the first answer. */
+  detail: TaskSettingsDetailData | null;
+  /** The settings options in the interface language; null before the first answer. */
+  options: TaskCreationOptionsData | null;
+}
+
+/** How a save failed. */
+export type SaveFailureKind =
+  "invalid" | "conflict" | "resetUnconfirmed" | "tooLarge" | "notDraft" | "accessLoss" | "failed";
+
+/** One item of a `400`: its path and rule code, never its message. */
+export interface SaveFieldError {
+  /** The path, as `name` or `config.outputs`. */
+  field: string;
+  /** The rule code. */
+  code: string;
+}
+
+/** A save's failure. */
+export interface SaveFailure {
+  /** How it failed. */
+  kind: SaveFailureKind;
+  /** A `400`'s items; empty otherwise. */
+  errors: readonly SaveFieldError[];
+}
+
+/** A save's result. */
+export type SaveResult<T> = { ok: true; data: T } | { ok: false; failure: SaveFailure };
+
+const CODES: Readonly<Record<string, SaveFailureKind>> = {
+  TASK_SETTINGS_INVALID: "invalid",
+  TASK_SETTINGS_CONFLICT: "conflict",
+  TASK_SETTINGS_RESET_UNCONFIRMED: "resetUnconfirmed",
+  TASK_SETTINGS_REQUEST_TOO_LARGE: "tooLarge",
+  TASK_NOT_DRAFT: "notDraft",
+};
+
+/** The failure a rejected save or read stands for, by its code alone. */
+export function classifySaveError(error: unknown): SaveFailure {
+  if (!isApiError(error)) return { kind: "failed", errors: [] };
+  const rejection = classifyRejection(error);
+  if (rejection === "denied" || rejection === "notFound") return { kind: "accessLoss", errors: [] };
+  const kind = (error.code === null ? undefined : CODES[error.code]) ?? "failed";
+  const errors =
+    kind === "invalid"
+      ? (error.fieldErrors ?? []).map((item) => ({ field: item.field, code: item.code }))
+      : [];
+  return { kind, errors };
+}
+
+/** The tasks whose next mount follows a section switch and must not read again. */
+const switchingSection = new Set<string>();
+
+/** Tells the next mount for `taskId` that it follows a section switch (no read again). */
+export function markSectionSwitch(taskId: string): void {
+  switchingSection.add(taskId);
+}
+
+/** The task's address segment, one path segment whatever the URL held. */
+function pathIdOf(taskId: string): string {
+  return encodeURIComponent(taskId);
+}
+
+function readStatus(errors: readonly unknown[], ready: boolean): SettingsReadStatus {
+  if (errors.some((error) => classifySaveError(error).kind === "accessLoss")) return "accessLoss";
+  if (ready) return "ready";
+  return errors.some((error) => error !== null) ? "failed" : "loading";
+}
+
+/** Reads the settings and the settings options of `taskId`. */
+export function useTaskSettings(taskId: string): TaskSettingsRead {
+  const { i18n } = useTranslation("taskDetail");
+  const pathId = pathIdOf(taskId);
+  const language = i18n.language;
+  const optionsKey = useMemo(
+    () => [...getGetTaskSettingsOptionsQueryKey(pathId), { language }],
+    [pathId, language],
+  );
+  const detail = useGetTaskSettingsDetail(pathId, {
+    query: { staleTime: Infinity, refetchOnMount: false },
+  });
+  const options = useGetTaskSettingsOptions(pathId, {
+    query: { queryKey: optionsKey, staleTime: Infinity, placeholderData: keepPreviousData },
+  });
+
+  const { refetch } = detail;
+  const hasData = detail.data !== undefined;
+  const decided = useRef(false);
+  // Only the mount decides whether to read again; later renders never do.
+  useEffect(() => {
+    if (decided.current) return;
+    decided.current = true;
+    const afterSectionSwitch = switchingSection.delete(taskId);
+    if (!afterSectionSwitch && hasData) void refetch();
+  }, [taskId, hasData, refetch]);
+
+  const detailData = detail.data?.data ?? null;
+  const optionsData = options.data?.data ?? null;
+  return {
+    status: readStatus([detail.error, options.error], detailData !== null && optionsData !== null),
+    detail: detailData,
+    options: optionsData,
+  };
+}
+
+/** The three writes of the settings tab. */
+export interface TaskSettingsSaves {
+  /** Saves the basics. */
+  saveBasicInfo: (body: TaskBasicInfoUpdate) => Promise<SaveResult<TaskSettingsDetailData>>;
+  /** Saves the label settings. */
+  saveLabelConfig: (body: TaskLabelConfigUpdate) => Promise<SaveResult<TaskSettingsDetailData>>;
+  /** Checks what a basics save would reset; nothing is written. */
+  checkImpact: (body: TaskBasicInfoDraft) => Promise<SaveResult<TaskSettingResetData[]>>;
+}
+
+async function settle<T, R>(run: () => Promise<R>, pick: (answer: R) => T): Promise<SaveResult<T>> {
+  try {
+    return { ok: true, data: pick(await run()) };
+  } catch (error) {
+    return { ok: false, failure: classifySaveError(error) };
+  }
+}
+
+/** The settings tab's writes for `taskId`. */
+export function useSaveTaskSettings(taskId: string): TaskSettingsSaves {
+  const queryClient = useQueryClient();
+  const pathId = pathIdOf(taskId);
+  const basic = useUpdateTaskBasicInfo();
+  const label = useUpdateTaskLabelConfig();
+  const impact = useCreateTaskBasicInfoImpact();
+
+  const saved = (answer: SavedAnswer): TaskSettingsDetailData => {
+    queryClient.setQueryData(getGetTaskSettingsDetailQueryKey(pathId), answer);
+    void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(pathId), exact: true });
+    return answer.data;
+  };
+
+  return {
+    saveBasicInfo: (body) => settle(() => basic.mutateAsync({ taskId: pathId, data: body }), saved),
+    saveLabelConfig: (body) =>
+      settle(() => label.mutateAsync({ taskId: pathId, data: body }), saved),
+    checkImpact: (body) =>
+      settle(
+        () => impact.mutateAsync({ taskId: pathId, data: body }),
+        (answer) => answer.data.resets,
+      ),
+  };
+}
