@@ -2063,24 +2063,25 @@ sequenceDiagram
 
 ## task
 
-任務管理的後端。目前有任務組的五張表與授權用的任務成員身分：`task`（分批落地，前兩批十三欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_creation_request`，讀生效中任務角色的 `TaskRoleReader`，03-01 任務列表的四個端點（見 [§03-01 任務列表](#03-01-任務列表)），03-02 新增任務的建立選項與建立任務兩個端點（見 [§03-02 新增任務](#03-02-新增任務)），以及 03-03 任務詳情讀標頭、呼叫者的任務角色與可做操作的一個端點（見 [§03-03 任務詳情](#03-03-任務詳情)）；其餘 03、04 端點與 21 張表未實作。`app.main` 組裝時把 `TaskRoleReader` 放進 `app.state.task_membership_reader`，授權第 2 步經 `app/core/authz.py` 的 `TaskMembershipReader`（Protocol）讀任務角色，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`；做法同 [§admin](#admin) 的 `AdminPermissionMatrixProvider`）。`app.main` 的 `_mount_modules` 以 `include_router(task_router, tags=["task"])` 把 `router.py` 掛進 `/api/v1`，`OPENAPI_TAGS` 的 `task` 排在 `dashboard` 與 `admin` 之間，說明涵蓋任務列表、建立任務、任務詳情與封存草稿任務。本模組不 import 其他業務模組，沒有 `ignore_imports`；`users` 只以資料庫層的 FK 參照。
+任務管理的後端。目前有任務組的五張表與授權用的任務成員身分：`task`（分批落地，前兩批十三欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_creation_request`，讀生效中任務角色的 `TaskRoleReader`，03-01 任務列表的四個端點（見 [§03-01 任務列表](#03-01-任務列表)），03-02 新增任務的建立選項與建立任務兩個端點（見 [§03-02 新增任務](#03-02-新增任務)），03-03 任務詳情讀標頭、呼叫者的任務角色與可做操作的一個端點（見 [§03-03 任務詳情](#03-03-任務詳情)），以及 03-03 設定分頁讀設定、讀設定選項、試算影響、儲存基本資料與儲存標記設定的五個端點（見 [§03-03 調整任務設定](#03-03-調整任務設定)）；其餘 03、04 端點與 21 張表未實作。`app.main` 組裝時把 `TaskRoleReader` 放進 `app.state.task_membership_reader`，授權第 2 步經 `app/core/authz.py` 的 `TaskMembershipReader`（Protocol）讀任務角色，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`；做法同 [§admin](#admin) 的 `AdminPermissionMatrixProvider`）。`app.main` 的 `_mount_modules` 以 `include_router(task_router, tags=["task"])` 把 `router.py` 掛進 `/api/v1`，`OPENAPI_TAGS` 的 `task` 排在 `dashboard` 與 `admin` 之間，說明涵蓋任務列表、建立任務、任務詳情、任務設定與封存草稿任務。本模組只有一處跨模組呼叫：`service/settings.py` 讀建立者目前的姓名時呼叫 `account` service 的公開函式 `actor_names`，independence 契約為它加一條 `ignore_imports`（`app.modules.task.service.settings -> app.modules.account.service`，[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)）；其餘對 `users` 只以資料庫層的 FK 參照。
 
 「生效中」只認 `membership_status = 'active'`，而且任務沒有封存：邀請中、已停用、已移除（`removed`）與不是成員的人，以及已封存任務的每一位成員，都讀不到任何角色；系統角色也不隱含任務角色。已封存的任務因此在每個任務範圍的操作與回報裡都與不存在相同，之後的復原封存要走平台層的授權，不能用任務範圍的授權。單一任務與一批任務走同一個查詢，有效成員的條件 `active_membership` 只寫在 repository 一處，本模組其他要篩「自己參與的任務」的查詢也用它，所以授權第 2 步與之後的列表對「有效成員」只有一種認定。每次都從資料庫讀，不快取、只讀、不 commit。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router.py` | 任務列表的端點，見 [§03-01 任務列表](#03-01-任務列表)；新增任務的建立選項與建立任務端點，見 [§03-02 新增任務](#03-02-新增任務)；任務詳情的讀取端點，見 [§03-03 任務詳情](#03-03-任務詳情)；建立任務的 multipart 讀取在 `creation_form.py`（router 輔助） |
-| Service | `service/`（套件） | `memberships.py` 的 `TaskRoleReader`：`active_roles(db, task_id, user_id)` 實作 `core.authz.TaskMembershipReader`，回這個人在這個任務的生效角色（沒有時是空集合）；`active_roles_by_task(db, task_ids, user_id)` 一次讀一批任務，至多 `MAX_TASK_IDS`（100）個（重複的任務只算一次）、超過丟 `ValueError` 而且不查詢，空集合不查詢，每個要求的任務都在結果裡、沒有生效角色時是空集合。兩個方法都只呼叫 repository 的同一個查詢。呼叫端只從 `service/__init__.py` import；其他模組要讀成員身分時經這裡的公開函式（[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)） |
-| Repository | `repository/`（套件） | `memberships.py` 的 `TaskMembershipRepository`：`active_role_rows(task_ids, user_id)` 以一個 `SELECT` 讀 `(task_id, task_role)`，資料庫裡不是三種任務角色之一的值不回；模組層函式 `active_membership(user_id)` 回有效成員的 SQL 條件：這個人的 `membership_status = 'active'`，加上以 `EXISTS` 子查詢確認任務的 `archived_at` 為空。`listing.py` 放任務列表、封存與任務詳情讀一個未封存任務的 `find_detail`，`creation.py` 放建立任務的寫入與重送紀錄，見 [§03-01 任務列表](#03-01-任務列表)、[§03-02 新增任務](#03-02-新增任務)、[§03-03 任務詳情](#03-03-任務詳情)；呼叫端只從 `repository/__init__.py` import。不 commit |
+| Router | `router/`（套件） | `__init__.py` 組出模組的 `router` 與 `OPENAPI_COMPONENT_MODELS`，`app.main` 只 import 它；`listing.py` 是任務列表的端點，見 [§03-01 任務列表](#03-01-任務列表)；`creation.py` 是新增任務的建立選項與建立任務端點，見 [§03-02 新增任務](#03-02-新增任務)；`detail.py` 是任務詳情的讀取端點，見 [§03-03 任務詳情](#03-03-任務詳情)；`settings.py` 是設定分頁的五個端點，見 [§03-03 調整任務設定](#03-03-調整任務設定)；共用的錯誤回應、`Cache-Control` 與語言取用在 `common.py`；建立任務的 multipart 讀取在 `creation_form.py`（router 輔助） |
+| Service | `service/`（套件） | `memberships.py` 的 `TaskRoleReader`：`active_roles(db, task_id, user_id)` 實作 `core.authz.TaskMembershipReader`，回這個人在這個任務的生效角色（沒有時是空集合）；`active_roles_by_task(db, task_ids, user_id)` 一次讀一批任務，至多 `MAX_TASK_IDS`（100）個（重複的任務只算一次）、超過丟 `ValueError` 而且不查詢，空集合不查詢，每個要求的任務都在結果裡、沒有生效角色時是空集合。兩個方法都只呼叫 repository 的同一個查詢。`settings.py`、`settings_update.py` 與 `conditions.py` 是設定分頁的讀取、儲存與「只有草稿可寫」的第 4 步條件，見 [§03-03 調整任務設定](#03-03-調整任務設定)。呼叫端只從 `service/__init__.py` import；其他模組要讀成員身分時經這裡的公開函式（[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)） |
+| Repository | `repository/`（套件） | `memberships.py` 的 `TaskMembershipRepository`：`active_role_rows(task_ids, user_id)` 以一個 `SELECT` 讀 `(task_id, task_role)`，資料庫裡不是三種任務角色之一的值不回；模組層函式 `active_membership(user_id)` 回有效成員的 SQL 條件：這個人的 `membership_status = 'active'`，加上以 `EXISTS` 子查詢確認任務的 `archived_at` 為空。`listing.py` 放任務列表、封存與任務詳情讀一個未封存任務的 `find_detail`，`creation.py` 放建立任務的寫入與重送紀錄，`settings.py` 放設定分頁讀當前設定、條件式更新任務與新增設定版本，見 [§03-01 任務列表](#03-01-任務列表)、[§03-02 新增任務](#03-02-新增任務)、[§03-03 任務詳情](#03-03-任務詳情)、[§03-03 調整任務設定](#03-03-調整任務設定)；呼叫端只從 `repository/__init__.py` import。不 commit |
 | Models | `models/`（套件） | `tasks.py` 的 `Task`（前兩批十三欄）、`config_versions.py` 的 `TaskConfigVersion`、`guideline_versions.py` 的 `TaskGuidelineVersion`、`memberships.py` 的 `TaskMembership`、`creation_requests.py` 的 `TaskCreationRequest`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `task` 組。`task_role` 的 CHECK 由 `core.permissions.TASK_ROLES` 推出，`status` 的 CHECK 由 `statuses.py` 推出，`membership_status` 的 CHECK 由 `MEMBERSHIP_STATUSES`（`invited`、`active`、`disabled`、`removed`）推出；`TaskMembership` 的唯一限制是只算未移除列的部分唯一索引 `ix_task_membership_task_user_role_not_removed`，`postgresql_where` 與 `sqlite_where` 寫同一個條件；`Task` 指向當前設定版本與當前指引版本的兩個延後複合 FK 都設 `use_alter=True`，見 [§資料庫雙層](#資料庫雙層) |
-| Schemas | `schemas/`（套件） | `listing.py` 是任務列表的回應與 service 的輸入，見 [§03-01 任務列表](#03-01-任務列表)；`creation_options.py` 是建立選項的回應、`task_create.py` 是建立任務的請求與回應，見 [§03-02 新增任務](#03-02-新增任務)；`detail.py` 是任務詳情的回應，見 [§03-03 任務詳情](#03-03-任務詳情)；呼叫端只從 `schemas/__init__.py` import |
+| Schemas | `schemas/`（套件） | `listing.py` 是任務列表的回應與 service 的輸入，見 [§03-01 任務列表](#03-01-任務列表)；`creation_options.py` 是建立選項的回應、`task_create.py` 是建立任務的請求與回應，見 [§03-02 新增任務](#03-02-新增任務)；`detail.py` 是任務詳情的回應，見 [§03-03 任務詳情](#03-03-任務詳情)；`settings.py` 是設定分頁的請求與回應，見 [§03-03 調整任務設定](#03-03-調整任務設定)；呼叫端只從 `schemas/__init__.py` import |
 | 常數 | `statuses.py` | 五個任務狀態的 key：`TaskStatus`（`Literal`）與 `TASK_STATUSES`；`as_task_status` 把讀到的 `task.status` 轉成 `TaskStatus`，不是五個狀態之一時丟 `ValueError`，任務列表與任務詳情共用；兩個標記階段 `AnnotationStage`、`ANNOTATION_STAGES`，`stage_of`、`statuses_in_stage`，以及狀態、標記階段與「未建立清單」的中英文名稱（`status_name`、`stage_name`、`no_list_yet_name`，只供關鍵字比對） |
 | 設定 | `output_types.py`、`output_types.json` | 輸出類型名單，見 [§03-01 任務列表](#03-01-任務列表) |
 | 設定 | `creation_options.py`、`creation_options.json` | 新增任務的大分類（含試標比例）、輸入類型（含項目對名稱的退回值）、自動猜測輸入欄位的線索詞、九個上限與重送期限，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `output_settings.py`、`output_settings_rules.py`、`output_settings.json` | 每一種輸出類型的設定欄位宣告、預設值與檢查規則，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `output_settings_parts.py`、`label_tree_rules.py`、`task_config_rules.py` | 宣告裡的範本、帶入形狀與實體來源的讀取，階層標籤樹的規則，以及整份設定的檢查，見 [§03-02 新增任務](#03-02-新增任務) |
-| 設定 | `task_create_rules.py`、`guideline_attachments.py` | 建立任務的請求在寫入前的整套檢查，以及說明附件的上傳政策，見 [§03-02 新增任務](#03-02-新增任務) |
-| 錯誤 | `errors.py` | 刪除草稿任務的兩種拒絕，見 [§03-01 任務列表](#03-01-任務列表)；建立任務的四種拒絕，見 [§03-02 新增任務](#03-02-新增任務) |
+| 設定 | `task_create_rules.py`、`guideline_attachments.py` | 建立任務的請求在寫入前的整套檢查，以及說明附件的上傳政策，見 [§03-02 新增任務](#03-02-新增任務)；任務名稱、第一步選擇與欄位用途三段檢查拆成公開函式，設定分頁共用 |
+| 設定 | `task_settings_rules.py` | 設定分頁儲存前的檢查、依新的三組選擇調整整份設定、要被重設的值與 revision 的轉換，見 [§03-03 調整任務設定](#03-03-調整任務設定) |
+| 錯誤 | `errors.py` | 刪除草稿任務的兩種拒絕，見 [§03-01 任務列表](#03-01-任務列表)；建立任務的四種拒絕，見 [§03-02 新增任務](#03-02-新增任務)；設定分頁的三種拒絕，以及沿用的 `TaskNotDraftError`，見 [§03-03 調整任務設定](#03-03-調整任務設定) |
 
 ### 分層與類別
 
@@ -2856,6 +2857,183 @@ sequenceDiagram
       Service-->>Router: TaskDetailData
       Router-->>Client: 200 envelope（Cache-Control: private, no-store）
     end
+  end
+```
+
+### 03-03 調整任務設定
+
+03-03 設定分頁的「基本資料」與「標記設定」兩個區塊在本模組有五個端點，都掛在 `/api/v1` 下、tag 為 `task`，都是任務範圍的端點（`task_id_param="taskId"`）。兩個讀取端點掛 `require_permission(task.detail.view, …)`，專案負責人與審核員都讀得到；試算影響與兩個儲存端點掛 `require_permission(task.detail.edit, …, conditions=(TASK_DRAFT_ONLY,))`，授權第 4 步只放行草稿。讀取回 `Cache-Control: private, no-store`；設定選項依語言而變，另帶 `Vary: Accept-Language`。三個寫入端點都不在 CSRF 放行清單。
+
+| 端點 | 授權 | 做什麼 |
+| :--- | :--- | :--- |
+| `GET /tasks/{taskId}/task-settings-detail`（`getTaskSettingsDetail`） | `task.detail.view` | 兩個區塊的檢視與進編輯時的初值：任務名稱、三組選擇、欄位用途、清單標題、對話串對應、整份設定（`input_type`、`item_names`、`outputs[]`，與建立任務送出的形狀相同）、設定檔檔名、建立者目前的姓名、建立與更新時間，以及這一刻的 `revision` |
+| `GET /tasks/{taskId}/task-settings-options`（`getTaskSettingsOptions`） | `task.detail.view` | 與 `getTaskCreationOptions` 同一個回應（大分類、輸入類型、輸出類型的設定宣告、範本與上限），由 `TaskCreationService.options` 組出；只換授權的格，所以「建立新任務」那一格關掉的專案負責人仍能編輯自己任務的設定 |
+| `POST /tasks/{taskId}/task-basic-info-impacts`（`createTaskBasicInfoImpact`） | `task.detail.edit` + 草稿 | 以這次要存的基本資料試算會被重設的值，回每一項的目前值與儲存後的值；不寫入、不 commit |
+| `PUT /tasks/{taskId}/task-basic-info`（`updateTaskBasicInfo`） | `task.detail.edit` + 草稿 | 整個基本資料區塊一次存進去；有值會被重設而請求沒有確認時拒絕 |
+| `PUT /tasks/{taskId}/task-label-config`（`updateTaskLabelConfig`） | `task.detail.edit` + 草稿 | 整份標記設定一次存進去；設定檔檔名只在這裡寫入 |
+
+- **只有草稿可寫（授權第 4 步）**：`service/conditions.py` 的 `TaskDraftCondition` 實作 `core.authz.AccessCondition`，`kind` 為 `task_state`，以 `TaskRepository.find_for_archive` 讀任務狀態：讀不到丟 `NotFoundError`，不是草稿丟 `TaskNotDraftError`（`409 TASK_NOT_DRAFT`）。模組層常數 `TASK_DRAFT_ONLY` 是它的唯一實例，三個寫入端點共用。第 3 步在它之前，所以審核員與「編輯任務設定」那一格被關掉的專案負責人拿到的是 `403 PERMISSION_DENIED`，不會因任務狀態而看到 `409`。條件只擋請求進來時的狀態；寫入那一刻的狀態由條件式 `UPDATE` 再確認一次。
+- **revision 前置條件**：讀取端點回 `revision`，是 `task.updated_at` 轉成的不透明字串（`task_settings_rules.py` 的 `revision_of`、`updated_at_of`）；寫入端點都要帶回它。service 先比對讀到的 `updated_at`，不同就回 `409 TASK_SETTINGS_CONFLICT`，再做內容檢查；寫入時以 `TaskSettingsRepository.update_current` 的一個條件式 `UPDATE`（`status = 'draft'`、未封存、`updated_at` 等於帶回的值、呼叫者仍是有效專案負責人）同時確認狀態與版本。沒有更新到列時再讀一次說明原因：任務不見或沒有生效角色是 `404`，有角色但不是專案負責人是 `403 PERMISSION_DENIED`，不是草稿是 `409 TASK_NOT_DRAFT`，其餘是 `409 TASK_SETTINGS_CONFLICT`。
+- **全有或全無**：一次儲存在一個交易裡做完：條件式更新 `task` 的 `name`、`current_config_version_id`、`sampling_value`、`updated_at`，再新增一列 `task_config_version`（`version_no` 為這個任務現有最大值加一）；任何一步失敗都 rollback，交易由 service 擁有（[B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層)）。任務指向當前設定版本是延後複合 FK，所以先更新 `task`、後新增版本列，提交時才檢查。整份設定的摘要（`content_digest`）與名稱都沒有變、也沒有值要重設時不寫入、不更新 `updated_at`，直接回目前的設定。
+- **基本資料的內容**：可改任務名稱、三組選擇（大分類、輸入類型、輸出類型）、欄位用途、清單標題與對話串對應（`null` 存成「沒有」）。欄位用途只能在已存的欄位之間調整，不能加入新欄位名稱；資料列來源與宣告的資料集總筆數沿用已存的值。檢查重用 `task_create_rules.py` 拆出的 `check_task_name`、`check_first_step`、`check_columns`，路徑從請求的欄位開始。整份設定由 `compose_config` 依新的三組選擇調整：仍選著的輸出類型保留已存的片段，取消的移除，新加的以 `default_settings` 依請求語言組出預設片段，宣告了實體來源（`entitySource`）的片段依來源類型有沒有被選加上或拿掉那個鍵，輸入類型改了時 `item_names` 依新輸入類型的退回名稱個數重設成空字串（沒有退回名稱時拿掉）；調整後的整份設定再過一次 `validate_task_config`。規則只讀宣告與建立選項，不認得任何輸出類型或大分類的名字。
+- **要被重設的值**：`plan_resets` 比較儲存前後，三組選擇有任何一組改變時，以新選擇的大分類中最高的 `dryRunSampleRatio` 乘宣告的資料集總筆數、四捨五入（0.5 進位），再夾在 1 與總筆數減 1 之間，得到建議的抽樣筆數；和目前的 `sampling_value` 不同才列為一項重設。試算端點與儲存端點呼叫同一個函式；儲存時有重設項而請求的 `acknowledgeResets` 不是 `true`，回 `409 TASK_SETTINGS_RESET_UNCONFIRMED`、不寫入。
+- **標記設定的內容**：整份設定與設定檔檔名。設定的輸入類型與輸出類型集合必須和已存的三組選擇相同，以 `validate_task_config` 依已存的選擇檢查（少了某個輸出類型就不通過）；存入時 `outputs[]` 依已存的輸出類型順序排列。`configFileName` 為 `null` 時沿用已存的檔名，是字串時只取最後一段路徑、不得含控制字元、去空白後不得為空、至多 255 字，寫進設定版本的 `config_file_name` 鍵。
+- **錯誤不回送值**：內容檢查不通過回 `400 TASK_SETTINGS_INVALID`，`errors` 每一項只有路徑與規則代碼，不帶送來的值或檔名。
+- **不推導單一任務類型**：設定版本只存三組選擇，不另存或回傳一個單一的任務類型。
+- **不寫稽核紀錄**：基本資料與標記設定的儲存沒有異動紀錄的規格要求；歷史由不可變的 `task_config_version` 保留。
+- **答案隔離**：標記員在授權第 3 步就被擋下；回應的欄位用途只有欄位名稱與用途、沒有任何資料值，設定片段不含參考答案的鍵（建立時就被檢查擋下），本模組不讀資料集或標記結果。
+- **依賴**：建立者姓名經 `account` service 的 `actor_names`（[§預期的跨模組呼叫](#預期的跨模組呼叫) 第 1 列），是本模組唯一的 `ignore_imports`；授權用 `app/core/authz.py` 的 `require_permission` 與 `AccessCondition`；其餘只碰本模組的 `task`、`task_config_version` 與 `task_membership`。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/settings.py` | 五個 handler：授權依賴先於 body 驗證；把 `AccessGrant`、請求模型與請求語言交給 service，包 envelope，讀取設定 `Cache-Control`（選項另加 `Vary`） |
+| Service | `service/settings.py` | `TaskSettingsService.detail(grant)`：讀當前設定並以 `actor_names` 取建立者姓名；只讀、不 commit |
+| Service | `service/settings_update.py` | `TaskSettingsUpdateService` 的 `impact`、`update_basic_info`、`update_label_config`：比對 revision、檢查、組出新的設定版本、條件式寫入、commit 或 rollback，成功後回 `TaskSettingsService.detail` 的結果 |
+| Service | `service/conditions.py` | `TaskDraftCondition` 與 `TASK_DRAFT_ONLY` |
+| Repository | `repository/settings.py` | `TaskSettingsRepository`：`find_settings(task_id)` 一個 `SELECT` 連當前設定版本讀出 `TaskSettingsRow`；`update_current(...)` 條件式 `UPDATE`，以影響列數回 `bool`；`add_config_version(...)` 讀這個任務最大的 `version_no` 再新增一列。不 commit |
+| Schemas | `schemas/settings.py` | `TaskSettingsDetailData`、`TaskCreatorData`、`TaskBasicInfoImpactData`、`TaskSettingResetData`（回應）；`TaskBasicInfoDraft`、`TaskBasicInfoUpdate`、`TaskLabelConfigUpdate`（請求，未宣告的欄位一律拒絕）；對話串對應沿用 `TaskThreadFields` |
+| 設定 | `task_settings_rules.py` | `StoredSettings`、`SettingsSelection`、`SettingReset`；`check_basic_info`、`check_label_config`、`compose_config`、`plan_resets`、`suggested_sampling`、`revision_of`、`updated_at_of`，都是純函式 |
+| 設定 | `service/task_create_payload.py` | `config_payload_of` 改由共用的 `build_config_payload` 組出，建立任務與設定分頁寫同一種 `config_payload` |
+| 錯誤 | `errors.py` | `TaskSettingsInvalidError`（`400 TASK_SETTINGS_INVALID`，帶 `errors`）、`TaskSettingsConflictError`（`409 TASK_SETTINGS_CONFLICT`）、`TaskSettingsResetUnconfirmedError`（`409 TASK_SETTINGS_RESET_UNCONFIRMED`）；沿用 `TaskNotDraftError` |
+
+```mermaid
+classDiagram
+  direction LR
+  class TaskSettingsRouter {
+    <<router settings.py>>
+    +get_task_settings_detail(request, response, _task_id UUID, grant AccessGrant, service TaskSettingsService) ApiResponse~TaskSettingsDetailData~
+    +get_task_settings_options(request, response, _task_id UUID, grant AccessGrant, service TaskCreationService) ApiResponse~TaskCreationOptionsData~
+    +create_task_basic_info_impact(request, _task_id UUID, grant AccessGrant, body TaskBasicInfoDraft, service TaskSettingsUpdateService) ApiResponse~TaskBasicInfoImpactData~
+    +update_task_basic_info(request, _task_id UUID, grant AccessGrant, body TaskBasicInfoUpdate, service TaskSettingsUpdateService) ApiResponse~TaskSettingsDetailData~
+    +update_task_label_config(request, _task_id UUID, grant AccessGrant, body TaskLabelConfigUpdate, service TaskSettingsUpdateService) ApiResponse~TaskSettingsDetailData~
+  }
+  class TaskSettingsService {
+    <<service settings.py>>
+    +detail(grant AccessGrant) TaskSettingsDetailData
+  }
+  class TaskSettingsUpdateService {
+    <<service settings_update.py>>
+    +impact(grant AccessGrant, draft TaskBasicInfoDraft) TaskBasicInfoImpactData
+    +update_basic_info(grant AccessGrant, update TaskBasicInfoUpdate, locale str) TaskSettingsDetailData
+    +update_label_config(grant AccessGrant, update TaskLabelConfigUpdate) TaskSettingsDetailData
+  }
+  class TaskDraftCondition {
+    <<service conditions.py>>
+    +kind ConditionKind
+    +check(context AccessContext, db AsyncSession) None
+  }
+  class TaskSettingsRepository {
+    <<repository settings.py>>
+    +find_settings(task_id UUID) TaskSettingsRow | None
+    +update_current(task_id UUID, expected_updated_at datetime, leader_user_id UUID, values TaskCurrentValues, now datetime) bool
+    +add_config_version(task_id UUID, version_id UUID, payload dict, digest str, now datetime) int
+  }
+  class TaskSettingsRules {
+    <<functions task_settings_rules.py>>
+    +check_basic_info(draft TaskBasicInfoDraft, stored StoredSettings, rules TaskCreateRules) list~CreateProblem~
+    +check_label_config(update TaskLabelConfigUpdate, stored StoredSettings, rules TaskCreateRules) list~CreateProblem~
+    +compose_config(stored StoredSettings, selection SettingsSelection, catalog TaskConfigCatalog, locale str) dict
+    +plan_resets(stored StoredSettings, selection SettingsSelection, options TaskCreationOptions) tuple~SettingReset~
+    +revision_of(updated_at datetime) str
+    +updated_at_of(revision str) datetime | None
+  }
+  class AccessCondition {
+    <<Protocol: core.authz>>
+  }
+  class actor_names {
+    <<account service（跨模組）>>
+  }
+  TaskSettingsRouter --> TaskSettingsService
+  TaskSettingsRouter --> TaskSettingsUpdateService
+  TaskSettingsRouter ..> TaskDraftCondition : require_permission(conditions=)
+  TaskDraftCondition ..|> AccessCondition
+  TaskSettingsService --> TaskSettingsRepository
+  TaskSettingsService ..> actor_names
+  TaskSettingsUpdateService --> TaskSettingsRepository
+  TaskSettingsUpdateService --> TaskSettingsService
+  TaskSettingsUpdateService ..> TaskSettingsRules
+```
+
+#### 儲存標記設定
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Auth as require_permission（core）
+  participant Cond as TaskDraftCondition
+  participant Router as update_task_label_config
+  participant Service as TaskSettingsUpdateService
+  participant Repo as TaskSettingsRepository
+  participant DB as 資料庫
+  Client->>Auth: PUT /api/v1/tasks/{taskId}/task-label-config（cookie、CSRF）
+  alt 第 1–2 步不通過
+    Auth-->>Client: 401 AUTH_REQUIRED／404 NOT_FOUND
+  else 第 3 步 task.detail.edit 不通過（審核員、格被關掉）
+    Auth-->>Client: 403 PERMISSION_DENIED
+  else 第 4 步
+    Auth->>Cond: check(context, db)
+    Cond->>DB: SELECT id, status FROM task WHERE id = :id AND archived_at IS NULL
+    alt 不是草稿
+      Cond-->>Client: 409 TASK_NOT_DRAFT
+    else 草稿
+      Auth->>Router: AccessGrant
+      Note over Router: body 不合 schema → 422
+      Router->>Service: update_label_config(grant, update)
+      Service->>Repo: find_settings(task_id)
+      alt revision 與 updated_at 不同
+        Service-->>Client: 409 TASK_SETTINGS_CONFLICT（rollback）
+      else 內容檢查不通過（validate_task_config 依已存的選擇）
+        Service-->>Client: 400 TASK_SETTINGS_INVALID（只有路徑與代碼，rollback）
+      else 摘要與檔名都沒變
+        Service-->>Router: 目前的設定（不寫入）
+      else 寫入
+        Service->>Repo: update_current(…, expected_updated_at, leader)
+        Repo->>DB: UPDATE task SET current_config_version_id, updated_at WHERE id AND status = 'draft' AND archived_at IS NULL AND updated_at = :expected AND EXISTS(有效專案負責人)
+        alt 0 列
+          Service-->>Client: 404／403／409 TASK_NOT_DRAFT／409 TASK_SETTINGS_CONFLICT（重讀說明原因，rollback）
+        else 1 列
+          Service->>Repo: add_config_version(…)
+          Repo->>DB: SELECT max(version_no)；INSERT task_config_version
+          Service->>DB: COMMIT（延後複合 FK 此時檢查）
+          Service-->>Router: TaskSettingsDetailData（新的 revision）
+          Router-->>Client: 200 envelope
+        end
+      end
+    end
+  end
+```
+
+#### 儲存基本資料並確認重設
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Auth as require_permission + TaskDraftCondition
+  participant Router as settings router
+  participant Service as TaskSettingsUpdateService
+  participant Rules as task_settings_rules
+  participant Repo as TaskSettingsRepository
+  participant DB as 資料庫
+  Client->>Auth: POST /api/v1/tasks/{taskId}/task-basic-info-impacts
+  Auth->>Router: AccessGrant（拒絕同上一張圖）
+  Router->>Service: impact(grant, draft)
+  Service->>Repo: find_settings(task_id)
+  Service->>Rules: check_basic_info、compose_config、plan_resets
+  Service-->>Client: 200 envelope（resets：目前值與儲存後的值；不寫入）
+  Client->>Auth: PUT /api/v1/tasks/{taskId}/task-basic-info（acknowledgeResets）
+  Auth->>Router: AccessGrant
+  Router->>Service: update_basic_info(grant, update, locale)
+  Service->>Repo: find_settings(task_id)
+  Service->>Rules: 比對 revision → check_basic_info → compose_config → validate_task_config → plan_resets
+  alt 有重設項而 acknowledgeResets 不是 true
+    Service-->>Client: 409 TASK_SETTINGS_RESET_UNCONFIRMED（rollback）
+  else 可以寫入
+    Service->>Repo: update_current（name、新的設定版本、sampling_value）
+    Repo->>DB: 條件式 UPDATE task
+    Service->>Repo: add_config_version（設定有變時）
+    Service->>DB: COMMIT
+    Service-->>Router: TaskSettingsDetailData
+    Router-->>Client: 200 envelope
   end
 ```
 
@@ -3874,7 +4052,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 引用登入狀態的判定只有預設實作 | `NoSessionReferences` 一律回「沒有引用」；標記作業的表落地之前，13 個月的清除會整筆刪掉到期的登入狀態。那兩張表對 `account_session` 的 FK 是 `RESTRICT`，漏接時刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | 標記工作區與歷程事件的 change 實作 `SessionReferenceChecker` 並接線 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
-| 授權第 4 步的業務條件（任務歸屬與狀態、指派、審核者身分、資料集可見性、依作用角色的條件），以及正式的任務範圍端點 | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點只有 `task` 的 `getTask`（`task.detail.view`），它沒有第 4 步的條件。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
+| 授權第 4 步的其餘業務條件（任務歸屬、草稿以外的任務狀態條件、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `task` 的 `TaskDraftCondition`（只有草稿可寫，掛在設定分頁的三個寫入端點），其餘種類只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點是 `task` 的 `getTask` 與設定分頁的五個端點。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | Cloudflare 或其他邊緣代理在 Nginx 前面；TLS 邊緣之後的 scheme | 後端拿到的是邊緣位址而不是真實用戶端，還原需要 Nginx 的 real_ip 設定；後端看到的 scheme 恆為 `http`；Docker 發布埠的來源位址依平台而異（Docker Desktop 為 `192.168.65.1`，Linux 未測）。後端只信任 Nginx 的固定位址，見 [architecture.mdx 的 §部署與維運](../../development/architecture.mdx#部署與維運) | [ADR-008 的 D1](../../development/adr/008-deployment-and-operations.mdx#d1-compose-加-nginx-當-runtimecloudflare-可選) 尚未落地的 origin 憑證設定（Full (strict) 已決，憑證怎麼放進 Nginx 留到正式部署的 change） |
 | 設定密碼信寄出後寫入失敗 | 新增帳號與重發設定密碼信先當場寄、後寫資料庫；寄出之後寫入失敗（同時有人新增同一個 Email、資料庫故障）時，收件人拿到一條不存在的連結，打開只看到「連結無法使用」，回應是 `409` 或 `500` | 接受：寄不出就不建立帳號是規格要求，交易開著時寄信違反 [B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層) |
 | 佇列持久化 | Redis 單實例、不掛 volume；Redis 重啟或掉訊息時，還在佇列裡的信會遺失，寄信紀錄只在 worker 的 log | [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)：這些信使用者都能重新觸發 |
@@ -3896,6 +4074,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-17 | 03-03 調整任務設定（規劃，待實作後依程式校正）：基本資料與標記設定兩個區塊的五個端點（`getTaskSettingsDetail`、`getTaskSettingsOptions`、`createTaskBasicInfoImpact`、`updateTaskBasicInfo`、`updateTaskLabelConfig`）；第一個第 4 步業務條件 `TaskDraftCondition` 實作在 `task` 模組、沿用 `app/core/` 既有的 `conditions=` 掛點；寫入以 `task.updated_at` 轉成的 revision 當前置條件，一個條件式 `UPDATE` 同時確認草稿、版本與有效專案負責人，再新增一列設定版本；改三組選擇時依建立選項的試標比例重設抽樣筆數，須經試算與確認；`router.py` 因超過 400 行改成套件；建立者姓名經 `account` 的 `actor_names`，新增一條 `ignore_imports`；不改 `app/core/`、不改資料表（[§task](#task)、[§03-03 調整任務設定](#03-03-調整任務設定)、[§已知限制](#已知限制)） | §task 的「本模組不 import 其他業務模組，沒有 `ignore_imports`」與單檔 `router.py`；已知限制的「第 4 步的業務條件只有 Protocol 與測試替身」 | [#764](https://github.com/label-suite/label-suite/issues/764)；[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)、[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-16 | §app factory 與 lifespan 的 `OPENAPI_TAGS` 依程式校正為 `account`、`dashboard`、`task`、`admin`、`health`（[§app factory 與 lifespan](#app-factory-與-lifespan)） | 同節的「目前是 `account`、`admin`、`health`」 | [#763](https://github.com/label-suite/label-suite/issues/763) |
 | 2026-12-16 | 03-03 任務詳情已落地並依實作校正：§task 開頭段補上 `OPENAPI_TAGS` 的 `task` 說明涵蓋任務詳情，分層表的常數列補上列表與詳情共用的 `as_task_status`；§03-03 任務詳情的 Router 列與 Class 圖補上只為 API 文件宣告的路徑參數 `_task_id`，`router.py` 未超過 400 行、沒有拆成套件；Service、Repository、Schemas 三列、Sequence 圖與 §已知限制 和規劃相同（[§task](#task)、[§03-03 任務詳情](#03-03-任務詳情)） | 同日規劃列的「待實作後依程式校正」 | [#763](https://github.com/label-suite/label-suite/issues/763) |
 | 2026-12-16 | 03-03 任務詳情（規劃，待實作後依程式校正）：新端點 `getTask`（`GET /tasks/{taskId}`），本模組第一個任務範圍的端點，掛 `require_permission(task.detail.view, task_id_param="taskId")`；`TaskDetailService.get` 以 `TaskRepository.find_detail` 讀未封存任務，三個可做操作的布林以 `Authorizer.task_cells` 加 `TaskCells.allows` 算；回應不帶還沒有資料來源的回合、IAA 與資料集總筆數；不改 `app/core/`、不改資料表（[§03-03 任務詳情](#03-03-任務詳情)、[§已知限制](#已知限制)） | §task 的「其餘 03、04 端點未實作」只列 03-01、03-02；已知限制的「還沒有任何正式端點掛任務層的鍵」 | [#763](https://github.com/label-suite/label-suite/issues/763) |
