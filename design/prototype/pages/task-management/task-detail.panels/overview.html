@@ -64,6 +64,7 @@
         <div class="split-viz-head">
           <span class="status-hint" id="executionSplitTitle">樣本池分配</span>
         </div>
+        <p class="split-summary" id="splitSummary" data-testid="overview-split-summary"></p>
         <div class="split-bar" id="dataSplitBar" role="img" aria-label="資料分配比例"></div>
         <div class="split-legend split-legend-dynamic" id="splitLegendDynamic"></div>
       </div>
@@ -94,7 +95,7 @@
         <div class="round-history-head">
           <div>
             <h3 class="sub-panel-title" id="roundHistoryTitle">試標回合歷程</h3>
-            <p class="status-hint" id="roundHistoryHint">每個回合使用新的抽樣樣本；通過的回合會解鎖正式標記。</p>
+            <p class="status-hint" id="roundHistoryHint">每個回合使用新的抽樣樣本；IAA 未達標不會擋下推進，可以直接開始正式標記或再試標一回合。</p>
           </div>
         </div>
         <div class="round-timeline" id="trialRoundTimeline"></div>
