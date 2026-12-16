@@ -192,6 +192,41 @@ describe("Toast", () => {
     expect(title).toHaveClass("font-semibold");
   });
 
+  it("keeps the supporting text's line breaks, one line per row", () => {
+    const lines = "「a.docx」不是支援的格式。\n「b.gif」不是支援的格式。";
+    render(
+      <ToastProvider>
+        <Toast variant="error" message="m" description={lines} />
+        <ToastViewport />
+      </ToastProvider>,
+    );
+
+    const description = document.querySelector('[data-slot="toast-description"]');
+    expect(description).toHaveClass("whitespace-pre-line");
+    expect(description?.textContent).toBe(lines);
+  });
+
+  it("leaves a one-line supporting text as it was", () => {
+    render(
+      <ToastProvider>
+        <Toast variant="success" message="User created" description="Password setup email sent" />
+        <ToastViewport />
+      </ToastProvider>,
+    );
+
+    const description = document.querySelector('[data-slot="toast-description"]');
+    expect(description?.textContent).toBe("Password setup email sent");
+    expect(description?.className.split(/\s+/).sort()).toEqual(
+      [
+        "block",
+        "mt-0.5",
+        "text-(length:--text-label)",
+        "text-muted-foreground",
+        "whitespace-pre-line",
+      ].sort(),
+    );
+  });
+
   it("draws no supporting line when none is given", () => {
     render(
       <ToastProvider>

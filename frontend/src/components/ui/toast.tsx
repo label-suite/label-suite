@@ -36,7 +36,7 @@ export interface ToastNotice {
   variant: ToastVariant;
   /** The title line, already translated. */
   message: string;
-  /** The supporting line under the title, already translated. */
+  /** The supporting text under the title, already translated; each `\n` starts a new line. */
   description?: string;
   /**
    * The failed request's trace id, drawn as the toast's last row
@@ -121,7 +121,10 @@ export interface ToastProps extends Omit<
   variant: ToastVariant;
   /** The message text: the toast's title line. */
   message: React.ReactNode;
-  /** An optional supporting line under the message (user-management ui-design §提示文字). */
+  /**
+   * An optional supporting line under the message (user-management ui-design
+   * §提示文字); its line breaks are kept (task-new-create design D12).
+   */
   description?: React.ReactNode;
   /**
    * An optional node drawn as the text column's last row, under the
@@ -180,7 +183,7 @@ function Toast({
               <span className="block font-semibold">{message}</span>
               <span
                 data-slot="toast-description"
-                className="mt-0.5 block text-(length:--text-label) text-muted-foreground"
+                className="mt-0.5 block text-(length:--text-label) whitespace-pre-line text-muted-foreground"
               >
                 {description}
               </span>

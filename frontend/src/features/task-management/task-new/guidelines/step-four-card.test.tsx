@@ -291,6 +291,32 @@ describe("附件逐檔檢查", () => {
     expect(rowNames("提供給審核員")).toEqual([]);
   });
 
+  it("two files kept out at once: one notice whose text has each file on its own line", async () => {
+    const user = await reachStepFour();
+
+    await user.upload(fileInput("提供給標記員"), [file("notes.docx"), file("cat.gif")]);
+
+    expect(notices).toHaveLength(1);
+    const lines = [notices[0]?.message ?? "", ...(notices[0]?.description ?? "").split("\n")];
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("notes.docx");
+    expect(lines[0]).not.toContain("cat.gif");
+    expect(lines[1]).toContain("cat.gif");
+    expect(lines[1]).not.toContain("notes.docx");
+  });
+
+  it("three files kept out: the later two each on their own line of the description", async () => {
+    const user = await reachStepFour();
+
+    await user.upload(fileInput("提供給標記員"), [file("a.docx"), file("b.gif"), file("c.exe")]);
+
+    const description = notices[0]?.description ?? "";
+    expect(description.split("\n")).toEqual([
+      "「b.gif」不是支援的格式，沒有加入。附件只接受 PDF、圖片（PNG、JPG、JPEG、WebP）或 Markdown。",
+      "「c.exe」不是支援的格式，沒有加入。附件只接受 PDF、圖片（PNG、JPG、JPEG、WebP）或 Markdown。",
+    ]);
+  });
+
   it("同名檔案各自一列", async () => {
     const user = await reachStepFour();
 
