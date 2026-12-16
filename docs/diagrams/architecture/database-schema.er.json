@@ -1,8 +1,8 @@
 {
  "$schema": "https://raw.githubusercontent.com/SteveLin100132/notecraft/main/plugins/er-diagram-renderer/schema.json",
  "meta": {
-  "title": "Label Suite 候選資料表 ER 圖（46 張）",
-  "description": "**大部分是規劃結構。** 已落地業務表：**17**——`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`）與稽核紀錄 `audit_events`（Alembic revision `bf7c320e6b58`），以及 `task` 組的 `task`（只有第一批九欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`），其餘 29 張沒有 revision 也沒有 ORM model。要查「實際落地了什麼」，唯一的辦法是讀 Alembic revision 與資料庫 metadata，不是讀這張圖。\\n\\n本圖顯示 **46 張候選表、392 欄、43 個單欄 FK**。每一欄的中文意義、可空性與**規格來源**都來自[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)；哪些資料要存則來自[資料欄位盤點總帳](/notes/diagrams/architecture/data-field-inventory)。\\n\\n**這張圖畫不出來的東西有兩類，都在字典裡**：**複合 FK**（例如「父版本不得跨資料集」要 `(dataset_id, parent_version_id)` 兩欄一起比），以及**只能在應用層擋的限制**（例如版本來源不得形成循環、名冊的子集合關係）。逐條內容在字典各組的「組的關聯與限制」小節，以及幾張表自己的限制表裡。**圖上沒有線不代表沒有限制。**應用層的限制字典數得出來（**28 條落在 DB、24 條只能在應用層擋**，數法寫在字典的附錄）；**複合 FK 刻意不寫條數**，理由同樣在字典的附錄。\\n\\n**分析報告沒有表**：05-02 的 64 個欄位列全部即時計算，不建分析表（盤點總帳 D4），不是漏畫。",
+  "title": "Label Suite 候選資料表 ER 圖（47 張）",
+  "description": "**大部分是規劃結構。** 已落地業務表：**17**——`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`）與稽核紀錄 `audit_events`（Alembic revision `bf7c320e6b58`），以及 `task` 組的 `task`（只有第一批九欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`），其餘 30 張沒有 revision 也沒有 ORM model。要查「實際落地了什麼」，唯一的辦法是讀 Alembic revision 與資料庫 metadata，不是讀這張圖。\\n\\n本圖顯示 **47 張候選表、399 欄、45 個單欄 FK**。每一欄的中文意義、可空性與**規格來源**都來自[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)；哪些資料要存則來自[資料欄位盤點總帳](/notes/diagrams/architecture/data-field-inventory)。\\n\\n**這張圖畫不出來的東西有兩類，都在字典裡**：**複合 FK**（例如「父版本不得跨資料集」要 `(dataset_id, parent_version_id)` 兩欄一起比），以及**只能在應用層擋的限制**（例如版本來源不得形成循環、名冊的子集合關係）。逐條內容在字典各組的「組的關聯與限制」小節，以及幾張表自己的限制表裡。**圖上沒有線不代表沒有限制。**應用層的限制字典數得出來（**28 條落在 DB、24 條只能在應用層擋**，數法寫在字典的附錄）；**複合 FK 刻意不寫條數**，理由同樣在字典的附錄。\\n\\n**分析報告沒有表**：05-02 的 64 個欄位列全部即時計算，不建分析表（盤點總帳 D4），不是漏畫。",
   "source": "/notes/diagrams/architecture/data-table-dictionary",
   "backTo": "/notes/diagrams/architecture/data-field-inventory"
  },
@@ -71,7 +71,7 @@
   {
    "key": "task",
    "label": "任務管理",
-   "description": "對應模組 03 任務管理。資料責任：任務本體、設定版本、指引版本、成員、審核員名冊。**全部是候選表，尚未進行資料庫遷移。**"
+   "description": "對應模組 03 任務管理。資料責任：任務本體、設定版本、指引版本、成員、審核員名冊、建立任務的重送紀錄。**全部是候選表，尚未進行資料庫遷移。**"
   },
   {
    "key": "run",
@@ -1218,8 +1218,8 @@
     {
      "name": "dataset_version_id",
      "type": "uuid",
-     "required": "required",
-     "note": "當前綁定的已定版快照；FK → dataset_version.id，RESTRICT。來源：03-03：資料集至少一個；草稿可重綁",
+     "required": "nullable",
+     "note": "當前綁定的已定版快照；FK → dataset_version.id，RESTRICT。來源：03-03：資料集至少一個；草稿可重綁。建立任務不交出資料集，所以草稿在綁定資料集之前為空；發布前必須有，由應用層擋",
      "fk": "dataset_version"
     },
     {
@@ -1308,7 +1308,7 @@
      "note": "更新時間；索引 ix_task_updated_at_id (updated_at, id)（排序用，id 是打破同值的尾鍵）。來源：03-01：預設由新到舊排序"
     }
    ],
-   "description": "**已落地**：Alembic revision `c5917723a094`（只落地第一批九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`）\n\n**只保存當前可變設定與版本指標**，不複製歷史執行的資料集、設定與指引——那些在各自的版本表裡。\n\n**兩欄是本專案新增的，原始規劃完全沒有：** `archived_at` 與 `archived_by_user_id`。原始 `task` 的 15 欄裡**沒有任何封存欄**，而 [03-01](/notes/specs/03-task-management/01-task-list#資料欄位) 明寫封存後「資料留著供查核與復原」。\n\n**這張表分批落地。** 第一批只有任務列表、刪除草稿任務與任務層授權用到的九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`；其餘欄位隨各自依賴的表落地，由建立任務與任務詳情的 migration 補上，後補的 `NOT NULL` 欄位要在第一筆任務寫入之前補齊。\n\n**三個「當前版本指標」是延後複合 FK，不是普通 FK。** 任務與它的設定版本互相參照（任務指向當前版本、版本指向擁有任務），所以建立時要在**同一個交易**裡預配置 UUID、兩邊都寫完才檢查。複合而不是單欄，是為了擋住「當前版本屬於另一個任務」——這和 `dataset_version` 的父版本同一個理由。延後的 FK 是 `DEFERRABLE INITIALLY DEFERRED`，刪除行為只能是 NO ACTION（PostgreSQL 的 RESTRICT 不能延後）。\n\n**規格來源**：[03-01](/notes/specs/03-task-management/01-task-list#資料欄位)、[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
+   "description": "**已落地**：Alembic revision `c5917723a094`（只落地第一批九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`）\n\n**只保存當前可變設定與版本指標**，不複製歷史執行的資料集、設定與指引——那些在各自的版本表裡。\n\n**兩欄是本專案新增的，原始規劃完全沒有：** `archived_at` 與 `archived_by_user_id`。原始 `task` 的 15 欄裡**沒有任何封存欄**，而 [03-01](/notes/specs/03-task-management/01-task-list#資料欄位) 明寫封存後「資料留著供查核與復原」。\n\n**這張表分批落地。** 第一批只有任務列表、刪除草稿任務與任務層授權用到的九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`；第二批是建立任務寫入的 `current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`（規劃），要在第一筆任務寫入之前補齊；其餘欄位隨各自依賴的表落地，之後才補的 `NOT NULL` 欄位要帶伺服器預設值。\n\n**三個「當前版本指標」是延後複合 FK，不是普通 FK。** 任務與它的設定版本互相參照（任務指向當前版本、版本指向擁有任務），所以建立時要在**同一個交易**裡預配置 UUID、兩邊都寫完才檢查。複合而不是單欄，是為了擋住「當前版本屬於另一個任務」——這和 `dataset_version` 的父版本同一個理由。延後的 FK 是 `DEFERRABLE INITIALLY DEFERRED`，刪除行為只能是 NO ACTION（PostgreSQL 的 RESTRICT 不能延後）。\n\n**規格來源**：[03-01](/notes/specs/03-task-management/01-task-list#資料欄位)、[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
   },
   {
    "name": "task_config_version",
@@ -1339,7 +1339,7 @@
      "name": "config_payload",
      "type": "jsonb",
      "required": "required",
-     "note": "完整設定快照；Lite 層（SQLite）是 JSON 文字。來源：03-02 的十二列內嵌欄位全在這裡；其中 outputs 的每一項是輸出類型名單的 key，名單與順序由後端的輸出類型設定提供"
+     "note": "完整設定快照；Lite 層（SQLite）是 JSON 文字。來源：03-02 的十二列內嵌欄位全在這裡；其中 outputs 的每一項是輸出類型名單的 key，名單與順序由後端的輸出類型設定提供；每一種的片段在 output_configs，片段含 allow_bypass"
     },
     {
      "name": "content_digest",
@@ -1513,6 +1513,60 @@
     }
    ],
    "description": "**用 `can_arbitrate` 而不是另一張仲裁者名冊表，是為了讓「子集合」這件事在結構上成立**：仲裁者只能是這張表上的列，不可能出現一個不在審核員名冊上的仲裁者。\n\n**複合 FK 是必要的**：單欄 FK 指向 `task_membership.id` 擋不住「這個成員資格屬於另一個任務」。它擋住的是**合法 ID 被錯接到另一個上下文**。\n\n**兩條擋不住的——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
+  },
+  {
+   "name": "task_creation_request",
+   "label": "建立任務的重送紀錄",
+   "group": "task",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "required": "required",
+     "note": "建立請求主鍵；PK",
+     "pk": true
+    },
+    {
+     "name": "user_id",
+     "type": "uuid",
+     "required": "required",
+     "note": "送出的人；FK → users.id，RESTRICT；唯一 (user_id, idempotency_key)。來源：規格 03-02 §建立任務 第 5 條：重送同一次建立不建第二個任務",
+     "fk": "users"
+    },
+    {
+     "name": "idempotency_key",
+     "type": "uuid",
+     "required": "required",
+     "note": "同一次建立的識別；見 user_id 那一列。來源：瀏覽器產生，從第一次按「建立任務」到成功或離開這一頁都相同"
+    },
+    {
+     "name": "request_digest",
+     "type": "char(64)",
+     "required": "required",
+     "note": "請求內容摘要。來源：規格 03-02 §建立任務 第 6 條：內容不同就回報衝突"
+    },
+    {
+     "name": "task_id",
+     "type": "uuid",
+     "required": "required",
+     "note": "建出來的任務；FK → task.id，RESTRICT；唯一。來源：一個任務最多一列",
+     "fk": "task",
+     "unique": true
+    },
+    {
+     "name": "created_at",
+     "type": "timestamptz",
+     "required": "required",
+     "note": "送出時間"
+    },
+    {
+     "name": "expires_at",
+     "type": "timestamptz",
+     "required": "required",
+     "note": "重送保證的到期時間；CHECK expires_at > created_at。來源：規格 03-02 §建立任務 第 5 條：保證有時間界線，24 小時"
+    }
+   ],
+   "description": "一列是一次成功的建立任務：送出的人、瀏覽器為「同一次建立」產生的識別、請求內容的摘要，以及建出來的任務。24 小時內同一個人以同一個識別再送，內容相同就拿到原本那一個任務，內容不同就回報衝突。\n\n**只管新增任務的重送**，不是共用的冪等紀錄表；過期之後同一個人以同一個識別再送時，同一個交易先刪掉舊列再建新的任務。\n\n**規格來源**：規格 03-02 §建立任務 第 5、6 條的重送保證；它是保證的實作，不是頁面上的欄位，所以規格頁的資料規劃入口不列它。"
   },
   {
    "name": "task_run_cycle",
