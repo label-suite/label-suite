@@ -396,7 +396,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 8. 搜尋結果**只排除已經在這個任務持有「本次選定的那個角色」的人**；同一個人可以再被加成另一個角色，加完之後才從那個角色的候選名單消失
 9. 「Email 邀請」要填 Email、選任務角色，然後寄出
 10. Email 要驗格式；**同一個任務、同一個 Email、同一個角色不能重複邀請**，但他已經有別的角色不算重複
-11. 寄成功之後，那個人以**「邀請中」**出現在目前成員清單，而且**不會蓋掉他另一個角色的狀態**；受邀者點信裡的連結 → 落在[登入頁](../01-account/01-login.mdx)，還沒有帳號的人從登入頁走[註冊](../01-account/02-register.mdx)；他登入之後，在這個任務的成員資格從「邀請中」變成「啟用」，並照[規格 01-01](../01-account/01-login.mdx#登入頁) §登入頁 的「使用者登入成功 → 前往」（第 8 條）進入儀表板（[§已確認決議](#已確認決議) Q50）；已經登入的人點連結 → 成員資格立刻從「邀請中」變成「啟用」，並照[規格 01-01](../01-account/01-login.mdx#登入頁) §登入頁 的「已經登入的人直接開登入頁 → 直接前往儀表板」（第 9 條）進入儀表板（[§已確認決議](#已確認決議) Q51）
+11. 寄成功之後，那個人以**「邀請中」**出現在目前成員清單，而且**不會蓋掉他另一個角色的狀態**；受邀者點信裡的連結 → 落在[登入頁](../01-account/01-login.mdx)，還沒有帳號的人從登入頁走[註冊](../01-account/02-register.mdx)；他<mark>用受邀的那個 Email</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup>登入之後，在這個任務的成員資格從「邀請中」變成「啟用」，並照[規格 01-01](../01-account/01-login.mdx#登入頁) §登入頁 的「使用者登入成功 → 前往」（第 8 條）進入儀表板（[§已確認決議](#已確認決議) Q50）；已經<mark>用受邀的那個 Email</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup>登入的人點連結 → 成員資格立刻從「邀請中」變成「啟用」，並照[規格 01-01](../01-account/01-login.mdx#登入頁) §登入頁 的「已經登入的人直接開登入頁 → 直接前往儀表板」（第 9 條）進入儀表板（[§已確認決議](#已確認決議) Q51）
 12. 目前成員清單的欄位依序是：姓名、Email、任務角色、**審核負荷**、狀態、加入時間、最後活動、操作
 13. 清單**先顯示任務既有的成員**，至少含建立任務時帶進來的那位專案負責人
 14. 任務角色與狀態都用有色標籤顯示；:ref[審核員]{id="term.reviewer"}和:ref[標記員]{id="term.annotator"}用不同顏色
@@ -1311,7 +1311,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S152 | 文字區有草稿時鎖住格式切換 | 專案負責人在設定檔文字區改了內容但還沒處理掉 | 嘗試切換成另一種寫法 | 切換被鎖住 |
 | 03-03-S153 | 項目對任務有名稱設定卡 | 任務的輸入類型是項目對 | 進入「標記設定」編輯狀態 | 出現「項目對名稱」設定卡，帶回存著的兩個名稱 |
 | 03-03-S154 | 換資料集後項目對名稱重新初始化 | 同上，已存著兩個名稱 | 在「基本資料」換掉資料集 | 兩個名稱依新資料集重新初始化，沒有殘留前一個資料集的名稱 |
-| 03-03-S155 | 改輸出類型後結果與匯出讀目前的選擇 | 專案負責人改掉輸出類型組合 | 儲存後查看「標記結果」與匯出檔的任務類型 | <mark>兩邊讀到的都是儲存後的三組選擇，沒有另一個單一的任務類型</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> |
+| 03-03-S155 | 改輸出類型後結果與匯出讀目前的選擇 | <mark>專案負責人改掉輸出類型組合並已儲存</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>分兩種，各做一個操作：(1) 查看「標記結果」；(2) 匯出結果</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>兩種讀到的都是儲存後的三組選擇，沒有另一個單一的任務類型</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> |
 | 03-03-S156 | 等待 IAA 確認時只有標記說明能編輯 | 任務的狀態是等待 IAA 確認，使用者是專案負責人 | 開啟設定分頁並逐一切過五個區塊 | 只有「標記說明」的「編輯」可用，其餘四個看得到但不可用 |
 | 03-03-S157 | 等待階段改不了強制顯示 | 同上，已進入「標記說明」編輯狀態 | 嘗試切換「開始標記前強制顯示」 | 改不動——那個開關維持草稿限定 |
 | 03-03-S158 | 抽樣筆數只有固定筆數一種模式 | 專案負責人在「抽樣設定」編輯狀態 | 找切換成百分比的入口 | 沒有，這個欄位只收固定筆數 |
@@ -1326,15 +1326,15 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S167 | 重複邀請同角色擋下 | 某 Email 已以審核員身分被邀請 | 再以審核員身分邀請同一個 Email | 擋下 |
 | 03-03-S168 | 邀請成功顯示邀請中 | 專案負責人寄出一封邀請 | 查看成員清單 | <mark>那個人以「邀請中」出現，姓名欄顯示受邀的 Email，且沒有蓋掉他另一個角色的狀態</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> |
 | 03-03-S169 | 邀請信的連結落在登入頁 | 某人收到這個任務的邀請信 | 點信裡的連結 | 落在登入頁；還沒有帳號的人可以從登入頁前往註冊 |
-| 03-03-S170 | 受邀者登入後成員資格變啟用 | 某人在這個任務以「邀請中」出現在成員清單，已經點了邀請信裡的連結 | 在登入頁登入成功 | 進入儀表板；專案負責人的成員清單上，他那一列的狀態變成「啟用」 |
-| 03-03-S171 | 已登入的受邀者點連結就變啟用 | 某人在這個任務以「邀請中」出現在成員清單，而且已經登入 | 點邀請信裡的連結 | 直接進入儀表板，沒有看到登入頁；專案負責人的成員清單上，他那一列的狀態變成「啟用」 |
+| 03-03-S170 | 受邀者登入後成員資格變啟用 | 某人在這個任務以「邀請中」出現在成員清單，已經點了邀請信裡的連結 | <mark>在登入頁用受邀的 Email 登入成功</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | 進入儀表板；專案負責人的成員清單上，他那一列的狀態變成「啟用」 |
+| 03-03-S171 | 已登入的受邀者點連結就變啟用 | <mark>某人在這個任務以「邀請中」出現在成員清單，而且已經用受邀的 Email 登入</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | 點邀請信裡的連結 | 直接進入儀表板，沒有看到登入頁；專案負責人的成員清單上，他那一列的狀態變成「啟用」 |
 | 03-03-S172 | 成員清單欄位 | 專案負責人在成員管理 | 查看成員清單表頭 | 依序是姓名、Email、任務角色、審核負荷、狀態、加入時間、最後活動、操作 |
 | 03-03-S173 | 審核負荷對標記員顯示破折號 | 清單裡有一位標記員 | 查看他的審核負荷 | 顯示 `—` |
 | 03-03-S174 | 審核負荷的已指派是推導值 | 某審核員待審 2 筆、已完成 3 筆 | 查看他的審核負荷 | 已指派是 5，等於待審加已完成 |
 | 03-03-S175 | 既有成員的角色改不了 | 專案負責人在成員清單 | 找改角色的入口 | 沒有；角色唯讀，只能移除後重新加入 |
 | 03-03-S176 | 邀請中的人只能移除 | 清單裡有一位「邀請中」的成員 | 查看他的操作欄 | 只有「移除」，沒有停用或啟用 |
 | 03-03-S177 | 操作欄的順序固定 | 清單裡有一位啟用中的成員 | 查看他的操作欄 | 「移除」在左、「停用」在右 |
-| 03-03-S178 | 停用或移除成員都要確認 | <mark>清單裡有一位沒有未完成作業的標記員</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | 按「移除」 | 出現二次確認，視窗寫出他的姓名與角色 |
+| 03-03-S178 | 停用或移除成員都要確認 | <mark>清單裡有一位沒有未完成作業的標記員</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>分兩種，各做一個操作：(1) 按「停用」；(2) 按「移除」</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>兩種都先出現二次確認，視窗寫出他的姓名與角色；確認之前他的狀態沒有變</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> |
 | 03-03-S179 | 停用標記員保留已提交、退回未提交 | 某標記員有 1 筆已提交、2 筆未提交 | 專案負責人停用他並確認 | 已提交的保留並繼續計入統計，2 筆未提交退回未指派池，而且他不再出現在可指派對象裡 |
 | 03-03-S180 | 接手的人看不到前任的草稿 | 某標記員的未提交草稿因停用退回 | 把那筆重新指派給另一位標記員 | 新的人從空白開始，看不到前一位寫的內容 |
 | 03-03-S181 | 重新啟用不會自動取回作業 | 某標記員被停用、作業已退回 | 重新啟用他 | 只恢復可以被指派的資格，退回的作業沒有自動回到他身上 |
@@ -1503,7 +1503,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S344 | 停用審核員會移出名冊 | <mark>審核員名冊有兩位，其中一位是仲裁者；任務已離開草稿</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>停用不是仲裁者的那一位</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>二次確認視窗先警告之後沒有人能收新的審核工作、發布也會被擋；確認後他不在審核員名冊裡</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> |
 | 03-03-S345 | 重新啟用審核員會恢復勾選 | <mark>某位已勾選的審核員被停用而移出名冊</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>重新啟用他</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>直接生效，沒有二次確認；他回到審核員名冊，原本是仲裁者的也恢復，已退回的審核筆數沒有回到他身上</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> |
 | 03-03-S346 | 關鍵字太短不搜尋 | <mark>專案負責人在搜尋框</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>只輸入 1 個字</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>不搜尋，一筆平台成員資料都不顯示</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> |
-| 03-03-S347 | 用別的 Email 登入不算接受邀請 | <mark>某個 Email 在這個任務是「邀請中」</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>收到連結的人用另一個 Email 的帳號登入</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>他在這個任務沒有任何角色，那一筆邀請仍然是「邀請中」</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> |
+| 03-03-S347 | 用別的 Email 登入不算接受邀請 | <mark>某個 Email 在這個任務是「邀請中」</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>分兩種，各做一個操作：(1) 收到連結的人在登入頁用另一個 Email 的帳號登入；(2) 已經用另一個 Email 登入的人點連結</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>兩種都一樣：他在這個任務沒有因此得到任何角色，那一筆邀請仍然是「邀請中」</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> |
 | 03-03-S348 | 沒有寄信服務時停用 Email 邀請 | <mark>這個部署沒有設定寄信服務</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>專案負責人查看「加入成員」</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>「Email 邀請」不可用並寫出原因，「搜尋平台成員」可以用</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> |
 
 ## 待釐清
