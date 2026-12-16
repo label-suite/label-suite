@@ -61,9 +61,9 @@ clarification Q6：這個工作頁籤自本次頁面載入以來曾成功顯示�
 ### D5 讀取策略沿用全域預設，切分頁與切回時明確重讀
 
 - `features/task-management/task-detail/use-task-detail.ts` 包生成的 `useGetTask`，不覆寫 `refetchOnWindowFocus`、`refetchOnReconnect`、`retry`：`createQueryClient()` 的預設已全部關掉，#721 移交的要求不必在這一頁另設；以頁面測試斷言回焦不重讀（spec「權限恢復也不自動換回」）。
-- 頁內切分頁與切回這個工作頁籤時呼叫 `refetch()`：hook 收一個「檢查鍵」（作用中頁籤 id 加 `tab` 值），值改變就重讀；重新掛載時 `refetchOnMount` 的預設照樣重讀。重讀期間保留上一次的資料，所以標頭與分頁列不閃（spec「切分頁時標頭與分頁列照常」）。
-- 收到 `403`、`404` 時以 `queryClient.removeQueries({ queryKey: getGetTaskQueryKey(taskId) })` 丟掉這個任務的快取（A9），不 `clear()`。
-- 「重試」（整頁與分頁兩種）呼叫同一個 `retryAll()`：以 `getGetTaskQueryKey(taskId)` 的第一段為前綴，`refetchQueries` 所有以它開頭的查詢；之後分頁的讀取只要路徑在 `/api/v1/tasks/{taskId}` 底下就自動被涵蓋（Q16）。不呼叫 `window.location.reload()`。
+- 頁內切分頁與切回這個工作頁籤時呼叫 `refetch()`：hook 收一個「檢查鍵」（作用中頁籤 id 加 D7 整理後的 `tab` 值，不是網址上的原值，所以 `tab=nope` 被拿掉時不多讀一次），值改變就重讀，**第一次執行略過**（掛載時的讀取已由 `refetchOnMount` 負責，不重複）。重讀期間保留上一次的資料，所以標頭與分頁列不閃（spec「切分頁時標頭與分頁列照常」）。
+- 收到 `403`、`404` 時先把拒絕記在 hook 自己的 state（`denial: "denied" | "notFound"`，連同當時的 `taskId`），同一次 render 把查詢設成 `enabled: false`，**之後**才以 `queryClient.removeQueries({ queryKey: getGetTaskQueryKey(taskId) })` 丟掉這個任務的快取（A9），不 `clear()`。順序照 `features/task-management/task-list/use-task-list.ts` 的 `enabled: reading`（第 91 行起）與 `removeQueries`（第 127 行）、`features/account-profile/use-profile-data.ts`（第 73、95 行）：先停掉查詢再丟快取，否則移除後的下一次 render 會以空快取再送一次請求、把模型從拒絕帶回載入中。拒絕狀態在 `taskId` 改變或 `retryAll` 時才清掉。
+- 「重試」（整頁與分頁兩種）呼叫同一個 `retryAll()`：清掉拒絕狀態後 `refetchQueries({ predicate })`，`predicate` 檢查查詢鍵的第一段是字串，且等於 `getGetTaskQueryKey(taskId)[0]`（Orval 產生的網址 `/api/v1/tasks/{taskId}`）或以它加 `/` 開頭；任務列表的 `/api/v1/tasks` 與別的任務不會被重讀。之後分頁的讀取只要路徑在 `/api/v1/tasks/{taskId}/` 底下就自動被涵蓋（Q16）。不呼叫 `window.location.reload()`。
 - 替代：在這個 hook 設 `refetchOnWindowFocus: false`。不採用：與全域預設重複，`frontend-api-client` 規定只有例外才在 hook 設這兩項。
 
 ### D6 功能層回一個模型，頁面層接頁籤與通知
@@ -79,8 +79,8 @@ clarification Q6：這個工作頁籤自本次頁面載入以來曾成功顯示�
 `features/task-management/task-detail/use-task-detail-params.ts`：
 
 - 讀 `task_id`、`tab`、`ap_stage`。`tab` 不在六個值或等於 `overview` → 以 `replace` 拿掉；切分頁以 `push` 寫入（概覽時拿掉 `tab`）。
-- `ap_stage` 只讀：符合 `official` 或 `r` 加正整數才保留，否則以 `replace` 拿掉。
-- 各分頁的參數以分頁字首（`mm_`、`ap_`、`ar_`、`wl_`）與設定分頁的 `section` 辨識；本次沒有任何分頁登記，出現就以 `replace` 拿掉（Q2）。登記表是 hook 裡的一個常數表，子卡加自己的字首與驗證即可。
+- `ap_stage` 由外殼認領、只讀：符合 `official` 或 `r` 加正整數就保留，**不論 `tab` 是哪一個**；否則以 `replace` 拿掉（clarification Q17）。它雖然以 `ap_` 開頭，不屬於標記進度分頁的參數，任何分頁的整理規則都不得動它。
+- 外殼只整理 `tab` 與 `ap_stage`；其他參數（`mm_`、`ap_` 其餘、`ar_`、`wl_`、`section` 與不認識的鍵）原樣保留、不驗證，由各分頁子卡落地時自己認領與整理（clarification Q17）。本次不建字首登記表。
 - 生效角色不含專案負責人而 `tab=member-management` → 以 `replace` 拿掉 `tab`、`mm_page`、`mm_limit`，並呼叫 `notify` 一次（S03）。這一步要等 `getTask` 回 `200` 才做，角色未知前不改寫網址。
 - 寫入時保留不認識的參數與順序，只動自己管的鍵；不使用 `lib/use-page-params`（本次沒有頁碼式清單，子卡用它）。
 
@@ -101,30 +101,35 @@ clarification Q6：這個工作頁籤自本次頁面載入以來曾成功顯示�
 
 ### D10 語言檔 `taskDetail` 啟動時載入
 
-新增 `frontend/src/lib/i18n/locales/{zh-TW,en}/taskDetail.json`，登記成啟動時載入（與 `taskList`、`taskNew` 同），字面照 ui-design §文案。狀態與階段的名稱沿用 `taskList` 已有的鍵，不重複一份；被拒通知沿用 `taskList.detailDenied`，頁籤小標籤沿用 `appShell` 的 `workspaceTabs.chip.detail`、`chip.dryRun`（插值名 `round`）、`chip.official`，頁面種類名稱沿用 `workspaceTabs.kindName.taskDetail`；`appShell` 不加鍵。
+新增 `frontend/src/lib/i18n/locales/{zh-TW,en}/taskDetail.json`，登記成啟動時載入（與 `taskList`、`taskNew` 同），字面照 ui-design §文案。標頭的階段文字與四節點共用 `taskDetail` 的四個新鍵（草稿／試標階段／正式標記中／已完成，`Draft`／`Trial stage`／`Official run in progress`／`Completed`）：它們和 `taskList` 的狀態名稱不同（「試標階段」不是任何一個狀態名稱，正式標記中的英文也不同），只有逐字相同的字面才沿用別組的鍵；被拒通知沿用 `taskList.detailDenied`，頁籤小標籤沿用 `appShell` 的 `workspaceTabs.chip.detail`、`chip.dryRun`（插值名 `round`）、`chip.official`，頁面種類名稱沿用 `workspaceTabs.kindName.taskDetail`；`appShell` 不加鍵。
 
 - 替代：依路由延遲載入。不採用：頁籤列需要的字面已在啟動時載入的 `appShell`，但延遲載入讓第一次進頁多一段沒有文字的時間，也和任務列表、新增任務的做法不同；這組字面很小，啟動時載入的成本可忽略。
 
 ### D11 E2E 的資料與檔案
 
-- 任務與成員以 `e2e/shared/task_db.py` 直接寫資料庫（既有做法）；加一個 `set-member` 指令改成員的角色與狀態（`active`、`invited`、`deactivated`、`removed`），供 S07、S54 與「整個被移出」的旅程在頁面開著時改權限。對應的 TypeScript 包裝加在 `e2e/shared/tasks.ts`。
+- 任務與成員以 `e2e/shared/task_db.py` 直接寫資料庫（既有做法）；加一個 `set-member` 指令改成員的角色與狀態（`active`、`invited`、`disabled`、`removed`，照 `backend/app/modules/task/models/memberships.py` 的 `MEMBERSHIP_STATUSES` 與資料庫的 CHECK），供 S07、S54 與「整個被移出」的旅程在頁面開著時改權限。對應的 TypeScript 包裝加在 `e2e/shared/tasks.ts`。
 - 旅程分三個檔，避免單檔過長：`e2e/task-management/task-detail.spec.ts`（進入、標頭、分頁、網址、概覽、寬度）、`task-detail-access.spec.ts`（`403`、`404`、找不到、無權限面板、帶回任務列表、07-03-S09、06-02-S42／S44／S81）、`task-detail-tabs.spec.ts`（#725 的工作頁籤旅程與 07-02-S23／S24／S25、07-01-S11、03-01 與 03-02 的到達端）。
 
-### D12 Scenario ledger
+### D12 Scenario ledger 與 ID 標註
 
-依 clarification §移出本次的驗收標準，每條移出的 Scenario 照樣以本單驗到的那一半帶 ID 測試，ledger 各寫一筆 `status: "partial"`。一筆只能指一個 issue；clarification 寫「各分頁子卡」的列，取 Given 或 When 指名的分頁所屬的子卡，沒有指名的取最先落地的 #764：
+依 clarification §移出本次的驗收標準與 Q18：
 
-| Scenario                                                     | issue | 本單驗到哪裡                             |
-| :----------------------------------------------------------- | :---- | :--------------------------------------- |
-| S12、S15、S20、S21、S24、S58–S62、S66、S68、S240、S241、S331 | 768   | 版面、字面、沒有值的呈現                 |
-| S18                                                          | 768   | `—`；note 另寫總筆數待 #737              |
-| S56                                                          | 737   | 數字卡與樣本池的 `—`、沒有回合列         |
-| S53、S27、S48、S49、S51                                      | 764   | 分頁外殼、骨架、錯誤外框、網址           |
-| S55、S71                                                     | 766   | 網址的分頁座標保留                       |
-| S28、S72、S335                                               | 770   | 分頁參數各自獨立的規則、座標、小標籤規則 |
-| S25、S26、S50、S52、S69、S73、S333                           | 771   | 網址規則、分頁外殼、寬度                 |
+- **moved**（本單一點都驗不到或沒有帶 ID 的驗證，測試不標 ID）：S24、S58、S59、S60、S61、S62、S240、S241、S331 → #768；S49 → #764；S50、S69 → #771（S69 的 Scenario 從本單 delta 拿掉）。S49、S50 的分頁錯誤外框本單仍以不帶 ID 的元件測試驗，但那不是完整驗證。
+- **partial**（本單驗到一半，E2E 標 ID）：一筆只能指一個 issue；clarification 寫「依 design D12 各指一張分頁子卡」的列，取 Given 或 When 指名的分頁所屬的子卡，沒有指名的取最先落地的 #764。
 
-指向 #763 的既有項目在驗完後處理：`07-02-S23`、`07-02-S24`、`07-02-S25`、`06-02-S42`、`06-02-S44`、`06-02-S81`、`03-01-S50`、`03-01-S51`、`03-01-S53`、`03-01-S64`、`03-01-S67`、`03-02-S203` 整筆移除（測試帶 ID、完整驗證）；兩層都完整驗同一個 ID 時改成 `owner`。`07-02-S64` 不動（Q13）。
+| Scenario                     | issue | 本單驗到哪裡                                         |
+| :--------------------------- | :---- | :--------------------------------------------------- |
+| S12、S15、S20、S21、S66、S68 | 768   | 版面、字面、沒有值的呈現（回合後綴與回合資料待接手） |
+| S18                          | 768   | `—`；note 另寫總筆數待 #737                          |
+| S56                          | 737   | 數字卡與樣本池的 `—`、沒有回合列                     |
+| S53                          | 764   | 設定分頁的網址與外殼                                 |
+| S55、S71                     | 766   | 網址的分頁座標保留                                   |
+| S28、S72、S335               | 770   | 分頁參數保留、座標、小標籤規則                       |
+| S25、S26、S52、S73、S333     | 771   | 網址參數保留、分頁外殼、寬度                         |
+
+- **本單完整驗收**（Q18）：S27、S48、S51 與其餘不在上兩表的列。
+- **ID 標註**（Q18、testing-agent-rules T3）：Vitest 元件與頁面測試只在「唯一完整驗證」時標 ID，本單只有 S63（條件三種圖示，只能以固定的元件 props 驗）；其餘完整驗收與 partial 的 ID 標在 E2E；moved 的（含 S49、S50）任何測試都不標。
+- 指向 #763 的既有項目在驗完後處理：`07-02-S23`、`07-02-S24`、`07-02-S25`、`06-02-S42`、`06-02-S44`、`06-02-S81`、`03-01-S50`、`03-01-S51`、`03-01-S53`、`03-01-S64`、`03-01-S67`、`03-02-S203` 整筆移除（測試帶 ID、完整驗證）；兩層都完整驗同一個 ID 時改成 `owner`。`07-02-S64` 不動（Q13）。
 
 ## Risks / Trade-offs
 

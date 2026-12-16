@@ -45,7 +45,7 @@
 
 #### Scenario: 讀取任務詳情的回應碰不到答案
 
-- **WHEN** 某人在任務 T 同時是標記員與審核員，T 的資料集與標準答案含 `GOLD-CANARY-6610`，他讀取 T
+- **WHEN** 某人在任務 T 同時是標記員與審核員，T 的審核員說明、設定裡的標籤名稱與上傳的說明附件檔名都含 `GOLD-CANARY-6610`，他讀取 T
 - **THEN** 回 `200`，回應本文找不到 `GOLD-CANARY-6610`，`data` 沒有建立者、成員名單、設定、指引、抽樣、資料隔離、資料集或任何標記內容的欄位
 
 ### Requirement: 沒有生效角色的人與不存在的任務得到同一個找不到
@@ -320,9 +320,9 @@
 
 ### Requirement: 網址只記檢視座標且無效值安靜退回
 
-任務詳情的網址 SHALL 只放任務編號、分頁、階段與各分頁的篩選、排序、頁碼這類座標，處於預設值的不寫進網址；MUST NOT 放標記內容、別人的資料、Email 或姓名。無效的 `tab`、格式不對的 `ap_stage`，以及沒有分頁認領的分頁參數，SHALL 以取代歷史紀錄的方式拿掉並照常畫出畫面；改篩選不產生瀏覽歷史。
+任務詳情的網址 SHALL 只放任務編號、分頁、階段與各分頁的篩選、排序、頁碼這類座標，處於預設值的不寫進網址；MUST NOT 放標記內容、別人的資料、Email 或姓名。外殼只整理自己認領的 `tab` 與 `ap_stage`：無效的 `tab` 與格式不對的 `ap_stage` SHALL 以取代歷史紀錄的方式拿掉並照常畫出畫面，`ap_stage` 在任何分頁下都保留；其他參數 MUST 原樣保留，留給各分頁認領。
 
-來源：規格 03-03 §網址與畫面狀態同步 第 1–9 條與警示框、§卡控機制「網址上的分頁值無效」「網址裡出現標記答案的內容」；clarification Q2、Q9。
+來源：規格 03-03 §網址與畫面狀態同步 第 1–9 條與警示框、§卡控機制「網址上的分頁值無效」「網址裡出現標記答案的內容」；clarification Q2、Q17。
 
 #### Scenario: 無效的分頁參數回到概覽
 
@@ -344,16 +344,20 @@
 - **WHEN** 專案負責人在標記進度分頁，複製網址後在另一個瀏覽器分頁以同一個帳號打開
 - **THEN** 停在同一個任務的標記進度分頁
 
-#### Scenario: 沒有分頁認領的參數被拿掉
+#### Scenario: 沒有分頁認領的參數原樣保留
 
-- **WHEN** 專案負責人打開 `/task-management/task-detail?task_id=T&tab=work-log&wl_from=2026-12-01&ap_stage=r0`
-- **THEN** 停在工時紀錄，網址是 `/task-management/task-detail?task_id=T&tab=work-log`，畫面沒有錯誤
-- **AND** 按一次上一頁不會回到帶 `wl_from` 的網址
+- **WHEN** 專案負責人打開 `/task-management/task-detail?task_id=T&tab=work-log&wl_from=2026-12-01&mm_page=2`
+- **THEN** 停在工時紀錄，網址的 `wl_from=2026-12-01` 與 `mm_page=2` 都還在，畫面沒有錯誤
 
-#### Scenario: 篩選不產生瀏覽歷史
+#### Scenario: 階段在任何分頁下都保留
 
-- **WHEN** 使用者從別的頁面直接進到任務詳情的工時紀錄、沒有切過分頁，網址的分頁參數被改寫五次，按一次上一頁
-- **THEN** 沒有逐一退回前五個狀態，沒有切換到別的頁籤，頁籤數不變
+- **WHEN** 專案負責人打開 `/task-management/task-detail?task_id=T&tab=work-log&ap_stage=r2`，再切到概覽
+- **THEN** 兩次的網址都帶 `ap_stage=r2`，頁籤的小標籤是「試標 R2」
+
+#### Scenario: 格式不對的階段被拿掉
+
+- **WHEN** 專案負責人打開 `/task-management/task-detail?task_id=T&ap_stage=r0`
+- **THEN** 網址是 `/task-management/task-detail?task_id=T`，小標籤是「詳情」，畫面沒有錯誤；按一次上一頁不會回到帶 `ap_stage=r0` 的網址
 
 ### Requirement: 尚未開放的分頁只顯示一句暫時說明
 
