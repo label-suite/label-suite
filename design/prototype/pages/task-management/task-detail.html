@@ -1817,6 +1817,10 @@
     /* #763 第 1 條：總筆數／已用試標／可進正式三段摘要。 */
     .split-summary { margin: 0 0 10px; font-size: 13px; color: var(--color-ink); font-variant-numeric: tabular-nums; }
     .split-legend { display: flex; gap: var(--space-md); flex-wrap: wrap; }
+    /* 畫面 4 的影響確認表：只列會被重設的值。 */
+    .impact-table { width: 100%; border-collapse: collapse; margin: var(--space-md) 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .impact-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--color-text-soft); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--color-border); }
+    .impact-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--color-border-muted); color: var(--color-ink); overflow-wrap: anywhere; }
     .split-legend-item { display: flex; align-items: center; gap: 6px; font-size: 13px; }
     .split-legend-item strong { color: var(--color-ink); }
     .split-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
@@ -1838,6 +1842,15 @@
       .overview-info-row { grid-template-columns: 1fr; }
       .overview-edit-grid { grid-template-columns: 1fr; }
       .settings-editor-layout { grid-template-columns: 1fr; }
+      /* §設定分頁 第 9 條、#764 第 20 條：窄螢幕的標記設定改成一欄，設定在上、預覽在下。
+         task-config.css 是新增任務（凍結頁）共用的，所以只在這一頁的設定分頁覆寫。 */
+      #settingsPanel .s2-layout,
+      #settingsPanel .s2-primary-workspace.is-settings-first-preview { grid-template-columns: minmax(0, 1fr); }
+      #settingsPanel #settingsEditForm { display: flex; flex-direction: column; }
+      #settingsPanel #settingsEditForm.hidden { display: none; }
+      #settingsPanel #settingsEditForm:has(#s2PrimaryWorkspace:not(.is-settings-first-preview)) #s2SupportingTools { order: 1; }
+      #settingsPanel #settingsEditForm:has(#s2PrimaryWorkspace:not(.is-settings-first-preview)) #s2PrimaryWorkspace { order: 2; }
+      #settingsPanel #settingsEditError { order: 3; }
       .member-entry-grid { grid-template-columns: 1fr; }
       /* Grid items default to min-width:auto, so .member-entry-card would
          otherwise refuse to shrink below its child table's min-width:640px
@@ -2018,6 +2031,29 @@
   </div>
 </div>
 
+<!-- §設定分頁 第 20 條（Q65，#764 第 2 條）：改了任務類型或資料集，按「儲存」時先問一次。
+     版面與文案是維護者 2026-12-16 核准的畫面 4。 -->
+<div class="modal-overlay" id="saveImpactModal" aria-hidden="true" role="alertdialog" aria-modal="true" aria-labelledby="saveImpactTitle" aria-describedby="saveImpactDesc">
+  <div class="modal">
+    <h2 id="saveImpactTitle">儲存會重設抽樣設定</h2>
+    <p id="saveImpactDesc">你改了任務類型或資料集。儲存後，以下設定會改回依新資料集換算的預設值，標記預覽也會跟著改變：</p>
+    <table class="impact-table" id="saveImpactTable">
+      <thead>
+        <tr>
+          <th scope="col" id="saveImpactThSetting">設定</th>
+          <th scope="col" id="saveImpactThCurrent">目前</th>
+          <th scope="col" id="saveImpactThAfter">儲存後</th>
+        </tr>
+      </thead>
+      <tbody id="saveImpactTableBody"></tbody>
+    </table>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" id="saveImpactCancelBtn">取消</button>
+      <button class="btn btn-primary" type="button" id="saveImpactConfirmBtn">儲存並重設</button>
+    </div>
+  </div>
+</div>
+
 <!-- FR-010f-5 / AC-3.40 (label-suite/label-suite#170 Q29): the only way back from
      「等待 IAA 確認」. The maintainer ruled on 2026-11-11 that it takes a confirm
      dialog and that the reason is optional. -->
@@ -2131,6 +2167,13 @@
       settingsLeaveBody: '目前區段有尚未儲存的變更，離開後這些變更將會遺失。',
       settingsLeaveCancelBtn: '取消',
       settingsLeaveConfirmBtn: '放棄變更',
+      saveImpactTitle: '儲存會重設抽樣設定',
+      saveImpactDesc: '你改了任務類型或資料集。儲存後，以下設定會改回依新資料集換算的預設值，標記預覽也會跟著改變：',
+      saveImpactThSetting: '設定',
+      saveImpactThCurrent: '目前',
+      saveImpactThAfter: '儲存後',
+      saveImpactCancelBtn: '取消',
+      saveImpactConfirmBtn: '儲存並重設',
       basicInfoTitle: '基本資料',
       settingsSummaryTitle: '標記設定',
       guidelineSectionTitle: '標記說明',
@@ -2141,7 +2184,7 @@
       labelTaskType: '任務類型',
       labelCreatedBy: '建立者',
       labelCreatedAt: '建立時間',
-      labelUpdatedAt: '最近更新',
+      labelUpdatedAt: '最近更新時間',
       labelDatasetSummary: '資料集',
       labelConfigVersion: '設定檔',
       labelConfigTaskType: '標記類型',
@@ -2159,7 +2202,7 @@
       guidelineEditBtn: '編輯',
       guidelineSaveBtn: '儲存',
       guidelineCancelBtn: '取消',
-      guidelineReadonlyRoleOnly: '目前為唯讀角色，僅 project leader 可編輯標記說明。',
+      guidelineReadonlyRoleOnly: '只有專案負責人能編輯',
       guidelineReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯標記說明。',
       guidelineOptionalNoticeText: '此步驟為選填。不上傳說明，仍可完成任務建立。',
       annotatorGuidelineUploadLabel: '上傳檔案',
@@ -2180,17 +2223,23 @@
       overviewSaveBtn: '儲存',
       overviewCancelBtn: '取消',
       overviewEditHint: '',
-      overviewReadonlyRoleOnly: '目前為唯讀角色，僅 project leader 可編輯基本資料。',
+      overviewReadonlyRoleOnly: '只有專案負責人能編輯',
       overviewReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯基本資料。',
       overviewReadonlyDraftOnly: '',
       overviewSaveSuccess: '基本資料已更新',
-      overviewEditTaskNameRequired: '任務名稱不可為空。',
+      overviewEditTaskNameRequired: '請輸入任務名稱',
       overviewEditTaskTypeRequired: '請至少選擇大分類、輸入類型與輸出類型各一項。',
       overviewEditDatasetRequired: '請上傳資料集。',
+      errSingleItemInputCount: '輸入類型為「單一項目」時，欄位預覽中必須恰好選擇 1 個 Input 欄位',
+      errItemPairInputCount: '輸入類型為「項目對」時，欄位預覽中必須恰好選擇 2 個 Input 欄位',
+      errInputFieldMissing: 'Input 欄位「{col}」有 {n} 筆缺值，請更換欄位或修正資料後重新上傳',
+      errEvidenceFieldMissing: 'Evidence 欄位「{col}」有 {n} 筆缺值，請更換欄位或修正資料後重新上傳',
+      errSchemaRequired: '請完成所有必填欄位',
+      errTextMaxLength: '「{field}」不可超過 {max} 字',
       settingsEditBtn: '編輯',
       settingsSaveBtn: '儲存',
       settingsCancelBtn: '取消',
-      settingsReadonlyRoleOnly: '目前為唯讀角色，僅 project leader 可編輯標記設定。',
+      settingsReadonlyRoleOnly: '只有專案負責人能編輯',
       settingsReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯標記設定。',
       settingsAnnotationPreviewLabel: '標記預覽',
       settingsTemplateSectionTitle: '從範本開始或者上傳設定檔',
@@ -2211,7 +2260,7 @@
       samplingEditBtn: '編輯',
       samplingSaveBtn: '儲存',
       samplingCancelBtn: '取消',
-      samplingReadonlyRoleOnly: '目前為唯讀角色，僅 project leader 可編輯抽樣設定。',
+      samplingReadonlyRoleOnly: '只有專案負責人能編輯',
       samplingReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯抽樣設定。',
       samplingSaveSuccess: '抽樣設定已更新',
       reviewSettingsTitle: '審核設定',
@@ -2229,7 +2278,7 @@
       arbiterIdsValueEmpty: '未指定仲裁者',
       reviewSettingsErrorReviewerIdsEmpty: '請至少勾選一位審核員。',
       reviewSettingsErrorNoAssignableReviewer: '請至少保留一位未被指定為仲裁者的審核員。',
-      reviewReadonlyRoleOnly: '目前為唯讀角色，僅 project leader 可編輯審核設定。',
+      reviewReadonlyRoleOnly: '只有專案負責人能編輯',
       reviewReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯審核設定。',
       reviewSaveSuccess: '審核設定已更新',
       metricRoundLabel: '目前回合',
@@ -2750,6 +2799,13 @@
       settingsLeaveBody: 'This section has unsaved changes that will be lost if you leave.',
       settingsLeaveCancelBtn: 'Cancel',
       settingsLeaveConfirmBtn: 'Discard changes',
+      saveImpactTitle: 'Saving resets the sampling settings',
+      saveImpactDesc: 'You changed the task type or the dataset. After saving, the settings below go back to the defaults derived from the new dataset, and the annotation preview changes too:',
+      saveImpactThSetting: 'Setting',
+      saveImpactThCurrent: 'Current',
+      saveImpactThAfter: 'After saving',
+      saveImpactCancelBtn: 'Cancel',
+      saveImpactConfirmBtn: 'Save and reset',
       basicInfoTitle: 'Task basics',
       settingsSummaryTitle: 'Label settings',
       guidelineSectionTitle: 'Annotation guideline',
@@ -2778,7 +2834,7 @@
       guidelineEditBtn: 'Edit',
       guidelineSaveBtn: 'Save',
       guidelineCancelBtn: 'Cancel',
-      guidelineReadonlyRoleOnly: 'Read-only role. Only project leader can edit guideline.',
+      guidelineReadonlyRoleOnly: 'Only the project leader can edit',
       guidelineReadonlyStatusOnly: 'Task is no longer in draft. Guideline can no longer be edited.',
       guidelineOptionalNoticeText: 'This step is optional. You can create the task without uploading guidelines.',
       annotatorGuidelineUploadLabel: 'Upload files',
@@ -2799,17 +2855,23 @@
       overviewSaveBtn: 'Save',
       overviewCancelBtn: 'Cancel',
       overviewEditHint: '',
-      overviewReadonlyRoleOnly: 'Read-only role. Only project leader can edit task basics.',
+      overviewReadonlyRoleOnly: 'Only the project leader can edit',
       overviewReadonlyStatusOnly: 'Task is no longer in draft. Task basics can no longer be edited.',
       overviewReadonlyDraftOnly: '',
       overviewSaveSuccess: 'Task basics updated',
-      overviewEditTaskNameRequired: 'Task name is required.',
+      overviewEditTaskNameRequired: 'Task name is required',
       overviewEditTaskTypeRequired: 'Pick at least one category, input type and output type.',
       overviewEditDatasetRequired: 'Upload a dataset.',
+      errSingleItemInputCount: 'Input type "Single item" requires exactly 1 Input field in field preview',
+      errItemPairInputCount: 'Input type "Item pair" requires exactly 2 Input fields in field preview',
+      errInputFieldMissing: 'Input field "{col}" has {n} empty rows. Choose another field or fix the dataset and re-upload',
+      errEvidenceFieldMissing: 'Evidence field "{col}" has {n} empty rows. Choose another field or fix the dataset and re-upload',
+      errSchemaRequired: 'Please complete all required fields',
+      errTextMaxLength: '"{field}" cannot exceed {max} characters',
       settingsEditBtn: 'Edit label settings',
       settingsSaveBtn: 'Save',
       settingsCancelBtn: 'Cancel',
-      settingsReadonlyRoleOnly: 'Read-only role. Only project leader can edit label settings.',
+      settingsReadonlyRoleOnly: 'Only the project leader can edit',
       settingsReadonlyStatusOnly: 'Task is no longer in draft. Label settings can no longer be edited.',
       settingsAnnotationPreviewLabel: 'Annotation preview',
       settingsTemplateSectionTitle: 'Start from template or upload config',
@@ -2830,7 +2892,7 @@
       samplingEditBtn: 'Edit',
       samplingSaveBtn: 'Save',
       samplingCancelBtn: 'Cancel',
-      samplingReadonlyRoleOnly: 'Read-only role. Only project leader can edit sampling settings.',
+      samplingReadonlyRoleOnly: 'Only the project leader can edit',
       samplingReadonlyStatusOnly: 'Task is no longer in draft. Sampling settings can no longer be edited.',
       samplingSaveSuccess: 'Sampling settings updated',
       reviewSettingsTitle: 'Review Settings',
@@ -2848,7 +2910,7 @@
       arbiterIdsValueEmpty: 'No arbiter designated',
       reviewSettingsErrorReviewerIdsEmpty: 'Select at least one reviewer.',
       reviewSettingsErrorNoAssignableReviewer: 'Keep at least one reviewer who is not designated as an arbiter.',
-      reviewReadonlyRoleOnly: 'Read-only role. Only project leader can edit review settings.',
+      reviewReadonlyRoleOnly: 'Only the project leader can edit',
       reviewReadonlyStatusOnly: 'Task is no longer in draft. Review settings can no longer be edited.',
       reviewSaveSuccess: 'Review settings updated',
       metricRoundLabel: 'Current round',
@@ -5444,7 +5506,7 @@ function interpolate(template, payload) {
     'isolationEnabled', 'isolationLastActor', 'isolationLastUpdated', 'reviewerIds', 'arbiterIds',
     'annotatorGuidelineTextZh', 'annotatorGuidelineTextEn', 'annotatorGuidelineText',
     'annotatorGuidelineFiles', 'guidelineText', 'guidelineFiles', 'forceGuideline',
-    'guidelineUploaded', 'updatedAt'
+    'guidelineUploaded', 'updatedAt', 'samplingResetFields', 'configFileName'
   ];
 
   /* label-suite/label-suite#698 (Hard Rule 6 hygiene): the reviewer guideline
@@ -7084,6 +7146,7 @@ function getTaskTypeLabel() {
         taskNameInput.value = getCurrentTaskName();
         taskNameInput.dataset.seedLang = state.lang;
       }
+      updateTaskNameCounter();
       setOverviewEditError('');
       ensureTaskConfigSeeded();
       initTaskTypeChips();
@@ -7101,9 +7164,28 @@ function getTaskTypeLabel() {
     trackEvent('prototype_overview_edit_started');
   }
 
+  /* §設定分頁 第 13 條（#764 第 19 條）：放棄一份有錯的草稿，內容還原，錯誤也一起收起，
+     下次進編輯不會帶著上一次的錯誤。 */
+  var BASIC_ERROR_IDS = ['errTaskName', 'errDataset', 'errDatasetCompat', 'errTaskType', 'errInlineFieldCount', 'inlinePreviewColError', 'overviewEditError'];
+  var LABELING_ERROR_IDS = ['errSchema', 'settingsEditError'];
+
+  function clearSectionErrors(ids) {
+    ids.forEach(function(id) { showFieldError(id, false); });
+    var zone = document.getElementById('datasetUploadZone');
+    if (zone && ids === BASIC_ERROR_IDS) zone.classList.remove('error');
+    var codeBar = document.getElementById('codeErrorBar');
+    if (codeBar && ids === LABELING_ERROR_IDS) codeBar.classList.add('hidden');
+  }
+
+  function updateTaskNameCounter() {
+    var input = document.getElementById('editTaskNameInput');
+    setText('editTaskNameCount', String(input ? input.value.length : 0));
+  }
+
   function cancelOverviewEdit(force) {
     if (!state.overviewEditMode) return true;
     if (!force && state.overviewDirty) return confirmDiscardEdit(cancelOverviewEdit, 'overviewEditBtn');
+    clearSectionErrors(BASIC_ERROR_IDS);
     state.overviewEditMode = false;
     state.overviewDirty = false;
     resetTaskConfigSeedGuard();
@@ -7120,22 +7202,145 @@ function getTaskTypeLabel() {
     return true;
   }
 
-  function saveOverviewEdit() {
+  /* §設定分頁 第 21 條（#764 第 8 條）：基本資料的檢查和新增任務第一步相同——名稱、
+     類型、資料集，再加上欄位角色的 Input 數量與 Input / Evidence 缺值。條件與訊息
+     照抄 task-new.html 的 validateStep1()（那一頁凍結，不抽成共用）。每一項錯誤
+     標在自己的欄位下。 */
+  function validateBasicEdit(taskName) {
+    var ok = true;
+    showFieldError('errTaskName', !taskName, t('overviewEditTaskNameRequired'));
+    if (!taskName) ok = false;
+    var typeMissing = !state.taskCategories.length || !state.taskInputTypes.length || !state.selectedOutputTypes.length;
+    showFieldError('errTaskType', typeMissing, t('overviewEditTaskTypeRequired'));
+    if (typeMissing) ok = false;
+    /* Q68（#764 第 7 條）：編輯中可以把檔案移除到一個不剩，按「儲存」才擋。 */
+    showFieldError('errDataset', !state.datasetFiles.length, t('overviewEditDatasetRequired'));
+    if (!state.datasetFiles.length) return false;
+    var firstMissing = function(role) {
+      var found = null;
+      getFieldsByRole(role).forEach(function(col) {
+        var profile = state.datasetFieldProfile[col];
+        if (!found && profile && profile.missing > 0) found = { col: col, n: profile.missing };
+      });
+      return found;
+    };
+    var inputType = (state.taskInputTypes && state.taskInputTypes[0]) || '';
+    var inputCount = getFieldsByRole('input').length;
+    var missingInput = firstMissing('input');
+    var missingEvidence = firstMissing('evidence');
+    var fieldError = '';
+    if (inputType === 'single_item' && inputCount !== 1) fieldError = t('errSingleItemInputCount');
+    else if (inputType === 'item_pair' && inputCount !== 2) fieldError = t('errItemPairInputCount');
+    else if (missingInput) fieldError = t('errInputFieldMissing').replace('{col}', missingInput.col).replace('{n}', missingInput.n);
+    else if (missingEvidence) fieldError = t('errEvidenceFieldMissing').replace('{col}', missingEvidence.col).replace('{n}', missingEvidence.n);
+    showFieldError('errInlineFieldCount', Boolean(fieldError), fieldError);
+    return ok && !fieldError;
+  }
+
+  function sameList(a, b) {
+    return (a || []).slice().sort().join('|') === (b || []).slice().sort().join('|');
+  }
+
+  /* Q65（#764 第 2 條）：這次儲存有沒有改任務類型或資料集。 */
+  function basicEditChangesTypeOrDataset() {
+    return !sameList(state.taskCategories, TASK_DATA.taskCategories) ||
+      !sameList(state.taskInputTypes, TASK_DATA.taskInputTypes) ||
+      !sameList(state.selectedOutputTypes, (TASK_DATA.outputs || []).map(function(out) { return out.type; })) ||
+      state._datasetVersion !== state._seededDatasetVersion;
+  }
+
+  /* 合併後的資料集：每個檔案在目前選定的紀錄路徑下的紀錄，依上傳順序接起來（§基本資料 第 6 條）。 */
+  function getMergedDatasetRecords() {
+    var merged = [];
+    (state._datasetRoots || []).forEach(function(root) {
+      var records = extractRecordsAtPath(root, state.datasetRecordPath);
+      if (Array.isArray(records)) merged = merged.concat(records);
+    });
+    return merged;
+  }
+
+  /* Q20：重設成依新資料集換算的預設值——抽樣筆數照 applySamplingDefaultsToTaskData()
+     的同一個換算，每個輸出類型的目標門檻回到登錄表的預設值。只回傳真的會變的那幾個。 */
+  function getSamplingResetPlan(newTotal, newOutputTypes, newTaskTypeKey) {
+    var defs = SAMPLING_DEFAULTS_BY_TYPE[newTaskTypeKey] || { trialPercent: 15 };
+    var derived = Math.round(newTotal * defs.trialPercent / 100);
+    var nextSampling = Math.min(Math.max(derived, 1), Math.max(newTotal - 1, 1));
+    var rows = [];
+    if (Number(TASK_DATA.samplingValue) !== nextSampling) {
+      rows.push({ field: 'samplingValue', label: t('labelSamplingValueControl'),
+        before: interpolate(t('samplingValueCountTpl'), { value: TASK_DATA.samplingValue }),
+        after: interpolate(t('samplingValueCountTpl'), { value: nextSampling }) });
+    }
+    var overrides = TASK_DATA.targetAgreementOverrides || {};
+    newOutputTypes.forEach(function(outType) {
+      var entry = getIaaEntry(outType);
+      if (!entry || entry.notApplicable || !Number.isFinite(entry.defaultThreshold)) return;
+      var current = Number(overrides[outType]);
+      if (!Number.isFinite(current) || current === entry.defaultThreshold) return;
+      rows.push({ field: 'target:' + outType, label: getOutputTypeDisplayLabel(outType) + ' ' + t('targetAgreementInputLabel'),
+        before: current.toFixed(2), after: Number(entry.defaultThreshold).toFixed(2) });
+    });
+    return { samplingValue: nextSampling, rows: rows };
+  }
+
+  /* 維護者 2026-12-16 核准畫面 4（#764 第 2 條，Q65）：按「儲存」時問一次，只列會被
+     重設的值；選取消回到編輯狀態，內容都還在。 */
+  function openSaveImpactModal(plan) {
+    var modal = document.getElementById('saveImpactModal');
+    var body = document.getElementById('saveImpactTableBody');
+    if (!modal || !body) return;
+    setText('saveImpactTitle', t('saveImpactTitle'));
+    setText('saveImpactDesc', t('saveImpactDesc'));
+    setText('saveImpactThSetting', t('saveImpactThSetting'));
+    setText('saveImpactThCurrent', t('saveImpactThCurrent'));
+    setText('saveImpactThAfter', t('saveImpactThAfter'));
+    setText('saveImpactCancelBtn', t('saveImpactCancelBtn'));
+    setText('saveImpactConfirmBtn', t('saveImpactConfirmBtn'));
+    clearChildren(body);
+    plan.rows.forEach(function(row) {
+      var tr = document.createElement('tr');
+      [row.label, row.before, row.after].forEach(function(text) {
+        var td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    var table = document.getElementById('saveImpactTable');
+    if (table) table.classList.toggle('hidden', !plan.rows.length);
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+    if (window.LabelSuiteModalFocus) {
+      window.LabelSuiteModalFocus.open(modal, { trigger: document.getElementById('overviewSaveBtn'), onClose: closeSaveImpactModal });
+    }
+  }
+
+  function closeSaveImpactModal() {
+    var modal = document.getElementById('saveImpactModal');
+    if (!modal) return;
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden', 'true');
+    if (window.LabelSuiteModalFocus) window.LabelSuiteModalFocus.close(modal);
+  }
+
+  function saveOverviewEdit(impactConfirmed) {
     if (!isOverviewEditable()) return;
 
     var taskNameInput = document.getElementById('editTaskNameInput');
     var taskName = (taskNameInput ? taskNameInput.value : '').trim();
-    if (!taskName) {
-      setOverviewEditError(t('overviewEditTaskNameRequired'));
-      return;
-    }
-    if (!state.taskCategories.length || !state.taskInputTypes.length || !state.selectedOutputTypes.length) {
-      setOverviewEditError(t('overviewEditTaskTypeRequired'));
-      return;
-    }
-    if (!state.datasetFiles.length) {
-      setOverviewEditError(t('overviewEditDatasetRequired'));
-      return;
+    if (!validateBasicEdit(taskName)) return;
+
+    var mergedRecords = getMergedDatasetRecords();
+    var changesTypeOrDataset = basicEditChangesTypeOrDataset();
+    var resetPlan = null;
+    if (changesTypeOrDataset) {
+      var nextTotal = mergedRecords.length || TASK_DATA.datasetTotal;
+      resetPlan = getSamplingResetPlan(nextTotal, state.selectedOutputTypes,
+        resolveLegacyTaskTypeKey(state.taskCategories, state.taskInputTypes, state.selectedOutputTypes));
+      if (impactConfirmed !== true) {
+        openSaveImpactModal(resetPlan);
+        return;
+      }
     }
 
     /* #763 第 16 條：一個名稱，兩個欄位一起寫，任務列表不論語言都讀到同一個。 */
@@ -7156,11 +7361,24 @@ function getTaskTypeLabel() {
     renderSchemaFields();
     if (state.taskInputTypes[0] === 'item_pair') TASK_DATA.itemPairLabels = getItemPairLabels();
     else delete TASK_DATA.itemPairLabels;
-    TASK_DATA.datasetFileName = (state.datasetFiles[0] && state.datasetFiles[0].name) || TASK_DATA.datasetFileName;
+    /* §基本資料 第 6 條（#764 第 6 條）：所有檔案合併成同一個資料集；原本只取第一個檔。 */
+    TASK_DATA.datasetFileName = state.datasetFiles.map(function(file) { return file.name; }).join(', ') || TASK_DATA.datasetFileName;
     TASK_DATA.datasetSourceZh = TASK_DATA.datasetFileName;
     TASK_DATA.datasetSourceEn = TASK_DATA.datasetFileName;
-    TASK_DATA.datasetRecords = extractRecordsAtPath(state._datasetRoots[0], state.datasetRecordPath) || TASK_DATA.datasetRecords;
+    TASK_DATA.datasetRecords = mergedRecords.length ? mergedRecords : TASK_DATA.datasetRecords;
     TASK_DATA.datasetTotal = TASK_DATA.datasetRecords.length;
+    var samplingResetPatch = null;
+    if (resetPlan) {
+      /* Q20 / §設定分頁 第 20 條：確認之後才重設，並記下哪些值被重設（#766 B9 用它標示）。 */
+      TASK_DATA.samplingValue = resetPlan.samplingValue;
+      TASK_DATA.targetAgreementOverrides = {};
+      TASK_DATA.samplingResetFields = resetPlan.rows.map(function(row) { return row.field; });
+      samplingResetPatch = {
+        samplingValue: TASK_DATA.samplingValue,
+        targetAgreementOverrides: TASK_DATA.targetAgreementOverrides,
+        samplingResetFields: TASK_DATA.samplingResetFields
+      };
+    }
     TASK_DATA.taskTypeKey = resolveLegacyTaskTypeKey(TASK_DATA.taskCategories, TASK_DATA.taskInputTypes, state.selectedOutputTypes);
     TASK_DATA.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
     var overviewProfilePatch = {
@@ -7182,8 +7400,9 @@ function getTaskTypeLabel() {
         taskNameEn: TASK_DATA.taskNameEn,
         taskTypeKey: TASK_DATA.taskTypeKey,
         datasetSourceZh: TASK_DATA.datasetSourceZh,
-        datasetSourceEn: TASK_DATA.datasetSourceEn
-      }, overviewProfilePatch),
+        datasetSourceEn: TASK_DATA.datasetSourceEn,
+        updatedAt: TASK_DATA.updatedAt
+      }, overviewProfilePatch, samplingResetPatch || {}),
       profile: overviewProfilePatch,
       list: {
         nameZh: TASK_DATA.taskNameZh,
@@ -8009,6 +8228,7 @@ function getTaskTypeLabel() {
   function cancelSettingsEdit(force) {
     if (!state.settingsEditMode) return true;
     if (!force && state.settingsDirty) return confirmDiscardEdit(cancelSettingsEdit, 'settingsEditBtn');
+    clearSectionErrors(LABELING_ERROR_IDS);
     state.settingsEditMode = false;
     state.settingsDirty = false;
     state.codeDraftDirty = false;
@@ -8018,19 +8238,69 @@ function getTaskTypeLabel() {
     return true;
   }
 
+  /* §設定分頁 第 21 條（#764 第 9 條）：標記設定的檢查和新增任務第二步相同——每個輸出
+     類型的必填欄位都要填（標籤清空不能存），文字欄位不超過上限，階層標籤合法且
+     預選數不超過上限。條件與訊息照抄 task-new.html 的 validateStep2()。 */
+  function validateLabelingEdit() {
+    var ok = true;
+    var schemaErrMsg = '';
+    state.selectedOutputTypes.forEach(function(outKey) {
+      var outReg = OUTPUT_TYPE_REGISTRY[outKey];
+      if (!outReg) return;
+      var cfg = state.outputConfigs[outKey] || {};
+      outReg.fields.forEach(function(f) {
+        if (!f.required) return;
+        var val = getOutputConfigFieldValue(cfg, f);
+        if (f.type === 'tag-list') { if (!val || val.length === 0) ok = false; }
+        else if (f.type === 'entity-list') { if (!val || val.length === 0 || val.some(function(e) { return !e.name.trim(); })) ok = false; }
+        else if (f.type === 'taxonomy-tree') {
+          var check = validateTaxonomyNodes(val);
+          if (!check.valid) { ok = false; return; }
+          var maxSel = Number(cfg.max_selections) || 0;
+          if (maxSel > 0) {
+            var dataPaths = readTaxonomyDataPaths(outKey, check.entries);
+            if (dataPaths.paths.length > maxSel) {
+              ok = false;
+              var fieldName = getOutputFieldName(outKey) || 'output';
+              schemaErrMsg = state.lang === 'en'
+                ? 'Row 1 field "' + fieldName + '" preselects ' + dataPaths.paths.length + ' labels, exceeding max selections (' + maxSel + '). Adjust the data or the limit.'
+                : '資料列 1 的欄位「' + fieldName + '」預選 ' + dataPaths.paths.length + ' 個標籤，超過最多可選數量（' + maxSel + '），請調整資料或上限。';
+            }
+          }
+        }
+        else if (f.type === 'text') {
+          if (typeof val !== 'string' || !val.trim()) {
+            ok = false;
+          } else if (f.maxLength != null && val.trim().length > f.maxLength) {
+            ok = false;
+            if (!schemaErrMsg) {
+              schemaErrMsg = t('errTextMaxLength').replace('{field}', f[state.lang] || f.zh || f.key).replace('{max}', f.maxLength);
+            }
+          }
+        }
+      });
+    });
+    showFieldError('errSchema', !ok, schemaErrMsg || t('errSchemaRequired'));
+    return ok;
+  }
+
   function saveSettingsEdit() {
     if (!isSettingsEditable()) return;
     if (state.codeDraftDirty) {
       setSettingsEditError(t('settingsCodeUnsaved'));
       return;
     }
+    if (!validateLabelingEdit()) return;
+    setSettingsEditError('');
+    /* Q70：「套用」過上傳的設定檔，這次儲存才把檔名寫進去；之後手動改設定照樣保留。 */
+    if (state._appliedConfigFileName) TASK_DATA.configFileName = state._appliedConfigFileName;
     TASK_DATA.outputs = state.selectedOutputTypes.map(function(outKey) {
       return { type: outKey, config: state.outputConfigs[outKey] || {} };
     });
     if ((state.taskInputTypes && state.taskInputTypes[0]) === 'item_pair') TASK_DATA.itemPairLabels = getItemPairLabels();
     else delete TASK_DATA.itemPairLabels;
     TASK_DATA.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
-    var settingsPatch = { outputs: TASK_DATA.outputs, itemPairLabels: TASK_DATA.itemPairLabels || null };
+    var settingsPatch = { outputs: TASK_DATA.outputs, itemPairLabels: TASK_DATA.itemPairLabels || null, configFileName: TASK_DATA.configFileName || '' };
     persistTaskEdits({
       taskData: settingsPatch,
       profile: settingsPatch,
@@ -8053,11 +8323,13 @@ function getTaskTypeLabel() {
         label: getOutputTypeDisplayLabel(out.type),
         value: summarizeOutputConfigForDisplay(out.type, out.config || {}),
         labelNodes: summarizeOutputTaxonomyNodes(out.type, out.config || {}),
-        required: true,
+        required: outputTypeHasRequiredField(out.type),
       };
     });
     return {
-      configVersion: TASK_DATA.configVersion || '',
+      /* §標記設定 第 1、2 條（Q70，#764 第 12 條）：「設定檔」顯示上傳的檔名，沒上傳就是空的。
+         原本固定顯示一個假的版本號。 */
+      configVersion: TASK_DATA.configFileName || '—',
       taskTypeLabel: getTaskTypeLabel(),
       summaryRows: summaryRows,
     };
@@ -8131,6 +8403,9 @@ function getTaskTypeLabel() {
     setText('valueTaskName', taskName);
     setText('valueTaskType', getTaskTypeLabel());
     setText('valueDatasetSummary', datasetSummary);
+    setText('valueCreatedBy', TASK_DATA.createdBy || '—');
+    setText('valueCreatedAt', TASK_DATA.createdAt || '—');
+    setText('valueUpdatedAt', TASK_DATA.updatedAt || '—');
     setText('valueConfigVersion', settingsSummary.configVersion);
     setText('valueConfigTaskType', settingsSummary.taskTypeLabel);
     renderSettingsSummaryRows(settingsSummary.summaryRows);
@@ -8256,13 +8531,29 @@ function getTaskTypeLabel() {
     return false;
   }
 
+  /* §設定分頁 第 15 條（#764 第 4 條）：在對話框選「取消」（繼續編輯）或按 Esc，焦點回到
+     正在編輯的那個區塊的「取消」，不是剛點的導覽項。選「放棄變更」時，各個呼叫端
+     的 onConfirm 再把焦點移到「編輯」或要去的地方（Q64）。 */
+  var SETTINGS_CANCEL_BUTTON_IDS = {
+    overview: 'overviewCancelBtn',
+    settings: 'settingsCancelBtn',
+    guideline: 'guidelineCancelBtn',
+    sampling: 'samplingCancelBtn',
+    review: 'reviewCancelBtn'
+  };
+
+  function getDirtySectionCancelButton() {
+    var dirty = SETTINGS_SECTIONS.filter(isSettingsSectionDirty)[0];
+    return dirty ? document.getElementById(SETTINGS_CANCEL_BUTTON_IDS[dirty.stateKey]) : null;
+  }
+
   function openSettingsLeaveConfirm(onConfirm) {
     pendingSettingsLeave = onConfirm;
     var modal = document.getElementById('settingsLeaveModal');
     modal.classList.add('show');
     modal.setAttribute('aria-hidden', 'false');
     if (window.LabelSuiteModalFocus) {
-      window.LabelSuiteModalFocus.open(modal, { trigger: document.activeElement, onClose: closeSettingsLeaveConfirm });
+      window.LabelSuiteModalFocus.open(modal, { trigger: getDirtySectionCancelButton() || document.activeElement, onClose: closeSettingsLeaveConfirm });
     }
   }
 
@@ -12457,6 +12748,8 @@ function getTaskTypeLabel() {
     if (editTaskNameInput) {
       editTaskNameInput.addEventListener('input', function() {
         setOverviewEditError('');
+        updateTaskNameCounter();
+        if (editTaskNameInput.value.trim()) showFieldError('errTaskName', false);
         markDirty();
       });
     }
@@ -12570,6 +12863,13 @@ function getTaskTypeLabel() {
     });
 
     on('settingsLeaveCancelBtn', 'click', closeSettingsLeaveConfirm);
+
+    /* 畫面 4：取消回到編輯狀態、內容都還在；確認才儲存並重設。 */
+    on('saveImpactCancelBtn', 'click', closeSaveImpactModal);
+    on('saveImpactConfirmBtn', 'click', function() {
+      closeSaveImpactModal();
+      saveOverviewEdit(true);
+    });
 
     on('settingsLeaveConfirmBtn', 'click', function() {
       var proceed = pendingSettingsLeave;

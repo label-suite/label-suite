@@ -27,12 +27,28 @@
         <span class="kv-dl-key" id="labelDatasetSummary">資料集</span>
         <span class="kv-dl-value" id="valueDatasetSummary"></span>
       </div>
+      <!-- §基本資料 第 1 條（#764 第 1 條）：建立者、建立時間、最近更新時間。 -->
+      <div class="kv-dl-row">
+        <span class="kv-dl-key" id="labelCreatedBy">建立者</span>
+        <span class="kv-dl-value" id="valueCreatedBy"></span>
+      </div>
+      <div class="kv-dl-row">
+        <span class="kv-dl-key" id="labelCreatedAt">建立時間</span>
+        <span class="kv-dl-value" id="valueCreatedAt"></span>
+      </div>
+      <div class="kv-dl-row">
+        <span class="kv-dl-key" id="labelUpdatedAt">最近更新時間</span>
+        <span class="kv-dl-value" id="valueUpdatedAt"></span>
+      </div>
     </div>
 
     <div class="overview-edit-form hidden" id="overviewEditForm">
       <div class="field-group">
         <label class="field-label" id="editTaskNameLabel" for="editTaskNameInput">任務名稱</label>
-        <input class="input-number" id="editTaskNameInput" type="text" maxlength="100" placeholder="例：新聞標題情感分類" />
+        <input class="input-number" id="editTaskNameInput" type="text" maxlength="100" placeholder="例：新聞標題情感分類" aria-describedby="editTaskNameCountWrap errTaskName" />
+        <!-- §設定分頁 第 21 條（#764 第 10 條）：和新增任務一樣有字數計數器。 -->
+        <div class="char-count" id="editTaskNameCountWrap"><span id="editTaskNameCount">0</span> / 100</div>
+        <div class="field-error-msg" id="errTaskName" role="alert"></div>
       </div>
 
       <!-- Step 1 parity: dataset upload (shared task-config engine ids) -->
