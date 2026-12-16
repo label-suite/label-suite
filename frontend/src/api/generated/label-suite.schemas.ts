@@ -1531,6 +1531,25 @@ export interface TaskCategoryOption {
 }
 
 /**
+ * The created task, or on a replay the task the first send created.
+ *
+ * Attributes:
+ *     task_id: The task ID.
+ */
+export interface TaskCreatedData {
+  taskId: string;
+}
+
+export interface TaskCreatedDataResponse {
+  code: string;
+  data: TaskCreatedData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
  * The limits of the New Task steps.
  *
  * Attributes:
@@ -1899,6 +1918,21 @@ export const ListTasksStatus = {
   official_run_in_progress: 'official_run_in_progress',
   completed: 'completed',
 } as const;
+
+export type CreateTaskHeaders = {
+  /** Account that opened the New Task page. */
+  'X-Expected-Account-Id'?: string;
+  /** The same UUID for every send of one creation. */
+  'Idempotency-Key': string;
+};
+
+export type CreateTaskBody = {
+  /** @maxItems 10 */
+  annotatorAttachments?: (Blob | File)[];
+  payload: Blob | File | string;
+  /** @maxItems 10 */
+  reviewerAttachments?: (Blob | File)[];
+};
 
 export type ListUsersParams = {
   /** Part of the name or the Email. */

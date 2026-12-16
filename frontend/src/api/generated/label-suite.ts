@@ -27,6 +27,8 @@ import type {
 import type {
   AccountChangeDataPageResponse,
   AccountStatusUpdateRequest,
+  CreateTaskBody,
+  CreateTaskHeaders,
   CreatedUserDataResponse,
   DashboardEntryAccessDataResponse,
   EmailChangeRequest,
@@ -73,6 +75,7 @@ import type {
   RoleMatrixUpdateDataResponse,
   RoleMatrixUpdateRequest,
   SessionDataResponse,
+  TaskCreatedDataResponse,
   TaskCreationOptionsDataResponse,
   TaskListAccessDataResponse,
   TaskListItemPageResponse,
@@ -3232,6 +3235,95 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
 
 
 
+
+/**
+ * Create a draft task from the four New Task steps, with its guideline attachments.
+ *
+ * The caller becomes the task's project leader. Sending the same creation again within
+ * 24 hours returns the task it created without writing anything; sending other content
+ * under the same key is a conflict. The task's configuration, guideline and settings
+ * are checked again here, the same way the page checks them.
+ * @summary Create Task
+ */
+export const createTask = (
+    createTaskBody: BodyType<CreateTaskBody>,
+    headers: CreateTaskHeaders,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+      const formData = new FormData();
+if(createTaskBody.annotatorAttachments !== undefined) {
+ createTaskBody.annotatorAttachments.forEach(value => formData.append(`annotatorAttachments`, value));
+ }
+formData.append(`payload`, createTaskBody.payload instanceof Blob ? createTaskBody.payload : new Blob([createTaskBody.payload], { type: 'application/json' }));
+if(createTaskBody.reviewerAttachments !== undefined) {
+ createTaskBody.reviewerAttachments.forEach(value => formData.append(`reviewerAttachments`, value));
+ }
+
+      return apiFetch<TaskCreatedDataResponse>(
+      {url: `/api/v1/tasks`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', ...headers},
+       data: formData, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskMutationKey = () => ['createTask'] as const;
+
+export const getCreateTaskMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTask>>, TError,CreateTaskMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTask>>, TError,CreateTaskMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTask>>, CreateTaskMutationVariables> = (props) => {
+          const {data,headers} = props ?? {};
+
+          return  createTask(data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskMutationResult = NonNullable<Awaited<ReturnType<typeof createTask>>>
+    export type CreateTaskMutationBody = BodyType<CreateTaskBody>
+    export type CreateTaskMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskMutationVariables = {data: BodyType<CreateTaskBody>;headers: CreateTaskHeaders}
+
+    /**
+ * Create a draft task from the four New Task steps, with its guideline attachments.
+ *
+ * The caller becomes the task's project leader. Sending the same creation again within
+ * 24 hours returns the task it created without writing anything; sending other content
+ * under the same key is a conflict. The task's configuration, guideline and settings
+ * are checked again here, the same way the page checks them.
+ * @summary Create Task
+ */
+export const useCreateTask = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTask>>, TError,CreateTaskMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTask>>,
+        TError,
+        CreateTaskMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskMutationOptions(options), queryClient);
+    }
 
 /**
  * Move a draft task to the archive.
