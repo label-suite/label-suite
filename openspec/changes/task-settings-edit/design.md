@@ -20,7 +20,7 @@
 
 - 「只有草稿可寫」是授權第 4 段的第一個正式實作，#766、#768 照同一個位置加自己的條件，不再碰 `app/core/`。
 - 試算與儲存的重設、建立與設定分頁的內容檢查、`config_payload` 的寫法各只有一份實作。
-- 設定分頁的未儲存狀態只用工作頁籤已匯出的掛點回報；本單不改 `frontend/src/app/`、`frontend/src/features/app-shell/`、`frontend/src/components/`、`frontend/src/lib/`（語言檔除外）與 `backend/app/core/`，因此可以和其他不碰這些共用層、模組與 feature 也不重疊的產品單同一波平行（`AGENTS.md` Dispatch）。
+- 設定分頁的未儲存狀態只用工作頁籤已匯出的掛點回報；本單不改 `frontend/src/app/`、`frontend/src/features/app-shell/`、`frontend/src/components/`、`frontend/src/lib/`（語言檔與 `lib/i18n/index.test.ts` 的測試除外）與 `backend/app/core/`。`frontend/src/lib/` 的 i18n 算共用層，因此本單不與另一張也動到這些共用層的產品單平行（`AGENTS.md` Dispatch）。
 - #766 接上其餘三個區塊時，只在 `settings/` 加區塊、在後端加端點與條件，不改外框。
 
 **Non-Goals:**
@@ -50,7 +50,7 @@
 
 clarification Q8：`backend/app/modules/task/service/conditions.py` 的 `TaskDraftCondition` 實作 `core.authz.AccessCondition`，`kind = "task_state"`，以 `TaskRepository.find_for_archive(task_id)` 讀未封存任務的狀態：讀不到丟 `NotFoundError`，不是 `draft` 丟既有的 `TaskNotDraftError`；模組常數 `TASK_DRAFT_ONLY = TaskDraftCondition()`。不改 `app/core/`。
 
-- 授權第 4 段的負向測試（security-agent-rules S3）每個寫入端點各一支：非草稿五種狀態中的 `dry_run_in_progress`、`waiting_iaa_confirmation`、`official_run_in_progress`、`completed`，以及授權之後才被封存的 `404`。
+- 授權第 4 段的負向測試（security-agent-rules S3）每個寫入端點各一支：四種非草稿狀態 `dry_run_in_progress`、`waiting_iaa_confirmation`、`official_run_in_progress`、`completed`，以及授權之後才被封存的 `404`。
 - `critical-coverage.json` 的 authorization 項加 `backend/app/modules/task/service/conditions.py`（它是授權的一段，分支覆蓋率要 ≥ 90%）。
 - 替代 A：先開共用基礎建設單。不採用：Size gate 要先開單的是還不存在的共用部分，這裡共用的掛點已存在（Q8）。替代 B：在 service 裡檢查狀態。不採用：那會排在讀 body 之後，違反 D2 的判定順序。
 
@@ -112,8 +112,8 @@ clarification Q17、api-contract C3：在 `frontend/nginx.conf` 的 `location /a
 
 - `settings/use-task-settings.ts` 包生成的 `useGetTaskSettingsDetail`、`useGetTaskSettingsOptions`；不覆寫全域的重試與回焦設定。切分頁與切回頁籤沿用 #763 的檢查鍵重讀；**檢視**畫快取的值，**編輯**畫 D12 的 store 裡的草稿，所以重讀不會覆蓋正在編輯的內容。
 - 儲存成功：以回應 `setQueryData` 寫回設定快取，`invalidateQueries` 任務詳情（標頭名稱、`viewer`、`status` 跟著更新），清掉這個區塊的草稿。不做樂觀更新。
-- 錯誤一律以 `classifyRejection` 依 `code` 分流（ui-design §儲存的狀態），文字只取 `taskDetail` 語言檔（spec `frontend-i18n`）；`403`／`404` 視為失去權限：清掉這個頁籤的設定草稿，呼叫 `TaskDetailView` 傳入的 `onAccessLoss`（頁面層接到 `retryAll`），由任務詳情既有的無權限與找不到處理接手，不另寫一套。
-- 基本資料按「儲存」：前端檢查通過後，`settings/impact-plan.ts` 判斷三組選擇是否改變；改變才呼叫 `createTaskBasicInfoImpact`，依 `resets` 是否為空選對話框的兩種字面（Q4），確認後以 `acknowledgeResets: true` 呼叫 `updateTaskBasicInfo`；回 `409 TASK_SETTINGS_RESET_UNCONFIRMED` 時重新試算再問一次（P1）。
+- 錯誤由 `settings/use-task-settings.ts` 裡的本地分類函式依 `code` 分流（ui-design §儲存的狀態）：以 `isApiError` 讀 `code`，`TASK_SETTINGS_INVALID`、`TASK_SETTINGS_CONFLICT`、`TASK_SETTINGS_RESET_UNCONFIRMED`、`TASK_SETTINGS_REQUEST_TOO_LARGE`、`TASK_NOT_DRAFT` 依序成 `invalid`、`conflict`、`resetUnconfirmed`、`tooLarge`、`notDraft`；`classifyRejection`（`frontend/src/api/api-error.ts`，只回 `denied`／`notFound`／`other`）只用來認 `denied` 與 `notFound`，兩者都成 `accessLoss`；`401` 交給既有的登入守門；其餘成 `failed`。不改 `api-error.ts`：設定分頁專屬的碼不進共用的分類。文字只取 `taskDetail` 語言檔（spec `frontend-i18n`）；`403`／`404` 視為失去權限：清掉這個頁籤的設定草稿，呼叫 `TaskDetailView` 傳入的 `onAccessLoss`（頁面層接到 `retryAll`），由任務詳情既有的無權限與找不到處理接手，不另寫一套。
+- 基本資料按「儲存」：前端檢查通過後，`settings/impact-plan.ts` 判斷三組選擇是否改變（觸發條件只有這三組；資料集本次在設定分頁改不了，換資料集觸發的影響確認交 #737，clarification Q1、ud §影響確認）；改變才呼叫 `createTaskBasicInfoImpact`，依 `resets` 是否為空選對話框的兩種字面（Q4），確認後以 `acknowledgeResets: true` 呼叫 `updateTaskBasicInfo`；回 `409 TASK_SETTINGS_RESET_UNCONFIRMED` 時重新試算再問一次（P1）。
 - 標記設定按「儲存」：文字區改過沒套用時擋下並提示；`configFileName` 只在上傳的檔案經「套用」後的第一次儲存送檔名，其餘送 `null`（沿用存著的檔名，Q70）。
 
 ### D12 未儲存狀態落在 feature 層 store，由頁面層回報（clarification Q12）
@@ -168,6 +168,7 @@ clarification Q17、api-contract C3：在 `frontend/nginx.conf` 的 `location /a
 | 03-03-S49  | 刪除（原 `moved`）   | —     | 本單的設定分頁以帶 `[03-03-S49]` 的 E2E 完整驗收                                                                  |
 | 03-03-S53  | 刪除（原 `partial`） | —     | 既有 `task-detail.spec.ts` 的外殼那一半加上本單的唯讀驗證，標題拿掉「its read-only content waits for #764」的字樣 |
 
+- **note 的語言**：表中「note 要寫的事」是內容要點；寫進 `scenario-ledger.json` 的 `note` 一律用英文，與既有項目一致。
 - **07-02-S85** 不需要 ledger 項目：本單以帶 `[07-02-S85]` 的 E2E 完整驗收（clarification Q12）。
 - **完整驗收**（帶 ID 的 E2E）：S78–S84、S86–S90、S94、S97、S98、S100–S113、S146、S147、S152、S153、S49、S53、07-02-S85；S149 是 Vitest 唯一完整驗證（D15）。
 - **partial** 的 ID 標在 E2E，測試標題寫明只驗本單那一半；**moved** 的五個 ID 任何測試都不標。
@@ -175,7 +176,7 @@ clarification Q17、api-contract C3：在 `frontend/nginx.conf` 的 `location /a
 
 ### D18 覆蓋率
 
-- 前端：`pnpm --filter frontend test:coverage` 後以 `node scripts/check-coverage.mjs` 對 `coverage-baseline.json` 檢查，statements ≥ 97.0、branches ≥ 93.0；新檔沒有測試會拉低全域比例（`vitest.config.ts` 量測整個 `src/**`），所以每個新檔都在它自己的 task 內附測試。
+- 前端：`pnpm --filter frontend test:coverage` 後以 `node scripts/check-coverage.mjs` 對 `coverage-baseline.json` 檢查，判準是不低於 `coverage-baseline.json` 的值減去它的 `tolerance`，由 `scripts/check-coverage.mjs` 判定（不在本文件寫死數字；完整參數見 tasks.md 共同約定「覆蓋率」）；新檔沒有測試會拉低全域比例（`vitest.config.ts` 量測整個 `src/**`），所以每個新檔都在它自己的 task 內附測試。
 - 後端：`backend.percentCovered` 不得低於基準減容差；`node scripts/check-critical-coverage.mjs` 的 authorization 項含 D3 加入的 `service/conditions.py`。拆檔沒有搬動 `critical-coverage.json` 列的任何檔案；若實作時拆了其中之一，同一個 task 改路徑。
 
 ## Risks / Trade-offs

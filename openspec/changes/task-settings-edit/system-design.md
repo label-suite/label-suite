@@ -386,9 +386,9 @@ stateDiagram-v2
 
 - 「編輯」入口三態由前端以 `getTask` 已有的 `viewer.canEditSettings`、`viewer.roles` 與 `status` 判斷：不是專案負責人（或格被關掉，Q6）→ 不出現；專案負責人而任務不是草稿 → 看得到但不可用；專案負責人而任務是草稿 → 可用。後端不另回每個區塊的布林；後端對同一組情況分別回 `403` 與 `409`，前端不必靠錯誤判斷入口。
 - 進編輯時的初值取 `getTaskSettingsDetail`；檢視與編輯需要的名稱、宣告、範本、上限取 `getTaskSettingsOptions`（不看「建立新任務」那一格，所以不必用 `getTaskCreationOptions`）。
-- 基本資料按「儲存」：先呼叫 `createTaskBasicInfoImpact`；`resets` 非空就顯示核准的畫面 4（表頭「設定／目前／儲存後」），選「儲存並重設」才以 `acknowledgeResets: true` 呼叫 `updateTaskBasicInfo`；`resets` 為空時照樣問一次（Q4）。
+- 基本資料按「儲存」：只有大分類、輸入類型、輸出類型任一組改了，才先呼叫 `createTaskBasicInfoImpact` 並開影響確認（Q4）；`resets` 非空顯示核准的畫面 4（表頭「設定／目前／儲存後」），選「儲存並重設」才以 `acknowledgeResets: true` 呼叫 `updateTaskBasicInfo`；`resets` 為空時照樣問一次（標題「儲存會改變標記預覽」、不畫表格）。只改名稱、欄位用途、對話串或標記設定時不試算、不開確認，直接呼叫 `updateTaskBasicInfo`。
 - 每次寫入都帶回最近一次讀到的 `revision`；成功回應帶新的 `revision`，前端以它取代快取。
-- `409 TASK_SETTINGS_CONFLICT`、`409 TASK_NOT_DRAFT`、`409 TASK_SETTINGS_RESET_UNCONFIRMED`、`400 TASK_SETTINGS_INVALID` 都留在編輯狀態、內容保留；`400` 的 `errors` 路徑對到欄位，文案由前端語言檔決定（Q9、Q15）。
+- `409 TASK_SETTINGS_CONFLICT`、`409 TASK_SETTINGS_RESET_UNCONFIRMED`、`400 TASK_SETTINGS_INVALID` 都留在編輯狀態、內容保留；`400` 的 `errors` 路徑對到欄位，文案由前端語言檔決定（Q9、Q15）。`409 TASK_NOT_DRAFT` 不同：回到檢視狀態、改過的內容不保留，出現要手動關閉的錯誤通知，重讀 `getTask` 後「編輯」變成不可用並寫明原因。
 - 「套用」、文字區的邊打邊檢查、寫法切換鎖、未儲存保護、對話框焦點、區塊導覽與 `section` 網址參數都只在前端。
 
 ## 關鍵情境
