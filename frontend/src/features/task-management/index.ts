@@ -15,8 +15,13 @@ export { purgeTaskNewSavedDrafts } from "./task-new/draft-persistence-browser";
 export { TaskNewView, type TaskNewViewProps } from "./task-new/task-new-view";
 export { useTaskNew, type TaskNewModel } from "./task-new/use-task-new";
 export {
+  TaskDetailView,
   useTaskDetail,
+  useTaskDetailParams,
   type TaskDetailModel,
   type TaskDetailOptions,
+  type TaskDetailParams,
   type TaskDetailState,
+  type TaskDetailTab,
+  type TaskDetailViewProps,
 } from "./task-detail";

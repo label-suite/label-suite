@@ -174,6 +174,15 @@ describe("useTaskDetailParams", () => {
     expect(view.onReviewerRedirect).not.toHaveBeenCalled();
   });
 
+  it("gives each tab's address on the current path, keeping the other parameters", () => {
+    const view = renderAt(`${DETAIL}?task_id=T&tab=settings&ap_stage=r2`);
+
+    expect(view.result.current.tabHref("work-log")).toBe(
+      `${DETAIL}?task_id=T&tab=work-log&ap_stage=r2`,
+    );
+    expect(view.result.current.tabHref("overview")).toBe(`${DETAIL}?task_id=T&ap_stage=r2`);
+  });
+
   it("網址只有座標: selecting each tab writes only task_id and tab", () => {
     const view = renderAt(`${DETAIL}?task_id=T`);
 

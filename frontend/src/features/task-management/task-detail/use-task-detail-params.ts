@@ -15,7 +15,7 @@
  * `mm_limit`, and the page is told once (S03). `task_id` is read, never written.
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 
 import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
 
@@ -94,6 +94,16 @@ export interface TaskDetailParams {
   stage: string | null;
   /** Switches to `tab` by pushing a history entry; the overview drops `tab`. */
   selectTab: (tab: TaskDetailTab) => void;
+  /** The address of `tab` on this page, for a tab link's `href`. */
+  tabHref: (tab: TaskDetailTab) => string;
+}
+
+/** The query `search` with `tab` selected; the overview drops the parameter. */
+function withTab(search: string, tab: TaskDetailTab): URLSearchParams {
+  const next = new URLSearchParams(search);
+  if (tab === "overview") next.delete(TAB);
+  else next.set(TAB, tab);
+  return next;
 }
 
 /** Reads and tidies the task detail's URL, and switches tabs. */
@@ -102,6 +112,7 @@ export function useTaskDetailParams({
   onReviewerRedirect,
 }: TaskDetailParamsOptions): TaskDetailParams {
   const [search, setSearch] = useSearchParams();
+  const { pathname } = useLocation();
   const tidy = useMemo(() => tidyTaskDetailSearch(search, roles), [search, roles]);
   const tidyText = tidy.toString();
   const redirected = search.get(TAB) === MEMBER_MANAGEMENT_TAB && !tidy.has(TAB);
@@ -118,12 +129,16 @@ export function useTaskDetailParams({
 
   const selectTab = useCallback(
     (tab: TaskDetailTab) => {
-      const next = new URLSearchParams(tidyText);
-      if (tab === "overview") next.delete(TAB);
-      else next.set(TAB, tab);
-      setSearch(next);
+      setSearch(withTab(tidyText, tab));
     },
     [tidyText, setSearch],
+  );
+  const tabHref = useCallback(
+    (tab: TaskDetailTab) => {
+      const query = withTab(tidyText, tab).toString();
+      return query === "" ? pathname : `${pathname}?${query}`;
+    },
+    [tidyText, pathname],
   );
 
   const taskId = search.get(TASK_ID);
@@ -132,5 +147,6 @@ export function useTaskDetailParams({
     tab: readTab(tidy.get(TAB)) ?? "overview",
     stage: tidy.get(STAGE),
     selectTab,
+    tabHref,
   };
 }

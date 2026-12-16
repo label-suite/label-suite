@@ -8,3 +8,9 @@ export {
   type TaskDetailOptions,
   type TaskDetailState,
 } from "./use-task-detail";
+export { TaskDetailView, type TaskDetailViewProps } from "./task-detail-view";
+export {
+  useTaskDetailParams,
+  type TaskDetailParams,
+  type TaskDetailTab,
+} from "./use-task-detail-params";
