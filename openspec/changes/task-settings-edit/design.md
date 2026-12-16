@@ -121,7 +121,7 @@ clarification Q17、api-contract C3：在 `frontend/nginx.conf` 的 `location /a
 - `settings/settings-edit-store.ts`（feature 層，與 `task-new-draft-store` 同一種外部 store）以「工作頁籤 id ＋ 任務編號」為鍵，存在編輯的區塊、存檔基準、草稿、文字區內容與「已套用」與否、上傳的檔名；匯出 `isSettingsDirty(key)`、`subscribeSettingsEdits`、`discardSettingsEdit(key)`、`pruneSettingsEdits(liveTabIds)`。它在記憶體裡、不進瀏覽器保存，所以切側欄卸載頁面後切回內容還在，重新整理就沒有（規格 03-03 第 14 條）。
 - 頁面層 `pages/task-management-task-detail/use-task-detail-unsaved.ts` 照 `use-task-new-unsaved.ts` 的做法：讀 `isSettingsDirty` → `reportUnsaved`；`registerUnsavedConfirm(ask)`，`ask` 開設定分頁的 `SettingsLeaveDialog`，放棄才 `discardSettingsEdit` 並回 `true`；有未儲存時才登記 `beforeunload`；麵包屑「任務管理」的站內離開以 prop 傳進 `TaskDetailView` 的 `guardLeave` 攔下，改走同一個對話框。
 - 清除時機：儲存成功、放棄變更、失去權限時清掉那個鍵；頁面層在掛載時與掛載期間每次頁籤列改變時呼叫 `pruneSettingsEdits`，丟掉已不在頁籤列上的頁籤的鍵。
-- **共用層**：只呼叫 `features/app-shell/index.ts` 已匯出的 `reportUnsaved`、`registerUnsavedConfirm`、`getWorkspaceTabsSnapshot`、`subscribeWorkspaceTabs`；路由 `handle` 已是 `reportsUnsaved: true`。本單**不改** `frontend/src/app/`（含 `router.tsx`、`app-root.tsx`）、`frontend/src/features/app-shell/`、`frontend/src/components/`。
+- **共用層**：只呼叫 `features/app-shell/index.ts` 已匯出的 `reportUnsaved`、`registerUnsavedConfirm`、`getWorkspaceTabsSnapshot`、`subscribeWorkspaceTabs`；路由 `handle` 已是 `reportsUnsaved: true`。本單**不改** `frontend/src/app/`（含 `router.tsx`、`app-root.tsx`）、`frontend/src/features/app-shell/`、`frontend/src/components/` 的任何程式；`frontend/src/app/` 只多一個依 testing-agent-rules T1 放在那裡的頁面測試檔（D15），不是共用層的異動。
 - 替代 A：照新增任務在 `app/app-root.tsx` 訂閱頁籤列、沒有任務詳情頁籤時清空。不採用：要動 `frontend/src/app/`，讓本單不能與其他產品單平行；頁面層的 prune 已足夠，殘留的只有「已關閉、而且沒有未儲存變更」的頁籤的基準資料，登出後頁籤 id 全部換新，殘留的鍵不會被命中。替代 B：把未儲存的編輯放進工作頁籤 store。不採用：頁籤層會因此認得任務詳情的設定，違反 workspace-tabs 只靠宣告運作的原則。
 
 ### D13 `section` 由設定分頁認領，外殼在切走時拿掉
