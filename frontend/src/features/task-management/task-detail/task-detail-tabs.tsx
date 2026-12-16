@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
@@ -12,6 +13,14 @@ import { TASK_DETAIL_PANEL_ID, taskDetailTabId, visibleTabs } from "./visible-ta
 function opensElsewhere(event: React.MouseEvent): boolean {
   return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }
+
+/**
+ * The address of the tab a switch in this row asked for. The workspace shell
+ * remounts the page on every in-tab address change, so the focus a click or an
+ * arrow key gave that tab is lost; the row drawn for that address takes it
+ * back once, and any other drawing forgets the request.
+ */
+let focusOnMount: string | null = null;
 
 /** Props of {@link TaskDetailTabs}. */
 export interface TaskDetailTabsProps {
@@ -32,6 +41,13 @@ export interface TaskDetailTabsProps {
  */
 export function TaskDetailTabs({ roles, tab, onSelect, hrefFor }: TaskDetailTabsProps) {
   const { t } = useTranslation("taskDetail");
+  const selectedHref = hrefFor(tab);
+
+  useEffect(() => {
+    if (focusOnMount === null) return;
+    if (focusOnMount === selectedHref) document.getElementById(taskDetailTabId(tab))?.focus();
+    focusOnMount = null;
+  }, [selectedHref, tab]);
 
   return (
     <ContentTabs arrowKeys aria-label={t("tabs.label")} className="mb-(--space-lg)">
@@ -45,6 +61,7 @@ export function TaskDetailTabs({ roles, tab, onSelect, hrefFor }: TaskDetailTabs
           onClick={(event) => {
             if (opensElsewhere(event)) return;
             event.preventDefault();
+            focusOnMount = hrefFor(value);
             onSelect(value);
           }}
         >

@@ -4,7 +4,7 @@
  * order, member management only for a project leader, arrows that move and
  * switch, and a skeleton of the same height before the roles are known.
  */
-import { screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -82,6 +82,26 @@ describe("TaskDetailTabs", () => {
     await user.click(settings);
 
     expect(onSelect).toHaveBeenCalledWith("settings");
+  });
+
+  it("keeps focus on the tab switched to when the shell draws the page anew", async () => {
+    // The workspace shell remounts the page on every in-tab address change.
+    const user = userEvent.setup();
+    const first = renderTabs(["project_leader"]);
+    screen.getByRole("tab", { name: "概覽" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(first).toHaveBeenLastCalledWith("settings");
+    cleanup();
+
+    renderTabs(["project_leader"], "settings");
+
+    expect(screen.getByRole("tab", { name: "設定" })).toHaveFocus();
+  });
+
+  it("does not take focus on a mount that no switch asked for", () => {
+    renderTabs(["project_leader"], "settings");
+
+    expect(document.body).toHaveFocus();
   });
 
   it("is a skeleton of the same row without any tab before the roles are known", () => {
