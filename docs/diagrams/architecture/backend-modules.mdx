@@ -2069,18 +2069,18 @@ sequenceDiagram
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router.py` | 任務列表的端點，見 [§03-01 任務列表](#03-01-任務列表)；新增任務的建立選項與建立任務端點，見 [§03-02 新增任務](#03-02-新增任務)；建立任務的 multipart 讀取在 `creation_form.py` |
+| Router | `router.py` | 任務列表的端點，見 [§03-01 任務列表](#03-01-任務列表)；新增任務的建立選項與建立任務端點，見 [§03-02 新增任務](#03-02-新增任務)；建立任務的 multipart 讀取在 `creation_form.py`（router 輔助） |
 | Service | `service/`（套件） | `memberships.py` 的 `TaskRoleReader`：`active_roles(db, task_id, user_id)` 實作 `core.authz.TaskMembershipReader`，回這個人在這個任務的生效角色（沒有時是空集合）；`active_roles_by_task(db, task_ids, user_id)` 一次讀一批任務，至多 `MAX_TASK_IDS`（100）個（重複的任務只算一次）、超過丟 `ValueError` 而且不查詢，空集合不查詢，每個要求的任務都在結果裡、沒有生效角色時是空集合。兩個方法都只呼叫 repository 的同一個查詢。呼叫端只從 `service/__init__.py` import；其他模組要讀成員身分時經這裡的公開函式（[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)） |
 | Repository | `repository/`（套件） | `memberships.py` 的 `TaskMembershipRepository`：`active_role_rows(task_ids, user_id)` 以一個 `SELECT` 讀 `(task_id, task_role)`，資料庫裡不是三種任務角色之一的值不回；模組層函式 `active_membership(user_id)` 回有效成員的 SQL 條件：這個人的 `membership_status = 'active'`，加上以 `EXISTS` 子查詢確認任務的 `archived_at` 為空。`listing.py` 放任務列表與封存，`creation.py` 放建立任務的寫入與重送紀錄，見 [§03-01 任務列表](#03-01-任務列表)、[§03-02 新增任務](#03-02-新增任務)；呼叫端只從 `repository/__init__.py` import。不 commit |
 | Models | `models/`（套件） | `tasks.py` 的 `Task`（前兩批十三欄）、`config_versions.py` 的 `TaskConfigVersion`、`guideline_versions.py` 的 `TaskGuidelineVersion`、`memberships.py` 的 `TaskMembership`、`creation_requests.py` 的 `TaskCreationRequest`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `task` 組。`task_role` 的 CHECK 由 `core.permissions.TASK_ROLES` 推出，`status` 的 CHECK 由 `statuses.py` 推出，`membership_status` 的 CHECK 由 `MEMBERSHIP_STATUSES`（`invited`、`active`、`disabled`、`removed`）推出；`TaskMembership` 的唯一限制是只算未移除列的部分唯一索引 `ix_task_membership_task_user_role_not_removed`，`postgresql_where` 與 `sqlite_where` 寫同一個條件；`Task` 指向當前設定版本與當前指引版本的兩個延後複合 FK 都設 `use_alter=True`，見 [§資料庫雙層](#資料庫雙層) |
 | Schemas | `schemas/`（套件） | `listing.py` 是任務列表的回應與 service 的輸入，見 [§03-01 任務列表](#03-01-任務列表)；`creation_options.py` 是建立選項的回應、`task_create.py` 是建立任務的請求與回應，見 [§03-02 新增任務](#03-02-新增任務)；呼叫端只從 `schemas/__init__.py` import |
 | 常數 | `statuses.py` | 五個任務狀態的 key：`TaskStatus`（`Literal`）與 `TASK_STATUSES`；兩個標記階段 `AnnotationStage`、`ANNOTATION_STAGES`，`stage_of`、`statuses_in_stage`，以及狀態、標記階段與「未建立清單」的中英文名稱（`status_name`、`stage_name`、`no_list_yet_name`，只供關鍵字比對） |
 | 設定 | `output_types.py`、`output_types.json` | 輸出類型名單，見 [§03-01 任務列表](#03-01-任務列表) |
-| 設定 | `creation_options.py`、`creation_options.json` | 新增任務的大分類、輸入類型（含項目對名稱的退回值）、自動猜測輸入欄位的線索詞與六個上限，見 [§03-02 新增任務](#03-02-新增任務) |
+| 設定 | `creation_options.py`、`creation_options.json` | 新增任務的大分類（含試標比例）、輸入類型（含項目對名稱的退回值）、自動猜測輸入欄位的線索詞、九個上限與重送期限，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `output_settings.py`、`output_settings_rules.py`、`output_settings.json` | 每一種輸出類型的設定欄位宣告、預設值與檢查規則，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `output_settings_parts.py`、`label_tree_rules.py`、`task_config_rules.py` | 宣告裡的範本、帶入形狀與實體來源的讀取，階層標籤樹的規則，以及整份設定的檢查，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `task_create_rules.py`、`guideline_attachments.py` | 建立任務的請求在寫入前的整套檢查，以及說明附件的上傳政策，見 [§03-02 新增任務](#03-02-新增任務) |
-| 錯誤 | `errors.py` | 刪除草稿任務的兩種拒絕，見 [§03-01 任務列表](#03-01-任務列表)；建立任務的三種拒絕，見 [§03-02 新增任務](#03-02-新增任務) |
+| 錯誤 | `errors.py` | 刪除草稿任務的兩種拒絕，見 [§03-01 任務列表](#03-01-任務列表)；建立任務的四種拒絕，見 [§03-02 新增任務](#03-02-新增任務) |
 
 ### 分層與類別
 
@@ -2596,24 +2596,24 @@ sequenceDiagram
 
 - **授權**：授權依賴每個請求都重讀那一格，同一次建立的重送也一樣，所以送出後被收回權限的人重送時回 `403 PERMISSION_DENIED`，不回任務；登入狀態失效回 `401`。CSRF 由 `CsrfMiddleware` 檢查（不在放行清單）。
 - **帳號核對**：選用標頭 `X-Expected-Account-Id` 與 [§account](#account) 個人設定三個端點同名、同一個型別與比對；比對寫成接在 `require_permission(task.create)` 之後的依賴 `require_expected_account`（以 grant 為參數，所以一定在授權之後）；帶了而不等於 `principal.user_id` 時丟 `TaskCreateAccountMismatchError`，回 `403 TASK_CREATE_ACCOUNT_MISMATCH`，handler 不執行、什麼都不讀也不寫。另立錯誤碼而不沿用個人設定的 `PERMISSION_DENIED`，因為新增任務的畫面要把「換了帳號」與「權限被收回」分開顯示。router 之間不能互相 import，宣告在 `router.py` 照同樣寫法寫一份；CORS 清單本來就有這個標頭。
-- **請求**：`multipart/form-data`。`payload` 一段 JSON（`TaskCreateFields`，未知欄位拒收），加上兩組附件 `annotatorAttachments`、`reviewerAttachments`（各自依序、可以沒有）。`Idempotency-Key` 標頭是瀏覽器為「同一次建立」產生的 UUID；它不宣告成型別化的 `Header` 參數，由 handler 讀出再轉成 UUID（OpenAPI 以 `openapi_extra` 列為必填標頭），缺少或不是 UUID 回 `422 VALIDATION_FAILED`，所以判定順序是 `401` → `403 PERMISSION_DENIED` → `403 TASK_CREATE_ACCOUNT_MISMATCH` → `422`（`Idempotency-Key`）→ 讀 multipart。`creation_form.py` 以有界串流讀整個請求，總量上限是 JSON 段上限加兩組附件上限的總和，超過就停止讀取並回 `413 TASK_CREATE_REQUEST_TOO_LARGE`；附件交給 Starlette 的暫存檔（超過 1 MB 落到磁碟），讀取時同時算每個檔案的 SHA-256。表單欄位或檔案數超過上限、`payload` 不是 JSON 或不符 schema，都回 `422`，訊息不回傳送來的內容。
+- **請求**：`multipart/form-data`。`payload` 一段 JSON（`TaskCreateFields`，未知欄位拒收），加上兩組附件 `annotatorAttachments`、`reviewerAttachments`（各自依序、可以沒有）。`Idempotency-Key` 標頭是瀏覽器為「同一次建立」產生的 UUID；它不宣告成型別化的 `Header` 參數，由 handler 讀出再轉成 UUID（OpenAPI 以 `openapi_extra` 列為必填標頭），缺少或不是 UUID 回 `422 VALIDATION_FAILED`，所以判定順序是 `401` → `403 PERMISSION_DENIED` → `403 TASK_CREATE_ACCOUNT_MISMATCH` → `422`（`Idempotency-Key`）→ 讀 multipart。`creation_form.py` 的 `task_create_form` 以有界串流讀整個請求，總量上限 `TASK_CREATE_REQUEST_MAX_BYTES` 是 `payload` 上限（`TASK_CREATE_PAYLOAD_MAX_BYTES`，2 MiB）加兩組附件上限的總和，由依賴 `get_task_create_request_limit` 交給 handler；宣告的 `Content-Length` 或讀到的位元組超過就停止讀取並回 `413 TASK_CREATE_REQUEST_TOO_LARGE`。附件交給 Starlette 的暫存檔（超過 1 MB 落到磁碟），讀取時同時算每個檔案的 SHA-256；context 結束時關閉所有暫存檔。只收一段非檔案的 `payload` 與兩組檔案段（合計至多 20 個）：沒有或多一段 `payload`、`payload` 是檔案、附件不是檔案、不認得的段名、不合法的檔名（`validate_upload_filename`）、`payload` 不是 JSON 或不符 `TaskCreateFields`（`model_validate_json`，路徑接在 `payload` 之後），都回 `422`；不認得的段名不回傳（`field` 為空字串），訊息也不回傳送來的內容。
 - **重送**：讀完請求後，service 先以呼叫者與 `Idempotency-Key` 讀 `task_creation_request`，重送不重跑檢查。請求摘要是 `payload` 的正規化 JSON 加上每個附件的組別、序號、檔名、位元組數與 SHA-256 的 SHA-256。找到而且 `expires_at` 還沒到：摘要相同就回原本那一個任務、不寫入也不暫存檔案；摘要不同就丟 `TaskCreateConflictError`，回 `409 TASK_CREATE_CONFLICT`。找到但已過期：在同一個交易裡刪掉那一列，當成新的建立；沒有找到也是新的建立。
-- **檢查**：新的建立才檢查。`task_create_rules.py` 的 `check_task_create(fields, attachments, rules)` 是純函式，不讀資料庫、不丟例外，問題全部收集後依序回傳：第一步的選擇（大分類、輸入類型、輸出類型都在設定裡而且不重複，每個輸出類型屬於已選的大分類，單選的大分類最多一個）、整份設定（呼叫 `validate_task_config`，路徑接在 `config` 之後）、資料集總筆數至少 `DATASET_MIN_RECORDS`、每回合抽樣筆數是 1 到總筆數減 1 的整數、欄位用途只有四種值而且清單標題不是用途為輸出的欄位、對話串對應的四個欄位都是欄位用途裡的欄位、兩段說明不超過 `GUIDELINE_TEXT_MAX_LENGTH`、每組附件不超過 `GUIDELINE_ATTACHMENTS_MAX_COUNT` 個、副檔名在 `GUIDELINE_ATTACHMENT_POLICY` 裡、不是 0 位元組（0 位元組判為格式不支援）而且不超過 `GUIDELINE_ATTACHMENT_MAX_BYTES`。有問題時 service 丟 `TaskCreateInvalidError`，回 `400 TASK_CREATE_INVALID`，每個問題一個 `ErrorDetail`（欄位路徑與規則代碼，附件以組別與序號指出，不回檔名）。
-- **寫入**：先配置任務、設定版本與指引版本三個 UUID。附件以 `UploadStorage.begin(UploadScope("task-guideline", task_id.hex))` 開一批，逐檔 `stage`（`GUIDELINE_ATTACHMENT_POLICY` 以檔頭判斷 PDF、PNG、JPEG、WebP，Markdown 要是不含 NUL 的 UTF-8）後 `publish`；上傳儲存的同步 I/O 都經 `anyio.to_thread`。接著在同一個交易依序寫 `task`（flush）、`task_config_version` 第 1 版、`task_guideline_version` 第 1 版（附件參照是 `object_key`、檔名、類型與位元組數，依上傳順序）、`task_membership`（建立者、`project_leader`、`active`）與 `task_creation_request`（`expires_at` 是 `now` 加 24 小時），commit 時才檢查兩個延後複合 FK；commit 成功才 `retain()`。任何一步失敗都 `rollback` 並 `UploadBatch.rollback()`，不留下只有一半的任務或沒人引用的附件，錯誤原樣往上傳，回 `500 INTERNAL_ERROR`（含資料庫無法連線）。兩個同一次建立的重送同時到時，後 commit 的那一個撞上 `uq_task_creation_request_user_id_idempotency_key`：回復自己的寫入與檔案，重讀先寫入的那一列，依摘要回原本那一個或 `409`。
+- **檢查**：新的建立才檢查。`task_create_rules.py` 的 `check_task_create(fields, attachments, rules)` 是純函式，不讀資料庫、不讀附件內容、不丟例外，問題全部收集後依契約的欄位順序回傳：任務名稱（去空白後不為空、不超過 `TASK_NAME_MAX_LENGTH` 個 code point）、第一步的選擇（大分類、輸入類型、輸出類型都在設定裡而且不重複，每個輸出類型屬於已選的大分類，單選的大分類最多一個）、整份設定（呼叫 `validate_task_config`，路徑接在 `payload.config` 之後）、欄位用途（欄位名不為空、不超過 `COLUMN_NAME_MAX_LENGTH`，用途為輸入的個數等於輸入類型的 `inputFieldCount`）、清單標題是欄位而且用途不是輸出、對話串的每個非空欄位都是欄位、資料集總筆數至少 `DATASET_MIN_RECORDS`、每回合抽樣筆數是 1 到總筆數減 1、兩段說明不超過 `GUIDELINE_TEXT_MAX_LENGTH`，最後依組別是每組附件不超過 `GUIDELINE_ATTACHMENTS_MAX_COUNT` 個、各附件的副檔名在 `GUIDELINE_ATTACHMENT_EXTENSIONS` 裡而且不是 0 位元組（否則判格式不支援），不超過 `GUIDELINE_ATTACHMENT_MAX_BYTES`。有問題時 service 丟 `TaskCreateInvalidError`，回 `400 TASK_CREATE_INVALID`，每個問題一個 `ErrorDetail`（`location` 為 `body`、`field` 是從表單段開始以點串接的路徑、規則代碼與固定的英文訊息；附件以組別與序號指出，不回檔名）。
+- **寫入**：先配置任務、設定版本與指引版本三個 UUID。附件以 `UploadStorage.begin(guideline_scope(task_id))`（`task-guideline` 範圍、任務 ID 的十六進位）開一批，逐檔 `stage`（`GUIDELINE_ATTACHMENT_POLICY` 以檔頭判斷 PDF、PNG、JPEG、WebP，Markdown 要是不含 NUL 的 UTF-8，都只以有界的分段讀取）後 `publish`；內容與副檔名不符的附件全部收集後回 `400 TASK_CREATE_INVALID`（`upload_problem_code` 把超過位元組上限對到 `too_large`、其餘對到 `unsupported_format`），這一批檔案一起回復。上傳儲存的同步 I/O 都經 `anyio.to_thread`。接著在同一個交易依序寫 `task`（flush）、`task_config_version` 第 1 版、`task_guideline_version` 第 1 版（附件參照是 `object_key`、檔名、類型與位元組數，依上傳順序）、`task_membership`（建立者、`project_leader`、`active`）與 `task_creation_request`（`expires_at` 是 `now` 加 24 小時），commit 時才檢查兩個延後複合 FK；commit 成功才 `retain()`。失敗的分類照 `ProfileService._save`：commit 之前的任何失敗、`is_write_conflict` 成立、連線沒有失效的 `IntegrityError`，都 `rollback` 並 `UploadBatch.rollback()`，不留下只有一半的任務或沒人引用的附件；commit 途中連線失效（結果不明）只回復資料庫、保留檔案，因為資料可能已寫入。錯誤原樣往上傳，回 `500 INTERNAL_ERROR`。兩個同一次建立的重送同時到時，後寫入的那一個撞上 `uq_task_creation_request_user_id_idempotency_key`（PostgreSQL 等先到的交易結束；SQLite 在 `busy_timeout` 內等寫入鎖）：回復自己的寫入與檔案，重讀先寫入的那一列，依摘要回原本那一個（`200`）或 `409`。時間取自建構子注入的 `clock`（預設 `utc_now`），一次建立只取一次，五列與 `expires_at` 共用。
 - **設定的存法**：`config_payload` 依[候選資料表字典](./data-table-dictionary.mdx)的形狀：`outputs` 是依序的輸出類型 key 清單，每一種的片段放在 `output_configs`（`allow_bypass` 留在片段裡），另有 `categories`、`input_type`、`item_names`、`field_role_map`、`list_title`、`thread_field_map`、`row_source` 與 `dataset_record_count`；`content_digest` 是正規化 JSON 的 SHA-256。不把 `validate_task_config` 的文件原樣存進去，列表比對輸出類型時才只讀得到 key、讀不到片段裡的文字。
 - **不寫稽核**：建立者與建立時間就在 `task` 上，與刪除草稿任務一樣不寫 `audit_events`。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router.py` | `create_task`：依賴 `require_permission(task.create)` 與接在它之後的 `require_expected_account`（比對選用的 `X-Expected-Account-Id`），在 handler 裡讀 `Idempotency-Key`，以 `creation_form.read_task_create_form` 取得 `TaskCreateFields` 與 `TaskCreateAttachment` 清單，交給 service，依結果回 `201` 或 `200`，包 envelope；結束時關閉暫存檔 |
-| Router 輔助 | `creation_form.py` | `read_task_create_form(request)`：有界串流的 multipart 讀取，回 `TaskCreateForm`（欄位與附件）；`task_create_multipart_schema()` 供 `openapi_extra` 描述請求；只在 router 用，service 不 import 它 |
-| Service | `service/task_create.py` | `TaskCreateService.create(principal, key, fields, attachments, now)`：檢查、讀重送紀錄、暫存附件、寫入與 commit，回 `TaskCreateOutcome`（任務 ID 與是不是重送）；依賴工廠 `get_task_create_service` 以 `get_db`、`UploadStorage(app.state.settings.upload_storage_root)`（同本人頭像）與載入時互相驗證過的三份設定組出 |
+| Router | `router.py` | `create_task`：依賴 `require_expected_account`（以 `require_permission(task.create)` 的 grant 為參數，比對選用的 `X-Expected-Account-Id`）、`get_task_create_service` 與 `get_task_create_request_limit`，在 handler 裡以 `_idempotency_key` 讀 `Idempotency-Key`，以 `async with task_create_form(request, limit=...)` 取得 `TaskCreateForm`，交給 service，新任務回 `201` 與 `Location: /api/v1/tasks/{taskId}`、重送回 `200`，包 envelope；離開 context 時關閉暫存檔 |
+| Router 輔助 | `creation_form.py` | `task_create_form(request, *, limit)`：有界串流的 multipart 讀取（async context manager），交出 `TaskCreateForm`（欄位與附件）並在結束時關閉暫存檔；`get_task_create_request_limit()` 依賴回總量上限；`task_create_multipart_schema()` 供 `openapi_extra` 描述必填的 `Idempotency-Key` 標頭與請求，`payload` 的 schema 內嵌在 `contentSchema`；只在 router 用，service 不 import 它 |
+| Service | `service/task_create.py` | `TaskCreateService.create(principal, key, fields, attachments)`：讀重送紀錄、檢查、暫存附件、寫入與 commit，回 `TaskCreateOutcome`（任務 ID 與是不是重送）；建構子收 `storage`、`rules`、選用的 `requests`、`replay_window`（預設 `CREATE_REPLAY_WINDOW`）與 `clock`（預設 `utc_now`）；依賴工廠 `get_task_create_service` 以 `get_db`、`UploadStorage(app.state.settings.upload_storage_root)`（同本人頭像）與載入時互相驗證過的三份設定組出 |
 | Service 輔助 | `service/task_create_payload.py` | `config_payload_of(fields)` 把請求轉成存進 `config_payload` 的形狀、`guideline_assets_of(uploads)` 把暫存結果轉成附件參照、`request_digest(fields, attachments)` 與 `content_digest(value)` |
 | Repository | `repository/creation.py` | `TaskCreationRepository`：`find_request(user_id, key)`、`delete_request(request_id)`、`add_task(task, config_version, guideline_version, membership, request)`（先 flush 任務再加其餘四列）；不 commit |
 | Models | `models/guideline_versions.py`、`models/creation_requests.py`、`models/tasks.py` | `TaskGuidelineVersion`、`TaskCreationRequest`；`Task` 多四欄與指向指引版本的延後複合 FK |
 | Schemas | `schemas/task_create.py` | `TaskCreateFields`（請求的 JSON 段）與它的子型別 `TaskThreadFields`；`TaskCreateForm`（router 輔助交回的欄位與附件）；`TaskCreateAttachment`（router 交給 service 的附件：組別、檔名、暫存串流、位元組數、SHA-256，frozen dataclass）；`TaskCreatedData`（回應） |
-| 設定 | `task_create_rules.py` | `check_task_create(fields, attachments, rules)`、`TaskCreateRules`（`from_configuration(options, settings, catalog)`）、`CreateProblem`、`CreateProblemCode` |
-| 設定 | `guideline_attachments.py` | `GUIDELINE_ATTACHMENT_POLICY`（副檔名對類型、位元組上限、檔頭檢查）、`guideline_scope(task_id)` |
+| 設定 | `task_create_rules.py` | `check_task_create(fields, attachments, rules)`、`TaskCreateRules`（`from_configuration(options, settings, catalog)`）、`CreateProblem`（路徑與代碼）、`CreateProblemCode`、`COLUMN_NAME_MAX_LENGTH` |
+| 設定 | `guideline_attachments.py` | `GUIDELINE_ATTACHMENT_POLICY`（副檔名對類型、位元組上限、檔頭檢查）、`GUIDELINE_ATTACHMENT_EXTENSIONS`、`guideline_scope(task_id)`、`upload_problem_code(error)` |
 | 設定 | `creation_options.py` | 多三個上限常數 `GUIDELINE_TEXT_MAX_LENGTH`、`GUIDELINE_ATTACHMENTS_MAX_COUNT`、`GUIDELINE_ATTACHMENT_MAX_BYTES` 與重送期限 `CREATE_REPLAY_WINDOW`（24 小時）；前三個經 `limits` 回傳給前端 |
 | 錯誤 | `errors.py` | `TaskCreateInvalidError`（`400 TASK_CREATE_INVALID`，帶 `errors`）、`TaskCreateConflictError`（`409 TASK_CREATE_CONFLICT`）、`TaskCreateRequestTooLargeError`（`413 TASK_CREATE_REQUEST_TOO_LARGE`）、`TaskCreateAccountMismatchError`（`403 TASK_CREATE_ACCOUNT_MISMATCH`） |
 
@@ -2622,20 +2622,20 @@ classDiagram
   direction LR
   class TaskRouter {
     <<router>>
-    +create_task(request, response, grant AccessGrant, service TaskCreateService) ApiResponse~TaskCreatedData~
+    +create_task(request, response, grant AccessGrant, service TaskCreateService, limit int) ApiResponse~TaskCreatedData~
   }
   class require_expected_account {
     <<dependency router.py>>
     +require_expected_account(grant AccessGrant, expected_account_id UUID | None) AccessGrant
   }
-  class read_task_create_form {
-    <<function creation_form.py>>
-    +read_task_create_form(request Request) TaskCreateForm
+  class task_create_form {
+    <<context manager creation_form.py>>
+    +task_create_form(request Request, *, limit int) AsyncIterator~TaskCreateForm~
   }
   class TaskCreateService {
     <<service task_create.py>>
-    +__init__(db AsyncSession, *, storage UploadStorage, rules TaskCreateRules, requests TaskCreationRepository | None)
-    +create(principal Principal, key UUID, fields TaskCreateFields, attachments Sequence~TaskCreateAttachment~, now datetime) TaskCreateOutcome
+    +__init__(db AsyncSession, *, storage UploadStorage, rules TaskCreateRules, requests TaskCreationRepository | None, replay_window timedelta, clock Clock)
+    +create(principal Principal, key UUID, fields TaskCreateFields, attachments Sequence~TaskCreateAttachment~) TaskCreateOutcome
   }
   class check_task_create {
     <<function task_create_rules.py>>
@@ -2666,7 +2666,7 @@ classDiagram
   }
   TaskRouter ..> require_expected_account : grant
   require_expected_account ..> AccessGrant : require_permission(task.create)
-  TaskRouter ..> read_task_create_form
+  TaskRouter ..> task_create_form
   TaskRouter --> TaskCreateService
   TaskCreateService ..> check_task_create
   check_task_create ..> validate_task_config
@@ -2701,14 +2701,14 @@ sequenceDiagram
     opt Idempotency-Key 缺少或不是 UUID（handler 裡讀）
       Router-->>Client: 422 VALIDATION_FAILED
     end
-    Router->>Form: read_task_create_form(request)
-    alt 超過總量上限
+    Router->>Form: task_create_form(request, limit)
+    alt 宣告或讀到的長度超過總量上限
       Form-->>Client: 413 TASK_CREATE_REQUEST_TOO_LARGE
     else payload 不符 schema
       Form-->>Client: 422 VALIDATION_FAILED
     else 讀完
       Form-->>Router: TaskCreateFields、附件（暫存檔與 SHA-256）
-      Router->>Service: create(principal, key, fields, attachments, now)
+      Router->>Service: create(principal, key, fields, attachments)
       Service->>Repo: find_request(user_id, key)
       Repo->>DB: SELECT task_creation_request
       alt 24 小時內、摘要相同
@@ -2722,12 +2722,23 @@ sequenceDiagram
           Service-->>Client: 400 TASK_CREATE_INVALID（逐項 ErrorDetail）
         else 通過
           Service->>Store: begin、逐檔 stage、publish（to_thread）
+          opt 內容與副檔名不符
+            Service->>Store: batch.rollback()
+            Service-->>Client: 400 TASK_CREATE_INVALID
+          end
           Service->>Repo: （已過期時）delete_request；add_task(五列)
           Repo->>DB: INSERT task、task_config_version、task_guideline_version、task_membership、task_creation_request
           Service->>DB: COMMIT（延後複合 FK 此時檢查）
-          alt 任何一步失敗
+          alt 寫入或 commit 失敗（連線未失效）
             Service->>DB: ROLLBACK
             Service->>Store: batch.rollback()
+            opt 撞上重送紀錄的唯一鍵
+              Service->>Repo: find_request(user_id, key)
+              Service-->>Router: 先寫入的任務（摘要相同，200）或 409
+            end
+            Service-->>Client: 500 INTERNAL_ERROR
+          else commit 途中連線失效
+            Service->>DB: ROLLBACK（盡力，檔案保留）
             Service-->>Client: 500 INTERNAL_ERROR
           else 成功
             Service->>Store: batch.retain()
@@ -3133,7 +3144,7 @@ import BackendRequestPipeline from '@notes/components/backend-request-pipeline'
 :::note{title="CORS 的實際設定" collapsible}
 - 來源：`CORS_ALLOWED_ORIGINS`，見 [§設定](#設定)
 - 方法：`GET`、`POST`、`PUT`、`PATCH`、`DELETE`、`OPTIONS`
-- 允許的請求標頭：`Content-Type`、`Accept-Language`、`X-Correlation-ID`、`X-CSRF-Token`、`Idempotency-Key`
+- 允許的請求標頭：`Content-Type`、`Accept-Language`、`X-Correlation-ID`、`X-CSRF-Token`、`X-Expected-Account-Id`、`Idempotency-Key`
 - 公開的回應標頭：`X-Correlation-ID`
 - `allow_credentials` 跟著 `CORS_ALLOW_CREDENTIALS`，預設 `true`
 :::
@@ -3777,6 +3788,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-16 | 03-02 建立任務已落地並依實作校正：§task 的分層表（設定列的試標比例與九個上限、錯誤列的四種拒絕）、§03-02 新增任務 §建立任務 的請求、檢查、寫入三條與分層表、Class 圖、Sequence 圖；multipart 讀取是 async context manager `task_create_form(request, *, limit)`，總量上限由依賴 `get_task_create_request_limit` 交給 handler；`TaskCreateService.create` 不收 `now`，時間取自建構子注入的 `clock`；內容與副檔名不符的附件收集後回 `400`；commit 途中連線失效只回復資料庫、保留檔案；`payload` 的 schema 內嵌在請求的 `contentSchema`，沒有登錄成元件；§後端基礎建設 的 CORS 允許標頭補上 `X-Expected-Account-Id` | 同日規劃列的 `read_task_create_form`、`create(..., now)` 與「任何一步失敗都回復檔案」 | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-16 | 03-02 建立任務依澄清關卡回修（規劃，待實作後依程式校正）：`createTask` 加選用的 `X-Expected-Account-Id`，與個人設定同名同比對，不符時在讀 multipart 之前回 `403 TASK_CREATE_ACCOUNT_MISMATCH`；0 位元組的附件判為格式不支援；說明與附件三個上限定為 10,000 字、10 個、20 MB；建立失敗時資料庫無法連線也回 `500 INTERNAL_ERROR`（[§03-02 新增任務](#03-02-新增任務)） | 同日規劃列的帳號不核對、0 位元組沒定、`503 DATABASE_UNAVAILABLE` | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-16 | 03-02 建立任務（規劃，待實作後依程式校正）：新端點 `createTask`（`POST /tasks`，multipart，`Idempotency-Key` 標頭；新任務 `201`、24 小時內相同重送 `200`），建立前以 `check_task_create` 重驗第一步的選擇、整份設定（`validate_task_config`）、抽樣筆數與說明附件；一個交易寫 `task`、設定第 1 版、指引第 1 版、專案負責人與重送紀錄，附件走共用上傳儲存 `task-guideline` 命名空間、失敗時整批回復；`task` 補第二批四欄，新增 `TaskGuidelineVersion`、`TaskCreationRequest`；`repository` 與 `schemas` 改成套件；CORS 允許 `Idempotency-Key`；`task` 模組 25 → 26 張表；建立選項的大分類多 `dryRunSampleRatio`、`limits` 多三個說明與附件上限；沒有新的 `ignore_imports`（[§預定模組與資料表歸屬](#預定模組與資料表歸屬)、[§task](#task)、[§03-02 新增任務](#03-02-新增任務)、[§請求管線](#請求管線)） | `task` 只有第一批九欄、三張表；03-02 只有建立選項端點；`repository.py`、`schemas.py` 是單檔 | [#762](https://github.com/label-suite/label-suite/issues/762)；[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式) |
 | 2026-12-15 | 帶入宣告多 `selectionLimit`：`PrefillEntry.selection_limit` 與回應的 `TaskPrefillDeclaration.selectionLimit` 指出一筆資料最多可選數量讀哪一個自己的 `number` 欄位，多標籤是 `max_selections`、其餘 `null`，載入時檢查（[§03-02 新增任務](#03-02-新增任務)） | 前端以「第一個 `number` 欄位」推測上限 | [#761](https://github.com/label-suite/label-suite/issues/761)；[ADR-006 的 D1](../../development/adr/006-task-config-and-answer-isolation.mdx#d1-任務類型由設定決定核心不寫任務專屬邏輯) |
