@@ -57,6 +57,11 @@ export interface LabelPreviewPanelProps {
    * 無法判定 tick too (S130). Absent: the defaults.
    */
   prefill?: PreviewPrefill;
+  /**
+   * One line under the title, such as why the preview shows sample text
+   * (task-settings-edit ui-design W5); New Task passes none.
+   */
+  note?: string;
 }
 
 /**
@@ -77,6 +82,7 @@ export function LabelPreviewPanel({
   locale,
   itemNames = [],
   prefill,
+  note,
 }: LabelPreviewPanelProps) {
   const { t } = useTranslation("taskNew");
   const evidence = chosen.some((type) => type.declaration.rendersEvidence)
@@ -100,6 +106,9 @@ export function LabelPreviewPanel({
       >
         {t("labelConfig.previewTitle")}
       </h3>
+      {note === undefined ? null : (
+        <p className="-mt-(--space-sm) text-(length:--text-meta) text-muted-foreground">{note}</p>
+      )}
       <div className="flex min-h-55 flex-col gap-(--space-md) rounded-(--radius-md) border border-border bg-surface-subtle p-(--space-md)">
         {evidence.length > 0 ? (
           <>

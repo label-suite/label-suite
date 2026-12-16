@@ -108,24 +108,20 @@ function SettingsColumn(part: PartProps) {
   );
 }
 
-/** The preview column: why it shows sample text, then New Task's preview without a record. */
+/** The preview column: New Task's preview without a record, saying why it shows sample text. */
 function PreviewColumn({ detail, options, edit }: PartProps) {
   const { t, i18n } = useTranslation("taskDetail");
   const chosen = chosenOutputTypes(detail.outputTypes, options, edit.draft.outputSettings);
   const input = options.inputTypes.find((type) => type.key === detail.inputType);
   return (
-    <div className="flex min-w-0 flex-col gap-(--space-sm)">
-      <p className="text-(length:--text-meta) text-muted-foreground">
-        {t("settings.labeling.previewNote")}
-      </p>
-      <LabelPreviewPanel
-        chosen={chosen}
-        record={null}
-        inputFieldCount={input?.inputFieldCount ?? 1}
-        locale={i18n.language}
-        itemNames={itemNamesOf(options, detail, edit.draft.itemNames) ?? []}
-      />
-    </div>
+    <LabelPreviewPanel
+      chosen={chosen}
+      record={null}
+      inputFieldCount={input?.inputFieldCount ?? 1}
+      locale={i18n.language}
+      itemNames={itemNamesOf(options, detail, edit.draft.itemNames) ?? []}
+      note={t("settings.labeling.previewNote")}
+    />
   );
 }
 
