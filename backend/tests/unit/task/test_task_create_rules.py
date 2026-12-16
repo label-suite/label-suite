@@ -1,0 +1,284 @@
+"""Unit tests for the checks before a task is created (spec task-creation "建立前在平台端再檢查
+一次", "建立前再驗一次整份設定"; api-contract §TaskCreateFields, §附件).
+
+``check_task_create`` is a pure function over the shipped creation options: each problem
+is a path from the form part and a rule code, in the contract's field order, then the
+attachments by group and index. It never echoes a submitted value and never changes its
+input.
+"""
+
+import copy
+from typing import Any
+
+import pytest
+
+from app.modules.task.creation_options import TASK_CREATION_OPTIONS
+from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
+from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
+from app.modules.task.schemas import TaskCreateAttachment, TaskCreateFields
+from app.modules.task.task_create_rules import (
+    CreateProblem,
+    TaskCreateRules,
+    check_task_create,
+)
+from tests.support.task_create import MARKDOWN, attachment, config_for, payload
+
+RULES = TaskCreateRules.from_configuration(
+    TASK_CREATION_OPTIONS, OUTPUT_SETTINGS_CATALOG, OUTPUT_TYPE_CATALOG
+)
+
+Path = tuple[str | int, ...]
+
+
+def _check(
+    attachments: tuple[TaskCreateAttachment, ...] = (), **fields: Any
+) -> list[tuple[Path, str]]:
+    problems = check_task_create(
+        TaskCreateFields.model_validate(payload(**fields)), attachments, RULES
+    )
+    return [(problem.path, problem.code) for problem in problems]
+
+
+def _codes(**fields: Any) -> list[str]:
+    return [code for _, code in _check(**fields)]
+
+
+def test_the_contract_example_has_no_problem() -> None:
+    assert _check() == []
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        ({"name": "   "}, [(("payload", "name"), "blank")]),
+        ({"name": "x" * 101}, [(("payload", "name"), "too_long")]),
+        ({"categories": []}, [(("payload", "categories"), "blank")]),
+        ({"outputTypes": []}, [(("payload", "outputTypes"), "blank")]),
+    ],
+)
+def test_blank_and_too_long_fields(fields: dict[str, Any], expected: list[Any]) -> None:
+    problems = _check(**fields)
+
+    for item in expected:
+        assert item in problems
+
+
+def test_a_name_is_measured_in_code_points() -> None:
+    assert _codes(name="😀" * 100) == []
+    assert _codes(name="😀" * 101) == ["too_long"]
+
+
+def test_unknown_options_name_their_index() -> None:
+    problems = _check(
+        categories=["classification", "nope"],
+        inputType="nope",
+        outputTypes=["single_label", "nope"],
+        config=config_for("single_item", ["single_label"]),
+    )
+
+    assert (("payload", "categories", 1), "unknown_option") in problems
+    assert (("payload", "inputType"), "unknown_option") in problems
+    assert (("payload", "outputTypes", 1), "unknown_option") in problems
+
+
+def test_a_repeated_category_or_output_type_is_a_duplicate() -> None:
+    problems = _check(
+        categories=["classification", "classification"],
+        outputTypes=["single_label", "single_label"],
+    )
+
+    assert (("payload", "categories", 1), "duplicate") in problems
+    assert (("payload", "outputTypes", 1), "duplicate") in problems
+
+
+def test_the_first_step_choice_is_checked_like_the_page() -> None:
+    """Scenario: 平台端擋下不合規則的第一步選擇."""
+    exceeded = _check(
+        outputTypes=["single_label", "multi_label"],
+        config=config_for("single_item", ["single_label", "multi_label"]),
+    )
+    outside = _check(
+        outputTypes=["single_label", "free_text"],
+        config=config_for("single_item", ["single_label", "free_text"]),
+    )
+    mismatch = _check(
+        inputType="item_pair",
+        config=config_for("item_pair", ["single_label"]),
+    )
+
+    assert exceeded == [(("payload", "outputTypes"), "single_selection_exceeded")]
+    assert outside == [(("payload", "outputTypes", 1), "output_outside_category")]
+    assert mismatch == [(("payload", "fieldRoles"), "input_count_mismatch")]
+
+
+def test_a_valid_multiple_choice_has_no_problem() -> None:
+    chosen = ["entity_recognition", "relation_identification", "free_text"]
+
+    assert (
+        _check(
+            categories=["sequence", "generation"],
+            outputTypes=chosen,
+            config=config_for("single_item", chosen),
+        )
+        == []
+    )
+
+
+def test_field_roles_keys_must_be_named_and_bounded() -> None:
+    blank = _check(fieldRoles={"text": "input", " ": "unused"})
+    long = _check(fieldRoles={"text": "input", "x" * 1001: "unused"})
+    exact = _check(fieldRoles={"text": "input", "x" * 1000: "unused"})
+
+    assert blank == [(("payload", "fieldRoles"), "blank")]
+    assert long == [(("payload", "fieldRoles"), "too_long")]
+    assert exact == []
+
+
+def test_the_list_title_must_be_a_column_that_is_not_an_output() -> None:
+    assert _check(listTitle="text") == []
+    assert _check(listTitle="missing") == [(("payload", "listTitle"), "not_a_column")]
+    assert _check(listTitle="label") == [(("payload", "listTitle"), "role_not_allowed")]
+
+
+def test_thread_fields_must_be_columns() -> None:
+    thread = {"column": "text", "text": "text", "speaker": None, "turnId": None, "replyTo": None}
+
+    assert _check(threadFields=thread) == []
+    assert _check(threadFields={**thread, "column": "missing", "replyTo": "gone"}) == [
+        (("payload", "threadFields", "column"), "not_a_column"),
+        (("payload", "threadFields", "replyTo"), "not_a_column"),
+    ]
+
+
+def test_too_few_records() -> None:
+    assert _check(datasetRecordCount=1, samplingValue=1) == [
+        (("payload", "datasetRecordCount"), "too_few_records"),
+        (("payload", "samplingValue"), "out_of_range"),
+    ]
+    assert _check(datasetRecordCount=2, samplingValue=1) == []
+
+
+@pytest.mark.parametrize("value", [100, 0, -3, 101])
+def test_a_sample_outside_one_to_records_minus_one_is_out_of_range(value: int) -> None:
+    """[03-02-S185] (platform half) Scenario: 平台端擋下不在範圍內的抽樣筆數."""
+    assert _check(datasetRecordCount=100, samplingValue=value) == [
+        (("payload", "samplingValue"), "out_of_range")
+    ]
+
+
+@pytest.mark.parametrize("value", [1, 99])
+def test_a_sample_from_one_to_records_minus_one_passes(value: int) -> None:
+    assert _check(datasetRecordCount=100, samplingValue=value) == []
+
+
+def test_guideline_texts_are_bounded_in_code_points() -> None:
+    assert _check(annotatorGuidelineText="字" * 10_000, reviewerGuidelineText="") == []
+    assert _check(reviewerGuidelineText="字" * 10_001) == [
+        (("payload", "reviewerGuidelineText"), "too_long")
+    ]
+    assert _check(annotatorGuidelineText="a" * 10_001) == [
+        (("payload", "annotatorGuidelineText"), "too_long")
+    ]
+
+
+def test_attachments_are_checked_by_extension_size_and_count() -> None:
+    """Scenario: 平台端擋下不合規則的附件 (the checks before storage)."""
+    files = (
+        attachment("annotatorAttachments", 0, "guide.pdf"),
+        attachment("annotatorAttachments", 1, "animation.gif"),
+        attachment("annotatorAttachments", 2, "empty.md", b""),
+        attachment("annotatorAttachments", 3, "large.PNG", byte_size=20_971_521),
+        attachment("reviewerAttachments", 0, "notes.docx"),
+        attachment("reviewerAttachments", 1, "notes.MD", MARKDOWN),
+        attachment("reviewerAttachments", 2, "limit.png", byte_size=20_971_520),
+    )
+
+    assert _check(files) == [
+        (("annotatorAttachments", 1), "unsupported_format"),
+        (("annotatorAttachments", 2), "unsupported_format"),
+        (("annotatorAttachments", 3), "too_large"),
+        (("reviewerAttachments", 0), "unsupported_format"),
+    ]
+
+
+def test_more_than_ten_attachments_in_a_group_is_too_many() -> None:
+    eleven = tuple(attachment("annotatorAttachments", i, f"g{i}.pdf") for i in range(11))
+    ten = tuple(attachment("reviewerAttachments", i, f"g{i}.pdf") for i in range(10))
+
+    assert _check(eleven + ten) == [(("annotatorAttachments",), "too_many_attachments")]
+
+
+def test_problems_follow_the_contract_order_and_echo_no_value() -> None:
+    """Scenario: 錯誤不回送來的值 (the rule half)."""
+    name = "CANARY-NAME-4417" + "x" * 85
+    files = (attachment("annotatorAttachments", 0, "gold-answers-8830.gif"),)
+
+    problems = check_task_create(
+        TaskCreateFields.model_validate(
+            payload(name=name, datasetRecordCount=5000, samplingValue=73519)
+        ),
+        files,
+        RULES,
+    )
+
+    assert problems == [
+        CreateProblem(("payload", "name"), "too_long"),
+        CreateProblem(("payload", "samplingValue"), "out_of_range"),
+        CreateProblem(("annotatorAttachments", 0), "unsupported_format"),
+    ]
+    text = repr(problems)
+    for word in ("CANARY-NAME-4417", "gold-answers-8830", "73519"):
+        assert word not in text
+
+
+def test_a_branch_colour_in_the_tree_is_found_under_config() -> None:
+    """Scenario: 建立前再驗一次整份設定."""
+    config = config_for("single_item", ["multi_label"])
+    config["outputs"][0]["config"]["label_options"] = [
+        {"id": "a", "name": "A", "color": "#10B981", "children": [{"id": "b", "name": "B"}]}
+    ]
+
+    problems = _check(outputTypes=["multi_label"], config=config)
+
+    assert (
+        ("payload", "config", "outputs", 0, "config", "label_options", 0, "color"),
+        "branch_color",
+    ) in problems
+
+
+def test_an_entity_source_without_its_source_chosen_is_a_mismatch() -> None:
+    """Scenario: 實體來源記錄與選擇不一致時建立被擋下."""
+    config = config_for("single_item", ["relation_identification"])
+    config["outputs"][0]["config"]["source_output"] = "entity_recognition"
+
+    problems = _check(
+        categories=["sequence"], outputTypes=["relation_identification"], config=config
+    )
+
+    assert (
+        ("payload", "config", "outputs", 0, "config", "source_output"),
+        "source_mismatch",
+    ) in problems
+
+
+def test_a_configuration_of_other_output_types_is_a_selection_mismatch() -> None:
+    """Scenario: 設定與第一步的選擇不符時建立被擋下."""
+    problems = _check(config=config_for("single_item", ["multi_label"]))
+
+    assert any(
+        path[:2] == ("payload", "config") and code == "selection_mismatch"
+        for path, code in problems
+    )
+
+
+def test_the_check_does_not_change_its_input() -> None:
+    fields = TaskCreateFields.model_validate(
+        payload(name="  ", samplingValue=0, config=config_for("single_item", ["multi_label"]))
+    )
+    before = copy.deepcopy(fields.model_dump())
+    files = (attachment("annotatorAttachments", 0, "guide.pdf"),)
+
+    check_task_create(fields, files, RULES)
+
+    assert fields.model_dump() == before
+    assert files[0].stream.tell() == 0

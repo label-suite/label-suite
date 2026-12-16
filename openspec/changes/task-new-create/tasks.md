@@ -59,7 +59,7 @@
 
 ## 3. 後端：建立任務端點
 
-- [ ] 3.1 建立前的規則檢查與附件政策（sd §請求的形狀、§元件清單 `task_create_rules.py`、`guideline_attachments.py` 兩列；ac §TaskCreateFields、§附件、`CreateProblemCode`；Q1、Q12、P5；spec「建立前在平台端再檢查一次」「建立前再驗一次整份設定」）：
+- [x] 3.1 建立前的規則檢查與附件政策（sd §請求的形狀、§元件清單 `task_create_rules.py`、`guideline_attachments.py` 兩列；ac §TaskCreateFields、§附件、`CreateProblemCode`；Q1、Q12、P5；spec「建立前在平台端再檢查一次」「建立前再驗一次整份設定」）：
   - 新增 `backend/app/modules/task/schemas/task_create.py`（`TaskCreateFields`、`TaskThreadFields`，`RequestModel`、`extra="forbid"`；`TaskCreateAttachment`、`TaskCreateForm` frozen dataclass；`TaskCreatedData`）。
   - 新增 `backend/app/modules/task/task_create_rules.py`（`check_task_create`、`TaskCreateRules.from_configuration`、`CreateProblem`、`CreateProblemCode`；呼叫既有 `validate_task_config`，路徑前加 `config`；問題依 ac 的欄位與附件順序）與 `guideline_attachments.py`（`GUIDELINE_ATTACHMENT_POLICY`：七個副檔名、位元組上限、`validate_content` 檢查 `%PDF-`、PNG／JPEG／WebP 檔頭與 Markdown 是不含 NUL 的 UTF-8；0 位元組歸 `unsupported_format`；`guideline_scope(task_id)`）。
   - 先寫測試：新增 `backend/tests/unit/task/test_task_create_rules.py`：每個 `CreateProblemCode` 一正一反；`samplingValue` 為 100、0、-3、99 對 `datasetRecordCount` 100；`single_selection_exceeded`、`output_outside_category`、`input_count_mismatch`；`listTitle`、`threadFields` 的 `not_a_column` 與 `role_not_allowed`；名稱以 code point 計；「建立前再驗一次整份設定」的三例（`branch_color`、`source_mismatch`、`selection_mismatch`，路徑接在 `config` 之後）；檢查後輸入沒被改動。新增 `backend/tests/unit/task/test_guideline_attachments.py`：七個副檔名（含大寫）通過、`.gif`、`.docx` 判 `unsupported_format`、`.pdf` 檔頭不符、0 位元組 `.md`、20,971,521 位元組。

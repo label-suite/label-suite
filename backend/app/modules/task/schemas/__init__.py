@@ -47,6 +47,18 @@ from app.modules.task.schemas.listing import (
     TaskListQuery,
     TaskOutputTypeCatalogData,
 )
+from app.modules.task.schemas.task_create import (
+    ATTACHMENT_GROUPS,
+    FIELD_ROLES_MAX_KEYS,
+    ROW_SOURCE_MAX_DEPTH,
+    AttachmentGroup,
+    FieldRole,
+    TaskCreateAttachment,
+    TaskCreatedData,
+    TaskCreateFields,
+    TaskCreateForm,
+    TaskThreadFields,
+)
 
 __all__ = [
     "MAX_TASK_LIST_LIMIT",
@@ -84,4 +96,14 @@ __all__ = [
     "TaskListKeyword",
     "TaskListQuery",
     "TaskOutputTypeCatalogData",
+    "ATTACHMENT_GROUPS",
+    "FIELD_ROLES_MAX_KEYS",
+    "ROW_SOURCE_MAX_DEPTH",
+    "AttachmentGroup",
+    "FieldRole",
+    "TaskCreateAttachment",
+    "TaskCreateFields",
+    "TaskCreateForm",
+    "TaskCreatedData",
+    "TaskThreadFields",
 ]
