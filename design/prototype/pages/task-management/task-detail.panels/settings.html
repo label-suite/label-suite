@@ -288,10 +288,12 @@
             <span class="toggle-desc" id="editForceGuidelineDesc">啟用後，標記員進入作業前必須先閱讀說明</span>
           </div>
           <label class="toggle-switch">
-            <input type="checkbox" id="editForceGuidelineToggle" />
+            <input type="checkbox" id="editForceGuidelineToggle" aria-describedby="editForceGuidelineLockedNote" />
             <span class="toggle-slider"></span>
           </label>
         </div>
+        <!-- §標記說明 第 11 條（Q28，#766 A1）：等待 IAA 確認時開關停用，旁邊說明為什麼只能在草稿改。 -->
+        <p class="field-hint hidden" id="editForceGuidelineLockedNote" data-testid="force-guideline-locked-note">只能在草稿狀態修改：標記開始之後再改，會改變已經在作答的人看到說明的前提。</p>
       </div>
 
       <p class="inline-error" id="guidelineEditError"></p>
@@ -312,7 +314,11 @@
     <div id="samplingSummaryView" class="kv-dl">
       <div class="kv-dl-row">
         <span class="kv-dl-key" id="labelSamplingValueControl">抽樣筆數</span>
-        <span class="kv-dl-value" id="valueSamplingValueControl"></span>
+        <span class="kv-dl-value">
+          <span id="valueSamplingValueControl"></span>
+          <!-- §抽樣設定 第 6、7 條（#766 B1）：小於 5 筆時的忠告，只提醒、不擋。 -->
+          <span class="field-hint hidden" id="samplingSmallSampleNote" data-testid="sampling-small-sample-note">樣本數過小時，IAA 指標僅為描述性估計，不具統計推論意義。</span>
+        </span>
       </div>
       <div id="samplingIaaSummaryList"></div>
       <div class="kv-dl-row">
@@ -339,18 +345,20 @@
               <p class="tooltip-bubble" id="samplingValueHint" role="tooltip">筆數需 >= 1 且 &lt; 資料集總筆數</p>
             </span>
           </div>
-          <input class="input-number" id="samplingValue" type="text" inputmode="numeric" pattern="[0-9]*" value="10" />
+          <input class="input-number" id="samplingValue" type="text" inputmode="numeric" pattern="[0-9]*" value="10" aria-describedby="samplingError" />
+          <span class="reset-default-tag hidden" id="samplingValueResetTag" data-testid="sampling-reset-tag">已重設為預設值</span>
+          <!-- #766 B5：錯誤標在自己的欄位下。 -->
+          <p class="inline-error" id="samplingError" role="alert"></p>
         </div>
         <div class="field-group">
           <label class="field-label" id="minAnnotatorsInputLabel" for="minAnnotatorsInput">最少標記者數</label>
-          <input class="input-number" id="minAnnotatorsInput" type="text" inputmode="numeric" pattern="[0-9]*" value="3" />
-          <p class="field-hint field-hint-placeholder" aria-hidden="true"></p>
+          <input class="input-number" id="minAnnotatorsInput" type="text" inputmode="numeric" pattern="[0-9]*" value="3" aria-describedby="minAnnotatorsError" />
+          <!-- #766 B4：填 1 擋下並顯示錯誤。 -->
+          <p class="inline-error" id="minAnnotatorsError" role="alert"></p>
         </div>
       </div>
 
       <div id="samplingIaaEditRows" class="sampling-fields sampling-fields-advanced"></div>
-
-      <p class="inline-error" id="samplingError"></p>
 
       <div class="isolation-wrap">
         <div class="toggle-row toggle-row--plain">
@@ -363,7 +371,7 @@
             <span class="toggle-slider"></span>
           </label>
         </div>
-        <p class="risk-warning hidden" id="isolationRiskMsg">已關閉資料隔離。發布前需完成風險二次確認，且操作將寫入審計紀錄。</p>
+        <p class="risk-warning hidden" id="isolationRiskMsg">關掉後，試標與正式標記的資料與結果可能混用，這個影響無法復原。</p>
       </div>
     </div>
   </section>
@@ -404,7 +412,8 @@
       <div class="field-group" id="arbiterOptions">
         <span class="field-label" id="arbiterSelectLabel">仲裁者</span>
         <div class="review-mode-inline" id="arbiterOptionList"></div>
-        <p class="field-hint" id="arbiterSelectHint">可留空＝任一未參與該筆審核的審核員皆可認領</p>
+        <!-- §審核設定 第 13 條（#766 C2）：含「不能裁自己審過的那一單位」。 -->
+        <p class="field-hint" id="arbiterSelectHint">被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己審過的那一單位。可留空，留空時由專案負責人裁定爭議。</p>
       </div>
     </div>
   </section>

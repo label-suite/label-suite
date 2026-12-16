@@ -1818,6 +1818,8 @@
     .split-summary { margin: 0 0 10px; font-size: 13px; color: var(--color-ink); font-variant-numeric: tabular-nums; }
     .split-legend { display: flex; gap: var(--space-md); flex-wrap: wrap; }
     /* 畫面 4 的影響確認表：只列會被重設的值。 */
+    /* 畫面 5：被重設的值旁的標籤。 */
+    .reset-default-tag { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 8px; border-radius: var(--radius-sm); border: 1px solid var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning); font-size: 12px; font-weight: 500; white-space: nowrap; }
     .impact-table { width: 100%; border-collapse: collapse; margin: var(--space-md) 0; font-size: 13px; font-variant-numeric: tabular-nums; }
     .impact-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--color-text-soft); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--color-border); }
     .impact-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--color-border-muted); color: var(--color-ink); overflow-wrap: anywhere; }
@@ -2010,11 +2012,12 @@
 
 <div class="modal-overlay" id="riskModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="riskModalTitle">
   <div class="modal">
-    <h2 id="riskModalTitle">確認停用資料隔離</h2>
-    <p id="riskModalBody">你已選擇停用資料隔離。此設定可能導致 Dry Run 與 Official Run 資料混用，風險不可逆。是否確認並繼續發布？</p>
+    <!-- §資料隔離 第 7 條（Q72，#766 B7）：關掉開關的當下確認。維護者 2026-12-16 核准畫面 9。 -->
+    <h2 id="riskModalTitle">關掉資料隔離？</h2>
+    <p id="riskModalBody">關掉後，試標與正式標記的資料與結果可能混用，這個影響無法復原。操作者、時間與設定值會寫進異動紀錄。</p>
     <div class="modal-actions">
       <button class="btn btn-secondary" type="button" id="riskCancelBtn">取消</button>
-      <button class="btn btn-primary" type="button" id="riskConfirmBtn">確認停用並發布</button>
+      <button class="btn btn-danger" type="button" id="riskConfirmBtn">關掉隔離</button>
     </div>
   </div>
 </div>
@@ -2216,8 +2219,9 @@
       editReviewerGuidelineLabel: '審核說明內容',
       editReviewerGuidelineFilesLabel: '上傳檔案',
       editForceGuidelineDesc: '啟用後，標記員進入作業前必須先閱讀說明',
+      forceGuidelineDraftOnlyNote: '只能在草稿狀態修改：標記開始之後再改，會改變已經在作答的人看到說明的前提。',
       guidelineSaveSuccess: '標記說明已更新',
-      guidelineFileTypeInvalid: '僅支援 PDF / PNG / JPG / JPEG / WEBP / Markdown',
+      guidelineFileTypeInvalid: '「{name}」的格式不支援，僅支援 PDF / PNG / JPG / JPEG / WEBP / Markdown',
       overviewEditTitle: '基本資料',
       overviewEditBtn: '編輯',
       overviewSaveBtn: '儲存',
@@ -2271,7 +2275,7 @@
       labelArbiterIdsControl: '仲裁者',
       reviewerSelectLabel: '審核員',
       arbiterSelectLabel: '仲裁者',
-      arbiterSelectHint: '被指定者保留處理仲裁，不會收到新的審核單位；可留空，留空時由專案負責人裁定爭議。',
+      arbiterSelectHint: '被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己審過的那一單位。可留空，留空時由專案負責人裁定爭議。',
       reviewerIdsValueWithCountTpl: '已勾選 {count} 人',
       reviewerIdsValueEmpty: '未勾選審核員',
       arbiterIdsValueWithCountTpl: '仲裁者 {count} 人',
@@ -2308,7 +2312,7 @@
       executionSplitTitle: '樣本池分配',
       isolationToggleTitle: '是否啟用資料隔離（試標 / 正式）',
       isolationToggleDesc: '啟用時可避免試標結果污染正式標記資料。',
-      isolationRiskMsg: '已關閉資料隔離。發布前需完成風險二次確認，且操作將寫入審計紀錄。',
+      isolationRiskMsg: '關掉後，試標與正式標記的資料與結果可能混用，這個影響無法復原。',
       publishDryRun: '新增試標回合',
       publishOfficialRun: '開始正式標記',
       publishComplete: '標記完成',
@@ -2454,12 +2458,15 @@
       roundStatusUndetermined: '無法判定',
       roleLabel: { project_leader: 'Project Leader', reviewer: 'Reviewer' },
       userName: { project_leader: 'Iris Tsai', reviewer: 'Avery Lin' },
-      riskModalTitle: '確認停用資料隔離',
-      riskModalBody: '你已選擇停用資料隔離。此設定可能導致 Dry Run 與 Official Run 資料混用，風險不可逆。是否確認並繼續發布？',
+      riskModalTitle: '關掉資料隔離？',
+      riskModalBody: '關掉後，試標與正式標記的資料與結果可能混用，這個影響無法復原。操作者、時間與設定值會寫進異動紀錄。',
       riskCancelBtn: '取消',
-      riskConfirmBtn: '確認停用並發布',
+      riskConfirmBtn: '關掉隔離',
       samplingErrorCount: '筆數需 >= 1 且 < 資料集總筆數。',
       samplingErrorAgreement: '目標 IAA 需介於 0..1。',
+      samplingErrorAgreementTpl: '{type}：目標 IAA 需介於 0..1。',
+      samplingResetTag: '已重設為預設值',
+      samplingSmallSampleNote: '樣本數過小時，IAA 指標僅為描述性估計，不具統計推論意義。',
       samplingErrorAnnotators: '最少標記者數需 >= 2。',
       memberListTitle: '目前成員清單',
       memberListSubtitle: '任務角色在加入時決定，既有成員不可中途改角色；如需變更請移除後重新加入。',
@@ -2844,12 +2851,13 @@
       annotatorGuidelineTextPlaceholder: 'Enter instructions, criteria, and cautions for annotators',
       reviewerGuidelineTextPlaceholder: 'Enter criteria for approve, modify, and cannot adjudicate decisions, including reason requirements and cautions.',
       editForceGuidelineDesc: 'Annotators must read the guideline before starting work',
+      forceGuidelineDraftOnlyNote: 'Can only be changed while the task is a draft: changing it after annotation starts would change what people already annotating were shown.',
       editAnnotatorGuidelineLabel: 'Annotation guideline content',
       editAnnotatorGuidelineFilesLabel: 'Upload files',
       editReviewerGuidelineLabel: 'Review guideline content',
       editReviewerGuidelineFilesLabel: 'Upload files',
       guidelineSaveSuccess: 'Guideline updated',
-      guidelineFileTypeInvalid: 'Only PDF / PNG / JPG / JPEG / WEBP / Markdown are supported',
+      guidelineFileTypeInvalid: '"{name}" is not a supported format. Only PDF / PNG / JPG / JPEG / WEBP / Markdown are supported',
       overviewEditTitle: 'Task basics',
       overviewEditBtn: 'Edit basics',
       overviewSaveBtn: 'Save',
@@ -2903,7 +2911,7 @@
       labelArbiterIdsControl: 'Arbiters',
       reviewerSelectLabel: 'Reviewers',
       arbiterSelectLabel: 'Arbiters',
-      arbiterSelectHint: 'Designated arbiters are reserved from new review assignment; leaving this empty means the project leader adjudicates disputes.',
+      arbiterSelectHint: 'Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they reviewed. Leave empty to have the project leader rule on disputes.',
       reviewerIdsValueWithCountTpl: '{count} selected',
       reviewerIdsValueEmpty: 'No reviewers selected',
       arbiterIdsValueWithCountTpl: '{count} arbiter(s)',
@@ -2940,7 +2948,7 @@
       executionSplitTitle: 'Sample pool split',
       isolationToggleTitle: 'Enable data isolation (dry / official)',
       isolationToggleDesc: 'Isolation prevents dry-run results from contaminating official data.',
-      isolationRiskMsg: 'Isolation is off. Risk confirmation is required before publishing and will be audited.',
+      isolationRiskMsg: 'Once it is off, trial and official data and results may be mixed, and this cannot be undone.',
       publishDryRun: 'Add trial round',
       publishOfficialRun: 'Start official run',
       publishComplete: 'Mark complete',
@@ -3086,12 +3094,15 @@
       roundStatusUndetermined: 'Undetermined',
       roleLabel: { project_leader: 'Project Leader', reviewer: 'Reviewer' },
       userName: { project_leader: 'Iris Tsai', reviewer: 'Avery Lin' },
-      riskModalTitle: 'Confirm disabling data isolation',
-      riskModalBody: 'Disabling isolation may mix dry-run and official data, and the risk is irreversible. Confirm and continue publishing?',
+      riskModalTitle: 'Turn off data isolation?',
+      riskModalBody: 'Once it is off, trial and official data and results may be mixed, and this cannot be undone. The operator, the time and the setting are written to the audit log.',
       riskCancelBtn: 'Cancel',
-      riskConfirmBtn: 'Confirm and publish',
+      riskConfirmBtn: 'Turn off isolation',
       samplingErrorCount: 'Count must be >= 1 and less than total dataset size.',
       samplingErrorAgreement: 'Target IAA must be between 0 and 1.',
+      samplingErrorAgreementTpl: '{type}: target IAA must be between 0 and 1.',
+      samplingResetTag: 'Reset to default',
+      samplingSmallSampleNote: 'With so few samples, the IAA is only a descriptive estimate and supports no statistical inference.',
       samplingErrorAnnotators: 'Minimum annotators must be >= 2.',
       memberListTitle: 'Current members',
       memberListSubtitle: 'Task role is fixed at join time. Existing members cannot switch role mid-task; remove and re-add to change role.',
@@ -3417,7 +3428,7 @@
     guidelineTextEn: 'After reading the sentence, enter the matching score based on the emoji scale on the right.',
     guidelineText: '請將看完句子後的感覺依據右方的表情符號填入對應的數值',
     guidelineFiles: [
-      { name: 'VA_emj.png', type: 'png' }
+      { name: 'VA_emj.png', type: 'png', url: '../../assets/images/task-management/VA_emj.png' }
     ],
     forceGuideline: false,
     status: 'draft',
@@ -6452,9 +6463,17 @@ function interpolate(template, payload) {
     renderTabs();
   }
 
+  /* #766 B4–B6：每個錯誤標在自己的欄位下（field），門檻錯誤寫出是哪個輸出類型
+     （outputType）。B5：清空抽樣筆數是 NaN，原本 `NaN < 1` 為 false 而存得進去。 */
   function validateSamplingData(data) {
-    if (data.samplingValue < 1 || data.samplingValue >= TASK_DATA.datasetTotal) {
-      return { valid: false, message: t('samplingErrorCount') };
+    var count = Number(data.samplingValue);
+    if (!Number.isInteger(count) || count < 1 || count >= TASK_DATA.datasetTotal) {
+      return { valid: false, field: 'samplingValue', message: t('samplingErrorCount') };
+    }
+
+    var minAnnotators = Number(data.minAnnotators);
+    if (!Number.isInteger(minAnnotators) || minAnnotators < 2) {
+      return { valid: false, field: 'minAnnotators', message: t('samplingErrorAnnotators') };
     }
 
     var overrides = data.targetAgreementOverrides || {};
@@ -6462,12 +6481,9 @@ function interpolate(template, payload) {
       if (!Object.prototype.hasOwnProperty.call(overrides, outputType)) continue;
       var overrideVal = Number(overrides[outputType]);
       if (!Number.isFinite(overrideVal) || overrideVal < 0 || overrideVal > 1) {
-        return { valid: false, message: t('samplingErrorAgreement') };
+        return { valid: false, field: 'target', outputType: outputType,
+          message: interpolate(t('samplingErrorAgreementTpl'), { type: getOutputTypeDisplayLabel(outputType) }) };
       }
-    }
-
-    if (data.minAnnotators < 2) {
-      return { valid: false, message: t('samplingErrorAnnotators') };
     }
 
     return { valid: true, message: '' };
@@ -6543,6 +6559,7 @@ function interpolate(template, payload) {
           metric: getIaaMetricLabel(out.type),
           target: Number(getEffectiveTargetAgreement(out.type)).toFixed(2),
         });
+        if (isSamplingFieldReset('target:' + out.type)) value.appendChild(makeSamplingResetTag());
       }
       row.appendChild(key);
       row.appendChild(value);
@@ -6563,6 +6580,13 @@ function interpolate(template, payload) {
     var lastRound = allRounds.length ? allRounds[allRounds.length - 1] : null;
     var shownSampleCount = lastRound ? Number(lastRound.sampleCount) : Number(TASK_DATA.samplingValue);
     setText('valueSamplingValueControl', interpolate(t('samplingValueCountTpl'), { value: shownSampleCount }));
+    var samplingValueCell = document.getElementById('valueSamplingValueControl');
+    if (samplingValueCell && isSamplingFieldReset('samplingValue')) samplingValueCell.appendChild(makeSamplingResetTag());
+    var editResetTag = document.getElementById('samplingValueResetTag');
+    if (editResetTag) {
+      editResetTag.textContent = t('samplingResetTag');
+      editResetTag.classList.toggle('hidden', !isSamplingFieldReset('samplingValue'));
+    }
     var smallSampleNote = document.getElementById('samplingSmallSampleNote');
     if (smallSampleNote) {
       smallSampleNote.textContent = t('samplingSmallSampleNote');
@@ -6686,6 +6710,30 @@ function interpolate(template, payload) {
     renderTrialRoundTimeline();
   }
 
+  function showSamplingFieldError(inputId, errorId, message) {
+    var input = document.getElementById(inputId);
+    var error = document.getElementById(errorId);
+    if (input) input.classList.toggle('error', Boolean(message));
+    if (error) {
+      error.textContent = message;
+      error.classList.toggle('show', Boolean(message));
+    }
+  }
+
+  /* 維護者 2026-12-16 核准畫面 5（#766 B9，Q20）：被重設的值旁邊標「已重設為預設值」，
+     專案負責人下一次儲存抽樣設定後消失。 */
+  function isSamplingFieldReset(field) {
+    return (TASK_DATA.samplingResetFields || []).indexOf(field) >= 0;
+  }
+
+  function makeSamplingResetTag() {
+    var tag = document.createElement('span');
+    tag.className = 'reset-default-tag';
+    tag.setAttribute('data-testid', 'sampling-reset-tag');
+    tag.textContent = t('samplingResetTag');
+    return tag;
+  }
+
   function renderSamplingState() {
     var data = getSamplingRenderData();
     var numericSamplingValue = Number(data.samplingValue);
@@ -6714,19 +6762,19 @@ function interpolate(template, payload) {
     if (minAnnotatorsInput) minAnnotatorsInput.value = Number.isFinite(numericMinAnnotators) ? String(Math.floor(numericMinAnnotators)) : '';
 
     var samplingInput = document.getElementById('samplingValue');
-    var samplingError = document.getElementById('samplingError');
     if (samplingInput) samplingInput.value = Number.isFinite(numericSamplingValue) ? String(Math.floor(numericSamplingValue)) : '';
-    var result = validateSamplingData(data);
-
-    if (samplingInput && samplingError && !result.valid) {
-      samplingInput.classList.add('error');
-      samplingError.textContent = result.message;
-      samplingError.classList.add('show');
-    } else if (samplingInput && samplingError) {
-      samplingInput.classList.remove('error');
-      samplingError.textContent = '';
-      samplingError.classList.remove('show');
-    }
+    /* Errors only show after a save attempt (state.samplingShowErrors), each
+       under its own field. */
+    var result = state.samplingShowErrors ? validateSamplingData(data) : { valid: true };
+    showSamplingFieldError('samplingValue', 'samplingError', !result.valid && result.field === 'samplingValue' ? result.message : '');
+    showSamplingFieldError('minAnnotatorsInput', 'minAnnotatorsError', !result.valid && result.field === 'minAnnotators' ? result.message : '');
+    document.querySelectorAll('#samplingIaaEditRows .iaa-override-input').forEach(function(input) {
+      var type = input.getAttribute('data-output-type');
+      var message = !result.valid && result.field === 'target' && result.outputType === type ? result.message : '';
+      input.classList.toggle('error', Boolean(message));
+      var err = document.getElementById('samplingTargetError-' + type);
+      if (err) { err.textContent = message; err.classList.toggle('show', Boolean(message)); }
+    });
 
     var editAllowed = isSamplingEditable();
     var editing = state.samplingEditMode;
@@ -6776,10 +6824,19 @@ function interpolate(template, payload) {
         input.inputMode = 'decimal';
         input.setAttribute('data-output-type', out.type);
         input.setAttribute('aria-label', t('targetAgreementInputLabel') + ' - ' + getOutputTypeDisplayLabel(out.type));
-        var effective = getEffectiveTargetAgreement(out.type, overrides);
-        input.value = Number(effective).toFixed(2);
+        /* #766 B3：沒覆寫就留空，登錄表的預設門檻只當提示值。 */
+        var override = Number(overrides[out.type]);
+        input.value = Number.isFinite(override) ? String(overrides[out.type]) : '';
+        input.placeholder = Number(entry.defaultThreshold).toFixed(2);
         input.disabled = !editable;
+        input.setAttribute('aria-describedby', 'samplingTargetError-' + out.type);
         row.appendChild(input);
+        if (isSamplingFieldReset('target:' + out.type)) row.appendChild(makeSamplingResetTag());
+        var targetError = document.createElement('p');
+        targetError.className = 'inline-error';
+        targetError.id = 'samplingTargetError-' + out.type;
+        targetError.setAttribute('role', 'alert');
+        row.appendChild(targetError);
       }
 
       mount.appendChild(row);
@@ -7487,6 +7544,7 @@ function getTaskTypeLabel() {
     state.samplingEditMode = true;
     state.samplingDirty = false;
     state.samplingDraft = createSamplingDraft();
+    state.samplingShowErrors = false;
     renderSamplingEditState();
     trackEvent('prototype_sampling_edit_started');
   }
@@ -7494,6 +7552,7 @@ function getTaskTypeLabel() {
   function cancelSamplingEdit(force) {
     if (!state.samplingEditMode) return true;
     if (!force && state.samplingDirty) return confirmDiscardEdit(cancelSamplingEdit, 'samplingEditBtn');
+    state.samplingShowErrors = false;
     state.samplingEditMode = false;
     state.samplingDirty = false;
     state.samplingDraft = null;
@@ -7505,17 +7564,24 @@ function getTaskTypeLabel() {
     if (!isSamplingEditable() || !state.samplingDraft) return;
     var result = validateSamplingData(state.samplingDraft);
     if (!result.valid) {
+      state.samplingShowErrors = true;
       renderSamplingState();
       return;
     }
+    state.samplingShowErrors = false;
 
     TASK_DATA.samplingMode = 'by_count';
     TASK_DATA.samplingValue = state.samplingDraft.samplingValue;
     TASK_DATA.targetAgreementOverrides = Object.assign({}, state.samplingDraft.targetAgreementOverrides || {});
     TASK_DATA.minAnnotators = state.samplingDraft.minAnnotators;
-    TASK_DATA.isolationEnabled = state.samplingDraft.isolationEnabled;
-    TASK_DATA.isolationLastActor = state.samplingDraft.isolationLastActor;
-    TASK_DATA.isolationLastUpdated = state.samplingDraft.isolationLastUpdated;
+    /* §資料隔離 第 9、10 條（#766 B8）：值真的變了才寫一筆異動；開了又關回原值不算。 */
+    if (Boolean(state.samplingDraft.isolationEnabled) !== Boolean(TASK_DATA.isolationEnabled)) {
+      TASK_DATA.isolationEnabled = state.samplingDraft.isolationEnabled;
+      TASK_DATA.isolationLastActor = (I18N[state.lang].userName || I18N.zh.userName)[state.taskRole] || 'User';
+      TASK_DATA.isolationLastUpdated = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    }
+    /* 畫面 5：下一次儲存抽樣設定後，「已重設為預設值」消失。 */
+    TASK_DATA.samplingResetFields = [];
     TASK_DATA.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
     persistTaskEdits({
       taskData: {
@@ -7525,7 +7591,8 @@ function getTaskTypeLabel() {
         minAnnotators: TASK_DATA.minAnnotators,
         isolationEnabled: TASK_DATA.isolationEnabled,
         isolationLastActor: TASK_DATA.isolationLastActor,
-        isolationLastUpdated: TASK_DATA.isolationLastUpdated
+        isolationLastUpdated: TASK_DATA.isolationLastUpdated,
+        samplingResetFields: TASK_DATA.samplingResetFields
       }
     });
 
@@ -7663,8 +7730,15 @@ function getTaskTypeLabel() {
 
     renderReviewerOptionList(data, editable);
     renderArbiterOptionList(data, editable);
+    renderReviewError();
+  }
 
-    var result = validateReviewData(data);
+  /* #766 C4（裁定：改了就清除）：錯誤跟著勾選即時更新，改正之後立刻收起。仲裁者那份
+     清單原本改了不重畫，舊錯誤留到下次存檔。只更新錯誤列，不重建勾選框，焦點留在原處。 */
+  function renderReviewError() {
+    var reviewError = document.getElementById('reviewSettingsError');
+    if (!reviewError) return;
+    var result = validateReviewData(getReviewRenderData());
     if (state.reviewEditMode && !result.valid) {
       reviewError.textContent = result.message;
       reviewError.classList.add('show');
@@ -7789,19 +7863,15 @@ function getTaskTypeLabel() {
     return prefix + field;
   }
 
+  /* §標記說明 第 5 條（#766 A5）：說明內容是一個欄位，不分中英文各存一份。讀的是那一個
+     欄位；舊的 …Zh 種子只在那個欄位還沒有值時當來源，不再依介面語言換內容。 */
   function getTaskGuidelineRoleText(role) {
-    var zhField = getGuidelineRoleFieldName(role, 'GuidelineTextZh');
-    var enField = getGuidelineRoleFieldName(role, 'GuidelineTextEn');
     var baseField = getGuidelineRoleFieldName(role, 'GuidelineText');
-    if (state.lang === 'zh') {
-      if (TASK_DATA[zhField]) return String(TASK_DATA[zhField]).trim();
-      if (role !== 'reviewer' && TASK_DATA.guidelineTextZh) return String(TASK_DATA.guidelineTextZh).trim();
-    } else {
-      if (TASK_DATA[enField]) return String(TASK_DATA[enField]).trim();
-      if (role !== 'reviewer' && TASK_DATA.guidelineTextEn) return String(TASK_DATA.guidelineTextEn).trim();
-    }
+    var legacyField = getGuidelineRoleFieldName(role, 'GuidelineTextZh');
     if (TASK_DATA[baseField]) return String(TASK_DATA[baseField]).trim();
+    if (TASK_DATA[legacyField]) return String(TASK_DATA[legacyField]).trim();
     if (role !== 'reviewer' && TASK_DATA.guidelineText) return String(TASK_DATA.guidelineText).trim();
+    if (role !== 'reviewer' && TASK_DATA.guidelineTextZh) return String(TASK_DATA.guidelineTextZh).trim();
     return '';
   }
 
@@ -7809,15 +7879,62 @@ function getTaskTypeLabel() {
     var field = getGuidelineRoleFieldName(role, 'GuidelineFiles');
     if (Array.isArray(TASK_DATA[field])) {
       return TASK_DATA[field].map(function(file) {
-        return { name: file.name, type: file.type };
+        return { name: file.name, type: file.type, url: file.url || null };
       });
     }
     if (role !== 'reviewer' && Array.isArray(TASK_DATA.guidelineFiles)) {
       return TASK_DATA.guidelineFiles.map(function(file) {
-        return { name: file.name, type: file.type };
+        return { name: file.name, type: file.type, url: file.url || null };
       });
     }
     return [];
+  }
+
+  /* §標記說明 第 6 條（#766 A2）：上傳後點得開來看。附件的來源依序找：附件自己的網址
+     （這次上傳的檔是瀏覽器給的暫存網址）、任務設定檔裡同名附件的網址或 Markdown
+     內容。開新分頁或頁內預覽列入 clarification，原型先開新分頁。 */
+  function resolveGuidelineFileHref(file) {
+    if (file.url) return file.url;
+    var profile = window.LabelSuiteTaskDetailData && window.LabelSuiteTaskDetailData.profiles &&
+      window.LabelSuiteTaskDetailData.profiles[TASK_DATA.taskId];
+    var match = ((profile && profile.guidelineFiles) || []).filter(function(item) { return item.name === file.name; })[0];
+    if (match && match.url) return match.url;
+    if (match && match.content) return URL.createObjectURL(new Blob([match.content], { type: 'text/markdown;charset=utf-8' }));
+    return null;
+  }
+
+  /* A blob: URL only lives as long as this page; never persist one. */
+  function stripSessionFileUrls(files) {
+    return (files || []).map(function(file) {
+      var copy = Object.assign({}, file);
+      if (copy.url && String(copy.url).indexOf('blob:') === 0) copy.url = null;
+      return copy;
+    });
+  }
+
+  function renderGuidelineFileLinks(containerId, files) {
+    var container = document.getElementById(containerId);
+    if (!container) return;
+    clearChildren(container);
+    if (!files.length) {
+      container.textContent = t('guidelineFilesNone');
+      return;
+    }
+    files.forEach(function(file, index) {
+      if (index) container.appendChild(document.createTextNode(', '));
+      var href = resolveGuidelineFileHref(file);
+      if (!href) {
+        container.appendChild(document.createTextNode(file.name));
+        return;
+      }
+      var link = document.createElement('a');
+      link.className = 'guideline-file-link';
+      link.href = href;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = file.name;
+      container.appendChild(link);
+    });
   }
 
   function hasTaskGuidelineRoleContent(role) {
@@ -7930,6 +8047,11 @@ function getTaskTypeLabel() {
       forceToggle.checked = state.guidelineDraft.forceGuideline;
       forceToggle.disabled = !isForceGuidelineEditable();
     }
+    var lockedNote = document.getElementById('editForceGuidelineLockedNote');
+    if (lockedNote) {
+      lockedNote.textContent = t('forceGuidelineDraftOnlyNote');
+      lockedNote.classList.toggle('hidden', isForceGuidelineEditable());
+    }
     setGuidelineEditError('');
     renderGuidelineFileList('annotator');
     renderGuidelineFileList('reviewer');
@@ -7983,15 +8105,20 @@ function getTaskTypeLabel() {
     if (!state.guidelineDraft || !fileList || !fileList.length) return;
     setGuidelineEditError('');
     var allow = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'md'];
+    var rejected = [];
     Array.prototype.forEach.call(fileList, function(file) {
       var type = getGuidelineFileType(file.name);
+      /* §標記說明 第 7 條（#766 A3）：格式不符就擋下，並說出是哪個檔。 */
       if (allow.indexOf(type) === -1) {
-        setGuidelineEditError(t('guidelineFileTypeInvalid'));
+        rejected.push(file.name);
         return;
       }
-      state.guidelineDraft[filesKey].push({ name: file.name, type: type });
+      var url = null;
+      try { url = URL.createObjectURL(file); } catch (error) { url = null; }
+      state.guidelineDraft[filesKey].push({ name: file.name, type: type, url: url });
       markGuidelineDirty();
     });
+    if (rejected.length) setGuidelineEditError(interpolate(t('guidelineFileTypeInvalid'), { name: rejected.join('、') }));
     renderGuidelineFileList(role);
   }
 
@@ -8043,20 +8170,18 @@ function getTaskTypeLabel() {
     var previousAnnotatorGuidelineFiles = getTaskGuidelineRoleFiles('annotator');
     var nextAnnotatorGuidelineText = (state.guidelineDraft.annotatorGuidelineText || '').trim();
     var nextReviewerGuidelineText = (state.guidelineDraft.reviewerGuidelineText || '').trim();
-    if (state.lang === 'zh') {
-      TASK_DATA.annotatorGuidelineTextZh = nextAnnotatorGuidelineText;
-      TASK_DATA.reviewerGuidelineTextZh = nextReviewerGuidelineText;
-    } else {
-      TASK_DATA.annotatorGuidelineTextEn = nextAnnotatorGuidelineText;
-      TASK_DATA.reviewerGuidelineTextEn = nextReviewerGuidelineText;
-    }
+    /* #766 A5：只寫那一個欄位；舊的分語言欄位清空，不再各存一份。 */
+    TASK_DATA.annotatorGuidelineTextZh = '';
+    TASK_DATA.annotatorGuidelineTextEn = '';
+    TASK_DATA.reviewerGuidelineTextZh = '';
+    TASK_DATA.reviewerGuidelineTextEn = '';
     TASK_DATA.annotatorGuidelineText = nextAnnotatorGuidelineText;
     TASK_DATA.reviewerGuidelineText = nextReviewerGuidelineText;
     TASK_DATA.annotatorGuidelineFiles = state.guidelineDraft.annotatorGuidelineFiles.map(function(file) {
-      return { name: file.name, type: file.type || getGuidelineFileType(file.name) };
+      return { name: file.name, type: file.type || getGuidelineFileType(file.name), url: file.url || null };
     });
     TASK_DATA.reviewerGuidelineFiles = state.guidelineDraft.reviewerGuidelineFiles.map(function(file) {
-      return { name: file.name, type: file.type || getGuidelineFileType(file.name) };
+      return { name: file.name, type: file.type || getGuidelineFileType(file.name), url: file.url || null };
     });
     TASK_DATA.guidelineText = nextAnnotatorGuidelineText;
     TASK_DATA.guidelineFiles = TASK_DATA.annotatorGuidelineFiles.map(function(file) {
@@ -8068,7 +8193,7 @@ function getTaskTypeLabel() {
     TASK_DATA.guidelineUploaded = hasTaskGuidelineRoleContent('annotator') || hasTaskGuidelineRoleContent('reviewer');
     TASK_DATA.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
     var guidelineProfilePatch = {
-      guidelineFiles: buildAnnotatorProfileGuidelineFiles(previousAnnotatorGuidelineFiles, TASK_DATA.annotatorGuidelineFiles)
+      guidelineFiles: stripSessionFileUrls(buildAnnotatorProfileGuidelineFiles(previousAnnotatorGuidelineFiles, TASK_DATA.annotatorGuidelineFiles))
     };
     if (isForceGuidelineEditable()) guidelineProfilePatch.forceShowGuideline = TASK_DATA.forceGuideline;
     persistTaskEdits({
@@ -8076,7 +8201,7 @@ function getTaskTypeLabel() {
         annotatorGuidelineTextZh: TASK_DATA.annotatorGuidelineTextZh,
         annotatorGuidelineTextEn: TASK_DATA.annotatorGuidelineTextEn,
         annotatorGuidelineText: TASK_DATA.annotatorGuidelineText,
-        annotatorGuidelineFiles: TASK_DATA.annotatorGuidelineFiles,
+        annotatorGuidelineFiles: stripSessionFileUrls(TASK_DATA.annotatorGuidelineFiles),
         guidelineText: TASK_DATA.guidelineText,
         guidelineFiles: TASK_DATA.guidelineFiles,
         forceGuideline: TASK_DATA.forceGuideline,
@@ -8087,7 +8212,7 @@ function getTaskTypeLabel() {
         reviewerGuidelineTextZh: TASK_DATA.reviewerGuidelineTextZh,
         reviewerGuidelineTextEn: TASK_DATA.reviewerGuidelineTextEn,
         reviewerGuidelineText: TASK_DATA.reviewerGuidelineText,
-        reviewerGuidelineFiles: TASK_DATA.reviewerGuidelineFiles
+        reviewerGuidelineFiles: stripSessionFileUrls(TASK_DATA.reviewerGuidelineFiles)
       }
     });
     state.guidelineEditMode = false;
@@ -8390,10 +8515,6 @@ function getTaskTypeLabel() {
     var taskName = getCurrentTaskName();
     var datasetSummary = TASK_DATA.datasetTotal + (state.lang === 'zh' ? ' 筆' : ' items');
     var settingsSummary = getSettingsSummary();
-    var annotatorGuidelineFiles = getTaskGuidelineRoleFiles('annotator').map(function(file) { return file.name; });
-    var reviewerGuidelineFiles = getTaskGuidelineRoleFiles('reviewer').map(function(file) { return file.name; });
-    var annotatorGuidelineFilesText = annotatorGuidelineFiles.length ? annotatorGuidelineFiles.join(', ') : t('guidelineFilesNone');
-    var reviewerGuidelineFilesText = reviewerGuidelineFiles.length ? reviewerGuidelineFiles.join(', ') : t('guidelineFilesNone');
     var annotatorGuidelineContent = getTaskGuidelineRoleText('annotator');
     var reviewerGuidelineContent = getTaskGuidelineRoleText('reviewer');
     var annotatorGuidelineContentText = annotatorGuidelineContent || t('guidelineContentEmpty');
@@ -8410,10 +8531,10 @@ function getTaskTypeLabel() {
     setText('valueConfigTaskType', settingsSummary.taskTypeLabel);
     renderSettingsSummaryRows(settingsSummary.summaryRows);
     setText('valueAnnotatorGuidelineStatus', hasTaskGuidelineRoleContent('annotator') ? t('guidelineUploaded') : t('guidelineEmpty'));
-    setText('valueAnnotatorGuidelineFilesSummary', annotatorGuidelineFilesText);
+    renderGuidelineFileLinks('valueAnnotatorGuidelineFilesSummary', getTaskGuidelineRoleFiles('annotator'));
     setText('valueAnnotatorGuidelineContentSummary', annotatorGuidelineContentText);
     setText('valueReviewerGuidelineStatus', hasTaskGuidelineRoleContent('reviewer') ? t('guidelineUploaded') : t('guidelineEmpty'));
-    setText('valueReviewerGuidelineFilesSummary', reviewerGuidelineFilesText);
+    renderGuidelineFileLinks('valueReviewerGuidelineFilesSummary', getTaskGuidelineRoleFiles('reviewer'));
     setText('valueReviewerGuidelineContentSummary', reviewerGuidelineContentText);
     setText('valueForceGuideline', TASK_DATA.forceGuideline ? t('yes') : t('no'));
 
@@ -12689,6 +12810,7 @@ function getTaskTypeLabel() {
         if (e.target.checked && idx < 0) ids.push(e.target.value);
         if (!e.target.checked && idx >= 0) ids.splice(idx, 1);
         markReviewDirty();
+        renderReviewError();
       });
     }
 
@@ -12779,7 +12901,10 @@ function getTaskTypeLabel() {
         }
         e.target.value = normalized;
         if (!state.samplingDraft.targetAgreementOverrides) state.samplingDraft.targetAgreementOverrides = {};
-        state.samplingDraft.targetAgreementOverrides[outputType] = normalized === '' ? NaN : Number(normalized);
+        /* §抽樣設定 第 10 條（#766 B3）：沒填就是沒有覆寫，用登錄表的預設門檻；預設值只是
+           提示值，不是填進去的值，所以清空不會被擋。 */
+        if (normalized === '') delete state.samplingDraft.targetAgreementOverrides[outputType];
+        else state.samplingDraft.targetAgreementOverrides[outputType] = Number(normalized);
         markSamplingDirty();
       });
     }
@@ -12789,7 +12914,8 @@ function getTaskTypeLabel() {
         if (!state.samplingEditMode || !state.samplingDraft) return;
         var digits = String(e.target.value || '').replace(/[^\d]/g, '');
         e.target.value = digits;
-        state.samplingDraft.minAnnotators = digits === '' ? NaN : Math.max(2, Math.floor(Number(digits)));
+        /* #766 B4：填 1 要擋下並顯示錯誤，不得悄悄改成 2。 */
+        state.samplingDraft.minAnnotators = digits === '' ? NaN : Math.floor(Number(digits));
         markSamplingDirty();
       });
     }
@@ -12797,9 +12923,15 @@ function getTaskTypeLabel() {
     if (isolationToggle) {
       isolationToggle.addEventListener('change', function(e) {
         if (!state.samplingEditMode || !state.samplingDraft) return;
-        state.samplingDraft.isolationEnabled = Boolean(e.target.checked);
-        state.samplingDraft.isolationLastActor = (I18N[state.lang].userName || I18N.zh.userName)[state.taskRole] || 'User';
-        state.samplingDraft.isolationLastUpdated = '2026-04-21 10:03';
+        /* §抽樣設定 第 16 條、§資料隔離 第 7、8 條（Q72，#766 B7）：關掉開關的當下就
+           二次確認，選取消恢復成開啟；重新開啟不用確認。發布時不再問。
+           異動紀錄改在儲存時、而且值真的變了才寫（B8，見 saveSamplingEdit()）。 */
+        if (!e.target.checked) {
+          e.target.checked = true;
+          openRiskModal('isolationOff', e.target);
+          return;
+        }
+        state.samplingDraft.isolationEnabled = true;
         markSamplingDirty();
         renderSamplingState();
       });
@@ -12807,22 +12939,15 @@ function getTaskTypeLabel() {
 
     /* issue singyichen/label-suite#1403: delegated on the card so the retry button inside the iaa-computed row is covered too. */
     on('nextStepCard', 'click', function(e) {
+      /* Q72：隔離在關掉的當下已經確認過，發布時不再問一次。 */
       if (e.target.id === 'publishDryRunBtn') {
         trackEvent('prototype_cta_clicked', { cta: 'publish_dry_run' });
         if (isTrialRoundCreationBlocked()) return;
-        if (!TASK_DATA.isolationEnabled && !state.isolationConfirmed) {
-          openRiskModal('publishDryRun', e.target);
-          return;
-        }
         publishDryRun();
       }
 
       if (e.target.id === 'publishOfficialRunBtn') {
         trackEvent('prototype_cta_clicked', { cta: 'publish_official_run' });
-        if (!TASK_DATA.isolationEnabled && !state.isolationConfirmed) {
-          openRiskModal('publishOfficialRun', e.target);
-          return;
-        }
         publishOfficialRun();
       }
 
@@ -12881,13 +13006,16 @@ function getTaskTypeLabel() {
       closeRiskModal();
     });
 
+    /* 維護者 2026-12-16 核准畫面 9：「關掉隔離」才真的關；「取消」開關維持開啟。 */
     on('riskConfirmBtn', 'click', function() {
-      state.isolationConfirmed = true;
       trackEvent('prototype_isolation_risk_confirmed');
       var action = state.pendingAction;
       closeRiskModal();
-      if (action === 'publishDryRun') publishDryRun();
-      if (action === 'publishOfficialRun') publishOfficialRun();
+      if (action === 'isolationOff' && state.samplingEditMode && state.samplingDraft) {
+        state.samplingDraft.isolationEnabled = false;
+        markSamplingDirty();
+        renderSamplingState();
+      }
     });
 
     on('riskModal', 'click', function(e) {
