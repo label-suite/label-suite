@@ -598,7 +598,7 @@
 
       /* 第 3、4 條（Q3、Q4）：等待送出 → 嘗試次數與「重送」；其他狀態 → 「在議題追蹤開啟」（新分頁）。 */
       if (r.status === 'pending') {
-        var resendBtn = h('button', { type: 'button', className: 'btn-secondary', 'data-testid': 'resend-button', text: r.resending ? '重送中…' : '重送', onclick: function () { resend(r); } });
+        var resendBtn = h('button', { type: 'button', className: 'btn-secondary', 'data-testid': 'resend-button', text: r.resending ? '重送中' : '重送', onclick: function () { resend(r); } });
         if (r.resending) resendBtn.disabled = true;
         detailBody.appendChild(h('div', { className: 'rp-send' }, [h('span', { text: attemptText(r) }), resendBtn]));
         if (resendError) {

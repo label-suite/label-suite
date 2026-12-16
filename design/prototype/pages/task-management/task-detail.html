@@ -41,8 +41,11 @@
     button, input[type="checkbox"], select { cursor: pointer; }
     .hidden { display: none !important; }
 
-    main { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
-    .layout { max-width: 1280px; width: 100%; margin: 0 auto; padding: var(--space-lg); }
+    main { flex: 1; display: flex; flex-direction: column; overflow-y: auto; min-width: 0; }
+    .layout { max-width: 1280px; width: 100%; margin: 0 auto; padding: var(--space-lg); min-width: 0; }
+    /* #763 第 23 條：版面的每一層都允許縮到比內容窄，寬表格在自己的 .table-scroll
+       裡捲動，不把整頁撐寬。 */
+    .layout > section { min-width: 0; }
 
     /* Breadcrumb */
     .breadcrumb{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--color-text-soft);margin-bottom:12px}
@@ -58,6 +61,21 @@
       flex-wrap: wrap;
     }
     .task-header-status { font-size: 13px; color: var(--color-text-soft); margin: 0; }
+    /* #763 第 20 條：載入中，標頭的名稱與階段換成骨架；麵包屑的編號也先不畫。 */
+    .task-header-skeleton { display: none; flex: 1; min-width: 0; }
+    .task-header-skeleton .skeleton-line.title { width: 280px; max-width: 100%; height: 28px; margin-bottom: 8px; }
+    .task-header-skeleton .skeleton-line.body.short { width: 160px; max-width: 60%; }
+    .task-header.is-loading .task-header-skeleton { display: block; }
+    .task-header.is-loading #pageTitle,
+    .task-header.is-loading #taskHeaderStatus,
+    .task-header.is-loading #bcCurrent,
+    .task-header.is-loading .breadcrumb-sep { display: none; }
+    /* Q56（#763 第 22 條）：很長的編號完整顯示；放不下時截斷，title 帶完整值。
+       任務名稱與找不到任務的說明也可以在任意處換行，不撐出橫向捲動。 */
+    .breadcrumb { min-width: 0; }
+    .breadcrumb-current { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .page-main-title { overflow-wrap: anywhere; }
+    #taskNotFound .status-hint, #taskForbidden .status-hint { overflow-wrap: anywhere; }
     .page-main-title {
       font-family: var(--font-serif-display);
       font-size: 28px;
@@ -1617,7 +1635,8 @@
       margin-bottom: 12px;
     }
     /* issue singyichen/label-suite#1348 (Plan A): vertical execution action column; scoped to #publishActionRow so global .btn / .status-hint stay untouched */
-    #publishActionRow { display: flex; flex-direction: column; align-items: stretch; gap: 8px; max-width: 420px; }
+    /* #763 第 23 條：卡頭換行後按鈕欄不得比卡片寬，否則平板寬度下整頁要左右滑。 */
+    #publishActionRow { display: flex; flex-direction: column; align-items: stretch; gap: 8px; max-width: min(420px, 100%); }
     #publishActionRow .exec-action-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
     #publishActionRow .btn:disabled {
       opacity: 1;
@@ -1632,7 +1651,7 @@
     .next-step-head-text { flex: 1; min-width: 200px; }
     .next-step-title { margin: 0; font-size: 16px; line-height: 1.3; color: var(--color-ink); }
     .next-step-desc { margin: 4px 0 0; }
-    .next-step-actions { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+    .next-step-actions { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; max-width: 100%; min-width: 0; }
     .next-step-conditions { display: flex; flex-direction: column; gap: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
     .next-step-conditions:empty { display: none; }
     .next-step-group-title { margin: 0 0 4px; font-weight: 600; color: var(--color-ink); }
@@ -1644,6 +1663,11 @@
     .next-step-cond[data-status="unmet"] .next-step-cond-icon { color: var(--color-ink-muted); }
     .next-step-cond[data-status="info"] .next-step-cond-icon { color: var(--color-warning); }
     .next-step-cond-label { color: var(--color-ink); }
+    /* #763 第 3 條：狀態文字看得見，顏色跟著圖示（概覽第 16 條：不只靠顏色）。 */
+    .next-step-cond-status { font-weight: 600; }
+    .next-step-cond[data-status="met"] .next-step-cond-status { color: var(--color-success); }
+    .next-step-cond[data-status="unmet"] .next-step-cond-status { color: var(--color-ink-muted); }
+    .next-step-cond[data-status="info"] .next-step-cond-status { color: var(--color-warning); }
     #publishActionRow .exec-action-readonly-note { margin: 0; font-size: 13px; color: var(--color-text-soft); text-align: right; }
     .round-history-panel {
       margin-bottom: var(--space-md);
@@ -1790,7 +1814,18 @@
     .split-seg:last-child { border-top-right-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
     .split-dry { background: var(--color-primary); }
     .split-official { background: var(--color-cta); }
+    /* #763 第 1 條：總筆數／已用試標／可進正式三段摘要。 */
+    .split-summary { margin: 0 0 10px; font-size: 13px; color: var(--color-ink); font-variant-numeric: tabular-nums; }
     .split-legend { display: flex; gap: var(--space-md); flex-wrap: wrap; }
+    /* 畫面 4 的影響確認表：只列會被重設的值。 */
+    /* 畫面 5：被重設的值旁的標籤。 */
+    .reset-default-tag { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 8px; border-radius: var(--radius-sm); border: 1px solid var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning); font-size: 12px; font-weight: 500; white-space: nowrap; }
+    .member-action-note { margin: 4px 0 0; font-size: 12px; color: var(--color-text-soft); }
+    .page-size-label { display: inline-flex; align-items: center; gap: var(--space-sm); font-size: 13px; color: var(--color-ink-muted); }
+    .review-empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-sm); }
+    .impact-table { width: 100%; border-collapse: collapse; margin: var(--space-md) 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .impact-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--color-text-soft); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--color-border); }
+    .impact-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--color-border-muted); color: var(--color-ink); overflow-wrap: anywhere; }
     .split-legend-item { display: flex; align-items: center; gap: 6px; font-size: 13px; }
     .split-legend-item strong { color: var(--color-ink); }
     .split-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
@@ -1812,11 +1847,24 @@
       .overview-info-row { grid-template-columns: 1fr; }
       .overview-edit-grid { grid-template-columns: 1fr; }
       .settings-editor-layout { grid-template-columns: 1fr; }
+      /* §設定分頁 第 9 條、#764 第 20 條：窄螢幕的標記設定改成一欄，設定在上、預覽在下。
+         task-config.css 是新增任務（凍結頁）共用的，所以只在這一頁的設定分頁覆寫。 */
+      #settingsPanel .s2-layout,
+      #settingsPanel .s2-primary-workspace.is-settings-first-preview { grid-template-columns: minmax(0, 1fr); }
+      #settingsPanel #settingsEditForm { display: flex; flex-direction: column; }
+      #settingsPanel #settingsEditForm.hidden { display: none; }
+      #settingsPanel #settingsEditForm:has(#s2PrimaryWorkspace:not(.is-settings-first-preview)) #s2SupportingTools { order: 1; }
+      #settingsPanel #settingsEditForm:has(#s2PrimaryWorkspace:not(.is-settings-first-preview)) #s2PrimaryWorkspace { order: 2; }
+      #settingsPanel #settingsEditError { order: 3; }
       .member-entry-grid { grid-template-columns: 1fr; }
       /* Grid items default to min-width:auto, so .member-entry-card would
          otherwise refuse to shrink below its child table's min-width:640px
          and force `main` to overflow horizontally (issue singyichen/label-suite#406). */
       .member-entry-card { min-width: 0; }
+      /* §成員管理 第 21 條（#766 D12）：窄螢幕表格的基準寬度抓在手機附近，一般文字的
+         格子可以換行，不靠整列不換行把表格撐到 640px 以上。 */
+      .member-table { min-width: 360px; }
+      .member-table td { white-space: normal; overflow-wrap: anywhere; }
       .member-entry-row {
         flex-direction: column;
         align-items: stretch;
@@ -1871,15 +1919,22 @@
 <main>
   <div class="layout">
     <section>
-      <header class="task-header" id="taskHeader">
+      <!-- #763 第 20 條（維護者 2026-12-16 核准畫面 2）：載入中標頭的名稱與階段也是骨架；
+           `is-loading` 由 showOverviewWithSkeleton() 加上與拿掉。 -->
+      <header class="task-header is-loading" id="taskHeader">
         <div class="task-header-row">
           <h1 class="page-main-title" id="pageTitle"></h1>
           <p class="task-header-status" id="taskHeaderStatus"></p>
+          <div class="task-header-skeleton" aria-hidden="true">
+            <div class="skeleton-line title"></div>
+            <div class="skeleton-line body short"></div>
+          </div>
         </div>
         <nav class="breadcrumb" aria-label="breadcrumb">
           <a href="./task-list.html" id="bcRoot">任務管理</a>
           <span class="breadcrumb-sep" aria-hidden="true">/</span>
-          <span id="bcCurrent"></span>
+          <!-- Q56（#763 第 22 條）：編號完整顯示；窄螢幕截斷，title 仍帶完整值。 -->
+          <span id="bcCurrent" class="breadcrumb-current"></span>
         </nav>
       </header>
 
@@ -1893,7 +1948,8 @@
         <button class="admin-tab" id="tabWorkLog" type="button" role="tab" aria-disabled="true" aria-controls="workLogPanel" aria-selected="false">工時紀錄</button>
       </div>
 
-      <div id="loadingSkeleton" class="skeleton-stack" aria-live="polite" aria-busy="true">
+      <div id="loadingSkeleton" class="skeleton-stack" aria-busy="true">
+        <p class="sr-only" id="loadingSkeletonStatus" role="status">載入中</p>
         <div class="skeleton-card">
           <div class="skeleton-line title"></div>
           <div class="skeleton-line body"></div>
@@ -1913,6 +1969,15 @@
         <p class="panel-title" id="taskNotFoundTitle"></p>
         <p class="status-hint" id="taskNotFoundMessage"></p>
         <a class="mini-btn mini-btn-primary" id="taskNotFoundBackLink" href="./task-list.html" style="margin-top:var(--space-md);text-decoration:none;"></a>
+      </div>
+
+      <!-- §載入中、空的與載入失敗 第 2 條（#763 第 19 條，維護者 2026-12-16 核准畫面 1）：
+           整頁的任務資料載入失敗。標頭標題寫「任務詳情」，不顯示分頁；「重試」重新載入整頁。
+           原型以 `?view=error` 重現。 -->
+      <div id="taskPageLoadError" class="panel hidden" role="alert" data-testid="task-page-load-error">
+        <p class="panel-title" id="taskPageLoadErrorTitle"></p>
+        <p class="status-hint" id="taskPageLoadErrorDesc"></p>
+        <button class="btn btn-secondary" type="button" id="taskPageLoadErrorRetry" style="margin-top:var(--space-md);"></button>
       </div>
 
       <div id="taskForbidden" class="panel hidden" role="alert" aria-live="polite" data-testid="task-forbidden-pane">
@@ -1954,11 +2019,12 @@
 
 <div class="modal-overlay" id="riskModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="riskModalTitle">
   <div class="modal">
-    <h2 id="riskModalTitle">確認停用資料隔離</h2>
-    <p id="riskModalBody">你已選擇停用資料隔離。此設定可能導致 Dry Run 與 Official Run 資料混用，風險不可逆。是否確認並繼續發布？</p>
+    <!-- §資料隔離 第 7 條（Q72，#766 B7）：關掉開關的當下確認。維護者 2026-12-16 核准畫面 9。 -->
+    <h2 id="riskModalTitle">關掉資料隔離？</h2>
+    <p id="riskModalBody">關掉後，試標與正式標記的資料與結果可能混用，這個影響無法復原。操作者、時間與設定值會寫進異動紀錄。</p>
     <div class="modal-actions">
       <button class="btn btn-secondary" type="button" id="riskCancelBtn">取消</button>
-      <button class="btn btn-primary" type="button" id="riskConfirmBtn">確認停用並發布</button>
+      <button class="btn btn-danger" type="button" id="riskConfirmBtn">關掉隔離</button>
     </div>
   </div>
 </div>
@@ -1971,6 +2037,41 @@
     <div class="modal-actions">
       <button class="btn btn-secondary" type="button" id="settingsLeaveCancelBtn">取消</button>
       <button class="btn btn-danger" type="button" id="settingsLeaveConfirmBtn">放棄變更</button>
+    </div>
+  </div>
+</div>
+
+<!-- #763 第 31 條（維護者 2026-12-16 裁定 A 版）：沒有指定仲裁者時的發布確認。 -->
+<div class="modal-overlay" id="publishConfirmModal" aria-hidden="true" role="alertdialog" aria-modal="true" aria-labelledby="publishConfirmTitle" aria-describedby="publishConfirmBody">
+  <div class="modal">
+    <h2 id="publishConfirmTitle"></h2>
+    <p id="publishConfirmBody"></p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" id="publishConfirmCancelBtn"></button>
+      <button class="btn btn-primary" type="button" id="publishConfirmConfirmBtn"></button>
+    </div>
+  </div>
+</div>
+
+<!-- §設定分頁 第 20 條（Q65，#764 第 2 條）：改了任務類型或資料集，按「儲存」時先問一次。
+     版面與文案是維護者 2026-12-16 核准的畫面 4。 -->
+<div class="modal-overlay" id="saveImpactModal" aria-hidden="true" role="alertdialog" aria-modal="true" aria-labelledby="saveImpactTitle" aria-describedby="saveImpactDesc">
+  <div class="modal">
+    <h2 id="saveImpactTitle">儲存會重設抽樣設定</h2>
+    <p id="saveImpactDesc">你改了任務類型或資料集。儲存後，以下設定會改回依新資料集換算的預設值，標記預覽也會跟著改變：</p>
+    <table class="impact-table" id="saveImpactTable">
+      <thead>
+        <tr>
+          <th scope="col" id="saveImpactThSetting">設定</th>
+          <th scope="col" id="saveImpactThCurrent">目前</th>
+          <th scope="col" id="saveImpactThAfter">儲存後</th>
+        </tr>
+      </thead>
+      <tbody id="saveImpactTableBody"></tbody>
+    </table>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" id="saveImpactCancelBtn">取消</button>
+      <button class="btn btn-primary" type="button" id="saveImpactConfirmBtn">儲存並重設</button>
     </div>
   </div>
 </div>
@@ -2067,6 +2168,12 @@
       notFoundTitle: '找不到任務',
       notFoundMessageTpl: '任務代碼 {taskId} 不存在，請確認網址或回到任務列表重新選擇任務。',
       notFoundBackBtn: '回任務列表',
+      notFoundNoTaskMessage: '網址沒有指定任務，請回到任務列表重新選擇任務。',
+      pageLoadErrorHeaderTitle: '任務詳情',
+      pageLoadErrorTitle: '任務詳情載入失敗',
+      pageLoadErrorDesc: '請重試或稍後再回到任務詳情。',
+      pageLoadErrorRetry: '重試',
+      loadingLabel: '載入中',
       forbiddenTitle: '無權限檢視此任務',
       forbiddenMessageTpl: '你目前無權限檢視任務代碼 {taskId}，請回到任務列表或聯絡管理員。',
       forbiddenBackBtn: '回任務列表',
@@ -2082,6 +2189,13 @@
       settingsLeaveBody: '目前區段有尚未儲存的變更，離開後這些變更將會遺失。',
       settingsLeaveCancelBtn: '取消',
       settingsLeaveConfirmBtn: '放棄變更',
+      saveImpactTitle: '儲存會重設抽樣設定',
+      saveImpactDesc: '你改了任務類型或資料集。儲存後，以下設定會改回依新資料集換算的預設值，標記預覽也會跟著改變：',
+      saveImpactThSetting: '設定',
+      saveImpactThCurrent: '目前',
+      saveImpactThAfter: '儲存後',
+      saveImpactCancelBtn: '取消',
+      saveImpactConfirmBtn: '儲存並重設',
       basicInfoTitle: '基本資料',
       settingsSummaryTitle: '標記設定',
       guidelineSectionTitle: '標記說明',
@@ -2092,7 +2206,7 @@
       labelTaskType: '任務類型',
       labelCreatedBy: '建立者',
       labelCreatedAt: '建立時間',
-      labelUpdatedAt: '最近更新',
+      labelUpdatedAt: '最近更新時間',
       labelDatasetSummary: '資料集',
       labelConfigVersion: '設定檔',
       labelConfigTaskType: '標記類型',
@@ -2110,7 +2224,7 @@
       guidelineEditBtn: '編輯',
       guidelineSaveBtn: '儲存',
       guidelineCancelBtn: '取消',
-      guidelineReadonlyRoleOnly: '目前為唯讀角色，僅 project leader 可編輯標記說明。',
+      guidelineReadonlyRoleOnly: '只有專案負責人能編輯',
       guidelineReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯標記說明。',
       guidelineOptionalNoticeText: '此步驟為選填。不上傳說明，仍可完成任務建立。',
       annotatorGuidelineUploadLabel: '上傳檔案',
@@ -2124,24 +2238,31 @@
       editReviewerGuidelineLabel: '審核說明內容',
       editReviewerGuidelineFilesLabel: '上傳檔案',
       editForceGuidelineDesc: '啟用後，標記員進入作業前必須先閱讀說明',
+      forceGuidelineDraftOnlyNote: '只能在草稿狀態修改：標記開始之後再改，會改變已經在作答的人看到說明的前提。',
       guidelineSaveSuccess: '標記說明已更新',
-      guidelineFileTypeInvalid: '僅支援 PDF / PNG / JPG / JPEG / WEBP / Markdown',
+      guidelineFileTypeInvalid: '「{name}」的格式不支援，僅支援 PDF / PNG / JPG / JPEG / WEBP / Markdown',
       overviewEditTitle: '基本資料',
       overviewEditBtn: '編輯',
       overviewSaveBtn: '儲存',
       overviewCancelBtn: '取消',
       overviewEditHint: '',
-      overviewReadonlyRoleOnly: '目前為唯讀角色，僅 project leader 可編輯基本資料。',
+      overviewReadonlyRoleOnly: '只有專案負責人能編輯',
       overviewReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯基本資料。',
       overviewReadonlyDraftOnly: '',
       overviewSaveSuccess: '基本資料已更新',
-      overviewEditTaskNameRequired: '任務名稱不可為空。',
+      overviewEditTaskNameRequired: '請輸入任務名稱',
       overviewEditTaskTypeRequired: '請至少選擇大分類、輸入類型與輸出類型各一項。',
       overviewEditDatasetRequired: '請上傳資料集。',
+      errSingleItemInputCount: '輸入類型為「單一項目」時，欄位預覽中必須恰好選擇 1 個 Input 欄位',
+      errItemPairInputCount: '輸入類型為「項目對」時，欄位預覽中必須恰好選擇 2 個 Input 欄位',
+      errInputFieldMissing: 'Input 欄位「{col}」有 {n} 筆缺值，請更換欄位或修正資料後重新上傳',
+      errEvidenceFieldMissing: 'Evidence 欄位「{col}」有 {n} 筆缺值，請更換欄位或修正資料後重新上傳',
+      errSchemaRequired: '請完成所有必填欄位',
+      errTextMaxLength: '「{field}」不可超過 {max} 字',
       settingsEditBtn: '編輯',
       settingsSaveBtn: '儲存',
       settingsCancelBtn: '取消',
-      settingsReadonlyRoleOnly: '目前為唯讀角色，僅 project leader 可編輯標記設定。',
+      settingsReadonlyRoleOnly: '只有專案負責人能編輯',
       settingsReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯標記設定。',
       settingsAnnotationPreviewLabel: '標記預覽',
       settingsTemplateSectionTitle: '從範本開始或者上傳設定檔',
@@ -2150,6 +2271,9 @@
       settingsSaveCodeBtnLabel: '套用',
       settingsCodeAppliedToast: '已套用至 Visual，請按儲存送出',
       settingsSaveSuccess: '標記設定已更新',
+      settingsSaving: '儲存中…',
+      settingsSaveFailed: '儲存失敗，變更都沒有生效。內容還在，可以再按一次「儲存」。',
+      settingsSaveStatusChanged: '任務已經不是草稿，這個區塊不能再改，這次的變更沒有儲存。',
       settingsCodeUnsaved: '請先套用 Code 的修改再儲存。',
       editTaskNameLabel: '任務名稱',
       editTaskTypeLabel: '任務類型',
@@ -2162,7 +2286,7 @@
       samplingEditBtn: '編輯',
       samplingSaveBtn: '儲存',
       samplingCancelBtn: '取消',
-      samplingReadonlyRoleOnly: '目前為唯讀角色，僅 project leader 可編輯抽樣設定。',
+      samplingReadonlyRoleOnly: '只有專案負責人能編輯',
       samplingReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯抽樣設定。',
       samplingSaveSuccess: '抽樣設定已更新',
       reviewSettingsTitle: '審核設定',
@@ -2173,14 +2297,18 @@
       labelArbiterIdsControl: '仲裁者',
       reviewerSelectLabel: '審核員',
       arbiterSelectLabel: '仲裁者',
-      arbiterSelectHint: '被指定者保留處理仲裁，不會收到新的審核單位；可留空，留空時由專案負責人裁定爭議。',
+      arbiterSelectHint: '被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己審過的那一單位。可留空，留空時由專案負責人裁定爭議。',
+      reviewNoReviewersText: '這個任務還沒有啟用中的審核員。先到「成員管理」加入審核員，再回來勾選。',
+      reviewGoToMembersBtn: '前往成員管理',
+      arbiterNeedsReviewersText: '先勾選審核員，才能從中指定仲裁者。',
+      arbiterAutoRemovedTpl: '{name}已取消審核員，仲裁者也一併取消，儲存後生效。',
       reviewerIdsValueWithCountTpl: '已勾選 {count} 人',
       reviewerIdsValueEmpty: '未勾選審核員',
       arbiterIdsValueWithCountTpl: '仲裁者 {count} 人',
       arbiterIdsValueEmpty: '未指定仲裁者',
       reviewSettingsErrorReviewerIdsEmpty: '請至少勾選一位審核員。',
       reviewSettingsErrorNoAssignableReviewer: '請至少保留一位未被指定為仲裁者的審核員。',
-      reviewReadonlyRoleOnly: '目前為唯讀角色，僅 project leader 可編輯審核設定。',
+      reviewReadonlyRoleOnly: '只有專案負責人能編輯',
       reviewReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯審核設定。',
       reviewSaveSuccess: '審核設定已更新',
       metricRoundLabel: '目前回合',
@@ -2192,6 +2320,9 @@
       labelSamplingValueControl: '每回合抽樣筆數',
       labelMinAnnotatorsControl: '最少標記者數',
       totalSamplesLabel: '總筆數',
+      splitSummaryTotalTpl: '總筆數 {count} 筆',
+      splitSummaryUsedTpl: '已用試標 {count} 筆',
+      splitSummaryOfficialTpl: '可進正式 {count} 筆',
       labelIsolationControl: '資料隔離狀態',
       labelIsolationAuditControl: '隔離異動',
       samplingValueLabel: '每回合抽樣筆數',
@@ -2207,10 +2338,15 @@
       executionSplitTitle: '樣本池分配',
       isolationToggleTitle: '是否啟用資料隔離（試標 / 正式）',
       isolationToggleDesc: '啟用時可避免試標結果污染正式標記資料。',
-      isolationRiskMsg: '已關閉資料隔離。發布前需完成風險二次確認，且操作將寫入審計紀錄。',
+      isolationRiskMsg: '關掉後，試標與正式標記的資料與結果可能混用，這個影響無法復原。',
       publishDryRun: '新增試標回合',
       publishOfficialRun: '開始正式標記',
       publishComplete: '標記完成',
+      publishConfirmDryTitleTpl: '發布試標回合 R{n}？',
+      publishConfirmOfficialTitle: '開始正式標記？',
+      publishConfirmNoArbiterBody: '這個任務沒有指定仲裁者，之後的爭議由專案負責人在「標記進度」分頁逐項裁定。',
+      publishConfirmCancelBtn: '取消',
+      publishConfirmPublishBtn: '發布',
       noPublishAction: '此狀態不提供發布操作。',
       noPublishActionDone: '任務已完成，無待執行動作',
       readonlySuffix: '（唯讀）',
@@ -2247,7 +2383,7 @@
       nextStepStatusMet: '已滿足',
       nextStepStatusUnmet: '未滿足',
       nextStepStatusInfo: '提醒',
-      reviewerHint: '僅 project leader 可操作',
+      reviewerHint: '只有專案負責人能操作',
       officialRunDisabled: '開始正式標記（唯讀）',
       dryRunNextRoundReason: '本回合的標註、必要審核與必要仲裁全部完成後才能新增下一回合',
       retryIaaComputation: '重試計算',
@@ -2282,7 +2418,7 @@
       statusLabel: {
         draft: '草稿',
         dry_run_in_progress: '試標進行中',
-        waiting_iaa_confirmation: '待 IAA 確認',
+        waiting_iaa_confirmation: '等待 IAA 確認',
         official_run_in_progress: '正式標記進行中',
         completed: '已完成'
       },
@@ -2319,15 +2455,19 @@
       guidelineEmpty: '未上傳',
       guidelineFilesNone: '無附件',
       guidelineContentEmpty: '尚無說明內容',
+      guidelineStatusText: '已填寫說明',
+      guidelineStatusFiles: '已上傳附件',
+      guidelineStatusBoth: '說明與附件都有',
+      guidelineStatusNone: '尚無說明',
       samplingValueCountTpl: '每回合 {value} 筆',
       roundHistoryTitle: '試標回合歷程',
-      roundHistoryHint: '每個回合使用新的抽樣樣本；通過的回合會解鎖正式標記。',
+      roundHistoryHint: '每個回合使用新的抽樣樣本；IAA 未達標不會擋下推進，可以直接開始正式標記或再試標一回合。',
       roundDecisionTitlePassedTpl: 'R{round} 已達標，可啟動正式標記',
       roundDecisionTitleFailedTpl: 'R{round} 未達標，可開始正式標記或新增試標回合',
-      roundDecisionTitleRoundActiveTpl: 'R{round} 進行中，全員完成後進入待 IAA 確認',
+      roundDecisionTitleRoundActiveTpl: 'R{round} 進行中，全員送出後進入等待 IAA 確認',
       roundDecisionDescPassedTpl: '系統將以尚未進入試標的剩餘 {count} 筆樣本建立正式標記池，避免與前面回合混用。',
       roundDecisionDescFailedTpl: '目前僅使用了 {used} 筆試標樣本，IAA 未達標僅供參考：可直接開始正式標記，或新增下一個試標回合再抽新樣本。',
-      roundDecisionDescRoundActiveTpl: '本回合尚未全員送出，暫不提供新增下一回合；待全數送出並完成 IAA 後任務會自動進入待確認，再決定下一步。',
+      roundDecisionDescRoundActiveTpl: '本回合尚未全員送出，暫不提供新增下一回合；全數送出後任務會進入等待 IAA 確認，再決定下一步。',
       roundDecisionTitleInProgressTpl: 'R{round} 尚無法判定是否達標',
       roundDecisionDescInProgressTpl: '目前沒有足夠的標記資料可計算一致性，待標記員完成後即可判定是否達標。',
       iaaComputationPendingTitle: 'IAA 計算中',
@@ -2348,14 +2488,20 @@
       roundStatusPassed: '已通過',
       roundStatusFailed: '未通過',
       roundStatusInProgress: '進行中',
+      roundStatusComputing: '計算中',
+      roundStatusComputeFailed: '計算失敗',
+      roundStatusUndetermined: '無法判定',
       roleLabel: { project_leader: 'Project Leader', reviewer: 'Reviewer' },
       userName: { project_leader: 'Iris Tsai', reviewer: 'Avery Lin' },
-      riskModalTitle: '確認停用資料隔離',
-      riskModalBody: '你已選擇停用資料隔離。此設定可能導致 Dry Run 與 Official Run 資料混用，風險不可逆。是否確認並繼續發布？',
+      riskModalTitle: '關掉資料隔離？',
+      riskModalBody: '關掉後，試標與正式標記的資料與結果可能混用，這個影響無法復原。操作者、時間與設定值會寫進異動紀錄。',
       riskCancelBtn: '取消',
-      riskConfirmBtn: '確認停用並發布',
+      riskConfirmBtn: '關掉隔離',
       samplingErrorCount: '筆數需 >= 1 且 < 資料集總筆數。',
       samplingErrorAgreement: '目標 IAA 需介於 0..1。',
+      samplingErrorAgreementTpl: '{type}：目標 IAA 需介於 0..1。',
+      samplingResetTag: '已重設為預設值',
+      samplingSmallSampleNote: '樣本數過小時，IAA 指標僅為描述性估計，不具統計推論意義。',
       samplingErrorAnnotators: '最少標記者數需 >= 2。',
       memberListTitle: '目前成員清單',
       memberListSubtitle: '任務角色在加入時決定，既有成員不可中途改角色；如需變更請移除後重新加入。',
@@ -2385,13 +2531,21 @@
       memberStatusInvited: '邀請中',
       taskRoleReviewer: '審核員',
       taskRoleAnnotator: '標記員',
+      taskRoleProjectLeader: '專案負責人',
       actionRemove: '移除',
       actionDisable: '停用',
       actionEnable: '啟用',
       actionAdd: '加入任務',
       actionSendInvite: '寄送邀請',
-      memberSearchIdle: '請先輸入帳號、姓名或電子郵件再開始搜尋',
-      memberSearchEmpty: '沒有符合條件、且尚未加入此任務的平台成員',
+      memberSearchEmpty: '找不到符合的成員。可以改用電子郵件邀請。',
+      memberSearchMinChars: '請輸入至少 2 個字',
+      memberSearchFailed: '搜尋失敗，請重試。',
+      memberSearchRetry: '重試',
+      memberSearchTableAria: '搜尋平台成員結果',
+      memberInviteFailed: '邀請沒有寄出，請稍後再試。',
+      memberInviteNoMail: '這個平台沒有設定寄信服務，無法寄送邀請。請改用搜尋加入已有帳號的成員。',
+      memberPageSizeLabelText: '每頁顯示',
+      lastProjectLeaderNote: '最後一位專案負責人不能停用或移除',
       memberPaginationTpl: '共 {total} 筆 · 第 {page} / {totalPages} 頁',
       memberPageSizeLabel: ' 筆/頁',
       memberPrevPageAria: '上一頁',
@@ -2409,8 +2563,7 @@
       thAssignDone: '已完成',
       arbiterTagLabel: '仲裁',
       disputePoolTpl: '爭議池 {count} 項待仲裁',
-      exceptionPoolTpl: '例外池 {count} 項待處置',
-      publishArbiterWarningText: '未指定仲裁者：爭議項目將由專案負責人在「標記進度」分頁逐項裁定。',
+      exceptionPoolTpl: '最終例外池 {count} 項待處置',
       progressSummaryTitle: '整體進度摘要',
       progressStageDry: '試標',
       progressStageOfficial: '正式標記',
@@ -2466,13 +2619,15 @@
       completeBlockerReviewTpl: '尚有 {count} 個審核單位未定稿',
       completeBlockerReviewNoData: '尚無審核資料，所有審核單位須定稿後才能結案',
       completeBlockerDisputedTpl: '尚有 {count} 個審核單位處於爭議中',
+      completeBlockerDisputedNoData: '尚無審核資料，爭議須仲裁完畢後才能結案',
       completeBlockerQualityPending: '品質指標仍在計算中，完成後才能標記完成',
       completeBlockerQualityFailed: '品質指標計算失敗，無法標記完成',
       trialBlockerSubmission: '本回合的標註未全部送出',
       trialBlockerReviewNoData: '尚無審核資料，所有審核單位須定稿後才能完成本回合',
       trialBlockerDisputedTpl: '尚有 {count} 個審核單位處於爭議中，須完成仲裁',
+      trialBlockerDisputedNoData: '尚無審核資料，爭議須仲裁完畢後才能完成本回合',
       unassignedAnnotationTitle: '未指派標記作業',
-      unassignedAnnotationSubtitle: '未指派試標作業會阻擋進入待 IAA 確認；正式標記未指派作業會影響完成率。請重新指派給啟用中的標記員，或排除並保留原因。',
+      unassignedAnnotationSubtitle: '未指派試標作業會阻擋進入等待 IAA 確認；正式標記未指派作業會影響完成率。請重新指派給啟用中的標記員，或排除並保留原因。',
       thUnassignedStage: '階段 / 回合',
       thUnassignedSamples: '樣本',
       thUnassignedSource: '來源成員',
@@ -2518,7 +2673,7 @@
       phaseStatusFailed: '未通過',
       phaseStatusPending: '未開始',
       progressEmptyTitle: '尚無成員進度資料',
-      progressBackToOverviewBtn: '回到任務概覽',
+      progressBackToOverviewBtn: '回到概覽',
       workLogFilterTitle: '工時篩選列',
       workLogDateRangeLabel: '日期區間',
       workLogStageLabel: '任務階段',
@@ -2555,7 +2710,7 @@
       workLogAnomalyFast: '{date} · {member} 速度偏快（{speed}）',
       workLogAnomalySlow: '{date} · {member} 速度偏慢（{speed}）',
       workLogEmptyTitle: '尚無工時紀錄',
-      workLogBackToOverviewBtn: '回到任務概覽',
+      workLogBackToOverviewBtn: '回到概覽',
       workLogHoursUnit: '小時',
       workLogDurationTpl: '{hours} 小時 {minutes} 分',
       workLogOnlineDurationTpl: '{hours} 小時 {minutes} 分',
@@ -2566,16 +2721,30 @@
       progressSpeedUnit: '筆/小時',
       progressEtaNone: '-',
       progressStageMetaTpl: '{completed}/{total}（{rate}%）',
-      reviewerTabBlocked: 'reviewer 無權限檢視成員管理，已導回任務概覽。',
+      reviewerTabBlocked: '審核員無權限檢視成員管理，已導回概覽。',
       toastMemberUpdated: '成員設定已更新',
       toastClose: '關閉通知',
       toastMemberInvited: '邀請已寄出，等待對方接受後加入任務',
       memberActionModalTitle: '確認成員操作',
-      memberActionModalBodyRemove: '是否移除 {name}（{role}）？已送出的標記與歷史統計會保留；未完成標記作業會改為未指派狀態，需由 project leader 重新指派或排除。',
-      memberActionModalBodyDisable: '是否停用 {name}（{role}）？停用後不可再送出標記。',
-      memberActionModalBodyEnable: '是否啟用 {name}（{role}）？',
       memberActionCancelBtn: '取消',
       memberActionConfirmBtn: '確認',
+      memberActionDisableTitleTpl: '停用{name}（{role}）？',
+      memberActionRemoveTitleTpl: '移除{name}（{role}）？',
+      memberActionDisableAnnotatorKept: '已送出的標記會保留並計入統計。',
+      memberActionDisableAnnotatorPendingTpl: '{n} 筆還沒送出的作業會改為未指派，草稿一併作廢。',
+      memberActionDisableAnnotatorAfter: '重新啟用後不會自動取回。',
+      memberActionDisableAnnotatorShortTpl: '停用後啟用中的標記員少於 {min} 位，之後發布會被擋下。',
+      memberActionDisableReviewerKept: '已完成的審核會保留。',
+      memberActionDisableReviewerPendingTpl: '{n} 筆待審會退回，由系統重新分派。',
+      memberActionDisableReviewerAfter: '停用期間會移出審核設定的名單，重新啟用時恢復。',
+      memberActionDisableReviewerNoneLeft: '停用後沒有人能收新的審核工作，之後發布會被擋下。',
+      memberActionRemoveAnnotatorKept: '已送出的標記會保留並計入統計。',
+      memberActionRemoveAnnotatorPendingTpl: '{n} 筆還沒送出的作業會改為未指派，草稿一併作廢。',
+      memberActionRemoveAnnotatorAfter: '其他任務角色不受影響。',
+      memberActionRemoveReviewerKept: '已完成的審核會保留。',
+      memberActionRemoveReviewerPendingTpl: '{n} 筆待審會退回，由系統重新分派，並移出審核設定的名單。',
+      memberActionRemoveReviewerAfter: '其他任務角色不受影響。',
+      memberActionRemoveReviewerNoneLeft: '移除後沒有人能收新的審核工作，之後發布會被擋下。',
       arFilterTitle: '篩選列',
       arStageFilterLabel: '標記階段',
       arStageAll: '全部',
@@ -2672,6 +2841,12 @@
       notFoundTitle: 'Task not found',
       notFoundMessageTpl: 'Task {taskId} does not exist. Please check the URL or return to the task list to pick another task.',
       notFoundBackBtn: 'Back to task list',
+      notFoundNoTaskMessage: 'The URL does not name a task. Please return to the task list and pick a task.',
+      pageLoadErrorHeaderTitle: 'Task detail',
+      pageLoadErrorTitle: 'Task detail failed to load',
+      pageLoadErrorDesc: 'Retry, or come back to the task detail later.',
+      pageLoadErrorRetry: 'Retry',
+      loadingLabel: 'Loading',
       forbiddenTitle: 'You are not allowed to view this task',
       forbiddenMessageTpl: 'You do not have permission to view task {taskId}. Please return to the task list or contact an administrator.',
       forbiddenBackBtn: 'Back to task list',
@@ -2687,6 +2862,13 @@
       settingsLeaveBody: 'This section has unsaved changes that will be lost if you leave.',
       settingsLeaveCancelBtn: 'Cancel',
       settingsLeaveConfirmBtn: 'Discard changes',
+      saveImpactTitle: 'Saving resets the sampling settings',
+      saveImpactDesc: 'You changed the task type or the dataset. After saving, the settings below go back to the defaults derived from the new dataset, and the annotation preview changes too:',
+      saveImpactThSetting: 'Setting',
+      saveImpactThCurrent: 'Current',
+      saveImpactThAfter: 'After saving',
+      saveImpactCancelBtn: 'Cancel',
+      saveImpactConfirmBtn: 'Save and reset',
       basicInfoTitle: 'Task basics',
       settingsSummaryTitle: 'Label settings',
       guidelineSectionTitle: 'Annotation guideline',
@@ -2715,7 +2897,7 @@
       guidelineEditBtn: 'Edit',
       guidelineSaveBtn: 'Save',
       guidelineCancelBtn: 'Cancel',
-      guidelineReadonlyRoleOnly: 'Read-only role. Only project leader can edit guideline.',
+      guidelineReadonlyRoleOnly: 'Only the project leader can edit',
       guidelineReadonlyStatusOnly: 'Task is no longer in draft. Guideline can no longer be edited.',
       guidelineOptionalNoticeText: 'This step is optional. You can create the task without uploading guidelines.',
       annotatorGuidelineUploadLabel: 'Upload files',
@@ -2725,28 +2907,35 @@
       annotatorGuidelineTextPlaceholder: 'Enter instructions, criteria, and cautions for annotators',
       reviewerGuidelineTextPlaceholder: 'Enter criteria for approve, modify, and cannot adjudicate decisions, including reason requirements and cautions.',
       editForceGuidelineDesc: 'Annotators must read the guideline before starting work',
+      forceGuidelineDraftOnlyNote: 'Can only be changed while the task is a draft: changing it after annotation starts would change what people already annotating were shown.',
       editAnnotatorGuidelineLabel: 'Annotation guideline content',
       editAnnotatorGuidelineFilesLabel: 'Upload files',
       editReviewerGuidelineLabel: 'Review guideline content',
       editReviewerGuidelineFilesLabel: 'Upload files',
       guidelineSaveSuccess: 'Guideline updated',
-      guidelineFileTypeInvalid: 'Only PDF / PNG / JPG / JPEG / WEBP / Markdown are supported',
+      guidelineFileTypeInvalid: '"{name}" is not a supported format. Only PDF / PNG / JPG / JPEG / WEBP / Markdown are supported',
       overviewEditTitle: 'Task basics',
       overviewEditBtn: 'Edit basics',
       overviewSaveBtn: 'Save',
       overviewCancelBtn: 'Cancel',
       overviewEditHint: '',
-      overviewReadonlyRoleOnly: 'Read-only role. Only project leader can edit task basics.',
+      overviewReadonlyRoleOnly: 'Only the project leader can edit',
       overviewReadonlyStatusOnly: 'Task is no longer in draft. Task basics can no longer be edited.',
       overviewReadonlyDraftOnly: '',
       overviewSaveSuccess: 'Task basics updated',
-      overviewEditTaskNameRequired: 'Task name is required.',
+      overviewEditTaskNameRequired: 'Task name is required',
       overviewEditTaskTypeRequired: 'Pick at least one category, input type and output type.',
       overviewEditDatasetRequired: 'Upload a dataset.',
+      errSingleItemInputCount: 'Input type "Single item" requires exactly 1 Input field in field preview',
+      errItemPairInputCount: 'Input type "Item pair" requires exactly 2 Input fields in field preview',
+      errInputFieldMissing: 'Input field "{col}" has {n} empty rows. Choose another field or fix the dataset and re-upload',
+      errEvidenceFieldMissing: 'Evidence field "{col}" has {n} empty rows. Choose another field or fix the dataset and re-upload',
+      errSchemaRequired: 'Please complete all required fields',
+      errTextMaxLength: '"{field}" cannot exceed {max} characters',
       settingsEditBtn: 'Edit label settings',
       settingsSaveBtn: 'Save',
       settingsCancelBtn: 'Cancel',
-      settingsReadonlyRoleOnly: 'Read-only role. Only project leader can edit label settings.',
+      settingsReadonlyRoleOnly: 'Only the project leader can edit',
       settingsReadonlyStatusOnly: 'Task is no longer in draft. Label settings can no longer be edited.',
       settingsAnnotationPreviewLabel: 'Annotation preview',
       settingsTemplateSectionTitle: 'Start from template or upload config',
@@ -2755,6 +2944,9 @@
       settingsSaveCodeBtnLabel: 'Apply',
       settingsCodeAppliedToast: 'Applied to Visual. Click Save to submit.',
       settingsSaveSuccess: 'Label settings updated',
+      settingsSaving: 'Saving…',
+      settingsSaveFailed: 'Save failed and no changes took effect. Your edits are still here; press Save again.',
+      settingsSaveStatusChanged: 'The task is no longer a draft, so this section can\'t be edited and these changes were not saved.',
       settingsCodeUnsaved: 'Apply your Code changes before saving.',
       editTaskNameLabel: 'Task name',
       editTaskTypeLabel: 'Task type',
@@ -2767,7 +2959,7 @@
       samplingEditBtn: 'Edit',
       samplingSaveBtn: 'Save',
       samplingCancelBtn: 'Cancel',
-      samplingReadonlyRoleOnly: 'Read-only role. Only project leader can edit sampling settings.',
+      samplingReadonlyRoleOnly: 'Only the project leader can edit',
       samplingReadonlyStatusOnly: 'Task is no longer in draft. Sampling settings can no longer be edited.',
       samplingSaveSuccess: 'Sampling settings updated',
       reviewSettingsTitle: 'Review Settings',
@@ -2778,14 +2970,18 @@
       labelArbiterIdsControl: 'Arbiters',
       reviewerSelectLabel: 'Reviewers',
       arbiterSelectLabel: 'Arbiters',
-      arbiterSelectHint: 'Designated arbiters are reserved from new review assignment; leaving this empty means the project leader adjudicates disputes.',
+      arbiterSelectHint: 'Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they reviewed. Leave empty to have the project leader rule on disputes.',
+      reviewNoReviewersText: 'This task has no active reviewers yet. Add reviewers in Member Management, then come back to select them.',
+      reviewGoToMembersBtn: 'Go to Member Management',
+      arbiterNeedsReviewersText: 'Select reviewers first; arbiters are chosen from them.',
+      arbiterAutoRemovedTpl: '{name} is no longer a reviewer, so they were also removed as an arbiter. This takes effect when you save.',
       reviewerIdsValueWithCountTpl: '{count} selected',
       reviewerIdsValueEmpty: 'No reviewers selected',
       arbiterIdsValueWithCountTpl: '{count} arbiter(s)',
       arbiterIdsValueEmpty: 'No arbiter designated',
       reviewSettingsErrorReviewerIdsEmpty: 'Select at least one reviewer.',
       reviewSettingsErrorNoAssignableReviewer: 'Keep at least one reviewer who is not designated as an arbiter.',
-      reviewReadonlyRoleOnly: 'Read-only role. Only project leader can edit review settings.',
+      reviewReadonlyRoleOnly: 'Only the project leader can edit',
       reviewReadonlyStatusOnly: 'Task is no longer in draft. Review settings can no longer be edited.',
       reviewSaveSuccess: 'Review settings updated',
       metricRoundLabel: 'Current round',
@@ -2797,6 +2993,9 @@
       labelSamplingValueControl: 'Per-round sample count',
       labelMinAnnotatorsControl: 'Minimum annotators',
       totalSamplesLabel: 'Total',
+      splitSummaryTotalTpl: 'Total {count} items',
+      splitSummaryUsedTpl: 'Trial used {count} items',
+      splitSummaryOfficialTpl: 'Available for official {count} items',
       labelIsolationControl: 'Data isolation status',
       labelIsolationAuditControl: 'Isolation changed at',
       samplingValueLabel: 'Per-round sample count',
@@ -2812,10 +3011,15 @@
       executionSplitTitle: 'Sample pool split',
       isolationToggleTitle: 'Enable data isolation (dry / official)',
       isolationToggleDesc: 'Isolation prevents dry-run results from contaminating official data.',
-      isolationRiskMsg: 'Isolation is off. Risk confirmation is required before publishing and will be audited.',
+      isolationRiskMsg: 'Once it is off, trial and official data and results may be mixed, and this cannot be undone.',
       publishDryRun: 'Add trial round',
       publishOfficialRun: 'Start official run',
       publishComplete: 'Mark complete',
+      publishConfirmDryTitleTpl: 'Publish trial round R{n}?',
+      publishConfirmOfficialTitle: 'Start official annotation?',
+      publishConfirmNoArbiterBody: 'No arbiter is set for this task. The project leader will rule on each dispute in the Annotation Progress tab.',
+      publishConfirmCancelBtn: 'Cancel',
+      publishConfirmPublishBtn: 'Publish',
       noPublishAction: 'No publish action is available in this status.',
       noPublishActionDone: 'Task completed; no pending action',
       readonlySuffix: ' (Read-only)',
@@ -2852,7 +3056,7 @@
       nextStepStatusMet: 'Met',
       nextStepStatusUnmet: 'Not met',
       nextStepStatusInfo: 'Reminder',
-      reviewerHint: 'Only project leader can perform this action',
+      reviewerHint: 'Only the project leader can do this',
       officialRunDisabled: 'Start official run (Read-only)',
       dryRunNextRoundReason: 'Finish this round\'s annotation, required review and required arbitration before adding the next round',
       retryIaaComputation: 'Retry computation',
@@ -2887,7 +3091,7 @@
       statusLabel: {
         draft: 'Draft',
         dry_run_in_progress: 'Dry run in progress',
-        waiting_iaa_confirmation: 'Waiting IAA confirmation',
+        waiting_iaa_confirmation: 'Waiting for IAA confirmation',
         official_run_in_progress: 'Official run in progress',
         completed: 'Completed'
       },
@@ -2924,15 +3128,19 @@
       guidelineEmpty: 'Not uploaded',
       guidelineFilesNone: 'No attachments',
       guidelineContentEmpty: 'No guideline text',
+      guidelineStatusText: 'Text added',
+      guidelineStatusFiles: 'Files attached',
+      guidelineStatusBoth: 'Text and files',
+      guidelineStatusNone: 'No guideline yet',
       samplingValueCountTpl: '{value} items',
       roundHistoryTitle: 'Trial round history',
-      roundHistoryHint: 'Each round uses a fresh sample slice. A passed round unlocks official work.',
+      roundHistoryHint: 'Each round uses a fresh sample slice. An IAA below target does not block progress: you can start official work or run another trial round.',
       roundDecisionTitlePassedTpl: 'R{round} passed and official work can start',
       roundDecisionTitleFailedTpl: 'R{round} did not pass. Start official work or add another round',
-      roundDecisionTitleRoundActiveTpl: 'R{round} is in progress. It moves to IAA confirmation once everyone finishes',
+      roundDecisionTitleRoundActiveTpl: 'R{round} is in progress. It moves to Waiting for IAA confirmation once everyone submits',
       roundDecisionDescPassedTpl: 'The system will build the official pool from the remaining {count} unused items to avoid mixing with previous rounds.',
       roundDecisionDescFailedTpl: 'Only {used} items have been consumed by trials so far. The IAA result is advisory only -- you can start official work directly, or add the next trial round to draw a new sample.',
-      roundDecisionDescRoundActiveTpl: 'This round has not been fully submitted yet, so adding the next round is unavailable. Once everyone finishes and IAA completes, the task moves to confirmation and you can decide the next step.',
+      roundDecisionDescRoundActiveTpl: 'This round has not been fully submitted yet, so adding the next round is unavailable. Once everyone submits, the task moves to Waiting for IAA confirmation and you can decide the next step.',
       roundDecisionTitleInProgressTpl: 'R{round} outcome not yet determined',
       roundDecisionDescInProgressTpl: 'There is not enough marked data yet to compute agreement. The outcome will be clear once annotators finish.',
       iaaComputationPendingTitle: 'IAA computation in progress',
@@ -2953,14 +3161,20 @@
       roundStatusPassed: 'Passed',
       roundStatusFailed: 'Failed',
       roundStatusInProgress: 'In progress',
+      roundStatusComputing: 'Computing',
+      roundStatusComputeFailed: 'Computation failed',
+      roundStatusUndetermined: 'Undetermined',
       roleLabel: { project_leader: 'Project Leader', reviewer: 'Reviewer' },
       userName: { project_leader: 'Iris Tsai', reviewer: 'Avery Lin' },
-      riskModalTitle: 'Confirm disabling data isolation',
-      riskModalBody: 'Disabling isolation may mix dry-run and official data, and the risk is irreversible. Confirm and continue publishing?',
+      riskModalTitle: 'Turn off data isolation?',
+      riskModalBody: 'Once it is off, trial and official data and results may be mixed, and this cannot be undone. The operator, the time and the setting are written to the audit log.',
       riskCancelBtn: 'Cancel',
-      riskConfirmBtn: 'Confirm and publish',
+      riskConfirmBtn: 'Turn off isolation',
       samplingErrorCount: 'Count must be >= 1 and less than total dataset size.',
       samplingErrorAgreement: 'Target IAA must be between 0 and 1.',
+      samplingErrorAgreementTpl: '{type}: target IAA must be between 0 and 1.',
+      samplingResetTag: 'Reset to default',
+      samplingSmallSampleNote: 'With so few samples, the IAA is only a descriptive estimate and supports no statistical inference.',
       samplingErrorAnnotators: 'Minimum annotators must be >= 2.',
       memberListTitle: 'Current members',
       memberListSubtitle: 'Task role is fixed at join time. Existing members cannot switch role mid-task; remove and re-add to change role.',
@@ -2990,13 +3204,21 @@
       memberStatusInvited: 'invited',
       taskRoleReviewer: 'Reviewer',
       taskRoleAnnotator: 'Annotator',
+      taskRoleProjectLeader: 'Project leader',
       actionRemove: 'Remove',
       actionDisable: 'Disable',
       actionEnable: 'Enable',
       actionAdd: 'Add to task',
       actionSendInvite: 'Send invite',
-      memberSearchIdle: 'Enter an account, name, or email to start searching',
-      memberSearchEmpty: 'No matching platform members are available to add',
+      memberSearchEmpty: 'No matching members. You can invite by email instead.',
+      memberSearchMinChars: 'Enter at least 2 characters',
+      memberSearchFailed: 'Search failed. Please retry.',
+      memberSearchRetry: 'Retry',
+      memberSearchTableAria: 'Platform member search results',
+      memberInviteFailed: 'The invitation was not sent. Please try again later.',
+      memberInviteNoMail: 'This platform has no mail service set up, so invitations cannot be sent. Search to add members who already have an account.',
+      memberPageSizeLabelText: 'Rows per page',
+      lastProjectLeaderNote: 'The last project leader cannot be disabled or removed',
       memberPaginationTpl: 'Total {total} · Page {page} / {totalPages}',
       memberPageSizeLabel: ' / page',
       memberPrevPageAria: 'Previous page',
@@ -3014,8 +3236,7 @@
       thAssignDone: 'Completed',
       arbiterTagLabel: 'Arbiter',
       disputePoolTpl: 'Dispute pool · {count} awaiting arbitration',
-      exceptionPoolTpl: 'Exception pool · {count} awaiting resolution',
-      publishArbiterWarningText: 'No arbiter designated: the project leader will rule on each disputed item in the Annotation Progress tab.',
+      exceptionPoolTpl: 'Final exception pool · {count} awaiting resolution',
       progressSummaryTitle: 'Progress summary',
       progressStageDry: 'Dry Run',
       progressStageOfficial: 'Official Run',
@@ -3059,13 +3280,15 @@
       completeBlockerReviewTpl: '{count} review unit(s) are not yet finalized',
       completeBlockerReviewNoData: 'No review data yet; every review unit must be finalized before completion',
       completeBlockerDisputedTpl: '{count} review unit(s) are still disputed',
+      completeBlockerDisputedNoData: 'No review data yet; every dispute must be arbitrated before the task can be completed',
       completeBlockerQualityPending: 'Quality metrics are still being computed; wait for them before completing',
       completeBlockerQualityFailed: 'Quality metrics computation failed; cannot complete yet',
       trialBlockerSubmission: 'Not all annotations for this round have been submitted',
       trialBlockerReviewNoData: 'No review data yet; every review unit must be finalized before this round can complete',
       trialBlockerDisputedTpl: '{count} review unit(s) are still disputed and need arbitration',
+      trialBlockerDisputedNoData: 'No review data yet; every dispute must be arbitrated before this round can finish',
       unassignedAnnotationTitle: 'Unassigned annotation assignments',
-      unassignedAnnotationSubtitle: 'Unassigned trial work blocks Waiting IAA confirmation; unassigned official work affects completion rate. Reassign it to an active annotator, or exclude it with an audit reason.',
+      unassignedAnnotationSubtitle: 'Unassigned trial work blocks Waiting for IAA confirmation; unassigned official work affects completion rate. Reassign it to an active annotator, or exclude it with an audit reason.',
       thUnassignedStage: 'Stage / round',
       thUnassignedSamples: 'Samples',
       thUnassignedSource: 'Source member',
@@ -3111,7 +3334,7 @@
       phaseStatusFailed: 'Failed',
       phaseStatusPending: 'Not Started',
       progressEmptyTitle: 'No member progress data yet',
-      progressBackToOverviewBtn: 'Back to task overview',
+      progressBackToOverviewBtn: 'Back to overview',
       workLogFilterTitle: 'Work log filters',
       workLogDateRangeLabel: 'Date range',
       workLogStageLabel: 'Run stage',
@@ -3148,7 +3371,7 @@
       workLogAnomalyFast: '{date} · {member} speed is too fast ({speed})',
       workLogAnomalySlow: '{date} · {member} speed is too slow ({speed})',
       workLogEmptyTitle: 'No work logs yet',
-      workLogBackToOverviewBtn: 'Back to task overview',
+      workLogBackToOverviewBtn: 'Back to overview',
       workLogHoursUnit: 'hours',
       workLogDurationTpl: '{hours}h {minutes}m',
       workLogOnlineDurationTpl: '{hours}h {minutes}m',
@@ -3159,16 +3382,30 @@
       progressSpeedUnit: 'items/hour',
       progressEtaNone: '-',
       progressStageMetaTpl: '{completed}/{total} ({rate}%)',
-      reviewerTabBlocked: 'Reviewer cannot access member management. Redirected to overview.',
+      reviewerTabBlocked: 'Reviewers cannot access member management. Redirected to overview.',
       toastMemberUpdated: 'Member setting updated',
       toastClose: 'Dismiss notification',
       toastMemberInvited: 'Invitation sent. The member will join after accepting it',
       memberActionModalTitle: 'Confirm member action',
-      memberActionModalBodyRemove: 'Remove {name} ({role}) from this task? Completed submissions and history remain. Unfinished annotation work becomes unassigned and must be reassigned or excluded by the project leader.',
-      memberActionModalBodyDisable: 'Disable {name} ({role})? Disabled members cannot submit annotations.',
-      memberActionModalBodyEnable: 'Enable {name} ({role})?',
       memberActionCancelBtn: 'Cancel',
       memberActionConfirmBtn: 'Confirm',
+      memberActionDisableTitleTpl: 'Disable {name} ({role})?',
+      memberActionRemoveTitleTpl: 'Remove {name} ({role})?',
+      memberActionDisableAnnotatorKept: 'Submitted annotations are kept and still count toward statistics. ',
+      memberActionDisableAnnotatorPendingTpl: '{n} unsubmitted assignments become unassigned, and their drafts are voided. ',
+      memberActionDisableAnnotatorAfter: 'Re-enabling does not take them back. ',
+      memberActionDisableAnnotatorShortTpl: 'After this, fewer than {min} annotators are active, and publishing will be blocked.',
+      memberActionDisableReviewerKept: 'Completed reviews are kept. ',
+      memberActionDisableReviewerPendingTpl: '{n} pending reviews go back and are reassigned by the system. ',
+      memberActionDisableReviewerAfter: 'While disabled they are taken off the review settings lists, and restored on re-enabling. ',
+      memberActionDisableReviewerNoneLeft: 'After this, no one can receive new review work, and publishing will be blocked.',
+      memberActionRemoveAnnotatorKept: 'Submitted annotations are kept and still count toward statistics. ',
+      memberActionRemoveAnnotatorPendingTpl: '{n} unsubmitted assignments become unassigned, and their drafts are voided. ',
+      memberActionRemoveAnnotatorAfter: 'Their other task roles are not affected.',
+      memberActionRemoveReviewerKept: 'Completed reviews are kept. ',
+      memberActionRemoveReviewerPendingTpl: '{n} pending reviews go back, are reassigned by the system, and they are taken off the review settings lists. ',
+      memberActionRemoveReviewerAfter: 'Their other task roles are not affected.',
+      memberActionRemoveReviewerNoneLeft: ' After this, no one can receive new review work, and publishing will be blocked.',
       arFilterTitle: 'Filters',
       arStageFilterLabel: 'Annotation stage',
       arStageAll: 'All',
@@ -3284,7 +3521,7 @@
     guidelineTextEn: 'After reading the sentence, enter the matching score based on the emoji scale on the right.',
     guidelineText: '請將看完句子後的感覺依據右方的表情符號填入對應的數值',
     guidelineFiles: [
-      { name: 'VA_emj.png', type: 'png' }
+      { name: 'VA_emj.png', type: 'png', url: '../../assets/images/task-management/VA_emj.png' }
     ],
     forceGuideline: false,
     status: 'draft',
@@ -3360,7 +3597,12 @@
      `id`, never off `email` or a role-prefixed slug: encoding taskRole into
      the id would go stale the moment a member's role changes, since
      TaskMembership stores user_id and task_role as independent fields. */
+  /* §成員管理 第 13、31 條（#766 D9，維護者 2026-12-16 核准畫面 6）：清單至少含建立任務時
+     帶進來的那位專案負責人，固定在第一列。Iris 同時是審核員——一人兩個角色各自一列
+     （第 8 條，#766 D3）。 */
+  var DEFAULT_PROJECT_LEADER_MEMBER = { id: 'user_iris', name: 'Iris Tsai', email: 'iris@labelsuite.io', taskRole: 'project_leader', status: 'active', joinedAt: '2026-04-20 10:12', lastActive: '2026-04-21 09:42' };
   var TASK_MEMBERS = [
+    DEFAULT_PROJECT_LEADER_MEMBER,
     { id: 'user_iris', name: 'Iris Tsai', email: 'iris@labelsuite.io', taskRole: 'reviewer', status: 'active', joinedAt: '2026-04-20 10:13', lastActive: '2026-04-21 09:42' },
     { id: 'user_kevin', name: 'Kevin Liu', email: 'kevin.liu@labelsuite.io', taskRole: 'reviewer', status: 'active', joinedAt: '2026-04-20 10:14', lastActive: '2026-04-21 09:31' },
     { id: 'user_rachel', name: 'Rachel Wu', email: 'rachel.wu@labelsuite.io', taskRole: 'reviewer', status: 'active', joinedAt: '2026-04-20 10:14', lastActive: '2026-04-21 08:47' },
@@ -3616,6 +3858,7 @@
     settingsSection: 'basic',
     activeRunControlTab: 'execution',
     progressStage: 'r2',
+    progressStageChosen: false,
     progressSort: 'completed_desc',
     workLogDateFrom: '',
     workLogDateTo: '',
@@ -4764,17 +5007,24 @@ function interpolate(template, payload) {
      parseRole() right after resetTaskData(), same early-and-analogous
      placement as TASK_NOT_FOUND above. */
   var TASK_FORBIDDEN = false;
+  var TASK_NOT_SPECIFIED = false;
 
   function resetTaskData(taskId) {
     TASK_DATA = cloneData(DEFAULT_TASK_DATA);
     var requestedId = (taskId && taskId.trim()) ? taskId.trim() : '';
     var resolvedId = requestedId || 'T001';
+    /* §載入中、空的與載入失敗（#763 第 21 條，維護者 2026-12-16 核准畫面 3）：網址沒帶
+       任務編號，和找不到任務同一個畫面，說明改寫「網址沒有指定任務」。
+       例外是被規格書的 PrototypeFrame 用 iframe 嵌入時：元件只給 `page`、沒有
+       `task_id`，照舊落到第一個示範任務，線框才看得到這一頁。同一種「嵌入時另外
+       判斷」的先例在 shared/sidebar.js 的 redirectIfLoggedIn()。 */
+    TASK_NOT_SPECIFIED = !requestedId && window.top === window.self;
     var listTasks = (window.LabelSuiteTaskListData && window.LabelSuiteTaskListData.tasks) || [];
     var profiles = (window.LabelSuiteTaskDetailData && window.LabelSuiteTaskDetailData.profiles) || {};
     var listEntry = listTasks.filter(function(item) { return item.id === resolvedId; })[0];
     var profile = profiles[resolvedId];
-    TASK_NOT_FOUND = false;
-    if (!listEntry || !profile) {
+    TASK_NOT_FOUND = TASK_NOT_SPECIFIED;
+    if (!TASK_NOT_SPECIFIED && (!listEntry || !profile)) {
       if (requestedId) {
         TASK_NOT_FOUND = true;
       } else {
@@ -4873,6 +5123,8 @@ function interpolate(template, payload) {
   /* FR-028: not-found / forbidden keep the header with a fixed title; the task
      name, task-id crumb and stage status are never rendered. */
   function renderTaskHeaderFallback(titleKey) {
+    var header = document.getElementById('taskHeader');
+    if (header) header.classList.remove('is-loading');
     setText('bcRoot', t('bcRoot'));
     setText('bcCurrent', '');
     var sep = document.querySelector('#taskHeader .breadcrumb-sep');
@@ -4901,8 +5153,41 @@ function interpolate(template, payload) {
     if (!notFound) return;
     notFound.classList.remove('hidden');
     setText('taskNotFoundTitle', t('notFoundTitle'));
-    setText('taskNotFoundMessage', interpolate(t('notFoundMessageTpl'), { taskId: TASK_DATA.taskId }));
+    setText('taskNotFoundMessage', TASK_NOT_SPECIFIED
+      ? t('notFoundNoTaskMessage')
+      : interpolate(t('notFoundMessageTpl'), { taskId: TASK_DATA.taskId }));
     setText('taskNotFoundBackLink', t('notFoundBackBtn'));
+  }
+
+  /* §載入中、空的與載入失敗 第 2 條（#763 第 19 條，維護者 2026-12-16 核准畫面 1）：
+     整頁的任務資料載入失敗。標頭標題寫「任務詳情」、不顯示分頁；「重試」重新
+     載入整頁。原型以 `?view=error` 重現。 */
+  function renderTaskPageLoadErrorState() {
+    var tabsBar = document.querySelector('.admin-tabs');
+    if (tabsBar) tabsBar.classList.add('hidden');
+    var skeleton = document.getElementById('loadingSkeleton');
+    if (skeleton) skeleton.classList.add('hidden');
+    var mount = document.getElementById('tabPanelMount');
+    if (mount) mount.classList.add('hidden');
+    state.lang = window.LabelSuiteSharedSidebar
+      ? window.LabelSuiteSharedSidebar.getStoredLang()
+      : 'zh';
+    renderTaskHeaderFallback('pageLoadErrorHeaderTitle');
+    var panel = document.getElementById('taskPageLoadError');
+    if (!panel) return;
+    panel.classList.remove('hidden');
+    setText('taskPageLoadErrorTitle', t('pageLoadErrorTitle'));
+    setText('taskPageLoadErrorDesc', t('pageLoadErrorDesc'));
+    setText('taskPageLoadErrorRetry', t('pageLoadErrorRetry'));
+    var retry = document.getElementById('taskPageLoadErrorRetry');
+    /* `view=error` 只是原型叫出這個畫面的開關；重試時拿掉它、保留其餘參數再載入，
+       否則重試永遠回到同一個錯誤畫面。 */
+    if (retry) retry.addEventListener('click', function() {
+      var params = new URLSearchParams(window.location.search);
+      params.delete('view');
+      var query = params.toString();
+      window.location.replace(window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+    });
   }
 
   /* issue singyichen/label-suite#1075 (G2f, AC-7.1): mirrors renderTaskNotFoundState() above for
@@ -4976,13 +5261,27 @@ function interpolate(template, payload) {
     { slug: 'review', labelKey: 'reviewSettingsTitle', stateKey: 'review', cancel: cancelReviewEdit }
   ];
 
+  /* The three list pages' page-size <select> options (20 / 50 / 100). */
+  var PAGE_SIZE_OPTIONS = [20, 50, 100];
+
+  /* §網址與畫面狀態同步 第 6 條（#763 第 18 條）：`2026-13-45` 這種格式對、日期不存在
+     的值也是無效值，要退回預設，不是照單全收再畫出一份空清單。 */
+  function isRealDate(raw) {
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(raw)) return false;
+    var parts = raw.split('-').map(Number);
+    var date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    return date.getUTCFullYear() === parts[0] && date.getUTCMonth() === parts[1] - 1 && date.getUTCDate() === parts[2];
+  }
+
   var URL_VIEW_STATE = [
     { param: 'tab', field: 'activeTab', type: 'enum', restore: false,
       values: null, def: constantDefault('overview') },
     { param: 'section', field: 'settingsSection', type: 'enum', onlyTab: 'settings',
       values: function() { return SETTINGS_SECTIONS.map(function(section) { return section.slug; }); },
       def: constantDefault('basic') },
-    { param: 'ap_stage', field: 'progressStage', type: 'enum',
+    /* Q62（#763 第 26 條）：使用者選過階段才寫進網址（就算選的正是預設那一個），
+       工作頁籤的小標才讀得到；沒選過不寫，小標是「詳情」。 */
+    { param: 'ap_stage', field: 'progressStage', type: 'enum', chosenField: 'progressStageChosen',
       values: getProgressStageValues, def: getDefaultProgressStage },
     { param: 'ap_sort', field: 'progressSort', type: 'enum',
       values: function() { return Object.keys(PROGRESS_SORT_COMPARATORS); },
@@ -5003,21 +5302,27 @@ function interpolate(template, payload) {
       values: function() { return ['all'].concat(AR_REVIEW_STATUS_ORDER); },
       def: constantDefault('all') },
     { param: 'ar_page', field: 'arPage', type: 'page', values: null, def: constantDefault(1) },
+    /* §網址與畫面狀態同步 第 1 條（Q61，#763 第 27 條）：每頁筆數也寫進網址，
+       和任務列表的 `limit` 一致；一頁有三份清單，所以各帶自己分頁的字首。 */
+    { param: 'ar_limit', field: 'arPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
     { param: 'mm_page', field: 'memberPage', type: 'page', values: null, def: constantDefault(1) },
+    { param: 'mm_limit', field: 'memberPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
     { param: 'wl_from', field: 'workLogDateFrom', type: 'date', values: null, def: constantDefault('') },
     { param: 'wl_to', field: 'workLogDateTo', type: 'date', values: null, def: constantDefault('') },
     { param: 'wl_stage', field: 'workLogStage', type: 'enum',
       values: function() { return collectViewStateValues(WORK_LOG_ENTRIES, 'stage'); },
       def: constantDefault('all') },
     { param: 'wl_member', field: 'workLogMember', type: 'enum',
-      values: function() { return collectViewStateValues(TASK_MEMBERS, 'email'); },
+      values: function() { return collectViewStateValues(TASK_MEMBERS, 'id'); },
       def: constantDefault('all') },
-    { param: 'wl_page', field: 'wlPage', type: 'page', values: null, def: constantDefault(1) }
+    { param: 'wl_page', field: 'wlPage', type: 'page', values: null, def: constantDefault(1) },
+    { param: 'wl_limit', field: 'wlPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) }
   ];
 
   function parseViewStateParam(entry, raw) {
     if (entry.type === 'page') return /^[1-9][0-9]*$/.test(raw) ? parseInt(raw, 10) : null;
-    if (entry.type === 'date') return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(raw) ? raw : null;
+    if (entry.type === 'date') return isRealDate(raw) ? raw : null;
+    if (entry.type === 'limit') return /^[1-9][0-9]*$/.test(raw) && entry.values().indexOf(parseInt(raw, 10)) >= 0 ? parseInt(raw, 10) : null;
     return entry.values().indexOf(raw) >= 0 ? raw : null;
   }
 
@@ -5054,8 +5359,16 @@ function interpolate(template, payload) {
       var raw = params.get(entry.param);
       if (raw === null) return;
       var parsed = parseViewStateParam(entry, raw);
-      if (parsed !== null) state[entry.field] = parsed;
+      if (parsed !== null) {
+        state[entry.field] = parsed;
+        if (entry.chosenField) state[entry.chosenField] = true;
+      }
     });
+    /* 第 6 條：日期區間顛倒也是無效組合，兩端一起退回預設。 */
+    if (state.workLogDateFrom && state.workLogDateTo && state.workLogDateFrom > state.workLogDateTo) {
+      state.workLogDateFrom = '';
+      state.workLogDateTo = '';
+    }
   }
 
   /* The only history writer on this page. FR-019 (2): replaceState, never
@@ -5064,17 +5377,28 @@ function interpolate(template, payload) {
      amended in place rather than rebuilt, so task_id / task_role / role /
      run_type / status survive untouched; a default-valued row is deleted so
      an untouched page keeps its short, shareable URL. */
-  function syncUrlToViewState() {
+  function syncUrlToViewState(pushHistory) {
     var params = new URLSearchParams(window.location.search);
     URL_VIEW_STATE.forEach(function(entry) {
-      if (state[entry.field] === entry.def() || (entry.onlyTab && state.activeTab !== entry.onlyTab)) {
+      var chosen = entry.chosenField && state[entry.chosenField];
+      if ((state[entry.field] === entry.def() && !chosen) || (entry.onlyTab && state.activeTab !== entry.onlyTab)) {
         params.delete(entry.param);
       } else {
         params.set(entry.param, String(state[entry.field]));
       }
     });
     var query = params.toString();
-    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+    var nextUrl = window.location.pathname + (query ? '?' + query : '') + window.location.hash;
+    /* Q60（#763 第 24 條）：切換六個分頁留下瀏覽歷史；篩選、排序、頁碼仍是
+       replaceState，不留。 */
+    var currentUrl = window.location.pathname + window.location.search + window.location.hash;
+    if (pushHistory && nextUrl !== currentUrl) {
+      /* Push a copy of the current entry, then rewrite it: the shared sidebar
+         only wraps replaceState(), so the work tab follows the new URL the
+         same way it follows every other in-page change. */
+      window.history.pushState(window.history.state, '', currentUrl);
+    }
+    window.history.replaceState(window.history.state, '', nextUrl);
   }
 
   function parseRole() {
@@ -5083,6 +5407,10 @@ function interpolate(template, payload) {
     var tab = params.get('tab') || 'overview';
     var urlStatus = params.get('status');
     var taskId = params.get('task_id');
+    /* 原型專用：`view=error` 整頁載入失敗、`view=skeleton` 停在載入中的骨架，
+       比照任務列表的 `view`。 */
+    var protoView = params.get('view');
+    state.protoView = protoView === 'error' || protoView === 'skeleton' ? protoView : null;
     /* issue singyichen/label-suite#1266 fail closed: a missing or unknown role is the lowest
        task role, never project_leader. */
     if (role !== 'project_leader' && role !== 'reviewer' && role !== 'annotator') {
@@ -5260,6 +5588,10 @@ function interpolate(template, payload) {
     var members = readPersistedTaskRecord(taskId).members;
     if (!members || !Array.isArray(members.roster)) return;
     TASK_MEMBERS = cloneData(members.roster);
+    /* A roster saved before the project leader row existed still gets one (D9). */
+    if (!TASK_MEMBERS.some(function(member) { return member.taskRole === 'project_leader'; })) {
+      TASK_MEMBERS.unshift(cloneData(DEFAULT_PROJECT_LEADER_MEMBER));
+    }
     if (Array.isArray(members.unassignedAssignments)) UNASSIGNED_ANNOTATION_ASSIGNMENTS = cloneData(members.unassignedAssignments);
     if (Array.isArray(members.excludedAssignments)) EXCLUDED_ANNOTATION_ASSIGNMENTS = cloneData(members.excludedAssignments);
     if (members.annotationProgress && Array.isArray(members.annotationProgress.rounds)) {
@@ -5294,7 +5626,7 @@ function interpolate(template, payload) {
     'isolationEnabled', 'isolationLastActor', 'isolationLastUpdated', 'reviewerIds', 'arbiterIds',
     'annotatorGuidelineTextZh', 'annotatorGuidelineTextEn', 'annotatorGuidelineText',
     'annotatorGuidelineFiles', 'guidelineText', 'guidelineFiles', 'forceGuideline',
-    'guidelineUploaded', 'updatedAt'
+    'guidelineUploaded', 'updatedAt', 'samplingResetFields', 'configFileName'
   ];
 
   /* label-suite/label-suite#698 (Hard Rule 6 hygiene): the reviewer guideline
@@ -5550,6 +5882,12 @@ function interpolate(template, payload) {
     setText('thSearchEmail', t('thSearchEmail'));
     setText('thSearchTaskCount', t('thSearchTaskCount'));
     setText('thSearchActions', t('thSearchActions'));
+    /* #766 D13：分頁列的「每頁顯示」與讀屏文字跟著語言換。 */
+    setText('memberPageSizeLabelText', t('memberPageSizeLabelText'));
+    [['memberSearchTable', 'memberSearchTableAria'], ['memberListTable', 'memberListTitle'], ['reviewAssignmentTable', 'reviewAssignmentTitle']].forEach(function(pair) {
+      var tableEl = document.getElementById(pair[0]);
+      if (tableEl) tableEl.setAttribute('aria-label', t(pair[1]));
+    });
     var memberSearchInput = document.getElementById('memberSearchInput');
     if (memberSearchInput) memberSearchInput.placeholder = t('memberSearchPlaceholder');
     var memberInviteEmailInput = document.getElementById('memberInviteEmailInput');
@@ -5674,7 +6012,6 @@ function interpolate(template, payload) {
     setText('workLogEmptyTitle', t('workLogEmptyTitle'));
     setText('workLogBackToOverviewBtn', t('workLogBackToOverviewBtn'));
     setText('memberActionModalTitle', t('memberActionModalTitle'));
-    setText('memberActionModalBody', t('memberActionModalBodyEnable'));
     setText('memberActionCancelBtn', t('memberActionCancelBtn'));
     setText('memberActionConfirmBtn', t('memberActionConfirmBtn'));
     var annotatorGuidelineTextInput = document.getElementById('editAnnotatorGuidelineTextInput');
@@ -5776,7 +6113,7 @@ function interpolate(template, payload) {
      not applicable, supported outputs without enough data are not
      computable, and numeric alpha values are formatted for display. */
   function formatIaaValue(agreement) {
-    if (agreement === undefined) return '-';
+    if (agreement === undefined) return '—';
     return agreement === null ? t('iaaNotComputableShort') : Number(agreement).toFixed(2);
   }
 
@@ -5870,7 +6207,8 @@ function interpolate(template, payload) {
       sampleCount: syntheticSampleCount,
       agreement: iaa.computable ? iaa.alpha : null,
       annotators: iaa.computable ? iaa.raters : 0,
-      std: Number(TASK_DATA.currentStd) || 0,
+      /* Q58：沒有實測值就是 null，不得補成 0（畫面會讀成完全一致）。 */
+      std: TASK_DATA.currentStd === null || TASK_DATA.currentStd === undefined ? null : Number(TASK_DATA.currentStd),
       result: result,
       usedSamples: syntheticSampleCount,
       date: TASK_DATA.updatedAt ? String(TASK_DATA.updatedAt).slice(0, 10) : ''
@@ -5974,6 +6312,49 @@ function interpolate(template, payload) {
       });
     }
     return scenario;
+  }
+
+  /* 概覽第 25、33、34 條（Q58，#1093 依 #763 題 4）：結果欄只有正在跑的那一回合
+     寫「進行中」；已結束但沒有通過或未通過的回合，依計算狀態寫「計算中」
+     「計算失敗」或「無法判定」，不再一律寫成「進行中」。 */
+  var ROUND_VERDICT_KEYS = {
+    passed: 'roundStatusPassed',
+    failed: 'roundStatusFailed',
+    running: 'roundStatusInProgress',
+    computing: 'roundStatusComputing',
+    compute_failed: 'roundStatusComputeFailed',
+    undetermined: 'roundStatusUndetermined'
+  };
+
+  function isRunningRound(round) {
+    if (TASK_DATA.status !== 'dry_run_in_progress' || roundCycleOf(round) !== getCurrentTrialCycle()) return false;
+    var current = getCurrentTrialRound();
+    return Boolean(current) && Number(current.round) === Number(round.round);
+  }
+
+  function getRoundVerdict(round) {
+    if (isRunningRound(round)) return 'running';
+    var computation = getRoundComputationStatus(round);
+    if (computation === 'pending') return 'computing';
+    if (computation === 'failed') return 'compute_failed';
+    if (round.result === 'passed' || round.result === 'failed') return round.result;
+    return 'undetermined';
+  }
+
+  /* 概覽第 34 條：還沒有值顯示「—」，算完但算不出數值才寫「無法計算」；
+     進行中、計算中、計算失敗的回合都還沒有值（第 8 條：不顯示數值）。 */
+  function formatRoundIaa(round, verdict) {
+    if (verdict === 'running' || verdict === 'computing' || verdict === 'compute_failed') return '—';
+    return formatIaaValue(round.agreement);
+  }
+
+  /* 概覽第 32 條：Std 是那一回合的實測值；沒有值不得顯示 0.00。 */
+  function formatRoundStd(round, verdict) {
+    if (verdict === 'running' || verdict === 'computing' || verdict === 'compute_failed') return '—';
+    if (round.std === null || round.std === undefined || round.std === '') {
+      return round.agreement === null ? t('iaaNotComputableShort') : '—';
+    }
+    return Number(round.std).toFixed(2);
   }
 
   function getRoundColor(roundNumber) {
@@ -6091,17 +6472,18 @@ function interpolate(template, payload) {
       var row = document.createElement('tr');
       row.className = 'round-timeline-item';
       row.setAttribute('data-testid', 'trial-round-row');
-      var statusKey = round.result === 'passed' ? 'Passed' : round.result === 'failed' ? 'Failed' : 'InProgress';
+      var verdict = getRoundVerdict(round);
       var result = document.createElement('span');
-      result.className = 'round-status-badge ' + (round.result === 'passed' ? 'passed' : round.result === 'failed' ? 'failed' : 'in-progress');
+      result.className = 'round-status-badge ' + (verdict === 'passed' ? 'passed' : verdict === 'failed' ? 'failed' : 'in-progress');
       result.setAttribute('data-testid', 'trial-round-result');
-      result.textContent = t('roundStatus' + statusKey);
+      result.setAttribute('data-round-verdict', verdict);
+      result.textContent = t(ROUND_VERDICT_KEYS[verdict]);
       [
         'R' + round.round,
         String(round.sampleCount),
         String(round.annotators),
-        formatIaaValue(round.agreement),
-        Number(round.std || 0).toFixed(2),
+        formatRoundIaa(round, verdict),
+        formatRoundStd(round, verdict),
         result
       ].forEach(function(value) {
         var td = document.createElement('td');
@@ -6109,10 +6491,11 @@ function interpolate(template, payload) {
         else td.appendChild(value);
         row.appendChild(td);
       });
-      /* Built apart from the loop so it can carry the nowrap class (Q7). */
+      /* Built apart from the loop so it can carry the nowrap class (Q7).
+         概覽第 25 條：進行中的回合完成時間留空。 */
       var tdRoundDate = document.createElement('td');
       tdRoundDate.className = 'round-date-cell';
-      tdRoundDate.textContent = round.date || '-';
+      tdRoundDate.textContent = verdict === 'running' ? '' : (round.date || '');
       row.appendChild(tdRoundDate);
       tbody.appendChild(row);
     });
@@ -6165,6 +6548,12 @@ function interpolate(template, payload) {
      and not only at the button. */
   function backToDraft(reason) {
     if (TASK_DATA.status !== 'waiting_iaa_confirmation') return;
+    /* 概覽第 26 條（#763 第 15 條）：沒有種子回合的示範任務，回合是 getTrialRounds()
+       的合成列；不先落地，退回草稿後 getTrialRounds() 回空陣列，已關閉的回合列
+       就從表上消失。和 publishDryRun() 落地合成回合是同一個做法。 */
+    if (!Array.isArray(TASK_DATA.trialRounds) || !TASK_DATA.trialRounds.length) {
+      TASK_DATA.trialRounds = getTrialRounds();
+    }
     var cycle = getCurrentTrialCycle();
     TASK_DATA.closedCycles = (TASK_DATA.closedCycles || []).concat([{
       cycle: cycle,
@@ -6188,9 +6577,17 @@ function interpolate(template, payload) {
     renderTabs();
   }
 
+  /* #766 B4–B6：每個錯誤標在自己的欄位下（field），門檻錯誤寫出是哪個輸出類型
+     （outputType）。B5：清空抽樣筆數是 NaN，原本 `NaN < 1` 為 false 而存得進去。 */
   function validateSamplingData(data) {
-    if (data.samplingValue < 1 || data.samplingValue >= TASK_DATA.datasetTotal) {
-      return { valid: false, message: t('samplingErrorCount') };
+    var count = Number(data.samplingValue);
+    if (!Number.isInteger(count) || count < 1 || count >= TASK_DATA.datasetTotal) {
+      return { valid: false, field: 'samplingValue', message: t('samplingErrorCount') };
+    }
+
+    var minAnnotators = Number(data.minAnnotators);
+    if (!Number.isInteger(minAnnotators) || minAnnotators < 2) {
+      return { valid: false, field: 'minAnnotators', message: t('samplingErrorAnnotators') };
     }
 
     var overrides = data.targetAgreementOverrides || {};
@@ -6198,12 +6595,9 @@ function interpolate(template, payload) {
       if (!Object.prototype.hasOwnProperty.call(overrides, outputType)) continue;
       var overrideVal = Number(overrides[outputType]);
       if (!Number.isFinite(overrideVal) || overrideVal < 0 || overrideVal > 1) {
-        return { valid: false, message: t('samplingErrorAgreement') };
+        return { valid: false, field: 'target', outputType: outputType,
+          message: interpolate(t('samplingErrorAgreementTpl'), { type: getOutputTypeDisplayLabel(outputType) }) };
       }
-    }
-
-    if (data.minAnnotators < 2) {
-      return { valid: false, message: t('samplingErrorAnnotators') };
     }
 
     return { valid: true, message: '' };
@@ -6279,6 +6673,7 @@ function interpolate(template, payload) {
           metric: getIaaMetricLabel(out.type),
           target: Number(getEffectiveTargetAgreement(out.type)).toFixed(2),
         });
+        if (isSamplingFieldReset('target:' + out.type)) value.appendChild(makeSamplingResetTag());
       }
       row.appendChild(key);
       row.appendChild(value);
@@ -6293,7 +6688,24 @@ function interpolate(template, payload) {
     var currentRound = getCurrentTrialRound();
     var taskStageKey = getTaskStageKey();
 
-    setText('valueSamplingValueControl', interpolate(t('samplingValueCountTpl'), { value: TASK_DATA.samplingValue }));
+    /* §抽樣設定 第 4 條（#766 B2）：建立過回合的任務顯示那一回合實際抽出的筆數，
+       不用設定值即時換算。第 6、7 條（#766 B1）：小於 5 筆加一句忠告，只提醒不擋。 */
+    var allRounds = getAllTrialRounds();
+    var lastRound = allRounds.length ? allRounds[allRounds.length - 1] : null;
+    var shownSampleCount = lastRound ? Number(lastRound.sampleCount) : Number(TASK_DATA.samplingValue);
+    setText('valueSamplingValueControl', interpolate(t('samplingValueCountTpl'), { value: shownSampleCount }));
+    var samplingValueCell = document.getElementById('valueSamplingValueControl');
+    if (samplingValueCell && isSamplingFieldReset('samplingValue')) samplingValueCell.appendChild(makeSamplingResetTag());
+    var editResetTag = document.getElementById('samplingValueResetTag');
+    if (editResetTag) {
+      editResetTag.textContent = t('samplingResetTag');
+      editResetTag.classList.toggle('hidden', !isSamplingFieldReset('samplingValue'));
+    }
+    var smallSampleNote = document.getElementById('samplingSmallSampleNote');
+    if (smallSampleNote) {
+      smallSampleNote.textContent = t('samplingSmallSampleNote');
+      smallSampleNote.classList.toggle('hidden', !(Number.isFinite(shownSampleCount) && shownSampleCount < 5));
+    }
     renderSamplingIaaSummaryList();
     setText('valueMinAnnotatorsControl', String(TASK_DATA.minAnnotators));
     setText('valueIsolationControl', TASK_DATA.isolationEnabled ? t('isolationOn') : t('isolationOff'));
@@ -6309,9 +6721,22 @@ function interpolate(template, payload) {
     setText('trialUsedValue', usedTrialCount + ' / ' + TASK_DATA.datasetTotal);
     setText('targetAgreementValue', Number(getPrimaryTargetAgreement()).toFixed(2));
     /* issue singyichen/label-suite#491: formatIaaValue() renders "cannot compute" instead of
-       coercing null/undefined to 0 -- the exact bug this issue reports. */
-    setText('currentAgreementValue', currentRound ? formatIaaValue(currentRound.agreement) : formatIaaValue(TASK_DATA.currentAgreement));
+       coercing null/undefined to 0 -- the exact bug this issue reports.
+       #1093（#763 第 7、8 條，Q58）：草稿沒有回合時沒有值，顯示「—」；
+       正在跑、計算中或計算失敗的回合也還沒有值，和回合表同一份判斷。 */
+    setText('currentAgreementValue', currentRound ? formatRoundIaa(currentRound, getRoundVerdict(currentRound)) : '—');
     setText('officialPoolValue', String(reserveCount));
+    /* 概覽第 10、13 條（#763 第 1 條）：總筆數、已用試標、可進正式三段摘要；
+       草稿只顯示總筆數。 */
+    var splitSummary = document.getElementById('splitSummary');
+    if (splitSummary) {
+      var summaryParts = [interpolate(t('splitSummaryTotalTpl'), { count: TASK_DATA.datasetTotal })];
+      if (taskStageKey !== 'draft') {
+        summaryParts.push(interpolate(t('splitSummaryUsedTpl'), { count: usedTrialCount }));
+        summaryParts.push(interpolate(t('splitSummaryOfficialTpl'), { count: reserveCount }));
+      }
+      splitSummary.textContent = summaryParts.join(' · ');
+    }
     setText('roundHistoryTitle', t('roundHistoryTitle'));
     setText('roundHistoryHint', t('roundHistoryHint'));
     if (taskStageKey === 'official') {
@@ -6373,17 +6798,9 @@ function interpolate(template, payload) {
             color: isMaterializedOfficialPool ? 'var(--data-split-official)' : 'var(--data-split-total)'
           }];
         }
-        /* issue singyichen/label-suite#1120 (acceptance 12): once the official run is the stage
-           at hand, the split view shows the official pool alone; finished
-           history rounds are listed in the timeline, not merged into it. */
-        if (taskStageKey === 'official' || taskStageKey === 'completed') {
-          return [{
-            label: t('officialReserveLabel'),
-            valueText: String(reserveCount) + unitText,
-            count: reserveCount,
-            color: 'var(--data-split-official)'
-          }];
-        }
+        /* 概覽第 11、12 條（#1093，#763 第 2 條）：正式標記中與已完成也一樣，
+           做過的每個回合各佔一段、各有自己的顏色與圖例，正式標記池另一色。
+           原本這兩個狀態只畫「正式」，回合段消失、色帶右邊留白。 */
         var segments = rounds.map(function(round) {
           return {
             label: 'R' + round.round,
@@ -6405,6 +6822,30 @@ function interpolate(template, payload) {
       TASK_DATA.datasetTotal
     );
     renderTrialRoundTimeline();
+  }
+
+  function showSamplingFieldError(inputId, errorId, message) {
+    var input = document.getElementById(inputId);
+    var error = document.getElementById(errorId);
+    if (input) input.classList.toggle('error', Boolean(message));
+    if (error) {
+      error.textContent = message;
+      error.classList.toggle('show', Boolean(message));
+    }
+  }
+
+  /* 維護者 2026-12-16 核准畫面 5（#766 B9，Q20）：被重設的值旁邊標「已重設為預設值」，
+     專案負責人下一次儲存抽樣設定後消失。 */
+  function isSamplingFieldReset(field) {
+    return (TASK_DATA.samplingResetFields || []).indexOf(field) >= 0;
+  }
+
+  function makeSamplingResetTag() {
+    var tag = document.createElement('span');
+    tag.className = 'reset-default-tag';
+    tag.setAttribute('data-testid', 'sampling-reset-tag');
+    tag.textContent = t('samplingResetTag');
+    return tag;
   }
 
   function renderSamplingState() {
@@ -6435,19 +6876,19 @@ function interpolate(template, payload) {
     if (minAnnotatorsInput) minAnnotatorsInput.value = Number.isFinite(numericMinAnnotators) ? String(Math.floor(numericMinAnnotators)) : '';
 
     var samplingInput = document.getElementById('samplingValue');
-    var samplingError = document.getElementById('samplingError');
     if (samplingInput) samplingInput.value = Number.isFinite(numericSamplingValue) ? String(Math.floor(numericSamplingValue)) : '';
-    var result = validateSamplingData(data);
-
-    if (samplingInput && samplingError && !result.valid) {
-      samplingInput.classList.add('error');
-      samplingError.textContent = result.message;
-      samplingError.classList.add('show');
-    } else if (samplingInput && samplingError) {
-      samplingInput.classList.remove('error');
-      samplingError.textContent = '';
-      samplingError.classList.remove('show');
-    }
+    /* Errors only show after a save attempt (state.samplingShowErrors), each
+       under its own field. */
+    var result = state.samplingShowErrors ? validateSamplingData(data) : { valid: true };
+    showSamplingFieldError('samplingValue', 'samplingError', !result.valid && result.field === 'samplingValue' ? result.message : '');
+    showSamplingFieldError('minAnnotatorsInput', 'minAnnotatorsError', !result.valid && result.field === 'minAnnotators' ? result.message : '');
+    document.querySelectorAll('#samplingIaaEditRows .iaa-override-input').forEach(function(input) {
+      var type = input.getAttribute('data-output-type');
+      var message = !result.valid && result.field === 'target' && result.outputType === type ? result.message : '';
+      input.classList.toggle('error', Boolean(message));
+      var err = document.getElementById('samplingTargetError-' + type);
+      if (err) { err.textContent = message; err.classList.toggle('show', Boolean(message)); }
+    });
 
     var editAllowed = isSamplingEditable();
     var editing = state.samplingEditMode;
@@ -6497,33 +6938,59 @@ function interpolate(template, payload) {
         input.inputMode = 'decimal';
         input.setAttribute('data-output-type', out.type);
         input.setAttribute('aria-label', t('targetAgreementInputLabel') + ' - ' + getOutputTypeDisplayLabel(out.type));
-        var effective = getEffectiveTargetAgreement(out.type, overrides);
-        input.value = Number(effective).toFixed(2);
+        /* #766 B3：沒覆寫就留空，登錄表的預設門檻只當提示值。 */
+        var override = Number(overrides[out.type]);
+        input.value = Number.isFinite(override) ? String(overrides[out.type]) : '';
+        input.placeholder = Number(entry.defaultThreshold).toFixed(2);
         input.disabled = !editable;
+        input.setAttribute('aria-describedby', 'samplingTargetError-' + out.type);
         row.appendChild(input);
+        if (isSamplingFieldReset('target:' + out.type)) row.appendChild(makeSamplingResetTag());
+        var targetError = document.createElement('p');
+        targetError.className = 'inline-error';
+        targetError.id = 'samplingTargetError-' + out.type;
+        targetError.setAttribute('role', 'alert');
+        row.appendChild(targetError);
       }
 
       mount.appendChild(row);
     });
   }
 
-  /* FR-010t: arbiter_ids empty never blocks publish, but once a trial round
-     or the official run has started, a persistent (non-auto-dismissing)
-     warning must stay visible -- unlike the reviewer_ids hard gate, this is
-     not a toast because the toast auto-dismisses after 2.4s. */
-  function renderPublishArbiterWarning() {
-    var actionRow = document.getElementById('publishActionRow');
-    if (!actionRow) return;
-    var warning = document.getElementById('publishArbiterWarning');
-    if (!warning) {
-      warning = document.createElement('p');
-      warning.id = 'publishArbiterWarning';
-      warning.className = 'risk-warning hidden';
-      actionRow.parentNode.appendChild(warning);
+  /* §審核設定 末段、Q18（#763 第 31 條，預設 5，維護者 2026-12-16 裁定）：未指定仲裁者的
+     警示只放在發布確認，不常駐在「下一步」卡片上（卡片要不要常駐由 #768 決定）。
+     只有沒指定仲裁者時才問；文案不得寫「任務將無法結案」。 */
+  var pendingPublishAction = null;
+
+  function needsArbiterPublishConfirm() {
+    return getEffectiveArbiterIds(TASK_DATA.arbiterIds).length === 0;
+  }
+
+  function openPublishConfirmModal(kind, triggerEl) {
+    var modal = document.getElementById('publishConfirmModal');
+    if (!modal) return;
+    pendingPublishAction = kind;
+    var nextRound = getTrialRounds().length + 1;
+    setText('publishConfirmTitle', kind === 'official'
+      ? t('publishConfirmOfficialTitle')
+      : interpolate(t('publishConfirmDryTitleTpl'), { n: nextRound }));
+    setText('publishConfirmBody', t('publishConfirmNoArbiterBody'));
+    setText('publishConfirmCancelBtn', t('publishConfirmCancelBtn'));
+    setText('publishConfirmConfirmBtn', kind === 'official' ? t('publishOfficialRun') : t('publishConfirmPublishBtn'));
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+    if (window.LabelSuiteModalFocus) {
+      window.LabelSuiteModalFocus.open(modal, { trigger: triggerEl, onClose: closePublishConfirmModal });
     }
-    warning.textContent = t('publishArbiterWarningText');
-    var shouldShow = TASK_DATA.status !== 'draft' && getEffectiveArbiterIds(TASK_DATA.arbiterIds).length === 0;
-    warning.classList.toggle('hidden', !shouldShow);
+  }
+
+  function closePublishConfirmModal() {
+    var modal = document.getElementById('publishConfirmModal');
+    if (!modal) return;
+    pendingPublishAction = null;
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden', 'true');
+    if (window.LabelSuiteModalFocus) window.LabelSuiteModalFocus.close(modal);
   }
 
   /* issue singyichen/label-suite#1403 (FR-027(4)): the "next step" card. Card header = state sentence + description + #publishActionRow;
@@ -6556,7 +7023,8 @@ function interpolate(template, payload) {
         group.rows.map(function(row) {
           return '<li class="next-step-cond" data-cond="' + row.key + '" data-status="' + row.status + '"' + (row.id ? ' id="' + row.id + '"' : '') + '>' +
             '<span class="next-step-cond-icon" aria-hidden="true">' + iconGlyphs[row.status] + '</span>' +
-            '<span class="sr-only next-step-cond-status">' + t(statusKeys[row.status]) + '</span> ' +
+            /* 概覽第 16 條（#763 第 3 條）：三種圖示旁都有看得見的文字，不只給讀屏軟體。 */
+            '<span class="next-step-cond-status">' + t(statusKeys[row.status]) + '</span> ' +
             '<span class="next-step-cond-label">' + escapeHtml(row.label) + '</span> ' +
             '<span class="next-step-cond-value">' + escapeHtml(row.value) + '</span> ' + row.extraHtml + '</li>';
         }).join('') + '</ul></div>';
@@ -6635,7 +7103,6 @@ function interpolate(template, payload) {
   function renderPublishActions() {
     var actionRow = document.getElementById('publishActionRow');
     if (!actionRow) return;
-    renderPublishArbiterWarning();
     var nextRound = getTrialRounds().length + 1;
     var status = TASK_DATA.status;
     var stateKeys = {
@@ -6653,9 +7120,19 @@ function interpolate(template, payload) {
 
     if (state.taskRole === 'reviewer' && stateKeys) {
       /* issue singyichen/label-suite#1348 D4: the label follows the state like project_leader's; the title tooltip and a visible note keep it read-only (FR-027(6)). */
-      var reviewerKey = { waiting_iaa_confirmation: 'publishOfficialRun', official_run_in_progress: 'publishComplete' }[status] || 'publishDryRun';
-      var reviewerLabel = t(reviewerKey) + ((reviewerKey === 'publishDryRun') ? ' R' + nextRound : '') + t('readonlySuffix');
-      buttonsHtml = '<span class="btn-disabled-tip" title="' + t('reviewerHint') + '"><button class="btn btn-primary" type="button" disabled title="' + t('reviewerHint') + '">' + reviewerLabel + '</button></span>';
+      /* 概覽第 20、21、35 條（#763 第 4 條）：按鈕留在原位、全部停用。「等待 IAA 確認」
+         是三顆：兩顆執行按鈕與「退回草稿」，和專案負責人看到的同一排、同一種樣式。 */
+      var reviewerButtons = {
+        waiting_iaa_confirmation: [
+          ['btn-primary', t('publishOfficialRun')],
+          ['btn-secondary', t('publishDryRun') + ' R' + nextRound],
+          ['btn-secondary', t('backToDraftBtn')]
+        ],
+        official_run_in_progress: [['btn-primary', t('publishComplete')]]
+      }[status] || [['btn-primary', t('publishDryRun') + ' R' + nextRound]];
+      buttonsHtml = reviewerButtons.map(function(button) {
+        return '<span class="btn-disabled-tip" title="' + t('reviewerHint') + '"><button class="btn ' + button[0] + '" type="button" disabled title="' + t('reviewerHint') + '">' + button[1] + t('readonlySuffix') + '</button></span>';
+      }).join('');
       noteHtml = '<p class="exec-action-readonly-note">' + t('reviewerHint') + '</p>';
     } else if (status === 'draft') {
       var draftPoolKey = getPublishPoolBlockKey('dry');
@@ -6730,7 +7207,9 @@ function interpolate(template, payload) {
   }
 
   function getCurrentTaskName() {
-    return state.lang === 'zh' ? TASK_DATA.taskNameZh : TASK_DATA.taskNameEn;
+    /* 概覽前的共用標頭（#763 第 16 條）：任務名稱只有一個，不分語言；切英文不換名稱。
+       種子資料的 taskNameZh 就是那一個名稱，taskNameEn 只留給還沒改的別頁讀。 */
+    return TASK_DATA.taskNameZh;
   }
 
   /* FR-028: breadcrumb / H1 / status text shared by all six tabs. The status
@@ -6739,6 +7218,8 @@ function interpolate(template, payload) {
   function renderBreadcrumbCurrent() {
     var stepLabels = I18N[state.lang].statusStepLabel || I18N.zh.statusStepLabel || {};
     setText('bcCurrent', TASK_DATA.taskId);
+    var bcCurrent = document.getElementById('bcCurrent');
+    if (bcCurrent) bcCurrent.title = TASK_DATA.taskId;
     setText('pageTitle', getCurrentTaskName());
     var statusText = stepLabels[TASK_DATA.status] || TASK_DATA.status;
     if (TASK_DATA.status === 'dry_run_in_progress' || TASK_DATA.status === 'waiting_iaa_confirmation') {
@@ -6847,9 +7328,10 @@ function getTaskTypeLabel() {
       /* Seed the name only on entering edit mode or a language switch; later re-renders
          (e.g. the post-skeleton renderOverview) must not overwrite what the user typed. */
       if (taskNameInput && (enteringEdit || taskNameInput.dataset.seedLang !== state.lang)) {
-        taskNameInput.value = state.lang === 'zh' ? TASK_DATA.taskNameZh : TASK_DATA.taskNameEn;
+        taskNameInput.value = getCurrentTaskName();
         taskNameInput.dataset.seedLang = state.lang;
       }
+      updateTaskNameCounter();
       setOverviewEditError('');
       ensureTaskConfigSeeded();
       initTaskTypeChips();
@@ -6867,9 +7349,28 @@ function getTaskTypeLabel() {
     trackEvent('prototype_overview_edit_started');
   }
 
+  /* §設定分頁 第 13 條（#764 第 19 條）：放棄一份有錯的草稿，內容還原，錯誤也一起收起，
+     下次進編輯不會帶著上一次的錯誤。 */
+  var BASIC_ERROR_IDS = ['errTaskName', 'errDataset', 'errDatasetCompat', 'errTaskType', 'errInlineFieldCount', 'inlinePreviewColError', 'overviewEditError'];
+  var LABELING_ERROR_IDS = ['errSchema', 'settingsEditError'];
+
+  function clearSectionErrors(ids) {
+    ids.forEach(function(id) { showFieldError(id, false); });
+    var zone = document.getElementById('datasetUploadZone');
+    if (zone && ids === BASIC_ERROR_IDS) zone.classList.remove('error');
+    var codeBar = document.getElementById('codeErrorBar');
+    if (codeBar && ids === LABELING_ERROR_IDS) codeBar.classList.add('hidden');
+  }
+
+  function updateTaskNameCounter() {
+    var input = document.getElementById('editTaskNameInput');
+    setText('editTaskNameCount', String(input ? input.value.length : 0));
+  }
+
   function cancelOverviewEdit(force) {
     if (!state.overviewEditMode) return true;
     if (!force && state.overviewDirty) return confirmDiscardEdit(cancelOverviewEdit, 'overviewEditBtn');
+    clearSectionErrors(BASIC_ERROR_IDS);
     state.overviewEditMode = false;
     state.overviewDirty = false;
     resetTaskConfigSeedGuard();
@@ -6886,26 +7387,151 @@ function getTaskTypeLabel() {
     return true;
   }
 
-  function saveOverviewEdit() {
+  /* §設定分頁 第 21 條（#764 第 8 條）：基本資料的檢查和新增任務第一步相同——名稱、
+     類型、資料集，再加上欄位角色的 Input 數量與 Input / Evidence 缺值。條件與訊息
+     照抄 task-new.html 的 validateStep1()（那一頁凍結，不抽成共用）。每一項錯誤
+     標在自己的欄位下。 */
+  function validateBasicEdit(taskName) {
+    var ok = true;
+    showFieldError('errTaskName', !taskName, t('overviewEditTaskNameRequired'));
+    if (!taskName) ok = false;
+    var typeMissing = !state.taskCategories.length || !state.taskInputTypes.length || !state.selectedOutputTypes.length;
+    showFieldError('errTaskType', typeMissing, t('overviewEditTaskTypeRequired'));
+    if (typeMissing) ok = false;
+    /* Q68（#764 第 7 條）：編輯中可以把檔案移除到一個不剩，按「儲存」才擋。 */
+    showFieldError('errDataset', !state.datasetFiles.length, t('overviewEditDatasetRequired'));
+    if (!state.datasetFiles.length) return false;
+    var firstMissing = function(role) {
+      var found = null;
+      getFieldsByRole(role).forEach(function(col) {
+        var profile = state.datasetFieldProfile[col];
+        if (!found && profile && profile.missing > 0) found = { col: col, n: profile.missing };
+      });
+      return found;
+    };
+    var inputType = (state.taskInputTypes && state.taskInputTypes[0]) || '';
+    var inputCount = getFieldsByRole('input').length;
+    var missingInput = firstMissing('input');
+    var missingEvidence = firstMissing('evidence');
+    var fieldError = '';
+    if (inputType === 'single_item' && inputCount !== 1) fieldError = t('errSingleItemInputCount');
+    else if (inputType === 'item_pair' && inputCount !== 2) fieldError = t('errItemPairInputCount');
+    else if (missingInput) fieldError = t('errInputFieldMissing').replace('{col}', missingInput.col).replace('{n}', missingInput.n);
+    else if (missingEvidence) fieldError = t('errEvidenceFieldMissing').replace('{col}', missingEvidence.col).replace('{n}', missingEvidence.n);
+    showFieldError('errInlineFieldCount', Boolean(fieldError), fieldError);
+    return ok && !fieldError;
+  }
+
+  function sameList(a, b) {
+    return (a || []).slice().sort().join('|') === (b || []).slice().sort().join('|');
+  }
+
+  /* Q65（#764 第 2 條）：這次儲存有沒有改任務類型或資料集。 */
+  function basicEditChangesTypeOrDataset() {
+    return !sameList(state.taskCategories, TASK_DATA.taskCategories) ||
+      !sameList(state.taskInputTypes, TASK_DATA.taskInputTypes) ||
+      !sameList(state.selectedOutputTypes, (TASK_DATA.outputs || []).map(function(out) { return out.type; })) ||
+      state._datasetVersion !== state._seededDatasetVersion;
+  }
+
+  /* 合併後的資料集：每個檔案在目前選定的紀錄路徑下的紀錄，依上傳順序接起來（§基本資料 第 6 條）。 */
+  function getMergedDatasetRecords() {
+    var merged = [];
+    (state._datasetRoots || []).forEach(function(root) {
+      var records = extractRecordsAtPath(root, state.datasetRecordPath);
+      if (Array.isArray(records)) merged = merged.concat(records);
+    });
+    return merged;
+  }
+
+  /* Q20：重設成依新資料集換算的預設值——抽樣筆數照 applySamplingDefaultsToTaskData()
+     的同一個換算，每個輸出類型的目標門檻回到登錄表的預設值。只回傳真的會變的那幾個。 */
+  function getSamplingResetPlan(newTotal, newOutputTypes, newTaskTypeKey) {
+    var defs = SAMPLING_DEFAULTS_BY_TYPE[newTaskTypeKey] || { trialPercent: 15 };
+    var derived = Math.round(newTotal * defs.trialPercent / 100);
+    var nextSampling = Math.min(Math.max(derived, 1), Math.max(newTotal - 1, 1));
+    var rows = [];
+    if (Number(TASK_DATA.samplingValue) !== nextSampling) {
+      rows.push({ field: 'samplingValue', label: t('labelSamplingValueControl'),
+        before: interpolate(t('samplingValueCountTpl'), { value: TASK_DATA.samplingValue }),
+        after: interpolate(t('samplingValueCountTpl'), { value: nextSampling }) });
+    }
+    var overrides = TASK_DATA.targetAgreementOverrides || {};
+    newOutputTypes.forEach(function(outType) {
+      var entry = getIaaEntry(outType);
+      if (!entry || entry.notApplicable || !Number.isFinite(entry.defaultThreshold)) return;
+      var current = Number(overrides[outType]);
+      if (!Number.isFinite(current) || current === entry.defaultThreshold) return;
+      rows.push({ field: 'target:' + outType, label: getOutputTypeDisplayLabel(outType) + ' ' + t('targetAgreementInputLabel'),
+        before: current.toFixed(2), after: Number(entry.defaultThreshold).toFixed(2) });
+    });
+    return { samplingValue: nextSampling, rows: rows };
+  }
+
+  /* 維護者 2026-12-16 核准畫面 4（#764 第 2 條，Q65）：按「儲存」時問一次，只列會被
+     重設的值；選取消回到編輯狀態，內容都還在。 */
+  function openSaveImpactModal(plan) {
+    var modal = document.getElementById('saveImpactModal');
+    var body = document.getElementById('saveImpactTableBody');
+    if (!modal || !body) return;
+    setText('saveImpactTitle', t('saveImpactTitle'));
+    setText('saveImpactDesc', t('saveImpactDesc'));
+    setText('saveImpactThSetting', t('saveImpactThSetting'));
+    setText('saveImpactThCurrent', t('saveImpactThCurrent'));
+    setText('saveImpactThAfter', t('saveImpactThAfter'));
+    setText('saveImpactCancelBtn', t('saveImpactCancelBtn'));
+    setText('saveImpactConfirmBtn', t('saveImpactConfirmBtn'));
+    clearChildren(body);
+    plan.rows.forEach(function(row) {
+      var tr = document.createElement('tr');
+      [row.label, row.before, row.after].forEach(function(text) {
+        var td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    var table = document.getElementById('saveImpactTable');
+    if (table) table.classList.toggle('hidden', !plan.rows.length);
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+    if (window.LabelSuiteModalFocus) {
+      window.LabelSuiteModalFocus.open(modal, { trigger: document.getElementById('overviewSaveBtn'), onClose: closeSaveImpactModal });
+    }
+  }
+
+  function closeSaveImpactModal() {
+    var modal = document.getElementById('saveImpactModal');
+    if (!modal) return;
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden', 'true');
+    if (window.LabelSuiteModalFocus) window.LabelSuiteModalFocus.close(modal);
+  }
+
+  function saveOverviewEdit(impactConfirmed) {
     if (!isOverviewEditable()) return;
 
     var taskNameInput = document.getElementById('editTaskNameInput');
     var taskName = (taskNameInput ? taskNameInput.value : '').trim();
-    if (!taskName) {
-      setOverviewEditError(t('overviewEditTaskNameRequired'));
-      return;
-    }
-    if (!state.taskCategories.length || !state.taskInputTypes.length || !state.selectedOutputTypes.length) {
-      setOverviewEditError(t('overviewEditTaskTypeRequired'));
-      return;
-    }
-    if (!state.datasetFiles.length) {
-      setOverviewEditError(t('overviewEditDatasetRequired'));
-      return;
-    }
+    if (!validateBasicEdit(taskName)) return;
 
-    if (state.lang === 'zh') TASK_DATA.taskNameZh = taskName;
-    else TASK_DATA.taskNameEn = taskName;
+    var mergedRecords = getMergedDatasetRecords();
+    var changesTypeOrDataset = basicEditChangesTypeOrDataset();
+    var resetPlan = null;
+    if (changesTypeOrDataset) {
+      var nextTotal = mergedRecords.length || TASK_DATA.datasetTotal;
+      resetPlan = getSamplingResetPlan(nextTotal, state.selectedOutputTypes,
+        resolveLegacyTaskTypeKey(state.taskCategories, state.taskInputTypes, state.selectedOutputTypes));
+      if (impactConfirmed !== true) {
+        openSaveImpactModal(resetPlan);
+        return;
+      }
+    }
+    if (deferSectionSave('overviewSaveBtn', setOverviewEditError, cancelOverviewEdit, function() { saveOverviewEdit(true); })) return;
+
+    /* #763 第 16 條：一個名稱，兩個欄位一起寫，任務列表不論語言都讀到同一個。 */
+    TASK_DATA.taskNameZh = taskName;
+    TASK_DATA.taskNameEn = taskName;
 
     TASK_DATA.taskCategories = state.taskCategories.slice();
     TASK_DATA.taskInputTypes = state.taskInputTypes.slice();
@@ -6921,11 +7547,24 @@ function getTaskTypeLabel() {
     renderSchemaFields();
     if (state.taskInputTypes[0] === 'item_pair') TASK_DATA.itemPairLabels = getItemPairLabels();
     else delete TASK_DATA.itemPairLabels;
-    TASK_DATA.datasetFileName = (state.datasetFiles[0] && state.datasetFiles[0].name) || TASK_DATA.datasetFileName;
+    /* §基本資料 第 6 條（#764 第 6 條）：所有檔案合併成同一個資料集；原本只取第一個檔。 */
+    TASK_DATA.datasetFileName = state.datasetFiles.map(function(file) { return file.name; }).join(', ') || TASK_DATA.datasetFileName;
     TASK_DATA.datasetSourceZh = TASK_DATA.datasetFileName;
     TASK_DATA.datasetSourceEn = TASK_DATA.datasetFileName;
-    TASK_DATA.datasetRecords = extractRecordsAtPath(state._datasetRoots[0], state.datasetRecordPath) || TASK_DATA.datasetRecords;
+    TASK_DATA.datasetRecords = mergedRecords.length ? mergedRecords : TASK_DATA.datasetRecords;
     TASK_DATA.datasetTotal = TASK_DATA.datasetRecords.length;
+    var samplingResetPatch = null;
+    if (resetPlan) {
+      /* Q20 / §設定分頁 第 20 條：確認之後才重設，並記下哪些值被重設（#766 B9 用它標示）。 */
+      TASK_DATA.samplingValue = resetPlan.samplingValue;
+      TASK_DATA.targetAgreementOverrides = {};
+      TASK_DATA.samplingResetFields = resetPlan.rows.map(function(row) { return row.field; });
+      samplingResetPatch = {
+        samplingValue: TASK_DATA.samplingValue,
+        targetAgreementOverrides: TASK_DATA.targetAgreementOverrides,
+        samplingResetFields: TASK_DATA.samplingResetFields
+      };
+    }
     TASK_DATA.taskTypeKey = resolveLegacyTaskTypeKey(TASK_DATA.taskCategories, TASK_DATA.taskInputTypes, state.selectedOutputTypes);
     TASK_DATA.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
     var overviewProfilePatch = {
@@ -6947,8 +7586,9 @@ function getTaskTypeLabel() {
         taskNameEn: TASK_DATA.taskNameEn,
         taskTypeKey: TASK_DATA.taskTypeKey,
         datasetSourceZh: TASK_DATA.datasetSourceZh,
-        datasetSourceEn: TASK_DATA.datasetSourceEn
-      }, overviewProfilePatch),
+        datasetSourceEn: TASK_DATA.datasetSourceEn,
+        updatedAt: TASK_DATA.updatedAt
+      }, overviewProfilePatch, samplingResetPatch || {}),
       profile: overviewProfilePatch,
       list: {
         nameZh: TASK_DATA.taskNameZh,
@@ -6964,6 +7604,52 @@ function getTaskTypeLabel() {
     showToast(t('overviewSaveSuccess'));
     renderOverview();
     trackEvent('prototype_overview_edit_saved');
+  }
+
+  /* §設定分頁 第 19 條（全有或全無，#764 第 22 條，維護者 2026-12-16 裁定 B 版）：按「儲存」後
+     按鈕變「儲存中…」並停用；失敗時變更都沒有生效、內容留著，可以再按一次；途中任務
+     離開草稿時這次不存，區塊回到檢視。原型以 `?sim_settings_save=error|status_changed`
+     重現後兩者。檢查通過後才進到這一步，呼叫端在 deferred 那一輪才真的寫入。
+     回傳 true 表示這次先延後，呼叫端要 return。 */
+  var sectionSaveCommitting = false;
+  function deferSectionSave(buttonId, showError, cancelFn, rerun) {
+    if (sectionSaveCommitting) return false;
+    var button = document.getElementById(buttonId);
+    if (!button || button.disabled) return true;
+    var label = button.textContent;
+    button.disabled = true;
+    button.textContent = t('settingsSaving');
+    button.setAttribute('aria-busy', 'true');
+    setTimeout(function() {
+      button.disabled = false;
+      button.textContent = label;
+      button.removeAttribute('aria-busy');
+      var sim = new URLSearchParams(window.location.search).get('sim_settings_save');
+      if (sim === 'error') {
+        showError(t('settingsSaveFailed'));
+        return;
+      }
+      if (sim === 'status_changed') {
+        /* 模擬途中有人發布了試標：任務離開草稿（只在這一頁的記憶體裡，不寫回），
+           區塊回到檢視、「編輯」跟著停用，標頭與概覽也換成新的狀態。 */
+        cancelFn(true);
+        TASK_DATA.status = 'dry_run_in_progress';
+        renderOverview();
+        renderTabs();
+        showToast(t('settingsSaveStatusChanged'), true);
+        return;
+      }
+      sectionSaveCommitting = true;
+      try { rerun(); } finally { sectionSaveCommitting = false; }
+    }, 400);
+    return true;
+  }
+
+  function setReviewSaveError(message) {
+    var error = document.getElementById('reviewSettingsError');
+    if (!error) return;
+    error.textContent = message;
+    error.classList.toggle('show', Boolean(message));
   }
 
   function isSamplingEditable() {
@@ -7033,6 +7719,7 @@ function getTaskTypeLabel() {
     state.samplingEditMode = true;
     state.samplingDirty = false;
     state.samplingDraft = createSamplingDraft();
+    state.samplingShowErrors = false;
     renderSamplingEditState();
     trackEvent('prototype_sampling_edit_started');
   }
@@ -7040,6 +7727,7 @@ function getTaskTypeLabel() {
   function cancelSamplingEdit(force) {
     if (!state.samplingEditMode) return true;
     if (!force && state.samplingDirty) return confirmDiscardEdit(cancelSamplingEdit, 'samplingEditBtn');
+    state.samplingShowErrors = false;
     state.samplingEditMode = false;
     state.samplingDirty = false;
     state.samplingDraft = null;
@@ -7051,17 +7739,25 @@ function getTaskTypeLabel() {
     if (!isSamplingEditable() || !state.samplingDraft) return;
     var result = validateSamplingData(state.samplingDraft);
     if (!result.valid) {
+      state.samplingShowErrors = true;
       renderSamplingState();
       return;
     }
+    state.samplingShowErrors = false;
+    if (deferSectionSave('samplingSaveBtn', function(message) { showSamplingFieldError('samplingValue', 'samplingError', message); }, cancelSamplingEdit, saveSamplingEdit)) return;
 
     TASK_DATA.samplingMode = 'by_count';
     TASK_DATA.samplingValue = state.samplingDraft.samplingValue;
     TASK_DATA.targetAgreementOverrides = Object.assign({}, state.samplingDraft.targetAgreementOverrides || {});
     TASK_DATA.minAnnotators = state.samplingDraft.minAnnotators;
-    TASK_DATA.isolationEnabled = state.samplingDraft.isolationEnabled;
-    TASK_DATA.isolationLastActor = state.samplingDraft.isolationLastActor;
-    TASK_DATA.isolationLastUpdated = state.samplingDraft.isolationLastUpdated;
+    /* §資料隔離 第 9、10 條（#766 B8）：值真的變了才寫一筆異動；開了又關回原值不算。 */
+    if (Boolean(state.samplingDraft.isolationEnabled) !== Boolean(TASK_DATA.isolationEnabled)) {
+      TASK_DATA.isolationEnabled = state.samplingDraft.isolationEnabled;
+      TASK_DATA.isolationLastActor = (I18N[state.lang].userName || I18N.zh.userName)[state.taskRole] || 'User';
+      TASK_DATA.isolationLastUpdated = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    }
+    /* 畫面 5：下一次儲存抽樣設定後，「已重設為預設值」消失。 */
+    TASK_DATA.samplingResetFields = [];
     TASK_DATA.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
     persistTaskEdits({
       taskData: {
@@ -7071,7 +7767,8 @@ function getTaskTypeLabel() {
         minAnnotators: TASK_DATA.minAnnotators,
         isolationEnabled: TASK_DATA.isolationEnabled,
         isolationLastActor: TASK_DATA.isolationLastActor,
-        isolationLastUpdated: TASK_DATA.isolationLastUpdated
+        isolationLastUpdated: TASK_DATA.isolationLastUpdated,
+        samplingResetFields: TASK_DATA.samplingResetFields
       }
     });
 
@@ -7160,6 +7857,32 @@ function getTaskTypeLabel() {
     var mount = document.getElementById('reviewerOptionList');
     if (!mount) return;
     mount.innerHTML = '';
+    /* #766 C3（維護者 2026-12-16 裁定 A 版）：沒有啟用中的審核員時，說明去哪裡加，並給一個
+       前往成員管理的按鈕；原本兩份清單都是空白。 */
+    if (!getActiveReviewerMembers().length) {
+      var empty = document.createElement('div');
+      empty.className = 'review-empty-state';
+      empty.setAttribute('data-testid', 'review-no-reviewers');
+      var emptyText = document.createElement('p');
+      emptyText.className = 'field-hint';
+      emptyText.textContent = t('reviewNoReviewersText');
+      empty.appendChild(emptyText);
+      if (state.taskRole !== 'project_leader') {
+        mount.appendChild(empty);
+        return;
+      }
+      var goBtn = document.createElement('button');
+      goBtn.type = 'button';
+      goBtn.className = 'btn btn-secondary';
+      goBtn.textContent = t('reviewGoToMembersBtn');
+      goBtn.addEventListener('click', function() {
+        var tab = document.getElementById('tabMemberManagement');
+        if (tab) tab.click();
+      });
+      empty.appendChild(goBtn);
+      mount.appendChild(empty);
+      return;
+    }
     getActiveReviewerMembers().forEach(function(member) {
       var option = document.createElement('label');
       option.className = 'reviewer-option';
@@ -7183,6 +7906,23 @@ function getTaskTypeLabel() {
     if (!mount) return;
     mount.innerHTML = '';
     var reviewerIds = data.reviewerIds || [];
+    if (!getActiveReviewerMembers().some(function(member) { return reviewerIds.indexOf(member.id) >= 0; })) {
+      var none = document.createElement('p');
+      none.className = 'field-hint';
+      none.setAttribute('data-testid', 'arbiter-needs-reviewers');
+      none.textContent = t('arbiterNeedsReviewersText');
+      mount.appendChild(none);
+    }
+    /* #766 C1（§審核設定 第 8 條，維護者 2026-12-16 裁定 B 版）：取消審核員時連帶取消的仲裁者，
+       在仲裁者清單下方即時說明，儲存後才生效；不另開對話框。 */
+    var note = document.getElementById('arbiterAutoRemovedNote');
+    if (note) {
+      var removed = (state.reviewEditMode && state.reviewDraft && state.reviewDraft.autoRemovedArbiterNames) || [];
+      note.textContent = removed.map(function(name) {
+        return interpolate(t('arbiterAutoRemovedTpl'), { name: name });
+      }).join(' ');
+      note.classList.toggle('hidden', !removed.length);
+    }
     getActiveReviewerMembers()
       .filter(function(member) { return reviewerIds.indexOf(member.id) >= 0; })
       .forEach(function(member) {
@@ -7209,8 +7949,15 @@ function getTaskTypeLabel() {
 
     renderReviewerOptionList(data, editable);
     renderArbiterOptionList(data, editable);
+    renderReviewError();
+  }
 
-    var result = validateReviewData(data);
+  /* #766 C4（裁定：改了就清除）：錯誤跟著勾選即時更新，改正之後立刻收起。仲裁者那份
+     清單原本改了不重畫，舊錯誤留到下次存檔。只更新錯誤列，不重建勾選框，焦點留在原處。 */
+  function renderReviewError() {
+    var reviewError = document.getElementById('reviewSettingsError');
+    if (!reviewError) return;
+    var result = validateReviewData(getReviewRenderData());
     if (state.reviewEditMode && !result.valid) {
       reviewError.textContent = result.message;
       reviewError.classList.add('show');
@@ -7292,6 +8039,7 @@ function getTaskTypeLabel() {
       renderReviewFormState();
       return;
     }
+    if (deferSectionSave('reviewSaveBtn', setReviewSaveError, cancelReviewEdit, saveReviewEdit)) return;
 
     TASK_DATA.reviewerIds = state.reviewDraft.reviewerIds.slice();
     var arbitersChanged = TASK_DATA.arbiterIds.join('|') !== state.reviewDraft.arbiterIds.join('|');
@@ -7335,19 +8083,15 @@ function getTaskTypeLabel() {
     return prefix + field;
   }
 
+  /* §標記說明 第 5 條（#766 A5）：說明內容是一個欄位，不分中英文各存一份。讀的是那一個
+     欄位；舊的 …Zh 種子只在那個欄位還沒有值時當來源，不再依介面語言換內容。 */
   function getTaskGuidelineRoleText(role) {
-    var zhField = getGuidelineRoleFieldName(role, 'GuidelineTextZh');
-    var enField = getGuidelineRoleFieldName(role, 'GuidelineTextEn');
     var baseField = getGuidelineRoleFieldName(role, 'GuidelineText');
-    if (state.lang === 'zh') {
-      if (TASK_DATA[zhField]) return String(TASK_DATA[zhField]).trim();
-      if (role !== 'reviewer' && TASK_DATA.guidelineTextZh) return String(TASK_DATA.guidelineTextZh).trim();
-    } else {
-      if (TASK_DATA[enField]) return String(TASK_DATA[enField]).trim();
-      if (role !== 'reviewer' && TASK_DATA.guidelineTextEn) return String(TASK_DATA.guidelineTextEn).trim();
-    }
+    var legacyField = getGuidelineRoleFieldName(role, 'GuidelineTextZh');
     if (TASK_DATA[baseField]) return String(TASK_DATA[baseField]).trim();
+    if (TASK_DATA[legacyField]) return String(TASK_DATA[legacyField]).trim();
     if (role !== 'reviewer' && TASK_DATA.guidelineText) return String(TASK_DATA.guidelineText).trim();
+    if (role !== 'reviewer' && TASK_DATA.guidelineTextZh) return String(TASK_DATA.guidelineTextZh).trim();
     return '';
   }
 
@@ -7355,15 +8099,155 @@ function getTaskTypeLabel() {
     var field = getGuidelineRoleFieldName(role, 'GuidelineFiles');
     if (Array.isArray(TASK_DATA[field])) {
       return TASK_DATA[field].map(function(file) {
-        return { name: file.name, type: file.type };
+        return { name: file.name, type: file.type, url: file.url || null, blobKey: file.blobKey || null };
       });
     }
     if (role !== 'reviewer' && Array.isArray(TASK_DATA.guidelineFiles)) {
       return TASK_DATA.guidelineFiles.map(function(file) {
-        return { name: file.name, type: file.type };
+        return { name: file.name, type: file.type, url: file.url || null, blobKey: file.blobKey || null };
       });
     }
     return [];
+  }
+
+  /* §標記說明 第 6 條（#766 A2）：上傳後點得開來看。附件的來源依序找：附件自己的網址
+     （這次上傳的檔是瀏覽器給的暫存網址）、任務設定檔裡同名附件的網址或 Markdown
+     內容。開新分頁或頁內預覽列入 clarification，原型先開新分頁。 */
+  function resolveGuidelineFileHref(file) {
+    if (file.url) return file.url;
+    if (file.blobKey && GUIDELINE_BLOB_URLS[file.blobKey]) return GUIDELINE_BLOB_URLS[file.blobKey];
+    var profile = window.LabelSuiteTaskDetailData && window.LabelSuiteTaskDetailData.profiles &&
+      window.LabelSuiteTaskDetailData.profiles[TASK_DATA.taskId];
+    var match = ((profile && profile.guidelineFiles) || []).filter(function(item) { return item.name === file.name; })[0];
+    if (match && match.url) return match.url;
+    if (match && match.content) return URL.createObjectURL(new Blob([match.content], { type: 'text/markdown;charset=utf-8' }));
+    return null;
+  }
+
+  /* #766 A2：上傳的附件存在 IndexedDB（labelsuite.taskGuidelineFiles 的 files，值是檔案本身，
+     鍵是 blobKey），任務資料裡只存名稱、類型與 blobKey。開不了 IndexedDB 時每個操作都以
+     失敗收場、不丟例外，附件就只在這一次開得起來。 */
+  var GUIDELINE_DB_NAME = 'labelsuite.taskGuidelineFiles';
+  var GUIDELINE_DB_STORE = 'files';
+  var GUIDELINE_BLOB_URLS = {};
+  var guidelineDbPromise = null;
+
+  function openGuidelineDb() {
+    if (guidelineDbPromise) return guidelineDbPromise;
+    guidelineDbPromise = new Promise(function(resolve) {
+      try {
+        var request = window.indexedDB.open(GUIDELINE_DB_NAME, 1);
+        request.onupgradeneeded = function() { request.result.createObjectStore(GUIDELINE_DB_STORE); };
+        request.onsuccess = function() { resolve(request.result); };
+        request.onerror = function() { resolve(null); };
+        request.onblocked = function() { resolve(null); };
+      } catch (error) {
+        resolve(null);
+      }
+    });
+    return guidelineDbPromise;
+  }
+
+  function putGuidelineBlob(key, blob) {
+    return openGuidelineDb().then(function(db) {
+      if (!db) return false;
+      return new Promise(function(resolve) {
+        try {
+          var tx = db.transaction(GUIDELINE_DB_STORE, 'readwrite');
+          tx.objectStore(GUIDELINE_DB_STORE).put(blob, key);
+          tx.oncomplete = function() { resolve(true); };
+          tx.onerror = function() { resolve(false); };
+          tx.onabort = function() { resolve(false); };
+        } catch (error) {
+          resolve(false);
+        }
+      });
+    });
+  }
+
+  function getGuidelineBlob(key) {
+    return openGuidelineDb().then(function(db) {
+      if (!db) return null;
+      return new Promise(function(resolve) {
+        try {
+          var request = db.transaction(GUIDELINE_DB_STORE, 'readonly').objectStore(GUIDELINE_DB_STORE).get(key);
+          request.onsuccess = function() { resolve(request.result || null); };
+          request.onerror = function() { resolve(null); };
+        } catch (error) {
+          resolve(null);
+        }
+      });
+    });
+  }
+
+  /* 重新整理後，把任務資料裡有 blobKey 卻還沒有網址的附件從 IndexedDB 讀回來重建網址，
+     再重畫兩份附件清單。 */
+  function hydrateGuidelineBlobUrls() {
+    var keys = getTaskGuidelineRoleFiles('annotator').concat(getTaskGuidelineRoleFiles('reviewer'))
+      .map(function(file) { return file.blobKey; })
+      .filter(function(key) { return key && !GUIDELINE_BLOB_URLS[key]; });
+    if (!keys.length) return;
+    Promise.all(keys.map(function(key) {
+      return getGuidelineBlob(key).then(function(blob) {
+        if (!blob) return;
+        try { GUIDELINE_BLOB_URLS[key] = URL.createObjectURL(blob); } catch (error) { /* stay name-only */ }
+      });
+    })).then(function() {
+      renderGuidelineFileLinks('valueAnnotatorGuidelineFilesSummary', getTaskGuidelineRoleFiles('annotator'));
+      renderGuidelineFileLinks('valueReviewerGuidelineFilesSummary', getTaskGuidelineRoleFiles('reviewer'));
+    });
+  }
+
+  /* A blob: URL only lives as long as this page; never persist one. */
+  function stripSessionFileUrls(files) {
+    return (files || []).map(function(file) {
+      var copy = Object.assign({}, file);
+      if (copy.url && String(copy.url).indexOf('blob:') === 0) copy.url = null;
+      return copy;
+    });
+  }
+
+  function renderGuidelineFileLinks(containerId, files) {
+    var container = document.getElementById(containerId);
+    if (!container) return;
+    clearChildren(container);
+    if (!files.length) {
+      container.textContent = t('guidelineFilesNone');
+      return;
+    }
+    files.forEach(function(file, index) {
+      if (index) container.appendChild(document.createTextNode(', '));
+      var href = resolveGuidelineFileHref(file);
+      if (!href) {
+        container.appendChild(document.createTextNode(file.name));
+        return;
+      }
+      var link = document.createElement('a');
+      link.className = 'guideline-file-link';
+      link.href = href;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = file.name;
+      container.appendChild(link);
+    });
+  }
+
+  /* §標記說明 第 2 條（#766 A4，維護者 2026-12-16 裁定 A 版）：說明內容狀態分四種，只打字不寫
+     「已上傳」；摘要取前 80 個字，超過加「…」。 */
+  var GUIDELINE_SUMMARY_MAX = 80;
+
+  function getGuidelineStatusText(role) {
+    var hasText = Boolean(getTaskGuidelineRoleText(role));
+    var hasFiles = getTaskGuidelineRoleFiles(role).length > 0;
+    if (hasText && hasFiles) return t('guidelineStatusBoth');
+    if (hasText) return t('guidelineStatusText');
+    if (hasFiles) return t('guidelineStatusFiles');
+    return t('guidelineStatusNone');
+  }
+
+  function truncateGuidelineSummary(text) {
+    var chars = Array.from(String(text).replace(/\s+/g, ' ').trim());
+    return chars.length > GUIDELINE_SUMMARY_MAX ? chars.slice(0, GUIDELINE_SUMMARY_MAX).join('') + '…' : chars.join('');
   }
 
   function hasTaskGuidelineRoleContent(role) {
@@ -7476,6 +8360,11 @@ function getTaskTypeLabel() {
       forceToggle.checked = state.guidelineDraft.forceGuideline;
       forceToggle.disabled = !isForceGuidelineEditable();
     }
+    var lockedNote = document.getElementById('editForceGuidelineLockedNote');
+    if (lockedNote) {
+      lockedNote.textContent = t('forceGuidelineDraftOnlyNote');
+      lockedNote.classList.toggle('hidden', isForceGuidelineEditable());
+    }
     setGuidelineEditError('');
     renderGuidelineFileList('annotator');
     renderGuidelineFileList('reviewer');
@@ -7529,15 +8418,26 @@ function getTaskTypeLabel() {
     if (!state.guidelineDraft || !fileList || !fileList.length) return;
     setGuidelineEditError('');
     var allow = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'md'];
+    var rejected = [];
     Array.prototype.forEach.call(fileList, function(file) {
       var type = getGuidelineFileType(file.name);
+      /* §標記說明 第 7 條（#766 A3）：格式不符就擋下，並說出是哪個檔。 */
       if (allow.indexOf(type) === -1) {
-        setGuidelineEditError(t('guidelineFileTypeInvalid'));
+        rejected.push(file.name);
         return;
       }
-      state.guidelineDraft[filesKey].push({ name: file.name, type: type });
+      var url = null;
+      try { url = URL.createObjectURL(file); } catch (error) { url = null; }
+      var blobKey = 'gl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+      var entry = { name: file.name, type: type, url: url, blobKey: blobKey };
+      if (url) GUIDELINE_BLOB_URLS[blobKey] = url;
+      state.guidelineDraft[filesKey].push(entry);
+      /* #766 A2：blob: 網址只活在這一頁。檔案本身另存進 IndexedDB（以 blobKey 為鍵），
+         不設大小上限；儲存會等這些寫入完成，重新整理後再由它重建網址。 */
+      state.guidelinePendingWrites = (state.guidelinePendingWrites || []).concat([putGuidelineBlob(blobKey, file)]);
       markGuidelineDirty();
     });
+    if (rejected.length) setGuidelineEditError(interpolate(t('guidelineFileTypeInvalid'), { name: rejected.join('、') }));
     renderGuidelineFileList(role);
   }
 
@@ -7586,23 +8486,41 @@ function getTaskTypeLabel() {
 
   function saveGuidelineEdit() {
     if (!isGuidelineEditable() || !state.guidelineDraft) return;
+    /* 附件還在寫進 IndexedDB 時先等它們完成，再寫中繼資料；寫不進去（瀏覽器不給
+       IndexedDB）的附件照舊只在這一次開得起來，不會擋下儲存。 */
+    if (state.guidelineAwaitingWrites) return;
+    if (state.guidelinePendingWrites && state.guidelinePendingWrites.length) {
+      /* 等待期間不可重入：按鈕停用、旗標擋住第二次點擊，全部寫完才清掉並只儲存一次。 */
+      var pending = state.guidelinePendingWrites.slice();
+      var saveBtn = document.getElementById('guidelineSaveBtn');
+      state.guidelineAwaitingWrites = true;
+      if (saveBtn) saveBtn.disabled = true;
+      Promise.all(pending).then(function() {
+        state.guidelinePendingWrites = (state.guidelinePendingWrites || []).filter(function(item) {
+          return pending.indexOf(item) < 0;
+        });
+        state.guidelineAwaitingWrites = false;
+        if (saveBtn) saveBtn.disabled = false;
+        saveGuidelineEdit();
+      });
+      return;
+    }
+    if (deferSectionSave('guidelineSaveBtn', setGuidelineEditError, cancelGuidelineEdit, saveGuidelineEdit)) return;
     var previousAnnotatorGuidelineFiles = getTaskGuidelineRoleFiles('annotator');
     var nextAnnotatorGuidelineText = (state.guidelineDraft.annotatorGuidelineText || '').trim();
     var nextReviewerGuidelineText = (state.guidelineDraft.reviewerGuidelineText || '').trim();
-    if (state.lang === 'zh') {
-      TASK_DATA.annotatorGuidelineTextZh = nextAnnotatorGuidelineText;
-      TASK_DATA.reviewerGuidelineTextZh = nextReviewerGuidelineText;
-    } else {
-      TASK_DATA.annotatorGuidelineTextEn = nextAnnotatorGuidelineText;
-      TASK_DATA.reviewerGuidelineTextEn = nextReviewerGuidelineText;
-    }
+    /* #766 A5：只寫那一個欄位；舊的分語言欄位清空，不再各存一份。 */
+    TASK_DATA.annotatorGuidelineTextZh = '';
+    TASK_DATA.annotatorGuidelineTextEn = '';
+    TASK_DATA.reviewerGuidelineTextZh = '';
+    TASK_DATA.reviewerGuidelineTextEn = '';
     TASK_DATA.annotatorGuidelineText = nextAnnotatorGuidelineText;
     TASK_DATA.reviewerGuidelineText = nextReviewerGuidelineText;
     TASK_DATA.annotatorGuidelineFiles = state.guidelineDraft.annotatorGuidelineFiles.map(function(file) {
-      return { name: file.name, type: file.type || getGuidelineFileType(file.name) };
+      return { name: file.name, type: file.type || getGuidelineFileType(file.name), url: file.url || null, blobKey: file.blobKey || null };
     });
     TASK_DATA.reviewerGuidelineFiles = state.guidelineDraft.reviewerGuidelineFiles.map(function(file) {
-      return { name: file.name, type: file.type || getGuidelineFileType(file.name) };
+      return { name: file.name, type: file.type || getGuidelineFileType(file.name), url: file.url || null, blobKey: file.blobKey || null };
     });
     TASK_DATA.guidelineText = nextAnnotatorGuidelineText;
     TASK_DATA.guidelineFiles = TASK_DATA.annotatorGuidelineFiles.map(function(file) {
@@ -7614,7 +8532,7 @@ function getTaskTypeLabel() {
     TASK_DATA.guidelineUploaded = hasTaskGuidelineRoleContent('annotator') || hasTaskGuidelineRoleContent('reviewer');
     TASK_DATA.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
     var guidelineProfilePatch = {
-      guidelineFiles: buildAnnotatorProfileGuidelineFiles(previousAnnotatorGuidelineFiles, TASK_DATA.annotatorGuidelineFiles)
+      guidelineFiles: stripSessionFileUrls(buildAnnotatorProfileGuidelineFiles(previousAnnotatorGuidelineFiles, TASK_DATA.annotatorGuidelineFiles))
     };
     if (isForceGuidelineEditable()) guidelineProfilePatch.forceShowGuideline = TASK_DATA.forceGuideline;
     persistTaskEdits({
@@ -7622,7 +8540,7 @@ function getTaskTypeLabel() {
         annotatorGuidelineTextZh: TASK_DATA.annotatorGuidelineTextZh,
         annotatorGuidelineTextEn: TASK_DATA.annotatorGuidelineTextEn,
         annotatorGuidelineText: TASK_DATA.annotatorGuidelineText,
-        annotatorGuidelineFiles: TASK_DATA.annotatorGuidelineFiles,
+        annotatorGuidelineFiles: stripSessionFileUrls(TASK_DATA.annotatorGuidelineFiles),
         guidelineText: TASK_DATA.guidelineText,
         guidelineFiles: TASK_DATA.guidelineFiles,
         forceGuideline: TASK_DATA.forceGuideline,
@@ -7633,7 +8551,7 @@ function getTaskTypeLabel() {
         reviewerGuidelineTextZh: TASK_DATA.reviewerGuidelineTextZh,
         reviewerGuidelineTextEn: TASK_DATA.reviewerGuidelineTextEn,
         reviewerGuidelineText: TASK_DATA.reviewerGuidelineText,
-        reviewerGuidelineFiles: TASK_DATA.reviewerGuidelineFiles
+        reviewerGuidelineFiles: stripSessionFileUrls(TASK_DATA.reviewerGuidelineFiles)
       }
     });
     state.guidelineEditMode = false;
@@ -7774,6 +8692,7 @@ function getTaskTypeLabel() {
   function cancelSettingsEdit(force) {
     if (!state.settingsEditMode) return true;
     if (!force && state.settingsDirty) return confirmDiscardEdit(cancelSettingsEdit, 'settingsEditBtn');
+    clearSectionErrors(LABELING_ERROR_IDS);
     state.settingsEditMode = false;
     state.settingsDirty = false;
     state.codeDraftDirty = false;
@@ -7783,19 +8702,70 @@ function getTaskTypeLabel() {
     return true;
   }
 
+  /* §設定分頁 第 21 條（#764 第 9 條）：標記設定的檢查和新增任務第二步相同——每個輸出
+     類型的必填欄位都要填（標籤清空不能存），文字欄位不超過上限，階層標籤合法且
+     預選數不超過上限。條件與訊息照抄 task-new.html 的 validateStep2()。 */
+  function validateLabelingEdit() {
+    var ok = true;
+    var schemaErrMsg = '';
+    state.selectedOutputTypes.forEach(function(outKey) {
+      var outReg = OUTPUT_TYPE_REGISTRY[outKey];
+      if (!outReg) return;
+      var cfg = state.outputConfigs[outKey] || {};
+      outReg.fields.forEach(function(f) {
+        if (!f.required) return;
+        var val = getOutputConfigFieldValue(cfg, f);
+        if (f.type === 'tag-list') { if (!val || val.length === 0) ok = false; }
+        else if (f.type === 'entity-list') { if (!val || val.length === 0 || val.some(function(e) { return !e.name.trim(); })) ok = false; }
+        else if (f.type === 'taxonomy-tree') {
+          var check = validateTaxonomyNodes(val);
+          if (!check.valid) { ok = false; return; }
+          var maxSel = Number(cfg.max_selections) || 0;
+          if (maxSel > 0) {
+            var dataPaths = readTaxonomyDataPaths(outKey, check.entries);
+            if (dataPaths.paths.length > maxSel) {
+              ok = false;
+              var fieldName = getOutputFieldName(outKey) || 'output';
+              schemaErrMsg = state.lang === 'en'
+                ? 'Row 1 field "' + fieldName + '" preselects ' + dataPaths.paths.length + ' labels, exceeding max selections (' + maxSel + '). Adjust the data or the limit.'
+                : '資料列 1 的欄位「' + fieldName + '」預選 ' + dataPaths.paths.length + ' 個標籤，超過最多可選數量（' + maxSel + '），請調整資料或上限。';
+            }
+          }
+        }
+        else if (f.type === 'text') {
+          if (typeof val !== 'string' || !val.trim()) {
+            ok = false;
+          } else if (f.maxLength != null && val.trim().length > f.maxLength) {
+            ok = false;
+            if (!schemaErrMsg) {
+              schemaErrMsg = t('errTextMaxLength').replace('{field}', f[state.lang] || f.zh || f.key).replace('{max}', f.maxLength);
+            }
+          }
+        }
+      });
+    });
+    showFieldError('errSchema', !ok, schemaErrMsg || t('errSchemaRequired'));
+    return ok;
+  }
+
   function saveSettingsEdit() {
     if (!isSettingsEditable()) return;
     if (state.codeDraftDirty) {
       setSettingsEditError(t('settingsCodeUnsaved'));
       return;
     }
+    if (!validateLabelingEdit()) return;
+    setSettingsEditError('');
+    if (deferSectionSave('settingsSaveBtn', setSettingsEditError, cancelSettingsEdit, saveSettingsEdit)) return;
+    /* Q70：「套用」過上傳的設定檔，這次儲存才把檔名寫進去；之後手動改設定照樣保留。 */
+    if (state._appliedConfigFileName) TASK_DATA.configFileName = state._appliedConfigFileName;
     TASK_DATA.outputs = state.selectedOutputTypes.map(function(outKey) {
       return { type: outKey, config: state.outputConfigs[outKey] || {} };
     });
     if ((state.taskInputTypes && state.taskInputTypes[0]) === 'item_pair') TASK_DATA.itemPairLabels = getItemPairLabels();
     else delete TASK_DATA.itemPairLabels;
     TASK_DATA.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
-    var settingsPatch = { outputs: TASK_DATA.outputs, itemPairLabels: TASK_DATA.itemPairLabels || null };
+    var settingsPatch = { outputs: TASK_DATA.outputs, itemPairLabels: TASK_DATA.itemPairLabels || null, configFileName: TASK_DATA.configFileName || '' };
     persistTaskEdits({
       taskData: settingsPatch,
       profile: settingsPatch,
@@ -7818,11 +8788,13 @@ function getTaskTypeLabel() {
         label: getOutputTypeDisplayLabel(out.type),
         value: summarizeOutputConfigForDisplay(out.type, out.config || {}),
         labelNodes: summarizeOutputTaxonomyNodes(out.type, out.config || {}),
-        required: true,
+        required: outputTypeHasRequiredField(out.type),
       };
     });
     return {
-      configVersion: TASK_DATA.configVersion || '',
+      /* §標記設定 第 1、2 條（Q70，#764 第 12 條）：「設定檔」顯示上傳的檔名，沒上傳就是空的。
+         原本固定顯示一個假的版本號。 */
+      configVersion: TASK_DATA.configFileName || '—',
       taskTypeLabel: getTaskTypeLabel(),
       summaryRows: summaryRows,
     };
@@ -7883,27 +8855,26 @@ function getTaskTypeLabel() {
     var taskName = getCurrentTaskName();
     var datasetSummary = TASK_DATA.datasetTotal + (state.lang === 'zh' ? ' 筆' : ' items');
     var settingsSummary = getSettingsSummary();
-    var annotatorGuidelineFiles = getTaskGuidelineRoleFiles('annotator').map(function(file) { return file.name; });
-    var reviewerGuidelineFiles = getTaskGuidelineRoleFiles('reviewer').map(function(file) { return file.name; });
-    var annotatorGuidelineFilesText = annotatorGuidelineFiles.length ? annotatorGuidelineFiles.join(', ') : t('guidelineFilesNone');
-    var reviewerGuidelineFilesText = reviewerGuidelineFiles.length ? reviewerGuidelineFiles.join(', ') : t('guidelineFilesNone');
     var annotatorGuidelineContent = getTaskGuidelineRoleText('annotator');
     var reviewerGuidelineContent = getTaskGuidelineRoleText('reviewer');
-    var annotatorGuidelineContentText = annotatorGuidelineContent || t('guidelineContentEmpty');
-    var reviewerGuidelineContentText = reviewerGuidelineContent || t('guidelineContentEmpty');
+    var annotatorGuidelineContentText = annotatorGuidelineContent ? truncateGuidelineSummary(annotatorGuidelineContent) : t('guidelineContentEmpty');
+    var reviewerGuidelineContentText = reviewerGuidelineContent ? truncateGuidelineSummary(reviewerGuidelineContent) : t('guidelineContentEmpty');
 
     renderBreadcrumbCurrent();
     setText('valueTaskName', taskName);
     setText('valueTaskType', getTaskTypeLabel());
     setText('valueDatasetSummary', datasetSummary);
+    setText('valueCreatedBy', TASK_DATA.createdBy || '—');
+    setText('valueCreatedAt', TASK_DATA.createdAt || '—');
+    setText('valueUpdatedAt', TASK_DATA.updatedAt || '—');
     setText('valueConfigVersion', settingsSummary.configVersion);
     setText('valueConfigTaskType', settingsSummary.taskTypeLabel);
     renderSettingsSummaryRows(settingsSummary.summaryRows);
-    setText('valueAnnotatorGuidelineStatus', hasTaskGuidelineRoleContent('annotator') ? t('guidelineUploaded') : t('guidelineEmpty'));
-    setText('valueAnnotatorGuidelineFilesSummary', annotatorGuidelineFilesText);
+    setText('valueAnnotatorGuidelineStatus', getGuidelineStatusText('annotator'));
+    renderGuidelineFileLinks('valueAnnotatorGuidelineFilesSummary', getTaskGuidelineRoleFiles('annotator'));
     setText('valueAnnotatorGuidelineContentSummary', annotatorGuidelineContentText);
-    setText('valueReviewerGuidelineStatus', hasTaskGuidelineRoleContent('reviewer') ? t('guidelineUploaded') : t('guidelineEmpty'));
-    setText('valueReviewerGuidelineFilesSummary', reviewerGuidelineFilesText);
+    setText('valueReviewerGuidelineStatus', getGuidelineStatusText('reviewer'));
+    renderGuidelineFileLinks('valueReviewerGuidelineFilesSummary', getTaskGuidelineRoleFiles('reviewer'));
     setText('valueReviewerGuidelineContentSummary', reviewerGuidelineContentText);
     setText('valueForceGuideline', TASK_DATA.forceGuideline ? t('yes') : t('no'));
 
@@ -7919,7 +8890,9 @@ function getTaskTypeLabel() {
     renderSettingsEditState();
   }
 
+  /* #766 D9：專案負責人原本會落進 else 而標成「標記員」。 */
   function getTaskRoleLabel(role) {
+    if (role === 'project_leader') return t('taskRoleProjectLeader');
     return role === 'reviewer' ? t('taskRoleReviewer') : t('taskRoleAnnotator');
   }
 
@@ -7930,6 +8903,7 @@ function getTaskTypeLabel() {
   }
 
   function getTaskRoleBadgeClass(role) {
+    if (role === 'project_leader') return 'role-badge';
     return role === 'reviewer' ? 'role-badge role-badge-reviewer' : 'role-badge role-badge-annotator';
   }
 
@@ -7958,9 +8932,44 @@ function getTaskTypeLabel() {
       syncUrlToViewState();
       return false;
     }
+    var tabChanged = state.activeTab !== nextTab;
     state.activeTab = nextTab;
-    syncUrlToViewState();
+    /* Q60：使用者切分頁才留歷史（silent 是載入與上一頁還原，不留）。 */
+    syncUrlToViewState(!silent && tabChanged);
+    if (!silent && tabChanged) showTabContentSkeleton();
     return true;
+  }
+
+  /* 載入中、空的與載入失敗（#763 第 20 條，維護者 2026-12-16 核准畫面 2）：切到別的
+     分頁時只有內容區變骨架，標頭與分頁列照常；讀螢幕的人聽到「載入中」。
+     原型沒有真的去抓資料，骨架停一下就收。 */
+  var tabSkeletonTimer = null;
+  function showTabContentSkeleton() {
+    var skeleton = document.getElementById('loadingSkeleton');
+    var mount = document.getElementById('tabPanelMount');
+    if (!skeleton || !mount || state.showSkeleton) return;
+    skeleton.classList.remove('hidden');
+    mount.classList.add('hidden');
+    setText('loadingSkeletonStatus', t('loadingLabel'));
+    if (tabSkeletonTimer) clearTimeout(tabSkeletonTimer);
+    tabSkeletonTimer = setTimeout(function() {
+      tabSkeletonTimer = null;
+      skeleton.classList.add('hidden');
+      mount.classList.remove('hidden');
+      setText('loadingSkeletonStatus', '');
+    }, 320);
+  }
+
+  /* 預設 4（#763 第 30 條）：手機上分頁列會左右滑，選中的分頁要自動捲進畫面。
+     只捲分頁列自己，不動整頁的垂直位置。 */
+  function scrollActiveTabIntoView() {
+    var bar = document.querySelector('.admin-tabs');
+    var active = bar && bar.querySelector('[role="tab"].active');
+    if (!bar || !active || bar.scrollWidth <= bar.clientWidth) return;
+    var left = active.offsetLeft - bar.offsetLeft;
+    var right = left + active.offsetWidth;
+    if (left < bar.scrollLeft) bar.scrollLeft = left;
+    else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = right - bar.clientWidth;
   }
 
   var TAB_BUTTON_IDS = {
@@ -7986,13 +8995,29 @@ function getTaskTypeLabel() {
     return false;
   }
 
+  /* §設定分頁 第 15 條（#764 第 4 條）：在對話框選「取消」（繼續編輯）或按 Esc，焦點回到
+     正在編輯的那個區塊的「取消」，不是剛點的導覽項。選「放棄變更」時，各個呼叫端
+     的 onConfirm 再把焦點移到「編輯」或要去的地方（Q64）。 */
+  var SETTINGS_CANCEL_BUTTON_IDS = {
+    overview: 'overviewCancelBtn',
+    settings: 'settingsCancelBtn',
+    guideline: 'guidelineCancelBtn',
+    sampling: 'samplingCancelBtn',
+    review: 'reviewCancelBtn'
+  };
+
+  function getDirtySectionCancelButton() {
+    var dirty = SETTINGS_SECTIONS.filter(isSettingsSectionDirty)[0];
+    return dirty ? document.getElementById(SETTINGS_CANCEL_BUTTON_IDS[dirty.stateKey]) : null;
+  }
+
   function openSettingsLeaveConfirm(onConfirm) {
     pendingSettingsLeave = onConfirm;
     var modal = document.getElementById('settingsLeaveModal');
     modal.classList.add('show');
     modal.setAttribute('aria-hidden', 'false');
     if (window.LabelSuiteModalFocus) {
-      window.LabelSuiteModalFocus.open(modal, { trigger: document.activeElement, onClose: closeSettingsLeaveConfirm });
+      window.LabelSuiteModalFocus.open(modal, { trigger: getDirtySectionCancelButton() || document.activeElement, onClose: closeSettingsLeaveConfirm });
     }
   }
 
@@ -8112,6 +9137,7 @@ function getTaskTypeLabel() {
        overview action row (member gap) when returning to it. */
     if (overviewActive) renderPublishActions();
     renderSettingsSectionNav();
+    scrollActiveTabIntoView();
   }
 
   function renderMemberTable() {
@@ -8124,11 +9150,16 @@ function getTaskTypeLabel() {
 
     var total = TASK_MEMBERS.length;
     var totalPages = Math.max(1, Math.ceil(total / state.memberPageSize));
-    if (state.memberPage > totalPages) state.memberPage = totalPages;
+    if (state.memberPage > totalPages) state.memberPage = 1;
 
     var startIndex = (state.memberPage - 1) * state.memberPageSize;
+    /* 畫面 6：專案負責人固定在第一列，其餘照加入順序。 */
     var pageMembers = TASK_MEMBERS.map(function(member, index) {
       return { member: member, index: index };
+    }).sort(function(a, b) {
+      var aLeader = a.member.taskRole === 'project_leader' ? 0 : 1;
+      var bLeader = b.member.taskRole === 'project_leader' ? 0 : 1;
+      return aLeader - bLeader || a.index - b.index;
     }).slice(startIndex, startIndex + state.memberPageSize);
 
     pageMembers.forEach(function(item) {
@@ -8171,18 +9202,16 @@ function getTaskTypeLabel() {
       var wrap = document.createElement('div');
       wrap.className = 'inline-actions';
 
+      /* §成員管理 第 31 條（Q75，畫面 6）：最後一位啟用中的專案負責人，「移除」「停用」
+         看得到但不可用，並說明原因。 */
+      var isLastLeader = isLastActiveProjectLeader(member);
       var removeBtn = document.createElement('button');
       removeBtn.className = 'mini-btn mini-btn-danger';
       removeBtn.type = 'button';
-      removeBtn.disabled = state.taskRole !== 'project_leader';
+      removeBtn.disabled = state.taskRole !== 'project_leader' || isLastLeader;
       removeBtn.textContent = t('actionRemove');
-      removeBtn.addEventListener('click', function() {
-        openMemberActionModal({
-          type: 'remove',
-          index: item.index,
-          title: t('memberActionModalTitle'),
-          message: interpolate(t('memberActionModalBodyRemove'), { name: member.name, role: getTaskRoleLabel(member.taskRole) }),
-        });
+      removeBtn.addEventListener('click', function(e) {
+        openMemberActionModal(buildMemberAction('remove', item.index), e.currentTarget);
       });
 
       wrap.appendChild(removeBtn);
@@ -8190,22 +9219,22 @@ function getTaskTypeLabel() {
         var toggleBtn = document.createElement('button');
         toggleBtn.className = member.status === 'active' ? 'mini-btn mini-btn-warning' : 'mini-btn mini-btn-success';
         toggleBtn.type = 'button';
-        toggleBtn.disabled = state.taskRole !== 'project_leader';
+        toggleBtn.disabled = state.taskRole !== 'project_leader' || isLastLeader;
         toggleBtn.textContent = member.status === 'active' ? t('actionDisable') : t('actionEnable');
-        toggleBtn.addEventListener('click', function() {
-          openMemberActionModal({
-            type: member.status === 'active' ? 'disable' : 'enable',
-            index: item.index,
-            title: t('memberActionModalTitle'),
-            message: interpolate(
-              member.status === 'active' ? t('memberActionModalBodyDisable') : t('memberActionModalBodyEnable'),
-              { name: member.name, role: getTaskRoleLabel(member.taskRole) }
-            ),
-          });
+        toggleBtn.addEventListener('click', function(e) {
+          /* §移除與停用的後果 第 1 條（Q78，#766 D14）：停用要確認，啟用直接生效。 */
+          if (member.status === 'active') openMemberActionModal(buildMemberAction('disable', item.index), e.currentTarget);
+          else applyMemberAction({ type: 'enable', index: item.index });
         });
         wrap.appendChild(toggleBtn);
       }
       tdActions.appendChild(wrap);
+      if (isLastLeader) {
+        var leaderNote = document.createElement('p');
+        leaderNote.className = 'member-action-note';
+        leaderNote.textContent = t('lastProjectLeaderNote');
+        tdActions.appendChild(leaderNote);
+      }
       tr.appendChild(tdActions);
       tbody.appendChild(tr);
     });
@@ -8218,7 +9247,7 @@ function getTaskTypeLabel() {
     if (!bar) return;
 
     var totalPages = Math.max(1, Math.ceil(total / state.memberPageSize));
-    if (state.memberPage > totalPages) state.memberPage = totalPages;
+    if (state.memberPage > totalPages) state.memberPage = 1;
 
     var info = document.getElementById('memberPaginationInfo');
     if (info) {
@@ -8288,20 +9317,48 @@ function getTaskTypeLabel() {
     return 'user_' + localPart.replace(/[^a-z0-9]/g, '_');
   }
 
-  function getAvailablePlatformUsers(query) {
-    var needle = String(query || '').trim().toLowerCase();
-    if (!needle) return [];
-    return PLATFORM_USERS.filter(function(user) {
-      var inTask = TASK_MEMBERS.some(function(member) { return member.email === user.email; });
-      if (inTask) return false;
-      return [user.account, user.name, user.email].some(function(value) {
-        return String(value || '').toLowerCase().indexOf(needle) >= 0;
-      });
+  /* §成員管理 第 4、8 條（Q74，#766 D1）：至少 2 個字才搜尋、一次最多顯示
+     MEMBER_SEARCH_LIMIT 筆；只排除已經在這個任務持有「這次選的角色」的人，有別的
+     角色的人照樣搜得到。原本有任何角色就搜不到。 */
+  var MEMBER_SEARCH_MIN_CHARS = 2;
+  var MEMBER_SEARCH_LIMIT = 10;
+
+  function memberHoldsRole(email, role) {
+    return TASK_MEMBERS.some(function(member) {
+      return String(member.email || '').toLowerCase() === String(email || '').toLowerCase() && member.taskRole === role;
     });
   }
 
+  function getAvailablePlatformUsers(query, role) {
+    var needle = String(query || '').trim().toLowerCase();
+    if (needle.length < MEMBER_SEARCH_MIN_CHARS) return [];
+    return PLATFORM_USERS.filter(function(user) {
+      if (memberHoldsRole(user.email, role)) return false;
+      return [user.account, user.name, user.email].some(function(value) {
+        return String(value || '').toLowerCase().indexOf(needle) >= 0;
+      });
+    }).slice(0, MEMBER_SEARCH_LIMIT);
+  }
+
+  /* §成員管理 第 6 條（Q74）：「目前已在任務數量」只算這個人有沒有啟用中的角色，同一個任務
+     兩個角色仍是一個任務；第一個啟用角色出現時加一，最後一個消失時減一。 */
+  function hasActiveRoleInTask(email) {
+    return TASK_MEMBERS.some(function(member) {
+      return String(member.email || '').toLowerCase() === String(email || '').toLowerCase() && member.status === 'active';
+    });
+  }
+
+  function syncPlatformTaskCount(email, wasActive) {
+    var user = PLATFORM_USERS.filter(function(item) { return item.email === email; })[0];
+    if (!user) return;
+    var isActive = hasActiveRoleInTask(email);
+    if (isActive && !wasActive) user.activeTaskCount = (user.activeTaskCount || 0) + 1;
+    if (!isActive && wasActive) user.activeTaskCount = Math.max(0, (user.activeTaskCount || 0) - 1);
+  }
+
   function addPlatformUserToTask(user, role) {
-    if (!user || TASK_MEMBERS.some(function(member) { return member.email === user.email; })) return;
+    if (!user || memberHoldsRole(user.email, role)) return;
+    var wasActive = hasActiveRoleInTask(user.email);
     TASK_MEMBERS.push({
       id: user.id || deriveUserIdFromEmail(user.email),
       name: user.name,
@@ -8311,11 +9368,84 @@ function getTaskTypeLabel() {
       joinedAt: '2026-04-21 10:25',
       lastActive: '-',
     });
-    user.activeTaskCount = (user.activeTaskCount || 0) + 1;
+    syncPlatformTaskCount(user.email, wasActive);
     persistTaskMembers();
     showToast(t('toastMemberUpdated'));
     trackEvent('prototype_member_added', { member_email: user.email, role: role, source: 'platform_search' });
     renderMemberManagement();
+  }
+
+  function appendMemberSearchMessageRow(tbody, message, withRetry) {
+    var tr = document.createElement('tr');
+    tr.className = 'empty-state-row';
+    var td = document.createElement('td');
+    td.colSpan = 5;
+    td.className = 'empty-state-td';
+    var box = document.createElement('div');
+    box.className = 'empty-state empty-state-cell';
+    var msg = document.createElement('p');
+    msg.className = 'empty-state-desc';
+    msg.textContent = message;
+    box.appendChild(msg);
+    if (withRetry) {
+      var retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'mini-btn';
+      retry.textContent = t('memberSearchRetry');
+      retry.addEventListener('click', function() {
+        state.memberSearchFailedOnce = true;
+        runMemberSearch();
+      });
+      box.appendChild(retry);
+    }
+    td.appendChild(box);
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+
+  /* 維護者 2026-12-16 核准畫面 8（#766 D15）：搜尋中顯示骨架列。 */
+  function appendMemberSearchSkeletonRows(tbody) {
+    for (var i = 0; i < 3; i++) {
+      var tr = document.createElement('tr');
+      tr.className = 'skeleton-row';
+      tr.setAttribute('aria-hidden', 'true');
+      for (var c = 0; c < 5; c++) {
+        var td = document.createElement('td');
+        var bar = document.createElement('div');
+        bar.className = 'skeleton-line body';
+        td.appendChild(bar);
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+  }
+
+  /* 原型以網址參數重現搜尋的兩種狀態：`sim_member_search=loading` 停在骨架，
+     `sim_member_search=error` 第一次搜尋失敗（按「重試」後成功）。 */
+  var memberSearchTimer = null;
+  function getMemberSearchSim() {
+    var value = new URLSearchParams(window.location.search).get('sim_member_search');
+    return value === 'loading' || value === 'error' ? value : null;
+  }
+
+  function runMemberSearch() {
+    var input = document.getElementById('memberSearchInput');
+    var query = String(input ? input.value : '').trim();
+    if (query.length < MEMBER_SEARCH_MIN_CHARS) {
+      state.memberSearchStatus = 'idle';
+      renderMemberSearchResults();
+      return;
+    }
+    state.memberSearchStatus = 'loading';
+    renderMemberSearchResults();
+    if (memberSearchTimer) clearTimeout(memberSearchTimer);
+    var sim = getMemberSearchSim();
+    if (sim === 'loading') return;
+    memberSearchTimer = setTimeout(function() {
+      memberSearchTimer = null;
+      state.memberSearchStatus = sim === 'error' && !state.memberSearchFailedOnce ? 'error' : 'done';
+      renderMemberSearchResults();
+    }, 300);
   }
 
   function renderMemberSearchResults() {
@@ -8326,39 +9456,24 @@ function getTaskTypeLabel() {
     var roleSelect = document.getElementById('memberSearchRoleSelect');
     var query = input ? input.value : '';
     var normalizedQuery = String(query || '').trim();
-    var available = getAvailablePlatformUsers(query);
-    if (!normalizedQuery) {
-      var idleTr = document.createElement('tr');
-      var idleTd = document.createElement('td');
-      idleTd.colSpan = 5;
-      idleTd.className = 'empty-state-td';
-      var idleBox = document.createElement('div');
-      idleBox.className = 'empty-state empty-state-cell';
-      var idleMsg = document.createElement('p');
-      idleMsg.className = 'empty-state-desc';
-      idleMsg.textContent = t('memberSearchIdle');
-      idleBox.appendChild(idleMsg);
-      idleTd.appendChild(idleBox);
-      idleTr.className = 'empty-state-row';
-      idleTr.appendChild(idleTd);
-      tbody.appendChild(idleTr);
+    var table = document.getElementById('memberSearchTable');
+    if (table) table.setAttribute('aria-busy', state.memberSearchStatus === 'loading' ? 'true' : 'false');
+    /* 畫面 8：少於 2 個字「請輸入至少 2 個字」。 */
+    if (normalizedQuery.length < MEMBER_SEARCH_MIN_CHARS) {
+      appendMemberSearchMessageRow(tbody, t('memberSearchMinChars'), false);
       return;
     }
+    if (state.memberSearchStatus === 'loading') {
+      appendMemberSearchSkeletonRows(tbody);
+      return;
+    }
+    if (state.memberSearchStatus === 'error') {
+      appendMemberSearchMessageRow(tbody, t('memberSearchFailed'), true);
+      return;
+    }
+    var available = getAvailablePlatformUsers(query, roleSelect ? roleSelect.value : 'annotator');
     if (!available.length) {
-      var emptyTr = document.createElement('tr');
-      var emptyTd = document.createElement('td');
-      emptyTd.colSpan = 5;
-      emptyTd.className = 'empty-state-td';
-      var emptyBox = document.createElement('div');
-      emptyBox.className = 'empty-state empty-state-cell';
-      var emptyMsg = document.createElement('p');
-      emptyMsg.className = 'empty-state-desc';
-      emptyMsg.textContent = t('memberSearchEmpty');
-      emptyBox.appendChild(emptyMsg);
-      emptyTd.appendChild(emptyBox);
-      emptyTr.className = 'empty-state-row';
-      emptyTr.appendChild(emptyTd);
-      tbody.appendChild(emptyTr);
+      appendMemberSearchMessageRow(tbody, t('memberSearchEmpty'), false);
       return;
     }
 
@@ -8400,13 +9515,23 @@ function getTaskTypeLabel() {
     var input = document.getElementById('memberInviteEmailInput');
     var roleSelect = document.getElementById('memberInviteRoleSelect');
     if (!input || !roleSelect) return;
+    if (isMailServiceOff()) return;
     var email = String(input.value || '').trim().toLowerCase();
+    setInviteError('');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       showToast(t('errMemberInviteEmail'), true);
       return;
     }
-    if (TASK_MEMBERS.some(function(member) { return String(member.email || '').toLowerCase() === email; })) {
+    /* §成員管理 第 10 條（#766 D2）：同一個 Email、同一個角色才算重複；他已經有別的
+       角色不算。 */
+    if (memberHoldsRole(email, roleSelect.value)) {
       showToast(t('errMemberDuplicate'), true);
+      return;
+    }
+    /* 畫面 8：寄送失敗「邀請沒有寄出，請稍後再試。」並保留已填內容（原型以
+       `?sim_invite_error=1` 重現）。 */
+    if (new URLSearchParams(window.location.search).get('sim_invite_error') === '1') {
+      setInviteError(t('memberInviteFailed'));
       return;
     }
     /* This invited-member path is currently unreachable: invited status
@@ -8432,16 +9557,81 @@ function getTaskTypeLabel() {
     renderMemberManagement();
   }
 
-  function openMemberActionModal(action) {
+  function setInviteError(message) {
+    var error = document.getElementById('memberInviteError');
+    if (!error) return;
+    error.textContent = message;
+    error.classList.toggle('show', Boolean(message));
+  }
+
+  /* §成員管理 第 30 條（Q77）：這個部署沒有設定寄信服務，沿用帳號頁的 `sim_no_mail=1`。 */
+  function isMailServiceOff() {
+    return new URLSearchParams(window.location.search).get('sim_no_mail') === '1';
+  }
+
+  function isLastActiveProjectLeader(member) {
+    if (member.taskRole !== 'project_leader' || member.status !== 'active') return false;
+    return TASK_MEMBERS.filter(function(item) {
+      return item.taskRole === 'project_leader' && item.status === 'active';
+    }).length <= 1;
+  }
+
+  /* 他在標記進度裡還沒送出的作業數（試標各回合與正式標記加總）。 */
+  function getAnnotatorPendingCount(member) {
+    var total = 0;
+    (ANNOTATION_PROGRESS.rounds || []).concat([ANNOTATION_PROGRESS.official]).forEach(function(stage) {
+      var progressMember = stage && getProgressMemberByName(stage, member.name);
+      if (progressMember && progressMember.pending > 0) total += Number(progressMember.pending);
+    });
+    return total;
+  }
+
+  /* 維護者 2026-12-16 核准畫面 7（#766 D5、D7，§移除與停用的後果 第 2、6、8 條）：確認視窗
+     寫出姓名與角色，標記員與審核員的後果分開寫；沒有未完成作業時省略那一句；人數
+     會因此不足時再加註發布會被擋。 */
+  function buildMemberAction(type, index) {
+    var member = TASK_MEMBERS[index];
+    var isReviewer = member.taskRole === 'reviewer';
+    var roleLabel = getTaskRoleLabel(member.taskRole);
+    var pending = isReviewer ? getReviewWorkload(member.id).pending : getAnnotatorPendingCount(member);
+    var verb = type === 'remove' ? 'Remove' : 'Disable';
+    var who = isReviewer ? 'Reviewer' : 'Annotator';
+    var parts = [t('memberAction' + verb + who + 'Kept')];
+    if (pending > 0) parts.push(interpolate(t('memberAction' + verb + who + 'PendingTpl'), { n: pending }));
+    parts.push(t('memberAction' + verb + who + 'After'));
+    if (type === 'disable' && member.status === 'active' && !isReviewer && member.taskRole === 'annotator' &&
+        getActiveAnnotatorMembers().length - 1 < Number(TASK_DATA.minAnnotators)) {
+      parts.push(interpolate(t('memberActionDisableAnnotatorShortTpl'), { min: TASK_DATA.minAnnotators }));
+    }
+    /* §移除與停用的後果 第 8 條（Q73）：停用**或移除**審核員之後不再有可接件的審核員，都要先警告。
+       停用的那一句是核准文案；移除沿用同一句、只把「停用後」換成「移除後」。 */
+    if (isReviewer && member.status === 'active') {
+      var arbiters = getEffectiveArbiterIds(TASK_DATA.arbiterIds);
+      var remaining = getEffectiveReviewerIds(TASK_DATA.reviewerIds).filter(function(id) {
+        return id !== member.id && arbiters.indexOf(id) < 0;
+      });
+      if (!remaining.length) parts.push(t('memberAction' + verb + 'ReviewerNoneLeft'));
+    }
+    return {
+      type: type,
+      index: index,
+      title: interpolate(t(type === 'remove' ? 'memberActionRemoveTitleTpl' : 'memberActionDisableTitleTpl'), { name: member.name, role: roleLabel }),
+      message: parts.filter(Boolean).join(''),
+      confirmLabel: t(type === 'remove' ? 'actionRemove' : 'actionDisable')
+    };
+  }
+
+  function openMemberActionModal(action, triggerEl) {
     state.pendingMemberAction = action;
     setText('memberActionModalTitle', action.title);
     setText('memberActionModalBody', action.message);
+    setText('memberActionConfirmBtn', action.confirmLabel || t('memberActionConfirmBtn'));
     var modal = document.getElementById('memberActionModal');
     modal.classList.add('show');
     modal.setAttribute('aria-hidden', 'false');
     /* G-43: focus trap and focus return via shared/modal-focus.js */
     if (window.LabelSuiteModalFocus) {
-      window.LabelSuiteModalFocus.open(modal, { trigger: document.activeElement, onClose: closeMemberActionModal });
+      window.LabelSuiteModalFocus.open(modal, { trigger: triggerEl || document.activeElement, onClose: closeMemberActionModal });
     }
   }
 
@@ -8456,24 +9646,51 @@ function getTaskTypeLabel() {
   function executeMemberAction() {
     var action = state.pendingMemberAction;
     if (!action) return;
+    closeMemberActionModal();
+    applyMemberAction(action);
+  }
+
+  /* §移除與停用的後果（#766 D4、D6、D8）：只作用在被選到的那一列角色。
+     標記員：移除或停用都把還沒送出的作業改為未指派（D4：原本停用只改狀態）；
+     重新啟用不會把它們拿回來（D8）。審核員：待審退回審核池由審核派工推導，
+     不在這裡產生標記作業（D6：原本會多出一筆標記作業未指派）。 */
+  function applyMemberAction(action) {
     var target = TASK_MEMBERS[action.index];
-    if (!target) {
-      closeMemberActionModal();
-      return;
-    }
+    if (!target) return;
+    if (isLastActiveProjectLeader(target) && action.type !== 'enable') return;
+    var targetEmail = target.email;
+    var wasActive = hasActiveRoleInTask(targetEmail);
 
     if (action.type === 'remove') {
-      createUnassignedAssignmentsForRemovedMember(target);
+      if (target.taskRole === 'annotator') createUnassignedAssignmentsForRemovedMember(target);
+      if (target.taskRole === 'reviewer') {
+        /* §審核設定 第 16 條（Q73）：被移除的審核員移出審核員與仲裁者兩份名單、不恢復；
+           之後再被加回來也要重新勾選。停用則保留在名單裡，重新啟用時恢復勾選。 */
+        var removedId = target.id;
+        var notRemoved = function(id) { return id !== removedId; };
+        TASK_DATA.reviewerIds = (TASK_DATA.reviewerIds || []).filter(notRemoved);
+        TASK_DATA.arbiterIds = (TASK_DATA.arbiterIds || []).filter(notRemoved);
+        persistTaskEdits({
+          taskData: { reviewerIds: TASK_DATA.reviewerIds, arbiterIds: TASK_DATA.arbiterIds },
+          profile: { reviewerIds: TASK_DATA.reviewerIds, arbiterIds: TASK_DATA.arbiterIds }
+        });
+      }
       TASK_MEMBERS.splice(action.index, 1);
     } else if (action.type === 'disable') {
+      if (target.taskRole === 'annotator') createUnassignedAssignmentsForRemovedMember(target);
+      if (target.taskRole === 'reviewer') {
+        /* D8：記下這次退回審核池的待審筆數，重新啟用後不會自動取回。 */
+        refreshReviewWorkload();
+        target.releasedReviewCount = (Number(target.releasedReviewCount) || 0) + getReviewWorkload(target.id).pending;
+      }
       target.status = 'disabled';
     } else if (action.type === 'enable') {
       target.status = 'active';
     }
+    syncPlatformTaskCount(targetEmail, wasActive);
     persistTaskMembers();
     showToast(t('toastMemberUpdated'));
     trackEvent('prototype_member_action_confirmed', { action_type: action.type, member_email: target.email || '' });
-    closeMemberActionModal();
     renderMemberManagement();
     renderAnnotationProgress();
     /* Membership changes feed the review-settings arbiter pool; refresh its
@@ -8508,6 +9725,20 @@ function getTaskTypeLabel() {
     REVIEW_POOLS_DERIVED = wsData.listReviewPoolItems
       ? wsData.listReviewPoolItems(TASK_DATA.taskId, getSelectedRunType())
       : { awaitingArbitration: [], pendingExceptions: [] };
+    /* §移除與停用的後果「停用審核員」與第 5 條（#766 D8）：重新啟用只恢復可被指派的資格，
+       不會自動取回停用時退回的待審。computeReviewWorkload() 依當下的啟用名單重新發牌，
+       停用時那幾筆一重新啟用就會回到他身上；所以停用時記下退回的筆數
+       （releasedReviewCount，見 applyMemberAction()），這裡把那幾筆留在未指派池。
+       原型只有筆數、沒有逐筆的派工紀錄，所以以筆數扣回。 */
+    TASK_MEMBERS.forEach(function(member) {
+      var released = Number(member.releasedReviewCount) || 0;
+      if (member.taskRole !== 'reviewer' || member.status !== 'active' || !released) return;
+      var load = REVIEW_WORKLOAD_DERIVED.byReviewer[member.id];
+      if (!load) return;
+      var moved = Math.min(released, load.pending);
+      load.pending -= moved;
+      REVIEW_WORKLOAD_DERIVED.unassigned += moved;
+    });
   }
 
   function getReviewWorkload(id) {
@@ -8571,12 +9802,18 @@ function getTaskTypeLabel() {
     renderMemberSearchResults();
     renderReviewAssignment();
     var isLeader = state.taskRole === 'project_leader';
+    var mailOff = isMailServiceOff();
     var sendBtn = document.getElementById('memberInviteSendBtn');
-    if (sendBtn) sendBtn.disabled = !isLeader;
+    if (sendBtn) sendBtn.disabled = !isLeader || mailOff;
     var emailInput = document.getElementById('memberInviteEmailInput');
-    if (emailInput) emailInput.disabled = !isLeader;
+    if (emailInput) emailInput.disabled = !isLeader || mailOff;
     var roleSelect = document.getElementById('memberInviteRoleSelect');
-    if (roleSelect) roleSelect.disabled = !isLeader;
+    if (roleSelect) roleSelect.disabled = !isLeader || mailOff;
+    var noMailNote = document.getElementById('memberInviteNoMailNote');
+    if (noMailNote) {
+      noMailNote.textContent = t('memberInviteNoMail');
+      noMailNote.classList.toggle('hidden', !mailOff);
+    }
     syncUrlToViewState();
   }
 
@@ -8812,6 +10049,7 @@ function getTaskTypeLabel() {
       }
       btn.addEventListener('click', function() {
         state.progressStage = round.id;
+        state.progressStageChosen = true;
         renderAnnotationProgress();
       });
       container.appendChild(btn);
@@ -8823,6 +10061,7 @@ function getTaskTypeLabel() {
     officialBtn.textContent = t('stageOfficialTitle');
     officialBtn.addEventListener('click', function() {
       state.progressStage = 'official';
+      state.progressStageChosen = true;
       renderAnnotationProgress();
     });
     container.appendChild(officialBtn);
@@ -9579,7 +10818,9 @@ function getTaskTypeLabel() {
       if (state.taskRole === 'reviewer') {
         return entry.memberEmail === getCurrentUserEmail();
       }
-      if (state.workLogMember !== 'all' && entry.memberEmail !== state.workLogMember) {
+      /* §網址與畫面狀態同步 第 9 條（Q61，#763 第 28 條）：人員篩選存成員識別碼，
+         不存 Email 或姓名；比對時才由識別碼查回 Email。 */
+      if (state.workLogMember !== 'all' && entry.memberEmail !== getWorkLogMemberEmail(state.workLogMember)) {
         return false;
       }
       return true;
@@ -9703,8 +10944,16 @@ function getTaskTypeLabel() {
   }
 
   function getTaskRoleByEmail(email) {
-    var target = TASK_MEMBERS.find(function(member) { return member.email === email; });
+    /* The work log counts annotation and review work, so a person who is also
+       the project leader is listed under that working role. */
+    var target = TASK_MEMBERS.find(function(member) { return member.email === email && member.taskRole !== 'project_leader'; }) ||
+      TASK_MEMBERS.find(function(member) { return member.email === email; });
     return target && target.taskRole ? target.taskRole : 'annotator';
+  }
+
+  function getWorkLogMemberEmail(memberId) {
+    var member = TASK_MEMBERS.filter(function(item) { return item.id === memberId; })[0];
+    return member ? member.email : null;
   }
 
   function renderWorkLogMemberOptions() {
@@ -9725,14 +10974,18 @@ function getTaskTypeLabel() {
     defaultOpt.textContent = t('workLogMemberAll');
     memberSelect.appendChild(defaultOpt);
 
+    var seenMemberIds = {};
     TASK_MEMBERS.forEach(function(member) {
+      /* 一人兩個角色是兩列名冊（§成員管理 第 8 條），篩選只列一次這個人。 */
+      if (seenMemberIds[member.id]) return;
+      seenMemberIds[member.id] = true;
       var opt = document.createElement('option');
-      opt.value = member.email;
+      opt.value = member.id;
       opt.textContent = member.name;
       memberSelect.appendChild(opt);
     });
 
-    var hasSelected = TASK_MEMBERS.some(function(member) { return member.email === state.workLogMember; });
+    var hasSelected = TASK_MEMBERS.some(function(member) { return member.id === state.workLogMember; });
     if (state.workLogMember !== 'all' && !hasSelected) {
       state.workLogMember = 'all';
     }
@@ -9874,7 +11127,7 @@ function getTaskTypeLabel() {
     if (!bar) return;
 
     var totalPages = Math.max(1, Math.ceil(total / state.wlPageSize));
-    if (state.wlPage > totalPages) state.wlPage = totalPages;
+    if (state.wlPage > totalPages) state.wlPage = 1;
 
     bar.classList.toggle('hidden', total === 0);
 
@@ -10771,7 +12024,7 @@ function getTaskTypeLabel() {
     var config = getExportConfigData();
     var manifest = {
       task_id: TASK_DATA.taskId,
-      task_name: c.lang === 'en' ? TASK_DATA.taskNameEn : TASK_DATA.taskNameZh,
+      task_name: getCurrentTaskName(),
       task_type: TASK_DATA.taskTypeKey,
       export_format: 'json',
       exported_at: c.exportedAt,
@@ -10800,7 +12053,7 @@ function getTaskTypeLabel() {
     var items = samples.map(function(sample, sampleIndex) {
       return {
         task_id: TASK_DATA.taskId,
-        task_name: c.lang === 'en' ? TASK_DATA.taskNameEn : TASK_DATA.taskNameZh,
+        task_name: getCurrentTaskName(),
         task_type: TASK_DATA.taskTypeKey,
         run_stage: sample.stage,
         sample_snapshot_id: getExportSampleSnapshotId(sample.stage),
@@ -10845,7 +12098,7 @@ function getTaskTypeLabel() {
         var reviewData = buildExportReviewData(annotation, sample.sampleId + '-' + (annotationIndex + 1));
         rows.push(Object.assign({
           task_id: TASK_DATA.taskId,
-          task_name: c.lang === 'en' ? TASK_DATA.taskNameEn : TASK_DATA.taskNameZh,
+          task_name: getCurrentTaskName(),
           task_type: TASK_DATA.taskTypeKey,
           run_stage: sample.stage,
           sample_snapshot_id: getExportSampleSnapshotId(sample.stage),
@@ -11362,7 +12615,7 @@ function getTaskTypeLabel() {
     if (!bar) return;
 
     var totalPages = Math.max(1, Math.ceil(total / state.arPageSize));
-    if (state.arPage > totalPages) state.arPage = totalPages;
+    if (state.arPage > totalPages) state.arPage = 1;
 
     bar.classList.toggle('hidden', total === 0);
 
@@ -11455,7 +12708,7 @@ function getTaskTypeLabel() {
     var tableSection = document.getElementById('arTableSection');
     var emptyState = document.getElementById('arEmptyState');
     var totalPages = Math.max(1, Math.ceil(samples.length / state.arPageSize));
-    if (state.arPage > totalPages) state.arPage = totalPages;
+    if (state.arPage > totalPages) state.arPage = 1;
 
     if (samples.length === 0) {
       if (tableSection) tableSection.classList.add('hidden');
@@ -11859,6 +13112,9 @@ function getTaskTypeLabel() {
         : interpolate(t('completeBlockerReviewTpl'), { count: blocker.count });
     }
     if (blocker.code === 'disputed_units') {
+      /* 概覽第 15 條（#763 第 13 條）：未滿足要說出還差什麼。沒有審核資料時
+         count 是 0，原本寫成「尚有 0 個」；判斷邏輯本身屬 #768，這裡只改說法。 */
+      if (!blocker.count) return t(trial ? 'trialBlockerDisputedNoData' : 'completeBlockerDisputedNoData');
       return interpolate(t(trial ? 'trialBlockerDisputedTpl' : 'completeBlockerDisputedTpl'), { count: blocker.count });
     }
     if (blocker.code === 'quality_metrics_not_ready') {
@@ -11929,6 +13185,35 @@ function getTaskTypeLabel() {
     var tabAnnotationProgress = document.getElementById('tabAnnotationProgress');
     var tabWorkLog = document.getElementById('tabWorkLog');
     var tabMemberManagement = document.getElementById('tabMemberManagement');
+
+    /* Q60（#763 第 24 條）：上一頁回到前一個分頁。只還原分頁與網址上的畫面狀態；
+       設定有未儲存的變更時先問（§設定分頁 第 14 條），選繼續編輯就把設定分頁
+       的網址推回去，留在原處。 */
+    window.addEventListener('popstate', function() {
+      var params = new URLSearchParams(window.location.search);
+      var targetTab = params.get('tab') || 'overview';
+      function applyPopped() {
+        cancelOverviewInlineEdits(true);
+        setTabByRole(targetTab, true);
+        applyViewStateFromUrl(params, null);
+        renderTabs();
+        if (state.activeTab === 'annotation-results') renderAnnotationResults();
+        if (state.activeTab === 'annotation-progress') renderAnnotationProgress();
+        if (state.activeTab === 'work-log') renderWorkLog();
+        if (state.activeTab === 'member-management') renderMemberManagement();
+        showTabContentSkeleton();
+      }
+      if (state.activeTab === 'settings' && targetTab !== 'settings' && SETTINGS_SECTIONS.some(isSettingsSectionDirty)) {
+        var poppedUrl = window.location.href;
+        syncUrlToViewState(true);
+        openSettingsLeaveConfirm(function() {
+          window.history.replaceState(window.history.state, '', poppedUrl);
+          applyPopped();
+        });
+        return;
+      }
+      applyPopped();
+    });
 
     tabOverview.addEventListener('click', function() {
       setTabByRole('overview');
@@ -12060,10 +13345,18 @@ function getTaskTypeLabel() {
         var ids = state.reviewDraft.reviewerIds;
         var idx = ids.indexOf(e.target.value);
         if (e.target.checked && idx < 0) ids.push(e.target.value);
+        var removedNames = state.reviewDraft.autoRemovedArbiterNames || (state.reviewDraft.autoRemovedArbiterNames = []);
+        var memberName = (getActiveReviewerMembers().filter(function(member) { return member.id === e.target.value; })[0] || {}).name;
+        if (e.target.checked && memberName && removedNames.indexOf(memberName) >= 0) {
+          removedNames.splice(removedNames.indexOf(memberName), 1);
+        }
         if (!e.target.checked && idx >= 0) {
           ids.splice(idx, 1);
           var arbiterIdx = state.reviewDraft.arbiterIds.indexOf(e.target.value);
-          if (arbiterIdx >= 0) state.reviewDraft.arbiterIds.splice(arbiterIdx, 1);
+          if (arbiterIdx >= 0) {
+            state.reviewDraft.arbiterIds.splice(arbiterIdx, 1);
+            if (memberName && removedNames.indexOf(memberName) < 0) removedNames.push(memberName);
+          }
         }
         markReviewDirty();
         renderReviewFormState();
@@ -12082,6 +13375,7 @@ function getTaskTypeLabel() {
         if (e.target.checked && idx < 0) ids.push(e.target.value);
         if (!e.target.checked && idx >= 0) ids.splice(idx, 1);
         markReviewDirty();
+        renderReviewError();
       });
     }
 
@@ -12141,6 +13435,8 @@ function getTaskTypeLabel() {
     if (editTaskNameInput) {
       editTaskNameInput.addEventListener('input', function() {
         setOverviewEditError('');
+        updateTaskNameCounter();
+        if (editTaskNameInput.value.trim()) showFieldError('errTaskName', false);
         markDirty();
       });
     }
@@ -12170,7 +13466,10 @@ function getTaskTypeLabel() {
         }
         e.target.value = normalized;
         if (!state.samplingDraft.targetAgreementOverrides) state.samplingDraft.targetAgreementOverrides = {};
-        state.samplingDraft.targetAgreementOverrides[outputType] = normalized === '' ? NaN : Number(normalized);
+        /* §抽樣設定 第 10 條（#766 B3）：沒填就是沒有覆寫，用登錄表的預設門檻；預設值只是
+           提示值，不是填進去的值，所以清空不會被擋。 */
+        if (normalized === '') delete state.samplingDraft.targetAgreementOverrides[outputType];
+        else state.samplingDraft.targetAgreementOverrides[outputType] = Number(normalized);
         markSamplingDirty();
       });
     }
@@ -12180,7 +13479,8 @@ function getTaskTypeLabel() {
         if (!state.samplingEditMode || !state.samplingDraft) return;
         var digits = String(e.target.value || '').replace(/[^\d]/g, '');
         e.target.value = digits;
-        state.samplingDraft.minAnnotators = digits === '' ? NaN : Math.max(2, Math.floor(Number(digits)));
+        /* #766 B4：填 1 要擋下並顯示錯誤，不得悄悄改成 2。 */
+        state.samplingDraft.minAnnotators = digits === '' ? NaN : Math.floor(Number(digits));
         markSamplingDirty();
       });
     }
@@ -12188,9 +13488,15 @@ function getTaskTypeLabel() {
     if (isolationToggle) {
       isolationToggle.addEventListener('change', function(e) {
         if (!state.samplingEditMode || !state.samplingDraft) return;
-        state.samplingDraft.isolationEnabled = Boolean(e.target.checked);
-        state.samplingDraft.isolationLastActor = (I18N[state.lang].userName || I18N.zh.userName)[state.taskRole] || 'User';
-        state.samplingDraft.isolationLastUpdated = '2026-04-21 10:03';
+        /* §抽樣設定 第 16 條、§資料隔離 第 7、8 條（Q72，#766 B7）：關掉開關的當下就
+           二次確認，選取消恢復成開啟；重新開啟不用確認。發布時不再問。
+           異動紀錄改在儲存時、而且值真的變了才寫（B8，見 saveSamplingEdit()）。 */
+        if (!e.target.checked) {
+          e.target.checked = true;
+          openRiskModal('isolationOff', e.target);
+          return;
+        }
+        state.samplingDraft.isolationEnabled = true;
         markSamplingDirty();
         renderSamplingState();
       });
@@ -12198,22 +13504,17 @@ function getTaskTypeLabel() {
 
     /* issue singyichen/label-suite#1403: delegated on the card so the retry button inside the iaa-computed row is covered too. */
     on('nextStepCard', 'click', function(e) {
+      /* Q72：隔離在關掉的當下已經確認過，發布時不再問一次。 */
       if (e.target.id === 'publishDryRunBtn') {
         trackEvent('prototype_cta_clicked', { cta: 'publish_dry_run' });
         if (isTrialRoundCreationBlocked()) return;
-        if (!TASK_DATA.isolationEnabled && !state.isolationConfirmed) {
-          openRiskModal('publishDryRun', e.target);
-          return;
-        }
+        if (needsArbiterPublishConfirm()) { openPublishConfirmModal('dry', e.target); return; }
         publishDryRun();
       }
 
       if (e.target.id === 'publishOfficialRunBtn') {
         trackEvent('prototype_cta_clicked', { cta: 'publish_official_run' });
-        if (!TASK_DATA.isolationEnabled && !state.isolationConfirmed) {
-          openRiskModal('publishOfficialRun', e.target);
-          return;
-        }
+        if (needsArbiterPublishConfirm()) { openPublishConfirmModal('official', e.target); return; }
         publishOfficialRun();
       }
 
@@ -12255,6 +13556,21 @@ function getTaskTypeLabel() {
 
     on('settingsLeaveCancelBtn', 'click', closeSettingsLeaveConfirm);
 
+    on('publishConfirmCancelBtn', 'click', closePublishConfirmModal);
+    on('publishConfirmConfirmBtn', 'click', function() {
+      var kind = pendingPublishAction;
+      closePublishConfirmModal();
+      if (kind === 'official') publishOfficialRun();
+      else if (kind === 'dry') publishDryRun();
+    });
+
+    /* 畫面 4：取消回到編輯狀態、內容都還在；確認才儲存並重設。 */
+    on('saveImpactCancelBtn', 'click', closeSaveImpactModal);
+    on('saveImpactConfirmBtn', 'click', function() {
+      closeSaveImpactModal();
+      saveOverviewEdit(true);
+    });
+
     on('settingsLeaveConfirmBtn', 'click', function() {
       var proceed = pendingSettingsLeave;
       closeSettingsLeaveConfirm();
@@ -12265,13 +13581,16 @@ function getTaskTypeLabel() {
       closeRiskModal();
     });
 
+    /* 維護者 2026-12-16 核准畫面 9：「關掉隔離」才真的關；「取消」開關維持開啟。 */
     on('riskConfirmBtn', 'click', function() {
-      state.isolationConfirmed = true;
       trackEvent('prototype_isolation_risk_confirmed');
       var action = state.pendingAction;
       closeRiskModal();
-      if (action === 'publishDryRun') publishDryRun();
-      if (action === 'publishOfficialRun') publishOfficialRun();
+      if (action === 'isolationOff' && state.samplingEditMode && state.samplingDraft) {
+        state.samplingDraft.isolationEnabled = false;
+        markSamplingDirty();
+        renderSamplingState();
+      }
     });
 
     on('riskModal', 'click', function(e) {
@@ -12327,14 +13646,14 @@ function getTaskTypeLabel() {
     var memberSearchInput = document.getElementById('memberSearchInput');
     if (memberSearchInput) {
       memberSearchInput.addEventListener('input', function() {
-        renderMemberSearchResults();
+        runMemberSearch();
       });
     }
 
     var memberSearchRoleSelect = document.getElementById('memberSearchRoleSelect');
     if (memberSearchRoleSelect) {
       memberSearchRoleSelect.addEventListener('change', function() {
-        renderMemberSearchResults();
+        runMemberSearch();
       });
     }
 
@@ -12642,6 +13961,9 @@ on('memberProgressSort', 'change', function(e) {
     var memberManagementPanel = document.getElementById('memberManagementPanel');
 
     var annotationResultsPanel = document.getElementById('annotationResultsPanel');
+    var header = document.getElementById('taskHeader');
+    if (header) header.classList.add('is-loading');
+    setText('loadingSkeletonStatus', t('loadingLabel'));
     skeleton.classList.remove('hidden');
     overviewPanel.classList.add('hidden');
     annotationResultsPanel.classList.add('hidden');
@@ -12649,8 +13971,12 @@ on('memberProgressSort', 'change', function(e) {
     workLogPanel.classList.add('hidden');
     memberManagementPanel.classList.add('hidden');
 
+    /* `view=skeleton` holds the loading state for the prototype (#763 第 20 條). */
+    if (state.protoView === 'skeleton') return;
     window.setTimeout(function() {
       state.showSkeleton = false;
+      if (header) header.classList.remove('is-loading');
+      setText('loadingSkeletonStatus', '');
       skeleton.classList.add('hidden');
       renderTabs();
       renderOverview();
@@ -12680,6 +14006,10 @@ on('memberProgressSort', 'change', function(e) {
       renderTaskForbiddenState();
       return;
     }
+    if (state.protoView === 'error') {
+      renderTaskPageLoadErrorState();
+      return;
+    }
     syncStatusFromDryRunProgress();
 
     state.lang = window.LabelSuiteSharedSidebar
@@ -12696,6 +14026,18 @@ on('memberProgressSort', 'change', function(e) {
         applyLang(state.lang);
         bindEvents();
         bindTaskConfigEvents();
+        hydrateGuidelineBlobUrls();
+        /* §設定分頁 第 14 條（Q63，#764 第 3 條）：做法和新增任務一樣。重新整理或關掉
+           瀏覽器分頁由瀏覽器出面問；關工作頁籤靠回報給側欄的未儲存旗標（側欄不讓
+           有未儲存內容的頁籤直接關掉）；切側欄不問，內容留著。 */
+        window.addEventListener('beforeunload', function(e) {
+          if (SETTINGS_SECTIONS.some(isSettingsSectionDirty)) { e.preventDefault(); e.returnValue = ''; }
+        });
+        if (window.LabelSuiteSharedSidebar && window.LabelSuiteSharedSidebar.registerWorkspaceUnsavedPredicate) {
+          window.LabelSuiteSharedSidebar.registerWorkspaceUnsavedPredicate(function() {
+            return SETTINGS_SECTIONS.some(isSettingsSectionDirty);
+          });
+        }
         // singyichen/label-suite#1362: handlers are bound now; release the tabs disabled in static HTML.
         document.querySelectorAll('.admin-tabs [role="tab"]').forEach(function(tabEl) {
           tabEl.removeAttribute('aria-disabled');
