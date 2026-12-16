@@ -1,6 +1,6 @@
 # 規格章節索引
 
-交付包版本：commit `b23bef1fa834`，prototype tree `af80d10f12af`。
+交付包版本：commit `c3bea0a0ab9a`，prototype tree `2f027ea02934`。
 
 由 `manifest.json` 反轉而成：規格頁 → 指向它的視圖。「規格有、畫面沒有」一眼看得出來——沒有出現在下表的規格頁，就是沒有任何視圖指向它。
 

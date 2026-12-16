@@ -1,6 +1,6 @@
 # 覆蓋核對
 
-交付包版本：commit `b23bef1fa8343ac54906b81eefeadc0eba5ae138`，prototype tree `af80d10f12afff70dda05aa83fe2274db7b84acb`。
+交付包版本：commit `c3bea0a0ab9a858dbf7961ae598d28fd62d24632`，prototype tree `2f027ea02934cbcfd6322ae7fa4f4795b9aba905`。
 產生依據：[`design-handoff` skill](../../../.claude/skills/design-handoff/SKILL.md) 的步驟 4。工作源頭是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)。
 
 **本次是第二十版**（第十九次重跑）。差異見 §九。
@@ -85,7 +85,7 @@
 
 | 位置 | 名字從哪來 | 宣告新參數 |
 | :--- | :--- | ---: |
-| `task-detail.html:5348` | `URL_VIEW_STATE` | **16**（第二十版起 19） |
+| `task-detail.html:5348` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
 | `annotation-workspace.config.js:1560` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
 | `dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
 | `sidebar.js:732` | 列舉既有鍵 | 0 |
@@ -292,10 +292,10 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 | 欄位 | 第十九版 | 本版 | |
 | :--- | :--- | :--- | :--- |
-| `commit` | `b73ed9aa5c36` | `b23bef1fa834` | 必然變（#1093 分支最後一個改 prototype 的提交，已併入 main） |
-| `prototypeTree` | `1e0b9c0a639e` | `af80d10f12af` | **變了** |
+| `commit` | `b73ed9aa5c36` | `c3bea0a0ab9a` | 必然變（#1093 分支最後一個改 prototype 的提交，已併入 main） |
+| `prototypeTree` | `1e0b9c0a639e` | `2f027ea02934` | **變了** |
 | `specsTree` | `95fe333afde8` | `8ce21898090b` | **變了** |
-| `navigationBlob` | `8a7563d5e005` | `087752112a85` | **變了**（1.5.0） |
+| `navigationBlob` | `8a7563d5e005` | `02d38b36b31e` | **變了**（1.5.0） |
 
 | 類 | 數 | 內容 |
 | :--- | ---: | :--- |
@@ -311,7 +311,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 | 批次 | 受影響視圖 | 判斷 |
 | :--- | ---: | :--- |
-| `b1-shared-account` | 35／69 | **應重驗**：22 個只因 `navigation.mdx` 是 `evidence`（帳號六頁、`index`、`components-showcase`），畫面沒變；`shared/app-shell` 13 個因 07-01、07-02 規格修訂；`shared/issue-report` 1 個因 `report-management.html`（只改重送鈕文字） |
+| `b1-shared-account` | 35／69 | **應重驗**：21 個只因 `navigation.mdx` 是 `evidence`（帳號六頁、`index`、`components-showcase`），畫面沒變；`shared/app-shell` 13 個因 07-01、07-02 規格修訂；`shared/issue-report` 1 個因 `report-management.html`（只改重送鈕文字） |
 | `b2-admin-dashboard-task` | 76／95 | **應重驗**：`task-detail` 34 個，畫面確實變了（新視圖 15 個、成員清單多專案負責人列、設定區塊的檢查與文案），元件規格預期會動——`modal` 多儲存影響確認、發布確認、成員操作四種內文，`skeleton` 多標頭骨架，`state-panel` 多整頁載入失敗，`toggle-switch` 的資料隔離改成關掉當下確認；`report-management` 16 個只是重送鈕文字；`task-list` 12 個、`task-new` 7 個因規格修訂；`role-settings` 6 個、`user-management` 1 個只因 `navigation.mdx` |
 | `b3-annotation-review` | 17／27 | **應重驗**：`annotation-workspace` 15 個因 04-02 規格修訂，`annotation-list` 2 個只因 `navigation.mdx`；畫面沒變 |
 | `b4-dataset-sweep` | 0／32 | 不用重驗 |

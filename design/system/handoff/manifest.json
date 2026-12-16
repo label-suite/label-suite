@@ -2,16 +2,16 @@
   "packageVersion": 1,
   "generatedAt": "2026-12-16",
   "source": {
-    "commit": "b23bef1fa8343ac54906b81eefeadc0eba5ae138",
-    "prototypeTree": "af80d10f12afff70dda05aa83fe2274db7b84acb",
+    "commit": "c3bea0a0ab9a858dbf7961ae598d28fd62d24632",
+    "prototypeTree": "2f027ea02934cbcfd6322ae7fa4f4795b9aba905",
     "specsTree": "8ce21898090b75dba447eac98614f99c56b28415",
-    "navigationBlob": "087752112a8535a4ea47c4ba249ee7462ee81309",
+    "navigationBlob": "02d38b36b31e1335d57ae130862344676f450ab2",
     "referenceDesignDocs": {
       "repo": "singyichen/label-suite",
       "commit": "faf8335"
     },
     "openWith": [
-      "git switch --detach b23bef1fa8343ac54906b81eefeadc0eba5ae138",
+      "git switch --detach c3bea0a0ab9a858dbf7961ae598d28fd62d24632",
       "pnpm prototype"
     ]
   },
