@@ -53,7 +53,7 @@
 
 ## 4. 規格進度與驗收證據
 
-- [ ] 4.1 規格實作進度（`AGENTS.md` §Spec delivery progress）：更新 `docs/specs/06-admin/index.mdx` 規格一覽表 06-01 那一列的實作進度格，補上本單交付的 `06-01-S93`–`S99`（使用者管理查詢條件寫進網址、無效與超出頁次、前導零、保留不認得的參數、舊連結位移量參數）、產品 PR 與驗收證據；只改這一格，不動規格頁、PRD、原型與其他格。驗證：`pnpm check:specs` 通過；`pnpm check:scenarios --page 06-01` 回報 0 個 `NO_OWNER`、`OWNER_UNTAGGED`、`MALFORMED`、`UNKNOWN_ID` finding（`S93`–`S96`、`S98`、`S99` 的擁有測試在 `user-list.test.tsx`，`S97` 在 e2e）。驗收報告註明「F4 檢查仍待建置」。[@ops]
+- [x] 4.1 規格實作進度（`AGENTS.md` §Spec delivery progress）：更新 `docs/specs/06-admin/index.mdx` 規格一覽表 06-01 那一列的實作進度格，補上本單交付的 `06-01-S93`–`S99`（使用者管理查詢條件寫進網址、無效與超出頁次、前導零、保留不認得的參數、舊連結位移量參數）、產品 PR 與驗收證據；只改這一格，不動規格頁、PRD、原型與其他格。驗證：`pnpm check:specs` 通過；`pnpm check:scenarios --page 06-01` 回報 0 個 `NO_OWNER`、`OWNER_UNTAGGED`、`MALFORMED`、`UNKNOWN_ID` finding（`S93`–`S96`、`S98`、`S99` 的擁有測試在 `user-list.test.tsx`，`S97` 在 e2e）。驗收報告註明「F4 檢查仍待建置」。[@ops]
 
 ## Workflow follow-up
 
