@@ -121,6 +121,7 @@ function PreviewColumn({ detail, options, edit }: PartProps) {
       locale={i18n.language}
       itemNames={itemNamesOf(options, detail, edit.draft.itemNames) ?? []}
       note={t("settings.labeling.previewNote")}
+      entityNotice={(name, source) => t("settings.labeling.entityNotice", { name, source })}
     />
   );
 }

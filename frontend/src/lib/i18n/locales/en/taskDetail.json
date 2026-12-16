@@ -253,6 +253,7 @@
       "yes": "Yes",
       "no": "No",
       "previewNote": "The dataset isn't on the platform, so the preview uses sample text.",
+      "entityNotice": "{{name}} needs entities already in the dataset. To mark entities yourself, also select {{source}} in Task basics.",
       "apply": "Apply",
       "applied": "Applied to Visual. Click Save to submit.",
       "uploaded": "Config loaded. Press Apply, then Save.",

@@ -48,4 +48,9 @@ export interface OutputPreviewProps {
    * starts, so a restart (unticking 「無法判定」, a new prefill) applies it again.
    */
   prefill?: TypePrefill;
+  /**
+   * Words the entity-source notice in the page's own terms; absent, New
+   * Task's 「回到第一步」 sentence.
+   */
+  entityNotice?: (name: string, source: string) => string;
 }

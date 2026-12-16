@@ -9,6 +9,11 @@ export interface RelationEntityNoticeProps {
   name: string;
   /** The name of the type its entities come from, to choose too. */
   source: string;
+  /**
+   * The sentence in another page's words, for a page whose choices are not in
+   * step one (task-settings-edit ui-design 文案第 6 項); absent, New Task's.
+   */
+  message?: string;
 }
 
 /**
@@ -18,12 +23,14 @@ export interface RelationEntityNoticeProps {
  * too in step one, with no button. Both names come from the options
  * (Hard Rule 5). It is a note, not an error, and never blocks 「下一步」.
  */
-export function RelationEntityNotice({ name, source }: RelationEntityNoticeProps) {
+export function RelationEntityNotice({ name, source, message }: RelationEntityNoticeProps) {
   const { t } = useTranslation("taskNew");
   return (
     <Alert variant="info" role="note">
       <Info aria-hidden="true" />
-      <AlertDescription>{t("labelConfig.preview.entityNotice", { name, source })}</AlertDescription>
+      <AlertDescription>
+        {message ?? t("labelConfig.preview.entityNotice", { name, source })}
+      </AlertDescription>
     </Alert>
   );
 }

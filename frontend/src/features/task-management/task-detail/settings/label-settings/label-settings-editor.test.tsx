@@ -82,6 +82,19 @@ function renderEditor(detail: TaskSettingsDetailData = settingsData()) {
   return { onEdit, user: userEvent.setup() };
 }
 
+const RELATION = settingsData({
+  categories: ["sequence"],
+  inputType: "single_item",
+  outputTypes: ["relation_identification"],
+  fieldRoles: { text: "input" },
+  config: {
+    input_type: "single_item",
+    outputs: [
+      { type: "relation_identification", config: { relation_types: [], allow_bypass: true } },
+    ],
+  },
+});
+
 afterEach(() => {
   Reflect.deleteProperty(window, "matchMedia");
 });
@@ -131,5 +144,16 @@ describe("LabelSettingsEditor", () => {
     expect(onEdit.mock.lastCall?.[0].draft.itemNames).toEqual(["問題", "回覆內容"]);
     const text = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "YAML / JSON 設定" });
     expect(text.value).toContain("回覆內容");
+  });
+
+  it("points to Task basics, not step one, when relations have no entity source chosen", () => {
+    render(<Harness detail={RELATION} onEdit={vi.fn()} />);
+
+    expect(
+      screen.getByText(
+        "關係識別需要資料集裡已有實體才能建立關係。若要自己標出實體，請在基本資料同時選擇「實體辨識」。",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/回到第一步/)).toBeNull();
   });
 });
