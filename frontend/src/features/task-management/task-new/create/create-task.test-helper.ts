@@ -19,6 +19,8 @@ export interface SeenCreate {
   expected: string | null;
   /** The `payload` part as text. */
   payload: string;
+  /** The `payload` part's content type; empty for a plain text field. */
+  payloadType: string;
   /** Every part's name and, for a file, its file name, in order. */
   parts: string[];
 }
@@ -63,15 +65,20 @@ export function createTaskHandler(answer: (n: number) => Response | Promise<Resp
     const form = await request.formData();
     const parts: string[] = [];
     let payload = "";
+    let payloadType = "";
     for (const [name, value] of form.entries()) {
       if (typeof value === "string") parts.push(name);
       else parts.push(`${name}:${value.name}`);
-      if (name === "payload") payload = typeof value === "string" ? value : await value.text();
+      if (name === "payload") {
+        payload = typeof value === "string" ? value : await value.text();
+        payloadType = typeof value === "string" ? "" : value.type;
+      }
     }
     seen.push({
       key: request.headers.get("Idempotency-Key"),
       expected: request.headers.get("X-Expected-Account-Id"),
       payload,
+      payloadType,
       parts,
     });
     return answer(seen.length);

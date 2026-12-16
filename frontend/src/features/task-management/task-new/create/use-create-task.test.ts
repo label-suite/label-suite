@@ -110,6 +110,8 @@ describe("sending", () => {
     expect(seen[0]?.expected).toBe(ACCOUNT);
     expect(seen[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.parse(seen[0]?.payload ?? "{}")).toMatchObject({ name: "任務", samplingValue: 12 });
+    // The contract types the part `application/json`; the platform reads it either way.
+    expect(seen[0]?.payloadType).toBe("application/json");
     await waitFor(() => {
       expect(host.client.getQueryState(getListTasksQueryKey({ keyword: "x" }))?.isInvalidated).toBe(
         true,
