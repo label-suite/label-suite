@@ -8,13 +8,13 @@
 
 ### Requirement: 介面文字只取自語言檔
 
-每個頁面的所有介面文字 SHALL 取自語言檔的翻譯鍵，依模組分為 `common`、`auth`、`appShell`、`dashboard`、`profile`、`admin`、`taskList`、`taskNew`、`systemHealth`、`devGallery`、`devTabFixtures` 十一組；`common` 放跨頁共用與共用元件的文字，`auth` 放登入頁、Google 回調、註冊頁、驗證連結落地頁、申請頁、設定密碼頁（含受邀者文案）與一次性連結共用的「連結無法使用」那一句，`appShell` 放登入後外殼的文字（含工作頁籤列、總覽選單、空狀態、頁籤說明、小標籤、規格 07-02 §頁籤的標題 第 2 條全部九種頁面的名稱與頁面種類名稱），`dashboard` 放儀表板的文字，`profile` 放個人設定頁的文字，`admin` 放使用者管理頁與角色設定頁的文字，`taskList` 放任務列表的文字（含狀態、標記階段與「未建立清單」的中英文），`taskNew` 放新增任務的文字，這八組啟動時載入；`systemHealth`、`devGallery` 只在對應的開發頁載入時才載入，`devTabFixtures` 只在開發模式啟動時載入（夾具頁沒有掛載時，它們的頁籤標題也要畫得出來），正式建置輸出 MUST NOT 含這三組的文字；`zh-TW` 與 `en` 兩份語言檔的鍵集 MUST 完全相同，任何一份多出或缺少鍵時測試失敗。元件展示頁上 variant 的值名稱原樣顯示、不翻譯。驗證信、說明已有帳號的信與重設密碼信的文字 MUST NOT 放在前端語言檔。輸出類型、新增任務的大分類與輸入類型的顯示名稱是例外：它們取自後端的輸出類型名單與建立選項（依請求語言），MUST NOT 放在前端語言檔，前端也 MUST NOT 寫死它們的種類或名稱。
+每個頁面的所有介面文字 SHALL 取自語言檔的翻譯鍵，依模組分為 `common`、`auth`、`appShell`、`dashboard`、`profile`、`admin`、`taskList`、`taskNew`、`taskDetail`、`systemHealth`、`devGallery`、`devTabFixtures` 十二組；`common` 放跨頁共用與共用元件的文字，`auth` 放登入頁、Google 回調、註冊頁、驗證連結落地頁、申請頁、設定密碼頁（含受邀者文案）與一次性連結共用的「連結無法使用」那一句，`appShell` 放登入後外殼的文字（含工作頁籤列、總覽選單、空狀態、頁籤說明、小標籤、規格 07-02 §頁籤的標題 第 2 條全部九種頁面的名稱與頁面種類名稱），`dashboard` 放儀表板的文字，`profile` 放個人設定頁的文字，`admin` 放使用者管理頁與角色設定頁的文字，`taskList` 放任務列表的文字（含狀態、標記階段與「未建立清單」的中英文），`taskNew` 放新增任務的文字，`taskDetail` 放任務詳情的文字（標頭、分頁、整頁與分頁狀態、概覽），這九組啟動時載入；`systemHealth`、`devGallery` 只在對應的開發頁載入時才載入，`devTabFixtures` 只在開發模式啟動時載入（夾具頁沒有掛載時，它們的頁籤標題也要畫得出來），正式建置輸出 MUST NOT 含這三組的文字；`zh-TW` 與 `en` 兩份語言檔的鍵集 MUST 完全相同，任何一份多出或缺少鍵時測試失敗。元件展示頁上 variant 的值名稱原樣顯示、不翻譯。驗證信、說明已有帳號的信與重設密碼信的文字 MUST NOT 放在前端語言檔。輸出類型、新增任務的大分類與輸入類型的顯示名稱是例外：它們取自後端的輸出類型名單與建立選項（依請求語言），MUST NOT 放在前端語言檔，前端也 MUST NOT 寫死它們的種類或名稱。
 
-來源：architecture.mdx §i18n 兩層；api-agent-rules A8；`brand.md` 鐵律 10；login-auth-guard `ui-design.md` §元件樹；規格 07-01 §語言切換 第 1、4 條；sidebar-nav `ui-design.md` §文案；規格 02-01 §這一頁顯示哪一種版面 第 8 條、§導覽、語言與登出不在這一頁 第 3 條；dashboard-shell `ui-design.md` §文案、§交給 `planner`／`sd` 的明確事項（新增啟動時載入的 `dashboard`，暫時落點的文字隨暫時落點移除）；規格 01-02 §語言切換、§驗證信已寄出 附註、§已確認決議 Q16；規格 01-03 §連結無法使用；self-register `ui-design.md` §i18n 字串、clarification D10；規格 01-03 §語言切換、§設定新密碼 第 13、14 條、§已確認決議 Q14、Q16、Q18、Q19；reset-password `ui-design.md` §i18n 字串；規格 07-02 §頁籤的標題、§已確認決議 Q19–Q21；workspace-tabs `ui-design.md` §語言檔的鍵（頁籤列要畫沒有掛載的頁面的名稱，所以放啟動時載入的 `appShell`）、clarification Q1；profile-settings、user-management 已上線的 `profile`、`admin` 兩組（task-list clarification D23 補齊列舉）；規格 03-01 Q31；`AGENTS.md` Hard Rule 5；task-list clarification D2、P4；規格 03-02 §選這個任務要產出什麼 第 12 條；task-new-basics `ui-design.md` §文案、`api-contract.md` §getTaskCreationOptions。
+來源：architecture.mdx §i18n 兩層；api-agent-rules A8；`brand.md` 鐵律 10；login-auth-guard `ui-design.md` §元件樹；規格 07-01 §語言切換 第 1、4 條；sidebar-nav `ui-design.md` §文案；規格 02-01 §這一頁顯示哪一種版面 第 8 條、§導覽、語言與登出不在這一頁 第 3 條；dashboard-shell `ui-design.md` §文案、§交給 `planner`／`sd` 的明確事項（新增啟動時載入的 `dashboard`，暫時落點的文字隨暫時落點移除）；規格 01-02 §語言切換、§驗證信已寄出 附註、§已確認決議 Q16；規格 01-03 §連結無法使用；self-register `ui-design.md` §i18n 字串、clarification D10；規格 01-03 §語言切換、§設定新密碼 第 13、14 條、§已確認決議 Q14、Q16、Q18、Q19；reset-password `ui-design.md` §i18n 字串；規格 07-02 §頁籤的標題、§已確認決議 Q19–Q21；workspace-tabs `ui-design.md` §語言檔的鍵（頁籤列要畫沒有掛載的頁面的名稱，所以放啟動時載入的 `appShell`）、clarification Q1；profile-settings、user-management 已上線的 `profile`、`admin` 兩組（task-list clarification D23 補齊列舉）；規格 03-01 Q31；`AGENTS.md` Hard Rule 5；task-list clarification D2、P4；規格 03-02 §選這個任務要產出什麼 第 12 條；task-new-basics `ui-design.md` §文案、`api-contract.md` §getTaskCreationOptions；task-detail-overview `ui-design.md` §文案（namespace `taskDetail`）。
 
 #### Scenario: 兩份語言檔的鍵集一致
 
-- **WHEN** 比對 `zh-TW` 與 `en` 十一組語言檔的所有鍵
+- **WHEN** 比對 `zh-TW` 與 `en` 十二組語言檔的所有鍵
 - **THEN** 兩份語言檔的鍵集完全相同
 
 #### Scenario: 語言檔缺鍵時測試失敗
@@ -86,6 +86,11 @@
 - **WHEN** 搜尋 `zh-TW` 與 `en` 的所有前端語言檔，以及 `frontend/src` 的非測試原始碼
 - **THEN** 找不到「單一項目」「項目對」`Single item`、`Item pair` 這些輸入類型名稱，也找不到 `single_item`、`item_pair`、`classification` 這些 key 的字面；輸入欄位數量的說明以建立選項回傳的名稱代入
 - **AND** 建立選項把「分類」的英文名回成 `CANARY Category` 時，新增任務的大分類選項顯示 `CANARY Category`
+
+#### Scenario: 任務詳情的語言檔啟動時就在
+
+- **WHEN** 應用啟動後尚未開啟任何頁面，分別以 `zh-TW` 與 `en` 查詢 `taskDetail` 的整頁失敗標題、未開放分頁的說明與概覽卡片標題的鍵
+- **THEN** 分別查到「任務詳情載入失敗」／`Task detail failed to load`、「這個分頁尚未開放，其他分頁可以照常使用。」／`This tab isn't available yet. The other tabs still work.`、「任務狀態與執行控制」／`Task status and run control`
 
 ### Requirement: 後端回的訊息原樣顯示
 
