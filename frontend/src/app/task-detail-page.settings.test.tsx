@@ -1,0 +1,174 @@
+/**
+ * The settings tab through the real router, guards and signed-in shell
+ * (task-settings-edit task 3.6; design D12, D15; spec workspace-tabs 「關閉有未
+ * 儲存變更的頁籤時沿用該頁的確認對話」, task-settings 「一次只編一個區塊且有未
+ * 儲存變更時先在頁內問」 for tabs, the breadcrumb and the sidebar, and
+ * frontend-i18n 「設定分頁跟著介面語言切換」). MSW only drives the screen
+ * states; whether a write is allowed is the backend's business.
+ */
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
+import {
+  TASK_NAME,
+  taskData,
+} from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
+import {
+  detailHandler,
+  settingsData,
+  settingsError,
+  settingsOptionsHandler,
+} from "@/features/task-management/task-detail/settings/settings-fixtures.test-helper";
+import { changeInterfaceLanguage } from "@/lib/i18n";
+import { server } from "@/test/msw-server";
+
+import {
+  DETAIL_URL,
+  LIST_PATH,
+  answerTask,
+  currentUrl,
+  openAt,
+  tabNames,
+} from "./task-detail-page.test-helper";
+
+const SETTINGS_URL = `${DETAIL_URL}&tab=settings`;
+const DETAIL_TAB = `詳情 ${TASK_NAME}`;
+const LEAVE = "放棄未儲存的變更？";
+
+function detailTab() {
+  return getWorkspaceTabsSnapshot().state.tabs.find((tab) => tab.display.kind === "taskDetail");
+}
+
+/** Opens the settings tab and puts the basics in edit; returns the name field. */
+async function editBasics(user: UserEvent): Promise<HTMLElement> {
+  openAt(SETTINGS_URL);
+  await user.click(await screen.findByRole("button", { name: "編輯基本資料" }));
+  return screen.getByLabelText(/任務名稱/);
+}
+
+async function rename(user: UserEvent, name: string): Promise<HTMLElement> {
+  const field = await editBasics(user);
+  await user.clear(field);
+  await user.type(field, name);
+  return field;
+}
+
+beforeEach(() => {
+  answerTask(taskData());
+  server.use(detailHandler(settingsData()).handler, settingsOptionsHandler().handler);
+});
+
+describe("the settings tab in the shell", () => {
+  it("關閉有未儲存變更的頁籤: the same dialog; 取消 keeps it, 放棄變更 closes it", async () => {
+    const user = userEvent.setup();
+    await rename(user, "改過的名稱");
+    expect(detailTab()?.unsaved).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: `關閉 ${DETAIL_TAB}` }));
+    const dialog = await screen.findByRole("alertdialog", { name: LEAVE });
+    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+    expect(tabNames()).toContain(DETAIL_TAB);
+    expect(screen.getByLabelText(/任務名稱/)).toHaveValue("改過的名稱");
+
+    await user.click(screen.getByRole("button", { name: `關閉 ${DETAIL_TAB}` }));
+    await user.click(await screen.findByRole("button", { name: "放棄變更" }));
+    await waitFor(() => {
+      expect(detailTab()).toBeUndefined();
+    });
+  });
+
+  it("closes without a question after 編輯 with nothing changed", async () => {
+    const user = userEvent.setup();
+    await editBasics(user);
+    expect(detailTab()?.unsaved).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: `關閉 ${DETAIL_TAB}` }));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => {
+      expect(detailTab()).toBeUndefined();
+    });
+  });
+
+  it("點側欄不問且切回時內容還在", async () => {
+    const user = userEvent.setup();
+    await rename(user, "改到一半");
+
+    await user.click(screen.getByRole("link", { name: "儀表板" }));
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    await user.click(screen.getByRole("tab", { name: DETAIL_TAB }));
+    expect(await screen.findByLabelText(/任務名稱/)).toHaveValue("改到一半");
+  });
+
+  it("點麵包屑離開也用頁內對話框: 取消 stays, 放棄變更 goes to the task list", async () => {
+    const user = userEvent.setup();
+    await rename(user, "改過");
+    const crumbs = screen.getByRole("navigation", { name: "頁面路徑" });
+
+    await user.click(within(crumbs).getByRole("link", { name: "任務管理" }));
+    await user.click(await screen.findByRole("button", { name: "取消" }));
+    expect(currentUrl()).toBe(SETTINGS_URL);
+
+    await user.click(within(crumbs).getByRole("link", { name: "任務管理" }));
+    await user.click(await screen.findByRole("button", { name: "放棄變更" }));
+    await waitFor(() => {
+      expect(currentUrl()).toBe(LIST_PATH);
+    });
+  });
+
+  it("有未儲存變更時切分頁先問且焦點落在目的分頁", async () => {
+    const user = userEvent.setup();
+    await rename(user, "改過");
+
+    await user.click(screen.getByRole("tab", { name: "工時紀錄" }));
+    await user.click(await screen.findByRole("button", { name: "放棄變更" }));
+
+    await waitFor(() => {
+      expect(currentUrl()).toBe(`${DETAIL_URL}&tab=work-log`);
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: "工時紀錄" })).toHaveFocus();
+    });
+  });
+
+  it("讀取 403 時換成無權限面板，草稿被清掉", async () => {
+    const user = userEvent.setup();
+    await rename(user, "改過");
+    answerTask("PERMISSION_DENIED");
+    server.use(detailHandler(settingsError(403, "PERMISSION_DENIED")).handler);
+
+    await user.click(screen.getByRole("link", { name: "儀表板" }));
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    await user.click(screen.getByRole("tab", { name: DETAIL_TAB }));
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "無權限檢視此任務" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+    await waitFor(() => {
+      expect(detailTab()?.unsaved).toBe(false);
+    });
+  });
+
+  it("設定分頁跟著介面語言切換: the navigation, the card and the dialog in English", async () => {
+    const user = userEvent.setup();
+    await rename(user, "改過");
+
+    await act(async () => {
+      await changeInterfaceLanguage("en");
+    });
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Task basics" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: "Settings sections" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Label settings" }));
+
+    const dialog = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Discard changes" })).toBeInTheDocument();
+  });
+});
