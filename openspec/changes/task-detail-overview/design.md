@@ -80,7 +80,7 @@ clarification Q6：這個工作頁籤自本次頁面載入以來曾成功顯示�
 
 - 讀 `task_id`、`tab`、`ap_stage`。`tab` 不在六個值或等於 `overview` → 以 `replace` 拿掉；切分頁以 `push` 寫入（概覽時拿掉 `tab`）。
 - `ap_stage` 由外殼認領、只讀：符合 `official` 或 `r` 加正整數就保留，**不論 `tab` 是哪一個**；否則以 `replace` 拿掉（clarification Q17）。它雖然以 `ap_` 開頭，不屬於標記進度分頁的參數，任何分頁的整理規則都不得動它。
-- 外殼只整理 `tab` 與 `ap_stage`；其他參數（`mm_`、`ap_` 其餘、`ar_`、`wl_`、`section` 與不認識的鍵）原樣保留、不驗證，由各分頁子卡落地時自己認領與整理（clarification Q17）。本次不建字首登記表。
+- 外殼只整理 `tab` 與 `ap_stage`；其他參數（`mm_`、`ap_` 其餘、`ar_`、`wl_`、`section` 與不認識的鍵）原樣保留、不驗證，由各分頁子卡落地時自己認領與整理（clarification Q17）。唯一的例外是下一項：生效角色不含專案負責人而被導回概覽時，連同 `tab` 一併拿掉 `mm_page`、`mm_limit`（S03、規格 03-03 §網址 第 8 條）。本次不建字首登記表。
 - 生效角色不含專案負責人而 `tab=member-management` → 以 `replace` 拿掉 `tab`、`mm_page`、`mm_limit`，並呼叫 `notify` 一次（S03）。這一步要等 `getTask` 回 `200` 才做，角色未知前不改寫網址。
 - 寫入時保留不認識的參數與順序，只動自己管的鍵；不使用 `lib/use-page-params`（本次沒有頁碼式清單，子卡用它）。
 
