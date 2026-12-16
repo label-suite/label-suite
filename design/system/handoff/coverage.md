@@ -1,14 +1,14 @@
 # 覆蓋核對
 
-交付包版本：commit `b73ed9aa5c3691fb5163c35047750e91cc06a446`，prototype tree `1e0b9c0a639e3656f197a0d257d88d03714af5e8`。
+交付包版本：commit `a5804ff215479ac82db9669c7f1afc653d870bf9`，prototype tree `1301863eaa874374e53fbcfcacefd11397699b1c`。
 產生依據：[`design-handoff` skill](../../../.claude/skills/design-handoff/SKILL.md) 的步驟 4。工作源頭是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)。
 
-**本次是第十九版**（第十八次重跑）。差異見 §九。
+**本次是第二十版**（第十九次重跑）。差異見 §九。
 
 | 項目 | 數 |
 | :--- | ---: |
 | 條目 | 21（19 個畫面 ＋ 2 個共用外殼） |
-| 視圖 | 208 |
+| 視圖 | 223 |
 | 批次 | 5（`b0` 本 skill 做完，`b1`–`b4` 交給 `design-system-setup`） |
 | 無法重現的視圖 | 3 |
 | 沒有規格可連的視圖 | 2 |
@@ -34,9 +34,9 @@
 
 `navigation.mdx` 共 **31 列 `Inline`**，分佈在 17 個頁面（`index.html` 與 `components-showcase.html` 沒有）。**每一列都對得到至少一個視圖**——視圖就是從那些列加上掃出來的 URL 參數展開的。`/admin/report-management` 的四列：搜尋與篩選 → `#state-filtered-empty`；點一列 → `#modal-detail`、`#modal-detail-pending`；回放、重送、刪除錄製 → `#state-replay`、`#toast-resent`、`#modal-delete-recording`；原型狀態切換列 → 五個 `#proto-*`。
 
-這是一個**刻意寬鬆**的斷言：「至少一個」不等於逐項涵蓋。逐列看，`task-detail` 的「設定、抽樣、guideline、run control、成員操作、匯出」整列對到六個分頁、五個設定區段（`#param-section-*`，第二次重跑才補上）與 `state-panel-load-failed`，但「run control、成員操作、匯出」三項仍然沒有各自的視圖——一個 12,501 行、6 個 panel、含日期區間選擇器與分類刪除彈窗的畫面只收 17 個視圖，`modal-`／`toast-` 一個都沒有。`design-system-setup` 在 `b2` 會吃到這個缺口。
+這是一個**刻意寬鬆**的斷言：「至少一個」不等於逐項涵蓋。逐列看，`task-detail` 的「設定、抽樣、guideline、run control、成員操作、匯出」整列對到六個分頁、五個設定區段（`#param-section-*`，第二次重跑才補上）與 `state-panel-load-failed`，但「run control、成員操作、匯出」三項仍然沒有各自的視圖——一個 12,501 行、6 個 panel、含日期區間選擇器與分類刪除彈窗的畫面只收 17 個視圖，`modal-`／`toast-` 一個都沒有。`design-system-setup` 在 `b2` 會吃到這個缺口。第十九次重跑（#1093）補了 15 個，這一頁現在 34 個：成員操作有 `#modal-member-action`，run control 有 `#modal-publish-no-arbiter`，設定有 `#modal-save-impact`、`#modal-isolation-off`；**匯出仍然沒有**自己的視圖。
 
-視圖數比 `Inline` 列多很多（208 vs 31），因為 `Inline` 把「搜尋／篩選／排序／分頁」這類寫成一列，而 URL 參數掃描把它們拆成可個別重現的狀態。
+視圖數比 `Inline` 列多很多（223 vs 31），因為 `Inline` 把「搜尋／篩選／排序／分頁」這類寫成一列，而 URL 參數掃描把它們拆成可個別重現的狀態。
 
 ### 另一道對照：網址參數契約 vs 掃出來的全集
 
@@ -53,7 +53,9 @@
 
 同一期間新增的 `entry`（只認 `nav`）與 `annotation-list` 的 `view`（只認 `empty`）**契約已經有**（#610 同一張單補進 `navigation.mdx`），收為 `annotation/annotation-list#param-entry-nav`、`#param-view-empty`；`navigation.mdx` 新增的那一列 `Inline`（可挑的任務卡或「進入」）對到前者。
 
-**現況（本版）：兩個方向各 0 筆。** 上一版留下的 `/task-management/task-list` 四筆（`page`、`blocked`、`can_create`、`view` 的兩個新值，與已不讀的 `offset`）已由 `navigation.mdx` 1.4.1 補進 §各頁專屬，使用者管理、標記清單、標記工作區轉手回清單、資料集分析列表四頁的原型也由 #1089 改讀 `page`，`offset` 不再出現在任何頁碼式表格的網址。下表是上一版的紀錄，留作對照：
+**現況（第二十版）：兩個方向各 0 筆。** #1093 讓 `task-detail.html` 多讀 8 個參數：`view`、`sim_member_search`、`sim_invite_error`、`sim_settings_save`、`sim_no_mail`，以及 `URL_VIEW_STATE` 表裡的 `ar_limit`、`mm_limit`、`wl_limit`（表從 16 列變 19 列）；`navigation.mdx` 1.5.0 在同一張單把它們全部寫進 §網址參數，所以沒有落差。
+
+**第十九版：兩個方向各 0 筆。** 上一版留下的 `/task-management/task-list` 四筆（`page`、`blocked`、`can_create`、`view` 的兩個新值，與已不讀的 `offset`）已由 `navigation.mdx` 1.4.1 補進 §各頁專屬，使用者管理、標記清單、標記工作區轉手回清單、資料集分析列表四頁的原型也由 #1089 改讀 `page`，`offset` 不再出現在任何頁碼式表格的網址。下表是上一版的紀錄，留作對照：
 
 | 參數 | 讀它的程式 | 契約現況 |
 | :--- | :--- | :--- |
@@ -83,7 +85,7 @@
 
 | 位置 | 名字從哪來 | 宣告新參數 |
 | :--- | :--- | ---: |
-| `task-detail.html:5050` | `URL_VIEW_STATE` | **16** |
+| `task-detail.html:5355` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
 | `annotation-workspace.config.js:1560` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
 | `dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
 | `sidebar.js:732` | 列舉既有鍵 | 0 |
@@ -268,13 +270,55 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | 視窗最下方原型狀態列的 7 個非「正常」值 | `#proto-rate-limit`、`#proto-offline`、`#proto-server-error`、`#proto-tracker-down`、`#proto-stale`、`#proto-no-reports`、`#proto-no-errors` |
 | 版面 | `#state-mobile` |
 
-送出中（「送出中」約 0.7 秒）與重送中（`report-management` 的「重送中…」約 0.9 秒）是計時器裡的過渡態，不各自成一個視圖，寫在它們所屬視圖的重現步驟裡。
+送出中（「送出中」約 0.7 秒）與重送中（`report-management` 的「重送中」約 0.9 秒，#1083 拿掉了刪節號）是計時器裡的過渡態，不各自成一個視圖，寫在它們所屬視圖的重現步驟裡。
 
 ---
 
 ## 九、重跑紀錄
 
-### 第十八次（本版）
+### 第十九次（本版）
+
+上一版釘在 `b73ed9aa`（2026-12-16，#1089）。本次由 [Issue #1093](https://github.com/label-suite/label-suite/issues/1093) 觸發：任務詳情的原型照 #763、#764、#766 的裁定與維護者 2026-12-16 核准的畫面更新；同時併入 main 上的 #1083（回報管理的重送鈕）、#1096（logo 素材）與幾份規格修訂。**沒有移除條目或視圖；新增 15 個視圖，全在 `task-management/task-detail`**（條目 21、視圖 208 → 223）。
+
+`design/prototype/` 改過的檔：
+
+| 檔 | 改了什麼 | 單 |
+| :--- | :--- | :--- |
+| `task-management/task-detail.html`、`.config.js`、`task-detail.panels/` 的 overview、settings、member-management、annotation-progress、work-log | 概覽、設定五個區塊、成員管理照規格 03-03 與裁定改；新增整頁載入失敗、載入中骨架、不帶 `task_id`、儲存影響確認、已重設為預設值、關掉隔離、沒有仲裁者的發布確認、設定儲存中與失敗、成員操作確認、成員搜尋與邀請的載入與失敗等狀態；`params` 欄多 8 個（§二） | #1093 |
+| `admin/report-management.html` | 重送中的鈕文字由「重送中…」改成「重送中」（第 601 行） | #1083 |
+| `assets/logo/` 的 `banner.svg`、`logo-horizontal.svg`、`social-preview.svg`，新增三個 `.source.svg` 與 `social-preview.png` | 字形外框化的 logo；沒有任何視圖以它們為 `evidence` | #1096 |
+
+`docs/prototype/navigation.mdx` 到 1.5.0（任務詳情的參數契約）；`docs/specs/` 有 9 個檔變了：03-01、03-02、03-03 與 03 的 index、04-02 與 04 的 index、07-01、07-02、07-03（#1092、#1097 等規格修訂）。
+
+| 欄位 | 第十九版 | 本版 | |
+| :--- | :--- | :--- | :--- |
+| `commit` | `b73ed9aa5c36` | `a5804ff21547` | 必然變（#1093 分支最後一個改 prototype 的提交，已併入 main） |
+| `prototypeTree` | `1e0b9c0a639e` | `1301863eaa87` | **變了** |
+| `specsTree` | `95fe333afde8` | `8ce21898090b` | **變了** |
+| `navigationBlob` | `8a7563d5e005` | `14e427efdba1` | **變了**（1.5.0） |
+
+| 類 | 數 | 內容 |
+| :--- | ---: | :--- |
+| 新增視圖 | 15 | `task-management/task-detail` 的 `#param-view-error`、`#param-view-skeleton`、`#state-no-task-id`、`#modal-save-impact`、`#state-sampling-reset`、`#modal-isolation-off`、`#sim-settings-save-error`、`#sim-settings-save-status-changed`、`#state-review-no-reviewers`、`#modal-publish-no-arbiter`、`#modal-member-action`、`#sim-member-search-loading`、`#sim-member-search-error`、`#sim-invite-error`、`#sim-no-mail` |
+| 移除條目或視圖 | 0 | |
+| `params` 欄 | 1 | `task-management/task-detail` 多 `ar_limit`、`mm_limit`、`wl_limit`、`view`、`sim_member_search`、`sim_invite_error`、`sim_settings_save`、`sim_no_mail` |
+| 改寫 | 5 | `task-detail#role-annotator`、`#state-loading`、`#state-task-not-found` 的行號與說法（載入中改成標頭與內容區都是骨架、切分頁只有內容區變骨架；找不到任務指向不帶 `task_id` 的新視圖）；`admin/report-management` 兩個重送視圖的鈕文字改成「重送中」（#1083） |
+| 受影響（兩條規則取聯集） | 128／223 | b1 35、b2 76、b3 17、b4 0：`task-detail` 34 個（原型與 03-03、07-03 規格）、`task-list` 12 個（03-01、07-03）、`task-new` 7 個（03-02）、`report-management` 16 個（原型）、`annotation-workspace` 15 個（04-02）、`shared/app-shell` 13 個（07-01、07-02）、`shared/issue-report` 1 個（`report-management.html` 是它的 `evidence`）；其餘是 `navigation.mdx` 為 `evidence` 的視圖 |
+
+這次沒有重跑 `scripts/compare-prototype-styles.mjs`：它比的是 token 改動對畫面的影響，本次沒有動 `design/system/tokens/`。
+
+### 應重驗的批次（第十九次）
+
+| 批次 | 受影響視圖 | 判斷 |
+| :--- | ---: | :--- |
+| `b1-shared-account` | 35／69 | **應重驗**：21 個只因 `navigation.mdx` 是 `evidence`（帳號六頁、`index`、`components-showcase`），畫面沒變；`shared/app-shell` 13 個因 07-01、07-02 規格修訂；`shared/issue-report` 1 個因 `report-management.html`（只改重送鈕文字） |
+| `b2-admin-dashboard-task` | 76／95 | **應重驗**：`task-detail` 34 個，畫面確實變了（新視圖 15 個、成員清單多專案負責人列、設定區塊的檢查與文案），元件規格預期會動——`modal` 多儲存影響確認、發布確認、成員操作四種內文，`skeleton` 多標頭骨架，`state-panel` 多整頁載入失敗，`toggle-switch` 的資料隔離改成關掉當下確認；`report-management` 16 個只是重送鈕文字；`task-list` 12 個、`task-new` 7 個因規格修訂；`role-settings` 6 個、`user-management` 1 個只因 `navigation.mdx` |
+| `b3-annotation-review` | 17／27 | **應重驗**：`annotation-workspace` 15 個因 04-02 規格修訂，`annotation-list` 2 個只因 `navigation.mdx`；畫面沒變 |
+| `b4-dataset-sweep` | 0／32 | 不用重驗 |
+
+重驗要看的文字：回報管理的重送中是「重送中」（不帶刪節號，#1083）；任務詳情的新狀態文案以 #763、#764、#766 的「Ready gate：缺的畫面已核准」留言與 #1093 的裁定為準。
+
+### 第十八次
 
 上一版釘在 `44109874`（2026-12-16，#1081）。本次由 [Issue #1089](https://github.com/label-suite/label-suite/issues/1089) 觸發：維護者 2026-12-16 裁定（#1087）頁碼式表格的網址一律記 `page`（從 1 起算）與 `limit`、不記 `offset`，四頁原型照此改讀寫，`check-handoff-pin` 因而警告。**沒有新增或移除條目與視圖**（條目 21、視圖 208），只有 `params` 欄與行號、重驗標記有變。
 

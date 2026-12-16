@@ -2,16 +2,16 @@
   "packageVersion": 1,
   "generatedAt": "2026-12-16",
   "source": {
-    "commit": "b73ed9aa5c3691fb5163c35047750e91cc06a446",
-    "prototypeTree": "1e0b9c0a639e3656f197a0d257d88d03714af5e8",
-    "specsTree": "95fe333afde851e39cab7d0ea7535cc76ff103f7",
-    "navigationBlob": "8a7563d5e005d8cbba892f9efbc6975b619ddc61",
+    "commit": "a5804ff215479ac82db9669c7f1afc653d870bf9",
+    "prototypeTree": "1301863eaa874374e53fbcfcacefd11397699b1c",
+    "specsTree": "8ce21898090b75dba447eac98614f99c56b28415",
+    "navigationBlob": "14e427efdba1af88e7e54953d159300c027739d8",
     "referenceDesignDocs": {
       "repo": "singyichen/label-suite",
       "commit": "faf8335"
     },
     "openWith": [
-      "git switch --detach b73ed9aa5c3691fb5163c35047750e91cc06a446",
+      "git switch --detach a5804ff215479ac82db9669c7f1afc653d870bf9",
       "pnpm prototype"
     ]
   },
@@ -564,7 +564,7 @@
         },
         {
           "id": "admin/report-management#proto-resend-fail",
-          "how": "點原型狀態切換列的「下一次重送失敗」，再打開 R-0043 按「重送」：先顯示「重送中…」，接著嘗試次數加一、處理紀錄多一筆「手動重送 · 失敗」，詳情裡出現不自動消失的錯誤「議題追蹤沒有回應，這筆仍在等待送出，系統會繼續自動重送。」（`report-management.html:686`–`:691`）",
+          "how": "點原型狀態切換列的「下一次重送失敗」，再打開 R-0043 按「重送」：先顯示「重送中」，接著嘗試次數加一、處理紀錄多一筆「手動重送 · 失敗」，詳情裡出現不自動消失的錯誤「議題追蹤沒有回應，這筆仍在等待送出，系統會繼續自動重送。」（`report-management.html:686`–`:691`）",
           "spec": "docs/specs/06-admin/03-report-management.mdx#手動重送",
           "evidence": [
             "docs/prototype/navigation.mdx",
@@ -623,7 +623,7 @@
         },
         {
           "id": "admin/report-management#toast-resent",
-          "how": "在原型狀態「正常」下打開 R-0043 按「重送」：鈕先變「重送中…」並停用，約一秒後通知「已送到議題追蹤」，狀態變「已送出」、頂端換成「在議題追蹤開啟 ↗」，處理紀錄多一筆「手動重送 · 成功」（`report-management.html:692`–`:695`）",
+          "how": "在原型狀態「正常」下打開 R-0043 按「重送」：鈕先變「重送中」並停用，約一秒後通知「已送到議題追蹤」，狀態變「已送出」、頂端換成「在議題追蹤開啟 ↗」，處理紀錄多一筆「手動重送 · 成功」（`report-management.html:692`–`:695`）",
           "spec": "docs/specs/06-admin/03-report-management.mdx#手動重送",
           "evidence": [
             "design/prototype/pages/admin/report-management.html"
@@ -2174,24 +2174,32 @@
         "ap_sort",
         "ap_stage",
         "ar_annotator",
+        "ar_limit",
         "ar_page",
         "ar_review_status",
         "ar_reviewer",
         "ar_stage",
         "ar_status",
+        "mm_limit",
         "mm_page",
         "reviewer_id",
         "role",
         "section",
         "sim_403",
+        "sim_invite_error",
         "sim_logged_in",
         "sim_logged_out",
+        "sim_member_search",
+        "sim_no_mail",
+        "sim_settings_save",
         "status",
         "tab",
         "task_id",
         "task_role",
         "tracker",
+        "view",
         "wl_from",
+        "wl_limit",
         "wl_member",
         "wl_page",
         "wl_stage",
@@ -2200,6 +2208,42 @@
       "entry": "/task-management/task-list 點任務；/task-management/task-new 建立成功",
       "spec": "docs/specs/03-task-management/03-task-detail.mdx",
       "views": [
+        {
+          "id": "task-management/task-detail#modal-isolation-off",
+          "how": "`?task_id=T001&task_role=project_leader&tab=settings&section=sampling`，按「編輯」，關掉資料隔離開關：當下彈出「關掉資料隔離？」，按鈕「取消」「關掉隔離」；選取消開關恢復成開啟。發布時不再問",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#資料隔離",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/settings.html"
+          ]
+        },
+        {
+          "id": "task-management/task-detail#modal-member-action",
+          "how": "`?task_id=T001&task_role=project_leader&tab=member-management`，在成員清單按某一列的「停用」或「移除」：確認視窗標題「停用{姓名}（標記員）？」／「移除{姓名}（審核員）？」這一類，內文依角色與動作分四種，沒有未完成作業時省略那一句，人數會不足時加註發布會被擋；按鈕「取消」與「停用」或「移除」。「啟用」直接生效、不彈。專案負責人固定在第一列，最後一位的「移除」「停用」停用並寫「最後一位專案負責人不能停用或移除」",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#移除與停用的後果",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/member-management.html"
+          ]
+        },
+        {
+          "id": "task-management/task-detail#modal-publish-no-arbiter",
+          "how": "`?task_id=T001&task_role=project_leader`（預設沒有指定仲裁者），在概覽的「下一步」卡片按「新增試標回合 R1」：彈出 `#publishConfirmModal`（`task-detail.html:2045`）「發布試標回合 R1？」，說明爭議由專案負責人在「標記進度」分頁逐項裁定，按鈕「取消」「發布」；`&status=waiting_iaa_confirmation` 按「開始正式標記」時標題與按鈕是「開始正式標記？」「開始正式標記」。有指定仲裁者時不彈",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#審核設定",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/overview.html"
+          ]
+        },
+        {
+          "id": "task-management/task-detail#modal-save-impact",
+          "how": "`?task_id=T001&task_role=project_leader&tab=settings&section=basic`，按「編輯」，改任務類型（或移除資料集檔案再上傳一份）後按「儲存」：彈出 `#saveImpactModal`（`task-detail.html:2058`）「儲存會重設抽樣設定」，表頭「設定」「目前」「儲存後」只列會被重設的值，按鈕「取消」「儲存並重設」",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#設定分頁的區塊導覽與編輯",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/settings.html"
+          ]
+        },
         {
           "id": "task-management/task-detail#param-section-basic",
           "how": "`?tab=settings&section=basic`（預設）：設定分頁停在基本資料區段。五個 slug 定在 `task-detail.html` 的 `SETTINGS_SECTIONS`，`section` 只在 `tab=settings` 時生效",
@@ -2254,8 +2298,24 @@
           ]
         },
         {
+          "id": "task-management/task-detail#param-view-error",
+          "how": "加 `?view=error`：整頁的任務資料載入失敗。標頭標題寫「任務詳情」、不顯示分頁列，面板 `#taskPageLoadError`（`task-detail.html:1977`）寫「任務詳情載入失敗」「請重試或稍後再回到任務詳情。」與「重試」（重新載入整頁）",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#載入中空的與載入失敗",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html"
+          ]
+        },
+        {
+          "id": "task-management/task-detail#param-view-skeleton",
+          "how": "加 `?view=skeleton`：停在載入中，標頭（名稱與階段）與內容區都是骨架、分頁列照常顯示，不會自己換成內容",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#載入中空的與載入失敗",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html"
+          ]
+        },
+        {
           "id": "task-management/task-detail#role-annotator",
-          "how": "加 `?task_role=annotator`（或 `?role=`；不給、或給不認得的值都 fail closed 落到 annotator）。**這一頁不算繪給標記員看**——`task-detail.html:5113` 直接導到 `./task-list.html?unauthorized=annotator`",
+          "how": "加 `?task_role=annotator`（或 `?role=`；不給、或給不認得的值都 fail closed 落到 annotator）。**這一頁不算繪給標記員看**——`task-detail.html:5441` 直接導到 `./task-list.html?unauthorized=annotator`",
           "spec": "docs/specs/03-task-management/03-task-detail.mdx#誰進得來誰看得到哪些分頁",
           "evidence": [
             "design/prototype/pages/task-management/task-detail.html"
@@ -2286,8 +2346,70 @@
           ]
         },
         {
+          "id": "task-management/task-detail#sim-invite-error",
+          "how": "加 `?sim_invite_error=1`，到 `tab=member-management` 在「電子郵件邀請」填一個合法的電子郵件按「寄送邀請」：輸入框下寫「邀請沒有寄出，請稍後再試。」，已填的內容留著",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#成員管理",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/member-management.html"
+          ]
+        },
+        {
+          "id": "task-management/task-detail#sim-member-search-error",
+          "how": "加 `?sim_member_search=error`，到 `tab=member-management` 輸入至少 2 個字：第一次搜尋失敗，結果表寫「搜尋失敗，請重試。」與「重試」，按下後成功",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#成員管理",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/member-management.html"
+          ]
+        },
+        {
+          "id": "task-management/task-detail#sim-member-search-loading",
+          "how": "加 `?sim_member_search=loading`，到 `tab=member-management` 在「搜尋平台成員」輸入至少 2 個字：結果表停在骨架列。少於 2 個字時寫「請輸入至少 2 個字」；不帶參數時約 0.3 秒後出結果，沒有結果寫「找不到符合的成員。可以改用電子郵件邀請。」",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#成員管理",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/member-management.html"
+          ]
+        },
+        {
+          "id": "task-management/task-detail#sim-no-mail",
+          "how": "加 `?sim_no_mail=1`，到 `tab=member-management`：「電子郵件邀請」的輸入框、角色選單與按鈕都停用，下方寫「這個平台沒有設定寄信服務，無法寄送邀請。請改用搜尋加入已有帳號的成員。」；「搜尋平台成員」照常可用",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#成員管理",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/member-management.html"
+          ]
+        },
+        {
+          "id": "task-management/task-detail#sim-settings-save-error",
+          "how": "加 `?sim_settings_save=error`，在設定分頁任一區塊按「編輯」再「儲存」：按鈕先變「儲存中…」並停用，接著在那個區塊顯示「儲存失敗，變更都沒有生效。內容還在，可以再按一次「儲存」。」，仍在編輯狀態",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#設定分頁的區塊導覽與編輯",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/settings.html"
+          ]
+        },
+        {
+          "id": "task-management/task-detail#sim-settings-save-status-changed",
+          "how": "加 `?sim_settings_save=status_changed`，在設定分頁任一區塊按「編輯」再「儲存」：「儲存中…」之後區塊回到檢視，通知「任務已經不是草稿，這個區塊不能再改，這次的變更沒有儲存。」",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#設定分頁的區塊導覽與編輯",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/settings.html"
+          ]
+        },
+        {
           "id": "task-management/task-detail#state-loading",
-          "how": "開任何一個找得到的任務：panel 載入後 `showOverviewWithSkeleton()` 先顯示 `#loadingSkeleton`（`task-detail.html:1896`）約 560ms 再換成內容。時間很短，要看清楚得在開發者工具把網路或 CPU 調慢",
+          "how": "開任何一個找得到的任務：panel 載入後 `showOverviewWithSkeleton()` 先顯示 `#loadingSkeleton`（`task-detail.html:1951`），標頭的名稱與階段也換成骨架、分頁列照常，約 560ms 再換成內容；之後每次切換分頁，只有內容區變骨架約 320ms。讀螢幕的人聽到「載入中」。要停在這個狀態看，用 `#param-view-skeleton`",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#載入中空的與載入失敗",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html"
+          ]
+        },
+        {
+          "id": "task-management/task-detail#state-no-task-id",
+          "how": "直接開 `task-detail.html?task_role=project_leader`，不帶 `task_id`：和 `#state-task-not-found` 同一個畫面，說明改寫「網址沒有指定任務，請回到任務列表重新選擇任務。」、按鈕「回任務列表」。被規格書的 `PrototypeFrame` 用 iframe 嵌入時不走這裡，照舊落到第一個示範任務",
           "spec": "docs/specs/03-task-management/03-task-detail.mdx#載入中空的與載入失敗",
           "evidence": [
             "design/prototype/pages/task-management/task-detail.html"
@@ -2302,8 +2424,26 @@
           ]
         },
         {
+          "id": "task-management/task-detail#state-review-no-reviewers",
+          "how": "`?task_id=T001&task_role=project_leader&tab=member-management`，把審核員逐一停用，再到 `tab=settings&section=review` 按「編輯」：審核員清單換成「這個任務還沒有啟用中的審核員。先到「成員管理」加入審核員，再回來勾選。」與「前往成員管理」，仲裁者清單寫「先勾選審核員，才能從中指定仲裁者。」。同一個編輯狀態下，取消一位同時是仲裁者的審核員，仲裁者清單下方出現「{姓名}已取消審核員，仲裁者也一併取消，儲存後生效。」",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#審核設定",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/settings.html"
+          ]
+        },
+        {
+          "id": "task-management/task-detail#state-sampling-reset",
+          "how": "接 `#modal-save-impact` 按「儲存並重設」，再切到 `section=sampling`：被重設的抽樣筆數與目標門檻旁邊出現標籤「已重設為預設值」；按「編輯」再「儲存」抽樣設定之後標籤消失",
+          "spec": "docs/specs/03-task-management/03-task-detail.mdx#抽樣設定",
+          "evidence": [
+            "design/prototype/pages/task-management/task-detail.html",
+            "design/prototype/pages/task-management/task-detail.panels/settings.html"
+          ]
+        },
+        {
           "id": "task-management/task-detail#state-task-not-found",
-          "how": "帶一個種子資料裡沒有的 `?task_id=`（例：`?task_id=NOPE&task_role=project_leader`）：`renderTaskNotFoundState()` 顯示 `#taskNotFound`（`task-detail.html:1912`）「找不到任務」。與 `#sim-403` 不同，那個是找得到但無權限",
+          "how": "帶一個種子資料裡沒有的 `?task_id=`（例：`?task_id=NOPE&task_role=project_leader`）：`renderTaskNotFoundState()` 顯示 `#taskNotFound`（`task-detail.html:1968`）「找不到任務」，標頭不顯示任務名稱。與 `#sim-403` 不同，那個是找得到但無權限；不帶 `task_id` 的說法見 `#state-no-task-id`",
           "spec": "docs/specs/03-task-management/03-task-detail.mdx#載入中空的與載入失敗",
           "evidence": [
             "design/prototype/pages/task-management/task-detail.html"

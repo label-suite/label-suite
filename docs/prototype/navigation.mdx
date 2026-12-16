@@ -368,7 +368,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Outgoing | Shared sidebar → 系統管理 | `/admin/user-management` |
 | Outgoing | 使用者 chip | `/account/profile` |
 | Outgoing | 登出 | `/account/login` |
-| Inline | 任務概覽 / 成員管理 / 標記進度 / 標記結果 / 工時紀錄 tab | 停留，載入對應 panel |
+| Inline | 概覽 / 設定 / 成員管理 / 標記進度 / 標記結果 / 工時紀錄 tab | 停留，載入對應 panel；切換分頁留下瀏覽歷史 |
 | Inline | 設定、抽樣、guideline、run control、成員操作、匯出 | 停留，顯示 modal、Toast 或更新頁內狀態 |
 
 ---
@@ -481,7 +481,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | 參數 | 值 | 作用 |
 |------|-----|------|
 | `role` | `reviewer` \| 其他 | 工作頁籤記的是標記還是審核模式（`sidebar.js:825`）。**各頁另有自己的 `role` 解讀與值域，見下** |
-| `task_id` | 任務代號 | 工作頁籤的去重鍵與標題（`sidebar.js:824`、`:836`、`:839`）。**兩個頁面把它當成必填的路由閘，見下** |
+| `task_id` | 任務代號 | 工作頁籤的去重鍵與標題（`sidebar.js:824`、`:836`、`:839`）。**三個頁面把它當成必填的路由閘，見下** |
 | `ap_stage` | `r<N>` \| `official` | **只有任務詳情讀**（`sidebar.js:842`）：頁籤上的試標／正式階段徽章（`:842`、`:847`） |
 | `sim_logged_in` | `1` | 不論登入旗標如何都**導走**（`sidebar.js:161`）。只有呼叫 `redirectIfLoggedIn()` 的**四個帳號頁**有作用（`:147`） |
 | `tracker` | `off` \| `on` | `off` 模擬這個部署沒有設定議題追蹤：側欄、手機品牌列與追蹤碼那一行都沒有「回報問題」，側欄也不載入回報視窗（規格 07-05 Q23）。`/admin/report-management` 例外：它自己載入 `issue-report.js` 來畫追蹤碼那一行與回放，但那一行同樣不顯示「回報問題」；記在 `sessionStorage`，換頁後仍然有效，`on` 還原 |
@@ -501,10 +501,13 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | 參數 | 哪一頁 | 作用 |
 |------|--------|------|
 | `sim_403` | `/task-management/task-detail` | 對一個**種子資料裡找得到**的任務模擬無權限（不是找不到） |
+| `sim_member_search` | `/task-management/task-detail` | 成員管理的「搜尋平台成員」：`loading` 停在骨架列、`error` 第一次搜尋失敗並顯示「重試」，按下後成功（`task-detail.html:9427`） |
+| `sim_invite_error` | `/task-management/task-detail` | 只認 `1`：「電子郵件邀請」寄送失敗，保留已填內容（`task-detail.html:9533`） |
+| `sim_settings_save` | `/task-management/task-detail` | 設定分頁五個區塊按「儲存」：`error` 儲存失敗、變更都沒有生效、內容留著；`status_changed` 途中任務離開草稿，這次不存、區塊回到檢視（`task-detail.html:7627`） |
 | `sim_delete_error` | `/task-management/task-list` | 刪除任務時模擬失敗 |
 | `sim_hold` | `/account/verify-email` | 擋住驗證成功後的那一次導向，讓成功面板留在畫面上 |
 | `sim_logged_in` ／ `sim_logged_out` | `/account/login`、`/account/register`、`/account/forgot-password`、`/account/reset-password` | 見上。**只有這四頁呼叫 `redirectIfLoggedIn()`**；其餘 15 頁帶這兩個參數沒有作用 |
-| `sim_no_mail` | `/account/login`、`/account/register`、`/account/profile` | 只認 `1`：模擬這個部署沒有設定寄信服務。登入頁隱藏「還沒有帳號？ 前往註冊」整列（`login.html:569`）；註冊頁不顯示表單，改顯示說明卡（`register.html:656`），說明卡的「回到登入」帶著同一個參數；個人設定的「變更」Email 不可點並多一行說明（`profile.html:1640`） |
+| `sim_no_mail` | `/account/login`、`/account/register`、`/account/profile`、`/task-management/task-detail` | 只認 `1`：模擬這個部署沒有設定寄信服務。任務詳情的成員管理停用「電子郵件邀請」的輸入框與按鈕並說明原因（`task-detail.html:9569`）。登入頁隱藏「還沒有帳號？ 前往註冊」整列（`login.html:569`）；註冊頁不顯示表單，改顯示說明卡（`register.html:656`），說明卡的「回到登入」帶著同一個參數；個人設定的「變更」Email 不可點並多一行說明（`profile.html:1640`） |
 | `sim_google_no_account` | `/account/login` | 只認 `1`：模擬用 Google 登入卻沒有對應帳號，進頁即顯示錯誤橫幅與那一句說明（`login.html:578`）；送出或換語言時收起 |
 
 ### 各頁專屬
@@ -520,7 +523,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `/admin/report-management` | `report`（回報編號，例如 `R-0043`）：打開那一筆的詳情；讀完就從網址拿掉，不記進工作頁籤 |
 | `/admin/user-management` | `role`（`user` \| `super_admin`，`user-management.html:961` 的 `VALID_URL_ROLES`；不在清單內的值忽略）、`q`、`status`、`limit`、`page`（從 1 起算，不記 `offset`） |
 | `/task-management/task-list` | `keyword`、`status`、`output_type`、`run_stage`、`task_role`、`limit`、`page`（從 1 起算，不記 `offset`）、`view`（認 `empty`、`error`、`skeleton`、`denied`）、`blocked`（一次性，`dataset_analysis` \| `task_create`，讀完即從網址拿掉；`task_create` 改寫成 `can_create=0`）、`can_create`（`0` 不畫「新增任務」）、`unauthorized`（一次性）、`sim_delete_error` |
-| `/task-management/task-detail` | `task_role`（`project_leader` \| `reviewer` \| `annotator`，不給或不認得一律落到 `annotator`）；**`role` 是它的別名，`task_role` 優先**（`task-detail.html:5082`）、`status`、`sim_403`，以及 `URL_VIEW_STATE` 那 **16 個**畫面狀態參數（見下表） |
+| `/task-management/task-detail` | **`task_id`（必填）**——沒帶就顯示找不到任務、說明網址沒有指定任務（`task-detail.html:5409`）；被規格書的 `PrototypeFrame` 用 iframe 嵌入時例外，照舊落到第一個示範任務。`task_role`（`project_leader` \| `reviewer` \| `annotator`，不給或不認得一律落到 `annotator`）；**`role` 是它的別名，`task_role` 優先**（`task-detail.html:5406`）、`status`、`view`（`error` 整頁載入失敗、`skeleton` 停在載入中的骨架，`:5412`）、`sim_403`、`sim_member_search`、`sim_invite_error`、`sim_settings_save`、`sim_no_mail`，以及 `URL_VIEW_STATE` 那 **19 個**畫面狀態參數（見下表） |
 | `/annotation/annotation-list` | `role`（`reviewer` \| `project_leader` \| `annotator`：**清單本體只二分** `reviewer`／`annotator`（`annotation-list.html:1059`），`project_leader` 只改側欄那一項的名稱與角色標示（`:422`–`:425`））、`run_type`、`status`、`q`、`notice`（`no_actionable_review`，而且要同時 `role=reviewer`）、`entry`（只認 `nav`：不帶 `task_id` 時列出可挑的任務，不顯示「尚未選擇任務」，`annotation-list.html:1070`）、`view`（只認 `empty`，而且只在不帶 `task_id`、帶 `entry=nav` 時有作用：可挑的任務清單當成空的，顯示空狀態，`:1073`）、`limit`、`page`（從 1 起算，不記 `offset`） |
 | `/annotation/annotation-workspace` | **`task_id`（必填）**——解不到任務就導回清單（`annotation-workspace.config.js:7033`–`:7036`）、`role`（`reviewer` \| `project_leader` \| `annotator`）、`run_type`、`sample_id`；另外 **`status`、`q`、`limit`、`page`、`annotator_id`、`reviewer_id` 六個會被原封不動讀出再轉手回清單**（`page` 從 1 起算，不記 `offset`）（`buildListReturnUrl()`，`:1554`–`:1565`），工作區自己不用它們，但「返回清單」要去哪裡由它們決定 |
 | `/dashboard/dashboard` | `view`（`skeleton` \| `error`）、`scenario`（`annotator` \| `reviewer` \| `project_leader` \| `super_admin_data` \| `user`，而且 `dashboard.html` 要有對應的 `id="view-<值>"`） |
@@ -529,7 +532,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 ### `/task-management/task-detail` 的畫面狀態參數
 
-這一頁把 16 個參數**定義在一張表裡**（`task-detail.html:4979` 的 `URL_VIEW_STATE`），用 `params.get(entry.param)` 讀（`:5054`），載入時由 `applyViewStateFromUrl()` 套用（`:5131`）。
+這一頁把 19 個參數**定義在一張表裡**（`task-detail.html:5276` 的 `URL_VIEW_STATE`），用 `params.get(entry.param)` 讀（`:5359`），載入時由 `applyViewStateFromUrl()` 套用（`:5459`）。切換六個分頁會留下瀏覽歷史，按上一頁回到前一個分頁；篩選、排序、頁碼與每頁筆數不留（`:5401`）。
 
 > ⚠️ **這種寫法逐字搜 `.get('<名稱>')` 搜不到。** 這一節第一版就因此漏掉其中 14 個（判例：[PR #399](https://github.com/label-suite/label-suite/pull/399) 的獨立審查）。要掃這一頁的參數，必須回去讀 `URL_VIEW_STATE` 本身。
 >
@@ -537,7 +540,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 >
 > | 位置 | 名字從哪來 | 宣告新參數？ |
 > | :--- | :--- | :--- |
-> | `task-management/task-detail.html:5050` | `URL_VIEW_STATE`（16 個） | 是——就是下表 |
+> | `task-management/task-detail.html:5355` | `URL_VIEW_STATE`（19 個） | 是——就是下表 |
 > | `annotation/annotation-workspace.config.js:1560` | `LIST_VIEW_STATE_KEYS`（`:1544`）＋ `LIST_IDENTITY_KEYS`（`:1552`） | 是——見 §各頁專屬 的工作區那一列 |
 > | `dataset/dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS`（`:2510`，只有 `s_state`） | 否，那個名字已在表上 |
 > | `shared/sidebar.js:807` | `oldParams.get(key)`，列舉既有鍵 | 否，只比對有沒有變 |
@@ -548,21 +551,24 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | 參數 | 管什麼 | 值 | 預設 |
 | :--- | :--- | :--- | :--- |
-| `tab` | 哪一個分頁 | 六個 panel 名 | `overview`。`restore: false` 的意思是**不由 `applyViewStateFromUrl()` 從網址還原**（`task-detail.html:5051`）——它由 `parseRole()`（`:5080`）自行讀並過角色閘；**照樣會被 `syncUrlToViewState()` 寫回網址**（`:5067` 不看 `restore`） |
+| `tab` | 哪一個分頁 | 六個 panel 名 | `overview`。`restore: false` 的意思是**不由 `applyViewStateFromUrl()` 從網址還原**（`task-detail.html:5356`）——它由 `parseRole()`（`:5404`）自行讀並過角色閘；**照樣會被 `syncUrlToViewState()` 寫回網址**（`:5380` 不看 `restore`） |
 | `section` | 設定分頁的區段 | `SETTINGS_SECTIONS` 的 slug | `basic`（**只在 `tab=settings` 時生效**） |
-| `ap_stage` | 標記進度的階段 | `getProgressStageValues()` | 依任務算 |
+| `ap_stage` | 標記進度的階段 | `getProgressStageValues()` | 依任務算。**使用者選過階段才寫進網址**，就算選的正是預設那一個；沒選過不寫，工作頁籤的小標是「詳情」 |
 | `ap_sort` | 標記進度的排序 | `PROGRESS_SORT_COMPARATORS` 的鍵 | `DEFAULT_PROGRESS_SORT` |
 | `ar_stage` | 標記結果：階段 | `collectViewStateValues(…, 'stage')`（已含 `all`） | `all` |
 | `ar_status` | 標記結果：狀態 | `collectViewStateValues(…, 'status')`（已含 `all`） | `all` |
 | `ar_annotator` | 標記結果：標記員 | `all` ＋ `getArAnnotators()`（標記結果資料裡出現過的標記員帳號，不是成員名冊） | `all` |
 | `ar_reviewer` | 標記結果：審核員 | `all` ＋ `getArReviewers()`（審核員**與仲裁者**） | `all` |
 | `ar_review_status` | 標記結果：審核狀態 | `all` ＋ `AR_REVIEW_STATUS_ORDER` | `all` |
-| `ar_page` | 標記結果：分頁 | 頁碼 | `1` |
-| `mm_page` | 成員管理：分頁 | 頁碼 | `1` |
-| `wl_from` ／ `wl_to` | 工時紀錄：日期區間 | 日期 | 空 |
+| `ar_page` | 標記結果：分頁 | 頁碼，超過總頁數退回 `1` | `1` |
+| `ar_limit` | 標記結果：每頁筆數 | `20` \| `50` \| `100` | `20` |
+| `mm_page` | 成員管理：分頁 | 頁碼，超過總頁數退回 `1` | `1` |
+| `mm_limit` | 成員管理：每頁筆數 | `20` \| `50` \| `100` | `20` |
+| `wl_from` ／ `wl_to` | 工時紀錄：日期區間 | 存在的日期；不存在的日期（例如 `2026-13-45`）或起訖顛倒都退回預設 | 空 |
 | `wl_stage` | 工時紀錄：階段 | `collectViewStateValues(WORK_LOG_ENTRIES, 'stage')`（已含 `all`） | `all` |
-| `wl_member` | 工時紀錄：成員 | `collectViewStateValues(TASK_MEMBERS, 'email')`（已含 `all`） | `all` |
-| `wl_page` | 工時紀錄：分頁 | 頁碼 | `1` |
+| `wl_member` | 工時紀錄：成員 | `collectViewStateValues(TASK_MEMBERS, 'id')`（已含 `all`）：**成員識別碼，不放 Email 或姓名** | `all` |
+| `wl_page` | 工時紀錄：分頁 | 頁碼，超過總頁數退回 `1` | `1` |
+| `wl_limit` | 工時紀錄：每頁筆數 | `20` \| `50` \| `100` | `20` |
 
 ### 不靠網址的兩種狀態
 
@@ -587,6 +593,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | Version | Date | Change Summary |
 |---------|------|----------------|
+| 1.5.0 | 2026-12-16 | `/task-management/task-detail` 依規格 03-03 與 #763、#764、#766 的裁定更新（[Issue #1093](https://github.com/label-suite/label-suite/issues/1093)）：`task_id` 改為必填（iframe 嵌入除外）；新增 `view`（`error`、`skeleton`）、`sim_member_search`、`sim_invite_error`、`sim_settings_save`，`sim_no_mail` 也作用在這一頁；`URL_VIEW_STATE` 從 16 個變 19 個（`ar_limit`、`mm_limit`、`wl_limit`），`wl_member` 改放成員識別碼，`ap_stage` 選過才寫進網址，頁碼超出與不存在的日期退回預設，切換分頁留下瀏覽歷史。 |
 | 1.4.1 | 2026-12-16 | §網址參數 的頁碼式表格一律記 `page`（從 1 起算）與 `limit`、不記 `offset`（[Issue #1087](https://github.com/label-suite/label-suite/issues/1087)）：任務列表已讀 `page`；使用者管理、標記清單、標記工作區轉手回清單、資料集分析列表四頁的原型原本讀 `offset`，已由 [Issue #1089](https://github.com/label-suite/label-suite/issues/1089) 改讀 `page`。 |
 | 1.4.0 | 2026-12-15 | 新增 `/admin/report-management`（規格 06-03）與每一頁都有的回報視窗（規格 07-05，`pages/shared/issue-report.js`），[Issue #1073](https://github.com/label-suite/label-suite/issues/1073)：建置狀態總覽、流程圖、兩個系統管理頁的 tab、§Shared Sidebar 導覽（次選單、回報問題、系統管理員的新回報通知）；§網址參數 補上共用腳本的 `tracker` 與這一頁的 `report`，「不靠網址的兩種狀態」補上這一頁與回報視窗的原型開關及 4 個 `sessionStorage` 鍵。 |
 | 1.3.3 | 2026-12-08 | `/admin/role-settings` 加上原型狀態切換列與 767 以下的角色選擇（[Issue #980](https://github.com/label-suite/label-suite/issues/980)，規格 06-02 Q16–Q19）：§網址參數 的「頁內原型開關」補上這一頁的五個 `showState()` 值，這一頁的 Incoming / Outgoing / Inline 表補兩列 Inline。這一頁仍然不讀任何網址參數。 |

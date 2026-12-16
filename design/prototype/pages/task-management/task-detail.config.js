@@ -123,20 +123,14 @@ function seedDatasetFromProfile(profile) {
   state.activeEntityType = null;
 }
 
-/* Replace whatever dataset is currently loaded (seeded or previously
-   uploaded) with a freshly selected/dropped file list. Editing the dataset
-   in 基本資料 always starts a new upload session rather than merging with
-   the previous one, since a differently-shaped dataset is expected. */
-function replaceDatasetFiles(fileList) {
-  state._datasetRoots = [];
-  state.datasetFiles = [];
-  state.datasetCandidates = [];
-  state.fieldRoleMap = {};
-  state._roleMapBySource = {};
-  /* A replaced dataset must re-derive the item-pair display names from its
-     own columns; drop the seeded one-shot value so the auto-population reset
-     does not restore the previous dataset's saved labels. */
-  state._pendingItemPairLabels = null;
+/* §基本資料 第 5、6 條（#764 第 5、6 條）：上傳區一直看得到、可以分次追加多個檔，
+   全部合併成同一個資料集。追加的檔案欄位必須和已有的相同（引擎的
+   processFileQueue() 會擋）；要換成欄位不同的資料集，先把已有的檔案全部移除
+   再上傳（Q68）。原本每次選檔都整組取代。
+   全部移除之後再上傳是一份新的資料集：項目對名稱要依新欄位重新初始化
+   （§標記設定 第 30 條），不得帶回前一份的名稱。 */
+function appendDatasetFiles(fileList) {
+  if (!state.datasetFiles.length) state._pendingItemPairLabels = null;
   addDatasetFiles(fileList);
 }
 
@@ -167,7 +161,9 @@ function ensureTaskConfigSeeded() {
      first turn instead of the count text (singyichen/label-suite#1386). */
   state.dialogueFields = TASK_DATA.dialogue_fields ? Object.assign({}, TASK_DATA.dialogue_fields) : null;
   state.prefillFields = TASK_DATA.prefill_fields ? Object.assign({}, TASK_DATA.prefill_fields) : null;
-  state.dialogueDeclined = false;
+  /* §基本資料 第 11 條（Q69，#764 第 11 條）：存成「沒有」的任務再進編輯時，對話串
+     開關維持關閉，不自動打開也不預填；偵測得到對話串才顯示這一區。 */
+  state.dialogueDeclined = !TASK_DATA.dialogue_fields;
   state.itemPairLabels = Array.isArray(TASK_DATA.itemPairLabels) ? TASK_DATA.itemPairLabels.slice() : null;
   /* seedDatasetFromProfile() below bumps _datasetVersion, so the next
      renderSchemaFields() runs its auto-population reset; the pending copy
@@ -179,6 +175,10 @@ function ensureTaskConfigSeeded() {
     fieldRoleMap: TASK_DATA.fieldRoleMap,
     list_title_field: TASK_DATA.list_title_field,
   });
+  /* Q65：儲存時比對資料集有沒有換過（seedDatasetFromProfile() 已經把版本推進一次）。 */
+  state._seededDatasetVersion = state._datasetVersion;
+  state._pendingConfigFileName = null;
+  state._appliedConfigFileName = null;
   state._configSeededForTaskId = TASK_DATA.taskId;
 }
 
@@ -214,6 +214,26 @@ function isHierarchicalTaxonomyField(config, field) {
     collectTaxonomyEntries(getOutputConfigFieldValue(config, field)).some(function(entry) { return entry.depth > 1; });
 }
 
+/* §標記設定 第 3 條（#764 第 14 條）：摘要讀起來是設定摘要，不是原始值。每個欄位寫成
+   「欄位名稱：值」，欄位名稱、選項名稱都取自登錄表（OUTPUT_TYPE_REGISTRY 的
+   zh / en 與 optionLabels），是非值用頁面的「是／否」，不在這裡另定文案。
+   原本直接串原始值，例如 `character · true`。 */
+function formatOutputConfigFieldValue(field, value) {
+  if (typeof value === 'boolean') return t(value ? 'yes' : 'no');
+  if (field.optionLabels && typeof value === 'string') {
+    var labels = field.optionLabels[state.lang] || field.optionLabels.zh || {};
+    if (labels[value]) return labels[value];
+  }
+  if (Array.isArray(value)) {
+    return value.map(function(item) {
+      if (item && typeof item === 'object') return item.name || item.label || JSON.stringify(item);
+      return String(item);
+    }).join(', ');
+  }
+  if (value && typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
 function summarizeOutputConfigForDisplay(outKey, config) {
   var outReg = OUTPUT_TYPE_REGISTRY[outKey];
   if (!outReg || !Array.isArray(outReg.fields)) return '';
@@ -222,19 +242,17 @@ function summarizeOutputConfigForDisplay(outKey, config) {
     if (field.key === 'allow_bypass' || isHierarchicalTaxonomyField(config, field)) return;
     var value = getOutputConfigFieldValue(config, field);
     if (value === undefined || value === null || value === '') return;
-    if (Array.isArray(value)) {
-      if (!value.length) return;
-      parts.push(value.map(function(item) {
-        if (item && typeof item === 'object') return item.name || item.label || JSON.stringify(item);
-        return String(item);
-      }).join(', '));
-    } else if (typeof value === 'object') {
-      parts.push(JSON.stringify(value));
-    } else {
-      parts.push(String(value));
-    }
+    if (Array.isArray(value) && !value.length) return;
+    var fieldLabel = field[state.lang] || field.zh || field.key;
+    parts.push(fieldLabel + (state.lang === 'zh' ? '：' : ': ') + formatOutputConfigFieldValue(field, value));
   });
   return parts.join(' · ');
+}
+
+/* §標記設定 第 6 條（Q66，#764 第 13 條）：那個輸出類型至少有一個必填欄位，摘要列才加紅星。 */
+function outputTypeHasRequiredField(outKey) {
+  var outReg = OUTPUT_TYPE_REGISTRY[outKey];
+  return Boolean(outReg && Array.isArray(outReg.fields) && outReg.fields.some(function(field) { return field.required; }));
 }
 
 /* Hierarchical (registry type 'taxonomy-tree') fields are shown as a read-only
@@ -270,10 +288,10 @@ function bindTaskConfigEvents() {
   el('datasetUploadZone').addEventListener('drop', function(e) {
     e.preventDefault();
     el('datasetUploadZone').classList.remove('dragover');
-    if (e.dataTransfer.files.length) replaceDatasetFiles(e.dataTransfer.files);
+    if (e.dataTransfer.files.length) appendDatasetFiles(e.dataTransfer.files);
   });
   el('datasetFileInput').addEventListener('change', function() {
-    if (this.files.length) replaceDatasetFiles(this.files);
+    if (this.files.length) appendDatasetFiles(this.files);
     this.value = '';
   });
   /* #datasetPreviewCloseBtn / #datasetPreviewModal close-on-backdrop-click
@@ -294,7 +312,11 @@ function bindTaskConfigEvents() {
 
   el('uploadConfigBtn').addEventListener('click', function() { el('configFileInput').click(); });
   el('configFileInput').addEventListener('change', function() {
-    if (this.files && this.files[0]) loadConfigFile(this.files[0]);
+    /* Q70（#764 第 12 條）：檔名要等「套用」並「儲存」之後才寫入。 */
+    if (this.files && this.files[0]) {
+      state._pendingConfigFileName = this.files[0].name;
+      loadConfigFile(this.files[0]);
+    }
     this.value = '';
   });
   /* #formatYamlBtn / #formatJsonBtn call setCodeFormat() via inline onclick
@@ -322,6 +344,9 @@ function bindTaskConfigEvents() {
     clearTimeout(codeValidateTimer);
     /* Applying only backfills Visual; header 儲存 is the sole submit, so use
        the task-detail toast instead of the shared (task-new) toastCodeSaved. */
-    if (saveCodeToVisual(false)) showToast(t('settingsCodeAppliedToast'));
+    if (saveCodeToVisual(false)) {
+      if (state._pendingConfigFileName) state._appliedConfigFileName = state._pendingConfigFileName;
+      showToast(t('settingsCodeAppliedToast'));
+    }
   });
 }
