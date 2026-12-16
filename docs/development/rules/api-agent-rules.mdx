@@ -110,7 +110,7 @@ tag 只是文件的描述性欄位，不參與 operationId 的計算，也不用
 | | |
 | :--- | :--- |
 | **適用路徑** | 所有列表端點與它們的 `api-contract.md` |
-| **禁止** | 各模組自選 `page`／`page_size`／cursor；`limit` 沒有上限；`offset >= total` 時回 `404`；用非唯一的排序鍵做 offset 分頁；讓頁面自己換算 `offset`（頁次與 `offset` 的換算只在前端一個共用 hook，見 [frontend-agent-rules.mdx](frontend-agent-rules.mdx) F4） |
+| **禁止** | 各模組自選 `page`／`page_size`／cursor；`limit` 沒有上限；`offset >= total` 時回 `404`；用非唯一的排序鍵做 offset 分頁；讓頁面自己換算 `offset`（頁次與 `offset` 的換算只在前端一個共用 hook，見 [frontend-agent-rules.mdx](frontend-agent-rules.mdx#f4-狀態的三個去處) F4） |
 | **正例** | 回應七個欄位 `items`、`total`、`limit`、`offset`、`hasMore`、`totalPages`、`nextOffset`，後三者由前四者**推導**、不另外查資料庫；排序一律帶唯一的尾鍵（例 `updated_at DESC, id DESC`）；`offset >= total` 回空 `items` 與 `hasMore: false` |
 | **逐端點寫進契約** | 每個列表端點的 `api-contract.md` 要寫出 **`limit` 上限**、**預設排序鍵（含用來打破同值的尾鍵）**與**空頁的行為** |
 
