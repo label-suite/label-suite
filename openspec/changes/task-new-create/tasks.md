@@ -113,7 +113,7 @@
 
 ## 8. E2E 與 ledger
 
-- [ ] 8.1 擴充 `e2e/task-management/task-new.spec.ts` 或新增 `e2e/task-management/task-new-create.spec.ts`（資料集以 `e2e/shared/fixtures/task-new-datasets.ts` 組出 `Buffer`，附件在測試內組出；授權用既有 `storageState`）：
+- [x] 8.1 擴充 `e2e/task-management/task-new.spec.ts` 或新增 `e2e/task-management/task-new-create.spec.ts`（資料集以 `e2e/shared/fixtures/task-new-datasets.ts` 組出 `Buffer`，附件在測試內組出；授權用既有 `storageState`）：
   - 主要旅程：上傳 100 筆資料集、選分類與生成，第三步預填 18、改成 7、關資料隔離，第四步填標記員說明並上傳 `guide.pdf`，建立成功；網址到任務詳情（#763 合併前落在儀表板）、任務列表有這個任務且建立者那一列可刪除；成功後再點「新增任務」停在空白的第一步（`[03-02-S210]` 的 E2E 那一半，規格 03-02 Q31）。
   - 附件被擋下的通知：一次拖入 `notes.docx` 與 `cat.gif`，通知裡兩個檔名各在一行（以兩段文字的 `boundingBox` 的 `y` 不同判斷；design D12）。
   - `[03-02-S68]`：第三步改筆數後按 F5（先以 `page.on("dialog", …)` 註冊處理 `beforeunload` 的監聽，再呼叫 `page.reload()`；只註冊在 reload 之後會漏掉對話），停在第三步、回第一步名稱與字數、選擇、檔案列表與欄位預覽都回填；第四步附件也還原。另開一個瀏覽器分頁進新增任務是空白的第一步。

@@ -45,7 +45,7 @@ export function steps(page: Page): Locator {
 }
 
 /** A button of the action bar. */
-export function action(page: Page, name: "取消" | "上一步" | "下一步"): Locator {
+export function action(page: Page, name: "取消" | "上一步" | "下一步" | "建立任務"): Locator {
   return page.getByRole("button", { name, exact: true });
 }
 
