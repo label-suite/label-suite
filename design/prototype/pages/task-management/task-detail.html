@@ -5180,7 +5180,14 @@ function interpolate(template, payload) {
     setText('taskPageLoadErrorDesc', t('pageLoadErrorDesc'));
     setText('taskPageLoadErrorRetry', t('pageLoadErrorRetry'));
     var retry = document.getElementById('taskPageLoadErrorRetry');
-    if (retry) retry.addEventListener('click', function() { window.location.reload(); });
+    /* `view=error` 只是原型叫出這個畫面的開關；重試時拿掉它、保留其餘參數再載入，
+       否則重試永遠回到同一個錯誤畫面。 */
+    if (retry) retry.addEventListener('click', function() {
+      var params = new URLSearchParams(window.location.search);
+      params.delete('view');
+      var query = params.toString();
+      window.location.replace(window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+    });
   }
 
   /* issue singyichen/label-suite#1075 (G2f, AC-7.1): mirrors renderTaskNotFoundState() above for
@@ -8481,10 +8488,21 @@ function getTaskTypeLabel() {
     if (!isGuidelineEditable() || !state.guidelineDraft) return;
     /* 附件還在寫進 IndexedDB 時先等它們完成，再寫中繼資料；寫不進去（瀏覽器不給
        IndexedDB）的附件照舊只在這一次開得起來，不會擋下儲存。 */
+    if (state.guidelineAwaitingWrites) return;
     if (state.guidelinePendingWrites && state.guidelinePendingWrites.length) {
-      var pending = state.guidelinePendingWrites;
-      state.guidelinePendingWrites = [];
-      Promise.all(pending).then(function() { saveGuidelineEdit(); });
+      /* 等待期間不可重入：按鈕停用、旗標擋住第二次點擊，全部寫完才清掉並只儲存一次。 */
+      var pending = state.guidelinePendingWrites.slice();
+      var saveBtn = document.getElementById('guidelineSaveBtn');
+      state.guidelineAwaitingWrites = true;
+      if (saveBtn) saveBtn.disabled = true;
+      Promise.all(pending).then(function() {
+        state.guidelinePendingWrites = (state.guidelinePendingWrites || []).filter(function(item) {
+          return pending.indexOf(item) < 0;
+        });
+        state.guidelineAwaitingWrites = false;
+        if (saveBtn) saveBtn.disabled = false;
+        saveGuidelineEdit();
+      });
       return;
     }
     if (deferSectionSave('guidelineSaveBtn', setGuidelineEditError, cancelGuidelineEdit, saveGuidelineEdit)) return;
@@ -9645,6 +9663,18 @@ function getTaskTypeLabel() {
 
     if (action.type === 'remove') {
       if (target.taskRole === 'annotator') createUnassignedAssignmentsForRemovedMember(target);
+      if (target.taskRole === 'reviewer') {
+        /* §審核設定 第 16 條（Q73）：被移除的審核員移出審核員與仲裁者兩份名單、不恢復；
+           之後再被加回來也要重新勾選。停用則保留在名單裡，重新啟用時恢復勾選。 */
+        var removedId = target.id;
+        var notRemoved = function(id) { return id !== removedId; };
+        TASK_DATA.reviewerIds = (TASK_DATA.reviewerIds || []).filter(notRemoved);
+        TASK_DATA.arbiterIds = (TASK_DATA.arbiterIds || []).filter(notRemoved);
+        persistTaskEdits({
+          taskData: { reviewerIds: TASK_DATA.reviewerIds, arbiterIds: TASK_DATA.arbiterIds },
+          profile: { reviewerIds: TASK_DATA.reviewerIds, arbiterIds: TASK_DATA.arbiterIds }
+        });
+      }
       TASK_MEMBERS.splice(action.index, 1);
     } else if (action.type === 'disable') {
       if (target.taskRole === 'annotator') createUnassignedAssignmentsForRemovedMember(target);
