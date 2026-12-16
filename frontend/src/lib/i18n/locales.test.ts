@@ -12,6 +12,7 @@ const NAMESPACES = [
   "devTabFixtures",
   "profile",
   "systemHealth",
+  "taskDetail",
   "taskList",
   "taskNew",
 ];

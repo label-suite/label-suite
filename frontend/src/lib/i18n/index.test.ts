@@ -142,6 +142,42 @@ describe("新增任務的語言檔啟動時就在 (task-new-basics 4.1)", () => 
   });
 });
 
+describe("任務詳情的語言檔啟動時就在 (task-detail-overview 4.1)", () => {
+  it("has the page error title, the unavailable tab sentence and the overview title at start-up", () => {
+    const instance = mod.initI18n();
+
+    expect(instance.t("pageError.title", { ns: "taskDetail", lng: "zh-TW" })).toBe(
+      "任務詳情載入失敗",
+    );
+    expect(instance.t("pageError.title", { ns: "taskDetail", lng: "en" })).toBe(
+      "Task detail failed to load",
+    );
+    expect(instance.t("notAvailable", { ns: "taskDetail", lng: "zh-TW" })).toBe(
+      "這個分頁尚未開放，其他分頁可以照常使用。",
+    );
+    expect(instance.t("notAvailable", { ns: "taskDetail", lng: "en" })).toBe(
+      "This tab isn't available yet. The other tabs still work.",
+    );
+    expect(instance.t("overview.title", { ns: "taskDetail", lng: "zh-TW" })).toBe(
+      "任務狀態與執行控制",
+    );
+    expect(instance.t("overview.title", { ns: "taskDetail", lng: "en" })).toBe(
+      "Task status and run control",
+    );
+  });
+
+  it("has the four stage words the header and the stepper share", () => {
+    const instance = mod.initI18n();
+    const words = (lng: string) =>
+      ["draft", "trial", "official", "completed"].map((stage) =>
+        instance.t(`stages.${stage}`, { ns: "taskDetail", lng }),
+      );
+
+    expect(words("zh-TW")).toEqual(["草稿", "試標階段", "正式標記中", "已完成"]);
+    expect(words("en")).toEqual(["Draft", "Trial stage", "Official run in progress", "Completed"]);
+  });
+});
+
 describe("註冊頁與落地頁的文字在 auth 語言檔 (the register page's half)", () => {
   it("has the register title and the closed notice's title at start-up, in both languages", () => {
     const instance = mod.initI18n();
