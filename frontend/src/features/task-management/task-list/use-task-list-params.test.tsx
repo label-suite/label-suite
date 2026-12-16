@@ -87,6 +87,18 @@ describe("tidyTaskListSearch and toListTasksParams", () => {
     expect(tidy.toString()).toBe("scope=all&keyword=a");
   });
 
+  it("tidies a leading-zero page to its number", () => {
+    expect(tidyTaskListSearch(new URLSearchParams("status=draft&page=007"), KEYS).toString()).toBe(
+      "status=draft&page=7",
+    );
+  });
+
+  it("keeps parameters it does not know when the page changes", () => {
+    expect(
+      tidyTaskListSearch(new URLSearchParams("from=mail&status=draft&page=abc"), KEYS).toString(),
+    ).toBe("from=mail&status=draft");
+  });
+
   it("turns the page into an offset and leaves empty conditions out", () => {
     expect(
       toListTasksParams(
