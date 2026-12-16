@@ -16,7 +16,7 @@
         </div>
         <div class="table-wrap">
           <div class="table-scroll">
-            <table class="member-table" role="table" aria-label="Search platform users table">
+            <table class="member-table" role="table" id="memberSearchTable" aria-label="搜尋平台成員結果">
               <thead>
                 <tr>
                   <th id="thSearchAccount">帳號</th>
@@ -36,7 +36,7 @@
         <h3 class="member-entry-title" id="memberInviteTitle">電子郵件邀請</h3>
         <p class="member-entry-hint" id="memberInviteSubtitle">填寫對方電子郵件並指定任務角色後，寄送邀請加入任務。</p>
         <div class="member-entry-stack">
-          <input class="input-text" id="memberInviteEmailInput" type="email" placeholder="輸入邀請電子郵件" />
+          <input class="input-text" id="memberInviteEmailInput" type="email" placeholder="輸入邀請電子郵件" aria-describedby="memberInviteError memberInviteNoMailNote" />
           <div class="member-entry-row">
             <select class="role-select-inline" id="memberInviteRoleSelect">
               <option value="annotator">標記員</option>
@@ -44,6 +44,10 @@
             </select>
             <button class="mini-btn mini-btn-primary" id="memberInviteSendBtn" type="button">寄送邀請</button>
           </div>
+          <!-- 維護者 2026-12-16 核准畫面 8（#766 D15）：寄送失敗保留已填內容；§成員管理 第 30 條
+               （Q77）：沒有寄信服務時停用輸入框與按鈕並說明原因（原型以 `?sim_no_mail=1` 重現）。 -->
+          <p class="inline-error" id="memberInviteError" role="alert"></p>
+          <p class="field-hint hidden" id="memberInviteNoMailNote" data-testid="member-invite-no-mail">這個平台沒有設定寄信服務，無法寄送邀請。請改用搜尋加入已有帳號的成員。</p>
         </div>
       </section>
     </div>
@@ -54,7 +58,7 @@
     <p class="panel-subtitle" id="memberListSubtitle">任務角色在加入時決定，既有成員不可中途改角色；如需變更請移除後重新加入。</p>
     <div class="table-wrap">
       <div class="table-scroll">
-        <table class="member-table" role="table" aria-label="Task members table">
+        <table class="member-table" role="table" id="memberListTable" aria-label="目前成員清單">
           <thead>
             <tr>
               <th id="thMemberName">姓名</th>
@@ -73,11 +77,15 @@
       <div class="pagination" id="memberPaginationBar">
         <div class="pagination-left">
           <span class="pagination-info" id="memberPaginationInfo"></span>
-          <select class="page-size-select" id="memberPageSizeSelect" aria-label="每頁筆數">
-            <option value="20" selected>20 / 頁</option>
-            <option value="50">50 / 頁</option>
-            <option value="100">100 / 頁</option>
-          </select>
+          <!-- §成員管理 第 20 條（#766 D13）：和任務列表一樣，下拉前面寫「每頁顯示」。 -->
+          <label class="page-size-label">
+            <span id="memberPageSizeLabelText">每頁顯示</span>
+            <select class="page-size-select" id="memberPageSizeSelect">
+              <option value="20" selected>20 筆/頁</option>
+              <option value="50">50 筆/頁</option>
+              <option value="100">100 筆/頁</option>
+            </select>
+          </label>
         </div>
         <div class="pagination-controls" id="memberPaginationControls">
           <button class="page-btn" id="memberPrevPageBtn" aria-label="上一頁" disabled type="button">
@@ -103,7 +111,7 @@
     </div>
     <div class="table-wrap">
       <div class="table-scroll">
-        <table class="member-table" role="table" aria-label="Review assignment table">
+        <table class="member-table" role="table" id="reviewAssignmentTable" aria-label="審核指派">
           <thead>
             <tr>
               <th id="thAssignReviewer">審核員</th>

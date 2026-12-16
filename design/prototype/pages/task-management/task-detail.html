@@ -1820,6 +1820,8 @@
     /* 畫面 4 的影響確認表：只列會被重設的值。 */
     /* 畫面 5：被重設的值旁的標籤。 */
     .reset-default-tag { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 8px; border-radius: var(--radius-sm); border: 1px solid var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning); font-size: 12px; font-weight: 500; white-space: nowrap; }
+    .member-action-note { margin: 4px 0 0; font-size: 12px; color: var(--color-text-soft); }
+    .page-size-label { display: inline-flex; align-items: center; gap: var(--space-sm); font-size: 13px; color: var(--color-ink-muted); }
     .impact-table { width: 100%; border-collapse: collapse; margin: var(--space-md) 0; font-size: 13px; font-variant-numeric: tabular-nums; }
     .impact-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--color-text-soft); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--color-border); }
     .impact-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--color-border-muted); color: var(--color-ink); overflow-wrap: anywhere; }
@@ -1858,6 +1860,10 @@
          otherwise refuse to shrink below its child table's min-width:640px
          and force `main` to overflow horizontally (issue singyichen/label-suite#406). */
       .member-entry-card { min-width: 0; }
+      /* §成員管理 第 21 條（#766 D12）：窄螢幕表格的基準寬度抓在手機附近，一般文字的
+         格子可以換行，不靠整列不換行把表格撐到 640px 以上。 */
+      .member-table { min-width: 360px; }
+      .member-table td { white-space: normal; overflow-wrap: anywhere; }
       .member-entry-row {
         flex-direction: column;
         align-items: stretch;
@@ -2496,13 +2502,21 @@
       memberStatusInvited: '邀請中',
       taskRoleReviewer: '審核員',
       taskRoleAnnotator: '標記員',
+      taskRoleProjectLeader: '專案負責人',
       actionRemove: '移除',
       actionDisable: '停用',
       actionEnable: '啟用',
       actionAdd: '加入任務',
       actionSendInvite: '寄送邀請',
-      memberSearchIdle: '請先輸入帳號、姓名或電子郵件再開始搜尋',
-      memberSearchEmpty: '沒有符合條件、且尚未加入此任務的平台成員',
+      memberSearchEmpty: '找不到符合的成員。可以改用電子郵件邀請。',
+      memberSearchMinChars: '請輸入至少 2 個字',
+      memberSearchFailed: '搜尋失敗，請重試。',
+      memberSearchRetry: '重試',
+      memberSearchTableAria: '搜尋平台成員結果',
+      memberInviteFailed: '邀請沒有寄出，請稍後再試。',
+      memberInviteNoMail: '這個平台沒有設定寄信服務，無法寄送邀請。請改用搜尋加入已有帳號的成員。',
+      memberPageSizeLabelText: '每頁顯示',
+      lastProjectLeaderNote: '最後一位專案負責人不能停用或移除',
       memberPaginationTpl: '共 {total} 筆 · 第 {page} / {totalPages} 頁',
       memberPageSizeLabel: ' 筆/頁',
       memberPrevPageAria: '上一頁',
@@ -2684,11 +2698,24 @@
       toastClose: '關閉通知',
       toastMemberInvited: '邀請已寄出，等待對方接受後加入任務',
       memberActionModalTitle: '確認成員操作',
-      memberActionModalBodyRemove: '是否移除 {name}（{role}）？已送出的標記與歷史統計會保留；未完成標記作業會改為未指派狀態，需由 project leader 重新指派或排除。',
-      memberActionModalBodyDisable: '是否停用 {name}（{role}）？停用後不可再送出標記。',
-      memberActionModalBodyEnable: '是否啟用 {name}（{role}）？',
       memberActionCancelBtn: '取消',
       memberActionConfirmBtn: '確認',
+      memberActionDisableTitleTpl: '停用{name}（{role}）？',
+      memberActionRemoveTitleTpl: '移除{name}（{role}）？',
+      memberActionDisableAnnotatorKept: '已送出的標記會保留並計入統計。',
+      memberActionDisableAnnotatorPendingTpl: '{n} 筆還沒送出的作業會改為未指派，草稿一併作廢。',
+      memberActionDisableAnnotatorAfter: '重新啟用後不會自動取回。',
+      memberActionDisableAnnotatorShortTpl: '停用後啟用中的標記員少於 {min} 位，之後發布會被擋下。',
+      memberActionDisableReviewerKept: '已完成的審核會保留。',
+      memberActionDisableReviewerPendingTpl: '{n} 筆待審會退回，由系統重新分派。',
+      memberActionDisableReviewerAfter: '停用期間會移出審核設定的名單，重新啟用時恢復。',
+      memberActionDisableReviewerNoneLeft: '停用後沒有人能收新的審核工作，之後發布會被擋下。',
+      memberActionRemoveAnnotatorKept: '已送出的標記會保留並計入統計。',
+      memberActionRemoveAnnotatorPendingTpl: '{n} 筆還沒送出的作業會改為未指派，草稿一併作廢。',
+      memberActionRemoveAnnotatorAfter: '其他任務角色不受影響。',
+      memberActionRemoveReviewerKept: '已完成的審核會保留。',
+      memberActionRemoveReviewerPendingTpl: '{n} 筆待審會退回，由系統重新分派，並移出審核設定的名單。',
+      memberActionRemoveReviewerAfter: '其他任務角色不受影響。',
       arFilterTitle: '篩選列',
       arStageFilterLabel: '標記階段',
       arStageAll: '全部',
@@ -3132,13 +3159,21 @@
       memberStatusInvited: 'invited',
       taskRoleReviewer: 'Reviewer',
       taskRoleAnnotator: 'Annotator',
+      taskRoleProjectLeader: 'Project leader',
       actionRemove: 'Remove',
       actionDisable: 'Disable',
       actionEnable: 'Enable',
       actionAdd: 'Add to task',
       actionSendInvite: 'Send invite',
-      memberSearchIdle: 'Enter an account, name, or email to start searching',
-      memberSearchEmpty: 'No matching platform members are available to add',
+      memberSearchEmpty: 'No matching members. You can invite by email instead.',
+      memberSearchMinChars: 'Enter at least 2 characters',
+      memberSearchFailed: 'Search failed. Please retry.',
+      memberSearchRetry: 'Retry',
+      memberSearchTableAria: 'Platform member search results',
+      memberInviteFailed: 'The invitation was not sent. Please try again later.',
+      memberInviteNoMail: 'This platform has no mail service set up, so invitations cannot be sent. Search to add members who already have an account.',
+      memberPageSizeLabelText: 'Rows per page',
+      lastProjectLeaderNote: 'The last project leader cannot be disabled or removed',
       memberPaginationTpl: 'Total {total} · Page {page} / {totalPages}',
       memberPageSizeLabel: ' / page',
       memberPrevPageAria: 'Previous page',
@@ -3308,11 +3343,24 @@
       toastClose: 'Dismiss notification',
       toastMemberInvited: 'Invitation sent. The member will join after accepting it',
       memberActionModalTitle: 'Confirm member action',
-      memberActionModalBodyRemove: 'Remove {name} ({role}) from this task? Completed submissions and history remain. Unfinished annotation work becomes unassigned and must be reassigned or excluded by the project leader.',
-      memberActionModalBodyDisable: 'Disable {name} ({role})? Disabled members cannot submit annotations.',
-      memberActionModalBodyEnable: 'Enable {name} ({role})?',
       memberActionCancelBtn: 'Cancel',
       memberActionConfirmBtn: 'Confirm',
+      memberActionDisableTitleTpl: 'Disable {name} ({role})?',
+      memberActionRemoveTitleTpl: 'Remove {name} ({role})?',
+      memberActionDisableAnnotatorKept: 'Submitted annotations are kept and still count toward statistics. ',
+      memberActionDisableAnnotatorPendingTpl: '{n} unsubmitted assignments become unassigned, and their drafts are voided. ',
+      memberActionDisableAnnotatorAfter: 'Re-enabling does not take them back. ',
+      memberActionDisableAnnotatorShortTpl: 'After this, fewer than {min} annotators are active, and publishing will be blocked.',
+      memberActionDisableReviewerKept: 'Completed reviews are kept. ',
+      memberActionDisableReviewerPendingTpl: '{n} pending reviews go back and are reassigned by the system. ',
+      memberActionDisableReviewerAfter: 'While disabled they are taken off the review settings lists, and restored on re-enabling. ',
+      memberActionDisableReviewerNoneLeft: 'After this, no one can receive new review work, and publishing will be blocked.',
+      memberActionRemoveAnnotatorKept: 'Submitted annotations are kept and still count toward statistics. ',
+      memberActionRemoveAnnotatorPendingTpl: '{n} unsubmitted assignments become unassigned, and their drafts are voided. ',
+      memberActionRemoveAnnotatorAfter: 'Their other task roles are not affected.',
+      memberActionRemoveReviewerKept: 'Completed reviews are kept. ',
+      memberActionRemoveReviewerPendingTpl: '{n} pending reviews go back, are reassigned by the system, and they are taken off the review settings lists. ',
+      memberActionRemoveReviewerAfter: 'Their other task roles are not affected.',
       arFilterTitle: 'Filters',
       arStageFilterLabel: 'Annotation stage',
       arStageAll: 'All',
@@ -3504,7 +3552,12 @@
      `id`, never off `email` or a role-prefixed slug: encoding taskRole into
      the id would go stale the moment a member's role changes, since
      TaskMembership stores user_id and task_role as independent fields. */
+  /* §成員管理 第 13、31 條（#766 D9，維護者 2026-12-16 核准畫面 6）：清單至少含建立任務時
+     帶進來的那位專案負責人，固定在第一列。Iris 同時是審核員——一人兩個角色各自一列
+     （第 8 條，#766 D3）。 */
+  var DEFAULT_PROJECT_LEADER_MEMBER = { id: 'user_iris', name: 'Iris Tsai', email: 'iris@labelsuite.io', taskRole: 'project_leader', status: 'active', joinedAt: '2026-04-20 10:12', lastActive: '2026-04-21 09:42' };
   var TASK_MEMBERS = [
+    DEFAULT_PROJECT_LEADER_MEMBER,
     { id: 'user_iris', name: 'Iris Tsai', email: 'iris@labelsuite.io', taskRole: 'reviewer', status: 'active', joinedAt: '2026-04-20 10:13', lastActive: '2026-04-21 09:42' },
     { id: 'user_kevin', name: 'Kevin Liu', email: 'kevin.liu@labelsuite.io', taskRole: 'reviewer', status: 'active', joinedAt: '2026-04-20 10:14', lastActive: '2026-04-21 09:31' },
     { id: 'user_rachel', name: 'Rachel Wu', email: 'rachel.wu@labelsuite.io', taskRole: 'reviewer', status: 'active', joinedAt: '2026-04-20 10:14', lastActive: '2026-04-21 08:47' },
@@ -5483,6 +5536,10 @@ function interpolate(template, payload) {
     var members = readPersistedTaskRecord(taskId).members;
     if (!members || !Array.isArray(members.roster)) return;
     TASK_MEMBERS = cloneData(members.roster);
+    /* A roster saved before the project leader row existed still gets one (D9). */
+    if (!TASK_MEMBERS.some(function(member) { return member.taskRole === 'project_leader'; })) {
+      TASK_MEMBERS.unshift(cloneData(DEFAULT_PROJECT_LEADER_MEMBER));
+    }
     if (Array.isArray(members.unassignedAssignments)) UNASSIGNED_ANNOTATION_ASSIGNMENTS = cloneData(members.unassignedAssignments);
     if (Array.isArray(members.excludedAssignments)) EXCLUDED_ANNOTATION_ASSIGNMENTS = cloneData(members.excludedAssignments);
     if (members.annotationProgress && Array.isArray(members.annotationProgress.rounds)) {
@@ -5773,6 +5830,12 @@ function interpolate(template, payload) {
     setText('thSearchEmail', t('thSearchEmail'));
     setText('thSearchTaskCount', t('thSearchTaskCount'));
     setText('thSearchActions', t('thSearchActions'));
+    /* #766 D13：分頁列的「每頁顯示」與讀屏文字跟著語言換。 */
+    setText('memberPageSizeLabelText', t('memberPageSizeLabelText'));
+    [['memberSearchTable', 'memberSearchTableAria'], ['memberListTable', 'memberListTitle'], ['reviewAssignmentTable', 'reviewAssignmentTitle']].forEach(function(pair) {
+      var tableEl = document.getElementById(pair[0]);
+      if (tableEl) tableEl.setAttribute('aria-label', t(pair[1]));
+    });
     var memberSearchInput = document.getElementById('memberSearchInput');
     if (memberSearchInput) memberSearchInput.placeholder = t('memberSearchPlaceholder');
     var memberInviteEmailInput = document.getElementById('memberInviteEmailInput');
@@ -5897,7 +5960,6 @@ function interpolate(template, payload) {
     setText('workLogEmptyTitle', t('workLogEmptyTitle'));
     setText('workLogBackToOverviewBtn', t('workLogBackToOverviewBtn'));
     setText('memberActionModalTitle', t('memberActionModalTitle'));
-    setText('memberActionModalBody', t('memberActionModalBodyEnable'));
     setText('memberActionCancelBtn', t('memberActionCancelBtn'));
     setText('memberActionConfirmBtn', t('memberActionConfirmBtn'));
     var annotatorGuidelineTextInput = document.getElementById('editAnnotatorGuidelineTextInput');
@@ -8550,7 +8612,9 @@ function getTaskTypeLabel() {
     renderSettingsEditState();
   }
 
+  /* #766 D9：專案負責人原本會落進 else 而標成「標記員」。 */
   function getTaskRoleLabel(role) {
+    if (role === 'project_leader') return t('taskRoleProjectLeader');
     return role === 'reviewer' ? t('taskRoleReviewer') : t('taskRoleAnnotator');
   }
 
@@ -8561,6 +8625,7 @@ function getTaskTypeLabel() {
   }
 
   function getTaskRoleBadgeClass(role) {
+    if (role === 'project_leader') return 'role-badge';
     return role === 'reviewer' ? 'role-badge role-badge-reviewer' : 'role-badge role-badge-annotator';
   }
 
@@ -8810,8 +8875,13 @@ function getTaskTypeLabel() {
     if (state.memberPage > totalPages) state.memberPage = 1;
 
     var startIndex = (state.memberPage - 1) * state.memberPageSize;
+    /* 畫面 6：專案負責人固定在第一列，其餘照加入順序。 */
     var pageMembers = TASK_MEMBERS.map(function(member, index) {
       return { member: member, index: index };
+    }).sort(function(a, b) {
+      var aLeader = a.member.taskRole === 'project_leader' ? 0 : 1;
+      var bLeader = b.member.taskRole === 'project_leader' ? 0 : 1;
+      return aLeader - bLeader || a.index - b.index;
     }).slice(startIndex, startIndex + state.memberPageSize);
 
     pageMembers.forEach(function(item) {
@@ -8854,18 +8924,16 @@ function getTaskTypeLabel() {
       var wrap = document.createElement('div');
       wrap.className = 'inline-actions';
 
+      /* §成員管理 第 31 條（Q75，畫面 6）：最後一位啟用中的專案負責人，「移除」「停用」
+         看得到但不可用，並說明原因。 */
+      var isLastLeader = isLastActiveProjectLeader(member);
       var removeBtn = document.createElement('button');
       removeBtn.className = 'mini-btn mini-btn-danger';
       removeBtn.type = 'button';
-      removeBtn.disabled = state.taskRole !== 'project_leader';
+      removeBtn.disabled = state.taskRole !== 'project_leader' || isLastLeader;
       removeBtn.textContent = t('actionRemove');
-      removeBtn.addEventListener('click', function() {
-        openMemberActionModal({
-          type: 'remove',
-          index: item.index,
-          title: t('memberActionModalTitle'),
-          message: interpolate(t('memberActionModalBodyRemove'), { name: member.name, role: getTaskRoleLabel(member.taskRole) }),
-        });
+      removeBtn.addEventListener('click', function(e) {
+        openMemberActionModal(buildMemberAction('remove', item.index), e.currentTarget);
       });
 
       wrap.appendChild(removeBtn);
@@ -8873,22 +8941,22 @@ function getTaskTypeLabel() {
         var toggleBtn = document.createElement('button');
         toggleBtn.className = member.status === 'active' ? 'mini-btn mini-btn-warning' : 'mini-btn mini-btn-success';
         toggleBtn.type = 'button';
-        toggleBtn.disabled = state.taskRole !== 'project_leader';
+        toggleBtn.disabled = state.taskRole !== 'project_leader' || isLastLeader;
         toggleBtn.textContent = member.status === 'active' ? t('actionDisable') : t('actionEnable');
-        toggleBtn.addEventListener('click', function() {
-          openMemberActionModal({
-            type: member.status === 'active' ? 'disable' : 'enable',
-            index: item.index,
-            title: t('memberActionModalTitle'),
-            message: interpolate(
-              member.status === 'active' ? t('memberActionModalBodyDisable') : t('memberActionModalBodyEnable'),
-              { name: member.name, role: getTaskRoleLabel(member.taskRole) }
-            ),
-          });
+        toggleBtn.addEventListener('click', function(e) {
+          /* §移除與停用的後果 第 1 條（Q78，#766 D14）：停用要確認，啟用直接生效。 */
+          if (member.status === 'active') openMemberActionModal(buildMemberAction('disable', item.index), e.currentTarget);
+          else applyMemberAction({ type: 'enable', index: item.index });
         });
         wrap.appendChild(toggleBtn);
       }
       tdActions.appendChild(wrap);
+      if (isLastLeader) {
+        var leaderNote = document.createElement('p');
+        leaderNote.className = 'member-action-note';
+        leaderNote.textContent = t('lastProjectLeaderNote');
+        tdActions.appendChild(leaderNote);
+      }
       tr.appendChild(tdActions);
       tbody.appendChild(tr);
     });
@@ -8971,20 +9039,31 @@ function getTaskTypeLabel() {
     return 'user_' + localPart.replace(/[^a-z0-9]/g, '_');
   }
 
-  function getAvailablePlatformUsers(query) {
-    var needle = String(query || '').trim().toLowerCase();
-    if (!needle) return [];
-    return PLATFORM_USERS.filter(function(user) {
-      var inTask = TASK_MEMBERS.some(function(member) { return member.email === user.email; });
-      if (inTask) return false;
-      return [user.account, user.name, user.email].some(function(value) {
-        return String(value || '').toLowerCase().indexOf(needle) >= 0;
-      });
+  /* §成員管理 第 4、8 條（Q74，#766 D1）：至少 2 個字才搜尋、一次最多顯示
+     MEMBER_SEARCH_LIMIT 筆；只排除已經在這個任務持有「這次選的角色」的人，有別的
+     角色的人照樣搜得到。原本有任何角色就搜不到。 */
+  var MEMBER_SEARCH_MIN_CHARS = 2;
+  var MEMBER_SEARCH_LIMIT = 10;
+
+  function memberHoldsRole(email, role) {
+    return TASK_MEMBERS.some(function(member) {
+      return String(member.email || '').toLowerCase() === String(email || '').toLowerCase() && member.taskRole === role;
     });
   }
 
+  function getAvailablePlatformUsers(query, role) {
+    var needle = String(query || '').trim().toLowerCase();
+    if (needle.length < MEMBER_SEARCH_MIN_CHARS) return [];
+    return PLATFORM_USERS.filter(function(user) {
+      if (memberHoldsRole(user.email, role)) return false;
+      return [user.account, user.name, user.email].some(function(value) {
+        return String(value || '').toLowerCase().indexOf(needle) >= 0;
+      });
+    }).slice(0, MEMBER_SEARCH_LIMIT);
+  }
+
   function addPlatformUserToTask(user, role) {
-    if (!user || TASK_MEMBERS.some(function(member) { return member.email === user.email; })) return;
+    if (!user || memberHoldsRole(user.email, role)) return;
     TASK_MEMBERS.push({
       id: user.id || deriveUserIdFromEmail(user.email),
       name: user.name,
@@ -9001,6 +9080,79 @@ function getTaskTypeLabel() {
     renderMemberManagement();
   }
 
+  function appendMemberSearchMessageRow(tbody, message, withRetry) {
+    var tr = document.createElement('tr');
+    tr.className = 'empty-state-row';
+    var td = document.createElement('td');
+    td.colSpan = 5;
+    td.className = 'empty-state-td';
+    var box = document.createElement('div');
+    box.className = 'empty-state empty-state-cell';
+    var msg = document.createElement('p');
+    msg.className = 'empty-state-desc';
+    msg.textContent = message;
+    box.appendChild(msg);
+    if (withRetry) {
+      var retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'mini-btn';
+      retry.textContent = t('memberSearchRetry');
+      retry.addEventListener('click', function() {
+        state.memberSearchFailedOnce = true;
+        runMemberSearch();
+      });
+      box.appendChild(retry);
+    }
+    td.appendChild(box);
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+
+  /* 維護者 2026-12-16 核准畫面 8（#766 D15）：搜尋中顯示骨架列。 */
+  function appendMemberSearchSkeletonRows(tbody) {
+    for (var i = 0; i < 3; i++) {
+      var tr = document.createElement('tr');
+      tr.className = 'skeleton-row';
+      tr.setAttribute('aria-hidden', 'true');
+      for (var c = 0; c < 5; c++) {
+        var td = document.createElement('td');
+        var bar = document.createElement('div');
+        bar.className = 'skeleton-line body';
+        td.appendChild(bar);
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+  }
+
+  /* 原型以網址參數重現搜尋的兩種狀態：`sim_member_search=loading` 停在骨架，
+     `sim_member_search=error` 第一次搜尋失敗（按「重試」後成功）。 */
+  var memberSearchTimer = null;
+  function getMemberSearchSim() {
+    var value = new URLSearchParams(window.location.search).get('sim_member_search');
+    return value === 'loading' || value === 'error' ? value : null;
+  }
+
+  function runMemberSearch() {
+    var input = document.getElementById('memberSearchInput');
+    var query = String(input ? input.value : '').trim();
+    if (query.length < MEMBER_SEARCH_MIN_CHARS) {
+      state.memberSearchStatus = 'idle';
+      renderMemberSearchResults();
+      return;
+    }
+    state.memberSearchStatus = 'loading';
+    renderMemberSearchResults();
+    if (memberSearchTimer) clearTimeout(memberSearchTimer);
+    var sim = getMemberSearchSim();
+    if (sim === 'loading') return;
+    memberSearchTimer = setTimeout(function() {
+      memberSearchTimer = null;
+      state.memberSearchStatus = sim === 'error' && !state.memberSearchFailedOnce ? 'error' : 'done';
+      renderMemberSearchResults();
+    }, 300);
+  }
+
   function renderMemberSearchResults() {
     var tbody = document.getElementById('memberSearchResultsBody');
     if (!tbody) return;
@@ -9009,39 +9161,24 @@ function getTaskTypeLabel() {
     var roleSelect = document.getElementById('memberSearchRoleSelect');
     var query = input ? input.value : '';
     var normalizedQuery = String(query || '').trim();
-    var available = getAvailablePlatformUsers(query);
-    if (!normalizedQuery) {
-      var idleTr = document.createElement('tr');
-      var idleTd = document.createElement('td');
-      idleTd.colSpan = 5;
-      idleTd.className = 'empty-state-td';
-      var idleBox = document.createElement('div');
-      idleBox.className = 'empty-state empty-state-cell';
-      var idleMsg = document.createElement('p');
-      idleMsg.className = 'empty-state-desc';
-      idleMsg.textContent = t('memberSearchIdle');
-      idleBox.appendChild(idleMsg);
-      idleTd.appendChild(idleBox);
-      idleTr.className = 'empty-state-row';
-      idleTr.appendChild(idleTd);
-      tbody.appendChild(idleTr);
+    var table = document.getElementById('memberSearchTable');
+    if (table) table.setAttribute('aria-busy', state.memberSearchStatus === 'loading' ? 'true' : 'false');
+    /* 畫面 8：少於 2 個字「請輸入至少 2 個字」。 */
+    if (normalizedQuery.length < MEMBER_SEARCH_MIN_CHARS) {
+      appendMemberSearchMessageRow(tbody, t('memberSearchMinChars'), false);
       return;
     }
+    if (state.memberSearchStatus === 'loading') {
+      appendMemberSearchSkeletonRows(tbody);
+      return;
+    }
+    if (state.memberSearchStatus === 'error') {
+      appendMemberSearchMessageRow(tbody, t('memberSearchFailed'), true);
+      return;
+    }
+    var available = getAvailablePlatformUsers(query, roleSelect ? roleSelect.value : 'annotator');
     if (!available.length) {
-      var emptyTr = document.createElement('tr');
-      var emptyTd = document.createElement('td');
-      emptyTd.colSpan = 5;
-      emptyTd.className = 'empty-state-td';
-      var emptyBox = document.createElement('div');
-      emptyBox.className = 'empty-state empty-state-cell';
-      var emptyMsg = document.createElement('p');
-      emptyMsg.className = 'empty-state-desc';
-      emptyMsg.textContent = t('memberSearchEmpty');
-      emptyBox.appendChild(emptyMsg);
-      emptyTd.appendChild(emptyBox);
-      emptyTr.className = 'empty-state-row';
-      emptyTr.appendChild(emptyTd);
-      tbody.appendChild(emptyTr);
+      appendMemberSearchMessageRow(tbody, t('memberSearchEmpty'), false);
       return;
     }
 
@@ -9083,13 +9220,23 @@ function getTaskTypeLabel() {
     var input = document.getElementById('memberInviteEmailInput');
     var roleSelect = document.getElementById('memberInviteRoleSelect');
     if (!input || !roleSelect) return;
+    if (isMailServiceOff()) return;
     var email = String(input.value || '').trim().toLowerCase();
+    setInviteError('');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       showToast(t('errMemberInviteEmail'), true);
       return;
     }
-    if (TASK_MEMBERS.some(function(member) { return String(member.email || '').toLowerCase() === email; })) {
+    /* §成員管理 第 10 條（#766 D2）：同一個 Email、同一個角色才算重複；他已經有別的
+       角色不算。 */
+    if (memberHoldsRole(email, roleSelect.value)) {
       showToast(t('errMemberDuplicate'), true);
+      return;
+    }
+    /* 畫面 8：寄送失敗「邀請沒有寄出，請稍後再試。」並保留已填內容（原型以
+       `?sim_invite_error=1` 重現）。 */
+    if (new URLSearchParams(window.location.search).get('sim_invite_error') === '1') {
+      setInviteError(t('memberInviteFailed'));
       return;
     }
     /* This invited-member path is currently unreachable: invited status
@@ -9115,16 +9262,81 @@ function getTaskTypeLabel() {
     renderMemberManagement();
   }
 
-  function openMemberActionModal(action) {
+  function setInviteError(message) {
+    var error = document.getElementById('memberInviteError');
+    if (!error) return;
+    error.textContent = message;
+    error.classList.toggle('show', Boolean(message));
+  }
+
+  /* §成員管理 第 30 條（Q77）：這個部署沒有設定寄信服務，沿用帳號頁的 `sim_no_mail=1`。 */
+  function isMailServiceOff() {
+    return new URLSearchParams(window.location.search).get('sim_no_mail') === '1';
+  }
+
+  function isLastActiveProjectLeader(member) {
+    if (member.taskRole !== 'project_leader' || member.status !== 'active') return false;
+    return TASK_MEMBERS.filter(function(item) {
+      return item.taskRole === 'project_leader' && item.status === 'active';
+    }).length <= 1;
+  }
+
+  /* 他在標記進度裡還沒送出的作業數（試標各回合與正式標記加總）。 */
+  function getAnnotatorPendingCount(member) {
+    var total = 0;
+    (ANNOTATION_PROGRESS.rounds || []).concat([ANNOTATION_PROGRESS.official]).forEach(function(stage) {
+      var progressMember = stage && getProgressMemberByName(stage, member.name);
+      if (progressMember && progressMember.pending > 0) total += Number(progressMember.pending);
+    });
+    return total;
+  }
+
+  /* 維護者 2026-12-16 核准畫面 7（#766 D5、D7，§移除與停用的後果 第 2、6、8 條）：確認視窗
+     寫出姓名與角色，標記員與審核員的後果分開寫；沒有未完成作業時省略那一句；人數
+     會因此不足時再加註發布會被擋。 */
+  function buildMemberAction(type, index) {
+    var member = TASK_MEMBERS[index];
+    var isReviewer = member.taskRole === 'reviewer';
+    var roleLabel = getTaskRoleLabel(member.taskRole);
+    var pending = isReviewer ? getReviewWorkload(member.id).pending : getAnnotatorPendingCount(member);
+    var verb = type === 'remove' ? 'Remove' : 'Disable';
+    var who = isReviewer ? 'Reviewer' : 'Annotator';
+    var parts = [t('memberAction' + verb + who + 'Kept')];
+    if (pending > 0) parts.push(interpolate(t('memberAction' + verb + who + 'PendingTpl'), { n: pending }));
+    parts.push(t('memberAction' + verb + who + 'After'));
+    if (type === 'disable' && member.status === 'active') {
+      if (!isReviewer && member.taskRole === 'annotator' &&
+          getActiveAnnotatorMembers().length - 1 < Number(TASK_DATA.minAnnotators)) {
+        parts.push(interpolate(t('memberActionDisableAnnotatorShortTpl'), { min: TASK_DATA.minAnnotators }));
+      }
+      if (isReviewer) {
+        var arbiters = getEffectiveArbiterIds(TASK_DATA.arbiterIds);
+        var remaining = getEffectiveReviewerIds(TASK_DATA.reviewerIds).filter(function(id) {
+          return id !== member.id && arbiters.indexOf(id) < 0;
+        });
+        if (!remaining.length) parts.push(t('memberActionDisableReviewerNoneLeft'));
+      }
+    }
+    return {
+      type: type,
+      index: index,
+      title: interpolate(t(type === 'remove' ? 'memberActionRemoveTitleTpl' : 'memberActionDisableTitleTpl'), { name: member.name, role: roleLabel }),
+      message: parts.filter(Boolean).join(''),
+      confirmLabel: t(type === 'remove' ? 'actionRemove' : 'actionDisable')
+    };
+  }
+
+  function openMemberActionModal(action, triggerEl) {
     state.pendingMemberAction = action;
     setText('memberActionModalTitle', action.title);
     setText('memberActionModalBody', action.message);
+    setText('memberActionConfirmBtn', action.confirmLabel || t('memberActionConfirmBtn'));
     var modal = document.getElementById('memberActionModal');
     modal.classList.add('show');
     modal.setAttribute('aria-hidden', 'false');
     /* G-43: focus trap and focus return via shared/modal-focus.js */
     if (window.LabelSuiteModalFocus) {
-      window.LabelSuiteModalFocus.open(modal, { trigger: document.activeElement, onClose: closeMemberActionModal });
+      window.LabelSuiteModalFocus.open(modal, { trigger: triggerEl || document.activeElement, onClose: closeMemberActionModal });
     }
   }
 
@@ -9139,16 +9351,24 @@ function getTaskTypeLabel() {
   function executeMemberAction() {
     var action = state.pendingMemberAction;
     if (!action) return;
+    closeMemberActionModal();
+    applyMemberAction(action);
+  }
+
+  /* §移除與停用的後果（#766 D4、D6、D8）：只作用在被選到的那一列角色。
+     標記員：移除或停用都把還沒送出的作業改為未指派（D4：原本停用只改狀態）；
+     重新啟用不會把它們拿回來（D8）。審核員：待審退回審核池由審核派工推導，
+     不在這裡產生標記作業（D6：原本會多出一筆標記作業未指派）。 */
+  function applyMemberAction(action) {
     var target = TASK_MEMBERS[action.index];
-    if (!target) {
-      closeMemberActionModal();
-      return;
-    }
+    if (!target) return;
+    if (isLastActiveProjectLeader(target) && action.type !== 'enable') return;
 
     if (action.type === 'remove') {
-      createUnassignedAssignmentsForRemovedMember(target);
+      if (target.taskRole === 'annotator') createUnassignedAssignmentsForRemovedMember(target);
       TASK_MEMBERS.splice(action.index, 1);
     } else if (action.type === 'disable') {
+      if (target.taskRole === 'annotator') createUnassignedAssignmentsForRemovedMember(target);
       target.status = 'disabled';
     } else if (action.type === 'enable') {
       target.status = 'active';
@@ -9156,7 +9376,6 @@ function getTaskTypeLabel() {
     persistTaskMembers();
     showToast(t('toastMemberUpdated'));
     trackEvent('prototype_member_action_confirmed', { action_type: action.type, member_email: target.email || '' });
-    closeMemberActionModal();
     renderMemberManagement();
     renderAnnotationProgress();
     /* Membership changes feed the review-settings arbiter pool; refresh its
@@ -9254,12 +9473,18 @@ function getTaskTypeLabel() {
     renderMemberSearchResults();
     renderReviewAssignment();
     var isLeader = state.taskRole === 'project_leader';
+    var mailOff = isMailServiceOff();
     var sendBtn = document.getElementById('memberInviteSendBtn');
-    if (sendBtn) sendBtn.disabled = !isLeader;
+    if (sendBtn) sendBtn.disabled = !isLeader || mailOff;
     var emailInput = document.getElementById('memberInviteEmailInput');
-    if (emailInput) emailInput.disabled = !isLeader;
+    if (emailInput) emailInput.disabled = !isLeader || mailOff;
     var roleSelect = document.getElementById('memberInviteRoleSelect');
-    if (roleSelect) roleSelect.disabled = !isLeader;
+    if (roleSelect) roleSelect.disabled = !isLeader || mailOff;
+    var noMailNote = document.getElementById('memberInviteNoMailNote');
+    if (noMailNote) {
+      noMailNote.textContent = t('memberInviteNoMail');
+      noMailNote.classList.toggle('hidden', !mailOff);
+    }
     syncUrlToViewState();
   }
 
@@ -10390,7 +10615,10 @@ function getTaskTypeLabel() {
   }
 
   function getTaskRoleByEmail(email) {
-    var target = TASK_MEMBERS.find(function(member) { return member.email === email; });
+    /* The work log counts annotation and review work, so a person who is also
+       the project leader is listed under that working role. */
+    var target = TASK_MEMBERS.find(function(member) { return member.email === email && member.taskRole !== 'project_leader'; }) ||
+      TASK_MEMBERS.find(function(member) { return member.email === email; });
     return target && target.taskRole ? target.taskRole : 'annotator';
   }
 
@@ -13071,14 +13299,14 @@ function getTaskTypeLabel() {
     var memberSearchInput = document.getElementById('memberSearchInput');
     if (memberSearchInput) {
       memberSearchInput.addEventListener('input', function() {
-        renderMemberSearchResults();
+        runMemberSearch();
       });
     }
 
     var memberSearchRoleSelect = document.getElementById('memberSearchRoleSelect');
     if (memberSearchRoleSelect) {
       memberSearchRoleSelect.addEventListener('change', function() {
-        renderMemberSearchResults();
+        runMemberSearch();
       });
     }
 
