@@ -2,26 +2,46 @@
 
 ``stored_settings`` builds the ``StoredSettings`` of a task created from
 ``tests/support/task_create.payload``, the way the settings service reads it back;
-``RULES`` is the shipped creation options and declarations. ``declared_keys`` and
+``RULES`` is the shipped creation options and declarations. ``create_task`` creates a real
+task through ``POST /api/v1/tasks`` as a newly signed-in project leader, so the settings
+endpoints read a real ``config_payload``; ``detail_path`` and friends name the five
+settings endpoints. ``declared_keys`` and
 ``entity_source_pair`` read output-type keys from the shipped declarations, so the tests
 name no output type of their own (Hard Rule 5). The data is made up and holds no
 ground-truth answer (Hard Rule 6).
 """
 
-from collections.abc import Mapping
+import uuid
+from collections.abc import Mapping, Sequence
 from typing import Any
 
+import httpx
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.modules.task.creation_options import TASK_CREATION_OPTIONS
+from app.modules.task.models import TaskConfigVersion
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.schemas import TaskCreateFields
 from app.modules.task.service.task_create_payload import config_payload_of
 from app.modules.task.task_create_rules import TaskCreateRules
 from app.modules.task.task_settings_rules import StoredSettings
-from tests.support.task_create import payload
+from tests.support.browser import Browser
+from tests.support.task_create import FilePart, payload, send_create
+from tests.support.task_list import sign_in
 
 __all__ = [
+    "DETAIL_KEYS",
     "RULES",
+    "basic_info_path",
+    "create_task",
+    "detail_path",
+    "impact_path",
+    "label_config_path",
+    "options_path",
+    "read_detail",
+    "version_count",
     "category_of",
     "declared_keys",
     "entity_source_pair",
@@ -69,3 +89,83 @@ def entity_source_pair() -> tuple[str, str, str]:
 def fragments(config: Mapping[str, Any]) -> dict[str, Any]:
     """Return a whole configuration's fragments by output type."""
     return {item["type"]: item["config"] for item in config["outputs"]}
+
+
+DETAIL_KEYS = {
+    "name",
+    "categories",
+    "inputType",
+    "outputTypes",
+    "fieldRoles",
+    "listTitle",
+    "threadFields",
+    "config",
+    "configFileName",
+    "createdBy",
+    "createdAt",
+    "updatedAt",
+    "revision",
+}
+"""The thirteen keys of ``getTaskSettingsDetail``'s ``data``."""
+
+
+def detail_path(task_id: uuid.UUID | str) -> str:
+    """The path of ``getTaskSettingsDetail``."""
+    return f"/api/v1/tasks/{task_id}/task-settings-detail"
+
+
+def options_path(task_id: uuid.UUID | str) -> str:
+    """The path of ``getTaskSettingsOptions``."""
+    return f"/api/v1/tasks/{task_id}/task-settings-options"
+
+
+def impact_path(task_id: uuid.UUID | str) -> str:
+    """The path of ``createTaskBasicInfoImpact``."""
+    return f"/api/v1/tasks/{task_id}/task-basic-info-impacts"
+
+
+def basic_info_path(task_id: uuid.UUID | str) -> str:
+    """The path of ``updateTaskBasicInfo``."""
+    return f"/api/v1/tasks/{task_id}/task-basic-info"
+
+
+def label_config_path(task_id: uuid.UUID | str) -> str:
+    """The path of ``updateTaskLabelConfig``."""
+    return f"/api/v1/tasks/{task_id}/task-label-config"
+
+
+async def create_task(
+    client: httpx.AsyncClient,
+    db: AsyncSession,
+    email: str = "leader@example.com",
+    files: Sequence[FilePart] = (),
+    **fields: Any,
+) -> tuple[Browser, uuid.UUID]:
+    """Sign in a new account and create a draft task from ``payload(**fields)``.
+
+    Returns:
+        The signed-in creator, now the task's project leader, and the task ID.
+    """
+    leader = await sign_in(client, db, email)
+    response = await send_create(leader, payload(**fields), files)
+    assert response.status_code == 201, response.text
+    return leader, uuid.UUID(response.json()["data"]["taskId"])
+
+
+async def read_detail(browser: Browser, task_id: uuid.UUID) -> dict[str, Any]:
+    """Read the task settings and return ``data``; the read must succeed."""
+    response = await browser.request("GET", detail_path(task_id))
+    assert response.status_code == 200, response.text
+    data: dict[str, Any] = response.json()["data"]
+    return data
+
+
+async def version_count(db: AsyncSession, task_id: uuid.UUID) -> int:
+    """Return how many configuration versions the task has, as committed now."""
+    await db.rollback()
+    count = await db.scalar(
+        select(func.count())
+        .select_from(TaskConfigVersion)
+        .where(TaskConfigVersion.task_id == task_id)
+    )
+    return count or 0

@@ -1,0 +1,85 @@
+"""The task-settings endpoints reach no answer (spec task-settings "標記員從設定端點取不到任何設定
+或答案"; Hard Rule 6; api-contract 各端點 §測試集答案隔離).
+
+The task is created through ``POST /api/v1/tasks`` with the canary in a label name, a
+column name, the reviewer guideline text and a reviewer attachment's file name. An
+annotator alone is refused at the cell step by every settings endpoint, and the refusal
+carries no canary, task name, role or key. A member who is both annotator and reviewer
+reads the settings: the body never carries the guideline text or attachment name, and
+``data`` is exactly the allowlist.
+"""
+
+import uuid
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from tests.support.browser import Browser
+from tests.support.task_authz import ANSWER_WORDS, assert_status
+from tests.support.task_create import PDF, FilePart, config_for
+from tests.support.task_list import Role, sign_in
+from tests.support.task_settings import DETAIL_KEYS, create_task, detail_path, options_path
+
+pytestmark = pytest.mark.integration
+
+CANARY = "GOLD-CANARY-6610"
+NAME = "Canary task"
+REFUSAL_WORDS = (CANARY, NAME, "annotator", "task.detail.view", "task.detail.edit")
+
+
+async def _canary_task(client: httpx.AsyncClient, db: AsyncSession) -> uuid.UUID:
+    config = config_for("single_item", ["single_label"])
+    config["outputs"][0]["config"]["label_options"][0]["name"] = CANARY
+    files: list[FilePart] = [("reviewerAttachments", f"{CANARY}.pdf", PDF)]
+    _, task_id = await create_task(
+        client,
+        db,
+        files=files,
+        name=NAME,
+        config=config,
+        fieldRoles={"text": "input", CANARY: "output"},
+        reviewerGuidelineText=f"Grade by {CANARY}",
+    )
+    return task_id
+
+
+async def _reads(browser: Browser, task_id: uuid.UUID) -> list[httpx.Response]:
+    return [
+        await browser.request("GET", detail_path(task_id)),
+        await browser.request("GET", options_path(task_id)),
+    ]
+
+
+async def test_an_annotator_alone_is_refused_by_the_reads_without_any_content(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """Scenario: 標記員在五個端點都被擋在格那一步 (the reads)."""
+    task_id = await _canary_task(client, account_db)
+    annotator = await sign_in(client, account_db, "n@example.com", Role(task_id, "annotator"))
+
+    for response in await _reads(annotator, task_id):
+        assert_status(response, 403, "PERMISSION_DENIED")
+        for word in (*REFUSAL_WORDS, str(task_id), *ANSWER_WORDS):
+            assert word not in response.text
+
+
+async def test_an_annotator_who_reviews_reads_no_guideline_or_attachment(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 設定讀取不含指引與答案."""
+    task_id = await _canary_task(client, account_db)
+    member = await sign_in(
+        client, account_db, "m@example.com", Role(task_id, "annotator"), Role(task_id, "reviewer")
+    )
+
+    detail, options = await _reads(member, task_id)
+
+    assert detail.status_code == 200, detail.text
+    assert options.status_code == 200, options.text
+    assert "Grade by" not in detail.text
+    assert f"{CANARY}.pdf" not in detail.text
+    assert CANARY not in options.text
+    for word in ANSWER_WORDS:
+        assert word not in detail.text
+    assert set(detail.json()["data"]) == DETAIL_KEYS

@@ -3355,6 +3355,40 @@
         "title": "TaskCreationOutputType",
         "type": "object"
       },
+      "TaskCreatorData": {
+        "additionalProperties": false,
+        "description": "How the task's creator is named now; exactly one of the two is set.\n\nAttributes:\n    name: The creator's current name; ``None`` once the account is deleted.\n    deleted_code: The deleted account's six-character code; ``None`` otherwise.",
+        "properties": {
+          "deletedCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedcode"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "name",
+          "deletedCode"
+        ],
+        "title": "TaskCreatorData",
+        "type": "object"
+      },
       "TaskDetailData": {
         "additionalProperties": false,
         "description": "One task as its detail page's header, tabs and overview read it.\n\nAttributes:\n    id: The task ID.\n    name: The task name, at most 100 characters; names may repeat.\n    status: The task status.\n    annotation_stage: The annotation stage derived from the status; ``None`` for a\n        draft.\n    viewer: The caller's own roles and permissions in the task.",
@@ -4139,6 +4173,156 @@
           "label"
         ],
         "title": "TaskSettingChoice",
+        "type": "object"
+      },
+      "TaskSettingsDetailData": {
+        "additionalProperties": false,
+        "description": "A task's basic info and label settings as stored, with their ``revision``.\n\nAttributes:\n    name: The task name.\n    categories: The chosen category keys, in order.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each used column and its role; only names, never data.\n    list_title: The list-title column, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None``.\n    config: The whole configuration (snake_case keys, as ``createTask`` sends it).\n    config_file_name: The uploaded configuration file's name, or ``None``.\n    created_by: The creator as named now.\n    created_at: When the task was created (UTC).\n    updated_at: When the task last changed (UTC).\n    revision: The opaque version a save sends back.",
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "configFileName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Configfilename"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/TaskCreatorData"
+          },
+          "fieldRoles": {
+            "additionalProperties": {
+              "enum": [
+                "evidence",
+                "input",
+                "output"
+              ],
+              "type": "string"
+            },
+            "title": "Fieldroles",
+            "type": "object"
+          },
+          "inputType": {
+            "title": "Inputtype",
+            "type": "string"
+          },
+          "listTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listtitle"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outputTypes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "threadFields": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskThreadFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "categories",
+          "inputType",
+          "outputTypes",
+          "fieldRoles",
+          "listTitle",
+          "threadFields",
+          "config",
+          "configFileName",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "revision"
+        ],
+        "title": "TaskSettingsDetailData",
+        "type": "object"
+      },
+      "TaskSettingsDetailDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskSettingsDetailData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskSettingsDetailDataResponse",
         "type": "object"
       },
       "TaskThreadFields": {
@@ -8613,6 +8797,240 @@
         ]
       }
     },
+    "/api/v1/tasks/{taskId}/task-settings-detail": {
+      "get": {
+        "description": "Return a task's basic info and label settings as stored, with their revision.\n\nOnly callers who may view the task's details get them; project leaders and reviewers\nget the same fields. A save sends the revision back. A task that does not exist, is\narchived or that the caller holds no role in is reported as not found.",
+        "operationId": "getTaskSettingsDetail",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSettingsDetailDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Settings Detail",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-settings-options": {
+      "get": {
+        "description": "Return what a task's settings offer, named in the request's language.\n\nThe same options the New Task page offers, for callers who may view the task's\ndetails, whether or not they may create tasks.",
+        "operationId": "getTaskSettingsOptions",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCreationOptionsDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Settings Options",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/users": {
       "get": {
         "description": "List every account of the platform, newest first.\n\nThe keyword matches part of the name or the Email, ignoring case; percent signs,\nunderscores and backslashes are plain characters.",
@@ -9677,7 +10095,7 @@
       "name": "dashboard"
     },
     {
-      "description": "Task list, task creation, task details and moving draft tasks to the archive.",
+      "description": "Task list, task creation, task details, task settings and moving draft tasks to the archive.",
       "name": "task"
     },
     {

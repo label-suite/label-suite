@@ -12,6 +12,7 @@ from app.modules.task.service.detail import TaskDetailService, get_task_detail_s
 from app.modules.task.service.listing import TaskListService, get_task_list_service
 from app.modules.task.service.memberships import MAX_TASK_IDS, TaskRoleReader
 from app.modules.task.service.search import KeywordMatch, build_keyword_match
+from app.modules.task.service.settings import TaskSettingsService, get_task_settings_service
 from app.modules.task.service.task_create import (
     TaskCreateOutcome,
     TaskCreateService,
@@ -30,10 +31,12 @@ __all__ = [
     "TaskDraftCondition",
     "TaskListService",
     "TaskRoleReader",
+    "TaskSettingsService",
     "build_keyword_match",
     "get_task_archive_service",
     "get_task_create_service",
     "get_task_creation_service",
     "get_task_detail_service",
     "get_task_list_service",
+    "get_task_settings_service",
 ]

@@ -48,6 +48,11 @@ from app.modules.task.schemas.listing import (
     TaskListQuery,
     TaskOutputTypeCatalogData,
 )
+from app.modules.task.schemas.settings import (
+    StoredFieldRole,
+    TaskCreatorData,
+    TaskSettingsDetailData,
+)
 from app.modules.task.schemas.task_create import (
     ATTACHMENT_GROUPS,
     FIELD_ROLES_MAX_KEYS,
@@ -62,6 +67,9 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "StoredFieldRole",
+    "TaskCreatorData",
+    "TaskSettingsDetailData",
     "MAX_TASK_LIST_LIMIT",
     "FieldKind",
     "PrefillShape",

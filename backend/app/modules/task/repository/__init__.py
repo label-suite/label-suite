@@ -22,6 +22,7 @@ from app.modules.task.repository.memberships import (
     TaskMembershipRepository,
     active_membership,
 )
+from app.modules.task.repository.settings import TaskSettingsRepository, TaskSettingsRow
 
 __all__ = [
     "LIKE_ESCAPE",
@@ -35,5 +36,7 @@ __all__ = [
     "TaskRepository",
     "TaskRow",
     "TaskScope",
+    "TaskSettingsRepository",
+    "TaskSettingsRow",
     "active_membership",
 ]
