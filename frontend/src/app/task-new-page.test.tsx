@@ -3,18 +3,62 @@
  * task-creation 「進入新增任務時先確認權限再顯示精靈」; spec frontend-routing
  * 「新增任務的瀏覽器標題」; spec 03-01 §新增任務).
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi, type MockInstance } from "vitest";
+
+import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
+import {
+  createdResponse,
+  createTaskHandler,
+} from "@/features/task-management/task-new/create/create-task.test-helper";
+import { finishAll } from "@/features/task-management/task-new/dataset/worker-stand-in.test-helper";
+import {
+  addDatasetFiles,
+  getTaskNewDraft,
+  setCategoryKeys,
+  setInputTypeKey,
+  setOutputTypeKeys,
+  setStep,
+  setTaskName,
+} from "@/features/task-management/task-new/task-new-draft-store";
+import { recordsFile } from "@/features/task-management/task-new/task-new-host.test-helper";
+import { server } from "@/test/msw-server";
 
 import {
   LIST_PATH,
   NEW_PATH,
   currentUrl,
   openAt,
+  standIns,
   stepOne,
   tabNames,
 } from "./task-new-page.test-helper";
+
+const DETAIL = "/task-management/task-detail?task_id=T-1";
+const CREATED = "任務建立成功，正在前往任務詳情…";
+
+/** Fills steps one to three through the store and stands on step four. */
+async function reachStepFour(): Promise<void> {
+  await stepOne();
+  await act(async () => {
+    setTaskName("情感分類");
+    addDatasetFiles([recordsFile(100)]);
+    await finishAll(standIns);
+    setCategoryKeys(["classification"]);
+    setOutputTypeKeys(["single_label"]);
+    setInputTypeKey("single_item");
+    setStep(2);
+    await finishAll(standIns);
+    setStep(3);
+    setStep(4);
+  });
+  await screen.findByRole("heading", { level: 2, name: "標記說明" });
+}
+
+function pushedDetail(push: MockInstance<History["pushState"]>): boolean {
+  return push.mock.calls.some(([, , url]) => String(url).endsWith(DETAIL));
+}
 
 describe("TaskNewPage", () => {
   it("[03-02-S01] 四個步驟依序顯示: step one, with 任務管理 as the sidebar's place", async () => {
@@ -55,5 +99,79 @@ describe("TaskNewPage", () => {
     await waitFor(() => {
       expect(tabNames()).toEqual(["任務列表", "新增任務"]);
     });
+  });
+});
+
+describe("建立成功後前往任務詳情並清掉暫存", () => {
+  it("[03-02-S203] 建立成功後前往任務詳情: the notice, a pushed entry for the task, and no New Task tab", async () => {
+    server.use(createTaskHandler(() => createdResponse("T-1")).handler);
+    const push = vi.spyOn(window.history, "pushState");
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachStepFour();
+
+    await user.click(screen.getByRole("button", { name: "建立任務" }));
+
+    expect(await screen.findByText(CREATED)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(pushedDetail(push)).toBe(true);
+    });
+    expect(
+      getWorkspaceTabsSnapshot().state.tabs.some((tab) => tab.display.kind === "taskNew"),
+    ).toBe(false);
+    push.mockRestore();
+  });
+
+  it("建立成功後暫存清掉 (page half): New Task opened again is a blank step one", async () => {
+    server.use(createTaskHandler(() => createdResponse("T-1")).handler);
+    const user = userEvent.setup();
+    const router = openAt(NEW_PATH);
+    await reachStepFour();
+    await user.click(screen.getByRole("button", { name: "建立任務" }));
+    await waitFor(() => {
+      expect(currentUrl()).not.toBe(NEW_PATH);
+    });
+
+    // Back itself is held by the tab layer's rule for a POP away from the active tab;
+    // see the #762 report. Opening the address again shows what Back would reach.
+    await act(async () => {
+      await router.navigate(NEW_PATH);
+    });
+
+    expect(await stepOne()).toHaveValue("");
+    expect(getTaskNewDraft().step).toBe(1);
+    expect(screen.queryAllByTestId("dataset-file-row")).toEqual([]);
+  });
+
+  it("送出中切走時成功之後回來才前往", async () => {
+    let release: () => void = () => undefined;
+    server.use(
+      createTaskHandler(async () => {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return createdResponse("T-1");
+      }).handler,
+    );
+    const push = vi.spyOn(window.history, "pushState");
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachStepFour();
+    await user.click(screen.getByRole("button", { name: "建立任務" }));
+
+    await user.click(screen.getByRole("link", { name: "儀表板" }));
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    release();
+
+    expect(await screen.findByText(CREATED)).toBeInTheDocument();
+    expect(currentUrl()).toBe("/dashboard/dashboard");
+    expect(pushedDetail(push)).toBe(false);
+
+    await user.click(screen.getByRole("tab", { name: /新增任務/ }));
+
+    await waitFor(() => {
+      expect(pushedDetail(push)).toBe(true);
+    });
+    push.mockRestore();
   });
 });
