@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CreateAttempt } from "./create/create-attempt-store";
 import {
+  SAVE_DELAY_MS,
   TAB_ID_KEY,
   createDraftPersistence,
   toSavedDraft,
@@ -358,5 +359,94 @@ describe("purgeTaskNewSavedDrafts", () => {
     await persistence.flush();
 
     expect(database.deleted).toBe(1);
+  });
+});
+
+describe("when the browser's storage fails", () => {
+  /** A database whose every operation is refused. */
+  function brokenDatabase(): MemoryDatabase {
+    const broken = memoryDatabase();
+    const refuse = () => Promise.reject(new Error("refused"));
+    broken.open = () => Promise.resolve({ get: refuse, put: refuse, delete: refuse, list: refuse });
+    broken.deleteDatabase = refuse;
+    return broken;
+  }
+
+  it("never fails the page: saving, clearing, cleaning and deleting all settle", async () => {
+    database = brokenDatabase();
+    const { persistence } = tab("tab-a");
+
+    await saveNow(persistence);
+    await expect(persistence.clear()).resolves.toBeUndefined();
+    await expect(persistence.purgeOthers(OWNER)).resolves.toBeUndefined();
+    await expect(persistence.cleanOrphans(OWNER)).resolves.toBeUndefined();
+    await expect(persistence.deleteAll()).resolves.toBeUndefined();
+    expect(await persistence.load(OWNER)).toBeNull();
+  });
+
+  it("cleans nothing when the database cannot be opened", async () => {
+    const { persistence } = tab("tab-a");
+    await saveNow(persistence);
+    const opened = database.open;
+    database.open = () => Promise.resolve(null);
+
+    await persistence.purgeOthers(OTHER);
+
+    database.open = opened;
+    expect(await persistence.load(OWNER)).not.toBeNull();
+  });
+
+  it("附件讀不回: a group whose files entry is gone, unreadable or short reads back as null", async () => {
+    const { persistence } = tab("tab-a");
+    await saveNow(persistence);
+
+    database.entries.delete("tab-a/annotator");
+    database.entries.set("tab-a/reviewer", { type: "files", files: [] });
+    const store = await database.open();
+    const read = store?.get;
+    if (store === null || read === undefined) throw new Error("no store");
+    store.get = (key) =>
+      key === "tab-a/dataset" ? Promise.reject(new Error("unreadable")) : read(key);
+    database.open = () => Promise.resolve(store);
+
+    expect((await persistence.load(OWNER))?.files).toEqual({
+      dataset: null,
+      annotator: null,
+      reviewer: null,
+    });
+  });
+
+  it("reads a save without its file counts as having no files back", async () => {
+    const { persistence } = tab("tab-a");
+    await saveNow(persistence);
+    const meta = database.entries.get("tab-a");
+    database.entries.set("tab-a", { ...Object(meta), fileCounts: null });
+
+    expect((await persistence.load(OWNER))?.files).toEqual({
+      dataset: null,
+      annotator: null,
+      reviewer: null,
+    });
+  });
+});
+
+describe("the browser's defaults", () => {
+  it("makes a UUID tab id, stamps the time, and waits 300 ms for other tabs", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.setSystemTime(new Date("2026-12-16T08:00:00Z"));
+    const { tabIds } = tabDeps(database, channel, "unused");
+    const persistence = createDraftPersistence({ database, tabIds, channel });
+
+    persistence.scheduleSave(SNAPSHOT, OWNER);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    await persistence.flush();
+    const cleaning = persistence.cleanOrphans(OWNER);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    await cleaning;
+
+    expect(tabIds.getItem(TAB_ID_KEY)).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await persistence.load(OWNER))?.savedAt).toBe(
+      Date.parse("2026-12-16T08:00:00Z") + SAVE_DELAY_MS,
+    );
   });
 });

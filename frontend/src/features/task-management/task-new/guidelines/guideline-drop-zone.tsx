@@ -62,6 +62,7 @@ export function GuidelineDropZone({
           setDragging(false);
         }}
         onDrop={onDrop}
+        data-dragging={dragging ? "true" : undefined}
         className={cn(
           "flex w-full cursor-pointer flex-col items-center gap-(--space-xs) rounded-md border-2 border-dashed border-border bg-surface-subtle p-(--space-lg) text-center transition-colors duration-(--dur-fast) outline-none hover:border-ring hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid motion-reduce:transition-none",
           dragging && "border-ring bg-accent",

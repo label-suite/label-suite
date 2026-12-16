@@ -144,11 +144,12 @@ function dialogue(value: unknown): DialogueState | null {
 
 function outputSettings(value: unknown): Record<string, OutputSettingsValue> | null {
   if (!isRecord(value)) return null;
-  const entries = Object.entries(value);
-  if (!entries.every(([, settings]) => isRecord(settings))) return null;
-  return Object.fromEntries(
-    entries.flatMap(([key, settings]) => (isRecord(settings) ? [[key, settings]] : [])),
-  );
+  const result: Record<string, OutputSettingsValue> = {};
+  for (const [key, settings] of Object.entries(value)) {
+    if (!isRecord(settings)) return null;
+    result[key] = settings;
+  }
+  return result;
 }
 
 function editor(value: unknown): RestoredChoices["editor"] | null {
