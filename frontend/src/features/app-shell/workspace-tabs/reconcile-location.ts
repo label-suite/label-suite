@@ -99,7 +99,7 @@ function withinActivePath(
       notice: "switchedToExisting",
     };
   }
-  const taskId = taskIdFor(arrival.declaration, arrival.params);
+  const taskId = taskIdFor(arrival.declaration, arrival.params, arrival.url);
   const tabs = state.tabs.map((each) =>
     each.id === activeId ? { ...each, url: arrival.url, display, taskId } : each,
   );

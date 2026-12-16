@@ -26,6 +26,7 @@ import { renderGallery } from "./render-gallery.test-helper";
 import {
   accordionSampleValues,
   blockedSampleValues,
+  breadcrumbSampleValues,
   buttonStateValues,
   cardPartValues,
   colorDotSampleValues,
@@ -66,6 +67,7 @@ const PRIMITIVE_SECTIONS: Record<string, string> = {
   "list-toolbar.tsx": "list-toolbar",
   "pagination.tsx": "pagination",
   "sheet.tsx": "sheet",
+  "breadcrumb.tsx": "breadcrumb",
   "metric.tsx": "metric",
   "separator.tsx": "separator",
   "accordion.tsx": "accordion",
@@ -125,6 +127,7 @@ const DECLARED: Declared[] = [
   { component: "toast", axis: "variant", values: toastVariantValues },
   { component: "tooltip", axis: "sample", values: tooltipSampleValues },
   { component: "sheet", axis: "side", values: sheetSideValues },
+  { component: "breadcrumb", axis: "sample", values: breadcrumbSampleValues },
   { component: "content-tabs", axis: "sample", values: contentTabsSampleValues },
   { component: "list-toolbar", axis: "sample", values: listToolbarSampleValues },
   { component: "data-table", axis: "sample", values: dataTableSampleValues },
@@ -190,6 +193,7 @@ describe("variant catalog (layer 1)", () => {
     ["toast variant", variantCatalog.toast.variant, toastVariantValues],
     ["tooltip sample", variantCatalog.tooltip.sample, tooltipSampleValues],
     ["sheet side", variantCatalog.sheet.side, sheetSideValues],
+    ["breadcrumb sample", variantCatalog.breadcrumb.sample, breadcrumbSampleValues],
     ["content-tabs sample", variantCatalog.contentTabs.sample, contentTabsSampleValues],
     ["list-toolbar sample", variantCatalog.listToolbar.sample, listToolbarSampleValues],
     ["data-table sample", variantCatalog.dataTable.sample, dataTableSampleValues],
@@ -276,10 +280,10 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     const user = userEvent.setup();
     renderGallery();
     const section = screen.getByRole("region", { name: "Content Tabs" });
-    expect(contentTabsSampleValues).toEqual(["links", "buttons"]);
-    expect(section.querySelectorAll("[data-gallery-item]")).toHaveLength(2);
+    expect(contentTabsSampleValues).toEqual(["links", "buttons", "arrowKeys"]);
+    expect(section.querySelectorAll("[data-gallery-item]")).toHaveLength(3);
 
-    const links = within(section).getByRole("tablist");
+    const links = within(section).getByRole("tablist", { name: "範例分頁" });
     expect(
       within(links)
         .getAllByRole("tab")
@@ -303,6 +307,36 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     expect(window.location.href).toBe(address);
   });
 
+  it("Content Tabs 區塊展示方向鍵巡覽: a tablist with a roving tabindex whose right arrow moves focus and selection, wrapping", async () => {
+    const user = userEvent.setup();
+    renderGallery();
+    const section = screen.getByRole("region", { name: "Content Tabs" });
+    const item = section.querySelector<HTMLElement>(
+      itemSelector("content-tabs", "sample", "arrowKeys"),
+    );
+    if (item === null) throw new Error("the arrow-key sample is on the page");
+
+    const list = within(item).getByRole("tablist", { name: "範例方向鍵分頁" });
+    const tabs = within(list).getAllByRole("tab");
+    expect(tabs).toHaveLength(3);
+    expect(tabs.map((each) => each.getAttribute("tabIndex"))).toEqual(["0", "-1", "-1"]);
+    const [first, second, third] = tabs;
+    if (first === undefined || second === undefined || third === undefined) {
+      throw new Error("three tabs expected");
+    }
+
+    first.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(second).toHaveFocus();
+    expect(second).toHaveAttribute("aria-selected", "true");
+    expect(first).toHaveAttribute("aria-selected", "false");
+    expect(tabs.map((each) => each.getAttribute("tabIndex"))).toEqual(["-1", "0", "-1"]);
+
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(first).toHaveFocus();
+    expect(first).toHaveAttribute("aria-selected", "true");
+  });
+
   it("derives each section's count from the declared values", () => {
     renderGallery();
 
@@ -323,7 +357,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     }
   });
 
-  it("新原語各有一個區塊: names each of the twenty-six sections with an h2, in order", () => {
+  it("新原語各有一個區塊: names each of the twenty-seven sections with an h2, in order", () => {
     renderGallery();
 
     const titles = [
@@ -346,6 +380,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       "Skeleton · Empty",
       "Progress",
       "Sheet",
+      "Breadcrumb",
       "Content Tabs",
       "List Toolbar",
       "Data Table",
@@ -365,7 +400,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
         (section) => within(section).getAllByRole("heading", { level: 2 })[0]?.textContent,
       ),
     ).toEqual(titles);
-    expect(titles).toHaveLength(26);
+    expect(titles).toHaveLength(27);
     for (const title of titles) {
       const region = screen.getByRole("region", { name: title });
       expect(region.tagName).toBe("SECTION");

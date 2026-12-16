@@ -85,11 +85,11 @@ function storeForeignTabs(ownerId: string): void {
     identity: "viewState",
     reportsUnsaved: false,
   };
-  const taskName = { zh: "新聞情緒標記", en: "News Sentiment" };
+  const taskName = "新聞情緒標記";
   window.sessionStorage.setItem(
     WORKSPACE_TABS_STORAGE_KEY,
     JSON.stringify({
-      version: 1,
+      version: 2,
       ownerId,
       tabs: [
         {

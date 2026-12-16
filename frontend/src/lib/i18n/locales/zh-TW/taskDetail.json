@@ -1,0 +1,194 @@
+{
+  "documentPage": "任務詳情",
+  "header": {
+    "fallbackTitle": "任務詳情",
+    "breadcrumbLabel": "頁面路徑",
+    "breadcrumbRoot": "任務管理",
+    "roundSuffix": "· 第 {{n}} 回合"
+  },
+  "stages": {
+    "draft": "草稿",
+    "trial": "試標階段",
+    "official": "正式標記中",
+    "completed": "已完成"
+  },
+  "tabs": {
+    "label": "任務詳情分頁",
+    "overview": "概覽",
+    "settings": "設定",
+    "member-management": "成員管理",
+    "annotation-progress": "標記進度",
+    "annotation-results": "標記結果",
+    "work-log": "工時紀錄"
+  },
+  "notAvailable": "這個分頁尚未開放，其他分頁可以照常使用。",
+  "loading": "載入中",
+  "pageError": {
+    "title": "任務詳情載入失敗",
+    "description": "請重試或稍後再回到任務詳情。",
+    "retry": "重試"
+  },
+  "tabError": {
+    "title": "這個分頁載入失敗",
+    "description": "其他分頁仍然可以使用。重試會重新載入整個頁面。",
+    "retry": "重試"
+  },
+  "notFound": {
+    "title": "找不到任務",
+    "description": "任務編號 <identifier/> 不存在，請確認網址或回到任務列表重新選擇任務。",
+    "noTaskId": "網址沒有指定任務，請回到任務列表重新選擇任務。",
+    "back": "回任務列表"
+  },
+  "denied": {
+    "title": "無權限檢視此任務",
+    "description": "你目前無權限檢視任務編號 <identifier/>，請回到任務列表或聯絡管理員。",
+    "back": "回任務列表"
+  },
+  "notices": {
+    "reviewerMemberManagement": "審核員無權限檢視成員管理，已導回概覽。"
+  },
+  "overview": {
+    "title": "任務狀態與執行控制",
+    "decision": {
+      "draft": {
+        "title": "尚未建立試標回合",
+        "description": "先建立第一個試標回合，確認一致性門檻是否合理，再決定是否進入正式標記。"
+      },
+      "dryRun": {
+        "title": "試標回合進行中，全員送出後進入等待 IAA 確認",
+        "description": "本回合尚未全員送出，暫不提供新增下一回合；全數送出後任務會進入等待 IAA 確認，再決定下一步。"
+      },
+      "dryRunRound": {
+        "title": "R{{round}} 進行中，全員送出後進入等待 IAA 確認"
+      },
+      "waitingIaa": {
+        "title": "試標回合已結束，請決定下一步",
+        "description": "依最新回合的結果，選擇開始正式標記，或再新增一個試標回合。"
+      },
+      "iaaComputing": {
+        "title": "IAA 計算中",
+        "description": "本回合的 IAA 尚在計算中，完成後才能判定是否達標，暫不提供開始正式標記或新增下一回合。"
+      },
+      "iaaFailed": {
+        "title": "IAA 計算失敗",
+        "description": "本回合的 IAA 計算執行失敗，請專案負責人點擊「重試計算」，完成後才能開始正式標記或新增下一回合。"
+      },
+      "passed": {
+        "title": "R{{round}} 已達標，可啟動正式標記",
+        "description": "系統將以尚未進入試標的剩餘 {{count}} 筆樣本建立正式標記池，避免與前面回合混用。"
+      },
+      "belowTarget": {
+        "title": "R{{round}} 未達標，可開始正式標記或新增試標回合",
+        "description": "目前僅使用了 {{used}} 筆試標樣本，IAA 未達標僅供參考：可直接開始正式標記，或新增試標回合 R{{next}} 再抽新樣本。"
+      },
+      "undetermined": {
+        "title": "R{{round}} 尚無法判定是否達標",
+        "description": "目前沒有足夠的標記資料可計算一致性，待標記員完成後即可判定是否達標。"
+      },
+      "official": {
+        "title": "正式標記進行中",
+        "description": "正式標記池已從未參與試標的剩餘樣本建立，持續完成後即可結束任務。"
+      },
+      "officialCount": {
+        "title": "正式標記進行中，共 {{count}} 筆"
+      },
+      "completed": {
+        "title": "正式標記已完成",
+        "description": "此任務已走完整個草稿、試標、正式標記流程，可回顧所有回合與正式標記結果。"
+      },
+      "completedCount": {
+        "title": "正式標記已完成，共 {{count}} 筆"
+      }
+    },
+    "metrics": {
+      "currentRound": "目前回合",
+      "latestIaa": "最新 IAA",
+      "trialUsed": "已用試標",
+      "officialPool": "正式標記池",
+      "empty": "—",
+      "notComputable": "無法計算"
+    },
+    "samplePool": {
+      "title": "樣本池分配",
+      "totalUnknown": "總筆數 —",
+      "summaryTotal": "總筆數 {{count}} 筆",
+      "summaryUsed": "已用試標 {{count}} 筆",
+      "summaryOfficial": "可進正式 {{count}} 筆",
+      "ratioLabel": "資料分配比例",
+      "legendRound": "R{{n}} {{count}} 筆",
+      "legendOfficial": "正式 {{count}} 筆",
+      "legendTotal": "總筆數 {{count}} 筆"
+    },
+    "nextStep": {
+      "draft": {
+        "title": "下一步：新增試標回合 R1",
+        "description": "發布前請確認以下條件都已滿足。"
+      },
+      "dryRun": {
+        "title": "下一步：完成本回合",
+        "description": "本回合的標註、必要審核與必要仲裁全部完成後才能新增下一回合"
+      },
+      "waitingIaa": {
+        "title": "下一步：開始正式標記，或再試標一回合",
+        "description": "依最新回合的結果，選擇開始正式標記，或再新增一個試標回合。"
+      },
+      "official": {
+        "title": "下一步：完成正式標記",
+        "description": "以下條件都完成後才能標記完成。"
+      },
+      "completed": "任務已完成，無待執行動作",
+      "readOnly": "{{label}}（唯讀）",
+      "reviewerHint": "只有專案負責人能操作",
+      "leaderHint": "推進操作尚未開放",
+      "conditionsUnavailable": "這個動作需要的條件尚未開放。"
+    },
+    "actions": {
+      "addRoundNumbered": "新增試標回合 R{{n}}",
+      "addRound": "新增試標回合",
+      "startOfficial": "開始正式標記",
+      "markComplete": "標記完成",
+      "backToDraft": "退回草稿"
+    },
+    "conditions": {
+      "groups": {
+        "thisAction": "這個動作需要",
+        "both": "兩個動作都需要",
+        "startOfficial": "「開始正式標記」需要",
+        "reminder": "提醒"
+      },
+      "status": {
+        "met": "已滿足",
+        "unmet": "未滿足",
+        "reminder": "提醒"
+      }
+    },
+    "rounds": {
+      "title": "試標回合歷程",
+      "description": "每個回合使用新的抽樣樣本；IAA 未達標不會擋下推進，可以直接開始正式標記或再試標一回合。",
+      "columns": {
+        "round": "回合",
+        "items": "筆數",
+        "annotators": "標記者",
+        "iaa": "IAA",
+        "std": "Std",
+        "result": "結果",
+        "completed": "完成時間"
+      },
+      "results": {
+        "passed": "已通過",
+        "failed": "未通過",
+        "inProgress": "進行中",
+        "computing": "計算中",
+        "computationFailed": "計算失敗",
+        "undetermined": "無法判定"
+      },
+      "cycles": {
+        "inProgress": "第 {{n}} 輪試標（進行中）",
+        "sentBack": "第 {{n}} 輪試標（已退回：{{reason}}）",
+        "sentBackPlain": "第 {{n}} 輪試標（已退回）"
+      },
+      "emptyDraft": "尚未建立任何試標回合。先建立 R1 再開始追蹤一致性。",
+      "unavailable": "試標回合資料尚未開放。"
+    }
+  }
+}

@@ -127,6 +127,18 @@ export const NOT_SAME = [
     reason:
       "第四步的步驟卡片，經 basic-info-card.tsx 的 StepCard 沿用 components/ui/card；名稱裡的 card 不是另一份 Card",
   },
+  {
+    file: "frontend/src/features/task-management/task-detail/overview/next-step-card.tsx",
+    component: "card",
+    reason:
+      "任務詳情概覽的「下一步」區塊（原型 `.next-step-card`，ui-design 元件樹記為設計系統無），沒有卡片陰影；外層的概覽卡片才沿用 components/ui/card",
+  },
+  {
+    file: "frontend/src/features/task-management/task-detail/overview/trial-round-table.tsx",
+    component: "data-table",
+    reason:
+      "任務詳情概覽的試標回合歷程（原型 `.round-table`，ui-design 元件樹寫明不是 data-table.md 的列表表格：沒有表頭底色、列 hover 與大寫表頭）",
+  },
 ];
 
 const toPosix = (p) => p.split(sep).join("/");

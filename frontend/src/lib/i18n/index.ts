@@ -7,9 +7,10 @@
  * profile-settings ui-design §語言持久化), `admin` (the user management
  * and role settings pages, user-management ui-design §頁面與功能元件),
  * `taskList` (the task list, with the status and stage words other pages
- * share; task-list design 決策 11) and `taskNew` (New Task; task-new-basics
- * design 決策 9) are loaded at start-up and ship in the production bundle
- * (sidebar-nav D10); with the three development namespaces that makes eleven.
+ * share; task-list design 決策 11), `taskNew` (New Task; task-new-basics
+ * design 決策 9) and `taskDetail` (Task Detail; task-detail-overview design
+ * D10) are loaded at start-up and ship in the production bundle (sidebar-nav
+ * D10); with the three development namespaces that makes twelve.
  * Output type, category and input type names are not here: they come from the
  * backend's output type catalog and task creation options (Hard Rule 5). Development page
  * namespaces such as `systemHealth` and `devGallery` are added by their own
@@ -32,6 +33,7 @@ import enAuth from "./locales/en/auth.json";
 import enCommon from "./locales/en/common.json";
 import enDashboard from "./locales/en/dashboard.json";
 import enProfile from "./locales/en/profile.json";
+import enTaskDetail from "./locales/en/taskDetail.json";
 import enTaskList from "./locales/en/taskList.json";
 import enTaskNew from "./locales/en/taskNew.json";
 import zhTWAdmin from "./locales/zh-TW/admin.json";
@@ -40,6 +42,7 @@ import zhTWAuth from "./locales/zh-TW/auth.json";
 import zhTWCommon from "./locales/zh-TW/common.json";
 import zhTWDashboard from "./locales/zh-TW/dashboard.json";
 import zhTWProfile from "./locales/zh-TW/profile.json";
+import zhTWTaskDetail from "./locales/zh-TW/taskDetail.json";
 import zhTWTaskList from "./locales/zh-TW/taskList.json";
 import zhTWTaskNew from "./locales/zh-TW/taskNew.json";
 import { resolveLanguage, type AppLanguage } from "./resolve-language";
@@ -79,7 +82,7 @@ function applyDocumentLanguage(language: AppLanguage): void {
 
 /**
  * Initialises the i18n instance with the `common`, `auth`, `appShell`,
- * `dashboard`, `profile`, `admin`, `taskList` and `taskNew` namespaces, in the remembered
+ * `dashboard`, `profile`, `admin`, `taskList`, `taskNew` and `taskDetail` namespaces, in the remembered
  * language, and sets `<html lang>` to match.
  */
 export function initI18n(): I18nInstance {
@@ -88,7 +91,17 @@ export function initI18n(): I18nInstance {
     lng: language,
     supportedLngs: ["zh-TW", "en"],
     fallbackLng: "zh-TW",
-    ns: ["common", "auth", "appShell", "dashboard", "profile", "admin", "taskList", "taskNew"],
+    ns: [
+      "common",
+      "auth",
+      "appShell",
+      "dashboard",
+      "profile",
+      "admin",
+      "taskList",
+      "taskNew",
+      "taskDetail",
+    ],
     defaultNS: "common",
     resources: {
       "zh-TW": {
@@ -100,6 +113,7 @@ export function initI18n(): I18nInstance {
         admin: zhTWAdmin,
         taskList: zhTWTaskList,
         taskNew: zhTWTaskNew,
+        taskDetail: zhTWTaskDetail,
       },
       en: {
         common: enCommon,
@@ -110,6 +124,7 @@ export function initI18n(): I18nInstance {
         admin: enAdmin,
         taskList: enTaskList,
         taskNew: enTaskNew,
+        taskDetail: enTaskDetail,
       },
     },
     initAsync: false,

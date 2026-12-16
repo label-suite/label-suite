@@ -11,6 +11,7 @@ import pytest
 from app.modules.task.statuses import (
     ANNOTATION_STAGES,
     TASK_STATUSES,
+    as_task_status,
     stage_name,
     stage_of,
     status_name,
@@ -54,3 +55,24 @@ def test_status_and_stage_names_equal_spec_q31(locale: str) -> None:
     assert tuple(status_name(status, locale) for status in TASK_STATUSES) == STATUS_NAMES[locale]
     stages = (stage_name("dry_run", locale), stage_name("official_run", locale))
     assert (*stages, stage_name(None, locale)) == STAGE_NAMES[locale]
+
+
+@pytest.mark.parametrize("stored", list(TASK_STATUSES))
+def test_as_task_status_returns_each_stored_status(stored: str) -> None:
+    assert as_task_status(stored) == stored
+
+
+@pytest.mark.parametrize("stored", ["", "archived", "Draft", "draft "])
+def test_as_task_status_rejects_a_value_that_is_not_a_status(stored: str) -> None:
+    with pytest.raises(ValueError, match="not a task status"):
+        as_task_status(stored)
+
+
+def test_as_task_status_then_stage_of_gives_the_stage_of_each_stored_value() -> None:
+    assert {stored: stage_of(as_task_status(stored)) for stored in TASK_STATUSES} == {
+        "draft": None,
+        "dry_run_in_progress": "dry_run",
+        "waiting_iaa_confirmation": "dry_run",
+        "official_run_in_progress": "official_run",
+        "completed": "official_run",
+    }

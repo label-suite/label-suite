@@ -1,0 +1,96 @@
+"""Reading one task's detail (spec 03-03; system-design §元件清單, §權限檢查點).
+
+``TaskDetailService.get`` runs after ``require_permission(task.detail.view)`` has granted
+the request, so the caller holds an effective role in the task and one of those roles has
+the cell on. It reads the task once more, because the task may have been archived since
+the grant, and decides three task-layer keys for the caller's effective roles with
+``Authorizer.task_cells`` and ``TaskCells.allows``: the same cell rule as step 3, inside
+the PRD ceiling and as a union. A key that is not enabled is always false. The service
+only reads and never commits; a failed read is a server fault and is passed on, never
+turned into ``False``.
+"""
+
+from typing import Annotated
+
+from fastapi import Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.authz import AccessGrant, Authorizer, get_authorizer
+from app.core.db import get_db
+from app.core.errors import NotFoundError
+from app.core.permissions import TASK_ROLES, PermissionKey
+from app.modules.task.repository import TaskRepository
+from app.modules.task.schemas import TaskDetailData, TaskViewerData
+from app.modules.task.statuses import as_task_status, stage_of
+
+__all__ = ["TaskDetailService", "get_task_detail_service"]
+
+
+class TaskDetailService:
+    """Answers the task detail for one granted caller; reads only.
+
+    Args:
+        db: The request's session; only read.
+        authorizer: Reads the matrix cells of the three booleans.
+        tasks: Reads the task; built over ``db`` when omitted.
+    """
+
+    def __init__(
+        self,
+        db: AsyncSession,
+        *,
+        authorizer: Authorizer,
+        tasks: TaskRepository | None = None,
+    ) -> None:
+        self._db = db
+        self._authorizer = authorizer
+        self._tasks = tasks or TaskRepository(db)
+
+    async def get(self, grant: AccessGrant) -> TaskDetailData:
+        """Return the granted task's detail and what the caller may do in it.
+
+        Args:
+            grant: The ``task.detail.view`` grant of a task-scoped request; its
+                ``task_roles`` are the effective roles step 2 read.
+
+        Returns:
+            The task's ID, name, status and annotation stage, and the caller's roles in
+            matrix column order with the three booleans.
+
+        Raises:
+            NotFoundError: The task does not exist or was archived after the grant.
+            ValueError: The grant is not task-scoped, or a stored status is not a task
+                status (the database forbids it).
+            Exception: Whatever reading the task or the matrix raises, unchanged: a failed
+                read is a server fault, not a closed cell.
+        """
+        if grant.task_id is None:
+            raise ValueError("the task detail needs a task-scoped grant")
+        row = await self._tasks.find_detail(grant.task_id)
+        if row is None:
+            raise NotFoundError
+        status = as_task_status(row.status)
+        return TaskDetailData(
+            id=row.id,
+            name=row.name,
+            status=status,
+            annotation_stage=stage_of(status),
+            viewer=TaskViewerData(
+                roles=[role for role in TASK_ROLES if role in grant.task_roles],
+                can_edit_settings=await self._allows(PermissionKey.TASK_DETAIL_EDIT, grant),
+                can_manage_members=await self._allows(PermissionKey.TASK_MEMBERS_MANAGE, grant),
+                can_manage_lifecycle=await self._allows(PermissionKey.TASK_LIFECYCLE_MANAGE, grant),
+            ),
+        )
+
+    async def _allows(self, key: PermissionKey, grant: AccessGrant) -> bool:
+        cells = await self._authorizer.task_cells(key, self._db)
+        return cells.allows(grant.task_roles)
+
+
+def get_task_detail_service(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    authorizer: Annotated[Authorizer, Depends(get_authorizer)],
+) -> TaskDetailService:
+    """FastAPI dependency: a ``TaskDetailService`` over the request's session."""
+    return TaskDetailService(db, authorizer=authorizer)

@@ -36,17 +36,9 @@ from app.modules.task.schemas import (
 )
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.search import build_keyword_match
-from app.modules.task.statuses import TASK_STATUSES, TaskStatus, stage_of, statuses_in_stage
+from app.modules.task.statuses import as_task_status, stage_of, statuses_in_stage
 
 __all__ = ["TaskListService", "get_task_list_service"]
-
-
-def _status(stored: str) -> TaskStatus:
-    """Return ``stored`` as a ``TaskStatus``; the ``status_allowed`` CHECK keeps it one."""
-    for status in TASK_STATUSES:
-        if status == stored:
-            return status
-    raise ValueError("task.status holds a value that is not a task status")
 
 
 def _filters(query: TaskListQuery, locale: str, catalog: OutputTypeCatalog) -> TaskFilters:
@@ -133,7 +125,7 @@ class TaskListService:
     def _item(
         row: TaskRow, roles: frozenset[TaskRole], cells: TaskCells, *, admin: bool
     ) -> TaskListItem:
-        status = _status(row.status)
+        status = as_task_status(row.status)
         return TaskListItem(
             id=row.id,
             name=row.name,

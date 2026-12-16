@@ -176,6 +176,30 @@ describe("workspace tab store", () => {
     expect(getWorkspaceTabsSnapshot().state.tabs).toEqual([]);
   });
 
+  it("舊格式的保存資料當成沒有資料: a version 1 copy with two names comes back empty", () => {
+    loadWorkspaceTabs("user-1");
+    commitWorkspaceTabs(sample());
+    const data = stored(window.sessionStorage);
+    if (!isRecord(data) || !Array.isArray(data.tabs)) {
+      throw new Error("the stored copy has the expected shape");
+    }
+    const tabEntries: unknown[] = data.tabs;
+    const legacy = {
+      ...data,
+      version: 1,
+      tabs: tabEntries.map((each) => ({
+        ...(isRecord(each) ? each : {}),
+        taskName: { zh: "新聞情緒標記", en: "News Sentiment" },
+      })),
+    };
+    useStorage(memoryStorage({ [WORKSPACE_TABS_STORAGE_KEY]: JSON.stringify(legacy) }));
+
+    loadWorkspaceTabs("user-1");
+
+    expect(getWorkspaceTabsSnapshot().state.tabs).toEqual([]);
+    expect(getWorkspaceTabsSnapshot().state.recentlyClosed).toEqual([]);
+  });
+
   it("notifies subscribers on every commit and stops after unsubscribing", () => {
     loadWorkspaceTabs("user-1");
     const listener = vi.fn();
@@ -202,7 +226,7 @@ describe("what is stored (標記員的頁籤資料取不到作答內容)", () =>
     // The page reports only a flag and a name; what the annotator typed never reaches the store.
     const typed = ["ANSWER", "CANARY", "7731"].join("-");
     reportUnsaved(true);
-    reportTaskName({ zh: "新聞情緒標記", en: "News Sentiment" });
+    reportTaskName({ name: "新聞情緒標記" });
 
     const data = stored(storage);
     expect(keysOf(data)).toEqual(["activeId", "ownerId", "recentlyClosed", "tabs", "version"]);
@@ -227,8 +251,8 @@ describe("what is stored (標記員的頁籤資料取不到作答內容)", () =>
         "reportsUnsaved",
         "title",
       ]);
-      expect(keysOf(isRecord(each) ? each.taskName : null)).toEqual(["en", "zh"]);
     }
+    expect(tabs[1]).toMatchObject({ taskName: "新聞情緒標記" });
     expect(closed).toHaveLength(1);
     for (const each of closed) {
       expect(keysOf(each)).toEqual(["display", "taskId", "taskName", "url"]);
@@ -290,13 +314,10 @@ describe("the page-facing reports", () => {
   });
 
   it("reports the task name, keeping the recorded one when the page cannot find it", () => {
-    reportTaskName({ zh: "新聞情緒標記" });
+    reportTaskName({ name: "新聞情緒標記" });
     reportTaskName("unavailable");
 
-    expect(getWorkspaceTabsSnapshot().state.tabs[1]?.taskName).toEqual({
-      zh: "新聞情緒標記",
-      en: null,
-    });
+    expect(getWorkspaceTabsSnapshot().state.tabs[1]?.taskName).toBe("新聞情緒標記");
   });
 
   it("sets and clears the active tab's unsaved flag", () => {

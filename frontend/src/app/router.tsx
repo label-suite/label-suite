@@ -56,6 +56,7 @@ import {
   registerDevTabFixtureText,
 } from "@/pages/dev-tab-fixtures/fixture-routes";
 import { GoogleCallbackPage } from "@/pages/google-callback";
+import { TaskDetailPage } from "@/pages/task-management-task-detail";
 import { TaskListPage } from "@/pages/task-management-task-list";
 
 import { AppRoot } from "./app-root";
@@ -124,8 +125,41 @@ function taskManagementRoutes(): RouteObject[] {
         },
       },
     },
+    {
+      path: TASK_DETAIL_PATH,
+      element: <TaskDetailPage />,
+      handle: {
+        navKey: "taskManagement",
+        // 07-02 and task-detail-overview D2: the chip follows `ap_stage` (r<n>,
+        // official, else Detail), the name falls back to the query's `task_id`,
+        // one tab per view state; the settings tab will report unsaved work.
+        workspaceTab: {
+          kind: "taskDetail",
+          title: {
+            chip: {
+              param: "ap_stage",
+              values: { official: { key: "workspaceTabs.chip.official", tone: "primary" } },
+              numbered: {
+                prefix: "r",
+                chip: { key: "workspaceTabs.chip.dryRun", tone: "warning" },
+                name: "round",
+              },
+              fallback: { key: "workspaceTabs.chip.detail", tone: "neutral" },
+            },
+            kindNameKey: "workspaceTabs.kindName.taskDetail",
+          },
+          taskIdParam: { query: "task_id" },
+          iconNavKey: "taskManagement",
+          identity: "viewState",
+          reportsUnsaved: true,
+        },
+      },
+    },
   ];
 }
+
+/** The task detail page's path; `taskDetailHref` adds the task id to it. */
+const TASK_DETAIL_PATH = "/task-management/task-detail";
 
 /**
  * The system administration pages, behind the system-admin guard

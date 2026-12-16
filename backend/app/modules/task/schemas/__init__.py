@@ -38,6 +38,7 @@ from app.modules.task.schemas.creation_options import (
     TaskSettingField,
     TextField,
 )
+from app.modules.task.schemas.detail import TaskDetailData, TaskViewerData
 from app.modules.task.schemas.listing import (
     MAX_TASK_LIST_LIMIT,
     OutputTypeOption,
@@ -91,6 +92,8 @@ __all__ = [
     "TaskSettingChoice",
     "TaskSettingField",
     "TextField",
+    "TaskDetailData",
+    "TaskViewerData",
     "TaskListAccessData",
     "TaskListItem",
     "TaskListKeyword",

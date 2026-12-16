@@ -1,0 +1,194 @@
+{
+  "documentPage": "Task Detail",
+  "header": {
+    "fallbackTitle": "Task detail",
+    "breadcrumbLabel": "Breadcrumb",
+    "breadcrumbRoot": "Task Management",
+    "roundSuffix": "· Round {{n}}"
+  },
+  "stages": {
+    "draft": "Draft",
+    "trial": "Trial stage",
+    "official": "Official run in progress",
+    "completed": "Completed"
+  },
+  "tabs": {
+    "label": "Task detail tabs",
+    "overview": "Overview",
+    "settings": "Settings",
+    "member-management": "Member management",
+    "annotation-progress": "Annotation progress",
+    "annotation-results": "Annotation results",
+    "work-log": "Work log"
+  },
+  "notAvailable": "This tab isn't available yet. The other tabs still work.",
+  "loading": "Loading",
+  "pageError": {
+    "title": "Task detail failed to load",
+    "description": "Retry, or come back to the task detail later.",
+    "retry": "Retry"
+  },
+  "tabError": {
+    "title": "This tab failed to load",
+    "description": "The other tabs still work. Retry reloads the whole page.",
+    "retry": "Retry"
+  },
+  "notFound": {
+    "title": "Task not found",
+    "description": "Task <identifier/> does not exist. Please check the URL or return to the task list to pick another task.",
+    "noTaskId": "The URL does not name a task. Please return to the task list and pick a task.",
+    "back": "Back to task list"
+  },
+  "denied": {
+    "title": "You are not allowed to view this task",
+    "description": "You do not have permission to view task <identifier/>. Please return to the task list or contact an administrator.",
+    "back": "Back to task list"
+  },
+  "notices": {
+    "reviewerMemberManagement": "Reviewers cannot access member management. Redirected to overview."
+  },
+  "overview": {
+    "title": "Task status and run control",
+    "decision": {
+      "draft": {
+        "title": "No trial round created yet",
+        "description": "Create the first trial round to validate agreement before deciding whether to start official work."
+      },
+      "dryRun": {
+        "title": "Trial round in progress. It moves to Waiting for IAA confirmation once everyone submits",
+        "description": "This round has not been fully submitted yet, so adding the next round is unavailable. Once everyone submits, the task moves to Waiting for IAA confirmation and you can decide the next step."
+      },
+      "dryRunRound": {
+        "title": "R{{round}} is in progress. It moves to Waiting for IAA confirmation once everyone submits"
+      },
+      "waitingIaa": {
+        "title": "The trial round has ended. Decide the next step",
+        "description": "Based on the latest round, start the official run or add another trial round."
+      },
+      "iaaComputing": {
+        "title": "IAA computation in progress",
+        "description": "This round's IAA is still being computed. Starting official work and adding the next round are unavailable until it finishes."
+      },
+      "iaaFailed": {
+        "title": "IAA computation failed",
+        "description": "This round's IAA computation failed to execute. The project leader should retry the computation before starting official work or adding the next round."
+      },
+      "passed": {
+        "title": "R{{round}} passed and official work can start",
+        "description": "The system will build the official pool from the remaining {{count}} unused items to avoid mixing with previous rounds."
+      },
+      "belowTarget": {
+        "title": "R{{round}} did not pass. Start official work or add another round",
+        "description": "Only {{used}} items have been consumed by trials so far. The IAA result is advisory only -- you can start official work directly, or add trial round R{{next}} to draw a new sample."
+      },
+      "undetermined": {
+        "title": "R{{round}} outcome not yet determined",
+        "description": "There is not enough marked data yet to compute agreement. The outcome will be clear once annotators finish."
+      },
+      "official": {
+        "title": "Official run in progress",
+        "description": "The official pool was created from the remaining items that never entered a trial round."
+      },
+      "officialCount": {
+        "title": "Official run in progress with {{count}} items"
+      },
+      "completed": {
+        "title": "Official run completed",
+        "description": "This task has completed the full draft, trial, and official flow. Review the rounds and final output as needed."
+      },
+      "completedCount": {
+        "title": "Official run completed with {{count}} items"
+      }
+    },
+    "metrics": {
+      "currentRound": "Current round",
+      "latestIaa": "Latest IAA",
+      "trialUsed": "Trial used",
+      "officialPool": "Official pool",
+      "empty": "—",
+      "notComputable": "Not computable"
+    },
+    "samplePool": {
+      "title": "Sample pool split",
+      "totalUnknown": "Total —",
+      "summaryTotal": "Total {{count}} items",
+      "summaryUsed": "Trial used {{count}} items",
+      "summaryOfficial": "Available for official {{count}} items",
+      "ratioLabel": "Sample pool split ratio",
+      "legendRound": "R{{n}} {{count}} items",
+      "legendOfficial": "Official {{count}} items",
+      "legendTotal": "Total {{count}} items"
+    },
+    "nextStep": {
+      "draft": {
+        "title": "Next step: add trial round R1",
+        "description": "Confirm the conditions below are met before publishing."
+      },
+      "dryRun": {
+        "title": "Next step: finish this round",
+        "description": "Finish this round's annotation, required review and required arbitration before adding the next round"
+      },
+      "waitingIaa": {
+        "title": "Next step: start the official run, or add another trial round",
+        "description": "Based on the latest round, start the official run or add another trial round."
+      },
+      "official": {
+        "title": "Next step: finish the official run",
+        "description": "Mark complete once all the conditions below are done."
+      },
+      "completed": "Task completed; no pending action",
+      "readOnly": "{{label}} (Read-only)",
+      "reviewerHint": "Only the project leader can do this",
+      "leaderHint": "Task progression isn't available yet",
+      "conditionsUnavailable": "The conditions this action needs aren't available yet."
+    },
+    "actions": {
+      "addRoundNumbered": "Add trial round R{{n}}",
+      "addRound": "Add trial round",
+      "startOfficial": "Start official run",
+      "markComplete": "Mark complete",
+      "backToDraft": "Back to draft"
+    },
+    "conditions": {
+      "groups": {
+        "thisAction": "This action needs",
+        "both": "Needed for both actions",
+        "startOfficial": "\"Start official run\" needs",
+        "reminder": "Reminder"
+      },
+      "status": {
+        "met": "Met",
+        "unmet": "Not met",
+        "reminder": "Reminder"
+      }
+    },
+    "rounds": {
+      "title": "Trial round history",
+      "description": "Each round uses a fresh sample slice. An IAA below target does not block progress: you can start official work or run another trial round.",
+      "columns": {
+        "round": "Round",
+        "items": "Items",
+        "annotators": "Annotators",
+        "iaa": "IAA",
+        "std": "Std",
+        "result": "Result",
+        "completed": "Completed"
+      },
+      "results": {
+        "passed": "Passed",
+        "failed": "Failed",
+        "inProgress": "In progress",
+        "computing": "Computing",
+        "computationFailed": "Computation failed",
+        "undetermined": "Undetermined"
+      },
+      "cycles": {
+        "inProgress": "Trial cycle {{n}} (in progress)",
+        "sentBack": "Trial cycle {{n}} (sent back: {{reason}})",
+        "sentBackPlain": "Trial cycle {{n}} (sent back)"
+      },
+      "emptyDraft": "No trial rounds yet. Create R1 first to start tracking agreement.",
+      "unavailable": "Trial round data isn't available yet."
+    }
+  }
+}

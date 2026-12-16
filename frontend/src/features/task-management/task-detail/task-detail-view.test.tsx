@@ -1,0 +1,138 @@
+/**
+ * The task detail's screen for each model (ui-design §畫面狀態; spec
+ * task-detail 「任務詳情的載入中顯示骨架」, 「整頁與分頁的載入失敗…」,
+ * 「尚未開放的分頁只顯示一句暫時說明」, 「六個分頁依角色出現且順序固定」).
+ */
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
+
+import { TASK_ID, TASK_NAME, taskData } from "./task-detail-fixtures.test-helper";
+import { renderInRouter } from "./task-detail-render.test-helper";
+import { TaskDetailView } from "./task-detail-view";
+import type { TaskDetailState } from "./use-task-detail";
+import type { TaskDetailTab } from "./use-task-detail-params";
+
+const retryAll = vi.fn();
+
+function ready(task: TaskDetailData = taskData()): TaskDetailState {
+  return { kind: "ready", task, retryAll };
+}
+
+function renderView(
+  detail: TaskDetailState,
+  tab: TaskDetailTab = "overview",
+  blocked: React.ReactNode = null,
+) {
+  const onSelectTab = vi.fn();
+  renderInRouter(
+    <TaskDetailView
+      detail={detail}
+      tab={tab}
+      onSelectTab={onSelectTab}
+      tabHref={(value) => `/task-management/task-detail?task_id=${TASK_ID}&tab=${value}`}
+      blocked={blocked}
+    />,
+  );
+  return onSelectTab;
+}
+
+describe("TaskDetailView", () => {
+  it("載入中顯示骨架: skeletons, one 載入中 status, no tab, no name and no 尚無資料", () => {
+    renderView({ kind: "loading", retryAll });
+
+    expect(screen.getByRole("status")).toHaveTextContent("載入中");
+    expect(screen.queryAllByRole("tab")).toEqual([]);
+    expect(screen.queryByText(TASK_NAME)).toBeNull();
+    expect(screen.queryByText(/尚無資料/)).toBeNull();
+    expect(document.querySelectorAll("[data-slot='skeleton']").length).toBeGreaterThan(2);
+  });
+
+  it("draws the header, six tabs and the overview's panel for a project leader", () => {
+    renderView(ready());
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(TASK_NAME);
+    expect(screen.getAllByRole("tab")).toHaveLength(6);
+    expect(screen.getByRole("tabpanel", { name: "概覽" })).toBeInTheDocument();
+  });
+
+  it("draws the overview in the overview's panel", () => {
+    renderView(ready());
+
+    const panel = screen.getByRole("tabpanel", { name: "概覽" });
+    expect(within(panel).getByRole("region", { name: "任務狀態與執行控制" })).toBeInTheDocument();
+  });
+
+  it("管理成員那一格被關掉時分頁仍在", () => {
+    const task = taskData();
+    renderView(ready({ ...task, viewer: { ...task.viewer, canManageMembers: false } }));
+
+    expect(screen.getByRole("tab", { name: "成員管理" })).toBeInTheDocument();
+  });
+
+  it.each([
+    "settings",
+    "member-management",
+    "annotation-progress",
+    "annotation-results",
+    "work-log",
+  ] as const)("shows the one temporary sentence on %s, with no button or table", (tab) => {
+    renderView(ready(), tab);
+
+    const panel = screen.getByRole("tabpanel");
+    expect(panel).toHaveTextContent("這個分頁尚未開放，其他分頁可以照常使用。");
+    expect(within(panel).queryAllByRole("button")).toEqual([]);
+    expect(within(panel).queryAllByRole("table")).toEqual([]);
+  });
+
+  it("draws the overview for a reviewer whose URL still names member management", () => {
+    renderView(ready(taskData({ roles: ["reviewer"] })), "member-management");
+
+    expect(screen.queryByRole("tab", { name: "成員管理" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "概覽" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "概覽" })).toBeInTheDocument();
+  });
+
+  it("switches tabs through the page's callback", async () => {
+    const user = userEvent.setup();
+    const onSelectTab = renderView(ready());
+
+    await user.click(screen.getByRole("tab", { name: "工時紀錄" }));
+
+    expect(onSelectTab).toHaveBeenCalledWith("work-log");
+  });
+
+  it("整頁載入失敗顯示重試: 任務詳情 as the h1, no tabs or stage, and Retry reads everything again", async () => {
+    const user = userEvent.setup();
+    retryAll.mockClear();
+    renderView({ kind: "error", retryAll });
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("任務詳情");
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByText("草稿")).toBeNull();
+    expect(screen.getByText("任務詳情載入失敗")).toBeInTheDocument();
+    expect(screen.getByText("請重試或稍後再回到任務詳情。")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "重試" }));
+
+    expect(retryAll).toHaveBeenCalledOnce();
+  });
+
+  it.each(["notFound", "denied"] as const)(
+    "draws the page's blocked screen under a fallback header for %s",
+    (kind) => {
+      const detail: TaskDetailState =
+        kind === "notFound"
+          ? { kind, taskId: TASK_ID, retryAll }
+          : { kind, taskId: TASK_ID, retryAll };
+      renderView(detail, "overview", <section aria-label="擋下">擋下的畫面</section>);
+
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("任務詳情");
+      expect(screen.getByText("擋下的畫面")).toBeInTheDocument();
+      expect(screen.queryByRole("tablist")).toBeNull();
+      const nav = screen.getByRole("navigation", { name: "頁面路徑" });
+      expect(within(nav).queryByText(TASK_ID)).toBeNull();
+    },
+  );
+});

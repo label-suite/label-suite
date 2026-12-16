@@ -165,7 +165,7 @@ describe("reopenTab", () => {
       {
         url: "/p/Z",
         display: tab("Z", "/p/Z").display,
-        taskName: { zh: null, en: null },
+        taskName: null,
         taskId: null,
       },
     ]);

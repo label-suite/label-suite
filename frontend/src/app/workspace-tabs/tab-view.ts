@@ -1,8 +1,8 @@
 /**
  * Turns the stored tabs into what components/app-shell draws (workspace-tabs
- * task 3.2): every title, chip and name resolved in the current language
+ * task 3.2): every title and chip resolved in the current language
  * (spec 07-02 §頁籤的標題), and the handlers. Re-rendering on a language
- * switch changes every title at once.
+ * switch changes every chip and page name at once; the task's one name stays.
  */
 import { useTranslation } from "react-i18next";
 
@@ -15,8 +15,6 @@ import {
   type WorkspaceTab,
   type WorkspaceTabsSnapshot,
 } from "@/features/app-shell";
-import { resolveLanguage, type AppLanguage } from "@/lib/i18n";
-
 import type { TabActions } from "./use-tab-actions";
 
 /** What {@link useTabView} reads. */
@@ -36,12 +34,8 @@ export interface TabViewOptions {
 }
 
 /** One tab as the view draws it. */
-export function toShellTab(
-  tab: WorkspaceTab,
-  translate: Translate,
-  language: AppLanguage,
-): ShellWorkspaceTab {
-  const title = tabTitle(tab, translate, language);
+export function toShellTab(tab: WorkspaceTab, translate: Translate): ShellWorkspaceTab {
+  const title = tabTitle(tab, translate);
   const { title: snapshot } = tab.display;
   if ("pageNameKey" in snapshot) {
     return { id: tab.id, title, chip: null, name: title, iconNavKey: tab.display.iconNavKey };
@@ -50,21 +44,20 @@ export function toShellTab(
     id: tab.id,
     title,
     chip: { text: translate(snapshot.chipKey, snapshot.chipValues), tone: snapshot.chipTone },
-    name: resolveTaskName(tab.taskName, tab.taskId, language) ?? translate(snapshot.kindNameKey),
+    name: resolveTaskName(tab.taskName, tab.taskId) ?? translate(snapshot.kindNameKey),
     iconNavKey: tab.display.iconNavKey,
   };
 }
 
 /** The shell's view of the workspace tabs. */
 export function useTabView(options: TabViewOptions): ShellWorkspaceTabs {
-  const { t, i18n } = useTranslation("appShell");
+  const { t } = useTranslation("appShell");
   const translate: Translate = (key, values) => t(key, { ...values });
-  const language = resolveLanguage(i18n.language);
   const { state } = options.snapshot;
   const { actions } = options;
 
   return {
-    tabs: state.tabs.map((tab) => toShellTab(tab, translate, language)),
+    tabs: state.tabs.map((tab) => toShellTab(tab, translate)),
     activeId: state.activeId,
     canReopen: state.recentlyClosed.length > 0,
     onActivate: (id) => {
@@ -77,7 +70,7 @@ export function useTabView(options: TabViewOptions): ShellWorkspaceTabs {
     onOverviewOpenChange: options.onOverviewOpenChange,
     matchesFilter: (query, id) => {
       const tab = state.tabs.find((each) => each.id === id);
-      return tab !== undefined && matchesTabFilter(query, tab, translate, language);
+      return tab !== undefined && matchesTabFilter(query, tab, translate);
     },
     empty: options.empty,
     onBackToDashboard: options.onBackToDashboard,

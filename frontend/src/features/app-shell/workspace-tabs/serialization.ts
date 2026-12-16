@@ -9,16 +9,13 @@ import { isRecord } from "@/lib/type-guards";
 
 import { chipTones, readIdentity } from "./declaration";
 import { NAV_KEYS } from "../route-declaration";
-import type {
-  ClosedTab,
-  TabDisplay,
-  TaskName,
-  WorkspaceTab,
-  WorkspaceTabsState,
-} from "./tab-model";
+import type { ClosedTab, TabDisplay, WorkspaceTab, WorkspaceTabsState } from "./tab-model";
 
-/** The format version; a stored copy with another one is ignored. */
-export const FORMAT_VERSION = 1;
+/**
+ * The format version; a stored copy with another one is ignored. Version 2
+ * keeps one task name instead of one per language (task-detail-overview design D3).
+ */
+export const FORMAT_VERSION = 2;
 
 /** A restored copy: whose it is, and the tabs. */
 export interface RestoredTabs {
@@ -45,7 +42,7 @@ export function serializeWorkspaceTabs(state: WorkspaceTabsState, ownerId: strin
     id: tab.id,
     url: tab.url,
     display: tab.display,
-    taskName: { zh: tab.taskName.zh, en: tab.taskName.en },
+    taskName: tab.taskName,
     taskId: tab.taskId,
     lastActiveAt: tab.lastActiveAt,
     unsaved: tab.unsaved,
@@ -54,7 +51,7 @@ export function serializeWorkspaceTabs(state: WorkspaceTabsState, ownerId: strin
   const recentlyClosed = state.recentlyClosed.map((entry) => ({
     url: entry.url,
     display: entry.display,
-    taskName: { zh: entry.taskName.zh, en: entry.taskName.en },
+    taskName: entry.taskName,
     taskId: entry.taskId,
   }));
   return JSON.stringify({
@@ -102,17 +99,12 @@ function readDisplay(value: unknown): TabDisplay | null {
   return { kind: value.kind, title, iconNavKey, identity, reportsUnsaved: value.reportsUnsaved };
 }
 
-function readTaskName(value: unknown): TaskName | null {
-  if (!isRecord(value) || !textOrNull(value.zh) || !textOrNull(value.en)) return null;
-  return { zh: value.zh, en: value.en };
-}
-
 /** One closed entry, or null when its shape is wrong or its URL is not same-site. */
 function readClosed(value: unknown): ClosedTab | null {
   if (!isRecord(value) || !isSameSitePath(value.url) || !textOrNull(value.taskId)) return null;
   const display = readDisplay(value.display);
-  const taskName = readTaskName(value.taskName);
-  if (display === null || taskName === null) return null;
+  const taskName: unknown = value.taskName;
+  if (display === null || !textOrNull(taskName)) return null;
   return { url: value.url, display, taskName, taskId: value.taskId };
 }
 

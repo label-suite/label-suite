@@ -12,10 +12,8 @@ import { useQuery } from "@tanstack/react-query";
 export interface FixtureTask {
   /** The task id in the fixture URLs. */
   id: string;
-  /** Traditional Chinese name, or null. */
-  zh: string | null;
-  /** English name, or null. */
-  en: string | null;
+  /** The task's one name, the same in every interface language. */
+  name: string;
 }
 
 /** What a fixture page reads about a task. */
@@ -30,12 +28,12 @@ export type FixtureRead =
   | { kind: "denied" }
   | { kind: "notFound" };
 
-/** The sample tasks: both names, Chinese only, a 120-character name, and a fourth. */
+/** The sample tasks: three ordinary names and a 120-character one. */
 export const FIXTURE_TASKS: readonly FixtureTask[] = [
-  { id: "T-1001", zh: "新聞情緒標記", en: "News Sentiment" },
-  { id: "T-1002", zh: "客服意圖分類", en: null },
-  { id: "T-1003", zh: `超長名稱任務${"示意文字".repeat(27)}完整名稱結尾`, en: null },
-  { id: "T-1004", zh: "法律文件審閱", en: "Legal Document Review" },
+  { id: "T-1001", name: "新聞情緒標記" },
+  { id: "T-1002", name: "客服意圖分類" },
+  { id: "T-1003", name: `超長名稱任務${"示意文字".repeat(27)}完整名稱結尾` },
+  { id: "T-1004", name: "法律文件審閱" },
 ];
 
 /** A task's switchable state. */

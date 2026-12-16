@@ -1,0 +1,152 @@
+/**
+ * The task detail's URL state (task-detail-overview design D7; ui-design
+ * §網址狀態; clarification Q17). The shell owns two parameters:
+ *
+ * - `tab`: one of the six tabs; a value outside them, or `overview` (the
+ *   default), is dropped by replacing the history entry. Switching tabs
+ *   pushes an entry, so the browser's Back returns to the previous tab.
+ * - `ap_stage`: `official` or `r` plus a positive integer, kept under every
+ *   tab; anything else is dropped by replacing. It is read only here.
+ *
+ * Every other parameter (each tab's filters, sort and page, `section`, and
+ * keys it does not know) stays as it is and in place, for the tab that will
+ * own it. The one exception: once the roles are known and do not include the
+ * project leader, `tab=member-management` is dropped with `mm_page` and
+ * `mm_limit`, and the page is told once (S03). `task_id` is read, never written.
+ */
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useLocation, useSearchParams } from "react-router";
+
+import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
+
+/** The six tabs, in their fixed order (spec 03-03 §六個分頁 第 1 條). */
+export const TASK_DETAIL_TABS = [
+  "overview",
+  "settings",
+  "member-management",
+  "annotation-progress",
+  "annotation-results",
+  "work-log",
+] as const;
+
+/** One of the six tabs. */
+export type TaskDetailTab = (typeof TASK_DETAIL_TABS)[number];
+
+/** The tab only a project leader sees. */
+export const MEMBER_MANAGEMENT_TAB = "member-management" satisfies TaskDetailTab;
+
+const TAB = "tab";
+const STAGE = "ap_stage";
+const TASK_ID = "task_id";
+/** Member management's own page parameters, dropped with its tab on a reviewer's redirect. */
+const MEMBER_PAGE_PARAMS = ["mm_page", "mm_limit"] as const;
+
+/** `official`, or `r` plus a positive integer without a leading zero. */
+const STAGE_VALUE = /^(?:official|r[1-9][0-9]*)$/;
+
+function readTab(value: string | null): TaskDetailTab | null {
+  return TASK_DETAIL_TABS.find((tab) => tab === value) ?? null;
+}
+
+/** True when the roles are known and give no member management tab. */
+function lacksMemberManagement(roles: readonly TaskViewerDataRolesItem[] | null): boolean {
+  return roles !== null && !roles.includes("project_leader");
+}
+
+/**
+ * The query with the shell's two parameters tidied and everything else kept
+ * in place; a new object, `search` is not changed.
+ *
+ * @param search The current query.
+ * @param roles The caller's roles, or null while they are not known.
+ */
+export function tidyTaskDetailSearch(
+  search: URLSearchParams,
+  roles: readonly TaskViewerDataRolesItem[] | null,
+): URLSearchParams {
+  const tidy = new URLSearchParams(search);
+  const tab = readTab(tidy.get(TAB));
+  if (tidy.has(TAB) && (tab === null || tab === "overview")) tidy.delete(TAB);
+  if (tab === MEMBER_MANAGEMENT_TAB && lacksMemberManagement(roles)) {
+    tidy.delete(TAB);
+    for (const name of MEMBER_PAGE_PARAMS) tidy.delete(name);
+  }
+  const stage = tidy.get(STAGE);
+  if (stage !== null && !STAGE_VALUE.test(stage)) tidy.delete(STAGE);
+  return tidy;
+}
+
+/** Options of {@link useTaskDetailParams}. */
+export interface TaskDetailParamsOptions {
+  /** The caller's roles from the task read, or null while they are not known. */
+  roles: readonly TaskViewerDataRolesItem[] | null;
+  /** Called once when a caller without the project leader role is sent back to the overview. */
+  onReviewerRedirect: () => void;
+}
+
+/** What the page reads from and writes to the URL. */
+export interface TaskDetailParams {
+  /** The URL's `task_id`, or null when it names none. */
+  taskId: string | null;
+  /** The tab to show, after tidying. */
+  tab: TaskDetailTab;
+  /** A valid `ap_stage`, or null. */
+  stage: string | null;
+  /** Switches to `tab` by pushing a history entry; the overview drops `tab`. */
+  selectTab: (tab: TaskDetailTab) => void;
+  /** The address of `tab` on this page, for a tab link's `href`. */
+  tabHref: (tab: TaskDetailTab) => string;
+}
+
+/** The query `search` with `tab` selected; the overview drops the parameter. */
+function withTab(search: string, tab: TaskDetailTab): URLSearchParams {
+  const next = new URLSearchParams(search);
+  if (tab === "overview") next.delete(TAB);
+  else next.set(TAB, tab);
+  return next;
+}
+
+/** Reads and tidies the task detail's URL, and switches tabs. */
+export function useTaskDetailParams({
+  roles,
+  onReviewerRedirect,
+}: TaskDetailParamsOptions): TaskDetailParams {
+  const [search, setSearch] = useSearchParams();
+  const { pathname } = useLocation();
+  const tidy = useMemo(() => tidyTaskDetailSearch(search, roles), [search, roles]);
+  const tidyText = tidy.toString();
+  const redirected = search.get(TAB) === MEMBER_MANAGEMENT_TAB && !tidy.has(TAB);
+  const notifiedFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (tidyText === search.toString()) return;
+    if (redirected && notifiedFor.current !== search.toString()) {
+      notifiedFor.current = search.toString();
+      onReviewerRedirect();
+    }
+    setSearch(tidyText, { replace: true });
+  }, [tidyText, search, redirected, setSearch, onReviewerRedirect]);
+
+  const selectTab = useCallback(
+    (tab: TaskDetailTab) => {
+      setSearch(withTab(tidyText, tab));
+    },
+    [tidyText, setSearch],
+  );
+  const tabHref = useCallback(
+    (tab: TaskDetailTab) => {
+      const query = withTab(tidyText, tab).toString();
+      return query === "" ? pathname : `${pathname}?${query}`;
+    },
+    [tidyText, pathname],
+  );
+
+  const taskId = search.get(TASK_ID);
+  return {
+    taskId: taskId === null || taskId === "" ? null : taskId,
+    tab: readTab(tidy.get(TAB)) ?? "overview",
+    stage: tidy.get(STAGE),
+    selectTab,
+    tabHref,
+  };
+}

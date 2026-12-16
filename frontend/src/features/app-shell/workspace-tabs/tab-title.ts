@@ -4,10 +4,8 @@
  * space + name" for a page with a chip and the page name otherwise; the same
  * text is the hover title, the overview row, the accessible name and what the
  * filter matches. Text is resolved at draw time, so a language switch changes
- * every title at once.
+ * every chip and page name at once; the task's one name stays as it is.
  */
-import type { AppLanguage } from "@/lib/i18n";
-
 import type { TabDisplay, TaskName } from "./tab-model";
 
 /** Translates an appShell key (or a `namespace:key`) with optional interpolation values. */
@@ -28,19 +26,12 @@ function present(value: string | null): value is string {
 }
 
 /**
- * The task name to show: the current language's, then the other language's
- * (the recorded name the page last reported), then the task id; null when
- * there is none of them.
+ * The task name to show: the name the page reported (kept as the recorded
+ * name when it later cannot find it), then the task id; null when there is
+ * neither. The interface language never picks another name.
  */
-export function resolveTaskName(
-  taskName: TaskName,
-  taskId: string | null,
-  language: AppLanguage,
-): string | null {
-  const [first, second] =
-    language === "en" ? [taskName.en, taskName.zh] : [taskName.zh, taskName.en];
-  if (present(first)) return first;
-  if (present(second)) return second;
+export function resolveTaskName(taskName: TaskName, taskId: string | null): string | null {
+  if (present(taskName)) return taskName;
   return present(taskId) ? taskId : null;
 }
 
@@ -54,10 +45,10 @@ export function tabKindName(source: Pick<TitleSource, "display">, t: Translate):
  * The plain-text title. A chip page whose name and task id are both missing
  * shows its kind name, so the title is never blank.
  */
-export function tabTitle(source: TitleSource, t: Translate, language: AppLanguage): string {
+export function tabTitle(source: TitleSource, t: Translate): string {
   const { title } = source.display;
   if ("pageNameKey" in title) return t(title.pageNameKey);
-  const name = resolveTaskName(source.taskName, source.taskId, language) ?? t(title.kindNameKey);
+  const name = resolveTaskName(source.taskName, source.taskId) ?? t(title.kindNameKey);
   return `${t(title.chipKey, title.chipValues)} ${name}`;
 }
 
@@ -66,15 +57,10 @@ export function tabTitle(source: TitleSource, t: Translate, language: AppLanguag
  * trimmed query in the title or the page kind's name; never the URL. An
  * empty query keeps every tab.
  */
-export function matchesTabFilter(
-  query: string,
-  source: TitleSource,
-  t: Translate,
-  language: AppLanguage,
-): boolean {
+export function matchesTabFilter(query: string, source: TitleSource, t: Translate): boolean {
   const needle = query.trim().toLocaleLowerCase();
   if (needle === "") return true;
-  return [tabTitle(source, t, language), tabKindName(source, t)].some((text) =>
+  return [tabTitle(source, t), tabKindName(source, t)].some((text) =>
     text.toLocaleLowerCase().includes(needle),
   );
 }

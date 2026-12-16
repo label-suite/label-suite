@@ -1,0 +1,90 @@
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
+
+import type { TaskDetailDataStatus } from "@/api/generated/label-suite.schemas";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TASK_LIST_HREF } from "@/lib/route-paths";
+
+import { stageLabelKey } from "./stage-label";
+
+/** What the header shows: the task, the first read's skeleton, or the fallback title. */
+export type TaskDetailHeaderState =
+  | {
+      kind: "ready";
+      /** The task id, the breadcrumb's last part. */
+      id: string;
+      /** The task's one name, the page's h1. */
+      name: string;
+      /** The status the stage word comes from. */
+      status: TaskDetailDataStatus;
+    }
+  | { kind: "loading" }
+  | { kind: "fallback" };
+
+/** Props of {@link TaskDetailHeader}. */
+export interface TaskDetailHeaderProps {
+  /** What to show. */
+  state: TaskDetailHeaderState;
+}
+
+const TITLE =
+  "font-(family-name:--font-serif-display) text-(length:--text-h2) leading-(--leading-snug) font-bold text-foreground [overflow-wrap:anywhere]";
+
+/**
+ * The shared task header (spec 03-03 §共用任務標頭; ui-design §元件樹
+ * TaskDetailHeader): the task name as the only h1 with the stage as plain
+ * text on its right, and the breadcrumb 「任務管理 / 任務編號」 below. While
+ * the first read is out the name and stage are two skeleton bars; when the
+ * page cannot show the task the title is 「任務詳情」 and the breadcrumb keeps
+ * only 「任務管理」 (Q12). It never holds a button.
+ */
+export function TaskDetailHeader({ state }: TaskDetailHeaderProps) {
+  const { t } = useTranslation("taskDetail");
+
+  return (
+    <header className="mb-(--space-lg) flex min-w-0 flex-col gap-(--space-xs)">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--space-md) gap-y-(--space-xs)">
+        {state.kind === "ready" ? (
+          <>
+            <h1 className={TITLE}>{state.name}</h1>
+            <p className="text-(length:--text-meta) text-muted-foreground">
+              {t(stageLabelKey(state.status))}
+            </p>
+          </>
+        ) : null}
+        {state.kind === "fallback" ? <h1 className={TITLE}>{t("header.fallbackTitle")}</h1> : null}
+        {state.kind === "loading" ? (
+          <div className="flex w-full flex-col gap-(--space-sm)">
+            <Skeleton className="h-7 w-72 max-w-full" />
+            <Skeleton className="h-3 w-40 max-w-[60%]" />
+          </div>
+        ) : null}
+      </div>
+      <Breadcrumb aria-label={t("header.breadcrumbLabel")} className="mb-(--space-xs)">
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link to={TASK_LIST_HREF}>{t("header.breadcrumbRoot")}</Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          {state.kind === "ready" ? (
+            <>
+              <BreadcrumbSeparator>/</BreadcrumbSeparator>
+              <BreadcrumbItem>
+                <BreadcrumbPage>{state.id}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </>
+          ) : null}
+        </BreadcrumbList>
+      </Breadcrumb>
+    </header>
+  );
+}

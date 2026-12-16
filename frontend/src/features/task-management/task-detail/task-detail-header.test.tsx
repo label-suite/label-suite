@@ -1,0 +1,79 @@
+/**
+ * The shared task header (spec task-detail 「共用任務標頭」, 「找不到任務時標頭
+ * 不顯示任務名稱」, 「任務詳情的載入中顯示骨架」; ui-design §畫面狀態).
+ */
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { TASK_ID, TASK_NAME } from "./task-detail-fixtures.test-helper";
+import { TaskDetailHeader } from "./task-detail-header";
+import { renderInRouter } from "./task-detail-render.test-helper";
+
+function header(): HTMLElement {
+  return screen.getByRole("banner", { hidden: true });
+}
+
+describe("TaskDetailHeader", () => {
+  it("標頭顯示任務名稱與階段: the name as the only h1, the stage as plain text beside it", () => {
+    renderInRouter(
+      <TaskDetailHeader
+        state={{ kind: "ready", id: TASK_ID, name: TASK_NAME, status: "dry_run_in_progress" }}
+      />,
+    );
+
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent(TASK_NAME);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const stage = screen.getByText("試標階段");
+    expect(stage.closest("[data-slot='badge']")).toBeNull();
+    expect(heading.compareDocumentPosition(stage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts the breadcrumb 任務管理 / id under the title, with the full id as text and hover title", () => {
+    renderInRouter(
+      <TaskDetailHeader state={{ kind: "ready", id: TASK_ID, name: TASK_NAME, status: "draft" }} />,
+    );
+
+    const nav = screen.getByRole("navigation", { name: "頁面路徑" });
+    expect(within(nav).getByRole("link", { name: "任務管理" })).toHaveAttribute(
+      "href",
+      "/task-management/task-list",
+    );
+    const current = within(nav).getByText(TASK_ID);
+    expect(current).toHaveAttribute("aria-current", "page");
+    expect(current).toHaveAttribute("title", TASK_ID);
+    expect(within(nav).getByText("/")).toHaveAttribute("aria-hidden", "true");
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("標頭不放主要操作: no button anywhere in the header", () => {
+    renderInRouter(
+      <TaskDetailHeader state={{ kind: "ready", id: TASK_ID, name: TASK_NAME, status: "draft" }} />,
+    );
+
+    expect(within(header()).queryAllByRole("button")).toEqual([]);
+  });
+
+  it("shows two skeleton bars and only 任務管理 while the first read is out", () => {
+    renderInRouter(<TaskDetailHeader state={{ kind: "loading" }} />);
+
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(header().querySelectorAll("[data-slot='skeleton']")).toHaveLength(2);
+    const nav = screen.getByRole("navigation", { name: "頁面路徑" });
+    expect(within(nav).getByRole("link", { name: "任務管理" })).toBeInTheDocument();
+    expect(within(nav).queryByText("/")).toBeNull();
+  });
+
+  it("任務不存在時標頭不顯示名稱: 任務詳情 as the h1, no stage and only 任務管理", () => {
+    renderInRouter(<TaskDetailHeader state={{ kind: "fallback" }} />);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("任務詳情");
+    const nav = screen.getByRole("navigation", { name: "頁面路徑" });
+    expect(within(nav).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(nav).queryByText("/")).toBeNull();
+    for (const stage of ["草稿", "試標階段", "正式標記中", "已完成"]) {
+      expect(screen.queryByText(stage)).toBeNull();
+    }
+  });
+});

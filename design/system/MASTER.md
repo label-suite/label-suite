@@ -63,12 +63,12 @@
 | [avatar.md](components/avatar.md) | 未實作 | 無 |
 | [badge.md](components/badge.md) | `components/ui/badge.tsx` | `#badge` |
 | [brand-mark.md](components/brand-mark.md) | `components/brand-mark.tsx` | 無 |
-| [breadcrumb.md](components/breadcrumb.md) | 未實作 | 無 |
+| [breadcrumb.md](components/breadcrumb.md) | `components/ui/breadcrumb.tsx` | `#breadcrumb` |
 | [button.md](components/button.md) | `components/ui/button.tsx` | `#button` |
 | [card.md](components/card.md) | `components/ui/card.tsx` | `#card` |
 | [chip.md](components/chip.md) | `components/ui/chip.tsx` | `#chip` |
 | [color-dot.md](components/color-dot.md) | `components/ui/color-dot.tsx` | `#color-dot` |
-| [content-tabs.md](components/content-tabs.md) | `components/ui/content-tabs.tsx` | `#content-tabs` |
+| [content-tabs.md](components/content-tabs.md) | `components/ui/content-tabs.tsx`（可選的 `arrowKeys`：方向鍵巡覽） | `#content-tabs` |
 | [data-table.md](components/data-table.md) | `components/ui/data-table.tsx` | `#data-table` |
 | [date-range-picker.md](components/date-range-picker.md) | 未實作 | 無 |
 | [divider.md](components/divider.md) | `components/ui/separator.tsx` | `#separator` |

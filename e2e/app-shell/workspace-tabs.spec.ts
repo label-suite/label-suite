@@ -1057,12 +1057,14 @@ test.describe("titles", () => {
 
     await page.getByRole("banner").getByTestId("lang-toggle").click();
 
-    await expectTitles(page, ["Dashboard", "Annotate News Sentiment"]);
+    // The task has one name, so only the chips and page names change language.
+    await expectTitles(page, ["Dashboard", `Annotate ${NEWS}`]);
     await page.getByRole("button", { name: /^\d+ tabs? open$/ }).click();
     const menu = page.getByTestId("workspace-tab-overview-menu");
     await expect(menu).toBeVisible();
-    expect(HAN.test((await menu.textContent()) ?? "")).toBe(false);
-    expect(HAN.test((await tabBar(page).textContent()) ?? "")).toBe(false);
+    const withoutName = (text: string | null) => (text ?? "").replaceAll(NEWS, "");
+    expect(HAN.test(withoutName(await menu.textContent()))).toBe(false);
+    expect(HAN.test(withoutName(await tabBar(page).textContent()))).toBe(false);
   });
 
   test("夾具頁沒有掛載時夾具頁籤的標題仍畫得出來", async ({ page }) => {

@@ -6,7 +6,13 @@
  */
 import type { NavKey } from "@/components/app-shell/types";
 
-import type { ChipTone, IdentityRule, WorkspaceTabDeclaration } from "./declaration";
+import type {
+  ChipRule,
+  ChipTone,
+  ChipValue,
+  IdentityRule,
+  WorkspaceTabDeclaration,
+} from "./declaration";
 
 /** At most this many tabs (spec 07-02 §數量上限與淘汰). */
 export const TAB_CAP = 8;
@@ -46,13 +52,11 @@ export interface TabDisplay {
   reportsUnsaved: boolean;
 }
 
-/** The task name a page reported; either language may be missing. */
-export interface TaskName {
-  /** Traditional Chinese name, or null. */
-  zh: string | null;
-  /** English name, or null. */
-  en: string | null;
-}
+/**
+ * The task name a page reported, or null when none was. A task has one name
+ * whatever the interface language (task-detail-overview design D3).
+ */
+export type TaskName = string | null;
 
 /** One open tab. */
 export interface WorkspaceTab {
@@ -134,6 +138,30 @@ export function queryOf(url: string): URLSearchParams {
   return new URLSearchParams(index === -1 ? "" : url.slice(index + 1));
 }
 
+/** Digits of a positive integer without a leading zero. */
+const POSITIVE_INTEGER = /^[1-9][0-9]*$/;
+
+/**
+ * The chip `rule` picks for `value` and the interpolation it adds: a listed
+ * full value first, then the numbered rule, then the fallback.
+ */
+function pickChip(
+  rule: ChipRule,
+  value: string | null,
+): { chip: ChipValue; values: Record<string, string> } {
+  if (value === null) return { chip: rule.fallback, values: {} };
+  const listed = rule.values[value];
+  if (listed !== undefined) return { chip: listed, values: {} };
+  const { numbered } = rule;
+  if (numbered !== undefined && value.startsWith(numbered.prefix)) {
+    const number = value.slice(numbered.prefix.length);
+    if (POSITIVE_INTEGER.test(number)) {
+      return { chip: numbered.chip, values: { [numbered.name]: number } };
+    }
+  }
+  return { chip: rule.fallback, values: {} };
+}
+
 /** The display snapshot of `declaration` at `url`; the chip is picked from the query. */
 export function displayFor(declaration: WorkspaceTabDeclaration, url: string): TabDisplay {
   const { title } = declaration;
@@ -145,28 +173,36 @@ export function displayFor(declaration: WorkspaceTabDeclaration, url: string): T
   };
   if (typeof title === "string") return { ...base, title: { pageNameKey: title } };
   const query = queryOf(url);
-  const value = query.get(title.chip.param);
-  const chip = (value === null ? undefined : title.chip.values[value]) ?? title.chip.fallback;
-  const chipValues = Object.fromEntries(
-    Object.entries(title.chip.interpolate ?? {}).map(([name, param]) => [
-      name,
-      query.get(param) ?? "",
-    ]),
-  );
+  const picked = pickChip(title.chip, query.get(title.chip.param));
+  const chip = picked.chip;
+  const chipValues = {
+    ...Object.fromEntries(
+      Object.entries(title.chip.interpolate ?? {}).map(([name, param]) => [
+        name,
+        query.get(param) ?? "",
+      ]),
+    ),
+    ...picked.values,
+  };
   return {
     ...base,
     title: { chipKey: chip.key, chipValues, chipTone: chip.tone, kindNameKey: title.kindNameKey },
   };
 }
 
-/** The task id named by the declaration's `taskIdParam`, or null. */
+/**
+ * The task id named by the declaration's `taskIdParam`, or null: a string
+ * names a route parameter in `params`, `{ query }` a query parameter of `url`.
+ */
 export function taskIdFor(
   declaration: WorkspaceTabDeclaration,
   params: Readonly<Record<string, string | undefined>>,
+  url: string,
 ): string | null {
-  if (declaration.taskIdParam === undefined) return null;
-  const value = params[declaration.taskIdParam];
-  return value === undefined || value === "" ? null : value;
+  const source = declaration.taskIdParam;
+  if (source === undefined) return null;
+  const value = typeof source === "string" ? params[source] : queryOf(url).get(source.query);
+  return value === undefined || value === null || value === "" ? null : value;
 }
 
 /** The tab with `id`, or undefined. */

@@ -72,7 +72,7 @@ function TaskFixture({ kind }: DevTabFixturePageProps) {
     if (data === undefined) return;
     if (data.kind !== "visible") return;
     reportBlocked(false);
-    reportTaskName(data.nameUnavailable ? "unavailable" : { zh: data.task.zh, en: data.task.en });
+    reportTaskName(data.nameUnavailable ? "unavailable" : { name: data.task.name });
   }, [data]);
 
   if (data === undefined) {
@@ -84,7 +84,7 @@ function TaskFixture({ kind }: DevTabFixturePageProps) {
   }
   if (data.kind !== "visible") return <FixtureBlocked kind={data.kind} taskId={taskId} />;
   const kindName = t(KIND_NAME_KEYS[kind] ?? "", { ns: "appShell" });
-  const name = data.nameUnavailable ? taskId : (data.task.zh ?? data.task.en ?? taskId);
+  const name = data.nameUnavailable ? taskId : data.task.name;
   return <FixtureBody kind={kind} heading={`${kindName} ${name}`} />;
 }
 

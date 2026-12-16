@@ -39,6 +39,11 @@ if (hasDom) {
       releasePointerCapture: () => undefined,
     });
   }
+  // jsdom has no layout and no scrollIntoView; Content Tabs scrolls the
+  // selected tab into view with it (task-detail-overview design D9).
+  if (!("scrollIntoView" in Element.prototype)) {
+    Object.assign(Element.prototype, { scrollIntoView: () => undefined });
+  }
   // jsdom has no ResizeObserver; Radix measures a floating element's arrow
   // with it (the Tooltip's), and there is no layout to observe anyway.
   if (!("ResizeObserver" in window)) {

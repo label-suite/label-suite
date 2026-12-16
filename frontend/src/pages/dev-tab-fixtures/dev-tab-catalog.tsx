@@ -52,7 +52,7 @@ function TaskControls({ task }: TaskControlsProps) {
 
   return (
     <li className="flex flex-col gap-(--space-sm) border-b border-border pb-(--space-md)">
-      <h3 className="font-semibold">{`${task.id} ${task.zh ?? ""}`}</h3>
+      <h3 className="font-semibold">{`${task.id} ${task.name}`}</h3>
       <div className="flex flex-wrap gap-(--space-md)">
         {links.map(([to, label]) => (
           <Link key={to} to={to}>
