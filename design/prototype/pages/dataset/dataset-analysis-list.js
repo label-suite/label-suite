@@ -74,7 +74,7 @@
     if (state.outputType) params.set('output_type', state.outputType);
     if (state.iaaStatus) params.set('iaa_status', state.iaaStatus);
     if (state.limit !== 20) params.set('limit', String(state.limit));
-    if (state.offset > 0) params.set('offset', String(state.offset));
+    if (state.offset > 0) params.set('page', String(Math.floor(state.offset / state.limit) + 1));
 
     var nextUrl = global.location.pathname;
     if (params.toString()) nextUrl += '?' + params.toString();

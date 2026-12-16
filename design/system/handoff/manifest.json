@@ -2,16 +2,16 @@
   "packageVersion": 1,
   "generatedAt": "2026-12-16",
   "source": {
-    "commit": "44109874d8c1f00ffb4b277f366864efd1947be5",
-    "prototypeTree": "33a9ca2a6a493012ccff5d7689b33942e1a380b5",
-    "specsTree": "8bd4995b97cb0b5c8c108683e87b620af9ca7c3f",
-    "navigationBlob": "2cc2f7afd6972c5faea4e1d116141c8c24f587f0",
+    "commit": "b73ed9aa5c3691fb5163c35047750e91cc06a446",
+    "prototypeTree": "1e0b9c0a639e3656f197a0d257d88d03714af5e8",
+    "specsTree": "95fe333afde851e39cab7d0ea7535cc76ff103f7",
+    "navigationBlob": "8a7563d5e005d8cbba892f9efbc6975b619ddc61",
     "referenceDesignDocs": {
       "repo": "singyichen/label-suite",
       "commit": "faf8335"
     },
     "openWith": [
-      "git switch --detach 44109874d8c1f00ffb4b277f366864efd1947be5",
+      "git switch --detach b73ed9aa5c3691fb5163c35047750e91cc06a446",
       "pnpm prototype"
     ]
   },
@@ -797,7 +797,7 @@
       "params": [
         "ap_stage",
         "limit",
-        "offset",
+        "page",
         "q",
         "role",
         "sim_logged_in",
@@ -899,7 +899,7 @@
         "entry",
         "limit",
         "notice",
-        "offset",
+        "page",
         "q",
         "reviewer_id",
         "role",
@@ -916,7 +916,7 @@
       "views": [
         {
           "id": "annotation/annotation-list#param-entry-nav",
-          "how": "不帶 `?task_id=`、加 `?entry=nav`（側欄「標記作業」的連結就帶它）：不顯示「未指定任務」，改列出可挑的任務卡 `#taskPicker`（`annotation-list.html:485`），每張卡有任務名、進度摘要、輸出類型徽章、角色與標記階段徽章、「進入」鈕與進度條；同一任務兩種角色各一張，網址的 `role` 那一種排前面（`listPickableTasks()` `:2371`、`renderTaskPicker()` `:2513`）。點卡片或「進入」帶著任務重新進入本頁",
+          "how": "不帶 `?task_id=`、加 `?entry=nav`（側欄「標記作業」的連結就帶它）：不顯示「未指定任務」，改列出可挑的任務卡 `#taskPicker`（`annotation-list.html:485`），每張卡有任務名、進度摘要、輸出類型徽章、角色與標記階段徽章、「進入」鈕與進度條；同一任務兩種角色各一張，網址的 `role` 那一種排前面（`listPickableTasks()` `:2369`、`renderTaskPicker()` `:2511`）。點卡片或「進入」帶著任務重新進入本頁",
           "spec": "docs/specs/04-annotation/01-annotation-list.mdx#路由上下文與回退",
           "evidence": [
             "design/prototype/pages/annotation/annotation-list.html",
@@ -925,7 +925,7 @@
         },
         {
           "id": "annotation/annotation-list#param-notice-no-actionable-review",
-          "how": "加 `?notice=no_actionable_review` **並且** `?role=reviewer`：才會顯示 `#noActionableNotice` 那一列。`annotation-list.html:2550` 的條件是兩個同時成立，光是「沒有可處理項目」不會顯示它",
+          "how": "加 `?notice=no_actionable_review` **並且** `?role=reviewer`：才會顯示 `#noActionableNotice` 那一列。`annotation-list.html:2548` 的條件是兩個同時成立，光是「沒有可處理項目」不會顯示它",
           "spec": "docs/specs/04-annotation/01-annotation-list.mdx#空的與找不到",
           "evidence": [
             "design/prototype/pages/annotation/annotation-list.html"
@@ -999,7 +999,7 @@
         },
         {
           "id": "annotation/annotation-list#state-no-task",
-          "how": "不帶 `?task_id=`、也不帶 `?entry=nav`（深連結）：不進空白清單，顯示「未指定任務，請回到儀表板重新選擇任務。」與回儀表板的入口（`renderNotFound()`，`annotation-list.html:2336`）。帶 `entry=nav` 的是 `#param-entry-nav`",
+          "how": "不帶 `?task_id=`、也不帶 `?entry=nav`（深連結）：不進空白清單，顯示「未指定任務，請回到儀表板重新選擇任務。」與回儀表板的入口（`renderNotFound()`，`annotation-list.html:2334`）。帶 `entry=nav` 的是 `#param-entry-nav`",
           "spec": "docs/specs/04-annotation/01-annotation-list.mdx#路由上下文與回退",
           "evidence": [
             "design/prototype/pages/annotation/annotation-list.html"
@@ -1057,7 +1057,7 @@
         "annotator_id",
         "ap_stage",
         "limit",
-        "offset",
+        "page",
         "q",
         "reviewer_id",
         "role",
@@ -1692,8 +1692,8 @@
         "invalid_task",
         "keyword",
         "limit",
-        "offset",
         "output_type",
+        "page",
         "role",
         "sim_logged_in",
         "sim_logged_out",

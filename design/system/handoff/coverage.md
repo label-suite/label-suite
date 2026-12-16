@@ -1,9 +1,9 @@
 # 覆蓋核對
 
-交付包版本：commit `44109874d8c1f00ffb4b277f366864efd1947be5`，prototype tree `33a9ca2a6a493012ccff5d7689b33942e1a380b5`。
+交付包版本：commit `b73ed9aa5c3691fb5163c35047750e91cc06a446`，prototype tree `1e0b9c0a639e3656f197a0d257d88d03714af5e8`。
 產生依據：[`design-handoff` skill](../../../.claude/skills/design-handoff/SKILL.md) 的步驟 4。工作源頭是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)。
 
-**本次是第十八版**（第十七次重跑）。差異見 §九。
+**本次是第十九版**（第十八次重跑）。差異見 §九。
 
 | 項目 | 數 |
 | :--- | ---: |
@@ -53,7 +53,7 @@
 
 同一期間新增的 `entry`（只認 `nav`）與 `annotation-list` 的 `view`（只認 `empty`）**契約已經有**（#610 同一張單補進 `navigation.mdx`），收為 `annotation/annotation-list#param-entry-nav`、`#param-view-empty`；`navigation.mdx` 新增的那一列 `Inline`（可挑的任務卡或「進入」）對到前者。
 
-**現況（本版）：契約有、程式沒有 1 筆；程式有、契約沒有 3 筆，另有 1 個參數多了兩個值。** 全部在 `/task-management/task-list`；`tracker` 與 `report` 兩個方向都對得上：
+**現況（本版）：兩個方向各 0 筆。** 上一版留下的 `/task-management/task-list` 四筆（`page`、`blocked`、`can_create`、`view` 的兩個新值，與已不讀的 `offset`）已由 `navigation.mdx` 1.4.1 補進 §各頁專屬，使用者管理、標記清單、標記工作區轉手回清單、資料集分析列表四頁的原型也由 #1089 改讀 `page`，`offset` 不再出現在任何頁碼式表格的網址。下表是上一版的紀錄，留作對照：
 
 | 參數 | 讀它的程式 | 契約現況 |
 | :--- | :--- | :--- |
@@ -274,7 +274,52 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 ## 九、重跑紀錄
 
-### 第十七次（本版）
+### 第十八次（本版）
+
+上一版釘在 `44109874`（2026-12-16，#1081）。本次由 [Issue #1089](https://github.com/label-suite/label-suite/issues/1089) 觸發：維護者 2026-12-16 裁定（#1087）頁碼式表格的網址一律記 `page`（從 1 起算）與 `limit`、不記 `offset`，四頁原型照此改讀寫，`check-handoff-pin` 因而警告。**沒有新增或移除條目與視圖**（條目 21、視圖 208），只有 `params` 欄與行號、重驗標記有變。
+
+之後 `design/prototype/` 有 6 個檔變了，都只動網址的讀寫與註解：
+
+| 檔 | 改了什麼 | 單 |
+| :--- | :--- | :--- |
+| `admin/user-management.html` | 讀 `page`（`^[1-9]\d*$`，不合的值忽略）、寫 `page`（大於 1 才寫）；`:960` 註解改 `limit / page` | #1089 |
+| `annotation/annotation-list.html` | 同上；`:1086` 註解改 `limit/page`。第 1098 行之後的行號下移 2 行；`writeListStateParams()` 另加一行 `params.delete('offset')`，網址上殘留的舊 `offset` 不會留著 | #1089 |
+| `annotation/annotation-workspace.config.js` | `LIST_VIEW_STATE_KEYS` 的 `offset` 換成 `page`（行號不變） | #1089 |
+| `dataset/dataset-analysis-list.model.js`、`.js` | 讀 `page` 換算內部的 `state.offset`、寫 `page`（行號不變） | #1089 |
+| `components-showcase.html` | 分頁註記改 `limit/page`（行號不變） | #1089 |
+
+`docs/prototype/navigation.mdx` 由 1.4.1 起把四頁的列改成 `page`（`navigation.mdx` 的 blob 因此變了）；`docs/specs/` 只有 `06-admin/03-report-management.mdx` 與 `07-shared/05-issue-report.mdx` 兩個檔變了（#1073 之後的修訂，不是本單）。
+
+| 欄位 | 第十八版 | 本版 | |
+| :--- | :--- | :--- | :--- |
+| `commit` | `44109874d8c1` | `b73ed9aa5c36` | 必然變（本分支的最後一個 prototype 提交，審查後又補了一行 `params.delete('offset')`） |
+| `prototypeTree` | `33a9ca2a6a49` | `1e0b9c0a639e` | **變了** |
+| `specsTree` | `8bd4995b97cb` | `95fe333afde8` | **變了** |
+| `navigationBlob` | `2cc2f7afd697` | `8a7563d5e005` | **變了**（1.4.1） |
+
+| 類 | 數 | 內容 |
+| :--- | ---: | :--- |
+| 新增、移除條目或視圖 | 0 | |
+| `params` 欄 | 4 | `admin/user-management`、`annotation/annotation-list`、`annotation/annotation-workspace`、`dataset/dataset-analysis-list` 都由 `offset` 改成 `page` |
+| 改寫（只換行號） | 3 | `annotation/annotation-list#param-entry-nav`（`annotation-list.html` 的第 2371、2513 行改第 2369、2511 行）、`#param-notice-no-actionable-review`（第 2550 行改第 2548 行）、`#state-task-not-found`（第 2336 行改第 2334 行）。使用者管理的視圖引用的第 531 行在改動之前，不動 |
+| 受影響（依 `evidence` 規則） | 71／208 | b1 22、b2 23、b3 22、b4 4。多數是因為 `navigation.mdx` 是它們的 `evidence`，b3 另有 `annotation-list.html`、`annotation-workspace.config.js`，b4 有 `dataset-analysis-list.model.js` |
+| 受影響（規格） | 36／208 | b1 20、b2 16：都是 06-03 與 07-05 兩份規格的修訂所致 |
+| 受影響（合計，兩條規則取聯集） | 100／208 | b1 42、b2 32、b3 22、b4 4 |
+
+這次沒有重跑 `scripts/compare-prototype-styles.mjs`：改動只在網址的讀寫與註解，沒有碰任何 CSS、標記或文案，逐頁比對不會有差異。
+
+### 應重驗的批次（第十八次）
+
+| 批次 | 受影響視圖 | 判斷 |
+| :--- | ---: | :--- |
+| `b1-shared-account` | 42／69 | **應重驗**：依規則 22 個視圖因 `navigation.mdx`（含 `index`、`components-showcase` 兩個條目）受影響、20 個因 07-05 規格修訂受影響（`shared/issue-report` 19 個、`shared/app-shell` 1 個）。畫面本身沒有變：`components-showcase` 只動一行註解 |
+| `b2-admin-dashboard-task` | 32／80 | **應重驗**：`admin/user-management` 6 個視圖（原型改了 `page` 的讀寫）、`admin/report-management` 16 個（06-03 規格修訂）、`admin/role-settings` 6 個與 `task-management/task-new` 4 個（`navigation.mdx`） |
+| `b3-annotation-review` | 22／27 | **應重驗**：`annotation-list` 12 個、`annotation-workspace` 10 個，`evidence` 指到改過的檔；行為上只有清單網址的 `page` 與轉手回清單的參數，預期重驗後元件規格不變 |
+| `b4-dataset-sweep` | 4／32 | **應重驗**：`dataset-analysis-list` 的 4 個視圖，`evidence` 含 `dataset-analysis-list.model.js` |
+
+重驗要看的文字只有一處：頁碼式表格的網址是 `page`（從 1 起算），不是 `offset`；UXC-11 的落點與引用行號已由 #1089 對齊，這次不再動。
+
+### 第十七次
 
 上一版釘在 `580c1ea5`（2026-12-08，#986）。本次新增兩個條目：畫面 `admin/report-management`（`navigation.mdx` 與 `pages/` 同時多這一頁，§一）與共用外殼 `shared/issue-report`（§八）；`navigation.mdx` 多四列 `Inline`（§二）；規格多 06-03、07-05 兩份，都有畫面（§三）；prototype 多 3 個檔，都抽到了（§四）；`shared/app-shell` 多兩個狀態（§八表格最後兩列）。網址參數的兩步掃描與上一版相比多 4 行、少 2 行，其餘逐字相同（以變數讀的四處都沒動），結果見 §二。
 
