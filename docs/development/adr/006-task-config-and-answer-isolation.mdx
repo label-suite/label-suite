@@ -118,7 +118,7 @@ tags: [adr, task-config, answer-isolation, security]
 
 ### 決定
 
-`sequence_tagging` 的標記存成半開區間的字元 offset span `{ start, end, label }`，不存對齊 token 的標籤；設定是 `entities[]` 與 `snap_unit`，不再有 `tagging_scheme` 與 `tokenization`，評分用 span 級指標、不用 `token_f1` 與 `token_accuracy`。`snap_unit` 只影響拖曳落點，不改變既有 span 的意義。`sequence_tagging` 與 `entity_recognition` 都保留，差別在標記的形狀：`sequence_tagging` 是不重疊的整段切分，每個字元最多屬於一個 span（例如斷詞、分句），設定是 `snap_unit`，評分用 span 級指標；`entity_recognition` 是挑出部分片段，可以重疊、可以帶極性，設定是 `polarity_options[]`、`allow_overlapping`、`scheme`，評分用 entity_f1、span_f1。改採 span 的原因，來源只記錄它的結果，採用的理由沒有記錄。落地細節見 [architecture.mdx 的 §任務設定](../architecture.mdx#任務設定input_type-加-outputs)，規則本體見 [security-agent-rules.mdx 的 S8](../rules/security-agent-rules.mdx#s8-設定的驗證與-span-的表示)。
+`sequence_tagging` 的標記存成半開區間的字元 offset span `{ start, end, label }`，不存對齊 token 的標籤；設定是 `entities[]` 與 `snap_unit`，不再有 `tagging_scheme` 與 `tokenization`，評分用 span 級指標、不用 `token_f1` 與 `token_accuracy`。`snap_unit` 只影響拖曳落點，不改變既有 span 的意義。`sequence_tagging` 與 `entity_recognition` 都保留，差別在標記的形狀：`sequence_tagging` 是不重疊的整段切分，每個字元最多屬於一個 span（例如斷詞、分句），設定是 `snap_unit`，評分用 span 級指標；`entity_recognition` 是挑出部分片段，可以重疊、可以帶極性，設定是 `polarity_options[]`、`allow_overlapping`、`scheme`，評分用 entity_f1、span_f1。輸入是項目對（兩段文字）時，`sequence_tagging`、`entity_recognition` 的 span 記成 `{ segment, start, end, label }`，`relation_identification` 三元組帶位置的那一端記成 `{ segment, start, end, text }`，offset 從那一段的開頭算，三元組兩端可以落在不同段；`segment` 從 0 起算，和字元 offset 一樣，畫面只顯示輸入欄位的名稱、不顯示這個編號；業務規則見[規格 03-02 的 §項目對的位置怎麼記](../../specs/03-task-management/02-task-new.mdx#項目對的位置怎麼記)與[規格 04-02 的 §項目對任務的位置](../../specs/04-annotation/02-annotation-workspace.mdx#項目對任務的位置)。改採 span 的原因，來源只記錄它的結果，採用的理由沒有記錄。落地細節見 [architecture.mdx 的 §任務設定](../architecture.mdx#任務設定input_type-加-outputs)，規則本體見 [security-agent-rules.mdx 的 S8](../rules/security-agent-rules.mdx#s8-設定的驗證與-span-的表示)。
 
 ### 後果
 
@@ -130,6 +130,7 @@ tags: [adr, task-config, answer-isolation, security]
 
 - 標記文本不得被改寫：offset 是標記的基礎，例如把 `<` 換成 `&lt;` 存回資料庫會讓 offset 位移（XSS 靠輸出轉義處理，見 [security-agent-rules.mdx 的 S9](../rules/security-agent-rules.mdx#s9-稽核脫敏與保留)）
 - 指標從 token 級改成 span 級：來源記錄 `token_f1` 與 `token_accuracy` 不再是現行指標
+- 項目對輸入的 span 不能只靠 `start`、`end` 認定：相交、驗證與比對都要連同 `segment`，兩段同起訖的 span 是不同的兩個
 
 ### 什麼情況要重新討論
 
@@ -183,13 +184,13 @@ tags: [adr, task-config, answer-isolation, security]
 
 ## 附錄：來源對照
 
-比對的版本：個人 repo（`singyichen/label-suite`）ADR-005、007、010、029、031、038 的現行內容。這個領域沒有維護者裁定記錄在 issue 留言，所以沒有「維護者裁定」的列。
+比對的版本：個人 repo（`singyichen/label-suite`）ADR-005、007、010、029、031、038 的現行內容。這個領域的維護者裁定不另立「維護者裁定」的列，寫在對應決定那一列與決策紀錄。
 
 | 決定 | 來源 |
 | :--- | :--- |
 | D1 | 個人 repo ADR-010（Context 的三項缺點、Design Options Evaluated、Decision 的 Enforcement Rules、Consequences）。選項 A 的好處沒有記錄。選項 C 被拒絕的理由「對研究原型階段過重」依賴一個本 repo 沒有確認的前提，即本 repo 仍處在研究原型階段；本 repo 是否同樣認定，來源沒有記錄。來源另記錄設定由 YAML／JSON 檔案提供，本 repo 的建立任務流程沒有在這裡核對。ADR-010 的 Config Schema 範例（固定的 `task.type` 加 `annotation`）已被 D2 取代，本 repo 不採用；來源指向的 `docs/schema/config-schema.md` 是個人 repo 的歷史文件。本節的重新討論條件是推論，來源沒有記錄 |
 | D2 | 個人 repo ADR-029（Context 的問題與三份資料集、Design Options Evaluated、Decision、Resolved Design Decisions 的第 2 項、Consequences）。選項 A 的好處沒有記錄。選項 C 的結論「延後」與理由「對論文階段過重」依賴一個本 repo 沒有確認的前提，即論文階段；來源沒有記錄延後之後的觸發條件。本節的重新討論條件取自來源對 v1 限制的記錄（「論文之後，出現具體研究需求再檢討」），該句的「論文之後」本 repo 沒有確認。ADR-029 的其餘內容（階層式 `multi_label` 的規則與上限、Step 1 與 Step 2 的介面變更、依賴與獨立組合表、遷移路徑、其餘 Resolved Design Decisions）不是這份 ADR 的決定：output type 目錄與組合規則見 [architecture.mdx 的 §任務設定](../architecture.mdx#任務設定input_type-加-outputs)，畫面與設定細節屬 `docs/specs/`。階層式 `multi_label` 的消費端契約，來源記錄為延後處理，本 repo 的狀況沒有核對 |
-| D3 | 個人 repo ADR-031（Superseded 註記、Context、Decision 1 至 6、Consequences、Alternatives Rejected）與 ADR-029 的 `sequence_tagging` 修訂註記。ADR-031 的 Decision 1 至 6（tokenization 物件、後端單次計算、版本凍結、決定性、字元為預設單位、詞模式引擎選型）本 repo 不採用，由 [architecture.mdx 的 §任務設定](../architecture.mdx#任務設定input_type-加-outputs)與本節 D3 的決定覆寫，ADR-031 自己也標為 Superseded。選項 A 的好處沒有記錄。選項 C 的好處出自 Superseded 註記的「沒有座標系要凍結」；改採它的原因來源沒有記錄。來源拒絕 span 的第二個理由是 `entity_recognition` 已經存在，來源沒有記錄兩者的差別，由維護者裁定，寫在本節的決定。來源另記錄了前端 `Intl.Segmenter` 在選取時當便利功能，本 repo 沒有核對。ADR-029 的 `sequence_tagging` 列已過期，修訂見 [architecture.mdx 的 §待決](../architecture.mdx#待決) 第 1 列。本節的重新討論條件是推論，來源沒有記錄 |
+| D3 | 個人 repo ADR-031（Superseded 註記、Context、Decision 1 至 6、Consequences、Alternatives Rejected）與 ADR-029 的 `sequence_tagging` 修訂註記。ADR-031 的 Decision 1 至 6（tokenization 物件、後端單次計算、版本凍結、決定性、字元為預設單位、詞模式引擎選型）本 repo 不採用，由 [architecture.mdx 的 §任務設定](../architecture.mdx#任務設定input_type-加-outputs)與本節 D3 的決定覆寫，ADR-031 自己也標為 Superseded。選項 A 的好處沒有記錄。選項 C 的好處出自 Superseded 註記的「沒有座標系要凍結」；改採它的原因來源沒有記錄。來源拒絕 span 的第二個理由是 `entity_recognition` 已經存在，來源沒有記錄兩者的差別，由維護者裁定，寫在本節的決定。來源另記錄了前端 `Intl.Segmenter` 在選取時當便利功能，本 repo 沒有核對。ADR-029 的 `sequence_tagging` 列已過期，修訂見 [architecture.mdx 的 §待決](../architecture.mdx#待決) 第 1 列。項目對輸入的段落編號來源沒有記錄，由維護者裁定，寫在本節的決定。本節的重新討論條件是推論，來源沒有記錄 |
 | D4 | 個人 repo ADR-005（答案存在獨立、受存取控制的表）、ADR-007（答案只在 worker 行程內讀，不經過 API 層）、ADR-037（授權第四步的附加條件）、ADR-038（帶答案的歷史 JSON 跟著版本或 run 存續）；覆蓋面與選項 A 至 C 的推論出自 [security-agent-rules.mdx 的 S5、S6](../rules/security-agent-rules.mdx#s5-答案隔離的覆蓋面)；規格 05-03 的讀取者出自該頁。ADR-005 與 ADR-007 只寫「資料公平原則」，沒有展開理由，選項 A 至 C 的好處與代價也沒有記錄。ADR-038 記錄帶答案歷史的撤回流程與期限仍待決（個人 repo 的 TBD），本 repo 沒有核對，它不改變 D4 現在的規則，所以不列入待決。本節的重新討論條件是推論，來源沒有記錄 |
 | — | 個人 repo ADR-010 的 Diagram 與 Referenced by、ADR-029 的 Diagram 與 Referenced by 不是決定。S8 的設定驗證與禁止 `eval` 依 `AGENTS.md` 硬性規則 9，不另成一節，見 D1 連到的 [S8](../rules/security-agent-rules.mdx#s8-設定的驗證與-span-的表示) |
 
@@ -197,6 +198,7 @@ tags: [adr, task-config, answer-isolation, security]
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-16 | 項目對輸入的 span 與三元組帶位置的兩端另帶段落編號 `segment`（從 0 起算），offset 從那一段的開頭算，三元組兩端可以跨段（[D3](#d3-序列標記用半開字元-offset-span)） | 項目對的 span 位置一律算在第一個輸入欄位（暫時做法，見 `openspec/changes/archive/2026-12-15-task-new-preview-advanced/design.md` D7） | [#1079](https://github.com/label-suite/label-suite/issues/1079) |
 | 2026-11-26 | `sequence_tagging` 與 `entity_recognition` 都保留：前者是不重疊的整段切分，後者是可重疊、可帶極性的片段挑選（[D3](#d3-序列標記用半開字元-offset-span)） | —（兩者的差別原本沒有記錄） | [#686](https://github.com/label-suite/label-suite/issues/686) |
 | 2026-11-19 | 任務類型由設定決定，核心不寫任務專屬邏輯（[D1](#d1-任務類型由設定決定核心不寫任務專屬邏輯)） | —（沿用個人 repo ADR-010 的原則） | [#452](https://github.com/label-suite/label-suite/issues/452) |
 | 2026-11-19 | 任務設定用 `input_type` 加 `outputs[]` 組合（[D2](#d2-任務設定用-input_type-加-outputs-組合)） | 個人 repo ADR-010 的固定 `task.type` enum 與 schema | [#452](https://github.com/label-suite/label-suite/issues/452) |
