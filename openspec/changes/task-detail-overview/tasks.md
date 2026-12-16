@@ -93,8 +93,8 @@
 
 本組只做跨組的整合檢查，不補前面各組欠的測試或文件。
 
-- [ ] 7.1 後端整體：共同約定的後端全套檢查七項，PostgreSQL 回合 0 skipped；`git diff --stat origin/main...HEAD -- backend/app/core` 沒有任何檔案。[@backend-developer]
-- [ ] 7.2 前端與 E2E 整體：前端全套檢查四項與前端契約漂移檢查；`E2E_BASE_URL=http://localhost:5763 E2E_API_URL=http://localhost:8763 pnpm --filter e2e test` 全套旅程；`pnpm --filter e2e test:static`；`node scripts/check-component-reuse.mjs`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict`、`pnpm exec openspec validate task-detail-overview --strict` 都通過；`git diff --stat origin/main...HEAD -- design/prototype design/system/tokens docs/specs ':(exclude)docs/specs/03-task-management/index.mdx' ':(exclude)docs/specs/03-task-management/03-task-detail.mdx'` 沒有任何檔案（`03-task-detail.mdx` 的 S69 與 Q80 回寫是本 change 規劃階段的一部分，clarification Q9）；`git diff --stat origin/main...HEAD -- frontend/src/app/query-client.ts frontend/src/lib ':(exclude)frontend/src/lib/i18n'` 沒有任何檔案。[@frontend-developer]
+- [x] 7.1 後端整體：共同約定的後端全套檢查七項，PostgreSQL 回合 0 skipped；`git diff --stat origin/main...HEAD -- backend/app/core` 沒有任何檔案。[@backend-developer]
+- [x] 7.2 前端與 E2E 整體：前端全套檢查四項與前端契約漂移檢查；`E2E_BASE_URL=http://localhost:5763 E2E_API_URL=http://localhost:8763 pnpm --filter e2e test` 全套旅程；`pnpm --filter e2e test:static`；`node scripts/check-component-reuse.mjs`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict`、`pnpm exec openspec validate task-detail-overview --strict` 都通過；`git diff --stat origin/main...HEAD -- design/prototype design/system/tokens docs/specs ':(exclude)docs/specs/03-task-management/index.mdx' ':(exclude)docs/specs/03-task-management/03-task-detail.mdx'` 沒有任何檔案（`03-task-detail.mdx` 的 S69 與 Q80 回寫是本 change 規劃階段的一部分，clarification Q9）；`git diff --stat origin/main...HEAD -- frontend/src/app/query-client.ts frontend/src/lib ':(exclude)frontend/src/lib/i18n'` 沒有任何檔案。[@frontend-developer]
 
 ## 8. 歸檔前的交接
 
