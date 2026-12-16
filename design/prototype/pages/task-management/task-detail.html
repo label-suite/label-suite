@@ -8092,12 +8092,12 @@ function getTaskTypeLabel() {
     var field = getGuidelineRoleFieldName(role, 'GuidelineFiles');
     if (Array.isArray(TASK_DATA[field])) {
       return TASK_DATA[field].map(function(file) {
-        return { name: file.name, type: file.type, url: file.url || null };
+        return { name: file.name, type: file.type, url: file.url || null, blobKey: file.blobKey || null };
       });
     }
     if (role !== 'reviewer' && Array.isArray(TASK_DATA.guidelineFiles)) {
       return TASK_DATA.guidelineFiles.map(function(file) {
-        return { name: file.name, type: file.type, url: file.url || null };
+        return { name: file.name, type: file.type, url: file.url || null, blobKey: file.blobKey || null };
       });
     }
     return [];
@@ -8108,6 +8108,7 @@ function getTaskTypeLabel() {
      內容。開新分頁或頁內預覽列入 clarification，原型先開新分頁。 */
   function resolveGuidelineFileHref(file) {
     if (file.url) return file.url;
+    if (file.blobKey && GUIDELINE_BLOB_URLS[file.blobKey]) return GUIDELINE_BLOB_URLS[file.blobKey];
     var profile = window.LabelSuiteTaskDetailData && window.LabelSuiteTaskDetailData.profiles &&
       window.LabelSuiteTaskDetailData.profiles[TASK_DATA.taskId];
     var match = ((profile && profile.guidelineFiles) || []).filter(function(item) { return item.name === file.name; })[0];
@@ -8116,7 +8117,79 @@ function getTaskTypeLabel() {
     return null;
   }
 
-  var GUIDELINE_PERSIST_MAX_BYTES = 512 * 1024;
+  /* #766 A2：上傳的附件存在 IndexedDB（labelsuite.taskGuidelineFiles 的 files，值是檔案本身，
+     鍵是 blobKey），任務資料裡只存名稱、類型與 blobKey。開不了 IndexedDB 時每個操作都以
+     失敗收場、不丟例外，附件就只在這一次開得起來。 */
+  var GUIDELINE_DB_NAME = 'labelsuite.taskGuidelineFiles';
+  var GUIDELINE_DB_STORE = 'files';
+  var GUIDELINE_BLOB_URLS = {};
+  var guidelineDbPromise = null;
+
+  function openGuidelineDb() {
+    if (guidelineDbPromise) return guidelineDbPromise;
+    guidelineDbPromise = new Promise(function(resolve) {
+      try {
+        var request = window.indexedDB.open(GUIDELINE_DB_NAME, 1);
+        request.onupgradeneeded = function() { request.result.createObjectStore(GUIDELINE_DB_STORE); };
+        request.onsuccess = function() { resolve(request.result); };
+        request.onerror = function() { resolve(null); };
+        request.onblocked = function() { resolve(null); };
+      } catch (error) {
+        resolve(null);
+      }
+    });
+    return guidelineDbPromise;
+  }
+
+  function putGuidelineBlob(key, blob) {
+    return openGuidelineDb().then(function(db) {
+      if (!db) return false;
+      return new Promise(function(resolve) {
+        try {
+          var tx = db.transaction(GUIDELINE_DB_STORE, 'readwrite');
+          tx.objectStore(GUIDELINE_DB_STORE).put(blob, key);
+          tx.oncomplete = function() { resolve(true); };
+          tx.onerror = function() { resolve(false); };
+          tx.onabort = function() { resolve(false); };
+        } catch (error) {
+          resolve(false);
+        }
+      });
+    });
+  }
+
+  function getGuidelineBlob(key) {
+    return openGuidelineDb().then(function(db) {
+      if (!db) return null;
+      return new Promise(function(resolve) {
+        try {
+          var request = db.transaction(GUIDELINE_DB_STORE, 'readonly').objectStore(GUIDELINE_DB_STORE).get(key);
+          request.onsuccess = function() { resolve(request.result || null); };
+          request.onerror = function() { resolve(null); };
+        } catch (error) {
+          resolve(null);
+        }
+      });
+    });
+  }
+
+  /* 重新整理後，把任務資料裡有 blobKey 卻還沒有網址的附件從 IndexedDB 讀回來重建網址，
+     再重畫兩份附件清單。 */
+  function hydrateGuidelineBlobUrls() {
+    var keys = getTaskGuidelineRoleFiles('annotator').concat(getTaskGuidelineRoleFiles('reviewer'))
+      .map(function(file) { return file.blobKey; })
+      .filter(function(key) { return key && !GUIDELINE_BLOB_URLS[key]; });
+    if (!keys.length) return;
+    Promise.all(keys.map(function(key) {
+      return getGuidelineBlob(key).then(function(blob) {
+        if (!blob) return;
+        try { GUIDELINE_BLOB_URLS[key] = URL.createObjectURL(blob); } catch (error) { /* stay name-only */ }
+      });
+    })).then(function() {
+      renderGuidelineFileLinks('valueAnnotatorGuidelineFilesSummary', getTaskGuidelineRoleFiles('annotator'));
+      renderGuidelineFileLinks('valueReviewerGuidelineFilesSummary', getTaskGuidelineRoleFiles('reviewer'));
+    });
+  }
 
   /* A blob: URL only lives as long as this page; never persist one. */
   function stripSessionFileUrls(files) {
@@ -8348,15 +8421,13 @@ function getTaskTypeLabel() {
       }
       var url = null;
       try { url = URL.createObjectURL(file); } catch (error) { url = null; }
-      var entry = { name: file.name, type: type, url: url };
+      var blobKey = 'gl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+      var entry = { name: file.name, type: type, url: url, blobKey: blobKey };
+      if (url) GUIDELINE_BLOB_URLS[blobKey] = url;
       state.guidelineDraft[filesKey].push(entry);
-      /* #766 A2：blob: 網址只活在這一頁，重新整理就開不了。檔案不大時另讀成 data: 網址，
-         儲存時寫進去，重新整理後仍點得開；太大的檔維持只在這一次開得起來。 */
-      if (file.size <= GUIDELINE_PERSIST_MAX_BYTES && typeof FileReader !== 'undefined') {
-        var reader = new FileReader();
-        reader.onload = function() { if (typeof reader.result === 'string') entry.url = reader.result; };
-        reader.readAsDataURL(file);
-      }
+      /* #766 A2：blob: 網址只活在這一頁。檔案本身另存進 IndexedDB（以 blobKey 為鍵），
+         不設大小上限；儲存會等這些寫入完成，重新整理後再由它重建網址。 */
+      state.guidelinePendingWrites = (state.guidelinePendingWrites || []).concat([putGuidelineBlob(blobKey, file)]);
       markGuidelineDirty();
     });
     if (rejected.length) setGuidelineEditError(interpolate(t('guidelineFileTypeInvalid'), { name: rejected.join('、') }));
@@ -8408,6 +8479,14 @@ function getTaskTypeLabel() {
 
   function saveGuidelineEdit() {
     if (!isGuidelineEditable() || !state.guidelineDraft) return;
+    /* 附件還在寫進 IndexedDB 時先等它們完成，再寫中繼資料；寫不進去（瀏覽器不給
+       IndexedDB）的附件照舊只在這一次開得起來，不會擋下儲存。 */
+    if (state.guidelinePendingWrites && state.guidelinePendingWrites.length) {
+      var pending = state.guidelinePendingWrites;
+      state.guidelinePendingWrites = [];
+      Promise.all(pending).then(function() { saveGuidelineEdit(); });
+      return;
+    }
     if (deferSectionSave('guidelineSaveBtn', setGuidelineEditError, cancelGuidelineEdit, saveGuidelineEdit)) return;
     var previousAnnotatorGuidelineFiles = getTaskGuidelineRoleFiles('annotator');
     var nextAnnotatorGuidelineText = (state.guidelineDraft.annotatorGuidelineText || '').trim();
@@ -8420,10 +8499,10 @@ function getTaskTypeLabel() {
     TASK_DATA.annotatorGuidelineText = nextAnnotatorGuidelineText;
     TASK_DATA.reviewerGuidelineText = nextReviewerGuidelineText;
     TASK_DATA.annotatorGuidelineFiles = state.guidelineDraft.annotatorGuidelineFiles.map(function(file) {
-      return { name: file.name, type: file.type || getGuidelineFileType(file.name), url: file.url || null };
+      return { name: file.name, type: file.type || getGuidelineFileType(file.name), url: file.url || null, blobKey: file.blobKey || null };
     });
     TASK_DATA.reviewerGuidelineFiles = state.guidelineDraft.reviewerGuidelineFiles.map(function(file) {
-      return { name: file.name, type: file.type || getGuidelineFileType(file.name), url: file.url || null };
+      return { name: file.name, type: file.type || getGuidelineFileType(file.name), url: file.url || null, blobKey: file.blobKey || null };
     });
     TASK_DATA.guidelineText = nextAnnotatorGuidelineText;
     TASK_DATA.guidelineFiles = TASK_DATA.annotatorGuidelineFiles.map(function(file) {
@@ -13917,6 +13996,7 @@ on('memberProgressSort', 'change', function(e) {
         applyLang(state.lang);
         bindEvents();
         bindTaskConfigEvents();
+        hydrateGuidelineBlobUrls();
         /* §設定分頁 第 14 條（Q63，#764 第 3 條）：做法和新增任務一樣。重新整理或關掉
            瀏覽器分頁由瀏覽器出面問；關工作頁籤靠回報給側欄的未儲存旗標（側欄不讓
            有未儲存內容的頁籤直接關掉）；切側欄不問，內容留著。 */
