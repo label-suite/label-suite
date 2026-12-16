@@ -24,13 +24,13 @@ from typing import Annotated
 
 from anyio import to_thread
 from fastapi import Depends, Request
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import Principal
 from app.core.clock import Clock, utc_now
 from app.core.config import Settings
-from app.core.db import get_db, is_write_conflict
+from app.core.db import get_db
 from app.core.schemas import ErrorDetail
 from app.core.upload_storage import (
     StoredUpload,
@@ -114,6 +114,19 @@ def _detail(problem: CreateProblem) -> ErrorDetail:
 
 def _invalid(problems: Sequence[CreateProblem]) -> TaskCreateInvalidError:
     return TaskCreateInvalidError(errors=[_detail(problem) for problem in problems])
+
+
+def _outcome_unknown(exc: BaseException) -> bool:
+    """Whether a failed commit may still have been applied by the database.
+
+    Only a connection lost during the commit (or the operation being cancelled
+    mid-commit) leaves the result unknown; any other error, a write conflict, a
+    refused constraint or a statement timeout on a live connection, certainly did not
+    commit.
+    """
+    if isinstance(exc, DBAPIError):
+        return exc.connection_invalidated
+    return not isinstance(exc, Exception)
 
 
 def _discard(batch: UploadBatch) -> None:
@@ -282,12 +295,10 @@ class TaskCreateService:
             committing = True
             await self._db.commit()
         except BaseException as exc:
-            conflict = is_write_conflict(exc)
-            rejected = isinstance(exc, IntegrityError) and not exc.connection_invalidated
-            if not committing or conflict or rejected:
-                await self._undo(batch)
-            else:
+            if committing and _outcome_unknown(exc):
                 await self._db.rollback()
+            else:
+                await self._undo(batch)
             raise
         if batch is not None:
             await to_thread.run_sync(batch.retain)

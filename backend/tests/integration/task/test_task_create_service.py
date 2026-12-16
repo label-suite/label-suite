@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.auth import Principal
@@ -92,6 +93,21 @@ class StrayGuidelineRepository(TaskCreationRepository):
     async def add_task(self, task: Task, *rows: Any) -> None:
         task.current_guideline_version_id = uuid.uuid4()
         await super().add_task(task, *rows)
+
+
+class CommitFails(TaskCreationRepository):
+    """Fails the commit with a database error on a live connection (a statement timeout).
+
+    The commit certainly did not happen, so its outcome is not unknown.
+    """
+
+    async def add_task(self, *rows: Any) -> None:
+        await super().add_task(*rows)
+
+        def refuse(_session: Any) -> None:
+            raise OperationalError("COMMIT", {}, Exception("statement timeout"))
+
+        event.listen(self._session.sync_session, "before_commit", refuse, once=True)
 
 
 @pytest.fixture
@@ -235,14 +251,15 @@ async def test_a_failing_stage_leaves_nothing(
         await _assert_nothing_left(db, root)
 
 
-@pytest.mark.parametrize("repository", [BrokenRepository, StrayGuidelineRepository])
+@pytest.mark.parametrize("repository", [BrokenRepository, StrayGuidelineRepository, CommitFails])
 async def test_a_failing_write_or_commit_leaves_nothing(
     account_db: AsyncSession,
     sessions: async_sessionmaker[AsyncSession],
     tmp_path: Path,
     repository: type[TaskCreationRepository],
 ) -> None:
-    """[03-02-S206] (service half) ``add_task`` raises, or a deferred key fails on commit."""
+    """[03-02-S206] (service half) ``add_task`` raises, a deferred key fails on commit, or
+    the commit fails on a live connection."""
     principal = await _principal(account_db)
     root = tmp_path / "uploads"
     async with sessions() as db:
