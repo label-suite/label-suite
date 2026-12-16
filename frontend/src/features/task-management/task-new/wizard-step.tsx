@@ -12,6 +12,7 @@ import { previewRecordOf, type StepTwoModel } from "./label-config/draft-preview
 import { StepTwoCard } from "./label-config/step-two-card";
 import { OutputSelection } from "./output-selection/output-selection";
 import { StepThreeCard } from "./startup/step-three-card";
+import type { RestoreNotices } from "./restore-notice-store";
 import { setIsolationEnabled, setSamplingRaw } from "./startup/task-new-startup-store";
 import { setItemName, setOutputSetting, setTaskName } from "./task-new-draft-store";
 import { TaskNameField } from "./task-name-field";
@@ -33,6 +34,8 @@ export interface WizardStepProps {
   locked: boolean;
   /** Raises a notice in the shell. */
   notify: (notice: ToastNotice) => void;
+  /** What a reload could not bring back. */
+  restore: RestoreNotices;
 }
 
 /** The current step's card (ui-design §元件樹): one of the four. */
@@ -44,6 +47,7 @@ export function WizardStep({
   titleRef,
   locked,
   notify,
+  restore,
 }: WizardStepProps) {
   const { draft } = model;
   switch (draft.step) {
@@ -97,6 +101,7 @@ export function WizardStep({
           limits={options.limits}
           locked={locked}
           notify={notify}
+          lost={restore}
         />
       );
   }

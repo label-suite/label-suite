@@ -1,0 +1,115 @@
+/**
+ * Bringing New Task back after a reload (design D3; ui-design §重新整理後的還原;
+ * clarification Q2). The save is read for the signed-in account only; what
+ * was chosen and typed goes back into the stores at the saved step, and the
+ * dataset `File`s are read again by Workers, which rebuilds the field preview
+ * and step one's conditions. The chosen record source and roles are then put
+ * back, and the prefill is marked as read for this data, so it is not read
+ * again. A save that does not read back leaves a blank step one, without a
+ * message; files that were not stored are named by the restore notices.
+ */
+import { restoreCreateAttempt } from "./create/create-attempt-store";
+import { prefillBasis } from "./draft-jobs";
+import type { DraftPersistence } from "./draft-persistence";
+import { getDraftPersistence } from "./draft-persistence-browser";
+import { parseSavedDraft, type RestoredChoices } from "./draft-restore-parse";
+import { BLANK_DRAFT, chooseSource, type TaskNewDraft } from "./draft-transitions";
+import { restoreGuidelines } from "./guidelines/task-new-guidelines-store";
+import { BLANK_EDITOR } from "./label-config/config-editor";
+import { IDLE_PREFILL } from "./label-config/prefill/prefill-state";
+import { setRestoreNotices } from "./restore-notice-store";
+import { restoreStartup } from "./startup/task-new-startup-store";
+import {
+  addDatasetFiles,
+  getTaskNewDraft,
+  subscribeTaskNewDraft,
+  taskNewStoreInternals as store,
+} from "./task-new-draft-store";
+
+/** Resolves once `ready` holds for the draft. */
+function whenDraft(ready: (draft: TaskNewDraft) => boolean): Promise<void> {
+  return new Promise((resolve) => {
+    if (ready(getTaskNewDraft())) {
+      resolve();
+      return;
+    }
+    const stop = subscribeTaskNewDraft(() => {
+      if (!ready(getTaskNewDraft())) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
+/** Every file has been read (a refused one is gone) and the source is summarized. */
+function settled(draft: TaskNewDraft): boolean {
+  return draft.files.every((file) => file.status === "ready") && draft.dataset.complete;
+}
+
+function firstSteps(choices: RestoredChoices): TaskNewDraft {
+  return {
+    ...BLANK_DRAFT,
+    step: choices.step,
+    taskName: choices.taskName,
+    categoryKeys: choices.categoryKeys,
+    inputTypeKey: choices.inputTypeKey,
+    outputTypeKeys: choices.outputTypeKeys,
+    outputSettings: choices.outputSettings,
+    configEditor: { ...BLANK_EDITOR, ...choices.editor },
+    itemNames: choices.itemNames,
+    itemNamesBasis: choices.itemNamesBasis,
+    listTitle: choices.listTitle,
+    dialogue: choices.dialogue,
+  };
+}
+
+/** Puts the saved source, roles, list title and dialogue back over the files read again. */
+async function restoreSource(choices: RestoredChoices): Promise<void> {
+  await whenDraft(settled);
+  store.update((current) =>
+    chooseSource(
+      { ...current, sourceRoles: choices.sourceRoles },
+      choices.sourcePath,
+      store.options(),
+    ),
+  );
+  await whenDraft(settled);
+  store.update((current) => {
+    const basis = choices.prefillRead ? prefillBasis(current) : null;
+    return {
+      ...current,
+      listTitle: choices.listTitle,
+      dialogue: choices.dialogue,
+      prefill: basis === null ? current.prefill : { ...IDLE_PREFILL, basis },
+    };
+  });
+}
+
+/**
+ * Reads this browser tab's save for `accountId` and puts it back; resolves
+ * once the page can be shown at the saved step.
+ */
+export async function restoreTaskNew(
+  accountId: string,
+  persistence: DraftPersistence = getDraftPersistence(),
+): Promise<void> {
+  const loaded = await persistence.load(accountId);
+  const parsed = loaded === null ? null : parseSavedDraft(loaded.draft);
+  if (loaded === null || parsed === null) return;
+  const { files } = loaded;
+  store.update(() => firstSteps(parsed.choices));
+  restoreStartup(parsed.startup);
+  restoreGuidelines(parsed.guidelines, {
+    annotator: files.annotator ?? [],
+    reviewer: files.reviewer ?? [],
+  });
+  restoreCreateAttempt(parsed.attempt);
+  setRestoreNotices({
+    dataset: files.dataset === null,
+    annotator: files.annotator === null,
+    reviewer: files.reviewer === null,
+  });
+  if (files.dataset === null || files.dataset.length === 0) return;
+  addDatasetFiles(files.dataset);
+  await restoreSource(parsed.choices);
+}

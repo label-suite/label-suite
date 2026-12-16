@@ -20,6 +20,7 @@ import type { TaskNewDraft } from "./draft-transitions";
 import type { StepOneConditions } from "./step-one-conditions";
 import { useGuidelinesState, type GuidelinesState } from "./guidelines/task-new-guidelines-store";
 import { useStartupState, type StartupState } from "./startup/task-new-startup-store";
+import { useDraftRestore } from "./use-draft-restore";
 import { setTaskNewOptions, useTaskNewDraft } from "./task-new-draft-store";
 import { useTaskCreationOptions, type CreationOptionsStatus } from "./use-task-creation-options";
 
@@ -56,6 +57,7 @@ export interface TaskNewModel {
  */
 export function useTaskNew(accountId: string | null = null): TaskNewModel {
   const read = useTaskCreationOptions();
+  const restoring = useDraftRestore(accountId);
   const draft = useTaskNewDraft();
   const startup = useStartupState();
   const guidelines = useGuidelinesState();
@@ -72,6 +74,8 @@ export function useTaskNew(accountId: string | null = null): TaskNewModel {
 
   return {
     ...read,
+    // A reload being put back shows the skeleton, as the first arrival does (UXC-08).
+    status: restoring && read.status === "ready" ? "loading" : read.status,
     draft,
     conditions: options === null ? null : draftConditions(draft, options),
     startup,

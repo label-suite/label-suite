@@ -126,5 +126,12 @@ export function succeedCreateAttempt(taskId: string): void {
   }));
 }
 
+/** Puts a reload's key and expected account back; a reload is always idle. */
+export function restoreCreateAttempt(
+  saved: Pick<CreateAttempt, "key" | "expectedAccountId">,
+): void {
+  store.set(() => ({ ...INITIAL, ...saved }));
+}
+
 /** Back to the start. */
 export const clearCreateAttempt = store.reset;

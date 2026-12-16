@@ -13,6 +13,7 @@ import {
   subscribeCreateAttempt,
 } from "./create/create-attempt-store";
 import { getDraftPersistence } from "./draft-persistence-browser";
+import { clearRestoreNotices } from "./restore-notice-store";
 import type { TaskNewSnapshot } from "./draft-saved";
 import {
   clearGuidelines,
@@ -54,6 +55,7 @@ export function clearLaterSteps(): void {
   clearStartup();
   clearGuidelines();
   clearCreateAttempt();
+  clearRestoreNotices();
   void getDraftPersistence().clear();
 }
 

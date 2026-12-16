@@ -30,6 +30,8 @@ export interface StepFourCardProps {
   locked: boolean;
   /** Raises the notice for files kept out. */
   notify: (notice: ToastNotice) => void;
+  /** The groups whose attachments a reload could not bring back. */
+  lost?: { annotator: boolean; reviewer: boolean };
 }
 
 const BYTES_PER_MB = 1_048_576;
@@ -42,7 +44,14 @@ const GROUPS: readonly GuidelineGroupKey[] = ["annotator", "reviewer"];
  * checked one by one: the good ones join in order; one error notice that
  * stays until closed names each file kept out, one line each (E5, Q8).
  */
-export function StepFourCard({ titleRef, guidelines, limits, locked, notify }: StepFourCardProps) {
+export function StepFourCard({
+  titleRef,
+  guidelines,
+  limits,
+  locked,
+  notify,
+  lost = { annotator: false, reviewer: false },
+}: StepFourCardProps) {
   const { t } = useTranslation("taskNew");
   const forceId = useId();
   const max = {
@@ -80,6 +89,7 @@ export function StepFourCard({ titleRef, guidelines, limits, locked, notify }: S
             value={guidelines[group]}
             maxLength={limits.guidelineTextMaxLength}
             locked={locked}
+            attachmentsLost={lost[group]}
             onTextChange={(text) => {
               setGuidelineText(group, text);
             }}

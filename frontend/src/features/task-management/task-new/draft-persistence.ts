@@ -185,6 +185,8 @@ class TabDraftPersistence implements DraftPersistence {
   }
 
   async cleanOrphans(currentAccountId: string): Promise<void> {
+    // Without a database there is nothing to clean, and no channel is opened for it.
+    if ((await this.deps.database.open().catch(() => null)) === null) return;
     this.alive.clear();
     this.openChannel()?.postMessage({ type: "ping" });
     await (this.deps.wait ?? wait)(SAVE_DELAY_MS);

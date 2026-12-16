@@ -40,9 +40,13 @@ export interface TaskNewHost {
 }
 
 /** Renders the body on a blank store and waits for step one. */
-export async function renderTaskNewHost(accountId: string | null = null): Promise<TaskNewHost> {
+export async function renderTaskNewHost(
+  accountId: string | null = null,
+  setup: { beforeRender?: () => void; waitForStepOne?: boolean } = {},
+): Promise<TaskNewHost> {
   const standIns = workerStandIns();
   resetTaskNewDraft({ createWorker: standIns.createWorker });
+  setup.beforeRender?.();
   const notices: ToastNotice[] = [];
   const client = createQueryClient();
   const notify = (notice: ToastNotice): void => {
@@ -64,7 +68,9 @@ export async function renderTaskNewHost(accountId: string | null = null): Promis
       <Host />
     </QueryClientProvider>,
   );
-  await screen.findByRole("heading", { level: 2, name: /基本資料|Basic info/ });
+  if (setup.waitForStepOne !== false) {
+    await screen.findByRole("heading", { level: 2, name: /基本資料|Basic info/ });
+  }
   return { user: userEvent.setup({ applyAccept: false }), standIns, notices, client };
 }
 

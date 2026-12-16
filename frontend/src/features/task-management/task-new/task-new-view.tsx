@@ -8,7 +8,9 @@ import { CreateTaskError } from "./create/create-task-error";
 import { useCreateTaskSubmit } from "./create/use-create-task";
 import type { TaskNewStep } from "./draft-transitions";
 import { stepTwoModel } from "./label-config/draft-preview";
+import { DatasetRestoreNotice } from "./dataset-restore-notice";
 import { LeaveConfirmDialog, type LeaveConfirmDialogProps } from "./leave-confirm-dialog";
+import { useRestoreNotices } from "./restore-notice-store";
 import type { StepOneConditions } from "./step-one-conditions";
 import { StepIndicator } from "./step-indicator";
 import { StepOneBlockerBanner } from "./step-one-blocker-banner";
@@ -76,7 +78,9 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
   const titleRef = useStepFocus(draft.step);
   const inputTypeMessage = conditions.fields.inputType;
   const stepTwo = stepTwoModel(draft, options);
-  const gate = useWizardGate(model, options, conditions, stepTwo);
+  const restore = useRestoreNotices();
+  const datasetLost = restore.dataset && draft.files.length === 0;
+  const gate = useWizardGate(model, options, conditions, stepTwo, datasetLost);
   const { submit } = useCreateTaskSubmit(options, notify ?? IGNORE_NOTICE);
   const { attempt } = model;
   const submitting = attempt.phase === "submitting";
@@ -84,8 +88,9 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
   return (
     <>
       <TaskNewHeader />
-      {draft.step === 2 ? null : <StepOneBlockerBanner message={gate.banner} />}
+      {draft.step === 2 && !datasetLost ? null : <StepOneBlockerBanner message={gate.banner} />}
       <StepIndicator current={draft.step} />
+      {datasetLost ? <DatasetRestoreNotice /> : null}
       <WizardStep
         model={model}
         options={options}
@@ -94,6 +99,7 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
         titleRef={titleRef}
         locked={submitting}
         notify={notify ?? IGNORE_NOTICE}
+        restore={restore}
       />
       {draft.step === 4 && attempt.lastError !== null ? (
         <CreateTaskError

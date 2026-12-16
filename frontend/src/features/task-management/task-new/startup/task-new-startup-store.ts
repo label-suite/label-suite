@@ -70,5 +70,10 @@ export function isStartupDirty(): boolean {
   return (prefilled !== null && samplingRaw !== String(prefilled)) || !isolationEnabled;
 }
 
+/** Puts a reload's step three back as it was saved. */
+export function restoreStartup(state: StartupState): void {
+  store.set(() => state);
+}
+
 /** Back to the start. */
 export const clearStartup = store.reset;

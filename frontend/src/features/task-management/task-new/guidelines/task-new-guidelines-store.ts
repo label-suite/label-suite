@@ -112,5 +112,19 @@ export function isGuidelinesDirty(): boolean {
   );
 }
 
+/** Puts a reload's step four back: its texts, switch and the files that read back, in order. */
+export function restoreGuidelines(
+  saved: { annotatorText: string; reviewerText: string; forceDisplay: boolean },
+  files: { annotator: readonly File[]; reviewer: readonly File[] },
+): void {
+  store.set(() => ({
+    annotator: { text: saved.annotatorText, files: [] },
+    reviewer: { text: saved.reviewerText, files: [] },
+    forceDisplay: saved.forceDisplay,
+  }));
+  addGuidelineFiles("annotator", files.annotator);
+  addGuidelineFiles("reviewer", files.reviewer);
+}
+
 /** Back to the start. */
 export const clearGuidelines = store.reset;

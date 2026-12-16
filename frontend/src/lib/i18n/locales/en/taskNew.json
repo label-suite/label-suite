@@ -386,5 +386,9 @@
     "accountMismatch": "You switched accounts in another tab, so the task wasn't created. Reload and try again with the current account.",
     "configInvalid": "Step 2 settings didn't pass the check: {{n}}. {{name}}: {{reason}}. Select Back to fix them.",
     "configInvalidRoot": "Step 2 settings didn't pass the check: {{reason}}. Select Back to fix them."
+  },
+  "restore": {
+    "dataset": "Select the dataset files again after reloading.",
+    "attachments": "Upload this group's attachments again after reloading."
   }
 }

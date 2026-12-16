@@ -1,7 +1,10 @@
 import { useCallback, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import { CircleAlert } from "lucide-react";
+
 import { FieldError } from "@/components/field-error";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -20,6 +23,8 @@ export interface GuidelineRoleSectionProps {
   maxLength: number;
   /** While a creation is being sent: the text is read-only, the upload area off. */
   locked: boolean;
+  /** A reload could not bring this group's attachments back (C3). */
+  attachmentsLost?: boolean;
   /** Called with the text as typed; nothing is cut. */
   onTextChange: (text: string) => void;
   /** Called with the files chosen or dropped, before they are checked. */
@@ -32,13 +37,16 @@ export interface GuidelineRoleSectionProps {
  * One guideline group (ui-design §第四步「標記說明」 第 3 條; the prototype's
  * `.guideline-role-section`): the group title, the six-row guideline field
  * with its over-the-limit sentence right below (Q12, M4), 「上傳檔案」, the
- * upload area and the attachment list. A region named by its title.
+ * upload area and the attachment list. A region named by its title. After
+ * a reload that could not bring its attachments back, a note says to upload
+ * them again until one is added (ui-design AttachmentRestoreNotice, C3).
  */
 export function GuidelineRoleSection({
   group,
   value,
   maxLength,
   locked,
+  attachmentsLost = false,
   onTextChange,
   onFiles,
   onRemove,
@@ -93,6 +101,12 @@ export function GuidelineRoleSection({
           disabled={locked}
           buttonRef={zone}
         />
+        {attachmentsLost && value.files.length === 0 ? (
+          <Alert variant="info" role="note" data-testid="attachment-restore-notice">
+            <CircleAlert aria-hidden="true" />
+            <AlertDescription>{t("restore.attachments")}</AlertDescription>
+          </Alert>
+        ) : null}
         <GuidelineFileList
           files={value.files}
           onRemove={onRemove}
