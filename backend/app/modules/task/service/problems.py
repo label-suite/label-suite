@@ -2,7 +2,7 @@
 
 Task creation and the task settings report the same rule codes, so the item shape and the
 fixed English message of each code live here once. The path is joined with dots from its
-first step; no submitted value, column or file name is ever part of an item.
+first step; no submitted value, column, key or file name is ever part of an item.
 """
 
 from collections.abc import Sequence
@@ -37,10 +37,15 @@ CONFIG_MESSAGE = "The task configuration does not pass the checks"
 
 
 def problem_detail(problem: CreateProblem) -> ErrorDetail:
-    """Return the envelope item of one problem: ``body``, the dotted path and the code."""
+    """Return the envelope item of one problem: ``body``, the dotted path and the code.
+
+    An ``unknown_key`` problem's last step is the key the caller sent, so the item names
+    the object that holds it instead; every other step is a declared name or an index.
+    """
+    path = problem.path[:-1] if problem.code == "unknown_key" else problem.path
     return ErrorDetail(
         location="body",
-        field=".".join(str(step) for step in problem.path),
+        field=".".join(str(step) for step in path),
         code=problem.code,
         message=PROBLEM_MESSAGES.get(problem.code, CONFIG_MESSAGE),
     )

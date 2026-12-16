@@ -132,9 +132,8 @@ async def test_an_undeclared_field_or_broken_json_is_422(
     )
 
     extra_body = assert_error(extra, 422, "VALIDATION_FAILED")
-    assert [(e["field"], e["code"]) for e in extra_body["errors"]] == [
-        ("taskType", "extra_forbidden")
-    ]
+    assert [(e["field"], e["code"]) for e in extra_body["errors"]] == [("", "extra_forbidden")]
+    assert "taskType" not in extra.text
     assert_error(broken, 422, "VALIDATION_FAILED")
     assert_error(long_revision, 422, "VALIDATION_FAILED")
     assert await read_detail(leader, task_id) == before
