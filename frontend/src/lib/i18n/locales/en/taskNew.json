@@ -12,7 +12,8 @@
   "cards": {
     "basicInfo": "Basic info",
     "labelConfig": "Label configuration",
-    "startup": "Startup settings"
+    "startup": "Startup settings",
+    "guidelines": "Annotation guidelines"
   },
   "actions": {
     "cancel": "Cancel",
@@ -332,5 +333,62 @@
         "retiredKey": "retired key"
       }
     }
+  },
+  "startup": {
+    "notice": "Create the task first, then invite annotators and reviewers to join it.",
+    "section": "Sampling settings",
+    "samplingLabel": "Sample count per round",
+    "samplingHelp": "Sample count rules",
+    "samplingRange": "Enter a whole number from 1 to {{max}}. The dataset has {{total}} rows, and a dry run samples only part of them.",
+    "blank": "Enter the sample count per round as a whole number.",
+    "belowOne": "The sample count per round must be at least 1.",
+    "notLess": "The sample count per round must be less than the dataset's {{total}} rows. Enter {{max}} or fewer.",
+    "isolation": "Data isolation",
+    "isolationDescription": "On by default so dry-run and official-run data don't get mixed."
+  },
+  "guidelines": {
+    "notice": "This step is optional. You can create the task without uploading guidelines.",
+    "annotator": {
+      "title": "For annotators",
+      "text": "Annotation guideline content",
+      "placeholder": "Enter instructions, criteria, and cautions for annotators"
+    },
+    "reviewer": {
+      "title": "For reviewers",
+      "text": "Review guideline content",
+      "placeholder": "Enter criteria for approve, modify, and cannot adjudicate decisions, including reason requirements and cautions."
+    },
+    "upload": "Upload files",
+    "uploadName": "{{group}}: Upload files",
+    "hint": "PDF · PNG / JPG / JPEG / WEBP · Markdown",
+    "kind": {
+      "pdf": "PDF",
+      "image": "Image",
+      "markdown": "Markdown"
+    },
+    "remove": "Remove \"{{name}}\"",
+    "rejected": {
+      "format": "\"{{name}}\" wasn't added because its format isn't supported. Attachments must be PDF, images (PNG, JPG, JPEG, WebP), or Markdown.",
+      "size": "\"{{name}}\" wasn't added because it's larger than {{max}} MB. Each attachment can be up to {{max}} MB.",
+      "count": "\"{{name}}\" wasn't added because this group already has {{max}} attachments."
+    },
+    "tooLong": "Guidelines can be up to {{max}} characters. This one has {{count}}. Shorten it before creating the task.",
+    "forceDisplay": "Force display before annotation",
+    "forceDisplayDescription": "Annotators must read the guideline before starting work"
+  },
+  "create": {
+    "submit": "Create task",
+    "submitting": "Creating…",
+    "succeeded": "Task created — opening task detail…",
+    "failed": "The task wasn't created. Everything you entered is still here. Select Create task to try again.",
+    "conflict": "This creation was already submitted with different content, so no new task was created. The earlier submission may have created a task. Check the task list first.",
+    "permissionDenied": "You don't have permission to create tasks.",
+    "accountMismatch": "You switched accounts in another tab, so the task wasn't created. Reload and try again with the current account.",
+    "configInvalid": "Step 2 settings didn't pass the check: {{n}}. {{name}}: {{reason}}. Select Back to fix them.",
+    "configInvalidRoot": "Step 2 settings didn't pass the check: {{reason}}. Select Back to fix them."
+  },
+  "restore": {
+    "dataset": "Select the dataset files again after reloading.",
+    "attachments": "Upload this group's attachments again after reloading."
   }
 }

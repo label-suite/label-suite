@@ -19,6 +19,22 @@ import { decodeDatasetText } from "./dataset/record-source";
 import type { FieldRole } from "./field-role";
 import { stepTwoModel } from "./label-config/draft-preview";
 import { OPTIONS_EN, OPTIONS_ZH } from "./task-new-fixtures.test-helper";
+import { beginCreateAttempt, getCreateAttempt } from "./create/create-attempt-store";
+import { getTaskNewSnapshot } from "./draft-later-steps";
+import { TAB_ID_KEY, createDraftPersistence } from "./draft-persistence";
+import { setDraftPersistence } from "./draft-persistence-browser";
+import { channelHub, memoryDatabase, tabDeps } from "./draft-persistence.test-helper";
+import {
+  addGuidelineFiles,
+  getGuidelinesState,
+  setForceDisplay,
+  setGuidelineText,
+} from "./guidelines/task-new-guidelines-store";
+import {
+  getStartupState,
+  setIsolationEnabled,
+  setSamplingRaw,
+} from "./startup/task-new-startup-store";
 import {
   addDatasetFiles,
   clearTaskNewDraft,
@@ -46,6 +62,7 @@ import {
   setStep,
   setTaskName,
   setTaskNewOptions,
+  subscribeTaskNewDraft,
 } from "./task-new-draft-store";
 
 /** A stand-in declaration; the first step reads only the key and name. */
@@ -78,6 +95,7 @@ const OPTIONS: TaskCreationOptionsData = {
       key: "cat_a",
       name: "甲類",
       selection: "single",
+      dryRunSampleRatio: 0.12,
       outputTypes: [
         { key: "out_a1", name: "甲一", settings: SETTINGS },
         { key: "out_a2", name: "甲二", settings: SETTINGS },
@@ -87,6 +105,7 @@ const OPTIONS: TaskCreationOptionsData = {
       key: "cat_b",
       name: "乙類",
       selection: "multiple",
+      dryRunSampleRatio: 0.18,
       outputTypes: [{ key: "out_b1", name: "乙一", settings: SETTINGS }],
     },
   ],
@@ -105,6 +124,9 @@ const OPTIONS: TaskCreationOptionsData = {
     configFileMaxBytes: 1_048_576,
     itemNameMaxLength: 100,
     prefillDistinctValuesMax: 500,
+    guidelineTextMaxLength: 10_000,
+    guidelineAttachmentsMaxCount: 10,
+    guidelineAttachmentMaxBytes: 20_971_520,
   },
 };
 
@@ -260,6 +282,103 @@ describe("isTaskNewDirty (改過東西才回報未儲存)", () => {
 
     expect(getTaskNewDraft().files[0]?.status).toBe("queued");
     expect(isTaskNewDirty()).toBe(true);
+  });
+});
+
+describe("steps three and four (第三步與預填值不同、第四步有內容時回報未儲存)", () => {
+  const rows = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ id: index, text: `t${String(index)}` }));
+
+  it("[03-02-S177] (store half) entering step three prefills from the total and the highest ratio", () => {
+    upload(jsonFile("hundred.json", rows(100)));
+    setCategoryKeys(["cat_a", "cat_b"]);
+
+    setStep(3);
+
+    expect(getStartupState().samplingRaw).toBe("18");
+  });
+
+  it("沒手改過時依新的資料重算 (store half): a new dataset and category set it again", () => {
+    upload(jsonFile("hundred.json", rows(100)));
+    setCategoryKeys(["cat_a"]);
+    setStep(3);
+    expect(getStartupState().samplingRaw).toBe("12");
+
+    setStep(1);
+    removeDatasetFile(fileId("hundred.json"));
+    upload(jsonFile("more.json", rows(200)));
+    setCategoryKeys(["cat_a", "cat_b"]);
+    setStep(3);
+
+    expect(getStartupState().samplingRaw).toBe("36");
+  });
+
+  it("手改過的筆數不被覆蓋 (store half): an edited count stays when the dataset changes", () => {
+    upload(jsonFile("hundred.json", rows(100)));
+    setCategoryKeys(["cat_a"]);
+    setStep(3);
+    setSamplingRaw("30");
+
+    setStep(1);
+    removeDatasetFile(fileId("hundred.json"));
+    upload(jsonFile("twenty.json", rows(20)));
+    setStep(3);
+
+    expect(getStartupState().samplingRaw).toBe("30");
+  });
+
+  it("is dirty when step three differs from its prefill, back on a blank first step", () => {
+    setStep(3);
+    setStep(1);
+    expect(isTaskNewDirty()).toBe(false);
+
+    setSamplingRaw("5");
+    expect(isTaskNewDirty()).toBe(true);
+    setSamplingRaw("0");
+    expect(isTaskNewDirty()).toBe(false);
+
+    setIsolationEnabled(false);
+    expect(isTaskNewDirty()).toBe(true);
+  });
+
+  it("is dirty with step four's text, an attachment or force display", () => {
+    setGuidelineText("reviewer", "判定原則");
+    expect(isTaskNewDirty()).toBe(true);
+    clearTaskNewDraft();
+
+    addGuidelineFiles("annotator", [new File(["x"], "guide.pdf")]);
+    expect(isTaskNewDirty()).toBe(true);
+    clearTaskNewDraft();
+
+    setForceDisplay(true);
+    expect(isTaskNewDirty()).toBe(true);
+  });
+
+  it("tells subscribers of a change in steps three and four", () => {
+    const heard = vi.fn();
+    const stop = subscribeTaskNewDraft(heard);
+
+    setSamplingRaw("7");
+    setGuidelineText("annotator", "先讀完整句");
+    stop();
+    setForceDisplay(true);
+
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it("clearing empties steps three and four and the create attempt", () => {
+    setStep(3);
+    setSamplingRaw("7");
+    setIsolationEnabled(false);
+    setGuidelineText("annotator", "先讀完整句");
+    beginCreateAttempt(() => "key-1");
+
+    clearTaskNewDraft();
+
+    expect(getStartupState()).toMatchObject({ samplingRaw: "", isolationEnabled: true });
+    expect(getGuidelinesState().annotator.text).toBe("");
+    expect(getCreateAttempt()).toMatchObject({ key: null, phase: "idle" });
+    expect(isTaskNewDirty()).toBe(false);
   });
 });
 
@@ -645,9 +764,17 @@ describe("memory (the page holds no records)", () => {
 });
 
 describe("browser storage", () => {
-  it("never touches sessionStorage, localStorage or IndexedDB", () => {
+  afterEach(() => {
+    setDraftPersistence(null);
+  });
+
+  it("never touches browser storage itself: saving goes only through draft-persistence", async () => {
+    const saving = createDraftPersistence(tabDeps(memoryDatabase(), channelHub(), "tab-a"));
+    const clear = vi.spyOn(saving, "clear");
+    setDraftPersistence(saving);
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     const getItem = vi.spyOn(Storage.prototype, "getItem");
+    const removeItem = vi.spyOn(Storage.prototype, "removeItem");
     const open = vi.fn();
     vi.stubGlobal("indexedDB", { open });
 
@@ -658,10 +785,29 @@ describe("browser storage", () => {
     upload(sampleFile("array"));
     setFieldRole("label", "output");
     clearTaskNewDraft();
+    await saving.flush();
 
+    expect(clear).toHaveBeenCalledTimes(1);
     expect(setItem).not.toHaveBeenCalled();
     expect(getItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it("clearing deletes this tab's save and its tab id", async () => {
+    const deps = tabDeps(memoryDatabase(), channelHub(), "tab-a");
+    const saving = createDraftPersistence(deps);
+    setDraftPersistence(saving);
+    setTaskName("情感分類");
+    saving.scheduleSave(getTaskNewSnapshot(), "account-a");
+    await saving.flush();
+    expect(await saving.load("account-a")).not.toBeNull();
+
+    clearTaskNewDraft();
+    await saving.flush();
+
+    expect(await saving.load("account-a")).toBeNull();
+    expect(deps.tabIds.getItem(TAB_ID_KEY)).toBeNull();
   });
 });
 

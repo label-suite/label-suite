@@ -144,6 +144,26 @@ async def test_an_allowed_origin_may_send_the_csrf_header(client: httpx.AsyncCli
     assert response.headers["Access-Control-Allow-Origin"] == ALLOWED_ORIGIN
 
 
+async def test_an_allowed_origin_may_send_the_task_create_headers(
+    client: httpx.AsyncClient,
+) -> None:
+    """``createTask`` sends ``Idempotency-Key`` and ``X-Expected-Account-Id`` (api-contract)."""
+    headers = {
+        "Origin": ALLOWED_ORIGIN,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "idempotency-key,x-expected-account-id",
+    }
+
+    response = await client.options("/api/v1/tasks", headers=headers)
+
+    allowed = {
+        h.strip().lower() for h in response.headers["Access-Control-Allow-Headers"].split(",")
+    }
+    assert response.status_code == 200
+    assert {"idempotency-key", "x-expected-account-id"} <= allowed
+    assert "*" not in allowed
+
+
 async def test_an_unlisted_origin_gets_no_allow_origin(client: httpx.AsyncClient) -> None:
     response = await client.options("/api/v1/sessions", headers=_preflight("http://evil.example"))
 

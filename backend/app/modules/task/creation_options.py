@@ -1,7 +1,8 @@
 """The New Task creation options (task-new-basics design 決策 1; Hard Rule 5).
 
 ``creation_options.json`` lists the categories (each with its names, how its output types
-are chosen and the catalog keys of those output types, in order), the input types (each
+are chosen, its dry-run sample ratio and the catalog keys of those output types, in
+order), the input types (each
 with its names and how many input fields it takes) and the cues for guessing input fields.
 Output types are referred to by their key in the output-type catalog and are named from
 there. Every catalog key must sit in exactly one category, so a retired output type cannot
@@ -15,6 +16,7 @@ import re
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Literal
 
@@ -23,9 +25,13 @@ from app.modules.task.output_types import OUTPUT_TYPE_CATALOG, OutputTypeCatalog
 
 __all__ = [
     "CONFIG_FILE_MAX_BYTES",
+    "CREATE_REPLAY_WINDOW",
     "CREATION_OPTIONS_FILE",
     "DATASET_FILE_MAX_BYTES",
     "DATASET_MIN_RECORDS",
+    "GUIDELINE_ATTACHMENTS_MAX_COUNT",
+    "GUIDELINE_ATTACHMENT_MAX_BYTES",
+    "GUIDELINE_TEXT_MAX_LENGTH",
     "ITEM_NAME_MAX_LENGTH",
     "PREFILL_DISTINCT_VALUES_MAX",
     "TASK_CREATION_OPTIONS",
@@ -59,6 +65,18 @@ ITEM_NAME_MAX_LENGTH = 100
 PREFILL_DISTINCT_VALUES_MAX = 500
 """The most distinct values a single-label column may seed; one more is a data error."""
 
+GUIDELINE_TEXT_MAX_LENGTH = 10_000
+"""The most code points of each guideline text (annotator and reviewer alike)."""
+
+GUIDELINE_ATTACHMENTS_MAX_COUNT = 10
+"""The most attachments each guideline group may have."""
+
+GUIDELINE_ATTACHMENT_MAX_BYTES = 20_971_520
+"""The largest guideline attachment, in bytes (20 MB)."""
+
+CREATE_REPLAY_WINDOW = timedelta(hours=24)
+"""How long a create request's ``Idempotency-Key`` replays the task it created."""
+
 Selection = Literal["single", "multiple"]
 """How the output types of one category are chosen: one of them, or any number."""
 
@@ -72,19 +90,22 @@ class TaskCreationOptionsError(Exception):
 
 @dataclass(frozen=True)
 class CategoryEntry:
-    """One category: its key, names, selection and output-type keys in order.
+    """One category: its key, names, selection, dry-run ratio and output-type keys in order.
 
     Attributes:
         key: The stable key, lower-case letters and underscores only.
         names: The name in each supported language.
         selection: How its output types are chosen.
         output_types: The catalog keys of its output types, in order.
+        dry_run_sample_ratio: The share of the dataset step three pre-fills as the
+            per-round sample when this category is chosen; above 0 and below 1.
     """
 
     key: str
     names: Mapping[str, str]
     selection: Selection
     output_types: tuple[str, ...]
+    dry_run_sample_ratio: float
 
     def name(self, locale: str) -> str:
         """Return the name in ``locale``; ``KeyError`` for an unsupported one."""
@@ -142,6 +163,11 @@ def _is_positive(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
+def _is_ratio(value: object) -> bool:
+    """Whether ``value`` is a JSON number above 0 and below 1; a boolean is not a number."""
+    return isinstance(value, int | float) and not isinstance(value, bool) and 0 < value < 1
+
+
 def _items(data: Mapping[str, Any], field: str, problems: list[str]) -> list[Any]:
     """Return the non-empty list ``data[field]``; record a problem and return [] otherwise."""
     items = data.get(field)
@@ -172,6 +198,19 @@ def _repeats(where: str, keys: list[Any], problems: list[str]) -> None:
     problems.extend(f"{where} key {key!r} repeats" for key, n in counts.items() if n > 1)
 
 
+def _check_category_values(where: str, entry: Mapping[str, Any], problems: list[str]) -> None:
+    """Check a category's ``selection`` and ``dryRunSampleRatio``, naming the category."""
+    selection = entry.get("selection")
+    if selection not in _SELECTIONS:
+        problems.append(f"{where} selection {selection!r} is not single or multiple")
+    ratio = entry.get("dryRunSampleRatio")
+    if not _is_ratio(ratio):
+        problems.append(
+            f"{where} {entry.get('key')!r} dryRunSampleRatio {ratio!r} "
+            "is not a number above 0 and below 1"
+        )
+
+
 def _check_categories(
     raw: list[Any], catalog: OutputTypeCatalog, problems: list[str]
 ) -> list[Mapping[str, Any]]:
@@ -183,9 +222,7 @@ def _check_categories(
         if entry is None:
             continue
         entries.append(entry)
-        selection = entry.get("selection")
-        if selection not in _SELECTIONS:
-            problems.append(f"{where} selection {selection!r} is not single or multiple")
+        _check_category_values(where, entry, problems)
         output_types = entry.get("outputTypes")
         if not isinstance(output_types, list) or not output_types:
             problems.append(f"{where} outputTypes is not a non-empty list")
@@ -312,7 +349,8 @@ class TaskCreationOptions:
                 supported language has no name; a selection is not ``single`` or
                 ``multiple``; a category refers to a key outside the catalog; a catalog key
                 is in no category or in more than one; a count is not a positive integer;
-                a cue is empty, not lower-case or repeated; or an input type's
+                a category's ``dryRunSampleRatio`` is missing or not a number above 0
+                and below 1; a cue is empty, not lower-case or repeated; or an input type's
                 ``itemNames`` is missing while it takes more than one input field, is not
                 one name per input field, or misses a supported language. The message
                 names every problem found.
@@ -332,6 +370,7 @@ class TaskCreationOptions:
                     names=_names(entry),
                     selection=_selection(entry["selection"]),
                     output_types=tuple(str(key) for key in entry["outputTypes"]),
+                    dry_run_sample_ratio=float(entry["dryRunSampleRatio"]),
                 )
                 for entry in categories
             ),

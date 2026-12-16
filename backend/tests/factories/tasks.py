@@ -19,6 +19,7 @@ from app.modules.task.models import (
     MembershipStatus,
     Task,
     TaskConfigVersion,
+    TaskGuidelineVersion,
     TaskMembership,
 )
 from app.modules.task.statuses import TaskStatus
@@ -26,6 +27,18 @@ from app.modules.task.statuses import TaskStatus
 DEFAULT_CONFIG: dict[str, Any] = {"input_type": "single", "outputs": ["single_label"]}
 """A small made-up configuration; its keys follow data-table-dictionary ``config_payload``,
 and every entry of ``outputs`` is a key of the output-type catalog."""
+
+EMPTY_GUIDELINE: dict[str, Any] = {
+    "annotator_guideline_text": "",
+    "annotator_guideline_assets": [],
+    "reviewer_guideline_text": "",
+    "reviewer_guideline_assets": [],
+}
+"""The content of guideline version 1 when step four of task creation is left empty."""
+
+
+def _digest(value: dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 async def add_task(
@@ -38,13 +51,17 @@ async def add_task(
     config: dict[str, Any] | None = None,
     outputs: Sequence[str] | None = None,
     updated_at: datetime | None = None,
+    sampling_value: int = 1,
+    isolation_enabled: bool = True,
+    force_guideline: bool = False,
 ) -> Task:
-    """Insert and commit a task together with its first configuration version.
+    """Insert and commit a task with its first configuration and guideline versions.
 
-    Both ids are allocated up front and both rows are written in one transaction, so the
-    deferred composite foreign key from the task to its current version holds on commit. No
-    relationship ties the two models, so the unit of work does not order their inserts; the
-    task is flushed first because the version's ``task_id`` is checked at once.
+    All three ids are allocated up front and the rows are written in one transaction, so
+    the deferred composite foreign keys from the task to its current versions hold on
+    commit. No relationship ties the models, so the unit of work does not order their
+    inserts; the task is flushed first because each version's ``task_id`` is checked at
+    once. Guideline version 1 is empty, as when step four of task creation is left empty.
 
     Args:
         db: The session to write with; it is committed.
@@ -56,6 +73,9 @@ async def add_task(
         outputs: When given, replaces ``outputs`` of the configuration: output-type keys
             in the task's order.
         updated_at: When given, the task's ``updated_at``; now when omitted.
+        sampling_value: Records sampled per round.
+        isolation_enabled: Whether data isolation is on.
+        force_guideline: Whether the guideline is shown before annotating starts.
 
     Returns:
         The committed task.
@@ -65,10 +85,15 @@ async def add_task(
         payload["outputs"] = list(outputs)
     task_id = uuid.uuid4()
     version_id = uuid.uuid4()
+    guideline_id = uuid.uuid4()
     task = Task(
         id=task_id,
         created_by_user_id=created_by,
         current_config_version_id=version_id,
+        current_guideline_version_id=guideline_id,
+        sampling_value=sampling_value,
+        isolation_enabled=isolation_enabled,
+        force_guideline=force_guideline,
         name=name,
         status=status,
         archived_at=None if archived_by is None else datetime.now(UTC),
@@ -80,13 +105,21 @@ async def add_task(
         task_id=task_id,
         version_no=1,
         config_payload=payload,
-        content_digest=hashlib.sha256(
-            json.dumps(payload, sort_keys=True).encode("utf-8")
-        ).hexdigest(),
+        content_digest=_digest(payload),
+    )
+    guideline = TaskGuidelineVersion(
+        id=guideline_id,
+        task_id=task_id,
+        version_no=1,
+        annotator_guideline_text="",
+        annotator_guideline_assets=[],
+        reviewer_guideline_text="",
+        reviewer_guideline_assets=[],
+        content_digest=_digest(EMPTY_GUIDELINE),
     )
     db.add(task)
     await db.flush()
-    db.add(version)
+    db.add_all([version, guideline])
     await db.commit()
     return task
 

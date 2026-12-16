@@ -42,7 +42,14 @@ from app.modules.admin.service import (
     RoleMatrixInvalidError,
     RoleMatrixStoredInvalidError,
 )
-from app.modules.task.errors import TaskDeleteForbiddenError, TaskNotDraftError
+from app.modules.task.errors import (
+    TaskCreateAccountMismatchError,
+    TaskCreateConflictError,
+    TaskCreateInvalidError,
+    TaskCreateRequestTooLargeError,
+    TaskDeleteForbiddenError,
+    TaskNotDraftError,
+)
 
 # --- resolve_locale -------------------------------------------------------------------
 
@@ -277,6 +284,25 @@ EXPECTED_MESSAGES = {
         "已儲存的權限設定有問題，整份無法顯示",
         "The saved permission settings are invalid and cannot be shown",
     ),
+    "task.create_account_mismatch": (
+        "你已在其他分頁切換帳號，這個任務沒有建立。請重新整理後用目前的帳號再試一次。",
+        "You switched accounts in another tab, so the task wasn't created. Reload and try "
+        "again with the current account.",
+    ),
+    "task.create_conflict": (
+        "這次建立已經用不同的內容送出過，所以沒有建立新任務。上一次可能已經建立了任務，"
+        "請先到任務列表確認。",
+        "This creation was already submitted with different content, so no new task was "
+        "created. The earlier submission may have created a task. Check the task list first.",
+    ),
+    "task.create_invalid": (
+        "建立任務的內容沒有通過檢查。",
+        "The task content didn't pass the checks.",
+    ),
+    "task.create_request_too_large": (
+        "建立任務的請求太大。",
+        "The task creation request is too large.",
+    ),
     "task.delete_forbidden": ("無權限刪除任務", "No permission to delete this task"),
     "task.not_draft": ("此任務狀態不允許刪除", "This task can't be deleted in its current status"),
 }
@@ -326,6 +352,10 @@ def test_every_app_error_message_key_exists_in_the_catalog() -> None:
         RoleMatrixStoredInvalidError(),
         TaskDeleteForbiddenError(),
         TaskNotDraftError(),
+        TaskCreateInvalidError(),
+        TaskCreateConflictError(),
+        TaskCreateRequestTooLargeError(),
+        TaskCreateAccountMismatchError(),
     ):
         assert error.message_key in catalog.keys()
 

@@ -92,6 +92,7 @@ def stand_in(app: FastAPI) -> Iterator[None]:
                     "key": "classification",
                     "name": {"zh-TW": "分類", "en": "Classification"},
                     "selection": "single",
+                    "dryRunSampleRatio": 0.2,
                     "outputTypes": ["single_label"],
                 }
             ],
@@ -129,6 +130,7 @@ async def test_the_options_follow_the_configuration_without_code_changes(
             "key": "classification",
             "name": "Classification",
             "selection": "single",
+            "dryRunSampleRatio": 0.2,
             "outputTypes": None,
         }
     ]
@@ -146,6 +148,21 @@ async def test_the_options_follow_the_configuration_without_code_changes(
         {"key": "single_item", "name": "One", "inputFieldCount": 1, "itemNameFallbacks": None}
     ]
     assert data["autoInputGuess"] == {"cues": ["text"], "limitWithoutInputType": 1}
+
+
+@pytest.mark.usefixtures("stand_in")
+async def test_the_dry_run_sample_ratio_follows_the_configuration(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 試標比例隨設定改變而不改程式 (backend half)."""
+    member = await sign_in(client, account_db, "a@example.com")
+
+    for locale in ("zh-TW", "en"):
+        response = await member.request("GET", OPTIONS, headers={"Accept-Language": locale})
+
+        assert response.status_code == 200, response.text
+        categories = response.json()["data"]["categories"]
+        assert [(c["key"], c["dryRunSampleRatio"]) for c in categories] == [("classification", 0.2)]
 
 
 SENTIMENT_TEMPLATE = {
@@ -172,6 +189,7 @@ def sentiment_score(app: FastAPI) -> Iterator[None]:
                     "key": "regression",
                     "name": {"zh-TW": "回歸", "en": "Regression"},
                     "selection": "single",
+                    "dryRunSampleRatio": 0.15,
                     "outputTypes": list(keys),
                 }
             ],

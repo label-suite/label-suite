@@ -2,15 +2,25 @@
  * The New Task page's model (ui-design §元件樹 非畫面的程式 `useTaskNew`):
  * the creation options read, the draft store and the step-one conditions in
  * one place. The options are handed to the store, whose guesses and limits
- * come from them (Hard Rule 5).
+ * come from them (Hard Rule 5). Step three's content and condition join them;
+ * the signed-in account the page passes is remembered once as the account
+ * the creation expects (design D4; clarification Q6).
  */
 import { useEffect } from "react";
 
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
-import { draftConditions } from "./draft-conditions";
+import {
+  rememberExpectedAccount,
+  useCreateAttempt,
+  type CreateAttempt,
+} from "./create/create-attempt-store";
+import { draftConditions, draftStepThree, type StepThreeCondition } from "./draft-conditions";
 import type { TaskNewDraft } from "./draft-transitions";
 import type { StepOneConditions } from "./step-one-conditions";
+import { useGuidelinesState, type GuidelinesState } from "./guidelines/task-new-guidelines-store";
+import { useStartupState, type StartupState } from "./startup/task-new-startup-store";
+import { useDraftRestore } from "./use-draft-restore";
 import { setTaskNewOptions, useTaskNewDraft } from "./task-new-draft-store";
 import { useTaskCreationOptions, type CreationOptionsStatus } from "./use-task-creation-options";
 
@@ -30,21 +40,47 @@ export interface TaskNewModel {
   draft: TaskNewDraft;
   /** The step-one conditions; null without options. */
   conditions: StepOneConditions | null;
+  /** Step three's content. */
+  startup: StartupState;
+  /** Step three's condition. */
+  stepThree: StepThreeCondition;
+  /** Step four's content. */
+  guidelines: GuidelinesState;
+  /** The create attempt. */
+  attempt: CreateAttempt;
 }
 
-/** Reads the options and the draft and evaluates step one. */
-export function useTaskNew(): TaskNewModel {
+/**
+ * Reads the options and the draft and evaluates steps one and three.
+ * `accountId` is the signed-in account; the first one seen is the one the
+ * creation expects.
+ */
+export function useTaskNew(accountId: string | null = null): TaskNewModel {
   const read = useTaskCreationOptions();
+  const restoring = useDraftRestore(accountId);
   const draft = useTaskNewDraft();
+  const startup = useStartupState();
+  const guidelines = useGuidelinesState();
+  const attempt = useCreateAttempt();
   const { options } = read;
 
   useEffect(() => {
     if (options !== null) setTaskNewOptions(options);
   }, [options]);
 
+  useEffect(() => {
+    if (accountId !== null) rememberExpectedAccount(accountId);
+  }, [accountId]);
+
   return {
     ...read,
+    // A reload being put back shows the skeleton, as the first arrival does (UXC-08).
+    status: restoring && read.status === "ready" ? "loading" : read.status,
     draft,
     conditions: options === null ? null : draftConditions(draft, options),
+    startup,
+    stepThree: draftStepThree(draft, startup.samplingRaw),
+    guidelines,
+    attempt,
   };
 }

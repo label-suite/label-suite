@@ -89,6 +89,8 @@ export interface NewTask {
   members?: readonly NewMember[];
   /** How many such tasks; with more than one each name ends with its two-digit number. */
   count?: number;
+  /** The reviewers' guideline text of version 1, which annotators must never receive; empty by default. */
+  reviewerGuideline?: string;
 }
 
 /** A task a journey created. */
@@ -107,6 +109,8 @@ export function createTasks(task: NewTask): TestTask[] {
   if (task.updatedAt !== undefined) args.push("--updated-at", task.updatedAt);
   if (task.archived === true) args.push("--archived");
   if (task.count !== undefined) args.push("--count", String(task.count));
+  if (task.reviewerGuideline !== undefined)
+    args.push("--reviewer-guideline", task.reviewerGuideline);
   for (const member of task.members ?? []) {
     const removed = member.removed === true ? ":removed" : "";
     args.push("--member", `${member.account.email}:${member.role}${removed}`);

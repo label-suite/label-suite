@@ -10,7 +10,22 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
-import { getTaskNewDraft } from "@/features/task-management/task-new/task-new-draft-store";
+import {
+  createTaskHandler,
+  createdResponse,
+} from "@/features/task-management/task-new/create/create-task.test-helper";
+import { finishAll } from "@/features/task-management/task-new/dataset/worker-stand-in.test-helper";
+import { setGuidelineText } from "@/features/task-management/task-new/guidelines/task-new-guidelines-store";
+import {
+  addDatasetFiles,
+  getTaskNewDraft,
+  setCategoryKeys,
+  setInputTypeKey,
+  setOutputTypeKeys,
+  setStep,
+  setTaskName,
+} from "@/features/task-management/task-new/task-new-draft-store";
+import { recordsFile } from "@/features/task-management/task-new/task-new-host.test-helper";
 import {
   datasetSample,
   toFile,
@@ -404,5 +419,75 @@ describe("memory only", () => {
     expect(stored).not.toContain("ctx1");
     expect(stored).toContain(NEW_PATH);
     expect(newTab()?.url).toBe(NEW_PATH);
+  });
+});
+
+/** Fills step one through the store and stands on `step`. */
+async function reachLater(step: 3 | 4): Promise<void> {
+  await stepOne();
+  await act(async () => {
+    setTaskName("情感分類");
+    addDatasetFiles([recordsFile(100)]);
+    await finishAll(standIns);
+    setCategoryKeys(["classification"]);
+    setOutputTypeKeys(["single_label"]);
+    setInputTypeKey("single_item");
+    setStep(2);
+    await finishAll(standIns);
+    setStep(3);
+    if (step === 4) setStep(4);
+  });
+}
+
+describe("leaving from steps three and four", () => {
+  it("在第四步取消並離開不建立任務", async () => {
+    const { handler, seen } = createTaskHandler(() => createdResponse("T-1"));
+    server.use(handler);
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachLater(4);
+    act(() => {
+      setGuidelineText("annotator", "先讀完整句");
+    });
+
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    await user.click(await screen.findByRole("button", { name: "離開" }));
+
+    await waitFor(() => {
+      expect(currentPath()).toBe(LIST_PATH);
+    });
+    expect(seen).toEqual([]);
+    expect(newTab()).toBeUndefined();
+    expect(getTaskNewDraft().taskName).toBe("");
+  });
+
+  it.each([3, 4] as const)(
+    "[03-02-S64] 選繼續編輯留在原處 on step %i: the step and its content stay",
+    async (step) => {
+      const user = userEvent.setup();
+      openAt(NEW_PATH);
+      await reachLater(step);
+      const title = step === 3 ? "啟動設定" : "標記說明";
+
+      await user.click(screen.getByRole("button", { name: "取消" }));
+      await user.click(await screen.findByRole("button", { name: "繼續編輯" }));
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByRole("heading", { level: 2, name: title })).toBeInTheDocument();
+      expect(getTaskNewDraft().taskName).toBe("情感分類");
+    },
+  );
+
+  it("關閉頁籤也會先確認 from step three", async () => {
+    const user = userEvent.setup();
+    openAt(NEW_PATH);
+    await reachLater(3);
+    await toDashboard(user);
+
+    await user.click(screen.getByRole("button", { name: "關閉 新增任務" }));
+
+    expect(await screen.findByRole("dialog", { name: LEAVE_TITLE })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "繼續編輯" }));
+    expect(screen.getByRole("heading", { level: 2, name: "啟動設定" })).toBeInTheDocument();
   });
 });

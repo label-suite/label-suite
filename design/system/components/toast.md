@@ -13,6 +13,8 @@
 | `.toast-msg` 訊息 | 必填 | `components-showcase.html:1526`–`:1528` |
 | `.toast-close` 關閉鈕（`aria-label="關閉通知"`、Lucide `x` 圖示（`assets/icons/x.svg`）） | 必填，**四種 variant 都會建** | `components-showcase.html:1529`–`:1546` |
 
+前端 `Toast` 另有選用的說明列（`data-slot="toast-description"`），在訊息下方；說明文字裡的換行照樣分行（`whitespace-pre-line`），一則通知可逐行列出多個項目。
+
 `#toast` 的內容每次以 `replaceChildren()` 整個換掉（`:1549`），這就是「單一實例」的實作方式——不是佇列，是覆蓋。
 
 ## 變體

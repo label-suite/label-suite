@@ -94,8 +94,8 @@ export interface DatasetPreview {
   jobId: number | null;
 }
 
-/** The steps the page has so far; the third is a skeleton (design D5). */
-export type TaskNewStep = 1 | 2 | 3;
+/** The four steps (spec 03-02 §四個步驟). */
+export type TaskNewStep = 1 | 2 | 3 | 4;
 
 /** Everything the page keeps across mounts (ui-design §狀態管理). */
 export interface TaskNewDraft {

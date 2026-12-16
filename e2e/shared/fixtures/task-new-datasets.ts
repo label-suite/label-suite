@@ -163,6 +163,29 @@ export function datasetUpload(name: CaseName, fileName = `${name}.json`): Upload
   return { name: fileName, mimeType: "application/json", buffer: Buffer.from(BYTES[name]) };
 }
 
+/**
+ * `count` made-up records, each `{ id, text }` plus the `extra` columns, as an
+ * upload (task-new-create tasks 8.1): the record count drives step three's
+ * prefill. The values are synthetic; a canary placed in `extra` lets a
+ * journey check it never leaves the browser.
+ */
+export function recordsUpload(
+  count: number,
+  extra: Readonly<Record<string, string>> = {},
+  fileName = `records-${String(count)}.json`,
+): UploadPayload {
+  const records = Array.from({ length: count }, (_, index) => ({
+    id: index + 1,
+    text: `第 ${String(index + 1)} 句範例文字`,
+    ...extra,
+  }));
+  return {
+    name: fileName,
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(records)),
+  };
+}
+
 /** One triple end `{ start, end, text }` of `text`, found where `part` first appears. */
 function end(text: string, part: string) {
   const start = text.indexOf(part);

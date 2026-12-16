@@ -1,0 +1,37 @@
+"""Data access of the task module (backend-agent-rules B1, B4, B5).
+
+A package rather than one file so each file stays within the 400-line limit (B11);
+import-linter still treats ``app.modules.task.repository`` as one layer. Callers import
+from here, not from the submodules. Nothing here commits: the service that owns the
+transaction does.
+"""
+
+from app.modules.task.repository.creation import TaskCreationRepository
+from app.modules.task.repository.listing import (
+    LIKE_ESCAPE,
+    ArchiveTarget,
+    TaskFilters,
+    TaskKeyword,
+    TaskPage,
+    TaskRepository,
+    TaskRow,
+    TaskScope,
+)
+from app.modules.task.repository.memberships import (
+    TaskMembershipRepository,
+    active_membership,
+)
+
+__all__ = [
+    "LIKE_ESCAPE",
+    "ArchiveTarget",
+    "TaskFilters",
+    "TaskCreationRepository",
+    "TaskKeyword",
+    "TaskMembershipRepository",
+    "TaskPage",
+    "TaskRepository",
+    "TaskRow",
+    "TaskScope",
+    "active_membership",
+]

@@ -4,18 +4,24 @@
  * 「任務名稱」「建立選項讀取失敗時顯示可重試的面板」). The whole page is
  * exercised in task-new-view.test.tsx.
  */
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { server } from "@/test/msw-server";
 
 import { BasicInfoCard } from "./basic-info-card";
 import { StepIndicator } from "./step-indicator";
-import { StepThreeSkeleton } from "./step-three-skeleton";
+import { StepThreeCard } from "./startup/step-three-card";
 import { TaskNameField } from "./task-name-field";
 import { TaskNewHeader } from "./task-new-header";
 import { TaskNewLoadError } from "./task-new-load-error";
 import { TaskNewSkeleton } from "./task-new-skeleton";
+import { setGuidelineText } from "./guidelines/task-new-guidelines-store";
+import { setSamplingRaw } from "./startup/task-new-startup-store";
+import { optionsHandler } from "./task-new-fixtures.test-helper";
+import { reachStep, renderTaskNewHost } from "./task-new-host.test-helper";
 import { WizardActionBar } from "./wizard-action-bar";
 
 function steps(): HTMLElement[] {
@@ -53,11 +59,16 @@ describe("header and step progress", () => {
     expect(screen.getByRole("heading", { level: 2, name: "基本資料" })).toBeInTheDocument();
   });
 
-  it("第二步過關進第三步骨架: two steps done, 啟動設定 current, and a card with only its title", () => {
+  it("第二步過關進第三步: two steps done, 啟動設定 current, and its card", () => {
     render(
       <>
         <StepIndicator current={3} />
-        <StepThreeSkeleton />
+        <StepThreeCard
+          startup={{ samplingRaw: "12", edited: false, prefilled: 12, isolationEnabled: true }}
+          condition={{ result: "ok", total: 100, max: 99 }}
+          onSamplingChange={vi.fn()}
+          onIsolationChange={vi.fn()}
+        />
       </>,
     );
 
@@ -65,8 +76,8 @@ describe("header and step progress", () => {
     expect(first).toHaveTextContent("基本資料 已完成");
     expect(second).toHaveTextContent("標記設定檔 已完成");
     expect(third).toHaveAttribute("aria-current", "step");
-    const card = screen.getByRole("heading", { level: 2, name: "啟動設定" });
-    expect(card.parentElement?.children).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 2, name: "啟動設定" })).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "每回合抽樣筆數" })).toHaveValue(12);
   });
 });
 
@@ -188,5 +199,61 @@ describe("TaskNameField", () => {
     expect(screen.getByRole("textbox", { name: "任務名稱" })).toHaveValue("情感分類");
     expect(screen.getByText("4 / 100")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("moving between steps three and four", () => {
+  beforeEach(() => {
+    server.use(optionsHandler());
+  });
+
+  it("第三步過關進第四步: Next goes to 標記說明 with focus on its title", async () => {
+    const host = await renderTaskNewHost();
+    await reachStep(host, 3);
+
+    await host.user.click(screen.getByRole("button", { name: "下一步" }));
+
+    expect(screen.getByRole("heading", { level: 2, name: "標記說明" })).toHaveFocus();
+    expect(namedSteps()[3]).toHaveAttribute("aria-current", "step");
+  });
+
+  it("從第三步回第二步設定還在: Back keeps the count and isolation", async () => {
+    const host = await renderTaskNewHost();
+    await reachStep(host, 3);
+    act(() => {
+      setSamplingRaw("30");
+    });
+    await host.user.click(screen.getByRole("switch", { name: "資料隔離" }));
+
+    await host.user.click(screen.getByRole("button", { name: "上一步" }));
+    expect(screen.getByRole("heading", { level: 2, name: "標記設定檔" })).toHaveFocus();
+    await host.user.click(screen.getByRole("button", { name: "下一步" }));
+
+    expect(screen.getByRole("spinbutton", { name: "每回合抽樣筆數" })).toHaveValue(30);
+    expect(screen.getByRole("switch", { name: "資料隔離" })).not.toBeChecked();
+  });
+
+  it("[03-02-S198] 第四步的下一步變成建立任務: Create task can be pressed with both groups empty", async () => {
+    const host = await renderTaskNewHost();
+    await reachStep(host, 4);
+
+    expect(screen.queryByRole("button", { name: "下一步" })).toBeNull();
+    expect(screen.getByRole("button", { name: "建立任務" })).toBeEnabled();
+  });
+
+  it("從第四步回第三步內容還在: the guidelines stay after Back and Next", async () => {
+    const host = await renderTaskNewHost();
+    await reachStep(host, 4);
+    act(() => {
+      setGuidelineText("annotator", "先讀完整句");
+    });
+    await host.user.click(screen.getByRole("switch", { name: "開始標記前強制顯示" }));
+
+    await host.user.click(screen.getByRole("button", { name: "上一步" }));
+    expect(screen.getByRole("heading", { level: 2, name: "啟動設定" })).toHaveFocus();
+    await host.user.click(screen.getByRole("button", { name: "下一步" }));
+
+    expect(screen.getByRole("textbox", { name: "標記說明內容" })).toHaveValue("先讀完整句");
+    expect(screen.getByRole("switch", { name: "開始標記前強制顯示" })).toBeChecked();
   });
 });

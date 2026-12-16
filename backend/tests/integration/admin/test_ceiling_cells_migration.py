@@ -2,10 +2,11 @@
 
 Covers spec ``role-permission-matrix`` "升版時把已存成開的上限外任務層格改成關" on both
 databases. Each test starts at head with the initial matrix, writes the stored values the
-way an older release (or a direct database edit) could have left them, steps down one
-revision and upgrades to head again, so the data fix runs over those values. The rows are
-written with ``sa.table()`` and no CHECK is bypassed: the fixed-cell CHECK covers only the
-platform layer (role-ceiling-fixed-cells design D2). ``role_db`` restores the matrix, the
+way an older release (or a direct database edit) could have left them, steps down to the
+revision below the data fix and upgrades to head again, so the data fix runs over those
+values. No task row exists, so the later task-creation revision steps down too. The rows
+are written with ``sa.table()`` and no CHECK is bypassed: the fixed-cell CHECK covers only
+the platform layer (role-ceiling-fixed-cells design D2). ``role_db`` restores the matrix, the
 accounts and the audit log afterwards.
 """
 
@@ -72,7 +73,7 @@ async def _write(engine: AsyncEngine, *statements: Any, version: int = 3) -> Non
 
 
 async def _rerun_fix(engine: AsyncEngine) -> None:
-    await run_alembic(engine, "downgrade", "-1")
+    await run_alembic(engine, "downgrade", PRIOR_REVISION)
     await run_alembic(engine, "upgrade", "head")
 
 
@@ -176,7 +177,7 @@ async def test_a_downgrade_keeps_the_values_the_fix_changed(
     await _rerun_fix(matrix_db)
     assert await stored_version(role_db) == 4
 
-    await run_alembic(matrix_db, "downgrade", "-1")
+    await run_alembic(matrix_db, "downgrade", PRIOR_REVISION)
     try:
         async with matrix_db.connect() as conn:
             current = await conn.execute(sa.select(ALEMBIC_VERSION.c.version_num))

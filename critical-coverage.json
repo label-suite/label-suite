@@ -27,7 +27,8 @@
         "backend/app/core/permissions.py",
         "backend/app/modules/admin/service/matrix_provider.py",
         "backend/app/modules/task/service/memberships.py",
-        "backend/app/modules/task/repository.py"
+        "backend/app/modules/task/repository/memberships.py",
+        "backend/app/modules/task/repository/listing.py"
       ],
       "frontend": ["frontend/src/features/auth/route-guards.tsx"]
     }

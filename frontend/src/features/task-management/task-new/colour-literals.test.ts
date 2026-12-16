@@ -1,12 +1,20 @@
 /**
- * F6 for the New Task feature: its components use semantic colour classes
- * only. No colour literal and no tokens.css variable name may appear in code
- * (comments may still name tokens).
+ * F6 for the New Task feature: its components and their stores, rules and
+ * hooks use semantic colour classes only. No colour literal and no
+ * tokens.css variable name may appear in code (comments may still name
+ * tokens).
  */
 import { describe, expect, it } from "vitest";
 
 const sources = import.meta.glob<string>(
-  ["./**/*.tsx", "!./**/*.test.tsx", "!./**/*.test-helper.tsx"],
+  [
+    "./**/*.tsx",
+    "./**/*.ts",
+    "!./**/*.test.tsx",
+    "!./**/*.test.ts",
+    "!./**/*.test-helper.tsx",
+    "!./**/*.test-helper.ts",
+  ],
   {
     query: "?raw",
     import: "default",

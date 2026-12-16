@@ -34,6 +34,7 @@ from app.core.openapi import (
     generate_operation_id,
     get_app_version,
     install_openapi,
+    register_component_models,
 )
 from app.core.paths import API_V1_PREFIX
 from app.core.schemas import ErrorResponse
@@ -46,6 +47,7 @@ from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.health.router import router as health_router
+from app.modules.task.router import IDEMPOTENCY_KEY_HEADER, OPENAPI_COMPONENT_MODELS
 from app.modules.task.router import router as task_router
 from app.modules.task.service import TaskRoleReader
 
@@ -93,6 +95,7 @@ CORS_ALLOWED_HEADERS = [
     CORRELATION_ID_HEADER,
     CSRF_HEADER,
     EXPECTED_ACCOUNT_HEADER,
+    IDEMPOTENCY_KEY_HEADER,
 ]
 CORS_EXPOSED_HEADERS = [CORRELATION_ID_HEADER]
 
@@ -187,6 +190,7 @@ def _mount_modules(app: FastAPI) -> None:
     api.include_router(account_router, tags=["account"])
     api.include_router(dashboard_router, tags=["dashboard"])
     api.include_router(task_router, tags=["task"])
+    register_component_models(app, OPENAPI_COMPONENT_MODELS)
     api.include_router(admin_router, tags=["admin"])
     app.include_router(api)
 

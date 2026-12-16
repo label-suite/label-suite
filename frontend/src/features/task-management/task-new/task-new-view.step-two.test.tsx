@@ -1,5 +1,5 @@
 /**
- * Step two and the step-three skeleton inside the New Task body (spec
+ * Step two and the way on to step three inside the New Task body (spec
  * task-creation 「四個步驟的操作列與第三步骨架」「第二步的設定在換步與切換頁籤時保留」).
  * The `task-new-view.test.tsx` host is reused: the real store, Worker stand-ins.
  */
@@ -104,7 +104,7 @@ describe("TaskNewView step two", () => {
     ).toEqual(["取消", "上一步", "下一步"]);
   });
 
-  it("第二步過關進第三步骨架, 從第三步骨架回第二步設定還在", async () => {
+  it("第二步過關進第三步, 從第三步回第二步設定還在", async () => {
     const user = renderHost();
     await reachStepTwo(user, [["序列", "序列標註"]]);
     const per = screen.getByRole("textbox", { name: "標籤類型 1" });
@@ -115,7 +115,8 @@ describe("TaskNewView step two", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "啟動設定" })).toHaveFocus();
     expect(currentStep()).toHaveTextContent("啟動設定");
-    expect(next()).toBeDisabled();
+    expect(screen.getByRole("spinbutton", { name: "每回合抽樣筆數" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "資料隔離" })).toBeChecked();
     await user.click(back());
     expect(screen.getByRole("heading", { level: 2, name: "標記設定檔" })).toHaveFocus();
     expect(screen.getByRole("textbox", { name: "標籤類型 1" })).toHaveValue("PERSON");

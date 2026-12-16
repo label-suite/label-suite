@@ -1219,6 +1219,45 @@
       "note": "The backend case list verifies only the rule half; the frontend component test verifies the settings-content entry refusing an empty tree and a coloured branch, so unit owns it."
     },
     {
+      "id": "03-02-S188",
+      "status": "partial",
+      "issue": 766,
+      "note": "This change verifies that the sampling count and the data isolation choice are saved with the task (backend integration test_task_create.py: count 7, isolation off). Seeing the same settings on the task detail page is verified by #766."
+    },
+    {
+      "id": "03-02-S199",
+      "status": "partial",
+      "issue": 766,
+      "note": "This change verifies that creating writes the creator's project-leader membership and that the task list shows the task with its delete action enabled (backend integration test_task_create.py and the e2e main journey). Viewing the members on the task detail page is verified by #766."
+    },
+    {
+      "id": "03-02-S200",
+      "status": "partial",
+      "issue": 766,
+      "note": "This change verifies that the guideline text and guide.pdf are stored in the annotators' group with the same size and content, and the reviewers' group stays empty (backend integration test_task_create.py). Seeing them on the task detail page is verified by #766."
+    },
+    {
+      "id": "03-02-S203",
+      "status": "partial",
+      "issue": 763,
+      "note": "This change verifies that a success pushes the task detail address and removes the New Task tab (frontend page test through the real router, task-new-page.test.tsx). The task detail tab and screen are verified by #763."
+    },
+    {
+      "id": "03-02-S64",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then from steps three and four; e2e owns it because the leave question is the page's own dialog over the real router and shell, like 03-02-S61."
+    },
+    {
+      "id": "03-02-S185",
+      "owner": "unit",
+      "note": "The backend unit test verifies the platform's range rule and the frontend component test verifies Next held with the message under the field and in the banner; unit owns it, both are unit-level and the Then is what the creator sees on screen."
+    },
+    {
+      "id": "03-02-S210",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because only the browser journey checks that the real sessionStorage tab id and IndexedDB save are gone when New Task is opened again."
+    },
+    {
       "id": "07-02-S08",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because deduplication across the address bar and the task list entry is only fully observable on the real route."

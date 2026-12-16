@@ -1517,13 +1517,98 @@ export interface TaskCreationOutputType {
  *     name: The name in the request's language.
  *     selection: ``single`` when one of its output types may be chosen, ``multiple``
  *         when any number may.
+ *     dry_run_sample_ratio: The share of the dataset step three pre-fills as the
+ *         per-round sample, above 0 and below 1; the largest of the chosen categories
+ *         applies.
  *     output_types: Its output types; each output type sits in exactly one category.
  */
 export interface TaskCategoryOption {
+  dryRunSampleRatio: number;
   key: string;
   name: string;
   outputTypes: TaskCreationOutputType[];
   selection: TaskCategoryOptionSelection;
+}
+
+export type TaskCreateFieldsConfig = { [key: string]: unknown };
+
+export type TaskCreateFieldsFieldRoles = {[key: string]: 'unused' | 'evidence' | 'input' | 'output'};
+
+/**
+ * Which columns make a conversation thread; each value is a column name.
+ *
+ * Attributes:
+ *     column: The column holding the thread.
+ *     text: The column holding each turn's text.
+ *     speaker: The speaker column, or ``None``.
+ *     turn_id: The turn ID column, or ``None``.
+ *     reply_to: The column a turn replies through, or ``None``.
+ */
+export interface TaskThreadFields {
+  column: string;
+  replyTo: string | null;
+  speaker: string | null;
+  text: string;
+  turnId: string | null;
+}
+
+/**
+ * The four New Task steps as one request; every field is required.
+ *
+ * Attributes:
+ *     name: The task name as typed.
+ *     categories: The chosen category keys.
+ *     input_type: The chosen input type key.
+ *     output_types: The chosen output type keys, in the task's order.
+ *     config: The whole step-two configuration (``input_type``, ``item_names``,
+ *         ``outputs``), keys in snake_case.
+ *     field_roles: Each dataset column and what it is used for.
+ *     list_title: The column shown as each record's title, or ``None`` for automatic.
+ *     thread_fields: The thread columns, or ``None`` when there is no thread.
+ *     row_source: The path to the records inside the dataset file.
+ *     dataset_record_count: How many records the browser counted.
+ *     sampling_value: Records sampled per round.
+ *     isolation_enabled: Whether data isolation is on.
+ *     annotator_guideline_text: The annotators' guideline text; may be empty.
+ *     reviewer_guideline_text: The reviewers' guideline text; may be empty.
+ *     force_guideline: Whether the guideline is shown before annotating starts.
+ */
+export interface TaskCreateFields {
+  annotatorGuidelineText: string;
+  categories: string[];
+  config: TaskCreateFieldsConfig;
+  datasetRecordCount: number;
+  fieldRoles: TaskCreateFieldsFieldRoles;
+  forceGuideline: boolean;
+  inputType: string;
+  isolationEnabled: boolean;
+  listTitle: string | null;
+  name: string;
+  outputTypes: string[];
+  reviewerGuidelineText: string;
+  /** @maxItems 3 */
+  rowSource: (string | number)[];
+  samplingValue: number;
+  threadFields: TaskThreadFields | null;
+}
+
+/**
+ * The created task, or on a replay the task the first send created.
+ *
+ * Attributes:
+ *     task_id: The task ID.
+ */
+export interface TaskCreatedData {
+  taskId: string;
+}
+
+export interface TaskCreatedDataResponse {
+  code: string;
+  data: TaskCreatedData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
 }
 
 /**
@@ -1537,11 +1622,18 @@ export interface TaskCategoryOption {
  *     item_name_max_length: The most code points of each item-pair name.
  *     prefill_distinct_values_max: The most distinct values a single-label column
  *         may seed.
+ *     guideline_text_max_length: The most code points of each guideline text.
+ *     guideline_attachments_max_count: The most attachments each guideline group may
+ *         have.
+ *     guideline_attachment_max_bytes: The largest guideline attachment, in bytes.
  */
 export interface TaskCreationLimits {
   configFileMaxBytes: number;
   datasetFileMaxBytes: number;
   datasetMinRecords: number;
+  guidelineAttachmentMaxBytes: number;
+  guidelineAttachmentsMaxCount: number;
+  guidelineTextMaxLength: number;
   itemNameMaxLength: number;
   prefillDistinctValuesMax: number;
   taskNameMaxLength: number;
@@ -1888,6 +1980,21 @@ export const ListTasksStatus = {
   official_run_in_progress: 'official_run_in_progress',
   completed: 'completed',
 } as const;
+
+export type CreateTaskHeaders = {
+  /** Account that opened the New Task page. */
+  'X-Expected-Account-Id'?: string;
+  /** The same UUID for every send of one creation. */
+  'Idempotency-Key': string;
+};
+
+export type CreateTaskBody = {
+  /** @maxItems 10 */
+  annotatorAttachments?: (Blob | File)[];
+  payload: Blob | File | string;
+  /** @maxItems 10 */
+  reviewerAttachments?: (Blob | File)[];
+};
 
 export type ListUsersParams = {
   /** Part of the name or the Email. */

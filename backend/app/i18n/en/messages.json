@@ -43,6 +43,10 @@
   "common.ok": "Success",
   "common.permission_denied": "You do not have permission to perform this action.",
   "common.validation_failed": "Some fields are invalid. Please check the highlighted fields.",
+  "task.create_account_mismatch": "You switched accounts in another tab, so the task wasn't created. Reload and try again with the current account.",
+  "task.create_conflict": "This creation was already submitted with different content, so no new task was created. The earlier submission may have created a task. Check the task list first.",
+  "task.create_invalid": "The task content didn't pass the checks.",
+  "task.create_request_too_large": "The task creation request is too large.",
   "task.delete_forbidden": "No permission to delete this task",
   "task.not_draft": "This task can't be deleted in its current status"
 }

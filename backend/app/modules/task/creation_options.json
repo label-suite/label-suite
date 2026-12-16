@@ -4,24 +4,28 @@
       "key": "classification",
       "name": { "zh-TW": "分類", "en": "Classification" },
       "selection": "single",
+      "dryRunSampleRatio": 0.12,
       "outputTypes": ["single_label", "multi_label"]
     },
     {
       "key": "regression",
       "name": { "zh-TW": "回歸", "en": "Regression" },
       "selection": "single",
+      "dryRunSampleRatio": 0.15,
       "outputTypes": ["single_dimension", "multi_dimension"]
     },
     {
       "key": "sequence",
       "name": { "zh-TW": "序列", "en": "Sequence" },
       "selection": "multiple",
+      "dryRunSampleRatio": 0.15,
       "outputTypes": ["sequence_tagging", "entity_recognition", "relation_identification"]
     },
     {
       "key": "generation",
       "name": { "zh-TW": "生成", "en": "Generation" },
       "selection": "multiple",
+      "dryRunSampleRatio": 0.18,
       "outputTypes": ["free_text"]
     }
   ],
