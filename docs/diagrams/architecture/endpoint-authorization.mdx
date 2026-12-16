@@ -124,6 +124,7 @@ updatedAt: '2026-12-16'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-16 | 任務詳情已落地並依實作校正：`getTask` 掛 `require_permission(task.detail.view, task_id_param="taskId")`，放行的角色、`404` 與 `403` 的分界、三個布林讀的格、明列欄位與答案：無都和規劃相同；§端點 開頭段的端點總數四十六與 §已知限制 不必改（[§端點](#端點)、[§已知限制](#已知限制)） | 同日規劃列的「待實作後依程式校正」 | [#763](https://github.com/label-suite/label-suite/issues/763) |
 | 2026-12-16 | 任務詳情（規劃，待實作後依程式校正）：新增 `getTask` 一列，掛 `task.detail.view`，對到 PRD「03 任務詳情」專案負責人 `R/E`、審核員 `R`、標記員 `—`，沒有超出 PRD 權限矩陣；沒有生效角色回 `404`、有角色但格不通過回 `403`；回應的三個布林讀同一列的 `task.detail.edit`、`task.members.manage`、`task.lifecycle.manage`，只回布林；沒有依角色的遮蔽，答案：無；端點總數 45 → 46，已知限制改成只剩第 4 步的業務條件（[§端點](#端點)、[§已知限制](#已知限制)） | 已知限制的「還沒有任何正式端點掛任務層的鍵」 | [#763](https://github.com/label-suite/label-suite/issues/763) |
 | 2026-12-16 | 新增任務建立任務已落地並依實作校正：`createTask` 的授權依賴是 `require_expected_account`，它以 `require_permission(task.create)` 的 grant 為參數，`Idempotency-Key` 在 handler 裡才驗；放行的角色、不檢查任務成員身分、對到的 PRD 格、只回 `taskId` 與答案：無都和規劃相同；§端點 開頭的 CSRF 一句補上 `deleteTask` 與 `createTask` 不在放行清單（[§端點](#端點)） | 同日規劃列的「掛 `require_permission(task.create)`」 | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-16 | 新增任務建立任務依澄清關卡回修（規劃，待實作後依程式校正）：`createTask` 接受選用的 `X-Expected-Account-Id`，與個人設定三個端點同一個核對，不符時在解析 multipart 前回 `403 TASK_CREATE_ACCOUNT_MISMATCH`；放行的角色、PRD「新增任務」那一格與沒有遮蔽都不變（[§端點](#端點)） | 同日規劃列的 `createTask` 沒有帳號核對 | [#762](https://github.com/label-suite/label-suite/issues/762) |

@@ -142,6 +142,7 @@ updatedAt: '2026-12-16'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-16 | 任務詳情已落地並依實作校正：`getTask` 不存在、已封存、`taskId` 不是 UUID 與沒有生效角色回同一個 `NOT_FOUND`，授權之後才被封存由 `TaskDetailService.get` 丟同一個 `NOT_FOUND`；沒有登入回 `AUTH_REQUIRED`；只有標記員角色或格被關掉回 `PERMISSION_DENIED`；讀格失敗回 `INTERNAL_ERROR`；非 `GET`、`DELETE` 回 `METHOD_NOT_ALLOWED`，都和規劃相同，§通用碼 不必改；沒有新的錯誤碼（[§通用碼](#通用碼)） | 同日規劃列的「待實作後依程式校正」 | [#763](https://github.com/label-suite/label-suite/issues/763) |
 | 2026-12-16 | 任務詳情（規劃，待實作後依程式校正）：`NOT_FOUND`、`AUTH_REQUIRED`、`PERMISSION_DENIED`、`INTERNAL_ERROR` 的端點欄加 `getTask`；`NOT_FOUND` 的產生位置多 `TaskDetailService.get`；`getTask` 的 `taskId` 不是 UUID 回 `404`（授權依賴轉換路徑參數），不是 `422`；沒有新的錯誤碼（[§通用碼](#通用碼)） | 無 | [#763](https://github.com/label-suite/label-suite/issues/763) |
 | 2026-12-16 | `TASK_CREATE_REQUEST_TOO_LARGE` 改以各段內容的位元組計總量，multipart 框架另給 1 MiB 額度，每一段都在自己上限內的請求不再被判 `413` | 同日落地列的「宣告或讀到的位元組超過總量上限」 | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-16 | 新增任務建立任務已落地並依實作校正：§通用碼 `VALIDATION_FAILED` 補上段名、段數與段的種類的情形，`INTERNAL_ERROR` 補上 commit 結果不明時保留附件；§模組專屬碼 › task 的 `TASK_CREATE_INVALID` 寫明 `field` 從表單段開始，`TASK_CREATE_CONFLICT` 寫明撞上唯一鍵的那一個，`TASK_CREATE_ACCOUNT_MISMATCH` 由依賴 `require_expected_account` 丟出，`TASK_CREATE_REQUEST_TOO_LARGE` 由 `task_create_form` 丟出、也看宣告的 `Content-Length` | 同日規劃列的 `create_task` 丟出帳號不符、`read_task_create_form` | [#762](https://github.com/label-suite/label-suite/issues/762) |

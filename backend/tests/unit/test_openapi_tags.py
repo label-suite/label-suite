@@ -166,6 +166,7 @@ EXPECTED_OPERATION_TAGS = {
     ("GET", "/api/v1/task-output-type-catalog"): ["task"],
     ("GET", "/api/v1/task-creation-options"): ["task"],
     ("POST", "/api/v1/tasks"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}"): ["task"],
     ("DELETE", "/api/v1/tasks/{taskId}"): ["task"],
     ("GET", "/api/v1/role-matrix"): ["admin"],
     ("PUT", "/api/v1/role-matrix"): ["admin"],

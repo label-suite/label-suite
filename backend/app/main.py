@@ -72,7 +72,9 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     {"name": "dashboard", "description": "Dashboard entry permissions of the signed-in caller."},
     {
         "name": "task",
-        "description": "Task list, its filters and moving draft tasks to the archive.",
+        "description": (
+            "Task list, task creation, task details and moving draft tasks to the archive."
+        ),
     },
     {"name": "admin", "description": "Role permission matrix and its change history."},
     {"name": "health", "description": "Service and database availability check."},

@@ -7,6 +7,11 @@ Every route authorizes with one system-role cell of the caller, read on every re
 - The New Task routes (``getTaskCreationOptions`` and ``createTask``) use ``task.create``;
   task roles and ``task.list.view`` play no part in them.
 
+``getTask`` is the one task-scoped route: it uses the task-layer ``task.detail.view`` cell
+of the caller's effective roles in the task named by the path (spec 03-03). A path that is
+not a UUID, a task that does not exist or is archived, and a caller without an effective
+role all get the same ``404``.
+
 ``createTask`` declares no form or file parameter, so FastAPI never reads its body: the
 grant, then the optional ``X-Expected-Account-Id`` check (a dependency on the grant), then
 the ``Idempotency-Key`` read in the handler, and only then the bounded multipart read
@@ -47,6 +52,7 @@ from app.modules.task.schemas import (
     TaskCreatedData,
     TaskCreateFields,
     TaskCreationOptionsData,
+    TaskDetailData,
     TaskListAccessData,
     TaskListItem,
     TaskListKeyword,
@@ -58,10 +64,12 @@ from app.modules.task.service import (
     TaskArchiveService,
     TaskCreateService,
     TaskCreationService,
+    TaskDetailService,
     TaskListService,
     get_task_archive_service,
     get_task_create_service,
     get_task_creation_service,
+    get_task_detail_service,
     get_task_list_service,
 )
 from app.modules.task.statuses import AnnotationStage, TaskStatus
@@ -82,6 +90,7 @@ registers them as OpenAPI components so the frontend gets their types."""
 _ERROR: dict[str, object] = {"model": ErrorResponse}
 REQUIRE_VIEW = require_permission(PermissionKey.TASK_LIST_VIEW)
 REQUIRE_CREATE = require_permission(PermissionKey.TASK_CREATE)
+REQUIRE_DETAIL = require_permission(PermissionKey.TASK_DETAIL_VIEW, task_id_param="taskId")
 
 ViewGrant = Annotated[AccessGrant, Depends(REQUIRE_VIEW)]
 Listing = Annotated[TaskListService, Depends(get_task_list_service)]
@@ -89,6 +98,8 @@ Catalog = Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)]
 Archiving = Annotated[TaskArchiveService, Depends(get_task_archive_service)]
 CreateGrant = Annotated[AccessGrant, Depends(REQUIRE_CREATE)]
 Creation = Annotated[TaskCreationService, Depends(get_task_creation_service)]
+DetailGrant = Annotated[AccessGrant, Depends(REQUIRE_DETAIL)]
+Detail = Annotated[TaskDetailService, Depends(get_task_detail_service)]
 TaskId = Annotated[uuid.UUID, Path(alias="taskId", description="The task ID.")]
 Creating = Annotated[TaskCreateService, Depends(get_task_create_service)]
 RequestLimits = Annotated[TaskCreateRequestLimits, Depends(get_task_create_request_limits)]
@@ -285,6 +296,24 @@ async def get_task_creation_options(
     """
     data = service.options(_locale(request))
     _no_store(response, by_language=True)
+    return ok(data, request)
+
+
+@router.get(
+    "/tasks/{taskId}",
+    responses={**_headers(**{"Cache-Control": _NO_STORE_HEADER}), 404: _ERROR},
+)
+async def get_task(
+    request: Request, response: Response, _task_id: TaskId, grant: DetailGrant, service: Detail
+) -> ApiResponse[TaskDetailData]:
+    """Return a task's name, status and annotation stage, and what the caller may do in it.
+
+    Only callers who hold a role in the task get it, and only the caller's own roles and
+    permissions are returned. A task that does not exist, is archived or that the caller
+    holds no role in is reported as not found; the decision is made on every call.
+    """
+    data = await service.get(grant)
+    _no_store(response, by_language=False)
     return ok(data, request)
 
 

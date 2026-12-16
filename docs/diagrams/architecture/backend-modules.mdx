@@ -2063,7 +2063,7 @@ sequenceDiagram
 
 ## task
 
-任務管理的後端。目前有任務組的五張表與授權用的任務成員身分：`task`（分批落地，前兩批十三欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_creation_request`，讀生效中任務角色的 `TaskRoleReader`，03-01 任務列表的四個端點（見 [§03-01 任務列表](#03-01-任務列表)），03-02 新增任務的建立選項與建立任務兩個端點（見 [§03-02 新增任務](#03-02-新增任務)），以及 03-03 任務詳情讀標頭、呼叫者的任務角色與可做操作的一個端點（見 [§03-03 任務詳情](#03-03-任務詳情)）；其餘 03、04 端點與 21 張表未實作。`app.main` 組裝時把 `TaskRoleReader` 放進 `app.state.task_membership_reader`，授權第 2 步經 `app/core/authz.py` 的 `TaskMembershipReader`（Protocol）讀任務角色，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`；做法同 [§admin](#admin) 的 `AdminPermissionMatrixProvider`）。`app.main` 的 `_mount_modules` 以 `include_router(task_router, tags=["task"])` 把 `router.py` 掛進 `/api/v1`，`OPENAPI_TAGS` 的 `task` 排在 `dashboard` 與 `admin` 之間。本模組不 import 其他業務模組，沒有 `ignore_imports`；`users` 只以資料庫層的 FK 參照。
+任務管理的後端。目前有任務組的五張表與授權用的任務成員身分：`task`（分批落地，前兩批十三欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_creation_request`，讀生效中任務角色的 `TaskRoleReader`，03-01 任務列表的四個端點（見 [§03-01 任務列表](#03-01-任務列表)），03-02 新增任務的建立選項與建立任務兩個端點（見 [§03-02 新增任務](#03-02-新增任務)），以及 03-03 任務詳情讀標頭、呼叫者的任務角色與可做操作的一個端點（見 [§03-03 任務詳情](#03-03-任務詳情)）；其餘 03、04 端點與 21 張表未實作。`app.main` 組裝時把 `TaskRoleReader` 放進 `app.state.task_membership_reader`，授權第 2 步經 `app/core/authz.py` 的 `TaskMembershipReader`（Protocol）讀任務角色，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`；做法同 [§admin](#admin) 的 `AdminPermissionMatrixProvider`）。`app.main` 的 `_mount_modules` 以 `include_router(task_router, tags=["task"])` 把 `router.py` 掛進 `/api/v1`，`OPENAPI_TAGS` 的 `task` 排在 `dashboard` 與 `admin` 之間，說明涵蓋任務列表、建立任務、任務詳情與封存草稿任務。本模組不 import 其他業務模組，沒有 `ignore_imports`；`users` 只以資料庫層的 FK 參照。
 
 「生效中」只認 `membership_status = 'active'`，而且任務沒有封存：邀請中、已停用、已移除（`removed`）與不是成員的人，以及已封存任務的每一位成員，都讀不到任何角色；系統角色也不隱含任務角色。已封存的任務因此在每個任務範圍的操作與回報裡都與不存在相同，之後的復原封存要走平台層的授權，不能用任務範圍的授權。單一任務與一批任務走同一個查詢，有效成員的條件 `active_membership` 只寫在 repository 一處，本模組其他要篩「自己參與的任務」的查詢也用它，所以授權第 2 步與之後的列表對「有效成員」只有一種認定。每次都從資料庫讀，不快取、只讀、不 commit。
 
@@ -2074,7 +2074,7 @@ sequenceDiagram
 | Repository | `repository/`（套件） | `memberships.py` 的 `TaskMembershipRepository`：`active_role_rows(task_ids, user_id)` 以一個 `SELECT` 讀 `(task_id, task_role)`，資料庫裡不是三種任務角色之一的值不回；模組層函式 `active_membership(user_id)` 回有效成員的 SQL 條件：這個人的 `membership_status = 'active'`，加上以 `EXISTS` 子查詢確認任務的 `archived_at` 為空。`listing.py` 放任務列表、封存與任務詳情讀一個未封存任務的 `find_detail`，`creation.py` 放建立任務的寫入與重送紀錄，見 [§03-01 任務列表](#03-01-任務列表)、[§03-02 新增任務](#03-02-新增任務)、[§03-03 任務詳情](#03-03-任務詳情)；呼叫端只從 `repository/__init__.py` import。不 commit |
 | Models | `models/`（套件） | `tasks.py` 的 `Task`（前兩批十三欄）、`config_versions.py` 的 `TaskConfigVersion`、`guideline_versions.py` 的 `TaskGuidelineVersion`、`memberships.py` 的 `TaskMembership`、`creation_requests.py` 的 `TaskCreationRequest`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `task` 組。`task_role` 的 CHECK 由 `core.permissions.TASK_ROLES` 推出，`status` 的 CHECK 由 `statuses.py` 推出，`membership_status` 的 CHECK 由 `MEMBERSHIP_STATUSES`（`invited`、`active`、`disabled`、`removed`）推出；`TaskMembership` 的唯一限制是只算未移除列的部分唯一索引 `ix_task_membership_task_user_role_not_removed`，`postgresql_where` 與 `sqlite_where` 寫同一個條件；`Task` 指向當前設定版本與當前指引版本的兩個延後複合 FK 都設 `use_alter=True`，見 [§資料庫雙層](#資料庫雙層) |
 | Schemas | `schemas/`（套件） | `listing.py` 是任務列表的回應與 service 的輸入，見 [§03-01 任務列表](#03-01-任務列表)；`creation_options.py` 是建立選項的回應、`task_create.py` 是建立任務的請求與回應，見 [§03-02 新增任務](#03-02-新增任務)；`detail.py` 是任務詳情的回應，見 [§03-03 任務詳情](#03-03-任務詳情)；呼叫端只從 `schemas/__init__.py` import |
-| 常數 | `statuses.py` | 五個任務狀態的 key：`TaskStatus`（`Literal`）與 `TASK_STATUSES`；兩個標記階段 `AnnotationStage`、`ANNOTATION_STAGES`，`stage_of`、`statuses_in_stage`，以及狀態、標記階段與「未建立清單」的中英文名稱（`status_name`、`stage_name`、`no_list_yet_name`，只供關鍵字比對） |
+| 常數 | `statuses.py` | 五個任務狀態的 key：`TaskStatus`（`Literal`）與 `TASK_STATUSES`；`as_task_status` 把讀到的 `task.status` 轉成 `TaskStatus`，不是五個狀態之一時丟 `ValueError`，任務列表與任務詳情共用；兩個標記階段 `AnnotationStage`、`ANNOTATION_STAGES`，`stage_of`、`statuses_in_stage`，以及狀態、標記階段與「未建立清單」的中英文名稱（`status_name`、`stage_name`、`no_list_yet_name`，只供關鍵字比對） |
 | 設定 | `output_types.py`、`output_types.json` | 輸出類型名單，見 [§03-01 任務列表](#03-01-任務列表) |
 | 設定 | `creation_options.py`、`creation_options.json` | 新增任務的大分類（含試標比例）、輸入類型（含項目對名稱的退回值）、自動猜測輸入欄位的線索詞、九個上限與重送期限，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `output_settings.py`、`output_settings_rules.py`、`output_settings.json` | 每一種輸出類型的設定欄位宣告、預設值與檢查規則，見 [§03-02 新增任務](#03-02-新增任務) |
@@ -2763,7 +2763,7 @@ sequenceDiagram
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router.py` | `get_task`：授權依賴 `require_permission(task.detail.view, task_id_param="taskId")` 先於路徑參數的型別驗證；把 `grant` 交給 service，包 envelope，設定 `Cache-Control` |
+| Router | `router.py` | `get_task`：授權依賴 `require_permission(task.detail.view, task_id_param="taskId")` 先於路徑參數的型別驗證；路徑參數 `_task_id` 只為了在 API 文件宣告 `taskId`，handler 不用它，任務編號取自 `grant.task_id`；把 `grant` 交給 service，包 envelope，設定 `Cache-Control`。`router.py` 加上它仍在 400 行內，沒有拆成套件 |
 | Service | `service/detail.py` | `TaskDetailService.get(grant)`（只讀，不 commit）與依賴工廠 `get_task_detail_service`（以 `get_db`、`get_authorizer` 組出）；呼叫端只從 `service/__init__.py` import |
 | Repository | `repository/listing.py` | `TaskRepository.find_detail(task_id)`：一個 `SELECT id, name, status FROM task WHERE id = :id AND archived_at IS NULL`，回 `TaskDetailRow` 或 `None`，不回 ORM。不 commit |
 | Schemas | `schemas/detail.py` | `TaskDetailData`、`TaskViewerData`（回應），明列欄位 |
@@ -2773,7 +2773,7 @@ classDiagram
   direction LR
   class get_task {
     <<router>>
-    +get_task(request Request, response Response, grant AccessGrant, service TaskDetailService) ApiResponse~TaskDetailData~
+    +get_task(request Request, response Response, _task_id UUID, grant AccessGrant, service TaskDetailService) ApiResponse~TaskDetailData~
   }
   class TaskDetailService {
     <<service detail.py>>
@@ -3896,6 +3896,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-16 | 03-03 任務詳情已落地並依實作校正：§task 開頭段補上 `OPENAPI_TAGS` 的 `task` 說明涵蓋任務詳情，分層表的常數列補上列表與詳情共用的 `as_task_status`；§03-03 任務詳情的 Router 列與 Class 圖補上只為 API 文件宣告的路徑參數 `_task_id`，`router.py` 未超過 400 行、沒有拆成套件；Service、Repository、Schemas 三列、Sequence 圖與 §已知限制 和規劃相同（[§task](#task)、[§03-03 任務詳情](#03-03-任務詳情)） | 同日規劃列的「待實作後依程式校正」 | [#763](https://github.com/label-suite/label-suite/issues/763) |
 | 2026-12-16 | 03-03 任務詳情（規劃，待實作後依程式校正）：新端點 `getTask`（`GET /tasks/{taskId}`），本模組第一個任務範圍的端點，掛 `require_permission(task.detail.view, task_id_param="taskId")`；`TaskDetailService.get` 以 `TaskRepository.find_detail` 讀未封存任務，三個可做操作的布林以 `Authorizer.task_cells` 加 `TaskCells.allows` 算；回應不帶還沒有資料來源的回合、IAA 與資料集總筆數；不改 `app/core/`、不改資料表（[§03-03 任務詳情](#03-03-任務詳情)、[§已知限制](#已知限制)） | §task 的「其餘 03、04 端點未實作」只列 03-01、03-02；已知限制的「還沒有任何正式端點掛任務層的鍵」 | [#763](https://github.com/label-suite/label-suite/issues/763) |
 | 2026-12-16 | 建立任務的請求總量改以各段內容的位元組計（`TaskCreateRequestLimits`、依賴 `get_task_create_request_limits`），multipart 框架另給 1 MiB 額度；段數超過 21 一律 `422`；commit 失敗只有連線中斷或被取消時才保留附件，其餘都回復這一批檔案（[§03-02 新增任務](#03-02-新增任務)）；每一段都在自己上限內的請求原本會因框架位元組被判 `413`，live 連線上的 commit 錯誤原本會留下沒人引用的附件 | 同日落地列的「總量含框架」「`get_task_create_request_limit`」與「只有寫入衝突與連線未失效的 `IntegrityError` 才回復檔案」 | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-16 | `app/core/openapi.py` 加通用的元件登錄掛點 `register_component_models`：自己讀 multipart、不宣告 `Body`／`Form` 的端點，它的請求模型由組裝點登錄，產生文件時併進 `components.schemas`（[§後端基礎建設](#後端基礎建設)）；`createTask` 的 `payload` 改以 `$ref` 指向 `TaskCreateFields`，`TaskThreadFields` 也成為元件，前端因此拿得到兩個型別（[§03-02 新增任務](#03-02-新增任務)）；FastAPI 收集不到不在參數裡的模型，手寫 schema 又會與實際驗證漂移 | 同日落地列的「`payload` 的 schema 內嵌、沒有登錄成元件」 | [#762](https://github.com/label-suite/label-suite/issues/762) |
