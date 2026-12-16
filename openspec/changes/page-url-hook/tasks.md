@@ -43,7 +43,7 @@
   - 新增測試（寫在 `user-list.test.tsx`，標題帶規格 ID，Scenario 名稱沿用 spec）：`[06-01-S93]` 查詢條件寫進網址（關鍵字、角色、狀態、`limit=50`、`page=2`，重新整理後還原）；`[06-01-S94]` 網址上的頁次無效（`0`、`-1`、`1.5`、`abc`，各一次）；`[06-01-S95]` 網址上的頁次超過最後一頁（結果共 2 頁開 `page=9`，顯示第 1 頁、網址沒有 `page`、不出現「找不到符合條件的使用者」）；`[06-01-S96]` 前導零（`page=007` 顯示第 7 頁、網址 `page=7`、請求 `offset=120`）；`[06-01-S98]` 保留不認得的參數（`?from=mail&page=abc` 整理成 `?from=mail`）；`[06-01-S99]` 舊連結（`?q=lin&offset=20` 整理成 `?q=lin`，請求 `limit=20&offset=0`，不換算）；另補「待套用期間清空關鍵字後改每頁筆數」與「待套用期間輸入新關鍵字後換頁」兩個 spec Scenario 的新網址斷言（`page=2`、沒有 `offset`）。
   - 驗證：`pnpm --filter frontend test -- src/features/admin` 全綠；`rg "offset" frontend/src/features/admin/user-management --glob '!*.test.tsx'` 除了送 API 的 `limit`／`offset` 參數與「拿掉 `offset`」那一處外沒有命中；再跑前端全套檢查。[@frontend-developer]
 
-- [ ] 2.3 依實作校正常駐文件 `docs/diagrams/architecture/frontend-routes.mdx`（兩頁同一份文件，所以放在 2.1、2.2 之後，避免平行編輯衝突）：§路由 `/admin/user-management` 列、§頁面與功能元件 `TaskListPage`／`UserManagementPage` 兩列、§目錄 `lib/` 列確認含 `use-page-params`，移除任何「目前實作仍用 `offset`」的句子；§決策紀錄 新增一列。照 context 四條寫法約束（正文只寫現況、不寫 issue 編號與決議代號、理由最多一句）。驗證：`pnpm check:specs` 通過；`rg "offset" docs/diagrams/architecture/frontend-routes.mdx` 沒有把使用者管理網址寫成 `offset` 的句子。[@frontend-developer]
+- [x] 2.3 依實作校正常駐文件 `docs/diagrams/architecture/frontend-routes.mdx`（兩頁同一份文件，所以放在 2.1、2.2 之後，避免平行編輯衝突）：§路由 `/admin/user-management` 列、§頁面與功能元件 `TaskListPage`／`UserManagementPage` 兩列、§目錄 `lib/` 列確認含 `use-page-params`，移除任何「目前實作仍用 `offset`」的句子；§決策紀錄 新增一列。照 context 四條寫法約束（正文只寫現況、不寫 issue 編號與決議代號、理由最多一句）。驗證：`pnpm check:specs` 通過；`rg "offset" docs/diagrams/architecture/frontend-routes.mdx` 沒有把使用者管理網址寫成 `offset` 的句子。[@frontend-developer]
 
 ## 3. E2E
 
