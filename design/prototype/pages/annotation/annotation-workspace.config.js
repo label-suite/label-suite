@@ -1541,7 +1541,7 @@
      window.location.search verbatim and inherit it for free; the paths that
      rebuild their query from scratch all come through here, so every
      "back to the list" on screen resolves to the same place. */
-  var LIST_VIEW_STATE_KEYS = ['status', 'q', 'limit', 'offset'];
+  var LIST_VIEW_STATE_KEYS = ['status', 'q', 'limit', 'page'];
   /* FR-049 (issue singyichen/label-suite#545): the identity pair is what decides WHICH SUBMISSION
      BUCKET each page reads, so it has to make the return trip for the same
      reason the view state above does -- a visitor who is not the default

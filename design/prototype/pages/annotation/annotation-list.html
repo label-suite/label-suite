@@ -1083,7 +1083,7 @@
     pageSize: 20
   };
 
-  /* UXC-11: filter/search/pagination live in the URL (limit/offset
+  /* UXC-11: filter/search/pagination live in the URL (limit/page
      convention) so F5 restores the view and the link is shareable.
      Context params from parseContext() (task_id, role, identity…) are
      left untouched; defaults are dropped to keep the URL clean. */
@@ -1093,10 +1093,8 @@
     FILTER_STATE.query = (params.get('q') || '').trim();
     var limit = parseInt(params.get('limit') || '', 10);
     if ([20, 50, 100].indexOf(limit) !== -1) PAGINATION_STATE.pageSize = limit;
-    var offset = parseInt(params.get('offset') || '', 10);
-    if (Number.isFinite(offset) && offset > 0) {
-      PAGINATION_STATE.page = Math.floor(offset / PAGINATION_STATE.pageSize) + 1;
-    }
+    var pageParam = params.get('page') || '';
+    if (/^[1-9]\d*$/.test(pageParam)) PAGINATION_STATE.page = Number(pageParam);
   }
 
   /* Writes the current view state onto whatever URLSearchParams the caller
@@ -1109,8 +1107,8 @@
     if (FILTER_STATE.status) params.set('status', FILTER_STATE.status); else params.delete('status');
     if (FILTER_STATE.query) params.set('q', FILTER_STATE.query); else params.delete('q');
     if (PAGINATION_STATE.pageSize !== 20) params.set('limit', String(PAGINATION_STATE.pageSize)); else params.delete('limit');
-    var offset = (PAGINATION_STATE.page - 1) * PAGINATION_STATE.pageSize;
-    if (offset > 0) params.set('offset', String(offset)); else params.delete('offset');
+    if (PAGINATION_STATE.page > 1) params.set('page', String(PAGINATION_STATE.page)); else params.delete('page');
+    params.delete('offset');
     return params;
   }
 

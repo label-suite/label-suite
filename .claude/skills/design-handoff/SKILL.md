@@ -107,7 +107,7 @@ ID 是 `design-system-setup` 重跑時比對「哪些東西受影響」的鍵，
 | :--- | :--- | :--- |
 | 角色 | `?role=`。`shared/sidebar.js`、`task-management/task-detail.html`、`annotation/annotation-list.html`、`annotation/annotation-workspace.html`、`admin/user-management.html` 都讀它；任務角色另有 `?task_role=` | `role-` |
 | **模擬旗標** | `?sim_<情況>=1`，prototype 自己的約定，專門用來叫出**正常走不到或會被自動導走**的狀態：`sim_403`（`task-detail.html`）、`sim_delete_error`（`task-list.html`）、`sim_hold`（`verify-email.html`，擋住成功後的導向好讓面板留在畫面上）、`sim_logged_in`／`sim_logged_out`（`sidebar.js`） | `sim-` |
-| 其他 URL 參數 | 篩選與定位：`task_id`、`status`、`run_type`、`view`、`scenario`、`q`／`keyword`、`limit`／`page`（頁碼式表格的契約；使用者管理、標記清單、標記工作區轉手回清單、資料集分析列表四頁的原型目前仍讀 `offset`，交付包記原型實際讀的那個，轉成 `page` 後再改記 `page`）、`output_type`、`iaa_status`、`ap_stage`、`run_stage`、`q_state`／`s_state`、`invalid_task`、`unauthorized`、`notice` | `param-` |
+| 其他 URL 參數 | 篩選與定位：`task_id`、`status`、`run_type`、`view`、`scenario`、`q`／`keyword`、`limit`／`page`（頁碼式表格的契約；從 1 起算，不記 `offset`）、`output_type`、`iaa_status`、`ap_stage`、`run_stage`、`q_state`／`s_state`、`invalid_task`、`unauthorized`、`notice` | `param-` |
 | 分頁 | `?tab=`，或頁內切換；含動態載入的 `*.panels/`（`task-detail`）與 `*.partials/`（`dataset-analysis-detail`） | `tab-` |
 | 設定或資料 | 改種子資料（`*.data.js`）才看得到的：空清單、極值、不同狀態值 | `state-` |
 | 覆蓋層 | modal、toast、下拉、側滑 | `modal-`／`toast-` |
