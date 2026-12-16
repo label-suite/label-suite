@@ -190,5 +190,108 @@
       "emptyDraft": "No trial rounds yet. Create R1 first to start tracking agreement.",
       "unavailable": "Trial round data isn't available yet."
     }
+  },
+  "settings": {
+    "navLabel": "Settings sections",
+    "switched": "Switched to {{section}}",
+    "sections": {
+      "basic": "Task basics",
+      "labeling": "Label settings",
+      "guideline": "Annotation guideline",
+      "sampling": "Sampling settings",
+      "review": "Review Settings"
+    },
+    "edit": "Edit",
+    "editLabel": "Edit {{section}}",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "readOnly": {
+      "notDraft": "The task is no longer a draft",
+      "reviewer": "Only the project leader can edit",
+      "noPermission": "You don't have permission to edit task settings",
+      "notOpen": "This section isn't available yet"
+    },
+    "notAvailable": "This section isn't available yet. The other sections still work.",
+    "empty": "—",
+    "required": "required",
+    "basic": {
+      "rows": {
+        "name": "Task name",
+        "taskType": "Task type",
+        "dataset": "Dataset",
+        "createdBy": "Created by",
+        "createdAt": "Created at",
+        "updatedAt": "Last updated"
+      },
+      "taskType": "Categories: {{categories}}; Input type: {{inputType}}; Output types: {{outputTypes}}",
+      "nameSeparator": ", ",
+      "deletedUser": "Deleted user #{{code}}",
+      "datasetNote": "The dataset's file list, adding files and removing files will be available once dataset import opens.",
+      "fieldRolesNote": "The dataset isn't on the platform, so only column names and roles are listed.",
+      "errors": {
+        "nameRequired": "Task name is required",
+        "selectionIncomplete": "Pick at least one category, input type and output type.",
+        "datasetRequired": "Keep at least one dataset.",
+        "inputCount_one": "Input type \"{{name}}\" requires exactly {{count}} Input field in field preview",
+        "inputCount_other": "Input type \"{{name}}\" requires exactly {{count}} Input fields in field preview",
+        "listTitleColumn": "The list title column \"{{column}}\" can't become Output or unused"
+      }
+    },
+    "labeling": {
+      "rows": {
+        "configFile": "Config file",
+        "labelTypes": "Label types"
+      },
+      "noConfigFile": "No config file uploaded",
+      "typeSeparator": ", ",
+      "summarySeparator": " · ",
+      "summaryItem": "{{label}}: {{value}}",
+      "tagSeparator": ", ",
+      "yes": "Yes",
+      "no": "No",
+      "previewNote": "The dataset isn't on the platform, so the preview uses sample text.",
+      "apply": "Apply",
+      "applied": "Applied to Visual. Click Save to submit.",
+      "uploaded": "Config loaded. Press Apply, then Save.",
+      "templateLoaded": "Template loaded. Press Apply, then Save.",
+      "unapplied": "The config has unapplied changes. Press Apply, then Save.",
+      "formatLocked": "The config has unapplied changes. Press Apply before switching formats."
+    },
+    "selectionPlace": "Task basics",
+    "leave": {
+      "title": "Discard unsaved changes?",
+      "description": "This section has unsaved changes that will be lost if you leave.",
+      "cancel": "Cancel",
+      "discard": "Discard changes"
+    },
+    "impact": {
+      "title": "Saving resets the sampling settings",
+      "description": "You changed the task type or the dataset. After saving, the settings below go back to the defaults derived from the new dataset, and the annotation preview changes too:",
+      "setting": "Setting",
+      "current": "Current",
+      "after": "After saving",
+      "cancel": "Cancel",
+      "confirm": "Save and reset",
+      "settings": {
+        "samplingValue": "Per-round sample count"
+      },
+      "values": {
+        "samplingValue": "{{n}} items"
+      },
+      "noReset": {
+        "title": "Saving changes the annotation preview",
+        "description": "You changed the task type or the dataset. No sampling settings need resetting this time, but the annotation preview will change.",
+        "confirm": "Save"
+      }
+    },
+    "saveResult": {
+      "savedBasic": "Task basics updated",
+      "savedLabeling": "Label settings updated",
+      "failed": "Save failed and no changes took effect. Your edits are still here; press Save again.",
+      "notDraft": "The task is no longer a draft, so this section can't be edited and these changes were not saved.",
+      "conflict": "This section was updated while you were editing, so your changes were not saved. Press Cancel to discard them, then edit again.",
+      "tooLarge": "The settings are too large to save. Reduce the content, then press Save again."
+    }
   }
 }
