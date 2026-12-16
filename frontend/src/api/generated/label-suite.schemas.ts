@@ -1517,9 +1517,13 @@ export interface TaskCreationOutputType {
  *     name: The name in the request's language.
  *     selection: ``single`` when one of its output types may be chosen, ``multiple``
  *         when any number may.
+ *     dry_run_sample_ratio: The share of the dataset step three pre-fills as the
+ *         per-round sample, above 0 and below 1; the largest of the chosen categories
+ *         applies.
  *     output_types: Its output types; each output type sits in exactly one category.
  */
 export interface TaskCategoryOption {
+  dryRunSampleRatio: number;
   key: string;
   name: string;
   outputTypes: TaskCreationOutputType[];
@@ -1537,11 +1541,18 @@ export interface TaskCategoryOption {
  *     item_name_max_length: The most code points of each item-pair name.
  *     prefill_distinct_values_max: The most distinct values a single-label column
  *         may seed.
+ *     guideline_text_max_length: The most code points of each guideline text.
+ *     guideline_attachments_max_count: The most attachments each guideline group may
+ *         have.
+ *     guideline_attachment_max_bytes: The largest guideline attachment, in bytes.
  */
 export interface TaskCreationLimits {
   configFileMaxBytes: number;
   datasetFileMaxBytes: number;
   datasetMinRecords: number;
+  guidelineAttachmentMaxBytes: number;
+  guidelineAttachmentsMaxCount: number;
+  guidelineTextMaxLength: number;
   itemNameMaxLength: number;
   prefillDistinctValuesMax: number;
   taskNameMaxLength: number;

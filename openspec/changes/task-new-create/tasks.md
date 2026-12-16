@@ -55,7 +55,7 @@
   - 修改 `backend/app/modules/task/schemas/creation_options.py` 的 `TaskCategoryOption`（`dry_run_sample_ratio`）與 `TaskCreationLimits`（三個上限），`service/creation.py` 帶上。
   - 先寫測試：`backend/tests/unit/task/test_creation_options.py` 加「試標比例不合規則時服務起不來」五例（0、1、`true`、`"0.12"`、缺少）；`backend/tests/integration/task/test_task_creation_options.py` 的「中文的建立選項」「英文的建立選項」照 spec 的新 Then（比例與九個上限）；新增「試標比例隨設定改變而不改程式」的後端那一半（替身設定的「分類」比例 0.2 經 `app.dependency_overrides[get_task_creation_service]` 回 `0.2`）。
   - 驗證：兩種資料庫各跑 `cd backend && uv run pytest tests/unit/task/test_creation_options.py tests/integration/task/test_task_creation_options*.py -m 'not redis'`；`uv run mypy --strict app`。[@backend-developer]
-- [ ] 2.3 重新產生 openapi.json 與前端型別並確認與 api-contract 一致：在 repo 根目錄執行 `pnpm api:sync`。預期差異只有 ac §getTaskCreationOptions 的四個欄位：`TaskCategoryOption.dryRunSampleRatio`（number）與 `TaskCreationLimits` 的 `guidelineTextMaxLength`、`guidelineAttachmentsMaxCount`、`guidelineAttachmentMaxBytes`（integer），路徑、method、`operationId`、`tags`、回應碼不變；`frontend/src/api/generated/` 多出對應的欄位與 MSW mock。逐一核對後提交；`frontend/src/features/task-management/task-new/task-new-fixtures.test-helper.ts` 的替身建立選項補上四個欄位，前端全套檢查照舊全綠；跑共同約定的後端全套檢查七項。[@backend-developer]
+- [x] 2.3 重新產生 openapi.json 與前端型別並確認與 api-contract 一致：在 repo 根目錄執行 `pnpm api:sync`。預期差異只有 ac §getTaskCreationOptions 的四個欄位：`TaskCategoryOption.dryRunSampleRatio`（number）與 `TaskCreationLimits` 的 `guidelineTextMaxLength`、`guidelineAttachmentsMaxCount`、`guidelineAttachmentMaxBytes`（integer），路徑、method、`operationId`、`tags`、回應碼不變；`frontend/src/api/generated/` 多出對應的欄位與 MSW mock。逐一核對後提交；`frontend/src/features/task-management/task-new/task-new-fixtures.test-helper.ts` 的替身建立選項補上四個欄位，前端全套檢查照舊全綠；跑共同約定的後端全套檢查七項。[@backend-developer]
 
 ## 3. 後端：建立任務端點
 

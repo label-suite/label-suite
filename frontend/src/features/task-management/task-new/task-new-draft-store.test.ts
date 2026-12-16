@@ -78,6 +78,7 @@ const OPTIONS: TaskCreationOptionsData = {
       key: "cat_a",
       name: "甲類",
       selection: "single",
+      dryRunSampleRatio: 0.12,
       outputTypes: [
         { key: "out_a1", name: "甲一", settings: SETTINGS },
         { key: "out_a2", name: "甲二", settings: SETTINGS },
@@ -87,6 +88,7 @@ const OPTIONS: TaskCreationOptionsData = {
       key: "cat_b",
       name: "乙類",
       selection: "multiple",
+      dryRunSampleRatio: 0.18,
       outputTypes: [{ key: "out_b1", name: "乙一", settings: SETTINGS }],
     },
   ],
@@ -105,6 +107,9 @@ const OPTIONS: TaskCreationOptionsData = {
     configFileMaxBytes: 1_048_576,
     itemNameMaxLength: 100,
     prefillDistinctValuesMax: 500,
+    guidelineTextMaxLength: 10_000,
+    guidelineAttachmentsMaxCount: 10,
+    guidelineAttachmentMaxBytes: 20_971_520,
   },
 };
 

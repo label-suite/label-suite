@@ -37,6 +37,9 @@ const LIMITS = {
   configFileMaxBytes: 1048576,
   itemNameMaxLength: 100,
   prefillDistinctValuesMax: 500,
+  guidelineTextMaxLength: 10000,
+  guidelineAttachmentsMaxCount: 10,
+  guidelineAttachmentMaxBytes: 20971520,
 };
 
 /** The step-two declarations without the fields, as `output_settings.json` declares them. */
@@ -436,6 +439,7 @@ export const OPTIONS_ZH: TaskCreationOptionsData = {
       key: "classification",
       name: "分類",
       selection: "single",
+      dryRunSampleRatio: 0.12,
       outputTypes: [
         outputType("single_label", "單一標籤", "zh-TW"),
         outputType("multi_label", "多標籤", "zh-TW"),
@@ -445,6 +449,7 @@ export const OPTIONS_ZH: TaskCreationOptionsData = {
       key: "regression",
       name: "回歸",
       selection: "single",
+      dryRunSampleRatio: 0.15,
       outputTypes: [
         outputType("single_dimension", "單維度", "zh-TW"),
         outputType("multi_dimension", "多維度", "zh-TW"),
@@ -454,6 +459,7 @@ export const OPTIONS_ZH: TaskCreationOptionsData = {
       key: "sequence",
       name: "序列",
       selection: "multiple",
+      dryRunSampleRatio: 0.15,
       outputTypes: [
         outputType("sequence_tagging", "序列標註", "zh-TW"),
         outputType("entity_recognition", "實體辨識", "zh-TW"),
@@ -464,6 +470,7 @@ export const OPTIONS_ZH: TaskCreationOptionsData = {
       key: "generation",
       name: "生成",
       selection: "multiple",
+      dryRunSampleRatio: 0.18,
       outputTypes: [outputType("free_text", "自由文字", "zh-TW")],
     },
   ],
@@ -487,6 +494,7 @@ export const OPTIONS_EN: TaskCreationOptionsData = {
       key: "classification",
       name: "Classification",
       selection: "single",
+      dryRunSampleRatio: 0.12,
       outputTypes: [
         outputType("single_label", "Single Label", "en"),
         outputType("multi_label", "Multi-Label", "en"),
@@ -496,6 +504,7 @@ export const OPTIONS_EN: TaskCreationOptionsData = {
       key: "regression",
       name: "Regression",
       selection: "single",
+      dryRunSampleRatio: 0.15,
       outputTypes: [
         outputType("single_dimension", "Single Dimension", "en"),
         outputType("multi_dimension", "Multi-Dimension", "en"),
@@ -505,6 +514,7 @@ export const OPTIONS_EN: TaskCreationOptionsData = {
       key: "sequence",
       name: "Sequence",
       selection: "multiple",
+      dryRunSampleRatio: 0.15,
       outputTypes: [
         outputType("sequence_tagging", "Sequence Tagging", "en"),
         outputType("entity_recognition", "Entity Recognition", "en"),
@@ -515,6 +525,7 @@ export const OPTIONS_EN: TaskCreationOptionsData = {
       key: "generation",
       name: "Generation",
       selection: "multiple",
+      dryRunSampleRatio: 0.18,
       outputTypes: [outputType("free_text", "Free Text", "en")],
     },
   ],
