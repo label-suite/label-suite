@@ -150,7 +150,9 @@
     "label": "範例分頁",
     "first": "第一個分頁",
     "second": "第二個分頁",
-    "buttonLabel": "範例按鈕型分頁"
+    "third": "第三個分頁",
+    "buttonLabel": "範例按鈕型分頁",
+    "arrowLabel": "範例方向鍵分頁"
   },
   "listToolbar": {
     "meta": "手機直向堆疊；768px 起同一列、動作靠右",

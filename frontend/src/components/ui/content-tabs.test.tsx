@@ -8,7 +8,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter, Link } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ContentTab, ContentTabButton, ContentTabs } from "./content-tabs";
 
@@ -155,5 +155,137 @@ describe("ContentTabs, button type (role-settings design D13)", () => {
       "border-b-2",
     );
     expect(current).toHaveAttribute("data-state", "active");
+  });
+});
+
+const TASK_TABS = [
+  ["overview", "概覽"],
+  ["settings", "設定"],
+  ["work-log", "工時紀錄"],
+] as const;
+
+/** Props of {@link ArrowSample}. */
+interface ArrowSampleProps {
+  /** Turn the arrow-key navigation on. */
+  arrowKeys?: boolean;
+  /** Called with the tab a click selected. */
+  onSelect?: (value: string) => void;
+}
+
+/** Three link tabs that select themselves when clicked, like the task detail's row. */
+function ArrowSample({ arrowKeys = true, onSelect }: ArrowSampleProps) {
+  const [current, setCurrent] = useState("overview");
+  return (
+    <ContentTabs aria-label="任務分頁" arrowKeys={arrowKeys}>
+      {TASK_TABS.map(([value, label]) => (
+        <ContentTab
+          key={value}
+          href={`#${value}`}
+          active={value === current}
+          onClick={(event) => {
+            event.preventDefault();
+            setCurrent(value);
+            onSelect?.(value);
+          }}
+        >
+          {label}
+        </ContentTab>
+      ))}
+    </ContentTabs>
+  );
+}
+
+function tab(name: string): HTMLElement {
+  return screen.getByRole("tab", { name });
+}
+
+describe("ContentTabs, arrow keys (task-detail-overview design D9)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps only the selected tab in the Tab order", () => {
+    render(<ArrowSample />);
+
+    expect(tab("概覽")).toHaveAttribute("tabIndex", "0");
+    expect(tab("設定")).toHaveAttribute("tabIndex", "-1");
+    expect(tab("工時紀錄")).toHaveAttribute("tabIndex", "-1");
+  });
+
+  it("moves focus to the next tab with the right arrow and clicks it", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<ArrowSample onSelect={onSelect} />);
+
+    await user.tab();
+    expect(tab("概覽")).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(tab("設定")).toHaveFocus();
+    expect(tab("設定")).toHaveAttribute("aria-selected", "true");
+    expect(tab("設定")).toHaveAttribute("tabIndex", "0");
+    expect(tab("概覽")).toHaveAttribute("tabIndex", "-1");
+    expect(onSelect).toHaveBeenCalledWith("settings");
+  });
+
+  it("wraps from the last tab to the first, and from the first to the last", async () => {
+    const user = userEvent.setup();
+    render(<ArrowSample />);
+
+    await user.tab();
+    await user.keyboard("{ArrowLeft}");
+    expect(tab("工時紀錄")).toHaveFocus();
+    expect(tab("工時紀錄")).toHaveAttribute("aria-selected", "true");
+
+    await user.keyboard("{ArrowRight}");
+    expect(tab("概覽")).toHaveFocus();
+    expect(tab("概覽")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it.each(["Alt", "Control", "Meta", "Shift"])(
+    "leaves %s with the right arrow to the browser",
+    async (modifier) => {
+      const user = userEvent.setup();
+      const onSelect = vi.fn();
+      render(<ArrowSample onSelect={onSelect} />);
+
+      await user.tab();
+      await user.keyboard(`{${modifier}>}{ArrowRight}{/${modifier}}`);
+
+      expect(tab("概覽")).toHaveFocus();
+      expect(tab("概覽")).toHaveAttribute("aria-selected", "true");
+      expect(onSelect).not.toHaveBeenCalled();
+    },
+  );
+
+  it("scrolls the selected tab into view when it mounts and when it changes", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    const user = userEvent.setup();
+    render(<ArrowSample />);
+
+    expect(scroll).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+    expect(scroll.mock.contexts.at(-1)).toBe(tab("概覽"));
+
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+
+    expect(scroll.mock.contexts.at(-1)).toBe(tab("設定"));
+  });
+
+  it("behaves as before without arrowKeys: every tab in the Tab order, arrows ignored, no scrolling", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<ArrowSample arrowKeys={false} onSelect={onSelect} />);
+
+    for (const [, label] of TASK_TABS) {
+      expect(tab(label)).not.toHaveAttribute("tabIndex");
+    }
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+
+    expect(tab("概覽")).toHaveFocus();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(scroll).not.toHaveBeenCalled();
   });
 });

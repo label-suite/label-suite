@@ -1,7 +1,8 @@
 /**
  * The gallery sections of the primitives user-management adds (design D11,
- * task 6.1): Sheet from each side, and one working sample each of Content
- * Tabs, List Toolbar, Data Table and Pagination. Kept apart from
+ * task 6.1): Sheet from each side, and one working sample each of List
+ * Toolbar, Data Table and Pagination; Breadcrumb and Content Tabs live in
+ * navigation-sections.tsx. Kept apart from
  * dev-gallery-page.tsx so that page stays under its size ceiling
  * (eslint.config.js NAMED_EXEMPTIONS).
  */
@@ -10,7 +11,6 @@ import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { ContentTab, ContentTabButton, ContentTabs } from "@/components/ui/content-tabs";
 import {
   DataTable,
   DataTableBody,
@@ -38,13 +38,8 @@ import {
 } from "@/components/ui/sheet";
 
 import { GallerySection } from "./gallery-section";
-import { BreadcrumbSection } from "./navigation-sections";
-import {
-  catalogEntries,
-  contentTabsSampleValues,
-  galleryItem,
-  variantCatalog,
-} from "./variant-catalog";
+import { BreadcrumbSection, ContentTabsSection } from "./navigation-sections";
+import { catalogEntries, galleryItem, variantCatalog } from "./variant-catalog";
 
 const NAMESPACE = "devGallery";
 
@@ -78,59 +73,6 @@ export function SheetSection() {
         </div>
       ))}
     </GallerySection>
-  );
-}
-
-/** The Content Tabs section: a link row and a button group, each of two tabs, the first current. */
-export function ContentTabsSection() {
-  const { t } = useTranslation(NAMESPACE);
-
-  return (
-    <GallerySection
-      id="content-tabs"
-      title={t("sections.content-tabs")}
-      meta={t("count.samples", { n: contentTabsSampleValues.length })}
-    >
-      {catalogEntries(variantCatalog.contentTabs.sample).map(([sample]) => (
-        <div key={sample} data-gallery-item={galleryItem("content-tabs", "sample", sample)}>
-          {sample === "links" ? <LinkTabsSample /> : <ButtonTabsSample />}
-        </div>
-      ))}
-    </GallerySection>
-  );
-}
-
-/** Two link tabs, the first current. */
-function LinkTabsSample() {
-  const { t } = useTranslation(NAMESPACE);
-  return (
-    <ContentTabs aria-label={t("contentTabs.label")}>
-      <ContentTab active href="#content-tabs">
-        {t("contentTabs.first")}
-      </ContentTab>
-      <ContentTab href="#content-tabs">{t("contentTabs.second")}</ContentTab>
-    </ContentTabs>
-  );
-}
-
-/** Two button tabs that switch in place; the first starts current. */
-function ButtonTabsSample() {
-  const { t } = useTranslation(NAMESPACE);
-  const [current, setCurrent] = useState<"first" | "second">("first");
-  return (
-    <ContentTabs kind="buttons" aria-label={t("contentTabs.buttonLabel")}>
-      {(["first", "second"] as const).map((tab) => (
-        <ContentTabButton
-          key={tab}
-          active={tab === current}
-          onClick={() => {
-            setCurrent(tab);
-          }}
-        >
-          {t(`contentTabs.${tab}`)}
-        </ContentTabButton>
-      ))}
-    </ContentTabs>
   );
 }
 

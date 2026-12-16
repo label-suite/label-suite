@@ -280,10 +280,10 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     const user = userEvent.setup();
     renderGallery();
     const section = screen.getByRole("region", { name: "Content Tabs" });
-    expect(contentTabsSampleValues).toEqual(["links", "buttons"]);
-    expect(section.querySelectorAll("[data-gallery-item]")).toHaveLength(2);
+    expect(contentTabsSampleValues).toEqual(["links", "buttons", "arrowKeys"]);
+    expect(section.querySelectorAll("[data-gallery-item]")).toHaveLength(3);
 
-    const links = within(section).getByRole("tablist");
+    const links = within(section).getByRole("tablist", { name: "範例分頁" });
     expect(
       within(links)
         .getAllByRole("tab")
@@ -305,6 +305,36 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     expect(second).toHaveAttribute("aria-pressed", "true");
     expect(first).toHaveAttribute("aria-pressed", "false");
     expect(window.location.href).toBe(address);
+  });
+
+  it("Content Tabs 區塊展示方向鍵巡覽: a tablist with a roving tabindex whose right arrow moves focus and selection, wrapping", async () => {
+    const user = userEvent.setup();
+    renderGallery();
+    const section = screen.getByRole("region", { name: "Content Tabs" });
+    const item = section.querySelector<HTMLElement>(
+      itemSelector("content-tabs", "sample", "arrowKeys"),
+    );
+    if (item === null) throw new Error("the arrow-key sample is on the page");
+
+    const list = within(item).getByRole("tablist", { name: "範例方向鍵分頁" });
+    const tabs = within(list).getAllByRole("tab");
+    expect(tabs).toHaveLength(3);
+    expect(tabs.map((each) => each.getAttribute("tabIndex"))).toEqual(["0", "-1", "-1"]);
+    const [first, second, third] = tabs;
+    if (first === undefined || second === undefined || third === undefined) {
+      throw new Error("three tabs expected");
+    }
+
+    first.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(second).toHaveFocus();
+    expect(second).toHaveAttribute("aria-selected", "true");
+    expect(first).toHaveAttribute("aria-selected", "false");
+    expect(tabs.map((each) => each.getAttribute("tabIndex"))).toEqual(["-1", "0", "-1"]);
+
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(first).toHaveFocus();
+    expect(first).toHaveAttribute("aria-selected", "true");
   });
 
   it("derives each section's count from the declared values", () => {

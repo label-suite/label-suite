@@ -63,10 +63,11 @@ export const breadcrumbSampleValues = ["trail"] as const;
 export const breadcrumbSampleIdentifier = "3f2e1d0c-bbbb-4ccc-8ddd-0123456789ab";
 /**
  * The Content Tabs samples: a row of two link tabs, the first current
- * (user-management D11), and a group of two button tabs that switch in place
- * (role-settings design D13).
+ * (user-management D11), a group of two button tabs that switch in place
+ * (role-settings design D13), and a row of three link tabs with arrow-key
+ * navigation (task-detail-overview D9).
  */
-export const contentTabsSampleValues = ["links", "buttons"] as const;
+export const contentTabsSampleValues = ["links", "buttons", "arrowKeys"] as const;
 /** The List Toolbar sample: a search box, one select and an action. */
 export const listToolbarSampleValues = ["filters"] as const;
 /** The Data Table sample: a two-row table in its scroll region. */
@@ -226,7 +227,7 @@ export const variantCatalog = {
     sample: { trail: {} } satisfies Record<BreadcrumbSample, Demo>,
   },
   contentTabs: {
-    sample: { links: {}, buttons: {} } satisfies Record<ContentTabsSample, Demo>,
+    sample: { links: {}, buttons: {}, arrowKeys: {} } satisfies Record<ContentTabsSample, Demo>,
   },
   listToolbar: {
     sample: { filters: {} } satisfies Record<ListToolbarSample, Demo>,

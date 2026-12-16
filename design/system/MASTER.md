@@ -68,7 +68,7 @@
 | [card.md](components/card.md) | `components/ui/card.tsx` | `#card` |
 | [chip.md](components/chip.md) | `components/ui/chip.tsx` | `#chip` |
 | [color-dot.md](components/color-dot.md) | `components/ui/color-dot.tsx` | `#color-dot` |
-| [content-tabs.md](components/content-tabs.md) | `components/ui/content-tabs.tsx` | `#content-tabs` |
+| [content-tabs.md](components/content-tabs.md) | `components/ui/content-tabs.tsx`（可選的 `arrowKeys`：方向鍵巡覽） | `#content-tabs` |
 | [data-table.md](components/data-table.md) | `components/ui/data-table.tsx` | `#data-table` |
 | [date-range-picker.md](components/date-range-picker.md) | 未實作 | 無 |
 | [divider.md](components/divider.md) | `components/ui/separator.tsx` | `#separator` |
