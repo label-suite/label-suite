@@ -28,6 +28,7 @@
     "trace-id": "Trace ID",
     "tokens": "Token mapping",
     "sheet": "Sheet",
+    "breadcrumb": "Breadcrumb",
     "content-tabs": "Content Tabs",
     "list-toolbar": "List Toolbar",
     "data-table": "Data Table",
@@ -139,6 +140,11 @@
     "title": "Panel title",
     "description": "Subtitle",
     "body": "Scrolling content. Focus stays inside; Esc or a click on the mask closes it."
+  },
+  "breadcrumb": {
+    "meta": "The page supplies the separator; the last part truncates on one line, its hover title the full text",
+    "label": "Sample path",
+    "parent": "Up one level"
   },
   "contentTabs": {
     "label": "Sample tabs",

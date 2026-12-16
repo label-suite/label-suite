@@ -63,7 +63,7 @@
 | [avatar.md](components/avatar.md) | 未實作 | 無 |
 | [badge.md](components/badge.md) | `components/ui/badge.tsx` | `#badge` |
 | [brand-mark.md](components/brand-mark.md) | `components/brand-mark.tsx` | 無 |
-| [breadcrumb.md](components/breadcrumb.md) | 未實作 | 無 |
+| [breadcrumb.md](components/breadcrumb.md) | `components/ui/breadcrumb.tsx` | `#breadcrumb` |
 | [button.md](components/button.md) | `components/ui/button.tsx` | `#button` |
 | [card.md](components/card.md) | `components/ui/card.tsx` | `#card` |
 | [chip.md](components/chip.md) | `components/ui/chip.tsx` | `#chip` |

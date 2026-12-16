@@ -29,12 +29,13 @@ const PALETTE_CLASS =
  * popover and toast (workspace-tabs D11), switch (profile-settings P-D8), and
  * content-tabs, data-table, list-toolbar, pagination and sheet (user-management D11),
  * chip and progress (task-new-basics D8), and accordion, color-dot, tooltip and
- * textarea (task-new-output-settings D7).
+ * textarea (task-new-output-settings D7), and breadcrumb (task-detail-overview D9).
  */
 const PRIMITIVES = [
   "./accordion.tsx",
   "./alert.tsx",
   "./badge.tsx",
+  "./breadcrumb.tsx",
   "./button.tsx",
   "./card.tsx",
   "./chip.tsx",
@@ -64,7 +65,7 @@ describe("components/ui uses only semantic variables", () => {
     .filter((path) => !path.endsWith(".test.tsx"))
     .sort();
 
-  it("holds exactly the twenty-five primitives", () => {
+  it("holds exactly the twenty-six primitives", () => {
     expect(primitives).toEqual(PRIMITIVES);
   });
 
@@ -242,6 +243,11 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
   },
   {
     file: "button.tsx",
+    literal: "ring-[3px]",
+    reason: FOCUS_RING_REASON,
+  },
+  {
+    file: "breadcrumb.tsx",
     literal: "ring-[3px]",
     reason: FOCUS_RING_REASON,
   },

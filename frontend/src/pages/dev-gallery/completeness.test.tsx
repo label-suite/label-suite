@@ -26,6 +26,7 @@ import { renderGallery } from "./render-gallery.test-helper";
 import {
   accordionSampleValues,
   blockedSampleValues,
+  breadcrumbSampleValues,
   buttonStateValues,
   cardPartValues,
   colorDotSampleValues,
@@ -66,6 +67,7 @@ const PRIMITIVE_SECTIONS: Record<string, string> = {
   "list-toolbar.tsx": "list-toolbar",
   "pagination.tsx": "pagination",
   "sheet.tsx": "sheet",
+  "breadcrumb.tsx": "breadcrumb",
   "metric.tsx": "metric",
   "separator.tsx": "separator",
   "accordion.tsx": "accordion",
@@ -125,6 +127,7 @@ const DECLARED: Declared[] = [
   { component: "toast", axis: "variant", values: toastVariantValues },
   { component: "tooltip", axis: "sample", values: tooltipSampleValues },
   { component: "sheet", axis: "side", values: sheetSideValues },
+  { component: "breadcrumb", axis: "sample", values: breadcrumbSampleValues },
   { component: "content-tabs", axis: "sample", values: contentTabsSampleValues },
   { component: "list-toolbar", axis: "sample", values: listToolbarSampleValues },
   { component: "data-table", axis: "sample", values: dataTableSampleValues },
@@ -190,6 +193,7 @@ describe("variant catalog (layer 1)", () => {
     ["toast variant", variantCatalog.toast.variant, toastVariantValues],
     ["tooltip sample", variantCatalog.tooltip.sample, tooltipSampleValues],
     ["sheet side", variantCatalog.sheet.side, sheetSideValues],
+    ["breadcrumb sample", variantCatalog.breadcrumb.sample, breadcrumbSampleValues],
     ["content-tabs sample", variantCatalog.contentTabs.sample, contentTabsSampleValues],
     ["list-toolbar sample", variantCatalog.listToolbar.sample, listToolbarSampleValues],
     ["data-table sample", variantCatalog.dataTable.sample, dataTableSampleValues],
@@ -323,7 +327,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     }
   });
 
-  it("新原語各有一個區塊: names each of the twenty-six sections with an h2, in order", () => {
+  it("新原語各有一個區塊: names each of the twenty-seven sections with an h2, in order", () => {
     renderGallery();
 
     const titles = [
@@ -346,6 +350,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       "Skeleton · Empty",
       "Progress",
       "Sheet",
+      "Breadcrumb",
       "Content Tabs",
       "List Toolbar",
       "Data Table",
@@ -365,7 +370,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
         (section) => within(section).getAllByRole("heading", { level: 2 })[0]?.textContent,
       ),
     ).toEqual(titles);
-    expect(titles).toHaveLength(26);
+    expect(titles).toHaveLength(27);
     for (const title of titles) {
       const region = screen.getByRole("region", { name: title });
       expect(region.tagName).toBe("SECTION");

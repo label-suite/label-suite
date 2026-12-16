@@ -6,8 +6,8 @@
  * arrays at run time. The values below without a primitive array (Button
  * states, Input states, Switch states, Card parts, the Metric, Dialog, Popover,
  * Empty, Progress, Content Tabs, List Toolbar, Data Table, Pagination, Color
- * Dot, Accordion, Tooltip and Textarea samples) are declared by the catalog
- * itself.
+ * Dot, Accordion, Tooltip, Textarea and Breadcrumb samples) are declared by the
+ * catalog itself.
  */
 import type { AlertVariant } from "@/components/ui/alert";
 import type { BadgeVariant } from "@/components/ui/badge";
@@ -57,6 +57,10 @@ export const tooltipSampleValues = ["help"] as const;
 export const emptySampleValues = ["panel", "compact", "cell"] as const;
 /** The Progress sample: one named bar at a fixed value (task-new-basics D8). */
 export const progressSampleValues = ["bar"] as const;
+/** The Breadcrumb sample: a link, the separator `/` and the current page (task-detail-overview D9). */
+export const breadcrumbSampleValues = ["trail"] as const;
+/** The Breadcrumb sample's current page: a fixed 36-character id, unlike any real task id. */
+export const breadcrumbSampleIdentifier = "3f2e1d0c-bbbb-4ccc-8ddd-0123456789ab";
 /**
  * The Content Tabs samples: a row of two link tabs, the first current
  * (user-management D11), and a group of two button tabs that switch in place
@@ -108,6 +112,7 @@ export type EmptySample = (typeof emptySampleValues)[number];
 export type ProgressSample = (typeof progressSampleValues)[number];
 export type BlockedSample = (typeof blockedSampleValues)[number];
 export type TraceIdSample = (typeof traceIdSampleValues)[number];
+export type BreadcrumbSample = (typeof breadcrumbSampleValues)[number];
 export type ContentTabsSample = (typeof contentTabsSampleValues)[number];
 export type ListToolbarSample = (typeof listToolbarSampleValues)[number];
 export type DataTableSample = (typeof dataTableSampleValues)[number];
@@ -217,6 +222,9 @@ export const variantCatalog = {
   sheet: {
     side: { right: {}, bottom: {} } satisfies Record<SheetSide, Demo>,
   },
+  breadcrumb: {
+    sample: { trail: {} } satisfies Record<BreadcrumbSample, Demo>,
+  },
   contentTabs: {
     sample: { links: {}, buttons: {} } satisfies Record<ContentTabsSample, Demo>,
   },
@@ -246,10 +254,11 @@ export function galleryItem(component: string, axis: string, value: string): str
 }
 
 /**
- * The twenty-six sections, in page order; ids are the anchors the nav links
+ * The twenty-seven sections, in page order; ids are the anchors the nav links
  * to. Chip follows Badge and Progress follows Skeleton · Empty (task-new-basics
  * D8); Color Dot follows Chip, Accordion follows Separator and Tooltip follows
- * Toast (task-new-output-settings D7).
+ * Toast (task-new-output-settings D7); Breadcrumb sits between Sheet and
+ * Content Tabs (task-detail-overview D9).
  */
 export const gallerySections = [
   "button",
@@ -271,6 +280,7 @@ export const gallerySections = [
   "states",
   "progress",
   "sheet",
+  "breadcrumb",
   "content-tabs",
   "list-toolbar",
   "data-table",

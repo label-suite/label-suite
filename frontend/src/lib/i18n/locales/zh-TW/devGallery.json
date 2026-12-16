@@ -28,6 +28,7 @@
     "trace-id": "追蹤碼",
     "tokens": "Token 對照",
     "sheet": "Sheet",
+    "breadcrumb": "Breadcrumb",
     "content-tabs": "Content Tabs",
     "list-toolbar": "List Toolbar",
     "data-table": "Data Table",
@@ -139,6 +140,11 @@
     "title": "面板標題",
     "description": "副標題",
     "body": "內容區，可捲動。焦點鎖在面板內，Esc 或點遮罩關閉。"
+  },
+  "breadcrumb": {
+    "meta": "分隔符由使用處給；最後一節單行截斷，滑過提示是完整文字",
+    "label": "範例路徑",
+    "parent": "上一層"
   },
   "contentTabs": {
     "label": "範例分頁",

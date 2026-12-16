@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/sheet";
 
 import { GallerySection } from "./gallery-section";
+import { BreadcrumbSection } from "./navigation-sections";
 import {
   catalogEntries,
   contentTabsSampleValues,
@@ -240,11 +241,15 @@ export function PaginationSection() {
   );
 }
 
-/** The five sections above in page order, after Skeleton · Empty. */
+/**
+ * The five sections above in page order, after Skeleton · Empty, with
+ * Breadcrumb between Sheet and Content Tabs.
+ */
 export function ListPrimitiveSections() {
   return (
     <>
       <SheetSection />
+      <BreadcrumbSection />
       <ContentTabsSection />
       <ListToolbarSection />
       <DataTableSection />
