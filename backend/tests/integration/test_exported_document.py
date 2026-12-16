@@ -182,3 +182,45 @@ def test_no_operation_or_schema_triggers_or_reports_the_audit_purge(
     for name, schema in exported["components"]["schemas"].items():
         fields = _flat(" ".join([name, *schema.get("properties", {})]))
         assert not [word for word in words if word in fields], name
+
+
+TASK_CREATE_FIELDS = [
+    "name",
+    "categories",
+    "inputType",
+    "outputTypes",
+    "config",
+    "fieldRoles",
+    "listTitle",
+    "threadFields",
+    "rowSource",
+    "datasetRecordCount",
+    "samplingValue",
+    "isolationEnabled",
+    "annotatorGuidelineText",
+    "reviewerGuidelineText",
+    "forceGuideline",
+]
+"""The ``TaskCreateFields`` of api-contract §createTask, all required."""
+
+
+def test_the_create_task_payload_models_are_components(exported: dict[str, Any]) -> None:
+    components = exported["components"]["schemas"]
+    body = exported["paths"]["/api/v1/tasks"]["post"]["requestBody"]["content"][
+        "multipart/form-data"
+    ]["schema"]
+
+    assert body["properties"]["payload"]["contentSchema"] == {
+        "$ref": "#/components/schemas/TaskCreateFields"
+    }
+    fields = components["TaskCreateFields"]
+    assert set(fields["properties"]) == set(TASK_CREATE_FIELDS)
+    assert fields["required"] == TASK_CREATE_FIELDS
+    assert fields["additionalProperties"] is False
+    thread = components["TaskThreadFields"]
+    assert set(thread["properties"]) == {"column", "text", "speaker", "turnId", "replyTo"}
+    assert thread["required"] == ["column", "text", "speaker", "turnId", "replyTo"]
+    assert thread["additionalProperties"] is False
+    assert {"$ref": "#/components/schemas/TaskThreadFields"} in fields["properties"][
+        "threadFields"
+    ]["anyOf"]

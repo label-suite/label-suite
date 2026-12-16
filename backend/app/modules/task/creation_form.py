@@ -72,31 +72,12 @@ def invalid_form(field: str = "") -> RequestValidationError:
     )
 
 
-def _inline_definitions(schema: dict[str, Any]) -> dict[str, Any]:
-    """Return a model's JSON schema with its ``$defs`` written in place of each ``$ref``.
-
-    A ``#/$defs/...`` reference would resolve against the whole OpenAPI document once the
-    schema sits inside the request body, so the nested models are inlined instead. The
-    payload models have no recursive reference.
-    """
-    definitions: dict[str, Any] = schema.pop("$defs", {})
-
-    def inline(node: Any) -> Any:
-        if isinstance(node, dict):
-            reference = node.get("$ref")
-            if isinstance(reference, str) and reference.startswith("#/$defs/"):
-                return inline(definitions[reference.removeprefix("#/$defs/")])
-            return {key: inline(value) for key, value in node.items()}
-        if isinstance(node, list):
-            return [inline(item) for item in node]
-        return node
-
-    inlined: dict[str, Any] = inline(schema)
-    return inlined
-
-
 def task_create_multipart_schema() -> dict[str, object]:
-    """Describe the streamed request body and the required ``Idempotency-Key`` header."""
+    """Describe the streamed request body and the required ``Idempotency-Key`` header.
+
+    ``payload`` refers to the ``TaskCreateFields`` component, which the router
+    registers through ``OPENAPI_COMPONENT_MODELS``.
+    """
     files: dict[str, object] = {
         "type": "array",
         "items": {"type": "string", "format": "binary"},
@@ -106,7 +87,7 @@ def task_create_multipart_schema() -> dict[str, object]:
         _PAYLOAD: {
             "type": "string",
             "contentMediaType": "application/json",
-            "contentSchema": _inline_definitions(TaskCreateFields.model_json_schema(by_alias=True)),
+            "contentSchema": {"$ref": "#/components/schemas/TaskCreateFields"},
         },
     }
     properties.update({group: files for group in ATTACHMENT_GROUPS})

@@ -10,18 +10,22 @@
   renames generic components (``ApiResponse_HealthData_``) to their ``title``
   (``HealthDataResponse``). ``/openapi.json`` and the export command both read
   the cached result.
+- ``register_component_models`` lists request models an endpoint reads from its own
+  body (a multipart part, say), which FastAPI cannot collect from the route; the
+  generated document carries them as components so the frontend gets their types.
 - ``get_app_version`` reads ``[project].version`` from ``backend/pyproject.toml``
   so the version has a single source (Hard Rule 4).
 """
 
 import tomllib
 import typing
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute, iter_route_contexts
+from pydantic import BaseModel
 
 from app.core.paths import API_V1_PREFIX
 from app.core.schemas import ApiResponse, PaginatedResponse
@@ -33,6 +37,7 @@ __all__ = [
     "generate_operation_id",
     "get_app_version",
     "install_openapi",
+    "register_component_models",
     "singularize",
 ]
 
@@ -40,6 +45,7 @@ PYPROJECT_PATH = Path(__file__).resolve().parents[2] / "pyproject.toml"
 """``backend/pyproject.toml``, the single source of the app version."""
 
 COMPONENT_REF_PREFIX = "#/components/schemas/"
+_COMPONENT_MODELS_STATE = "openapi_component_models"
 ERROR_RESPONSE_COMPONENT = "ErrorResponse"
 _FASTAPI_VALIDATION_COMPONENTS = ("HTTPValidationError", "ValidationError")
 
@@ -74,9 +80,11 @@ class OperationIdCollisionError(Exception):
 
 
 class ComponentNameCollisionError(Exception):
-    """Raised when renaming a generic component would overwrite another component.
+    """Raised when a component name would stand for two different schemas.
 
-    The message names the target key and both source keys.
+    Renaming a generic component onto another component's key, or registering a
+    model whose name is a component with other content, raises it. The message
+    names the key and where each schema came from.
     """
 
 
@@ -291,12 +299,56 @@ def rename_generic_components(schema: dict[str, Any]) -> dict[str, Any]:
     return rewritten
 
 
+def register_component_models(app: FastAPI, models: Sequence[type[BaseModel]]) -> None:
+    """List request models the document must carry as components.
+
+    For an endpoint that reads its own body instead of declaring a ``Body`` or
+    ``Form`` parameter (so authorization runs before the body is read), FastAPI
+    never sees the model; the endpoint's ``openapi_extra`` can only ``$ref`` it.
+    Registered models are merged into ``components.schemas`` when the document is
+    generated, nested models included. Call it before the first ``app.openapi()``.
+
+    Args:
+        app: The app whose document gets the components.
+        models: The models, by their class name as the component key.
+    """
+    registered: list[type[BaseModel]] = getattr(app.state, _COMPONENT_MODELS_STATE, [])
+    registered.extend(models)
+    setattr(app.state, _COMPONENT_MODELS_STATE, registered)
+
+
+def _add_component(components: dict[str, Any], name: str, schema: dict[str, Any]) -> None:
+    existing = components.get(name)
+    if existing is None:
+        components[name] = schema
+    elif existing != schema:
+        raise ComponentNameCollisionError(
+            f"Component name collision: the registered model {name!r} differs from the "
+            "component already under that key"
+        )
+
+
+def _add_component_models(schema: dict[str, Any], models: Sequence[type[BaseModel]]) -> None:
+    """Merge each model's JSON schema, with its ``$defs``, into ``components.schemas``."""
+    if not models:
+        return
+    components: dict[str, Any] = schema.setdefault("components", {}).setdefault("schemas", {})
+    for model in models:
+        model_schema = model.model_json_schema(
+            by_alias=True, mode="validation", ref_template=COMPONENT_REF_PREFIX + "{model}"
+        )
+        for name, nested in model_schema.pop("$defs", {}).items():
+            _add_component(components, name, nested)
+        _add_component(components, model.__name__, model_schema)
+
+
 def install_openapi(app: FastAPI) -> None:
     """Replace ``app.openapi`` with the post-processed, cached generator.
 
     The first call checks operationId uniqueness again (routes may have been
     included after ``create_app``), runs FastAPI's default generator, rewrites
     ``422`` responses, drops ``HTTPValidationError``/``ValidationError`` and
+    adds the models of ``register_component_models`` to the components and
     renames generic components. The result is cached in ``app.openapi_schema``;
     on failure nothing is cached, so every later call fails the same way.
 
@@ -305,7 +357,8 @@ def install_openapi(app: FastAPI) -> None:
 
     Raises:
         OperationIdCollisionError: From the returned generator, on duplicate IDs.
-        ComponentNameCollisionError: From the returned generator, on a rename clash.
+        ComponentNameCollisionError: From the returned generator, on a rename clash
+            or a registered model whose name is taken by other content.
     """
     default_openapi: Callable[[], dict[str, Any]] = app.openapi
 
@@ -317,6 +370,7 @@ def install_openapi(app: FastAPI) -> None:
         # FastAPI cached the raw document; only the processed one may stay cached.
         app.openapi_schema = None
         _use_error_response_for_422(schema)
+        _add_component_models(schema, getattr(app.state, _COMPONENT_MODELS_STATE, []))
         processed = rename_generic_components(schema)
         app.openapi_schema = processed
         return processed

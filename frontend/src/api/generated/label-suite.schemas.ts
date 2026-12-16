@@ -1530,6 +1530,68 @@ export interface TaskCategoryOption {
   selection: TaskCategoryOptionSelection;
 }
 
+export type TaskCreateFieldsConfig = { [key: string]: unknown };
+
+export type TaskCreateFieldsFieldRoles = {[key: string]: 'unused' | 'evidence' | 'input' | 'output'};
+
+/**
+ * Which columns make a conversation thread; each value is a column name.
+ *
+ * Attributes:
+ *     column: The column holding the thread.
+ *     text: The column holding each turn's text.
+ *     speaker: The speaker column, or ``None``.
+ *     turn_id: The turn ID column, or ``None``.
+ *     reply_to: The column a turn replies through, or ``None``.
+ */
+export interface TaskThreadFields {
+  column: string;
+  replyTo: string | null;
+  speaker: string | null;
+  text: string;
+  turnId: string | null;
+}
+
+/**
+ * The four New Task steps as one request; every field is required.
+ *
+ * Attributes:
+ *     name: The task name as typed.
+ *     categories: The chosen category keys.
+ *     input_type: The chosen input type key.
+ *     output_types: The chosen output type keys, in the task's order.
+ *     config: The whole step-two configuration (``input_type``, ``item_names``,
+ *         ``outputs``), keys in snake_case.
+ *     field_roles: Each dataset column and what it is used for.
+ *     list_title: The column shown as each record's title, or ``None`` for automatic.
+ *     thread_fields: The thread columns, or ``None`` when there is no thread.
+ *     row_source: The path to the records inside the dataset file.
+ *     dataset_record_count: How many records the browser counted.
+ *     sampling_value: Records sampled per round.
+ *     isolation_enabled: Whether data isolation is on.
+ *     annotator_guideline_text: The annotators' guideline text; may be empty.
+ *     reviewer_guideline_text: The reviewers' guideline text; may be empty.
+ *     force_guideline: Whether the guideline is shown before annotating starts.
+ */
+export interface TaskCreateFields {
+  annotatorGuidelineText: string;
+  categories: string[];
+  config: TaskCreateFieldsConfig;
+  datasetRecordCount: number;
+  fieldRoles: TaskCreateFieldsFieldRoles;
+  forceGuideline: boolean;
+  inputType: string;
+  isolationEnabled: boolean;
+  listTitle: string | null;
+  name: string;
+  outputTypes: string[];
+  reviewerGuidelineText: string;
+  /** @maxItems 3 */
+  rowSource: (string | number)[];
+  samplingValue: number;
+  threadFields: TaskThreadFields | null;
+}
+
 /**
  * The created task, or on a replay the task the first send created.
  *

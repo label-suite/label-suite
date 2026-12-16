@@ -3021,6 +3021,133 @@
         "title": "TaskCategoryOption",
         "type": "object"
       },
+      "TaskCreateFields": {
+        "additionalProperties": false,
+        "description": "The four New Task steps as one request; every field is required.\n\nAttributes:\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    config: The whole step-two configuration (``input_type``, ``item_names``,\n        ``outputs``), keys in snake_case.\n    field_roles: Each dataset column and what it is used for.\n    list_title: The column shown as each record's title, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None`` when there is no thread.\n    row_source: The path to the records inside the dataset file.\n    dataset_record_count: How many records the browser counted.\n    sampling_value: Records sampled per round.\n    isolation_enabled: Whether data isolation is on.\n    annotator_guideline_text: The annotators' guideline text; may be empty.\n    reviewer_guideline_text: The reviewers' guideline text; may be empty.\n    force_guideline: Whether the guideline is shown before annotating starts.",
+        "properties": {
+          "annotatorGuidelineText": {
+            "title": "Annotatorguidelinetext",
+            "type": "string"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "datasetRecordCount": {
+            "title": "Datasetrecordcount",
+            "type": "integer"
+          },
+          "fieldRoles": {
+            "additionalProperties": {
+              "enum": [
+                "unused",
+                "evidence",
+                "input",
+                "output"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 1000,
+            "title": "Fieldroles",
+            "type": "object"
+          },
+          "forceGuideline": {
+            "title": "Forceguideline",
+            "type": "boolean"
+          },
+          "inputType": {
+            "title": "Inputtype",
+            "type": "string"
+          },
+          "isolationEnabled": {
+            "title": "Isolationenabled",
+            "type": "boolean"
+          },
+          "listTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listtitle"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outputTypes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "reviewerGuidelineText": {
+            "title": "Reviewerguidelinetext",
+            "type": "string"
+          },
+          "rowSource": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ]
+            },
+            "maxItems": 3,
+            "title": "Rowsource",
+            "type": "array"
+          },
+          "samplingValue": {
+            "title": "Samplingvalue",
+            "type": "integer"
+          },
+          "threadFields": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskThreadFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "categories",
+          "inputType",
+          "outputTypes",
+          "config",
+          "fieldRoles",
+          "listTitle",
+          "threadFields",
+          "rowSource",
+          "datasetRecordCount",
+          "samplingValue",
+          "isolationEnabled",
+          "annotatorGuidelineText",
+          "reviewerGuidelineText",
+          "forceGuideline"
+        ],
+        "title": "TaskCreateFields",
+        "type": "object"
+      },
       "TaskCreatedData": {
         "additionalProperties": false,
         "description": "The created task, or on a replay the task the first send created.\n\nAttributes:\n    task_id: The task ID.",
@@ -3920,6 +4047,62 @@
           "label"
         ],
         "title": "TaskSettingChoice",
+        "type": "object"
+      },
+      "TaskThreadFields": {
+        "additionalProperties": false,
+        "description": "Which columns make a conversation thread; each value is a column name.\n\nAttributes:\n    column: The column holding the thread.\n    text: The column holding each turn's text.\n    speaker: The speaker column, or ``None``.\n    turn_id: The turn ID column, or ``None``.\n    reply_to: The column a turn replies through, or ``None``.",
+        "properties": {
+          "column": {
+            "title": "Column",
+            "type": "string"
+          },
+          "replyTo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replyto"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "turnId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnid"
+          }
+        },
+        "required": [
+          "column",
+          "text",
+          "speaker",
+          "turnId",
+          "replyTo"
+        ],
+        "title": "TaskThreadFields",
         "type": "object"
       },
       "TextField": {
@@ -7921,184 +8104,7 @@
                   "payload": {
                     "contentMediaType": "application/json",
                     "contentSchema": {
-                      "additionalProperties": false,
-                      "description": "The four New Task steps as one request; every field is required.\n\nAttributes:\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    config: The whole step-two configuration (``input_type``, ``item_names``,\n        ``outputs``), keys in snake_case.\n    field_roles: Each dataset column and what it is used for.\n    list_title: The column shown as each record's title, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None`` when there is no thread.\n    row_source: The path to the records inside the dataset file.\n    dataset_record_count: How many records the browser counted.\n    sampling_value: Records sampled per round.\n    isolation_enabled: Whether data isolation is on.\n    annotator_guideline_text: The annotators' guideline text; may be empty.\n    reviewer_guideline_text: The reviewers' guideline text; may be empty.\n    force_guideline: Whether the guideline is shown before annotating starts.",
-                      "properties": {
-                        "annotatorGuidelineText": {
-                          "title": "Annotatorguidelinetext",
-                          "type": "string"
-                        },
-                        "categories": {
-                          "items": {
-                            "type": "string"
-                          },
-                          "title": "Categories",
-                          "type": "array"
-                        },
-                        "config": {
-                          "additionalProperties": true,
-                          "title": "Config",
-                          "type": "object"
-                        },
-                        "datasetRecordCount": {
-                          "title": "Datasetrecordcount",
-                          "type": "integer"
-                        },
-                        "fieldRoles": {
-                          "additionalProperties": {
-                            "enum": [
-                              "unused",
-                              "evidence",
-                              "input",
-                              "output"
-                            ],
-                            "type": "string"
-                          },
-                          "maxProperties": 1000,
-                          "title": "Fieldroles",
-                          "type": "object"
-                        },
-                        "forceGuideline": {
-                          "title": "Forceguideline",
-                          "type": "boolean"
-                        },
-                        "inputType": {
-                          "title": "Inputtype",
-                          "type": "string"
-                        },
-                        "isolationEnabled": {
-                          "title": "Isolationenabled",
-                          "type": "boolean"
-                        },
-                        "listTitle": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "title": "Listtitle"
-                        },
-                        "name": {
-                          "title": "Name",
-                          "type": "string"
-                        },
-                        "outputTypes": {
-                          "items": {
-                            "type": "string"
-                          },
-                          "title": "Outputtypes",
-                          "type": "array"
-                        },
-                        "reviewerGuidelineText": {
-                          "title": "Reviewerguidelinetext",
-                          "type": "string"
-                        },
-                        "rowSource": {
-                          "items": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "minimum": 0,
-                                "type": "integer"
-                              }
-                            ]
-                          },
-                          "maxItems": 3,
-                          "title": "Rowsource",
-                          "type": "array"
-                        },
-                        "samplingValue": {
-                          "title": "Samplingvalue",
-                          "type": "integer"
-                        },
-                        "threadFields": {
-                          "anyOf": [
-                            {
-                              "additionalProperties": false,
-                              "description": "Which columns make a conversation thread; each value is a column name.\n\nAttributes:\n    column: The column holding the thread.\n    text: The column holding each turn's text.\n    speaker: The speaker column, or ``None``.\n    turn_id: The turn ID column, or ``None``.\n    reply_to: The column a turn replies through, or ``None``.",
-                              "properties": {
-                                "column": {
-                                  "title": "Column",
-                                  "type": "string"
-                                },
-                                "replyTo": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ],
-                                  "title": "Replyto"
-                                },
-                                "speaker": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ],
-                                  "title": "Speaker"
-                                },
-                                "text": {
-                                  "title": "Text",
-                                  "type": "string"
-                                },
-                                "turnId": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ],
-                                  "title": "Turnid"
-                                }
-                              },
-                              "required": [
-                                "column",
-                                "text",
-                                "speaker",
-                                "turnId",
-                                "replyTo"
-                              ],
-                              "title": "TaskThreadFields",
-                              "type": "object"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "name",
-                        "categories",
-                        "inputType",
-                        "outputTypes",
-                        "config",
-                        "fieldRoles",
-                        "listTitle",
-                        "threadFields",
-                        "rowSource",
-                        "datasetRecordCount",
-                        "samplingValue",
-                        "isolationEnabled",
-                        "annotatorGuidelineText",
-                        "reviewerGuidelineText",
-                        "forceGuideline"
-                      ],
-                      "title": "TaskCreateFields",
-                      "type": "object"
+                      "$ref": "#/components/schemas/TaskCreateFields"
                     },
                     "type": "string"
                   },

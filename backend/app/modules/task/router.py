@@ -44,12 +44,14 @@ from app.modules.task.output_types import OutputTypeCatalog, get_output_type_cat
 from app.modules.task.schemas import (
     MAX_TASK_LIST_LIMIT,
     TaskCreatedData,
+    TaskCreateFields,
     TaskCreationOptionsData,
     TaskListAccessData,
     TaskListItem,
     TaskListKeyword,
     TaskListQuery,
     TaskOutputTypeCatalogData,
+    TaskThreadFields,
 )
 from app.modules.task.service import (
     TaskArchiveService,
@@ -63,9 +65,18 @@ from app.modules.task.service import (
 )
 from app.modules.task.statuses import AnnotationStage, TaskStatus
 
-__all__ = ["router"]
+__all__ = [
+    "EXPECTED_ACCOUNT_HEADER",
+    "IDEMPOTENCY_KEY_HEADER",
+    "OPENAPI_COMPONENT_MODELS",
+    "router",
+]
 
 router = APIRouter()
+
+OPENAPI_COMPONENT_MODELS = (TaskCreateFields, TaskThreadFields)
+"""Request models ``createTask`` reads from its multipart body itself; the assembly point
+registers them as OpenAPI components so the frontend gets their types."""
 
 _ERROR: dict[str, object] = {"model": ErrorResponse}
 REQUIRE_VIEW = require_permission(PermissionKey.TASK_LIST_VIEW)
