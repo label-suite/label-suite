@@ -6,8 +6,9 @@ choose the creator, the update time, the archive state and the members, so they 
 their tasks the way the backend's own test factory does
 (``backend/tests/factories/tasks.py``): through the ORM, a task with its first
 configuration and guideline versions in one transaction, then the memberships. The
-guideline version is empty, as when step four of task creation is left empty, and the task
-samples one record per round with data isolation on and no forced guideline. Nothing here
+guideline version is empty, as when step four of task creation is left empty, unless
+``--reviewer-guideline`` puts text in the reviewers' half for an answer-isolation journey;
+the task samples one record per round with data isolation on and no forced guideline. Nothing here
 issues a sign-in cookie; every journey still signs in through the real sign-in page. The
 data is made up and holds no ground-truth answer (Hard Rule 6).
 
@@ -125,9 +126,11 @@ async def _add_one(db: AsyncSession, args: argparse.Namespace, name: str) -> uui
             version_no=1,
             annotator_guideline_text="",
             annotator_guideline_assets=[],
-            reviewer_guideline_text="",
+            reviewer_guideline_text=args.reviewer_guideline,
             reviewer_guideline_assets=[],
-            content_digest=_digest(_EMPTY_GUIDELINE),
+            content_digest=_digest(
+                {**_EMPTY_GUIDELINE, "reviewer_guideline_text": args.reviewer_guideline}
+            ),
         )
     )
     for spec in args.member:
@@ -226,6 +229,9 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("--archived", action="store_true")
     add.add_argument("--member", action="append", default=[], help="email:role[:removed]")
     add.add_argument("--count", type=int, default=1, help="how many tasks, numbered")
+    add.add_argument(
+        "--reviewer-guideline", default="", help="the reviewers' guideline text of version 1"
+    )
     add.set_defaults(run=_add)
 
     show = commands.add_parser("show", help="read one task back by id")
