@@ -52,13 +52,11 @@ export interface TabDisplay {
   reportsUnsaved: boolean;
 }
 
-/** The task name a page reported; either language may be missing. */
-export interface TaskName {
-  /** Traditional Chinese name, or null. */
-  zh: string | null;
-  /** English name, or null. */
-  en: string | null;
-}
+/**
+ * The task name a page reported, or null when none was. A task has one name
+ * whatever the interface language (task-detail-overview design D3).
+ */
+export type TaskName = string | null;
 
 /** One open tab. */
 export interface WorkspaceTab {

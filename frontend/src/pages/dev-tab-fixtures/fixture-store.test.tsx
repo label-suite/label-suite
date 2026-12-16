@@ -43,17 +43,19 @@ afterEach(() => {
 });
 
 describe("fixture tasks", () => {
-  it("has at least three tasks: both names, Chinese only, and a 120-character name", () => {
+  it("has at least three tasks, each with one name, one of them 120 characters long", () => {
     expect(FIXTURE_TASKS.length).toBeGreaterThanOrEqual(3);
-    expect(FIXTURE_TASKS.some((task) => task.zh !== null && task.en !== null)).toBe(true);
-    expect(FIXTURE_TASKS.some((task) => task.en === null)).toBe(true);
-    expect(FIXTURE_TASKS.some((task) => (task.zh ?? "").length === 120)).toBe(true);
+    expect(FIXTURE_TASKS.every((task) => task.name.trim() !== "")).toBe(true);
+    expect(FIXTURE_TASKS.some((task) => task.name.length === 120)).toBe(true);
   });
 
   it("reads as visible, denied, not found, and name unavailable by the controls", () => {
     const [first] = FIXTURE_TASKS;
     if (first === undefined) throw new Error("a fixture task");
-    expect(readFixtureTask(first.id)).toMatchObject({ kind: "visible", task: { zh: first.zh } });
+    expect(readFixtureTask(first.id)).toMatchObject({
+      kind: "visible",
+      task: { name: first.name },
+    });
 
     revokeFixtureTask(first.id);
     expect(readFixtureTask(first.id)).toEqual({ kind: "denied" });

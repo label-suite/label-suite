@@ -57,7 +57,7 @@ describe("任務編號取自查詢參數", () => {
 
     const opened = outcome.state.tabs[0];
     expect(opened?.taskId).toBe("T-1024");
-    expect(opened === undefined ? null : tabTitle(opened, zh, "zh-TW")).toBe("詳情 T-1024");
+    expect(opened === undefined ? null : tabTitle(opened, zh)).toBe("詳情 T-1024");
   });
 });
 

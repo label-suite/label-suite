@@ -53,40 +53,50 @@ function pageTab(key: string): WorkspaceTab {
   });
 }
 
-const NEWS = { zh: "新聞情緒標記", en: "News Sentiment" };
+const NEWS = "新聞情緒標記";
 
 function title(each: WorkspaceTab, language: AppLanguage = "zh-TW"): string {
-  return tabTitle(each, translator(language), language);
+  return tabTitle(each, translator(language));
 }
 
 describe("resolveTaskName", () => {
-  it("prefers the current language, then the other one, then the task id", () => {
-    expect(resolveTaskName(NEWS, "T-1", "zh-TW")).toBe("新聞情緒標記");
-    expect(resolveTaskName(NEWS, "T-1", "en")).toBe("News Sentiment");
-    expect(resolveTaskName({ zh: "客服意圖分類", en: null }, "T-1", "en")).toBe("客服意圖分類");
-    expect(resolveTaskName({ zh: null, en: "Only English" }, "T-1", "zh-TW")).toBe("Only English");
-    expect(resolveTaskName({ zh: "", en: null }, "T-1024", "zh-TW")).toBe("T-1024");
-    expect(resolveTaskName({ zh: null, en: null }, null, "zh-TW")).toBeNull();
+  it("is the reported or recorded name, then the task id, whatever the language", () => {
+    expect(resolveTaskName(NEWS, "T-1")).toBe("新聞情緒標記");
+    expect(resolveTaskName("", "T-1024")).toBe("T-1024");
+    expect(resolveTaskName("   ", "T-1024")).toBe("T-1024");
+    expect(resolveTaskName(null, "T-1024")).toBe("T-1024");
+    expect(resolveTaskName(null, null)).toBeNull();
   });
 });
 
 describe("tabTitle", () => {
-  it("任務名稱查不到時退回: the recorded name, then the task id, never blank", () => {
+  it("任務名稱查不到時退回: reported, recorded, task id, then the kind name", () => {
     const recorded = tab("d", "/tasks/T-1024/detail", {
       declaration: TASK_DETAIL,
-      taskName: { zh: "新聞情緒標記", en: null },
+      taskName: "新聞情緒標記",
       taskId: "T-1024",
     });
     expect(title(recorded)).toBe("詳情 新聞情緒標記");
 
-    const nothing = { ...recorded, taskName: { zh: null, en: null } };
+    const nothing = { ...recorded, taskName: null };
     expect(title(nothing)).toBe("詳情 T-1024");
 
     const noId = { ...nothing, taskId: null };
     expect(title(noId)).toBe("詳情 任務詳情");
   });
 
-  it("英文介面的小標籤: seven chips, and an English name falling back to Chinese", () => {
+  it("任務名稱不隨介面語言改變", () => {
+    const news = tab("d", "/tasks/T-1/detail", {
+      declaration: TASK_DETAIL,
+      taskName: NEWS,
+      taskId: "T-1",
+    });
+
+    expect(title(news)).toBe("詳情 新聞情緒標記");
+    expect(title(news, "en")).toBe("Detail 新聞情緒標記");
+  });
+
+  it("英文介面的小標籤: seven chips with the task's one name", () => {
     const chips = [
       tab("1", "/tasks/T-1/workspace?mode=annotate", { declaration: WORKSPACE }),
       tab("2", "/tasks/T-1/workspace?mode=review", { declaration: WORKSPACE }),
@@ -98,19 +108,14 @@ describe("tabTitle", () => {
     ].map((each) => ({ ...each, taskName: NEWS, taskId: "T-1" }));
 
     expect(chips.map((each) => title(each, "en"))).toEqual([
-      "Annotate News Sentiment",
-      "Review News Sentiment",
-      "Exception Disposition News Sentiment",
-      "Detail News Sentiment",
-      "Dry Run R1 News Sentiment",
-      "Official News Sentiment",
-      "Analysis News Sentiment",
+      "Annotate 新聞情緒標記",
+      "Review 新聞情緒標記",
+      "Exception Disposition 新聞情緒標記",
+      "Detail 新聞情緒標記",
+      "Dry Run R1 新聞情緒標記",
+      "Official 新聞情緒標記",
+      "Analysis 新聞情緒標記",
     ]);
-    const chineseOnly = {
-      ...tab("8", "/tasks/T-2/workspace?mode=annotate", { declaration: WORKSPACE }),
-      taskName: { zh: "客服意圖分類", en: null },
-    };
-    expect(title(chineseOnly, "en")).toBe("Annotate 客服意圖分類");
   });
 
   it("shows the chips in Traditional Chinese", () => {
@@ -154,7 +159,7 @@ describe("tabKindName", () => {
 describe("matchesTabFilter", () => {
   const alpha = {
     ...tab("a", "/tasks/T-9/detail", { declaration: TASK_DETAIL }),
-    taskName: { zh: "Alpha Corpus", en: "Alpha Corpus" },
+    taskName: "Alpha Corpus",
   };
   const annotate = {
     ...tab("b", "/tasks/T-1/workspace?mode=annotate", { declaration: WORKSPACE }),
@@ -168,7 +173,7 @@ describe("matchesTabFilter", () => {
     language: AppLanguage = "zh-TW",
   ): string[] {
     return tabs
-      .filter((each) => matchesTabFilter(query, each, translator(language), language))
+      .filter((each) => matchesTabFilter(query, each, translator(language)))
       .map((each) => title(each, language));
   }
 
@@ -189,8 +194,8 @@ describe("matchesTabFilter", () => {
     };
 
     expect(matching("task detail", [detail, official, annotate], "en")).toEqual([
-      "Detail News Sentiment",
-      "Official News Sentiment",
+      "Detail 新聞情緒標記",
+      "Official 新聞情緒標記",
     ]);
   });
 

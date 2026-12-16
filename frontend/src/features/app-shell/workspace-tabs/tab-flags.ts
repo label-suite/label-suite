@@ -4,10 +4,10 @@
  * remembered scroll position. Each returns a new state and leaves the others
  * as they were; an unknown id changes nothing.
  */
-import { findTab, withActive, type TaskName, type WorkspaceTabsState } from "./tab-model";
+import { findTab, withActive, type WorkspaceTabsState } from "./tab-model";
 
-/** What a page reports about its task name: the names, or that it cannot find them. */
-export type TaskNameReport = Partial<TaskName> | "unavailable";
+/** What a page reports about its task name: the name, or that it cannot find it. */
+export type TaskNameReport = { name: string } | "unavailable";
 
 function updateTab(
   state: WorkspaceTabsState,
@@ -68,10 +68,8 @@ export function setTaskName(
   report: TaskNameReport,
 ): WorkspaceTabsState {
   if (report === "unavailable") return state;
-  const taskName = { zh: report.zh ?? null, en: report.en ?? null };
-  return updateTab(state, id, (tab) =>
-    tab.taskName.zh === taskName.zh && tab.taskName.en === taskName.en ? tab : { ...tab, taskName },
-  );
+  const taskName = report.name;
+  return updateTab(state, id, (tab) => (tab.taskName === taskName ? tab : { ...tab, taskName }));
 }
 
 /** Remembers the window scroll position of the tab being left (design D7). */

@@ -93,7 +93,7 @@ export function tab(
     id,
     url,
     display: displayFor(declaration, url),
-    taskName: { zh: null, en: null },
+    taskName: null,
     taskId: null,
     lastActiveAt: 0,
     unsaved: false,
