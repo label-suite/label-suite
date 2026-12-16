@@ -125,7 +125,7 @@
   驗證：`E2E_BASE_URL=http://localhost:5762 E2E_API_URL=http://localhost:8762 pnpm --filter e2e test task-management/`；`pnpm --filter e2e test:static`。[@frontend-developer]
 
 - [x] 8.2 既有 E2E 的第三步骨架斷言改寫：`e2e/task-management/task-new.spec.ts` 的 `test.describe("第三步骨架")`（約第 798 行）、`task-new-step-two.spec.ts` 與 `task-new-step-two-handover.spec.ts` 裡「進第三步骨架」的斷言改成第三步卡片（spec「第一步不送出資料集且建立選項碰不到答案」的「第二步設定與試標都不送出」）；「帶入結果與設定內容不進瀏覽器儲存」那一段改寫成「預覽上的試標不進瀏覽器儲存」（spec 已移除原 Scenario，clarification Q2）。驗證：同 8.1 指令全綠。[@frontend-developer]
-- [ ] 8.3 `scenario-ledger.json`：加四筆 `status: "partial"`：`03-02-S188`（`issue: 766`，本單驗抽樣筆數與資料隔離確實保存）、`03-02-S199`（`issue: 766`，本單驗成員資格寫入與任務列表該列可刪除）、`03-02-S200`（`issue: 766`，本單驗說明與附件存進標記員那一組）、`03-02-S203`（`issue: 763`，本單驗以 push 前往任務詳情網址、新增任務頁籤移除；任務詳情頁籤與畫面待 #763），`note` 寫明本單驗到哪裡、餘下哪一半（clarification §移出本次的驗收標準）；兩層都完整驗同一個 ID 的情形加 `owner`（以實際標註為準）。驗證：`node scripts/check-scenario-coverage.mjs --check-input` 通過；`pnpm check:scenarios --page 03-02 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 回報 0 個 finding。[@frontend-developer]
+- [x] 8.3 `scenario-ledger.json`：加四筆 `status: "partial"`：`03-02-S188`（`issue: 766`，本單驗抽樣筆數與資料隔離確實保存）、`03-02-S199`（`issue: 766`，本單驗成員資格寫入與任務列表該列可刪除）、`03-02-S200`（`issue: 766`，本單驗說明與附件存進標記員那一組）、`03-02-S203`（`issue: 763`，本單驗以 push 前往任務詳情網址、新增任務頁籤移除；任務詳情頁籤與畫面待 #763），`note` 寫明本單驗到哪裡、餘下哪一半（clarification §移出本次的驗收標準）；兩層都完整驗同一個 ID 的情形加 `owner`（以實際標註為準）。驗證：`node scripts/check-scenario-coverage.mjs --check-input` 通過；`pnpm check:scenarios --page 03-02 --kind NO_OWNER,OWNER_UNTAGGED,OWNER_NOT_NEEDED,MALFORMED,UNKNOWN_ID` 回報 0 個 finding。[@frontend-developer]
 
 ## 9. 公開入口與部署文件
 
