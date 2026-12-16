@@ -45,6 +45,8 @@ LANDED_TABLES: frozenset[str] = frozenset(
         "task",
         "task_config_version",
         "task_membership",
+        "task_guideline_version",
+        "task_creation_request",
     }
 )
 """Tables that already exist; the loaded metadata must contain all of them (subset check)."""

@@ -37,7 +37,7 @@
 
 ## 1. 資料表與 migration
 
-- [ ] 1.1 新的兩張表與 `task` 第二批四欄（sd §資料模型異動、§元件清單 Model 三列；D10；spec「建立時一次完成四件事並建出草稿」「同一次建立的重送」）：
+- [x] 1.1 新的兩張表與 `task` 第二批四欄（sd §資料模型異動、§元件清單 Model 三列；D10；spec「建立時一次完成四件事並建出草稿」「同一次建立的重送」）：
   - 新增 `backend/app/modules/task/models/guideline_versions.py`（`TaskGuidelineVersion`）、`models/creation_requests.py`（`TaskCreationRequest`）；修改 `models/tasks.py`（四欄、`ck_task_sampling_value_positive`、指向 `task_guideline_version(task_id, id)` 的延後複合 FK，`use_alter=True`）與 `models/__init__.py`。
   - 新增 `backend/alembic/versions/<日期>_<revision>_add_task_creation_tables.py`，`down_revision = "62c090bfe99d"`：upgrade 與 downgrade 開頭數 `task` 的列，有列就以說明停下；PostgreSQL 以 `ALTER TABLE`，SQLite 以重建空的 `task` 表並重建 `ix_task_updated_at_id`。
   - 修改 `backend/tests/factories/tasks.py` 的 `add_task`：一起寫第 1 版指引（空字串、空清單）、`sampling_value`、`isolation_enabled`、`force_guideline`，參數可覆寫（sd T5）。

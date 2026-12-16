@@ -1,11 +1,15 @@
 """Arrange task state for the e2e journeys directly in this run's database.
 
-There is no endpoint that creates a task yet (spec 03-02 is not built), so the task
-list journeys write their tasks the way the backend's own test factory does
-(``backend/tests/factories/tasks.py``): through the ORM, a task and its first
-configuration version in one transaction, then the memberships. Nothing here issues a
-sign-in cookie; every journey still signs in through the real sign-in page. The data is
-made up and holds no ground-truth answer (Hard Rule 6).
+The endpoint that creates a task exists, but it always makes the signed-in account the
+creator, stamps the current time and adds no other member. The task list journeys need to
+choose the creator, the update time, the archive state and the members, so they still write
+their tasks the way the backend's own test factory does
+(``backend/tests/factories/tasks.py``): through the ORM, a task with its first
+configuration and guideline versions in one transaction, then the memberships. The
+guideline version is empty, as when step four of task creation is left empty, and the task
+samples one record per round with data isolation on and no forced guideline. Nothing here
+issues a sign-in cookie; every journey still signs in through the real sign-in page. The
+data is made up and holds no ground-truth answer (Hard Rule 6).
 
 A journey that needs a permission cell closed does that through the real role settings
 page; only a missing row (spec 03-01 「那一格缺列」), which no API can produce, is written
@@ -36,7 +40,12 @@ from app.core.email_identity import normalize_email
 from app.core.permissions import PERMISSION_REGISTRY
 from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
-from app.modules.task.models import Task, TaskConfigVersion, TaskMembership
+from app.modules.task.models import (
+    Task,
+    TaskConfigVersion,
+    TaskGuidelineVersion,
+    TaskMembership,
+)
 
 _STATUSES = [
     "draft",
@@ -47,6 +56,16 @@ _STATUSES = [
 ]
 _TASK_ROLES = ["project_leader", "reviewer", "annotator"]
 _TASK_KEYS = sorted(key for key, spec in PERMISSION_REGISTRY.items() if spec.layer == "task")
+_EMPTY_GUIDELINE: dict[str, object] = {
+    "annotator_guideline_text": "",
+    "annotator_guideline_assets": [],
+    "reviewer_guideline_text": "",
+    "reviewer_guideline_assets": [],
+}
+
+
+def _digest(value: dict[str, object]) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 async def _user_id(db: AsyncSession, email: str) -> uuid.UUID:
@@ -66,17 +85,22 @@ def _member(spec: str) -> tuple[str, str, str]:
 
 
 async def _add_one(db: AsyncSession, args: argparse.Namespace, name: str) -> uuid.UUID:
-    """Add one task with its first configuration version and its memberships."""
+    """Add one task with its first configuration and guideline versions and its members."""
     creator = await _user_id(db, args.creator)
-    payload = {"input_type": "single", "outputs": args.outputs.split(",")}
+    payload: dict[str, object] = {"input_type": "single", "outputs": args.outputs.split(",")}
     task_id = uuid.uuid4()
     version_id = uuid.uuid4()
+    guideline_id = uuid.uuid4()
     updated = None if args.updated_at is None else datetime.fromisoformat(args.updated_at)
     db.add(
         Task(
             id=task_id,
             created_by_user_id=creator,
             current_config_version_id=version_id,
+            current_guideline_version_id=guideline_id,
+            sampling_value=1,
+            isolation_enabled=True,
+            force_guideline=False,
             name=name,
             status=args.status,
             archived_at=datetime.now(UTC) if args.archived else None,
@@ -91,9 +115,19 @@ async def _add_one(db: AsyncSession, args: argparse.Namespace, name: str) -> uui
             task_id=task_id,
             version_no=1,
             config_payload=payload,
-            content_digest=hashlib.sha256(
-                json.dumps(payload, sort_keys=True).encode("utf-8")
-            ).hexdigest(),
+            content_digest=_digest(payload),
+        )
+    )
+    db.add(
+        TaskGuidelineVersion(
+            id=guideline_id,
+            task_id=task_id,
+            version_no=1,
+            annotator_guideline_text="",
+            annotator_guideline_assets=[],
+            reviewer_guideline_text="",
+            reviewer_guideline_assets=[],
+            content_digest=_digest(_EMPTY_GUIDELINE),
         )
     )
     for spec in args.member:

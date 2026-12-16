@@ -26,6 +26,8 @@ from app.modules.task.models import (
     MEMBERSHIP_STATUSES,
     MembershipStatus,
     Task,
+    TaskCreationRequest,
+    TaskGuidelineVersion,
     TaskMembership,
 )
 from app.modules.task.statuses import TASK_STATUSES, TaskStatus
@@ -35,6 +37,7 @@ ACCOUNT_MIGRATION = VERSIONS_DIR / "20261126_1844_7bf0f909ce8f_create_account_ta
 ADMIN_MIGRATION = VERSIONS_DIR / "20261127_1427_4180e5b4471c_create_admin_permission_tables.py"
 AUDIT_MIGRATION = VERSIONS_DIR / "20261204_0821_bf7c320e6b58_create_audit_events.py"
 TASK_MIGRATION = VERSIONS_DIR / "20261210_1543_c5917723a094_create_task_tables.py"
+TASK_CREATION_MIGRATION = VERSIONS_DIR / "20261216_0243_be8c6af4c475_add_task_creation_tables.py"
 
 
 def _is_check_constraint_call(node: ast.Call) -> bool:
@@ -133,6 +136,17 @@ def model_check_text(table: Table, constraint_name: str) -> str:
             TaskMembership.__table__,
             TASK_MIGRATION,
             "ck_task_membership_membership_status_allowed",
+        ),
+        (Task.__table__, TASK_CREATION_MIGRATION, "ck_task_sampling_value_positive"),
+        (
+            TaskGuidelineVersion.__table__,
+            TASK_CREATION_MIGRATION,
+            "ck_task_guideline_version_version_no_positive",
+        ),
+        (
+            TaskCreationRequest.__table__,
+            TASK_CREATION_MIGRATION,
+            "ck_task_creation_request_expires_after_created",
         ),
     ],
 )

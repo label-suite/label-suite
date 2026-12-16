@@ -280,6 +280,8 @@ async def test_downgrade_drops_only_the_audit_table_and_its_triggers(
         "task",
         "task_config_version",
         "task_membership",
+        "task_guideline_version",
+        "task_creation_request",
     }
     assert down_triggers == set()
     assert down_functions == 0
