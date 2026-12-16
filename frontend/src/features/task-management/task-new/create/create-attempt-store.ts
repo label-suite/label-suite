@@ -1,0 +1,104 @@
+/**
+ * The create attempt (design D4; ui-design §狀態管理; clarification Q6, Q11,
+ * Q14 U3). It lives outside the component tree so a send survives switching
+ * tabs: coming back while it is out still shows 「建立中…」. The key is made
+ * on the first press and kept for every later press of the same creation
+ * until it succeeds or the page is left; a conflict drops it so the next
+ * press makes a new one. The expected account is the one signed in when New
+ * Task was first opened.
+ */
+import { useSyncExternalStore } from "react";
+
+import { createSliceStore } from "../slice-store";
+
+/** The five ways a create attempt can fail on screen (ui-design §資料來源 錯誤對照). */
+export type CreateTaskErrorKind =
+  "accountMismatch" | "permissionDenied" | "conflict" | "configInvalid" | "failed";
+
+/** Where the create attempt is. */
+export type CreateAttemptPhase = "idle" | "submitting" | "succeeded";
+
+/** The create attempt's state. */
+export interface CreateAttempt {
+  /** The `Idempotency-Key` of this creation; null before the first press or after a conflict. */
+  key: string | null;
+  /** The `X-Expected-Account-Id`; null until New Task is opened signed in. */
+  expectedAccountId: string | null;
+  /** Idle, sending, or done. */
+  phase: CreateAttemptPhase;
+  /** The last failure's kind; null after a success or a new press. */
+  lastError: CreateTaskErrorKind | null;
+  /** The created task's ID, once it succeeded. */
+  createdTaskId: string | null;
+}
+
+/** What one send carries in its headers. */
+export interface CreateAttemptHeaders {
+  /** The `Idempotency-Key`. */
+  key: string;
+  /** The `X-Expected-Account-Id`; null to leave it out. */
+  expectedAccountId: string | null;
+}
+
+const INITIAL: CreateAttempt = {
+  key: null,
+  expectedAccountId: null,
+  phase: "idle",
+  lastError: null,
+  createdTaskId: null,
+};
+
+const store = createSliceStore(INITIAL);
+
+/** The current attempt. */
+export const getCreateAttempt = store.get;
+
+/** Subscribes to changes; returns the unsubscribe function. */
+export const subscribeCreateAttempt = store.subscribe;
+
+/** The attempt, re-rendering on every change. */
+export function useCreateAttempt(): CreateAttempt {
+  return useSyncExternalStore(store.subscribe, store.get);
+}
+
+/** Records the account New Task was opened with; a later one never replaces it. */
+export function rememberExpectedAccount(accountId: string): void {
+  store.set((current) =>
+    current.expectedAccountId === null ? { ...current, expectedAccountId: accountId } : current,
+  );
+}
+
+/**
+ * A press of 「建立任務」: the key is kept, or made when there is none; the
+ * last failure goes away and the attempt is sending.
+ */
+export function beginCreateAttempt(
+  makeKey: () => string = () => crypto.randomUUID(),
+): CreateAttemptHeaders {
+  const key = store.get().key ?? makeKey();
+  store.set((current) => ({ ...current, key, phase: "submitting", lastError: null }));
+  return { key, expectedAccountId: store.get().expectedAccountId };
+}
+
+/** The send failed; a conflict drops the key so the next press is a new creation. */
+export function failCreateAttempt(kind: CreateTaskErrorKind): void {
+  store.set((current) => ({
+    ...current,
+    key: kind === "conflict" ? null : current.key,
+    phase: "idle",
+    lastError: kind,
+  }));
+}
+
+/** The task was created. */
+export function succeedCreateAttempt(taskId: string): void {
+  store.set((current) => ({
+    ...current,
+    phase: "succeeded",
+    lastError: null,
+    createdTaskId: taskId,
+  }));
+}
+
+/** Back to the start. */
+export const clearCreateAttempt = store.reset;

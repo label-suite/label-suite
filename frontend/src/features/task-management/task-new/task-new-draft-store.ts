@@ -43,6 +43,7 @@ import {
 } from "./draft-transitions";
 import { keepChosenSettings, moveToStep, syncEditor, withOutputSetting } from "./draft-settings";
 import { missingSummaries, pendingKey, type SummaryJob } from "./draft-jobs";
+import * as laterSteps from "./draft-later-steps";
 import * as stepTwo from "./task-new-step-two-store";
 import {
   declineDialogue,
@@ -190,9 +191,7 @@ let reader = createReader();
  * only: applying a change, the reader and the current options.
  */
 export const taskNewStoreInternals = {
-  update: (change: (current: TaskNewDraft) => TaskNewDraft): void => {
-    update(change);
-  },
+  update,
   reader: (): DatasetReader => reader,
   options: (): TaskCreationOptionsData | null => options,
 };
@@ -202,11 +201,13 @@ export function getTaskNewDraft(): TaskNewDraft {
   return draft;
 }
 
-/** Subscribes to changes; returns the unsubscribe function. */
+/** Subscribes to changes, steps three and four's too; returns the unsubscribe function. */
 export function subscribeTaskNewDraft(listener: () => void): () => void {
   listeners.add(listener);
+  const stopLaterSteps = laterSteps.subscribeLaterSteps(listener);
   return () => {
     listeners.delete(listener);
+    stopLaterSteps();
   };
 }
 
@@ -225,9 +226,13 @@ export function setTaskNewOptions(next: TaskCreationOptionsData): void {
   if (previous !== null && previous !== next) stepTwo.switchSettingsLanguage(previous, next);
 }
 
-/** True when the page differs from a blank first step (ui-design §狀態管理「未儲存回報」). */
+/**
+ * True when the page differs from a blank first step (ui-design §狀態管理「未儲存回報」),
+ * step three differing from its prefill and anything in step four included.
+ */
 export function isTaskNewDirty(): boolean {
   return (
+    laterSteps.laterStepsDirty() ||
     draft.configEditor.status !== "synced" ||
     draft.taskName !== "" ||
     draft.files.length > 0 ||
@@ -238,11 +243,15 @@ export function isTaskNewDirty(): boolean {
   );
 }
 
-/** Empties the content and terminates every Worker still reading, the prefill's too. */
+/**
+ * Empties the content and terminates every Worker still reading, the
+ * prefill's too; steps three and four and the create attempt are emptied next.
+ */
 export function clearTaskNewDraft(): void {
   reader.cancelAll();
   pending.clear();
   update(() => BLANK_DRAFT);
+  laterSteps.clearLaterSteps();
 }
 
 /** For tests: a blank store, optionally with a Worker stand-in. */
@@ -252,6 +261,7 @@ export function resetTaskNewDraft(setup: { createWorker?: DatasetWorkerFactory }
   reader = createReader(setup.createWorker);
   options = null;
   draft = BLANK_DRAFT;
+  laterSteps.clearLaterSteps();
 }
 
 /** Sets the task name. */
@@ -268,6 +278,7 @@ export function setStep(step: TaskNewStep): void {
   if (step !== 2 && draft.prefill.status === "reading") stepTwo.stopPrefill();
   update((current) => moveToStep(current, step, options));
   if (step === 2) stepTwo.startPrefillIfNeeded();
+  laterSteps.enterLaterStep(step);
 }
 
 /** Sets one key of an output type's settings; the others are kept. */
