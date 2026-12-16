@@ -143,20 +143,25 @@ export function countTaskReads(page: Page, taskId: string): () => number {
   return () => reads;
 }
 
-/** Answers the next read of the task detail of `taskId` with a `500` once; later reads go through. */
-export async function failNextRead(page: Page, taskId: string): Promise<void> {
-  let failed = false;
+/**
+ * Answers every read of the task detail of `taskId` with a `500` until the
+ * returned function is called; reads after that go through.
+ */
+export async function failReads(page: Page, taskId: string): Promise<() => void> {
+  let failing = true;
   await page.route(
     (url) => isTaskRead(url.toString(), taskId),
     async (route) => {
-      if (failed || route.request().method() !== "GET") {
+      if (!failing || route.request().method() !== "GET") {
         await route.fallback();
         return;
       }
-      failed = true;
       await fulfillError(route, 500, "INTERNAL_ERROR");
     },
   );
+  return () => {
+    failing = false;
+  };
 }
 
 /** Holds every read of the task detail of `taskId` until `held` is opened. */
