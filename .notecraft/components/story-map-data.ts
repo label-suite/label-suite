@@ -165,7 +165,7 @@ export const STORIES: Story[] = [
   { id: "S23", activity: "manage", text: "在概覽看出任務現在卡在哪、下一步該做什麼", roles: ["project-leader"], spec: "03-03" },
   { id: "S24", activity: "manage", text: "以唯讀方式取得審核需要的任務資訊，碰不到成員與推進", roles: ["reviewer"], spec: "03-03" },
   { id: "S25", activity: "manage", text: "修改任務的設定", roles: ["project-leader"], spec: "03-03" },
-  { id: "S26", activity: "manage", text: "搜尋平台成員或用 電子郵件邀請，把標記員與審核員加進任務", roles: ["project-leader"], spec: "03-03" },
+  { id: "S26", activity: "manage", text: "搜尋平台成員或用電子郵件邀請，把標記員與審核員加進任務", roles: ["project-leader"], spec: "03-03" },
   { id: "S27", activity: "manage", text: "點任務邀請信的連結，成員資格從邀請中變成啟用", roles: ["platform-member"], spec: "03-03" },
   { id: "S28", activity: "manage", text: "按「新增試標回合 R1」開始試標", roles: ["project-leader"], spec: "03-03" },
   { id: "S29", activity: "manage", text: "看過最新回合的 IAA 後，填修訂紀錄再開下一個試標回合", roles: ["project-leader"], spec: "03-03" },
