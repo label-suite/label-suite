@@ -1,17 +1,17 @@
 {
   "packageVersion": 1,
-  "generatedAt": "2026-12-08",
+  "generatedAt": "2026-12-16",
   "source": {
-    "commit": "580c1ea5c844cb7479c92294bc74b1bf0e05f92e",
-    "prototypeTree": "013eed4de23f49a1caa7317ce8bbcdfcfd6e54d7",
-    "specsTree": "4943fcfc6fec15646042316f2778d2c5250ff080",
-    "navigationBlob": "ca864544c018632ba776f54c10a1b33fd230edaf",
+    "commit": "44109874d8c1f00ffb4b277f366864efd1947be5",
+    "prototypeTree": "33a9ca2a6a493012ccff5d7689b33942e1a380b5",
+    "specsTree": "8bd4995b97cb0b5c8c108683e87b620af9ca7c3f",
+    "navigationBlob": "2cc2f7afd6972c5faea4e1d116141c8c24f587f0",
     "referenceDesignDocs": {
       "repo": "singyichen/label-suite",
       "commit": "faf8335"
     },
     "openWith": [
-      "git switch --detach 580c1ea5c844cb7479c92294bc74b1bf0e05f92e",
+      "git switch --detach 44109874d8c1f00ffb4b277f366864efd1947be5",
       "pnpm prototype"
     ]
   },
@@ -32,7 +32,8 @@
         "role",
         "sim_logged_in",
         "sim_logged_out",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "/account/login 點「忘記密碼」；/account/reset-password token 無效後重新申請",
       "spec": "docs/specs/01-account/03-reset-password.mdx",
@@ -48,7 +49,7 @@
         },
         {
           "id": "account/forgot-password#sim-logged-out",
-          "how": "加 `?sim_logged_out=1`：不論登入旗標如何都留在本頁（見 `sidebar.js:92`）",
+          "how": "加 `?sim_logged_out=1`：不論登入旗標如何都留在本頁（見 `sidebar.js:145`）",
           "spec": "docs/specs/01-account/03-reset-password.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -92,7 +93,8 @@
         "sim_logged_in",
         "sim_logged_out",
         "sim_no_mail",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "由 /index.html 自動導向；登出、從註冊／忘記密碼／重設成功返回也都回到這裡；註冊頁說明卡的「回到登入」（帶 `sim_no_mail=1`）",
       "spec": "docs/specs/01-account/01-login.mdx",
@@ -117,7 +119,7 @@
         },
         {
           "id": "account/login#sim-logged-out",
-          "how": "加 `?sim_logged_out=1`：**不論登入旗標如何都留在本頁**。登入成功後 `login.html` 會寫下旗標，之後這四個帳號頁都會被導走，而它們沒有側欄可以按登出——`sidebar.js:92`–`:93` 自己寫明這個旗標是唯一的回頭路",
+          "how": "加 `?sim_logged_out=1`：**不論登入旗標如何都留在本頁**。登入成功後 `login.html` 會寫下旗標，之後這四個帳號頁都會被導走，而它們沒有側欄可以按登出——`sidebar.js:145`–`:146` 自己寫明這個旗標是唯一的回頭路",
           "spec": "docs/specs/01-account/01-login.mdx#已確認決議",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -172,6 +174,8 @@
         "design/prototype/pages/shared/button.css",
         "design/prototype/pages/shared/card.css",
         "design/prototype/pages/shared/empty-state.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
         "design/prototype/pages/shared/sidebar.css",
         "design/prototype/pages/shared/sidebar.js",
         "design/system/tokens/tokens.css"
@@ -182,14 +186,23 @@
         "sim_logged_in",
         "sim_logged_out",
         "sim_no_mail",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "任何已登入頁面的使用者 chip",
       "spec": "docs/specs/01-account/04-profile.mdx",
       "views": [
         {
+          "id": "account/profile#role-super-admin",
+          "how": "把 localStorage 的 `labelsuite.systemRole` 設成 `super_admin` 再開本頁：通知設定表多出第七列「有新的問題回報」（`#notifE7Row`，`profile.html:1014`；`:1431` 在不是系統管理員時加 `hidden`），站內通知與電子郵件兩個開關預設開",
+          "spec": "docs/specs/01-account/04-profile.mdx#通知設定",
+          "evidence": [
+            "design/prototype/pages/account/profile.html"
+          ]
+        },
+        {
           "id": "account/profile#sim-no-mail",
-          "how": "加 `?sim_no_mail=1`：電子郵件列的「變更」鈕設成 `aria-disabled=\"true\"`、點了不開換 Email 表單（`profile.html:1618`–`:1622`、`:1878`），列下方多一行說明 `#emailNoMailHint`（`:809`）",
+          "how": "加 `?sim_no_mail=1`：電子郵件列的「變更」鈕設成 `aria-disabled=\"true\"`、點了不開換 Email 表單（`profile.html:1640`–`:1644`、`:1900`），列下方多一行說明 `#emailNoMailHint`（`:809`）",
           "spec": "docs/specs/01-account/04-profile.mdx#換-email",
           "evidence": [
             "design/prototype/pages/account/profile.html",
@@ -250,7 +263,8 @@
         "sim_logged_in",
         "sim_logged_out",
         "sim_no_mail",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "/account/login 點「前往註冊」；/account/verify-email 連結無法使用後點「重新註冊」",
       "spec": "docs/specs/01-account/02-register.mdx",
@@ -266,7 +280,7 @@
         },
         {
           "id": "account/register#sim-logged-out",
-          "how": "加 `?sim_logged_out=1`：不論登入旗標如何都留在本頁（見 `sidebar.js:92`）",
+          "how": "加 `?sim_logged_out=1`：不論登入旗標如何都留在本頁（見 `sidebar.js:145`）",
           "spec": "docs/specs/01-account/01-login.mdx#已確認決議",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -325,7 +339,8 @@
         "role",
         "sim_logged_in",
         "sim_logged_out",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "使用者信箱裡的重設連結（`?token=<UUID>` 形式的外部入口）",
       "spec": "docs/specs/01-account/03-reset-password.mdx",
@@ -358,7 +373,7 @@
         },
         {
           "id": "account/reset-password#sim-logged-out",
-          "how": "加 `?sim_logged_out=1`：不論登入旗標如何都留在本頁。本頁與 login／register／forgot-password **是唯四呼叫 `redirectIfLoggedIn()` 的頁面**（`sidebar.js:89` 自己寫「四頁在載入時呼叫」）；`verify-email.html` 那三處是註解，不是呼叫",
+          "how": "加 `?sim_logged_out=1`：不論登入旗標如何都留在本頁。本頁與 login／register／forgot-password **是唯四呼叫 `redirectIfLoggedIn()` 的頁面**（`sidebar.js:142` 自己寫「四頁在載入時呼叫」）；`verify-email.html` 那三處是註解，不是呼叫",
           "spec": "docs/specs/01-account/03-reset-password.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -400,7 +415,8 @@
         "sim_hold",
         "sim_logged_in",
         "sim_logged_out",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "使用者信箱裡的驗證連結（外部入口）",
       "spec": "docs/specs/01-account/02-register.mdx",
@@ -442,6 +458,180 @@
       ]
     },
     {
+      "id": "admin/report-management",
+      "batch": "b2-admin-dashboard-task",
+      "file": "design/prototype/pages/admin/report-management.html",
+      "loads": [
+        "design/prototype/assets/logo/icon-colored.svg",
+        "design/prototype/assets/theme-fouc.js",
+        "design/prototype/assets/theme.js",
+        "design/prototype/assets/tokens.css",
+        "design/prototype/pages/shared/button.css",
+        "design/prototype/pages/shared/content-tabs.css",
+        "design/prototype/pages/shared/empty-state.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
+        "design/prototype/pages/shared/modal-focus.js",
+        "design/prototype/pages/shared/modal.css",
+        "design/prototype/pages/shared/sidebar.css",
+        "design/prototype/pages/shared/sidebar.js",
+        "design/system/tokens/tokens.css"
+      ],
+      "params": [
+        "ap_stage",
+        "report",
+        "role",
+        "sim_logged_in",
+        "sim_logged_out",
+        "task_id",
+        "tracker"
+      ],
+      "entry": "側欄「系統管理」次選單的「回報管理」；/admin/user-management 或 /admin/role-settings 的「回報管理」分頁；系統管理員點側欄通知「有新的問題回報」（帶 `report=`）",
+      "spec": "docs/specs/06-admin/03-report-management.mdx",
+      "views": [
+        {
+          "id": "admin/report-management#modal-delete-recording",
+          "how": "打開一筆有錄製的回報（R-0043 或 R-0042）的詳情，點錄製區的「刪除錄製」：`#deleteRecordingModal`（`report-management.html:327`）以 alertdialog 打開「刪除這筆回報的錄製？」，「取消」或「刪除錄製」",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#刪除錄製",
+          "evidence": [
+            "design/prototype/pages/admin/report-management.html",
+            "design/prototype/pages/shared/modal.css"
+          ]
+        },
+        {
+          "id": "admin/report-management#modal-detail",
+          "how": "點清單的一列（例：R-0042，已送出）：右側滑出詳情面板 `#detailDrawer`（`report-management.html:316`），頂端是回報編號與狀態、「在議題追蹤開啟 ↗」，下面是類別到回報時間的欄位（追蹤碼那一行沒有「回報問題」）、錄製區與處理紀錄。錄製區依資料有四種：有錄製（R-0042、R-0043）、「錄製已超過保存期限」（R-0021）、「錄製已刪除」（R-0009）、「沒有附上錄製」（R-0037）；R-0021 的回報者與處理紀錄示範已刪除的使用者",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#回報詳情",
+          "evidence": [
+            "design/prototype/pages/admin/report-management.html",
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "admin/report-management#modal-detail-pending",
+          "how": "點狀態是「等待送出」的那一列（R-0043，列上另有「已嘗試 3 次 · 最後失敗 14:20」）：詳情頂端不是「在議題追蹤開啟」，而是嘗試次數與「重送」鈕（`report-management.html:600`–`:603`）",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#手動重送",
+          "evidence": [
+            "design/prototype/pages/admin/report-management.html"
+          ]
+        },
+        {
+          "id": "admin/report-management#param-report",
+          "how": "加 `?report=R-0043`（側欄通知「有新的問題回報」帶的就是這個）：進頁即打開那一筆的詳情（`report-management.html:773`–`:777`）。這個參數在側欄記下頁籤網址之前就被 `ReportManagementOneShot`（`:207`）從網址拿掉",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#新回報通知",
+          "evidence": [
+            "docs/prototype/navigation.mdx",
+            "design/prototype/pages/admin/report-management.html"
+          ]
+        },
+        {
+          "id": "admin/report-management#param-tracker-off",
+          "how": "加 `?tracker=off` 後打開 R-0043 的詳情按「重送」：結果與 `#proto-resend-fail` 相同（`report-management.html:686`）；「讀不到清單」那一行追蹤碼也不帶「回報問題」。這一頁自己引用 `issue-report.js`，所以回放與追蹤碼那一行照常有",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#邊界情況edge-case",
+          "evidence": [
+            "docs/prototype/navigation.mdx",
+            "design/prototype/pages/admin/report-management.html",
+            "design/prototype/pages/shared/sidebar.js"
+          ]
+        },
+        {
+          "id": "admin/report-management#proto-already-sent",
+          "how": "點頁面底部原型狀態切換列（`report-management.html:341`）的「下一次重送前已被送出」，再打開 R-0043 按「重送」：通知「這筆已經送出」，詳情與清單的狀態變成「已送出」",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#邊界情況edge-case",
+          "evidence": [
+            "docs/prototype/navigation.mdx",
+            "design/prototype/pages/admin/report-management.html"
+          ]
+        },
+        {
+          "id": "admin/report-management#proto-empty",
+          "how": "點原型狀態切換列的「沒有任何回報」：清單換成空狀態「目前沒有回報」，分頁列不畫；這時再輸入搜尋或選篩選，換成 `#state-filtered-empty`",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#回報清單",
+          "evidence": [
+            "docs/prototype/navigation.mdx",
+            "design/prototype/pages/admin/report-management.html"
+          ]
+        },
+        {
+          "id": "admin/report-management#proto-load-error",
+          "how": "點原型狀態切換列的「讀不到清單」：表格換成一列錯誤「平台暫時沒有回應，請稍後再試。」、追蹤碼那一行（`3e8b0f61`，由 `issue-report.js` 的 `renderTraceLine()` 畫，含「複製」與「回報問題」）與「重試」（`report-management.html:480`–`:491`），分頁列不畫",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#邊界情況edge-case",
+          "evidence": [
+            "docs/prototype/navigation.mdx",
+            "design/prototype/pages/admin/report-management.html",
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "admin/report-management#proto-resend-fail",
+          "how": "點原型狀態切換列的「下一次重送失敗」，再打開 R-0043 按「重送」：先顯示「重送中…」，接著嘗試次數加一、處理紀錄多一筆「手動重送 · 失敗」，詳情裡出現不自動消失的錯誤「議題追蹤沒有回應，這筆仍在等待送出，系統會繼續自動重送。」（`report-management.html:686`–`:691`）",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#手動重送",
+          "evidence": [
+            "docs/prototype/navigation.mdx",
+            "design/prototype/pages/admin/report-management.html"
+          ]
+        },
+        {
+          "id": "admin/report-management#proto-stale",
+          "how": "點原型狀態切換列的「狀態暫時無法更新」：分頁標籤下方出現警告橫幅 `#staleBanner`「狀態暫時無法更新」（`report-management.html:245`），清單照常顯示",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#回報清單",
+          "evidence": [
+            "docs/prototype/navigation.mdx",
+            "design/prototype/pages/admin/report-management.html"
+          ]
+        },
+        {
+          "id": "admin/report-management#state-default",
+          "how": "由側欄「系統管理」次選單的「回報管理」、或 /admin/user-management、/admin/role-settings 的「回報管理」分頁進入，或直接開 pages/admin/report-management.html：五筆模擬回報（R-0043 等待送出到 R-0009 不處理），搜尋、狀態／類別／影響程度三個篩選與分頁列",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#規格",
+          "evidence": [
+            "design/prototype/pages/admin/report-management.html"
+          ]
+        },
+        {
+          "id": "admin/report-management#state-filtered-empty",
+          "how": "搜尋或篩選到沒有符合的列（例：搜尋 `zzz`）：清單換成「找不到符合條件的回報」與「清除篩選」，按下去清空四個條件、焦點回到搜尋框",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#回報清單",
+          "evidence": [
+            "design/prototype/pages/admin/report-management.html"
+          ]
+        },
+        {
+          "id": "admin/report-management#state-mobile",
+          "how": "把視窗縮到 767px 以下：`@media (max-width: 767px)`（`report-management.html:188`）讓篩選列直排，詳情面板改成從底部升起、高 88vh 的面板",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#存取與分頁切換",
+          "evidence": [
+            "design/prototype/pages/admin/report-management.html"
+          ]
+        },
+        {
+          "id": "admin/report-management#state-replay",
+          "how": "打開 R-0043 或 R-0042 的詳情，點錄製區的「回放」：面板裡展開 `issue-report.js` 的 `renderReplay()` 畫的示意回放（標題與按鈕照常、資料內容是灰色區塊），可播放、暫停、拖動進度；再點一次收起",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#回放錄製",
+          "evidence": [
+            "design/prototype/pages/admin/report-management.html",
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "admin/report-management#toast-recording-deleted",
+          "how": "在 `#modal-delete-recording` 按「刪除錄製」：通知「已刪除錄製」，錄製區換成「錄製已刪除」，處理紀錄多一筆「刪除錄製」（`report-management.html:719`–`:730`）",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#刪除錄製",
+          "evidence": [
+            "design/prototype/pages/admin/report-management.html"
+          ]
+        },
+        {
+          "id": "admin/report-management#toast-resent",
+          "how": "在原型狀態「正常」下打開 R-0043 按「重送」：鈕先變「重送中…」並停用，約一秒後通知「已送到議題追蹤」，狀態變「已送出」、頂端換成「在議題追蹤開啟 ↗」，處理紀錄多一筆「手動重送 · 成功」（`report-management.html:692`–`:695`）",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#手動重送",
+          "evidence": [
+            "design/prototype/pages/admin/report-management.html"
+          ]
+        }
+      ]
+    },
+    {
       "id": "admin/role-settings",
       "batch": "b2-admin-dashboard-task",
       "file": "design/prototype/pages/admin/role-settings.html",
@@ -456,6 +646,8 @@
         "design/prototype/pages/shared/button.css",
         "design/prototype/pages/shared/content-tabs.css",
         "design/prototype/pages/shared/empty-state.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
         "design/prototype/pages/shared/modal-focus.js",
         "design/prototype/pages/shared/modal.css",
         "design/prototype/pages/shared/sidebar.css",
@@ -467,7 +659,8 @@
         "role",
         "sim_logged_in",
         "sim_logged_out",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "/admin/user-management 的頁內分頁切換",
       "spec": "docs/specs/06-admin/02-role-settings.mdx",
@@ -483,7 +676,7 @@
         },
         {
           "id": "admin/role-settings#modal-dirty",
-          "how": "按「編輯」進入編輯模式、改任一格後按「取消」：`showDirtyModal()` 開 `#dirtyModal`（`role-settings.html:1035`）確認是否放棄變更。沒改任何格就按取消不會彈窗",
+          "how": "按「編輯」進入編輯模式、改任一格後按「取消」：`showDirtyModal()` 開 `#dirtyModal`（`role-settings.html:1106`）確認是否放棄變更。沒改任何格就按取消不會彈窗",
           "spec": "docs/specs/06-admin/02-role-settings.mdx#取消要先確認",
           "evidence": [
             "design/prototype/pages/admin/role-settings.html",
@@ -492,7 +685,7 @@
         },
         {
           "id": "admin/role-settings#proto-load-error",
-          "how": "點頁面底部原型狀態切換列（`proto-btn`，`role-settings.html:1085`）的「讀不到矩陣」，呼叫 `showState('load-error')`：重新載入並顯示 `#loadErrorBanner`（`:417`）、矩陣整份藏起來、「編輯」鈕停用；橫幅的「重試」鈕（`retryAfterLoadError()`）把切換列放回「正常」。與「存檔不合法」是兩條不同文案的橫幅",
+          "how": "點頁面底部原型狀態切換列（`proto-btn`，`role-settings.html:1156`）的「讀不到矩陣」，呼叫 `showState('load-error')`：重新載入並顯示 `#loadErrorBanner`（`:418`）、矩陣整份藏起來、「編輯」鈕停用；橫幅的「重試」鈕（`retryAfterLoadError()`）把切換列放回「正常」。與「存檔不合法」是兩條不同文案的橫幅",
           "spec": "docs/specs/06-admin/02-role-settings.mdx#邊界情況edge-case",
           "evidence": [
             "design/prototype/pages/admin/role-settings.html",
@@ -561,7 +754,7 @@
         },
         {
           "id": "admin/role-settings#state-stored-invalid",
-          "how": "兩種叫法。一、在 localStorage 把 `labelsuite.roleSettings.matrix` 設成不合法的值（例：`{\"bogus\":1}`）後重新整理：顯示 `#storedInvalidBanner`（`role-settings.html:435`）。看完要刪掉那個鍵，否則每次開都會出現。二、不改儲存，點頁面底部原型狀態切換列（`proto-btn`）的「存檔不合法」，呼叫 `showState('stored-invalid')`：載入結果當成不合法，同一條橫幅與錯誤通知，再點「正常」收起",
+          "how": "兩種叫法。一、在 localStorage 把 `labelsuite.roleSettings.matrix` 設成不合法的值（例：`{\"bogus\":1}`）後重新整理：顯示 `#storedInvalidBanner`（`role-settings.html:436`）。看完要刪掉那個鍵，否則每次開都會出現。二、不改儲存，點頁面底部原型狀態切換列（`proto-btn`）的「存檔不合法」，呼叫 `showState('stored-invalid')`：載入結果當成不合法，同一條橫幅與錯誤通知，再點「正常」收起",
           "spec": "docs/specs/06-admin/02-role-settings.mdx#讀回的矩陣不合法時",
           "evidence": [
             "design/prototype/pages/admin/role-settings.html"
@@ -593,6 +786,8 @@
         "design/prototype/pages/shared/button.css",
         "design/prototype/pages/shared/content-tabs.css",
         "design/prototype/pages/shared/empty-state.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
         "design/prototype/pages/shared/modal-focus.js",
         "design/prototype/pages/shared/modal.css",
         "design/prototype/pages/shared/sidebar.css",
@@ -608,7 +803,8 @@
         "sim_logged_in",
         "sim_logged_out",
         "status",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "側欄「系統管理」",
       "spec": "docs/specs/06-admin/01-user-management.mdx",
@@ -624,7 +820,7 @@
         },
         {
           "id": "admin/user-management#modal-edit",
-          "how": "點某一列的「編輯」：`openEditModal()` 開 `#editModal`（`user-management.html:530`）",
+          "how": "點某一列的「編輯」：`openEditModal()` 開 `#editModal`（`user-management.html:531`）",
           "spec": "docs/specs/06-admin/01-user-management.mdx#規格",
           "evidence": [
             "design/prototype/pages/admin/user-management.html",
@@ -686,6 +882,8 @@
         "design/prototype/pages/shared/annotation-history.js",
         "design/prototype/pages/shared/button.css",
         "design/prototype/pages/shared/empty-state.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
         "design/prototype/pages/shared/list-page.css",
         "design/prototype/pages/shared/sidebar.css",
         "design/prototype/pages/shared/sidebar.js",
@@ -710,6 +908,7 @@
         "sim_logged_out",
         "status",
         "task_id",
+        "tracker",
         "view"
       ],
       "entry": "側欄的標記作業項（名稱依任務角色變化，連結帶 `entry=nav`）；儀表板的待處理項；儀表板行動入口卡「開始標記」／「開始審核」（帶 `entry=nav`）",
@@ -838,6 +1037,8 @@
         "design/prototype/pages/shared/content-tabs.css",
         "design/prototype/pages/shared/empty-state.css",
         "design/prototype/pages/shared/input.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
         "design/prototype/pages/shared/modal-focus.js",
         "design/prototype/pages/shared/modal.css",
         "design/prototype/pages/shared/sidebar.css",
@@ -865,7 +1066,8 @@
         "sim_logged_in",
         "sim_logged_out",
         "status",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "/annotation/annotation-list 點一筆資料；儀表板「繼續上次」",
       "spec": "docs/specs/04-annotation/02-annotation-workspace.mdx",
@@ -1061,6 +1263,8 @@
         "design/prototype/pages/shared/button.css",
         "design/prototype/pages/shared/card.css",
         "design/prototype/pages/shared/empty-state.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
         "design/prototype/pages/shared/metric.css",
         "design/prototype/pages/shared/sidebar.css",
         "design/prototype/pages/shared/sidebar.js",
@@ -1079,6 +1283,7 @@
         "sim_logged_in",
         "sim_logged_out",
         "task_id",
+        "tracker",
         "view"
       ],
       "entry": "登入成功後的落點；側欄「Dashboard」",
@@ -1190,6 +1395,8 @@
         "design/prototype/pages/shared/card.css",
         "design/prototype/pages/shared/content-tabs.css",
         "design/prototype/pages/shared/empty-state.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
         "design/prototype/pages/shared/metric.css",
         "design/prototype/pages/shared/sidebar.css",
         "design/prototype/pages/shared/sidebar.js",
@@ -1210,7 +1417,8 @@
         "sim_logged_in",
         "sim_logged_out",
         "tab",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "/dataset/dataset-analysis-list 點一列",
       "spec": "docs/specs/05-dataset/02-analysis-detail.mdx",
@@ -1468,6 +1676,8 @@
         "design/prototype/pages/dataset/dataset-analysis-list.model.js",
         "design/prototype/pages/dataset/dataset-analysis-list.view.js",
         "design/prototype/pages/shared/empty-state.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
         "design/prototype/pages/shared/list-page.css",
         "design/prototype/pages/shared/sidebar.css",
         "design/prototype/pages/shared/sidebar.js",
@@ -1488,6 +1698,7 @@
         "sim_logged_in",
         "sim_logged_out",
         "task_id",
+        "tracker",
         "view"
       ],
       "entry": "側欄「資料集分析」",
@@ -1571,7 +1782,8 @@
         "role",
         "sim_logged_in",
         "sim_logged_out",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "不是 HTML 入口。它被 hosts 列的畫面載入，在那些畫面上算繪成側欄、工作頁籤與全站的主題與語言開關",
       "hosts": [
@@ -1581,6 +1793,7 @@
         "account/register",
         "account/reset-password",
         "account/verify-email",
+        "admin/report-management",
         "admin/role-settings",
         "admin/user-management",
         "annotation/annotation-list",
@@ -1596,7 +1809,7 @@
       "views": [
         {
           "id": "shared/app-shell#modal-notification",
-          "how": "點側欄的通知鈴：`sidebar.js:2266` 建 `#notificationDropdown`，`:2281` 的 `#notifMarkAllBtn` 是「全部標為已讀」，未讀數在 `#notificationBadge`。**整套都在 `sidebar.js` 裡**——`dashboard.html` 全檔 `notif` 出現 0 次",
+          "how": "點側欄的通知鈴：`sidebar.js:2362` 建 `#notificationDropdown`，`:2377` 的 `#notifMarkAllBtn` 是「全部標為已讀」，未讀數在 `#notificationBadge`。**整套都在 `sidebar.js` 裡**——`dashboard.html` 全檔 `notif` 出現 0 次",
           "spec": "docs/specs/07-shared/04-notification-events.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1604,7 +1817,7 @@
         },
         {
           "id": "shared/app-shell#modal-shortcut",
-          "how": "點快捷鍵說明：`sidebar.js:2115` 的 `#shortcutHelpModal` 從 `hidden` 打開（開關在 `:2215`）。同樣整套都在 `sidebar.js` 裡",
+          "how": "點快捷鍵說明：`sidebar.js:2204` 的 `#shortcutHelpModal` 從 `hidden` 打開（開關在 `:2311`）。同樣整套都在 `sidebar.js` 裡",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1612,23 +1825,41 @@
         },
         {
           "id": "shared/app-shell#param-ap-stage",
-          "how": "在**任務詳情**的網址加 `?ap_stage=r1`（試標）或 `?ap_stage=official`（正式）——`sidebar.js:763` 只在 `pageKind === 'task-detail'` 時讀它；`:770`／`:773` 設 `stageBadge`，算繪成頁籤上的 `data-stage-badge`（`:1253`）",
+          "how": "在**任務詳情**的網址加 `?ap_stage=r1`（試標）或 `?ap_stage=official`（正式）——`sidebar.js:838` 只在 `pageKind === 'task-detail'` 時讀它；`:845`／`:848` 設 `stageBadge`，算繪成頁籤上的 `data-stage-badge`（`:1328`）",
           "spec": "docs/specs/07-shared/02-workspace-tabs.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
           ]
         },
         {
+          "id": "shared/app-shell#param-tracker-off",
+          "how": "在任一個掛側欄的畫面加 `?tracker=off`：`isIssueTrackerConfigured()`（`sidebar.js:65`）把 `labelsuite.issueTrackerOff` 寫進 sessionStorage，側欄的 `#issueReportBtn`（`:2173`）與手機品牌列的 `#mobileIssueReportBtn`（`:2151`）都不畫，回報視窗也不載入（`:2280`）。記在 sessionStorage，換頁後仍然有效；`?tracker=on` 還原",
+          "spec": "docs/specs/07-shared/01-sidebar.mdx#回報問題",
+          "evidence": [
+            "docs/prototype/navigation.mdx",
+            "design/prototype/pages/shared/sidebar.js"
+          ]
+        },
+        {
           "id": "shared/app-shell#role-super-admin",
-          "how": "把 localStorage 的 `labelsuite.systemRole`（`sidebar.js:175`）設成 `super_admin`：`#navAdminItem`（`:628`）才會出現——`:536` 在不是這個角色時隱藏它",
+          "how": "把 localStorage 的 `labelsuite.systemRole`（`sidebar.js:228`）設成 `super_admin`：`#navAdminItem`（`:697`）才會出現——`:592` 在不是這個角色時隱藏它",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
           ]
         },
         {
+          "id": "shared/app-shell#role-super-admin-report-notification",
+          "how": "以系統管理員身分（localStorage 的 `labelsuite.systemRole` 設成 `super_admin`）點側欄的通知鈴：清單最上面多一則「有新的問題回報」（`sidebar.js:2452` 的 `report-R-0043`，由 `renderIssueReportNotif()`（`:2544`）畫成一整則連結：回報編號與摘要、回報者與時間），點它到 `/admin/report-management?report=R-0043`。不是系統管理員時 `visibleNotifs()`（`:2462`）把它濾掉，也不算未讀",
+          "spec": "docs/specs/06-admin/03-report-management.mdx#新回報通知",
+          "evidence": [
+            "design/prototype/pages/shared/sidebar.js",
+            "design/prototype/pages/shared/sidebar.css"
+          ]
+        },
+        {
           "id": "shared/app-shell#state-active-task-type",
-          "how": "改 localStorage 的 `labelsuite.activeTaskType`（`sidebar.js:4`）：側欄標記作業那一項的標籤與 `#roleIndicator` 跟著換（規格 07-01 §已確認決議 Q3 定的那組依任務角色變化的名稱）",
+          "how": "改 localStorage 的 `labelsuite.activeTaskType`（`sidebar.js:7`）：側欄標記作業那一項的標籤與 `#roleIndicator` 跟著換（規格 07-01 §已確認決議 Q3 定的那組依任務角色變化的名稱）",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1636,7 +1867,7 @@
         },
         {
           "id": "shared/app-shell#state-admin-submenu-open",
-          "how": "以系統管理員身分、**桌機且側欄未收合**時點「系統管理」：它展開成兩個連結的次選單（`sidebar.js:539`–`:541` 的註解寫明只有這個條件下才有）。`#role-super-admin` 只管它看不看得到，不管展開態",
+          "how": "以系統管理員身分、**桌機且側欄未收合**時點「系統管理」：它展開成三個連結的次選單：使用者管理、角色設定、回報管理（`#navAdminSubReports`，`sidebar.js:748`，#1073）。`:595`–`:597` 的註解寫明只有這個條件下才有。`#role-super-admin` 只管它看不看得到，不管展開態",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1644,7 +1875,7 @@
         },
         {
           "id": "shared/app-shell#state-lang-en",
-          "how": "點 `#langToggle`（`sidebar.js:2053`）或行動版的 `#mobileLangToggle`（`:2057`）：`applyGlobalLanguage()`（`:427`）把全站切成英文，寫進 localStorage 的 `labelsuite.lang`（`:421` 寫、`:412` 讀）",
+          "how": "點 `#langToggle`（`sidebar.js:2130`）或行動版的 `#mobileLangToggle`（`:2134`）：`applyGlobalLanguage()`（`:482`）把全站切成英文，寫進 localStorage 的 `labelsuite.lang`（`:476` 寫、`:467` 讀）",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1652,7 +1883,7 @@
         },
         {
           "id": "shared/app-shell#state-logout",
-          "how": "點 `#logoutBtn`（`sidebar.js:2110`）或行動版的 `#mobileLogoutBtn`（`:2071`）：handler 一次清掉 7 個 storage 鍵再導回登入頁",
+          "how": "點 `#logoutBtn`（`sidebar.js:2199`）或行動版的 `#mobileLogoutBtn`（`:2154`）：handler 一次清掉 7 個 storage 鍵，再清掉問題回報的 3 個 sessionStorage 鍵（`labelsuite.issueReport.` 的 `draft`、`recording`、`submitted`，`:2302`，#1073），然後導回登入頁",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1660,7 +1891,7 @@
         },
         {
           "id": "shared/app-shell#state-mobile",
-          "how": "把視窗縮到 767px 以下：`sidebar.css` 的 `@media (max-width: 767px)` 換成另一套版面——側欄變成固定底部列、品牌區變成固定頂部列，而頂部列另有 `#mobileLangToggle`（`sidebar.js:2057`）、`#mobileThemeToggleBtn`（`:2061`）、`#mobileLogoutBtn`（`:2071`）這組只在行動版出現的控制項",
+          "how": "把視窗縮到 767px 以下：`sidebar.css` 的 `@media (max-width: 767px)` 換成另一套版面——側欄變成固定底部列、品牌區變成固定頂部列，而頂部列另有 `#mobileLangToggle`（`sidebar.js:2134`）、`#mobileThemeToggleBtn`（`:2138`）、`#mobileIssueReportBtn`（`:2151`，#1073；`?tracker=off` 時不畫）、`#mobileLogoutBtn`（`:2154`）這組只在行動版出現的控制項",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.css",
@@ -1669,7 +1900,7 @@
         },
         {
           "id": "shared/app-shell#state-sidebar-collapsed",
-          "how": "**桌機**（`matchMedia` 的 `min-width: 768px`，`sidebar.js:513`）點側欄的收合鈕：`body` 加上 `sidebar-collapsed`（`:2531`），寫進 localStorage 的 `labelsuite.sidebarCollapsed`（`:505` 寫、`:497` 讀）。行動版是另一套版面，見 `#state-mobile`",
+          "how": "**桌機**（`matchMedia` 的 `min-width: 768px`，`sidebar.js:569`）點側欄的收合鈕：`body` 加上 `sidebar-collapsed`（`:2704`），寫進 localStorage 的 `labelsuite.sidebarCollapsed`（`:561` 寫、`:553` 讀）。行動版是另一套版面，見 `#state-mobile`",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.css",
@@ -1678,7 +1909,7 @@
         },
         {
           "id": "shared/app-shell#state-theme-dark",
-          "how": "點側欄的 `#sidebarThemeToggleBtn`（`sidebar.js:2087`）或行動版的 `#mobileThemeToggleBtn`（`:2061`）。載入 `assets/theme.js` 的 11 個畫面走它的 `setChoice()`（`sidebar.js:364`–`:367` 提前 return）；其餘 5 個帳號頁走 `:370` 寫 localStorage 的 `label-suite-theme`、`:374` 設 `data-theme`",
+          "how": "點側欄的 `#sidebarThemeToggleBtn`（`sidebar.js:2176`）或行動版的 `#mobileThemeToggleBtn`（`:2138`）。載入 `assets/theme.js` 的 12 個畫面走它的 `setChoice()`（`sidebar.js:419`–`:422` 提前 return）；其餘 5 個帳號頁走 `:425` 寫 localStorage 的 `label-suite-theme`、`:429` 設 `data-theme`",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/assets/theme.js",
@@ -1687,7 +1918,7 @@
         },
         {
           "id": "shared/app-shell#state-user-chip",
-          "how": "側欄下方的使用者區：`#userAvatar`（`sidebar.js:2104`）、`#userName`、`#roleIndicator`（`:2107`）。localStorage 的 `label-suite-profile-avatar`（`:55`）有值就顯示圖，沒有就顯示姓名縮寫",
+          "how": "側欄下方的使用者區：`#userAvatar`（`sidebar.js:2193`）、`#userName`、`#roleIndicator`（`:2196`）。localStorage 的 `label-suite-profile-avatar`（`:58`）有值就顯示圖，沒有就顯示姓名縮寫",
           "spec": "docs/specs/07-shared/01-sidebar.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.js"
@@ -1695,11 +1926,196 @@
         },
         {
           "id": "shared/app-shell#state-workspace-tabs",
-          "how": "開過兩個以上的工作頁之後，頁籤列（`sidebar.js:1525` 的 `workspace-tab-bar`）出現；總覽選單、重開、全部關閉與上限／改鍵／關閉三種通知都在那一條上。狀態分散在 6 個 sessionStorage 鍵，`sidebar.css` 裡 `workspace-tab` 這個字出現 45 次",
+          "how": "開過兩個以上的工作頁之後，頁籤列（`sidebar.js:1600` 的 `workspace-tab-bar`）出現；總覽選單、重開、全部關閉與上限／改鍵／關閉三種通知都在那一條上。狀態分散在 6 個 sessionStorage 鍵，`sidebar.css` 裡 `workspace-tab` 這個字出現 46 次",
           "spec": "docs/specs/07-shared/02-workspace-tabs.mdx#規格",
           "evidence": [
             "design/prototype/pages/shared/sidebar.css",
             "design/prototype/pages/shared/sidebar.js"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shared/issue-report",
+      "batch": "b1-shared-account",
+      "file": "design/prototype/pages/shared/issue-report.js",
+      "loads": [
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js"
+      ],
+      "params": [],
+      "entry": "不是 HTML 入口。`sidebar.js` 在掛側欄的畫面上載入它（`loadIssueReportModule()`，`sidebar.js:93`；`?tracker=off` 時不載入），/admin/report-management 另外自己引用它來畫追蹤碼那一行與回放。入口是側欄與手機品牌列的「回報問題」，以及追蹤碼那一行的「回報問題」",
+      "hosts": [
+        "account/profile",
+        "admin/report-management",
+        "admin/role-settings",
+        "admin/user-management",
+        "annotation/annotation-list",
+        "annotation/annotation-workspace",
+        "dashboard/dashboard",
+        "dataset/dataset-analysis-detail",
+        "dataset/dataset-analysis-list",
+        "task-management/task-detail",
+        "task-management/task-list",
+        "task-management/task-new"
+      ],
+      "spec": "docs/specs/07-shared/05-issue-report.mdx",
+      "views": [
+        {
+          "id": "shared/issue-report#modal-record-explain",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`，在「新回報」點錄製區的「錄製操作」：疊一個小對話框「錄製操作」與規格逐字的說明、「取消」「開始錄製」（`showRecordExplain()`，`issue-report.js:792`）",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#錄製操作",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#proto-no-errors",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`，點視窗最下方原型狀態列（`buildProtoBar()`，`issue-report.js:326`）的「這次登入後沒有錯誤」：「這次登入後的錯誤」區塊換成「這次登入後沒有錯誤紀錄」（`:550`）",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#填寫回報",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#proto-no-reports",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`，點原型狀態列的「沒有回報紀錄」再切到「我的回報」：空狀態「你還沒有回報過問題」與「回報問題」鈕（按了回到「新回報」，`issue-report.js:713`–`:717`）",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#查看我的回報",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#proto-offline",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`，點原型狀態列的「送出時斷線」，填好必填欄位按「送出」：表單上方錯誤橫幅「平台暫時沒有回應，請稍後再試。」，沒有追蹤碼那一行；已填內容與錄製保留（`issue-report.js:646`–`:648`）",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#邊界情況edge-case",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#proto-rate-limit",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`，點原型狀態列的「回報太頻繁」，填好必填欄位按「送出」：錯誤橫幅「回報太頻繁，請稍後再試。」，內容與錄製保留（`issue-report.js:644`）",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#卡控機制",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#proto-server-error",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`，點原型狀態列的「送出時平台沒有回應」，填好必填欄位按「送出」：同一句錯誤橫幅，下面多追蹤碼那一行 `7d3e19b4`（只有「複製」，視窗裡的那一行沒有「回報問題」，`issue-report.js:649`–`:650`）",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#邊界情況edge-case",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#proto-stale",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`，點原型狀態列的「狀態暫時無法更新」再切到「我的回報」：清單上方警告「狀態暫時無法更新」，清單照常顯示上一次的狀態（`issue-report.js:710`）",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#邊界情況edge-case",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#proto-tracker-down",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`，點原型狀態列的「議題追蹤沒有回應」，填好必填欄位按「送出」：照樣看到「已收到回報」，但「我的回報」裡這一筆的狀態是「等待送出」（`issue-report.js:660`）",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#邊界情況edge-case",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#state-form-errors",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`，什麼都不填就按「送出」：類別、影響程度「請選擇一項」，摘要、問題描述「請填寫這一欄」，焦點到第一個錯的欄位（`validate()`，`issue-report.js:605`）；「其他追蹤碼」超過 5 個或不是 8 位十六進位時另有「最多 5 個追蹤碼」「追蹤碼格式不正確：…」",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#填寫回報",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#state-from-trace",
+          "how": "開 /admin/report-management，點原型狀態切換列的「讀不到清單」，再點錯誤列追蹤碼那一行的「回報問題」：回報視窗打開，類別已選「系統錯誤」，「這次登入後的錯誤」只勾這一個追蹤碼，不在清單裡的 `3e8b0f61` 以「剛剛」加在最上面（`open()`，`issue-report.js:376`–`:383`）。目前整個 prototype 只有這一處追蹤碼那一行帶「回報問題」",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#開啟回報視窗",
+          "evidence": [
+            "design/prototype/pages/admin/report-management.html",
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#state-mobile",
+          "how": "把視窗縮到 767px 以下後點手機品牌列的 `#mobileIssueReportBtn`：`issue-report.css` 的 `@media (max-width: 767px)` 讓回報視窗佔滿整個畫面、選項改成單欄；錄製中標示改放在品牌列正下方",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#錄製操作",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.css",
+            "design/prototype/pages/shared/sidebar.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#state-new",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`：疊出回報視窗（`#issueReportOverlay`），停在「新回報」分頁：類別四選一、影響程度三選一、摘要（上限 80 字並有計數）、問題描述、預期與實際、錄製區、「這次登入後的錯誤」三筆可勾、其他追蹤碼、可展開的「會一起送出的資訊」，底部「取消」「送出」，最下方深色的原型狀態列。關掉再打開，已填內容保留（sessionStorage 的 `labelsuite.issueReport.draft`）",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#填寫回報",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js",
+            "design/prototype/pages/shared/issue-report.css"
+          ]
+        },
+        {
+          "id": "shared/issue-report#state-recording",
+          "how": "在 `#modal-record-explain` 按「開始錄製」：回報視窗關閉，桌機右下角出現錄製中標示（紅點、「錄製中」、已錄時間／5:00、「停止」，`showPill()`，`issue-report.js:845`）；換頁或重新整理後接續（sessionStorage 的 `labelsuite.issueReport.recording`）。錄製中再按「回報問題」，視窗頂端是警告「錄製中，按停止後才能送出」、「送出」停用",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#錄製操作",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js",
+            "design/prototype/pages/shared/issue-report.css"
+          ]
+        },
+        {
+          "id": "shared/issue-report#state-recording-attached",
+          "how": "在 `#state-recording` 按「停止」：回報視窗重新打開，錄製區換成「已附上錄製 m:ss」與「回放」「重新錄製」「移除錄製」（`renderRecordingBox()`，`issue-report.js:509`）",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#錄製操作",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#state-recording-limit",
+          "how": "在 sessionStorage 把 `labelsuite.issueReport.recording` 設成 `{\"startedAt\": <五分鐘以前的毫秒數>}` 後重新整理一個掛側欄的畫面（或真的錄滿 5 分鐘）：`tick()`（`issue-report.js:864`）自動停止，回報視窗打開，頂端提示「錄製已達 5 分鐘上限，已自動停止」，錄製區是「已附上錄製 5:00」",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#錄製操作",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#state-replay",
+          "how": "在 `#state-recording-attached` 點「回放」，或在 `#tab-mine-detail` 打開 R-0042 點「回放（0:42）」：展開示意回放（`renderReplay()`，`issue-report.js:242`），標題與按鈕照常、題目與輸入框是灰色區塊，可播放、暫停、拖動進度",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#錄製操作",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js",
+            "design/prototype/pages/shared/issue-report.css"
+          ]
+        },
+        {
+          "id": "shared/issue-report#state-success",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`，選好類別與影響程度、填摘要與問題描述後按「送出」：鈕先變「送出中」，約 0.7 秒後換成「已收到回報」、回報編號（第一筆是 R-0044，之後往下編）、「關閉」「查看我的回報」（`renderSuccess()`，`issue-report.js:680`）。之後再打開是一張空白表單",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#送出回報",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#tab-mine",
+          "how": "在任一個掛側欄的畫面（例：pages/dashboard/dashboard.html）點側欄的「回報問題」（`#issueReportBtn`）或手機品牌列的 `#mobileIssueReportBtn`，點「我的回報」分頁（或在分頁上按左右方向鍵）：四筆模擬回報，等待送出、已送出、已解決、不處理各一筆，每列是編號、狀態、摘要與類別、時間；這次登入送出的排在最上面（`renderMine()`，`issue-report.js:702`）",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#查看我的回報",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
+          ]
+        },
+        {
+          "id": "shared/issue-report#tab-mine-detail",
+          "how": "在 `#tab-mine` 點一列：換成那一筆的詳情與「返回清單」（`renderMineDetail()`，`issue-report.js:742`）。錄製那一列依資料有三種：R-0042「回放（0:42）」、R-0037「錄製已刪除」、R-0021「錄製已超過保存期限」；R-0009 沒有錄製那一列",
+          "spec": "docs/specs/07-shared/05-issue-report.mdx#查看我的回報",
+          "evidence": [
+            "design/prototype/pages/shared/issue-report.js"
           ]
         }
       ]
@@ -1728,6 +2144,8 @@
         "design/prototype/pages/shared/date-range-picker.css",
         "design/prototype/pages/shared/date-range-picker.js",
         "design/prototype/pages/shared/empty-state.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
         "design/prototype/pages/shared/metric.css",
         "design/prototype/pages/shared/modal-focus.js",
         "design/prototype/pages/shared/modal.css",
@@ -1772,6 +2190,7 @@
         "tab",
         "task_id",
         "task_role",
+        "tracker",
         "wl_from",
         "wl_member",
         "wl_page",
@@ -1959,6 +2378,8 @@
         "design/prototype/assets/tokens.css",
         "design/prototype/pages/shared/button.css",
         "design/prototype/pages/shared/empty-state.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
         "design/prototype/pages/shared/list-page.css",
         "design/prototype/pages/shared/modal-focus.js",
         "design/prototype/pages/shared/modal.css",
@@ -1971,10 +2392,12 @@
       ],
       "params": [
         "ap_stage",
+        "blocked",
+        "can_create",
         "keyword",
         "limit",
-        "offset",
         "output_type",
+        "page",
         "role",
         "run_stage",
         "sim_delete_error",
@@ -1983,6 +2406,7 @@
         "status",
         "task_id",
         "task_role",
+        "tracker",
         "unauthorized",
         "view"
       ],
@@ -1990,9 +2414,41 @@
       "spec": "docs/specs/03-task-management/01-task-list.mdx",
       "views": [
         {
+          "id": "task-management/task-list#param-blocked-dataset-analysis",
+          "how": "加 `?blocked=dataset_analysis`（或點頁面底部原型狀態切換列的「資料集分析被擋下」）：頁首下方、工具列之上出現一則擋下說明 `#blockedNotice`（`task-list.html:301`）。這個參數在側欄記下頁籤網址之前就被 `TaskListOneShotParams`（`:256`）從網址拿掉，重新整理後不再出現",
+          "spec": "docs/specs/03-task-management/01-task-list.mdx#頁面的內容",
+          "evidence": [
+            "design/prototype/pages/task-management/task-list.html"
+          ]
+        },
+        {
+          "id": "task-management/task-list#param-blocked-task-create",
+          "how": "加 `?blocked=task_create`（或點原型狀態切換列的「從新增任務被帶回」）：同一則擋下說明寫「無權限建立任務」，而且「新增任務」不畫；網址改寫成會保留的 `can_create=0`（`task-list.html:260`），重新整理後說明不再出現、按鈕仍然不畫",
+          "spec": "docs/specs/03-task-management/01-task-list.mdx#頁面的內容",
+          "evidence": [
+            "design/prototype/pages/task-management/task-list.html"
+          ]
+        },
+        {
+          "id": "task-management/task-list#param-can-create-0",
+          "how": "加 `?can_create=0`（或點原型狀態切換列的「不能建立任務」）：整頁不畫「新增任務」（`#newTaskWrap`，`task-list.html:1185`），沒有任務時的空狀態說明換成不帶建立引導的那一句（`:1078`）",
+          "spec": "docs/specs/03-task-management/01-task-list.mdx#新增任務",
+          "evidence": [
+            "design/prototype/pages/task-management/task-list.html"
+          ]
+        },
+        {
           "id": "task-management/task-list#param-unauthorized",
           "how": "加 `?unauthorized=1`：進頁時跳一則無權限 Toast",
           "spec": "docs/specs/07-shared/03-denied-and-not-found.mdx#規格",
+          "evidence": [
+            "design/prototype/pages/task-management/task-list.html"
+          ]
+        },
+        {
+          "id": "task-management/task-list#param-view-denied",
+          "how": "加 `?view=denied`（或點原型狀態切換列的「無權限畫面」）：`#deniedScreen`（`task-list.html:284`）取代整個內容區，標題「無法開啟任務列表」與「回儀表板」連結，頁首、工具列、表格與分頁列都不畫；焦點落在標題",
+          "spec": "docs/specs/03-task-management/01-task-list.mdx#誰看得到哪些任務",
           "evidence": [
             "design/prototype/pages/task-management/task-list.html"
           ]
@@ -2007,8 +2463,16 @@
         },
         {
           "id": "task-management/task-list#param-view-error",
-          "how": "加 `?view=error`：`state.loadFailed` 為真（`task-list.html:1219`），清單換成載入失敗、筆數歸零",
+          "how": "加 `?view=error`：`state.loadFailed` 為真（`task-list.html:1551`），清單換成載入失敗、筆數歸零",
           "spec": "docs/specs/03-task-management/01-task-list.mdx#邊界情況edge-case",
+          "evidence": [
+            "design/prototype/pages/task-management/task-list.html"
+          ]
+        },
+        {
+          "id": "task-management/task-list#param-view-skeleton",
+          "how": "加 `?view=skeleton`（或點原型狀態切換列的「第一次載入（骨架列）」）：表格停在載入中，畫 5 列骨架列（`task-list.html:1208`），`aria-busy` 為真、分頁列不畫",
+          "spec": "docs/specs/03-task-management/01-task-list.mdx#空狀態與載入失敗",
           "evidence": [
             "design/prototype/pages/task-management/task-list.html"
           ]
@@ -2063,6 +2527,8 @@
         "design/prototype/pages/shared/button.css",
         "design/prototype/pages/shared/card.css",
         "design/prototype/pages/shared/empty-state.css",
+        "design/prototype/pages/shared/issue-report.css",
+        "design/prototype/pages/shared/issue-report.js",
         "design/prototype/pages/shared/modal-focus.js",
         "design/prototype/pages/shared/modal.css",
         "design/prototype/pages/shared/sidebar.css",
@@ -2082,7 +2548,8 @@
         "role",
         "sim_logged_in",
         "sim_logged_out",
-        "task_id"
+        "task_id",
+        "tracker"
       ],
       "entry": "/task-management/task-list 點「新增任務」",
       "spec": "docs/specs/03-task-management/02-task-new.mdx",
