@@ -500,7 +500,7 @@
 
 #### Scenario: 平台端的設定重驗沒過時說明是哪一個面板
 
-- **WHEN** 使用者選了單一標籤與多標籤，畫面上的檢查通過，平台卻回 `400 TASK_CREATE_INVALID`，`errors` 第一筆是 `payload.config.outputs.1.config.label_options.0.color` 的 `branch_color`
+- **WHEN** 使用者在第一步先勾「序列」的序列標註、再勾「分類」的多標籤（面板 1 是序列標註、面板 2 是多標籤，整份設定的 `outputs` 依同一個順序），畫面上的檢查通過，平台卻回 `400 TASK_CREATE_INVALID`，`errors` 第一筆是 `payload.config.outputs.1.config.label_options.0.color` 的 `branch_color`
 - **THEN** 停在第四步，內容都在；說明以「第二步的設定沒有通過檢查：2. 多標籤：」開頭、以「請按「上一步」回去修正。」結尾，原因沿用第二步阻擋列對 `branch_color` 的句子
 
 #### Scenario: 權限被收回時留在第四步
