@@ -145,7 +145,7 @@ export function useCreateTaskSubmit(
         if (!current()) return;
         succeedCreateAttempt(answer.data.taskId);
         void queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() });
-        notify({ variant: "success", message: t("create.succeeded") });
+        notify({ variant: "success", message: t("create.succeeded"), placement: "bottom-end" });
       },
       (error: unknown) => {
         if (!current()) return;

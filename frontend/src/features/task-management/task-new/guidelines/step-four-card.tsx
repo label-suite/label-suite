@@ -73,6 +73,7 @@ export function StepFourCard({
     if (first === undefined) return;
     notify({
       variant: "error",
+      placement: "bottom-end",
       message: first,
       ...(rest.length === 0 ? {} : { description: rest.join("\n") }),
     });
