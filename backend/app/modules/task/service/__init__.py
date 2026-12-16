@@ -10,16 +10,24 @@ from app.modules.task.service.creation import TaskCreationService, get_task_crea
 from app.modules.task.service.listing import TaskListService, get_task_list_service
 from app.modules.task.service.memberships import MAX_TASK_IDS, TaskRoleReader
 from app.modules.task.service.search import KeywordMatch, build_keyword_match
+from app.modules.task.service.task_create import (
+    TaskCreateOutcome,
+    TaskCreateService,
+    get_task_create_service,
+)
 
 __all__ = [
     "MAX_TASK_IDS",
     "KeywordMatch",
     "TaskArchiveService",
+    "TaskCreateOutcome",
+    "TaskCreateService",
     "TaskCreationService",
     "TaskListService",
     "TaskRoleReader",
     "build_keyword_match",
     "get_task_archive_service",
+    "get_task_create_service",
     "get_task_creation_service",
     "get_task_list_service",
 ]

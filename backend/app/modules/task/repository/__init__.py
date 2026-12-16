@@ -6,6 +6,7 @@ from here, not from the submodules. Nothing here commits: the service that owns 
 transaction does.
 """
 
+from app.modules.task.repository.creation import TaskCreationRepository
 from app.modules.task.repository.listing import (
     LIKE_ESCAPE,
     ArchiveTarget,
@@ -25,6 +26,7 @@ __all__ = [
     "LIKE_ESCAPE",
     "ArchiveTarget",
     "TaskFilters",
+    "TaskCreationRepository",
     "TaskKeyword",
     "TaskMembershipRepository",
     "TaskPage",
