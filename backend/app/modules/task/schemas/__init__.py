@@ -49,8 +49,10 @@ from app.modules.task.schemas.listing import (
     TaskOutputTypeCatalogData,
 )
 from app.modules.task.schemas.settings import (
+    TASK_SETTINGS_REQUEST_MAX_BYTES,
     StoredFieldRole,
     TaskCreatorData,
+    TaskLabelConfigUpdate,
     TaskSettingsDetailData,
 )
 from app.modules.task.schemas.task_create import (
@@ -67,8 +69,10 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "TASK_SETTINGS_REQUEST_MAX_BYTES",
     "StoredFieldRole",
     "TaskCreatorData",
+    "TaskLabelConfigUpdate",
     "TaskSettingsDetailData",
     "MAX_TASK_LIST_LIMIT",
     "FieldKind",

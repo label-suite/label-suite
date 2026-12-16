@@ -2,17 +2,31 @@
 
 The reads ``getTaskSettingsDetail`` and ``getTaskSettingsOptions`` use the task-layer
 ``task.detail.view`` cell of the caller's effective roles in the task named by the path;
-the options never look at ``task.create``. A path that is not a UUID, a task that does not
-exist or is archived, and a caller without an effective role all get the same ``404``.
-Every success is kept out of HTTP caches; the options also vary by language.
+the options never look at ``task.create``. The writes use ``task.detail.edit`` with the
+step-4 condition ``TASK_DRAFT_ONLY``. A path that is not a UUID, a task that does not exist
+or is archived, and a caller without an effective role all get the same ``404``.
+
+The writes declare no ``Body`` parameter, so FastAPI never reads their bodies: the grant
+and its draft condition decide first, and only then does ``_read_body`` read at most
+``TASK_SETTINGS_REQUEST_MAX_BYTES`` (``413`` beyond) and validate the request model
+(``422``). A caller without the edit cell therefore gets ``403`` whatever the body holds
+(design D2). The request models are registered as components and referred to from
+``openapi_extra``. Every success is kept out of HTTP caches; the options also vary by
+language.
 """
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 
+from app.core.authz import AccessGrant, require_permission
 from app.core.envelope import ok
-from app.core.schemas import ApiResponse
+from app.core.permissions import PermissionKey
+from app.core.schemas import ApiResponse, RequestModel
+from app.modules.task.creation_form import bounded_chunks, declared_size
+from app.modules.task.errors import TaskSettingsRequestTooLargeError
 from app.modules.task.router.common import (
     ERROR,
     NO_STORE_HEADER,
@@ -23,20 +37,71 @@ from app.modules.task.router.common import (
     locale_of,
     no_store,
 )
-from app.modules.task.schemas import TaskCreationOptionsData, TaskSettingsDetailData
+from app.modules.task.schemas import (
+    TASK_SETTINGS_REQUEST_MAX_BYTES,
+    TaskCreationOptionsData,
+    TaskLabelConfigUpdate,
+    TaskSettingsDetailData,
+)
 from app.modules.task.service import (
+    TASK_DRAFT_ONLY,
     TaskCreationService,
     TaskSettingsService,
+    TaskSettingsUpdateService,
     get_task_creation_service,
     get_task_settings_service,
+    get_task_settings_update_service,
 )
 
-__all__ = ["router"]
+__all__ = ["REQUEST_MODELS", "router"]
 
 router = APIRouter()
 
+REQUIRE_EDIT = require_permission(
+    PermissionKey.TASK_DETAIL_EDIT, task_id_param="taskId", conditions=(TASK_DRAFT_ONLY,)
+)
+EditGrant = Annotated[AccessGrant, Depends(REQUIRE_EDIT)]
 Settings = Annotated[TaskSettingsService, Depends(get_task_settings_service)]
 Creation = Annotated[TaskCreationService, Depends(get_task_creation_service)]
+Updating = Annotated[TaskSettingsUpdateService, Depends(get_task_settings_update_service)]
+
+REQUEST_MODELS: tuple[type[RequestModel], ...] = (TaskLabelConfigUpdate,)
+"""The request models the writes read themselves; registered as OpenAPI components."""
+
+_WRITE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **headers(**{"Cache-Control": NO_STORE_HEADER}),
+    **{code: ERROR for code in (400, 404, 409, 413, 422)},
+}
+
+
+def _json_body(model: type[RequestModel]) -> dict[str, object]:
+    """``openapi_extra`` naming ``model``'s component as the required JSON body."""
+    schema = {"$ref": f"#/components/schemas/{model.__name__}"}
+    return {"requestBody": {"required": True, "content": {"application/json": {"schema": schema}}}}
+
+
+async def _read_body[M: RequestModel](request: Request, model: type[M]) -> M:
+    """Read at most ``TASK_SETTINGS_REQUEST_MAX_BYTES`` and validate them as ``model``.
+
+    Raises:
+        TaskSettingsRequestTooLargeError: The declared or read body is over the limit.
+        fastapi.exceptions.RequestValidationError: The body is not JSON or does not
+            match ``model``; the problems name paths and codes, never the values sent.
+    """
+    limit = TASK_SETTINGS_REQUEST_MAX_BYTES
+    declared_size(request, limit, too_large=TaskSettingsRequestTooLargeError)
+    body = bytearray()
+    async for chunk in bounded_chunks(request, limit, too_large=TaskSettingsRequestTooLargeError):
+        body.extend(chunk)
+    try:
+        return model.model_validate_json(bytes(body))
+    except ValidationError as exc:
+        raise RequestValidationError(
+            [
+                {"loc": ("body", *error["loc"]), "msg": error["msg"], "type": error["type"]}
+                for error in exc.errors()
+            ]
+        ) from None
 
 
 @router.get(
@@ -74,4 +139,25 @@ async def get_task_settings_options(
     """
     data = service.options(locale_of(request))
     no_store(response, by_language=True)
+    return ok(data, request)
+
+
+@router.put(
+    "/tasks/{taskId}/task-label-config",
+    openapi_extra=_json_body(TaskLabelConfigUpdate),
+    responses=_WRITE_RESPONSES,
+)
+async def update_task_label_config(
+    request: Request, response: Response, _task_id: TaskId, grant: EditGrant, service: Updating
+) -> ApiResponse[TaskSettingsDetailData]:
+    """Save a draft task's label settings: the whole configuration and its file name.
+
+    Only callers who may edit the task's settings may save, and only while the task is a
+    draft. The configuration must match the task's chosen input and output types; the
+    choices and other settings stay as they are. The revision last read must be sent back:
+    a save after another one is refused. Nothing is saved when any check fails.
+    """
+    update = await _read_body(request, TaskLabelConfigUpdate)
+    data = await service.update_label_config(grant, update)
+    no_store(response, by_language=False)
     return ok(data, request)

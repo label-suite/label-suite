@@ -1,5 +1,9 @@
 """Task-settings schemas of the task module (schemas layer; api-contract.md).
 
+The requests are the whole of one section, camelCase only, with every undeclared field
+refused; their checks against the stored settings are rules, not schema, so a value the
+rules refuse is a ``400``, not a ``422``.
+
 The detail is an explicit allowlist (security-agent-rules S4) of thirteen fields: the
 stored name, three choices, column roles, list title, thread columns, whole
 configuration and configuration file name, the creator as named now, two times and the
@@ -8,12 +12,27 @@ row source, sample, isolation, guideline, member, version number or identifier i
 of it, and no answer of any kind (Hard Rule 6).
 """
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from app.core.schemas import ResponseModel, Timestamp
+from pydantic import Field, StrictStr
+
+from app.core.schemas import RequestModel, ResponseModel, Timestamp
 from app.modules.task.schemas.task_create import TaskThreadFields
 
-__all__ = ["StoredFieldRole", "TaskCreatorData", "TaskSettingsDetailData"]
+__all__ = [
+    "TASK_SETTINGS_REQUEST_MAX_BYTES",
+    "Revision",
+    "StoredFieldRole",
+    "TaskCreatorData",
+    "TaskLabelConfigUpdate",
+    "TaskSettingsDetailData",
+]
+
+TASK_SETTINGS_REQUEST_MAX_BYTES = 2 * 1024 * 1024
+"""The largest body a task-settings write reads, in bytes."""
+
+Revision = Annotated[StrictStr, Field(min_length=1, max_length=64)]
+"""The opaque version a save sends back as it was read."""
 
 StoredFieldRole = Literal["evidence", "input", "output"]
 """A stored column role; ``unused`` columns are not stored."""
@@ -63,3 +82,18 @@ class TaskSettingsDetailData(ResponseModel):
     created_at: Timestamp
     updated_at: Timestamp
     revision: str
+
+
+class TaskLabelConfigUpdate(RequestModel):
+    """The label settings section as one save.
+
+    Attributes:
+        revision: The ``revision`` last read.
+        config: The whole configuration, keys in snake_case.
+        config_file_name: The uploaded configuration file's name to keep, or ``None`` to
+            keep the stored one.
+    """
+
+    revision: Revision
+    config: dict[str, Any]
+    config_file_name: StrictStr | None

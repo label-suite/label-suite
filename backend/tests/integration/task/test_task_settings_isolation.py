@@ -19,7 +19,16 @@ from tests.support.browser import Browser
 from tests.support.task_authz import ANSWER_WORDS, assert_status
 from tests.support.task_create import PDF, FilePart, config_for
 from tests.support.task_list import Role, sign_in
-from tests.support.task_settings import DETAIL_KEYS, create_task, detail_path, options_path
+from tests.support.task_settings import (
+    DETAIL_KEYS,
+    create_task,
+    detail_path,
+    label_config_path,
+    options_path,
+    read_detail,
+    send,
+    version_count,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -83,3 +92,27 @@ async def test_an_annotator_who_reviews_reads_no_guideline_or_attachment(
     for word in ANSWER_WORDS:
         assert word not in detail.text
     assert set(detail.json()["data"]) == DETAIL_KEYS
+
+
+async def test_an_annotator_alone_is_refused_by_the_writes_without_any_content(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """Scenario: 標記員在五個端點都被擋在格那一步 (the writes)."""
+    task_id = await _canary_task(client, account_db)
+    leader = Browser(client)
+    assert (await leader.sign_in("leader@example.com")).status_code == 201
+    before = await read_detail(leader, task_id)
+    annotator = await sign_in(client, account_db, "n@example.com", Role(task_id, "annotator"))
+    label_config = {
+        "revision": before["revision"],
+        "config": before["config"],
+        "configFileName": None,
+    }
+
+    for method, path, body in [("PUT", label_config_path(task_id), label_config)]:
+        response = await send(annotator, method, path, body)
+        assert_status(response, 403, "PERMISSION_DENIED")
+        for word in (*REFUSAL_WORDS, str(task_id), *ANSWER_WORDS):
+            assert word not in response.text
+    assert await read_detail(leader, task_id) == before
+    assert await version_count(account_db, task_id) == 1

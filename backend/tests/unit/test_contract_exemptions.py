@@ -18,6 +18,7 @@ from tests.unit.import_tree import (
     INDEPENDENCE,
     OPERATION_LOG_EXEMPTION,
     PYPROJECT,
+    TASK_SETTINGS_EXEMPTION,
     append,
     build_tree,
     run_lint_imports,
@@ -167,19 +168,22 @@ def test_contract_that_silences_stale_ignores_is_named(tmp_path: Path, mode: str
     assert "unmatched_ignore_imports_alerting" in problems[0]
 
 
-def test_real_configuration_has_only_the_operation_log_and_account_gate_exemptions() -> None:
+def test_real_configuration_has_only_the_listed_exemptions() -> None:
     with PYPROJECT.open("rb") as handle:
         contracts = tomllib.load(handle)["tool"]["importlinter"]["contracts"]
 
     exempting = {c["name"]: c["ignore_imports"] for c in contracts if c.get("ignore_imports")}
     assert exempting == {
-        INDEPENDENCE: [OPERATION_LOG_EXEMPTION],
+        INDEPENDENCE: [OPERATION_LOG_EXEMPTION, TASK_SETTINGS_EXEMPTION],
         ACCOUNT_GATE: [ACCOUNT_GATE_EXEMPTION],
     }
     lines = PYPROJECT.read_text().splitlines()
     entry = next(i for i, line in enumerate(lines) if OPERATION_LOG_EXEMPTION in line)
     assert "#729" in lines[entry - 1]
     assert "D12" in lines[entry - 1]
+    settings_entry = next(i for i, line in enumerate(lines) if TASK_SETTINGS_EXEMPTION in line)
+    assert "#764" in lines[settings_entry - 1]
+    assert "D12" in lines[settings_entry - 1]
     gate_entry = next(i for i, line in enumerate(lines) if ACCOUNT_GATE_EXEMPTION in line)
     assert "#1017" in lines[gate_entry - 1]
     assert find_bad_exemptions(PYPROJECT) == []

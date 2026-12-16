@@ -4,13 +4,13 @@ Used by the import-contract tests (B1, B12; issue #563, clarification Q9). The f
 no ``test_`` prefix, so pytest does not collect it. A sample tree holds every top-level
 package that an entry contract lists in ``source_modules``, because ``lint-imports``
 exits with ``Module 'app.scripts' does not exist.`` when one is missing. It also holds the
-one import the independence contract lets through (``OPERATION_LOG_EXEMPTION``): an
-ignored import that matches nothing fails the run, so a tree without it would fail every
-test for a reason none of them is about. For the same reason ``account`` keeps its
-``service`` and ``repository`` as packages, with ``repository/account_lock.py``, the
-``service/account_gate.py`` that imports it (the one import the account write gate
-contract lets through, ``ACCOUNT_GATE_EXEMPTION``) and ``tasks.py``, all of which that
-contract names.
+imports the independence contract lets through (``OPERATION_LOG_EXEMPTION`` and
+``TASK_SETTINGS_EXEMPTION``): an ignored import that matches nothing fails the run, so a
+tree without them would fail every test for a reason none of them is about. For the same
+reason ``account`` keeps its ``service`` and ``repository`` as packages, with
+``repository/account_lock.py``, the ``service/account_gate.py`` that imports it (the one
+import the account write gate contract lets through, ``ACCOUNT_GATE_EXEMPTION``) and
+``tasks.py``, all of which that contract names.
 """
 
 import os
@@ -40,7 +40,10 @@ MAIL_MODULES = "Mail entry does not import modules"
 SCHEDULER_MODULES = "Scheduler entry does not import modules"
 
 OPERATION_LOG_EXEMPTION = "app.modules.admin.service.operation_log -> app.modules.account.service"
-"""The one cross-module import ``pyproject.toml`` lets through (#729, ADR-003 D12)."""
+"""A cross-module import ``pyproject.toml`` lets through (#729, ADR-003 D12)."""
+
+TASK_SETTINGS_EXEMPTION = "app.modules.task.service.settings -> app.modules.account.service"
+"""A cross-module import ``pyproject.toml`` lets through (#764, ADR-003 D12)."""
 
 ACCOUNT_GATE = "Only the account write gate locks account rows"
 ACCOUNT_GATE_EXEMPTION = (
@@ -93,6 +96,7 @@ def build_tree(root: Path, modules: tuple[str, ...] = ("health", "other")) -> No
     imports = "".join(f"from app.modules.{m}.router import router as {m}_router\n" for m in modules)
     write(root, "app/main.py", imports)
     write_operation_log_exemption(root)
+    write_task_settings_exemption(root)
     write_account_gate(root)
 
 
@@ -111,6 +115,23 @@ def write_operation_log_exemption(root: Path) -> None:
     write(
         root,
         "app/modules/admin/service/operation_log.py",
+        "import app.modules.account.service as account_service\n",
+    )
+
+
+def write_task_settings_exemption(root: Path) -> None:
+    """Add a ``task`` whose service package's ``settings`` submodule imports ``account.service``.
+
+    Call it after ``write_operation_log_exemption``, which adds ``account``.
+    """
+    for name, content in MODULE_FILES.items():
+        write(root, f"app/modules/task/{name}", content.format(m="task"))
+    service = root / "app/modules/task/service.py"
+    write(root, "app/modules/task/service/__init__.py", service.read_text())
+    service.unlink()
+    write(
+        root,
+        "app/modules/task/service/settings.py",
         "import app.modules.account.service as account_service\n",
     )
 

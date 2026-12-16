@@ -22,13 +22,18 @@ from app.modules.task.repository.memberships import (
     TaskMembershipRepository,
     active_membership,
 )
-from app.modules.task.repository.settings import TaskSettingsRepository, TaskSettingsRow
+from app.modules.task.repository.settings import (
+    TaskCurrentValues,
+    TaskSettingsRepository,
+    TaskSettingsRow,
+)
 
 __all__ = [
     "LIKE_ESCAPE",
     "ArchiveTarget",
     "TaskFilters",
     "TaskCreationRepository",
+    "TaskCurrentValues",
     "TaskKeyword",
     "TaskDetailRow",
     "TaskMembershipRepository",

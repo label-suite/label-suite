@@ -14,10 +14,10 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import app.modules.account.service as account_service
 from app.core.authz import AccessGrant
 from app.core.db import get_db
 from app.core.errors import NotFoundError
-from app.modules.account.service import actor_names
 from app.modules.task.repository import TaskSettingsRepository, TaskSettingsRow
 from app.modules.task.schemas import (
     StoredFieldRole,
@@ -94,7 +94,7 @@ class TaskSettingsService:
         row = await self._tasks.find_settings(grant.task_id)
         if row is None:
             raise NotFoundError
-        creator = (await actor_names(self._db, {row.created_by_user_id})).get(
+        creator = (await account_service.actor_names(self._db, {row.created_by_user_id})).get(
             row.created_by_user_id
         )
         if creator is None:

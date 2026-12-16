@@ -16,15 +16,16 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.creation_options import TASK_CREATION_OPTIONS
-from app.modules.task.models import TaskConfigVersion
+from app.modules.task.models import Task, TaskConfigVersion
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.schemas import TaskCreateFields
 from app.modules.task.service.task_create_payload import config_payload_of
+from app.modules.task.statuses import TaskStatus
 from app.modules.task.task_create_rules import TaskCreateRules
 from app.modules.task.task_settings_rules import StoredSettings
 from tests.support.browser import Browser
@@ -41,6 +42,8 @@ __all__ = [
     "label_config_path",
     "options_path",
     "read_detail",
+    "send",
+    "set_status",
     "version_count",
     "category_of",
     "declared_keys",
@@ -169,3 +172,22 @@ async def version_count(db: AsyncSession, task_id: uuid.UUID) -> int:
         .where(TaskConfigVersion.task_id == task_id)
     )
     return count or 0
+
+
+async def send(
+    browser: Browser,
+    method: str,
+    path: str,
+    body: object,
+    *,
+    csrf: bool = True,
+    headers: Mapping[str, str] | None = None,
+) -> httpx.Response:
+    """Send ``body`` as JSON to a settings write, with the CSRF header unless ``csrf`` is off."""
+    return await browser.request(method, path, csrf=csrf, json=body, headers=dict(headers or {}))
+
+
+async def set_status(db: AsyncSession, task_id: uuid.UUID, status: TaskStatus) -> None:
+    """Store ``status`` on the task directly, as test set-up (no transition runs)."""
+    await db.execute(update(Task).where(Task.id == task_id).values(status=status))
+    await db.commit()

@@ -31,7 +31,6 @@ from app.core.auth import Principal
 from app.core.clock import Clock, utc_now
 from app.core.config import Settings
 from app.core.db import get_db
-from app.core.schemas import ErrorDetail
 from app.core.upload_storage import (
     StoredUpload,
     UploadBatch,
@@ -57,6 +56,7 @@ from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.repository import TaskCreationRepository
 from app.modules.task.schemas import ATTACHMENT_GROUPS, TaskCreateAttachment, TaskCreateFields
+from app.modules.task.service.problems import problem_details
 from app.modules.task.service.task_create_payload import (
     config_payload_of,
     content_digest,
@@ -70,24 +70,6 @@ from app.modules.task.task_create_rules import (
 )
 
 __all__ = ["TaskCreateOutcome", "TaskCreateService", "get_task_create_service"]
-
-_MESSAGES: dict[str, str] = {
-    "blank": "Must not be blank",
-    "too_long": "Is longer than allowed",
-    "unknown_option": "Is not one of the creation options",
-    "duplicate": "Is chosen more than once",
-    "output_outside_category": "Does not belong to a chosen category",
-    "single_selection_exceeded": "Allows only one output type in a single-choice category",
-    "input_count_mismatch": "The input columns do not match the input type",
-    "not_a_column": "Is not a column of the dataset",
-    "role_not_allowed": "An output column cannot be used here",
-    "too_few_records": "The dataset has too few records",
-    "out_of_range": "Must be at least 1 and less than datasetRecordCount",
-    "too_many_attachments": "Has more attachments than allowed",
-    "unsupported_format": "Attachments must be PDF, PNG, JPEG, WebP or Markdown",
-    "too_large": "The attachment is larger than allowed",
-}
-_CONFIG_MESSAGE = "The task configuration does not pass the checks"
 
 
 @dataclass(frozen=True)
@@ -103,17 +85,8 @@ class TaskCreateOutcome:
     replayed: bool
 
 
-def _detail(problem: CreateProblem) -> ErrorDetail:
-    return ErrorDetail(
-        location="body",
-        field=".".join(str(step) for step in problem.path),
-        code=problem.code,
-        message=_MESSAGES.get(problem.code, _CONFIG_MESSAGE),
-    )
-
-
 def _invalid(problems: Sequence[CreateProblem]) -> TaskCreateInvalidError:
-    return TaskCreateInvalidError(errors=[_detail(problem) for problem in problems])
+    return TaskCreateInvalidError(errors=problem_details(problems))
 
 
 def _outcome_unknown(exc: BaseException) -> bool:
