@@ -29,6 +29,7 @@ from app.modules.task.errors import (
     TaskNotDraftError,
     TaskSettingsConflictError,
     TaskSettingsInvalidError,
+    TaskSettingsResetUnconfirmedError,
 )
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
@@ -38,17 +39,32 @@ from app.modules.task.repository import (
     TaskSettingsRepository,
     TaskSettingsRow,
 )
-from app.modules.task.schemas import TaskLabelConfigUpdate, TaskSettingsDetailData
+from app.modules.task.schemas import (
+    TaskBasicInfoDraft,
+    TaskBasicInfoUpdate,
+    TaskLabelConfigUpdate,
+    TaskSettingsDetailData,
+)
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.problems import problem_details
 from app.modules.task.service.settings import TaskSettingsService, stored_settings_of
-from app.modules.task.service.task_create_payload import build_config_payload, content_digest
+from app.modules.task.service.task_create_payload import (
+    build_config_payload,
+    content_digest,
+    thread_field_map_of,
+)
 from app.modules.task.task_create_rules import CreateProblem, TaskCreateRules
 from app.modules.task.task_settings_rules import (
+    SettingReset,
+    SettingsSelection,
     StoredSettings,
+    check_basic_info,
+    check_config,
     check_label_config,
+    compose_config,
     config_file_name_of,
     order_outputs,
+    plan_resets,
     updated_at_of,
 )
 
@@ -86,6 +102,10 @@ def _payload(
     )
 
 
+def _selection(draft: TaskBasicInfoDraft) -> SettingsSelection:
+    return SettingsSelection(tuple(draft.categories), draft.input_type, tuple(draft.output_types))
+
+
 class TaskSettingsUpdateService:
     """Saves the sections of a task's settings; commits its own transaction.
 
@@ -117,6 +137,83 @@ class TaskSettingsUpdateService:
         self._reader = reader
         self._tasks = tasks or TaskSettingsRepository(db)
         self._clock = clock
+
+    async def update_basic_info(
+        self, grant: AccessGrant, update: TaskBasicInfoUpdate, locale: str
+    ) -> TaskSettingsDetailData:
+        """Save the basic info section: the name, three choices, column roles and thread.
+
+        The whole configuration is composed for the new choice (``compose_config``) and
+        checked again. When the choice resets other values (``plan_resets``) the save
+        needs ``acknowledge_resets`` and writes the reset values with it. A name-only save
+        writes the task without a new configuration version; a save that changes nothing
+        writes nothing. No single task type is derived or stored.
+
+        Args:
+            grant: The ``task.detail.edit`` grant of the task-scoped request.
+            update: The section as sent.
+            locale: The request's language, for the defaults of a new output type.
+
+        Returns:
+            The settings as stored after the save, with the new ``revision``.
+
+        Raises:
+            NotFoundError: The task does not exist or was archived, or the caller lost
+                every effective role.
+            PermissionDeniedError: The caller is no longer the task's project leader.
+            TaskNotDraftError: The task left draft before the write.
+            TaskSettingsConflictError: ``update.revision`` is not the current one, or
+                another save came first.
+            TaskSettingsInvalidError: The content breaks a rule.
+            TaskSettingsResetUnconfirmedError: Values would be reset and
+                ``acknowledge_resets`` is not true.
+            Exception: Whatever the database raises, after a rollback, unchanged.
+        """
+        try:
+            row, stored = await self._load(grant, update.revision)
+            config, resets = self._planned(update, stored, locale)
+            payload = build_config_payload(
+                categories=update.categories,
+                input_type=update.input_type,
+                config=config,
+                field_roles=update.field_roles,
+                list_title=stored.list_title,
+                thread_field_map=thread_field_map_of(update.thread_fields),
+                row_source=stored.row_source,
+                dataset_record_count=stored.dataset_record_count,
+                config_file_name=stored.config_file_name,
+            )
+            if resets and not update.acknowledge_resets:
+                raise TaskSettingsResetUnconfirmedError
+            sampling = next(
+                (r.after for r in resets if r.setting == "samplingValue"), row.sampling_value
+            )
+            await self._write(grant, row, update.name, sampling, payload)
+        except BaseException:
+            await self._db.rollback()
+            raise
+        return await self._reader.detail(grant)
+
+    def _planned(
+        self, draft: TaskBasicInfoDraft, stored: StoredSettings, locale: str
+    ) -> tuple[dict[str, Any], tuple[SettingReset, ...]]:
+        """Check a basic-info request and return its composed configuration and resets.
+
+        Raises:
+            TaskSettingsInvalidError: The request or the composed configuration breaks a
+                rule.
+        """
+        selection = _selection(draft)
+        problems = check_basic_info(
+            draft.name, selection, draft.field_roles, draft.thread_fields, stored, self._rules
+        )
+        if problems:
+            raise _invalid(problems)
+        config = compose_config(stored, selection, self._rules.config, locale)
+        problems = check_config(config, selection, self._rules)
+        if problems:
+            raise _invalid(problems)
+        return config, plan_resets(stored, selection, self._options)
 
     async def update_label_config(
         self, grant: AccessGrant, update: TaskLabelConfigUpdate

@@ -2979,6 +2979,80 @@
         "title": "TaskAutoInputGuess",
         "type": "object"
       },
+      "TaskBasicInfoUpdate": {
+        "additionalProperties": false,
+        "description": "The basic info section as one save.\n\nAttributes:\n    acknowledge_resets: Whether the caller confirmed the values this save resets.",
+        "properties": {
+          "acknowledgeResets": {
+            "title": "Acknowledgeresets",
+            "type": "boolean"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "fieldRoles": {
+            "additionalProperties": {
+              "enum": [
+                "unused",
+                "evidence",
+                "input",
+                "output"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 1000,
+            "title": "Fieldroles",
+            "type": "object"
+          },
+          "inputType": {
+            "title": "Inputtype",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outputTypes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "revision": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Revision",
+            "type": "string"
+          },
+          "threadFields": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskThreadFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "revision",
+          "name",
+          "categories",
+          "inputType",
+          "outputTypes",
+          "fieldRoles",
+          "threadFields",
+          "acknowledgeResets"
+        ],
+        "title": "TaskBasicInfoUpdate",
+        "type": "object"
+      },
       "TaskCategoryOption": {
         "additionalProperties": false,
         "description": "One New Task category and the output types under it, in configuration order.\n\nAttributes:\n    key: The stable key, lower-case letters and underscores only.\n    name: The name in the request's language.\n    selection: ``single`` when one of its output types may be chosen, ``multiple``\n        when any number may.\n    dry_run_sample_ratio: The share of the dataset step three pre-fills as the\n        per-round sample, above 0 and below 1; the largest of the chosen categories\n        applies.\n    output_types: Its output types; each output type sits in exactly one category.",
@@ -8827,6 +8901,160 @@
           }
         },
         "summary": "Get Task",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-basic-info": {
+      "put": {
+        "description": "Save a draft task's basic info: its name, choices, column roles and thread columns.\n\nOnly callers who may edit the task's settings may save, and only while the task is a\ndraft. The whole section is saved at once. A new choice of categories, input type or\noutput types reshapes the label settings and may reset other settings, which needs\nthe caller's confirmation. The revision last read must be sent back. Nothing is saved\nwhen any check fails.",
+        "operationId": "updateTaskBasicInfo",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskBasicInfoUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSettingsDetailDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Task Basic Info",
         "tags": [
           "task"
         ]

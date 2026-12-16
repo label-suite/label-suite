@@ -14,15 +14,17 @@ of it, and no answer of any kind (Hard Rule 6).
 
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, StrictStr
+from pydantic import Field, StrictBool, StrictStr
 
 from app.core.schemas import RequestModel, ResponseModel, Timestamp
-from app.modules.task.schemas.task_create import TaskThreadFields
+from app.modules.task.schemas.task_create import FIELD_ROLES_MAX_KEYS, FieldRole, TaskThreadFields
 
 __all__ = [
     "TASK_SETTINGS_REQUEST_MAX_BYTES",
     "Revision",
     "StoredFieldRole",
+    "TaskBasicInfoDraft",
+    "TaskBasicInfoUpdate",
     "TaskCreatorData",
     "TaskLabelConfigUpdate",
     "TaskSettingsDetailData",
@@ -97,3 +99,35 @@ class TaskLabelConfigUpdate(RequestModel):
     revision: Revision
     config: dict[str, Any]
     config_file_name: StrictStr | None
+
+
+class TaskBasicInfoDraft(RequestModel):
+    """The basic info section as sent to the impact check; every field is required.
+
+    Attributes:
+        revision: The ``revision`` last read.
+        name: The task name as typed.
+        categories: The chosen category keys.
+        input_type: The chosen input type key.
+        output_types: The chosen output type keys, in the task's order.
+        field_roles: Each stored column and its role; ``unused`` columns stop being stored.
+        thread_fields: The thread columns, or ``None`` when there is no thread.
+    """
+
+    revision: Revision
+    name: StrictStr
+    categories: list[StrictStr]
+    input_type: StrictStr
+    output_types: list[StrictStr]
+    field_roles: Annotated[dict[str, FieldRole], Field(max_length=FIELD_ROLES_MAX_KEYS)]
+    thread_fields: TaskThreadFields | None
+
+
+class TaskBasicInfoUpdate(TaskBasicInfoDraft):
+    """The basic info section as one save.
+
+    Attributes:
+        acknowledge_resets: Whether the caller confirmed the values this save resets.
+    """
+
+    acknowledge_resets: StrictBool

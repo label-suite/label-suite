@@ -26,6 +26,7 @@ from tests.support.profile import assert_error
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
 from tests.support.task_settings import (
+    basic_info_path,
     create_task,
     label_config_path,
     read_detail,
@@ -48,7 +49,23 @@ def _label_config(detail: dict[str, Any]) -> dict[str, Any]:
     return {"revision": detail["revision"], "config": config, "configFileName": None}
 
 
-WRITES: list[Write] = [("PUT", label_config_path, _label_config)]
+def _basic_info(detail: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "revision": detail["revision"],
+        "name": "A better name",
+        "categories": detail["categories"],
+        "inputType": detail["inputType"],
+        "outputTypes": detail["outputTypes"],
+        "fieldRoles": detail["fieldRoles"],
+        "threadFields": detail["threadFields"],
+        "acknowledgeResets": False,
+    }
+
+
+WRITES: list[Write] = [
+    ("PUT", label_config_path, _label_config),
+    ("PUT", basic_info_path, _basic_info),
+]
 """Each write endpoint: its method, path and a valid body built from the read settings."""
 
 

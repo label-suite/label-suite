@@ -39,6 +39,7 @@ from app.modules.task.router.common import (
 )
 from app.modules.task.schemas import (
     TASK_SETTINGS_REQUEST_MAX_BYTES,
+    TaskBasicInfoUpdate,
     TaskCreationOptionsData,
     TaskLabelConfigUpdate,
     TaskSettingsDetailData,
@@ -65,7 +66,7 @@ Settings = Annotated[TaskSettingsService, Depends(get_task_settings_service)]
 Creation = Annotated[TaskCreationService, Depends(get_task_creation_service)]
 Updating = Annotated[TaskSettingsUpdateService, Depends(get_task_settings_update_service)]
 
-REQUEST_MODELS: tuple[type[RequestModel], ...] = (TaskLabelConfigUpdate,)
+REQUEST_MODELS: tuple[type[RequestModel], ...] = (TaskBasicInfoUpdate, TaskLabelConfigUpdate)
 """The request models the writes read themselves; registered as OpenAPI components."""
 
 _WRITE_RESPONSES: dict[int | str, dict[str, Any]] = {
@@ -139,6 +140,28 @@ async def get_task_settings_options(
     """
     data = service.options(locale_of(request))
     no_store(response, by_language=True)
+    return ok(data, request)
+
+
+@router.put(
+    "/tasks/{taskId}/task-basic-info",
+    openapi_extra=_json_body(TaskBasicInfoUpdate),
+    responses=_WRITE_RESPONSES,
+)
+async def update_task_basic_info(
+    request: Request, response: Response, _task_id: TaskId, grant: EditGrant, service: Updating
+) -> ApiResponse[TaskSettingsDetailData]:
+    """Save a draft task's basic info: its name, choices, column roles and thread columns.
+
+    Only callers who may edit the task's settings may save, and only while the task is a
+    draft. The whole section is saved at once. A new choice of categories, input type or
+    output types reshapes the label settings and may reset other settings, which needs
+    the caller's confirmation. The revision last read must be sent back. Nothing is saved
+    when any check fails.
+    """
+    update = await _read_body(request, TaskBasicInfoUpdate)
+    data = await service.update_basic_info(grant, update, locale_of(request))
+    no_store(response, by_language=False)
     return ok(data, request)
 
 
