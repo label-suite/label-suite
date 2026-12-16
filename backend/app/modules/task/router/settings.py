@@ -16,13 +16,11 @@ A caller without the edit cell therefore gets ``403`` whatever the body holds
 language.
 """
 
-from collections.abc import Sequence
-from types import UnionType
-from typing import Annotated, Any, Union, get_args, get_origin
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from app.core.authz import AccessGrant, require_permission
 from app.core.envelope import ok
@@ -30,6 +28,7 @@ from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, RequestModel
 from app.modules.task.creation_form import bounded_chunks, declared_size
 from app.modules.task.errors import TaskSettingsRequestTooLargeError
+from app.modules.task.request_paths import declared_loc
 from app.modules.task.router.common import (
     ERROR,
     NO_STORE_HEADER,
@@ -59,7 +58,7 @@ from app.modules.task.service import (
     get_task_settings_update_service,
 )
 
-__all__ = ["REQUEST_MODELS", "declared_loc", "router"]
+__all__ = ["REQUEST_MODELS", "router"]
 
 router = APIRouter()
 
@@ -88,41 +87,6 @@ def _json_body(model: type[RequestModel]) -> dict[str, object]:
     """``openapi_extra`` naming ``model``'s component as the required JSON body."""
     schema = {"$ref": f"#/components/schemas/{model.__name__}"}
     return {"requestBody": {"required": True, "content": {"application/json": {"schema": schema}}}}
-
-
-def _declared(annotation: object) -> object:
-    """Return ``annotation`` without ``Annotated`` metadata and without ``None`` in a union."""
-    while get_origin(annotation) is Annotated:
-        annotation = get_args(annotation)[0]
-    if get_origin(annotation) in (Union, UnionType):
-        rest = [arg for arg in get_args(annotation) if arg is not type(None)]
-        if len(rest) == 1:
-            return _declared(rest[0])
-    return annotation
-
-
-def declared_loc(model: type[BaseModel], loc: Sequence[int | str]) -> tuple[int | str, ...]:
-    """Return the part of a validation error's ``loc`` that names only declared places.
-
-    The path follows ``model``'s declared fields (by alias), nested models and list
-    indices, and stops at the first step that is not one of them: an undeclared field, or
-    a key of a map such as ``fieldRoles`` or ``config``. A name the caller made up is
-    therefore never echoed; the error names the declared container instead (design D8).
-    """
-    kept: list[int | str] = []
-    current: object = model
-    for step in loc:
-        if isinstance(current, type) and issubclass(current, BaseModel):
-            fields = {f.alias or name: f for name, f in current.model_fields.items()}
-            if not isinstance(step, str) or step not in fields:
-                break
-            current = _declared(fields[step].annotation)
-        elif get_origin(current) is list and isinstance(step, int):
-            current = _declared(get_args(current)[0])
-        else:
-            break
-        kept.append(step)
-    return tuple(kept)
 
 
 async def _read_body[M: RequestModel](request: Request, model: type[M]) -> M:

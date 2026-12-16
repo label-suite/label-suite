@@ -39,6 +39,7 @@ from app.modules.task.creation_options import (
     GUIDELINE_ATTACHMENTS_MAX_COUNT,
 )
 from app.modules.task.errors import TaskCreateRequestTooLargeError
+from app.modules.task.request_paths import declared_loc
 from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
     TaskCreateAttachment,
@@ -282,7 +283,7 @@ def _fields(form: FormData, limits: TaskCreateRequestLimits) -> TaskCreateFields
         raise RequestValidationError(
             [
                 {
-                    "loc": ("body", _PAYLOAD, *error["loc"]),
+                    "loc": ("body", _PAYLOAD, *declared_loc(TaskCreateFields, error["loc"])),
                     "msg": error["msg"],
                     "type": error["type"],
                 }

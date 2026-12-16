@@ -76,7 +76,7 @@ async def test_a_missing_or_malformed_idempotency_key_is_invalid(
         ([("annotatorAttachments", ("guide.pdf", PDF, "application/pdf"))], "payload"),
         (form_parts() + form_parts(), "payload"),
         (form_parts("{not json"), "payload"),
-        (form_parts(payload(status="published")), "payload.status"),
+        (form_parts(payload(status="published")), "payload"),
         (form_parts(payload(samplingValue=True)), "payload.samplingValue"),
         (form_parts() + [("datasetFile", ("data.csv", b"text", "text/csv"))], ""),
     ],
