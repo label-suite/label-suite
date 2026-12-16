@@ -13,6 +13,7 @@ from typing import Any
 from app.core.upload_storage import StoredUpload
 from app.modules.task.schemas import TaskCreateAttachment, TaskCreateFields
 from app.modules.task.service.task_create_payload import (
+    build_config_payload,
     config_payload_of,
     content_digest,
     guideline_assets_of,
@@ -148,3 +149,30 @@ def test_one_character_an_attachment_or_their_order_changes_the_digest() -> None
 
 def test_the_idempotency_key_is_not_part_of_the_digest() -> None:
     assert list(inspect.signature(request_digest).parameters) == ["fields", "attachments"]
+
+
+def _built(config_file_name: str | None) -> dict[str, Any]:
+    return build_config_payload(
+        categories=["classification"],
+        input_type="single_item",
+        config=config_for("single_item", ["single_label"]),
+        field_roles={"text": "input", "label": "output", "source": "unused"},
+        list_title=None,
+        thread_field_map=None,
+        row_source=[],
+        dataset_record_count=100,
+        config_file_name=config_file_name,
+    )
+
+
+def test_the_shared_builder_writes_what_a_create_request_writes() -> None:
+    """task-settings-edit design D6: one writer of ``config_payload``."""
+    assert _built(None) == config_payload_of(_fields())
+    assert "config_file_name" not in _built(None)
+
+
+def test_the_shared_builder_writes_a_config_file_name_only_when_given() -> None:
+    stored = _built("labels.yaml")
+
+    assert stored["config_file_name"] == "labels.yaml"
+    assert {k: v for k, v in stored.items() if k != "config_file_name"} == _built(None)
