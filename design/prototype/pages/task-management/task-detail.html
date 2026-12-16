@@ -2744,6 +2744,7 @@
       memberActionRemoveReviewerKept: '已完成的審核會保留。',
       memberActionRemoveReviewerPendingTpl: '{n} 筆待審會退回，由系統重新分派，並移出審核設定的名單。',
       memberActionRemoveReviewerAfter: '其他任務角色不受影響。',
+      memberActionRemoveReviewerNoneLeft: '移除後沒有人能收新的審核工作，之後發布會被擋下。',
       arFilterTitle: '篩選列',
       arStageFilterLabel: '標記階段',
       arStageAll: '全部',
@@ -3404,6 +3405,7 @@
       memberActionRemoveReviewerKept: 'Completed reviews are kept. ',
       memberActionRemoveReviewerPendingTpl: '{n} pending reviews go back, are reassigned by the system, and they are taken off the review settings lists. ',
       memberActionRemoveReviewerAfter: 'Their other task roles are not affected.',
+      memberActionRemoveReviewerNoneLeft: ' After this, no one can receive new review work, and publishing will be blocked.',
       arFilterTitle: 'Filters',
       arStageFilterLabel: 'Annotation stage',
       arStageAll: 'All',
@@ -7621,7 +7623,12 @@ function getTaskTypeLabel() {
         return;
       }
       if (sim === 'status_changed') {
+        /* 模擬途中有人發布了試標：任務離開草稿（只在這一頁的記憶體裡，不寫回），
+           區塊回到檢視、「編輯」跟著停用，標頭與概覽也換成新的狀態。 */
         cancelFn(true);
+        TASK_DATA.status = 'dry_run_in_progress';
+        renderOverview();
+        renderTabs();
         showToast(t('settingsSaveStatusChanged'), true);
         return;
       }
@@ -7853,6 +7860,10 @@ function getTaskTypeLabel() {
       emptyText.className = 'field-hint';
       emptyText.textContent = t('reviewNoReviewersText');
       empty.appendChild(emptyText);
+      if (state.taskRole !== 'project_leader') {
+        mount.appendChild(empty);
+        return;
+      }
       var goBtn = document.createElement('button');
       goBtn.type = 'button';
       goBtn.className = 'btn btn-secondary';
@@ -8105,6 +8116,8 @@ function getTaskTypeLabel() {
     return null;
   }
 
+  var GUIDELINE_PERSIST_MAX_BYTES = 512 * 1024;
+
   /* A blob: URL only lives as long as this page; never persist one. */
   function stripSessionFileUrls(files) {
     return (files || []).map(function(file) {
@@ -8335,7 +8348,15 @@ function getTaskTypeLabel() {
       }
       var url = null;
       try { url = URL.createObjectURL(file); } catch (error) { url = null; }
-      state.guidelineDraft[filesKey].push({ name: file.name, type: type, url: url });
+      var entry = { name: file.name, type: type, url: url };
+      state.guidelineDraft[filesKey].push(entry);
+      /* #766 A2：blob: 網址只活在這一頁，重新整理就開不了。檔案不大時另讀成 data: 網址，
+         儲存時寫進去，重新整理後仍點得開；太大的檔維持只在這一次開得起來。 */
+      if (file.size <= GUIDELINE_PERSIST_MAX_BYTES && typeof FileReader !== 'undefined') {
+        var reader = new FileReader();
+        reader.onload = function() { if (typeof reader.result === 'string') entry.url = reader.result; };
+        reader.readAsDataURL(file);
+      }
       markGuidelineDirty();
     });
     if (rejected.length) setGuidelineEditError(interpolate(t('guidelineFileTypeInvalid'), { name: rejected.join('、') }));
@@ -9222,8 +9243,25 @@ function getTaskTypeLabel() {
     }).slice(0, MEMBER_SEARCH_LIMIT);
   }
 
+  /* §成員管理 第 6 條（Q74）：「目前已在任務數量」只算這個人有沒有啟用中的角色，同一個任務
+     兩個角色仍是一個任務；第一個啟用角色出現時加一，最後一個消失時減一。 */
+  function hasActiveRoleInTask(email) {
+    return TASK_MEMBERS.some(function(member) {
+      return String(member.email || '').toLowerCase() === String(email || '').toLowerCase() && member.status === 'active';
+    });
+  }
+
+  function syncPlatformTaskCount(email, wasActive) {
+    var user = PLATFORM_USERS.filter(function(item) { return item.email === email; })[0];
+    if (!user) return;
+    var isActive = hasActiveRoleInTask(email);
+    if (isActive && !wasActive) user.activeTaskCount = (user.activeTaskCount || 0) + 1;
+    if (!isActive && wasActive) user.activeTaskCount = Math.max(0, (user.activeTaskCount || 0) - 1);
+  }
+
   function addPlatformUserToTask(user, role) {
     if (!user || memberHoldsRole(user.email, role)) return;
+    var wasActive = hasActiveRoleInTask(user.email);
     TASK_MEMBERS.push({
       id: user.id || deriveUserIdFromEmail(user.email),
       name: user.name,
@@ -9233,7 +9271,7 @@ function getTaskTypeLabel() {
       joinedAt: '2026-04-21 10:25',
       lastActive: '-',
     });
-    user.activeTaskCount = (user.activeTaskCount || 0) + 1;
+    syncPlatformTaskCount(user.email, wasActive);
     persistTaskMembers();
     showToast(t('toastMemberUpdated'));
     trackEvent('prototype_member_added', { member_email: user.email, role: role, source: 'platform_search' });
@@ -9464,18 +9502,18 @@ function getTaskTypeLabel() {
     var parts = [t('memberAction' + verb + who + 'Kept')];
     if (pending > 0) parts.push(interpolate(t('memberAction' + verb + who + 'PendingTpl'), { n: pending }));
     parts.push(t('memberAction' + verb + who + 'After'));
-    if (type === 'disable' && member.status === 'active') {
-      if (!isReviewer && member.taskRole === 'annotator' &&
-          getActiveAnnotatorMembers().length - 1 < Number(TASK_DATA.minAnnotators)) {
-        parts.push(interpolate(t('memberActionDisableAnnotatorShortTpl'), { min: TASK_DATA.minAnnotators }));
-      }
-      if (isReviewer) {
-        var arbiters = getEffectiveArbiterIds(TASK_DATA.arbiterIds);
-        var remaining = getEffectiveReviewerIds(TASK_DATA.reviewerIds).filter(function(id) {
-          return id !== member.id && arbiters.indexOf(id) < 0;
-        });
-        if (!remaining.length) parts.push(t('memberActionDisableReviewerNoneLeft'));
-      }
+    if (type === 'disable' && member.status === 'active' && !isReviewer && member.taskRole === 'annotator' &&
+        getActiveAnnotatorMembers().length - 1 < Number(TASK_DATA.minAnnotators)) {
+      parts.push(interpolate(t('memberActionDisableAnnotatorShortTpl'), { min: TASK_DATA.minAnnotators }));
+    }
+    /* §移除與停用的後果 第 8 條（Q73）：停用**或移除**審核員之後不再有可接件的審核員，都要先警告。
+       停用的那一句是核准文案；移除沿用同一句、只把「停用後」換成「移除後」。 */
+    if (isReviewer && member.status === 'active') {
+      var arbiters = getEffectiveArbiterIds(TASK_DATA.arbiterIds);
+      var remaining = getEffectiveReviewerIds(TASK_DATA.reviewerIds).filter(function(id) {
+        return id !== member.id && arbiters.indexOf(id) < 0;
+      });
+      if (!remaining.length) parts.push(t('memberAction' + verb + 'ReviewerNoneLeft'));
     }
     return {
       type: type,
@@ -9523,6 +9561,8 @@ function getTaskTypeLabel() {
     var target = TASK_MEMBERS[action.index];
     if (!target) return;
     if (isLastActiveProjectLeader(target) && action.type !== 'enable') return;
+    var targetEmail = target.email;
+    var wasActive = hasActiveRoleInTask(targetEmail);
 
     if (action.type === 'remove') {
       if (target.taskRole === 'annotator') createUnassignedAssignmentsForRemovedMember(target);
@@ -9538,6 +9578,7 @@ function getTaskTypeLabel() {
     } else if (action.type === 'enable') {
       target.status = 'active';
     }
+    syncPlatformTaskCount(targetEmail, wasActive);
     persistTaskMembers();
     showToast(t('toastMemberUpdated'));
     trackEvent('prototype_member_action_confirmed', { action_type: action.type, member_email: target.email || '' });
