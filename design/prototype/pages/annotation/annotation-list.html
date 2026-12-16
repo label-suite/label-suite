@@ -1108,6 +1108,7 @@
     if (FILTER_STATE.query) params.set('q', FILTER_STATE.query); else params.delete('q');
     if (PAGINATION_STATE.pageSize !== 20) params.set('limit', String(PAGINATION_STATE.pageSize)); else params.delete('limit');
     if (PAGINATION_STATE.page > 1) params.set('page', String(PAGINATION_STATE.page)); else params.delete('page');
+    params.delete('offset');
     return params;
   }
 

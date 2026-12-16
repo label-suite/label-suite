@@ -450,7 +450,7 @@ SVG 檔無法引用 CSS 變數，維護者裁定保留寫死色值（2026-11-18�
 - `←`（9）：`reset-password.html:588`、`:653`、`:679`；`forgot-password.html:438`、`:453`、`:488`、`:491`、`:506`、`:509`。
 - `▾`（1）：`task-config.engine.js:662`。
 - `✓`、`✗`、`✎`、`○`、`ⓘ`（7）：`task-config.engine.js:2258`、`:2825`；`task-detail.html:6459`、`:8606`、`:8608`；`annotation-workspace.config.js:3628`、`:3629`。
-- `→`（6）：`annotation-list.html:2168`；`task-config.engine.js:2225`、`:2229`、`:4632`；`task-detail.html:2682`、`:3274`。
+- `→`（6）：`annotation-list.html:2166`；`task-config.engine.js:2225`、`:2229`、`:4632`；`task-detail.html:2682`、`:3274`。
 - 沒有 emoji。唯一的 `⛔` 在註解（`role-settings.html:193`）。
 - **我的範圍判斷（請維護者確認）**：資料內容裡的箭頭與乘號（關係三元組 `(DRUG:…)→treats→(SYMP:…)`、`×2`，`task-detail.html:3858`–`:4138`）與說明句中的流程箭頭（`task-config.engine.js:2067`–`:2068`）視為資料或文句，不算字元圖示，沒有列入。
 
