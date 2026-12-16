@@ -1,0 +1,121 @@
+import { useCallback, useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
+
+import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
+import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
+import { showToast, useWorkspaceTabsSnapshot } from "@/features/app-shell";
+import {
+  TaskDetailView,
+  useTaskDetail,
+  useTaskDetailParams,
+  type TaskDetailModel,
+} from "@/features/task-management";
+import { TASK_LIST_HREF } from "@/lib/route-paths";
+
+import { useTaskDetailTabMarks } from "./use-task-detail-tab-marks";
+
+const FRAME =
+  "mx-auto flex w-full max-w-7xl min-w-0 flex-col px-(--space-md) pt-(--space-md) pb-(--space-xl) md:p-(--space-lg)";
+
+/** The roles of the last task read, kept with the task they belong to. */
+interface KnownRoles {
+  taskId: string;
+  roles: readonly TaskViewerDataRolesItem[];
+}
+
+/** Props of {@link BlockedContent}. */
+interface BlockedContentProps {
+  /** The refusal to draw. */
+  kind: "notFound" | "denied";
+  /** The URL's task id, or null when it names none. */
+  taskId: string | null;
+}
+
+/** The not-found or denied screen in the content area, under the page's own h1 (Q12). */
+function BlockedContent({ kind, taskId }: BlockedContentProps) {
+  const { t } = useTranslation("taskDetail");
+  const description =
+    taskId === null ? (
+      t("notFound.noTaskId")
+    ) : (
+      <Trans
+        t={t}
+        i18nKey={`${kind}.description`}
+        components={{ identifier: <BlockedIdentifier value={taskId} /> }}
+      />
+    );
+  return (
+    <BlockedScreen
+      kind={kind}
+      headingLevel={2}
+      title={t(`${kind}.title`)}
+      description={description}
+      backTo={TASK_LIST_HREF}
+      backLabel={t(`${kind}.back`)}
+    />
+  );
+}
+
+/** The model the view draws: a tab that is leaving keeps the loading screen. */
+function shownModel(model: TaskDetailModel, leaving: boolean): TaskDetailModel {
+  return leaving ? { kind: "loading" } : model;
+}
+
+/**
+ * /task-management/task-detail (spec 03-03; task-detail-overview ui-design
+ * §頁面與路由, §元件樹; design D4, D6): a composition layer inside the
+ * signed-in shell. It reads the URL and the task, hands the tab side to
+ * {@link useTaskDetailTabMarks}, and draws the view, with the not-found or
+ * denied screen in its content area. The browser title is always
+ * 「Label Suite — 任務詳情」 and never carries the task's name.
+ */
+export function TaskDetailPage() {
+  const { t } = useTranslation("taskDetail");
+  const tabId = useWorkspaceTabsSnapshot().state.activeId;
+  const [search] = useSearchParams();
+  const [known, setKnown] = useState<KnownRoles | null>(null);
+  const notifyReviewer = useCallback(() => {
+    showToast({
+      variant: "error",
+      message: t("notices.reviewerMemberManagement"),
+      placement: "bottom-end",
+    });
+  }, [t]);
+  const params = useTaskDetailParams({
+    roles: known !== null && known.taskId === search.get("task_id") ? known.roles : null,
+    onReviewerRedirect: notifyReviewer,
+  });
+  const detail = useTaskDetail({ taskId: params.taskId, checkKey: `${tabId ?? ""}:${params.tab}` });
+  const screen = useTaskDetailTabMarks(detail, tabId);
+  const documentTitle = t("documentTitle", { ns: "common", page: t("documentPage") });
+
+  const readyRoles = detail.kind === "ready" ? detail.task.viewer.roles : null;
+  useEffect(() => {
+    if (readyRoles !== null && params.taskId !== null) {
+      setKnown({ taskId: params.taskId, roles: readyRoles });
+    }
+  }, [readyRoles, params.taskId]);
+
+  useEffect(() => {
+    document.title = documentTitle;
+  }, [documentTitle]);
+
+  const blocked =
+    detail.kind === "notFound" || (detail.kind === "denied" && screen === "denied") ? (
+      <BlockedContent kind={detail.kind} taskId={params.taskId} />
+    ) : null;
+
+  return (
+    <div className={FRAME}>
+      <TaskDetailView
+        detail={{ ...shownModel(detail, screen === "leaving"), retryAll: detail.retryAll }}
+        tab={params.tab}
+        onSelectTab={params.selectTab}
+        tabHref={params.tabHref}
+        blocked={blocked}
+        overview={null}
+      />
+    </div>
+  );
+}

@@ -81,6 +81,14 @@ describe("TaskDetailView", () => {
     expect(within(panel).queryAllByRole("table")).toEqual([]);
   });
 
+  it("draws the overview for a reviewer whose URL still names member management", () => {
+    renderView(ready(taskData({ roles: ["reviewer"] })), "member-management");
+
+    expect(screen.queryByRole("tab", { name: "成員管理" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "概覽" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "概覽" })).toBeInTheDocument();
+  });
+
   it("switches tabs through the page's callback", async () => {
     const user = userEvent.setup();
     const onSelectTab = renderView(ready());

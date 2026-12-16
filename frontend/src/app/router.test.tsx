@@ -53,6 +53,12 @@ import {
   roleMatrixSavedBody,
 } from "@/test/role-matrix-fixtures";
 import { USERS_URL, usersHandler } from "@/test/user-fixtures";
+import {
+  TASK_ID,
+  TASK_NAME,
+  getTaskHandler,
+  taskData,
+} from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
 
 import { App } from "./app";
 import { AppRoot } from "./app-root";
@@ -728,6 +734,20 @@ describe("browser titles", () => {
     });
   });
 
+  it("任務詳情的瀏覽器標題: names the page, never the task, and follows the language", async () => {
+    server.use(signedInHandler(SPEC_MEMBER), getTaskHandler(taskData()).handler);
+    const user = userEvent.setup();
+
+    openAt(`/task-management/task-detail?task_id=${TASK_ID}`);
+
+    expect(await screen.findByRole("heading", { level: 1, name: TASK_NAME })).toBeInTheDocument();
+    expect(document.title).toBe("Label Suite — 任務詳情");
+    await user.click(await screen.findByRole("button", { name: /ZH/ }));
+    await waitFor(() => {
+      expect(document.title).toBe("Label Suite — Task Detail");
+    });
+  });
+
   it("儀表板的瀏覽器標題: names the dashboard and follows the language", async () => {
     server.use(signedInHandler(SPEC_MEMBER));
     const user = userEvent.setup();
@@ -1186,6 +1206,23 @@ describe("createAppRouter in a production build", () => {
     });
   });
 
+  it("正式建置含任務詳情: a project leader stays on the page and sees the task's name as the h1", async () => {
+    server.use(signedInHandler(SPEC_MEMBER), getTaskHandler(taskData()).handler);
+    const url = `/task-management/task-detail?task_id=${TASK_ID}`;
+
+    const current = openAt(url);
+
+    expect(await screen.findByRole("heading", { level: 1, name: TASK_NAME })).toBeInTheDocument();
+    expect(`${current.state.location.pathname}${current.state.location.search}`).toBe(url);
+    const page = (matchRoutes(current.routes, "/task-management/task-detail") ?? []).at(-1)?.route;
+    expect(readRouteDeclaration([page?.handle])).toEqual({ navKey: "taskManagement" });
+    expect(readWorkspaceTabDeclaration([page?.handle])).toMatchObject({
+      kind: "taskDetail",
+      taskIdParam: { query: "task_id" },
+      identity: "viewState",
+    });
+  });
+
   it.each(["/dev/health", "/dev/gallery", "/dev/tabs"])("does not register %s", async (path) => {
     const current = openAt(path);
 
@@ -1365,8 +1402,8 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .find(drawsShell);
     const children = shell?.children ?? [];
     const [landing, profile] = children;
-    // The third and fourth children, the task list and New Task, are checked in their own tests below.
-    const [adminGuard, ...fixtures] = children.slice(4);
+    // The third to fifth children, the task list, New Task and Task Detail, are checked in their own tests.
+    const [adminGuard, ...fixtures] = children.slice(5);
     expect([landing?.path, readRouteDeclaration([landing?.handle])]).toEqual([
       "/dashboard/dashboard",
       { navKey: "dashboard" },
@@ -1445,7 +1482,7 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .flatMap((route) => route.children ?? [])
       .flatMap((route) => route.children ?? [])
       .find(drawsShell);
-    const adminGuard = shell?.children?.[4];
+    const adminGuard = shell?.children?.[5];
     const roleSettings = adminGuard?.children?.[1];
     expect([roleSettings?.path, readRouteDeclaration([roleSettings?.handle])]).toEqual([
       "/admin/role-settings",

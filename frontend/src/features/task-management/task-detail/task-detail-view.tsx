@@ -9,6 +9,7 @@ import { TaskDetailTabs, TaskDetailTabsSkeleton } from "./task-detail-tabs";
 import { TaskPageLoadError } from "./task-page-load-error";
 import type { TaskDetailState } from "./use-task-detail";
 import type { TaskDetailTab } from "./use-task-detail-params";
+import { visibleTabs } from "./visible-tabs";
 
 /** Props of {@link TaskDetailView}. */
 export interface TaskDetailViewProps {
@@ -67,6 +68,8 @@ export function TaskDetailView({
   }
 
   const { task } = detail;
+  // A tab the roles do not see is drawn as the overview until the URL is tidied.
+  const shown = visibleTabs(task.viewer.roles).includes(tab) ? tab : "overview";
   return (
     <>
       <TaskDetailHeader
@@ -74,12 +77,12 @@ export function TaskDetailView({
       />
       <TaskDetailTabs
         roles={task.viewer.roles}
-        tab={tab}
+        tab={shown}
         onSelect={onSelectTab}
         hrefFor={tabHref}
       />
-      <TabPanelFrame tab={tab} state="content" onRetry={detail.retryAll}>
-        {tab === "overview" ? overview : <TabNotAvailable />}
+      <TabPanelFrame tab={shown} state="content" onRetry={detail.retryAll}>
+        {shown === "overview" ? overview : <TabNotAvailable />}
       </TabPanelFrame>
     </>
   );

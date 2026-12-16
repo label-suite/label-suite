@@ -10,6 +10,10 @@ import type { UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
 import { beforeEach } from "vitest";
 
+import {
+  getTaskHandler,
+  taskData,
+} from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
 import { resetTaskNewDraft } from "@/features/task-management/task-new/task-new-draft-store";
 import {
   OPTIONS_URL,
@@ -73,5 +77,6 @@ export function onPath(path: string): boolean {
 beforeEach(() => {
   standIns = workerStandIns();
   resetTaskNewDraft({ createWorker: standIns.createWorker });
-  server.use(optionsHandler());
+  // A created task's detail page reads it once it is reached (task-detail-overview).
+  server.use(optionsHandler(), getTaskHandler(taskData({ id: "T-1" }), "T-1").handler);
 });

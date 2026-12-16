@@ -34,7 +34,6 @@ import { server } from "@/test/msw-server";
 
 import { viewOpen } from "./task-list-page.test-helper";
 import {
-  DASHBOARD_PATH,
   LIST_PATH,
   NEW_PATH,
   currentUrl,
@@ -170,7 +169,7 @@ describe("建立成功後前往任務詳情並清掉暫存", () => {
     await reachStepFour();
     await user.click(screen.getByRole("button", { name: "建立任務" }));
     await waitFor(() => {
-      expect(currentUrl()).toBe(DASHBOARD_PATH);
+      expect(currentUrl()).toBe(DETAIL);
     });
 
     await act(async () => {
@@ -178,7 +177,7 @@ describe("建立成功後前往任務詳情並清掉暫存", () => {
     });
 
     await waitFor(() => {
-      expect(currentUrl()).toBe(DASHBOARD_PATH);
+      expect(currentUrl()).toBe(DETAIL);
     });
     expect(tabNames()).not.toContain("新增任務");
   });
