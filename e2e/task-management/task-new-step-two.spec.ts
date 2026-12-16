@@ -133,7 +133,7 @@ test.describe("第二步的主要旅程", () => {
 
     await action(page, "下一步").click();
     await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeFocused();
-    await expect(action(page, "下一步")).toBeDisabled();
+    await expect(page.getByRole("spinbutton", { name: "每回合抽樣筆數" })).toBeVisible();
     await action(page, "上一步").click();
 
     await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
@@ -167,7 +167,7 @@ test.describe("第二步的主要旅程", () => {
     await expect(page.getByText("尚無任務")).toBeVisible();
   });
 
-  test("第二步的設定與試標不進瀏覽器儲存, 切回頁籤還原第二步的設定: nothing stored, and the settings come back after the dashboard", async ({
+  test("預覽上的試標不進瀏覽器儲存, 切回頁籤還原第二步的設定: the trial answer is never stored, and the settings come back after the dashboard", async ({
     page,
   }) => {
     await arrive(page);
@@ -183,51 +183,10 @@ test.describe("第二步的主要旅程", () => {
     await page.getByRole("textbox", { name: "標籤選項 1" }).fill("機密標籤");
     await page.getByTestId("generation-answer-input").fill("試答");
 
-    const stored = await page.evaluate(async () => {
-      /** Every value of every object store of one database, as JSON. */
-      const dump = (name: string) =>
-        new Promise<string[]>((resolve, reject) => {
-          const opening = indexedDB.open(name);
-          opening.onerror = () => {
-            reject(opening.error ?? new Error(`cannot open ${name}`));
-          };
-          opening.onsuccess = () => {
-            const db = opening.result;
-            const stores = Array.from(db.objectStoreNames);
-            if (stores.length === 0) {
-              db.close();
-              resolve([]);
-              return;
-            }
-            const transaction = db.transaction(stores, "readonly");
-            const values: string[] = [];
-            for (const store of stores) {
-              const all = transaction.objectStore(store).getAll();
-              all.onsuccess = () => {
-                values.push(JSON.stringify(all.result));
-              };
-            }
-            transaction.oncomplete = () => {
-              db.close();
-              resolve(values);
-            };
-            transaction.onerror = () => {
-              reject(transaction.error ?? new Error(`cannot read ${name}`));
-            };
-          };
-        });
-      const databases = "databases" in indexedDB ? await indexedDB.databases() : [];
-      const contents = await Promise.all(
-        databases.flatMap((database) => (database.name === undefined ? [] : [dump(database.name)])),
-      );
-      return [
-        JSON.stringify({ ...window.sessionStorage }),
-        JSON.stringify({ ...window.localStorage }),
-        JSON.stringify(databases),
-        ...contents.flat(),
-      ].join("\n");
-    });
-    expect(stored).not.toContain("機密標籤");
+    // The reload save is written 300 ms after a change; it holds step two's settings (clarification Q2).
+    await expect.poll(() => browserStorage(page)).toContain("機密標籤");
+    const stored = await browserStorage(page);
+    // A trial on the preview is never stored.
     expect(stored).not.toContain("試答");
     await expect(page).toHaveURL(pathIs("/task-management/task-new"));
 
@@ -359,7 +318,7 @@ const PREFILL_CHIPS: Chips = [
 ];
 
 test.describe("從資料集帶入", () => {
-  test("two files: reading, then the tree, semantic types and preselection; row 3 of the second file blocks Next; nothing stored", async ({
+  test("two files: reading, then the tree, semantic types and preselection; row 3 of the second file blocks Next; the preview's pre-annotations never stored", async ({
     page,
   }) => {
     await arrive(page);
@@ -397,8 +356,11 @@ test.describe("從資料集帶入", () => {
     );
     await expect(action(page, "下一步")).toBeDisabled();
 
+    // The seeded settings are kept for a reload (clarification Q2); the records are not.
+    await expect.poll(() => browserStorage(page)).toContain('"max_selections":1');
     const stored = await browserStorage(page);
-    for (const value of ["weather", "causes", "下雨", "input_type", "SECRET"]) {
+    expect(stored).toContain("weather");
+    for (const value of ["下雨", "雨讓地面濕滑", "SECRET"]) {
       expect(stored).not.toContain(value);
     }
   });
