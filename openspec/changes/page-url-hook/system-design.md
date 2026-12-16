@@ -6,11 +6,11 @@
 
 後端沒有 Router → Service → Repository 的新增或修改，所以不畫後端類別。下圖是前端的職責邊界：共用層新增一個「頁次與每頁筆數」的處理點，兩頁的網址 hook 各自保留自己的篩選條件，只把頁次部分委派給它。
 
-共用處理點放在 `frontend/src/lib/`（建議檔名 `use-page-url-params.ts`；最終命名由 planner 在 tasks 定）。搜過：`frontend/src/lib/` 沒有任何頁次或分頁的共用函式；兩頁各自宣告 `PAGE_SIZES`、`readLimit`、`readPage`（任務列表）與 `readLimit`、`readOffset`、`(page-1)*limit`（使用者管理），因此是「兩處既有實作收斂成一處」，不是憑空新增（R1）。
+共用處理點放在 `frontend/src/lib/`（檔名 `frontend/src/lib/use-page-params.ts`，匯出 `usePageParams`）。搜過：`frontend/src/lib/` 沒有任何頁次或分頁的共用函式；兩頁各自宣告 `PAGE_SIZES`、`readLimit`、`readPage`（任務列表）與 `readLimit`、`readOffset`、`(page-1)*limit`（使用者管理），因此是「兩處既有實作收斂成一處」，不是憑空新增（R1）。
 
 ```mermaid
 classDiagram
-  class PageUrlParams {
+  class usePageParams {
     <<lib: 共用處理點>>
     +PAGE_SIZES: 20, 50, 100
     +DEFAULT_PAGE_SIZE: 20
@@ -44,10 +44,10 @@ classDiagram
   class useListUsers {
     <<generated: listUsers>>
   }
-  PageUrlParams ..> PageParams
-  PageUrlParams ..> LimitOffset
-  UseTaskListParams --> PageUrlParams : 頁次與每頁筆數
-  UseUserListParams --> PageUrlParams : 頁次與每頁筆數
+  usePageParams ..> PageParams
+  usePageParams ..> LimitOffset
+  UseTaskListParams --> usePageParams : 頁次與每頁筆數
+  UseUserListParams --> usePageParams : 頁次與每頁筆數
   UseTaskListParams ..> useListTasks : limit, offset
   UseUserListParams ..> useListUsers : limit, offset
 ```
@@ -56,15 +56,15 @@ classDiagram
 
 - 網址只有 `page`（1 起算）與 `limit`；頁面元件、查詢 hook、分頁列都只看到 `page`，不碰 `offset`（F4）。
 - `offset = (page - 1) * limit` 只在共用處理點的 `toApiRange` 算一次；兩頁的 `toListTasksParams`、`toListUsersParams` 呼叫它，不自寫乘法（A3 反例）。使用者管理現有的 `page = floor(offset / limit) + 1` 反向換算一併移除。
-- 共用處理點只管頁次與每頁筆數的讀取、正規化、寫回與換算；篩選條件（`keyword`、`q`、`role`、`status`、`output_type`、`run_stage`）仍由各頁 hook 管，共用處理點不認識它們，也不改動網址上它不認識的參數（沿用現行 `writeTaskListParams` 的寫法）。對應待決 3。
+- 共用處理點只管頁次與每頁筆數的讀取、正規化、寫回與換算；篩選條件（`keyword`、`q`、`role`、`status`、`output_type`、`run_stage`）仍由各頁 hook 管，共用處理點不認識它們，也不改動網址上它不認識的參數，整理網址時兩頁都保留它們（沿用現行 `writeTaskListParams` 的寫法；clarification Q4、Q5）。
 - 超出總頁數後怎麼修正（回第一頁或停最後一頁）由各頁決定，共用處理點只提供 `clampPage` 之類的純函式，不自己改網址。任務列表保留 Q25 的「語言切換後停最後一頁」，其餘情況回第一頁。
-- 寫網址一律取代目前這一筆瀏覽紀錄（replace）。對應待決 5。
+- 寫網址一律取代目前這一筆瀏覽紀錄（replace）；clarification Q6。
 
 ## 關鍵情境
 
-標題沿用規格 03-01 的驗收標準名稱；使用者管理沒有對應的規格 Scenario（待決 2），先以「建議答案」畫出，clarification 定案後再對名稱。畫到 API 呼叫送出為止，不畫畫面。
+標題沿用規格 03-01 的驗收標準名稱；使用者管理的對應 Scenario 由規格 06-01 回寫（clarification Q1）後對名稱。畫到 API 呼叫送出為止，不畫畫面。
 
-### Scenario: 網址頁次無效或超出時載入第一頁並整理網址（03-01-S20；使用者管理比照，待決 2）
+### Scenario: 網址頁次無效或超出時載入第一頁並整理網址（03-01-S20；使用者管理比照，clarification Q1、Q3）
 
 ```mermaid
 sequenceDiagram
@@ -76,8 +76,10 @@ sequenceDiagram
   Browser->>Page: 進入頁面
   Page->>PageHook: 讀取網址
   PageHook->>Shared: readPageParams(search)
-  alt page 不是純數字、不是安全整數或不大於 0
+  alt page 不是純數字、不是安全整數或不大於 0（小數、負數、0、非數字）
     Shared-->>PageHook: page = 1
+  else page 帶前導零（007）
+    Shared-->>PageHook: page = 7，網址整理為 page=7
   else limit 不是 20／50／100
     Shared-->>PageHook: limit = 20
   end
@@ -89,7 +91,7 @@ sequenceDiagram
   PageHook->>Api: GET limit, offset（加上各頁自己的篩選）
   alt 回應 total_pages 小於 page（網址頁次超出）
     Api-->>PageHook: items 為空、total_pages = N
-    PageHook->>Browser: 以第一頁整理網址並重取（任務列表：語言切換後改停最後一頁）
+    PageHook->>Browser: 兩頁都以第一頁整理網址並重取（任務列表僅語言切換後改停最後一頁，03-01 Q25）
   end
 ```
 
@@ -115,7 +117,7 @@ sequenceDiagram
   Api-->>PageHook: envelope（items, total, total_pages）
 ```
 
-### Scenario: 使用者管理舊連結 `?offset=N`（待決 1、7）
+### Scenario: 使用者管理舊連結 `?offset=N`（clarification Q2）
 
 ```mermaid
 sequenceDiagram
@@ -131,7 +133,7 @@ sequenceDiagram
   PageHook->>Api: GET limit=20, offset=0
 ```
 
-整理網址時要連帶移除 `offset`：這是使用者管理 hook 自己的一行處理（它是該頁已退役的參數），不放進共用處理點，共用處理點仍不認識它不管的參數。若 clarification 選擇保留 `offset` 原樣，這條 Scenario 改為「不認識的參數維持原樣」，其餘不變。
+整理網址時明確移除 `offset`：這是使用者管理 hook 自己的處理（該頁已退役的參數），不放進共用處理點；共用處理點與任務列表對不認得的參數一律保留（Q4）。工作頁籤裡已存著 `offset` 的網址同樣處理（Q2）。
 
 ## 常駐文件異動
 
@@ -151,18 +153,19 @@ sequenceDiagram
 
 測試集答案隔離：無風險。共用處理點只處理頁次與每頁筆數，不碰回應內容；任務列表與使用者管理的回應欄位與遮蔽不變。
 
-## 待決問題
+## 已決議項目
 
-延續 system-analysis 的 7 題，下列是對本設計的影響與採用的建議答案；全部仍待 clarification 在停點定案，本設計不替維護者選邊。
+待決問題已在 `clarification.md` 全部定案，本設計依下列決議（不再列待決）：
 
-| #   | 設計採用的建議答案                                                              | 若不同意的影響                                                                                                         |
-| :-- | :------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------- |
-| 1   | 忽略 `offset`、第一頁載入並從網址移除（使用者管理 hook 一行處理）               | 若要轉換：共用處理點多一個相容分支，違背「換算只在一處」的單純性；應重新設計                                           |
-| 2   | 使用者管理超出頁次比照任務列表，視同無效、回第一頁；規格 06-01 缺條文需維護者補 | 現況 `use-user-list.ts` 是把超出頁次移到最後一頁，與此建議不同，採建議答案就要改該行為與其測試（`user-list.test.tsx`） |
-| 3   | 共用處理點只管讀取、正規化、寫回、換算，超出修正由各頁決定                      | 若共用處理點也管超出修正，需介面增加「語言切換」概念，與任務列表耦合                                                   |
-| 4   | 沿用任務列表現行判定：`/^\d+$/`、安全整數、大於 0，其餘第一頁；`007` 的處理待定 | 影響共用處理點單元測試的邊界案例集合（原型 `/^[1-9]\d*$/` 會把 `007` 視為無效，現行程式視為第 7 頁）                   |
-| 5   | 兩頁一律 replace                                                                | 若進入時整理網址要 push，需讓寫入函式多一個模式參數                                                                    |
-| 6   | 不建 F4 自動檢查，驗收報告記「檢查待建置」                                      | 若要建，另開單，不併入本單                                                                                             |
-| 7   | 同待決 1（頁籤保存的舊 `offset` 同樣被忽略）                                    | 同待決 1                                                                                                               |
+| Q   | 決議                                                                                    | 對設計的影響                                                                                                     |
+| :-- | :-------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
+| Q1  | 兩頁網址頁次超出都回第 1 頁並 replace 整理；任務列表換語言後停最後一頁不變              | 使用者管理現行把超出頁次拉回最後一頁（`use-user-list.ts:87`）要改為回第 1 頁，並改 `user-list.test.tsx` 對應斷言 |
+| Q2  | 使用者管理忽略 `?offset=N`，第 1 頁並從網址移除；頁籤保存的舊網址同樣處理               | 移除由使用者管理 hook 做，不進共用 hook                                                                          |
+| Q3  | 前導零 `007` 視為第 7 頁並整理成 `page=7`；小數、負數、0、非數字、超過安全整數回第 1 頁 | `readPageParams` 的判定與單元測試邊界案例；整理網址時值變了也要 replace                                          |
+| Q4  | 兩頁整理網址都保留不認得的參數                                                          | 共用 hook 不刪未知參數；只有使用者管理明確拿掉 `offset`                                                          |
+| Q5  | 共用 hook 只管 `page`／`limit` 的讀、正規化、寫、換算                                   | 超出修正與換語言規則留在各頁 hook                                                                                |
+| Q6  | 兩頁一律 replace                                                                        | 寫入函式不需模式參數                                                                                             |
+| Q7  | 不建 F4 自動檢查                                                                        | 驗收註明「F4 檢查仍待建置」                                                                                      |
+| Q8  | ui-design 保留完整網址狀態表                                                            | 與本設計無關                                                                                                     |
 
 技術面另記兩點：(a) 交易邊界與 session 不適用（無後端變更）；(b) 效能無疑慮，請求次數與現況相同，超出頁次的修正沿用現行「取到空頁再重取一次」的做法。
