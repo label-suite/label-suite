@@ -1219,7 +1219,7 @@
      "name": "dataset_version_id",
      "type": "uuid",
      "required": "nullable",
-     "note": "當前綁定的已定版快照；FK → dataset_version.id，RESTRICT。來源：03-03：資料集至少一個；草稿可重綁。建立任務不交出資料集，所以草稿在綁定資料集之前為空；發布前必須有，由應用層擋",
+     "note": "當前綁定的已定版快照；FK → dataset_version.id，RESTRICT。來源：03-03：資料集至少一個；草稿可重綁。建立任務不交出資料集，所以草稿在綁定資料集之前為空；草稿怎麼補上資料集由資料集匯入的 change 決定；發布前必須有，由應用層擋",
      "fk": "dataset_version"
     },
     {

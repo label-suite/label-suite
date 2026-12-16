@@ -2,14 +2,14 @@
 
 本 change 新增一個端點 `createTask`：新增任務第四步按「建立任務」時，一次送出四個步驟的結果與兩組附件。另外，`getTaskCreationOptions` 的回應多四個純新增欄位，給第三步預填與第四步的上限用。做法與交易見 `system-design.md`；畫面怎麼用見 `ui-design.md`，兩者的差異列在文末「與 ui-design 的對齊」。
 
-標「**待澄清**」的地方照 system-analysis 的建議答案先寫，clarification 關卡改答案時回修：資料集不交出、只帶總筆數（待決 1）、說明與附件的上限（待決 12）、同一次建立的範圍（待決 11）、錯誤文字（待決 10）。
+本契約照 `clarification.md`（2026-12-16）的裁定寫：資料集不交出、只帶總筆數（Q1）、換帳號時擋下（Q6）、失敗文案（Q8）、同一次建立的範圍（Q11）、說明與附件的上限與 0 位元組（Q12）。
 
 ## 端點總覽
 
-| Method | Path                            | operationId              | 模組（tag） | 角色                                                                         | 異動                              |
-| :----- | :------------------------------ | :----------------------- | :---------- | :--------------------------------------------------------------------------- | :-------------------------------- |
-| POST   | `/api/v1/tasks`                 | `createTask`             | `task`      | 平台成員、系統管理員（「建立新任務」那一格開著，每個請求重看）；不看任務角色 | 新增                              |
-| GET    | `/api/v1/task-creation-options` | `getTaskCreationOptions` | `task`      | 不變：平台成員、系統管理員（同一格）                                         | 修改：回應多四個欄位，非 BREAKING |
+| Method | Path                            | operationId              | 模組（tag） | 角色                                                                                     | 異動                              |
+| :----- | :------------------------------ | :----------------------- | :---------- | :--------------------------------------------------------------------------------------- | :-------------------------------- |
+| POST   | `/api/v1/tasks`                 | `createTask`             | `task`      | 平台成員、系統管理員（PRD「新增任務」那一格，`task.create`，每個請求重看）；不看任務角色 | 新增                              |
+| GET    | `/api/v1/task-creation-options` | `getTaskCreationOptions` | `task`      | 不變：平台成員、系統管理員（同一格）                                                     | 修改：回應多四個欄位，非 BREAKING |
 
 operationId 的核對：
 
@@ -21,14 +21,14 @@ operationId 的核對：
 
 - 常駐文件：`docs/diagrams/architecture/error-codes.mdx`、`docs/diagrams/architecture/endpoint-authorization.mdx`
 
-| 文件                         | 節                 | 異動     | 摘要                                                                                                                                                             |
-| :--------------------------- | :----------------- | :------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `error-codes.mdx`            | §通用碼            | 修改     | `VALIDATION_FAILED`、`AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`INTERNAL_ERROR` 的端點欄加 `createTask` 與各自的觸發條件                              |
-| `error-codes.mdx`            | §模組專屬碼 › task | 修改     | 開頭說明分成刪除與建立兩段；新增 `TASK_CREATE_INVALID`（`400`）、`TASK_CREATE_CONFLICT`（`409`）、`TASK_CREATE_REQUEST_TOO_LARGE`（`413`）三列                   |
-| `error-codes.mdx`            | §決策紀錄          | 新增一列 | 2026-12-16，規劃，待實作後依程式校正                                                                                                                             |
-| `endpoint-authorization.mdx` | §端點              | 修改     | 開頭的端點總數 44 → 45、任務模組五個 → 六個，說明 `createTask` 掛 `task.create`、重送也重看；`getTaskCreationOptions` 的遮蔽欄改成九個上限常數與大分類的試標比例 |
-| `endpoint-authorization.mdx` | §端點              | 新增一列 | `createTask`：放行平台成員與系統管理員、不檢查任務成員身分、`task.create` 對到 PRD「03 新增任務」兩格 `C`、沒有遮蔽、只回 `taskId`、答案：無                     |
-| `endpoint-authorization.mdx` | §決策紀錄          | 新增一列 | 2026-12-16，規劃，待實作後依程式校正                                                                                                                             |
+| 文件                         | 節                 | 異動     | 摘要                                                                                                                                                                                                    |
+| :--------------------------- | :----------------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `error-codes.mdx`            | §通用碼            | 修改     | `VALIDATION_FAILED`、`AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`INTERNAL_ERROR` 的端點欄加 `createTask` 與各自的觸發條件                                                                     |
+| `error-codes.mdx`            | §模組專屬碼 › task | 修改     | 開頭說明分成刪除與建立兩段；新增 `TASK_CREATE_INVALID`（`400`）、`TASK_CREATE_CONFLICT`（`409`）、`TASK_CREATE_REQUEST_TOO_LARGE`（`413`）、`TASK_CREATE_ACCOUNT_MISMATCH`（`403`）四列                 |
+| `error-codes.mdx`            | §決策紀錄          | 新增一列 | 2026-12-16，規劃，待實作後依程式校正                                                                                                                                                                    |
+| `endpoint-authorization.mdx` | §端點              | 修改     | 開頭的端點總數 44 → 45、任務模組五個 → 六個，說明 `createTask` 掛 `task.create`、重送也重看；`getTaskCreationOptions` 的遮蔽欄改成九個上限常數與大分類的試標比例                                        |
+| `endpoint-authorization.mdx` | §端點              | 新增一列 | `createTask`：放行平台成員與系統管理員、不檢查任務成員身分、PRD「新增任務」那一格（`task.create`；「03 新增任務」兩格 `C`）、選用的 `X-Expected-Account-Id` 帳號核對、沒有遮蔽、只回 `taskId`、答案：無 |
+| `endpoint-authorization.mdx` | §決策紀錄          | 新增一列 | 2026-12-16，規劃，待實作後依程式校正                                                                                                                                                                    |
 
 `endpoint-authorization.mdx` 新增那一列沒有超出 PRD §權限矩陣：只用「03 新增任務」，兩個系統角色在 PRD 都是 `C`。
 
@@ -36,21 +36,22 @@ operationId 的核對：
 
 - **Method / Path**：`POST /api/v1/tasks`
 - **模組（tag）**：`task`
-- **角色**：平台成員、系統管理員（含 Seeder 管理員），系統角色取自資料庫當下的值，再看矩陣「新增任務」那一格（`task.create`，PRD「03 新增任務」兩格 `C`）。那一格被關掉的人回 `403`；**每個請求都重看**，第一次送出之後才被關掉的人用同一次建立重送也是 `403`（規格 03-02 §建立任務 第 7 條）。任務還不存在，不檢查任務成員身分；成功後呼叫者是新任務生效中的專案負責人，其他人不因此取得任務角色。
-- **測試集答案隔離**：無風險。請求不帶資料集內容（**待澄清**：待決 1），只帶總筆數、欄位名與第一步的選擇；回應只有 `taskId`；錯誤只有欄位路徑與規則代碼。標記員是任務角色，到不了任何別人的任務內容。審核員那一組說明與附件可能有判準或範例答案，與標記員那一組分開存，本端點不回任何一組；之後讀指引的端點對標記員只能回標記員那一組（字典 §`task_guideline_version`）。
+- **角色**：平台成員、系統管理員（含 Seeder 管理員），系統角色取自資料庫當下的值，再看 PRD「新增任務」那一格（`task.create`；PRD「03 新增任務」兩格 `C`）。那一格被關掉的人回 `403`；**每個請求都重看**，第一次送出之後才被關掉的人用同一次建立重送也是 `403`（規格 03-02 §建立任務 第 7 條）。任務還不存在，不檢查任務成員身分；帶了 `X-Expected-Account-Id` 而與目前登入的帳號不同時回 `403 TASK_CREATE_ACCOUNT_MISMATCH`（Q6）。成功後呼叫者是新任務生效中的專案負責人，其他人不因此取得任務角色。
+- **測試集答案隔離**：無風險。請求不帶資料集內容（Q1），只帶總筆數、欄位名與第一步的選擇；回應只有 `taskId`；錯誤只有欄位路徑與規則代碼。標記員是任務角色，到不了任何別人的任務內容。審核員那一組說明與附件可能有判準或範例答案，與標記員那一組分開存，本端點不回任何一組；之後讀指引的端點對標記員只能回標記員那一組（字典 §`task_guideline_version`）。
 
 ### Request
 
-`Content-Type: multipart/form-data`，CSRF 照常檢查（`X-CSRF-Token`，不在放行清單）。端點不宣告 Form／File 參數，multipart 由 handler 自己以有界串流讀，所以**授權在讀 body 之前判定**；`Idempotency-Key` 在授權依賴之後才驗。
+`Content-Type: multipart/form-data`，CSRF 照常檢查（`X-CSRF-Token`，不在放行清單）。端點不宣告 Form／File 參數，multipart 由 handler 自己以有界串流讀，所以**授權與帳號核對都在讀 body 之前判定**；判定順序是登入狀態（`401`）→ PRD「新增任務」那一格（`403 PERMISSION_DENIED`）→ 帳號核對（`403 TASK_CREATE_ACCOUNT_MISMATCH`）→ 標頭格式（`422`）→ 讀 multipart。
 
-| 位置   | 欄位                   | 型別                         | 必填 | 驗證                                                                                                                   |
-| :----- | :--------------------- | :--------------------------- | :--- | :--------------------------------------------------------------------------------------------------------------------- |
-| header | `Idempotency-Key`      | string（UUID）               | 是   | 瀏覽器在第一次按「建立任務」時產生的 UUID，同一次建立的每次重送都相同（**待澄清**：待決 11）；缺少或不是 UUID 回 `422` |
-| header | `X-CSRF-Token`         | string                       | 是   | 由共用 HTTP 邊界帶上；驗不過回 `403 CSRF_FAILED`                                                                       |
-| header | `Accept-Language`      | string                       | 否   | 依 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 協商錯誤外層的語言     |
-| form   | `payload`              | string（`application/json`） | 是   | 恰好一段；內容是下表 `TaskCreateFields` 的 JSON。不是 JSON、不符 schema 或有未宣告的欄位回 `422`                       |
-| form   | `annotatorAttachments` | file（可重複）               | 否   | 標記員那一組的附件，依出現順序；個數、大小與格式見下方「附件」                                                         |
-| form   | `reviewerAttachments`  | file（可重複）               | 否   | 審核員那一組的附件，同上                                                                                               |
+| 位置   | 欄位                    | 型別                         | 必填 | 驗證                                                                                                                                                                                                                                      |
+| :----- | :---------------------- | :--------------------------- | :--- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| header | `Idempotency-Key`       | string（UUID）               | 是   | 瀏覽器在第一次按「建立任務」時產生的 UUID，同一次建立的每次重送都相同（Q11：從第一次按到成功或離開這一頁，F5 還原後仍相同）；缺少或不是 UUID 回 `422`                                                                                     |
+| header | `X-Expected-Account-Id` | string（UUID）               | 否   | 與個人設定 `getCurrentProfile`、`updateCurrentProfile`、`updateCurrentProfileAvatar` 同一個標頭：進新增任務頁時登入的帳號 ID。帶了而不等於目前登入的帳號 → `403 TASK_CREATE_ACCOUNT_MISMATCH`，不讀 body；不是 UUID → `422`；沒帶就不核對 |
+| header | `X-CSRF-Token`          | string                       | 是   | 由共用 HTTP 邊界帶上；驗不過回 `403 CSRF_FAILED`                                                                                                                                                                                          |
+| header | `Accept-Language`       | string                       | 否   | 依 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 協商錯誤外層的語言                                                                                                                        |
+| form   | `payload`               | string（`application/json`） | 是   | 恰好一段；內容是下表 `TaskCreateFields` 的 JSON。不是 JSON、不符 schema 或有未宣告的欄位回 `422`                                                                                                                                          |
+| form   | `annotatorAttachments`  | file（可重複）               | 否   | 標記員那一組的附件，依出現順序；個數、大小與格式見下方「附件」                                                                                                                                                                            |
+| form   | `reviewerAttachments`   | file（可重複）               | 否   | 審核員那一組的附件，同上                                                                                                                                                                                                                  |
 
 其他名稱的表單段、第二段 `payload`、或段數超過 `payload` 加兩組附件上限的總和，回 `422`。整個請求超過總量上限（`payload` 上限 2 MiB 加兩組附件上限的總和）回 `413`。
 
@@ -67,10 +68,10 @@ operationId 的核對：
 | `listTitle`              | string \| null                                           | 是   | 字串或 `null`；`null` 是自動  | 不在 `fieldRoles` 的鍵 `not_a_column`；用途是 `output` `role_not_allowed`                                                                                                                                                                                              |
 | `threadFields`           | `TaskThreadFields` \| null                               | 是   | `null` 表示沒有對話串         | 見下                                                                                                                                                                                                                                                                   |
 | `rowSource`              | (string \| integer)[]                                    | 是   | 最多 3 段；整數至少 0         | —                                                                                                                                                                                                                                                                      |
-| `datasetRecordCount`     | integer                                                  | 是   | 整數（布林不算）              | 小於 `limits.datasetMinRecords`（2）`too_few_records`（**待澄清**：待決 1）                                                                                                                                                                                            |
+| `datasetRecordCount`     | integer                                                  | 是   | 整數（布林不算）              | 小於 `limits.datasetMinRecords`（2）`too_few_records`（Q1）                                                                                                                                                                                                            |
 | `samplingValue`          | integer                                                  | 是   | 整數（布林、小數不算）        | 不在 1 到 `datasetRecordCount - 1` `out_of_range`（S178、S185）                                                                                                                                                                                                        |
 | `isolationEnabled`       | boolean                                                  | 是   | 布林                          | —（畫面預設 `true`）                                                                                                                                                                                                                                                   |
-| `annotatorGuidelineText` | string                                                   | 是   | 字串，可為 `""`               | 超過 `limits.guidelineTextMaxLength` `too_long`（**待澄清**：待決 12）                                                                                                                                                                                                 |
+| `annotatorGuidelineText` | string                                                   | 是   | 字串，可為 `""`               | 超過 `limits.guidelineTextMaxLength` `too_long`（Q12）                                                                                                                                                                                                                 |
 | `reviewerGuidelineText`  | string                                                   | 是   | 字串，可為 `""`               | 同上                                                                                                                                                                                                                                                                   |
 | `forceGuideline`         | boolean                                                  | 是   | 布林                          | —（畫面預設 `false`）                                                                                                                                                                                                                                                  |
 
@@ -78,13 +79,14 @@ operationId 的核對：
 
 **附件**：
 
-| 規則                 | 值                                                                                         | 違反時                                       |
-| :------------------- | :----------------------------------------------------------------------------------------- | :------------------------------------------- |
-| 每組個數             | 最多 `limits.guidelineAttachmentsMaxCount`（10，**待澄清**：待決 12）                      | `too_many_attachments`（`field` 是組別本身） |
-| 單一檔案大小         | 1 位元組到 `limits.guidelineAttachmentMaxBytes`（20 MB = 20,971,520，**待澄清**：待決 12） | `too_large`                                  |
-| 副檔名（不分大小寫） | `.pdf`、`.png`、`.jpg`、`.jpeg`、`.webp`、`.md`、`.markdown`                               | `unsupported_format`（`.gif` 也是，S196）    |
-| 內容                 | PDF 以 `%PDF-` 開頭；PNG、JPEG、WebP 的檔頭與副檔名相符；Markdown 是不含 NUL 的 UTF-8      | `unsupported_format`                         |
-| 檔名                 | 經共用上傳儲存的檔名規則（非空、不含路徑與控制字元）                                       | `422`（讀 multipart 時就擋）                 |
+| 規則                 | 值                                                                                    | 違反時                                       |
+| :------------------- | :------------------------------------------------------------------------------------ | :------------------------------------------- |
+| 每組個數             | 最多 `limits.guidelineAttachmentsMaxCount`（10，Q12）                                 | `too_many_attachments`（`field` 是組別本身） |
+| 單一檔案大小         | 不超過 `limits.guidelineAttachmentMaxBytes`（20 MB = 20,971,520，Q12）                | `too_large`                                  |
+| 空檔                 | 0 位元組的檔案視為格式不支援（Q12）                                                   | `unsupported_format`                         |
+| 副檔名（不分大小寫） | `.pdf`、`.png`、`.jpg`、`.jpeg`、`.webp`、`.md`、`.markdown`                          | `unsupported_format`（`.gif` 也是，S196）    |
+| 內容                 | PDF 以 `%PDF-` 開頭；PNG、JPEG、WebP 的檔頭與副檔名相符；Markdown 是不含 NUL 的 UTF-8 | `unsupported_format`                         |
+| 檔名                 | 經共用上傳儲存的檔名規則（非空、不含路徑與控制字元）                                  | `422`（讀 multipart 時就擋）                 |
 
 同名檔案可以重複出現，各自一個附件。整個請求只要有一個附件不合格就整個不建立（畫面在選檔時已逐檔擋下，後端是第二道）。
 
@@ -126,7 +128,7 @@ operationId 的核對：
 
 ### Response
 
-**新任務 `201 Created`**：包一層 envelope，另帶 `Location: /api/v1/tasks/{taskId}`（A1；那個資源的讀取端點屬 #763）。外層 `message` 與 `Content-Language` 依 A8 固定為 `Success`、`en`。
+**新任務 `201 Created`**：包一層 envelope，另帶 `Location: /api/v1/tasks/{taskId}`（api-agent-rules A1；那個資源的讀取端點屬 #763）。外層 `message` 與 `Content-Language` 依 A8 固定為 `Success`、`en`。
 
 **同一次建立的相同重送 `200 OK`**：24 小時內同一個人以同一個 `Idempotency-Key` 再送、內容（`payload` 與附件的檔名、大小、內容與順序）相同時，回原本那一個任務，形狀與 `201` 相同、不帶 `Location`，什麼都不寫入（S208）。這不是「建立成功回 `200`」：這次請求沒有建立任何東西，狀態碼讓呼叫端與記錄分得出是重送。超過 24 小時的重送當成新的建立，成功時回 `201` 與新的任務（S202）。
 
@@ -166,7 +168,8 @@ operationId 的核對：
 | 400  | `TASK_CREATE_INVALID`           | 新的建立（沒有 24 小時內的重送紀錄）沒通過規則：上表的規則驗證、附件規則、`validate_task_config` 的問題。帶 `errors`，每個問題一筆：`location` 為 `body`，`field` 為從表單段開始、以點串接的路徑（`payload.samplingValue`、`payload.config.outputs.0.config.label_options.2`、`annotatorAttachments.1`；附件只給組別與序號、不給檔名），`code` 是規則代碼。順序：`payload` 依上表欄位順序，再依組別與序號的附件 |
 | 401  | `AUTH_REQUIRED`                 | 沒有可通行的登入狀態，或帳號已停用、刪除                                                                                                                                                                                                                                                                                                                                                                        |
 | 403  | `CSRF_FAILED`                   | 帶著 access cookie 而 CSRF 驗不過                                                                                                                                                                                                                                                                                                                                                                               |
-| 403  | `PERMISSION_DENIED`             | 呼叫者系統角色的「新增任務」格缺列、關閉，或矩陣版本列缺漏；**含**第一次送出之後才被關掉、以同一個 `Idempotency-Key` 重送的請求（S201）。不讀 body、不查重送紀錄、不回任務                                                                                                                                                                                                                                      |
+| 403  | `TASK_CREATE_ACCOUNT_MISMATCH`  | 帶了 `X-Expected-Account-Id` 而與目前登入的帳號不同（另一個分頁換了帳號，Q6）。判定在授權依賴之後、讀 body 之前；不讀 body、不查重送紀錄、什麼都沒寫入。個人設定在同樣情況回 `PERMISSION_DENIED`，這裡另立一個碼，讓畫面能把它與權限被收回分開顯示                                                                                                                                                              |
+| 403  | `PERMISSION_DENIED`             | 呼叫者系統角色在 PRD「新增任務」那一格（`task.create`）缺列、關閉，或矩陣版本列缺漏；**含**第一次送出之後才被關掉、以同一個 `Idempotency-Key` 重送的請求（S201）。不讀 body、不查重送紀錄、不回任務                                                                                                                                                                                                             |
 | 404  | —                               | 不適用：沒有路徑參數，沒有「看不到的資源」                                                                                                                                                                                                                                                                                                                                                                      |
 | 409  | `TASK_CREATE_CONFLICT`          | 同一個人以同一個 `Idempotency-Key` 在 24 小時內再送，內容與第一次不同（S209）；不建立新任務、**不帶**原本那一個任務的 ID。內容不同就一律是它，不論新內容合不合規則                                                                                                                                                                                                                                              |
 | 413  | `TASK_CREATE_REQUEST_TOO_LARGE` | 整個請求超過總量上限，讀到超過就停止                                                                                                                                                                                                                                                                                                                                                                            |
@@ -175,13 +178,14 @@ operationId 的核對：
 
 另有全站共用的 `405 METHOD_NOT_ALLOWED`、`406 NOT_ACCEPTABLE`（語言協商失敗），依 `error-codes.mdx` §通用碼。
 
-三個新碼的外層訊息（後端目錄的草稿；前端不顯示它，畫面文字以 `ui-design.md` 的文案表為準，**待澄清**：待決 10）：
+四個新碼的外層訊息（前端不顯示它，畫面文字以 `ui-design.md` 的文案表為準；衝突與換帳號兩句取 clarification Q8、Q6 的定稿，其餘兩句是後端目錄的文字）：
 
-| `code`                          | 訊息鍵                          | zh-TW                                            | en                                                                                      |
-| :------------------------------ | :------------------------------ | :----------------------------------------------- | :-------------------------------------------------------------------------------------- |
-| `TASK_CREATE_INVALID`           | `task.create_invalid`           | 建立任務的內容沒有通過檢查。                     | The task content didn't pass the checks.                                                |
-| `TASK_CREATE_CONFLICT`          | `task.create_conflict`          | 這次建立已經用不同的內容送出過，沒有建立新任務。 | This creation was already submitted with different content, so no new task was created. |
-| `TASK_CREATE_REQUEST_TOO_LARGE` | `task.create_request_too_large` | 建立任務的請求太大。                             | The task creation request is too large.                                                 |
+| `code`                          | 訊息鍵                          | zh-TW                                                                                              | en                                                                                                                                                                 |
+| :------------------------------ | :------------------------------ | :------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TASK_CREATE_INVALID`           | `task.create_invalid`           | 建立任務的內容沒有通過檢查。                                                                       | The task content didn't pass the checks.                                                                                                                           |
+| `TASK_CREATE_CONFLICT`          | `task.create_conflict`          | 這次建立已經用不同的內容送出過，所以沒有建立新任務。上一次可能已經建立了任務，請先到任務列表確認。 | This creation was already submitted with different content, so no new task was created. The earlier submission may have created a task. Check the task list first. |
+| `TASK_CREATE_ACCOUNT_MISMATCH`  | `task.create_account_mismatch`  | 你已在其他分頁切換帳號，這個任務沒有建立。請重新整理後用目前的帳號再試一次。                       | You switched accounts in another tab, so the task wasn't created. Reload and try again with the current account.                                                   |
+| `TASK_CREATE_REQUEST_TOO_LARGE` | `task.create_request_too_large` | 建立任務的請求太大。                                                                               | The task creation request is too large.                                                                                                                            |
 
 `400` 範例（`Accept-Language: zh-TW`，`Content-Language: zh-TW`）：
 
@@ -230,9 +234,9 @@ operationId 的核對：
 | 欄位                                  | 型別    | nullable | 說明                                                                                                                                                                                                                                                                |
 | :------------------------------------ | :------ | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `categories[].dryRunSampleRatio`      | number  | 否       | 這個大分類的試標比例，大於 0、小於 1（分類 0.12、回歸 0.15、序列 0.15、生成 0.18）。第三步預填抽樣筆數 = 四捨五入（總筆數 × 已選大分類中最高的比例）；畫面不顯示比例（規格 03-02 §啟動設定 第 4–6 條）。來自 `creation_options.json`，前端不寫死比例（Hard Rule 5） |
-| `limits.guidelineTextMaxLength`       | integer | 否       | 每段說明的字數上限，以 code point 計（10,000，**待澄清**：待決 12）                                                                                                                                                                                                 |
-| `limits.guidelineAttachmentsMaxCount` | integer | 否       | 每組附件的個數上限（10，**待澄清**：待決 12）                                                                                                                                                                                                                       |
-| `limits.guidelineAttachmentMaxBytes`  | integer | 否       | 單一附件的位元組上限（20,971,520，**待澄清**：待決 12）                                                                                                                                                                                                             |
+| `limits.guidelineTextMaxLength`       | integer | 否       | 每段說明的字數上限，以 code point 計（10,000，Q12）                                                                                                                                                                                                                 |
+| `limits.guidelineAttachmentsMaxCount` | integer | 否       | 每組附件的個數上限（10，Q12）                                                                                                                                                                                                                                       |
+| `limits.guidelineAttachmentMaxBytes`  | integer | 否       | 單一附件的位元組上限（20,971,520，Q12）                                                                                                                                                                                                                             |
 
 ```json
 {
@@ -273,7 +277,7 @@ operationId 的核對：
 
 ## 預期的 openapi.json 與前端型別異動
 
-- `backend/openapi.json` 多 `POST /api/v1/tasks`（`createTask`）：header 參數 `Idempotency-Key`（`format: uuid`，必填），`requestBody` 由 `openapi_extra` 描述成 `multipart/form-data`（`payload` 為 `string`、`contentMediaType: application/json`；兩組附件為 `array` of `string`／`binary`）；`201`（`ApiResponse_TaskCreatedData_`，`Location` header）、`200`（同一個 schema）、`400`、`401`、`403`、`409`、`413`、`422` 都宣告 `ErrorResponse`。`TaskCreateFields` 與 `TaskThreadFields` 另以元件登錄，讓前端拿得到型別。
+- `backend/openapi.json` 多 `POST /api/v1/tasks`（`createTask`）：header 參數 `Idempotency-Key`（`format: uuid`，必填）與 `X-Expected-Account-Id`（`format: uuid`，選用），`requestBody` 由 `openapi_extra` 描述成 `multipart/form-data`（`payload` 為 `string`、`contentMediaType: application/json`；兩組附件為 `array` of `string`／`binary`）；`201`（`ApiResponse_TaskCreatedData_`，`Location` header）、`200`（同一個 schema）、`400`、`401`、`403`、`409`、`413`、`422` 都宣告 `ErrorResponse`。`TaskCreateFields` 與 `TaskThreadFields` 另以元件登錄，讓前端拿得到型別。
 - `TaskCategoryOption` 多 `dryRunSampleRatio`、`TaskCreationLimits` 多三個欄位。
 - 前端 `pnpm --filter frontend api:generate` 之後多 `createTask` 與 `useCreateTask`（Orval 設定 `headers: true`，`Idempotency-Key` 是參數）；`payload` 由呼叫端 `JSON.stringify(TaskCreateFields)` 放進表單段。
 - 成功後依 [A9](../../../docs/development/rules/api-agent-rules.mdx#a9-server-state-與快取) 以 `getListTasksQueryKey()` 前綴失效任務列表；送出中「建立任務」disabled。
@@ -290,12 +294,15 @@ operationId 的核對：
 | 6   | `409`（重送內容不同）                                                   | `409 TASK_CREATE_CONFLICT`                                                                                               | 一致；ui-design 補上錯誤碼名稱                                                                                                                                                                                                   |
 | 7   | `403 PERMISSION_DENIED` 留在第四步、`403 CSRF_FAILED` 歸建立失敗        | 相同；兩者以 `code` 區分                                                                                                 | 一致                                                                                                                                                                                                                             |
 | 8   | 試標比例的來源待對齊（建立選項加欄位，或前端常數）                      | `categories[].dryRunSampleRatio`                                                                                         | **ui-design 改成讀這個欄位**；不用前端常數（Hard Rule 5：大分類由設定決定）                                                                                                                                                      |
-| 9   | 附件個數、大小與說明字數上限待 clarification #12                        | `limits.guidelineTextMaxLength`、`guidelineAttachmentsMaxCount`、`guidelineAttachmentMaxBytes`                           | **ui-design 改成讀 `limits`**；數值仍待澄清，但欄位名定了                                                                                                                                                                        |
+| 9   | 附件個數、大小與說明字數上限待 clarification #12                        | `limits.guidelineTextMaxLength`、`guidelineAttachmentsMaxCount`、`guidelineAttachmentMaxBytes`                           | **ui-design 改成讀 `limits`**；數值由 Q12 定案                                                                                                                                                                                   |
 | 10  | 附件格式錯誤通知要指出檔名                                              | 後端的 `errors` 不給檔名，只給組別與序號                                                                                 | 一致：檔名的通知是畫面在選檔時發的，不靠後端；後端擋下時畫面以序號對回自己的清單                                                                                                                                                 |
-| 11  | 送出時沒有帳號核對的標頭                                                | 本契約也沒有                                                                                                             | 一致，但見待決 A1                                                                                                                                                                                                                |
+| 11  | 送出時沒有帳號核對的標頭                                                | 選用的 `X-Expected-Account-Id`，不符時 `403 TASK_CREATE_ACCOUNT_MISMATCH`（Q6）                                          | **ui-design 要補**：進頁時記下帳號、送出時帶上標頭；`TASK_CREATE_ACCOUNT_MISMATCH` → 留在第四步顯示 Q6 的句子（第五種失敗狀態）                                                                                                  |
+| 12  | 0 位元組附件的代碼沒定（P5）                                            | `unsupported_format`                                                                                                     | **ui-design 補前端逐檔規則**：0 位元組的檔案在選檔時就當成格式不支援擋下                                                                                                                                                         |
+
+## 部署注意
+
+`createTask` 單一請求上限約 402 MiB（`payload` 2 MiB 加兩組 × 10 個 × 20 MB，Q12）。反向代理的請求大小上限與讀取逾時不得小於它，部署文件的待辦由 planner 列成 task；見 `system-design.md` §部署注意。
 
 ## 待決問題
 
-| #   | 問題                                                                                                                                                                                                                                                                                                                          | 建議                                                                                                                                                                                                        | 影響                                           |
-| :-- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------- |
-| A1  | 建立者在另一個瀏覽器分頁換成別的帳號登入之後，原分頁的草稿按「建立任務」會以**新登入的帳號**建立任務並讓他成為專案負責人。個人設定的 `getCurrentProfile`、`updateCurrentProfile`、`updateCurrentProfileAvatar` 以選用標頭 `X-Expected-Account-Id` 擋這種情況（`endpoint-authorization.mdx` §端點）。`createTask` 要不要比照？ | 比照：`createTask` 接受選用的 `X-Expected-Account-Id`，與 `grant.principal` 不符時在讀 multipart 之前回 `403 PERMISSION_DENIED`；前端在進頁時記下帳號、送出時帶上。這要 system-design 與 ui-design 各補一處 | 授權判斷多一步；前端多帶一個標頭；不改資料模型 |
+本次沒有待決問題：原本的 A1（另一個分頁換了帳號）已由 clarification Q6 裁定，照上文的 `X-Expected-Account-Id` 與 `TASK_CREATE_ACCOUNT_MISMATCH` 寫。

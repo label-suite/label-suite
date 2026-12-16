@@ -699,7 +699,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 任務編號 | `uuid` | NOT NULL | **PK** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**不可編輯**，麵包屑的第二節 |
 | `created_by_user_id` | 建立者 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT** | — |
-| `dataset_version_id` | 當前綁定的已定版快照 | `uuid` | **可空** | **FK → `dataset_version.id`，RESTRICT** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：資料集至少一個；**草稿可重綁**。建立任務不交出資料集，所以草稿在綁定資料集之前為空；發布前必須有，由應用層擋（見[§待決](#待決)第 5 列） |
+| `dataset_version_id` | 當前綁定的已定版快照 | `uuid` | **可空** | **FK → `dataset_version.id`，RESTRICT** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：資料集至少一個；**草稿可重綁**。建立任務不交出資料集，所以草稿在綁定資料集之前為空；草稿怎麼補上資料集由資料集匯入的 change 決定；發布前必須有，由應用層擋 |
 | `current_config_version_id` | 當前設定版本 | `uuid` | NOT NULL | **延後複合 FK** `(id, current_config_version_id)` → `task_config_version(task_id, id)` | [03-02](../../specs/03-task-management/02-task-new.mdx#資料欄位) 的設定 |
 | `current_guideline_version_id` | 當前指引版本 | `uuid` | NOT NULL | **延後複合 FK** `(id, current_guideline_version_id)` → `task_guideline_version(task_id, id)` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**每一個回合釘住當時的版本** |
 | `current_run_cycle_id` | 當前發布週期 | `uuid` | **可空** | **延後複合 FK** `(id, current_run_cycle_id)` → `task_run_cycle(task_id, id)` | 尚未發布或**退回草稿後為空**；已完成後保留指向最終已關閉週期 |
@@ -759,7 +759,7 @@ import PluginView from '@/components/PluginView.astro';
 | `thread_field_map` | 對話串：沒有時為 `null`，否則是 `column`、`text`、`speaker`、`turn_id`、`reply_to` 五個鍵（後三個可為 `null`） | 同上；[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：非對話串任務**存成「沒有」** |
 | `item_names[]` | 項目對名稱，個數等於輸入欄位數；空字串表示用退回名稱 | 同上：**只在輸入類型有退回名稱時存在** |
 | `row_source` | 資料列來源：從資料根到紀錄清單的路徑（字串與整數的清單） | 同上：系統偵測可手動換 |
-| `dataset_record_count` | 建立時宣告的資料集總筆數；抽樣筆數的上限依它檢查 | [03-02](../../specs/03-task-management/02-task-new.mdx#啟動設定) §啟動設定 第 7 條。建立任務不交出資料集時才有（見[§待決](#待決)第 5 列） |
+| `dataset_record_count` | 建立時宣告的資料集總筆數；抽樣筆數的上限依它檢查 | [03-02](../../specs/03-task-management/02-task-new.mdx#啟動設定) §啟動設定 第 7 條。建立任務不交出資料集，平台以這個宣告的筆數核對抽樣上限 |
 | `config_file_name` | 標記設定檔檔名 | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：沒上傳時為空；**標籤是「設定檔」不是「設定檔版本」**。新增任務不寫這個鍵 |
 
 **輸出類型維持 config-driven**：八種型別的設定全部塞在 `output_configs{}` 裡，**不為它們建八張表、也不在核心加八個分支**。這直接接到 `AGENTS.md` 的「No hardcoded task logic」（硬性規則 5：型別由設定驅動，加一種不得改核心程式）。
@@ -1526,14 +1526,14 @@ import PluginView from '@/components/PluginView.astro';
 | 2 | `user_deletion_request` 在備份之外那一份放在哪個儲存、怎麼同步，以及從備份還原後重新套用刪除的程序 | 從備份還原後重新套用刪除 | 有備份環境的正式部署 change |
 | 3 | `dataset_version.withdrawal_reason` 是否必填 | 這一欄的可空性與 CHECK | — |
 | 4 | 以 Email 邀請還沒有帳號的人時，邀請怎麼記：`task_membership.user_id` 維持必填，只收已有帳號的人，需要時另建一張邀請表 | 03-03 以 Email 邀請還沒有帳號的人；重複邀請同一個角色要依 Email 還是依帳號判斷 | 03-03 成員管理的 change |
-| 5 | 建立任務時資料集要不要交給平台。目前的規劃是不交：`task.dataset_version_id` 改成可空、`config_payload` 記下宣告的 `dataset_record_count`；若改成要交，這一欄回到 `NOT NULL`、`dataset_record_count` 不收 | `task.dataset_version_id` 的可空性、`config_payload.dataset_record_count`；草稿任務之後怎麼補上資料集 | 維護者，在新增任務建立任務的 change 的澄清關卡 |
 | 6 | `min_annotators` 在任務已經有列之後才補上，要帶哪個伺服器預設值；規格只寫「大於等於 2」 | `min_annotators` 的 migration | 任務詳情抽樣設定的 change |
 
 ## 決策紀錄
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-16 | 建立任務（規劃，待 Alembic 落地後校正）：新增 `task_creation_request`（7 欄，唯一 `(user_id, idempotency_key)` 與唯一 `task_id`，`expires_at` 是送出後 24 小時），只管新增任務的重送，不收共用的 `shared_idempotency_record`；`task` 的第二批是 `current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`，與 `task_guideline_version` 一起落地，migration 先確認 `task` 沒有列再重建；`task.dataset_version_id` 改成可空（建立任務不交出資料集，待澄清關卡確認）；`config_payload` 的鍵依建立任務的實際寫法改寫：`allow_bypass` 留在 `output_configs{}` 的片段裡、`pair_labels` 改名 `item_names[]`、`list_title` 與 `thread_field_map` 寫明形狀、新增 `dataset_record_count`；`task_guideline_version` 寫明附件參照的四個鍵與兩組分開給；§待決 加第 5、6 列 | 表 46 → 47、欄 392 → 399、單欄 FK 43 → 45；`task` 組 5 → 6 張；`dataset_version_id` 為 NOT NULL；`config_payload` 的 `bypass_allowed{}`、`pair_labels` 兩列；後補欄位只寫「第一筆任務寫入之前補齊」 | [#762](https://github.com/label-suite/label-suite/issues/762) |
+| 2026-12-16 | 建立任務不交出資料集已定案：`task.dataset_version_id` 的可空與 `config_payload.dataset_record_count` 不再是待決，§待決 第 5 列移除；`dataset_version_id` 的備註寫明草稿怎麼補上資料集由資料集匯入的 change 決定 | §待決 第 5 列；`dataset_version_id` 與 `dataset_record_count` 指向它的備註 | [#762](https://github.com/label-suite/label-suite/issues/762) |
+| 2026-12-16 | 建立任務（規劃，待 Alembic 落地後校正）：新增 `task_creation_request`（7 欄，唯一 `(user_id, idempotency_key)` 與唯一 `task_id`，`expires_at` 是送出後 24 小時），只管新增任務的重送，不收共用的 `shared_idempotency_record`；`task` 的第二批是 `current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`，與 `task_guideline_version` 一起落地，migration 先確認 `task` 沒有列再重建；`task.dataset_version_id` 改成可空（建立任務不交出資料集）；`config_payload` 的鍵依建立任務的實際寫法改寫：`allow_bypass` 留在 `output_configs{}` 的片段裡、`pair_labels` 改名 `item_names[]`、`list_title` 與 `thread_field_map` 寫明形狀、新增 `dataset_record_count`；`task_guideline_version` 寫明附件參照的四個鍵與兩組分開給；§待決 加第 5、6 列 | 表 46 → 47、欄 392 → 399、單欄 FK 43 → 45；`task` 組 5 → 6 張；`dataset_version_id` 為 NOT NULL；`config_payload` 的 `bypass_allowed{}`、`pair_labels` 兩列；後補欄位只寫「第一筆任務寫入之前補齊」 | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-11 | 任務層 PRD 上限外固定格已落地並依實作校正：資料修正為 Alembic revision `62c090bfe99d`（接在 `c5917723a094` 之後，沒有 schema 變更），§`admin_role_permission` 的 `allowed` 限制與寫入者、§`admin_role_permission_version` 新增的寫入者寫上 revision 編號與實際行為；ER 兩張表的說明同步；已落地張數不變 | §`admin_role_permission` 寫入者沒有 revision 編號；§`admin_role_permission_version` 沒有寫入者 | [#1022](https://github.com/label-suite/label-suite/issues/1022) |
 | 2026-12-11 | `admin_role_permission` 的固定格擴及任務層 PRD 上限外的 23 格（規劃，待實作後校正）：`allowed` 的限制寫明 CHECK 只管平台層的固定格，任務層那 23 格由應用層的儲存檢查擋、授權本來就與上限取交集；寫入者加上升版時的資料修正 revision，把已存成開的格改成關、有改到才把版本加一、不寫稽核、`downgrade` 不還原；表、欄、索引與 CHECK 都不變 | `allowed` 寫「固定格另加 CHECK」，沒有分平台層與任務層 | [#1022](https://github.com/label-suite/label-suite/issues/1022) |
 | 2026-12-10 | 任務列表已落地並依實作校正：標記階段的推導與 `stage_of` 一致（`draft` 沒有階段，`dry_run_in_progress`、`waiting_iaa_confirmation` 是試標，`official_run_in_progress`、`completed` 是正式標記），字典與 ER 的 `task_run.run_type` 說明不動；ER 的 `task_config_version.config_payload` 說明補上 `outputs` 每一項是輸出類型名單的 key，與字典 §`task_config_version` 的 `outputs[]` 列一致；沒有 schema 變更與新的 Alembic revision | ER 的 `config_payload` 說明沒有寫 `outputs` 的 key 來源 | [#730](https://github.com/label-suite/label-suite/issues/730) |
