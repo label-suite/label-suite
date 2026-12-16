@@ -273,7 +273,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/task-management/task-list.html`，叫出刪除確認，點視窗外面：視窗關閉。再開 `pages/admin/user-management.html`，叫出停用確認，點視窗外面：視窗不關。 |
 | **受影響範圍** | [Modal](components/modal.md)、[`ux-conventions.md`](ux-conventions.md) UXC-10；`task-management/task-list#sim-delete-error` |
-| **依據** | `task-list.html:1197`–`:1199` 點遮罩即關 vs `user-management.html:1357`「`/* UXC-10: a destructive confirmation must not dismiss on overlay click */`」。規格站在 `task-list` 那邊：[`03-task-management/01-task-list.mdx`](../../docs/specs/03-task-management/01-task-list.mdx) §刪除任務 第 5 條「點視窗外面，或按 Esc → 視窗關閉」。 |
+| **依據** | `task-list.html:1197`–`:1199` 點遮罩即關 vs `user-management.html:1249`「`/* UXC-10: a destructive confirmation must not dismiss on overlay click */`」。規格站在 `task-list` 那邊：[`03-task-management/01-task-list.mdx`](../../docs/specs/03-task-management/01-task-list.mdx) §刪除任務 第 5 條「點視窗外面，或按 Esc → 視窗關閉」。 |
 | **待決問題** | **已裁定（2026-11-18）**：刪除任務也適用 UXC-10，點遮罩不關。規格那一條要改，屬維護者。原型修正於 #423。原題保留：UXC-10 的「點遮罩不關」要不要適用到刪除任務？若要，規格那一條要改（屬維護者）；若不要，UXC-10 要寫明例外。 |
 
 **狀態（#423）**：原型已修正；規格由 #434 對齊（`01-task-list.mdx` Q22）。`task-list.html` 刪除確認的遮罩點擊關閉整段刪除；另在遮罩的 `mousedown` 取消預設動作，因為 `modal-focus.js` 的 Esc 監聽掛在視窗上，焦點一掉到 `body` Esc 就失效。淺深色實測：點遮罩不關、焦點留在「取消」，Esc、「取消」、「刪除」都能關。規格 `01-task-list.mdx` §刪除任務 第 5 條與 A1 替代流程原本寫「點視窗外面 → 視窗關閉」，#434 已改成點視窗外不關閉。上文的行號指的是修正前。
@@ -316,7 +316,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/annotation/annotation-list.html`，不帶 `task_id`：面板標題是「找不到這個任務」，說明是「未指定任務，請回到儀表板重新選擇任務。」。 |
 | **受影響範圍** | [Empty State](components/empty-state.md)；`annotation/annotation-list#state-no-task` |
-| **依據** | `renderNotFound`（`annotation-list.html:2312`–`:2342`）兩種情況共用標題 `notFoundTitle`（`:2323`、文案 `:614`），只換說明（`:2327`、`:616`）。規格 [`04-annotation/01-annotation-list.mdx`](../../docs/specs/04-annotation/01-annotation-list.mdx) §路由上下文與回退 第 6 條只寫「顯示『未指定任務，請回到儀表板重新選擇任務。』與一個回儀表板的入口」，第 7 條才是「顯示『找不到這個任務』」。 |
+| **依據** | `renderNotFound`（`annotation-list.html:2334`–`:2363`）兩種情況共用標題 `notFoundTitle`（`:2344`、文案 `:604`），只換說明（`:2346`–`:2348`、`:606`）。規格 [`04-annotation/01-annotation-list.mdx`](../../docs/specs/04-annotation/01-annotation-list.mdx) §路由上下文與回退 第 6 條只寫「顯示『未指定任務，請回到儀表板重新選擇任務。』與一個回儀表板的入口」，第 7 條才是「顯示『找不到這個任務』」。 |
 | **待決問題** | **已裁定（2026-11-18）**：標題改「尚未選擇任務」。修正於 #423。原題保留：沒帶任務時要不要有標題？有的話用什麼字？ |
 
 **狀態（#423）**：已修正。`renderNotFound` 依有沒有 `task_id` 選標題：沒帶是新的 `noTaskTitle`「尚未選擇任務」／"No task selected"，帶了查不到仍是「找不到這個任務」／"Task not found"；兩種情況的說明與「回儀表板」不變。淺深色、中英文以不帶參數與 `?task_id=NOPE` 實測。上文的行號指的是修正前。
@@ -445,7 +445,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/task-management/task-new.html`，第一步選「多標籤」進第二步，在「標籤選項」樹上給 `emotion` 新增一個子節點，再點 `emotion` 的「刪除」：跳出「刪除標籤分支？」確認視窗後，點視窗外的遮罩，視窗關閉。 |
 | **受影響範圍** | `task-management/task-new`（`#state-step2`）、`task-management/task-detail`（同一個 `#taxonomyDeleteModal`）；[Modal](components/modal.md)、[`ux-conventions.md`](ux-conventions.md) UXC-10；前端第二步的 `TaxonomyDeleteDialog`（點遮罩不關） |
-| **依據** | 原型：`pages/task-management/task-new.html:1707`「`el('taxonomyDeleteModal').addEventListener('click', function(e) { if (e.target === el('taxonomyDeleteModal')) hideTaxonomyDeleteModal(); });`」，`task-detail.config.js:288`–`:289` 同一段。UXC-10 要求破壞性確認不因點遮罩而關，`user-management.html:1250`「`/* UXC-10: a destructive confirmation must not dismiss on overlay click */`」。規格 [03-02](../../docs/specs/03-task-management/02-task-new.mdx) §階層標籤的編輯與選取 第 7 條沒有寫遮罩的行為；本單 spec delta「刪除階層標籤的節點」寫「可以取消，點遮罩不關」。 |
+| **依據** | 原型：`pages/task-management/task-new.html:1707`「`el('taxonomyDeleteModal').addEventListener('click', function(e) { if (e.target === el('taxonomyDeleteModal')) hideTaxonomyDeleteModal(); });`」，`task-detail.config.js:288`–`:289` 同一段。UXC-10 要求破壞性確認不因點遮罩而關，`user-management.html:1249`「`/* UXC-10: a destructive confirmation must not dismiss on overlay click */`」。規格 [03-02](../../docs/specs/03-task-management/02-task-new.mdx) §階層標籤的編輯與選取 第 7 條沒有寫遮罩的行為；本單 spec delta「刪除階層標籤的節點」寫「可以取消，點遮罩不關」。 |
 | **待決問題** | 主 session 代為裁定（2026-12-15，#761 clarification Q21），待維護者確認：前端照 UXC-10，點遮罩不關、Esc 與「取消」才關；原型不改。原題保留：原型這兩處要不要改成點遮罩不關？屬**畫面修正**，走 Ready gate。 |
 
 ## 二、缺少狀態證據
@@ -516,7 +516,7 @@
 | :--- | :--- |
 | **重現方式** | 在 b1 的九個畫面上找 UXC-03／04／05／09／10 的行為：找不到。 |
 | **受影響範圍** | [`ux-conventions.md`](ux-conventions.md) |
-| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1849`、`:1867`，`annotation-workspace.config.js:1989`、`:2041`；UXC-04 → `annotation-workspace.config.js:666`、`:3099`；UXC-05 → 同 `:666`；UXC-09 → `annotation-list.html:1957`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1250`。 |
+| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1849`、`:1867`，`annotation-workspace.config.js:1989`、`:2041`；UXC-04 → `annotation-workspace.config.js:666`、`:3099`；UXC-05 → 同 `:666`；UXC-09 → `annotation-list.html:1955`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1249`。 |
 | **待決問題** | 無（由 b2／b3 補完即可）。登記在此是為了讓 `ux-conventions.md` 的空缺有下落。 |
 
 **b2 補上**：UXC-03、09、10 已寫進 [`ux-conventions.md`](ux-conventions.md)；UXC-04、05 待 b3。
@@ -531,7 +531,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/annotation/annotation-workspace.html?role=reviewer`，打開審核流程抽屜；作答後按「儲存草稿」看右上的通知。再開 `pages/annotation/annotation-list.html?task_id=<試標中的任務>`，以標記員身分看試標歷史回饋卡。三者都沒有視圖 ID。 |
 | **受影響範圍** | [Modal](components/modal.md)、[Toast](components/toast.md)；`annotation/annotation-workspace`、`annotation/annotation-list` |
-| **依據** | 審核流程抽屜 `wsReviewFlowDrawer`（`annotation-workspace.html:1197`，`annotation-workspace.config.js:5724` 起）；通知 `#toast`（`annotation-workspace.html:1328`，`showToast`，`annotation-workspace.config.js:430`）；試標歷史回饋卡 `#dryRunFeedbackCard`（`annotation-list.html:478`，`renderDryRunFeedback`，`:2234`）。交付包的 `annotation-list` 九個視圖、`annotation-workspace` 十三個視圖都不含它們。 |
+| **依據** | 審核流程抽屜 `wsReviewFlowDrawer`（`annotation-workspace.html:1197`，`annotation-workspace.config.js:5724` 起）；通知 `#toast`（`annotation-workspace.html:1328`，`showToast`，`annotation-workspace.config.js:430`）；試標歷史回饋卡 `#dryRunFeedbackCard`（`annotation-list.html:478`，`renderDryRunFeedback`，`:2232`）。交付包的 `annotation-list` 九個視圖、`annotation-workspace` 十三個視圖都不含它們。 |
 | **待決問題** | **已裁定（2026-11-18）**：下次重跑 `design-handoff` 時補上這些視圖。**已於 #418 處理**：交付包第四次重跑補上三個視圖：`annotation/annotation-workspace#modal-review-flow`、`#toast-saved`，`annotation/annotation-list#state-dry-run-feedback`。審核流程抽屜要該筆先有一次送出才叫得出來，步驟寫在 `how`。原題保留：要不要在下一次重跑 `design-handoff` 時補上這些視圖？本 skill 不替它們取 ID。 |
 
 **補記（#854，`503bafa`）**：#418 收進交付包的三個視圖，已寫進 [`annotation/annotation-workspace`](pages/annotation-annotation-workspace.md) 與 [`annotation/annotation-list`](pages/annotation-annotation-list.md) 的「視圖與元件」表；本條沒有剩下的項目。
@@ -583,7 +583,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/admin/user-management.html`，按「新增使用者」填一個一般信箱並儲存：toast「使用者已建立」＋「設定密碼信已寄出」。改填 `@mail-fail.test` 結尾的信箱：toast「設定密碼信寄送失敗」＋「帳號未建立，請稍後再試」。列表裡尚未設定密碼的帳號（Rachel Su、Kevin Chen）只多一顆「重發設定密碼信」，沒有任何「信未寄出」標記。全頁沒有能模擬「沒有設定寄信服務」的開關。 |
 | **受影響範圍** | `admin/user-management#state-default`、`#modal-invite`、`#toast-action`；[Data Table](components/data-table.md)、[Toast](components/toast.md)、[Badge](components/badge.md)；規格 06-01 §規格 的「帳號列表」「新增帳號」「重發設定密碼信」、§卡控機制、§邊界情況、§驗收標準 |
-| **依據** | 原型：只有「已設定寄信服務但寄不出去」這一種故障，`MAIL_FAILURE_DOMAIN = '@mail-fail.test'`（`user-management.html:948`–`:951`），經 `simulateMailFailure`，新增時 `:1283`–`:1284` 擋下不建立、重發時 `:1343`–`:1345` 不生效；列上依 `passwordSet` 只決定要不要出「重發」（`:1093`）。規格 [`06-admin/01-user-management.mdx`](../../docs/specs/06-admin/01-user-management.mdx) §規格 › 帳號列表：「**尚未設定密碼、而且這個部署沒有設定寄信服務**的帳號，那一列多一個『信未寄出』的標記」；› 新增帳號：「**這個部署沒有設定寄信服務時**：帳號**照樣建立**……畫面在『使用者已建立』之外再告知系統管理員**信沒有寄出、這個部署沒有設定寄信服務、請從紀錄取出連結轉給對方**」；› 重發設定密碼信：「**這個部署沒有設定寄信服務時**：重發**仍然生效**……**不顯示『設定密碼信寄送失敗』**」；驗收標準三列「沒有設定寄信服務時新增帳號」「沒有設定寄信服務時重發」「信未寄出的標記只出現在尚未設定密碼的列」。 |
+| **依據** | 原型：只有「已設定寄信服務但寄不出去」這一種故障，`MAIL_FAILURE_DOMAIN = '@mail-fail.test'`（`user-management.html:948`–`:951`），經 `simulateMailFailure`，新增時 `:1282`–`:1283` 擋下不建立、重發時 `:1344`–`:1347` 不生效；列上依 `passwordSet` 只決定要不要出「重發」（`:1092`）。規格 [`06-admin/01-user-management.mdx`](../../docs/specs/06-admin/01-user-management.mdx) §規格 › 帳號列表：「**尚未設定密碼、而且這個部署沒有設定寄信服務**的帳號，那一列多一個『信未寄出』的標記」；› 新增帳號：「**這個部署沒有設定寄信服務時**：帳號**照樣建立**……畫面在『使用者已建立』之外再告知系統管理員**信沒有寄出、這個部署沒有設定寄信服務、請從紀錄取出連結轉給對方**」；› 重發設定密碼信：「**這個部署沒有設定寄信服務時**：重發**仍然生效**……**不顯示『設定密碼信寄送失敗』**」；驗收標準三列「沒有設定寄信服務時新增帳號」「沒有設定寄信服務時重發」「信未寄出的標記只出現在尚未設定密碼的列」。 |
 | **待決問題** | 這個狀態與「信未寄出」標記要不要在原型畫出來（屬**畫面修正**，走 Ready gate）？要畫的話用什麼示範開關切換「沒有設定寄信服務」？標記長什麼樣（沿用哪一種徽章）？交付包要不要替它收視圖？ |
 
 **補記（#854，`503bafa`）**：三個帳號頁已用 `?sim_no_mail=1` 模擬「沒有設定寄信服務」（#683、#704，視圖 `account/login#sim-no-mail`、`account/register#sim-no-mail`、`account/profile#sim-no-mail`）；`user-management.html` 仍不讀這個參數，本條的重現方式與待決問題不變。若要沿用同一個開關，屬上面那一題的答案，本 skill 不判斷。
@@ -596,7 +596,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/annotation/annotation-list.html?entry=nav&role=annotator`：不帶任務，列出每個任務×角色一張的任務卡。再開 `pages/annotation/annotation-list.html?entry=nav&role=reviewer&view=empty`：顯示「目前沒有可處理的標記任務」與「回儀表板」。兩者都沒有視圖 ID。 |
 | **受影響範圍** | [Card](components/card.md)、[Empty State](components/empty-state.md)、[Button](components/button.md)；`annotation/annotation-list` |
-| **依據** | 原型：`#taskPicker`（`annotation-list.html:485`）、`#taskPickerEmpty`（`:486`），由 `renderTaskPicker`（`:2513`）依 `entryNav`（`:1070`）與 `demoEmpty`（`:1073`）產生。規格 [`04-annotation/01-annotation-list.mdx`](../../docs/specs/04-annotation/01-annotation-list.mdx) §路由上下文與回退 第 11 條：「網址**沒帶任務**、但**帶著入口標記**時：**不顯示**第 6 條的訊息，改為列出使用者有標記員或審核員角色的任務讓他挑」；第 12 條：「第 11 條一個可挑的任務都沒有時：顯示這一頁的空狀態，**不退回儀表板**」。交付包的 `annotation-list` 視圖不含它們，`#state-no-task` 的條件也還沒有排除 `entry=nav`。 |
+| **依據** | 原型：`#taskPicker`（`annotation-list.html:485`）、`#taskPickerEmpty`（`:486`），由 `renderTaskPicker`（`:2511`）依 `entryNav`（`:1070`）與 `demoEmpty`（`:1073`）產生。規格 [`04-annotation/01-annotation-list.mdx`](../../docs/specs/04-annotation/01-annotation-list.mdx) §路由上下文與回退 第 11 條：「網址**沒帶任務**、但**帶著入口標記**時：**不顯示**第 6 條的訊息，改為列出使用者有標記員或審核員角色的任務讓他挑」；第 12 條：「第 11 條一個可挑的任務都沒有時：顯示這一頁的空狀態，**不退回儀表板**」。交付包的 `annotation-list` 視圖不含它們，`#state-no-task` 的條件也還沒有排除 `entry=nav`。 |
 | **待決問題** | 要不要在下一次重跑 `design-handoff` 時補上這兩個視圖，並把 `#state-no-task` 的條件改成「不帶 `task_id`、也不帶 `entry=nav`」？本 skill 不替它們取 ID。 |
 
 **交付包（#854，`503bafa`）**：第十四次重跑收為 `annotation/annotation-list#param-entry-nav` 與 `#param-view-empty`，`#state-no-task` 的重現步驟改成「不帶 `task_id`、也不帶 `entry=nav`」。畫面檔與 [Card](components/card.md)、[Badge](components/badge.md)、[Progress Bar](components/progress-bar.md)、[Button](components/button.md)、[Empty State](components/empty-state.md) 的使用畫面已補上。這次重跑由維護者在 #854 明確授權（2026-11-30）。
@@ -716,7 +716,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1364`），�
 
 > b2 新增。
 
-`admin/user-management`（`user-management.html:273`、`:709`–`:727`）與 `admin/role-settings`（`role-settings.html:277`、`:933`–`:951`）各有一份 `.audit-drawer`，CSS 與 markup 幾乎相同，沒有共用檔。兩份都是 `role="complementary"`，開啟時焦點不被留在抽屜裡（兩頁 `modal-focus.js` 0 次），Esc 可關（`user-management.html:1366`、`role-settings.html:1410`）。
+`admin/user-management`（`user-management.html:273`、`:709`–`:727`）與 `admin/role-settings`（`role-settings.html:277`、`:933`–`:951`）各有一份 `.audit-drawer`，CSS 與 markup 幾乎相同，沒有共用檔。兩份都是 `role="complementary"`，開啟時焦點不被留在抽屜裡（兩頁 `modal-focus.js` 0 次），Esc 可關（`user-management.html:1256`、`role-settings.html:1410`）。
 
 **已裁定（2026-11-18）**：修正：抽成共用檔並接上焦點陷阱。修正於 #422。
 

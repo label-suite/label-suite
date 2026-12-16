@@ -228,10 +228,10 @@
     var requestedLimit = /^[0-9]+$/.test(rawLimit)
       ? Number.parseInt(rawLimit, 10)
       : NaN;
-    var rawOffset = params.get('offset') || '';
-    var requestedOffset = /^[0-9]+$/.test(rawOffset)
-      ? Number.parseInt(rawOffset, 10)
-      : 0;
+    var rawPage = params.get('page') || '';
+    var requestedPage = /^[1-9][0-9]*$/.test(rawPage)
+      ? Number.parseInt(rawPage, 10)
+      : 1;
 
     state.keyword = params.get('keyword') || '';
     if (params.get('view') === 'empty') state.tasks = [];
@@ -248,7 +248,7 @@
     state.limit = VALID_LIMITS.indexOf(requestedLimit) !== -1
       ? requestedLimit
       : 20;
-    state.offset = requestedOffset;
+    state.offset = (requestedPage - 1) * state.limit;
   }
 
   global.LabelSuiteDatasetAnalysisModel = {
