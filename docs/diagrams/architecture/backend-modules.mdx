@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-16'
+updatedAt: '2026-12-17'
 ---
 
 # 後端模組與基礎建設
@@ -2081,7 +2081,7 @@ sequenceDiagram
 | 設定 | `output_settings_parts.py`、`label_tree_rules.py`、`task_config_rules.py` | 宣告裡的範本、帶入形狀與實體來源的讀取，階層標籤樹的規則，以及整份設定的檢查，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `task_create_rules.py`、`guideline_attachments.py` | 建立任務的請求在寫入前的整套檢查，以及說明附件的上傳政策，見 [§03-02 新增任務](#03-02-新增任務)；任務名稱、第一步選擇與欄位用途三段檢查拆成公開函式，設定分頁共用 |
 | 設定 | `task_settings_rules.py` | 設定分頁儲存前的檢查、依新的三組選擇調整整份設定、要被重設的值與 revision 的轉換，見 [§03-03 調整任務設定](#03-03-調整任務設定) |
-| 錯誤 | `errors.py` | 刪除草稿任務的兩種拒絕，見 [§03-01 任務列表](#03-01-任務列表)；建立任務的四種拒絕，見 [§03-02 新增任務](#03-02-新增任務)；設定分頁的三種拒絕，以及沿用的 `TaskNotDraftError`，見 [§03-03 調整任務設定](#03-03-調整任務設定) |
+| 錯誤 | `errors.py` | 刪除草稿任務的兩種拒絕，見 [§03-01 任務列表](#03-01-任務列表)；建立任務的四種拒絕，見 [§03-02 新增任務](#03-02-新增任務)；設定分頁的四種拒絕，以及沿用的 `TaskNotDraftError`，見 [§03-03 調整任務設定](#03-03-調整任務設定) |
 
 ### 分層與類別
 
@@ -2875,7 +2875,7 @@ sequenceDiagram
 - **只有草稿可寫（授權第 4 步）**：`service/conditions.py` 的 `TaskDraftCondition` 實作 `core.authz.AccessCondition`，`kind` 為 `task_state`，以 `TaskRepository.find_for_archive` 讀任務狀態：讀不到丟 `NotFoundError`，不是草稿丟 `TaskNotDraftError`（`409 TASK_NOT_DRAFT`）。模組層常數 `TASK_DRAFT_ONLY` 是它的唯一實例，三個寫入端點共用。第 3 步在它之前，所以審核員與「編輯任務設定」那一格被關掉的專案負責人拿到的是 `403 PERMISSION_DENIED`，不會因任務狀態而看到 `409`。條件只擋請求進來時的狀態；寫入那一刻的狀態由條件式 `UPDATE` 再確認一次。
 - **revision 前置條件**：讀取端點回 `revision`，是 `task.updated_at` 轉成的不透明字串（`task_settings_rules.py` 的 `revision_of`、`updated_at_of`）；寫入端點都要帶回它。service 先比對讀到的 `updated_at`，不同就回 `409 TASK_SETTINGS_CONFLICT`，再做內容檢查；寫入時以 `TaskSettingsRepository.update_current` 的一個條件式 `UPDATE`（`status = 'draft'`、未封存、`updated_at` 等於帶回的值、呼叫者仍是有效專案負責人）同時確認狀態與版本。沒有更新到列時再讀一次說明原因：任務不見或沒有生效角色是 `404`，有角色但不是專案負責人是 `403 PERMISSION_DENIED`，不是草稿是 `409 TASK_NOT_DRAFT`，其餘是 `409 TASK_SETTINGS_CONFLICT`。
 - **全有或全無**：一次儲存在一個交易裡做完：條件式更新 `task` 的 `name`、`current_config_version_id`、`sampling_value`、`updated_at`，再新增一列 `task_config_version`（`version_no` 為這個任務現有最大值加一）；任何一步失敗都 rollback，交易由 service 擁有（[B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層)）。任務指向當前設定版本是延後複合 FK，所以先更新 `task`、後新增版本列，提交時才檢查。整份設定的摘要（`content_digest`）與名稱都沒有變、也沒有值要重設時不寫入、不更新 `updated_at`，直接回目前的設定。
-- **基本資料的內容**：可改任務名稱、三組選擇（大分類、輸入類型、輸出類型）、欄位用途、清單標題與對話串對應（`null` 存成「沒有」）。欄位用途只能在已存的欄位之間調整，不能加入新欄位名稱；資料列來源與宣告的資料集總筆數沿用已存的值。檢查重用 `task_create_rules.py` 拆出的 `check_task_name`、`check_first_step`、`check_columns`，路徑從請求的欄位開始。整份設定由 `compose_config` 依新的三組選擇調整：仍選著的輸出類型保留已存的片段，取消的移除，新加的以 `default_settings` 依請求語言組出預設片段，宣告了實體來源（`entitySource`）的片段依來源類型有沒有被選加上或拿掉那個鍵，輸入類型改了時 `item_names` 依新輸入類型的退回名稱個數重設成空字串（沒有退回名稱時拿掉）；調整後的整份設定再過一次 `validate_task_config`。規則只讀宣告與建立選項，不認得任何輸出類型或大分類的名字。
+- **基本資料的內容**：可改任務名稱、三組選擇（大分類、輸入類型、輸出類型）、欄位用途與對話串對應（`null` 存成「沒有」）。欄位用途只能在已存的欄位之間調整，不能加入新欄位名稱，也不能讓清單標題那一欄變成輸出或不使用（`list_title_column`）；清單標題、資料列來源與宣告的資料集總筆數沿用已存的值。檢查重用 `task_create_rules.py` 拆出的 `check_task_name`、`check_first_step`、`check_columns`，路徑從請求的欄位開始。整份設定由 `compose_config` 依新的三組選擇調整：仍選著的輸出類型保留已存的片段，取消的移除，新加的以 `default_settings` 依請求語言組出預設片段，宣告了實體來源（`entitySource`）的片段依來源類型有沒有被選加上或拿掉那個鍵，輸入類型改了時 `item_names` 依新輸入類型的退回名稱個數重設成空字串（沒有退回名稱時拿掉）；調整後的整份設定再過一次 `validate_task_config`。規則只讀宣告與建立選項，不認得任何輸出類型或大分類的名字。
 - **要被重設的值**：`plan_resets` 比較儲存前後，三組選擇有任何一組改變時，以新選擇的大分類中最高的 `dryRunSampleRatio` 乘宣告的資料集總筆數、四捨五入（0.5 進位），再夾在 1 與總筆數減 1 之間，得到建議的抽樣筆數；和目前的 `sampling_value` 不同才列為一項重設。試算端點與儲存端點呼叫同一個函式；儲存時有重設項而請求的 `acknowledgeResets` 不是 `true`，回 `409 TASK_SETTINGS_RESET_UNCONFIRMED`、不寫入。
 - **標記設定的內容**：整份設定與設定檔檔名。設定的輸入類型與輸出類型集合必須和已存的三組選擇相同，以 `validate_task_config` 依已存的選擇檢查（少了某個輸出類型就不通過）；存入時 `outputs[]` 依已存的輸出類型順序排列。`configFileName` 為 `null` 時沿用已存的檔名，是字串時只取最後一段路徑、不得含控制字元、去空白後不得為空、至多 255 字，寫進設定版本的 `config_file_name` 鍵。
 - **錯誤不回送值**：內容檢查不通過回 `400 TASK_SETTINGS_INVALID`，`errors` 每一項只有路徑與規則代碼，不帶送來的值或檔名。
@@ -2886,7 +2886,7 @@ sequenceDiagram
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router/settings.py` | 五個 handler：授權依賴先於 body 驗證；把 `AccessGrant`、請求模型與請求語言交給 service，包 envelope，讀取設定 `Cache-Control`（選項另加 `Vary`） |
+| Router | `router/settings.py` | 五個 handler：授權依賴先於 body 驗證，三個寫入端點不宣告 `Body` 參數，授權通過之後以有上限的方式讀 body（2 MiB，超過回 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`）再以請求模型驗證，請求模型以 `register_component_models` 登錄成 OpenAPI 元件；把 `AccessGrant`、請求模型與請求語言交給 service，包 envelope，讀取設定 `Cache-Control`（選項另加 `Vary`） |
 | Service | `service/settings.py` | `TaskSettingsService.detail(grant)`：讀當前設定並以 `actor_names` 取建立者姓名；只讀、不 commit |
 | Service | `service/settings_update.py` | `TaskSettingsUpdateService` 的 `impact`、`update_basic_info`、`update_label_config`：比對 revision、檢查、組出新的設定版本、條件式寫入、commit 或 rollback，成功後回 `TaskSettingsService.detail` 的結果 |
 | Service | `service/conditions.py` | `TaskDraftCondition` 與 `TASK_DRAFT_ONLY` |
@@ -2894,7 +2894,7 @@ sequenceDiagram
 | Schemas | `schemas/settings.py` | `TaskSettingsDetailData`、`TaskCreatorData`、`TaskBasicInfoImpactData`、`TaskSettingResetData`（回應）；`TaskBasicInfoDraft`、`TaskBasicInfoUpdate`、`TaskLabelConfigUpdate`（請求，未宣告的欄位一律拒絕）；對話串對應沿用 `TaskThreadFields` |
 | 設定 | `task_settings_rules.py` | `StoredSettings`、`SettingsSelection`、`SettingReset`；`check_basic_info`、`check_label_config`、`compose_config`、`plan_resets`、`suggested_sampling`、`revision_of`、`updated_at_of`，都是純函式 |
 | 設定 | `service/task_create_payload.py` | `config_payload_of` 改由共用的 `build_config_payload` 組出，建立任務與設定分頁寫同一種 `config_payload` |
-| 錯誤 | `errors.py` | `TaskSettingsInvalidError`（`400 TASK_SETTINGS_INVALID`，帶 `errors`）、`TaskSettingsConflictError`（`409 TASK_SETTINGS_CONFLICT`）、`TaskSettingsResetUnconfirmedError`（`409 TASK_SETTINGS_RESET_UNCONFIRMED`）；沿用 `TaskNotDraftError` |
+| 錯誤 | `errors.py` | `TaskSettingsInvalidError`（`400 TASK_SETTINGS_INVALID`，帶 `errors`）、`TaskSettingsConflictError`（`409 TASK_SETTINGS_CONFLICT`）、`TaskSettingsResetUnconfirmedError`（`409 TASK_SETTINGS_RESET_UNCONFIRMED`）、`TaskSettingsRequestTooLargeError`（`413 TASK_SETTINGS_REQUEST_TOO_LARGE`）；沿用 `TaskNotDraftError`，訊息改成通用的「已不是草稿」 |
 
 ```mermaid
 classDiagram
