@@ -60,7 +60,7 @@
 
 ### Requirement: 寫網址時保留不認識的參數
 
-共用處理點寫回網址時 SHALL 只改 `page` 與 `limit`，網址上它不認識的參數 MUST 原樣保留，包括各頁自己的篩選條件與這一頁不使用的參數。各頁自己退役的參數由該頁自己的程式拿掉，共用處理點 MUST NOT 內建任何頁的舊參數處理。
+共用處理點寫回網址時 SHALL 只改 `page` 與 `limit`，網址上它不認識的參數 MUST 原樣保留，包括各頁自己的篩選條件與這一頁不使用的參數；網址上重複出現的 `page` 或 `limit`（例如 `page=2&page=3`）寫回時 MUST 收斂成一個。各頁自己退役的參數由該頁自己的程式拿掉，共用處理點 MUST NOT 內建任何頁的舊參數處理。
 
 來源：規格 06-01 §帳號列表 第 10 條、Scenario 06-01-S98；clarification Q4、Q5。
 
@@ -73,6 +73,11 @@
 
 - **WHEN** 網址是 `?status=draft&from=mail`，使用者換到第 2 頁
 - **THEN** 網址是 `?status=draft&from=mail&page=2`
+
+#### Scenario: 重複的頁次參數收斂成一個
+
+- **WHEN** 網址是 `?status=draft&page=2&page=3`，使用者換到第 4 頁
+- **THEN** 網址是 `?status=draft&page=4`，只有一個 `page`
 
 ### Requirement: 共用處理點不決定超出總頁數後怎麼修正
 

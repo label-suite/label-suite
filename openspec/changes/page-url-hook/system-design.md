@@ -17,7 +17,6 @@ classDiagram
     +readPageParams(search URLSearchParams) PageParams
     +writePageParams(base URLSearchParams, params PageParams) URLSearchParams
     +toApiRange(params PageParams) LimitOffset
-    +clampPage(page number, totalPages number) number
   }
   class PageParams {
     +limit: PageSize
@@ -57,7 +56,7 @@ classDiagram
 - 網址只有 `page`（1 起算）與 `limit`；頁面元件、查詢 hook、分頁列都只看到 `page`，不碰 `offset`（F4）。
 - `offset = (page - 1) * limit` 只在共用處理點的 `toApiRange` 算一次；兩頁的 `toListTasksParams`、`toListUsersParams` 呼叫它，不自寫乘法（A3 反例）。使用者管理現有的 `page = floor(offset / limit) + 1` 反向換算一併移除。
 - 共用處理點只管頁次與每頁筆數的讀取、正規化、寫回與換算；篩選條件（`keyword`、`q`、`role`、`status`、`output_type`、`run_stage`）仍由各頁 hook 管，共用處理點不認識它們，也不改動網址上它不認識的參數，整理網址時兩頁都保留它們（沿用現行 `writeTaskListParams` 的寫法；clarification Q4、Q5）。
-- 超出總頁數後怎麼修正（回第一頁或停最後一頁）由各頁決定，共用處理點只提供 `clampPage` 之類的純函式，不自己改網址。任務列表保留 Q25 的「語言切換後停最後一頁」，其餘情況回第一頁。
+- 超出總頁數後怎麼修正（回第一頁或停最後一頁）由各頁決定，共用處理點不處理超出修正，也不自己改網址（clarification Q5）。任務列表保留 Q25 的「語言切換後停最後一頁」，其餘情況回第一頁。
 - 寫網址一律取代目前這一筆瀏覽紀錄（replace）；clarification Q6。
 
 ## 關鍵情境

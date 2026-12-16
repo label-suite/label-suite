@@ -24,7 +24,7 @@
 
 ### D2 共用 hook 只管讀、正規化、寫、換算
 
-對應 system-design §資料流邊界、clarification Q5。超出總頁數怎麼修正由各頁決定，共用 hook 只提供純函式 `clampPage`。替代方案：共用 hook 也管超出修正，要引入「語言切換」概念而與任務列表耦合，被否決。
+對應 system-design §資料流邊界、clarification Q5。超出總頁數怎麼修正由各頁決定，共用 hook 不提供任何超出修正的函式（沒有呼叫者，不預先抽象，R4）。替代方案：共用 hook 也管超出修正，要引入「語言切換」概念而與任務列表耦合，被否決。
 
 ### D3 頁次判定：純數字、安全整數、大於 0；前導零有效
 
@@ -38,13 +38,17 @@
 
 對應 clarification Q4、Q6。共用 hook 的寫入函式接收既有 `URLSearchParams`，只改 `page` 與 `limit`。使用者管理現況重組整條 query，改成沿用任務列表的做法；它自己的 hook 另外明確 `delete("offset")`（Q2），不放進共用 hook，因為那是這一頁已退役的參數。替代方案：把 `offset` 相容放進共用 hook，會讓共用處理點認識某一頁的歷史，被否決。
 
-### D6 整理網址完成前不送請求
+### D6 以正規化後的值查詢，不另設擋請求的旗標
 
-對應 ui-design §畫面狀態。使用者管理進入時先把網址讀成正規化後的 `PageParams`，查詢以正規化後的值為準，所以舊 `offset` 與無效 `page` 不會送出請求。
+對應 ui-design §畫面狀態、clarification Q2、Q6。使用者管理進入時把網址讀成正規化後的 `PageParams`，查詢一律用正規化後的值，所以舊 `offset` 與格式不合的 `page`（`0`、`-1`、`1.5`、`abc`）不會送出請求，也不需要「整理完成」旗標擋住請求。規格「MUST NOT 以無效頁次送請求」的「無效」只指格式不合；格式合法但超過最後一頁的頁次（例如 `page=9` 而只有 2 頁）在回應回來前無從得知總頁數，會**送出一次**請求，收到空頁且 `total > 0` 後回第 1 頁並整理網址，這是預期行為。
 
-### D7 測試分層
+### D7 使用者管理超出最後一頁一律回第 1 頁，含刪除最後一頁最後一列之後
 
-共用 hook 的換算與邊界用單元測試（`frontend/src/lib/use-page-params.test.ts`）；兩頁的行為用該頁既有的 hook／頁面測試（T1）；e2e 只驗網址與請求的端到端結果。
+對應 clarification Q1。`use-user-list.ts` 的 `pastLastPage` 判斷（目前在第 87 行）對所有「回應空頁且 `total > 0`」的情況一視同仁改為回第 1 頁，包含在最後一頁刪掉最後一列後列表變短的情況；這與任務列表一致，維護者已接受（2026-12-16 主 session 決議），不另設「停在新的最後一頁」例外。由 `use-user-list.test.tsx` 或 `user-list.test.tsx` 的單元測試擁有（tasks 2.2）。替代方案：刪除後停最後一頁，要多一個「是否剛刪除」的狀態，且與任務列表不一致，被否決。
+
+### D8 測試分層
+
+共用 hook 的換算與邊界用單元測試（純函式在 `frontend/src/lib/use-page-params.test.ts`；需要 router 的 hook 部分在 `use-page-params.test.tsx`）；兩頁的行為用該頁既有的 hook／頁面測試（T1）；e2e 只驗網址與請求的端到端結果。
 
 ## Risks / Trade-offs
 

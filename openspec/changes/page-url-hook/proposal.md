@@ -21,7 +21,7 @@
 
 ### Modified Capabilities
 
-- `user-management`: Requirement「列表分頁並保留查詢條件」把網址的頁次由 `offset` 改為 `page`，兩個既有 Scenario 改寫；新增 Requirement「查詢條件寫進網址並整理無效的網址」，Scenario 名稱對應規格 06-01 的 S93–S99。
+- `user-management`: Requirement「列表分頁並保留查詢條件」把網址的頁次由 `offset` 改為 `page`，兩個既有 Scenario 改寫；新增 Requirement「查詢條件寫進網址」與「無效或舊的網址整理成第 1 頁」，Scenario 名稱對應規格 06-01 的 S93–S99。
 
 `task-list` 不需要 delta：其 Requirement「查詢條件寫進網址且不留瀏覽紀錄」、「依更新時間由新到舊分頁」已經以 `page`、`limit` 描述，且現行程式對 `page=007` 已當第 7 頁、對不認得的參數已保留；clarification Q3、Q4 在任務列表上等於現況，Q1 的第 1 頁與 Q25 的最後一頁也已在該條文中。
 
