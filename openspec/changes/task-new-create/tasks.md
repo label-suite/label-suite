@@ -48,7 +48,7 @@
 
 ## 2. 後端：套件搬移與建立選項的試標比例、指引上限
 
-- [ ] 2.1 `repository.py` 與 `schemas.py` 改成套件，排在任何加欄位的 task 之前（`schemas.py` 已 379 計數行；sd §元件清單「搬移」兩列、技術決定 8）：`backend/app/modules/task/repository/{__init__,memberships,listing}.py`、`schemas/{__init__,listing,creation_options}.py`，內容搬移不改寫，`__init__.py` 轉出原有的公開名稱，呼叫端不改。驗證：`cd backend && uv run pytest tests/ -m 'not redis and not lint' -q` 全綠、`uv run pytest -m lint -p no:xdist tests/lint`（架構契約不變）、`uv run pytest tests/unit/test_size_limits.py`；`git diff -M --stat` 顯示為搬移。[@backend-developer]
+- [x] 2.1 `repository.py` 與 `schemas.py` 改成套件，排在任何加欄位的 task 之前（`schemas.py` 已 379 計數行；sd §元件清單「搬移」兩列、技術決定 8）：`backend/app/modules/task/repository/{__init__,memberships,listing}.py`、`schemas/{__init__,listing,creation_options}.py`，內容搬移不改寫，`__init__.py` 轉出原有的公開名稱，呼叫端不改。驗證：`cd backend && uv run pytest tests/ -m 'not redis and not lint' -q` 全綠、`uv run pytest -m lint -p no:xdist tests/lint`（架構契約不變）、`uv run pytest tests/unit/test_size_limits.py`；`git diff -M --stat` 顯示為搬移。[@backend-developer]
 - [ ] 2.2 試標比例與三個上限（sd §元件清單「設定」「Service」兩列；ac §getTaskCreationOptions；Q12；spec「建立選項的內容、語言與標頭」「建立選項由設定提供並在啟動時驗證」）：
   - 修改 `backend/app/modules/task/creation_options.json`：每個大分類加 `dryRunSampleRatio`（分類 0.12、回歸 0.15、序列 0.15、生成 0.18）。
   - 修改 `backend/app/modules/task/creation_options.py`：`CategoryEntry` 多比例，`from_data` 驗證是大於 0、小於 1 的數（布林與字串不算、缺少不算），錯誤指出大分類與鍵；常數 `GUIDELINE_TEXT_MAX_LENGTH = 10_000`、`GUIDELINE_ATTACHMENTS_MAX_COUNT = 10`、`GUIDELINE_ATTACHMENT_MAX_BYTES = 20_971_520`、`CREATE_REPLAY_WINDOW = timedelta(hours=24)`。
