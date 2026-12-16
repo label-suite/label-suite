@@ -4,7 +4,7 @@
 
 前綴 `/api/v1`，成功回應包一層 envelope，五個端點都沒有 envelope 的例外（不回 `204`、檔案或串流）。後端的分層、授權落點、交易與取捨見 `system-design.md`；畫面的資料來源、狀態與錯誤對應見 `ui-design.md` §資料來源、§畫面狀態、§儲存的狀態。
 
-**本契約依主 session 的傾向撰寫，傾向本身仍待 clarification 定案**（system-analysis 待決 1、2、3、4、6、8、9、11、13）：資料集的檔案清單、預覽、追加、移除與替換，以及任何讀資料列的功能移交 #737，所以請求與回應都沒有資料集內容；資料集的合計筆數沒有經過驗證的來源，回應不帶，畫面寫 `—`（ui-design U2，S93 的筆數那一半 partial 移交 #737）；清單標題與資料列來源本次不顯示、不可改（ui-design U3），回應只帶清單標題供前端檢查欄位用途。
+**本契約的取捨都已由 clarification 定案**（維護者 2026-12-16 授權、2026-12-17 決議；Q1、Q2、Q3、Q4、Q6、Q8、Q9、Q11、Q13、Q17）：資料集的檔案清單、預覽、追加、移除與替換，以及任何讀資料列的功能移交 #737，所以請求與回應都沒有資料集內容；資料集的合計筆數沒有經過驗證的來源，回應不帶，畫面寫 `—`（ui-design U2，S93 的筆數那一半 partial 移交 #737）；清單標題與資料列來源本次不顯示、不可改（ui-design U3），回應只帶清單標題供前端檢查欄位用途。
 
 ## 共用契約
 
@@ -124,18 +124,18 @@ operationId 由 `generate_operation_id` 依「動詞加資源」算出：資源�
 
 ### 定案說明
 
-| 項目                                    | 定案                                                                                          | 理由                                                                                                                                                                                                                    |
-| :-------------------------------------- | :-------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 讀取端點的路徑（system-design SD-6）    | `/task-settings-detail`，不用 `/task-settings`                                                | `/task-settings` 會被單數化成 `getTaskSetting`；要得到 `getTaskSettings` 得在 `app/core/openapi.py` 的不規則單數表加一筆，動到共用層會讓本單不能與其他產品單同一波平行（`AGENTS.md` Dispatch）。待維護者確認（C1）      |
-| 路徑形狀                                | 子資源 `/tasks/{taskId}/<resource>`，不帶模組段                                               | A1：資源直接接在 `/api/v1` 後；以 `task-` 開頭讓 operationId 帶出父資源、不與其他模組撞名                                                                                                                               |
-| 一個讀取還是每區塊一個                  | 一個 `getTaskSettingsDetail` 回兩個區塊                                                       | 兩個區塊共用同一個 `revision`；設定分頁的「載入失敗」只有一個來源（S49）                                                                                                                                                |
-| 設定選項另立端點（待決 7）              | `getTaskSettingsOptions` 看 `task.detail.view`，回應與 `getTaskCreationOptions` 同一個 schema | 新增任務那一格被關掉的專案負責人仍能編輯自己任務的設定；審核員檢視也需要名稱與宣告（ui-design U18）                                                                                                                     |
-| 影響確認的值（system-design SD-2）      | 另一個只試算的命令資源 `POST …/task-basic-info-impacts`，回 `200`                             | 錯誤外層的 `errors` 只有路徑與代碼，不適合放「目前／儲存後」的值；試算不建立任何東西，所以回 `200`、不帶 `Location`（不是 A1 的「建立回 `201`」那一種）；body 可能到 2 MiB，不能放進 `GET` 的 query。待維護者確認（C2） |
-| 寫入用 `PUT`                            | 兩個區塊各一個 `PUT`，body 是整個區塊                                                         | 規格第 19 條「全有或全無」：一次送出就是這個區塊的完整內容，不是部分更新                                                                                                                                                |
-| 版本核對                                | body 的 `revision`，衝突回 `409 TASK_SETTINGS_CONFLICT`                                       | 待決 9 的傾向；放 body 而不是 `If-Match`，讓產生的 client 有型別、與 `updateRoleMatrix` 的 `version` 同一種做法                                                                                                         |
-| body 上限（system-design SD-7）         | 2 MiB，授權之後有上限地讀，超過 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`                         | 沒有全域上限；公開入口的 Nginx 對其他路徑沿用預設 1 MiB，三條寫入路徑要放寬到 3 MiB 才會讓後端回 envelope 的 `413`、而不是 Nginx 的 HTML 錯誤頁（實作要改 `frontend/nginx.conf`）。待維護者確認（C3）                   |
-| 設定檔檔名的規則（system-design SD-10） | 只取最後一段路徑、不得含控制字元、去空白後不得為空、至多 255 字                               | 規格沒寫上限；255 是常見檔案系統的檔名上限。待維護者確認（C5）                                                                                                                                                          |
-| 不帶資料集筆數（待決 2）                | 回應沒有這個欄位                                                                              | 與 `getTask` 不帶總筆數一致；#737 以新增欄位加入，不是破壞性變更                                                                                                                                                        |
+| 項目                                    | 定案                                                                                          | 理由                                                                                                                                                                                                             |
+| :-------------------------------------- | :-------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 讀取端點的路徑（system-design SD-6）    | `/task-settings-detail`，不用 `/task-settings`                                                | `/task-settings` 會被單數化成 `getTaskSetting`；要得到 `getTaskSettings` 得在 `app/core/openapi.py` 的不規則單數表加一筆，動到共用層會讓本單不能與其他產品單同一波平行（`AGENTS.md` Dispatch）。已決（Q17）      |
+| 路徑形狀                                | 子資源 `/tasks/{taskId}/<resource>`，不帶模組段                                               | A1：資源直接接在 `/api/v1` 後；以 `task-` 開頭讓 operationId 帶出父資源、不與其他模組撞名                                                                                                                        |
+| 一個讀取還是每區塊一個                  | 一個 `getTaskSettingsDetail` 回兩個區塊                                                       | 兩個區塊共用同一個 `revision`；設定分頁的「載入失敗」只有一個來源（S49）                                                                                                                                         |
+| 設定選項另立端點（Q7）                  | `getTaskSettingsOptions` 看 `task.detail.view`，回應與 `getTaskCreationOptions` 同一個 schema | 新增任務那一格被關掉的專案負責人仍能編輯自己任務的設定；審核員檢視也需要名稱與宣告（ui-design U18）                                                                                                              |
+| 影響確認的值（system-design SD-2）      | 另一個只試算的命令資源 `POST …/task-basic-info-impacts`，回 `200`                             | 錯誤外層的 `errors` 只有路徑與代碼，不適合放「目前／儲存後」的值；試算不建立任何東西，所以回 `200`、不帶 `Location`（不是 A1 的「建立回 `201`」那一種）；body 可能到 2 MiB，不能放進 `GET` 的 query。已決（Q17） |
+| 寫入用 `PUT`                            | 兩個區塊各一個 `PUT`，body 是整個區塊                                                         | 規格第 19 條「全有或全無」：一次送出就是這個區塊的完整內容，不是部分更新                                                                                                                                         |
+| 版本核對                                | body 的 `revision`，衝突回 `409 TASK_SETTINGS_CONFLICT`                                       | Q9；放 body 而不是 `If-Match`，讓產生的 client 有型別、與 `updateRoleMatrix` 的 `version` 同一種做法                                                                                                             |
+| body 上限（system-design SD-7）         | 2 MiB，授權之後有上限地讀，超過 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`                         | 沒有全域上限；公開入口的 Nginx 對其他路徑沿用預設 1 MiB，三條寫入路徑要放寬到 3 MiB 才會讓後端回 envelope 的 `413`、而不是 Nginx 的 HTML 錯誤頁（實作要改 `frontend/nginx.conf`）。已決（Q17）                   |
+| 設定檔檔名的規則（system-design SD-10） | 只取最後一段路徑、不得含控制字元、去空白後不得為空、至多 255 字                               | 規格沒寫上限；255 是常見檔案系統的檔名上限。已決（Q17）                                                                                                                                                          |
+| 不帶資料集筆數（Q2）                    | 回應沒有這個欄位                                                                              | 與 `getTask` 不帶總筆數一致；#737 以新增欄位加入，不是破壞性變更                                                                                                                                                 |
 
 ## 常駐文件異動
 
@@ -154,20 +154,20 @@ operationId 由 `generate_operation_id` 依「動詞加資源」算出：資源�
 
 ## 驗收標準與端點
 
-| 驗收列                                                                  | 端點                                                            | 契約要保證的事                                                                                                                                               |
-| :---------------------------------------------------------------------- | :-------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S53、S85                                                                | `getTaskSettingsDetail`、`getTaskSettingsOptions`；三個寫入端點 | 審核員讀取 `200`、欄位集合與專案負責人相同；審核員呼叫寫入端點 `403 PERMISSION_DENIED`，什麼都沒寫                                                           |
-| S86、S156、S157                                                         | 三個寫入端點                                                    | 非草稿（含等待 IAA 確認）的任務，專案負責人呼叫 `409 TASK_NOT_DRAFT`；讀取照常 `200`。標記說明的寫入屬 #766                                                  |
-| S49                                                                     | `getTaskSettingsDetail`、`getTaskSettingsOptions`               | 讀取失敗回 `500 INTERNAL_ERROR`（帶 `traceId`），不回部分內容                                                                                                |
-| S93、S94、S97、S98、S99、S101、S102、S103、S104、S105、S107、S149、S153 | `getTaskSettingsDetail`、`getTaskSettingsOptions`               | 回存著的三組選擇、欄位用途、對話串對應、整份設定（含項目對名稱）、設定檔檔名（沒上傳為 `null`）、建立者與兩個時間；不帶資料集筆數（S93 筆數那一半移交 #737） |
-| S91                                                                     | `updateTaskBasicInfo`、`updateTaskLabelConfig`                  | 任何一處不通過（`400`、`409`、`413`、`422`、`500`）都什麼都沒寫入，`revision` 不變                                                                           |
-| S92                                                                     | `createTaskBasicInfoImpact`、`updateTaskBasicInfo`              | 試算回重設項；有重設項而沒有 `acknowledgeResets: true` 時 `409 TASK_SETTINGS_RESET_UNCONFIRMED`；確認後儲存，抽樣筆數改成試算的值                            |
-| S100                                                                    | `updateTaskBasicInfo`                                           | `threadFields: null` 存成「沒有」，回應的 `threadFields` 為 `null`                                                                                           |
-| S103、S104、S111                                                        | `updateTaskLabelConfig`                                         | `configFileName` 為字串時寫入、為 `null` 時沿用；從沒寫過的讀到 `null`。S111 的阻擋在前端                                                                    |
-| S147                                                                    | `updateTaskLabelConfig`                                         | 設定的輸出類型集合和存著的不同時 `400 TASK_SETTINGS_INVALID`，`field` 為 `config.outputs`                                                                    |
-| S155                                                                    | `updateTaskBasicInfo`                                           | 儲存後回應與存著的只有三組選擇，沒有單一的任務類型欄位；結果與匯出那一半移交 #770                                                                            |
-| S78–S84、S87–S90、S106、S108–S110、S112、S113、S146、S152               | 無                                                              | 純前端                                                                                                                                                       |
-| S95、S96、S114、S115、S154                                              | 無                                                              | 依待決 1 的傾向移交 #737                                                                                                                                     |
+| 驗收列                                                                                                | 端點                                                            | 契約要保證的事                                                                                                                                                                                               |
+| :---------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S53、S85（S85 partial）                                                                               | `getTaskSettingsDetail`、`getTaskSettingsOptions`；三個寫入端點 | 審核員讀取 `200`、欄位集合與專案負責人相同；審核員呼叫寫入端點 `403 PERMISSION_DENIED`，什麼都沒寫；S85 另一半（標記說明、抽樣、審核設定的「編輯」入口）交 #766                                              |
+| S86、S156（partial）                                                                                  | 三個寫入端點                                                    | 非草稿（含等待 IAA 確認）的任務，專案負責人呼叫 `409 TASK_NOT_DRAFT`；讀取照常 `200`。S156 其餘四個區塊看得到但不可用那一半交 #766（Q10）                                                                    |
+| S49                                                                                                   | `getTaskSettingsDetail`、`getTaskSettingsOptions`               | 讀取失敗回 `500 INTERNAL_ERROR`（帶 `traceId`），不回部分內容                                                                                                                                                |
+| S93（partial）、S94、S97、S98（完整）、S99（partial）、S101、S102、S103、S104、S105、S107、S149、S153 | `getTaskSettingsDetail`、`getTaskSettingsOptions`               | 回存著的三組選擇、欄位用途、對話串對應、整份設定（含項目對名稱）、設定檔檔名（沒上傳為 `null`）、建立者與兩個時間；不帶資料集筆數（S93 的「合計筆數」那一半、S99 的「資料裡偵測不到對話串」那一半移交 #737） |
+| S91（partial）                                                                                        | `updateTaskBasicInfo`、`updateTaskLabelConfig`                  | 任何一處不通過（`400`、`409`、`413`、`422`、`500`）都什麼都沒寫入，`revision` 不變；以基本資料與標記設定驗，另一半交 #766（Q10）                                                                             |
+| S92（partial）                                                                                        | `createTaskBasicInfoImpact`、`updateTaskBasicInfo`              | 試算回重設項；有重設項而沒有 `acknowledgeResets: true` 時 `409 TASK_SETTINGS_RESET_UNCONFIRMED`；確認後儲存，抽樣筆數改成試算的值；本單驗改類型那一半，換資料集那一半交 #737                                 |
+| S100                                                                                                  | `updateTaskBasicInfo`                                           | `threadFields: null` 存成「沒有」，回應的 `threadFields` 為 `null`                                                                                                                                           |
+| S103、S104、S111                                                                                      | `updateTaskLabelConfig`                                         | `configFileName` 為字串時寫入、為 `null` 時沿用；從沒寫過的讀到 `null`。S111 的阻擋在前端                                                                                                                    |
+| S147                                                                                                  | `updateTaskLabelConfig`                                         | 設定的輸出類型集合和存著的不同時 `400 TASK_SETTINGS_INVALID`，`field` 為 `config.outputs`                                                                                                                    |
+| S155（partial）                                                                                       | `updateTaskBasicInfo`                                           | 儲存後回應與存著的只有三組選擇，沒有單一的任務類型欄位；結果與匯出那一半移交 #770                                                                                                                            |
+| S78–S84、S87–S90、S106、S108–S110、S112、S113、S146、S152                                             | 無                                                              | 純前端                                                                                                                                                                                                       |
+| S95、S96、S114、S154（moved → #737）；S115（partial → #737）；S157（moved → #766）                    | 無                                                              | moved 整條交出；S115 本單驗範例文本不含 Output 欄位，讀資料的那一半交 #737；S157 的前提是標記說明的編輯狀態，整條交 #766（Q10）                                                                              |
 
 ## getTaskSettingsDetail
 
@@ -213,7 +213,7 @@ operationId 由 `generate_operation_id` 依「動詞加資源」算出：資源�
 | `updatedAt`             | string（date-time）                                   | 否       | 任務最近更新時間（UTC）；基本資料檢視的第六列                                                                                                                                                                                                                                                                                                   |
 | `revision`              | string                                                | 否       | 不透明的版本字串，1 到 64 字；寫入時原樣帶回                                                                                                                                                                                                                                                                                                    |
 
-**不在回應裡的欄位**：資料集的合計筆數與檔案（待決 1、2）、資料列來源、抽樣筆數、目標門檻、最少標記者數、資料隔離、指引與附件、強制顯示、成員名單、封存資訊、設定版本號、設定版本與建立者的識別碼、建立者的 Email。
+**不在回應裡的欄位**：資料集的合計筆數與檔案（Q1、Q2）、資料列來源、抽樣筆數、目標門檻、最少標記者數、資料隔離、指引與附件、強制顯示、成員名單、封存資訊、設定版本號、設定版本與建立者的識別碼、建立者的 Email。
 
 ### 欄位遮蔽
 
@@ -324,7 +324,7 @@ operationId 由 `generate_operation_id` 依「動詞加資源」算出：資源�
 
 | 欄位               | 型別                            | nullable | 說明                                                                                                                                        |
 | :----------------- | :------------------------------ | :------- | :------------------------------------------------------------------------------------------------------------------------------------------ |
-| `resets`           | array of object                 | 否       | 這次儲存會被重設的值，只列「儲存後」和「目前」不同的；沒有就是空陣列（空陣列時畫面怎麼問屬待決 23）                                         |
+| `resets`           | array of object                 | 否       | 這次儲存會被重設的值，只列「儲存後」和「目前」不同的；沒有就是空陣列（空陣列時畫面照樣問一次，見 Q4）                                       |
 | `resets[].setting` | string（enum：`samplingValue`） | 否       | 被重設的設定；#766 落地目標門檻後以新增列舉值加入                                                                                           |
 | `resets[].current` | integer                         | 否       | 目前存著的值                                                                                                                                |
 | `resets[].after`   | integer                         | 否       | 儲存後的值：已存的資料集總筆數乘新選大分類中最高的試標比例，四捨五入（0.5 進位），再夾在 1 與總筆數減 1 之間（system-design §要被重設的值） |
@@ -383,7 +383,7 @@ path、`X-CSRF-Token`、2 MiB 上限與未知欄位政策同 `createTaskBasicInf
 
 ### Response
 
-`200`，包一層 envelope；`data` 與 `getTaskSettingsDetail` 的 `data` 相同（儲存後重讀），`revision` 與 `updatedAt` 是新的。後端在下列情況不寫入、`revision` 與 `updatedAt` 不變、照樣回 `200` 與目前的設定：名稱、整份設定與其他存著的值都和請求相同，而且沒有重設項（system-design SD-8，隨待決 13 確認）。
+`200`，包一層 envelope；`data` 與 `getTaskSettingsDetail` 的 `data` 相同（儲存後重讀），`revision` 與 `updatedAt` 是新的。後端在下列情況不寫入、`revision` 與 `updatedAt` 不變、照樣回 `200` 與目前的設定：名稱、整份設定與其他存著的值都和請求相同，而且沒有重設項（system-design SD-8，Q13）。
 
 三組選擇改變時，`config` 依新選擇調整：仍選著的輸出類型保留原本的設定，取消的移除，新加的是預設設定（文字預設值取請求語言），輸入類型改變時 `item_names` 重設成空字串（或在新輸入類型沒有退回名稱時移除）。回應與存著的都只有三組選擇，沒有單一的任務類型（S155）。
 
@@ -500,14 +500,14 @@ path、`X-CSRF-Token`、2 MiB 上限與未知欄位政策同 `createTaskBasicInf
 
 ## 待維護者確認
 
-以下是本契約替維護者做的決定，clarification 時一起確認；不同意時只改本契約與對應的常駐文件列，不影響其他端點。
+以下是本契約替維護者做的決定，已由 clarification 定案；維護者覆核時不同意，只改本契約與對應的常駐文件列，不影響其他端點。
 
-| #   | 決定                                                                                                                                     | 替代做法                                                                                   | 來源                                        |
-| :-- | :--------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- | :------------------------------------------ |
-| C1  | 讀取路徑用 `/task-settings-detail`（`getTaskSettingsDetail`），不改 `app/core/openapi.py`                                                | 加不規則單數 `settings` 得到 `getTaskSettings`，代價是動到共用層、本單不能與其他產品單平行 | system-design SD-6                          |
-| C2  | 影響確認用試算端點 `createTaskBasicInfoImpact`（`POST`、`200`），儲存另要 `acknowledgeResets`                                            | 儲存端點在需要確認時回 `409` 並在外層帶值（要擴充錯誤外層）                                | system-design SD-2                          |
-| C3  | 三個寫入端點的 body 上限 2 MiB，授權之後才讀，超過回 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`；`frontend/nginx.conf` 對三條路徑放寬到 3 MiB | 不設後端上限、沿用 Nginx 預設 1 MiB（超過時使用者看到 Nginx 的 HTML 錯誤而不是錯誤外層）   | system-design SD-7                          |
-| C4  | `TASK_NOT_DRAFT` 的訊息改成通用句，設定分頁沿用這個碼                                                                                    | 另立 `TASK_SETTINGS_NOT_DRAFT`，保留刪除的訊息                                             | 待決 9 的傾向（「途中狀態改變」用自己的碼） |
-| C5  | `configFileName` 只取最後一段路徑、不得含控制字元、去空白後不得為空、至多 255 字                                                         | 規格沒寫；可改上限或改成不收檔名、由後端記                                                 | system-design SD-10                         |
-| C6  | 欄位用途只能在已存的欄位之間改；原本「不使用」的欄位沒有存，所以改不回輸入或背景                                                         | 在設定版本另存完整欄位名單，或把改欄位用途也移交 #737                                      | system-design SD-4、待決 1                  |
-| C7  | 清單標題不在請求裡（沿用存著的值），只在回應裡供前端檢查                                                                                 | 讓基本資料可改清單標題（加 `listTitle` 到請求）                                            | ui-design U3、待決 5                        |
+| #   | 決定                                                                                                                                     | 替代做法                                                                                   | 來源                                                                  |
+| :-- | :--------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- | :-------------------------------------------------------------------- |
+| C1  | 讀取路徑用 `/task-settings-detail`（`getTaskSettingsDetail`），不改 `app/core/openapi.py`                                                | 加不規則單數 `settings` 得到 `getTaskSettings`，代價是動到共用層、本單不能與其他產品單平行 | system-design SD-6；已決（clarification Q17）                         |
+| C2  | 影響確認用試算端點 `createTaskBasicInfoImpact`（`POST`、`200`），儲存另要 `acknowledgeResets`                                            | 儲存端點在需要確認時回 `409` 並在外層帶值（要擴充錯誤外層）                                | system-design SD-2；已決（clarification Q17）                         |
+| C3  | 三個寫入端點的 body 上限 2 MiB，授權之後才讀，超過回 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`；`frontend/nginx.conf` 對三條路徑放寬到 3 MiB | 不設後端上限、沿用 Nginx 預設 1 MiB（超過時使用者看到 Nginx 的 HTML 錯誤而不是錯誤外層）   | system-design SD-7；已決（clarification Q17）                         |
+| C4  | `TASK_NOT_DRAFT` 的訊息改成通用句，設定分頁沿用這個碼                                                                                    | 另立 `TASK_SETTINGS_NOT_DRAFT`，保留刪除的訊息                                             | 待決 9 的傾向（「途中狀態改變」用自己的碼）；已決（clarification Q9） |
+| C5  | `configFileName` 只取最後一段路徑、不得含控制字元、去空白後不得為空、至多 255 字                                                         | 規格沒寫；可改上限或改成不收檔名、由後端記                                                 | system-design SD-10；已決（clarification Q17）                        |
+| C6  | 欄位用途只能在已存的欄位之間改；原本「不使用」的欄位沒有存，所以改不回輸入或背景                                                         | 在設定版本另存完整欄位名單，或把改欄位用途也移交 #737                                      | system-design SD-4、Q1；已決（clarification Q1）                      |
+| C7  | 清單標題不在請求裡（沿用存著的值），只在回應裡供前端檢查                                                                                 | 讓基本資料可改清單標題（加 `listTitle` 到請求）                                            | ui-design U3、Q5；已決（clarification Q5）                            |
