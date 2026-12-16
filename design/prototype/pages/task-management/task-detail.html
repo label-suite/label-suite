@@ -1822,6 +1822,7 @@
     .reset-default-tag { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 8px; border-radius: var(--radius-sm); border: 1px solid var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning); font-size: 12px; font-weight: 500; white-space: nowrap; }
     .member-action-note { margin: 4px 0 0; font-size: 12px; color: var(--color-text-soft); }
     .page-size-label { display: inline-flex; align-items: center; gap: var(--space-sm); font-size: 13px; color: var(--color-ink-muted); }
+    .review-empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-sm); }
     .impact-table { width: 100%; border-collapse: collapse; margin: var(--space-md) 0; font-size: 13px; font-variant-numeric: tabular-nums; }
     .impact-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--color-text-soft); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--color-border); }
     .impact-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--color-border-muted); color: var(--color-ink); overflow-wrap: anywhere; }
@@ -2036,6 +2037,18 @@
     <div class="modal-actions">
       <button class="btn btn-secondary" type="button" id="settingsLeaveCancelBtn">取消</button>
       <button class="btn btn-danger" type="button" id="settingsLeaveConfirmBtn">放棄變更</button>
+    </div>
+  </div>
+</div>
+
+<!-- #763 第 31 條（維護者 2026-12-16 裁定 A 版）：沒有指定仲裁者時的發布確認。 -->
+<div class="modal-overlay" id="publishConfirmModal" aria-hidden="true" role="alertdialog" aria-modal="true" aria-labelledby="publishConfirmTitle" aria-describedby="publishConfirmBody">
+  <div class="modal">
+    <h2 id="publishConfirmTitle"></h2>
+    <p id="publishConfirmBody"></p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" id="publishConfirmCancelBtn"></button>
+      <button class="btn btn-primary" type="button" id="publishConfirmConfirmBtn"></button>
     </div>
   </div>
 </div>
@@ -2258,6 +2271,9 @@
       settingsSaveCodeBtnLabel: '套用',
       settingsCodeAppliedToast: '已套用至 Visual，請按儲存送出',
       settingsSaveSuccess: '標記設定已更新',
+      settingsSaving: '儲存中…',
+      settingsSaveFailed: '儲存失敗，變更都沒有生效。內容還在，可以再按一次「儲存」。',
+      settingsSaveStatusChanged: '任務已經不是草稿，這個區塊不能再改，這次的變更沒有儲存。',
       settingsCodeUnsaved: '請先套用 Code 的修改再儲存。',
       editTaskNameLabel: '任務名稱',
       editTaskTypeLabel: '任務類型',
@@ -2282,6 +2298,10 @@
       reviewerSelectLabel: '審核員',
       arbiterSelectLabel: '仲裁者',
       arbiterSelectHint: '被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己審過的那一單位。可留空，留空時由專案負責人裁定爭議。',
+      reviewNoReviewersText: '這個任務還沒有啟用中的審核員。先到「成員管理」加入審核員，再回來勾選。',
+      reviewGoToMembersBtn: '前往成員管理',
+      arbiterNeedsReviewersText: '先勾選審核員，才能從中指定仲裁者。',
+      arbiterAutoRemovedTpl: '{name}已取消審核員，仲裁者也一併取消，儲存後生效。',
       reviewerIdsValueWithCountTpl: '已勾選 {count} 人',
       reviewerIdsValueEmpty: '未勾選審核員',
       arbiterIdsValueWithCountTpl: '仲裁者 {count} 人',
@@ -2322,6 +2342,11 @@
       publishDryRun: '新增試標回合',
       publishOfficialRun: '開始正式標記',
       publishComplete: '標記完成',
+      publishConfirmDryTitleTpl: '發布試標回合 R{n}？',
+      publishConfirmOfficialTitle: '開始正式標記？',
+      publishConfirmNoArbiterBody: '這個任務沒有指定仲裁者，之後的爭議由專案負責人在「標記進度」分頁逐項裁定。',
+      publishConfirmCancelBtn: '取消',
+      publishConfirmPublishBtn: '發布',
       noPublishAction: '此狀態不提供發布操作。',
       noPublishActionDone: '任務已完成，無待執行動作',
       readonlySuffix: '（唯讀）',
@@ -2430,6 +2455,10 @@
       guidelineEmpty: '未上傳',
       guidelineFilesNone: '無附件',
       guidelineContentEmpty: '尚無說明內容',
+      guidelineStatusText: '已填寫說明',
+      guidelineStatusFiles: '已上傳附件',
+      guidelineStatusBoth: '說明與附件都有',
+      guidelineStatusNone: '尚無說明',
       samplingValueCountTpl: '每回合 {value} 筆',
       roundHistoryTitle: '試標回合歷程',
       roundHistoryHint: '每個回合使用新的抽樣樣本；IAA 未達標不會擋下推進，可以直接開始正式標記或再試標一回合。',
@@ -2535,7 +2564,6 @@
       arbiterTagLabel: '仲裁',
       disputePoolTpl: '爭議池 {count} 項待仲裁',
       exceptionPoolTpl: '最終例外池 {count} 項待處置',
-      publishArbiterWarningText: '未指定仲裁者：爭議項目將由專案負責人在「標記進度」分頁逐項裁定。',
       progressSummaryTitle: '整體進度摘要',
       progressStageDry: '試標',
       progressStageOfficial: '正式標記',
@@ -2915,6 +2943,9 @@
       settingsSaveCodeBtnLabel: 'Apply',
       settingsCodeAppliedToast: 'Applied to Visual. Click Save to submit.',
       settingsSaveSuccess: 'Label settings updated',
+      settingsSaving: 'Saving…',
+      settingsSaveFailed: 'Save failed and no changes took effect. Your edits are still here; press Save again.',
+      settingsSaveStatusChanged: 'The task is no longer a draft, so this section can\'t be edited and these changes were not saved.',
       settingsCodeUnsaved: 'Apply your Code changes before saving.',
       editTaskNameLabel: 'Task name',
       editTaskTypeLabel: 'Task type',
@@ -2939,6 +2970,10 @@
       reviewerSelectLabel: 'Reviewers',
       arbiterSelectLabel: 'Arbiters',
       arbiterSelectHint: 'Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they reviewed. Leave empty to have the project leader rule on disputes.',
+      reviewNoReviewersText: 'This task has no active reviewers yet. Add reviewers in Member Management, then come back to select them.',
+      reviewGoToMembersBtn: 'Go to Member Management',
+      arbiterNeedsReviewersText: 'Select reviewers first; arbiters are chosen from them.',
+      arbiterAutoRemovedTpl: '{name} is no longer a reviewer, so they were also removed as an arbiter. This takes effect when you save.',
       reviewerIdsValueWithCountTpl: '{count} selected',
       reviewerIdsValueEmpty: 'No reviewers selected',
       arbiterIdsValueWithCountTpl: '{count} arbiter(s)',
@@ -2979,6 +3014,11 @@
       publishDryRun: 'Add trial round',
       publishOfficialRun: 'Start official run',
       publishComplete: 'Mark complete',
+      publishConfirmDryTitleTpl: 'Publish trial round R{n}?',
+      publishConfirmOfficialTitle: 'Start official annotation?',
+      publishConfirmNoArbiterBody: 'No arbiter is set for this task. The project leader will rule on each dispute in the Annotation Progress tab.',
+      publishConfirmCancelBtn: 'Cancel',
+      publishConfirmPublishBtn: 'Publish',
       noPublishAction: 'No publish action is available in this status.',
       noPublishActionDone: 'Task completed; no pending action',
       readonlySuffix: ' (Read-only)',
@@ -3087,6 +3127,10 @@
       guidelineEmpty: 'Not uploaded',
       guidelineFilesNone: 'No attachments',
       guidelineContentEmpty: 'No guideline text',
+      guidelineStatusText: 'Text added',
+      guidelineStatusFiles: 'Files attached',
+      guidelineStatusBoth: 'Text and files',
+      guidelineStatusNone: 'No guideline yet',
       samplingValueCountTpl: '{value} items',
       roundHistoryTitle: 'Trial round history',
       roundHistoryHint: 'Each round uses a fresh sample slice. An IAA below target does not block progress: you can start official work or run another trial round.',
@@ -3192,7 +3236,6 @@
       arbiterTagLabel: 'Arbiter',
       disputePoolTpl: 'Dispute pool · {count} awaiting arbitration',
       exceptionPoolTpl: 'Final exception pool · {count} awaiting resolution',
-      publishArbiterWarningText: 'No arbiter designated: the project leader will rule on each disputed item in the Annotation Progress tab.',
       progressSummaryTitle: 'Progress summary',
       progressStageDry: 'Dry Run',
       progressStageOfficial: 'Official Run',
@@ -6905,25 +6948,40 @@ function interpolate(template, payload) {
     });
   }
 
-  /* FR-010t: arbiter_ids empty never blocks publish, but once a trial round
-     or the official run has started, a persistent (non-auto-dismissing)
-     warning must stay visible -- unlike the reviewer_ids hard gate, this is
-     not a toast because the toast auto-dismisses after 2.4s. */
-  function renderPublishArbiterWarning() {
-    var actionRow = document.getElementById('publishActionRow');
-    if (!actionRow) return;
-    var warning = document.getElementById('publishArbiterWarning');
-    if (!warning) {
-      warning = document.createElement('p');
-      warning.id = 'publishArbiterWarning';
-      warning.className = 'risk-warning hidden';
-      actionRow.parentNode.appendChild(warning);
+  /* §審核設定 末段、Q18（#763 第 31 條，預設 5，維護者 2026-12-16 裁定）：未指定仲裁者的
+     警示只放在發布確認，不常駐在「下一步」卡片上（卡片要不要常駐由 #768 決定）。
+     只有沒指定仲裁者時才問；文案不得寫「任務將無法結案」。 */
+  var pendingPublishAction = null;
+
+  function needsArbiterPublishConfirm() {
+    return getEffectiveArbiterIds(TASK_DATA.arbiterIds).length === 0;
+  }
+
+  function openPublishConfirmModal(kind, triggerEl) {
+    var modal = document.getElementById('publishConfirmModal');
+    if (!modal) return;
+    pendingPublishAction = kind;
+    var nextRound = getTrialRounds().length + 1;
+    setText('publishConfirmTitle', kind === 'official'
+      ? t('publishConfirmOfficialTitle')
+      : interpolate(t('publishConfirmDryTitleTpl'), { n: nextRound }));
+    setText('publishConfirmBody', t('publishConfirmNoArbiterBody'));
+    setText('publishConfirmCancelBtn', t('publishConfirmCancelBtn'));
+    setText('publishConfirmConfirmBtn', kind === 'official' ? t('publishOfficialRun') : t('publishConfirmPublishBtn'));
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+    if (window.LabelSuiteModalFocus) {
+      window.LabelSuiteModalFocus.open(modal, { trigger: triggerEl, onClose: closePublishConfirmModal });
     }
-    warning.textContent = t('publishArbiterWarningText');
-    /* 概覽第 22 條（#763 第 10 條）：已完成的卡片只有「任務已完成，無待執行動作」。 */
-    var shouldShow = TASK_DATA.status !== 'draft' && TASK_DATA.status !== 'completed' &&
-      getEffectiveArbiterIds(TASK_DATA.arbiterIds).length === 0;
-    warning.classList.toggle('hidden', !shouldShow);
+  }
+
+  function closePublishConfirmModal() {
+    var modal = document.getElementById('publishConfirmModal');
+    if (!modal) return;
+    pendingPublishAction = null;
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden', 'true');
+    if (window.LabelSuiteModalFocus) window.LabelSuiteModalFocus.close(modal);
   }
 
   /* issue singyichen/label-suite#1403 (FR-027(4)): the "next step" card. Card header = state sentence + description + #publishActionRow;
@@ -7036,7 +7094,6 @@ function interpolate(template, payload) {
   function renderPublishActions() {
     var actionRow = document.getElementById('publishActionRow');
     if (!actionRow) return;
-    renderPublishArbiterWarning();
     var nextRound = getTrialRounds().length + 1;
     var status = TASK_DATA.status;
     var stateKeys = {
@@ -7461,6 +7518,7 @@ function getTaskTypeLabel() {
         return;
       }
     }
+    if (deferSectionSave('overviewSaveBtn', setOverviewEditError, cancelOverviewEdit, function() { saveOverviewEdit(true); })) return;
 
     /* #763 第 16 條：一個名稱，兩個欄位一起寫，任務列表不論語言都讀到同一個。 */
     TASK_DATA.taskNameZh = taskName;
@@ -7537,6 +7595,47 @@ function getTaskTypeLabel() {
     showToast(t('overviewSaveSuccess'));
     renderOverview();
     trackEvent('prototype_overview_edit_saved');
+  }
+
+  /* §設定分頁 第 19 條（全有或全無，#764 第 22 條，維護者 2026-12-16 裁定 B 版）：按「儲存」後
+     按鈕變「儲存中…」並停用；失敗時變更都沒有生效、內容留著，可以再按一次；途中任務
+     離開草稿時這次不存，區塊回到檢視。原型以 `?sim_settings_save=error|status_changed`
+     重現後兩者。檢查通過後才進到這一步，呼叫端在 deferred 那一輪才真的寫入。
+     回傳 true 表示這次先延後，呼叫端要 return。 */
+  var sectionSaveCommitting = false;
+  function deferSectionSave(buttonId, showError, cancelFn, rerun) {
+    if (sectionSaveCommitting) return false;
+    var button = document.getElementById(buttonId);
+    if (!button || button.disabled) return true;
+    var label = button.textContent;
+    button.disabled = true;
+    button.textContent = t('settingsSaving');
+    button.setAttribute('aria-busy', 'true');
+    setTimeout(function() {
+      button.disabled = false;
+      button.textContent = label;
+      button.removeAttribute('aria-busy');
+      var sim = new URLSearchParams(window.location.search).get('sim_settings_save');
+      if (sim === 'error') {
+        showError(t('settingsSaveFailed'));
+        return;
+      }
+      if (sim === 'status_changed') {
+        cancelFn(true);
+        showToast(t('settingsSaveStatusChanged'), true);
+        return;
+      }
+      sectionSaveCommitting = true;
+      try { rerun(); } finally { sectionSaveCommitting = false; }
+    }, 400);
+    return true;
+  }
+
+  function setReviewSaveError(message) {
+    var error = document.getElementById('reviewSettingsError');
+    if (!error) return;
+    error.textContent = message;
+    error.classList.toggle('show', Boolean(message));
   }
 
   function isSamplingEditable() {
@@ -7631,6 +7730,7 @@ function getTaskTypeLabel() {
       return;
     }
     state.samplingShowErrors = false;
+    if (deferSectionSave('samplingSaveBtn', function(message) { showSamplingFieldError('samplingValue', 'samplingError', message); }, cancelSamplingEdit, saveSamplingEdit)) return;
 
     TASK_DATA.samplingMode = 'by_count';
     TASK_DATA.samplingValue = state.samplingDraft.samplingValue;
@@ -7743,6 +7843,28 @@ function getTaskTypeLabel() {
     var mount = document.getElementById('reviewerOptionList');
     if (!mount) return;
     mount.innerHTML = '';
+    /* #766 C3（維護者 2026-12-16 裁定 A 版）：沒有啟用中的審核員時，說明去哪裡加，並給一個
+       前往成員管理的按鈕；原本兩份清單都是空白。 */
+    if (!getActiveReviewerMembers().length) {
+      var empty = document.createElement('div');
+      empty.className = 'review-empty-state';
+      empty.setAttribute('data-testid', 'review-no-reviewers');
+      var emptyText = document.createElement('p');
+      emptyText.className = 'field-hint';
+      emptyText.textContent = t('reviewNoReviewersText');
+      empty.appendChild(emptyText);
+      var goBtn = document.createElement('button');
+      goBtn.type = 'button';
+      goBtn.className = 'btn btn-secondary';
+      goBtn.textContent = t('reviewGoToMembersBtn');
+      goBtn.addEventListener('click', function() {
+        var tab = document.getElementById('tabMemberManagement');
+        if (tab) tab.click();
+      });
+      empty.appendChild(goBtn);
+      mount.appendChild(empty);
+      return;
+    }
     getActiveReviewerMembers().forEach(function(member) {
       var option = document.createElement('label');
       option.className = 'reviewer-option';
@@ -7766,6 +7888,23 @@ function getTaskTypeLabel() {
     if (!mount) return;
     mount.innerHTML = '';
     var reviewerIds = data.reviewerIds || [];
+    if (!getActiveReviewerMembers().some(function(member) { return reviewerIds.indexOf(member.id) >= 0; })) {
+      var none = document.createElement('p');
+      none.className = 'field-hint';
+      none.setAttribute('data-testid', 'arbiter-needs-reviewers');
+      none.textContent = t('arbiterNeedsReviewersText');
+      mount.appendChild(none);
+    }
+    /* #766 C1（§審核設定 第 8 條，維護者 2026-12-16 裁定 B 版）：取消審核員時連帶取消的仲裁者，
+       在仲裁者清單下方即時說明，儲存後才生效；不另開對話框。 */
+    var note = document.getElementById('arbiterAutoRemovedNote');
+    if (note) {
+      var removed = (state.reviewEditMode && state.reviewDraft && state.reviewDraft.autoRemovedArbiterNames) || [];
+      note.textContent = removed.map(function(name) {
+        return interpolate(t('arbiterAutoRemovedTpl'), { name: name });
+      }).join(' ');
+      note.classList.toggle('hidden', !removed.length);
+    }
     getActiveReviewerMembers()
       .filter(function(member) { return reviewerIds.indexOf(member.id) >= 0; })
       .forEach(function(member) {
@@ -7882,6 +8021,7 @@ function getTaskTypeLabel() {
       renderReviewFormState();
       return;
     }
+    if (deferSectionSave('reviewSaveBtn', setReviewSaveError, cancelReviewEdit, saveReviewEdit)) return;
 
     TASK_DATA.reviewerIds = state.reviewDraft.reviewerIds.slice();
     var arbitersChanged = TASK_DATA.arbiterIds.join('|') !== state.reviewDraft.arbiterIds.join('|');
@@ -7997,6 +8137,24 @@ function getTaskTypeLabel() {
       link.textContent = file.name;
       container.appendChild(link);
     });
+  }
+
+  /* §標記說明 第 2 條（#766 A4，維護者 2026-12-16 裁定 A 版）：說明內容狀態分四種，只打字不寫
+     「已上傳」；摘要取前 80 個字，超過加「…」。 */
+  var GUIDELINE_SUMMARY_MAX = 80;
+
+  function getGuidelineStatusText(role) {
+    var hasText = Boolean(getTaskGuidelineRoleText(role));
+    var hasFiles = getTaskGuidelineRoleFiles(role).length > 0;
+    if (hasText && hasFiles) return t('guidelineStatusBoth');
+    if (hasText) return t('guidelineStatusText');
+    if (hasFiles) return t('guidelineStatusFiles');
+    return t('guidelineStatusNone');
+  }
+
+  function truncateGuidelineSummary(text) {
+    var chars = Array.from(String(text).replace(/\s+/g, ' ').trim());
+    return chars.length > GUIDELINE_SUMMARY_MAX ? chars.slice(0, GUIDELINE_SUMMARY_MAX).join('') + '…' : chars.join('');
   }
 
   function hasTaskGuidelineRoleContent(role) {
@@ -8229,6 +8387,7 @@ function getTaskTypeLabel() {
 
   function saveGuidelineEdit() {
     if (!isGuidelineEditable() || !state.guidelineDraft) return;
+    if (deferSectionSave('guidelineSaveBtn', setGuidelineEditError, cancelGuidelineEdit, saveGuidelineEdit)) return;
     var previousAnnotatorGuidelineFiles = getTaskGuidelineRoleFiles('annotator');
     var nextAnnotatorGuidelineText = (state.guidelineDraft.annotatorGuidelineText || '').trim();
     var nextReviewerGuidelineText = (state.guidelineDraft.reviewerGuidelineText || '').trim();
@@ -8479,6 +8638,7 @@ function getTaskTypeLabel() {
     }
     if (!validateLabelingEdit()) return;
     setSettingsEditError('');
+    if (deferSectionSave('settingsSaveBtn', setSettingsEditError, cancelSettingsEdit, saveSettingsEdit)) return;
     /* Q70：「套用」過上傳的設定檔，這次儲存才把檔名寫進去；之後手動改設定照樣保留。 */
     if (state._appliedConfigFileName) TASK_DATA.configFileName = state._appliedConfigFileName;
     TASK_DATA.outputs = state.selectedOutputTypes.map(function(outKey) {
@@ -8579,8 +8739,8 @@ function getTaskTypeLabel() {
     var settingsSummary = getSettingsSummary();
     var annotatorGuidelineContent = getTaskGuidelineRoleText('annotator');
     var reviewerGuidelineContent = getTaskGuidelineRoleText('reviewer');
-    var annotatorGuidelineContentText = annotatorGuidelineContent || t('guidelineContentEmpty');
-    var reviewerGuidelineContentText = reviewerGuidelineContent || t('guidelineContentEmpty');
+    var annotatorGuidelineContentText = annotatorGuidelineContent ? truncateGuidelineSummary(annotatorGuidelineContent) : t('guidelineContentEmpty');
+    var reviewerGuidelineContentText = reviewerGuidelineContent ? truncateGuidelineSummary(reviewerGuidelineContent) : t('guidelineContentEmpty');
 
     renderBreadcrumbCurrent();
     setText('valueTaskName', taskName);
@@ -8592,10 +8752,10 @@ function getTaskTypeLabel() {
     setText('valueConfigVersion', settingsSummary.configVersion);
     setText('valueConfigTaskType', settingsSummary.taskTypeLabel);
     renderSettingsSummaryRows(settingsSummary.summaryRows);
-    setText('valueAnnotatorGuidelineStatus', hasTaskGuidelineRoleContent('annotator') ? t('guidelineUploaded') : t('guidelineEmpty'));
+    setText('valueAnnotatorGuidelineStatus', getGuidelineStatusText('annotator'));
     renderGuidelineFileLinks('valueAnnotatorGuidelineFilesSummary', getTaskGuidelineRoleFiles('annotator'));
     setText('valueAnnotatorGuidelineContentSummary', annotatorGuidelineContentText);
-    setText('valueReviewerGuidelineStatus', hasTaskGuidelineRoleContent('reviewer') ? t('guidelineUploaded') : t('guidelineEmpty'));
+    setText('valueReviewerGuidelineStatus', getGuidelineStatusText('reviewer'));
     renderGuidelineFileLinks('valueReviewerGuidelineFilesSummary', getTaskGuidelineRoleFiles('reviewer'));
     setText('valueReviewerGuidelineContentSummary', reviewerGuidelineContentText);
     setText('valueForceGuideline', TASK_DATA.forceGuideline ? t('yes') : t('no'));
@@ -13035,10 +13195,18 @@ function getTaskTypeLabel() {
         var ids = state.reviewDraft.reviewerIds;
         var idx = ids.indexOf(e.target.value);
         if (e.target.checked && idx < 0) ids.push(e.target.value);
+        var removedNames = state.reviewDraft.autoRemovedArbiterNames || (state.reviewDraft.autoRemovedArbiterNames = []);
+        var memberName = (getActiveReviewerMembers().filter(function(member) { return member.id === e.target.value; })[0] || {}).name;
+        if (e.target.checked && memberName && removedNames.indexOf(memberName) >= 0) {
+          removedNames.splice(removedNames.indexOf(memberName), 1);
+        }
         if (!e.target.checked && idx >= 0) {
           ids.splice(idx, 1);
           var arbiterIdx = state.reviewDraft.arbiterIds.indexOf(e.target.value);
-          if (arbiterIdx >= 0) state.reviewDraft.arbiterIds.splice(arbiterIdx, 1);
+          if (arbiterIdx >= 0) {
+            state.reviewDraft.arbiterIds.splice(arbiterIdx, 1);
+            if (memberName && removedNames.indexOf(memberName) < 0) removedNames.push(memberName);
+          }
         }
         markReviewDirty();
         renderReviewFormState();
@@ -13190,11 +13358,13 @@ function getTaskTypeLabel() {
       if (e.target.id === 'publishDryRunBtn') {
         trackEvent('prototype_cta_clicked', { cta: 'publish_dry_run' });
         if (isTrialRoundCreationBlocked()) return;
+        if (needsArbiterPublishConfirm()) { openPublishConfirmModal('dry', e.target); return; }
         publishDryRun();
       }
 
       if (e.target.id === 'publishOfficialRunBtn') {
         trackEvent('prototype_cta_clicked', { cta: 'publish_official_run' });
+        if (needsArbiterPublishConfirm()) { openPublishConfirmModal('official', e.target); return; }
         publishOfficialRun();
       }
 
@@ -13235,6 +13405,14 @@ function getTaskTypeLabel() {
     });
 
     on('settingsLeaveCancelBtn', 'click', closeSettingsLeaveConfirm);
+
+    on('publishConfirmCancelBtn', 'click', closePublishConfirmModal);
+    on('publishConfirmConfirmBtn', 'click', function() {
+      var kind = pendingPublishAction;
+      closePublishConfirmModal();
+      if (kind === 'official') publishOfficialRun();
+      else if (kind === 'dry') publishDryRun();
+    });
 
     /* 畫面 4：取消回到編輯狀態、內容都還在；確認才儲存並重設。 */
     on('saveImpactCancelBtn', 'click', closeSaveImpactModal);

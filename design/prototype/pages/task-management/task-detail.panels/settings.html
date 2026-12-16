@@ -412,6 +412,8 @@
       <div class="field-group" id="arbiterOptions">
         <span class="field-label" id="arbiterSelectLabel">仲裁者</span>
         <div class="review-mode-inline" id="arbiterOptionList"></div>
+        <!-- #766 C1：取消審核員時連帶取消的仲裁者，在這裡即時說明。 -->
+        <p class="field-hint hidden" id="arbiterAutoRemovedNote" role="status" data-testid="arbiter-auto-removed-note"></p>
         <!-- §審核設定 第 13 條（#766 C2）：含「不能裁自己審過的那一單位」。 -->
         <p class="field-hint" id="arbiterSelectHint">被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己審過的那一單位。可留空，留空時由專案負責人裁定爭議。</p>
       </div>
