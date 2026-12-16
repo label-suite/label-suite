@@ -24,6 +24,7 @@ import {
   showAccount,
   type TestAccount,
 } from "../shared/accounts.ts";
+import { okEnvelope } from "../shared/api-stubs.ts";
 import { expect, test, type Mailbox } from "../shared/fixtures/index.ts";
 import {
   LANDING_PATH,
@@ -763,6 +764,118 @@ test.describe("requests and screen states", () => {
     await expect(page).toHaveURL(pathIs(LANDING_PATH));
     await expect(table(page)).toHaveCount(0);
     await expect(page.locator("[data-slot=toast]")).toHaveCount(0);
+  });
+});
+
+/** A made-up account row, named by its place in the made-up list. */
+function madeUpUser(index: number): Record<string, unknown> {
+  return {
+    id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+    name: `Made Up ${String(index)}`,
+    email: `made-up-${String(index)}@example.com`,
+    role: "user",
+    status: "active",
+    isSeeder: false,
+    passwordSetupPending: false,
+    setupMailUnsent: false,
+    createdAt: "2026-01-01T00:00:00Z",
+  };
+}
+
+/** Answers every list query with a made-up list of `total` accounts, cut by the request's range. */
+async function stubUserPages(page: Page, total: number): Promise<void> {
+  await page.route(
+    (url) => url.pathname === USERS_API,
+    async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const limit = Number(query.get("limit") ?? "20");
+      const offset = Number(query.get("offset") ?? "0");
+      const count = Math.max(0, Math.min(limit, total - offset));
+      const items = Array.from({ length: count }, (_, index) => madeUpUser(offset + index));
+      const hasMore = offset + limit < total;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: okEnvelope({
+          items,
+          total,
+          limit,
+          offset,
+          totalPages: Math.ceil(total / limit),
+          hasMore,
+          nextOffset: hasMore ? offset + limit : null,
+        }),
+      });
+    },
+  );
+}
+
+test.describe("page in the URL", () => {
+  test("換頁後網址記 page 不記 offset，請求帶 offset，重新整理後還原", async ({ page }) => {
+    const admin = createAdmin();
+    await signIn(page, admin);
+    await stubUserPages(page, 45);
+    await openPage(page);
+
+    const next = page.waitForRequest(
+      (request) =>
+        isListQuery(request) && new URL(request.url()).searchParams.get("offset") === "20",
+    );
+    await page.getByRole("navigation", { name: "分頁" }).getByRole("button", { name: "2" }).click();
+    await next;
+    await expect(page).toHaveURL(/\?page=2$/);
+    await expect(page.getByText("共 45 筆 · 第 2 / 3 頁")).toBeVisible();
+
+    await page.reload();
+
+    await expect(page).toHaveURL(/\?page=2$/);
+    await expect(page.getByText("共 45 筆 · 第 2 / 3 頁")).toBeVisible();
+  });
+
+  test("開舊的 ?offset=20 連結顯示第 1 頁，網址沒有 offset，請求 offset=0", async ({ page }) => {
+    const admin = createAdmin();
+    await signIn(page, admin);
+    await stubUserPages(page, 45);
+    const requests: URL[] = [];
+    page.on("request", (request) => {
+      if (isListQuery(request)) requests.push(new URL(request.url()));
+    });
+
+    await page.goto(`${PAGE_PATH}?offset=20`);
+
+    await expect(page.getByText("共 45 筆 · 第 1 / 3 頁")).toBeVisible();
+    await expect(page).toHaveURL(pathIs(PAGE_PATH));
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.every((url) => url.searchParams.get("offset") === "0")).toBe(true);
+  });
+
+  test("開超過最後一頁的 ?page=9 顯示第 1 頁，網址沒有 page", async ({ page }) => {
+    const admin = createAdmin();
+    await signIn(page, admin);
+    await stubUserPages(page, 25);
+
+    await page.goto(`${PAGE_PATH}?page=9`);
+
+    await expect(page.getByText("共 25 筆 · 第 1 / 2 頁")).toBeVisible();
+    await expect(page).toHaveURL(pathIs(PAGE_PATH));
+    await expect(page.getByText("找不到符合條件的使用者")).toHaveCount(0);
+  });
+
+  test("[06-01-S97] 整理網址不新增瀏覽紀錄：按上一頁回到儀表板，不回到 page=9", async ({
+    page,
+  }) => {
+    const admin = createAdmin();
+    await signIn(page, admin);
+    await stubUserPages(page, 25);
+    await page.goto(LANDING_PATH);
+    await expect(page).toHaveURL(pathIs(LANDING_PATH));
+
+    await page.goto(`${PAGE_PATH}?page=9`);
+    await expect(page.getByText("共 25 筆 · 第 1 / 2 頁")).toBeVisible();
+    await expect(page).toHaveURL(pathIs(PAGE_PATH));
+    await page.goBack();
+
+    await expect(page).toHaveURL(pathIs(LANDING_PATH));
   });
 });
 

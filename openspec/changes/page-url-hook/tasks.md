@@ -47,9 +47,9 @@
 
 ## 3. E2E
 
-- [ ] 3.1 `e2e/admin/user-management.spec.ts`（授權用既有 `storageState`）：把斷言 API 請求為 `{ limit: "20", offset: "0" }` 的既有案例（約第 656 行）保持不變，並新增：換到第 2 頁後網址是 `page=2` 且沒有 `offset`、請求 `offset=20`，重新整理後還原；開 `?offset=20` 進入，顯示第 1 頁、網址沒有 `offset`、請求 `offset=0`；開 `?page=9`（結果只有 1 頁）顯示第 1 頁且網址沒有 `page`；`[06-01-S97]`：從儀表板進入 `?page=9`，網址被整理後按瀏覽器的上一頁回到儀表板，不回到 `page=9`。驗證：`E2E_BASE_URL=http://localhost:5762 E2E_API_URL=http://localhost:8762 pnpm --filter e2e test admin/user-management.spec.ts`；`pnpm --filter e2e test:static`。[@frontend-developer]
+- [x] 3.1 `e2e/admin/user-management.spec.ts`（授權用既有 `storageState`）：把斷言 API 請求為 `{ limit: "20", offset: "0" }` 的既有案例（約第 656 行）保持不變，並新增：換到第 2 頁後網址是 `page=2` 且沒有 `offset`、請求 `offset=20`，重新整理後還原；開 `?offset=20` 進入，顯示第 1 頁、網址沒有 `offset`、請求 `offset=0`；開 `?page=9`（結果只有 1 頁）顯示第 1 頁且網址沒有 `page`；`[06-01-S97]`：從儀表板進入 `?page=9`，網址被整理後按瀏覽器的上一頁回到儀表板，不回到 `page=9`。驗證：`E2E_BASE_URL=http://localhost:5762 E2E_API_URL=http://localhost:8762 pnpm --filter e2e test admin/user-management.spec.ts`；`pnpm --filter e2e test:static`。[@frontend-developer]
 
-- [ ] 3.2 `e2e/task-management/task-list-layout.spec.ts`：任務列表現有的 `page=9`（約第 474 行）與 `page=3`（約第 500 行）案例保持綠；新增一條 `page=007` 進入：只斷言網址整理成 `page=7` 且列表請求帶 `offset=120`（每頁 20 筆）；畫面內容由單元測試負責，e2e 不斷言。驗證：`E2E_BASE_URL=http://localhost:5762 E2E_API_URL=http://localhost:8762 pnpm --filter e2e test task-management/task-list-layout.spec.ts task-management/task-list-tabs.spec.ts`；`pnpm --filter e2e test:static`。[@frontend-developer]
+- [x] 3.2 `e2e/task-management/task-list-layout.spec.ts`：任務列表現有的 `page=9`（約第 474 行）與 `page=3`（約第 500 行）案例保持綠；新增一條 `page=007` 進入：只斷言網址整理成 `page=7` 且列表請求帶 `offset=120`（每頁 20 筆）；畫面內容由單元測試負責，e2e 不斷言。驗證：`E2E_BASE_URL=http://localhost:5762 E2E_API_URL=http://localhost:8762 pnpm --filter e2e test task-management/task-list-layout.spec.ts task-management/task-list-tabs.spec.ts`；`pnpm --filter e2e test:static`。[@frontend-developer]
 
 ## 4. 規格進度與驗收證據
 

@@ -477,6 +477,22 @@ test.describe("分頁列", () => {
     await expect(page).toHaveURL(listUrl(`?keyword=${tag}`));
   });
 
+  test("分頁列（1470）：page=007 整理成 page=7，列表請求的 offset 是 120", async ({ page }) => {
+    const { tag } = await manyRows(page, DESKTOP, 125);
+    const offsets: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (request.method() === "GET" && url.pathname === "/api/v1/tasks") {
+        offsets.push(url.searchParams.get("offset") ?? "");
+      }
+    });
+
+    await page.goto(`/task-management/task-list?keyword=${tag}&page=007`);
+
+    await expect(page).toHaveURL(listUrl(`?keyword=${tag}&page=7`));
+    await expect.poll(() => offsets).toContain("120");
+  });
+
   test("分頁列（1470）：在第 3 頁切換語言、新結果只有 2 頁時停在第 2 頁", async ({ page }) => {
     const account = member();
     const tag = journeyTag();

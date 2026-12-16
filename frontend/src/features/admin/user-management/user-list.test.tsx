@@ -594,25 +594,34 @@ describe("the URL's page", () => {
         return HttpResponse.json(userPageBody([MEMBER_ROW], { total: 120, limit: 50, offset }));
       }),
     );
-    const first = renderUserManagement({ url: "/admin/user-management?role=user&status=active" });
+    const first = renderUserManagement();
     await screen.findByRole("cell", { name: "Alex Wang" });
+    await user.type(searchBox(), "lin");
+    await user.selectOptions(screen.getByRole("combobox", { name: "角色篩選" }), "平台成員");
+    await user.selectOptions(screen.getByRole("combobox", { name: "狀態篩選" }), "啟用");
     await user.selectOptions(screen.getByRole("combobox", { name: "每頁顯示" }), "50 筆/頁");
     await user.click(await screen.findByRole("button", { name: "2" }));
-    expect(first.location()).toBe("/admin/user-management?role=user&status=active&limit=50&page=2");
+    const url = first.location();
+    expect(url).toBe("/admin/user-management?q=lin&role=user&status=active&limit=50&page=2");
     first.unmount();
+    listQueries = [];
 
-    const reload = renderUserManagement({
-      url: "/admin/user-management?q=lin&role=user&status=active&limit=50&page=2",
-    });
+    const reload = renderUserManagement({ url });
 
     expect(await screen.findByRole("cell", { name: "Alex Wang" })).toBeInTheDocument();
-    expect(screen.getByRole("searchbox", { name: "搜尋使用者" })).toHaveValue("lin");
+    expect(searchBox()).toHaveValue("lin");
+    expect(screen.getByRole("combobox", { name: "角色篩選" })).toHaveValue("user");
+    expect(screen.getByRole("combobox", { name: "狀態篩選" })).toHaveValue("active");
     expect(screen.getByRole("combobox", { name: "每頁顯示" })).toHaveValue("50");
-    expect(reload.location()).toBe(
-      "/admin/user-management?q=lin&role=user&status=active&limit=50&page=2",
-    );
-    expect(listQueries.at(-1)?.get("limit")).toBe("50");
-    expect(listQueries.at(-1)?.get("offset")).toBe("50");
+    expect(screen.getByRole("button", { name: "2" })).toHaveAttribute("aria-current", "page");
+    expect(reload.location()).toBe(url);
+    expect(Object.fromEntries(listQueries.at(-1) ?? [])).toEqual({
+      q: "lin",
+      role: "user",
+      status: "active",
+      limit: "50",
+      offset: "50",
+    });
   });
 
   it.each(["0", "-1", "1.5", "abc"])(
