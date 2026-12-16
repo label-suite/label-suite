@@ -4,15 +4,17 @@ description: '系統管理員查看全平台的問題回報，回放錄製、手
 category: '規格書'
 tags: [規格書, 系統管理, 已定案]
 createdAt: '2026-12-14'
-updatedAt: '2026-12-14'
+updatedAt: '2026-12-16'
 ---
+
+import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 06-03 回報管理
 
 :badge[已定案]{variant="success"} :badge[系統管理]{variant="neutral"}
 
 > 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)；[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q18 裁定把系統管理員的畫面拆成這一頁，本頁的題目由維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q14）。**沒有舊來源**，所以沒有「附錄：舊編號對照」。
-> 參考畫面：無。`design/prototype/pages/admin/` 還沒有這一頁；以維護者核可的畫面草稿為準，原型由 [#1073](https://github.com/label-suite/label-suite/issues/1073) 補上（[§已確認決議](#已確認決議) Q11）。
+> 參考畫面：`design/prototype/pages/admin/report-management.html`，原型由 [#1073](https://github.com/label-suite/label-suite/issues/1073) 補上（[§已確認決議](#已確認決議) Q11）。
 > 相關規格：[規格 07-05 問題回報](../07-shared/05-issue-report.mdx)、[規格 06-01 使用者管理](./01-user-management.mdx)、[規格 06-02 角色設定](./02-role-settings.mdx)、[規格 07-04 通知事件](../07-shared/04-notification-events.mdx)
 
 ## 目標
@@ -98,6 +100,8 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
   - 結果：錄製不可復原；回報者在「我的回報」看到「錄製已刪除」（[§已確認決議](#已確認決議) Q10）
 
 ## 規格
+
+<PrototypeFrame page="admin/report-management" caption="回報管理" client:idle />
 
 ### 存取與分頁切換
 
@@ -424,6 +428,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1080](https://github.com/label-suite/label-suite/issues/1080) | 2026-12-16 | §規格 開頭、頁首「參考畫面」 | 頁首寫「參考畫面：無」，§規格 沒有嵌入原型 | 嵌入 `PrototypeFrame`（`admin/report-management`），頁首改指向該原型頁。只加嵌入與導覽，規則一條未改 | 無新決議 |
 | 初版 | 2026-12-14 | 全部 | — | — | Q1–Q14 |
 
 ## Q&A

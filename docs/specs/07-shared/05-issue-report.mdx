@@ -4,15 +4,17 @@ description: '登入的使用者在任何一頁回報系統問題，可以附上
 category: '規格書'
 tags: [規格書, 共用介面, 已定案]
 createdAt: '2026-12-14'
-updatedAt: '2026-12-14'
+updatedAt: '2026-12-16'
 ---
+
+import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 07-05 問題回報
 
 :badge[已定案]{variant="success"} :badge[共用介面]{variant="neutral"}
 
 > 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)，維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q25）。**沒有舊來源**，不走搬移流程，所以沒有「附錄：舊編號對照」。
-> 參考畫面：無。`design/prototype/pages/` 還沒有這個畫面，以維護者核可的畫面草稿為準，原型由 [#1073](https://github.com/label-suite/label-suite/issues/1073) 補上（[§已確認決議](#已確認決議) Q21）。
+> 參考畫面：回報視窗沒有獨立頁面，畫面以 `design/prototype/pages/shared/issue-report.js` 與 `issue-report.css` 為準，原型由 [#1073](https://github.com/label-suite/label-suite/issues/1073) 補上（[§已確認決議](#已確認決議) Q21）；§規格 開頭嵌入的是儀表板，按側欄的「回報問題」即可打開。
 > 相關規格：[規格 07-01 側欄導覽](./01-sidebar.mdx)（入口與追蹤碼那一行）、[規格 07-02 工作頁籤](./02-workspace-tabs.mdx)、[規格 06-03 回報管理](../06-admin/03-report-management.mdx)（系統管理員查看、回放、重送與刪除錄製）
 
 ## 目標
@@ -105,6 +107,8 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
   - 結果：回報者看得到每一筆的狀態；狀態改變時系統不另外通知（[§已確認決議](#已確認決議) Q14）
 
 ## 規格
+
+<PrototypeFrame page="dashboard/dashboard" caption="儀表板：按側欄底部的「回報問題」打開回報視窗" client:idle />
 
 ### 開啟回報視窗
 
@@ -551,6 +555,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1080](https://github.com/label-suite/label-suite/issues/1080) | 2026-12-16 | §規格 開頭、頁首「參考畫面」 | 頁首寫「參考畫面：無」，§規格 沒有嵌入原型 | 嵌入 `PrototypeFrame`（儀表板，回報視窗由側欄「回報問題」打開），頁首改指向原型的回報視窗程式。只加嵌入與導覽，規則一條未改 | 無新決議 |
 | 初版 | 2026-12-14 | 全部 | — | — | Q1–Q25 |
 
 ## Q&A
