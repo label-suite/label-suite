@@ -268,7 +268,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | 視窗最下方原型狀態列的 7 個非「正常」值 | `#proto-rate-limit`、`#proto-offline`、`#proto-server-error`、`#proto-tracker-down`、`#proto-stale`、`#proto-no-reports`、`#proto-no-errors` |
 | 版面 | `#state-mobile` |
 
-送出中（「送出中」約 0.7 秒）與重送中（`report-management` 的「重送中」約 0.9 秒）是計時器裡的過渡態，不各自成一個視圖，寫在它們所屬視圖的重現步驟裡。
+送出中（「送出中」約 0.7 秒）與重送中（`report-management` 的「重送中…」約 0.9 秒）是計時器裡的過渡態，不各自成一個視圖，寫在它們所屬視圖的重現步驟裡。
 
 ---
 
