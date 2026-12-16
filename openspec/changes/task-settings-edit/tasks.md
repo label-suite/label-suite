@@ -49,7 +49,7 @@
 
 ## 2. 後端：設定分頁的五個端點
 
-- [ ] 2.1 純規則 `task_settings_rules.py`（D4–D6；sd §元件清單「規則」`task_settings_rules.py` 列、§基本資料的內容與檢查、§標記設定的內容與檢查、§要被重設的值；clarification Q3、Q4）：新增 `backend/app/modules/task/task_settings_rules.py`（`StoredSettings`、`SettingsSelection`、`SettingReset`、`revision_of`、`updated_at_of`、`check_basic_info`、`check_label_config`、`check_config_file_name`、`compose_config`、`plan_resets`、`suggested_sampling`），不出現任何輸出類型或大分類的 key（Hard Rule 5）。先寫測試，拆三支避免單檔過長：
+- [x] 2.1 純規則 `task_settings_rules.py`（D4–D6；sd §元件清單「規則」`task_settings_rules.py` 列、§基本資料的內容與檢查、§標記設定的內容與檢查、§要被重設的值；clarification Q3、Q4）：新增 `backend/app/modules/task/task_settings_rules.py`（`StoredSettings`、`SettingsSelection`、`SettingReset`、`revision_of`、`updated_at_of`、`check_basic_info`、`check_label_config`、`check_config_file_name`、`compose_config`、`plan_resets`、`suggested_sampling`），不出現任何輸出類型或大分類的 key（Hard Rule 5）。先寫測試，拆三支避免單檔過長：
   - `backend/tests/unit/task/test_task_settings_rules.py`：`revision_of` 與 `updated_at_of` 來回一致、微秒與 `Z`、格式不對回 `None`；`check_basic_info` 的 `not_a_column`、`list_title_column`、`input_count_mismatch`、`threadFields.<鍵>` 的 `not_a_column`，路徑都不帶欄位名稱；`check_label_config` 以存著的選擇檢查、少一個輸出類型回 `config.outputs` 的 `selection_mismatch`；`check_config_file_name` 取最後一段路徑（`/` 與 `\`）、`blank`、`invalid_characters`、`too_long`（255 與 256 字）。
   - `test_task_settings_compose.py`：仍選著的輸出類型保留存著的片段、取消的移除、新加的等於 `default_settings` 的結果、`outputs` 依請求順序、`entitySource` 鍵依來源類型是否被選加上或拿掉、輸入類型改變時 `item_names` 重設成空字串或移除、沒改時保留；組完的設定通過 `validate_task_config`。以兩個 JSON 宣告裡的實際 key 參數化，不寫死。
   - `test_task_settings_resets.py`：只有三組選擇改變才有重設項；100 筆、最高比例 0.18 → 18；與 `frontend/src/features/task-management/task-new/startup/startup-rules.ts` 的 `prefillSampling` 同一張輸入表（含 `x.5` 進位）；夾在 1 與總筆數減 1；和目前相同時不列。

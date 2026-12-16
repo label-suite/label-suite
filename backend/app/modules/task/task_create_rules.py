@@ -78,8 +78,10 @@ CreateProblemCode = Literal[
     "too_many_attachments",
     "unsupported_format",
     "too_large",
+    "invalid_characters",
 ]
-"""The rule codes of a create request; ``config`` problems keep their own codes."""
+"""The rule codes of a create request and of the task settings; ``config`` problems keep
+their own codes."""
 
 COLUMN_NAME_MAX_LENGTH = 1_000
 """The most code points of a column name in ``fieldRoles``."""
