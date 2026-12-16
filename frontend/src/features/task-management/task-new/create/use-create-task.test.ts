@@ -1,0 +1,171 @@
+/**
+ * Sending the creation (design D2, D5; ui-design §資料來源 錯誤對照; clarification
+ * Q6, Q11; spec task-creation 「同一次建立帶同一個識別」「建立沒有成功時留在第四步」,
+ * the sending half). MSW answers; the store holds the attempt.
+ */
+import { screen, waitFor } from "@testing-library/react";
+import { delay } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { ApiError } from "@/api/api-error";
+import { getListTasksQueryKey } from "@/api/generated/label-suite";
+import { server } from "@/test/msw-server";
+
+import { optionsHandler } from "../task-new-fixtures.test-helper";
+import { reachStep, renderTaskNewHost, type TaskNewHost } from "../task-new-host.test-helper";
+import { getCreateAttempt } from "./create-attempt-store";
+import { createdResponse, createErrorResponse, createTaskHandler } from "./create-task.test-helper";
+import { classifyCreateError } from "./use-create-task";
+
+const ACCOUNT = "5a1e2c3d-4b5f-4a6e-8c7d-9e0f1a2b3c4d";
+
+async function atStepFour(): Promise<TaskNewHost> {
+  const host = await renderTaskNewHost(ACCOUNT);
+  await reachStep(host, 4);
+  return host;
+}
+
+const create = () => screen.getByRole("button", { name: "建立任務" });
+
+beforeEach(() => {
+  server.use(optionsHandler());
+});
+
+describe("classifyCreateError", () => {
+  const http = (status: number, code: string, fieldErrors: ApiError["fieldErrors"] = null) =>
+    new ApiError({ kind: "http", status, code, message: "m", fieldErrors });
+
+  it("sorts by code, never by message", () => {
+    expect(classifyCreateError(http(403, "TASK_CREATE_ACCOUNT_MISMATCH"), [])).toEqual({
+      kind: "accountMismatch",
+      problem: null,
+    });
+    expect(classifyCreateError(http(403, "PERMISSION_DENIED"), []).kind).toBe("permissionDenied");
+    expect(classifyCreateError(http(409, "TASK_CREATE_CONFLICT"), []).kind).toBe("conflict");
+    expect(classifyCreateError(http(403, "CSRF_FAILED"), []).kind).toBe("failed");
+    expect(classifyCreateError(http(413, "TASK_CREATE_REQUEST_TOO_LARGE"), []).kind).toBe("failed");
+    expect(classifyCreateError(http(422, "VALIDATION_FAILED"), []).kind).toBe("failed");
+    expect(classifyCreateError(http(500, "INTERNAL_ERROR"), []).kind).toBe("failed");
+    expect(classifyCreateError(new ApiError({ kind: "network", message: "m" }), []).kind).toBe(
+      "failed",
+    );
+    expect(classifyCreateError(new Error("x"), []).kind).toBe("failed");
+  });
+
+  it("a 400 on another field is a plain failure; one on payload.config names the output", () => {
+    const sampling = http(400, "TASK_CREATE_INVALID", [
+      { field: "payload.samplingValue", code: "out_of_range", location: "body", message: "m" },
+    ]);
+    expect(classifyCreateError(sampling, ["sequence_tagging", "multi_label"]).kind).toBe("failed");
+
+    const config = http(400, "TASK_CREATE_INVALID", [
+      {
+        field: "payload.config.outputs.1.config.label_options.0.color",
+        code: "branch_color",
+        location: "body",
+        message: "m",
+      },
+    ]);
+    expect(classifyCreateError(config, ["sequence_tagging", "multi_label"])).toEqual({
+      kind: "configInvalid",
+      problem: {
+        path: ["outputs", 1, "config", "label_options", 0, "color"],
+        code: "branch_color",
+        outputType: "multi_label",
+      },
+    });
+  });
+});
+
+describe("sending", () => {
+  it("[03-02-S205] (sending half) one request while it is out, however often it is pressed", async () => {
+    const { handler, seen } = createTaskHandler(async () => {
+      await delay(50);
+      return createdResponse("T-1");
+    });
+    server.use(handler);
+    const host = await atStepFour();
+
+    await host.user.click(create());
+    await host.user.click(screen.getByRole("button", { name: "建立中…" }));
+
+    await waitFor(() => {
+      expect(getCreateAttempt().phase).toBe("succeeded");
+    });
+    expect(seen).toHaveLength(1);
+    expect(getCreateAttempt().createdTaskId).toBe("T-1");
+  });
+
+  it("sends the form with the payload and both headers, and marks the task list stale", async () => {
+    const { handler, seen } = createTaskHandler(() => createdResponse("T-1"));
+    server.use(handler);
+    const host = await atStepFour();
+    host.client.setQueryData(getListTasksQueryKey({ keyword: "x" }), { stale: false });
+
+    await host.user.click(create());
+
+    await waitFor(() => {
+      expect(seen).toHaveLength(1);
+    });
+    expect(seen[0]?.expected).toBe(ACCOUNT);
+    expect(seen[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(JSON.parse(seen[0]?.payload ?? "{}")).toMatchObject({ name: "任務", samplingValue: 12 });
+    await waitFor(() => {
+      expect(host.client.getQueryState(getListTasksQueryKey({ keyword: "x" }))?.isInvalidated).toBe(
+        true,
+      );
+    });
+    expect(host.notices).toContainEqual(
+      expect.objectContaining({ variant: "success", message: "任務建立成功，正在前往任務詳情…" }),
+    );
+  });
+
+  it("失敗後再按用同一個識別", async () => {
+    const { handler, seen } = createTaskHandler((n) =>
+      n === 1 ? createErrorResponse("INTERNAL_ERROR", 500) : createdResponse("T-1"),
+    );
+    server.use(handler);
+    const host = await atStepFour();
+
+    await host.user.click(create());
+    await screen.findByRole("alert");
+    await host.user.click(create());
+
+    await waitFor(() => {
+      expect(seen).toHaveLength(2);
+    });
+    expect(seen[1]?.key).toBe(seen[0]?.key);
+    expect(seen.map((request) => request.expected)).toEqual([ACCOUNT, ACCOUNT]);
+  });
+
+  it("衝突之後再按換新的識別", async () => {
+    const { handler, seen } = createTaskHandler((n) =>
+      n === 1 ? createErrorResponse("TASK_CREATE_CONFLICT", 409) : createdResponse("T-1"),
+    );
+    server.use(handler);
+    const host = await atStepFour();
+
+    await host.user.click(create());
+    await screen.findByRole("alert");
+    await host.user.click(create());
+
+    await waitFor(() => {
+      expect(seen).toHaveLength(2);
+    });
+    expect(seen[1]?.key).not.toBe(seen[0]?.key);
+  });
+
+  it("leaves the expected account out when none is known", async () => {
+    const { handler, seen } = createTaskHandler(() => createdResponse("T-1"));
+    server.use(handler);
+    const host = await renderTaskNewHost(null);
+    await reachStep(host, 4);
+
+    await host.user.click(create());
+
+    await waitFor(() => {
+      expect(seen).toHaveLength(1);
+    });
+    expect(seen[0]?.expected).toBeNull();
+  });
+});

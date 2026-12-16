@@ -10,7 +10,11 @@ import { useEffect } from "react";
 
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
-import { rememberExpectedAccount } from "./create/create-attempt-store";
+import {
+  rememberExpectedAccount,
+  useCreateAttempt,
+  type CreateAttempt,
+} from "./create/create-attempt-store";
 import { draftConditions, draftStepThree, type StepThreeCondition } from "./draft-conditions";
 import type { TaskNewDraft } from "./draft-transitions";
 import type { StepOneConditions } from "./step-one-conditions";
@@ -41,6 +45,8 @@ export interface TaskNewModel {
   stepThree: StepThreeCondition;
   /** Step four's content. */
   guidelines: GuidelinesState;
+  /** The create attempt. */
+  attempt: CreateAttempt;
 }
 
 /**
@@ -53,6 +59,7 @@ export function useTaskNew(accountId: string | null = null): TaskNewModel {
   const draft = useTaskNewDraft();
   const startup = useStartupState();
   const guidelines = useGuidelinesState();
+  const attempt = useCreateAttempt();
   const { options } = read;
 
   useEffect(() => {
@@ -70,5 +77,6 @@ export function useTaskNew(accountId: string | null = null): TaskNewModel {
     startup,
     stepThree: draftStepThree(draft, startup.samplingRaw),
     guidelines,
+    attempt,
   };
 }

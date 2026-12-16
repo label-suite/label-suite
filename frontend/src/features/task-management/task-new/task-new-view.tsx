@@ -3,6 +3,9 @@ import { useEffect, useRef } from "react";
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
+import { dismissCreateError } from "./create/create-attempt-store";
+import { CreateTaskError } from "./create/create-task-error";
+import { useCreateTaskSubmit } from "./create/use-create-task";
 import type { TaskNewStep } from "./draft-transitions";
 import { stepTwoModel } from "./label-config/draft-preview";
 import { LeaveConfirmDialog, type LeaveConfirmDialogProps } from "./leave-confirm-dialog";
@@ -74,6 +77,9 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
   const inputTypeMessage = conditions.fields.inputType;
   const stepTwo = stepTwoModel(draft, options);
   const gate = useWizardGate(model, options, conditions, stepTwo);
+  const { submit } = useCreateTaskSubmit(options, notify ?? IGNORE_NOTICE);
+  const { attempt } = model;
+  const submitting = attempt.phase === "submitting";
 
   return (
     <>
@@ -86,18 +92,28 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
         stepTwo={stepTwo}
         inputTypeMessage={inputTypeMessage === null ? null : text(inputTypeMessage)}
         titleRef={titleRef}
-        locked={false}
+        locked={submitting}
         notify={notify ?? IGNORE_NOTICE}
       />
+      {draft.step === 4 && attempt.lastError !== null ? (
+        <CreateTaskError
+          kind={attempt.lastError}
+          problem={attempt.lastProblem}
+          chosen={stepTwo.chosen}
+        />
+      ) : null}
       <WizardActionBar
         step={draft.step}
         canProceed={gate.canProceed}
+        submitting={submitting}
         onCancel={onCancel}
         onBack={() => {
+          dismissCreateError();
           if (draft.step > 1) setStep(stepBefore(draft.step));
         }}
         onNext={() => {
           if (draft.step < 4) setStep(stepAfter(draft.step));
+          else submit();
         }}
       />
       <LeaveConfirmDialog {...leave} />

@@ -18,6 +18,7 @@ const INITIAL = {
   expectedAccountId: null,
   phase: "idle",
   lastError: null,
+  lastProblem: null,
   createdTaskId: null,
 };
 

@@ -63,6 +63,7 @@ const ATTEMPT: CreateAttempt = {
   expectedAccountId: OWNER,
   phase: "submitting",
   lastError: "failed",
+  lastProblem: null,
   createdTaskId: null,
 };
 

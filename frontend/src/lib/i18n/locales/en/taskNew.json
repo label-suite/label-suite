@@ -378,6 +378,13 @@
   },
   "create": {
     "submit": "Create task",
-    "submitting": "Creating…"
+    "submitting": "Creating…",
+    "succeeded": "Task created — opening task detail…",
+    "failed": "The task wasn't created. Everything you entered is still here. Select Create task to try again.",
+    "conflict": "This creation was already submitted with different content, so no new task was created. The earlier submission may have created a task. Check the task list first.",
+    "permissionDenied": "You don't have permission to create tasks.",
+    "accountMismatch": "You switched accounts in another tab, so the task wasn't created. Reload and try again with the current account.",
+    "configInvalid": "Step 2 settings didn't pass the check: {{n}}. {{name}}: {{reason}}. Select Back to fix them.",
+    "configInvalidRoot": "Step 2 settings didn't pass the check: {{reason}}. Select Back to fix them."
   }
 }

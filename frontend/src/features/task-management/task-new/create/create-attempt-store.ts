@@ -9,6 +9,7 @@
  */
 import { useSyncExternalStore } from "react";
 
+import type { ConfigProblem } from "../label-config/validate-task-config";
 import { createSliceStore } from "../slice-store";
 
 /** The five ways a create attempt can fail on screen (ui-design §資料來源 錯誤對照). */
@@ -28,6 +29,8 @@ export interface CreateAttempt {
   phase: CreateAttemptPhase;
   /** The last failure's kind; null after a success or a new press. */
   lastError: CreateTaskErrorKind | null;
+  /** For `configInvalid`, the first problem of the whole config; null otherwise. */
+  lastProblem: ConfigProblem | null;
   /** The created task's ID, once it succeeded. */
   createdTaskId: string | null;
 }
@@ -45,6 +48,7 @@ const INITIAL: CreateAttempt = {
   expectedAccountId: null,
   phase: "idle",
   lastError: null,
+  lastProblem: null,
   createdTaskId: null,
 };
 
@@ -76,18 +80,39 @@ export function beginCreateAttempt(
   makeKey: () => string = () => crypto.randomUUID(),
 ): CreateAttemptHeaders {
   const key = store.get().key ?? makeKey();
-  store.set((current) => ({ ...current, key, phase: "submitting", lastError: null }));
+  store.set((current) => ({
+    ...current,
+    key,
+    phase: "submitting",
+    lastError: null,
+    lastProblem: null,
+  }));
   return { key, expectedAccountId: store.get().expectedAccountId };
 }
 
-/** The send failed; a conflict drops the key so the next press is a new creation. */
-export function failCreateAttempt(kind: CreateTaskErrorKind): void {
+/**
+ * The send failed, or the config failed before sending (`configInvalid`, with
+ * its first problem); a conflict drops the key so the next press is a new
+ * creation.
+ */
+export function failCreateAttempt(
+  kind: CreateTaskErrorKind,
+  problem: ConfigProblem | null = null,
+): void {
   store.set((current) => ({
     ...current,
     key: kind === "conflict" ? null : current.key,
     phase: "idle",
     lastError: kind,
+    lastProblem: problem,
   }));
+}
+
+/** Takes the last failure's sentence away, as leaving step four does. */
+export function dismissCreateError(): void {
+  store.set((current) =>
+    current.lastError === null ? current : { ...current, lastError: null, lastProblem: null },
+  );
 }
 
 /** The task was created. */
@@ -96,6 +121,7 @@ export function succeedCreateAttempt(taskId: string): void {
     ...current,
     phase: "succeeded",
     lastError: null,
+    lastProblem: null,
     createdTaskId: taskId,
   }));
 }
