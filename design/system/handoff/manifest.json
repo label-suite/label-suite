@@ -564,7 +564,7 @@
         },
         {
           "id": "admin/report-management#proto-resend-fail",
-          "how": "點原型狀態切換列的「下一次重送失敗」，再打開 R-0043 按「重送」：先顯示「重送中…」，接著嘗試次數加一、處理紀錄多一筆「手動重送 · 失敗」，詳情裡出現不自動消失的錯誤「議題追蹤沒有回應，這筆仍在等待送出，系統會繼續自動重送。」（`report-management.html:686`–`:691`）",
+          "how": "點原型狀態切換列的「下一次重送失敗」，再打開 R-0043 按「重送」：先顯示「重送中」，接著嘗試次數加一、處理紀錄多一筆「手動重送 · 失敗」，詳情裡出現不自動消失的錯誤「議題追蹤沒有回應，這筆仍在等待送出，系統會繼續自動重送。」（`report-management.html:686`–`:691`）",
           "spec": "docs/specs/06-admin/03-report-management.mdx#手動重送",
           "evidence": [
             "docs/prototype/navigation.mdx",
@@ -623,7 +623,7 @@
         },
         {
           "id": "admin/report-management#toast-resent",
-          "how": "在原型狀態「正常」下打開 R-0043 按「重送」：鈕先變「重送中…」並停用，約一秒後通知「已送到議題追蹤」，狀態變「已送出」、頂端換成「在議題追蹤開啟 ↗」，處理紀錄多一筆「手動重送 · 成功」（`report-management.html:692`–`:695`）",
+          "how": "在原型狀態「正常」下打開 R-0043 按「重送」：鈕先變「重送中」並停用，約一秒後通知「已送到議題追蹤」，狀態變「已送出」、頂端換成「在議題追蹤開啟 ↗」，處理紀錄多一筆「手動重送 · 成功」（`report-management.html:692`–`:695`）",
           "spec": "docs/specs/06-admin/03-report-management.mdx#手動重送",
           "evidence": [
             "design/prototype/pages/admin/report-management.html"
