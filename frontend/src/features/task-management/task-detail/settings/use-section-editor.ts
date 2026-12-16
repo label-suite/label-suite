@@ -2,7 +2,8 @@
  * One section's side of the edit store (task-settings-edit design D12, D13;
  * spec 03-03 §設定分頁 第 11–17 條): whether this section is in edit and
  * changed, starting an edit, cancelling through the leave question, and
- * finishing after a save. Only one section per key is ever in edit; an
+ * finishing after a save; a cancel puts focus back on 「編輯」. Only one
+ * section per key is ever in edit; an
  * unchanged edit of another section is dropped when this one is shown, so
  * switching away from an untouched edit returns it to its view.
  */
@@ -16,6 +17,7 @@ import {
   useSettingsEdit,
   type SettingsEdit,
 } from "./settings-edit-store";
+import { editButtonId, requestSettingsFocus } from "./settings-focus";
 import type { SettingsSection } from "./use-settings-section";
 
 /** Asks first when there are unsaved changes, then runs `proceed`. */
@@ -62,9 +64,10 @@ export function useSectionEditor(key: string, section: SettingsSection): Section
     (guard: GuardLeave) => {
       guard(() => {
         discardSettingsEdit(key);
+        requestSettingsFocus(editButtonId(section));
       });
     },
-    [key],
+    [key, section],
   );
 
   return {

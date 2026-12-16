@@ -229,6 +229,8 @@
       "deletedUser": "Deleted user #{{code}}",
       "datasetNote": "The dataset's file list, adding files and removing files will be available once dataset import opens.",
       "fieldRolesNote": "The dataset isn't on the platform, so only column names and roles are listed.",
+      "fieldColumn": "Column",
+      "fieldRole": "Role",
       "errors": {
         "nameRequired": "Task name is required",
         "selectionIncomplete": "Pick at least one category, input type and output type.",

@@ -229,6 +229,8 @@
       "deletedUser": "已刪除的使用者 #{{code}}",
       "datasetNote": "資料集的檔案清單、追加與移除要等資料集匯入開放後才能使用。",
       "fieldRolesNote": "資料集內容不在平台上，這裡只列欄位名稱與用途。",
+      "fieldColumn": "欄位",
+      "fieldRole": "角色",
       "errors": {
         "nameRequired": "請輸入任務名稱",
         "selectionIncomplete": "請至少選擇大分類、輸入類型與輸出類型各一項。",

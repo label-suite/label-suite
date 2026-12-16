@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/ui/card";
 
-import { SETTINGS_CARD_ID, sectionNavId } from "./settings-focus";
+import { SETTINGS_CARD_ID, flushSettingsFocus, sectionNavId } from "./settings-focus";
 import type { SettingsSection } from "./use-settings-section";
 
 /** Props of {@link SettingsSectionCard}. */
@@ -22,7 +22,8 @@ export interface SettingsSectionCardProps {
  * One section's card (ui-design §元件樹 SettingsSectionCard; spec 03-03
  * §設定分頁 第 10 條): the tabpanel of its navigation item, the section name
  * as an h2 on the left of the title row and the actions on the right; the
- * same look in view and edit, without a shadow, badge or coloured box.
+ * same look in view and edit, without a shadow, badge or coloured box. A
+ * focus request made before it was drawn is taken after each draw.
  */
 export function SettingsSectionCard({
   section,
@@ -31,6 +32,10 @@ export function SettingsSectionCard({
   foot = null,
 }: SettingsSectionCardProps) {
   const { t } = useTranslation("taskDetail");
+  // A focus asked for before this draw (編輯 after a cancel or a save) is taken here.
+  useEffect(() => {
+    flushSettingsFocus();
+  });
   return (
     <Card
       role="tabpanel"
