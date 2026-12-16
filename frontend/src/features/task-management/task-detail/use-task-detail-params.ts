@@ -8,11 +8,13 @@
  * - `ap_stage`: `official` or `r` plus a positive integer, kept under every
  *   tab; anything else is dropped by replacing. It is read only here.
  *
- * Every other parameter (each tab's filters, sort and page, `section`, and
- * keys it does not know) stays as it is and in place, for the tab that will
- * own it. The one exception: once the roles are known and do not include the
- * project leader, `tab=member-management` is dropped with `mm_page` and
- * `mm_limit`, and the page is told once (S03). `task_id` is read, never written.
+ * Every other parameter (each tab's filters, sort and page, and keys it does
+ * not know) stays as it is and in place, for the tab that will own it. Two
+ * exceptions: `section` belongs to the settings tab and is dropped under any
+ * other tab, also when switching away (task-settings-edit design D13); and once
+ * the roles are known and do not include the project leader,
+ * `tab=member-management` is dropped with `mm_page` and `mm_limit`, and the
+ * page is told once (S03). `task_id` is read, never written.
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLocation, useSearchParams } from "react-router";
@@ -38,6 +40,9 @@ export const MEMBER_MANAGEMENT_TAB = "member-management" satisfies TaskDetailTab
 const TAB = "tab";
 const STAGE = "ap_stage";
 const TASK_ID = "task_id";
+/** The settings tab's own parameter, kept only under that tab. */
+const SECTION = "section";
+const SETTINGS_TAB = "settings" satisfies TaskDetailTab;
 /** Member management's own page parameters, dropped with its tab on a reviewer's redirect. */
 const MEMBER_PAGE_PARAMS = ["mm_page", "mm_limit"] as const;
 
@@ -71,6 +76,7 @@ export function tidyTaskDetailSearch(
     tidy.delete(TAB);
     for (const name of MEMBER_PAGE_PARAMS) tidy.delete(name);
   }
+  if (readTab(tidy.get(TAB)) !== SETTINGS_TAB) tidy.delete(SECTION);
   const stage = tidy.get(STAGE);
   if (stage !== null && !STAGE_VALUE.test(stage)) tidy.delete(STAGE);
   return tidy;
@@ -98,11 +104,15 @@ export interface TaskDetailParams {
   tabHref: (tab: TaskDetailTab) => string;
 }
 
-/** The query `search` with `tab` selected; the overview drops the parameter. */
+/**
+ * The query `search` with `tab` selected; the overview drops the parameter,
+ * and every tab but settings drops `section`.
+ */
 function withTab(search: string, tab: TaskDetailTab): URLSearchParams {
   const next = new URLSearchParams(search);
   if (tab === "overview") next.delete(TAB);
   else next.set(TAB, tab);
+  if (tab !== SETTINGS_TAB) next.delete(SECTION);
   return next;
 }
 

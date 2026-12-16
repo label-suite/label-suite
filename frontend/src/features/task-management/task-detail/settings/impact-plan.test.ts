@@ -1,0 +1,79 @@
+/**
+ * When a basic-info save asks first and what the dialog lists (task-settings-edit
+ * design D11; ui-design §影響確認; clarification Q4, Q65).
+ */
+import { describe, expect, it } from "vitest";
+
+import { i18n } from "@/lib/i18n";
+
+import { impactDialog, impactRows, needsImpactCheck } from "./impact-plan";
+import type { BasicInfoValues } from "./settings-edit-store";
+
+function translator(lng: string) {
+  const t = i18n.getFixedT(lng, "taskDetail");
+  return (key: string, options?: Record<string, unknown>) => t(key, options ?? {});
+}
+
+const BASE: BasicInfoValues = {
+  name: "客服對話意圖標記",
+  categoryKeys: ["classification", "generation"],
+  inputTypeKey: "single_item",
+  outputTypeKeys: ["single_label", "free_text"],
+  fieldRoles: { message: "input", channel: "evidence" },
+  threadEnabled: false,
+};
+
+describe("needsImpactCheck", () => {
+  it("is false for the name, the field roles and the thread alone", () => {
+    expect(needsImpactCheck(BASE, { ...BASE, name: "新名稱" })).toBe(false);
+    expect(
+      needsImpactCheck(BASE, { ...BASE, fieldRoles: { message: "input", channel: "unused" } }),
+    ).toBe(false);
+    expect(needsImpactCheck(BASE, { ...BASE, threadEnabled: true })).toBe(false);
+  });
+
+  it("is true once any of the three choices changes", () => {
+    expect(needsImpactCheck(BASE, { ...BASE, categoryKeys: ["classification"] })).toBe(true);
+    expect(needsImpactCheck(BASE, { ...BASE, inputTypeKey: "item_pair" })).toBe(true);
+    expect(needsImpactCheck(BASE, { ...BASE, outputTypeKeys: ["multi_label", "free_text"] })).toBe(
+      true,
+    );
+  });
+
+  it("does not count the same choices in another order as a change", () => {
+    expect(
+      needsImpactCheck(BASE, {
+        ...BASE,
+        categoryKeys: ["generation", "classification"],
+        outputTypeKeys: ["free_text", "single_label"],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("impactDialog", () => {
+  it("lists the resets when there are any, and asks plainly when there are none", () => {
+    const resets = [{ setting: "samplingValue" as const, current: 30, after: 18 }];
+
+    expect(impactDialog(resets)).toEqual({ kind: "reset", resets });
+    expect(impactDialog([])).toEqual({ kind: "noReset" });
+  });
+});
+
+describe("impactRows", () => {
+  it("words each reset with the setting's name and both values", () => {
+    const t = translator("zh-TW");
+
+    expect(
+      impactRows([{ setting: "samplingValue", current: 1200, after: 18 }], t, "zh-TW"),
+    ).toEqual([{ setting: "每回合抽樣筆數", current: "每回合 1,200 筆", after: "每回合 18 筆" }]);
+  });
+
+  it("follows the interface language", () => {
+    const t = translator("en");
+
+    expect(impactRows([{ setting: "samplingValue", current: 30, after: 18 }], t, "en")).toEqual([
+      { setting: "Per-round sample count", current: "30 items", after: "18 items" },
+    ]);
+  });
+});
