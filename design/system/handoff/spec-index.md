@@ -1,6 +1,6 @@
 # 規格章節索引
 
-交付包版本：commit `b73ed9aa5c36`，prototype tree `1e0b9c0a639e`。
+交付包版本：commit `b23bef1fa834`，prototype tree `af80d10f12af`。
 
 由 `manifest.json` 反轉而成：規格頁 → 指向它的視圖。「規格有、畫面沒有」一眼看得出來——沒有出現在下表的規格頁，就是沒有任何視圖指向它。
 
@@ -108,20 +108,35 @@
 | :--- | :--- |
 | `#任務的五個狀態與轉換` | `task-management/task-detail#param-status` |
 | `#基本資料` | `task-management/task-detail#param-section-basic` |
+| `#審核設定` | `task-management/task-detail#modal-publish-no-arbiter` |
 | `#審核設定` | `task-management/task-detail#param-section-review` |
+| `#審核設定` | `task-management/task-detail#state-review-no-reviewers` |
 | `#工時紀錄` | `task-management/task-detail#tab-work-log` |
+| `#成員管理` | `task-management/task-detail#sim-invite-error` |
+| `#成員管理` | `task-management/task-detail#sim-member-search-error` |
+| `#成員管理` | `task-management/task-detail#sim-member-search-loading` |
+| `#成員管理` | `task-management/task-detail#sim-no-mail` |
 | `#成員管理` | `task-management/task-detail#tab-member-management` |
 | `#抽樣設定` | `task-management/task-detail#param-section-sampling` |
+| `#抽樣設定` | `task-management/task-detail#state-sampling-reset` |
 | `#概覽` | `task-management/task-detail#tab-overview` |
 | `#標記結果` | `task-management/task-detail#tab-annotation-results` |
 | `#標記設定` | `task-management/task-detail#param-section-labeling` |
 | `#標記說明` | `task-management/task-detail#param-section-guideline` |
 | `#標記進度` | `task-management/task-detail#tab-annotation-progress` |
+| `#移除與停用的後果` | `task-management/task-detail#modal-member-action` |
+| `#設定分頁的區塊導覽與編輯` | `task-management/task-detail#modal-save-impact` |
+| `#設定分頁的區塊導覽與編輯` | `task-management/task-detail#sim-settings-save-error` |
+| `#設定分頁的區塊導覽與編輯` | `task-management/task-detail#sim-settings-save-status-changed` |
 | `#設定分頁的區塊導覽與編輯` | `task-management/task-detail#tab-settings` |
 | `#誰進得來誰看得到哪些分頁` | `task-management/task-detail#role-annotator` |
 | `#誰進得來誰看得到哪些分頁` | `task-management/task-detail#role-project-leader` |
 | `#誰進得來誰看得到哪些分頁` | `task-management/task-detail#role-reviewer` |
+| `#資料隔離` | `task-management/task-detail#modal-isolation-off` |
+| `#載入中空的與載入失敗` | `task-management/task-detail#param-view-error` |
+| `#載入中空的與載入失敗` | `task-management/task-detail#param-view-skeleton` |
 | `#載入中空的與載入失敗` | `task-management/task-detail#state-loading` |
+| `#載入中空的與載入失敗` | `task-management/task-detail#state-no-task-id` |
 | `#載入中空的與載入失敗` | `task-management/task-detail#state-panel-load-failed` |
 | `#載入中空的與載入失敗` | `task-management/task-detail#state-task-not-found` |
 
