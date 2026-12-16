@@ -1,6 +1,6 @@
 # 覆蓋核對
 
-交付包版本：commit `dc13ea85731e0961ca64ae201eaae9381e407356`，prototype tree `af377ff6a25ad27cac2e33f81cd9754ff2a3f725`。
+交付包版本：commit `b73ed9aa5c3691fb5163c35047750e91cc06a446`，prototype tree `1e0b9c0a639e3656f197a0d257d88d03714af5e8`。
 產生依據：[`design-handoff` skill](../../../.claude/skills/design-handoff/SKILL.md) 的步驟 4。工作源頭是 [Issue #248](https://github.com/label-suite/label-suite/issues/248)。
 
 **本次是第十九版**（第十八次重跑）。差異見 §九。
@@ -283,7 +283,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | 檔 | 改了什麼 | 單 |
 | :--- | :--- | :--- |
 | `admin/user-management.html` | 讀 `page`（`^[1-9]\d*$`，不合的值忽略）、寫 `page`（大於 1 才寫）；`:960` 註解改 `limit / page` | #1089 |
-| `annotation/annotation-list.html` | 同上；`:1086` 註解改 `limit/page`。第 1098 行之後的行號下移 2 至 3 行 | #1089 |
+| `annotation/annotation-list.html` | 同上；`:1086` 註解改 `limit/page`。第 1098 行之後的行號下移 2 行；`writeListStateParams()` 另加一行 `params.delete('offset')`，網址上殘留的舊 `offset` 不會留著 | #1089 |
 | `annotation/annotation-workspace.config.js` | `LIST_VIEW_STATE_KEYS` 的 `offset` 換成 `page`（行號不變） | #1089 |
 | `dataset/dataset-analysis-list.model.js`、`.js` | 讀 `page` 換算內部的 `state.offset`、寫 `page`（行號不變） | #1089 |
 | `components-showcase.html` | 分頁註記改 `limit/page`（行號不變） | #1089 |
@@ -292,8 +292,8 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 | 欄位 | 第十八版 | 本版 | |
 | :--- | :--- | :--- | :--- |
-| `commit` | `44109874d8c1` | `dc13ea85731e` | 必然變（本分支的最後一個 prototype 提交） |
-| `prototypeTree` | `33a9ca2a6a49` | `af377ff6a25a` | **變了** |
+| `commit` | `44109874d8c1` | `b73ed9aa5c36` | 必然變（本分支的最後一個 prototype 提交，審查後又補了一行 `params.delete('offset')`） |
+| `prototypeTree` | `33a9ca2a6a49` | `1e0b9c0a639e` | **變了** |
 | `specsTree` | `8bd4995b97cb` | `95fe333afde8` | **變了** |
 | `navigationBlob` | `2cc2f7afd697` | `8a7563d5e005` | **變了**（1.4.1） |
 
@@ -301,7 +301,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | :--- | ---: | :--- |
 | 新增、移除條目或視圖 | 0 | |
 | `params` 欄 | 4 | `admin/user-management`、`annotation/annotation-list`、`annotation/annotation-workspace`、`dataset/dataset-analysis-list` 都由 `offset` 改成 `page` |
-| 改寫（只換行號） | 3 | `annotation/annotation-list#param-entry-nav`（`:2371`、`:2513` 改 `:2368`、`:2510`）、`#param-notice-no-actionable-review`（`:2550` 改 `:2547`）、`#state-task-not-found`（`:2336` 改 `:2333`）。使用者管理的視圖引用的 `:531` 在改動之前，不動 |
+| 改寫（只換行號） | 3 | `annotation/annotation-list#param-entry-nav`（`annotation-list.html` 的第 2371、2513 行改第 2369、2511 行）、`#param-notice-no-actionable-review`（第 2550 行改第 2548 行）、`#state-task-not-found`（第 2336 行改第 2334 行）。使用者管理的視圖引用的第 531 行在改動之前，不動 |
 | 受影響（依 `evidence` 規則） | 71／208 | b1 22、b2 23、b3 22、b4 4。多數是因為 `navigation.mdx` 是它們的 `evidence`，b3 另有 `annotation-list.html`、`annotation-workspace.config.js`，b4 有 `dataset-analysis-list.model.js` |
 | 受影響（規格） | 36／208 | b1 20、b2 16：都是 06-03 與 07-05 兩份規格的修訂所致 |
 | 受影響（合計，兩條規則取聯集） | 100／208 | b1 42、b2 32、b3 22、b4 4 |
