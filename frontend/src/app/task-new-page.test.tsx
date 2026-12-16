@@ -22,10 +22,19 @@ import {
   setStep,
   setTaskName,
 } from "@/features/task-management/task-new/task-new-draft-store";
+import { createDraftPersistence } from "@/features/task-management/task-new/draft-persistence";
+import { setDraftPersistence } from "@/features/task-management/task-new/draft-persistence-browser";
+import {
+  channelHub,
+  memoryDatabase,
+  tabDeps,
+} from "@/features/task-management/task-new/draft-persistence.test-helper";
 import { recordsFile } from "@/features/task-management/task-new/task-new-host.test-helper";
 import { server } from "@/test/msw-server";
 
+import { viewOpen } from "./task-list-page.test-helper";
 import {
+  DASHBOARD_PATH,
   LIST_PATH,
   NEW_PATH,
   currentUrl,
@@ -122,25 +131,56 @@ describe("建立成功後前往任務詳情並清掉暫存", () => {
     push.mockRestore();
   });
 
-  it("建立成功後暫存清掉 (page half): New Task opened again is a blank step one", async () => {
+  it("[03-02-S210] 建立成功後暫存清掉: 新增任務 again is a blank step one, with no save left", async () => {
+    server.use(createTaskHandler(() => createdResponse("T-1")).handler, ...viewOpen());
+    const database = memoryDatabase();
+    const saving = createDraftPersistence(tabDeps(database, channelHub(), "this-tab"));
+    setDraftPersistence(saving);
+    const user = userEvent.setup();
+    const router = openAt(NEW_PATH);
+    await reachStepFour();
+    await act(async () => {
+      await saving.flush();
+    });
+    expect(database.entries.size).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "建立任務" }));
+    await waitFor(() => {
+      expect(currentUrl()).not.toBe(NEW_PATH);
+    });
+
+    await act(async () => {
+      await router.navigate(LIST_PATH);
+    });
+    await user.click(await screen.findByRole("link", { name: "新增任務" }));
+
+    expect(await stepOne()).toHaveValue("");
+    expect(getTaskNewDraft().step).toBe(1);
+    expect(screen.queryAllByTestId("dataset-file-row")).toEqual([]);
+    await act(async () => {
+      await saving.flush();
+    });
+    expect(database.entries.size).toBe(0);
+    setDraftPersistence(null);
+  });
+
+  it("Back after a success follows the tab rule and returns to the active tab", async () => {
     server.use(createTaskHandler(() => createdResponse("T-1")).handler);
     const user = userEvent.setup();
     const router = openAt(NEW_PATH);
     await reachStepFour();
     await user.click(screen.getByRole("button", { name: "建立任務" }));
     await waitFor(() => {
-      expect(currentUrl()).not.toBe(NEW_PATH);
+      expect(currentUrl()).toBe(DASHBOARD_PATH);
     });
 
-    // Back itself is held by the tab layer's rule for a POP away from the active tab;
-    // see the #762 report. Opening the address again shows what Back would reach.
     await act(async () => {
-      await router.navigate(NEW_PATH);
+      await router.navigate(-1);
     });
 
-    expect(await stepOne()).toHaveValue("");
-    expect(getTaskNewDraft().step).toBe(1);
-    expect(screen.queryAllByTestId("dataset-file-row")).toEqual([]);
+    await waitFor(() => {
+      expect(currentUrl()).toBe(DASHBOARD_PATH);
+    });
+    expect(tabNames()).not.toContain("新增任務");
   });
 
   it("送出中切走時成功之後回來才前往", async () => {
