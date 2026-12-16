@@ -20,6 +20,7 @@ __all__ = [
     "TASK_STATUSES",
     "AnnotationStage",
     "TaskStatus",
+    "as_task_status",
     "no_list_yet_name",
     "stage_name",
     "stage_of",
@@ -74,6 +75,27 @@ _STAGE_NAMES: Mapping[AnnotationStage, Mapping[str, str]] = {
 }
 
 _NO_LIST_YET_NAMES: Mapping[str, str] = {"zh-TW": "未建立清單", "en": "No List Yet"}
+
+
+def as_task_status(stored: str) -> TaskStatus:
+    """Return a stored ``task.status`` value as a ``TaskStatus``.
+
+    The task list and the task detail both read statuses through this one conversion.
+
+    Args:
+        stored: The value read from ``task.status``.
+
+    Returns:
+        The same value, typed as a ``TaskStatus``.
+
+    Raises:
+        ValueError: ``stored`` is not a task status; ``ck_task_status_allowed`` forbids
+            that, so it means the database and this module disagree.
+    """
+    for status in TASK_STATUSES:
+        if status == stored:
+            return status
+    raise ValueError("task.status holds a value that is not a task status")
 
 
 def stage_of(status: TaskStatus) -> AnnotationStage | None:
