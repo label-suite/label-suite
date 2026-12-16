@@ -3,8 +3,9 @@
  * skeleton on the first read only; after that a change of page or filter
  * keeps the old rows and marks the table busy. A refusal for lack of access
  * is reported to the caller and shows nothing; any other failure is the
- * error state with Retry. An offset past the last page is moved back to the
- * last page (ui-design §URL 狀態).
+ * error state with Retry. A page past the last page is moved back to the
+ * first page (ui-design §URL 狀態), also after the last row of the last page
+ * is deleted; the old rows or the skeleton stay until then.
  */
 import { keepPreviousData } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -12,6 +13,7 @@ import { useEffect } from "react";
 import { isAccessLoss, traceIdOf } from "@/api/api-error";
 import { useListUsers } from "@/api/generated/label-suite";
 import type { ListUsersParams, ManagedUserData } from "@/api/generated/label-suite.schemas";
+import { toApiRange } from "@/lib/use-page-params";
 
 import type { UserListParams } from "./use-user-list-params";
 
@@ -50,17 +52,16 @@ export interface UserListOptions {
   enabled: boolean;
   /** Called when the read is refused for lack of access. */
   onAccessLost: () => void;
-  /** Moves to another page (used to leave an offset past the last page). */
+  /** Moves to another page (used to leave a page past the last page). */
   onPageChange: (page: number) => void;
 }
 
-function apiParams({ q, role, status, limit, offset }: UserListParams): ListUsersParams {
+function apiParams({ q, role, status, ...pageParams }: UserListParams): ListUsersParams {
   return {
     ...(q === "" ? {} : { q }),
     ...(role === null ? {} : { role }),
     ...(status === null ? {} : { status }),
-    limit,
-    offset,
+    ...toApiRange(pageParams),
   };
 }
 
@@ -84,7 +85,7 @@ export function useUserList({
   }, [denied, onAccessLost]);
 
   useEffect(() => {
-    if (pastLastPage) onPageChange(page.totalPages);
+    if (pastLastPage) onPageChange(1);
   }, [pastLastPage, page, onPageChange]);
 
   if (!enabled || denied) {

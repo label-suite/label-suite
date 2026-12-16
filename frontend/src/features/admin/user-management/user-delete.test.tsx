@@ -475,3 +475,32 @@ describe("writing to an account deleted while the list was out of date", () => {
     });
   });
 });
+
+describe("deleting the last row of the last page", () => {
+  it("goes back to the first page after the last row of the last page is deleted (06-01 帳號列表 第 8 條)", async () => {
+    const user = userEvent.setup();
+    let deleted = false;
+    server.use(
+      http.get(USERS_URL, ({ request }) => {
+        const offset = Number(new URL(request.url).searchParams.get("offset"));
+        if (offset === 0) {
+          return HttpResponse.json(userPageBody([INVITEE_ROW], { total: deleted ? 20 : 21 }));
+        }
+        return HttpResponse.json(
+          userPageBody(deleted ? [] : [DISABLED_ROW], { total: deleted ? 20 : 21, offset }),
+        );
+      }),
+      http.delete(USER_URL, () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const view = renderUserManagement({ url: "/admin/user-management?page=2" });
+
+    await confirm(user, await openDelete(user));
+
+    expect(await screen.findByRole("cell", { name: "Rachel Su" })).toBeInTheDocument();
+    expect(view.location()).toBe("/admin/user-management");
+    expect(screen.queryByText("找不到符合條件的使用者")).toBeNull();
+  });
+});

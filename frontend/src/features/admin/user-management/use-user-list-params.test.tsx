@@ -1,6 +1,6 @@
 /**
  * The list parameters in the URL (user-management ui-design §URL 狀態; UXC-11):
- * q, role, status, limit and offset, read with fallbacks and written back by
+ * q, role, status, limit and page, read with fallbacks and written back by
  * replacing the history entry, defaults left out.
  */
 import { act, renderHook } from "@testing-library/react";
@@ -21,16 +21,16 @@ describe("readUserListParams", () => {
       role: null,
       status: null,
       limit: 20,
-      offset: 0,
+      page: 1,
     });
   });
 
   it("reads every known value, the status as the API spells it", () => {
     expect(
       readUserListParams(
-        new URLSearchParams("q=%20lin%20&role=super_admin&status=inactive&limit=50&offset=50"),
+        new URLSearchParams("q=%20lin%20&role=super_admin&status=inactive&limit=50&page=2"),
       ),
-    ).toEqual({ q: "lin", role: "super_admin", status: "inactive", limit: 50, offset: 50 });
+    ).toEqual({ q: "lin", role: "super_admin", status: "inactive", limit: 50, page: 2 });
   });
 
   it("reads the deleted status filter (spec 06-01 §帳號列表, S82)", () => {
@@ -44,8 +44,10 @@ describe("readUserListParams", () => {
     ["status=disabled", { status: null }],
     ["limit=500", { limit: 20 }],
     ["limit=abc", { limit: 20 }],
-    ["offset=-20", { offset: 0 }],
-    ["offset=1.5", { offset: 0 }],
+    ["page=-2", { page: 1 }],
+    ["page=1.5", { page: 1 }],
+    ["page=abc", { page: 1 }],
+    ["offset=40", { page: 1 }],
   ])("treats %s as not set", (query, expected) => {
     expect(readUserListParams(new URLSearchParams(query))).toMatchObject(expected);
   });
@@ -72,19 +74,19 @@ function renderAt(url: string) {
 }
 
 describe("useUserListParams", () => {
-  it("[06-01-S14] moves to a page by offset and keeps the keyword and filters", () => {
+  it("[06-01-S14] moves to a page and keeps the keyword and filters", () => {
     const view = renderAt("/admin/user-management?q=lin&role=user");
 
     act(() => {
       view.result.current.setPage(2);
     });
 
-    expect(view.location()).toBe("/admin/user-management?q=lin&role=user&offset=20");
+    expect(view.location()).toBe("/admin/user-management?q=lin&role=user&page=2");
     expect(view.result.current.page).toBe(2);
   });
 
   it("[06-01-S15] changes the page size, back to the first page, filters kept", () => {
-    const view = renderAt("/admin/user-management?status=inactive&offset=40");
+    const view = renderAt("/admin/user-management?status=inactive&page=3");
 
     act(() => {
       view.result.current.setLimit(50);
@@ -95,12 +97,12 @@ describe("useUserListParams", () => {
 
   it("[06-01-S10] applies the typed text, trimmed, after the pause and from the first page", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const view = renderAt("/admin/user-management?offset=20");
+    const view = renderAt("/admin/user-management?page=2");
 
     act(() => {
       view.result.current.setText(" Mei ");
     });
-    expect(view.location()).toBe("/admin/user-management?offset=20");
+    expect(view.location()).toBe("/admin/user-management?page=2");
     act(() => {
       vi.advanceTimersByTime(SEARCH_DELAY_MS);
     });
@@ -109,9 +111,9 @@ describe("useUserListParams", () => {
     expect(view.result.current.text).toBe(" Mei ");
   });
 
-  it("drops the offset when the keyword or a filter changes", () => {
+  it("drops the page when the keyword or a filter changes", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const view = renderAt("/admin/user-management?offset=20");
+    const view = renderAt("/admin/user-management?page=2");
 
     act(() => {
       view.result.current.setText("Mei");
@@ -130,8 +132,8 @@ describe("useUserListParams", () => {
     expect(view.location()).toBe("/admin/user-management?q=Mei&status=inactive");
   });
 
-  it("[06-01-S11] clears the keyword, the filters and the offset, and keeps the page size", () => {
-    const view = renderAt("/admin/user-management?q=x&role=user&status=active&limit=50&offset=50");
+  it("[06-01-S11] clears the keyword, the filters and the page, and keeps the page size", () => {
+    const view = renderAt("/admin/user-management?q=x&role=user&status=active&limit=50&page=2");
     expect(view.result.current.hasFilters).toBe(true);
 
     act(() => {
@@ -140,6 +142,31 @@ describe("useUserListParams", () => {
 
     expect(view.location()).toBe("/admin/user-management?limit=50");
     expect(view.result.current.hasFilters).toBe(false);
+  });
+
+  it("keeps parameters it does not know when the page changes (06-01-S98)", () => {
+    const view = renderAt("/admin/user-management?from=mail&q=lin");
+
+    act(() => {
+      view.result.current.setPage(2);
+    });
+
+    expect(view.location()).toBe("/admin/user-management?from=mail&q=lin&page=2");
+  });
+
+  it("tidies the URL on entry: no offset, no invalid page, unknown parameters kept", () => {
+    const view = renderAt("/admin/user-management?from=mail&offset=20&page=abc&q=%20lin%20");
+
+    expect(view.location()).toBe("/admin/user-management?from=mail&q=lin");
+    expect(view.navigation()).toBe("REPLACE");
+    expect(view.result.current.params.page).toBe(1);
+  });
+
+  it("tidies a leading-zero page to its number", () => {
+    const view = renderAt("/admin/user-management?page=007");
+
+    expect(view.location()).toBe("/admin/user-management?page=7");
+    expect(view.result.current.page).toBe(7);
   });
 
   it("replaces the history entry instead of adding one", () => {
@@ -173,7 +200,7 @@ describe("useUserListParams while typed text waits for the pause (issue #952)", 
   }
 
   it("[06-01-S13] takes the cleared box as no keyword when the status changes", () => {
-    const view = typedAt("/admin/user-management?q=old&offset=20", "");
+    const view = typedAt("/admin/user-management?q=old&page=2", "");
 
     act(() => {
       view.result.current.setStatus("deleted");
@@ -199,7 +226,7 @@ describe("useUserListParams while typed text waits for the pause (issue #952)", 
   });
 
   it("[06-01-S15] takes the waiting text as the keyword when the page size changes", () => {
-    const view = typedAt("/admin/user-management?q=old&offset=20", "");
+    const view = typedAt("/admin/user-management?q=old&page=2", "");
 
     act(() => {
       view.result.current.setLimit(50);
@@ -215,13 +242,13 @@ describe("useUserListParams while typed text waits for the pause (issue #952)", 
       view.result.current.setPage(2);
     });
 
-    expect(view.location()).toBe("/admin/user-management?q=new&offset=20");
+    expect(view.location()).toBe("/admin/user-management?q=new&page=2");
     passThePause();
-    expect(view.location()).toBe("/admin/user-management?q=new&offset=20");
+    expect(view.location()).toBe("/admin/user-management?q=new&page=2");
   });
 
   it("[06-01-S14] keeps the waiting text when a new account sends the list back to page 1", () => {
-    const view = typedAt("/admin/user-management?q=old&offset=20", "new");
+    const view = typedAt("/admin/user-management?q=old&page=2", "new");
 
     act(() => {
       view.result.current.setPage(1);
@@ -231,7 +258,7 @@ describe("useUserListParams while typed text waits for the pause (issue #952)", 
   });
 
   it("[06-01-S11] drops the waiting text with the filters, so the pause writes nothing back", () => {
-    const view = typedAt("/admin/user-management?role=user&limit=50&offset=50", "new");
+    const view = typedAt("/admin/user-management?role=user&limit=50&page=2", "new");
 
     act(() => {
       view.result.current.clearFilters();

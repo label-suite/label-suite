@@ -1,7 +1,7 @@
 /**
  * The task list's six conditions live in the URL (task-list design decision 8;
  * ui-design §網址上的查詢條件, §網址與 API 參數的換算): `keyword`,
- * `output_type`, `run_stage`, `status`, `limit` and `page`. This hook is the
+ * `output_type`, `run_stage`, `status`, `limit` and `page` (the last two through `@/lib/use-page-params`). This hook is the
  * one place that reads and writes them:
  *
  * - Invalid values are dropped and the URL is tidied by replacing the history
@@ -23,18 +23,13 @@ import {
   ListTasksStatus,
   type ListTasksParams,
 } from "@/api/generated/label-suite.schemas";
+import { readPageParams, toApiRange, writePageParams, type PageSize } from "@/lib/use-page-params";
 
 /** How long typed text waits after the last keystroke before it is written. */
 export const SEARCH_DELAY_MS = 300;
 
 /** The longest keyword the list accepts (api-contract §listTasks). */
 export const KEYWORD_MAX_LENGTH = 200;
-
-/** The page sizes the select offers; the first is the default. */
-export const PAGE_SIZES = [20, 50, 100] as const;
-
-/** One of {@link PAGE_SIZES}. */
-export type PageSize = (typeof PAGE_SIZES)[number];
 
 /** The two annotation stages a filter can name ("No List Yet" is not one, S46). */
 export const RUN_STAGES = Object.values(ListTasksAnnotationStage);
@@ -54,8 +49,6 @@ const KEYS = {
   outputType: "output_type",
   runStage: "run_stage",
   status: "status",
-  limit: "limit",
-  page: "page",
 } as const;
 
 /** The parsed conditions. */
@@ -80,16 +73,6 @@ function readStage(value: string | null): RunStage | null {
 
 function readStatus(value: string | null): TaskStatus | null {
   return TASK_STATUSES.find((status) => status === value) ?? null;
-}
-
-function readLimit(value: string | null): PageSize {
-  return PAGE_SIZES.find((size) => String(size) === value) ?? PAGE_SIZES[0];
-}
-
-function readPage(value: string | null): number {
-  if (value === null || !/^\d+$/.test(value)) return 1;
-  const page = Number(value);
-  return Number.isSafeInteger(page) && page > 0 ? page : 1;
 }
 
 function readKeyword(value: string | null): string {
@@ -117,8 +100,7 @@ export function readTaskListParams(
     outputType: knownType ? outputType : null,
     runStage: readStage(search.get(KEYS.runStage)),
     status: readStatus(search.get(KEYS.status)),
-    limit: readLimit(search.get(KEYS.limit)),
-    page: readPage(search.get(KEYS.page)),
+    ...readPageParams(search),
   };
 }
 
@@ -133,14 +115,12 @@ function writeTaskListParams(base: URLSearchParams, params: TaskListParams): URL
     [KEYS.outputType, params.outputType],
     [KEYS.runStage, params.runStage],
     [KEYS.status, params.status],
-    [KEYS.limit, params.limit === PAGE_SIZES[0] ? null : String(params.limit)],
-    [KEYS.page, params.page === 1 ? null : String(params.page)],
   ];
   for (const [key, value] of entries) {
     if (value === null) search.delete(key);
     else if (search.get(key) !== value || search.getAll(key).length > 1) search.set(key, value);
   }
-  return search;
+  return writePageParams(search, params);
 }
 
 /**
@@ -167,8 +147,7 @@ export function toListTasksParams(params: TaskListParams): ListTasksParams {
     ...(params.outputType === null ? {} : { outputType: params.outputType }),
     ...(params.runStage === null ? {} : { annotationStage: params.runStage }),
     ...(params.status === null ? {} : { status: params.status }),
-    limit: params.limit,
-    offset: (params.page - 1) * params.limit,
+    ...toApiRange(params),
   };
 }
 
