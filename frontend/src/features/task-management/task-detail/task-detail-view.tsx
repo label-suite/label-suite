@@ -2,6 +2,7 @@ import type * as React from "react";
 import { useTranslation } from "react-i18next";
 
 import { OverviewSkeleton } from "./overview/overview-skeleton";
+import { OverviewTab } from "./overview/overview-tab";
 import { TabNotAvailable } from "./tab-not-available";
 import { TabPanelFrame } from "./tab-panel-frame";
 import { TaskDetailHeader } from "./task-detail-header";
@@ -23,8 +24,6 @@ export interface TaskDetailViewProps {
   tabHref: (tab: TaskDetailTab) => string;
   /** The page's not-found or denied screen; drawn in place of the tabs and content. */
   blocked: React.ReactNode;
-  /** The overview's content, drawn when the overview is selected. */
-  overview: React.ReactNode;
 }
 
 /**
@@ -40,7 +39,6 @@ export function TaskDetailView({
   onSelectTab,
   tabHref,
   blocked,
-  overview,
 }: TaskDetailViewProps) {
   const { t } = useTranslation("taskDetail");
 
@@ -82,7 +80,7 @@ export function TaskDetailView({
         hrefFor={tabHref}
       />
       <TabPanelFrame tab={shown} state="content" onRetry={detail.retryAll}>
-        {shown === "overview" ? overview : <TabNotAvailable />}
+        {shown === "overview" ? <OverviewTab task={task} /> : <TabNotAvailable />}
       </TabPanelFrame>
     </>
   );

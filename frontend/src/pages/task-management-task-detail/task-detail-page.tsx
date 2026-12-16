@@ -114,7 +114,6 @@ export function TaskDetailPage() {
         onSelectTab={params.selectTab}
         tabHref={params.tabHref}
         blocked={blocked}
-        overview={null}
       />
     </div>
   );

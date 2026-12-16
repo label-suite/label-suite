@@ -34,7 +34,6 @@ function renderView(
       onSelectTab={onSelectTab}
       tabHref={(value) => `/task-management/task-detail?task_id=${TASK_ID}&tab=${value}`}
       blocked={blocked}
-      overview={null}
     />,
   );
   return onSelectTab;
@@ -57,6 +56,13 @@ describe("TaskDetailView", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(TASK_NAME);
     expect(screen.getAllByRole("tab")).toHaveLength(6);
     expect(screen.getByRole("tabpanel", { name: "概覽" })).toBeInTheDocument();
+  });
+
+  it("draws the overview in the overview's panel", () => {
+    renderView(ready());
+
+    const panel = screen.getByRole("tabpanel", { name: "概覽" });
+    expect(within(panel).getByRole("region", { name: "任務狀態與執行控制" })).toBeInTheDocument();
   });
 
   it("管理成員那一格被關掉時分頁仍在", () => {
