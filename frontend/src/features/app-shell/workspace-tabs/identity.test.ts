@@ -82,8 +82,8 @@ describe("displayFor", () => {
 
 describe("taskIdFor", () => {
   it("reads the declared route parameter", () => {
-    expect(taskIdFor(WORKSPACE, { taskId: "T-1024" })).toBe("T-1024");
-    expect(taskIdFor(WORKSPACE, {})).toBeNull();
-    expect(taskIdFor(PLAIN, { taskId: "T-1024" })).toBeNull();
+    expect(taskIdFor(WORKSPACE, { taskId: "T-1024" }, "/tasks/T-1024/workspace")).toBe("T-1024");
+    expect(taskIdFor(WORKSPACE, {}, "/tasks/x/workspace?taskId=T-1")).toBeNull();
+    expect(taskIdFor(PLAIN, { taskId: "T-1024" }, "/p/a")).toBeNull();
   });
 });

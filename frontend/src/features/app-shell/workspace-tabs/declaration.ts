@@ -24,13 +24,28 @@ export interface ChipValue {
   tone: ChipTone;
 }
 
+/**
+ * A chip picked by a "prefix plus positive integer" parameter value, such as
+ * `r3` (task-detail-overview design D2): the number fills the chip's `name`.
+ */
+export interface NumberedChip {
+  /** The fixed prefix before the number, such as `r`. */
+  prefix: string;
+  /** The chip shown when the value is the prefix plus a positive integer. */
+  chip: ChipValue;
+  /** The interpolation name the number fills, such as `round`. */
+  name: string;
+}
+
 /** How a page with a chip picks it from the URL. */
 export interface ChipRule {
   /** The query parameter whose value picks the chip. */
   param: string;
   /** Parameter value -> chip. */
   values: Readonly<Record<string, ChipValue>>;
-  /** The chip when the parameter is absent or has a value not listed. */
+  /** The chip for a "prefix plus positive integer" value, tried after `values`. */
+  numbered?: NumberedChip;
+  /** The chip when the parameter is absent or has a value neither listed nor numbered. */
   fallback: ChipValue;
   /** Interpolation name -> the query parameter that fills it (the dry run's round). */
   interpolate?: Readonly<Record<string, string>>;
@@ -51,14 +66,17 @@ export interface ChipTitle {
  */
 export type IdentityRule = "viewState" | "single" | { params: readonly string[] };
 
+/** Where the task id is: a route parameter (a string) or a query parameter. */
+export type TaskIdParam = string | { query: string };
+
 /** A route's `handle.workspaceTab`. */
 export interface WorkspaceTabDeclaration {
   /** The page kind, an id the tab layer never enumerates. */
   kind: string;
   /** A page-name translation key (no chip), or a chip rule. */
   title: string | ChipTitle;
-  /** The route parameter holding the task id, the last step of the name fallback. */
-  taskIdParam?: string;
+  /** The route or query parameter holding the task id, the last step of the name fallback. */
+  taskIdParam?: TaskIdParam;
   /** The sidebar item whose icon the tab shows. */
   iconNavKey: NavKey;
   /** How locations of this kind are deduplicated. */
@@ -87,19 +105,49 @@ function readTextRecord(value: unknown): Record<string, string> | null {
   return result;
 }
 
-function readChipRule(value: unknown): ChipRule | null {
-  if (!isRecord(value) || !isText(value.param) || !isRecord(value.values)) return null;
-  const fallback = readChipValue(value.fallback);
+function readNumbered(value: unknown): NumberedChip | null {
+  if (!isRecord(value) || !isText(value.prefix) || !isText(value.name)) return null;
+  const chip = readChipValue(value.chip);
+  return chip === null ? null : { prefix: value.prefix, chip, name: value.name };
+}
+
+function readChipValues(value: unknown): Record<string, ChipValue> | null {
+  if (!isRecord(value)) return null;
   const values: Record<string, ChipValue> = {};
-  for (const [name, chip] of Object.entries(value.values)) {
+  for (const [name, chip] of Object.entries(value)) {
     const read = readChipValue(chip);
     if (read === null) return null;
     values[name] = read;
   }
-  if (fallback === null) return null;
-  if (value.interpolate === undefined) return { param: value.param, values, fallback };
-  const interpolate = readTextRecord(value.interpolate);
-  return interpolate === null ? null : { param: value.param, values, fallback, interpolate };
+  return values;
+}
+
+/** An optional field: absent is fine, present must read. */
+function readOptional<T>(value: unknown, read: (raw: unknown) => T | null): T | null | undefined {
+  return value === undefined ? undefined : read(value);
+}
+
+function readChipRule(value: unknown): ChipRule | null {
+  if (!isRecord(value) || !isText(value.param)) return null;
+  const values = readChipValues(value.values);
+  const fallback = readChipValue(value.fallback);
+  const numbered = readOptional(value.numbered, readNumbered);
+  const interpolate = readOptional(value.interpolate, readTextRecord);
+  if (values === null || fallback === null || numbered === null || interpolate === null) {
+    return null;
+  }
+  return {
+    param: value.param,
+    values,
+    ...(numbered === undefined ? {} : { numbered }),
+    fallback,
+    ...(interpolate === undefined ? {} : { interpolate }),
+  };
+}
+
+function readTaskIdParam(value: unknown): TaskIdParam | null {
+  if (isText(value)) return value;
+  return isRecord(value) && isText(value.query) ? { query: value.query } : null;
 }
 
 function readTitle(value: unknown): string | ChipTitle | null {
@@ -124,14 +172,14 @@ function readOne(handle: unknown): WorkspaceTabDeclaration | null {
   const title = readTitle(declared.title);
   const identity = readIdentity(declared.identity);
   const iconNavKey = NAV_KEYS.find((key) => key === declared.iconNavKey);
-  const taskIdParam = declared.taskIdParam;
+  const taskIdParam = readOptional(declared.taskIdParam, readTaskIdParam);
   if (
     !isText(declared.kind) ||
     title === null ||
     identity === null ||
     iconNavKey === undefined ||
     typeof declared.reportsUnsaved !== "boolean" ||
-    (taskIdParam !== undefined && !isText(taskIdParam))
+    taskIdParam === null
   ) {
     return null;
   }

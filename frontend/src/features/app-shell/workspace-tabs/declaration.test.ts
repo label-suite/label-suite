@@ -130,6 +130,54 @@ describe("readWorkspaceTabDeclaration", () => {
     expect(readWorkspaceTabDeclaration([{ workspaceTab: broken }])).toBeNull();
   });
 
+  /** A task detail whose task id is in the query and whose chip is numbered. */
+  const QUERY_DETAIL: WorkspaceTabDeclaration = {
+    ...TASK_DETAIL,
+    title: {
+      chip: {
+        param: "ap_stage",
+        values: { official: { key: "workspaceTabs.chip.official", tone: "primary" } },
+        numbered: {
+          prefix: "r",
+          chip: { key: "workspaceTabs.chip.dryRun", tone: "warning" },
+          name: "round",
+        },
+        fallback: { key: "workspaceTabs.chip.detail", tone: "neutral" },
+      },
+      kindNameKey: "workspaceTabs.kindName.taskDetail",
+    },
+    taskIdParam: { query: "task_id" },
+  };
+
+  it("reads a query taskIdParam and a numbered chip rule", () => {
+    expect(readWorkspaceTabDeclaration([{ workspaceTab: QUERY_DETAIL }])).toEqual(QUERY_DETAIL);
+  });
+
+  it.each([
+    ["no prefix", { chip: { key: "workspaceTabs.chip.dryRun", tone: "warning" }, name: "round" }],
+    ["an empty prefix", { prefix: "", chip: { key: "k", tone: "warning" }, name: "round" }],
+    ["no chip", { prefix: "r", name: "round" }],
+    ["a chip without a tone", { prefix: "r", chip: { key: "k" }, name: "round" }],
+    ["no name", { prefix: "r", chip: { key: "k", tone: "warning" } }],
+    ["a name that is not text", { prefix: "r", chip: { key: "k", tone: "warning" }, name: 1 }],
+  ])("rejects the whole declaration when numbered has %s", (_label, numbered) => {
+    const broken = {
+      ...WORKSPACE,
+      title: { chip: { ...MODE_CHIP, numbered }, kindNameKey: "workspaceTabs.kindName.taskDetail" },
+    };
+    expect(readWorkspaceTabDeclaration([{ workspaceTab: broken }])).toBeNull();
+  });
+
+  it.each([
+    ["an empty query name", { query: "" }],
+    ["a query that is not text", { query: 3 }],
+    ["an object without query", { path: "taskId" }],
+  ])("rejects a taskIdParam with %s", (_label, taskIdParam) => {
+    expect(
+      readWorkspaceTabDeclaration([{ workspaceTab: { ...WORKSPACE, taskIdParam } }]),
+    ).toBeNull();
+  });
+
   it("is null when no handle declares a workspaceTab", () => {
     expect(readWorkspaceTabDeclaration([null, { navKey: "dashboard" }, "x", {}])).toBeNull();
   });

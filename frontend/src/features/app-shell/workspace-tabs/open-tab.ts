@@ -77,7 +77,7 @@ export function newTabFrom(arrival: Arrival, context: ModelContext): WorkspaceTa
     url: arrival.url,
     display: displayFor(arrival.declaration, arrival.url),
     taskName: { zh: null, en: null },
-    taskId: taskIdFor(arrival.declaration, arrival.params),
+    taskId: taskIdFor(arrival.declaration, arrival.params, arrival.url),
     lastActiveAt: context.now,
     unsaved: false,
     scrollY: 0,
