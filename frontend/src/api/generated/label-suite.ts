@@ -75,12 +75,17 @@ import type {
   RoleMatrixUpdateDataResponse,
   RoleMatrixUpdateRequest,
   SessionDataResponse,
+  TaskBasicInfoDraft,
+  TaskBasicInfoImpactDataResponse,
+  TaskBasicInfoUpdate,
   TaskCreatedDataResponse,
   TaskCreationOptionsDataResponse,
   TaskDetailDataResponse,
+  TaskLabelConfigUpdate,
   TaskListAccessDataResponse,
   TaskListItemPageResponse,
   TaskOutputTypeCatalogDataResponse,
+  TaskSettingsDetailDataResponse,
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
@@ -3516,6 +3521,496 @@ export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError =
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetTaskQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Save a draft task's basic info: its name, choices, column roles and thread columns.
+ *
+ * Only callers who may edit the task's settings may save, and only while the task is a
+ * draft. The whole section is saved at once. A new choice of categories, input type or
+ * output types reshapes the label settings and may reset other settings, which needs
+ * the caller's confirmation. The revision last read must be sent back. Nothing is saved
+ * when any check fails.
+ * @summary Update Task Basic Info
+ */
+export const updateTaskBasicInfo = (
+    taskId: string,
+    taskBasicInfoUpdate: BodyType<TaskBasicInfoUpdate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskSettingsDetailDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-basic-info`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: taskBasicInfoUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateTaskBasicInfoMutationKey = () => ['updateTaskBasicInfo'] as const;
+
+export const getUpdateTaskBasicInfoMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskBasicInfo>>, TError,UpdateTaskBasicInfoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTaskBasicInfo>>, TError,UpdateTaskBasicInfoMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTaskBasicInfoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTaskBasicInfo>>, UpdateTaskBasicInfoMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  updateTaskBasicInfo(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTaskBasicInfoMutationResult = NonNullable<Awaited<ReturnType<typeof updateTaskBasicInfo>>>
+    export type UpdateTaskBasicInfoMutationBody = BodyType<TaskBasicInfoUpdate>
+    export type UpdateTaskBasicInfoMutationError = ErrorType<ErrorResponse>
+    export type UpdateTaskBasicInfoMutationVariables = {taskId: string;data: BodyType<TaskBasicInfoUpdate>}
+
+    /**
+ * Save a draft task's basic info: its name, choices, column roles and thread columns.
+ *
+ * Only callers who may edit the task's settings may save, and only while the task is a
+ * draft. The whole section is saved at once. A new choice of categories, input type or
+ * output types reshapes the label settings and may reset other settings, which needs
+ * the caller's confirmation. The revision last read must be sent back. Nothing is saved
+ * when any check fails.
+ * @summary Update Task Basic Info
+ */
+export const useUpdateTaskBasicInfo = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskBasicInfo>>, TError,UpdateTaskBasicInfoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTaskBasicInfo>>,
+        TError,
+        UpdateTaskBasicInfoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTaskBasicInfoMutationOptions(options), queryClient);
+    }
+
+/**
+ * Report what saving a draft task's basic info would reset, without saving it.
+ *
+ * The same callers, task status, revision and checks as saving the basic info apply.
+ * Each setting that would change is listed with its current value and the value after
+ * the save; nothing is listed when only the name, column roles or thread columns change.
+ * @summary Create Task Basic Info Impact
+ */
+export const createTaskBasicInfoImpact = (
+    taskId: string,
+    taskBasicInfoDraft: BodyType<TaskBasicInfoDraft>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskBasicInfoImpactDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-basic-info-impacts`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: taskBasicInfoDraft, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskBasicInfoImpactMutationKey = () => ['createTaskBasicInfoImpact'] as const;
+
+export const getCreateTaskBasicInfoImpactMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskBasicInfoImpact>>, TError,CreateTaskBasicInfoImpactMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskBasicInfoImpact>>, TError,CreateTaskBasicInfoImpactMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskBasicInfoImpactMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskBasicInfoImpact>>, CreateTaskBasicInfoImpactMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  createTaskBasicInfoImpact(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskBasicInfoImpactMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskBasicInfoImpact>>>
+    export type CreateTaskBasicInfoImpactMutationBody = BodyType<TaskBasicInfoDraft>
+    export type CreateTaskBasicInfoImpactMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskBasicInfoImpactMutationVariables = {taskId: string;data: BodyType<TaskBasicInfoDraft>}
+
+    /**
+ * Report what saving a draft task's basic info would reset, without saving it.
+ *
+ * The same callers, task status, revision and checks as saving the basic info apply.
+ * Each setting that would change is listed with its current value and the value after
+ * the save; nothing is listed when only the name, column roles or thread columns change.
+ * @summary Create Task Basic Info Impact
+ */
+export const useCreateTaskBasicInfoImpact = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskBasicInfoImpact>>, TError,CreateTaskBasicInfoImpactMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskBasicInfoImpact>>,
+        TError,
+        CreateTaskBasicInfoImpactMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskBasicInfoImpactMutationOptions(options), queryClient);
+    }
+
+/**
+ * Save a draft task's label settings: the whole configuration and its file name.
+ *
+ * Only callers who may edit the task's settings may save, and only while the task is a
+ * draft. The configuration must match the task's chosen input and output types; the
+ * choices and other settings stay as they are. The revision last read must be sent back:
+ * a save after another one is refused. Nothing is saved when any check fails.
+ * @summary Update Task Label Config
+ */
+export const updateTaskLabelConfig = (
+    taskId: string,
+    taskLabelConfigUpdate: BodyType<TaskLabelConfigUpdate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskSettingsDetailDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-label-config`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: taskLabelConfigUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateTaskLabelConfigMutationKey = () => ['updateTaskLabelConfig'] as const;
+
+export const getUpdateTaskLabelConfigMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskLabelConfig>>, TError,UpdateTaskLabelConfigMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTaskLabelConfig>>, TError,UpdateTaskLabelConfigMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTaskLabelConfigMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTaskLabelConfig>>, UpdateTaskLabelConfigMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  updateTaskLabelConfig(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTaskLabelConfigMutationResult = NonNullable<Awaited<ReturnType<typeof updateTaskLabelConfig>>>
+    export type UpdateTaskLabelConfigMutationBody = BodyType<TaskLabelConfigUpdate>
+    export type UpdateTaskLabelConfigMutationError = ErrorType<ErrorResponse>
+    export type UpdateTaskLabelConfigMutationVariables = {taskId: string;data: BodyType<TaskLabelConfigUpdate>}
+
+    /**
+ * Save a draft task's label settings: the whole configuration and its file name.
+ *
+ * Only callers who may edit the task's settings may save, and only while the task is a
+ * draft. The configuration must match the task's chosen input and output types; the
+ * choices and other settings stay as they are. The revision last read must be sent back:
+ * a save after another one is refused. Nothing is saved when any check fails.
+ * @summary Update Task Label Config
+ */
+export const useUpdateTaskLabelConfig = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskLabelConfig>>, TError,UpdateTaskLabelConfigMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTaskLabelConfig>>,
+        TError,
+        UpdateTaskLabelConfigMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTaskLabelConfigMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return a task's basic info and label settings as stored, with their revision.
+ *
+ * Only callers who may view the task's details get them; project leaders and reviewers
+ * get the same fields. A save sends the revision back. A task that does not exist, is
+ * archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Settings Detail
+ */
+export const getTaskSettingsDetail = (
+    taskId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskSettingsDetailDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-settings-detail`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskSettingsDetailQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-settings-detail`
+    ] as const;
+    }
+
+
+export const getGetTaskSettingsDetailQueryOptions = <TData = Awaited<ReturnType<typeof getTaskSettingsDetail>>, TError = ErrorType<ErrorResponse>>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskSettingsDetailQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskSettingsDetail>>> = ({ signal }) => getTaskSettingsDetail(taskId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsDetail>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskSettingsDetailQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskSettingsDetail>>>
+export type GetTaskSettingsDetailQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return a task's basic info and label settings as stored, with their revision.
+ *
+ * Only callers who may view the task's details get them; project leaders and reviewers
+ * get the same fields. A save sends the revision back. A task that does not exist, is
+ * archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Settings Detail
+ */
+export function useGetTaskSettingsDetail<TData = Awaited<ReturnType<typeof getTaskSettingsDetail>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsDetail>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskSettingsDetail>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskSettingsDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's basic info and label settings as stored, with their revision.
+ *
+ * Only callers who may view the task's details get them; project leaders and reviewers
+ * get the same fields. A save sends the revision back. A task that does not exist, is
+ * archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Settings Detail
+ */
+export function useGetTaskSettingsDetail<TData = Awaited<ReturnType<typeof getTaskSettingsDetail>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsDetail>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskSettingsDetail>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskSettingsDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's basic info and label settings as stored, with their revision.
+ *
+ * Only callers who may view the task's details get them; project leaders and reviewers
+ * get the same fields. A save sends the revision back. A task that does not exist, is
+ * archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Settings Detail
+ */
+export function useGetTaskSettingsDetail<TData = Awaited<ReturnType<typeof getTaskSettingsDetail>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's basic info and label settings as stored, with their revision.
+ *
+ * Only callers who may view the task's details get them; project leaders and reviewers
+ * get the same fields. A save sends the revision back. A task that does not exist, is
+ * archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Settings Detail
+ */
+export function useGetTaskSettingsDetail<TData = Awaited<ReturnType<typeof getTaskSettingsDetail>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskSettingsDetailQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return what a task's settings offer, named in the request's language.
+ *
+ * The same options the New Task page offers, for callers who may view the task's
+ * details, whether or not they may create tasks.
+ * @summary Get Task Settings Options
+ */
+export const getTaskSettingsOptions = (
+    taskId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskCreationOptionsDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-settings-options`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskSettingsOptionsQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-settings-options`
+    ] as const;
+    }
+
+
+export const getGetTaskSettingsOptionsQueryOptions = <TData = Awaited<ReturnType<typeof getTaskSettingsOptions>>, TError = ErrorType<ErrorResponse>>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskSettingsOptionsQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskSettingsOptions>>> = ({ signal }) => getTaskSettingsOptions(taskId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsOptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskSettingsOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskSettingsOptions>>>
+export type GetTaskSettingsOptionsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return what a task's settings offer, named in the request's language.
+ *
+ * The same options the New Task page offers, for callers who may view the task's
+ * details, whether or not they may create tasks.
+ * @summary Get Task Settings Options
+ */
+export function useGetTaskSettingsOptions<TData = Awaited<ReturnType<typeof getTaskSettingsOptions>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsOptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskSettingsOptions>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskSettingsOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what a task's settings offer, named in the request's language.
+ *
+ * The same options the New Task page offers, for callers who may view the task's
+ * details, whether or not they may create tasks.
+ * @summary Get Task Settings Options
+ */
+export function useGetTaskSettingsOptions<TData = Awaited<ReturnType<typeof getTaskSettingsOptions>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsOptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskSettingsOptions>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskSettingsOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what a task's settings offer, named in the request's language.
+ *
+ * The same options the New Task page offers, for callers who may view the task's
+ * details, whether or not they may create tasks.
+ * @summary Get Task Settings Options
+ */
+export function useGetTaskSettingsOptions<TData = Awaited<ReturnType<typeof getTaskSettingsOptions>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what a task's settings offer, named in the request's language.
+ *
+ * The same options the New Task page offers, for callers who may view the task's
+ * details, whether or not they may create tasks.
+ * @summary Get Task Settings Options
+ */
+export function useGetTaskSettingsOptions<TData = Awaited<ReturnType<typeof getTaskSettingsOptions>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskSettingsOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskSettingsOptionsQueryOptions(taskId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
