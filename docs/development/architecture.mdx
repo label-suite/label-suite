@@ -227,6 +227,7 @@ import TaskConfigToAnnotation from '@notes/components/task-config-to-annotation'
 - v1 限制：同一種 output type 每個任務最多一次，output 數量沒有上限
 - 多 output 的任務產生分數向量而不是單一分數，IAA 也逐 output type 獨立計算
 - `sequence_tagging` 的標記是半開區間的字元 offset span `{ start, end, label }`，不是對齊 token 的標籤；個人 repo ADR-029 那一列的 `tagging_scheme`、`token_f1`、`token_accuracy` 不採用
+- `input_type` 是 `item_pair` 時，`sequence_tagging`、`entity_recognition` 的 span 與 `relation_identification` 三元組的兩端都另帶段落編號，記成 `{ segment, start, end, label }`，offset 從那一段的開頭算，三元組兩端可以落在不同段；相交、驗證與比對都連同 `segment`，理由見 [ADR-006 的 D3](adr/006-task-config-and-answer-isolation.mdx#d3-序列標記用半開字元-offset-span)
 - `sequence_tagging` 的設定驗證要擋下重疊的 span（每個字元最多屬於一個 span），規則本體見 [security-agent-rules.mdx 的 S8](rules/security-agent-rules.mdx#s8-設定的驗證與-span-的表示)；兩者的定位差別見 [ADR-006 的 D3](adr/006-task-config-and-answer-isolation.mdx#d3-序列標記用半開字元-offset-span)
 - `snap_unit` 只影響拖曳落點，不改變既有 span 的意義，所以不需要凍結 tokenizer 版本；改用 span 的理由見 [ADR-006 的 D3](adr/006-task-config-and-answer-isolation.mdx#d3-序列標記用半開字元-offset-span)
 :::
@@ -536,6 +537,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-16 | 項目對輸入的 span 與三元組兩端另帶段落編號 `segment`（[§任務設定](#任務設定input_type-加-outputs)） | 項目對的 span 位置一律算在第一個輸入欄位的暫時做法 | [#1079](https://github.com/label-suite/label-suite/issues/1079) |
 | 2026-12-15 | 任務設定的片段表：關係識別補回 `source_output`（只在實體辨識與關係識別同時選時由平台寫入）；`multi_label` 寫明階層樹的三個上限（[§任務設定](#任務設定input_type-加-outputs)） | 2026-12-12 的校正拿掉了關係識別的 `source_output`，第二步的實體來源宣告要用它 | [#761](https://github.com/label-suite/label-suite/issues/761) |
 | 2026-12-14 | 後端兩個資料庫 job 的測試指令排除 `lint` 標記，架構 lint 只在 `backend-sqlite` 以獨立步驟執行（[§部署與維運](#部署與維運)） | 兩個資料庫 job 都收架構 lint 測試 | [#1049](https://github.com/label-suite/label-suite/issues/1049) |
 | 2026-12-12 | 任務設定的片段表對齊 `output_settings.json`：`single_dim`、`multi_dim` 改為 `single_dimension`、`multi_dimension`；實體辨識列出 `snap_unit`，拿掉 `polarity_options[]`、`scheme`；關係識別拿掉 `source_output`；自由文字補兩段說明；補共通的 `allow_bypass`（[§任務設定](#任務設定input_type-加-outputs)） | 片段表沿用規劃階段的 key 與欄位，與程式不符 | [#760](https://github.com/label-suite/label-suite/issues/760) |
