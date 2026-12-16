@@ -94,7 +94,7 @@ export interface DatasetPreview {
   jobId: number | null;
 }
 
-/** The steps the page has so far; the third is a skeleton (design D5). */
+/** The steps the page has so far; step four joins with its card. */
 export type TaskNewStep = 1 | 2 | 3;
 
 /** Everything the page keeps across mounts (ui-design §狀態管理). */

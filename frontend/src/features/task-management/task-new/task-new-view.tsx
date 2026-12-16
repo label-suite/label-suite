@@ -15,7 +15,9 @@ import type { StepOneConditions } from "./step-one-conditions";
 import { StepIndicator } from "./step-indicator";
 import { StepOneBlockerBanner } from "./step-one-blocker-banner";
 import { TaskNameField } from "./task-name-field";
-import { StepThreeSkeleton } from "./step-three-skeleton";
+import { StepThreeCard } from "./startup/step-three-card";
+import { setIsolationEnabled, setSamplingRaw } from "./startup/task-new-startup-store";
+import { useSamplingMessage } from "./startup/use-sampling-message";
 import { setItemName, setOutputSetting, setStep, setTaskName } from "./task-new-draft-store";
 import { TaskNewHeader } from "./task-new-header";
 import { TaskNewLoadError } from "./task-new-load-error";
@@ -66,6 +68,13 @@ const IGNORE_NOTICE = (): void => undefined;
 function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardProps) {
   const text = useConditionText();
   const { draft } = model;
+  const samplingMessage = useSamplingMessage(model.stepThree);
+  const bannerMessage =
+    draft.step === 3
+      ? samplingMessage
+      : conditions.banner === null
+        ? null
+        : text(conditions.banner);
   const titleRef = useStepFocus(draft.step);
   const inputTypeMessage = conditions.fields.inputType;
   const stepTwo = stepTwoModel(draft, options);
@@ -75,11 +84,7 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
   return (
     <>
       <TaskNewHeader />
-      {draft.step === 1 ? (
-        <StepOneBlockerBanner
-          message={conditions.banner === null ? null : text(conditions.banner)}
-        />
-      ) : null}
+      {draft.step !== 2 ? <StepOneBlockerBanner message={bannerMessage} /> : null}
       <StepIndicator current={draft.step} />
       {draft.step === 1 ? (
         <BasicInfoCard titleRef={titleRef}>
@@ -110,12 +115,23 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
           configTools={configToolsProps(draft, options, notify ?? IGNORE_NOTICE)}
         />
       ) : null}
-      {draft.step === 3 ? <StepThreeSkeleton titleRef={titleRef} /> : null}
+      {draft.step === 3 ? (
+        <StepThreeCard
+          titleRef={titleRef}
+          startup={model.startup}
+          condition={model.stepThree}
+          onSamplingChange={setSamplingRaw}
+          onIsolationChange={setIsolationEnabled}
+        />
+      ) : null}
       <WizardActionBar
         step={draft.step}
         canProceed={
-          (draft.step === 1 && conditions.canProceed) ||
-          (draft.step === 2 && stepTwo.conditions.canProceed)
+          {
+            1: conditions.canProceed,
+            2: stepTwo.conditions.canProceed,
+            3: model.stepThree.result === "ok",
+          }[draft.step]
         }
         onCancel={onCancel}
         onBack={() => {

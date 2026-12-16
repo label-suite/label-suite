@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { BasicInfoCard } from "./basic-info-card";
 import { StepIndicator } from "./step-indicator";
-import { StepThreeSkeleton } from "./step-three-skeleton";
+import { StepThreeCard } from "./startup/step-three-card";
 import { TaskNameField } from "./task-name-field";
 import { TaskNewHeader } from "./task-new-header";
 import { TaskNewLoadError } from "./task-new-load-error";
@@ -53,11 +53,16 @@ describe("header and step progress", () => {
     expect(screen.getByRole("heading", { level: 2, name: "基本資料" })).toBeInTheDocument();
   });
 
-  it("第二步過關進第三步骨架: two steps done, 啟動設定 current, and a card with only its title", () => {
+  it("第二步過關進第三步: two steps done, 啟動設定 current, and its card", () => {
     render(
       <>
         <StepIndicator current={3} />
-        <StepThreeSkeleton />
+        <StepThreeCard
+          startup={{ samplingRaw: "12", edited: false, prefilled: 12, isolationEnabled: true }}
+          condition={{ result: "ok", total: 100, max: 99 }}
+          onSamplingChange={vi.fn()}
+          onIsolationChange={vi.fn()}
+        />
       </>,
     );
 
@@ -65,8 +70,8 @@ describe("header and step progress", () => {
     expect(first).toHaveTextContent("基本資料 已完成");
     expect(second).toHaveTextContent("標記設定檔 已完成");
     expect(third).toHaveAttribute("aria-current", "step");
-    const card = screen.getByRole("heading", { level: 2, name: "啟動設定" });
-    expect(card.parentElement?.children).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 2, name: "啟動設定" })).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "每回合抽樣筆數" })).toHaveValue(12);
   });
 });
 

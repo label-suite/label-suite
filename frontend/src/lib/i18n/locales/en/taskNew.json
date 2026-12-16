@@ -332,5 +332,17 @@
         "retiredKey": "retired key"
       }
     }
+  },
+  "startup": {
+    "notice": "Create the task first, then invite annotators and reviewers to join it.",
+    "section": "Sampling settings",
+    "samplingLabel": "Sample count per round",
+    "samplingHelp": "Sample count rules",
+    "samplingRange": "Enter a whole number from 1 to {{max}}. The dataset has {{total}} rows, and a dry run samples only part of them.",
+    "blank": "Enter the sample count per round as a whole number.",
+    "belowOne": "The sample count per round must be at least 1.",
+    "notLess": "The sample count per round must be less than the dataset's {{total}} rows. Enter {{max}} or fewer.",
+    "isolation": "Data isolation",
+    "isolationDescription": "On by default so dry-run and official-run data don't get mixed."
   }
 }

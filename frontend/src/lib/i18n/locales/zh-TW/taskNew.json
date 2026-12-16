@@ -332,5 +332,17 @@
         "retiredKey": "已停用的設定鍵"
       }
     }
+  },
+  "startup": {
+    "notice": "完成任務建立後，再邀請標記員與審核員加入任務。",
+    "section": "抽樣設定",
+    "samplingLabel": "每回合抽樣筆數",
+    "samplingHelp": "抽樣筆數規則",
+    "samplingRange": "每回合抽樣筆數要是 1 到 {{max}} 之間的整數（資料集共 {{total}} 筆，試標只抽其中一部分）。",
+    "blank": "請輸入每回合抽樣筆數（整數）。",
+    "belowOne": "每回合抽樣筆數至少要 1 筆。",
+    "notLess": "每回合抽樣筆數要小於資料集總筆數 {{total}} 筆，請改成 {{max}} 筆以下。",
+    "isolation": "資料隔離",
+    "isolationDescription": "預設啟用，避免試標與正式標記資料混用"
   }
 }
