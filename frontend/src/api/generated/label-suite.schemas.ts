@@ -1683,6 +1683,79 @@ export interface TaskCreationOptionsDataResponse {
   traceId: string;
 }
 
+export type TaskDetailDataAnnotationStage = typeof TaskDetailDataAnnotationStage[keyof typeof TaskDetailDataAnnotationStage] | null;
+
+
+export const TaskDetailDataAnnotationStage = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type TaskDetailDataStatus = typeof TaskDetailDataStatus[keyof typeof TaskDetailDataStatus];
+
+
+export const TaskDetailDataStatus = {
+  draft: 'draft',
+  dry_run_in_progress: 'dry_run_in_progress',
+  waiting_iaa_confirmation: 'waiting_iaa_confirmation',
+  official_run_in_progress: 'official_run_in_progress',
+  completed: 'completed',
+} as const;
+
+export type TaskViewerDataRolesItem = typeof TaskViewerDataRolesItem[keyof typeof TaskViewerDataRolesItem];
+
+
+export const TaskViewerDataRolesItem = {
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
+
+/**
+ * What the caller may do in the task; it describes the caller only.
+ *
+ * Attributes:
+ *     roles: The caller's effective task roles, in matrix column order (project leader,
+ *         reviewer, annotator), without repeats; never empty.
+ *     can_edit_settings: Whether the caller may edit the task's settings.
+ *     can_manage_members: Whether the caller may manage the task's members and roles.
+ *     can_manage_lifecycle: Whether the caller may move the task to its next stage.
+ */
+export interface TaskViewerData {
+  canEditSettings: boolean;
+  canManageLifecycle: boolean;
+  canManageMembers: boolean;
+  roles: TaskViewerDataRolesItem[];
+}
+
+/**
+ * One task as its detail page's header, tabs and overview read it.
+ *
+ * Attributes:
+ *     id: The task ID.
+ *     name: The task name, at most 100 characters; names may repeat.
+ *     status: The task status.
+ *     annotation_stage: The annotation stage derived from the status; ``None`` for a
+ *         draft.
+ *     viewer: The caller's own roles and permissions in the task.
+ */
+export interface TaskDetailData {
+  annotationStage: TaskDetailDataAnnotationStage;
+  id: string;
+  name: string;
+  status: TaskDetailDataStatus;
+  viewer: TaskViewerData;
+}
+
+export interface TaskDetailDataResponse {
+  code: string;
+  data: TaskDetailData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
 /**
  * The caller's own ``task.create`` cell, which decides whether New Task is shown.
  *

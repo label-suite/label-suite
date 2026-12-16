@@ -3355,6 +3355,98 @@
         "title": "TaskCreationOutputType",
         "type": "object"
       },
+      "TaskDetailData": {
+        "additionalProperties": false,
+        "description": "One task as its detail page's header, tabs and overview read it.\n\nAttributes:\n    id: The task ID.\n    name: The task name, at most 100 characters; names may repeat.\n    status: The task status.\n    annotation_stage: The annotation stage derived from the status; ``None`` for a\n        draft.\n    viewer: The caller's own roles and permissions in the task.",
+        "properties": {
+          "annotationStage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dry_run",
+                  "official_run"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotationstage"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "dry_run_in_progress",
+              "waiting_iaa_confirmation",
+              "official_run_in_progress",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/TaskViewerData"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "annotationStage",
+          "viewer"
+        ],
+        "title": "TaskDetailData",
+        "type": "object"
+      },
+      "TaskDetailDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskDetailData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskDetailDataResponse",
+        "type": "object"
+      },
       "TaskDimension": {
         "additionalProperties": false,
         "description": "One dimension: its name and its bounds and step, which may be fractions.",
@@ -4103,6 +4195,44 @@
           "replyTo"
         ],
         "title": "TaskThreadFields",
+        "type": "object"
+      },
+      "TaskViewerData": {
+        "additionalProperties": false,
+        "description": "What the caller may do in the task; it describes the caller only.\n\nAttributes:\n    roles: The caller's effective task roles, in matrix column order (project leader,\n        reviewer, annotator), without repeats; never empty.\n    can_edit_settings: Whether the caller may edit the task's settings.\n    can_manage_members: Whether the caller may manage the task's members and roles.\n    can_manage_lifecycle: Whether the caller may move the task to its next stage.",
+        "properties": {
+          "canEditSettings": {
+            "title": "Caneditsettings",
+            "type": "boolean"
+          },
+          "canManageLifecycle": {
+            "title": "Canmanagelifecycle",
+            "type": "boolean"
+          },
+          "canManageMembers": {
+            "title": "Canmanagemembers",
+            "type": "boolean"
+          },
+          "roles": {
+            "items": {
+              "enum": [
+                "project_leader",
+                "reviewer",
+                "annotator"
+              ],
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles",
+          "canEditSettings",
+          "canManageMembers",
+          "canManageLifecycle"
+        ],
+        "title": "TaskViewerData",
         "type": "object"
       },
       "TextField": {
@@ -8369,6 +8499,118 @@
         "tags": [
           "task"
         ]
+      },
+      "get": {
+        "description": "Return a task's name, status and annotation stage, and what the caller may do in it.\n\nOnly callers who hold a role in the task get it, and only the caller's own roles and\npermissions are returned. A task that does not exist, is archived or that the caller\nholds no role in is reported as not found; the decision is made on every call.",
+        "operationId": "getTask",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetailDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task",
+        "tags": [
+          "task"
+        ]
       }
     },
     "/api/v1/users": {
@@ -9435,7 +9677,7 @@
       "name": "dashboard"
     },
     {
-      "description": "Task list, its filters and moving draft tasks to the archive.",
+      "description": "Task list, task creation, task details and moving draft tasks to the archive.",
       "name": "task"
     },
     {

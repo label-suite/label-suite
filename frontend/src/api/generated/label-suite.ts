@@ -77,6 +77,7 @@ import type {
   SessionDataResponse,
   TaskCreatedDataResponse,
   TaskCreationOptionsDataResponse,
+  TaskDetailDataResponse,
   TaskListAccessDataResponse,
   TaskListItemPageResponse,
   TaskOutputTypeCatalogDataResponse,
@@ -3400,6 +3401,132 @@ export const useDeleteTask = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getDeleteTaskMutationOptions(options), queryClient);
     }
+
+/**
+ * Return a task's name, status and annotation stage, and what the caller may do in it.
+ *
+ * Only callers who hold a role in the task get it, and only the caller's own roles and
+ * permissions are returned. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found; the decision is made on every call.
+ * @summary Get Task
+ */
+export const getTask = (
+    taskId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskDetailDataResponse>(
+      {url: `/api/v1/tasks/${taskId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}`
+    ] as const;
+    }
+
+
+export const getGetTaskQueryOptions = <TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorType<ErrorResponse>>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTask>>> = ({ signal }) => getTask(taskId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskQueryResult = NonNullable<Awaited<ReturnType<typeof getTask>>>
+export type GetTaskQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return a task's name, status and annotation stage, and what the caller may do in it.
+ *
+ * Only callers who hold a role in the task get it, and only the caller's own roles and
+ * permissions are returned. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found; the decision is made on every call.
+ * @summary Get Task
+ */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTask>>,
+          TError,
+          Awaited<ReturnType<typeof getTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's name, status and annotation stage, and what the caller may do in it.
+ *
+ * Only callers who hold a role in the task get it, and only the caller's own roles and
+ * permissions are returned. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found; the decision is made on every call.
+ * @summary Get Task
+ */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTask>>,
+          TError,
+          Awaited<ReturnType<typeof getTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's name, status and annotation stage, and what the caller may do in it.
+ *
+ * Only callers who hold a role in the task get it, and only the caller's own roles and
+ * permissions are returned. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found; the decision is made on every call.
+ * @summary Get Task
+ */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's name, status and annotation stage, and what the caller may do in it.
+ *
+ * Only callers who hold a role in the task get it, and only the caller's own roles and
+ * permissions are returned. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found; the decision is made on every call.
+ * @summary Get Task
+ */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * List every account of the platform, newest first.
