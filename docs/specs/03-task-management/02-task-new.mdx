@@ -2,7 +2,7 @@
 title: '新增任務'
 description: '專案負責人用四個步驟建立標記任務：填基本資料與上傳資料集、設定要標什麼、設定試標抽樣、附上標記說明。'
 category: '規格書'
-tags: [規格書, 任務管理, 草稿]
+tags: [規格書, 任務管理, 已定案]
 createdAt: '2026-11-05'
 updatedAt: '2026-12-16'
 ---
@@ -11,7 +11,7 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 03-02 新增任務
 
-:badge[草稿]{variant="warning"} :badge[變更 #1079]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1079"} :badge[任務管理]{variant="neutral"} :badge[三階段已完成]{variant="success"}
+:badge[已定案]{variant="success"} :badge[變更 #1079]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1079"} :badge[任務管理]{variant="neutral"} :badge[三階段已完成]{variant="success"}
 
 > 來源：舊 repo `specs/task-management/013-task-new/spec.md`（183 條），釘在 `singyichen/label-suite@faf83356`
 > 參考畫面：`design/prototype/pages/task-management/task-new.html`
@@ -562,9 +562,13 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 4. <mark>一個範圍**只落在一段之內**，不跨兩段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 5. <mark>關係識別三元組的**兩端可以落在不同段**，例如第一個對象在第一段、第二個對象在第二段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 6. <mark>從資料集帶入的預標記也照這個方式落位：依它記的段落落在那一段，位置用**那一段的長度**檢查（見 [§卡控機制](#卡控機制)「預標記的位置超出原文長度」那一列）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
+7. <mark>序列標註、實體辨識、關係識別的預覽上，兩段文字是**上下兩塊**，各帶自己的小標（字見 [§項目對名稱](#項目對名稱)，預設是輸入欄位的原始名稱）；畫面上**不顯示段落的編號**（[§已確認決議](#已確認決議) Q27）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
+8. <mark>範圍只能在**同一塊之內**圈選；拖曳跨進另一塊時**不建立範圍**，放開滑鼠就取消這次圈選</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
+9. <mark>關係識別仍然可以把**兩塊各自的**範圍連成一筆三元組</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
+10. <mark>預標記**沒有記是哪一段** → 算位置不合法，那一筆**不帶入**，列在預覽的錯誤清單（沒帶入的預標記）並寫明原因是沒有記段落，處理方式與記了不存在的段落相同；**不會被當成第一段**（[§已確認決議](#已確認決議) Q28）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 
 - <mark>輸入類型是單一項目時只有一段文字，位置照樣從那段文字的開頭算，**不記段落**</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
-- <mark>兩段在序列標註、實體辨識、關係識別的預覽上怎麼排、圈選從一段拖到另一段時畫面怎麼回應，未決，見 [§待釐清](#待釐清) Q27；預標記沒有記段落時怎麼處理，見 [§待釐清](#待釐清) Q28</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
+- <mark>兩塊上下排列，所以在手機寬度下也是自然地一塊接一塊</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 
 #### 設定檔工具：範本、上傳與設定內容
 
@@ -743,7 +747,7 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 | 自由文字的輸入區說明或作答區說明去掉空白後是空的，或超過 100 字 | 擋下進入下一步，**建立者打的內容留著**並顯示可定位的錯誤 |
 | 設定內容裡帶著序列標註的「允許重疊標記」 | 判定為錯誤並擋下，**不默默改寫成「不允許」** |
 | 設定內容裡的項目對名稱不是剛好兩個文字，或輸入類型不是項目對 | 顯示錯誤且**不套用** |
-| 預標記的位置超出原文長度<mark>（項目對時是它所在那一段的長度，見 [§項目對的位置怎麼記](#項目對的位置怎麼記)）、指向不存在的段落</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>，或起點不小於終點 | **那一筆**被拒絕並列在預覽的錯誤清單裡，其餘正常載入，**不擋**前進 |
+| 預標記的位置超出原文長度<mark>（項目對時是它所在那一段的長度，見 [§項目對的位置怎麼記](#項目對的位置怎麼記)）、指向不存在的段落、沒有記段落</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>，或起點不小於終點 | **那一筆**被拒絕並列在預覽的錯誤清單裡，其餘正常載入，**不擋**前進 |
 | 刪除含子節點的階層標籤分支 | 先用頁面上的確認視窗攔下，寫出會一併刪幾個子節點與不可復原 |
 | 「最多可選數量」到達上限 | 其餘未選的節點變成不可選，**已選的仍可取消** |
 | 「最多可選數量」填得比可選節點總數還大 | 顯示不擋流程的提示，視同不限 |
@@ -810,6 +814,7 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 | 項目對任務沒有可用的輸入欄位 | 兩個名稱退回「句子 A」與「句子 B」 |
 | <mark>項目對任務的預標記記在第二段，位置超過第一段的長度、但沒超過第二段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>照常落在第二段的對應位置，**不算**超出原文</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | <mark>項目對任務的三元組，第一個對象在第一段、第二個對象在第二段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>照常建立，兩端各記自己所在的段落與位置</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
+| <mark>項目對任務圈選時從第一塊拖進第二塊</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>放開後不建立範圍，這次圈選取消</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 切換語言但設定內容區有未儲存的改動 | 標籤**不自動換語言**，保留建立者手改的內容 |
 | 第三步的筆數剛好等於資料集總筆數 | 被擋下——試標要抽的是一部分，不是全部 |
 | 資料集只有 1 筆 | 在**第一步**就擋下，並告知資料集至少要 2 筆——不讓建立者走到第三步才發現抽樣筆數填不出合法值 |
@@ -1045,28 +1050,14 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 | 03-02-S218 | 項目對的預標記超出所在那一段時只拒那一筆 | <mark>輸入類型是項目對，一筆預標記記在第一段，終點超過第一段的長度、但沒超過第二段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>進入第二步</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>那一筆被拒絕並列在預覽的錯誤清單，其餘正常載入，可以繼續前進</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 03-02-S219 | 預標記指向不存在的段落時只拒那一筆 | <mark>輸入類型是項目對，一筆預標記記在第三段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>進入第二步</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>那一筆被拒絕並列在預覽的錯誤清單，其餘正常載入，可以繼續前進</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 03-02-S220 | 項目對任務可以在第二段建立實體 | <mark>輸入類型是項目對，選了實體辨識</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>在預覽的第二段文字圈出一段並點一個實體類型</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>新增一個實體，記在第二段，起點與終點從第二段的開頭算起</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
+| 03-02-S221 | 項目對的兩段上下排、各帶小標 | <mark>輸入類型是項目對，輸入欄位是 premise 與 hypothesis，選了序列標註</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>進入第二步</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>預覽是上下兩塊文字，小標分別是 premise 與 hypothesis，沒有顯示段落的編號</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
+| 03-02-S222 | 跨塊拖曳不建立範圍 | <mark>輸入類型是項目對，選了序列標註</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>從第一塊拖曳到第二塊再放開</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>沒有新增任何範圍，這次圈選被取消</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
+| 03-02-S223 | 預標記沒記段落時不帶入 | <mark>輸入類型是項目對，一筆預標記沒有記是哪一段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>進入第二步</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>那一筆沒有帶入，列在預覽的錯誤清單並寫明原因是沒有記段落，其餘正常載入</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 
 ## 待釐清
 
-題號**只增不重排**，其餘各題都已結案，見[§已確認決議](#已確認決議)；後續若有新題目從 Q29 起算。
+**目前沒有待釐清的項目。** 每一題都已結案，見[§已確認決議](#已確認決議)；Q27、Q28 已於 2026-12-16 由維護者裁定。題號**只增不重排**，後續若有新題目從 Q29 起算。
 
-### Q27. 項目對任務的兩段在序列標註、實體辨識、關係識別的預覽上怎麼排？圈選從一段拖到另一段時怎麼回應？
-
-- [ ] 比照通用輸入文字（[§標記預覽的共通規則](#標記預覽的共通規則) 第 8 條）：上方一個「原始文本」，兩段文字上下各一塊、各帶項目對名稱的小標；圈選跨到另一段時拒絕並提示，不建立範圍
-- [ ] 兩段左右並排；跨段圈選同樣拒絕並提示
-- [ ] 其他（請說明）
-
-> 建議：第一個。兩段要各自能圈選（[§項目對的位置怎麼記](#項目對的位置怎麼記) 第 3 條），而一個範圍只落在一段之內（同節第 4 條），所以跨段的圈選必須有回應；沿用本頁通用輸入文字已定的兩塊加小標。這一題與[規格 04-02](../04-annotation/02-annotation-workspace.mdx#待釐清) Q21（標記工作區，題目已定為雙欄）一起決定，兩頁的排法是否要相同也由那時一併定。定案後要先和 `design/prototype/` 的對應畫面比對，有落差時依 Ready gate 處理。
-> 需要決定的人：維護者
-
-### Q28. 項目對任務的預標記沒有記是哪一段時，怎麼處理？
-
-- [ ] 算位置不合法：那一筆被拒絕並列在預覽的錯誤清單，其餘正常載入
-- [ ] 當成第一段
-- [ ] 其他（請說明）
-
-> 建議：第一個。位置要說得出是哪一段（[§已確認決議](#已確認決議) Q26），沒有段落就猜成第一段，會把資料缺漏靜默換成可能錯誤的位置，與[規格 04-02](../04-annotation/02-annotation-workspace.mdx#關係識別) §關係識別 第 15 條不回推位置的原則相反。
-> 需要決定的人：維護者
 
 ## 已確認決議
 
@@ -1316,14 +1307,33 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 - [ ] 其他
 
 > 理由：項目對的兩段都是要標的內容，只標第一段等於第二段標不了；位置從各段自己的開頭算，兩段文字各自不變時已標的位置就不會位移，和對話串資料記下所屬發言、再記那一則發言文字裡的起訖（[規格 04-02](../04-annotation/02-annotation-workspace.mdx#對話串資料的整合預覽) §對話串資料的整合預覽 第 6、7 條）是同一種記法。規格原本沒有寫項目對的位置對到哪一段，#761 依維護者 2026-12-15 的決定先照已交付的預覽，把位置一律算在第一段（`openspec/changes/archive/2026-12-15-task-new-preview-advanced/clarification.md` Q19、design D7），本題取代那個暫時的做法。標記工作區用同一個答案，見[規格 04-02](../04-annotation/02-annotation-workspace.mdx#已確認決議) Q20。
-> 落地位置：[§項目對的位置怎麼記](#項目對的位置怎麼記)、[§卡控機制](#卡控機制)「預標記的位置超出原文長度」一列、[§邊界情況](#邊界情況edge-case)兩列、[§驗收標準](#驗收標準)的 03-02-S215～03-02-S220。兩段在預覽上怎麼排與預標記沒記段落時怎麼辦仍未決，見 [§待釐清](#待釐清) Q27、Q28。
+> 落地位置：[§項目對的位置怎麼記](#項目對的位置怎麼記)、[§卡控機制](#卡控機制)「預標記的位置超出原文長度」一列、[§邊界情況](#邊界情況edge-case)兩列、[§驗收標準](#驗收標準)的 03-02-S215～03-02-S220。兩段在預覽上怎麼排與預標記沒記段落時怎麼辦，見 Q27、Q28。
 > 來源：[Issue #1079](https://github.com/label-suite/label-suite/issues/1079)（維護者 2026-12-16 以問答裁定，記在該 Issue 的派工檢查點）；依據屬 [spec-migration §「已確認決議」的五種依據](../../development/workflow/spec-migration.mdx)的維護者裁定
+
+### Q27. 項目對任務的兩段在序列標註、實體辨識、關係識別的預覽上怎麼排？圈選從一段拖到另一段時怎麼回應？（已定案，維護者裁定 2026-12-16）
+
+- [x] 兩段是上下兩塊，各帶輸入欄位名稱的小標；只能在同一塊之內圈選，拖曳跨進另一塊時不建立範圍、放開就取消；三元組仍可以連起兩塊的範圍；手機寬度下自然堆疊
+- [ ] 兩段左右並排
+- [ ] 其他
+
+> 理由：維護者以問答裁定。上下兩塊和本頁通用輸入文字的兩塊加小標（[§標記預覽的共通規則](#標記預覽的共通規則) 第 8 條）是同一種排法，手機寬度下不必另外處理；一個範圍只落在一段之內（Q26），所以跨塊的拖曳不建立範圍。小標的字沿用 [§項目對名稱](#項目對名稱)，預設就是輸入欄位的原始名稱；畫面上不出現段落的編號。標記工作區用同一個答案，見[規格 04-02](../04-annotation/02-annotation-workspace.mdx#已確認決議) Q21。
+> 落地位置：[§項目對的位置怎麼記](#項目對的位置怎麼記) 第 7～9 條與補充條、[§驗收標準](#驗收標準)的 03-02-S221、03-02-S222。
+> 來源：[Issue #1079](https://github.com/label-suite/label-suite/issues/1079)（維護者 2026-12-16 以問答裁定）
+
+### Q28. 項目對任務的預標記沒有記是哪一段時，怎麼處理？（已定案，維護者裁定 2026-12-16）
+
+- [x] 算位置不合法：那一筆不帶入，列在預覽的錯誤清單（沒帶入的預標記）並寫明原因是沒有記段落，和記了不存在的段落一樣處理
+- [ ] 當成第一段
+
+> 理由：維護者以問答裁定。位置要說得出是哪一段（Q26），把沒記段落的預標記猜成第一段，會把資料缺漏靜默換成可能錯誤的位置。
+> 落地位置：[§項目對的位置怎麼記](#項目對的位置怎麼記) 第 10 條、[§卡控機制](#卡控機制)「預標記的位置超出原文長度」一列、[§驗收標準](#驗收標準)的 03-02-S223。
+> 來源：[Issue #1079](https://github.com/label-suite/label-suite/issues/1079)（維護者 2026-12-16 以問答裁定）
 
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1079](https://github.com/label-suite/label-suite/issues/1079) | 2026-12-16 | 頁首狀態、§規格 › 項目對的位置怎麼記（新增）、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§待釐清、§已確認決議 | 規格沒有寫項目對任務的範圍與三元組位置對到哪一段；#761 暫時把位置一律算在第一段，第二段標不了，指向第二段的預標記被當成超出原文 | 兩段各自標：位置記成第幾段加那一段裡的起點與終點，三元組兩端可以跨段，預標記用所在那一段的長度檢查、指向不存在的段落就拒絕那一筆；新增 03-02-S215～03-02-S220 與兩列邊界情況。兩段的排法與沒記段落的預標記列入待釐清 Q27、Q28，狀態改為草稿。清掉 #759 的舊標示 | **新增 Q26**（維護者 2026-12-16 裁定）；待釐清 Q27、Q28 |
+| [#1079](https://github.com/label-suite/label-suite/issues/1079) | 2026-12-16 | §規格 › 項目對的位置怎麼記（新增）、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§待釐清、§已確認決議 | 規格沒有寫項目對任務的範圍與三元組位置對到哪一段；#761 暫時把位置一律算在第一段，第二段標不了，指向第二段的預標記被當成超出原文 | 兩段各自標：位置記成第幾段加那一段裡的起點與終點，三元組帶位置的兩端可以跨段；預覽上兩段上下兩塊、各帶小標、不顯示段落編號，跨塊拖曳不建立範圍；預標記用所在那一段的長度檢查，指向不存在的段落或沒記段落就不帶入那一筆；新增 03-02-S215～03-02-S223 與三列邊界情況。清掉 #759 的舊標示 | **新增 Q26、Q27、Q28**（維護者 2026-12-16 裁定） |
 | [#761](https://github.com/label-suite/label-suite/issues/761) | 2026-12-15 | §規格 › 從資料集帶入預設值、§卡控機制、§已確認決議 | 「路徑對不上任何一條完整路徑」與「路徑沒有從根開始」並列為兩種資料錯誤，沒有說明差別；03-02-S159 的「有一段對不上」讀法不明 | 第 4 條與卡控一列加括號指向 Q25：兩者是同一種情況（路徑只是另一列完整路徑的後段，例如 [joy] 對 [emotion, joy]），路徑停在分支上不算錯誤；要求不變，未加變更標示 | **新增 Q25**（維護者 2026-12-15 clarification 裁定） |
 | [#761](https://github.com/label-suite/label-suite/issues/761) | 2026-12-15 | §卡控機制、§驗收標準、§已確認決議 | 預標記超過「最多可選數量」時，卡控與 Scenario 寫「點下一步→被擋下並指出是哪一列的哪一欄」，與「下一步預設不能點」矛盾。Scenario 名稱：03-02-S157「預標記超過最多可選數量時擋下」 | 「下一步」不能點，原因立刻顯示在設定面板最下方並指出是哪一列的哪一欄；S157 的 When 改成「查看第二步的「下一步」與設定面板最下方」，Then 同步改寫；名稱與 ID 不變。只對齊既有規則的寫法，未加變更標示 | **新增 Q24**（維護者 2026-12-15 clarification 裁定） |
 | [#759](https://github.com/label-suite/label-suite/issues/759) | 2026-12-12 | §業務流程「中途離開或重新整理」（含 `@ai-visualize` prompt、`GeneratedFrame` prompt 與流程元件）、§邊界情況（Edge Case）、§驗收標準、§Q&A、附錄 | 上一列只改了規格、卡控與八條 Scenario；業務流程、流程圖、兩列邊界情況、Q&A 與舊編號對照仍寫點側欄要先確認、確認後到他點的那一頁，任務名稱空白與沒選輸出類型的 Scenario 沒有驗「不顯示紅字」 | 業務流程的觸發改為點「取消」、關閉頁籤或按 F5，點側欄是切換頁籤、不進這段流程；第 5 步與 A2 的落點改為關閉頁籤就關掉；流程圖兩份 prompt、走查對應與元件跟著改；邊界情況兩列改為「什麼都沒填就關閉新增任務的頁籤」「填了一半點側欄的其他模組」；03-02-S06、03-02-S07 的 Then 加「不顯示紅字」；Q&A 補上只適用於頁籤不在時；附錄 FR-007a 的說明改指新的 Scenario | 依 Q22、Q23，**沒有新的決議** |
