@@ -272,7 +272,9 @@ test.describe("建立任務", () => {
     await action(page, "建立任務").click();
 
     await expect(toast(page)).toContainText(CREATED);
-    await expect(page).toHaveURL(pathIs(LANDING_PATH));
+    // The success goes to the new task's detail page (spec task-creation).
+    await expect(page).toHaveURL(/\/task-management\/task-detail\?task_id=[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { level: 1, name: "建立旅程任務" })).toBeVisible();
     expect(sent).toHaveLength(1);
     await expect(newTaskTab(page)).toHaveCount(0);
     await openList(page);
