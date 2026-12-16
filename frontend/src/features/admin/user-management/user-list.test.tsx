@@ -208,7 +208,7 @@ describe("searching and filtering", () => {
   it("[06-01-S10] sends the keyword after a pause, from the first page, and keeps it in the URL", async () => {
     const user = userEvent.setup();
     server.use(usersHandler());
-    const view = renderUserManagement({ url: "/admin/user-management?offset=20" });
+    const view = renderUserManagement({ url: "/admin/user-management?page=2" });
     await screen.findByRole("cell", { name: "Rachel Su" });
 
     await user.type(screen.getByRole("searchbox", { name: "搜尋使用者" }), "lin");
@@ -257,7 +257,7 @@ describe("searching and filtering", () => {
     expect(view.location()).toBe("/admin/user-management?status=inactive");
     await user.click(await screen.findByRole("button", { name: "下一頁" }));
 
-    expect(view.location()).toBe("/admin/user-management?status=inactive&offset=20");
+    expect(view.location()).toBe("/admin/user-management?status=inactive&page=2");
     await waitFor(() => {
       expect(listQueries.at(-1)?.get("status")).toBe("inactive");
     });
@@ -295,7 +295,7 @@ describe("searching and filtering", () => {
 describe("searching and filtering while the keyword waits (issue #952)", () => {
   it("[06-01-S13] 待套用期間清空關鍵字後切換狀態: lists 已刪除 without the cleared keyword, once", async () => {
     server.use(usersHandler());
-    const view = renderUserManagement({ url: "/admin/user-management?q=old&offset=20" });
+    const view = renderUserManagement({ url: "/admin/user-management?q=old&page=2" });
     await screen.findByRole("cell", { name: "Rachel Su" });
     const user = holdThePause();
     const before = listQueries.length;
@@ -322,7 +322,7 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
 
   it("[06-01-S12] 待套用期間清空關鍵字後切換角色: lists 系統管理員 without the cleared keyword, once", async () => {
     server.use(usersHandler());
-    const view = renderUserManagement({ url: "/admin/user-management?q=old&offset=20" });
+    const view = renderUserManagement({ url: "/admin/user-management?q=old&page=2" });
     await screen.findByRole("cell", { name: "Rachel Su" });
     const user = holdThePause();
     const before = listQueries.length;
@@ -380,7 +380,7 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
       }),
     );
     const view = renderUserManagement({
-      url: "/admin/user-management?role=user&status=active&limit=50&offset=50",
+      url: "/admin/user-management?role=user&status=active&limit=50&page=2",
     });
     await screen.findByText("找不到符合條件的使用者");
     const user = holdThePause();
@@ -444,7 +444,7 @@ describe("pagination", () => {
 
     await user.click(screen.getByRole("button", { name: "2" }));
 
-    expect(view.location()).toBe("/admin/user-management?q=lin&role=user&offset=20");
+    expect(view.location()).toBe("/admin/user-management?q=lin&role=user&page=2");
     expect(await screen.findByRole("cell", { name: "Row from 20" })).toBeInTheDocument();
     expect(screen.getByText("共 45 筆 · 第 2 / 3 頁")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "2" })).toHaveAttribute("aria-current", "page");
@@ -455,7 +455,7 @@ describe("pagination", () => {
   it("[06-01-S15] switches to 50 per page, back to page 1, filters kept", async () => {
     const user = userEvent.setup();
     server.use(usersHandler());
-    const view = renderUserManagement({ url: "/admin/user-management?status=active&offset=20" });
+    const view = renderUserManagement({ url: "/admin/user-management?status=active&page=2" });
     await screen.findByRole("cell", { name: "Rachel Su" });
 
     const size = screen.getByRole("combobox", { name: "每頁顯示" });
@@ -475,7 +475,7 @@ describe("pagination", () => {
 
   it("[06-01-S15] 待套用期間清空關鍵字後改每頁筆數: 50 per page, page 1, without the cleared keyword", async () => {
     server.use(usersHandler());
-    const view = renderUserManagement({ url: "/admin/user-management?q=old&offset=20" });
+    const view = renderUserManagement({ url: "/admin/user-management?q=old&page=2" });
     await screen.findByRole("cell", { name: "Rachel Su" });
     const user = holdThePause();
     const before = listQueries.length;
@@ -520,7 +520,7 @@ describe("pagination", () => {
     await user.type(searchBox(), "new");
     await user.click(screen.getByRole("button", { name: "2" }));
 
-    expect(view.location()).toBe("/admin/user-management?q=new&offset=20");
+    expect(view.location()).toBe("/admin/user-management?q=new&page=2");
     expect(searchBox()).toHaveValue("new");
     await whileThePauseHolds(() => {
       expect(listQueries.length).toBe(before + 1);
@@ -530,7 +530,7 @@ describe("pagination", () => {
 
     await passThePause();
 
-    expect(view.location()).toBe("/admin/user-management?q=new&offset=20");
+    expect(view.location()).toBe("/admin/user-management?q=new&page=2");
     expect(searchBox()).toHaveValue("new");
     expect(listQueries.length).toBe(before + 1);
   });
@@ -567,7 +567,7 @@ describe("pagination", () => {
     expect(await screen.findByRole("cell", { name: "Alex Wang" })).toBeInTheDocument();
   });
 
-  it("moves an offset past the last page back to the last page", async () => {
+  it("[06-01-S95] moves a page past the last page back to the first page and tidies the URL", async () => {
     server.use(
       http.get(USERS_URL, ({ request }) => {
         const offset = Number(new URL(request.url).searchParams.get("offset"));
@@ -576,10 +576,91 @@ describe("pagination", () => {
         );
       }),
     );
-    const view = renderUserManagement({ url: "/admin/user-management?offset=80" });
+    const view = renderUserManagement({ url: "/admin/user-management?page=9" });
 
     expect(await screen.findByRole("cell", { name: "Alex Wang" })).toBeInTheDocument();
-    expect(view.location()).toBe("/admin/user-management?offset=20");
+    expect(view.location()).toBe("/admin/user-management");
+    expect(screen.getByText("共 25 筆 · 第 1 / 2 頁")).toBeInTheDocument();
+    expect(screen.queryByText("找不到符合條件的使用者")).toBeNull();
+  });
+});
+
+describe("the URL's page", () => {
+  it("[06-01-S93] writes the conditions, limit and page to the URL and restores them on reload", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(USERS_URL, ({ request }) => {
+        const offset = Number(new URL(request.url).searchParams.get("offset"));
+        return HttpResponse.json(userPageBody([MEMBER_ROW], { total: 120, limit: 50, offset }));
+      }),
+    );
+    const first = renderUserManagement({ url: "/admin/user-management?role=user&status=active" });
+    await screen.findByRole("cell", { name: "Alex Wang" });
+    await user.selectOptions(screen.getByRole("combobox", { name: "每頁顯示" }), "50 筆/頁");
+    await user.click(await screen.findByRole("button", { name: "2" }));
+    expect(first.location()).toBe("/admin/user-management?role=user&status=active&limit=50&page=2");
+    first.unmount();
+
+    const reload = renderUserManagement({
+      url: "/admin/user-management?q=lin&role=user&status=active&limit=50&page=2",
+    });
+
+    expect(await screen.findByRole("cell", { name: "Alex Wang" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "搜尋使用者" })).toHaveValue("lin");
+    expect(screen.getByRole("combobox", { name: "每頁顯示" })).toHaveValue("50");
+    expect(reload.location()).toBe(
+      "/admin/user-management?q=lin&role=user&status=active&limit=50&page=2",
+    );
+    expect(listQueries.at(-1)?.get("limit")).toBe("50");
+    expect(listQueries.at(-1)?.get("offset")).toBe("50");
+  });
+
+  it.each(["0", "-1", "1.5", "abc"])(
+    "[06-01-S94] loads the first page and tidies the URL when page is %s",
+    async (page) => {
+      server.use(usersHandler());
+      const view = renderUserManagement({ url: `/admin/user-management?page=${page}` });
+
+      await rows();
+
+      expect(view.location()).toBe("/admin/user-management");
+      expect(listQueries.every((query) => query.get("offset") === "0")).toBe(true);
+      expect(screen.queryByRole("alert")).toBeNull();
+    },
+  );
+
+  it("[06-01-S96] reads page=007 as page 7 and tidies it to page=7", async () => {
+    server.use(
+      http.get(USERS_URL, ({ request }) => {
+        const offset = Number(new URL(request.url).searchParams.get("offset"));
+        return HttpResponse.json(userPageBody([MEMBER_ROW], { total: 200, offset }));
+      }),
+    );
+    const view = renderUserManagement({ url: "/admin/user-management?page=007" });
+
+    expect(await screen.findByText("共 200 筆 · 第 7 / 10 頁")).toBeInTheDocument();
+    expect(view.location()).toBe("/admin/user-management?page=7");
+    expect(listQueries.at(-1)?.get("offset")).toBe("120");
+  });
+
+  it("[06-01-S98] keeps parameters it does not know when it tidies the page", async () => {
+    server.use(usersHandler());
+    const view = renderUserManagement({ url: "/admin/user-management?from=mail&page=abc" });
+
+    await rows();
+
+    expect(view.location()).toBe("/admin/user-management?from=mail");
+  });
+
+  it("[06-01-S99] reads an old offset link as the first page and drops the offset", async () => {
+    server.use(usersHandler());
+    const view = renderUserManagement({ url: "/admin/user-management?q=lin&offset=20" });
+
+    await rows();
+
+    expect(view.location()).toBe("/admin/user-management?q=lin");
+    expect(listQueries.every((query) => query.get("limit") === "20")).toBe(true);
+    expect(listQueries.every((query) => query.get("offset") === "0")).toBe(true);
   });
 });
 

@@ -1,11 +1,13 @@
 /**
  * The account list's parameters live in the URL (user-management ui-design
  * §URL 狀態; UXC-11): the keyword `q`, `role`, `status` (the API's own values,
- * clarification UI-12), the page size `limit` and the start `offset`. Values
- * outside the allowed set count as not set; defaults are left out of the
- * URL; every change replaces the history entry, as the prototype's
- * `syncUrlToListState` does. This parameter set is the workspace tab's view
- * state (07-02).
+ * clarification UI-12), and the page size `limit` and the page `page`, which
+ * `@/lib/use-page-params` reads, writes and converts. Values outside the
+ * allowed set count as not set; defaults are left out of the URL; every
+ * change replaces the history entry, as the prototype's `syncUrlToListState`
+ * does. Parameters this hook does not know stay as they are, and the retired
+ * `offset` is dropped. This parameter set is the workspace tab's view state
+ * (07-02).
  *
  * The search box's text is the current keyword (#952): it is held here, so
  * every other change (role, status, page size, page, clearing the filters)
@@ -16,27 +18,24 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react
 import { useSearchParams } from "react-router";
 
 import { ManagedUserDataRole, ManagedUserDataStatus } from "@/api/generated/label-suite.schemas";
+import {
+  readPageParams,
+  writePageParams,
+  type PageParams,
+  type PageSize,
+} from "@/lib/use-page-params";
 
 /** How long typed text waits after the last keystroke before it is applied. */
 export const SEARCH_DELAY_MS = 300;
 
-/** The page sizes the select offers; the first is the default. */
-export const PAGE_SIZES = [20, 50, 100] as const;
-
-export type PageSize = (typeof PAGE_SIZES)[number];
-
 /** The parsed list parameters. */
-export interface UserListParams {
+export interface UserListParams extends PageParams {
   /** The keyword, trimmed; empty for none. */
   q: string;
   /** The system role filter, or null for every role. */
   role: ManagedUserDataRole | null;
   /** The status filter, or null for every status. */
   status: ManagedUserDataStatus | null;
-  /** Rows per page. */
-  limit: PageSize;
-  /** Rows skipped before the first one shown. */
-  offset: number;
 }
 
 const ROLES: readonly string[] = Object.values(ManagedUserDataRole);
@@ -50,15 +49,6 @@ function isStatus(value: string | null): value is ManagedUserDataStatus {
   return value !== null && STATUSES.includes(value);
 }
 
-function readLimit(value: string | null): PageSize {
-  return PAGE_SIZES.find((size) => String(size) === value) ?? PAGE_SIZES[0];
-}
-
-function readOffset(value: string | null): number {
-  const offset = Number(value ?? "0");
-  return Number.isInteger(offset) && offset > 0 ? offset : 0;
-}
-
 /** Reads the parameters from a query string, falling back to the defaults. */
 export function readUserListParams(search: URLSearchParams): UserListParams {
   const role = search.get("role");
@@ -67,27 +57,37 @@ export function readUserListParams(search: URLSearchParams): UserListParams {
     q: (search.get("q") ?? "").trim(),
     role: isRole(role) ? role : null,
     status: isStatus(status) ? status : null,
-    limit: readLimit(search.get("limit")),
-    offset: readOffset(search.get("offset")),
+    ...readPageParams(search),
   };
 }
 
-/** Writes the parameters as a query string, leaving every default out. */
-function writeUserListParams(params: UserListParams): URLSearchParams {
-  const search = new URLSearchParams();
-  if (params.q !== "") search.set("q", params.q);
-  if (params.role !== null) search.set("role", params.role);
-  if (params.status !== null) search.set("status", params.status);
-  if (params.limit !== PAGE_SIZES[0]) search.set("limit", String(params.limit));
-  if (params.offset > 0) search.set("offset", String(params.offset));
-  return search;
+/**
+ * Writes the parameters over `base`, leaving every default out. Parameters
+ * the list does not know keep their place; the retired `offset` is removed.
+ */
+export function writeUserListParams(
+  base: URLSearchParams,
+  params: UserListParams,
+): URLSearchParams {
+  const search = new URLSearchParams(base);
+  const entries: [string, string | null][] = [
+    ["q", params.q === "" ? null : params.q],
+    ["role", params.role],
+    ["status", params.status],
+  ];
+  for (const [key, value] of entries) {
+    if (value === null) search.delete(key);
+    else if (search.get(key) !== value || search.getAll(key).length > 1) search.set(key, value);
+  }
+  search.delete("offset");
+  return writePageParams(search, params);
 }
 
 /** The parameters, the current page and the ways to change them. */
 export interface UserListParamsControl {
   /** The parsed parameters. */
   params: UserListParams;
-  /** The current page, 1-based, from the offset and the page size. */
+  /** The current page, 1-based. */
   page: number;
   /** A keyword, a role or a status filter is set. */
   hasFilters: boolean;
@@ -107,6 +107,95 @@ export interface UserListParamsControl {
   clearFilters: () => void;
 }
 
+/** The setters of {@link useUserListParams}: each writes one change through `update`. */
+type ParamSetters = Pick<
+  UserListParamsControl,
+  "setRole" | "setStatus" | "setLimit" | "setPage" | "clearFilters"
+>;
+
+function useParamSetters(
+  update: (change: Partial<UserListParams>) => void,
+  setText: (text: string) => void,
+): ParamSetters {
+  return {
+    setRole: useCallback(
+      (role) => {
+        update({ role, page: 1 });
+      },
+      [update],
+    ),
+    setStatus: useCallback(
+      (status) => {
+        update({ status, page: 1 });
+      },
+      [update],
+    ),
+    setLimit: useCallback(
+      (limit) => {
+        update({ limit, page: 1 });
+      },
+      [update],
+    ),
+    setPage: useCallback(
+      (page) => {
+        update({ page: Math.max(1, page) });
+      },
+      [update],
+    ),
+    clearFilters: useCallback(() => {
+      setText("");
+      update({ q: "", role: null, status: null, page: 1 });
+    }, [update, setText]),
+  };
+}
+
+/** Replaces the URL with its tidy form once, on entry and whenever it is not tidy. */
+function useTidyUrl(search: URLSearchParams, setSearch: ReturnType<typeof useSearchParams>[1]) {
+  const tidy = useMemo(() => writeUserListParams(search, readUserListParams(search)), [search]);
+  const isTidy = tidy.toString() === search.toString();
+  useEffect(() => {
+    if (!isTidy) setSearch(tidy, { replace: true });
+  }, [isTidy, tidy, setSearch]);
+}
+
+/** Holds the search box's text; trimmed, it is the current keyword. */
+function useKeywordText(q: string) {
+  const [text, setText] = useState(q);
+  const [seenQuery, setSeenQuery] = useState(q);
+  const keyword = text.trim();
+
+  // A keyword changed from outside (going back) replaces the box's text. Only
+  // a real change of the URL's `q` since the last render counts, so the
+  // hook's own writes, which carry the box's text, never send it back
+  // (React's "adjust state on a prop change" pattern, without an effect).
+  if (q !== seenQuery) {
+    setSeenQuery(q);
+    if (q !== keyword) setText(q);
+  }
+  return { text, setText, keyword };
+}
+
+/** Applies the typed `keyword` through `apply` once it has paused for {@link SEARCH_DELAY_MS}. */
+function useApplyKeywordAfterPause(
+  keyword: string,
+  q: string,
+  apply: (keyword: string) => void,
+): void {
+  // Not a dependency of the pause below: a new `apply` after any write must
+  // not restart a pause that is already running.
+  const applyKeyword = useEffectEvent(apply);
+
+  useEffect(() => {
+    if (keyword === q) return;
+    const timer = window.setTimeout(() => {
+      applyKeyword(keyword);
+    }, SEARCH_DELAY_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [keyword, q]);
+}
+
 /**
  * Reads and writes the account list's parameters in the URL, and holds the
  * search box's text that the keyword is applied from.
@@ -114,80 +203,35 @@ export interface UserListParamsControl {
 export function useUserListParams(): UserListParamsControl {
   const [search, setSearch] = useSearchParams();
   const params = useMemo(() => readUserListParams(search), [search]);
-  const [text, setText] = useState(params.q);
-  const [seenQuery, setSeenQuery] = useState(params.q);
-  const keyword = text.trim();
-
-  // A keyword changed from outside (going back) replaces the box's text. Only
-  // a real change of the URL's `q` since the last render counts, so the
-  // hook's own writes, which carry the box's text, never send it back
-  // (React's "adjust state on a prop change" pattern, without an effect).
-  if (params.q !== seenQuery) {
-    setSeenQuery(params.q);
-    if (params.q !== keyword) setText(params.q);
-  }
+  const box = useKeywordText(params.q);
+  useTidyUrl(search, setSearch);
 
   /** Writes one change, with the box's text as the keyword unless the change sets one. */
   const update = useCallback(
     (change: Partial<UserListParams>) => {
       setSearch(
         (previous) =>
-          writeUserListParams({ ...readUserListParams(previous), q: keyword, ...change }),
+          writeUserListParams(previous, {
+            ...readUserListParams(previous),
+            q: box.keyword,
+            ...change,
+          }),
         { replace: true },
       );
     },
-    [setSearch, keyword],
+    [setSearch, box.keyword],
   );
-
-  // Not a dependency of the pause below: a new `update` after any write must
-  // not restart a pause that is already running.
-  const applyKeyword = useEffectEvent((applied: string) => {
-    update({ q: applied, offset: 0 });
+  useApplyKeywordAfterPause(box.keyword, params.q, (applied) => {
+    update({ q: applied, page: 1 });
   });
-
-  useEffect(() => {
-    if (keyword === params.q) return;
-    const timer = window.setTimeout(() => {
-      applyKeyword(keyword);
-    }, SEARCH_DELAY_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [keyword, params.q]);
+  const setters = useParamSetters(update, box.setText);
 
   return {
     params,
-    page: Math.floor(params.offset / params.limit) + 1,
+    page: params.page,
     hasFilters: params.q !== "" || params.role !== null || params.status !== null,
-    text,
-    setText,
-    setRole: useCallback(
-      (role) => {
-        update({ role, offset: 0 });
-      },
-      [update],
-    ),
-    setStatus: useCallback(
-      (status) => {
-        update({ status, offset: 0 });
-      },
-      [update],
-    ),
-    setLimit: useCallback(
-      (limit) => {
-        update({ limit, offset: 0 });
-      },
-      [update],
-    ),
-    setPage: useCallback(
-      (page) => {
-        update({ offset: (Math.max(1, page) - 1) * params.limit });
-      },
-      [update, params.limit],
-    ),
-    clearFilters: useCallback(() => {
-      setText("");
-      update({ q: "", role: null, status: null, offset: 0 });
-    }, [update]),
+    text: box.text,
+    setText: box.setText,
+    ...setters,
   };
 }

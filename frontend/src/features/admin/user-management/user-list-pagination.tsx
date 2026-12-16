@@ -2,8 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { NativeSelect } from "@/components/ui/list-toolbar";
 import { Pagination, PaginationControls, PaginationInfo } from "@/components/ui/pagination";
-
-import { PAGE_SIZES, type PageSize } from "./use-user-list-params";
+import { PAGE_SIZES, type PageSize } from "@/lib/use-page-params";
 
 /** Props of {@link UserListPagination}. */
 export interface UserListPaginationProps {

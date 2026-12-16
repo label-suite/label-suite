@@ -162,7 +162,7 @@ describe("adding an account", () => {
         return HttpResponse.json(createdUserBody(created), { status: 201 });
       }),
     );
-    const view = renderUserManagement({ url: "/admin/user-management?q=n&offset=20" });
+    const view = renderUserManagement({ url: "/admin/user-management?q=n&page=2" });
     await screen.findByRole("cell", { name: "Rachel Su" });
     await user.click(screen.getByRole("button", { name: "新增使用者" }));
     const dialog = screen.getByRole("dialog", { name: "新增使用者" });
