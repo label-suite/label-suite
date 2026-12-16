@@ -33,7 +33,7 @@
 
 - 任務詳情頁與讀取指引的端點（#763、#766）；本單不加任何讀取任務的端點，驗收以整合測試讀資料庫與 `listTasks` 為準（clarification Q5）。
 - 資料集的匯入、分類、定版與綁定（#737，clarification Q1）。
-- 抽出共用的有界 multipart 讀取或帳號核對標頭到 `app/core/`（system-design T6、T9）；`task-guideline` 範圍的孤兒檔回收（T2）。
+- 抽出共用的有界 multipart 讀取或帳號核對標頭到 `app/core/`（system-design T6、T9）；`backend/app/core/` 只在 `openapi.py` 加 D11 的元件登錄掛點，其餘不動；`task-guideline` 範圍的孤兒檔回收（T2）。
 - 新的共用原語或 design token；不改 `frontend/src/components/`、`frontend/src/lib/`、`features/app-shell/`（ui-design §元件樹 開頭）；`frontend/src/app/` 只在 `app-root.tsx` 加 D3 的一個呼叫（與它的測試）。
 
 ## Decisions
@@ -109,6 +109,16 @@
 
 依 testing-agent-rules T1：後端 unit 放 `backend/tests/unit/task/`，integration 放 `backend/tests/integration/task/`；前端測試與原始碼同目錄，經真 router 的頁面測試放 `frontend/src/app/`；E2E 放 `e2e/task-management/`，經公開入口的放 `e2e/public-entry/`。完整驗證某條驗收標準 Then 的測試標題帶 `[03-02-S<n>]`；S188、S199、S200、S203 只驗本單那一半，測試照樣帶 ID，`scenario-ledger.json` 各加一筆 `status: "partial"`（clarification §移出本次的驗收標準）。S63、S64、S66、S67、S69 已有 #759 的測試，本單在 E2E 走到第三、四步後再跑一次同樣的斷言，測試帶 ID 時依兩層都完整驗的情形在 ledger 加 `owner`。
 
+### D11. 讓 multipart 端點的請求模型出現在 OpenAPI 元件裡（主 session 2026-12-16 裁定在本單做）
+
+**為什麼**：api-contract §預期的 openapi.json 要求 `TaskCreateFields`、`TaskThreadFields` 以元件登錄，前端才拿得到 Orval 產生的型別；但 `createTask` 自己讀 multipart、不宣告 `Body`／`Form` 參數（授權要在讀 body 之前，system-design §權限檢查點），FastAPI 不會從路由收集這兩個模型，`openapi_extra` 只能寫 `$ref`、不會登錄被參照的元件。
+
+**掛點的形狀**：`backend/app/core/openapi.py` 加一個通用、與任務無關的函式 `register_component_models(app, models: Sequence[type[BaseModel]])`，把模型記在 `app.state` 的清單上；`install_openapi` 產生文件時，在 `rename_generic_components` 之前把每個模型以 `model_json_schema(by_alias=True, mode="validation", ref_template="#/components/schemas/{model}")` 併進 `components.schemas`，巢狀的 `$defs`（例如 `TaskThreadFields`、`FieldRole`）一起提到 `components`。同名而內容不同時丟 `ComponentNameCollisionError`，內容相同就略過；沒有登錄任何模型時文件與現在逐位元組相同。哪些模型要登錄由模組宣告：`backend/app/modules/task/router.py` 匯出 `OPENAPI_COMPONENT_MODELS = (TaskCreateFields, TaskThreadFields)`，組裝點 `backend/app/main.py` 掛 task 路由時呼叫 `register_component_models`。`openapi_extra` 的 `payload` 段改以 `$ref` 指向 `TaskCreateFields`。
+
+**動到共用層**：這是本單唯一動到 `backend/app/core/` 的地方，與 D3 在 `frontend/src/app/app-root.tsx` 的一個呼叫並列為兩個共用層例外；它不改任何既有端點的文件內容。
+
+替代方案：在 `openapi_extra` 手寫兩個模型的 JSON Schema。沒採用：兩份手寫 schema 會與 `RequestModel` 的實際驗證漂移，api-agent-rules 要求契約由程式產生。另一個替代：在 router 宣告一個不使用的 `Body` 參數讓 FastAPI 收集模型。沒採用：FastAPI 會在依賴之前讀 body，破壞「授權在讀 body 之前」。
+
 ### D10. Migration 與回滾
 
 直接寫 `Task(...)` 的地方有兩個：`backend/tests/factories/tasks.py` 與 `e2e/shared/task_db.py` 的 `_add_one`，與 migration 同一個 task 改，否則既有測試與任務列表的 e2e 旅程都建不出任務；`task_db.py` 開頭說明「There is no endpoint that creates a task yet」改成現況（有端點，但旅程為了指定建立者、時間與成員仍直接寫）。
@@ -119,6 +129,7 @@
 
 - [F5 前最後 300 ms 的改動沒存到] → 去抖動是為了不在每個按鍵都寫 IndexedDB；`pagehide` 時再同步排一次寫入，瀏覽器允許時會完成。規格要的是「還原到原本那一步」，最後一個字沒還原不影響步驟與主要內容。
 - [IndexedDB 裡留著含答案的資料集] → 只存建立者自己的分頁；清除時機見 D3：關分頁留下的紀錄在下一次開新增任務或登入狀態結束時刪掉，換了帳號時由 `AppRoot` 立刻刪掉別人的保存。殘留期間它只在建立者自己的瀏覽器、同源的頁面才讀得到。
+- [`backend/app/core/openapi.py` 多一個元件登錄掛點（D11）] → 通用、與任務無關，沒有登錄時文件不變，單元測試鎖住既有文件不變與同名衝突；派工時本單不與其他動到 `backend/app/core/` 的產品單並行。
 - [`AppRoot` 多一個呼叫讓本單動到共用層 `frontend/src/app/`] → 只加一行呼叫與它的測試，不改路由或外殼；派工時本單不與其他動到 `frontend/src/app/` 的產品單並行（`AGENTS.md` §Dispatch）。
 - [瀏覽器禁止 IndexedDB（無痕模式的部分瀏覽器、使用者關掉站台資料）] → 開不了資料庫時不保存，F5 後從空白的第一步開始、不顯示錯誤，與「保存讀不回」相同；這個情況下規格第 4 條做不到，在 acceptance 記為已知限制。
 - [宣告的 `datasetRecordCount` 由瀏覽器提供，平台無法核對真實資料集] → system-design T4：綁定資料集（#737）與發布試標（#768）時以真實筆數再檢查一次，由 ops 寫進那兩單的移交。
