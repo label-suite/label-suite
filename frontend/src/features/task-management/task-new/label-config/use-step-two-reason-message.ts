@@ -77,7 +77,9 @@ export function useStepTwoReasonMessage(chosen: readonly ChosenOutputType[]) {
         return {
           message:
             reason.problem.code === "selection_mismatch"
-              ? t("labelConfig.blocker.selectionMismatch")
+              ? t("labelConfig.blocker.selectionMismatch", {
+                  place: t("labelConfig.selectionPlace"),
+                })
               : t("labelConfig.blocker.required"),
           type: typeOf(reason.problem.outputType),
         };
