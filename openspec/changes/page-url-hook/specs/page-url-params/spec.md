@@ -1,0 +1,91 @@
+## ADDED Requirements
+
+### Requirement: 頁碼式表格的頁次與每頁筆數以 page 與 limit 記在網址
+
+頁碼式表格頁 SHALL 把頁次與每頁筆數以 `page`（從 1 起算）與 `limit` 記在網址，MUST NOT 記 `offset`。每頁筆數只有 20、50、100 三個值，預設 20；第 1 頁與每頁 20 筆是預設值，寫進網址時省略。頁面、元件與查詢程式只看到 `page` 與 `limit`。
+
+來源：frontend-agent-rules F4；ux-conventions UXC-11；docs/prototype/navigation.mdx §網址參數；規格 03-01 §排序與分頁、§查詢條件保留在網址；規格 06-01 §帳號列表 第 7 條；clarification Q5。
+
+#### Scenario: 預設值不寫進網址
+
+- **WHEN** 使用者在第 1 頁、每頁 20 筆
+- **THEN** 網址沒有 `page` 也沒有 `limit`
+
+#### Scenario: 非預設值寫進網址
+
+- **WHEN** 使用者換到第 3 頁，或改為每頁 50 筆並換到第 2 頁
+- **THEN** 網址分別是 `page=3`，以及 `limit=50&page=2`；網址沒有 `offset`
+
+#### Scenario: 每頁筆數不是 20、50、100
+
+- **WHEN** 使用者開的網址帶 `limit=30`
+- **THEN** 以每頁 20 筆載入，網址整理成沒有 `limit`，頁面不報錯
+
+### Requirement: 頁次換成 API 範圍只在共用處理點算一次
+
+頁次換成列表要取的範圍 SHALL 為 `offset = (page - 1) * limit`，`limit` 與網址的每頁筆數相同；這個換算全站 MUST 只在共用處理點執行一次，頁面、元件與各頁的查詢程式 MUST NOT 自己換算，也 MUST NOT 把 `offset` 換回頁次。API 的 `limit`／`offset` 契約不變。
+
+來源：frontend-agent-rules F4 與其反例；api-agent-rules A3 與其反例；api-contract §衍生參數對照。
+
+#### Scenario: 第 3 頁、每頁 20 筆
+
+- **WHEN** 網址是 `page=3`（每頁 20 筆）
+- **THEN** 列表請求帶 `limit=20&offset=40`
+
+#### Scenario: 第 1 頁、每頁 100 筆
+
+- **WHEN** 網址是 `limit=100`
+- **THEN** 列表請求帶 `limit=100&offset=0`
+
+### Requirement: 網址上無效的頁次與每頁筆數整理成預設值
+
+網址上的 `page` 只有在是純數字、為安全整數、且大於 0 時才有效；有效時前導零不影響數值（`007` 為第 7 頁），並 SHALL 整理成沒有前導零的樣子（`page=7`）。小數、負數、0、非數字、空字串與超過安全整數的值都視為無效，頁次當成第 1 頁。無效的 `limit` 當成 20。整理網址 SHALL 以取代目前瀏覽紀錄的方式寫入，MUST NOT 新增瀏覽紀錄，頁面不報錯。
+
+來源：規格 03-01 §查詢條件保留在網址 第 4 條、Scenario 03-01-S18、S20；規格 06-01 §帳號列表 第 8、9 條、Scenario 06-01-S94、S96；clarification Q3、Q6。
+
+#### Scenario: 頁次是無效值
+
+- **WHEN** 網址的 `page` 分別是 `0`、`-2`、`1.5`、`abc`、空字串、`99999999999999999999`
+- **THEN** 每一次都以第 1 頁載入，網址整理成沒有 `page`，頁面沒有錯誤訊息
+
+#### Scenario: 頁次帶前導零
+
+- **WHEN** 網址的 `page` 是 `007`
+- **THEN** 當成第 7 頁，網址整理成 `page=7`
+
+#### Scenario: 整理網址不留瀏覽紀錄
+
+- **WHEN** 使用者從別的頁面進入列表頁，網址的 `page` 是 `abc`，進入後網址被整理，接著按瀏覽器的上一頁
+- **THEN** 回到進入前的頁面，不會回到 `page=abc` 的網址
+
+### Requirement: 寫網址時保留不認識的參數
+
+共用處理點寫回網址時 SHALL 只改 `page` 與 `limit`，網址上它不認識的參數 MUST 原樣保留，包括各頁自己的篩選條件與這一頁不使用的參數。各頁自己退役的參數由該頁自己的程式拿掉，共用處理點 MUST NOT 內建任何頁的舊參數處理。
+
+來源：規格 06-01 §帳號列表 第 10 條、Scenario 06-01-S98；clarification Q4、Q5。
+
+#### Scenario: 整理頁次時保留其他參數
+
+- **WHEN** 網址是 `?status=draft&from=mail&page=abc`
+- **THEN** 整理後網址是 `?status=draft&from=mail`，`status` 與 `from` 原樣保留
+
+#### Scenario: 換頁時保留其他參數
+
+- **WHEN** 網址是 `?status=draft&from=mail`，使用者換到第 2 頁
+- **THEN** 網址是 `?status=draft&from=mail&page=2`
+
+### Requirement: 共用處理點不決定超出總頁數後怎麼修正
+
+共用處理點 SHALL 只負責讀取、正規化、寫回 `page` 與 `limit` 並換算範圍；頁次超出總頁數後回第 1 頁或停在最後一頁，由各頁自己決定。任務列表與使用者管理網址上超出最後一頁的頁次都 SHALL 以第 1 頁載入並整理網址；只有任務列表在剛切換語言後才停在最後一頁。
+
+來源：規格 03-01 §邊界情況、§語言切換 第 2 條、Scenario 03-01-S20、S66、Q25；規格 06-01 §帳號列表 第 8 條、Scenario 06-01-S95；clarification Q1、Q5。
+
+#### Scenario: 超出總頁數的頁次由各頁修正為第 1 頁
+
+- **WHEN** 查詢結果只有 2 頁，使用者分別在任務列表與使用者管理開 `page=9`
+- **THEN** 兩頁都顯示第 1 頁，網址整理成沒有 `page`，頁面不報錯；修正完成前列表不顯示成「無資料」
+
+#### Scenario: 只有任務列表在語言切換後停在最後一頁
+
+- **WHEN** 使用者在任務列表第 3 頁切換語言，重新比對後只剩 2 頁
+- **THEN** 任務列表停在第 2 頁（最後一頁），網址的 `page` 是 `2`；使用者管理沒有這個情境
