@@ -307,7 +307,16 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 | `logo-horizontal.source.svg`、`banner.source.svg`、`social-preview.source.svg` | 同上三檔 | 可編輯來源：文字仍是 `<text>`，其餘與同名成品一致 | 檔內寫死 |
 | `social-preview.png` | 1280×640 | `social-preview.svg` 以 `rsvg-convert` 轉出，供維護者上傳 GitHub social preview | 由 SVG 轉出 |
 
-**文字轉外框（維護者裁定 2026-12-16，#1096）**：`logo-horizontal.svg`、`banner.svg`、`social-preview.svg` 的文字已轉成 `<path>` 外框，不依賴 Crimson Pro 與 Atkinson Hyperlegible 是否安裝；要改字改 `*.source.svg`，再重新轉外框覆蓋同名成品。外框取自 google/fonts 的 OFL 字型檔（Crimson Pro wght 700、Atkinson Hyperlegible Regular），含字距調整。
+**文字轉外框（維護者裁定 2026-12-16，#1096）**：`logo-horizontal.svg`、`banner.svg`、`social-preview.svg` 的文字已轉成 `<path>` 外框，不依賴 Crimson Pro 與 Atkinson Hyperlegible 是否安裝；要改字改 `*.source.svg`，再重新轉外框覆蓋同名成品。外框取自 google/fonts 的 OFL 字型檔（Crimson Pro wght 700、Atkinson Hyperlegible Regular），含字距調整。字型檔不放進 repo。
+
+重新產生的做法（不新增專案相依；`scripts/brand/outline-logo.py` 以 `uv run --with` 臨時取用 fonttools 與 uharfbuzz）：
+
+1. 從 `google/fonts` 下載兩個字型檔到 repo 之外的資料夾 `FONTS_DIR`（以下 SHA 是各目錄最後一次異動的 commit，下載內容與當時本機使用的檔案逐位元組相同）：
+   - `ofl/crimsonpro/CrimsonPro[wght].ttf`，commit `b632a3237948eb290808b928e6835df565ef8822`，存成 `CrimsonPro-wght.ttf`；腳本取 `wght` 700 的實例。
+   - `ofl/atkinsonhyperlegible/AtkinsonHyperlegible-Regular.ttf`，commit `5e5a3e04a1af8effa6e5708e4e963a49faff93ab`。
+2. 對每個 `NAME`（`logo-horizontal`、`banner`、`social-preview`）執行：
+   `uv run --with fonttools --with uharfbuzz python -I scripts/brand/outline-logo.py design/prototype/assets/logo/NAME.source.svg design/prototype/assets/logo/NAME.svg FONTS_DIR`
+3. 要改 `social-preview.png` 時，再以 `rsvg-convert -w 1280 -h 640 social-preview.svg -o social-preview.png` 重轉。
 
 ### 結構規則（維護者裁定 2026-11-18）
 
@@ -396,7 +405,7 @@ SVG 檔無法引用 CSS 變數，維護者裁定保留寫死色值（2026-11-18�
 
 ## 與 prototype 的落差
 
-本檔是規則，prototype 是現況。下表列出 prototype **目前違反**已定規則之處，供另開 UI issue 使用（改 `design/prototype/` 屬畫面修正，要先走 `AGENTS.md` 的 Ready gate；本檔與本次提交都沒有動它）。行號是撰寫當時（`main` 的 `eb9a884`）的位置。表中的 Q 項已在 #418 修正，各小節保留原本的清單作為紀錄，行號仍是 `eb9a884` 的位置；修正時與清單不同之處記在 [§#418 修正紀錄](#418-修正紀錄)。
+本檔是規則，prototype 是現況。下表列出 prototype **目前違反**已定規則之處，供另開 UI issue 使用（改 `design/prototype/` 屬畫面修正，要先走 `AGENTS.md` 的 Ready gate；本檔不改畫面。`design/prototype/assets/logo/` 的三個 SVG 現為文字轉外框後的成品，可編輯來源是同目錄的 `*.source.svg`，見 §CIS）。行號是撰寫當時（`main` 的 `eb9a884`）的位置。表中的 Q 項已在 #418 修正，各小節保留原本的清單作為紀錄，行號仍是 `eb9a884` 的位置；修正時與清單不同之處記在 [§#418 修正紀錄](#418-修正紀錄)。
 
 | 類別 | 規則 | 行數 | 狀態 |
 | :--- | :--- | :--- | :--- |
