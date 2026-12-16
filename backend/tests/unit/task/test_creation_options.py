@@ -10,14 +10,19 @@ the options come from data, not from code (Hard Rule 5).
 import copy
 from collections import Counter
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import pytest
 
 from app.modules.task.creation_options import (
     CONFIG_FILE_MAX_BYTES,
+    CREATE_REPLAY_WINDOW,
     DATASET_FILE_MAX_BYTES,
     DATASET_MIN_RECORDS,
+    GUIDELINE_ATTACHMENT_MAX_BYTES,
+    GUIDELINE_ATTACHMENTS_MAX_COUNT,
+    GUIDELINE_TEXT_MAX_LENGTH,
     ITEM_NAME_MAX_LENGTH,
     PREFILL_DISTINCT_VALUES_MAX,
     TASK_CREATION_OPTIONS,
@@ -60,11 +65,18 @@ def _valid() -> dict[str, Any]:
     """A two-category configuration over the stand-in catalog ``alpha``, ``beta``, ``gamma``."""
     return {
         "categories": [
-            {"key": "first", "name": _names(), "selection": "single", "outputTypes": ["alpha"]},
+            {
+                "key": "first",
+                "name": _names(),
+                "selection": "single",
+                "dryRunSampleRatio": 0.12,
+                "outputTypes": ["alpha"],
+            },
             {
                 "key": "second",
                 "name": _names(),
                 "selection": "multiple",
+                "dryRunSampleRatio": 0.18,
                 "outputTypes": ["beta", "gamma"],
             },
         ],
@@ -120,6 +132,7 @@ def test_a_stand_in_configuration_with_one_category_builds() -> None:
                 "key": "classification",
                 "name": _names("分類", "Classification"),
                 "selection": "single",
+                "dryRunSampleRatio": 0.2,
                 "outputTypes": ["single_label"],
             }
         ],
@@ -131,6 +144,7 @@ def test_a_stand_in_configuration_with_one_category_builds() -> None:
 
     assert [c.key for c in options.categories()] == ["classification"]
     assert options.categories()[0].output_types == ("single_label",)
+    assert options.categories()[0].dry_run_sample_ratio == 0.2
     assert [i.key for i in options.input_types()] == ["single_item"]
 
 
@@ -263,3 +277,38 @@ def test_item_names_build_and_follow_the_language() -> None:
 
     assert options.input_types()[1].item_names("en") == ("A", "B")
     assert options.input_types()[0].item_names("en") is None
+
+
+def test_the_shipped_dry_run_sample_ratios_and_guideline_limits() -> None:
+    """The four categories' ratios and the guideline and replay limits (Q12)."""
+    ratios = [c.dry_run_sample_ratio for c in TASK_CREATION_OPTIONS.categories()]
+
+    assert ratios == [0.12, 0.15, 0.15, 0.18]
+    assert (
+        GUIDELINE_TEXT_MAX_LENGTH,
+        GUIDELINE_ATTACHMENTS_MAX_COUNT,
+        GUIDELINE_ATTACHMENT_MAX_BYTES,
+    ) == (10_000, 10, 20_971_520)
+    assert timedelta(hours=24) == CREATE_REPLAY_WINDOW
+
+
+_MISSING = object()
+
+
+@pytest.mark.parametrize(
+    "ratio",
+    [0, 1, True, "0.12", _MISSING],
+    ids=["zero", "one", "true", "string", "missing"],
+)
+def test_a_dry_run_sample_ratio_that_breaks_the_rule_refuses_to_build(ratio: object) -> None:
+    """Scenario: 試標比例不合規則時服務起不來."""
+    data = copy.deepcopy(_valid())
+    if ratio is _MISSING:
+        del data["categories"][0]["dryRunSampleRatio"]
+    else:
+        data["categories"][0]["dryRunSampleRatio"] = ratio
+
+    with pytest.raises(TaskCreationOptionsError) as raised:
+        TaskCreationOptions.from_data(data, STAND_IN)
+
+    assert "categories[0] 'first' dryRunSampleRatio" in str(raised.value)

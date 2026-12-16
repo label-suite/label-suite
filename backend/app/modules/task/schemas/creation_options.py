@@ -324,12 +324,16 @@ class TaskCategoryOption(ResponseModel):
         name: The name in the request's language.
         selection: ``single`` when one of its output types may be chosen, ``multiple``
             when any number may.
+        dry_run_sample_ratio: The share of the dataset step three pre-fills as the
+            per-round sample, above 0 and below 1; the largest of the chosen categories
+            applies.
         output_types: Its output types; each output type sits in exactly one category.
     """
 
     key: str
     name: str
     selection: Literal["single", "multiple"]
+    dry_run_sample_ratio: float
     output_types: list[TaskCreationOutputType]
 
 
@@ -374,6 +378,10 @@ class TaskCreationLimits(ResponseModel):
         item_name_max_length: The most code points of each item-pair name.
         prefill_distinct_values_max: The most distinct values a single-label column
             may seed.
+        guideline_text_max_length: The most code points of each guideline text.
+        guideline_attachments_max_count: The most attachments each guideline group may
+            have.
+        guideline_attachment_max_bytes: The largest guideline attachment, in bytes.
     """
 
     task_name_max_length: int
@@ -382,6 +390,9 @@ class TaskCreationLimits(ResponseModel):
     config_file_max_bytes: int
     item_name_max_length: int
     prefill_distinct_values_max: int
+    guideline_text_max_length: int
+    guideline_attachments_max_count: int
+    guideline_attachment_max_bytes: int
 
 
 class TaskCreationOptionsData(ResponseModel):

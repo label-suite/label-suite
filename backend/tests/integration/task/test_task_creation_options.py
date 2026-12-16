@@ -2,8 +2,8 @@
 "建立選項的內容、語言與標頭", "建立選項端點的其他錯誤"; api-contract §getTaskCreationOptions).
 
 Real login and real matrix. The names follow ``Accept-Language``; every key, the order,
-the selections, the input-field counts, the cues, the six limits, the tree limits, the
-prefill shapes and the entity sources do not. The outer
+the selections, the dry-run sample ratios, the input-field counts, the cues, the nine
+limits, the tree limits, the prefill shapes and the entity sources do not. The outer
 ``message`` stays ``Success`` in English (A8).
 """
 
@@ -24,6 +24,7 @@ CATEGORIES_ZH = [
         "key": "classification",
         "name": "分類",
         "selection": "single",
+        "dryRunSampleRatio": 0.12,
         "outputTypes": [
             {"key": "single_label", "name": "單一標籤"},
             {"key": "multi_label", "name": "多標籤"},
@@ -33,6 +34,7 @@ CATEGORIES_ZH = [
         "key": "regression",
         "name": "回歸",
         "selection": "single",
+        "dryRunSampleRatio": 0.15,
         "outputTypes": [
             {"key": "single_dimension", "name": "單維度"},
             {"key": "multi_dimension", "name": "多維度"},
@@ -42,6 +44,7 @@ CATEGORIES_ZH = [
         "key": "sequence",
         "name": "序列",
         "selection": "multiple",
+        "dryRunSampleRatio": 0.15,
         "outputTypes": [
             {"key": "sequence_tagging", "name": "序列標註"},
             {"key": "entity_recognition", "name": "實體辨識"},
@@ -52,6 +55,7 @@ CATEGORIES_ZH = [
         "key": "generation",
         "name": "生成",
         "selection": "multiple",
+        "dryRunSampleRatio": 0.18,
         "outputTypes": [{"key": "free_text", "name": "自由文字"}],
     },
 ]
@@ -66,6 +70,9 @@ LIMITS = {
     "configFileMaxBytes": 1048576,
     "itemNameMaxLength": 100,
     "prefillDistinctValuesMax": 500,
+    "guidelineTextMaxLength": 10000,
+    "guidelineAttachmentsMaxCount": 10,
+    "guidelineAttachmentMaxBytes": 20971520,
 }
 
 
@@ -121,6 +128,7 @@ def _without_names(data: dict[str, Any]) -> dict[str, Any]:
             {
                 "key": c["key"],
                 "selection": c["selection"],
+                "dryRunSampleRatio": c["dryRunSampleRatio"],
                 "outputTypes": [o["key"] for o in c["outputTypes"]],
             }
             for c in data["categories"]

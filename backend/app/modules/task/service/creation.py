@@ -15,6 +15,9 @@ from app.modules.task.creation_options import (
     CONFIG_FILE_MAX_BYTES,
     DATASET_FILE_MAX_BYTES,
     DATASET_MIN_RECORDS,
+    GUIDELINE_ATTACHMENT_MAX_BYTES,
+    GUIDELINE_ATTACHMENTS_MAX_COUNT,
+    GUIDELINE_TEXT_MAX_LENGTH,
     ITEM_NAME_MAX_LENGTH,
     PREFILL_DISTINCT_VALUES_MAX,
     TASK_CREATION_OPTIONS,
@@ -164,6 +167,7 @@ class TaskCreationService:
                     key=category.key,
                     name=category.name(locale),
                     selection=category.selection,
+                    dry_run_sample_ratio=category.dry_run_sample_ratio,
                     output_types=[
                         TaskCreationOutputType(
                             key=key,
@@ -186,6 +190,9 @@ class TaskCreationService:
                 config_file_max_bytes=CONFIG_FILE_MAX_BYTES,
                 item_name_max_length=ITEM_NAME_MAX_LENGTH,
                 prefill_distinct_values_max=PREFILL_DISTINCT_VALUES_MAX,
+                guideline_text_max_length=GUIDELINE_TEXT_MAX_LENGTH,
+                guideline_attachments_max_count=GUIDELINE_ATTACHMENTS_MAX_COUNT,
+                guideline_attachment_max_bytes=GUIDELINE_ATTACHMENT_MAX_BYTES,
             ),
         )
 
