@@ -146,8 +146,9 @@ function pathIdOf(taskId: string): string {
 
 function readStatus(errors: readonly unknown[], ready: boolean): SettingsReadStatus {
   if (errors.some((error) => classifySaveError(error).kind === "accessLoss")) return "accessLoss";
-  if (ready) return "ready";
-  return errors.some((error) => error !== null) ? "failed" : "loading";
+  // A failed read again shows the tab's error, never the last settings kept in the cache.
+  if (errors.some((error) => error !== null)) return "failed";
+  return ready ? "ready" : "loading";
 }
 
 /** Reads the settings and the settings options of `taskId`. */

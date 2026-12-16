@@ -107,6 +107,26 @@ describe("useTaskSettings", () => {
   });
 });
 
+describe("useTaskSettings when reading again fails", () => {
+  it("shows the load error instead of the last settings", async () => {
+    const detail = detailHandler(settingsData(), settingsError(500, "INTERNAL_ERROR"));
+    server.use(detail.handler, settingsOptionsHandler().handler);
+    const client = createQueryClient();
+    const first = renderHook(() => useTaskSettings(TASK_ID), { wrapper: wrapper(client) });
+    await waitFor(() => {
+      expect(first.result.current.status).toBe("ready");
+    });
+    first.unmount();
+
+    const again = renderHook(() => useTaskSettings(TASK_ID), { wrapper: wrapper(client) });
+
+    await waitFor(() => {
+      expect(again.result.current.status).toBe("failed");
+    });
+    expect(detail.requests()).toHaveLength(2);
+  });
+});
+
 describe("useSaveTaskSettings", () => {
   it("writes the saved settings into the cache and invalidates the task", async () => {
     const saved = settingsData({ name: "新名稱", revision: "r2" });

@@ -44,7 +44,8 @@ function detailTab() {
 /** Opens the settings tab and puts the basics in edit; returns the name field. */
 async function editBasics(user: UserEvent): Promise<HTMLElement> {
   openAt(SETTINGS_URL);
-  await user.click(await screen.findByRole("button", { name: "編輯基本資料" }));
+  // The first page of a run also loads the lazy route and its texts; give it time.
+  await user.click(await screen.findByRole("button", { name: "編輯基本資料" }, { timeout: 3000 }));
   return screen.getByLabelText(/任務名稱/);
 }
 
