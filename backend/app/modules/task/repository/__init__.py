@@ -10,6 +10,7 @@ from app.modules.task.repository.creation import TaskCreationRepository
 from app.modules.task.repository.listing import (
     LIKE_ESCAPE,
     ArchiveTarget,
+    TaskDetailRow,
     TaskFilters,
     TaskKeyword,
     TaskPage,
@@ -28,6 +29,7 @@ __all__ = [
     "TaskFilters",
     "TaskCreationRepository",
     "TaskKeyword",
+    "TaskDetailRow",
     "TaskMembershipRepository",
     "TaskPage",
     "TaskRepository",

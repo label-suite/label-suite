@@ -38,7 +38,7 @@
 ## 1. 後端：讀取任務詳情
 
 - [x] 1.1 狀態轉換共用（sd §元件清單「常數」與 `service/listing.py` 兩列）：把 `backend/app/modules/task/service/listing.py` 私有的 `_status` 移到 `backend/app/modules/task/statuses.py` 成為公開的 `as_task_status(stored)`，`service/listing.py` 改呼叫它，行為不變。先寫 `backend/tests/unit/task/test_statuses.py`（已有就擴充）：五個資料庫值各轉成對應的 `TaskStatus`、認不得的值丟錯，與 `stage_of` 組合後 `draft` → `None`、兩個試標狀態 → `dry_run`、正式標記中與已完成 → `official_run`。驗證：`cd backend && uv run pytest tests/unit/task/test_statuses.py tests/integration/task/test_task_list_payload.py`；`uv run mypy --strict app`。[@backend-developer]
-- [ ] 1.2 讀任務與組回應（sd §元件清單 Repository、Schemas、Service 三列、§欄位遮蔽與測試集答案隔離；ac §Response）：
+- [x] 1.2 讀任務與組回應（sd §元件清單 Repository、Schemas、Service 三列、§欄位遮蔽與測試集答案隔離；ac §Response）：
   - `backend/app/modules/task/repository/listing.py` 加 `TaskRepository.find_detail(task_id)` 與 frozen dataclass `TaskDetailRow`（`id`、`name`、`status`；條件 `archived_at IS NULL`），由 `repository/__init__.py` 匯出。
   - 新增 `backend/app/modules/task/schemas/detail.py`（`TaskDetailData`、`TaskViewerData`，繼承 `ResponseModel`，明列欄位）與 `backend/app/modules/task/service/detail.py`（`TaskDetailService.get(grant)`、依賴工廠 `get_task_detail_service`；`roles` 依 `TASK_ROLES` 順序取自 `grant.task_roles`；三個布林各以 `Authorizer.task_cells(key)` 加 `TaskCells.allows(grant.task_roles)`；讀不到任務丟 `NotFoundError`；只讀、不 commit），由 `service/__init__.py` 匯出。
   - 先寫測試：新增 `backend/tests/integration/task/test_task_detail_service.py`（真 async session，不經 HTTP）：草稿任務的專案負責人得到 spec「專案負責人看得到六個分頁」的 `data`；審核員三個布林皆否；兼任兩者時 `roles` 依序兩個；專案負責人的「編輯任務設定」「管理任務成員與任務角色」兩格關掉時兩個布林為否；`task.lifecycle.manage` 恆為否；授權之後任務才被封存時丟 `NotFoundError`；讀格丟錯時錯誤往上傳、不回否。

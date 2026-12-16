@@ -1,4 +1,4 @@
-"""Task-list reads and the draft archive of the task module (repository layer; B1, B4, B5).
+"""Task-list reads, the task detail read and the draft archive (repository layer; B1, B4, B5).
 
 ``TaskRepository.page`` reads one page of the task list. Whether a task has an output type
 is "the ``outputs`` subtree, as text, contains ``"key"``": a key is lower-case letters and
@@ -41,6 +41,7 @@ __all__ = [
     "TaskFilters",
     "TaskKeyword",
     "TaskPage",
+    "TaskDetailRow",
     "TaskRepository",
     "TaskRow",
     "TaskScope",
@@ -179,8 +180,23 @@ class ArchiveTarget:
     status: str
 
 
+@dataclass(frozen=True)
+class TaskDetailRow:
+    """An open task as the task detail reads it: only what its response shows.
+
+    Attributes:
+        id: The task ID.
+        name: The task name.
+        status: The stored status.
+    """
+
+    id: uuid.UUID
+    name: str
+    status: str
+
+
 class TaskRepository:
-    """Reads the task list and archives draft tasks; never commits.
+    """Reads the task list and one task's detail and archives draft tasks; never commits.
 
     Args:
         session: The async session of the current request.
@@ -299,3 +315,18 @@ class TaskRepository:
             )
         ).first()
         return None if row is None else ArchiveTarget(id=row.id, status=row.status)
+
+    async def find_detail(self, task_id: uuid.UUID) -> TaskDetailRow | None:
+        """Return the task's ID, name and status when it exists and is not archived.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        row = (
+            await self._session.execute(
+                select(Task.id, Task.name, Task.status).where(
+                    Task.id == task_id, Task.archived_at.is_(None)
+                )
+            )
+        ).first()
+        return None if row is None else TaskDetailRow(id=row.id, name=row.name, status=row.status)
