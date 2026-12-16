@@ -8,7 +8,8 @@ bounded body. Every save follows one skeleton: read the open task and its curren
 configuration, compare the ``revision`` (``409 TASK_SETTINGS_CONFLICT``), check the
 content (``400 TASK_SETTINGS_INVALID``), build the new ``config_payload``, write nothing
 when nothing changed, and otherwise write the task in one conditional ``UPDATE`` and add a
-configuration version when the configuration changed. When the conditional write matches
+configuration version when the configuration changed, then read the settings back in the
+same transaction and commit last. When the conditional write matches
 no row, a second read tells why (``_refusal``). The service owns the transaction: it
 commits a write and rolls back on any failure, so a refused save writes nothing. Nothing is
 audited (system-design §稽核). Time comes from the injected clock, read once per save.
@@ -225,11 +226,10 @@ class TaskSettingsUpdateService:
             sampling = next(
                 (r.after for r in resets if r.setting == "samplingValue"), row.sampling_value
             )
-            await self._write(grant, row, update.name, sampling, payload)
+            return await self._write(grant, row, update.name, sampling, payload)
         except BaseException:
             await self._db.rollback()
             raise
-        return await self._reader.detail(grant)
 
     def _planned(
         self, draft: TaskBasicInfoDraft, stored: StoredSettings, locale: str
@@ -292,13 +292,12 @@ class TaskSettingsUpdateService:
                 else config_file_name_of(update.config_file_name)
             )
             config = order_outputs(update.config, stored.selection.output_types)
-            await self._write(
+            return await self._write(
                 grant, row, row.name, row.sampling_value, _payload(stored, config, file_name)
             )
         except BaseException:
             await self._db.rollback()
             raise
-        return await self._reader.detail(grant)
 
     async def _load(
         self, grant: AccessGrant, revision: str
@@ -320,15 +319,20 @@ class TaskSettingsUpdateService:
         name: str,
         sampling_value: int,
         payload: dict[str, Any],
-    ) -> None:
-        """Write the task and, when the configuration changed, a new version; commit.
+    ) -> TaskSettingsDetailData:
+        """Write the task and, when the configuration changed, a new version; commit last.
 
         Nothing is written when the name, the sample and the configuration are all as
-        stored (design D7).
+        stored (design D7). The settings returned are read inside the same transaction
+        before the commit, so a failed read-back rolls the write back with everything
+        else and no error ever leaves a save behind.
+
+        Returns:
+            The settings as they stand after the save, with the new ``revision``.
         """
         changed = payload != row.config_payload
         if not changed and name == row.name and sampling_value == row.sampling_value:
-            return
+            return await self._reader.detail(grant)
         now = self._clock()
         version_id = uuid.uuid4() if changed else row.config_version_id
         values = TaskCurrentValues(name, version_id, sampling_value)
@@ -349,7 +353,9 @@ class TaskSettingsUpdateService:
                 digest=content_digest(payload),
                 now=now,
             )
+        data = await self._reader.detail(grant)
         await self._db.commit()
+        return data
 
     async def _refusal(self, grant: AccessGrant, task_id: uuid.UUID) -> NoReturn:
         """Raise the error that explains why the conditional write changed no row."""
@@ -367,7 +373,10 @@ class TaskSettingsUpdateService:
 
 
 def build_task_settings_update_service(
-    db: AsyncSession, *, tasks: TaskSettingsRepository | None = None
+    db: AsyncSession,
+    *,
+    tasks: TaskSettingsRepository | None = None,
+    reader: TaskSettingsService | None = None,
 ) -> TaskSettingsUpdateService:
     """Return the service over ``db`` and the shipped configuration.
 
@@ -375,13 +384,15 @@ def build_task_settings_update_service(
         db: The request's session.
         tasks: A stand-in repository, for fault injection in tests; built over ``db``
             when omitted.
+        reader: A stand-in settings reader, for fault injection in tests; built over
+            ``db`` when omitted.
     """
     return TaskSettingsUpdateService(
         db,
         rules=_SHIPPED_RULES,
         options=TASK_CREATION_OPTIONS,
         roles=TaskRoleReader(),
-        reader=TaskSettingsService(db),
+        reader=reader or TaskSettingsService(db),
         tasks=tasks,
     )
 
