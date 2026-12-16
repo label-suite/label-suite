@@ -182,8 +182,11 @@ function RowButtons({ label, first, last, deepest, actions }: RowButtonsProps) {
 /**
  * One node of the taxonomy tree (ui-design §階層標籤樹 節點列): the lead
  * (disclosure and colour or folder), the name with the child count while
- * collapsed, the id, and the five structure buttons. The tree item is the
- * roving Tab stop; its own keys go to the tree.
+ * collapsed, the id, and the five structure buttons. The name keeps the
+ * prototype's minimum width (`task-config.css` `.taxonomy-node-row`, 110px);
+ * where a deep row has no room, the id and the buttons wrap together to the
+ * next line at the right.
+ * The tree item is the roving Tab stop; its own keys go to the tree.
  */
 export function TaxonomyTreeRow({
   node,
@@ -219,7 +222,7 @@ export function TaxonomyTreeRow({
         if (event.target === event.currentTarget) actions.onKeyDown(event);
       }}
     >
-      <div className="group/row flex items-center gap-(--space-xs) rounded-(--radius-sm) px-1 py-1 hover:bg-muted max-[480px]:grid max-[480px]:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="group/row flex flex-wrap items-center gap-(--space-xs) rounded-(--radius-sm) px-1 py-1 hover:bg-muted max-[480px]:grid max-[480px]:grid-cols-[auto_minmax(0,1fr)]">
         <span className="flex items-center gap-(--space-xs)">
           <RowLead
             node={node}
@@ -229,7 +232,7 @@ export function TaxonomyTreeRow({
             actions={actions}
           />
         </span>
-        <span className="flex min-w-0 flex-1 items-center gap-(--space-xs) max-[480px]:basis-auto">
+        <span className="flex min-w-28 flex-1 items-center gap-(--space-xs) max-[480px]:min-w-0 max-[480px]:basis-auto">
           <Input
             value={node.name}
             placeholder={t("labelConfig.tree.namePlaceholder")}
@@ -246,17 +249,19 @@ export function TaxonomyTreeRow({
             </Badge>
           ) : null}
         </span>
-        <Input
-          value={node.id}
-          placeholder={t("labelConfig.tree.idPlaceholder")}
-          aria-label={t("labelConfig.tree.idLabel", { name: node.name })}
-          data-testid="taxonomy-node-id-input"
-          className="h-8 w-32 max-[480px]:col-start-2 max-[480px]:w-full border-transparent font-mono text-(length:--text-label) text-muted-foreground hover:border-input"
-          onChange={(event) => {
-            actions.onSetId(event.target.value);
-          }}
-        />
-        <RowButtons label={label} first={first} last={last} deepest={deepest} actions={actions} />
+        <span className="ml-auto flex items-center gap-(--space-xs) max-[480px]:col-start-2 max-[480px]:ml-0 max-[480px]:flex-col max-[480px]:items-stretch">
+          <Input
+            value={node.id}
+            placeholder={t("labelConfig.tree.idPlaceholder")}
+            aria-label={t("labelConfig.tree.idLabel", { name: node.name })}
+            data-testid="taxonomy-node-id-input"
+            className="h-8 w-32 max-[480px]:col-start-2 max-[480px]:w-full border-transparent font-mono text-(length:--text-label) text-muted-foreground hover:border-input"
+            onChange={(event) => {
+              actions.onSetId(event.target.value);
+            }}
+          />
+          <RowButtons label={label} first={first} last={last} deepest={deepest} actions={actions} />
+        </span>
       </div>
       {children}
     </div>
