@@ -4,14 +4,14 @@ description: '系統管理員在這頁管理全平台帳號、系統角色與帳
 category: '規格書'
 tags: [規格書, 系統管理, 已定案]
 createdAt: '2026-11-04'
-updatedAt: '2026-12-14'
+updatedAt: '2026-12-16'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 06-01 使用者管理
 
-:badge[已定案]{variant="success"} :badge[變更 #1070]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1070"} :badge[系統管理]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #1090]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1090"} :badge[系統管理]{variant="neutral"}
 
 > 來源：舊規格 `specs/admin/006-user-management/spec.md` v1.4.0（`label-suite` repo，2026-10-12），以及 2026-10-29 的決議（#17）；依 Issue #32 改寫為新的章節結構
 > 參考畫面：`design/prototype/pages/admin/user-management.html`
@@ -140,9 +140,9 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 
 ### 存取與分頁切換
 
-系統管理員從側欄進入「系統管理」，在<mark>「使用者管理」、「角色設定」與「回報管理」三個分頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>之間切換。
+系統管理員從側欄進入「系統管理」，在「使用者管理」、「角色設定」與「回報管理」三個分頁之間切換。
 1. 進入「系統管理」 → 預設停在「使用者管理」分頁，顯示全平台帳號列表
-2. 點擊「角色設定」分頁 → 進入[規格 06-02 角色設定](./02-role-settings.mdx)<mark>；點擊「回報管理」分頁 → 進入[規格 06-03 回報管理](./03-report-management.mdx)</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
+2. 點擊「角色設定」分頁 → 進入[規格 06-02 角色設定](./02-role-settings.mdx)；點擊「回報管理」分頁 → 進入[規格 06-03 回報管理](./03-report-management.mdx)
 3. 未登入的訪客開啟本頁 → 導向登入頁
 4. 平台成員開啟本頁 → 導向儀表板，看不到任何帳號資料
 - 每次開啟或操作，都依帳號「當下」的系統角色與權限判斷；被降級或停用的人，即使仍在登入中，下一次操作就被擋下
@@ -157,6 +157,11 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 4. 沒有符合的帳號 → 顯示「找不到符合條件的使用者」與「請嘗試清除篩選條件或使用不同的關鍵字」，並提供「清除篩選」
 5. 點擊「清除篩選」 → 清空關鍵字與兩個篩選，回到完整列表
 6. 換頁或切換每頁筆數 → 保留目前的關鍵字與篩選條件
+7. <mark>關鍵字、角色篩選、狀態篩選、每頁筆數與頁次 → 都寫進網址，頁次從 1 起算；重新整理，或把網址貼給同事，看到的是同一組查詢條件（看得到哪些帳號仍依對方自己的權限）</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
+8. <mark>網址上的頁次無效（不是正整數，例如 0、負數、小數或不是數字），或超過最後一頁 → 回到第 1 頁，並把網址整理成第 1 頁的樣子；整理網址不新增瀏覽紀錄，使用者按瀏覽器的上一頁不會回到那個無效的網址；頁面不報錯（[§已確認決議](#已確認決議) Q22）</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
+9. <mark>網址上的頁次帶前導零（例如 007）→ 當成第 7 頁，並把網址整理成 7；整理網址同樣不新增瀏覽紀錄（[§已確認決議](#已確認決議) Q22）</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
+10. <mark>網址上有這一頁不使用的參數 → 整理網址時照樣保留，只改這一頁認得的參數（[§已確認決議](#已確認決議) Q22）</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
+11. <mark>舊連結帶著位移量參數 → 忽略它，停在第 1 頁，並把它從網址拿掉；不換算成頁次（[§已確認決議](#已確認決議) Q22）</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
 - 每列顯示姓名、Email、系統角色、狀態、建立時間與操作；欄位規則見 [§資料欄位](#資料欄位)
 - 預設依建立時間由新到舊排序，剛新增的帳號在最前面
 - 每頁預設 20 筆，可以切換為 50 或 100 筆；列表下方顯示總筆數與目前頁數（例：「共 24 筆 · 第 1 / 2 頁」）
@@ -296,6 +301,11 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 - **帳號列表**
   - 篩選後沒有任何帳號 → 顯示空狀態與「清除篩選」，不顯示錯誤
   - 篩選後結果超過一頁 → 換頁時保留關鍵字與篩選條件
+  - <mark>網址上的頁次是 0、負數、小數或不是數字 → 回到第 1 頁，網址整理成第 1 頁的樣子，不報錯</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
+  - <mark>網址上的頁次超過最後一頁 → 回到第 1 頁，網址整理成第 1 頁的樣子，不報錯；不停在最後一頁</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
+  - <mark>網址上的頁次是 007 → 顯示第 7 頁，網址整理成 7</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
+  - <mark>網址上有這一頁不使用的參數，同時頁次無效 → 回到第 1 頁，那個不使用的參數仍留在網址上</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
+  - <mark>舊連結帶著位移量參數 → 停在第 1 頁，位移量從網址拿掉</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
 - **新增帳號**
   - 新增時郵件服務暫時無法寄信 → 不建立帳號，表單保留，系統管理員可以稍後再按一次「儲存」
   - 這個部署沒有設定寄信服務 → 帳號建立，那一列出現「信未寄出」，系統管理員從伺服器紀錄取出連結轉給對方
@@ -420,7 +430,14 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 | 06-01-S89 | 刪除時解除 Google 連結 | 帳號 B 已停用，連結了一個 Google 帳號 | 系統管理員刪除 B | B 不再連結任何 Google 帳號 |
 | 06-01-S90 | 解除後的 Google 帳號可以連到新帳號 | 帳號 B 刪除前連結的 Google 帳號，與 B 原本的 Email 已用來建立新帳號 C | C 在個人設定連結那個 Google 帳號 | 連結成功，C 之後可以用那個 Google 帳號登入 |
 | 06-01-S91 | 錯誤通知蓋在異動紀錄面板上時按 Esc | 系統管理員已開啟某個帳號的異動紀錄面板，頁面上有一則錯誤通知蓋在面板上 | 按 Esc | 面板關閉，回到列表；錯誤通知仍留在頁面上 |
-| 06-01-S92 | 切換到回報管理 | <mark>系統管理員在使用者管理分頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>點擊「回報管理」分頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>進入回報管理頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 06-01-S92 | 切換到回報管理 | 系統管理員在使用者管理分頁 | 點擊「回報管理」分頁 | 進入回報管理頁 |
+| 06-01-S93 | 查詢條件寫進網址 | <mark>系統管理員在使用者管理分頁，已輸入關鍵字、選了角色與狀態篩選、改為每頁 50 筆並換到第 2 頁</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>重新整理頁面</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>畫面還原同一組關鍵字、角色與狀態篩選、每頁 50 筆與第 2 頁，看到同一批帳號；網址上的頁次是 2</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
+| 06-01-S94 | 網址上的頁次無效 | <mark>網址上的頁次是無效值：(1) 0 或負數；(2) 小數或不是數字</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>用那個網址進入</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>顯示第 1 頁，網址整理成第 1 頁的樣子，頁面不報錯</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
+| 06-01-S95 | 網址上的頁次超過最後一頁 | <mark>查詢結果共 2 頁，網址上的頁次是 9</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>用那個網址進入</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>顯示第 1 頁，不停在最後一頁，網址整理成第 1 頁的樣子，頁面不報錯</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
+| 06-01-S96 | 網址上的頁次帶前導零 | <mark>查詢結果共 8 頁，網址上的頁次是 007</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>用那個網址進入</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>顯示第 7 頁，網址整理成 7</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
+| 06-01-S97 | 整理網址不新增瀏覽紀錄 | <mark>使用者從別的頁面進入使用者管理頁，網址上的頁次是 9、超過最後一頁，進入後網址已被整理</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>按瀏覽器的上一頁</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>回到進入前的頁面，不會回到那個無效的網址</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
+| 06-01-S98 | 整理網址時保留不認得的參數 | <mark>網址上有這一頁不使用的參數，頁次無效</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>用那個網址進入</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>顯示第 1 頁，網址上的頁次已整理，那個不使用的參數仍留在網址上</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
+| 06-01-S99 | 舊連結的位移量參數 | <mark>網址上帶著舊的位移量參數</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>用那個網址進入</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>顯示第 1 頁，位移量從網址拿掉，沒有被換算成頁次</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
 
 ## 待釐清
 
@@ -629,10 +646,21 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 > 落地位置：[§邊界情況（Edge Case）](#邊界情況edge-case)的異動紀錄、[§驗收標準](#驗收標準)的「錯誤通知蓋在異動紀錄面板上時按 Esc」。
 > 來源：維護者 2026-12-10，[#1012](https://github.com/label-suite/label-suite/issues/1012)
 
+### Q22. 網址上的頁次無效、超過最後一頁或帶前導零，列表怎麼處理？（已定案，維護者裁定 2026-12-16）
+
+- [x] **無效或超過最後一頁一律回第 1 頁並整理網址、不新增瀏覽紀錄；007 當成第 7 頁並整理成 7；網址上這一頁不使用的參數保留；舊連結的位移量參數忽略、回第 1 頁並拿掉**
+- [ ] 超過最後一頁時拉回最後一頁
+- [ ] 整理網址時只留這一頁認得的參數
+
+> 理由：與[規格 03-01 §查詢條件保留在網址](../03-task-management/01-task-list.mdx#查詢條件保留在網址)的作法一致，兩個列表頁的網址行為相同；原本沒有條文，超過最後一頁時依現況拉回最後一頁，與任務列表不同。
+> 落地位置：[§帳號列表](#帳號列表)第 7 至 11 條、[§邊界情況（Edge Case）](#邊界情況edge-case)的帳號列表、[§驗收標準](#驗收標準)。
+> 來源：維護者 2026-12-16 的問答裁定，[#1090](https://github.com/label-suite/label-suite/issues/1090)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1090](https://github.com/label-suite/label-suite/issues/1090) | 2026-12-16 | 頁首、§規格 › 帳號列表（第 7 至 11 條）、§邊界情況（帳號列表）、§驗收標準（新增 `06-01-S93`～`06-01-S99`）、§已確認決議；清掉上一輪（#1070）的變更標示，內容不變 | 規格沒有寫查詢條件與頁次在網址上的行為；網址上的頁次無效或超過最後一頁時沒有條文 | 查詢條件、每頁筆數與頁次寫進網址（頁次從 1 起算）；無效或超過最後一頁回第 1 頁並整理網址、不新增瀏覽紀錄；007 當成第 7 頁；保留不使用的參數；舊連結的位移量參數忽略、回第 1 頁 | **新增 Q22**（維護者裁定 2026-12-16，#1090） |
 | [#1070](https://github.com/label-suite/label-suite/issues/1070) | 2026-12-14 | 頁首、§規格 › 存取與分頁切換（摘要句、第 2 條）、§驗收標準（新增 `06-01-S92`）；清掉上一輪（#1012）的變更標示，內容不變 | 系統管理有兩個分頁 | 多第三個分頁「回報管理」 | 無本頁新決議；依[規格 06-03 §已確認決議](./03-report-management.mdx#已確認決議) Q1 |
 | [#1012](https://github.com/label-suite/label-suite/issues/1012) | 2026-12-10 | 頁首、§邊界情況（異動紀錄）、§驗收標準、§已確認決議；清掉上一輪（#942）的變更標示，內容不變 | 規格沒有寫異動紀錄面板開著、頁面上的錯誤通知蓋在面板上時按 Esc 會怎樣 | 面板關閉，錯誤通知留在頁面上；新增 Scenario `06-01-S91`。這是現況的明文化，使用者管理不需要改行為 | **新增 Q21**（維護者裁定 2026-12-10，#1012） |
 | [#942](https://github.com/label-suite/label-suite/issues/942) | 2026-12-06 | §業務流程（刪除帳號 第 2 步）、§刪除帳號、§卡控機制、§驗收標準、§已確認決議 | 刪除只寫清掉姓名與 Email；沒說 Google 連結；對已刪除的帳號再刪除一次被擋下（S81） | 刪除時清掉所有個資並解除 Google 連結；再刪除一次視為已完成、不多記一筆；新增 Scenario `06-01-S88`～`06-01-S90` | **新增 Q18～Q20**（維護者裁定 2026-12-06） |
