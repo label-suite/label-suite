@@ -20,7 +20,9 @@ from tests.support.profile import assert_error
 from tests.support.task_create import config_for
 from tests.support.task_list import Role, sign_in
 from tests.support.task_settings import (
+    basic_info_path,
     create_task,
+    impact_path,
     label_config_path,
     read_detail,
     send,
@@ -31,7 +33,7 @@ pytestmark = pytest.mark.integration
 
 LIMIT = 2 * 1024 * 1024
 JSON_HEADERS = {"Content-Type": "application/json", "Accept-Language": "en"}
-WRITES: list[Callable[[uuid.UUID], str]] = [label_config_path]
+WRITES: list[Callable[[uuid.UUID], str]] = [impact_path, basic_info_path, label_config_path]
 
 
 def _padded(revision: str, size: int) -> bytes:
@@ -45,8 +47,10 @@ def _padded(revision: str, size: int) -> bytes:
 async def _put(
     browser: Browser, path: str, content: bytes | AsyncIterator[bytes], **headers: str
 ) -> httpx.Response:
+    """Send ``content`` with the write's own method: the impact check is a ``POST``."""
+    method = "POST" if path.endswith("-impacts") else "PUT"
     return await browser.request(
-        "PUT", path, csrf=True, content=content, headers={**JSON_HEADERS, **headers}
+        method, path, csrf=True, content=content, headers={**JSON_HEADERS, **headers}
     )
 
 
@@ -69,7 +73,7 @@ async def test_one_byte_over_the_limit_is_a_json_413(
     leader, task_id = await create_task(client, account_db)
     before = await read_detail(leader, task_id)
 
-    response = await _put(leader, path(task_id), _padded(before["revision"], LIMIT + 1))
+    response = await _put(leader, path(task_id), b" " * (LIMIT + 1))
 
     assert_error(response, 413, "TASK_SETTINGS_REQUEST_TOO_LARGE")
     assert response.headers["Content-Type"].startswith("application/json")

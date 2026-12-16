@@ -41,8 +41,10 @@ from app.modules.task.repository import (
 )
 from app.modules.task.schemas import (
     TaskBasicInfoDraft,
+    TaskBasicInfoImpactData,
     TaskBasicInfoUpdate,
     TaskLabelConfigUpdate,
+    TaskSettingResetData,
     TaskSettingsDetailData,
 )
 from app.modules.task.service.memberships import TaskRoleReader
@@ -137,6 +139,41 @@ class TaskSettingsUpdateService:
         self._reader = reader
         self._tasks = tasks or TaskSettingsRepository(db)
         self._clock = clock
+
+    async def impact(
+        self, grant: AccessGrant, draft: TaskBasicInfoDraft, locale: str
+    ) -> TaskBasicInfoImpactData:
+        """Return what saving ``draft`` would reset, checking it as the save would.
+
+        It reads, compares the revision and checks the content like ``update_basic_info``
+        and computes the resets with the same ``plan_resets``, then rolls back: nothing
+        is written or committed.
+
+        Args:
+            grant: The ``task.detail.edit`` grant of the task-scoped request.
+            draft: The basic info section as it would be saved.
+            locale: The request's language, for the defaults of a new output type.
+
+        Returns:
+            Each value that differs after the save, with its current and later value.
+
+        Raises:
+            NotFoundError: The task does not exist or was archived.
+            TaskSettingsConflictError: ``draft.revision`` is not the current one.
+            TaskSettingsInvalidError: The content breaks a rule.
+            Exception: Whatever the database raises, unchanged.
+        """
+        try:
+            _, stored = await self._load(grant, draft.revision)
+            _, resets = self._planned(draft, stored, locale)
+        finally:
+            await self._db.rollback()
+        return TaskBasicInfoImpactData(
+            resets=[
+                TaskSettingResetData(setting=r.setting, current=r.current, after=r.after)
+                for r in resets
+            ]
+        )
 
     async def update_basic_info(
         self, grant: AccessGrant, update: TaskBasicInfoUpdate, locale: str

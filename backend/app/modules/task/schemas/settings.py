@@ -24,9 +24,11 @@ __all__ = [
     "Revision",
     "StoredFieldRole",
     "TaskBasicInfoDraft",
+    "TaskBasicInfoImpactData",
     "TaskBasicInfoUpdate",
     "TaskCreatorData",
     "TaskLabelConfigUpdate",
+    "TaskSettingResetData",
     "TaskSettingsDetailData",
 ]
 
@@ -131,3 +133,27 @@ class TaskBasicInfoUpdate(TaskBasicInfoDraft):
     """
 
     acknowledge_resets: StrictBool
+
+
+class TaskSettingResetData(ResponseModel):
+    """One value a basic-info save would reset.
+
+    Attributes:
+        setting: Which setting.
+        current: Its stored value.
+        after: Its value after the save.
+    """
+
+    setting: Literal["samplingValue"]
+    current: int
+    after: int
+
+
+class TaskBasicInfoImpactData(ResponseModel):
+    """What a basic-info save would reset; nothing was written.
+
+    Attributes:
+        resets: Each value that differs after the save; empty when there is none.
+    """
+
+    resets: list[TaskSettingResetData]

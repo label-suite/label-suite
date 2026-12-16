@@ -52,9 +52,11 @@ from app.modules.task.schemas.settings import (
     TASK_SETTINGS_REQUEST_MAX_BYTES,
     StoredFieldRole,
     TaskBasicInfoDraft,
+    TaskBasicInfoImpactData,
     TaskBasicInfoUpdate,
     TaskCreatorData,
     TaskLabelConfigUpdate,
+    TaskSettingResetData,
     TaskSettingsDetailData,
 )
 from app.modules.task.schemas.task_create import (
@@ -74,7 +76,9 @@ __all__ = [
     "TASK_SETTINGS_REQUEST_MAX_BYTES",
     "StoredFieldRole",
     "TaskBasicInfoDraft",
+    "TaskBasicInfoImpactData",
     "TaskBasicInfoUpdate",
+    "TaskSettingResetData",
     "TaskCreatorData",
     "TaskLabelConfigUpdate",
     "TaskSettingsDetailData",

@@ -28,6 +28,7 @@ from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
 from tests.support.task_settings import (
     basic_info_path,
     create_task,
+    impact_path,
     label_config_path,
     read_detail,
     send,
@@ -62,9 +63,16 @@ def _basic_info(detail: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _impact(detail: dict[str, Any]) -> dict[str, Any]:
+    body = _basic_info(detail)
+    del body["acknowledgeResets"]
+    return body
+
+
 WRITES: list[Write] = [
-    ("PUT", label_config_path, _label_config),
+    ("POST", impact_path, _impact),
     ("PUT", basic_info_path, _basic_info),
+    ("PUT", label_config_path, _label_config),
 ]
 """Each write endpoint: its method, path and a valid body built from the read settings."""
 

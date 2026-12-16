@@ -18,11 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from tests.support.browser import Browser
 from tests.support.task_authz import ANSWER_WORDS, assert_status
 from tests.support.task_create import PDF, FilePart, config_for
-from tests.support.task_list import Role, sign_in
+from tests.support.task_list import Role, set_task_cell, sign_in
 from tests.support.task_settings import (
     DETAIL_KEYS,
+    basic_info_path,
     create_task,
     detail_path,
+    impact_path,
     label_config_path,
     options_path,
     read_detail,
@@ -103,13 +105,28 @@ async def test_an_annotator_alone_is_refused_by_the_writes_without_any_content(
     assert (await leader.sign_in("leader@example.com")).status_code == 201
     before = await read_detail(leader, task_id)
     annotator = await sign_in(client, account_db, "n@example.com", Role(task_id, "annotator"))
+    await set_task_cell(matrix_db, "annotator", "task.detail.edit", True)
+    draft = {
+        "revision": before["revision"],
+        "name": NAME,
+        "categories": before["categories"],
+        "inputType": before["inputType"],
+        "outputTypes": before["outputTypes"],
+        "fieldRoles": before["fieldRoles"],
+        "threadFields": None,
+    }
     label_config = {
         "revision": before["revision"],
         "config": before["config"],
         "configFileName": None,
     }
+    writes = [
+        ("POST", impact_path(task_id), draft),
+        ("PUT", basic_info_path(task_id), {**draft, "acknowledgeResets": True}),
+        ("PUT", label_config_path(task_id), label_config),
+    ]
 
-    for method, path, body in [("PUT", label_config_path(task_id), label_config)]:
+    for method, path, body in writes:
         response = await send(annotator, method, path, body)
         assert_status(response, 403, "PERMISSION_DENIED")
         for word in (*REFUSAL_WORDS, str(task_id), *ANSWER_WORDS):

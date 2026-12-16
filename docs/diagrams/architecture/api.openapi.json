@@ -2979,6 +2979,132 @@
         "title": "TaskAutoInputGuess",
         "type": "object"
       },
+      "TaskBasicInfoDraft": {
+        "additionalProperties": false,
+        "description": "The basic info section as sent to the impact check; every field is required.\n\nAttributes:\n    revision: The ``revision`` last read.\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each stored column and its role; ``unused`` columns stop being stored.\n    thread_fields: The thread columns, or ``None`` when there is no thread.",
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "fieldRoles": {
+            "additionalProperties": {
+              "enum": [
+                "unused",
+                "evidence",
+                "input",
+                "output"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 1000,
+            "title": "Fieldroles",
+            "type": "object"
+          },
+          "inputType": {
+            "title": "Inputtype",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outputTypes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "revision": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Revision",
+            "type": "string"
+          },
+          "threadFields": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskThreadFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "revision",
+          "name",
+          "categories",
+          "inputType",
+          "outputTypes",
+          "fieldRoles",
+          "threadFields"
+        ],
+        "title": "TaskBasicInfoDraft",
+        "type": "object"
+      },
+      "TaskBasicInfoImpactData": {
+        "additionalProperties": false,
+        "description": "What a basic-info save would reset; nothing was written.\n\nAttributes:\n    resets: Each value that differs after the save; empty when there is none.",
+        "properties": {
+          "resets": {
+            "items": {
+              "$ref": "#/components/schemas/TaskSettingResetData"
+            },
+            "title": "Resets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "resets"
+        ],
+        "title": "TaskBasicInfoImpactData",
+        "type": "object"
+      },
+      "TaskBasicInfoImpactDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskBasicInfoImpactData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskBasicInfoImpactDataResponse",
+        "type": "object"
+      },
       "TaskBasicInfoUpdate": {
         "additionalProperties": false,
         "description": "The basic info section as one save.\n\nAttributes:\n    acknowledge_resets: Whether the caller confirmed the values this save resets.",
@@ -4282,6 +4408,32 @@
           "label"
         ],
         "title": "TaskSettingChoice",
+        "type": "object"
+      },
+      "TaskSettingResetData": {
+        "additionalProperties": false,
+        "description": "One value a basic-info save would reset.\n\nAttributes:\n    setting: Which setting.\n    current: Its stored value.\n    after: Its value after the save.",
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "setting": {
+            "const": "samplingValue",
+            "title": "Setting",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setting",
+          "current",
+          "after"
+        ],
+        "title": "TaskSettingResetData",
         "type": "object"
       },
       "TaskSettingsDetailData": {
@@ -9055,6 +9207,160 @@
           }
         },
         "summary": "Update Task Basic Info",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-basic-info-impacts": {
+      "post": {
+        "description": "Report what saving a draft task's basic info would reset, without saving it.\n\nThe same callers, task status, revision and checks as saving the basic info apply.\nEach setting that would change is listed with its current value and the value after\nthe save; nothing is listed when only the name, column roles or thread columns change.",
+        "operationId": "createTaskBasicInfoImpact",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskBasicInfoDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskBasicInfoImpactDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Task Basic Info Impact",
         "tags": [
           "task"
         ]

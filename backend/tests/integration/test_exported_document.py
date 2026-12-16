@@ -132,12 +132,12 @@ def test_the_password_link_operations_follow_the_contract(
     assert "201" not in operation["responses"]
 
 
-OPERATION_COUNT = 50
+OPERATION_COUNT = 51
 """Health, the thirteen sign-in and account-flow operations, the thirteen profile settings,
 the eight user-management operations, the three role-settings operations, the
 dashboard entry access, the four task-list operations, the task creation options,
-creating a task, reading a task's detail, the two task-settings reads and saving the
-basic info and the label settings."""
+creating a task, reading a task's detail, the two task-settings reads, the basic-info
+impact check and saving the basic info and the label settings."""
 
 
 def test_the_api_has_the_expected_number_of_operations(exported: dict[str, Any]) -> None:

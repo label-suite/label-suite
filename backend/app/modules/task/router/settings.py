@@ -39,6 +39,8 @@ from app.modules.task.router.common import (
 )
 from app.modules.task.schemas import (
     TASK_SETTINGS_REQUEST_MAX_BYTES,
+    TaskBasicInfoDraft,
+    TaskBasicInfoImpactData,
     TaskBasicInfoUpdate,
     TaskCreationOptionsData,
     TaskLabelConfigUpdate,
@@ -66,7 +68,11 @@ Settings = Annotated[TaskSettingsService, Depends(get_task_settings_service)]
 Creation = Annotated[TaskCreationService, Depends(get_task_creation_service)]
 Updating = Annotated[TaskSettingsUpdateService, Depends(get_task_settings_update_service)]
 
-REQUEST_MODELS: tuple[type[RequestModel], ...] = (TaskBasicInfoUpdate, TaskLabelConfigUpdate)
+REQUEST_MODELS: tuple[type[RequestModel], ...] = (
+    TaskBasicInfoDraft,
+    TaskBasicInfoUpdate,
+    TaskLabelConfigUpdate,
+)
 """The request models the writes read themselves; registered as OpenAPI components."""
 
 _WRITE_RESPONSES: dict[int | str, dict[str, Any]] = {
@@ -140,6 +146,26 @@ async def get_task_settings_options(
     """
     data = service.options(locale_of(request))
     no_store(response, by_language=True)
+    return ok(data, request)
+
+
+@router.post(
+    "/tasks/{taskId}/task-basic-info-impacts",
+    openapi_extra=_json_body(TaskBasicInfoDraft),
+    responses=_WRITE_RESPONSES,
+)
+async def create_task_basic_info_impact(
+    request: Request, response: Response, _task_id: TaskId, grant: EditGrant, service: Updating
+) -> ApiResponse[TaskBasicInfoImpactData]:
+    """Report what saving a draft task's basic info would reset, without saving it.
+
+    The same callers, task status, revision and checks as saving the basic info apply.
+    Each setting that would change is listed with its current value and the value after
+    the save; nothing is listed when only the name, column roles or thread columns change.
+    """
+    draft = await _read_body(request, TaskBasicInfoDraft)
+    data = await service.impact(grant, draft, locale_of(request))
+    no_store(response, by_language=False)
     return ok(data, request)
 
 
