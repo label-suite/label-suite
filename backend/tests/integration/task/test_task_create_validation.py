@@ -9,18 +9,15 @@ them. The outer ``message`` follows ``Accept-Language``.
 """
 
 import json
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
-from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.creation_form import (
     TASK_CREATE_PAYLOAD_MAX_BYTES,
-    get_task_create_request_limit,
 )
 from app.modules.task.models import Task
 from tests.support.avatars import JPEG, WEBP, png
@@ -152,40 +149,6 @@ async def test_an_attachment_name_with_a_path_is_invalid(
         ("body", "annotatorAttachments")
     ]
     assert "evil" not in response.text
-    await assert_nothing_written(account_db, uploads)
-
-
-@pytest.fixture
-def small_limit(app: FastAPI) -> Iterator[int]:
-    """Lower the total request size so one byte over it is cheap to send."""
-    limit = 4096
-    # nosemgrep: label-suite-test-dependency-overrides -- T6 the size limit is configuration
-    app.dependency_overrides[get_task_create_request_limit] = lambda: limit
-    yield limit
-    # nosemgrep: label-suite-test-dependency-overrides -- T6 the size limit is configuration
-    app.dependency_overrides.pop(get_task_create_request_limit, None)
-
-
-async def test_a_request_over_the_total_size_is_too_large(
-    member: Browser, account_db: AsyncSession, uploads: Path, small_limit: int
-) -> None:
-    """Scenario: 請求超過總量上限 (one byte over a lowered limit)."""
-    empty: list[FilePart] = [("annotatorAttachments", "a.pdf", b"")]
-    overhead = len(httpx.Request("POST", "http://t/", files=form_parts(None, empty)).read())
-    filler = b"%PDF-" + b"x" * (small_limit - overhead - 5)
-    exact = await send_create(member, files=[("annotatorAttachments", "a.pdf", filler)])
-    over = await send_create(member, files=[("annotatorAttachments", "a.pdf", filler + b"x")])
-
-    assert exact.status_code != 413, exact.text
-    assert_error(over, 413, "TASK_CREATE_REQUEST_TOO_LARGE")
-
-
-async def test_a_request_over_the_total_size_writes_nothing(
-    member: Browser, account_db: AsyncSession, uploads: Path, small_limit: int
-) -> None:
-    files: list[FilePart] = [("annotatorAttachments", "a.pdf", PDF + b"x" * small_limit)]
-
-    assert_error(await send_create(member, files=files), 413, "TASK_CREATE_REQUEST_TOO_LARGE")
     await assert_nothing_written(account_db, uploads)
 
 

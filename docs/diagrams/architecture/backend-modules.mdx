@@ -2596,7 +2596,7 @@ sequenceDiagram
 
 - **授權**：授權依賴每個請求都重讀那一格，同一次建立的重送也一樣，所以送出後被收回權限的人重送時回 `403 PERMISSION_DENIED`，不回任務；登入狀態失效回 `401`。CSRF 由 `CsrfMiddleware` 檢查（不在放行清單）。
 - **帳號核對**：選用標頭 `X-Expected-Account-Id` 與 [§account](#account) 個人設定三個端點同名、同一個型別與比對；比對寫成接在 `require_permission(task.create)` 之後的依賴 `require_expected_account`（以 grant 為參數，所以一定在授權之後）；帶了而不等於 `principal.user_id` 時丟 `TaskCreateAccountMismatchError`，回 `403 TASK_CREATE_ACCOUNT_MISMATCH`，handler 不執行、什麼都不讀也不寫。另立錯誤碼而不沿用個人設定的 `PERMISSION_DENIED`，因為新增任務的畫面要把「換了帳號」與「權限被收回」分開顯示。router 之間不能互相 import，宣告在 `router.py` 照同樣寫法寫一份；CORS 清單本來就有這個標頭。
-- **請求**：`multipart/form-data`。`payload` 一段 JSON（`TaskCreateFields`，未知欄位拒收），加上兩組附件 `annotatorAttachments`、`reviewerAttachments`（各自依序、可以沒有）。`Idempotency-Key` 標頭是瀏覽器為「同一次建立」產生的 UUID；它不宣告成型別化的 `Header` 參數，由 handler 讀出再轉成 UUID（OpenAPI 以 `openapi_extra` 列為必填標頭），缺少或不是 UUID 回 `422 VALIDATION_FAILED`，所以判定順序是 `401` → `403 PERMISSION_DENIED` → `403 TASK_CREATE_ACCOUNT_MISMATCH` → `422`（`Idempotency-Key`）→ 讀 multipart。`creation_form.py` 的 `task_create_form` 以有界串流讀整個請求，總量上限 `TASK_CREATE_REQUEST_MAX_BYTES` 是 `payload` 上限（`TASK_CREATE_PAYLOAD_MAX_BYTES`，2 MiB）加兩組附件上限的總和，由依賴 `get_task_create_request_limit` 交給 handler；宣告的 `Content-Length` 或讀到的位元組超過就停止讀取並回 `413 TASK_CREATE_REQUEST_TOO_LARGE`。附件交給 Starlette 的暫存檔（超過 1 MB 落到磁碟），讀取時同時算每個檔案的 SHA-256；context 結束時關閉所有暫存檔。只收一段非檔案的 `payload` 與兩組檔案段（合計至多 20 個）：沒有或多一段 `payload`、`payload` 是檔案、附件不是檔案、不認得的段名、不合法的檔名（`validate_upload_filename`）、`payload` 不是 JSON 或不符 `TaskCreateFields`（`model_validate_json`，路徑接在 `payload` 之後），都回 `422`；不認得的段名不回傳（`field` 為空字串），訊息也不回傳送來的內容。
+- **請求**：`multipart/form-data`。`payload` 一段 JSON（`TaskCreateFields`，未知欄位拒收），加上兩組附件 `annotatorAttachments`、`reviewerAttachments`（各自依序、可以沒有）。`Idempotency-Key` 標頭是瀏覽器為「同一次建立」產生的 UUID；它不宣告成型別化的 `Header` 參數，由 handler 讀出再轉成 UUID（OpenAPI 以 `openapi_extra` 列為必填標頭），缺少或不是 UUID 回 `422 VALIDATION_FAILED`，所以判定順序是 `401` → `403 PERMISSION_DENIED` → `403 TASK_CREATE_ACCOUNT_MISMATCH` → `422`（`Idempotency-Key`）→ 讀 multipart。`creation_form.py` 的 `task_create_form` 以有界串流讀整個請求，上限是 `TaskCreateRequestLimits`，由依賴 `get_task_create_request_limits` 交給 handler：各段內容的位元組合計不得超過 `TASK_CREATE_REQUEST_MAX_BYTES`（`payload` 上限 `TASK_CREATE_PAYLOAD_MAX_BYTES` 2 MiB 加 20 個附件各 20 MB），所以每一段都在自己上限內的請求一定放得下；multipart 的邊界與段標頭另有 `TASK_CREATE_FRAMING_MAX_BYTES`（1 MiB）的額度，宣告的 `Content-Length` 或讀到的位元組超過「內容上限加額度」也停止。超過就停止讀取並回 `413 TASK_CREATE_REQUEST_TOO_LARGE`。附件交給 Starlette 的暫存檔（超過 1 MB 落到磁碟），讀取時同時算每個檔案的 SHA-256；context 結束時關閉所有暫存檔。只收一段 `payload`（一般欄位，或類型為 `application/json` 的檔案段）與兩組檔案段，全部至多 21 段：段數超過、沒有或多一段 `payload`、`payload` 是其他類型的檔案、附件不是檔案、不認得的段名、不合法的檔名（`validate_upload_filename`）、`payload` 不是 JSON 或不符 `TaskCreateFields`（`model_validate_json`，路徑接在 `payload` 之後），都回 `422`；不認得的段名不回傳（`field` 為空字串），訊息也不回傳送來的內容。
 - **重送**：讀完請求後，service 先以呼叫者與 `Idempotency-Key` 讀 `task_creation_request`，重送不重跑檢查。請求摘要是 `payload` 的正規化 JSON 加上每個附件的組別、序號、檔名、位元組數與 SHA-256 的 SHA-256。找到而且 `expires_at` 還沒到：摘要相同就回原本那一個任務、不寫入也不暫存檔案；摘要不同就丟 `TaskCreateConflictError`，回 `409 TASK_CREATE_CONFLICT`。找到但已過期：在同一個交易裡刪掉那一列，當成新的建立；沒有找到也是新的建立。
 - **檢查**：新的建立才檢查。`task_create_rules.py` 的 `check_task_create(fields, attachments, rules)` 是純函式，不讀資料庫、不讀附件內容、不丟例外，問題全部收集後依契約的欄位順序回傳：任務名稱（去空白後不為空、不超過 `TASK_NAME_MAX_LENGTH` 個 code point）、第一步的選擇（大分類、輸入類型、輸出類型都在設定裡而且不重複，每個輸出類型屬於已選的大分類，單選的大分類最多一個）、整份設定（呼叫 `validate_task_config`，路徑接在 `payload.config` 之後）、欄位用途（欄位名不為空、不超過 `COLUMN_NAME_MAX_LENGTH`，用途為輸入的個數等於輸入類型的 `inputFieldCount`）、清單標題是欄位而且用途不是輸出、對話串的每個非空欄位都是欄位、資料集總筆數至少 `DATASET_MIN_RECORDS`、每回合抽樣筆數是 1 到總筆數減 1、兩段說明不超過 `GUIDELINE_TEXT_MAX_LENGTH`，最後依組別是每組附件不超過 `GUIDELINE_ATTACHMENTS_MAX_COUNT` 個、各附件的副檔名在 `GUIDELINE_ATTACHMENT_EXTENSIONS` 裡而且不是 0 位元組（否則判格式不支援），不超過 `GUIDELINE_ATTACHMENT_MAX_BYTES`。有問題時 service 丟 `TaskCreateInvalidError`，回 `400 TASK_CREATE_INVALID`，每個問題一個 `ErrorDetail`（`location` 為 `body`、`field` 是從表單段開始以點串接的路徑、規則代碼與固定的英文訊息；附件以組別與序號指出，不回檔名）。
 - **寫入**：先配置任務、設定版本與指引版本三個 UUID。附件以 `UploadStorage.begin(guideline_scope(task_id))`（`task-guideline` 範圍、任務 ID 的十六進位）開一批，逐檔 `stage`（`GUIDELINE_ATTACHMENT_POLICY` 以檔頭判斷 PDF、PNG、JPEG、WebP，Markdown 要是不含 NUL 的 UTF-8，都只以有界的分段讀取）後 `publish`；內容與副檔名不符的附件全部收集後回 `400 TASK_CREATE_INVALID`（`upload_problem_code` 把超過位元組上限對到 `too_large`、其餘對到 `unsupported_format`），這一批檔案一起回復。上傳儲存的同步 I/O 都經 `anyio.to_thread`。接著在同一個交易依序寫 `task`（flush）、`task_config_version` 第 1 版、`task_guideline_version` 第 1 版（附件參照是 `object_key`、檔名、類型與位元組數，依上傳順序）、`task_membership`（建立者、`project_leader`、`active`）與 `task_creation_request`（`expires_at` 是 `now` 加 24 小時），commit 時才檢查兩個延後複合 FK；commit 成功才 `retain()`。失敗的分類照 `ProfileService._save`：commit 之前的任何失敗、`is_write_conflict` 成立、連線沒有失效的 `IntegrityError`，都 `rollback` 並 `UploadBatch.rollback()`，不留下只有一半的任務或沒人引用的附件；commit 途中連線失效（結果不明）只回復資料庫、保留檔案，因為資料可能已寫入。錯誤原樣往上傳，回 `500 INTERNAL_ERROR`。兩個同一次建立的重送同時到時，後寫入的那一個撞上 `uq_task_creation_request_user_id_idempotency_key`（PostgreSQL 等先到的交易結束；SQLite 在 `busy_timeout` 內等寫入鎖）：回復自己的寫入與檔案，重讀先寫入的那一列，依摘要回原本那一個（`200`）或 `409`。時間取自建構子注入的 `clock`（預設 `utc_now`），一次建立只取一次，五列與 `expires_at` 共用。
@@ -2605,8 +2605,8 @@ sequenceDiagram
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router.py` | `create_task`：依賴 `require_expected_account`（以 `require_permission(task.create)` 的 grant 為參數，比對選用的 `X-Expected-Account-Id`）、`get_task_create_service` 與 `get_task_create_request_limit`，在 handler 裡以 `_idempotency_key` 讀 `Idempotency-Key`，以 `async with task_create_form(request, limit=...)` 取得 `TaskCreateForm`，交給 service，新任務回 `201` 與 `Location: /api/v1/tasks/{taskId}`、重送回 `200`，包 envelope；離開 context 時關閉暫存檔 |
-| Router 輔助 | `creation_form.py` | `task_create_form(request, *, limit)`：有界串流的 multipart 讀取（async context manager），交出 `TaskCreateForm`（欄位與附件）並在結束時關閉暫存檔；`get_task_create_request_limit()` 依賴回總量上限；`task_create_multipart_schema()` 供 `openapi_extra` 描述必填的 `Idempotency-Key` 標頭與請求，`payload` 以 `contentSchema` 的 `$ref` 指向元件 `TaskCreateFields`（`router.py` 匯出 `OPENAPI_COMPONENT_MODELS = (TaskCreateFields, TaskThreadFields)`，組裝點以 `register_component_models` 登錄）；只在 router 用，service 不 import 它 |
+| Router | `router.py` | `create_task`：依賴 `require_expected_account`（以 `require_permission(task.create)` 的 grant 為參數，比對選用的 `X-Expected-Account-Id`）、`get_task_create_service` 與 `get_task_create_request_limits`，在 handler 裡以 `_idempotency_key` 讀 `Idempotency-Key`，以 `async with task_create_form(request, limits=...)` 取得 `TaskCreateForm`，交給 service，新任務回 `201` 與 `Location: /api/v1/tasks/{taskId}`、重送回 `200`，包 envelope；離開 context 時關閉暫存檔 |
+| Router 輔助 | `creation_form.py` | `task_create_form(request, *, limits)`：有界串流的 multipart 讀取（async context manager），交出 `TaskCreateForm`（欄位與附件）並在結束時關閉暫存檔；`get_task_create_request_limits()` 依賴回 `TaskCreateRequestLimits`（`payload` 與單一附件的上限，推出內容上限與串流上限）；`task_create_multipart_schema()` 供 `openapi_extra` 描述必填的 `Idempotency-Key` 標頭與請求，`payload` 以 `contentSchema` 的 `$ref` 指向元件 `TaskCreateFields`（`router.py` 匯出 `OPENAPI_COMPONENT_MODELS = (TaskCreateFields, TaskThreadFields)`，組裝點以 `register_component_models` 登錄）；只在 router 用，service 不 import 它 |
 | Service | `service/task_create.py` | `TaskCreateService.create(principal, key, fields, attachments)`：讀重送紀錄、檢查、暫存附件、寫入與 commit，回 `TaskCreateOutcome`（任務 ID 與是不是重送）；建構子收 `storage`、`rules`、選用的 `requests`、`replay_window`（預設 `CREATE_REPLAY_WINDOW`）與 `clock`（預設 `utc_now`）；依賴工廠 `get_task_create_service` 以 `get_db`、`UploadStorage(app.state.settings.upload_storage_root)`（同本人頭像）與載入時互相驗證過的三份設定組出 |
 | Service 輔助 | `service/task_create_payload.py` | `config_payload_of(fields)` 把請求轉成存進 `config_payload` 的形狀、`guideline_assets_of(uploads)` 把暫存結果轉成附件參照、`request_digest(fields, attachments)` 與 `content_digest(value)` |
 | Repository | `repository/creation.py` | `TaskCreationRepository`：`find_request(user_id, key)`、`delete_request(request_id)`、`add_task(task, config_version, guideline_version, membership, request)`（先 flush 任務再加其餘四列）；不 commit |
@@ -2622,7 +2622,7 @@ classDiagram
   direction LR
   class TaskRouter {
     <<router>>
-    +create_task(request, response, grant AccessGrant, service TaskCreateService, limit int) ApiResponse~TaskCreatedData~
+    +create_task(request, response, grant AccessGrant, service TaskCreateService, limits TaskCreateRequestLimits) ApiResponse~TaskCreatedData~
   }
   class require_expected_account {
     <<dependency router.py>>
@@ -2630,7 +2630,7 @@ classDiagram
   }
   class task_create_form {
     <<context manager creation_form.py>>
-    +task_create_form(request Request, *, limit int) AsyncIterator~TaskCreateForm~
+    +task_create_form(request Request, *, limits TaskCreateRequestLimits) AsyncIterator~TaskCreateForm~
   }
   class TaskCreateService {
     <<service task_create.py>>
@@ -2701,7 +2701,7 @@ sequenceDiagram
     opt Idempotency-Key 缺少或不是 UUID（handler 裡讀）
       Router-->>Client: 422 VALIDATION_FAILED
     end
-    Router->>Form: task_create_form(request, limit)
+    Router->>Form: task_create_form(request, limits)
     alt 宣告或讀到的長度超過總量上限
       Form-->>Client: 413 TASK_CREATE_REQUEST_TOO_LARGE
     else payload 不符 schema
@@ -3788,6 +3788,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-16 | 建立任務的請求總量改以各段內容的位元組計（`TaskCreateRequestLimits`、依賴 `get_task_create_request_limits`），multipart 框架另給 1 MiB 額度；段數超過 21 一律 `422`；commit 失敗只有連線中斷或被取消時才保留附件，其餘都回復這一批檔案（[§03-02 新增任務](#03-02-新增任務)）；每一段都在自己上限內的請求原本會因框架位元組被判 `413`，live 連線上的 commit 錯誤原本會留下沒人引用的附件 | 同日落地列的「總量含框架」「`get_task_create_request_limit`」與「只有寫入衝突與連線未失效的 `IntegrityError` 才回復檔案」 | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-16 | `app/core/openapi.py` 加通用的元件登錄掛點 `register_component_models`：自己讀 multipart、不宣告 `Body`／`Form` 的端點，它的請求模型由組裝點登錄，產生文件時併進 `components.schemas`（[§後端基礎建設](#後端基礎建設)）；`createTask` 的 `payload` 改以 `$ref` 指向 `TaskCreateFields`，`TaskThreadFields` 也成為元件，前端因此拿得到兩個型別（[§03-02 新增任務](#03-02-新增任務)）；FastAPI 收集不到不在參數裡的模型，手寫 schema 又會與實際驗證漂移 | 同日落地列的「`payload` 的 schema 內嵌、沒有登錄成元件」 | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-16 | 03-02 建立任務已落地並依實作校正：§task 的分層表（設定列的試標比例與九個上限、錯誤列的四種拒絕）、§03-02 新增任務 §建立任務 的請求、檢查、寫入三條與分層表、Class 圖、Sequence 圖；multipart 讀取是 async context manager `task_create_form(request, *, limit)`，總量上限由依賴 `get_task_create_request_limit` 交給 handler；`TaskCreateService.create` 不收 `now`，時間取自建構子注入的 `clock`；內容與副檔名不符的附件收集後回 `400`；commit 途中連線失效只回復資料庫、保留檔案；`payload` 的 schema 內嵌在請求的 `contentSchema`，沒有登錄成元件；§後端基礎建設 的 CORS 允許標頭補上 `X-Expected-Account-Id` | 同日規劃列的 `read_task_create_form`、`create(..., now)` 與「任何一步失敗都回復檔案」 | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-16 | 03-02 建立任務依澄清關卡回修（規劃，待實作後依程式校正）：`createTask` 加選用的 `X-Expected-Account-Id`，與個人設定同名同比對，不符時在讀 multipart 之前回 `403 TASK_CREATE_ACCOUNT_MISMATCH`；0 位元組的附件判為格式不支援；說明與附件三個上限定為 10,000 字、10 個、20 MB；建立失敗時資料庫無法連線也回 `500 INTERNAL_ERROR`（[§03-02 新增任務](#03-02-新增任務)） | 同日規劃列的帳號不核對、0 位元組沒定、`503 DATABASE_UNAVAILABLE` | [#762](https://github.com/label-suite/label-suite/issues/762) |

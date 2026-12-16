@@ -35,7 +35,8 @@ from app.core.paths import API_V1_PREFIX
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, ErrorResponse, PaginatedResponse
 from app.modules.task.creation_form import (
-    get_task_create_request_limit,
+    TaskCreateRequestLimits,
+    get_task_create_request_limits,
     task_create_form,
     task_create_multipart_schema,
 )
@@ -90,7 +91,7 @@ CreateGrant = Annotated[AccessGrant, Depends(REQUIRE_CREATE)]
 Creation = Annotated[TaskCreationService, Depends(get_task_creation_service)]
 TaskId = Annotated[uuid.UUID, Path(alias="taskId", description="The task ID.")]
 Creating = Annotated[TaskCreateService, Depends(get_task_create_service)]
-RequestLimit = Annotated[int, Depends(get_task_create_request_limit)]
+RequestLimits = Annotated[TaskCreateRequestLimits, Depends(get_task_create_request_limits)]
 
 EXPECTED_ACCOUNT_HEADER = "X-Expected-Account-Id"
 IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
@@ -334,7 +335,7 @@ async def create_task(
     response: Response,
     grant: CreatingGrant,
     service: Creating,
-    limit: RequestLimit,
+    limits: RequestLimits,
 ) -> ApiResponse[TaskCreatedData]:
     """Create a draft task from the four New Task steps, with its guideline attachments.
 
@@ -344,7 +345,7 @@ async def create_task(
     are checked again here, the same way the page checks them.
     """
     key = _idempotency_key(request)
-    async with task_create_form(request, limit=limit) as form:
+    async with task_create_form(request, limits=limits) as form:
         outcome = await service.create(grant.principal, key, form.fields, form.attachments)
     if outcome.replayed:
         response.status_code = 200
