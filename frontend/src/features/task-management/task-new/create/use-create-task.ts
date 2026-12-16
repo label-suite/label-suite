@@ -43,6 +43,13 @@ export interface ClassifiedCreateError {
   problem: ConfigProblem | null;
 }
 
+/**
+ * The create request's own timeout: a request may carry about 402 MiB, and the
+ * public entry waits 300 s for it (nginx `client_body_timeout` and
+ * `proxy_read_timeout`, design D8), so the browser waits as long.
+ */
+export const CREATE_TASK_TIMEOUT_MS = 300_000;
+
 const CONFIG_FIELD = "payload.config.";
 
 const KNOWN_CODES: readonly string[] = [...configProblemCodes, ...settingsProblemCodes];
@@ -99,7 +106,7 @@ export function useCreateTaskSubmit(
 ): CreateTaskSubmit {
   const { t } = useTranslation("taskNew");
   const queryClient = useQueryClient();
-  const { mutateAsync } = useCreateTask();
+  const { mutateAsync } = useCreateTask({ request: { timeoutMs: CREATE_TASK_TIMEOUT_MS } });
 
   const submit = () => {
     if (getCreateAttempt().phase !== "idle") return;

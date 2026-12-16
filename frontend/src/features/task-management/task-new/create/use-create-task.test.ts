@@ -3,9 +3,9 @@
  * Q6, Q11; spec task-creation 「同一次建立帶同一個識別」「建立沒有成功時留在第四步」,
  * the sending half). MSW answers; the store holds the attempt.
  */
-import { screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { delay } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/api/api-error";
 import { getListTasksQueryKey } from "@/api/generated/label-suite";
@@ -15,7 +15,7 @@ import { optionsHandler } from "../task-new-fixtures.test-helper";
 import { reachStep, renderTaskNewHost, type TaskNewHost } from "../task-new-host.test-helper";
 import { getCreateAttempt } from "./create-attempt-store";
 import { createdResponse, createErrorResponse, createTaskHandler } from "./create-task.test-helper";
-import { classifyCreateError } from "./use-create-task";
+import { CREATE_TASK_TIMEOUT_MS, classifyCreateError } from "./use-create-task";
 
 const ACCOUNT = "5a1e2c3d-4b5f-4a6e-8c7d-9e0f1a2b3c4d";
 
@@ -169,5 +169,50 @@ describe("sending", () => {
       expect(seen).toHaveLength(1);
     });
     expect(seen[0]?.expected).toBeNull();
+  });
+});
+
+describe("the create request's timeout", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Presses Create task under fake timers, the answer coming after `answerMs`. */
+  async function sendAnsweredAfter(answerMs: number): Promise<void> {
+    server.use(
+      createTaskHandler(async () => {
+        await delay(answerMs);
+        return createdResponse("T-1");
+      }).handler,
+    );
+    await atStepFour();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(create());
+  }
+
+  it("a large upload is not cut off at the 15-second default: an answer after 20 s still lands", async () => {
+    await sendAnsweredAfter(20_000);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20_500);
+    });
+
+    vi.useRealTimers();
+    await waitFor(() => {
+      expect(getCreateAttempt().phase).toBe("succeeded");
+    });
+  });
+
+  it("still gives up after the create timeout, as a failure that can be pressed again", async () => {
+    await sendAnsweredAfter(CREATE_TASK_TIMEOUT_MS + 60_000);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CREATE_TASK_TIMEOUT_MS + 1_000);
+    });
+
+    vi.useRealTimers();
+    await waitFor(() => {
+      expect(getCreateAttempt()).toMatchObject({ phase: "idle", lastError: "failed" });
+    });
   });
 });
