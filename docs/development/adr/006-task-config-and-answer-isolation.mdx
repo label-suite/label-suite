@@ -118,7 +118,7 @@ tags: [adr, task-config, answer-isolation, security]
 
 ### 決定
 
-`sequence_tagging` 的標記存成半開區間的字元 offset span `{ start, end, label }`，不存對齊 token 的標籤；設定是 `entities[]` 與 `snap_unit`，不再有 `tagging_scheme` 與 `tokenization`，評分用 span 級指標、不用 `token_f1` 與 `token_accuracy`。`snap_unit` 只影響拖曳落點，不改變既有 span 的意義。`sequence_tagging` 與 `entity_recognition` 都保留，差別在標記的形狀：`sequence_tagging` 是不重疊的整段切分，每個字元最多屬於一個 span（例如斷詞、分句），設定是 `snap_unit`，評分用 span 級指標；`entity_recognition` 是挑出部分片段，可以重疊、可以帶極性，設定是 `polarity_options[]`、`allow_overlapping`、`scheme`，評分用 entity_f1、span_f1。輸入是項目對（兩段文字）時，`sequence_tagging`、`entity_recognition` 的 span 與 `relation_identification` 三元組的兩端都另帶段落編號，記成 `{ segment, start, end, label }`，offset 從那一段的開頭算，三元組兩端可以落在不同段；業務規則見[規格 03-02 的 §項目對的位置怎麼記](../../specs/03-task-management/02-task-new.mdx#項目對的位置怎麼記)與[規格 04-02 的 §項目對任務的位置](../../specs/04-annotation/02-annotation-workspace.mdx#項目對任務的位置)。改採 span 的原因，來源只記錄它的結果，採用的理由沒有記錄。落地細節見 [architecture.mdx 的 §任務設定](../architecture.mdx#任務設定input_type-加-outputs)，規則本體見 [security-agent-rules.mdx 的 S8](../rules/security-agent-rules.mdx#s8-設定的驗證與-span-的表示)。
+`sequence_tagging` 的標記存成半開區間的字元 offset span `{ start, end, label }`，不存對齊 token 的標籤；設定是 `entities[]` 與 `snap_unit`，不再有 `tagging_scheme` 與 `tokenization`，評分用 span 級指標、不用 `token_f1` 與 `token_accuracy`。`snap_unit` 只影響拖曳落點，不改變既有 span 的意義。`sequence_tagging` 與 `entity_recognition` 都保留，差別在標記的形狀：`sequence_tagging` 是不重疊的整段切分，每個字元最多屬於一個 span（例如斷詞、分句），設定是 `snap_unit`，評分用 span 級指標；`entity_recognition` 是挑出部分片段，可以重疊、可以帶極性，設定是 `polarity_options[]`、`allow_overlapping`、`scheme`，評分用 entity_f1、span_f1。輸入是項目對（兩段文字）時，`sequence_tagging`、`entity_recognition` 的 span 記成 `{ segment, start, end, label }`，`relation_identification` 三元組帶位置的那一端記成 `{ segment, start, end, text }`，offset 從那一段的開頭算，三元組兩端可以落在不同段；段落編號的取值由實作的 API 契約定；業務規則見[規格 03-02 的 §項目對的位置怎麼記](../../specs/03-task-management/02-task-new.mdx#項目對的位置怎麼記)與[規格 04-02 的 §項目對任務的位置](../../specs/04-annotation/02-annotation-workspace.mdx#項目對任務的位置)。改採 span 的原因，來源只記錄它的結果，採用的理由沒有記錄。落地細節見 [architecture.mdx 的 §任務設定](../architecture.mdx#任務設定input_type-加-outputs)，規則本體見 [security-agent-rules.mdx 的 S8](../rules/security-agent-rules.mdx#s8-設定的驗證與-span-的表示)。
 
 ### 後果
 
@@ -198,7 +198,7 @@ tags: [adr, task-config, answer-isolation, security]
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-16 | 項目對輸入的 span 與三元組兩端另帶段落編號 `{ segment, start, end, label }`，offset 從那一段的開頭算，三元組兩端可以跨段（[D3](#d3-序列標記用半開字元-offset-span)） | 項目對的 span 位置一律算在第一個輸入欄位（暫時做法，見 `openspec/changes/archive/2026-12-15-task-new-preview-advanced/design.md` D7） | [#1079](https://github.com/label-suite/label-suite/issues/1079) |
+| 2026-12-16 | 項目對輸入的 span 與三元組帶位置的兩端另帶段落編號 `segment`，offset 從那一段的開頭算，三元組兩端可以跨段（[D3](#d3-序列標記用半開字元-offset-span)） | 項目對的 span 位置一律算在第一個輸入欄位（暫時做法，見 `openspec/changes/archive/2026-12-15-task-new-preview-advanced/design.md` D7） | [#1079](https://github.com/label-suite/label-suite/issues/1079) |
 | 2026-11-26 | `sequence_tagging` 與 `entity_recognition` 都保留：前者是不重疊的整段切分，後者是可重疊、可帶極性的片段挑選（[D3](#d3-序列標記用半開字元-offset-span)） | —（兩者的差別原本沒有記錄） | [#686](https://github.com/label-suite/label-suite/issues/686) |
 | 2026-11-19 | 任務類型由設定決定，核心不寫任務專屬邏輯（[D1](#d1-任務類型由設定決定核心不寫任務專屬邏輯)） | —（沿用個人 repo ADR-010 的原則） | [#452](https://github.com/label-suite/label-suite/issues/452) |
 | 2026-11-19 | 任務設定用 `input_type` 加 `outputs[]` 組合（[D2](#d2-任務設定用-input_type-加-outputs-組合)） | 個人 repo ADR-010 的固定 `task.type` enum 與 schema | [#452](https://github.com/label-suite/label-suite/issues/452) |

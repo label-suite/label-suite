@@ -556,7 +556,7 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 
 輸入類型是「項目對」時有兩段文字，標記的位置要說得出是哪一段的哪裡。
 
-1. <mark>輸入類型是項目對 → 序列標註與實體辨識的每一個範圍、關係識別每一筆三元組的兩端，都**各自記在兩段文字的其中一段**：記下它在**第幾段**（第一段或第二段），以及**在那一段文字裡的起點與終點**（終點那個字元本身不算在範圍內）；範圍另外記它的標籤（[§已確認決議](#已確認決議) Q26）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
+1. <mark>輸入類型是項目對 → 序列標註與實體辨識的每一個範圍、關係識別每一筆三元組**帶位置的**兩端，都**各自記在兩段文字的其中一段**：記下它在**第幾段**（第一段或第二段），以及**在那一段文字裡的起點與終點**（終點那個字元本身不算在範圍內）；範圍另外記它的標籤（[§已確認決議](#已確認決議) Q26）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 2. <mark>起點與終點**從那一段文字的開頭算起**，不是把兩段接起來算</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 3. <mark>兩段**都可以標**：預覽上第二段的文字和第一段一樣能圈出範圍、建立實體、當作三元組的一端</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 4. <mark>一個範圍**只落在一段之內**，不跨兩段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
@@ -1055,7 +1055,7 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 - [ ] 兩段左右並排；跨段圈選同樣拒絕並提示
 - [ ] 其他（請說明）
 
-> 建議：第一個。兩段要各自能圈選（[§項目對的位置怎麼記](#項目對的位置怎麼記) 第 3 條），而一個範圍只落在一段之內（同節第 4 條），所以跨段的圈選必須有回應；沿用通用輸入文字已定的兩塊加小標，標記員在預覽與工作區看到的是同一種排法。定案後要先和 `design/prototype/` 的對應畫面比對，有落差時依 Ready gate 處理。
+> 建議：第一個。兩段要各自能圈選（[§項目對的位置怎麼記](#項目對的位置怎麼記) 第 3 條），而一個範圍只落在一段之內（同節第 4 條），所以跨段的圈選必須有回應；沿用本頁通用輸入文字已定的兩塊加小標。這一題與[規格 04-02](../04-annotation/02-annotation-workspace.mdx#待釐清) Q21（標記工作區，題目已定為雙欄）一起決定，兩頁的排法是否要相同也由那時一併定。定案後要先和 `design/prototype/` 的對應畫面比對，有落差時依 Ready gate 處理。
 > 需要決定的人：維護者
 
 ### Q28. 項目對任務的預標記沒有記是哪一段時，怎麼處理？

@@ -489,9 +489,9 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 
 ##### 序列標記
 
-1. 顯示帶「原始文本」標題的、**未經任何切分**的原始文本，當成單一的圈選面
+1. 顯示帶「原始文本」標題的、**未經任何切分**的原始文本，當成單一的圈選面<mark>；配對任務是兩段文字各自一個圈選面，見[§項目對任務的位置](#項目對任務的位置)</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 2. 使用者**拖曳圈出一段文字，再點選標籤類型**完成標記
-3. 記下**起點、終點與標籤**；起點與終點是**相對於原始文本的字元位置**，而且**終點那個字元本身不算在範圍內**
+3. 記下**起點、終點與標籤**；起點與終點是**相對於原始文本的字元位置**<mark>（配對任務是相對於它所在那一段）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>，而且**終點那個字元本身不算在範圍內**
 4. 已標記的範圍要以**對應標籤顏色的底線**呈現
 5. 另有已標記清單，每一列含**類型徽章、文字、字元位置與刪除按鈕**
 6. **範圍不得相交**：落在既有範圍上時要給**即時可見的拒絕回饋**且**不建立**那一筆<mark>；配對任務只比同一段，見[§項目對任務的位置](#項目對任務的位置)</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
@@ -555,12 +555,12 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 
 配對任務有兩段文字，序列標記、實體辨識與關係識別記下的位置要說得出是哪一段的哪裡。
 
-1. <mark>任務的輸入是項目對 → 序列標記與實體辨識的每一個範圍、關係識別每一筆三元組的主體與客體，都**各自記在兩段文字的其中一段**：記下它在**第幾段**（第一段或第二段），以及**在那一段文字裡的起點與終點**（終點那個字元本身不算在範圍內）；範圍另外記它的標籤（[§已確認決議](#已確認決議) Q20）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
+1. <mark>任務的輸入是項目對 → 序列標記與實體辨識的每一個範圍、關係識別每一筆三元組**帶位置的**主體與客體，都**各自記在兩段文字的其中一段**（三元組的來源沒帶位置時就是沒有，見[§關係識別](#關係識別)第 15 條）：記下它在**第幾段**（第一段或第二段），以及**在那一段文字裡的起點與終點**（終點那個字元本身不算在範圍內）；範圍另外記它的標籤（[§已確認決議](#已確認決議) Q20）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 2. <mark>起點與終點**從那一段文字的開頭算起**，不是把兩段接起來算</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 3. <mark>兩段**都可以標**：第二段的文字和第一段一樣能圈出範圍、建立實體、當作三元組的一端</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 4. <mark>一個範圍**只落在一段之內**，不跨兩段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 5. <mark>三元組的**主體與客體可以落在不同段**，例如主體在第一段、客體在第二段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
-6. <mark>凡是用起點與終點認定「同一個範圍」的地方，**都連同段落一起看**：不同段的兩個範圍即使起點、終點與標籤都相同，也是**不同的兩筆**。範圍不得相交（[§序列標記](#序列標記)第 6 條）只比同一段；差異比對與爭議項的合併鍵都多一個段落（[§差異比對：審核員到底改了什麼](#差異比對審核員到底改了什麼)第 4 條、[§爭議項是推導出來的，不是存起來的](#爭議項是推導出來的不是存起來的)第 10 條）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
+6. <mark>凡是用起點與終點認定「同一個範圍」的地方，**都連同段落一起看**：不同段的兩個範圍即使起點、終點與標籤都相同，也是**不同的兩筆**。範圍不得相交（[§序列標記](#序列標記)第 6 條）只比同一段；差異比對與爭議項的合併鍵都多一個段落：序列標記與實體辨識的鍵含**那個範圍的段落**，關係識別的鍵含**主體與客體各自的段落**（[§差異比對：審核員到底改了什麼](#差異比對審核員到底改了什麼)第 4 條、[§爭議項是推導出來的，不是存起來的](#爭議項是推導出來的不是存起來的)第 10 條）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 7. <mark>提交前的位置驗證（[§序列標記](#序列標記)第 14 條）用**它所在那一段的長度**；記的段落不存在也是錯誤，同樣阻擋提交並顯示可定位的錯誤</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 8. <mark>差異項裡呈現用的文字，等於**它所在那一段**從起點到終點的那一段文字（[§差異比對：審核員到底改了什麼](#差異比對審核員到底改了什麼)第 5 條）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 
@@ -2493,8 +2493,10 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S290 | 配對任務可以在第二段標序列範圍 | <mark>任務是配對輸入且有序列標記</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>在第二段文字圈出一段並點一個標籤類型</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>新增一筆，記在第二段，起點與終點從第二段的開頭算起</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 04-02-S291 | 配對任務的三元組兩端可以跨段 | <mark>任務是配對輸入且同時有實體辨識與關係識別，第一段與第二段各有一個實體</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>以第一段的實體當 `E1/Arg1`、第二段的實體當 `E2/Arg2` 建立三元組並按「新增」</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>新增一筆三元組，主體與客體各記自己所在的段落與在那一段裡的位置</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 04-02-S292 | 配對任務兩段同起訖不算相交 | <mark>任務是配對輸入且有序列標記，第一段已有一筆從第 0 到第 2 個字的範圍</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>在第二段圈出同樣從第 0 到第 2 個字的範圍並點同一個標籤類型</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>新增成功，沒有出現相交的拒絕回饋</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
-| 04-02-S293 | 配對任務的範圍超出所在那一段時擋下提交 | <mark>任務是配對輸入，預填的一筆序列範圍記在第一段，終點超過第一段的長度、但沒超過第二段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>點「提交」</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>阻擋提交，並顯示指得出那一筆的錯誤</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
+| 04-02-S293 | 配對任務的範圍超出所在那一段時擋下提交 | <mark>任務是配對輸入，已存的作答裡有一筆序列範圍記在第一段，終點超過第一段的長度、但沒超過第二段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>點「提交」</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>阻擋提交，並顯示指得出那一筆的錯誤</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 04-02-S294 | 配對任務的差異比對分得出段落 | <mark>任務是配對輸入且有序列標記，標記員在第一段標了一筆範圍，審核員把它改成第二段同樣起訖、同樣標籤的一筆</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>查看差異</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>有兩個差異項：第一段那一筆移除、第二段那一筆新增，不是「相同」</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
+| 04-02-S295 | 配對任務的實體差異分得出段落 | <mark>任務是配對輸入且有實體辨識，標記員在第一段標了一個實體，審核員把它改成第二段同樣起訖、同樣類型的實體</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>查看差異</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>有兩個差異項：第一段那一個移除、第二段那一個新增，不是「相同」</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
+| 04-02-S296 | 配對任務的三元組差異分得出段落 | <mark>任務是配對輸入且有關係識別，標記員的三元組客體在第一段，審核員把客體改成第二段同樣起訖的實體，主體與關係不變</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>查看差異</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>有兩個差異項：原本那一筆移除、客體在第二段的那一筆新增，不是「相同」</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 
 ## 待釐清
 
@@ -2502,11 +2504,11 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 
 ### Q21. 配對任務的兩段在序列標記、實體辨識、關係識別的作答區怎麼排？圈選從一段拖到另一段時怎麼回應？
 
-- [ ] 比照題目的配對呈現（[§題目怎麼呈現：單筆、配對與背景參考](#題目怎麼呈現單筆配對與背景參考)第 2 條）：兩段各一塊、各帶項目對名稱的小標，兩塊都能圈選；圈選跨到另一段時拒絕並提示，不建立範圍，比照對話串的跨發言（[§對話串資料的整合預覽](#對話串資料的整合預覽)第 8 條）
-- [ ] 兩段上下排列，其餘同上
+- [ ] 比照題目的配對呈現（[§題目怎麼呈現：單筆、配對與背景參考](#題目怎麼呈現單筆配對與背景參考)第 2 條）：雙欄各一段、各帶項目對名稱的小標，兩欄都能圈選；圈選跨到另一段時拒絕並提示，不建立範圍，比照對話串的跨發言（[§對話串資料的整合預覽](#對話串資料的整合預覽)第 8 條）
+- [ ] 兩段上下排列、各帶小標，跨段圈選同樣拒絕並提示
 - [ ] 其他（請說明）
 
-> 建議：第一個。兩段要各自能標（[§項目對任務的位置](#項目對任務的位置)第 3 條），一個範圍只落在一段之內（同節第 4 條），所以跨段的圈選必須有回應；沿用題目已定的兩塊加小標與對話串的跨段拒絕，不另立新的版面。答案要和[規格 03-02](../03-task-management/02-task-new.mdx#待釐清) Q27 的預覽一致，定案後要先和 `design/prototype/` 的對應畫面比對，有落差時依 Ready gate 處理。
+> 建議：第一個。兩段要各自能標（[§項目對任務的位置](#項目對任務的位置)第 3 條），一個範圍只落在一段之內（同節第 4 條），所以跨段的圈選必須有回應；沿用本頁題目已定的雙欄與對話串的跨段拒絕，不另立新的版面。這一題與[規格 03-02](../03-task-management/02-task-new.mdx#待釐清) Q27（新增任務的預覽）一起決定，兩頁的排法是否要相同也由那時一併定；定案後要先和 `design/prototype/` 的對應畫面比對，有落差時依 Ready gate 處理。
 > 需要決定的人：維護者
 
 ### Q22. 配對任務的審核修正控制項，初始實體沒有位置時要從哪一段解析？
@@ -2678,14 +2680,14 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 - [ ] 其他
 
 > 依據：**維護者 2026-12-16 裁定**，與[規格 03-02](../03-task-management/02-task-new.mdx#已確認決議) Q26 是同一個答案，理由寫在那一題。標記工作區另外要守的是：同一個範圍的認定（相交、提交前驗證、差異比對與爭議項的合併鍵）都要連同段落一起看，否則兩段同起訖的範圍會被當成同一筆。
-> 落地位置：[§項目對任務的位置](#項目對任務的位置)，以及[§序列標記](#序列標記)第 6、14 條、[§差異比對：審核員到底改了什麼](#差異比對審核員到底改了什麼)第 4 條、[§爭議項是推導出來的，不是存起來的](#爭議項是推導出來的不是存起來的)第 10 條、[§標記員的作答](#標記員的作答)三列、[§卡控機制](#卡控機制)兩列、[§邊界情況](#邊界情況edge-case)兩列、[§驗收標準](#驗收標準)的 04-02-S290～04-02-S294。兩段在作答區怎麼排與修正控制項的初始實體從哪一段解析仍未決，見 [§待釐清](#待釐清) Q21、Q22。
+> 落地位置：[§項目對任務的位置](#項目對任務的位置)，以及[§序列標記](#序列標記)第 6、14 條、[§差異比對：審核員到底改了什麼](#差異比對審核員到底改了什麼)第 4 條、[§爭議項是推導出來的，不是存起來的](#爭議項是推導出來的不是存起來的)第 10 條、[§標記員的作答](#標記員的作答)三列、[§卡控機制](#卡控機制)兩列、[§邊界情況](#邊界情況edge-case)兩列、[§驗收標準](#驗收標準)的 04-02-S290～04-02-S296。兩段在作答區怎麼排與修正控制項的初始實體從哪一段解析仍未決，見 [§待釐清](#待釐清) Q21、Q22。
 > 來源：[Issue #1079](https://github.com/label-suite/label-suite/issues/1079)
 
 ## 變更紀錄
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
-| [#1079](https://github.com/label-suite/label-suite/issues/1079) | 2026-12-16 | **新增 Q20**（維護者 2026-12-16 裁定），新增待釐清 Q21、Q22，狀態改為草稿。變更章節：頁首狀態、§規格 › 項目對任務的位置（新增）、§序列標記、§差異比對、§爭議項、§標記員的作答、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§待釐清、§已確認決議。原本規格沒有寫配對任務的範圍與三元組位置對到哪一段，相交與差異比對只看起點、終點與標籤；改為兩段各自標，位置記成第幾段加那一段裡的起訖，三元組兩端可以跨段，相交、提交前驗證、差異比對與爭議項都連同段落一起看；新增 04-02-S290～04-02-S294。清掉 #196 的舊標示 |
+| [#1079](https://github.com/label-suite/label-suite/issues/1079) | 2026-12-16 | **新增 Q20**（維護者 2026-12-16 裁定），新增待釐清 Q21、Q22，狀態改為草稿。變更章節：頁首狀態、§規格 › 項目對任務的位置（新增）、§序列標記、§差異比對、§爭議項、§標記員的作答、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§待釐清、§已確認決議。原本規格沒有寫配對任務的範圍與三元組位置對到哪一段，相交與差異比對只看起點、終點與標籤；改為兩段各自標，位置記成第幾段加那一段裡的起訖，三元組兩端可以跨段，相交、提交前驗證、差異比對與爭議項都連同段落一起看；新增 04-02-S290～04-02-S296。清掉 #196 的舊標示 |
 | [#897](https://github.com/label-suite/label-suite/issues/897) | 2026-12-02 | §變更紀錄原有列序不一致，改為依日期由新到舊排列，同日紀錄維持原相對順序。無新決議，規則一條未改。 |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | **無新決議，條文一字未改。**變更章節：§驗收標準。原本表格四欄（Scenario／Given／When／Then），沒有編號；表格最前面加一欄 ID，289 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 |
 | [#196](https://github.com/label-suite/label-suite/issues/196) | 2026-11-26 | 頁首、§規格 › §耗時 第 10 條與其後的註記、§卡控機制 一列、§驗收標準 一條 Scenario、§已確認決議 Q15 的依據與新增 Q19。原本寫「紀錄因保留期限到了被清掉就算不出耗時，顯示『未知』」，該條 Scenario 的 Given 是「紀錄因為保留期限到了而不存在」。維護者 2026-11-26 裁定登入狀態紀錄最長保留 13 個月，到期只清個資、保留耗時的來源欄位，所以改成「保留期限到了，耗時照樣算得出來」，Scenario 改名：原名「紀錄被清掉時照樣顯示「未知」」，新名「保留期限到了，耗時照樣算得出來」。並拿掉另外三處把保留期限當原因的字句。Q15 的結論不變。同時清掉上一輪 #623 的變更標示。 |
