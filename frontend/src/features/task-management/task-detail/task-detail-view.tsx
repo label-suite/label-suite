@@ -1,8 +1,12 @@
 import type * as React from "react";
 import { useTranslation } from "react-i18next";
 
+import type { ToastNotice } from "@/components/ui/toast";
+
 import { OverviewSkeleton } from "./overview/overview-skeleton";
 import { OverviewTab } from "./overview/overview-tab";
+import { SettingsTab } from "./settings/settings-tab";
+import type { GuardLeave } from "./settings/use-section-editor";
 import { TabNotAvailable } from "./tab-not-available";
 import { TabPanelFrame } from "./tab-panel-frame";
 import { TaskDetailHeader } from "./task-detail-header";
@@ -24,6 +28,14 @@ export interface TaskDetailViewProps {
   tabHref: (tab: TaskDetailTab) => string;
   /** The page's not-found or denied screen; drawn in place of the tabs and content. */
   blocked: React.ReactNode;
+  /** The settings edit store's key for this workspace tab and task. */
+  settingsKey: string;
+  /** Asks first while the settings tab has unsaved changes, then runs the action. */
+  guardLeave: GuardLeave;
+  /** The settings tab found the permission gone. */
+  onAccessLoss: () => void;
+  /** Raises the shell's notice. */
+  notify: (notice: ToastNotice) => void;
 }
 
 /**
@@ -31,7 +43,9 @@ export interface TaskDetailViewProps {
  * §畫面狀態): the header, the tab row and the selected tab's frame once the
  * task is read; skeletons with one 「載入中」 on the first read; the page
  * error under a fallback header; and the page's blocked screen under the
- * same header. It draws from its props only.
+ * same header. It draws from its props only. Switching tabs and the
+ * breadcrumb go through `guardLeave`, so unsaved settings are asked about
+ * first (task-settings-edit design D12, D13).
  */
 export function TaskDetailView({
   detail,
@@ -39,6 +53,10 @@ export function TaskDetailView({
   onSelectTab,
   tabHref,
   blocked,
+  settingsKey,
+  guardLeave,
+  onAccessLoss,
+  notify,
 }: TaskDetailViewProps) {
   const { t } = useTranslation("taskDetail");
 
@@ -72,15 +90,31 @@ export function TaskDetailView({
     <>
       <TaskDetailHeader
         state={{ kind: "ready", id: task.id, name: task.name, status: task.status }}
+        guardLeave={guardLeave}
       />
       <TaskDetailTabs
         roles={task.viewer.roles}
         tab={shown}
-        onSelect={onSelectTab}
+        onSelect={(next) => {
+          guardLeave(() => {
+            onSelectTab(next);
+          });
+        }}
         hrefFor={tabHref}
       />
       <TabPanelFrame tab={shown} state="content" onRetry={detail.retryAll}>
-        {shown === "overview" ? <OverviewTab task={task} /> : <TabNotAvailable />}
+        {shown === "overview" ? <OverviewTab task={task} /> : null}
+        {shown === "settings" ? (
+          <SettingsTab
+            task={task}
+            editKey={settingsKey}
+            guardLeave={guardLeave}
+            onRetry={detail.retryAll}
+            onAccessLoss={onAccessLoss}
+            notify={notify}
+          />
+        ) : null}
+        {shown !== "overview" && shown !== "settings" ? <TabNotAvailable /> : null}
       </TabPanelFrame>
     </>
   );

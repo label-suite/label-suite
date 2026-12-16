@@ -6,7 +6,10 @@ import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schema
 import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
 import { showToast, useWorkspaceTabsSnapshot } from "@/features/app-shell";
 import {
+  SettingsLeaveDialog,
   TaskDetailView,
+  settingsEditKey,
+  useSettingsLeave,
   useTaskDetail,
   useTaskDetailParams,
   type TaskDetailModel,
@@ -88,6 +91,8 @@ export function TaskDetailPage() {
   });
   const detail = useTaskDetail({ taskId: params.taskId, checkKey: `${tabId ?? ""}:${params.tab}` });
   const screen = useTaskDetailTabMarks(detail, tabId);
+  const settingsKey = settingsEditKey(tabId ?? "", params.taskId ?? "");
+  const leave = useSettingsLeave(settingsKey);
   const documentTitle = t("documentTitle", { ns: "common", page: t("documentPage") });
 
   const readyRoles = detail.kind === "ready" ? detail.task.viewer.roles : null;
@@ -114,7 +119,12 @@ export function TaskDetailPage() {
         onSelectTab={params.selectTab}
         tabHref={params.tabHref}
         blocked={blocked}
+        settingsKey={settingsKey}
+        guardLeave={leave.guardLeave}
+        onAccessLoss={detail.retryAll}
+        notify={showToast}
       />
+      <SettingsLeaveDialog {...leave.dialog} />
     </div>
   );
 }

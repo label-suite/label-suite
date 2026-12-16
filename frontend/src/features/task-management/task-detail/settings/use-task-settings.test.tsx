@@ -184,6 +184,17 @@ describe("useSaveTaskSettings", () => {
     expect(JSON.stringify(outcome)).not.toContain("CANARY");
   });
 
+  it("reads the task again when the save finds it is no longer a draft", async () => {
+    server.use(basicInfoHandler(settingsError(409, "TASK_NOT_DRAFT")).handler);
+    const client = createQueryClient();
+    client.setQueryData(getGetTaskQueryKey(TASK_ID), { data: taskData() });
+    const { result } = renderHook(() => useSaveTaskSettings(TASK_ID), { wrapper: wrapper(client) });
+
+    await result.current.saveBasicInfo(BASIC_BODY);
+
+    expect(client.getQueryState(getGetTaskQueryKey(TASK_ID))?.isInvalidated).toBe(true);
+  });
+
   it("keeps a 400's field paths and codes only", async () => {
     server.use(
       basicInfoHandler(

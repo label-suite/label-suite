@@ -1,5 +1,6 @@
+import type * as React from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import type { TaskDetailDataStatus } from "@/api/generated/label-suite.schemas";
 import {
@@ -33,6 +34,16 @@ export type TaskDetailHeaderState =
 export interface TaskDetailHeaderProps {
   /** What to show. */
   state: TaskDetailHeaderState;
+  /**
+   * Asks first before the breadcrumb leaves while there are unsaved changes
+   * (task-settings-edit design D12); absent, the breadcrumb is a plain link.
+   */
+  guardLeave?: (proceed: () => void) => void;
+}
+
+/** True for a click the browser should handle itself: a modifier or another button. */
+function opensElsewhere(event: React.MouseEvent): boolean {
+  return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }
 
 const TITLE =
@@ -46,8 +57,9 @@ const TITLE =
  * page cannot show the task the title is 「任務詳情」 and the breadcrumb keeps
  * only 「任務管理」 (Q12). It never holds a button.
  */
-export function TaskDetailHeader({ state }: TaskDetailHeaderProps) {
+export function TaskDetailHeader({ state, guardLeave }: TaskDetailHeaderProps) {
   const { t } = useTranslation("taskDetail");
+  const navigate = useNavigate();
 
   return (
     <header className="mb-(--space-lg) flex min-w-0 flex-col gap-(--space-xs)">
@@ -72,7 +84,18 @@ export function TaskDetailHeader({ state }: TaskDetailHeaderProps) {
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
-              <Link to={TASK_LIST_HREF}>{t("header.breadcrumbRoot")}</Link>
+              <Link
+                to={TASK_LIST_HREF}
+                onClick={(event) => {
+                  if (guardLeave === undefined || opensElsewhere(event)) return;
+                  event.preventDefault();
+                  guardLeave(() => {
+                    void navigate(TASK_LIST_HREF);
+                  });
+                }}
+              >
+                {t("header.breadcrumbRoot")}
+              </Link>
             </BreadcrumbLink>
           </BreadcrumbItem>
           {state.kind === "ready" ? (

@@ -40,6 +40,8 @@ import type {
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
 
+import type { SaveOutcome } from "./settings-edit-store";
+
 /** A settings save's answer as the client hands it over. */
 type SavedAnswer = Awaited<ReturnType<typeof updateTaskBasicInfo>>;
 
@@ -98,6 +100,35 @@ export function classifySaveError(error: unknown): SaveFailure {
       ? (error.fieldErrors ?? []).map((item) => ({ field: item.field, code: item.code }))
       : [];
   return { kind, errors };
+}
+
+/** What a save's failure does to the section (ui-design §儲存的狀態). */
+export type SaveFailureEffect =
+  | { kind: "line"; outcome: SaveOutcome }
+  | { kind: "notDraft" }
+  | { kind: "accessLoss" }
+  | { kind: "resetUnconfirmed" }
+  | { kind: "invalid"; errors: SaveFailure["errors"] };
+
+/**
+ * The effect of a failed save, by its kind alone: a line at the card's foot
+ * (failed, stale, too large), back to the view with an error notice (no longer
+ * a draft), the page's lost-permission handling, the impact question again, or
+ * the fields' own messages.
+ */
+export function saveFailureEffect(failure: SaveFailure): SaveFailureEffect {
+  switch (failure.kind) {
+    case "conflict":
+      return { kind: "line", outcome: "conflict" };
+    case "tooLarge":
+      return { kind: "line", outcome: "tooLarge" };
+    case "failed":
+      return { kind: "line", outcome: "failed" };
+    case "invalid":
+      return { kind: "invalid", errors: failure.errors };
+    default:
+      return { kind: failure.kind };
+  }
 }
 
 /** The tasks whose next mount follows a section switch and must not read again. */
@@ -181,16 +212,25 @@ export function useSaveTaskSettings(taskId: string): TaskSettingsSaves {
   const label = useUpdateTaskLabelConfig();
   const impact = useCreateTaskBasicInfoImpact();
 
+  const refreshTask = () => {
+    void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(pathId), exact: true });
+  };
   const saved = (answer: SavedAnswer): TaskSettingsDetailData => {
     queryClient.setQueryData(getGetTaskSettingsDetailQueryKey(pathId), answer);
-    void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(pathId), exact: true });
+    refreshTask();
     return answer.data;
+  };
+  // A task that left its draft mid-edit is read again, so the Edit entries follow.
+  const afterSave = (result: SaveResult<TaskSettingsDetailData>) => {
+    if (!result.ok && result.failure.kind === "notDraft") refreshTask();
+    return result;
   };
 
   return {
-    saveBasicInfo: (body) => settle(() => basic.mutateAsync({ taskId: pathId, data: body }), saved),
+    saveBasicInfo: (body) =>
+      settle(() => basic.mutateAsync({ taskId: pathId, data: body }), saved).then(afterSave),
     saveLabelConfig: (body) =>
-      settle(() => label.mutateAsync({ taskId: pathId, data: body }), saved),
+      settle(() => label.mutateAsync({ taskId: pathId, data: body }), saved).then(afterSave),
     checkImpact: (body) =>
       settle(
         () => impact.mutateAsync({ taskId: pathId, data: body }),
