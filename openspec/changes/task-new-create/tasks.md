@@ -130,7 +130,7 @@
 ## 9. 公開入口與部署文件
 
 - [x] 9.1 Nginx 為建立任務放寬請求大小（D8；sd §部署注意；Q12）：修改 `frontend/nginx.conf`，在 `location /api/v1/` 裡加 `location = /api/v1/tasks`（`client_max_body_size 410m`、`proxy_request_buffering off`、`client_body_timeout 300s`、`proxy_read_timeout 300s`、`proxy_pass http://backend:8000`）。先寫 `e2e/public-entry/task-create-upload.spec.ts`（照 `profile-avatar.spec.ts`）：經公開入口以合法內容與 2 MiB 的 `guide.pdf` 建立任務回 `201`，回應帶安全標頭；`scripts/check-security-headers.sh` 照常通過。驗證：`docker compose up --build --wait` 後 `E2E_TARGET=compose E2E_BASE_URL=http://localhost:<FRONTEND_PORT> pnpm --filter e2e test public-entry/task-create-upload.spec.ts` 與 `scripts/check-security-headers.sh http://localhost:<FRONTEND_PORT>`；`node --test scripts/tests/check-security-headers.test.mjs`。[@backend-developer]
-- [ ] 9.2 部署文件記下請求大小（D8；sd §部署注意；clarification §交給後續產出 design、tasks）：`docs/development/architecture.mdx` §部署與維運 加一列「請求大小」：建立任務單一請求約 402 MiB（`payload` 2 MiB 加兩組 × 10 個 × 20 MB），公開入口的 Nginx 對這一條放寬到 410 MiB、不在 Nginx 暫存請求；前面若有邊緣代理，它的請求上限與讀取逾時要配合，否則大附件的建立在邊緣就被擋下；API 容器的暫存目錄與共用上傳儲存各要留一個請求上限的空間。依 doc-writing 只寫現況，文末決策紀錄加一列。驗證：`pnpm check:specs`、`node scripts/check-citations.mjs --strict`。[@technical-writer]
+- [x] 9.2 部署文件記下請求大小（D8；sd §部署注意；clarification §交給後續產出 design、tasks）：`docs/development/architecture.mdx` §部署與維運 加一列「請求大小」：建立任務單一請求約 402 MiB（`payload` 2 MiB 加兩組 × 10 個 × 20 MB），公開入口的 Nginx 對這一條放寬到 410 MiB、不在 Nginx 暫存請求；前面若有邊緣代理，它的請求上限與讀取逾時要配合，否則大附件的建立在邊緣就被擋下；API 容器的暫存目錄與共用上傳儲存各要留一個請求上限的空間。依 doc-writing 只寫現況，文末決策紀錄加一列。驗證：`pnpm check:specs`、`node scripts/check-citations.mjs --strict`。[@technical-writer]
 
 ## 10. 整合檢查
 

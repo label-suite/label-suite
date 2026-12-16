@@ -417,6 +417,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 | 登入 cookie 的前提 | 登入的 cookie 都帶 `__Host-` 前綴與 `Secure`，瀏覽器只在 HTTPS 或 `localhost` 上存它們：Lite 層只支援經 `http://localhost:<FRONTEND_PORT>` 使用，用區網位址或其他主機名稱以純 HTTP 連進來時登入會失敗；其他位址要放在 HTTPS 後面 |
 | 第一位系統管理員 | 部署後執行一次初始化指令建立 Seeder 管理員：`docker compose run --rm -it backend python -m app.scripts.create_seeder --email <Email> --name <顯示名稱>`（正式層加 `-f docker-compose.prod.yml`），密碼問兩次、不顯示；同一個 Email 重跑什麼都不改。行為見 [本機開發的「建立第一位系統管理員」](workflow/local-development.mdx#建立第一位系統管理員) |
 | Google 登入 | 可選；要開時 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`GOOGLE_REDIRECT_URI` 三個一起設，只設一部分後端拒絕啟動，都不設時登入頁不顯示 Google 按鈕。`GOOGLE_REDIRECT_URI` 是前端回調頁的完整網址 `<公開入口>/account/google/callback`，例 Lite 層的 `http://localhost:8080/account/google/callback`，要和在 Google 登記的值相同 |
+| 請求大小 | 建立任務（`createTask`）是單一 multipart 請求，上限約 402 MiB：`payload` 2 MiB 加兩組附件 2 × 10 個 × 20 MB。公開入口的 Nginx 只對 `POST /api/v1/tasks` 把 `client_max_body_size` 放寬到 410 MiB，並設 `proxy_request_buffering off`，請求不在 Nginx 暫存；超過上限的請求由後端回 `413` 的錯誤信封，不是 Nginx 的 HTML 錯誤頁。前面若有邊緣代理（例如 Cloudflare），它的請求大小上限與讀取逾時要配合，否則大附件的建立在邊緣就被擋下。API 容器的暫存目錄與共用上傳儲存（`label-suite-uploads` volume）各要留一個請求上限的空間 |
 | image | 後端與 worker 共用一個多階段 Dockerfile；前端 build 完由 `nginx:alpine` 服務 `/dist` |
 | 寄信 | Resend，以 `httpx` 呼叫它的 HTTP API；`RESEND_API_KEY` 與 `MAIL_FROM`（寄件人）一起設或都不設，只設一個時後端與 worker 拒絕啟動，所以已設 `RESEND_API_KEY` 的部署升級前要補 `MAIL_FROM`。設定了寄信服務時 `PUBLIC_BASE_URL`（信中連結的對外網址，`http`／`https` 加主機，可帶埠與路徑前綴，不帶查詢字串與 fragment）必填，缺少時後端拒絕啟動，所以已設寄信服務的部署升級前也要補它；它只傳給後端，連結在 API 組好，worker 只寄組好的信。`RESEND_API_BASE_URL` 把寄信服務的位址換成收信替身，只限非正式層（本機開發與 e2e）：設了 `DATABASE_URL` 時有值就讓後端與 worker 拒絕啟動，兩份編排檔都不傳，寄信紀錄也不寫這個位址。兩條寄法與共用流程見 [§寄信的共用流程](#寄信的共用流程)。沒有設定寄信服務時把設定密碼連結印在伺服器 log，由部署者轉給使用者，所以 Lite 層的 log 視為敏感，畫面要讓管理員知道信沒有寄出去（條文見[規格 06-01](../specs/06-admin/01-user-management.mdx#已確認決議) Q9–Q11）。沒設 key 時也關閉自行註冊：註冊頁與註冊的送出都拒絕，Lite 部署只能由系統管理員邀請（條文見[規格 01-02](../specs/01-account/02-register.mdx#已確認決議) Q10）。沒設 key 時也不開放自行換 Email：個人設定的「變更」不可點，要換請系統管理員改（條文見[規格 01-04](../specs/01-account/04-profile.mdx#已確認決議) Q21）。設定了寄信服務但寄不出不屬於「沒有設定」，不印連結，由呼叫端回報 |
 | 監控 | Prometheus、Grafana、Sentry 本期不做，與 PRD「研究原型、不是生產規模服務」的定位一致；代價是出錯時只能看 log，沒有告警 |
@@ -537,6 +538,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-16 | 公開入口的 Nginx 對建立任務放寬請求大小到 410 MiB 且不暫存請求，部署文件記下上限與邊緣代理的配合（[§部署與維運](#部署與維運)） | Nginx 對 `/api/v1/` 沿用預設 1 MiB，帶大附件的建立在部署環境被擋下 | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-16 | 項目對輸入的 span 與三元組帶位置的兩端另帶段落編號 `segment`（[§任務設定](#任務設定input_type-加-outputs)） | 項目對的 span 位置一律算在第一個輸入欄位的暫時做法 | [#1079](https://github.com/label-suite/label-suite/issues/1079) |
 | 2026-12-15 | 任務設定的片段表：關係識別補回 `source_output`（只在實體辨識與關係識別同時選時由平台寫入）；`multi_label` 寫明階層樹的三個上限（[§任務設定](#任務設定input_type-加-outputs)） | 2026-12-12 的校正拿掉了關係識別的 `source_output`，第二步的實體來源宣告要用它 | [#761](https://github.com/label-suite/label-suite/issues/761) |
 | 2026-12-14 | 後端兩個資料庫 job 的測試指令排除 `lint` 標記，架構 lint 只在 `backend-sqlite` 以獨立步驟執行（[§部署與維運](#部署與維運)） | 兩個資料庫 job 都收架構 lint 測試 | [#1049](https://github.com/label-suite/label-suite/issues/1049) |
