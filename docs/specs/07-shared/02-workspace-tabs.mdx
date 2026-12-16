@@ -4,12 +4,12 @@ description: '所有登入後的使用者用頁籤同時保留多個頁面的檢
 category: '規格書'
 tags: [規格書, 共用介面, 已定案]
 createdAt: '2026-11-04'
-updatedAt: '2026-12-10'
+updatedAt: '2026-12-16'
 ---
 
 # 07-02 工作頁籤
 
-:badge[已定案]{variant="success"} :badge[變更 #730]{variant="warning" href="https://github.com/label-suite/label-suite/issues/730"} :badge[共用介面]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #1092]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1092"} :badge[共用介面]{variant="neutral"}
 
 > 來源：舊 repo `specs/shared/019-workspace-tabs/spec.md`（112 條，釘在 `singyichen/label-suite@faf83356`，見 `docs/specs/legacy/07-02-workspace-tabs.ids` 的首行）
 > 參考畫面：無獨立頁面。頁籤列掛在側欄殼層上，出現在每一個登入後頁面裡，畫面以 `design/prototype/pages/shared/sidebar.js` 與 `sidebar.css` 為準，不嵌入 `PrototypeFrame`（[§已確認決議](#已確認決議) Q14，與[規格 07-01](./01-sidebar.mdx#已確認決議) Q5 同一個裁決）
@@ -140,7 +140,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 6. 任務名稱查不到時 → 依序退回頁籤上記的名稱、再退回任務的編號，不顯示空白
 7. 名稱太長 → 以省略號截斷，完整文字仍可從滑鼠停留的提示與總覽選單看到
 
-- 英文介面的小標籤依序是 `Annotate`、`Review`、`Exception Disposition`、`Detail`、`Dry Run RN`、`Official`、`Analysis`；<mark>任務名稱只有一個，不分語言，英文介面顯示的也是同一個名稱（[規格 03-01 §已確認決議](../03-task-management/01-task-list.mdx#已確認決議) Q34）</mark><sup>[#730](https://github.com/label-suite/label-suite/issues/730)</sup>
+- 英文介面的小標籤依序是 `Annotate`、`Review`、`Exception Disposition`、`Detail`、`Dry Run RN`、`Official`、`Analysis`；任務名稱只有一個，不分語言，英文介面顯示的也是同一個名稱（[規格 03-01 §已確認決議](../03-task-management/01-task-list.mdx#已確認決議) Q34）
 - 英文介面的頁面名稱依序是 `Dashboard`、`Profile`、`Task List`、`New Task`、`Annotation List`、`Dataset Analysis List`、`User Management`、`Role Settings`（[§已確認決議](#已確認決議) Q20）；資料匯入與版本是 `Data Import & Versions`（[§已確認決議](#已確認決議) Q21）
 - 有小標籤的三種頁面，頁面種類名稱是：任務詳情／`Task Detail`、標記工作區／`Annotation Workspace`、資料集分析詳情／`Dataset Analysis Detail`（[§已確認決議](#已確認決議) Q20）；總覽選單的篩選會比對它（見 [§頁籤總覽選單](#頁籤總覽選單) 第 5 條）
 - 小標籤的顏色依語意區分（試標用警示色、正式用主色、審核用資訊色、其餘用中性色），具體色票以 prototype 為準
@@ -227,11 +227,11 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 1. 標記員在標記工作區有還沒送出的作答 → 該頁籤視為有未儲存變更
 2. 審核員在標記工作區有還沒送出的審核決定 → 同樣視為有未儲存變更
 3. 專案負責人在標記工作區有還沒送出的例外處置決定 → 同樣視為有未儲存變更
-4. 使用者在新增任務填了一半 → 該頁籤視為有未儲存變更
+4. 使用者在新增任務填了一半<mark>，或在任務詳情的設定分頁有還沒儲存的編輯</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> → 該頁籤視為有未儲存變更
 5. 有未儲存變更的頁籤 → 不會被自動淘汰
 6. 使用者主動關閉有未儲存變更的頁籤 → 沿用該頁原本就有的確認對話，不另外做第二套；關的是非作用中的頁籤時，先切到該頁籤由該頁顯示確認對話，使用者取消就停在該頁籤，確認關閉後回到原本作用中的頁籤，焦點落點依 [規格 07-01 §工作頁籤的位置](./01-sidebar.mdx#工作頁籤的位置)（[§已確認決議](#已確認決議) Q15）
 
-- **只有標記工作區與新增任務會回報未儲存狀態**，其餘頁面一律視為沒有未儲存變更（[§已確認決議](#已確認決議) Q2）
+- **只有標記工作區、新增任務<mark>與任務詳情</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup>會回報未儲存狀態**，其餘頁面一律視為沒有未儲存變更（[§已確認決議](#已確認決議) Q2<mark>、Q22</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup>）
 - 標記工作區的**三種模式都算**：Q2 定的是「標記工作區這個頁面會回報」，而 [§已確認決議](#已確認決議) Q1 把例外處置定為該頁面的第三種模式，所以第 3 條是這兩條裁決的直接結果，不是另一個決定
 
 #### 關閉與重開
@@ -334,7 +334,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 | 頁面種類 | 單選 | 是 | 決定小標籤與同一性規則 | 小標籤 |
 | 對象名稱 | 文字 | 否 | 任務名稱；查不到時退回頁籤上記的名稱，再退回任務編號 | 頁籤標題的名稱部分 |
 | 最後使用時間 | 時間 | 是 | 最後一次成為作用中頁籤的時間；達上限時用來挑淘汰對象 | 不直接顯示 |
-| 有未儲存變更 | 是／否 | 是 | 只有標記工作區與新增任務會回報，其餘固定為否 | 關閉時是否出現確認對話 |
+| 有未儲存變更 | 是／否 | 是 | 只有標記工作區、新增任務<mark>與任務詳情</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup>會回報，其餘固定為否 | 關閉時是否出現確認對話 |
 | 捲動位置 | 數值 | 否 | 不寫進網址；只在同一個瀏覽器分頁內記住 | 切回去時畫面停在原來的位置 |
 | 最近關閉的清單 | 清單 | 否 | 後關的排前面，最多 10 筆，超過丟最舊的；登入狀態結束時清空 | 「重開剛關閉的」能不能點、重開哪一個 |
 
@@ -365,7 +365,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 | 某一頁還沒把某項檢視狀態寫進網址 | 切回那個頁籤時該項狀態還原不回來；這是該頁自己要補的，不是頁籤的問題 |
 | 多個頁籤同時顯示無權限或找不到的畫面 | 互不影響，各自由使用者獨立關閉 |
 | 任務名稱很長 | 頁籤上以省略號截斷，完整文字仍可從滑鼠停留的提示與總覽選單看到 |
-| 任務名稱查不到 | <mark>依序退回頁籤上記的名稱、任務編號，不顯示空白</mark><sup>[#730](https://github.com/label-suite/label-suite/issues/730)</sup> |
+| 任務名稱查不到 | 依序退回頁籤上記的名稱、任務編號，不顯示空白 |
 | 使用者只用鍵盤操作頁籤列 | 方向鍵移得到每一個頁籤，看得出目前焦點在哪，Enter 才切換 |
 | 頁籤全部關掉、一個都不剩 | 頁籤列寫「沒有開啟的頁籤」，內容區顯示同一句、說明與「回儀表板」，網址不變；重新整理就依網址開回那一頁 |
 | 切回的頁籤先前已經載入過，但閒置期間失去權限或資料已不存在 | 先看到上次的內容，重新檢查之後換成無權限或找不到的畫面 |
@@ -437,7 +437,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 | 07-02-S61 | 資料匯入與版本沒有小標籤 | 資料匯入與版本的頁籤開著 | 查看它的標題 | 沒有小標籤，只顯示頁面名稱「資料匯入與版本」 |
 | 07-02-S62 | 資料集分析的小標籤 | 資料集分析列表與某任務的分析詳情都開著 | 查看頁籤列 | 詳情顯示「分析」小標籤加任務名稱，列表只顯示頁面名稱、沒有小標籤 |
 | 07-02-S63 | 任務名稱查不到時退回 | 某頁籤的任務名稱查不到 | 查看它的標題 | 依序退回頁籤上記的名稱、再退回任務編號，沒有空白 |
-| 07-02-S64 | 英文介面的小標籤 | 介面語言是英文 | 查看各種頁籤的小標籤 | 依序是 `Annotate`、`Review`、`Exception Disposition`、`Detail`、`Dry Run RN`、`Official`、`Analysis`，<mark>後面接的任務名稱和中文介面相同</mark><sup>[#730](https://github.com/label-suite/label-suite/issues/730)</sup> |
+| 07-02-S64 | 英文介面的小標籤 | 介面語言是英文 | 查看各種頁籤的小標籤 | 依序是 `Annotate`、`Review`、`Exception Disposition`、`Detail`、`Dry Run RN`、`Official`、`Analysis`，後面接的任務名稱和中文介面相同 |
 | 07-02-S65 | 英文介面的頁面名稱 | 介面語言是英文，沒有小標籤的九種頁面都開著 | 查看頁籤列 | 依序顯示 `Dashboard`、`Profile`、`Task List`、`New Task`、`Annotation List`、`Dataset Analysis List`、`User Management`、`Role Settings`、`Data Import & Versions`，沒有小標籤 |
 | 07-02-S66 | 名稱太長時截斷 | 某任務名稱特別長 | 查看頁籤與它的滑鼠停留提示 | 頁籤上以省略號截斷，提示顯示完整的純文字標題 |
 | 07-02-S67 | 小螢幕不顯示頁籤列 | 使用者在較窄的螢幕 | 頁面載入 | 不顯示頁籤列，頂部的總覽按鈕寫著目前開了幾頁 |
@@ -458,6 +458,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 | 07-02-S82 | 表格翻頁不受影響 | 某頁籤裡的表格有翻頁 | 切出去再切回來 | 翻頁的行為和沒有頁籤時一樣 |
 | 07-02-S83 | 淘汰判定只看觸發那一刻 | 候選頁籤在觸發開啟之後才產生未儲存變更 | 開第 9 個頁籤 | 該頁籤仍被淘汰，系統不回頭重新判斷 |
 | 07-02-S84 | 沒寫進網址的狀態還原不回來 | 某頁有一項檢視狀態沒有寫進網址 | 切出去再切回那個頁籤 | 那一項回到預設值，其餘寫進網址的狀態都還原 |
+| 07-02-S85 | 任務詳情的設定編輯算未儲存 | <mark>專案負責人在任務詳情的設定分頁改過內容、還沒儲存</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>點那個頁籤的關閉按鈕</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> | <mark>出現任務詳情原有的確認對話，取消就不關閉</mark><sup>[#1092](https://github.com/label-suite/label-suite/issues/1092)</sup> |
 
 ## 待釐清
 
@@ -629,10 +630,19 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 > 理由：Q19 把資料匯入與版本補進 [§頁籤的標題](#頁籤的標題) 第 2 條，但 Q20 定下的八個英文頁面名稱裡沒有它，[規格 05-03](../05-dataset/03-ingestion-lineage.mdx) 也沒有英文名稱。`Data Import & Versions` 照中文頁面名稱直譯，和其他英文頁面名稱一樣用一般使用者讀得懂的字。
 > 來源：[Issue #725](https://github.com/label-suite/label-suite/issues/725) 的釐清關卡，維護者 2026-11-29 裁定
 
+### Q22. 任務詳情的設定編輯算不算未儲存變更？（已定案，維護者裁定 2026-12-16）
+
+- [x] 算，和新增任務相同
+- [ ] 不算，關頁籤就直接關掉
+
+> 理由：設定編輯也是還沒送出的內容，關頁籤時要先問。本題在 Q2 的兩個頁面之外再加一個，詳細規則見[規格 03-03](../03-task-management/03-task-detail.mdx#已確認決議) Q63。
+> 來源：[Issue #1092](https://github.com/label-suite/label-suite/issues/1092)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1092](https://github.com/label-suite/label-suite/issues/1092) | 2026-12-16 | 頁首、§規格 › 未儲存保護、§資料欄位、§驗收標準（新增 07-02-S85）、§已確認決議；清掉上一輪（#730）的變更標示，內容不變 | 只有標記工作區與新增任務會回報未儲存狀態 | 加上任務詳情的設定編輯 | Q22 |
 | [#730](https://github.com/label-suite/label-suite/issues/730) | 2026-12-10 | 頁首、§規格 › 頁籤的標題（英文介面的小標籤那一條）、§邊界情況（任務名稱查不到）、§驗收標準（07-02-S64 的 Then） | 小標籤那一條寫「名稱取英文名，英文名缺漏時退回中文名」，S64 的 Then 同；§邊界情況寫「任務名稱在目前語言沒有對應文字 → 退回另一種語言的名稱，再退回任務編號」；任務沒有英文名之後這一句對任務不成立 | 任務名稱只有一個，不分語言，英文介面顯示同一個名稱；有小標籤的三種頁面後面接的都是任務名稱；其餘規則不變，清掉 #725 的舊標示 | 套用規格 03-01 Q34（維護者 2026-12-10，#730 clarification Q1），**不新增決議** |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，84 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改** |
 | [#849](https://github.com/label-suite/label-suite/issues/849) | 2026-11-30 | §業務流程（流程圖與 prompt 的走查對應） | 流程圖停在 #86 的版本：關閉有未儲存變更的頁籤只寫沿用確認對話、清單只在登出時清空、切回已載入過的頁籤只寫不顯示載入中；走查對應沒有 #725 新增的空狀態、窄螢幕、登入狀態失效等 Scenario | 流程圖依現行條文重新生成：走查卡片補上非作用中頁籤先切過去、登入狀態結束就清空、先顯示上次的內容、關到不剩時的空狀態；走查對應列入那些 Scenario，標題與篩選的 Scenario 寫明不走查 | 無新決議，規則一條未改 |
