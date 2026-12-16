@@ -13,9 +13,11 @@
 現況的限制：
 
 - `backend/app/modules/task/` 沒有任何寫入任務的程式；`task` 表只落地第一批九欄，`tests/factories/tasks.py` 是唯一建任務的地方（system-design T5）。
-- `schemas.py` 379 計數行、`repository.py` 297 計數行，B11 的 400 上限讓兩者必須改成套件（system-design 技術決定 8）。
+- `schemas.py` 379 計數行、`repository.py` 297 計數行，B11 的 400 上限讓兩者必須改成套件（system-design 技術決定 8）；這個搬移排在任何加欄位的 task 之前。
+- 前端 `task-new-draft-store.ts`（約 295 計數行）與 `draft-transitions.ts`（約 240 計數行）已接近 `code-size-limits` 的 300 上限，第三、四步與建立狀態不能再往這兩個檔加（D4）。
+- e2e 的 `e2e/shared/task_db.py` 的 `_add_one` 與後端 factory 一樣直接寫 `Task(...)`，第二批欄位變成 `NOT NULL` 後也要一起改（D10）。
 - 新增任務保留的內容只在記憶體的 `task-new-draft-store.ts`，由 `AppRoot` 在頁籤清單沒有 `taskNew` 時呼叫 `clearTaskNewDraft()` 清掉（`frontend-routes.mdx` §頁面與功能元件 `AppRoot` 列）；資料集是 `File` 與 Worker 讀出的有界彙總。
-- 公開入口 `frontend/nginx.conf` 的 `/api/v1/` 沒有設 `client_max_body_size`，沿用 Nginx 預設 1 MiB；只有 `/api/v1/current-profile-avatar` 放寬到 6 MiB。`createTask` 的請求上限約 402 MiB（system-design §部署注意），不改這裡，帶 1 MiB 以上附件的建立在部署環境會被 Nginx 擋下。
+- 公開入口 `frontend/nginx.conf` 的 `/api/v1/` 沒有設 `client_max_body_size`，沿用 Nginx 預設 1 MiB；只有 `/api/v1/current-profile-avatar` 放寬到 6 MiB。`createTask` 的請求上限約 402 MiB（system-design §部署注意）；照現況，帶 1 MiB 以上附件的建立在部署環境會被 Nginx 擋下，見 D8。
 - 規格 03-02 S178、S185 的 When 與 §離開這一頁與重新整理 第 1 條，要等 #1079 合併後才以 `spec-writing` 依 Q3、Q4 改寫；本 change 的 spec delta 已照裁定寫。
 
 ## Goals / Non-Goals
@@ -32,13 +34,13 @@
 - 任務詳情頁與讀取指引的端點（#763、#766）；本單不加任何讀取任務的端點，驗收以整合測試讀資料庫與 `listTasks` 為準（clarification Q5）。
 - 資料集的匯入、分類、定版與綁定（#737，clarification Q1）。
 - 抽出共用的有界 multipart 讀取或帳號核對標頭到 `app/core/`（system-design T6、T9）；`task-guideline` 範圍的孤兒檔回收（T2）。
-- 新的共用原語或 design token；不改 `frontend/src/components/`、`frontend/src/lib/`、`frontend/src/app/`（測試檔除外）、`features/app-shell/`（ui-design §元件樹 開頭）。
+- 新的共用原語或 design token；不改 `frontend/src/components/`、`frontend/src/lib/`、`features/app-shell/`（ui-design §元件樹 開頭）；`frontend/src/app/` 只在 `app-root.tsx` 加 D3 的一個呼叫（與它的測試）。
 
 ## Decisions
 
 ### D1. 建立的請求、交易與重送照 system-design 與 api-contract 做
 
-後端照 `system-design.md` §分層與類別、§交易邊界與 session、§技術決定 1–8 實作，不另做選擇：一個 multipart 請求、`(user_id, Idempotency-Key)` 的重送紀錄先查再檢查、`201`／`200`／`409` 的分流、附件先在共用儲存定稿再 commit、commit 結果不明時只回復資料庫。帳號核對照 §權限檢查點 第 4 段，錯誤碼另立 `TASK_CREATE_ACCOUNT_MISMATCH`（api-contract §錯誤）。
+後端照 `system-design.md` §分層與類別、§交易邊界與 session、§技術決定 1–8 實作，不另做選擇：一個 multipart 請求、`(user_id, Idempotency-Key)` 的重送紀錄先查再檢查、`201`／`200`／`409` 的分流、附件先在共用儲存定稿再 commit、commit 結果不明時只回復資料庫。帳號核對照 §權限檢查點 第 4 段，錯誤碼另立 `TASK_CREATE_ACCOUNT_MISMATCH`（api-contract §錯誤）。判定順序固定為 `401` → `403 PERMISSION_DENIED` → `403 TASK_CREATE_ACCOUNT_MISMATCH` → `422`（標頭）→ 讀 multipart：帳號核對做成緊接在 `require_permission(task.create)` 之後的依賴，`Idempotency-Key` 不宣告成 `Header` 參數，在 handler 裡解析，所以缺 key 的請求也先過帳號核對；3.5 以「帳號不符而且缺 key 回 `403 TASK_CREATE_ACCOUNT_MISMATCH`」鎖住這個順序。
 
 測試替身：`TaskCreateService` 經依賴工廠 `get_task_create_service` 注入，整合測試以 `app.dependency_overrides` 換掉 `UploadStorage`（讓第 n 個 `stage` 失敗）與 `now`（S202 的 24 小時又 1 秒），以及在 repository 的 `add_task` 裡丟錯（S206），不在正式程式加測試用的開關。並發重送（「同時送出兩次同一次建立只建一個」）在 PostgreSQL 以兩個連線各開交易、先後 commit 驗唯一鍵；SQLite 只有一個寫入者，驗的是後到的請求在 `busy_timeout` 內等到鎖後讀到第一筆而回 `200`。
 
@@ -57,7 +59,7 @@
 - **寫入時機**：store 變動後 300 ms 去抖動寫一次 `draft`；`File` 只在加入或移除時寫。寫入是非同步的，F5 前最後 300 ms 的改動可能沒存到，這是可接受的落差（見風險）。
 - **讀回**：`TaskNewPage` 掛載時，頁籤層的清單裡有 `taskNew` 頁籤（F5 時頁籤層已從自己的 `sessionStorage` 還原）而且有分頁識別，就讀那一筆；`ownerAccountId` 不等於目前登入的帳號就刪掉並從空白開始（Q6、spec「換了帳號後重新整理從空白開始」）。讀回後由 Worker 重新讀資料集 `File` 重建欄位預覽與第一步的條件，帶入的彙總用保存的、不重跑（ui-design §重新整理後的還原）。
 - **存不下**：寫 `files` 時 `QuotaExceededError` 或其他寫入失敗，就把那一類記成「沒存下」（資料集、標記員附件、審核員附件分開記），其餘照存；讀回時依此顯示 `DatasetRestoreNotice` 或那一組的 `AttachmentRestoreNotice`（ui-design E11、C3）。整筆讀不回就從空白的第一步開始、不顯示訊息。
-- **清除**：`clearTaskNewDraft()`（確認離開、頁籤被關、淘汰、全部關閉、登入狀態結束都經過它）與建立成功時，刪掉這個分頁的那一筆並移除 `sessionStorage` 的分頁識別。關掉瀏覽器分頁不會觸發任何程式，所以**每次開新增任務時另做一次孤兒清除**：以 `BroadcastChannel("label-suite-task-new")` 問其他分頁「誰還在」，300 ms 內沒有分頁認領的紀錄、以及 `ownerAccountId` 不是目前帳號的紀錄一律刪掉；登入狀態結束時整個資料庫刪掉。
+- **清除**：`clearTaskNewDraft()`（確認離開、頁籤被關、淘汰、全部關閉、登入狀態結束都經過它）與建立成功時，刪掉這個分頁的那一筆並移除 `sessionStorage` 的分頁識別。**登入的帳號換了**（另一個分頁換帳號後，這個分頁的登入狀態快取讀到不同的帳號 ID）時，`AppRoot` 在既有的登入狀態訂閱裡呼叫 `features/task-management` 新匯出的 `purgeTaskNewSavedDrafts(currentAccountId)`，刪掉擁有者不是目前帳號的保存；只刪保存、不清記憶體裡的內容，原分頁按「建立任務」時仍照 Q6 由平台擋下並說明，重新整理後才從空白開始。這是本單唯一動到 `frontend/src/app/` 的程式（`app-root.tsx` 多一個呼叫），理由是殘留的保存可能含答案（Hard Rule 6），而登入狀態的訂閱只在 `AppRoot`。關掉瀏覽器分頁不會觸發任何程式，所以**每次開新增任務時另做一次孤兒清除**：以 `BroadcastChannel("label-suite-task-new")` 問其他分頁「誰還在」，300 ms 內沒有分頁認領的紀錄、以及 `ownerAccountId` 不是目前帳號的紀錄一律刪掉；登入狀態結束時整個資料庫刪掉。
 
 - **測試**：前端單元測試跑在 jsdom，沒有 IndexedDB；`draft-persistence.ts` 對外只依賴一個小介面（`open`、`get`、`put`、`delete`、`list`、`deleteDatabase`）與一個 `BroadcastChannel` 工廠，單元測試注入記憶體版本，不新增 `fake-indexeddb` 之類的套件。真的 IndexedDB、`sessionStorage` 與 F5 由 E2E 在真瀏覽器驗。
 
@@ -65,9 +67,19 @@
 
 既有 spec「頁籤保存的內容不含作答或答案」（workspace-tabs）不受影響：頁籤層的保存欄位不變，新增任務的內容存在另一個地方。
 
-### D4. 同一次建立的識別與預期帳號放 store、跟著 D3 保存
+### D4. 新的狀態分成三個 store 檔，原 store 只負責彙總與清除
 
-`task-new-draft-store.ts` 多 `createAttempt: { key: string | null, expectedAccountId: string | null, phase: "idle" | "submitting" | "succeeded", lastError: CreateTaskErrorKind | null, createdTaskId: string | null }`。`expectedAccountId` 在新增任務第一次掛載時從既有的登入狀態快取（`features/auth` 的 `useCachedSessionState`，同 `AppRoot`）取帳號 ID；`key` 在第一次按「建立任務」時以 `crypto.randomUUID()` 產生，收到 `409` 後設回 `null`、下一次按才產生新的（Q11）。`phase` 與 `createdTaskId` 讓送出中切走、切回後仍按不下去或才前往任務詳情（ui-design §狀態管理、Q14 U3）。`key` 與 `expectedAccountId` 進 D3 的保存，`phase` 不進（重新整理後一律是閒置）。
+`task-new-draft-store.ts` 與 `draft-transitions.ts` 都接近 300 計數行，第三、四步與建立狀態放在新檔，沿用 #761 已有的分檔方式（`task-new-step-two-store.ts`、`task-new-preview-store.ts`）：
+
+| 檔案                                               | 放什麼                                                       |
+| :------------------------------------------------- | :----------------------------------------------------------- |
+| `task-new/startup/task-new-startup-store.ts`       | 第三步的原字串、「手改過」、資料隔離；進第三步時的重算（D6） |
+| `task-new/guidelines/task-new-guidelines-store.ts` | 兩組說明、兩組附件清單（`File` 與類型）、強制顯示            |
+| `task-new/create/create-attempt-store.ts`          | 下方的 `createAttempt`                                       |
+
+`task-new-draft-store.ts` 只多兩件事：`getTaskNewDraft()` 的快照與「和空白的第一步不一樣」把三個新 store 一起算進去，`clearTaskNewDraft()` 依序清三個新 store 與 D3 的保存。`draft-transitions.ts` 不加內容；第三步的重算由 `task-new-startup-store.ts` 在進第三步時讀第一步的總筆數與已選大分類自己做。
+
+`create/create-attempt-store.ts` 存 `createAttempt: { key: string | null, expectedAccountId: string | null, phase: "idle" | "submitting" | "succeeded", lastError: CreateTaskErrorKind | null, createdTaskId: string | null }`。`expectedAccountId` 在新增任務第一次掛載時從既有的登入狀態快取（`features/auth` 的 `useCachedSessionState`，同 `AppRoot`）取帳號 ID；`key` 在第一次按「建立任務」時以 `crypto.randomUUID()` 產生，收到 `409` 後設回 `null`、下一次按才產生新的（Q11）。`phase` 與 `createdTaskId` 讓送出中切走、切回後仍按不下去或才前往任務詳情（ui-design §狀態管理、Q14 U3）。`key` 與 `expectedAccountId` 進 D3 的保存，`phase` 不進（重新整理後一律是閒置）。
 
 ### D5. 建立的 mutation 與成功後的導覽
 
@@ -79,7 +91,7 @@
 
 ### D6. 第三步的預填與檢查是純函式
 
-新增 `task-new/startup/startup-rules.ts`：`prefillSampling(total, ratios)` 回 `Math.round(total × max(ratios))`；`checkSampling(raw, total)` 回 `ok`、`blank`、`belowOne`、`notLess` 之一，原字串以 `/^-?\d+$/` 判斷是不是整數（`2.5`、`1e2`、空白都算 `blank`）。重算規則（Q10）放 store 的換步轉換：進第三步時若「手改過」是否，就以目前的總筆數與已選大分類重算；使用者改過欄位就設「手改過」。比例只讀建立選項的 `dryRunSampleRatio`（Hard Rule 5）。
+新增 `task-new/startup/startup-rules.ts`：`prefillSampling(total, ratios)` 回 `Math.round(total × max(ratios))`；`checkSampling(raw, total)` 回 `ok`、`blank`、`belowOne`、`notLess` 之一，原字串以 `/^-?\d+$/` 判斷是不是整數（`2.5`、`1e2`、空白都算 `blank`）。重算規則（Q10）放 `startup/task-new-startup-store.ts`（D4）：進第三步時若「手改過」是否，就以目前的總筆數與已選大分類重算；使用者改過欄位就設「手改過」。比例只讀建立選項的 `dryRunSampleRatio`（Hard Rule 5）。
 
 ### D7. 附件逐檔檢查與說明字數是純函式
 
@@ -99,18 +111,21 @@
 
 ### D10. Migration 與回滾
 
+直接寫 `Task(...)` 的地方有兩個：`backend/tests/factories/tasks.py` 與 `e2e/shared/task_db.py` 的 `_add_one`，與 migration 同一個 task 改，否則既有測試與任務列表的 e2e 旅程都建不出任務；`task_db.py` 開頭說明「There is no endpoint that creates a task yet」改成現況（有端點，但旅程為了指定建立者、時間與成員仍直接寫）。
+
 一個新的 Alembic revision 接在 `62c090bfe99d` 之後，內容照 system-design §資料模型異動：`task_guideline_version`、`task` 第二批四欄與延後複合 FK、`task_creation_request`，同一個 revision。upgrade 與 downgrade 開頭都先數 `task` 的列，有列就以說明停下；PostgreSQL 以 `ALTER TABLE` 加欄與約束，SQLite 以重建空的 `task` 表寫入新形狀並重建 `ix_task_updated_at_id`。`backend/tests/integration/test_migrations.py` 加 upgrade → downgrade → upgrade 的往返與「有任務時停下」兩例，兩種資料庫都跑。
 
 ## Risks / Trade-offs
 
 - [F5 前最後 300 ms 的改動沒存到] → 去抖動是為了不在每個按鍵都寫 IndexedDB；`pagehide` 時再同步排一次寫入，瀏覽器允許時會完成。規格要的是「還原到原本那一步」，最後一個字沒還原不影響步驟與主要內容。
-- [IndexedDB 裡留著含答案的資料集] → 只存建立者自己的分頁；清除時機見 D3，關分頁留下的紀錄在下一次開新增任務或登入狀態結束時刪掉。殘留期間它只在建立者自己的瀏覽器、同源的頁面才讀得到，標記員的帳號登入同一個瀏覽器時，D3 的擁有者比對會先刪掉它。
+- [IndexedDB 裡留著含答案的資料集] → 只存建立者自己的分頁；清除時機見 D3：關分頁留下的紀錄在下一次開新增任務或登入狀態結束時刪掉，換了帳號時由 `AppRoot` 立刻刪掉別人的保存。殘留期間它只在建立者自己的瀏覽器、同源的頁面才讀得到。
+- [`AppRoot` 多一個呼叫讓本單動到共用層 `frontend/src/app/`] → 只加一行呼叫與它的測試，不改路由或外殼；派工時本單不與其他動到 `frontend/src/app/` 的產品單並行（`AGENTS.md` §Dispatch）。
 - [瀏覽器禁止 IndexedDB（無痕模式的部分瀏覽器、使用者關掉站台資料）] → 開不了資料庫時不保存，F5 後從空白的第一步開始、不顯示錯誤，與「保存讀不回」相同；這個情況下規格第 4 條做不到，在 acceptance 記為已知限制。
 - [宣告的 `datasetRecordCount` 由瀏覽器提供，平台無法核對真實資料集] → system-design T4：綁定資料集（#737）與發布試標（#768）時以真實筆數再檢查一次，由 ops 寫進那兩單的移交。
 - [commit 結果不明時保留的附件可能成為孤兒] → system-design T2，記為已知限制。
 - [24 小時內重送拿回已被刪除（封存）的任務 ID] → system-design T3，畫面上任務詳情的找不到屬 #763。
 - [`nginx.conf` 的 `location = /api/v1/tasks` 讓 `listTasks` 也繼承較長的逾時] → `listTasks` 是快速讀取，逾時只是上限；不另拆 method 判斷，避免在 Nginx 寫條件式。
-- [第二批欄位變成 `NOT NULL` 讓既有測試建不出任務] → system-design T5：同一個 task 改 `tests/factories/tasks.py`，既有測試只經 factory 建任務。
+- [第二批欄位變成 `NOT NULL` 讓既有測試與 e2e 建不出任務] → system-design T5：同一個 task（1.1）改 `backend/tests/factories/tasks.py` 與 `e2e/shared/task_db.py` 的 `_add_one`，兩處都寫第 1 版指引與三個值；任務列表的 e2e 旅程照舊經 `task_db.py` 建任務。
 - [規格 03-02 S178、S185 的 When 與 §離開這一頁與重新整理 第 1 條在 #1079 合併前與 spec delta 不同] → 本 change 照 clarification Q3、Q4 實作與驗收；規格回寫由主 session 在 #1079 合併後以 `spec-writing` 做（tasks Workflow follow-up）。
 
 ## Migration Plan

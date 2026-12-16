@@ -66,7 +66,7 @@
 
 ## 元件樹
 
-位置依 F1：業務元件放 `features/task-management/task-new/`，第三步放 `startup/`，第四步放 `guidelines/`，建立任務放 `create/`（新子目錄，一個流程一個子目錄）。本單**不新增共用原語**，也不動 `frontend/src/components/`、`frontend/src/lib/`、`frontend/src/app/`、`features/app-shell/`：用到的原語（`alert`、`input`、`label`、`tooltip`、`switch`、`textarea`、`badge`、`button`、`toast`、`skeleton`、`field-error`）都已存在，用法在既有的變體與尺寸之內。
+位置依 F1：業務元件放 `features/task-management/task-new/`，第三步放 `startup/`，第四步放 `guidelines/`，建立任務放 `create/`（新子目錄，一個流程一個子目錄）。本單**不新增共用原語**，也不動 `frontend/src/components/`、`frontend/src/lib/`、`features/app-shell/`；`frontend/src/app/` 只有一個例外：`app-root.tsx` 在登入的帳號改變時多呼叫一次 `features/task-management` 的 `purgeTaskNewSavedDrafts(currentAccountId)`，清掉不屬於目前帳號的重新整理保存（Hard Rule 6，見 `design.md` D3），其餘不動。用到的原語（`alert`、`input`、`label`、`tooltip`、`switch`、`textarea`、`badge`、`button`、`toast`、`skeleton`、`field-error`）都已存在，用法在既有的變體與尺寸之內。
 
 ```text
 TaskNewPage                                 沿用 pages/task-management-task-new/task-new-page.tsx

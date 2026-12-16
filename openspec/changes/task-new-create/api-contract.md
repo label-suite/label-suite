@@ -41,11 +41,11 @@ operationId 的核對：
 
 ### Request
 
-`Content-Type: multipart/form-data`，CSRF 照常檢查（`X-CSRF-Token`，不在放行清單）。端點不宣告 Form／File 參數，multipart 由 handler 自己以有界串流讀，所以**授權與帳號核對都在讀 body 之前判定**；判定順序是登入狀態（`401`）→ PRD「新增任務」那一格（`403 PERMISSION_DENIED`）→ 帳號核對（`403 TASK_CREATE_ACCOUNT_MISMATCH`）→ 標頭格式（`422`）→ 讀 multipart。
+`Content-Type: multipart/form-data`，CSRF 照常檢查（`X-CSRF-Token`，不在放行清單）。端點不宣告 Form／File 參數，multipart 由 handler 自己以有界串流讀，所以**授權與帳號核對都在讀 body 之前判定**。判定順序固定為：登入狀態（`401`）→ PRD「新增任務」那一格（`403 PERMISSION_DENIED`）→ 帳號核對（`403 TASK_CREATE_ACCOUNT_MISMATCH`）→ `Idempotency-Key` 的格式（`422`）→ 讀 multipart。帳號核對是接在 `require_permission(task.create)` 之後的依賴；`Idempotency-Key` 不是型別化的標頭參數，由 handler 讀出再驗，所以一定排在帳號核對之後（它仍以必填標頭列在 OpenAPI 的參數裡）。`X-Expected-Account-Id` 本身格式不對的 `422` 由帳號核對依賴的參數驗證產生，也在 `Idempotency-Key` 之前。
 
 | 位置   | 欄位                    | 型別                         | 必填 | 驗證                                                                                                                                                                                                                                      |
 | :----- | :---------------------- | :--------------------------- | :--- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| header | `Idempotency-Key`       | string（UUID）               | 是   | 瀏覽器在第一次按「建立任務」時產生的 UUID，同一次建立的每次重送都相同（Q11：從第一次按到成功或離開這一頁，F5 還原後仍相同）；缺少或不是 UUID 回 `422`                                                                                     |
+| header | `Idempotency-Key`       | string（UUID）               | 是   | 瀏覽器在第一次按「建立任務」時產生的 UUID，同一次建立的每次重送都相同（Q11：從第一次按到成功或離開這一頁，F5 還原後仍相同）；缺少或不是 UUID 回 `422`（`errors[].location` 為 `header`、`field` 為 `Idempotency-Key`），排在帳號核對之後  |
 | header | `X-Expected-Account-Id` | string（UUID）               | 否   | 與個人設定 `getCurrentProfile`、`updateCurrentProfile`、`updateCurrentProfileAvatar` 同一個標頭：進新增任務頁時登入的帳號 ID。帶了而不等於目前登入的帳號 → `403 TASK_CREATE_ACCOUNT_MISMATCH`，不讀 body；不是 UUID → `422`；沒帶就不核對 |
 | header | `X-CSRF-Token`          | string                       | 是   | 由共用 HTTP 邊界帶上；驗不過回 `403 CSRF_FAILED`                                                                                                                                                                                          |
 | header | `Accept-Language`       | string                       | 否   | 依 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 協商錯誤外層的語言                                                                                                                        |

@@ -106,8 +106,8 @@
 
 #### Scenario: 錯誤不回送來的值
 
-- **WHEN** 平台成員送出名稱是 101 個字的「機密任務…」、`samplingValue` 超出範圍，以及一個名為 `gold-answers.gif` 的標記員附件
-- **THEN** 回 `400`，`errors` 依序是 `payload.name` 的 `too_long`、`payload.samplingValue` 的 `out_of_range`、`annotatorAttachments.0` 的 `unsupported_format`；整個回應找不到「機密任務」、`gold-answers` 或 `100`
+- **WHEN** 平台成員送出以「CANARY-NAME-4417」開頭、共 101 個字的名稱，`datasetRecordCount: 5000` 而 `samplingValue: 73519`，以及一個名為 `gold-answers-8830.gif` 的標記員附件
+- **THEN** 回 `400`，`errors` 依序是 `payload.name` 的 `too_long`、`payload.samplingValue` 的 `out_of_range`、`annotatorAttachments.0` 的 `unsupported_format`；外層 `message` 與每一筆 `errors` 的 `field`、`code`、`message` 都找不到 `CANARY-NAME-4417`、`gold-answers-8830` 或 `73519`
 
 #### Scenario: 平台端擋下不合規則的附件
 
@@ -463,8 +463,8 @@
 
 #### Scenario: 建立成功後前往任務詳情
 
-- **WHEN** 使用者完成四步並建立成功，回應的 `taskId` 是 `T`（本單驗網址與頁籤那一半，任務詳情的畫面移交 #763）
-- **THEN** 出現成功通知「任務建立成功，正在前往任務詳情…」；瀏覽器前往 `/task-management/task-detail?task_id=T`；工作頁籤列上沒有新增任務頁籤，有一個指向那個網址的頁籤
+- **WHEN** 使用者完成四步並建立成功，回應的 `taskId` 是 `T`（本單驗導覽那一半；任務詳情頁籤與畫面移交 #763）
+- **THEN** 出現成功通知「任務建立成功，正在前往任務詳情…」；瀏覽器以加入一筆瀏覽紀錄的方式前往 `/task-management/task-detail?task_id=T`；工作頁籤列上沒有新增任務頁籤
 
 #### Scenario: 建立成功後暫存清掉
 
@@ -492,6 +492,16 @@
 
 - **WHEN** 平台對建立請求回 `409 TASK_CREATE_CONFLICT`
 - **THEN** 停在第四步，內容都在；說明是「這次建立已經用不同的內容送出過，所以沒有建立新任務。上一次可能已經建立了任務，請先到任務列表確認。」
+
+#### Scenario: 平台端的其他檢查沒過時顯示建立失敗
+
+- **WHEN** 平台對建立請求回 `400 TASK_CREATE_INVALID`，`errors` 只有 `payload.samplingValue` 的 `out_of_range`
+- **THEN** 停在第四步，內容都在；說明是「任務沒有建立成功。已填的內容都還在，請再按一次「建立任務」。」，不逐欄顯示
+
+#### Scenario: 平台端的設定重驗沒過時說明是哪一個面板
+
+- **WHEN** 使用者選了單一標籤與多標籤，畫面上的檢查通過，平台卻回 `400 TASK_CREATE_INVALID`，`errors` 第一筆是 `payload.config.outputs.1.config.label_options.0.color` 的 `branch_color`
+- **THEN** 停在第四步，內容都在；說明以「第二步的設定沒有通過檢查：2. 多標籤：」開頭、以「請按「上一步」回去修正。」結尾，原因沿用第二步阻擋列對 `branch_color` 的句子
 
 #### Scenario: 權限被收回時留在第四步
 
