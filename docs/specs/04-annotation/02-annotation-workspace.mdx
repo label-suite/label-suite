@@ -563,7 +563,7 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 6. <mark>凡是用起點與終點認定「同一個範圍」的地方，**都連同段落一起看**：不同段的兩個範圍即使起點、終點與標籤都相同，也是**不同的兩筆**。範圍不得相交（[§序列標記](#序列標記)第 6 條）只比同一段；差異比對與爭議項的合併鍵都多一個段落：序列標記與實體辨識的鍵含**那個範圍的段落**，關係識別的鍵含**帶位置的主體與客體各自的段落**，沒帶位置的那一端照[§關係識別](#關係識別)第 15 條維持沒有位置、也沒有段落（[§差異比對：審核員到底改了什麼](#差異比對審核員到底改了什麼)第 4 條、[§爭議項是推導出來的，不是存起來的](#爭議項是推導出來的不是存起來的)第 10 條）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 7. <mark>序列標記提交前的位置驗證（[§序列標記](#序列標記)第 14 條）用**它所在那一段的長度**；記的段落不存在也是錯誤，同樣阻擋提交並顯示可定位的錯誤</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 8. <mark>差異項裡呈現用的文字，等於**它所在那一段**從起點到終點的那一段文字（[§差異比對：審核員到底改了什麼](#差異比對審核員到底改了什麼)第 5 條）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
-9. <mark>預填的範圍、實體與三元組帶位置的一端，也**依它記的段落落在那一段**，位置從那一段的開頭算（預填規則見[§預填：兩道方向相反的守門](#預填兩道方向相反的守門)）；**沒有記段落或記了不存在的段落**的那一筆**不帶入**、列在錯誤清單，**不會被當成第一段**（[規格 03-02](../03-task-management/02-task-new.mdx#已確認決議) Q28）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
+9. <mark>預填的範圍、實體與三元組帶位置的一端，也**依它記的段落落在那一段**，位置從那一段的開頭算（預填規則見[§預填：兩道方向相反的守門](#預填兩道方向相反的守門)）；**帶了位置卻沒有記段落、或記了不存在的段落**的那一筆**不帶入**、列在錯誤清單，**不會被當成第一段**（[規格 03-02](../03-task-management/02-task-new.mdx#已確認決議) Q28）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 10. <mark>序列標記、實體辨識、關係識別自己呈現兩段時，兩段文字是**上下兩塊**，各帶自己的小標（字同[§題目怎麼呈現：單筆、配對與背景參考](#題目怎麼呈現單筆配對與背景參考)第 2 條的項目對名稱，缺值時是輸入欄位的原始名稱）；畫面上**不顯示段落的編號**（[§已確認決議](#已確認決議) Q21）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 11. <mark>範圍只能在**同一塊之內**圈選；拖曳跨進另一塊時**不建立範圍**，放開滑鼠就取消這次圈選</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 12. <mark>關係識別仍然可以把**兩塊各自的**範圍連成一筆三元組</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
@@ -2141,7 +2141,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | <mark>配對任務的三元組主體在第一段、客體在第二段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>照常新增，兩端各記自己所在的段落與位置</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | <mark>配對任務圈選時從第一塊拖進第二塊</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>放開後不建立範圍，這次圈選取消</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 預標記的範圍超出原始文本長度 | 那幾筆被拒絕並列在錯誤清單，其餘正常載入 |
-| <mark>配對任務的預標記沒有記段落，或記了不存在的段落</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>那幾筆不帶入並列在錯誤清單，不會被當成第一段，其餘正常載入</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
+| <mark>配對任務的預標記帶了位置卻沒有記段落，或記了不存在的段落</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>那幾筆不帶入並列在錯誤清單，不會被當成第一段，其餘正常載入</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 關係識別純模式、反白的文字不是既有實體 | `E1`／`E2` 那一格不填入並顯示錯誤；`Relation` 那一格照樣接受 |
 | 三元組來自純字串形狀、完全不帶位置 | 位置四個值都是「沒有」；差異比對**回退為純值比對，照常呈現，不得變成空差異** |
 | 對話串的某則沒有發言者 | 那一則不顯示頭像，其餘照常 |
@@ -2280,7 +2280,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S71 | 區塊依設定順序排 | 某任務設定了三種輸出類型 | 開啟工作區 | 三個標記區塊依設定的順序出現 |
 | 04-02-S72 | 區塊互不干擾 | 同上，已在第一個區塊作答 | 在第二個區塊作答 | 第一個區塊的作答沒有被清掉或改掉 |
 | 04-02-S73 | 單筆任務不出現雙欄 | 任務是單筆輸入 | 開啟工作區 | 只有單一「原始文本」區塊 |
-| 04-02-S74 | 配對任務的小標 | 任務是配對輸入且設定了項目對名稱 | 開啟工作區 | 雙欄，兩個小標是那兩個名稱 |
+| 04-02-S74 | 配對任務的小標 | 任務是配對輸入且設定了項目對名稱<mark>，只有單選標籤</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | 開啟工作區 | 雙欄，兩個小標是那兩個名稱 |
 | 04-02-S75 | 配對任務缺一邊要擋 | 配對任務的某一筆缺了其中一個輸入欄位的內容 | 開啟工作區並嘗試提交 | **不顯示空白的配對區塊**，而是顯示資料欄位錯誤並擋下提交 |
 | 04-02-S76 | 項目對名稱缺值時回退 | 配對任務沒設定項目對名稱 | 開啟工作區 | 小標回退顯示對應輸入欄位的原始名稱 |
 | 04-02-S77 | 自由文本的背景參考在它自己的預覽裡 | 任務有自由文本且指定了背景參考欄位 | 開啟工作區 | 依「背景參考 → 題目內容 → 作答框」的順序呈現 |
@@ -2516,7 +2516,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S307 | 配對任務跨塊拖曳不建立範圍 | <mark>任務是配對輸入且有序列標記</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>從第一塊拖曳到第二塊再放開</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>沒有新增任何範圍，這次圈選被取消</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 04-02-S308 | 初始實體在兩段都找到就各建一個 | <mark>配對任務只有關係識別，資料紀錄的一個實體沒有位置，它的文字在兩段各出現一次</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>審核員開啟修正控制項</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>兩段各有一個那個文字的實體，各記自己所在的段落與位置</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 04-02-S309 | 初始實體兩段都找不到就維持沒有位置 | <mark>配對任務只有關係識別，資料紀錄的一個實體沒有位置，它的文字在兩段都不存在</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>審核員開啟修正控制項</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>那個實體只列在清單裡、不高亮，也沒有被記到任何一段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
-| 04-02-S310 | 配對任務的預填沒記段落時不帶入 | <mark>任務是配對輸入且有序列標記，「輸出」用途欄位的一筆範圍沒有記是哪一段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>開啟那一筆</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>那一筆沒有畫在任何一段，列在錯誤清單，其餘預填正常載入</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
+| 04-02-S310 | 配對任務的預填沒記段落時不帶入 | <mark>任務是配對輸入且有序列標記，「輸出」用途欄位的一筆範圍有起點與終點、但沒有記是哪一段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>開啟那一筆</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>那一筆沒有畫在任何一段，列在錯誤清單，其餘預填正常載入</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 04-02-S311 | 初始實體只在一段找到就只建那一段 | <mark>配對任務只有關係識別，資料紀錄的一個實體沒有位置，它的文字只出現在第二段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>審核員開啟修正控制項</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>只有第二段有一個那個文字的實體，記在第二段，第一段沒有</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 04-02-S312 | 配對任務的預填記了不存在的段落時不帶入 | <mark>任務是配對輸入且有序列標記，「輸出」用途欄位的一筆範圍記在第三段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>開啟那一筆</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>那一筆沒有畫在任何一段，列在錯誤清單，其餘預填正常載入</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 

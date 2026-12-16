@@ -565,7 +565,7 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 7. <mark>序列標註、實體辨識、關係識別的預覽上，兩段文字是**上下兩塊**，各帶自己的小標（字見 [§項目對名稱](#項目對名稱)，預設是輸入欄位的原始名稱）；畫面上**不顯示段落的編號**（[§已確認決議](#已確認決議) Q27）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 8. <mark>範圍只能在**同一塊之內**圈選；拖曳跨進另一塊時**不建立範圍**，放開滑鼠就取消這次圈選</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 9. <mark>關係識別仍然可以把**兩塊各自的**範圍連成一筆三元組</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
-10. <mark>預標記**沒有記是哪一段** → 算位置不合法，那一筆**不帶入**，列在預覽的錯誤清單（沒帶入的預標記）並寫明原因是沒有記段落，處理方式與記了不存在的段落相同；**不會被當成第一段**（[§已確認決議](#已確認決議) Q28）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
+10. <mark>預標記**帶了位置卻沒有記是哪一段** → 算位置不合法，那一筆**不帶入**，列在預覽的錯誤清單（沒帶入的預標記）並寫明原因是沒有記段落，處理方式與記了不存在的段落相同；**不會被當成第一段**（[§已確認決議](#已確認決議) Q28）</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 
 - <mark>輸入類型是單一項目時只有一段文字，位置照樣從那段文字的開頭算，**不記段落**</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
 - <mark>兩塊上下排列，所以在手機寬度下也是自然地一塊接一塊</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>
@@ -747,7 +747,7 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 | 自由文字的輸入區說明或作答區說明去掉空白後是空的，或超過 100 字 | 擋下進入下一步，**建立者打的內容留著**並顯示可定位的錯誤 |
 | 設定內容裡帶著序列標註的「允許重疊標記」 | 判定為錯誤並擋下，**不默默改寫成「不允許」** |
 | 設定內容裡的項目對名稱不是剛好兩個文字，或輸入類型不是項目對 | 顯示錯誤且**不套用** |
-| 預標記的位置超出原文長度<mark>（項目對時是它所在那一段的長度，見 [§項目對的位置怎麼記](#項目對的位置怎麼記)）、指向不存在的段落、沒有記段落</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>，或起點不小於終點 | **那一筆**被拒絕並列在預覽的錯誤清單裡，其餘正常載入，**不擋**前進 |
+| 預標記的位置超出原文長度<mark>（項目對時是它所在那一段的長度，見 [§項目對的位置怎麼記](#項目對的位置怎麼記)）、指向不存在的段落、帶了位置卻沒有記段落</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup>，或起點不小於終點 | **那一筆**被拒絕並列在預覽的錯誤清單裡，其餘正常載入，**不擋**前進 |
 | 刪除含子節點的階層標籤分支 | 先用頁面上的確認視窗攔下，寫出會一併刪幾個子節點與不可復原 |
 | 「最多可選數量」到達上限 | 其餘未選的節點變成不可選，**已選的仍可取消** |
 | 「最多可選數量」填得比可選節點總數還大 | 顯示不擋流程的提示，視同不限 |
@@ -1052,7 +1052,7 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 | 03-02-S220 | 項目對任務可以在第二段建立實體 | <mark>輸入類型是項目對，選了實體辨識</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>在預覽的第二段文字圈出一段並點一個實體類型</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>新增一個實體，記在第二段，起點與終點從第二段的開頭算起</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 03-02-S221 | 項目對的兩段上下排、各帶小標 | <mark>輸入類型是項目對，輸入欄位是 premise 與 hypothesis，選了序列標註</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>進入第二步</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>預覽是上下兩塊文字，小標分別是 premise 與 hypothesis，沒有顯示段落的編號</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 | 03-02-S222 | 跨塊拖曳不建立範圍 | <mark>輸入類型是項目對，選了序列標註</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>從第一塊拖曳到第二塊再放開</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>沒有新增任何範圍，這次圈選被取消</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
-| 03-02-S223 | 預標記沒記段落時不帶入 | <mark>輸入類型是項目對，一筆預標記沒有記是哪一段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>進入第二步</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>那一筆沒有帶入，列在預覽的錯誤清單並寫明原因是沒有記段落，其餘正常載入</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
+| 03-02-S223 | 預標記沒記段落時不帶入 | <mark>輸入類型是項目對，一筆序列標註的預標記有起點與終點、但沒有記是哪一段</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>進入第二步</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> | <mark>那一筆沒有帶入，列在預覽的錯誤清單並寫明原因是沒有記段落，其餘正常載入</mark><sup>[#1079](https://github.com/label-suite/label-suite/issues/1079)</sup> |
 
 ## 待釐清
 
@@ -1322,7 +1322,7 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 
 ### Q28. 項目對任務的預標記沒有記是哪一段時，怎麼處理？（已定案，維護者裁定 2026-12-16）
 
-- [x] 算位置不合法：那一筆不帶入，列在預覽的錯誤清單（沒帶入的預標記）並寫明原因是沒有記段落，和記了不存在的段落一樣處理
+- [x] 算位置不合法：帶了位置卻沒記段落的那一筆不帶入，列在預覽的錯誤清單（沒帶入的預標記）並寫明原因是沒有記段落，和記了不存在的段落一樣處理
 - [ ] 當成第一段
 
 > 理由：維護者以問答裁定。位置要說得出是哪一段（Q26），把沒記段落的預標記猜成第一段，會把資料缺漏靜默換成可能錯誤的位置。
