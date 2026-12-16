@@ -14,6 +14,7 @@ import { rememberExpectedAccount } from "./create/create-attempt-store";
 import { draftConditions, draftStepThree, type StepThreeCondition } from "./draft-conditions";
 import type { TaskNewDraft } from "./draft-transitions";
 import type { StepOneConditions } from "./step-one-conditions";
+import { useGuidelinesState, type GuidelinesState } from "./guidelines/task-new-guidelines-store";
 import { useStartupState, type StartupState } from "./startup/task-new-startup-store";
 import { setTaskNewOptions, useTaskNewDraft } from "./task-new-draft-store";
 import { useTaskCreationOptions, type CreationOptionsStatus } from "./use-task-creation-options";
@@ -38,6 +39,8 @@ export interface TaskNewModel {
   startup: StartupState;
   /** Step three's condition. */
   stepThree: StepThreeCondition;
+  /** Step four's content. */
+  guidelines: GuidelinesState;
 }
 
 /**
@@ -49,6 +52,7 @@ export function useTaskNew(accountId: string | null = null): TaskNewModel {
   const read = useTaskCreationOptions();
   const draft = useTaskNewDraft();
   const startup = useStartupState();
+  const guidelines = useGuidelinesState();
   const { options } = read;
 
   useEffect(() => {
@@ -65,5 +69,6 @@ export function useTaskNew(accountId: string | null = null): TaskNewModel {
     conditions: options === null ? null : draftConditions(draft, options),
     startup,
     stepThree: draftStepThree(draft, startup.samplingRaw),
+    guidelines,
   };
 }

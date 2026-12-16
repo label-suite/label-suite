@@ -12,7 +12,8 @@
   "cards": {
     "basicInfo": "基本資料",
     "labelConfig": "標記設定檔",
-    "startup": "啟動設定"
+    "startup": "啟動設定",
+    "guidelines": "標記說明"
   },
   "actions": {
     "cancel": "取消",
@@ -344,5 +345,39 @@
     "notLess": "每回合抽樣筆數要小於資料集總筆數 {{total}} 筆，請改成 {{max}} 筆以下。",
     "isolation": "資料隔離",
     "isolationDescription": "預設啟用，避免試標與正式標記資料混用"
+  },
+  "guidelines": {
+    "notice": "此步驟為選填。不上傳說明，仍可完成任務建立。",
+    "annotator": {
+      "title": "提供給標記員",
+      "text": "標記說明內容",
+      "placeholder": "輸入提供給標記員的任務說明、判斷準則與注意事項"
+    },
+    "reviewer": {
+      "title": "提供給審核員",
+      "text": "審核說明內容",
+      "placeholder": "輸入通過、修正、無法裁決的判定原則、理由要求與注意事項。"
+    },
+    "upload": "上傳檔案",
+    "uploadName": "{{group}}：上傳檔案",
+    "hint": "PDF · PNG / JPG / JPEG / WEBP · Markdown",
+    "kind": {
+      "pdf": "PDF",
+      "image": "圖片",
+      "markdown": "Markdown"
+    },
+    "remove": "移除「{{name}}」",
+    "rejected": {
+      "format": "「{{name}}」不是支援的格式，沒有加入。附件只接受 PDF、圖片（PNG、JPG、JPEG、WebP）或 Markdown。",
+      "size": "「{{name}}」超過 {{max}} MB，沒有加入。每個附件最多 {{max}} MB。",
+      "count": "「{{name}}」沒有加入，這一組的附件已達 {{max}} 個。"
+    },
+    "tooLong": "說明最多 {{max}} 字，目前 {{count}} 字，請刪減後再建立任務。",
+    "forceDisplay": "開始標記前強制顯示",
+    "forceDisplayDescription": "啟用後，標記員進入作業前必須先閱讀說明"
+  },
+  "create": {
+    "submit": "建立任務",
+    "submitting": "建立中…"
   }
 }

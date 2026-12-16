@@ -121,6 +121,12 @@ export const NOT_SAME = [
     reason:
       "第三步的步驟卡片，經 basic-info-card.tsx 的 StepCard 沿用 components/ui/card；名稱裡的 card 不是另一份 Card",
   },
+  {
+    file: "frontend/src/features/task-management/task-new/guidelines/step-four-card.tsx",
+    component: "card",
+    reason:
+      "第四步的步驟卡片，經 basic-info-card.tsx 的 StepCard 沿用 components/ui/card；名稱裡的 card 不是另一份 Card",
+  },
 ];
 
 const toPosix = (p) => p.split(sep).join("/");

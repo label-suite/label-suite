@@ -12,7 +12,8 @@
   "cards": {
     "basicInfo": "Basic info",
     "labelConfig": "Label configuration",
-    "startup": "Startup settings"
+    "startup": "Startup settings",
+    "guidelines": "Annotation guidelines"
   },
   "actions": {
     "cancel": "Cancel",
@@ -344,5 +345,39 @@
     "notLess": "The sample count per round must be less than the dataset's {{total}} rows. Enter {{max}} or fewer.",
     "isolation": "Data isolation",
     "isolationDescription": "On by default so dry-run and official-run data don't get mixed."
+  },
+  "guidelines": {
+    "notice": "This step is optional. You can create the task without uploading guidelines.",
+    "annotator": {
+      "title": "For annotators",
+      "text": "Annotation guideline content",
+      "placeholder": "Enter instructions, criteria, and cautions for annotators"
+    },
+    "reviewer": {
+      "title": "For reviewers",
+      "text": "Review guideline content",
+      "placeholder": "Enter criteria for approve, modify, and cannot adjudicate decisions, including reason requirements and cautions."
+    },
+    "upload": "Upload files",
+    "uploadName": "{{group}}: Upload files",
+    "hint": "PDF · PNG / JPG / JPEG / WEBP · Markdown",
+    "kind": {
+      "pdf": "PDF",
+      "image": "Image",
+      "markdown": "Markdown"
+    },
+    "remove": "Remove \"{{name}}\"",
+    "rejected": {
+      "format": "\"{{name}}\" wasn't added because its format isn't supported. Attachments must be PDF, images (PNG, JPG, JPEG, WebP), or Markdown.",
+      "size": "\"{{name}}\" wasn't added because it's larger than {{max}} MB. Each attachment can be up to {{max}} MB.",
+      "count": "\"{{name}}\" wasn't added because this group already has {{max}} attachments."
+    },
+    "tooLong": "Guidelines can be up to {{max}} characters. This one has {{count}}. Shorten it before creating the task.",
+    "forceDisplay": "Force display before annotation",
+    "forceDisplayDescription": "Annotators must read the guideline before starting work"
+  },
+  "create": {
+    "submit": "Create task",
+    "submitting": "Creating…"
   }
 }

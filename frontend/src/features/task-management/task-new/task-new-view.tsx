@@ -3,29 +3,21 @@ import { useEffect, useRef } from "react";
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
-import { BasicInfoCard } from "./basic-info-card";
-import { DatasetField } from "./dataset/dataset-field";
-import { FieldPreview } from "./field-preview/field-preview";
-import { configToolsProps } from "./label-config/config-tools/config-tools-props";
-import { previewRecordOf, stepTwoModel } from "./label-config/draft-preview";
-import { StepTwoCard } from "./label-config/step-two-card";
+import type { TaskNewStep } from "./draft-transitions";
+import { stepTwoModel } from "./label-config/draft-preview";
 import { LeaveConfirmDialog, type LeaveConfirmDialogProps } from "./leave-confirm-dialog";
-import { OutputSelection } from "./output-selection/output-selection";
 import type { StepOneConditions } from "./step-one-conditions";
 import { StepIndicator } from "./step-indicator";
 import { StepOneBlockerBanner } from "./step-one-blocker-banner";
-import { TaskNameField } from "./task-name-field";
-import { StepThreeCard } from "./startup/step-three-card";
-import { setIsolationEnabled, setSamplingRaw } from "./startup/task-new-startup-store";
-import { useSamplingMessage } from "./startup/use-sampling-message";
-import { setItemName, setOutputSetting, setStep, setTaskName } from "./task-new-draft-store";
+import { setStep } from "./task-new-draft-store";
 import { TaskNewHeader } from "./task-new-header";
 import { TaskNewLoadError } from "./task-new-load-error";
 import { TaskNewSkeleton } from "./task-new-skeleton";
 import { useConditionText } from "./use-condition-text";
 import type { TaskNewModel } from "./use-task-new";
+import { useWizardGate } from "./use-wizard-gate";
 import { WizardActionBar } from "./wizard-action-bar";
-
+import { WizardStep } from "./wizard-step";
 /** Props of {@link TaskNewView}. */
 export interface TaskNewViewProps {
   /** The page's model from `useTaskNew`. */
@@ -44,6 +36,16 @@ interface WizardProps extends TaskNewViewProps {
   options: TaskCreationOptionsData;
   /** The step-one conditions. */
   conditions: StepOneConditions;
+}
+
+/** The step before `step`. */
+function stepBefore(step: TaskNewStep): TaskNewStep {
+  return step === 4 ? 3 : step === 3 ? 2 : 1;
+}
+
+/** The step after `step`. */
+function stepAfter(step: TaskNewStep): TaskNewStep {
+  return step === 1 ? 2 : step === 2 ? 3 : 4;
 }
 
 /** Moves focus to the new step's card title on every step change, not on arrival. */
@@ -68,77 +70,34 @@ const IGNORE_NOTICE = (): void => undefined;
 function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardProps) {
   const text = useConditionText();
   const { draft } = model;
-  const samplingMessage = useSamplingMessage(model.stepThree);
-  const bannerMessage =
-    draft.step === 3
-      ? samplingMessage
-      : conditions.banner === null
-        ? null
-        : text(conditions.banner);
   const titleRef = useStepFocus(draft.step);
   const inputTypeMessage = conditions.fields.inputType;
   const stepTwo = stepTwoModel(draft, options);
-  const hasItemNames =
-    options.inputTypes.find((type) => type.key === draft.inputTypeKey)?.itemNameFallbacks != null;
+  const gate = useWizardGate(model, options, conditions, stepTwo);
 
   return (
     <>
       <TaskNewHeader />
-      {draft.step !== 2 ? <StepOneBlockerBanner message={bannerMessage} /> : null}
+      {draft.step === 2 ? null : <StepOneBlockerBanner message={gate.banner} />}
       <StepIndicator current={draft.step} />
-      {draft.step === 1 ? (
-        <BasicInfoCard titleRef={titleRef}>
-          <TaskNameField
-            value={draft.taskName}
-            maxLength={options.limits.taskNameMaxLength}
-            onChange={setTaskName}
-          />
-          <DatasetField />
-          <FieldPreview options={options} />
-          <OutputSelection
-            options={options}
-            inputTypeMessage={inputTypeMessage === null ? null : text(inputTypeMessage)}
-          />
-        </BasicInfoCard>
-      ) : null}
-      {draft.step === 2 ? (
-        <StepTwoCard
-          titleRef={titleRef}
-          chosen={stepTwo.chosen}
-          conditions={stepTwo.conditions}
-          record={previewRecordOf(draft)}
-          inputFieldCount={stepTwo.inputFieldCount}
-          onChange={setOutputSetting}
-          itemNames={hasItemNames ? { names: stepTwo.itemNames, onChange: setItemName } : null}
-          prefill={{ status: draft.prefill.status, progress: draft.prefill.progress }}
-          previewPrefill={stepTwo.prefill}
-          configTools={configToolsProps(draft, options, notify ?? IGNORE_NOTICE)}
-        />
-      ) : null}
-      {draft.step === 3 ? (
-        <StepThreeCard
-          titleRef={titleRef}
-          startup={model.startup}
-          condition={model.stepThree}
-          onSamplingChange={setSamplingRaw}
-          onIsolationChange={setIsolationEnabled}
-        />
-      ) : null}
+      <WizardStep
+        model={model}
+        options={options}
+        stepTwo={stepTwo}
+        inputTypeMessage={inputTypeMessage === null ? null : text(inputTypeMessage)}
+        titleRef={titleRef}
+        locked={false}
+        notify={notify ?? IGNORE_NOTICE}
+      />
       <WizardActionBar
         step={draft.step}
-        canProceed={
-          {
-            1: conditions.canProceed,
-            2: stepTwo.conditions.canProceed,
-            3: model.stepThree.result === "ok",
-          }[draft.step]
-        }
+        canProceed={gate.canProceed}
         onCancel={onCancel}
         onBack={() => {
-          setStep(draft.step === 3 ? 2 : 1);
+          if (draft.step > 1) setStep(stepBefore(draft.step));
         }}
         onNext={() => {
-          setStep(draft.step === 1 ? 2 : 3);
+          if (draft.step < 4) setStep(stepAfter(draft.step));
         }}
       />
       <LeaveConfirmDialog {...leave} />
