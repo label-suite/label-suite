@@ -116,12 +116,46 @@ describe("saving and reading back", () => {
 
     expect(saved.attempt).toEqual({ key: "key-1", expectedAccountId: OWNER });
     expect(JSON.stringify(saved.attempt)).not.toContain("submitting");
-    expect(saved.draft.files[0]).not.toHaveProperty("file");
     expect(saved.guidelines.annotator).toEqual({
       text: "先讀完整句",
       files: [{ id: "g-1", kind: "pdf", name: "guide.pdf" }],
     });
-    expect(saved.draft.preview).toBeNull();
+  });
+
+  it("keeps only what was chosen and typed: no record value the Worker derived is saved", () => {
+    const withViews: TaskNewSnapshot = {
+      ...SNAPSHOT,
+      draft: {
+        ...SNAPSHOT.draft,
+        dataset: {
+          ...SNAPSHOT.draft.dataset,
+          objectArrayColumns: ["SECRET-VALUE-COLUMN"],
+          filesWithoutRecords: ["SECRET-VALUE-FILE"],
+        },
+        prefill: { ...SNAPSHOT.draft.prefill, basis: "basis-1", fileIds: ["SECRET-VALUE-ID"] },
+      },
+    };
+
+    const saved = toSavedDraft(withViews);
+
+    expect(JSON.stringify(saved)).not.toContain("SECRET-VALUE");
+    expect(Object.keys(saved.draft).sort()).toEqual([
+      "categoryKeys",
+      "configEditor",
+      "dialogue",
+      "inputTypeKey",
+      "itemNames",
+      "itemNamesBasis",
+      "listTitle",
+      "outputSettings",
+      "outputTypeKeys",
+      "prefill",
+      "sourcePath",
+      "sourceRoles",
+      "step",
+      "taskName",
+    ]);
+    expect(saved.draft.prefill).toEqual({ basis: "basis-1" });
   });
 
   it("is nothing for a tab that never saved", async () => {

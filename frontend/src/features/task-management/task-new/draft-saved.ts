@@ -4,7 +4,7 @@
  * stored in. Pure; `draft-persistence.ts` does the storing.
  */
 import type { CreateAttempt } from "./create/create-attempt-store";
-import type { DraftFile, TaskNewDraft } from "./draft-transitions";
+import type { TaskNewDraft } from "./draft-transitions";
 import type {
   GuidelineFileKind,
   GuidelineGroup,
@@ -49,12 +49,30 @@ export interface SavedGuidelineGroup {
 
 /** The saved content: everything but the `File`s, the open preview and the sending state. */
 export interface SavedDraft {
-  /** Steps one and two; each file row without its `File`. */
-  draft: Omit<TaskNewDraft, "files" | "preview"> & {
-    /** Always null: a reload closes the preview. */
-    preview: null;
-    /** The file rows. */
-    files: Omit<DraftFile, "file">[];
+  /**
+   * Steps one and two as chosen and typed. Nothing the Worker derived from the
+   * records (views, profile, summaries, the prefill's plan) is kept: a reload
+   * reads the dataset's `File`s again.
+   */
+  draft: Pick<
+    TaskNewDraft,
+    | "step"
+    | "taskName"
+    | "categoryKeys"
+    | "inputTypeKey"
+    | "outputTypeKeys"
+    | "sourcePath"
+    | "sourceRoles"
+    | "listTitle"
+    | "dialogue"
+    | "outputSettings"
+    | "itemNames"
+    | "itemNamesBasis"
+  > & {
+    /** The settings editor without its last error. */
+    configEditor: Pick<TaskNewDraft["configEditor"], "format" | "text" | "status">;
+    /** The data the prefill was read from, so it is not read again. */
+    prefill: { basis: string | null };
   };
   /** Step three. */
   startup: StartupState;
@@ -102,9 +120,28 @@ export type SavedEntry =
       files: File[];
     };
 
-function rowWithoutFile(row: DraftFile): Omit<DraftFile, "file"> {
-  const { id, name, size, status, progress, candidates, summaries } = row;
-  return { id, name, size, status, progress, candidates, summaries };
+function savedChoices(draft: TaskNewDraft): SavedDraft["draft"] {
+  const { configEditor, prefill } = draft;
+  return {
+    step: draft.step,
+    taskName: draft.taskName,
+    categoryKeys: draft.categoryKeys,
+    inputTypeKey: draft.inputTypeKey,
+    outputTypeKeys: draft.outputTypeKeys,
+    sourcePath: draft.sourcePath,
+    sourceRoles: draft.sourceRoles,
+    listTitle: draft.listTitle,
+    dialogue: draft.dialogue,
+    outputSettings: draft.outputSettings,
+    itemNames: draft.itemNames,
+    itemNamesBasis: draft.itemNamesBasis,
+    configEditor: {
+      format: configEditor.format,
+      text: configEditor.text,
+      status: configEditor.status,
+    },
+    prefill: { basis: prefill.basis },
+  };
 }
 
 function savedGroup(group: GuidelineGroup): SavedGuidelineGroup {
@@ -114,11 +151,14 @@ function savedGroup(group: GuidelineGroup): SavedGuidelineGroup {
   };
 }
 
-/** The saved content of `snapshot`: no `File`, no open preview, no sending state. */
+/**
+ * The saved content of `snapshot`: what was chosen and typed, without `File`s,
+ * anything derived from the records, the open preview or the sending state.
+ */
 export function toSavedDraft(snapshot: TaskNewSnapshot): SavedDraft {
   const { draft, startup, guidelines, attempt } = snapshot;
   return {
-    draft: { ...draft, preview: null, files: draft.files.map(rowWithoutFile) },
+    draft: savedChoices(draft),
     startup,
     guidelines: {
       annotator: savedGroup(guidelines.annotator),
