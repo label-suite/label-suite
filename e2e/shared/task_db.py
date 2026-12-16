@@ -17,7 +17,9 @@ page; only a missing row (spec 03-01 「那一格缺列」), which no API can pr
 here, together with the way to put the row back. Likewise a task-role cell outside the PRD
 ceiling stored on (spec 06-02 §讀回的矩陣不合法時, S80) can only be made by writing the
 database, since the role settings API refuses it; ``set-task-cell`` writes one task-role
-cell either way and is how such a journey puts the cell back off.
+cell either way and is how such a journey puts the cell back off. ``set-member`` changes
+one account's membership of a task while a journey has the task open (task-detail-overview
+design D11): no member-management page exists yet to do it through.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` (or ``DATABASE_URL``) in the environment, as account_db.py is. Output is
@@ -56,6 +58,8 @@ _STATUSES = [
     "completed",
 ]
 _TASK_ROLES = ["project_leader", "reviewer", "annotator"]
+# The database CHECK's values (backend/app/modules/task/models/memberships.py).
+_MEMBERSHIP_STATUSES = ["active", "invited", "disabled", "removed"]
 _TASK_KEYS = sorted(key for key, spec in PERMISSION_REGISTRY.items() if spec.layer == "task")
 _EMPTY_GUIDELINE: dict[str, object] = {
     "annotator_guideline_text": "",
@@ -216,6 +220,61 @@ async def _set_task_cell(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"set": f"{args.role} {args.key}", "allowed": allowed}
 
 
+async def _set_member(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Make ``--role`` the account's one task role in the task, with ``--status``.
+
+    Every other role the account still holds in the task is marked removed, so the
+    account ends with exactly the role asked for. ``--drop`` instead deletes every
+    membership row of the account in the task, as if it had never taken part.
+    """
+    task_id = uuid.UUID(args.task)
+    if await db.get(Task, task_id) is None:
+        raise SystemExit(f"no task with that id: {args.task}")
+    user_id = await _user_id(db, args.email)
+    mine = [TaskMembership.task_id == task_id, TaskMembership.user_id == user_id]
+    if args.drop:
+        await db.execute(delete(TaskMembership).where(*mine))
+        await db.commit()
+        return {"dropped": args.email}
+    if args.role is None or args.status is None:
+        raise SystemExit("set-member needs --role and --status, or --drop")
+    held = await db.scalars(
+        select(TaskMembership).where(*mine, TaskMembership.membership_status != "removed")
+    )
+    kept: TaskMembership | None = None
+    for row in held:
+        if row.task_role == args.role:
+            kept = row
+        else:
+            row.membership_status = "removed"
+    if kept is None:
+        db.add(
+            TaskMembership(
+                id=uuid.uuid4(),
+                task_id=task_id,
+                user_id=user_id,
+                task_role=args.role,
+                membership_status=args.status,
+            )
+        )
+    else:
+        kept.membership_status = args.status
+    await db.commit()
+    return {"member": args.email, "role": args.role, "status": args.status}
+
+
+def _add_set_member(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    member = commands.add_parser(
+        "set-member", help="give an account one task role with a status, or drop it"
+    )
+    member.add_argument("--task", required=True, help="the task's id")
+    member.add_argument("--email", required=True, help="the member's Email")
+    member.add_argument("--role", choices=_TASK_ROLES)
+    member.add_argument("--status", choices=_MEMBERSHIP_STATUSES)
+    member.add_argument("--drop", action="store_true", help="delete every membership row")
+    member.set_defaults(run=_set_member)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -252,6 +311,7 @@ def _parser() -> argparse.ArgumentParser:
     task_cell.add_argument("--key", choices=_TASK_KEYS, required=True)
     task_cell.add_argument("--allowed", choices=["true", "false"], required=True)
     task_cell.set_defaults(run=_set_task_cell)
+    _add_set_member(commands)
     return parser
 
 

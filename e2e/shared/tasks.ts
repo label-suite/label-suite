@@ -12,7 +12,9 @@
  * missing row, which no API can produce, is written by the helper, which also
  * puts any cell back open after a journey. Likewise a task cell outside the PRD
  * ceiling stored on, which the API refuses, is written by the helper
- * (`setTaskCell`).
+ * (`setTaskCell`). A membership changed while a journey has the task open is
+ * written by the helper too (`setTaskMember`): no member-management page exists
+ * yet to change it through.
  */
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -60,6 +62,9 @@ export type TaskStatus =
 
 /** A task role an account holds in a task. */
 export type TaskRole = "project_leader" | "reviewer" | "annotator";
+
+/** A membership's status, as the database's CHECK allows it. */
+export type MembershipStatus = "active" | "invited" | "disabled" | "removed";
 
 /** One membership of a new task. */
 export interface NewMember {
@@ -191,4 +196,28 @@ export async function setCellOnRoleSettings(
   await page.getByRole("button", { name: "儲存" }).click();
   await expect(page.getByRole("button", { name: "編輯" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: cell })).toBeChecked({ checked: allowed });
+}
+
+/** How a journey changes one account's membership of a task. */
+export type MemberChange =
+  | {
+      /** The one task role the account keeps; every other role it holds is removed. */
+      role: TaskRole;
+      /** The kept role's status. */
+      status: MembershipStatus;
+    }
+  | {
+      /** Deletes every membership row of the account in the task. */
+      drop: true;
+    };
+
+/**
+ * Changes `account`'s membership of task `taskId` straight in the database
+ * (task-detail-overview design D11), for a journey that has the task open.
+ */
+export function setTaskMember(taskId: string, account: TestAccount, change: MemberChange): void {
+  const args = ["set-member", "--task", taskId, "--email", account.email];
+  if ("drop" in change) args.push("--drop");
+  else args.push("--role", change.role, "--status", change.status);
+  runHelper(args);
 }
