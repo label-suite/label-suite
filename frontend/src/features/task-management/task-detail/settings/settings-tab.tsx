@@ -5,6 +5,7 @@ import type { ToastNotice } from "@/components/ui/toast";
 
 import { TabLoadError } from "../tab-load-error";
 import { BasicInfoSection } from "./basic-info/basic-info-section";
+import { LabelSettingsSection } from "./label-settings/label-settings-section";
 import { editAccess } from "./edit-access";
 import { SectionActions } from "./section-actions";
 import { SectionNotAvailable } from "./section-not-available";
@@ -128,11 +129,11 @@ export function SettingsTab({
         <div className="min-w-0">
           <SettingsSectionNav current={section} onSelect={choose} />
         </div>
-        {section === "basic" ? (
-          <BasicInfoSection />
-        ) : (
+        {section === "basic" ? <BasicInfoSection /> : null}
+        {section === "labeling" ? <LabelSettingsSection /> : null}
+        {section !== "basic" && section !== "labeling" ? (
           <ReadOnlySection key={section} section={section} task={task} />
-        )}
+        ) : null}
       </div>
     </SettingsContext>
   );
