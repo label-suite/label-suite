@@ -110,7 +110,7 @@ tag 只是文件的描述性欄位，不參與 operationId 的計算，也不用
 | | |
 | :--- | :--- |
 | **適用路徑** | 所有列表端點與它們的 `api-contract.md` |
-| **禁止** | 各模組自選 `page`／`page_size`／cursor；`limit` 沒有上限；`offset >= total` 時回 `404`；用非唯一的排序鍵做 offset 分頁；讓前端自己算下一頁的 offset |
+| **禁止** | 各模組自選 `page`／`page_size`／cursor；`limit` 沒有上限；`offset >= total` 時回 `404`；用非唯一的排序鍵做 offset 分頁；讓頁面自己換算 `offset`（頁次與 `offset` 的換算只在前端一個共用 hook，見 [frontend-agent-rules.mdx](frontend-agent-rules.mdx) F4） |
 | **正例** | 回應七個欄位 `items`、`total`、`limit`、`offset`、`hasMore`、`totalPages`、`nextOffset`，後三者由前四者**推導**、不另外查資料庫；排序一律帶唯一的尾鍵（例 `updated_at DESC, id DESC`）；`offset >= total` 回空 `items` 與 `hasMore: false` |
 | **逐端點寫進契約** | 每個列表端點的 `api-contract.md` 要寫出 **`limit` 上限**、**預設排序鍵（含用來打破同值的尾鍵）**與**空頁的行為** |
 
@@ -119,7 +119,7 @@ tag 只是文件的描述性欄位，不參與 operationId 的計算，也不用
 :::note{title="A3 的反例、例外與檢查方式" collapsible}
 | | |
 | :--- | :--- |
-| **反例** | `GET /api/v1/tasks?page=2&page_size=50`；`ORDER BY updated_at DESC` 單鍵（兩列同一個時間時，翻頁會重複或漏掉其中一列）；`offset=999` 回 `404`；前端自己算 `offset = page * size` |
+| **反例** | `GET /api/v1/tasks?page=2&page_size=50`；`ORDER BY updated_at DESC` 單鍵（兩列同一個時間時，翻頁會重複或漏掉其中一列）；`offset=999` 回 `404`；頁面或功能裡自己寫 `offset = (page - 1) * limit`，而不經 F4 的共用 hook |
 | **例外** | cursor 分頁允許，但該 change 的 `api-contract.md` 要寫出**理由、response schema、穩定排序鍵與測試** |
 | **檢查方式** | **待建置**。`limit` 的上限可由共用的 query schema 一處約束；空頁與排序穩定性要靠整合測試，等 `backend/` 存在 |
 :::
@@ -371,6 +371,7 @@ server state 只放 TanStack Query，query key 一律來自 Orval 產物匯出�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-16 | 契約不變，仍只收 `limit`、`offset`；頁次與 `offset` 的換算只在前端一個共用 hook 做（[A3](#a3-分頁)、[F4](frontend-agent-rules.mdx#f4-狀態的三個去處)） | 禁止格寫「讓前端自己算下一頁的 offset」，與頁碼跳頁需要換算相衝 | [#1087](https://github.com/label-suite/label-suite/issues/1087) |
 | 2026-12-02 | 成功訊息固定英文，一般錯誤的預設語言為英文（[A8](#a8-i18n-的兩層分工)） | 成功與錯誤共用語言協商，預設繁中 | [#910](https://github.com/label-suite/label-suite/issues/910) |
 | 2026-11-29 | 成功碼清單加 `202`：請求已受理、在背景處理、回應不得確認建立了什麼；仍包 envelope、不帶 `Location`，正例 `createRegistration`（[A1](#a1-路由http-statusoperationid-與回應外層)） | 成功碼只有 `200`、`201`、`204` | `self-register` 的 clarification Q12 |
 | 2026-11-27 | 介面描述檔依後端模組分組：一個模組一個 tag、名稱等於模組目錄名、每個 operation 恰好一個，頂層宣告附英文說明，順序照規格章節且 `health` 最後；在 `create_app` 掛載時帶上，缺 tag、未宣告與空說明由測試擋、名稱由審查把關（[A1 §OpenAPI tag](#openapi-tag)） | —（原本沒有分組規則，所有 operation 落在 Swagger UI 的 `default`） | [#765](https://github.com/label-suite/label-suite/issues/765) |
