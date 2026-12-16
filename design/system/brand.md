@@ -304,6 +304,19 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 | `logo-horizontal.svg` | 200×48 | 左：同 `icon-colored`；右：「Label Suite」wordmark，襯線 24 粗體 | 檔內寫死 |
 | `banner.svg` | 1280×200 | 白底；左側 144 圓角方（`rx` 36）＋標籤；右側 wordmark 96 粗體、其下副標「NLP Annotation Portal」24 | 檔內寫死 |
 | `social-preview.svg` | 1280×640 | 頁面底色；左側 160 圓角方（`rx` 40）＋標籤；右側 wordmark 80 粗體、其下副標 32 | 檔內寫死 |
+| `logo-horizontal.source.svg`、`banner.source.svg`、`social-preview.source.svg` | 同上三檔 | 可編輯來源：文字仍是 `<text>`，其餘與同名成品一致 | 檔內寫死 |
+| `social-preview.png` | 1280×640 | `social-preview.svg` 以 `rsvg-convert` 轉出，供維護者上傳 GitHub social preview | 由 SVG 轉出 |
+
+**文字轉外框（維護者裁定 2026-12-16，#1096）**：`logo-horizontal.svg`、`banner.svg`、`social-preview.svg` 的文字已轉成 `<path>` 外框，不依賴 Crimson Pro 與 Atkinson Hyperlegible 是否安裝；要改字改 `*.source.svg`，再重新轉外框覆蓋同名成品。外框取自 google/fonts 的 OFL 字型檔（Crimson Pro wght 700、Atkinson Hyperlegible Regular），含字距調整。字型檔不放進 repo。
+
+重新產生的做法（不新增專案相依；`scripts/brand/outline-logo.py` 以 `uv run --with` 臨時取用 fonttools 與 uharfbuzz）：
+
+1. 從 `google/fonts` 下載兩個字型檔到 repo 之外的資料夾 `FONTS_DIR`（以下 SHA 是各目錄最後一次異動的 commit，下載內容與當時本機使用的檔案逐位元組相同）：
+   - `ofl/crimsonpro/CrimsonPro[wght].ttf`，commit `b632a3237948eb290808b928e6835df565ef8822`，存成 `CrimsonPro-wght.ttf`；腳本取 `wght` 700 的實例。
+   - `ofl/atkinsonhyperlegible/AtkinsonHyperlegible-Regular.ttf`，commit `5e5a3e04a1af8effa6e5708e4e963a49faff93ab`。
+2. 對每個 `NAME`（`logo-horizontal`、`banner`、`social-preview`）執行：
+   `uv run --with fonttools --with uharfbuzz python -I scripts/brand/outline-logo.py design/prototype/assets/logo/NAME.source.svg design/prototype/assets/logo/NAME.svg FONTS_DIR`
+3. 要改 `social-preview.png` 時，再以 `rsvg-convert -w 1280 -h 640 social-preview.svg -o social-preview.png` 重轉。
 
 ### 結構規則（維護者裁定 2026-11-18）
 
@@ -314,7 +327,7 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 | 圓角比 | 邊長的 25% | `icon-colored.svg`：`rx` 12 ÷ 48。`logo-horizontal.svg`、`social-preview.svg`（40 ÷ 160）、`login.html:50`（`.navbar-logo` 的 `border-radius` 8 ÷ 32）同為 25% |
 | 最小尺寸 | 16px | 維護者裁定；原件 `assets/logo/README.md:49` 也寫 16 px（圖示）與 100 px（橫式 lockup） |
 | 安全留白 | 圖示高度的 25% | `icon-colored.svg` 48 → 12 單位。原件 `README.md:50` 寫「at least 12 units」，與此相同 |
-| 圖示與 wordmark 的間距 | 圖示高度的三分之一 | `logo-horizontal.svg`：圖示 0–48，文字起點 `x` 64，間距 16 ÷ 48 |
+| 圖示與 wordmark 的間距 | 圖示高度的三分之一 | `logo-horizontal.svg`：圖示 0–48，文字起點 `x` 64，間距 16 ÷ 48；`banner.svg` 144 → 48、`social-preview.svg` 160 → 53.33（#1096 已統一） |
 | 標籤線稿線寬 | 2（24 單位的畫布裡） | `icon.svg`、`icon-colored.svg`、`logo-horizontal.svg` |
 | wordmark | 永遠是襯線粗體「Label Suite」，Crimson Pro | `logo-horizontal.svg`、`banner.svg`、`social-preview.svg`、`login.html:62`。副標用 Atkinson Hyperlegible（`banner.svg`） |
 | 圖形與文字 | 圖形在左、wordmark 在右，垂直置中 | 各 SVG |
@@ -325,11 +338,11 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 
 | 檔案 | 量得 | 與規則的差 | 狀態 |
 | :--- | :--- | :--- | :--- |
-| `banner.svg:8` | 圓角 32 ÷ 144 ≈ **22%** | 規則是 25%（應為 36） | 已修（#418），`rx` 36 |
-| `banner.svg:13`、`:14` | 標籤線稿線寬 1.8、點用 `circle` | 其餘素材線寬 2、點用 `line`；縮放後視覺線寬約 6.0（`1.8 × 3.33`），其餘約 6.7 | 已修（#418），線寬 2、點用 `line` |
-| `banner.svg:12` | 圖形占圓角方 55.6%（24 × 3.33 ÷ 144） | `icon-colored.svg` 與 `social-preview.svg` 都是 50% | 已修（#418），`scale(3)`，占 50% |
-| `banner.svg:8`、`:18` | 圖（`rect` 寬 144）與 wordmark（`text`）的間距 36 ÷ 144 = 25% | `logo-horizontal.svg` 是三分之一；`social-preview.svg`（40 ÷ 160）也是 25%。**圖文間距有兩種比例**，規則採 `logo-horizontal.svg` 的三分之一，另兩個是否照改由維護者決定 | 待決（`banner.svg`、`social-preview.svg` 都還是 25%） |
-| `social-preview.svg:19` | 副標色與 token 不符 | 見下方色彩對應 | 已修（#418，Q12），改 `--color-ink-muted` 的值 |
+| `banner.source.svg:8` | 圓角 32 ÷ 144 ≈ **22%** | 規則是 25%（應為 36） | 已修（#418），`rx` 36 |
+| `banner.source.svg:13`、`:14` | 標籤線稿線寬 1.8、點用 `circle` | 其餘素材線寬 2、點用 `line`；縮放後視覺線寬約 6.0（`1.8 × 3.33`），其餘約 6.7 | 已修（#418），線寬 2、點用 `line` |
+| `banner.source.svg:12` | 圖形占圓角方 55.6%（24 × 3.33 ÷ 144） | `icon-colored.svg` 與 `social-preview.svg` 都是 50% | 已修（#418），`scale(3)`，占 50% |
+| `banner.source.svg:8`、`:18` | 圖（`rect` 寬 144）與 wordmark（`text`）的間距 36 ÷ 144 = 25% | `logo-horizontal.svg` 是三分之一；`social-preview.svg`（40 ÷ 160）也是 25%。**圖文間距有兩種比例**，規則採 `logo-horizontal.svg` 的三分之一，維護者裁定 2026-12-16：兩個都照改 | 已修（#1096），`banner.svg` 間距 48、`social-preview.svg` 間距 53.33，皆為圖示高度的三分之一 |
+| `social-preview.source.svg:19` | 副標色與 token 不符 | 見下方色彩對應 | 已修（#418，Q12），改 `--color-ink-muted` 的值 |
 
 ### 素材用途
 
@@ -349,11 +362,11 @@ SVG 檔無法引用 CSS 變數，維護者裁定保留寫死色值（2026-11-18�
 | :--- | :--- | :--- | :--- |
 | 四個圓角方素材 | 圓角方填色 | `--color-primary` | 是 |
 | 四個圓角方素材 | 標籤線稿 `white` | `--color-on-cta`（淺色值為白色） | 是 |
-| `logo-horizontal.svg:13`、`banner.svg:18`、`social-preview.svg:16` | wordmark | `--color-ink` | 是 |
-| `social-preview.svg:4` | 頁面底色 | `--color-surface` | 是 |
-| `banner.svg:5` | 白底 | `--color-white`（淺色值） | 是 |
-| `banner.svg:21` | 副標 | `--color-ink-muted` | 是 |
-| `social-preview.svg:19` | 副標 | `--color-ink-muted` | 是 |
+| `logo-horizontal.source.svg:13`、`banner.source.svg:18`、`social-preview.source.svg:16` | wordmark | `--color-ink` | 是 |
+| `social-preview.source.svg:4` | 頁面底色 | `--color-surface` | 是 |
+| `banner.source.svg:5` | 白底 | `--color-white`（淺色值） | 是 |
+| `banner.source.svg:21` | 副標 | `--color-ink-muted` | 是 |
+| `social-preview.source.svg:19` | 副標 | `--color-ink-muted` | 是 |
 
 **規則（維護者裁定 2026-11-18）：副標用 `--color-ink-muted` 的 slate 灰**；`social-preview.svg` 原本寫死的 gray 已於 #418 改掉（落差表 Q12）。`--color-ink-muted` 在 #427 調為 `#5E6B7F` 後，疊在 `--color-surface` 上是 4.93:1、白底上 5.40:1，兩個 SVG 的副標跟著改成同一值。
 
@@ -386,13 +399,13 @@ SVG 檔無法引用 CSS 變數，維護者裁定保留寫死色值（2026-11-18�
 ### 沒有證據、不寫的
 
 - **單色版本、「禁止用法」以外的深色背景版本細節**：本 repo 沒有素材；`icon.svg` 以 `currentColor` 承擔單色用途。
-- **favicon 的尺寸清單與格式**：來源已定為 `icon-colored.svg`；原件 `assets/logo/README.md:146`–`:157` 用 inkscape 轉 16／32／48 px 再合成 `.ico`，那是原件的做法，本 repo 沒有採用的紀錄，所以不抄成規則。要補哪一個放進 UI issue。
+- **favicon 的尺寸清單與格式**：來源已定為 `icon-colored.svg`；`frontend/` 以 `frontend/public/favicon.svg`（`icon-colored.svg` 的複本）搭配 `<link rel="icon" type="image/svg+xml">` 提供（#1096），不另產 `.ico`；原件 `assets/logo/README.md:146`–`:157` 用 inkscape 轉 16／32／48 px 再合成 `.ico`，那是原件的做法，本 repo 沒有採用的紀錄，所以不抄成規則。要補哪一個放進 UI issue。
 
 ---
 
 ## 與 prototype 的落差
 
-本檔是規則，prototype 是現況。下表列出 prototype **目前違反**已定規則之處，供另開 UI issue 使用（改 `design/prototype/` 屬畫面修正，要先走 `AGENTS.md` 的 Ready gate；本檔與本次提交都沒有動它）。行號是撰寫當時（`main` 的 `eb9a884`）的位置。表中的 Q 項已在 #418 修正，各小節保留原本的清單作為紀錄，行號仍是 `eb9a884` 的位置；修正時與清單不同之處記在 [§#418 修正紀錄](#418-修正紀錄)。
+本檔是規則，prototype 是現況。下表列出 prototype **目前違反**已定規則之處，供另開 UI issue 使用（改 `design/prototype/` 屬畫面修正，要先走 `AGENTS.md` 的 Ready gate；本檔不改畫面。`design/prototype/assets/logo/` 的三個 SVG 現為文字轉外框後的成品，可編輯來源是同目錄的 `*.source.svg`，見 §CIS）。行號是撰寫當時（`main` 的 `eb9a884`）的位置。表中的 Q 項已在 #418 修正，各小節保留原本的清單作為紀錄，行號仍是 `eb9a884` 的位置；修正時與清單不同之處記在 [§#418 修正紀錄](#418-修正紀錄)。
 
 | 類別 | 規則 | 行數 | 狀態 |
 | :--- | :--- | :--- | :--- |
@@ -401,11 +414,11 @@ SVG 檔無法引用 CSS 變數，維護者裁定保留寫死色值（2026-11-18�
 | Q3 字元圖示 | 一律 SVG | 27 | 已修（#418） |
 | Q5 中文文案裡的「Email」 | 中文用「電子郵件」 | 33 | 已修（#418） |
 | Q7 線寬非 2 的圖示 | 線寬統一為 2 | 29（內嵌圖示）＋ 1（`banner.svg`） | 已修（#418），保留 1 處（見下） |
-| Q9 logo 素材 | 圓角 25%、線寬 2 | 見 §CIS 的不一致表（5 項） | 已修 4 項（#418），圖文間距待決 |
+| Q9 logo 素材 | 圓角 25%、線寬 2 | 見 §CIS 的不一致表（5 項） | 已修 4 項（#418），圖文間距已修（#1096） |
 | Q10 favicon | 每頁要有 `<link rel="icon">` | 40 個 HTML 全缺 | 已修（#418），18 頁 |
 | Q6 斷點與寬度 | 767／768 分界、modal 400／520／720 | 見下，11 處 | 已修（#418） |
 | Q11 深色主題 logo | 線稿用 `--color-on-cta` | 帳號頁與側欄的內嵌 logo（見下） | 已修（#418） |
-| Q12 social preview 副標色 | 用 `--color-ink-muted` 的 slate 灰 | `social-preview.svg:19` 1 處 | 已修（#418） |
+| Q12 social preview 副標色 | 用 `--color-ink-muted` 的 slate 灰 | `social-preview.source.svg:19` 1 處 | 已修（#418） |
 | G-02 寫死色值 | 只用 token | 22 個檔案、658 個六位色碼（頁面與 showcase，不含 `tokens.css` 與 logo）；細節與分類見 [`design-gaps.md`](design-gaps.md) G-02 | 已修（#420）：開工時（`cf0109a`）重算為 22 個檔案 662 個，修完剩 8 個檔案 171 個（含維護者追加的深色資料色 9 個），都是資料色、註解、`var()` 後備值與固定白字。#437 再把 `white` 關鍵字換成 token，通知徽章的白字改 `--color-on-badge-notify` |
 
 ### Q1：「您」（13 行）
@@ -465,7 +478,7 @@ SVG 檔無法引用 CSS 變數，維護者裁定保留寫死色值（2026-11-18�
 - 3（2）：`components-showcase.html:1234`、`task-new.html:902`。
 - 2.2（2）：`verify-email.html:366`、`reset-password.html:491`。
 - 2.4（1）：`profile.html:1069`。
-- logo（1）：`assets/logo/banner.svg:13` 的 1.8。
+- logo（1）：`assets/logo/banner.source.svg:13` 的 1.8。
 - 未列入：`dataset-analysis-detail.partials/stats-*.html` 裡寫 1、1.5、0.5 的線條是圖表的格線與軸線，不是圖示。
 
 ### Q6：斷點與寬度（11 處）
@@ -489,7 +502,7 @@ SVG 檔無法引用 CSS 變數，維護者裁定保留寫死色值（2026-11-18�
 - **Q1、Q2**：樣本資料一併改（維護者裁定）；「提交」依「送出」＋受詞改寫，狀態詞改「已送出」「送出時間」。
 - **Q3**：改為 Lucide SVG（線寬 2）。另補 3 處清單未列的字元圖示：`task-detail.html` 標記說明移除鈕的 `×`、相依提示的 `⤷`（`task-config.css` 的 `::before`）、`annotation-workspace.config.js` 略過決定的 `—`。`assets/icons/` 新增 `arrow-left`、`pencil`、`circle`、`minus`、`corner-down-right` 五個，照 Lucide 原樣。資料內容裡的箭頭與乘號、說明句中的流程箭頭依維護者裁定不改。
 - **Q7**：另補清單未列的 `task-config.engine.js` 的 `makeSvgIcon` 與 `task-detail.html` 的 chevron。**保留** `components-showcase.html:1234` 的 3：那是審核分岔的非色彩狀態提示（鐵律 4），showcase 的說明明寫「fork stroke-width 2→3」，是否改 2 由維護者決定。
-- **Q9**：`banner.svg` 圓角改 36、線寬 2、點改 `line`、圖形改占 50%（`scale(3)` 置中）。**圖文間距**（`banner.svg`、`social-preview.svg` 的 25%）照 §CIS 仍待維護者決定，沒有改。
+- **Q9**：`banner.svg` 圓角改 36、線寬 2、點改 `line`、圖形改占 50%（`scale(3)` 置中）。**圖文間距**（`banner.svg`、`social-preview.svg` 的 25%）當時沒有改；維護者 2026-12-16 裁定照改，已於 #1096 統一為三分之一。
 - **Q10**：18 個完整頁面加上指向 `assets/logo/icon-colored.svg` 的 `<link rel="icon">`；另 22 個是注入用的片段（`task-detail.panels/` 6 個、`dataset-analysis-detail.partials/` 16 個），沒有 `<head>`，不加。`index.html` 的標題沒有改。
 - **Q6**：`user-management.html` 的停用確認 modal 改 400，與 `role-settings.html` 的 `.modal-center` 相同。
 - **Q11**：帳號頁 5 頁與側欄共 11 個內嵌 logo 的線稿改 `currentColor`，顏色取 `--color-on-cta`；帳號頁不載入 `tokens.css`，所以在各頁的本地 token 補上 `--color-on-cta`（淺色 `#FFFFFF`、深色 `#1E1B4B`，與 `tokens.css` 相同）。#420 起帳號頁改載 `tokens.css`，這些本地 token 已刪（G-03）。
