@@ -957,7 +957,7 @@
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
     }
 
-    /* ── URL state (UXC-11): q / role / status / limit / offset ── */
+    /* ── URL state (UXC-11): q / role / status / limit / page ── */
     const VALID_URL_ROLES = ['user', 'super_admin'];
     const VALID_URL_STATUSES = ['active', 'disabled'];
     const VALID_URL_LIMITS = [20, 50, 100];
@@ -975,8 +975,8 @@
         pageSize = limit;
         document.getElementById('pageSizeSelect').value = String(limit);
       }
-      const offset = parseInt(params.get('offset') || '', 10);
-      if (Number.isFinite(offset) && offset > 0) currentPage = Math.floor(offset / pageSize) + 1;
+      const pageParam = params.get('page') || '';
+      if (/^[1-9]\d*$/.test(pageParam)) currentPage = Number(pageParam);
     }
 
     function syncUrlToListState() {
@@ -988,8 +988,7 @@
       const status = document.getElementById('statusFilter').value;
       if (status) params.set('status', status);
       if (pageSize !== 20) params.set('limit', String(pageSize));
-      const offset = (currentPage - 1) * pageSize;
-      if (offset > 0) params.set('offset', String(offset));
+      if (currentPage > 1) params.set('page', String(currentPage));
       const query = params.toString();
       window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : ''));
     }

@@ -54,7 +54,7 @@
 
 遵守它的元件：[Toast](components/toast.md) 本身，以及 [App Shell](components/app-shell.md) 的通知（待 b2 核對是否同一套）。
 
-**b2 核對**：`admin/role-settings`（`role-settings.html:2065`）與 `admin/user-management`（`user-management.html:1464`）照抄 `TOAST_DURATIONS`，遵守；`task-management/task-list`（3000 ms）、`task-new`（3500 ms）、`task-detail`（2400 ms）原本一律固定秒數、錯誤也會自己消失，**不遵守** → [`design-gaps.md`](design-gaps.md) G-39；#423 起三頁都改用 `TOAST_DURATIONS`，error 只能手動關，已遵守。App Shell 的通知是 `sidebar.js` 的下拉選單，不是 toast，不適用。
+**b2 核對**：`admin/role-settings`（`role-settings.html:2065`）與 `admin/user-management`（`user-management.html:1463`）照抄 `TOAST_DURATIONS`，遵守；`task-management/task-list`（3000 ms）、`task-new`（3500 ms）、`task-detail`（2400 ms）原本一律固定秒數、錯誤也會自己消失，**不遵守** → [`design-gaps.md`](design-gaps.md) G-39；#423 起三頁都改用 `TOAST_DURATIONS`，error 只能手動關，已遵守。App Shell 的通知是 `sidebar.js` 的下拉選單，不是 toast，不適用。
 
 **b3 核對**：`annotation/annotation-workspace` 照抄 `TOAST_DURATIONS`（`annotation-workspace.config.js:426`–`:443`），遵守。`annotation-list` 沒有 toast。
 
@@ -79,7 +79,7 @@
 
 清單頁的 `q`／`keyword`、`status`、`limit`／`page` 這類狀態寫進網址，重新整理與分享連結都能回到同一個畫面；頁碼式表格記頁次 `page`（從 1 起算），不記 `offset`（API 的 `offset` 由前端共用 hook 換算，見 [F4](../../docs/development/rules/frontend-agent-rules.mdx#f4-狀態的三個去處)）。
 
-依據：`design/prototype/pages/admin/user-management.html:960`（「URL state (UXC-11): q / role / status / limit / offset」）、`pages/annotation/annotation-list.html:1086`（「filter/search/pagination live in the URL (limit/offset…」）、`components-showcase.html:1181`（「行為契約見 UXC-11（limit/offset、URL 同步）」）。
+依據：`design/prototype/pages/admin/user-management.html:960`（「URL state (UXC-11): q / role / status / limit / page」）、`pages/annotation/annotation-list.html:1086`（「filter/search/pagination live in the URL (limit/page…」）、`components-showcase.html:1181`（「行為契約見 UXC-11（limit/offset、URL 同步）」）。
 
 遵守它的元件：[Pagination](components/pagination.md)、[List Toolbar](components/list-toolbar.md)。兩者在 b1 都**沒有可重現的視圖**（showcase 只展示版面、不展示網址行為），所以這一條在本批次只記到契約層。
 
@@ -115,7 +115,7 @@
 
 依據的規格：[`03-task-management/01-task-list.mdx` §空狀態與載入失敗](../../docs/specs/03-task-management/01-task-list.mdx)（三種情況的文案表，且「不放第二顆新增任務」）。第三種「載入失敗」**絕對不能顯示成空資料**，`task-list` 用另一列錯誤列（`createErrorRow`，`task-list.html:1096`–`:1134`）處理。
 
-**b3 核對**：`annotation/annotation-list` 遵守。`renderEmptyState`（`design/prototype/pages/annotation/annotation-list.html:1958`–`:1973`）用同一個 `empty-state-page` 容器，只依「本來有沒有資料」換文案（「找不到符合條件的資料。」／「目前尚無資料。」），只有前者加清除篩選。對應規格 [`04-annotation/01-annotation-list.mdx` §空的與找不到](../../docs/specs/04-annotation/01-annotation-list.mdx) 第 4–6 條。
+**b3 核對**：`annotation/annotation-list` 遵守。`renderEmptyState`（`design/prototype/pages/annotation/annotation-list.html:1955`–`:1973`）用同一個 `empty-state-page` 容器，只依「本來有沒有資料」換文案（「找不到符合條件的資料。」／「目前尚無資料。」），只有前者加清除篩選。對應規格 [`04-annotation/01-annotation-list.mdx` §空的與找不到](../../docs/specs/04-annotation/01-annotation-list.mdx) 第 4–6 條。
 
 **b4 核對**：`dataset/dataset-analysis-list` 遵守。`createEmptyRow(noResults)`（`design/prototype/pages/dataset/dataset-analysis-list.view.js:133`）沿用 `task-list` 的「表格裡的一列」做法，依參數換文案（`dataset-analysis-list.i18n.js:38`–`:41`）；篩不到時的文案叫人「清除篩選」，清除鈕在工具列（`.clear-btn`，`dataset-analysis-list.html:258`），空狀態裡不另放。載入失敗另有錯誤列（`createErrorRow`，`dataset-analysis-list.view.js:159`），不顯示成空資料。`dataset/dataset-analysis-detail` 的兩種空（統計 `#statsEmpty`、品質 `#qualityEmpty`）是「還沒有資料」的空，沒有篩選，這一條不適用。
 
@@ -125,7 +125,7 @@
 
 遵守它的元件：
 
-- [Modal](components/modal.md)：`admin/user-management` 只讓新增與編輯可以點遮罩關閉，停用確認不行（`design/prototype/pages/admin/user-management.html:1247`–`:1252`）；停用確認開著時 Enter 送出（`:1259`–`:1262`）。`admin/role-settings` 的 `#dirtyModal` 同樣 Esc 取消、Enter 確認（`role-settings.html:1853`–`:1862`）。刪除分類分支的確認（`task-config.engine.js:6203`–`:6218`，`task-new.html:545` 的 `role="alertdialog"`）把焦點放在「刪除」鈕 `taxonomyDeleteConfirmBtn` 上（`task-config.engine.js:6218`），文案寫明一併刪除的子節點數
+- [Modal](components/modal.md)：`admin/user-management` 只讓新增與編輯可以點遮罩關閉，停用確認不行（`design/prototype/pages/admin/user-management.html:1246`–`:1252`）；停用確認開著時 Enter 送出（`:1259`–`:1262`）。`admin/role-settings` 的 `#dirtyModal` 同樣 Esc 取消、Enter 確認（`role-settings.html:1853`–`:1862`）。刪除分類分支的確認（`task-config.engine.js:6203`–`:6218`，`task-new.html:545` 的 `role="alertdialog"`）把焦點放在「刪除」鈕 `taxonomyDeleteConfirmBtn` 上（`task-config.engine.js:6218`），文案寫明一併刪除的子節點數
 - [Button](components/button.md)：確認動作一律用 `.btn-danger`（`user-management.html:604`、`role-settings.html:1119`、`task-list.html:396`–`:404`）
 
 **與規格不一致**：`task-management/task-list` 的刪除任務確認原本點遮罩會關；維護者 2026-11-18 裁定刪除任務也適用本約定，#423 已改成點遮罩不關（`task-list.html:1508`–`:1515`）。規格已由 #434 對齊（[`01-task-list.mdx` §刪除任務](../../docs/specs/03-task-management/01-task-list.mdx) 第 5 條與 A1 替代流程：點視窗外不關閉，Q22）→ [`design-gaps.md`](design-gaps.md) G-45。
