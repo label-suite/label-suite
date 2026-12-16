@@ -48,5 +48,9 @@
   "task.create_invalid": "建立任務的內容沒有通過檢查。",
   "task.create_request_too_large": "建立任務的請求太大。",
   "task.delete_forbidden": "無權限刪除任務",
-  "task.not_draft": "此任務狀態不允許刪除"
+  "task.not_draft": "任務已不是草稿，無法進行這項操作。",
+  "task.settings_conflict": "這個區塊在你編輯時已經被更新，這次的變更沒有儲存。",
+  "task.settings_invalid": "設定內容沒有通過檢查。",
+  "task.settings_request_too_large": "送出的設定超過大小上限。",
+  "task.settings_reset_unconfirmed": "這次儲存會重設其他設定，確認之後才能儲存。"
 }

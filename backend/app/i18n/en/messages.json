@@ -48,5 +48,9 @@
   "task.create_invalid": "The task content didn't pass the checks.",
   "task.create_request_too_large": "The task creation request is too large.",
   "task.delete_forbidden": "No permission to delete this task",
-  "task.not_draft": "This task can't be deleted in its current status"
+  "task.not_draft": "This task is no longer a draft, so this can't be done.",
+  "task.settings_conflict": "This section was updated while you were editing, so your changes weren't saved.",
+  "task.settings_invalid": "The settings didn't pass the checks.",
+  "task.settings_request_too_large": "The settings sent are larger than allowed.",
+  "task.settings_reset_unconfirmed": "This save resets other settings, so it needs your confirmation first."
 }
