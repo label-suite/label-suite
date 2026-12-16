@@ -32,7 +32,7 @@
 | `#state-task-not-found` | `?task_id=` 給一個不存在的代碼（例：`NOPE`） | [Card](../components/card.md)（`taskNotFound` 是 `.panel`，`:1967`，`role="alert"`）、[Button](../components/button.md)（`.mini-btn.mini-btn-primary` 回任務清單，`:1970`） |
 | `#state-panel-load-failed` | 讓某一個 partial 請求失敗：只有那個分頁留佔位與重試，其他照常（`:4785`–`:4847`） | `.panel` ＋ [Button](../components/button.md)（`.mini-btn`） |
 
-`#state-loading` 與 `#state-task-not-found` 原本交付包沒有列（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。操作結果的通知（`showToast`，`:12406`）也沒有對應視圖 → [Toast](../components/toast.md)。
+`#state-loading` 與 `#state-task-not-found` 原本交付包沒有列（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。操作結果的通知（`showToast`，`:12425`）也沒有對應視圖 → [Toast](../components/toast.md)。
 
 ## 這一頁專屬的
 
@@ -42,10 +42,10 @@
 | `.panel`（`:112`） | 容器在 `pages/shared/card.css`，和 `dashboard` 共用；本頁只加 `margin-bottom`（#423）→ [Card](../components/card.md)、G-41 |
 | `.toggle-switch` | 用 `task-config.css` 的正典版（40×22、開啟色 `--color-primary`）；本頁的重新定義（42×24、`--color-cta`）已於 #423 刪除 → G-42 |
 | `.skeleton-*`（`:88`–`:110`） | [Skeleton](../components/skeleton.md)：與 showcase 的 pulse 變體逐字相同（`components-showcase.html:437` 起） |
-| `.toast*` | [Toast](../components/toast.md)：#423 起 `showToast` 依 `TOAST_DURATIONS`（`:12400`）分級，error 只能手動關 → G-39 |
+| `.toast*` | [Toast](../components/toast.md)：#423 起 `showToast` 依 `TOAST_DURATIONS`（`:12419`）分級，error 只能手動關 → G-39 |
 | `.breadcrumb`（`:49`–`:51`） | 本頁一行式的版本 |
 
-八個 modal 都接了 `modal-focus.js`：`backToDraft`（`:6487`）、`settingsLeave`（`:8751`）、`memberAction`（`:9348`）、`arSeqExport`（`:12073`）、`risk`（`:12447`）、`trialRoundRevision`（`:12500`），`taxonomyDelete` 與 `datasetPreview` 由 `task-config.engine.js:6216`、`:6143` 接上 → G-43。
+八個 modal 都接了 `modal-focus.js`：`backToDraft`（`:6487`）、`settingsLeave`（`:8751`）、`memberAction`（`:9348`）、`arSeqExport`（`:12092`）、`risk`（`:12466`）、`trialRoundRevision`（`:12519`），`taxonomyDelete` 與 `datasetPreview` 由 `task-config.engine.js:6216`、`:6143` 接上 → G-43。
 
 ## 業務行為
 
