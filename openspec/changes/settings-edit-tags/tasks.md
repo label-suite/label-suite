@@ -4,7 +4,7 @@
 
 ## 1. 後端整合測試（S341）（可平行）
 
-- [ ] 1.1 在 `backend/tests/integration/task/test_task_label_config_update.py`，把既有 `test_the_file_name_keeps_its_last_segment_and_null_keeps_it`（:47）的 docstring 改為以 `"""[03-03-S341] ` 開頭（標籤須緊接開頭引號，掃描器才認得），原 `Scenarios: …` 文字接在後面；不新增測試、不改斷言（D3）；跑 `cd backend && uv run pytest tests/integration/task/test_task_label_config_update.py` 通過，並通過 `uv run ruff check .`、`uv run ruff format --check .`、`uv run mypy --strict app tests/support` [@backend-developer]
+- [x] 1.1 在 `backend/tests/integration/task/test_task_label_config_update.py`，把既有 `test_the_file_name_keeps_its_last_segment_and_null_keeps_it`（:47）的 docstring 改為以 `"""[03-03-S341] ` 開頭（標籤須緊接開頭引號，掃描器才認得），原 `Scenarios: …` 文字接在後面；不新增測試、不改斷言（D3）；跑 `cd backend && uv run pytest tests/integration/task/test_task_label_config_update.py` 通過，並通過 `uv run ruff check .`、`uv run ruff format --check .`、`uv run mypy --strict app tests/support` [@backend-developer]
 
 ## 2. 前端單元測試（可平行）
 
