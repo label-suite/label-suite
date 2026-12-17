@@ -27,11 +27,11 @@ export function SettingsRow({ label, required = false, children }: SettingsRowPr
   return (
     <div
       data-testid="settings-row"
-      className="grid grid-cols-[minmax(0,160px)_minmax(0,1fr)] gap-x-(--space-md) border-b border-muted pb-(--space-sm)"
+      className="grid grid-cols-[minmax(0,160px)_minmax(0,1fr)] border-b border-muted pb-(--space-sm)"
     >
       <dt
         data-testid="settings-row-label"
-        className="text-(length:--text-label) font-semibold tracking-wide text-muted-foreground uppercase"
+        className="pr-(--space-md) text-(length:--text-label) font-semibold tracking-wide text-muted-foreground uppercase"
       >
         {label}
         {required ? (
