@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.models import TaskReviewerRosterMember
 from app.modules.task.service import workload
 from app.modules.task.service.workload import OpenWork, ReviewPools
+from tests.support.annotation_work import add_record, add_run, add_slot
 from tests.support.browser import Browser
 from tests.support.task_members import add_member, impact_path, overview
 from tests.support.task_settings import create_task, read_detail
@@ -114,3 +115,51 @@ async def test_every_number_comes_from_the_one_workload_source(
     assert assigned["exceptionsPending"] == 6
     assert assigned["reviewers"][0]["assigned"] == 7
     assert (impact["openAnnotations"], impact["pendingReviews"]) == (3, 2)
+
+
+async def test_the_open_annotations_of_the_dialog_read_the_recorded_work(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 確認視窗的未送出作業數讀真實資料."""
+    leader, task_id = await create_task(client, account_db)
+    annotator = await add_member(account_db, task_id, "Ann")
+    reviewer = await add_member(account_db, task_id, "Rex", "reviewer")
+    run = await add_run(account_db, task_id)
+    submitted = await add_slot(account_db, run, annotator.id)
+    await add_record(account_db, run, submitted, annotator.id, "submitted")
+    drafted = await add_slot(account_db, run, annotator.id)
+    await add_record(account_db, run, drafted, annotator.id)
+    await add_slot(account_db, run, annotator.id)
+    await add_slot(account_db, run, None)
+
+    of_annotator = await _impact(leader, task_id, annotator.id)
+    of_reviewer = await _impact(leader, task_id, reviewer.id)
+
+    assert (
+        set(of_annotator)
+        == set(of_reviewer)
+        == {
+            "openAnnotations",
+            "pendingReviews",
+            "annotatorShortfall",
+            "reviewerShortfall",
+        }
+    )
+    assert (of_annotator["openAnnotations"], of_annotator["pendingReviews"]) == (2, 0)
+    assert (of_reviewer["openAnnotations"], of_reviewer["pendingReviews"]) == (0, 0)
+
+
+async def test_the_slots_of_a_closed_cycle_are_not_counted(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 已關閉週期的作業不受停用影響 (the count before disabling)."""
+    leader, task_id = await create_task(client, account_db)
+    annotator = await add_member(account_db, task_id, "Ann")
+    closed = await add_run(account_db, task_id, closed=True)
+    old = await add_slot(account_db, closed, annotator.id)
+    await add_record(account_db, closed, old, annotator.id)
+    await add_slot(account_db, closed, annotator.id)
+    current = await add_run(account_db, task_id)
+    await add_slot(account_db, current, annotator.id)
+
+    assert (await _impact(leader, task_id, annotator.id))["openAnnotations"] == 1

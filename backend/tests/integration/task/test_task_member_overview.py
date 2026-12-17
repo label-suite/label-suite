@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
 from app.modules.task.models import TaskReviewerRosterMember
+from tests.support.annotation_work import add_run, add_slot
 from tests.support.task_authz import assert_status
 from tests.support.task_list import user_id_of
 from tests.support.task_members import (
@@ -192,3 +193,29 @@ async def test_the_invitation_entry_follows_the_mail_service(
     leader, task_id = await create_task(mail_client, audit_db)
 
     assert (await overview(leader, task_id))["invitationAvailable"] is True
+
+
+async def test_the_review_load_stays_zero_beside_recorded_annotation_work(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 審核負荷的已指派是推導值 (submission-tables clarification Q6)."""
+    leader, task_id = await create_task(client, account_db)
+    reviewer = await add_member(account_db, task_id, "Ann", "reviewer")
+    annotator = await add_member(account_db, task_id, "Bob")
+    account_db.add(
+        TaskReviewerRosterMember(
+            task_id=task_id, reviewer_membership_id=reviewer.id, can_arbitrate=False, sort_order=0
+        )
+    )
+    await account_db.commit()
+    run = await add_run(account_db, task_id)
+    await add_slot(account_db, run, annotator.id)
+
+    data = await overview(leader, task_id)
+
+    row = next(item for item in data["members"]["items"] if item["id"] == str(reviewer.id))
+    assert row["reviewLoad"] == {"assigned": 0, "pending": 0, "completed": 0}
+    assigned = data["reviewAssignments"]
+    assert (assigned["unassignedReviews"], assigned["disputesPending"]) == (0, 0)
+    assert assigned["exceptionsPending"] == 0
+    assert (assigned["reviewers"][0]["assigned"], assigned["reviewers"][0]["pending"]) == (0, 0)

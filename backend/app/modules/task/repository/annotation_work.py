@@ -1,18 +1,26 @@
 """Data access of the annotation work (repository layer; submission-tables design D6-D8).
 
-``current_record`` reads an annotator's own live record of a slot. Nothing here commits:
-the caller owns the transaction.
+Only slots of runs whose cycle is still open count as held work: a closed cycle is
+history. ``open_annotation_counts`` counts each membership's held slots that have no
+submitted record; ``current_record`` reads an annotator's own live record of a slot.
+Nothing here commits: the caller owns the transaction.
 """
 
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, Select, and_, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.models import AnnotationRecord, TaskAnnotationAssignment
+from app.modules.task.models import (
+    AnnotationRecord,
+    TaskAnnotationAssignment,
+    TaskRun,
+    TaskRunCycle,
+)
 from app.modules.task.work_states import ANNOTATION_RECORD_STATUSES, AnnotationRecordStatus
 
 __all__ = ["AnnotationRecordRow", "AnnotationWorkRepository"]
@@ -48,6 +56,31 @@ def _record_status(value: str) -> AnnotationRecordStatus:
     raise ValueError("a stored record status is not one of the three")
 
 
+def _open_runs(task_id: uuid.UUID) -> Select[uuid.UUID]:
+    """The task's runs whose cycle is not closed."""
+    return (
+        select(TaskRun.id)
+        .join(
+            TaskRunCycle,
+            and_(
+                TaskRunCycle.task_id == TaskRun.task_id,
+                TaskRunCycle.id == TaskRun.task_run_cycle_id,
+            ),
+        )
+        .where(TaskRun.task_id == task_id, TaskRunCycle.closed_at.is_(None))
+    )
+
+
+def _submitted() -> ColumnElement[bool]:
+    """The slot of the enclosing statement has a submitted record."""
+    return exists().where(
+        AnnotationRecord.task_id == TaskAnnotationAssignment.task_id,
+        AnnotationRecord.run_id == TaskAnnotationAssignment.task_run_id,
+        AnnotationRecord.assignment_id == TaskAnnotationAssignment.id,
+        AnnotationRecord.status == "submitted",
+    )
+
+
 class AnnotationWorkRepository:
     """Reads and writes the annotation work of one task; never commits.
 
@@ -57,6 +90,39 @@ class AnnotationWorkRepository:
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def open_annotation_counts(
+        self, task_id: uuid.UUID, membership_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        """Count each membership's slots in an open cycle that have no submitted record.
+
+        Args:
+            task_id: The task.
+            membership_ids: The memberships to count; an empty collection reads nothing.
+
+        Returns:
+            The count of every membership asked for; zero when it holds no open slot.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        counts = dict.fromkeys(membership_ids, 0)
+        if not counts:
+            return counts
+        rows = await self._session.execute(
+            select(TaskAnnotationAssignment.assignee_membership_id, func.count())
+            .where(
+                TaskAnnotationAssignment.task_id == task_id,
+                TaskAnnotationAssignment.assignee_membership_id.in_(list(counts)),
+                TaskAnnotationAssignment.task_run_id.in_(_open_runs(task_id)),
+                ~_submitted(),
+            )
+            .group_by(TaskAnnotationAssignment.assignee_membership_id)
+        )
+        for membership_id, count in rows.tuples():
+            if membership_id is not None:
+                counts[membership_id] = count
+        return counts
 
     async def current_record(
         self,
