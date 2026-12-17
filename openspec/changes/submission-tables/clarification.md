@@ -150,7 +150,7 @@ SD-1 到 SD-5 是交給後續 change 的技術待決，已在 system-design 指�
 
 - specs 寫兩個 delta：
   - MODIFIED `task-members`：停用與移除時標記員那一側的後果，以及作業數的來源。
-  - MODIFIED `database-migration`：九張表可升可降。
+  - ADDED `database-migration`：九張表可升可降。
   - Scenario 名稱沿用規格 03-03 的 S179–S181。
 - 不改產品行為以外的端點；`openapi.json` 應為零差異，tasks 要有契約漂移檢查。
 - migration 只有 `CREATE TABLE` 與 `CREATE INDEX`，兩種資料庫都要驗 upgrade → downgrade → upgrade。
