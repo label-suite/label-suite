@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   getGetCurrentSessionQueryKey,
   getGetDashboardEntryAccessQueryKey,
+  getGetTaskRoleSummaryQueryKey,
 } from "@/api/generated/label-suite";
 import type { SessionUserData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
@@ -33,6 +34,7 @@ import {
   dashboardEntryAccessBody,
   dashboardEntryAccessHandler,
 } from "@/test/dashboard-fixtures";
+import { errorBody } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 import { profileErrorResponse } from "@/test/profile-fixtures";
 import {
@@ -42,6 +44,7 @@ import {
   sessionBody,
   signedInHandler,
 } from "@/test/session-fixtures";
+import { TASK_ROLE_SUMMARY_URL, taskRoleSummaryHandler } from "@/test/task-role-fixtures";
 
 import { DashboardPage } from "./index";
 
@@ -668,5 +671,89 @@ describe("卡 A 的兩格讀不到時顯示錯誤與重試", () => {
     expect(screen.getByRole("button", { name: "重試" })).toBeInTheDocument();
     expect(screen.queryByText(/無權限|沒有權限/)).toBeNull();
     expect(cardTitles()).toEqual([]);
+  });
+});
+
+describe("the real task-role read failing and retried (task-members-settings design D22)", () => {
+  const TRACE_ID = "6f0e2d1c-3b4a-4c5d-8e9f-0a1b2c3d4e5f";
+
+  /** Renders the page with the live task-role source, no provider. */
+  async function renderLive(): Promise<QueryClient> {
+    const client = createQueryClient();
+    const current = createMemoryRouter([{ path: LANDING, element: <DashboardPage /> }], {
+      initialEntries: [LANDING],
+    });
+    router = current;
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider useTransitions={false} router={current} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => {
+      expect(client.getQueryData(getGetCurrentSessionQueryKey())).toBeDefined();
+    });
+    return client;
+  }
+
+  function failRoles(): void {
+    server.use(
+      http.get(TASK_ROLE_SUMMARY_URL, () =>
+        HttpResponse.json(errorBody({ code: "INTERNAL_ERROR", traceId: TRACE_ID }), {
+          status: 500,
+        }),
+      ),
+    );
+  }
+
+  it("shows the trace id line with 複製 when the read answers 500 with a traceId", async () => {
+    failRoles();
+    await renderLive();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(ERROR_TITLE);
+    expect(alert).toHaveTextContent(`追蹤碼：${TRACE_ID}`);
+    expect(within(alert).getByRole("button", { name: "複製追蹤碼" })).toBeInTheDocument();
+  });
+
+  it("draws no trace id line when the connection fails", async () => {
+    server.use(http.get(TASK_ROLE_SUMMARY_URL, () => HttpResponse.error()));
+    await renderLive();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(ERROR_TITLE);
+    expect(alert).not.toHaveTextContent("追蹤碼");
+    expect(within(alert).queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
+  });
+
+  it("lets a later load keep focus where it is after a retry succeeded", async () => {
+    const user = userEvent.setup();
+    failRoles();
+    const client = await renderLive();
+    const retry = await screen.findByRole("button", { name: "重試" });
+    server.use(taskRoleSummaryHandler([]));
+    await user.click(retry);
+
+    const title = await screen.findByRole("heading", { level: 2, name: ENTRY_TITLE });
+    await waitFor(() => {
+      expect(title).toHaveFocus();
+    });
+    title.blur();
+
+    await act(() => client.resetQueries({ queryKey: getGetTaskRoleSummaryQueryKey() }));
+    const again = await screen.findByRole("heading", { level: 2, name: ENTRY_TITLE });
+    expect(again).not.toHaveFocus();
+  });
+
+  it("puts focus back on Retry when the retried read fails again", async () => {
+    const user = userEvent.setup();
+    failRoles();
+    await renderLive();
+
+    await user.click(await screen.findByRole("button", { name: "重試" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "重試" })).toHaveFocus();
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TITLE);
   });
 });

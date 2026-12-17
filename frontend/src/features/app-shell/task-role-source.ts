@@ -22,6 +22,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { traceIdOf } from "@/api/api-error";
 import { useGetTaskRoleSummary } from "@/api/generated/label-suite";
 import { TASK_ROLES, type TaskRole } from "@/lib/task-roles";
 
@@ -38,8 +39,13 @@ export type TaskRoleSourceState =
   | { status: "loading" }
   | {
       status: "error";
-      /** Asks again; the source moves to its next state on its own. */
-      retry: () => void;
+      /**
+       * Asks again; the source moves to its next state on its own. It may give
+       * back the new read's promise, which settles when that read has ended.
+       */
+      retry: () => unknown;
+      /** The failed read's trace id; null or absent when there is none (a dropped connection). */
+      traceId?: string | null;
     }
   | {
       status: "ready";
@@ -93,18 +99,18 @@ function useSummaryState(enabled: boolean): TaskRoleSourceState {
   });
   const currentTaskRole = useSyncExternalStore(subscribe, readCurrentTaskRole);
   const { refetch } = query;
-  const retry = useCallback(() => {
-    void refetch();
-  }, [refetch]);
+  const retry = useCallback(() => refetch(), [refetch]);
   const roles = query.data?.data.heldRoles;
+  // A retry after a failure keeps the error while it reads; it counts as loading.
   const status = query.status === "error" && query.isFetching ? "pending" : query.status;
+  const traceId = traceIdOf(query.error);
 
   return useMemo((): TaskRoleSourceState => {
     if (status === "pending") return { status: "loading" };
-    if (status === "error" || roles === undefined) return { status: "error", retry };
+    if (status === "error" || roles === undefined) return { status: "error", retry, traceId };
     const heldRoles = new Set(TASK_ROLES.filter((role) => roles.some((held) => held === role)));
     return { status: "ready", answer: { heldRoles, currentTaskRole } };
-  }, [status, roles, retry, currentTaskRole]);
+  }, [status, roles, retry, traceId, currentTaskRole]);
 }
 
 /** Props of {@link TaskRoleSourceProvider}. */
