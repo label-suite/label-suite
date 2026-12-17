@@ -4,14 +4,14 @@ description: '系統管理員在這頁檢視與修改角色權限矩陣：兩層
 category: '規格書'
 tags: [規格書, 系統管理, 已定案]
 createdAt: '2026-11-05'
-updatedAt: '2026-12-14'
+updatedAt: '2026-12-17'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 06-02 角色設定
 
-:badge[已定案]{variant="success"} :badge[變更 #1070]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1070"} :badge[系統管理]{variant="neutral"} :badge[33 條舊編號全數對應]{variant="success"}
+:badge[已定案]{variant="success"} :badge[變更 #1117]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1117"} :badge[系統管理]{variant="neutral"} :badge[33 條舊編號全數對應]{variant="success"}
 
 > 來源：舊 repo `specs/admin/007-role-settings/spec.md`（**33 條**），釘在 `singyichen/label-suite@faf83356`
 > 參考畫面：`design/prototype/pages/admin/role-settings.html`
@@ -62,7 +62,7 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 - R 與 E 分別由**兩個權限**控制：進來要「**進入角色權限設定頁**」，改與存要「**編輯並儲存角色權限矩陣**」
 - 兩者都成立才改得動；這兩個權限對系統管理員都是**固定開啟**的格（見[§固定格不能改](#固定格不能改)），所以進得來的系統管理員一定也改得動，不會有只有前者的系統管理員
 - 系統管理員的身分**本身**仍是硬邊界：矩陣**不能**授權平台成員繞過它（見[§授權判斷的順序](#授權判斷的順序)）
-- 這一頁與[規格 06-01 使用者管理](./01-user-management.mdx)<mark>、[規格 06-03 回報管理](./03-report-management.mdx)是同一個模組的三個分頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>，互相以分頁連結
+- 這一頁與[規格 06-01 使用者管理](./01-user-management.mdx)、[規格 06-03 回報管理](./03-report-management.mdx)是同一個模組的三個分頁，互相以分頁連結
 
 ## 業務流程
 
@@ -145,7 +145,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 #### 怎麼進來、誰進得來
 
 1. 入口有兩個：側欄「系統管理」次選單的「**角色設定**」（桌機、側欄未收合時，見[規格 07-01 §系統管理的次選單](../07-shared/01-sidebar.mdx#系統管理的次選單)），以及[使用者管理](./01-user-management.mdx)頁上的「**角色設定**」分頁
-2. <mark>三頁的分頁列是同一組：`使用者管理`、`角色設定`、`回報管理`（[規格 06-03](./03-report-management.mdx)）；三頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>**同屬系統管理模組**，側欄的第一層都停在「系統管理」（見[規格 07-01](../07-shared/01-sidebar.mdx)）
+2. 三頁的分頁列是同一組：`使用者管理`、`角色設定`、`回報管理`（[規格 06-03](./03-report-management.mdx)）；三頁**同屬系統管理模組**，側欄的第一層都停在「系統管理」（見[規格 07-01](../07-shared/01-sidebar.mdx)）
 3. 存完**留在這一頁**，使用者可以自己點「使用者管理」分頁回去
 4. 取消編輯**也留在這一頁**，不自動導頁
 5. **平台成員**直接開這一頁或使用者管理頁 → **拒絕並導回儀表板**
@@ -218,9 +218,9 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 | 所屬模組 | 中文權限名稱 | 說明（畫面文案） | 對應 PRD 的哪一格 |
 | :--- | :--- | :--- | :--- |
 | 任務管理 | :ref[檢視任務詳情]{id="term.perm-task-detail-view"} | `檢視任務詳情` | 「03 任務詳情」的 `R` |
-| 任務管理 | :ref[編輯任務設定]{id="term.perm-task-detail-edit"} | `編輯任務設定`；**仍受任務狀態與欄位規則限制** | 「03 任務詳情」的 `E` |
+| 任務管理 | :ref[編輯任務設定]{id="term.perm-task-detail-edit"} | `編輯任務設定`；<mark>含關掉資料隔離（抽樣設定）</mark><sup>[#1117](https://github.com/label-suite/label-suite/issues/1117)</sup>；**仍受任務狀態與欄位規則限制** | 「03 任務詳情」的 `E` |
 | 任務管理 | :ref[管理任務成員與任務角色]{id="term.perm-task-members-manage"} | `管理任務成員與任務角色，含審核名冊` | 「03 任務詳情」的 `E`（成員那一部分） |
-| 任務管理 | :ref[推進任務生命週期]{id="term.perm-task-lifecycle-manage"} | `發布、退回 draft、結案、重試 IAA、停用資料隔離` | 「03 任務詳情」的 `E`（推進那一部分） |
+| 任務管理 | :ref[推進任務生命週期]{id="term.perm-task-lifecycle-manage"} | `發布、退回 draft、結案、重試 IAA` | 「03 任務詳情」的 `E`（推進那一部分） |
 | 任務管理 | :ref[刪除草稿任務]{id="term.perm-task-delete"} | `刪除 draft 任務` | 「03 刪除草稿任務」那一列的 `D（限草稿）`，見下方第 6 條 |
 | 標記 | :ref[以標記員身分標記]{id="term.perm-annotate"} | `以 annotator 模式執行標記` | 「04 標記清單與標記工作區（產出標記）」 |
 | 標記 | :ref[以審核員身分審核]{id="term.perm-review"} | `以 reviewer 模式執行審核` | 「04 標記清單與標記工作區（審核與仲裁）」的審核員 `R/E`；專案負責人在同一列的 `R/E` 也涵蓋這個鍵，見[§固定格不能改](#固定格不能改)第 7 條 |
@@ -734,7 +734,7 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 | 06-02-S81 | 存檔被改壞時授權仍把上限外的格當關 | 已儲存的矩陣把標記員的「檢視任務詳情」存成開；某人在某個任務只有標記員這個任務角色 | 他開啟那個任務的任務詳情 | 授權判斷把那一格當成關，他進不了任務詳情，結果與那一格存成關時相同 |
 | 06-02-S82 | 專案負責人的以審核員身分審核打得開 | 編輯模式，專案負責人的「以審核員身分審核」是關 | 打開那一格 | 那一格沒有鎖頭，切成開；頁首出現 `有未儲存的變更` 橫幅 |
 | 06-02-S83 | 專案負責人的以審核員身分審核存得下 | 編輯模式下已把專案負責人的「以審核員身分審核」打開 | 儲存 | 儲存成功並顯示 `角色權限設定已儲存`，那一格存成開 |
-| 06-02-S84 | 從角色設定切到回報管理 | <mark>系統管理員在角色設定</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>點「回報管理」分頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>導向回報管理頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 06-02-S84 | 從角色設定切到回報管理 | 系統管理員在角色設定 | 點「回報管理」分頁 | 導向回報管理頁 |
 
 ## 待釐清
 
@@ -1131,10 +1131,20 @@ import Spec0602RoleSettingsFlow from '@notes/components/spec-06-02-role-settings
 > 落地位置：[§權限鍵與它們對應的 PRD 格](#權限鍵與它們對應的-prd-格)第 2 條、[§固定格不能改](#固定格不能改)第 7 條、[§卡控機制](#卡控機制)、[§邊界情況（Edge Case）](#邊界情況edge-case)、[§驗收標準](#驗收標準)的「專案負責人的以審核員身分審核打得開」「專案負責人的以審核員身分審核存得下」。
 > 來源：維護者 2026-12-10，[#1019](https://github.com/label-suite/label-suite/issues/1019) clarification Q2
 
+### Q42. 關掉資料隔離歸哪個權限鍵管？（已定案，維護者裁定 2026-12-17）
+
+- [x] 「編輯任務設定」：關掉資料隔離是改抽樣設定，跟著編輯任務設定走
+- [ ] 「推進任務生命週期」：原本的寫法，列在停用資料隔離
+
+> 理由：資料隔離的開關在任務詳情的抽樣設定裡，關掉它是修改任務設定的一種，不是推進任務的階段；推進任務生命週期只管發布、退回 draft、結案與重試 IAA。
+> 落地位置：[§權限鍵與它們對應的 PRD 格](#權限鍵與它們對應的-prd-格)第 2 條的「編輯任務設定」與「推進任務生命週期」兩列。
+> 來源：維護者 2026-12-17，[#766](https://github.com/label-suite/label-suite/issues/766) clarification Q4
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1117](https://github.com/label-suite/label-suite/issues/1117) | 2026-12-17 | 頁首、§規格 › 權限鍵與它們對應的 PRD 格（第 2 條的「編輯任務設定」「推進任務生命週期」兩列）、§已確認決議（新增 Q42）；清掉上一輪（#1070）的變更標示，內容不變 | 「停用資料隔離」列在「推進任務生命週期」 | 「含關掉資料隔離（抽樣設定）」改列在「編輯任務設定」，「推進任務生命週期」不再含它 | **新增 Q42**（維護者裁定 2026-12-17，依 #766 clarification Q4） |
 | [#1070](https://github.com/label-suite/label-suite/issues/1070) | 2026-12-14 | 頁首、§規格 › 怎麼進來、誰進得來（第 2 條、最後一則註）、§驗收標準（新增 `06-02-S84`）；清掉上一輪（#1019）的變更標示，內容不變 | 系統管理兩個分頁 | 分頁列多「回報管理」，三頁同一組 | 無本頁新決議；依[規格 06-03 §已確認決議](./03-report-management.mdx#已確認決議) Q1 |
 | [#1019](https://github.com/label-suite/label-suite/issues/1019) | 2026-12-10 | 頁首、§規格（權限鍵與它們對應的 PRD 格 第 2 條、預設矩陣 第 2 條、矩陣儲存的五個拒絕條件 第 1 條、授權判斷的順序 第 3 條、固定格不能改 第 1、2 條與新增第 6、7 條、這一頁碰不到的東西 第 5 條）、§資料欄位（啟用狀態）、§卡控機制、§邊界情況、§驗收標準、§待釐清、§已確認決議（Q25 標註，新增 Q40、Q41）；清掉上一輪（#1012）的變更標示，內容不變 | PRD 上限外的任務層格預設關，但不是固定格：系統管理員在這一頁打得開，儲存不擋，授權判斷照存的值；待啟用的四個任務層鍵每一格都可以編輯；「以審核員身分審核」只對到審核員那一格 | 上限外的任務層格改成固定關閉，判準與 23 格的清單在 §固定格不能改 第 6 條，審核員的「處置最終例外」「裁定爭議」依 PRD 也算上限外：畫面上有鎖頭、改不動，送成開就拒絕儲存，存檔裡被打開就整份拒絕載入，授權判斷不論存的值一律當成關；專案負責人 ×「以審核員身分審核」屬上限內、不是固定格，權限鍵對照表註明專案負責人同一列的 `R/E` 也涵蓋這個鍵；待啟用的鍵上限外的格同樣固定，Q25 的「可以編輯」不含固定格；新增三條卡控、三條邊界情況與 Scenario `06-02-S78` 到 `06-02-S83`，改寫一條卡控（鎖頭含任務角色欄）與 `06-02-S40` 的 Then；頁首與待釐清改成四十一題 | **新增 Q40、Q41**（維護者裁定 2026-12-10，#1019 clarification Q1、Q2） |
 | [#1012](https://github.com/label-suite/label-suite/issues/1012) | 2026-12-10 | 頁首、§邊界情況（操作紀錄）、§驗收標準、§待釐清、§已確認決議（新增 Q39）；清掉上一輪（#995）的變更標示，內容不變 | 規格沒有寫操作紀錄抽屜開著、頁面上的錯誤通知蓋在抽屜上時按 Esc 會怎樣 | 抽屜關閉，錯誤通知留在頁面上，與規格 06-01 的異動紀錄面板一致；新增 Scenario `06-02-S77`；頁首與待釐清改成三十九題 | **新增 Q39**（維護者裁定 2026-12-10，#1012） |
