@@ -159,3 +159,63 @@ describe("usePageParams", () => {
     expect(result.current.navigation).toBe("REPLACE");
   });
 });
+
+describe("prefixed page parameters", () => {
+  const prefix = "mm_";
+
+  function setup(initial: string) {
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(MemoryRouter, { initialEntries: [initial] }, children);
+    return renderHook(
+      () => ({
+        control: usePageParams({ prefix }),
+        location: useLocation(),
+        navigation: useNavigationType(),
+      }),
+      { wrapper },
+    );
+  }
+
+  it("reads mm_page and mm_limit and ignores page and limit", () => {
+    const search = new URLSearchParams("page=3&limit=50&mm_page=2&mm_limit=100");
+    expect(readPageParams(search, prefix)).toEqual({ page: 2, limit: 100 });
+  });
+
+  it("writes mm_page and mm_limit and never page, limit or offset", () => {
+    const written = writePageParams(new URLSearchParams(""), { page: 2, limit: 50 }, prefix);
+    expect(written.toString()).toBe("mm_limit=50&mm_page=2");
+  });
+
+  it("tidies mm_page=abc&mm_limit=30 away to the first page of 20 rows", () => {
+    const search = new URLSearchParams("mm_page=abc&mm_limit=30");
+    const params = readPageParams(search, prefix);
+    expect(params).toEqual({ page: 1, limit: 20 });
+    expect(writePageParams(search, params, prefix).toString()).toBe("");
+  });
+
+  it("keeps page, section, task_id and tab when it writes", () => {
+    const base = new URLSearchParams("task_id=T&tab=member-management&page=3&section=review");
+    expect(writePageParams(base, { page: 2, limit: 20 }, prefix).toString()).toBe(
+      "task_id=T&tab=member-management&page=3&section=review&mm_page=2",
+    );
+  });
+
+  it("goes to page 2 and then drops mm_page when the page size changes", () => {
+    const { result } = setup("/x?task_id=T&page=3");
+    act(() => {
+      result.current.control.setPage(2);
+    });
+    expect(result.current.location.search).toBe("?task_id=T&page=3&mm_page=2");
+    act(() => {
+      result.current.control.setLimit(50);
+    });
+    expect(result.current.location.search).toBe("?task_id=T&page=3&mm_limit=50");
+    expect(result.current.navigation).toBe("REPLACE");
+  });
+
+  it("converts to the same API range", () => {
+    const { result } = setup("/x?mm_page=3&mm_limit=50");
+    expect(result.current.control.range).toEqual(toApiRange({ page: 3, limit: 50 }));
+    expect(result.current.control.range).toEqual({ limit: 50, offset: 100 });
+  });
+});
