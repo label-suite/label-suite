@@ -7,7 +7,8 @@ task revision refuses to step down over task rows); ``audit_client`` serves the 
 app on top of it and stops before the reset on exit. ``mail_client`` serves the
 production app with mail configured, also on top of ``audit_db``, where ``resend``
 answers the provider's API at the network boundary; ``mail_app`` lets a test reach the
-app it serves.
+app it serves. ``work_engine`` is the test database at an empty head, for the annotation
+work schema tests that write rows directly.
 """
 
 from collections.abc import AsyncIterator
@@ -39,7 +40,7 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from tests.conftest import run_alembic
-from tests.integration.conftest import reset_audit_schema
+from tests.integration.conftest import clear_accounts, reset_audit_schema
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.registration import mail_settings, serve
 from tests.support.resend import FakeResend
@@ -118,3 +119,16 @@ async def mail_client(
     """Yield a client for the mail-configured app; stopped before ``audit_db`` resets."""
     async with serve(mail_app) as http:
         yield http
+
+
+@pytest.fixture
+async def work_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
+    """Yield the test database at an empty head and leave it at an empty head."""
+    await run_alembic(db_engine, "downgrade", "base")
+    await run_alembic(db_engine, "upgrade", "head")
+    try:
+        yield db_engine
+    finally:
+        await clear_accounts(db_engine)
+        await run_alembic(db_engine, "downgrade", "base")
+        await run_alembic(db_engine, "upgrade", "head")

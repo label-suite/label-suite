@@ -15,6 +15,7 @@ PostgreSQL runs share one database, so every test starts from ``downgrade base``
 ``upgrade head`` and leaves the schema at an empty head.
 """
 
+import re
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -286,16 +287,9 @@ def _deferred_and_predicate(connection: Connection) -> dict[str, Any]:
 
 
 def _pg_predicate(expr: str) -> str:
-    """Undo PostgreSQL's rendering of a stored predicate: outer parentheses and ``::text`` casts.
-
-    ``status <> 'abandoned'`` is stored as ``((status)::text <> 'abandoned'::text)``.
-    """
-    plain = expr.replace("::text", "")
-    while plain.startswith("(") and plain.endswith(")"):
-        plain = plain[1:-1]
-    for name in ("membership_status", "status", "run_type"):
-        plain = plain.replace(f"({name})", name)
-    return plain
+    """Undo PostgreSQL's rendering: ``((status)::text <> 'x'::text)`` is ``status <> 'x'``."""
+    plain = re.sub(r"\((\w+)\)::text|::text", r"\1", expr)
+    return plain[1:-1] if plain.startswith("(") and plain.endswith(")") else plain
 
 
 async def test_the_task_models_and_the_migration_do_not_drift(task_engine: AsyncEngine) -> None:

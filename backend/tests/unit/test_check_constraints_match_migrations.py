@@ -183,11 +183,16 @@ def model_check_text(table: Table, constraint_name: str) -> str:
             TASK_MEMBER_MIGRATION,
             "ck_task_member_invitation_task_role_allowed",
         ),
-        *(
-            (table, ANNOTATION_WORK_MIGRATION, str(constraint.name))
-            for table in ANNOTATION_WORK_TABLES
-            for constraint in table.constraints
-            if isinstance(constraint, CheckConstraint)
+        # Sorted by name: ``Table.constraints`` is a set, and pytest-xdist workers must
+        # collect the same parameters in the same order.
+        *sorted(
+            (
+                (table, ANNOTATION_WORK_MIGRATION, str(constraint.name))
+                for table in ANNOTATION_WORK_TABLES
+                for constraint in table.constraints
+                if isinstance(constraint, CheckConstraint)
+            ),
+            key=lambda case: case[2],
         ),
     ],
 )
