@@ -64,6 +64,10 @@ describe("MemberSearchEntry", () => {
     ).toEqual(["帳號", "姓名", "電子郵件", "目前已在任務數量", "操作"]);
     expect(within(table()).getAllByRole("row")).toHaveLength(2);
     expect(table()).toHaveTextContent("請輸入至少 2 個字");
+    // Plain text in the table body, as the prototype's .empty-state-cell, not a boxed notice.
+    expect(
+      within(table()).getByText("請輸入至少 2 個字").closest('[data-slot="empty"]'),
+    ).toBeNull();
     expect(searched).not.toHaveBeenCalled();
   });
 
@@ -98,9 +102,9 @@ describe("MemberSearchEntry", () => {
 
     await user.type(screen.getByRole("searchbox", { name: "搜尋平台成員" }), "zz");
 
-    expect(
-      await within(table()).findByText("找不到符合的成員。可以改用電子郵件邀請。"),
-    ).toBeVisible();
+    const empty = await within(table()).findByText("找不到符合的成員。可以改用電子郵件邀請。");
+    expect(empty).toBeVisible();
+    expect(empty.closest('[data-slot="empty"]')).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(
       "找不到符合的成員。可以改用電子郵件邀請。",
     );

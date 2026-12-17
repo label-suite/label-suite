@@ -14,7 +14,6 @@ import {
   DataTableHeader,
   DataTableRow,
 } from "@/components/ui/data-table";
-import { EmptyCompact } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/list-toolbar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,11 +64,20 @@ interface ResultRowsProps {
 /** One row spanning the table: the hint, no match, or the failure. */
 function MessageRow({ children }: { children: ReactNode }) {
   return (
-    <DataTableRow>
-      <DataTableCell colSpan={COLUMNS.length} className="p-(--space-sm)">
+    <DataTableRow className="hover:bg-transparent">
+      <DataTableCell colSpan={COLUMNS.length} className="px-5 py-10 whitespace-normal">
         {children}
       </DataTableCell>
     </DataTableRow>
+  );
+}
+
+/** A message row's line: plain centred text, the prototype's `.empty-state-cell` description. */
+function MessageText({ children }: { children: ReactNode }) {
+  return (
+    <p className="mx-auto max-w-[520px] text-center text-(length:--text-caption) text-muted-foreground">
+      {children}
+    </p>
   );
 }
 
@@ -80,7 +88,7 @@ function ResultRows({ state, minLength, roleName, adding, onRetry, onAdd }: Resu
     case "hint":
       return (
         <MessageRow>
-          <EmptyCompact>{t("members.search.hint", { count: minLength })}</EmptyCompact>
+          <MessageText>{t("members.search.hint", { count: minLength })}</MessageText>
         </MessageRow>
       );
     case "loading":
@@ -108,7 +116,7 @@ function ResultRows({ state, minLength, roleName, adding, onRetry, onAdd }: Resu
     case "empty":
       return (
         <MessageRow>
-          <EmptyCompact>{t("members.search.empty")}</EmptyCompact>
+          <MessageText>{t("members.search.empty")}</MessageText>
         </MessageRow>
       );
     case "results":

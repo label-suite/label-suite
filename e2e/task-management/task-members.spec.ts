@@ -330,6 +330,11 @@ test.describe("search and add", () => {
 
     await expect(searchRows(page)).toHaveCount(1);
     await expect(searchRows(page)).toHaveText(SEARCH_HINT);
+    // Plain text in the table body, as the prototype draws it: no box of its own.
+    const hint = searchRows(page).getByText(SEARCH_HINT);
+    await expect(hint).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(hint).toHaveCSS("border-top-width", "0px");
+    await expect(hint).toHaveCSS("font-size", "14px");
     const entries = card(page, "加入成員").getByRole("heading", { level: 3 });
     await expect(entries).toHaveText(["搜尋平台成員", "電子郵件邀請"]);
     await expect(card(page, "加入成員").getByRole("table")).toHaveCount(1);
