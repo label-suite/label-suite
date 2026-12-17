@@ -23,7 +23,7 @@ system-analysis 逐列盤點的結果是：S336、S337 既有測試已完整驗�
 - **補測試後再貼標籤**（Q2）：S338、S339、S341、S342 把 Then 的每個子句補上斷言才貼標籤。
   - S338：e2e 補選擇留在頁面（dismiss）後欄位值仍在、「儲存」仍可見的斷言。
   - S339：單元測試斷言 `impact.requests()` 為 0 且沒有 `alertdialog`；e2e 補一條「改標籤 → 套用 → 儲存 → 直接回檢視」旅程。
-  - S341（Q3，兩層都補）：後端整合測試鎖住 `updateTaskLabelConfig` 收到 `configFileName: null` 時保留已存檔名；e2e 旅程以 `storeConfigFileName` 存好檔名、手動改一個欄位、儲存後檢視仍是原檔名。兩處都標 `[03-03-S341]`，ledger 以 `owner: "e2e"` 指定 e2e 那一處。
+  - S341（Q3，兩層都標）：後端不新增測試，把既有整合測試 `test_the_file_name_keeps_its_last_segment_and_null_keeps_it`（已鎖住 `configFileName: null` 保留已存檔名）的 docstring 改為以 `[03-03-S341] ` 開頭；e2e 旅程以 `storeConfigFileName` 存好檔名、手動改一個欄位、儲存後檢視仍是原檔名。兩處都標 `[03-03-S341]`，ledger 以 `owner: "e2e"` 指定 e2e 那一處。
   - S342（Q4）：單元測試在 `label-settings-view.test.tsx` 以兩種輸出類型（一含必填、一不含）斷言只有前者有 `*`；e2e 以既有 helper 寫入含 `required: true` 欄位的標記設定，不夠用時只擴充 `e2e/shared/`。e2e 建不出來就停下回報，不改成 `partial`。
 - **S340 只驗得到的一半**（Q1）：存成「沒有」後再進編輯，不會自動打開也不預填。`scenario-ledger.json` 登記 `03-03-S340` 為 `partial`，`issue: 737`，note 寫明「資料看起來像對話串」的偵測與開關呈現由 #737 驗。不另開 Bug。
 - **進度格**（Q5）：03-03 模組索引（`docs/specs/03-task-management/index.mdx`）「實作進度」格由 `ops` 在同一 PR 依 `.claude/agents/ops.md` §規格實作進度 更新；S340 算「部分」，`acceptance.md` 覆蓋表寫明接手的是 #737，`ops` 在 #737 本文補「從 #1114 移交的驗收」清單。
@@ -44,8 +44,8 @@ system-analysis 逐列盤點的結果是：S336、S337 既有測試已完整驗�
 
 ## Impact
 
-- 測試檔：`e2e/task-management/task-settings-edit.spec.ts`、`e2e/task-management/task-settings.spec.ts`、必要時 `e2e/shared/task-settings.ts`；`frontend/src/features/task-management/task-detail/settings/` 下的 `*.test.ts(x)`；新增 `backend/tests/integration/task/` 的整合測試（S341）。
-- `scenario-ledger.json`：新增 `03-03-S340`（`partial`，#737）與 `03-03-S341`（`owner: e2e`）。
+- 測試檔：`e2e/task-management/task-settings-edit.spec.ts`、`e2e/task-management/task-settings.spec.ts`、必要時 `e2e/shared/task-settings.ts`；`frontend/src/features/task-management/task-detail/settings/` 下的 `*.test.ts(x)`；`backend/tests/integration/task/test_task_label_config_update.py` 既有測試只改 docstring 貼 `[03-03-S341]`（不新增測試）。
+- `scenario-ledger.json`：新增 `03-03-S339`、`03-03-S341`、`03-03-S342`（皆 `owner: e2e`）與 `03-03-S340`（`partial`，#737）。
 - 文件：`docs/specs/03-task-management/index.mdx` 實作進度格（`ops`）。
 - 不影響：產品程式、API 端點與 `openapi.json`、資料表與 migration、畫面與路由、常駐文件、`docs/specs/` 需求、`design/prototype/`、`design/system/tokens/`。無 BREAKING。
 - 風險：補測試若發現行為與 Then 不符，會停下並另開 issue。
