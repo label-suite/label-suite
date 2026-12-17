@@ -248,17 +248,47 @@ export async function dataOf(response: APIResponse, status = 200): Promise<unkno
   return body.data;
 }
 
+/** One file part of a multipart request. */
+export interface FilePart {
+  /** The file name as uploaded. */
+  name: string;
+  /** Its media type. */
+  mimeType: string;
+  /** Its bytes. */
+  buffer: Buffer;
+}
+
+/** A small PDF named `name`, `size` bytes long, that starts like a PDF. */
+export function pdfFile(name: string, size = 2048): FilePart {
+  const header = Buffer.from("%PDF-1.7\n");
+  return {
+    name,
+    mimeType: "application/pdf",
+    buffer: Buffer.concat([header, Buffer.alloc(size - header.length, 0x20)]),
+  };
+}
+
 /**
  * Creates a draft task from `payload` as the project leader signed in on
  * `page`, through `createTask` with the CSRF header; the name gets the
- * journey's tag. Returns the task's id and full name.
+ * journey's tag. `annotatorFile`, when given, is uploaded as the annotators'
+ * one guideline attachment, as step four of task creation sends it. Returns
+ * the task's id and full name.
  */
-export async function createConfiguredTask(page: Page, payload: TaskPayload): Promise<TestTask> {
+export async function createConfiguredTask(
+  page: Page,
+  payload: TaskPayload,
+  annotatorFile?: FilePart,
+): Promise<TestTask> {
   const origin = await apiOrigin(page);
   const name = `${payload.name} ${journeyTag()}`;
+  const parts: Record<string, string | FilePart> = {
+    payload: JSON.stringify({ ...payload, name }),
+  };
+  if (annotatorFile !== undefined) parts.annotatorAttachments = annotatorFile;
   const response = await page.context().request.post(`${origin}${TASKS_API}`, {
     headers: { "X-CSRF-Token": await csrfOf(page), "Idempotency-Key": randomUUID() },
-    multipart: { payload: JSON.stringify({ ...payload, name }) },
+    multipart: parts,
   });
   const data = await dataOf(response, 201);
   if (typeof data !== "object" || data === null || !("taskId" in data)) {
@@ -275,7 +305,10 @@ export function settingsApi(
     | "task-settings-options"
     | "task-basic-info-impacts"
     | "task-basic-info"
-    | "task-label-config",
+    | "task-label-config"
+    | "task-guideline"
+    | "task-sampling"
+    | "task-review-roster",
 ): string {
   return `${TASKS_API}/${taskId}/${endpoint}`;
 }
