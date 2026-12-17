@@ -63,7 +63,7 @@
   實作時暫時拿掉 `lock_held_assignments` 的呼叫跑一次，確認測試轉紅再恢復；PostgreSQL 回合通過且 0 skipped（D6；spec「停用與同一個名額的提交同時發生時已提交的名額保留」） [@backend-developer]
 
 - [x] 2.5 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`：§預定模組與資料表歸屬、§task 分層表、§03-03 成員管理（交接點、數字來源、`member_lapse.py` 與 `workload.py` 兩列、Class 圖、Sequence 圖）、§標記作業資料、§已知限制 中「規劃中」的寫法改成現況，類別與函式名稱、檔案路徑、約束名稱、JSON 欄型別與鎖的順序與實作一致；§決策紀錄 加一列實作紀錄（照 `openspec/config.yaml` context 的常駐文件四條寫法）；`pnpm exec notecraftapp build docs --rebuild` 通過（D12） [@backend-developer]
-- [ ] 2.6 結清 `scenario-ledger.json`：刪除 `03-03-S180` 的 `moved` 項目；`03-03-S179`、`03-03-S181` 改成 owner 項目：刪掉 `status` 與 `issue` 兩個鍵、加 `owner: "integration"`，note 寫明 e2e 驗畫面、資料面的 Then 只在後端整合測試看得到。`e2e/task-management/task-members.spec.ts` 第 518 行的測試標題拿掉「this change's half … waits for #772」的寫法，改寫成它驗的內容（停用與啟用那一列），`[03-03-S179][03-03-S181]` 兩個 ID 不變。`pnpm check:scenarios` 一律以 0 結束，所以通過的判定是：輸出裡這三個 ID 沒有任何發現（含 `EXPIRED`、`OWNER_UNTAGGED`、`NO_OWNER`、`OWNER_NOT_NEEDED`）（D10；Q10） [@backend-developer]
+- [x] 2.6 結清 `scenario-ledger.json`：刪除 `03-03-S180` 的 `moved` 項目；`03-03-S179`、`03-03-S181` 改成 owner 項目：刪掉 `status` 與 `issue` 兩個鍵、加 `owner: "integration"`，note 寫明 e2e 驗畫面、資料面的 Then 只在後端整合測試看得到。`e2e/task-management/task-members.spec.ts` 第 518 行的測試標題拿掉「this change's half … waits for #772」的寫法，改寫成它驗的內容（停用與啟用那一列），`[03-03-S179][03-03-S181]` 兩個 ID 不變。`pnpm check:scenarios` 一律以 0 結束，所以通過的判定是：輸出裡這三個 ID 沒有任何發現（含 `EXPIRED`、`OWNER_UNTAGGED`、`NO_OWNER`、`OWNER_NOT_NEEDED`）（D10；Q10） [@backend-developer]
 - [ ] 2.7 跑「後端全套檢查」1–8；後端 `openapi.json` 與文件站副本、前端產生的型別都零差異（本 change 不改任何端點，ac §端點總覽）；回報 pytest 摘要（SQLite skipped 數、PostgreSQL 0 skipped）（D11） [@backend-developer]
 
 ## Workflow follow-up

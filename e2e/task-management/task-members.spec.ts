@@ -515,7 +515,7 @@ test.describe("disable, enable and remove", () => {
     await expect(cellsOf(memberRow(page, annotator.name, "標記員")).nth(4)).toHaveText("啟用");
   });
 
-  test("[03-03-S179][03-03-S181] 停用標記員 / 重新啟用不會自動取回作業 (this change's half: disabling and enabling the row; work handed back and not taken back waits for #772)", async ({
+  test("[03-03-S179][03-03-S181] 停用標記員 / 重新啟用不會自動取回作業 (the screen: disabling and enabling the row)", async ({
     page,
   }) => {
     const { task } = await leaderWith(page);

@@ -1445,12 +1445,6 @@
       "note": "Moved out of the task-members-settings change (#766), clarification Q2: showing that no output type is calibrated needs the registry; no test carries the ID."
     },
     {
-      "id": "03-03-S180",
-      "status": "moved",
-      "issue": 772,
-      "note": "Moved out of the task-members-settings change (#766), clarification Q1: discarding the draft is done by the hand-over handler #772 registers; this change has no annotation work, so no test carries the ID."
-    },
-    {
       "id": "03-03-S120",
       "status": "moved",
       "issue": 768,
@@ -1476,15 +1470,13 @@
     },
     {
       "id": "03-03-S179",
-      "status": "partial",
-      "issue": 772,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies disabling the annotator and the backend calls the hand-over point; keeping submitted work and returning unsubmitted work waits for #772."
+      "owner": "integration",
+      "note": "Two layers carry the ID: task-members.spec.ts verifies the screen (the row turns disabled and leaves the active annotators); integration owns it because the data half of the Then (submitted slots kept, unsubmitted slots unassigned, the draft abandoned, the hand-off called once) is only visible in test_annotator_work_release.py."
     },
     {
       "id": "03-03-S181",
-      "status": "partial",
-      "issue": 772,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once without the hand-over point; that returned work stays unassigned waits for #772."
+      "owner": "integration",
+      "note": "Two layers carry the ID: task-members.spec.ts verifies the screen (enabling takes effect at once); integration owns it because the data half of the Then (no hand-off called, released slots stay unassigned, the abandoned draft stays abandoned) is only visible in test_annotator_work_release.py."
     },
     {
       "id": "03-03-S184",
