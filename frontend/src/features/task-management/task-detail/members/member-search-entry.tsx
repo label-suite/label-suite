@@ -186,14 +186,19 @@ export interface RoleSelectProps {
   onChange: (role: GetTaskMemberSearchTaskRole) => void;
 }
 
-/** 「要指派的任務角色」: 標記員 or 審核員, full width below 768px. */
+/**
+ * 「要指派的任務角色」: 標記員 or 審核員, full width below 768px. From 768px it
+ * is the prototype's `.role-select-inline`: about 130px wide, the short height
+ * at 13px, and it shrinks beside the search box only down to its own label.
+ */
 export function RoleSelect({ value, disabled = false, describedBy, onChange }: RoleSelectProps) {
   const { t } = useTranslation("taskDetail");
   return (
     <NativeSelect
       aria-label={t("members.search.roleLabel")}
-      wrapperClassName="w-full md:w-auto"
-      className="w-full"
+      size="sm"
+      wrapperClassName="w-full md:w-32"
+      className="w-full min-w-max text-(length:--text-meta)"
       value={value}
       disabled={disabled}
       aria-describedby={describedBy}

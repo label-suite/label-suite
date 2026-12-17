@@ -36,12 +36,14 @@ import {
   card,
   cellsOf,
   confirmDialog,
+  inviteEntry,
   memberPagination,
   memberRow,
   memberRows,
   memberTable,
   membersPanel,
   openMembers,
+  roleSelect,
   rowButton,
   search,
   searchBox,
@@ -331,6 +333,45 @@ test.describe("search and add", () => {
     const entries = card(page, "加入成員").getByRole("heading", { level: 3 });
     await expect(entries).toHaveText(["搜尋平台成員", "電子郵件邀請"]);
     await expect(card(page, "加入成員").getByRole("table")).toHaveCount(1);
+  });
+
+  test("[03-03-S161] 兩個入口的角色選單照原型的大小", async ({ page }) => {
+    const { task } = await leaderWith(page);
+    await openMembers(page, task);
+
+    const selects = [roleSelect(searchEntry(page)), roleSelect(inviteEntry(page))];
+    for (const select of selects) {
+      // The prototype's .role-select-inline: 130 wide, 34 high, 13px.
+      const box = await select.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(126);
+      expect(box?.width ?? 0).toBeLessThanOrEqual(132);
+      expect(box?.height ?? 0).toBeLessThanOrEqual(34);
+      await expect(select).toHaveCSS("font-size", "13px");
+    }
+
+    // At 768 the search row shrinks the select, but never below its own label.
+    await page.setViewportSize({ width: 768, height: 900 });
+    for (const select of selects) {
+      const fits = await select.evaluate((element) => {
+        if (!(element instanceof HTMLSelectElement)) return false;
+        const style = getComputedStyle(element);
+        const probe = document.createElement("span");
+        probe.style.font = style.font;
+        probe.style.position = "absolute";
+        probe.textContent = element.selectedOptions[0]?.text ?? "";
+        document.body.append(probe);
+        const text = probe.getBoundingClientRect().width;
+        probe.remove();
+        const room =
+          element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        // The chevron sits in the select's wrapper, so the select stays inside it.
+        const frame = element.parentElement?.getBoundingClientRect();
+        const inside =
+          frame !== undefined && element.getBoundingClientRect().right <= frame.right + 0.5;
+        return text <= room && inside;
+      });
+      expect(fits).toBe(true);
+    }
   });
 
   test("[03-03-S162][03-03-S163] 搜尋可用三種條件 / 搜尋結果欄位", async ({ page }) => {
