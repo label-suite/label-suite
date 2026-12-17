@@ -156,4 +156,32 @@ describe("LabelSettingsEditor", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/回到第一步/)).toBeNull();
   });
+
+  it("lets a deep label tree row wrap so its name never shrinks to nothing", () => {
+    const tree = settingsData({
+      categories: ["classification"],
+      outputTypes: ["multi_label"],
+      config: {
+        input_type: "single_item",
+        outputs: [
+          {
+            type: "multi_label",
+            config: {
+              label_options: [{ id: "emotion", name: "情緒", color: null, children: [] }],
+              max_selections: 0,
+              allow_bypass: true,
+            },
+          },
+        ],
+      },
+    });
+    render(<Harness detail={tree} onEdit={vi.fn()} />);
+
+    const [name] = screen.getAllByTestId("taxonomy-node-name-input");
+    const [id] = screen.getAllByTestId("taxonomy-node-id-input");
+    const row = name?.closest("[data-testid='taxonomy-treeitem'] > div");
+    expect(row).toHaveClass("flex-wrap");
+    expect(name?.parentElement).toHaveClass("min-w-28");
+    expect(id?.parentElement).not.toBe(row);
+  });
 });

@@ -79,6 +79,7 @@ function SettingsColumn(part: PartProps) {
   const names = itemNamesOf(options, detail, edit.draft.itemNames);
   return (
     <LabelSettingsPanel
+      wrapTreeRows
       chosen={chosen}
       onChange={(type, key, value) => {
         const settings = { ...edit.draft.outputSettings[type], [key]: value };
