@@ -331,7 +331,7 @@ def _add_set_member(commands: "argparse._SubParsersAction[argparse.ArgumentParse
     member.add_argument("--status", choices=_MEMBERSHIP_STATUSES)
     member.add_argument("--drop", action="store_true", help="delete every membership row")
     member.add_argument(
-        "--keep-other-roles", action="store_true", help="leave the account's other roles as they are"
+        "--keep-other-roles", action="store_true", help="keep the account's other roles"
     )
     member.set_defaults(run=_set_member)
 
