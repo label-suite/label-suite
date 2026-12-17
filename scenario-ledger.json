@@ -1471,7 +1471,9 @@
     {
       "id": "03-03-S179",
       "owner": "integration",
-      "note": "Two layers carry the ID: task-members.spec.ts verifies the screen (the row turns disabled and leaves the active annotators); integration owns it because the data half of the Then (submitted slots kept, unsubmitted slots unassigned, the draft abandoned, the hand-off called once) is only visible in test_annotator_work_release.py."
+      "status": "partial",
+      "issue": 770,
+      "note": "#772 verified the data side in test_annotator_work_release.py (submitted slot kept, unsubmitted slots released, drafts abandoned), and task-members.spec.ts verifies the disabled row; the Then's statistics clause (still counted in statistics) and assignable-list clause (no longer assignable) need #770's screens, so #770 verifies them."
     },
     {
       "id": "03-03-S181",
