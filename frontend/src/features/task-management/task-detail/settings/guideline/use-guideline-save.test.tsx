@@ -6,8 +6,9 @@
  */
 import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { sentForms } from "@/test/blob-stream";
 import { server } from "@/test/msw-server";
 
 import { taskData } from "../../task-detail-fixtures.test-helper";
@@ -43,14 +44,20 @@ const DETAIL = settingsData({
   },
 });
 
-/** Answers the guideline save with `answer` and records each multipart request. */
+const GUIDELINE_URL = settingsUrl("task-guideline");
+
+/**
+ * Answers the guideline save with `answer` and records each multipart request,
+ * read from the form handed to `fetch` (see `sentForms`).
+ */
 function guidelineHandler(answer: () => Response): Sent[] {
   const sent: Sent[] = [];
+  const sending = vi.spyOn(globalThis, "fetch");
   server.use(
-    http.put(settingsUrl("task-guideline"), async ({ request }) => {
-      const form = await request.formData();
+    http.put(GUIDELINE_URL, async () => {
+      const form = sentForms(sending.mock.calls, GUIDELINE_URL)[sent.length];
+      if (form === undefined) throw new Error("a guideline save without its form");
       const payload = form.get("payload");
-      // The request is parsed in Node, whose File is not jsdom's and drops the name: count parts.
       const names = (key: string) =>
         form.getAll(key).map((value) => (typeof value === "string" ? value : value.name));
       sent.push({
@@ -69,6 +76,7 @@ function guidelineHandler(answer: () => Response): Sent[] {
 
 afterEach(() => {
   pruneSettingsEdits([]);
+  vi.restoreAllMocks();
 });
 
 describe("useGuidelineSave", () => {
