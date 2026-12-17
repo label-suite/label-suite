@@ -3,7 +3,8 @@
  * (task-settings-edit design D10; ui-design 文案第 7 項, W9; spec 03-03
  * §標記設定 第 3–13 條). The words follow the declared field kinds only,
  * never an output type's key (Hard Rule 5): yes or no, a choice's label,
- * label and tag names joined, numbers and texts as they are. A label tree
+ * label and tag names joined, each dimension as 「{name} {min}–{max}」, numbers
+ * and texts as they are. A label tree
  * is not worded: it is drawn as an indented list instead. Empty fields and
  * the shared 「允許無法判定」 switch are left out.
  */
@@ -69,6 +70,21 @@ function treeOf(value: unknown): SummaryTreeNode[] {
   );
 }
 
+/** Each named dimension of a list as 「{name} {min}–{max}」; one without all three is left out. */
+function rangesOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown) => {
+    if (!isRecord(item)) return [];
+    const range = rangeText(scalar(item.name), scalar(item.min), scalar(item.max));
+    return range === null ? [] : [range];
+  });
+}
+
+/** 「{name} {min}–{max}」, or null when a part is missing. */
+function rangeText(name: string | null, min: string | null, max: string | null): string | null {
+  return name === null || min === null || max === null ? null : `${name} ${min}–${max}`;
+}
+
 function scalar(value: unknown): string | null {
   if (typeof value === "number") return String(value);
   return typeof value === "string" && value.trim() !== "" ? value : null;
@@ -78,10 +94,11 @@ function scalar(value: unknown): string | null {
 function fieldValue(field: SettingField, settings: OutputSettingsValue, words: SummaryWords) {
   if (field.kind === "dimension") {
     const keys = field.dimensionKeys;
-    const name = scalar(settings[keys.name]);
-    const min = scalar(settings[keys.min]);
-    const max = scalar(settings[keys.max]);
-    return name === null || min === null || max === null ? null : `${name} ${min}–${max}`;
+    return rangeText(
+      scalar(settings[keys.name]),
+      scalar(settings[keys.min]),
+      scalar(settings[keys.max]),
+    );
   }
   const value = settings[field.key];
   switch (field.kind) {
@@ -90,10 +107,13 @@ function fieldValue(field: SettingField, settings: OutputSettingsValue, words: S
     case "choice":
       return field.options.find((option) => option.value === value)?.label ?? scalar(value);
     case "label_list":
-    case "tag_list":
-    case "dimension_list": {
+    case "tag_list": {
       const names = namesOf(value);
       return names.length === 0 ? null : names.join(words.separator);
+    }
+    case "dimension_list": {
+      const ranges = rangesOf(value);
+      return ranges.length === 0 ? null : ranges.join(words.separator);
     }
     default:
       return scalar(value);

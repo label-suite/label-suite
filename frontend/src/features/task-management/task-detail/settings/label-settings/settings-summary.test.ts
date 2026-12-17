@@ -141,7 +141,10 @@ describe("summarizeSettings", () => {
         zz_min: 1,
         zz_max: 9,
         zz_step: 1,
-        zz_dimensions: [{ name: "valence", min: 1, max: 9, step: 1 }],
+        zz_dimensions: [
+          { name: "valence", min: 1, max: 9, step: 1 },
+          { name: "arousal", min: 0, max: 5, step: 1 },
+        ],
         allow_bypass: true,
       },
       WORDS,
@@ -155,7 +158,7 @@ describe("summarizeSettings", () => {
       { label: "說明", value: "請小心" },
       { label: "標記", value: "causes，treats" },
       { label: "維度", value: "效價 1–9" },
-      { label: "多個維度", value: "valence" },
+      { label: "多個維度", value: "valence 1–9，arousal 0–5" },
     ]);
     expect(summary.trees).toEqual([{ label: "階層", nodes: [{ name: "情緒", children: [] }] }]);
   });
