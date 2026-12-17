@@ -36,6 +36,7 @@ from tests.support.task_settings import (
     impact_path,
     label_config_path,
     read_detail,
+    sampling_path,
     send,
     send_guideline,
     set_status,
@@ -66,6 +67,15 @@ def _basic_info(detail: dict[str, Any]) -> dict[str, Any]:
         "fieldRoles": detail["fieldRoles"],
         "threadFields": detail["threadFields"],
         "acknowledgeResets": False,
+    }
+
+
+def _sampling(detail: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "revision": detail["revision"],
+        "samplingValue": 20,
+        "minAnnotators": 3,
+        "isolationEnabled": True,
     }
 
 
@@ -119,6 +129,7 @@ WRITES: list[Write] = [
     Write("impact", _json("POST", impact_path, _impact), refusals=DRAFT_ONLY),
     Write("basic", _json("PUT", basic_info_path, _basic_info), refusals=DRAFT_ONLY),
     Write("label", _json("PUT", label_config_path, _label_config), refusals=DRAFT_ONLY),
+    Write("sampling", _json("PUT", sampling_path, _sampling), refusals=DRAFT_ONLY),
     Write(
         "guideline",
         _guideline,

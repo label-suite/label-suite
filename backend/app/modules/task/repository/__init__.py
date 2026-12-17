@@ -26,6 +26,7 @@ from app.modules.task.repository.rosters import ReviewRosterRepository, RosterCo
 from app.modules.task.repository.sections import (
     ISOLATION_CHANGED,
     GuidelineRow,
+    SamplingValues,
     TaskSectionRepository,
     leads_task,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "GuidelineRow",
     "ReviewRosterRepository",
     "RosterCounts",
+    "SamplingValues",
     "TaskSectionRepository",
     "ArchiveTarget",
     "TaskFilters",

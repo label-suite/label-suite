@@ -22,6 +22,11 @@ from app.modules.task.service.guideline_update import (
 from app.modules.task.service.listing import TaskListService, get_task_list_service
 from app.modules.task.service.memberships import MAX_TASK_IDS, TaskRoleReader
 from app.modules.task.service.search import KeywordMatch, build_keyword_match
+from app.modules.task.service.section_update import (
+    TaskSectionUpdateService,
+    build_task_section_update_service,
+    get_task_section_update_service,
+)
 from app.modules.task.service.settings import TaskSettingsService, get_task_settings_service
 from app.modules.task.service.settings_update import (
     TaskSettingsUpdateService,
@@ -48,17 +53,20 @@ __all__ = [
     "TaskGuidelineUpdateService",
     "TaskListService",
     "TaskRoleReader",
+    "TaskSectionUpdateService",
     "TaskSettingsService",
     "TaskSettingsUpdateService",
     "TaskStatusCondition",
     "build_keyword_match",
     "build_task_guideline_update_service",
+    "build_task_section_update_service",
     "build_task_settings_update_service",
     "get_task_archive_service",
     "get_task_create_service",
     "get_task_creation_service",
     "get_task_detail_service",
     "get_task_guideline_update_service",
+    "get_task_section_update_service",
     "get_task_list_service",
     "get_task_settings_service",
     "get_task_settings_update_service",

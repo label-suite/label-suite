@@ -20,6 +20,8 @@ from tests.support.task_settings import (
     guideline_fields,
     guideline_path,
     read_detail,
+    sampling_path,
+    send,
     send_guideline,
 )
 
@@ -73,3 +75,35 @@ async def test_the_guideline_save_never_echoes_a_key_value_part_or_file_name(
     ]
     assert CANARY not in refused_file.text
     assert await read_detail(leader, task_id) == detail
+
+
+async def test_the_sampling_save_never_echoes_a_key_or_value(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    leader, task_id = await create_task(client, account_db)
+    detail = await read_detail(leader, task_id)
+    body = {
+        "revision": detail["revision"],
+        "samplingValue": 12,
+        "minAnnotators": 2,
+        "isolationEnabled": True,
+    }
+
+    extra = await send(leader, "PUT", sampling_path(task_id), {**body, CANARY: 1})
+    typed = await send(leader, "PUT", sampling_path(task_id), {**body, "samplingValue": CANARY})
+    ranged = await send(
+        leader, "PUT", sampling_path(task_id), {**body, "samplingValue": 987654, "minAnnotators": 1}
+    )
+
+    assert [
+        (e["field"], e["code"]) for e in assert_status(extra, 422, "VALIDATION_FAILED")["errors"]
+    ] == [("", "extra_forbidden")]
+    assert_status(typed, 422, "VALIDATION_FAILED")
+    ranged_body = assert_status(ranged, 400, "TASK_SETTINGS_INVALID")
+    assert [(e["field"], e["code"]) for e in ranged_body["errors"]] == [
+        ("samplingValue", "out_of_range"),
+        ("minAnnotators", "below_minimum"),
+    ]
+    for response in (extra, typed, ranged):
+        assert CANARY not in response.text
+    assert "987654" not in ranged.text

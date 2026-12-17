@@ -30,6 +30,7 @@ from tests.support.task_settings import (
     label_config_path,
     options_path,
     read_detail,
+    sampling_path,
     send,
     send_guideline,
     version_count,
@@ -144,7 +145,15 @@ async def test_an_annotator_alone_is_refused_by_the_writes_without_any_content(
         "config": before["config"],
         "configFileName": None,
     }
+    sampling = {
+        "revision": before["revision"],
+        "samplingValue": 20,
+        "minAnnotators": 3,
+        "isolationEnabled": False,
+        "confirmIsolationOff": True,
+    }
     writes = [
+        ("PUT", sampling_path(task_id), sampling),
         ("POST", impact_path(task_id), draft),
         ("PUT", basic_info_path(task_id), {**draft, "acknowledgeResets": True}),
         ("PUT", label_config_path(task_id), label_config),

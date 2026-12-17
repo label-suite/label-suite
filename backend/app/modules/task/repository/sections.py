@@ -23,7 +23,13 @@ from app.core.audit import AuditEvent
 from app.modules.task.models import Task, TaskGuidelineVersion, TaskMembership
 from app.modules.task.repository.memberships import active_membership
 
-__all__ = ["ISOLATION_CHANGED", "GuidelineRow", "TaskSectionRepository", "leads_task"]
+__all__ = [
+    "ISOLATION_CHANGED",
+    "GuidelineRow",
+    "SamplingValues",
+    "TaskSectionRepository",
+    "leads_task",
+]
 
 ISOLATION_CHANGED = "task.isolation_changed"
 """The audit action of a change of a task's data isolation."""
@@ -73,6 +79,23 @@ def leads_task(user_id: uuid.UUID) -> ColumnElement[bool]:
         TaskMembership.task_role == "project_leader",
         active_membership(user_id),
     )
+
+
+@dataclass(frozen=True)
+class SamplingValues:
+    """What a sampling save writes on the task row.
+
+    Attributes:
+        sampling_value: Records sampled per round.
+        min_annotators: The fewest annotators per record.
+        isolation_enabled: Whether data isolation is on.
+        reset_setting_keys: The reset marks left after the save.
+    """
+
+    sampling_value: int
+    min_annotators: int
+    isolation_enabled: bool
+    reset_setting_keys: tuple[str, ...]
 
 
 class TaskSectionRepository:
@@ -190,6 +213,47 @@ class TaskSectionRepository:
         )
         await self._session.flush()
         return number
+
+    async def update_sampling(
+        self,
+        task_id: uuid.UUID,
+        *,
+        expected_updated_at: datetime,
+        leader_user_id: uuid.UUID,
+        values: SamplingValues,
+        now: datetime,
+    ) -> bool:
+        """Write the sampling section in one conditional ``UPDATE``.
+
+        The row changes only while the task is an open draft whose ``updated_at`` is still
+        ``expected_updated_at`` and ``leader_user_id`` is one of its effective project
+        leaders.
+
+        Returns:
+            Whether one row was written.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        result = await self._session.execute(
+            update(Task)
+            .where(
+                Task.id == task_id,
+                Task.status == "draft",
+                Task.archived_at.is_(None),
+                Task.updated_at == expected_updated_at,
+                leads_task(leader_user_id),
+            )
+            .values(
+                sampling_value=values.sampling_value,
+                min_annotators=values.min_annotators,
+                isolation_enabled=values.isolation_enabled,
+                reset_setting_keys=list(values.reset_setting_keys),
+                updated_at=now,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return int(typing.cast("CursorResult[Any]", result).rowcount) == 1
 
     async def last_isolation_change(self, task_id: uuid.UUID) -> AuditEvent | None:
         """Return the task's latest ``task.isolation_changed`` record, or ``None``.

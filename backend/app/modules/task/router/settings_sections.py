@@ -3,7 +3,8 @@
 Spec 03-03 §標記說明, §抽樣設定, §審核設定; api-contract.md.
 
 The guideline save uses ``task.detail.edit`` with the step-4 condition
-``TASK_GUIDELINE_WRITABLE``; the attachment download uses ``task.detail.view``. A path that
+``TASK_GUIDELINE_WRITABLE``; the sampling save uses ``task.detail.edit`` with
+``TASK_DRAFT_ONLY``; the attachment download uses ``task.detail.view``. A path that
 is not a UUID, a task that does not exist or is archived, and a caller without an effective
 role all get the same ``404``; so does a version, group or index that is malformed or
 does not exist, after authorization.
@@ -42,18 +43,24 @@ from app.modules.task.router.common import (
     DetailGrant,
     TaskId,
     headers,
+    json_body_schema,
     no_store,
+    read_json_body,
 )
 from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
     GuidelineGroup,
     TaskGuidelineFields,
+    TaskSamplingUpdate,
     TaskSettingsDetailData,
 )
 from app.modules.task.service import (
+    TASK_DRAFT_ONLY,
     TASK_GUIDELINE_WRITABLE,
     TaskGuidelineUpdateService,
+    TaskSectionUpdateService,
     get_task_guideline_update_service,
+    get_task_section_update_service,
 )
 
 __all__ = ["REQUEST_MODELS", "router"]
@@ -64,10 +71,15 @@ REQUIRE_GUIDELINE = require_permission(
     PermissionKey.TASK_DETAIL_EDIT, task_id_param="taskId", conditions=(TASK_GUIDELINE_WRITABLE,)
 )
 GuidelineGrant = Annotated[AccessGrant, Depends(REQUIRE_GUIDELINE)]
+REQUIRE_EDIT = require_permission(
+    PermissionKey.TASK_DETAIL_EDIT, task_id_param="taskId", conditions=(TASK_DRAFT_ONLY,)
+)
+EditGrant = Annotated[AccessGrant, Depends(REQUIRE_EDIT)]
+Sections = Annotated[TaskSectionUpdateService, Depends(get_task_section_update_service)]
 Guidelines = Annotated[TaskGuidelineUpdateService, Depends(get_task_guideline_update_service)]
 RequestLimits = Annotated[TaskCreateRequestLimits, Depends(get_task_create_request_limits)]
 
-REQUEST_MODELS: tuple[type[RequestModel], ...] = (TaskGuidelineFields,)
+REQUEST_MODELS: tuple[type[RequestModel], ...] = (TaskGuidelineFields, TaskSamplingUpdate)
 """The request models the section writes read themselves; registered as OpenAPI components."""
 
 _WRITE_RESPONSES: dict[int | str, dict[str, Any]] = {
@@ -139,6 +151,28 @@ async def update_task_guideline(
         request, TaskGuidelineFields, limits=limits, too_large=TaskSettingsRequestTooLargeError
     ) as form:
         data = await service.update(grant, form.fields, form.attachments)
+    no_store(response, by_language=False)
+    return ok(data, request)
+
+
+@router.put(
+    "/tasks/{taskId}/task-sampling",
+    openapi_extra=json_body_schema(TaskSamplingUpdate),
+    responses=_WRITE_RESPONSES,
+)
+async def update_task_sampling(
+    request: Request, response: Response, _task_id: TaskId, grant: EditGrant, service: Sections
+) -> ApiResponse[TaskSettingsDetailData]:
+    """Save a draft task's sampling: the sample per round, the fewest annotators, isolation.
+
+    Only callers who may edit the task's settings may save, and only while the task is a
+    draft. The whole section is saved at once and nothing is saved when any value fails
+    its check. Turning data isolation off needs the caller's confirmation in the request;
+    each real change of isolation is recorded and shown as the last change. The revision
+    last read must be sent back.
+    """
+    update = await read_json_body(request, TaskSamplingUpdate)
+    data = await service.update_sampling(grant, update)
     no_store(response, by_language=False)
     return ok(data, request)
 

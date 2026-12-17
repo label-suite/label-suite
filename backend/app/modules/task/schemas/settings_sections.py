@@ -6,12 +6,17 @@ a sample beyond the dataset, a reviewer who is not an active reviewer of the tas
 rules, not schema, so they answer ``400`` with paths and codes only.
 """
 
-from pydantic import StrictBool, StrictInt, StrictStr
+from typing import Annotated
+
+from pydantic import Field, StrictBool, StrictInt, StrictStr
 
 from app.core.schemas import RequestModel
 from app.modules.task.schemas.settings import Revision
 
-__all__ = ["TaskGuidelineFields"]
+__all__ = ["Int32", "TaskGuidelineFields", "TaskSamplingUpdate"]
+
+Int32 = Annotated[StrictInt, Field(ge=-(2**31), le=2**31 - 1)]
+"""A strict integer within 32 bits; the range a rule accepts is checked as a rule."""
 
 
 class TaskGuidelineFields(RequestModel):
@@ -33,3 +38,23 @@ class TaskGuidelineFields(RequestModel):
     kept_annotator_attachments: list[StrictInt]
     kept_reviewer_attachments: list[StrictInt]
     force_guideline: StrictBool
+
+
+class TaskSamplingUpdate(RequestModel):
+    """The sampling section as one save.
+
+    Attributes:
+        revision: The ``revision`` last read.
+        sampling_value: Records sampled per round; at least 1 and below the dataset's
+            record count (a rule).
+        min_annotators: The fewest annotators per record; at least 2 (a rule).
+        isolation_enabled: Whether data isolation is on.
+        confirm_isolation_off: Whether the caller confirmed turning isolation off; needed
+            only for that change.
+    """
+
+    revision: Revision
+    sampling_value: Int32
+    min_annotators: Int32
+    isolation_enabled: StrictBool
+    confirm_isolation_off: StrictBool = False

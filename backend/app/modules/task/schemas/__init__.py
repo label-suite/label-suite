@@ -67,7 +67,7 @@ from app.modules.task.schemas.settings import (
     TaskSettingResetData,
     TaskSettingsDetailData,
 )
-from app.modules.task.schemas.settings_sections import TaskGuidelineFields
+from app.modules.task.schemas.settings_sections import TaskGuidelineFields, TaskSamplingUpdate
 from app.modules.task.schemas.task_create import (
     ATTACHMENT_GROUPS,
     FIELD_ROLES_MAX_KEYS,
@@ -92,6 +92,7 @@ __all__ = [
     "TaskIsolationChangeData",
     "TaskReviewSummaryData",
     "TaskSamplingData",
+    "TaskSamplingUpdate",
     "StoredFieldRole",
     "TaskBasicInfoDraft",
     "TaskBasicInfoImpactData",
