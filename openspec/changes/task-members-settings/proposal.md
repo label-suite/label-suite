@@ -11,7 +11,7 @@
 - **設定分頁三個區塊的檢視與編輯**（沿用 #764 的外框與寫入骨架：一次只編一個區塊、未儲存保護、`revision` 前置條件、全有或全無）：
   - **標記說明**：標記員、審核員兩組說明文字與附件各自編輯，附件可下載；指引內容真的改過才新增一個指引版本，只改「開始標記前強制顯示」不跳版本；草稿與「等待 IAA 確認」時可編四個內容欄位，強制顯示只限草稿（新條件 `TASK_GUIDELINE_WRITABLE`，回 `409 TASK_GUIDELINE_LOCKED`／`TASK_NOT_DRAFT`）。新端點 `updateTaskGuideline`（multipart）、`getTaskGuidelineAttachment`（檔案串流，明文例外）。
   - **抽樣設定**：抽樣筆數、最少標記者數、資料隔離；小樣本忠告；關掉資料隔離要當下確認（前端確認視窗＋請求帶 `confirmIsolationOff`，否則 `409 TASK_ISOLATION_OFF_UNCONFIRMED`），隔離真的變動時在同一交易寫一筆稽核 `task.isolation_changed`；基本資料改類型重設抽樣筆數後，抽樣筆數旁標「已重設為預設值」直到下一次儲存抽樣設定（核准畫面 5）。**不含指標清單與目標門檻**（維護者 2026-12-17 裁定，移交 #1115）。新端點 `updateTaskSampling`。
-  - **審核設定**：審核員名冊與仲裁者名冊兩份勾選清單，仲裁者是審核員的子集合、至少一位非仲裁者審核員；名冊人選只來自啟用中的審核員；名冊的寫入看 `task.members.manage`，「編輯」依 `viewer.canManageMembers` 顯示（clarification Q3）。新端點 `getTaskReviewRoster`、`updateTaskReviewRoster`。
+  - **審核設定**：審核員名冊與仲裁者名冊兩份勾選清單，仲裁者是審核員的子集合、至少一位非仲裁者審核員；名冊人選只來自啟用中的審核員；名冊的讀取與寫入都看 `task.members.manage`，「編輯」依 `viewer.canManageMembers` 顯示（clarification Q3）。新端點 `getTaskReviewRoster`、`updateTaskReviewRoster`。
   - `getTaskSettingsDetail` 加 `guideline`、`sampling`、`review`、`resetSettings` 四組欄位（只加欄位）；審核員讀得到三個區塊的內容但沒有「編輯」。
 - **成員管理分頁**（八個任務範圍端點，掛 `task.members.manage`，審核員一律 `403`）：搜尋平台成員（關鍵字至少 2 個字、筆數上限、排除已持有該角色者）並加入為審核員或標記員；電子郵件邀請（部署有寄信服務時，當場寄、寄出才記下，失敗 `503` 且不寫）；成員清單（含「邀請中」列、分頁 `mm_page`／`mm_limit`）；停用、啟用、移除與確認視窗（人數不足警告、最後一位啟用中的專案負責人不能停用或移除，`409 TASK_LAST_LEADER`）；停用或移除審核員自動移出名冊、重新啟用恢復；審核指派區塊唯讀。新端點 `getTaskMemberOverview`、`getTaskMemberSearch`、`createTaskMembership`、`updateTaskMembershipStatus`、`deleteTaskMembership`（`204`）、`getTaskMembershipImpact`、`createTaskMemberInvitation`、`deleteTaskMemberInvitation`（`204`）。
 - **成員失效時的交接點**（維護者 2026-12-17 裁定）：停用、移除在同一交易呼叫登錄的處理器（目前為空），作業與審核的數字由一個目前一律回 0 的讀取來源提供；作業退回、草稿作廢、審核負荷與爭議池、例外池的真實數字交給 #772、#780、#781 以登錄處理器與替換讀取來源接上，不改成員管理本身。
@@ -35,7 +35,7 @@
 - `task-settings`：加上標記說明、抽樣設定、審核設定三個區塊的檢視、編輯、檢查與儲存（含指引版本、附件下載、強制顯示只限草稿、關掉隔離的確認與異動紀錄、名冊規則）；「讀取任務設定只回存著的設定值與版本」加四組欄位；「設定端點依授權四段擋下」與「標記員從設定端點取不到任何設定或答案」擴及五個新端點；「每個區塊的編輯入口依角色與任務狀態呈現」改成五個區塊都開放、標記說明在等待 IAA 確認時可用；「儲存基本資料……」加上重設抽樣筆數的標記。
 - `task-detail`：「尚未開放的分頁只顯示一句暫時說明」拿掉成員管理（剩標記進度、標記結果、工時紀錄）；「網址只記檢視座標且無效值安靜退回」由成員管理認領 `mm_page`、`mm_limit`，超出總頁數時以取代的方式退回第一頁（S71）。
 - `page-url-params`：「頁碼式表格的頁次與每頁筆數以 page 與 limit 記在網址」與「寫網址時保留不認識的參數」加上帶字首的參數（成員管理的 `mm_page`、`mm_limit`），預設行為不變（ui-design §共用層的異動）。
-- `app-shell-sidebar`：「角色標示與第三個導覽項依任務角色來源」從「本次對每個人都回答沒有任務角色」改成依真實讀取，沒有目前任務時角色標示讀作「一般使用者」；07-01 的七條移交 Scenario 的歸屬依 clarification Q10（S03、S04、S16、S18 本 change 完整驗收，S05、S06、S14 partial 交 #1028）。
+- `app-shell-sidebar`：「角色標示與第三個導覽項依任務角色來源」從「本次對每個人都回答沒有任務角色」改成依真實讀取，沒有目前任務時角色標示讀作「一般使用者」；07-01 的七條移交 Scenario 的歸屬依 clarification Q10（S04、S16、S18 本 change 完整驗收；S03 partial，本 change 驗讀作「審核作業」，與標記工作區入口麵包屑一致那一半交 #777；S05、S06、S14 partial 交 #1028）。
 - `dashboard`：任務角色來源接上真實讀取後的讀取中、失敗、重試（錯誤畫面依 `error-trace-display` 帶追蹤碼、重試焦點）與「讀取失敗不清掉登入狀態」的重新整理那一段（#722 移交的三項）。
 - `account-login`：登入頁讀 `taskInvitation` 參數，登入成功（含 Google 登入）後先送接受邀請，再照原落點；登入頁不顯示任何邀請說明。
 - `auth-guard`：「已登入的人不會看到只給未登入的人的頁面」加上：已登入的人打開帶 `taskInvitation` 的登入頁時，導向落點前先送接受邀請。
@@ -50,16 +50,17 @@
 - **後端共用層**：只改 `app/core/audit_registry.py` 的 `AUDIT_ACTIONS` 加一筆 `task.isolation_changed`；`audit.py`、`authz.py` 與其他 `core` 介面不變（system-design §給使用者的介面說明）。
 - **資料庫**：一個 Alembic revision（接在 `be8c6af4c475` 之後，`dba`）；SQLite 與 PostgreSQL 都不重建既有表；字典 `data-table-dictionary.mdx` 與 `database-schema.er.json` 已在規劃時改寫，實作後由 `dba` 依 migration 校正。
 - **前端**（ui-design §元件樹）：新目錄 `frontend/src/features/task-management/task-detail/members/`、`settings/guideline/`、`settings/sampling/`、`settings/review/`；修改 `task-detail-view.tsx`、`settings/settings-tab.tsx`、`settings/edit-access.ts`、`features/auth/login/`；`task-new/guidelines/` 的元件擴充「已存的附件」列；Orval 產物；`taskDetail` 語言檔。
-- **前端共用層**（ui-design §共用層的異動）：`frontend/src/features/app-shell/task-role-source.ts`（換成真實讀取）、`frontend/src/lib/use-page-params.ts`（字首選項）、`frontend/src/lib/task-roles.ts`（前端任務角色列舉以它為準並有型別測試，SD-11）；`frontend/src/components/ui/button.tsx` 的 `warning-soft` 變體（W4，Q11）。已登入者帶邀請參數時導向前先接受邀請的 `PublicOnlyRoute` 在 `frontend/src/features/auth/route-guards.tsx`，不在 `frontend/src/app/`（clarification P5）。依 `AGENTS.md` Dispatch，本 change 動到 `backend/app/core/audit_registry.py`、`frontend/src/features/app-shell/`、`frontend/src/lib/` 與 `frontend/src/components/ui/button.tsx`，**實作期間單獨一波，不能與其他產品程式單平行**（system-design SD-13）。
-- **E2E**：`e2e/task-management/` 加成員管理、三個區塊與接受邀請的旅程；非草稿任務以測試資料產生；寄信用既有的非正式層替身。
+- **前端共用層**（ui-design §共用層的異動）：`frontend/src/features/app-shell/task-role-source.ts`（換成真實讀取）、`frontend/src/lib/use-page-params.ts`（字首選項）；`frontend/src/lib/task-roles.ts` 是前端任務角色列舉的依據，**不修改**，由新的型別測試 `features/app-shell/task-role-source.types.test.ts` 確認它與生成型別一致（SD-11、design D11、D17）；`frontend/src/components/ui/button.tsx` 的 `warning-soft` 變體（W4，Q11）。已登入者帶邀請參數時導向前先接受邀請的 `PublicOnlyRoute` 在 `frontend/src/features/auth/route-guards.tsx`，不在 `frontend/src/app/`（clarification P5）。依 `AGENTS.md` Dispatch，本 change 動到 `backend/app/core/audit_registry.py`、`frontend/src/features/app-shell/`、`frontend/src/lib/` 與 `frontend/src/components/ui/button.tsx`，**實作期間單獨一波，不能與其他產品程式單平行**（system-design SD-13）。
+- **公開入口**：`frontend/nginx.conf` 為 `task-guideline` 加 multipart 的上傳上限（照建立任務），並把新的 JSON 寫入（`task-sampling`、`task-review-roster`、`task-memberships`、`task-membership-statuses`、`task-member-invitations`、`task-invitation-acceptances`）放寬到 3m，讓後端回 JSON `413`（design D16，比照 #764）。
+- **E2E**：`e2e/task-management/` 加成員管理、三個區塊與接受邀請的旅程；`e2e/public-entry/` 加經 Nginx 的上傳與 body 上限旅程；非草稿任務以測試資料產生；寄信用既有的非正式層替身。
 - **常駐文件**：`backend-modules.mdx`（system-design §常駐文件異動）、`error-codes.mdx`、`endpoint-authorization.mdx`（api-contract §常駐文件異動，端點 51 → 66）、`frontend-routes.mdx`（ui-design §常駐文件異動，已在規劃時寫入）由寫那段程式的實作角色依程式校正；字典與 ER 由 `dba` 校正。`docs/specs/03-task-management/index.mdx`、`02-dashboard/index.mdx`、`06-admin/index.mdx`、`07-shared/index.mdx` 的實作進度欄由 `ops` 於歸檔時更新；`scenario-ledger.json` 依下方帳登記。
-- **權限與答案隔離**：不超出 PRD §權限矩陣「03 任務詳情」（專案負責人 `R/E`、審核員 `R`、標記員 `—`）；設定讀取看 `task.detail.view`，設定寫入（含關掉資料隔離，Q4）看 `task.detail.edit`，審核名冊的寫入與成員管理看 `task.members.manage`（Q3），三個鍵都已啟用。審核員那一組說明只給讀得到任務詳情的專案負責人與審核員，標記員在第 3 步被擋；電子郵件、帳號識別碼與目前已在任務數量只給專案負責人；邀請信與寄信紀錄、稽核摘要、錯誤回應都不帶答案、檔名或使用者送來的值；網址不放姓名、電子郵件或搜尋關鍵字（Hard Rule 6）。沒有依輸出類型、大分類或任務類型分支的程式，可指派角色與狀態值由既有常數推出，交接處理器與數字來源以登錄與介面替換（Hard Rule 5）。
+- **權限與答案隔離**：不超出 PRD §權限矩陣「03 任務詳情」（專案負責人 `R/E`、審核員 `R`、標記員 `—`）；設定讀取看 `task.detail.view`，設定寫入（含關掉資料隔離，Q4）看 `task.detail.edit`，審核名冊的讀取（`getTaskReviewRoster`）與寫入（`updateTaskReviewRoster`）以及成員管理看 `task.members.manage`（Q3），三個鍵都已啟用。審核員那一組說明只給讀得到任務詳情的專案負責人與審核員，標記員在第 3 步被擋；電子郵件、帳號識別碼與目前已在任務數量只給專案負責人；邀請信與寄信紀錄、稽核摘要、錯誤回應都不帶答案、檔名或使用者送來的值；網址不放姓名、電子郵件或搜尋關鍵字（Hard Rule 6）。沒有依輸出類型、大分類或任務類型分支的程式，可指派角色與狀態值由既有常數推出，交接處理器與數字來源以登錄與介面替換（Hard Rule 5）。
 - **相依**：沿用 #763（`task-detail`、`task-overview`）、#764（`task-settings`）、#1019（`permission-authorization`）、#762（`task-creation`）、#756（`mail-delivery`）、#757（`audit-log`）、`upload-storage`、`page-url-params`；被 #768、#770、#772、#780、#781、#767、#1115、#1028、#733／#736／#741 依賴。
 
 ### 驗收範圍
 
 - 規格 03-03 §驗收標準 S77、S116–S145、S148、S150、S151、S158–S188、S242、S324–S326、S343–S348，共 75 列（issue #766，2026-12-17 重數）。
-- 移交進來（歸屬依 clarification Q10）：#763 的 S55、S71（partial，本 change 驗成員內容與退回第一頁）；#764 的 S157（moved）與 S85、S91、S156（partial，本 change 驗三個區塊那一半）；#762 的 03-02-S188、S199、S200（partial，本 change 驗任務詳情那一半）；#729 的 06-02-S43（moved）；#720 的 07-01 七條、#722 的 02-01 三項。
+- 移交進來（歸屬依 clarification Q10）：#763 的 S55、S71（partial，本 change 驗成員內容與退回第一頁）；#764 的 S157（moved）與 S85、S156（partial，本 change 驗三個區塊那一半）、S91（partial，本 change 以最少標記者數不合法驗全有或全無，以門檻當例子的那一半改交 #1115）；#762 的 03-02-S188、S199、S200（partial，本 change 驗任務詳情那一半）；#729 的 06-02-S43（moved）；#720 的 07-01 七條、#722 的 02-01 三項。
 
 ### 部分驗收與移交
 
@@ -81,24 +82,26 @@
 
 部分驗收（partial，本 change 驗前一半，後一半交接手）：
 
-| 規格頁 | Scenario                              | 本 change 驗                 | 接手  |
-| :----- | :------------------------------------ | :--------------------------- | :---- |
-| 03-03  | S121 抽樣設定的檢視欄位               | 門檻以外的欄位               | #1115 |
-| 03-03  | S174 審核負荷的已指派是推導值         | 欄位與形狀（數字 0）         | #780  |
-| 03-03  | S179 停用標記員保留已提交、退回未提交 | 停用與呼叫交接點             | #772  |
-| 03-03  | S181 重新啟用不會自動取回作業         | 啟用且不取回                 | #772  |
-| 03-03  | S184 審核指派區塊恆為唯讀             | 唯讀與位置（數字 0）         | #780  |
-| 03-03  | S186 審核指派與成員清單一致           | 名單一致（數字 0）           | #780  |
-| 03-03  | S187 改了審核員名冊負荷即時反映       | 名冊改動即時反映（數字 0）   | #780  |
-| 03-03  | S188 爭議池與例外池兩列唯讀           | 兩列位置與字面（數字 0）     | #781  |
-| 03-03  | S326 移除有待審的審核員               | 移出名冊                     | #780  |
-| 03-03  | S344 停用審核員會移出名冊             | 移出名冊與警告               | #780  |
-| 03-03  | S345 重新啟用審核員會恢復勾選         | 恢復勾選                     | #780  |
-| 07-01  | S05 標記員看到標記作業                | 角色來源與任務詳情頁上的呈現 | #1028 |
-| 07-01  | S06 標記員的角色標示讀作標記員        | 同上                         | #1028 |
-| 07-01  | S14 在別的任務有角色時點擊標記作業    | 角色來源非空                 | #1028 |
+| 規格頁 | Scenario                              | 本 change 驗                     | 接手  |
+| :----- | :------------------------------------ | :------------------------------- | :---- |
+| 03-03  | S121 抽樣設定的檢視欄位               | 門檻以外的欄位                   | #1115 |
+| 03-03  | S174 審核負荷的已指派是推導值         | 欄位與形狀（數字 0）             | #780  |
+| 03-03  | S179 停用標記員保留已提交、退回未提交 | 停用與呼叫交接點                 | #772  |
+| 03-03  | S181 重新啟用不會自動取回作業         | 啟用且不取回                     | #772  |
+| 03-03  | S184 審核指派區塊恆為唯讀             | 唯讀與位置（數字 0）             | #780  |
+| 03-03  | S186 審核指派與成員清單一致           | 名單一致（數字 0）               | #780  |
+| 03-03  | S187 改了審核員名冊負荷即時反映       | 名冊改動即時反映（數字 0）       | #780  |
+| 03-03  | S188 爭議池與例外池兩列唯讀           | 兩列位置與字面（數字 0）         | #781  |
+| 03-03  | S326 移除有待審的審核員               | 移出名冊                         | #780  |
+| 03-03  | S344 停用審核員會移出名冊             | 移出名冊與警告                   | #780  |
+| 03-03  | S345 重新啟用審核員會恢復勾選         | 恢復勾選                         | #780  |
+| 03-03  | S91 一次儲存是全有或全無              | 以最少標記者數不合法驗全有或全無 | #1115 |
+| 07-01  | S03 審核員看到審核作業                | 讀作「審核作業」                 | #777  |
+| 07-01  | S05 標記員看到標記作業                | 角色來源與任務詳情頁上的呈現     | #1028 |
+| 07-01  | S06 標記員的角色標示讀作標記員        | 同上                             | #1028 |
+| 07-01  | S14 在別的任務有角色時點擊標記作業    | 角色來源非空                     | #1028 |
 
-07-01 的 S03、S04、S16、S18 在本 change 完整驗收；02-01 的三項、03-02-S188／S199／S200 的任務詳情那一半、06-02-S43 在本 change 驗（Q10）。
+07-01 的 S04、S16、S18 在本 change 完整驗收；02-01 的三項、03-02-S188／S199／S200 的任務詳情那一半、06-02-S43 在本 change 驗（Q10）。
 
 另交接的實作事項（不是驗收列）：#762 移交的「標記員只讀標記員那一組說明」整條交 #777（Q9）；`plan_resets` 加門檻鍵隨 #1115。ops 歸檔時在 #1115、#772、#780、#781、#768、#777、#1028 的本文寫「從 #766 移交的驗收」。
 
@@ -128,10 +131,10 @@
 
 `clarification.md`（2026-12-17）已逐題裁定，本 proposal 的 Capabilities 與 Impact 依裁定寫成；沒有待決項目。
 
-- **system-analysis 待決 1–23**：1 → Q1（作業資料交接點）；2、4–6 → Q2（門檻登錄另開 #1115）；3、9–13、15 → Q6（最少標記者數初值 2、未封存任務任何狀態可異動成員、接受邀請看登入者目前的 Email、重複判斷、邀請不過期、當場寄、重新啟用一律恢復勾選）；7 → Q3（審核名冊寫入看 `task.members.manage`）；8 → Q4（關隔離看 `task.detail.edit`）；14 → Q7（搜尋只找啟用中帳號、上限 20 筆、不提示）；16 → Q10；17–19 → Q9；20 → Q8；21、22 → Q11；23 → Q12。
+- **system-analysis 待決 1–23**：1 → Q1（作業資料交接點）；2、4–6 → Q2（門檻登錄另開 #1115）；3、9–13、15 → Q6（最少標記者數初值 2、未封存任務任何狀態可異動成員、接受邀請看登入者目前的 Email、重複判斷、邀請不過期、當場寄、重新啟用一律恢復勾選）；7 → Q3（審核名冊的讀取 `getTaskReviewRoster` 與寫入都看 `task.members.manage`）；8 → Q4（關隔離看 `task.detail.edit`）；14 → Q7（搜尋只找啟用中帳號、上限 20 筆、不提示）；16 → Q10；17–19 → Q9；20 → Q8；21、22 → Q11；23 → Q12。
 - **system-analysis 需求矛盾 M7**：依 Q9，`data-field-inventory.mdx` 是凍結快照，#1019 移交的更新項目不做；#766 本文那一項在合併前註明理由。
 - **system-design SD-1–SD-12**：SD-1、SD-2 → Q8；SD-3、SD-4、SD-5、SD-12 → Q6；SD-7、SD-9 → Q9；SD-8 → Q12；SD-10 → Q7；SD-11 → design 寫明（`lib/task-roles.ts` 為準並有型別測試）；SD-6 隨 Q10 的 `getTaskRoleSummary` 設計。
 - **ui-design W1–W11、U1–U13**：W1–W11 → Q11（W7 另依 Q5）；U1–U3、U9 已由 api-contract 定案（P2）；U4 → Q7；U5 → Q10；U7 → Q3、Q4；U12、U13 → Q8、Q11。
 - **api-contract AC-1–AC-4**：AC-3、AC-4 → Q11；AC-1、AC-2 照 Q1、Q2 設計。
 
-**PR 的「待維護者確認」**（不在本次改，列進 PR 本文）：Q9 的儀表板版面換成專案負責人版、03-02 建立時就關閉隔離沒有確認、`audit_events.task_id` 沒有 FK（殘留風險）；Q12 規格 03-03 缺成員管理與三區塊編輯的流程圖、§資料規劃入口少列 `task_member_invitation`；ui-design 標「新擬・待確認」的文案與 W1–W11。術語表 `term.perm-task-lifecycle-manage` 的修訂（Q4）另開 [Docs] 單。
+**PR 的「待維護者確認」**（不在本次改，列進 PR 本文）：Q9 的儀表板版面換成專案負責人版、03-02 建立時就關閉隔離沒有確認、`audit_events.task_id` 沒有 FK（殘留風險）；Q12 規格 03-03 缺成員管理與三區塊編輯的流程圖、§資料規劃入口少列 `task_member_invitation`；ui-design 標「新擬・待確認」「原型・待確認」的字面與 W1–W11；邀請信的中英文案；任務詳情頁同時持有多個角色時側欄依專案負責人、審核員、標記員的順序取第一個（design D11）。術語表 `term.perm-task-lifecycle-manage` 的修訂（Q4）另開 [Docs] 單。

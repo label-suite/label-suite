@@ -194,7 +194,7 @@
 
 ## 交給後續產出
 
-- **ledger**：比照 #764 D17，在 design 列出 `scenario-ledger.json` 的異動表，由 tasks 在 e2e 組完成：上面 moved 9 筆、partial 16 筆各寫一筆（英文 note）；從 #763、#764、#762、#729 移交進來、本單完整驗收的列（03-03-S55、S71、S157、S85、S91、S156；03-02-S188、S199、S200；06-02-S43），驗完後刪除或結清它們在 ledger 的項目。moved 的 ID 不得出現在任何測試標籤裡。
+- **ledger**：比照 #764 D17，在 design 列出 `scenario-ledger.json` 的異動表，由 tasks 在 e2e 組完成：上面 moved 9 筆、partial 16 筆各寫一筆（英文 note）；從 #763、#764、#762、#729 移交進來、本單完整驗收的列（03-03-S55、S71、S157、S85、S156；03-02-S188、S199、S200；06-02-S43），驗完後刪除或結清它們在 ledger 的項目；03-03-S91 不結清，改指 #1115（partial）。moved 的 ID 不得出現在任何測試標籤裡。
 - **Scenario 名稱**沿用規格驗收標準的名稱；delta 的 requirement 註明來源規格頁與 Scenario 名稱。
 - **權限**：審核名冊寫入看 `task.members.manage`（Q3）；關隔離看 `task.detail.edit`（Q4）；其餘照 api-contract。
 - **共用層**：本單動到 `backend/app/core/audit_registry.py`、`frontend/src/features/app-shell/`、`frontend/src/lib/`（以及 W4 的 `components/ui/button.tsx`），實作期間單獨一波；`PublicOnlyRoute` 在 `features/auth/`（P5）。
