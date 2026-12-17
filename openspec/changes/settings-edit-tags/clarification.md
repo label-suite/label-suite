@@ -49,6 +49,7 @@
 - **問題**：只補 e2e，還是另加後端整合測試。
 - **決議**：兩層都補。
   - 後端：在 `backend/tests/integration/` 加整合測試，鎖住 `updateTaskLabelConfig` 收到 `configFileName: null` 時保留已存的檔名。
+  - **規劃審閱後修訂（2026-12-18）**：`backend/tests/integration/task/test_task_label_config_update.py` 既有的 `test_the_file_name_keeps_its_last_segment_and_null_keeps_it` 已鎖住這點，包含儲存後以讀取端點比對。所以後端改成替這條測試貼 `[03-03-S341]` 標籤，不新增重複的測試；本題的意圖（後端要有一道測試鎖住 `null` 保留檔名）不變。
   - e2e：一條完整旅程。先用 `e2e/shared/task-settings.ts` 的 `storeConfigFileName` 存好檔名，在視覺設定手動改一個欄位後儲存，檢視的「設定檔」列仍是原檔名。
   - 兩處都標 `[03-03-S341]`；同一個 ID 出現在兩處，ledger 需以 `owner` 指定 e2e 那一處。
 - **理由**：前端一律送 `null`，保留完全靠後端，所以後端也要有一道測試；但 Then 是畫面上看到的檔名，主要證據放 e2e。
