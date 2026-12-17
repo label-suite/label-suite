@@ -78,8 +78,9 @@ export const COLUMN_ROLES = {
 };
 
 /**
- * absa-va's second record, written for these samples in the snapshot's own shape (a short
- * self-authored YouTube-style thread, like the first). Its answer fields follow the first record's.
+ * absa-va's second record, written for these samples: a short self-authored YouTube-style thread
+ * like the first. It holds only the input fields task creation reads, never an answer field, so
+ * no answer is written into this script (Hard Rule 6).
  */
 const ABSA_SECOND_RECORD = {
   id: "absa-002",
@@ -88,31 +89,6 @@ const ABSA_SECOND_RECORD = {
     { utt_id: 1, speaker: "commenter-b", text: "我家那台也是，晚上用會吵到鄰居" },
   ],
   text: "@commenter-a: 這台吸塵器吸力很強，但是噪音有點大\n@commenter-b: 我家那台也是，晚上用會吵到鄰居",
-  gold_triplets: [
-    {
-      target_utt_id: 0,
-      target_text: "吸塵器",
-      aspect_utt_id: 0,
-      aspect_text: "吸力",
-      opinion_utt_id: 0,
-      opinion_text: "很強",
-      cross_utterance: false,
-      evidence_utt_ids: [0],
-      notes: "",
-    },
-    {
-      target_utt_id: 0,
-      target_text: "吸塵器",
-      aspect_utt_id: 0,
-      aspect_text: "噪音",
-      opinion_utt_id: 1,
-      opinion_text: "會吵到鄰居",
-      cross_utterance: true,
-      evidence_utt_ids: [0, 1],
-      notes: "",
-    },
-  ],
-  incomplete_annotations: [],
 };
 
 /** A deep copy of plain JSON. */

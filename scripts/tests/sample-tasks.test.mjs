@@ -125,6 +125,16 @@ describe("transformRecords", () => {
     }
   });
 
+  test("the record added to absa-va carries only input fields, no answer", () => {
+    const snapshotIds = new Set(read(DATA_DIR, "absa-va").map((record) => record.id));
+    const added = byName["absa-va"].records.filter((record) => !snapshotIds.has(record.id));
+    assert.equal(added.length, 1);
+    assert.deepEqual(Object.keys(added[0]).sort(), ["id", "text", "utterances"]);
+    for (const key of Object.keys(added[0])) {
+      assert.doesNotMatch(key, /gold|answer|label|triplet|annotation|score|span|entit|triple/i);
+    }
+  });
+
   test("an entity's type becomes label and its end becomes exclusive", () => {
     const [first] = byName["entity-recognition"].records[0].gold_entities;
     assert.deepEqual(first, { text: "筆電", label: "target", start: 2, end: 4 });
