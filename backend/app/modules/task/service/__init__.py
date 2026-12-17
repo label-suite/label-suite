@@ -20,6 +20,11 @@ from app.modules.task.service.guideline_update import (
     get_task_guideline_update_service,
 )
 from app.modules.task.service.listing import TaskListService, get_task_list_service
+from app.modules.task.service.member_invitations import (
+    TaskMemberInvitationService,
+    build_task_member_invitation_service,
+    get_task_member_invitation_service,
+)
 from app.modules.task.service.members import (
     TaskMemberService,
     build_task_member_service,
@@ -57,6 +62,7 @@ __all__ = [
     "TaskDetailService",
     "TaskGuidelineUpdateService",
     "TaskListService",
+    "TaskMemberInvitationService",
     "TaskMemberService",
     "TaskRoleReader",
     "TaskSectionUpdateService",
@@ -65,6 +71,7 @@ __all__ = [
     "TaskStatusCondition",
     "build_keyword_match",
     "build_task_guideline_update_service",
+    "build_task_member_invitation_service",
     "build_task_member_service",
     "build_task_section_update_service",
     "build_task_settings_update_service",
@@ -75,6 +82,7 @@ __all__ = [
     "get_task_guideline_update_service",
     "get_task_section_update_service",
     "get_task_list_service",
+    "get_task_member_invitation_service",
     "get_task_member_service",
     "get_task_settings_service",
     "get_task_settings_update_service",

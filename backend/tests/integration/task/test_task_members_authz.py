@@ -21,10 +21,13 @@ from app.modules.task.statuses import TaskStatus
 from tests.factories.tasks import add_task
 from tests.support.browser import Browser
 from tests.support.task_authz import assert_status
-from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
+from tests.support.task_list import Role, add_creator, set_task_cell, sign_in, user_id_of
 from tests.support.task_members import (
+    add_invitation,
     add_member,
     impact_path,
+    invitation_path,
+    invitations_path,
     membership_path,
     memberships_path,
     overview,
@@ -87,6 +90,24 @@ async def _impact(browser: Browser, task_id: Any, target: TaskMembership) -> htt
     return await browser.request("GET", impact_path(task_id, target.id))
 
 
+async def _invite(
+    browser: Browser, task_id: Any, target: TaskMembership, csrf: bool = True
+) -> httpx.Response:
+    body = {"email": "invitee@example.com", "taskRole": "annotator"}
+    return await browser.request("POST", invitations_path(task_id), csrf=csrf, json=body)
+
+
+async def _uninvite(
+    browser: Browser, task_id: Any, target: TaskMembership, csrf: bool = True
+) -> httpx.Response:
+    invitation = INVITATIONS[target.id]
+    return await browser.request("DELETE", invitation_path(task_id, invitation), csrf=csrf)
+
+
+INVITATIONS: dict[uuid.UUID, uuid.UUID] = {}
+"""The pending invitation ``_target`` writes next to each target membership."""
+
+
 ENDPOINTS: list[Endpoint] = [
     Endpoint("overview", _get(overview_path)),
     Endpoint("search", _get(search_path, keyword="ab", taskRole="annotator")),
@@ -94,6 +115,10 @@ ENDPOINTS: list[Endpoint] = [
     Endpoint("status", _disable),
     Endpoint("remove", _remove, ok=204),
     Endpoint("impact", _impact),
+    # No mail service in this app: an authorized invitation gets past the cell and stops
+    # at the deployment check, which only the project leader can reach.
+    Endpoint("invite", _invite, ok=409),
+    Endpoint("uninvite", _uninvite, ok=204),
 ]
 """Every member endpoint, each with a valid call."""
 
@@ -106,8 +131,12 @@ def _comparable(response: httpx.Response) -> dict[str, Any]:
 
 
 async def _target(db: AsyncSession, task_id: uuid.UUID) -> TaskMembership:
-    """Return an annotator membership the calls may act on."""
-    return await add_member(db, task_id, "Target")
+    """Return an annotator membership the calls may act on, with a pending invitation."""
+    target = await add_member(db, task_id, "Target")
+    leader = await user_id_of(db, "leader@example.com")
+    invitation = await add_invitation(db, task_id, "pending@example.com", "reviewer", leader)
+    INVITATIONS[target.id] = invitation.id
+    return target
 
 
 @pytest.mark.parametrize("endpoint", ENDPOINTS, ids=_IDS)
@@ -225,7 +254,11 @@ async def test_a_reviewer_with_a_malformed_membership_id_still_gets_only_a_refus
         _assert_bare_refusal(response)
 
 
-WRITES = [endpoint for endpoint in ENDPOINTS if endpoint.name in {"add", "status", "remove"}]
+WRITES = [
+    endpoint
+    for endpoint in ENDPOINTS
+    if endpoint.name in {"add", "status", "remove", "invite", "uninvite"}
+]
 
 
 @pytest.mark.parametrize("endpoint", WRITES, ids=[endpoint.name for endpoint in WRITES])

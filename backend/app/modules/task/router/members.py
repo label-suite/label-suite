@@ -34,13 +34,19 @@ from app.modules.task.router.common import (
 from app.modules.task.schemas import (
     AssignableRole,
     TaskMemberData,
+    TaskMemberInvitationCreate,
     TaskMemberOverviewData,
     TaskMemberSearchData,
     TaskMembershipCreate,
     TaskMembershipImpactData,
     TaskMembershipStatusUpdate,
 )
-from app.modules.task.service import TaskMemberService, get_task_member_service
+from app.modules.task.service import (
+    TaskMemberInvitationService,
+    TaskMemberService,
+    get_task_member_invitation_service,
+    get_task_member_service,
+)
 
 __all__ = ["REQUEST_MODELS", "router"]
 
@@ -49,10 +55,12 @@ router = APIRouter()
 REQUIRE_MANAGE = require_permission(PermissionKey.TASK_MEMBERS_MANAGE, task_id_param="taskId")
 ManageGrant = Annotated[AccessGrant, Depends(REQUIRE_MANAGE)]
 Members = Annotated[TaskMemberService, Depends(get_task_member_service)]
+Invitations = Annotated[TaskMemberInvitationService, Depends(get_task_member_invitation_service)]
 
 REQUEST_MODELS: tuple[type[RequestModel], ...] = (
     TaskMembershipCreate,
     TaskMembershipStatusUpdate,
+    TaskMemberInvitationCreate,
 )
 """The request models the member writes read themselves; registered as OpenAPI components."""
 
@@ -66,10 +74,11 @@ _DELETED: dict[int | str, dict[str, Any]] = {
     **{code: ERROR for code in (401, 403, 404, 409)},
 }
 MembershipId = Annotated[str, Path(alias="membershipId", description="The membership ID.")]
+InvitationId = Annotated[str, Path(alias="invitationId", description="The invitation ID.")]
 
 
 def membership_of(value: str) -> uuid.UUID:
-    """Return the path's membership ID; one that is not a UUID is not found."""
+    """Return a membership or invitation ID from the path; a non-UUID is not found."""
     try:
         return uuid.UUID(value)
     except ValueError:
@@ -202,3 +211,52 @@ async def get_task_membership_impact(
     data = await service.impact(grant, membership_of(membership_id))
     no_store(response, by_language=False)
     return ok(data, request)
+
+
+@router.post(
+    "/tasks/{taskId}/task-member-invitations",
+    status_code=201,
+    openapi_extra=json_body_schema(TaskMemberInvitationCreate),
+    responses={
+        **_WRITE_RESPONSES,
+        201: _WRITE_RESPONSES[200],
+        400: ERROR,
+        503: ERROR,
+    },
+)
+async def create_task_member_invitation(
+    request: Request,
+    response: Response,
+    _task_id: TaskId,
+    grant: ManageGrant,
+    service: Invitations,
+) -> ApiResponse[TaskMemberData]:
+    """Invite an Email to a task as a reviewer or annotator by mail.
+
+    Only callers who may manage the task's members may invite, and only where the platform
+    can send mail. The mail carries the task's name, the role and a link to sign in; the
+    invitation is recorded only once the mail went out. An Email already invited for that
+    role, or whose account holds it, is refused.
+    """
+    create = await read_json_body(request, TaskMemberInvitationCreate)
+    data = await service.invite(grant, create)
+    no_store(response, by_language=False)
+    return ok(data, request)
+
+
+@router.delete(
+    "/tasks/{taskId}/task-member-invitations/{invitationId}",
+    status_code=204,
+    response_class=Response,
+    responses=_DELETED,
+)
+async def delete_task_member_invitation(
+    _task_id: TaskId, invitation_id: InvitationId, grant: ManageGrant, service: Members
+) -> Response:
+    """Remove a pending invitation of a task; its link stops working.
+
+    Only callers who may manage the task's members may remove it. An invitation already
+    accepted or removed is reported as not found.
+    """
+    await service.remove_invitation(grant, membership_of(invitation_id))
+    return Response(status_code=204, headers={"Cache-Control": NO_STORE})

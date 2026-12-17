@@ -20,6 +20,8 @@ from tests.support.task_list import Role, set_task_cell, sign_in
 from tests.support.task_members import (
     add_member,
     impact_path,
+    invitation_path,
+    invitations_path,
     membership_path,
     memberships_path,
     overview_path,
@@ -94,6 +96,13 @@ async def test_an_annotator_cannot_change_members_even_with_the_cell_stored_on(
         ),
         await annotator.request("DELETE", membership_path(task_id, target.id), csrf=True),
         await annotator.request("GET", impact_path(task_id, target.id)),
+        await annotator.request(
+            "POST",
+            invitations_path(task_id),
+            csrf=True,
+            json={"email": "x@example.com", "taskRole": "reviewer"},
+        ),
+        await annotator.request("DELETE", invitation_path(task_id, uuid.uuid4()), csrf=True),
     ]
 
     for response in responses:

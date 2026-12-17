@@ -16,6 +16,8 @@ from tests.support.task_authz import assert_status
 from tests.support.task_members import (
     add_member,
     impact_path,
+    invitation_path,
+    invitations_path,
     membership_path,
     memberships_path,
     status_path,
@@ -71,3 +73,35 @@ async def test_the_member_writes_never_echo_a_key_value_or_id(
     for response in responses.values():
         assert CANARY not in response.text
         assert str(stranger) not in response.text
+
+
+async def test_the_invitation_never_echoes_the_email_or_a_code(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    leader, task_id = await create_task(client, account_db)
+    email = f"{CANARY}-not-an-email"
+
+    malformed = await leader.request(
+        "POST", invitations_path(task_id), csrf=True, json={"email": email, "taskRole": "reviewer"}
+    )
+    too_long = await leader.request(
+        "POST",
+        invitations_path(task_id),
+        csrf=True,
+        json={"email": f"{CANARY}@" + "x" * 320, "taskRole": "reviewer"},
+    )
+    extra = await leader.request(
+        "POST",
+        invitations_path(task_id),
+        csrf=True,
+        json={"email": "a@example.com", "taskRole": "reviewer", "token": CANARY},
+    )
+    path = await leader.request("DELETE", invitation_path(task_id, CANARY), csrf=True)
+
+    body = assert_status(malformed, 400, "TASK_MEMBER_INVALID")
+    assert [(e["field"], e["code"]) for e in body["errors"]] == [("email", "invalid_email")]
+    assert_status(too_long, 422, "VALIDATION_FAILED")
+    assert_status(extra, 422, "VALIDATION_FAILED")
+    assert_status(path, 404, "NOT_FOUND")
+    for response in (malformed, too_long, extra, path):
+        assert CANARY not in response.text

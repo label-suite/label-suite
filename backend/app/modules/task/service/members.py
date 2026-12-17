@@ -161,6 +161,24 @@ class TaskMemberService(TaskMemberReads):
             await self._db.rollback()
             raise
 
+    async def remove_invitation(self, grant: AccessGrant, invitation_id: uuid.UUID) -> None:
+        """Delete one pending invitation of the task; its link no longer works.
+
+        Raises:
+            NotFoundError: The task or the invitation is gone (accepted or removed) or not
+                the task's, or the caller lost every role.
+            PermissionDeniedError: The caller is no longer the task's project leader.
+            Exception: Whatever the database raises, after a rollback, unchanged.
+        """
+        try:
+            task_id, _ = await self._lock(grant)
+            if not await self._invitations.delete(task_id, invitation_id):
+                raise NotFoundError
+            await self._db.commit()
+        except BaseException:
+            await self._db.rollback()
+            raise
+
     async def _lock(self, grant: AccessGrant) -> tuple[uuid.UUID, datetime]:
         """Lock the granted task for a member change and return it with the change's time."""
         if grant.task_id is None:
