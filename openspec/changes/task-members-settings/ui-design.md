@@ -617,7 +617,7 @@ namespace：本單的字面放 `taskDetail` 的 `members.*` 與 `settings.guidel
 | W2 「編輯」、停用鈕、間距    | `.btn-link`、opacity、28／10px | —                            | 不做         | 前端刻意沿用共用元件與 token；全站裁定另議（同 #764 W8、W16、W18）                              |
 | W3 成員確認鈕紅色            | `.btn-primary`                 | UXC-10                       | 做（核可後） | 原型 `memberActionConfirmBtn` 改 `.btn-danger`                                                  |
 | W4 「停用」鈕                | `.mini-btn-warning`            | —                            | 不做         | 原型已有 warning 樣式，差異在前端缺變體；改的是前端與 `button.md` 對照表                        |
-| W5 點遮罩不關                | 兩個對話框點遮罩會關           | UXC-10                       | 做（核可後） | 拿掉 `riskModal`、`memberActionModal` 的遮罩點擊關閉                                            |
+| W5 點遮罩不關                | 兩個對話框點遮罩會關           | UXC-10                       | 做           | 拿掉 `riskModal`、`memberActionModal` 的遮罩點擊關閉                                            |
 | W6 邀請錯誤放欄下            | error toast                    | UXC-04、規格第 10 條         | 做（核可後） | 改用 `setInviteError`，重複那句換字面                                                           |
 | W7 移除審核員 n＝0           | 那半句一起省略                 | 規格 §審核設定 第 16 條、Q5  | 做（已裁定） | 加一句 n＝0 的字面                                                                              |
 | W8 審核指派空狀態            | 表身空白                       | 規格 §載入中、空的與載入失敗 | 做（核可後） | 加一列說明                                                                                      |
