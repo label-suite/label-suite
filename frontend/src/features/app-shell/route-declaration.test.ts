@@ -47,11 +47,13 @@ describe("the user management page's declaration (user-management D11)", () => {
     const onPage = buildSidebarNav({
       systemRole: "super_admin",
       taskRoles: NO_TASK_ROLE,
+      taskRolesLoading: false,
       route: readRouteDeclaration([undefined, USER_MANAGEMENT_HANDLE]),
     });
     const onDashboard = buildSidebarNav({
       systemRole: "super_admin",
       taskRoles: NO_TASK_ROLE,
+      taskRolesLoading: false,
       route: readRouteDeclaration([{ navKey: "dashboard" }]),
     });
 
@@ -63,6 +65,7 @@ describe("the user management page's declaration (user-management D11)", () => {
     const model = buildSidebarNav({
       systemRole: "super_admin",
       taskRoles: NO_TASK_ROLE,
+      taskRolesLoading: false,
       route: readRouteDeclaration([USER_MANAGEMENT_HANDLE]),
     });
 
@@ -85,6 +88,7 @@ describe("the role settings page's declaration (role-settings ui-design §頁面
     const model = buildSidebarNav({
       systemRole: "super_admin",
       taskRoles: NO_TASK_ROLE,
+      taskRolesLoading: false,
       route: readRouteDeclaration([undefined, ROLE_SETTINGS_HANDLE]),
     });
 
@@ -99,6 +103,7 @@ describe("the role settings page's declaration (role-settings ui-design §頁面
     const model = buildSidebarNav({
       systemRole: "super_admin",
       taskRoles: NO_TASK_ROLE,
+      taskRolesLoading: false,
       route: readRouteDeclaration([ROLE_SETTINGS_HANDLE]),
     });
 

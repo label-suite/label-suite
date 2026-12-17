@@ -16,9 +16,9 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { createAccount, type TestAccount } from "../shared/accounts.ts";
-import { fulfillError } from "../shared/api-stubs.ts";
+import { fulfillError, gate } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
-import { signIn } from "../shared/fixtures/roles.ts";
+import { signIn, taskRolesAnswered } from "../shared/fixtures/roles.ts";
 import { openDetail } from "../shared/task-detail-page.ts";
 import { DESKTOP, LIST_PATH, listUrl } from "../shared/task-list-page.ts";
 import { createTask, type TaskRole, type TestTask } from "../shared/tasks.ts";
@@ -118,17 +118,18 @@ test("[07-01-S03] 審核員看到審核作業 (this change's half: the third ite
   await expect(roleLabel(page)).toHaveText("審核員");
 });
 
-test("[07-01-S14] 在別的任務有角色時點擊標記作業 (this change's half: not blocked, sent to the annotation list's address; the list itself waits for #1028)", async ({
-  page,
-}) => {
-  const account = createAccount({ name: "別的任務的標記員" });
-  taskWith(account, "annotator");
-  await signedIn(page, account);
-  await expect(thirdItem(page)).toHaveText("標記作業");
+/** Records every main-frame address `page` visits from now on. */
+function visitedUrls(page: Page): string[] {
   const visited: string[] = [];
   page.on("framenavigated", (frame) => {
     if (frame === page.mainFrame()) visited.push(frame.url());
   });
+  return visited;
+}
+
+/** Clicks the third item and expects to pass through the annotation list's address, unblocked. */
+async function clickThroughToAnnotation(page: Page): Promise<void> {
+  const visited = visitedUrls(page);
 
   await thirdItem(page).click();
 
@@ -137,6 +138,45 @@ test("[07-01-S14] 在別的任務有角色時點擊標記作業 (this change's h
     .poll(() => visited.some((url) => /\/annotation\/annotation-list\?entry=nav$/.test(url)))
     .toBe(true);
   await expect(page.getByText(BLOCKED_ANNOTATION)).toHaveCount(0);
+}
+
+test("[07-01-S14] 在別的任務有角色時點擊標記作業 (this change's half: not blocked, sent to the annotation list's address; the list itself waits for #1028)", async ({
+  page,
+}) => {
+  const account = createAccount({ name: "別的任務的標記員" });
+  taskWith(account, "annotator");
+  // The click comes after the role summary has answered, so the answer is what lets it through.
+  const answered = taskRolesAnswered(page);
+  await signedIn(page, account);
+  await answered;
+  await expect(thirdItem(page)).toHaveText("標記作業");
+
+  await clickThroughToAnnotation(page);
+});
+
+test("[07-01-S14] 角色來源還在讀取時點擊標記作業不被擋 (this change's half: not blocked while the summary has not answered; the list itself waits for #1028)", async ({
+  page,
+}) => {
+  const account = createAccount({ name: "讀取中的標記員" });
+  taskWith(account, "annotator");
+  // Hold every role summary until the click has been judged.
+  const held = gate();
+  let asked = 0;
+  await page.route(`**${SUMMARY}`, async (route) => {
+    asked += 1;
+    await held.opened;
+    await route.continue();
+  });
+
+  try {
+    await signedIn(page, account);
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    await expect(thirdItem(page)).toHaveText("標記作業");
+
+    await clickThroughToAnnotation(page);
+  } finally {
+    held.open();
+  }
 });
 
 test("有任務角色而沒有目前任務時角色標示讀作一般使用者", async ({ page }) => {

@@ -13,7 +13,7 @@ import type { Page } from "@playwright/test";
 
 import type { TestAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
-import { pathIs, signIn } from "../shared/fixtures/roles.ts";
+import { pathIs, signIn, taskRolesAnswered } from "../shared/fixtures/roles.ts";
 import {
   DATASET_NOTICE,
   DESKTOP,
@@ -294,7 +294,9 @@ test.describe("tags, notices and phones", () => {
 test.describe("handed over from the shell and the dashboard", () => {
   test("[07-01-S19] 沒有任務角色時點擊資料集分析", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
+    const answered = taskRolesAnswered(page);
     await signIn(page, member());
+    await answered;
 
     await page
       .getByRole("navigation", { name: "主導覽" })

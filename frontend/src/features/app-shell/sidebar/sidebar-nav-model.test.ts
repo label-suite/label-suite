@@ -26,6 +26,7 @@ function build(overrides: Partial<SidebarNavInput> = {}): SidebarNavModel {
   return buildSidebarNav({
     systemRole: "user",
     taskRoles: NO_TASK_ROLE,
+    taskRolesLoading: false,
     route: { navKey: "dashboard" },
     ...overrides,
   });
@@ -212,6 +213,20 @@ describe("task-role truth table (07-01 §導覽項目與可見性 4–6, §進�
       href: ANNOTATION_HREF,
       blocked: { kind: "annotation", landing: "/dashboard/dashboard" },
     });
+  });
+
+  it("[07-01-S14] never blocks while the task-role source is still loading: the click goes on and the page decides", () => {
+    const model = build({ taskRolesLoading: true });
+
+    // Presented as holding no task role (dashboard-shell D2) ...
+    expect(model.roleLabelKey).toBe("role.generalUser");
+    expect(item(model, "annotation")).toMatchObject({
+      labelKey: "nav.annotation",
+      href: ANNOTATION_HREF,
+    });
+    // ... but not refused on that guess: a role elsewhere may still come back.
+    expect(item(model, "annotation").blocked).toBeNull();
+    expect(item(model, "datasetAnalysis").blocked).toBeNull();
   });
 
   it("sends the exception-disposition reading to the task list (07-01 §進入模組的條件 note)", () => {

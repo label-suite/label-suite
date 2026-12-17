@@ -116,6 +116,8 @@ export function AppShellLayout() {
     systemRole: signedInUser?.role ?? "user",
     // Until the source has answered, the sidebar reads as holding no task role (dashboard-shell D2).
     taskRoles: taskRoleSource.status === "ready" ? taskRoleSource.answer : NO_TASK_ROLE,
+    // ... but a click made before it answers is not refused on that guess (07-01-S14).
+    taskRolesLoading: taskRoleSource.status === "loading",
     route: readRouteDeclaration(handles),
   });
   const onNavClick = useBlockedClick(model);

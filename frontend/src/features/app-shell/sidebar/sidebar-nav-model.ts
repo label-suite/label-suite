@@ -44,8 +44,14 @@ export interface SidebarRouteDeclaration {
 export interface SidebarNavInput {
   /** The system role from this session query; display only, never authorization. */
   systemRole: SessionUserDataRole;
-  /** The task-role source's answer. */
+  /** The task-role source's answer; while it is loading, the no-task-role answer stands in. */
   taskRoles: TaskRoleAnswer;
+  /**
+   * True while the task-role source has not answered yet. The sidebar reads as
+   * holding no task role, but blocks no click on that guess (07-01-S14): the
+   * person may hold a role elsewhere, and the page they reach decides.
+   */
+  taskRolesLoading: boolean;
   /** The deepest route's declaration; null marks no item current (the router test forbids it). */
   route: SidebarRouteDeclaration | null;
 }
@@ -106,7 +112,11 @@ function roleLabelKey({ route, taskRoles }: SidebarNavInput): string {
   return current === null ? "role.generalUser" : ROLE_LABEL_KEYS[current];
 }
 
-function annotationEntry(taskRoles: TaskRoleAnswer, current: boolean): SidebarNavEntry {
+function annotationEntry(
+  taskRoles: TaskRoleAnswer,
+  loading: boolean,
+  current: boolean,
+): SidebarNavEntry {
   const labelKey = thirdItemLabelKey(taskRoles);
   return {
     key: "annotation",
@@ -116,11 +126,17 @@ function annotationEntry(taskRoles: TaskRoleAnswer, current: boolean): SidebarNa
     current,
     // Rule 1: any task role in any task lets the person in.
     blocked:
-      taskRoles.heldRoles.size === 0 ? { kind: "annotation", landing: DASHBOARD_HREF } : null,
+      !loading && taskRoles.heldRoles.size === 0
+        ? { kind: "annotation", landing: DASHBOARD_HREF }
+        : null,
   };
 }
 
-function datasetEntry(taskRoles: TaskRoleAnswer, current: boolean): SidebarNavEntry {
+function datasetEntry(
+  taskRoles: TaskRoleAnswer,
+  loading: boolean,
+  current: boolean,
+): SidebarNavEntry {
   const role = taskRoles.currentTaskRole;
   return {
     key: "datasetAnalysis",
@@ -129,7 +145,7 @@ function datasetEntry(taskRoles: TaskRoleAnswer, current: boolean): SidebarNavEn
     current,
     // Rule 2: project leader or reviewer in the current task.
     blocked:
-      role === "project_leader" || role === "reviewer"
+      loading || role === "project_leader" || role === "reviewer"
         ? null
         : { kind: "datasetAnalysis", landing: TASK_LIST_HREF },
   };
@@ -163,7 +179,7 @@ function adminEntry(route: SidebarRouteDeclaration | null): SidebarNavEntry {
  *   and the role label key.
  */
 export function buildSidebarNav(input: SidebarNavInput): SidebarNavModel {
-  const { systemRole, taskRoles, route } = input;
+  const { systemRole, taskRoles, taskRolesLoading, route } = input;
   const currentKey = route?.navKey ?? null;
   const plain = (key: NavKey, labelKey: string, href: string): SidebarNavEntry => ({
     key,
@@ -176,8 +192,8 @@ export function buildSidebarNav(input: SidebarNavInput): SidebarNavModel {
   const items: SidebarNavEntry[] = [
     plain("dashboard", "nav.dashboard", DASHBOARD_HREF),
     plain("taskManagement", "nav.taskManagement", TASK_LIST_HREF),
-    annotationEntry(taskRoles, currentKey === "annotation"),
-    datasetEntry(taskRoles, currentKey === "datasetAnalysis"),
+    annotationEntry(taskRoles, taskRolesLoading, currentKey === "annotation"),
+    datasetEntry(taskRoles, taskRolesLoading, currentKey === "datasetAnalysis"),
   ];
   // Rules 2, 3: only a system admin sees System Administration; showing it is not authorization.
   if (systemRole === "super_admin") {

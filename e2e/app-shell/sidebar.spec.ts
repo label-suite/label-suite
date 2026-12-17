@@ -8,6 +8,7 @@ import type { Locator, Page, Request } from "@playwright/test";
 
 import { createAccount, setRole, type TestAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
+import { taskRolesAnswered } from "../shared/fixtures/roles.ts";
 import { expectSentenceWithTraceId } from "../shared/trace-id.ts";
 
 const LOGIN_PATH = "/account/login";
@@ -323,7 +324,9 @@ test.describe("current location and blocking", () => {
   });
 
   test("[07-01-S13] 沒有任務角色時點擊標記作業", async ({ page }) => {
+    const answered = taskRolesAnswered(page);
     await signIn(page, createAccount());
+    await answered;
     const link = page.getByRole("link", { name: "標記作業" });
     await expect(link).toHaveAttribute("href", "/annotation/annotation-list?entry=nav");
     expect(await link.getAttribute("href")).not.toMatch(/task_type|task_id|taskId/);
