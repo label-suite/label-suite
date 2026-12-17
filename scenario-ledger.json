@@ -893,12 +893,6 @@
       "note": "Pending keys guard real operations only once 04-02 arbitration and final-exception actions exist; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
     },
     {
-      "id": "06-02-S43",
-      "status": "moved",
-      "issue": 766,
-      "note": "Lapsed membership needs real task membership management; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
-    },
-    {
       "id": "06-02-S45",
       "status": "moved",
       "issue": 780,
@@ -1154,21 +1148,18 @@
     },
     {
       "id": "03-02-S188",
-      "status": "partial",
-      "issue": 766,
-      "note": "This change verifies that the sampling count and the data isolation choice are saved with the task (backend integration test_task_create.py: count 7, isolation off). Seeing the same settings on the task detail page is verified by #766."
+      "owner": "e2e",
+      "note": "Both layers carry the ID: the backend integration test_task_create.py checks the count and the isolation choice are stored with the task; e2e owns it because only task-settings-sections.spec.ts sees the same settings on the task detail page."
     },
     {
       "id": "03-02-S199",
-      "status": "partial",
-      "issue": 766,
-      "note": "This change verifies that creating writes the creator's project-leader membership and that the task list shows the task with its delete action enabled (backend integration test_task_create.py and the e2e main journey). Viewing the members on the task detail page is verified by #766."
+      "owner": "e2e",
+      "note": "Both layers carry the ID: the backend integration test_task_create.py checks creating writes the creator's project-leader membership; e2e owns it because only task-members.spec.ts sees the creator as project leader on the real member list."
     },
     {
       "id": "03-02-S200",
-      "status": "partial",
-      "issue": 766,
-      "note": "This change verifies that the guideline text and guide.pdf are stored in the annotators' group with the same size and content, and the reviewers' group stays empty (backend integration test_task_create.py). Seeing them on the task detail page is verified by #766."
+      "owner": "e2e",
+      "note": "Both layers carry the ID: the backend integration test_task_create.py checks the text and guide.pdf are stored in the annotators' group; e2e owns it because only task-settings-sections.spec.ts sees them on the task detail page and downloads the same bytes."
     },
     {
       "id": "03-02-S203",
@@ -1334,22 +1325,10 @@
       "note": "Moved out of the task-settings-edit change (#764), clarification Q1: replacing the dataset and re-initialising the item-pair names wait for dataset import (#737); no test carries the ID."
     },
     {
-      "id": "03-03-S157",
-      "status": "moved",
-      "issue": 766,
-      "note": "Moved out of the task-settings-edit change (#764), clarification Q10: the Given is the guideline section in edit, which this change does not build; no test carries the ID."
-    },
-    {
-      "id": "03-03-S85",
-      "status": "partial",
-      "issue": 766,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies a reviewer sees no 編輯 in any of the five sections and can read the basics and the label settings; that the guideline, sampling and review content is readable stays for #766."
-    },
-    {
       "id": "03-03-S91",
       "status": "partial",
-      "issue": 766,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies all or nothing on the basics (a valid name with an invalid output type stores nothing); the spec's example on the sampling settings stays for #766."
+      "issue": 1115,
+      "note": "The basics half is task-settings-access.spec.ts (a valid name with an invalid output type stores nothing) and the sampling half is task-settings-sections.spec.ts (a valid sample count with an invalid minimum annotators stores nothing, #766); the spec's own example with a threshold waits for the metric and threshold registry (#1115)."
     },
     {
       "id": "03-03-S92",
@@ -1380,24 +1359,6 @@
       "status": "partial",
       "issue": 770,
       "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies a save stores only the three choices and no single task type; the results and the export reading those choices stay for #770."
-    },
-    {
-      "id": "03-03-S156",
-      "status": "partial",
-      "issue": 766,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies the other four sections are seen but disabled while waiting for IAA confirmation; the guideline section's usable 編輯 stays for #766."
-    },
-    {
-      "id": "03-03-S55",
-      "status": "partial",
-      "issue": 766,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the leader lands on member management with mm_page=2 kept in the address; showing that page of members stays for #766, which builds it."
-    },
-    {
-      "id": "03-03-S71",
-      "status": "partial",
-      "issue": 766,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the shell keeps an out-of-range page parameter and draws no error; falling back to the first page stays for #766, whose member list is the first paged tab."
     },
     {
       "id": "03-03-S28",
@@ -1446,6 +1407,160 @@
       "status": "partial",
       "issue": 771,
       "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the address carries no Email or name across the six tabs; the member filter on the work log stays for #771."
+    },
+    {
+      "id": "03-03-S125",
+      "status": "moved",
+      "issue": 1115,
+      "note": "Moved out of the task-members-settings change (#766), clarification Q2: read-only metrics need the per-output metric and default threshold registry; this change's sampling settings have no metric row, so no test carries the ID."
+    },
+    {
+      "id": "03-03-S126",
+      "status": "moved",
+      "issue": 1115,
+      "note": "Moved out of the task-members-settings change (#766), clarification Q2: a threshold field appears from the registry; this change has no threshold field, so no test carries the ID."
+    },
+    {
+      "id": "03-03-S127",
+      "status": "moved",
+      "issue": 1115,
+      "note": "Moved out of the task-members-settings change (#766), clarification Q2: refusing a threshold on an output type that is not allowed needs the registry; no test carries the ID."
+    },
+    {
+      "id": "03-03-S128",
+      "status": "moved",
+      "issue": 1115,
+      "note": "Moved out of the task-members-settings change (#766), clarification Q2: the field appearing after calibration needs the registry; no test carries the ID."
+    },
+    {
+      "id": "03-03-S148",
+      "status": "moved",
+      "issue": 1115,
+      "note": "Moved out of the task-members-settings change (#766), clarification Q2: this change has no threshold field, so the 0 to 1 check lands with the thresholds; no test carries the ID."
+    },
+    {
+      "id": "03-03-S151",
+      "status": "moved",
+      "issue": 1115,
+      "note": "Moved out of the task-members-settings change (#766), clarification Q2: showing that no output type is calibrated needs the registry; no test carries the ID."
+    },
+    {
+      "id": "03-03-S180",
+      "status": "moved",
+      "issue": 772,
+      "note": "Moved out of the task-members-settings change (#766), clarification Q1: discarding the draft is done by the hand-over handler #772 registers; this change has no annotation work, so no test carries the ID."
+    },
+    {
+      "id": "03-03-S120",
+      "status": "moved",
+      "issue": 768,
+      "note": "Moved out of the task-members-settings change (#766), clarification Q10: rounds do not exist yet, so pinning a round to its guideline version waits for #768; no test carries the ID."
+    },
+    {
+      "id": "03-03-S123",
+      "status": "moved",
+      "issue": 768,
+      "note": "Moved out of the task-members-settings change (#766), clarification Q10: a round's actual count needs the rounds (#768); no test carries the ID."
+    },
+    {
+      "id": "03-03-S121",
+      "status": "partial",
+      "issue": 1115,
+      "note": "The task-members-settings change (#766) only covers part: task-settings-sections.spec.ts verifies the four rows other than the thresholds, in order; the per-output metric list waits for #1115."
+    },
+    {
+      "id": "03-03-S174",
+      "status": "partial",
+      "issue": 780,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the review load field and the assigned = pending + completed shape with figures 0; the real figures wait for #780."
+    },
+    {
+      "id": "03-03-S179",
+      "status": "partial",
+      "issue": 772,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies disabling the annotator and the backend calls the hand-over point; keeping submitted work and returning unsubmitted work waits for #772."
+    },
+    {
+      "id": "03-03-S181",
+      "status": "partial",
+      "issue": 772,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once without the hand-over point; that returned work stays unassigned waits for #772."
+    },
+    {
+      "id": "03-03-S184",
+      "status": "partial",
+      "issue": 780,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the card is read-only with its three columns and position, figures 0; the real figures wait for #780."
+    },
+    {
+      "id": "03-03-S186",
+      "status": "partial",
+      "issue": 780,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies both places list the same reviewers from one source, figures 0; matching real figures waits for #780."
+    },
+    {
+      "id": "03-03-S187",
+      "status": "partial",
+      "issue": 780,
+      "note": "The task-members-settings change (#766) only covers part: task-settings-sections.spec.ts verifies the arbiter label in review assignment follows a saved roster at once; the change in load distribution waits for #780."
+    },
+    {
+      "id": "03-03-S188",
+      "status": "partial",
+      "issue": 781,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the two rows' position and wording with no button, figures 0; the real pool figures wait for #781."
+    },
+    {
+      "id": "03-03-S326",
+      "status": "partial",
+      "issue": 780,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies a removed reviewer leaves the roster; handing back pending reviews and reassigning them wait for #780."
+    },
+    {
+      "id": "03-03-S344",
+      "status": "partial",
+      "issue": 780,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the warning and that the disabled reviewer leaves the roster; handing back pending reviews waits for #780."
+    },
+    {
+      "id": "03-03-S345",
+      "status": "partial",
+      "issue": 780,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once and restores the roster and arbiter ticks; that returned reviews do not come back waits for #780."
+    },
+    {
+      "id": "07-01-S05",
+      "status": "partial",
+      "issue": 1028,
+      "note": "The task-members-settings change (#766) only covers part: the sidebar Vitest verifies the third item reads 標記作業 from an injected role source; an annotator on the current task's own page waits for #1028."
+    },
+    {
+      "id": "07-01-S06",
+      "status": "partial",
+      "issue": 1028,
+      "note": "The task-members-settings change (#766) only covers part: the sidebar Vitest verifies the role label reads 標記員 from an injected role source; an annotator on the current task's own page waits for #1028."
+    },
+    {
+      "id": "07-01-S14",
+      "status": "partial",
+      "issue": 1028,
+      "note": "The task-members-settings change (#766) only covers part: sidebar-task-roles.spec.ts verifies a non-empty role source lets the click through to the annotation list's address; the annotation list itself waits for #1028."
+    },
+    {
+      "id": "07-01-S03",
+      "status": "partial",
+      "issue": 777,
+      "note": "The task-members-settings change (#766) only covers part: sidebar-task-roles.spec.ts verifies the third item reads 審核作業 when the current task's role is reviewer; matching the annotation workspace's first breadcrumb level waits for #777, which builds the workspace."
+    },
+    {
+      "id": "02-01-S15",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because only the browser journey sees the layout area after a real failed role summary read."
+    },
+    {
+      "id": "02-01-S17",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because only the browser journey checks the focus after a real retried request fails again."
     }
   ]
 }
