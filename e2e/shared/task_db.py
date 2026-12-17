@@ -19,7 +19,10 @@ ceiling stored on (spec 06-02 §讀回的矩陣不合法時, S80) can only be ma
 database, since the role settings API refuses it; ``set-task-cell`` writes one task-role
 cell either way and is how such a journey puts the cell back off. ``set-member`` changes
 one account's membership of a task while a journey has the task open (task-detail-overview
-design D11): no member-management page exists yet to do it through.
+design D11): no member-management page exists yet to do it through. ``set-status`` moves a
+task out of draft (task-settings-edit design D16): no transition endpoint exists yet, so it
+writes only ``task.status`` and ``updated_at``, the way the backend's own tests store a
+status.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` (or ``DATABASE_URL``) in the environment, as account_db.py is. Output is
@@ -263,6 +266,19 @@ async def _set_member(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"member": args.email, "role": args.role, "status": args.status}
 
 
+async def _set_status(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Store ``--status`` on the task, touching only ``status`` and ``updated_at``."""
+    result = await db.execute(
+        update(Task)
+        .where(Task.id == uuid.UUID(args.task))
+        .values(status=args.status, updated_at=datetime.now(UTC))
+    )
+    if getattr(result, "rowcount", 0) != 1:
+        raise SystemExit(f"no task with that id: {args.task}")
+    await db.commit()
+    return {"id": args.task, "status": args.status}
+
+
 def _add_set_member(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     member = commands.add_parser(
         "set-member", help="give an account one task role with a status, or drop it"
@@ -273,6 +289,13 @@ def _add_set_member(commands: "argparse._SubParsersAction[argparse.ArgumentParse
     member.add_argument("--status", choices=_MEMBERSHIP_STATUSES)
     member.add_argument("--drop", action="store_true", help="delete every membership row")
     member.set_defaults(run=_set_member)
+
+
+def _add_set_status(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    status = commands.add_parser("set-status", help="store one task's status")
+    status.add_argument("--task", required=True, help="the task's id")
+    status.add_argument("--status", choices=_STATUSES, required=True)
+    status.set_defaults(run=_set_status)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -312,6 +335,7 @@ def _parser() -> argparse.ArgumentParser:
     task_cell.add_argument("--allowed", choices=["true", "false"], required=True)
     task_cell.set_defaults(run=_set_task_cell)
     _add_set_member(commands)
+    _add_set_status(commands)
     return parser
 
 
