@@ -20,7 +20,7 @@ by storage key, so no other task's file or scope can be reached.
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Annotated, Any, BinaryIO
+from typing import Annotated, Any, BinaryIO, NoReturn
 
 from anyio import to_thread
 from fastapi import Depends, Request
@@ -30,7 +30,7 @@ from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.config import Settings
 from app.core.db import get_db
-from app.core.errors import NotFoundError
+from app.core.errors import AppError, NotFoundError
 from app.core.upload_storage import (
     StoredUpload,
     UploadBatch,
@@ -50,6 +50,7 @@ from app.modules.task.guideline_attachments import (
     upload_problem_code,
 )
 from app.modules.task.repository import (
+    TaskRepository,
     TaskSectionRepository,
     TaskSettingsRepository,
     TaskSettingsRow,
@@ -88,6 +89,14 @@ GUIDELINE_WRITABLE_STATUSES = frozenset({"draft", "waiting_iaa_confirmation"})
 """The statuses a guideline save accepts; ``forceGuideline`` changes only in draft."""
 
 _DRAFT = frozenset({"draft"})
+
+
+class _LeftDraft(AppError):
+    """Internal: the task left draft before a ``forceGuideline`` change was written."""
+
+    status_code = 409
+    code = "TASK_NOT_DRAFT"
+    message_key = "task.not_draft"
 
 
 @dataclass(frozen=True)
@@ -300,14 +309,7 @@ class TaskGuidelineUpdateService:
             now=now,
         )
         if not written:
-            await explain_refusal(
-                self._db,
-                self._roles,
-                grant.principal,
-                row.id,
-                allowed=GUIDELINE_WRITABLE_STATUSES,
-                refusal=TaskGuidelineLockedError,
-            )
+            await self._refuse(grant, row.id, policy_changed=allowed is _DRAFT)
         if contents is not None:
             await self._sections.add_guideline_version(
                 row.id,
@@ -316,6 +318,39 @@ class TaskGuidelineUpdateService:
                 digest=content_digest(contents),
                 now=now,
             )
+
+    async def _refuse(
+        self, grant: AccessGrant, task_id: uuid.UUID, *, policy_changed: bool
+    ) -> NoReturn:
+        """Raise why the guideline write changed no row, under the condition it used.
+
+        A ``forceGuideline`` change was written only for a draft: a task that has since
+        moved to waiting for IAA confirmation is ``TaskNotDraftError``, one past it
+        ``TaskGuidelineLockedError``. Any other save used the wider condition.
+        """
+        if not policy_changed:
+            await explain_refusal(
+                self._db,
+                self._roles,
+                grant.principal,
+                task_id,
+                allowed=GUIDELINE_WRITABLE_STATUSES,
+                refusal=TaskGuidelineLockedError,
+            )
+        try:
+            await explain_refusal(
+                self._db,
+                self._roles,
+                grant.principal,
+                task_id,
+                allowed=_DRAFT,
+                refusal=_LeftDraft,
+            )
+        except _LeftDraft:
+            task = await TaskRepository(self._db).find_for_archive(task_id)
+            if task is not None and task.status in GUIDELINE_WRITABLE_STATUSES:
+                raise TaskNotDraftError from None
+            raise TaskGuidelineLockedError from None
 
     async def _undo(self, batch: UploadBatch | None) -> None:
         try:
