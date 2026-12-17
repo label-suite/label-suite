@@ -1,0 +1,527 @@
+# task-members Specification
+
+## Purpose
+
+專案負責人在任務詳情的成員管理分頁加入、停用、啟用與移除審核員與標記員，並看到成員清單與審核指派；規範成員管理端點的授權、成員生命週期與停用或移除後的後果，讓任務建立之後有地方管理誰能參與這個任務。
+
+## Requirements
+
+### Requirement: 成員管理端點只給管理任務成員那一格
+
+成員管理的八個端點 SHALL 依序檢查登入（`401 AUTH_REQUIRED`）、任務成員身分（沒有生效角色、任務不存在或已封存、編號不是 UUID 一律同一個 `404 NOT_FOUND`）、「管理任務成員與任務角色」那一格（不通過 `403 PERMISSION_DENIED`）。授權不通過時 MUST NOT 讀取或驗證 body 與其他路徑參數；寫入的 CSRF 驗證不過回 `403 CSRF_FAILED`。未封存的任務在任何狀態都能異動成員。成功回應帶 `Cache-Control: private, no-store`。
+
+來源：規格 03-03 §誰進得來 第 2、6 條、§卡控機制「審核員繞過畫面去改成員資料」；Scenario 03-03-S77、S159；security-agent-rules S3；api-contract §共用契約；clarification Q6。
+
+#### Scenario: 審核員改不到成員資料
+
+- **WHEN** 在任務 T 只有審核員角色的人帶合法的 CSRF 與內容，依序呼叫加入成員、把某位標記員停用、移除某位標記員與寄出邀請
+- **THEN** 四次都回 `403 PERMISSION_DENIED`、`data` 為 `null`
+- **AND** 之後專案負責人讀取成員管理，成員清單的列數、每一列的狀態與邀請中的列都和呼叫前相同
+
+#### Scenario: 審核員進不了成員管理
+
+- **WHEN** 在任務 T 只有審核員角色的人進入任務詳情，再讀取成員管理端點
+- **THEN** 分頁列沒有「成員管理」；讀取成員管理端點回 `403 PERMISSION_DENIED`
+
+#### Scenario: 管理成員那一格被關掉的專案負責人被擋
+
+- **WHEN** 系統管理員把專案負責人的「管理任務成員與任務角色」那一格關掉，專案負責人讀取成員管理並呼叫加入成員
+- **THEN** 兩次都回 `403 PERMISSION_DENIED`，成員沒有改變
+
+#### Scenario: 沒有生效角色的人與不存在的任務得到同一個找不到
+
+- **WHEN** 分別以沒有任務角色的系統管理員、在任務 T 已停用的專案負責人讀取 T 的成員管理，另以專案負責人讀取不存在的任務、已封存的任務與 `not-a-uuid`
+- **THEN** 都回 `404 NOT_FOUND`，五份回應本文除 `traceId` 與 `timestamp` 外相同
+
+#### Scenario: 沒有登入時讀取成員管理
+
+- **WHEN** 沒有登入的人讀取成員管理
+- **THEN** 回 `401 AUTH_REQUIRED`
+
+#### Scenario: 沒有權限的人送壞掉的內容仍只得到無權限
+
+- **WHEN** 審核員對加入成員送出不是 JSON 的 body，再以 `membershipId` 為 `abc` 呼叫改成員狀態
+- **THEN** 兩次都回 `403 PERMISSION_DENIED`，不是 `422` 或 `404`
+
+#### Scenario: 任務離開草稿之後仍能異動成員
+
+- **WHEN** 任務的狀態是正式標記中，專案負責人以搜尋到的帳號加入一位標記員
+- **THEN** 回 `201`，成員清單多一列狀態為啟用的標記員
+
+#### Scenario: 沒有帶 CSRF 的寫入被擋
+
+- **WHEN** 專案負責人帶著登入 cookie、沒有帶 `X-CSRF-Token` 呼叫加入成員與接受邀請
+- **THEN** 兩次都回 `403 CSRF_FAILED`，成員沒有改變
+
+#### Scenario: 成員寫入的內容太大
+
+- **WHEN** 專案負責人對加入成員送出超過 2 MiB 的 body
+- **THEN** 回 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`，錯誤外層是 JSON，成員沒有改變
+
+### Requirement: 失效的成員身分在任務層操作被拒絕
+
+成員資格被停用或移除之後，那個人對那個任務的任何任務層請求 SHALL 在任務成員身分那一步得到 `404 NOT_FOUND`，與任務不存在同一個回應；他在同一個任務仍啟用的其他角色照常生效。
+
+來源：規格 06-02 §授權判斷的順序；Scenario 06-02-S43；規格 03-03 §邊界情況「專案負責人被移出這個任務之後重新整理」「任務存在、但這個人的權限被撤銷」；clarification Q10。
+
+#### Scenario: 失效的成員身分被拒絕
+
+- **WHEN** 任務 T 的審核員 R 被專案負責人停用，R 接著讀取 T 的任務詳情與任務設定；另一位審核員 Q 被移除後讀取 T 的任務設定
+- **THEN** 三次都回 `404 NOT_FOUND`，回應本文除 `traceId` 與 `timestamp` 外與讀取不存在的任務相同
+
+#### Scenario: 停用一個角色不影響另一個角色
+
+- **WHEN** 某人在任務 T 同時是審核員與標記員，專案負責人停用他的標記員那一列，他接著讀取 T 的任務設定
+- **THEN** 回 `200`
+
+### Requirement: 標記員從成員管理端點取不到任何成員資料或答案
+
+只有標記員角色的人呼叫成員管理的八個端點時 SHALL 一律在檢查格那一步得到 `403 PERMISSION_DENIED`，回應 `data` 為 `null`，MUST NOT 含任務名稱、成員姓名、Email、帳號識別碼、角色或權限鍵；矩陣把標記員那一格存成開也一樣。成員管理的成功回應 MUST NOT 含任何標記內容、資料集內容或標準答案。
+
+來源：`AGENTS.md` Hard Rule 6；PRD §權限矩陣「03 任務詳情」標記員 `—`；api-contract 各端點 §測試集答案隔離；clarification §交給後續產出「Hard Rule 6 的負向 Scenario」。
+
+#### Scenario: 標記員在八個端點都被擋在格那一步
+
+- **WHEN** 任務 T 的任務名稱含 `GOLD-CANARY-6610`、專案負責人的姓名是 `NAME-CANARY`，只有標記員角色的人帶合法的 CSRF 與內容依序呼叫八個成員管理端點
+- **THEN** 八次都回 `403 PERMISSION_DENIED`、`data` 為 `null`，八份回應本文都找不到 `GOLD-CANARY-6610`、`NAME-CANARY`、任何 Email、`annotator` 或 `task.members.manage`
+- **AND** 成員清單與邀請都沒有改變
+
+#### Scenario: 矩陣把標記員那一格存成開仍被擋
+
+- **WHEN** 角色設定的存檔把標記員的「管理任務成員與任務角色」存成開，只有標記員角色的人讀取成員管理
+- **THEN** 回 `403 PERMISSION_DENIED`
+
+#### Scenario: 成員管理的回應不含答案或資料內容
+
+- **WHEN** 任務的審核員說明文字含 `GOLD-CANARY-6610`，專案負責人讀取成員管理、搜尋平台成員、試算停用的影響
+- **THEN** 三份回應本文都找不到 `GOLD-CANARY-6610`，也沒有任何資料列的值
+
+### Requirement: 讀取成員管理一次回成員清單、審核指派與邀請可用與否
+
+讀取成員管理 SHALL 回 `200`，`data` 恰有 `members`（`items`、`total`、`limit`、`offset`、`hasMore`）、`reviewAssignments`、`invitationAvailable`、`searchMinLength`（2）、`searchLimit`（20）。`members.items` 合併未移除的成員資格與還沒接受的邀請，每列的欄位見 Scenario「成員清單的欄位與排序」；專案負責人在前、其餘依加入時間與識別碼。`limit` 1 到 100、`offset` 至少 0，範圍外回 `422`。
+
+來源：規格 03-03 §成員管理 第 12–18、28 條；Scenario 03-03-S168、S172、S324、03-02-S199；api-contract §getTaskMemberOverview；clarification Q11。
+
+#### Scenario: 成員清單的欄位與排序
+
+- **WHEN** 任務有專案負責人 L（建立者）、之後加入的審核員 R 與一筆以標記員身分寄出、還沒接受的邀請，L 讀取成員管理
+- **THEN** 回 `200`，每一列的鍵恰為 `kind`、`id`、`name`、`deletedCode`、`email`、`taskRole`、`status`、`reviewLoad`、`joinedAt`、`lastActivityAt`、`lastActiveLeader`；`members.items` 依序是 L、R、邀請那一列；L 那一列 `kind` 是 `membership`、`taskRole` 是 `project_leader`、`status` 是 `active`、`reviewLoad` 是 `null`、`lastActiveLeader` 是 `true`
+- **AND** R 那一列的 `reviewLoad` 是 `{ "assigned": 0, "pending": 0, "completed": 0 }`；邀請那一列 `kind` 是 `invitation`、`name` 是 `null`、`email` 是受邀的 Email、`status` 是 `invited`、`joinedAt` 是寄出邀請的時間
+- **AND** 每一列的 `lastActivityAt` 都是 `null`，回應標頭帶 `Cache-Control: private, no-store`
+
+#### Scenario: 建立成功後成為專案負責人
+
+- **WHEN** 平台成員完成新增任務的四步並建立成功，接著在那個任務的成員管理查看清單
+- **THEN** 清單恰有一列：建立者、任務角色「專案負責人」、狀態「啟用」
+
+#### Scenario: 已刪除的帳號只回短碼
+
+- **WHEN** 審核員 R 的帳號已刪除，專案負責人讀取成員管理
+- **THEN** R 那一列是 `"name": null`、`"email": null`、`deletedCode` 是 6 字元短碼，沒有帳號識別碼
+
+#### Scenario: 每頁筆數超出範圍
+
+- **WHEN** 專案負責人以 `limit=0`、`limit=101`、`offset=-1` 各讀一次成員管理
+- **THEN** 三次都回 `422`，`errors` 沒有送出的值
+
+#### Scenario: 頁次超出時照實回總數
+
+- **WHEN** 任務有 3 位成員，專案負責人以 `limit=20&offset=40` 讀取成員管理
+- **THEN** 回 `200`，`members.items` 是空陣列、`members.total` 是 3
+
+### Requirement: 成員管理分頁由上而下是加入成員、目前成員清單與審核指派
+
+專案負責人的成員管理分頁 SHALL 由上而下顯示「加入成員」「目前成員清單」「審核指派」。「加入成員」只有「搜尋平台成員」與「電子郵件邀請」兩個入口，MUST NOT 有可瀏覽全部候選成員的名單。成員清單的表頭見 Scenario；同一人兩個角色各自一列；邀請中的列姓名欄顯示受邀的 Email；審核負荷只有審核員有值，其餘與沒有值的最後活動寫 `—`。任務角色唯讀，MUST NOT 有改角色的入口。操作欄左「移除」右「停用」或「啟用」，邀請中的列只有「移除」。
+
+來源：規格 03-03 §成員管理 第 1、2、12–18、21–23 條、§卡控機制；Scenario 03-03-S161、S168、S172、S173、S175、S176、S177、S324；ui-design §元件樹、§文案；clarification Q11。
+
+#### Scenario: 加入成員只有兩個入口
+
+- **WHEN** 專案負責人開啟成員管理
+- **THEN** 「加入成員」卡片只有「搜尋平台成員」與「電子郵件邀請」兩個入口，畫面上沒有任何候選成員名單
+
+#### Scenario: 成員清單欄位
+
+- **WHEN** 專案負責人在成員管理查看成員清單表頭
+- **THEN** 依序是姓名、電子郵件、任務角色、審核負荷、狀態、加入時間、最後活動、操作
+
+#### Scenario: 審核負荷對標記員顯示破折號
+
+- **WHEN** 清單裡有一位標記員與一位審核員
+- **THEN** 標記員的審核負荷是 `—`；審核員的審核負荷是「0 筆 · 0 待審」；兩人的最後活動都是 `—`
+
+#### Scenario: 既有成員的角色改不了
+
+- **WHEN** 專案負責人在成員清單找改角色的入口
+- **THEN** 任務角色那一欄是文字標籤，整張清單沒有任何可以改角色的選單或按鈕
+
+#### Scenario: 邀請中的人只能移除
+
+- **WHEN** 清單裡有一位「邀請中」的成員
+- **THEN** 他的操作欄只有「移除」，沒有「停用」或「啟用」；姓名欄顯示受邀的 Email
+
+#### Scenario: 操作欄的順序固定
+
+- **WHEN** 清單裡有一位啟用中的標記員
+- **THEN** 他的操作欄依序是「移除」與「停用」
+
+#### Scenario: 同一人兩個角色各一列
+
+- **WHEN** 某人同時被加成本任務的審核員與標記員，專案負責人查看成員清單
+- **THEN** 他有兩列，各自有任務角色、狀態與「移除」「停用」
+
+### Requirement: 成員清單的頁碼記在網址的 mm_page 與 mm_limit
+
+成員管理 SHALL 把成員清單的頁次與每頁筆數記在網址的 `mm_page` 與 `mm_limit`（每頁 20、50、100，預設 20；第 1 頁與 20 筆不寫），換頁與換每頁筆數以取代歷史紀錄的方式寫入，換每頁筆數時回第 1 頁。無效的 `mm_page`、`mm_limit` SHALL 以取代的方式拿掉；清單回來後頁次超過總頁數時 SHALL 以取代的方式拿掉 `mm_page` 並顯示第一頁，MUST NOT 顯示空白或錯誤。搜尋關鍵字、選的角色與邀請的 Email MUST NOT 進網址。
+
+來源：規格 03-03 §網址與畫面狀態同步 第 4–9 條與警示框、§邊界情況「審核員把帶著成員管理與頁碼的網址貼給專案負責人」；Scenario 03-03-S55、S71；ui-design §網址狀態；task-detail-overview clarification Q17（#763 移交）。
+
+#### Scenario: 審核員的網址給專案負責人看得到
+
+- **WHEN** 任務有 25 位成員，專案負責人打開 `/task-management/task-detail?task_id=T&tab=member-management&mm_page=2`
+- **THEN** 停在成員管理，成員清單顯示第 21 到 25 位，分頁列寫「第 2 / 2 頁」，網址仍帶 `mm_page=2`
+
+#### Scenario: 無效的頁碼安靜退回
+
+- **WHEN** 任務有 3 位成員，專案負責人打開帶 `tab=member-management&mm_page=9` 的網址
+- **THEN** 清單顯示第一頁的 3 位成員，網址不再帶 `mm_page`，畫面沒有空白清單或錯誤；按一次上一頁不會回到帶 `mm_page=9` 的網址
+
+#### Scenario: 每頁筆數不是允許的值
+
+- **WHEN** 專案負責人打開帶 `tab=member-management&mm_limit=30` 的網址
+- **THEN** 清單以每頁 20 筆顯示，網址不再帶 `mm_limit`
+
+#### Scenario: 搜尋與邀請不進網址
+
+- **WHEN** 專案負責人在搜尋框輸入 `ming@example.com`、在邀請欄輸入 `new@example.com`，再換到第 2 頁
+- **THEN** 網址的參數只有 `task_id`、`tab`、`mm_page`，找不到 `ming`、`new@example.com` 或 `@`
+
+### Requirement: 搜尋平台成員只回啟用中帳號且有筆數上限
+
+`GET /api/v1/tasks/{taskId}/task-member-search` SHALL 以 `keyword` 比對姓名或 Email 的部分字串（不分大小寫），只回啟用中、未刪除的帳號，排除已在這個任務持有 `taskRole` 那個角色的人，依姓名、識別碼排序，至多 20 筆，超過時 MUST NOT 提示或帶 `truncated`。`keyword` 去頭尾空白後少於 2 個字時 SHALL 回空清單、不查詢。每筆恰有 `userId`、`name`、`email`、`activeTaskCount`（啟用中、未封存、未完成的不同任務數）。參數不合回 `422`。
+
+來源：規格 03-03 §成員管理 第 2–6 條、§卡控機制、§邊界情況；Scenario 03-03-S162、S164、S346；api-contract §getTaskMemberSearch；clarification Q7。
+
+#### Scenario: 搜尋可用三種條件
+
+- **WHEN** 平台上有啟用中的帳號「陳小明」`ming@example.com`，專案負責人分別以 `ming@example.com`（帳號）、`小明`（姓名）、`MING@EXAMPLE`（Email 的部分）搜尋審核員
+- **THEN** 三次的 `items` 都含陳小明那一筆，帶 `userId`、`name`、`email` 與 `activeTaskCount`
+
+#### Scenario: 同一人可被加成第二個角色
+
+- **WHEN** 陳小明已是本任務的審核員，專案負責人以 `小明` 搜尋 `taskRole=annotator`，再以 `taskRole=reviewer` 搜尋
+- **THEN** 第一次的結果有陳小明；第二次沒有
+
+#### Scenario: 關鍵字太短不搜尋
+
+- **WHEN** 專案負責人以 `keyword=明` 與 `keyword=%20明%20` 各搜尋一次
+- **THEN** 兩次都回 `200`、`items` 是空陣列
+
+#### Scenario: 停用或刪除的帳號不出現
+
+- **WHEN** 平台上有姓名含「小明」的停用帳號與已刪除帳號，專案負責人以 `小明` 搜尋
+- **THEN** 結果裡沒有那兩個帳號
+
+#### Scenario: 超過上限只回 20 筆
+
+- **WHEN** 平台上有 25 個姓名含「測試」的啟用中帳號，專案負責人以 `測試` 搜尋
+- **THEN** `items` 恰有 20 筆，`data` 沒有 `truncated` 或總數的欄位
+
+#### Scenario: 目前已在任務數量只算進行中的任務
+
+- **WHEN** 陳小明在任務 A（正式標記中）啟用、任務 B（已完成）啟用、任務 C（已封存）啟用、任務 D 已停用，專案負責人在任務 E 搜尋他
+- **THEN** 他那一筆的 `activeTaskCount` 是 1
+
+#### Scenario: 搜尋參數不合
+
+- **WHEN** 專案負責人分別不帶 `keyword`、以 101 個字的 `keyword`、以 `taskRole=project_leader` 搜尋
+- **THEN** 三次都回 `422`
+
+### Requirement: 搜尋平台成員的畫面
+
+搜尋區 SHALL 有搜尋框與角色選單（審核員、標記員）；剛開啟與關鍵字未滿 2 個字時，結果表只有一列「請輸入至少 2 個字」，MUST NOT 送出搜尋。滿 2 個字後停手才送出，搜尋中三列骨架；結果表表頭依序是帳號、姓名、電子郵件、目前已在任務數量、操作；沒有結果寫「找不到符合的成員。可以改用電子郵件邀請。」；失敗寫「搜尋失敗，請重試。」與「重試」。角色改變時以新角色重新搜尋。
+
+來源：規格 03-03 §成員管理 第 2–6 條、§卡控機制「還沒輸入搜尋關鍵字」、§邊界情況「搜尋框還空著」；Scenario 03-03-S160、S163、S346；ui-design §畫面狀態「搜尋結果表」、§文案「成員管理」；clarification Q7。
+
+#### Scenario: 搜尋前不顯示任何成員
+
+- **WHEN** 專案負責人剛開啟成員管理
+- **THEN** 搜尋結果區只有「請輸入至少 2 個字」一列，沒有任何平台成員的姓名或 Email，也沒有送出搜尋的請求
+
+#### Scenario: 關鍵字太短不搜尋
+
+- **WHEN** 專案負責人在搜尋框只輸入 1 個字
+- **THEN** 沒有送出搜尋的請求，結果區仍是「請輸入至少 2 個字」，一筆平台成員資料都不顯示
+
+#### Scenario: 搜尋結果欄位
+
+- **WHEN** 專案負責人輸入 `小明` 並得到結果
+- **THEN** 結果表表頭依序是帳號、姓名、電子郵件、目前已在任務數量、操作，每列的操作是「加入任務」
+
+#### Scenario: 搜尋沒有結果
+
+- **WHEN** 專案負責人輸入一個比對不到任何帳號的關鍵字
+- **THEN** 結果區一列「找不到符合的成員。可以改用電子郵件邀請。」
+
+#### Scenario: 搜尋失敗可以重試
+
+- **WHEN** 搜尋回 `500`，專案負責人按「重試」，下一次搜尋成功
+- **THEN** 第一次顯示「搜尋失敗，請重試。」與「重試」；按下後顯示結果
+
+### Requirement: 加入成員只收審核員或標記員且不重複
+
+`POST /api/v1/tasks/{taskId}/task-memberships` SHALL 以 `userId` 與 `taskRole`（只收 `reviewer`、`annotator`；`project_leader` 與其他值 `422`）加入一列狀態為啟用的成員資格，回 `201` 與那一列（形狀同成員清單的一列）；同一個 Email、同一個角色還沒接受的邀請在同一個動作裡結清。帳號不存在、已刪除或停用 SHALL 回 `409 TASK_MEMBER_ACCOUNT_UNAVAILABLE`；他已在這個任務持有這個角色（未移除）SHALL 回 `409 TASK_MEMBER_DUPLICATE`；兩者都 MUST NOT 寫入。加入會讓任務的 `revision` 前進。
+
+來源：規格 03-03 §成員管理 第 5–8 條、§邊界情況「搜尋一個已經是本任務審核員的人、這次要加成標記員」；Scenario 03-03-S164、S165；api-contract §createTaskMembership；clarification Q6。
+
+#### Scenario: 加入後成員清單更新
+
+- **WHEN** 專案負責人以陳小明的 `userId` 與 `taskRole: "annotator"` 加入成員
+- **THEN** 回 `201`，`data` 是 `kind: "membership"`、`taskRole: "annotator"`、`status: "active"` 的一列
+- **AND** 再讀成員管理，清單有陳小明的標記員那一列
+
+#### Scenario: 已持有同一角色時重複
+
+- **WHEN** 陳小明已是本任務的標記員，專案負責人再以同樣的 `userId` 與 `annotator` 加入
+- **THEN** 回 `409 TASK_MEMBER_DUPLICATE`，清單沒有多一列
+
+#### Scenario: 停用的帳號加不進來
+
+- **WHEN** 專案負責人以一個停用帳號的 `userId` 加入，再以不存在的 `userId` 加入
+- **THEN** 兩次都回 `409 TASK_MEMBER_ACCOUNT_UNAVAILABLE`，錯誤回應裡沒有那個 `userId`
+
+#### Scenario: 不能以加入成員加第二位專案負責人
+
+- **WHEN** 專案負責人以 `taskRole: "project_leader"` 加入成員
+- **THEN** 回 `422`，`errors` 沒有送出的值
+
+#### Scenario: 加入時結清同角色的邀請
+
+- **WHEN** `ming@example.com` 有一筆標記員的邀請中列，專案負責人以搜尋加入陳小明（`ming@example.com`）為標記員
+- **THEN** 成員清單只有陳小明的標記員成員列，那一筆邀請中的列不見了
+
+#### Scenario: 加入讓設定的版本前進
+
+- **WHEN** 專案負責人讀到任務設定的 `revision` 之後加入一位審核員，再以那個 `revision` 儲存抽樣設定
+- **THEN** 儲存回 `409 TASK_SETTINGS_CONFLICT`
+
+### Requirement: 從搜尋結果加入成員的畫面
+
+按搜尋結果的「加入任務」SHALL 以角色選單選的角色加入那一位；送出中那一顆顯示載入中。成功後通知「成員設定已更新」，搜尋結果重讀（他從這個角色的候選消失），成員清單多一列。失敗時通知「加入失敗，請稍後再試。」；收到 `409 TASK_MEMBER_DUPLICATE` 時通知「他已經是這個任務的{角色}，清單已更新。」並重讀。
+
+來源：規格 03-03 §成員管理 第 5–8 條；Scenario 03-03-S164、S165；ui-design §成員操作的狀態「加入」；clarification Q11。
+
+#### Scenario: 加入後從候選消失
+
+- **WHEN** 陳小明是本任務的審核員，專案負責人把角色選成標記員、搜尋 `小明`，按陳小明那一列的「加入任務」
+- **THEN** 陳小明在加入前出現在結果裡；加入後顯示「成員設定已更新」，結果裡不再有他，成員清單多一列陳小明、任務角色「標記員」、狀態「啟用」
+
+#### Scenario: 別人先加了
+
+- **WHEN** 專案負責人按「加入任務」時平台回 `409 TASK_MEMBER_DUPLICATE`
+- **THEN** 顯示「他已經是這個任務的標記員，清單已更新。」，搜尋結果與成員清單重讀
+
+### Requirement: 停用、啟用與移除只作用在被選的那一列
+
+改成員狀態 SHALL 把那一列改成 `active` 或 `disabled`，回 `200` 與那一列，目標與現況相同時不寫入；移除成員 SHALL 把那一列標成已移除、回 `204` 無 body，之後它不在成員清單。兩者 MUST 只作用在那一列，他在同一任務的其他角色不變，任務角色 MUST NOT 改變。`membershipId` 不是 UUID、不在這個任務或已移除時回 `404 NOT_FOUND`；`status` 不合回 `422`。成員異動會讓任務的 `revision` 前進。
+
+來源：規格 03-03 §成員管理 第 19–24 條、§移除與停用的後果 第 1–4 條；Scenario 03-03-S175、S183、S325；api-contract §updateTaskMembershipStatus、§deleteTaskMembership；clarification Q6。
+
+#### Scenario: 停用只作用在那一列
+
+- **WHEN** 某人同時是本任務的審核員與標記員，專案負責人停用他的標記員那一列
+- **THEN** 回 `200`，`data.status` 是 `disabled`；再讀成員管理，他的審核員那一列仍是 `active`
+
+#### Scenario: 移除只作用在被選的角色
+
+- **WHEN** 某人同時是本任務的審核員與標記員，專案負責人移除他的標記員那一列
+- **THEN** 回 `204` 沒有 body；成員清單只剩他的審核員那一列，狀態與移除前相同
+
+#### Scenario: 重新啟用
+
+- **WHEN** 專案負責人把已停用的標記員改回 `active`
+- **THEN** 回 `200`，`data.status` 是 `active`，`data.taskRole` 仍是 `annotator`
+
+#### Scenario: 已移除的列再移除一次
+
+- **WHEN** 專案負責人移除一列之後，以同一個 `membershipId` 再移除一次、再改它的狀態
+- **THEN** 兩次都回 `404 NOT_FOUND`
+
+#### Scenario: 不合法的目標狀態
+
+- **WHEN** 專案負責人以 `status: "removed"` 呼叫改成員狀態
+- **THEN** 回 `422`，那一列的狀態沒變
+
+### Requirement: 最後一位啟用中的專案負責人不能停用或移除
+
+任務只剩一位啟用中的專案負責人時，那一列的「移除」與「停用」SHALL 看得到但不可用（`aria-disabled`），下方一行「最後一位專案負責人不能停用或移除」並以 `aria-describedby` 綁到兩顆按鈕；繞過畫面停用或移除那一列 SHALL 回 `409 TASK_LAST_LEADER` 且不寫入。
+
+來源：規格 03-03 §成員管理 第 24 條、§卡控機制「停用或移除最後一位啟用中的專案負責人」；Scenario 03-03-S343；api-contract §updateTaskMembershipStatus、§deleteTaskMembership；ui-design §成員操作的狀態「最後一位啟用中的專案負責人」。
+
+#### Scenario: 最後一位專案負責人不能停用或移除
+
+- **WHEN** 任務只有一位啟用中的專案負責人，他在成員清單查看自己那一列的操作
+- **THEN** 「移除」與「停用」都看得到、`aria-disabled="true"`，下方寫「最後一位專案負責人不能停用或移除」，兩顆按鈕的 `aria-describedby` 指向那一行；按下去不開確認視窗
+
+#### Scenario: 繞過畫面停用最後一位專案負責人
+
+- **WHEN** 專案負責人直接呼叫停用與移除自己那一列
+- **THEN** 兩次都回 `409 TASK_LAST_LEADER`，`Accept-Language: zh-TW` 時 `message` 是「最後一位專案負責人不能停用或移除。」，他那一列仍是啟用
+
+### Requirement: 停用與移除前先試算影響並二次確認
+
+按「停用」或「移除」SHALL 先讀試算（`openAnnotations`、`pendingReviews`、`annotatorShortfall`、`reviewerShortfall`，只讀不寫），再開二次確認視窗：`role="alertdialog"`、開啟時焦點在「取消」、點遮罩不關、`Esc` 等同取消，取消後焦點回到觸發的按鈕。確認之前 MUST NOT 改變任何資料；確認後通知「成員設定已更新」並重讀清單。試算失敗時不開視窗，通知「沒辦法確認這個操作的影響，請稍後再試。」。
+
+來源：規格 03-03 §成員管理 第 19、20 條、§卡控機制「停用或移除任何成員」；Scenario 03-03-S178；ui-design §成員操作的狀態、W5；clarification Q11。
+
+#### Scenario: 確認視窗點遮罩不關
+
+- **WHEN** 停用的確認視窗開著，專案負責人點視窗外的遮罩
+- **THEN** 視窗仍開著，成員狀態沒變；按 `Esc` 後視窗關閉，狀態沒變
+
+#### Scenario: 確認後才生效
+
+- **WHEN** 專案負責人在「停用林小華（標記員）？」按確認
+- **THEN** 通知「成員設定已更新」，清單裡林小華那一列是「停用」，操作欄換成「移除」與「啟用」
+
+#### Scenario: 試算失敗不開視窗
+
+- **WHEN** 專案負責人按「停用」，試算回 `500`
+- **THEN** 沒有開確認視窗，通知「沒辦法確認這個操作的影響，請稍後再試。」，狀態沒變
+
+#### Scenario: 試算本身不寫入
+
+- **WHEN** 專案負責人對同一列連續讀三次試算
+- **THEN** 三次的 `data` 相同，任務的 `revision` 與那一列的狀態都沒變
+
+### Requirement: 確認視窗的內文依角色、動作與試算結果
+
+確認視窗的標題是「停用{姓名}（{角色}）？」或「移除{姓名}（{角色}）？」，內文依角色與動作選 ui-design 的四種字面；未完成筆數是 0 時 SHALL 省略「{n} 筆…」那一句；移除審核員而待審是 0 時 SHALL 另起一句「他會移出審核設定的名單。」；`annotatorShortfall` 為真時加註啟用中標記員不足、之後發布會被擋；`reviewerShortfall` 為真時加註沒有人能收新的審核工作。警告不擋操作。
+
+來源：規格 03-03 §移除與停用的後果 第 5–8 條、§卡控機制「停用之後啟用中的標記員少於最少標記者數」、§邊界情況「任務只有一位標記員、把他停用」；Scenario 03-03-S178、S182；核准畫面 7；clarification Q5。
+
+#### Scenario: 停用或移除成員都要確認
+
+- **WHEN** 清單裡有一位沒有未完成作業的標記員「林小華」，專案負責人分兩次各做一個操作：(1) 按「停用」；(2) 按「移除」，兩次都在視窗按「取消」
+- **THEN** 兩次都先出現確認視窗，標題分別是「停用林小華（標記員）？」與「移除林小華（標記員）？」，內文沒有「筆還沒送出的作業」那一句
+- **AND** 取消後焦點回到原本按的按鈕，他的狀態仍是啟用，成員清單沒有變
+
+#### Scenario: 人數不足時停用要加註警告
+
+- **WHEN** 任務的最少標記者數是 3、目前剛好 3 位啟用中的標記員，專案負責人按其中一位的「停用」
+- **THEN** 試算回 `annotatorShortfall: true`，確認視窗加註「停用後啟用中的標記員少於 3 位，之後發布會被擋下。」，視窗仍可確認
+
+#### Scenario: 移除沒有待審的審核員另起一句名單的後果
+
+- **WHEN** 審核員「林美華」沒有待審，專案負責人按她的「移除」
+- **THEN** 確認視窗內文有「他會移出審核設定的名單。」，沒有「筆待審會退回」那一句
+
+### Requirement: 停用或移除審核員會移出名冊而重新啟用恢復
+
+停用審核員時，他 SHALL 從有效的審核員名冊與仲裁者名冊移出（存著的勾選保留）；重新啟用時 SHALL 直接生效、不經二次確認，恢復停用前的審核員與仲裁者勾選。移除審核員時，他的名冊勾選 SHALL 一併刪除，之後再加入是新的一列、不恢復。停用審核員後沒有未被指定為仲裁者的啟用中審核員時，確認視窗 SHALL 先警告；操作本身不擋。退回他的待審並重新分派不在本次（數字恆為 0）。
+
+來源：規格 03-03 §審核設定 第 16 條、§移除與停用的後果 第 3、4、7 條、§成員管理 第 25 條；Scenario 03-03-S326、S344、S345（本次驗名冊那一半，待審退回移交 #780）；api-contract §updateTaskMembershipStatus、§deleteTaskMembership、§getTaskMembershipImpact；clarification Q1、Q6、§移出本次的驗收標準。
+
+#### Scenario: 停用審核員會移出名冊
+
+- **WHEN** 審核員名冊有 R1（非仲裁者）與 R2（仲裁者），任務已離開草稿，專案負責人按 R1 的「停用」
+- **THEN** 試算回 `reviewerShortfall: true`，確認視窗警告「停用後沒有人能收新的審核工作，之後發布會被擋下。」
+- **AND** 確認後讀任務設定，`review.reviewerCount` 是 1、`review.arbiterCount` 是 1；讀審核名冊人選，`eligibleReviewers` 沒有 R1
+
+#### Scenario: 重新啟用審核員會恢復勾選
+
+- **WHEN** 承上，專案負責人按 R1 的「啟用」
+- **THEN** 沒有出現確認視窗就生效，通知「成員設定已更新」；讀任務設定 `review.reviewerCount` 是 2；讀審核名冊人選，R1 的 `selected` 是 `true`、`arbiter` 與停用前相同
+
+#### Scenario: 移除有待審的審核員
+
+- **WHEN** 審核員名冊有 R1、R2，專案負責人移除 R1，再以搜尋把同一個帳號重新加成審核員
+- **THEN** 移除後 `review.reviewerCount` 是 1；重新加入後 R1 出現在審核名冊人選，`selected` 是 `false`
+
+### Requirement: 停用與移除在同一個動作裡交給作業與審核的後續處理
+
+停用或移除成員時，系統 SHALL 在同一個動作裡交給作業與審核的後續處理（目前沒有任何後續處理）；後續處理失敗時整個停用或移除 MUST NOT 生效。重新啟用 MUST NOT 取回任何作業。成員清單的審核負荷、審核指派與確認視窗的作業數 SHALL 讀同一個數字來源，在作業與審核資料存在之前一律是 0；「已指派」恆等於待審加已完成。
+
+來源：規格 03-03 §未指派的標記作業 第 13 條、§移除與停用的後果 表與第 1–4 條、§成員管理 第 16、28 條；Scenario 03-03-S174、S179、S181（本次驗停用與交接點那一半，作業退回移交 #772、審核負荷移交 #780）；維護者 2026-12-17 裁定；clarification Q1。
+
+#### Scenario: 停用標記員保留已提交、退回未提交
+
+- **WHEN** 專案負責人停用一位標記員並確認
+- **THEN** 他那一列變停用，系統在同一個動作裡把「這一列成員資格已停用」交給作業的後續處理恰好一次（本次驗停用與交接點；已提交保留、未提交退回未指派池與不再是可指派對象移交 #772）
+
+#### Scenario: 後續處理失敗時停用不生效
+
+- **WHEN** 作業的後續處理在停用時失敗
+- **THEN** 回 `500 INTERNAL_ERROR`，那一列仍是啟用，任務的 `revision` 沒變
+
+#### Scenario: 重新啟用不會自動取回作業
+
+- **WHEN** 已停用的標記員被重新啟用
+- **THEN** 他那一列變啟用，系統沒有呼叫任何作業的後續處理（本次驗啟用且不取回；作業資料移交 #772）
+
+#### Scenario: 審核負荷的已指派是推導值
+
+- **WHEN** 專案負責人讀取成員管理，任務有一位審核員
+- **THEN** 他那一列的 `reviewLoad.assigned` 等於 `pending + completed`，目前三個數都是 0（本次驗欄位與形狀；真實數字移交 #780）
+
+### Requirement: 審核指派區塊恆為唯讀
+
+成員管理的「審核指派」SHALL 顯示唯讀說明、「未指派 {count} 筆」、每位啟用中審核員的已指派、待審、已完成三欄（被勾為仲裁者的有「仲裁」標籤），以及底部依序「爭議池 {count} 項待仲裁」「最終例外池 {count} 項待處置」兩列；MUST NOT 有任何指派或分派按鈕。數字與成員清單的審核負荷同一組；沒有啟用中的審核員時表格一列「還沒有啟用中的審核員。」。審核設定儲存成功後，回到成員管理時審核指派 SHALL 依新的名冊重讀。
+
+來源：規格 03-03 §成員管理 第 26–31 條、§最終例外池；Scenario 03-03-S184、S185、S186、S187、S188（本次驗唯讀、位置、名單與字面，數字為 0；真實數字移交 #780、#781）；api-contract §getTaskMemberOverview；ui-design §元件樹 `ReviewAssignmentPanel`、W8；clarification Q11。
+
+#### Scenario: 審核指派區塊恆為唯讀
+
+- **WHEN** 專案負責人在成員管理查看審核指派，任務有兩位啟用中審核員
+- **THEN** 有兩列，每列有已指派、待審、已完成三欄（都是 0），區塊裡沒有任何按鈕
+
+#### Scenario: 仲裁者有標籤
+
+- **WHEN** 某審核員被勾為仲裁者
+- **THEN** 審核指派區塊他那一列有「仲裁」標籤，`reviewAssignments.reviewers` 他那一項 `arbiter` 為 `true`
+
+#### Scenario: 審核指派與成員清單一致
+
+- **WHEN** 專案負責人比對審核指派區塊與成員清單的審核負荷
+- **THEN** 每位審核員兩邊的已指派與待審數字相同
+
+#### Scenario: 改了審核員名冊負荷即時反映
+
+- **WHEN** 專案負責人在設定分頁把仲裁者從 R1 改成 R2 並儲存，再回到成員管理
+- **THEN** 審核指派區塊 R2 那一列有「仲裁」標籤、R1 沒有，沒有重新整理瀏覽器
+
+#### Scenario: 爭議池與例外池兩列唯讀
+
+- **WHEN** 專案負責人查看審核指派區塊底部
+- **THEN** 依序是「爭議池 0 項待仲裁」與「最終例外池 0 項待處置」，兩列都沒有按鈕
+
+#### Scenario: 沒有啟用中的審核員
+
+- **WHEN** 任務沒有任何啟用中的審核員
+- **THEN** 審核指派的表格只有一列「還沒有啟用中的審核員。」，池子兩列仍顯示 0
+
+### Requirement: 成員管理的載入中、載入失敗與沒有未儲存變更
+
+第一次切到成員管理、讀取還沒回來時 SHALL 顯示三張卡片的骨架並播報一次「載入中」；換頁時保留上一頁內容直到新頁回來。讀取失敗（不是失去權限）時只有成員管理的內容區寫「這個分頁載入失敗」「其他分頁仍然可以使用。重試會重新載入整個頁面。」與「重試」，審核指派沒有自己的失敗或重試。讀取遇到失去權限時交給任務詳情的無權限或找不到處理。搜尋關鍵字與邀請欄的內容 MUST NOT 算未儲存變更，離開分頁或關頁籤不問。
+
+來源：規格 03-03 §載入中、空的與載入失敗 第 1、4、5 條；ui-design §畫面狀態「成員管理分頁」、U12；clarification Q8。
+
+#### Scenario: 成員管理載入中顯示骨架
+
+- **WHEN** 第一次切到成員管理，讀取成員管理還沒回來
+- **THEN** 內容區有三張卡片的骨架與一個內容為「載入中」的 `role="status"`，沒有任何成員資料
+
+#### Scenario: 載入失敗顯示重試
+
+- **WHEN** 讀取成員管理回 `500`，專案負責人在成員管理分頁按「重試」，下一次讀取成功
+- **THEN** 先顯示「這個分頁載入失敗」「其他分頁仍然可以使用。重試會重新載入整個頁面。」與「重試」，標頭與分頁列都在；按下後顯示三張卡片，瀏覽器沒有重新整理
+
+#### Scenario: 填了搜尋與邀請也不問就離開
+
+- **WHEN** 專案負責人在搜尋框輸入 `小明`、邀請欄輸入 `a@example.com`，再切到概覽並關閉這個工作頁籤
+- **THEN** 兩次都沒有出現「放棄未儲存的變更？」
+
+#### Scenario: 讀取成員管理時失去權限
+
+- **WHEN** 已經顯示過任務的頁籤切到成員管理時，讀取回 `403 PERMISSION_DENIED`
+- **THEN** 內容區換成任務詳情的無權限面板，沒有成員管理的「重試」

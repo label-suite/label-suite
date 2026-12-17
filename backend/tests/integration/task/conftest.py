@@ -1,0 +1,102 @@
+"""Fixtures for the task integration tests that write audit records or send mail.
+
+``audit_db`` is ``account_db`` for tests that write audit records (a change of a task's
+data isolation): audit rows cannot be deleted and restrict deleting the accounts they
+name, so it resets the audit schema around the test, after emptying the task tables (the
+task revision refuses to step down over task rows); ``audit_client`` serves the harness
+app on top of it and stops before the reset on exit. ``mail_client`` serves the
+production app with mail configured, also on top of ``audit_db``, where ``resend``
+answers the provider's API at the network boundary; ``mail_app`` lets a test reach the
+app it serves.
+"""
+
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from app.main import create_app
+from app.modules.task.models import (
+    Task,
+    TaskConfigVersion,
+    TaskCreationRequest,
+    TaskGuidelineVersion,
+    TaskMemberInvitation,
+    TaskMembership,
+    TaskReviewerRosterMember,
+)
+from tests.conftest import run_alembic
+from tests.integration.conftest import reset_audit_schema
+from tests.support.lockout import FakeLoginFailureStore
+from tests.support.registration import mail_settings, serve
+from tests.support.resend import FakeResend
+
+TASK_TABLES = (
+    TaskReviewerRosterMember,
+    TaskMemberInvitation,
+    TaskMembership,
+    TaskCreationRequest,
+    TaskConfigVersion,
+    TaskGuidelineVersion,
+    Task,
+)
+"""The task tables, children first."""
+
+
+async def _reset(engine: AsyncEngine) -> None:
+    """Empty the task tables, then reset the audit schema and the accounts."""
+    await run_alembic(engine, "upgrade", "head")
+    async with engine.begin() as conn:
+        for model in TASK_TABLES:
+            await conn.execute(delete(model))
+    await reset_audit_schema(engine)
+
+
+@pytest.fixture
+async def audit_db(migrated_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    """Yield a session on the test database with no account, task or audit rows."""
+    await _reset(migrated_engine)
+    try:
+        async with async_sessionmaker(migrated_engine, expire_on_commit=False)() as session:
+            yield session
+    finally:
+        await _reset(migrated_engine)
+
+
+@pytest.fixture
+async def audit_client(app: FastAPI, audit_db: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
+    """Yield a client for the harness app; its engine is disposed before ``audit_db`` resets."""
+    async with serve(app) as http:
+        yield http
+
+
+@pytest.fixture
+def resend(monkeypatch: pytest.MonkeyPatch) -> FakeResend:
+    """Answer the mail provider's API at the network boundary."""
+    fake = FakeResend()
+    fake.install(monkeypatch)
+    return fake
+
+
+@pytest.fixture
+def mail_app(tmp_path: Path, migrated_engine: AsyncEngine) -> FastAPI:
+    """The production app with mail configured and one fake store for the counts."""
+    app = create_app(mail_settings(tmp_path))
+    store = FakeLoginFailureStore()
+    app.state.login_failure_store = store
+    app.state.reauth_attempt_store = store
+    app.state.email_change_limit_store = store
+    return app
+
+
+@pytest.fixture
+async def mail_client(
+    mail_app: FastAPI, audit_db: AsyncSession, resend: FakeResend
+) -> AsyncIterator[httpx.AsyncClient]:
+    """Yield a client for the mail-configured app; stopped before ``audit_db`` resets."""
+    async with serve(mail_app) as http:
+        yield http

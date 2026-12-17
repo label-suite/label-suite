@@ -5,10 +5,10 @@ import type { ToastNotice } from "@/components/ui/toast";
 
 import { TabLoadError } from "../tab-load-error";
 import { BasicInfoSection } from "./basic-info/basic-info-section";
+import { GuidelineSection } from "./guideline/guideline-section";
 import { LabelSettingsSection } from "./label-settings/label-settings-section";
-import { editAccess } from "./edit-access";
-import { SectionActions } from "./section-actions";
-import { SectionNotAvailable } from "./section-not-available";
+import { SamplingSection } from "./sampling/sampling-section";
+import { ReviewSettingsSection } from "./review/review-settings-section";
 import { SettingsContext, type SettingsContextValue } from "./settings-context";
 import { discardSettingsEdit } from "./settings-edit-store";
 import {
@@ -17,7 +17,6 @@ import {
   requestSettingsFocus,
   sectionNavId,
 } from "./settings-focus";
-import { SettingsSectionCard } from "./settings-section-card";
 import { SettingsSectionNav } from "./settings-section-nav";
 import { SettingsSkeleton } from "./settings-skeleton";
 import type { GuardLeave } from "./use-section-editor";
@@ -38,37 +37,8 @@ export interface SettingsTabProps {
   onAccessLoss: () => void;
   /** Raises the shell's notice. */
   notify: (notice: ToastNotice) => void;
-}
-
-/** Props of {@link ReadOnlySection}. */
-interface ReadOnlySectionProps {
-  /** The section shown. */
-  section: SettingsSection;
-  /** The task read. */
-  task: TaskDetailData;
-}
-
-/** A section whose content is not open yet: the title row and one sentence (W1). */
-function ReadOnlySection({ section, task }: ReadOnlySectionProps) {
-  return (
-    <SettingsSectionCard
-      section={section}
-      actions={
-        <SectionActions
-          section={section}
-          access={editAccess(task.viewer, task.status, section)}
-          editing={false}
-          saving={false}
-          canSave={false}
-          onEdit={() => undefined}
-          onCancel={() => undefined}
-          onSave={() => undefined}
-        />
-      }
-    >
-      <SectionNotAvailable />
-    </SettingsSectionCard>
-  );
+  /** Switches to member management through the leave guard; absent when not offered. */
+  onOpenMembers?: () => void;
 }
 
 /**
@@ -86,6 +56,7 @@ export function SettingsTab({
   onRetry,
   onAccessLoss,
   notify,
+  onOpenMembers,
 }: SettingsTabProps) {
   const read = useTaskSettings(task.id);
   const { section, selectSection } = useSettingsSection();
@@ -113,6 +84,7 @@ export function SettingsTab({
     guardLeave,
     onAccessLoss,
     notify,
+    openMembers: onOpenMembers,
   };
   const choose = (next: SettingsSection) => {
     guardLeave(() => {
@@ -131,9 +103,9 @@ export function SettingsTab({
         </div>
         {section === "basic" ? <BasicInfoSection /> : null}
         {section === "labeling" ? <LabelSettingsSection /> : null}
-        {section !== "basic" && section !== "labeling" ? (
-          <ReadOnlySection key={section} section={section} task={task} />
-        ) : null}
+        {section === "guideline" ? <GuidelineSection /> : null}
+        {section === "sampling" ? <SamplingSection /> : null}
+        {section === "review" ? <ReviewSettingsSection /> : null}
       </div>
     </SettingsContext>
   );

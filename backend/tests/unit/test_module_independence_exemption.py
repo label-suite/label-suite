@@ -1,10 +1,11 @@
 """The cross-module imports the independence contract lets through (ADR-003 D12).
 
-backend-code-boundaries: role settings' change history (#729) and the task settings
-(#764) read actor names through ``account_service.actor_names``, so
-``admin.service.operation_log`` and ``task.service.settings`` may import
-``account.service`` and nothing else may. Each test runs the real contracts on a sample
-tree built by ``build_tree``, which already holds the exempt import.
+backend-code-boundaries: role settings' change history (#729) and the task settings (#764)
+read actor names through ``account_service.actor_names``, and task member management (#766)
+reads accounts through its member functions, so ``admin.service.operation_log``,
+``task.service.settings`` and ``task.service.member_directory`` may import
+``account.service`` and nothing else may. Each test runs the real contracts on a sample tree
+built by ``build_tree``, which already holds the exempt import.
 """
 
 from pathlib import Path

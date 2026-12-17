@@ -11,8 +11,10 @@
  *   own session — and signs it in.
  * - `roleState` signs in once and returns the context's storageState, for a
  *   journey that wants several pages sharing one session of a role.
+ * - `taskRolesAnswered` waits for the sidebar's task-role summary, before a
+ *   journey clicks an item that the answer decides to block or let through.
  */
-import type { Browser, BrowserContext, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Page, Response } from "@playwright/test";
 
 import { expect } from "./index.ts";
 
@@ -48,6 +50,20 @@ export async function submitSignIn(page: Page, who: Credentials): Promise<void> 
 export async function signIn(page: Page, who: Credentials): Promise<void> {
   await submitSignIn(page, who);
   await expect(page).toHaveURL(pathIs(LANDING_PATH));
+}
+
+/** The task-role summary the sidebar reads (task-members-settings design D11). */
+export const TASK_ROLE_SUMMARY_PATH = "/api/v1/task-role-summary";
+
+/**
+ * Starts waiting for the next successful task-role summary on `page`. Call it
+ * before signing in and await it before clicking 標記作業 or 資料集分析: the
+ * sidebar blocks those clicks only on an answer, never while it is loading.
+ */
+export function taskRolesAnswered(page: Page): Promise<Response> {
+  return page.waitForResponse(
+    (response) => new URL(response.url()).pathname === TASK_ROLE_SUMMARY_PATH && response.ok(),
+  );
 }
 
 /** Opens a new browser context (a separate device) signed in as `who`. */

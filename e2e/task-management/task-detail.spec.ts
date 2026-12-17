@@ -158,7 +158,9 @@ test.describe("who sees which tabs", () => {
     await expect(card.getByText("推進操作尚未開放")).toBeVisible();
     await expect(card.getByText("只有專案負責人能操作")).toHaveCount(0);
     await selectTab(page, "成員管理");
-    await expect(panelOf(page, "成員管理")).toHaveText(NOT_AVAILABLE);
+    await expect(
+      panelOf(page, "成員管理").getByRole("table", { name: "目前成員清單", exact: true }),
+    ).toBeVisible();
   });
 
   test("[03-03-S53] 審核員直連設定分頁正常進入: the label settings, read-only throughout, Tab reaches no edit control", async ({
@@ -199,16 +201,15 @@ test.describe("who sees which tabs", () => {
     await context.close();
   });
 
-  test("[03-03-S55] 審核員的網址給專案負責人看得到 (the shell half: member management with its page kept; the page itself waits for #766)", async ({
+  test("a direct address opens member management for the project leader (the page of members is task-members.spec.ts)", async ({
     page,
   }) => {
     const { task } = await signedInWith(page, ["project_leader"]);
-    const address = "&tab=member-management&mm_page=2";
 
-    await page.goto(detailHref(task.id, address));
+    await page.goto(detailHref(task.id, "&tab=member-management"));
 
     await expect(detailTab(page, "成員管理")).toHaveAttribute("aria-selected", "true");
-    await expect(page).toHaveURL(detailUrl(task.id, address));
+    await expect(page).toHaveURL(detailUrl(task.id, "&tab=member-management"));
     await expect(toast(page).filter({ hasText: REVIEWER_NOTICE })).toHaveCount(0);
   });
 });

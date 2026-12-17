@@ -23,6 +23,7 @@ import {
   createGoogleLink,
   createGoogleLinkChange,
   createGoogleSession,
+  getGetTaskRoleSummaryQueryKey,
 } from "@/api/generated/label-suite";
 import { PROFILE_HREF } from "@/lib/route-paths";
 
@@ -30,6 +31,7 @@ import { noticeState, type LoginNotice } from "./notice";
 import { LANDING_PATH, LOGIN_PATH } from "./paths";
 import { PageBackdrop } from "./route-guards";
 import { reloadSessionState, sessionQueryOptions } from "./session-query";
+import { acceptTaskInvitation, takeStashedTaskInvitation } from "./task-invitation";
 
 /** The `state` prefix of a link flow (api-contract §createGoogleLinkAuthorization). */
 const LINK_STATE_PREFIX = "link.";
@@ -123,7 +125,11 @@ function backToLogin(
   });
 }
 
-/** Completes a sign-in, then lets the session decide where to go. */
+/**
+ * Completes a sign-in, then lets the session decide where to go. A task
+ * invitation the sign-in page stashed before leaving for Google is accepted
+ * first, whatever its answer (task-members-settings design D10).
+ */
 async function completeSignIn(exit: Exit, code: string, state: string): Promise<void> {
   try {
     await createGoogleSession({ code, state });
@@ -135,6 +141,11 @@ async function completeSignIn(exit: Exit, code: string, state: string): Promise<
   if (session.kind === "signedOut") {
     backToLogin(exit, session.notice ?? "unavailable", session.traceId);
     return;
+  }
+  const invitation = takeStashedTaskInvitation();
+  if (invitation !== null) {
+    await acceptTaskInvitation(invitation);
+    await exit.queryClient.invalidateQueries({ queryKey: getGetTaskRoleSummaryQueryKey() });
   }
   void exit.navigate(LANDING_PATH, { replace: true });
 }

@@ -209,10 +209,8 @@
     "readOnly": {
       "notDraft": "任務已離開草稿狀態",
       "reviewer": "只有專案負責人能編輯",
-      "noPermission": "你沒有編輯任務設定的權限",
-      "notOpen": "這個區塊尚未開放"
+      "noPermission": "你沒有編輯任務設定的權限"
     },
-    "notAvailable": "這個區塊尚未開放，其他區塊可以照常使用。",
     "empty": "—",
     "required": "必填",
     "basic": {
@@ -295,6 +293,213 @@
       "notDraft": "任務已經不是草稿，這個區塊不能再改，這次的變更沒有儲存。",
       "conflict": "這個區塊在你編輯時已經被更新，這次的變更沒有儲存。請按「取消」放棄變更，再重新編輯。",
       "tooLarge": "設定內容太大，無法儲存。請縮減內容後再按一次「儲存」。"
+    },
+    "guideline": {
+      "rows": {
+        "status": "說明內容狀態",
+        "attachments": "附件清單",
+        "summary": "說明內容摘要"
+      },
+      "states": {
+        "both": "說明與附件都有",
+        "text": "已填寫說明",
+        "files": "已上傳附件",
+        "none": "尚無說明"
+      },
+      "noAttachments": "無附件",
+      "attachmentSeparator": "，",
+      "newTab": "（在新分頁開啟）",
+      "noSummary": "尚無說明內容",
+      "ellipsis": "…",
+      "forceOn": "已啟用",
+      "forceOff": "未啟用",
+      "forceLocked": "只能在草稿狀態修改：標記開始之後再改，會改變已經在作答的人看到說明的前提。",
+      "tooLong": "說明最多 {{max}} 字，目前 {{count}} 字，請刪減後再儲存。",
+      "saved": "標記說明已更新"
+    },
+    "sampling": {
+      "rows": {
+        "samplingValue": "每回合抽樣筆數",
+        "minAnnotators": "最少標記者數",
+        "isolation": "資料隔離狀態",
+        "isolationChange": "隔離異動"
+      },
+      "samplingValue": "每回合 {{n}} 筆",
+      "smallSample": "樣本數過小時，IAA 指標僅為描述性估計，不具統計推論意義。",
+      "isolated": "已隔離",
+      "notIsolated": "未隔離",
+      "lastChange": "最後異動：{{actor}} · {{time}}",
+      "changeValues": "{{before}} → {{after}}",
+      "noChange": "尚無異動",
+      "reset": "已重設為預設值",
+      "samplingHelpText": "每回合抽樣筆數要是 1 以上的整數；上限由平台在儲存時檢查，超過會顯示提示。試標只抽資料集的一部分。",
+      "samplingInvalid": "每回合抽樣筆數要是 1 以上的整數。",
+      "samplingOutOfRange": "每回合抽樣筆數超出可抽樣的範圍，請調低後再儲存。",
+      "minAnnotatorsLabel": "最少標記者數",
+      "minAnnotatorsError": "最少標記者數需 >= 2。",
+      "isolationToggle": "是否啟用資料隔離（試標 / 正式）",
+      "isolationToggleDescription": "啟用時可避免試標結果污染正式標記資料。",
+      "isolationRisk": "關掉後，試標與正式標記的資料與結果可能混用，這個影響無法復原。",
+      "isolationDialog": {
+        "title": "關掉資料隔離？",
+        "description": "關掉後，試標與正式標記的資料與結果可能混用，這個影響無法復原。操作者、時間與設定值會寫進異動紀錄。",
+        "cancel": "取消",
+        "confirm": "關掉隔離"
+      },
+      "saved": "抽樣設定已更新"
+    },
+    "review": {
+      "rows": {
+        "reviewers": "審核員",
+        "arbiters": "仲裁者"
+      },
+      "reviewerCount": "已勾選 {{count}} 人",
+      "noReviewers": "未勾選審核員",
+      "arbiterCount": "仲裁者 {{count}} 人",
+      "noArbiters": "未指定仲裁者",
+      "arbiterNote": "被指定者保留處理仲裁，不會收到新的審核工作；仲裁時不能裁自己審過的那一單位。可留空，留空時由專案負責人裁定爭議。",
+      "arbiterEmpty": "先勾選審核員，才能從中指定仲裁者。",
+      "arbiterDropped": "{{name}}已取消審核員，仲裁者也一併取消，儲存後生效。",
+      "noEligible": "這個任務還沒有啟用中的審核員。先到「成員管理」加入審核員，再回來勾選。",
+      "goToMembers": "前往成員管理",
+      "required": "請至少勾選一位審核員。",
+      "noPlainReviewer": "請至少保留一位未被指定為仲裁者的審核員",
+      "rosterChanged": "勾選的審核員有人已被停用或移除，清單已更新，請再確認一次。",
+      "loadFailed": "審核員人選載入失敗。",
+      "retry": "重試",
+      "saved": "審核設定已更新"
+    }
+  },
+  "members": {
+    "add": {
+      "title": "加入成員",
+      "subtitle": "可透過搜尋平台現有成員，或直接填寫電子郵件寄送邀請加入任務。"
+    },
+    "search": {
+      "title": "搜尋平台成員",
+      "description": "支援以帳號、姓名或電子郵件搜尋目前平台成員。",
+      "placeholder": "輸入帳號、姓名或電子郵件",
+      "label": "搜尋平台成員",
+      "roleLabel": "要指派的任務角色",
+      "tableLabel": "搜尋平台成員結果",
+      "columns": {
+        "account": "帳號",
+        "name": "姓名",
+        "email": "電子郵件",
+        "taskCount": "目前已在任務數量",
+        "actions": "操作"
+      },
+      "hint": "請輸入至少 {{count}} 個字",
+      "empty": "找不到符合的成員。可以改用電子郵件邀請。",
+      "failed": "搜尋失敗，請重試。",
+      "retry": "重試",
+      "searching": "搜尋中",
+      "add": "加入任務",
+      "addLabel": "以{{role}}加入{{name}}"
+    },
+    "invite": {
+      "title": "電子郵件邀請",
+      "description": "填寫對方電子郵件並指定任務角色後，寄送邀請加入任務。",
+      "placeholder": "輸入邀請電子郵件",
+      "label": "邀請的電子郵件",
+      "roleLabel": "要指派的任務角色",
+      "send": "寄送邀請",
+      "invalid": "請輸入有效的電子郵件",
+      "duplicate": "這個電子郵件已經以{{role}}受邀或加入，不能重複邀請。",
+      "notSent": "邀請沒有寄出，請稍後再試。",
+      "unavailable": "這個平台沒有設定寄信服務，無法寄送邀請。請改用搜尋加入已有帳號的成員。"
+    },
+    "roles": {
+      "project_leader": "專案負責人",
+      "reviewer": "審核員",
+      "annotator": "標記員"
+    },
+    "statuses": {
+      "active": "啟用",
+      "disabled": "停用",
+      "invited": "邀請中"
+    },
+    "list": {
+      "title": "目前成員清單",
+      "subtitle": "任務角色在加入時決定，既有成員不可中途改角色；如需變更請移除後重新加入。",
+      "tableLabel": "目前成員清單",
+      "columns": {
+        "name": "姓名",
+        "email": "電子郵件",
+        "taskRole": "任務角色",
+        "reviewLoad": "審核負荷",
+        "status": "狀態",
+        "joinedAt": "加入時間",
+        "lastActivity": "最後活動",
+        "actions": "操作"
+      },
+      "reviewLoad": "{{assigned}} 筆 · {{pending}} 待審",
+      "empty": "—",
+      "deletedUser": "已刪除的使用者 #{{code}}",
+      "remove": "移除",
+      "disable": "停用",
+      "enable": "啟用",
+      "removeLabel": "移除{{name}}（{{role}}）",
+      "disableLabel": "停用{{name}}（{{role}}）",
+      "enableLabel": "啟用{{name}}（{{role}}）",
+      "lastLeader": "最後一位專案負責人不能停用或移除"
+    },
+    "pagination": {
+      "label": "成員清單分頁",
+      "info": "共 {{total}} 筆 · 第 {{page}} / {{pages}} 頁",
+      "pageSize": "每頁顯示",
+      "pageSizeOption": "{{size}} 筆/頁",
+      "previous": "上一頁",
+      "next": "下一頁"
+    },
+    "dialog": {
+      "disableTitle": "停用{{name}}（{{role}}）？",
+      "removeTitle": "移除{{name}}（{{role}}）？",
+      "annotatorKept": "已送出的標記會保留並計入統計。",
+      "annotatorOpen": "{{count}} 筆還沒送出的作業會改為未指派，草稿一併作廢。",
+      "noTakeBack": "重新啟用後不會自動取回。",
+      "otherRoles": "其他任務角色不受影響。",
+      "reviewerKept": "已完成的審核會保留。",
+      "reviewerPendingDisable": "{{count}} 筆待審會退回，由系統重新分派。",
+      "reviewerOffWhileDisabled": "停用期間會移出審核設定的名單，重新啟用時恢復。",
+      "reviewerPendingRemove": "{{count}} 筆待審會退回，由系統重新分派，並移出審核設定的名單。",
+      "reviewerOffRoster": "他會移出審核設定的名單。",
+      "annotatorShortfallDisable": "停用後啟用中的標記員少於 {{min}} 位，之後發布會被擋下。",
+      "annotatorShortfallRemove": "移除後啟用中的標記員少於 {{min}} 位，之後發布會被擋下。",
+      "reviewerShortfallDisable": "停用後沒有人能收新的審核工作，之後發布會被擋下。",
+      "reviewerShortfallRemove": "移除後沒有人能收新的審核工作，之後發布會被擋下。",
+      "cancel": "取消",
+      "disable": "停用",
+      "remove": "移除"
+    },
+    "notices": {
+      "updated": "成員設定已更新",
+      "invited": "邀請已寄出，等待對方接受後加入任務",
+      "addFailed": "加入失敗，請稍後再試。",
+      "duplicate": "他已經是這個任務的{{role}}，清單已更新。",
+      "changed": "這位成員的狀態已經改變，清單已更新。",
+      "impactFailed": "沒辦法確認這個操作的影響，請稍後再試。",
+      "failed": "操作失敗，請稍後再試。"
+    },
+    "review": {
+      "title": "審核指派",
+      "note": "審核指派一律由系統自動執行：試標以樣本為單位、正式標記平均分派給被勾選的審核員；此區塊僅呈現結果，不提供手動操作。",
+      "unassigned": "未指派 {{count}} 筆",
+      "tableLabel": "審核指派",
+      "columns": {
+        "reviewer": "審核員",
+        "assigned": "已指派",
+        "pending": "待審",
+        "completed": "已完成"
+      },
+      "arbiter": "仲裁",
+      "disputes": "爭議池 {{count}} 項待仲裁",
+      "exceptions": "最終例外池 {{count}} 項待處置",
+      "empty": "還沒有啟用中的審核員。"
+    },
+    "denied": {
+      "title": "無權限管理任務成員",
+      "description": "你目前沒有管理這個任務成員的權限，其他分頁仍然可以使用；需要時請聯絡管理員。"
     }
   }
 }

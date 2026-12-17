@@ -1,12 +1,12 @@
 """Task-settings reads of the task module (repository layer; B1, B4, B5).
 
 ``TaskSettingsRepository.find_settings`` reads an open task with its current configuration
-version in one ``SELECT``; the composite key from the task to its current version keeps the
-version the task's own. ``update_current`` writes the task in one conditional ``UPDATE``
-that decides and writes together: an open draft, still at the ``updated_at`` the caller
-compared, with the caller as an effective project leader (``active_membership``).
-``add_config_version`` adds the next version. Nothing here commits: the caller owns the
-transaction.
+and guideline versions in one ``SELECT``; the composite keys from the task to its current
+versions keep the versions the task's own. ``update_current`` writes the task in one
+conditional ``UPDATE`` that decides and writes together: an open draft, still at the
+``updated_at`` the caller compared, with the caller as an effective project leader
+(``active_membership``). ``add_config_version`` adds the next version. Nothing here
+commits: the caller owns the transaction.
 """
 
 import typing
@@ -19,15 +19,16 @@ from typing import Any
 from sqlalchemy import CursorResult, and_, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.models import Task, TaskConfigVersion, TaskMembership
+from app.modules.task.models import Task, TaskConfigVersion, TaskGuidelineVersion, TaskMembership
 from app.modules.task.repository.memberships import active_membership
+from app.modules.task.repository.sections import GuidelineRow
 
 __all__ = ["TaskCurrentValues", "TaskSettingsRepository", "TaskSettingsRow"]
 
 
 @dataclass(frozen=True)
 class TaskSettingsRow:
-    """An open task and its current configuration version, as the settings read them.
+    """An open task and its current versions, as the settings read them.
 
     Attributes:
         id: The task ID.
@@ -40,6 +41,11 @@ class TaskSettingsRow:
         config_version_id: The current configuration version.
         config_payload: That version's ``config_payload``.
         content_digest: That version's digest.
+        min_annotators: The fewest annotators per record.
+        isolation_enabled: Whether data isolation is on.
+        force_guideline: Whether the guideline is shown before annotating starts.
+        reset_setting_keys: The stored keys of the settings an impact confirmation reset.
+        guideline: The current guideline version.
     """
 
     id: uuid.UUID
@@ -52,6 +58,11 @@ class TaskSettingsRow:
     config_version_id: uuid.UUID
     config_payload: dict[str, Any]
     content_digest: str
+    min_annotators: int
+    isolation_enabled: bool
+    force_guideline: bool
+    reset_setting_keys: tuple[str, ...]
+    guideline: GuidelineRow
 
 
 @dataclass(frozen=True)
@@ -63,11 +74,13 @@ class TaskCurrentValues:
         config_version_id: The current configuration version; the stored one when the
             configuration did not change.
         sampling_value: Records sampled per round.
+        reset_setting_keys: The stored keys of the settings reset and not saved again.
     """
 
     name: str
     config_version_id: uuid.UUID
     sampling_value: int
+    reset_setting_keys: tuple[str, ...]
 
 
 class TaskSettingsRepository:
@@ -81,7 +94,7 @@ class TaskSettingsRepository:
         self._session = session
 
     async def find_settings(self, task_id: uuid.UUID) -> TaskSettingsRow | None:
-        """Return the open task and its current configuration version, or ``None``.
+        """Return the open task and its current configuration and guideline, or ``None``.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
@@ -96,15 +109,33 @@ class TaskSettingsRepository:
                     Task.created_at,
                     Task.updated_at,
                     Task.sampling_value,
+                    Task.min_annotators,
+                    Task.isolation_enabled,
+                    Task.force_guideline,
+                    Task.reset_setting_keys,
                     TaskConfigVersion.id.label("config_version_id"),
                     TaskConfigVersion.config_payload,
                     TaskConfigVersion.content_digest,
+                    TaskGuidelineVersion.id.label("guideline_id"),
+                    TaskGuidelineVersion.version_no.label("guideline_version_no"),
+                    TaskGuidelineVersion.annotator_guideline_text,
+                    TaskGuidelineVersion.annotator_guideline_assets,
+                    TaskGuidelineVersion.reviewer_guideline_text,
+                    TaskGuidelineVersion.reviewer_guideline_assets,
+                    TaskGuidelineVersion.content_digest.label("guideline_digest"),
                 )
                 .join(
                     TaskConfigVersion,
                     and_(
                         TaskConfigVersion.id == Task.current_config_version_id,
                         TaskConfigVersion.task_id == Task.id,
+                    ),
+                )
+                .join(
+                    TaskGuidelineVersion,
+                    and_(
+                        TaskGuidelineVersion.id == Task.current_guideline_version_id,
+                        TaskGuidelineVersion.task_id == Task.id,
                     ),
                 )
                 .where(Task.id == task_id, Task.archived_at.is_(None))
@@ -123,6 +154,19 @@ class TaskSettingsRepository:
             config_version_id=row.config_version_id,
             config_payload=dict(row.config_payload),
             content_digest=row.content_digest,
+            min_annotators=row.min_annotators,
+            isolation_enabled=row.isolation_enabled,
+            force_guideline=row.force_guideline,
+            reset_setting_keys=tuple(row.reset_setting_keys),
+            guideline=GuidelineRow(
+                id=row.guideline_id,
+                version_no=row.guideline_version_no,
+                annotator_text=row.annotator_guideline_text,
+                annotator_assets=tuple(row.annotator_guideline_assets),
+                reviewer_text=row.reviewer_guideline_text,
+                reviewer_assets=tuple(row.reviewer_guideline_assets),
+                content_digest=row.guideline_digest,
+            ),
         )
 
     async def update_current(
@@ -144,7 +188,7 @@ class TaskSettingsRepository:
             task_id: The task.
             expected_updated_at: The ``updated_at`` the caller compared its revision with.
             leader_user_id: The caller, who must still lead the task.
-            values: The name, current configuration version and sample to write.
+            values: The name, current configuration version, sample and reset marks.
             now: The new ``updated_at``.
 
         Returns:
@@ -171,6 +215,7 @@ class TaskSettingsRepository:
                 name=values.name,
                 current_config_version_id=values.config_version_id,
                 sampling_value=values.sampling_value,
+                reset_setting_keys=list(values.reset_setting_keys),
                 updated_at=now,
             )
             .execution_options(synchronize_session=False)

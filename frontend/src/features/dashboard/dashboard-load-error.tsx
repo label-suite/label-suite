@@ -1,6 +1,7 @@
 import { CircleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { TraceIdLine } from "@/components/trace-id-line";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useFocusOnMount } from "@/lib/use-focus-on-mount";
@@ -16,20 +17,24 @@ export interface DashboardLoadErrorProps {
    * again (design D9), so focus does not fall back to the page start.
    */
   focusOnMount?: boolean;
+  /** The failed read's trace id, drawn under the description; null or absent draws nothing. */
+  traceId?: string | null;
 }
 
 /**
  * The layout area when the task roles failed to load (spec 02-01 §這一頁顯示
  * 哪一種版面 13–15; the page-only `.dashboard-error-state`): an alert with an
  * icon, the fixed title and description, and Retry. It never shows the
- * server's message or code. The task-role source does not send a real request
- * yet, so there is no trace id and no trace id line here (error-trace-id design
- * D8). Once a real data source is wired in, its failed branch calls
- * `traceIdOf(query.error)`, and this component takes a `traceId` and draws
- * `TraceIdLine` under the description. Retry is not marked busy: the page
+ * server's message or code. The failed task-role read's trace id, when it has
+ * one, is drawn under the description with `TraceIdLine` (error-trace-id
+ * design D8; task-members-settings design D22). Retry is not marked busy: the page
  * swaps this panel for the skeleton, so there is nothing left to press twice.
  */
-export function DashboardLoadError({ onRetry, focusOnMount = false }: DashboardLoadErrorProps) {
+export function DashboardLoadError({
+  onRetry,
+  focusOnMount = false,
+  traceId = null,
+}: DashboardLoadErrorProps) {
   const { t } = useTranslation("dashboard");
   const retryRef = useFocusOnMount<HTMLButtonElement>(focusOnMount);
 
@@ -44,6 +49,7 @@ export function DashboardLoadError({ onRetry, focusOnMount = false }: DashboardL
       <p className="mb-(--space-sm) text-(length:--text-label) text-muted-foreground">
         {t("error.description")}
       </p>
+      <TraceIdLine traceId={traceId} />
       <Button
         ref={retryRef}
         type="button"

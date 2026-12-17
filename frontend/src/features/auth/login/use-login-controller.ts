@@ -5,6 +5,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { traceIdOf } from "@/api/api-error";
 import { createSession, getGoogleAuthorization } from "@/api/generated/label-suite";
@@ -12,6 +13,7 @@ import { createSession, getGoogleAuthorization } from "@/api/generated/label-sui
 import { goToExternalUrl } from "@/lib/external-navigation";
 import { noticeForSignInError, type CarriedLoginNotice, type LoginNotice } from "../notice";
 import { reloadSessionState, type SessionState } from "../session-query";
+import { readTaskInvitation, stashTaskInvitation } from "../task-invitation";
 
 /** The two fields of the form. */
 export type LoginField = "email" | "password";
@@ -79,6 +81,7 @@ function bannerAfterCheck(state: Extract<SessionState, { kind: "signedOut" }>): 
  */
 export function useLoginController(initialNotice: CarriedLoginNotice | null): LoginController {
   const queryClient = useQueryClient();
+  const [search] = useSearchParams();
   const [values, setValues] = useState<Record<LoginField, string>>({ email: "", password: "" });
   const [missing, setMissing] = useState(NONE_MISSING);
   // The sentence and its trace id live in one value, so one never outlives the other.
@@ -130,6 +133,9 @@ export function useLoginController(initialNotice: CarriedLoginNotice | null): Lo
       if (!isHttpUrl(url)) {
         throw new Error("The authorisation URL is not an http(s) URL");
       }
+      // A task invitation link's code waits for the Google callback (task-members-settings D10).
+      const invitation = readTaskInvitation(search);
+      if (invitation !== null) stashTaskInvitation(invitation);
       // The page stays frozen while the browser leaves.
       goToExternalUrl(url);
     } catch (error: unknown) {

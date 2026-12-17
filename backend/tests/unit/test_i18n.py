@@ -50,6 +50,7 @@ from app.modules.task.errors import (
     TaskDeleteForbiddenError,
     TaskNotDraftError,
 )
+from tests.unit.task.test_task_member_errors import CASES as MEMBER_ERROR_CASES
 
 # --- resolve_locale -------------------------------------------------------------------
 
@@ -321,6 +322,7 @@ EXPECTED_MESSAGES = {
         "這次儲存會重設其他設定，確認之後才能儲存。",
         "This save resets other settings, so it needs your confirmation first.",
     ),
+    **{key: (zh_tw, en) for _error, _status, _code, key, zh_tw, en in MEMBER_ERROR_CASES},
 }
 
 

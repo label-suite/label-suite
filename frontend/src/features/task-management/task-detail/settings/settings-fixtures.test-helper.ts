@@ -71,6 +71,20 @@ export function settingsData(
     createdAt: "2026-12-10T02:00:00Z",
     updatedAt: "2026-12-17T03:15:42.123456Z",
     revision: REVISION,
+    guideline: {
+      versionNo: 1,
+      forceGuideline: false,
+      annotator: { text: "", attachments: [] },
+      reviewer: { text: "", attachments: [] },
+    },
+    sampling: {
+      samplingValue: 12,
+      minAnnotators: 2,
+      isolationEnabled: true,
+      isolationLastChange: null,
+    },
+    review: { reviewerCount: 0, arbiterCount: 0 },
+    resetSettings: [],
     ...overrides,
   };
 }

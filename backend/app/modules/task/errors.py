@@ -13,6 +13,14 @@ __all__ = [
     "TaskCreateInvalidError",
     "TaskCreateRequestTooLargeError",
     "TaskDeleteForbiddenError",
+    "TaskGuidelineLockedError",
+    "TaskIsolationOffUnconfirmedError",
+    "TaskLastLeaderError",
+    "TaskMemberAccountUnavailableError",
+    "TaskMemberDuplicateError",
+    "TaskMemberInvalidError",
+    "TaskMemberInvitationNotSentError",
+    "TaskMemberInvitationUnavailableError",
     "TaskNotDraftError",
     "TaskSettingsConflictError",
     "TaskSettingsInvalidError",
@@ -105,3 +113,73 @@ class TaskSettingsRequestTooLargeError(AppError):
     status_code = 413
     code = "TASK_SETTINGS_REQUEST_TOO_LARGE"
     message_key = "task.settings_request_too_large"
+
+
+class TaskGuidelineLockedError(AppError):
+    """``409``: the caller may edit the guideline, but the task's status no longer allows it.
+
+    The guideline stays editable while the task is a draft or waits for IAA confirmation.
+    """
+
+    status_code = 409
+    code = "TASK_GUIDELINE_LOCKED"
+    message_key = "task.guideline_locked"
+
+
+class TaskIsolationOffUnconfirmedError(AppError):
+    """``409``: the sampling save turns data isolation off without ``confirmIsolationOff``."""
+
+    status_code = 409
+    code = "TASK_ISOLATION_OFF_UNCONFIRMED"
+    message_key = "task.isolation_off_unconfirmed"
+
+
+class TaskMemberInvalidError(AppError):
+    """``400``: a member request breaks a rule; ``errors`` names each path and code.
+
+    No item carries the email address, account or membership the caller sent.
+    """
+
+    status_code = 400
+    code = "TASK_MEMBER_INVALID"
+    message_key = "task.member_invalid"
+
+
+class TaskMemberDuplicateError(AppError):
+    """``409``: the person already holds the role in the task or is already invited to it."""
+
+    status_code = 409
+    code = "TASK_MEMBER_DUPLICATE"
+    message_key = "task.member_duplicate"
+
+
+class TaskMemberAccountUnavailableError(AppError):
+    """``409``: the account is disabled, deleted or otherwise cannot join a task now."""
+
+    status_code = 409
+    code = "TASK_MEMBER_ACCOUNT_UNAVAILABLE"
+    message_key = "task.member_account_unavailable"
+
+
+class TaskLastLeaderError(AppError):
+    """``409``: the change would leave the task without an active project leader."""
+
+    status_code = 409
+    code = "TASK_LAST_LEADER"
+    message_key = "task.last_leader"
+
+
+class TaskMemberInvitationUnavailableError(AppError):
+    """``409``: the platform has no mail service configured, so no invitation can be sent."""
+
+    status_code = 409
+    code = "TASK_MEMBER_INVITATION_UNAVAILABLE"
+    message_key = "task.member_invitation_unavailable"
+
+
+class TaskMemberInvitationNotSentError(AppError):
+    """``503``: the mail service did not accept the invitation; nothing was recorded."""
+
+    status_code = 503
+    code = "TASK_MEMBER_INVITATION_NOT_SENT"
+    message_key = "task.member_invitation_not_sent"

@@ -206,6 +206,8 @@ export type MemberChange =
       role: TaskRole;
       /** The kept role's status. */
       status: MembershipStatus;
+      /** Leaves the account's other roles in the task as they are, for a person with two roles. */
+      keepOtherRoles?: boolean;
     }
   | {
       /** Deletes every membership row of the account in the task. */
@@ -219,7 +221,10 @@ export type MemberChange =
 export function setTaskMember(taskId: string, account: TestAccount, change: MemberChange): void {
   const args = ["set-member", "--task", taskId, "--email", account.email];
   if ("drop" in change) args.push("--drop");
-  else args.push("--role", change.role, "--status", change.status);
+  else {
+    args.push("--role", change.role, "--status", change.status);
+    if (change.keepOtherRoles === true) args.push("--keep-other-roles");
+  }
   runHelper(args);
 }
 
@@ -230,4 +235,58 @@ export function setTaskMember(taskId: string, account: TestAccount, change: Memb
  */
 export function setTaskStatus(taskId: string, status: TaskStatus): void {
   runHelper(["set-status", "--task", taskId, "--status", status]);
+}
+
+/** A pending invitation the helper wrote, with its link code. */
+export interface WrittenInvitation {
+  /** The invitation's id. */
+  id: string;
+  /** The link code, as the invitation mail's `taskInvitation` parameter carries it. */
+  token: string;
+}
+
+/**
+ * Writes one pending invitation per Email in `emails` as `role` to task
+ * `taskId` straight into the database and returns their link codes in the same
+ * order (task-members-settings design D19). Only for a journey where an
+ * already signed-in invitee opens the link, or one that needs many rows in the
+ * member list, so no mail is sent; every other invitation goes through the
+ * real page and the mail stub.
+ */
+export function addInvitations(
+  taskId: string,
+  emails: readonly string[],
+  role: Exclude<TaskRole, "project_leader">,
+): WrittenInvitation[] {
+  const args = ["add-invitation", "--task", taskId, "--role", role];
+  for (const email of emails) args.push("--email", email);
+  const answer = runHelper(args);
+  if (
+    !Array.isArray(answer) ||
+    !answer.every(
+      (item: unknown) =>
+        typeof item === "object" &&
+        item !== null &&
+        "id" in item &&
+        "token" in item &&
+        typeof item.token === "string",
+    )
+  ) {
+    throw new Error("task_db.py answered something other than invitations and their codes.");
+  }
+  return answer.map((item: { id: unknown; token: string }) => ({
+    id: String(item.id),
+    token: item.token,
+  }));
+}
+
+/** Writes one pending invitation; see {@link addInvitations}. */
+export function addInvitation(
+  taskId: string,
+  email: string,
+  role: Exclude<TaskRole, "project_leader">,
+): WrittenInvitation {
+  const [written] = addInvitations(taskId, [email], role);
+  if (written === undefined) throw new Error("task_db.py wrote no invitation.");
+  return written;
 }

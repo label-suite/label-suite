@@ -132,6 +132,7 @@ export const variantCatalog = {
       "error-soft": {},
       "info-soft": {},
       "neutral-outline": {},
+      "warning-soft": {},
     } satisfies Record<ButtonVariant, Demo>,
     size: { xs: {}, sm: {}, md: {}, lg: {} } satisfies Record<ButtonSize, Demo>,
     state: { disabled: {}, loading: {} } satisfies Record<ButtonState, Demo>,

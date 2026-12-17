@@ -98,17 +98,17 @@ describe("SettingsTab", () => {
     });
   });
 
-  it("尚未開放的三個區塊只有標題列與暫時說明", async () => {
-    renderTab(settingsData(), taskData(), `${DETAIL}&section=sampling`);
+  it("五個區塊的編輯入口依角色、對應的權限與任務狀態呈現: a draft's three later sections are open to the leader", async () => {
+    const { user } = renderTab(settingsData(), taskData(), `${DETAIL}&section=guideline`);
 
-    const card = await screen.findByRole("tabpanel", { name: "抽樣設定" });
-    expect(within(card).getByRole("button", { name: "編輯抽樣設定" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    expect(within(card).getByText("這個區塊尚未開放")).toBeInTheDocument();
-    expect(within(card).getByText("這個區塊尚未開放，其他區塊可以照常使用。")).toBeInTheDocument();
-    expect(card.querySelector("input, textarea, select, table")).toBeNull();
+    for (const name of ["標記說明", "抽樣設定", "審核設定"]) {
+      await user.click(await screen.findByRole("tab", { name }));
+      const card = await screen.findByRole("tabpanel", { name });
+      expect(within(card).getByRole("button", { name: `編輯${name}` })).not.toHaveAttribute(
+        "aria-disabled",
+      );
+      expect(within(card).queryByText("這個區塊尚未開放")).toBeNull();
+    }
   });
 
   it("審核員的設定分頁沒有編輯入口: each section says only the leader edits", async () => {

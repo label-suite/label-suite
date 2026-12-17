@@ -7,6 +7,7 @@ transaction does.
 """
 
 from app.modules.task.repository.creation import TaskCreationRepository
+from app.modules.task.repository.invitations import TaskInvitationRepository
 from app.modules.task.repository.listing import (
     LIKE_ESCAPE,
     ArchiveTarget,
@@ -18,9 +19,25 @@ from app.modules.task.repository.listing import (
     TaskRow,
     TaskScope,
 )
+from app.modules.task.repository.member_writes import TaskMemberWriteRepository
 from app.modules.task.repository.memberships import (
+    MemberPage,
+    MemberRow,
     TaskMembershipRepository,
     active_membership,
+)
+from app.modules.task.repository.rosters import (
+    ReviewRosterRepository,
+    RosterCounts,
+    RosterEntry,
+    RosterRow,
+)
+from app.modules.task.repository.sections import (
+    ISOLATION_CHANGED,
+    GuidelineRow,
+    SamplingValues,
+    TaskSectionRepository,
+    leads_task,
 )
 from app.modules.task.repository.settings import (
     TaskCurrentValues,
@@ -29,13 +46,25 @@ from app.modules.task.repository.settings import (
 )
 
 __all__ = [
+    "ISOLATION_CHANGED",
     "LIKE_ESCAPE",
+    "MemberPage",
+    "MemberRow",
+    "GuidelineRow",
+    "ReviewRosterRepository",
+    "RosterCounts",
+    "RosterEntry",
+    "RosterRow",
+    "SamplingValues",
+    "TaskSectionRepository",
     "ArchiveTarget",
     "TaskFilters",
     "TaskCreationRepository",
     "TaskCurrentValues",
     "TaskKeyword",
     "TaskDetailRow",
+    "TaskInvitationRepository",
+    "TaskMemberWriteRepository",
     "TaskMembershipRepository",
     "TaskPage",
     "TaskRepository",
@@ -44,4 +73,5 @@ __all__ = [
     "TaskSettingsRepository",
     "TaskSettingsRow",
     "active_membership",
+    "leads_task",
 ]

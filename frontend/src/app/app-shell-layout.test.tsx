@@ -249,6 +249,27 @@ describe("the sidebar while the task-role source is not ready (dashboard-shell d
       expect(navNames()).toEqual(["儀表板", "任務管理", "標記作業", "資料集分析", "個人設定"]);
     },
   );
+
+  it("[07-01-S14] 在別的任務有角色時點擊標記作業: a click while the source is loading goes on, not back to the landing page", async () => {
+    const user = userEvent.setup();
+    await openLandingWith({ status: "loading" });
+    const current = router;
+    if (current === undefined) throw new Error("no router");
+    const seen: string[] = [];
+    const unsubscribe = current.subscribe((state) => {
+      seen.push(`${state.location.pathname}${state.location.search}`);
+    });
+
+    await user.click(screen.getByRole("link", { name: "標記作業" }));
+
+    // The annotation list is not built yet and sends the person back through `/`;
+    // what matters is that the click went there instead of being refused.
+    await waitFor(() => {
+      expect(seen).toContain("/annotation/annotation-list?entry=nav");
+    });
+    unsubscribe();
+    expect(screen.queryByText(BLOCKED_ANNOTATION)).toBeNull();
+  });
 });
 
 describe("refetching the session on the next page (design D6, clarification Q11)", () => {

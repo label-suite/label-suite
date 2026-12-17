@@ -40,8 +40,10 @@
  *   task-new-matrix.spec.ts, task-detail-access.spec.ts and
  *   task-settings-access.spec.ts close the task list's viewing cell, the
  *   create cell, the task detail cells and the settings edit cell for a whole
- *   role, one spec at a time (matrix-exclusive; task-detail-overview design
- *   D11; task-settings-edit design D16);
+ *   role, and task-settings-sections-access.spec.ts and
+ *   task-members-access.spec.ts the settings edit and member management cells,
+ *   one spec at a time (matrix-exclusive; task-detail-overview design D11;
+ *   task-settings-edit design D16; task-members-settings design D19);
  *   admin/role-settings-ceiling-save.spec.ts saves the whole matrix, which
  *   would hand a version conflict to any save running beside it
  *   (matrix-ceiling); admin/role-settings-stored-ceiling.spec.ts writes a
@@ -90,6 +92,8 @@ const MATRIX_EXCLUSIVE = [
   "task-management/task-new-matrix.spec.ts",
   "task-management/task-detail-access.spec.ts",
   "task-management/task-settings-access.spec.ts",
+  "task-management/task-settings-sections-access.spec.ts",
+  "task-management/task-members-access.spec.ts",
 ];
 /** The spec whose journeys save the whole matrix around the PRD ceiling. */
 const MATRIX_CEILING = ["admin/role-settings-ceiling-save.spec.ts"];

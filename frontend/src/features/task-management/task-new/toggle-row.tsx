@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +19,8 @@ export interface ToggleRowProps {
   plain?: boolean;
   /** Turns the switch off while a send is out. */
   disabled?: boolean;
+  /** A line under the description that also describes the switch, such as why it is off. */
+  note?: ReactNode;
 }
 
 /**
@@ -34,7 +38,9 @@ export function ToggleRow({
   onCheckedChange,
   plain = false,
   disabled = false,
+  note = null,
 }: ToggleRowProps) {
+  const describedBy = note === null ? `${id}-description` : `${id}-description ${id}-note`;
   return (
     <div
       data-testid="toggle-row"
@@ -53,13 +59,18 @@ export function ToggleRow({
         <span id={`${id}-description`} className="text-(length:--text-label) text-muted-foreground">
           {description}
         </span>
+        {note === null ? null : (
+          <span id={`${id}-note`} className="text-(length:--text-label) text-muted-foreground">
+            {note}
+          </span>
+        )}
       </div>
       <Switch
         id={id}
         checked={checked}
         disabled={disabled}
         aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-description`}
+        aria-describedby={describedBy}
         onCheckedChange={onCheckedChange}
       />
     </div>

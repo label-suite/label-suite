@@ -4,7 +4,7 @@
 ``tests/support/task_create.payload``, the way the settings service reads it back;
 ``RULES`` is the shipped creation options and declarations. ``create_task`` creates a real
 task through ``POST /api/v1/tasks`` as a newly signed-in project leader, so the settings
-endpoints read a real ``config_payload``; ``detail_path`` and friends name the five
+endpoints read a real ``config_payload``; ``detail_path`` and friends name the
 settings endpoints. ``declared_keys`` and
 ``entity_source_pair`` read output-type keys from the shipped declarations, so the tests
 name no output type of their own (Hard Rule 5). The data is made up and holds no
@@ -29,19 +29,23 @@ from app.modules.task.statuses import TaskStatus
 from app.modules.task.task_create_rules import TaskCreateRules
 from app.modules.task.task_settings_rules import StoredSettings
 from tests.support.browser import Browser
-from tests.support.task_create import FilePart, payload, send_create
+from tests.support.task_create import FilePart, form_parts, payload, send_create
 from tests.support.task_list import sign_in
 
 __all__ = [
     "DETAIL_KEYS",
     "RULES",
+    "attachment_path",
     "basic_info_path",
     "create_task",
     "detail_path",
+    "guideline_path",
     "impact_path",
     "label_config_path",
     "options_path",
     "read_detail",
+    "roster_path",
+    "sampling_path",
     "send",
     "set_status",
     "version_count",
@@ -49,6 +53,8 @@ __all__ = [
     "declared_keys",
     "entity_source_pair",
     "fragments",
+    "guideline_fields",
+    "send_guideline",
     "stored_settings",
 ]
 
@@ -108,8 +114,12 @@ DETAIL_KEYS = {
     "createdAt",
     "updatedAt",
     "revision",
+    "guideline",
+    "sampling",
+    "review",
+    "resetSettings",
 }
-"""The thirteen keys of ``getTaskSettingsDetail``'s ``data``."""
+"""The seventeen keys of ``getTaskSettingsDetail``'s ``data``."""
 
 
 def detail_path(task_id: uuid.UUID | str) -> str:
@@ -120,6 +130,28 @@ def detail_path(task_id: uuid.UUID | str) -> str:
 def options_path(task_id: uuid.UUID | str) -> str:
     """The path of ``getTaskSettingsOptions``."""
     return f"/api/v1/tasks/{task_id}/task-settings-options"
+
+
+def guideline_path(task_id: uuid.UUID | str) -> str:
+    """The path of ``updateTaskGuideline``."""
+    return f"/api/v1/tasks/{task_id}/task-guideline"
+
+
+def attachment_path(
+    task_id: uuid.UUID | str, version_no: int | str, group: str, index: int | str
+) -> str:
+    """The path of ``getTaskGuidelineAttachment``."""
+    return f"/api/v1/tasks/{task_id}/task-guideline-attachments/{version_no}/{group}/{index}"
+
+
+def sampling_path(task_id: uuid.UUID | str) -> str:
+    """The path of ``updateTaskSampling``."""
+    return f"/api/v1/tasks/{task_id}/task-sampling"
+
+
+def roster_path(task_id: uuid.UUID | str) -> str:
+    """The path of ``getTaskReviewRoster`` and ``updateTaskReviewRoster``."""
+    return f"/api/v1/tasks/{task_id}/task-review-roster"
 
 
 def impact_path(task_id: uuid.UUID | str) -> str:
@@ -191,3 +223,37 @@ async def set_status(db: AsyncSession, task_id: uuid.UUID, status: TaskStatus) -
     """Store ``status`` on the task directly, as test set-up (no transition runs)."""
     await db.execute(update(Task).where(Task.id == task_id).values(status=status))
     await db.commit()
+
+
+def guideline_fields(detail: Mapping[str, Any], **changes: Any) -> dict[str, Any]:
+    """Return the guideline save's ``payload`` that keeps everything ``detail`` read."""
+    guideline = detail["guideline"]
+    body: dict[str, Any] = {
+        "revision": detail["revision"],
+        "annotatorGuidelineText": guideline["annotator"]["text"],
+        "reviewerGuidelineText": guideline["reviewer"]["text"],
+        "keptAnnotatorAttachments": [a["index"] for a in guideline["annotator"]["attachments"]],
+        "keptReviewerAttachments": [a["index"] for a in guideline["reviewer"]["attachments"]],
+        "forceGuideline": guideline["forceGuideline"],
+    }
+    body.update(changes)
+    return body
+
+
+async def send_guideline(
+    browser: Browser,
+    task_id: uuid.UUID | str,
+    fields: object,
+    files: Sequence[FilePart] = (),
+    *,
+    csrf: bool = True,
+    headers: Mapping[str, str] | None = None,
+) -> httpx.Response:
+    """Send ``updateTaskGuideline`` as the settings tab does: ``payload`` and the files."""
+    return await browser.request(
+        "PUT",
+        guideline_path(task_id),
+        csrf=csrf,
+        files=form_parts(fields, files),
+        headers=dict(headers or {}),
+    )

@@ -11,10 +11,10 @@ import { http, HttpResponse } from "msw";
 import { StrictMode } from "react";
 import { createMemoryRouter, useLocation } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
-import { errorBody } from "@/test/envelope-fixtures";
+import { TEST_API_BASE_URL, errorBody } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 import { GOOGLE_LINKS_URL, profileErrorResponse } from "@/test/profile-fixtures";
 import {
@@ -30,6 +30,7 @@ import {
 
 import { GoogleCallbackHandler } from "./google-callback-handler";
 import { PublicOnlyRoute } from "./route-guards";
+import { stashTaskInvitation, takeStashedTaskInvitation } from "./task-invitation";
 
 type Router = ReturnType<typeof createMemoryRouter>;
 
@@ -350,6 +351,81 @@ describe("Google 回程頁不經過守門", () => {
 
     await expectPath(router, "/dashboard/dashboard");
     expect(sessions.count()).toBe(1);
+  });
+});
+
+describe("the task invitation stashed before leaving for Google (task-members-settings design D10)", () => {
+  const ACCEPT_URL = `${TEST_API_BASE_URL}/api/v1/task-invitation-acceptances`;
+
+  /** Counts acceptances, answering accepted. */
+  function countAcceptances(): unknown[] {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(ACCEPT_URL, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({
+          success: true,
+          code: "OK",
+          message: "Success",
+          data: { accepted: true },
+          timestamp: "2026-12-17T08:00:00.000Z",
+          traceId: "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d",
+        });
+      }),
+    );
+    return bodies;
+  }
+
+  function signInWorks(): void {
+    let signedIn = false;
+    countCompletions(() => {
+      signedIn = true;
+      return sessionCreatedResponse();
+    });
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        signedIn ? HttpResponse.json(sessionBody()) : accountErrorResponse("AUTH_REQUIRED", 401),
+      ),
+    );
+  }
+
+  afterEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  it("takes the stashed code and accepts it once before the dashboard", async () => {
+    const accepted = countAcceptances();
+    signInWorks();
+    stashTaskInvitation("abc123");
+
+    const router = renderCallback("?code=c-1&state=s-1");
+
+    await expectPath(router, "/dashboard/dashboard");
+    expect(accepted).toEqual([{ token: "abc123" }]);
+    expect(takeStashedTaskInvitation()).toBeNull();
+  });
+
+  it("sends no acceptance when nothing was stashed", async () => {
+    const accepted = countAcceptances();
+    signInWorks();
+
+    const router = renderCallback("?code=c-1&state=s-1");
+
+    await expectPath(router, "/dashboard/dashboard");
+    expect(accepted).toEqual([]);
+  });
+
+  it("leaves the stash alone in a link flow", async () => {
+    const accepted = countAcceptances();
+    server.use(signedInHandler());
+    countLinks(() => new HttpResponse(null, { status: 204 }));
+    stashTaskInvitation("abc123");
+
+    const router = renderCallback("?code=c-1&state=link.r4nd0m", { before: "/account/profile" });
+
+    await expectPath(router, "/account/login");
+    expect(accepted).toEqual([]);
+    expect(takeStashedTaskInvitation()).toBe("abc123");
   });
 });
 

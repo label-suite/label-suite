@@ -25,6 +25,8 @@ from tests.support.task_settings import (
     impact_path,
     label_config_path,
     read_detail,
+    roster_path,
+    sampling_path,
     send,
     version_count,
 )
@@ -33,7 +35,13 @@ pytestmark = pytest.mark.integration
 
 LIMIT = 2 * 1024 * 1024
 JSON_HEADERS = {"Content-Type": "application/json", "Accept-Language": "en"}
-WRITES: list[Callable[[uuid.UUID], str]] = [impact_path, basic_info_path, label_config_path]
+WRITES: list[Callable[[uuid.UUID], str]] = [
+    impact_path,
+    basic_info_path,
+    label_config_path,
+    sampling_path,
+    roster_path,
+]
 
 
 def _padded(revision: str, size: int) -> bytes:

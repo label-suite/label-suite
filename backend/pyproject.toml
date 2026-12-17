@@ -205,6 +205,8 @@ ignore_imports = [
     "app.modules.admin.service.operation_log -> app.modules.account.service",
     # Task settings name the creator through account_service.actor_names; users belong to account (#764, ADR-003 D12).
     "app.modules.task.service.settings -> app.modules.account.service",
+    # Member management reads accounts through account_service's member functions; users belong to account (#766, ADR-003 D12).
+    "app.modules.task.service.member_directory -> app.modules.account.service",
 ]
 
 [[tool.importlinter.contracts]]

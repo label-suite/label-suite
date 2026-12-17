@@ -1852,6 +1852,124 @@ export interface TaskDetailDataResponse {
   traceId: string;
 }
 
+/**
+ * One attachment of a guideline group; never its storage key.
+ *
+ * Attributes:
+ *     index: Its place in the group, from 0; the download and the save name it so.
+ *     file_name: The original file name, for display only.
+ *     media_type: The stored media type.
+ *     byte_size: Its size in bytes.
+ */
+export interface TaskGuidelineAttachmentData {
+  byteSize: number;
+  fileName: string;
+  index: number;
+  mediaType: string;
+}
+
+/**
+ * One group of the current guideline.
+ *
+ * Attributes:
+ *     text: The guideline text; an empty string means none.
+ *     attachments: The attachments in upload order; empty when there is none.
+ */
+export interface TaskGuidelineGroupData {
+  attachments: TaskGuidelineAttachmentData[];
+  text: string;
+}
+
+/**
+ * The task's current guideline version and whether it is shown before annotating.
+ *
+ * Attributes:
+ *     version_no: The current version number, at least 1.
+ *     force_guideline: Whether the guideline is shown before annotating starts.
+ *     annotator: The annotator group.
+ *     reviewer: The reviewer group.
+ */
+export interface TaskGuidelineData {
+  annotator: TaskGuidelineGroupData;
+  forceGuideline: boolean;
+  reviewer: TaskGuidelineGroupData;
+  versionNo: number;
+}
+
+/**
+ * The ``payload`` part of a guideline save: both groups' text and kept attachments.
+ *
+ * Attributes:
+ *     revision: The ``revision`` last read.
+ *     annotator_guideline_text: The annotator group's text; empty means none.
+ *     reviewer_guideline_text: The reviewer group's text; empty means none.
+ *     kept_annotator_attachments: The current version's annotator attachments to keep,
+ *         by index, in their new order; the new attachments follow them.
+ *     kept_reviewer_attachments: The same for the reviewer group.
+ *     force_guideline: Whether the guideline is shown before annotating starts.
+ */
+export interface TaskGuidelineFields {
+  annotatorGuidelineText: string;
+  forceGuideline: boolean;
+  keptAnnotatorAttachments: number[];
+  keptReviewerAttachments: number[];
+  reviewerGuidelineText: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  revision: string;
+}
+
+/**
+ * Accepting the invitation of a mail's link.
+ *
+ * Attributes:
+ *     token: The ``taskInvitation`` code of the link; 1 to 128 characters.
+ */
+export interface TaskInvitationAcceptanceCreate {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  token: string;
+}
+
+/**
+ * Whether the invitation was accepted; never which task.
+ *
+ * Attributes:
+ *     accepted: The caller's current Email was invited and the task is open.
+ */
+export interface TaskInvitationAcceptanceData {
+  accepted: boolean;
+}
+
+export interface TaskInvitationAcceptanceDataResponse {
+  code: string;
+  data: TaskInvitationAcceptanceData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * The last change of the task's data isolation.
+ *
+ * Attributes:
+ *     changed_at: When it changed (UTC).
+ *     changed_by: Who changed it, as named now.
+ *     before: Whether isolation was on before.
+ *     after: Whether isolation is on after.
+ */
+export interface TaskIsolationChangeData {
+  after: boolean;
+  before: boolean;
+  changedAt: string;
+  changedBy: TaskCreatorData;
+}
+
 export type TaskLabelConfigUpdateConfig = { [key: string]: unknown };
 
 /**
@@ -1962,6 +2080,292 @@ export interface TaskListItemPageResponse {
   traceId: string;
 }
 
+export type TaskMemberDataKind = typeof TaskMemberDataKind[keyof typeof TaskMemberDataKind];
+
+
+export const TaskMemberDataKind = {
+  membership: 'membership',
+  invitation: 'invitation',
+} as const;
+
+export type TaskMemberDataStatus = typeof TaskMemberDataStatus[keyof typeof TaskMemberDataStatus];
+
+
+export const TaskMemberDataStatus = {
+  active: 'active',
+  disabled: 'disabled',
+  invited: 'invited',
+} as const;
+
+export type TaskMemberDataTaskRole = typeof TaskMemberDataTaskRole[keyof typeof TaskMemberDataTaskRole];
+
+
+export const TaskMemberDataTaskRole = {
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
+
+/**
+ * A reviewer's review load; ``assigned`` is always ``pending + completed``.
+ *
+ * Attributes:
+ *     assigned: Reviews assigned to the reviewer.
+ *     pending: Assigned reviews not yet done.
+ *     completed: Reviews done.
+ */
+export interface TaskReviewLoadData {
+  assigned: number;
+  completed: number;
+  pending: number;
+}
+
+/**
+ * One row of the member list: a membership or a pending invitation.
+ *
+ * Attributes:
+ *     kind: ``membership`` or ``invitation``.
+ *     id: The membership's or the invitation's ID.
+ *     name: The account's name now; ``None`` for an invitation or a deleted account.
+ *     deleted_code: The deleted account's code; ``None`` otherwise.
+ *     email: The account's or the invited Email; ``None`` for a deleted account.
+ *     task_role: The task role.
+ *     status: ``active``, ``disabled`` or ``invited``.
+ *     review_load: A reviewer's load; ``None`` for every other row.
+ *     joined_at: When the membership began, or when the invitation was sent (UTC).
+ *     last_activity_at: When the member last worked in the task; ``None`` before.
+ *     last_active_leader: Whether this is the task's last active project leader.
+ */
+export interface TaskMemberData {
+  deletedCode: string | null;
+  email: string | null;
+  id: string;
+  joinedAt: string;
+  kind: TaskMemberDataKind;
+  lastActiveLeader: boolean;
+  lastActivityAt: string | null;
+  name: string | null;
+  reviewLoad: TaskReviewLoadData | null;
+  status: TaskMemberDataStatus;
+  taskRole: TaskMemberDataTaskRole;
+}
+
+export interface TaskMemberDataResponse {
+  code: string;
+  data: TaskMemberData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type TaskMemberInvitationCreateTaskRole = typeof TaskMemberInvitationCreateTaskRole[keyof typeof TaskMemberInvitationCreateTaskRole];
+
+
+export const TaskMemberInvitationCreateTaskRole = {
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
+
+/**
+ * Inviting an Email to the task.
+ *
+ * Attributes:
+ *     email: The Email as typed; checked after normalising (a rule, never echoed).
+ *     task_role: ``reviewer`` or ``annotator``.
+ */
+export interface TaskMemberInvitationCreate {
+  /**
+     * @minLength 1
+     * @maxLength 320
+     */
+  email: string;
+  taskRole: TaskMemberInvitationCreateTaskRole;
+}
+
+/**
+ * One page of the member list.
+ *
+ * Attributes:
+ *     items: The page's rows.
+ *     total: How many rows the whole list has.
+ *     limit: The page size asked for.
+ *     offset: The rows skipped.
+ *     has_more: Whether rows follow this page.
+ */
+export interface TaskMemberPageData {
+  hasMore: boolean;
+  items: TaskMemberData[];
+  limit: number;
+  offset: number;
+  total: number;
+}
+
+/**
+ * One active reviewer in the review assignment block.
+ *
+ * Attributes:
+ *     membership_id: The reviewer's membership.
+ *     name: The current name; ``None`` once the account is deleted.
+ *     deleted_code: The deleted account's code; ``None`` otherwise.
+ *     assigned: Reviews assigned, ``pending + completed``.
+ *     pending: Assigned reviews not yet done.
+ *     completed: Reviews done.
+ *     arbiter: Whether the reviewer is on the effective arbiter roster.
+ */
+export interface TaskReviewerAssignmentData {
+  arbiter: boolean;
+  assigned: number;
+  completed: number;
+  deletedCode: string | null;
+  membershipId: string;
+  name: string | null;
+  pending: number;
+}
+
+/**
+ * How the task's reviews are spread, from the same source as the member list.
+ *
+ * Attributes:
+ *     unassigned_reviews: Reviews no reviewer holds.
+ *     reviewers: Every active reviewer, not paged.
+ *     disputes_pending: Disputes waiting for an arbiter.
+ *     exceptions_pending: Final exceptions waiting to be handled.
+ */
+export interface TaskReviewAssignmentsData {
+  disputesPending: number;
+  exceptionsPending: number;
+  reviewers: TaskReviewerAssignmentData[];
+  unassignedReviews: number;
+}
+
+/**
+ * The member management tab, read in one call.
+ *
+ * Attributes:
+ *     members: One page of the member list.
+ *     review_assignments: The review assignment block.
+ *     invitation_available: Whether the deployment can send invitations.
+ *     search_min_length: The fewest characters a search keyword needs.
+ *     search_limit: The most accounts one search returns.
+ */
+export interface TaskMemberOverviewData {
+  invitationAvailable: boolean;
+  members: TaskMemberPageData;
+  reviewAssignments: TaskReviewAssignmentsData;
+  searchLimit: number;
+  searchMinLength: number;
+}
+
+export interface TaskMemberOverviewDataResponse {
+  code: string;
+  data: TaskMemberOverviewData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * One account a search found.
+ *
+ * Attributes:
+ *     user_id: The account, sent back to add it.
+ *     name: Its name.
+ *     email: Its Email.
+ *     active_task_count: How many ongoing tasks it is an active member of.
+ */
+export interface TaskMemberSearchItemData {
+  activeTaskCount: number;
+  email: string;
+  name: string;
+  userId: string;
+}
+
+/**
+ * What a search found.
+ *
+ * Attributes:
+ *     items: At most ``MEMBER_SEARCH_LIMIT`` accounts, by name.
+ */
+export interface TaskMemberSearchData {
+  items: TaskMemberSearchItemData[];
+}
+
+export interface TaskMemberSearchDataResponse {
+  code: string;
+  data: TaskMemberSearchData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type TaskMembershipCreateTaskRole = typeof TaskMembershipCreateTaskRole[keyof typeof TaskMembershipCreateTaskRole];
+
+
+export const TaskMembershipCreateTaskRole = {
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
+
+/**
+ * Adding an account to the task.
+ *
+ * Attributes:
+ *     user_id: The account a search found.
+ *     task_role: ``reviewer`` or ``annotator``.
+ */
+export interface TaskMembershipCreate {
+  taskRole: TaskMembershipCreateTaskRole;
+  userId: string;
+}
+
+/**
+ * What disabling or removing one membership would leave behind; nothing is written.
+ *
+ * Attributes:
+ *     open_annotations: The member's annotation items not yet submitted.
+ *     pending_reviews: The member's reviews not yet done.
+ *     annotator_shortfall: The row is an active annotator, and fewer active annotators
+ *         than the minimum would remain.
+ *     reviewer_shortfall: The row is an active reviewer on the roster who does not
+ *         arbitrate, and no such reviewer would remain.
+ */
+export interface TaskMembershipImpactData {
+  annotatorShortfall: boolean;
+  openAnnotations: number;
+  pendingReviews: number;
+  reviewerShortfall: boolean;
+}
+
+export interface TaskMembershipImpactDataResponse {
+  code: string;
+  data: TaskMembershipImpactData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type TaskMembershipStatusUpdateStatus = typeof TaskMembershipStatusUpdateStatus[keyof typeof TaskMembershipStatusUpdateStatus];
+
+
+export const TaskMembershipStatusUpdateStatus = {
+  active: 'active',
+  disabled: 'disabled',
+} as const;
+
+/**
+ * Disabling or enabling one membership.
+ *
+ * Attributes:
+ *     status: ``active`` or ``disabled``.
+ */
+export interface TaskMembershipStatusUpdate {
+  status: TaskMembershipStatusUpdateStatus;
+}
+
 /**
  * The platform's output-type catalog in the request's language; no task data.
  *
@@ -1979,6 +2383,164 @@ export interface TaskOutputTypeCatalogDataResponse {
   success: boolean;
   timestamp: string;
   traceId: string;
+}
+
+/**
+ * One active reviewer who can be put on the roster; never an Email.
+ *
+ * Attributes:
+ *     membership_id: The reviewer's membership in the task.
+ *     name: The current name; ``None`` once the account is deleted.
+ *     deleted_code: The deleted account's code; ``None`` otherwise.
+ *     selected: Whether the reviewer is on the roster.
+ *     arbiter: Whether the reviewer also arbitrates; never true when not selected.
+ */
+export interface TaskReviewRosterEligibleData {
+  arbiter: boolean;
+  deletedCode: string | null;
+  membershipId: string;
+  name: string | null;
+  selected: boolean;
+}
+
+/**
+ * The reviewers eligible for the roster and the ``revision`` a save sends back.
+ *
+ * Attributes:
+ *     eligible_reviewers: Every active reviewer of the task, roster members first in roster
+ *         order, the others by when they joined.
+ *     revision: The same ``revision`` as the settings.
+ */
+export interface TaskReviewRosterData {
+  eligibleReviewers: TaskReviewRosterEligibleData[];
+  revision: string;
+}
+
+export interface TaskReviewRosterDataResponse {
+  code: string;
+  data: TaskReviewRosterData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * One reviewer on the roster, in display order.
+ *
+ * Attributes:
+ *     membership_id: The reviewer's membership in the task.
+ *     arbiter: Whether the reviewer also arbitrates.
+ */
+export interface TaskReviewRosterEntry {
+  arbiter: boolean;
+  membershipId: string;
+}
+
+/**
+ * The review roster as one save.
+ *
+ * Attributes:
+ *     revision: The ``revision`` last read.
+ *     reviewers: The reviewers in display order; at most ``REVIEW_ROSTER_MAX_ENTRIES``.
+ */
+export interface TaskReviewRosterUpdate {
+  /** @maxItems 500 */
+  reviewers: TaskReviewRosterEntry[];
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  revision: string;
+}
+
+/**
+ * How many active reviewers the review roster holds; never who they are.
+ *
+ * Attributes:
+ *     reviewer_count: The active reviewers on the roster.
+ *     arbiter_count: Those of them who also arbitrate.
+ */
+export interface TaskReviewSummaryData {
+  arbiterCount: number;
+  reviewerCount: number;
+}
+
+export type TaskRoleSummaryDataHeldRolesItem = typeof TaskRoleSummaryDataHeldRolesItem[keyof typeof TaskRoleSummaryDataHeldRolesItem];
+
+
+export const TaskRoleSummaryDataHeldRolesItem = {
+  project_leader: 'project_leader',
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
+
+/**
+ * The caller's effective task roles.
+ *
+ * Attributes:
+ *     held_roles: The distinct roles, project leader, reviewer, annotator in that order.
+ */
+export interface TaskRoleSummaryData {
+  heldRoles: TaskRoleSummaryDataHeldRolesItem[];
+}
+
+export interface TaskRoleSummaryDataResponse {
+  code: string;
+  data: TaskRoleSummaryData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * The sampling section as stored.
+ *
+ * Attributes:
+ *     sampling_value: Records sampled per round.
+ *     min_annotators: The fewest annotators per record, at least 2.
+ *     isolation_enabled: Whether data isolation is on.
+ *     isolation_last_change: The last change of isolation, or ``None`` when it never
+ *         changed.
+ */
+export interface TaskSamplingData {
+  isolationEnabled: boolean;
+  isolationLastChange: TaskIsolationChangeData | null;
+  minAnnotators: number;
+  samplingValue: number;
+}
+
+/**
+ * The sampling section as one save.
+ *
+ * Attributes:
+ *     revision: The ``revision`` last read.
+ *     sampling_value: Records sampled per round; at least 1 and below the dataset's
+ *         record count (a rule).
+ *     min_annotators: The fewest annotators per record; at least 2 (a rule).
+ *     isolation_enabled: Whether data isolation is on.
+ *     confirm_isolation_off: Whether the caller confirmed turning isolation off; needed
+ *         only for that change.
+ */
+export interface TaskSamplingUpdate {
+  confirmIsolationOff?: boolean;
+  isolationEnabled: boolean;
+  /**
+     * @minimum -2147483648
+     * @maximum 2147483647
+     */
+  minAnnotators: number;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  revision: string;
+  /**
+     * @minimum -2147483648
+     * @maximum 2147483647
+     */
+  samplingValue: number;
 }
 
 export type TaskSettingsDetailDataConfig = { [key: string]: unknown };
@@ -2002,6 +2564,10 @@ export type TaskSettingsDetailDataFieldRoles = {[key: string]: 'evidence' | 'inp
  *     created_at: When the task was created (UTC).
  *     updated_at: When the task last changed (UTC).
  *     revision: The opaque version a save sends back.
+ *     guideline: The current guideline.
+ *     sampling: The sampling section.
+ *     review: The counts of the review roster.
+ *     reset_settings: The settings a basic-info save reset that were not saved again.
  */
 export interface TaskSettingsDetailData {
   categories: string[];
@@ -2010,11 +2576,15 @@ export interface TaskSettingsDetailData {
   createdAt: string;
   createdBy: TaskCreatorData;
   fieldRoles: TaskSettingsDetailDataFieldRoles;
+  guideline: TaskGuidelineData;
   inputType: string;
   listTitle: string | null;
   name: string;
   outputTypes: string[];
+  resetSettings: 'samplingValue'[];
+  review: TaskReviewSummaryData;
   revision: string;
+  sampling: TaskSamplingData;
   threadFields: TaskThreadFields | null;
   updatedAt: string;
 }
@@ -2232,6 +2802,46 @@ export type CreateTaskBody = {
   /** @maxItems 10 */
   reviewerAttachments?: (Blob | File)[];
 };
+
+export type UpdateTaskGuidelineBody = {
+  /** @maxItems 10 */
+  annotatorAttachments?: (Blob | File)[];
+  payload: Blob | File | string;
+  /** @maxItems 10 */
+  reviewerAttachments?: (Blob | File)[];
+};
+
+export type GetTaskMemberOverviewParams = {
+  /**
+   * Members per page.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Members to skip.
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type GetTaskMemberSearchParams = {
+  /**
+   * Part of a name or Email.
+   * @maxLength 100
+   */
+  keyword: string;
+  /** The role. */
+  taskRole: GetTaskMemberSearchTaskRole;
+};
+
+export type GetTaskMemberSearchTaskRole = typeof GetTaskMemberSearchTaskRole[keyof typeof GetTaskMemberSearchTaskRole];
+
+
+export const GetTaskMemberSearchTaskRole = {
+  reviewer: 'reviewer',
+  annotator: 'annotator',
+} as const;
 
 export type ListUsersParams = {
   /** Part of the name or the Email. */

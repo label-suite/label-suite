@@ -60,7 +60,14 @@ export interface TaskSettingsRead {
 
 /** How a save failed. */
 export type SaveFailureKind =
-  "invalid" | "conflict" | "resetUnconfirmed" | "tooLarge" | "notDraft" | "accessLoss" | "failed";
+  | "invalid"
+  | "conflict"
+  | "resetUnconfirmed"
+  | "isolationUnconfirmed"
+  | "tooLarge"
+  | "notDraft"
+  | "accessLoss"
+  | "failed";
 
 /** One item of a `400`: its path and rule code, never its message. */
 export interface SaveFieldError {
@@ -87,6 +94,9 @@ const CODES: Readonly<Record<string, SaveFailureKind>> = {
   TASK_SETTINGS_RESET_UNCONFIRMED: "resetUnconfirmed",
   TASK_SETTINGS_REQUEST_TOO_LARGE: "tooLarge",
   TASK_NOT_DRAFT: "notDraft",
+  // The guideline left draft and IAA confirmation: the same effect as leaving the draft.
+  TASK_GUIDELINE_LOCKED: "notDraft",
+  TASK_ISOLATION_OFF_UNCONFIRMED: "isolationUnconfirmed",
 };
 
 /** The failure a rejected save or read stands for, by its code alone. */
@@ -108,6 +118,7 @@ export type SaveFailureEffect =
   | { kind: "notDraft" }
   | { kind: "accessLoss" }
   | { kind: "resetUnconfirmed" }
+  | { kind: "isolationUnconfirmed" }
   | { kind: "invalid"; errors: SaveFailure["errors"] };
 
 /**
@@ -205,14 +216,19 @@ async function settle<T, R>(run: () => Promise<R>, pick: (answer: R) => T): Prom
   }
 }
 
-/** The settings tab's writes for `taskId`. */
-export function useSaveTaskSettings(taskId: string): TaskSettingsSaves {
+/** Sends one section save for the task's path id and settles it as {@link SaveResult}. */
+export type SettingsWriter = (
+  send: (pathId: string) => Promise<SavedAnswer>,
+) => Promise<SaveResult<TaskSettingsDetailData>>;
+
+/**
+ * The shared tail of every section save for `taskId`: the answer replaces the
+ * settings cache and the task read follows; a task that left its draft
+ * mid-edit is read again, so the Edit entries follow. Nothing is optimistic.
+ */
+export function useSettingsWriter(taskId: string): SettingsWriter {
   const queryClient = useQueryClient();
   const pathId = pathIdOf(taskId);
-  const basic = useUpdateTaskBasicInfo();
-  const label = useUpdateTaskLabelConfig();
-  const impact = useCreateTaskBasicInfoImpact();
-
   const refreshTask = () => {
     void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(pathId), exact: true });
   };
@@ -221,17 +237,24 @@ export function useSaveTaskSettings(taskId: string): TaskSettingsSaves {
     refreshTask();
     return answer.data;
   };
-  // A task that left its draft mid-edit is read again, so the Edit entries follow.
-  const afterSave = (result: SaveResult<TaskSettingsDetailData>) => {
+  return async (send) => {
+    const result = await settle(() => send(pathId), saved);
     if (!result.ok && result.failure.kind === "notDraft") refreshTask();
     return result;
   };
+}
+
+/** The settings tab's writes for `taskId`. */
+export function useSaveTaskSettings(taskId: string): TaskSettingsSaves {
+  const pathId = pathIdOf(taskId);
+  const write = useSettingsWriter(taskId);
+  const basic = useUpdateTaskBasicInfo();
+  const label = useUpdateTaskLabelConfig();
+  const impact = useCreateTaskBasicInfoImpact();
 
   return {
-    saveBasicInfo: (body) =>
-      settle(() => basic.mutateAsync({ taskId: pathId, data: body }), saved).then(afterSave),
-    saveLabelConfig: (body) =>
-      settle(() => label.mutateAsync({ taskId: pathId, data: body }), saved).then(afterSave),
+    saveBasicInfo: (body) => write((id) => basic.mutateAsync({ taskId: id, data: body })),
+    saveLabelConfig: (body) => write((id) => label.mutateAsync({ taskId: id, data: body })),
     checkImpact: (body) =>
       settle(
         () => impact.mutateAsync({ taskId: pathId, data: body }),

@@ -28,6 +28,7 @@ from app.modules.task.models import (
     Task,
     TaskCreationRequest,
     TaskGuidelineVersion,
+    TaskMemberInvitation,
     TaskMembership,
 )
 from app.modules.task.statuses import TASK_STATUSES, TaskStatus
@@ -38,6 +39,7 @@ ADMIN_MIGRATION = VERSIONS_DIR / "20261127_1427_4180e5b4471c_create_admin_permis
 AUDIT_MIGRATION = VERSIONS_DIR / "20261204_0821_bf7c320e6b58_create_audit_events.py"
 TASK_MIGRATION = VERSIONS_DIR / "20261210_1543_c5917723a094_create_task_tables.py"
 TASK_CREATION_MIGRATION = VERSIONS_DIR / "20261216_0243_be8c6af4c475_add_task_creation_tables.py"
+TASK_MEMBER_MIGRATION = VERSIONS_DIR / "20261217_0900_5fc62f3609c4_add_task_member_tables.py"
 
 
 def _is_check_constraint_call(node: ast.Call) -> bool:
@@ -147,6 +149,12 @@ def model_check_text(table: Table, constraint_name: str) -> str:
             TaskCreationRequest.__table__,
             TASK_CREATION_MIGRATION,
             "ck_task_creation_request_expires_after_created",
+        ),
+        (Task.__table__, TASK_MEMBER_MIGRATION, "ck_task_min_annotators_minimum"),
+        (
+            TaskMemberInvitation.__table__,
+            TASK_MEMBER_MIGRATION,
+            "ck_task_member_invitation_task_role_allowed",
         ),
     ],
 )

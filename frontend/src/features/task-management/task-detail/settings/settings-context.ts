@@ -31,6 +31,8 @@ export interface SettingsContextValue {
   onAccessLoss: () => void;
   /** Raises the shell's notice. */
   notify: (notice: ToastNotice) => void;
+  /** Switches to member management through the leave guard; absent when not offered. */
+  openMembers?: () => void;
 }
 
 /** The settings tab's context; only the ready tab provides it. */

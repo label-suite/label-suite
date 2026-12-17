@@ -1,0 +1,191 @@
+/**
+ * Saving the sampling settings (task-members-settings design D5, D14; spec
+ * task-settings 「抽樣設定的編輯」「在抽樣設定關掉資料隔離先在畫面上確認」「基本
+ * 資料重設的抽樣筆數標到下一次儲存抽樣設定」; clarification Q13): the screen's
+ * checks stop the send, the confirmation rides on the request, refusals are
+ * sorted by code alone and never show the backend's message.
+ */
+import { screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { server } from "@/test/msw-server";
+
+import { taskData } from "../../task-detail-fixtures.test-helper";
+import { renderSection } from "../section-harness.test-helper";
+import { pruneSettingsEdits } from "../settings-edit-store";
+import {
+  REVISION,
+  settingsBody,
+  settingsData,
+  settingsError,
+  settingsUrl,
+} from "../settings-fixtures.test-helper";
+import { SamplingSection } from "./sampling-section";
+
+const RESET = settingsData({ resetSettings: ["samplingValue"] });
+const SAVED = settingsData({ resetSettings: [] });
+
+/** Answers the sampling save with `answer` and records each body. */
+function samplingHandler(answer: () => Response): unknown[] {
+  const sent: unknown[] = [];
+  server.use(
+    http.put(settingsUrl("task-sampling"), async ({ request }) => {
+      sent.push(await request.json());
+      return answer();
+    }),
+  );
+  return sent;
+}
+
+afterEach(() => {
+  pruneSettingsEdits([]);
+});
+
+describe("useSamplingSave", () => {
+  it("sends the values unchanged and drops the reset tag once saved", async () => {
+    const sent = samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
+    const { user, notify } = renderSection(<SamplingSection />, RESET);
+    expect(screen.getByTestId("sampling-reset-tag")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+    expect(screen.getByLabelText("每回合抽樣筆數")).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: "抽樣設定已更新" }));
+    });
+    expect(sent).toEqual([
+      {
+        revision: REVISION,
+        samplingValue: 12,
+        minAnnotators: 2,
+        isolationEnabled: true,
+        confirmIsolationOff: false,
+      },
+    ]);
+    expect(screen.getByRole("button", { name: "編輯抽樣設定" })).toBeInTheDocument();
+  });
+
+  it("carries the dialog's confirmation when isolation is turned off", async () => {
+    const sent = samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
+    const { user, notify } = renderSection(<SamplingSection />);
+    await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+    await user.click(screen.getByRole("switch", { name: "是否啟用資料隔離（試標 / 正式）" }));
+    await user.click(screen.getByRole("button", { name: "關掉隔離" }));
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]).toMatchObject({ isolationEnabled: false, confirmIsolationOff: true });
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: "抽樣設定已更新" }));
+    });
+  });
+
+  it("stops a minimum below 2 on screen with focus on that field and sends nothing", async () => {
+    const sent = samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
+    const { user } = renderSection(<SamplingSection />);
+    await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+    const min = screen.getByLabelText("最少標記者數");
+    await user.clear(min);
+    await user.type(min, "1");
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(screen.getByTestId("min-annotators-error")).toHaveTextContent("最少標記者數需 >= 2。");
+    expect(min).toHaveFocus();
+    expect(sent).toEqual([]);
+  });
+
+  it("puts focus on the sample count first when both fields are wrong", async () => {
+    samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
+    const { user } = renderSection(<SamplingSection />);
+    await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+    await user.clear(screen.getByLabelText("每回合抽樣筆數"));
+    await user.clear(screen.getByLabelText("最少標記者數"));
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(screen.getByLabelText("每回合抽樣筆數")).toHaveFocus();
+    expect(screen.getByTestId("sampling-error")).toHaveTextContent(
+      "每回合抽樣筆數要是 1 以上的整數。",
+    );
+  });
+
+  it("shows the platform's out_of_range under the count from the language file", async () => {
+    samplingHandler(() =>
+      settingsError(400, "TASK_SETTINGS_INVALID", "CANARY-range 100", [
+        { field: "samplingValue", code: "out_of_range", location: "body", message: "CANARY-100" },
+      ]),
+    );
+    const { user } = renderSection(<SamplingSection />);
+    await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+    const count = screen.getByLabelText("每回合抽樣筆數");
+    await user.clear(count);
+    await user.type(count, "100");
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(await screen.findByTestId("sampling-error")).toHaveTextContent(
+      "每回合抽樣筆數超出可抽樣的範圍，請調低後再儲存。",
+    );
+    await waitFor(() => {
+      expect(count).toHaveFocus();
+    });
+    expect(document.body.textContent).not.toMatch(/CANARY-/);
+    expect(screen.queryByText(/儲存失敗/)).not.toBeInTheDocument();
+  });
+
+  it("turns the switch back on with the general line on TASK_ISOLATION_OFF_UNCONFIRMED", async () => {
+    samplingHandler(() => settingsError(409, "TASK_ISOLATION_OFF_UNCONFIRMED"));
+    const { user } = renderSection(<SamplingSection />);
+    await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+    await user.click(screen.getByRole("switch", { name: "是否啟用資料隔離（試標 / 正式）" }));
+    await user.click(screen.getByRole("button", { name: "關掉隔離" }));
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("switch", { name: "是否啟用資料隔離（試標 / 正式）" })).toBeChecked();
+    });
+    expect(
+      screen.getByText("儲存失敗，變更都沒有生效。內容還在，可以再按一次「儲存」。"),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/CANARY-/);
+  });
+
+  it("ends the edit on TASK_NOT_DRAFT with the language file's sentence", async () => {
+    samplingHandler(() => settingsError(409, "TASK_NOT_DRAFT"));
+    const { user, notify } = renderSection(<SamplingSection />);
+    await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: "error",
+          message: "任務已經不是草稿，這個區塊不能再改，這次的變更沒有儲存。",
+        }),
+      );
+    });
+    expect(screen.getByRole("button", { name: "編輯抽樣設定" })).toBeInTheDocument();
+  });
+
+  it("shows the reason instead of 編輯 once the task left its draft", () => {
+    renderSection(
+      <SamplingSection />,
+      settingsData(),
+      taskData({ status: "official_run_in_progress" }),
+    );
+
+    expect(screen.getByRole("button", { name: "編輯抽樣設定" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.getByText("任務已離開草稿狀態")).toBeInTheDocument();
+  });
+});

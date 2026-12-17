@@ -3,9 +3,10 @@
 Covers the ``database-migration`` scenarios "升到最新後有三張任務表且沒有資料", "三張任務表的
 約束名稱在兩種資料庫相同" and "三張表在兩種資料庫都能升級也能還原", extended to the two tables
 and four ``task`` columns of the task-creation revision ``be8c6af4c475`` (task-new-create
-design D10), and checks that the five models and the migrations do not drift. The revision
-chain and the task-creation revision's round trip and row guard are checked in
-``tests/integration/test_migrations.py``.
+design D10) and to the two tables, two ``task`` columns and membership parent key of the
+task-member revision ``5fc62f3609c4`` (task-members-settings), and checks that the seven
+models and the migrations do not drift. The revision chain and the task-creation
+revision's round trip and row guard are checked in ``tests/integration/test_migrations.py``.
 
 PostgreSQL runs share one database, so every test starts from ``downgrade base`` plus
 ``upgrade head`` and leaves the schema at an empty head.
@@ -40,7 +41,9 @@ from app.modules.task.models import (
     TaskConfigVersion,
     TaskCreationRequest,
     TaskGuidelineVersion,
+    TaskMemberInvitation,
     TaskMembership,
+    TaskReviewerRosterMember,
 )
 from tests.conftest import run_alembic
 from tests.factories.accounts import add_user
@@ -51,8 +54,21 @@ pytestmark = pytest.mark.integration
 PRIOR_REVISION = "504d4e0682a9"
 CEILING_FIX_REVISION = "62c090bfe99d"
 FIRST_TASK_TABLES = frozenset({"task", "task_config_version", "task_membership"})
-TASK_TABLES = FIRST_TASK_TABLES | {"task_guideline_version", "task_creation_request"}
-TASK_MODELS = (Task, TaskConfigVersion, TaskGuidelineVersion, TaskMembership, TaskCreationRequest)
+TASK_TABLES = FIRST_TASK_TABLES | {
+    "task_guideline_version",
+    "task_creation_request",
+    "task_reviewer_roster_member",
+    "task_member_invitation",
+}
+TASK_MODELS = (
+    Task,
+    TaskConfigVersion,
+    TaskGuidelineVersion,
+    TaskMembership,
+    TaskCreationRequest,
+    TaskReviewerRosterMember,
+    TaskMemberInvitation,
+)
 DEFERRED_FK = "fk_task_id_task_config_version"
 GUIDELINE_FK = "fk_task_id_task_guideline_version"
 NOT_REMOVED_INDEX = "ix_task_membership_task_user_role_not_removed"
@@ -70,6 +86,8 @@ TASK_COLUMNS = {
     "sampling_value",
     "isolation_enabled",
     "force_guideline",
+    "min_annotators",
+    "reset_setting_keys",
 }
 CONSTRAINT_NAMES = {
     "task": {
@@ -80,6 +98,7 @@ CONSTRAINT_NAMES = {
         GUIDELINE_FK,
         "ck_task_status_allowed",
         "ck_task_sampling_value_positive",
+        "ck_task_min_annotators_minimum",
         "ck_task_name_length",
         "ck_task_archived_pair",
         "ix_task_updated_at_id",
@@ -98,6 +117,7 @@ CONSTRAINT_NAMES = {
         "ck_task_membership_task_role_allowed",
         "ck_task_membership_membership_status_allowed",
         "ix_task_membership_user_status",
+        "uq_task_membership_task_id_id",
         NOT_REMOVED_INDEX,
     },
     "task_guideline_version": {
@@ -114,6 +134,19 @@ CONSTRAINT_NAMES = {
         "uq_task_creation_request_user_id_idempotency_key",
         "uq_task_creation_request_task_id",
         "ck_task_creation_request_expires_after_created",
+    },
+    "task_reviewer_roster_member": {
+        "pk_task_reviewer_roster_member",
+        "fk_task_reviewer_roster_member_task_id_task",
+        "fk_task_reviewer_roster_member_task_id_task_membership",
+    },
+    "task_member_invitation": {
+        "pk_task_member_invitation",
+        "fk_task_member_invitation_task_id_task",
+        "fk_task_member_invitation_invited_by_user_id_users",
+        "uq_task_member_invitation_task_id_email_task_role",
+        "uq_task_member_invitation_token_hash",
+        "ck_task_member_invitation_task_role_allowed",
     },
 }
 

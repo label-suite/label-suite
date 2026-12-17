@@ -5,13 +5,17 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
 from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 
+# The user list's LIKE pattern, so both searches treat ``%``, ``_`` and the escape alike.
+from app.modules.account.repository.managed_users import _ESCAPE, _contains
+
 __all__ = [
+    "MemberRow",
     "UserNameRow",
     "UserRepository",
 ]
@@ -25,6 +29,28 @@ class UserNameRow:
     name: str
     anonymized_at: datetime | None
     anonymized_code: str | None
+
+
+@dataclass(frozen=True)
+class MemberRow:
+    """The columns that describe an account as a task member: nothing more is read."""
+
+    id: uuid.UUID
+    name: str
+    email: str
+    is_active: bool
+    anonymized_at: datetime | None
+    anonymized_code: str | None
+
+
+_MEMBER_COLUMNS = (
+    User.id,
+    User.name,
+    User.email,
+    User.is_active,
+    User.anonymized_at,
+    User.anonymized_code,
+)
 
 
 class UserRepository:
@@ -68,6 +94,46 @@ class UserRepository:
             )
         )
         return [UserNameRow(*row) for row in result]
+
+    async def member_rows(self, user_ids: Collection[uuid.UUID]) -> list[MemberRow]:
+        """Return the member columns of the accounts in ``user_ids`` that exist, in one query.
+
+        An identifier with no account is absent from the result.
+        """
+        result = await self._session.execute(
+            select(*_MEMBER_COLUMNS).where(User.id.in_(sorted(user_ids)))
+        )
+        return [MemberRow(*row) for row in result]
+
+    async def member_row_by_email(self, normalized: str) -> MemberRow | None:
+        """Return the member columns of the undeleted account whose Email is ``normalized``."""
+        result = await self._session.execute(
+            select(*_MEMBER_COLUMNS).where(User.email == normalized, User.anonymized_at.is_(None))
+        )
+        row = result.one_or_none()
+        return None if row is None else MemberRow(*row)
+
+    async def search_members(
+        self, keyword: str, exclude_ids: Collection[uuid.UUID], limit: int
+    ) -> list[MemberRow]:
+        """Return at most ``limit`` active, undeleted accounts matching ``keyword``.
+
+        ``keyword`` matches part of the name or of the Email, in any letter case, with the
+        LIKE metacharacters taken literally. Accounts in ``exclude_ids`` are left out. The
+        result is ordered by name, then by identifier.
+        """
+        statement = select(*_MEMBER_COLUMNS).where(
+            User.is_active.is_(True),
+            User.anonymized_at.is_(None),
+            or_(
+                func.lower(User.name).like(_contains(keyword.lower()), escape=_ESCAPE),
+                User.email.like(_contains(keyword.casefold()), escape=_ESCAPE),
+            ),
+        )
+        if exclude_ids:
+            statement = statement.where(User.id.not_in(sorted(exclude_ids)))
+        result = await self._session.execute(statement.order_by(User.name, User.id).limit(limit))
+        return [MemberRow(*row) for row in result]
 
     async def count(self) -> int:
         """Return how many accounts exist."""

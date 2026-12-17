@@ -16,12 +16,13 @@ import {
 } from "@/features/dashboard";
 
 /**
- * Where a Retry stands, for focus only (design D9): `requested` until the
- * skeleton it brings back is drawn, `loading` until the result replaces the
- * skeleton, then `idle` again. Anything but `idle` lets the next layout-area
- * mount take focus; a first load never does.
+ * Where a Retry stands, for focus only (design D9; task-members-settings
+ * design D22): `pending` until the read it started has ended, then `settled`
+ * until a layout other than the skeleton is drawn, then `idle` again. The end
+ * is the read's own promise, not the skeleton: a retry may skip it. Anything
+ * but `idle` lets the next layout-area mount take focus; a first load never does.
  */
-type RetryFocus = "idle" | "requested" | "loading";
+type RetryFocus = "idle" | "pending" | "settled";
 
 /**
  * /dashboard/dashboard (spec 02-01; dashboard-shell design D3, D9;
@@ -62,9 +63,7 @@ export function DashboardPage() {
   // Runs after the layout area's own mount effects, so a mount that was meant
   // to take focus has already done so when the flag moves on.
   useEffect(() => {
-    if (retryFocus === "requested" && view === "loading") {
-      setRetryFocus("loading");
-    } else if (retryFocus === "loading" && view !== "loading") {
+    if (retryFocus === "settled" && view !== "loading") {
       setRetryFocus("idle");
     }
   }, [retryFocus, view]);
@@ -88,15 +87,18 @@ export function DashboardPage() {
     retryRead === undefined
       ? undefined
       : () => {
-          setRetryFocus("requested");
-          retryRead();
+          setRetryFocus("pending");
+          void Promise.resolve(retryRead()).finally(() => {
+            setRetryFocus((now) => (now === "pending" ? "settled" : now));
+          });
         };
+  const traceId = taskRoleState.status === "error" ? (taskRoleState.traceId ?? null) : null;
 
   return (
     <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-(--space-lg) px-(--space-md) pt-(--space-md) pb-(--space-xl) md:p-(--space-lg)">
       <DashboardHeader />
       <BlockedNotice />
-      <LayoutArea view={view} focusOnMount={focusOnMount} onRetry={retry} />
+      <LayoutArea view={view} focusOnMount={focusOnMount} onRetry={retry} traceId={traceId} />
     </div>
   );
 }
@@ -109,6 +111,8 @@ interface LayoutAreaProps {
   focusOnMount: boolean;
   /** Asks the task-role source again; present only in the error state. */
   onRetry: (() => void) | undefined;
+  /** The failed task-role read's trace id, for the error state; null for none. */
+  traceId: string | null;
 }
 
 /**
@@ -116,7 +120,7 @@ interface LayoutAreaProps {
  * layouts have only the header in this change (maintainer 2026-11-28), so
  * they draw nothing here.
  */
-function LayoutArea({ view, focusOnMount, onRetry }: LayoutAreaProps) {
+function LayoutArea({ view, focusOnMount, onRetry, traceId }: LayoutAreaProps) {
   switch (view) {
     case "loading":
       return <DashboardSkeleton focusOnMount={focusOnMount} />;
@@ -124,6 +128,7 @@ function LayoutArea({ view, focusOnMount, onRetry }: LayoutAreaProps) {
       return (
         <DashboardLoadError
           focusOnMount={focusOnMount}
+          traceId={traceId}
           onRetry={() => {
             onRetry?.();
           }}

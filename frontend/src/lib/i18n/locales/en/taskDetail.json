@@ -209,10 +209,8 @@
     "readOnly": {
       "notDraft": "The task is no longer a draft",
       "reviewer": "Only the project leader can edit",
-      "noPermission": "You don't have permission to edit task settings",
-      "notOpen": "This section isn't available yet"
+      "noPermission": "You don't have permission to edit task settings"
     },
-    "notAvailable": "This section isn't available yet. The other sections still work.",
     "empty": "—",
     "required": "required",
     "basic": {
@@ -295,6 +293,213 @@
       "notDraft": "The task is no longer a draft, so this section can't be edited and these changes were not saved.",
       "conflict": "This section was updated while you were editing, so your changes were not saved. Press Cancel to discard them, then edit again.",
       "tooLarge": "The settings are too large to save. Reduce the content, then press Save again."
+    },
+    "guideline": {
+      "rows": {
+        "status": "Guideline status",
+        "attachments": "Attachment list",
+        "summary": "Guideline summary"
+      },
+      "states": {
+        "both": "Text and files",
+        "text": "Text added",
+        "files": "Files attached",
+        "none": "No guideline yet"
+      },
+      "noAttachments": "No attachments",
+      "attachmentSeparator": ", ",
+      "newTab": "(opens in a new tab)",
+      "noSummary": "No guideline text",
+      "ellipsis": "…",
+      "forceOn": "On",
+      "forceOff": "Off",
+      "forceLocked": "Can only be changed while the task is a draft: changing it after annotation starts would change what people already annotating were shown.",
+      "tooLong": "Guidelines can be up to {{max}} characters. This one has {{count}}. Shorten it before saving.",
+      "saved": "Guideline updated"
+    },
+    "sampling": {
+      "rows": {
+        "samplingValue": "Per-round sample count",
+        "minAnnotators": "Minimum annotators",
+        "isolation": "Data isolation status",
+        "isolationChange": "Isolation changes"
+      },
+      "samplingValue": "{{n}} items per round",
+      "smallSample": "With so few samples, the IAA is only a descriptive estimate and supports no statistical inference.",
+      "isolated": "Isolated",
+      "notIsolated": "Not isolated",
+      "lastChange": "Last changed by {{actor}} · {{time}}",
+      "changeValues": "{{before}} → {{after}}",
+      "noChange": "No changes yet",
+      "reset": "Reset to default",
+      "samplingHelpText": "Enter a whole number of 1 or more. The platform checks the upper limit when you save and tells you if it is exceeded. A dry run samples only part of the dataset.",
+      "samplingInvalid": "Enter a whole number of 1 or more.",
+      "samplingOutOfRange": "The per-round sample count is out of the allowed range. Lower it and save again.",
+      "minAnnotatorsLabel": "Minimum annotators",
+      "minAnnotatorsError": "Minimum annotators must be >= 2.",
+      "isolationToggle": "Enable data isolation (dry run / official run)",
+      "isolationToggleDescription": "Isolation prevents dry-run results from contaminating official data.",
+      "isolationRisk": "Once it is off, trial and official data and results may be mixed, and this cannot be undone.",
+      "isolationDialog": {
+        "title": "Turn off data isolation?",
+        "description": "Once it is off, trial and official data and results may be mixed, and this cannot be undone. The operator, the time and the setting are written to the audit log.",
+        "cancel": "Cancel",
+        "confirm": "Turn off isolation"
+      },
+      "saved": "Sampling settings updated"
+    },
+    "review": {
+      "rows": {
+        "reviewers": "Reviewers",
+        "arbiters": "Arbiters"
+      },
+      "reviewerCount": "{{count}} selected",
+      "noReviewers": "No reviewers selected",
+      "arbiterCount": "{{count}} arbiter(s)",
+      "noArbiters": "No arbiter designated",
+      "arbiterNote": "Designated arbiters are reserved for arbitration and receive no new review work; an arbiter cannot rule on a unit they reviewed. Leave empty to have the project leader rule on disputes.",
+      "arbiterEmpty": "Select reviewers first; arbiters are chosen from them.",
+      "arbiterDropped": "{{name}} is no longer a reviewer, so they were also removed as an arbiter. This takes effect when you save.",
+      "noEligible": "This task has no active reviewers yet. Add reviewers in Member Management, then come back to select them.",
+      "goToMembers": "Go to Member Management",
+      "required": "Select at least one reviewer.",
+      "noPlainReviewer": "Keep at least one reviewer who is not designated as an arbiter.",
+      "rosterChanged": "Some selected reviewers were disabled or removed. The list has been refreshed; check it again.",
+      "loadFailed": "Couldn't load the reviewer choices.",
+      "retry": "Retry",
+      "saved": "Review settings updated"
+    }
+  },
+  "members": {
+    "add": {
+      "title": "Add members",
+      "subtitle": "Search existing platform members or send an email invitation to join this task."
+    },
+    "search": {
+      "title": "Search platform members",
+      "description": "Search current platform members by account, name, or email.",
+      "placeholder": "Enter account, name, or email",
+      "label": "Search platform members",
+      "roleLabel": "Task role to assign",
+      "tableLabel": "Platform member search results",
+      "columns": {
+        "account": "Account",
+        "name": "Name",
+        "email": "Email",
+        "taskCount": "Current task count",
+        "actions": "Actions"
+      },
+      "hint": "Enter at least {{count}} characters",
+      "empty": "No matching members. You can invite by email instead.",
+      "failed": "Search failed. Please retry.",
+      "retry": "Retry",
+      "searching": "Searching",
+      "add": "Add to task",
+      "addLabel": "Add {{name}} as {{role}}"
+    },
+    "invite": {
+      "title": "Email invite",
+      "description": "Send an invitation email after assigning the task role.",
+      "placeholder": "Enter invitation email",
+      "label": "Invitee email",
+      "roleLabel": "Task role to assign",
+      "send": "Send invite",
+      "invalid": "Please enter a valid email",
+      "duplicate": "This email is already invited or added as {{role}}.",
+      "notSent": "The invitation was not sent. Please try again later.",
+      "unavailable": "This platform has no mail service set up, so invitations cannot be sent. Search to add members who already have an account."
+    },
+    "roles": {
+      "project_leader": "Project leader",
+      "reviewer": "Reviewer",
+      "annotator": "Annotator"
+    },
+    "statuses": {
+      "active": "Active",
+      "disabled": "Disabled",
+      "invited": "Invited"
+    },
+    "list": {
+      "title": "Current members",
+      "subtitle": "Task role is fixed at join time. Existing members cannot switch role mid-task; remove and re-add to change role.",
+      "tableLabel": "Current members",
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "taskRole": "Task role",
+        "reviewLoad": "Review load",
+        "status": "Status",
+        "joinedAt": "Joined at",
+        "lastActivity": "Last active",
+        "actions": "Actions"
+      },
+      "reviewLoad": "{{assigned}} items · {{pending}} pending",
+      "empty": "—",
+      "deletedUser": "Deleted user #{{code}}",
+      "remove": "Remove",
+      "disable": "Disable",
+      "enable": "Enable",
+      "removeLabel": "Remove {{name}} ({{role}})",
+      "disableLabel": "Disable {{name}} ({{role}})",
+      "enableLabel": "Enable {{name}} ({{role}})",
+      "lastLeader": "The last project leader cannot be disabled or removed"
+    },
+    "pagination": {
+      "label": "Member list pagination",
+      "info": "Total {{total}} · Page {{page}} / {{pages}}",
+      "pageSize": "Rows per page",
+      "pageSizeOption": "{{size}} / page",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "dialog": {
+      "disableTitle": "Disable {{name}} ({{role}})?",
+      "removeTitle": "Remove {{name}} ({{role}})?",
+      "annotatorKept": "Submitted annotations are kept and still count toward statistics.",
+      "annotatorOpen": "{{count}} unsubmitted assignments become unassigned, and their drafts are voided.",
+      "noTakeBack": "Re-enabling does not take them back.",
+      "otherRoles": "Their other task roles are not affected.",
+      "reviewerKept": "Completed reviews are kept.",
+      "reviewerPendingDisable": "{{count}} pending reviews go back and are reassigned by the system.",
+      "reviewerOffWhileDisabled": "While disabled they are taken off the review settings lists, and restored on re-enabling.",
+      "reviewerPendingRemove": "{{count}} pending reviews go back, are reassigned by the system, and are taken off the review settings lists.",
+      "reviewerOffRoster": "They are taken off the review settings lists.",
+      "annotatorShortfallDisable": "After this, fewer than {{min}} annotators are active, and publishing will be blocked.",
+      "annotatorShortfallRemove": "After the removal, fewer than {{min}} annotators remain active, and publishing will be blocked.",
+      "reviewerShortfallDisable": "After this, no one can receive new review work, and publishing will be blocked.",
+      "reviewerShortfallRemove": "After this, no one can receive new review work, and publishing will be blocked.",
+      "cancel": "Cancel",
+      "disable": "Disable",
+      "remove": "Remove"
+    },
+    "notices": {
+      "updated": "Member setting updated",
+      "invited": "Invitation sent. The member will join after accepting it",
+      "addFailed": "Couldn't add the member. Please try again later.",
+      "duplicate": "They are already a {{role}} in this task. The list has been refreshed.",
+      "changed": "This member's status has changed. The list has been refreshed.",
+      "impactFailed": "Couldn't check the effect of this action. Please try again later.",
+      "failed": "The action failed. Please try again later."
+    },
+    "review": {
+      "title": "Review assignment",
+      "note": "Review assignment is always system-automatic — trial rounds dispatch by sample, official runs distribute evenly across checked reviewers; this section only reports the result and offers no manual actions.",
+      "unassigned": "{{count}} unassigned",
+      "tableLabel": "Review assignment",
+      "columns": {
+        "reviewer": "Reviewer",
+        "assigned": "Assigned",
+        "pending": "Pending",
+        "completed": "Completed"
+      },
+      "arbiter": "Arbiter",
+      "disputes": "Dispute pool · {{count}} awaiting arbitration",
+      "exceptions": "Final exception pool · {{count}} awaiting resolution",
+      "empty": "No active reviewers yet."
+    },
+    "denied": {
+      "title": "No permission to manage task members",
+      "description": "You can't manage this task's members right now. Other tabs are still available; contact an administrator if you need access."
     }
   }
 }

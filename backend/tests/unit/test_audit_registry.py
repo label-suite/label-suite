@@ -13,7 +13,14 @@ from typing import Any
 import pytest
 from sqlalchemy.orm import Session
 
-from app.core.audit import MAX_PAYLOAD_BYTES, AuditActor, AuditEntry, AuditEvent, AuditRecorder
+from app.core.audit import (
+    MAX_PAYLOAD_BYTES,
+    AuditActor,
+    AuditEntry,
+    AuditEntryError,
+    AuditEvent,
+    AuditRecorder,
+)
 from app.core.audit_registry import (
     AUDIT_ACTIONS,
     AUDIT_REGISTRY,
@@ -74,8 +81,63 @@ USER_ACTIONS: dict[str, tuple[str, dict[str, tuple[bool, int, frozenset[str] | N
 the two Google link actions of the account's own settings and sign-in."""
 
 
-def test_the_shipped_registry_holds_the_nine_user_actions_and_the_matrix_update() -> None:
-    assert [spec.action for spec in AUDIT_ACTIONS] == [*USER_ACTIONS, "role_permission.updated"]
+def test_the_shipped_registry_holds_the_user_matrix_and_task_actions() -> None:
+    assert [spec.action for spec in AUDIT_ACTIONS] == [
+        *USER_ACTIONS,
+        "role_permission.updated",
+        "task.isolation_changed",
+    ]
+
+
+def test_the_isolation_change_registers_its_kind_target_and_fields() -> None:
+    spec = AUDIT_REGISTRY.get("task.isolation_changed")
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == ("task", "change", "required")
+    assert {
+        field.name: (field.pii, field.max_length, field.allowed_values) for field in spec.fields
+    } == {
+        "isolation_enabled": (False, 256, None),
+        "reason_code": (False, 256, frozenset({"sampling_settings"})),
+    }
+    assert AUDIT_REGISTRY.pii_fields("task.isolation_changed") == ()
+
+
+def _isolation_entry(*, task_id: uuid.UUID | None, reason_code: str) -> AuditEntry:
+    target = uuid.uuid4()
+    return AuditEntry(
+        action="task.isolation_changed",
+        target_type="task",
+        target_id=str(target),
+        actor=AuditActor.user(uuid.uuid4(), "user"),
+        task_id=task_id,
+        before={"isolation_enabled": True},
+        after={"isolation_enabled": False},
+        details={"reason_code": reason_code},
+    )
+
+
+def test_an_isolation_change_records_the_flag_and_its_reason() -> None:
+    entry = _isolation_entry(task_id=uuid.uuid4(), reason_code="sampling_settings")
+
+    assert _recorded(entry).payload_summary == {
+        "changes": {"isolation_enabled": {"from": True, "to": False}},
+        "details": {"reason_code": "sampling_settings"},
+    }
+
+
+def test_an_isolation_change_with_another_reason_is_refused() -> None:
+    entry = _isolation_entry(task_id=uuid.uuid4(), reason_code="free text")
+
+    with pytest.raises(AuditEntryError):
+        AuditRecorder().record(Session(), entry)
+
+
+def test_an_isolation_change_without_a_task_is_refused() -> None:
+    entry = _isolation_entry(task_id=None, reason_code="sampling_settings")
+
+    with pytest.raises(AuditEntryError):
+        AuditRecorder().record(Session(), entry)
 
 
 def test_the_matrix_update_registers_its_kind_target_and_fields() -> None:

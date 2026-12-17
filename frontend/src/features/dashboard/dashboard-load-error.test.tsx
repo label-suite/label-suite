@@ -1,8 +1,8 @@
 /**
  * The error panel of the layout area (spec dashboard Scenario「讀取失敗顯示錯誤與
  * 重試」「骨架與錯誤畫面不帶任何資料」, component part; ui-design.md §元件樹,
- * §互動與鍵盤; design D9). The task-role source sends no real request yet, so
- * 「讀取失敗顯示錯誤與重試」 has no trace id line (error-trace-id design D8).
+ * §互動與鍵盤; design D9). A failed read's trace id is drawn under the
+ * description (error-trace-id design D8; task-members-settings design D22).
  */
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -77,5 +77,16 @@ describe("DashboardLoadError", () => {
 
     render(<DashboardLoadError onRetry={vi.fn()} focusOnMount />);
     expect(screen.getByRole("button", { name: "重試" })).toHaveFocus();
+  });
+
+  it("draws the trace id line only when a trace id is given", () => {
+    const { unmount } = render(<DashboardLoadError onRetry={vi.fn()} />);
+    expect(screen.queryByText(/追蹤碼/)).toBeNull();
+    unmount();
+
+    render(<DashboardLoadError onRetry={vi.fn()} traceId="6f0e2d1c-3b4a-4c5d-8e9f-0a1b2c3d4e5f" />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "追蹤碼：6f0e2d1c-3b4a-4c5d-8e9f-0a1b2c3d4e5f",
+    );
   });
 });

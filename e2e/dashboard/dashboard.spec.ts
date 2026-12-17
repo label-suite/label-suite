@@ -22,6 +22,8 @@ const LOGIN_PATH = "/account/login";
 const LANDING_PATH = "/dashboard/dashboard";
 const CURRENT = "/api/v1/current-session";
 const ENTRY_ACCESS = "/api/v1/dashboard-entry-access";
+/** The task-role summary the shell reads once per session (task-members-settings design D11). */
+const ROLE_SUMMARY = "/api/v1/task-role-summary";
 
 /** Matches a path on the base URL with no query string. */
 function pathIs(pathname: string): RegExp {
@@ -171,6 +173,7 @@ test("the browser holds no token, sends cookies with every API call, and gets no
   const allowed = new Set([
     "GET /api/v1/current-session",
     "GET /api/v1/dashboard-entry-access",
+    `GET ${ROLE_SUMMARY}`,
     "POST /api/v1/session-refreshes",
     "GET /api/v1/auth-options",
     "POST /api/v1/sessions",
@@ -204,9 +207,9 @@ test("the browser holds no token, sends cookies with every API call, and gets no
  * The Scenarios of spec `dashboard` that a real browser can reach in this
  * change: the two reachable layouts (a platform member with no task role, and
  * a system administrator), the header, the cards' links, widths, keyboard,
- * role colours per theme, and the one request. The loading, error and retry
- * states cannot be reached in a browser until #766 (clarification Q1, Q11);
- * the component tests cover them. A system role outside the contract cannot
+ * role colours per theme, and the requests. The loading, error and retry
+ * states are in dashboard-task-roles.spec.ts, which reaches them through the
+ * task-role summary. A system role outside the contract cannot
  * be stored (database constraint), so its session answer is stubbed
  * (clarification T-3); every other request goes to the real backend.
  */
@@ -860,7 +863,11 @@ test.describe("acceptance: requests and answers", () => {
           finished.map((each) => `${each.method()} ${new URL(each.url()).pathname}`),
           abortedEntryAccess,
         ).sort(),
-      ).toEqual(role === "user" ? [`GET ${CURRENT}`, `GET ${ENTRY_ACCESS}`] : [`GET ${CURRENT}`]);
+      ).toEqual(
+        role === "user"
+          ? [`GET ${CURRENT}`, `GET ${ENTRY_ACCESS}`, `GET ${ROLE_SUMMARY}`]
+          : [`GET ${CURRENT}`, `GET ${ROLE_SUMMARY}`],
+      );
       const request = finished.find((each) => new URL(each.url()).pathname === CURRENT);
       if (!request) throw new Error("the session query finished");
       expect(new URL(request.url()).search).toBe("");
@@ -1048,6 +1055,7 @@ test("a saved avatar adds only its private download when the dashboard sidebar s
     expect(collapseEntryAccess(others, abortedEntryAccess).sort()).toEqual([
       "GET " + CURRENT,
       "GET " + ENTRY_ACCESS,
+      "GET " + ROLE_SUMMARY,
     ]);
     expect(downloads).toEqual(
       visible

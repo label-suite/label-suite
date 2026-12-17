@@ -214,8 +214,11 @@ def _is_api_v1(path: str) -> bool:
     return path == API_V1_PREFIX or path.startswith(f"{API_V1_PREFIX}/")
 
 
-# One entry per route object: (route, full template, compiled path regex or None).
-_TemplateTable = dict[int, list[tuple[Any, str, re.Pattern[str] | None]]]
+# One entry per route object: (weak reference to the route, full template, compiled path
+# regex or None). The route is held weakly because a route reaches its app (through its
+# endpoint and dependencies): a strong reference here would keep the weak key alive, so
+# every app ever served would stay in memory with all its routes and schemas.
+_TemplateTable = dict[int, list[tuple["weakref.ref[Any]", str, re.Pattern[str] | None]]]
 _template_tables: "weakref.WeakKeyDictionary[Any, _TemplateTable]" = weakref.WeakKeyDictionary()
 
 
@@ -227,12 +230,12 @@ def _build_template_table(app: Any) -> _TemplateTable:
             continue
         regex = getattr(context, "path_regex", None)
         route = context.original_route
-        table.setdefault(id(route), []).append((route, template, regex))
+        table.setdefault(id(route), []).append((weakref.ref(route), template, regex))
     return table
 
 
 def _lookup_template(table: _TemplateTable, route: Any, route_path: str) -> str | None:
-    candidates = [entry for entry in table.get(id(route), []) if entry[0] is route]
+    candidates = [entry for entry in table.get(id(route), []) if entry[0]() is route]
     if len(candidates) == 1:
         return candidates[0][1]
     for _, template, regex in candidates:

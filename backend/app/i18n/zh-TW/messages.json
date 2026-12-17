@@ -52,5 +52,13 @@
   "task.settings_conflict": "這個區塊在你編輯時已經被更新，這次的變更沒有儲存。",
   "task.settings_invalid": "設定內容沒有通過檢查。",
   "task.settings_request_too_large": "送出的設定超過大小上限。",
-  "task.settings_reset_unconfirmed": "這次儲存會重設其他設定，確認之後才能儲存。"
+  "task.settings_reset_unconfirmed": "這次儲存會重設其他設定，確認之後才能儲存。",
+  "task.guideline_locked": "這個任務的標記說明已不能編輯。",
+  "task.isolation_off_unconfirmed": "關掉資料隔離要先確認，這次的變更沒有儲存。",
+  "task.member_invalid": "成員資料沒有通過檢查。",
+  "task.member_duplicate": "這個人已經是這個任務的這個角色，或已經被邀請過。",
+  "task.member_account_unavailable": "這個帳號目前無法加入任務。",
+  "task.last_leader": "最後一位專案負責人不能停用或移除。",
+  "task.member_invitation_unavailable": "這個平台沒有設定寄信服務，無法寄送邀請。",
+  "task.member_invitation_not_sent": "邀請沒有寄出，請稍後再試。"
 }

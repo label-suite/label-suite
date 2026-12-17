@@ -9,10 +9,12 @@ included; that is the test harness, not the server, so its logger is held at
 ``WARNING`` here.
 """
 
+import gc
 import io
 import logging
 import os
 import re
+import weakref
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -453,6 +455,25 @@ def test_route_template_is_none_without_a_matched_route(tmp_path: Path) -> None:
     app = create_app(make_test_settings(tmp_path))
 
     assert route_template({"type": "http", "app": app, "path": MISSING_PATH}) is None
+
+
+async def _serve_one_request(tmp_path: Path) -> "weakref.ref[FastAPI]":
+    """Serve one routed request on a fresh app and return a weak reference to the app."""
+    app = _with_probes(create_app(make_test_settings(tmp_path)))
+    async with _serve(app) as http:
+        response = await http.get(PROBE_PATH)
+    assert response.status_code == 200
+    return weakref.ref(app)
+
+
+async def test_the_cached_template_table_does_not_keep_the_app_alive(tmp_path: Path) -> None:
+    # The table is cached per app under a weak key; a value that reached the app made
+    # every served app immortal, and the test suite's memory grew with each test.
+    app_ref = await _serve_one_request(tmp_path)
+
+    gc.collect()
+
+    assert app_ref() is None
 
 
 # --- uvicorn's built-in access log ----------------------------------------------------

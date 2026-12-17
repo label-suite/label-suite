@@ -12,7 +12,13 @@ import type { Browser, Locator, Page, Response } from "@playwright/test";
 
 import type { TestAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
-import { LANDING_PATH, pathIs, signIn, signedInDevice } from "../shared/fixtures/roles.ts";
+import {
+  LANDING_PATH,
+  pathIs,
+  signIn,
+  signedInDevice,
+  taskRolesAnswered,
+} from "../shared/fixtures/roles.ts";
 import {
   BLOCKED_DESCRIPTION,
   BLOCKED_TITLE,
@@ -169,7 +175,9 @@ test.describe("sent back to the dashboard", () => {
     browser,
   }) => {
     await page.setViewportSize(DESKTOP);
+    const answered = taskRolesAnswered(page);
     await signIn(page, member());
+    await answered;
     await setCell(browser, MEMBER_CELL, false);
 
     await mainNav(page).getByRole("link", { name: "資料集分析" }).click();

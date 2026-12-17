@@ -6,6 +6,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
@@ -20,7 +21,12 @@ import {
   settingsEditKey,
   startSettingsEdit,
 } from "./settings/settings-edit-store";
-import { detailHandler, settingsOptionsHandler } from "./settings/settings-fixtures.test-helper";
+import {
+  detailHandler,
+  settingsOptionsHandler,
+  settingsUrl,
+} from "./settings/settings-fixtures.test-helper";
+import { envelope, memberUrl, overviewData } from "./members/member-fixtures.test-helper";
 import { TaskDetailView } from "./task-detail-view";
 import type { TaskDetailState } from "./use-task-detail";
 import type { TaskDetailTab } from "./use-task-detail-params";
@@ -91,7 +97,7 @@ describe("TaskDetailView", () => {
     expect(screen.getByRole("tab", { name: "成員管理" })).toBeInTheDocument();
   });
 
-  it.each(["member-management", "annotation-progress", "annotation-results", "work-log"] as const)(
+  it.each(["annotation-progress", "annotation-results", "work-log"] as const)(
     "shows the one temporary sentence on %s, with no button or table",
     (tab) => {
       renderView(ready(), tab);
@@ -176,6 +182,69 @@ describe("TaskDetailView", () => {
 
     const panel = screen.getByRole("tabpanel", { name: "設定" });
     expect(await within(panel).findByRole("tablist", { name: "設定區塊" })).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent("這個分頁尚未開放，其他分頁可以照常使用。");
+  });
+
+  it("前往成員管理 in review settings switches to member management through the guard", async () => {
+    server.use(
+      detailHandler().handler,
+      settingsOptionsHandler().handler,
+      http.get(settingsUrl("task-review-roster"), () =>
+        HttpResponse.json({
+          success: true,
+          code: "OK",
+          message: "Success",
+          data: { revision: "r", eligibleReviewers: [] },
+          timestamp: "2026-12-17T03:16:00.000Z",
+          traceId: "6b2a1c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+        }),
+      ),
+    );
+    const onSelectTab = vi.fn();
+    const guardLeave = vi.fn((proceed: () => void) => {
+      proceed();
+    });
+    renderInRouter(
+      <QueryClientProvider client={createQueryClient()}>
+        <TaskDetailView
+          detail={ready()}
+          tab="settings"
+          onSelectTab={onSelectTab}
+          tabHref={(value) => `/task-management/task-detail?task_id=${TASK_ID}&tab=${value}`}
+          blocked={null}
+          settingsKey={settingsEditKey("tab-1", TASK_ID)}
+          guardLeave={guardLeave}
+          onAccessLoss={vi.fn()}
+          notify={vi.fn()}
+        />
+      </QueryClientProvider>,
+      "/task-management/task-detail?task_id=T&tab=settings&section=review",
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "編輯審核設定" }));
+
+    await user.click(await screen.findByRole("button", { name: "前往成員管理" }));
+
+    expect(guardLeave).toHaveBeenCalled();
+    expect(onSelectTab).toHaveBeenCalledWith("member-management");
+    pruneSettingsEdits([]);
+  });
+
+  it("成員管理分頁不再是暫時說明: member management draws its three cards", async () => {
+    server.use(
+      http.get(memberUrl("task-member-overview"), () =>
+        HttpResponse.json(envelope(overviewData())),
+      ),
+    );
+    renderView(ready(), "member-management");
+
+    const panel = screen.getByRole("tabpanel", { name: "成員管理" });
+    expect(await within(panel).findByRole("heading", { name: "審核指派" })).toBeInTheDocument();
+    expect(
+      within(panel)
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["加入成員", "目前成員清單", "審核指派"]);
     expect(panel).not.toHaveTextContent("這個分頁尚未開放，其他分頁可以照常使用。");
   });
 

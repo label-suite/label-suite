@@ -16,6 +16,9 @@ import { useSyncExternalStore } from "react";
 import type { FieldRole } from "../../task-new/field-role";
 import type { ConfigFormat } from "../../task-new/label-config/config-document";
 import type { OutputSettingsValue } from "../../task-new/label-config/output-config";
+import type { GuidelineValues } from "./guideline/guideline-form";
+import type { ReviewListError, ReviewValues } from "./review/roster-rules";
+import type { SamplingErrors, SamplingValues } from "./sampling/sampling-form";
 
 /** The basics section's editable values. */
 export interface BasicInfoValues {
@@ -81,6 +84,45 @@ export type SettingsEdit =
       editor: ApplyEditor;
       /** An applied upload's file name for the next save; null keeps the stored one. */
       fileName: string | null;
+      /** The last save's outcome. */
+      outcome: SaveOutcome | null;
+    }
+  | {
+      section: "guideline";
+      /** The `revision` read when the edit started. */
+      revision: string;
+      /** The guideline stored when the edit started. */
+      base: GuidelineValues;
+      /** The guideline as edited; the added files stay in memory only. */
+      draft: GuidelineValues;
+      /** The last save's outcome. */
+      outcome: SaveOutcome | null;
+    }
+  | {
+      section: "sampling";
+      /** The `revision` read when the edit started. */
+      revision: string;
+      /** The values stored when the edit started. */
+      base: SamplingValues;
+      /** The values as edited. */
+      draft: SamplingValues;
+      /** The fields' messages after the last 「儲存」. */
+      errors: SamplingErrors;
+      /** The last save's outcome. */
+      outcome: SaveOutcome | null;
+    }
+  | {
+      section: "review";
+      /** The roster read's `revision`; the settings' one until the roster is read. */
+      revision: string;
+      /** The roster as read; null until the roster read answers. */
+      base: ReviewValues | null;
+      /** The roster as edited; null until the roster read answers. */
+      draft: ReviewValues | null;
+      /** The message under the reviewer list. */
+      listError: ReviewListError | null;
+      /** The reviewer whose arbiter tick went with their reviewer tick; null for none. */
+      dropped: string | null;
       /** The last save's outcome. */
       outcome: SaveOutcome | null;
     };

@@ -37,6 +37,8 @@ import type {
   ErrorResponse,
   GetCurrentProfileAvatarParams,
   GetCurrentProfileHeaders,
+  GetTaskMemberOverviewParams,
+  GetTaskMemberSearchParams,
   GoogleAuthorizationDataResponse,
   GoogleLinkAuthorizationRequest,
   GoogleLinkChangeAuthorizationRequest,
@@ -81,14 +83,28 @@ import type {
   TaskCreatedDataResponse,
   TaskCreationOptionsDataResponse,
   TaskDetailDataResponse,
+  TaskInvitationAcceptanceCreate,
+  TaskInvitationAcceptanceDataResponse,
   TaskLabelConfigUpdate,
   TaskListAccessDataResponse,
   TaskListItemPageResponse,
+  TaskMemberDataResponse,
+  TaskMemberInvitationCreate,
+  TaskMemberOverviewDataResponse,
+  TaskMemberSearchDataResponse,
+  TaskMembershipCreate,
+  TaskMembershipImpactDataResponse,
+  TaskMembershipStatusUpdate,
   TaskOutputTypeCatalogDataResponse,
+  TaskReviewRosterDataResponse,
+  TaskReviewRosterUpdate,
+  TaskRoleSummaryDataResponse,
+  TaskSamplingUpdate,
   TaskSettingsDetailDataResponse,
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
+  UpdateTaskGuidelineBody,
   UpdatedUserDataResponse,
   UserCreateRequest,
   UserUpdateRequest
@@ -2879,6 +2895,84 @@ export function useGetTaskCreationOptions<TData = Awaited<ReturnType<typeof getT
 
 
 /**
+ * Accept a task invitation with the code from the mail's link.
+ *
+ * It is accepted only when the signed-in account's current Email is the invited one and
+ * the task is still open; the account then joins the task with the invited role. Either
+ * way the answer is only whether it was accepted, never which task.
+ * @summary Create Task Invitation Acceptance
+ */
+export const createTaskInvitationAcceptance = (
+    taskInvitationAcceptanceCreate: BodyType<TaskInvitationAcceptanceCreate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskInvitationAcceptanceDataResponse>(
+      {url: `/api/v1/task-invitation-acceptances`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: taskInvitationAcceptanceCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskInvitationAcceptanceMutationKey = () => ['createTaskInvitationAcceptance'] as const;
+
+export const getCreateTaskInvitationAcceptanceMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskInvitationAcceptance>>, TError,CreateTaskInvitationAcceptanceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskInvitationAcceptance>>, TError,CreateTaskInvitationAcceptanceMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskInvitationAcceptanceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskInvitationAcceptance>>, CreateTaskInvitationAcceptanceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createTaskInvitationAcceptance(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskInvitationAcceptanceMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskInvitationAcceptance>>>
+    export type CreateTaskInvitationAcceptanceMutationBody = BodyType<TaskInvitationAcceptanceCreate>
+    export type CreateTaskInvitationAcceptanceMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskInvitationAcceptanceMutationVariables = {data: BodyType<TaskInvitationAcceptanceCreate>}
+
+    /**
+ * Accept a task invitation with the code from the mail's link.
+ *
+ * It is accepted only when the signed-in account's current Email is the invited one and
+ * the task is still open; the account then joins the task with the invited role. Either
+ * way the answer is only whether it was accepted, never which task.
+ * @summary Create Task Invitation Acceptance
+ */
+export const useCreateTaskInvitationAcceptance = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskInvitationAcceptance>>, TError,CreateTaskInvitationAcceptanceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskInvitationAcceptance>>,
+        TError,
+        CreateTaskInvitationAcceptanceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskInvitationAcceptanceMutationOptions(options), queryClient);
+    }
+
+/**
  * Report whether the caller may create tasks, for showing New Task on the task list.
  *
  * Only the caller's own permission is returned, as a boolean; a permission that is
@@ -3103,6 +3197,127 @@ export function useGetTaskOutputTypeCatalog<TData = Awaited<ReturnType<typeof ge
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetTaskOutputTypeCatalogQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return the task roles the signed-in account holds in any open task.
+ *
+ * Only the role names, each once: no task is named. Invited, disabled or removed
+ * memberships and archived tasks do not count.
+ * @summary Get Task Role Summary
+ */
+export const getTaskRoleSummary = (
+
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskRoleSummaryDataResponse>(
+      {url: `/api/v1/task-role-summary`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskRoleSummaryQueryKey = () => {
+    return [
+    `/api/v1/task-role-summary`
+    ] as const;
+    }
+
+
+export const getGetTaskRoleSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getTaskRoleSummary>>, TError = ErrorType<ErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskRoleSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskRoleSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskRoleSummary>>> = ({ signal }) => getTaskRoleSummary(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskRoleSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskRoleSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskRoleSummary>>>
+export type GetTaskRoleSummaryQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the task roles the signed-in account holds in any open task.
+ *
+ * Only the role names, each once: no task is named. Invited, disabled or removed
+ * memberships and archived tasks do not count.
+ * @summary Get Task Role Summary
+ */
+export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskRoleSummary>>, TError = ErrorType<ErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskRoleSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskRoleSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskRoleSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the task roles the signed-in account holds in any open task.
+ *
+ * Only the role names, each once: no task is named. Invited, disabled or removed
+ * memberships and archived tasks do not count.
+ * @summary Get Task Role Summary
+ */
+export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskRoleSummary>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskRoleSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskRoleSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskRoleSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the task roles the signed-in account holds in any open task.
+ *
+ * Only the role names, each once: no task is named. Invited, disabled or removed
+ * memberships and archived tasks do not count.
+ * @summary Get Task Role Summary
+ */
+export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskRoleSummary>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskRoleSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the task roles the signed-in account holds in any open task.
+ *
+ * Only the role names, each once: no task is named. Invited, disabled or removed
+ * memberships and archived tasks do not count.
+ * @summary Get Task Role Summary
+ */
+export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskRoleSummary>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskRoleSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskRoleSummaryQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -3696,6 +3911,247 @@ export const useCreateTaskBasicInfoImpact = <TError = ErrorType<ErrorResponse>,
     }
 
 /**
+ * Save a task's guideline: both groups' text and attachments, and whether it is shown.
+ *
+ * Only callers who may edit the task's settings may save, while the task is a draft or
+ * waits for IAA confirmation; whether the guideline is shown before annotating starts
+ * changes only in a draft. Attachments to keep are named by their index in the current
+ * version; new attachments follow them. A change of a text or an attachment makes a new
+ * guideline version; the previous ones stay downloadable. The revision last read must be
+ * sent back. Nothing is saved when any check fails.
+ * @summary Update Task Guideline
+ */
+export const updateTaskGuideline = (
+    taskId: string,
+    updateTaskGuidelineBody: BodyType<UpdateTaskGuidelineBody>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+      const formData = new FormData();
+if(updateTaskGuidelineBody.annotatorAttachments !== undefined) {
+ updateTaskGuidelineBody.annotatorAttachments.forEach(value => formData.append(`annotatorAttachments`, value));
+ }
+formData.append(`payload`, updateTaskGuidelineBody.payload instanceof Blob ? updateTaskGuidelineBody.payload : new Blob([updateTaskGuidelineBody.payload], { type: 'application/json' }));
+if(updateTaskGuidelineBody.reviewerAttachments !== undefined) {
+ updateTaskGuidelineBody.reviewerAttachments.forEach(value => formData.append(`reviewerAttachments`, value));
+ }
+
+      return apiFetch<TaskSettingsDetailDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-guideline`, method: 'PUT',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateTaskGuidelineMutationKey = () => ['updateTaskGuideline'] as const;
+
+export const getUpdateTaskGuidelineMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskGuideline>>, TError,UpdateTaskGuidelineMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTaskGuideline>>, TError,UpdateTaskGuidelineMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTaskGuidelineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTaskGuideline>>, UpdateTaskGuidelineMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  updateTaskGuideline(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTaskGuidelineMutationResult = NonNullable<Awaited<ReturnType<typeof updateTaskGuideline>>>
+    export type UpdateTaskGuidelineMutationBody = BodyType<UpdateTaskGuidelineBody>
+    export type UpdateTaskGuidelineMutationError = ErrorType<ErrorResponse>
+    export type UpdateTaskGuidelineMutationVariables = {taskId: string;data: BodyType<UpdateTaskGuidelineBody>}
+
+    /**
+ * Save a task's guideline: both groups' text and attachments, and whether it is shown.
+ *
+ * Only callers who may edit the task's settings may save, while the task is a draft or
+ * waits for IAA confirmation; whether the guideline is shown before annotating starts
+ * changes only in a draft. Attachments to keep are named by their index in the current
+ * version; new attachments follow them. A change of a text or an attachment makes a new
+ * guideline version; the previous ones stay downloadable. The revision last read must be
+ * sent back. Nothing is saved when any check fails.
+ * @summary Update Task Guideline
+ */
+export const useUpdateTaskGuideline = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskGuideline>>, TError,UpdateTaskGuidelineMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTaskGuideline>>,
+        TError,
+        UpdateTaskGuidelineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTaskGuidelineMutationOptions(options), queryClient);
+    }
+
+/**
+ * Download one attachment of a guideline version, named by group and place.
+ *
+ * Only callers who may view the task's details may download, project leaders and
+ * reviewers alike. A version, group or place that does not exist is reported as not
+ * found. The file is always downloaded, never shown in the page.
+ * @summary Get Task Guideline Attachment
+ */
+export const getTaskGuidelineAttachment = (
+    taskId: string,
+    versionNo: string,
+    group: string,
+    index: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Blob>(
+      {url: `/api/v1/tasks/${taskId}/task-guideline-attachments/${versionNo}/${group}/${index}`, method: 'GET',
+        responseType: 'blob', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskGuidelineAttachmentQueryKey = (taskId: string,
+    versionNo: string,
+    group: string,
+    index: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-guideline-attachments/${versionNo}/${group}/${index}`
+    ] as const;
+    }
+
+
+export const getGetTaskGuidelineAttachmentQueryOptions = <TData = Awaited<ReturnType<typeof getTaskGuidelineAttachment>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    versionNo: string,
+    group: string,
+    index: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskGuidelineAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskGuidelineAttachmentQueryKey(taskId,versionNo,group,index);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskGuidelineAttachment>>> = ({ signal }) => getTaskGuidelineAttachment(taskId,versionNo,group,index, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && versionNo !== null && versionNo !== undefined && group !== null && group !== undefined && index !== null && index !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskGuidelineAttachment>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskGuidelineAttachmentQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskGuidelineAttachment>>>
+export type GetTaskGuidelineAttachmentQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Download one attachment of a guideline version, named by group and place.
+ *
+ * Only callers who may view the task's details may download, project leaders and
+ * reviewers alike. A version, group or place that does not exist is reported as not
+ * found. The file is always downloaded, never shown in the page.
+ * @summary Get Task Guideline Attachment
+ */
+export function useGetTaskGuidelineAttachment<TData = Awaited<ReturnType<typeof getTaskGuidelineAttachment>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    versionNo: string,
+    group: string,
+    index: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskGuidelineAttachment>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskGuidelineAttachment>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskGuidelineAttachment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download one attachment of a guideline version, named by group and place.
+ *
+ * Only callers who may view the task's details may download, project leaders and
+ * reviewers alike. A version, group or place that does not exist is reported as not
+ * found. The file is always downloaded, never shown in the page.
+ * @summary Get Task Guideline Attachment
+ */
+export function useGetTaskGuidelineAttachment<TData = Awaited<ReturnType<typeof getTaskGuidelineAttachment>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    versionNo: string,
+    group: string,
+    index: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskGuidelineAttachment>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskGuidelineAttachment>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskGuidelineAttachment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download one attachment of a guideline version, named by group and place.
+ *
+ * Only callers who may view the task's details may download, project leaders and
+ * reviewers alike. A version, group or place that does not exist is reported as not
+ * found. The file is always downloaded, never shown in the page.
+ * @summary Get Task Guideline Attachment
+ */
+export function useGetTaskGuidelineAttachment<TData = Awaited<ReturnType<typeof getTaskGuidelineAttachment>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    versionNo: string,
+    group: string,
+    index: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskGuidelineAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Download one attachment of a guideline version, named by group and place.
+ *
+ * Only callers who may view the task's details may download, project leaders and
+ * reviewers alike. A version, group or place that does not exist is reported as not
+ * found. The file is always downloaded, never shown in the page.
+ * @summary Get Task Guideline Attachment
+ */
+export function useGetTaskGuidelineAttachment<TData = Awaited<ReturnType<typeof getTaskGuidelineAttachment>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    versionNo: string,
+    group: string,
+    index: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskGuidelineAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskGuidelineAttachmentQueryOptions(taskId,versionNo,group,index,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
  * Save a draft task's label settings: the whole configuration and its file name.
  *
  * Only callers who may edit the task's settings may save, and only while the task is a
@@ -3774,6 +4230,1091 @@ export const useUpdateTaskLabelConfig = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getUpdateTaskLabelConfigMutationOptions(options), queryClient);
+    }
+
+/**
+ * Invite an Email to a task as a reviewer or annotator by mail.
+ *
+ * Only callers who may manage the task's members may invite, and only where the platform
+ * can send mail. The mail carries the task's name, the role and a link to sign in; the
+ * invitation is recorded only once the mail went out. An Email already invited for that
+ * role, or whose account holds it, is refused.
+ * @summary Create Task Member Invitation
+ */
+export const createTaskMemberInvitation = (
+    taskId: string,
+    taskMemberInvitationCreate: BodyType<TaskMemberInvitationCreate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void | TaskMemberDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-member-invitations`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: taskMemberInvitationCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskMemberInvitationMutationKey = () => ['createTaskMemberInvitation'] as const;
+
+export const getCreateTaskMemberInvitationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitation>>, TError,CreateTaskMemberInvitationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitation>>, TError,CreateTaskMemberInvitationMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskMemberInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskMemberInvitation>>, CreateTaskMemberInvitationMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  createTaskMemberInvitation(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskMemberInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskMemberInvitation>>>
+    export type CreateTaskMemberInvitationMutationBody = BodyType<TaskMemberInvitationCreate>
+    export type CreateTaskMemberInvitationMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskMemberInvitationMutationVariables = {taskId: string;data: BodyType<TaskMemberInvitationCreate>}
+
+    /**
+ * Invite an Email to a task as a reviewer or annotator by mail.
+ *
+ * Only callers who may manage the task's members may invite, and only where the platform
+ * can send mail. The mail carries the task's name, the role and a link to sign in; the
+ * invitation is recorded only once the mail went out. An Email already invited for that
+ * role, or whose account holds it, is refused.
+ * @summary Create Task Member Invitation
+ */
+export const useCreateTaskMemberInvitation = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitation>>, TError,CreateTaskMemberInvitationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskMemberInvitation>>,
+        TError,
+        CreateTaskMemberInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskMemberInvitationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Remove a pending invitation of a task; its link stops working.
+ *
+ * Only callers who may manage the task's members may remove it. An invitation already
+ * accepted or removed is reported as not found.
+ * @summary Delete Task Member Invitation
+ */
+export const deleteTaskMemberInvitation = (
+    taskId: string,
+    invitationId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/v1/tasks/${taskId}/task-member-invitations/${invitationId}`, method: 'DELETE', signal
+    },
+      options);
+    }
+
+
+
+
+export const getDeleteTaskMemberInvitationMutationKey = () => ['deleteTaskMemberInvitation'] as const;
+
+export const getDeleteTaskMemberInvitationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTaskMemberInvitation>>, TError,DeleteTaskMemberInvitationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteTaskMemberInvitation>>, TError,DeleteTaskMemberInvitationMutationVariables, TContext> => {
+
+const mutationKey = getDeleteTaskMemberInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteTaskMemberInvitation>>, DeleteTaskMemberInvitationMutationVariables> = (props) => {
+          const {taskId,invitationId} = props ?? {};
+
+          return  deleteTaskMemberInvitation(taskId,invitationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteTaskMemberInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteTaskMemberInvitation>>>
+
+    export type DeleteTaskMemberInvitationMutationError = ErrorType<ErrorResponse>
+    export type DeleteTaskMemberInvitationMutationVariables = {taskId: string;invitationId: string}
+
+    /**
+ * Remove a pending invitation of a task; its link stops working.
+ *
+ * Only callers who may manage the task's members may remove it. An invitation already
+ * accepted or removed is reported as not found.
+ * @summary Delete Task Member Invitation
+ */
+export const useDeleteTaskMemberInvitation = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTaskMemberInvitation>>, TError,DeleteTaskMemberInvitationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteTaskMemberInvitation>>,
+        TError,
+        DeleteTaskMemberInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteTaskMemberInvitationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return a task's member management tab in one read.
+ *
+ * Only callers who may manage the task's members get it. One page of the member list
+ * (memberships and pending invitations, project leaders first, then by when they
+ * joined), the review assignment counts, whether invitations can be sent, and the
+ * search limits.
+ * @summary Get Task Member Overview
+ */
+export const getTaskMemberOverview = (
+    taskId: string,
+    params?: GetTaskMemberOverviewParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskMemberOverviewDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-member-overview`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskMemberOverviewQueryKey = (taskId: string,
+    params?: GetTaskMemberOverviewParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-member-overview`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTaskMemberOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    params?: GetTaskMemberOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskMemberOverviewQueryKey(taskId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskMemberOverview>>> = ({ signal }) => getTaskMemberOverview(taskId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskMemberOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskMemberOverview>>>
+export type GetTaskMemberOverviewQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return a task's member management tab in one read.
+ *
+ * Only callers who may manage the task's members get it. One page of the member list
+ * (memberships and pending invitations, project leaders first, then by when they
+ * joined), the review assignment counts, whether invitations can be sent, and the
+ * search limits.
+ * @summary Get Task Member Overview
+ */
+export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    params: undefined |  GetTaskMemberOverviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskMemberOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskMemberOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's member management tab in one read.
+ *
+ * Only callers who may manage the task's members get it. One page of the member list
+ * (memberships and pending invitations, project leaders first, then by when they
+ * joined), the review assignment counts, whether invitations can be sent, and the
+ * search limits.
+ * @summary Get Task Member Overview
+ */
+export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    params?: GetTaskMemberOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskMemberOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskMemberOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's member management tab in one read.
+ *
+ * Only callers who may manage the task's members get it. One page of the member list
+ * (memberships and pending invitations, project leaders first, then by when they
+ * joined), the review assignment counts, whether invitations can be sent, and the
+ * search limits.
+ * @summary Get Task Member Overview
+ */
+export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    params?: GetTaskMemberOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's member management tab in one read.
+ *
+ * Only callers who may manage the task's members get it. One page of the member list
+ * (memberships and pending invitations, project leaders first, then by when they
+ * joined), the review assignment counts, whether invitations can be sent, and the
+ * search limits.
+ * @summary Get Task Member Overview
+ */
+export function useGetTaskMemberOverview<TData = Awaited<ReturnType<typeof getTaskMemberOverview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    params?: GetTaskMemberOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskMemberOverviewQueryOptions(taskId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Search the platform's active accounts to add to a task with one role.
+ *
+ * Only callers who may manage the task's members may search. A keyword under two
+ * characters finds nothing; at most twenty accounts come back, never one already
+ * holding that role in the task.
+ * @summary Get Task Member Search
+ */
+export const getTaskMemberSearch = (
+    taskId: string,
+    params: GetTaskMemberSearchParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskMemberSearchDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-member-search`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskMemberSearchQueryKey = (taskId: string,
+    params?: GetTaskMemberSearchParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-member-search`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTaskMemberSearchQueryOptions = <TData = Awaited<ReturnType<typeof getTaskMemberSearch>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    params: GetTaskMemberSearchParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberSearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskMemberSearchQueryKey(taskId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskMemberSearch>>> = ({ signal }) => getTaskMemberSearch(taskId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberSearch>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskMemberSearchQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskMemberSearch>>>
+export type GetTaskMemberSearchQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Search the platform's active accounts to add to a task with one role.
+ *
+ * Only callers who may manage the task's members may search. A keyword under two
+ * characters finds nothing; at most twenty accounts come back, never one already
+ * holding that role in the task.
+ * @summary Get Task Member Search
+ */
+export function useGetTaskMemberSearch<TData = Awaited<ReturnType<typeof getTaskMemberSearch>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    params: GetTaskMemberSearchParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberSearch>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskMemberSearch>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskMemberSearch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Search the platform's active accounts to add to a task with one role.
+ *
+ * Only callers who may manage the task's members may search. A keyword under two
+ * characters finds nothing; at most twenty accounts come back, never one already
+ * holding that role in the task.
+ * @summary Get Task Member Search
+ */
+export function useGetTaskMemberSearch<TData = Awaited<ReturnType<typeof getTaskMemberSearch>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    params: GetTaskMemberSearchParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberSearch>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskMemberSearch>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskMemberSearch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Search the platform's active accounts to add to a task with one role.
+ *
+ * Only callers who may manage the task's members may search. A keyword under two
+ * characters finds nothing; at most twenty accounts come back, never one already
+ * holding that role in the task.
+ * @summary Get Task Member Search
+ */
+export function useGetTaskMemberSearch<TData = Awaited<ReturnType<typeof getTaskMemberSearch>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    params: GetTaskMemberSearchParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberSearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Search the platform's active accounts to add to a task with one role.
+ *
+ * Only callers who may manage the task's members may search. A keyword under two
+ * characters finds nothing; at most twenty accounts come back, never one already
+ * holding that role in the task.
+ * @summary Get Task Member Search
+ */
+export function useGetTaskMemberSearch<TData = Awaited<ReturnType<typeof getTaskMemberSearch>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    params: GetTaskMemberSearchParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMemberSearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskMemberSearchQueryOptions(taskId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Report what disabling or removing one membership would leave, without changing it.
+ *
+ * The member's open work, and whether too few annotators or no reviewer outside the
+ * arbiters would remain.
+ * @summary Get Task Membership Impact
+ */
+export const getTaskMembershipImpact = (
+    taskId: string,
+    membershipId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskMembershipImpactDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-membership-impacts/${membershipId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskMembershipImpactQueryKey = (taskId: string,
+    membershipId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-membership-impacts/${membershipId}`
+    ] as const;
+    }
+
+
+export const getGetTaskMembershipImpactQueryOptions = <TData = Awaited<ReturnType<typeof getTaskMembershipImpact>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    membershipId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMembershipImpact>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskMembershipImpactQueryKey(taskId,membershipId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskMembershipImpact>>> = ({ signal }) => getTaskMembershipImpact(taskId,membershipId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && membershipId !== null && membershipId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskMembershipImpact>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskMembershipImpactQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskMembershipImpact>>>
+export type GetTaskMembershipImpactQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Report what disabling or removing one membership would leave, without changing it.
+ *
+ * The member's open work, and whether too few annotators or no reviewer outside the
+ * arbiters would remain.
+ * @summary Get Task Membership Impact
+ */
+export function useGetTaskMembershipImpact<TData = Awaited<ReturnType<typeof getTaskMembershipImpact>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    membershipId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMembershipImpact>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskMembershipImpact>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskMembershipImpact>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Report what disabling or removing one membership would leave, without changing it.
+ *
+ * The member's open work, and whether too few annotators or no reviewer outside the
+ * arbiters would remain.
+ * @summary Get Task Membership Impact
+ */
+export function useGetTaskMembershipImpact<TData = Awaited<ReturnType<typeof getTaskMembershipImpact>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    membershipId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMembershipImpact>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskMembershipImpact>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskMembershipImpact>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Report what disabling or removing one membership would leave, without changing it.
+ *
+ * The member's open work, and whether too few annotators or no reviewer outside the
+ * arbiters would remain.
+ * @summary Get Task Membership Impact
+ */
+export function useGetTaskMembershipImpact<TData = Awaited<ReturnType<typeof getTaskMembershipImpact>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    membershipId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMembershipImpact>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Report what disabling or removing one membership would leave, without changing it.
+ *
+ * The member's open work, and whether too few annotators or no reviewer outside the
+ * arbiters would remain.
+ * @summary Get Task Membership Impact
+ */
+export function useGetTaskMembershipImpact<TData = Awaited<ReturnType<typeof getTaskMembershipImpact>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    membershipId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskMembershipImpact>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskMembershipImpactQueryOptions(taskId,membershipId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Disable or enable one of a task's memberships.
+ *
+ * Only callers who may manage the task's members may change it, and only that one row:
+ * the person's other roles in the task stay. The last active project leader cannot be
+ * disabled. Disabling hands the member's open work back; enabling takes none back.
+ * @summary Update Task Membership Status
+ */
+export const updateTaskMembershipStatus = (
+    taskId: string,
+    membershipId: string,
+    taskMembershipStatusUpdate: BodyType<TaskMembershipStatusUpdate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskMemberDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-membership-statuses/${membershipId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: taskMembershipStatusUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateTaskMembershipStatusMutationKey = () => ['updateTaskMembershipStatus'] as const;
+
+export const getUpdateTaskMembershipStatusMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskMembershipStatus>>, TError,UpdateTaskMembershipStatusMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTaskMembershipStatus>>, TError,UpdateTaskMembershipStatusMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTaskMembershipStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTaskMembershipStatus>>, UpdateTaskMembershipStatusMutationVariables> = (props) => {
+          const {taskId,membershipId,data} = props ?? {};
+
+          return  updateTaskMembershipStatus(taskId,membershipId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTaskMembershipStatusMutationResult = NonNullable<Awaited<ReturnType<typeof updateTaskMembershipStatus>>>
+    export type UpdateTaskMembershipStatusMutationBody = BodyType<TaskMembershipStatusUpdate>
+    export type UpdateTaskMembershipStatusMutationError = ErrorType<ErrorResponse>
+    export type UpdateTaskMembershipStatusMutationVariables = {taskId: string;membershipId: string;data: BodyType<TaskMembershipStatusUpdate>}
+
+    /**
+ * Disable or enable one of a task's memberships.
+ *
+ * Only callers who may manage the task's members may change it, and only that one row:
+ * the person's other roles in the task stay. The last active project leader cannot be
+ * disabled. Disabling hands the member's open work back; enabling takes none back.
+ * @summary Update Task Membership Status
+ */
+export const useUpdateTaskMembershipStatus = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskMembershipStatus>>, TError,UpdateTaskMembershipStatusMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTaskMembershipStatus>>,
+        TError,
+        UpdateTaskMembershipStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTaskMembershipStatusMutationOptions(options), queryClient);
+    }
+
+/**
+ * Add a platform account to a task as an active reviewer or annotator.
+ *
+ * Only callers who may manage the task's members may add. The account must be active
+ * and not already hold that role in the task; another role does not count. A pending
+ * invitation of the same Email for that role is settled by it.
+ * @summary Create Task Membership
+ */
+export const createTaskMembership = (
+    taskId: string,
+    taskMembershipCreate: BodyType<TaskMembershipCreate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void | TaskMemberDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-memberships`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: taskMembershipCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskMembershipMutationKey = () => ['createTaskMembership'] as const;
+
+export const getCreateTaskMembershipMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskMembership>>, TError,CreateTaskMembershipMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskMembership>>, TError,CreateTaskMembershipMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskMembershipMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskMembership>>, CreateTaskMembershipMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  createTaskMembership(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskMembershipMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskMembership>>>
+    export type CreateTaskMembershipMutationBody = BodyType<TaskMembershipCreate>
+    export type CreateTaskMembershipMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskMembershipMutationVariables = {taskId: string;data: BodyType<TaskMembershipCreate>}
+
+    /**
+ * Add a platform account to a task as an active reviewer or annotator.
+ *
+ * Only callers who may manage the task's members may add. The account must be active
+ * and not already hold that role in the task; another role does not count. A pending
+ * invitation of the same Email for that role is settled by it.
+ * @summary Create Task Membership
+ */
+export const useCreateTaskMembership = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskMembership>>, TError,CreateTaskMembershipMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskMembership>>,
+        TError,
+        CreateTaskMembershipMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskMembershipMutationOptions(options), queryClient);
+    }
+
+/**
+ * Remove one of a task's memberships.
+ *
+ * Only callers who may manage the task's members may remove, and only that one row. The
+ * last active project leader cannot be removed. A removed reviewer leaves the review
+ * roster; joining again starts without it.
+ * @summary Delete Task Membership
+ */
+export const deleteTaskMembership = (
+    taskId: string,
+    membershipId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<void>(
+      {url: `/api/v1/tasks/${taskId}/task-memberships/${membershipId}`, method: 'DELETE', signal
+    },
+      options);
+    }
+
+
+
+
+export const getDeleteTaskMembershipMutationKey = () => ['deleteTaskMembership'] as const;
+
+export const getDeleteTaskMembershipMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTaskMembership>>, TError,DeleteTaskMembershipMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteTaskMembership>>, TError,DeleteTaskMembershipMutationVariables, TContext> => {
+
+const mutationKey = getDeleteTaskMembershipMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteTaskMembership>>, DeleteTaskMembershipMutationVariables> = (props) => {
+          const {taskId,membershipId} = props ?? {};
+
+          return  deleteTaskMembership(taskId,membershipId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteTaskMembershipMutationResult = NonNullable<Awaited<ReturnType<typeof deleteTaskMembership>>>
+
+    export type DeleteTaskMembershipMutationError = ErrorType<ErrorResponse>
+    export type DeleteTaskMembershipMutationVariables = {taskId: string;membershipId: string}
+
+    /**
+ * Remove one of a task's memberships.
+ *
+ * Only callers who may manage the task's members may remove, and only that one row. The
+ * last active project leader cannot be removed. A removed reviewer leaves the review
+ * roster; joining again starts without it.
+ * @summary Delete Task Membership
+ */
+export const useDeleteTaskMembership = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTaskMembership>>, TError,DeleteTaskMembershipMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteTaskMembership>>,
+        TError,
+        DeleteTaskMembershipMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteTaskMembershipMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return the reviewers who can be put on a task's review roster, with the revision.
+ *
+ * Only callers who may manage the task's members get them. Every active reviewer of the
+ * task is listed, those on the roster first in roster order, each named without an
+ * Email. It stays readable after the task leaves draft.
+ * @summary Get Task Review Roster
+ */
+export const getTaskReviewRoster = (
+    taskId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskReviewRosterDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-review-roster`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskReviewRosterQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-review-roster`
+    ] as const;
+    }
+
+
+export const getGetTaskReviewRosterQueryOptions = <TData = Awaited<ReturnType<typeof getTaskReviewRoster>>, TError = ErrorType<ErrorResponse>>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskReviewRoster>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskReviewRosterQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskReviewRoster>>> = ({ signal }) => getTaskReviewRoster(taskId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskReviewRoster>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskReviewRosterQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskReviewRoster>>>
+export type GetTaskReviewRosterQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the reviewers who can be put on a task's review roster, with the revision.
+ *
+ * Only callers who may manage the task's members get them. Every active reviewer of the
+ * task is listed, those on the roster first in roster order, each named without an
+ * Email. It stays readable after the task leaves draft.
+ * @summary Get Task Review Roster
+ */
+export function useGetTaskReviewRoster<TData = Awaited<ReturnType<typeof getTaskReviewRoster>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskReviewRoster>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskReviewRoster>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskReviewRoster>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the reviewers who can be put on a task's review roster, with the revision.
+ *
+ * Only callers who may manage the task's members get them. Every active reviewer of the
+ * task is listed, those on the roster first in roster order, each named without an
+ * Email. It stays readable after the task leaves draft.
+ * @summary Get Task Review Roster
+ */
+export function useGetTaskReviewRoster<TData = Awaited<ReturnType<typeof getTaskReviewRoster>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskReviewRoster>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskReviewRoster>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskReviewRoster>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the reviewers who can be put on a task's review roster, with the revision.
+ *
+ * Only callers who may manage the task's members get them. Every active reviewer of the
+ * task is listed, those on the roster first in roster order, each named without an
+ * Email. It stays readable after the task leaves draft.
+ * @summary Get Task Review Roster
+ */
+export function useGetTaskReviewRoster<TData = Awaited<ReturnType<typeof getTaskReviewRoster>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskReviewRoster>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the reviewers who can be put on a task's review roster, with the revision.
+ *
+ * Only callers who may manage the task's members get them. Every active reviewer of the
+ * task is listed, those on the roster first in roster order, each named without an
+ * Email. It stays readable after the task leaves draft.
+ * @summary Get Task Review Roster
+ */
+export function useGetTaskReviewRoster<TData = Awaited<ReturnType<typeof getTaskReviewRoster>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskReviewRoster>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskReviewRosterQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Save a draft task's review roster: the reviewers in order and who also arbitrates.
+ *
+ * Only callers who may manage the task's members may save, and only while the task is a
+ * draft. At least one reviewer is needed, and at least one who does not arbitrate; every
+ * listed person must be an active reviewer of the task. A disabled reviewer keeps their
+ * place for when they are enabled again. The revision last read must be sent back; a
+ * member change since then makes it out of date. Nothing is saved when any check fails.
+ * @summary Update Task Review Roster
+ */
+export const updateTaskReviewRoster = (
+    taskId: string,
+    taskReviewRosterUpdate: BodyType<TaskReviewRosterUpdate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskSettingsDetailDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-review-roster`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: taskReviewRosterUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateTaskReviewRosterMutationKey = () => ['updateTaskReviewRoster'] as const;
+
+export const getUpdateTaskReviewRosterMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskReviewRoster>>, TError,UpdateTaskReviewRosterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTaskReviewRoster>>, TError,UpdateTaskReviewRosterMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTaskReviewRosterMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTaskReviewRoster>>, UpdateTaskReviewRosterMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  updateTaskReviewRoster(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTaskReviewRosterMutationResult = NonNullable<Awaited<ReturnType<typeof updateTaskReviewRoster>>>
+    export type UpdateTaskReviewRosterMutationBody = BodyType<TaskReviewRosterUpdate>
+    export type UpdateTaskReviewRosterMutationError = ErrorType<ErrorResponse>
+    export type UpdateTaskReviewRosterMutationVariables = {taskId: string;data: BodyType<TaskReviewRosterUpdate>}
+
+    /**
+ * Save a draft task's review roster: the reviewers in order and who also arbitrates.
+ *
+ * Only callers who may manage the task's members may save, and only while the task is a
+ * draft. At least one reviewer is needed, and at least one who does not arbitrate; every
+ * listed person must be an active reviewer of the task. A disabled reviewer keeps their
+ * place for when they are enabled again. The revision last read must be sent back; a
+ * member change since then makes it out of date. Nothing is saved when any check fails.
+ * @summary Update Task Review Roster
+ */
+export const useUpdateTaskReviewRoster = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskReviewRoster>>, TError,UpdateTaskReviewRosterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTaskReviewRoster>>,
+        TError,
+        UpdateTaskReviewRosterMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTaskReviewRosterMutationOptions(options), queryClient);
+    }
+
+/**
+ * Save a draft task's sampling: the sample per round, the fewest annotators, isolation.
+ *
+ * Only callers who may edit the task's settings may save, and only while the task is a
+ * draft. The whole section is saved at once and nothing is saved when any value fails
+ * its check. Turning data isolation off needs the caller's confirmation in the request;
+ * each real change of isolation is recorded and shown as the last change. The revision
+ * last read must be sent back.
+ * @summary Update Task Sampling
+ */
+export const updateTaskSampling = (
+    taskId: string,
+    taskSamplingUpdate: BodyType<TaskSamplingUpdate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskSettingsDetailDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-sampling`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: taskSamplingUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateTaskSamplingMutationKey = () => ['updateTaskSampling'] as const;
+
+export const getUpdateTaskSamplingMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskSampling>>, TError,UpdateTaskSamplingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTaskSampling>>, TError,UpdateTaskSamplingMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTaskSamplingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTaskSampling>>, UpdateTaskSamplingMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  updateTaskSampling(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTaskSamplingMutationResult = NonNullable<Awaited<ReturnType<typeof updateTaskSampling>>>
+    export type UpdateTaskSamplingMutationBody = BodyType<TaskSamplingUpdate>
+    export type UpdateTaskSamplingMutationError = ErrorType<ErrorResponse>
+    export type UpdateTaskSamplingMutationVariables = {taskId: string;data: BodyType<TaskSamplingUpdate>}
+
+    /**
+ * Save a draft task's sampling: the sample per round, the fewest annotators, isolation.
+ *
+ * Only callers who may edit the task's settings may save, and only while the task is a
+ * draft. The whole section is saved at once and nothing is saved when any value fails
+ * its check. Turning data isolation off needs the caller's confirmation in the request;
+ * each real change of isolation is recorded and shown as the last change. The revision
+ * last read must be sent back.
+ * @summary Update Task Sampling
+ */
+export const useUpdateTaskSampling = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskSampling>>, TError,UpdateTaskSamplingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTaskSampling>>,
+        TError,
+        UpdateTaskSamplingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTaskSamplingMutationOptions(options), queryClient);
     }
 
 /**

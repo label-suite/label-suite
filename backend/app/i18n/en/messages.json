@@ -52,5 +52,13 @@
   "task.settings_conflict": "This section was updated while you were editing, so your changes weren't saved.",
   "task.settings_invalid": "The settings didn't pass the checks.",
   "task.settings_request_too_large": "The settings sent are larger than allowed.",
-  "task.settings_reset_unconfirmed": "This save resets other settings, so it needs your confirmation first."
+  "task.settings_reset_unconfirmed": "This save resets other settings, so it needs your confirmation first.",
+  "task.guideline_locked": "This task's guideline can no longer be edited.",
+  "task.isolation_off_unconfirmed": "Turning off data isolation needs your confirmation first, so your changes weren't saved.",
+  "task.member_invalid": "The member details didn't pass the checks.",
+  "task.member_duplicate": "This person already has this role in the task or has already been invited to it.",
+  "task.member_account_unavailable": "This account can't be added to the task right now.",
+  "task.last_leader": "The last project leader can't be disabled or removed.",
+  "task.member_invitation_unavailable": "This platform has no mail service set up, so invitations can't be sent.",
+  "task.member_invitation_not_sent": "The invitation wasn't sent. Try again later."
 }

@@ -10,7 +10,7 @@ content (``400 TASK_SETTINGS_INVALID``), build the new ``config_payload``, write
 when nothing changed, and otherwise write the task in one conditional ``UPDATE`` and add a
 configuration version when the configuration changed, then read the settings back in the
 same transaction and commit last. When the conditional write matches
-no row, a second read tells why (``_refusal``). The service owns the transaction: it
+no row, a second read tells why (``explain_refusal``). The service owns the transaction: it
 commits a write and rolls back on any failure, so a refused save writes nothing. Nothing is
 audited (system-design §稽核). Time comes from the injected clock, read once per save.
 """
@@ -21,7 +21,7 @@ from typing import Annotated, Any, NoReturn
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.authz import AccessGrant, PermissionDeniedError
+from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.db import get_db
 from app.core.errors import NotFoundError
@@ -36,7 +36,6 @@ from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.repository import (
     TaskCurrentValues,
-    TaskRepository,
     TaskSettingsRepository,
     TaskSettingsRow,
 )
@@ -50,6 +49,7 @@ from app.modules.task.schemas import (
 )
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.problems import problem_details
+from app.modules.task.service.refusal import explain_refusal
 from app.modules.task.service.settings import TaskSettingsService, stored_settings_of
 from app.modules.task.service.task_create_payload import (
     build_config_payload,
@@ -76,6 +76,12 @@ __all__ = [
     "build_task_settings_update_service",
     "get_task_settings_update_service",
 ]
+
+_DRAFT = frozenset({"draft"})
+"""The statuses the settings saves accept."""
+
+_SAMPLING_KEY = "sampling_value"
+"""The stored reset mark of a sample a basic-info save reset."""
 
 _SHIPPED_RULES = TaskCreateRules.from_configuration(
     TASK_CREATION_OPTIONS, OUTPUT_SETTINGS_CATALOG, OUTPUT_TYPE_CATALOG
@@ -226,7 +232,10 @@ class TaskSettingsUpdateService:
             sampling = next(
                 (r.after for r in resets if r.setting == "samplingValue"), row.sampling_value
             )
-            return await self._write(grant, row, update.name, sampling, payload)
+            keys = row.reset_setting_keys
+            if sampling != row.sampling_value and _SAMPLING_KEY not in keys:
+                keys = (*keys, _SAMPLING_KEY)
+            return await self._write(grant, row, update.name, sampling, payload, keys)
         except BaseException:
             await self._db.rollback()
             raise
@@ -292,8 +301,9 @@ class TaskSettingsUpdateService:
                 else config_file_name_of(update.config_file_name)
             )
             config = order_outputs(update.config, stored.selection.output_types)
+            payload = _payload(stored, config, file_name)
             return await self._write(
-                grant, row, row.name, row.sampling_value, _payload(stored, config, file_name)
+                grant, row, row.name, row.sampling_value, payload, row.reset_setting_keys
             )
         except BaseException:
             await self._db.rollback()
@@ -319,23 +329,29 @@ class TaskSettingsUpdateService:
         name: str,
         sampling_value: int,
         payload: dict[str, Any],
+        reset_keys: tuple[str, ...],
     ) -> TaskSettingsDetailData:
         """Write the task and, when the configuration changed, a new version; commit last.
 
-        Nothing is written when the name, the sample and the configuration are all as
-        stored (design D7). The settings returned are read inside the same transaction
-        before the commit, so a failed read-back rolls the write back with everything
-        else and no error ever leaves a save behind.
+        Nothing is written when the name, the sample, the reset marks and the
+        configuration are all as stored (design D7). The settings returned are read
+        inside the same transaction before the commit, so a failed read-back rolls the
+        write back with everything else and no error ever leaves a save behind.
 
         Returns:
             The settings as they stand after the save, with the new ``revision``.
         """
         changed = payload != row.config_payload
-        if not changed and name == row.name and sampling_value == row.sampling_value:
+        same = (name, sampling_value, reset_keys) == (
+            row.name,
+            row.sampling_value,
+            row.reset_setting_keys,
+        )
+        if not changed and same:
             return await self._reader.detail(grant)
         now = self._clock()
         version_id = uuid.uuid4() if changed else row.config_version_id
-        values = TaskCurrentValues(name, version_id, sampling_value)
+        values = TaskCurrentValues(name, version_id, sampling_value, reset_keys)
         written = await self._tasks.update_current(
             row.id,
             expected_updated_at=row.updated_at,
@@ -359,17 +375,14 @@ class TaskSettingsUpdateService:
 
     async def _refusal(self, grant: AccessGrant, task_id: uuid.UUID) -> NoReturn:
         """Raise the error that explains why the conditional write changed no row."""
-        task = await TaskRepository(self._db).find_for_archive(task_id)
-        if task is None:
-            raise NotFoundError
-        roles = await self._roles.active_roles(self._db, task_id, grant.principal.user_id)
-        if not roles:
-            raise NotFoundError
-        if "project_leader" not in roles:
-            raise PermissionDeniedError
-        if task.status != "draft":
-            raise TaskNotDraftError
-        raise TaskSettingsConflictError
+        await explain_refusal(
+            self._db,
+            self._roles,
+            grant.principal,
+            task_id,
+            allowed=_DRAFT,
+            refusal=TaskNotDraftError,
+        )
 
 
 def build_task_settings_update_service(

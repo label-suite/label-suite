@@ -1,0 +1,109 @@
+"""Accepting an invitation while it is removed or accepted twice (spec task-invitations
+"接受邀請只認登入者目前的 Email 且不透露任務"; design D7, D9).
+
+The invitation is read before the task's lock is taken, so a removal committed in between
+must not let the acceptance go through: after the lock the invitation is consumed, and an
+acceptance that consumed nothing answers ``accepted: false`` and adds no one. Two
+acceptances of one code end with one membership and one ``true``.
+"""
+
+import asyncio
+import uuid
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from app.modules.task.models import TaskMemberInvitation, TaskMembership
+from app.modules.task.repository import TaskMemberWriteRepository
+from tests.support.browser import Browser
+from tests.support.task_list import sign_in, user_id_of
+from tests.support.task_members import add_invitation, invitation_path, json_request
+from tests.support.task_settings import create_task
+
+pytestmark = pytest.mark.integration
+
+PATH = "/api/v1/task-invitation-acceptances"
+CODE = "race-code-123"
+
+
+async def _setup(
+    client: httpx.AsyncClient, db: AsyncSession
+) -> tuple[Browser, Browser, uuid.UUID, uuid.UUID]:
+    leader, task_id = await create_task(client, db)
+    inviter = await user_id_of(db, "leader@example.com")
+    invitation = await add_invitation(
+        db, task_id, "ann@example.com", "reviewer", inviter, token=CODE
+    )
+    invitee = await sign_in(client, db, "ann@example.com")
+    return leader, invitee, task_id, invitation.id
+
+
+async def _accept(browser: Browser) -> httpx.Response:
+    return await browser.request("POST", PATH, csrf=True, json={"token": CODE})
+
+
+async def _state(db: AsyncSession, task_id: uuid.UUID) -> tuple[int, int]:
+    await db.rollback()
+    invitations = await db.scalar(select(func.count()).select_from(TaskMemberInvitation))
+    members = await db.scalar(
+        select(func.count())
+        .select_from(TaskMembership)
+        .where(TaskMembership.task_id == task_id, TaskMembership.task_role == "reviewer")
+    )
+    return invitations or 0, members or 0
+
+
+async def test_a_removal_committed_before_the_lock_wins(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    migrated_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, invitee, task_id, invitation_id = await _setup(client, account_db)
+    original = TaskMemberWriteRepository.lock_task
+
+    async def removed_first(self: Any, *args: Any, **kwargs: Any) -> bool:
+        async with migrated_engine.begin() as conn:
+            await conn.execute(
+                delete(TaskMemberInvitation).where(TaskMemberInvitation.id == invitation_id)
+            )
+        return await original(self, *args, **kwargs)
+
+    # nosemgrep: label-suite-test-self-mock-object -- T4 race injection, design D7
+    monkeypatch.setattr(TaskMemberWriteRepository, "lock_task", removed_first)
+
+    response = await _accept(invitee)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["data"] == {"accepted": False}
+    assert await _state(account_db, task_id) == (0, 0)
+
+
+async def test_a_removal_and_an_acceptance_at_once_agree(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    leader, invitee, task_id, invitation_id = await _setup(client, account_db)
+
+    removed, accepted = await asyncio.gather(
+        json_request(leader, "DELETE", invitation_path(task_id, invitation_id)),
+        _accept(invitee),
+    )
+
+    joined = accepted.json()["data"]["accepted"]
+    assert (removed.status_code == 204) != joined
+    assert await _state(account_db, task_id) == (0, 1 if joined else 0)
+
+
+async def test_two_acceptances_of_one_code_add_one_member(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    _, invitee, task_id, _ = await _setup(client, account_db)
+
+    first, second = await asyncio.gather(_accept(invitee), _accept(invitee))
+
+    answers = sorted([first.json()["data"]["accepted"], second.json()["data"]["accepted"]])
+    assert answers == [False, True]
+    assert await _state(account_db, task_id) == (0, 1)

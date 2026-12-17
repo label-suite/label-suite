@@ -7,7 +7,10 @@
  * Node standard library only. Mail is kept in memory for the life of the
  * process, which Playwright starts and stops with the run.
  *
- * - `POST /emails`: stores the JSON body, answers 200 with a message id.
+ * - `POST /emails`: stores the JSON body, answers 200 with a message id. A mail
+ *   with a recipient whose address starts with {@link FAILING_PREFIX} is refused
+ *   with 500 and not kept, so a journey can see the provider fail
+ *   (task-members-settings tasks 6.5).
  * - `GET /messages?to=<email>`: the bodies sent to that address, oldest first.
  * - `GET /health`: 200, for Playwright's readiness check.
  *
@@ -20,6 +23,9 @@ import { parseArgs } from "node:util";
 
 /** The largest body accepted, far above any mail the backend composes. */
 const MAX_BODY_BYTES = 1_000_000;
+
+/** Recipients whose address starts with this make the stub refuse the mail. */
+export const FAILING_PREFIX = "mail-fail-";
 
 /** Writes a JSON answer. */
 function answer(response: ServerResponse, status: number, body: unknown): void {
@@ -87,6 +93,10 @@ export function createMailStub(): Server {
           mail = JSON.parse(text);
         } catch {
           answer(response, 400, { name: "invalid_json" });
+          return;
+        }
+        if (recipientsOf(mail).some((item) => item.toLowerCase().startsWith(FAILING_PREFIX))) {
+          answer(response, 500, { name: "internal_server_error" });
           return;
         }
         mailbox.push(mail);

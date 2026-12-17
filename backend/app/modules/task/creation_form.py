@@ -1,8 +1,10 @@
-"""Read one create-task multipart request within a total size (router helper; B14).
+"""Read one guideline multipart request within a total size (router helper; B14).
 
-The route declares no form or file parameter, so FastAPI never reads the body: the
-authorization dependencies decide first, and only then does ``task_create_form`` read
-it. The total limit counts the parts' content bytes: more than
+New Task and the guideline save send the same shape, read by ``guideline_form``: one
+``payload`` part validated as the route's request model, and the two guideline attachment
+groups. ``task_create_form`` is New Task's use of it. The routes declare no form or file
+parameter, so FastAPI never reads the body: the authorization dependencies decide first,
+and only then is it read. The total limit counts the parts' content bytes: more than
 ``TASK_CREATE_REQUEST_MAX_BYTES`` of content is ``413``, so a request whose parts are
 each at their own limit always fits. The stream itself is bounded before any chunk
 reaches the parser, at that limit plus ``TASK_CREATE_FRAMING_MAX_BYTES`` for the
@@ -33,6 +35,7 @@ from starlette.datastructures import FormData, Headers, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.core.errors import AppError
+from app.core.schemas import RequestModel
 from app.core.upload_storage import UploadValidationError, validate_upload_filename
 from app.modules.task.creation_options import (
     GUIDELINE_ATTACHMENT_MAX_BYTES,
@@ -51,10 +54,12 @@ __all__ = [
     "TASK_CREATE_FRAMING_MAX_BYTES",
     "TASK_CREATE_PAYLOAD_MAX_BYTES",
     "TASK_CREATE_REQUEST_MAX_BYTES",
+    "GuidelineFormParts",
     "TaskCreateRequestLimits",
     "bounded_chunks",
     "declared_size",
     "get_task_create_request_limits",
+    "guideline_form",
     "invalid_form",
     "task_create_form",
     "task_create_multipart_schema",
@@ -102,6 +107,20 @@ class TaskCreateRequestLimits:
     def stream_max_bytes(self) -> int:
         """The content limit plus the multipart framing allowance."""
         return self.content_max_bytes + TASK_CREATE_FRAMING_MAX_BYTES
+
+
+@dataclass(frozen=True)
+class GuidelineFormParts[M: RequestModel]:
+    """One read guideline multipart request.
+
+    Attributes:
+        fields: The validated ``payload``.
+        attachments: The attachments, annotator group first, each in the order sent with
+            its stream at position 0.
+    """
+
+    fields: M
+    attachments: tuple[TaskCreateAttachment, ...]
 
 
 def _media_type(value: str | None) -> str:
@@ -195,6 +214,7 @@ class _CreateParser(MultiPartParser):
         headers: Headers,
         stream: AsyncGenerator[bytes, None],
         limits: TaskCreateRequestLimits,
+        too_large: type[AppError],
     ) -> None:
         super().__init__(
             headers,
@@ -205,6 +225,7 @@ class _CreateParser(MultiPartParser):
         )
         self.digests: dict[int, Any] = {}
         self._limits = limits
+        self._too_large = too_large
         self._payload_bytes = 0
         self._content_bytes = 0
         self._parts = 0
@@ -249,7 +270,7 @@ class _CreateParser(MultiPartParser):
     def on_part_data(self, data: bytes, start: int, end: int) -> None:
         self._content_bytes += end - start
         if self._content_bytes > self._limits.content_max_bytes:
-            raise TaskCreateRequestTooLargeError
+            raise self._too_large
         file = self._current_part.file
         if file is not None and id(file) in self.digests:
             self.digests[id(file)].update(data[start:end])
@@ -267,7 +288,7 @@ class _CreateParser(MultiPartParser):
         return name if name in (_PAYLOAD, *ATTACHMENT_GROUPS) else ""
 
 
-def _fields(form: FormData, limits: TaskCreateRequestLimits) -> TaskCreateFields:
+def _fields[M: RequestModel](form: FormData, limits: TaskCreateRequestLimits, model: type[M]) -> M:
     values = form.getlist(_PAYLOAD)
     if len(values) != 1:
         raise invalid_form(_PAYLOAD)
@@ -278,12 +299,12 @@ def _fields(form: FormData, limits: TaskCreateRequestLimits) -> TaskCreateFields
     else:
         text = sent
     try:
-        return TaskCreateFields.model_validate_json(text)
+        return model.model_validate_json(text)
     except ValidationError as exc:
         raise RequestValidationError(
             [
                 {
-                    "loc": ("body", _PAYLOAD, *declared_loc(TaskCreateFields, error["loc"])),
+                    "loc": ("body", _PAYLOAD, *declared_loc(model, error["loc"])),
                     "msg": error["msg"],
                     "type": error["type"],
                 }
@@ -334,34 +355,43 @@ def declared_size(
 
 
 @asynccontextmanager
-async def task_create_form(
-    request: Request, *, limits: TaskCreateRequestLimits
-) -> AsyncIterator[TaskCreateForm]:
-    """Read one bounded create request and close its spooled files on every exit.
+async def guideline_form[M: RequestModel](
+    request: Request,
+    model: type[M],
+    *,
+    limits: TaskCreateRequestLimits,
+    too_large: type[AppError] = TaskCreateRequestTooLargeError,
+) -> AsyncIterator[GuidelineFormParts[M]]:
+    """Read one bounded guideline request and close its spooled files on every exit.
 
     Args:
         request: The authorized request; its body has not been read.
+        model: The request model the ``payload`` part validates as.
         limits: The payload, content and stream size limits.
+        too_large: The route's error for a request over its limits.
 
     Yields:
         The validated ``payload`` and the attachments, annotator group first, each in the
         order sent with its stream at position 0.
 
     Raises:
-        TaskCreateRequestTooLargeError: The parts' content is over
+        AppError: ``too_large``, when the parts' content is over
             ``limits.content_max_bytes``, or the declared or read body is over
             ``limits.stream_max_bytes``.
         fastapi.exceptions.RequestValidationError: The body is not multipart, has an
             unknown, repeated or wrongly typed part, more than one ``payload`` and twenty
-            attachments, an unsafe file name, or a
-            ``payload`` that is not JSON or does not match ``TaskCreateFields``.
+            attachments, an unsafe file name, or a ``payload`` that is not JSON or does
+            not match ``model``; no part name or file name that was sent is named.
     """
     content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     if content_type != "multipart/form-data":
         raise invalid_form()
-    declared_size(request, limits.stream_max_bytes)
+    declared_size(request, limits.stream_max_bytes, too_large=too_large)
     parser = _CreateParser(
-        request.headers, bounded_chunks(request, limits.stream_max_bytes), limits
+        request.headers,
+        bounded_chunks(request, limits.stream_max_bytes, too_large=too_large),
+        limits,
+        too_large,
     )
     try:
         form = await parser.parse()
@@ -370,7 +400,33 @@ async def task_create_form(
     try:
         if not parser.complete:
             raise invalid_form()
-        yield TaskCreateForm(fields=_fields(form, limits), attachments=_attachments(form, parser))
+        yield GuidelineFormParts(
+            fields=_fields(form, limits, model), attachments=_attachments(form, parser)
+        )
     finally:
         with CancelScope(shield=True):
             await form.close()
+
+
+@asynccontextmanager
+async def task_create_form(
+    request: Request, *, limits: TaskCreateRequestLimits
+) -> AsyncIterator[TaskCreateForm]:
+    """Read one bounded create request and close its spooled files on every exit.
+
+    ``guideline_form`` with ``TaskCreateFields`` as the ``payload`` and
+    ``TaskCreateRequestTooLargeError`` for a request over the limits.
+
+    Args:
+        request: The authorized request; its body has not been read.
+        limits: The payload, content and stream size limits.
+
+    Yields:
+        The validated ``payload`` and the attachments, as ``guideline_form`` yields them.
+
+    Raises:
+        TaskCreateRequestTooLargeError: The request is over ``limits``.
+        fastapi.exceptions.RequestValidationError: As ``guideline_form``.
+    """
+    async with guideline_form(request, TaskCreateFields, limits=limits) as form:
+        yield TaskCreateForm(fields=form.fields, attachments=form.attachments)

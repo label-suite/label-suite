@@ -1,0 +1,194 @@
+"""Reading the member management tab in one call (spec task-members "讀取成員管理一次回成員
+清單、審核指派與邀請可用與否"; api-contract §getTaskMemberOverview).
+
+The list holds the memberships that are not removed and the pending invitations, project
+leaders first and the rest by when they joined. The review assignment counts are zero
+while no work is recorded, but come from the same reading source as the member list.
+"""
+
+from datetime import timedelta
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.clock import utc_now
+from app.modules.task.models import TaskReviewerRosterMember
+from tests.support.task_authz import assert_status
+from tests.support.task_list import user_id_of
+from tests.support.task_members import (
+    MEMBER_KEYS,
+    OVERVIEW_KEYS,
+    add_invitation,
+    add_member,
+    overview,
+    overview_path,
+)
+from tests.support.task_settings import create_task
+
+pytestmark = pytest.mark.integration
+
+
+async def test_the_overview_has_exactly_the_contract_keys(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    leader, task_id = await create_task(client, account_db)
+    reviewer = await add_member(account_db, task_id, "Ann", "reviewer")
+    account_db.add(
+        TaskReviewerRosterMember(
+            task_id=task_id, reviewer_membership_id=reviewer.id, can_arbitrate=True, sort_order=0
+        )
+    )
+    await account_db.commit()
+
+    response = await leader.request("GET", overview_path(task_id))
+
+    assert response.status_code == 200, response.text
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert response.headers["Content-Language"] == "en"
+    data = response.json()["data"]
+    assert set(data) == OVERVIEW_KEYS
+    assert set(data["members"]) == {"items", "total", "limit", "offset", "hasMore"}
+    assert all(set(item) == MEMBER_KEYS for item in data["members"]["items"])
+    assert data["reviewAssignments"] == {
+        "unassignedReviews": 0,
+        "reviewers": [
+            {
+                "membershipId": str(reviewer.id),
+                "name": "Ann",
+                "deletedCode": None,
+                "assigned": 0,
+                "pending": 0,
+                "completed": 0,
+                "arbiter": True,
+            }
+        ],
+        "disputesPending": 0,
+        "exceptionsPending": 0,
+    }
+    assert (data["invitationAvailable"], data["searchMinLength"], data["searchLimit"]) == (
+        False,
+        2,
+        20,
+    )
+
+
+async def test_leaders_come_first_then_by_join_time_with_invitations(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 成員清單欄位."""
+    leader, task_id = await create_task(client, account_db)
+    now = utc_now()
+    annotator = await add_member(account_db, task_id, "Ann", created_at=now - timedelta(hours=3))
+    reviewer = await add_member(
+        account_db, task_id, "Bob", "reviewer", created_at=now - timedelta(hours=2)
+    )
+    disabled = await add_member(
+        account_db, task_id, "Cid", "annotator", "disabled", created_at=now - timedelta(hours=1)
+    )
+    await add_member(account_db, task_id, "Dee", "annotator", "removed")
+    invitation = await add_invitation(
+        account_db,
+        task_id,
+        "new.one@example.com",
+        "annotator",
+        await user_id_of(account_db, "leader@example.com"),
+    )
+
+    items = (await overview(leader, task_id))["members"]["items"]
+
+    assert [item["kind"] for item in items] == ["membership"] * 4 + ["invitation"]
+    first = items[0]
+    assert (first["taskRole"], first["status"], first["name"], first["email"]) == (
+        "project_leader",
+        "active",
+        "王小明",
+        "leader@example.com",
+    )
+    assert first["lastActiveLeader"] is True and first["reviewLoad"] is None
+    assert [item["id"] for item in items[1:4]] == [
+        str(annotator.id),
+        str(reviewer.id),
+        str(disabled.id),
+    ]
+    assert items[2]["reviewLoad"] == {"assigned": 0, "pending": 0, "completed": 0}
+    assert items[1]["reviewLoad"] is None and items[3]["status"] == "disabled"
+    assert items[4] == {
+        "kind": "invitation",
+        "id": str(invitation.id),
+        "name": None,
+        "deletedCode": None,
+        "email": "new.one@example.com",
+        "taskRole": "annotator",
+        "status": "invited",
+        "reviewLoad": None,
+        "joinedAt": items[4]["joinedAt"],
+        "lastActivityAt": None,
+        "lastActiveLeader": False,
+    }
+    assert items[4]["joinedAt"].endswith("Z")
+
+
+async def test_a_second_active_leader_clears_the_last_leader_flag(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    leader, task_id = await create_task(client, account_db)
+    await add_member(account_db, task_id, "Zed", "project_leader")
+
+    items = (await overview(leader, task_id))["members"]["items"]
+
+    assert [item["lastActiveLeader"] for item in items] == [False, False]
+
+
+async def test_a_deleted_account_is_named_by_its_code_only(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    leader, task_id = await create_task(client, account_db)
+    await add_member(
+        account_db, task_id, "Gone", anonymized=True, deleted_code="ABC234", is_active=False
+    )
+
+    gone = (await overview(leader, task_id))["members"]["items"][1]
+
+    assert (gone["name"], gone["email"], gone["deletedCode"]) == (None, None, "ABC234")
+
+
+@pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 101}, {"offset": -1}])
+async def test_a_page_outside_its_range_is_a_validation_failure(
+    client: httpx.AsyncClient, account_db: AsyncSession, params: dict[str, int]
+) -> None:
+    leader, task_id = await create_task(client, account_db)
+
+    response = await leader.request("GET", overview_path(task_id), params=params)
+
+    assert_status(response, 422, "VALIDATION_FAILED")
+
+
+async def test_pages_are_stable_and_an_offset_past_the_end_is_empty(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """The member half of S55 and S71: the page's rows and the real total."""
+    leader, task_id = await create_task(client, account_db)
+    now = utc_now()
+    for index in range(4):
+        await add_member(
+            account_db, task_id, f"M{index}", created_at=now + timedelta(minutes=index)
+        )
+
+    first = await overview(leader, task_id, limit=2, offset=0)
+    second = await overview(leader, task_id, limit=2, offset=2)
+    past = await overview(leader, task_id, limit=2, offset=10)
+
+    assert [i["name"] for i in first["members"]["items"]] == ["王小明", "M0"]
+    assert [i["name"] for i in second["members"]["items"]] == ["M1", "M2"]
+    assert (first["members"]["total"], first["members"]["hasMore"]) == (5, True)
+    assert past["members"] == {"items": [], "total": 5, "limit": 2, "offset": 10, "hasMore": False}
+
+
+async def test_the_invitation_entry_follows_the_mail_service(
+    mail_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """Scenario: 沒有寄信服務時停用電子郵件邀請 (the configured half)."""
+    leader, task_id = await create_task(mail_client, audit_db)
+
+    assert (await overview(leader, task_id))["invitationAvailable"] is True

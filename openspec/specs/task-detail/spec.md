@@ -320,9 +320,9 @@
 
 ### Requirement: 網址只記檢視座標且無效值安靜退回
 
-任務詳情的網址 SHALL 只放任務編號、分頁、階段與各分頁的篩選、排序、頁碼這類座標，處於預設值的不寫進網址；MUST NOT 放標記內容、別人的資料、Email 或姓名。外殼只整理自己認領的 `tab` 與 `ap_stage`：無效的 `tab` 與格式不對的 `ap_stage` SHALL 以取代歷史紀錄的方式拿掉並照常畫出畫面，`ap_stage` 在任何分頁下都保留；設定分頁認領的 `section` 只在 `tab=settings` 時保留，切到其他分頁時 SHALL 一併拿掉；其他參數 MUST 原樣保留，留給各分頁認領；唯一的例外是生效角色不含專案負責人的人被導回概覽時，一併拿掉 `mm_page` 與 `mm_limit`（見「審核員直連成員管理時導回概覽並改寫網址」）。
+任務詳情的網址 SHALL 只放任務編號、分頁、階段與各分頁的篩選、排序、頁碼這類座標，處於預設值的不寫進網址；MUST NOT 放標記內容、別人的資料、Email、姓名或搜尋關鍵字。外殼只整理自己認領的 `tab` 與 `ap_stage`：無效的 `tab` 與格式不對的 `ap_stage` SHALL 以取代歷史紀錄的方式拿掉並照常畫出畫面，`ap_stage` 在任何分頁下都保留；設定分頁認領的 `section` 只在 `tab=settings` 時保留，切到其他分頁時 SHALL 一併拿掉；成員管理認領的 `mm_page` 與 `mm_limit` 只在 `tab=member-management` 時由成員管理整理（無效值與超出總頁數的頁次以取代的方式拿掉並顯示第一頁，見 `task-members`「成員清單的頁碼記在網址的 mm_page 與 mm_limit」），在其他分頁原樣保留；其他參數 MUST 原樣保留，留給各分頁認領；唯一的例外是生效角色不含專案負責人的人被導回概覽時，一併拿掉 `mm_page` 與 `mm_limit`（見「審核員直連成員管理時導回概覽並改寫網址」）。
 
-來源：規格 03-03 §網址與畫面狀態同步 第 1–9 條與警示框、§設定分頁的區塊導覽與編輯 第 8 條、§卡控機制「網址上的分頁值無效」「網址裡出現標記答案的內容」、§邊界情況「從設定分頁換到別的分頁」；Scenario 03-03-S83；clarification Q2、Q17（task-detail-overview）；task-settings-edit clarification §交給後續產出。
+來源：規格 03-03 §網址與畫面狀態同步 第 1–9 條與警示框、§設定分頁的區塊導覽與編輯 第 8 條、§卡控機制「網址上的分頁值無效」「網址裡出現標記答案的內容」、§邊界情況「從設定分頁換到別的分頁」；Scenario 03-03-S71、S83；clarification Q2、Q17（task-detail-overview）；task-settings-edit clarification §交給後續產出；本 change clarification Q10。
 
 #### Scenario: 無效的分頁參數回到概覽
 
@@ -369,11 +369,16 @@
 - **WHEN** 專案負責人打開 `/task-management/task-detail?task_id=T&tab=work-log&section=labeling`
 - **THEN** 停在工時紀錄，網址是 `/task-management/task-detail?task_id=T&tab=work-log`，畫面沒有錯誤
 
+#### Scenario: 無效的頁碼安靜退回
+
+- **WHEN** 任務有 3 位成員，專案負責人打開 `/task-management/task-detail?task_id=T&tab=member-management&mm_page=9`
+- **THEN** 停在成員管理並顯示第一頁，網址是 `/task-management/task-detail?task_id=T&tab=member-management`，畫面沒有空白清單或錯誤
+
 ### Requirement: 尚未開放的分頁只顯示一句暫時說明
 
-成員管理、標記進度、標記結果、工時紀錄四個分頁的內容尚未提供時，內容區 SHALL 只有一張卡片寫「這個分頁尚未開放，其他分頁可以照常使用。」，MUST NOT 有按鈕、插圖、表格或任何示範資料，也不得顯示成空狀態或載入失敗。
+標記進度、標記結果、工時紀錄三個分頁的內容尚未提供時，內容區 SHALL 只有一張卡片寫「這個分頁尚未開放，其他分頁可以照常使用。」，MUST NOT 有按鈕、插圖、表格或任何示範資料，也不得顯示成空狀態或載入失敗。
 
-來源：task-detail-overview clarification Q3；規格 03-03 §載入中、空的與載入失敗 表下說明；設定分頁的內容見 `task-settings`（規格 03-03 §調整任務設定）。
+來源：task-detail-overview clarification Q3；規格 03-03 §載入中、空的與載入失敗 表下說明；設定分頁的內容見 `task-settings`（規格 03-03 §調整任務設定），成員管理的內容見 `task-members`（規格 03-03 §成員管理）。
 
 #### Scenario: 未開放的分頁不冒充空狀態
 
@@ -384,6 +389,11 @@
 
 - **WHEN** 專案負責人切到「設定」分頁
 - **THEN** 內容區有五個區塊的導覽與「基本資料」卡片，沒有「這個分頁尚未開放，其他分頁可以照常使用。」
+
+#### Scenario: 成員管理分頁不再是暫時說明
+
+- **WHEN** 專案負責人切到「成員管理」分頁
+- **THEN** 內容區由上而下是「加入成員」「目前成員清單」「審核指派」三張卡片，沒有「這個分頁尚未開放，其他分頁可以照常使用。」
 
 ### Requirement: 任務詳情的載入中顯示骨架
 

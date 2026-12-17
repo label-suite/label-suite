@@ -69,7 +69,13 @@ from app.modules.task.task_create_rules import (
     check_task_create,
 )
 
-__all__ = ["TaskCreateOutcome", "TaskCreateService", "get_task_create_service"]
+__all__ = [
+    "TaskCreateOutcome",
+    "TaskCreateService",
+    "commit_outcome_unknown",
+    "discard_batch",
+    "get_task_create_service",
+]
 
 
 @dataclass(frozen=True)
@@ -89,7 +95,7 @@ def _invalid(problems: Sequence[CreateProblem]) -> TaskCreateInvalidError:
     return TaskCreateInvalidError(errors=problem_details(problems))
 
 
-def _outcome_unknown(exc: BaseException) -> bool:
+def commit_outcome_unknown(exc: BaseException) -> bool:
     """Whether a failed commit may still have been applied by the database.
 
     Only a connection lost during the commit (or the operation being cancelled
@@ -102,7 +108,8 @@ def _outcome_unknown(exc: BaseException) -> bool:
     return not isinstance(exc, Exception)
 
 
-def _discard(batch: UploadBatch) -> None:
+def discard_batch(batch: UploadBatch) -> None:
+    """Roll a batch back, trying once more when the first cleanup fails."""
     try:
         batch.rollback()
     except UploadStorageError:
@@ -268,7 +275,7 @@ class TaskCreateService:
             committing = True
             await self._db.commit()
         except BaseException as exc:
-            if committing and _outcome_unknown(exc):
+            if committing and commit_outcome_unknown(exc):
                 await self._db.rollback()
             else:
                 await self._undo(batch)
@@ -282,7 +289,7 @@ class TaskCreateService:
             await self._db.rollback()
         finally:
             if batch is not None:
-                await to_thread.run_sync(_discard, batch)
+                await to_thread.run_sync(discard_batch, batch)
 
     def _rows(
         self,

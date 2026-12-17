@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router";
 
 import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schemas";
 import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
-import { showToast, useWorkspaceTabsSnapshot } from "@/features/app-shell";
+import { reportCurrentTaskRoles, showToast, useWorkspaceTabsSnapshot } from "@/features/app-shell";
 import {
   SettingsLeaveDialog,
   TaskDetailView,
@@ -72,7 +72,9 @@ function shownModel(model: TaskDetailModel, leaving: boolean): TaskDetailModel {
  * signed-in shell. It reads the URL and the task, hands the tab side to
  * {@link useTaskDetailTabMarks}, and draws the view, with the not-found or
  * denied screen in its content area, and wires the settings tab's unsaved
- * edits to the workspace tab ({@link useTaskDetailUnsaved}). The browser title
+ * edits to the workspace tab ({@link useTaskDetailUnsaved}). While a task is
+ * shown it reports the caller's roles in it to the task-role source, and
+ * none once the page leaves (task-members-settings design D11). The browser title
  * is always 「Label Suite — 任務詳情」 and never carries the task's name.
  */
 export function TaskDetailPage() {
@@ -103,6 +105,15 @@ export function TaskDetailPage() {
       setKnown({ taskId: params.taskId, roles: readyRoles });
     }
   }, [readyRoles, params.taskId]);
+
+  // The sidebar's current task role: this task's roles while shown, none after.
+  useEffect(() => {
+    if (readyRoles === null) return;
+    reportCurrentTaskRoles(readyRoles);
+    return () => {
+      reportCurrentTaskRoles(null);
+    };
+  }, [readyRoles]);
 
   useEffect(() => {
     document.title = documentTitle;

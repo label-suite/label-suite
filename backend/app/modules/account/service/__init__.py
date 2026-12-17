@@ -103,6 +103,13 @@ from app.modules.account.service.login import (
     get_login_options_service,
     get_password_login_service,
 )
+from app.modules.account.service.member_accounts import (
+    MAX_MEMBER_ACCOUNT_IDS,
+    MemberAccount,
+    member_account_by_email,
+    member_accounts,
+    search_member_accounts,
+)
 from app.modules.account.service.notification_preferences import (
     NotificationPreferenceService,
     get_notification_preference_service,
@@ -184,6 +191,7 @@ __all__ = [
     "CHANGE_STATE_PREFIX",
     "EMAIL_CHANGE_LIMIT",
     "MAX_ACTOR_IDS",
+    "MAX_MEMBER_ACCOUNT_IDS",
     "REAUTH_LIMIT_POLICY",
     "AccountPrincipalLoader",
     "ActorName",
@@ -230,6 +238,7 @@ __all__ = [
     "LoginLockoutPolicy",
     "LoginLockoutService",
     "LoginOptionsService",
+    "MemberAccount",
     "NotificationPreferenceService",
     "PasswordChangeService",
     "PasswordLinkService",
@@ -271,6 +280,9 @@ __all__ = [
     "UserNotDeactivatedError",
     "WindowCounterStore",
     "actor_names",
+    "member_account_by_email",
+    "member_accounts",
+    "search_member_accounts",
     "create_login_failure_store",
     "display_email",
     "recorded_email",

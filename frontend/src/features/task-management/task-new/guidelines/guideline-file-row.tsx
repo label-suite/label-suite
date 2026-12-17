@@ -5,18 +5,32 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import type { GuidelineFile } from "./task-new-guidelines-store";
+import type { GuidelineFileKind } from "./task-new-guidelines-store";
+
+/** What a row shows: a file added now, or a stored one known only by its name. */
+export interface GuidelineFileEntry {
+  /** The row's id. */
+  id: string;
+  /** The file, or just its name for a stored attachment. */
+  file: { name: string };
+  /** Its kind tag. */
+  kind: GuidelineFileKind;
+}
 
 /** Props of {@link GuidelineFileRow}. */
 export interface GuidelineFileRowProps {
   /** The attachment. */
-  entry: GuidelineFile;
+  entry: GuidelineFileEntry;
   /** Called when its remove button is pressed. */
   onRemove: () => void;
   /** While a creation is being sent: the row cannot be removed. */
   disabled: boolean;
   /** The remove button, for moving focus after another row goes. */
   removeRef?: Ref<HTMLButtonElement>;
+  /** A stored attachment's address: its name becomes a link that opens in a new tab. */
+  href?: string;
+  /** Read after the link's name by screen readers, such as 「（在新分頁開啟）」; none by default. */
+  hrefNote?: string;
 }
 
 /**
@@ -26,7 +40,14 @@ export interface GuidelineFileRowProps {
  * named with the file (C4). The remove button is the ghost Button with an
  * icon only (M2).
  */
-export function GuidelineFileRow({ entry, onRemove, disabled, removeRef }: GuidelineFileRowProps) {
+export function GuidelineFileRow({
+  entry,
+  onRemove,
+  disabled,
+  removeRef,
+  href,
+  hrefNote,
+}: GuidelineFileRowProps) {
   const { t } = useTranslation("taskNew");
   const name = entry.file.name;
   return (
@@ -37,7 +58,19 @@ export function GuidelineFileRow({ entry, onRemove, disabled, removeRef }: Guide
         title={name}
         className="min-w-0 flex-1 truncate text-(length:--text-label) text-foreground"
       >
-        {name}
+        {href === undefined ? (
+          name
+        ) : (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary hover:underline"
+          >
+            {name}
+            {hrefNote === undefined ? null : <span className="sr-only">{hrefNote}</span>}
+          </a>
+        )}
       </span>
       <Badge
         variant="neutral"
