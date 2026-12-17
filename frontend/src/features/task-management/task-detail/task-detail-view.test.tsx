@@ -26,6 +26,7 @@ import {
   settingsOptionsHandler,
   settingsUrl,
 } from "./settings/settings-fixtures.test-helper";
+import { envelope, memberUrl, overviewData } from "./members/member-fixtures.test-helper";
 import { TaskDetailView } from "./task-detail-view";
 import type { TaskDetailState } from "./use-task-detail";
 import type { TaskDetailTab } from "./use-task-detail-params";
@@ -96,7 +97,7 @@ describe("TaskDetailView", () => {
     expect(screen.getByRole("tab", { name: "成員管理" })).toBeInTheDocument();
   });
 
-  it.each(["member-management", "annotation-progress", "annotation-results", "work-log"] as const)(
+  it.each(["annotation-progress", "annotation-results", "work-log"] as const)(
     "shows the one temporary sentence on %s, with no button or table",
     (tab) => {
       renderView(ready(), tab);
@@ -227,6 +228,24 @@ describe("TaskDetailView", () => {
     expect(guardLeave).toHaveBeenCalled();
     expect(onSelectTab).toHaveBeenCalledWith("member-management");
     pruneSettingsEdits([]);
+  });
+
+  it("成員管理分頁不再是暫時說明: member management draws its three cards", async () => {
+    server.use(
+      http.get(memberUrl("task-member-overview"), () =>
+        HttpResponse.json(envelope(overviewData())),
+      ),
+    );
+    renderView(ready(), "member-management");
+
+    const panel = screen.getByRole("tabpanel", { name: "成員管理" });
+    expect(await within(panel).findByRole("heading", { name: "審核指派" })).toBeInTheDocument();
+    expect(
+      within(panel)
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["加入成員", "目前成員清單", "審核指派"]);
+    expect(panel).not.toHaveTextContent("這個分頁尚未開放，其他分頁可以照常使用。");
   });
 
   it("未開放的分頁不冒充空狀態: work log says the temporary sentence, not an empty state", () => {

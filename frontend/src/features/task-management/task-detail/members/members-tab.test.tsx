@@ -66,4 +66,20 @@ describe("MembersTab", () => {
     });
     expect(screen.queryByRole("button", { name: "重試" })).not.toBeInTheDocument();
   });
+
+  it("draws the three cards from top to bottom once read", async () => {
+    server.use(
+      http.get(memberUrl("task-member-overview"), () =>
+        HttpResponse.json(envelope(overviewData())),
+      ),
+    );
+    setup();
+
+    await screen.findByRole("region", { name: "加入成員" });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "加入成員",
+      "目前成員清單",
+      "審核指派",
+    ]);
+  });
 });

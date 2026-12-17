@@ -156,7 +156,7 @@ export function EmailInviteEntry({ available, ...rest }: EmailInviteEntryProps) 
         <Button
           type="button"
           size="xs"
-          className="w-full md:ml-auto md:w-auto"
+          className="w-full md:w-auto"
           loading={sending}
           disabled={!available}
           aria-describedby={available ? undefined : noteId}

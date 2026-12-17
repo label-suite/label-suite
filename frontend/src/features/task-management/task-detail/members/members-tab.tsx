@@ -5,7 +5,9 @@ import type { ToastNotice } from "@/components/ui/toast";
 
 import { TabLoadError } from "../tab-load-error";
 import { AddMembersPanel } from "./add-members-panel";
+import { MemberListPanel } from "./member-list-panel";
 import { MembersSkeleton } from "./members-skeleton";
+import { ReviewAssignmentPanel } from "./review-assignment-panel";
 import { useMemberActions } from "./use-member-actions";
 import { useMemberList } from "./use-member-list";
 import { useMemberListParams } from "./use-member-list-params";
@@ -55,6 +57,17 @@ export function MembersTab({ task, onRetry, onAccessLoss, notify }: MembersTabPr
         notify={notify}
         onAccessLoss={onAccessLoss}
       />
+      <MemberListPanel
+        taskId={task.id}
+        members={overview.members}
+        paging={read.paging}
+        pages={pages}
+        canManageMembers={task.viewer.canManageMembers}
+        actions={actions}
+        notify={notify}
+        onAccessLoss={onAccessLoss}
+      />
+      <ReviewAssignmentPanel assignments={overview.reviewAssignments} />
     </div>
   );
 }

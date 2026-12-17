@@ -160,14 +160,11 @@ export interface EntryCardProps {
   children: ReactNode;
 }
 
-/** One entry of 「加入成員」: an outlined box with its h3 and hint line (prototype `.member-entry-card`). */
+/** One entry of 「加入成員」: its h3, hint line and controls, unframed (prototype `.member-entry-card`). */
 export function EntryCard({ title, hint, children }: EntryCardProps) {
   const titleId = useId();
   return (
-    <section
-      aria-labelledby={titleId}
-      className="flex min-w-0 flex-col gap-(--space-sm) rounded-(--radius-md) border border-border p-(--space-md)"
-    >
+    <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-(--space-sm)">
       <h3 id={titleId} className="text-(length:--text-body) font-bold text-foreground">
         {title}
       </h3>

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TaskMemberDataStatus } from "@/api/generated/label-suite.schemas";
 
-import { memberRowAccess } from "./member-row-access";
+import { memberDisplayName, memberRowAccess, memberRowIds } from "./member-row-access";
 
 describe("memberRowAccess", () => {
   it.each([
@@ -77,4 +77,36 @@ describe("memberRowAccess", () => {
       expect(memberRowAccess({ status, lastActiveLeader }, canManage)).toEqual(expected);
     },
   );
+});
+
+describe("memberDisplayName", () => {
+  const deleted = (code: string) => `#${code}`;
+
+  it("shows an invitation's Email, a name, or a deleted account's code", () => {
+    expect(
+      memberDisplayName(
+        { kind: "invitation", name: null, email: "a@example.com", deletedCode: null },
+        deleted,
+      ),
+    ).toBe("a@example.com");
+    expect(
+      memberDisplayName({ kind: "membership", name: "A", email: null, deletedCode: null }, deleted),
+    ).toBe("A");
+    expect(
+      memberDisplayName(
+        { kind: "membership", name: null, email: null, deletedCode: "U1" },
+        deleted,
+      ),
+    ).toBe("#U1");
+  });
+});
+
+describe("memberRowIds", () => {
+  it("derives each row's button and reason ids", () => {
+    expect(memberRowIds("r1")).toEqual({
+      remove: "member-r1-remove",
+      toggle: "member-r1-toggle",
+      reason: "member-r1-reason",
+    });
+  });
 });

@@ -1,0 +1,105 @@
+/**
+ * The member list (spec task-members 「成員清單欄位」「審核負荷對標記員顯示破折號」
+ * 「既有成員的角色改不了」「邀請中的人只能移除」「同一人兩個角色各一列」).
+ */
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { TaskMemberData } from "@/api/generated/label-suite.schemas";
+
+import { leaderRow, memberRow, reviewerRow } from "./member-fixtures.test-helper";
+import { MemberListTable } from "./member-list-table";
+
+function renderTable(rows: TaskMemberData[], canManageMembers = true) {
+  render(
+    <MemberListTable
+      rows={rows}
+      busy={false}
+      canManageMembers={canManageMembers}
+      pending={null}
+      onRemove={vi.fn()}
+      onToggle={vi.fn()}
+    />,
+  );
+  return screen.getByRole("table", { name: "目前成員清單" });
+}
+
+function cells(row: HTMLElement): string[] {
+  return within(row)
+    .getAllByRole("cell")
+    .map((cell) => cell.textContent);
+}
+
+describe("MemberListTable", () => {
+  it("has the eight headers in order", () => {
+    const table = renderTable([leaderRow()]);
+
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent),
+    ).toEqual(["姓名", "電子郵件", "任務角色", "審核負荷", "狀態", "加入時間", "最後活動", "操作"]);
+  });
+
+  it("gives an annotator — and a reviewer 0 筆 · 0 待審, both without a last activity", () => {
+    const table = renderTable([memberRow(), reviewerRow()]);
+    const [, annotator, reviewer] = within(table).getAllByRole("row");
+    if (annotator === undefined || reviewer === undefined) throw new Error("rows missing");
+
+    expect(cells(annotator)[3]).toBe("—");
+    expect(cells(annotator)[6]).toBe("—");
+    expect(cells(reviewer)[3]).toBe("0 筆 · 0 待審");
+    expect(cells(reviewer)[6]).toBe("—");
+    expect(cells(annotator)[5]).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  });
+
+  it("shows an invitation's Email as its name with only 移除", () => {
+    const table = renderTable([
+      memberRow({ kind: "invitation", status: "invited", name: null, email: "new@example.com" }),
+    ]);
+    const row = within(table).getAllByRole("row")[1];
+    if (row === undefined) throw new Error("row missing");
+
+    expect(cells(row).slice(0, 2)).toEqual(["new@example.com", "new@example.com"]);
+    expect(within(row).getByText("邀請中")).toBeInTheDocument();
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["移除"]);
+  });
+
+  it("gives one person with two roles two rows with their own status and actions", () => {
+    const table = renderTable([
+      reviewerRow({ name: "陳小明", email: "chen@example.com" }),
+      memberRow({ name: "陳小明", email: "chen@example.com", status: "disabled" }),
+    ]);
+
+    expect(within(table).getByRole("button", { name: "停用陳小明（審核員）" })).toBeInTheDocument();
+    expect(within(table).getByRole("button", { name: "啟用陳小明（標記員）" })).toBeInTheDocument();
+  });
+
+  it("has the role as a label, never a control to change it", () => {
+    const table = renderTable([leaderRow(), reviewerRow(), memberRow()]);
+
+    expect(within(table).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(within(table).getByText("專案負責人")).toHaveAttribute("data-variant", "neutral");
+    expect(
+      within(table)
+        .getAllByRole("button")
+        .every((button) => /^(移除|停用|啟用)$/.test(button.textContent)),
+    ).toBe(true);
+  });
+
+  it("names a deleted account by its code", () => {
+    renderTable([memberRow({ name: null, email: null, deletedCode: "U7" })]);
+
+    expect(screen.getByText("已刪除的使用者 #U7")).toBeInTheDocument();
+  });
+
+  it("offers no action without the member management cell", () => {
+    const table = renderTable([memberRow()], false);
+
+    expect(within(table).queryByRole("button")).not.toBeInTheDocument();
+  });
+});

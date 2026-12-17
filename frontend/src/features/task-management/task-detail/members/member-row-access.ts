@@ -8,6 +8,9 @@
  */
 import type { TaskMemberData } from "@/api/generated/label-suite.schemas";
 
+/** What a missing value shows. */
+export const NO_VALUE = "—";
+
 /** How one button shows: usable, shown but blocked with a reason, or absent. */
 export type MemberButtonState = "available" | "blocked" | "hidden";
 
@@ -49,4 +52,25 @@ export function memberRowAccess(
     return { remove: "blocked", toggle: "disable", toggleState: "blocked", reason: "lastLeader" };
   }
   return { remove: "available", toggle: "disable", toggleState: "available", reason: null };
+}
+
+/** The ids of one row's buttons and reason line, so focus can return to them. */
+export function memberRowIds(rowId: string): { remove: string; toggle: string; reason: string } {
+  return {
+    remove: `member-${rowId}-remove`,
+    toggle: `member-${rowId}-toggle`,
+    reason: `member-${rowId}-reason`,
+  };
+}
+
+/**
+ * The name a row shows: an invitation's Email, the account's name, or the
+ * deleted account's code through `deleted` — never blank.
+ */
+export function memberDisplayName(
+  row: Pick<TaskMemberData, "kind" | "name" | "email" | "deletedCode">,
+  deleted: (code: string) => string,
+): string {
+  if (row.kind === "invitation") return row.email ?? NO_VALUE;
+  return row.name ?? deleted(row.deletedCode ?? "");
 }

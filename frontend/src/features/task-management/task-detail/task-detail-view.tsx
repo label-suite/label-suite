@@ -1,8 +1,10 @@
 import type * as React from "react";
 import { useTranslation } from "react-i18next";
 
+import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
+import { MembersTab } from "./members/members-tab";
 import { OverviewSkeleton } from "./overview/overview-skeleton";
 import { OverviewTab } from "./overview/overview-tab";
 import { SettingsTab } from "./settings/settings-tab";
@@ -32,10 +34,58 @@ export interface TaskDetailViewProps {
   settingsKey: string;
   /** Asks first while the settings tab has unsaved changes, then runs the action. */
   guardLeave: GuardLeave;
-  /** The settings tab found the permission gone. */
+  /** A tab's read or save found the permission gone. */
   onAccessLoss: () => void;
   /** Raises the shell's notice. */
   notify: (notice: ToastNotice) => void;
+}
+
+/** Props of {@link TabContent}. */
+interface TabContentProps extends Pick<
+  TaskDetailViewProps,
+  "settingsKey" | "guardLeave" | "onAccessLoss" | "notify"
+> {
+  /** The tab shown. */
+  tab: TaskDetailTab;
+  /** The task read. */
+  task: TaskDetailData;
+  /** Reads the whole page again. */
+  retryAll: () => void;
+  /** Switches to member management through the leave guard. */
+  openMembers: () => void;
+}
+
+/** The shown tab's content; the three tabs still to come say so in one sentence. */
+function TabContent({
+  tab,
+  task,
+  retryAll,
+  settingsKey,
+  guardLeave,
+  onAccessLoss,
+  notify,
+  openMembers,
+}: TabContentProps) {
+  if (tab === "overview") return <OverviewTab task={task} />;
+  if (tab === "settings") {
+    return (
+      <SettingsTab
+        task={task}
+        editKey={settingsKey}
+        guardLeave={guardLeave}
+        onRetry={retryAll}
+        onAccessLoss={onAccessLoss}
+        notify={notify}
+        onOpenMembers={openMembers}
+      />
+    );
+  }
+  if (tab === MEMBER_MANAGEMENT_TAB) {
+    return (
+      <MembersTab task={task} onRetry={retryAll} onAccessLoss={onAccessLoss} notify={notify} />
+    );
+  }
+  return <TabNotAvailable />;
 }
 
 /**
@@ -105,24 +155,21 @@ export function TaskDetailView({
         hrefFor={tabHref}
       />
       <TabPanelFrame tab={shown} state="content" onRetry={detail.retryAll}>
-        {shown === "overview" ? <OverviewTab task={task} /> : null}
-        {shown === "settings" ? (
-          <SettingsTab
-            task={task}
-            editKey={settingsKey}
-            guardLeave={guardLeave}
-            onRetry={detail.retryAll}
-            onAccessLoss={onAccessLoss}
-            notify={notify}
-            onOpenMembers={() => {
-              guardLeave(() => {
-                requestTabFocus(tabHref(MEMBER_MANAGEMENT_TAB));
-                onSelectTab(MEMBER_MANAGEMENT_TAB);
-              });
-            }}
-          />
-        ) : null}
-        {shown !== "overview" && shown !== "settings" ? <TabNotAvailable /> : null}
+        <TabContent
+          tab={shown}
+          task={task}
+          retryAll={detail.retryAll}
+          settingsKey={settingsKey}
+          guardLeave={guardLeave}
+          onAccessLoss={onAccessLoss}
+          notify={notify}
+          openMembers={() => {
+            guardLeave(() => {
+              requestTabFocus(tabHref(MEMBER_MANAGEMENT_TAB));
+              onSelectTab(MEMBER_MANAGEMENT_TAB);
+            });
+          }}
+        />
       </TabPanelFrame>
     </>
   );
