@@ -19,6 +19,7 @@ import type { TaskSettingsDetailData } from "@/api/generated/label-suite.schemas
 import { useSettingsContext } from "./settings-context";
 import { discardSettingsEdit, updateSettingsEdit } from "./settings-edit-store";
 import { editButtonId, requestSettingsFocus } from "./settings-focus";
+import type { SettingsSection } from "./use-settings-section";
 import { saveFailureEffect, type SaveFailureEffect, type SaveResult } from "./use-task-settings";
 
 /** The notices sit in the bottom-right corner (prototype `.toast-container`). */
@@ -28,15 +29,24 @@ const PLACEMENT = "bottom-end";
 export type SectionSaveOutcome =
   | { kind: "done" }
   | { kind: "invalid"; errors: Extract<SaveFailureEffect, { kind: "invalid" }>["errors"] }
-  | { kind: "resetUnconfirmed" };
+  | { kind: "resetUnconfirmed" }
+  | { kind: "isolationUnconfirmed" };
+
+/** The success notice of each section. */
+const SAVED_KEYS: Readonly<Record<SettingsSection, string>> = {
+  basic: "settings.saveResult.savedBasic",
+  labeling: "settings.saveResult.savedLabeling",
+  guideline: "settings.guideline.saved",
+  sampling: "settings.sampling.saved",
+  review: "settings.review.saved",
+};
 
 /** Applies a save's result for `section`; returns what the section still has to do. */
 export function useSectionSave(
-  section: "basic" | "labeling",
+  section: SettingsSection,
 ): (result: SaveResult<TaskSettingsDetailData>) => SectionSaveOutcome {
   const { t } = useTranslation("taskDetail");
   const { editKey, notify, onAccessLoss } = useSettingsContext();
-  const saved = section === "basic" ? "savedBasic" : "savedLabeling";
 
   return (result) => {
     if (result.ok) {
@@ -44,7 +54,7 @@ export function useSectionSave(
       requestSettingsFocus(editButtonId(section));
       notify({
         variant: "success",
-        message: t(`settings.saveResult.${saved}`),
+        message: t(SAVED_KEYS[section]),
         placement: PLACEMENT,
       });
       return { kind: "done" };

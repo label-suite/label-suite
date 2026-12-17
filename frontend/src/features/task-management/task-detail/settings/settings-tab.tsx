@@ -5,6 +5,7 @@ import type { ToastNotice } from "@/components/ui/toast";
 
 import { TabLoadError } from "../tab-load-error";
 import { BasicInfoSection } from "./basic-info/basic-info-section";
+import { GuidelineSection } from "./guideline/guideline-section";
 import { LabelSettingsSection } from "./label-settings/label-settings-section";
 import { editAccess } from "./edit-access";
 import { SectionActions } from "./section-actions";
@@ -130,7 +131,8 @@ export function SettingsTab({
         </div>
         {section === "basic" ? <BasicInfoSection /> : null}
         {section === "labeling" ? <LabelSettingsSection /> : null}
-        {section !== "basic" && section !== "labeling" ? (
+        {section === "guideline" ? <GuidelineSection /> : null}
+        {section === "sampling" || section === "review" ? (
           <ReadOnlySection key={section} section={section} task={task} />
         ) : null}
       </div>
