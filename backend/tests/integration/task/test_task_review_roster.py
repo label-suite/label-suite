@@ -2,7 +2,7 @@
 員", "儲存審核名冊至少一位非仲裁者的審核員"; api-contract §getTaskReviewRoster,
 §updateTaskReviewRoster, U9; clarification Q3).
 
-The candidates are the task's active reviewers, roster members first in roster order; no
+The eligible reviewers are the task's active reviewers, roster members first in roster order; no
 Email. A save replaces the rows of active reviewers only, so a disabled reviewer's row
 stays and counts again when the reviewer is enabled. Both endpoints use the
 ``task.members.manage`` cell, not ``task.detail.edit``.
@@ -60,7 +60,7 @@ def _entry(membership_id: uuid.UUID, arbiter: bool = False) -> dict[str, Any]:
     return {"membershipId": str(membership_id), "arbiter": arbiter}
 
 
-async def test_the_candidates_are_the_active_reviewers_roster_first(
+async def test_the_eligible_reviewers_are_the_active_reviewers_roster_first(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """Scenario: 仲裁者人選限審核員 (the server half: only active reviewers)."""
@@ -76,7 +76,7 @@ async def test_the_candidates_are_the_active_reviewers_roster_first(
     data = await _roster(leader, task_id)
 
     assert data["revision"] == (await read_detail(leader, task_id))["revision"]
-    assert data["candidates"] == [
+    assert data["eligibleReviewers"] == [
         {
             "membershipId": str(second),
             "name": "Bob",
@@ -95,7 +95,7 @@ async def test_the_candidates_are_the_active_reviewers_roster_first(
     assert "@example.com" not in str(data)
 
 
-async def test_candidates_off_the_roster_follow_by_join_time(
+async def test_eligible_reviewers_off_the_roster_follow_by_join_time(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     leader, task_id = await create_task(client, account_db)
@@ -110,8 +110,8 @@ async def test_candidates_off_the_roster_follow_by_join_time(
 
     data = await _roster(leader, task_id)
 
-    assert [c["membershipId"] for c in data["candidates"]] == [str(second), str(first)]
-    assert not any(c["selected"] or c["arbiter"] for c in data["candidates"])
+    assert [c["membershipId"] for c in data["eligibleReviewers"]] == [str(second), str(first)]
+    assert not any(c["selected"] or c["arbiter"] for c in data["eligibleReviewers"])
 
 
 async def test_two_reviewers_one_an_arbiter_are_saved(

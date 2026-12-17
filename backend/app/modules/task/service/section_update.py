@@ -49,8 +49,8 @@ from app.modules.task.repository import (
     TaskSettingsRow,
 )
 from app.modules.task.schemas import (
-    TaskReviewRosterCandidateData,
     TaskReviewRosterData,
+    TaskReviewRosterEligibleData,
     TaskReviewRosterUpdate,
     TaskSamplingUpdate,
     TaskSettingsDetailData,
@@ -136,7 +136,7 @@ class TaskSectionUpdateService:
         self._clock = clock
 
     async def review_roster(self, grant: AccessGrant) -> TaskReviewRosterData:
-        """Return the task's active reviewers as roster candidates, with the ``revision``.
+        """Return the task's active reviewers eligible for the roster, with the ``revision``.
 
         Args:
             grant: The ``task.members.manage`` grant of the task-scoped request.
@@ -153,21 +153,23 @@ class TaskSectionUpdateService:
             raise NotFoundError
         rows = await self._rosters.effective(row.id)
         names = await member_directory.accounts(self._db, {r.user_id for r in rows})
-        candidates = []
-        for candidate in rows:
-            account = names.get(candidate.user_id)
+        eligible = []
+        for reviewer in rows:
+            account = names.get(reviewer.user_id)
             if account is None:
                 raise LookupError("a reviewer's account cannot be read")
-            candidates.append(
-                TaskReviewRosterCandidateData(
-                    membership_id=candidate.membership_id,
+            eligible.append(
+                TaskReviewRosterEligibleData(
+                    membership_id=reviewer.membership_id,
                     name=account.name,
                     deleted_code=account.deleted_code,
-                    selected=candidate.selected,
-                    arbiter=candidate.selected and candidate.arbiter,
+                    selected=reviewer.selected,
+                    arbiter=reviewer.selected and reviewer.arbiter,
                 )
             )
-        return TaskReviewRosterData(candidates=candidates, revision=revision_of(row.updated_at))
+        return TaskReviewRosterData(
+            eligible_reviewers=eligible, revision=revision_of(row.updated_at)
+        )
 
     async def update_review_roster(
         self, grant: AccessGrant, update: TaskReviewRosterUpdate

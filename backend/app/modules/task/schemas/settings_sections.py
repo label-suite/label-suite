@@ -18,7 +18,7 @@ __all__ = [
     "REVIEW_ROSTER_MAX_ENTRIES",
     "Int32",
     "TaskGuidelineFields",
-    "TaskReviewRosterCandidateData",
+    "TaskReviewRosterEligibleData",
     "TaskReviewRosterData",
     "TaskReviewRosterEntry",
     "TaskReviewRosterUpdate",
@@ -97,7 +97,7 @@ class TaskReviewRosterUpdate(RequestModel):
     reviewers: Annotated[list[TaskReviewRosterEntry], Field(max_length=REVIEW_ROSTER_MAX_ENTRIES)]
 
 
-class TaskReviewRosterCandidateData(ResponseModel):
+class TaskReviewRosterEligibleData(ResponseModel):
     """One active reviewer who can be put on the roster; never an Email.
 
     Attributes:
@@ -116,13 +116,13 @@ class TaskReviewRosterCandidateData(ResponseModel):
 
 
 class TaskReviewRosterData(ResponseModel):
-    """The roster's candidates and the ``revision`` a save sends back.
+    """The reviewers eligible for the roster and the ``revision`` a save sends back.
 
     Attributes:
-        candidates: Every active reviewer of the task, roster members first in roster
+        eligible_reviewers: Every active reviewer of the task, roster members first in roster
             order, the others by when they joined.
         revision: The same ``revision`` as the settings.
     """
 
-    candidates: list[TaskReviewRosterCandidateData]
+    eligible_reviewers: list[TaskReviewRosterEligibleData]
     revision: str

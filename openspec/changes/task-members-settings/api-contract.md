@@ -379,15 +379,15 @@ operationId 都是 `generate_operation_id` 依最後一段非參數路徑算出�
 
 ### Response
 
-| 欄位                        | 型別           | nullable | 說明                                                                                         |
-| :-------------------------- | :------------- | :------- | :------------------------------------------------------------------------------------------- |
-| `candidates[]`              | array          | 否       | 任務裡每一位**啟用中**的審核員；名冊上的依名冊順序在前，其餘依加入時間、識別碼；沒有時空陣列 |
-| `candidates[].membershipId` | string（UUID） | 否       | 審核員那一列成員資格                                                                         |
-| `candidates[].name`         | string         | 是       | 目前的姓名；帳號已刪除時 `null`                                                              |
-| `candidates[].deletedCode`  | string         | 是       | 帳號已刪除時的短碼                                                                           |
-| `candidates[].selected`     | boolean        | 否       | 在審核員名冊上                                                                               |
-| `candidates[].arbiter`      | boolean        | 否       | 在仲裁者名冊上；`selected` 為假時一定為假                                                    |
-| `revision`                  | string         | 否       | 與 `getTaskSettingsDetail` 同一個值                                                          |
+| 欄位                               | 型別           | nullable | 說明                                                                                         |
+| :--------------------------------- | :------------- | :------- | :------------------------------------------------------------------------------------------- |
+| `eligibleReviewers[]`              | array          | 否       | 任務裡每一位**啟用中**的審核員；名冊上的依名冊順序在前，其餘依加入時間、識別碼；沒有時空陣列 |
+| `eligibleReviewers[].membershipId` | string（UUID） | 否       | 審核員那一列成員資格                                                                         |
+| `eligibleReviewers[].name`         | string         | 是       | 目前的姓名；帳號已刪除時 `null`                                                              |
+| `eligibleReviewers[].deletedCode`  | string         | 是       | 帳號已刪除時的短碼                                                                           |
+| `eligibleReviewers[].selected`     | boolean        | 否       | 在審核員名冊上                                                                               |
+| `eligibleReviewers[].arbiter`      | boolean        | 否       | 在仲裁者名冊上；`selected` 為假時一定為假                                                    |
+| `revision`                         | string         | 否       | 與 `getTaskSettingsDetail` 同一個值                                                          |
 
 ### 欄位遮蔽
 

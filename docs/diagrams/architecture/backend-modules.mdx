@@ -3084,7 +3084,7 @@ sequenceDiagram
 | Repository | `repository/sections.py` | `TaskSectionRepository`：`find_guideline(task_id, version_no)`（未封存任務的那一版）、`update_guideline(...)`、`add_guideline_version(...)`、`update_sampling(...)`、`touch_draft(...)`（寫入都是條件式 `UPDATE`，條件含 `leads_task` 的有效專案負責人，以影響列數回 `bool`）、`last_isolation_change(task_id)`（讀 `audit_events` 這個任務最新一筆 `task.isolation_changed`，回 `AuditEvent`）；值物件 `GuidelineRow`、`SamplingValues`。不 commit |
 | Repository | `repository/rosters.py` | `ReviewRosterRepository`：`effective(task_id)`（每一位啟用中的審核員與他在名冊上的位置，名冊上的在前）、`counts(task_id)`、`replace_active(task_id, entries)`、`delete_for(task_id, membership_id)`；值物件 `RosterRow`、`RosterEntry`、`RosterCounts`。不 commit |
 | Schemas | `schemas/settings.py` | 回應加 `TaskGuidelineData`、`TaskGuidelineGroupData`、`TaskGuidelineAttachmentData`、`TaskSamplingData`、`TaskIsolationChangeData`（操作者沿用 `TaskCreatorData` 的形狀）、`TaskReviewSummaryData` 與 `resetSettings`；型別 `GuidelineGroup`、`ResetSetting` |
-| Schemas | `schemas/settings_sections.py` | 請求 `TaskGuidelineFields`（multipart 的 `payload`）、`TaskSamplingUpdate`（兩個 32 位元嚴格整數）、`TaskReviewRosterUpdate`、`TaskReviewRosterEntry`（至多 `REVIEW_ROSTER_MAX_ENTRIES` 500 項）；回應 `TaskReviewRosterData`、`TaskReviewRosterCandidateData` |
+| Schemas | `schemas/settings_sections.py` | 請求 `TaskGuidelineFields`（multipart 的 `payload`）、`TaskSamplingUpdate`（兩個 32 位元嚴格整數）、`TaskReviewRosterUpdate`、`TaskReviewRosterEntry`（至多 `REVIEW_ROSTER_MAX_ENTRIES` 500 項）；回應 `TaskReviewRosterData`、`TaskReviewRosterEligibleData` |
 | Models | `models/rosters.py` | `TaskReviewerRosterMember` |
 | 錯誤 | `errors.py` | `TaskGuidelineLockedError`、`TaskIsolationOffUnconfirmedError`；內容、版本與大小沿用 `TaskSettingsInvalidError`、`TaskSettingsConflictError`、`TaskSettingsRequestTooLargeError` |
 
@@ -3256,7 +3256,7 @@ sequenceDiagram
 | Repository | `repository/member_writes.py` | `TaskMemberWriteRepository`：`lock_task`、`add_active`、`set_status`、`mark_removed`（條件式 `UPDATE`，以影響列數回 `bool`） |
 | Repository | `repository/invitations.py` | `TaskInvitationRepository`：`add`、`find_by_token_hash`、`pending_exists`、`delete(task_id, invitation_id)`、`delete_matching` |
 | Models | `models/invitations.py` | `TaskMemberInvitation` |
-| Schemas | `schemas/members.py` | `TaskMemberOverviewData`、`TaskMemberPageData`、`TaskMemberData`、`TaskReviewLoadData`、`TaskReviewAssignmentsData`、`TaskReviewerAssignmentData`、`TaskMemberSearchData`、`TaskMemberCandidateData`、`TaskMembershipImpactData`；請求 `TaskMembershipCreate`、`TaskMembershipStatusUpdate`、`TaskMemberInvitationCreate` |
+| Schemas | `schemas/members.py` | `TaskMemberOverviewData`、`TaskMemberPageData`、`TaskMemberData`、`TaskReviewLoadData`、`TaskReviewAssignmentsData`、`TaskReviewerAssignmentData`、`TaskMemberSearchData`、`TaskMemberSearchItemData`、`TaskMembershipImpactData`；請求 `TaskMembershipCreate`、`TaskMembershipStatusUpdate`、`TaskMemberInvitationCreate` |
 | Schemas | `schemas/self_service.py` | `TaskInvitationAcceptanceCreate`、`TaskInvitationAcceptanceData`、`TaskRoleSummaryData` |
 | 錯誤 | `errors.py` | 重複加入或邀請、帳號無法加入、最後一位專案負責人、沒有寄信服務、邀請信沒寄出、Email 格式不對 |
 

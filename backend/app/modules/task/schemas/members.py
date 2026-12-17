@@ -21,7 +21,7 @@ __all__ = [
     "MemberKind",
     "MemberStatus",
     "MemberToggle",
-    "TaskMemberCandidateData",
+    "TaskMemberSearchItemData",
     "TaskMemberData",
     "TaskMemberInvitationCreate",
     "TaskMemberOverviewData",
@@ -172,7 +172,7 @@ class TaskMemberOverviewData(ResponseModel):
     search_limit: int
 
 
-class TaskMemberCandidateData(ResponseModel):
+class TaskMemberSearchItemData(ResponseModel):
     """One account a search found.
 
     Attributes:
@@ -195,7 +195,7 @@ class TaskMemberSearchData(ResponseModel):
         items: At most ``MEMBER_SEARCH_LIMIT`` accounts, by name.
     """
 
-    items: list[TaskMemberCandidateData]
+    items: list[TaskMemberSearchItemData]
 
 
 class TaskMembershipImpactData(ResponseModel):

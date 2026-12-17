@@ -27,11 +27,11 @@ from app.modules.task.schemas import (
     MEMBER_SEARCH_LIMIT,
     MEMBER_SEARCH_MIN_LENGTH,
     AssignableRole,
-    TaskMemberCandidateData,
     TaskMemberData,
     TaskMemberOverviewData,
     TaskMemberPageData,
     TaskMemberSearchData,
+    TaskMemberSearchItemData,
     TaskMembershipImpactData,
     TaskReviewAssignmentsData,
     TaskReviewerAssignmentData,
@@ -182,7 +182,7 @@ class TaskMemberReads:
         counts = await self._memberships.active_task_counts([a.id for a in found])
         return TaskMemberSearchData(
             items=[
-                TaskMemberCandidateData(
+                TaskMemberSearchItemData(
                     user_id=account.id,
                     name=account.name or "",
                     email=account.email or "",

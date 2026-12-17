@@ -420,7 +420,7 @@
 
 - **WHEN** 審核員名冊有 R1（非仲裁者）與 R2（仲裁者），任務已離開草稿，專案負責人按 R1 的「停用」
 - **THEN** 試算回 `reviewerShortfall: true`，確認視窗警告「停用後沒有人能收新的審核工作，之後發布會被擋下。」
-- **AND** 確認後讀任務設定，`review.reviewerCount` 是 1、`review.arbiterCount` 是 1；讀審核名冊人選，`candidates` 沒有 R1
+- **AND** 確認後讀任務設定，`review.reviewerCount` 是 1、`review.arbiterCount` 是 1；讀審核名冊人選，`eligibleReviewers` 沒有 R1
 
 #### Scenario: 重新啟用審核員會恢復勾選
 

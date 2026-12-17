@@ -512,7 +512,7 @@
 #### Scenario: 停用與標記員不在人選裡
 
 - **WHEN** 任務有啟用中的審核員 R1、R2、停用中的審核員 R3、標記員 A，名冊勾了 R2
-- **THEN** `candidates` 依序是 R2（`selected: true`）、R1（`selected: false`），沒有 R3 或 A，回應本文沒有任何 Email
+- **THEN** `eligibleReviewers` 依序是 R2（`selected: true`）、R1（`selected: false`），沒有 R3 或 A，回應本文沒有任何 Email
 
 #### Scenario: 離開草稿後仍讀得到人選
 
