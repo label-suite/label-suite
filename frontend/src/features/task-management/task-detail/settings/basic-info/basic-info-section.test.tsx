@@ -319,4 +319,28 @@ describe("BasicInfoSection", () => {
 
     expect(screen.getByRole("checkbox", { name: "以對話串呈現此輸入欄位" })).toBeChecked();
   });
+
+  it("停留很久之後按取消一樣先問: after 10 minutes, 取消 still asks and 放棄變更 returns to the view", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderSection();
+
+      await user.click(screen.getByRole("button", { name: "編輯基本資料" }));
+      await user.type(nameField(), "改");
+      vi.advanceTimersByTime(10 * 60 * 1000);
+      await user.click(screen.getByRole("button", { name: "取消" }));
+
+      const dialog = await screen.findByRole("alertdialog", { name: "放棄未儲存的變更？" });
+      await user.click(within(dialog).getByRole("button", { name: "放棄變更" }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "編輯基本資料" })).toHaveFocus();
+      });
+      expect(screen.queryByLabelText(/任務名稱/)).toBeNull();
+      expect(screen.getAllByTestId("settings-row")).toHaveLength(6);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
