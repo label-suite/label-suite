@@ -73,8 +73,8 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     {
         "name": "task",
         "description": (
-            "Task list, task creation, task details, task settings and moving draft tasks to the "
-            "archive."
+            "Task list, task creation, task details, task settings, task members and their "
+            "invitations, and moving draft tasks to the archive."
         ),
     },
     {"name": "admin", "description": "Role permission matrix and its change history."},

@@ -1,4 +1,6 @@
-"""Inviting an Email to a task (spec 03-03 §成員管理; design D9; clarification Q6).
+"""Inviting an Email to a task and accepting the invitation.
+
+Spec 03-03 §成員管理; design D9; clarification Q6.
 
 ``TaskMemberInvitationService.invite`` runs after ``require_permission(task.members.manage)``
 has granted the request. A mail that cannot go out must write nothing, so it sends first
@@ -8,7 +10,13 @@ once with ``MailService.send_now`` (no retry) while no transaction is open, and 
 mail that went out opens a new transaction that locks the task and records the invitation,
 keeping only the hash of the link code. A write that fails after a sent mail leaves a link
 that does not open; that is the accepted cost. The Email is normalised the way account
-Emails are, and is never echoed in an error. Time comes from the injected clock.
+Emails are, and is never echoed in an error.
+
+``accept`` only needs the signed-in caller: the invitation is accepted when the caller's
+current Email equals the invited one and the task is open; then the caller becomes an
+active member with the role (unless they already hold it) and the invitation is settled,
+under the task's lock. Every other case answers ``False`` and changes nothing, and neither
+answer names the task. Time comes from the injected clock.
 """
 
 import uuid
@@ -18,6 +26,7 @@ from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import Principal
 from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.config import Settings
@@ -66,6 +75,11 @@ def _normalized(raw: str) -> str:
         details: list[ErrorDetail] = problem_details([CreateProblem(("email",), "invalid_email")])
         raise TaskMemberInvalidError(errors=details)
     return email
+
+
+def _role(value: str) -> AssignableRole:
+    """Return a stored invitation role, which its CHECK keeps to the assignable two."""
+    return "reviewer" if value == "reviewer" else "annotator"
 
 
 class TaskMemberInvitationService:
@@ -139,6 +153,43 @@ class TaskMemberInvitationService:
         if outcome.status is OutcomeStatus.NOT_CONFIGURED:
             raise TaskMemberInvitationUnavailableError
         return await self._record(task_id, grant, email, role, token)
+
+    async def accept(self, principal: Principal, token: str) -> bool:
+        """Accept the invitation of ``token`` for the caller, when it is theirs.
+
+        Args:
+            principal: The signed-in caller.
+            token: The link's invitation code.
+
+        Returns:
+            Whether the invitation was accepted; ``False`` changes nothing.
+
+        Raises:
+            Exception: Whatever the database raises, after a rollback, unchanged.
+        """
+        try:
+            invitation = await self._invitations.find_by_token_hash(hash_token(token))
+            if invitation is None:
+                await self._db.rollback()
+                return False
+            accounts = await member_directory.accounts(self._db, [principal.user_id])
+            account = accounts.get(principal.user_id)
+            if account is None or account.email != invitation.email:
+                await self._db.rollback()
+                return False
+            task_id, role, invitation_id = invitation.task_id, invitation.task_role, invitation.id
+            now = self._clock()
+            if not await self._writes.lock_task(task_id, None, now):
+                await self._db.rollback()
+                return False
+            if principal.user_id not in await self._memberships.holders(task_id, _role(role)):
+                await self._writes.add_active(task_id, principal.user_id, _role(role), now)
+            await self._invitations.delete(task_id, invitation_id)
+            await self._db.commit()
+            return True
+        except BaseException:
+            await self._db.rollback()
+            raise
 
     async def _checked(self, task_id: uuid.UUID, email: str, role: AssignableRole) -> str:
         """Refuse a duplicate and return the open task's name; reads only."""

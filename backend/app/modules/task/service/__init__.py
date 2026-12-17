@@ -31,6 +31,10 @@ from app.modules.task.service.members import (
     get_task_member_service,
 )
 from app.modules.task.service.memberships import MAX_TASK_IDS, TaskRoleReader
+from app.modules.task.service.role_summary import (
+    TaskRoleSummaryService,
+    get_task_role_summary_service,
+)
 from app.modules.task.service.search import KeywordMatch, build_keyword_match
 from app.modules.task.service.section_update import (
     TaskSectionUpdateService,
@@ -65,6 +69,7 @@ __all__ = [
     "TaskMemberInvitationService",
     "TaskMemberService",
     "TaskRoleReader",
+    "TaskRoleSummaryService",
     "TaskSectionUpdateService",
     "TaskSettingsService",
     "TaskSettingsUpdateService",
@@ -80,6 +85,7 @@ __all__ = [
     "get_task_creation_service",
     "get_task_detail_service",
     "get_task_guideline_update_service",
+    "get_task_role_summary_service",
     "get_task_section_update_service",
     "get_task_list_service",
     "get_task_member_invitation_service",

@@ -274,3 +274,16 @@ class TaskMembershipRepository:
             joined_at=found.created_at,
             last_activity_at=found.last_activity_at,
         )
+
+    async def held_roles(self, user_id: uuid.UUID) -> frozenset[TaskRole]:
+        """Return the distinct task roles the account holds effectively in any task.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        stored = set(
+            await self._session.scalars(
+                select(TaskMembership.task_role).where(active_membership(user_id)).distinct()
+            )
+        )
+        return frozenset(role for role in TASK_ROLES if role in stored)

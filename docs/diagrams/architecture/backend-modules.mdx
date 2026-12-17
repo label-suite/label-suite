@@ -50,7 +50,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | :--- | :--- | ---: | :--- |
 | `account` | [01-01](../../specs/01-account/01-login.mdx)～[01-05](../../specs/01-account/05-login-state.mdx)、[06-01 使用者管理](../../specs/06-admin/01-user-management.mdx) | 10 | 已有程式，見 [§account](#account)：model 有 `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`user_deletion_request` 10 張 |
 | `dashboard` | [02-01 儀表板](../../specs/02-dashboard/01-dashboard.mdx) | 0 | 部分有程式，見 [§dashboard](#dashboard)：只有讀取「建立新任務」「檢視任務列表」兩格的一個端點；任務角色摘要與任務列未實作 |
-| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 27 | 部分有程式，見 [§task](#task)：`task`（分批落地，前兩批十三欄；第三批的 `min_annotators`、`reset_setting_keys` 規劃中）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_creation_request` 五張表（`task_reviewer_roster_member`、`task_member_invitation` 規劃中，見 [§03-03 成員管理](#03-03-成員管理)）、授權用的任務成員身分讀取，03-01 任務列表的四個端點，以及 03-02 新增任務的建立選項端點（第一步的三組選擇與上限、第二步每一種輸出類型的設定宣告、階層標籤樹的上限、範本、資料集帶入的形狀、實體來源與項目對名稱的退回值），以及整份設定的檢查；03-02 的建立任務端點（建立前重驗、保存兩組說明與附件、24 小時內的重送保證）；其餘 20 張表與 03、04 的其他功能未實作 |
+| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 27 | 部分有程式，見 [§task](#task)：`task`（分批落地，前三批十五欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_creation_request` 七張表、授權用的任務成員身分讀取，03-01 任務列表的四個端點，以及 03-02 新增任務的建立選項端點（第一步的三組選擇與上限、第二步每一種輸出類型的設定宣告、階層標籤樹的上限、範本、資料集帶入的形狀、實體來源與項目對名稱的退回值），以及整份設定的檢查；03-02 的建立任務端點（建立前重驗、保存兩組說明與附件、24 小時內的重送保證）；03-03 的任務詳情、設定分頁五個區塊、成員管理與邀請、接受邀請與任務角色彙總（見 [§03-03 成員管理](#03-03-成員管理)）；其餘 20 張表與 03、04 的其他功能未實作 |
 | `dataset` | [05-01](../../specs/05-dataset/01-analysis-list.mdx)～[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx) | 5 | 未實作 |
 | `admin` | [06-02 角色設定](../../specs/06-admin/02-role-settings.mdx) | 4 | 部分有程式，見 [§admin](#admin)：`admin_role_permission`、`admin_role_permission_version` 兩張表、初始矩陣、授權用的讀矩陣，以及 06-02 的讀整份矩陣、帶版本儲存與操作紀錄；`ai_runs`、`ai_run_events` 未實作 |
 | `app/core/`（不是業務模組） | — | 1 | `audit_events`，[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)；model 與寫入見 [§稽核紀錄](#稽核紀錄) |
@@ -2065,16 +2065,16 @@ sequenceDiagram
 
 ## task
 
-任務管理的後端。目前有任務組的五張表與授權用的任務成員身分：`task`（分批落地，前兩批十三欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_creation_request`，讀生效中任務角色的 `TaskRoleReader`，03-01 任務列表的四個端點（見 [§03-01 任務列表](#03-01-任務列表)），03-02 新增任務的建立選項與建立任務兩個端點（見 [§03-02 新增任務](#03-02-新增任務)），03-03 任務詳情讀標頭、呼叫者的任務角色與可做操作的一個端點（見 [§03-03 任務詳情](#03-03-任務詳情)），03-03 設定分頁讀設定、讀設定選項、試算影響、儲存基本資料與儲存標記設定的五個端點（見 [§03-03 調整任務設定](#03-03-調整任務設定)），規劃中的標記說明、抽樣設定與審核設定的五個端點（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)），以及規劃中的成員管理八個端點、接受邀請與任務角色彙總兩個不帶任務的端點、`task_reviewer_roster_member` 與 `task_member_invitation` 兩張表（見 [§03-03 成員管理](#03-03-成員管理)）；其餘 03、04 端點與 20 張表未實作。`app.main` 組裝時把 `TaskRoleReader` 放進 `app.state.task_membership_reader`，授權第 2 步經 `app/core/authz.py` 的 `TaskMembershipReader`（Protocol）讀任務角色，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`；做法同 [§admin](#admin) 的 `AdminPermissionMatrixProvider`）。`app.main` 的 `_mount_modules` 以 `include_router(task_router, tags=["task"])` 把 `router/` 套件組出的 `router` 掛進 `/api/v1`，`OPENAPI_TAGS` 的 `task` 排在 `dashboard` 與 `admin` 之間，說明涵蓋任務列表、建立任務、任務詳情、任務設定與封存草稿任務。本模組有兩處跨模組呼叫，都是呼叫 `account` service 的公開函式，以 `import app.modules.account.service as account_service` 取用，independence 契約各加一條 `ignore_imports`（[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)）：`service/settings.py` 讀建立者與資料隔離最後一次異動的操作者目前的姓名（`account_service.actor_names`，`app.modules.task.service.settings -> app.modules.account.service`）；規劃中的 `service/member_directory.py` 是成員管理取帳號的唯一出口（`search_member_accounts`、`member_accounts`、`member_account_by_email`，`app.modules.task.service.member_directory -> app.modules.account.service`）。其餘對 `users` 只以資料庫層的 FK 參照。
+任務管理的後端。目前有任務組的七張表與授權用的任務成員身分：`task`（分批落地，前三批十五欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_creation_request`，讀生效中任務角色的 `TaskRoleReader`，03-01 任務列表的四個端點（見 [§03-01 任務列表](#03-01-任務列表)），03-02 新增任務的建立選項與建立任務兩個端點（見 [§03-02 新增任務](#03-02-新增任務)），03-03 任務詳情讀標頭、呼叫者的任務角色與可做操作的一個端點（見 [§03-03 任務詳情](#03-03-任務詳情)），03-03 設定分頁讀設定、讀設定選項、試算影響、儲存基本資料與儲存標記設定的五個端點（見 [§03-03 調整任務設定](#03-03-調整任務設定)），標記說明、抽樣設定與審核設定的五個端點（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)），以及成員管理八個端點與接受邀請、任務角色彙總兩個不帶任務的端點（見 [§03-03 成員管理](#03-03-成員管理)）；其餘 03、04 端點與 20 張表未實作。`app.main` 組裝時把 `TaskRoleReader` 放進 `app.state.task_membership_reader`，授權第 2 步經 `app/core/authz.py` 的 `TaskMembershipReader`（Protocol）讀任務角色，`core` 因此不必 import 本模組（契約 `Core does not depend on modules`；做法同 [§admin](#admin) 的 `AdminPermissionMatrixProvider`）。`app.main` 的 `_mount_modules` 以 `include_router(task_router, tags=["task"])` 把 `router/` 套件組出的 `router` 掛進 `/api/v1`，`OPENAPI_TAGS` 的 `task` 排在 `dashboard` 與 `admin` 之間，說明涵蓋任務列表、建立任務、任務詳情、任務設定、任務成員與邀請，以及封存草稿任務。本模組有兩處跨模組呼叫，都是呼叫 `account` service 的公開函式，以 `import app.modules.account.service as account_service` 取用，independence 契約各加一條 `ignore_imports`（[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)）：`service/settings.py` 讀建立者與資料隔離最後一次異動的操作者目前的姓名（`account_service.actor_names`，`app.modules.task.service.settings -> app.modules.account.service`）；`service/member_directory.py` 是成員管理與審核名冊取帳號的唯一出口（`search_member_accounts`、`member_accounts`、`member_account_by_email`，`app.modules.task.service.member_directory -> app.modules.account.service`）。其餘對 `users` 只以資料庫層的 FK 參照。
 
 「生效中」只認 `membership_status = 'active'`，而且任務沒有封存：邀請中、已停用、已移除（`removed`）與不是成員的人，以及已封存任務的每一位成員，都讀不到任何角色；系統角色也不隱含任務角色。已封存的任務因此在每個任務範圍的操作與回報裡都與不存在相同，之後的復原封存要走平台層的授權，不能用任務範圍的授權。單一任務與一批任務走同一個查詢，有效成員的條件 `active_membership` 只寫在 repository 一處，本模組其他要篩「自己參與的任務」的查詢也用它，所以授權第 2 步與之後的列表對「有效成員」只有一種認定。每次都從資料庫讀，不快取、只讀、不 commit。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router/`（套件） | `__init__.py` 組出模組的 `router` 與 `OPENAPI_COMPONENT_MODELS`，`app.main` 只 import 它；`listing.py` 是任務列表的端點，見 [§03-01 任務列表](#03-01-任務列表)；`creation.py` 是新增任務的建立選項與建立任務端點，見 [§03-02 新增任務](#03-02-新增任務)；`detail.py` 是任務詳情的讀取端點，見 [§03-03 任務詳情](#03-03-任務詳情)；`settings.py` 是設定分頁的五個端點，見 [§03-03 調整任務設定](#03-03-調整任務設定)；規劃中的 `settings_sections.py` 是標記說明、抽樣設定與審核設定的五個端點，`members.py` 是成員管理的八個端點，`self_service.py` 是接受邀請與任務角色彙總，見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 成員管理](#03-03-成員管理)；共用的錯誤回應、`Cache-Control`、語言取用、`taskId` 路徑參數與 `task.detail.view` 的授權依賴在 `common.py`；建立任務的 multipart 讀取與有上限讀 body 的 `declared_size`、`bounded_chunks` 在 `creation_form.py`（router 輔助，設定分頁的寫入也用後兩者） |
-| Service | `service/`（套件） | `memberships.py` 的 `TaskRoleReader`：`active_roles(db, task_id, user_id)` 實作 `core.authz.TaskMembershipReader`，回這個人在這個任務的生效角色（沒有時是空集合）；`active_roles_by_task(db, task_ids, user_id)` 一次讀一批任務，至多 `MAX_TASK_IDS`（100）個（重複的任務只算一次）、超過丟 `ValueError` 而且不查詢，空集合不查詢，每個要求的任務都在結果裡、沒有生效角色時是空集合。兩個方法都只呼叫 repository 的同一個查詢。`settings.py`、`settings_update.py` 與 `conditions.py` 是設定分頁的讀取、儲存與第 4 步的任務狀態條件，見 [§03-03 調整任務設定](#03-03-調整任務設定)；規劃中的 `guideline_update.py`、`section_update.py`、`refusal.py`、`members.py`、`member_invitations.py`、`member_directory.py`、`member_lapse.py`、`workload.py`、`invitation_mail.py`、`role_summary.py` 見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 成員管理](#03-03-成員管理)；`problems.py` 把規則問題轉成錯誤外層的 `ErrorDetail`，每個規則代碼一句固定英文，建立任務與設定分頁共用。呼叫端只從 `service/__init__.py` import；其他模組要讀成員身分時經這裡的公開函式（[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)） |
-| Repository | `repository/`（套件） | `memberships.py` 的 `TaskMembershipRepository`：`active_role_rows(task_ids, user_id)` 以一個 `SELECT` 讀 `(task_id, task_role)`，資料庫裡不是三種任務角色之一的值不回；模組層函式 `active_membership(user_id)` 回有效成員的 SQL 條件：這個人的 `membership_status = 'active'`，加上以 `EXISTS` 子查詢確認任務的 `archived_at` 為空。`listing.py` 放任務列表、封存與任務詳情讀一個未封存任務的 `find_detail`，`creation.py` 放建立任務的寫入與重送紀錄，`settings.py` 放設定分頁讀當前設定、條件式更新任務與新增設定版本，規劃中的 `sections.py`、`rosters.py`、`member_writes.py`、`invitations.py` 放三個設定區塊、審核名冊、成員異動與邀請的讀寫，見 [§03-01 任務列表](#03-01-任務列表)、[§03-02 新增任務](#03-02-新增任務)、[§03-03 任務詳情](#03-03-任務詳情)、[§03-03 調整任務設定](#03-03-調整任務設定)；呼叫端只從 `repository/__init__.py` import。不 commit |
-| Models | `models/`（套件） | `tasks.py` 的 `Task`（前兩批十三欄）、`config_versions.py` 的 `TaskConfigVersion`、`guideline_versions.py` 的 `TaskGuidelineVersion`、`memberships.py` 的 `TaskMembership`、`creation_requests.py` 的 `TaskCreationRequest`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `task` 組。`task_role` 的 CHECK 由 `core.permissions.TASK_ROLES` 推出，`status` 的 CHECK 由 `statuses.py` 推出，`membership_status` 的 CHECK 由 `MEMBERSHIP_STATUSES`（`invited`、`active`、`disabled`、`removed`）推出；`TaskMembership` 的唯一限制是只算未移除列的部分唯一索引 `ix_task_membership_task_user_role_not_removed`，`postgresql_where` 與 `sqlite_where` 寫同一個條件；`Task` 指向當前設定版本與當前指引版本的兩個延後複合 FK 都設 `use_alter=True`，見 [§資料庫雙層](#資料庫雙層)；規劃中：`Task` 加第三批的 `min_annotators`、`reset_setting_keys`，新增 `rosters.py` 的 `TaskReviewerRosterMember` 與 `invitations.py` 的 `TaskMemberInvitation`，`TaskMembership` 加唯一索引 `uq_task_membership_task_id_id`（名冊複合 FK 的父鍵），見 [§03-03 成員管理](#03-03-成員管理) |
+| Router | `router/`（套件） | `__init__.py` 組出模組的 `router` 與 `OPENAPI_COMPONENT_MODELS`，`app.main` 只 import 它；`listing.py` 是任務列表的端點，見 [§03-01 任務列表](#03-01-任務列表)；`creation.py` 是新增任務的建立選項與建立任務端點，見 [§03-02 新增任務](#03-02-新增任務)；`detail.py` 是任務詳情的讀取端點，見 [§03-03 任務詳情](#03-03-任務詳情)；`settings.py` 是設定分頁的五個端點，見 [§03-03 調整任務設定](#03-03-調整任務設定)；`settings_sections.py` 是標記說明、抽樣設定與審核設定的五個端點，`members.py` 是成員管理的八個端點，`self_service.py` 是接受邀請與任務角色彙總，見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 成員管理](#03-03-成員管理)；共用的錯誤回應、`Cache-Control`、語言取用、`taskId` 路徑參數與 `task.detail.view` 的授權依賴在 `common.py`；建立任務的 multipart 讀取與有上限讀 body 的 `declared_size`、`bounded_chunks` 在 `creation_form.py`（router 輔助，設定分頁的寫入也用後兩者） |
+| Service | `service/`（套件） | `memberships.py` 的 `TaskRoleReader`：`active_roles(db, task_id, user_id)` 實作 `core.authz.TaskMembershipReader`，回這個人在這個任務的生效角色（沒有時是空集合）；`active_roles_by_task(db, task_ids, user_id)` 一次讀一批任務，至多 `MAX_TASK_IDS`（100）個（重複的任務只算一次）、超過丟 `ValueError` 而且不查詢，空集合不查詢，每個要求的任務都在結果裡、沒有生效角色時是空集合。兩個方法都只呼叫 repository 的同一個查詢。`settings.py`、`settings_update.py` 與 `conditions.py` 是設定分頁的讀取、儲存與第 4 步的任務狀態條件，見 [§03-03 調整任務設定](#03-03-調整任務設定)；`guideline_update.py`、`guideline_rules.py`、`section_update.py`、`refusal.py`、`member_reads.py`、`members.py`、`member_invitations.py`、`member_directory.py`、`member_lapse.py`、`workload.py`、`invitation_mail.py`、`role_summary.py` 見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 成員管理](#03-03-成員管理)；`problems.py` 把規則問題轉成錯誤外層的 `ErrorDetail`，每個規則代碼一句固定英文，建立任務與設定分頁共用。呼叫端只從 `service/__init__.py` import；其他模組要讀成員身分時經這裡的公開函式（[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)） |
+| Repository | `repository/`（套件） | `memberships.py` 的 `TaskMembershipRepository`：`active_role_rows(task_ids, user_id)` 以一個 `SELECT` 讀 `(task_id, task_role)`，資料庫裡不是三種任務角色之一的值不回；模組層函式 `active_membership(user_id)` 回有效成員的 SQL 條件：這個人的 `membership_status = 'active'`，加上以 `EXISTS` 子查詢確認任務的 `archived_at` 為空。`listing.py` 放任務列表、封存與任務詳情讀一個未封存任務的 `find_detail`，`creation.py` 放建立任務的寫入與重送紀錄，`settings.py` 放設定分頁讀當前設定、條件式更新任務與新增設定版本，`sections.py`、`rosters.py`、`member_writes.py`、`invitations.py` 放三個設定區塊、審核名冊、成員異動與邀請的讀寫，見 [§03-01 任務列表](#03-01-任務列表)、[§03-02 新增任務](#03-02-新增任務)、[§03-03 任務詳情](#03-03-任務詳情)、[§03-03 調整任務設定](#03-03-調整任務設定)；呼叫端只從 `repository/__init__.py` import。不 commit |
+| Models | `models/`（套件） | `tasks.py` 的 `Task`（前兩批十三欄）、`config_versions.py` 的 `TaskConfigVersion`、`guideline_versions.py` 的 `TaskGuidelineVersion`、`memberships.py` 的 `TaskMembership`、`creation_requests.py` 的 `TaskCreationRequest`；欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `task` 組。`task_role` 的 CHECK 由 `core.permissions.TASK_ROLES` 推出，`status` 的 CHECK 由 `statuses.py` 推出，`membership_status` 的 CHECK 由 `MEMBERSHIP_STATUSES`（`invited`、`active`、`disabled`、`removed`）推出；`TaskMembership` 的唯一限制是只算未移除列的部分唯一索引 `ix_task_membership_task_user_role_not_removed`，`postgresql_where` 與 `sqlite_where` 寫同一個條件；`Task` 指向當前設定版本與當前指引版本的兩個延後複合 FK 都設 `use_alter=True`，見 [§資料庫雙層](#資料庫雙層)；`Task` 有第三批的 `min_annotators`、`reset_setting_keys`；`rosters.py` 的 `TaskReviewerRosterMember` 與 `invitations.py` 的 `TaskMemberInvitation`；`TaskMembership` 有唯一索引 `uq_task_membership_task_id_id`（名冊複合 FK 的父鍵），見 [§03-03 成員管理](#03-03-成員管理) |
 | Schemas | `schemas/`（套件） | `listing.py` 是任務列表的回應與 service 的輸入，見 [§03-01 任務列表](#03-01-任務列表)；`creation_options.py` 是建立選項的回應、`task_create.py` 是建立任務的請求與回應，見 [§03-02 新增任務](#03-02-新增任務)；`detail.py` 是任務詳情的回應，見 [§03-03 任務詳情](#03-03-任務詳情)；`settings.py` 是設定分頁的請求與回應，見 [§03-03 調整任務設定](#03-03-調整任務設定)；呼叫端只從 `schemas/__init__.py` import |
 | 常數 | `statuses.py` | 五個任務狀態的 key：`TaskStatus`（`Literal`）與 `TASK_STATUSES`；`as_task_status` 把讀到的 `task.status` 轉成 `TaskStatus`，不是五個狀態之一時丟 `ValueError`，任務列表與任務詳情共用；兩個標記階段 `AnnotationStage`、`ANNOTATION_STAGES`，`stage_of`、`statuses_in_stage`，以及狀態、標記階段與「未建立清單」的中英文名稱（`status_name`、`stage_name`、`no_list_yet_name`，只供關鍵字比對） |
 | 設定 | `output_types.py`、`output_types.json` | 輸出類型名單，見 [§03-01 任務列表](#03-01-任務列表) |
@@ -2083,7 +2083,7 @@ sequenceDiagram
 | 設定 | `output_settings_parts.py`、`label_tree_rules.py`、`task_config_rules.py` | 宣告裡的範本、帶入形狀與實體來源的讀取，階層標籤樹的規則，以及整份設定的檢查，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `task_create_rules.py`、`guideline_attachments.py` | 建立任務的請求在寫入前的整套檢查，以及說明附件的上傳政策，見 [§03-02 新增任務](#03-02-新增任務)；任務名稱、第一步選擇與欄位用途三段檢查拆成公開函式，設定分頁共用 |
 | 設定 | `task_settings_rules.py` | 設定分頁儲存前的檢查、依新的三組選擇調整整份設定、要被重設的值與 revision 的轉換，見 [§03-03 調整任務設定](#03-03-調整任務設定) |
-| 錯誤 | `errors.py` | 刪除草稿任務的兩種拒絕，見 [§03-01 任務列表](#03-01-任務列表)；建立任務的四種拒絕，見 [§03-02 新增任務](#03-02-新增任務)；設定分頁的四種拒絕，以及沿用的 `TaskNotDraftError`，見 [§03-03 調整任務設定](#03-03-調整任務設定)；規劃中的標記說明、抽樣設定與成員管理的拒絕，見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 成員管理](#03-03-成員管理) |
+| 錯誤 | `errors.py` | 刪除草稿任務的兩種拒絕，見 [§03-01 任務列表](#03-01-任務列表)；建立任務的四種拒絕，見 [§03-02 新增任務](#03-02-新增任務)；設定分頁的四種拒絕，以及沿用的 `TaskNotDraftError`，見 [§03-03 調整任務設定](#03-03-調整任務設定)；標記說明、抽樣設定與成員管理的拒絕，見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 成員管理](#03-03-成員管理) |
 
 ### 分層與類別
 
@@ -3213,7 +3213,7 @@ sequenceDiagram
 
 ### 03-03 成員管理
 
-**規劃中。** 03-03 成員管理分頁的八個端點，以及兩個不帶任務的端點：受邀者接受邀請、登入者的任務角色彙總。成員管理的八個都是任務範圍（`task_id_param="taskId"`），掛 `require_permission(task.members.manage, …)`，PRD 上限只有專案負責人；沒有任務狀態條件，未封存的任務在任何狀態都能異動成員。寫入端點都不在 CSRF 放行清單。
+03-03 成員管理分頁的八個端點，以及兩個不帶任務的端點：受邀者接受邀請、登入者的任務角色彙總。成員管理的八個都是任務範圍（`task_id_param="taskId"`），掛 `require_permission(task.members.manage, …)`，PRD 上限只有專案負責人；沒有任務狀態條件，未封存的任務在任何狀態都能異動成員。寫入端點都不在 CSRF 放行清單。
 
 | 端點 | 授權 | 做什麼 |
 | :--- | :--- | :--- |
@@ -3242,18 +3242,19 @@ sequenceDiagram
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router/members.py` | 成員管理的八個 handler；寫入以 `router/settings.py` 的 `_read_body` 讀 JSON（未宣告的欄位拒絕） |
+| Router | `router/members.py` | 成員管理的八個 handler；寫入以 `router/common.py` 的 `read_json_body` 讀 JSON（未宣告的欄位拒絕）；`membershipId`、`invitationId` 宣告成字串，授權之後以 `membership_of` 轉成 UUID，不是 UUID 回與找不到相同的 `404`；查詢參數 `limit`、`offset`、`keyword`、`taskRole` 在授權依賴之後驗證；兩個刪除回 `204`、帶 `Cache-Control` |
 | Router | `router/self_service.py` | `create_task_invitation_acceptance`、`get_task_role_summary`，依賴 `get_current_principal` |
-| Service | `service/members.py` | `TaskMemberService`：`overview`、`search`、`add`、`set_status`、`remove`、`impact`、`remove_invitation` |
-| Service | `service/member_invitations.py` | `TaskMemberInvitationService`：`invite(grant, request)`、`accept(principal, token)` |
+| Service | `service/member_reads.py` | `TaskMemberReads`：`overview`、`search`、`impact`（只讀；數字都讀 `workload.TASK_WORKLOAD`）；`member_data`、`is_last_leader` 組出一列成員 |
+| Service | `service/members.py` | `TaskMemberService(TaskMemberReads)`：`add`、`set_status`、`remove`、`remove_invitation`；每個異動先 `lock_task`，鎖不到以 `explain_refusal` 回 `404`／`403`；停用與移除依序 await `member_lapse.MEMBERSHIP_LAPSE_HANDLERS`（呼叫當下讀模組屬性）；目標狀態相同時 rollback 鎖、不寫 |
+| Service | `service/member_invitations.py` | `TaskMemberInvitationService`：`invite(grant, request)`（唯讀檢查 → rollback → `send_now` → 新交易鎖任務、寫邀請）、`accept(principal, token)` 回布林（router 包成 `TaskInvitationAcceptanceData`） |
 | Service | `service/member_directory.py` | 呼叫 `account` 三個公開函式的唯一一處；回本模組自己的 `MemberAccount` 值物件 |
 | Service | `service/member_lapse.py` | `MembershipLapse`、Protocol `MembershipLapseHandler`、`MEMBERSHIP_LAPSE_HANDLERS`（目前是空的 tuple） |
 | Service | `service/workload.py` | Protocol `TaskWorkloadReader`、`OpenWork`、`ReviewPools`、`NoWorkRecorded`、`TASK_WORKLOAD` |
-| Service | `service/invitation_mail.py` | `TaskInvitationMailComposer`：中英並列的邀請信，插入的值經 `html.escape` |
+| Service | `service/invitation_mail.py` | `TaskInvitationMailComposer`：`link_for(token)` 組 `{PUBLIC_BASE_URL}/account/login?taskInvitation=…`，`invitation(to, task_name, task_role, link)` 組中英並列的邀請信，HTML 插入的值經 `html.escape`；`MAIL_KIND` 為 `task_invitation` |
 | Service | `service/role_summary.py` | `TaskRoleSummaryService.summarize(principal)` |
-| Repository | `repository/memberships.py` | `TaskMembershipRepository` 加 `page_members`、`find_member`、`active_count`、`holders`、`active_task_counts`、`held_roles` |
+| Repository | `repository/memberships.py` | `TaskMembershipRepository` 加 `page_members`（`UNION ALL` 合併成員資格與邀請、專案負責人在前，另一個 `COUNT`）、`find_member`（`populate_existing`，讀到條件式更新後的值）、`active_count`、`holders`、`active_task_counts`、`held_roles`；值物件 `MemberRow`、`MemberPage` |
 | Repository | `repository/member_writes.py` | `TaskMemberWriteRepository`：`lock_task`、`add_active`、`set_status`、`mark_removed`（條件式 `UPDATE`，以影響列數回 `bool`） |
-| Repository | `repository/invitations.py` | `TaskInvitationRepository`：`add`、`find_by_token_hash`、`find(task_id, invitation_id)`、`pending_exists`、`delete`、`delete_matching` |
+| Repository | `repository/invitations.py` | `TaskInvitationRepository`：`add`、`find_by_token_hash`、`pending_exists`、`delete(task_id, invitation_id)`、`delete_matching` |
 | Models | `models/invitations.py` | `TaskMemberInvitation` |
 | Schemas | `schemas/members.py` | `TaskMemberOverviewData`、`TaskMemberPageData`、`TaskMemberData`、`TaskReviewLoadData`、`TaskReviewAssignmentsData`、`TaskReviewerAssignmentData`、`TaskMemberSearchData`、`TaskMemberCandidateData`、`TaskMembershipImpactData`；請求 `TaskMembershipCreate`、`TaskMembershipStatusUpdate`、`TaskMemberInvitationCreate` |
 | Schemas | `schemas/self_service.py` | `TaskInvitationAcceptanceCreate`、`TaskInvitationAcceptanceData`、`TaskRoleSummaryData` |
@@ -3268,27 +3269,33 @@ classDiagram
     +get_task_member_search(request, response, _task_id UUID, grant AccessGrant, keyword str, task_role str, service TaskMemberService) ApiResponse~TaskMemberSearchData~
     +create_task_membership(request, response, _task_id UUID, grant AccessGrant, service TaskMemberService) ApiResponse~TaskMemberData~
     +update_task_membership_status(request, response, _task_id UUID, membership_id UUID, grant AccessGrant, service TaskMemberService) ApiResponse~TaskMemberData~
-    +delete_task_membership(_task_id UUID, membership_id UUID, grant AccessGrant, service TaskMemberService) Response
+    +delete_task_membership(_task_id UUID, membership_id str, grant AccessGrant, service TaskMemberService) Response
+    +get_task_membership_impact(request, response, _task_id UUID, membership_id str, grant AccessGrant, service TaskMemberService) ApiResponse~TaskMembershipImpactData~
     +create_task_member_invitation(request, response, _task_id UUID, grant AccessGrant, service TaskMemberInvitationService) ApiResponse~TaskMemberData~
+    +delete_task_member_invitation(_task_id UUID, invitation_id str, grant AccessGrant, service TaskMemberService) Response
   }
   class SelfServiceRouter {
     <<router self_service.py>>
     +create_task_invitation_acceptance(request, response, principal Principal, service TaskMemberInvitationService) ApiResponse~TaskInvitationAcceptanceData~
     +get_task_role_summary(request, response, principal Principal, service TaskRoleSummaryService) ApiResponse~TaskRoleSummaryData~
   }
+  class TaskMemberReads {
+    <<service member_reads.py>>
+    +overview(grant AccessGrant, limit int, offset int) TaskMemberOverviewData
+    +search(grant AccessGrant, keyword str, task_role AssignableRole) TaskMemberSearchData
+    +impact(grant AccessGrant, membership_id UUID) TaskMembershipImpactData
+  }
   class TaskMemberService {
     <<service members.py>>
-    +overview(grant AccessGrant, limit int, offset int) TaskMemberOverviewData
-    +search(grant AccessGrant, keyword str, task_role TaskRole) TaskMemberSearchData
     +add(grant AccessGrant, request TaskMembershipCreate) TaskMemberData
     +set_status(grant AccessGrant, membership_id UUID, status str) TaskMemberData
     +remove(grant AccessGrant, membership_id UUID) None
-    +impact(grant AccessGrant, membership_id UUID) TaskMembershipImpactData
+    +remove_invitation(grant AccessGrant, invitation_id UUID) None
   }
   class TaskMemberInvitationService {
     <<service member_invitations.py>>
     +invite(grant AccessGrant, request TaskMemberInvitationCreate) TaskMemberData
-    +accept(principal Principal, token str) TaskInvitationAcceptanceData
+    +accept(principal Principal, token str) bool
   }
   class TaskRoleSummaryService {
     <<service role_summary.py>>
@@ -3322,6 +3329,7 @@ classDiagram
     +lock_task(task_id UUID, leader_user_id UUID | None, now datetime) bool
     +add_active(task_id UUID, user_id UUID, task_role TaskRole, now datetime) UUID
     +set_status(task_id UUID, membership_id UUID, from_status str, to_status str, now datetime) bool
+    +mark_removed(task_id UUID, membership_id UUID, now datetime) bool
   }
   class TaskInvitationRepository {
     <<repository invitations.py>>
@@ -3344,6 +3352,7 @@ classDiagram
   class MailService {
     <<app.mail（沿用）>>
   }
+  TaskMemberService --|> TaskMemberReads
   TaskMembersRouter --> TaskMemberService
   TaskMembersRouter --> TaskMemberInvitationService
   SelfServiceRouter --> TaskMemberInvitationService
@@ -3391,9 +3400,9 @@ sequenceDiagram
       alt 讀不到
         Service-->>Client: 404 NOT_FOUND（rollback）
       else 最後一位啟用中的專案負責人
-        Service-->>Client: 409（rollback）
+        Service-->>Client: 409 TASK_LAST_LEADER（rollback）
       else 已經是停用
-        Service-->>Router: 那一列（不寫）
+        Service-->>Router: 那一列（rollback 鎖，不寫）
       else 停用
         Service->>W: set_status(…, active → disabled)
         loop 每一個交接處理器（目前沒有）
@@ -3420,23 +3429,23 @@ sequenceDiagram
   Client->>Auth: POST /api/v1/tasks/{taskId}/task-member-invitations
   Auth->>Service: invite(grant, request)（拒絕同上一張圖）
   alt Email 正規化後格式不對
-    Service-->>Client: 400
+    Service-->>Client: 400 TASK_MEMBER_INVALID
   else 部署沒有寄信服務
-    Service-->>Client: 409
+    Service-->>Client: 409 TASK_MEMBER_INVITATION_UNAVAILABLE
   else 檢查
     Service->>Repo: pending_exists(task, email, role)
     Service->>MD: by_email(db, email)，再查他是否已持有這個角色
     alt 重複
-      Service-->>Client: 409（rollback）
+      Service-->>Client: 409 TASK_MEMBER_DUPLICATE（rollback）
     else 可以寄
       Service->>DB: ROLLBACK（結束唯讀交易）
       Service->>Mail: send_now(邀請信，連結帶新代碼)
       alt 寄送失敗
-        Service-->>Client: 503（什麼都沒寫）
+        Service-->>Client: 503 TASK_MEMBER_INVITATION_NOT_SENT（什麼都沒寫）
       else 寄出
         Service->>DB: 鎖任務（有效專案負責人）並 INSERT task_member_invitation（只存代碼雜湊）
         alt 撞上唯一限制（並行的同一筆邀請）
-          Service-->>Client: 409（rollback）
+          Service-->>Client: 409 TASK_MEMBER_DUPLICATE（rollback）
         else 寫入成功
           Service->>DB: COMMIT
           Service-->>Client: 201 envelope（邀請中的那一列）
@@ -3464,10 +3473,13 @@ sequenceDiagram
     P->>Service: accept(principal, token)
     Service->>Repo: find_by_token_hash(hash_token(token))
     Service->>MD: accounts(db, 登入者) 取目前的 Email
-    alt 找不到邀請、Email 不同或任務已封存
+    alt 找不到邀請或 Email 不同
       Service-->>Client: 200 envelope（accepted 為假，什麼都不變）
     else Email 相同
       Service->>W: lock_task(task_id, None, now)
+      opt 0 列（任務已封存）
+        Service-->>Client: 200 envelope（accepted 為假，rollback）
+      end
       Service->>W: add_active(task, user, role)（已持有這個角色時不加）
       Service->>Repo: delete(invitation)
       Service->>DB: COMMIT
@@ -4491,8 +4503,8 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 引用登入狀態的判定只有預設實作 | `NoSessionReferences` 一律回「沒有引用」；標記作業的表落地之前，13 個月的清除會整筆刪掉到期的登入狀態。那兩張表對 `account_session` 的 FK 是 `RESTRICT`，漏接時刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | 標記工作區與歷程事件的 change 實作 `SessionReferenceChecker` 並接線 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
-| 授權第 4 步的其餘業務條件（任務歸屬、狀態轉換本身的條件、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `task` 的 `TaskStatusCondition`（`TASK_DRAFT_ONLY` 掛在設定分頁只限草稿的寫入端點，`TASK_GUIDELINE_WRITABLE` 掛在標記說明的儲存），其餘種類只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點是 `task` 的 `getTask` 與設定分頁的十個端點，規劃中另有成員管理的八個。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
-| 成員停用或移除時的作業退回、審核負荷與兩個池子的數字 | 規劃中的 `task` 成員管理在同一個交易裡呼叫 `MEMBERSHIP_LAPSE_HANDLERS` 的每一個交接處理器，目前是空的；`TASK_WORKLOAD` 是一律回零的 `NoWorkRecorded`。標記作業、審核單位、爭議池與例外池的表落地之前，停用或移除不退回任何作業，審核負荷與審核指派區塊的數字都是 0（[§03-03 成員管理](#03-03-成員管理)） | 標記作業、審核與例外池的 change 各自登錄交接處理器並換掉 `TASK_WORKLOAD` |
+| 授權第 4 步的其餘業務條件（任務歸屬、狀態轉換本身的條件、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `task` 的 `TaskStatusCondition`（`TASK_DRAFT_ONLY` 掛在設定分頁只限草稿的寫入端點，`TASK_GUIDELINE_WRITABLE` 掛在標記說明的儲存），其餘種類只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點是 `task` 的 `getTask`、設定分頁的十個端點與成員管理的八個。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
+| 成員停用或移除時的作業退回、審核負荷與兩個池子的數字 | `task` 的成員管理在同一個交易裡呼叫 `MEMBERSHIP_LAPSE_HANDLERS` 的每一個交接處理器，目前是空的；`TASK_WORKLOAD` 是一律回零的 `NoWorkRecorded`。標記作業、審核單位、爭議池與例外池的表落地之前，停用或移除不退回任何作業，審核負荷與審核指派區塊的數字都是 0（[§03-03 成員管理](#03-03-成員管理)） | 標記作業、審核與例外池的 change 各自登錄交接處理器並換掉 `TASK_WORKLOAD` |
 | Cloudflare 或其他邊緣代理在 Nginx 前面；TLS 邊緣之後的 scheme | 後端拿到的是邊緣位址而不是真實用戶端，還原需要 Nginx 的 real_ip 設定；後端看到的 scheme 恆為 `http`；Docker 發布埠的來源位址依平台而異（Docker Desktop 為 `192.168.65.1`，Linux 未測）。後端只信任 Nginx 的固定位址，見 [architecture.mdx 的 §部署與維運](../../development/architecture.mdx#部署與維運) | [ADR-008 的 D1](../../development/adr/008-deployment-and-operations.mdx#d1-compose-加-nginx-當-runtimecloudflare-可選) 尚未落地的 origin 憑證設定（Full (strict) 已決，憑證怎麼放進 Nginx 留到正式部署的 change） |
 | 設定密碼信寄出後寫入失敗 | 新增帳號與重發設定密碼信先當場寄、後寫資料庫；寄出之後寫入失敗（同時有人新增同一個 Email、資料庫故障）時，收件人拿到一條不存在的連結，打開只看到「連結無法使用」，回應是 `409` 或 `500` | 接受：寄不出就不建立帳號是規格要求，交易開著時寄信違反 [B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層) |
 | 佇列持久化 | Redis 單實例、不掛 volume；Redis 重啟或掉訊息時，還在佇列裡的信會遺失，寄信紀錄只在 worker 的 log | [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)：這些信使用者都能重新觸發 |
@@ -4513,6 +4525,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-17 | 03-03 成員管理、接受邀請與任務角色彙總已落地並依實作校正：§03-03 成員管理 拿掉規劃標記，讀取拆到 `member_reads.py` 的 `TaskMemberReads`、異動留在 `members.py`（兩個檔案各守 400 行），`accept` 回布林、`invitation` 收組好的連結、`find_member` 讀到條件式更新後的值、成員與邀請識別碼在授權之後轉換，分層表、Class 圖與三張 Sequence 圖照實作（錯誤碼寫出名稱）；§模組一覽、§task 開頭段與分層表改為七張表與十個端點已落地；§已知限制 兩列改為現況（[§03-03 成員管理](#03-03-成員管理)、[§模組一覽](#模組一覽)、[§task](#task)、[§已知限制](#已知限制)） | 同日規劃列的成員管理、兩張表與兩個不帶任務端點的規劃狀態 | [#766](https://github.com/label-suite/label-suite/issues/766) |
 | 2026-12-17 | 03-03 標記說明、抽樣設定與審核設定已落地並依實作校正：§03-03 標記說明、抽樣設定與審核設定 拿掉規劃標記，分層表照實作改寫（`guideline_form` 讀 multipart、JSON 以 `router/common.py` 的 `read_json_body` 讀、附件下載的路徑參數在授權之後檢查、新增 `service/guideline_rules.py` 與 `schemas/settings_sections.py`、`member_directory.py` 隨名冊先落地、名冊儲存以 `touch_draft` 鎖任務、內容逐項比對而不比摘要），Class 圖照實際簽名；§03-03 調整任務設定 的 Router、Service、Repository 列與 Class 圖改為 `read_json_body`、`explain_refusal` 與重設標記；§已知限制 第 4 步那一列改為兩個條件都已掛上（[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 調整任務設定](#03-03-調整任務設定)、[§已知限制](#已知限制)） | 同日規劃列的三個區塊與第 4 步條件的規劃狀態 | [#766](https://github.com/label-suite/label-suite/issues/766) |
 | 2026-12-17 | `account` 的成員帳號查詢已落地並依實作校正：§account 的 Service 表 `member_accounts.py` 一列改為現況，補上 `MAX_MEMBER_ACCOUNT_IDS`、空關鍵字與 `limit` 的處理、停用帳號以 Email 找得到、`UserRepository` 的三個新查詢與共用的 LIKE 跳脫；§預期的跨模組呼叫 第 1 列與實作相同，不改（[§account](#account)、[§預期的跨模組呼叫](#預期的跨模組呼叫)） | 同日規劃列「`account` 加 `member_accounts.py` 三個公開函式」的規劃狀態 | [#766](https://github.com/label-suite/label-suite/issues/766) |
 | 2026-12-17 | `core/` 的稽核登錄已落地並依實作校正：`AUDIT_ACTIONS` 的 `task.isolation_changed` 改為現況，並寫出它的對象種類、任務範圍與兩個欄位（[§`core/` 各模組](#core-各模組)） | 同日規劃列「`AUDIT_ACTIONS` 加 `task.isolation_changed`」的規劃狀態 | [#766](https://github.com/label-suite/label-suite/issues/766) |

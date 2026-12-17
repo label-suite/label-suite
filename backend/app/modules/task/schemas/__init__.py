@@ -68,6 +68,11 @@ from app.modules.task.schemas.members import (
     TaskReviewerAssignmentData,
     TaskReviewLoadData,
 )
+from app.modules.task.schemas.self_service import (
+    TaskInvitationAcceptanceCreate,
+    TaskInvitationAcceptanceData,
+    TaskRoleSummaryData,
+)
 from app.modules.task.schemas.settings import (
     TASK_SETTINGS_REQUEST_MAX_BYTES,
     GuidelineGroup,
@@ -110,6 +115,9 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "TaskInvitationAcceptanceCreate",
+    "TaskInvitationAcceptanceData",
+    "TaskRoleSummaryData",
     "MEMBER_SEARCH_LIMIT",
     "MEMBER_SEARCH_MIN_LENGTH",
     "AssignableRole",
