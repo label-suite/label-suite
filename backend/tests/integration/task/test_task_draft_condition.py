@@ -1,4 +1,4 @@
-"""Integration tests for ``TaskDraftCondition``, the "only a draft may be written" step-4
+"""Integration tests for ``TASK_DRAFT_ONLY``, the "only a draft may be written" step-4
 condition (task-settings-edit design D3; clarification Q8).
 
 It reads the task's stored status through the real async session: a draft passes, any
@@ -16,7 +16,7 @@ from app.core.authz import AccessContext
 from app.core.errors import NotFoundError
 from app.core.permissions import PermissionKey
 from app.modules.task.errors import TaskNotDraftError
-from app.modules.task.service import TASK_DRAFT_ONLY, TaskDraftCondition
+from app.modules.task.service import TASK_DRAFT_ONLY, TaskStatusCondition
 from app.modules.task.statuses import TaskStatus
 from tests.factories.tasks import add_task
 from tests.support.task_list import add_creator
@@ -36,7 +36,7 @@ def _context(task_id: uuid.UUID) -> AccessContext:
 
 def test_the_condition_is_a_task_state_condition() -> None:
     assert TASK_DRAFT_ONLY.kind == "task_state"
-    assert isinstance(TASK_DRAFT_ONLY, TaskDraftCondition)
+    assert isinstance(TASK_DRAFT_ONLY, TaskStatusCondition)
 
 
 async def test_a_draft_task_passes(account_db: AsyncSession) -> None:
