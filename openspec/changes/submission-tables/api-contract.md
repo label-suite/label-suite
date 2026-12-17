@@ -8,7 +8,7 @@
 - `updateTaskMembershipStatus`（停用）與 `deleteTaskMembership` 對**標記員**那一列多了同一個交易裡的後果：他在未關閉週期裡還沒提交的草稿轉為已放棄，還沒有已提交紀錄的指派名額退回未指派；已提交的保留。啟用（`status: active`）不取回任何作業
 - `getTaskMemberOverview` 的數字不變：成員清單只對審核員帶負荷，審核指派區塊與三個池子仍是 0
 
-這三點的前提是 system-design 的工作假設 A1–A3，待 clarification 確認（system-analysis 待決 1–4、6、7、10）。
+這三點的前提是 system-design 的工作假設 A1–A3，已確認（clarification Q1–Q4、Q6、Q7、Q10）。
 
 ## 共用契約
 

@@ -1878,9 +1878,9 @@
     },
     {
      "name": "target_agreement_overrides",
-     "type": "json",
+     "type": "jsonb",
      "required": "required",
-     "note": "發布時的門檻快照；預設 {}。來源：發布後改任務的門檻不影響已發出的"
+     "note": "發布時的門檻快照；預設 {}；Lite 層（SQLite）是 JSON 文字；不存 JSON 的 null。來源：發布後改任務的門檻不影響已發出的"
     },
     {
      "name": "min_annotators",
@@ -2254,9 +2254,9 @@
     },
     {
      "name": "answer_payload",
-     "type": "json",
+     "type": "jsonb",
      "required": "required",
-     "note": "作答內容。來源：04-02 的十四列作答欄位全在這裡，依釘住的設定驗證"
+     "note": "作答內容；Lite 層（SQLite）是 JSON 文字；不存 JSON 的 null。來源：04-02 的十四列作答欄位全在這裡，依釘住的設定驗證"
     },
     {
      "name": "note",
@@ -2791,9 +2791,9 @@
     },
     {
      "name": "result_snapshot",
-     "type": "json",
+     "type": "jsonb",
      "required": "nullable",
-     "note": "結果快照；CHECK 三種改變答案的 action（submitted、modified、adjudicated）→ 非空。來源：04-02：只有會改變答案的事件（提交、審核修正、仲裁定案）必須保存；必須排除原始文本與資料集欄位；差異在呈現時由相鄰兩筆計算、不另存"
+     "note": "結果快照；CHECK 三種改變答案的 action（submitted、modified、adjudicated）→ 非空；空值是 SQL NULL，不是 JSON 的 null，CHECK 才擋得住；Lite 層（SQLite）是 JSON 文字。來源：04-02：只有會改變答案的事件（提交、審核修正、仲裁定案）必須保存；必須排除原始文本與資料集欄位；差異在呈現時由相鄰兩筆計算、不另存"
     },
     {
      "name": "started_at",
