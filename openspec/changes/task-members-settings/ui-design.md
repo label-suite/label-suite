@@ -94,7 +94,7 @@ TaskDetailView                         features/task-management/task-detail/task
       │  │  ├─ 搜尋框                   input.md：沿用 frontend/src/components/ui/input.tsx（type=search，無圖示，同原型 .input-text）
       │  │  ├─ 角色選單                 list-toolbar.md：沿用 frontend/src/components/ui/list-toolbar.tsx 的 NativeSelect（審核員、標記員）
       │  │  ├─ 結果表                   data-table.md：沿用 frontend/src/components/ui/data-table.tsx；五欄
-      │  │  │  ├─ 提示／找不到／失敗列   empty-state.md：沿用 frontend/src/components/ui/empty.tsx 的 EmptyCompact，放成表格裡的一列（UXC-09 的 task-list 做法）
+      │  │  │  ├─ 提示／找不到／失敗列   表身一列純文字，不用 EmptyCompact、無底無框：14px、墨色（muted）、`px-5 py-10`；同原型的訊息列（`task-detail.html:9378`–`:9400` `appendMemberSearchMessageRow`，`task-list.html:1060`）；失敗列的「重試」見下一列（原型 `empty-state.css:13` 的 `--color-text-soft` 前端不得使用（#427），對到 `--color-ink-muted`）
       │  │  │  ├─ 骨架列                skeleton.md：沿用 skeleton.tsx（3 列 × 5 格）
       │  │  │  ├─「重試」               button.md：沿用 frontend/src/components/ui/button.tsx，neutral-outline＋xs
       │  │  │  └─「加入任務」           button.md：沿用 button.tsx，default＋xs；送出中 loading（spinner.md：沿用 button.tsx 的 loading）
