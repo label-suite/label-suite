@@ -219,8 +219,8 @@ def test_each_landed_table_missing_from_the_metadata_is_named(missing: str) -> N
     assert problems == [f"{missing}: landed table is missing from the loaded metadata"]
 
 
-def test_the_landed_baseline_is_the_twenty_eight_known_tables() -> None:
-    """資料表集合缺少已落地的表時失敗: the baseline is these 28 tables."""
+def test_the_landed_baseline_is_the_thirty_known_tables() -> None:
+    """資料表集合缺少已落地的表時失敗: the baseline is these 30 tables."""
     assert LANDED_TABLES == {
         "users",
         "account_session",
@@ -241,6 +241,8 @@ def test_the_landed_baseline_is_the_twenty_eight_known_tables() -> None:
         "task_membership",
         "task_guideline_version",
         "task_creation_request",
+        "task_reviewer_roster_member",
+        "task_member_invitation",
         "task_run_cycle",
         "task_trial_round",
         "task_sample_snapshot",
