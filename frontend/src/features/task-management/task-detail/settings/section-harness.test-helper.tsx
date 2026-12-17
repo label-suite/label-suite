@@ -15,7 +15,7 @@ import { createQueryClient } from "@/app/query-client";
 
 import { OPTIONS_ZH } from "../../task-new/task-new-fixtures.test-helper";
 import { TASK_ID, taskData } from "../task-detail-fixtures.test-helper";
-import { SettingsContext } from "./settings-context";
+import { SettingsContext, type SettingsContextValue } from "./settings-context";
 import { settingsEditKey } from "./settings-edit-store";
 import { settingsData } from "./settings-fixtures.test-helper";
 
@@ -30,11 +30,12 @@ export interface RenderedSection {
   client: QueryClient;
 }
 
-/** Renders `section` for `task` with `detail` stored. */
+/** Renders `section` for `task` with `detail` stored; `extra` overrides other context values. */
 export function renderSection(
   section: ReactNode,
   detail: TaskSettingsDetailData = settingsData(),
   task: TaskDetailData = taskData(),
+  extra: Partial<SettingsContextValue> = {},
 ): RenderedSection {
   const notify = vi.fn();
   const onAccessLoss = vi.fn();
@@ -52,6 +53,7 @@ export function renderSection(
           },
           onAccessLoss,
           notify,
+          ...extra,
         }}
       >
         {section}

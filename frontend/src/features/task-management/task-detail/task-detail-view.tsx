@@ -13,8 +13,8 @@ import { TaskDetailHeader } from "./task-detail-header";
 import { TaskDetailTabs, TaskDetailTabsSkeleton } from "./task-detail-tabs";
 import { TaskPageLoadError } from "./task-page-load-error";
 import type { TaskDetailState } from "./use-task-detail";
-import type { TaskDetailTab } from "./use-task-detail-params";
-import { visibleTabs } from "./visible-tabs";
+import { MEMBER_MANAGEMENT_TAB, type TaskDetailTab } from "./use-task-detail-params";
+import { requestTabFocus, visibleTabs } from "./visible-tabs";
 
 /** Props of {@link TaskDetailView}. */
 export interface TaskDetailViewProps {
@@ -114,6 +114,12 @@ export function TaskDetailView({
             onRetry={detail.retryAll}
             onAccessLoss={onAccessLoss}
             notify={notify}
+            onOpenMembers={() => {
+              guardLeave(() => {
+                requestTabFocus(tabHref(MEMBER_MANAGEMENT_TAB));
+                onSelectTab(MEMBER_MANAGEMENT_TAB);
+              });
+            }}
           />
         ) : null}
         {shown !== "overview" && shown !== "settings" ? <TabNotAvailable /> : null}

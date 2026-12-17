@@ -7,20 +7,18 @@ import { ContentTab, ContentTabs } from "@/components/ui/content-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import type { TaskDetailTab } from "./use-task-detail-params";
-import { TASK_DETAIL_PANEL_ID, taskDetailTabId, visibleTabs } from "./visible-tabs";
+import {
+  TASK_DETAIL_PANEL_ID,
+  requestTabFocus,
+  takeTabFocus,
+  taskDetailTabId,
+  visibleTabs,
+} from "./visible-tabs";
 
 /** True for a click the browser should handle itself: a modifier or another button. */
 function opensElsewhere(event: React.MouseEvent): boolean {
   return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }
-
-/**
- * The address of the tab a switch in this row asked for. The workspace shell
- * remounts the page on every in-tab address change, so the focus a click or an
- * arrow key gave that tab is lost; the row drawn for that address takes it
- * back once, and any other drawing forgets the request.
- */
-let focusOnMount: string | null = null;
 
 /** Props of {@link TaskDetailTabs}. */
 export interface TaskDetailTabsProps {
@@ -43,10 +41,9 @@ export function TaskDetailTabs({ roles, tab, onSelect, hrefFor }: TaskDetailTabs
   const { t } = useTranslation("taskDetail");
   const selectedHref = hrefFor(tab);
 
+  // A switch remounts the page; the row drawn for the asked address takes the focus back once.
   useEffect(() => {
-    if (focusOnMount === null) return;
-    if (focusOnMount === selectedHref) document.getElementById(taskDetailTabId(tab))?.focus();
-    focusOnMount = null;
+    if (takeTabFocus() === selectedHref) document.getElementById(taskDetailTabId(tab))?.focus();
   }, [selectedHref, tab]);
 
   return (
@@ -62,7 +59,7 @@ export function TaskDetailTabs({ roles, tab, onSelect, hrefFor }: TaskDetailTabs
             if (opensElsewhere(event)) return;
             event.preventDefault();
             // Only a switch remounts the page; the shown tab keeps its focus.
-            if (value !== tab) focusOnMount = hrefFor(value);
+            if (value !== tab) requestTabFocus(hrefFor(value));
             onSelect(value);
           }}
         >
