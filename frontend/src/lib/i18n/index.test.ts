@@ -197,6 +197,34 @@ describe("設定分頁的文字在任務詳情語言檔 (task-settings-edit 3.2)
   });
 });
 
+describe("成員管理的文字在任務詳情語言檔", () => {
+  it("has the add-members title, the last-active column and the review assignment note at start-up", () => {
+    const instance = mod.initI18n();
+    const zh = (key: string) => instance.t(key, { ns: "taskDetail", lng: "zh-TW" });
+    const en = (key: string) => instance.t(key, { ns: "taskDetail", lng: "en" });
+
+    expect(zh("members.add.title")).toBe("加入成員");
+    expect(en("members.add.title")).toBe("Add members");
+    expect(zh("members.list.columns.lastActivity")).toBe("最後活動");
+    expect(en("members.list.columns.lastActivity")).toBe("Last active");
+    expect(zh("members.review.note")).toBe(
+      "審核指派一律由系統自動執行：試標以樣本為單位、正式標記平均分派給被勾選的審核員；此區塊僅呈現結果，不提供手動操作。",
+    );
+    expect(en("members.review.note")).toBe(
+      "Review assignment is always system-automatic — trial rounds dispatch by sample, official runs distribute evenly across checked reviewers; this section only reports the result and offers no manual actions.",
+    );
+  });
+
+  it("keeps no invitation mail text in the taskDetail namespace", () => {
+    const instance = mod.initI18n();
+
+    for (const language of ["zh-TW", "en"]) {
+      const bundle = JSON.stringify(instance.getResourceBundle(language, "taskDetail"));
+      expect(bundle).not.toMatch(/subject|接受邀請|Accept the invitation/i);
+    }
+  });
+});
+
 describe("註冊頁與落地頁的文字在 auth 語言檔 (the register page's half)", () => {
   it("has the register title and the closed notice's title at start-up, in both languages", () => {
     const instance = mod.initI18n();
