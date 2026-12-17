@@ -4,12 +4,15 @@ The requests are the whole of one section, camelCase only, with every undeclared
 refused; their checks against the stored settings are rules, not schema, so a value the
 rules refuse is a ``400``, not a ``422``.
 
-The detail is an explicit allowlist (security-agent-rules S4) of thirteen fields: the
+The detail is an explicit allowlist (security-agent-rules S4) of seventeen fields: the
 stored name, three choices, column roles, list title, thread columns, whole
-configuration and configuration file name, the creator as named now, two times and the
-opaque ``revision``. Project leaders and reviewers get the same fields. No dataset count,
-row source, sample, isolation, guideline, member, version number or identifier is part
-of it, and no answer of any kind (Hard Rule 6).
+configuration and configuration file name, the creator as named now, two times, the
+opaque ``revision``, and the guideline, sampling and review sections with the reset marks.
+Project leaders and reviewers get the same fields: both guideline groups (the reviewer
+group may hold grading notes, so annotators never reach this read), the sampling values
+with the last isolation change, and only the counts of the review roster. No dataset
+count, row source, member, Email, storage key or identifier is part of it, and no answer
+of any kind (Hard Rule 6).
 """
 
 from typing import Annotated, Any, Literal
@@ -26,8 +29,16 @@ __all__ = [
     "TaskBasicInfoDraft",
     "TaskBasicInfoImpactData",
     "TaskBasicInfoUpdate",
+    "GuidelineGroup",
+    "ResetSetting",
     "TaskCreatorData",
+    "TaskGuidelineAttachmentData",
+    "TaskGuidelineData",
+    "TaskGuidelineGroupData",
+    "TaskIsolationChangeData",
     "TaskLabelConfigUpdate",
+    "TaskReviewSummaryData",
+    "TaskSamplingData",
     "TaskSettingResetData",
     "TaskSettingsDetailData",
 ]
@@ -54,6 +65,102 @@ class TaskCreatorData(ResponseModel):
     deleted_code: str | None
 
 
+GuidelineGroup = Literal["annotator", "reviewer"]
+"""The two guideline groups, as the attachment download names them."""
+
+ResetSetting = Literal["samplingValue"]
+"""A setting a basic-info save reset and that has not been saved again since."""
+
+
+class TaskGuidelineAttachmentData(ResponseModel):
+    """One attachment of a guideline group; never its storage key.
+
+    Attributes:
+        index: Its place in the group, from 0; the download and the save name it so.
+        file_name: The original file name, for display only.
+        media_type: The stored media type.
+        byte_size: Its size in bytes.
+    """
+
+    index: int
+    file_name: str
+    media_type: str
+    byte_size: int
+
+
+class TaskGuidelineGroupData(ResponseModel):
+    """One group of the current guideline.
+
+    Attributes:
+        text: The guideline text; an empty string means none.
+        attachments: The attachments in upload order; empty when there is none.
+    """
+
+    text: str
+    attachments: list[TaskGuidelineAttachmentData]
+
+
+class TaskGuidelineData(ResponseModel):
+    """The task's current guideline version and whether it is shown before annotating.
+
+    Attributes:
+        version_no: The current version number, at least 1.
+        force_guideline: Whether the guideline is shown before annotating starts.
+        annotator: The annotator group.
+        reviewer: The reviewer group.
+    """
+
+    version_no: int
+    force_guideline: bool
+    annotator: TaskGuidelineGroupData
+    reviewer: TaskGuidelineGroupData
+
+
+class TaskIsolationChangeData(ResponseModel):
+    """The last change of the task's data isolation.
+
+    Attributes:
+        changed_at: When it changed (UTC).
+        changed_by: Who changed it, as named now.
+        before: Whether isolation was on before.
+        after: Whether isolation is on after.
+    """
+
+    changed_at: Timestamp
+    changed_by: TaskCreatorData
+    before: bool
+    after: bool
+
+
+class TaskSamplingData(ResponseModel):
+    """The sampling section as stored.
+
+    Attributes:
+        sampling_value: Records sampled per round.
+        min_annotators: The fewest annotators per record, at least 2.
+        isolation_enabled: Whether data isolation is on.
+        isolation_last_change: The last change of isolation, or ``None`` when it never
+            changed.
+    """
+
+    sampling_value: int
+    min_annotators: int
+    isolation_enabled: bool
+    isolation_last_change: TaskIsolationChangeData | None
+
+
+class TaskReviewSummaryData(ResponseModel):
+    """How many active reviewers the review roster holds; never who they are.
+
+    Attributes:
+        reviewer_count: The active reviewers on the roster.
+        arbiter_count: Those of them who also arbitrate.
+    """
+
+    reviewer_count: int
+    arbiter_count: int
+
+
 class TaskSettingsDetailData(ResponseModel):
     """A task's basic info and label settings as stored, with their ``revision``.
 
@@ -71,6 +178,10 @@ class TaskSettingsDetailData(ResponseModel):
         created_at: When the task was created (UTC).
         updated_at: When the task last changed (UTC).
         revision: The opaque version a save sends back.
+        guideline: The current guideline.
+        sampling: The sampling section.
+        review: The counts of the review roster.
+        reset_settings: The settings a basic-info save reset that were not saved again.
     """
 
     name: str
@@ -86,6 +197,10 @@ class TaskSettingsDetailData(ResponseModel):
     created_at: Timestamp
     updated_at: Timestamp
     revision: str
+    guideline: TaskGuidelineData
+    sampling: TaskSamplingData
+    review: TaskReviewSummaryData
+    reset_settings: list[ResetSetting]
 
 
 class TaskLabelConfigUpdate(RequestModel):

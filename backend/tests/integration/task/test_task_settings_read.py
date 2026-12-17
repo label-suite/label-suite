@@ -3,7 +3,7 @@
 §getTaskSettingsOptions).
 
 The task is created through ``POST /api/v1/tasks``, so the settings read a real
-``config_payload``. The detail is an explicit allowlist of thirteen keys, the same for a
+``config_payload``. The detail is an explicit allowlist of seventeen keys, the same for a
 project leader and a reviewer; the options are the creation options of the same language,
 whatever the caller's ``task.create`` cell. Real login, real authorization and the real
 matrix.

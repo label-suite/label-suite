@@ -5,8 +5,8 @@ The task is created through ``POST /api/v1/tasks`` with the canary in a label na
 column name, the reviewer guideline text and a reviewer attachment's file name. An
 annotator alone is refused at the cell step by every settings endpoint, and the refusal
 carries no canary, task name, role or key. A member who is both annotator and reviewer
-reads the settings: the body never carries the guideline text or attachment name, and
-``data`` is exactly the allowlist.
+reads the settings as a reviewer: both guideline groups, attachments by index and never a
+storage key, and ``data`` is exactly the allowlist.
 """
 
 import uuid
@@ -75,10 +75,10 @@ async def test_an_annotator_alone_is_refused_by_the_reads_without_any_content(
             assert word not in response.text
 
 
-async def test_an_annotator_who_reviews_reads_no_guideline_or_attachment(
+async def test_an_annotator_who_reviews_reads_the_guideline_as_a_reviewer_only(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Scenario: 設定讀取不含指引與答案."""
+    """Scenario: 設定讀取不含答案; the reviewer group goes to reviewers, never a storage key."""
     task_id = await _canary_task(client, account_db)
     member = await sign_in(
         client, account_db, "m@example.com", Role(task_id, "annotator"), Role(task_id, "reviewer")
@@ -88,12 +88,15 @@ async def test_an_annotator_who_reviews_reads_no_guideline_or_attachment(
 
     assert detail.status_code == 200, detail.text
     assert options.status_code == 200, options.text
-    assert "Grade by" not in detail.text
-    assert f"{CANARY}.pdf" not in detail.text
+    data = detail.json()["data"]
+    assert set(data) == DETAIL_KEYS
+    assert data["guideline"]["reviewer"]["text"] == f"Grade by {CANARY}"
+    (attachment,) = data["guideline"]["reviewer"]["attachments"]
+    assert set(attachment) == {"index", "fileName", "mediaType", "byteSize"}
+    assert "object_key" not in detail.text and "objectKey" not in detail.text
     assert CANARY not in options.text
     for word in ANSWER_WORDS:
         assert word not in detail.text
-    assert set(detail.json()["data"]) == DETAIL_KEYS
 
 
 async def test_an_annotator_alone_is_refused_by_the_writes_without_any_content(

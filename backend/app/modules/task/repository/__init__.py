@@ -22,6 +22,12 @@ from app.modules.task.repository.memberships import (
     TaskMembershipRepository,
     active_membership,
 )
+from app.modules.task.repository.rosters import ReviewRosterRepository, RosterCounts
+from app.modules.task.repository.sections import (
+    ISOLATION_CHANGED,
+    GuidelineRow,
+    TaskSectionRepository,
+)
 from app.modules.task.repository.settings import (
     TaskCurrentValues,
     TaskSettingsRepository,
@@ -29,7 +35,12 @@ from app.modules.task.repository.settings import (
 )
 
 __all__ = [
+    "ISOLATION_CHANGED",
     "LIKE_ESCAPE",
+    "GuidelineRow",
+    "ReviewRosterRepository",
+    "RosterCounts",
+    "TaskSectionRepository",
     "ArchiveTarget",
     "TaskFilters",
     "TaskCreationRepository",

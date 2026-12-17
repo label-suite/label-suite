@@ -50,12 +50,20 @@ from app.modules.task.schemas.listing import (
 )
 from app.modules.task.schemas.settings import (
     TASK_SETTINGS_REQUEST_MAX_BYTES,
+    GuidelineGroup,
+    ResetSetting,
     StoredFieldRole,
     TaskBasicInfoDraft,
     TaskBasicInfoImpactData,
     TaskBasicInfoUpdate,
     TaskCreatorData,
+    TaskGuidelineAttachmentData,
+    TaskGuidelineData,
+    TaskGuidelineGroupData,
+    TaskIsolationChangeData,
     TaskLabelConfigUpdate,
+    TaskReviewSummaryData,
+    TaskSamplingData,
     TaskSettingResetData,
     TaskSettingsDetailData,
 )
@@ -74,6 +82,14 @@ from app.modules.task.schemas.task_create import (
 
 __all__ = [
     "TASK_SETTINGS_REQUEST_MAX_BYTES",
+    "GuidelineGroup",
+    "ResetSetting",
+    "TaskGuidelineAttachmentData",
+    "TaskGuidelineData",
+    "TaskGuidelineGroupData",
+    "TaskIsolationChangeData",
+    "TaskReviewSummaryData",
+    "TaskSamplingData",
     "StoredFieldRole",
     "TaskBasicInfoDraft",
     "TaskBasicInfoImpactData",

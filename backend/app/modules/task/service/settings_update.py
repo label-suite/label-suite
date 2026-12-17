@@ -80,6 +80,9 @@ __all__ = [
 _DRAFT = frozenset({"draft"})
 """The statuses the settings saves accept."""
 
+_SAMPLING_KEY = "sampling_value"
+"""The stored reset mark of a sample a basic-info save reset."""
+
 _SHIPPED_RULES = TaskCreateRules.from_configuration(
     TASK_CREATION_OPTIONS, OUTPUT_SETTINGS_CATALOG, OUTPUT_TYPE_CATALOG
 )
@@ -229,7 +232,10 @@ class TaskSettingsUpdateService:
             sampling = next(
                 (r.after for r in resets if r.setting == "samplingValue"), row.sampling_value
             )
-            return await self._write(grant, row, update.name, sampling, payload)
+            keys = row.reset_setting_keys
+            if sampling != row.sampling_value and _SAMPLING_KEY not in keys:
+                keys = (*keys, _SAMPLING_KEY)
+            return await self._write(grant, row, update.name, sampling, payload, keys)
         except BaseException:
             await self._db.rollback()
             raise
@@ -295,8 +301,9 @@ class TaskSettingsUpdateService:
                 else config_file_name_of(update.config_file_name)
             )
             config = order_outputs(update.config, stored.selection.output_types)
+            payload = _payload(stored, config, file_name)
             return await self._write(
-                grant, row, row.name, row.sampling_value, _payload(stored, config, file_name)
+                grant, row, row.name, row.sampling_value, payload, row.reset_setting_keys
             )
         except BaseException:
             await self._db.rollback()
@@ -322,23 +329,29 @@ class TaskSettingsUpdateService:
         name: str,
         sampling_value: int,
         payload: dict[str, Any],
+        reset_keys: tuple[str, ...],
     ) -> TaskSettingsDetailData:
         """Write the task and, when the configuration changed, a new version; commit last.
 
-        Nothing is written when the name, the sample and the configuration are all as
-        stored (design D7). The settings returned are read inside the same transaction
-        before the commit, so a failed read-back rolls the write back with everything
-        else and no error ever leaves a save behind.
+        Nothing is written when the name, the sample, the reset marks and the
+        configuration are all as stored (design D7). The settings returned are read
+        inside the same transaction before the commit, so a failed read-back rolls the
+        write back with everything else and no error ever leaves a save behind.
 
         Returns:
             The settings as they stand after the save, with the new ``revision``.
         """
         changed = payload != row.config_payload
-        if not changed and name == row.name and sampling_value == row.sampling_value:
+        same = (name, sampling_value, reset_keys) == (
+            row.name,
+            row.sampling_value,
+            row.reset_setting_keys,
+        )
+        if not changed and same:
             return await self._reader.detail(grant)
         now = self._clock()
         version_id = uuid.uuid4() if changed else row.config_version_id
-        values = TaskCurrentValues(name, version_id, sampling_value)
+        values = TaskCurrentValues(name, version_id, sampling_value, reset_keys)
         written = await self._tasks.update_current(
             row.id,
             expected_updated_at=row.updated_at,

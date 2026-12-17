@@ -1,33 +1,60 @@
 """Reading a task's settings (spec 03-03 §調整任務設定; system-design §元件清單).
 
 ``TaskSettingsService.detail`` runs after ``require_permission(task.detail.view)`` has
-granted the request. It reads the open task and its current configuration version once
-more, because the task may have been archived since the grant, and names the creator
-through ``account``'s public ``actor_names`` (ADR-003 D12): the current name, or the
-deletion code of a deleted account, never an Email or account ID. The response lists its
-fields explicitly. The service only reads and never commits; a failed read is a server
-fault and is passed on.
+granted the request. It reads the open task and its current configuration and guideline
+versions once more, because the task may have been archived since the grant, the last
+isolation change and the counts of the review roster, and names the creator and the
+person who last changed isolation through ``account``'s public ``actor_names`` (ADR-003
+D12): the current name, or the deletion code of a deleted account, never an Email or
+account ID. The response lists its fields explicitly; attachments are named by group and
+index, never by storage key. The service only reads and never commits; a failed read is a
+server fault and is passed on.
 """
 
-from typing import Annotated
+import uuid
+from collections.abc import Mapping, Sequence
+from typing import Annotated, Any
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.modules.account.service as account_service
+from app.core.audit import AuditEvent, summary_view
 from app.core.authz import AccessGrant
 from app.core.db import get_db
 from app.core.errors import NotFoundError
-from app.modules.task.repository import TaskSettingsRepository, TaskSettingsRow
+from app.modules.task.repository import (
+    GuidelineRow,
+    ReviewRosterRepository,
+    TaskSectionRepository,
+    TaskSettingsRepository,
+    TaskSettingsRow,
+)
 from app.modules.task.schemas import (
+    ResetSetting,
     StoredFieldRole,
     TaskCreatorData,
+    TaskGuidelineAttachmentData,
+    TaskGuidelineData,
+    TaskGuidelineGroupData,
+    TaskIsolationChangeData,
+    TaskReviewSummaryData,
+    TaskSamplingData,
     TaskSettingsDetailData,
     TaskThreadFields,
 )
 from app.modules.task.task_settings_rules import StoredSettings, revision_of
 
-__all__ = ["TaskSettingsService", "get_task_settings_service", "stored_settings_of"]
+__all__ = [
+    "RESET_SETTING_NAMES",
+    "TaskSettingsService",
+    "get_task_settings_service",
+    "guideline_group",
+    "stored_settings_of",
+]
+
+RESET_SETTING_NAMES: Mapping[str, ResetSetting] = {"sampling_value": "samplingValue"}
+"""Each stored reset key and the setting it names in the response."""
 
 
 def _stored_roles(stored: StoredSettings) -> dict[str, StoredFieldRole]:
@@ -61,6 +88,49 @@ def _thread(stored: StoredSettings) -> TaskThreadFields | None:
     )
 
 
+def guideline_group(text: str, assets: Sequence[dict[str, Any]]) -> TaskGuidelineGroupData:
+    """Return one guideline group as the response names it: text and indexed attachments."""
+    return TaskGuidelineGroupData(
+        text=text,
+        attachments=[
+            TaskGuidelineAttachmentData(
+                index=index,
+                file_name=asset["filename"],
+                media_type=asset["media_type"],
+                byte_size=asset["byte_size"],
+            )
+            for index, asset in enumerate(assets)
+        ],
+    )
+
+
+def _guideline(row: TaskSettingsRow) -> TaskGuidelineData:
+    version: GuidelineRow = row.guideline
+    return TaskGuidelineData(
+        version_no=version.version_no,
+        force_guideline=row.force_guideline,
+        annotator=guideline_group(version.annotator_text, version.annotator_assets),
+        reviewer=guideline_group(version.reviewer_text, version.reviewer_assets),
+    )
+
+
+def _isolation_change(
+    event: AuditEvent | None, names: Mapping[uuid.UUID, account_service.ActorName]
+) -> TaskIsolationChangeData | None:
+    if event is None or event.actor_user_id is None:
+        return None
+    change = summary_view(event).changes["isolation_enabled"]
+    actor = names.get(event.actor_user_id)
+    if actor is None:
+        raise LookupError("the isolation change's actor cannot be read")
+    return TaskIsolationChangeData(
+        changed_at=event.occurred_at,
+        changed_by=TaskCreatorData(name=actor.name, deleted_code=actor.deleted_code),
+        before=bool(change.before.value),
+        after=bool(change.after.value),
+    )
+
+
 class TaskSettingsService:
     """Answers a task's settings for one granted caller; reads only.
 
@@ -72,6 +142,8 @@ class TaskSettingsService:
     def __init__(self, db: AsyncSession, *, tasks: TaskSettingsRepository | None = None) -> None:
         self._db = db
         self._tasks = tasks or TaskSettingsRepository(db)
+        self._sections = TaskSectionRepository(db)
+        self._rosters = ReviewRosterRepository(db)
 
     async def detail(self, grant: AccessGrant) -> TaskSettingsDetailData:
         """Return the granted task's basic info and label settings with their revision.
@@ -80,13 +152,13 @@ class TaskSettingsService:
             grant: A task-scoped grant (``task.detail.view`` or ``task.detail.edit``).
 
         Returns:
-            The thirteen fields of the allowlist.
+            The seventeen fields of the allowlist.
 
         Raises:
             NotFoundError: The task does not exist or was archived after the grant.
             ValueError: The grant is not task-scoped.
-            LookupError: The creator's account cannot be read (its foreign key forbids
-                it); a server fault.
+            LookupError: The creator's or the isolation changer's account cannot be read
+                (their foreign keys forbid it); a server fault.
             Exception: Whatever reading the task or the creator raises, unchanged.
         """
         if grant.task_id is None:
@@ -94,9 +166,12 @@ class TaskSettingsService:
         row = await self._tasks.find_settings(grant.task_id)
         if row is None:
             raise NotFoundError
-        creator = (await account_service.actor_names(self._db, {row.created_by_user_id})).get(
-            row.created_by_user_id
-        )
+        change = await self._sections.last_isolation_change(row.id)
+        people = {row.created_by_user_id}
+        if change is not None and change.actor_user_id is not None:
+            people.add(change.actor_user_id)
+        names = await account_service.actor_names(self._db, people)
+        creator = names.get(row.created_by_user_id)
         if creator is None:
             raise LookupError("the task's creator cannot be read")
         stored = stored_settings_of(row)
@@ -115,7 +190,24 @@ class TaskSettingsService:
             created_at=row.created_at,
             updated_at=row.updated_at,
             revision=revision_of(row.updated_at),
+            guideline=_guideline(row),
+            sampling=TaskSamplingData(
+                sampling_value=row.sampling_value,
+                min_annotators=row.min_annotators,
+                isolation_enabled=row.isolation_enabled,
+                isolation_last_change=_isolation_change(change, names),
+            ),
+            review=await self._review(row.id),
+            reset_settings=[
+                RESET_SETTING_NAMES[key]
+                for key in row.reset_setting_keys
+                if key in RESET_SETTING_NAMES
+            ],
         )
+
+    async def _review(self, task_id: uuid.UUID) -> TaskReviewSummaryData:
+        counts = await self._rosters.counts(task_id)
+        return TaskReviewSummaryData(reviewer_count=counts.reviewers, arbiter_count=counts.arbiters)
 
 
 def get_task_settings_service(

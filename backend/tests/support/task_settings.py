@@ -4,7 +4,7 @@
 ``tests/support/task_create.payload``, the way the settings service reads it back;
 ``RULES`` is the shipped creation options and declarations. ``create_task`` creates a real
 task through ``POST /api/v1/tasks`` as a newly signed-in project leader, so the settings
-endpoints read a real ``config_payload``; ``detail_path`` and friends name the five
+endpoints read a real ``config_payload``; ``detail_path`` and friends name the
 settings endpoints. ``declared_keys`` and
 ``entity_source_pair`` read output-type keys from the shipped declarations, so the tests
 name no output type of their own (Hard Rule 5). The data is made up and holds no
@@ -35,13 +35,17 @@ from tests.support.task_list import sign_in
 __all__ = [
     "DETAIL_KEYS",
     "RULES",
+    "attachment_path",
     "basic_info_path",
     "create_task",
     "detail_path",
+    "guideline_path",
     "impact_path",
     "label_config_path",
     "options_path",
     "read_detail",
+    "roster_path",
+    "sampling_path",
     "send",
     "set_status",
     "version_count",
@@ -108,8 +112,12 @@ DETAIL_KEYS = {
     "createdAt",
     "updatedAt",
     "revision",
+    "guideline",
+    "sampling",
+    "review",
+    "resetSettings",
 }
-"""The thirteen keys of ``getTaskSettingsDetail``'s ``data``."""
+"""The seventeen keys of ``getTaskSettingsDetail``'s ``data``."""
 
 
 def detail_path(task_id: uuid.UUID | str) -> str:
@@ -120,6 +128,28 @@ def detail_path(task_id: uuid.UUID | str) -> str:
 def options_path(task_id: uuid.UUID | str) -> str:
     """The path of ``getTaskSettingsOptions``."""
     return f"/api/v1/tasks/{task_id}/task-settings-options"
+
+
+def guideline_path(task_id: uuid.UUID | str) -> str:
+    """The path of ``updateTaskGuideline``."""
+    return f"/api/v1/tasks/{task_id}/task-guideline"
+
+
+def attachment_path(
+    task_id: uuid.UUID | str, version_no: int | str, group: str, index: int | str
+) -> str:
+    """The path of ``getTaskGuidelineAttachment``."""
+    return f"/api/v1/tasks/{task_id}/task-guideline-attachments/{version_no}/{group}/{index}"
+
+
+def sampling_path(task_id: uuid.UUID | str) -> str:
+    """The path of ``updateTaskSampling``."""
+    return f"/api/v1/tasks/{task_id}/task-sampling"
+
+
+def roster_path(task_id: uuid.UUID | str) -> str:
+    """The path of ``getTaskReviewRoster`` and ``updateTaskReviewRoster``."""
+    return f"/api/v1/tasks/{task_id}/task-review-roster"
 
 
 def impact_path(task_id: uuid.UUID | str) -> str:
