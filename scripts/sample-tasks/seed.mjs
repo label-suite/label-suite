@@ -9,8 +9,10 @@
 //    column roles, upload the configuration, check the preview, the startup settings, the guideline,
 //    then 建立任務. A sample whose task name already exists is skipped; nothing is ever deleted.
 //
-// Only a local stack is accepted: the page and the API it calls must be on localhost, 127.0.0.1
-// or ::1. The credentials come from SAMPLE_TASKS_EMAIL and SAMPLE_TASKS_PASSWORD.
+// Only a local stack is accepted. local-guard.mjs keeps the browser on loopback hosts from before
+// the first page loads: anything else, including a redirect or an API on another host, is refused
+// before credentials are typed or sent. The credentials come from SAMPLE_TASKS_EMAIL and
+// SAMPLE_TASKS_PASSWORD.
 //
 // Hard Rule 6: the example data carries answers. Creating a task sends only the record count and
 // the column roles (#762 clarification Q1), and no answer column is given the output role, but the
@@ -23,6 +25,14 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 
+import {
+  GuardError,
+  assertLocalUrl,
+  assertStillLocal,
+  guardContext,
+  guardedLaunchOptions,
+  startRefusingProxy,
+} from "./local-guard.mjs";
 import { ROOT, buildSampleTasks, checkPositions } from "./transform.mjs";
 
 export const OUT_DIR = join(ROOT, "scripts/sample-tasks/out");
@@ -31,33 +41,6 @@ const NEW_PATH = "/task-management/task-new";
 const SIGN_IN_PATH = "/account/login";
 const STEP_TIMEOUT_MS = 30_000;
 const GUIDELINE = "範例測試任務，由 scripts/sample-tasks 建立；資料帶標準答案，不可當成測試集。";
-
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-/**
- * The URL when it is an http(s) address on this machine; throws otherwise.
- *
- * @param {string} value the address to check
- * @param {string} what what the address is, for the message
- * @returns {URL}
- */
-export function assertLocalUrl(value, what = "the base URL") {
-  let url;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new Error(`${what} is not an absolute URL: ${value}`);
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error(`${what} must be http:// or https://: ${value}`);
-  }
-  if (!LOCAL_HOSTS.has(url.hostname)) {
-    throw new Error(
-      `${what} must be on this machine (localhost, 127.0.0.1 or ::1); refusing ${url.origin}`,
-    );
-  }
-  return url;
-}
 
 /** Every column of `records`, in first-seen order. */
 export function columnsOf(records) {
@@ -114,27 +97,61 @@ function validateConfigs(outDir) {
 }
 
 /** Playwright's chromium, resolved from the e2e workspace. */
-async function loadChromium() {
+export async function loadChromium() {
   const require = createRequire(join(ROOT, "e2e/package.json"));
   const playwright = await import(pathToFileURL(require.resolve("@playwright/test")).href);
   // @playwright/test is CommonJS: its exports arrive on the default export.
   return playwright.chromium ?? playwright.default.chromium;
 }
 
+/** One run's browser session: the page origin, the refused targets and the step timeout. */
+class Session {
+  constructor(base, refused, timeoutMs) {
+    this.origin = base.origin;
+    this.base = base;
+    this.refused = refused;
+    this.timeoutMs = timeoutMs;
+  }
+
+  /** Opens `path` on the base origin and checks the page stayed there. */
+  async open(page, path) {
+    try {
+      await page.goto(new URL(path, this.base).href);
+    } catch (error) {
+      assertStillLocal(page, this.origin, this.refused);
+      throw error;
+    }
+    assertStillLocal(page, this.origin, this.refused);
+  }
+
+  /** Waits until the page is at `pathname`, stopping at once if a request was refused. */
+  async reach(page, pathname) {
+    const deadline = Date.now() + this.timeoutMs;
+    for (;;) {
+      if (this.refused.length > 0 || new URL(page.url()).pathname === pathname) break;
+      if (Date.now() > deadline) throw new Error(`the page did not reach ${pathname}`);
+      await page.waitForTimeout(100);
+    }
+    await page.waitForLoadState("load");
+    assertStillLocal(page, this.origin, this.refused);
+  }
+}
+
 /** Signs in and returns the API origin the page talks to. */
-async function signIn(page, base, credentials) {
+async function signIn(session, page, credentials) {
   let apiOrigin = null;
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (apiOrigin === null && url.pathname.startsWith("/api/")) apiOrigin = url.origin;
   });
-  await page.goto(new URL(SIGN_IN_PATH, base).href);
+  await session.open(page, SIGN_IN_PATH);
+  // Whatever the sign-in page calls while it loads has to stay local before anything is typed.
+  await page.waitForLoadState("networkidle");
+  assertStillLocal(page, session.origin, session.refused);
   await page.getByLabel("電子郵件").fill(credentials.email);
   await page.getByLabel("密碼", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "登入", exact: true }).click();
-  await page.waitForURL((url) => url.pathname === "/dashboard/dashboard", {
-    timeout: STEP_TIMEOUT_MS,
-  });
+  await session.reach(page, "/dashboard/dashboard");
   if (apiOrigin === null) throw new Error("the page sent no API request while signing in");
   assertLocalUrl(apiOrigin, "the API the page calls");
   return apiOrigin;
@@ -158,23 +175,20 @@ async function taskExists(page, apiOrigin, name) {
   return found.names.includes(name);
 }
 
-/** Waits for a step's level-2 heading. */
-async function onStep(page, title) {
-  await page.getByRole("heading", { level: 2, name: title }).waitFor({ timeout: STEP_TIMEOUT_MS });
-}
-
-/** Clicks an action-bar button once it is enabled. */
-async function press(page, name) {
-  const button = page.getByRole("button", { name, exact: true });
-  await button.and(page.locator(":enabled")).waitFor({ timeout: STEP_TIMEOUT_MS });
-  await button.click();
-}
-
 /** Walks New Task for one sample, from a blank step one to the created task's detail page. */
-async function createTask(page, base, sample) {
-  await page.goto(new URL(NEW_PATH, base).href);
+async function createTask(session, page, sample) {
+  const timeout = session.timeoutMs;
+  const onStep = (title) =>
+    page.getByRole("heading", { level: 2, name: title }).waitFor({ timeout });
+  const press = async (name) => {
+    const button = page.getByRole("button", { name, exact: true });
+    await button.and(page.locator(":enabled")).waitFor({ timeout });
+    await button.click();
+  };
+
+  await session.open(page, NEW_PATH);
   const name = page.getByRole("textbox", { name: "任務名稱" });
-  await name.waitFor({ timeout: STEP_TIMEOUT_MS });
+  await name.waitFor({ timeout });
 
   // Step one: name, dataset, column roles, categories, output types, input type.
   await name.fill(sample.taskName);
@@ -186,13 +200,11 @@ async function createTask(page, base, sample) {
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(sample.records, null, 2)),
     });
-  const rows = page.getByTestId("dataset-file-row");
-  await rows.first().waitFor({ timeout: STEP_TIMEOUT_MS });
   await page
     .getByTestId("dataset-file-row")
     .and(page.locator("[data-status='ready']"))
     .first()
-    .waitFor({ timeout: STEP_TIMEOUT_MS });
+    .waitFor({ timeout });
   for (const column of columnsOf(sample.records)) {
     const role = page.getByRole("combobox", { name: `角色：${column}`, exact: true });
     await role.selectOption(sample.roles[column] ?? "unused");
@@ -204,40 +216,104 @@ async function createTask(page, base, sample) {
     }
   }
   await page.getByRole("radio", { name: sample.selection.inputType.name, exact: true }).click();
-  await press(page, "下一步");
+  await press("下一步");
 
   // Step two: upload the configuration, apply it, and let the preview render it.
-  await onStep(page, "標記設定檔");
+  await onStep("標記設定檔");
   await page.locator('input[type="file"][accept*=".yaml"]').setInputFiles({
     name: `${sample.name}.config.json`,
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(sample.config, null, 2)),
   });
-  await page
-    .getByText("設定檔已載入，請按「儲存」套用", { exact: true })
-    .waitFor({ timeout: STEP_TIMEOUT_MS });
+  await page.getByText("設定檔已載入，請按「儲存」套用", { exact: true }).waitFor({ timeout });
   await page.getByRole("button", { name: "儲存", exact: true }).click();
-  await page
-    .getByRole("heading", { name: "標記預覽", exact: true })
-    .waitFor({ timeout: STEP_TIMEOUT_MS });
-  await press(page, "下一步");
+  await page.getByRole("heading", { name: "標記預覽", exact: true }).waitFor({ timeout });
+  await press("下一步");
 
   // Step three: the startup settings; the prefilled sample count is kept when it is valid.
-  await onStep(page, "啟動設定");
-  const next = page.getByRole("button", { name: "下一步", exact: true });
-  if (await next.isDisabled()) {
+  await onStep("啟動設定");
+  if (await page.getByRole("button", { name: "下一步", exact: true }).isDisabled()) {
     await page.getByRole("spinbutton", { name: "每回合抽樣筆數" }).fill("1");
   }
-  await press(page, "下一步");
+  await press("下一步");
 
   // Step four: the guideline, then create.
-  await onStep(page, "標記說明");
+  await onStep("標記說明");
   await page.getByRole("textbox", { name: "標記說明內容" }).fill(GUIDELINE);
-  await press(page, "建立任務");
-  await page.waitForURL((url) => url.pathname === "/task-management/task-detail", {
-    timeout: STEP_TIMEOUT_MS,
-  });
+  await press("建立任務");
+  await session.reach(page, "/task-management/task-detail");
   return new URL(page.url()).searchParams.get("task_id");
+}
+
+/**
+ * Signs in and creates each sample whose task name does not exist yet; never deletes anything.
+ * A GuardError (a request or navigation off this machine) stops the whole run.
+ *
+ * @param {object} options
+ * @param {URL} options.base the frontend's base URL; must be local
+ * @param {{ email: string, password: string }} options.credentials
+ * @param {ReturnType<typeof buildSampleTasks>} options.samples
+ * @param {object} options.chromium Playwright's chromium
+ * @param {boolean} [options.headed]
+ * @param {string[]} [options.launchArgs] extra Chromium switches (tests map host names with them)
+ * @param {number} [options.timeoutMs] how long one step may take
+ * @param {(line: string) => void} [options.log]
+ * @returns {Promise<{ created: number, skipped: number, failed: number }>}
+ */
+export async function seedTasks({
+  base,
+  credentials,
+  samples,
+  chromium,
+  headed = false,
+  launchArgs = [],
+  timeoutMs = STEP_TIMEOUT_MS,
+  log = console.log,
+}) {
+  assertLocalUrl(base.href);
+  const refused = [];
+  const proxy = await startRefusingProxy(refused);
+  const session = new Session(base, refused, timeoutMs);
+  const tally = { created: 0, skipped: 0, failed: 0 };
+  let browser = null;
+  try {
+    browser = await chromium.launch({
+      headless: !headed,
+      args: launchArgs,
+      ...guardedLaunchOptions(proxy.url),
+    });
+    const context = await browser.newContext({ locale: "zh-TW", serviceWorkers: "block" });
+    await guardContext(context, refused);
+    const home = await context.newPage();
+    const apiOrigin = await signIn(session, home, credentials);
+    for (const sample of samples) {
+      if (await taskExists(home, apiOrigin, sample.taskName)) {
+        tally.skipped += 1;
+        log(`SKIP: ${sample.taskName} already exists`);
+        continue;
+      }
+      // A new page is a new browser tab, so New Task starts blank instead of restoring a draft.
+      const page = await context.newPage();
+      try {
+        const id = await createTask(session, page, sample);
+        tally.created += 1;
+        log(`CREATED: ${sample.taskName} (${String(id)})`);
+      } catch (error) {
+        if (error instanceof GuardError || refused.length > 0) {
+          assertStillLocal(page, session.origin, refused);
+          throw error;
+        }
+        tally.failed += 1;
+        log(`FAIL: ${sample.taskName}: ${error instanceof Error ? error.message : String(error)}`);
+      } finally {
+        await page.close({ runBeforeUnload: false });
+      }
+    }
+  } finally {
+    await browser?.close();
+    await proxy.close();
+  }
+  return tally;
 }
 
 /** Reads the options, failing on anything unknown. */
@@ -304,37 +380,13 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     return 2;
   }
 
-  const chromium = await loadChromium();
-  const browser = await chromium.launch({ headless: !options.headed });
-  const tally = { created: 0, skipped: 0, failed: 0 };
-  try {
-    const context = await browser.newContext({ locale: "zh-TW" });
-    const home = await context.newPage();
-    const apiOrigin = await signIn(home, base, { email, password });
-    for (const sample of chosen) {
-      if (await taskExists(home, apiOrigin, sample.taskName)) {
-        tally.skipped += 1;
-        console.log(`SKIP: ${sample.taskName} already exists`);
-        continue;
-      }
-      // A new page is a new browser tab, so New Task starts blank instead of restoring a draft.
-      const page = await context.newPage();
-      try {
-        const id = await createTask(page, base, sample);
-        tally.created += 1;
-        console.log(`CREATED: ${sample.taskName} (${String(id)})`);
-      } catch (error) {
-        tally.failed += 1;
-        console.log(
-          `FAIL: ${sample.taskName}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      } finally {
-        await page.close({ runBeforeUnload: false });
-      }
-    }
-  } finally {
-    await browser.close();
-  }
+  const tally = await seedTasks({
+    base,
+    credentials: { email, password },
+    samples: chosen,
+    chromium: await loadChromium(),
+    headed: options.headed,
+  });
   console.log(
     `created ${String(tally.created)}, skipped ${String(tally.skipped)}, failed ${String(tally.failed)}`,
   );

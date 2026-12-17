@@ -11,7 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 
-import { assertLocalUrl, columnsOf, main, writeOutput } from "../sample-tasks/seed.mjs";
+import { assertLocalUrl, isLoopbackHost } from "../sample-tasks/local-guard.mjs";
+import { columnsOf, main, writeOutput } from "../sample-tasks/seed.mjs";
 import {
   CONFIG_DIR,
   DATA_DIR,
@@ -221,22 +222,45 @@ describe("writeOutput", () => {
 });
 
 describe("local-only guard", () => {
-  test("accepts localhost, 127.0.0.1 and ::1", () => {
-    for (const url of ["http://localhost:5173", "http://127.0.0.1:8080/x", "http://[::1]:3000"]) {
-      assert.equal(assertLocalUrl(url).protocol, "http:");
+  test("accepts localhost, all of 127.0.0.0/8 and every spelling of ::1", () => {
+    for (const url of [
+      "http://localhost:5173",
+      "http://127.0.0.1:8080/x",
+      "http://127.255.3.4",
+      "http://127.1:5173",
+      "http://[::1]:3000",
+      "http://[0:0:0:0:0:0:0:1]:3000",
+      "https://LOCALHOST:5173",
+    ]) {
+      assert.ok(["http:", "https:"].includes(assertLocalUrl(url).protocol), url);
     }
   });
 
-  test("refuses any other host, a non-http scheme and a relative address", () => {
+  test("refuses other hosts, look-alikes, other IPv6 forms, non-http schemes and relative addresses", () => {
     for (const url of [
       "https://label-suite.example.com",
       "http://localhost.example.com",
+      "http://localhost.evil.com:5173",
+      "http://evil-localhost:5173",
+      "http://127.0.0.1.nip.io",
+      "http://localhost./",
+      "http://128.0.0.1",
+      "http://0.0.0.0:5173",
       "http://192.168.0.10:5173",
+      "http://[::]:5173",
+      "http://[::ffff:127.0.0.1]:5173",
+      "http://[::2]:5173",
       "file:///tmp/x",
       "localhost:5173",
     ]) {
-      assert.throws(() => assertLocalUrl(url), url);
+      assert.throws(() => assertLocalUrl(url), /must|not an absolute/, url);
     }
+  });
+
+  test("isLoopbackHost reads URL.hostname spellings only", () => {
+    assert.equal(isLoopbackHost("[::1]"), true);
+    assert.equal(isLoopbackHost("::1"), false);
+    assert.equal(isLoopbackHost("127.0.0.256"), false);
   });
 
   test("the command refuses a remote base URL before reading any credentials", async () => {
