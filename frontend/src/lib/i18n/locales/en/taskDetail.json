@@ -465,7 +465,7 @@
       "reviewerPendingRemove": "{{count}} pending reviews go back, are reassigned by the system, and are taken off the review settings lists.",
       "reviewerOffRoster": "They are taken off the review settings lists.",
       "annotatorShortfallDisable": "After this, fewer than {{min}} annotators are active, and publishing will be blocked.",
-      "annotatorShortfallRemove": "After this, fewer than {{min}} annotators are active, and publishing will be blocked.",
+      "annotatorShortfallRemove": "After the removal, fewer than {{min}} annotators remain active, and publishing will be blocked.",
       "reviewerShortfallDisable": "After this, no one can receive new review work, and publishing will be blocked.",
       "reviewerShortfallRemove": "After this, no one can receive new review work, and publishing will be blocked.",
       "cancel": "Cancel",
