@@ -22,9 +22,9 @@
 
 ## 4. Scenario ledger 與覆蓋檢查（依 1、2、3 之後）
 
-- [ ] 4.1 `scenario-ledger.json` 新增 `03-03-S339`（`owner: "e2e"`）、`03-03-S340`（`status: "partial"`、`issue: 737`）、`03-03-S341`（`owner: "e2e"`）、`03-03-S342`（`owner: "e2e"`），每項各自一筆，欄位只用 `id`、`owner`（`unit`｜`integration`｜`e2e`）、`status`（`moved`｜`partial`，需附 `issue`）、`issue`、`note`；note 依 design 的 Ledger 表，英文撰寫 [@frontend-developer]
-- [ ] 4.2 執行 `node scripts/check-scenario-coverage.mjs --offline --page 03-03`，S336–S342 不再列為 UNMATCHED，且不出現缺 `owner` 的重複標籤；離線時 S340 顯示 UNDETERMINED 屬預期（無法查 #737 狀態）。另建檔案 `{"737":"open"}`（格式見 `scripts/check-scenario-coverage.mjs:311-330`）跑 `--offline --page 03-03 --issues <file>`（或改用線上），預期 S340 為 `partial`，無 EXPIRED、無 ISSUE_MISSING；有缺漏就補 ledger 項目 [@frontend-developer]
-- [ ] 4.3 執行 `pnpm check:specs` 通過 [@frontend-developer]
+- [x] 4.1 `scenario-ledger.json` 新增 `03-03-S339`（`owner: "e2e"`）、`03-03-S340`（`status: "partial"`、`issue: 737`）、`03-03-S341`（`owner: "e2e"`）、`03-03-S342`（`owner: "e2e"`），每項各自一筆，欄位只用 `id`、`owner`（`unit`｜`integration`｜`e2e`）、`status`（`moved`｜`partial`，需附 `issue`）、`issue`、`note`；note 依 design 的 Ledger 表，英文撰寫 [@frontend-developer]
+- [x] 4.2 執行 `node scripts/check-scenario-coverage.mjs --offline --page 03-03`，S336–S342 不再列為 UNMATCHED，且不出現缺 `owner` 的重複標籤；離線時 S340 顯示 UNDETERMINED 屬預期（無法查 #737 狀態）。另建檔案 `{"737":"open"}`（格式見 `scripts/check-scenario-coverage.mjs:311-330`）跑 `--offline --page 03-03 --issues <file>`（或改用線上），預期 S340 為 `partial`，無 EXPIRED、無 ISSUE_MISSING；有缺漏就補 ledger 項目 [@frontend-developer]
+- [x] 4.3 執行 `pnpm check:specs` 通過 [@frontend-developer]
 
 ## 5. 規格實作進度（依 4 之後）
 
