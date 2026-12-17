@@ -1,6 +1,8 @@
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
+import { Card } from "@/components/ui/card";
 import type { ToastNotice } from "@/components/ui/toast";
 
 import { TabLoadError } from "../tab-load-error";
@@ -25,14 +27,35 @@ export interface MembersTabProps {
 }
 
 /**
+ * Member management refused (spec task-members 「成員管理的載入中、載入失敗與沒有
+ * 未儲存變更」; the 無權限 rule of ui-design §畫面狀態): a project leader whose
+ * member management cell is closed still sees the tab, so its content says
+ * there is no permission instead of drawing nothing. No member data, no Retry.
+ */
+function MembersDenied() {
+  const { t } = useTranslation("taskDetail");
+  return (
+    <Card className="items-start gap-(--space-sm) px-(--space-lg)">
+      <h2 className="text-(length:--text-body) font-bold text-foreground">
+        {t("members.denied.title")}
+      </h2>
+      <p className="text-(length:--text-meta) text-muted-foreground">
+        {t("members.denied.description")}
+      </p>
+    </Card>
+  );
+}
+
+/**
  * The member management tab (ui-design §元件樹 MembersTab, §畫面狀態; spec
  * task-members 「成員管理分頁由上而下是加入成員、目前成員清單與審核指派」「成員
  * 管理的載入中、載入失敗與沒有未儲存變更」): its own read's skeleton, its own
  * load error with the page's Retry, the page's lost-permission handling, and
  * once read, the cards from top to bottom. Nothing typed here counts as an
- * unsaved change.
+ * unsaved change. A refused read says so in the tab while the page reads
+ * the task again, never a blank tab.
  */
-export function MembersTab({ task, onRetry, onAccessLoss, notify }: MembersTabProps) {
+function MembersContent({ task, onRetry, onAccessLoss, notify }: MembersTabProps) {
   const pages = useMemberListParams();
   const read = useMemberList(task.id, pages);
   const actions = useMemberActions(task.id);
@@ -44,7 +67,7 @@ export function MembersTab({ task, onRetry, onAccessLoss, notify }: MembersTabPr
 
   if (read.status === "loading") return <MembersSkeleton />;
   if (read.status === "failed") return <TabLoadError onRetry={onRetry} />;
-  if (read.overview === null || lost) return null;
+  if (read.overview === null || lost) return <MembersDenied />;
   const { overview } = read;
 
   return (
@@ -70,4 +93,15 @@ export function MembersTab({ task, onRetry, onAccessLoss, notify }: MembersTabPr
       <ReviewAssignmentPanel assignments={overview.reviewAssignments} />
     </div>
   );
+}
+
+/**
+ * The member management tab: the no-permission card without a read when the
+ * caller's member management cell is closed (`viewer.canManageMembers`),
+ * otherwise its content. Hiding the content never stands in for the backend's
+ * refusal, which the read still gets.
+ */
+export function MembersTab(props: MembersTabProps) {
+  if (!props.task.viewer.canManageMembers) return <MembersDenied />;
+  return <MembersContent {...props} />;
 }

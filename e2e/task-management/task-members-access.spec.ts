@@ -243,6 +243,8 @@ test("管理任務成員那一格被關掉時專案負責人讀不到也改不�
 
     await page.goto(detailHref(task.id, "&tab=member-management"));
     await expect(title(page)).toHaveText(task.name);
+    // Never a blank tab: the tab says there is no permission.
+    await expect(page.getByRole("heading", { level: 2, name: "無權限管理任務成員" })).toBeVisible();
     await expect(page.getByRole("table", { name: "目前成員清單" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^(加入任務|寄送邀請)$/ })).toHaveCount(0);
   } finally {

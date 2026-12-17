@@ -496,6 +496,10 @@
       "disputes": "Dispute pool · {{count}} awaiting arbitration",
       "exceptions": "Final exception pool · {{count}} awaiting resolution",
       "empty": "No active reviewers yet."
+    },
+    "denied": {
+      "title": "No permission to manage task members",
+      "description": "You can't manage this task's members right now. Other tabs are still available; contact an administrator if you need access."
     }
   }
 }

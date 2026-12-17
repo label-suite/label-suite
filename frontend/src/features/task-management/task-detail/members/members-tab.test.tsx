@@ -55,7 +55,7 @@ describe("MembersTab", () => {
     expect(onRetry).toHaveBeenCalled();
   });
 
-  it("hands a refused read to the page with no Retry of its own", async () => {
+  it("hands a refused read to the page and says so instead of a blank tab", async () => {
     server.use(
       http.get(memberUrl("task-member-overview"), () => memberError(403, "PERMISSION_DENIED")),
     );
@@ -64,7 +64,41 @@ describe("MembersTab", () => {
     await waitFor(() => {
       expect(onAccessLoss).toHaveBeenCalled();
     });
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "無權限管理任務成員" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "你目前沒有管理這個任務成員的權限，其他分頁仍然可以使用；需要時請聯絡管理員。",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "重試" })).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/CANARY-/);
+  });
+
+  it("says so without reading when the member management cell is closed", () => {
+    const asked = vi.fn();
+    server.use(
+      http.get(memberUrl("task-member-overview"), () => {
+        asked();
+        return HttpResponse.json(envelope(overviewData()));
+      }),
+    );
+    const task = taskData();
+    renderMembers(
+      <MembersTab
+        task={{ ...task, viewer: { ...task.viewer, canManageMembers: false } }}
+        onRetry={vi.fn()}
+        onAccessLoss={vi.fn()}
+        notify={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "無權限管理任務成員" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(asked).not.toHaveBeenCalled();
   });
 
   it("draws the three cards from top to bottom once read", async () => {
