@@ -286,3 +286,39 @@ describe("current location (07-01 §目前位置)", () => {
     ).toEqual(["roleSettings"]);
   });
 });
+
+describe("the task-role source's answer for the current task (07-01, task-members-settings design D11)", () => {
+  it("審核員看到審核作業: a reviewer of the current task reads 審核作業 and 審核員", () => {
+    const model = build({ taskRoles: answer(["reviewer"], "reviewer") });
+
+    expect(item(model, "annotation").labelKey).toBe("nav.review");
+    expect(model.roleLabelKey).toBe("role.reviewer");
+  });
+
+  it("專案負責人看到例外處置: the current task's project leader reads 例外處置, 專案負責人 and goes to the task list", () => {
+    const model = build({ taskRoles: answer(["project_leader", "annotator"], "project_leader") });
+
+    expect(item(model, "annotation")).toMatchObject({
+      labelKey: "nav.exceptionDisposition",
+      href: "/task-management/task-list",
+      blocked: null,
+    });
+    expect(model.roleLabelKey).toBe("role.projectLeader");
+  });
+
+  it("[07-01-S05] 標記員看到標記作業 — this change's half only: an injected source answering annotator for the current task; the annotator's own task page waits for #1028", () => {
+    const model = build({ taskRoles: answer(["annotator"], "annotator") });
+
+    expect(item(model, "annotation")).toMatchObject({
+      labelKey: "nav.annotation",
+      href: ANNOTATION_HREF,
+      blocked: null,
+    });
+  });
+
+  it("[07-01-S06] 標記員的角色標示讀作標記員 — this change's half only: an injected source answering annotator for the current task; the annotator's own task page waits for #1028", () => {
+    const model = build({ taskRoles: answer(["annotator"], "annotator") });
+
+    expect(model.roleLabelKey).toBe("role.annotator");
+  });
+});
