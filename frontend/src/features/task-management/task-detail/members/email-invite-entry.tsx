@@ -40,7 +40,7 @@ interface InviteForm {
   setEmail: (email: string) => void;
   /** The role to invite as. */
   role: TaskMemberInvitationCreateTaskRole;
-  /** Changes the role. */
+  /** Changes the role; a message named after the old role goes away. */
   setRole: (role: TaskMemberInvitationCreateTaskRole) => void;
   /** The field's message, or null. */
   error: InviteError | null;
@@ -98,7 +98,10 @@ function useInviteForm(
       setError(null);
     },
     role,
-    setRole,
+    setRole: (next) => {
+      setRole(next);
+      setError(null);
+    },
     error,
     sending,
     send: () => {

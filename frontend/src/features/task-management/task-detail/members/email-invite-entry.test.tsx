@@ -139,4 +139,20 @@ describe("EmailInviteEntry", () => {
     expect(screen.getByRole("button", { name: "寄送邀請" })).toBeDisabled();
     expect(field().getAttribute("aria-describedby")).toBe(note.id);
   });
+
+  it("drops the field's message once the role changes", async () => {
+    inviteHandler(() => memberError(409, "TASK_MEMBER_DUPLICATE"));
+    const { user } = setup();
+    await user.type(field(), "r@example.com");
+    await user.click(screen.getByRole("button", { name: "寄送邀請" }));
+    expect(await screen.findByTestId("member-invite-error")).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "要指派的任務角色" }),
+      "reviewer",
+    );
+
+    expect(screen.queryByTestId("member-invite-error")).not.toBeInTheDocument();
+    expect(field()).not.toHaveAttribute("aria-invalid");
+  });
 });
