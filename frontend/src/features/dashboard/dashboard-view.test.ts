@@ -102,9 +102,9 @@ describe("resolveDashboardView with no task role (卡 A 的兩格)", () => {
   });
 
   it("fails the whole layout when the two cells cannot be read", () => {
-    expect(resolveDashboardView("user", ready(), { status: "error", retry: () => undefined })).toBe(
-      "error",
-    );
+    expect(
+      resolveDashboardView("user", ready(), { status: "error", retry: () => Promise.resolve() }),
+    ).toBe("error");
   });
 
   it("draws three cards when both cells are open", () => {

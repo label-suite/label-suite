@@ -659,6 +659,55 @@ describe("卡 A 的兩格讀不到時顯示錯誤與重試", () => {
     expect(cardTitles()).toHaveLength(3);
   });
 
+  it("moves focus to the section title when the retried entry-access read succeeds", async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    server.use(
+      http.get(DASHBOARD_ENTRY_ACCESS_URL, () =>
+        failing
+          ? profileErrorResponse("DATABASE_UNAVAILABLE", 503)
+          : HttpResponse.json(dashboardEntryAccessBody()),
+      ),
+    );
+    await renderPage(scriptedSource(READY));
+    const retry = await screen.findByRole("button", { name: "重試" });
+    failing = false;
+
+    await user.click(retry);
+
+    const title = await screen.findByRole("heading", { level: 2, name: ENTRY_TITLE });
+    await waitFor(() => {
+      expect(title).toHaveFocus();
+    });
+  });
+
+  it("puts focus back on Retry when the retried entry-access read fails again", async () => {
+    const user = userEvent.setup();
+    let held = false;
+    const answer = gate();
+    server.use(
+      http.get(DASHBOARD_ENTRY_ACCESS_URL, async () => {
+        if (held) await answer.wait;
+        return profileErrorResponse("DATABASE_UNAVAILABLE", 503);
+      }),
+    );
+    await renderPage(scriptedSource(READY));
+    const retry = await screen.findByRole("button", { name: "重試" });
+    held = true;
+
+    await user.click(retry);
+    const hint = await screen.findByText("載入中");
+    await waitFor(() => {
+      expect(hint).toHaveFocus();
+    });
+    answer.open();
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "重試" })).toHaveFocus();
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TITLE);
+  });
+
   it("不預期的 403 也當成讀取失敗: the error screen, no blocked screen, no hint of which cell", async () => {
     server.use(
       http.get(DASHBOARD_ENTRY_ACCESS_URL, () => profileErrorResponse("PERMISSION_DENIED", 403)),

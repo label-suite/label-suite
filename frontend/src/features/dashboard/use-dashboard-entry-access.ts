@@ -30,8 +30,8 @@ export type DashboardEntryAccessState =
   | {
       /** The read failed, for any reason; Retry reads again. */
       status: "error";
-      /** Reads the two cells again. */
-      retry: () => void;
+      /** Reads the two cells again; settles once that read has answered (design D22). */
+      retry: () => Promise<unknown>;
     }
   | {
       /** The two cells, as the caller's own system role has them. */
@@ -80,9 +80,7 @@ export function useDashboardEntryAccess(
   if (query.isError && !query.isFetching) {
     return {
       status: "error",
-      retry: () => {
-        void query.refetch();
-      },
+      retry: () => query.refetch(),
     };
   }
   return { status: "loading" };
