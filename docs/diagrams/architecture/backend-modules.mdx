@@ -2888,12 +2888,12 @@ sequenceDiagram
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router/settings.py` | 五個 handler：授權依賴先於 body 驗證，三個寫入端點不宣告 `Body` 參數，授權通過之後由 `_read_body` 以 `declared_size`、`bounded_chunks` 讀至多 `TASK_SETTINGS_REQUEST_MAX_BYTES`（2 MiB，超過回 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`），再以請求模型 `model_validate_json`，失敗轉成 `RequestValidationError`（`422`）；請求模型列在 `REQUEST_MODELS`，經 `OPENAPI_COMPONENT_MODELS` 以 `register_component_models` 登錄成 OpenAPI 元件，`openapi_extra` 的 `requestBody` 以 `$ref` 指向；把 `AccessGrant`、請求模型與請求語言交給 service，包 envelope，五個都設 `Cache-Control`（選項另加 `Vary`） |
-| Service | `service/settings.py` | `TaskSettingsService.detail(grant)`：讀當前設定並以 `actor_names` 取建立者姓名；只讀、不 commit。`stored_settings_of(row)` 把讀到的列轉成規則用的 `StoredSettings` |
-| Service | `service/settings_update.py` | `TaskSettingsUpdateService` 的 `impact`、`update_basic_info`、`update_label_config`：比對 revision、檢查、組出新的設定版本、條件式寫入（`_write`，寫入後在同一個交易裡以 `TaskSettingsService.detail` 讀回、最後才 commit）、0 列時重讀說明原因（`_refusal`）、失敗一律 rollback；時間取自建構子注入的 `clock`，一次儲存只取一次。`impact` 只讀、結束時 rollback。`build_task_settings_update_service(db, *, tasks=None)` 組出出貨設定的 service，`get_task_settings_update_service` 是它的 FastAPI 依賴 |
+| Router | `router/settings.py` | 五個 handler：授權依賴先於 body 驗證，三個寫入端點不宣告 `Body` 參數，授權通過之後由 `router/common.py` 的 `read_json_body` 以 `declared_size`、`bounded_chunks` 讀至多 `TASK_SETTINGS_REQUEST_MAX_BYTES`（2 MiB，超過回 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`），再以請求模型 `model_validate_json`，失敗轉成 `RequestValidationError`（`422`）；請求模型列在 `REQUEST_MODELS`，經 `OPENAPI_COMPONENT_MODELS` 以 `register_component_models` 登錄成 OpenAPI 元件，`openapi_extra` 的 `requestBody` 以 `$ref` 指向；把 `AccessGrant`、請求模型與請求語言交給 service，包 envelope，五個都設 `Cache-Control`（選項另加 `Vary`） |
+| Service | `service/settings.py` | `TaskSettingsService.detail(grant)`：讀當前設定與指引版本、最後一次隔離異動與有效名冊的人數，並以 `actor_names` 一次取建立者與隔離操作者的姓名；只讀、不 commit。`stored_settings_of(row)` 把讀到的列轉成規則用的 `StoredSettings` |
+| Service | `service/settings_update.py` | `TaskSettingsUpdateService` 的 `impact`、`update_basic_info`、`update_label_config`：比對 revision、檢查、組出新的設定版本、條件式寫入（`_write`，寫入後在同一個交易裡以 `TaskSettingsService.detail` 讀回、最後才 commit）、0 列時重讀說明原因（`_refusal` 呼叫 `service/refusal.py` 的 `explain_refusal`）；`update_basic_info` 重設了抽樣筆數時把 `sampling_value` 加進重設標記、失敗一律 rollback；時間取自建構子注入的 `clock`，一次儲存只取一次。`impact` 只讀、結束時 rollback。`build_task_settings_update_service(db, *, tasks=None)` 組出出貨設定的 service，`get_task_settings_update_service` 是它的 FastAPI 依賴 |
 | Service | `service/problems.py` | `problem_detail`、`problem_details`：規則問題轉成 `ErrorDetail`，與建立任務共用每個代碼的固定英文訊息 |
-| Service | `service/conditions.py` | `TaskStatusCondition` 與它的實例 `TASK_DRAFT_ONLY`（規劃中另有 `TASK_GUIDELINE_WRITABLE`） |
-| Repository | `repository/settings.py` | `TaskSettingsRepository`：`find_settings(task_id)` 一個 `SELECT` 連當前設定版本讀出 `TaskSettingsRow`；`update_current(...)` 以 `TaskCurrentValues`（名稱、當前設定版本、抽樣筆數）做條件式 `UPDATE`，以影響列數回 `bool`；`add_config_version(...)` 讀這個任務最大的 `version_no` 再新增一列並 flush。不 commit |
+| Service | `service/conditions.py` | `TaskStatusCondition` 與它的兩個實例 `TASK_DRAFT_ONLY`、`TASK_GUIDELINE_WRITABLE` |
+| Repository | `repository/settings.py` | `TaskSettingsRepository`：`find_settings(task_id)` 一個 `SELECT` 連當前設定版本與當前指引版本讀出 `TaskSettingsRow`（含 `min_annotators`、`isolation_enabled`、`force_guideline`、`reset_setting_keys` 與 `GuidelineRow`）；`update_current(...)` 以 `TaskCurrentValues`（名稱、當前設定版本、抽樣筆數、重設標記）做條件式 `UPDATE`，以影響列數回 `bool`；`add_config_version(...)` 讀這個任務最大的 `version_no` 再新增一列並 flush。不 commit |
 | Schemas | `schemas/settings.py` | `TaskSettingsDetailData`、`TaskCreatorData`、`TaskBasicInfoImpactData`、`TaskSettingResetData`（回應；時間以共用的 `Timestamp` 輸出）；`TaskBasicInfoDraft`、`TaskBasicInfoUpdate`、`TaskLabelConfigUpdate`（請求，未宣告的欄位一律拒絕，`revision` 1 到 64 字）；常數 `TASK_SETTINGS_REQUEST_MAX_BYTES`；對話串對應沿用 `TaskThreadFields` |
 | Router 輔助 | `request_paths.py` | `declared_loc(model, loc)`：依請求模型宣告的欄位、巢狀模型與清單索引走 `loc`，停在第一個不是宣告名稱的位置（未宣告的欄位、`fieldRoles` 或 `config` 這類以鍵為名的物件），建立任務與設定分頁的 `422` 都用它，不回送呼叫端取的名字 |
 | 設定 | `task_settings_rules.py` | `StoredSettings`（以存著的 `config_payload` 為準，提供三組選擇、欄位用途、整份設定等唯讀檢視）、`SettingsSelection`、`SettingReset`；`check_basic_info`、`check_label_config`、`check_config`、`check_config_file_name`、`config_file_name_of`、`order_outputs`、`compose_config`、`plan_resets`、`suggested_sampling`、`revision_of`、`updated_at_of`，都是純函式。`suggested_sampling` 以 `Decimal` 對同一個浮點乘積做 0.5 進位，與前端 `prefillSampling` 的 `Math.round` 結果相同 |
@@ -2910,7 +2910,6 @@ classDiagram
     +create_task_basic_info_impact(request, response, _task_id UUID, grant AccessGrant, service TaskSettingsUpdateService) ApiResponse~TaskBasicInfoImpactData~
     +update_task_basic_info(request, response, _task_id UUID, grant AccessGrant, service TaskSettingsUpdateService) ApiResponse~TaskSettingsDetailData~
     +update_task_label_config(request, response, _task_id UUID, grant AccessGrant, service TaskSettingsUpdateService) ApiResponse~TaskSettingsDetailData~
-    -_read_body(request Request, model type) RequestModel
   }
   class TaskSettingsService {
     <<service settings.py>>
@@ -2921,7 +2920,7 @@ classDiagram
     +impact(grant AccessGrant, draft TaskBasicInfoDraft, locale str) TaskBasicInfoImpactData
     +update_basic_info(grant AccessGrant, update TaskBasicInfoUpdate, locale str) TaskSettingsDetailData
     +update_label_config(grant AccessGrant, update TaskLabelConfigUpdate) TaskSettingsDetailData
-    -_write(grant AccessGrant, row TaskSettingsRow, name str, sampling_value int, payload dict) None
+    -_write(grant AccessGrant, row TaskSettingsRow, name str, sampling_value int, payload dict, reset_keys tuple) TaskSettingsDetailData
     -_refusal(grant AccessGrant, task_id UUID) NoReturn
   }
   class TaskStatusCondition {
@@ -3051,7 +3050,7 @@ sequenceDiagram
 
 ### 03-03 標記說明、抽樣設定與審核設定
 
-**規劃中。** 設定分頁的「標記說明」「抽樣設定」「審核設定」三個區塊沿用 [§03-03 調整任務設定](#03-03-調整任務設定) 的讀取端點、revision 前置條件、條件式 `UPDATE`、全有或全無與 0 列時重讀說明原因；本節只寫三個區塊多出來的部分。新的五個端點都掛在 `/api/v1` 下、tag 為 `task`、`task_id_param="taskId"`；三個寫入端點不在 CSRF 放行清單。
+設定分頁的「標記說明」「抽樣設定」「審核設定」三個區塊沿用 [§03-03 調整任務設定](#03-03-調整任務設定) 的讀取端點、revision 前置條件、條件式 `UPDATE`、全有或全無與 0 列時重讀說明原因；本節只寫三個區塊多出來的部分。新的五個端點都掛在 `/api/v1` 下、tag 為 `task`、`task_id_param="taskId"`；三個寫入端點不在 CSRF 放行清單。
 
 | 端點 | 授權 | 做什麼 |
 | :--- | :--- | :--- |
@@ -3064,25 +3063,28 @@ sequenceDiagram
 
 - **兩個狀態條件**：`TaskStatusCondition` 的兩個實例。`TASK_DRAFT_ONLY` 放行草稿，拒絕時 `409 TASK_NOT_DRAFT`；`TASK_GUIDELINE_WRITABLE` 放行草稿與等待 IAA 確認，拒絕時丟它自己的錯誤。等待 IAA 確認時送來的強制顯示與存著的不同，service 回 `409 TASK_NOT_DRAFT`、什麼都不寫，與「強制顯示只限草稿」同一個碼。
 - **寫入骨架**：三個儲存都是 [§03-03 調整任務設定](#03-03-調整任務設定) 那一套：讀、比 revision（`409 TASK_SETTINGS_CONFLICT`）、內容檢查（`400 TASK_SETTINGS_INVALID`，`errors` 只有路徑與代碼）、沒變就不寫、條件式 `UPDATE task`（狀態在放行集合裡、未封存、`updated_at` 等於帶回的值、呼叫者仍是有效專案負責人）、在同一個交易裡讀回、最後 commit。0 列時的原因由 `service/refusal.py` 的 `explain_refusal` 說明，基本資料與標記設定的 `_refusal` 改呼叫它。
-- **標記說明**：兩組說明文字各至多 10,000 字，每組附件至多 10 個、每個至多 20 MB，格式與內容檢查沿用 `guideline_attachments.py`；保留的附件以目前版本的序號指定，不能指到不存在的序號或重複，新附件接在保留的之後。四個內容欄位組成的摘要（`content_digest`）和目前版本相同時不新增版本；只有強制顯示變了就只改 `task.force_guideline`。新附件先在共用上傳儲存裡這個任務的 scope stage 並 publish，commit 之後 retain，任何失敗都 rollback 交易與這一批上傳；被拿掉的附件不刪檔，舊版本仍參照它。
+- **標記說明**：兩組說明文字各至多 10,000 字，每組附件至多 10 個、每個至多 20 MB，格式與內容檢查沿用 `guideline_attachments.py`；保留的附件以目前版本的序號指定，不能指到不存在的序號或重複，保留的超過 10 個時只回 `too_many_attachments`、不逐個檢查，新附件接在保留的之後。四個內容欄位（兩段文字與兩組附件清單）和目前版本逐項相同時不新增版本，新版本的 `content_digest` 照建立任務的算法存；只有強制顯示變了就只改 `task.force_guideline`。新附件先在共用上傳儲存裡這個任務的 scope stage 並 publish，commit 之後 retain，任何失敗都 rollback 交易與這一批上傳；被拿掉的附件不刪檔，舊版本仍參照它。
 - **抽樣設定**：抽樣筆數至少 1 而且小於設定版本裡宣告的資料集總筆數，最少標記者數至少 2。三個值都沒變而且沒有待清的重設標記時不寫入；儲存一律清掉抽樣設定這一區的重設標記。資料隔離從開到關而請求沒帶確認時回 `409`、不寫入；隔離真的變動時以 `AuditRecorder.record` 寫 `task.isolation_changed`（變更前後的 `isolation_enabled`，`details` 的 `reason_code` 只有 `sampling_settings`），值沒變不寫。
 - **重設標記**：`updateTaskBasicInfo` 確認重設、改了抽樣筆數時，同一個條件式 `UPDATE` 把 `sampling_value` 加進 `task.reset_setting_keys`；讀取回成 `resetSettings`，抽樣設定存過一次就清掉。
 - **審核名冊**：名冊存在 `task_reviewer_roster_member`，一位審核員一列，`can_arbitrate` 表達仲裁者。**有效名冊**是成員資格仍是 `active` 的那幾列；被停用的人的列留著，重新啟用就回到有效名冊，被移除的人的列在移除的同一個交易刪掉。儲存的檢查：至少一位審核員、成員資格不重複、每一位都是這個任務啟用中的審核員、扣掉仲裁者至少留一位；寫入時只換掉啟用中審核員的列（列出的照順序寫入、沒列出的刪掉），停用中的人的列不動。仲裁者是審核員的子集合由結構保證。
 - **答案隔離**：標記員在授權第 3 步就被擋下，五個端點都拿不到；審核員那一組說明與附件只回給讀得到任務詳情的專案負責人與審核員。只讀標記員那一組的讀取由標記工作區提供，本節沒有。
 - **設定驅動**：本節沒有任何依輸出類型或大分類分支的程式；每個輸出類型的指標與目標門檻由指標與預設門檻登錄表的 change 加在抽樣設定上。
-- **依賴**：隔離異動的操作者姓名經 `account_service.actor_names`（沿用 `service/settings.py` 那一條 `ignore_imports`）；名冊人選的姓名經 `service/member_directory.py`；稽核經 `app/core/audit.py` 的 `AuditRecorder` 與 `AuditEvent`；附件經 `app/core/upload_storage.py`。
+- **依賴**：隔離異動的操作者姓名經 `account_service.actor_names`（沿用 `service/settings.py` 那一條 `ignore_imports`）；名冊人選的姓名經 `service/member_directory.py`（本模組呼叫 `account` 成員函式的唯一一處，`member_accounts` 依 `MAX_MEMBER_ACCOUNT_IDS` 分批讀，有自己的 `ignore_imports`）；稽核經 `app/core/audit.py` 的 `AuditRecorder` 與 `AuditEvent`；附件經 `app/core/upload_storage.py`。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router/settings_sections.py` | 五個 handler：授權依賴先於 body；`update_task_guideline` 以 `creation_form.py` 同一套有上限的 multipart 讀取（只收一段 `payload` 與兩組附件，超過上限 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`）；`update_task_sampling` 與 `update_task_review_roster` 以 `router/settings.py` 的 `_read_body` 讀 JSON；`get_task_guideline_attachment` 回 `StreamingResponse`（envelope 的檔案例外），帶 `Content-Type`、`Content-Disposition: attachment`、`X-Content-Type-Options: nosniff` 與 `Cache-Control: private, no-store` |
+| Router | `router/settings_sections.py` | 五個 handler：授權依賴先於 body；`update_task_guideline` 以 `creation_form.py` 的 `guideline_form`（`TaskGuidelineFields`、`get_task_create_request_limits` 的上限、`TaskSettingsRequestTooLargeError`）讀 multipart，只收一段 `payload` 與兩組附件，超過上限 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`；`update_task_sampling` 與 `update_task_review_roster` 以 `router/common.py` 的 `read_json_body` 讀 JSON；`get_task_guideline_attachment` 的版本、組別與序號宣告成字串，授權之後以正規式檢查，格式不對回 `404`，再回 `StreamingResponse`（envelope 的檔案例外，串流結束必關檔），帶 `Content-Type`、`Content-Disposition: attachment; filename*=UTF-8''…`、`Content-Length`、`X-Content-Type-Options: nosniff` 與 `Cache-Control: private, no-store`；三個請求模型列在 `REQUEST_MODELS` 登錄成元件 |
 | Service | `service/settings.py` | `TaskSettingsService.detail(grant)` 多讀目前的指引版本、有效名冊的人數、最後一次 `task.isolation_changed`、`min_annotators` 與 `reset_setting_keys`；只讀 |
-| Service | `service/guideline_update.py` | `TaskGuidelineUpdateService.update(grant, form)`：比對 revision、檢查文字與附件、stage 新附件、算摘要、條件式寫入、需要時新增指引版本、讀回、publish、commit、retain；`attachment(grant, version_no, group, index)` 回可串流的檔案與檔名、型別 |
-| Service | `service/section_update.py` | `TaskSectionUpdateService`：`update_sampling(grant, update)`、`review_roster(grant)`、`update_review_roster(grant, update)` |
-| Service | `service/refusal.py` | `explain_refusal(db, roles, grant, task_id, allowed, refusal)`：條件式寫入 0 列時重讀，依序丟 `NotFoundError`、`PermissionDeniedError`、狀態錯誤或 `TaskSettingsConflictError` |
+| Service | `service/guideline_update.py` | `TaskGuidelineUpdateService.update(grant, fields, attachments)`：比對 revision、等待 IAA 確認時擋強制顯示、檢查文字與附件、stage 新附件、比對內容、條件式寫入（強制顯示改變時只放行草稿）、需要時新增指引版本、publish、讀回、commit、retain，commit 之前任何失敗都 rollback 交易並丟掉這一批；`attachment(grant, version_no, group, index)` 回 `GuidelineAttachmentFile`（開好的檔、檔名、型別、大小），檔案不在儲存裡丟 `LookupError`（`500`）。上傳批次的兩個輔助沿用 `service/task_create.py` 公開的 `commit_outcome_unknown`、`discard_batch`；`build_task_guideline_update_service` 可換讀回的 reader 做故障注入 |
+| Service | `service/guideline_rules.py` | 純函式：`check_guideline`（逐組檢查文字長度、保留序號、個數與新檔的副檔名和大小，不讀位元組）、`guideline_contents`、`new_guideline_contents`、`group_assets`、`GUIDELINE_PARTS` |
+| Service | `service/section_update.py` | `TaskSectionUpdateService`：`update_sampling(grant, update)`、`review_roster(grant)`、`update_review_roster(grant, update)`；名冊的儲存以 `TaskSectionRepository.touch_draft` 鎖任務並前進 `updated_at`；`build_task_section_update_service` 可換 `AuditRecorder` 做故障注入 |
+| Service | `service/member_directory.py` | `accounts`、`by_email`、`search`：本模組讀帳號的唯一出口 |
+| Service | `service/refusal.py` | `explain_refusal(db, roles, principal, task_id, *, allowed, refusal, forbidden, stale, check_roles)`：條件式寫入 0 列時重讀，依序丟 `NotFoundError`、`forbidden`（預設 `PermissionDeniedError`）、`refusal` 或 `stale`（預設 `TaskSettingsConflictError`） |
 | Service | `service/conditions.py` | `TASK_GUIDELINE_WRITABLE` |
-| Repository | `repository/sections.py` | `TaskSectionRepository`：`find_guideline(task_id, version_no)`、`update_guideline(...)`、`add_guideline_version(...)`、`update_sampling(...)`（寫入都是條件式 `UPDATE`，以影響列數回 `bool`）、`last_isolation_change(task_id)`（讀 `audit_events` 這個任務最新一筆 `task.isolation_changed`）。不 commit |
-| Repository | `repository/rosters.py` | `ReviewRosterRepository`：`effective(task_id)`、`counts(task_id)`、`replace_active(task_id, entries)`、`delete_for(task_id, membership_id)`。不 commit |
-| Schemas | `schemas/settings.py` | 回應加 `TaskGuidelineData`、`TaskGuidelineGroupData`、`TaskGuidelineAttachmentData`、`TaskSamplingData`、`TaskIsolationChangeData`、`TaskReviewSummaryData`、`TaskReviewRosterData`、`TaskReviewRosterCandidateData`；請求加 `TaskGuidelineFields`（multipart 的 `payload`）、`TaskSamplingUpdate`、`TaskReviewRosterUpdate`、`TaskReviewRosterEntry` |
+| Repository | `repository/sections.py` | `TaskSectionRepository`：`find_guideline(task_id, version_no)`（未封存任務的那一版）、`update_guideline(...)`、`add_guideline_version(...)`、`update_sampling(...)`、`touch_draft(...)`（寫入都是條件式 `UPDATE`，條件含 `leads_task` 的有效專案負責人，以影響列數回 `bool`）、`last_isolation_change(task_id)`（讀 `audit_events` 這個任務最新一筆 `task.isolation_changed`，回 `AuditEvent`）；值物件 `GuidelineRow`、`SamplingValues`。不 commit |
+| Repository | `repository/rosters.py` | `ReviewRosterRepository`：`effective(task_id)`（每一位啟用中的審核員與他在名冊上的位置，名冊上的在前）、`counts(task_id)`、`replace_active(task_id, entries)`、`delete_for(task_id, membership_id)`；值物件 `RosterRow`、`RosterEntry`、`RosterCounts`。不 commit |
+| Schemas | `schemas/settings.py` | 回應加 `TaskGuidelineData`、`TaskGuidelineGroupData`、`TaskGuidelineAttachmentData`、`TaskSamplingData`、`TaskIsolationChangeData`（操作者沿用 `TaskCreatorData` 的形狀）、`TaskReviewSummaryData` 與 `resetSettings`；型別 `GuidelineGroup`、`ResetSetting` |
+| Schemas | `schemas/settings_sections.py` | 請求 `TaskGuidelineFields`（multipart 的 `payload`）、`TaskSamplingUpdate`（兩個 32 位元嚴格整數）、`TaskReviewRosterUpdate`、`TaskReviewRosterEntry`（至多 `REVIEW_ROSTER_MAX_ENTRIES` 500 項）；回應 `TaskReviewRosterData`、`TaskReviewRosterCandidateData` |
 | Models | `models/rosters.py` | `TaskReviewerRosterMember` |
 | 錯誤 | `errors.py` | `TaskGuidelineLockedError`、`TaskIsolationOffUnconfirmedError`；內容、版本與大小沿用 `TaskSettingsInvalidError`、`TaskSettingsConflictError`、`TaskSettingsRequestTooLargeError` |
 
@@ -3099,8 +3101,8 @@ classDiagram
   }
   class TaskGuidelineUpdateService {
     <<service guideline_update.py>>
-    +update(grant AccessGrant, form TaskGuidelineForm) TaskSettingsDetailData
-    +attachment(grant AccessGrant, version_no int, group str, index int) GuidelineAttachmentFile
+    +update(grant AccessGrant, fields TaskGuidelineFields, attachments Sequence~TaskCreateAttachment~) TaskSettingsDetailData
+    +attachment(grant AccessGrant, version_no int, group GuidelineGroup, index int) GuidelineAttachmentFile
   }
   class TaskSectionUpdateService {
     <<service section_update.py>>
@@ -3114,7 +3116,7 @@ classDiagram
   }
   class explain_refusal {
     <<service refusal.py>>
-    +explain_refusal(db AsyncSession, roles TaskRoleReader, grant AccessGrant, task_id UUID, allowed frozenset, refusal type) NoReturn
+    +explain_refusal(db AsyncSession, roles TaskRoleReader, principal Principal, task_id UUID, allowed Collection, refusal type) NoReturn
   }
   class TaskStatusCondition {
     <<service conditions.py>>
@@ -3124,11 +3126,12 @@ classDiagram
   }
   class TaskSectionRepository {
     <<repository sections.py>>
-    +find_guideline(task_id UUID, version_no int | None) GuidelineRow | None
-    +update_guideline(task_id UUID, expected_updated_at datetime, leader_user_id UUID, allowed frozenset, values GuidelineValues, now datetime) bool
-    +add_guideline_version(task_id UUID, version_id UUID, contents dict, digest str, now datetime) int
+    +find_guideline(task_id UUID, version_no int) GuidelineRow | None
+    +update_guideline(task_id UUID, expected_updated_at datetime, leader_user_id UUID, allowed Collection, version_id UUID, force_guideline bool, now datetime) bool
+    +add_guideline_version(task_id UUID, version_id UUID, contents Mapping, digest str, now datetime) int
     +update_sampling(task_id UUID, expected_updated_at datetime, leader_user_id UUID, values SamplingValues, now datetime) bool
-    +last_isolation_change(task_id UUID) IsolationChangeRow | None
+    +touch_draft(task_id UUID, expected_updated_at datetime, leader_user_id UUID, now datetime) bool
+    +last_isolation_change(task_id UUID) AuditEvent | None
   }
   class ReviewRosterRepository {
     <<repository rosters.py>>
@@ -3143,6 +3146,9 @@ classDiagram
     +reviewer_membership_id UUID
     +can_arbitrate bool
     +sort_order int
+  }
+  class member_directory {
+    <<service member_directory.py>>
   }
   class AuditRecorder {
     <<core audit（沿用）>>
@@ -3162,6 +3168,7 @@ classDiagram
   TaskSectionUpdateService --> AuditRecorder
   TaskSectionUpdateService --> TaskSettingsService
   TaskSectionUpdateService ..> explain_refusal
+  TaskSectionUpdateService ..> member_directory : 名冊人選的姓名
   TaskSettingsService --> TaskSectionRepository
   TaskSettingsService --> ReviewRosterRepository
   ReviewRosterRepository ..> TaskReviewerRosterMember
@@ -3187,7 +3194,7 @@ sequenceDiagram
   else 抽樣筆數不在 1 到總筆數減 1，或最少標記者數小於 2
     Service-->>Client: 400 TASK_SETTINGS_INVALID（rollback）
   else 隔離從開到關而沒帶 confirmIsolationOff
-    Service-->>Client: 409（rollback，不寫入）
+    Service-->>Client: 409 TASK_ISOLATION_OFF_UNCONFIRMED（rollback，不寫入）
   else 寫入
     Service->>Repo: update_sampling(…, expected_updated_at, leader)
     Repo->>DB: UPDATE task SET sampling_value, min_annotators, isolation_enabled, reset_setting_keys, updated_at WHERE 草稿、未封存、updated_at 相符、有效專案負責人
@@ -4484,7 +4491,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 引用登入狀態的判定只有預設實作 | `NoSessionReferences` 一律回「沒有引用」；標記作業的表落地之前，13 個月的清除會整筆刪掉到期的登入狀態。那兩張表對 `account_session` 的 FK 是 `RESTRICT`，漏接時刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | 標記工作區與歷程事件的 change 實作 `SessionReferenceChecker` 並接線 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
-| 授權第 4 步的其餘業務條件（任務歸屬、狀態轉換本身的條件、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `task` 的 `TaskStatusCondition`（`TASK_DRAFT_ONLY` 掛在設定分頁的寫入端點，規劃中的 `TASK_GUIDELINE_WRITABLE` 掛在標記說明的儲存），其餘種類只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點是 `task` 的 `getTask` 與設定分頁的五個端點，規劃中另有設定分頁的五個與成員管理的十個。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
+| 授權第 4 步的其餘業務條件（任務歸屬、狀態轉換本身的條件、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `task` 的 `TaskStatusCondition`（`TASK_DRAFT_ONLY` 掛在設定分頁只限草稿的寫入端點，`TASK_GUIDELINE_WRITABLE` 掛在標記說明的儲存），其餘種類只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點是 `task` 的 `getTask` 與設定分頁的十個端點，規劃中另有成員管理的八個。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 成員停用或移除時的作業退回、審核負荷與兩個池子的數字 | 規劃中的 `task` 成員管理在同一個交易裡呼叫 `MEMBERSHIP_LAPSE_HANDLERS` 的每一個交接處理器，目前是空的；`TASK_WORKLOAD` 是一律回零的 `NoWorkRecorded`。標記作業、審核單位、爭議池與例外池的表落地之前，停用或移除不退回任何作業，審核負荷與審核指派區塊的數字都是 0（[§03-03 成員管理](#03-03-成員管理)） | 標記作業、審核與例外池的 change 各自登錄交接處理器並換掉 `TASK_WORKLOAD` |
 | Cloudflare 或其他邊緣代理在 Nginx 前面；TLS 邊緣之後的 scheme | 後端拿到的是邊緣位址而不是真實用戶端，還原需要 Nginx 的 real_ip 設定；後端看到的 scheme 恆為 `http`；Docker 發布埠的來源位址依平台而異（Docker Desktop 為 `192.168.65.1`，Linux 未測）。後端只信任 Nginx 的固定位址，見 [architecture.mdx 的 §部署與維運](../../development/architecture.mdx#部署與維運) | [ADR-008 的 D1](../../development/adr/008-deployment-and-operations.mdx#d1-compose-加-nginx-當-runtimecloudflare-可選) 尚未落地的 origin 憑證設定（Full (strict) 已決，憑證怎麼放進 Nginx 留到正式部署的 change） |
 | 設定密碼信寄出後寫入失敗 | 新增帳號與重發設定密碼信先當場寄、後寫資料庫；寄出之後寫入失敗（同時有人新增同一個 Email、資料庫故障）時，收件人拿到一條不存在的連結，打開只看到「連結無法使用」，回應是 `409` 或 `500` | 接受：寄不出就不建立帳號是規格要求，交易開著時寄信違反 [B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層) |
@@ -4506,6 +4513,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-17 | 03-03 標記說明、抽樣設定與審核設定已落地並依實作校正：§03-03 標記說明、抽樣設定與審核設定 拿掉規劃標記，分層表照實作改寫（`guideline_form` 讀 multipart、JSON 以 `router/common.py` 的 `read_json_body` 讀、附件下載的路徑參數在授權之後檢查、新增 `service/guideline_rules.py` 與 `schemas/settings_sections.py`、`member_directory.py` 隨名冊先落地、名冊儲存以 `touch_draft` 鎖任務、內容逐項比對而不比摘要），Class 圖照實際簽名；§03-03 調整任務設定 的 Router、Service、Repository 列與 Class 圖改為 `read_json_body`、`explain_refusal` 與重設標記；§已知限制 第 4 步那一列改為兩個條件都已掛上（[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 調整任務設定](#03-03-調整任務設定)、[§已知限制](#已知限制)） | 同日規劃列的三個區塊與第 4 步條件的規劃狀態 | [#766](https://github.com/label-suite/label-suite/issues/766) |
 | 2026-12-17 | `account` 的成員帳號查詢已落地並依實作校正：§account 的 Service 表 `member_accounts.py` 一列改為現況，補上 `MAX_MEMBER_ACCOUNT_IDS`、空關鍵字與 `limit` 的處理、停用帳號以 Email 找得到、`UserRepository` 的三個新查詢與共用的 LIKE 跳脫；§預期的跨模組呼叫 第 1 列與實作相同，不改（[§account](#account)、[§預期的跨模組呼叫](#預期的跨模組呼叫)） | 同日規劃列「`account` 加 `member_accounts.py` 三個公開函式」的規劃狀態 | [#766](https://github.com/label-suite/label-suite/issues/766) |
 | 2026-12-17 | `core/` 的稽核登錄已落地並依實作校正：`AUDIT_ACTIONS` 的 `task.isolation_changed` 改為現況，並寫出它的對象種類、任務範圍與兩個欄位（[§`core/` 各模組](#core-各模組)） | 同日規劃列「`AUDIT_ACTIONS` 加 `task.isolation_changed`」的規劃狀態 | [#766](https://github.com/label-suite/label-suite/issues/766) |
 | 2026-12-17 | 03-03 標記說明、抽樣設定、審核設定與成員管理（規劃，待實作後依程式校正）：`task` 加 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定) 與 [§03-03 成員管理](#03-03-成員管理) 兩節，共十五個新端點，`getTaskSettingsDetail` 多四組欄位；第 4 步條件改成 `TaskStatusCondition`，`TASK_DRAFT_ONLY` 不變、加 `TASK_GUIDELINE_WRITABLE`；0 列時的原因抽成 `service/refusal.py`；成員寫入先鎖任務列；停用與移除呼叫 `MEMBERSHIP_LAPSE_HANDLERS`、數字讀 `TASK_WORKLOAD`，兩者目前都是空實作（§已知限制 加一列）；受邀者接受邀請做成 `task` 的端點由前端登入後呼叫，不在 `account` 的登入流程，§待決 第 3 列移除；`account` 加 `member_accounts.py` 三個公開函式，`task` 加一條 `ignore_imports`；`AUDIT_ACTIONS` 加 `task.isolation_changed`；表的歸屬加 `task_member_invitation`（[§task](#task)、[§account](#account)、[§預定模組與資料表歸屬](#預定模組與資料表歸屬)、[§預期的跨模組呼叫](#預期的跨模組呼叫)） | §待決 第 3 列；§task 的「本模組只有一處跨模組呼叫」；`TaskDraftCondition`；46 張表的歸屬 | [#766](https://github.com/label-suite/label-suite/issues/766)；[ADR-003 的 D12](../../development/adr/003-backend-architecture.mdx#d12-跨模組呼叫只走-service-對-service-的公開函式)、[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)、[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
