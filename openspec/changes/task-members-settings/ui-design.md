@@ -416,6 +416,7 @@ operationId 與欄位照 `api-contract.md`（clarification P1）；成員清單�
 | W9   | 成員管理與抽樣設定的徽章                              | 原型徽章圓角 `--radius-sm`、專案負責人角色字 `--color-ink`、「啟用」框 `--color-info-border`；前端共用 Badge 一律藥丸圓角，專案負責人用 `neutral`（字 `--color-ink-muted`），「啟用」用 `role`（框 `--color-primary-border`） | 共用 Badge 只有這幾個變體；為一頁加變體或改圓角會讓設計系統分岔。顏色系統（中性、主色、成功、警告）與原型一致，審核員與標記員仍不同色（第 14 條）    | 主 session 依授權，clarification Q11，2026-12-17 |
 | W10  | 「最後活動」沒有值                                    | 原型 `-`；前端 `—`（U+2014）                                                                                                                                                                                                  | 與設定分頁與 #763 概覽的空值一致                                                                                                                     | 主 session 依授權，clarification Q11，2026-12-17 |
 | W11  | 隔離異動沒有紀錄                                      | 原型永遠顯示示範的「最後異動：{操作者} · {時間}」；前端沒有紀錄時寫「尚無異動」                                                                                                                                               | 規格只說顯示最後一次變動（SA 待決 20）；建立時就開著、從沒變過的任務沒有紀錄，空白會像載入壞掉                                                       | 主 session 依授權，clarification Q8，2026-12-17  |
+| W12  | 卡片標題與區塊標題的字型                              | 原型 `h2` 吃 `--font-serif-display`，量到 Crimson Pro 16px 700；前端量到 Inter 16px 700（成員管理三張卡片與設定分頁三個區塊的 `h2`；`acceptance.md` 缺陷 4、`fonts.mjs`）                                                     | 前端標題樣式是全站共用的，`main` 上概覽（#763）與 #764 設定區塊標題已經是 Inter；為一頁改字型會讓設計系統分裂，屬全站決定，交維護者裁定              | 主 session 依授權（Q11），待維護者確認           |
 
 ## 文案
 
@@ -565,31 +566,31 @@ namespace：本單的字面放 `taskDetail` 的 `members.*` 與 `settings.guidel
 
 圖示統一 Lucide（ADR-030）：錯誤列沿用 `FieldError` 的既有圖示；上傳區、附件列、分頁箭頭沿用既有元件的 Lucide 圖示（`Upload`、`FileText`、`ChevronLeft`／`ChevronRight`）；附件連結後加 `ExternalLink`（`aria-hidden`，讀螢幕讀文字補充）；說明氣泡沿用 tooltip 原語的「?」。本次沒有其他新圖示。
 
-| 用途                           | 語意 token                                                                                                                                                                                                         |
-| :----------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 成員管理三張卡片               | `components/ui/card` 既有：`--color-white` 底、`--color-border` 框、`--radius-lg`、內距 `--space-lg`；卡片間距 `--space-md`                                                                                        |
-| 卡片標題 h2、副標              | 標題 `--text-body`、粗體、`--color-ink`；副標 `--text-meta`、`--color-ink-muted`（原型 `--color-text-soft`，W2）                                                                                                   |
-| 入口標題 h3、說明              | 標題 `--text-body`、粗體；說明 `--text-meta`、`--color-ink-muted`                                                                                                                                                  |
-| 兩個入口的格線                 | 欄距 `--space-md`；搜尋列元件間距 `--space-sm`                                                                                                                                                                     |
-| 表格                           | `components/ui/data-table` 既有：表頭底 `--color-slate-50`、表頭字 `--text-label`、大寫、`--color-ink-muted`；格字 `--text-meta`、`--color-ink`；列線 `--color-border-muted`；外框 `--color-border`、`--radius-md` |
-| 姓名、電子郵件、帳號           | 姓名粗體 `--color-ink`；電子郵件 `--color-ink-muted`；帳號等寬字 `--text-label`、`--color-ink-muted`                                                                                                               |
-| 徽章                           | 見「控制項變體與底色」；字 `--text-label`                                                                                                                                                                          |
-| 列上操作間距、停用原因         | 兩顆間距 `--space-sm`；原因 `--text-label`、`--color-ink-muted`                                                                                                                                                    |
-| 審核指派的「未指派」、池子兩列 | `--text-meta`、`--color-ink-muted`；池子上方分隔線 `--color-border`，上下間距 `--space-sm`                                                                                                                         |
-| 分頁列                         | `components/ui/pagination` 既有；上框 `--color-border`                                                                                                                                                             |
-| 角色卡（標記說明）             | `--color-slate-50` 底、`--color-border` 框、`--radius-lg`、內距 `--space-md`；標題 `--text-body`、粗體                                                                                                             |
-| 定義清單                       | 沿用 #764 `BasicInfoView` 的 token（標籤 `--text-label`、值 `--text-caption`、分隔 `--color-border-muted`、必填 `*` `--color-error`）                                                                              |
-| 附件連結                       | `--color-primary-strong`，hover 底線                                                                                                                                                                               |
-| 小樣本忠告、欄位說明           | `--text-label`、`--color-ink-muted`                                                                                                                                                                                |
-| 重設標籤                       | Badge `warning`：`--color-warning-bg`、`--color-warning-border`、`--color-warning`                                                                                                                                 |
-| 隔離風險說明                   | `components/ui/alert` 的 warning：`--color-warning-bg`、`--color-warning-border`、`--color-warning`                                                                                                                |
-| 勾選清單                       | 原生 checkbox `accent-color: var(--color-primary)`；項目間距 `--space-sm`；字 `--text-meta`、`--color-ink`                                                                                                         |
-| 審核設定分隔線                 | `components/ui/separator` 既有（`--color-border`）                                                                                                                                                                 |
-| 錯誤列                         | `FieldError` 既有：`--text-label`、`--color-error`                                                                                                                                                                 |
-| 對話框                         | `components/ui/dialog` 既有，中尺寸 520                                                                                                                                                                            |
-| 骨架                           | `components/ui/skeleton` 既有                                                                                                                                                                                      |
-| 焦點                           | `--color-primary` 的焦點環（原語既有）                                                                                                                                                                             |
-| W4 新變體                      | `warning-soft`：底 `--color-warning-bg`、框 `--color-warning-border`、字 `--color-warning`；hover 框 `--color-warning`（比照 `success-soft`）                                                                      |
+| 用途                           | 語意 token                                                                                                                                                                                                            |
+| :----------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 成員管理三張卡片               | `components/ui/card` 既有：`--color-white` 底、`--color-border` 框、`--radius-lg`、內距 `--space-lg`；卡片間距 `--space-md`                                                                                           |
+| 卡片標題 h2、副標              | 標題字型 `--font-sans`（Inter，與概覽、#764 區塊標題一致；原型 `--font-serif-display` Crimson Pro，W12）、`--text-body`、粗體、`--color-ink`；副標 `--text-meta`、`--color-ink-muted`（原型 `--color-text-soft`，W2） |
+| 入口標題 h3、說明              | 標題 `--text-body`、粗體；說明 `--text-meta`、`--color-ink-muted`                                                                                                                                                     |
+| 兩個入口的格線                 | 欄距 `--space-md`；搜尋列元件間距 `--space-sm`                                                                                                                                                                        |
+| 表格                           | `components/ui/data-table` 既有：表頭底 `--color-slate-50`、表頭字 `--text-label`、大寫、`--color-ink-muted`；格字 `--text-meta`、`--color-ink`；列線 `--color-border-muted`；外框 `--color-border`、`--radius-md`    |
+| 姓名、電子郵件、帳號           | 姓名粗體 `--color-ink`；電子郵件 `--color-ink-muted`；帳號等寬字 `--text-label`、`--color-ink-muted`                                                                                                                  |
+| 徽章                           | 見「控制項變體與底色」；字 `--text-label`                                                                                                                                                                             |
+| 列上操作間距、停用原因         | 兩顆間距 `--space-sm`；原因 `--text-label`、`--color-ink-muted`                                                                                                                                                       |
+| 審核指派的「未指派」、池子兩列 | `--text-meta`、`--color-ink-muted`；池子上方分隔線 `--color-border`，上下間距 `--space-sm`                                                                                                                            |
+| 分頁列                         | `components/ui/pagination` 既有；上框 `--color-border`                                                                                                                                                                |
+| 角色卡（標記說明）             | `--color-slate-50` 底、`--color-border` 框、`--radius-lg`、內距 `--space-md`；標題 `--text-body`、粗體                                                                                                                |
+| 定義清單                       | 沿用 #764 `BasicInfoView` 的 token（標籤 `--text-label`、值 `--text-caption`、分隔 `--color-border-muted`、必填 `*` `--color-error`）                                                                                 |
+| 附件連結                       | `--color-primary-strong`，hover 底線                                                                                                                                                                                  |
+| 小樣本忠告、欄位說明           | `--text-label`、`--color-ink-muted`                                                                                                                                                                                   |
+| 重設標籤                       | Badge `warning`：`--color-warning-bg`、`--color-warning-border`、`--color-warning`                                                                                                                                    |
+| 隔離風險說明                   | `components/ui/alert` 的 warning：`--color-warning-bg`、`--color-warning-border`、`--color-warning`                                                                                                                   |
+| 勾選清單                       | 原生 checkbox `accent-color: var(--color-primary)`；項目間距 `--space-sm`；字 `--text-meta`、`--color-ink`                                                                                                            |
+| 審核設定分隔線                 | `components/ui/separator` 既有（`--color-border`）                                                                                                                                                                    |
+| 錯誤列                         | `FieldError` 既有：`--text-label`、`--color-error`                                                                                                                                                                    |
+| 對話框                         | `components/ui/dialog` 既有，中尺寸 520                                                                                                                                                                               |
+| 骨架                           | `components/ui/skeleton` 既有                                                                                                                                                                                         |
+| 焦點                           | `--color-primary` 的焦點環（原語既有）                                                                                                                                                                                |
+| W4 新變體                      | `warning-soft`：底 `--color-warning-bg`、框 `--color-warning-border`、字 `--color-warning`；hover 框 `--color-warning`（比照 `success-soft`）                                                                         |
 
 深色主題不另寫：以上全是語意 token，由 `html[data-theme="dark"]` 換值；沿用元件的深色表現不變。
 
@@ -615,7 +616,7 @@ namespace：本單的字面放 `taskDetail` 的 `members.*` 與 `settings.guidel
 
 ## 原型同步備註
 
-`task-detail.html` 不是凍結頁。2026-12-16 裁定的原型同步已由 #1093 做完；下表逐項列出本份 E1–E3、W1–W11 要不要回寫原型，ops 在歸檔前依此核對，需要做的開或補到該頁的同步單（AGENTS.md「Prototype sync」）。
+`task-detail.html` 不是凍結頁。2026-12-16 裁定的原型同步已由 #1093 做完；下表逐項列出本份 E1–E3、W1–W12 要不要回寫原型，ops 在歸檔前依此核對，需要做的開或補到該頁的同步單（AGENTS.md「Prototype sync」）。
 
 | 項目                         | 原型現況                       | 規格或裁定                   | 處理         | 理由                                                                                            |
 | :--------------------------- | :----------------------------- | :--------------------------- | :----------- | :---------------------------------------------------------------------------------------------- |
@@ -633,6 +634,7 @@ namespace：本單的字面放 `taskDetail` 的 `members.*` 與 `settings.guidel
 | W9 徽章                      | 方角、本頁色                   | —                            | 不做         | 前端共用 Badge；全站裁定另議                                                                    |
 | W10 空值 `—`                 | `-`                            | —                            | 做（核可後） | 統一 U+2014                                                                                     |
 | W11 尚無異動                 | 永遠有示範值                   | SA 待決 20                   | 做（核可後） | 加一個沒有紀錄的範例任務或模擬參數                                                              |
+| W12 卡片標題字型             | Crimson Pro                    | `brand.md` 標題字型          | 不做         | 全站字型決定待維護者裁定；前端標題樣式全站共用，不在本單分頁改                                  |
 
 ## 待決問題
 
