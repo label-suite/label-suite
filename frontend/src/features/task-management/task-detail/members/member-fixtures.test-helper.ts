@@ -6,7 +6,12 @@
  * tests' business (testing-agent-rules T1). No answers, dataset content or
  * test-set data (Hard Rule 6). Only tests import it.
  */
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
+import { createElement, type ReactNode } from "react";
+import { MemoryRouter } from "react-router";
 
 import type {
   ErrorResponse,
@@ -16,9 +21,26 @@ import type {
   TaskMembershipImpactData,
   TaskReviewerAssignmentData,
 } from "@/api/generated/label-suite.schemas";
+import { createQueryClient } from "@/app/query-client";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 
 import { TASK_ID } from "../task-detail-fixtures.test-helper";
+
+/** The member management address of the task. */
+export const MEMBERS_URL = `/task-management/task-detail?task_id=${TASK_ID}&tab=member-management`;
+
+/** Renders `ui` in a fresh query cache and a memory router at `url`. */
+export function renderMembers(ui: ReactNode, url: string = MEMBERS_URL) {
+  const client: QueryClient = createQueryClient();
+  const view = render(
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(MemoryRouter, { initialEntries: [url] }, ui),
+    ),
+  );
+  return { ...view, client, user: userEvent.setup() };
+}
 
 /** The absolute URL of one member endpoint of the task. */
 export function memberUrl(path: string): string {

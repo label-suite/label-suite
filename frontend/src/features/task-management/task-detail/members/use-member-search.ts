@@ -22,6 +22,9 @@ import { lostAccess } from "./use-member-list";
 /** How long the typing pauses before a search is sent. */
 export const SEARCH_PAUSE_MS = 300;
 
+/** The two roles a member can be added or invited as, in the prototype's order. */
+export const ADDABLE_ROLES: readonly GetTaskMemberSearchTaskRole[] = ["annotator", "reviewer"];
+
 /** The longest keyword the API takes. */
 export const SEARCH_MAX_LENGTH = 100;
 
