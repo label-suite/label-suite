@@ -3059,8 +3059,8 @@ sequenceDiagram
 | `PUT /tasks/{taskId}/task-guideline`（`updateTaskGuideline`） | `task.detail.edit` + `TASK_GUIDELINE_WRITABLE` | multipart：一段 `payload`（revision、兩組說明文字、兩組要保留的既有附件序號、強制顯示）加兩組新附件；四個內容欄位真的改過才新增一列指引版本 |
 | `GET /tasks/{taskId}/task-guideline-attachments/{versionNo}/{group}/{index}`（`getTaskGuidelineAttachment`） | `task.detail.view` | 以版本號、組別與序號定位一個附件，串流回檔案本身（`Content-Disposition: attachment`）；指引版本不可變，同一個網址永遠是同一個檔案 |
 | `PUT /tasks/{taskId}/task-sampling`（`updateTaskSampling`） | `task.detail.edit` + `TASK_DRAFT_ONLY` | 每回合抽樣筆數、最少標記者數、資料隔離一次存進去；關掉隔離要帶 `confirmIsolationOff: true`；隔離真的變動時同一個交易寫一筆 `task.isolation_changed` |
-| `GET /tasks/{taskId}/task-review-roster`（`getTaskReviewRoster`） | `task.detail.edit` | 編輯審核設定的人選：任務裡每一位啟用中的審核員的成員資格識別碼、姓名、有沒有被勾為審核員與仲裁者，以及 `revision` |
-| `PUT /tasks/{taskId}/task-review-roster`（`updateTaskReviewRoster`） | `task.detail.edit` + `TASK_DRAFT_ONLY` | 整份審核員名冊（依顯示順序的成員資格識別碼與是否為仲裁者）一次存進去 |
+| `GET /tasks/{taskId}/task-review-roster`（`getTaskReviewRoster`） | `task.members.manage` | 編輯審核設定的人選：任務裡每一位啟用中的審核員的成員資格識別碼、姓名、有沒有被勾為審核員與仲裁者，以及 `revision` |
+| `PUT /tasks/{taskId}/task-review-roster`（`updateTaskReviewRoster`） | `task.members.manage` + `TASK_DRAFT_ONLY` | 整份審核員名冊（依顯示順序的成員資格識別碼與是否為仲裁者）一次存進去 |
 
 - **兩個狀態條件**：`TaskStatusCondition` 的兩個實例。`TASK_DRAFT_ONLY` 放行草稿，拒絕時 `409 TASK_NOT_DRAFT`；`TASK_GUIDELINE_WRITABLE` 放行草稿與等待 IAA 確認，拒絕時丟它自己的錯誤。等待 IAA 確認時送來的強制顯示與存著的不同，service 回 `409 TASK_NOT_DRAFT`、什麼都不寫，與「強制顯示只限草稿」同一個碼。
 - **寫入骨架**：三個儲存都是 [§03-03 調整任務設定](#03-03-調整任務設定) 那一套：讀、比 revision（`409 TASK_SETTINGS_CONFLICT`）、內容檢查（`400 TASK_SETTINGS_INVALID`，`errors` 只有路徑與代碼）、沒變就不寫、條件式 `UPDATE task`（狀態在放行集合裡、未封存、`updated_at` 等於帶回的值、呼叫者仍是有效專案負責人）、在同一個交易裡讀回、最後 commit。0 列時的原因由 `service/refusal.py` 的 `explain_refusal` 說明，基本資料與標記設定的 `_refusal` 改呼叫它。
