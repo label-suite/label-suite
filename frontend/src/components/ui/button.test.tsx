@@ -8,7 +8,7 @@ import { attachUtilityCss } from "@/test/utility-css";
 import { Button, buttonSizeValues, buttonVariantValues } from "./button";
 
 describe("Button declarations", () => {
-  it("declares the six variants of the approved screen and the four row-action tints, without link", () => {
+  it("declares the six variants of the approved screen and the five row-action tints, without link", () => {
     expect([...buttonVariantValues]).toEqual([
       "default",
       "cta",
@@ -20,6 +20,7 @@ describe("Button declarations", () => {
       "error-soft",
       "info-soft",
       "neutral-outline",
+      "warning-soft",
     ]);
     expect(buttonVariantValues).not.toContain("link");
   });
@@ -218,4 +219,24 @@ describe("Button aria-disabled", () => {
       expect(onClick).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("Button warning-soft", () => {
+  it("draws the warning tint from the warning tokens only, with a warning hover border", () => {
+    render(<Button variant="warning-soft">Disable</Button>);
+    const button = screen.getByRole("button", { name: "Disable" });
+
+    expect(button).toHaveClass(
+      "bg-warning-bg",
+      "border-warning-border",
+      "text-warning",
+      "hover:border-warning",
+    );
+    const tint = [...button.classList].filter((name) =>
+      /^(?:hover:)?(?:bg|border|text)-/.test(name),
+    );
+    expect(tint.filter((name) => !name.includes("warning") && !name.startsWith("text-("))).toEqual(
+      [],
+    );
+  });
 });

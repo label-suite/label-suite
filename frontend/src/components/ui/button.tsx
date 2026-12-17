@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
  * The variants the approved screen uses (ui-design.md §/dev/gallery, Q10),
  * then the four tinted row actions of button.css `.mini-btn-*` (user-management
  * ui-design §元件樹 RowActions): success, error and info soft fills and a
- * neutral outline. shadcn's `link` is removed on purpose; the gallery's
+ * neutral outline, and the warning soft fill of `.mini-btn-warning` (task members
+ * ui-design W4). shadcn's `link` is removed on purpose; the gallery's
  * completeness test reads this array at run time, so a variant added here
  * must also be shown there.
  */
@@ -24,6 +25,7 @@ export const buttonVariantValues = [
   "error-soft",
   "info-soft",
   "neutral-outline",
+  "warning-soft",
 ] as const;
 
 /**
@@ -47,6 +49,7 @@ const variantClasses = {
   "error-soft": "border-error-border bg-error-bg text-error hover:border-error",
   "info-soft": "border-info-border bg-info-bg text-info hover:border-info",
   "neutral-outline": "border-border bg-card text-foreground hover:border-ring hover:text-primary",
+  "warning-soft": "border-warning-border bg-warning-bg text-warning hover:border-warning",
 } satisfies Record<ButtonVariant, string>;
 
 const sizeClasses = {
