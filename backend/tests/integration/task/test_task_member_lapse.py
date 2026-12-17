@@ -3,9 +3,11 @@
 
 A registered handler is called once when a membership is disabled and once when it is
 removed, never when it is enabled, inside the member change's transaction: a handler that
-raises rolls the whole change back. A disabled reviewer leaves the effective roster and
-comes back when enabled; a removed reviewer's roster row is deleted, and joining again
-does not bring it back.
+raises rolls the whole change back. The registry ships ``AnnotatorWorkRelease``; these
+tests swap in their own handlers to watch the hand-off point itself, and
+``test_annotator_work_release.py`` covers what the shipped one writes. A disabled
+reviewer leaves the effective roster and comes back when enabled; a removed reviewer's
+roster row is deleted, and joining again does not bring it back.
 """
 
 import uuid

@@ -7,8 +7,11 @@ reviewer's pending reviews). It must not commit or roll back; any exception it r
 makes the member change roll back as a whole and pass on unchanged. Handlers make no
 assumption about each other's order.
 
-The registry ships empty: the work tables do not exist yet. A later change registers a
-handler by adding it to the tuple here, without changing member management.
+The registry holds the annotator side, ``AnnotatorWorkRelease`` (submission-tables design
+D4): an annotator's unsubmitted slots in an open cycle go back to unassigned and their
+drafts are abandoned, while submitted slots are kept. The reviewer side (pending reviews
+back to the unassigned pool) lands with the review tables, which add their handler to the
+tuple here without changing member management. A project leader holds no work.
 """
 
 import uuid
@@ -19,6 +22,7 @@ from typing import Literal, Protocol, runtime_checkable
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import TaskRole
+from app.modules.task.service.annotation_work import AnnotatorWorkRelease
 
 __all__ = ["MEMBERSHIP_LAPSE_HANDLERS", "LapseKind", "MembershipLapse", "MembershipLapseHandler"]
 
@@ -62,5 +66,5 @@ class MembershipLapseHandler(Protocol):
         ...
 
 
-MEMBERSHIP_LAPSE_HANDLERS: tuple[MembershipLapseHandler, ...] = ()
+MEMBERSHIP_LAPSE_HANDLERS: tuple[MembershipLapseHandler, ...] = (AnnotatorWorkRelease(),)
 """Every handler called when a membership is disabled or removed."""

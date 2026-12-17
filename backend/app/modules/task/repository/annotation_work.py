@@ -1,18 +1,26 @@
 """Data access of the annotation work (repository layer; submission-tables design D6-D8).
 
 Only slots of runs whose cycle is still open count as held work: a closed cycle is
-history. ``open_annotation_counts`` counts each membership's held slots that have no
-submitted record; ``current_record`` reads an annotator's own live record of a slot.
-Nothing here commits: the caller owns the transaction.
+history. Releasing a lapsed annotator's work is three statements in the member change's
+transaction, in the global lock order ``task`` -> ``task_membership`` ->
+``task_annotation_assignment`` (by ``id``) -> ``annotation_record``:
+``lock_held_assignments`` takes the slots' row locks first, so ``abandon_drafts`` and
+``release_unsubmitted``, each a new statement with a new snapshot on PostgreSQL, see a
+submission committed while the lock was awaited. SQLite emits no ``FOR UPDATE``; its
+database write lock serializes the writers. ``open_annotation_counts`` counts each
+membership's held slots that have no submitted record; ``current_record`` reads an
+annotator's own live record of a slot. Nothing here commits: the caller owns the
+transaction.
 """
 
+import typing
 import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, and_, exists, func, select
+from sqlalchemy import ColumnElement, CursorResult, Select, and_, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import (
@@ -71,6 +79,19 @@ def _open_runs(task_id: uuid.UUID) -> Select[uuid.UUID]:
     )
 
 
+def _held_by(task_id: uuid.UUID, membership_id: uuid.UUID) -> ColumnElement[bool]:
+    """The task's slots in an open cycle assigned to ``membership_id``."""
+    return and_(
+        TaskAnnotationAssignment.task_id == task_id,
+        TaskAnnotationAssignment.assignee_membership_id == membership_id,
+        TaskAnnotationAssignment.task_run_id.in_(_open_runs(task_id)),
+    )
+
+
+def _rowcount(result: object) -> int:
+    return int(typing.cast("CursorResult[Any]", result).rowcount)
+
+
 def _submitted() -> ColumnElement[bool]:
     """The slot of the enclosing statement has a submitted record."""
     return exists().where(
@@ -90,6 +111,88 @@ class AnnotationWorkRepository:
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def lock_held_assignments(
+        self, task_id: uuid.UUID, membership_id: uuid.UUID
+    ) -> list[uuid.UUID]:
+        """Lock the membership's slots in an open cycle, in ``id`` order.
+
+        On PostgreSQL this waits for any transaction holding one of the slots, such as a
+        submission, and takes the row locks in ascending ``id`` so two lockers of several
+        slots cannot deadlock; SQLite adds no clause.
+
+        Args:
+            task_id: The task.
+            membership_id: The lapsed membership.
+
+        Returns:
+            The locked slots' ids, ascending.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        rows = await self._session.scalars(
+            select(TaskAnnotationAssignment.id)
+            .where(_held_by(task_id, membership_id))
+            .order_by(TaskAnnotationAssignment.id)
+            .with_for_update(of=TaskAnnotationAssignment)
+        )
+        return list(rows)
+
+    async def abandon_drafts(
+        self, task_id: uuid.UUID, membership_id: uuid.UUID, at: datetime
+    ) -> int:
+        """Abandon the membership's saved drafts in an open cycle; the author is kept.
+
+        Args:
+            task_id: The task.
+            membership_id: The lapsed membership, the drafts' author.
+            at: The abandoning time; the member change's ``now``.
+
+        Returns:
+            How many drafts were abandoned.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        result = await self._session.execute(
+            update(AnnotationRecord)
+            .where(
+                AnnotationRecord.task_id == task_id,
+                AnnotationRecord.author_membership_id == membership_id,
+                AnnotationRecord.status == "saved",
+                AnnotationRecord.run_id.in_(_open_runs(task_id)),
+            )
+            .values(status="abandoned", abandoned_at=at)
+            .execution_options(synchronize_session=False)
+        )
+        return _rowcount(result)
+
+    async def release_unsubmitted(
+        self, task_id: uuid.UUID, membership_id: uuid.UUID, at: datetime
+    ) -> int:
+        """Unassign the membership's slots in an open cycle that have no submitted record.
+
+        A submitted slot keeps its assignee.
+
+        Args:
+            task_id: The task.
+            membership_id: The lapsed membership.
+            at: The slots' new ``updated_at``; the member change's ``now``.
+
+        Returns:
+            How many slots went back to unassigned.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        result = await self._session.execute(
+            update(TaskAnnotationAssignment)
+            .where(_held_by(task_id, membership_id), ~_submitted())
+            .values(assignee_membership_id=None, updated_at=at)
+            .execution_options(synchronize_session=False)
+        )
+        return _rowcount(result)
 
     async def open_annotation_counts(
         self, task_id: uuid.UUID, membership_ids: Collection[uuid.UUID]
