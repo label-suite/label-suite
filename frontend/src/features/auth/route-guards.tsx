@@ -8,7 +8,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Navigate, Outlet, useSearchParams } from "react-router";
+import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 
 import { getGetTaskRoleSummaryQueryKey } from "@/api/generated/label-suite";
 
@@ -36,11 +36,14 @@ export function RequireAuthRoute() {
 /**
  * Accepts the URL's task invitation once someone is signed in (task-members-settings
  * design D10), then reports it done; true at once when the URL carries none.
+ * Only the sign-in page, where the mail's link lands, reads the parameter: the
+ * other public pages under this guard never accept anything.
  * Whatever the answer, the person goes on, and the task-role summary is read again.
  */
 function useTaskInvitationAccepted(signedIn: boolean): boolean {
   const [search] = useSearchParams();
-  const token = readTaskInvitation(search);
+  const { pathname } = useLocation();
+  const token = pathname === LOGIN_PATH ? readTaskInvitation(search) : null;
   const queryClient = useQueryClient();
   const [done, setDone] = useState(false);
   // StrictMode runs the effect twice; the invitation is sent once.

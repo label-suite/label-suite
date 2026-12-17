@@ -192,4 +192,21 @@ describe("已登入的人不會看到只給未登入的人的頁面", () => {
     expect(screen.queryByRole("region", { name: "登入" })).toBeNull();
     expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
   });
+
+  it.each([
+    "/account/register?taskInvitation=abc123",
+    "/account/forgot-password?taskInvitation=abc123",
+    "/account/reset-password?taskInvitation=abc123",
+  ])("accepts nothing from %s, only the sign-in page reads the parameter", async (path) => {
+    acceptAnswering(200);
+    server.use(signedInHandler(SPEC_MEMBER));
+
+    const current = openAt(path);
+
+    await waitFor(() => {
+      expect(url(current)).toBe(LANDING);
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
+    expect(accepted).toEqual([]);
+  });
 });
