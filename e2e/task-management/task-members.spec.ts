@@ -286,6 +286,39 @@ test.describe("the list and its pages", () => {
     await expect(confirmDialog(page)).toHaveCount(0);
     await expect(cellsOf(row).nth(4)).toHaveText("啟用");
   });
+
+  for (const viewport of [
+    { width: 768, height: 900 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`[03-03-S177][03-03-S343] 窄螢幕操作欄兩顆同一列 (${viewport.width})`, async ({
+      page,
+    }) => {
+      const { task, account } = await leaderWith(page);
+      const annotator = joined(task, "annotator", "窄欄標記員");
+      await page.setViewportSize(viewport);
+      await openMembers(page, task);
+
+      for (const [name, role] of [
+        [annotator.name, "標記員"],
+        [account.name, "專案負責人"],
+      ] as const) {
+        const remove = await rowButton(page, "移除", name, role).boundingBox();
+        const toggle = await rowButton(page, "停用", name, role).boundingBox();
+        // Side by side on one line, 「移除」 first, as the prototype's .inline-actions.
+        expect(Math.abs((remove?.y ?? 0) - (toggle?.y ?? -100))).toBeLessThan(2);
+        expect(remove?.x ?? 0).toBeLessThan(toggle?.x ?? 0);
+      }
+      // The reason spans the column the two buttons set, not a sliver of it.
+      const remove = await rowButton(page, "移除", account.name, "專案負責人").boundingBox();
+      const toggle = await rowButton(page, "停用", account.name, "專案負責人").boundingBox();
+      const note = await memberRow(page, account.name, "專案負責人")
+        .getByText(LAST_LEADER)
+        .boundingBox();
+      const buttonsWidth = (toggle?.x ?? 0) + (toggle?.width ?? 0) - (remove?.x ?? 0);
+      expect(note?.width ?? 0).toBeGreaterThanOrEqual(buttonsWidth - 1);
+    });
+  }
 });
 
 test.describe("search and add", () => {

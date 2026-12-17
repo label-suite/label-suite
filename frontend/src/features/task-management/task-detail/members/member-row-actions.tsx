@@ -46,7 +46,8 @@ export function MemberRowActions({
 
   return (
     <div className="flex flex-col items-start gap-(--space-xs)">
-      <div className="flex flex-wrap gap-(--space-sm)">
+      {/* One line, as the prototype's .inline-actions: the pair sets the column's width. */}
+      <div className="flex flex-nowrap gap-(--space-sm) whitespace-nowrap">
         {access.remove === "hidden" ? null : (
           <Button
             id={ids.remove}
