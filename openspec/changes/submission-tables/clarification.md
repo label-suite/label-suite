@@ -155,7 +155,7 @@ SD-1 到 SD-5 是交給後續 change 的技術待決，已在 system-design 指�
 - 不改產品行為以外的端點；`openapi.json` 應為零差異，tasks 要有契約漂移檢查。
 - migration 只有 `CREATE TABLE` 與 `CREATE INDEX`，兩種資料庫都要驗 upgrade → downgrade → upgrade。
 - 交接處理器先鎖名額再寫；PostgreSQL 的並發測試照 #766 的競態測試寫法。
-- `current_record` 是讀作答的唯一出口，要有負向測試：接手的人讀不到前任的作答。
+- `current_record` 是標記員讀自己那一份作答的唯一出口（審核員與專案負責人的讀取由 #780、#770 各自的函式做，都不得把已放棄的紀錄回給接手的人），要有負向測試：接手的人讀不到前任的作答。
 - ledger：結清 `03-03-S179`、`S180`、`S181` 指向 #772 的項目，必要時補 `owner`。
 - `ops` 在歸檔時：
   - 在 #768 本文記 Q3 的依賴待確認。
