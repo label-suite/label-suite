@@ -334,16 +334,24 @@ class TaskSectionUpdateService:
 
 
 def build_task_section_update_service(
-    db: AsyncSession, *, recorder: AuditRecorder | None = None
+    db: AsyncSession,
+    *,
+    recorder: AuditRecorder | None = None,
+    reader: TaskSettingsService | None = None,
 ) -> TaskSectionUpdateService:
     """Return the service over ``db``.
 
     Args:
         db: The request's session.
         recorder: A stand-in audit recorder, for fault injection in tests.
+        reader: A stand-in settings reader, for fault injection in tests; built over
+            ``db`` when omitted.
     """
     return TaskSectionUpdateService(
-        db, roles=TaskRoleReader(), reader=TaskSettingsService(db), recorder=recorder
+        db,
+        roles=TaskRoleReader(),
+        reader=reader or TaskSettingsService(db),
+        recorder=recorder,
     )
 
 

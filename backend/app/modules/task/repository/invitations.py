@@ -56,6 +56,24 @@ class TaskInvitationRepository:
         )
         return bool(found)
 
+    async def find(
+        self, task_id: uuid.UUID, invitation_id: uuid.UUID
+    ) -> TaskMemberInvitation | None:
+        """Return one invitation of the task, or ``None``.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        found: TaskMemberInvitation | None = await self._session.scalar(
+            select(TaskMemberInvitation)
+            .where(
+                TaskMemberInvitation.id == invitation_id,
+                TaskMemberInvitation.task_id == task_id,
+            )
+            .execution_options(populate_existing=True)
+        )
+        return found
+
     async def find_by_token_hash(self, token_hash: str) -> TaskMemberInvitation | None:
         """Return the invitation whose link code hashes to ``token_hash``, or ``None``.
 

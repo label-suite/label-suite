@@ -216,7 +216,7 @@ class TaskMemberInvitationService:
     async def _record(
         self, task_id: uuid.UUID, grant: AccessGrant, email: str, role: str, token: str
     ) -> TaskMemberData:
-        """Lock the task and record the sent invitation in a new transaction."""
+        """Lock the task, record the sent invitation and read it back; commit last."""
         now = self._clock()
         invitation = TaskMemberInvitation(
             id=uuid.uuid4(),
@@ -241,25 +241,29 @@ class TaskMemberInvitationService:
                 await self._invitations.add(invitation)
             except IntegrityError:
                 raise TaskMemberDuplicateError from None
+            stored = await self._invitations.find(task_id, invitation.id)
+            if stored is None:
+                raise LookupError("the recorded invitation cannot be read back")
+            data = TaskMemberData.model_validate(
+                {
+                    "kind": "invitation",
+                    "id": stored.id,
+                    "name": None,
+                    "deleted_code": None,
+                    "email": stored.email,
+                    "task_role": stored.task_role,
+                    "status": "invited",
+                    "review_load": None,
+                    "joined_at": stored.created_at,
+                    "last_activity_at": None,
+                    "last_active_leader": False,
+                }
+            )
             await self._db.commit()
         except BaseException:
             await self._db.rollback()
             raise
-        return TaskMemberData.model_validate(
-            {
-                "kind": "invitation",
-                "id": invitation.id,
-                "name": None,
-                "deleted_code": None,
-                "email": email,
-                "task_role": role,
-                "status": "invited",
-                "review_load": None,
-                "joined_at": now,
-                "last_activity_at": None,
-                "last_active_leader": False,
-            }
-        )
+        return data
 
 
 def build_task_member_invitation_service(
