@@ -21,13 +21,22 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.main import create_app
 from app.modules.task.models import (
+    AnnotationHistoryEvent,
+    AnnotationRecord,
+    Submission,
     Task,
+    TaskAnnotationAssignment,
     TaskConfigVersion,
     TaskCreationRequest,
     TaskGuidelineVersion,
     TaskMemberInvitation,
     TaskMembership,
     TaskReviewerRosterMember,
+    TaskRun,
+    TaskRunCycle,
+    TaskRunItem,
+    TaskSampleSnapshot,
+    TaskTrialRound,
 )
 from tests.conftest import run_alembic
 from tests.integration.conftest import reset_audit_schema
@@ -36,6 +45,15 @@ from tests.support.registration import mail_settings, serve
 from tests.support.resend import FakeResend
 
 TASK_TABLES = (
+    AnnotationHistoryEvent,
+    AnnotationRecord,
+    Submission,
+    TaskAnnotationAssignment,
+    TaskRunItem,
+    TaskRun,
+    TaskSampleSnapshot,
+    TaskTrialRound,
+    TaskRunCycle,
     TaskReviewerRosterMember,
     TaskMemberInvitation,
     TaskMembership,
