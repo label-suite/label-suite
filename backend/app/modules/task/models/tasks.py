@@ -1,16 +1,18 @@
-"""ORM model of a task (``task``), first two batches of columns (data-table-dictionary §五).
+"""ORM model of a task (``task``), first three batches of columns (data-table-dictionary §五).
 
 The first batch is the nine columns that the task list, deleting a draft task and
 task-scoped authorization need; the second batch is the four that task creation writes
 (the current guideline version, the sampling count, data isolation and the forced
-guideline). The other columns of the dictionary's target shape land with the tables they
-depend on.
+guideline); the third batch is the two that the sampling settings and the reset marks of
+the task settings tab need (the minimum annotator count and the reset setting keys). The
+other columns of the dictionary's target shape land with the tables they depend on.
 """
 
 import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     ForeignKey,
@@ -20,8 +22,10 @@ from sqlalchemy import (
     String,
     Uuid,
     false,
+    text,
     true,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.clock import utc_now
@@ -29,6 +33,9 @@ from app.core.db import Base, UtcDateTime
 from app.modules.task.statuses import TASK_STATUSES
 
 __all__ = ["Task"]
+
+MIN_ANNOTATORS_FLOOR = 2
+"""Smallest allowed ``min_annotators``; also the server default of the column."""
 
 
 class Task(Base):
@@ -44,7 +51,8 @@ class Task(Base):
     adding the versions, whose ``task_id`` is checked at once. Archiving is reversible and
     both archive columns are set or cleared together. The upper bound of
     ``sampling_value`` (below the dataset's record count) is checked by the application;
-    the database only knows it is at least 1.
+    the database only knows it is at least 1. ``reset_setting_keys`` lists the settings an
+    impact confirmation reset that the project leader has not saved again since.
     """
 
     __tablename__ = "task"
@@ -76,6 +84,9 @@ class Task(Base):
             initially="DEFERRED",
         ),
         CheckConstraint("sampling_value >= 1", name="sampling_value_positive"),
+        # The text must stay equal to the migration's MIN_ANNOTATORS_CONDITION
+        # (tests/unit/test_check_constraints_match_migrations.py).
+        CheckConstraint(f"min_annotators >= {MIN_ANNOTATORS_FLOOR}", name="min_annotators_minimum"),
         Index("ix_task_updated_at_id", "updated_at", "id"),
         {"comment": "Tasks; holds only the current settings and version pointers."},
     )
@@ -105,6 +116,21 @@ class Task(Base):
     sampling_value: Mapped[int] = mapped_column(
         Integer,
         comment="Records sampled per round; at least 1 and below the dataset's record count.",
+    )
+    min_annotators: Mapped[int] = mapped_column(
+        Integer,
+        default=MIN_ANNOTATORS_FLOOR,
+        server_default=text(str(MIN_ANNOTATORS_FLOOR)),
+        comment="Fewest annotators per record; at least 2, and 2 for every task at first.",
+    )
+    reset_setting_keys: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        default=list,
+        server_default=text("'[]'"),
+        comment=(
+            "Setting keys reset by an impact confirmation and not saved again since; "
+            "an empty list means none."
+        ),
     )
     isolation_enabled: Mapped[bool] = mapped_column(
         Boolean,

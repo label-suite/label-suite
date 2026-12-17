@@ -2,7 +2,7 @@
 
 The revision adds ``task_guideline_version``, ``task_creation_request`` and the second batch
 of ``task`` columns, and runs in either direction only while ``task`` is empty. These tests
-check that it sits on the ceiling-fix revision as the only head, and cover the upgrade →
+check that it sits on the ceiling-fix revision under the task-member head, and cover the upgrade →
 downgrade → upgrade round trip and both stops on SQLite and PostgreSQL; the structure at
 head is checked in ``tests/integration/task/test_task_schema.py``.
 
@@ -43,14 +43,16 @@ pytestmark = pytest.mark.integration
 
 CEILING_FIX_REVISION = "62c090bfe99d"
 TASK_CREATION_REVISION = "be8c6af4c475"
+TASK_MEMBER_REVISION = "5fc62f3609c4"
 TASK_CREATION_TABLES = frozenset({"task_guideline_version", "task_creation_request"})
 TASK_SECOND_BATCH = frozenset(
     {"current_guideline_version_id", "sampling_value", "isolation_enabled", "force_guideline"}
 )
 
 
-def test_the_task_creation_revision_sits_on_the_ceiling_data_fix_as_the_only_head() -> None:
+def test_the_task_creation_revision_sits_on_the_ceiling_data_fix_under_the_member_head() -> None:
     chain = {
+        TASK_MEMBER_REVISION: TASK_CREATION_REVISION,
         TASK_CREATION_REVISION: CEILING_FIX_REVISION,
         CEILING_FIX_REVISION: "c5917723a094",
         "c5917723a094": "504d4e0682a9",
@@ -58,7 +60,7 @@ def test_the_task_creation_revision_sits_on_the_ceiling_data_fix_as_the_only_hea
 
     script = ScriptDirectory.from_config(alembic_config())
 
-    assert script.get_heads() == [TASK_CREATION_REVISION]
+    assert script.get_heads() == [TASK_MEMBER_REVISION]
     assert {r: getattr(script.get_revision(r), "down_revision", None) for r in chain} == chain
 
 
@@ -219,6 +221,8 @@ async def test_task_creation_downgrade_stops_when_task_has_rows(db_engine: Async
         async with async_sessionmaker(db_engine, expire_on_commit=False)() as db:
             user = await add_user(db, email="task-creation-down@example.test", plain=None)
             await add_task(db, created_by=user.id)
+        # The task-member revision above steps down with rows; this one must not.
+        await run_alembic(db_engine, "downgrade", TASK_CREATION_REVISION)
         before = await _shape(db_engine)
 
         with pytest.raises(RuntimeError, match="task has 1 row"):

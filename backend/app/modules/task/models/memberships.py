@@ -38,6 +38,8 @@ class TaskMembership(Base):
     linked; joining again with the same role is a new row. The partial unique index
     ``ix_task_membership_task_user_role_not_removed`` therefore counts only rows that are
     not removed. Only an ``active`` row of a task that is not archived is effective.
+    ``(task_id, id)`` is unique so tables such as the review roster can point at a
+    membership of their own task through a composite foreign key.
     """
 
     __tablename__ = "task_membership"
@@ -50,6 +52,8 @@ class TaskMembership(Base):
             name="membership_status_allowed",
         ),
         Index("ix_task_membership_user_status", "user_id", "membership_status"),
+        # Parent key of composite foreign keys that must name a membership of the same task.
+        Index("uq_task_membership_task_id_id", "task_id", "id", unique=True),
         Index(
             "ix_task_membership_task_user_role_not_removed",
             "task_id",
