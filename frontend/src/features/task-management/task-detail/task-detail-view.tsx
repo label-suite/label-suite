@@ -96,6 +96,8 @@ export function TaskDetailView({
         roles={task.viewer.roles}
         tab={shown}
         onSelect={(next) => {
+          // The tab already shown is no switch: nothing to ask, the edit stays.
+          if (next === shown) return;
           guardLeave(() => {
             onSelectTab(next);
           });

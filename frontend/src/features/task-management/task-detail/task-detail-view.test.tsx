@@ -14,7 +14,12 @@ import { server } from "@/test/msw-server";
 
 import { TASK_ID, TASK_NAME, taskData } from "./task-detail-fixtures.test-helper";
 import { renderInRouter } from "./task-detail-render.test-helper";
-import { settingsEditKey } from "./settings/settings-edit-store";
+import {
+  getSettingsEdit,
+  pruneSettingsEdits,
+  settingsEditKey,
+  startSettingsEdit,
+} from "./settings/settings-edit-store";
 import { detailHandler, settingsOptionsHandler } from "./settings/settings-fixtures.test-helper";
 import { TaskDetailView } from "./task-detail-view";
 import type { TaskDetailState } from "./use-task-detail";
@@ -127,6 +132,43 @@ describe("TaskDetailView", () => {
 
     expect(onSelectTab).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["an unchanged", "任務"],
+    ["a changed", "改過"],
+  ])(
+    "keeps %s edit when the selected 設定 tab is clicked again, without asking",
+    async (_, name) => {
+      const values = {
+        name: "任務",
+        categoryKeys: [],
+        inputTypeKey: null,
+        outputTypeKeys: [],
+        fieldRoles: {},
+        threadEnabled: false,
+      };
+      const key = settingsEditKey("tab-1", TASK_ID);
+      startSettingsEdit(key, {
+        section: "basic",
+        revision: "r1",
+        base: values,
+        draft: { ...values, name },
+        outcome: null,
+      });
+      server.use(detailHandler().handler, settingsOptionsHandler().handler);
+      const guardLeave = vi.fn((proceed: () => void) => {
+        proceed();
+      });
+      const onSelectTab = renderView(ready(), "settings", null, guardLeave);
+
+      await userEvent.setup().click(screen.getByRole("tab", { name: "設定" }));
+
+      expect(guardLeave).not.toHaveBeenCalled();
+      expect(onSelectTab).not.toHaveBeenCalled();
+      expect(getSettingsEdit(key)?.draft).toMatchObject({ name });
+      pruneSettingsEdits([]);
+    },
+  );
 
   it("設定分頁不再是暫時說明: the settings tab draws its sections", async () => {
     server.use(detailHandler().handler, settingsOptionsHandler().handler);

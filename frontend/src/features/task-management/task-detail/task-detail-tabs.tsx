@@ -61,7 +61,8 @@ export function TaskDetailTabs({ roles, tab, onSelect, hrefFor }: TaskDetailTabs
           onClick={(event) => {
             if (opensElsewhere(event)) return;
             event.preventDefault();
-            focusOnMount = hrefFor(value);
+            // Only a switch remounts the page; the shown tab keeps its focus.
+            if (value !== tab) focusOnMount = hrefFor(value);
             onSelect(value);
           }}
         >
