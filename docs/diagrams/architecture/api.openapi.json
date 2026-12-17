@@ -3761,6 +3761,135 @@
         "title": "TaskEntitySource",
         "type": "object"
       },
+      "TaskGuidelineAttachmentData": {
+        "additionalProperties": false,
+        "description": "One attachment of a guideline group; never its storage key.\n\nAttributes:\n    index: Its place in the group, from 0; the download and the save name it so.\n    file_name: The original file name, for display only.\n    media_type: The stored media type.\n    byte_size: Its size in bytes.",
+        "properties": {
+          "byteSize": {
+            "title": "Bytesize",
+            "type": "integer"
+          },
+          "fileName": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "mediaType": {
+            "title": "Mediatype",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "fileName",
+          "mediaType",
+          "byteSize"
+        ],
+        "title": "TaskGuidelineAttachmentData",
+        "type": "object"
+      },
+      "TaskGuidelineData": {
+        "additionalProperties": false,
+        "description": "The task's current guideline version and whether it is shown before annotating.\n\nAttributes:\n    version_no: The current version number, at least 1.\n    force_guideline: Whether the guideline is shown before annotating starts.\n    annotator: The annotator group.\n    reviewer: The reviewer group.",
+        "properties": {
+          "annotator": {
+            "$ref": "#/components/schemas/TaskGuidelineGroupData"
+          },
+          "forceGuideline": {
+            "title": "Forceguideline",
+            "type": "boolean"
+          },
+          "reviewer": {
+            "$ref": "#/components/schemas/TaskGuidelineGroupData"
+          },
+          "versionNo": {
+            "title": "Versionno",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "versionNo",
+          "forceGuideline",
+          "annotator",
+          "reviewer"
+        ],
+        "title": "TaskGuidelineData",
+        "type": "object"
+      },
+      "TaskGuidelineFields": {
+        "additionalProperties": false,
+        "description": "The ``payload`` part of a guideline save: both groups' text and kept attachments.\n\nAttributes:\n    revision: The ``revision`` last read.\n    annotator_guideline_text: The annotator group's text; empty means none.\n    reviewer_guideline_text: The reviewer group's text; empty means none.\n    kept_annotator_attachments: The current version's annotator attachments to keep,\n        by index, in their new order; the new attachments follow them.\n    kept_reviewer_attachments: The same for the reviewer group.\n    force_guideline: Whether the guideline is shown before annotating starts.",
+        "properties": {
+          "annotatorGuidelineText": {
+            "title": "Annotatorguidelinetext",
+            "type": "string"
+          },
+          "forceGuideline": {
+            "title": "Forceguideline",
+            "type": "boolean"
+          },
+          "keptAnnotatorAttachments": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Keptannotatorattachments",
+            "type": "array"
+          },
+          "keptReviewerAttachments": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Keptreviewerattachments",
+            "type": "array"
+          },
+          "reviewerGuidelineText": {
+            "title": "Reviewerguidelinetext",
+            "type": "string"
+          },
+          "revision": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "annotatorGuidelineText",
+          "reviewerGuidelineText",
+          "keptAnnotatorAttachments",
+          "keptReviewerAttachments",
+          "forceGuideline"
+        ],
+        "title": "TaskGuidelineFields",
+        "type": "object"
+      },
+      "TaskGuidelineGroupData": {
+        "additionalProperties": false,
+        "description": "One group of the current guideline.\n\nAttributes:\n    text: The guideline text; an empty string means none.\n    attachments: The attachments in upload order; empty when there is none.",
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/TaskGuidelineAttachmentData"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "attachments"
+        ],
+        "title": "TaskGuidelineGroupData",
+        "type": "object"
+      },
       "TaskInputTypeOption": {
         "additionalProperties": false,
         "description": "One input type of a new task.\n\nAttributes:\n    key: The stable key, the task configuration's ``input_type``.\n    name: The name in the request's language.\n    input_field_count: How many input fields it takes exactly; positive.\n    item_name_fallbacks: One name per input field in the request's language, used\n        when the dataset gives none; ``None`` when it has no item names.",
@@ -3799,6 +3928,107 @@
           "itemNameFallbacks"
         ],
         "title": "TaskInputTypeOption",
+        "type": "object"
+      },
+      "TaskInvitationAcceptanceCreate": {
+        "additionalProperties": false,
+        "description": "Accepting the invitation of a mail's link.\n\nAttributes:\n    token: The ``taskInvitation`` code of the link; 1 to 128 characters.",
+        "properties": {
+          "token": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TaskInvitationAcceptanceCreate",
+        "type": "object"
+      },
+      "TaskInvitationAcceptanceData": {
+        "additionalProperties": false,
+        "description": "Whether the invitation was accepted; never which task.\n\nAttributes:\n    accepted: The caller's current Email was invited and the task is open.",
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "TaskInvitationAcceptanceData",
+        "type": "object"
+      },
+      "TaskInvitationAcceptanceDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskInvitationAcceptanceData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskInvitationAcceptanceDataResponse",
+        "type": "object"
+      },
+      "TaskIsolationChangeData": {
+        "additionalProperties": false,
+        "description": "The last change of the task's data isolation.\n\nAttributes:\n    changed_at: When it changed (UTC).\n    changed_by: Who changed it, as named now.\n    before: Whether isolation was on before.\n    after: Whether isolation is on after.",
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "boolean"
+          },
+          "before": {
+            "title": "Before",
+            "type": "boolean"
+          },
+          "changedAt": {
+            "format": "date-time",
+            "title": "Changedat",
+            "type": "string"
+          },
+          "changedBy": {
+            "$ref": "#/components/schemas/TaskCreatorData"
+          }
+        },
+        "required": [
+          "changedAt",
+          "changedBy",
+          "before",
+          "after"
+        ],
+        "title": "TaskIsolationChangeData",
         "type": "object"
       },
       "TaskLabelConfigUpdate": {
@@ -4125,6 +4355,498 @@
         "title": "TaskListItemPageResponse",
         "type": "object"
       },
+      "TaskMemberData": {
+        "additionalProperties": false,
+        "description": "One row of the member list: a membership or a pending invitation.\n\nAttributes:\n    kind: ``membership`` or ``invitation``.\n    id: The membership's or the invitation's ID.\n    name: The account's name now; ``None`` for an invitation or a deleted account.\n    deleted_code: The deleted account's code; ``None`` otherwise.\n    email: The account's or the invited Email; ``None`` for a deleted account.\n    task_role: The task role.\n    status: ``active``, ``disabled`` or ``invited``.\n    review_load: A reviewer's load; ``None`` for every other row.\n    joined_at: When the membership began, or when the invitation was sent (UTC).\n    last_activity_at: When the member last worked in the task; ``None`` before.\n    last_active_leader: Whether this is the task's last active project leader.",
+        "properties": {
+          "deletedCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedcode"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "joinedAt": {
+            "format": "date-time",
+            "title": "Joinedat",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "membership",
+              "invitation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lastActiveLeader": {
+            "title": "Lastactiveleader",
+            "type": "boolean"
+          },
+          "lastActivityAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastactivityat"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reviewLoad": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskReviewLoadData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled",
+              "invited"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "taskRole": {
+            "enum": [
+              "project_leader",
+              "reviewer",
+              "annotator"
+            ],
+            "title": "Taskrole",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "deletedCode",
+          "email",
+          "taskRole",
+          "status",
+          "reviewLoad",
+          "joinedAt",
+          "lastActivityAt",
+          "lastActiveLeader"
+        ],
+        "title": "TaskMemberData",
+        "type": "object"
+      },
+      "TaskMemberDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskMemberData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskMemberDataResponse",
+        "type": "object"
+      },
+      "TaskMemberInvitationCreate": {
+        "additionalProperties": false,
+        "description": "Inviting an Email to the task.\n\nAttributes:\n    email: The Email as typed; checked after normalising (a rule, never echoed).\n    task_role: ``reviewer`` or ``annotator``.",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Email",
+            "type": "string"
+          },
+          "taskRole": {
+            "enum": [
+              "reviewer",
+              "annotator"
+            ],
+            "title": "Taskrole",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "taskRole"
+        ],
+        "title": "TaskMemberInvitationCreate",
+        "type": "object"
+      },
+      "TaskMemberOverviewData": {
+        "additionalProperties": false,
+        "description": "The member management tab, read in one call.\n\nAttributes:\n    members: One page of the member list.\n    review_assignments: The review assignment block.\n    invitation_available: Whether the deployment can send invitations.\n    search_min_length: The fewest characters a search keyword needs.\n    search_limit: The most accounts one search returns.",
+        "properties": {
+          "invitationAvailable": {
+            "title": "Invitationavailable",
+            "type": "boolean"
+          },
+          "members": {
+            "$ref": "#/components/schemas/TaskMemberPageData"
+          },
+          "reviewAssignments": {
+            "$ref": "#/components/schemas/TaskReviewAssignmentsData"
+          },
+          "searchLimit": {
+            "title": "Searchlimit",
+            "type": "integer"
+          },
+          "searchMinLength": {
+            "title": "Searchminlength",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "members",
+          "reviewAssignments",
+          "invitationAvailable",
+          "searchMinLength",
+          "searchLimit"
+        ],
+        "title": "TaskMemberOverviewData",
+        "type": "object"
+      },
+      "TaskMemberOverviewDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskMemberOverviewData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskMemberOverviewDataResponse",
+        "type": "object"
+      },
+      "TaskMemberPageData": {
+        "additionalProperties": false,
+        "description": "One page of the member list.\n\nAttributes:\n    items: The page's rows.\n    total: How many rows the whole list has.\n    limit: The page size asked for.\n    offset: The rows skipped.\n    has_more: Whether rows follow this page.",
+        "properties": {
+          "hasMore": {
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskMemberData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore"
+        ],
+        "title": "TaskMemberPageData",
+        "type": "object"
+      },
+      "TaskMemberSearchData": {
+        "additionalProperties": false,
+        "description": "What a search found.\n\nAttributes:\n    items: At most ``MEMBER_SEARCH_LIMIT`` accounts, by name.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskMemberSearchItemData"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TaskMemberSearchData",
+        "type": "object"
+      },
+      "TaskMemberSearchDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskMemberSearchData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskMemberSearchDataResponse",
+        "type": "object"
+      },
+      "TaskMemberSearchItemData": {
+        "additionalProperties": false,
+        "description": "One account a search found.\n\nAttributes:\n    user_id: The account, sent back to add it.\n    name: Its name.\n    email: Its Email.\n    active_task_count: How many ongoing tasks it is an active member of.",
+        "properties": {
+          "activeTaskCount": {
+            "title": "Activetaskcount",
+            "type": "integer"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "userId": {
+            "format": "uuid",
+            "title": "Userid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "name",
+          "email",
+          "activeTaskCount"
+        ],
+        "title": "TaskMemberSearchItemData",
+        "type": "object"
+      },
+      "TaskMembershipCreate": {
+        "additionalProperties": false,
+        "description": "Adding an account to the task.\n\nAttributes:\n    user_id: The account a search found.\n    task_role: ``reviewer`` or ``annotator``.",
+        "properties": {
+          "taskRole": {
+            "enum": [
+              "reviewer",
+              "annotator"
+            ],
+            "title": "Taskrole",
+            "type": "string"
+          },
+          "userId": {
+            "format": "uuid",
+            "title": "Userid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "taskRole"
+        ],
+        "title": "TaskMembershipCreate",
+        "type": "object"
+      },
+      "TaskMembershipImpactData": {
+        "additionalProperties": false,
+        "description": "What disabling or removing one membership would leave behind; nothing is written.\n\nAttributes:\n    open_annotations: The member's annotation items not yet submitted.\n    pending_reviews: The member's reviews not yet done.\n    annotator_shortfall: The row is an active annotator, and fewer active annotators\n        than the minimum would remain.\n    reviewer_shortfall: The row is an active reviewer on the roster who does not\n        arbitrate, and no such reviewer would remain.",
+        "properties": {
+          "annotatorShortfall": {
+            "title": "Annotatorshortfall",
+            "type": "boolean"
+          },
+          "openAnnotations": {
+            "title": "Openannotations",
+            "type": "integer"
+          },
+          "pendingReviews": {
+            "title": "Pendingreviews",
+            "type": "integer"
+          },
+          "reviewerShortfall": {
+            "title": "Reviewershortfall",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "openAnnotations",
+          "pendingReviews",
+          "annotatorShortfall",
+          "reviewerShortfall"
+        ],
+        "title": "TaskMembershipImpactData",
+        "type": "object"
+      },
+      "TaskMembershipImpactDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskMembershipImpactData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskMembershipImpactDataResponse",
+        "type": "object"
+      },
+      "TaskMembershipStatusUpdate": {
+        "additionalProperties": false,
+        "description": "Disabling or enabling one membership.\n\nAttributes:\n    status: ``active`` or ``disabled``.",
+        "properties": {
+          "status": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "TaskMembershipStatusUpdate",
+        "type": "object"
+      },
       "TaskOutputSettings": {
         "additionalProperties": false,
         "description": "One output type's settings declaration in the request's language.\n\nAttributes:\n    preview: The preview interaction; the frontend picks the component by it.\n    renders_input: Whether its preview shows the input itself.\n    renders_evidence: Whether its preview shows the background reference on top.\n    shows_preview_title: Whether its preview card has the output type's name.\n    preview_order: Its place among the previews, smaller first; never tied.\n    fields: The panel fields in order; the shared ``allow_bypass`` comes last.\n    rejected_keys: Keys a fragment carrying them is wrong for.\n    retired_keys: Old keys removed when settings are read in; never a field key.\n    template: Its default template, a whole settings fragment whose ``text`` values\n        are in the request's language; ``None`` when its defaults are the template.\n    prefill: What it takes from a dataset, or ``None`` when it takes nothing.\n    entity_source: Where its entities can come from, or ``None``.",
@@ -4390,6 +5112,442 @@
         "title": "TaskRejectedKey",
         "type": "object"
       },
+      "TaskReviewAssignmentsData": {
+        "additionalProperties": false,
+        "description": "How the task's reviews are spread, from the same source as the member list.\n\nAttributes:\n    unassigned_reviews: Reviews no reviewer holds.\n    reviewers: Every active reviewer, not paged.\n    disputes_pending: Disputes waiting for an arbiter.\n    exceptions_pending: Final exceptions waiting to be handled.",
+        "properties": {
+          "disputesPending": {
+            "title": "Disputespending",
+            "type": "integer"
+          },
+          "exceptionsPending": {
+            "title": "Exceptionspending",
+            "type": "integer"
+          },
+          "reviewers": {
+            "items": {
+              "$ref": "#/components/schemas/TaskReviewerAssignmentData"
+            },
+            "title": "Reviewers",
+            "type": "array"
+          },
+          "unassignedReviews": {
+            "title": "Unassignedreviews",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unassignedReviews",
+          "reviewers",
+          "disputesPending",
+          "exceptionsPending"
+        ],
+        "title": "TaskReviewAssignmentsData",
+        "type": "object"
+      },
+      "TaskReviewLoadData": {
+        "additionalProperties": false,
+        "description": "A reviewer's review load; ``assigned`` is always ``pending + completed``.\n\nAttributes:\n    assigned: Reviews assigned to the reviewer.\n    pending: Assigned reviews not yet done.\n    completed: Reviews done.",
+        "properties": {
+          "assigned": {
+            "title": "Assigned",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assigned",
+          "pending",
+          "completed"
+        ],
+        "title": "TaskReviewLoadData",
+        "type": "object"
+      },
+      "TaskReviewRosterData": {
+        "additionalProperties": false,
+        "description": "The reviewers eligible for the roster and the ``revision`` a save sends back.\n\nAttributes:\n    eligible_reviewers: Every active reviewer of the task, roster members first in roster\n        order, the others by when they joined.\n    revision: The same ``revision`` as the settings.",
+        "properties": {
+          "eligibleReviewers": {
+            "items": {
+              "$ref": "#/components/schemas/TaskReviewRosterEligibleData"
+            },
+            "title": "Eligiblereviewers",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "eligibleReviewers",
+          "revision"
+        ],
+        "title": "TaskReviewRosterData",
+        "type": "object"
+      },
+      "TaskReviewRosterDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskReviewRosterData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskReviewRosterDataResponse",
+        "type": "object"
+      },
+      "TaskReviewRosterEligibleData": {
+        "additionalProperties": false,
+        "description": "One active reviewer who can be put on the roster; never an Email.\n\nAttributes:\n    membership_id: The reviewer's membership in the task.\n    name: The current name; ``None`` once the account is deleted.\n    deleted_code: The deleted account's code; ``None`` otherwise.\n    selected: Whether the reviewer is on the roster.\n    arbiter: Whether the reviewer also arbitrates; never true when not selected.",
+        "properties": {
+          "arbiter": {
+            "title": "Arbiter",
+            "type": "boolean"
+          },
+          "deletedCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedcode"
+          },
+          "membershipId": {
+            "format": "uuid",
+            "title": "Membershipid",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "selected": {
+            "title": "Selected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "membershipId",
+          "name",
+          "deletedCode",
+          "selected",
+          "arbiter"
+        ],
+        "title": "TaskReviewRosterEligibleData",
+        "type": "object"
+      },
+      "TaskReviewRosterEntry": {
+        "additionalProperties": false,
+        "description": "One reviewer on the roster, in display order.\n\nAttributes:\n    membership_id: The reviewer's membership in the task.\n    arbiter: Whether the reviewer also arbitrates.",
+        "properties": {
+          "arbiter": {
+            "title": "Arbiter",
+            "type": "boolean"
+          },
+          "membershipId": {
+            "format": "uuid",
+            "title": "Membershipid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "membershipId",
+          "arbiter"
+        ],
+        "title": "TaskReviewRosterEntry",
+        "type": "object"
+      },
+      "TaskReviewRosterUpdate": {
+        "additionalProperties": false,
+        "description": "The review roster as one save.\n\nAttributes:\n    revision: The ``revision`` last read.\n    reviewers: The reviewers in display order; at most ``REVIEW_ROSTER_MAX_ENTRIES``.",
+        "properties": {
+          "reviewers": {
+            "items": {
+              "$ref": "#/components/schemas/TaskReviewRosterEntry"
+            },
+            "maxItems": 500,
+            "title": "Reviewers",
+            "type": "array"
+          },
+          "revision": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "reviewers"
+        ],
+        "title": "TaskReviewRosterUpdate",
+        "type": "object"
+      },
+      "TaskReviewSummaryData": {
+        "additionalProperties": false,
+        "description": "How many active reviewers the review roster holds; never who they are.\n\nAttributes:\n    reviewer_count: The active reviewers on the roster.\n    arbiter_count: Those of them who also arbitrate.",
+        "properties": {
+          "arbiterCount": {
+            "title": "Arbitercount",
+            "type": "integer"
+          },
+          "reviewerCount": {
+            "title": "Reviewercount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reviewerCount",
+          "arbiterCount"
+        ],
+        "title": "TaskReviewSummaryData",
+        "type": "object"
+      },
+      "TaskReviewerAssignmentData": {
+        "additionalProperties": false,
+        "description": "One active reviewer in the review assignment block.\n\nAttributes:\n    membership_id: The reviewer's membership.\n    name: The current name; ``None`` once the account is deleted.\n    deleted_code: The deleted account's code; ``None`` otherwise.\n    assigned: Reviews assigned, ``pending + completed``.\n    pending: Assigned reviews not yet done.\n    completed: Reviews done.\n    arbiter: Whether the reviewer is on the effective arbiter roster.",
+        "properties": {
+          "arbiter": {
+            "title": "Arbiter",
+            "type": "boolean"
+          },
+          "assigned": {
+            "title": "Assigned",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "deletedCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletedcode"
+          },
+          "membershipId": {
+            "format": "uuid",
+            "title": "Membershipid",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "membershipId",
+          "name",
+          "deletedCode",
+          "assigned",
+          "pending",
+          "completed",
+          "arbiter"
+        ],
+        "title": "TaskReviewerAssignmentData",
+        "type": "object"
+      },
+      "TaskRoleSummaryData": {
+        "additionalProperties": false,
+        "description": "The caller's effective task roles.\n\nAttributes:\n    held_roles: The distinct roles, project leader, reviewer, annotator in that order.",
+        "properties": {
+          "heldRoles": {
+            "items": {
+              "enum": [
+                "project_leader",
+                "reviewer",
+                "annotator"
+              ],
+              "type": "string"
+            },
+            "title": "Heldroles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "heldRoles"
+        ],
+        "title": "TaskRoleSummaryData",
+        "type": "object"
+      },
+      "TaskRoleSummaryDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskRoleSummaryData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskRoleSummaryDataResponse",
+        "type": "object"
+      },
+      "TaskSamplingData": {
+        "additionalProperties": false,
+        "description": "The sampling section as stored.\n\nAttributes:\n    sampling_value: Records sampled per round.\n    min_annotators: The fewest annotators per record, at least 2.\n    isolation_enabled: Whether data isolation is on.\n    isolation_last_change: The last change of isolation, or ``None`` when it never\n        changed.",
+        "properties": {
+          "isolationEnabled": {
+            "title": "Isolationenabled",
+            "type": "boolean"
+          },
+          "isolationLastChange": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskIsolationChangeData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minAnnotators": {
+            "title": "Minannotators",
+            "type": "integer"
+          },
+          "samplingValue": {
+            "title": "Samplingvalue",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "samplingValue",
+          "minAnnotators",
+          "isolationEnabled",
+          "isolationLastChange"
+        ],
+        "title": "TaskSamplingData",
+        "type": "object"
+      },
+      "TaskSamplingUpdate": {
+        "additionalProperties": false,
+        "description": "The sampling section as one save.\n\nAttributes:\n    revision: The ``revision`` last read.\n    sampling_value: Records sampled per round; at least 1 and below the dataset's\n        record count (a rule).\n    min_annotators: The fewest annotators per record; at least 2 (a rule).\n    isolation_enabled: Whether data isolation is on.\n    confirm_isolation_off: Whether the caller confirmed turning isolation off; needed\n        only for that change.",
+        "properties": {
+          "confirmIsolationOff": {
+            "default": false,
+            "title": "Confirmisolationoff",
+            "type": "boolean"
+          },
+          "isolationEnabled": {
+            "title": "Isolationenabled",
+            "type": "boolean"
+          },
+          "minAnnotators": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "title": "Minannotators",
+            "type": "integer"
+          },
+          "revision": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Revision",
+            "type": "string"
+          },
+          "samplingValue": {
+            "maximum": 2147483647,
+            "minimum": -2147483648,
+            "title": "Samplingvalue",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "samplingValue",
+          "minAnnotators",
+          "isolationEnabled"
+        ],
+        "title": "TaskSamplingUpdate",
+        "type": "object"
+      },
       "TaskSettingChoice": {
         "additionalProperties": false,
         "description": "One option of a ``choice`` field: the stored value and its label in one language.",
@@ -4438,7 +5596,7 @@
       },
       "TaskSettingsDetailData": {
         "additionalProperties": false,
-        "description": "A task's basic info and label settings as stored, with their ``revision``.\n\nAttributes:\n    name: The task name.\n    categories: The chosen category keys, in order.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each used column and its role; only names, never data.\n    list_title: The list-title column, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None``.\n    config: The whole configuration (snake_case keys, as ``createTask`` sends it).\n    config_file_name: The uploaded configuration file's name, or ``None``.\n    created_by: The creator as named now.\n    created_at: When the task was created (UTC).\n    updated_at: When the task last changed (UTC).\n    revision: The opaque version a save sends back.",
+        "description": "A task's basic info and label settings as stored, with their ``revision``.\n\nAttributes:\n    name: The task name.\n    categories: The chosen category keys, in order.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each used column and its role; only names, never data.\n    list_title: The list-title column, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None``.\n    config: The whole configuration (snake_case keys, as ``createTask`` sends it).\n    config_file_name: The uploaded configuration file's name, or ``None``.\n    created_by: The creator as named now.\n    created_at: When the task was created (UTC).\n    updated_at: When the task last changed (UTC).\n    revision: The opaque version a save sends back.\n    guideline: The current guideline.\n    sampling: The sampling section.\n    review: The counts of the review roster.\n    reset_settings: The settings a basic-info save reset that were not saved again.",
         "properties": {
           "categories": {
             "items": {
@@ -4483,6 +5641,9 @@
             "title": "Fieldroles",
             "type": "object"
           },
+          "guideline": {
+            "$ref": "#/components/schemas/TaskGuidelineData"
+          },
           "inputType": {
             "title": "Inputtype",
             "type": "string"
@@ -4509,9 +5670,23 @@
             "title": "Outputtypes",
             "type": "array"
           },
+          "resetSettings": {
+            "items": {
+              "const": "samplingValue",
+              "type": "string"
+            },
+            "title": "Resetsettings",
+            "type": "array"
+          },
+          "review": {
+            "$ref": "#/components/schemas/TaskReviewSummaryData"
+          },
           "revision": {
             "title": "Revision",
             "type": "string"
+          },
+          "sampling": {
+            "$ref": "#/components/schemas/TaskSamplingData"
           },
           "threadFields": {
             "anyOf": [
@@ -4542,7 +5717,11 @@
           "createdBy",
           "createdAt",
           "updatedAt",
-          "revision"
+          "revision",
+          "guideline",
+          "sampling",
+          "review",
+          "resetSettings"
         ],
         "title": "TaskSettingsDetailData",
         "type": "object"
@@ -8227,6 +9406,126 @@
         ]
       }
     },
+    "/api/v1/task-invitation-acceptances": {
+      "post": {
+        "description": "Accept a task invitation with the code from the mail's link.\n\nIt is accepted only when the signed-in account's current Email is the invited one and\nthe task is still open; the account then joins the task with the invited role. Either\nway the answer is only whether it was accepted, never which task.",
+        "operationId": "createTaskInvitationAcceptance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskInvitationAcceptanceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskInvitationAcceptanceDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Task Invitation Acceptance",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/task-list-access": {
       "get": {
         "description": "Report whether the caller may create tasks, for showing New Task on the task list.\n\nOnly the caller's own permission is returned, as a boolean; a permission that is\nswitched off is reported as false and does not refuse the request.",
@@ -8408,6 +9707,86 @@
           }
         },
         "summary": "Get Task Output Type Catalog",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/task-role-summary": {
+      "get": {
+        "description": "Return the task roles the signed-in account holds in any open task.\n\nOnly the role names, each once: no task is named. Invited, disabled or removed\nmemberships and archived tasks do not count.",
+        "operationId": "getTaskRoleSummary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRoleSummaryDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Role Summary",
         "tags": [
           "task"
         ]
@@ -9366,6 +10745,356 @@
         ]
       }
     },
+    "/api/v1/tasks/{taskId}/task-guideline": {
+      "put": {
+        "description": "Save a task's guideline: both groups' text and attachments, and whether it is shown.\n\nOnly callers who may edit the task's settings may save, while the task is a draft or\nwaits for IAA confirmation; whether the guideline is shown before annotating starts\nchanges only in a draft. Attachments to keep are named by their index in the current\nversion; new attachments follow them. A change of a text or an attachment makes a new\nguideline version; the previous ones stay downloadable. The revision last read must be\nsent back. Nothing is saved when any check fails.",
+        "operationId": "updateTaskGuideline",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "payload": {
+                  "contentType": "application/json"
+                }
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "annotatorAttachments": {
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
+                  "payload": {
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/TaskGuidelineFields"
+                    },
+                    "type": "string"
+                  },
+                  "reviewerAttachments": {
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "payload"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSettingsDetailDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Task Guideline",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-guideline-attachments/{versionNo}/{group}/{index}": {
+      "get": {
+        "description": "Download one attachment of a guideline version, named by group and place.\n\nOnly callers who may view the task's details may download, project leaders and\nreviewers alike. A version, group or place that does not exist is reported as not\nfound. The file is always downloaded, never shown in the page.",
+        "operationId": "getTaskGuidelineAttachment",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The guideline version.",
+            "in": "path",
+            "name": "versionNo",
+            "required": true,
+            "schema": {
+              "description": "The guideline version.",
+              "title": "Versionno",
+              "type": "string"
+            }
+          },
+          {
+            "description": "annotator or reviewer.",
+            "in": "path",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "description": "annotator or reviewer.",
+              "title": "Group",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The attachment's place in the group, from 0.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "description": "The attachment's place in the group, from 0.",
+              "title": "Index",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Guideline Attachment",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/tasks/{taskId}/task-label-config": {
       "put": {
         "description": "Save a draft task's label settings: the whole configuration and its file name.\n\nOnly callers who may edit the task's settings may save, and only while the task is a\ndraft. The configuration must match the task's chosen input and output types; the\nchoices and other settings stay as they are. The revision last read must be sent back:\na save after another one is refused. Nothing is saved when any check fails.",
@@ -9515,6 +11244,1574 @@
           }
         },
         "summary": "Update Task Label Config",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-member-invitations": {
+      "post": {
+        "description": "Invite an Email to a task as a reviewer or annotator by mail.\n\nOnly callers who may manage the task's members may invite, and only where the platform\ncan send mail. The mail carries the task's name, the role and a link to sign in; the\ninvitation is recorded only once the mail went out. An Email already invited for that\nrole, or whose account holds it, is refused.",
+        "operationId": "createTaskMemberInvitation",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskMemberInvitationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskMemberDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Task Member Invitation",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-member-invitations/{invitationId}": {
+      "delete": {
+        "description": "Remove a pending invitation of a task; its link stops working.\n\nOnly callers who may manage the task's members may remove it. An invitation already\naccepted or removed is reported as not found.",
+        "operationId": "deleteTaskMemberInvitation",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The invitation ID.",
+            "in": "path",
+            "name": "invitationId",
+            "required": true,
+            "schema": {
+              "description": "The invitation ID.",
+              "title": "Invitationid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done; nothing to return.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete Task Member Invitation",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-member-overview": {
+      "get": {
+        "description": "Return a task's member management tab in one read.\n\nOnly callers who may manage the task's members get it. One page of the member list\n(memberships and pending invitations, project leaders first, then by when they\njoined), the review assignment counts, whether invitations can be sent, and the\nsearch limits.",
+        "operationId": "getTaskMemberOverview",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Members per page.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Members per page.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Members to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Members to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskMemberOverviewDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Member Overview",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-member-search": {
+      "get": {
+        "description": "Search the platform's active accounts to add to a task with one role.\n\nOnly callers who may manage the task's members may search. A keyword under two\ncharacters finds nothing; at most twenty accounts come back, never one already\nholding that role in the task.",
+        "operationId": "getTaskMemberSearch",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Part of a name or Email.",
+            "in": "query",
+            "name": "keyword",
+            "required": true,
+            "schema": {
+              "description": "Part of a name or Email.",
+              "maxLength": 100,
+              "title": "Keyword",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The role.",
+            "in": "query",
+            "name": "taskRole",
+            "required": true,
+            "schema": {
+              "description": "The role.",
+              "enum": [
+                "reviewer",
+                "annotator"
+              ],
+              "title": "Taskrole",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskMemberSearchDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Member Search",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-membership-impacts/{membershipId}": {
+      "get": {
+        "description": "Report what disabling or removing one membership would leave, without changing it.\n\nThe member's open work, and whether too few annotators or no reviewer outside the\narbiters would remain.",
+        "operationId": "getTaskMembershipImpact",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The membership ID.",
+            "in": "path",
+            "name": "membershipId",
+            "required": true,
+            "schema": {
+              "description": "The membership ID.",
+              "title": "Membershipid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskMembershipImpactDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Membership Impact",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-membership-statuses/{membershipId}": {
+      "put": {
+        "description": "Disable or enable one of a task's memberships.\n\nOnly callers who may manage the task's members may change it, and only that one row:\nthe person's other roles in the task stay. The last active project leader cannot be\ndisabled. Disabling hands the member's open work back; enabling takes none back.",
+        "operationId": "updateTaskMembershipStatus",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The membership ID.",
+            "in": "path",
+            "name": "membershipId",
+            "required": true,
+            "schema": {
+              "description": "The membership ID.",
+              "title": "Membershipid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskMembershipStatusUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskMemberDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Task Membership Status",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-memberships": {
+      "post": {
+        "description": "Add a platform account to a task as an active reviewer or annotator.\n\nOnly callers who may manage the task's members may add. The account must be active\nand not already hold that role in the task; another role does not count. A pending\ninvitation of the same Email for that role is settled by it.",
+        "operationId": "createTaskMembership",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskMembershipCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskMemberDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Task Membership",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-memberships/{membershipId}": {
+      "delete": {
+        "description": "Remove one of a task's memberships.\n\nOnly callers who may manage the task's members may remove, and only that one row. The\nlast active project leader cannot be removed. A removed reviewer leaves the review\nroster; joining again starts without it.",
+        "operationId": "deleteTaskMembership",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The membership ID.",
+            "in": "path",
+            "name": "membershipId",
+            "required": true,
+            "schema": {
+              "description": "The membership ID.",
+              "title": "Membershipid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done; nothing to return.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete Task Membership",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-review-roster": {
+      "get": {
+        "description": "Return the reviewers who can be put on a task's review roster, with the revision.\n\nOnly callers who may manage the task's members get them. Every active reviewer of the\ntask is listed, those on the roster first in roster order, each named without an\nEmail. It stays readable after the task leaves draft.",
+        "operationId": "getTaskReviewRoster",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskReviewRosterDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Review Roster",
+        "tags": [
+          "task"
+        ]
+      },
+      "put": {
+        "description": "Save a draft task's review roster: the reviewers in order and who also arbitrates.\n\nOnly callers who may manage the task's members may save, and only while the task is a\ndraft. At least one reviewer is needed, and at least one who does not arbitrate; every\nlisted person must be an active reviewer of the task. A disabled reviewer keeps their\nplace for when they are enabled again. The revision last read must be sent back; a\nmember change since then makes it out of date. Nothing is saved when any check fails.",
+        "operationId": "updateTaskReviewRoster",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskReviewRosterUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSettingsDetailDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Task Review Roster",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-sampling": {
+      "put": {
+        "description": "Save a draft task's sampling: the sample per round, the fewest annotators, isolation.\n\nOnly callers who may edit the task's settings may save, and only while the task is a\ndraft. The whole section is saved at once and nothing is saved when any value fails\nits check. Turning data isolation off needs the caller's confirmation in the request;\neach real change of isolation is recorded and shown as the last change. The revision\nlast read must be sent back.",
+        "operationId": "updateTaskSampling",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskSamplingUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSettingsDetailDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Task Sampling",
         "tags": [
           "task"
         ]
@@ -10818,7 +14115,7 @@
       "name": "dashboard"
     },
     {
-      "description": "Task list, task creation, task details, task settings and moving draft tasks to the archive.",
+      "description": "Task list, task creation, task details, task settings, task members and their invitations, and moving draft tasks to the archive.",
       "name": "task"
     },
     {
