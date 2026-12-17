@@ -1250,12 +1250,6 @@
       "note": "Moved out of the task-detail-overview change (#763), clarification Q18: the Then needs round data, which has no source until #768; no test carries the ID."
     },
     {
-      "id": "03-03-S49",
-      "status": "moved",
-      "issue": 764,
-      "note": "Moved out of the task-detail-overview change (#763): a tab's own failed read needs a tab with content, which the settings tab (#764) brings first; the error frame is only covered by an untagged component test, so no test carries the ID."
-    },
-    {
       "id": "03-03-S50",
       "status": "moved",
       "issue": 771,
@@ -1316,10 +1310,82 @@
       "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the figures and the sample pool show 「—」 and the round table has no row; the dataset's total in the sample pool stays for #737."
     },
     {
-      "id": "03-03-S53",
+      "id": "03-03-S95",
+      "status": "moved",
+      "issue": 737,
+      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: the platform holds no dataset files, so removing them down to none and the block that keeps at least one wait for dataset import (#737); no test carries the ID."
+    },
+    {
+      "id": "03-03-S96",
+      "status": "moved",
+      "issue": 737,
+      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: the file list (name, size, preview, remove) waits for dataset import (#737); no test carries the ID."
+    },
+    {
+      "id": "03-03-S114",
+      "status": "moved",
+      "issue": 737,
+      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: a dialogue preview of one row per turn needs to read the records; this change's preview only shows the sample text, so no test carries the ID."
+    },
+    {
+      "id": "03-03-S154",
+      "status": "moved",
+      "issue": 737,
+      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: replacing the dataset and re-initialising the item-pair names wait for dataset import (#737); no test carries the ID."
+    },
+    {
+      "id": "03-03-S157",
+      "status": "moved",
+      "issue": 766,
+      "note": "Moved out of the task-settings-edit change (#764), clarification Q10: the Given is the guideline section in edit, which this change does not build; no test carries the ID."
+    },
+    {
+      "id": "03-03-S85",
       "status": "partial",
-      "issue": 764,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies a reviewer's settings address lands on the settings tab with no 編輯; that the whole settings tab is read-only stays for #764, which builds it."
+      "issue": 766,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies a reviewer sees no 編輯 in any of the five sections and can read the basics and the label settings; that the guideline, sampling and review content is readable stays for #766."
+    },
+    {
+      "id": "03-03-S91",
+      "status": "partial",
+      "issue": 766,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies all or nothing on the basics (a valid name with an invalid output type stores nothing); the spec's example on the sampling settings stays for #766."
+    },
+    {
+      "id": "03-03-S92",
+      "status": "partial",
+      "issue": 737,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies the impact question and the reset after a task type change; the half triggered by replacing the dataset stays for #737."
+    },
+    {
+      "id": "03-03-S93",
+      "status": "partial",
+      "issue": 737,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings.spec.ts verifies the dataset row shows no file name; the total has no source yet and reads 「—」, so the count stays for #737."
+    },
+    {
+      "id": "03-03-S99",
+      "status": "partial",
+      "issue": 737,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies no dialogue section appears when no mapping is stored; detecting no dialogue in the data needs the records and stays for #737."
+    },
+    {
+      "id": "03-03-S115",
+      "status": "partial",
+      "issue": 737,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies the sample-text preview carries no output column; comparing the preview with real input columns stays for #737."
+    },
+    {
+      "id": "03-03-S155",
+      "status": "partial",
+      "issue": 770,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies a save stores only the three choices and no single task type; the results and the export reading those choices stay for #770."
+    },
+    {
+      "id": "03-03-S156",
+      "status": "partial",
+      "issue": 766,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies the other four sections are seen but disabled while waiting for IAA confirmation; the guideline section's usable 編輯 stays for #766."
     },
     {
       "id": "03-03-S55",
