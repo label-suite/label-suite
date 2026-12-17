@@ -30,7 +30,8 @@
         "backend/app/modules/task/repository/memberships.py",
         "backend/app/modules/task/repository/listing.py",
         "backend/app/modules/task/service/conditions.py",
-        "backend/app/modules/task/service/refusal.py"
+        "backend/app/modules/task/service/refusal.py",
+        "backend/app/modules/task/repository/member_writes.py"
       ],
       "frontend": ["frontend/src/features/auth/route-guards.tsx"]
     }

@@ -16,20 +16,29 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.modules.task.models import MembershipStatus
+from app.modules.task.models import MembershipStatus, TaskMembership
 from app.modules.task.statuses import TaskStatus
 from tests.factories.tasks import add_task
 from tests.support.browser import Browser
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
-from tests.support.task_members import add_member, overview, overview_path, search_path
+from tests.support.task_members import (
+    add_member,
+    impact_path,
+    membership_path,
+    memberships_path,
+    overview,
+    overview_path,
+    search_path,
+    status_path,
+)
 from tests.support.task_settings import create_task, set_status
 
 pytestmark = pytest.mark.integration
 
 NAME = "Sentiment review"
 MANAGE = "task.members.manage"
-Call = Callable[[Browser, uuid.UUID | str, uuid.UUID | str], Awaitable[httpx.Response]]
+Call = Callable[..., Awaitable[httpx.Response]]
 
 
 @dataclass(frozen=True)
@@ -38,7 +47,7 @@ class Endpoint:
 
     Attributes:
         name: The test id.
-        call: Sends the request as ``(browser, task_id, target_id)``.
+        call: Sends the request as ``(browser, task_id, target)``.
         ok: The status of a valid call by the project leader.
     """
 
@@ -54,9 +63,37 @@ def _get(path: Callable[[uuid.UUID | str], str], **params: str) -> Call:
     return call
 
 
+async def _add(
+    browser: Browser, task_id: Any, target: TaskMembership, csrf: bool = True
+) -> httpx.Response:
+    body = {"userId": str(target.user_id), "taskRole": "reviewer"}
+    return await browser.request("POST", memberships_path(task_id), csrf=csrf, json=body)
+
+
+async def _disable(
+    browser: Browser, task_id: Any, target: TaskMembership, csrf: bool = True
+) -> httpx.Response:
+    body = {"status": "disabled"}
+    return await browser.request("PUT", status_path(task_id, target.id), csrf=csrf, json=body)
+
+
+async def _remove(
+    browser: Browser, task_id: Any, target: TaskMembership, csrf: bool = True
+) -> httpx.Response:
+    return await browser.request("DELETE", membership_path(task_id, target.id), csrf=csrf)
+
+
+async def _impact(browser: Browser, task_id: Any, target: TaskMembership) -> httpx.Response:
+    return await browser.request("GET", impact_path(task_id, target.id))
+
+
 ENDPOINTS: list[Endpoint] = [
     Endpoint("overview", _get(overview_path)),
     Endpoint("search", _get(search_path, keyword="ab", taskRole="annotator")),
+    Endpoint("add", _add, ok=201),
+    Endpoint("status", _disable),
+    Endpoint("remove", _remove, ok=204),
+    Endpoint("impact", _impact),
 ]
 """Every member endpoint, each with a valid call."""
 
@@ -68,9 +105,9 @@ def _comparable(response: httpx.Response) -> dict[str, Any]:
     return {key: value for key, value in body.items() if key not in {"traceId", "timestamp"}}
 
 
-async def _target(db: AsyncSession, task_id: uuid.UUID) -> uuid.UUID:
-    """Return the id of an annotator membership the calls may act on."""
-    return (await add_member(db, task_id, "Target")).id
+async def _target(db: AsyncSession, task_id: uuid.UUID) -> TaskMembership:
+    """Return an annotator membership the calls may act on."""
+    return await add_member(db, task_id, "Target")
 
 
 @pytest.mark.parametrize("endpoint", ENDPOINTS, ids=_IDS)
@@ -170,3 +207,52 @@ async def test_every_status_of_an_open_task_is_let_in(
     response = await endpoint.call(leader, task_id, target)
 
     assert response.status_code == endpoint.ok, response.text
+
+
+async def test_a_reviewer_with_a_malformed_membership_id_still_gets_only_a_refusal(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    _, task_id = await create_task(client, account_db)
+    reviewer = await sign_in(client, account_db, "r@example.com", Role(task_id, "reviewer"))
+
+    for response in (
+        await reviewer.request("GET", impact_path(task_id, "abc")),
+        await reviewer.request(
+            "PUT", status_path(task_id, "abc"), csrf=True, json={"status": "bogus"}
+        ),
+        await reviewer.request("POST", memberships_path(task_id), csrf=True, content=b"{"),
+    ):
+        _assert_bare_refusal(response)
+
+
+WRITES = [endpoint for endpoint in ENDPOINTS if endpoint.name in {"add", "status", "remove"}]
+
+
+@pytest.mark.parametrize("endpoint", WRITES, ids=[endpoint.name for endpoint in WRITES])
+async def test_a_missing_csrf_header_is_refused_before_the_route(
+    client: httpx.AsyncClient, account_db: AsyncSession, endpoint: Endpoint
+) -> None:
+    leader, task_id = await create_task(client, account_db)
+    target = await _target(account_db, task_id)
+    before = await overview(leader, task_id)
+
+    response = await endpoint.call(leader, task_id, target, csrf=False)
+
+    assert_status(response, 403, "CSRF_FAILED")
+    assert await overview(leader, task_id) == before
+
+
+async def test_a_body_over_the_limit_is_a_json_413(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    leader, task_id = await create_task(client, account_db)
+
+    response = await leader.request(
+        "POST",
+        memberships_path(task_id),
+        csrf=True,
+        content=b" " * (2 * 1024 * 1024 + 1),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert_status(response, 413, "TASK_SETTINGS_REQUEST_TOO_LARGE")

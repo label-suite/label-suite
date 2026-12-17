@@ -7,6 +7,7 @@ transaction does.
 """
 
 from app.modules.task.repository.creation import TaskCreationRepository
+from app.modules.task.repository.invitations import TaskInvitationRepository
 from app.modules.task.repository.listing import (
     LIKE_ESCAPE,
     ArchiveTarget,
@@ -18,6 +19,7 @@ from app.modules.task.repository.listing import (
     TaskRow,
     TaskScope,
 )
+from app.modules.task.repository.member_writes import TaskMemberWriteRepository
 from app.modules.task.repository.memberships import (
     MemberPage,
     MemberRow,
@@ -61,6 +63,8 @@ __all__ = [
     "TaskCurrentValues",
     "TaskKeyword",
     "TaskDetailRow",
+    "TaskInvitationRepository",
+    "TaskMemberWriteRepository",
     "TaskMembershipRepository",
     "TaskPage",
     "TaskRepository",

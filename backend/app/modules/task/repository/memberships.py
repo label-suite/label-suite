@@ -246,3 +246,31 @@ class TaskMembershipRepository:
             .group_by(TaskMembership.user_id)
         )
         return {user_id: int(count) for user_id, count in result.tuples()}
+
+    async def find_member(self, task_id: uuid.UUID, membership_id: uuid.UUID) -> MemberRow | None:
+        """Return one membership of the task that is not removed, or ``None``.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        found = await self._session.scalar(
+            select(TaskMembership)
+            .where(
+                TaskMembership.id == membership_id,
+                TaskMembership.task_id == task_id,
+                TaskMembership.membership_status != "removed",
+            )
+            .execution_options(populate_existing=True)
+        )
+        if found is None:
+            return None
+        return MemberRow(
+            kind="membership",
+            id=found.id,
+            user_id=found.user_id,
+            email=None,
+            task_role=found.task_role,
+            status=found.membership_status,
+            joined_at=found.created_at,
+            last_activity_at=found.last_activity_at,
+        )

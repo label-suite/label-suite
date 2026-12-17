@@ -17,7 +17,15 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from tests.support.browser import Browser
 from tests.support.task_authz import ANSWER_WORDS, assert_status
 from tests.support.task_list import Role, set_task_cell, sign_in
-from tests.support.task_members import add_member, overview_path, search_path
+from tests.support.task_members import (
+    add_member,
+    impact_path,
+    membership_path,
+    memberships_path,
+    overview_path,
+    search_path,
+    status_path,
+)
 from tests.support.task_settings import create_task
 
 pytestmark = pytest.mark.integration
@@ -64,3 +72,31 @@ async def test_the_leaders_overview_carries_no_guideline_or_answer(
     assert CANARY not in response.text
     for word in ANSWER_WORDS:
         assert word not in response.text
+
+
+async def test_an_annotator_cannot_change_members_even_with_the_cell_stored_on(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    _, task_id = await _canary_task(client, account_db)
+    target = await add_member(account_db, task_id, "Target")
+    annotator = await sign_in(client, account_db, "n@example.com", Role(task_id, "annotator"))
+    await set_task_cell(matrix_db, "annotator", MANAGE, True)
+
+    responses = [
+        await annotator.request(
+            "POST",
+            memberships_path(task_id),
+            csrf=True,
+            json={"userId": str(target.user_id), "taskRole": "reviewer"},
+        ),
+        await annotator.request(
+            "PUT", status_path(task_id, target.id), csrf=True, json={"status": "disabled"}
+        ),
+        await annotator.request("DELETE", membership_path(task_id, target.id), csrf=True),
+        await annotator.request("GET", impact_path(task_id, target.id)),
+    ]
+
+    for response in responses:
+        assert_status(response, 403, "PERMISSION_DENIED")
+        for word in (CANARY, NAME_CANARY, "hidden.person", MANAGE, str(target.id)):
+            assert word not in response.text
