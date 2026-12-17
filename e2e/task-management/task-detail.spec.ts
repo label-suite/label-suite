@@ -8,8 +8,10 @@
  *
  * Scenarios whose Then needs a tab's content, round data or the dataset's
  * total (design D12 partial) carry their ID and check only the shell's half;
- * the title says which half. The moved ones (S24, S49, S50, S58–S62, S69,
- * S240, S241, S331) are not written here. page.route only holds a read, to see
+ * the title says which half. The moved ones (S24, S50, S58–S62, S69, S240,
+ * S241, S331) are not written here; S49 is in task-settings-access.spec.ts,
+ * and S53 opens a task made through the real createTask API, since the
+ * settings tab reads a real stored configuration (task-settings-edit D16). page.route only holds a read, to see
  * the loading screen. Waits are web-first assertions or expect.poll.
  */
 import type { Page } from "@playwright/test";
@@ -17,7 +19,7 @@ import type { Page } from "@playwright/test";
 import type { TestAccount } from "../shared/accounts.ts";
 import { gate } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
-import { signIn } from "../shared/fixtures/roles.ts";
+import { signIn, signedInDevice } from "../shared/fixtures/roles.ts";
 import {
   ALL_TABS,
   DETAIL_PATH,
@@ -58,8 +60,15 @@ import {
   toast,
 } from "../shared/task-list-page.ts";
 import {
+  SINGLE_OUTPUT,
+  createConfiguredTask,
+  sectionCard,
+  sectionItem,
+} from "../shared/task-settings.ts";
+import {
   createTask,
   journeyTag,
+  setTaskMember,
   type TaskRole,
   type TaskStatus,
   type TestTask,
@@ -152,17 +161,42 @@ test.describe("who sees which tabs", () => {
     await expect(panelOf(page, "成員管理")).toHaveText(NOT_AVAILABLE);
   });
 
-  test("[03-03-S53] 審核員直連設定分頁正常進入 (the shell half: the settings tab, no 編輯; its read-only content waits for #764)", async ({
+  test("[03-03-S53] 審核員直連設定分頁正常進入: the label settings, read-only throughout, Tab reaches no edit control", async ({
     page,
+    browser,
   }) => {
-    const { task } = await signedInWith(page, ["reviewer"]);
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, member("任務詳情旅程"));
+    const task = await createConfiguredTask(page, SINGLE_OUTPUT);
+    const reviewer = member("任務詳情審核員");
+    setTaskMember(task.id, reviewer, { role: "reviewer", status: "active" });
+    const { context, page: other } = await signedInDevice(browser, reviewer, { viewport: DESKTOP });
 
-    await page.goto(detailHref(task.id, "&tab=settings"));
+    await other.goto(detailHref(task.id, "&tab=settings&section=labeling"));
 
-    await expect(detailTab(page, "設定")).toHaveAttribute("aria-selected", "true");
-    await expect(page).toHaveURL(detailUrl(task.id, "&tab=settings"));
-    await expect(panelOf(page, "設定")).toHaveText(NOT_AVAILABLE);
-    await expect(page.getByRole("button", { name: "編輯" })).toHaveCount(0);
+    await expect(detailTab(other, "設定")).toHaveAttribute("aria-selected", "true");
+    await expect(other).toHaveURL(detailUrl(task.id, "&tab=settings&section=labeling"));
+    const card = sectionCard(other, "標記設定");
+    await expect(card.getByTestId("settings-row")).toHaveCount(3);
+    const panel = panelOf(other, "設定");
+    await expect(panel.getByRole("button", { name: /^(編輯|儲存|取消)/ })).toHaveCount(0);
+    await expect(panel.locator("input, textarea, select, [contenteditable='true']")).toHaveCount(0);
+    await sectionItem(other, "標記設定").focus();
+    for (let step = 0; step < 6; step += 1) {
+      await other.keyboard.press("Tab");
+      const reached = await other.evaluate(() => {
+        const active = document.activeElement;
+        return {
+          tag: active?.tagName ?? "",
+          name: active?.textContent?.trim() ?? "",
+          inPanel: active?.closest("[role='tabpanel']") !== null,
+        };
+      });
+      if (!reached.inPanel) break;
+      expect(["INPUT", "TEXTAREA", "SELECT"]).not.toContain(reached.tag);
+      expect(reached.name).not.toMatch(/^(編輯|儲存|取消)/);
+    }
+    await context.close();
   });
 
   test("[03-03-S55] 審核員的網址給專案負責人看得到 (the shell half: member management with its page kept; the page itself waits for #766)", async ({
