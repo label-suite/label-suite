@@ -32,6 +32,7 @@ import {
 import { goToExternalUrl } from "@/lib/external-navigation";
 import { LoginView } from "./login-view";
 import { PublicOnlyRoute } from "../route-guards";
+import { takeStashedTaskInvitation } from "../task-invitation";
 
 vi.mock("@/lib/external-navigation", () => ({ goToExternalUrl: vi.fn() }));
 
@@ -41,7 +42,7 @@ const TYPED = "correct horse";
 type Router = ReturnType<typeof createMemoryRouter>;
 
 /** Renders the sign-in page at /account/login, with `state` as the navigation state. */
-function renderLogin(state?: unknown): Router {
+function renderLogin(state?: unknown, search = ""): Router {
   const router = createMemoryRouter(
     [
       {
@@ -52,7 +53,7 @@ function renderLogin(state?: unknown): Router {
       { path: "/account/register", element: <p>register page</p> },
       { path: "/account/forgot-password", element: <p>forgot page</p> },
     ],
-    { initialEntries: [{ pathname: "/account/login", state }] },
+    { initialEntries: [{ pathname: "/account/login", search, state }] },
   );
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -1058,5 +1059,41 @@ describe("language switch", () => {
     expect(screen.queryByText("Email is required")).not.toBeInTheDocument();
     expect(screen.queryByText("請輸入電子郵件")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("a task invitation link and Google (task-members-settings design D10)", () => {
+  afterEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  it("stashes the link's code for the Google callback before leaving", async () => {
+    const user = userEvent.setup();
+    answerGoogleUrl("https://accounts.example.com/o/oauth2");
+    renderLogin(undefined, "?taskInvitation=abc123");
+
+    await user.click(
+      await within(await card()).findByRole("button", { name: "使用 Google 帳號繼續登入" }),
+    );
+
+    await waitFor(() => {
+      expect(goToExternalUrl).toHaveBeenCalledTimes(1);
+    });
+    expect(takeStashedTaskInvitation()).toBe("abc123");
+  });
+
+  it("stashes nothing without the parameter", async () => {
+    const user = userEvent.setup();
+    answerGoogleUrl("https://accounts.example.com/o/oauth2");
+    renderLogin();
+
+    await user.click(
+      await within(await card()).findByRole("button", { name: "使用 Google 帳號繼續登入" }),
+    );
+
+    await waitFor(() => {
+      expect(goToExternalUrl).toHaveBeenCalledTimes(1);
+    });
+    expect(takeStashedTaskInvitation()).toBeNull();
   });
 });
