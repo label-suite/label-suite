@@ -43,6 +43,23 @@ describe("the mail stub", () => {
     assert.deepEqual(others, []);
   });
 
+  it("refuses with 500 and keeps nothing when a recipient starts with the failure prefix", async () => {
+    const mail = {
+      from: "a@example.com",
+      to: ["mail-fail-x@example.com"],
+      subject: "s",
+      text: "t",
+    };
+    const sent = await fetch(`${origin}/emails`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(mail),
+    });
+    assert.equal(sent.status, 500);
+    const kept = await (await fetch(`${origin}/messages?to=mail-fail-x%40example.com`)).json();
+    assert.deepEqual(kept, []);
+  });
+
   it("rejects a body that is not JSON", async () => {
     const sent = await fetch(`${origin}/emails`, { method: "POST", body: "not json" });
     assert.equal(sent.status, 400);

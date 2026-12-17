@@ -22,7 +22,10 @@ one account's membership of a task while a journey has the task open (task-detai
 design D11): no member-management page exists yet to do it through. ``set-status`` moves a
 task out of draft (task-settings-edit design D16): no transition endpoint exists yet, so it
 writes only ``task.status`` and ``updated_at``, the way the backend's own tests store a
-status.
+status. ``add-invitation`` writes pending invitations and prints their link codes
+(task-members-settings design D19): only for a journey where an already signed-in invitee
+opens the link, or one that needs many rows in the member list, so no mail has to be sent
+for them. Like the backend, it stores only each code's hash.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` (or ``DATABASE_URL``) in the environment, as account_db.py is. Output is
@@ -44,12 +47,14 @@ from app.core.config import DatabaseSettings, load_settings
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
 from app.core.permissions import PERMISSION_REGISTRY
+from app.core.tokens import hash_token, new_opaque_token
 from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
 from app.modules.task.models import (
     Task,
     TaskConfigVersion,
     TaskGuidelineVersion,
+    TaskMemberInvitation,
     TaskMembership,
 )
 
@@ -227,7 +232,8 @@ async def _set_member(db: AsyncSession, args: argparse.Namespace) -> object:
     """Make ``--role`` the account's one task role in the task, with ``--status``.
 
     Every other role the account still holds in the task is marked removed, so the
-    account ends with exactly the role asked for. ``--drop`` instead deletes every
+    account ends with exactly the role asked for, unless ``--keep-other-roles`` leaves
+    them as they are, for a person who holds two roles. ``--drop`` instead deletes every
     membership row of the account in the task, as if it had never taken part.
     """
     task_id = uuid.UUID(args.task)
@@ -248,7 +254,7 @@ async def _set_member(db: AsyncSession, args: argparse.Namespace) -> object:
     for row in held:
         if row.task_role == args.role:
             kept = row
-        else:
+        elif not args.keep_other_roles:
             row.membership_status = "removed"
     if kept is None:
         db.add(
@@ -279,6 +285,42 @@ async def _set_status(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"id": args.task, "status": args.status}
 
 
+async def _add_invitation(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Write one pending invitation per ``--email`` as ``--role``; print each link code."""
+    task = await db.get(Task, uuid.UUID(args.task))
+    if task is None:
+        raise SystemExit(f"no task with that id: {args.task}")
+    written: list[dict[str, str]] = []
+    for email in args.email:
+        token = new_opaque_token()
+        invitation_id = uuid.uuid4()
+        db.add(
+            TaskMemberInvitation(
+                id=invitation_id,
+                task_id=task.id,
+                email=normalize_email(email),
+                task_role=args.role,
+                token_hash=hash_token(token),
+                invited_by_user_id=task.created_by_user_id,
+            )
+        )
+        written.append({"id": str(invitation_id), "token": token})
+    await db.commit()
+    return written
+
+
+def _add_add_invitation(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    invitation = commands.add_parser(
+        "add-invitation", help="write pending invitations and print their link codes"
+    )
+    invitation.add_argument("--task", required=True, help="the task's id")
+    invitation.add_argument(
+        "--email", required=True, action="append", help="an invited Email; repeat for more"
+    )
+    invitation.add_argument("--role", choices=["reviewer", "annotator"], required=True)
+    invitation.set_defaults(run=_add_invitation)
+
+
 def _add_set_member(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     member = commands.add_parser(
         "set-member", help="give an account one task role with a status, or drop it"
@@ -288,6 +330,9 @@ def _add_set_member(commands: "argparse._SubParsersAction[argparse.ArgumentParse
     member.add_argument("--role", choices=_TASK_ROLES)
     member.add_argument("--status", choices=_MEMBERSHIP_STATUSES)
     member.add_argument("--drop", action="store_true", help="delete every membership row")
+    member.add_argument(
+        "--keep-other-roles", action="store_true", help="leave the account's other roles as they are"
+    )
     member.set_defaults(run=_set_member)
 
 
@@ -336,6 +381,7 @@ def _parser() -> argparse.ArgumentParser:
     task_cell.set_defaults(run=_set_task_cell)
     _add_set_member(commands)
     _add_set_status(commands)
+    _add_add_invitation(commands)
     return parser
 
 
