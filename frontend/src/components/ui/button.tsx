@@ -7,12 +7,10 @@ import { cn } from "@/lib/utils";
 
 /**
  * The variants the approved screen uses (ui-design.md §/dev/gallery, Q10),
- * then the four tinted row actions of button.css `.mini-btn-*` (user-management
- * ui-design §元件樹 RowActions): success, error and info soft fills and a
- * neutral outline, and the warning soft fill of `.mini-btn-warning` (task members
- * ui-design W4). shadcn's `link` is removed on purpose; the gallery's
- * completeness test reads this array at run time, so a variant added here
- * must also be shown there.
+ * then the tinted row actions of button.css `.mini-btn-*` (user-management
+ * §元件樹 RowActions; task members W4): success, error, info and warning soft
+ * fills and a neutral outline. shadcn's `link` is removed on purpose; the
+ * gallery's completeness test reads this array, so a new variant is shown there.
  */
 export const buttonVariantValues = [
   "default",
