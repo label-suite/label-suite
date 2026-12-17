@@ -123,7 +123,10 @@ describe("MemberSearchEntry", () => {
     const { user } = setup();
     await user.type(screen.getByRole("searchbox", { name: "搜尋平台成員" }), "小明");
 
-    expect(await within(table()).findByText("搜尋失敗，請重試。")).toBeVisible();
+    const failed = await within(table()).findByText("搜尋失敗，請重試。");
+    expect(failed).toBeVisible();
+    // Plain text like the hint and no-match rows, with no dashed box of its own.
+    expect(failed.closest(".border-dashed")).toBeNull();
     await user.click(within(table()).getByRole("button", { name: "重試" }));
 
     expect(await screen.findByRole("button", { name: "以標記員加入陳小明" })).toBeVisible();

@@ -72,7 +72,7 @@ function MessageRow({ children }: { children: ReactNode }) {
   );
 }
 
-/** A message row's line: plain centred text, the prototype's `.empty-state-cell` description. */
+/** A message row's line: plain centred muted text, the prototype's `.empty-state-cell` description. */
 function MessageText({ children }: { children: ReactNode }) {
   return (
     <p className="mx-auto max-w-[520px] text-center text-(length:--text-caption) text-muted-foreground">
@@ -105,8 +105,8 @@ function ResultRows({ state, minLength, roleName, adding, onRetry, onAdd }: Resu
     case "failed":
       return (
         <MessageRow>
-          <div className="flex flex-wrap items-center justify-center gap-(--space-sm) rounded-md border border-dashed border-border bg-surface-subtle p-3.5 text-(length:--text-meta) text-muted-foreground">
-            <span>{t("members.search.failed")}</span>
+          <div className="flex flex-col items-center gap-(--space-md)">
+            <MessageText>{t("members.search.failed")}</MessageText>
             <Button type="button" variant="neutral-outline" size="xs" onClick={onRetry}>
               {t("members.search.retry")}
             </Button>
