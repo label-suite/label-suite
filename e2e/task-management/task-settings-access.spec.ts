@@ -8,11 +8,13 @@
  * `setTaskCell`. That cell is the whole role's, so this spec runs in the
  * matrix-exclusive project, one journey at a time (playwright.config.ts).
  *
- * Partial scenarios carry their ID and check this change's half only, as the
- * title says: S85 and S156 (the basics and the label settings; the guideline,
- * sampling and review content waits for #766), S91 (all or nothing on the
- * basics; the sampling example waits for #766) and S155 (only the three
- * choices are stored; the results and the export wait for #770). The Hard
+ * Partial scenarios carry their ID and check one half only, as the title
+ * says: S91 (all or nothing on the basics; the sampling half is in
+ * task-settings-sections.spec.ts and the threshold example waits for #1115)
+ * and S155 (only the three choices are stored; the results and the export
+ * wait for #770). S85 and S156 are verified whole in
+ * task-settings-sections-access.spec.ts; the untagged journeys here keep the
+ * basics and label settings half. The Hard
  * Rule 6 journey calls the five endpoints as an annotator and finds neither
  * the planted canary nor the task name in any answer. Waits are web-first
  * assertions or expect.poll.
@@ -144,7 +146,7 @@ test("[03-03-S49] 載入失敗顯示重試: the tab's own error with 重試, whi
   await expect(overview(page)).toBeVisible();
 });
 
-test("[03-03-S85] 審核員的設定分頁沒有編輯入口 (this change's half: no 編輯 in any of the five, the basics and the label settings readable; the other three's content waits for #766)", async ({
+test("審核員的設定分頁沒有編輯入口: no 編輯 in any of the five, the basics and the label settings readable", async ({
   page,
   browser,
 }) => {
@@ -162,9 +164,7 @@ test("[03-03-S85] 審核員的設定分頁沒有編輯入口 (this change's half
   await other.context().close();
 });
 
-test("[03-03-S156] 等待 IAA 確認時只有標記說明能編輯 (this change's half: the other four are seen but disabled; 標記說明's own 編輯 waits for #766)", async ({
-  page,
-}) => {
+test("等待 IAA 確認時其餘四個區塊看得到但不可用", async ({ page }) => {
   const task = await leaderWith(page);
   setTaskStatus(task.id, "waiting_iaa_confirmation");
   await openSettings(page, task);
@@ -179,7 +179,7 @@ test("[03-03-S156] 等待 IAA 確認時只有標記說明能編輯 (this change'
   }
 });
 
-test("[03-03-S91] 一次儲存是全有或全無 (this change's half: a valid name with a bad output type on the basics stores nothing; the sampling example waits for #766)", async ({
+test("[03-03-S91] 一次儲存是全有或全無 (the basics half: a valid name with a bad output type stores nothing; the sampling half is task-settings-sections.spec.ts, the threshold example waits for #1115)", async ({
   page,
 }) => {
   const task = await leaderWith(page);
