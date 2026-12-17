@@ -8,9 +8,9 @@
 
 ## 2. 前端單元測試（可平行）
 
-- [ ] 2.1 `frontend/src/features/task-management/task-detail/settings/label-settings/label-settings-section.test.tsx`（既有 :102 測試）：標 `[03-03-S339]`，從 `settings-fixtures.test-helper.ts` 匯入 `impactHandler`，註冊 `server.use(write.handler, impact.handler)`（用法參考 `use-task-settings.test.tsx:155`），補斷言 `impact.requests()` 長度 0 且 `screen.queryByRole("alertdialog")` 為 null（D2） [@frontend-developer]
-- [ ] 2.2 `frontend/src/features/task-management/task-detail/settings/label-settings/label-settings-view.test.tsx`：新增 `[03-03-S342]` 測試，兩種輸出類型（一含必填、一不含），斷言只有含必填那一列有 `*`（D4） [@frontend-developer]
-- [ ] 2.3 執行 `pnpm --filter frontend test -- label-settings-section label-settings-view`、`pnpm --filter frontend lint`、`pnpm --filter frontend typecheck` 通過，不得出現 `any` [@frontend-developer]
+- [x] 2.1 `frontend/src/features/task-management/task-detail/settings/label-settings/label-settings-section.test.tsx`（既有 :102 測試）：標 `[03-03-S339]`，從 `settings-fixtures.test-helper.ts` 匯入 `impactHandler`，註冊 `server.use(write.handler, impact.handler)`（用法參考 `use-task-settings.test.tsx:155`），補斷言 `impact.requests()` 長度 0 且 `screen.queryByRole("alertdialog")` 為 null（D2） [@frontend-developer]
+- [x] 2.2 `frontend/src/features/task-management/task-detail/settings/label-settings/label-settings-view.test.tsx`：新增 `[03-03-S342]` 測試，兩種輸出類型（一含必填、一不含），斷言只有含必填那一列有 `*`（D4） [@frontend-developer]
+- [x] 2.3 執行 `pnpm --filter frontend test -- label-settings-section label-settings-view`、`pnpm --filter frontend lint`、`pnpm --filter frontend typecheck` 通過，不得出現 `any` [@frontend-developer]
 
 ## 3. e2e（依 2 之後；同一檔案的 task 依序做）
 
