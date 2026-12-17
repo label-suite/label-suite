@@ -80,10 +80,12 @@ export function MemberListTable({
           const load = row.reviewLoad;
           return (
             <DataTableRow key={`${row.kind}-${row.id}`}>
-              <DataTableCell className="font-semibold [overflow-wrap:anywhere]">
+              {/* From lg the frame is wide enough for the prototype's desktop table, whose
+                  long names and addresses wrap instead of pushing it past its frame. */}
+              <DataTableCell className="font-semibold [overflow-wrap:anywhere] lg:whitespace-normal">
                 {name}
               </DataTableCell>
-              <DataTableCell muted className="[overflow-wrap:anywhere]">
+              <DataTableCell muted className="[overflow-wrap:anywhere] lg:whitespace-normal">
                 {row.email ?? NO_VALUE}
               </DataTableCell>
               <DataTableCell>

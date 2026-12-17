@@ -289,6 +289,37 @@ test.describe("the list and its pages", () => {
     await expect(cellsOf(row).nth(4)).toHaveText("啟用");
   });
 
+  test("[03-03-S172] 姓名與電子郵件很長時成員清單不左右捲", async ({ page }) => {
+    const { task } = await leaderWith(page);
+    const long = `long-invitation-address-for-layout-${tag()}@example.com`;
+    addInvitations(task.id, [long], "annotator");
+    joined(task, "reviewer", "一位姓名相當長而且需要換行的審核員帳號名稱");
+    /** How far the member table's own frame scrolls sideways. */
+    const frameOverflow = () =>
+      memberTable(page).evaluate((table) => {
+        let frame = table.parentElement;
+        while (frame !== null && getComputedStyle(frame).overflowX === "visible") {
+          frame = frame.parentElement;
+        }
+        return frame === null ? 0 : frame.scrollWidth - frame.clientWidth;
+      });
+    const pageOverflow = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+    // Like the prototype's desktop table, long names wrap instead of pushing the
+    // table past its frame.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openMembers(page, task);
+    await expect(memberRow(page, long, "標記員")).toHaveCount(1);
+    expect(await frameOverflow()).toBeLessThanOrEqual(0);
+
+    // Narrower, the table may scroll inside its own frame, never the page.
+    for (const width of [1024, 768, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(pageOverflow).toBeLessThanOrEqual(0);
+    }
+  });
+
   for (const viewport of [
     { width: 768, height: 900 },
     { width: 375, height: 812 },
