@@ -750,9 +750,9 @@ describe("C5: frontend", () => {
 });
 
 describe("C8: e2e", () => {
-  test("gives the whole suite forty minutes", () => {
-    // About 27 min in CI by #760, plus a few minutes of runner variance.
-    assert.equal(job("e2e")["timeout-minutes"], 40);
+  test("gives the whole suite sixty minutes", () => {
+    // The suite grew to about 792 tests, and runner speed varies 1.09-1.83x.
+    assert.equal(job("e2e")["timeout-minutes"], 60);
   });
 
   test("runs test:static before the Playwright run", () => {

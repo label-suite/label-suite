@@ -814,7 +814,9 @@ jobs:
     runs-on: ubuntu-latest
     # The full suite plus the serial matrix-exclusive project exceeds 20 min,
     # and by #760 it took about 27 min with a few minutes of runner variance.
-    timeout-minutes: 40
+    # The suite has since grown to about 792 tests and runner speed varies
+    # 1.09-1.83x, so the limit is 60 min (#1122).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
