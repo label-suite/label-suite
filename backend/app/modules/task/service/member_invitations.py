@@ -13,9 +13,10 @@ that does not open; that is the accepted cost. The Email is normalised the way a
 Emails are, and is never echoed in an error.
 
 ``accept`` only needs the signed-in caller: the invitation is accepted when the caller's
-current Email equals the invited one and the task is open; then the caller becomes an
-active member with the role (unless they already hold it) and the invitation is settled,
-under the task's lock. Every other case answers ``False`` and changes nothing, and neither
+current Email equals the invited one and the task is open; then, under the task's lock,
+the invitation is consumed first (one removed or accepted meanwhile consumes nothing and
+the answer is ``False``) and the caller becomes an active member with the role unless
+they already hold it. Every other case answers ``False`` and changes nothing, and neither
 answer names the task. Time comes from the injected clock.
 """
 
@@ -182,9 +183,13 @@ class TaskMemberInvitationService:
             if not await self._writes.lock_task(task_id, None, now):
                 await self._db.rollback()
                 return False
+            # Consume the invitation under the lock: one removed or accepted since it was
+            # read deletes nothing, and then nothing is added.
+            if not await self._invitations.delete(task_id, invitation_id):
+                await self._db.rollback()
+                return False
             if principal.user_id not in await self._memberships.holders(task_id, _role(role)):
                 await self._writes.add_active(task_id, principal.user_id, _role(role), now)
-            await self._invitations.delete(task_id, invitation_id)
             await self._db.commit()
             return True
         except BaseException:
