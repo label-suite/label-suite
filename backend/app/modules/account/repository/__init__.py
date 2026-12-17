@@ -51,7 +51,7 @@ from app.modules.account.repository.sessions import (
     AccountSessionRepository,
     RefreshTokenRepository,
 )
-from app.modules.account.repository.users import UserNameRow, UserRepository
+from app.modules.account.repository.users import MemberRow, UserNameRow, UserRepository
 
 __all__ = [
     "ACCOUNT_CHANGE_ACTIONS",
@@ -70,6 +70,7 @@ __all__ = [
     "ForgedAccountLockError",
     "LockedAccount",
     "ManagedUserRepository",
+    "MemberRow",
     "NotificationPreferenceRepository",
     "PasswordResetRequestRepository",
     "PasswordTokenRepository",
