@@ -190,5 +190,111 @@
       "emptyDraft": "尚未建立任何試標回合。先建立 R1 再開始追蹤一致性。",
       "unavailable": "試標回合資料尚未開放。"
     }
+  },
+  "settings": {
+    "navLabel": "設定區塊",
+    "switched": "已切換到{{section}}",
+    "sections": {
+      "basic": "基本資料",
+      "labeling": "標記設定",
+      "guideline": "標記說明",
+      "sampling": "抽樣設定",
+      "review": "審核設定"
+    },
+    "edit": "編輯",
+    "editLabel": "編輯{{section}}",
+    "cancel": "取消",
+    "save": "儲存",
+    "saving": "儲存中…",
+    "readOnly": {
+      "notDraft": "任務已離開草稿狀態",
+      "reviewer": "只有專案負責人能編輯",
+      "noPermission": "你沒有編輯任務設定的權限",
+      "notOpen": "這個區塊尚未開放"
+    },
+    "notAvailable": "這個區塊尚未開放，其他區塊可以照常使用。",
+    "empty": "—",
+    "required": "必填",
+    "basic": {
+      "rows": {
+        "name": "任務名稱",
+        "taskType": "任務類型",
+        "dataset": "資料集",
+        "createdBy": "建立者",
+        "createdAt": "建立時間",
+        "updatedAt": "最近更新時間"
+      },
+      "taskType": "大分類：{{categories}}；輸入類型：{{inputType}}；輸出類型：{{outputTypes}}",
+      "nameSeparator": "、",
+      "deletedUser": "已刪除的使用者 #{{code}}",
+      "datasetNote": "資料集的檔案清單、追加與移除要等資料集匯入開放後才能使用。",
+      "fieldRolesNote": "資料集內容不在平台上，這裡只列欄位名稱與用途。",
+      "fieldColumn": "欄位",
+      "fieldRole": "角色",
+      "errors": {
+        "nameRequired": "請輸入任務名稱",
+        "selectionIncomplete": "請至少選擇大分類、輸入類型與輸出類型各一項。",
+        "datasetRequired": "至少要有一個資料集。",
+        "inputCount_one": "輸入類型為「{{name}}」時，欄位預覽中必須恰好選擇 {{count}} 個 Input 欄位",
+        "inputCount_other": "輸入類型為「{{name}}」時，欄位預覽中必須恰好選擇 {{count}} 個 Input 欄位",
+        "listTitleColumn": "清單標題使用的欄位「{{column}}」不能改成 Output 或不使用"
+      }
+    },
+    "labeling": {
+      "rows": {
+        "configFile": "設定檔",
+        "labelTypes": "標記類型"
+      },
+      "noConfigFile": "沒有上傳設定檔",
+      "typeSeparator": "、",
+      "summarySeparator": " · ",
+      "summaryItem": "{{label}}：{{value}}",
+      "tagSeparator": "，",
+      "yes": "是",
+      "no": "否",
+      "previewNote": "資料集內容不在平台上，預覽使用範例文本。",
+      "entityNotice": "{{name}}需要資料集裡已有實體才能建立關係。若要自己標出實體，請在基本資料同時選擇「{{source}}」。",
+      "apply": "套用",
+      "applied": "已套用至 Visual，請按儲存送出",
+      "uploaded": "設定檔已載入，請先按「套用」，再按「儲存」。",
+      "templateLoaded": "範本已載入，請先按「套用」，再按「儲存」。",
+      "unapplied": "設定內容改過還沒套用，請先按「套用」再按「儲存」。",
+      "formatLocked": "設定內容改過還沒套用，先按「套用」才能切換寫法。"
+    },
+    "selectionPlace": "基本資料",
+    "leave": {
+      "title": "放棄未儲存的變更？",
+      "description": "這個區塊有尚未儲存的變更，離開後這些變更將會遺失。",
+      "cancel": "取消",
+      "discard": "放棄變更"
+    },
+    "impact": {
+      "title": "儲存會重設抽樣設定",
+      "description": "你改了任務類型或資料集。儲存後，以下設定會改回依新資料集換算的預設值，標記預覽也會跟著改變：",
+      "setting": "設定",
+      "current": "目前",
+      "after": "儲存後",
+      "cancel": "取消",
+      "confirm": "儲存並重設",
+      "settings": {
+        "samplingValue": "每回合抽樣筆數"
+      },
+      "values": {
+        "samplingValue": "每回合 {{n}} 筆"
+      },
+      "noReset": {
+        "title": "儲存會改變標記預覽",
+        "description": "你改了任務類型或資料集。這次沒有抽樣設定需要重設，但標記預覽會跟著改變。",
+        "confirm": "儲存"
+      }
+    },
+    "saveResult": {
+      "savedBasic": "基本資料已更新",
+      "savedLabeling": "標記設定已更新",
+      "failed": "儲存失敗，變更都沒有生效。內容還在，可以再按一次「儲存」。",
+      "notDraft": "任務已經不是草稿，這個區塊不能再改，這次的變更沒有儲存。",
+      "conflict": "這個區塊在你編輯時已經被更新，這次的變更沒有儲存。請按「取消」放棄變更，再重新編輯。",
+      "tooLarge": "設定內容太大，無法儲存。請縮減內容後再按一次「儲存」。"
+    }
   }
 }

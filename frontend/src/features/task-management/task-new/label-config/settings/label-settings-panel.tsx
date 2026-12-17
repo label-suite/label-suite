@@ -6,6 +6,7 @@ import { Accordion } from "@/components/ui/accordion";
 import type { ChosenOutputType } from "../step-two-state";
 import type { FieldProblem } from "./field-a11y";
 import { ItemPairNamesCard, type ItemPairNamesCardProps } from "./item-pair-names-card";
+import { TaxonomyRowWrapContext } from "./taxonomy-row-layout";
 import { OutputTypePanel } from "./output-type-panel";
 
 /** Props of {@link LabelSettingsPanel}. */
@@ -23,6 +24,11 @@ export interface LabelSettingsPanelProps {
    * type whose `itemNameFallbacks` is null, which has no card.
    */
   itemNames?: ItemPairNamesCardProps | null;
+  /**
+   * Lets label tree rows wrap in a narrow panel (task-settings-edit review
+   * finding 3); New Task leaves it off and keeps one-line rows.
+   */
+  wrapTreeRows?: boolean;
 }
 
 /**
@@ -46,6 +52,7 @@ export function LabelSettingsPanel({
   blocker,
   footer,
   itemNames = null,
+  wrapTreeRows = false,
 }: LabelSettingsPanelProps) {
   const { t } = useTranslation("taskNew");
   const open =
@@ -65,19 +72,21 @@ export function LabelSettingsPanel({
         {t("labelConfig.settingsTitle")}
       </h3>
       {itemNames === null ? null : <ItemPairNamesCard {...itemNames} />}
-      <Accordion defaultValue={open}>
-        {chosen.map((type) => (
-          <OutputTypePanel
-            key={type.key}
-            type={type}
-            dependsOn={dependencyOf(type, chosen)}
-            onChange={(key, value) => {
-              onChange(type.key, key, value);
-            }}
-            blocker={blocker}
-          />
-        ))}
-      </Accordion>
+      <TaxonomyRowWrapContext value={wrapTreeRows}>
+        <Accordion defaultValue={open}>
+          {chosen.map((type) => (
+            <OutputTypePanel
+              key={type.key}
+              type={type}
+              dependsOn={dependencyOf(type, chosen)}
+              onChange={(key, value) => {
+                onChange(type.key, key, value);
+              }}
+              blocker={blocker}
+            />
+          ))}
+        </Accordion>
+      </TaxonomyRowWrapContext>
       {footer}
     </section>
   );

@@ -57,6 +57,37 @@ export interface LabelPreviewPanelProps {
    * 無法判定 tick too (S130). Absent: the defaults.
    */
   prefill?: PreviewPrefill;
+  /**
+   * One line under the title, such as why the preview shows sample text
+   * (task-settings-edit ui-design W5); New Task passes none.
+   */
+  note?: string;
+  /** Words the relation preview's entity-source notice; absent, New Task's. */
+  entityNotice?: (name: string, source: string) => string;
+}
+
+/** Props of {@link PreviewHeading}. */
+interface PreviewHeadingProps {
+  /** One line under the title, or none. */
+  note: string | undefined;
+}
+
+/** 「標記預覽」 and the caller's line under it. */
+function PreviewHeading({ note }: PreviewHeadingProps) {
+  const { t } = useTranslation("taskNew");
+  return (
+    <>
+      <h3
+        id="label-preview-title"
+        className="text-(length:--text-caption) font-semibold text-foreground"
+      >
+        {t("labelConfig.previewTitle")}
+      </h3>
+      {note === undefined ? null : (
+        <p className="-mt-(--space-sm) text-(length:--text-meta) text-muted-foreground">{note}</p>
+      )}
+    </>
+  );
 }
 
 /**
@@ -77,8 +108,9 @@ export function LabelPreviewPanel({
   locale,
   itemNames = [],
   prefill,
+  note,
+  entityNotice,
 }: LabelPreviewPanelProps) {
-  const { t } = useTranslation("taskNew");
   const evidence = chosen.some((type) => type.declaration.rendersEvidence)
     ? evidenceBlocks(record)
     : [];
@@ -94,12 +126,7 @@ export function LabelPreviewPanel({
       aria-labelledby="label-preview-title"
       className="flex min-w-0 flex-col gap-(--space-md)"
     >
-      <h3
-        id="label-preview-title"
-        className="text-(length:--text-caption) font-semibold text-foreground"
-      >
-        {t("labelConfig.previewTitle")}
-      </h3>
+      <PreviewHeading note={note} />
       <div className="flex min-h-55 flex-col gap-(--space-md) rounded-(--radius-md) border border-border bg-surface-subtle p-(--space-md)">
         {evidence.length > 0 ? (
           <>
@@ -126,6 +153,7 @@ export function LabelPreviewPanel({
               record,
               locale,
               prefill: typePrefill(prefill, of.key),
+              entityNotice,
             });
             return (
               <Fragment key={type.key}>

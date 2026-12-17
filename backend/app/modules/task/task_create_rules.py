@@ -7,6 +7,11 @@ texts, the whole step-two configuration through ``validate_task_config`` (its pa
 ``("payload", "config")``), and the attachments' count, extension and size. Content that
 only the storage can read (a file header) is checked when the attachment is staged.
 
+The name, the first step's choice and the column checks are also public on their own
+(``check_task_name``, ``check_first_step``, ``check_columns``): the task settings run the
+same rules on a stored task, with their problems under another path prefix and the
+columns limited to the stored ones.
+
 Every problem is a path from the form part and a rule code, never a submitted value or a
 file name. Problems come in the contract's field order (api-contract §TaskCreateFields),
 then the attachments by group and index. The rules depend on the configuration only,
@@ -14,7 +19,7 @@ never on a category's or output type's name (Hard Rule 5).
 """
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePath
 from typing import Literal
@@ -34,8 +39,10 @@ from app.modules.task.output_settings_rules import ProblemCode
 from app.modules.task.output_types import OutputTypeCatalog
 from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
+    FieldRole,
     TaskCreateAttachment,
     TaskCreateFields,
+    TaskThreadFields,
 )
 from app.modules.task.task_config_rules import (
     ConfigProblemCode,
@@ -49,7 +56,10 @@ __all__ = [
     "CreateProblem",
     "CreateProblemCode",
     "TaskCreateRules",
+    "check_columns",
+    "check_first_step",
     "check_task_create",
+    "check_task_name",
 ]
 
 CreateProblemCode = Literal[
@@ -61,14 +71,17 @@ CreateProblemCode = Literal[
     "single_selection_exceeded",
     "input_count_mismatch",
     "not_a_column",
+    "list_title_column",
     "role_not_allowed",
     "too_few_records",
     "out_of_range",
     "too_many_attachments",
     "unsupported_format",
     "too_large",
+    "invalid_characters",
 ]
-"""The rule codes of a create request; ``config`` problems keep their own codes."""
+"""The rule codes of a create request and of the task settings; ``config`` problems keep
+their own codes."""
 
 COLUMN_NAME_MAX_LENGTH = 1_000
 """The most code points of a column name in ``fieldRoles``."""
@@ -119,12 +132,12 @@ def _payload(*path: str | int) -> Path:
     return ("payload", *path)
 
 
-def _choices(field: str, values: Sequence[str], known: set[str]) -> list[CreateProblem]:
+def _choices(field: str, values: Sequence[str], known: set[str], path: Path) -> list[CreateProblem]:
     """Return ``blank``, then each unknown value, then each repeat, by index."""
     if not values:
-        return [CreateProblem(_payload(field), "blank")]
+        return [CreateProblem((*path, field), "blank")]
     unknown = [
-        CreateProblem(_payload(field, i), "unknown_option")
+        CreateProblem((*path, field, i), "unknown_option")
         for i, value in enumerate(values)
         if value not in known
     ]
@@ -132,29 +145,64 @@ def _choices(field: str, values: Sequence[str], known: set[str]) -> list[CreateP
     repeated: list[CreateProblem] = []
     for i, value in enumerate(values):
         if value in seen:
-            repeated.append(CreateProblem(_payload(field, i), "duplicate"))
+            repeated.append(CreateProblem((*path, field, i), "duplicate"))
         seen.add(value)
     return unknown + repeated
 
 
-def _first_step(fields: TaskCreateFields, rules: TaskCreateRules) -> list[CreateProblem]:
-    categories: Mapping[str, CategoryEntry] = {c.key: c for c in rules.options.categories()}
-    home = {key: c for c in categories.values() for key in c.output_types}
-    problems = _choices("categories", fields.categories, set(categories))
-    if fields.input_type not in {i.key for i in rules.options.input_types()}:
-        problems.append(CreateProblem(_payload("inputType"), "unknown_option"))
-    problems.extend(_choices("outputTypes", fields.output_types, set(home)))
-    chosen = set(fields.categories)
+def check_task_name(name: str, path: Path) -> list[CreateProblem]:
+    """Check a task name: not blank once trimmed and at most ``TASK_NAME_MAX_LENGTH``.
+
+    Args:
+        name: The name as typed.
+        path: The prefix of the problem path, e.g. ``("payload",)`` or ``()``.
+
+    Returns:
+        ``blank`` or ``too_long`` at ``(*path, "name")``, or nothing.
+    """
+    if not name.strip():
+        return [CreateProblem((*path, "name"), "blank")]
+    if len(name) > TASK_NAME_MAX_LENGTH:
+        return [CreateProblem((*path, "name"), "too_long")]
+    return []
+
+
+def check_first_step(
+    categories: Sequence[str],
+    input_type: str,
+    output_types: Sequence[str],
+    rules: TaskCreateRules,
+    path: Path,
+) -> list[CreateProblem]:
+    """Check the first step's choice against the creation options.
+
+    Args:
+        categories: The chosen category keys.
+        input_type: The chosen input type key.
+        output_types: The chosen output type keys, in order.
+        rules: The creation options to check against.
+        path: The prefix of every problem path.
+
+    Returns:
+        Each blank, unknown or repeated category, an unknown input type, each blank,
+        unknown or repeated output type, each output type outside the chosen categories,
+        then ``single_selection_exceeded`` once; empty when the choice is valid.
+    """
+    known: Mapping[str, CategoryEntry] = {c.key: c for c in rules.options.categories()}
+    home = {key: c for c in known.values() for key in c.output_types}
+    problems = _choices("categories", categories, set(known), path)
+    if input_type not in {i.key for i in rules.options.input_types()}:
+        problems.append(CreateProblem((*path, "inputType"), "unknown_option"))
+    problems.extend(_choices("outputTypes", output_types, set(home), path))
+    chosen = set(categories)
     problems.extend(
-        CreateProblem(_payload("outputTypes", i), "output_outside_category")
-        for i, key in enumerate(fields.output_types)
+        CreateProblem((*path, "outputTypes", i), "output_outside_category")
+        for i, key in enumerate(output_types)
         if key in home and home[key].key not in chosen
     )
-    per_category = Counter(home[key].key for key in set(fields.output_types) if key in home)
-    if any(
-        categories[key].selection == "single" and count > 1 for key, count in per_category.items()
-    ):
-        problems.append(CreateProblem(_payload("outputTypes"), "single_selection_exceeded"))
+    per_category = Counter(home[key].key for key in set(output_types) if key in home)
+    if any(known[key].selection == "single" and count > 1 for key, count in per_category.items()):
+        problems.append(CreateProblem((*path, "outputTypes"), "single_selection_exceeded"))
     return problems
 
 
@@ -166,25 +214,76 @@ def _config(fields: TaskCreateFields, rules: TaskCreateRules) -> list[CreateProb
     ]
 
 
-def _columns(fields: TaskCreateFields, rules: TaskCreateRules) -> list[CreateProblem]:
-    roles = fields.field_roles
+def _list_title(
+    roles: Mapping[str, FieldRole],
+    title: str | None,
+    path: Path,
+    stored_columns: Collection[str] | None,
+) -> list[CreateProblem]:
+    if title is None:
+        return []
+    if stored_columns is not None:
+        # The stored title stays; its column may not become an output or go unused.
+        if roles.get(title, "unused") in ("output", "unused"):
+            return [CreateProblem((*path, "fieldRoles"), "list_title_column")]
+        return []
+    if title not in roles:
+        return [CreateProblem((*path, "listTitle"), "not_a_column")]
+    if roles[title] == "output":
+        return [CreateProblem((*path, "listTitle"), "role_not_allowed")]
+    return []
+
+
+def check_columns(
+    field_roles: Mapping[str, FieldRole],
+    input_type: str,
+    list_title: str | None,
+    thread: TaskThreadFields | None,
+    rules: TaskCreateRules,
+    path: Path,
+    *,
+    stored_columns: Collection[str] | None = None,
+) -> list[CreateProblem]:
+    """Check the column roles, the list title and the thread columns.
+
+    Without ``stored_columns`` these are the create rules: the list title must be a
+    column that is not an output, and each thread column must be named in
+    ``field_roles``. With them (the task settings) every column must be a stored one,
+    the stored list title's column must stay in use and not become an output, and each
+    thread column must be one whose role is not ``unused``; those problems name
+    ``fieldRoles`` and never a column.
+
+    Args:
+        field_roles: Each column and its role.
+        input_type: The chosen input type key; its ``inputFieldCount`` is enforced.
+        list_title: The list-title column, or ``None`` for automatic.
+        thread: The thread columns, or ``None``.
+        rules: The creation options to check against.
+        path: The prefix of every problem path.
+        stored_columns: The columns the task already stores, or ``None`` when creating.
+
+    Returns:
+        Blank or too long column names, columns outside ``stored_columns``, the input
+        count, the list title, then each thread column; empty when all hold.
+    """
+    roles = field_roles
     problems: list[CreateProblem] = []
     if any(not name.strip() for name in roles):
-        problems.append(CreateProblem(_payload("fieldRoles"), "blank"))
+        problems.append(CreateProblem((*path, "fieldRoles"), "blank"))
     if any(len(name) > COLUMN_NAME_MAX_LENGTH for name in roles):
-        problems.append(CreateProblem(_payload("fieldRoles"), "too_long"))
+        problems.append(CreateProblem((*path, "fieldRoles"), "too_long"))
+    if stored_columns is not None and any(name not in stored_columns for name in roles):
+        problems.append(CreateProblem((*path, "fieldRoles"), "not_a_column"))
     counts = {i.key: i.input_field_count for i in rules.options.input_types()}
-    expected = counts.get(fields.input_type)
+    expected = counts.get(input_type)
     inputs = sum(1 for role in roles.values() if role == "input")
     if expected is not None and inputs != expected:
-        problems.append(CreateProblem(_payload("fieldRoles"), "input_count_mismatch"))
-    title = fields.list_title
-    if title is not None and title not in roles:
-        problems.append(CreateProblem(_payload("listTitle"), "not_a_column"))
-    elif title is not None and roles[title] == "output":
-        problems.append(CreateProblem(_payload("listTitle"), "role_not_allowed"))
-    thread = fields.thread_fields
+        problems.append(CreateProblem((*path, "fieldRoles"), "input_count_mismatch"))
+    problems.extend(_list_title(roles, list_title, path, stored_columns))
     if thread is not None:
+        used = (
+            roles if stored_columns is None else {k: v for k, v in roles.items() if v != "unused"}
+        )
         for alias, value in (
             ("column", thread.column),
             ("text", thread.text),
@@ -192,8 +291,8 @@ def _columns(fields: TaskCreateFields, rules: TaskCreateRules) -> list[CreatePro
             ("turnId", thread.turn_id),
             ("replyTo", thread.reply_to),
         ):
-            if value is not None and value not in roles:
-                problems.append(CreateProblem(_payload("threadFields", alias), "not_a_column"))
+            if value is not None and value not in used:
+                problems.append(CreateProblem((*path, "threadFields", alias), "not_a_column"))
     return problems
 
 
@@ -249,14 +348,22 @@ def check_task_create(
         the two guideline texts, then each attachment group's count and each attachment
         by index. Empty when the request may be written.
     """
-    problems: list[CreateProblem] = []
-    if not fields.name.strip():
-        problems.append(CreateProblem(_payload("name"), "blank"))
-    elif len(fields.name) > TASK_NAME_MAX_LENGTH:
-        problems.append(CreateProblem(_payload("name"), "too_long"))
-    problems.extend(_first_step(fields, rules))
+    prefix = _payload()
+    problems = check_task_name(fields.name, prefix)
+    problems.extend(
+        check_first_step(fields.categories, fields.input_type, fields.output_types, rules, prefix)
+    )
     problems.extend(_config(fields, rules))
-    problems.extend(_columns(fields, rules))
+    problems.extend(
+        check_columns(
+            fields.field_roles,
+            fields.input_type,
+            fields.list_title,
+            fields.thread_fields,
+            rules,
+            prefix,
+        )
+    )
     problems.extend(_settings(fields))
     problems.extend(_attachments(attachments))
     return problems

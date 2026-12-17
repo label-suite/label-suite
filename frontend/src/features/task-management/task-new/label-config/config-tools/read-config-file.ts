@@ -1,9 +1,9 @@
 /** Reading an uploaded config file in the browser (clarification Q15). */
 import type { ConfigFormat } from "../config-document";
 
-/** What an upload came to: the text in its format, or why it was not read. */
+/** What an upload came to: the text in its format and the file's name, or why it was not read. */
 export type UploadResult =
-  { text: string; format: ConfigFormat } | { refused: "format" | "size" | "read" };
+  { text: string; format: ConfigFormat; name: string } | { refused: "format" | "size" | "read" };
 
 const FORMATS: Readonly<Record<string, ConfigFormat>> = {
   yaml: "yaml",
@@ -27,7 +27,7 @@ export async function readConfigFile(file: File, maxBytes: number): Promise<Uplo
   if (format === null) return { refused: "format" };
   if (file.size > maxBytes) return { refused: "size" };
   try {
-    return { text: await file.text(), format };
+    return { text: await file.text(), format, name: file.name };
   } catch {
     return { refused: "read" };
   }

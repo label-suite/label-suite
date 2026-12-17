@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FieldError } from "@/components/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -12,6 +13,13 @@ export interface TaskNameFieldProps {
   maxLength: number;
   /** Called with the new name, cut to `maxLength`. */
   onChange: (value: string) => void;
+  /** The input's id, for a caller that moves focus to it; generated when absent. */
+  inputId?: string;
+  /**
+   * A message under the field that marks it invalid (task-settings-edit
+   * ui-design §畫面狀態 表單驗證); New Task never passes one (Q22, S06).
+   */
+  error?: string | null;
 }
 
 /**
@@ -19,10 +27,18 @@ export interface TaskNameFieldProps {
  * cut at the limit with a 「{n} / 100」 count. A blank name never shows red
  * (Q22, S06), and a name equal to another task's is fine.
  */
-export function TaskNameField({ value, maxLength, onChange }: TaskNameFieldProps) {
+export function TaskNameField({
+  value,
+  maxLength,
+  onChange,
+  inputId: givenId,
+  error = null,
+}: TaskNameFieldProps) {
   const { t } = useTranslation("taskNew");
-  const inputId = useId();
+  const ownId = useId();
+  const inputId = givenId ?? ownId;
   const countId = useId();
+  const errorId = useId();
 
   return (
     <div className="flex flex-col gap-(--space-sm)">
@@ -40,7 +56,8 @@ export function TaskNameField({ value, maxLength, onChange }: TaskNameFieldProps
         maxLength={maxLength}
         placeholder={t("taskName.placeholder")}
         aria-required="true"
-        aria-describedby={countId}
+        aria-describedby={error === null ? countId : `${countId} ${errorId}`}
+        aria-invalid={error === null ? undefined : true}
         onChange={(event) => {
           onChange(event.target.value.slice(0, maxLength));
         }}
@@ -48,6 +65,11 @@ export function TaskNameField({ value, maxLength, onChange }: TaskNameFieldProps
       <p id={countId} className="self-end text-(length:--text-meta) text-muted-foreground">
         {t("taskName.count", { n: value.length, max: maxLength })}
       </p>
+      {error === null ? null : (
+        <FieldError id={errorId} testId="task-name-error" show>
+          {error}
+        </FieldError>
+      )}
     </div>
   );
 }

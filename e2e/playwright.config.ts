@@ -37,9 +37,11 @@
  *   notice, so each runs in its own project, chained after the chromium
  *   project in this order (task-list design decision 13; role-ceiling-fixed-cells
  *   design decision 7): task-management/task-list-matrix.spec.ts,
- *   task-new-matrix.spec.ts and task-detail-access.spec.ts close the task list's
- *   viewing cell, the create cell and the task detail cells for a whole role,
- *   one spec at a time (matrix-exclusive; task-detail-overview design D11);
+ *   task-new-matrix.spec.ts, task-detail-access.spec.ts and
+ *   task-settings-access.spec.ts close the task list's viewing cell, the
+ *   create cell, the task detail cells and the settings edit cell for a whole
+ *   role, one spec at a time (matrix-exclusive; task-detail-overview design
+ *   D11; task-settings-edit design D16);
  *   admin/role-settings-ceiling-save.spec.ts saves the whole matrix, which
  *   would hand a version conflict to any save running beside it
  *   (matrix-ceiling); admin/role-settings-stored-ceiling.spec.ts writes a
@@ -87,6 +89,7 @@ const MATRIX_EXCLUSIVE = [
   "task-management/task-list-matrix.spec.ts",
   "task-management/task-new-matrix.spec.ts",
   "task-management/task-detail-access.spec.ts",
+  "task-management/task-settings-access.spec.ts",
 ];
 /** The spec whose journeys save the whole matrix around the PRD ceiling. */
 const MATRIX_CEILING = ["admin/role-settings-ceiling-save.spec.ts"];

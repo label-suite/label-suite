@@ -215,7 +215,7 @@
       "prefix": "{{n}}. {{name}}：{{message}}",
       "prefillReading": "正在從資料集帶入預設值，請稍候",
       "saveFirst": "請先儲存 Code 內容",
-      "selectionMismatch": "輸入類型與輸出類型要和第一步一致"
+      "selectionMismatch": "輸入類型與輸出類型要和{{place}}一致"
     },
     "tree": {
       "name": "標籤分類樹",
@@ -332,7 +332,8 @@
         "blankText": "不能空白",
         "retiredKey": "已停用的設定鍵"
       }
-    }
+    },
+    "selectionPlace": "第一步"
   },
   "startup": {
     "notice": "完成任務建立後，再邀請標記員與審核員加入任務。",

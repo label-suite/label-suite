@@ -15,11 +15,14 @@ import pytest
 from app.modules.task.creation_options import TASK_CREATION_OPTIONS
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
-from app.modules.task.schemas import TaskCreateAttachment, TaskCreateFields
+from app.modules.task.schemas import TaskCreateAttachment, TaskCreateFields, TaskThreadFields
 from app.modules.task.task_create_rules import (
     CreateProblem,
     TaskCreateRules,
+    check_columns,
+    check_first_step,
     check_task_create,
+    check_task_name,
 )
 from tests.support.task_create import MARKDOWN, attachment, config_for, payload
 
@@ -282,3 +285,89 @@ def test_the_check_does_not_change_its_input() -> None:
 
     assert fields.model_dump() == before
     assert files[0].stream.tell() == 0
+
+
+# The three public checks the task settings share with task creation (task-settings-edit
+# design D6): each takes the path prefix its problems start from.
+
+
+@pytest.mark.parametrize("prefix", [("payload",), ()])
+def test_the_name_check_reports_under_the_given_prefix(prefix: Path) -> None:
+    assert check_task_name("  ", prefix) == [CreateProblem((*prefix, "name"), "blank")]
+    assert check_task_name("x" * 101, prefix) == [CreateProblem((*prefix, "name"), "too_long")]
+    assert check_task_name("x" * 100, prefix) == []
+
+
+@pytest.mark.parametrize("prefix", [("payload",), ()])
+def test_the_first_step_check_reports_under_the_given_prefix(prefix: Path) -> None:
+    problems = check_first_step(
+        ["classification", "nope"], "nope", ["single_label", "free_text"], RULES, prefix
+    )
+
+    assert [(p.path, p.code) for p in problems] == [
+        ((*prefix, "categories", 1), "unknown_option"),
+        ((*prefix, "inputType"), "unknown_option"),
+        ((*prefix, "outputTypes", 1), "output_outside_category"),
+    ]
+    assert check_first_step(["classification"], "single_item", ["single_label"], RULES, ()) == []
+
+
+def _thread(**values: str | None) -> TaskThreadFields:
+    base: dict[str, str | None] = {
+        "column": "turns",
+        "text": "text",
+        "speaker": None,
+        "turnId": None,
+        "replyTo": None,
+    }
+    base.update(values)
+    return TaskThreadFields.model_validate(base)
+
+
+def test_the_column_check_without_stored_columns_keeps_the_create_rules() -> None:
+    roles = {"text": "input", "label": "output", "extra": "unused"}
+
+    problems = check_columns(roles, "single_item", "label", None, RULES, ("payload",))
+
+    assert problems == [CreateProblem(("payload", "listTitle"), "role_not_allowed")]
+    assert check_columns(roles, "single_item", "missing", None, RULES, ()) == [
+        CreateProblem(("listTitle",), "not_a_column")
+    ]
+
+
+def test_not_a_column_appears_only_when_stored_columns_are_given() -> None:
+    roles = {"text": "input", "label": "output", "new": "evidence"}
+
+    assert check_columns(roles, "single_item", None, None, RULES, ()) == []
+    problems = check_columns(
+        roles, "single_item", None, None, RULES, (), stored_columns={"text", "label"}
+    )
+
+    assert problems == [CreateProblem(("fieldRoles",), "not_a_column")]
+    assert "new" not in repr(problems)
+
+
+@pytest.mark.parametrize("role", ["output", "unused"])
+def test_with_stored_columns_the_list_title_column_stays_a_used_non_output(role: str) -> None:
+    roles = {"text": "input", "title": role}
+
+    problems = check_columns(
+        roles, "single_item", "title", None, RULES, (), stored_columns={"text", "title"}
+    )
+
+    assert problems == [CreateProblem(("fieldRoles",), "list_title_column")]
+    assert "title" not in repr([p.path for p in problems])
+
+
+def test_with_stored_columns_the_input_count_and_thread_columns_are_checked() -> None:
+    stored = {"a", "b", "turns", "text"}
+    roles = {"a": "input", "b": "input", "turns": "evidence", "text": "unused"}
+
+    problems = check_columns(
+        roles, "single_item", None, _thread(), RULES, (), stored_columns=stored
+    )
+
+    assert problems == [
+        CreateProblem(("fieldRoles",), "input_count_mismatch"),
+        CreateProblem(("threadFields", "text"), "not_a_column"),
+    ]

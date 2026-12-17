@@ -158,6 +158,20 @@ describe("useConfigErrorText", () => {
     ).toBe("outputs › 2 › type：同一種輸出類型出現兩次");
     expect(word(config({ path: [], code: "wrong_type", outputType: null }))).toBe("型別不正確");
   });
+
+  it("names where the choice lives as the caller says (task-settings-edit design D10)", () => {
+    const { result } = renderHook(() => useConfigErrorText());
+    const problem = config({ path: ["outputs"], code: "selection_mismatch", outputType: null });
+
+    expect(
+      result.current(problem, {
+        catalog: CATALOG,
+        types: TYPES,
+        document: DOCUMENT,
+        place: "基本資料",
+      }),
+    ).toBe("outputs：輸入類型與輸出類型要和基本資料一致");
+  });
 });
 
 describe("useConfigErrorText edges", () => {

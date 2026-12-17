@@ -215,7 +215,7 @@
       "prefix": "{{n}}. {{name}}: {{message}}",
       "prefillReading": "Filling in defaults from the dataset. Please wait.",
       "saveFirst": "Please save code changes before continuing",
-      "selectionMismatch": "Input and output types must match Step 1."
+      "selectionMismatch": "Input and output types must match {{place}}."
     },
     "tree": {
       "name": "Label taxonomy",
@@ -332,7 +332,8 @@
         "blankText": "must not be blank",
         "retiredKey": "retired key"
       }
-    }
+    },
+    "selectionPlace": "Step 1"
   },
   "startup": {
     "notice": "Create the task first, then invite annotators and reviewers to join it.",

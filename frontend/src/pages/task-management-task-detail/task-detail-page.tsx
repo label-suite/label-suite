@@ -6,7 +6,10 @@ import type { TaskViewerDataRolesItem } from "@/api/generated/label-suite.schema
 import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
 import { showToast, useWorkspaceTabsSnapshot } from "@/features/app-shell";
 import {
+  SettingsLeaveDialog,
   TaskDetailView,
+  discardSettingsEdit,
+  settingsEditKey,
   useTaskDetail,
   useTaskDetailParams,
   type TaskDetailModel,
@@ -14,6 +17,7 @@ import {
 import { TASK_LIST_HREF } from "@/lib/route-paths";
 
 import { useTaskDetailTabMarks } from "./use-task-detail-tab-marks";
+import { useTaskDetailUnsaved } from "./use-task-detail-unsaved";
 
 const FRAME =
   "mx-auto flex w-full max-w-7xl min-w-0 flex-col px-(--space-md) pt-(--space-md) pb-(--space-xl) md:p-(--space-lg)";
@@ -67,8 +71,9 @@ function shownModel(model: TaskDetailModel, leaving: boolean): TaskDetailModel {
  * §頁面與路由, §元件樹; design D4, D6): a composition layer inside the
  * signed-in shell. It reads the URL and the task, hands the tab side to
  * {@link useTaskDetailTabMarks}, and draws the view, with the not-found or
- * denied screen in its content area. The browser title is always
- * 「Label Suite — 任務詳情」 and never carries the task's name.
+ * denied screen in its content area, and wires the settings tab's unsaved
+ * edits to the workspace tab ({@link useTaskDetailUnsaved}). The browser title
+ * is always 「Label Suite — 任務詳情」 and never carries the task's name.
  */
 export function TaskDetailPage() {
   const { t } = useTranslation("taskDetail");
@@ -88,6 +93,8 @@ export function TaskDetailPage() {
   });
   const detail = useTaskDetail({ taskId: params.taskId, checkKey: `${tabId ?? ""}:${params.tab}` });
   const screen = useTaskDetailTabMarks(detail, tabId);
+  const settingsKey = settingsEditKey(tabId ?? "", params.taskId ?? "");
+  const leave = useTaskDetailUnsaved(settingsKey);
   const documentTitle = t("documentTitle", { ns: "common", page: t("documentPage") });
 
   const readyRoles = detail.kind === "ready" ? detail.task.viewer.roles : null;
@@ -100,6 +107,12 @@ export function TaskDetailPage() {
   useEffect(() => {
     document.title = documentTitle;
   }, [documentTitle]);
+
+  // A refused page keeps no settings edit: it may hold what the caller can no longer see.
+  const refused = detail.kind === "denied" || detail.kind === "notFound";
+  useEffect(() => {
+    if (refused) discardSettingsEdit(settingsKey);
+  }, [refused, settingsKey]);
 
   const blocked =
     detail.kind === "notFound" || (detail.kind === "denied" && screen === "denied") ? (
@@ -114,7 +127,12 @@ export function TaskDetailPage() {
         onSelectTab={params.selectTab}
         tabHref={params.tabHref}
         blocked={blocked}
+        settingsKey={settingsKey}
+        guardLeave={leave.guardLeave}
+        onAccessLoss={detail.retryAll}
+        notify={showToast}
       />
+      <SettingsLeaveDialog {...leave.dialog} />
     </div>
   );
 }

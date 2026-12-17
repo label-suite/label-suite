@@ -7,14 +7,16 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import type { KeyboardEvent, ReactNode } from "react";
+import { useContext, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 import { TaxonomyColorInput } from "./taxonomy-color-input";
+import { TaxonomyRowWrapContext } from "./taxonomy-row-layout";
 import type { TreeNode } from "./taxonomy-tree-model";
 
 /** What a row asks the tree to do. */
@@ -179,11 +181,82 @@ function RowButtons({ label, first, last, deepest, actions }: RowButtonsProps) {
   );
 }
 
+/** Props of {@link RowName}. */
+interface RowNameProps {
+  /** The node. */
+  node: TreeNode;
+  /** Whether a branch shows its children. */
+  expanded: boolean;
+  /** How many nodes are under it. */
+  descendants: number;
+  /** Whether the row may wrap: the name then keeps its minimum width. */
+  wrap: boolean;
+  /** What the row asks the tree to do. */
+  actions: TreeRowActions;
+}
+
+/** The name input, with the child count while a branch is collapsed. */
+function RowName({ node, expanded, descendants, wrap, actions }: RowNameProps) {
+  const { t } = useTranslation("taskNew");
+  return (
+    <span
+      className={cn(
+        "flex flex-1 items-center gap-(--space-xs) max-[480px]:basis-auto",
+        wrap ? "min-w-28 max-[480px]:min-w-0" : "min-w-0",
+      )}
+    >
+      <Input
+        value={node.name}
+        placeholder={t("labelConfig.tree.namePlaceholder")}
+        aria-label={t("labelConfig.tree.nameLabel", { id: node.id })}
+        data-testid="taxonomy-node-name-input"
+        className="h-8 min-w-0 flex-1 text-(length:--text-label)"
+        onChange={(event) => {
+          actions.onRename(event.target.value);
+        }}
+      />
+      {node.children.length > 0 && !expanded ? (
+        <Badge aria-hidden="true" data-testid="taxonomy-child-count" className="rounded-full">
+          {descendants}
+        </Badge>
+      ) : null}
+    </span>
+  );
+}
+
+/** Props of {@link RowId}. */
+interface RowIdProps {
+  /** The node. */
+  node: TreeNode;
+  /** What the row asks the tree to do. */
+  actions: TreeRowActions;
+}
+
+/** The id input, borderless until hovered. */
+function RowId({ node, actions }: RowIdProps) {
+  const { t } = useTranslation("taskNew");
+  return (
+    <Input
+      value={node.id}
+      placeholder={t("labelConfig.tree.idPlaceholder")}
+      aria-label={t("labelConfig.tree.idLabel", { name: node.name })}
+      data-testid="taxonomy-node-id-input"
+      className="h-8 w-32 max-[480px]:col-start-2 max-[480px]:w-full border-transparent font-mono text-(length:--text-label) text-muted-foreground hover:border-input"
+      onChange={(event) => {
+        actions.onSetId(event.target.value);
+      }}
+    />
+  );
+}
+
 /**
  * One node of the taxonomy tree (ui-design §階層標籤樹 節點列): the lead
  * (disclosure and colour or folder), the name with the child count while
- * collapsed, the id, and the five structure buttons. The tree item is the
- * roving Tab stop; its own keys go to the tree.
+ * collapsed, the id, and the five structure buttons. Where wrapping is on
+ * ({@link TaxonomyRowWrapContext}), the name keeps the prototype's minimum
+ * width (`task-config.css` `.taxonomy-node-row`, 110px) and the id and the
+ * buttons wrap together to the next line; New Task keeps one line. The tree
+ * item is the roving Tab stop; its own keys go to the tree.
  */
 export function TaxonomyTreeRow({
   node,
@@ -198,9 +271,13 @@ export function TaxonomyTreeRow({
   actions,
   children,
 }: TaxonomyTreeRowProps) {
-  const { t } = useTranslation("taskNew");
   const branch = node.children.length > 0;
   const label = node.name === "" ? node.id : node.name;
+  const wrap = useContext(TaxonomyRowWrapContext);
+  const idInput = <RowId node={node} actions={actions} />;
+  const buttons = (
+    <RowButtons label={label} first={first} last={last} deepest={deepest} actions={actions} />
+  );
   return (
     <div
       role="treeitem"
@@ -219,7 +296,12 @@ export function TaxonomyTreeRow({
         if (event.target === event.currentTarget) actions.onKeyDown(event);
       }}
     >
-      <div className="group/row flex items-center gap-(--space-xs) rounded-(--radius-sm) px-1 py-1 hover:bg-muted max-[480px]:grid max-[480px]:grid-cols-[auto_minmax(0,1fr)]">
+      <div
+        className={cn(
+          "group/row flex items-center gap-(--space-xs) rounded-(--radius-sm) px-1 py-1 hover:bg-muted max-[480px]:grid max-[480px]:grid-cols-[auto_minmax(0,1fr)]",
+          wrap && "flex-wrap",
+        )}
+      >
         <span className="flex items-center gap-(--space-xs)">
           <RowLead
             node={node}
@@ -229,34 +311,24 @@ export function TaxonomyTreeRow({
             actions={actions}
           />
         </span>
-        <span className="flex min-w-0 flex-1 items-center gap-(--space-xs) max-[480px]:basis-auto">
-          <Input
-            value={node.name}
-            placeholder={t("labelConfig.tree.namePlaceholder")}
-            aria-label={t("labelConfig.tree.nameLabel", { id: node.id })}
-            data-testid="taxonomy-node-name-input"
-            className="h-8 min-w-0 flex-1 text-(length:--text-label)"
-            onChange={(event) => {
-              actions.onRename(event.target.value);
-            }}
-          />
-          {branch && !expanded ? (
-            <Badge aria-hidden="true" data-testid="taxonomy-child-count" className="rounded-full">
-              {descendants}
-            </Badge>
-          ) : null}
-        </span>
-        <Input
-          value={node.id}
-          placeholder={t("labelConfig.tree.idPlaceholder")}
-          aria-label={t("labelConfig.tree.idLabel", { name: node.name })}
-          data-testid="taxonomy-node-id-input"
-          className="h-8 w-32 max-[480px]:col-start-2 max-[480px]:w-full border-transparent font-mono text-(length:--text-label) text-muted-foreground hover:border-input"
-          onChange={(event) => {
-            actions.onSetId(event.target.value);
-          }}
+        <RowName
+          node={node}
+          expanded={expanded}
+          descendants={descendants}
+          wrap={wrap}
+          actions={actions}
         />
-        <RowButtons label={label} first={first} last={last} deepest={deepest} actions={actions} />
+        {wrap ? (
+          <span className="ml-auto flex items-center gap-(--space-xs) max-[480px]:col-start-2 max-[480px]:ml-0 max-[480px]:flex-col max-[480px]:items-stretch">
+            {idInput}
+            {buttons}
+          </span>
+        ) : (
+          <>
+            {idInput}
+            {buttons}
+          </>
+        )}
       </div>
       {children}
     </div>

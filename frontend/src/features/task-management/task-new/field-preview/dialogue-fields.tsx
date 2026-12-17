@@ -20,6 +20,11 @@ export interface DialogueFieldsProps {
   onEnabledChange: (enabled: boolean) => void;
   /** Changes one mapping. */
   onFieldChange: (part: keyof DialogueMapping, value: string | null) => void;
+  /**
+   * Shows the mapping as text instead of selects, folded away while the tick is
+   * off (task-settings-edit ui-design W4); the tick still switches. Off by default.
+   */
+  readOnlyMapping?: boolean;
 }
 
 /** Props of {@link MappingSelect}. */
@@ -136,18 +141,63 @@ function DialogueMappingSelects({
   );
 }
 
+/** Props of {@link DialogueMappingText}. */
+interface DialogueMappingTextProps {
+  /** The mappings shown. */
+  mapping: DialogueMapping;
+}
+
+/** The mappings as read-only text: each part's label and column, or its none text. */
+function DialogueMappingText({ mapping }: DialogueMappingTextProps) {
+  const { t } = useTranslation("taskNew");
+  const rows: { label: string; value: string }[] = [
+    {
+      label: t("fieldPreview.dialogue.text"),
+      value: mapping.text ?? t("fieldPreview.dialogue.noText"),
+    },
+    {
+      label: t("fieldPreview.dialogue.speaker"),
+      value: mapping.speaker ?? t("fieldPreview.dialogue.noSpeaker"),
+    },
+    {
+      label: t("fieldPreview.dialogue.turnId"),
+      value: mapping.turnId ?? t("fieldPreview.dialogue.noTurnId"),
+    },
+  ];
+  if (mapping.replyTo !== null) {
+    rows.push({ label: t("fieldPreview.dialogue.replyTo"), value: mapping.replyTo });
+  }
+  return (
+    <dl
+      data-testid="dialogue-mapping-text"
+      className="grid grid-cols-1 gap-(--space-sm) md:grid-cols-2"
+    >
+      {rows.map((row) => (
+        <div key={row.label} className="flex min-w-0 flex-col gap-(--space-xs)">
+          <dt className="text-(length:--text-label) font-medium text-foreground">{row.label}</dt>
+          <dd className="font-mono text-(length:--text-caption) [overflow-wrap:anywhere] text-foreground">
+            {row.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /**
  * The dialogue section below the table (spec 03-02 §對話串欄位 第 1–11 條; Q1;
  * ui-design §欄位預覽區): the tick 「以對話串呈現此輸入欄位」 and the text,
  * speaker, turn id and reply-to selects. Reply-to is never prefilled and is
  * not drawn without a candidate (S46, S48); unticking keeps the values shown,
- * disabled (S49).
+ * disabled (S49). With `readOnlyMapping` the mapping is text and folds away
+ * while the tick is off.
  */
 export function DialogueFields({
   dialogue,
   detection,
   onEnabledChange,
   onFieldChange,
+  readOnlyMapping = false,
 }: DialogueFieldsProps) {
   const { t } = useTranslation("taskNew");
   const toggleId = useId();
@@ -176,12 +226,18 @@ export function DialogueFields({
           {t("fieldPreview.dialogue.toggle")}
         </label>
       </div>
-      <DialogueMappingSelects
-        mapping={mapping}
-        detection={detection}
-        disabled={declined}
-        onFieldChange={onFieldChange}
-      />
+      {readOnlyMapping ? (
+        declined ? null : (
+          <DialogueMappingText mapping={mapping} />
+        )
+      ) : (
+        <DialogueMappingSelects
+          mapping={mapping}
+          detection={detection}
+          disabled={declined}
+          onFieldChange={onFieldChange}
+        />
+      )}
     </div>
   );
 }

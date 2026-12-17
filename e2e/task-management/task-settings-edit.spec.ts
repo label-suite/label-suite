@@ -1,0 +1,576 @@
+/**
+ * Editing the settings tab in a real browser against the real backend and Vite
+ * dev server (task-settings-edit tasks 6.3; design D16, D17): the unsaved
+ * question, the basics editor with its dialogue mapping and impact question,
+ * the label settings editor with its text box, and closing the workspace tab
+ * (07-02-S85). Every journey creates its own project leader and a draft task
+ * through the real createTask API (shared/task-settings.ts).
+ *
+ * Partial scenarios carry their ID and check this change's half only, as the
+ * title says: S92 (the type change; a dataset change waits for #737), S99 (no
+ * stored mapping; detecting one in the data waits for #737) and S115 (the
+ * sample text; comparing real input columns waits for #737). The moved S95,
+ * S96, S114, S154 and S157 are not written here. Waits are web-first
+ * assertions or expect.poll.
+ */
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "../shared/fixtures/index.ts";
+import { signIn } from "../shared/fixtures/roles.ts";
+import { breadcrumb, detailUrl, title } from "../shared/task-detail-page.ts";
+import {
+  DESKTOP,
+  activeIndex,
+  closeTabAt,
+  listUrl,
+  mainNav,
+  member,
+  tabTitles,
+  tabs,
+  toast,
+} from "../shared/task-list-page.ts";
+import {
+  APPLIED_NOTICE,
+  DIALOGUE,
+  FORMAT_LOCKED,
+  ITEM_PAIR,
+  OUTPUT_COLUMN,
+  SAMPLE_TEXT,
+  SAVED_BASIC,
+  SINGLE_OUTPUT,
+  TWO_OUTPUTS,
+  UNAPPLIED_NOTICE,
+  apiOrigin,
+  applyButton,
+  cardButton,
+  configError,
+  configJson,
+  configText,
+  configTools,
+  countWrites,
+  createConfiguredTask,
+  csrfOf,
+  dataOf,
+  editButton,
+  impactDialog,
+  leaveDialog,
+  nameField,
+  openSettings,
+  readSettings,
+  rowOf,
+  sectionCard,
+  sectionItem,
+  settingsApi,
+  startEdit,
+  type TaskPayload,
+} from "../shared/task-settings.ts";
+import type { TestTask } from "../shared/tasks.ts";
+
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "wait" });
+});
+
+/** A project leader of a new draft task made from `payload`, signed in on a desktop. */
+async function leaderWith(page: Page, payload: TaskPayload = SINGLE_OUTPUT): Promise<TestTask> {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, member("設定編輯旅程"));
+  return createConfiguredTask(page, payload);
+}
+
+/** Opens the basics, presses 「編輯」 and changes the name to `name`. */
+async function editName(page: Page, task: TestTask, name = "改過的名稱"): Promise<void> {
+  await openSettings(page, task);
+  await startEdit(page, "基本資料");
+  await nameField(page).fill(name);
+}
+
+/** The first label name box of the label settings on the left. */
+function firstLabel(page: Page) {
+  return sectionCard(page).getByRole("textbox", { name: "標籤選項 1" });
+}
+
+/** Answers every `beforeunload` question with continue and counts them. */
+function answerUnload(page: Page): () => number {
+  let asked = 0;
+  page.on("dialog", (dialog) => {
+    if (dialog.type() === "beforeunload") asked += 1;
+    void dialog.accept();
+  });
+  return () => asked;
+}
+
+test.describe("the unsaved question", () => {
+  test("[03-03-S87] 有未儲存變更時切區塊會先問: 取消 stays with the address, 放棄變更 switches and focuses the item", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await editName(page, task);
+
+    await sectionItem(page, "抽樣設定").click();
+    await expect(leaveDialog(page)).toBeVisible();
+    await expect(leaveDialog(page).getByRole("button", { name: "取消" })).toBeFocused();
+    await leaveDialog(page).getByRole("button", { name: "取消" }).click();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await expect(nameField(page)).toHaveValue("改過的名稱");
+    await expect(page).toHaveURL(detailUrl(task.id, "&tab=settings"));
+
+    await sectionItem(page, "抽樣設定").click();
+    await leaveDialog(page).getByRole("button", { name: "放棄變更" }).click();
+    await expect(sectionCard(page, "抽樣設定")).toBeVisible();
+    await expect(page).toHaveURL(detailUrl(task.id, "&tab=settings&section=sampling"));
+    await expect(sectionItem(page, "抽樣設定")).toBeFocused();
+  });
+
+  test("[03-03-S88] 繼續編輯會保住改過的內容: Esc keeps the edit, focus on 取消", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await editName(page, task);
+    await sectionItem(page, "抽樣設定").click();
+    await expect(leaveDialog(page)).toBeVisible();
+
+    await page.keyboard.press("Escape");
+
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await expect(nameField(page)).toHaveValue("改過的名稱");
+    await expect(cardButton(page, "取消")).toBeFocused();
+  });
+
+  test("[03-03-S89] 放棄變更回到檢視狀態: the stored labels back, focus on 編輯", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+    await firstLabel(page).fill("退貨");
+
+    await cardButton(page, "取消").click();
+    await leaveDialog(page).getByRole("button", { name: "放棄變更" }).click();
+
+    await expect(
+      rowOf(sectionCard(page, "標記設定"), "單一標籤").getByTestId("settings-row-value"),
+    ).toContainText("退款，物流");
+    await expect(editButton(page, "標記設定")).toBeFocused();
+  });
+
+  test("[03-03-S90] 按「取消」也要先問: the page's own question, never the browser's", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    const native: string[] = [];
+    page.on("dialog", (dialog) => {
+      native.push(dialog.type());
+      void dialog.dismiss();
+    });
+    await editName(page, task);
+
+    await cardButton(page, "取消").click();
+
+    await expect(leaveDialog(page)).toBeVisible();
+    expect(native).toEqual([]);
+  });
+
+  test("沒改過就按取消不問", async ({ page }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task);
+    await startEdit(page, "基本資料");
+
+    await cardButton(page, "取消").click();
+
+    await expect(editButton(page, "基本資料")).toBeVisible();
+    await expect(leaveDialog(page)).toHaveCount(0);
+  });
+
+  test("點麵包屑離開也用頁內對話框: 取消 stays, 放棄變更 goes to the list", async ({ page }) => {
+    const task = await leaderWith(page);
+    await editName(page, task);
+    const root = breadcrumb(page).getByRole("link", { name: "任務管理" });
+
+    await root.click();
+    await leaveDialog(page).getByRole("button", { name: "取消" }).click();
+    await expect(nameField(page)).toHaveValue("改過的名稱");
+
+    await root.click();
+    await leaveDialog(page).getByRole("button", { name: "放棄變更" }).click();
+    await expect(page).toHaveURL(listUrl());
+  });
+
+  test("點側欄不問且切回時內容還在", async ({ page }) => {
+    const task = await leaderWith(page);
+    await editName(page, task, "改到一半");
+
+    await mainNav(page).getByRole("link", { name: "儀表板" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "儀表板" })).toBeVisible();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await tabs(page)
+      .and(page.locator(`[title="詳情 ${task.name}"]`))
+      .click();
+
+    await expect(nameField(page)).toHaveValue("改到一半");
+  });
+
+  test("重新整理由瀏覽器先問: only with unsaved changes", async ({ page }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task);
+    const asked = answerUnload(page);
+
+    await page.reload();
+    await expect(editButton(page, "基本資料")).toBeVisible();
+    expect(asked()).toBe(0);
+
+    await startEdit(page, "基本資料");
+    await nameField(page).fill("改過的名稱");
+    await page.reload();
+    await expect(editButton(page, "基本資料")).toBeVisible();
+    expect(asked()).toBe(1);
+  });
+
+  test("[07-02-S85] 任務詳情的設定編輯算未儲存: closing its workspace tab asks; 取消 keeps it, 放棄變更 closes it", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await editName(page, task);
+    const detailTitle = `詳情 ${task.name}`;
+
+    await closeTabAt(page, await activeIndex(page));
+    await expect(leaveDialog(page)).toBeVisible();
+    await leaveDialog(page).getByRole("button", { name: "取消" }).click();
+    await expect.poll(() => tabTitles(page)).toContain(detailTitle);
+    await expect(nameField(page)).toHaveValue("改過的名稱");
+
+    await closeTabAt(page, await activeIndex(page));
+    await leaveDialog(page).getByRole("button", { name: "放棄變更" }).click();
+    await expect.poll(() => tabTitles(page)).not.toContain(detailTitle);
+  });
+});
+
+test.describe("the basics editor", () => {
+  test("儲存成功回到檢視並通知: the new name, the notice, focus on 編輯, the header renamed", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    const renamed = `改名 ${task.name}`;
+    await editName(page, task, renamed);
+
+    await cardButton(page, "儲存").click();
+
+    await expect(toast(page).filter({ hasText: SAVED_BASIC })).toHaveCount(1);
+    await expect(
+      rowOf(sectionCard(page, "基本資料"), "任務名稱").getByTestId("settings-row-value"),
+    ).toHaveText(renamed);
+    await expect(editButton(page, "基本資料")).toBeFocused();
+    await expect(title(page)).toHaveText(renamed);
+  });
+
+  test("[03-03-S97] 進編輯時反映存著的任務類型: two categories, the input type and two output types", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page, TWO_OUTPUTS);
+    await openSettings(page, task);
+    await startEdit(page, "基本資料");
+
+    const card = sectionCard(page);
+    for (const name of ["分類", "生成"]) {
+      await expect(card.getByRole("checkbox", { name, exact: true })).toBeChecked();
+    }
+    for (const name of ["回歸", "序列"]) {
+      await expect(card.getByRole("checkbox", { name, exact: true })).not.toBeChecked();
+    }
+    await expect(card.getByRole("radio", { name: "單一項目", exact: true })).toBeChecked();
+    await expect(card.getByRole("radio", { name: "項目對", exact: true })).not.toBeChecked();
+    await expect(card.getByRole("radio", { name: "多標籤", exact: true })).toBeChecked();
+    await expect(card.getByRole("radio", { name: "單一標籤", exact: true })).not.toBeChecked();
+    await expect(card.getByRole("checkbox", { name: "自由文字", exact: true })).toBeChecked();
+  });
+
+  test("[03-03-S98] 對話串任務帶出確認區: the switch on, the stored mapping as text", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page, DIALOGUE);
+    await openSettings(page, task);
+    await startEdit(page, "基本資料");
+
+    await expect(page.getByTestId("dialogue-fields-toggle")).toBeChecked();
+    const mapping = page.getByTestId("dialogue-mapping-text");
+    await expect(mapping.locator("dd")).toHaveText(["text", "who", "turn_no"]);
+    await expect(mapping.locator("dt")).toHaveText(["文字欄位", "發言者欄位", "發言編號欄位"]);
+  });
+
+  test("[03-03-S99] 非對話串任務不顯示確認區 (this change's half: no stored mapping; detecting one in the data waits for #737)", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task);
+    await startEdit(page, "基本資料");
+
+    await expect(nameField(page)).toBeVisible();
+    await expect(page.getByTestId("dialogue-fields-block")).toHaveCount(0);
+  });
+
+  test("[03-03-S100] 取消提議後存成「沒有」: stored as null, and the next edit has no dialogue section", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page, DIALOGUE);
+    await openSettings(page, task);
+    await startEdit(page, "基本資料");
+
+    await page.getByTestId("dialogue-fields-toggle").uncheck();
+    await cardButton(page, "儲存").click();
+
+    await expect(toast(page).filter({ hasText: SAVED_BASIC })).toHaveCount(1);
+    expect((await readSettings(page, task.id)).threadFields).toBeNull();
+    await startEdit(page, "基本資料");
+    await expect(page.getByTestId("dialogue-fields-block")).toHaveCount(0);
+  });
+
+  test("[03-03-S101] 取消編輯會還原對話串設定: after 放棄變更 the next edit has the switch on and the stored mapping", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page, DIALOGUE);
+    await openSettings(page, task);
+    await startEdit(page, "基本資料");
+    await page.getByTestId("dialogue-fields-toggle").uncheck();
+
+    await cardButton(page, "取消").click();
+    await leaveDialog(page).getByRole("button", { name: "放棄變更" }).click();
+    await expect(editButton(page, "基本資料")).toBeVisible();
+    await startEdit(page, "基本資料");
+
+    await expect(page.getByTestId("dialogue-fields-toggle")).toBeChecked();
+    await expect(page.getByTestId("dialogue-mapping-text").locator("dd")).toHaveText([
+      "text",
+      "who",
+      "turn_no",
+    ]);
+  });
+
+  test("[03-03-S92] 改任務類型後儲存要先確認影響 (this change's half: a type change resets the sample, read again as nothing left to reset; a dataset change waits for #737)", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task);
+    await startEdit(page, "基本資料");
+    const card = sectionCard(page);
+    await card.getByRole("checkbox", { name: "分類", exact: true }).click();
+    await card.getByRole("checkbox", { name: "生成", exact: true }).click();
+    await card.getByRole("checkbox", { name: "自由文字", exact: true }).click();
+    const saves = countWrites(page, task.id, "PUT", "task-basic-info");
+
+    await cardButton(page, "儲存").click();
+
+    const dialog = impactDialog(page, "儲存會重設抽樣設定");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(
+      "你改了任務類型或資料集。儲存後，以下設定會改回依新資料集換算的預設值，標記預覽也會跟著改變：",
+    );
+    await expect(dialog.getByRole("row")).toHaveText([
+      "設定目前儲存後",
+      "每回合抽樣筆數每回合 12 筆每回合 18 筆",
+    ]);
+    await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+    expect(saves()).toBe(0);
+    await dialog.getByRole("button", { name: "儲存並重設" }).click();
+    await expect(toast(page).filter({ hasText: SAVED_BASIC })).toHaveCount(1);
+    await expect(editButton(page, "基本資料")).toBeVisible();
+
+    const stored = await readSettings(page, task.id);
+    expect(stored.categories).toEqual(["generation"]);
+    const origin = await apiOrigin(page);
+    const trial = await page
+      .context()
+      .request.post(`${origin}${settingsApi(task.id, "task-basic-info-impacts")}`, {
+        headers: { "X-CSRF-Token": await csrfOf(page) },
+        data: {
+          revision: stored.revision,
+          name: stored.name,
+          categories: stored.categories,
+          inputType: stored.inputType,
+          outputTypes: stored.outputTypes,
+          fieldRoles: stored.fieldRoles,
+          threadFields: stored.threadFields,
+        },
+      });
+    // The sample was reset to 18 with the save, so the saved choice has nothing left to reset.
+    expect(await dataOf(trial)).toEqual({ resets: [] });
+  });
+});
+
+test.describe("the label settings editor", () => {
+  test("[03-03-S108] 設定檔內容邊打邊檢查: the error line, 套用 off, the settings on the left unchanged", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+
+    await configText(page).fill('{"input_type": "single_item", "outputs": [');
+
+    await expect(configError(page)).toBeVisible();
+    await expect(applyButton(page)).toBeDisabled();
+    await expect(firstLabel(page)).toHaveValue("退款");
+  });
+
+  test("[03-03-S109] 改成合法就恢復: the error line goes, 套用 is back", async ({ page }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+    const valid = JSON.stringify(await configJson(page), null, 2);
+    await configText(page).fill('{"outputs": [');
+    await expect(configError(page)).toBeVisible();
+
+    await configText(page).fill(valid.replace("物流", "其他"));
+
+    await expect(configError(page)).toHaveCount(0);
+    await expect(applyButton(page)).toBeEnabled();
+  });
+
+  test("[03-03-S110] 套用只回填不送出: the left follows, the notice shows, nothing is sent or stored", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+    const saves = countWrites(page, task.id, "PUT", "task-label-config");
+    const text = JSON.stringify(await configJson(page), null, 2);
+    await configText(page).fill(text.replace("退款", "退貨"));
+    await expect(applyButton(page)).toBeEnabled();
+
+    await applyButton(page).click();
+
+    await expect(firstLabel(page)).toHaveValue("退貨");
+    await expect(toast(page).filter({ hasText: APPLIED_NOTICE })).toHaveCount(1);
+    expect(saves()).toBe(0);
+    expect(JSON.stringify((await readSettings(page, task.id)).config)).toContain("退款");
+    await expect(cardButton(page, "儲存")).toBeVisible();
+  });
+
+  test("[03-03-S111] 沒套用就儲存會被擋: nothing is sent, still in edit, the notice says apply first", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+    const saves = countWrites(page, task.id, "PUT", "task-label-config");
+    const text = JSON.stringify(await configJson(page), null, 2);
+    await configText(page).fill(text.replace("退款", "退貨"));
+
+    await cardButton(page, "儲存").click();
+
+    await expect(toast(page).filter({ hasText: UNAPPLIED_NOTICE })).toHaveCount(1);
+    await expect(cardButton(page, "儲存")).toBeVisible();
+    await expect(configText(page)).toHaveValue(text.replace("退款", "退貨"));
+    expect(saves()).toBe(0);
+  });
+
+  test("[03-03-S112] 文字區沒有第二顆儲存: the tool card has 套用 and no 儲存", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+
+    await expect(applyButton(page)).toBeVisible();
+    await expect(configTools(page).getByRole("button", { name: "儲存" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^儲存/ })).toHaveCount(1);
+  });
+
+  test("[03-03-S113] 每種已選輸出類型各有一顆範本按鈕: two templates and the upload", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page, TWO_OUTPUTS);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+
+    await expect(configTools(page).getByRole("button", { name: /^套用預設範本：/ })).toHaveText([
+      "套用預設範本：多標籤",
+      "套用預設範本：自由文字",
+    ]);
+    await expect(
+      configTools(page).getByRole("button", { name: "上傳設定檔（YAML / JSON）" }),
+    ).toBeVisible();
+  });
+
+  test("[03-03-S147] 設定檔少了某個輸出類型就不通過: the error line, 套用 off, 儲存 sends nothing", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page, TWO_OUTPUTS);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+    const saves = countWrites(page, task.id, "PUT", "task-label-config");
+    const document = await configJson(page);
+    document.outputs = document.outputs.filter((output) => output.type === "multi_label");
+
+    await configText(page).fill(JSON.stringify(document, null, 2));
+
+    await expect(configError(page)).toBeVisible();
+    await expect(applyButton(page)).toBeDisabled();
+    await cardButton(page, "儲存").click();
+    await expect(cardButton(page, "儲存")).toBeVisible();
+    expect(saves()).toBe(0);
+    expect((await readSettings(page, task.id)).outputTypes).toEqual(["multi_label", "free_text"]);
+  });
+
+  test("[03-03-S152] 文字區有草稿時鎖住格式切換: both buttons aria-disabled with the line; the text and format stay", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+    const text = JSON.stringify(await configJson(page), null, 2).replace("退款", "退貨");
+    await configText(page).fill(text);
+
+    const yaml = configTools(page).getByRole("button", { name: "YAML", exact: true });
+    const json = configTools(page).getByRole("button", { name: "JSON", exact: true });
+    await expect(yaml).toHaveAttribute("aria-disabled", "true");
+    await expect(json).toHaveAttribute("aria-disabled", "true");
+    await expect(configTools(page).getByText(FORMAT_LOCKED)).toBeVisible();
+    // aria-disabled keeps the button focusable, so the keyboard can still try it.
+    await yaml.focus();
+    await page.keyboard.press("Enter");
+
+    await expect(configText(page)).toHaveValue(text);
+    await expect(json).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("[03-03-S153] 項目對任務有名稱設定卡: the two stored names", async ({ page }) => {
+    const task = await leaderWith(page, ITEM_PAIR);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+
+    const card = page.getByTestId("item-pair-labels-card");
+    await expect(card).toContainText("項目對名稱");
+    await expect(card.getByRole("textbox", { name: "項目一名稱" })).toHaveValue("問句");
+    await expect(card.getByRole("textbox", { name: "項目二名稱" })).toHaveValue("答句");
+  });
+
+  test("[03-03-S115] 預覽不取 Output 欄位 (this change's half: the preview reads the sample text and never the output column; comparing real input columns waits for #737)", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+
+    const preview = page.getByRole("region", { name: "標記預覽" });
+    await expect(preview).toContainText(SAMPLE_TEXT);
+    await expect(preview).toContainText("資料集內容不在平台上，預覽使用範例文本。");
+    await expect(preview).not.toContainText(OUTPUT_COLUMN);
+  });
+});
+
+test("切分頁放棄後焦點落在目的分頁: the work log, no section, focus on its tab", async ({
+  page,
+}) => {
+  const task = await leaderWith(page);
+  await editName(page, task);
+
+  await page
+    .getByRole("tablist", { name: "任務詳情分頁" })
+    .getByRole("tab", { name: "工時紀錄" })
+    .click();
+  await leaveDialog(page).getByRole("button", { name: "放棄變更" }).click();
+
+  await expect(page).toHaveURL(detailUrl(task.id, "&tab=work-log"));
+  await expect(
+    page.getByRole("tablist", { name: "任務詳情分頁" }).getByRole("tab", { name: "工時紀錄" }),
+  ).toBeFocused();
+});

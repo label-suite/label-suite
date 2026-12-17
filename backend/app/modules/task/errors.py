@@ -14,6 +14,10 @@ __all__ = [
     "TaskCreateRequestTooLargeError",
     "TaskDeleteForbiddenError",
     "TaskNotDraftError",
+    "TaskSettingsConflictError",
+    "TaskSettingsInvalidError",
+    "TaskSettingsRequestTooLargeError",
+    "TaskSettingsResetUnconfirmedError",
 ]
 
 
@@ -26,7 +30,10 @@ class TaskDeleteForbiddenError(AppError):
 
 
 class TaskNotDraftError(AppError):
-    """``409``: the caller may delete the task, but it is no longer a draft."""
+    """``409``: the caller may change the task, but it is no longer a draft.
+
+    Deleting a task and every write of the task settings answer with it.
+    """
 
     status_code = 409
     code = "TASK_NOT_DRAFT"
@@ -66,3 +73,35 @@ class TaskCreateAccountMismatchError(AppError):
     status_code = 403
     code = "TASK_CREATE_ACCOUNT_MISMATCH"
     message_key = "task.create_account_mismatch"
+
+
+class TaskSettingsInvalidError(AppError):
+    """``400``: the task settings sent break a rule; ``errors`` names each path and code."""
+
+    status_code = 400
+    code = "TASK_SETTINGS_INVALID"
+    message_key = "task.settings_invalid"
+
+
+class TaskSettingsConflictError(AppError):
+    """``409``: the ``revision`` sent is not the task's current one (or is malformed)."""
+
+    status_code = 409
+    code = "TASK_SETTINGS_CONFLICT"
+    message_key = "task.settings_conflict"
+
+
+class TaskSettingsResetUnconfirmedError(AppError):
+    """``409``: saving would reset other settings and ``acknowledgeResets`` was not true."""
+
+    status_code = 409
+    code = "TASK_SETTINGS_RESET_UNCONFIRMED"
+    message_key = "task.settings_reset_unconfirmed"
+
+
+class TaskSettingsRequestTooLargeError(AppError):
+    """``413``: the task-settings body is over its limit; reading stopped there."""
+
+    status_code = 413
+    code = "TASK_SETTINGS_REQUEST_TOO_LARGE"
+    message_key = "task.settings_request_too_large"

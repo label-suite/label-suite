@@ -14,6 +14,8 @@ unsafe file name is ``422`` without echoing the name sent. Each attachment is sp
 temporary file while its SHA-256 is computed, so the service never reads it twice. Every
 spooled file is closed when the context ends. The same bounded reading exists for the
 avatar in the account module; modules do not import each other (system-design T6).
+``declared_size`` and ``bounded_chunks`` are public: the task settings read their JSON
+bodies through them too, with their own too-large error.
 """
 
 import hashlib
@@ -30,12 +32,14 @@ from pydantic import ValidationError
 from starlette.datastructures import FormData, Headers, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
+from app.core.errors import AppError
 from app.core.upload_storage import UploadValidationError, validate_upload_filename
 from app.modules.task.creation_options import (
     GUIDELINE_ATTACHMENT_MAX_BYTES,
     GUIDELINE_ATTACHMENTS_MAX_COUNT,
 )
 from app.modules.task.errors import TaskCreateRequestTooLargeError
+from app.modules.task.request_paths import declared_loc
 from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
     TaskCreateAttachment,
@@ -48,6 +52,8 @@ __all__ = [
     "TASK_CREATE_PAYLOAD_MAX_BYTES",
     "TASK_CREATE_REQUEST_MAX_BYTES",
     "TaskCreateRequestLimits",
+    "bounded_chunks",
+    "declared_size",
     "get_task_create_request_limits",
     "invalid_form",
     "task_create_form",
@@ -160,12 +166,22 @@ def task_create_multipart_schema() -> dict[str, object]:
     }
 
 
-async def _bounded_chunks(request: Request, limit: int) -> AsyncGenerator[bytes, None]:
+async def bounded_chunks(
+    request: Request,
+    limit: int,
+    *,
+    too_large: type[AppError] = TaskCreateRequestTooLargeError,
+) -> AsyncGenerator[bytes, None]:
+    """Yield the request body's chunks, stopping once more than ``limit`` bytes arrived.
+
+    Raises:
+        AppError: ``too_large`` once the bytes read go over ``limit``.
+    """
     total = 0
     async for chunk in request.stream():
         total += len(chunk)
         if total > limit:
-            raise TaskCreateRequestTooLargeError
+            raise too_large
         yield chunk
 
 
@@ -267,7 +283,7 @@ def _fields(form: FormData, limits: TaskCreateRequestLimits) -> TaskCreateFields
         raise RequestValidationError(
             [
                 {
-                    "loc": ("body", _PAYLOAD, *error["loc"]),
+                    "loc": ("body", _PAYLOAD, *declared_loc(TaskCreateFields, error["loc"])),
                     "msg": error["msg"],
                     "type": error["type"],
                 }
@@ -295,7 +311,18 @@ def _attachments(form: FormData, parser: _CreateParser) -> tuple[TaskCreateAttac
     return tuple(attachments)
 
 
-def _declared_size(request: Request, limit: int) -> None:
+def declared_size(
+    request: Request,
+    limit: int,
+    *,
+    too_large: type[AppError] = TaskCreateRequestTooLargeError,
+) -> None:
+    """Refuse a request whose declared ``Content-Length`` is over ``limit``; none passes.
+
+    Raises:
+        fastapi.exceptions.RequestValidationError: The header is not a decimal number.
+        AppError: ``too_large`` when the declared length is over ``limit``.
+    """
     declared = request.headers.get("content-length")
     if declared is None:
         return
@@ -303,7 +330,7 @@ def _declared_size(request: Request, limit: int) -> None:
         raise invalid_form()
     digits = declared.lstrip("0")
     if len(digits) > len(str(limit)) or int(digits or "0") > limit:
-        raise TaskCreateRequestTooLargeError
+        raise too_large
 
 
 @asynccontextmanager
@@ -332,9 +359,9 @@ async def task_create_form(
     content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     if content_type != "multipart/form-data":
         raise invalid_form()
-    _declared_size(request, limits.stream_max_bytes)
+    declared_size(request, limits.stream_max_bytes)
     parser = _CreateParser(
-        request.headers, _bounded_chunks(request, limits.stream_max_bytes), limits
+        request.headers, bounded_chunks(request, limits.stream_max_bytes), limits
     )
     try:
         form = await parser.parse()

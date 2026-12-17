@@ -178,6 +178,25 @@ describe("任務詳情的語言檔啟動時就在 (task-detail-overview 4.1)", (
   });
 });
 
+describe("設定分頁的文字在任務詳情語言檔 (task-settings-edit 3.2)", () => {
+  it("has the basics title, the discard question and the stale-save sentence at start-up", () => {
+    const instance = mod.initI18n();
+    const zh = (key: string) => instance.t(key, { ns: "taskDetail", lng: "zh-TW" });
+    const en = (key: string) => instance.t(key, { ns: "taskDetail", lng: "en" });
+
+    expect(zh("settings.sections.basic")).toBe("基本資料");
+    expect(en("settings.sections.basic")).toBe("Task basics");
+    expect(zh("settings.leave.title")).toBe("放棄未儲存的變更？");
+    expect(en("settings.leave.title")).toBe("Discard unsaved changes?");
+    expect(zh("settings.saveResult.conflict")).toBe(
+      "這個區塊在你編輯時已經被更新，這次的變更沒有儲存。請按「取消」放棄變更，再重新編輯。",
+    );
+    expect(en("settings.saveResult.conflict")).toBe(
+      "This section was updated while you were editing, so your changes were not saved. Press Cancel to discard them, then edit again.",
+    );
+  });
+});
+
 describe("註冊頁與落地頁的文字在 auth 語言檔 (the register page's half)", () => {
   it("has the register title and the closed notice's title at start-up, in both languages", () => {
     const instance = mod.initI18n();

@@ -203,6 +203,8 @@ modules = ["app.modules.*"]
 ignore_imports = [
     # Role settings' change history names each actor through account_service.actor_names; users belong to account (#729, ADR-003 D12).
     "app.modules.admin.service.operation_log -> app.modules.account.service",
+    # Task settings name the creator through account_service.actor_names; users belong to account (#764, ADR-003 D12).
+    "app.modules.task.service.settings -> app.modules.account.service",
 ]
 
 [[tool.importlinter.contracts]]

@@ -39,6 +39,11 @@ export interface ConfigErrorContext {
   types: readonly NamedOutputType[];
   /** The parsed editor text, for node ids and dimension names; anything else names by place. */
   document: unknown;
+  /**
+   * Where the three choices are made, for a selection mismatch: New Task's
+   * 「第一步」 when absent, the settings tab's 「基本資料」 (task-settings-edit design D10).
+   */
+  place?: string;
 }
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -217,8 +222,17 @@ function fragmentReason(code: ConfigProblem["code"], found: FragmentProblem, t: 
   return reused === undefined ? null : reused(found, t);
 }
 
-function genericReason(code: string, catalog: TaskConfigCatalog, t: Translate): string {
-  if (code === "selection_mismatch") return t("labelConfig.blocker.selectionMismatch");
+function genericReason(
+  code: string,
+  catalog: TaskConfigCatalog,
+  t: Translate,
+  place: string | undefined,
+): string {
+  if (code === "selection_mismatch") {
+    return t("labelConfig.blocker.selectionMismatch", {
+      place: place ?? t("labelConfig.selectionPlace"),
+    });
+  }
   const key = GENERIC_REASONS[code] ?? "wrongType";
   return t(`labelConfig.configTools.reasons.${key}`, { max: catalog.itemNameMaxLength });
 }
@@ -228,14 +242,14 @@ function rootPath(path: SettingsPath): string[] {
 }
 
 function configText(problem: ConfigProblem, context: ConfigErrorContext, t: Translate): string {
-  const { catalog, types, document } = context;
+  const { catalog, types, document, place } = context;
   const type = problem.outputType;
   const declaration =
     type !== null && Object.hasOwn(catalog.declarations, type)
       ? catalog.declarations[type]
       : undefined;
   if (type === null || declaration === undefined) {
-    const reason = genericReason(problem.code, catalog, t);
+    const reason = genericReason(problem.code, catalog, t, place);
     const path = rootPath(problem.path);
     return path.length === 0
       ? reason
@@ -246,7 +260,8 @@ function configText(problem: ConfigProblem, context: ConfigErrorContext, t: Tran
   const config = at(document, problem.path.slice(0, CONFIG_PREFIX_LENGTH));
   const field = declaration.fields.find((entry) => entry.key === rest[0]);
   const found = { declaration, typeName: name, rest, config, field };
-  const reason = fragmentReason(problem.code, found, t) ?? genericReason(problem.code, catalog, t);
+  const reason =
+    fragmentReason(problem.code, found, t) ?? genericReason(problem.code, catalog, t, place);
   const path = fragmentPath(rest, field, config);
   return path.length === 0
     ? t("labelConfig.configTools.pathOnly", { path: name, reason })

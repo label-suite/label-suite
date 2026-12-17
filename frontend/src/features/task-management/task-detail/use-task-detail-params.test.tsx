@@ -71,11 +71,9 @@ describe("tidyTaskDetailSearch", () => {
   });
 
   it("keeps every parameter the shell does not own, in order", () => {
-    const search = "wl_from=2026-12-01&task_id=T&tab=nope&mm_page=2&ar_x=1&section=basic&zz=9";
+    const search = "wl_from=2026-12-01&task_id=T&tab=settings&mm_page=2&ar_x=1&section=x&zz=9";
 
-    expect(tidyTaskDetailSearch(new URLSearchParams(search), LEADER).toString()).toBe(
-      "wl_from=2026-12-01&task_id=T&mm_page=2&ar_x=1&section=basic&zz=9",
-    );
+    expect(tidyTaskDetailSearch(new URLSearchParams(search), LEADER).toString()).toBe(search);
   });
 
   it("drops member management and its page for a reviewer, but not before the roles are known", () => {
@@ -172,6 +170,33 @@ describe("useTaskDetailParams", () => {
     expect(view.result.current.tab).toBe("member-management");
     expect(view.location()).toBe(url);
     expect(view.onReviewerRedirect).not.toHaveBeenCalled();
+  });
+
+  it("離開設定分頁就不帶區塊: switching from settings drops section", () => {
+    const view = renderAt(`${DETAIL}?task_id=T&tab=settings&section=review`);
+
+    act(() => {
+      view.result.current.selectTab("work-log");
+    });
+
+    expect(view.location()).toBe(`${DETAIL}?task_id=T&tab=work-log`);
+    expect(view.navigation()).toBe("PUSH");
+    expect(view.result.current.tabHref("settings")).toBe(`${DETAIL}?task_id=T&tab=settings`);
+  });
+
+  it("不在設定分頁時網址上的區塊被拿掉: by replacing the history entry", () => {
+    const view = renderAt(`${DETAIL}?task_id=T&tab=work-log&section=labeling`);
+
+    expect(view.result.current.tab).toBe("work-log");
+    expect(view.location()).toBe(`${DETAIL}?task_id=T&tab=work-log`);
+    expect(view.navigation()).toBe("REPLACE");
+  });
+
+  it("keeps section under the settings tab", () => {
+    const url = `${DETAIL}?task_id=T&tab=settings&section=labeling`;
+    const view = renderAt(url);
+
+    expect(view.location()).toBe(url);
   });
 
   it("gives each tab's address on the current path, keeping the other parameters", () => {

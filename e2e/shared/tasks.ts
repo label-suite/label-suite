@@ -14,7 +14,8 @@
  * ceiling stored on, which the API refuses, is written by the helper
  * (`setTaskCell`). A membership changed while a journey has the task open is
  * written by the helper too (`setTaskMember`): no member-management page exists
- * yet to change it through.
+ * yet to change it through. A task moved out of draft is written by the helper
+ * as well (`setTaskStatus`): no transition endpoint exists yet.
  */
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -220,4 +221,13 @@ export function setTaskMember(taskId: string, account: TestAccount, change: Memb
   if ("drop" in change) args.push("--drop");
   else args.push("--role", change.role, "--status", change.status);
   runHelper(args);
+}
+
+/**
+ * Stores `status` on task `taskId` straight in the database, touching only its
+ * status and update time (task-settings-edit design D16): no transition
+ * endpoint exists yet to move a task out of draft.
+ */
+export function setTaskStatus(taskId: string, status: TaskStatus): void {
+  runHelper(["set-status", "--task", taskId, "--status", status]);
 }

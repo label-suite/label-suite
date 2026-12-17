@@ -48,7 +48,11 @@ export function RelationPreview(props: OutputPreviewProps) {
   return (
     <div className="flex flex-col gap-(--space-sm)">
       {entities.length === 0 && props.type.entitySourceName !== null ? (
-        <RelationEntityNotice name={props.type.name} source={props.type.entitySourceName} />
+        <RelationEntityNotice
+          name={props.type.name}
+          source={props.type.entitySourceName}
+          message={props.entityNotice?.(props.type.name, props.type.entitySourceName)}
+        />
       ) : null}
       {source.kind === "omitted" ? (
         <OmittedSource />

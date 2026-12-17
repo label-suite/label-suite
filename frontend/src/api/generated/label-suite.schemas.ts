@@ -1388,6 +1388,108 @@ export interface TaskAutoInputGuess {
   limitWithoutInputType: number;
 }
 
+export type TaskBasicInfoDraftFieldRoles = {[key: string]: 'unused' | 'evidence' | 'input' | 'output'};
+
+/**
+ * Which columns make a conversation thread; each value is a column name.
+ *
+ * Attributes:
+ *     column: The column holding the thread.
+ *     text: The column holding each turn's text.
+ *     speaker: The speaker column, or ``None``.
+ *     turn_id: The turn ID column, or ``None``.
+ *     reply_to: The column a turn replies through, or ``None``.
+ */
+export interface TaskThreadFields {
+  column: string;
+  replyTo: string | null;
+  speaker: string | null;
+  text: string;
+  turnId: string | null;
+}
+
+/**
+ * The basic info section as sent to the impact check; every field is required.
+ *
+ * Attributes:
+ *     revision: The ``revision`` last read.
+ *     name: The task name as typed.
+ *     categories: The chosen category keys.
+ *     input_type: The chosen input type key.
+ *     output_types: The chosen output type keys, in the task's order.
+ *     field_roles: Each stored column and its role; ``unused`` columns stop being stored.
+ *     thread_fields: The thread columns, or ``None`` when there is no thread.
+ */
+export interface TaskBasicInfoDraft {
+  categories: string[];
+  fieldRoles: TaskBasicInfoDraftFieldRoles;
+  inputType: string;
+  name: string;
+  outputTypes: string[];
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  revision: string;
+  threadFields: TaskThreadFields | null;
+}
+
+/**
+ * One value a basic-info save would reset.
+ *
+ * Attributes:
+ *     setting: Which setting.
+ *     current: Its stored value.
+ *     after: Its value after the save.
+ */
+export interface TaskSettingResetData {
+  after: number;
+  current: number;
+  setting: 'samplingValue';
+}
+
+/**
+ * What a basic-info save would reset; nothing was written.
+ *
+ * Attributes:
+ *     resets: Each value that differs after the save; empty when there is none.
+ */
+export interface TaskBasicInfoImpactData {
+  resets: TaskSettingResetData[];
+}
+
+export interface TaskBasicInfoImpactDataResponse {
+  code: string;
+  data: TaskBasicInfoImpactData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type TaskBasicInfoUpdateFieldRoles = {[key: string]: 'unused' | 'evidence' | 'input' | 'output'};
+
+/**
+ * The basic info section as one save.
+ *
+ * Attributes:
+ *     acknowledge_resets: Whether the caller confirmed the values this save resets.
+ */
+export interface TaskBasicInfoUpdate {
+  acknowledgeResets: boolean;
+  categories: string[];
+  fieldRoles: TaskBasicInfoUpdateFieldRoles;
+  inputType: string;
+  name: string;
+  outputTypes: string[];
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  revision: string;
+  threadFields: TaskThreadFields | null;
+}
+
 export type TaskCategoryOptionSelection = typeof TaskCategoryOptionSelection[keyof typeof TaskCategoryOptionSelection];
 
 
@@ -1535,24 +1637,6 @@ export type TaskCreateFieldsConfig = { [key: string]: unknown };
 export type TaskCreateFieldsFieldRoles = {[key: string]: 'unused' | 'evidence' | 'input' | 'output'};
 
 /**
- * Which columns make a conversation thread; each value is a column name.
- *
- * Attributes:
- *     column: The column holding the thread.
- *     text: The column holding each turn's text.
- *     speaker: The speaker column, or ``None``.
- *     turn_id: The turn ID column, or ``None``.
- *     reply_to: The column a turn replies through, or ``None``.
- */
-export interface TaskThreadFields {
-  column: string;
-  replyTo: string | null;
-  speaker: string | null;
-  text: string;
-  turnId: string | null;
-}
-
-/**
  * The four New Task steps as one request; every field is required.
  *
  * Attributes:
@@ -1683,6 +1767,18 @@ export interface TaskCreationOptionsDataResponse {
   traceId: string;
 }
 
+/**
+ * How the task's creator is named now; exactly one of the two is set.
+ *
+ * Attributes:
+ *     name: The creator's current name; ``None`` once the account is deleted.
+ *     deleted_code: The deleted account's six-character code; ``None`` otherwise.
+ */
+export interface TaskCreatorData {
+  deletedCode: string | null;
+  name: string | null;
+}
+
 export type TaskDetailDataAnnotationStage = typeof TaskDetailDataAnnotationStage[keyof typeof TaskDetailDataAnnotationStage] | null;
 
 
@@ -1754,6 +1850,27 @@ export interface TaskDetailDataResponse {
   success: boolean;
   timestamp: string;
   traceId: string;
+}
+
+export type TaskLabelConfigUpdateConfig = { [key: string]: unknown };
+
+/**
+ * The label settings section as one save.
+ *
+ * Attributes:
+ *     revision: The ``revision`` last read.
+ *     config: The whole configuration, keys in snake_case.
+ *     config_file_name: The uploaded configuration file's name to keep, or ``None`` to
+ *         keep the stored one.
+ */
+export interface TaskLabelConfigUpdate {
+  config: TaskLabelConfigUpdateConfig;
+  configFileName: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  revision: string;
 }
 
 /**
@@ -1858,6 +1975,53 @@ export interface TaskOutputTypeCatalogData {
 export interface TaskOutputTypeCatalogDataResponse {
   code: string;
   data: TaskOutputTypeCatalogData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type TaskSettingsDetailDataConfig = { [key: string]: unknown };
+
+export type TaskSettingsDetailDataFieldRoles = {[key: string]: 'evidence' | 'input' | 'output'};
+
+/**
+ * A task's basic info and label settings as stored, with their ``revision``.
+ *
+ * Attributes:
+ *     name: The task name.
+ *     categories: The chosen category keys, in order.
+ *     input_type: The chosen input type key.
+ *     output_types: The chosen output type keys, in the task's order.
+ *     field_roles: Each used column and its role; only names, never data.
+ *     list_title: The list-title column, or ``None`` for automatic.
+ *     thread_fields: The thread columns, or ``None``.
+ *     config: The whole configuration (snake_case keys, as ``createTask`` sends it).
+ *     config_file_name: The uploaded configuration file's name, or ``None``.
+ *     created_by: The creator as named now.
+ *     created_at: When the task was created (UTC).
+ *     updated_at: When the task last changed (UTC).
+ *     revision: The opaque version a save sends back.
+ */
+export interface TaskSettingsDetailData {
+  categories: string[];
+  config: TaskSettingsDetailDataConfig;
+  configFileName: string | null;
+  createdAt: string;
+  createdBy: TaskCreatorData;
+  fieldRoles: TaskSettingsDetailDataFieldRoles;
+  inputType: string;
+  listTitle: string | null;
+  name: string;
+  outputTypes: string[];
+  revision: string;
+  threadFields: TaskThreadFields | null;
+  updatedAt: string;
+}
+
+export interface TaskSettingsDetailDataResponse {
+  code: string;
+  data: TaskSettingsDetailData;
   message: string;
   success: boolean;
   timestamp: string;

@@ -2,7 +2,8 @@
 
 Pure functions, following system-design §`config_payload` 怎麼組.
 ``config_payload_of`` turns the request into the dictionary shape of
-``task_config_version.config_payload``: ``outputs`` stays a list of output-type keys and
+``task_config_version.config_payload`` through ``build_config_payload``, the one writer of
+that shape, which the task settings share: ``outputs`` stays a list of output-type keys and
 the fragments go under ``output_configs``, so the task list's "the ``outputs`` subtree
 contains ``"key"``" filter never matches a label inside a fragment. ``request_digest`` is
 what tells a replay from another request with the same ``Idempotency-Key``.
@@ -11,13 +12,25 @@ what tells a replay from another request with the same ``Idempotency-Key``.
 import copy
 import hashlib
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.core.upload_storage import StoredUpload
-from app.modules.task.schemas import ATTACHMENT_GROUPS, TaskCreateAttachment, TaskCreateFields
+from app.modules.task.schemas import (
+    ATTACHMENT_GROUPS,
+    TaskCreateAttachment,
+    TaskCreateFields,
+    TaskThreadFields,
+)
 
-__all__ = ["config_payload_of", "content_digest", "guideline_assets_of", "request_digest"]
+__all__ = [
+    "build_config_payload",
+    "config_payload_of",
+    "content_digest",
+    "guideline_assets_of",
+    "request_digest",
+    "thread_field_map_of",
+]
 
 
 def content_digest(value: object) -> str:
@@ -38,6 +51,71 @@ def content_digest(value: object) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def thread_field_map_of(thread: TaskThreadFields | None) -> dict[str, str | None] | None:
+    """Return the stored ``thread_field_map`` (snake_case keys) of request thread columns."""
+    if thread is None:
+        return None
+    return {
+        "column": thread.column,
+        "text": thread.text,
+        "speaker": thread.speaker,
+        "turn_id": thread.turn_id,
+        "reply_to": thread.reply_to,
+    }
+
+
+def build_config_payload(
+    *,
+    categories: Sequence[str],
+    input_type: str,
+    config: Mapping[str, Any],
+    field_roles: Mapping[str, str],
+    list_title: str | None,
+    thread_field_map: Mapping[str, str | None] | None,
+    row_source: Sequence[str | int],
+    dataset_record_count: int,
+    config_file_name: str | None = None,
+) -> dict[str, Any]:
+    """Return one configuration version in the shape of ``config_payload``.
+
+    Args:
+        categories: The chosen category keys.
+        input_type: The chosen input type key.
+        config: A whole configuration that passed ``validate_task_config``: an
+            ``outputs`` list of ``{"type", "config"}`` objects and, for an input type with
+            item names, ``item_names``.
+        field_roles: Each column and its role; ``unused`` columns are left out.
+        list_title: The list-title column, or ``None`` for automatic.
+        thread_field_map: The thread columns with snake_case keys, or ``None``.
+        row_source: The path to the records inside the dataset file.
+        dataset_record_count: The declared record count.
+        config_file_name: The uploaded configuration file's name; written only when given.
+
+    Returns:
+        ``categories``, ``input_type``, ``item_names`` (only when ``config`` has them),
+        ``outputs`` (keys in order), ``output_configs`` (fragment by key),
+        ``field_role_map``, ``list_title``, ``thread_field_map``, ``row_source``,
+        ``dataset_record_count`` and, when given, ``config_file_name``. A deep copy: no
+        argument is changed or shared.
+    """
+    outputs: list[Mapping[str, Any]] = list(config["outputs"])
+    stored: dict[str, Any] = {"categories": list(categories), "input_type": input_type}
+    if "item_names" in config:
+        stored["item_names"] = list(config["item_names"])
+    stored.update(
+        outputs=[str(item["type"]) for item in outputs],
+        output_configs={str(item["type"]): item["config"] for item in outputs},
+        field_role_map={name: role for name, role in field_roles.items() if role != "unused"},
+        list_title=list_title,
+        thread_field_map=None if thread_field_map is None else dict(thread_field_map),
+        row_source=list(row_source),
+        dataset_record_count=dataset_record_count,
+    )
+    if config_file_name is not None:
+        stored["config_file_name"] = config_file_name
+    return copy.deepcopy(stored)
+
+
 def config_payload_of(fields: TaskCreateFields) -> dict[str, Any]:
     """Return the first configuration version of a request that passed the checks.
 
@@ -46,40 +124,19 @@ def config_payload_of(fields: TaskCreateFields) -> dict[str, Any]:
             an ``outputs`` list of ``{"type", "config"}`` objects.
 
     Returns:
-        ``categories``, ``input_type``, ``item_names`` (only when the configuration has
-        them), ``outputs`` (keys in order), ``output_configs`` (fragment by key),
-        ``field_role_map`` (columns whose role is not ``unused``), ``list_title``,
-        ``thread_field_map`` (snake_case keys, or ``None``), ``row_source`` and
-        ``dataset_record_count``. A deep copy: the request is not changed or shared.
+        What ``build_config_payload`` returns for the request, without a configuration
+        file name (task creation does not keep one).
     """
-    outputs: list[dict[str, Any]] = list(fields.config["outputs"])
-    stored: dict[str, Any] = {
-        "categories": list(fields.categories),
-        "input_type": fields.input_type,
-    }
-    if "item_names" in fields.config:
-        stored["item_names"] = list(fields.config["item_names"])
-    thread = fields.thread_fields
-    stored.update(
-        outputs=[str(item["type"]) for item in outputs],
-        output_configs={str(item["type"]): item["config"] for item in outputs},
-        field_role_map={
-            name: role for name, role in fields.field_roles.items() if role != "unused"
-        },
+    return build_config_payload(
+        categories=fields.categories,
+        input_type=fields.input_type,
+        config=fields.config,
+        field_roles=fields.field_roles,
         list_title=fields.list_title,
-        thread_field_map=None
-        if thread is None
-        else {
-            "column": thread.column,
-            "text": thread.text,
-            "speaker": thread.speaker,
-            "turn_id": thread.turn_id,
-            "reply_to": thread.reply_to,
-        },
-        row_source=list(fields.row_source),
+        thread_field_map=thread_field_map_of(fields.thread_fields),
+        row_source=fields.row_source,
         dataset_record_count=fields.dataset_record_count,
     )
-    return copy.deepcopy(stored)
 
 
 def guideline_assets_of(uploads: Sequence[StoredUpload]) -> list[dict[str, Any]]:

@@ -15,7 +15,14 @@ export { purgeTaskNewSavedDrafts } from "./task-new/draft-persistence-browser";
 export { TaskNewView, type TaskNewViewProps } from "./task-new/task-new-view";
 export { useTaskNew, type TaskNewModel } from "./task-new/use-task-new";
 export {
+  SettingsLeaveDialog,
   TaskDetailView,
+  discardSettingsEdit,
+  isSettingsDirty,
+  pruneSettingsEdits,
+  settingsEditKey,
+  subscribeSettingsEdits,
+  useSettingsLeave,
   useTaskDetail,
   useTaskDetailParams,
   type TaskDetailModel,
@@ -24,4 +31,5 @@ export {
   type TaskDetailState,
   type TaskDetailTab,
   type TaskDetailViewProps,
+  type SettingsLeave,
 } from "./task-detail";
