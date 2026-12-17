@@ -149,4 +149,23 @@ describe("BasicInfoEditor", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("請至少選擇大分類、輸入類型與輸出類型各一項。")).toBeInTheDocument();
   });
+
+  it("binds the task type's message to its group, marked required and invalid", () => {
+    renderEditor(settingsData(), {
+      selection: { key: "settings.basic.errors.selectionIncomplete" },
+    });
+
+    const group = screen.getByRole("group", { name: /^任務類型/ });
+    expect(group).toHaveAccessibleDescription("請至少選擇大分類、輸入類型與輸出類型各一項。");
+    expect(group).toHaveAttribute("aria-invalid", "true");
+    expect(group).toHaveAttribute("aria-required", "true");
+  });
+
+  it("leaves the task type group valid without a message", () => {
+    renderEditor();
+
+    const group = screen.getByRole("group", { name: /^任務類型/ });
+    expect(group).not.toHaveAttribute("aria-invalid");
+    expect(group).toHaveAttribute("aria-required", "true");
+  });
 });

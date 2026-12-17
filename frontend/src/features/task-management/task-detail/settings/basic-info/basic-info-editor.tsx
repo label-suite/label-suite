@@ -57,13 +57,25 @@ interface TaskTypeChoicesProps {
   onChange: (draft: BasicInfoValues) => void;
 }
 
-/** 「任務類型」: the three choices; taking a category off drops its output types. */
+/**
+ * 「任務類型」: the three choices as one required group, which its message
+ * describes and marks invalid; taking a category off drops its output types.
+ */
 function TaskTypeChoices({ options, draft, error, onChange }: TaskTypeChoicesProps) {
   const { t } = useTranslation("taskDetail");
   const errorId = useId();
+  const titleId = useId();
   return (
-    <div id={BASIC_FIELD_IDS.selection} className="flex flex-col gap-(--space-sm)">
-      <h3 className="text-(length:--text-meta) font-semibold text-foreground">
+    <div
+      id={BASIC_FIELD_IDS.selection}
+      role="group"
+      aria-labelledby={titleId}
+      aria-describedby={error === null ? undefined : errorId}
+      aria-invalid={error === null ? undefined : true}
+      aria-required="true"
+      className="flex flex-col gap-(--space-sm)"
+    >
+      <h3 id={titleId} className="text-(length:--text-meta) font-semibold text-foreground">
         {t("settings.basic.rows.taskType")}
         <span aria-hidden="true" className="ml-0.5 text-error">
           *
