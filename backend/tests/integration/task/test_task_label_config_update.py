@@ -47,7 +47,7 @@ def _renamed(config: dict[str, Any], name: str) -> dict[str, Any]:
 async def test_the_file_name_keeps_its_last_segment_and_null_keeps_it(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Scenarios: 上傳的設定檔檔名在儲存後寫入; 之後手動改設定仍保留檔名."""
+    """[03-03-S341] Scenarios: 上傳的設定檔檔名在儲存後寫入; 之後手動改設定仍保留檔名."""
     leader, task_id = await create_task(client, account_db)
     config = config_for("single_item", ["single_label"])
 

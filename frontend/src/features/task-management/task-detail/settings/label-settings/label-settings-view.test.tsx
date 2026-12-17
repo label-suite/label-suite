@@ -6,6 +6,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+
 import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
 import { settingsData } from "../settings-fixtures.test-helper";
 import { LabelSettingsView } from "./label-settings-view";
@@ -119,5 +121,38 @@ describe("LabelSettingsView", () => {
       { label: "設定檔", value: "—沒有上傳設定檔" },
       { label: "標記類型", value: "—" },
     ]);
+  });
+
+  it("[03-03-S342] 含必填欄位的輸出類型紅星: only the row whose type has a required field carries *必填", () => {
+    const options: TaskCreationOptionsData = {
+      ...OPTIONS_ZH,
+      categories: OPTIONS_ZH.categories.map((category) => ({
+        ...category,
+        outputTypes: category.outputTypes.map((type) =>
+          type.key === "free_text"
+            ? {
+                ...type,
+                settings: {
+                  ...type.settings,
+                  fields: type.settings.fields.map((field) => ({ ...field, required: false })),
+                },
+              }
+            : type,
+        ),
+      })),
+    };
+
+    render(<LabelSettingsView detail={settingsData()} options={options} />);
+
+    const [, , single, free] = screen.getAllByTestId("settings-row");
+    expect(within(single ?? document.body).getByTestId("settings-row-label")).toHaveTextContent(
+      "單一標籤*必填",
+    );
+    // The star is drawn in the error semantic colour (text-error), not left plain.
+    expect(within(single ?? document.body).getByText("*")).toHaveClass("text-error");
+    expect(within(free ?? document.body).queryByText("*")).toBeNull();
+    expect(within(free ?? document.body).getByTestId("settings-row-label").textContent).toBe(
+      "自由文字",
+    );
   });
 });

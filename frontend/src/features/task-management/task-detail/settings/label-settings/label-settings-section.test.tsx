@@ -17,7 +17,12 @@ import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
 import { TASK_ID, taskData } from "../../task-detail-fixtures.test-helper";
 import { SettingsContext } from "../settings-context";
 import { pruneSettingsEdits, settingsEditKey } from "../settings-edit-store";
-import { REVISION, labelConfigHandler, settingsData } from "../settings-fixtures.test-helper";
+import {
+  REVISION,
+  impactHandler,
+  labelConfigHandler,
+  settingsData,
+} from "../settings-fixtures.test-helper";
 import { SettingsLeaveDialog } from "../settings-leave-dialog";
 import { useSettingsLeave } from "../use-settings-leave";
 import { labelConfigText, labelValuesOf } from "./label-settings-form";
@@ -99,9 +104,10 @@ describe("LabelSettingsSection", () => {
     expect(textBox()).toBeInTheDocument();
   });
 
-  it("applies then saves the whole config, keeping the stored file name", async () => {
+  it("[03-03-S339] applies then saves the whole config with no impact check, keeping the stored file name", async () => {
     const write = labelConfigHandler(settingsData({ revision: "r2" }));
-    server.use(write.handler);
+    const impact = impactHandler();
+    server.use(write.handler, impact.handler);
     const { notify, user } = renderSection();
 
     await user.click(screen.getByRole("button", { name: "編輯標記設定" }));
@@ -118,6 +124,8 @@ describe("LabelSettingsSection", () => {
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({ variant: "success", message: "標記設定已更新" }),
     );
+    expect(impact.requests()).toHaveLength(0);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("sends an applied upload's file name", async () => {

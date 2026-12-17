@@ -13,7 +13,7 @@
  * S96, S114, S154 and S157 are not written here. Waits are web-first
  * assertions or expect.poll.
  */
-import type { Page } from "@playwright/test";
+import type { Dialog, Page } from "@playwright/test";
 
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
@@ -37,6 +37,7 @@ import {
   OUTPUT_COLUMN,
   SAMPLE_TEXT,
   SAVED_BASIC,
+  SAVED_LABELING,
   SINGLE_OUTPUT,
   TWO_OUTPUTS,
   UNAPPLIED_NOTICE,
@@ -62,6 +63,7 @@ import {
   sectionItem,
   settingsApi,
   startEdit,
+  storeConfigFileName,
   type TaskPayload,
 } from "../shared/task-settings.ts";
 import type { TestTask } from "../shared/tasks.ts";
@@ -87,6 +89,20 @@ async function editName(page: Page, task: TestTask, name = "改過的名稱"): P
 /** The first label name box of the label settings on the left. */
 function firstLabel(page: Page) {
   return sectionCard(page).getByRole("textbox", { name: "標籤選項 1" });
+}
+
+/**
+ * Answers every `beforeunload` question with stay on the page and counts them;
+ * `stop` takes the answer back so a later handler can choose another one.
+ */
+function dismissUnload(page: Page): { asked: () => number; stop: () => void } {
+  let asked = 0;
+  const answer = (dialog: Dialog): void => {
+    if (dialog.type() === "beforeunload") asked += 1;
+    void dialog.dismiss();
+  };
+  page.on("dialog", answer);
+  return { asked: () => asked, stop: () => page.off("dialog", answer) };
 }
 
 /** Answers every `beforeunload` question with continue and counts them. */
@@ -195,7 +211,7 @@ test.describe("the unsaved question", () => {
     await expect(page).toHaveURL(listUrl());
   });
 
-  test("點側欄不問且切回時內容還在", async ({ page }) => {
+  test("[03-03-S337] 點側欄不問且切回時內容還在", async ({ page }) => {
     const task = await leaderWith(page);
     await editName(page, task, "改到一半");
 
@@ -207,9 +223,10 @@ test.describe("the unsaved question", () => {
       .click();
 
     await expect(nameField(page)).toHaveValue("改到一半");
+    await expect(cardButton(page, "儲存")).toBeVisible();
   });
 
-  test("重新整理由瀏覽器先問: only with unsaved changes", async ({ page }) => {
+  test("[03-03-S338] 重新整理由瀏覽器先問: only with unsaved changes", async ({ page }) => {
     const task = await leaderWith(page);
     await openSettings(page, task);
     const asked = answerUnload(page);
@@ -225,7 +242,25 @@ test.describe("the unsaved question", () => {
     expect(asked()).toBe(1);
   });
 
-  test("[07-02-S85] 任務詳情的設定編輯算未儲存: closing its workspace tab asks; 取消 keeps it, 放棄變更 closes it", async ({
+  test("[03-03-S338] 選留在頁面就保住內容: the browser asks once, staying keeps the edited name and 儲存", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await editName(page, task);
+    const stay = dismissUnload(page);
+
+    // The reload never finishes while the question is dismissed, so it is not awaited.
+    await page.evaluate(() => {
+      window.location.reload();
+    });
+
+    await expect.poll(stay.asked).toBe(1);
+    await expect(nameField(page)).toHaveValue("改過的名稱");
+    await expect(cardButton(page, "儲存")).toBeVisible();
+    stay.stop();
+  });
+
+  test("[07-02-S85][03-03-S336] 任務詳情的設定編輯算未儲存: closing its workspace tab asks; 取消 keeps it, 放棄變更 closes it", async ({
     page,
   }) => {
     const task = await leaderWith(page);
@@ -307,7 +342,7 @@ test.describe("the basics editor", () => {
     await expect(page.getByTestId("dialogue-fields-block")).toHaveCount(0);
   });
 
-  test("[03-03-S100] 取消提議後存成「沒有」: stored as null, and the next edit has no dialogue section", async ({
+  test("[03-03-S100][03-03-S340] 取消提議後存成「沒有」: stored as null, and the next edit has no dialogue section", async ({
     page,
   }) => {
     const task = await leaderWith(page, DIALOGUE);
@@ -321,6 +356,7 @@ test.describe("the basics editor", () => {
     expect((await readSettings(page, task.id)).threadFields).toBeNull();
     await startEdit(page, "基本資料");
     await expect(page.getByTestId("dialogue-fields-block")).toHaveCount(0);
+    await expect(page.getByTestId("dialogue-fields-toggle")).toHaveCount(0);
   });
 
   test("[03-03-S101] 取消編輯會還原對話串設定: after 放棄變更 the next edit has the switch on and the stored mapping", async ({
@@ -460,6 +496,50 @@ test.describe("the label settings editor", () => {
     await expect(cardButton(page, "儲存")).toBeVisible();
     await expect(configText(page)).toHaveValue(text.replace("退款", "退貨"));
     expect(saves()).toBe(0);
+  });
+
+  test("[03-03-S339] 只改標記設定直接儲存: apply then save returns to the view with no impact question", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+    const impacts = countWrites(page, task.id, "POST", "task-basic-info-impacts");
+    const saves = countWrites(page, task.id, "PUT", "task-label-config");
+    const text = JSON.stringify(await configJson(page), null, 2);
+    await configText(page).fill(text.replace("退款", "退貨"));
+    await expect(applyButton(page)).toBeEnabled();
+    await applyButton(page).click();
+    await expect(firstLabel(page)).toHaveValue("退貨");
+
+    await cardButton(page, "儲存").click();
+
+    await expect(toast(page).filter({ hasText: SAVED_LABELING })).toHaveCount(1);
+    await expect(editButton(page, "標記設定")).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(impacts()).toBe(0);
+    expect(saves()).toBe(1);
+    await expect(
+      rowOf(sectionCard(page, "標記設定"), "單一標籤").getByTestId("settings-row-value"),
+    ).toContainText("退貨");
+  });
+
+  test("[03-03-S341] 設定檔檔名保留: editing a visual field and saving keeps the stored file name on the 設定檔 row", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await storeConfigFileName(page, task.id, "labels.yaml");
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+
+    await firstLabel(page).fill("退貨");
+    await cardButton(page, "儲存").click();
+
+    await expect(toast(page).filter({ hasText: SAVED_LABELING })).toHaveCount(1);
+    await expect(editButton(page, "標記設定")).toBeVisible();
+    const card = sectionCard(page, "標記設定");
+    await expect(rowOf(card, "設定檔").getByTestId("settings-row-value")).toHaveText("labels.yaml");
+    await expect(rowOf(card, "單一標籤").getByTestId("settings-row-value")).toContainText("退貨");
   });
 
   test("[03-03-S112] 文字區沒有第二顆儲存: the tool card has 套用 and no 儲存", async ({

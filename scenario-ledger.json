@@ -1529,6 +1529,27 @@
       "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once and restores the roster and arbiter ticks; that returned reviews do not come back waits for #780."
     },
     {
+      "id": "03-03-S339",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because having no impact question after saving is what the user sees in the browser."
+    },
+    {
+      "id": "03-03-S340",
+      "status": "partial",
+      "issue": 737,
+      "note": "The settings-edit-tags change (#1114) only covers part: task-settings-edit.spec.ts verifies that after saving the dialogue mapping as none, editing again neither opens the switch nor prefills a mapping; detecting data that looks like a dialogue and showing the switch wait for #737."
+    },
+    {
+      "id": "03-03-S341",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the Then is the file name the user sees on the 設定檔 row after saving, while the backend integration test locks that a null file name keeps the stored one."
+    },
+    {
+      "id": "03-03-S342",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the red star on the summary row is what the user sees on screen, while the unit test checks two output types side by side."
+    },
+    {
       "id": "07-01-S05",
       "status": "partial",
       "issue": 1028,
