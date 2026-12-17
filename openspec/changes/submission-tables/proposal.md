@@ -15,11 +15,11 @@
 
 - **九張表、一個可回滾的 migration**：接在 `5fc62f3609c4` 之後新增一個 Alembic revision，只有 `CREATE TABLE` 與 `CREATE INDEX`，不改任何既有表；downgrade 依反向順序刪除。九張是發布與執行組五張（發布週期、試標回合、抽樣快照、執行、執行項目）、指派名額、背景評分工作（`submission`）、標記紀錄與歷程事件（字典 §六、§七；system-design §資料模型異動）。在 SQLite 與 PostgreSQL 上都要升、降、再升通過
   - 指向資料集組的兩欄（發布週期的資料集版本、執行項目的資料項目）`NOT NULL` 但先不帶 FK，由資料集組（05-03，#737）的 migration 補上（clarification Q3）
-  - 一個指派名額至多一份「沒有放棄」的標記紀錄，由部分唯一索引保證；同一任務至多一個未關閉的發布週期
+  - 一個指派名額至多一份「沒有放棄」的標記紀錄，由部分唯一索引保證；同一任務至多一個未關閉的發布週期；每個約束與索引都明確命名，三個 JSON 欄用 `jsonb`（Lite 為 JSON 文字）且 `None` 存成 SQL `NULL`（system-design §約束命名、§JSON 欄位）
 - **標記紀錄的三個寫入狀態**：草稿、已提交、已放棄；「待標記」是推導值。已放棄的紀錄保留原作者
 - **成員失效交接：標記員那一側**：在成員失效的交接清單登錄 `AnnotatorWorkRelease`。停用或移除一列標記員成員資格時，在同一個交易裡：未關閉週期內他還沒提交的草稿轉為已放棄；還沒有已提交紀錄的名額退回未指派；已提交的名額與紀錄不變。交接失敗時整個停用或移除不生效。重新啟用不呼叫交接、不取回任何作業。審核員與專案負責人那一列不受影響（審核員那一側由 #780 接上）
 - **真實的作業數字來源**：以 `RecordedWorkload` 取代一律回 0 的來源。只有「未送出的標記作業數」讀真實資料，所以確認視窗（`getTaskMembershipImpact`）的 `openAnnotations` 從此是真實值；審核負荷與三個池子（未指派審核、待仲裁爭議、待處置例外）仍是 0，交給 #780、#781（clarification Q6）
-- **讀目前作答的唯一出口 `current_record`**：服務層函式，只回「目前受派者本人、沒有放棄」的那一份；接手的人與被停用的前任都讀不到前任的紀錄（03-03-S180、Hard Rule 6）。本單沒有讀作答的端點，端點由 #777 定
+- **標記員讀自己那一份作答的唯一出口 `current_record`**：服務層函式，只回「目前受派者本人、沒有放棄」的那一份；接手的人與被停用的前任都讀不到前任的紀錄（03-03-S180、Hard Rule 6）。審核員與專案負責人的讀取由 #780、#770 各自的函式做，都不得把已放棄的紀錄回給接手的人。本單沒有讀作答的端點，端點由 #777 定
 - **規劃階段已改的常駐文件**（本分支前幾個 commit，隨本 change 一起審）：
   - `docs/diagrams/architecture/data-table-dictionary.mdx`：九張表的欄位與限制說明、「已放棄時間」照 03-03 第 13 條改成停用、移除或重新指派都寫（需求矛盾 M3）、張數統一為 48 張 407 欄（M4）、背景評分工作的寫入者照 ADR-003 D14（M5）
   - `docs/diagrams/architecture/database-schema.er.json`：同上各欄與表的說明
@@ -44,7 +44,7 @@
 ## Impact
 
 - **後端**：`backend/app/modules/task/` 新增九個 model 檔、`work_states.py`、`service/annotation_work.py`、`repository/annotation_work.py`；修改 `service/member_lapse.py`、`service/workload.py`；`backend/alembic/versions/` 新增一個 revision。不新增 `app/core/` 元件，沒有新的跨模組 import
-- **測試**：兩種資料庫的 migration 升降、每欄說明（`tests/support/db_comments.py` 的 `LANDED_TABLES`）、CHECK 字面與 migration 一致的檢查、交接處理器與數字來源的服務層與整合測試、`current_record` 的負向測試
+- **測試**：約束名稱都有、不重複且不超過 63 字元的 metadata 檢查、兩種資料庫的 migration 升降、每欄說明（`tests/support/db_comments.py` 的 `LANDED_TABLES`）、CHECK 字面與 migration 一致的檢查、交接處理器與數字來源的服務層與整合測試、`current_record` 的負向測試
 - **API**：`getTaskMembershipImpact`、`updateTaskMembershipStatus`、`deleteTaskMembership` 形狀不變、行為有變（見 What Changes）；交接失敗回既有的 `500 INTERNAL_ERROR`。`error-codes.mdx`、`endpoint-authorization.mdx` 不變
 - **前端**：不改；確認視窗已依 `openAnnotations > 0` 顯示句子（ui-design §附註）
 - **模組與並行**：發布與執行、標記、審核三組都歸 `task` 模組，本單與 #768、#770、#773、#775–#781 改同一個模組資料夾，依 `AGENTS.md` Dispatch 不能並行
