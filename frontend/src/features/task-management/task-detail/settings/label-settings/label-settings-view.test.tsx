@@ -148,6 +148,9 @@ describe("LabelSettingsView", () => {
     expect(within(single ?? document.body).getByTestId("settings-row-label")).toHaveTextContent(
       "單一標籤*必填",
     );
+    // The star is drawn in the error semantic colour (text-error), not left plain.
+    expect(within(single ?? document.body).getByText("*")).toHaveClass("text-error");
+    expect(within(free ?? document.body).queryByText("*")).toBeNull();
     expect(within(free ?? document.body).getByTestId("settings-row-label").textContent).toBe(
       "自由文字",
     );

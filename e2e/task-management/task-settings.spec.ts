@@ -241,6 +241,23 @@ test.describe("the label settings in view", () => {
     const card = sectionCard(page, "標記設定");
     await expect(rowOf(card, "單一標籤").getByText("*", { exact: true })).toBeVisible();
     await expect(rowOf(card, "單一標籤").getByTestId("settings-row-label")).toContainText("必填");
+    // The star is red: its computed colour is the error token's, resolved at runtime.
+    const errorColor = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--color-error)";
+      document.body.append(probe);
+      const resolved = getComputedStyle(probe).color;
+      probe.remove();
+      return resolved;
+    });
+    const plainColor = await rowOf(card, "關係識別")
+      .getByTestId("settings-row-label")
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(errorColor).not.toBe(plainColor);
+    await expect(rowOf(card, "單一標籤").getByText("*", { exact: true })).toHaveCSS(
+      "color",
+      errorColor,
+    );
     await expect(rowOf(card, "關係識別").getByTestId("settings-row-label")).toBeVisible();
     await expect(rowOf(card, "關係識別").getByText("*", { exact: true })).toHaveCount(0);
     await expect(rowOf(card, "關係識別").getByTestId("settings-row-label")).not.toContainText(
