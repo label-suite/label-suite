@@ -113,7 +113,7 @@
 
 驗收通過、`/opsx:archive` 之前由 ops 完成，與歸檔同一張 PR。
 
-- [ ] 8.1 移交清單寫進接手 issue 的本文（clarification §移出本次的驗收標準、§交給後續產出「移交清單」；D20），每張加一段「從 #766 移交的驗收」，寫明哪些是 moved（整條由它驗）、哪些是 partial（本單已驗哪一半）：
+- [x] 8.1 移交清單寫進接手 issue 的本文（clarification §移出本次的驗收標準、§交給後續產出「移交清單」；D20），每張加一段「從 #766 移交的驗收」，寫明哪些是 moved（整條由它驗）、哪些是 partial（本單已驗哪一半）：
   - #1115：moved——03-03-S125、S126、S127、S128、S148、S151；partial——S121（逐輸出類型的指標清單）、S91（以門檻當例子的全有或全無）；實作事項（不是驗收列）——`plan_resets` 與 `resetSettings` 加門檻的鍵；05-02 風險等級覆寫與 03-03 §抽樣設定 第 10 條的關係（clarification Q2）。
   - #772：moved——03-03-S180；partial——S179（已提交保留、未提交退回未指派池）、S181（作業不取回的資料面）；實作事項——在 `MEMBERSHIP_LAPSE_HANDLERS` 登錄處理器、換掉 `TASK_WORKLOAD` 的作業數。
   - #780：partial——S174、S184、S186、S187、S326、S344、S345（真實的審核負荷、待審退回與重新分派）；實作事項——登錄審核的處理器、換掉負荷的數字來源。
@@ -124,9 +124,9 @@
 
   驗證：七張 issue 的本文各有一段「從 #766 移交的驗收」，`gh issue view <N>` 看得到；`scenario-ledger.json` 每個 moved 與 partial 項目的 `issue` 都指向這幾張、而且它們仍開著。[@ops]
 
-- [ ] 8.2 規格實作進度（`AGENTS.md` §Spec delivery progress）：更新四個模組索引規格一覽表的實作進度格，每一格附本單 PR 與歸檔驗收連結，只改那一格、不動其他欄與表外內容：`docs/specs/03-task-management/index.mdx` 的 03-03 列（成員管理與三個設定區塊的 75 列由本單驗收，moved 9 列與 partial 11 列寫出接手 issue；S55、S71、S85、S156、S157 已結清，S91 partial → #1115；03-02 的 S188、S199、S200 結清記在 03-02 列）；`docs/specs/07-shared/index.mdx` 的 07-01 列（S04、S16、S18 結清，S03 partial → #777，S05、S06、S14 partial → #1028）；`docs/specs/02-dashboard/index.mdx` 的 02-01 列（#722 移交的三項結清）；`docs/specs/06-admin/index.mdx` 的 06-02 列（S43 結清）。驗證：`pnpm check:specs`。[@ops]
-- [ ] 8.3 原型同步（`AGENTS.md` §Prototype sync；ud §原型同步備註、§已核可例外、§待維護者確認）：同步單是 #1119「[UI] task-detail: 原型照 #766 裁定更新」（OPEN，掛在 Epic #715 底下，不擋 #766），它已列出：做——E2（改用 `task-new.html` 第三、四步相同的字面，只改 `task-detail.html` 的字串表）、W1（唯讀原因在「編輯」左邊同列）、W3（`memberActionConfirmBtn` 改 `.btn-danger`）、W5（`riskModal`、`memberActionModal` 點遮罩不關）、W6（邀請錯誤放欄下、重複那句換字面）、W7（移除審核員 n＝0 的那一句，Q5）、W8（審核指派沒有啟用中審核員的一列）、W10（空值 `—`）、W11（「尚無異動」的範例）；不做並寫理由——E1（原型畫的是 #1115 落地後的終點）、E3（示範資料展示作業存在時的樣子）、W2、W4、W9（前端刻意沿用共用元件與 token）。ops 在歸檔前以 ud §原型同步備註 與 §已核可例外 逐項核對 #1119，缺的項目補進它的本文，不由 ops 改判做或不做。驗證：`gh issue view 1119` 看得到 ud §原型同步備註 每一項的做或不做與連結，且它仍掛在 Epic #715 底下。[@ops]
-- [ ] 8.4 #766 本文的未做項目註明理由（clarification Q9）：在 #766 本文「從 #1019 移交」的「用 spec-writing 修正 03-03 §資料欄位與 `data-field-inventory.mdx`」那一項後面註明：`data-field-inventory.mdx` 是凍結的歷史快照，本單不做（clarification Q9，維護者 2026-12-17），規格頁的任務角色已是三種；同段另外兩項註明由本單的 `task_member_invitation` 與成員生命週期（加入即啟用、最後一位專案負責人不能停用或移除）回答。驗證：`gh issue view 766` 看得到那三項的註明。[@ops]
+- [x] 8.2 規格實作進度（`AGENTS.md` §Spec delivery progress）：更新四個模組索引規格一覽表的實作進度格，每一格附本單 PR 與歸檔驗收連結，只改那一格、不動其他欄與表外內容：`docs/specs/03-task-management/index.mdx` 的 03-03 列（成員管理與三個設定區塊的 75 列由本單驗收，moved 9 列與 partial 11 列寫出接手 issue；S55、S71、S85、S156、S157 已結清，S91 partial → #1115；03-02 的 S188、S199、S200 結清記在 03-02 列）；`docs/specs/07-shared/index.mdx` 的 07-01 列（S04、S16、S18 結清，S03 partial → #777，S05、S06、S14 partial → #1028）；`docs/specs/02-dashboard/index.mdx` 的 02-01 列（#722 移交的三項結清）；`docs/specs/06-admin/index.mdx` 的 06-02 列（S43 結清）。驗證：`pnpm check:specs`。[@ops]
+- [x] 8.3 原型同步（`AGENTS.md` §Prototype sync；ud §原型同步備註、§已核可例外、§待維護者確認）：同步單是 #1119「[UI] task-detail: 原型照 #766 裁定更新」（OPEN，掛在 Epic #715 底下，不擋 #766），它已列出：做——E2（改用 `task-new.html` 第三、四步相同的字面，只改 `task-detail.html` 的字串表）、W1（唯讀原因在「編輯」左邊同列）、W3（`memberActionConfirmBtn` 改 `.btn-danger`）、W5（`riskModal`、`memberActionModal` 點遮罩不關）、W6（邀請錯誤放欄下、重複那句換字面）、W7（移除審核員 n＝0 的那一句，Q5）、W8（審核指派沒有啟用中審核員的一列）、W10（空值 `—`）、W11（「尚無異動」的範例）；不做並寫理由——E1（原型畫的是 #1115 落地後的終點）、E3（示範資料展示作業存在時的樣子）、W2、W4、W9（前端刻意沿用共用元件與 token）。ops 在歸檔前以 ud §原型同步備註 與 §已核可例外 逐項核對 #1119，缺的項目補進它的本文，不由 ops 改判做或不做。驗證：`gh issue view 1119` 看得到 ud §原型同步備註 每一項的做或不做與連結，且它仍掛在 Epic #715 底下。[@ops]
+- [x] 8.4 #766 本文的未做項目註明理由（clarification Q9）：在 #766 本文「從 #1019 移交」的「用 spec-writing 修正 03-03 §資料欄位與 `data-field-inventory.mdx`」那一項後面註明：`data-field-inventory.mdx` 是凍結的歷史快照，本單不做（clarification Q9，維護者 2026-12-17），規格頁的任務角色已是三種；同段另外兩項註明由本單的 `task_member_invitation` 與成員生命週期（加入即啟用、最後一位專案負責人不能停用或移除）回答。驗證：`gh issue view 766` 看得到那三項的註明。[@ops]
 
 ## Workflow follow-up
 
