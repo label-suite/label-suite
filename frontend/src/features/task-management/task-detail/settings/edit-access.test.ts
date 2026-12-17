@@ -1,7 +1,8 @@
 /**
- * Who sees which 「編輯」 (task-settings-edit design D14; ui-design §「編輯」入口;
- * spec task-settings 「每個區塊的編輯入口依角色與任務狀態呈現」): five statuses ×
- * four callers × five sections, every cell listed once.
+ * Who sees which 「編輯」 (task-members-settings design D14; ui-design §「編輯」入口;
+ * spec task-settings 「五個區塊的編輯入口依角色、對應的權限與任務狀態呈現」): five
+ * statuses × five callers × five sections, every cell listed once. Review
+ * settings follow `canManageMembers`; the other four follow `canEditSettings`.
  */
 import { describe, expect, it } from "vitest";
 
@@ -17,6 +18,7 @@ const LEADER: TaskViewerData = {
   canManageLifecycle: true,
 };
 const LEADER_CLOSED: TaskViewerData = { ...LEADER, canEditSettings: false };
+const LEADER_NO_MEMBERS: TaskViewerData = { ...LEADER, canManageMembers: false };
 const REVIEWER: TaskViewerData = {
   roles: ["reviewer"],
   canEditSettings: false,
@@ -27,7 +29,6 @@ const BOTH: TaskViewerData = { ...LEADER, roles: ["project_leader", "reviewer"] 
 
 const AVAILABLE: EditAccess = { kind: "available" };
 const NOT_DRAFT: EditAccess = { kind: "disabled", reason: "notDraft" };
-const NOT_OPEN: EditAccess = { kind: "disabled", reason: "notOpen" };
 const NO_PERMISSION: EditAccess = { kind: "hidden", reason: "noPermission" };
 const REVIEWER_ONLY: EditAccess = { kind: "hidden", reason: "reviewer" };
 
@@ -48,9 +49,9 @@ const STATUSES: readonly TaskDetailDataStatus[] = [
 
 /** The leader's expected entry: sections in the order basic, labeling, guideline, sampling, review. */
 const LEADER_TABLE: Record<TaskDetailDataStatus, readonly EditAccess[]> = {
-  draft: [AVAILABLE, AVAILABLE, NOT_OPEN, NOT_OPEN, NOT_OPEN],
+  draft: [AVAILABLE, AVAILABLE, AVAILABLE, AVAILABLE, AVAILABLE],
   dry_run_in_progress: [NOT_DRAFT, NOT_DRAFT, NOT_DRAFT, NOT_DRAFT, NOT_DRAFT],
-  waiting_iaa_confirmation: [NOT_DRAFT, NOT_DRAFT, NOT_OPEN, NOT_DRAFT, NOT_DRAFT],
+  waiting_iaa_confirmation: [NOT_DRAFT, NOT_DRAFT, AVAILABLE, NOT_DRAFT, NOT_DRAFT],
   official_run_in_progress: [NOT_DRAFT, NOT_DRAFT, NOT_DRAFT, NOT_DRAFT, NOT_DRAFT],
   completed: [NOT_DRAFT, NOT_DRAFT, NOT_DRAFT, NOT_DRAFT, NOT_DRAFT],
 };
@@ -61,7 +62,12 @@ describe("editAccess", () => {
       it(`${status} × ${section}`, () => {
         expect(editAccess(LEADER, status, section)).toEqual(LEADER_TABLE[status][index]);
         expect(editAccess(BOTH, status, section)).toEqual(LEADER_TABLE[status][index]);
-        expect(editAccess(LEADER_CLOSED, status, section)).toEqual(NO_PERMISSION);
+        expect(editAccess(LEADER_CLOSED, status, section)).toEqual(
+          section === "review" ? LEADER_TABLE[status][index] : NO_PERMISSION,
+        );
+        expect(editAccess(LEADER_NO_MEMBERS, status, section)).toEqual(
+          section === "review" ? NO_PERMISSION : LEADER_TABLE[status][index],
+        );
         expect(editAccess(REVIEWER, status, section)).toEqual(REVIEWER_ONLY);
       });
     });

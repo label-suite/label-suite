@@ -209,10 +209,8 @@
     "readOnly": {
       "notDraft": "The task is no longer a draft",
       "reviewer": "Only the project leader can edit",
-      "noPermission": "You don't have permission to edit task settings",
-      "notOpen": "This section isn't available yet"
+      "noPermission": "You don't have permission to edit task settings"
     },
-    "notAvailable": "This section isn't available yet. The other sections still work.",
     "empty": "—",
     "required": "required",
     "basic": {

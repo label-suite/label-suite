@@ -209,10 +209,8 @@
     "readOnly": {
       "notDraft": "任務已離開草稿狀態",
       "reviewer": "只有專案負責人能編輯",
-      "noPermission": "你沒有編輯任務設定的權限",
-      "notOpen": "這個區塊尚未開放"
+      "noPermission": "你沒有編輯任務設定的權限"
     },
-    "notAvailable": "這個區塊尚未開放，其他區塊可以照常使用。",
     "empty": "—",
     "required": "必填",
     "basic": {

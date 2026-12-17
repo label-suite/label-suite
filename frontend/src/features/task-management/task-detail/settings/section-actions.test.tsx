@@ -35,19 +35,19 @@ describe("SectionActions", () => {
     expect(onEdit).toHaveBeenCalledOnce();
   });
 
-  it.each<[EditAccess, string]>([
-    [{ kind: "disabled", reason: "notDraft" }, "任務已離開草稿狀態"],
-    [{ kind: "disabled", reason: "notOpen" }, "這個區塊尚未開放"],
-  ])("離開草稿之後編輯不可用但看得到: %j", async (access, reason) => {
-    const { onEdit, user } = renderActions({ access });
-    const edit = screen.getByRole("button", { name: "編輯基本資料" });
+  it.each<[EditAccess, string]>([[{ kind: "disabled", reason: "notDraft" }, "任務已離開草稿狀態"]])(
+    "離開草稿之後編輯不可用但看得到: %j",
+    async (access, reason) => {
+      const { onEdit, user } = renderActions({ access });
+      const edit = screen.getByRole("button", { name: "編輯基本資料" });
 
-    expect(edit).toHaveAttribute("aria-disabled", "true");
-    expect(edit).not.toBeDisabled();
-    expect(edit).toHaveAccessibleDescription(reason);
-    await user.click(edit);
-    expect(onEdit).not.toHaveBeenCalled();
-  });
+      expect(edit).toHaveAttribute("aria-disabled", "true");
+      expect(edit).not.toBeDisabled();
+      expect(edit).toHaveAccessibleDescription(reason);
+      await user.click(edit);
+      expect(onEdit).not.toHaveBeenCalled();
+    },
+  );
 
   it.each<[EditAccess, string]>([
     [{ kind: "hidden", reason: "reviewer" }, "只有專案負責人能編輯"],

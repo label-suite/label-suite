@@ -8,7 +8,6 @@ import { BasicInfoSection } from "./basic-info/basic-info-section";
 import { LabelSettingsSection } from "./label-settings/label-settings-section";
 import { editAccess } from "./edit-access";
 import { SectionActions } from "./section-actions";
-import { SectionNotAvailable } from "./section-not-available";
 import { SettingsContext, type SettingsContextValue } from "./settings-context";
 import { discardSettingsEdit } from "./settings-edit-store";
 import {
@@ -48,7 +47,7 @@ interface ReadOnlySectionProps {
   task: TaskDetailData;
 }
 
-/** A section whose content is not open yet: the title row and one sentence (W1). */
+/** A section whose view is still to come: the title row and its entry only. */
 function ReadOnlySection({ section, task }: ReadOnlySectionProps) {
   return (
     <SettingsSectionCard
@@ -66,7 +65,7 @@ function ReadOnlySection({ section, task }: ReadOnlySectionProps) {
         />
       }
     >
-      <SectionNotAvailable />
+      {null}
     </SettingsSectionCard>
   );
 }
