@@ -53,7 +53,7 @@
   - `backend/tests/unit/task/test_member_lapse.py` 改為斷言登錄清單恰好含一個 `AnnotatorWorkRelease`，且對 `reviewer`、`project_owner` 的 lapse 不發任何查詢
   - `backend/tests/integration/task/test_task_member_lapse.py` 依新的登錄清單調整，原本的交接點行為仍通過
   - 以上在 SQLite 與 PostgreSQL 都通過（D4、D5、D6、D8；spec task-members；Q7、Q10） [@backend-developer]
-- [ ] 2.4 新增 `backend/tests/integration/task/test_annotator_work_release_race.py`（只在 PostgreSQL 回合執行，SQLite 回合略過），步驟照 D6：
+- [x] 2.4 新增 `backend/tests/integration/task/test_annotator_work_release_race.py`（只在 PostgreSQL 回合執行，SQLite 回合略過），步驟照 D6：
   1. 另開一條連線開交易，`FOR UPDATE` 鎖住 A 受派的名額並寫入一份已提交紀錄，先不提交
   2. 以 `asyncio.create_task` 發出停用 A 的請求
   3. 輪詢 `pg_stat_activity`（`wait_event_type = 'Lock'`）或 `pg_locks`（`granted = false`），直到停用那條連線在等鎖（設上限時間，逾時即失敗）
