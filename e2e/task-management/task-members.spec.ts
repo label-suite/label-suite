@@ -424,6 +424,9 @@ test.describe("search and add", () => {
   });
 
   test("[03-03-S346] 關鍵字太短不搜尋", async ({ page }) => {
+    // The search waits for a 300 ms pause on the page's clock; driving that clock
+    // past the pause is what lets a wrongly sent search show up below.
+    await page.clock.install();
     const { task } = await leaderWith(page);
     const searches: string[] = [];
     page.on("request", (request) => {
@@ -432,9 +435,15 @@ test.describe("search and add", () => {
     await openMembers(page, task);
 
     await searchBox(page).fill("王");
+    await page.clock.runFor(1_000);
 
     await expect(searchRows(page)).toHaveText([SEARCH_HINT]);
     expect(searches).toEqual([]);
+
+    // The same pause on a keyword long enough does search, so the check above can fail.
+    await searchBox(page).fill("王小");
+    await page.clock.runFor(1_000);
+    await expect.poll(() => searches.length).toBe(1);
   });
 });
 
