@@ -96,7 +96,7 @@ describe("GuidelineEditor", () => {
     render(<Editor detail={DETAIL} forceLocked={false} />);
     const region = screen.getByRole("region", { name: "提供給標記員" });
 
-    expect(within(region).getByRole("link", { name: "rules.pdf" })).toHaveAttribute(
+    expect(within(region).getByRole("link", { name: "rules.pdf（在新分頁開啟）" })).toHaveAttribute(
       "target",
       "_blank",
     );

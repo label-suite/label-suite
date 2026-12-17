@@ -29,6 +29,8 @@ export interface GuidelineFileRowProps {
   removeRef?: Ref<HTMLButtonElement>;
   /** A stored attachment's address: its name becomes a link that opens in a new tab. */
   href?: string;
+  /** Read after the link's name by screen readers, such as 「（在新分頁開啟）」; none by default. */
+  hrefNote?: string;
 }
 
 /**
@@ -44,6 +46,7 @@ export function GuidelineFileRow({
   disabled,
   removeRef,
   href,
+  hrefNote,
 }: GuidelineFileRowProps) {
   const { t } = useTranslation("taskNew");
   const name = entry.file.name;
@@ -65,6 +68,7 @@ export function GuidelineFileRow({
             className="text-primary hover:underline"
           >
             {name}
+            {hrefNote === undefined ? null : <span className="sr-only">{hrefNote}</span>}
           </a>
         )}
       </span>

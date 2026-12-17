@@ -80,6 +80,7 @@ function GroupEditor({
         fileName: attachment.fileName,
         kind: attachmentKind(attachment.fileName),
         href: attachmentHref(taskId, versionNo, group, attachment.index),
+        hrefNote: t("settings.guideline.newTab"),
       }))}
       onRemoveSaved={(index) => {
         onChange({ ...value, kept: value.kept.filter((kept) => kept !== index) });

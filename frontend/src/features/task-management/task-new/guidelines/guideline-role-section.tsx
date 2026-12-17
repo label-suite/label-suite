@@ -27,6 +27,8 @@ export interface SavedAttachmentRow {
   kind: GuidelineFileKind;
   /** Where it opens, in a new tab. */
   href: string;
+  /** Read after its name by screen readers, saying it opens in a new tab; none by default. */
+  hrefNote?: string;
 }
 import { useGuidelineTextMessage } from "./use-guideline-text-message";
 
@@ -84,6 +86,7 @@ function SavedAttachmentList({ rows, locked, onRemove }: SavedAttachmentListProp
             kind: saved.kind,
           }}
           href={saved.href}
+          hrefNote={saved.hrefNote}
           disabled={locked}
           onRemove={() => {
             onRemove(saved.index);
