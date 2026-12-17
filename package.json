@@ -19,6 +19,7 @@
     "format:check": "prettier --check .",
     "bootstrap": "scripts/setup.sh && pnpm install --frozen-lockfile && cd backend && uv sync --locked",
     "dev": "node scripts/dev.mjs",
+    "sample-tasks": "node scripts/sample-tasks/seed.mjs",
     "api:sync": "(cd backend && uv run python -m app.scripts.export_openapi) && pnpm --filter frontend api:generate",
     "check": "node scripts/check.mjs"
   },
