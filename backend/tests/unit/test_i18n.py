@@ -50,6 +50,7 @@ from app.modules.task.errors import (
     TaskDeleteForbiddenError,
     TaskNotDraftError,
 )
+from tests.unit.task.test_task_member_errors import CASES as MEMBER_ERROR_CASES
 
 # --- resolve_locale -------------------------------------------------------------------
 
@@ -321,35 +322,7 @@ EXPECTED_MESSAGES = {
         "這次儲存會重設其他設定，確認之後才能儲存。",
         "This save resets other settings, so it needs your confirmation first.",
     ),
-    "task.guideline_locked": (
-        "這個任務的標記說明已不能編輯。",
-        "This task's guideline can no longer be edited.",
-    ),
-    "task.isolation_off_unconfirmed": (
-        "關掉資料隔離要先確認，這次的變更沒有儲存。",
-        "Turning off data isolation needs your confirmation first, so your changes weren't saved.",
-    ),
-    "task.member_invalid": ("成員資料沒有通過檢查。", "The member details didn't pass the checks."),
-    "task.member_duplicate": (
-        "這個人已經是這個任務的這個角色，或已經被邀請過。",
-        "This person already has this role in the task or has already been invited to it.",
-    ),
-    "task.member_account_unavailable": (
-        "這個帳號目前無法加入任務。",
-        "This account can't be added to the task right now.",
-    ),
-    "task.last_leader": (
-        "最後一位專案負責人不能停用或移除。",
-        "The last project leader can't be disabled or removed.",
-    ),
-    "task.member_invitation_unavailable": (
-        "這個平台沒有設定寄信服務，無法寄送邀請。",
-        "This platform has no mail service set up, so invitations can't be sent.",
-    ),
-    "task.member_invitation_not_sent": (
-        "邀請沒有寄出，請稍後再試。",
-        "The invitation wasn't sent. Try again later.",
-    ),
+    **{key: (zh_tw, en) for _error, _status, _code, key, zh_tw, en in MEMBER_ERROR_CASES},
 }
 
 
