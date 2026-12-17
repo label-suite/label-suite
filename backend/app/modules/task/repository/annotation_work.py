@@ -222,7 +222,7 @@ class AnnotationWorkRepository:
             )
             .group_by(TaskAnnotationAssignment.assignee_membership_id)
         )
-        for membership_id, count in rows.tuples():
+        for membership_id, count in rows:
             if membership_id is not None:
                 counts[membership_id] = count
         return counts
