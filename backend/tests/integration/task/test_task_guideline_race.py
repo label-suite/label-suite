@@ -36,6 +36,7 @@ def _move_first(monkeypatch: pytest.MonkeyPatch, engine: AsyncEngine, status: Ta
             )
         return await original(self, task_id, **kwargs)
 
+    # nosemgrep: label-suite-test-self-mock-object -- T4 race injection, design D3
     monkeypatch.setattr(TaskSectionRepository, "update_guideline", moved)
 
 

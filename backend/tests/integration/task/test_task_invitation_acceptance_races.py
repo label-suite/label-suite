@@ -72,6 +72,7 @@ async def test_a_removal_committed_before_the_lock_wins(
             )
         return await original(self, *args, **kwargs)
 
+    # nosemgrep: label-suite-test-self-mock-object -- T4 race injection, design D7
     monkeypatch.setattr(TaskMemberWriteRepository, "lock_task", removed_first)
 
     response = await _accept(invitee)

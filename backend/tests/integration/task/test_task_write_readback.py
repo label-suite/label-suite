@@ -135,6 +135,7 @@ def _fail_find_member(monkeypatch: pytest.MonkeyPatch, from_call: int) -> None:
             raise _lost()
         return await original(self, *args, **kwargs)
 
+    # nosemgrep: label-suite-test-self-mock-object -- T4 fault injection, design D3
     monkeypatch.setattr(TaskMembershipRepository, "find_member", find_member)
 
 
@@ -197,6 +198,7 @@ async def test_a_failed_read_back_of_a_sent_invitation_records_nothing(
     async def lost(self: Any, task: uuid.UUID, invitation: uuid.UUID) -> Any:
         raise _lost()
 
+    # nosemgrep: label-suite-test-self-mock-object -- T4 fault injection, design D3
     monkeypatch.setattr(TaskInvitationRepository, "find", lost, raising=False)
 
     response = await json_request(

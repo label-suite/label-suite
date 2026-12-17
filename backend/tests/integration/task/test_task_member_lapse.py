@@ -56,6 +56,7 @@ async def test_disabling_and_removing_call_the_handlers_and_enabling_does_not(
     leader, task_id = await create_task(client, account_db)
     member = await add_member(account_db, task_id, "Ann")
     recorder = Recorder()
+    # nosemgrep: label-suite-test-self-mock-object -- T4 the hand-off seam, design D8
     monkeypatch.setattr(member_lapse, "MEMBERSHIP_LAPSE_HANDLERS", (recorder,))
 
     await json_request(leader, "PUT", status_path(task_id, member.id), {"status": "disabled"})
@@ -77,6 +78,7 @@ async def test_a_failing_handler_rolls_the_whole_change_back(
     leader, task_id = await create_task(client, account_db)
     member = await add_member(account_db, task_id, "Ann")
     before = await read_detail(leader, task_id)
+    # nosemgrep: label-suite-test-self-mock-object -- T4 fault injection, design D8
     monkeypatch.setattr(member_lapse, "MEMBERSHIP_LAPSE_HANDLERS", (Failing(),))
 
     disabled = await json_request(

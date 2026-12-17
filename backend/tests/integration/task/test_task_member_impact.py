@@ -101,6 +101,7 @@ async def test_every_number_comes_from_the_one_workload_source(
     """The source half of S186: the list, the assignments and the dialog agree."""
     leader, task_id = await create_task(client, account_db)
     reviewer = await add_member(account_db, task_id, "Ann", "reviewer")
+    # nosemgrep: label-suite-test-self-mock-object -- T4 the workload seam, design D8
     monkeypatch.setattr(workload, "TASK_WORKLOAD", SomeWork())
 
     data = await overview(leader, task_id)

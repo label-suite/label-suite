@@ -123,6 +123,7 @@ async def test_a_short_keyword_answers_nothing_without_searching(
         calls.append(keyword)
         return await original(db, keyword, exclude_ids=exclude_ids, limit=limit)
 
+    # nosemgrep: label-suite-test-self-mock-object -- T4 spy only, the real search still runs
     monkeypatch.setattr(member_directory, "search", spy)
 
     assert await _search(leader, task_id, " a ", "annotator") == []
