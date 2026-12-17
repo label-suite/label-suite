@@ -7,7 +7,7 @@ step-4 condition ``TASK_DRAFT_ONLY``. A path that is not a UUID, a task that doe
 or is archived, and a caller without an effective role all get the same ``404``.
 
 The writes declare no ``Body`` parameter, so FastAPI never reads their bodies: the grant
-and its draft condition decide first, and only then does ``_read_body`` read at most
+and its draft condition decide first, and only then does ``read_json_body`` read at most
 ``TASK_SETTINGS_REQUEST_MAX_BYTES`` (``413`` beyond) and validate the request model
 (``422``, naming only declared fields and containers, never a key the caller made up).
 A caller without the edit cell therefore gets ``403`` whatever the body holds
@@ -19,16 +19,11 @@ language.
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
-from fastapi.exceptions import RequestValidationError
-from pydantic import ValidationError
 
 from app.core.authz import AccessGrant, require_permission
 from app.core.envelope import ok
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, RequestModel
-from app.modules.task.creation_form import bounded_chunks, declared_size
-from app.modules.task.errors import TaskSettingsRequestTooLargeError
-from app.modules.task.request_paths import declared_loc
 from app.modules.task.router.common import (
     ERROR,
     NO_STORE_HEADER,
@@ -36,11 +31,12 @@ from app.modules.task.router.common import (
     DetailGrant,
     TaskId,
     headers,
+    json_body_schema,
     locale_of,
     no_store,
+    read_json_body,
 )
 from app.modules.task.schemas import (
-    TASK_SETTINGS_REQUEST_MAX_BYTES,
     TaskBasicInfoDraft,
     TaskBasicInfoImpactData,
     TaskBasicInfoUpdate,
@@ -83,40 +79,6 @@ _WRITE_RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 
 
-def _json_body(model: type[RequestModel]) -> dict[str, object]:
-    """``openapi_extra`` naming ``model``'s component as the required JSON body."""
-    schema = {"$ref": f"#/components/schemas/{model.__name__}"}
-    return {"requestBody": {"required": True, "content": {"application/json": {"schema": schema}}}}
-
-
-async def _read_body[M: RequestModel](request: Request, model: type[M]) -> M:
-    """Read at most ``TASK_SETTINGS_REQUEST_MAX_BYTES`` and validate them as ``model``.
-
-    Raises:
-        TaskSettingsRequestTooLargeError: The declared or read body is over the limit.
-        fastapi.exceptions.RequestValidationError: The body is not JSON or does not
-            match ``model``; the problems name paths and codes, never the values sent.
-    """
-    limit = TASK_SETTINGS_REQUEST_MAX_BYTES
-    declared_size(request, limit, too_large=TaskSettingsRequestTooLargeError)
-    body = bytearray()
-    async for chunk in bounded_chunks(request, limit, too_large=TaskSettingsRequestTooLargeError):
-        body.extend(chunk)
-    try:
-        return model.model_validate_json(bytes(body))
-    except ValidationError as exc:
-        raise RequestValidationError(
-            [
-                {
-                    "loc": ("body", *declared_loc(model, error["loc"])),
-                    "msg": error["msg"],
-                    "type": error["type"],
-                }
-                for error in exc.errors()
-            ]
-        ) from None
-
-
 @router.get(
     "/tasks/{taskId}/task-settings-detail",
     responses={**headers(**{"Cache-Control": NO_STORE_HEADER}), 404: ERROR},
@@ -157,7 +119,7 @@ async def get_task_settings_options(
 
 @router.post(
     "/tasks/{taskId}/task-basic-info-impacts",
-    openapi_extra=_json_body(TaskBasicInfoDraft),
+    openapi_extra=json_body_schema(TaskBasicInfoDraft),
     responses=_WRITE_RESPONSES,
 )
 async def create_task_basic_info_impact(
@@ -169,7 +131,7 @@ async def create_task_basic_info_impact(
     Each setting that would change is listed with its current value and the value after
     the save; nothing is listed when only the name, column roles or thread columns change.
     """
-    draft = await _read_body(request, TaskBasicInfoDraft)
+    draft = await read_json_body(request, TaskBasicInfoDraft)
     data = await service.impact(grant, draft, locale_of(request))
     no_store(response, by_language=False)
     return ok(data, request)
@@ -177,7 +139,7 @@ async def create_task_basic_info_impact(
 
 @router.put(
     "/tasks/{taskId}/task-basic-info",
-    openapi_extra=_json_body(TaskBasicInfoUpdate),
+    openapi_extra=json_body_schema(TaskBasicInfoUpdate),
     responses=_WRITE_RESPONSES,
 )
 async def update_task_basic_info(
@@ -191,7 +153,7 @@ async def update_task_basic_info(
     the caller's confirmation. The revision last read must be sent back. Nothing is saved
     when any check fails.
     """
-    update = await _read_body(request, TaskBasicInfoUpdate)
+    update = await read_json_body(request, TaskBasicInfoUpdate)
     data = await service.update_basic_info(grant, update, locale_of(request))
     no_store(response, by_language=False)
     return ok(data, request)
@@ -199,7 +161,7 @@ async def update_task_basic_info(
 
 @router.put(
     "/tasks/{taskId}/task-label-config",
-    openapi_extra=_json_body(TaskLabelConfigUpdate),
+    openapi_extra=json_body_schema(TaskLabelConfigUpdate),
     responses=_WRITE_RESPONSES,
 )
 async def update_task_label_config(
@@ -212,7 +174,7 @@ async def update_task_label_config(
     choices and other settings stay as they are. The revision last read must be sent back:
     a save after another one is refused. Nothing is saved when any check fails.
     """
-    update = await _read_body(request, TaskLabelConfigUpdate)
+    update = await read_json_body(request, TaskLabelConfigUpdate)
     data = await service.update_label_config(grant, update)
     no_store(response, by_language=False)
     return ok(data, request)

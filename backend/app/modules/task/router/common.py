@@ -1,19 +1,26 @@
 """Pieces the task module's route files share (router layer).
 
 The error response reference, the ``Cache-Control`` and ``Vary`` header descriptions and
-their setter, the request's resolved language, the ``taskId`` path parameter and the
-``task.detail.view`` grant of the task-scoped reads.
+their setter, the request's resolved language, the ``taskId`` path parameter, the
+``task.detail.view`` grant of the task-scoped reads, and the bounded JSON body reader of
+the writes with its ``openapi_extra`` request body.
 """
 
 import uuid
 from typing import Annotated, Any
 
 from fastapi import Depends, Path, Request, Response
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 
 from app.core.authz import AccessGrant, require_permission
 from app.core.i18n import MessageCatalog
 from app.core.permissions import PermissionKey
-from app.core.schemas import ErrorResponse
+from app.core.schemas import ErrorResponse, RequestModel
+from app.modules.task.creation_form import bounded_chunks, declared_size
+from app.modules.task.errors import TaskSettingsRequestTooLargeError
+from app.modules.task.request_paths import declared_loc
+from app.modules.task.schemas import TASK_SETTINGS_REQUEST_MAX_BYTES
 
 __all__ = [
     "ERROR",
@@ -23,8 +30,10 @@ __all__ = [
     "DetailGrant",
     "TaskId",
     "headers",
+    "json_body_schema",
     "locale_of",
     "no_store",
+    "read_json_body",
 ]
 
 ERROR: dict[str, object] = {"model": ErrorResponse}
@@ -61,3 +70,40 @@ def no_store(response: Response, *, by_language: bool) -> None:
 def headers(**described: dict[str, object]) -> dict[int | str, dict[str, Any]]:
     """Return the ``responses`` of a read: the ``200`` headers, ``401`` and ``403``."""
     return {200: {"headers": described}, 401: ERROR, 403: ERROR}
+
+
+def json_body_schema(model: type[RequestModel]) -> dict[str, object]:
+    """``openapi_extra`` naming ``model``'s component as the required JSON body."""
+    schema = {"$ref": f"#/components/schemas/{model.__name__}"}
+    return {"requestBody": {"required": True, "content": {"application/json": {"schema": schema}}}}
+
+
+async def read_json_body[M: RequestModel](request: Request, model: type[M]) -> M:
+    """Read at most ``TASK_SETTINGS_REQUEST_MAX_BYTES`` and validate them as ``model``.
+
+    Call it only after the route's grant has passed, so a caller without the cell never
+    learns anything from the body's checks.
+
+    Raises:
+        TaskSettingsRequestTooLargeError: The declared or read body is over the limit.
+        fastapi.exceptions.RequestValidationError: The body is not JSON or does not
+            match ``model``; the problems name paths and codes, never the values sent.
+    """
+    limit = TASK_SETTINGS_REQUEST_MAX_BYTES
+    declared_size(request, limit, too_large=TaskSettingsRequestTooLargeError)
+    body = bytearray()
+    async for chunk in bounded_chunks(request, limit, too_large=TaskSettingsRequestTooLargeError):
+        body.extend(chunk)
+    try:
+        return model.model_validate_json(bytes(body))
+    except ValidationError as exc:
+        raise RequestValidationError(
+            [
+                {
+                    "loc": ("body", *declared_loc(model, error["loc"])),
+                    "msg": error["msg"],
+                    "type": error["type"],
+                }
+                for error in exc.errors()
+            ]
+        ) from None
