@@ -19,6 +19,7 @@ import { DESKTOP, boxOf, expectNoSideScroll, member } from "../shared/task-list-
 import {
   SECTIONS,
   SECTION_VALUES,
+  REQUIRED_AND_OPTIONAL,
   SINGLE_OUTPUT,
   TWO_OUTPUTS,
   chooseSection,
@@ -229,6 +230,22 @@ test.describe("the label settings in view", () => {
       "自由文字",
     ]);
     expect(rows[1]?.value).toBe("多標籤、自由文字");
+  });
+
+  test("[03-03-S342] 必填星號只在含必填欄位的輸出類型那一列: 單一標籤 has it, 關係識別 does not", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page, REQUIRED_AND_OPTIONAL);
+    await openSettings(page, task, "標記設定");
+
+    const card = sectionCard(page, "標記設定");
+    await expect(rowOf(card, "單一標籤").getByText("*", { exact: true })).toBeVisible();
+    await expect(rowOf(card, "單一標籤").getByTestId("settings-row-label")).toContainText("必填");
+    await expect(rowOf(card, "關係識別").getByTestId("settings-row-label")).toBeVisible();
+    await expect(rowOf(card, "關係識別").getByText("*", { exact: true })).toHaveCount(0);
+    await expect(rowOf(card, "關係識別").getByTestId("settings-row-label")).not.toContainText(
+      "必填",
+    );
   });
 
   test("[03-03-S103] 標籤是「設定檔」: not 設定檔版本, the stored file name", async ({ page }) => {

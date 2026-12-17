@@ -180,6 +180,38 @@ export const TWO_OUTPUTS: TaskPayload = {
   fieldRoles: { message: "input", [OUTPUT_COLUMN]: "output" },
 };
 
+/**
+ * Two output types, 單一標籤 with a required field and 關係識別 whose only field
+ * is optional, so only the first summary row carries the required star.
+ */
+export const REQUIRED_AND_OPTIONAL: TaskPayload = {
+  ...BASE,
+  name: "必填與選填輸出類型標記",
+  categories: ["classification", "sequence"],
+  inputType: "single_item",
+  outputTypes: ["single_label", "relation_identification"],
+  config: {
+    input_type: "single_item",
+    outputs: [
+      {
+        type: "single_label",
+        config: {
+          label_options: [
+            { name: "退款", color: "#10B981" },
+            { name: "物流", color: "#F59E0B" },
+          ],
+          allow_bypass: true,
+        },
+      },
+      {
+        type: "relation_identification",
+        config: { relation_types: ["causes"], allow_bypass: true },
+      },
+    ],
+  },
+  fieldRoles: { message: "input", [OUTPUT_COLUMN]: "output" },
+};
+
 /** One output type with a stored dialogue mapping on the column `turns`. */
 export const DIALOGUE: TaskPayload = {
   ...SINGLE_OUTPUT,
