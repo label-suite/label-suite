@@ -25,6 +25,7 @@ from tests.support.task_settings import (
     impact_path,
     label_config_path,
     read_detail,
+    roster_path,
     sampling_path,
     send,
     version_count,
@@ -39,6 +40,7 @@ WRITES: list[Callable[[uuid.UUID], str]] = [
     basic_info_path,
     label_config_path,
     sampling_path,
+    roster_path,
 ]
 
 

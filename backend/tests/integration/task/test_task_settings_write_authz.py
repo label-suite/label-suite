@@ -36,6 +36,7 @@ from tests.support.task_settings import (
     impact_path,
     label_config_path,
     read_detail,
+    roster_path,
     sampling_path,
     send,
     send_guideline,
@@ -76,6 +77,13 @@ def _sampling(detail: dict[str, Any]) -> dict[str, Any]:
         "samplingValue": 20,
         "minAnnotators": 3,
         "isolationEnabled": True,
+    }
+
+
+def _roster(detail: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "revision": detail["revision"],
+        "reviewers": [{"membershipId": str(uuid.uuid4()), "arbiter": False}],
     }
 
 
@@ -130,6 +138,12 @@ WRITES: list[Write] = [
     Write("basic", _json("PUT", basic_info_path, _basic_info), refusals=DRAFT_ONLY),
     Write("label", _json("PUT", label_config_path, _label_config), refusals=DRAFT_ONLY),
     Write("sampling", _json("PUT", sampling_path, _sampling), refusals=DRAFT_ONLY),
+    Write(
+        "roster",
+        _json("PUT", roster_path, _roster),
+        cell="task.members.manage",
+        refusals=DRAFT_ONLY,
+    ),
     Write(
         "guideline",
         _guideline,

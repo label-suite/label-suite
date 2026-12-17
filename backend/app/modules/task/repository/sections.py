@@ -255,6 +255,39 @@ class TaskSectionRepository:
         )
         return int(typing.cast("CursorResult[Any]", result).rowcount) == 1
 
+    async def touch_draft(
+        self,
+        task_id: uuid.UUID,
+        *,
+        expected_updated_at: datetime,
+        leader_user_id: uuid.UUID,
+        now: datetime,
+    ) -> bool:
+        """Move an open draft's ``updated_at`` on in one conditional ``UPDATE``.
+
+        A save that writes another table (the review roster) takes the task's write lock
+        and moves its ``revision`` this way, under the same conditions as the other saves.
+
+        Returns:
+            Whether one row was written.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        result = await self._session.execute(
+            update(Task)
+            .where(
+                Task.id == task_id,
+                Task.status == "draft",
+                Task.archived_at.is_(None),
+                Task.updated_at == expected_updated_at,
+                leads_task(leader_user_id),
+            )
+            .values(updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        return int(typing.cast("CursorResult[Any]", result).rowcount) == 1
+
     async def last_isolation_change(self, task_id: uuid.UUID) -> AuditEvent | None:
         """Return the task's latest ``task.isolation_changed`` record, or ``None``.
 

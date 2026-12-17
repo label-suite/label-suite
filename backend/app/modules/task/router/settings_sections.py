@@ -4,7 +4,8 @@ Spec 03-03 §標記說明, §抽樣設定, §審核設定; api-contract.md.
 
 The guideline save uses ``task.detail.edit`` with the step-4 condition
 ``TASK_GUIDELINE_WRITABLE``; the sampling save uses ``task.detail.edit`` with
-``TASK_DRAFT_ONLY``; the attachment download uses ``task.detail.view``. A path that
+``TASK_DRAFT_ONLY``; the review roster's read and save use ``task.members.manage``, the
+save with ``TASK_DRAFT_ONLY``; the attachment download uses ``task.detail.view``. A path that
 is not a UUID, a task that does not exist or is archived, and a caller without an effective
 role all get the same ``404``; so does a version, group or index that is malformed or
 does not exist, after authorization.
@@ -51,6 +52,8 @@ from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
     GuidelineGroup,
     TaskGuidelineFields,
+    TaskReviewRosterData,
+    TaskReviewRosterUpdate,
     TaskSamplingUpdate,
     TaskSettingsDetailData,
 )
@@ -76,10 +79,20 @@ REQUIRE_EDIT = require_permission(
 )
 EditGrant = Annotated[AccessGrant, Depends(REQUIRE_EDIT)]
 Sections = Annotated[TaskSectionUpdateService, Depends(get_task_section_update_service)]
+REQUIRE_MEMBERS = require_permission(PermissionKey.TASK_MEMBERS_MANAGE, task_id_param="taskId")
+MembersGrant = Annotated[AccessGrant, Depends(REQUIRE_MEMBERS)]
+REQUIRE_ROSTER = require_permission(
+    PermissionKey.TASK_MEMBERS_MANAGE, task_id_param="taskId", conditions=(TASK_DRAFT_ONLY,)
+)
+RosterGrant = Annotated[AccessGrant, Depends(REQUIRE_ROSTER)]
 Guidelines = Annotated[TaskGuidelineUpdateService, Depends(get_task_guideline_update_service)]
 RequestLimits = Annotated[TaskCreateRequestLimits, Depends(get_task_create_request_limits)]
 
-REQUEST_MODELS: tuple[type[RequestModel], ...] = (TaskGuidelineFields, TaskSamplingUpdate)
+REQUEST_MODELS: tuple[type[RequestModel], ...] = (
+    TaskGuidelineFields,
+    TaskSamplingUpdate,
+    TaskReviewRosterUpdate,
+)
 """The request models the section writes read themselves; registered as OpenAPI components."""
 
 _WRITE_RESPONSES: dict[int | str, dict[str, Any]] = {
@@ -173,6 +186,46 @@ async def update_task_sampling(
     """
     update = await read_json_body(request, TaskSamplingUpdate)
     data = await service.update_sampling(grant, update)
+    no_store(response, by_language=False)
+    return ok(data, request)
+
+
+@router.get(
+    "/tasks/{taskId}/task-review-roster",
+    responses={**headers(**{"Cache-Control": NO_STORE_HEADER}), 404: ERROR},
+)
+async def get_task_review_roster(
+    request: Request, response: Response, _task_id: TaskId, grant: MembersGrant, service: Sections
+) -> ApiResponse[TaskReviewRosterData]:
+    """Return the reviewers who can be put on a task's review roster, with the revision.
+
+    Only callers who may manage the task's members get them. Every active reviewer of the
+    task is listed, those on the roster first in roster order, each named without an
+    Email. It stays readable after the task leaves draft.
+    """
+    data = await service.review_roster(grant)
+    no_store(response, by_language=False)
+    return ok(data, request)
+
+
+@router.put(
+    "/tasks/{taskId}/task-review-roster",
+    openapi_extra=json_body_schema(TaskReviewRosterUpdate),
+    responses=_WRITE_RESPONSES,
+)
+async def update_task_review_roster(
+    request: Request, response: Response, _task_id: TaskId, grant: RosterGrant, service: Sections
+) -> ApiResponse[TaskSettingsDetailData]:
+    """Save a draft task's review roster: the reviewers in order and who also arbitrates.
+
+    Only callers who may manage the task's members may save, and only while the task is a
+    draft. At least one reviewer is needed, and at least one who does not arbitrate; every
+    listed person must be an active reviewer of the task. A disabled reviewer keeps their
+    place for when they are enabled again. The revision last read must be sent back; a
+    member change since then makes it out of date. Nothing is saved when any check fails.
+    """
+    update = await read_json_body(request, TaskReviewRosterUpdate)
+    data = await service.update_review_roster(grant, update)
     no_store(response, by_language=False)
     return ok(data, request)
 

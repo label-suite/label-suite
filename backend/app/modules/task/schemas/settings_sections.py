@@ -6,14 +6,27 @@ a sample beyond the dataset, a reviewer who is not an active reviewer of the tas
 rules, not schema, so they answer ``400`` with paths and codes only.
 """
 
+import uuid
 from typing import Annotated
 
 from pydantic import Field, StrictBool, StrictInt, StrictStr
 
-from app.core.schemas import RequestModel
+from app.core.schemas import RequestModel, ResponseModel
 from app.modules.task.schemas.settings import Revision
 
-__all__ = ["Int32", "TaskGuidelineFields", "TaskSamplingUpdate"]
+__all__ = [
+    "REVIEW_ROSTER_MAX_ENTRIES",
+    "Int32",
+    "TaskGuidelineFields",
+    "TaskReviewRosterCandidateData",
+    "TaskReviewRosterData",
+    "TaskReviewRosterEntry",
+    "TaskReviewRosterUpdate",
+    "TaskSamplingUpdate",
+]
+
+REVIEW_ROSTER_MAX_ENTRIES = 500
+"""The most reviewers one roster save may list; more is ``422``."""
 
 Int32 = Annotated[StrictInt, Field(ge=-(2**31), le=2**31 - 1)]
 """A strict integer within 32 bits; the range a rule accepts is checked as a rule."""
@@ -58,3 +71,58 @@ class TaskSamplingUpdate(RequestModel):
     min_annotators: Int32
     isolation_enabled: StrictBool
     confirm_isolation_off: StrictBool = False
+
+
+class TaskReviewRosterEntry(RequestModel):
+    """One reviewer on the roster, in display order.
+
+    Attributes:
+        membership_id: The reviewer's membership in the task.
+        arbiter: Whether the reviewer also arbitrates.
+    """
+
+    membership_id: uuid.UUID
+    arbiter: StrictBool
+
+
+class TaskReviewRosterUpdate(RequestModel):
+    """The review roster as one save.
+
+    Attributes:
+        revision: The ``revision`` last read.
+        reviewers: The reviewers in display order; at most ``REVIEW_ROSTER_MAX_ENTRIES``.
+    """
+
+    revision: Revision
+    reviewers: Annotated[list[TaskReviewRosterEntry], Field(max_length=REVIEW_ROSTER_MAX_ENTRIES)]
+
+
+class TaskReviewRosterCandidateData(ResponseModel):
+    """One active reviewer who can be put on the roster; never an Email.
+
+    Attributes:
+        membership_id: The reviewer's membership in the task.
+        name: The current name; ``None`` once the account is deleted.
+        deleted_code: The deleted account's code; ``None`` otherwise.
+        selected: Whether the reviewer is on the roster.
+        arbiter: Whether the reviewer also arbitrates; never true when not selected.
+    """
+
+    membership_id: uuid.UUID
+    name: str | None
+    deleted_code: str | None
+    selected: bool
+    arbiter: bool
+
+
+class TaskReviewRosterData(ResponseModel):
+    """The roster's candidates and the ``revision`` a save sends back.
+
+    Attributes:
+        candidates: Every active reviewer of the task, roster members first in roster
+            order, the others by when they joined.
+        revision: The same ``revision`` as the settings.
+    """
+
+    candidates: list[TaskReviewRosterCandidateData]
+    revision: str

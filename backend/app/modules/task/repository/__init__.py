@@ -22,7 +22,12 @@ from app.modules.task.repository.memberships import (
     TaskMembershipRepository,
     active_membership,
 )
-from app.modules.task.repository.rosters import ReviewRosterRepository, RosterCounts
+from app.modules.task.repository.rosters import (
+    ReviewRosterRepository,
+    RosterCounts,
+    RosterEntry,
+    RosterRow,
+)
 from app.modules.task.repository.sections import (
     ISOLATION_CHANGED,
     GuidelineRow,
@@ -42,6 +47,8 @@ __all__ = [
     "GuidelineRow",
     "ReviewRosterRepository",
     "RosterCounts",
+    "RosterEntry",
+    "RosterRow",
     "SamplingValues",
     "TaskSectionRepository",
     "ArchiveTarget",

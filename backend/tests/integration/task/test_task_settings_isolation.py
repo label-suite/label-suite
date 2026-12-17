@@ -30,6 +30,7 @@ from tests.support.task_settings import (
     label_config_path,
     options_path,
     read_detail,
+    roster_path,
     sampling_path,
     send,
     send_guideline,
@@ -152,7 +153,13 @@ async def test_an_annotator_alone_is_refused_by_the_writes_without_any_content(
         "isolationEnabled": False,
         "confirmIsolationOff": True,
     }
+    roster = {
+        "revision": before["revision"],
+        "reviewers": [{"membershipId": str(uuid.uuid4()), "arbiter": False}],
+    }
+    await set_task_cell(matrix_db, "annotator", "task.members.manage", True)
     writes = [
+        ("PUT", roster_path(task_id), roster),
         ("PUT", sampling_path(task_id), sampling),
         ("POST", impact_path(task_id), draft),
         ("PUT", basic_info_path(task_id), {**draft, "acknowledgeResets": True}),
@@ -174,3 +181,19 @@ async def test_an_annotator_alone_is_refused_by_the_writes_without_any_content(
             assert word not in response.text
     assert await read_detail(leader, task_id) == before
     assert await version_count(account_db, task_id) == 1
+
+
+async def test_the_roster_names_reach_only_the_member_managers(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """Scenario: 審核名冊的人選只給管理任務成員的人 (annotator and reviewer refused)."""
+    task_id = await _canary_task(client, account_db)
+    annotator = await sign_in(client, account_db, "n@example.com", Role(task_id, "annotator"))
+    reviewer = await sign_in(client, account_db, "r@example.com", Role(task_id, "reviewer"))
+    await set_task_cell(matrix_db, "annotator", "task.members.manage", True)
+
+    for browser in (annotator, reviewer):
+        response = await browser.request("GET", roster_path(task_id))
+        assert_status(response, 403, "PERMISSION_DENIED")
+        for word in (*REFUSAL_WORDS, "task.members.manage", str(task_id), "@example.com"):
+            assert word not in response.text
