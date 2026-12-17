@@ -145,7 +145,7 @@ upstream 沒有寫到公開入口，但 api-contract §共用契約「body 的�
 ### D18 測試的層與 ID 標註
 
 - 後端 unit 放 `backend/tests/unit/task/`、integration 放 `backend/tests/integration/task/`（`account` 的放 `backend/tests/integration/account/`）；前端測試與原始碼同目錄，經真 router 與外殼的頁面測試放 `frontend/src/app/`；E2E 放 `e2e/task-management/`、`e2e/account/`、`e2e/app-shell/`、`e2e/dashboard/`，經 Nginx 的放 `e2e/public-entry/`（testing-agent-rules T1）。
-- 完整驗收與 partial 的規格 ID 標在 E2E，partial 的標題寫明只驗本單那一半；後端測試不帶規格 ID；Vitest 只在「唯一完整驗證」時帶 ID。moved 的 9 個 ID 任何測試都不標（D20）。
+- 完整驗收與 partial 的規格 ID 標在 E2E，partial 的標題寫明只驗本單那一半；後端測試不帶規格 ID；Vitest 只在「唯一完整驗證」時帶 ID。moved 的 9 個 ID 任何測試都不標（D20）。唯一的例外是 07-01-S05、S06：標記員進不了任務詳情，本單只能以注入的角色來源驗，所以 partial 的 ID 標在 `frontend/src/features/app-shell/sidebar/` 的 Vitest，標題寫明只驗本單那一半。
 - 02-01-S15、S17 已由 `dashboard-page.test.tsx` 帶 ID；本單在 E2E 再完整驗一次時於 ledger 加 `owner: "e2e"`（D20）。
 
 ### D19 E2E 的資料與檔案
