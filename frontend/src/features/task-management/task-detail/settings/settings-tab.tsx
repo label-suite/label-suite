@@ -7,6 +7,7 @@ import { TabLoadError } from "../tab-load-error";
 import { BasicInfoSection } from "./basic-info/basic-info-section";
 import { GuidelineSection } from "./guideline/guideline-section";
 import { LabelSettingsSection } from "./label-settings/label-settings-section";
+import { SamplingSection } from "./sampling/sampling-section";
 import { editAccess } from "./edit-access";
 import { SectionActions } from "./section-actions";
 import { SettingsContext, type SettingsContextValue } from "./settings-context";
@@ -132,7 +133,8 @@ export function SettingsTab({
         {section === "basic" ? <BasicInfoSection /> : null}
         {section === "labeling" ? <LabelSettingsSection /> : null}
         {section === "guideline" ? <GuidelineSection /> : null}
-        {section === "sampling" || section === "review" ? (
+        {section === "sampling" ? <SamplingSection /> : null}
+        {section === "review" ? (
           <ReadOnlySection key={section} section={section} task={task} />
         ) : null}
       </div>
