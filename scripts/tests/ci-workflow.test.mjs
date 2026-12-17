@@ -750,9 +750,9 @@ describe("C5: frontend", () => {
 });
 
 describe("C8: e2e", () => {
-  test("gives the whole suite forty minutes", () => {
-    // About 27 min in CI by #760, plus a few minutes of runner variance.
-    assert.equal(job("e2e")["timeout-minutes"], 40);
+  test("gives the whole suite sixty minutes", () => {
+    // The suite grew to about 792 tests, and runner speed varies 1.09-1.83x.
+    assert.equal(job("e2e")["timeout-minutes"], 60);
   });
 
   test("runs test:static before the Playwright run", () => {
@@ -777,6 +777,20 @@ describe("C8: e2e", () => {
       /^node --test scripts\/tests\/compare-prototype-styles-browser\.test\.mjs\s*$/m,
     );
     assert.equal(browser, install + 1);
+  });
+
+  test("runs the sample task browser tests after Chromium is installed and before the journeys", () => {
+    const install = requireStep("e2e", /\bplaywright install --with-deps chromium\b/);
+    const browser = requireStep(
+      "e2e",
+      /^node --test scripts\/tests\/sample-tasks-browser\.test\.mjs\s*$/m,
+    );
+    const journeys = requireStep("e2e", /\bpnpm --filter e2e test\s*$/m);
+    assert.ok(install < browser && browser < journeys);
+  });
+
+  test("leaves the opt-in sample task stack test out of CI", () => {
+    assert.doesNotMatch(readFileSync(WORKFLOW_PATH, "utf8"), /sample-tasks-stack/);
   });
 
   test("installs the backend from the backend directory", () => {
@@ -1732,6 +1746,7 @@ describe("C9: scripts-tests", () => {
     "dev",
     "ci-workflow",
     "compare-prototype-styles",
+    "sample-tasks",
   ];
 
   test("needs only changes, so a failed test job cannot hide it", () => {

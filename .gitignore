@@ -27,3 +27,6 @@ e2e/blob-report/
 
 # Backend JUnit reports written by `pnpm run check` and the backend CI jobs
 backend/test-results/
+
+# Sample tasks transformed from docs/product/ on every run of `pnpm run sample-tasks` (#1104)
+scripts/sample-tasks/out/

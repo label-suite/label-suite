@@ -27,7 +27,7 @@
 
 **例外是 `absa-va.json`**，它多兩個鍵：`cross_utterance: true` 與 `input_format: { type: "dialogue_sequence", … }`。它的 `input_type` 仍是 `single_item`，但那個 `input_format` 表示它要的是對話序列的呈現方式——只看下面那句 `input_type` 的通則會把這個設定裝錯。
 
-這組檔是**原始專案**那個「設定」的長相，可以拿來理解硬性規則 5（**任務型別由設定驅動，新增一種不得改核心程式**）想保護的是什麼。本專案的 `backend/`、`frontend/` 都還不存在，**還沒有自己的設定契約**——所以它是參考，不是本專案的規格。
+這組檔是**原始專案**那個「設定」的長相，可以拿來理解硬性規則 5（**任務型別由設定驅動，新增一種不得改核心程式**）想保護的是什麼。本專案的設定契約以後端 `backend/app/modules/task/` 的 `validate_task_config` 為準，這組快照**不能直接通過**（例如多了 `task_category`、`typical_tasks`，輸出類型仍用舊名）——所以它是參考，不是本專案的規格；要拿來建任務，請用下面[「一個指令建好 16 個測試任務」](#一個指令建好-16-個測試任務)的轉換。
 
 | `task_category` | 檔 |
 | :--- | :--- |
@@ -69,6 +69,43 @@
 - IAA 至少需要兩位標記員才算得出來；`review-flow-official-multi` 的 `typical_tasks` 寫 **1 標記員**，`review-flow-dry-run` 寫 **3 標記員**。
 
 所以要用它測試時，請自行決定載哪一個設定。**上一版的 README 曾斷言它沿用 `official-multi`，那是沒有依據的推測，已移除。**
+
+## 一個指令建好 16 個測試任務
+
+`pnpm run sample-tasks` 把兩個目錄轉成現行格式，檢查過後用 Playwright 走真正的新增任務畫面，把 16 個任務逐一建好。**只對本機環境執行**：前端位址必須在 `localhost`、`127.0.0.0/8` 或 `::1`；瀏覽器從開第一頁起就只能連這些位址，前端呼叫的 API 或任何轉址只要指向別台機器，請求一律擋下、整次執行中止，帳密不會送出。
+
+```bash
+# 先起本機前後端（例如 pnpm run dev），並準備一個有「建立任務」權限的帳號
+SAMPLE_TASKS_BASE_URL=http://localhost:5173 \
+SAMPLE_TASKS_EMAIL=<帳號 Email> SAMPLE_TASKS_PASSWORD=<密碼> \
+pnpm run sample-tasks
+```
+
+| 參數 ／ 環境變數 | 作用 |
+| :--- | :--- |
+| `SAMPLE_TASKS_BASE_URL` | 本機前端位址，預設 `http://localhost:5173` |
+| `SAMPLE_TASKS_EMAIL`、`SAMPLE_TASKS_PASSWORD` | 建任務的帳號；不寫進任何檔案 |
+| `--check` | 只轉換與檢查，不開瀏覽器 |
+| `--only single-label,nli` | 只建列出的幾個 |
+| `--headed` | 顯示瀏覽器畫面 |
+
+指令依序做三件事：
+
+1. **轉換**：讀這兩個目錄、**不改原始快照**，把結果寫到不進版控的 `scripts/sample-tasks/out/`（每次執行重寫）。轉換內容：移除 `task_category`、`typical_tasks` 與 `absa-va` 的 `input_format`、`cross_utterance`；`single_dim`／`multi_dim` 改為 `single_dimension`／`multi_dimension`；`multi-label` 補標籤的 `id`、`children`，`multi-label-hierarchical` 補末層的 `children`；`nli` 補 `item_names`，`free-text`、`mrc` 補兩段標記說明，`medical-ner-re`、`absa-va` 補 `snap_unit`；`absa-va` 的資料補成 2 筆；`entity-recognition`、`medical-ner-re`、`relation-identification` 的實體 `type` 改為 `label`、三元組改為 `e1`／`rel`／`e2`，結束位置由「含最後一個字」改成「不含」。
+2. **檢查**：帶位置的資料逐筆核對 `text[start:end]` 等於標示的文字；16 份設定逐一通過後端的 `check_first_step` 與 `validate_task_config`。任一項不過就停，不開瀏覽器。
+3. **建立**：登入後逐一走上傳資料集、指定欄位用途、上傳設定檔、預覽、啟動設定、標記說明、建立任務。任務名稱是 `[範例] <檔名>`。
+
+**重跑**：已有同名任務的就略過，**從不刪除**任何任務；要重建某一個，先在畫面上自行刪除再跑。
+
+**欄位用途**：每份資料只把題目欄設為「輸入」（`mrc` 的 `background`、`multi-dim` 的 `source` 設為「佐證」），**答案欄一律「未使用」**，不當成預標記。建立任務只送出總筆數與欄位用途，不送資料內容，所以建好的任務在匯入資料的功能完成前沒有資料可標。
+
+**測試**：轉換、位置核對、本機限制與整段畫面流程（對一個假的前端與 API 跑）都在 `pnpm run test:scripts` 裡。對真的本機前後端整段跑一次（起在空閒的連接埠、用拋棄式資料庫，跑完自行關閉）要另外執行：
+
+```bash
+node --test scripts/tests/sample-tasks-stack.e2e.mjs
+```
+
+`review-flow-*` 三組只建立任務，不推進審核流程；`example-data/review-flow-iaa-failed.json` 沒有對應設定，不納入。
 
 ## 標準答案與硬性規則 6
 

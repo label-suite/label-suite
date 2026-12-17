@@ -121,6 +121,18 @@ describe("matchOutputs: one positive and one negative example per output", () =>
       "scripts/tests/compare-prototype-styles.test.mjs",
     ],
     ["e2e", "scripts/serve-prototype.mjs", "scripts/tests/serve-prototype.test.mjs"],
+    // The e2e job runs the sample task browser tests: the command, its test and fixture, and
+    // the snapshots it transforms turn it on; the unit test alone does not.
+    ["e2e", "scripts/sample-tasks/seed.mjs", "scripts/tests/sample-tasks.test.mjs"],
+    ["e2e", "scripts/tests/sample-tasks-browser.test.mjs", "scripts/tests/check.test.mjs"],
+    ["e2e", "scripts/tests/fixtures/sample-tasks/fake-app.mjs", "scripts/tests/fixtures/x.mjs"],
+    ["e2e", "docs/product/task-configs/nli.json", "docs/product/roadmap.mdx"],
+    ["e2e", "docs/product/example-data/nli.json", "docs/product/README.md"],
+    // scripts-tests runs the transform's unit test, which reads the snapshots and the catalogs.
+    ["scripts", "docs/product/example-data/nli.json", "docs/product/README.md"],
+    ["scripts", "docs/product/task-configs/nli.json", "docs/product/story-map.mdx"],
+    ["scripts", "backend/app/modules/task/output_types.json", "backend/app/main.py"],
+    ["scripts", "backend/app/modules/task/creation_options.json", "backend/app/modules/task/x.py"],
     ["api_contract", "frontend/src/api/client.ts", "frontend/src/pages/Login.tsx"],
     [
       "api_contract",
