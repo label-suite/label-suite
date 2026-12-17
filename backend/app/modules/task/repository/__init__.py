@@ -19,6 +19,8 @@ from app.modules.task.repository.listing import (
     TaskScope,
 )
 from app.modules.task.repository.memberships import (
+    MemberPage,
+    MemberRow,
     TaskMembershipRepository,
     active_membership,
 )
@@ -44,6 +46,8 @@ from app.modules.task.repository.settings import (
 __all__ = [
     "ISOLATION_CHANGED",
     "LIKE_ESCAPE",
+    "MemberPage",
+    "MemberRow",
     "GuidelineRow",
     "ReviewRosterRepository",
     "RosterCounts",
