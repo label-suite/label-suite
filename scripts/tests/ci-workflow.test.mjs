@@ -779,6 +779,20 @@ describe("C8: e2e", () => {
     assert.equal(browser, install + 1);
   });
 
+  test("runs the sample task browser tests after Chromium is installed and before the journeys", () => {
+    const install = requireStep("e2e", /\bplaywright install --with-deps chromium\b/);
+    const browser = requireStep(
+      "e2e",
+      /^node --test scripts\/tests\/sample-tasks-browser\.test\.mjs\s*$/m,
+    );
+    const journeys = requireStep("e2e", /\bpnpm --filter e2e test\s*$/m);
+    assert.ok(install < browser && browser < journeys);
+  });
+
+  test("leaves the opt-in sample task stack test out of CI", () => {
+    assert.doesNotMatch(readFileSync(WORKFLOW_PATH, "utf8"), /sample-tasks-stack/);
+  });
+
   test("installs the backend from the backend directory", () => {
     const step = job("e2e").steps[requireStep("e2e", /\buv sync --locked\b/)];
     assert.ok(
@@ -1732,6 +1746,7 @@ describe("C9: scripts-tests", () => {
     "dev",
     "ci-workflow",
     "compare-prototype-styles",
+    "sample-tasks",
   ];
 
   test("needs only changes, so a failed test job cannot hide it", () => {

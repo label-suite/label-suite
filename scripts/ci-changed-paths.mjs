@@ -132,6 +132,15 @@ const STYLE_COMPARISON = [
   "scripts/tests/compare-prototype-styles-browser.test.mjs",
   "scripts/serve-prototype.mjs",
 ];
+/** The snapshots the sample task command transforms (scripts/sample-tasks/). */
+const SAMPLE_SNAPSHOTS = ["docs/product/task-configs/", "docs/product/example-data/"];
+/** The sample task command, its browser test and fixture; the e2e job runs that test. */
+const SAMPLE_TASKS_BROWSER = [
+  "scripts/sample-tasks/",
+  "scripts/tests/sample-tasks-browser.test.mjs",
+  "scripts/tests/fixtures/sample-tasks/",
+  ...SAMPLE_SNAPSHOTS,
+];
 
 /**
  * The path table. Each output is true when a changed path equals one of
@@ -142,7 +151,7 @@ const TABLE = {
   frontend: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, DESIGN_TOKENS] },
   e2e: {
     exact: [...CODE_EXACT, ...STYLE_COMPARISON],
-    prefixes: [...CODE_PREFIXES, DESIGN_TOKENS, "e2e/"],
+    prefixes: [...CODE_PREFIXES, DESIGN_TOKENS, "e2e/", ...SAMPLE_TASKS_BROWSER],
   },
   api_contract: {
     exact: [
@@ -154,7 +163,14 @@ const TABLE = {
   },
   docs_site: { exact: [], prefixes: ["docs/", ".notecraft/", "design/"] },
   // .gitignore, a scripts input too, is a global trigger.
-  scripts: { exact: [], prefixes: ["scripts/"] },
+  // The sample task unit test also reads the snapshots and the two task catalogs.
+  scripts: {
+    exact: [
+      "backend/app/modules/task/creation_options.json",
+      "backend/app/modules/task/output_types.json",
+    ],
+    prefixes: ["scripts/", ...SAMPLE_SNAPSHOTS],
+  },
   hooks: {
     exact: ["AGENTS.md", "CLAUDE.md"],
     prefixes: [
