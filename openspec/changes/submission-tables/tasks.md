@@ -39,7 +39,7 @@
   - 新增 `backend/tests/integration/task/test_annotation_work_schema.py`：spec database-migration 的「升到最新後有九張標記作業表且沒有資料」「九張表的約束名稱在兩種資料庫相同」（逐表比對 spec 列出的名稱）「一個指派名額至多一份沒有作廢的標記紀錄」「一個任務至多一個未關閉的發布週期」「九張表擋下不合法的值」（十六次寫入，其中 `result_snapshot`、`answer_payload`、`target_agreement_overrides` 三次明確寫入 Python `None`），寫法照 `test_task_member_schema.py`（Core `insert`、CHECK 依名稱比對）
   - `backend/tests/integration/test_task_creation_migration.py` 與其他釘住目前 head 的測試，依新 head 更新斷言
   - 以上在 SQLite 與 PostgreSQL 都通過（D2、D3、D3a、D3b；spec database-migration） [@dba]
-- [ ] 1.4 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：九張表標題下加 `` **已落地**：Alembic revision `<1.3 的 revision id>` ``，ER 表說明同步；front matter、開頭的已落地清單（補上九張表與 revision）以及各處「21 張已落地」改為 30 張、「其餘 27 張」改為 18 張，ER 的 `meta.description` 同步；欄位、型別、約束名稱與 1.2、1.3 的實作不一致處照實作改；`pnpm check:er` 通過、`pnpm exec notecraftapp build docs --rebuild` 通過（D12） [@dba]
+- [x] 1.4 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：九張表標題下加 `` **已落地**：Alembic revision `<1.3 的 revision id>` ``，ER 表說明同步；front matter、開頭的已落地清單（補上九張表與 revision）以及各處「21 張已落地」改為 30 張、「其餘 27 張」改為 18 張，ER 的 `meta.description` 同步；欄位、型別、約束名稱與 1.2、1.3 的實作不一致處照實作改；`pnpm check:er` 通過、`pnpm exec notecraftapp build docs --rebuild` 通過（D12） [@dba]
 - [ ] 1.5 跑「後端全套檢查」1–8，契約漂移兩道都零差異，回報 pytest 摘要（SQLite skipped 數、PostgreSQL 0 skipped）（D11） [@dba]
 
 ## 2. 標記員那一側的交接、作業數與讀目前作答
