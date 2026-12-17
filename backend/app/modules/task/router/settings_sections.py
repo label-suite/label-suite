@@ -1,0 +1,216 @@
+"""Routes of the guideline, sampling and review sections of a task's settings.
+
+Spec 03-03 §標記說明, §抽樣設定, §審核設定; api-contract.md.
+
+The guideline save uses ``task.detail.edit`` with the step-4 condition
+``TASK_GUIDELINE_WRITABLE``; the attachment download uses ``task.detail.view``. A path that
+is not a UUID, a task that does not exist or is archived, and a caller without an effective
+role all get the same ``404``; so does a version, group or index that is malformed or
+does not exist, after authorization.
+
+The writes declare no ``Body`` parameter, so FastAPI never reads their bodies: the grant
+and its condition decide first, and only then is the multipart request read within its
+limits (``413`` beyond; ``422`` for an unknown part, a second ``payload`` or an unsafe
+file name, naming neither). The download is a file, an envelope exception: always an
+attachment, never shown inline, and kept out of HTTP caches.
+"""
+
+import re
+import urllib.parse
+from collections.abc import Iterator
+from typing import Annotated, Any, BinaryIO
+
+from fastapi import APIRouter, Depends, Path, Request, Response
+from starlette.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
+
+from app.core.authz import AccessGrant, require_permission
+from app.core.envelope import ok
+from app.core.errors import NotFoundError
+from app.core.permissions import PermissionKey
+from app.core.schemas import ApiResponse, RequestModel
+from app.modules.task.creation_form import (
+    TaskCreateRequestLimits,
+    get_task_create_request_limits,
+    guideline_form,
+)
+from app.modules.task.creation_options import GUIDELINE_ATTACHMENTS_MAX_COUNT
+from app.modules.task.errors import TaskSettingsRequestTooLargeError
+from app.modules.task.router.common import (
+    ERROR,
+    NO_STORE_HEADER,
+    DetailGrant,
+    TaskId,
+    headers,
+    no_store,
+)
+from app.modules.task.schemas import (
+    ATTACHMENT_GROUPS,
+    GuidelineGroup,
+    TaskGuidelineFields,
+    TaskSettingsDetailData,
+)
+from app.modules.task.service import (
+    TASK_GUIDELINE_WRITABLE,
+    TaskGuidelineUpdateService,
+    get_task_guideline_update_service,
+)
+
+__all__ = ["REQUEST_MODELS", "router"]
+
+router = APIRouter()
+
+REQUIRE_GUIDELINE = require_permission(
+    PermissionKey.TASK_DETAIL_EDIT, task_id_param="taskId", conditions=(TASK_GUIDELINE_WRITABLE,)
+)
+GuidelineGrant = Annotated[AccessGrant, Depends(REQUIRE_GUIDELINE)]
+Guidelines = Annotated[TaskGuidelineUpdateService, Depends(get_task_guideline_update_service)]
+RequestLimits = Annotated[TaskCreateRequestLimits, Depends(get_task_create_request_limits)]
+
+REQUEST_MODELS: tuple[type[RequestModel], ...] = (TaskGuidelineFields,)
+"""The request models the section writes read themselves; registered as OpenAPI components."""
+
+_WRITE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **headers(**{"Cache-Control": NO_STORE_HEADER}),
+    **{code: ERROR for code in (400, 404, 409, 413, 422)},
+}
+
+_POSITIVE = re.compile(r"[1-9][0-9]{0,8}")
+_NON_NEGATIVE = re.compile(r"0|[1-9][0-9]{0,8}")
+_GUIDELINE_GROUPS: tuple[GuidelineGroup, ...] = ("annotator", "reviewer")
+
+
+def _guideline_multipart_schema() -> dict[str, object]:
+    """Describe the guideline save's multipart body; ``payload`` refers to its component."""
+    files: dict[str, object] = {
+        "type": "array",
+        "items": {"type": "string", "format": "binary"},
+        "maxItems": GUIDELINE_ATTACHMENTS_MAX_COUNT,
+    }
+    properties: dict[str, object] = {
+        "payload": {
+            "type": "string",
+            "contentMediaType": "application/json",
+            "contentSchema": {"$ref": "#/components/schemas/TaskGuidelineFields"},
+        },
+    }
+    properties.update({group: files for group in ATTACHMENT_GROUPS})
+    return {
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": properties,
+                        "required": ["payload"],
+                    },
+                    "encoding": {"payload": {"contentType": "application/json"}},
+                }
+            },
+        }
+    }
+
+
+@router.put(
+    "/tasks/{taskId}/task-guideline",
+    openapi_extra=_guideline_multipart_schema(),
+    responses=_WRITE_RESPONSES,
+)
+async def update_task_guideline(
+    request: Request,
+    response: Response,
+    _task_id: TaskId,
+    grant: GuidelineGrant,
+    service: Guidelines,
+    limits: RequestLimits,
+) -> ApiResponse[TaskSettingsDetailData]:
+    """Save a task's guideline: both groups' text and attachments, and whether it is shown.
+
+    Only callers who may edit the task's settings may save, while the task is a draft or
+    waits for IAA confirmation; whether the guideline is shown before annotating starts
+    changes only in a draft. Attachments to keep are named by their index in the current
+    version; new attachments follow them. A change of a text or an attachment makes a new
+    guideline version; the previous ones stay downloadable. The revision last read must be
+    sent back. Nothing is saved when any check fails.
+    """
+    async with guideline_form(
+        request, TaskGuidelineFields, limits=limits, too_large=TaskSettingsRequestTooLargeError
+    ) as form:
+        data = await service.update(grant, form.fields, form.attachments)
+    no_store(response, by_language=False)
+    return ok(data, request)
+
+
+class _AttachmentResponse(StreamingResponse):
+    """Streams an open attachment and closes it whatever happens."""
+
+    def __init__(self, stream: BinaryIO, media_type: str, file_name: str, size: int) -> None:
+        self._stream = stream
+
+        def chunks() -> Iterator[bytes]:
+            while chunk := stream.read(64 * 1024):
+                yield chunk
+
+        quoted = urllib.parse.quote(file_name, safe="")
+        super().__init__(
+            chunks(),
+            media_type=media_type,
+            headers={
+                "Content-Disposition": f"attachment; filename*=UTF-8''{quoted}",
+                "Content-Length": str(size),
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._stream.close()
+
+
+_FILE_HEADERS = ("Content-Disposition", "Content-Length", "Cache-Control", "X-Content-Type-Options")
+
+
+@router.get(
+    "/tasks/{taskId}/task-guideline-attachments/{versionNo}/{group}/{index}",
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "content": {
+                "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+            },
+            "headers": {key: {"schema": {"type": "string"}} for key in _FILE_HEADERS},
+        },
+        401: ERROR,
+        403: ERROR,
+        404: ERROR,
+        500: ERROR,
+    },
+)
+async def get_task_guideline_attachment(
+    _task_id: TaskId,
+    version_no: Annotated[str, Path(alias="versionNo", description="The guideline version.")],
+    group: Annotated[str, Path(description="annotator or reviewer.")],
+    index: Annotated[str, Path(description="The attachment's place in the group, from 0.")],
+    grant: DetailGrant,
+    service: Guidelines,
+) -> StreamingResponse:
+    """Download one attachment of a guideline version, named by group and place.
+
+    Only callers who may view the task's details may download, project leaders and
+    reviewers alike. A version, group or place that does not exist is reported as not
+    found. The file is always downloaded, never shown in the page.
+    """
+    if (
+        _POSITIVE.fullmatch(version_no) is None
+        or _NON_NEGATIVE.fullmatch(index) is None
+        or group not in _GUIDELINE_GROUPS
+    ):
+        raise NotFoundError
+    checked: GuidelineGroup = "annotator" if group == "annotator" else "reviewer"
+    file = await service.attachment(grant, int(version_no), checked, int(index))
+    return _AttachmentResponse(file.stream, file.media_type, file.file_name, file.byte_size)

@@ -1,20 +1,29 @@
 """Reads and writes of the guideline and sampling sections (repository layer; B1, B4, B5).
 
 ``GuidelineRow`` is a guideline version as the settings read it. ``TaskSectionRepository``
-reads the last isolation change of a task from ``audit_events`` (``core``'s table, read the
-way the operation log reads it). Nothing here commits: the caller owns the transaction.
+reads a version of an open task's guideline, writes the guideline section in one
+conditional ``UPDATE`` that decides and writes together (allowed status, unchanged
+``updated_at``, the caller still an effective project leader) and adds the next guideline
+version; it also reads the last isolation change of a task from ``audit_events``
+(``core``'s table, read the way the operation log reads it). Nothing here commits: the
+caller owns the transaction.
 """
 
+import typing
 import uuid
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, CursorResult, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditEvent
+from app.modules.task.models import Task, TaskGuidelineVersion, TaskMembership
+from app.modules.task.repository.memberships import active_membership
 
-__all__ = ["ISOLATION_CHANGED", "GuidelineRow", "TaskSectionRepository"]
+__all__ = ["ISOLATION_CHANGED", "GuidelineRow", "TaskSectionRepository", "leads_task"]
 
 ISOLATION_CHANGED = "task.isolation_changed"
 """The audit action of a change of a task's data isolation."""
@@ -44,6 +53,28 @@ class GuidelineRow:
     content_digest: str
 
 
+def guideline_row(version: TaskGuidelineVersion) -> GuidelineRow:
+    """Return the read-only view of a guideline version."""
+    return GuidelineRow(
+        id=version.id,
+        version_no=version.version_no,
+        annotator_text=version.annotator_guideline_text,
+        annotator_assets=tuple(version.annotator_guideline_assets),
+        reviewer_text=version.reviewer_guideline_text,
+        reviewer_assets=tuple(version.reviewer_guideline_assets),
+        content_digest=version.content_digest,
+    )
+
+
+def leads_task(user_id: uuid.UUID) -> ColumnElement[bool]:
+    """Return the ``EXISTS`` that ``user_id`` is an effective project leader of ``Task``."""
+    return exists().where(
+        TaskMembership.task_id == Task.id,
+        TaskMembership.task_role == "project_leader",
+        active_membership(user_id),
+    )
+
+
 class TaskSectionRepository:
     """Reads and writes the guideline and sampling sections of a task; never commits.
 
@@ -53,6 +84,112 @@ class TaskSectionRepository:
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def find_guideline(self, task_id: uuid.UUID, version_no: int) -> GuidelineRow | None:
+        """Return version ``version_no`` of an open task's guideline, or ``None``.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        version = await self._session.scalar(
+            select(TaskGuidelineVersion)
+            .join(Task, Task.id == TaskGuidelineVersion.task_id)
+            .where(
+                TaskGuidelineVersion.task_id == task_id,
+                TaskGuidelineVersion.version_no == version_no,
+                Task.archived_at.is_(None),
+            )
+        )
+        return None if version is None else guideline_row(version)
+
+    async def update_guideline(
+        self,
+        task_id: uuid.UUID,
+        *,
+        expected_updated_at: datetime,
+        leader_user_id: uuid.UUID,
+        allowed: Collection[str],
+        version_id: uuid.UUID,
+        force_guideline: bool,
+        now: datetime,
+    ) -> bool:
+        """Point the task at ``version_id`` and store ``force_guideline`` in one ``UPDATE``.
+
+        The row changes only while the task is open, its status is in ``allowed``, its
+        ``updated_at`` is still ``expected_updated_at`` and ``leader_user_id`` is one of
+        its effective project leaders.
+
+        Returns:
+            Whether one row was written.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        result = await self._session.execute(
+            update(Task)
+            .where(
+                Task.id == task_id,
+                Task.status.in_(list(allowed)),
+                Task.archived_at.is_(None),
+                Task.updated_at == expected_updated_at,
+                leads_task(leader_user_id),
+            )
+            .values(
+                current_guideline_version_id=version_id,
+                force_guideline=force_guideline,
+                updated_at=now,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return int(typing.cast("CursorResult[Any]", result).rowcount) == 1
+
+    async def add_guideline_version(
+        self,
+        task_id: uuid.UUID,
+        *,
+        version_id: uuid.UUID,
+        contents: Mapping[str, Any],
+        digest: str,
+        now: datetime,
+    ) -> int:
+        """Add the task's next guideline version and flush it.
+
+        Call it after ``update_guideline`` wrote the row, which holds the task's write
+        lock, so two saves cannot take the same number; the task's pointer to the version
+        is checked on commit.
+
+        Args:
+            task_id: The task.
+            version_id: The new version's ID, already written as the task's current one.
+            contents: The two texts and two attachment lists, by column name.
+            digest: Their ``content_digest``.
+            now: Its ``created_at``.
+
+        Returns:
+            The new version number.
+
+        Raises:
+            sqlalchemy.exc.IntegrityError: The number is taken (a concurrent save).
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        highest = await self._session.scalar(
+            select(func.max(TaskGuidelineVersion.version_no)).where(
+                TaskGuidelineVersion.task_id == task_id
+            )
+        )
+        number = (highest or 0) + 1
+        self._session.add(
+            TaskGuidelineVersion(
+                id=version_id,
+                task_id=task_id,
+                version_no=number,
+                content_digest=digest,
+                created_at=now,
+                **dict(contents),
+            )
+        )
+        await self._session.flush()
+        return number
 
     async def last_isolation_change(self, task_id: uuid.UUID) -> AuditEvent | None:
         """Return the task's latest ``task.isolation_changed`` record, or ``None``.

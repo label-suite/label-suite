@@ -29,7 +29,7 @@ from app.modules.task.statuses import TaskStatus
 from app.modules.task.task_create_rules import TaskCreateRules
 from app.modules.task.task_settings_rules import StoredSettings
 from tests.support.browser import Browser
-from tests.support.task_create import FilePart, payload, send_create
+from tests.support.task_create import FilePart, form_parts, payload, send_create
 from tests.support.task_list import sign_in
 
 __all__ = [
@@ -53,6 +53,8 @@ __all__ = [
     "declared_keys",
     "entity_source_pair",
     "fragments",
+    "guideline_fields",
+    "send_guideline",
     "stored_settings",
 ]
 
@@ -221,3 +223,37 @@ async def set_status(db: AsyncSession, task_id: uuid.UUID, status: TaskStatus) -
     """Store ``status`` on the task directly, as test set-up (no transition runs)."""
     await db.execute(update(Task).where(Task.id == task_id).values(status=status))
     await db.commit()
+
+
+def guideline_fields(detail: Mapping[str, Any], **changes: Any) -> dict[str, Any]:
+    """Return the guideline save's ``payload`` that keeps everything ``detail`` read."""
+    guideline = detail["guideline"]
+    body: dict[str, Any] = {
+        "revision": detail["revision"],
+        "annotatorGuidelineText": guideline["annotator"]["text"],
+        "reviewerGuidelineText": guideline["reviewer"]["text"],
+        "keptAnnotatorAttachments": [a["index"] for a in guideline["annotator"]["attachments"]],
+        "keptReviewerAttachments": [a["index"] for a in guideline["reviewer"]["attachments"]],
+        "forceGuideline": guideline["forceGuideline"],
+    }
+    body.update(changes)
+    return body
+
+
+async def send_guideline(
+    browser: Browser,
+    task_id: uuid.UUID | str,
+    fields: object,
+    files: Sequence[FilePart] = (),
+    *,
+    csrf: bool = True,
+    headers: Mapping[str, str] | None = None,
+) -> httpx.Response:
+    """Send ``updateTaskGuideline`` as the settings tab does: ``payload`` and the files."""
+    return await browser.request(
+        "PUT",
+        guideline_path(task_id),
+        csrf=csrf,
+        files=form_parts(fields, files),
+        headers=dict(headers or {}),
+    )

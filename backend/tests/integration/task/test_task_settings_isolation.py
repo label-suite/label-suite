@@ -21,14 +21,17 @@ from tests.support.task_create import PDF, FilePart, config_for
 from tests.support.task_list import Role, set_task_cell, sign_in
 from tests.support.task_settings import (
     DETAIL_KEYS,
+    attachment_path,
     basic_info_path,
     create_task,
     detail_path,
+    guideline_fields,
     impact_path,
     label_config_path,
     options_path,
     read_detail,
     send,
+    send_guideline,
     version_count,
 )
 
@@ -60,6 +63,24 @@ async def _reads(browser: Browser, task_id: uuid.UUID) -> list[httpx.Response]:
         await browser.request("GET", detail_path(task_id)),
         await browser.request("GET", options_path(task_id)),
     ]
+
+
+async def test_an_annotator_cannot_download_either_guideline_group(
+    client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """Scenario: 標記員下載不到任何一組指引附件."""
+    task_id = await _canary_task(client, account_db)
+    annotator = await sign_in(client, account_db, "n@example.com", Role(task_id, "annotator"))
+
+    for stored_on in (False, True):
+        if stored_on:
+            await set_task_cell(matrix_db, "annotator", "task.detail.view", True)
+        for group in ("annotator", "reviewer"):
+            response = await annotator.request("GET", attachment_path(task_id, 1, group, 0))
+            assert_status(response, 403, "PERMISSION_DENIED")
+            assert not response.content.startswith(b"%PDF")
+            for word in (*REFUSAL_WORDS, f"{CANARY}.pdf", str(task_id), *ANSWER_WORDS):
+                assert word not in response.text
 
 
 async def test_an_annotator_alone_is_refused_by_the_reads_without_any_content(
@@ -129,8 +150,16 @@ async def test_an_annotator_alone_is_refused_by_the_writes_without_any_content(
         ("PUT", label_config_path(task_id), label_config),
     ]
 
-    for method, path, body in writes:
-        response = await send(annotator, method, path, body)
+    responses = [await send(annotator, method, path, body) for method, path, body in writes]
+    responses.append(
+        await send_guideline(
+            annotator,
+            task_id,
+            guideline_fields(before, reviewerGuidelineText=CANARY),
+            [("reviewerAttachments", f"{CANARY}.pdf", b"%PDF-1.7")],
+        )
+    )
+    for response in responses:
         assert_status(response, 403, "PERMISSION_DENIED")
         for word in (*REFUSAL_WORDS, str(task_id), *ANSWER_WORDS):
             assert word not in response.text

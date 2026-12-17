@@ -55,6 +55,7 @@ __all__ = [
     "COLUMN_NAME_MAX_LENGTH",
     "CreateProblem",
     "CreateProblemCode",
+    "SectionProblemCode",
     "TaskCreateRules",
     "check_columns",
     "check_first_step",
@@ -83,6 +84,16 @@ CreateProblemCode = Literal[
 """The rule codes of a create request and of the task settings; ``config`` problems keep
 their own codes."""
 
+SectionProblemCode = Literal[
+    "unknown_attachment",
+    "below_minimum",
+    "required",
+    "not_assignable",
+    "no_plain_reviewer",
+    "invalid_email",
+]
+"""The rule codes only the settings sections and the member requests report."""
+
 COLUMN_NAME_MAX_LENGTH = 1_000
 """The most code points of a column name in ``fieldRoles``."""
 
@@ -97,12 +108,13 @@ class CreateProblem:
         path: From the form part, e.g. ``("payload", "samplingValue")``,
             ``("payload", "config", "outputs", 0, "config")`` or
             ``("annotatorAttachments", 1)``.
-        code: A ``CreateProblemCode``, or the configuration check's own code under
+        code: A ``CreateProblemCode`` or ``SectionProblemCode``, or the configuration
+            check's own code under
             ``("payload", "config")``.
     """
 
     path: Path
-    code: CreateProblemCode | ConfigProblemCode | ProblemCode
+    code: CreateProblemCode | SectionProblemCode | ConfigProblemCode | ProblemCode
 
 
 @dataclass(frozen=True)

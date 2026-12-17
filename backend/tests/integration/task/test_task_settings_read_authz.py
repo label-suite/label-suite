@@ -1,6 +1,6 @@
-"""Who the two task-settings reads let in (spec task-settings "設定端點依授權四段擋下並以統一的
+"""Who the three task-settings reads let in (spec task-settings "設定端點依授權四段擋下並以統一的
 錯誤回應", "標記員從設定端點取不到任何設定或答案"; api-contract §getTaskSettingsDetail 錯誤,
-§getTaskSettingsOptions 錯誤).
+§getTaskSettingsOptions 錯誤, §getTaskGuidelineAttachment 錯誤).
 
 Without an effective role in the task the answer is one ``404``, whatever the reason; with
 a role whose ``task.detail.view`` cell does not pass it is ``403`` naming no task, role or
@@ -23,13 +23,19 @@ from app.modules.task.models import MembershipStatus
 from tests.factories.tasks import add_task
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
-from tests.support.task_settings import create_task, detail_path, options_path
+from tests.support.task_settings import attachment_path, create_task, detail_path, options_path
 
 pytestmark = pytest.mark.integration
 
 VIEW = "task.detail.view"
 NAME = "Sentiment review"
-READS: list[Callable[[uuid.UUID | str], str]] = [detail_path, options_path]
+
+
+def _attachment(task_id: uuid.UUID | str) -> str:
+    return attachment_path(task_id, 1, "annotator", 0)
+
+
+READS: list[Callable[[uuid.UUID | str], str]] = [detail_path, options_path, _attachment]
 
 
 def _comparable(response: httpx.Response) -> dict[str, Any]:

@@ -27,6 +27,7 @@ from app.modules.task.repository.sections import (
     ISOLATION_CHANGED,
     GuidelineRow,
     TaskSectionRepository,
+    leads_task,
 )
 from app.modules.task.repository.settings import (
     TaskCurrentValues,
@@ -55,4 +56,5 @@ __all__ = [
     "TaskSettingsRepository",
     "TaskSettingsRow",
     "active_membership",
+    "leads_task",
 ]
