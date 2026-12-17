@@ -10,7 +10,7 @@ content (``400 TASK_SETTINGS_INVALID``), build the new ``config_payload``, write
 when nothing changed, and otherwise write the task in one conditional ``UPDATE`` and add a
 configuration version when the configuration changed, then read the settings back in the
 same transaction and commit last. When the conditional write matches
-no row, a second read tells why (``_refusal``). The service owns the transaction: it
+no row, a second read tells why (``explain_refusal``). The service owns the transaction: it
 commits a write and rolls back on any failure, so a refused save writes nothing. Nothing is
 audited (system-design §稽核). Time comes from the injected clock, read once per save.
 """
@@ -21,7 +21,7 @@ from typing import Annotated, Any, NoReturn
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.authz import AccessGrant, PermissionDeniedError
+from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.db import get_db
 from app.core.errors import NotFoundError
@@ -36,7 +36,6 @@ from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.repository import (
     TaskCurrentValues,
-    TaskRepository,
     TaskSettingsRepository,
     TaskSettingsRow,
 )
@@ -50,6 +49,7 @@ from app.modules.task.schemas import (
 )
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.problems import problem_details
+from app.modules.task.service.refusal import explain_refusal
 from app.modules.task.service.settings import TaskSettingsService, stored_settings_of
 from app.modules.task.service.task_create_payload import (
     build_config_payload,
@@ -76,6 +76,9 @@ __all__ = [
     "build_task_settings_update_service",
     "get_task_settings_update_service",
 ]
+
+_DRAFT = frozenset({"draft"})
+"""The statuses the settings saves accept."""
 
 _SHIPPED_RULES = TaskCreateRules.from_configuration(
     TASK_CREATION_OPTIONS, OUTPUT_SETTINGS_CATALOG, OUTPUT_TYPE_CATALOG
@@ -359,17 +362,14 @@ class TaskSettingsUpdateService:
 
     async def _refusal(self, grant: AccessGrant, task_id: uuid.UUID) -> NoReturn:
         """Raise the error that explains why the conditional write changed no row."""
-        task = await TaskRepository(self._db).find_for_archive(task_id)
-        if task is None:
-            raise NotFoundError
-        roles = await self._roles.active_roles(self._db, task_id, grant.principal.user_id)
-        if not roles:
-            raise NotFoundError
-        if "project_leader" not in roles:
-            raise PermissionDeniedError
-        if task.status != "draft":
-            raise TaskNotDraftError
-        raise TaskSettingsConflictError
+        await explain_refusal(
+            self._db,
+            self._roles,
+            grant.principal,
+            task_id,
+            allowed=_DRAFT,
+            refusal=TaskNotDraftError,
+        )
 
 
 def build_task_settings_update_service(

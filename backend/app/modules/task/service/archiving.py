@@ -18,12 +18,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import Principal
 from app.core.db import get_db
-from app.core.errors import NotFoundError
 from app.modules.task.errors import TaskDeleteForbiddenError, TaskNotDraftError
 from app.modules.task.repository import TaskRepository
 from app.modules.task.service.memberships import TaskRoleReader
+from app.modules.task.service.refusal import explain_refusal
 
 __all__ = ["TaskArchiveService", "get_task_archive_service"]
+
+_DRAFT = frozenset({"draft"})
+"""The statuses an archive accepts."""
 
 
 class TaskArchiveService:
@@ -81,16 +84,21 @@ class TaskArchiveService:
             raise
 
     async def _refusal(self, principal: Principal, task_id: uuid.UUID, *, admin: bool) -> None:
-        """Raise the error that explains why the conditional archive changed no row."""
-        if await self._tasks.find_for_archive(task_id) is None:
-            raise NotFoundError
-        if not admin:
-            roles = await self._roles.active_roles(self._db, task_id, principal.user_id)
-            if not roles:
-                raise NotFoundError
-            if "project_leader" not in roles:
-                raise TaskDeleteForbiddenError
-        raise TaskNotDraftError
+        """Raise the error that explains why the conditional archive changed no row.
+
+        A task that is a draft again by now is reported as not a draft, as before.
+        """
+        await explain_refusal(
+            self._db,
+            self._roles,
+            principal,
+            task_id,
+            allowed=_DRAFT,
+            refusal=TaskNotDraftError,
+            forbidden=TaskDeleteForbiddenError,
+            stale=TaskNotDraftError,
+            check_roles=not admin,
+        )
 
 
 def get_task_archive_service(
