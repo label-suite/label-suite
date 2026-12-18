@@ -20,9 +20,7 @@ import { stageLabelKey } from "./stage-label";
 export type TaskDetailHeaderState =
   | {
       kind: "ready";
-      /** The task id, the breadcrumb's last part. */
-      id: string;
-      /** The task's one name, the page's h1. */
+      /** The task's one name: the page's h1 and the breadcrumb's last part. */
       name: string;
       /** The status the stage word comes from. */
       status: TaskDetailDataStatus;
@@ -52,10 +50,11 @@ const TITLE =
 /**
  * The shared task header (spec 03-03 §共用任務標頭; ui-design §元件樹
  * TaskDetailHeader): the task name as the only h1 with the stage as plain
- * text on its right, and the breadcrumb 「任務管理 / 任務編號」 below. While
- * the first read is out the name and stage are two skeleton bars; when the
- * page cannot show the task the title is 「任務詳情」 and the breadcrumb keeps
- * only 「任務管理」 (Q12). It never holds a button.
+ * text on its right, and the breadcrumb 「任務管理 / 任務名稱」 below (the
+ * same name as the h1, truncated on one line). While the first read is out
+ * the name and stage are two skeleton bars; when the page cannot show the
+ * task the title is 「任務詳情」 and the breadcrumb keeps only 「任務管理」
+ * (Q12). It never holds a button.
  */
 export function TaskDetailHeader({ state, guardLeave }: TaskDetailHeaderProps) {
   const { t } = useTranslation("taskDetail");
@@ -102,7 +101,7 @@ export function TaskDetailHeader({ state, guardLeave }: TaskDetailHeaderProps) {
             <>
               <BreadcrumbSeparator>/</BreadcrumbSeparator>
               <BreadcrumbItem>
-                <BreadcrumbPage>{state.id}</BreadcrumbPage>
+                <BreadcrumbPage>{state.name}</BreadcrumbPage>
               </BreadcrumbItem>
             </>
           ) : null}
