@@ -1254,9 +1254,25 @@
     },
     {
       "id": "03-03-S12",
+      "owner": "e2e",
       "status": "partial",
       "issue": 768,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the name as the only h1, the stage as plain text on its right and the breadcrumb; the round number after the stage needs round data and stays for #768."
+      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the name as the only h1, the stage as plain text on its right and the breadcrumb showing the same name; the round number after the stage needs round data and stays for #768. Several layers carry this ID, and e2e owns it because the browser shows the breadcrumb the user sees; the header unit test checks the same text and the missing link."
+    },
+    {
+      "id": "03-03-S334",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because one-line truncation and the page not scrolling sideways at 375 are measured in the browser; the header unit test checks the full name as text and title."
+    },
+    {
+      "id": "03-03-S349",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because the loading, not found and denied screens each show only the task list link in the browser; the header unit test checks the loading and fallback states."
+    },
+    {
+      "id": "03-03-S350",
+      "owner": "e2e",
+      "note": "Several layers carry this ID; e2e owns it because the user switches the language with the real toggle and sees the name stay; the header unit test checks the same after an i18n language switch."
     },
     {
       "id": "03-03-S15",
