@@ -697,7 +697,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `id` | 任務編號 | `uuid` | NOT NULL | **PK** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**不可編輯**，麵包屑的第二節 |
+| `id` | 任務編號 | `uuid` | NOT NULL | **PK** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**不可編輯**，用在網址，以及找不到任務與無權限面板的說明文字 |
 | `created_by_user_id` | 建立者 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT** | — |
 | `dataset_version_id` | 當前綁定的已定版快照 | `uuid` | **可空** | **FK → `dataset_version.id`，RESTRICT** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：資料集至少一個；**草稿可重綁**。建立任務不交出資料集，所以草稿在綁定資料集之前為空；草稿怎麼補上資料集由資料集匯入的 change 決定；發布前必須有，由應用層擋 |
 | `current_config_version_id` | 當前設定版本 | `uuid` | NOT NULL | **延後複合 FK** `(id, current_config_version_id)` → `task_config_version(task_id, id)` | [03-02](../../specs/03-task-management/02-task-new.mdx#資料欄位) 的設定 |
