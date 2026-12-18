@@ -84,11 +84,12 @@ async function signedInWith(
   roles: readonly TaskRole[],
   status: TaskStatus = "draft",
   viewport = DESKTOP,
+  name = `客服對話意圖標記 ${journeyTag()}`,
 ): Promise<{ account: TestAccount; task: TestTask }> {
   const account = member("任務詳情旅程");
   const task = createTask({
     creator: account,
-    name: `客服對話意圖標記 ${journeyTag()}`,
+    name,
     status,
     members: roles.map((role) => ({ account, role })),
   });
@@ -279,7 +280,10 @@ test.describe("the header", () => {
     await expect(header(page).locator("[data-slot='badge']")).toHaveCount(0);
     const name = await boxOf(title(page));
     expect((await boxOf(stage)).x).toBeGreaterThanOrEqual(name.x + name.width);
-    await expect(breadcrumb(page)).toHaveText(`任務管理/${task.id}`);
+    await expect(breadcrumb(page)).toHaveText(`任務管理/${task.name}`);
+    await expect(breadcrumb(page).locator("[aria-current='page']")).toHaveText(
+      (await title(page).textContent()) ?? "",
+    );
     await expect(breadcrumb(page).getByRole("link", { name: "任務管理" })).toHaveAttribute(
       "href",
       "/task-management/task-list",
@@ -328,19 +332,49 @@ test.describe("the header", () => {
     }
   });
 
-  test("[03-03-S334] 窄螢幕仍取得到完整編號 at 375", async ({ page }) => {
-    const { task } = await signedInWith(page, ["project_leader"], "draft", {
-      width: 375,
-      height: 667,
-    });
+  test("[03-03-S334] 窄螢幕的長名稱單行截斷 at 375", async ({ page }) => {
+    // The longest name the backend accepts (100 characters): at 375 wide it cannot fit on one line.
+    const longName = `${journeyTag()}${"很長的任務名稱".repeat(20)}`.slice(0, 100);
+    const { task } = await signedInWith(
+      page,
+      ["project_leader"],
+      "draft",
+      {
+        width: 375,
+        height: 667,
+      },
+      longName,
+    );
 
     await openDetail(page, task.id, task.name);
 
-    const id = breadcrumb(page).locator("[aria-current='page']");
-    await expect(id).toHaveText(task.id);
-    await expect(id).toHaveAttribute("title", task.id);
-    expect(task.id).toHaveLength(36);
+    const current = breadcrumb(page).locator("[aria-current='page']");
+    await expect(current).toHaveText(task.name);
+    await expect(current).toHaveAttribute("title", task.name);
+    const lineHeight = await current.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).lineHeight),
+    );
+    expect((await boxOf(current)).height).toBeLessThan(lineHeight * 1.5);
+    expect(await current.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
+      true,
+    );
+    await expect(title(page)).toHaveText(task.name);
     await expectNoSideScroll(page);
+  });
+
+  test("[03-03-S350] 切換語言時麵包屑的任務名稱不變", async ({ page }) => {
+    const { task } = await signedInWith(page, ["project_leader"]);
+    await openDetail(page, task.id, task.name);
+    const current = breadcrumb(page).locator("[aria-current='page']");
+    await expect(current).toHaveText(task.name);
+
+    await page.getByRole("banner").getByTestId("lang-toggle").click();
+
+    // The navigation's label and the root link follow the language; the name does not.
+    const english = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(english.getByRole("link", { name: "Task Management" })).toBeVisible();
+    await expect(english.locator("[aria-current='page']")).toHaveText(task.name);
+    await expect(title(page)).toHaveText(task.name);
   });
 });
 
@@ -611,7 +645,7 @@ test.describe("the address", () => {
 });
 
 test.describe("loading and widths", () => {
-  test("[03-03-S48] 載入中顯示骨架, then the task", async ({ page }) => {
+  test("[03-03-S48][03-03-S349] 載入中顯示骨架, then the task", async ({ page }) => {
     const { task } = await signedInWith(page, ["project_leader"]);
     const held = gate();
     await holdReads(page, task.id, held);

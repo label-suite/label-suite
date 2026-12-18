@@ -227,7 +227,7 @@ test.describe("a direct visit without the cell goes back to the task list", () =
 });
 
 test.describe("not found", () => {
-  test("[03-03-S14] 任務不存在時標頭不顯示名稱", async ({ page }) => {
+  test("[03-03-S14][03-03-S349] 任務不存在時標頭不顯示名稱", async ({ page }) => {
     await signedInWith(page, ["project_leader"]);
 
     await page.goto(detailHref(MISSING_ID));
@@ -308,7 +308,7 @@ test.describe("not found", () => {
 });
 
 test.describe("losing access on an open page", () => {
-  test("[03-03-S07] 權限被撤銷時留在本頁: the denied panel names the task and links back", async ({
+  test("[03-03-S07][03-03-S349] 權限被撤銷時留在本頁: the denied panel names the task and links back", async ({
     page,
   }) => {
     const { account, task } = await signedInWith(page, ["reviewer"]);

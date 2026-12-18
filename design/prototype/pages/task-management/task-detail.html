@@ -61,7 +61,7 @@
       flex-wrap: wrap;
     }
     .task-header-status { font-size: 13px; color: var(--color-text-soft); margin: 0; }
-    /* #763 第 20 條：載入中，標頭的名稱與階段換成骨架；麵包屑的編號也先不畫。 */
+    /* #763 第 20 條：載入中，標頭的名稱與階段換成骨架；麵包屑的任務名稱也先不畫。 */
     .task-header-skeleton { display: none; flex: 1; min-width: 0; }
     .task-header-skeleton .skeleton-line.title { width: 280px; max-width: 100%; height: 28px; margin-bottom: 8px; }
     .task-header-skeleton .skeleton-line.body.short { width: 160px; max-width: 60%; }
@@ -70,7 +70,7 @@
     .task-header.is-loading #taskHeaderStatus,
     .task-header.is-loading #bcCurrent,
     .task-header.is-loading .breadcrumb-sep { display: none; }
-    /* Q56（#763 第 22 條）：很長的編號完整顯示；放不下時截斷，title 帶完整值。
+    /* Q81（#1116）：麵包屑第二節是任務名稱；很長時單行截斷，title 帶完整名稱。
        任務名稱與找不到任務的說明也可以在任意處換行，不撐出橫向捲動。 */
     .breadcrumb { min-width: 0; }
     .breadcrumb-current { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1933,7 +1933,7 @@
         <nav class="breadcrumb" aria-label="breadcrumb">
           <a href="./task-list.html" id="bcRoot">任務管理</a>
           <span class="breadcrumb-sep" aria-hidden="true">/</span>
-          <!-- Q56（#763 第 22 條）：編號完整顯示；窄螢幕截斷，title 仍帶完整值。 -->
+          <!-- Q81（#1116）：任務名稱；窄螢幕單行截斷，title 仍帶完整名稱。 -->
           <span id="bcCurrent" class="breadcrumb-current"></span>
         </nav>
       </header>
@@ -7217,9 +7217,9 @@ function interpolate(template, payload) {
      (renderStatusStepperLabels) read -- so there is no second stage mapping. */
   function renderBreadcrumbCurrent() {
     var stepLabels = I18N[state.lang].statusStepLabel || I18N.zh.statusStepLabel || {};
-    setText('bcCurrent', TASK_DATA.taskId);
+    setText('bcCurrent', getCurrentTaskName());
     var bcCurrent = document.getElementById('bcCurrent');
-    if (bcCurrent) bcCurrent.title = TASK_DATA.taskId;
+    if (bcCurrent) bcCurrent.title = getCurrentTaskName();
     setText('pageTitle', getCurrentTaskName());
     var statusText = stepLabels[TASK_DATA.status] || TASK_DATA.status;
     if (TASK_DATA.status === 'dry_run_in_progress' || TASK_DATA.status === 'waiting_iaa_confirmation') {

@@ -139,7 +139,7 @@ export function TaskDetailView({
   return (
     <>
       <TaskDetailHeader
-        state={{ kind: "ready", id: task.id, name: task.name, status: task.status }}
+        state={{ kind: "ready", name: task.name, status: task.status }}
         guardLeave={guardLeave}
       />
       <TaskDetailTabs
