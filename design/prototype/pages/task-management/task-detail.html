@@ -70,7 +70,7 @@
     .task-header.is-loading #taskHeaderStatus,
     .task-header.is-loading #bcCurrent,
     .task-header.is-loading .breadcrumb-sep { display: none; }
-    /* Q56（#763 第 22 條）：很長的編號完整顯示；放不下時截斷，title 帶完整值。
+    /* Q81（#1116）：麵包屑第二節是任務名稱；很長時單行截斷，title 帶完整名稱。
        任務名稱與找不到任務的說明也可以在任意處換行，不撐出橫向捲動。 */
     .breadcrumb { min-width: 0; }
     .breadcrumb-current { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1933,7 +1933,7 @@
         <nav class="breadcrumb" aria-label="breadcrumb">
           <a href="./task-list.html" id="bcRoot">任務管理</a>
           <span class="breadcrumb-sep" aria-hidden="true">/</span>
-          <!-- Q56（#763 第 22 條）：編號完整顯示；窄螢幕截斷，title 仍帶完整值。 -->
+          <!-- Q81（#1116）：任務名稱；窄螢幕單行截斷，title 仍帶完整名稱。 -->
           <span id="bcCurrent" class="breadcrumb-current"></span>
         </nav>
       </header>
