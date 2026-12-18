@@ -7217,9 +7217,9 @@ function interpolate(template, payload) {
      (renderStatusStepperLabels) read -- so there is no second stage mapping. */
   function renderBreadcrumbCurrent() {
     var stepLabels = I18N[state.lang].statusStepLabel || I18N.zh.statusStepLabel || {};
-    setText('bcCurrent', TASK_DATA.taskId);
+    setText('bcCurrent', getCurrentTaskName());
     var bcCurrent = document.getElementById('bcCurrent');
-    if (bcCurrent) bcCurrent.title = TASK_DATA.taskId;
+    if (bcCurrent) bcCurrent.title = getCurrentTaskName();
     setText('pageTitle', getCurrentTaskName());
     var statusText = stepLabels[TASK_DATA.status] || TASK_DATA.status;
     if (TASK_DATA.status === 'dry_run_in_progress' || TASK_DATA.status === 'waiting_iaa_confirmation') {
