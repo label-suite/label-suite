@@ -1,16 +1,25 @@
-"""ORM models of the ``task`` table group (data-table-dictionary §五).
+"""ORM models of the ``task`` module's tables (data-table-dictionary §五, §六, §七).
 
-Seven tables land here, one file each: ``task`` (its first three batches of columns),
-``task_config_version``, ``task_guideline_version``, ``task_membership``,
-``task_reviewer_roster_member``, ``task_member_invitation`` and ``task_creation_request``.
-Columns, nullability and constraints follow the dictionary; constraint names come from
-``NAMING_CONVENTION`` so SQLite and PostgreSQL carry the same names. No row is written by
-a migration.
+Sixteen tables land here, one file each. The ``task`` group: ``task`` (its first three
+batches of columns), ``task_config_version``, ``task_guideline_version``,
+``task_membership``, ``task_reviewer_roster_member``, ``task_member_invitation`` and
+``task_creation_request``. The annotation work: ``task_run_cycle``, ``task_trial_round``,
+``task_sample_snapshot``, ``task_run``, ``task_run_item``, ``task_annotation_assignment``,
+``submission``, ``annotation_record`` and ``annotation_history_event``.
+
+Columns, nullability and constraints follow the dictionary. The ``task`` group takes its
+constraint names from ``NAMING_CONVENTION``; the annotation work names every unique key,
+index and foreign key explicitly, because the convention uses only the first column and
+several of them would collide (submission-tables system-design §約束命名). Either way
+SQLite and PostgreSQL carry the same names. No row is written by a migration.
 """
 
+from app.modules.task.models.annotation_records import AnnotationRecord
+from app.modules.task.models.assignments import TaskAnnotationAssignment
 from app.modules.task.models.config_versions import TaskConfigVersion
 from app.modules.task.models.creation_requests import TaskCreationRequest
 from app.modules.task.models.guideline_versions import TaskGuidelineVersion
+from app.modules.task.models.history_events import AnnotationHistoryEvent
 from app.modules.task.models.invitations import ASSIGNABLE_TASK_ROLES, TaskMemberInvitation
 from app.modules.task.models.memberships import (
     MEMBERSHIP_STATUSES,
@@ -18,17 +27,32 @@ from app.modules.task.models.memberships import (
     TaskMembership,
 )
 from app.modules.task.models.rosters import TaskReviewerRosterMember
+from app.modules.task.models.run_cycles import TaskRunCycle
+from app.modules.task.models.run_items import TaskRunItem
+from app.modules.task.models.runs import TaskRun
+from app.modules.task.models.sample_snapshots import TaskSampleSnapshot
+from app.modules.task.models.submissions import Submission
 from app.modules.task.models.tasks import Task
+from app.modules.task.models.trial_rounds import TaskTrialRound
 
 __all__ = [
     "ASSIGNABLE_TASK_ROLES",
     "MEMBERSHIP_STATUSES",
+    "AnnotationHistoryEvent",
+    "AnnotationRecord",
     "MembershipStatus",
+    "Submission",
     "Task",
+    "TaskAnnotationAssignment",
     "TaskConfigVersion",
     "TaskCreationRequest",
     "TaskGuidelineVersion",
     "TaskMemberInvitation",
     "TaskMembership",
     "TaskReviewerRosterMember",
+    "TaskRun",
+    "TaskRunCycle",
+    "TaskRunItem",
+    "TaskSampleSnapshot",
+    "TaskTrialRound",
 ]

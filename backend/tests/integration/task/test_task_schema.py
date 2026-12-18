@@ -4,14 +4,18 @@ Covers the ``database-migration`` scenarios "升到最新後有三張任務表�
 約束名稱在兩種資料庫相同" and "三張表在兩種資料庫都能升級也能還原", extended to the two tables
 and four ``task`` columns of the task-creation revision ``be8c6af4c475`` (task-new-create
 design D10) and to the two tables, two ``task`` columns and membership parent key of the
-task-member revision ``5fc62f3609c4`` (task-members-settings), and checks that the seven
-models and the migrations do not drift. The revision chain and the task-creation
-revision's round trip and row guard are checked in ``tests/integration/test_migrations.py``.
+task-member revision ``5fc62f3609c4`` (task-members-settings), and checks that the models
+and the migrations do not drift, the nine annotation work tables of revision
+``4ae0a68be1b3`` (submission-tables) included, with their partial index predicates. The
+revision chain and the task-creation revision's round trip and row guard are checked in
+``tests/integration/test_migrations.py``; the annotation work tables' structure and
+constraints in ``test_annotation_work_schema.py``.
 
 PostgreSQL runs share one database, so every test starts from ``downgrade base`` plus
 ``upgrade head`` and leaves the schema at an empty head.
 """
 
+import re
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -47,6 +51,7 @@ from app.modules.task.models import (
 )
 from tests.conftest import run_alembic
 from tests.factories.accounts import add_user
+from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES
 from tests.integration.conftest import clear_accounts
 
 pytestmark = pytest.mark.integration
@@ -69,6 +74,14 @@ TASK_MODELS = (
     TaskReviewerRosterMember,
     TaskMemberInvitation,
 )
+PARTIAL_INDEXES = {
+    "ix_task_membership_task_user_role_not_removed": "membership_status <> 'removed'",
+    "ix_task_run_cycle_task_id_open": "closed_at IS NULL",
+    "ix_task_run_task_id_official_publication_key": "run_type = 'official_run'",
+    "ix_task_run_task_id_official": "run_type = 'official_run'",
+    "ix_annotation_record_run_assignment_not_abandoned": "status <> 'abandoned'",
+}
+"""Every partial unique index of the task module and its predicate, as the models write it."""
 DEFERRED_FK = "fk_task_id_task_config_version"
 GUIDELINE_FK = "fk_task_id_task_guideline_version"
 NOT_REMOVED_INDEX = "ix_task_membership_task_user_role_not_removed"
@@ -225,11 +238,11 @@ def _drift(connection: Connection) -> list[Any]:
 
 
 def _deferred_and_predicate(connection: Connection) -> dict[str, Any]:
-    """Read what reflection cannot: the deferral of the composite FKs and the index predicate.
+    """Read what reflection cannot: the deferral of the composite FKs and the index predicates.
 
     SQLite reflection does not report ``DEFERRABLE`` (design R1), so SQLite is read from the
     ``CREATE`` statements stored in ``sqlite_master`` and PostgreSQL from ``pg_constraint``
-    (``condeferrable``, ``condeferred``) and ``pg_indexes``. The model side is read from the
+    (``condeferrable``, ``condeferred``) and ``pg_index``. The model side is read from the
     ORM table, so both sides of the comparison come from their own source.
     """
     if connection.dialect.name == "postgresql":
@@ -240,27 +253,43 @@ def _deferred_and_predicate(connection: Connection) -> dict[str, Any]:
             ).one()
             for name in (DEFERRED_FK, GUIDELINE_FK)
         }
-        indexdef = connection.execute(
-            text("SELECT indexdef FROM pg_indexes WHERE indexname = :name"),
-            {"name": NOT_REMOVED_INDEX},
-        ).scalar_one()
+        predicates = {
+            name: connection.execute(
+                text(
+                    "SELECT pg_get_expr(indpred, indrelid) FROM pg_index WHERE indexrelid = "
+                    "CAST(:name AS regclass)"
+                ),
+                {"name": name},
+            ).scalar_one()
+            for name in PARTIAL_INDEXES
+        }
         return {
             **{name: (bool(row[0]), bool(row[1])) for name, row in deferral.items()},
-            "predicate": "membership_status)::text <> 'removed'::text" in indexdef,
+            "predicates": {name: _pg_predicate(expr) for name, expr in predicates.items()},
         }
     task_ddl = connection.execute(
         text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'task'")
-    ).scalar_one()
-    index_ddl = connection.execute(
-        text("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = :name"),
-        {"name": NOT_REMOVED_INDEX},
     ).scalar_one()
     stored: dict[str, Any] = {}
     for name in (DEFERRED_FK, GUIDELINE_FK):
         clause = task_ddl.split(f"CONSTRAINT {name}", 1)[1].split("CONSTRAINT", 1)[0]
         stored[name] = ("DEFERRABLE" in clause, "INITIALLY DEFERRED" in clause)
-    stored["predicate"] = "WHERE membership_status <> 'removed'" in index_ddl
+    stored["predicates"] = {
+        name: connection.execute(
+            text("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = :name"),
+            {"name": name},
+        )
+        .scalar_one()
+        .split(" WHERE ", 1)[1]
+        for name in PARTIAL_INDEXES
+    }
     return stored
+
+
+def _pg_predicate(expr: str) -> str:
+    """Undo PostgreSQL's rendering: ``((status)::text <> 'x'::text)`` is ``status <> 'x'``."""
+    plain = re.sub(r"\((\w+)\)::text|::text", r"\1", expr)
+    return plain[1:-1] if plain.startswith("(") and plain.endswith(")") else plain
 
 
 async def test_the_task_models_and_the_migration_do_not_drift(task_engine: AsyncEngine) -> None:
@@ -279,18 +308,27 @@ async def test_the_task_models_and_the_migration_do_not_drift(task_engine: Async
         for fk in Base.metadata.tables["task"].foreign_key_constraints
         if fk.name in (DEFERRED_FK, GUIDELINE_FK)
     }
-    index = next(
-        ix for ix in Base.metadata.tables["task_membership"].indexes if ix.name == NOT_REMOVED_INDEX
-    )
+    indexes = {
+        str(ix.name): ix
+        for table in Base.metadata.tables.values()
+        for ix in table.indexes
+        if ix.dialect_options["postgresql"]["where"] is not None
+        or ix.dialect_options["sqlite"]["where"] is not None
+    }
     assert drift == []
     assert set(fks) == {DEFERRED_FK, GUIDELINE_FK}
     for fk in fks.values():
         assert fk.use_alter
         assert (fk.deferrable, fk.initially) == (True, "DEFERRED")
-    assert stored == {DEFERRED_FK: (True, True), GUIDELINE_FK: (True, True), "predicate": True}
-    for dialect in ("postgresql", "sqlite"):
-        where = index.dialect_options[dialect]["where"]
-        assert str(where) == "membership_status <> 'removed'"
+    assert set(indexes) >= set(PARTIAL_INDEXES)
+    for name, predicate in PARTIAL_INDEXES.items():
+        for dialect in ("postgresql", "sqlite"):
+            assert str(indexes[name].dialect_options[dialect]["where"]) == predicate
+    assert stored == {
+        DEFERRED_FK: (True, True),
+        GUIDELINE_FK: (True, True),
+        "predicates": PARTIAL_INDEXES,
+    }
 
 
 # Rows at the ceiling-fix revision, written without the models: those now carry the
@@ -401,5 +439,5 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
 
     assert downgraded == before - FIRST_TASK_TABLES
     assert kept == [(user.id,)]
-    assert again == before | TASK_TABLES
+    assert again == before | TASK_TABLES | ANNOTATION_WORK_TABLES
     assert counts_again == dict.fromkeys(TASK_TABLES, 0)

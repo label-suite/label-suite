@@ -6,6 +6,10 @@ from here, not from the submodules. Nothing here commits: the service that owns 
 transaction does.
 """
 
+from app.modules.task.repository.annotation_work import (
+    AnnotationRecordRow,
+    AnnotationWorkRepository,
+)
 from app.modules.task.repository.creation import TaskCreationRepository
 from app.modules.task.repository.invitations import TaskInvitationRepository
 from app.modules.task.repository.listing import (
@@ -46,6 +50,8 @@ from app.modules.task.repository.settings import (
 )
 
 __all__ = [
+    "AnnotationRecordRow",
+    "AnnotationWorkRepository",
     "ISOLATION_CHANGED",
     "LIKE_ESCAPE",
     "MemberPage",

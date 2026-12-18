@@ -24,12 +24,21 @@ from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
 from app.modules.task.models import (
     MEMBERSHIP_STATUSES,
+    AnnotationHistoryEvent,
+    AnnotationRecord,
     MembershipStatus,
+    Submission,
     Task,
+    TaskAnnotationAssignment,
     TaskCreationRequest,
     TaskGuidelineVersion,
     TaskMemberInvitation,
     TaskMembership,
+    TaskRun,
+    TaskRunCycle,
+    TaskRunItem,
+    TaskSampleSnapshot,
+    TaskTrialRound,
 )
 from app.modules.task.statuses import TASK_STATUSES, TaskStatus
 
@@ -40,6 +49,24 @@ AUDIT_MIGRATION = VERSIONS_DIR / "20261204_0821_bf7c320e6b58_create_audit_events
 TASK_MIGRATION = VERSIONS_DIR / "20261210_1543_c5917723a094_create_task_tables.py"
 TASK_CREATION_MIGRATION = VERSIONS_DIR / "20261216_0243_be8c6af4c475_add_task_creation_tables.py"
 TASK_MEMBER_MIGRATION = VERSIONS_DIR / "20261217_0900_5fc62f3609c4_add_task_member_tables.py"
+ANNOTATION_WORK_MIGRATION = (
+    VERSIONS_DIR / "20261218_0613_4ae0a68be1b3_add_annotation_work_tables.py"
+)
+ANNOTATION_WORK_TABLES = tuple(
+    model.__table__
+    for model in (
+        TaskRunCycle,
+        TaskTrialRound,
+        TaskSampleSnapshot,
+        TaskRun,
+        TaskRunItem,
+        TaskAnnotationAssignment,
+        Submission,
+        AnnotationRecord,
+        AnnotationHistoryEvent,
+    )
+)
+"""The nine annotation work tables; every CHECK of theirs is compared below."""
 
 
 def _is_check_constraint_call(node: ast.Call) -> bool:
@@ -156,6 +183,17 @@ def model_check_text(table: Table, constraint_name: str) -> str:
             TASK_MEMBER_MIGRATION,
             "ck_task_member_invitation_task_role_allowed",
         ),
+        # Sorted by name: ``Table.constraints`` is a set, and pytest-xdist workers must
+        # collect the same parameters in the same order.
+        *sorted(
+            (
+                (table, ANNOTATION_WORK_MIGRATION, str(constraint.name))
+                for table in ANNOTATION_WORK_TABLES
+                for constraint in table.constraints
+                if isinstance(constraint, CheckConstraint)
+            ),
+            key=lambda case: case[2],
+        ),
     ],
 )
 def test_the_model_check_text_equals_the_migration_text(
@@ -176,3 +214,14 @@ def test_the_task_status_tuple_and_type_hold_the_same_values() -> None:
 
 def test_the_membership_status_tuple_and_type_hold_the_same_values() -> None:
     assert set(MEMBERSHIP_STATUSES) == set(get_args(MembershipStatus))
+
+
+def test_every_annotation_work_check_is_compared() -> None:
+    checks = [
+        constraint
+        for table in ANNOTATION_WORK_TABLES
+        for constraint in table.constraints
+        if isinstance(constraint, CheckConstraint)
+    ]
+
+    assert len(checks) == 28
