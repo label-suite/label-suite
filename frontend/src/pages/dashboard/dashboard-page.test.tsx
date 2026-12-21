@@ -189,7 +189,7 @@ describe("which layout the page draws", () => {
     await renderPage(scriptedSource(READY));
 
     const section = await screen.findByRole("region", { name: ENTRY_TITLE });
-    expect(within(section).getAllByRole("link")).toHaveLength(3);
+    expect(within(section).getAllByRole("article")).toHaveLength(3);
     expect(screen.queryByText(STATS_TITLE)).toBeNull();
     expect(screen.queryByTestId("dashboard-skeleton")).toBeNull();
   });
@@ -492,6 +492,54 @@ function cardTitles(): string[] {
 }
 
 describe("權限設定關掉建立新任務或檢視任務列表時不顯示卡 A", () => {
+  it("[02-01-S02][02-01-S20] 只有卡 A 有按鈕: one link, to the task list; nothing points at the annotation list", async () => {
+    await renderPage(scriptedSource(READY));
+
+    const section = await screen.findByRole("region", { name: ENTRY_TITLE });
+    const links = within(section).getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveTextContent("開始建立任務");
+    expect(links[0]).toHaveAttribute("href", "/task-management/task-list");
+    expect(document.querySelector('a[href^="/annotation/annotation-list"]')).toBeNull();
+  });
+
+  it("[02-01-S95] 卡 B、卡 C 是說明卡: the two sentences, no button, and a click on the card stays on the dashboard", async () => {
+    const user = userEvent.setup();
+    const { current } = await renderPage(scriptedSource(READY));
+
+    const section = await screen.findByRole("region", { name: ENTRY_TITLE });
+    const [, cardB, cardC] = within(section).getAllByRole("article");
+    if (cardB === undefined || cardC === undefined) throw new Error("a card is missing");
+    expect(within(cardB).getByText("被加入任務擔任標記員之後，就能從側欄開始標記。")).toBeVisible();
+    expect(within(cardC).getByText("被加入任務擔任審核員之後，就能從側欄開始審核。")).toBeVisible();
+    expect(within(cardB).queryByRole("link")).toBeNull();
+    expect(within(cardC).queryByRole("link")).toBeNull();
+
+    await user.click(cardB);
+    await user.click(cardC);
+
+    expect(current.state.location.pathname).toBe(LANDING);
+  });
+
+  it("[02-01-S19] 切換語言: the subtitle and the two sentences in English", async () => {
+    await changeInterfaceLanguage("en");
+    await renderPage(scriptedSource(READY));
+
+    expect(
+      await screen.findByText("Create a task, or wait for a project lead to add you to one."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Once you're added to a task as an annotator, you can start annotating from the sidebar.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Once you're added to a task as a reviewer, you can start reviewing from the sidebar.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("[02-01-S91] 建立新任務關掉時不顯示卡 A: only cards B and C, no 開始建立任務", async () => {
     server.use(dashboardEntryAccessHandler({ canCreateTask: false, canViewTaskList: true }));
     await renderPage(scriptedSource(READY));

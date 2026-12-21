@@ -419,7 +419,6 @@ describe("dashboard locale text (dashboard-shell ui-design §文案)", () => {
       "查看待辦任務，完成資料標記並送出結果。",
       "View pending tasks, complete data labeling, and submit results.",
     ],
-    [card("annotator", "cta"), "開始標記", "Start Annotating"],
     [step("annotator", 1, "name"), "開啟任務", "Open Task"],
     [
       step("annotator", 1, "description"),
@@ -444,7 +443,6 @@ describe("dashboard locale text (dashboard-shell ui-design §文案)", () => {
       "逐標記員獨立審核，直接修正結果，歧異交付仲裁。",
       "Review each annotator independently, correct results directly, and arbitrate disputes.",
     ],
-    [card("reviewer", "cta"), "開始審核", "Start Reviewing"],
     [step("reviewer", 1, "name"), "審核標記", "Review Annotations"],
     [
       step("reviewer", 1, "description"),
@@ -674,6 +672,14 @@ describe("disabled navigation and no-task-role dashboard copy (sidebar-task-role
       expect(text("en", namespace, key)).toBe(en);
     },
   );
+
+  it("drops the old buttons of cards B and C: no annotator or reviewer cta in either language", () => {
+    for (const language of LANGUAGES) {
+      expect(text(language, "dashboard", "entry.cards.annotator.cta")).toBeUndefined();
+      expect(text(language, "dashboard", "entry.cards.reviewer.cta")).toBeUndefined();
+      expect(text(language, "dashboard", "entry.cards.leader.cta")).toBeDefined();
+    }
+  });
 
   it("keeps none of the replaced sentences in either language", () => {
     const replaced = [

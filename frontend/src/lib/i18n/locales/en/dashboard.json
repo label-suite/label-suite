@@ -35,7 +35,6 @@
       "annotator": {
         "title": "Conduct Data Labeling",
         "description": "View pending tasks, complete data labeling, and submit results.",
-        "cta": "Start Annotating",
         "note": "Once you're added to a task as an annotator, you can start annotating from the sidebar.",
         "steps": {
           "step1": {
@@ -55,7 +54,6 @@
       "reviewer": {
         "title": "Conduct Labeling Review",
         "description": "Review each annotator independently, correct results directly, and arbitrate disputes.",
-        "cta": "Start Reviewing",
         "note": "Once you're added to a task as a reviewer, you can start reviewing from the sidebar.",
         "steps": {
           "step1": {

@@ -16,10 +16,10 @@ import { useId } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
-import { annotationEntryHref, TASK_LIST_HREF } from "@/lib/route-paths";
+import { TASK_LIST_HREF } from "@/lib/route-paths";
 import { useFocusOnMount } from "@/lib/use-focus-on-mount";
 
-import { ActionEntryCard, type ActionEntryStep } from "./action-entry-card";
+import { ActionEntryCard, type ActionEntryBottom, type ActionEntryStep } from "./action-entry-card";
 
 /*
  * The role circles read data-palette.css directly through variable-reference
@@ -55,14 +55,18 @@ interface CardDeclaration {
   tone: string;
   /** The three steps, in order. */
   steps: readonly [StepDeclaration, StepDeclaration, StepDeclaration];
-  /** Where the CTA goes. */
-  href: string;
+  /**
+   * Card A's button target; cards B and C have none and show their `note`
+   * sentence instead, since a person without a task role cannot enter there.
+   */
+  href: string | null;
 }
 
 /**
- * Cards A, B and C (spec 02-01 §還沒有任務角色的人看到什麼 1–8; Logic Flow
- * 分段一 4–6; ui-design.md §元件與 design token for the Lucide names). The
- * links carry only the entry mark and the role (Q3; Hard Rules 5 and 6).
+ * Cards A, B and C (spec 02-01 §還沒有任務角色的人看到什麼 1–10; Logic Flow
+ * 分段一 4–6; ui-design.md §元件與 design token for the Lucide names). Only
+ * card A links, to the task list; cards B and C say how to start instead
+ * (Q24). No link names a task (Hard Rules 5 and 6).
  */
 const CARDS: readonly CardDeclaration[] = [
   {
@@ -85,7 +89,7 @@ const CARDS: readonly CardDeclaration[] = [
       { key: "step2", icon: SquarePen, tone: VIOLET_INK },
       { key: "step3", icon: Send, tone: VIOLET_INK },
     ],
-    href: annotationEntryHref("annotator"),
+    href: null,
   },
   {
     key: "reviewer",
@@ -96,7 +100,7 @@ const CARDS: readonly CardDeclaration[] = [
       { key: "step2", icon: Check, tone: INDIGO },
       { key: "step3", icon: ListChecks, tone: INDIGO },
     ],
-    href: annotationEntryHref("reviewer"),
+    href: null,
   },
 ];
 
@@ -118,6 +122,13 @@ function translateStep(
   };
 }
 
+/** Card A's button, or cards B and C's sentence, in the current language. */
+function translateBottom(t: TFunction<"dashboard">, card: CardDeclaration): ActionEntryBottom {
+  return card.href === null
+    ? { kind: "note", text: t(`entry.cards.${card.key}.note`) }
+    : { kind: "action", label: t(`entry.cards.${card.key}.cta`), href: card.href };
+}
+
 /** Props of {@link ActionEntrySection}. */
 export interface ActionEntrySectionProps {
   /**
@@ -128,7 +139,7 @@ export interface ActionEntrySectionProps {
   /**
    * Whether card A (建立標記專案) shows. It does not when 「建立新任務」 or
    * 「檢視任務列表」 is closed; cards B and C then split the width in two and the
-   * subtitle says two entry points (spec 02-01 §還沒有任務角色的人看到什麼 第 9 條).
+   * two-card subtitle shows (spec 02-01 §還沒有任務角色的人看到什麼 第 9 條, Q25).
    */
   showLeaderCard?: boolean;
 }
@@ -186,8 +197,7 @@ export function ActionEntrySection({
               translateStep(t, card.key, card.steps[1]),
               translateStep(t, card.key, card.steps[2]),
             ]}
-            cta={t(`entry.cards.${card.key}.cta`)}
-            href={card.href}
+            bottom={translateBottom(t, card)}
           />
         ))}
       </div>

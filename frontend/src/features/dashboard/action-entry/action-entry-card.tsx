@@ -22,6 +22,23 @@ export interface ActionEntryStep {
   description: string;
 }
 
+/** What sits at the bottom of a card: a button that is a router link, or a sentence. */
+export type ActionEntryBottom =
+  | {
+      /** Card A: a full-width CTA button. */
+      kind: "action";
+      /** The button text. */
+      label: string;
+      /** Where the button goes, from lib/route-paths. */
+      href: string;
+    }
+  | {
+      /** Cards B and C: a sentence in the button's place; not a link, not focusable. */
+      kind: "note";
+      /** The sentence. */
+      text: string;
+    };
+
 /** Props of {@link ActionEntryCard}; every text arrives translated. */
 export interface ActionEntryCardProps {
   /** The role icon in the large circle; decorative. */
@@ -34,18 +51,19 @@ export interface ActionEntryCardProps {
   description: string;
   /** The three steps, in order. */
   steps: readonly [ActionEntryStep, ActionEntryStep, ActionEntryStep];
-  /** The link text. */
-  cta: string;
-  /** Where the link goes, from lib/route-paths (design D4). */
-  href: string;
+  /** The button or the sentence at the bottom; never both (sidebar-task-role-disable D6). */
+  bottom: ActionEntryBottom;
 }
 
 /**
  * One action entry card (spec 02-01 §還沒有任務角色的人看到什麼; ui-design.md
  * §元件樹): a shadowless Card with a role circle, title, description, an ordered
- * list of three steps and a full-width CTA that is a router link, never
- * disabled (Q3). Font sizes follow the Q9 mapping; circle and icon sizes are
- * the prototype's literals (72/44px circles, 32/20px icons, 14px arrows).
+ * list of three steps and, at the bottom, either a full-width CTA that is a
+ * router link, never disabled (Q3), or a sentence in the same place that is
+ * not a link and not focusable, so the card has no click at all (spec 02-01
+ * Q23, Q24; sidebar-task-role-disable design D6). Font sizes follow the Q9
+ * mapping; circle and icon sizes are the prototype's literals (72/44px
+ * circles, 32/20px icons, 14px arrows).
  */
 export function ActionEntryCard({
   icon: RoleIcon,
@@ -53,8 +71,7 @@ export function ActionEntryCard({
   title,
   description,
   steps,
-  cta,
-  href,
+  bottom,
 }: ActionEntryCardProps) {
   const titleId = useId();
 
@@ -108,11 +125,18 @@ export function ActionEntryCard({
           </li>
         ))}
       </ol>
-      <div className="mt-auto w-full pt-(--space-sm)">
-        <Button asChild variant="cta" className={cn("w-full font-semibold", FOCUS_RING)}>
-          <Link to={href}>{cta}</Link>
-        </Button>
-      </div>
+      {bottom.kind === "action" ? (
+        <div className="mt-auto w-full pt-(--space-sm)">
+          <Button asChild variant="cta" className={cn("w-full font-semibold", FOCUS_RING)}>
+            <Link to={bottom.href}>{bottom.label}</Link>
+          </Button>
+        </div>
+      ) : (
+        // Where the button would be (prototype .workflow-role-hint, dashboard.components.css:160).
+        <p className="mt-auto w-full pt-(--space-sm) text-center text-(length:--text-meta) leading-(--leading-body) text-muted-foreground">
+          {bottom.text}
+        </p>
+      )}
     </Card>
   );
 }

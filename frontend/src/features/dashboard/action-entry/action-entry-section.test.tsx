@@ -1,10 +1,13 @@
 /**
  * The three action entry cards of the no-task-role layout (spec dashboard
- * Scenario「行動入口卡文案與步驟」「行動入口卡切換語言」「三張卡的按鈕都走到模組
- * 入口頁」「缺少翻譯時不中斷互動」; design D4, D5; clarification Q3, Q8, Q9, Q12).
+ * Scenario「行動入口卡文案與步驟」「行動入口卡切換語言」「缺少翻譯時不中斷互動」;
+ * dashboard-shell design D4, D5; sidebar-task-role-disable design D6; spec
+ * 02-01 Q24, Q25). Only card A has a button; cards B and C are notes: a
+ * sentence where the button was, not a link and not focusable.
  */
 import { act, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { changeInterfaceLanguage, i18n } from "@/lib/i18n";
@@ -12,11 +15,18 @@ import enDashboard from "@/lib/i18n/locales/en/dashboard.json";
 
 import { ActionEntrySection } from "./action-entry-section";
 
-/** Renders the section inside a router, since the buttons are router links. */
+/** Shows where the router is, so a test sees that nothing navigated. */
+function Where() {
+  const location = useLocation();
+  return <output aria-label="location">{location.pathname}</output>;
+}
+
+/** Renders the section inside a router, since card A's button is a router link. */
 function renderSection(focusOnMount = false, showLeaderCard = true) {
   return render(
-    <MemoryRouter useTransitions={false}>
+    <MemoryRouter useTransitions={false} initialEntries={["/dashboard/dashboard"]}>
       <ActionEntrySection focusOnMount={focusOnMount} showLeaderCard={showLeaderCard} />
+      <Where />
     </MemoryRouter>,
   );
 }
@@ -48,8 +58,10 @@ interface CardText {
   description: string;
   /** The three step names, in order. */
   steps: string[];
-  /** The link text. */
-  cta: string;
+  /** Card A's button text; cards B and C have none. */
+  cta?: string;
+  /** Cards B and C's sentence in the button's place. */
+  note?: string;
 }
 
 const ZH: CardText[] = [
@@ -63,13 +75,13 @@ const ZH: CardText[] = [
     title: "進行資料標記",
     description: "查看待辦任務，完成資料標記並送出結果。",
     steps: ["開啟任務", "進行標記", "送出標記"],
-    cta: "開始標記",
+    note: "被加入任務擔任標記員之後，就能從側欄開始標記。",
   },
   {
     title: "進行標記審核",
     description: "逐標記員獨立審核，直接修正結果，歧異交付仲裁。",
     steps: ["審核標記", "修正或仲裁", "完成審核"],
-    cta: "開始審核",
+    note: "被加入任務擔任審核員之後，就能從側欄開始審核。",
   },
 ];
 
@@ -84,22 +96,19 @@ const EN: CardText[] = [
     title: "Conduct Data Labeling",
     description: "View pending tasks, complete data labeling, and submit results.",
     steps: ["Open Task", "Annotate", "Submit Annotation"],
-    cta: "Start Annotating",
+    note: "Once you're added to a task as an annotator, you can start annotating from the sidebar.",
   },
   {
     title: "Conduct Labeling Review",
     description:
       "Review each annotator independently, correct results directly, and arbitrate disputes.",
     steps: ["Review Annotations", "Correct or Arbitrate", "Complete Review"],
-    cta: "Start Reviewing",
+    note: "Once you're added to a task as a reviewer, you can start reviewing from the sidebar.",
   },
 ];
 
-const HREFS = [
-  "/task-management/task-list",
-  "/annotation/annotation-list?entry=nav&role=annotator",
-  "/annotation/annotation-list?entry=nav&role=reviewer",
-];
+/** The one link on the section: card A's button to the task list. */
+const HREFS = ["/task-management/task-list"];
 
 /** Checks every card's title, description, step names and link text. */
 function expectCards(expected: CardText[]): void {
@@ -114,8 +123,22 @@ function expectCards(expected: CardText[]): void {
     expect(card).toHaveAccessibleName(text.title);
     expect(within(card).getByText(text.description)).toBeInTheDocument();
     expect(stepNames(card)).toEqual(text.steps);
-    expect(within(card).getByRole("link")).toHaveTextContent(text.cta);
+    expectBottom(card, text);
   });
+}
+
+/** Checks a card's bottom: card A's button, or cards B and C's sentence with no control. */
+function expectBottom(card: HTMLElement, text: CardText): void {
+  if (text.cta !== undefined) {
+    expect(within(card).getByRole("link")).toHaveTextContent(text.cta);
+    return;
+  }
+  expect(within(card).queryByRole("link")).toBeNull();
+  expect(within(card).queryByRole("button")).toBeNull();
+  const note = within(card).getByText(text.note ?? "");
+  expect(note.tagName).toBe("P");
+  expect(note).not.toHaveAttribute("tabindex");
+  expect(note).not.toHaveAttribute("role");
 }
 
 afterEach(() => {
@@ -125,7 +148,7 @@ afterEach(() => {
 });
 
 describe("ActionEntrySection", () => {
-  it("shows the section title, its subtitle and the three cards in Chinese", () => {
+  it("[02-01-S18] shows the section title, its subtitle and the three cards in Chinese", () => {
     renderSection();
 
     const region = screen.getByRole("region", { name: "開始你的第一個工作流程" });
@@ -174,17 +197,63 @@ describe("ActionEntrySection", () => {
     }
   });
 
-  it("links each card to its module entry, never disabled", () => {
+  it("[02-01-S02] gives only card A a button, a CTA link that is never disabled", () => {
     renderSection();
 
     const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(1);
     expect(links.map((link) => link.getAttribute("href"))).toEqual(HREFS);
+    const [cardA] = cards();
+    expect(cardA && within(cardA).getByRole("link")).toBe(links[0]);
     for (const link of links) {
       expect(link).not.toHaveAttribute("aria-disabled");
       expect(link).not.toHaveAttribute("disabled");
       expect(link).toHaveAttribute("data-variant", "cta");
     }
     expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("[02-01-S20] sends card A's button to the task list, and nothing links to the annotation list", () => {
+    renderSection();
+
+    expect(screen.getByRole("link", { name: "開始建立任務" })).toHaveAttribute(
+      "href",
+      "/task-management/task-list",
+    );
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.getAttribute("href")).not.toContain("/annotation/annotation-list");
+    }
+  });
+
+  it("[02-01-S95] gives cards B and C no button: a click on the card goes nowhere, Tab reaches only card A's button, and the sentence is where the button was", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    const [, cardB, cardC] = cards();
+    if (cardB === undefined || cardC === undefined) throw new Error("a card is missing");
+
+    expect(within(cardB).getByText(ZH[1]?.note ?? "")).toBeInTheDocument();
+    expect(within(cardC).getByText(ZH[2]?.note ?? "")).toBeInTheDocument();
+
+    await user.click(cardB);
+    await user.click(within(cardC).getByText(ZH[2]?.note ?? ""));
+    expect(screen.getByRole("status", { name: "location" })).toHaveTextContent(
+      "/dashboard/dashboard",
+    );
+
+    await user.tab();
+    expect(screen.getByRole("link", { name: "開始建立任務" })).toHaveFocus();
+    await user.tab();
+    expect(cardB.contains(document.activeElement)).toBe(false);
+    expect(cardC.contains(document.activeElement)).toBe(false);
+  });
+
+  it("places the sentence where the button was: the full-width bottom slot", () => {
+    renderSection();
+    const [, cardB] = cards();
+    const note = cardB && within(cardB).getByText(ZH[1]?.note ?? "");
+
+    expect(note).toHaveClass("mt-auto", "w-full", "text-muted-foreground", "text-center");
+    expect(cardB?.lastElementChild).toBe(note);
   });
 
   it("puts no task, task type, output type or view in any link", () => {
@@ -198,7 +267,7 @@ describe("ActionEntrySection", () => {
     }
   });
 
-  it("switches every text to English without remounting", async () => {
+  it("[02-01-S19] switches every text to English without remounting", async () => {
     renderSection();
 
     await toEnglish();
@@ -301,7 +370,7 @@ describe("ActionEntrySection without card A (權限設定關掉建立新任務�
     ).toBeInTheDocument();
   });
 
-  it("keeps cards B and C's content and buttons as they are with three cards", () => {
+  it("keeps cards B and C's content and sentences as they are with three cards", () => {
     renderSection(false, false);
 
     const [cardB, cardC] = cards();
@@ -313,18 +382,17 @@ describe("ActionEntrySection without card A (權限設定關掉建立新任務�
       if (text === undefined) throw new Error("no expected text");
       expect(within(card).getByText(text.description)).toBeInTheDocument();
       expect(stepNames(card)).toEqual(text.steps);
-      expect(within(card).getByRole("link")).toHaveTextContent(text.cta);
+      expectBottom(card, text);
     }
   });
 
-  it("只剩兩張卡時按鈕的去處不變: two links, annotator and reviewer, nothing to the task list", () => {
+  it("[02-01-S95] 只剩兩張卡時沒有任何按鈕: no link at all, only the two sentences", () => {
     renderSection(false, false);
 
-    const links = screen.getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(HREFS.slice(1));
-    expect(links.map((link) => link.textContent)).toEqual(["開始標記", "開始審核"]);
-    expect(screen.queryByRole("link", { name: "開始建立任務" })).not.toBeInTheDocument();
-    for (const link of links) expect(link.getAttribute("href")).not.toBe(HREFS[0]);
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByText(ZH[1]?.note ?? "")).toBeInTheDocument();
+    expect(screen.getByText(ZH[2]?.note ?? "")).toBeInTheDocument();
   });
 
   it("splits two columns evenly from 768px and one column below", () => {
