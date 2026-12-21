@@ -187,7 +187,7 @@ sequenceDiagram
   Repository->>DB: SELECT
   Service->>Service: check_stored(rows)
   alt reviewer × dataset.* 存成開
-    Service-->>Client: 5xx 矩陣不可信（既有錯誤碼，不回值）
+    Service-->>Client: 409 ADMIN_ROLE_MATRIX_STORED_INVALID，data 為 null（不回任何一格）
   else 全部合法
     Service-->>Client: 200 envelope
   end
@@ -195,22 +195,62 @@ sequenceDiagram
 
 ### Scenario: 預設矩陣的任務層初始值（06-02-S33）
 
-初始值只有兩處用到登錄表：升版寫入的種子（既有 revision `4180e5b4471c`，不改）與「與登錄表比對」的整合測試。新增的資料修正 revision 讓種子在升到 head 後與登錄表一致。
+初始值只有兩處用到登錄表：升版寫入的種子（既有 revision `4180e5b4471c`，不改）與「與登錄表比對」的整合測試。後者讀的**不是**升到 head 的矩陣，而是 `backend/tests/integration/conftest.py` 的 `reset_matrix` 夾具重寫出的 62 格與版本 1：夾具刪光兩張表後，用 `4180e5b4471c` 的 `_initial_cells` 字面種子再寫一次，所以審核員三格會是開。apply 時要改這個夾具：種子寫完後，用新 revision 的 `REVIEWER_DATASET_CELLS`（以 `script.module` 取，與取 `_initial_cells` 同一做法）把三格設成關，版本維持 1（夾具不跑遷移，不加一）。升到 head 的真實遷移路徑（版本由 1 變 2）另由遷移的整合測試驗。
 
 ```mermaid
 sequenceDiagram
-  participant Alembic
-  participant Seed as revision 4180e5b4471c
-  participant Fix as reset_reviewer_dataset_cells
-  participant DB
   participant Test as 整合測試（parity）
-  Alembic->>Seed: upgrade（寫 62 格初始值，審核員三格為開）
-  Seed->>DB: INSERT
-  Alembic->>Fix: upgrade
-  Fix->>DB: UPDATE 三格 allowed=false WHERE allowed
-  Fix->>DB: 有改到才 UPDATE version = version + 1
-  Test->>DB: 讀 head 的矩陣
+  participant Fixture as reset_matrix 夾具
+  participant Seed as revision 4180e5b4471c（_initial_cells）
+  participant Fix as 新 revision（REVIEWER_DATASET_CELLS）
+  participant DB
+  Test->>Fixture: reset_matrix(engine)
+  Fixture->>DB: DELETE 兩張表
+  Fixture->>Seed: _initial_cells(now)
+  Seed-->>Fixture: 62 格（審核員三格為開）
+  Fixture->>DB: INSERT 62 格
+  Fixture->>Fix: 取 REVIEWER_DATASET_CELLS
+  Fix-->>Fixture: 三組 (role_key, permission_key)
+  Fixture->>DB: UPDATE 三格 allowed=false
+  Fixture->>DB: INSERT 版本列 version=1（不加一）
+  Test->>DB: 讀矩陣
   Test->>Test: 與 applicable_cells() 逐格相同
+```
+
+### Scenario: 沒有任務角色時點擊標記作業（07-01-S13）、在別的任務有角色時點擊標記作業（07-01-S14）；資料集分析被擋下（07-01-S19）
+
+點擊一個畫成可點的「標記作業」或「資料集分析」時，前端先重新讀一次 `getTaskRoleSummary`，再決定落點（design D4）。後端沒有新工作，圖只標出資料來源邊界：每次點擊都是一次 `no-store` 的即時讀取，不經快取。
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Auth as get_current_principal
+  participant Router as TaskSelfServiceRouter
+  participant Service as TaskRoleSummaryService
+  participant Repository as TaskMembershipRepository
+  participant DB
+  Client->>Auth: GET /api/v1/task-role-summary（點擊時，cookie）
+  alt 沒有有效登入狀態
+    Auth-->>Client: 401
+    Note over Client: 交給既有的登入失效處理，不顯示被擋下說明
+  else 登入有效
+    Auth->>Router: Principal
+    Router->>Service: summarize(principal)
+    Service->>Repository: held_roles(principal.user_id)
+    Repository->>DB: 生效中的成員身分
+    Service-->>Router: held_roles
+    Router-->>Client: 200 envelope（no-store）
+    alt 標記作業且 held_roles 為空
+      Note over Client: 回儀表板並顯示說明（S13）
+    else 資料集分析且 held_roles 沒有 project_leader
+      Note over Client: 回任務列表並顯示說明（S19）
+    else 其餘
+      Note over Client: 前往連結（S14 在別的任務有角色時照常進標記清單）
+    end
+  end
+  opt 讀取失敗（5xx 或網路）
+    Note over Client: 不擋，照連結前往（clarification Q7）
+  end
 ```
 
 ### Scenario: 不是專案負責人時資料集分析顯示但停用（07-01-S96）

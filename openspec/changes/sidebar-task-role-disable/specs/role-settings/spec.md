@@ -1,5 +1,36 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: 讀取矩陣回傳整份已儲存的矩陣
+
+系統管理員讀 `GET /api/v1/role-matrix` SHALL 得 `200`，`data` 恰含 `version`、`roles`（5 個，依 `user`、`super_admin`、`project_leader`、`reviewer`、`annotator`）、`keys`（24 個鍵，各帶 `layer`、`section`、`enabled`）與 `cells`（62 個適用格，各帶 `allowed`、`fixed`）；錯層格 MUST NOT 在 `cells` 裡。`keys`、`cells` 依顯示順序（六段、登錄順序、角色欄）。固定格（平台層 12 格、任務層上限外 26 格（含審核員的資料集三格））`fixed` 為 `true`，其餘 `false`。
+
+來源：06-02 §權限鍵、§適用格 第 1、3、6 條、§五個已登錄待啟用的鍵 第 5 條、§資料欄位、§固定格不能改 第 6、7 條；06-02-S11、S30、06-02-S40「待啟用的鍵仍有適用列」；api-contract §getRoleMatrix；本 change clarification Q2；06-02 §固定格不能改 第 6 條、Q43。
+
+#### Scenario: 適用格的總數
+
+- **WHEN** 系統管理員讀取矩陣
+- **THEN** `cells` 恰有 62 筆：平台層的 10 個鍵各有 `user`、`super_admin` 兩格，任務層的 14 個鍵各有 `project_leader`、`reviewer`、`annotator` 三格
+- **AND** 沒有任何一筆是平台層鍵配任務角色或任務層鍵配系統角色
+
+#### Scenario: 待啟用的鍵仍有適用列
+
+- **WHEN** 系統管理員讀取矩陣，並在角色設定頁按「編輯」
+- **THEN** `task.lifecycle.manage`、`task.delete`、`annotation.exception.resolve`、`annotation.dispute.adjudicate` 各有三格、`admin.platform_overview.view` 有兩格，都算在 62 格內，這五個鍵的 `enabled` 為 `false`
+- **AND** 畫面上這五列沒有任何待啟用的標示
+- **AND** 四個任務層待啟用鍵的審核員與標記員共 8 格是 `fixed: true`，在編輯模式下停用並帶鎖頭；同四個鍵的專案負責人 4 格是 `fixed: false`，在編輯模式下可以勾選
+
+#### Scenario: 儲存後重整仍是最新設定
+
+- **WHEN** 系統管理員把專案負責人的「以審核員身分審核」改成開並儲存成功，接著重新整理頁面
+- **THEN** 矩陣顯示專案負責人的「以審核員身分審核」為開，版本為儲存後的值；24 列與 62 格都完整載入
+
+#### Scenario: 固定格的總數
+
+- **WHEN** 系統管理員讀取矩陣，清點 `fixed` 為 `true` 的格
+- **THEN** 恰有 38 格：平台層 12 格、任務層 26 格（含審核員的 `dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view`），其餘 24 格 `fixed` 為 `false`
+
 ## REMOVED Requirements
 
 ### Requirement: 固定格有鎖頭且改不動
@@ -12,7 +43,7 @@
 
 ### Requirement: 固定格有鎖頭且改不動，共 38 格
 
-固定格 SHALL 在兩種模式下都停用並帶鎖頭，共 38 格：系統管理員 × 五個系統管理類鍵、平台成員 × 五個系統管理類鍵、兩種系統角色 × 「檢視儀表板」，以及任務角色欄裡 PRD 上限外的 26 格（06-02 §固定格不能改 第 6 條，含審核員的「看任務統計」「看品質分析」「看資料匯入與版本」）。鎖頭的滑鼠提示與可存取名稱依該格的值為 `固定開啟，不能修改` 或 `固定關閉，不能修改`（英文 `Always on, can't be changed`／`Always off, can't be changed`）。專案負責人 × 「以審核員身分審核」不是固定格。繞過畫面送出改了固定格的儲存 MUST 被拒絕。
+固定格 SHALL 在兩種模式下都停用並帶鎖頭，共 38 格：系統管理員 × 五個系統管理類鍵、平台成員 × 五個系統管理類鍵、兩種系統角色 × 「檢視儀表板」，以及任務角色欄裡 PRD 上限外的 26 格（06-02 §固定格不能改 第 6 條，含審核員的「看任務統計」「看品質分析」「看資料匯入與版本」）。鎖頭的滑鼠提示與可存取名稱依該格的固定值而定，字面見 Scenario。專案負責人 × 「以審核員身分審核」不是固定格。繞過畫面送出改了固定格的儲存 MUST 被拒絕。
 
 來源：06-02 §固定格不能改 第 1、2、4、6、7 條、§卡控機制 第 5–7 列與 #1019 標示的列、§已確認決議 Q21、Q40、Q41、Q43；06-02-S26、S27、S28、06-02-S78「上限外的任務層格固定關閉」、06-02-S82「專案負責人的以審核員身分審核打得開」、06-02-S83「專案負責人的以審核員身分審核存得下」、06-02-S85「審核員的資料集三格固定關閉」。
 
