@@ -44,6 +44,8 @@ export interface ShellNavItem {
   current: boolean;
   /** The submenu entries; only System Administration has them. */
   children?: readonly ShellSubNavItem[];
+  /** A click on it is being checked before navigating; drawn as `aria-busy`. */
+  busy?: boolean;
 }
 
 /** Called on every click of a sidebar link, before the router follows it. */

@@ -89,6 +89,33 @@ describe("BlockedNotice", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(DATASET_ZH);
   });
 
+  it("[07-01-S19] shows the project-lead explanation once as an info alert, then clears the router state", async () => {
+    const current = await arriveBlocked(blockedNoticeState("datasetAnalysis"));
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(DATASET_ZH);
+    expect(alert).toHaveAttribute("data-variant", "info");
+    await waitFor(() => {
+      expect(current.state.location.state).toBeNull();
+    });
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("shows the project-lead explanation in English", async () => {
+    await act(async () => {
+      await changeInterfaceLanguage("en");
+    });
+
+    await arriveBlocked(blockedNoticeState("datasetAnalysis"));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Dataset analysis is only for project leads, and you don't lead any task right now.",
+    );
+    await act(async () => {
+      await changeInterfaceLanguage("zh-TW");
+    });
+  });
+
   it("shows the profile-settings explanation once, then clears the router state", async () => {
     const current = await arriveBlocked(blockedNoticeState("profileView"));
 

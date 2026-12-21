@@ -36,6 +36,8 @@ export function NavItemLink({ item, viewport, collapsed, onNavClick }: NavItemLi
       // On a phone the visible text carries soft hyphens; the name stays the plain label.
       aria-label={phone ? label : undefined}
       aria-current={item.current ? "page" : undefined}
+      // A click is being checked before navigating; the look does not change.
+      aria-busy={item.busy === true ? true : undefined}
       data-current={item.current}
       onClick={(event) => {
         onNavClick?.(item, event);
