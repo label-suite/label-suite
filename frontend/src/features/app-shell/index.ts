@@ -119,6 +119,7 @@ export {
 export {
   NO_TASK_ROLE,
   TaskRoleSourceProvider,
+  fetchLatestHeldRoles,
   reportCurrentTaskRoles,
   useTaskRoleSource,
   type TaskRoleAnswer,
