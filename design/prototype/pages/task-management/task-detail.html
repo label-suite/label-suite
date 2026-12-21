@@ -105,8 +105,13 @@
     .skeleton-line.title { width: 220px; height: 20px; margin-bottom: 14px; }
     .skeleton-line.body { width: 100%; height: 12px; margin-bottom: 10px; }
     .skeleton-line.body.short { width: 65%; }
-    /* 依 #763 clarification Q11（ui-design W5，維護者 2026-12-17 確認）：讀到角色前，分頁列
-       保留同高度、只見骨架，不先畫六個分頁再收掉一個。 */
+
+    @keyframes pulse {
+      0% { opacity: 0.55; }
+      100% { opacity: 0.95; }
+    }
+    /* 本頁專用，不屬上方逐字複製的 skeleton 正典。依 #763 clarification Q11（ui-design W5，維護者
+       2026-12-17 確認）：讀到角色前，分頁列保留同高度、只見骨架，不先畫六個分頁再收掉一個。 */
     .admin-tabs.is-loading { position: relative; }
     .admin-tabs.is-loading [role="tab"] { visibility: hidden; }
     .admin-tabs-skeleton { display: none; }
@@ -115,11 +120,6 @@
       position: absolute; inset: 0; padding: 0 20px;
     }
     .admin-tabs-skeleton .skeleton-line { width: 64px; height: 12px; }
-
-    @keyframes pulse {
-      0% { opacity: 0.55; }
-      100% { opacity: 0.95; }
-    }
 
     /* .panel 外框在 pages/shared/card.css（#423, G-41） */
     .panel { margin-bottom: var(--space-md); }

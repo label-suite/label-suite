@@ -41,7 +41,7 @@
 | `.mini-btn` | #423 起用正典 `pages/shared/button.css` 的小尺寸 variant，本頁不再重新定義 → G-37 |
 | `.panel`（`:124`） | 容器在 `pages/shared/card.css`，和 `dashboard` 共用；本頁只加 `margin-bottom`（#423）→ [Card](../components/card.md)、G-41 |
 | `.toggle-switch` | 用 `task-config.css` 的正典版（40×22、開啟色 `--color-primary`）；本頁的重新定義（42×24、`--color-cta`）已於 #423 刪除 → G-42 |
-| `.skeleton-*`（`:90`–`:122`） | [Skeleton](../components/skeleton.md)：與 showcase 的 pulse 變體逐字相同（`components-showcase.html:437` 起） |
+| `.skeleton-*`（`:90`–`:112`） | [Skeleton](../components/skeleton.md)：與 showcase 的 pulse 變體逐字相同（`components-showcase.html:437` 起）；其後的 `.admin-tabs-skeleton`（`task-detail.html:113`–`:122`）是本頁專用的分頁列骨架（#763 W5），不屬逐字複製 |
 | `.toast*` | [Toast](../components/toast.md)：#423 起 `showToast` 依 `TOAST_DURATIONS`（`:12753`）分級，error 只能手動關 → G-39 |
 | `.breadcrumb`（`:49`–`:51`） | 本頁一行式的版本 |
 
