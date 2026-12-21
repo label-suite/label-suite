@@ -68,8 +68,13 @@ test("[02-01-S15] 讀取失敗不改用其他版面", async ({ page }) => {
 
   await expect(page.getByRole("region", { name: ENTRY_TITLE })).toHaveCount(0);
   await expect(page.getByText("平台使用者統計")).toHaveCount(0);
-  for (const cta of ["開始建立任務", "開始標記", "開始審核"]) {
-    await expect(page.getByRole("link", { name: cta })).toHaveCount(0);
+  // Neither card A's button nor the sentences cards B and C carry where theirs were.
+  await expect(page.getByRole("link", { name: "開始建立任務" })).toHaveCount(0);
+  for (const note of [
+    "被加入任務擔任標記員之後，就能從側欄開始標記。",
+    "被加入任務擔任審核員之後，就能從側欄開始審核。",
+  ]) {
+    await expect(page.getByText(note)).toHaveCount(0);
   }
 });
 

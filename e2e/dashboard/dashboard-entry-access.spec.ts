@@ -86,7 +86,7 @@ test("儀表板：行動入口（三張卡，兩格都開）1470", async ({ page
 
   await expect(section(page)).toBeVisible();
   await expect(cards(page)).toHaveCount(3);
-  await expect(page.getByText("從三個行動入口開始，快速達成第一個可交付成果")).toBeVisible();
+  await expect(page.getByText("建立一個任務，或等專案負責人把你加入任務。")).toBeVisible();
   const { section: block, cards: boxes } = await layoutOf(page);
   const [first, second, third] = boxes;
   if (first === undefined || second === undefined || third === undefined) throw new Error("cards");
@@ -119,7 +119,7 @@ for (const [label, closed] of [
     ]);
     await expect(page.getByText("建立標記專案")).toHaveCount(0);
     await expect(page.getByText("開始建立任務")).toHaveCount(0);
-    await expect(page.getByText("從兩個行動入口開始，快速達成第一個可交付成果")).toBeVisible();
+    await expect(page.getByText("等專案負責人把你加入任務，就能開始標記或審核。")).toBeVisible();
     const { section: block, cards: boxes } = await layoutOf(page);
     const [left, right] = boxes;
     if (left === undefined || right === undefined) throw new Error("cards");
@@ -130,17 +130,14 @@ for (const [label, closed] of [
     expect(Math.abs(left.x - block.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(right.x + right.width - (block.x + block.width))).toBeLessThanOrEqual(1);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-    // The two buttons keep their places and no action link points at the task list
-    // (the sidebar's own 任務管理 entry is outside the section).
-    await expect(page.getByRole("link", { name: "開始標記" })).toHaveAttribute(
-      "href",
-      "/annotation/annotation-list?entry=nav&role=annotator",
+    // Cards B and C are notes: no action link at all, each with its sentence where a button was.
+    await expect(section(page).getByRole("link")).toHaveCount(0);
+    await expect(cards(page).nth(0)).toContainText(
+      "被加入任務擔任標記員之後，就能從側欄開始標記。",
     );
-    await expect(page.getByRole("link", { name: "開始審核" })).toHaveAttribute(
-      "href",
-      "/annotation/annotation-list?entry=nav&role=reviewer",
+    await expect(cards(page).nth(1)).toContainText(
+      "被加入任務擔任審核員之後，就能從側欄開始審核。",
     );
-    await expect(section(page).locator("a[href='/task-management/task-list']")).toHaveCount(0);
   });
 }
 

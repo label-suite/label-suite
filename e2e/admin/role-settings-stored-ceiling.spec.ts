@@ -1,7 +1,8 @@
 /**
  * A stored matrix with a task cell outside the PRD ceiling switched on (spec
- * role-settings 「存檔裡上限外的格被打開也整份拒絕載入」; role-ceiling-fixed-cells
- * tasks 4.3, design decision 7). The API refuses to store such a cell, so
+ * role-settings 「存檔裡上限外的格被打開也整份拒絕載入」, 「存檔裡審核員的資料集格被
+ * 打開也整份拒絕載入」; role-ceiling-fixed-cells tasks 4.3, design decision 7;
+ * sidebar-task-role-disable tasks 6.1). The API refuses to store such a cell, so
  * shared/task_db.py writes it into this run's database.
  *
  * While the cell is on, the whole stored matrix is refused, so every journey
@@ -27,6 +28,7 @@ const DESCRIPTION =
 test.afterEach(() => {
   // Whatever happened, the stored matrix is valid again for the next run.
   setTaskCell("annotator", "task.detail.view", false);
+  setTaskCell("reviewer", "dataset.stats.view", false);
 });
 
 /** The banner's title, description and 重試; no cell; 編輯 disabled. */
@@ -55,4 +57,16 @@ test("[06-02-S80] 存檔裡上限外的格被打開也整份拒絕載入 at 1470
   await page.reload();
   await expectRefused(page);
   await expect(page.getByRole("group", { name: "角色類型" })).toHaveCount(0);
+});
+
+test("[06-02-S80] 存檔裡審核員的資料集格被打開也整份拒絕載入: the stored-invalid banner, no cell, 編輯 disabled", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1470, height: 900 });
+  await signIn(page, createAccount({ name: "管理員", role: "super_admin" }));
+  setTaskCell("reviewer", "dataset.stats.view", true);
+
+  await page.goto(PAGE_PATH);
+
+  await expectRefused(page);
 });

@@ -218,12 +218,14 @@ const PHONE = { width: 375, height: 667 };
 const TABLET = { width: 820, height: 1180 };
 const DESKTOP = { width: 1280, height: 800 };
 const BLOCKED_ANNOTATION = "你目前在任何任務都沒有標記或審核角色，所以還不能進入標記作業。";
-const CARD_HREFS = [
-  "/task-management/task-list",
-  "/annotation/annotation-list?entry=nav&role=annotator",
-  "/annotation/annotation-list?entry=nav&role=reviewer",
+/** Card A's button, the only action link on the page (spec dashboard, 02-01-S20). */
+const CARD_A_CTA = "開始建立任務";
+const CARD_A_HREF = "/task-management/task-list";
+/** Where cards B and C had their buttons, each now carries one sentence (02-01-S95). */
+const CARD_NOTES = [
+  "被加入任務擔任標記員之後，就能從側欄開始標記。",
+  "被加入任務擔任審核員之後，就能從側欄開始審核。",
 ];
-const CARD_CTAS = ["開始建立任務", "開始標記", "開始審核"];
 /** Field and parameter names that would mean an answer or a test-set marker reached the page. */
 const ANSWER_NAMES = /answer|groundTruth|ground_truth|gold|isTest|is_test/i;
 /** Parameter names the card links must not carry (spec dashboard, Q3). */
@@ -414,7 +416,8 @@ test.describe("acceptance: layouts and copy", () => {
 
     const section = entrySection(page);
     await expect(section).toBeVisible();
-    await expect(section).toContainText("從三個行動入口開始，快速達成第一個可交付成果");
+    await expect(section).toContainText("建立一個任務，或等專案負責人把你加入任務。");
+    await expect(section).not.toContainText("三個行動入口");
     expect((await boxOf(header(page))).y).toBeLessThan((await boxOf(section)).y);
     const cards = section.getByRole("article");
     await expect(cards).toHaveCount(3);
@@ -446,8 +449,15 @@ test.describe("acceptance: layouts and copy", () => {
         await expect(items.nth(step).locator("strong")).toHaveText(name);
       }
       const link = article.getByRole("link");
-      await expect(link).toHaveText(CARD_CTAS[index] ?? "");
-      await expect(link).toHaveAttribute("href", CARD_HREFS[index] ?? "");
+      if (index === 0) {
+        await expect(link).toHaveText(CARD_A_CTA);
+        await expect(link).toHaveAttribute("href", CARD_A_HREF);
+      } else {
+        // Cards B and C have no button: their sentence sits where it was.
+        await expect(link).toHaveCount(0);
+        await expect(article.getByRole("button")).toHaveCount(0);
+        await expect(article).toContainText(CARD_NOTES[index - 1] ?? "");
+      }
     }
     await expect(cards.nth(1).locator("ol > li").nth(2)).toContainText(
       "自我檢查標記一致性，送出標記結果",
@@ -480,7 +490,7 @@ test.describe("acceptance: layouts and copy", () => {
     const section = entrySection(page, "Start Your First Workflow");
     await expect(section).toBeVisible();
     await expect(section).toContainText(
-      "Use these three action entry points to reach your first success quickly.",
+      "Create a task, or wait for a project lead to add you to one.",
     );
     const cards = section.getByRole("article");
     await expect(cards.getByRole("heading", { level: 3 })).toHaveText([
@@ -488,11 +498,14 @@ test.describe("acceptance: layouts and copy", () => {
       "Conduct Data Labeling",
       "Conduct Labeling Review",
     ]);
-    await expect(cards.getByRole("link")).toHaveText([
-      "Start Creating Task",
-      "Start Annotating",
-      "Start Reviewing",
-    ]);
+    // Only card A has a button; cards B and C say how to get started instead.
+    await expect(cards.getByRole("link")).toHaveText(["Start Creating Task"]);
+    await expect(cards.nth(1)).toContainText(
+      "Once you're added to a task as an annotator, you can start annotating from the sidebar.",
+    );
+    await expect(cards.nth(2)).toContainText(
+      "Once you're added to a task as a reviewer, you can start reviewing from the sidebar.",
+    );
     await expect(cards.locator("ol > li strong")).toHaveText([
       "Create Task",
       "Upload Data",
@@ -577,33 +590,48 @@ test.describe("acceptance: layouts and copy", () => {
 });
 
 test.describe("acceptance: links", () => {
-  test("三張卡的按鈕都走到模組入口頁 / 從儀表板行動入口卡進入不被擋下", async ({ page }) => {
-    await recordHistory(page);
+  test("[02-01-S20] 卡 A 的按鈕走到任務列表: the only action link, to the task list, carrying no task", async ({
+    page,
+  }) => {
     await signInAs(page, "user");
 
     const links = entrySection(page).getByRole("link");
-    for (const [index, href] of CARD_HREFS.entries()) {
-      const link = links.nth(index);
-      await expect(link).toHaveAttribute("href", href);
-      await expect(link).toBeEnabled();
-      expect(await link.getAttribute("aria-disabled")).toBeNull();
-      const params = new URL(href, "https://example.invalid").searchParams;
-      for (const name of TASK_PARAMS) {
-        expect(params.has(name), `${href} has no ${name}`).toBe(false);
-      }
+    await expect(links).toHaveCount(1);
+    const link = links.first();
+    await expect(link).toHaveText(CARD_A_CTA);
+    await expect(link).toHaveAttribute("href", CARD_A_HREF);
+    await expect(link).toBeEnabled();
+    expect(await link.getAttribute("aria-disabled")).toBeNull();
+    const params = new URL(CARD_A_HREF, "https://example.invalid").searchParams;
+    for (const name of TASK_PARAMS) {
+      expect(params.has(name), `${CARD_A_HREF} has no ${name}`).toBe(false);
     }
+    // Nothing on the page links to the annotation list: the sidebar is the way in (07-01 Q29).
+    await expect(page.locator('a[href^="/annotation/annotation-list"]')).toHaveCount(0);
+  });
 
-    for (const name of ["開始標記", "開始審核"]) {
-      const href = await page.getByRole("link", { name }).getAttribute("href");
+  test("[02-01-S95] 卡 B 與卡 C 沒有按鈕: a sentence where the button was, and a click on the card stays on the dashboard", async ({
+    page,
+  }) => {
+    await recordHistory(page);
+    await signInAs(page, "user");
+    const cards = entrySection(page).getByRole("article");
+
+    for (const [index, note] of CARD_NOTES.entries()) {
+      const card = cards.nth(index + 1);
+      await expect(card.getByRole("link")).toHaveCount(0);
+      await expect(card.getByRole("button")).toHaveCount(0);
+      const sentence = card.getByText(note, { exact: true });
+      await expect(sentence).toBeVisible();
+      expect(await sentence.getAttribute("tabindex")).toBeNull();
+
       const read = await resetHistory(page);
-      await page.getByRole("link", { name }).click();
-      // The entry pages do not exist yet (#773), so the router ends on the dashboard again.
-      await expect.poll(async () => (await read())[0]).toBe(href);
+      await card.click();
+      await sentence.click();
+      expect(await read()).toEqual([]);
       await expect(page).toHaveURL(pathIs(LANDING_PATH));
-      await expect(header(page)).toBeVisible();
-      await expect(entrySection(page)).toBeVisible();
-      await expect(page.getByText(BLOCKED_ANNOTATION)).toHaveCount(0);
     }
+    await expect(page.getByText(BLOCKED_ANNOTATION)).toHaveCount(0);
   });
 });
 
@@ -697,7 +725,7 @@ test.describe("acceptance: keyboard", () => {
     await signInAs(page, "user");
     // The cards (and their CTAs) draw only after the entry-access read; Tab before that finds nothing.
     await expect(entrySection(page)).toBeVisible();
-    await expect(page.getByRole("link", { name: CARD_CTAS[0] ?? "" })).toBeVisible();
+    await expect(page.getByRole("link", { name: CARD_A_CTA })).toBeVisible();
 
     // Leave the sidebar: its last control is 登出; the next Tabs cross the
     // workspace tab strip (the tab, its close button, the overview trigger)
@@ -707,11 +735,12 @@ test.describe("acceptance: keyboard", () => {
       await page.keyboard.press("Tab");
       await expect(page.locator(":focus")).toHaveAccessibleName(name);
     }
-    for (const [index, name] of CARD_CTAS.entries()) {
+    {
+      const name = CARD_A_CTA;
       await page.keyboard.press("Tab");
       const focused = page.locator(":focus");
       await expect(focused).toHaveAccessibleName(name);
-      await expect(focused).toHaveAttribute("href", CARD_HREFS[index] ?? "");
+      await expect(focused).toHaveAttribute("href", CARD_A_HREF);
       // Button carries transition-all, so the outline animates in from the initial
       // `medium` (3px) width; wait for it to settle instead of reading mid-transition.
       const readRing = () =>
@@ -741,22 +770,22 @@ test.describe("acceptance: keyboard", () => {
         });
     }
 
-    for (const [index, name] of CARD_CTAS.entries()) {
-      const read = await resetHistory(page);
-      await page.getByRole("link", { name }).focus();
-      await page.keyboard.press("Enter");
-      await expect.poll(async () => (await read())[0]).toBe(CARD_HREFS[index]);
-      if (CARD_HREFS[index] === "/task-management/task-list") {
-        // The task list is a real page now: come back to the dashboard for the next card.
-        await expect(page.getByRole("heading", { level: 1, name: "任務列表" })).toBeVisible();
-        await page
-          .getByRole("navigation", { name: "主導覽" })
-          .getByRole("link", { name: "儀表板" })
-          .click();
-      }
-      await expect(header(page)).toBeVisible();
-      await expect(entrySection(page)).toBeVisible();
+    // 說明卡不在 Tab 順序裡: the next Tab leaves the content area without stopping on card B or C.
+    await page.keyboard.press("Tab");
+    const cards = entrySection(page).getByRole("article");
+    for (const index of [1, 2]) {
+      expect(
+        await cards.nth(index).evaluate((card) => card.contains(document.activeElement)),
+        `focus is not inside card ${String(index)}`,
+      ).toBe(false);
     }
+    await expect(page.getByRole("main").locator(":focus")).toHaveCount(0);
+
+    const read = await resetHistory(page);
+    await page.getByRole("link", { name: CARD_A_CTA }).focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await read())[0]).toBe(CARD_A_HREF);
+    await expect(page.getByRole("heading", { level: 1, name: "任務列表" })).toBeVisible();
   });
 });
 

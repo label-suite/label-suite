@@ -7,10 +7,13 @@
  *
  * Partial scenarios carry their ID and check this change's half only, as the
  * title says: 07-01-S03 (the third item reads 審核作業; matching the
- * annotation workspace's breadcrumb waits for #777, which builds it) and
- * 07-01-S14 (not blocked and sent to the annotation list's address; the list
- * itself waits for #1028). 07-01-S05 and S06 are partial in the Vitest of
- * features/app-shell/sidebar/, since an annotator cannot open task detail.
+ * annotation workspace's breadcrumb waits for #777, which builds it),
+ * 07-01-S14 (not blocked and sent to the annotation list's address; the page
+ * half, the list itself, is handed over to #773), and 07-01-S05 and S06 (the
+ * sidebar half; the page where the current task is an annotator's is #773's).
+ * An annotator cannot open task detail, the one page that names a current
+ * task, so for S05 and S06 the detail read of a task the account reviews is
+ * answered with `annotator` as its role (sidebar-task-role-disable tasks 6.1).
  * Waits are web-first assertions or expect.poll.
  */
 import type { Locator, Page } from "@playwright/test";
@@ -37,7 +40,9 @@ function mainNav(page: Page): Locator {
 
 /** The sidebar's top-level items, in order. */
 function navItems(page: Page): Locator {
-  return mainNav(page).locator(":scope > a, :scope > div > button, :scope > div > a");
+  return mainNav(page).locator(
+    ":scope > a, :scope > div > button, :scope > div > a, :scope > [data-nav-disabled]",
+  );
 }
 
 /** The third item. */
@@ -118,6 +123,50 @@ test("[07-01-S03] 審核員看到審核作業 (this change's half: the third ite
   await expect(roleLabel(page)).toHaveText("審核員");
 });
 
+/**
+ * Opens task detail of `task`, which `account` reviews, with the detail read
+ * answering `annotator` as the account's role in it: the current task is then
+ * an annotator's, as on the pages #773 builds.
+ */
+async function openAsAnnotatorsTask(page: Page, task: TestTask): Promise<void> {
+  await page.route(`**/api/v1/tasks/${task.id}`, async (route) => {
+    if (route.request().method() !== "GET") {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: { viewer: { roles: string[] } } | null };
+    if (body.data !== null) body.data.viewer.roles = ["annotator"];
+    await route.fulfill({ response, json: body });
+  });
+  await openDetail(page, task.id, task.name);
+}
+
+test("[07-01-S05] 標記員看到標記作業（側欄半段）: the current task is an annotator's, so the third item reads 標記作業 and links to the annotation list; the page is #773's", async ({
+  page,
+}) => {
+  const account = createAccount({ name: "標記員側欄" });
+  const task = taskWith(account, "reviewer");
+  await signedIn(page, account);
+
+  await openAsAnnotatorsTask(page, task);
+
+  await expect(thirdItem(page)).toHaveText("標記作業");
+  await expect(thirdItem(page)).toHaveAttribute("href", "/annotation/annotation-list?entry=nav");
+});
+
+test("[07-01-S06] 標記員的角色標示讀作標記員（側欄半段）: the current task is an annotator's; the page is #773's", async ({
+  page,
+}) => {
+  const account = createAccount({ name: "標記員角色標示" });
+  const task = taskWith(account, "reviewer");
+  await signedIn(page, account);
+
+  await openAsAnnotatorsTask(page, task);
+
+  await expect(roleLabel(page)).toHaveText("標記員");
+});
+
 /** Records every main-frame address `page` visits from now on. */
 function visitedUrls(page: Page): string[] {
   const visited: string[] = [];
@@ -133,14 +182,14 @@ async function clickThroughToAnnotation(page: Page): Promise<void> {
 
   await thirdItem(page).click();
 
-  // The click goes through to the annotation list's address; that page is #1028's.
+  // The click goes through to the annotation list's address; that page is #773's.
   await expect
     .poll(() => visited.some((url) => /\/annotation\/annotation-list\?entry=nav$/.test(url)))
     .toBe(true);
   await expect(page.getByText(BLOCKED_ANNOTATION)).toHaveCount(0);
 }
 
-test("[07-01-S14] 在別的任務有角色時點擊標記作業 (this change's half: not blocked, sent to the annotation list's address; the list itself waits for #1028)", async ({
+test("[07-01-S14] 在別的任務有角色時點擊標記作業（側欄半段）: not blocked, the first stop is the annotation list's address; the page half is handed over to #773", async ({
   page,
 }) => {
   const account = createAccount({ name: "別的任務的標記員" });
@@ -154,7 +203,7 @@ test("[07-01-S14] 在別的任務有角色時點擊標記作業 (this change's h
   await clickThroughToAnnotation(page);
 });
 
-test("[07-01-S14] 角色來源還在讀取時點擊標記作業不被擋 (this change's half: not blocked while the summary has not answered; the list itself waits for #1028)", async ({
+test("[07-01-S14] 角色來源還在讀取時點擊標記作業不被擋（側欄半段）: not blocked while the summary has not answered; the page half is handed over to #773", async ({
   page,
 }) => {
   const account = createAccount({ name: "讀取中的標記員" });
