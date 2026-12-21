@@ -183,7 +183,7 @@ export const EPICS: Epic[] = [
   {
     id: "E6",
     name: "資料集",
-    oneLiner: "讓專案負責人與審核員在標記過程中就看到統計、IAA 與資料來源版本。",
+    oneLiner: "讓專案負責人在標記過程中就看到統計、IAA 與資料來源版本。",
     goals: ["G4", "G1"],
     horizon: "quarter",
     scope: "規格 05-01～05-03",
