@@ -76,12 +76,12 @@
 #### Scenario: 在別的任務有角色時點擊標記作業
 
 - **WHEN** 使用者在目前任務沒有任務角色（停在 `/dashboard/dashboard`），但在另一個任務是標記員，從側欄點「標記作業」
-- **THEN** 導覽經過 `/annotation/annotation-list?entry=nav`（頁面尚未實作，之後經 `/` 回到儀表板），沒有擋下說明，也沒有被導到擋下的落點；標記清單頁內的內容移交 #773
+- **THEN** 點擊後導覽的第一站是 `/annotation/annotation-list?entry=nav`（頁面尚未實作，之後經 `/` 回到儀表板），沒有擋下說明；標記清單頁內的內容移交 #773
 
 #### Scenario: 沒有可挑的任務時顯示空狀態
 
 - **WHEN** 使用者點「標記作業」那一刻還有任務角色，連結導向 `/annotation/annotation-list?entry=nav`，到達之後他的標記員與審核員角色才都被移除
-- **THEN** 側欄沒有擋下：導覽經過 `/annotation/annotation-list?entry=nav`（頁面尚未實作，之後經 `/` 回到儀表板），沒有擋下說明，也沒有被導到擋下的落點（側欄半段；標記清單的空狀態畫面移交 #773）
+- **THEN** 側欄沒有擋下：點擊後導覽的第一站是 `/annotation/annotation-list?entry=nav`（頁面尚未實作，之後經 `/` 回到儀表板），沒有擋下說明（側欄半段；標記清單的空狀態畫面移交 #773）
 
 ### Requirement: 沒有任務角色時從側欄進入資料集分析被擋下落在任務列表
 
