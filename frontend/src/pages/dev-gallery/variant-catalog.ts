@@ -48,8 +48,12 @@ export const accordionSampleValues = ["panels"] as const;
 export const dialogSampleValues = ["basic"] as const;
 /** The Popover sample: one button that opens a sample popover (workspace-tabs D11). */
 export const popoverSampleValues = ["basic"] as const;
-/** The Tooltip sample: one help button and its bubble (task-new-output-settings D7). */
-export const tooltipSampleValues = ["help"] as const;
+/**
+ * The Tooltip samples: one help button and its bubble (task-new-output-settings
+ * D7), and a disabled navigation item with its nav-hint bubble
+ * (sidebar-task-role-disable D5).
+ */
+export const tooltipSampleValues = ["help", "navHint"] as const;
 /**
  * The Empty samples: the panel-sized empty state, the compact one-line notice
  * and the table-cell size (empty-state.md `.empty-state-cell`).
@@ -210,7 +214,7 @@ export const variantCatalog = {
     } satisfies Record<ToastVariant, Demo>,
   },
   tooltip: {
-    sample: { help: {} } satisfies Record<TooltipSample, Demo>,
+    sample: { help: {}, navHint: {} } satisfies Record<TooltipSample, Demo>,
   },
   skeleton: {
     animation: { pulse: {}, shimmer: {} } satisfies Record<SkeletonAnimation, Demo>,

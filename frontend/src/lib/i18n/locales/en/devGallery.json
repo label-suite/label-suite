@@ -243,6 +243,8 @@
     "meta": "Shows on hover or focus; Esc hides it",
     "field": "Input instructions",
     "trigger": "Help",
-    "body": "The bubble sits above its trigger; press Esc to hide it."
+    "body": "The bubble sits above its trigger; press Esc to hide it.",
+    "navItem": "Dataset analysis",
+    "navHint": "The nav-hint bubble sits to the item's right, light text on ink."
   }
 }

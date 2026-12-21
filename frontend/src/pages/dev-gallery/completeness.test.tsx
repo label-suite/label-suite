@@ -564,7 +564,8 @@ describe("展示頁展示 Accordion、Color Dot、Tooltip 與 Textarea", () => {
     const user = userEvent.setup();
     renderGallery();
     const section = screen.getByRole("region", { name: "Tooltip" });
-    expect(section.querySelectorAll("[data-gallery-item]")).toHaveLength(1);
+    // The "?" help sample, then the nav-hint sample (sidebar-task-role-disable task 2.1).
+    expect(section.querySelectorAll("[data-gallery-item]")).toHaveLength(2);
     const trigger = within(section).getByRole("button", { name: "說明" });
     expect(screen.queryByRole("tooltip")).toBeNull();
 
