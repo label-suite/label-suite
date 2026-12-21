@@ -4,12 +4,12 @@ description: '讓學術 NLP 研究團隊用設定建立標記任務，在同一�
 category: '產品'
 tags: [PRD, 定稿]
 createdAt: '2026-11-04'
-updatedAt: '2026-12-14'
+updatedAt: '2026-12-21'
 ---
 
 # Label Suite PRD
 
-:badge[定稿]{variant="success"} :badge[變更 #1070]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1070"}
+:badge[定稿]{variant="success"} :badge[變更 #959]{variant="warning" href="https://github.com/label-suite/label-suite/issues/959"}
 
 Label Suite 是給學術 NLP 研究團隊用的資料標記與品質評估平台：研究人員用設定組出標記任務，再由團隊在同一個平台完成試標、正式標記、審核與資料品質分析。
 
@@ -22,7 +22,7 @@ Label Suite 是給學術 NLP 研究團隊用的資料標記與品質評估平台
 | 專案 | Label Suite（`label-suite`） |
 | 文件狀態 | 定稿 |
 | 負責人 | 論文作者（專案維護者） |
-| 最後更新 | 2026-12-14 |
+| 最後更新 | 2026-12-21 |
 
 ### 章節完成度
 
@@ -93,9 +93,9 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 | 03 新增任務 | C | C |
 | 06 使用者管理 | — | R/C/E/D |
 | 06 角色設定 | — | R/E |
-| <mark>06 回報管理</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | — | R/E |
+| 06 回報管理 | — | R/E |
 | 07 共用介面 | R/E (o) | R/E (o) |
-| <mark>07 問題回報</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | R/C (o) | R/C (o) |
+| 07 問題回報 | R/C (o) | R/C (o) |
 
 **依任務角色**（只限自己參與的任務）
 
@@ -109,14 +109,14 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 | 05 資料集分析 | R | R | — |
 | 05 資料匯入與版本 | R/C | R | — |
 
-- 這兩張表是預設值，也是上限：系統管理員在角色設定（[規格 06-02](./06-admin/02-role-settings.mdx)）只能在表內收窄權限，不能放寬；「06 系統管理」<mark>三列</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>固定，系統管理員可用、平台成員不可用
+- 這兩張表是預設值，也是上限：系統管理員在角色設定（[規格 06-02](./06-admin/02-role-settings.mdx)）只能在表內收窄權限，不能放寬；「06 系統管理」三列固定，系統管理員可用、平台成員不可用
 - 平台成員在任務列表與儀表板只看得到自己參與的任務；系統管理員看得到所有任務的列表，但沒有任務角色時，進不了該任務的詳情、標記與分析
 - :ref[帳號刪除]{id="term.account-deletion"}只由系統管理員代為執行（使用者向管理員提出請求），而且只能刪除已經停用的帳號。刪除不可復原：帳號不能再登入，姓名與 Email 被清掉，稽核紀錄裡這個帳號的個資也當下清除；這個人留下的標記、審核與稽核紀錄照舊保留、仍然串得起來，只是不再顯示身分。原本的 Email 釋出，可以再拿來註冊或建立新帳號，新帳號與被刪除的帳號互不相連（見 [規格 06-01](./06-admin/01-user-management.mdx)）。那說的是**帳號**；任務的刪除是上表的「03 刪除草稿任務」，兩者不衝突
 - 標記員只看得到被指派給自己的資料；標記員能接觸到的任何地方，都看不到標準答案與測試集資訊
 - 專案負責人在標記工作區只處理審核員無法收斂的例外，不產出標記；他的 `E` 只用在[最終例外池](./04-annotation/02-annotation-workspace.mdx#最終例外池是最後一道出口)的逐筆收尾
 - 「07 共用介面」的 `E (o)` **只作用在使用者自己的偏好與狀態**：語言、外觀、側欄收合狀態、通知已讀狀態、工作頁籤。**上限不含任何業務資料**——共用介面本身不持有業務資料，也不得用這一格去編輯別處的資料
 - 匯出只在任務「已完成」後開放
-- <mark>「07 問題回報」的 `C (o)` 是送出自己的回報、`R (o)` 是看自己送出的回報；系統管理員看所有人的回報、重送與刪除錄製，走的是「06 回報管理」那一列（見 [規格 07-05](./07-shared/05-issue-report.mdx)、[規格 06-03](./06-admin/03-report-management.mdx)）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
+- 「07 問題回報」的 `C (o)` 是送出自己的回報、`R (o)` 是看自己送出的回報；系統管理員看所有人的回報、重送與刪除錄製，走的是「06 回報管理」那一列（見 [規格 07-05](./07-shared/05-issue-report.mdx)、[規格 06-03](./06-admin/03-report-management.mdx)）
 
 **矩陣之外的平台硬邊界**：系統管理員可以刪除任何一個草稿任務，**不經任務層格**——他在那個任務有沒有任務角色都一樣。這是資料治理動作，不是任務內的工作，所以會出現「看不了內容卻能刪掉」。它不寫成上面任何一格，因為兩張表一張依系統角色、一張只限自己參與的任務，而這條權限兩邊都不屬。
 
@@ -137,8 +137,9 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 - 任務管理：用任務設定建立任務（上傳 JSON 資料集），管理成員，推進 :ref[試標]{id="term.dry-run"} 與 :ref[正式標記]{id="term.official-run"}，刪除還是草稿的任務，任務完成後匯出 JSON／JSON-MIN
 - 標記作業：標記員依任務設定作答，審核員審核、處理爭議與仲裁
 - 資料集：資料統計、品質監控（含 :ref[IAA]{id="term.iaa"}）、資料匯入的來源與版本追溯
-- 系統管理：使用者管理、角色權限設定、<mark>問題回報管理</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
-- 共用介面：側欄導覽、工作頁籤、繁體中文與英文切換、外觀切換（淺色／深色）、通知、快捷鍵總覽、側欄收合、<mark>問題回報（可附操作錄製，轉成議題追蹤上的一張單）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
+- 系統管理：使用者管理、角色權限設定、問題回報管理
+- 共用介面：側欄導覽、工作頁籤、繁體中文與英文切換、外觀切換（淺色／深色）、通知、快捷鍵總覽、側欄收合、問題回報（可附操作錄製，轉成議題追蹤上的一張單）
+- <mark>隱私政策與使用條款的告知與同意：登入頁與註冊頁底部、個人設定放常駐連結，註冊時勾選同意並留下含版本的同意紀錄；政策與條款的正文由部署單位以外部連結提供，不寫進平台</mark><sup>[#959](https://github.com/label-suite/label-suite/issues/959)</sup>
 
 ### 範圍外
 
@@ -147,7 +148,8 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 - 大規模並發壓力測試：平台定位是研究原型，不是生產規模服務
 - CoNLL／BIO／JSON-L 等標準格式匯出：列為未來工作
 - 第三種以上的介面語言與翻譯營運：繁體中文與英文切換已在範圍內
-- 開放其他系統串接與第三方整合：這期以展示平台能力為主<mark>；問題回報轉到議題追蹤（GitHub）是例外，見 [§系統情境](#系統情境)</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
+- <mark>研究知情同意：使用者體驗研究（操作紀錄、使用性測試錄影、訪談）的知情同意與倫理審查不在平台的同意機制內，也不綁在註冊同意上；研究參與者另行取得同意，見 [#964](https://github.com/label-suite/label-suite/issues/964)</mark><sup>[#959](https://github.com/label-suite/label-suite/issues/959)</sup>
+- 開放其他系統串接與第三方整合：這期以展示平台能力為主；問題回報轉到議題追蹤（GitHub）是例外，見 [§系統情境](#系統情境)
 - 手機原生 App：平台是網頁應用，行動裝置用瀏覽器操作
 - 說明按鈕（平台說明入口）：最新的 prototype 沒有這個入口，這期不做；下一期依 SUS 問卷是否反映需要說明入口再決定
 - AI 小幫手（以自然語言詢問並跳轉到相關功能頁）：列為未來工作，下一期與說明入口一起依 SUS 問卷結果再決定；它能讀到的資料與標記員相同，不得接觸正確答案
@@ -226,14 +228,16 @@ import PrdSiteMap from '@notes/components/prd-site-map'
   - 個人設定（所有登入的使用者 (o)）：見 [規格 01-04](./01-account/04-profile.mdx)
   - 使用者管理（系統管理員）：見 [規格 06-01](./06-admin/01-user-management.mdx)
   - 角色設定（系統管理員）：見 [規格 06-02](./06-admin/02-role-settings.mdx)
-  - 回報管理（<mark>系統管理員）：見 [規格 06-03](./06-admin/03-report-management.mdx)</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
+  - 回報管理（系統管理員）：見 [規格 06-03](./06-admin/03-report-management.mdx)
 - 不是獨立頁面
   - 登入狀態與安全（所有登入的使用者）：見 [規格 01-05](./01-account/05-login-state.mdx)
   - 側欄導覽（所有登入的使用者）：見 [規格 07-01](./07-shared/01-sidebar.mdx)
   - 工作頁籤（所有登入的使用者）：見 [規格 07-02](./07-shared/02-workspace-tabs.mdx)
   - 無權限與找不到（所有登入的使用者）：見 [規格 07-03](./07-shared/03-denied-and-not-found.mdx)
   - 通知事件（所有登入的使用者）：見 [規格 07-04](./07-shared/04-notification-events.mdx)。這一項連畫面都沒有，是一份跨模組的事件清單
-  - 問題回報（<mark>所有登入的使用者；這個部署有設定議題追蹤時）：見 [規格 07-05](./07-shared/05-issue-report.mdx)。從任何一頁打開的視窗，不換頁</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>
+  - 問題回報（所有登入的使用者；這個部署有設定議題追蹤時）：見 [規格 07-05](./07-shared/05-issue-report.mdx)。從任何一頁打開的視窗，不換頁
+
+<mark>**隱私政策與使用條款的位置**：這不是獨立頁面，也不在上面的頁面清單內。政策與條款的正文在部署單位提供的外部網站，平台只放連結與同意機制：登入頁底部與註冊頁底部各有常駐連結，註冊時需勾選同意才能送出，個人設定也有常駐連結可以隨時回頭查看。部署沒有設定連結時的行為，與畫面細節一起由 07 共用介面的規格定義。</mark><sup>[#959](https://github.com/label-suite/label-suite/issues/959)</sup>
 
 ## 模組架構與串接
 
@@ -261,14 +265,14 @@ import PrdSystemContext from '@notes/components/prd-system-context'
 
 | 對象 | 類型 | 和 Label Suite 的關係 |
 | :--- | :--- | :--- |
-| :ref[平台成員]{id="term.platform-member"} | 人 | 註冊（這個部署有設定寄信服務時）與登入；依任務角色建立任務、標記、審核、匯出標記結果<mark>；回報系統問題</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
-| :ref[系統管理員]{id="term.system-admin"} | 人 | 管理平台帳號、系統角色與角色權限<mark>，處理使用者的問題回報</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>；包含部署時建立的 :ref[Seeder 管理員]{id="term.seeder-admin"} |
+| :ref[平台成員]{id="term.platform-member"} | 人 | 註冊（這個部署有設定寄信服務時）與登入；依任務角色建立任務、標記、審核、匯出標記結果；回報系統問題 |
+| :ref[系統管理員]{id="term.system-admin"} | 人 | 管理平台帳號、系統角色與角色權限，處理使用者的問題回報；包含部署時建立的 :ref[Seeder 管理員]{id="term.seeder-admin"} |
 | 部署者 | 人，不是系統角色 | 部署平台、建立 Seeder 管理員、直接匯入批次資料；Resend 未設定時，從伺服器 log 取得設定密碼連結轉給使用者 |
 | Google（OIDC） | 外部系統，可選 | 登入頁的 Google SSO；`GOOGLE_CLIENT_ID` 沒設定時按鈕退回 no-op，Email 與密碼登入照常可用 |
-| <mark>GitHub（議題追蹤）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>外部系統，可選</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>使用者送出的問題回報轉成一張議題，平台讀回它的狀態給「我的回報」與回報管理；沒有設定時不顯示「回報問題」入口，其他功能照常（見 [規格 07-05](./07-shared/05-issue-report.mdx)）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| GitHub（議題追蹤） | 外部系統，可選 | 使用者送出的問題回報轉成一張議題，平台讀回它的狀態給「我的回報」與回報管理；沒有設定時不顯示「回報問題」入口，其他功能照常（見 [規格 07-05](./07-shared/05-issue-report.mdx)） |
 | Resend | 外部系統，可選 | 寄出註冊驗證信、忘記密碼信、設定密碼信與任務邀請信（專案負責人在任務的成員管理以 Email 邀請成員，見[規格 03-03](./03-task-management/03-task-detail.mdx#成員管理)）；沒有設定 key 時，設定密碼連結改印在伺服器 log，由部署者轉給使用者，並且關閉自行註冊（驗證信寄不出去，訪客也沒有人能轉交連結），這種部署只能由系統管理員邀請帳號；也不開放自行換 Email（驗證信寄不出去），個人設定的「變更」不可點，要換請系統管理員改 |
 
-- 範圍外的「開放其他系統串接與第三方整合」不在圖上：這期除了上面<mark>三個</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup>可選整合，沒有其他外部系統
+- 範圍外的「開放其他系統串接與第三方整合」不在圖上：這期除了上面三個可選整合，沒有其他外部系統
 - 平台內部的元件（前端、API、背景工作、資料庫）屬於 C4 第二層，見 [技術架構](../development/architecture.mdx)
 
 ### 模組地圖
@@ -371,7 +375,7 @@ import PrdTaskState from '@notes/components/prd-task-state'
 | 06 系統管理 | 停用帳號、變更系統角色 | 01、02、03、04、05 | 停用後該帳號登入狀態失效；角色變更從下一次操作起生效 |
 | 06 系統管理 | 刪除帳號 | 01、02、03、04、05、06 | 該帳號不能再登入；各模組顯示這個人的地方不再顯示他的身分，他留下的紀錄照舊保留 |
 | 06 系統管理 | 修改角色權限 | 01、02、03、04、05 | 各模組依新的權限顯示與擋下操作 |
-| <mark>07 共用介面</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>送出問題回報</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>06 系統管理</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> | <mark>回報管理多一筆，系統管理員收到通知（回報者自己除外）</mark><sup>[#1070](https://github.com/label-suite/label-suite/issues/1070)</sup> |
+| 07 共用介面 | 送出問題回報 | 06 系統管理 | 回報管理多一筆，系統管理員收到通知（回報者自己除外） |
 | 03 任務管理 | 任務設定、成員指派 | 04 標記作業、05 資料集 | 決定標記員看到什麼資料與作答方式、分析依哪些標籤統計 |
 | 03 任務管理 | 任務狀態改變 | 02 儀表板、04 標記作業 | 儀表板與標記清單顯示新的狀態與可做的事 |
 
