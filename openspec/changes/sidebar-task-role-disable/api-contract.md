@@ -1,6 +1,6 @@
 # API Contract
 
-本次**沒有新端點，也沒有改任何端點的路徑、請求或回應形狀**。`backend/openapi.json` 與前端生成型別不會變。變的是兩個既有端點的**值與判斷**：審核員的「看任務統計」「看品質分析」「看資料匯入與版本」三格移出 PRD §權限矩陣 上限（規格 06-02 §固定格不能改 第 6 條、Q43），上限外的任務層格由 23 格變 26 格。另有兩個既有端點（`getTaskRoleSummary`、`getDashboardEntryAccess`）是側欄與儀表板的資料來源，**契約不變**，列在這裡是為了把前端依賴的欄位與語意寫成契約。依據與後端做法見 `system-design.md`。
+本次**沒有新端點，也沒有改任何端點的路徑、請求或回應形狀**。`backend/openapi.json` 與前端生成型別不會變。變的是兩個既有端點的**值與判斷**：審核員的「檢視資料集統計」「檢視資料品質頁」「看資料匯入與版本」三格移出 PRD §權限矩陣 上限（規格 06-02 §固定格不能改 第 6 條、Q43），上限外的任務層格由 23 格變 26 格。另有兩個既有端點（`getTaskRoleSummary`、`getDashboardEntryAccess`）是側欄與儀表板的資料來源，**契約不變**，列在這裡是為了把前端依賴的欄位與語意寫成契約。依據與後端做法見 `system-design.md`。
 
 ## 端點總覽
 
@@ -180,7 +180,7 @@ S85 的節錄（審核員三格與專案負責人同鍵的格；其他格省略�
 
 `errors[]` 規則不變：每個不合法的格一筆（`location` 為 `body`、`field` 為 `cells.<roleKey>.<permissionKey>`、`code`、固定英文 `message`），依矩陣顯示順序排序，畫面點名的第一格是 `errors[0]`。
 
-只送錯審核員的「看任務統計」時的回應（請求帶 `Accept-Language: zh-TW`，`Content-Language: zh-TW`）：
+只送錯審核員的「檢視資料集統計」時的回應（請求帶 `Accept-Language: zh-TW`，`Content-Language: zh-TW`）：
 
 ```json
 {
