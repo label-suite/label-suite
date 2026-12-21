@@ -705,14 +705,26 @@
      above. #navAnnotation's label depends on the last-mounted taskRole
      (currentTaskRole), mirroring navItems' annotation entry's ternary
      (renderSidebar() below). */
+  /* 導覽項的名稱換語言時，連帶換掉連結上的 aria-label 與 title：aria-label 蓋過看得到的文字，
+     而收合時文字 span 是 display: none，名稱只剩 aria-label，所以不能拿掉它，只能跟著換
+     （規格 07-01 §導覽項目與可見性 第 11 條：螢幕閱讀器讀得到名稱；#1027 審查）。 */
+  function setNavLabelById(id, text) {
+    setTextById(id, text);
+    var el = document.getElementById(id);
+    var link = el && el.closest ? el.closest('.nav-link') : null;
+    if (!link) return;
+    if (link.hasAttribute('aria-label')) link.setAttribute('aria-label', text);
+    if (link.hasAttribute('title')) link.setAttribute('title', text);
+  }
+
   function updateL0NavLanguage(lang) {
     var normalizedLang = normalizeLang(lang);
     var translations = l0NavI18n[normalizedLang];
-    setTextById('navDashboard', translations.navDashboard);
-    setTextById('navTaskManagement', translations.navTaskManagement);
-    setTextById('navDataset', translations.navDataset);
-    setTextById('navAdmin', translations.navAdmin);
-    setTextById('navProfile', translations.navProfile);
+    setNavLabelById('navDashboard', translations.navDashboard);
+    setNavLabelById('navTaskManagement', translations.navTaskManagement);
+    setNavLabelById('navDataset', translations.navDataset);
+    setNavLabelById('navAdmin', translations.navAdmin);
+    setNavLabelById('navProfile', translations.navProfile);
 
     /* 停用導覽項的說明跟著語言換（規格 07-01 §導覽項目與可見性 第 10 條）。 */
     var hints = disabledNavHintI18n[normalizedLang];
@@ -721,7 +733,7 @@
     refreshOpenNavHint();
 
     var taskRoleLabels = taskRoleI18n[normalizedLang];
-    setTextById('navAnnotation',
+    setNavLabelById('navAnnotation',
       currentTaskRole === 'reviewer' ? taskRoleLabels.annotationLabel :
       currentTaskRole === 'project_leader' ? taskRoleLabels.projectLeaderAnnotationLabel :
       taskRoleLabels.annotator);

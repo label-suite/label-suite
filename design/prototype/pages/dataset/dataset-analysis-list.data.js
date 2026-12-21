@@ -137,7 +137,7 @@
       outputTypes: ['relation_identification'],
       completionRate: 37,
       iaaStatus: 'fail',
-      // 身兼兩種任務角色：第五欄要兩個徽章都顯示（規格 05-01 §已確認決議 Q1）
+      // 身兼專案負責人與審核員：列表只看他是不是專案負責人（規格 05-01 §已確認決議 Q5），所以這一筆照列
       membershipRole: ['project_leader', 'reviewer']
     },
     {
