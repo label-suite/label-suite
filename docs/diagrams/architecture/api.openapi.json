@@ -9714,7 +9714,7 @@
     },
     "/api/v1/task-role-summary": {
       "get": {
-        "description": "Return the task roles the signed-in account holds in any open task.\n\nOnly the role names, each once: no task is named. Invited, disabled or removed\nmemberships and archived tasks do not count.",
+        "description": "Return the task roles the signed-in account holds in any task that is not archived.\n\nOnly the role names, each once: no task is named. A completed task counts; invited,\ndisabled or removed memberships and archived tasks do not.",
         "operationId": "getTaskRoleSummary",
         "responses": {
           "200": {

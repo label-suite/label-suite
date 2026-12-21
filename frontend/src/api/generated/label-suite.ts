@@ -3210,10 +3210,10 @@ export function useGetTaskOutputTypeCatalog<TData = Awaited<ReturnType<typeof ge
 
 
 /**
- * Return the task roles the signed-in account holds in any open task.
+ * Return the task roles the signed-in account holds in any task that is not archived.
  *
- * Only the role names, each once: no task is named. Invited, disabled or removed
- * memberships and archived tasks do not count.
+ * Only the role names, each once: no task is named. A completed task counts; invited,
+ * disabled or removed memberships and archived tasks do not.
  * @summary Get Task Role Summary
  */
 export const getTaskRoleSummary = (
@@ -3261,10 +3261,10 @@ export type GetTaskRoleSummaryQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * Return the task roles the signed-in account holds in any open task.
+ * Return the task roles the signed-in account holds in any task that is not archived.
  *
- * Only the role names, each once: no task is named. Invited, disabled or removed
- * memberships and archived tasks do not count.
+ * Only the role names, each once: no task is named. A completed task counts; invited,
+ * disabled or removed memberships and archived tasks do not.
  * @summary Get Task Role Summary
  */
 export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskRoleSummary>>, TError = ErrorType<ErrorResponse>>(
@@ -3278,10 +3278,10 @@ export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskR
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return the task roles the signed-in account holds in any open task.
+ * Return the task roles the signed-in account holds in any task that is not archived.
  *
- * Only the role names, each once: no task is named. Invited, disabled or removed
- * memberships and archived tasks do not count.
+ * Only the role names, each once: no task is named. A completed task counts; invited,
+ * disabled or removed memberships and archived tasks do not.
  * @summary Get Task Role Summary
  */
 export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskRoleSummary>>, TError = ErrorType<ErrorResponse>>(
@@ -3295,10 +3295,10 @@ export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskR
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return the task roles the signed-in account holds in any open task.
+ * Return the task roles the signed-in account holds in any task that is not archived.
  *
- * Only the role names, each once: no task is named. Invited, disabled or removed
- * memberships and archived tasks do not count.
+ * Only the role names, each once: no task is named. A completed task counts; invited,
+ * disabled or removed memberships and archived tasks do not.
  * @summary Get Task Role Summary
  */
 export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskRoleSummary>>, TError = ErrorType<ErrorResponse>>(
@@ -3306,10 +3306,10 @@ export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskR
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return the task roles the signed-in account holds in any open task.
+ * Return the task roles the signed-in account holds in any task that is not archived.
  *
- * Only the role names, each once: no task is named. Invited, disabled or removed
- * memberships and archived tasks do not count.
+ * Only the role names, each once: no task is named. A completed task counts; invited,
+ * disabled or removed memberships and archived tasks do not.
  * @summary Get Task Role Summary
  */
 export function useGetTaskRoleSummary<TData = Awaited<ReturnType<typeof getTaskRoleSummary>>, TError = ErrorType<ErrorResponse>>(
