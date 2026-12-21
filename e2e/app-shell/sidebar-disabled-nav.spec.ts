@@ -59,7 +59,7 @@ function item(page: Page, name: string): Locator {
 
 /** The hint bubble beside a disabled item; hidden from assistive technology. */
 function hintBubble(page: Page): Locator {
-  return page.locator('[data-slot="tooltip-content"][data-variant="navHint"]');
+  return page.getByTestId("nav-disabled-hint-bubble");
 }
 
 /** The item is drawn disabled: in place, `aria-disabled`, no address to follow. */
@@ -184,13 +184,11 @@ test.describe("drawn disabled", () => {
   }) => {
     await signedIn(page, createAccount({ name: "管理員", role: "super_admin" }));
 
-    const items = mainNav(page).locator(
-      ":scope > a, :scope > div > button, :scope > div > a, :scope > [data-nav-disabled]",
-    );
+    const items = mainNav(page).getByRole("link").or(mainNav(page).getByRole("button"));
     await expect(items).toHaveCount(6);
     await expectDisabled(page, "標記作業");
     await expectDisabled(page, "資料集分析");
-    await expect(mainNav(page).locator('[aria-disabled="true"]')).toHaveCount(2);
+    await expect(mainNav(page).getByRole("link", { disabled: true })).toHaveCount(2);
     const admin = mainNav(page).getByRole("button", { name: "系統管理" });
     await expect(admin).toBeEnabled();
     await admin.click();
@@ -203,7 +201,7 @@ test.describe("drawn disabled", () => {
     await signedIn(page, account);
 
     await expectClickable(page, "資料集分析", DATASET_LINK);
-    await expect(mainNav(page).locator('[aria-disabled="true"]')).toHaveCount(0);
+    await expect(mainNav(page).getByRole("link", { disabled: true })).toHaveCount(0);
   });
 });
 
@@ -234,7 +232,8 @@ test.describe("the hint", () => {
     await item(page, "任務管理").focus();
     await page.keyboard.press("Tab");
 
-    const focused = page.locator(":focus");
+    const focused = item(page, "標記作業");
+    await expect(focused).toBeFocused();
     await expect(focused).toHaveAccessibleName("標記作業");
     await expect(focused).toHaveAttribute("aria-disabled", "true");
     await expect(focused).toHaveAccessibleDescription(ANNOTATION_HINT);

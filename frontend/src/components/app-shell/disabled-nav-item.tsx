@@ -108,7 +108,12 @@ export function DisabledNavItem({ item, viewport, collapsed }: DisabledNavItemPr
         </span>
       </TooltipAnchor>
       {/* 4px plus the 4px arrow: the bubble sits 8px from the item, as the prototype's does. */}
-      <TooltipContent variant="navHint" side={phone ? "top" : "right"} sideOffset={4}>
+      <TooltipContent
+        data-testid="nav-disabled-hint-bubble"
+        variant="navHint"
+        side={phone ? "top" : "right"}
+        sideOffset={4}
+      >
         {hint}
       </TooltipContent>
     </Tooltip>
