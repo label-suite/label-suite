@@ -158,7 +158,7 @@
       outputTypes: ['entity_recognition', 'relation_identification'],
       completionRate: 53,
       iaaStatus: 'pending',
-      // 刻意寫成反序：徽章的順序由 MEMBERSHIP_ROLE_ORDER 決定，不是資料順序
+      // 身兼審核員與專案負責人：列表只看他是不是專案負責人（規格 05-01 §已確認決議 Q5），所以這一筆照列
       membershipRole: ['reviewer', 'project_leader']
     },
     {
