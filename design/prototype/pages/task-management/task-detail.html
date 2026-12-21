@@ -825,6 +825,8 @@
     }
     .toast.show { opacity: 1; transform: translateY(0); }
     .toast.error { background: var(--color-error); }
+    /* W13：警告提示沿用 toast 元件的 warning 色系（同 account/profile.html 的 .toast.warning）。 */
+    .toast.warning { background: var(--color-warning-bg); border: 1px solid var(--color-warning-border); color: var(--color-warning); }
     /* UXC-07（#423, G-39）：error 不自動消失，所以要有關閉鈕；隱藏時以 visibility
        把關閉鈕移出 Tab 順序，延遲 0s 讓淡出照樣播完。 */
     .toast { visibility: hidden; transition: opacity var(--dur-normal), transform var(--dur-normal), visibility 0s linear var(--dur-normal); }
@@ -1121,6 +1123,18 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+    /* W6（#764 clarification Q15）：唯讀原因放在「編輯」左邊同一列，五個區塊的動作列都這樣排。 */
+    .settings-section .panel-head-row > div:last-child {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .settings-readonly-reason { margin-top: 0; }
+    /* W12（§標記設定 第 19 條）：寫法切換被鎖住時兩顆寫法鈕呈停用樣式（沿用 .btn:disabled 的 .4），
+       仍留在 Tab 順序裡讀得到原因。 */
+    #codeFormatBtns .btn[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
+    .code-format-lock-note { margin: var(--space-xs) 0 0; }
     .settings-edit-form {
       margin-top: var(--space-sm);
       display: flex;
@@ -2216,6 +2230,10 @@
       saveImpactThAfter: '儲存後',
       saveImpactCancelBtn: '取消',
       saveImpactConfirmBtn: '儲存並重設',
+      /* W11（#764 ui-design 文案第 9 項）：沒有任何值會被重設時照樣問，換這組字面、不畫表格。 */
+      saveImpactNoResetTitle: '儲存會改變標記預覽',
+      saveImpactNoResetDesc: '你改了任務類型或資料集。這次沒有抽樣設定需要重設，但標記預覽會跟著改變。',
+      saveImpactNoResetConfirmBtn: '儲存',
       basicInfoTitle: '基本資料',
       settingsSummaryTitle: '標記設定',
       guidelineSectionTitle: '標記說明',
@@ -2245,7 +2263,7 @@
       guidelineSaveBtn: '儲存',
       guidelineCancelBtn: '取消',
       guidelineReadonlyRoleOnly: '只有專案負責人能編輯',
-      guidelineReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯標記說明。',
+      guidelineReadonlyStatusOnly: '任務已離開草稿狀態',
       guidelineOptionalNoticeText: '此步驟為選填。不上傳說明，仍可完成任務建立。',
       annotatorGuidelineUploadLabel: '上傳檔案',
       reviewerGuidelineUploadLabel: '上傳檔案',
@@ -2267,7 +2285,7 @@
       overviewCancelBtn: '取消',
       overviewEditHint: '',
       overviewReadonlyRoleOnly: '只有專案負責人能編輯',
-      overviewReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯基本資料。',
+      overviewReadonlyStatusOnly: '任務已離開草稿狀態',
       overviewReadonlyDraftOnly: '',
       overviewSaveSuccess: '基本資料已更新',
       overviewEditTaskNameRequired: '請輸入任務名稱',
@@ -2283,7 +2301,7 @@
       settingsSaveBtn: '儲存',
       settingsCancelBtn: '取消',
       settingsReadonlyRoleOnly: '只有專案負責人能編輯',
-      settingsReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯標記設定。',
+      settingsReadonlyStatusOnly: '任務已離開草稿狀態',
       settingsAnnotationPreviewLabel: '標記預覽',
       settingsTemplateSectionTitle: '從範本開始或者上傳設定檔',
       settingsUploadConfigBtn: '上傳設定檔（YAML / JSON）',
@@ -2294,7 +2312,18 @@
       settingsSaving: '儲存中…',
       settingsSaveFailed: '儲存失敗，變更都沒有生效。內容還在，可以再按一次「儲存」。',
       settingsSaveStatusChanged: '任務已經不是草稿，這個區塊不能再改，這次的變更沒有儲存。',
-      settingsCodeUnsaved: '請先套用 Code 的修改再儲存。',
+      settingsCodeUnsaved: '設定內容改過還沒套用，請先按「套用」再按「儲存」。',
+      /* W14（#764 clarification Q9）：`sim_settings_save=conflict` 的內容已過時。 */
+      settingsSaveConflict: '這個區塊在你編輯時已經被更新，這次的變更沒有儲存。請按「取消」放棄變更，再重新編輯。',
+      /* W12（§標記設定 第 19 條）：寫法切換被鎖住時的說明。 */
+      settingsCodeFormatLocked: '設定內容改過還沒套用，先按「套用」才能切換寫法。',
+      /* W7（#764 clarification Q6）：「編輯任務設定」格被關掉的專案負責人。 */
+      settingsReadonlyNoPermission: '你沒有編輯任務設定的權限',
+      /* W9、W10（#764 ui-design 文案第 7、8 項）。 */
+      settingsTaskTypeTpl: '大分類：{categories}；輸入類型：{inputType}；輸出類型：{outputTypes}',
+      settingsNameSeparator: '、',
+      settingsTagSeparator: '，',
+      settingsNoConfigFile: '沒有上傳設定檔',
       editTaskNameLabel: '任務名稱',
       editTaskTypeLabel: '任務類型',
       editDatasetLabel: '資料集',
@@ -2307,7 +2336,7 @@
       samplingSaveBtn: '儲存',
       samplingCancelBtn: '取消',
       samplingReadonlyRoleOnly: '只有專案負責人能編輯',
-      samplingReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯抽樣設定。',
+      samplingReadonlyStatusOnly: '任務已離開草稿狀態',
       samplingSaveSuccess: '抽樣設定已更新',
       reviewSettingsTitle: '審核設定',
       reviewEditBtn: '編輯',
@@ -2329,7 +2358,7 @@
       reviewSettingsErrorReviewerIdsEmpty: '請至少勾選一位審核員。',
       reviewSettingsErrorNoAssignableReviewer: '請至少保留一位未被指定為仲裁者的審核員。',
       reviewReadonlyRoleOnly: '只有專案負責人能編輯',
-      reviewReadonlyStatusOnly: '任務已離開草稿狀態，無法再編輯審核設定。',
+      reviewReadonlyStatusOnly: '任務已離開草稿狀態',
       reviewSaveSuccess: '審核設定已更新',
       metricRoundLabel: '目前回合',
       metricTrialUsedLabel: '已用試標',
@@ -2890,6 +2919,9 @@
       saveImpactThAfter: 'After saving',
       saveImpactCancelBtn: 'Cancel',
       saveImpactConfirmBtn: 'Save and reset',
+      saveImpactNoResetTitle: 'Saving changes the annotation preview',
+      saveImpactNoResetDesc: 'You changed the task type or the dataset. No sampling settings need resetting this time, but the annotation preview will change.',
+      saveImpactNoResetConfirmBtn: 'Save',
       basicInfoTitle: 'Task basics',
       settingsSummaryTitle: 'Label settings',
       guidelineSectionTitle: 'Annotation guideline',
@@ -2903,7 +2935,7 @@
       labelUpdatedAt: 'Last updated',
       labelDatasetSummary: 'Dataset',
       labelConfigVersion: 'Config file',
-      labelConfigTaskType: 'Task type',
+      labelConfigTaskType: 'Label types',
       labelConfigLabels: 'Labels',
       labelConfigAllowMultiple: 'Allow multiple labels',
       guidelineAnnotatorTitle: 'For annotators',
@@ -2919,7 +2951,7 @@
       guidelineSaveBtn: 'Save',
       guidelineCancelBtn: 'Cancel',
       guidelineReadonlyRoleOnly: 'Only the project leader can edit',
-      guidelineReadonlyStatusOnly: 'Task is no longer in draft. Guideline can no longer be edited.',
+      guidelineReadonlyStatusOnly: 'The task is no longer a draft',
       guidelineOptionalNoticeText: 'This step is optional. You can create the task without uploading guidelines.',
       annotatorGuidelineUploadLabel: 'Upload files',
       reviewerGuidelineUploadLabel: 'Upload files',
@@ -2941,7 +2973,7 @@
       overviewCancelBtn: 'Cancel',
       overviewEditHint: '',
       overviewReadonlyRoleOnly: 'Only the project leader can edit',
-      overviewReadonlyStatusOnly: 'Task is no longer in draft. Task basics can no longer be edited.',
+      overviewReadonlyStatusOnly: 'The task is no longer a draft',
       overviewReadonlyDraftOnly: '',
       overviewSaveSuccess: 'Task basics updated',
       overviewEditTaskNameRequired: 'Task name is required',
@@ -2957,7 +2989,7 @@
       settingsSaveBtn: 'Save',
       settingsCancelBtn: 'Cancel',
       settingsReadonlyRoleOnly: 'Only the project leader can edit',
-      settingsReadonlyStatusOnly: 'Task is no longer in draft. Label settings can no longer be edited.',
+      settingsReadonlyStatusOnly: 'The task is no longer a draft',
       settingsAnnotationPreviewLabel: 'Annotation preview',
       settingsTemplateSectionTitle: 'Start from template or upload config',
       settingsUploadConfigBtn: 'Upload config (YAML / JSON)',
@@ -2968,7 +3000,14 @@
       settingsSaving: 'Saving…',
       settingsSaveFailed: 'Save failed and no changes took effect. Your edits are still here; press Save again.',
       settingsSaveStatusChanged: 'The task is no longer a draft, so this section can\'t be edited and these changes were not saved.',
-      settingsCodeUnsaved: 'Apply your Code changes before saving.',
+      settingsCodeUnsaved: 'The config has unapplied changes. Press Apply, then Save.',
+      settingsSaveConflict: 'This section was updated while you were editing, so your changes were not saved. Press Cancel to discard them, then edit again.',
+      settingsCodeFormatLocked: 'The config has unapplied changes. Press Apply before switching formats.',
+      settingsReadonlyNoPermission: 'You don\'t have permission to edit task settings',
+      settingsTaskTypeTpl: 'Categories: {categories}; Input type: {inputType}; Output types: {outputTypes}',
+      settingsNameSeparator: ', ',
+      settingsTagSeparator: ', ',
+      settingsNoConfigFile: 'No config file uploaded',
       editTaskNameLabel: 'Task name',
       editTaskTypeLabel: 'Task type',
       editDatasetLabel: 'Dataset',
@@ -2981,7 +3020,7 @@
       samplingSaveBtn: 'Save',
       samplingCancelBtn: 'Cancel',
       samplingReadonlyRoleOnly: 'Only the project leader can edit',
-      samplingReadonlyStatusOnly: 'Task is no longer in draft. Sampling settings can no longer be edited.',
+      samplingReadonlyStatusOnly: 'The task is no longer a draft',
       samplingSaveSuccess: 'Sampling settings updated',
       reviewSettingsTitle: 'Review Settings',
       reviewEditBtn: 'Edit',
@@ -3003,7 +3042,7 @@
       reviewSettingsErrorReviewerIdsEmpty: 'Select at least one reviewer.',
       reviewSettingsErrorNoAssignableReviewer: 'Keep at least one reviewer who is not designated as an arbiter.',
       reviewReadonlyRoleOnly: 'Only the project leader can edit',
-      reviewReadonlyStatusOnly: 'Task is no longer in draft. Review settings can no longer be edited.',
+      reviewReadonlyStatusOnly: 'The task is no longer a draft',
       reviewSaveSuccess: 'Review settings updated',
       metricRoundLabel: 'Current round',
       metricTrialUsedLabel: 'Trial used',
@@ -3521,6 +3560,10 @@
      dataset preview, template/code editor strings) into this page's own I18N. */
   Object.assign(I18N.zh, TASK_CONFIG_I18N.zh);
   Object.assign(I18N.en, TASK_CONFIG_I18N.en);
+  /* W13（#764 ui-design 文案第 11 項）：設定分頁沒有第二顆儲存，上傳設定檔之後要先「套用」
+     再「儲存」。只蓋掉這一頁的字面，共用的 TASK_CONFIG_I18N（新增任務也讀）不動。 */
+  I18N.zh.toastConfigLoaded = '設定檔已載入，請先按「套用」，再按「儲存」。';
+  I18N.en.toastConfigLoaded = 'Config loaded. Press Apply, then Save.';
 
   var TASK_DATA = {
     taskId: 'TASK-014',
@@ -3961,6 +4004,37 @@
     taxonomyDeleteCallback: null,
     _configSeededForTaskId: null
   };
+
+  /* W12（§標記設定 第 19 條；#764 ui-design 文案第 10 項）：設定文字區有還沒套用的內容時，
+     寫法切換被鎖住。共用引擎的 setCodeFormat() 本來就會擋，但畫面上看不出來；共用引擎
+     牽動凍結頁 task-new.html 不能改，所以在這一頁把 codeDraftDirty 換成存取子，每次
+     引擎或這一頁改它，就同步兩顆寫法鈕的停用樣式與說明那一行。 */
+  (function() {
+    var codeDraftDirty = state.codeDraftDirty;
+    Object.defineProperty(state, 'codeDraftDirty', {
+      enumerable: true,
+      configurable: true,
+      get: function() { return codeDraftDirty; },
+      set: function(value) {
+        codeDraftDirty = Boolean(value);
+        syncCodeFormatLock();
+      }
+    });
+  })();
+
+  function syncCodeFormatLock() {
+    var locked = Boolean(state.codeDraftDirty);
+    ['formatYamlBtn', 'formatJsonBtn'].forEach(function(id) {
+      var btn = document.getElementById(id);
+      if (!btn) return;
+      if (locked) btn.setAttribute('aria-disabled', 'true');
+      else btn.removeAttribute('aria-disabled');
+    });
+    var note = document.getElementById('codeFormatLockNote');
+    if (!note) return;
+    note.textContent = locked ? t('settingsCodeFormatLocked') : '';
+    note.classList.toggle('hidden', !locked);
+  }
 
   var RESULT_LABEL_I18N = {
     '政治': { zh: '政治', en: 'Politics' },
@@ -5440,6 +5514,8 @@ function interpolate(template, payload) {
       role = 'annotator';
     }
     state.taskRole = role;
+    /* W7（#764 clarification Q6）：只認 `1`，模擬專案負責人的「編輯任務設定」格被關掉。 */
+    state.canEditSettings = params.get('sim_no_edit_settings') !== '1';
     resetTaskData(taskId && taskId.trim() ? taskId.trim() : '');
     if (taskId && taskId.trim()) {
       TASK_DATA.taskId = taskId.trim();
@@ -5814,6 +5890,7 @@ function interpolate(template, payload) {
     setText('uploadConfigBtn', t('settingsUploadConfigBtn'));
     setText('settingsPanelLabel', t('settingsSummaryTitle'));
     setText('settingsCodeLabel', t('settingsCodeLabel'));
+    syncCodeFormatLock();
     setText('saveCodeBtnLabel', t('settingsSaveCodeBtnLabel'));
     setRequiredLabel('editTaskNameLabel', t('editTaskNameLabel'));
     setRequiredLabel('editTaskTypeLabel', t('editTaskTypeLabel'));
@@ -7292,27 +7369,70 @@ function interpolate(template, payload) {
   }
 
 /* Config-driven (constitution: Generalization-First) — reads TASK_DATA.outputs[]
-   (ADR-029) via getOutputTypeDisplayLabel() instead of any hardcoded per-type
-   branch, so a newly registered output type needs no changes here. */
-function getTaskTypeLabel() {
-    var outputs = TASK_DATA.outputs || [];
-    if (!outputs.length) return '-';
-    return outputs.map(function(o) { return getOutputTypeDisplayLabel(o.type); }).join(' + ');
+   (ADR-029) via getOutputTypeDisplayLabel() and the shared taxonomy items
+   instead of any hardcoded per-type branch, so a newly registered output type
+   needs no changes here.
+   W9（§基本資料 第 8 條；#764 ui-design 文案第 7 項）：「任務類型」寫三組選擇，
+   「標記類型」只寫輸出類型；原本兩列都只把輸出類型以「 + 」串起。
+   W10（文案第 8 項）：沒有值一律 `—`。 */
+  function getTaxonomyNames(keys, items) {
+    return (keys || []).map(function(key) {
+      var item = items.filter(function(entry) { return entry.key === key; })[0];
+      return item ? (item[state.lang] || item.zh) : key;
+    });
+  }
+
+  function getOutputTypeNames() {
+    return (TASK_DATA.outputs || []).map(function(o) { return getOutputTypeDisplayLabel(o.type); });
+  }
+
+  function getTaskTypeLabel() {
+    var items = getTaxonomyItems();
+    var separator = t('settingsNameSeparator');
+    var categories = getTaxonomyNames(TASK_DATA.taskCategories, items.categories);
+    var inputTypes = getTaxonomyNames(TASK_DATA.taskInputTypes, items.inputTypes);
+    var outputTypes = getOutputTypeNames();
+    if (!categories.length && !inputTypes.length && !outputTypes.length) return '—';
+    return interpolate(t('settingsTaskTypeTpl'), {
+      categories: categories.join(separator) || '—',
+      inputType: inputTypes.join(separator) || '—',
+      outputTypes: outputTypes.join(separator) || '—'
+    });
+  }
+
+  function getLabelTypesLabel() {
+    var outputTypes = getOutputTypeNames();
+    return outputTypes.length ? outputTypes.join(t('settingsNameSeparator')) : '—';
   }
 
   function isOverviewEditable() {
-    return TASK_DATA.status === 'draft' && state.taskRole === 'project_leader';
+    return TASK_DATA.status === 'draft' && canEditTaskSettings();
   }
 
   function setOverviewEditError(message) {
     showFieldError('overviewEditError', Boolean(message), message);
   }
 
+  /* W7（#764 clarification Q6）：專案負責人的「編輯任務設定」格被關掉時，五個區塊都比照
+     審核員處理。原型以 `?sim_no_edit_settings=1` 重現這個專案負責人變體。 */
+  function canEditTaskSettings() {
+    return state.taskRole === 'project_leader' && state.canEditSettings !== false;
+  }
+
+  /* W6、W7（#764 clarification Q6、Q15）：「編輯」左邊的唯讀原因。審核員與格被關掉的
+     專案負責人沒有「編輯」，只留這一句；離開草稿的專案負責人「編輯」停用，旁邊寫原因。 */
+  function getSettingsReadonlyReason(roleOnlyKey, statusOnlyKey) {
+    if (state.taskRole !== 'project_leader') return t(roleOnlyKey);
+    if (state.canEditSettings === false) return t('settingsReadonlyNoPermission');
+    return t(statusOnlyKey);
+  }
+
   /* FR-026 (5): a reviewer's settings view has no edit entry point at all, so
-     the button is removed from the DOM rather than merely disabled. */
+     the button is removed from the DOM rather than merely disabled. W7: the
+     same holds for a project leader whose 編輯任務設定 permission is off. */
   function getSettingsEditBtn(id) {
     var btn = document.getElementById(id);
-    if (btn && state.taskRole === 'reviewer') {
+    if (btn && (state.taskRole === 'reviewer' || (state.taskRole === 'project_leader' && !canEditTaskSettings()))) {
       btn.remove();
       return null;
     }
@@ -7334,15 +7454,14 @@ function getTaskTypeLabel() {
     if (editBtn) editBtn.disabled = !editable;
     if (editBtn) editBtn.classList.toggle('hidden', state.overviewEditMode);
     saveBtn.classList.toggle('hidden', !state.overviewEditMode);
+    releaseSaveConflict(saveBtn, state.overviewEditMode);
     cancelBtn.classList.toggle('hidden', !state.overviewEditMode);
     form.classList.toggle('hidden', !state.overviewEditMode);
     basicView.classList.toggle('hidden', state.overviewEditMode);
     hint.classList.toggle('hidden', state.overviewEditMode || editable);
 
-    if (!editable && state.taskRole !== 'project_leader') {
-      hint.textContent = t('overviewReadonlyRoleOnly');
-    } else if (!editable) {
-      hint.textContent = t('overviewReadonlyStatusOnly');
+    if (!editable) {
+      hint.textContent = getSettingsReadonlyReason('overviewReadonlyRoleOnly', 'overviewReadonlyStatusOnly');
     } else {
       hint.textContent = '';
     }
@@ -7498,13 +7617,16 @@ function getTaskTypeLabel() {
     var modal = document.getElementById('saveImpactModal');
     var body = document.getElementById('saveImpactTableBody');
     if (!modal || !body) return;
-    setText('saveImpactTitle', t('saveImpactTitle'));
-    setText('saveImpactDesc', t('saveImpactDesc'));
+    /* W11（#764 clarification Q4、Q15）：沒有任何值會被重設時照樣問一次，但「以下設定會
+       改回…：」後面沒有下文，所以換成不畫表格的那組字面。 */
+    var hasResets = plan.rows.length > 0;
+    setText('saveImpactTitle', t(hasResets ? 'saveImpactTitle' : 'saveImpactNoResetTitle'));
+    setText('saveImpactDesc', t(hasResets ? 'saveImpactDesc' : 'saveImpactNoResetDesc'));
     setText('saveImpactThSetting', t('saveImpactThSetting'));
     setText('saveImpactThCurrent', t('saveImpactThCurrent'));
     setText('saveImpactThAfter', t('saveImpactThAfter'));
     setText('saveImpactCancelBtn', t('saveImpactCancelBtn'));
-    setText('saveImpactConfirmBtn', t('saveImpactConfirmBtn'));
+    setText('saveImpactConfirmBtn', t(hasResets ? 'saveImpactConfirmBtn' : 'saveImpactNoResetConfirmBtn'));
     clearChildren(body);
     plan.rows.forEach(function(row) {
       var tr = document.createElement('tr');
@@ -7516,7 +7638,7 @@ function getTaskTypeLabel() {
       body.appendChild(tr);
     });
     var table = document.getElementById('saveImpactTable');
-    if (table) table.classList.toggle('hidden', !plan.rows.length);
+    if (table) table.classList.toggle('hidden', !hasResets);
     modal.classList.add('show');
     modal.setAttribute('aria-hidden', 'false');
     if (window.LabelSuiteModalFocus) {
@@ -7633,9 +7755,36 @@ function getTaskTypeLabel() {
   /* §設定分頁 第 19 條（全有或全無，#764 第 22 條，維護者 2026-12-16 裁定 B 版）：按「儲存」後
      按鈕變「儲存中…」並停用；失敗時變更都沒有生效、內容留著，可以再按一次；途中任務
      離開草稿時這次不存，區塊回到檢視。原型以 `?sim_settings_save=error|status_changed`
-     重現後兩者。檢查通過後才進到這一步，呼叫端在 deferred 那一輪才真的寫入。
+     重現後兩者；`conflict` 重現內容已過時（W14）。檢查通過後才進到這一步，呼叫端在 deferred 那一輪才真的寫入。
      回傳 true 表示這次先延後，呼叫端要 return。 */
   var sectionSaveCommitting = false;
+  /* W14：每個區塊自己的過時訊息列，第一次用到時接在卡片最下方。 */
+  function getSaveConflictAlert(saveBtn) {
+    var section = saveBtn && saveBtn.closest('.settings-section');
+    if (!section) return null;
+    var alertId = saveBtn.id + 'ConflictAlert';
+    var node = document.getElementById(alertId);
+    if (!node) {
+      node = document.createElement('p');
+      node.className = 'inline-error';
+      node.id = alertId;
+      node.setAttribute('role', 'alert');
+      section.appendChild(node);
+    }
+    return node;
+  }
+
+  /* 只在離開編輯（「取消」或「放棄變更」）時收起過時訊息、恢復「儲存」；改欄位不會清掉它。 */
+  function releaseSaveConflict(saveBtn, editMode) {
+    if (editMode || !saveBtn || saveBtn.dataset.saveConflict !== 'true') return;
+    delete saveBtn.dataset.saveConflict;
+    saveBtn.disabled = false;
+    var conflictAlert = document.getElementById(saveBtn.id + 'ConflictAlert');
+    if (conflictAlert) {
+      conflictAlert.textContent = '';
+      conflictAlert.classList.remove('show');
+    }
+  }
   function deferSectionSave(buttonId, showError, cancelFn, rerun) {
     if (sectionSaveCommitting) return false;
     var button = document.getElementById(buttonId);
@@ -7651,6 +7800,20 @@ function getTaskTypeLabel() {
       var sim = new URLSearchParams(window.location.search).get('sim_settings_save');
       if (sim === 'error') {
         showError(t('settingsSaveFailed'));
+        return;
+      }
+      if (sim === 'conflict') {
+        /* W14（#764 clarification Q9）：同一任務在別的頁籤或別人先存了。留在編輯、內容
+           保留，卡片最下方另一行寫原因；「儲存」停用，直到放棄變更離開編輯
+           （releaseSaveConflict()）才恢復。原因不放在欄位檢查共用的那一行：那一行
+           在改欄位時會被清掉，留下一顆沒有說明的停用鈕。 */
+        button.disabled = true;
+        button.dataset.saveConflict = 'true';
+        var conflictAlert = getSaveConflictAlert(button);
+        if (conflictAlert) {
+          conflictAlert.textContent = t('settingsSaveConflict');
+          conflictAlert.classList.add('show');
+        }
         return;
       }
       if (sim === 'status_changed') {
@@ -7677,7 +7840,7 @@ function getTaskTypeLabel() {
   }
 
   function isSamplingEditable() {
-    return TASK_DATA.status === 'draft' && state.taskRole === 'project_leader';
+    return TASK_DATA.status === 'draft' && canEditTaskSettings();
   }
 
   function createSamplingDraft() {
@@ -7705,6 +7868,7 @@ function getTaskTypeLabel() {
     if (editBtn) editBtn.disabled = !editable;
     if (editBtn) editBtn.classList.toggle('hidden', state.samplingEditMode);
     saveBtn.classList.toggle('hidden', !state.samplingEditMode);
+    releaseSaveConflict(saveBtn, state.samplingEditMode);
     cancelBtn.classList.toggle('hidden', !state.samplingEditMode);
     form.classList.toggle('hidden', !state.samplingEditMode);
     view.classList.toggle('hidden', state.samplingEditMode);
@@ -7719,14 +7883,9 @@ function getTaskTypeLabel() {
     renderSamplingSummaryState();
     renderSamplingState();
 
-    if (!editable && state.taskRole !== 'project_leader') {
-      hint.classList.remove('hidden');
-      hint.textContent = t('samplingReadonlyRoleOnly');
-      return;
-    }
     if (!editable) {
       hint.classList.remove('hidden');
-      hint.textContent = t('samplingReadonlyStatusOnly');
+      hint.textContent = getSettingsReadonlyReason('samplingReadonlyRoleOnly', 'samplingReadonlyStatusOnly');
       return;
     }
     hint.classList.add('hidden');
@@ -7806,7 +7965,7 @@ function getTaskTypeLabel() {
   }
 
   function isReviewEditable() {
-    return TASK_DATA.status === 'draft' && state.taskRole === 'project_leader';
+    return TASK_DATA.status === 'draft' && canEditTaskSettings();
   }
 
   function getActiveReviewerMembers() {
@@ -8004,6 +8163,7 @@ function getTaskTypeLabel() {
     if (editBtn) editBtn.disabled = !editable;
     if (editBtn) editBtn.classList.toggle('hidden', state.reviewEditMode);
     saveBtn.classList.toggle('hidden', !state.reviewEditMode);
+    releaseSaveConflict(saveBtn, state.reviewEditMode);
     cancelBtn.classList.toggle('hidden', !state.reviewEditMode);
     form.classList.toggle('hidden', !state.reviewEditMode);
     view.classList.toggle('hidden', state.reviewEditMode);
@@ -8018,14 +8178,9 @@ function getTaskTypeLabel() {
     renderReviewSummaryState();
     renderReviewFormState();
 
-    if (!editable && state.taskRole !== 'project_leader') {
-      hint.classList.remove('hidden');
-      hint.textContent = t('reviewReadonlyRoleOnly');
-      return;
-    }
     if (!editable) {
       hint.classList.remove('hidden');
-      hint.textContent = t('reviewReadonlyStatusOnly');
+      hint.textContent = getSettingsReadonlyReason('reviewReadonlyRoleOnly', 'reviewReadonlyStatusOnly');
       return;
     }
     hint.classList.add('hidden');
@@ -8093,7 +8248,7 @@ function getTaskTypeLabel() {
 
   function isGuidelineEditable() {
     return (TASK_DATA.status === 'draft' || TASK_DATA.status === 'waiting_iaa_confirmation')
-      && state.taskRole === 'project_leader';
+      && canEditTaskSettings();
   }
 
   /* force_guideline stays draft-only even where the guideline content is
@@ -8407,6 +8562,7 @@ function getTaskTypeLabel() {
     if (editBtn) editBtn.disabled = !editable;
     if (editBtn) editBtn.classList.toggle('hidden', state.guidelineEditMode);
     saveBtn.classList.toggle('hidden', !state.guidelineEditMode);
+    releaseSaveConflict(saveBtn, state.guidelineEditMode);
     cancelBtn.classList.toggle('hidden', !state.guidelineEditMode);
     form.classList.toggle('hidden', !state.guidelineEditMode);
     view.classList.toggle('hidden', state.guidelineEditMode);
@@ -8418,14 +8574,9 @@ function getTaskTypeLabel() {
       return;
     }
 
-    if (!editable && state.taskRole !== 'project_leader') {
-      hint.classList.remove('hidden');
-      hint.textContent = t('guidelineReadonlyRoleOnly');
-      return;
-    }
     if (!editable) {
       hint.classList.remove('hidden');
-      hint.textContent = t('guidelineReadonlyStatusOnly');
+      hint.textContent = getSettingsReadonlyReason('guidelineReadonlyRoleOnly', 'guidelineReadonlyStatusOnly');
       return;
     }
     hint.classList.add('hidden');
@@ -8651,7 +8802,7 @@ function getTaskTypeLabel() {
      is the single source of truth while editing, and TASK_DATA.outputs[]
      is only written back to on save (see saveSettingsEdit()). */
   function isSettingsEditable() {
-    return TASK_DATA.status === 'draft' && state.taskRole === 'project_leader';
+    return TASK_DATA.status === 'draft' && canEditTaskSettings();
   }
 
   function setSettingsEditError(message) {
@@ -8674,6 +8825,7 @@ function getTaskTypeLabel() {
     if (editBtn) editBtn.disabled = !editable;
     if (editBtn) editBtn.classList.toggle('hidden', state.settingsEditMode);
     saveBtn.classList.toggle('hidden', !state.settingsEditMode);
+    releaseSaveConflict(saveBtn, state.settingsEditMode);
     cancelBtn.classList.toggle('hidden', !state.settingsEditMode);
     form.classList.toggle('hidden', !state.settingsEditMode);
     view.classList.toggle('hidden', state.settingsEditMode);
@@ -8690,14 +8842,9 @@ function getTaskTypeLabel() {
       return;
     }
 
-    if (!editable && state.taskRole !== 'project_leader') {
-      hint.classList.remove('hidden');
-      hint.textContent = t('settingsReadonlyRoleOnly');
-      return;
-    }
     if (!editable) {
       hint.classList.remove('hidden');
-      hint.textContent = t('settingsReadonlyStatusOnly');
+      hint.textContent = getSettingsReadonlyReason('settingsReadonlyRoleOnly', 'settingsReadonlyStatusOnly');
       return;
     }
     hint.classList.add('hidden');
@@ -8775,7 +8922,8 @@ function getTaskTypeLabel() {
   function saveSettingsEdit() {
     if (!isSettingsEditable()) return;
     if (state.codeDraftDirty) {
-      setSettingsEditError(t('settingsCodeUnsaved'));
+      /* W13（#764 ui-design 其他字面「沒套用就儲存的提示呈現」）：以警告提示顯示，不是欄位錯誤。 */
+      showToast(t('settingsCodeUnsaved'), 'warning');
       return;
     }
     if (!validateLabelingEdit()) return;
@@ -8819,7 +8967,7 @@ function getTaskTypeLabel() {
       /* §標記設定 第 1、2 條（Q70，#764 第 12 條）：「設定檔」顯示上傳的檔名，沒上傳就是空的。
          原本固定顯示一個假的版本號。 */
       configVersion: TASK_DATA.configFileName || '—',
-      taskTypeLabel: getTaskTypeLabel(),
+      taskTypeLabel: getLabelTypesLabel(),
       summaryRows: summaryRows,
     };
   }
@@ -8846,7 +8994,7 @@ function getTaskTypeLabel() {
       var valueNode = document.createElement('span');
       valueNode.className = 'kv-dl-value';
       var hasNodes = row.labelNodes && row.labelNodes.length;
-      valueNode.textContent = row.value || (hasNodes ? '' : '-');
+      valueNode.textContent = row.value || (hasNodes ? '' : '—');
       if (hasNodes) {
         var tree = document.createElement('ul');
         tree.setAttribute('data-testid', 'settings-label-tree');
@@ -8892,6 +9040,20 @@ function getTaskTypeLabel() {
     setText('valueCreatedAt', TASK_DATA.createdAt || '—');
     setText('valueUpdatedAt', TASK_DATA.updatedAt || '—');
     setText('valueConfigVersion', settingsSummary.configVersion);
+    /* W10（#764 ui-design 文案第 8 項）：沒有設定檔時畫面寫 `—`，讀螢幕另讀「沒有上傳設定檔」。
+       setText 每次重寫整格，所以重複呼叫不會疊出第二句。 */
+    var configVersionNode = document.getElementById('valueConfigVersion');
+    if (configVersionNode && !TASK_DATA.configFileName) {
+      clearChildren(configVersionNode);
+      var dash = document.createElement('span');
+      dash.setAttribute('aria-hidden', 'true');
+      dash.textContent = '—';
+      var srNote = document.createElement('span');
+      srNote.className = 'sr-only';
+      srNote.textContent = t('settingsNoConfigFile');
+      configVersionNode.appendChild(dash);
+      configVersionNode.appendChild(srNote);
+    }
     setText('valueConfigTaskType', settingsSummary.taskTypeLabel);
     renderSettingsSummaryRows(settingsSummary.summaryRows);
     setText('valueAnnotatorGuidelineStatus', getGuidelineStatusText('annotator'));
@@ -8942,7 +9104,11 @@ function getTaskTypeLabel() {
       if (SETTINGS_SECTIONS.some(isSettingsSectionDirty)) {
         openSettingsLeaveConfirm(function() {
           cancelOverviewInlineEdits(true);
-          document.getElementById(TAB_BUTTON_IDS[nextTab]).click();
+          /* E6（§設定分頁 第 16 條、Q64）：由切分頁觸發的「放棄變更」，焦點落在要去的
+             那個分頁；原本只 click()，焦點跟著被藏起來的「取消」掉到 <body>。 */
+          var targetTabButton = document.getElementById(TAB_BUTTON_IDS[nextTab]);
+          targetTabButton.click();
+          targetTabButton.focus();
         });
         return false;
       }
@@ -12762,6 +12928,7 @@ function getTaskTypeLabel() {
     var toast = document.getElementById('toast');
     document.getElementById('toastMsg').textContent = msg;
     toast.classList.toggle('error', variant === 'error');
+    toast.classList.toggle('warning', variant === 'warning');
     document.getElementById('toastClose').setAttribute('aria-label', t('toastClose'));
     toast.classList.add('show');
     clearTimeout(toastTimer);
