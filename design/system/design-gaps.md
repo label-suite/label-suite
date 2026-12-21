@@ -505,7 +505,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/task-management/task-new.html`，第一到第三步填妥後按「下一步」：出現第四步「標記說明」。交付包只有 `#state-step1`～`#state-step3`。 |
 | **受影響範圍** | [Step Indicator](components/step-indicator.md)、[Modal](components/modal.md)、[Skeleton](components/skeleton.md)；`task-management/task-new`、`task-detail`、`admin/user-management`、`admin/role-settings` |
-| **依據** | `task-new.html:446` 的 `step4Panel`，步驟條 `.step-indicator` 畫了四格（`:242`–`:262`）。同樣找得到但沒有視圖 ID 的：`task-new` 的 `taxonomyDeleteModal`（`:545`）與頂端錯誤橫幅 `bannerError`（`:236`）；`task-detail` 的載入骨架 `loadingSkeleton`（`task-detail.html:1984`–`:1997`）與 `taskNotFound`（`:2001`）；`user-management` 的 `editModal`（`user-management.html:531`）；`role-settings` 的 `#dirtyModal`（`role-settings.html:1106`）與 `storedInvalidBanner`（`:436`）；兩頁共用的異動紀錄抽屜 `auditDrawer`（`shared/audit-drawer.js:36`）。 |
+| **依據** | `task-new.html:446` 的 `step4Panel`，步驟條 `.step-indicator` 畫了四格（`:242`–`:262`）。同樣找得到但沒有視圖 ID 的：`task-new` 的 `taxonomyDeleteModal`（`:545`）與頂端錯誤橫幅 `bannerError`（`:236`）；`task-detail` 的載入骨架 `loadingSkeleton`（`task-detail.html:1984`–`:1997`）與 `taskNotFound`（`:2001`）；`user-management` 的 `editModal`（`user-management.html:531`）；`role-settings` 的 `#dirtyModal`（`role-settings.html:1118`）與 `storedInvalidBanner`（`:436`）；兩頁共用的異動紀錄抽屜 `auditDrawer`（`shared/audit-drawer.js:36`）。 |
 | **待決問題** | **已裁定（2026-11-18）**：下次重跑 `design-handoff` 時補上這些視圖。**已於 #418 處理**：交付包第四次重跑補上九個視圖：`task-management/task-new#state-step4`、`#modal-taxonomy-delete`；`task-management/task-detail#state-loading`、`#state-task-not-found`；`admin/user-management#modal-edit`、`#modal-audit-log`；`admin/role-settings#modal-dirty`、`#modal-audit-log`、`#state-stored-invalid`。`task-new` 的頂端錯誤橫幅叫不出來（驗證不過時「下一步」已停用，`showBannerError()` 走不到），記進交付包的「無法重現」為 `task-management/task-new#state-banner-error`，畫面要不要改仍待決。原題保留：要不要在下一次重跑 `design-handoff` 時補上這些視圖？本 skill 不替它們取 ID。 |
 
 **補記（#854，`503bafa`）**：#418 收進交付包的九個視圖，畫面檔一直還寫「交付包沒有列」；第十四次重跑後核對時已寫進 [`admin/role-settings`](pages/admin-role-settings.md)、[`admin/user-management`](pages/admin-user-management.md)、[`task-management/task-new`](pages/task-management-task-new.md)、[`task-management/task-detail`](pages/task-management-task-detail.md) 的「視圖與元件」表。仍沒有視圖的只剩 `task-management/task-new#state-banner-error`（交付包列為無法重現）。
@@ -516,7 +516,7 @@
 | :--- | :--- |
 | **重現方式** | 在 b1 的九個畫面上找 UXC-03／04／05／09／10 的行為：找不到。 |
 | **受影響範圍** | [`ux-conventions.md`](ux-conventions.md) |
-| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1849`、`:1867`，`annotation-workspace.config.js:1989`、`:2041`；UXC-04 → `annotation-workspace.config.js:666`、`:3099`；UXC-05 → 同 `:666`；UXC-09 → `annotation-list.html:1955`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1256`。 |
+| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1861`、`:1879`，`annotation-workspace.config.js:1989`、`:2041`；UXC-04 → `annotation-workspace.config.js:666`、`:3099`；UXC-05 → 同 `:666`；UXC-09 → `annotation-list.html:1955`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1256`。 |
 | **待決問題** | 無（由 b2／b3 補完即可）。登記在此是為了讓 `ux-conventions.md` 的空缺有下落。 |
 
 **b2 補上**：UXC-03、09、10 已寫進 [`ux-conventions.md`](ux-conventions.md)；UXC-04、05 待 b3。
@@ -716,7 +716,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1364`），�
 
 > b2 新增。
 
-`admin/user-management`（`user-management.html:273`、`:709`–`:727`）與 `admin/role-settings`（`role-settings.html:277`、`:933`–`:951`）各有一份 `.audit-drawer`，CSS 與 markup 幾乎相同，沒有共用檔。兩份都是 `role="complementary"`，開啟時焦點不被留在抽屜裡（兩頁 `modal-focus.js` 0 次），Esc 可關（`user-management.html:1256`、`role-settings.html:1410`）。
+`admin/user-management`（`user-management.html:273`、`:709`–`:727`）與 `admin/role-settings`（`role-settings.html:277`、`:933`–`:951`）各有一份 `.audit-drawer`，CSS 與 markup 幾乎相同，沒有共用檔。兩份都是 `role="complementary"`，開啟時焦點不被留在抽屜裡（兩頁 `modal-focus.js` 0 次），Esc 可關（`user-management.html:1256`、`role-settings.html:1422`）。
 
 **已裁定（2026-11-18）**：修正：抽成共用檔並接上焦點陷阱。修正於 #422。
 
