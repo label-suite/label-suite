@@ -224,11 +224,16 @@ function formatOutputConfigFieldValue(field, value) {
     var labels = field.optionLabels[state.lang] || field.optionLabels.zh || {};
     if (labels[value]) return labels[value];
   }
+  /* W9（#764 ui-design 文案第 7 項）：清單以「，」串起（英文 `, `）；維度寫成
+     「{name} {min}–{max}」。 */
   if (Array.isArray(value)) {
     return value.map(function(item) {
+      if (field.type === 'va-dimensions' && item && typeof item === 'object') {
+        return item.name + ' ' + item.min + '–' + item.max;
+      }
       if (item && typeof item === 'object') return item.name || item.label || JSON.stringify(item);
       return String(item);
-    }).join(', ');
+    }).join(t('settingsTagSeparator'));
   }
   if (value && typeof value === 'object') return JSON.stringify(value);
   return String(value);
