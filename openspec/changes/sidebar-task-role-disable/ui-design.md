@@ -280,7 +280,7 @@ UI 側的 U1–U10 已由 `clarification.md` 定案（維護者 2026-12-21），
 | U3  | 沿用 `components/ui/tooltip.tsx`，同檔新增 `TooltipAnchor`；`design/system/components/tooltip.md` 補變體，**文件在實作階段改**（見「常駐文件異動」） | D3   |
 | U4  | 最寬 `min(280px, 100vw − 32px)`、行高 1.6，照原型；不構成例外，不寫進已核可例外                                                                      | D4   |
 | U5  | `theme.css` 補 `--color-on-ink` 別名，泡泡字色照原型；不構成例外                                                                                     | D4   |
-| U6  | 已核可例外與待維護者確認都沒有項目，維持「無」                                                                                                       | D4   |
+| U6  | 已核可例外有 E1（泡泡圓角，見上表）；待維護者確認維持「無」                                                                                          | D4   |
 | U7  | 原型視圖欄寫 HTML 路徑與重現方式（不補 manifest）                                                                                                    | D7   |
 | U8  | 共用模組 Logic Flow 缺「停用導覽項」節點屬規格頁，不在本次改，由主 session 回報維護者                                                                | D7   |
 | U9  | 說明卡不可聚焦、不加 `aria-describedby`，說明句是卡內一般文字                                                                                        | D2   |
