@@ -186,16 +186,18 @@ const SEED: readonly SeedRow[] = [
     section: "dataset",
     layer: "task",
     enabled: true,
-    values: [ON, ON, OFF],
-    fixed: [FREE, FREE, LOCK],
+    // The reviewer's cell is outside the ceiling (06-02 Q28): fixed off.
+    values: [ON, OFF, OFF],
+    fixed: [FREE, LOCK, LOCK],
   },
   {
     key: "dataset.quality.view",
     section: "dataset",
     layer: "task",
     enabled: true,
-    values: [ON, ON, OFF],
-    fixed: [FREE, FREE, LOCK],
+    // The reviewer's cell is outside the ceiling (06-02 Q28): fixed off.
+    values: [ON, OFF, OFF],
+    fixed: [FREE, LOCK, LOCK],
   },
   {
     key: "dataset.export",
@@ -210,8 +212,9 @@ const SEED: readonly SeedRow[] = [
     section: "dataset",
     layer: "task",
     enabled: true,
-    values: [ON, ON, OFF],
-    fixed: [FREE, FREE, LOCK],
+    // The reviewer's cell is outside the ceiling (06-02 Q28): fixed off.
+    values: [ON, OFF, OFF],
+    fixed: [FREE, LOCK, LOCK],
   },
   {
     key: "dataset.ingestion.create",

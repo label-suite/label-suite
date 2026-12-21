@@ -50,7 +50,7 @@
 
 ## 5. 前端：角色設定的測試資料
 
-- [ ] 5.1 矩陣夾具改 26 格固定關閉（D7；ud §元件樹「角色設定」；specs `role-settings`）：`frontend/src/test/role-matrix-fixtures.ts` 與 MSW mock 的矩陣把審核員的 `dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view` 改為 `fixed: true`、`allowed: false`（任務角色欄固定格 26 格，不是 23 格）；元件（`matrix-cell.tsx`、`fixed-lock.tsx`、`mobile-role-matrix.tsx`）不改。先在 `frontend/src/features/admin/role-settings/role-settings-edit.test.tsx`、`role-settings-read.test.tsx`、`mobile-role-matrix.test.tsx` 加案例（紅燈，標驗收 ID）：`[06-02-S85]` 編輯模式下審核員三格有鎖頭、勾選框停用且未勾、提示與可存取名稱為「固定關閉，不能修改」（表格與手機分段）、閱覽模式同樣帶鎖頭、專案負責人同三格可操作、任務角色欄固定格恰 26 格。驗證：`pnpm --filter frontend test -- role-settings mobile-role-matrix`、前端全套檢查通過。[@frontend-developer]
+- [x] 5.1 矩陣夾具改 26 格固定關閉（D7；ud §元件樹「角色設定」；specs `role-settings`）：`frontend/src/test/role-matrix-fixtures.ts` 與 MSW mock 的矩陣把審核員的 `dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view` 改為 `fixed: true`、`allowed: false`（任務角色欄固定格 26 格，不是 23 格）；元件（`matrix-cell.tsx`、`fixed-lock.tsx`、`mobile-role-matrix.tsx`）不改。先在 `frontend/src/features/admin/role-settings/role-settings-edit.test.tsx`、`role-settings-read.test.tsx`、`mobile-role-matrix.test.tsx` 加案例（紅燈，標驗收 ID）：`[06-02-S85]` 編輯模式下審核員三格有鎖頭、勾選框停用且未勾、提示與可存取名稱為「固定關閉，不能修改」（表格與手機分段）、閱覽模式同樣帶鎖頭、專案負責人同三格可操作、任務角色欄固定格恰 26 格。驗證：`pnpm --filter frontend test -- role-settings mobile-role-matrix`、前端全套檢查通過。[@frontend-developer]
 
 ## 6. E2E 與整體檢查
 

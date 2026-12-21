@@ -181,7 +181,7 @@ describe("the phone segments", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("有未儲存的變更");
   });
 
-  it("[06-02-S78] locks the task cells outside the ceiling under each task role: 9 rows for the reviewer, only 以 annotator 模式執行標記 for the leader", async () => {
+  it("[06-02-S78][06-02-S85] locks the task cells outside the ceiling under each task role: 12 rows for the reviewer, the three dataset rows among them, only 以 annotator 模式執行標記 for the leader", async () => {
     const user = userEvent.setup();
     renderRoleSettings({ layout: "segments" });
     await screen.findByRole("group", { name: "角色" });
@@ -194,6 +194,9 @@ describe("the phone segments", () => {
     await user.click(screen.getByRole("button", { name: "審核員" }));
     expectLocked("刪除 draft 任務");
     expectLocked("最終例外池四種處置");
+    expectLocked("檢視資料集統計");
+    expectLocked("檢視資料品質頁");
+    expectLocked("看資料匯入與版本");
     expect(lockedRows()).toEqual([
       "編輯任務設定",
       "管理任務成員與任務角色，含審核名冊",
@@ -202,7 +205,10 @@ describe("the phone segments", () => {
       "以 annotator 模式執行標記",
       "最終例外池四種處置",
       "arbiter_ids 為空時由專案負責人裁定爭議",
+      "檢視資料集統計",
+      "檢視資料品質頁",
       "下載/匯出資料結果",
+      "看資料匯入與版本",
       "匯入資料並建立版本",
     ]);
     expect(toggle("以 reviewer 模式執行審核")).toBeEnabled();
