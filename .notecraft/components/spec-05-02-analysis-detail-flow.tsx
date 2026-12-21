@@ -524,7 +524,7 @@ const FLOWS: Flow[] = [
     label: "進入某個任務的分析詳情",
     trigger: "使用者從規格 05-01 分析列表點任務列，或從儀表板的「IAA 待確認」提醒點進來",
     result: "使用者停在某一個任務的某一個分頁上，網址同時說明了這兩件事",
-    lanes: ["專案負責人或審核員", "系統"],
+    lanes: ["專案負責人", "系統"],
     nodes: [
       { id: "s", lane: 0, col: 0, kind: "start", label: [] },
       { id: "n1", lane: 0, col: 0, kind: "action", label: ["點任務列", "或提醒"] },
@@ -561,8 +561,8 @@ const FLOWS: Flow[] = [
       },
       {
         title: "例外：代號不存在、沒有資格，或任務已封存",
-        body: "導回分析列表並顯示同一句提示。首次就打開一個已封存的任務也走這一條。流程結束。",
-        scenarios: ["任務代號不存在時導回列表", "沒有成員資格時導回列表"],
+        body: "導回分析列表並顯示同一句提示。在那個任務不是專案負責人的人（例如只是審核員）也走這一條；首次就打開一個已封存的任務也是。流程結束。",
+        scenarios: ["任務代號不存在時導回列表", "沒有成員資格時導回列表", "審核員進不來"],
         ref: "E1",
         highlight: ["n2", "e1", "n7"],
       },
@@ -615,7 +615,7 @@ const FLOWS: Flow[] = [
     label: "停在頁面上之後資格失效",
     trigger: "使用者已經停在這一頁，期間成員資格被移除或任務被封存",
     result: "不等使用者自己離開；下一次讀取就擋住",
-    lanes: ["專案負責人或審核員", "系統"],
+    lanes: ["專案負責人", "系統"],
     nodes: [
       { id: "s", lane: 0, col: 0, kind: "start", label: [] },
       { id: "n1", lane: 0, col: 0, kind: "action", label: ["換分頁或", "重新整理"] },
@@ -663,7 +663,7 @@ const FLOWS: Flow[] = [
     label: "在同一頁換分頁",
     trigger: "使用者點分頁列上的另一個分頁",
     result: "任務上下文沒有重建，網址指向新的分頁",
-    lanes: ["專案負責人或審核員", "系統"],
+    lanes: ["專案負責人", "系統"],
     nodes: [
       { id: "s", lane: 0, col: 0, kind: "start", label: [] },
       { id: "n1", lane: 0, col: 0, kind: "action", label: ["點另一個", "分頁"] },

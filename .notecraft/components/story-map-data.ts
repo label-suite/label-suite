@@ -197,11 +197,11 @@ export const STORIES: Story[] = [
   { id: "S51", activity: "review", text: "逐筆收尾最終例外池：採標記員或審核員答案、自訂答案或排除", roles: ["project-leader"], spec: "04-02" },
 
   // 分析資料集
-  { id: "S52", activity: "analyze", text: "一眼看到自己能分析的任務與各自的 IAA 狀態", roles: ["project-leader", "reviewer"], spec: "05-01" },
-  { id: "S53", activity: "analyze", text: "用輸出類型找任務，複合任務也找得到", roles: ["project-leader", "reviewer"], spec: "05-01" },
-  { id: "S54", activity: "analyze", text: "在同一個任務下切換統計總覽與品質監控", roles: ["project-leader", "reviewer"], spec: "05-02" },
-  { id: "S55", activity: "analyze", text: "看每種輸出類型的 IAA 與門檻", roles: ["project-leader", "reviewer"], spec: "05-02" },
-  { id: "S56", activity: "analyze", text: "看標記員的風險等級，和高分歧樣本分開看", roles: ["project-leader", "reviewer"], spec: "05-02" },
+  { id: "S52", activity: "analyze", text: "一眼看到自己能分析的任務與各自的 IAA 狀態", roles: ["project-leader"], spec: "05-01" },
+  { id: "S53", activity: "analyze", text: "用輸出類型找任務，複合任務也找得到", roles: ["project-leader"], spec: "05-01" },
+  { id: "S54", activity: "analyze", text: "在同一個任務下切換統計總覽與品質監控", roles: ["project-leader"], spec: "05-02" },
+  { id: "S55", activity: "analyze", text: "看每種輸出類型的 IAA 與門檻", roles: ["project-leader"], spec: "05-02" },
+  { id: "S56", activity: "analyze", text: "看標記員的風險等級，和高分歧樣本分開看", roles: ["project-leader"], spec: "05-02" },
   { id: "S57", activity: "analyze", text: "從建議行動前往成員管理，調整標記員的參與狀態", roles: ["project-leader"], spec: "05-02" },
 
   // 系統管理

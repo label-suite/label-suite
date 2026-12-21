@@ -9,7 +9,7 @@ updatedAt: '2026-12-21'
 
 # Label Suite PRD
 
-:badge[定稿]{variant="success"} :badge[變更 #959]{variant="warning" href="https://github.com/label-suite/label-suite/issues/959"}
+:badge[定稿]{variant="success"} :badge[變更 #1026]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1026"}
 
 Label Suite 是給學術 NLP 研究團隊用的資料標記與品質評估平台：研究人員用設定組出標記任務，再由團隊在同一個平台完成試標、正式標記、審核與資料品質分析。
 
@@ -106,8 +106,8 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 | 03 刪除草稿任務 | D（限草稿） | — | — |
 | 04 標記清單與標記工作區（產出標記） | — | — | R/C/E (o) |
 | 04 標記清單與標記工作區（審核與仲裁） | R/E | R/E | — |
-| 05 資料集分析 | R | R | — |
-| 05 資料匯入與版本 | R/C | R | — |
+| 05 資料集分析 | R | <mark>—</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup> | — |
+| 05 資料匯入與版本 | R/C | <mark>—</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup> | — |
 
 - 這兩張表是預設值，也是上限：系統管理員在角色設定（[規格 06-02](./06-admin/02-role-settings.mdx)）只能在表內收窄權限，不能放寬；「06 系統管理」三列固定，系統管理員可用、平台成員不可用
 - 平台成員在任務列表與儀表板只看得到自己參與的任務；系統管理員看得到所有任務的列表，但沒有任務角色時，進不了該任務的詳情、標記與分析
@@ -139,7 +139,7 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 - 資料集：資料統計、品質監控（含 :ref[IAA]{id="term.iaa"}）、資料匯入的來源與版本追溯
 - 系統管理：使用者管理、角色權限設定、問題回報管理
 - 共用介面：側欄導覽、工作頁籤、繁體中文與英文切換、外觀切換（淺色／深色）、通知、快捷鍵總覽、側欄收合、問題回報（可附操作錄製，轉成議題追蹤上的一張單）
-- <mark>隱私政策與使用條款的告知與同意：登入頁與註冊頁底部、個人設定放常駐連結，註冊時勾選同意並留下含版本的同意紀錄；政策與條款的正文由部署單位以外部連結提供，不寫進平台</mark><sup>[#959](https://github.com/label-suite/label-suite/issues/959)</sup>
+- 隱私政策與使用條款的告知與同意：登入頁與註冊頁底部、個人設定放常駐連結，註冊時勾選同意並留下含版本的同意紀錄；政策與條款的正文由部署單位以外部連結提供，不寫進平台
 
 ### 範圍外
 
@@ -148,7 +148,7 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 - 大規模並發壓力測試：平台定位是研究原型，不是生產規模服務
 - CoNLL／BIO／JSON-L 等標準格式匯出：列為未來工作
 - 第三種以上的介面語言與翻譯營運：繁體中文與英文切換已在範圍內
-- <mark>研究知情同意：使用者體驗研究（操作紀錄、使用性測試錄影、訪談）的知情同意與倫理審查不在平台的同意機制內，也不綁在註冊同意上；研究參與者另行取得同意，見 [#964](https://github.com/label-suite/label-suite/issues/964)</mark><sup>[#959](https://github.com/label-suite/label-suite/issues/959)</sup>
+- 研究知情同意：使用者體驗研究（操作紀錄、使用性測試錄影、訪談）的知情同意與倫理審查不在平台的同意機制內，也不綁在註冊同意上；研究參與者另行取得同意，見 [#964](https://github.com/label-suite/label-suite/issues/964)
 - 開放其他系統串接與第三方整合：這期以展示平台能力為主；問題回報轉到議題追蹤（GitHub）是例外，見 [§系統情境](#系統情境)
 - 手機原生 App：平台是網頁應用，行動裝置用瀏覽器操作
 - 說明按鈕（平台說明入口）：最新的 prototype 沒有這個入口，這期不做；下一期依 SUS 問卷是否反映需要說明入口再決定
@@ -222,9 +222,9 @@ import PrdSiteMap from '@notes/components/prd-site-map'
     - 任務詳情（專案負責人、審核員）：見 [規格 03-03](./03-task-management/03-task-detail.mdx)
   - 標記清單（標記員、審核員；從儀表板或任務列表進入）：見 [規格 04-01](./04-annotation/01-annotation-list.mdx)。側欄這一項的顯示名稱依任務角色變化：標記員讀「標記作業」、審核員讀「審核作業」、專案負責人讀「例外處置」，與標記工作區的入口麵包屑一致（見[規格 07-01 §已確認決議](./07-shared/01-sidebar.mdx#已確認決議) Q3）
     - 標記工作區（標記員、審核員；專案負責人處理例外）：見 [規格 04-02](./04-annotation/02-annotation-workspace.mdx)
-  - 資料集分析列表（專案負責人、審核員）：見 [規格 05-01](./05-dataset/01-analysis-list.mdx)
-    - 資料集分析詳情（專案負責人、審核員）：見 [規格 05-02](./05-dataset/02-analysis-detail.mdx)
-    - 資料匯入與版本（專案負責人；審核員唯讀）：見 [規格 05-03](./05-dataset/03-ingestion-lineage.mdx)
+  - 資料集分析列表（<mark>專案負責人</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup>）：見 [規格 05-01](./05-dataset/01-analysis-list.mdx)
+    - 資料集分析詳情（<mark>專案負責人</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup>）：見 [規格 05-02](./05-dataset/02-analysis-detail.mdx)
+    - 資料匯入與版本（<mark>專案負責人</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup>）：見 [規格 05-03](./05-dataset/03-ingestion-lineage.mdx)
   - 個人設定（所有登入的使用者 (o)）：見 [規格 01-04](./01-account/04-profile.mdx)
   - 使用者管理（系統管理員）：見 [規格 06-01](./06-admin/01-user-management.mdx)
   - 角色設定（系統管理員）：見 [規格 06-02](./06-admin/02-role-settings.mdx)
@@ -237,7 +237,7 @@ import PrdSiteMap from '@notes/components/prd-site-map'
   - 通知事件（所有登入的使用者）：見 [規格 07-04](./07-shared/04-notification-events.mdx)。這一項連畫面都沒有，是一份跨模組的事件清單
   - 問題回報（所有登入的使用者；這個部署有設定議題追蹤時）：見 [規格 07-05](./07-shared/05-issue-report.mdx)。從任何一頁打開的視窗，不換頁
 
-<mark>**隱私政策與使用條款的位置**：這不是獨立頁面，也不在上面的頁面清單內。政策與條款的正文在部署單位提供的外部網站，平台只放連結與同意機制：登入頁底部與註冊頁底部各有常駐連結，註冊時需勾選同意才能送出，個人設定也有常駐連結可以隨時回頭查看。部署沒有設定連結時的行為，與畫面細節一起由 07 共用介面的規格定義。</mark><sup>[#959](https://github.com/label-suite/label-suite/issues/959)</sup>
+**隱私政策與使用條款的位置**：這不是獨立頁面，也不在上面的頁面清單內。政策與條款的正文在部署單位提供的外部網站，平台只放連結與同意機制：登入頁底部與註冊頁底部各有常駐連結，註冊時需勾選同意才能送出，個人設定也有常駐連結可以隨時回頭查看。部署沒有設定連結時的行為，與畫面細節一起由 07 共用介面的規格定義。
 
 ## 模組架構與串接
 
