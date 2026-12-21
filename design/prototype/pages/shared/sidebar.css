@@ -125,6 +125,89 @@
   color: var(--color-primary);
 }
 
+/* 停用的導覽項（規格 07-01 §導覽項目與可見性 第 9、11 條；#1027 裁定沿用既有停用做法：
+   --color-ink-muted 加透明度，同 .btn-disabled，不新增 token）。透明度只套在圖示與文字上，
+   讓鍵盤焦點的外框維持清楚；滑鼠移上不出現可點的底色。收合與下方主導覽沿用同一組規則。 */
+.nav-link.nav-link-disabled {
+  position: relative;
+  color: var(--color-ink-muted);
+  cursor: not-allowed;
+}
+
+.nav-link.nav-link-disabled > .nav-icon,
+.nav-link.nav-link-disabled > span {
+  opacity: 0.4;
+}
+
+.nav-link.nav-link-disabled:hover {
+  color: var(--color-ink-muted);
+  background: none;
+}
+
+.nav-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+
+/* 視覺隱藏的說明（aria-describedby 指向它）；看得到的是下方的 .nav-disabled-bubble。 */
+.nav-link .nav-disabled-hint-text,
+body.sidebar-collapsed .nav-link .nav-disabled-hint-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  display: block;
+}
+
+/* 停用導覽項的說明泡泡（規格 07-01 §導覽項目與可見性 第 10 條、Q31、Q33）。掛在 body、fixed 定位，
+   避開側欄 overflow 的裁切；外觀沿用 Tooltip 元件（design/system/components/tooltip.md）的深底，
+   字色用 --color-on-ink，深色模式也讀得清楚。較寬的螢幕在項目右側（data-placement="right"），
+   較窄的螢幕在項目上方（data-placement="top"）。 */
+.nav-disabled-bubble {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  max-width: min(280px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  font-size: 12px;
+  line-height: 1.6;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.nav-disabled-bubble[hidden] {
+  display: none;
+}
+
+.nav-disabled-bubble::after {
+  content: '';
+  position: absolute;
+  border: 4px solid transparent;
+}
+
+.nav-disabled-bubble[data-placement="right"]::after {
+  top: 50%;
+  right: 100%;
+  margin-top: -4px;
+  border-right-color: var(--color-ink);
+}
+
+.nav-disabled-bubble[data-placement="top"]::after {
+  top: 100%;
+  left: var(--nav-hint-arrow-x, 50%);
+  margin-left: -4px;
+  border-top-color: var(--color-ink);
+}
+
 /* Admin submenu (issue singyichen/label-suite#725) */
 .nav-link-group {
   display: flex;
