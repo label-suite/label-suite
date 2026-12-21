@@ -383,3 +383,99 @@ describe("while the click-time read is under way (design D4)", () => {
     expect(summaryReads()).toBe(before);
   });
 });
+
+/** Whether the main navigation draws `name` as a disabled item (no href) rather than a link. */
+function isDisabled(name: string): boolean {
+  const item = within(mainNav()).getByRole("link", { name });
+  return item.getAttribute("aria-disabled") === "true" && !item.hasAttribute("href");
+}
+
+describe("when the drawn disabled state changes (07-01 rule 12; design D4)", () => {
+  it("[07-01-S101] 任務角色改變時停用狀態不立刻變: leading a task meanwhile changes nothing until the next page", async () => {
+    const user = userEvent.setup();
+    await openDashboard(["annotator"]);
+    expect(isDisabled("資料集分析")).toBe(true);
+
+    held = ["project_leader", "annotator"];
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+      window.dispatchEvent(new Event("focus"));
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(isDisabled("資料集分析")).toBe(true);
+
+    await user.click(within(mainNav()).getByRole("link", { name: "任務管理" }));
+
+    await waitFor(() => {
+      expect(isDisabled("資料集分析")).toBe(false);
+    });
+    expect(within(mainNav()).getByRole("link", { name: "資料集分析" })).toHaveAttribute(
+      "href",
+      DATASET_LINK,
+    );
+  });
+
+  it("任務角色被移除時可點狀態不立刻變: still clickable on the same page, disabled after the next page", async () => {
+    const user = userEvent.setup();
+    await openDashboard(["annotator"]);
+    expect(isDisabled("標記作業")).toBe(false);
+
+    held = [];
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(isDisabled("標記作業")).toBe(false);
+
+    await user.click(within(mainNav()).getByRole("link", { name: "任務管理" }));
+
+    await waitFor(() => {
+      expect(isDisabled("標記作業")).toBe(true);
+    });
+  });
+
+  it("任務角色讀取失敗時兩項可點: a failed re-read on the next page turns the source to error, and both items are clickable links with no error in the sidebar", async () => {
+    const user = userEvent.setup();
+    await openDashboard([]);
+    expect(isDisabled("標記作業")).toBe(true);
+    expect(isDisabled("資料集分析")).toBe(true);
+    answerSummary = () =>
+      Promise.resolve(HttpResponse.json(errorBody({ code: "INTERNAL_ERROR" }), { status: 500 }));
+
+    await user.click(within(mainNav()).getByRole("link", { name: "任務管理" }));
+
+    await waitFor(() => {
+      expect(isDisabled("標記作業")).toBe(false);
+    });
+    expect(isDisabled("資料集分析")).toBe(false);
+    expect(within(mainNav()).getByRole("link", { name: "標記作業" })).toHaveAttribute(
+      "href",
+      ANNOTATION_LINK,
+    );
+    expect(within(mainNav()).queryByRole("alert")).toBeNull();
+    expect(within(mainNav()).queryByText(/錯誤|失敗/)).toBeNull();
+  });
+
+  it("任務角色讀取中時兩項可點: before the first answer both items are links with no hint", async () => {
+    answerSummary = () => new Promise<Response>(() => undefined);
+    held = [];
+    window.history.replaceState(null, "", DASHBOARD);
+    const current = createAppRouter();
+    router = current;
+    render(
+      <StrictMode>
+        <App router={current} queryClient={createQueryClient()} />
+      </StrictMode>,
+    );
+    await screen.findByRole("navigation", { name: "主導覽" });
+
+    expect(isDisabled("標記作業")).toBe(false);
+    expect(isDisabled("資料集分析")).toBe(false);
+    expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
+  });
+});

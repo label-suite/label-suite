@@ -37,6 +37,8 @@ import {
   openAt,
   tabNames,
   viewClosed,
+  datasetLinkReady,
+  leadThenLoseRole,
 } from "./task-list-page.test-helper";
 
 const FIRST = LISTED[0]?.name ?? "";
@@ -126,10 +128,13 @@ describe("切回失權的任務列表頁籤", () => {
 
   it("無權限畫面優先於資料集分析的說明", async () => {
     const user = userEvent.setup();
+    const loseRole = leadThenLoseRole();
     await openListThenDashboard(user);
+    const link = await datasetLinkReady();
     viewClosed();
+    loseRole();
 
-    await user.click(screen.getByRole("link", { name: "資料集分析" }));
+    await user.click(link);
 
     await expectBlockedScreen();
     expect(screen.queryByText(DATASET_NOTICE)).toBeNull();

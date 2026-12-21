@@ -16,12 +16,19 @@ import { http, HttpResponse } from "msw";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { SessionUserData } from "@/api/generated/label-suite.schemas";
+import type {
+  SessionUserData,
+  TaskRoleSummaryDataHeldRolesItem,
+} from "@/api/generated/label-suite.schemas";
 import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import { TaskRoleSourceProvider, type TaskRoleSourceState } from "@/features/app-shell";
 import { errorBody } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
-import { taskRoleSummaryHandler } from "@/test/task-role-fixtures";
+import {
+  TASK_ROLE_SUMMARY_URL,
+  taskRoleSummaryBody,
+  taskRoleSummaryHandler,
+} from "@/test/task-role-fixtures";
 import {
   CURRENT_SESSION_URL,
   SAMPLE_ADMIN,
@@ -66,10 +73,23 @@ async function expectPath(current: AppRouter, pathname: string): Promise<void> {
   });
 }
 
-/** The names of the main navigation's items, in order. */
+/** The names of the main navigation's items, in order, disabled items included. */
 function navNames(): string[] {
   const nav = screen.getByRole("navigation", { name: "主導覽" });
-  return Array.from(nav.querySelectorAll("a, button")).map((element) => element.textContent);
+  return Array.from(nav.querySelectorAll("a, button, [role='link']")).map(
+    (element) => element.getAttribute("aria-label") ?? element.textContent,
+  );
+}
+
+/** The roles the task-role summary answers with; a test changes it to remove a role meanwhile. */
+let summaryRoles: TaskRoleSummaryDataHeldRolesItem[] = [];
+
+/** Answers the summary from {@link summaryRoles}, starting with `roles`. */
+function serveSummary(roles: TaskRoleSummaryDataHeldRolesItem[]): void {
+  summaryRoles = roles;
+  server.use(
+    http.get(TASK_ROLE_SUMMARY_URL, () => HttpResponse.json(taskRoleSummaryBody(summaryRoles))),
+  );
 }
 
 /** Opens the landing page and waits for the sidebar. */
@@ -336,12 +356,15 @@ describe("refetching the session on the next page (design D6, clarification Q11)
 
   it("clicking the blocked item after the redirect chain sends no further query", async () => {
     const user = userEvent.setup();
+    serveSummary(["annotator"]);
     const current = await openLanding();
     await walkRedirectChain(current);
     await expectPath(current, LANDING);
     await waitFor(() => {
       expect(answered).toBe(2);
     });
+    // The role is removed while the sidebar still shows the item clickable.
+    summaryRoles = [];
 
     await user.click(screen.getByRole("link", { name: "標記作業" }));
     expect(await screen.findByText(BLOCKED_ANNOTATION)).toBeInTheDocument();
@@ -354,7 +377,12 @@ describe("refetching the session on the next page (design D6, clarification Q11)
 
   it("clicking the blocked item after arriving from /account/login sends no further query", async () => {
     const user = userEvent.setup();
+    serveSummary(["annotator"]);
     const current = await openLanding("/account/login");
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "標記作業" })).toHaveAttribute("href");
+    });
+    summaryRoles = [];
 
     await user.click(screen.getByRole("link", { name: "標記作業" }));
     expect(await screen.findByText(BLOCKED_ANNOTATION)).toBeInTheDocument();
@@ -367,12 +395,19 @@ describe("refetching the session on the next page (design D6, clarification Q11)
 });
 
 describe("blocking (07-01 §進入模組的條件; design D5)", () => {
-  it("沒有任務角色時點擊標記作業: back on the landing page with the explanation, once", async () => {
+  it("[07-01-S13] 沒有任務角色時點擊標記作業: drawn clickable, the role gone by the click → back on the landing page with the explanation, once", async () => {
     const user = userEvent.setup();
+    serveSummary(["annotator"]);
     const current = await openLanding();
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "標記作業" })).toHaveAttribute(
+        "href",
+        "/annotation/annotation-list?entry=nav",
+      );
+    });
     const link = screen.getByRole("link", { name: "標記作業" });
-    expect(link).toHaveAttribute("href", "/annotation/annotation-list?entry=nav");
     expect(link.getAttribute("href")).not.toMatch(/task_type|task_id/);
+    summaryRoles = [];
 
     await user.click(link);
 
@@ -383,9 +418,35 @@ describe("blocking (07-01 §進入模組的條件; design D5)", () => {
     expect(answered).toBe(1);
   });
 
+  it("[07-01-S95] 沒有任務角色時標記作業顯示但停用: in place, no href, and a click changes nothing", async () => {
+    const user = userEvent.setup();
+    serveSummary([]);
+    const current = await openLanding();
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "標記作業" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    });
+    const item = screen.getByRole("link", { name: "標記作業" });
+    const key = current.state.location.key;
+
+    await user.click(item);
+
+    expect(item).not.toHaveAttribute("href");
+    expect(current.state.location.key).toBe(key);
+    expect(current.state.location.pathname).toBe(LANDING);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("leaves a Ctrl-click to the browser: no redirect and no explanation", async () => {
     const user = userEvent.setup();
+    serveSummary(["annotator"]);
     const current = await openLanding();
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "標記作業" })).toHaveAttribute("href");
+    });
+    summaryRoles = [];
     const before = current.state.location.key;
     let leftToBrowser = false;
     // After the app has handled the click: record whether it left the default

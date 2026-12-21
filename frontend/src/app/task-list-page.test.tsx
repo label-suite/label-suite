@@ -25,6 +25,8 @@ import {
   currentUrl,
   openAt,
   tabNames,
+  datasetLinkReady,
+  leadThenLoseRole,
 } from "./task-list-page.test-helper";
 
 /** Waits for the list's heading and its first row. */
@@ -113,12 +115,15 @@ describe("任務列表是一種工作頁籤", () => {
 });
 
 describe("資料集分析被擋下而落在任務列表", () => {
-  it("沒有任務角色時點擊資料集分析: the list without a query, the notice once between the header and the toolbar", async () => {
+  it("[07-01-S19] 沒有任務角色時點擊資料集分析: drawn clickable, no task led by the click → the list without a query, the notice once between the header and the toolbar", async () => {
     const user = userEvent.setup();
+    const loseRole = leadThenLoseRole();
     openAt(DASHBOARD_PATH);
     await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    const link = await datasetLinkReady();
+    loseRole();
 
-    await user.click(screen.getByRole("link", { name: "資料集分析" }));
+    await user.click(link);
 
     const notice = await screen.findByText(DATASET_NOTICE);
     expect(currentUrl()).toBe(LIST_PATH);
@@ -132,10 +137,13 @@ describe("資料集分析被擋下而落在任務列表", () => {
   it("英文介面的資料集分析擋下說明, and 換頁後語言保持: English notice, title and sidebar", async () => {
     await changeInterfaceLanguage("en");
     const user = userEvent.setup();
+    const loseRole = leadThenLoseRole();
     openAt(DASHBOARD_PATH);
     await screen.findByRole("heading", { level: 1, name: "Dashboard" });
+    const link = await datasetLinkReady("Dataset Analytics");
+    loseRole();
 
-    await user.click(screen.getByRole("link", { name: "Dataset Analytics" }));
+    await user.click(link);
 
     expect(
       await screen.findByText(

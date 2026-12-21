@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 import { AdminNavGroup } from "./admin-nav-group";
+import { DisabledNavItem } from "./disabled-nav-item";
 import { MOBILE_NAV_HEIGHT } from "./dimensions";
 import { NavItemLink } from "./nav-item-link";
 import type { ShellNavClickHandler, ShellNavItem, ShellViewport } from "./types";
@@ -40,7 +41,9 @@ export function SidebarNav({ items, viewport, collapsed, onNavClick }: SidebarNa
       }
     >
       {items.map((item) =>
-        item.children === undefined ? (
+        item.disabled ? (
+          <DisabledNavItem key={item.key} item={item} viewport={viewport} collapsed={collapsed} />
+        ) : item.children === undefined ? (
           <NavItemLink
             key={item.key}
             item={item}

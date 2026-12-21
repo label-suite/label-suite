@@ -24,6 +24,8 @@ import {
   tabNames,
   viewClosed,
   watchTasks,
+  datasetLinkReady,
+  leadThenLoseRole,
 } from "./task-list-page.test-helper";
 
 /** Opens the dashboard and waits for its heading. */
@@ -108,10 +110,13 @@ describe("那一格關掉就進不來", () => {
 
   it("資料集分析被擋下又失去檢視任務列表時只顯示一句", async () => {
     const user = userEvent.setup();
+    const loseRole = leadThenLoseRole();
     await onDashboard();
+    const link = await datasetLinkReady();
     viewClosed();
+    loseRole();
 
-    await user.click(screen.getByRole("link", { name: "資料集分析" }));
+    await user.click(link);
 
     expect(await screen.findByText(VIEW_NOTICE)).toBeVisible();
     expect(currentUrl()).toBe(DASHBOARD_PATH);
