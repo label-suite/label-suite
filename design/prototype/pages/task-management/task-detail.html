@@ -6717,7 +6717,8 @@ function interpolate(template, payload) {
       })
     );
 
-    setText('trialRoundValue', currentRound ? 'R' + currentRound.round : '-');
+    /* 依 #763 ui-design 已核可例外 E2、規格 03-03 S56：沒有回合時顯示「—」。 */
+    setText('trialRoundValue', currentRound ? 'R' + currentRound.round : '—');
     setText('trialUsedValue', usedTrialCount + ' / ' + TASK_DATA.datasetTotal);
     setText('targetAgreementValue', Number(getPrimaryTargetAgreement()).toFixed(2));
     /* issue singyichen/label-suite#491: formatIaaValue() renders "cannot compute" instead of
