@@ -5148,7 +5148,8 @@ function interpolate(template, payload) {
       ? window.LabelSuiteSharedSidebar.getStoredLang()
       : 'zh';
 
-    renderTaskHeaderFallback('notFoundTitle');
+    /* 依 #763 clarification Q12（ui-design W6）：標頭與整頁載入失敗同一個，標題「任務詳情」。 */
+    renderTaskHeaderFallback('pageLoadErrorHeaderTitle');
     var notFound = document.getElementById('taskNotFound');
     if (!notFound) return;
     notFound.classList.remove('hidden');
@@ -5204,7 +5205,8 @@ function interpolate(template, payload) {
       ? window.LabelSuiteSharedSidebar.getStoredLang()
       : 'zh';
 
-    renderTaskHeaderFallback('forbiddenTitle');
+    /* 依 #763 clarification Q12（ui-design W6）：標頭與整頁載入失敗同一個，標題「任務詳情」。 */
+    renderTaskHeaderFallback('pageLoadErrorHeaderTitle');
     var forbidden = document.getElementById('taskForbidden');
     if (!forbidden) return;
     forbidden.classList.remove('hidden');
