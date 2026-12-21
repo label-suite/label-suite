@@ -252,6 +252,27 @@ describe("useTaskRoleSource reading again on a page change (sidebar-task-role-di
     expect(requests).toEqual([SUMMARY_READ, SUMMARY_READ]);
   });
 
+  it("[07-01-S101] reads again when only the query string changes, such as task A to task B on the same path", async () => {
+    const { result } = renderNavigable();
+    await waitFor(() => {
+      expect(result.current.sidebar.status).toBe("ready");
+    });
+
+    await act(async () => {
+      await result.current.navigate("/task-management/task-detail?task_id=a");
+    });
+    await waitFor(() => {
+      expect(requests).toHaveLength(2);
+    });
+    await act(async () => {
+      await result.current.navigate("/task-management/task-detail?task_id=b");
+    });
+
+    await waitFor(() => {
+      expect(requests).toEqual([SUMMARY_READ, SUMMARY_READ, SUMMARY_READ]);
+    });
+  });
+
   it("does not read again while the person stays on the page, re-renders or the window regains focus", async () => {
     const { result, rerender } = renderNavigable();
     await waitFor(() => {

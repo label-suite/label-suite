@@ -146,13 +146,15 @@ function useSummaryState(enabled: boolean): TaskRoleSourceState {
   // Read again after an in-app page change, not on the first render (the
   // mount reads already). `cancelRefetch: false` joins a read already under
   // way, so the sidebar and a page reading the source send one request.
-  const { pathname } = useLocation();
-  const readForPath = useRef(pathname);
+  // `location.key` changes on every navigation, so a change of query string
+  // alone (task detail's `?task_id=`) reads again too; a pathname key would not.
+  const { key } = useLocation();
+  const readForKey = useRef(key);
   useEffect(() => {
-    if (!enabled || readForPath.current === pathname) return;
-    readForPath.current = pathname;
+    if (!enabled || readForKey.current === key) return;
+    readForKey.current = key;
     void refetch({ cancelRefetch: false });
-  }, [enabled, pathname, refetch]);
+  }, [enabled, key, refetch]);
 
   const roles = query.data?.data.heldRoles;
   // A retry after a failure keeps the error while it reads; it counts as loading.
