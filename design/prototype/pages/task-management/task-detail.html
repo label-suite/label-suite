@@ -73,6 +73,8 @@
     /* Q81（#1116）：麵包屑第二節是任務名稱；很長時單行截斷，title 帶完整名稱。
        任務名稱與找不到任務的說明也可以在任意處換行，不撐出橫向捲動。 */
     .breadcrumb { min-width: 0; }
+    /* 依 #1116 驗收觀察 2（#1111 W11）：根連結與分隔符不縮、不換行，長名稱只截第二節。 */
+    .breadcrumb a, .breadcrumb-sep { flex-shrink: 0; white-space: nowrap; }
     .breadcrumb-current { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .page-main-title { overflow-wrap: anywhere; }
     #taskNotFound .status-hint, #taskForbidden .status-hint { overflow-wrap: anywhere; }
@@ -108,6 +110,16 @@
       0% { opacity: 0.55; }
       100% { opacity: 0.95; }
     }
+    /* 本頁專用，不屬上方逐字複製的 skeleton 正典。依 #763 clarification Q11（ui-design W5，維護者
+       2026-12-17 確認）：讀到角色前，分頁列保留同高度、只見骨架，不先畫六個分頁再收掉一個。 */
+    .admin-tabs.is-loading { position: relative; }
+    .admin-tabs.is-loading [role="tab"] { visibility: hidden; }
+    .admin-tabs-skeleton { display: none; }
+    .admin-tabs.is-loading .admin-tabs-skeleton {
+      display: flex; align-items: center; gap: var(--space-lg);
+      position: absolute; inset: 0; padding: 0 20px;
+    }
+    .admin-tabs-skeleton .skeleton-line { width: 64px; height: 12px; }
 
     /* .panel 外框在 pages/shared/card.css（#423, G-41） */
     .panel { margin-bottom: var(--space-md); }
@@ -1939,7 +1951,14 @@
       </header>
 
       <!-- singyichen/label-suite#1362: tabs stay aria-disabled until init() binds their handlers, so early clicks wait instead of being lost -->
-      <div class="admin-tabs" role="tablist" aria-label="Task detail tabs">
+      <!-- 依 #763 clarification Q11（W5）：`is-loading` 時分頁列只見同高度的骨架，
+           由 showOverviewWithSkeleton() 加上與拿掉。 -->
+      <div class="admin-tabs is-loading" role="tablist" aria-label="Task detail tabs">
+        <div class="admin-tabs-skeleton" aria-hidden="true">
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+        </div>
         <button class="admin-tab active" id="tabOverview" type="button" role="tab" aria-disabled="true" aria-controls="overviewPanel" aria-selected="true" tabindex="0">概覽</button>
         <button class="admin-tab" id="tabSettings" type="button" role="tab" aria-disabled="true" aria-controls="settingsPanel" aria-selected="false" tabindex="-1">設定</button>
         <button class="admin-tab" id="tabMemberManagement" type="button" role="tab" aria-disabled="true" aria-controls="memberManagementPanel" aria-selected="false">成員管理</button>
@@ -2166,7 +2185,8 @@
       bcRoot: '任務管理',
       headerRoundSuffixTpl: ' · 第 {n} 回合',
       notFoundTitle: '找不到任務',
-      notFoundMessageTpl: '任務代碼 {taskId} 不存在，請確認網址或回到任務列表重新選擇任務。',
+      /* 依 #763 clarification Q14（ui-design W7）：「任務編號」取代「任務代碼」。 */
+      notFoundMessageTpl: '任務編號 {taskId} 不存在，請確認網址或回到任務列表重新選擇任務。',
       notFoundBackBtn: '回任務列表',
       notFoundNoTaskMessage: '網址沒有指定任務，請回到任務列表重新選擇任務。',
       pageLoadErrorHeaderTitle: '任務詳情',
@@ -2175,7 +2195,7 @@
       pageLoadErrorRetry: '重試',
       loadingLabel: '載入中',
       forbiddenTitle: '無權限檢視此任務',
-      forbiddenMessageTpl: '你目前無權限檢視任務代碼 {taskId}，請回到任務列表或聯絡管理員。',
+      forbiddenMessageTpl: '你目前無權限檢視任務編號 {taskId}，請回到任務列表或聯絡管理員。',
       forbiddenBackBtn: '回任務列表',
       tabOverview: '概覽',
       tabSettings: '設定',
@@ -2466,7 +2486,8 @@
       roundDecisionTitleFailedTpl: 'R{round} 未達標，可開始正式標記或新增試標回合',
       roundDecisionTitleRoundActiveTpl: 'R{round} 進行中，全員送出後進入等待 IAA 確認',
       roundDecisionDescPassedTpl: '系統將以尚未進入試標的剩餘 {count} 筆樣本建立正式標記池，避免與前面回合混用。',
-      roundDecisionDescFailedTpl: '目前僅使用了 {used} 筆試標樣本，IAA 未達標僅供參考：可直接開始正式標記，或新增下一個試標回合再抽新樣本。',
+      /* 依 #763 clarification Q14（ui-design W7）：說明與按鈕「新增試標回合 R{n}」同名。 */
+      roundDecisionDescFailedTpl: '目前僅使用了 {used} 筆試標樣本，IAA 未達標僅供參考：可直接開始正式標記，或新增試標回合 R{next} 再抽新樣本。',
       roundDecisionDescRoundActiveTpl: '本回合尚未全員送出，暫不提供新增下一回合；全數送出後任務會進入等待 IAA 確認，再決定下一步。',
       roundDecisionTitleInProgressTpl: 'R{round} 尚無法判定是否達標',
       roundDecisionDescInProgressTpl: '目前沒有足夠的標記資料可計算一致性，待標記員完成後即可判定是否達標。',
@@ -3139,7 +3160,7 @@
       roundDecisionTitleFailedTpl: 'R{round} did not pass. Start official work or add another round',
       roundDecisionTitleRoundActiveTpl: 'R{round} is in progress. It moves to Waiting for IAA confirmation once everyone submits',
       roundDecisionDescPassedTpl: 'The system will build the official pool from the remaining {count} unused items to avoid mixing with previous rounds.',
-      roundDecisionDescFailedTpl: 'Only {used} items have been consumed by trials so far. The IAA result is advisory only -- you can start official work directly, or add the next trial round to draw a new sample.',
+      roundDecisionDescFailedTpl: 'Only {used} items have been consumed by trials so far. The IAA result is advisory only -- you can start official work directly, or add trial round R{next} to draw a new sample.',
       roundDecisionDescRoundActiveTpl: 'This round has not been fully submitted yet, so adding the next round is unavailable. Once everyone submits, the task moves to Waiting for IAA confirmation and you can decide the next step.',
       roundDecisionTitleInProgressTpl: 'R{round} outcome not yet determined',
       roundDecisionDescInProgressTpl: 'There is not enough marked data yet to compute agreement. The outcome will be clear once annotators finish.',
@@ -5148,7 +5169,8 @@ function interpolate(template, payload) {
       ? window.LabelSuiteSharedSidebar.getStoredLang()
       : 'zh';
 
-    renderTaskHeaderFallback('notFoundTitle');
+    /* 依 #763 clarification Q12（ui-design W6）：標頭與整頁載入失敗同一個，標題「任務詳情」。 */
+    renderTaskHeaderFallback('pageLoadErrorHeaderTitle');
     var notFound = document.getElementById('taskNotFound');
     if (!notFound) return;
     notFound.classList.remove('hidden');
@@ -5204,7 +5226,8 @@ function interpolate(template, payload) {
       ? window.LabelSuiteSharedSidebar.getStoredLang()
       : 'zh';
 
-    renderTaskHeaderFallback('forbiddenTitle');
+    /* 依 #763 clarification Q12（ui-design W6）：標頭與整頁載入失敗同一個，標題「任務詳情」。 */
+    renderTaskHeaderFallback('pageLoadErrorHeaderTitle');
     var forbidden = document.getElementById('taskForbidden');
     if (!forbidden) return;
     forbidden.classList.remove('hidden');
@@ -6717,7 +6740,8 @@ function interpolate(template, payload) {
       })
     );
 
-    setText('trialRoundValue', currentRound ? 'R' + currentRound.round : '-');
+    /* 依 #763 ui-design 已核可例外 E2、規格 03-03 S56：沒有回合時顯示「—」。 */
+    setText('trialRoundValue', currentRound ? 'R' + currentRound.round : '—');
     setText('trialUsedValue', usedTrialCount + ' / ' + TASK_DATA.datasetTotal);
     setText('targetAgreementValue', Number(getPrimaryTargetAgreement()).toFixed(2));
     /* issue singyichen/label-suite#491: formatIaaValue() renders "cannot compute" instead of
@@ -6777,7 +6801,7 @@ function interpolate(template, payload) {
       setText('trialDecisionDesc', t('roundDecisionDescInProgressTpl'));
     } else if (currentRound) {
       setText('trialDecisionTitle', interpolate(t('roundDecisionTitleFailedTpl'), { round: currentRound.round }));
-      setText('trialDecisionDesc', interpolate(t('roundDecisionDescFailedTpl'), { used: usedTrialCount }));
+      setText('trialDecisionDesc', interpolate(t('roundDecisionDescFailedTpl'), { used: usedTrialCount, next: getTrialRounds().length + 1 }));
     } else {
       setText('trialDecisionTitle', state.lang === 'zh' ? '尚未建立試標回合' : 'No trial round created yet');
       setText('trialDecisionDesc', state.lang === 'zh'
@@ -13963,6 +13987,8 @@ on('memberProgressSort', 'change', function(e) {
     var annotationResultsPanel = document.getElementById('annotationResultsPanel');
     var header = document.getElementById('taskHeader');
     if (header) header.classList.add('is-loading');
+    var tabsBar = document.querySelector('.admin-tabs');
+    if (tabsBar) tabsBar.classList.add('is-loading');
     setText('loadingSkeletonStatus', t('loadingLabel'));
     skeleton.classList.remove('hidden');
     overviewPanel.classList.add('hidden');
@@ -13979,6 +14005,8 @@ on('memberProgressSort', 'change', function(e) {
       setText('loadingSkeletonStatus', '');
       skeleton.classList.add('hidden');
       renderTabs();
+      /* W5：角色已知、分頁已依角色畫好，才拿掉分頁列的骨架。 */
+      if (tabsBar) tabsBar.classList.remove('is-loading');
       renderOverview();
       renderMemberManagement();
       renderAnnotationResults();
@@ -14058,6 +14086,11 @@ on('memberProgressSort', 'change', function(e) {
         document.querySelectorAll('.admin-tabs [role="tab"]').forEach(function(tabEl) {
           tabEl.removeAttribute('aria-disabled');
         });
+        /* W5（#763 clarification Q11）：放出分頁也要拿掉分頁列的骨架，否則分頁永遠隱藏；
+           先依角色畫好分頁，仍不先畫六個再收掉一個。 */
+        try { renderTabs(); } catch (err) { /* 畫不出來也要放出分頁 */ }
+        var tabsBar = document.querySelector('.admin-tabs');
+        if (tabsBar) tabsBar.classList.remove('is-loading');
       });
   }
 
