@@ -274,8 +274,8 @@ describe("appShell and common locale text", () => {
     [
       "appShell",
       "blocked.datasetAnalysis",
-      "資料集分析需要你在這個任務擔任專案負責人或審核員。",
-      "Dataset Analytics requires you to be the project leader or a reviewer on this task.",
+      "資料集分析只開放給專案負責人，你目前不是任何任務的專案負責人。",
+      "Dataset analysis is only for project leads, and you don't lead any task right now.",
     ],
     ["appShell", "collapse.collapse", "收合側欄", "Collapse sidebar"],
     ["appShell", "collapse.expand", "展開側欄", "Expand sidebar"],
@@ -385,8 +385,8 @@ describe("dashboard locale text (dashboard-shell ui-design §文案)", () => {
     ["entry.title", "開始你的第一個工作流程", "Start Your First Workflow"],
     [
       "entry.subtitle",
-      "從三個行動入口開始，快速達成第一個可交付成果",
-      "Use these three action entry points to reach your first success quickly.",
+      "建立一個任務，或等專案負責人把你加入任務。",
+      "Create a task, or wait for a project lead to add you to one.",
     ],
     [card("leader", "title"), "建立標記專案", "Create Labeling Project"],
     [
@@ -610,6 +610,87 @@ describe("profile locale text (profile-settings ui-design §語言檔鍵)", () =
     ]) {
       expect(typeof text(language, "profile", `notif.events.${eventKey}.name`)).toBe("string");
       expect(typeof text(language, "profile", `notif.events.${eventKey}.trigger`)).toBe("string");
+    }
+  });
+});
+
+describe("disabled navigation and no-task-role dashboard copy (sidebar-task-role-disable task 2.2)", () => {
+  /** Reads one dotted key from a namespace's locale file, or undefined when it is absent. */
+  function text(language: string, namespace: string, key: string): unknown {
+    let node: unknown = files[`./locales/${language}/${namespace}.json`];
+    for (const part of key.split(".")) {
+      node = isRecord(node) ? node[part] : undefined;
+    }
+    return node;
+  }
+
+  it.each([
+    [
+      "appShell",
+      "navHint.annotation",
+      "你還沒有參與任何任務。被加入任務擔任標記員、審核員或專案負責人之後，就能使用標記作業。",
+      "You aren't on any task yet. Once you're added to a task as an annotator, reviewer or project lead, you can use Annotation.",
+    ],
+    [
+      "appShell",
+      "navHint.datasetAnalysis",
+      "資料集分析只開放給專案負責人。你成為任一個任務的專案負責人之後，就能使用。",
+      "Dataset analysis is only for project leads. You can use it once you lead a task.",
+    ],
+    [
+      "appShell",
+      "blocked.datasetAnalysis",
+      "資料集分析只開放給專案負責人，你目前不是任何任務的專案負責人。",
+      "Dataset analysis is only for project leads, and you don't lead any task right now.",
+    ],
+    [
+      "dashboard",
+      "entry.subtitle",
+      "建立一個任務，或等專案負責人把你加入任務。",
+      "Create a task, or wait for a project lead to add you to one.",
+    ],
+    [
+      "dashboard",
+      "entry.subtitleTwoCards",
+      "等專案負責人把你加入任務，就能開始標記或審核。",
+      "Once a project lead adds you to a task, you can start annotating or reviewing.",
+    ],
+    [
+      "dashboard",
+      "entry.cards.annotator.note",
+      "被加入任務擔任標記員之後，就能從側欄開始標記。",
+      "Once you're added to a task as an annotator, you can start annotating from the sidebar.",
+    ],
+    [
+      "dashboard",
+      "entry.cards.reviewer.note",
+      "被加入任務擔任審核員之後，就能從側欄開始審核。",
+      "Once you're added to a task as a reviewer, you can start reviewing from the sidebar.",
+    ],
+  ])(
+    "has the spec's exact text for %s %s (07-01 Q31, Q32; 02-01 Q24, Q25)",
+    (namespace, key, zhTW, en) => {
+      expect(text("zh-TW", namespace, key)).toBe(zhTW);
+      expect(text("en", namespace, key)).toBe(en);
+    },
+  );
+
+  it("keeps none of the replaced sentences in either language", () => {
+    const replaced = [
+      "從三個行動入口開始，快速達成第一個可交付成果",
+      "從兩個行動入口開始，快速達成第一個可交付成果",
+      "資料集分析需要你在這個任務擔任專案負責人或審核員。",
+      "Use these three action entry points to reach your first success quickly.",
+      "Use these two action entry points to reach your first success quickly.",
+      "Dataset Analytics requires you to be the project leader or a reviewer on this task.",
+    ];
+    for (const language of LANGUAGES) {
+      for (const namespace of ["appShell", "dashboard"]) {
+        const leaves = JSON.stringify(files[`./locales/${language}/${namespace}.json`]);
+        for (const sentence of replaced) {
+          expect(leaves, `${language}/${namespace}`).not.toContain(sentence);
+        }
+      }
     }
   });
 });

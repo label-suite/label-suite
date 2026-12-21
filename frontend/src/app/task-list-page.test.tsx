@@ -139,7 +139,7 @@ describe("資料集分析被擋下而落在任務列表", () => {
 
     expect(
       await screen.findByText(
-        "Dataset Analytics requires you to be the project leader or a reviewer on this task.",
+        "Dataset analysis is only for project leads, and you don't lead any task right now.",
       ),
     ).toBeVisible();
     expect(screen.getByRole("heading", { level: 1, name: "Task List" })).toBeVisible();

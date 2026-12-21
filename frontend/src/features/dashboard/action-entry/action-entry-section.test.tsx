@@ -131,7 +131,7 @@ describe("ActionEntrySection", () => {
     const region = screen.getByRole("region", { name: "開始你的第一個工作流程" });
     expect(region).toHaveAttribute("data-testid", "user-view");
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("開始你的第一個工作流程");
-    expect(screen.getByText("從三個行動入口開始，快速達成第一個可交付成果")).toBeInTheDocument();
+    expect(screen.getByText("建立一個任務，或等專案負責人把你加入任務。")).toBeInTheDocument();
     expectCards(ZH);
   });
 
@@ -207,7 +207,7 @@ describe("ActionEntrySection", () => {
       "Start Your First Workflow",
     );
     expect(
-      screen.getByText("Use these three action entry points to reach your first success quickly."),
+      screen.getByText("Create a task, or wait for a project lead to add you to one."),
     ).toBeInTheDocument();
     expectCards(EN);
     for (const card of cards()) {
@@ -284,8 +284,10 @@ describe("ActionEntrySection without card A (權限設定關掉建立新任務�
     renderSection(false, false);
 
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("開始你的第一個工作流程");
-    expect(screen.getByText("從兩個行動入口開始，快速達成第一個可交付成果")).toBeInTheDocument();
-    expect(screen.queryByText(/從三個行動入口/)).not.toBeInTheDocument();
+    expect(screen.getByText("等專案負責人把你加入任務，就能開始標記或審核。")).toBeInTheDocument();
+    expect(
+      screen.queryByText("建立一個任務，或等專案負責人把你加入任務。"),
+    ).not.toBeInTheDocument();
   });
 
   it("[02-01-S94] says the English subtitle for two cards", async () => {
@@ -293,7 +295,9 @@ describe("ActionEntrySection without card A (權限設定關掉建立新任務�
     renderSection(false, false);
 
     expect(
-      screen.getByText("Use these two action entry points to reach your first success quickly."),
+      screen.getByText(
+        "Once a project lead adds you to a task, you can start annotating or reviewing.",
+      ),
     ).toBeInTheDocument();
   });
 

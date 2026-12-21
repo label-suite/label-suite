@@ -10,8 +10,8 @@
   },
   "entry": {
     "title": "Start Your First Workflow",
-    "subtitle": "Use these three action entry points to reach your first success quickly.",
-    "subtitleTwoCards": "Use these two action entry points to reach your first success quickly.",
+    "subtitle": "Create a task, or wait for a project lead to add you to one.",
+    "subtitleTwoCards": "Once a project lead adds you to a task, you can start annotating or reviewing.",
     "cards": {
       "leader": {
         "title": "Create Labeling Project",
@@ -36,6 +36,7 @@
         "title": "Conduct Data Labeling",
         "description": "View pending tasks, complete data labeling, and submit results.",
         "cta": "Start Annotating",
+        "note": "Once you're added to a task as an annotator, you can start annotating from the sidebar.",
         "steps": {
           "step1": {
             "name": "Open Task",
@@ -55,6 +56,7 @@
         "title": "Conduct Labeling Review",
         "description": "Review each annotator independently, correct results directly, and arbitrate disputes.",
         "cta": "Start Reviewing",
+        "note": "Once you're added to a task as a reviewer, you can start reviewing from the sidebar.",
         "steps": {
           "step1": {
             "name": "Review Annotations",

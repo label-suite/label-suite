@@ -518,8 +518,8 @@ describe("權限設定關掉建立新任務或檢視任務列表時不顯示卡 
     await renderPage(scriptedSource(READY));
 
     expect(await screen.findByRole("heading", { level: 2, name: ENTRY_TITLE })).toBeInTheDocument();
-    expect(screen.getByText("從兩個行動入口開始，快速達成第一個可交付成果")).toBeInTheDocument();
-    expect(screen.queryByText(/從三個行動入口/)).toBeNull();
+    expect(screen.getByText("等專案負責人把你加入任務，就能開始標記或審核。")).toBeInTheDocument();
+    expect(screen.queryByText("建立一個任務，或等專案負責人把你加入任務。")).toBeNull();
   });
 
   it("[02-01-S94] 英文介面只剩兩張卡時的副標: the English two-entry sentence", async () => {
@@ -529,7 +529,7 @@ describe("權限設定關掉建立新任務或檢視任務列表時不顯示卡 
 
     expect(
       await screen.findByText(
-        "Use these two action entry points to reach your first success quickly.",
+        "Once a project lead adds you to a task, you can start annotating or reviewing.",
       ),
     ).toBeInTheDocument();
   });

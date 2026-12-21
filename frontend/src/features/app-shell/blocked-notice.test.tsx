@@ -21,7 +21,7 @@ const ANNOTATION_EN =
   "You don't have an annotation or review role in any task yet, so you can't open Annotation.";
 const PROFILE_VIEW_ZH = "無權限檢視個人設定";
 const PROFILE_VIEW_EN = "No permission to view profile settings";
-const DATASET_ZH = "資料集分析需要你在這個任務擔任專案負責人或審核員。";
+const DATASET_ZH = "資料集分析只開放給專案負責人，你目前不是任何任務的專案負責人。";
 const TASK_LIST_VIEW_ZH = "無權限檢視任務列表";
 const TASK_LIST_VIEW_EN = "No permission to view the task list";
 const TASK_CREATE_ZH = "無權限建立任務";
