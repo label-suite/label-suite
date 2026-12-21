@@ -61,6 +61,9 @@
           <button class="scenario-pill" data-scenario="project_leader" disabled>專案負責人</button>
           <button class="scenario-pill" data-scenario="annotator" disabled>標記員</button>
           <button class="scenario-pill" data-scenario="reviewer" disabled>審核員</button>
+          <!-- 示範開關：卡 A 不顯示、只剩兩張卡的狀態（規格 02-01 §還沒有任務角色的人看到什麼 第 9 條，
+               權限設定關掉「建立新任務」或「檢視任務列表」任一格）。網址參數 card_a=off 也叫得出來。 -->
+          <button class="demo-toggle" type="button" id="cardADemoToggle" aria-pressed="false" data-testid="card-a-demo-toggle">卡 A 隱藏（權限關閉）</button>
         </div>
       </section>
 
@@ -113,14 +116,15 @@
             <div class="panel-header">
               <div>
                 <h2 id="userWorkflowTitle" class="panel-title">開始你的第一個工作流程</h2>
-                <span id="userWorkflowSubtitle" class="panel-subtitle">從三個行動入口開始，快速達成第一個可交付成果</span>
+                <!-- 副標依卡片數量二選一（規格 02-01 §還沒有任務角色的人看到什麼 第 1 條、§已確認決議 Q25） -->
+                <span id="userWorkflowSubtitle" class="panel-subtitle">建立一個任務，或等專案負責人把你加入任務。</span>
               </div>
             </div>
-            <div class="workflow-role-grid">
+            <div class="workflow-role-grid" id="workflowRoleGrid">
               <!-- Card 1: Project Leader (emerald) -->
               <!-- 三張行動入口卡各三步：規格 02-01 §還沒有任務角色的人看到什麼 第 2 條與 FR-007A。
                    這條追溯原本寫在下方「三條最短成功路徑」的註解裡，該區塊已於 #403 移除，追溯移到這裡保留。 -->
-              <div class="workflow-role-card">
+              <div class="workflow-role-card" id="workflowCardA">
                 <div class="role-avatar role-avatar--emerald">
                   <img src="../../assets/icons/users.svg" alt="" aria-hidden="true" />
                 </div>
@@ -197,10 +201,10 @@
                     <span id="stepAnnotator3Desc" class="step-desc">自我檢查標記一致性，送出標記結果</span>
                   </div>
                 </div>
+                <!-- 卡 B 是沒有按鈕的說明卡：原本按鈕的位置是一句說明，點卡片不換頁
+                     （規格 02-01 §還沒有任務角色的人看到什麼 第 10 條、§已確認決議 Q23、Q24） -->
                 <div class="workflow-role-cta">
-                  <button class="btn btn-cta btn-full" type="button" id="ctaAnnotatorBtn">
-                    <span id="ctaAnnotatorBtnLabel">開始標記</span>
-                  </button>
+                  <p class="workflow-role-hint" id="ctaAnnotatorHint">被加入任務擔任標記員之後，就能從側欄開始標記。</p>
                 </div>
               </div>
               <!-- Card 3: Reviewer (indigo) -->
@@ -239,10 +243,9 @@
                     <span id="stepReviewer3Desc" class="step-desc">確認審核列表，標記任務完成</span>
                   </div>
                 </div>
+                <!-- 卡 C 同卡 B（規格 02-01 §還沒有任務角色的人看到什麼 第 10 條、§已確認決議 Q24） -->
                 <div class="workflow-role-cta">
-                  <button class="btn btn-cta btn-full" type="button" id="ctaReviewerBtn">
-                    <span id="ctaReviewerBtnLabel">開始審核</span>
-                  </button>
+                  <p class="workflow-role-hint" id="ctaReviewerHint">被加入任務擔任審核員之後，就能從側欄開始審核。</p>
                 </div>
               </div>
             </div>

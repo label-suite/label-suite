@@ -1,6 +1,6 @@
 # Card
 
-> 正典章節：原件 `MASTER.md` §Cards（只見於 `pages/dashboard/dashboard.layout.css:171` 的註解，本 repo 無原文）｜批次 `b2-admin-dashboard-task` ｜交付包 commit `eb9a884`
+> 正典章節：原件 `MASTER.md` §Cards（只見於 `pages/dashboard/dashboard.layout.css:191` 的註解，本 repo 無原文）｜批次 `b2-admin-dashboard-task` ｜交付包 commit `eb9a884`
 >
 > 程式實作：`frontend/src/components/ui/card.tsx`
 
@@ -9,9 +9,9 @@
 | 部分 | 必填 | 依據 |
 | :--- | :--- | :--- |
 | 容器：`1px solid --color-border`、`--radius-lg`、`--color-white` 底、`--space-lg` 內距 | 必填 | `pages/shared/card.css`（#423 起唯一一份）；`.panel` 是正典 class，`.form-card`、`.section-card`、`.content-card` 是同一個容器的別名 |
-| `.panel-header`（標題與動作分置兩端） | 選用，只在 `dashboard` | `dashboard.layout.css:180` |
-| `.panel-title`（1.05rem／600） | 選用，只在 `dashboard`；`task-detail` 另有一份 16px 的同名規則（`task-detail.html:126`） | `dashboard.layout.css:187` |
-| `.panel-subtitle`（`--color-ink-muted`、0.875rem） | 選用，只在 `dashboard` | `dashboard.layout.css:194` |
+| `.panel-header`（標題與動作分置兩端） | 選用，只在 `dashboard` | `dashboard.layout.css:200` |
+| `.panel-title`（1.05rem／600） | 選用，只在 `dashboard`；`task-detail` 另有一份 16px 的同名規則（`task-detail.html:126`） | `dashboard.layout.css:207` |
+| `.panel-subtitle`（`--color-ink-muted`、0.875rem） | 選用，只在 `dashboard` | `dashboard.layout.css:214` |
 | `.form-card-title`（16px／600，下緣一條 `--color-border` 分隔線） | 選用，只在 `.form-card` | `task-new.html:57` |
 
 **共用檔**：容器四條規則原本在六個頁面各寫一份（`dashboard` 與 `task-detail` 的 `.panel`、`task-new` 的 `.form-card`、`account/profile` 的 `.section-card`、`annotation-workspace` 的 `.content-card`、`dataset-analysis-detail` 的 `.panel`）。#423 依維護者 2026-11-18 裁定抽成 `pages/shared/card.css`、以 `.panel` 為準；舊的 class 名保留為別名，頁面只留自己的變體規則 → `../design-gaps.md` G-41。
@@ -20,7 +20,7 @@
 
 | 變體 | 差別 | 依據 |
 | :--- | :--- | :--- |
-| `dashboard` 的 `.panel` | 直向 flex、子元素間距 `--space-md`、`min-width: 0` | `dashboard.layout.css:173`–`:178` |
+| `dashboard` 的 `.panel` | 直向 flex、子元素間距 `--space-md`、`min-width: 0` | `dashboard.layout.css:193`–`:198` |
 | `task-detail` 的 `.panel` | `margin-bottom: --space-md` | `task-detail.html:125` |
 | `task-new` 的 `.form-card` | `margin-bottom: --space-md` 與帶分隔線的標題 | `task-new.html:56`–`:57` |
 | `account/profile` 的 `.section-card` | `margin-bottom: --space-lg`，手機版內距縮成 16px | `profile.html:68` |
@@ -33,9 +33,9 @@
 | :--- | :--- | :--- |
 | 預設 | 有 | 同上 |
 | hover／focus | 未觀察到（卡片本身不可互動） | 三處定義都沒有 `:hover`／`:focus` |
-| 載入中 | 有，由 [Skeleton](skeleton.md) 放進卡片裡 | `dashboard.html:67`–`:79`；`task-detail.html:1986`–`:1996` 的 `.skeleton-card` 沿用同一組容器規則（`:94`–`:99`） |
-| 錯誤 | 頁面自理：`dashboard` 換成 `.dashboard-error-state`（同一組容器規則，`dashboard.components.css` 的 Error state 區塊） | `dashboard.html:98` |
-| 空 | 由 [Empty State](empty-state.md) 放進卡片裡 | `dashboard.js:449` |
+| 載入中 | 有，由 [Skeleton](skeleton.md) 放進卡片裡 | `dashboard.html:70`–`:82`；`task-detail.html:1986`–`:1996` 的 `.skeleton-card` 沿用同一組容器規則（`:94`–`:99`） |
+| 錯誤 | 頁面自理：`dashboard` 換成 `.dashboard-error-state`（同一組容器規則，`dashboard.components.css` 的 Error state 區塊） | `dashboard.html:101` |
+| 空 | 由 [Empty State](empty-state.md) 放進卡片裡 | `dashboard.js:434` |
 
 ## token
 
@@ -47,7 +47,7 @@
 
 ## 樣式出處
 
-`design/prototype/pages/shared/card.css`（容器，#423 起）；`design/prototype/pages/dashboard/dashboard.layout.css:171`–`:201`（註解自稱 §Cards，儀表板的變體與 `.panel-header`／`-title`／`-subtitle`）。`components-showcase.html` 沒有卡片區塊。
+`design/prototype/pages/shared/card.css`（容器，#423 起）；`design/prototype/pages/dashboard/dashboard.layout.css:191`–`:221`（註解自稱 §Cards，儀表板的變體與 `.panel-header`／`-title`／`-subtitle`）。`components-showcase.html` 沒有卡片區塊。
 
 ## 可重現樣本
 

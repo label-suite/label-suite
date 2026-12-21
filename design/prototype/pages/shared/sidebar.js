@@ -73,6 +73,57 @@
     }
   }
 
+  /* 規格 07-01 §導覽項目與可見性 第 7、8 條（07-01 Q27、Q28）：缺任務角色的「標記作業」與「資料集分析」
+     顯示但停用。原型沒有真的任務成員資料，用示範參數 task_roles 指定「這位使用者在所有任務裡的任務角色」，
+     記在 sessionStorage，換頁後仍然有效（同 tracker=off 的做法）：
+       - task_roles=none      → 在任何一個任務都沒有任務角色：第 7 條成立、第 8 條成立，兩項都停用
+       - task_roles=annotator → 在某些任務是標記員、在任何一個任務都不是專案負責人：只有「資料集分析」停用（第 8 條）
+       - task_roles=reviewer  → 在某些任務是審核員、在任何一個任務都不是專案負責人：只有「資料集分析」停用（第 8 條）
+       - task_roles=lead      → 至少在一個任務是專案負責人：兩項都可以點（第 7 條的三種角色之一，也滿足第 8 條）
+       - 其他值（例如 task_roles=all）→ 清掉示範，回到原型預設：兩項都可以點
+     「有任務角色」照第 7 條讀作「在任一個任務是標記員、審核員或專案負責人」；「負責任務」照第 8 條讀作
+     「在任一個任務是專案負責人」。兩條都看任一個任務，不看目前任務（第三個導覽項讀作什麼仍看 opts.taskRole）。
+     第 12 條（任務角色改變時下一次操作才更新）原型不示範（#1027 維護者裁定）。 */
+  var DEMO_TASK_ROLES_STORAGE_KEY = 'labelsuite.demoTaskRoles';
+  var DEMO_TASK_ROLE_VALUES = ['none', 'annotator', 'reviewer', 'lead'];
+
+  function readDemoTaskRoles() {
+    try {
+      var param = new URLSearchParams(window.location.search).get('task_roles');
+      if (param !== null) {
+        if (DEMO_TASK_ROLE_VALUES.indexOf(param) !== -1) {
+          window.sessionStorage.setItem(DEMO_TASK_ROLES_STORAGE_KEY, param);
+        } else {
+          window.sessionStorage.removeItem(DEMO_TASK_ROLES_STORAGE_KEY);
+        }
+      }
+      var stored = window.sessionStorage.getItem(DEMO_TASK_ROLES_STORAGE_KEY);
+      return DEMO_TASK_ROLE_VALUES.indexOf(stored) !== -1 ? stored : '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  /* 回傳兩個導覽項各自停不停用；demo 是 readDemoTaskRoles() 的值，空字串代表沒有示範。 */
+  function resolveDisabledNav(demo) {
+    return {
+      annotation: demo === 'none',
+      dataset: demo === 'none' || demo === 'annotator' || demo === 'reviewer'
+    };
+  }
+
+  /* 規格 07-01 §已確認決議 Q31：停用導覽項的說明，兩個項目各一句。 */
+  var disabledNavHintI18n = {
+    zh: {
+      annotation: '你還沒有參與任何任務。被加入任務擔任標記員、審核員或專案負責人之後，就能使用標記作業。',
+      dataset: '資料集分析只開放給專案負責人。你成為任一個任務的專案負責人之後，就能使用。'
+    },
+    en: {
+      annotation: "You aren't on any task yet. Once you're added to a task as an annotator, reviewer or project lead, you can use Annotation.",
+      dataset: 'Dataset analysis is only for project leads. You can use it once you lead a task.'
+    }
+  };
+
   /* 規格 07-01 §回報問題 第 1～3 條：入口的名稱（收合時也是圖示的無障礙名稱）。 */
   var issueReportEntryI18n = {
     zh: { label: '回報問題' },
@@ -654,17 +705,35 @@
      above. #navAnnotation's label depends on the last-mounted taskRole
      (currentTaskRole), mirroring navItems' annotation entry's ternary
      (renderSidebar() below). */
+  /* 導覽項的名稱換語言時，連帶換掉連結上的 aria-label 與 title：aria-label 蓋過看得到的文字，
+     而收合時文字 span 是 display: none，名稱只剩 aria-label，所以不能拿掉它，只能跟著換
+     （規格 07-01 §導覽項目與可見性 第 11 條：螢幕閱讀器讀得到名稱；#1027 審查）。 */
+  function setNavLabelById(id, text) {
+    setTextById(id, text);
+    var el = document.getElementById(id);
+    var link = el && el.closest ? el.closest('.nav-link') : null;
+    if (!link) return;
+    if (link.hasAttribute('aria-label')) link.setAttribute('aria-label', text);
+    if (link.hasAttribute('title')) link.setAttribute('title', text);
+  }
+
   function updateL0NavLanguage(lang) {
     var normalizedLang = normalizeLang(lang);
     var translations = l0NavI18n[normalizedLang];
-    setTextById('navDashboard', translations.navDashboard);
-    setTextById('navTaskManagement', translations.navTaskManagement);
-    setTextById('navDataset', translations.navDataset);
-    setTextById('navAdmin', translations.navAdmin);
-    setTextById('navProfile', translations.navProfile);
+    setNavLabelById('navDashboard', translations.navDashboard);
+    setNavLabelById('navTaskManagement', translations.navTaskManagement);
+    setNavLabelById('navDataset', translations.navDataset);
+    setNavLabelById('navAdmin', translations.navAdmin);
+    setNavLabelById('navProfile', translations.navProfile);
+
+    /* 停用導覽項的說明跟著語言換（規格 07-01 §導覽項目與可見性 第 10 條）。 */
+    var hints = disabledNavHintI18n[normalizedLang];
+    setTextById('navAnnotationDisabledHint', hints.annotation);
+    setTextById('navDatasetDisabledHint', hints.dataset);
+    refreshOpenNavHint();
 
     var taskRoleLabels = taskRoleI18n[normalizedLang];
-    setTextById('navAnnotation',
+    setNavLabelById('navAnnotation',
       currentTaskRole === 'reviewer' ? taskRoleLabels.annotationLabel :
       currentTaskRole === 'project_leader' ? taskRoleLabels.projectLeaderAnnotationLabel :
       taskRoleLabels.annotator);
@@ -708,6 +777,22 @@
     var currentAttr = isActive ? ' aria-current="page"' : '';
     var idAttr = config.itemId ? ' id="' + config.itemId + '"' : '';
     var hiddenClass = config.hidden ? ' hidden' : '';
+
+    /* 規格 07-01 §導覽項目與可見性 第 9～11 條：停用的導覽項看得出停用、點了沒有反應（沒有 href，
+       點擊在 bindDisabledNavHints() 裡攔下），仍然可以用鍵盤聚焦（tabindex="0"）；螢幕閱讀器讀得到
+       名稱（aria-label）、停用（aria-disabled）與說明（aria-describedby 指向視覺隱藏的那一句）。
+       看得到的說明泡泡是 body 上共用的一個（showNavHint()），標 aria-hidden，不重複朗讀。
+       停用不是隱藏，所以仍然算在導覽項的數量裡（同節的條列）。 */
+    if (config.disabledHint) {
+      return '' +
+        '<a class="' + className + ' nav-link-disabled' + hiddenClass + '" role="link" tabindex="0" aria-disabled="true"' +
+          ' data-nav-disabled="' + config.key + '" aria-label="' + config.defaultLabel + '"' +
+          ' aria-describedby="' + config.labelId + 'DisabledHint"' + currentAttr + idAttr + '>' +
+          config.icon +
+          '<span id="' + config.labelId + '">' + config.defaultLabel + '</span>' +
+          '<span class="nav-disabled-hint-text" id="' + config.labelId + 'DisabledHint">' + config.disabledHint + '</span>' +
+        '</a>';
+    }
 
     return '' +
       '<a class="' + className + hiddenClass + '" href="' + config.href + '" title="' + config.defaultLabel + '" aria-label="' + config.defaultLabel + '"' + currentAttr + idAttr + '>' +
@@ -2060,6 +2145,9 @@
     currentRoleIndicatorIsExplicit = typeof opts.roleIndicator === 'string' && opts.roleIndicator !== '';
     var roleIndicator = opts.roleIndicator || resolveRoleIndicator(taskRole, taskRoleLabels);
 
+    var disabledNav = resolveDisabledNav(readDemoTaskRoles());
+    var disabledHints = disabledNavHintI18n[readStoredLang()];
+
     var navItems = [
       {
         key: 'dashboard',
@@ -2082,6 +2170,7 @@
         defaultLabel: taskRole === 'reviewer' ? taskRoleLabels.annotationLabel :
           taskRole === 'project_leader' ? taskRoleLabels.projectLeaderAnnotationLabel :
           taskRoleLabels.annotator,
+        disabledHint: disabledNav.annotation ? disabledHints.annotation : '',
         icon: workspaceNavIconSvg('annotation', 'nav-icon')
       },
       {
@@ -2089,6 +2178,7 @@
         href: datasetHref,
         labelId: 'navDataset',
         defaultLabel: l0NavLabels.navDataset,
+        disabledHint: disabledNav.dataset ? disabledHints.dataset : '',
         icon: workspaceNavIconSvg('dataset', 'nav-icon')
       },
       {
@@ -2256,12 +2346,114 @@
       '</header>';
   }
 
+  /* 規格 07-01 §導覽項目與可見性 第 10 條、Q31、Q33：停用導覽項的說明泡泡。
+     - 較寬的螢幕（含收合）：滑鼠移上或鍵盤聚焦時，在項目右側顯示；移開或失焦就收起。
+     - 較窄的螢幕（下方主導覽）：沒有滑鼠移上，點停用的項目不換頁，在它上方顯示同一句，
+       NAV_HINT_TOUCH_MS 後或點畫面別處就收起（Q33）。
+     側欄是 overflow-y: auto，項目內的絕對定位泡泡會被裁掉，所以泡泡掛在 body、用 fixed 定位。
+     樣式沿用 Tooltip 元件（design/system/components/tooltip.md）的深底白字。Esc 也會收起。 */
+  var NAV_HINT_TOUCH_MS = 4000;
+  var navHintBubble = null;
+  var navHintAnchor = null;
+  var navHintTimer = null;
+
+  function ensureNavHintBubble() {
+    if (navHintBubble && document.body.contains(navHintBubble)) return navHintBubble;
+    navHintBubble = document.createElement('div');
+    navHintBubble.className = 'nav-disabled-bubble';
+    navHintBubble.id = 'navDisabledBubble';
+    navHintBubble.setAttribute('aria-hidden', 'true');
+    navHintBubble.hidden = true;
+    document.body.appendChild(navHintBubble);
+    return navHintBubble;
+  }
+
+  function hideNavHint() {
+    if (navHintTimer) { window.clearTimeout(navHintTimer); navHintTimer = null; }
+    navHintAnchor = null;
+    if (navHintBubble) navHintBubble.hidden = true;
+  }
+
+  function positionNavHint(anchor, bubble) {
+    var rect = anchor.getBoundingClientRect();
+    var gutter = 16;
+    if (isDesktopViewport()) {
+      bubble.setAttribute('data-placement', 'right');
+      bubble.style.left = (rect.right + 8) + 'px';
+      bubble.style.top = (rect.top + rect.height / 2 - bubble.offsetHeight / 2) + 'px';
+      bubble.style.removeProperty('--nav-hint-arrow-x');
+      return;
+    }
+    bubble.setAttribute('data-placement', 'top');
+    var width = bubble.offsetWidth;
+    var center = rect.left + rect.width / 2;
+    var left = Math.min(Math.max(center - width / 2, gutter), window.innerWidth - gutter - width);
+    bubble.style.left = left + 'px';
+    bubble.style.top = (rect.top - 8 - bubble.offsetHeight) + 'px';
+    bubble.style.setProperty('--nav-hint-arrow-x', (center - left) + 'px');
+  }
+
+  function showNavHint(anchor, touch) {
+    var hint = document.getElementById(anchor.getAttribute('aria-describedby'));
+    if (!hint) return;
+    var bubble = ensureNavHintBubble();
+    if (navHintTimer) { window.clearTimeout(navHintTimer); navHintTimer = null; }
+    bubble.textContent = hint.textContent;
+    bubble.hidden = false;
+    navHintAnchor = anchor;
+    positionNavHint(anchor, bubble);
+    if (touch) navHintTimer = window.setTimeout(hideNavHint, NAV_HINT_TOUCH_MS);
+  }
+
+  function refreshOpenNavHint() {
+    if (navHintAnchor && navHintBubble && !navHintBubble.hidden) {
+      var hint = document.getElementById(navHintAnchor.getAttribute('aria-describedby'));
+      if (hint) navHintBubble.textContent = hint.textContent;
+      positionNavHint(navHintAnchor, navHintBubble);
+    }
+  }
+
+  function bindDisabledNavHints(root) {
+    if (!root) return;
+    var disabledLinks = root.querySelectorAll('[data-nav-disabled]');
+    if (!disabledLinks.length) return;
+    Array.prototype.forEach.call(disabledLinks, function (link) {
+      link.addEventListener('mouseenter', function () {
+        if (isDesktopViewport()) showNavHint(link, false);
+      });
+      link.addEventListener('mouseleave', function () {
+        if (isDesktopViewport() && navHintAnchor === link) hideNavHint();
+      });
+      link.addEventListener('focus', function () { showNavHint(link, !isDesktopViewport()); });
+      link.addEventListener('blur', function () { if (navHintAnchor === link) hideNavHint(); });
+      /* 第 9 條：點它沒有反應——不換頁、不被帶到進入模組的條件第 3 條的落點。
+         較窄的螢幕另外顯示說明（Q33）。 */
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!isDesktopViewport()) showNavHint(link, true);
+      });
+      link.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') hideNavHint();
+        if (event.key === 'Enter' || event.key === ' ') event.preventDefault();
+      });
+    });
+    document.addEventListener('click', function (event) {
+      if (!navHintAnchor) return;
+      if (event.target && event.target.closest && event.target.closest('[data-nav-disabled]')) return;
+      hideNavHint();
+    });
+    window.addEventListener('resize', hideNavHint);
+    window.addEventListener('scroll', hideNavHint, true);
+  }
+
   function mountSidebar(options) {
     var opts = options || {};
     var mountId = opts.mountId || 'sharedSidebarMount';
     var mountNode = document.getElementById(mountId);
     if (!mountNode) return;
     mountNode.innerHTML = renderSidebar(opts);
+    bindDisabledNavHints(mountNode);
     // issue singyichen/label-suite#946: userName must land in the DOM via textContent, not the
     // innerHTML string above, so a malicious userName can't be parsed as
     // markup. Reuses updateUserChip()'s existing safe-write path (DRY).
@@ -2294,6 +2486,7 @@
         clearLoggedIn();
         clearStoredAvatar();
         try {
+          window.sessionStorage.removeItem(DEMO_TASK_ROLES_STORAGE_KEY);
           window.sessionStorage.removeItem(WORKSPACE_TAB_STORAGE_KEY);
           window.sessionStorage.removeItem(WORKSPACE_TAB_SCROLL_STORAGE_KEY);
           window.sessionStorage.removeItem(WORKSPACE_TAB_REOPEN_STORAGE_KEY); // MODIFIED FR-018 (issue singyichen/label-suite#1099 G3)

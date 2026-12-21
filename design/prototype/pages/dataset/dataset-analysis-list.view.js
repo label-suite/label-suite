@@ -86,26 +86,11 @@
       iaaBadge.textContent = tNested('iaaBadge', task.iaaStatus);
       iaaCell.appendChild(iaaBadge);
 
-      /* 身兼兩種任務角色時兩個徽章都畫，依 model 的排序（規格 05-01 §已確認決議 Q1）。
-         畫不出徽章的角色（annotator）不給徽章，與改成陣列之前一致。 */
-      var roleCell = document.createElement('td');
-      roleCell.className = 'role-cell';
-      var roleGroup = document.createElement('div');
-      roleGroup.className = 'role-badges';
-      model.orderedMembershipRoles(task).forEach(function (role) {
-        if (!model.ROLE_BADGE_CLS[role]) return;
-        var roleBadge = document.createElement('span');
-        roleBadge.className = 'badge ' + model.ROLE_BADGE_CLS[role];
-        roleBadge.textContent = tNested('roleLabel', role);
-        roleGroup.appendChild(roleBadge);
-      });
-      roleCell.appendChild(roleGroup);
-
+      /* 每一列四欄，沒有成員角色欄（規格 05-01 §任務列表的欄位 第 2、4 條、§已確認決議 Q6）。 */
       row.appendChild(nameCell);
       row.appendChild(outputCell);
       row.appendChild(completionCell);
       row.appendChild(iaaCell);
-      row.appendChild(roleCell);
 
       function openStats() {
         options.trackAnalytics('prototype_dataset_card_clicked', {
@@ -135,7 +120,7 @@
       row.className = 'empty-state-row';
       var cell = document.createElement('td');
       cell.className = 'empty-state-td empty-state-dense';
-      cell.colSpan = 5;
+      cell.colSpan = 4;
       var wrap = document.createElement('div');
       wrap.className = 'empty-state empty-state-cell';
       var title = document.createElement('p');
@@ -161,7 +146,7 @@
       row.className = 'error-row';
       var cell = document.createElement('td');
       cell.className = 'empty-state-td empty-state-dense';
-      cell.colSpan = 5;
+      cell.colSpan = 4;
       var wrap = document.createElement('div');
       wrap.className = 'empty-state empty-state-cell';
       var title = document.createElement('p');

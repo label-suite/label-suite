@@ -11,6 +11,9 @@
   var i18n = dashboard.i18n;
   var lang = global.LabelSuiteSharedSidebar.getStoredLang();
   var scenario = 'user';
+  /* 示範開關：卡 A 不顯示、只剩卡 B、卡 C（規格 02-01 §還沒有任務角色的人看到什麼 第 9 條）。
+     網址參數 card_a=off 或控制列的「卡 A 隱藏」按鈕切換；只影響「一般使用者」版面。 */
+  var cardAHidden = new URL(global.location.href).searchParams.get('card_a') === 'off';
 
   /* FR-018/FR-019: task_membership load simulation. Real duration is
      arbitrary (prototype has no backend); short enough to stay
@@ -310,24 +313,6 @@
     global.location.href = listUrl;
   }
 
-  /* 行動入口卡的「開始標記／開始審核」（規格 02-01 §還沒有任務角色的人看到什麼 第 7 條、
-     規格 04-01 Q21–Q22，Issue #610）：不帶任務、帶入口標記 entry=nav，由標記清單列出
-     可挑的任務，一個都沒有時顯示它自己的空狀態。任務列與快速繼續仍走 openAnnotationList()。 */
-  function openActionEntry(role) {
-    global.LabelSuiteAnalytics.track('prototype_cta_clicked', {
-      cta: role === 'annotator'
-        ? 'annotator_action_entry_open'
-        : 'reviewer_action_entry_open',
-      task_role: role,
-      lang: lang,
-      scenario: scenario,
-    });
-    /* 行動入口卡只出現在還沒有任務角色的人的版面，所以原型帶 view=empty，落在
-       規格 04-01 Scenario「沒有可挑的任務時顯示空狀態」那一個空狀態；側欄的連結不帶。 */
-    global.location.href = '../annotation/annotation-list.html?entry=nav&role='
-      + encodeURIComponent(role) + '&view=empty';
-  }
-
   function openAnnotationWorkspace(role, entry) {
     global.LabelSuiteAnalytics.track('prototype_cta_clicked', {
       cta: role === 'annotator'
@@ -556,7 +541,36 @@
       var element = document.getElementById(key);
       if (element) element.textContent = dictionary[key];
     });
+    applyCardAVisibility();
     renderTaskLists();
+  }
+
+  /* 卡 A 顯示與否，以及跟著卡片數量換的副標（規格 02-01 §還沒有任務角色的人看到什麼 第 1、9 條、
+     §已確認決議 Q25）。applyLang() 的逐 id 迴圈先填三張卡的副標，這裡再依狀態覆寫。 */
+  function applyCardAVisibility() {
+    var dictionary = i18n[lang === 'en' ? 'en' : 'zh'];
+    var cardA = document.getElementById('workflowCardA');
+    var grid = document.getElementById('workflowRoleGrid');
+    var subtitle = document.getElementById('userWorkflowSubtitle');
+    var toggle = document.getElementById('cardADemoToggle');
+    if (cardA) cardA.classList.toggle('hidden', cardAHidden);
+    if (grid) grid.classList.toggle('is-two-cards', cardAHidden);
+    if (subtitle) {
+      subtitle.textContent = cardAHidden
+        ? dictionary.userWorkflowSubtitleTwoCards
+        : dictionary.userWorkflowSubtitle;
+    }
+    if (toggle) toggle.setAttribute('aria-pressed', cardAHidden ? 'true' : 'false');
+  }
+
+  function syncCardAToUrl() {
+    var url = new URL(global.location.href);
+    if (cardAHidden) {
+      url.searchParams.set('card_a', 'off');
+    } else {
+      url.searchParams.delete('card_a');
+    }
+    global.history.replaceState(null, '', url.toString());
   }
 
   function handleLangToggle(source) {
@@ -710,19 +724,18 @@
       'click',
       function () {
         global.LabelSuiteSharedSidebar.setSystemRole('user');
-        global.location.href = '../task-management/task-new.html';
+        /* 卡 A 的按鈕去任務管理模組的入口頁，也就是任務列表（規格 02-01 §還沒有任務角色的人看到什麼
+           第 7 條、02-01-S20）；沒有任務時由那一頁顯示自己的空狀態。 */
+        global.location.href = '../task-management/task-list.html';
       }
     );
-    document.getElementById('ctaAnnotatorBtn').addEventListener(
+    /* 卡 B、卡 C 沒有按鈕，不把人帶到任何一頁（規格 02-01 §還沒有任務角色的人看到什麼 第 3、10 條）。 */
+    document.getElementById('cardADemoToggle').addEventListener(
       'click',
       function () {
-        openActionEntry('annotator');
-      }
-    );
-    document.getElementById('ctaReviewerBtn').addEventListener(
-      'click',
-      function () {
-        openActionEntry('reviewer');
+        cardAHidden = !cardAHidden;
+        applyCardAVisibility();
+        syncCardAToUrl();
       }
     );
     document.getElementById('adminViewAllBtn').addEventListener(

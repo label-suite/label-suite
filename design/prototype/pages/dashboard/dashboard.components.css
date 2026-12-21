@@ -32,6 +32,11 @@
       gap: var(--space-md);
     }
 
+    /* 卡 A 不顯示時只剩兩張卡（規格 02-01 §還沒有任務角色的人看到什麼 第 9 條）。 */
+    .workflow-role-grid.is-two-cards {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
     .workflow-role-card {
       padding: var(--space-lg) var(--space-md) var(--space-md);
       border-radius: var(--radius-lg);
@@ -152,6 +157,16 @@
       gap: var(--space-xs);
     }
 
+    /* 卡 B、卡 C 原本按鈕的位置是一句說明（規格 02-01 §還沒有任務角色的人看到什麼 第 10 條）；
+       字色與字級沿用 .role-subtitle，置中對齊卡片。 */
+    .workflow-role-hint {
+      margin: 0;
+      font-size: 0.8125rem;
+      line-height: 1.6;
+      color: var(--color-ink-muted);
+      text-align: center;
+    }
+
     /* 三個角色卡的 CTA 用正典 .btn-cta（pages/shared/button.css），
        不再各自一個彩色 variant（#423, G-37）。 */
 
@@ -259,14 +274,16 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
-      .scenario-pill {
+      .scenario-pill,
+      .demo-toggle {
         width: 100%;
         text-align: center;
       }
 
       .grid-3,
       .grid-2,
-      .workflow-role-grid {
+      .workflow-role-grid,
+      .workflow-role-grid.is-two-cards {
         grid-template-columns: 1fr;
       }
 

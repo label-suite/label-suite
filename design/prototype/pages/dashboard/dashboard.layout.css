@@ -141,6 +141,26 @@
       border-color: var(--color-primary);
     }
 
+    /* 示範開關「卡 A 隱藏」：外觀同場景按鈕，按下時用虛線框分出它不是一個場景。 */
+    .demo-toggle {
+      border: 1px dashed var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 8px 14px;
+      background: var(--color-white);
+      color: var(--color-ink-muted);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 150ms;
+    }
+
+    .demo-toggle:hover,
+    .demo-toggle[aria-pressed="true"] {
+      border-color: var(--color-primary);
+      color: var(--color-primary-strong);
+      background: var(--color-primary-soft-bg);
+    }
+
     /* ── Content Grid ──────────────────────────────────────────– */
     .content-grid {
       display: grid;

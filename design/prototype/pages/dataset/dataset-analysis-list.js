@@ -94,7 +94,7 @@
       'thTaskType',
       'thCompletion',
       'thIaaStatus',
-      'thRole',
+      'switchTaskNoticeText',
     ].forEach(function (id) {
       view.setTextContent(id, t(id));
     });
@@ -309,6 +309,11 @@
       ? global.LabelSuiteSharedSidebar.getStoredLang()
       : 'zh';
     applyLang(initialLanguage);
+
+    /* 規格 05-01 §模組入口 第 5 條：切換提示只出現一次（參數已在掛載側欄前拿掉）。 */
+    var oneShot = global.DatasetListOneShotParams || {};
+    var switchNotice = document.getElementById('switchTaskNotice');
+    if (switchNotice) switchNotice.classList.toggle('hidden', !oneShot.switchTask);
 
     /* FR-002 / INVALID_TASK_TRIGGER: the detail page redirects here with
        ?invalid_task=1 when task_id is unknown or missing (issue singyichen/label-suite#261 drift). */
