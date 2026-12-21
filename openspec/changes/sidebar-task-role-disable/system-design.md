@@ -219,7 +219,7 @@ sequenceDiagram
 
 ### Scenario: 沒有任務角色時點擊標記作業（07-01-S13）、在別的任務有角色時點擊標記作業（07-01-S14）；資料集分析被擋下（07-01-S19）
 
-點擊一個畫成可點的「標記作業」或「資料集分析」時，前端先重新讀一次 `getTaskRoleSummary`，再決定落點（design D4）。後端沒有新工作，圖只標出資料來源邊界：每次點擊都是一次 `no-store` 的即時讀取，不經快取。
+點擊一個畫成可點的「標記作業」或「資料集分析」時，前端先重新讀一次 `getTaskRoleSummary`，再決定落點（design D4）。後端沒有新工作，圖只標出資料來源邊界：每次點擊都是一次即時讀取：不經 HTTP 快取（`Cache-Control: no-store`），結果寫進前端查詢快取。第三個導覽項讀作「例外處置」時（連到任務列表）點擊不做這次讀取，直接前往。
 
 ```mermaid
 sequenceDiagram
@@ -250,6 +250,9 @@ sequenceDiagram
   end
   opt 讀取失敗（5xx 或網路）
     Note over Client: 不擋，照連結前往（clarification Q7）
+  end
+  opt 超過 2 秒仍沒有回應
+    Note over Client: 不擋，照連結前往；之後才回來的結果不再改變去向（design D4）
   end
 ```
 

@@ -76,12 +76,12 @@
 #### Scenario: 在別的任務有角色時點擊標記作業
 
 - **WHEN** 使用者在目前任務沒有任務角色（停在 `/dashboard/dashboard`），但在另一個任務是標記員，從側欄點「標記作業」
-- **THEN** 網址變成 `/annotation/annotation-list?entry=nav`，沒有被退回儀表板，也沒有被擋下的說明，標記清單頁內的內容移交 #773
+- **THEN** 導覽經過 `/annotation/annotation-list?entry=nav`（頁面尚未實作，之後經 `/` 回到儀表板），沒有擋下說明，也沒有被導到擋下的落點；標記清單頁內的內容移交 #773
 
 #### Scenario: 沒有可挑的任務時顯示空狀態
 
 - **WHEN** 使用者點「標記作業」那一刻還有任務角色，連結導向 `/annotation/annotation-list?entry=nav`，到達之後他的標記員與審核員角色才都被移除
-- **THEN** 側欄沒有擋下，網址保持 `/annotation/annotation-list?entry=nav`，沒有被退回儀表板，也沒有出現擋下說明（側欄半段；標記清單的空狀態畫面移交 #773）
+- **THEN** 側欄沒有擋下：導覽經過 `/annotation/annotation-list?entry=nav`（頁面尚未實作，之後經 `/` 回到儀表板），沒有擋下說明，也沒有被導到擋下的落點（側欄半段；標記清單的空狀態畫面移交 #773）
 
 ### Requirement: 沒有任務角色時從側欄進入資料集分析被擋下落在任務列表
 
@@ -219,9 +219,9 @@
 #### Scenario: 在別的任務是專案負責人時資料集分析可以點
 
 - **WHEN** 使用者在目前任務是審核員，在另一個任務是專案負責人，點「資料集分析」
-- **THEN** 網址變成 `/dataset/dataset-analysis-list`，沒有被帶到任務列表，也沒有擋下說明（側欄半段；列表上請他切換到自己負責的任務的提示移交 #738）
+- **THEN** 導覽經過 `/dataset/dataset-analysis-list`（頁面尚未實作，之後經 `/` 回到儀表板），沒有擋下說明，導覽沒有經過 `/task-management/task-list`（側欄半段；列表上請他切換到自己負責的任務的提示移交 #738）
 
 #### Scenario: 專案負責人進得去資料集分析
 
 - **WHEN** 使用者是目前任務的專案負責人，點「資料集分析」
-- **THEN** 網址變成 `/dataset/dataset-analysis-list`，沒有擋下說明（側欄半段；列表上沒有切換提示由 #738 驗）
+- **THEN** 導覽經過 `/dataset/dataset-analysis-list`（頁面尚未實作，之後經 `/` 回到儀表板），沒有擋下說明，導覽沒有經過 `/task-management/task-list`（側欄半段；列表上沒有切換提示由 #738 驗）
