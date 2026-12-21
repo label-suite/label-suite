@@ -7,12 +7,13 @@
     <div class="panel-head-row">
       <h2 class="panel-title" id="basicInfoTitle">基本資料</h2>
       <div class="overview-edit-actions">
-        <button class="btn btn-link" type="button" id="overviewEditBtn">編輯</button>
+        <!-- W6（#764 clarification Q15）：唯讀原因放在「編輯」左邊同一列，五個區塊相同。 -->
+        <span class="status-hint settings-readonly-reason hidden" id="overviewReadonlyHint"></span>
+        <button class="btn btn-link" type="button" id="overviewEditBtn" aria-describedby="overviewReadonlyHint">編輯</button>
         <button class="btn btn-secondary hidden" type="button" id="overviewCancelBtn">取消</button>
         <button class="btn btn-primary hidden" type="button" id="overviewSaveBtn">儲存</button>
       </div>
     </div>
-    <p class="status-hint" id="overviewReadonlyHint"></p>
 
     <div id="basicInfoView" class="kv-dl">
       <div class="kv-dl-row">
@@ -111,12 +112,12 @@
     <div class="panel-head-row">
       <h2 class="panel-title" id="settingsSummaryTitle">標記設定</h2>
       <div class="settings-edit-actions">
-        <button class="btn btn-link" type="button" id="settingsEditBtn">編輯</button>
+        <span class="status-hint settings-readonly-reason hidden" id="settingsReadonlyHint"></span>
+        <button class="btn btn-link" type="button" id="settingsEditBtn" aria-describedby="settingsReadonlyHint">編輯</button>
         <button class="btn btn-secondary hidden" type="button" id="settingsCancelBtn">取消</button>
         <button class="btn btn-primary hidden" type="button" id="settingsSaveBtn">儲存</button>
       </div>
     </div>
-    <p class="status-hint" id="settingsReadonlyHint"></p>
 
     <div id="settingsConfigView" class="kv-dl">
       <div class="kv-dl-row">
@@ -163,10 +164,12 @@
           <div class="s2-code-header">
             <div class="yaml-preview-label" id="settingsCodeLabel" style="margin-bottom:0;">CODE</div>
             <div id="codeFormatBtns" style="display:flex;gap:6px;">
-              <button class="btn btn-ghost" style="padding:6px 12px;font-size:12px;font-weight:700;" id="formatYamlBtn" type="button" onclick="setCodeFormat('yaml')">YAML</button>
-              <button class="btn btn-ghost" style="padding:6px 12px;font-size:12px;" id="formatJsonBtn" type="button" onclick="setCodeFormat('json')">JSON</button>
+              <button class="btn btn-ghost" style="padding:6px 12px;font-size:12px;font-weight:700;" id="formatYamlBtn" type="button" aria-describedby="codeFormatLockNote" onclick="setCodeFormat('yaml')">YAML</button>
+              <button class="btn btn-ghost" style="padding:6px 12px;font-size:12px;" id="formatJsonBtn" type="button" aria-describedby="codeFormatLockNote" onclick="setCodeFormat('json')">JSON</button>
             </div>
           </div>
+          <!-- W12（§標記設定 第 19 條；#764 ui-design 文案第 10 項）：有還沒套用的內容時兩顆寫法鈕停用，這一行說明原因。 -->
+          <p class="status-hint code-format-lock-note hidden" id="codeFormatLockNote"></p>
           <textarea class="code-editor" id="codeEditor" spellcheck="false" aria-label="YAML / JSON 設定"></textarea>
           <div class="code-error-bar hidden" id="codeErrorBar">
             <svg style="width:14px;height:14px;flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -188,12 +191,12 @@
     <div class="panel-head-row">
       <h2 class="panel-title" id="guidelineSectionTitle">標記說明</h2>
       <div class="guideline-edit-actions">
-        <button class="btn btn-link" type="button" id="guidelineEditBtn">編輯</button>
+        <span class="status-hint settings-readonly-reason hidden" id="guidelineReadonlyHint"></span>
+        <button class="btn btn-link" type="button" id="guidelineEditBtn" aria-describedby="guidelineReadonlyHint">編輯</button>
         <button class="btn btn-secondary hidden" type="button" id="guidelineCancelBtn">取消</button>
         <button class="btn btn-primary hidden" type="button" id="guidelineSaveBtn">儲存</button>
       </div>
     </div>
-    <p class="status-hint" id="guidelineReadonlyHint"></p>
 
     <div id="guidelineSummaryView" class="guideline-role-stack">
       <section class="guideline-role-card" aria-labelledby="guidelineAnnotatorTitle">
@@ -304,12 +307,12 @@
     <div class="panel-head-row">
       <h2 class="panel-title" id="samplingTitle">抽樣設定</h2>
       <div class="sampling-edit-actions">
-        <button class="btn btn-link" type="button" id="samplingEditBtn">編輯</button>
+        <span class="status-hint settings-readonly-reason hidden" id="samplingReadonlyHint"></span>
+        <button class="btn btn-link" type="button" id="samplingEditBtn" aria-describedby="samplingReadonlyHint">編輯</button>
         <button class="btn btn-secondary hidden" type="button" id="samplingCancelBtn">取消</button>
         <button class="btn btn-primary hidden" type="button" id="samplingSaveBtn">儲存</button>
       </div>
     </div>
-    <p class="status-hint" id="samplingReadonlyHint"></p>
 
     <div id="samplingSummaryView" class="kv-dl">
       <div class="kv-dl-row">
@@ -381,12 +384,12 @@
     <div class="panel-head-row">
       <h2 class="panel-title" id="reviewSettingsTitle">審核設定</h2>
       <div class="sampling-edit-actions">
-        <button class="btn btn-link" type="button" id="reviewEditBtn">編輯</button>
+        <span class="status-hint settings-readonly-reason hidden" id="reviewReadonlyHint"></span>
+        <button class="btn btn-link" type="button" id="reviewEditBtn" aria-describedby="reviewReadonlyHint">編輯</button>
         <button class="btn btn-secondary hidden" type="button" id="reviewCancelBtn">取消</button>
         <button class="btn btn-primary hidden" type="button" id="reviewSaveBtn">儲存</button>
       </div>
     </div>
-    <p class="status-hint" id="reviewReadonlyHint"></p>
 
     <div id="reviewSummaryView" class="kv-dl">
       <div class="kv-dl-row">

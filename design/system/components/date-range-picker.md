@@ -87,6 +87,6 @@ ARIA：popover 是 `role="dialog"` ＋ `aria-modal="false"`（`date-range-picker
 | 畫面 | 怎麼用 |
 | :--- | :--- |
 | `components-showcase#state-default` | 可實際操作的 demo |
-| `task-management/task-detail#tab-work-log` | `.date-range-trigger`（`work-log.html:7`，`aria-haspopup="dialog"`）；`task-detail.html:15` 載 CSS、`:1915` 載 JS |
+| `task-management/task-detail#tab-work-log` | `.date-range-trigger`（`work-log.html:7`，`aria-haspopup="dialog"`）；`task-detail.html:15` 載 CSS、`:1929` 載 JS |
 
 b2 已補上（見上表）。
