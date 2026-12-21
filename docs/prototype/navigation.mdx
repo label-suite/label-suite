@@ -309,8 +309,11 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Outgoing | 使用者 chip | `/account/profile` |
 | Outgoing | 登出 | `/account/login` |
 | Outgoing | PL 空狀態 CTA「建立第一個任務」 | `/task-management/task-new` |
+| Outgoing | 行動入口卡 A「開始建立任務」 | `/task-management/task-list`（規格 02-01 §還沒有任務角色的人看到什麼 第 7 條） |
 | Outgoing | 任務 / 待辦 / 快捷入口 | `/task-management/task-list`、`/annotation/annotation-list` 或 `/dataset/dataset-analysis-list` |
 | Inline | 切換角色視角 / 通知選單 / 快捷鍵說明 | 停留，切換 dashboard state 或顯示 dropdown/modal |
+| Inline | 行動入口卡 B、卡 C | 停留：沒有按鈕，原本按鈕的位置是一句說明，點卡片不換頁（規格 02-01 Q23、Q24） |
+| Inline | 示範開關「卡 A 隱藏」 | 停留，切換只剩卡 B、卡 C 的狀態與兩張卡的副標，同步 `card_a=off` |
 
 ---
 
@@ -380,7 +383,6 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | 方向 | 觸發條件 | 目標 |
 |------|---------|------|
 | Incoming | Shared sidebar → 標記作業 | 本頁（`?entry=nav`；在清單或工作區時沿用目前網址，帶著任務就落在那個任務） |
-| Incoming | `/dashboard/dashboard` 行動入口卡「開始標記」／「開始審核」 | 本頁（`?entry=nav&role=annotator`／`role=reviewer`，不帶任務；原型另帶 `view=empty`，落在沒有可挑任務的空狀態，`dashboard.js:316`） |
 | Incoming | `/annotation/annotation-workspace` 完成 / 返回清單 | 本頁 |
 | Outgoing | 開始 / 繼續標記 | `/annotation/annotation-workspace?task_id=<id>&sample_id=<id>&role=annotator&run_type=<type>&task_type=<type>` |
 | Outgoing | Reviewer 審查任務 | `/annotation/annotation-workspace?task_id=<id>&sample_id=<id>&role=reviewer&run_type=<type>&task_type=<type>` |
@@ -428,6 +430,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Outgoing | 使用者 chip | `/account/profile` |
 | Outgoing | 登出 | `/account/login` |
 | Inline | 搜尋 / 狀態篩選 / task type 篩選 / 分頁 | 停留，即時更新列表 |
+| Inline | 切換提示（從側欄進來、目前任務不是自己負責的） | 停留，頁首下方顯示一次，請他從列表挑一個自己負責的任務（規格 05-01 §模組入口 第 5 條） |
 
 ### `/dataset/dataset-analysis-detail` ✅
 
@@ -466,6 +469,8 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | 回報問題（快捷鍵總覽旁；手機在品牌列） | 不跳頁，打開回報視窗（`pages/shared/issue-report.js`，規格 07-05）；沒有設定議題追蹤時不出現 |
 | 通知「有新的問題回報」（只有系統管理員） | `/admin/report-management?report=<回報編號>` |
 
+「標記作業」與「資料集分析」缺任務角色時**顯示但停用**（規格 07-01 §導覽項目與可見性 第 7～11 條）：沒有目標、點了不換頁；滑鼠移上或聚焦時顯示說明，較窄的螢幕點一下在項目上方顯示同一句（規格 07-01 Q33）。原型用共用腳本的 `task_roles` 叫出這兩種停用，見下方 §網址參數。
+
 ---
 
 ## 網址參數
@@ -480,12 +485,13 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | 參數 | 值 | 作用 |
 |------|-----|------|
-| `role` | `reviewer` \| 其他 | 工作頁籤記的是標記還是審核模式（`sidebar.js:825`）。**各頁另有自己的 `role` 解讀與值域，見下** |
-| `task_id` | 任務代號 | 工作頁籤的去重鍵與標題（`sidebar.js:824`、`:836`、`:839`）。**三個頁面把它當成必填的路由閘，見下** |
-| `ap_stage` | `r<N>` \| `official` | **只有任務詳情讀**（`sidebar.js:842`）：頁籤上的試標／正式階段徽章（`:842`、`:847`） |
-| `sim_logged_in` | `1` | 不論登入旗標如何都**導走**（`sidebar.js:161`）。只有呼叫 `redirectIfLoggedIn()` 的**四個帳號頁**有作用（`:147`） |
+| `role` | `reviewer` \| 其他 | 工作頁籤記的是標記還是審核模式（`sidebar.js:898`）。**各頁另有自己的 `role` 解讀與值域，見下** |
+| `task_id` | 任務代號 | 工作頁籤的去重鍵與標題（`sidebar.js:897`、`:909`、`:912`）。**三個頁面把它當成必填的路由閘，見下** |
+| `ap_stage` | `r<N>` \| `official` | **只有任務詳情讀**（`sidebar.js:915`）：頁籤上的試標／正式階段徽章（`:915`、`:920`） |
+| `sim_logged_in` | `1` | 不論登入旗標如何都**導走**（`sidebar.js:212`）。只有呼叫 `redirectIfLoggedIn()` 的**四個帳號頁**有作用（`:198`） |
 | `tracker` | `off` \| `on` | `off` 模擬這個部署沒有設定議題追蹤：側欄、手機品牌列與追蹤碼那一行都沒有「回報問題」，側欄也不載入回報視窗（規格 07-05 Q23）。`/admin/report-management` 例外：它自己載入 `issue-report.js` 來畫追蹤碼那一行與回放，但那一行同樣不顯示「回報問題」；記在 `sessionStorage`，換頁後仍然有效，`on` 還原 |
-| `sim_logged_out` | `1` | 不論登入旗標如何都**留在本頁**（`sidebar.js:160`）。登入旗標（`labelsuite.loggedIn`，`:51`）一寫下去，那四個帳號頁都會把你導開，而它們沒有側欄可以登出，所以這是唯一的回頭路（`:145`–`:146`） |
+| `task_roles` | `none` \| `annotator` \| `reviewer` \| `lead`；其他值清除 | 示範這位使用者在所有任務裡的任務角色（規格 07-01 §導覽項目與可見性 第 7、8 條，`sidebar.js:87`–`:113`）：`none` 時「標記作業」與「資料集分析」都停用；`annotator`、`reviewer` 時只有「資料集分析」停用；`lead` 或不帶時兩項都可以點。記在 `sessionStorage`，換頁後仍然有效，登出時清掉 |
+| `sim_logged_out` | `1` | 不論登入旗標如何都**留在本頁**（`sidebar.js:211`）。登入旗標（`labelsuite.loggedIn`，`:51`）一寫下去，那四個帳號頁都會把你導開，而它們沒有側欄可以登出，所以這是唯一的回頭路（`:196`–`:197`） |
 
 `pages/annotation/annotation-workspace.data.js`（標記清單、工作區、儀表板、任務詳情、新增任務、資料集分析詳情都載入它）：
 
@@ -526,8 +532,8 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `/task-management/task-detail` | **`task_id`（必填）**——沒帶就顯示找不到任務、說明網址沒有指定任務（`task-detail.html:5432`）；被規格書的 `PrototypeFrame` 用 iframe 嵌入時例外，照舊落到第一個示範任務。`task_role`（`project_leader` \| `reviewer` \| `annotator`，不給或不認得一律落到 `annotator`）；**`role` 是它的別名，`task_role` 優先**（`task-detail.html:5429`）、`status`、`view`（`error` 整頁載入失敗、`skeleton` 停在載入中的骨架，`:5435`）、`sim_403`、`sim_member_search`、`sim_invite_error`、`sim_settings_save`、`sim_no_mail`，以及 `URL_VIEW_STATE` 那 **19 個**畫面狀態參數（見下表） |
 | `/annotation/annotation-list` | `role`（`reviewer` \| `project_leader` \| `annotator`：**清單本體只二分** `reviewer`／`annotator`（`annotation-list.html:1059`），`project_leader` 只改側欄那一項的名稱與角色標示（`:422`–`:425`））、`run_type`、`status`、`q`、`notice`（`no_actionable_review`，而且要同時 `role=reviewer`）、`entry`（只認 `nav`：不帶 `task_id` 時列出可挑的任務，不顯示「尚未選擇任務」，`annotation-list.html:1070`）、`view`（只認 `empty`，而且只在不帶 `task_id`、帶 `entry=nav` 時有作用：可挑的任務清單當成空的，顯示空狀態，`:1073`）、`limit`、`page`（從 1 起算，不記 `offset`） |
 | `/annotation/annotation-workspace` | **`task_id`（必填）**——解不到任務就導回清單（`annotation-workspace.config.js:7033`–`:7036`）、`role`（`reviewer` \| `project_leader` \| `annotator`）、`run_type`、`sample_id`；另外 **`status`、`q`、`limit`、`page`、`annotator_id`、`reviewer_id` 六個會被原封不動讀出再轉手回清單**（`page` 從 1 起算，不記 `offset`）（`buildListReturnUrl()`，`:1554`–`:1565`），工作區自己不用它們，但「返回清單」要去哪裡由它們決定 |
-| `/dashboard/dashboard` | `view`（`skeleton` \| `error`）、`scenario`（`annotator` \| `reviewer` \| `project_leader` \| `super_admin_data` \| `user`，而且 `dashboard.html` 要有對應的 `id="view-<值>"`） |
-| `/dataset/dataset-analysis-list` | `keyword`、`iaa_status`、`output_type`、`view`（只認 `empty`）、`error`（只認 `1`，載入失敗；`dataset-analysis-list.model.js:241`）、`invalid_task`、`limit`、`page`（從 1 起算，不記 `offset`） |
+| `/dashboard/dashboard` | `view`（`skeleton` \| `error`）、`scenario`（`annotator` \| `reviewer` \| `project_leader` \| `super_admin_data` \| `user`，而且 `dashboard.html` 要有對應的 `id="view-<值>"`）、`card_a`（只認 `off`：卡 A 不顯示、只剩卡 B、卡 C 與兩張卡的副標，`dashboard.js:16`；控制列的「卡 A 隱藏」開關會同步它） |
+| `/dataset/dataset-analysis-list` | `keyword`、`iaa_status`、`output_type`、`view`（只認 `empty`）、`error`（只認 `1`，載入失敗；`dataset-analysis-list.model.js:215`）、`invalid_task`、`limit`、`page`（從 1 起算，不記 `offset`）、`notice`（一次性，只認 `switch_task`：切換提示，掛載側欄前就從網址拿掉，`dataset-analysis-list.html:226`） |
 | `/dataset/dataset-analysis-detail` | **`task_id`（必填）**——缺少、不認得或成員角色不在允許清單，一律導回列表並帶 `invalid_task=1`（`dataset-analysis-detail.html:2474`–`:2481`）、`tab`（**只認 `quality`**，其餘一律落到統計總覽，`:2603`）、`q_state`（`dry_run_in_progress` \| `report_pending` \| `report_generating` \| `report_failed` \| `ready`）、`s_state`（只認 `empty`）、`error`（只認 `1`，兩個面板都載入失敗；`:1507`，網址同步時不保留） |
 
 ### `/task-management/task-detail` 的畫面狀態參數
@@ -543,7 +549,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 > | `task-management/task-detail.html:5378` | `URL_VIEW_STATE`（19 個） | 是——就是下表 |
 > | `annotation/annotation-workspace.config.js:1560` | `LIST_VIEW_STATE_KEYS`（`:1544`）＋ `LIST_IDENTITY_KEYS`（`:1552`） | 是——見 §各頁專屬 的工作區那一列 |
 > | `dataset/dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS`（`:2510`，只有 `s_state`） | 否，那個名字已在表上 |
-> | `shared/sidebar.js:807` | `oldParams.get(key)`，列舉既有鍵 | 否，只比對有沒有變 |
+> | `shared/sidebar.js:880` | `oldParams.get(key)`，列舉既有鍵 | 否，只比對有沒有變 |
 >
 > 第一版只列了兩處並宣稱「所以這一節現在是完整的」——**那句話是錯的**，漏掉中間兩處（判例：[PR #400](https://github.com/label-suite/label-suite/pull/400) 的獨立審查）。要掃參數就得把這四處都走過。
 
@@ -575,7 +581,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | 機制 | 哪裡 |
 |------|------|
 | 頁內原型開關 | `/account/reset-password` 與 `/account/verify-email` 的 `proto-btn` 按鈕呼叫 `showState()`，值是 `valid`、`expired`、`used` 三種。那幾個連結狀態**沒有別的叫法**。`/admin/role-settings` 也有一組，`showState()` 的值是 `normal`（正常）、`load-error`（讀不到矩陣）、`stored-invalid`（已儲存的設定有問題）、`save-error`（下一次儲存一般失敗）、`save-invalid`（下一次儲存內容不合法，把這次改過的格子當成被拒絕的格子）五種：`load-error` 與 `stored-invalid` 是載入時的狀態，按下去會重新載入；`save-error` 與 `save-invalid` 只決定下一次按「儲存」的結果。`/admin/report-management` 的 `data-proto-state` 值是 `normal`、`load-error`（讀不到清單，顯示追蹤碼那一行與「回報問題」）、`stale`（狀態暫時無法更新）、`empty`（沒有任何回報）、`resend-fail`（下一次重送失敗）、`already-sent`（下一次重送前已被送出）。回報視窗（每一頁都有）最下方另有一列原型狀態：正常、回報太頻繁、送出時斷線、送出時平台沒有回應、議題追蹤沒有回應、狀態暫時無法更新、沒有回報紀錄、這次登入後沒有錯誤 |
-| 瀏覽器儲存 | `localStorage` **7 個**：登入旗標 `labelsuite.loggedIn`、主題 `label-suite-theme`、語言 `labelsuite.lang`、側欄收合 `labelsuite.sidebarCollapsed`、系統角色 `labelsuite.systemRole`、頭像 `label-suite-profile-avatar`、標記作業類型 `labelsuite.activeTaskType`；工作頁籤另有 **6 個 `sessionStorage` 鍵**；問題回報另有 **4 個 `sessionStorage` 鍵**：`labelsuite.issueTrackerOff`（`tracker=off`）、`labelsuite.issueReport.draft`（回報視窗已填的內容）、`labelsuite.issueReport.recording`（錄製中，換頁與重新整理後接續）、`labelsuite.issueReport.submitted`（這次登入送出的回報，編號接著往下編）；後三個在登出時清掉 |
+| 瀏覽器儲存 | `localStorage` **7 個**：登入旗標 `labelsuite.loggedIn`、主題 `label-suite-theme`、語言 `labelsuite.lang`、側欄收合 `labelsuite.sidebarCollapsed`、系統角色 `labelsuite.systemRole`、頭像 `label-suite-profile-avatar`、標記作業類型 `labelsuite.activeTaskType`；工作頁籤另有 **6 個 `sessionStorage` 鍵**；問題回報另有 **4 個 `sessionStorage` 鍵**：`labelsuite.issueTrackerOff`（`tracker=off`）、`labelsuite.issueReport.draft`（回報視窗已填的內容）、`labelsuite.issueReport.recording`（錄製中，換頁與重新整理後接續）、`labelsuite.issueReport.submitted`（這次登入送出的回報，編號接著往下編）；後三個在登出時清掉；側欄示範另有 **1 個 `sessionStorage` 鍵** `labelsuite.demoTaskRoles`（`task_roles`），登出時清掉 |
 
 ---
 
@@ -593,6 +599,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | Version | Date | Change Summary |
 |---------|------|----------------|
+| 1.6.0 | 2026-12-21 | 側欄缺任務角色的導覽項顯示但停用、儀表板卡 B 與卡 C 改成說明卡、資料集分析列表只列自己負責的任務（[Issue #1027](https://github.com/label-suite/label-suite/issues/1027)）：§網址參數 補上共用腳本的 `task_roles`、儀表板的 `card_a`、資料集分析列表的一次性 `notice` 與 1 個 `sessionStorage` 鍵；儀表板卡 A 改導向任務列表，刪除標記清單「行動入口卡開始標記／開始審核」那一列 Incoming；§Shared Sidebar 導覽 補停用說明。 |
 | 1.5.0 | 2026-12-16 | `/task-management/task-detail` 依規格 03-03 與 #763、#764、#766 的裁定更新（[Issue #1093](https://github.com/label-suite/label-suite/issues/1093)）：`task_id` 改為必填（iframe 嵌入除外）；新增 `view`（`error`、`skeleton`）、`sim_member_search`、`sim_invite_error`、`sim_settings_save`，`sim_no_mail` 也作用在這一頁；`URL_VIEW_STATE` 從 16 個變 19 個（`ar_limit`、`mm_limit`、`wl_limit`），`wl_member` 改放成員識別碼，`ap_stage` 選過才寫進網址，頁碼超出與不存在的日期退回預設，切換分頁留下瀏覽歷史。 |
 | 1.4.1 | 2026-12-16 | §網址參數 的頁碼式表格一律記 `page`（從 1 起算）與 `limit`、不記 `offset`（[Issue #1087](https://github.com/label-suite/label-suite/issues/1087)）：任務列表已讀 `page`；使用者管理、標記清單、標記工作區轉手回清單、資料集分析列表四頁的原型原本讀 `offset`，已由 [Issue #1089](https://github.com/label-suite/label-suite/issues/1089) 改讀 `page`。 |
 | 1.4.0 | 2026-12-15 | 新增 `/admin/report-management`（規格 06-03）與每一頁都有的回報視窗（規格 07-05，`pages/shared/issue-report.js`），[Issue #1073](https://github.com/label-suite/label-suite/issues/1073)：建置狀態總覽、流程圖、兩個系統管理頁的 tab、§Shared Sidebar 導覽（次選單、回報問題、系統管理員的新回報通知）；§網址參數 補上共用腳本的 `tracker` 與這一頁的 `report`，「不靠網址的兩種狀態」補上這一頁與回報視窗的原型開關及 4 個 `sessionStorage` 鍵。 |

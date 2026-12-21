@@ -17,8 +17,8 @@
 | `#state-submitting` | 送出登入 | 同上 ＋ [Spinner](../components/spinner.md)（`login.html:703`） |
 | `#sim-no-mail` | 加 `?sim_no_mail=1`：「還沒有帳號？ 前往註冊」整列 `#registerRow` 隱藏（`login.html:569`–`:570`），其餘同 `#state-default` | 同 `#state-default`，少了 `.register-row` |
 | `#sim-google-no-account` | 加 `?sim_google_no_account=1`：進頁即顯示錯誤橫幅（`:741`），訊息換成 Google 專用的一句（`googleNoAccountMsg`，`:527`）；送出或換語言時由 `clearErrors()`（`:651`–`:658`）收起並換回一般訊息，只在欄位輸入不收起 → `../design-gaps.md` G-63 | 同 `#state-default` ＋ [Alert Banner](../components/alert-banner.md)（本頁的 `.error-banner`，與 `#state-field-error` 的表單層級錯誤**同一個元素**，只換文字） |
-| `#sim-logged-in` | 加 `?sim_logged_in=1` | **無**。本頁只載 `sidebar.js` 用它的 `redirectIfLoggedIn()`（`pages/shared/sidebar.js:148`）直接導向 `/dashboard/dashboard`，不渲染任何外殼 |
-| `#sim-logged-out` | 加 `?sim_logged_out=1` | 同 `#state-default`；這個旗標存在的理由是登入成功後 `login.html` 會寫下 `labelsuite.loggedIn`，之後四個帳號頁都會被導走，而它們沒有側欄可以登出（`sidebar.js:145`） |
+| `#sim-logged-in` | 加 `?sim_logged_in=1` | **無**。本頁只載 `sidebar.js` 用它的 `redirectIfLoggedIn()`（`pages/shared/sidebar.js:199`）直接導向 `/dashboard/dashboard`，不渲染任何外殼 |
+| `#sim-logged-out` | 加 `?sim_logged_out=1` | 同 `#state-default`；這個旗標存在的理由是登入成功後 `login.html` 會寫下 `labelsuite.loggedIn`，之後四個帳號頁都會被導走，而它們沒有側欄可以登出（`sidebar.js:196`） |
 
 ## 這一頁專屬的
 

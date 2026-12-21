@@ -2595,7 +2595,7 @@ html[data-theme="dark"] .workspace-tab-overview-menu {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
 }
 
-/* ═══ Source: design/prototype/pages/dashboard/dashboard.layout.css:171-199 — Card (.panel is canonical per G-41) ═══ */
+/* ═══ Source: design/prototype/pages/dashboard/dashboard.layout.css:191-219 — Card (.panel is canonical per G-41) ═══ */
 /* ── Panels (MASTER.md §Cards) ──────────────────────────────– */
 .panel {
   border: 1px solid var(--color-border);

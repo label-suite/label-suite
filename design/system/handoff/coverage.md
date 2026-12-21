@@ -61,10 +61,10 @@
 | :--- | :--- | :--- |
 | `tracker` | `sidebar.js:67`（#1073） | **有**：1.4.0 寫進 §網址參數 的共用腳本表 |
 | `report` | `report-management.html:209`（#1073） | **有**：1.4.0 寫進 §各頁專屬 |
-| `page` | `task-list.html:1533`（#1063，取代 `offset`） | **沒有**：§各頁專屬 的 `/task-management/task-list` 那一列仍寫 `offset`，沒有 `page` |
+| `page` | `task-list.html:1534`（#1063，取代 `offset`） | **沒有**：§各頁專屬 的 `/task-management/task-list` 那一列仍寫 `offset`，沒有 `page` |
 | `blocked` | `task-list.html:258`（#1063，只認 `dataset_analysis`、`task_create`，讀完就從網址拿掉） | **沒有** |
-| `can_create` | `task-list.html:1550`（#1063，只認 `0`） | **沒有** |
-| `view` | `task-list.html:1523`：多認 `skeleton` 與 `denied`（#1063） | 那一列仍寫「只認 `empty` 與 `error`」 |
+| `can_create` | `task-list.html:1551`（#1063，只認 `0`） | **沒有** |
+| `view` | `task-list.html:1524`：多認 `skeleton` 與 `denied`（#1063） | 那一列仍寫「只認 `empty` 與 `error`」 |
 | `offset` | `task-list.html` 已經不讀（#1063 改成 `page`） | **契約有、程式沒有**：同一列仍列 `offset` |
 
 `/task-management/task-list` 這幾筆都出自 #1063，它改了程式卻沒有改 `navigation.mdx`。**建議**把 §各頁專屬 的 task-list 那一列改成 `page`（取代 `offset`）、補上 `blocked`、`can_create` 與 `view` 的兩個新值，並在「不靠網址的兩種狀態」的頁內原型開關補上這一頁的原型狀態切換列（`normal`、`skeleton`、`no-create`、`blocked-dataset`、`blocked-create`、`denied`，每一個都另有網址叫法）。本 skill 不改那份文件；`params` 欄照程式記，五個視圖已收為 `task-management/task-list#param-view-skeleton`、`#param-view-denied`、`#param-can-create-0`、`#param-blocked-dataset-analysis`、`#param-blocked-task-create`。
@@ -77,7 +77,7 @@
 
 第十三次重跑時的結果是兩個方向各 0 筆。
 
-第七次重跑時（第八版）多了一筆：[Issue #422](https://github.com/label-suite/label-suite/issues/422) 在 `dataset-analysis-list.model.js:241` 與 `dataset-analysis-detail.html:1507` 新增 `error`（只認 `1`），**程式有、契約沒有**。建議把它補進 `navigation.mdx` §網址參數 的兩列資料集分析頁（本 skill 不改那份文件）。兩個視圖已收為 `#param-error`。
+第七次重跑時（第八版）多了一筆：[Issue #422](https://github.com/label-suite/label-suite/issues/422) 在 `dataset-analysis-list.model.js:215` 與 `dataset-analysis-detail.html:1507` 新增 `error`（只認 `1`），**程式有、契約沒有**。建議把它補進 `navigation.mdx` §網址參數 的兩列資料集分析頁（本 skill 不改那份文件）。兩個視圖已收為 `#param-error`。
 
 第八次重跑時（第九版）這一筆已關閉：`navigation.mdx` 的兩列資料集分析頁補上了 `error`，兩個方向又是各 0 筆。
 
@@ -88,7 +88,7 @@
 | `task-detail.html:5378` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
 | `annotation-workspace.config.js:1560` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
 | `dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
-| `sidebar.js:732` | 列舉既有鍵 | 0 |
+| `sidebar.js:805` | 列舉既有鍵 | 0 |
 
 兩輪的修法：[PR #400](https://github.com/label-suite/label-suite/pull/400) 把那 22 個名字補進 `navigation.mdx` 的契約，本版把掃描法改成兩步，所以 `params` 欄現在才是真的全集——`task-management/task-detail` 從 11 個變 **25** 個、`annotation/annotation-workspace` 從 9 個變 **13** 個。
 
@@ -138,7 +138,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 **22 個動態片段全部存在**（6 個 panel ＋ 16 個 partial），路徑是從兩個畫面的路徑對應表讀出來的、不是用檔名猜的。
 `task-detail.html` 自己的註解寫明降級行為：某個 panel 載入失敗時只留下它的佔位符，其餘 panel 仍載入、其他分頁仍可用——已收為 `task-management/task-detail#state-panel-load-failed`。
 
-`manifest.json` 一共指到 **675 個檔案路徑**（`loads` 339、`views[].evidence` 315、`screens[].file` 21），逐一確認存在，**0 筆缺失**。`loads` 一向收畫面間接載入的檔：`sidebar.js` 在掛側欄的 11 個畫面上注入 `issue-report.css` 與 `issue-report.js`（`loadIssueReportModule()`，`sidebar.js:93`），所以那 11 個畫面的 `loads` 都多這兩個檔；`admin/report-management` 是直接引用。`loads` 裡有兩個檔不在 `design/prototype/`：token 正本 `design/system/tokens/tokens.css` 與 `data-palette.css`，由 prototype 的兩個入口檔 `@import` 進來（#967），所以也算畫面載入的檔。
+`manifest.json` 一共指到 **675 個檔案路徑**（`loads` 339、`views[].evidence` 315、`screens[].file` 21），逐一確認存在，**0 筆缺失**。`loads` 一向收畫面間接載入的檔：`sidebar.js` 在掛側欄的 11 個畫面上注入 `issue-report.css` 與 `issue-report.js`（`loadIssueReportModule()`，`sidebar.js:144`），所以那 11 個畫面的 `loads` 都多這兩個檔；`admin/report-management` 是直接引用。`loads` 裡有兩個檔不在 `design/prototype/`：token 正本 `design/system/tokens/tokens.css` 與 `data-palette.css`，由 prototype 的兩個入口檔 `@import` 進來（#967），所以也算畫面載入的檔。
 
 > **注入片段的素材路徑是相對於宿主文件寫的，不是相對於片段自己的目錄。** `task-detail.panels/work-log.html:85` 寫 `../../assets/icons/clock.svg`，那個相對路徑只有從 `pages/task-management/` 解得開。本檔第一版用片段自己的目錄當基準，所以 `clock.svg` 與 `file-text.svg`（`annotation-results.html:165`）被靜默丟掉，連帶讓下面那個「全文搜不到」的斷言變成假的。獨立審查抓到，已修。
 
@@ -217,21 +217,21 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 | 視圖 | 證據（摘要） |
 | :--- | :--- |
-| `#state-theme-dark` | 主題鈕 `sidebar.js:2176`／`:2138`；載入 `theme.js` 的 12 頁走它的 `setChoice()`（`sidebar.js:419`–`:422` 提前 return），其餘 5 個帳號頁走 `:425`／`:429` |
-| `#state-lang-en` | `#langToggle` `sidebar.js:2130`／`#mobileLangToggle` `:2134` → `applyGlobalLanguage()` `:482` |
-| `#state-sidebar-collapsed` | **桌機**（`sidebar.js:569` 的 `min-width: 768px`）收合 → `body.sidebar-collapsed` `:2704` |
+| `#state-theme-dark` | 主題鈕 `sidebar.js:2254`／`:2216`；載入 `theme.js` 的 12 頁走它的 `setChoice()`（`sidebar.js:470`–`:473` 提前 return），其餘 5 個帳號頁走 `:476`／`:480` |
+| `#state-lang-en` | `#langToggle` `sidebar.js:2208`／`#mobileLangToggle` `:2212` → `applyGlobalLanguage()` `:533` |
+| `#state-sidebar-collapsed` | **桌機**（`sidebar.js:620` 的 `min-width: 768px`）收合 → `body.sidebar-collapsed` `:2885` |
 | `#state-mobile` | `sidebar.css` 的 `@media (max-width: 767px)`：另一套版面，另有 `#mobileLangToggle`／`#mobileThemeToggleBtn`／`#mobileIssueReportBtn`／`#mobileLogoutBtn` |
-| `#state-user-chip` | `#userAvatar` `sidebar.js:2193`、`#userName`、`#roleIndicator` `:2196`；頭像取自 `label-suite-profile-avatar` `:58` |
-| `#state-logout` | `#logoutBtn` `sidebar.js:2199`／`#mobileLogoutBtn` `:2154`，一次清掉 7 個 storage 鍵，再加問題回報的 3 個 sessionStorage 鍵（`:2302`） |
-| `#modal-notification` | `#notificationDropdown` `sidebar.js:2362`、`#notifMarkAllBtn` `:2377`、`#notificationBadge` |
-| `#modal-shortcut` | `#shortcutHelpModal` `sidebar.js:2204`，開關在 `:2311` |
-| `#role-super-admin` | `sidebar.js:592` 在不是 `super_admin` 時隱藏 `#navAdminItem` `:697` |
-| `#state-admin-submenu-open` | `sidebar.js:595`–`:597` 的 `System Administration` 子選單：桌機且未收合才展開成三個連結（第三個是回報管理，`#navAdminSubReports` `:748`） |
-| `#state-active-task-type` | `labelsuite.activeTaskType` `sidebar.js:7` 決定標記作業那一項的標籤與 `#roleIndicator`；那一項的連結另帶 `entry=nav`（`sidebar.js:2045`–`:2047`，#610） |
-| `#state-workspace-tabs` | 頁籤列 `workspace-tab-bar` `sidebar.js:1600`、總覽選單、重開、全部關閉與三種通知；6 個 sessionStorage 鍵 |
-| `#param-ap-stage` | **任務詳情**才讀（`pageKind`，`sidebar.js:838`）：`:845`／`:848` 設 `stageBadge` → `data-stage-badge` `:1328` |
-| `#param-tracker-off` | `isIssueTrackerConfigured()` `sidebar.js:65`：`?tracker=off` 記進 sessionStorage，`#issueReportBtn` `:2173`／`#mobileIssueReportBtn` `:2151` 不畫、回報視窗不載入 `:2280` |
-| `#role-super-admin-report-notification` | 系統管理員才看得到的通知「有新的問題回報」：模擬通知 `report-R-0043` `sidebar.js:2452`，`visibleNotifs()` `:2462` 依角色過濾，`renderIssueReportNotif()` `:2544` |
+| `#state-user-chip` | `#userAvatar` `sidebar.js:2271`、`#userName`、`#roleIndicator` `:2274`；頭像取自 `label-suite-profile-avatar` `:58` |
+| `#state-logout` | `#logoutBtn` `sidebar.js:2277`／`#mobileLogoutBtn` `:2232`，一次清掉 7 個 storage 鍵，再加問題回報的 3 個 sessionStorage 鍵（`:2483`） |
+| `#modal-notification` | `#notificationDropdown` `sidebar.js:2543`、`#notifMarkAllBtn` `:2558`、`#notificationBadge` |
+| `#modal-shortcut` | `#shortcutHelpModal` `sidebar.js:2282`，開關在 `:2492` |
+| `#role-super-admin` | `sidebar.js:643` 在不是 `super_admin` 時隱藏 `#navAdminItem` `:754` |
+| `#state-admin-submenu-open` | `sidebar.js:646`–`:648` 的 `System Administration` 子選單：桌機且未收合才展開成三個連結（第三個是回報管理，`#navAdminSubReports` `:821`） |
+| `#state-active-task-type` | `labelsuite.activeTaskType` `sidebar.js:7` 決定標記作業那一項的標籤與 `#roleIndicator`；那一項的連結另帶 `entry=nav`（`sidebar.js:2118`–`:2120`，#610） |
+| `#state-workspace-tabs` | 頁籤列 `workspace-tab-bar` `sidebar.js:1673`、總覽選單、重開、全部關閉與三種通知；6 個 sessionStorage 鍵 |
+| `#param-ap-stage` | **任務詳情**才讀（`pageKind`，`sidebar.js:911`）：`:918`／`:921` 設 `stageBadge` → `data-stage-badge` `:1401` |
+| `#param-tracker-off` | `isIssueTrackerConfigured()` `sidebar.js:65`：`?tracker=off` 記進 sessionStorage，`#issueReportBtn` `:2251`／`#mobileIssueReportBtn` `:2229` 不畫、回報視窗不載入 `:2460` |
+| `#role-super-admin-report-notification` | 系統管理員才看得到的通知「有新的問題回報」：模擬通知 `report-R-0043` `sidebar.js:2633`，`visibleNotifs()` `:2643` 依角色過濾，`renderIssueReportNotif()` `:2725` |
 
 ### 為什麼它自成一個條目
 
@@ -256,7 +256,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 ### 第二個共用外殼 `shared/issue-report`
 
-回報視窗（規格 07-05）的程式與樣式是 `pages/shared/issue-report.js` 與 `.css`。它**不由任何一頁定義**：`sidebar.js` 在掛側欄的 11 個畫面上注入它（`loadIssueReportModule()`，`sidebar.js:93`），`admin/report-management` 另外直接引用它來畫追蹤碼那一行與回放。依 §穩定 ID 的判準（「這組狀態由誰擁有」），它自成一個條目，`hosts` 是那 12 個畫面。
+回報視窗（規格 07-05）的程式與樣式是 `pages/shared/issue-report.js` 與 `.css`。它**不由任何一頁定義**：`sidebar.js` 在掛側欄的 11 個畫面上注入它（`loadIssueReportModule()`，`sidebar.js:144`），`admin/report-management` 另外直接引用它來畫追蹤碼那一行與回放。依 §穩定 ID 的判準（「這組狀態由誰擁有」），它自成一個條目，`hosts` 是那 12 個畫面。
 
 它和 `shared/app-shell` 分開，而不是併進側欄的條目：回報視窗的狀態都在 `issue-report.js` 裡（側欄只放兩顆入口鈕與 `tracker` 開關），而且它另有一個不經側欄的宿主（`report-management` 的追蹤碼那一行與回放）。入口鈕本身與 `?tracker=off` 收在 `shared/app-shell`。
 
@@ -1088,7 +1088,7 @@ token 宣告的差異 194 筆全部是「`report-management` 這一頁新增」�
 | 移除 | 1 | `account/verify-email#sim-logged-out` |
 | 受影響 | **26** | `evidence` 指到 `docs/prototype/navigation.mdx` 的全部視圖 |
 
-新增與移除**不是**這次來源變動造成的，是**修掉上一版的一個錯**：`verify-email.html` 根本不呼叫 `redirectIfLoggedIn()`（它那三處都是註解），唯四呼叫的是 login、register、forgot-password 與 reset-password（`sidebar.js:148` 自己寫「四頁在載入時呼叫」）。那是 [PR #394](https://github.com/label-suite/label-suite/pull/394) 補 `sim_logged_out` 時挑錯了頁面，寫 §網址參數 時才查出來。
+新增與移除**不是**這次來源變動造成的，是**修掉上一版的一個錯**：`verify-email.html` 根本不呼叫 `redirectIfLoggedIn()`（它那三處都是註解），唯四呼叫的是 login、register、forgot-password 與 reset-password（`sidebar.js:199` 自己寫「四頁在載入時呼叫」）。那是 [PR #394](https://github.com/label-suite/label-suite/pull/394) 補 `sim_logged_out` 時挑錯了頁面，寫 §網址參數 時才查出來。
 
 ### 應重驗的批次
 
