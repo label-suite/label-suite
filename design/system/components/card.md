@@ -33,7 +33,7 @@
 | :--- | :--- | :--- |
 | 預設 | 有 | 同上 |
 | hover／focus | 未觀察到（卡片本身不可互動） | 三處定義都沒有 `:hover`／`:focus` |
-| 載入中 | 有，由 [Skeleton](skeleton.md) 放進卡片裡 | `dashboard.html:67`–`:79`；`task-detail.html:1968`–`:1980` 的 `.skeleton-card` 沿用同一組容器規則（`:93`–`:97`） |
+| 載入中 | 有，由 [Skeleton](skeleton.md) 放進卡片裡 | `dashboard.html:67`–`:79`；`task-detail.html:1972`–`:1982` 的 `.skeleton-card` 沿用同一組容器規則（`:94`–`:99`） |
 | 錯誤 | 頁面自理：`dashboard` 換成 `.dashboard-error-state`（同一組容器規則，`dashboard.components.css` 的 Error state 區塊） | `dashboard.html:98` |
 | 空 | 由 [Empty State](empty-state.md) 放進卡片裡 | `dashboard.js:449` |
 
