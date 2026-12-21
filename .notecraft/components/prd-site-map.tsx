@@ -280,7 +280,6 @@ const PAGES: PageNode[] = [
     entry: "側欄",
     access: {
       leader: { level: "read", note: "R" },
-      reviewer: { level: "read", note: "R" },
     },
   },
   {
@@ -294,7 +293,6 @@ const PAGES: PageNode[] = [
     entry: "資料集分析列表點一個任務",
     access: {
       leader: { level: "read", note: "R" },
-      reviewer: { level: "read", note: "R" },
     },
   },
   {
@@ -308,7 +306,6 @@ const PAGES: PageNode[] = [
     entry: "資料集分析列表",
     access: {
       leader: { level: "op", note: "R/C" },
-      reviewer: { level: "read", note: "R：唯讀" },
     },
   },
   {

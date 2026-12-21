@@ -267,11 +267,11 @@ updatedAt: '2026-12-17'
 :::
 
 :::define{id="term.perm-dataset-stats-view" label="看任務統計"}
-<strong>看任務統計</strong>：看一個任務的標記統計。對應「05 資料集分析」；標記員這一格在 PRD 上限外，**固定關閉**。
+<strong>看任務統計</strong>：看一個任務的標記統計。對應「05 資料集分析」；審核員與標記員這兩格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-dataset-quality-view" label="看品質分析"}
-<strong>看品質分析</strong>：看一個任務的品質監控（含 :ref[IAA]{id="term.iaa"}）。對應「05 資料集分析」；標記員這一格在 PRD 上限外，**固定關閉**。
+<strong>看品質分析</strong>：看一個任務的品質監控（含 :ref[IAA]{id="term.iaa"}）。對應「05 資料集分析」；審核員與標記員這兩格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-dataset-export" label="匯出資料"}
@@ -279,11 +279,11 @@ updatedAt: '2026-12-17'
 :::
 
 :::define{id="term.perm-dataset-ingestion-view" label="看資料匯入與版本"}
-<strong>看資料匯入與版本</strong>：看得到一個任務的資料是從哪一次匯入來的、綁的是哪一個資料集版本。這個權限鍵**舊規格沒有**，是依 PRD §權限矩陣「05 資料匯入與版本」那一列補上的（規格 06-02 §已確認決議 Q2，維護者裁定 2026-11-09）：PRD 給專案負責人與審核員都看得到；標記員這一格在 PRD 上限外，**固定關閉**。
+<strong>看資料匯入與版本</strong>：看得到一個任務的資料是從哪一次匯入來的、綁的是哪一個資料集版本。這個權限鍵**舊規格沒有**，是依 PRD §權限矩陣「05 資料匯入與版本」那一列補上的（規格 06-02 §已確認決議 Q2，維護者裁定 2026-11-09）：PRD 只給專案負責人看；審核員與標記員這兩格在 PRD 上限外，**固定關閉**。
 :::
 
 :::define{id="term.perm-dataset-ingestion-create" label="匯入資料並建立版本"}
-<strong>匯入資料並建立版本</strong>：把一批資料匯進來並產生一個新的資料集版本。和:ref[看資料匯入與版本]{id="term.perm-dataset-ingestion-view"}拆成兩個鍵，是因為 PRD 在同一列給了專案負責人 `R/C`、審核員只有 `R`——一個鍵表達不出「審核員看得到但不能匯入」（規格 06-02 §已確認決議 Q2，維護者裁定 2026-11-09）。審核員與標記員這兩格在 PRD 上限外，**固定關閉**。
+<strong>匯入資料並建立版本</strong>：把一批資料匯進來並產生一個新的資料集版本。和:ref[看資料匯入與版本]{id="term.perm-dataset-ingestion-view"}拆成兩個鍵，是因為 PRD 在同一列給了專案負責人 `R/C`、審核員只有 `R`——一個鍵表達不出「審核員看得到但不能匯入」（規格 06-02 §已確認決議 Q2，維護者裁定 2026-11-09）；維護者 2026-12-10 把審核員那一格的 `R` 也收成 `—`（[#1025](https://github.com/label-suite/label-suite/issues/1025)），兩個鍵照舊分開。審核員與標記員這兩格在 PRD 上限外，**固定關閉**。
 :::
 
 ## 共用介面
