@@ -14086,6 +14086,11 @@ on('memberProgressSort', 'change', function(e) {
         document.querySelectorAll('.admin-tabs [role="tab"]').forEach(function(tabEl) {
           tabEl.removeAttribute('aria-disabled');
         });
+        /* W5（#763 clarification Q11）：放出分頁也要拿掉分頁列的骨架，否則分頁永遠隱藏；
+           先依角色畫好分頁，仍不先畫六個再收掉一個。 */
+        try { renderTabs(); } catch (err) { /* 畫不出來也要放出分頁 */ }
+        var tabsBar = document.querySelector('.admin-tabs');
+        if (tabsBar) tabsBar.classList.remove('is-loading');
       });
   }
 
