@@ -676,7 +676,7 @@
         },
         {
           "id": "admin/role-settings#modal-dirty",
-          "how": "按「編輯」進入編輯模式、改任一格後按「取消」：`showDirtyModal()` 開 `#dirtyModal`（`role-settings.html:1106`）確認是否放棄變更。沒改任何格就按取消不會彈窗",
+          "how": "按「編輯」進入編輯模式、改任一格後按「取消」：`showDirtyModal()` 開 `#dirtyModal`（`role-settings.html:1118`）確認是否放棄變更。沒改任何格就按取消不會彈窗",
           "spec": "docs/specs/06-admin/02-role-settings.mdx#取消要先確認",
           "evidence": [
             "design/prototype/pages/admin/role-settings.html",
@@ -685,7 +685,7 @@
         },
         {
           "id": "admin/role-settings#proto-load-error",
-          "how": "點頁面底部原型狀態切換列（`proto-btn`，`role-settings.html:1156`）的「讀不到矩陣」，呼叫 `showState('load-error')`：重新載入並顯示 `#loadErrorBanner`（`:418`）、矩陣整份藏起來、「編輯」鈕停用；橫幅的「重試」鈕（`retryAfterLoadError()`）把切換列放回「正常」。與「存檔不合法」是兩條不同文案的橫幅",
+          "how": "點頁面底部原型狀態切換列（`proto-btn`，`role-settings.html:1168`）的「讀不到矩陣」，呼叫 `showState('load-error')`：重新載入並顯示 `#loadErrorBanner`（`:418`）、矩陣整份藏起來、「編輯」鈕停用；橫幅的「重試」鈕（`retryAfterLoadError()`）把切換列放回「正常」。與「存檔不合法」是兩條不同文案的橫幅",
           "spec": "docs/specs/06-admin/02-role-settings.mdx#邊界情況edge-case",
           "evidence": [
             "design/prototype/pages/admin/role-settings.html",
