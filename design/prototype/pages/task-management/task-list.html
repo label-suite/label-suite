@@ -1188,7 +1188,8 @@
     var total = filtered.length;
     var totalPages = Math.max(1, Math.ceil(total / state.limit));
     /* 頁次原本有效、重新比對後結果變少而超出（例如切換語言）→ 停在新結果的最後一頁
-       （規格 03-01 Q25）；網址帶進來的無效頁次在 initStateFromUrl() 已改回第 1 頁。 */
+       （規格 03-01 Q25）；網址帶進來的無效或超出頁次（依 #1090 Q1）在 initStateFromUrl()
+       已改回第 1 頁，syncUrl() 以 replaceState 整理網址。 */
     if (state.page > totalPages) state.page = totalPages;
     if (state.page < 1) state.page = 1;
     var currentPage = state.page;
@@ -1531,7 +1532,10 @@
     var limitQuery = q.get('limit');
     var pageQuery = q.get('page');
     var limit = limitQuery !== null && /^\d+$/.test(limitQuery) ? Number(limitQuery) : NaN;
-    var page = pageQuery !== null && /^[1-9]\d*$/.test(pageQuery) ? Number(pageQuery) : NaN;
+    /* 依 #1090 Q3：前導零照數值讀（`007` → 第 7 頁），render() 的 syncUrl() 會整理成 `page=7`；
+       0、小數、負數、非數字、超過安全整數仍無效。 */
+    var page = pageQuery !== null && /^\d+$/.test(pageQuery) && Number.isSafeInteger(Number(pageQuery)) && Number(pageQuery) >= 1
+      ? Number(pageQuery) : NaN;
     /* `unauthorized` 與 `blocked` 在掛載側欄之前已從網址拿掉（見 TaskListOneShotParams）。 */
     var oneShot = window.TaskListOneShotParams || {};
     pendingUnauthorizedToast = !!oneShot.unauthorized;

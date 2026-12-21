@@ -61,10 +61,10 @@
 | :--- | :--- | :--- |
 | `tracker` | `sidebar.js:67`（#1073） | **有**：1.4.0 寫進 §網址參數 的共用腳本表 |
 | `report` | `report-management.html:209`（#1073） | **有**：1.4.0 寫進 §各頁專屬 |
-| `page` | `task-list.html:1532`（#1063，取代 `offset`） | **沒有**：§各頁專屬 的 `/task-management/task-list` 那一列仍寫 `offset`，沒有 `page` |
+| `page` | `task-list.html:1533`（#1063，取代 `offset`） | **沒有**：§各頁專屬 的 `/task-management/task-list` 那一列仍寫 `offset`，沒有 `page` |
 | `blocked` | `task-list.html:258`（#1063，只認 `dataset_analysis`、`task_create`，讀完就從網址拿掉） | **沒有** |
-| `can_create` | `task-list.html:1546`（#1063，只認 `0`） | **沒有** |
-| `view` | `task-list.html:1522`：多認 `skeleton` 與 `denied`（#1063） | 那一列仍寫「只認 `empty` 與 `error`」 |
+| `can_create` | `task-list.html:1550`（#1063，只認 `0`） | **沒有** |
+| `view` | `task-list.html:1523`：多認 `skeleton` 與 `denied`（#1063） | 那一列仍寫「只認 `empty` 與 `error`」 |
 | `offset` | `task-list.html` 已經不讀（#1063 改成 `page`） | **契約有、程式沒有**：同一列仍列 `offset` |
 
 `/task-management/task-list` 這幾筆都出自 #1063，它改了程式卻沒有改 `navigation.mdx`。**建議**把 §各頁專屬 的 task-list 那一列改成 `page`（取代 `offset`）、補上 `blocked`、`can_create` 與 `view` 的兩個新值，並在「不靠網址的兩種狀態」的頁內原型開關補上這一頁的原型狀態切換列（`normal`、`skeleton`、`no-create`、`blocked-dataset`、`blocked-create`、`denied`，每一個都另有網址叫法）。本 skill 不改那份文件；`params` 欄照程式記，五個視圖已收為 `task-management/task-list#param-view-skeleton`、`#param-view-denied`、`#param-can-create-0`、`#param-blocked-dataset-analysis`、`#param-blocked-task-create`。

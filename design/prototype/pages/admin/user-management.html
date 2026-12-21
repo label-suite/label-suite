@@ -976,7 +976,14 @@
         document.getElementById('pageSizeSelect').value = String(limit);
       }
       const pageParam = params.get('page') || '';
-      if (/^[1-9]\d*$/.test(pageParam)) currentPage = Number(pageParam);
+      /* 依 #1090 Q3：前導零照數值讀（`007` → 第 7 頁），renderUsers() 末端的
+         syncUrlToListState() 會把網址整理成 `page=7`；0、小數、負數、非數字、超過安全整數仍回第 1 頁。
+         依 #1090 Q1：超出最後一頁也回第 1 頁（不停在最後一頁），網址同樣由 replaceState 整理。 */
+      if (/^\d+$/.test(pageParam)) {
+        const page = Number(pageParam);
+        const totalPages = Math.max(1, Math.ceil(getFilteredUsers().length / pageSize));
+        if (Number.isSafeInteger(page) && page >= 1 && page <= totalPages) currentPage = page;
+      }
     }
 
     function syncUrlToListState() {

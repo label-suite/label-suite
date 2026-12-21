@@ -52,7 +52,7 @@ prototype 的遮罩是寫死的 `rgba(0,0,0,0.3)`（`:5`）；實作不照抄色
 | :--- | :--- |
 | 開啟時焦點移進面板（第一個可聚焦元素，通常是關閉鈕） | `shared/audit-drawer.js:75`–`:80`；`modal-focus.js:34`–`:39` |
 | Tab／Shift+Tab 困在面板內 | `modal-focus.js:47`–`:64` |
-| Esc 關閉 | `modal-focus.js:42`–`:45`；`admin/user-management.html:1255`–`:1260` |
+| Esc 關閉 | `modal-focus.js:42`–`:45`；`admin/user-management.html:1262`–`:1267` |
 | 點遮罩關閉：遮罩 `auditDrawerOverlay` 的 click 呼叫 `close`。這是唯讀面板，沒有要保護的輸入，所以與破壞性確認視窗不同（那邊點遮罩不關，見 [UXC-10](../ux-conventions.md#uxc-10-刪除分支要先確認)） | `shared/audit-drawer.js:63` |
 | 關閉後焦點回到開啟它的按鈕：開啟時把 `trigger` 交給 `LabelSuiteModalFocus.open`，`modal-focus.js` 存成 `_modalFocusReturnEl`，關閉時由 `LabelSuiteModalFocus.close` 讀回 `returnEl` 並聚焦 | `shared/audit-drawer.js:77`、`:93`；`modal-focus.js:32`、`:80`–`:84` |
 | 關閉時 `inert`，畫面外的關閉鈕不在 Tab 順序裡 | `shared/audit-drawer.js:89` |
