@@ -2166,7 +2166,8 @@
       bcRoot: '任務管理',
       headerRoundSuffixTpl: ' · 第 {n} 回合',
       notFoundTitle: '找不到任務',
-      notFoundMessageTpl: '任務代碼 {taskId} 不存在，請確認網址或回到任務列表重新選擇任務。',
+      /* 依 #763 clarification Q14（ui-design W7）：「任務編號」取代「任務代碼」。 */
+      notFoundMessageTpl: '任務編號 {taskId} 不存在，請確認網址或回到任務列表重新選擇任務。',
       notFoundBackBtn: '回任務列表',
       notFoundNoTaskMessage: '網址沒有指定任務，請回到任務列表重新選擇任務。',
       pageLoadErrorHeaderTitle: '任務詳情',
@@ -2175,7 +2176,7 @@
       pageLoadErrorRetry: '重試',
       loadingLabel: '載入中',
       forbiddenTitle: '無權限檢視此任務',
-      forbiddenMessageTpl: '你目前無權限檢視任務代碼 {taskId}，請回到任務列表或聯絡管理員。',
+      forbiddenMessageTpl: '你目前無權限檢視任務編號 {taskId}，請回到任務列表或聯絡管理員。',
       forbiddenBackBtn: '回任務列表',
       tabOverview: '概覽',
       tabSettings: '設定',
@@ -2466,7 +2467,8 @@
       roundDecisionTitleFailedTpl: 'R{round} 未達標，可開始正式標記或新增試標回合',
       roundDecisionTitleRoundActiveTpl: 'R{round} 進行中，全員送出後進入等待 IAA 確認',
       roundDecisionDescPassedTpl: '系統將以尚未進入試標的剩餘 {count} 筆樣本建立正式標記池，避免與前面回合混用。',
-      roundDecisionDescFailedTpl: '目前僅使用了 {used} 筆試標樣本，IAA 未達標僅供參考：可直接開始正式標記，或新增下一個試標回合再抽新樣本。',
+      /* 依 #763 clarification Q14（ui-design W7）：說明與按鈕「新增試標回合 R{n}」同名。 */
+      roundDecisionDescFailedTpl: '目前僅使用了 {used} 筆試標樣本，IAA 未達標僅供參考：可直接開始正式標記，或新增試標回合 R{next} 再抽新樣本。',
       roundDecisionDescRoundActiveTpl: '本回合尚未全員送出，暫不提供新增下一回合；全數送出後任務會進入等待 IAA 確認，再決定下一步。',
       roundDecisionTitleInProgressTpl: 'R{round} 尚無法判定是否達標',
       roundDecisionDescInProgressTpl: '目前沒有足夠的標記資料可計算一致性，待標記員完成後即可判定是否達標。',
@@ -3139,7 +3141,7 @@
       roundDecisionTitleFailedTpl: 'R{round} did not pass. Start official work or add another round',
       roundDecisionTitleRoundActiveTpl: 'R{round} is in progress. It moves to Waiting for IAA confirmation once everyone submits',
       roundDecisionDescPassedTpl: 'The system will build the official pool from the remaining {count} unused items to avoid mixing with previous rounds.',
-      roundDecisionDescFailedTpl: 'Only {used} items have been consumed by trials so far. The IAA result is advisory only -- you can start official work directly, or add the next trial round to draw a new sample.',
+      roundDecisionDescFailedTpl: 'Only {used} items have been consumed by trials so far. The IAA result is advisory only -- you can start official work directly, or add trial round R{next} to draw a new sample.',
       roundDecisionDescRoundActiveTpl: 'This round has not been fully submitted yet, so adding the next round is unavailable. Once everyone submits, the task moves to Waiting for IAA confirmation and you can decide the next step.',
       roundDecisionTitleInProgressTpl: 'R{round} outcome not yet determined',
       roundDecisionDescInProgressTpl: 'There is not enough marked data yet to compute agreement. The outcome will be clear once annotators finish.',
@@ -6780,7 +6782,7 @@ function interpolate(template, payload) {
       setText('trialDecisionDesc', t('roundDecisionDescInProgressTpl'));
     } else if (currentRound) {
       setText('trialDecisionTitle', interpolate(t('roundDecisionTitleFailedTpl'), { round: currentRound.round }));
-      setText('trialDecisionDesc', interpolate(t('roundDecisionDescFailedTpl'), { used: usedTrialCount }));
+      setText('trialDecisionDesc', interpolate(t('roundDecisionDescFailedTpl'), { used: usedTrialCount, next: getTrialRounds().length + 1 }));
     } else {
       setText('trialDecisionTitle', state.lang === 'zh' ? '尚未建立試標回合' : 'No trial round created yet');
       setText('trialDecisionDesc', state.lang === 'zh'
