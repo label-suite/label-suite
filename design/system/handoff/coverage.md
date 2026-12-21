@@ -88,7 +88,7 @@
 | `task-detail.html:5378` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
 | `annotation-workspace.config.js:1560` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
 | `dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
-| `sidebar.js:805` | 列舉既有鍵 | 0 |
+| `sidebar.js:817` | 列舉既有鍵 | 0 |
 
 兩輪的修法：[PR #400](https://github.com/label-suite/label-suite/pull/400) 把那 22 個名字補進 `navigation.mdx` 的契約，本版把掃描法改成兩步，所以 `params` 欄現在才是真的全集——`task-management/task-detail` 從 11 個變 **25** 個、`annotation/annotation-workspace` 從 9 個變 **13** 個。
 
@@ -217,21 +217,21 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 | 視圖 | 證據（摘要） |
 | :--- | :--- |
-| `#state-theme-dark` | 主題鈕 `sidebar.js:2254`／`:2216`；載入 `theme.js` 的 12 頁走它的 `setChoice()`（`sidebar.js:470`–`:473` 提前 return），其餘 5 個帳號頁走 `:476`／`:480` |
-| `#state-lang-en` | `#langToggle` `sidebar.js:2208`／`#mobileLangToggle` `:2212` → `applyGlobalLanguage()` `:533` |
-| `#state-sidebar-collapsed` | **桌機**（`sidebar.js:620` 的 `min-width: 768px`）收合 → `body.sidebar-collapsed` `:2885` |
+| `#state-theme-dark` | 主題鈕 `sidebar.js:2266`／`:2228`；載入 `theme.js` 的 12 頁走它的 `setChoice()`（`sidebar.js:470`–`:473` 提前 return），其餘 5 個帳號頁走 `:476`／`:480` |
+| `#state-lang-en` | `#langToggle` `sidebar.js:2220`／`#mobileLangToggle` `:2224` → `applyGlobalLanguage()` `:533` |
+| `#state-sidebar-collapsed` | **桌機**（`sidebar.js:620` 的 `min-width: 768px`）收合 → `body.sidebar-collapsed` `:2897` |
 | `#state-mobile` | `sidebar.css` 的 `@media (max-width: 767px)`：另一套版面，另有 `#mobileLangToggle`／`#mobileThemeToggleBtn`／`#mobileIssueReportBtn`／`#mobileLogoutBtn` |
-| `#state-user-chip` | `#userAvatar` `sidebar.js:2271`、`#userName`、`#roleIndicator` `:2274`；頭像取自 `label-suite-profile-avatar` `:58` |
-| `#state-logout` | `#logoutBtn` `sidebar.js:2277`／`#mobileLogoutBtn` `:2232`，一次清掉 7 個 storage 鍵，再加問題回報的 3 個 sessionStorage 鍵（`:2483`） |
-| `#modal-notification` | `#notificationDropdown` `sidebar.js:2543`、`#notifMarkAllBtn` `:2558`、`#notificationBadge` |
-| `#modal-shortcut` | `#shortcutHelpModal` `sidebar.js:2282`，開關在 `:2492` |
-| `#role-super-admin` | `sidebar.js:643` 在不是 `super_admin` 時隱藏 `#navAdminItem` `:754` |
-| `#state-admin-submenu-open` | `sidebar.js:646`–`:648` 的 `System Administration` 子選單：桌機且未收合才展開成三個連結（第三個是回報管理，`#navAdminSubReports` `:821`） |
-| `#state-active-task-type` | `labelsuite.activeTaskType` `sidebar.js:7` 決定標記作業那一項的標籤與 `#roleIndicator`；那一項的連結另帶 `entry=nav`（`sidebar.js:2118`–`:2120`，#610） |
-| `#state-workspace-tabs` | 頁籤列 `workspace-tab-bar` `sidebar.js:1673`、總覽選單、重開、全部關閉與三種通知；6 個 sessionStorage 鍵 |
-| `#param-ap-stage` | **任務詳情**才讀（`pageKind`，`sidebar.js:911`）：`:918`／`:921` 設 `stageBadge` → `data-stage-badge` `:1401` |
-| `#param-tracker-off` | `isIssueTrackerConfigured()` `sidebar.js:65`：`?tracker=off` 記進 sessionStorage，`#issueReportBtn` `:2251`／`#mobileIssueReportBtn` `:2229` 不畫、回報視窗不載入 `:2460` |
-| `#role-super-admin-report-notification` | 系統管理員才看得到的通知「有新的問題回報」：模擬通知 `report-R-0043` `sidebar.js:2633`，`visibleNotifs()` `:2643` 依角色過濾，`renderIssueReportNotif()` `:2725` |
+| `#state-user-chip` | `#userAvatar` `sidebar.js:2283`、`#userName`、`#roleIndicator` `:2286`；頭像取自 `label-suite-profile-avatar` `:58` |
+| `#state-logout` | `#logoutBtn` `sidebar.js:2289`／`#mobileLogoutBtn` `:2244`，一次清掉 7 個 storage 鍵，再加問題回報的 3 個 sessionStorage 鍵（`:2495`） |
+| `#modal-notification` | `#notificationDropdown` `sidebar.js:2555`、`#notifMarkAllBtn` `:2570`、`#notificationBadge` |
+| `#modal-shortcut` | `#shortcutHelpModal` `sidebar.js:2294`，開關在 `:2504` |
+| `#role-super-admin` | `sidebar.js:643` 在不是 `super_admin` 時隱藏 `#navAdminItem` `:766` |
+| `#state-admin-submenu-open` | `sidebar.js:646`–`:648` 的 `System Administration` 子選單：桌機且未收合才展開成三個連結（第三個是回報管理，`#navAdminSubReports` `:833`） |
+| `#state-active-task-type` | `labelsuite.activeTaskType` `sidebar.js:7` 決定標記作業那一項的標籤與 `#roleIndicator`；那一項的連結另帶 `entry=nav`（`sidebar.js:2130`–`:2132`，#610） |
+| `#state-workspace-tabs` | 頁籤列 `workspace-tab-bar` `sidebar.js:1685`、總覽選單、重開、全部關閉與三種通知；6 個 sessionStorage 鍵 |
+| `#param-ap-stage` | **任務詳情**才讀（`pageKind`，`sidebar.js:923`）：`:930`／`:933` 設 `stageBadge` → `data-stage-badge` `:1413` |
+| `#param-tracker-off` | `isIssueTrackerConfigured()` `sidebar.js:65`：`?tracker=off` 記進 sessionStorage，`#issueReportBtn` `:2263`／`#mobileIssueReportBtn` `:2241` 不畫、回報視窗不載入 `:2472` |
+| `#role-super-admin-report-notification` | 系統管理員才看得到的通知「有新的問題回報」：模擬通知 `report-R-0043` `sidebar.js:2645`，`visibleNotifs()` `:2655` 依角色過濾，`renderIssueReportNotif()` `:2737` |
 
 ### 為什麼它自成一個條目
 

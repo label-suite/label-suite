@@ -10,9 +10,9 @@
 
 | 部分 | 必填 | 依據 |
 | :--- | :--- | :--- |
-| `<button type="button">`，`aria-label` 與 `title` 同一句 | 必填 | `pages/shared/sidebar.js:2254`（側欄）、`:2216`（手機品牌列） |
-| 月亮圖示 `data-theme-toggle-icon="moon"` | 必填 | `sidebar.js:2255`、`:2217` |
-| 太陽圖示 `data-theme-toggle-icon="sun"` | 必填 | `sidebar.js:2256`、`:2218` |
+| `<button type="button">`，`aria-label` 與 `title` 同一句 | 必填 | `pages/shared/sidebar.js:2266`（側欄）、`:2228`（手機品牌列） |
+| 月亮圖示 `data-theme-toggle-icon="moon"` | 必填 | `sidebar.js:2267`、`:2229` |
+| 太陽圖示 `data-theme-toggle-icon="sun"` | 必填 | `sidebar.js:2268`、`:2230` |
 
 顯示哪一個由 `.is-dark` 決定（`sidebar.css:326`–`:339`）；`.is-dark` 依**實際生效**的外觀設定（`syncSidebarThemeToggle`，`sidebar.js:484`–`:494`），所以「跟隨系統」而作業系統是深色時，顯示的是太陽。
 
@@ -47,7 +47,7 @@
 
 ## 樣式出處
 
-`design/prototype/pages/shared/sidebar.css:291`–`:339`、`:461`–`:478`；行為 `design/prototype/pages/shared/sidebar.js:397`–`:450`、`:2316`–`:2322`。
+`design/prototype/pages/shared/sidebar.css:291`–`:339`、`:461`–`:478`；行為 `design/prototype/pages/shared/sidebar.js:397`–`:450`、`:2328`–`:2334`。
 
 ## 可重現樣本
 

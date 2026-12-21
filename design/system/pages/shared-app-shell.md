@@ -20,15 +20,15 @@
 | `#state-admin-submenu-open` | 系統管理員 ＋ 桌機 ＋ 側欄未收合，點「系統管理」（`System Administration` 子選單，`sidebar.js:646`–`:648`） |
 | `#state-sidebar-collapsed` | 桌機（`shouldEnableDesktopSidebarCollapse`，`sidebar.js:618`–`:620`）點收合鈕（`sidebar-collapsed`，`:631`） |
 | `#state-mobile` | 視窗 ≤ 767px（`max-width: 767px`，`sidebar.css:935`） |
-| `#state-theme-dark` | 點 `#sidebarThemeToggleBtn`（`sidebar.js:2254`）或 `#mobileThemeToggleBtn`（`:2216`） |
-| `#state-lang-en` | 點 `#langToggle`（`:2208`）或 `#mobileLangToggle`（`:2212`） |
-| `#state-user-chip` | `#userAvatar`（`:2271`）、`#userName`、`#roleIndicator`（`:2274`） |
-| `#state-active-task-type` | 改 `labelsuite.activeTaskType`（`:7`）。「標記作業」那一項的連結另帶 `entry=nav`（`:2118`–`:2120`，#610），標記清單據此分辨站內點進來與深連結，見 `annotation/annotation-list#param-entry-nav`；視覺沒有變 |
-| `#state-workspace-tabs` | 開過兩個以上工作頁（`workspaceTabBar`，`:1672`） |
-| `#state-logout` | 點 `#logoutBtn`（`:2277`）或 `#mobileLogoutBtn`（`:2232`）：一次清掉 7 個 storage 鍵 |
-| `#param-ap-stage` | 任務詳情的網址加 `?ap_stage=r1`／`official`（`:836`，只在 `pageKind === 'task-detail'` 生效） |
-| `#modal-notification` | 點通知鈴 `notificationBellBtn` 開 `notificationDropdown`（`:2547`、`:2572`） |
-| `#modal-shortcut` | 開快捷鍵說明 `shortcutHelpModal`（`:2282`、`:2492`） |
+| `#state-theme-dark` | 點 `#sidebarThemeToggleBtn`（`sidebar.js:2266`）或 `#mobileThemeToggleBtn`（`:2228`） |
+| `#state-lang-en` | 點 `#langToggle`（`:2220`）或 `#mobileLangToggle`（`:2224`） |
+| `#state-user-chip` | `#userAvatar`（`:2283`）、`#userName`、`#roleIndicator`（`:2286`） |
+| `#state-active-task-type` | 改 `labelsuite.activeTaskType`（`:7`）。「標記作業」那一項的連結另帶 `entry=nav`（`:2130`–`:2132`，#610），標記清單據此分辨站內點進來與深連結，見 `annotation/annotation-list#param-entry-nav`；視覺沒有變 |
+| `#state-workspace-tabs` | 開過兩個以上工作頁（`workspaceTabBar`，`:1684`） |
+| `#state-logout` | 點 `#logoutBtn`（`:2289`）或 `#mobileLogoutBtn`（`:2244`）：一次清掉 7 個 storage 鍵 |
+| `#param-ap-stage` | 任務詳情的網址加 `?ap_stage=r1`／`official`（`:848`，只在 `pageKind === 'task-detail'` 生效） |
+| `#modal-notification` | 點通知鈴 `notificationBellBtn` 開 `notificationDropdown`（`:2559`、`:2584`） |
+| `#modal-shortcut` | 開快捷鍵說明 `shortcutHelpModal`（`:2294`、`:2504`） |
 
 ## 這一頁專屬的
 
@@ -44,7 +44,7 @@
 
 連回規格 [`07-shared/01-sidebar.mdx`](../../../docs/specs/07-shared/01-sidebar.mdx)。
 
-`sidebar.css:1073` 與 `sidebar.js:831` 都引用「`MASTER.md` 的 terminology note」來區分「工作頁籤」與「Content Tabs」的命名——**本批次建立 `MASTER.md` 時要寫進那一節**，否則這兩處註解指向不存在的東西（G-25）。
+`sidebar.css:1073` 與 `sidebar.js:843` 都引用「`MASTER.md` 的 terminology note」來區分「工作頁籤」與「Content Tabs」的命名——**本批次建立 `MASTER.md` 時要寫進那一節**，否則這兩處註解指向不存在的東西（G-25）。
 
 ## 散佈範圍
 

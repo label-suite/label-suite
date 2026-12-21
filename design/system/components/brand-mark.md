@@ -11,8 +11,8 @@
 | 部分 | 必填 | 依據 |
 | :--- | :--- | :--- |
 | 方塊（`.navbar-logo`／`.card-logo`） | 必填 | 帳號頁 `login.html:47`、`:117`；外殼 `pages/shared/sidebar.css:52`–`:61` |
-| 標籤線稿（24 單位畫布、線寬 2） | 必填 | `login.html:356`–`:363`；`pages/shared/sidebar.js:2118`–`:2123` |
-| wordmark「Label Suite」 | **不屬於本元件**：由使用它的品牌連結自己排在旁邊 | `sidebar.js:2206`、`login.html:364` |
+| 標籤線稿（24 單位畫布、線寬 2） | 必填 | `login.html:356`–`:363`；`pages/shared/sidebar.js:2130`–`:2135` |
+| wordmark「Label Suite」 | **不屬於本元件**：由使用它的品牌連結自己排在旁邊 | `sidebar.js:2218`、`login.html:364` |
 
 prototype 的線稿是內嵌 SVG；實作用 Lucide `tag`（[`brand.md`](../brand.md) §圖示：唯一圖示來源是 Lucide，logo 的形狀本來就取自它），不另畫 SVG。
 
@@ -38,7 +38,7 @@ prototype 的線稿是內嵌 SVG；實作用 Lucide `tag`（[`brand.md`](../bran
 
 ## token
 
-底色 `--color-primary`，線稿 `--color-on-cta`（`sidebar.js:2201` 的 `style="color: var(--color-on-cta)"`），圓角 `--radius-md`（外殼）；帳號頁的圓角是字面值 8px，比例同 [`brand.md`](../brand.md) §CIS 的 25%。
+底色 `--color-primary`，線稿 `--color-on-cta`（`sidebar.js:2213` 的 `style="color: var(--color-on-cta)"`），圓角 `--radius-md`（外殼）；帳號頁的圓角是字面值 8px，比例同 [`brand.md`](../brand.md) §CIS 的 25%。
 
 深色主題下白色線稿對 `--color-primary` 只有 2.98:1，[`brand.md`](../brand.md) §深色主題的 logo（量測）已登記，不是新發現。
 

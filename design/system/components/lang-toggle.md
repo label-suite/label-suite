@@ -16,7 +16,7 @@
 
 **這是帳號頁唯一沒有分裂的元件**：五頁的 `.lang-toggle` 規則集雜湊完全相同。其餘（`.card` 四份、`.navbar` 兩份、`.spinner` 兩份、`.submit-btn` 兩份、`.success-panel` 兩份）都已分歧 → `../design-gaps.md` G-28。
 
-登入後的版本在 prototype 是另一套 markup：側欄的 `#langToggle`（`pages/shared/sidebar.js:2208`）與行動版 `#mobileLangToggle`（`:2212`），見 [App Shell](app-shell.md)。兩者的結構（地球圖示＋語言代碼）、文案與行為相同，實作上是**同一個元件**：側欄用預設尺寸，手機上方品牌列用精簡尺寸（`.mobile-lang-toggle`，圖示 16px、`sidebar.js:2212`–`:2215`），不建第二份（#720 clarification Q9）。
+登入後的版本在 prototype 是另一套 markup：側欄的 `#langToggle`（`pages/shared/sidebar.js:2220`）與行動版 `#mobileLangToggle`（`:2224`），見 [App Shell](app-shell.md)。兩者的結構（地球圖示＋語言代碼）、文案與行為相同，實作上是**同一個元件**：側欄用預設尺寸，手機上方品牌列用精簡尺寸（`.mobile-lang-toggle`，圖示 16px、`sidebar.js:2224`–`:2227`），不建第二份（#720 clarification Q9）。
 
 ## 適用狀態
 
