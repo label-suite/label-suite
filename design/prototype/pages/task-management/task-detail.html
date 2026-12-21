@@ -105,6 +105,16 @@
     .skeleton-line.title { width: 220px; height: 20px; margin-bottom: 14px; }
     .skeleton-line.body { width: 100%; height: 12px; margin-bottom: 10px; }
     .skeleton-line.body.short { width: 65%; }
+    /* 依 #763 clarification Q11（ui-design W5，維護者 2026-12-17 確認）：讀到角色前，分頁列
+       保留同高度、只見骨架，不先畫六個分頁再收掉一個。 */
+    .admin-tabs.is-loading { position: relative; }
+    .admin-tabs.is-loading [role="tab"] { visibility: hidden; }
+    .admin-tabs-skeleton { display: none; }
+    .admin-tabs.is-loading .admin-tabs-skeleton {
+      display: flex; align-items: center; gap: var(--space-lg);
+      position: absolute; inset: 0; padding: 0 20px;
+    }
+    .admin-tabs-skeleton .skeleton-line { width: 64px; height: 12px; }
 
     @keyframes pulse {
       0% { opacity: 0.55; }
@@ -1941,7 +1951,14 @@
       </header>
 
       <!-- singyichen/label-suite#1362: tabs stay aria-disabled until init() binds their handlers, so early clicks wait instead of being lost -->
-      <div class="admin-tabs" role="tablist" aria-label="Task detail tabs">
+      <!-- 依 #763 clarification Q11（W5）：`is-loading` 時分頁列只見同高度的骨架，
+           由 showOverviewWithSkeleton() 加上與拿掉。 -->
+      <div class="admin-tabs is-loading" role="tablist" aria-label="Task detail tabs">
+        <div class="admin-tabs-skeleton" aria-hidden="true">
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+        </div>
         <button class="admin-tab active" id="tabOverview" type="button" role="tab" aria-disabled="true" aria-controls="overviewPanel" aria-selected="true" tabindex="0">概覽</button>
         <button class="admin-tab" id="tabSettings" type="button" role="tab" aria-disabled="true" aria-controls="settingsPanel" aria-selected="false" tabindex="-1">設定</button>
         <button class="admin-tab" id="tabMemberManagement" type="button" role="tab" aria-disabled="true" aria-controls="memberManagementPanel" aria-selected="false">成員管理</button>
@@ -13970,6 +13987,8 @@ on('memberProgressSort', 'change', function(e) {
     var annotationResultsPanel = document.getElementById('annotationResultsPanel');
     var header = document.getElementById('taskHeader');
     if (header) header.classList.add('is-loading');
+    var tabsBar = document.querySelector('.admin-tabs');
+    if (tabsBar) tabsBar.classList.add('is-loading');
     setText('loadingSkeletonStatus', t('loadingLabel'));
     skeleton.classList.remove('hidden');
     overviewPanel.classList.add('hidden');
@@ -13986,6 +14005,8 @@ on('memberProgressSort', 'change', function(e) {
       setText('loadingSkeletonStatus', '');
       skeleton.classList.add('hidden');
       renderTabs();
+      /* W5：角色已知、分頁已依角色畫好，才拿掉分頁列的骨架。 */
+      if (tabsBar) tabsBar.classList.remove('is-loading');
       renderOverview();
       renderMemberManagement();
       renderAnnotationResults();
