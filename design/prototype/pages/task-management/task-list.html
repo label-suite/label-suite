@@ -497,7 +497,8 @@
       deleteModalCancel: '取消',
       deleteModalConfirm: '刪除',
       blockedNotice: {
-        dataset_analysis: '資料集分析需要你在這個任務擔任專案負責人或審核員。',
+        /* 規格 07-01 §進入模組的條件 的條列、§已確認決議 Q32（#1027 寫回）。 */
+        dataset_analysis: '資料集分析只開放給專案負責人，你目前不是任何任務的專案負責人。',
         task_create: '無權限建立任務',
       },
       deniedTitle: '無法開啟任務列表',
@@ -573,7 +574,7 @@
       deleteModalCancel: 'Cancel',
       deleteModalConfirm: 'Delete',
       blockedNotice: {
-        dataset_analysis: 'Dataset Analytics requires you to be the project leader or a reviewer on this task.',
+        dataset_analysis: "Dataset analysis is only for project leads, and you don't lead any task right now.",
         task_create: "You don't have permission to create tasks.",
       },
       deniedTitle: "Can't open the task list",
