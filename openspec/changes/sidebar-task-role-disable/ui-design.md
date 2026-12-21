@@ -2,7 +2,7 @@
 
 > 畫面長相以 `design/prototype/pages/` 為準，規格只寫規則；這一份寫的是前端要照著做的結構與狀態，不是重新設計畫面。
 > 本次的原型已由 #1027（PR #1133）與 #1134（PR #1135）依定案規格更新，Ready gate 對照紀錄見 [#1028 留言](https://github.com/label-suite/label-suite/issues/1028)（2026-12-21，結論「一致」，沒有新控制項，文案全部逐字定案）。所以這一份**沒有畫新的 wireframe**，每個區塊都指向原型。
-> 範圍的未決（`system-analysis.md` 待決 1、2、3、5）不在這裡決定；這一份依原型與規格把畫面寫完整，範圍縮小時刪掉對應的區塊即可（見末節「待決問題」）。
+> 範圍與待決已由 `clarification.md` 定案（Q1–Q7、D1–D8，維護者 2026-12-21）：S103 納入本次；S05、S06、S14、04-01-S13 與 S99、S100 只做側欄半段，頁面半段移交 #773、#738。UI 側的 U1–U10 全部已決，見末節「已決事項」。
 
 ## 原型對照
 
@@ -13,9 +13,9 @@
 | 被擋下的落點說明（任務列表）               | `design/prototype/pages/task-management/task-list.html`（`#blockedNotice`、`blockedNotice.dataset_analysis`）；重現 `?blocked=dataset_analysis`，視圖 `task-management/task-list#param-blocked-dataset-analysis`                                                                                     | 07-01 §進入模組的條件 第 3 條與條列、Q32；S19                                                                |
 | 被擋下的落點說明（儀表板）                 | `dashboard.html` 的擋下說明區，文案沿用既有                                                                                                                                                                                                                                                          | 07-01 S13                                                                                                    |
 | 角色設定：審核員的資料集三格固定關閉       | `design/prototype/pages/admin/role-settings.html`（`dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view` 的 `reviewer` 欄，`data-fixed="true"`）；視圖 `admin/role-settings#state-default`、`#state-mobile-task-layer`                                                              | 06-02 §固定格不能改 第 2、6 條、Q43；S33、S34、S78、S79、S80、S85                                            |
-| 標記員、審核員看第三個導覽項、使用者晶片   | 同側欄原型的第三個導覽項與 `#roleIndicator`                                                                                                                                                                                                                                                          | 07-01 S05、S06、S14；04-01 S13（落點頁不在本次，見待決 1）                                                   |
+| 標記員、審核員看第三個導覽項、使用者晶片   | 同側欄原型的第三個導覽項與 `#roleIndicator`                                                                                                                                                                                                                                                          | 07-01 S05、S06、S14；04-01 S13（只驗側欄半段，頁面半段移交 #773）                                            |
 
-`design/system/handoff/manifest.json` **沒有**側欄停用導覽項（`task_roles`）與卡 A 不顯示（`card_a=off`）的視圖 ID（`shared/app-shell` 與 `dashboard/dashboard` 的視圖清單停在 #1027 之前）。本份在「版面與控制項對照」的「原型視圖」欄對這兩種狀態寫 HTML 路徑加重現方式，並以 #1028 的 Ready gate 對照紀錄為核可來源；manifest 要不要補，見待決 U7。
+`design/system/handoff/manifest.json` **沒有**側欄停用導覽項（`task_roles`）與卡 A 不顯示（`card_a=off`）的視圖 ID（`shared/app-shell` 與 `dashboard/dashboard` 的視圖清單停在 #1027 之前）。本份在「版面與控制項對照」的「原型視圖」欄對這兩種狀態寫 HTML 路徑加重現方式，並以 #1028 的 Ready gate 對照紀錄為核可來源；manifest 不補（clarification D7）。
 
 ## 頁面與路由
 
@@ -31,11 +31,11 @@
 進入與離開（照模組 `index.mdx` §Logic Flow 與各頁規格）：
 
 - 側欄的停用項：沒有進入、也沒有離開，點它不換頁、不帶落點、不記歷史紀錄、不開工作頁籤。
-- 側欄的可點項：「標記作業」連到標記清單（帶入口標記 `entry=nav`，讀作「例外處置」時連到任務列表）；「資料集分析」連到資料集分析列表。這兩頁**目前前端沒有路由**（`frontend-routes.mdx` 的「其他路徑」經 `/` 回到儀表板），本次不新增；見待決 1、2。
+- 側欄的可點項：「標記作業」連到標記清單（帶入口標記 `entry=nav`，讀作「例外處置」時連到任務列表）；「資料集分析」連到資料集分析列表。這兩頁**目前前端沒有路由**（`frontend-routes.mdx` 的「其他路徑」經 `/` 回到儀表板），本次不新增；頁面本身由 #773（04-01）、#738（05-01）實作（clarification Q1、Q2）。本次只驗側欄半段：可點、連結位址正確、目前任務是標記員時側欄的呈現。
 - 側欄還沒更新、點了進不去（S13、S19）：「標記作業」回儀表板、「資料集分析」回任務列表，各帶一次性說明（router state，重新整理後不再出現）。這條機制已存在（`blockedNoticeState`、`BlockedNotice`），本次只改判斷與文案。
 - 儀表板卡 A 的「開始建立任務」連到任務列表（S20，已是現況）；卡 B、卡 C 沒有任何離開的路。
 
-Logic Flow 節點：共用模組 §Logic Flow 的 X1～X8（側欄連結）與儀表板模組 §Logic Flow 的 X2（卡 A）、X3（卡 B、C，改為不存在）；尚未有「停用項」的節點，已記為待補（見待決 U8）。
+Logic Flow 節點：共用模組 §Logic Flow 的 X1～X8（側欄連結）與儀表板模組 §Logic Flow 的 X2（卡 A）、X3（卡 B、C，改為不存在）；共用模組 Logic Flow 缺「停用導覽項」節點屬規格頁，不在本次改，由主 session 回報維護者（clarification D7）。
 
 ## 常駐文件異動
 
@@ -51,6 +51,9 @@ Logic Flow 節點：共用模組 §Logic Flow 的 X1～X8（側欄連結）與�
 | §頁面與功能元件 `DashboardPage` 列                                           | 改   | `ActionEntryCard` 分成有按鈕與沒有按鈕兩種；`ActionEntrySection` 不再為卡 B、卡 C 組入口連結                                                                                                          |
 | §頁面與功能元件 的 `features/app-shell/` 說明與 `components/app-shell/` 說明 | 改   | `buildSidebarNav` 的條目多「停用」與其說明鍵；`components/app-shell/` 多 `DisabledNavItem`                                                                                                            |
 | §決策紀錄                                                                    | 加   | 一列：停用導覽項與卡 B、卡 C 說明卡的落地，理由一句                                                                                                                                                   |
+| §前端骨架 的元件展示頁                                                       | 改   | 實作時加 `DisabledNavItem` 與 `TooltipAnchor` 的 variant，完整性測試照舊                                                                                                                              |
+| `design/system/components/tooltip.md`                                        | 改   | 實作階段補一個「導覽項說明」變體：觸發器是一般元素（`TooltipAnchor`）、泡泡最寬 280px、行高 1.6、字色 `--color-on-ink`（clarification D3）                                                            |
+| `frontend/src/styles/theme.css`                                              | 改   | 補 `--color-on-ink` 的別名（clarification D4），不新增色值                                                                                                                                            |
 
 ## 元件樹
 
@@ -77,7 +80,7 @@ AppShellLayout（組合層，不畫）                        app-shell.md：沿
 - 氣泡**只有一個內容來源**：`DisabledNavItem` 自己的說明文字；氣泡標 `aria-hidden`，螢幕閱讀器只經由 `aria-describedby` 讀一次，不重複朗讀（對應原型 `sidebar.js:782`–`:784` 的註解）。
 - 泡泡位置：桌面（含側欄收合）在項目**右側**、垂直置中；手機在項目**上方**、水平置中並夾在視窗內（Radix 碰撞偵測，`collisionPadding` 與原型的 16px gutter 一致）。
 - 開關：桌面用滑鼠移上、鍵盤聚焦；手機用點擊（受控 `open`），幾秒後或點畫面別處或按 `Esc` 收起；視窗縮放、捲動也收起（對應 `sidebar.js:2446`–`:2447`）。
-- 「幾秒」的字面是原型的常數 4000 毫秒（`NAV_HINT_TOUCH_MS`），規格只寫「幾秒後」；是否採用同一個值屬 `system-analysis.md` 待決 3，本份沿用原型值並列在 U2。
+- 手機的泡泡 4 秒後收起（沿用原型常數 4000 毫秒 `NAV_HINT_TOUCH_MS`，clarification Q3），點畫面別處也收起。
 
 ### 儀表板「沒有任務角色」版面
 
@@ -113,15 +116,15 @@ RoleSettingsPage → PermissionMatrixTable／MobileRoleMatrix   admin-role-setti
 
 ## 資料來源
 
-| 區塊                                       | operationId                                                                                                                    | 快取鍵／失效時機                                                                                                                                                                                                                              |
-| :----------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 側欄的停用判斷與第三個導覽項名稱           | `getTaskRoleSummary`（只回本人生效中的角色名稱；`features/app-shell/task-role-source.ts` 的 `useTaskRoleSource` 是唯一入口）   | 生成的 `getGetTaskRoleSummaryQueryKey`；現況是每個登入階段讀一次、視窗回焦不重讀（`staleTime: Infinity`）。「下一次操作起才更新」要在何時重讀，屬 `system-design` 與待決 5，UI 只吃來源回的三種狀態（讀取中、失敗、完成），不自己決定重讀時機 |
-| 側欄的系統角色（是否顯示「系統管理」）     | `getCurrentSession`（與守門共用）                                                                                              | 現況不變                                                                                                                                                                                                                                      |
-| 側欄的「目前任務是不是標記員」（S05、S06） | 無新請求：任務詳情頁用 `reportCurrentTaskRoles` 回報目前任務的角色（來自 `getTask` 的 `viewer.roles`）                         | 現況不變；04-01 標記清單頁沒有時，這條只能驗到側欄那一半（待決 1）                                                                                                                                                                            |
-| 儀表板版面、卡 B、卡 C                     | 同上，`getTaskRoleSummary`（經 `useTaskRoleSource`）                                                                           | 與側欄同一份快取，不另送請求                                                                                                                                                                                                                  |
-| 儀表板卡 A 是否顯示                        | `getDashboardEntryAccess`（`canCreateTask`、`canViewTaskList`，只有沒有任務角色的平台成員才送）                                | 現況不變（鍵含登入者 ID、每次進入儀表板讀一次）                                                                                                                                                                                               |
-| 角色設定的矩陣                             | `getRoleMatrix`、`updateRoleMatrix`（儲存後的失效沿用現況：`getGetRoleMatrixQueryKey`）；異動紀錄 `listRoleMatrixChanges` 不動 | 現況不變；後端對審核員三格回 `fixed: true`、`allowed: false`（api-contract 由 `sd` 定）                                                                                                                                                       |
-| 任務列表上被擋下的說明                     | 無（router state，不經 API）                                                                                                   | 一次性                                                                                                                                                                                                                                        |
+| 區塊                                       | operationId                                                                                                                                                                  | 快取鍵／失效時機                                                                                                                                                                     |
+| :----------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 側欄的停用判斷與第三個導覽項名稱           | `getTaskRoleSummary`（只回本人生效中的角色名稱，已封存的任務不算、已完成的算，clarification Q4；`features/app-shell/task-role-source.ts` 的 `useTaskRoleSource` 是唯一入口） | 生成的 `getGetTaskRoleSummaryQueryKey`；**每次站內換頁重新取得**，同一頁停留時不輪詢（clarification Q5，S101 依此驗）；視窗回焦不重讀。UI 只吃來源回的三種狀態（讀取中、失敗、完成） |
+| 側欄的系統角色（是否顯示「系統管理」）     | `getCurrentSession`（與守門共用）                                                                                                                                            | 現況不變                                                                                                                                                                             |
+| 側欄的「目前任務是不是標記員」（S05、S06） | 無新請求：任務詳情頁用 `reportCurrentTaskRoles` 回報目前任務的角色（來自 `getTask` 的 `viewer.roles`）                                                                       | 現況不變；標記清單頁由 #773 實作，本次只驗側欄那一半（clarification Q1）                                                                                                             |
+| 儀表板版面、卡 B、卡 C                     | 同上，`getTaskRoleSummary`（經 `useTaskRoleSource`）                                                                                                                         | 與側欄同一份快取，不另送請求                                                                                                                                                         |
+| 儀表板卡 A 是否顯示                        | `getDashboardEntryAccess`（`canCreateTask`、`canViewTaskList`，只有沒有任務角色的平台成員才送）                                                                              | 現況不變（鍵含登入者 ID、每次進入儀表板讀一次）                                                                                                                                      |
+| 角色設定的矩陣                             | `getRoleMatrix`、`updateRoleMatrix`（儲存後的失效沿用現況：`getGetRoleMatrixQueryKey`）；異動紀錄 `listRoleMatrixChanges` 不動                                               | 現況不變；後端對審核員三格回 `fixed: true`、`allowed: false`（api-contract 由 `sd` 定）                                                                                              |
+| 任務列表上被擋下的說明                     | 無（router state，不經 API）                                                                                                                                                 | 一次性                                                                                                                                                                               |
 
 沒有新增 URL 狀態：停用判斷、說明泡泡、說明卡都不進 query string。擋下說明走 router state，不放網址（現況）。
 
@@ -136,13 +139,13 @@ RoleSettingsPage → PermissionMatrixTable／MobileRoleMatrix   admin-role-setti
 
 ### 側欄（停用導覽項）
 
-| 狀態                                   | 呈現                                                                                                                                                                                                                                                                 |
-| :------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| loading（`getTaskRoleSummary` 讀取中） | 「標記作業」「資料集分析」**畫成一般可點項**，不畫停用、沒有說明泡泡，點擊不擋（沿用現況與 07-01-S14 的「不拿猜測擋人」）；第三個導覽項讀作「標記作業」，角色標示「一般使用者」。不用骨架：側欄是每頁常駐的導覽，不能閃一下停用再變回可點。讀取完成後才依答案畫停用  |
-| error（讀取失敗）                      | 同 loading：兩項畫成一般可點項、不擋點擊，側欄**不另外顯示錯誤**（導覽不該因為一個摘要失敗而變成一排停用，而且「你還沒有參與任何任務」會是一句假話）。失敗與重試由儀表板的錯誤區塊負責（現況）。實際能不能進，由落點頁與後端判斷。這是設計選擇，列為 U1 請維護者覆核 |
-| empty（沒有任何任務角色，讀取成功）    | 這就是要畫停用的狀態：「標記作業」「資料集分析」兩項停用，其餘照常；說明泡泡見下                                                                                                                                                                                     |
-| 無權限（403）                          | 摘要只回本人資料，不存在「無權限看」的情形；`401` 交給登入守門（導向登入頁）；`403` 當成 error 處理                                                                                                                                                                  |
-| 欄位被遮蔽                             | 不適用（只含角色名稱，沒有被遮蔽的欄位，也沒有任務編號或名稱）                                                                                                                                                                                                       |
+| 狀態                                   | 呈現                                                                                                                                                                                                                                                                                         |
+| :------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| loading（`getTaskRoleSummary` 讀取中） | 「標記作業」「資料集分析」**畫成一般可點項**，不畫停用、沒有說明泡泡，點擊不擋（沿用現況與 07-01-S14 的「不拿猜測擋人」）；第三個導覽項讀作「標記作業」，角色標示「一般使用者」。不用骨架：側欄是每頁常駐的導覽，不能閃一下停用再變回可點。讀取完成後才依答案畫停用                          |
+| error（讀取失敗）                      | 同 loading：兩項畫成一般可點項、不擋點擊，側欄**不另外顯示錯誤**（導覽不該因為一個摘要失敗而變成一排停用，而且「你還沒有參與任何任務」會是一句假話）。失敗與重試由儀表板的錯誤區塊負責（現況）。實際能不能進，由落點頁與後端判斷。維護者已定案（clarification Q7）；讀取中同樣畫成可點、不擋 |
+| empty（沒有任何任務角色，讀取成功）    | 這就是要畫停用的狀態：「標記作業」「資料集分析」兩項停用，其餘照常；說明泡泡見下                                                                                                                                                                                                             |
+| 無權限（403）                          | 摘要只回本人資料，不存在「無權限看」的情形；`401` 交給登入守門（導向登入頁）；`403` 當成 error 處理                                                                                                                                                                                          |
+| 欄位被遮蔽                             | 不適用（只含角色名稱，沒有被遮蔽的欄位，也沒有任務編號或名稱）                                                                                                                                                                                                                               |
 
 停用項的互動狀態（原型 `sidebar.css:131`–`:150`、`sidebar.js:782`–`:796`）：
 
@@ -176,7 +179,7 @@ RoleSettingsPage → PermissionMatrixTable／MobileRoleMatrix   admin-role-setti
 
 ### 角色設定
 
-沿用現況的四種狀態（骨架、讀不到、已儲存的設定有問題、無權限）。差異只有一條：**存檔裡審核員的資料集三格若為開，整份拒絕載入**（06-02-S80，現況的「已儲存的設定有問題」橫幅），所以遷移要在上線前把既有矩陣改乾淨（system-analysis 待決 6，不在 UI 決定）。
+沿用現況的四種狀態（骨架、讀不到、已儲存的設定有問題、無權限）。差異只有一條：**存檔裡審核員的資料集三格若為開，整份拒絕載入**（06-02-S80，現況的「已儲存的設定有問題」橫幅），所以遷移要在上線前把既有矩陣改乾淨（遷移做法見 clarification Q6，不在 UI）。
 
 ## 版面與控制項對照
 
@@ -206,7 +209,7 @@ RoleSettingsPage → PermissionMatrixTable／MobileRoleMatrix   admin-role-setti
 | :--- | :--- | :----------- | :--- |
 | 無   |      |              |      |
 
-（泡泡字色 token、寬度上限與行高與原型的差異沒有四種有效依據之一，沒有寫進這張表，列為待決 U4、U5。）
+（泡泡字色、寬度上限與行高照原型，加 `--color-on-ink` 別名後與原型一致，不構成例外，見 clarification D4。）
 
 ### 待維護者確認
 
@@ -239,9 +242,9 @@ RoleSettingsPage → PermissionMatrixTable／MobileRoleMatrix   admin-role-setti
 | 停用項的文字與圖示色       | `--color-ink-muted`，圖示與文字另套透明度 0.4（原型沿用 `.btn-disabled` 的做法，不新增 token） | `text-muted-foreground`，圖示與文字 `opacity-40`；透明度的 0.4 是原型字面，不是 token（同 `button.md` 的 `.btn-disabled`） |
 | 停用項 hover               | 不出現底色（`background: none`）                                                               | 不套 `hover:bg-surface-subtle`、`hover:text-foreground`                                                                    |
 | 停用項焦點外框             | 與可點項相同（`color-mix(in srgb, var(--color-primary) 18%, transparent)` 外框）               | 沿用 `navItemClassName` 的 `focus-visible:ring-[3px] focus-visible:ring-ring/50`                                           |
-| 泡泡底色／字色             | `--color-ink`／`--color-on-ink`                                                                | `bg-foreground`／`text-card`（`tooltip.tsx` 現況）；`--color-on-ink` 在對照層沒有別名，見 U5                               |
+| 泡泡底色／字色             | `--color-ink`／`--color-on-ink`                                                                | `bg-foreground`／`text-on-ink`：在 `styles/theme.css` 補 `--color-on-ink` 的別名（clarification D4）                       |
 | 泡泡層級                   | `--z-tooltip`                                                                                  | `z-(--z-tooltip)`（`tooltip.tsx` 已用）                                                                                    |
-| 泡泡字級、行高             | 12px、行高 1.6                                                                                 | `--text-label`；行高沿用 `tooltip.tsx` 的 `leading-relaxed`（1.5，原型 1.6 沒有同值 token，見 U5）                         |
+| 泡泡字級、行高、最寬       | 12px、行高 1.6、最寬 `min(280px, 100vw − 32px)`                                                | `--text-label`；行高 1.6 與最寬 280px 照原型寫在這個變體上（clarification D4），不沿用 `tooltip.tsx` 預設的 1.5 與 320px   |
 | 泡泡圓角、內距             | 6px、上下 8px 左右 12px                                                                        | `--radius-md`（8px，`tooltip.tsx` 已記錄 6px 沒有 token）、`--space-sm` 與 `--space-md` 附近；不自訂數值                   |
 | 說明卡的句子（卡 B、卡 C） | `--color-ink-muted`、13px、行高 1.6、置中                                                      | `text-muted-foreground`、`--text-meta`（13px，`tokens.css` 有）、`--leading-body`（1.6）、置中                             |
 | 說明卡與按鈕對齊           | 原本按鈕的位置（`.workflow-role-cta`）                                                         | 沿用 `ActionEntryCard` 的 `mt-auto w-full pt-(--space-sm)` 那一格，不新增間距                                              |
@@ -266,21 +269,21 @@ RoleSettingsPage → PermissionMatrixTable／MobileRoleMatrix   admin-role-setti
 - 說明卡不可聚焦、不是連結：整張卡 `role="article"` 以標題命名（現況），Tab 順序裡**只剩卡 A 的按鈕**。
 - 標記員、審核員能到達的畫面（側欄、儀表板、任務列表說明）**沒有任何標準答案或測試集辨識資訊**；載入中不出現骨架以外的文字，錯誤文字只有現有的通用句與追蹤碼，不含任務名稱或資料集資訊。
 
-## 待決問題
+## 已決事項
 
-UI 這一側的待決（`system-analysis.md` 的待決 1–8 照原樣留給 clarification，不在這裡決定）：
+UI 側的 U1–U10 已由 `clarification.md` 定案（維護者 2026-12-21），沒有未決項。
 
-| #   | 問題                                                                                                                                                                                                                                                                                                                                                                                        | 影響                                                                                                                     | 建議（供 clarification 參考，不是決定）                                                                                                                                        |
-| :-- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| U1  | 規格沒有定「任務角色摘要讀取中或失敗時，側欄的兩個項目畫成什麼」。本份先寫成「畫成一般可點項、不擋點擊、側欄不顯示錯誤」（讀取中沿用現況 07-01-S14；失敗則是**改掉現況**：現況失敗時當成沒有任務角色，並擋下「標記作業」）。這是設計選擇，不是原型畫面也不是規格條文                                                                                                                        | 讀取失敗的人看到的是可點的項目；若維護者要「失敗時也畫停用」，說明泡泡的那句話就變成假話，需另定失敗時的字面             | 維持本份寫法：導覽不該因為摘要失敗就整排停用；真正的把關在落點頁與後端                                                                                                         |
-| U2  | 手機停用項說明泡泡「幾秒後收起」的秒數（原型 4000 毫秒）規格沒寫；這與 `system-analysis.md` 待決 3 是同一題的 UI 面                                                                                                                                                                                                                                                                         | 驗收的等待時間；若採用原型值，驗收寫 4 秒                                                                                | 沿用原型 4 秒；待決 3 若決定不做 S103，整個手機泡泡一併拿掉                                                                                                                    |
-| U3  | 「說明泡泡要不要用共用的 `Tooltip`」：現有 `components/ui/tooltip.tsx` 的觸發器是 16px「?」鈕，本份寫「在同一個檔新增 `TooltipAnchor`」，等於動到共用元件；`tooltip.md` 沒有記這種「包在一般元素外」的用法                                                                                                                                                                                  | 共用元件的公開面多一個匯出；`design/system/components/tooltip.md` 需要補一個變體（導覽項說明），否則設計系統與前端不同步 | 新增 `TooltipAnchor` 並請設計系統補 `tooltip.md` 的變體；若不想動共用元件，退而求其次是把整個泡泡寫在 `components/app-shell/` 內（仍用 Radix primitive），代價是外觀要自己維護 |
-| U4  | 原型的泡泡最寬是 `min(280px, 視窗寬 − 32px)`，`tooltip.tsx` 是 `max-w-80`（320px）；寬度不是 token                                                                                                                                                                                                                                                                                          | 英文說明在手機會幾行、桌面泡泡寬度差 40px                                                                                | 沿用 `tooltip.tsx` 的上限並接受差異，或由維護者核可 280px 的字面為例外；這份沒有依據，**不寫進已核可例外**                                                                     |
-| U5  | 泡泡的字色 `--color-on-ink` 在前端對照層沒有別名（`tooltip.tsx` 用 `text-card`），行高 1.6 也沒有同值 token（`tooltip.tsx` 用 `leading-relaxed` 1.5）                                                                                                                                                                                                                                       | 兩處與原型不是同一個 token；深色主題下 `--color-white` 是 `#16161F`、`--color-on-ink` 是 `#1E1B4B`，目視差一點，對比都夠 | 在 `styles/theme.css` 補 `--color-on-ink` 的別名，改用它；行高接受 1.5。這會是 token 對照層的小改動，需要維護者點頭                                                            |
-| U6  | 「已核可例外」與「待維護者確認」目前都沒有項目；U4、U5 若維護者核可，要補一筆並附依據                                                                                                                                                                                                                                                                                                       | 無                                                                                                                       | 在 clarification 一併問                                                                                                                                                        |
-| U7  | `design/system/handoff/manifest.json` 沒有 `task_roles` 的四個視圖與 `card_a=off` 視圖，`design/system/pages/shared-app-shell.md` 與 `components/app-shell.md` 也沒有記停用狀態（`app-shell.md` 寫「hover／focus／disabled 等元件層狀態未逐項盤點」）；這是設計系統的缺口，**不歸這個 change 補**（`design/` 的 `prototype` 與 `tokens` 不在範圍，`system/` 的文件由設計系統的 issue 處理） | 驗收只能用 HTML 路徑與重現方式，不能用視圖 ID                                                                            | 另開設計系統 issue 補 manifest 與 `app-shell.md` 的停用狀態；本 change 不阻塞                                                                                                  |
-| U8  | 共用模組 §Logic Flow 還沒有「停用的導覽項」節點（點了沒有反應），`frontend-routes.mdx` 的對照欄只能引用 X1～X8                                                                                                                                                                                                                                                                              | 常駐文件的「對應的 Logic Flow 節點」欄這一格寫不完整                                                                     | 記為待補，由規格負責人在 07-shared/index.mdx 加節點；本 change 不改規格                                                                                                        |
-| U9  | 儀表板卡 B、卡 C 的說明句是否要讓螢幕閱讀器與卡片標題關聯（`aria-describedby`）：規格與原型都沒寫（`system-analysis.md` 待決 8 的 UI 面）                                                                                                                                                                                                                                                   | 螢幕閱讀器念卡時是否唸出那句話                                                                                           | 不加；整張卡是 `role="article"`，閱讀順序已經是標題、說明、步驟、說明句，不需要額外關聯                                                                                        |
-| U10 | 第三個導覽項在「沒有任何任務角色」時讀作「標記作業」且停用，圖示仍是 `PenLine`；使用者晶片的角色標示是「一般使用者」。規格沒有為停用狀態另定圖示或標示                                                                                                                                                                                                                                      | 無；僅提醒實作不要為停用另換圖示                                                                                         | 照現況，不另換                                                                                                                                                                 |
+| #   | 結論                                                                                                                                                 | 依據 |
+| :-- | :--------------------------------------------------------------------------------------------------------------------------------------------------- | :--- |
+| U1  | 摘要讀取中或失敗時，兩項都畫成可點、點擊不擋，側欄不顯示錯誤；進去由目的頁自己的權限檢查處理                                                         | Q7   |
+| U2  | 手機說明泡泡 4 秒後收起，點別處也收起                                                                                                                | Q3   |
+| U3  | 沿用 `components/ui/tooltip.tsx`，同檔新增 `TooltipAnchor`；`design/system/components/tooltip.md` 補變體，**文件在實作階段改**（見「常駐文件異動」） | D3   |
+| U4  | 最寬 `min(280px, 100vw − 32px)`、行高 1.6，照原型；不構成例外，不寫進已核可例外                                                                      | D4   |
+| U5  | `theme.css` 補 `--color-on-ink` 別名，泡泡字色照原型；不構成例外                                                                                     | D4   |
+| U6  | 已核可例外與待維護者確認都沒有項目，維持「無」                                                                                                       | D4   |
+| U7  | 原型視圖欄寫 HTML 路徑與重現方式（不補 manifest）                                                                                                    | D7   |
+| U8  | 共用模組 Logic Flow 缺「停用導覽項」節點屬規格頁，不在本次改，由主 session 回報維護者                                                                | D7   |
+| U9  | 說明卡不可聚焦、不加 `aria-describedby`，說明句是卡內一般文字                                                                                        | D2   |
+| U10 | 停用時不換圖示（仍是 `PenLine`、`LayoutGrid`）                                                                                                       | D8   |
 
-另有兩項**不屬於這份、但實作會碰到**，已在 `system-analysis.md`：04-01 標記清單頁與 05-01 資料集分析列表頁目前不存在（待決 1、2），所以側欄「可點」的那一半在瀏覽器只能驗到「連結位址正確、落到現有的 `/` 回儀表板」，S05、S06、S14、S99、S100 的頁內畫面不在這份的範圍。
+範圍：07-01-S103 納入本次（28 條）。S05、S06、S14、04-01-S13 只驗側欄半段，頁面半段移交 #773；S99、S100 只驗側欄半段，頁內切換提示移交 #738（Q1、Q2）。標記清單頁與資料集分析列表頁前端目前沒有路由，本次不新增。

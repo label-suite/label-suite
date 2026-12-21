@@ -302,27 +302,27 @@ Cache：`Cache-Control: no-store`（沿用）；回應不隨語言變，不帶 `
 
 ## listRoleMatrixChanges
 
-不變，列在這裡只為說明一件事：升版時把審核員三格中存成開的改成關的資料修正**不寫稽核**（system-design §資料模型異動；待決 6 的暫定做法），所以操作紀錄不會多一筆，也沒有新的 `action`。修正之後系統管理員第一次儲存的那一筆，`versionBefore` 可能比上一筆的 `versionAfter` 多一，這是預期的，前端不據此推論漏了紀錄。
+不變，列在這裡只為說明一件事：升版時把審核員三格中存成開的改成關的資料修正**不寫稽核**（system-design §資料模型異動；clarification Q6），所以操作紀錄不會多一筆，也沒有新的 `action`。修正之後系統管理員第一次儲存的那一筆，`versionBefore` 可能比上一筆的 `versionAfter` 多一，這是預期的，前端不據此推論漏了紀錄。
 
 ## Scenario 對照
 
-| Scenario                                                   | 端點                                                                                          | 契約怎麼成立                                                                              |
-| :--------------------------------------------------------- | :-------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------- |
-| 06-02-S33、S34 預設矩陣                                    | `getRoleMatrix`                                                                               | 審核員三格初始值為關，其餘格不變                                                          |
-| 06-02-S78、S79 上限外的格固定關閉、送成開被拒絕            | `getRoleMatrix`、`updateRoleMatrix`                                                           | 三格 `fixed: true`；送成開 `400 fixed_cell`                                               |
-| 06-02-S80 存檔裡上限外的格被打開整份拒絕載入               | `getRoleMatrix`                                                                               | `409 ADMIN_ROLE_MATRIX_STORED_INVALID`                                                    |
-| 06-02-S85 審核員的資料集三格固定關閉                       | `getRoleMatrix`、`updateRoleMatrix`                                                           | 同上                                                                                      |
-| 07-01-S95、S96、S97 至 S102 側欄停用判斷、第三個導覽項名稱 | `getTaskRoleSummary`                                                                          | `heldRoles` 的三種情形（見上表）                                                          |
-| 07-01-S05、S06、S13、S14、S19；04-01-S13                   | `getTaskRoleSummary`（側欄），`getTask` 的 `viewer.roles`（目前任務的角色，沿用 03-03，不改） | 側欄與目前任務的角色各用各的來源；04-01 標記清單頁不存在時只能驗到側欄那一半（SA 待決 1） |
-| 02-01-S02、S18、S19、S20、S93、S94、S95 儀表板說明卡與副標 | `getTaskRoleSummary`、`getDashboardEntryAccess`                                               | `heldRoles` 為空才出卡 B、卡 C；卡 A 依 `canViewTaskList`                                 |
-| 07-01-S99、S100（05-01 的切換提示）                        | 無                                                                                            | 05-01 頁與端點尚不存在，不在本契約                                                        |
+| Scenario                                                   | 端點                                                                                          | 契約怎麼成立                                                                                                              |
+| :--------------------------------------------------------- | :-------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| 06-02-S33、S34 預設矩陣                                    | `getRoleMatrix`                                                                               | 審核員三格初始值為關，其餘格不變                                                                                          |
+| 06-02-S78、S79 上限外的格固定關閉、送成開被拒絕            | `getRoleMatrix`、`updateRoleMatrix`                                                           | 三格 `fixed: true`；送成開 `400 fixed_cell`                                                                               |
+| 06-02-S80 存檔裡上限外的格被打開整份拒絕載入               | `getRoleMatrix`                                                                               | `409 ADMIN_ROLE_MATRIX_STORED_INVALID`                                                                                    |
+| 06-02-S85 審核員的資料集三格固定關閉                       | `getRoleMatrix`、`updateRoleMatrix`                                                           | 同上                                                                                                                      |
+| 07-01-S95、S96、S97 至 S102 側欄停用判斷、第三個導覽項名稱 | `getTaskRoleSummary`                                                                          | `heldRoles` 的三種情形（見上表）                                                                                          |
+| 07-01-S05、S06、S13、S14、S19；04-01-S13                   | `getTaskRoleSummary`（側欄），`getTask` 的 `viewer.roles`（目前任務的角色，沿用 03-03，不改） | 側欄與目前任務的角色各用各的來源；04-01 標記清單頁不存在時只能驗到側欄那一半（已決：clarification Q1，頁面半段移交 #773） |
+| 02-01-S02、S18、S19、S20、S93、S94、S95 儀表板說明卡與副標 | `getTaskRoleSummary`、`getDashboardEntryAccess`                                               | `heldRoles` 為空才出卡 B、卡 C；卡 A 依 `canViewTaskList`                                                                 |
+| 07-01-S99、S100（05-01 的切換提示）                        | 無                                                                                            | 05-01 頁與端點尚不存在，不在本契約                                                                                        |
 
 與 ui-design §資料來源逐項核對：側欄的停用判斷、儀表板版面（`getTaskRoleSummary`）、卡 A（`getDashboardEntryAccess`）、角色設定矩陣（`getRoleMatrix`、`updateRoleMatrix`）都在本契約內；「目前任務是不是標記員」沿用 `getTask` 的 `viewer.roles`（03-03 已定，本次不改）；被擋下的說明走 router state，不經 API。ui-design 沒有依賴任何本契約沒有的欄位。
 
 ## 待決問題
 
-本契約沒有新的待決問題，承接 system-analysis 與 system-design 的：
+本契約沒有待決問題。承接的待決都已在 `clarification.md` 結案：
 
-- SA 待決 4（「任一任務」是否排除已完成、停用、邀請未接受）：契約把 `getTaskRoleSummary` 的現況寫成準：已完成算、邀請中／停用／移除／封存不算。答案不同時只改 `heldRoles` 的條件說明（system-design T3）
-- SA 待決 5（重讀時機）：契約只保證每次呼叫回當下的值，重讀策略屬前端（見 §getTaskRoleSummary「契約不保證」）
-- SA 待決 6（遷移是否寫稽核、是否升版）：`listRoleMatrixChanges` 與 `getRoleMatrix` 的版本說明暫依「不寫稽核、有改到才升版」；答案不同時只改這兩處說明（system-design T1）
+- SA 待決 4（「任一任務」算哪些）：Q4，沿用 `getTaskRoleSummary` 現況，已完成算、邀請中／停用／移除／封存不算，契約不必改
+- SA 待決 5（重讀時機）：Q5，每次站內換頁重新取得；契約只保證每次呼叫回當下的值，重讀策略屬前端
+- SA 待決 6（遷移是否寫稽核、是否升版）：Q6，不寫稽核、有改到才升版；`listRoleMatrixChanges` 與 `getRoleMatrix` 的版本說明依此
