@@ -44,8 +44,8 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 | 角色 | 這一頁能做什麼 | PRD §權限矩陣的上限 |
 | :--- | :--- | :--- |
 | :ref[專案負責人]{id="term.project-leader"} | R | 「05 資料集分析」給專案負責人 `R` |
-| :ref[審核員]{id="term.reviewer"} | <mark>**進不來**</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup> | 同一列給審核員 <mark>`—`</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup> |
-| :ref[標記員]{id="term.annotator"} | **進不來** | 同一列給標記員 `—` |
+| :ref[審核員]{id="term.reviewer"} | <mark>**無權限**：從側欄進不來（導覽項停用），讀不到任何分析資料；直接開這一頁的網址只看到空狀態（[§已確認決議](#已確認決議) Q8）</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup> | 同一列給審核員 <mark>`—`</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup> |
+| :ref[標記員]{id="term.annotator"} | <mark>**無權限**：從側欄進不來（導覽項停用），讀不到任何分析資料；直接開這一頁的網址只看到空狀態（[§已確認決議](#已確認決議) Q8）</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup> | 同一列給標記員 `—` |
 
 - 這一頁**完全唯讀**，沒有任何新增、編輯或刪除
 - 看得到哪些任務，**依使用者在那個任務的:ref[任務角色]{id="term.task-role"}**：只有任務角色是<mark>專案負責人</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup>的任務才會出現（[§已確認決議](#已確認決議) Q5）
@@ -53,7 +53,7 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 - 上一條與前一條的**任務角色條件要同時成立**才列入；而這一頁不是作業頁，所以權限取使用者**各個生效成員身分的允許聯集**
 - 這兩項權限是 PRD §權限矩陣那一格的**細化、不放寬**（依 `spec-migration.mdx` 的 D10）；種子設定只開給<mark>專案負責人（審核員與標記員那兩格固定關閉，見[規格 06-02 §固定格不能改](../06-admin/02-role-settings.mdx#固定格不能改)）</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup>，所以上線初期的可見範圍與任務角色那一條相同
 - 受邀但還沒生效的成員身分**視同不存在**
-- :ref[系統管理員]{id="term.system-admin"}沒有任務角色時進不來，和[規格 03-03](../03-task-management/03-task-detail.mdx)一樣
+- :ref[系統管理員]{id="term.system-admin"}沒有任務角色時<mark>讀不到任何分析資料：直接開這一頁的網址只看到空狀態（Q8）</mark><sup>[#1026](https://github.com/label-suite/label-suite/issues/1026)</sup>，和[規格 03-03](../03-task-management/03-task-detail.mdx)一樣看不到內容
 - 這一頁只是**入口**；進去之後各分頁各自的權限由[規格 05-02 §使用角色](./02-analysis-detail.mdx#使用角色)定義
 
 ## 業務流程
