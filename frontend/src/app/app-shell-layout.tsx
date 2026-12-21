@@ -16,6 +16,7 @@ import {
   useSidebarCollapsed,
   useTaskRoleSource,
   useToast,
+  type SidebarNavInput,
   type SidebarNavModel,
 } from "@/features/app-shell";
 import { useSessionState, useSignOut } from "@/features/auth";
@@ -38,13 +39,13 @@ function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
  * click also tells the tab layer a sidebar link is being followed, so it
  * opens or switches by the identity rule even on the active tab's path.
  */
-function useBlockedClick(model: SidebarNavModel): ShellNavClickHandler {
+function useBlockedClick(clickModel: SidebarNavModel): ShellNavClickHandler {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
   return useCallback(
     (item, event) => {
-      const block = model.items.find((entry) => entry.key === item.key)?.blocked ?? null;
+      const block = clickModel.items.find((entry) => entry.key === item.key)?.blocked ?? null;
       if (!isPlainClick(event)) {
         return;
       }
@@ -59,8 +60,36 @@ function useBlockedClick(model: SidebarNavModel): ShellNavClickHandler {
         replace: pathname === block.landing,
       });
     },
-    [model, navigate, pathname],
+    [clickModel, navigate, pathname],
   );
+}
+
+/** The sidebar's model and its click handler, from the task-role source and the route. */
+function useSidebarNav(
+  systemRole: SidebarNavInput["systemRole"],
+  handles: readonly unknown[],
+): { model: SidebarNavModel; onNavClick: ShellNavClickHandler } {
+  const taskRoleSource = useTaskRoleSource();
+  const navInput: SidebarNavInput = {
+    systemRole,
+    // Until the source has answered, the sidebar reads as holding no task role (dashboard-shell D2).
+    taskRoles: taskRoleSource.status === "ready" ? taskRoleSource.answer : NO_TASK_ROLE,
+    // ... but draws nothing disabled on that guess (clarification Q7).
+    taskRolesStatus: taskRoleSource.status,
+    route: readRouteDeclaration(handles),
+  };
+  // The view still draws every item as a link, so a click is decided as on an
+  // item drawn clickable, from the roles shown; a loading or failed source
+  // blocks nothing (07-01-S14, Q7).
+  const onNavClick = useBlockedClick(
+    buildSidebarNav({
+      ...navInput,
+      taskRolesStatus: "loading",
+      clickTimeHeldRoles:
+        taskRoleSource.status === "ready" ? taskRoleSource.answer.heldRoles : undefined,
+    }),
+  );
+  return { model: buildSidebarNav(navInput), onNavClick };
 }
 
 /**
@@ -76,7 +105,6 @@ export function AppShellLayout() {
   const session = useSessionState();
   const { refetch } = session;
   const { signOut, signingOut } = useSignOut();
-  const taskRoleSource = useTaskRoleSource();
   const viewport = useShellViewport();
   const { collapsed, toggle } = useSidebarCollapsed(viewport);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -112,15 +140,7 @@ export function AppShellLayout() {
   );
   const tabs = useWorkspaceTabs(signedInUser?.id ?? null, viewport, closeShortcuts);
   useTabCacheRelease();
-  const model = buildSidebarNav({
-    systemRole: signedInUser?.role ?? "user",
-    // Until the source has answered, the sidebar reads as holding no task role (dashboard-shell D2).
-    taskRoles: taskRoleSource.status === "ready" ? taskRoleSource.answer : NO_TASK_ROLE,
-    // ... but a click made before it answers is not refused on that guess (07-01-S14).
-    taskRolesLoading: taskRoleSource.status === "loading",
-    route: readRouteDeclaration(handles),
-  });
-  const onNavClick = useBlockedClick(model);
+  const { model, onNavClick } = useSidebarNav(signedInUser?.role ?? "user", handles);
 
   if (signedInUser === null) {
     // The guard above redirects a signed-out session on this same render.

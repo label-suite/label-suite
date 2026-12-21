@@ -111,6 +111,7 @@ export {
 export {
   buildSidebarNav,
   type SidebarNavBlock,
+  type SidebarNavDisabled,
   type SidebarNavEntry,
   type SidebarNavInput,
   type SidebarNavModel,

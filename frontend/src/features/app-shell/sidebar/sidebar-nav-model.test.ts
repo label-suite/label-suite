@@ -1,8 +1,10 @@
 /**
  * buildSidebarNav, the one place the sidebar decides by role (sidebar-nav
- * design D3, D4). The tables lock spec 07-01 §導覽項目與可見性 rules 1–6 and
- * notes, and §進入模組的條件 rules 1–3, including the task-role branches this
- * change cannot reach end to end (handed to #766).
+ * design D3, D4; sidebar-task-role-disable design D3). The tables lock spec
+ * 07-01 §導覽項目與可見性 rules 1–12 and notes, and §進入模組的條件 rules 1–3.
+ * Two decisions stay apart: whether an item is drawn disabled (from the roles
+ * the sidebar shows) and whether a click on an item drawn clickable is
+ * blocked (from the roles read at the click).
  */
 import { describe, expect, it } from "vitest";
 
@@ -26,7 +28,7 @@ function build(overrides: Partial<SidebarNavInput> = {}): SidebarNavModel {
   return buildSidebarNav({
     systemRole: "user",
     taskRoles: NO_TASK_ROLE,
-    taskRolesLoading: false,
+    taskRolesStatus: "ready",
     route: { navKey: "dashboard" },
     ...overrides,
   });
@@ -102,17 +104,10 @@ describe("items by system role (07-01 §導覽項目與可見性 1–3)", () => 
 
 /**
  * held task roles, current task role → third item's name, role label,
- * annotation blocked?, dataset analysis blocked?
+ * annotation disabled?, dataset analysis disabled?
  */
 const TRUTH_TABLE: [string, TaskRoleAnswer, string, string, boolean, boolean][] = [
-  [
-    "no task role anywhere (this change)",
-    answer([]),
-    "nav.annotation",
-    "role.generalUser",
-    true,
-    true,
-  ],
+  ["no task role anywhere", answer([]), "nav.annotation", "role.generalUser", true, true],
   [
     "annotator in the current task",
     answer(["annotator"], "annotator"),
@@ -127,7 +122,7 @@ const TRUTH_TABLE: [string, TaskRoleAnswer, string, string, boolean, boolean][] 
     "nav.review",
     "role.reviewer",
     false,
-    false,
+    true,
   ],
   [
     "project leader in the current task",
@@ -143,7 +138,7 @@ const TRUTH_TABLE: [string, TaskRoleAnswer, string, string, boolean, boolean][] 
     "nav.exceptionDisposition",
     "role.generalUser",
     false,
-    true,
+    false,
   ],
   [
     "annotator elsewhere, no current task",
@@ -167,7 +162,7 @@ const TRUTH_TABLE: [string, TaskRoleAnswer, string, string, boolean, boolean][] 
     "nav.annotation",
     "role.generalUser",
     false,
-    true,
+    false,
   ],
   [
     "project leader elsewhere, annotator in the current task",
@@ -175,7 +170,15 @@ const TRUTH_TABLE: [string, TaskRoleAnswer, string, string, boolean, boolean][] 
     "nav.annotation",
     "role.annotator",
     false,
-    true,
+    false,
+  ],
+  [
+    "project leader elsewhere, reviewer in the current task",
+    answer(["project_leader", "reviewer"], "reviewer"),
+    "nav.review",
+    "role.reviewer",
+    false,
+    false,
   ],
   [
     "annotator elsewhere, reviewer in the current task",
@@ -183,51 +186,137 @@ const TRUTH_TABLE: [string, TaskRoleAnswer, string, string, boolean, boolean][] 
     "nav.review",
     "role.reviewer",
     false,
-    false,
+    true,
   ],
 ];
 
-describe("task-role truth table (07-01 §導覽項目與可見性 4–6, §進入模組的條件 1–3)", () => {
+const ANNOTATION_DISABLED = { hintKey: "navHint.annotation" };
+const DATASET_DISABLED = { hintKey: "navHint.datasetAnalysis" };
+
+describe("task-role truth table (07-01 §導覽項目與可見性 4–11, §進入模組的條件 1–3)", () => {
   it.each(TRUTH_TABLE)(
     "%s",
-    (_case, taskRoles, thirdLabel, roleLabel, annotationBlocked, datasetBlocked) => {
+    (_case, taskRoles, thirdLabel, roleLabel, annotationDisabled, datasetDisabled) => {
       const model = build({ taskRoles });
 
       expect(item(model, "annotation").labelKey).toBe(thirdLabel);
       expect(model.roleLabelKey).toBe(roleLabel);
-      expect(item(model, "annotation").blocked).toEqual(
-        annotationBlocked ? { kind: "annotation", landing: "/dashboard/dashboard" } : null,
+      expect(item(model, "annotation").disabled).toEqual(
+        annotationDisabled ? ANNOTATION_DISABLED : null,
       );
-      expect(item(model, "datasetAnalysis").blocked).toEqual(
-        datasetBlocked ? { kind: "datasetAnalysis", landing: "/task-management/task-list" } : null,
+      expect(item(model, "datasetAnalysis").disabled).toEqual(
+        datasetDisabled ? DATASET_DISABLED : null,
       );
+      // Without a click-time read, nothing is blocked.
+      expect(item(model, "annotation").blocked).toBeNull();
+      expect(item(model, "datasetAnalysis").blocked).toBeNull();
     },
   );
 
-  it("沒有任務角色時角色標示讀作一般使用者: the third item reads 標記作業 and blocks to the landing page", () => {
+  it("[07-01-S95] 沒有任務角色時標記作業顯示但停用: the third item stays in place, reads 標記作業 and is disabled with its hint", () => {
     const model = build();
 
+    expect(model.items.map((entry) => entry.key)).toEqual([
+      "dashboard",
+      "taskManagement",
+      "annotation",
+      "datasetAnalysis",
+      "profile",
+    ]);
     expect(model.roleLabelKey).toBe("role.generalUser");
     expect(item(model, "annotation")).toMatchObject({
       labelKey: "nav.annotation",
-      href: ANNOTATION_HREF,
-      blocked: { kind: "annotation", landing: "/dashboard/dashboard" },
+      disabled: ANNOTATION_DISABLED,
+      blocked: null,
     });
   });
 
-  it("[07-01-S14] never blocks while the task-role source is still loading: the click goes on and the page decides", () => {
-    const model = build({ taskRolesLoading: true });
+  it("[07-01-S96] 不是專案負責人時資料集分析顯示但停用: an annotator and reviewer elsewhere sees dataset analysis disabled", () => {
+    const model = build({ taskRoles: answer(["annotator", "reviewer"]) });
 
-    // Presented as holding no task role (dashboard-shell D2) ...
-    expect(model.roleLabelKey).toBe("role.generalUser");
-    expect(item(model, "annotation")).toMatchObject({
-      labelKey: "nav.annotation",
-      href: ANNOTATION_HREF,
+    expect(item(model, "datasetAnalysis")).toMatchObject({
+      href: "/dataset/dataset-analysis-list",
+      disabled: DATASET_DISABLED,
+      blocked: null,
     });
-    // ... but not refused on that guess: a role elsewhere may still come back.
-    expect(item(model, "annotation").blocked).toBeNull();
-    expect(item(model, "datasetAnalysis").blocked).toBeNull();
+    expect(item(model, "annotation").disabled).toBeNull();
   });
+
+  it("[07-01-S102] 系統管理員沒有任務角色時兩項停用: six items, both disabled, System Administration clickable", () => {
+    const model = build({ systemRole: "super_admin" });
+
+    expect(model.items).toHaveLength(6);
+    expect(item(model, "annotation").disabled).toEqual(ANNOTATION_DISABLED);
+    expect(item(model, "datasetAnalysis").disabled).toEqual(DATASET_DISABLED);
+    for (const key of ["dashboard", "taskManagement", "systemAdmin", "profile"]) {
+      expect(item(model, key).disabled).toBeNull();
+    }
+  });
+
+  it("[07-01-S99] 在別的任務是專案負責人時資料集分析可以點 (側欄半段): a reviewer here who leads another task gets the dataset analysis list link", () => {
+    const model = build({ taskRoles: answer(["project_leader", "reviewer"], "reviewer") });
+
+    expect(item(model, "datasetAnalysis")).toMatchObject({
+      href: "/dataset/dataset-analysis-list",
+      disabled: null,
+      blocked: null,
+    });
+    const withClickRead = build({
+      taskRoles: answer(["project_leader", "reviewer"], "reviewer"),
+      clickTimeHeldRoles: new Set(["project_leader", "reviewer"]),
+    });
+    expect(item(withClickRead, "datasetAnalysis").blocked).toBeNull();
+  });
+
+  it("[07-01-S100] 專案負責人進得去資料集分析 (側欄半段): the current task's project leader gets the link, never the task list", () => {
+    const model = build({
+      taskRoles: answer(["project_leader"], "project_leader"),
+      clickTimeHeldRoles: new Set(["project_leader"]),
+    });
+
+    expect(item(model, "datasetAnalysis")).toMatchObject({
+      href: "/dataset/dataset-analysis-list",
+      disabled: null,
+      blocked: null,
+    });
+  });
+
+  it("只有標記員時只有資料集分析停用", () => {
+    const model = build({ taskRoles: answer(["annotator"]) });
+
+    expect(item(model, "annotation")).toMatchObject({ href: ANNOTATION_HREF, disabled: null });
+    expect(item(model, "datasetAnalysis").disabled).toEqual(DATASET_DISABLED);
+  });
+
+  it("只有審核員時標記作業讀作審核作業且資料集分析停用", () => {
+    const model = build({ taskRoles: answer(["reviewer"], "reviewer") });
+
+    expect(item(model, "annotation")).toMatchObject({ labelKey: "nav.review", disabled: null });
+    expect(item(model, "datasetAnalysis").disabled).toEqual(DATASET_DISABLED);
+  });
+
+  it("專案負責人兩項都可點", () => {
+    const model = build({ taskRoles: answer(["project_leader"]) });
+
+    expect(item(model, "annotation").disabled).toBeNull();
+    expect(item(model, "datasetAnalysis").disabled).toBeNull();
+  });
+
+  it.each(["loading", "error"] as const)(
+    "任務角色讀取%s時兩項可點: neither item is disabled and nothing is blocked without a click-time read",
+    (taskRolesStatus) => {
+      const model = build({ taskRolesStatus });
+
+      expect(model.roleLabelKey).toBe("role.generalUser");
+      expect(item(model, "annotation")).toMatchObject({
+        labelKey: "nav.annotation",
+        href: ANNOTATION_HREF,
+        disabled: null,
+        blocked: null,
+      });
+      expect(item(model, "datasetAnalysis")).toMatchObject({ disabled: null, blocked: null });
+    },
+  );
 
   it("sends the exception-disposition reading to the task list (07-01 §進入模組的條件 note)", () => {
     expect(item(build({ taskRoles: answer(["project_leader"]) }), "annotation").href).toBe(
@@ -246,12 +335,84 @@ describe("task-role truth table (07-01 §導覽項目與可見性 4–6, §進�
     }
   });
 
-  it("never blocks the other items", () => {
-    const model = build({ systemRole: "super_admin" });
+  it("never disables or blocks the other items", () => {
+    const model = build({ systemRole: "super_admin", clickTimeHeldRoles: new Set() });
 
     for (const key of ["dashboard", "taskManagement", "systemAdmin", "profile"]) {
+      expect(item(model, key).disabled).toBeNull();
       expect(item(model, key).blocked).toBeNull();
     }
+  });
+});
+
+describe("blocking at the click, from the roles read then (07-01 §進入模組的條件 3, rule 12)", () => {
+  it("[07-01-S13] blocks 標記作業 drawn clickable when the click-time read holds no role", () => {
+    const model = build({ taskRoles: answer(["annotator"]), clickTimeHeldRoles: new Set() });
+
+    expect(item(model, "annotation")).toMatchObject({
+      disabled: null,
+      blocked: { kind: "annotation", landing: "/dashboard/dashboard" },
+    });
+  });
+
+  it("[07-01-S14] 側欄半段: does not block 標記作業 when the click-time read holds a role in another task", () => {
+    const model = build({
+      taskRoles: answer(["annotator"]),
+      clickTimeHeldRoles: new Set(["annotator"]),
+    });
+
+    expect(item(model, "annotation")).toMatchObject({ href: ANNOTATION_HREF, blocked: null });
+  });
+
+  it("[07-01-S19] blocks 資料集分析 drawn clickable when the click-time read leads no task, landing on the task list", () => {
+    const model = build({
+      taskRoles: answer(["project_leader", "reviewer"]),
+      clickTimeHeldRoles: new Set(["reviewer"]),
+    });
+
+    expect(item(model, "datasetAnalysis")).toMatchObject({
+      disabled: null,
+      blocked: { kind: "datasetAnalysis", landing: "/task-management/task-list" },
+    });
+    expect(item(model, "annotation").blocked).toBeNull();
+  });
+
+  it("blocks a click made while the source was loading when the click-time read says so", () => {
+    const model = build({ taskRolesStatus: "loading", clickTimeHeldRoles: new Set() });
+
+    expect(item(model, "annotation").blocked).toEqual({
+      kind: "annotation",
+      landing: "/dashboard/dashboard",
+    });
+    expect(item(model, "datasetAnalysis").blocked).toEqual({
+      kind: "datasetAnalysis",
+      landing: "/task-management/task-list",
+    });
+  });
+
+  it("never blocks an item drawn disabled: it has no click to block", () => {
+    const model = build({ clickTimeHeldRoles: new Set() });
+
+    expect(item(model, "annotation")).toMatchObject({
+      disabled: ANNOTATION_DISABLED,
+      blocked: null,
+    });
+    expect(item(model, "datasetAnalysis")).toMatchObject({
+      disabled: DATASET_DISABLED,
+      blocked: null,
+    });
+  });
+
+  it("never blocks the exception-disposition reading, which goes to the task list unchecked", () => {
+    const model = build({
+      taskRoles: answer(["project_leader"]),
+      clickTimeHeldRoles: new Set(),
+    });
+
+    expect(item(model, "annotation")).toMatchObject({
+      labelKey: "nav.exceptionDisposition",
+      blocked: null,
+    });
   });
 });
 
@@ -321,17 +482,18 @@ describe("the task-role source's answer for the current task (07-01, task-member
     expect(model.roleLabelKey).toBe("role.projectLeader");
   });
 
-  it("[07-01-S05] 標記員看到標記作業 — this change's half only: an injected source answering annotator for the current task; the annotator's own task page waits for #1028", () => {
+  it("[07-01-S05] 標記員看到標記作業（側欄半段）: the current task's annotator reads 標記作業, a clickable link to the annotation list; the page half goes to #773", () => {
     const model = build({ taskRoles: answer(["annotator"], "annotator") });
 
     expect(item(model, "annotation")).toMatchObject({
       labelKey: "nav.annotation",
-      href: ANNOTATION_HREF,
+      href: "/annotation/annotation-list?entry=nav",
+      disabled: null,
       blocked: null,
     });
   });
 
-  it("[07-01-S06] 標記員的角色標示讀作標記員 — this change's half only: an injected source answering annotator for the current task; the annotator's own task page waits for #1028", () => {
+  it("[07-01-S06] 標記員的角色標示讀作標記員（側欄半段）: the current task's annotator is labelled 標記員; the page half goes to #773", () => {
     const model = build({ taskRoles: answer(["annotator"], "annotator") });
 
     expect(model.roleLabelKey).toBe("role.annotator");
