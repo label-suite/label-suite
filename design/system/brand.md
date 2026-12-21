@@ -54,7 +54,7 @@ banner 與 social preview 上的產品副標是「NLP Annotation Portal」（`de
 | UXC 編號 | 沿用 prototype 已在用的 03–11，01／02 留空 | `ux-conventions.md`（2026-11-17） |
 | 外觀選項 | 三選一「跟隨系統／淺色／深色」，預設「跟隨系統」；`system` 真的讀作業系統 | `assets/theme.js:5`、`:17` 的註解（#195，2026-11-09） |
 | 語言 | 兩種：`zh`、`en`；沒有儲存值時預設 `zh`；選擇存在 `labelsuite.lang` | `pages/shared/sidebar.js:3`、`:410`–`:415` |
-| 說明按鈕 | 這期不做，下一期依 SUS 結果再決定 | `00-prd.mdx:152` |
+| 說明按鈕 | 這期不做，下一期依 SUS 結果再決定 | `00-prd.mdx:154` |
 | 引用 `MASTER.md` 版號 | `tokens.css` 與 prototype 註解引用的 `MASTER.md` 版號、行號指向原件，本 repo 解析不到 | `MASTER.md` §這份檔是重建的、G-25 |
 | 中文稱謂 | 全部中文介面文案用「你」，不用「您」 | 維護者裁定 2026-11-18 |
 | 送出用語 | 統一「送出」＋受詞（送出標記、送出審核、送出仲裁），不用「提交」 | 維護者裁定 2026-11-18 |
