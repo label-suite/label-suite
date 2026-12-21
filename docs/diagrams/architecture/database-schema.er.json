@@ -814,7 +814,7 @@
      "note": "最後被改變的時間"
     }
    ],
-   "description": "**已落地**：Alembic revision `4180e5b4471c`\n\n一列是一個**適用的**「角色 × 權限鍵」格。\n\n**[06-02](/notes/specs/06-admin/02-role-settings#資料欄位) 有十一個欄位概念，但只有三個進這張表**（權限鍵、角色層級、允許）。其餘**八個**的去處——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n升版時的資料修正 Alembic revision `62c090bfe99d` 把任務層 PRD 上限外 23 格中存成開的列改成關，不寫稽核，`downgrade` 不還原。另有第二個資料修正 revision 把審核員的 `dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view` 三格中存成開的列改成關，做法相同。\n\n**規格來源**：[06-02](/notes/specs/06-admin/02-role-settings#資料欄位)"
+   "description": "**已落地**：Alembic revision `4180e5b4471c`\n\n一列是一個**適用的**「角色 × 權限鍵」格。\n\n**[06-02](/notes/specs/06-admin/02-role-settings#資料欄位) 有十一個欄位概念，但只有三個進這張表**（權限鍵、角色層級、允許）。其餘**八個**的去處——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n升版時的資料修正 Alembic revision `62c090bfe99d` 把任務層 PRD 上限外 23 格中存成開的列改成關，不寫稽核，`downgrade` 不還原。另有 Alembic revision `cb38db9c3dd0`（接在 `4ae0a68be1b3` 之後）把審核員的 `dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view` 三格中存成開的列改成關，做法相同。\n\n**規格來源**：[06-02](/notes/specs/06-admin/02-role-settings#資料欄位)"
   },
   {
    "name": "admin_role_permission_version",
@@ -841,7 +841,7 @@
      "note": "最後一次儲存時間"
     }
    ],
-   "description": "**已落地**：Alembic revision `4180e5b4471c`\n\n**只有一列的表**，承載 [06-02](/notes/specs/06-admin/02-role-settings#資料欄位) 的「矩陣版本」樂觀鎖。\n\n**「真的沒變更就不遞增」是應用層的事，不是 DB 的。** DB 只能保證「比對預期版本後才允許寫」，判斷有沒有實際差異要在服務層做——這一條屬§應用層才擋得住的限制。\n\n升版時的資料修正 Alembic revision `62c090bfe99d` 有改到格才把版本加一。\n\n**規格來源**：[06-02](/notes/specs/06-admin/02-role-settings#資料欄位)"
+   "description": "**已落地**：Alembic revision `4180e5b4471c`\n\n**只有一列的表**，承載 [06-02](/notes/specs/06-admin/02-role-settings#資料欄位) 的「矩陣版本」樂觀鎖。\n\n**「真的沒變更就不遞增」是應用層的事，不是 DB 的。** DB 只能保證「比對預期版本後才允許寫」，判斷有沒有實際差異要在服務層做——這一條屬§應用層才擋得住的限制。\n\n升版時的資料修正 Alembic revision `62c090bfe99d` 與 `cb38db9c3dd0` 有改到格才把版本加一。\n\n**規格來源**：[06-02](/notes/specs/06-admin/02-role-settings#資料欄位)"
   },
   {
    "name": "ai_run_events",

@@ -471,7 +471,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | | |
 | :--- | :--- |
-| **寫入者** | 系統管理員。固定格**改不動**（畫面加鎖頭）。另有升版時的資料修正 Alembic revision `62c090bfe99d`：把任務層 PRD 上限外 23 格中存成開的列改成關、`updated_at` 設為升版時間，其他格與缺列不碰，不寫稽核，`downgrade` 不還原；第二個資料修正 revision（編號待 Alembic 落地後補）對審核員的 `dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view` 三格做同樣的事 |
+| **寫入者** | 系統管理員。固定格**改不動**（畫面加鎖頭）。另有升版時的資料修正 Alembic revision `62c090bfe99d`：把任務層 PRD 上限外 23 格中存成開的列改成關、`updated_at` 設為升版時間，其他格與缺列不碰，不寫稽核，`downgrade` 不還原；第二個資料修正 revision `cb38db9c3dd0`（接在 `4ae0a68be1b3` 之後）對審核員的 `dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view` 三格做同樣的事 |
 | **讀取權限** | 系統管理員讀全部；授權判斷本身讀它 |
 | **不可變** | 三個 PK 欄 |
 | **保留** | 隨矩陣；變更歷程在 `audit_events` |
@@ -492,7 +492,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | | |
 | :--- | :--- |
-| **寫入者** | 系統管理員儲存矩陣時；升版時的資料修正 Alembic revision `62c090bfe99d` 與審核員資料集三格的第二個資料修正 revision（編號待落地後補）有改到格才把版本加一、`updated_at` 設為升版時間，一格都沒改到不動；版本列不在時不建立 |
+| **寫入者** | 系統管理員儲存矩陣時；升版時的資料修正 Alembic revision `62c090bfe99d` 與審核員資料集三格的資料修正 revision `cb38db9c3dd0` 有改到格才把版本加一、`updated_at` 設為升版時間，一格都沒改到不動；版本列不在時不建立 |
 
 ### `ai_runs` — AI 輔助流程的 run
 
@@ -1605,7 +1605,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-21 | `admin_role_permission` 的固定格再加審核員的三個資料集格（規劃，待實作後校正）：PRD 上限外的任務層固定格共 26 格；表、欄、索引與 CHECK 都不變；第二個資料修正 revision 把這三格中已存成開的列改成關、有改到才把版本加一、不寫稽核、`downgrade` 不還原 | `allowed` 與寫入者的「23 個固定格」 | [#1028](https://github.com/label-suite/label-suite/issues/1028) |
+| 2026-12-21 | `admin_role_permission` 的固定格再加審核員的三個資料集格已落地並依實作校正：資料修正為 Alembic revision `cb38db9c3dd0`（接在 `4ae0a68be1b3` 之後，沒有 schema 變更），PRD 上限外的任務層固定格共 26 格；表、欄、索引與 CHECK 都不變；revision 把這三格中已存成開的列改成關、有改到才把版本加一、不寫稽核、`downgrade` 不還原；§`admin_role_permission` 的寫入者與 §`admin_role_permission_version` 的寫入者寫上 revision 編號；ER 兩張表的說明同步；已落地張數不變 | 規劃列的「（規劃，待實作後校正）」；寫入者的審核員三格 revision 沒有編號 | [#1028](https://github.com/label-suite/label-suite/issues/1028) |
 | 2026-12-18 | 標記作業的九張表已落地並依實作校正：Alembic revision `4ae0a68be1b3`（接在 `5fc62f3609c4` 之後）只建表與索引，兩種資料庫都不改既有表、不寫資料，降版時有資料也只刪這九張；每個唯一、索引與 FK 都照 model 給明確名稱，CHECK 的值由 `backend/app/modules/task/work_states.py` 推出；`task_run_cycle.rejection_reason` 加伺服器預設 `''`；九張表標上已落地 | 已落地 21 張 → 30 張；九張表的規劃標記；`rejection_reason` 沒有寫預設值 | [#772](https://github.com/label-suite/label-suite/issues/772) |
 | 2026-12-18 | 標記作業共用資料表（規劃，待 Alembic 落地後校正）：`run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event` 九張一起落地，`task_trial_iaa_result`、`task_annotation_exclusion` 與 `review` 組不在其中；`dataset` 組還沒有表，`task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 先不帶 FK，由 `dataset` 組的 migration 補上；新增四個 DB 限制：同任務最多一輪沒關掉（部分唯一）、執行項目的週期等於父執行的週期（複合 FK，`task_run` 加父鍵 `(id, task_run_cycle_id)`）、一個指派名額至多一份沒有放棄的標記紀錄（部分唯一），以及正式標記的發布重試鍵寫明是部分唯一；`task_sample_snapshot.requested_sampling_value` 的「試標非空、正式標記為空」改標應用層（標記階段在另一張表，CHECK 看不到），DB 只留 `>= 1`；`task_annotation_assignment` 加 `(task_id, assignee_membership_id)` 索引與寫入者表，`annotation_record` 加 `(task_id, author_membership_id, status)` 索引；`annotation_record.abandoned_at` 與寫入者照規格 03-03 改成停用、移除或重新指派都會寫；`annotation_history_event.action` 寫出八個值；`submission` 的寫入者照 ADR-003 D14 改成定稿時系統建立，觸發成員與人工重送列為§待決 第 4 列；front matter 與 ER 圖說明的張數、欄數改為與§規模一致；附錄的限制條數重數為 32／24；`task_sample_snapshot.target_agreement_overrides`、`annotation_record.answer_payload`、`annotation_history_event.result_snapshot` 的型別照 `task` 組已落地的 JSON 欄改成 `jsonb`（Lite 層是 JSON 文字），空值存 SQL `NULL`、不存 JSON 的 `null` | `abandoned_at` 只寫「未提交重派時寫一次」；`requested_sampling_value` 標成 CHECK；`submission` 的寫入者寫「端點建立」；front matter 寫 47 張、399 欄；附錄寫 28／24；三個 JSON 欄是 `json` | [#772](https://github.com/label-suite/label-suite/issues/772) |
 | 2026-12-17 | 03-03 成員管理的兩張表、`task` 第三批兩欄與 `task_membership` 的父鍵已落地並依實作校正：Alembic revision `5fc62f3609c4`（接在 `be8c6af4c475` 之後），兩種資料庫都不重建既有表，`task` 有列時也能升降級；`min_annotators` 的 CHECK 在 PostgreSQL 也寫成欄位自己的約束，與 SQLite 同一句 `ADD COLUMN`；§`task` 的已落地標記與分批落地兩段、§`task_membership` 的 `id` 列、§`task_reviewer_roster_member`、§`task_member_invitation` 標上 revision 與約束名稱 | 已落地 19 張 → 21 張；`task` 第三批與兩張表的規劃標記；PostgreSQL 以 `ADD CONSTRAINT` 加 `min_annotators` 的 CHECK | [#766](https://github.com/label-suite/label-suite/issues/766) |
