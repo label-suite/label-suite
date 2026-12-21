@@ -825,6 +825,8 @@
     }
     .toast.show { opacity: 1; transform: translateY(0); }
     .toast.error { background: var(--color-error); }
+    /* W13：警告提示沿用 toast 元件的 warning 色系（同 account/profile.html 的 .toast.warning）。 */
+    .toast.warning { background: var(--color-warning-bg); border: 1px solid var(--color-warning-border); color: var(--color-warning); }
     /* UXC-07（#423, G-39）：error 不自動消失，所以要有關閉鈕；隱藏時以 visibility
        把關閉鈕移出 Tab 順序，延遲 0s 讓淡出照樣播完。 */
     .toast { visibility: hidden; transition: opacity var(--dur-normal), transform var(--dur-normal), visibility 0s linear var(--dur-normal); }
@@ -7756,10 +7758,32 @@ function interpolate(template, payload) {
      重現後兩者；`conflict` 重現內容已過時（W14）。檢查通過後才進到這一步，呼叫端在 deferred 那一輪才真的寫入。
      回傳 true 表示這次先延後，呼叫端要 return。 */
   var sectionSaveCommitting = false;
+  /* W14：每個區塊自己的過時訊息列，第一次用到時接在卡片最下方。 */
+  function getSaveConflictAlert(saveBtn) {
+    var section = saveBtn && saveBtn.closest('.settings-section');
+    if (!section) return null;
+    var alertId = saveBtn.id + 'ConflictAlert';
+    var node = document.getElementById(alertId);
+    if (!node) {
+      node = document.createElement('p');
+      node.className = 'inline-error';
+      node.id = alertId;
+      node.setAttribute('role', 'alert');
+      section.appendChild(node);
+    }
+    return node;
+  }
+
+  /* 只在離開編輯（「取消」或「放棄變更」）時收起過時訊息、恢復「儲存」；改欄位不會清掉它。 */
   function releaseSaveConflict(saveBtn, editMode) {
     if (editMode || !saveBtn || saveBtn.dataset.saveConflict !== 'true') return;
     delete saveBtn.dataset.saveConflict;
     saveBtn.disabled = false;
+    var conflictAlert = document.getElementById(saveBtn.id + 'ConflictAlert');
+    if (conflictAlert) {
+      conflictAlert.textContent = '';
+      conflictAlert.classList.remove('show');
+    }
   }
   function deferSectionSave(buttonId, showError, cancelFn, rerun) {
     if (sectionSaveCommitting) return false;
@@ -7780,11 +7804,16 @@ function interpolate(template, payload) {
       }
       if (sim === 'conflict') {
         /* W14（#764 clarification Q9）：同一任務在別的頁籤或別人先存了。留在編輯、內容
-           保留，卡片最下方寫原因；「儲存」停用，直到放棄變更離開編輯
-           （releaseSaveConflict()）才恢復。 */
-        showError(t('settingsSaveConflict'));
+           保留，卡片最下方另一行寫原因；「儲存」停用，直到放棄變更離開編輯
+           （releaseSaveConflict()）才恢復。原因不放在欄位檢查共用的那一行：那一行
+           在改欄位時會被清掉，留下一顆沒有說明的停用鈕。 */
         button.disabled = true;
         button.dataset.saveConflict = 'true';
+        var conflictAlert = getSaveConflictAlert(button);
+        if (conflictAlert) {
+          conflictAlert.textContent = t('settingsSaveConflict');
+          conflictAlert.classList.add('show');
+        }
         return;
       }
       if (sim === 'status_changed') {
@@ -8893,7 +8922,8 @@ function interpolate(template, payload) {
   function saveSettingsEdit() {
     if (!isSettingsEditable()) return;
     if (state.codeDraftDirty) {
-      setSettingsEditError(t('settingsCodeUnsaved'));
+      /* W13（#764 ui-design 其他字面「沒套用就儲存的提示呈現」）：以警告提示顯示，不是欄位錯誤。 */
+      showToast(t('settingsCodeUnsaved'), 'warning');
       return;
     }
     if (!validateLabelingEdit()) return;
@@ -12898,6 +12928,7 @@ function interpolate(template, payload) {
     var toast = document.getElementById('toast');
     document.getElementById('toastMsg').textContent = msg;
     toast.classList.toggle('error', variant === 'error');
+    toast.classList.toggle('warning', variant === 'warning');
     document.getElementById('toastClose').setAttribute('aria-label', t('toastClose'));
     toast.classList.add('show');
     clearTimeout(toastTimer);
