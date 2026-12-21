@@ -32,4 +32,4 @@
 
 ## 業務行為
 
-連回規格 [`06-admin/01-user-management.mdx`](../../../docs/specs/06-admin/01-user-management.mdx)。UXC 落點：UXC-07（`TOAST_DURATIONS`，`:1463`）、UXC-10（只有新增與編輯可點遮罩關閉，`:1249`；停用確認按 Enter 送出，`:1261`）、UXC-11（`:960`）。
+連回規格 [`06-admin/01-user-management.mdx`](../../../docs/specs/06-admin/01-user-management.mdx)。UXC 落點：UXC-07（`TOAST_DURATIONS`，`:1470`）、UXC-10（只有新增與編輯可點遮罩關閉，`:1256`；停用確認按 Enter 送出，`:1268`）、UXC-11（`:960`）。
