@@ -7,7 +7,10 @@ the database side of spec ``role-permission-matrix`` "預設矩陣的平台層�
 from the registry, so a wrong registry value and a wrong migration value both fail.
 
 Nothing here writes the matrix; ``matrix_db`` is used so a matrix changed by an earlier
-test on a shared PostgreSQL database is reset first.
+test on a shared PostgreSQL database is reset first. The reset writes the admin-group seed
+and then turns the reviewer's three dataset cells off, as the later data-fix revision does,
+but leaves the version at the fixture baseline of 1; the version of a database rebuilt by
+the real migrations (2) is checked by the schema tests.
 """
 
 import pytest
@@ -45,9 +48,9 @@ TASK_INITIAL: dict[str, tuple[bool, bool, bool]] = {
     "dataset.ingestion.create": (ON, OFF, OFF),
     "annotation.annotate": (OFF, OFF, ON),
     "annotation.review": (OFF, ON, OFF),
-    "dataset.stats.view": (ON, ON, OFF),
-    "dataset.quality.view": (ON, ON, OFF),
-    "dataset.ingestion.view": (ON, ON, OFF),
+    "dataset.stats.view": (ON, OFF, OFF),
+    "dataset.quality.view": (ON, OFF, OFF),
+    "dataset.ingestion.view": (ON, OFF, OFF),
 }
 """Enabled task-layer key -> (project leader, reviewer, annotator), spec 06-02 §預設矩陣."""
 

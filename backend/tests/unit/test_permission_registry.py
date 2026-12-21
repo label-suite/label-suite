@@ -84,10 +84,10 @@ TASK_INITIAL: dict[str, tuple[bool, bool, bool]] = {
     "annotation.review": (False, True, False),
     "annotation.exception.resolve": (True, False, False),
     "annotation.dispute.adjudicate": (True, False, False),
-    "dataset.stats.view": (True, True, False),
-    "dataset.quality.view": (True, True, False),
+    "dataset.stats.view": (True, False, False),
+    "dataset.quality.view": (True, False, False),
     "dataset.export": (True, False, False),
-    "dataset.ingestion.view": (True, True, False),
+    "dataset.ingestion.view": (True, False, False),
     "dataset.ingestion.create": (True, False, False),
 }
 
@@ -121,7 +121,7 @@ SECTIONS: dict[str, str] = {
 
 ADMIN_KEYS = {key for key, section in SECTIONS.items() if section == "admin"}
 
-# 06-02 §固定格不能改 第 1 條 and 第 6 條: (role_key, key) -> permanent value. The 23
+# 06-02 §固定格不能改 第 1 條 and 第 6 條: (role_key, key) -> permanent value. The 26
 # task-layer cells outside the PRD ceiling are fixed off.
 FIXED: dict[tuple[str, str], bool] = {
     **{("super_admin", key): True for key in ADMIN_KEYS},
@@ -144,10 +144,13 @@ FIXED: dict[tuple[str, str], bool] = {
     ("annotator", "annotation.exception.resolve"): False,
     ("reviewer", "annotation.dispute.adjudicate"): False,
     ("annotator", "annotation.dispute.adjudicate"): False,
+    ("reviewer", "dataset.stats.view"): False,
     ("annotator", "dataset.stats.view"): False,
+    ("reviewer", "dataset.quality.view"): False,
     ("annotator", "dataset.quality.view"): False,
     ("reviewer", "dataset.export"): False,
     ("annotator", "dataset.export"): False,
+    ("reviewer", "dataset.ingestion.view"): False,
     ("annotator", "dataset.ingestion.view"): False,
     ("reviewer", "dataset.ingestion.create"): False,
     ("annotator", "dataset.ingestion.create"): False,
@@ -280,7 +283,7 @@ def test_the_registry_cannot_be_changed_at_runtime() -> None:
 
 # --- the PRD ceiling (task-layer-authz design D2; clarification Q1, Q2) -----------------
 
-# Spec 06-02 §固定格不能改 第 6 條: the 23 task-layer cells outside the PRD ceiling.
+# Spec 06-02 §固定格不能改 第 6 條: the 26 task-layer cells outside the PRD ceiling.
 TASK_OUTSIDE_CEILING: set[tuple[str, str]] = {
     ("annotator", "task.detail.view"),
     ("reviewer", "task.detail.edit"),
@@ -298,10 +301,13 @@ TASK_OUTSIDE_CEILING: set[tuple[str, str]] = {
     ("annotator", "annotation.exception.resolve"),
     ("reviewer", "annotation.dispute.adjudicate"),
     ("annotator", "annotation.dispute.adjudicate"),
+    ("reviewer", "dataset.stats.view"),
     ("annotator", "dataset.stats.view"),
+    ("reviewer", "dataset.quality.view"),
     ("annotator", "dataset.quality.view"),
     ("reviewer", "dataset.export"),
     ("annotator", "dataset.export"),
+    ("reviewer", "dataset.ingestion.view"),
     ("annotator", "dataset.ingestion.view"),
     ("reviewer", "dataset.ingestion.create"),
     ("annotator", "dataset.ingestion.create"),
@@ -331,13 +337,13 @@ def test_every_cell_that_starts_on_is_inside_the_ceiling() -> None:
             assert not value or spec.ceiling[role], (key, role)
 
 
-def test_the_task_layer_has_exactly_the_23_cells_outside_the_ceiling() -> None:
-    """Source: spec 06-02 §固定格不能改 第 6 條 (23 cells, 15 of them on enabled keys)."""
+def test_the_task_layer_has_exactly_the_26_cells_outside_the_ceiling() -> None:
+    """Source: spec 06-02 §固定格不能改 第 6 條 (26 cells, 18 of them on enabled keys)."""
     outside = _outside("task")
 
     assert outside == TASK_OUTSIDE_CEILING
-    assert len(outside) == 23
-    assert len({cell for cell in outside if cell[1] not in PENDING_KEYS}) == 15
+    assert len(outside) == 26
+    assert len({cell for cell in outside if cell[1] not in PENDING_KEYS}) == 18
 
 
 def test_the_platform_cells_outside_the_ceiling_are_exactly_the_fixed_off_ones() -> None:

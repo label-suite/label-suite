@@ -4,7 +4,7 @@ description: 'main 上每個 /api/v1 端點開給誰：系統角色、任務成�
 category: '架構'
 tags: [架構, 後端, API, 授權]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-17'
+updatedAt: '2026-12-21'
 ---
 
 # 端點授權
@@ -144,6 +144,7 @@ updatedAt: '2026-12-17'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-21 | 審核員的「看任務統計」「看品質分析」「看資料匯入與版本」三格移出 PRD 權限矩陣上限已落地並依實作校正：`getRoleMatrix` 回這三格 `fixed` 為真、`allowed` 為假，存成開時整份不回；`updateRoleMatrix` 擋下把它們打開；授權依賴、放行的角色、對到的 PRD 格與回應欄位都和規劃相同，§端點 正文不改（[§端點](#端點)） | 同日規劃列的「待實作後依程式校正」 | [#1028](https://github.com/label-suite/label-suite/issues/1028) |
 | 2026-12-21 | 審核員的「看任務統計」「看品質分析」「看資料匯入與版本」三格移出 PRD 權限矩陣上限（規劃，待實作後依程式校正）：`getRoleMatrix` 回這三格 `fixed` 為真、`allowed` 為假，`updateRoleMatrix` 擋下把它們打開，上限外的任務層格共 26 格；放行的角色、對到的 PRD 格與遮蔽都不變，沒有超出 PRD 權限矩陣（審核員在「05 資料集分析」「05 資料匯入與版本」為 `—`）；`getTaskRoleSummary`、`getDashboardEntryAccess` 不變（[§端點](#端點)） | 兩個端點的「23 個任務層格」 | [#1028](https://github.com/label-suite/label-suite/issues/1028) |
 | 2026-12-17 | 03-03 標記說明、抽樣設定、審核設定與成員管理的十五個端點已落地並依實作校正：§端點 開頭段的端點數改為六十六（任務模組二十七）、CSRF 清單外的寫入改為實際的端點組；十五列與 `getTaskSettingsDetail` 的遮蔽欄拿掉規劃標記，處理位置照實作寫出（成員與邀請識別碼、附件的版本組別序號都在授權之後轉換，格式不對回 `404`；成員異動先 `lock_task`；邀請寄出之後才寫入）；放行的角色、對到的 PRD 格、第 4 步與遮蔽和規劃相同；§已知限制 第 4 步那一列改為兩個條件都已掛上（[§端點](#端點)、[§已知限制](#已知限制)） | 同日規劃列的十五個端點的規劃狀態 | [#766](https://github.com/label-suite/label-suite/issues/766) |
 | 2026-12-17 | `updateTaskReviewRoster` 改掛 `task.members.manage`（審核名冊歸在成員管理，仍對到 PRD「03 任務詳情」的 `E`，只放行專案負責人）；名冊人選的讀取 `getTaskReviewRoster` 與寫入一致，也掛 `task.members.manage` | 同日規劃列的 `updateTaskReviewRoster` 掛 `task.detail.edit` | [#766](https://github.com/label-suite/label-suite/issues/766) |

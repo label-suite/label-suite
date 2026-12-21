@@ -14,8 +14,11 @@ derived from ``initial`` or ``fixed``: an initial value may be narrower than the
 Fixed cells come from two places. A system-layer key lists its fixed cells by hand (spec
 06-02 §固定格不能改 第 1 條). A task-layer key derives them from its ceiling: every cell
 outside the ceiling is fixed off, and no cell inside it is fixed (第 6 條、第 7 條), so the
-23 task-layer cells outside the ceiling cannot be saved on and a stored ``True`` on any of
-them makes the whole stored matrix untrusted.
+26 task-layer cells outside the ceiling cannot be saved on and a stored ``True`` on any of
+them makes the whole stored matrix untrusted. They include the reviewer's three dataset
+cells (``dataset.stats.view``, ``dataset.quality.view``, ``dataset.ingestion.view``):
+dataset analysis is the project leader's, so those cells start off and stay off (spec
+06-02 §預設矩陣 第 2、7 條).
 
 ``applicable_cells()`` derives the 62 applicable cells and their initial values from
 this registry. It is the reference the integration parity test compares the migrated
@@ -245,20 +248,20 @@ _SPECS: tuple[PermissionSpec, ...] = (
         ceiling=_inside(True, False, False), enabled=False,
     ),
     _task(
-        _K.DATASET_STATS_VIEW, "dataset", True, True, False,
-        ceiling=_inside(True, True, False),
+        _K.DATASET_STATS_VIEW, "dataset", True, False, False,
+        ceiling=_inside(True, False, False),
     ),
     _task(
-        _K.DATASET_QUALITY_VIEW, "dataset", True, True, False,
-        ceiling=_inside(True, True, False),
+        _K.DATASET_QUALITY_VIEW, "dataset", True, False, False,
+        ceiling=_inside(True, False, False),
     ),
     _task(
         _K.DATASET_EXPORT, "dataset", True, False, False,
         ceiling=_inside(True, False, False),
     ),
     _task(
-        _K.DATASET_INGESTION_VIEW, "dataset", True, True, False,
-        ceiling=_inside(True, True, False),
+        _K.DATASET_INGESTION_VIEW, "dataset", True, False, False,
+        ceiling=_inside(True, False, False),
     ),
     _task(
         _K.DATASET_INGESTION_CREATE, "dataset", True, False, False,

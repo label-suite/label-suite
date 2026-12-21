@@ -74,10 +74,10 @@ async def create_task_invitation_acceptance(
 async def get_task_role_summary(
     request: Request, response: Response, principal: Caller, service: Summaries
 ) -> ApiResponse[TaskRoleSummaryData]:
-    """Return the task roles the signed-in account holds in any open task.
+    """Return the task roles the signed-in account holds in any task that is not archived.
 
-    Only the role names, each once: no task is named. Invited, disabled or removed
-    memberships and archived tasks do not count.
+    Only the role names, each once: no task is named. A completed task counts; invited,
+    disabled or removed memberships and archived tasks do not.
     """
     data = await service.summarize(principal)
     no_store(response, by_language=False)

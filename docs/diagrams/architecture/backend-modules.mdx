@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-18'
+updatedAt: '2026-12-21'
 ---
 
 # 後端模組與基礎建設
@@ -1737,7 +1737,7 @@ Seeder 管理員只能由 `app/scripts/create_seeder.py` 建立；使用者管�
 
 讀整份矩陣與儲存都先判斷**已儲存的矩陣是否可信**：有白名單外的鍵、固定格的值不對，或結構不完整（啟用中的鍵缺適用列、錯層的列、認不得的角色、角色層級與角色對不上）就整份拒絕，回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID` 並記一行 WARNING（只記各種問題的筆數），不回任何一格、不寫任何東西、不還原預設值。儲存再依序判斷：送上的內容（五個拒絕條件屬應用規則錯誤，回 `400 ADMIN_ROLE_MATRIX_INVALID`，`errors` 依矩陣顯示順序逐格列出）、版本（鎖版本列時版本不符回 `409 ADMIN_ROLE_MATRIX_CONFLICT`，版本列在授權之後才消失則記 WARNING 回 `403 PERMISSION_DENIED`）、有沒有變更（與已儲存的列逐格比，沒有差異就 rollback、版本不加、不寫稽核，回 `changed` 為假）；有變更才在同一筆交易改有差異的格、版本加一、寫一筆 `role_permission.updated` 稽核並 commit。
 
-固定格有兩種來源，判斷都只讀 `PermissionSpec.fixed`：平台層的 12 格逐鍵寫在 `app/core/permissions.py`；任務層的 26 格是 PRD 上限外的格（含審核員的「看任務統計」「看品質分析」「看資料匯入與版本」三格），由同一份登錄表從 `ceiling` 推出、一律固定關。所以送上的內容把其中任一格設成開回 `400 ADMIN_ROLE_MATRIX_INVALID`（`fixed_cell`），已儲存的列裡任一格是開就整份不可信，讀整份矩陣回的 `fixed` 對這 26 格也為真。升版時有兩個資料修正 revision：先把已存成開的 23 格改成關，再把審核員的那三格已存成開的改成關；有改到才把版本加一，不寫稽核，`downgrade` 不還原。
+固定格有兩種來源，判斷都只讀 `PermissionSpec.fixed`：平台層的 12 格逐鍵寫在 `app/core/permissions.py`；任務層的 26 格是 PRD 上限外的格（含審核員的「看任務統計」「看品質分析」「看資料匯入與版本」三格），由同一份登錄表從 `ceiling` 推出、一律固定關。所以送上的內容把其中任一格設成開回 `400 ADMIN_ROLE_MATRIX_INVALID`（`fixed_cell`），已儲存的列裡任一格是開就整份不可信，讀整份矩陣回的 `fixed` 對這 26 格也為真。升版時有兩個資料修正 revision：`62c090bfe99d` 先把已存成開的 23 格改成關，`cb38db9c3dd0` 再把審核員的那三格已存成開的改成關（各自帶字面清單，不讀登錄表）；有改到才把版本加一，不寫稽核，`downgrade` 不還原。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
@@ -4616,6 +4616,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-21 | 審核員的三個資料集格移出 PRD 上限已落地並依實作校正：`permissions.py` 三個鍵的審核員欄改為上限外、初始值為關，上限外的任務層格 26 格；資料修正 revision 為 `cb38db9c3dd0`，§admin 固定格段補上兩個 revision 編號；`admin`、`authz.py`、`task` 與 `dashboard` 的程式沒有改，分層表、Class 圖與 Sequence 圖和規劃相同（[§admin](#admin)） | 同日規劃列的「待實作後依程式校正」 | [ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-21 | 審核員的三個資料集格移出 PRD 上限（規劃，待實作後依程式校正）：`permissions.py` 的 `ceiling` 把審核員的 `dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view` 改為上限外、初始值改為關，上限外的任務層格共 26 格；`admin` 與 `authz.py` 不改程式；加第二個資料修正 revision 只處理這三格，不動 `62c090bfe99d`；沒有新端點，`task` 的任務角色摘要與 `dashboard` 的入口格都不改（[§admin](#admin)） | 本節同日前的「23 格」 | [ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-18 | 標記作業資料已落地並依實作校正：九張表以 revision `4ae0a68be1b3` 落地；`AnnotatorWorkRelease` 登錄進 `MEMBERSHIP_LAPSE_HANDLERS`、`RecordedWorkload` 是 `TASK_WORKLOAD`、`current_record` 是標記員讀自己作答的出口；「未關閉週期」以 `task_run_id IN` 子查詢表示；`abandon_drafts` 只轉 `saved` 的紀錄，`release_unsubmitted` 同時寫名額的 `updated_at`；`AnnotationRecordRow.status` 是 `AnnotationRecordStatus`；§預定模組與資料表歸屬、§task 的 Models 列、§03-03 成員管理 的交接點、數字來源、分層表、Class 圖與 Sequence 圖、§標記作業資料、§測試輔助（加 `support/annotation_work.py`）與 §已知限制 改成現況（[§標記作業資料](#標記作業資料)、[§03-03 成員管理](#03-03-成員管理)、[§已知限制](#已知限制)） | 同日規劃列的「待實作後依程式校正」與各處「規劃中」；§已知限制「交接處理器目前是空的、`TASK_WORKLOAD` 一律回零」 | [#772](https://github.com/label-suite/label-suite/issues/772) |
 | 2026-12-18 | 標記作業資料（規劃，待實作後依程式校正）：`task` 加 [§標記作業資料](#標記作業資料)，九張表的 model 各一個檔案、CHECK 值集中在 `work_states.py`；`service/annotation_work.py` 的 `AnnotatorWorkRelease` 登錄進 `MEMBERSHIP_LAPSE_HANDLERS`，標記員停用或移除時先鎖住受派的名額、草稿轉 `abandoned`、未提交的名額受派者改空值，已提交的保留；`workload.py` 的 `RecordedWorkload` 取代 `NoWorkRecorded`，只有未送出的標記作業數讀真實資料；`current_record` 是標記員讀自己作答的唯一出口，接手的人讀不到前任；約束一律明確命名、JSON 欄加 `none_as_null`；§已知限制 加標記作業的鎖順序、改寫引用登入狀態那一列；§預定模組與資料表歸屬 的 `task` 現況、§task 的 Models 列、§03-03 成員管理 的交接點與數字來源、停用的 Sequence 圖與 §已知限制 同步（[§標記作業資料](#標記作業資料)、[§03-03 成員管理](#03-03-成員管理)） | `MEMBERSHIP_LAPSE_HANDLERS` 是空的、`TASK_WORKLOAD` 一律回零 | [#772](https://github.com/label-suite/label-suite/issues/772) |

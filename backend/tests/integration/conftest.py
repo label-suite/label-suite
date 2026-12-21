@@ -6,8 +6,8 @@ eight account tables and the avatar orphan scan cursor, which has no foreign key
 cascade from, are emptied before and after each test; emptying ``users`` lifts the
 Seeder protection triggers for that one delete. The task tables point at ``users``
 with ``RESTRICT``, so they are emptied first in the same transaction. ``matrix_db`` rewrites
-the role permission matrix to the admin-group migration's initial cells and
-version before and after each test that writes it. ``reset_audit_schema`` empties the
+the role permission matrix to the registry's initial cells and version 1 before and after
+each test that writes it. ``reset_audit_schema`` empties the
 append-only ``audit_events`` the only way it can be emptied: by stepping its revision
 down and up again.
 """
@@ -18,7 +18,7 @@ from typing import cast
 
 import pytest
 from alembic.script import ScriptDirectory
-from sqlalchemy import delete, insert, inspect, text
+from sqlalchemy import delete, insert, inspect, text, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.modules.account.models import (
@@ -174,6 +174,9 @@ ACCOUNT_REVISION = "7bf0f909ce8f"
 ADMIN_REVISION = "4180e5b4471c"
 """The admin-group revision, whose literal seed ``reset_matrix`` writes back."""
 
+REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
+"""The data-fix revision whose ``REVIEWER_DATASET_CELLS`` ``reset_matrix`` turns off."""
+
 REGISTRATION_REVISION = "35fe8f207552"
 """The registration-request revision; the password-link tables sit directly on top of it."""
 
@@ -185,18 +188,41 @@ def _admin_seed() -> Callable[[datetime], list[dict[str, object]]]:
     return cast(Callable[[datetime], list[dict[str, object]]], script.module._initial_cells)
 
 
-async def reset_matrix(engine: AsyncEngine) -> None:
-    """Rewrite the two matrix tables to the 62 initial cells and version 1.
+def _reviewer_dataset_cells() -> tuple[tuple[str, str], ...]:
+    """Return the reviewer data-fix revision's own literal list of the cells it turns off."""
+    script = ScriptDirectory.from_config(alembic_config()).get_revision(REVIEWER_DATASET_REVISION)
+    assert script is not None
+    return cast(tuple[tuple[str, str], ...], script.module.REVIEWER_DATASET_CELLS)
 
-    Deletes every row of both tables and inserts the admin-group migration's literal
-    seed again, so no migration runs and any later revision's tables and rows are left
-    as they are (authz-steps-3-4 design D9).
+
+async def reset_matrix(engine: AsyncEngine) -> None:
+    """Rewrite the two matrix tables to the registry's 62 initial cells and version 1.
+
+    Deletes every row of both tables, inserts the admin-group migration's literal seed
+    again and then turns off the cells the reviewer data-fix revision lists, so no
+    migration runs and any later revision's tables and rows are left as they are
+    (authz-steps-3-4 design D9). The version stays at 1 on purpose: the reset only
+    restores the registry's initial cells, and 1 is the shared fixture baseline, even
+    though a database migrated to head holds version 2 because the data fix bumped it.
+    That version 2 is checked by the tests that rebuild the matrix with the migrations
+    (sidebar-task-role-disable design D2).
     """
     now = datetime.now(UTC)
+    m = AdminRolePermission
     async with engine.begin() as conn:
         await conn.execute(delete(AdminRolePermissionVersion))
-        await conn.execute(delete(AdminRolePermission))
-        await conn.execute(insert(AdminRolePermission), _admin_seed()(now))
+        await conn.execute(delete(m))
+        await conn.execute(insert(m), _admin_seed()(now))
+        for role_key, permission_key in _reviewer_dataset_cells():
+            await conn.execute(
+                update(m)
+                .where(
+                    m.role_type == "task",
+                    m.role_key == role_key,
+                    m.permission_key == permission_key,
+                )
+                .values(allowed=False)
+            )
         await conn.execute(
             insert(AdminRolePermissionVersion), [{"id": 1, "version": 1, "updated_at": now}]
         )

@@ -1,6 +1,6 @@
 """Integration tests that the database does not guard the task-layer fixed cells.
 
-Covers spec ``role-permission-matrix`` "任務層的固定格由儲存規則擋，資料庫層不擋". The 23
+Covers spec ``role-permission-matrix`` "任務層的固定格由儲存規則擋，資料庫層不擋". The 26
 task-layer cells outside the PRD ceiling are fixed off, but no CHECK enforces it: the save
 rules refuse them, the read refuses a matrix that stores one on, and authorization
 intersects every cell with the ceiling (role-ceiling-fixed-cells design D2, system-design
@@ -27,11 +27,11 @@ TASK_CELLS_OUTSIDE_CEILING = sorted(
     for role, inside in spec.ceiling.items()
     if not inside
 )
-"""The 23 task-layer cells outside the PRD ceiling, from the registry."""
+"""The 26 task-layer cells outside the PRD ceiling, from the registry."""
 
 
-def test_there_are_23_task_cells_outside_the_ceiling() -> None:
-    assert len(TASK_CELLS_OUTSIDE_CEILING) == 23
+def test_there_are_26_task_cells_outside_the_ceiling() -> None:
+    assert len(TASK_CELLS_OUTSIDE_CEILING) == 26
 
 
 @pytest.mark.parametrize(

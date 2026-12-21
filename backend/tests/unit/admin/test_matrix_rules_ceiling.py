@@ -1,4 +1,4 @@
-"""Unit tests for the matrix rules on the 23 task-layer cells outside the PRD ceiling.
+"""Unit tests for the matrix rules on the 26 task-layer cells outside the PRD ceiling.
 
 A cell outside the ceiling is a fixed cell: a submission that turns it on is refused as
 ``fixed_cell`` and a stored row holding it on counts as one fixed violation. The project
@@ -51,8 +51,16 @@ def _stored(role: str, key: str, allowed: bool) -> list[StoredCell]:
     ]
 
 
-def test_there_are_23_cells_outside_the_ceiling() -> None:
-    assert len(OUTSIDE) == 23
+def test_there_are_26_cells_outside_the_ceiling() -> None:
+    assert len(OUTSIDE) == 26
+
+
+@pytest.mark.parametrize(
+    "key", ["dataset.stats.view", "dataset.quality.view", "dataset.ingestion.view"]
+)
+def test_the_reviewer_dataset_cells_are_outside_the_ceiling(key: str) -> None:
+    assert ("reviewer", key) in OUTSIDE
+    assert ("project_leader", key) not in OUTSIDE
 
 
 @pytest.mark.parametrize(("role", "key"), OUTSIDE)
