@@ -1561,21 +1561,24 @@
     },
     {
       "id": "07-01-S05",
+      "owner": "e2e",
       "status": "partial",
-      "issue": 1028,
-      "note": "The task-members-settings change (#766) only covers part: the sidebar Vitest verifies the third item reads 標記作業 from an injected role source; an annotator on the current task's own page waits for #1028."
+      "issue": 773,
+      "note": "The sidebar-task-role-disable change (#1028) verifies the sidebar half: with the current task's role reported as annotator, the third item reads 標記作業 and links to /annotation/annotation-list?entry=nav (sidebar-task-roles.spec.ts, sidebar-nav-model.test.ts). The annotation list as the current task's annotator's own page does not exist yet and goes to #773 (clarification Q1). Both layers carry this ID, and e2e owns it because the real task detail page reports the role to the real sidebar; the unit test checks the same rule on the model."
     },
     {
       "id": "07-01-S06",
+      "owner": "e2e",
       "status": "partial",
-      "issue": 1028,
-      "note": "The task-members-settings change (#766) only covers part: the sidebar Vitest verifies the role label reads 標記員 from an injected role source; an annotator on the current task's own page waits for #1028."
+      "issue": 773,
+      "note": "The sidebar-task-role-disable change (#1028) verifies the sidebar half: with the current task's role reported as annotator, the role label reads 標記員 (sidebar-task-roles.spec.ts, sidebar-nav-model.test.ts). An annotator's own page in the annotation module goes to #773 (clarification Q1). Both layers carry this ID, and e2e owns it because the label is read from the real sidebar in the browser; the unit test checks the model."
     },
     {
       "id": "07-01-S14",
+      "owner": "e2e",
       "status": "partial",
-      "issue": 1028,
-      "note": "The task-members-settings change (#766) only covers part: sidebar-task-roles.spec.ts verifies a non-empty role source lets the click through to the annotation list's address; the annotation list itself waits for #1028."
+      "issue": 773,
+      "note": "The sidebar-task-role-disable change (#1028) verifies the sidebar half: holding a role in another task, the click is not blocked and the first stop is /annotation/annotation-list?entry=nav, also while the summary is still loading (sidebar-task-roles.spec.ts, app-shell-layout tests). Entering the annotation list itself goes to #773 (clarification Q1). Several layers carry this ID, and e2e owns it because the real summary decides the click in the browser; the frontend tests check the same through MSW."
     },
     {
       "id": "07-01-S03",
@@ -1592,6 +1595,106 @@
       "id": "02-01-S17",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because only the browser journey checks the focus after a real retried request fails again."
+    },
+    {
+      "id": "04-01-S13",
+      "status": "partial",
+      "issue": 773,
+      "note": "The sidebar-task-role-disable change (#1028) verifies the sidebar half only: a role still held at the click is not blocked and the first stop is the annotation list with its entry mark, even if the role is removed right after (app-shell-layout.sidebar-roles.test.tsx). The list's empty state goes to #773 (clarification Q1)."
+    },
+    {
+      "id": "07-01-S99",
+      "owner": "e2e",
+      "status": "partial",
+      "issue": 738,
+      "note": "The sidebar-task-role-disable change (#1028) verifies the sidebar half: reviewing the current task while leading another, 資料集分析 is a link to /dataset/dataset-analysis-list, the click passes through that address and never through the task list (sidebar-disabled-nav.spec.ts, app-shell-layout.sidebar-roles.test.tsx, sidebar-nav-model.test.ts). The prompt on the analysis list to switch to a task they lead goes to #738 (clarification Q2). Several layers carry this ID, and e2e owns it because the real summary decides the click in the browser."
+    },
+    {
+      "id": "07-01-S100",
+      "owner": "e2e",
+      "status": "partial",
+      "issue": 738,
+      "note": "The sidebar-task-role-disable change (#1028) verifies the sidebar half: leading the current task, the click on 資料集分析 passes through /dataset/dataset-analysis-list and never through the task list. That the analysis list shows no switch prompt goes to #738 (clarification Q2). Several layers carry this ID, and e2e owns it because the real summary decides the click in the browser."
+    },
+    {
+      "id": "02-01-S02",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the three cards, the single button and the absent task list are seen on the real dashboard for a platform member with no task role; the page and section tests check the same against MSW."
+    },
+    {
+      "id": "02-01-S18",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the card texts and the absent B and C buttons are read off the real dashboard; the section test checks the same strings."
+    },
+    {
+      "id": "02-01-S19",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the language switch happens in the real browser without a reload; the page and section tests check the same strings in jsdom."
+    },
+    {
+      "id": "02-01-S20",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the only action link and its target are read off the real dashboard (the arrival on the task list is task-list.spec.ts 「卡 A 實際到達任務列表」); the page and section tests check the same href."
+    },
+    {
+      "id": "02-01-S95",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because clicking the cards in a real browser and recording the history proves no navigation; the page and section tests check the same in jsdom."
+    },
+    {
+      "id": "06-02-S33",
+      "owner": "integration",
+      "note": "Both layers fully verify the Then; integration owns it because the API test reads the task layer back cell by cell after the real migration chain, including the reviewer dataset data fix; the frontend test only draws the fixture."
+    },
+    {
+      "id": "06-02-S85",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the locks, their names and that a click changes nothing are seen in a real browser at 1470 and 390 on cells the real backend marks fixed; the API test checks the payload and the frontend tests the drawing against the fixture."
+    },
+    {
+      "id": "07-01-S13",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the membership is removed in the real database while the page stays, and the browser shows the explanation once and not after a reload; the frontend tests check the same with MSW."
+    },
+    {
+      "id": "07-01-S19",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the real summary has no project lead by the click, and the browser lands on the task list with the explanation once, gone after a reload; the frontend tests check the same with MSW."
+    },
+    {
+      "id": "07-01-S95",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the real summary draws 標記作業 disabled and a real click leaves the address unchanged; the frontend tests check the model and the component."
+    },
+    {
+      "id": "07-01-S96",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the real summary draws 資料集分析 disabled for an annotator and reviewer elsewhere and a real click leads nowhere; the unit test checks the model."
+    },
+    {
+      "id": "07-01-S97",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the hover and the bubble's text are seen in a real browser; the component test checks the same with user events."
+    },
+    {
+      "id": "07-01-S98",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because focus, the visible ring and the accessible name, state and description are read from the real browser's accessibility tree; the component tests check the same in jsdom."
+    },
+    {
+      "id": "07-01-S101",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the role is changed in the real database while the page stays and the window regains focus; the frontend tests check the refetch rule with MSW."
+    },
+    {
+      "id": "07-01-S102",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because a real administrator with no task role sees six items with the two disabled; the unit test checks the model."
+    },
+    {
+      "id": "07-01-S103",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the tap at 390, the bubble inside the window and its four-second lifetime are seen in a real browser; the component tests check the same with fake timers."
     }
   ]
 }
