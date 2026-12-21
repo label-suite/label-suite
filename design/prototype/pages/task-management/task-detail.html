@@ -73,6 +73,8 @@
     /* Q81（#1116）：麵包屑第二節是任務名稱；很長時單行截斷，title 帶完整名稱。
        任務名稱與找不到任務的說明也可以在任意處換行，不撐出橫向捲動。 */
     .breadcrumb { min-width: 0; }
+    /* 依 #1116 驗收觀察 2（#1111 W11）：根連結與分隔符不縮、不換行，長名稱只截第二節。 */
+    .breadcrumb a, .breadcrumb-sep { flex-shrink: 0; white-space: nowrap; }
     .breadcrumb-current { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .page-main-title { overflow-wrap: anywhere; }
     #taskNotFound .status-hint, #taskForbidden .status-hint { overflow-wrap: anywhere; }
