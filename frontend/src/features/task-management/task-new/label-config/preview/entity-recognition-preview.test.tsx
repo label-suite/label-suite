@@ -8,7 +8,14 @@ import { describe, expect, it } from "vitest";
 import { chosenOf, previewPrefillOf, previewRecord } from "../label-config.test-helper";
 import type { PreviewRecord } from "../preview-text";
 import { LabelPreviewPanel } from "./label-preview-panel";
-import { dragAcross, dragSelect, PAIR_RECORD, pairText } from "./span-previews.test-helper";
+import {
+  dragAcross,
+  dragSelect,
+  expectPreviewTitle,
+  gapAround,
+  PAIR_RECORD,
+  pairText,
+} from "./span-previews.test-helper";
 
 function renderEntity(
   record: PreviewRecord | null = previewRecord({ text: "服務很好但價格太高" }, { text: "input" }),
@@ -241,5 +248,18 @@ describe("EntityRecognitionPreview: the same entity twice", () => {
     for (const index of [0, 1, 0, 1]) dragSelect(pairText(index), 0, 2);
 
     expect(rows()).toEqual(["aspect王小premise(0, 2)刪除", "aspect小明hypothesis(0, 2)刪除"]);
+  });
+
+  it("titles its parts alike, each 6px above its own part and 12px below the one before", async () => {
+    const { user, text } = renderEntity();
+    dragSelect(text(), 0, 2);
+    await user.click(screen.getByRole("button", { name: "target" }));
+
+    for (const name of ["實體類型", "已標記實體"]) {
+      const title = screen.getByRole("heading", { level: 5, name });
+      expectPreviewTitle(title);
+      expect(gapAround(title)).toEqual(["gap-1.5"]);
+      expect(gapAround(title.parentElement)).toEqual(["gap-3"]);
+    }
   });
 });

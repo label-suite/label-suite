@@ -5,10 +5,17 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { plainClasses } from "@/test/plain-classes";
+
 import { CONFIRMED_DIALOGUE, chosenOf, previewRecord } from "../label-config.test-helper";
 import type { PreviewRecord } from "../preview-text";
 import { LabelPreviewPanel } from "./label-preview-panel";
-import { itemTitles, PAIR_RECORD } from "./span-previews.test-helper";
+import {
+  expectPreviewTitle,
+  gapAround,
+  itemTitles,
+  PAIR_RECORD,
+} from "./span-previews.test-helper";
 
 function renderPreview(keys: string[], record: PreviewRecord | null = null, inputFieldCount = 1) {
   return render(
@@ -256,5 +263,85 @@ describe("LabelPreviewPanel", () => {
     renderPreview(["single_label"], previewRecord({ text: "字".repeat(800) }, { text: "input" }));
 
     expect(within(genericBlock()).getByText(`${"字".repeat(500)}…`)).toBeInTheDocument();
+  });
+
+  it("draws the titles of the input, the background and a type alike", () => {
+    renderPreview(["single_label"], previewRecord({ text: "原文" }, { text: "input" }));
+    expectPreviewTitle(screen.getByRole("heading", { level: 4, name: "原始文本" }));
+    const type = screen.getByRole("heading", { level: 4, name: "單一標籤" });
+    expectPreviewTitle(type);
+    expect(gapAround(type)).toEqual(["gap-4.5"]);
+  });
+
+  it("puts the input's title 16px above one text and 8px above an item pair's", () => {
+    const { unmount } = renderPreview(["single_label"]);
+    expect(plainClasses(genericBlock(), /^gap-/)).toEqual(["gap-(--space-md)"]);
+    unmount();
+
+    renderPreview(["single_label"], PAIR_RECORD, 2);
+    expect(plainClasses(genericBlock(), /^gap-/)).toEqual(["gap-(--space-sm)"]);
+  });
+
+  it("puts no rule under the background, one between the input and the types", () => {
+    renderPreview(
+      ["free_text", "single_label"],
+      previewRecord({ text: "t", context: "背景" }, { text: "input", context: "evidence" }),
+    );
+
+    const evidence = screen.getByTestId("generation-evidence-preview");
+    expectPreviewTitle(within(evidence).getByRole("heading", { level: 4 }));
+    expect(evidence.nextElementSibling).not.toHaveAttribute("data-slot", "separator");
+    const kinds = Array.from(evidence.parentElement?.children ?? [], (child) =>
+      child.getAttribute("data-slot"),
+    );
+    expect(kinds.filter((kind) => kind === "separator")).toHaveLength(1);
+  });
+
+  it("titles the panel in 13px semibold, 6px above its note and the panel, 12px 16px and 10px inside", () => {
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["single_label"])}
+        record={null}
+        inputFieldCount={1}
+        locale="zh-TW"
+        note="說明"
+      />,
+    );
+
+    const title = screen.getByRole("heading", { level: 3, name: "標記預覽" });
+    expect(title).toHaveClass(
+      "text-(length:--text-meta)",
+      "leading-(--leading-body-zh)",
+      "font-semibold",
+      "text-foreground",
+    );
+    expect(gapAround(title)).toEqual(["gap-1.5"]);
+    expect(plainClasses(screen.getByText("說明"), /^-?m[tby]?-/)).toEqual([]);
+    const panel = genericBlock().parentElement;
+    if (panel === null) throw new Error("no panel");
+    expect(plainClasses(panel, /^p[xy]?-/)).toEqual(["px-(--space-md)", "py-3"]);
+    expect(plainClasses(panel, /^gap-/)).toEqual(["gap-2.5"]);
+  });
+
+  it("frames the input, the background and a dialogue alike, 14px 16px inside", () => {
+    const BOX = /^(?:border|rounded|bg|p[xy]?)(?:-|$)/;
+    const FRAME = ["bg-card", "border", "border-border", "px-4", "py-3.5", "rounded-(--radius-md)"];
+    const { unmount } = renderPreview(
+      ["free_text"],
+      previewRecord({ text: "原文", context: "背景" }, { text: "input", context: "evidence" }),
+    );
+    for (const name of ["原文", "背景"]) {
+      const block = screen.getByText(name);
+      expect(plainClasses(block, BOX)).toEqual(FRAME);
+      expect(plainClasses(block, /^leading-/)).toEqual(["leading-(--leading-body)"]);
+    }
+    unmount();
+
+    const turns = [{ utt_id: "u1", speaker: "A", text: "你好", reply_to: null }];
+    renderPreview(
+      ["single_label"],
+      previewRecord({ turns }, { turns: "input" }, CONFIRMED_DIALOGUE),
+    );
+    expect(plainClasses(screen.getByTestId("dialogue-thread-preview"), BOX)).toEqual(FRAME);
   });
 });

@@ -80,9 +80,9 @@
       /* Matches the dashboard's admin sample card (adminTask1 / T002,
          dashboard.data.js, runType dry_run) so the "等待 IAA 確認" stat and
          the /task-list?status=waiting_iaa_confirmation filter reconcile
-         instead of contradicting each other (issue singyichen/label-suite#186). Only this seed and
-         T018 (issue singyichen/label-suite#783) carry the status -- the dashboard stat counts
-         both: IAA confirmation follows dry-run completion (spec 014
+         instead of contradicting each other (issue singyichen/label-suite#186). Only this seed,
+         T018 (issue singyichen/label-suite#783) and T019 carry the status -- the dashboard stat
+         counts all three: IAA confirmation follows dry-run completion (spec 014
          lifecycle), and the other seeds must stay draft for the
          task-detail settings-edit tests. */
       status: 'waiting_iaa_confirmation',
@@ -296,6 +296,19 @@
       runType: 'dry_run',
       status: 'waiting_iaa_confirmation',
       updatedAt: '2026-08-22',
+      canViewDetail: true,
+      isMine: true,
+      deletedAt: ''
+    },
+    {
+      id: 'T019',
+      nameZh: '多種輸出類型示範：等待 IAA 確認',
+      nameEn: 'Several Output Types Demo: Waiting for IAA Confirmation',
+      sourceFile: 'multi-output-iaa.json',
+      outputTypes: ['single_label', 'entity_recognition', 'relation_identification', 'sequence_tagging'],
+      runType: 'dry_run',
+      status: 'waiting_iaa_confirmation',
+      updatedAt: '2026-08-23',
       canViewDetail: true,
       isMine: true,
       deletedAt: ''
