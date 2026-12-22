@@ -178,9 +178,42 @@ docker compose -f docker-compose.prod.yml up --build -d --wait --wait-timeout 30
    curl http://localhost:8080/api/v1/health
    ```
 
-Lite 層回滾時還原兩個 volume，其他步驟相同。換一台機器還原（例如原機器壞了）同樣照這幾步，只是不必刪 volume：在新機器放好 `.env`，先只起 `db`（`up -d --wait db`）還原資料庫，還原上傳檔案，再起其餘服務。備份裡有 `DATASET_DIGEST_KEY`，所以同一個識別的重送仍會回到原本的任務。
+換一台機器還原（例如原機器壞了）同樣照這幾步，只是不必刪 volume：在新機器放好 `.env`，先只起 `db`（`up -d --wait db`）還原資料庫，還原上傳檔案，再起其餘服務。備份裡有 `DATASET_DIGEST_KEY`，所以同一個識別的重送仍會回到原本的任務。
 
 不提供兩種做法：舊映像配新資料庫，因為兩份編排檔都先跑 `migrate`，舊映像不認得新的 revision，整套起不來；降版，因為有資料集時遷移會停下，定版的資料不能刪。
+
+### Lite 層的備份、升級與回滾
+
+Lite 層沒有 `db` 服務：資料庫是 `label-suite_label-suite-data` 裡的 SQLite 檔，`auth_secret` 與 `dataset_digest_key` 也在同一個 volume，上傳檔案在 `label-suite_label-suite-uploads`。SQLite 檔不能邊寫邊複製，所以先停服務，再打包兩個 volume；升級的五步裡第 2、4 步不必做，其餘與正式層相同，指令不加 `-f docker-compose.prod.yml`。
+
+```bash
+# 備份
+docker compose down
+mkdir -p backup && cp .env backup/env
+docker run --rm -v label-suite_label-suite-data:/data:ro -v "$PWD/backup":/backup alpine tar czf /backup/data.tgz -C /data .
+docker run --rm -v label-suite_label-suite-uploads:/data:ro -v "$PWD/backup":/backup alpine tar czf /backup/uploads.tgz -C /data .
+docker tag label-suite-backend:latest label-suite-backend:before-upgrade
+docker tag label-suite-frontend:latest label-suite-frontend:before-upgrade
+
+# 升級
+docker compose up --build -d --wait --wait-timeout 300
+```
+
+回滾與換一台機器還原，都是停掉服務、把兩個 volume 還原成備份、用舊映像啟動；換機器時 volume 是空的，不必先刪：
+
+```bash
+docker compose down
+cp backup/env .env
+docker volume rm label-suite_label-suite-data label-suite_label-suite-uploads   # 換機器時省略
+docker run --rm -v label-suite_label-suite-data:/data -v "$PWD/backup":/backup alpine tar xzf /backup/data.tgz -C /data
+docker run --rm -v label-suite_label-suite-uploads:/data -v "$PWD/backup":/backup alpine tar xzf /backup/uploads.tgz -C /data
+docker tag label-suite-backend:before-upgrade label-suite-backend:latest   # 換機器時省略
+docker tag label-suite-frontend:before-upgrade label-suite-frontend:latest # 換機器時省略
+docker compose up -d --no-build --wait --wait-timeout 300
+curl http://localhost:8080/api/v1/health
+```
+
+`dataset_digest_key` 在備份裡，所以還原後同一個識別的重送仍會回到原本的任務。
 
 ## 前後端分開起
 
