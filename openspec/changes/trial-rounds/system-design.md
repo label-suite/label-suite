@@ -226,12 +226,13 @@ class DatasetItemSource(Protocol):
 | 給不出的   | 答案、切分、受保護的值、來源參照、公開內容、逐筆的任何標記。單元測試鎖住兩個方法與三個欄位的名稱與型別，多一個就失敗 |
 | 擋下的原因 | `incomplete_records` 只說「有紀錄不完整」，不說哪一筆、不說測試集。要不要讓負責人看到是哪幾筆由 #1145 決定           |
 
-| 來源                   | 什麼時候用                                      | 行為                                                                                                                      |
-| :--------------------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
-| `NoDatasetSource`      | 預設（正式環境在 #1145 之前都是它）             | `binding` 一律 `None`：不能發布，**不會退回用宣告的筆數**                                                                 |
-| `StandInDatasetSource` | `DATASET_SOURCE_STAND_IN_ENABLED=true`，限 Lite | 筆數是設定裡宣告的 `dataset_record_count`；版本是 `uuid5(固定命名空間, 任務)`，第 n 筆是 `uuid5(版本, n)`。不產生任何內容 |
+| 來源                   | 什麼時候用                                      | 行為                                                                                                                                                                            |
+| :--------------------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NoDatasetSource`      | 預設（正式環境在 #1145 之前都是它）             | `binding` 一律 `None`：不能發布，**不會退回用宣告的筆數**                                                                                                                       |
+| `StandInDatasetSource` | `DATASET_SOURCE_STAND_IN_ENABLED=true`，限 Lite | 筆數是設定裡宣告的 `dataset_record_count`，**沒有宣告時 `binding` 回 `None`**，和沒有資料集相同；版本是 `uuid5(固定命名空間, 任務)`，第 n 筆是 `uuid5(版本, n)`。不產生任何內容 |
 
 - **啟動檢查**：有設 `DATABASE_URL` 又打開替身時，`Settings` 載入失敗，服務起不來（和 `IAA_STAND_IN_ENABLED` 同一處、同一種寫法）。打開時啟動記一行 WARNING。
+- **沒有宣告筆數**：`StoredSettings.dataset_record_count` 在缺鍵時丟 `KeyError`，而 `e2e/shared/task_db.py add` 與 `backend/tests/factories/tasks.py` 建的任務沒有這個鍵。替身自己先看鍵在不在，不讓概覽變成 `500`；有單元測試。
 - **認得出來**：`is_stand_in_version(task_id, version_id)` 重算比對；真的識別碼是第 4 版，不會相同。
 - **#1145 怎麼換掉**：
   1. 新增 `DatasetServiceSource`，呼叫 `dataset` service 的公開函式（`ignore_imports` 加一條 `app.modules.task.service.dataset_sources -> app.modules.dataset.service`），`get_dataset_item_source` 改回它。發布、抽樣與概覽都不改。
@@ -523,16 +524,16 @@ sequenceDiagram
 
 `DATASET_SOURCE_STAND_IN_ENABLED` 要動的檔案，做法和 `IAA_STAND_IN_ENABLED`（#767）相同；差別是只有 API 讀它，所以只傳給 `backend`：
 
-| 檔案                                              | 改什麼                                                                                                                               |
-| :------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------- |
-| `backend/app/core/config.py`                      | `Settings` 的欄位，以及和 `DATABASE_URL` 同時打開時拒絕啟動                                                                          |
-| `backend/tests/`                                  | 設定的單元測試；既有測試清掉環境變數的名單（`test_config.py`、`uvicorn_process.py`）加上它                                           |
-| `.env.example`                                    | 列出，值是 `false`；註解寫明用途、只傳給 `backend`、不可和 `DATABASE_URL` 同時打開                                                   |
-| `docker-compose.yml`                              | 只有 `backend`：`${DATASET_SOURCE_STAND_IN_ENABLED:-false}`。`docker-compose.prod.yml` 不改，任何服務都不傳                          |
-| `.github/workflows/ci.yml`                        | 編排檢查：Lite 層恰好 `backend` 拿到 `"false"`，值為空時再展開一次也一樣；正式層沒有任何服務拿到                                     |
-| `scripts/tests/ci-workflow.test.mjs`              | 鎖住上一列的三個判斷                                                                                                                 |
-| `e2e/playwright.config.ts`                        | 自起的後端帶 `"true"`，寫死在設定檔、不讀環境；`E2E_TARGET=compose` 時不傳。`e2e/static/e2e-static-checks.test.mjs` 加同樣的三個測試 |
-| `docs/development/workflow/local-development.mdx` | 環境變數表加一列；寫明沒打開時草稿不能發布，以及設了 `DATABASE_URL` 時不可打開                                                       |
+| 檔案                                              | 改什麼                                                                                                                                          |
+| :------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend/app/core/config.py`                      | `Settings` 的欄位，以及和 `DATABASE_URL` 同時打開時拒絕啟動                                                                                     |
+| `backend/tests/`                                  | 設定的單元測試；既有測試清掉環境變數的名單（`test_config.py`、`test_worker_assembly.py`、`test_run_daily_jobs.py`、`uvicorn_process.py`）加上它 |
+| `.env.example`                                    | 列出，值是 `false`；註解寫明用途、只傳給 `backend`、不可和 `DATABASE_URL` 同時打開                                                              |
+| `docker-compose.yml`                              | 只有 `backend`：`${DATASET_SOURCE_STAND_IN_ENABLED:-false}`。`docker-compose.prod.yml` 不改，任何服務都不傳                                     |
+| `.github/workflows/ci.yml`                        | 編排檢查：Lite 層恰好 `backend` 拿到 `"false"`，值為空時再展開一次也一樣；正式層沒有任何服務拿到                                                |
+| `scripts/tests/ci-workflow.test.mjs`              | 鎖住上一列的三個判斷                                                                                                                            |
+| `e2e/playwright.config.ts`                        | 自起的後端帶 `"true"`，寫死在設定檔、不讀環境；`E2E_TARGET=compose` 時不傳。`e2e/static/e2e-static-checks.test.mjs` 加同樣的三個測試            |
+| `docs/development/workflow/local-development.mdx` | 環境變數表加一列；寫明沒打開時草稿不能發布，以及設了 `DATABASE_URL` 時不可打開                                                                  |
 
 ## 權限檢查點
 
