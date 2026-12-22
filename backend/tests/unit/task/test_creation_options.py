@@ -53,7 +53,13 @@ CUES = ("text", "content", "sentence", "passage", "document", "body", "context")
 
 def _catalog(*keys: str) -> OutputTypeCatalog:
     return OutputTypeCatalog.from_entries(
-        {"key": key, "group": "single", "name": {"zh-TW": key, "en": key.title()}} for key in keys
+        {
+            "key": key,
+            "group": "single",
+            "name": {"zh-TW": key, "en": key.title()},
+            "iaa_metric": None,
+        }
+        for key in keys
     )
 
 

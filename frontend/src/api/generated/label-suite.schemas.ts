@@ -1376,6 +1376,67 @@ export interface TagListField {
 }
 
 /**
+ * The agreement metric registered for an output type; the same on the whole platform.
+ *
+ * Attributes:
+ *     name: The metric's name in the request's language.
+ *     default_threshold: The default threshold, 0 to 1; ``None`` when there is none yet.
+ */
+export interface TaskAgreementMetricOption {
+  defaultThreshold: number | null;
+  name: string;
+}
+
+/**
+ * The agreement threshold of one of the task's output types.
+ *
+ * Attributes:
+ *     output_type: The output type's key.
+ *     target_threshold: What the project leader filled in, as stored; ``None`` when
+ *         nothing was.
+ *     effective_threshold: The threshold in force: the target, or the registered default
+ *         without one. ``None`` when the output type has no default, even if a target is
+ *         stored; no number stands in for it.
+ *     was_reset: Whether a basic-info save reset it and the sampling section was not
+ *         saved since.
+ */
+export interface TaskAgreementThresholdData {
+  effectiveThreshold: number | null;
+  outputType: string;
+  targetThreshold: number | null;
+  wasReset: boolean;
+}
+
+/**
+ * The target threshold of one output type.
+ *
+ * Attributes:
+ *     output_type: The output type's key; one of the task's that has a registered default
+ *         (a rule).
+ *     target_threshold: From 0 to 1 (a rule), with any number of decimals; stored as sent.
+ */
+export interface TaskAgreementThresholdEntry {
+  outputType: string;
+  targetThreshold: number;
+}
+
+/**
+ * One output type's threshold a basic-info save would reset.
+ *
+ * Attributes:
+ *     setting: Which kind of value it is.
+ *     output_type: The output type's key; still one of the task's after the save.
+ *     current: The target threshold filled in, as stored.
+ *     after: The registered default, in force after the save.
+ */
+export interface TaskAgreementThresholdResetData {
+  after: number;
+  current: number;
+  outputType: string;
+  setting: 'agreementThreshold';
+}
+
+/**
  * The rule for guessing input fields from column names; nothing else is guessed.
  *
  * Attributes:
@@ -1435,10 +1496,10 @@ export interface TaskBasicInfoDraft {
 }
 
 /**
- * One value a basic-info save would reset.
+ * The sample a basic-info save would reset.
  *
  * Attributes:
- *     setting: Which setting.
+ *     setting: Which kind of value it is.
  *     current: Its stored value.
  *     after: Its value after the save.
  */
@@ -1452,10 +1513,12 @@ export interface TaskSettingResetData {
  * What a basic-info save would reset; nothing was written.
  *
  * Attributes:
- *     resets: Each value that differs after the save; empty when there is none.
+ *     resets: Each value that differs after the save, told apart by ``setting``: the
+ *         sample first, then the thresholds in the order of the new output types; empty
+ *         when there is none.
  */
 export interface TaskBasicInfoImpactData {
-  resets: TaskSettingResetData[];
+  resets: (TaskSettingResetData | TaskAgreementThresholdResetData)[];
 }
 
 export interface TaskBasicInfoImpactDataResponse {
@@ -1604,8 +1667,11 @@ export interface TaskOutputSettings {
  *     key: The output-type catalog key.
  *     name: The catalog name of the key in the request's language.
  *     settings: Its settings declaration.
+ *     agreement_metric: Its agreement metric, or ``None`` when it never has an
+ *         automatic one.
  */
 export interface TaskCreationOutputType {
+  agreementMetric: TaskAgreementMetricOption | null;
   key: string;
   name: string;
   settings: TaskOutputSettings;
@@ -2503,8 +2569,10 @@ export interface TaskRoleSummaryDataResponse {
  *     isolation_enabled: Whether data isolation is on.
  *     isolation_last_change: The last change of isolation, or ``None`` when it never
  *         changed.
+ *     agreement_thresholds: Exactly one item per output type, in the task's order.
  */
 export interface TaskSamplingData {
+  agreementThresholds: TaskAgreementThresholdData[];
   isolationEnabled: boolean;
   isolationLastChange: TaskIsolationChangeData | null;
   minAnnotators: number;
@@ -2522,8 +2590,13 @@ export interface TaskSamplingData {
  *     isolation_enabled: Whether data isolation is on.
  *     confirm_isolation_off: Whether the caller confirmed turning isolation off; needed
  *         only for that change.
+ *     agreement_thresholds: Every target threshold of the task; an output type that is
+ *         not listed has none afterwards. Required, so a caller that does not know the
+ *         field cannot clear them; at most ``AGREEMENT_THRESHOLDS_MAX_ENTRIES``.
  */
 export interface TaskSamplingUpdate {
+  /** @maxItems 100 */
+  agreementThresholds: TaskAgreementThresholdEntry[];
   confirmIsolationOff?: boolean;
   isolationEnabled: boolean;
   /**

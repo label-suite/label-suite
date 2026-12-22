@@ -2,8 +2,9 @@
 
 ``TaskCreationOptionsData`` is what the New Task page offers, from the platform's
 configuration only: categories, input types, the input guess, the limits and each output
-type's settings declaration. No user, task, dataset or answer content is part of it
-(Hard Rule 6).
+type's settings declaration and agreement metric. The metric and its default threshold are
+the same on the whole platform; a task's own thresholds are never part of it. No user, task,
+dataset or answer content is part of it (Hard Rule 6).
 """
 
 from typing import Annotated, Literal
@@ -24,6 +25,7 @@ __all__ = [
     "PrefillShape",
     "PreviewKind",
     "TagListField",
+    "TaskAgreementMetricOption",
     "TaskAutoInputGuess",
     "TaskCategoryOption",
     "TaskCreationLimits",
@@ -300,6 +302,18 @@ class TaskOutputSettings(ResponseModel):
     entity_source: TaskEntitySource | None
 
 
+class TaskAgreementMetricOption(ResponseModel):
+    """The agreement metric registered for an output type; the same on the whole platform.
+
+    Attributes:
+        name: The metric's name in the request's language.
+        default_threshold: The default threshold, 0 to 1; ``None`` when there is none yet.
+    """
+
+    name: str
+    default_threshold: float | None
+
+
 class TaskCreationOutputType(ResponseModel):
     """One output type offered under a New Task category, named in one language.
 
@@ -309,11 +323,14 @@ class TaskCreationOutputType(ResponseModel):
         key: The output-type catalog key.
         name: The catalog name of the key in the request's language.
         settings: Its settings declaration.
+        agreement_metric: Its agreement metric, or ``None`` when it never has an
+            automatic one.
     """
 
     key: str
     name: str
     settings: TaskOutputSettings
+    agreement_metric: TaskAgreementMetricOption | None
 
 
 class TaskCategoryOption(ResponseModel):

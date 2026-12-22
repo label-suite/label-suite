@@ -90,12 +90,15 @@ class SamplingValues:
         min_annotators: The fewest annotators per record.
         isolation_enabled: Whether data isolation is on.
         reset_setting_keys: The reset marks left after the save.
+        agreement_overrides: Every target threshold by output type; replaces the stored
+            ones.
     """
 
     sampling_value: int
     min_annotators: int
     isolation_enabled: bool
     reset_setting_keys: tuple[str, ...]
+    agreement_overrides: dict[str, float]
 
 
 class TaskSectionRepository:
@@ -249,6 +252,7 @@ class TaskSectionRepository:
                 min_annotators=values.min_annotators,
                 isolation_enabled=values.isolation_enabled,
                 reset_setting_keys=list(values.reset_setting_keys),
+                target_agreement_overrides=dict(values.agreement_overrides),
                 updated_at=now,
             )
             .execution_options(synchronize_session=False)

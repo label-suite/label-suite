@@ -1341,12 +1341,6 @@
       "note": "Moved out of the task-settings-edit change (#764), clarification Q1: replacing the dataset and re-initialising the item-pair names wait for dataset import (#737); no test carries the ID."
     },
     {
-      "id": "03-03-S91",
-      "status": "partial",
-      "issue": 1115,
-      "note": "The basics half is task-settings-access.spec.ts (a valid name with an invalid output type stores nothing) and the sampling half is task-settings-sections.spec.ts (a valid sample count with an invalid minimum annotators stores nothing, #766); the spec's own example with a threshold waits for the metric and threshold registry (#1115)."
-    },
-    {
       "id": "03-03-S92",
       "status": "partial",
       "issue": 737,
@@ -1425,42 +1419,6 @@
       "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the address carries no Email or name across the six tabs; the member filter on the work log stays for #771."
     },
     {
-      "id": "03-03-S125",
-      "status": "moved",
-      "issue": 1115,
-      "note": "Moved out of the task-members-settings change (#766), clarification Q2: read-only metrics need the per-output metric and default threshold registry; this change's sampling settings have no metric row, so no test carries the ID."
-    },
-    {
-      "id": "03-03-S126",
-      "status": "moved",
-      "issue": 1115,
-      "note": "Moved out of the task-members-settings change (#766), clarification Q2: a threshold field appears from the registry; this change has no threshold field, so no test carries the ID."
-    },
-    {
-      "id": "03-03-S127",
-      "status": "moved",
-      "issue": 1115,
-      "note": "Moved out of the task-members-settings change (#766), clarification Q2: refusing a threshold on an output type that is not allowed needs the registry; no test carries the ID."
-    },
-    {
-      "id": "03-03-S128",
-      "status": "moved",
-      "issue": 1115,
-      "note": "Moved out of the task-members-settings change (#766), clarification Q2: the field appearing after calibration needs the registry; no test carries the ID."
-    },
-    {
-      "id": "03-03-S148",
-      "status": "moved",
-      "issue": 1115,
-      "note": "Moved out of the task-members-settings change (#766), clarification Q2: this change has no threshold field, so the 0 to 1 check lands with the thresholds; no test carries the ID."
-    },
-    {
-      "id": "03-03-S151",
-      "status": "moved",
-      "issue": 1115,
-      "note": "Moved out of the task-members-settings change (#766), clarification Q2: showing that no output type is calibrated needs the registry; no test carries the ID."
-    },
-    {
       "id": "03-03-S120",
       "status": "moved",
       "issue": 768,
@@ -1471,12 +1429,6 @@
       "status": "moved",
       "issue": 768,
       "note": "Moved out of the task-members-settings change (#766), clarification Q10: a round's actual count needs the rounds (#768); no test carries the ID."
-    },
-    {
-      "id": "03-03-S121",
-      "status": "partial",
-      "issue": 1115,
-      "note": "The task-members-settings change (#766) only covers part: task-settings-sections.spec.ts verifies the four rows other than the thresholds, in order; the per-output metric list waits for #1115."
     },
     {
       "id": "03-03-S174",

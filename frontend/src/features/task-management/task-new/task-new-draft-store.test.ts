@@ -97,8 +97,8 @@ const OPTIONS: TaskCreationOptionsData = {
       selection: "single",
       dryRunSampleRatio: 0.12,
       outputTypes: [
-        { key: "out_a1", name: "甲一", settings: SETTINGS },
-        { key: "out_a2", name: "甲二", settings: SETTINGS },
+        { key: "out_a1", name: "甲一", settings: SETTINGS, agreementMetric: null },
+        { key: "out_a2", name: "甲二", settings: SETTINGS, agreementMetric: null },
       ],
     },
     {
@@ -106,7 +106,7 @@ const OPTIONS: TaskCreationOptionsData = {
       name: "乙類",
       selection: "multiple",
       dryRunSampleRatio: 0.18,
-      outputTypes: [{ key: "out_b1", name: "乙一", settings: SETTINGS }],
+      outputTypes: [{ key: "out_b1", name: "乙一", settings: SETTINGS, agreementMetric: null }],
     },
   ],
   inputTypes: [

@@ -45,6 +45,7 @@ class TaskSettingsRow:
         isolation_enabled: Whether data isolation is on.
         force_guideline: Whether the guideline is shown before annotating starts.
         reset_setting_keys: The stored keys of the settings an impact confirmation reset.
+        agreement_overrides: The stored target thresholds by output type.
         guideline: The current guideline version.
     """
 
@@ -62,6 +63,7 @@ class TaskSettingsRow:
     isolation_enabled: bool
     force_guideline: bool
     reset_setting_keys: tuple[str, ...]
+    agreement_overrides: dict[str, float]
     guideline: GuidelineRow
 
 
@@ -75,12 +77,15 @@ class TaskCurrentValues:
             configuration did not change.
         sampling_value: Records sampled per round.
         reset_setting_keys: The stored keys of the settings reset and not saved again.
+        agreement_overrides: Every target threshold by output type; replaces the stored
+            ones, so a save that does not reset them passes them on.
     """
 
     name: str
     config_version_id: uuid.UUID
     sampling_value: int
     reset_setting_keys: tuple[str, ...]
+    agreement_overrides: Mapping[str, float]
 
 
 class TaskSettingsRepository:
@@ -113,6 +118,7 @@ class TaskSettingsRepository:
                     Task.isolation_enabled,
                     Task.force_guideline,
                     Task.reset_setting_keys,
+                    Task.target_agreement_overrides,
                     TaskConfigVersion.id.label("config_version_id"),
                     TaskConfigVersion.config_payload,
                     TaskConfigVersion.content_digest,
@@ -158,6 +164,7 @@ class TaskSettingsRepository:
             isolation_enabled=row.isolation_enabled,
             force_guideline=row.force_guideline,
             reset_setting_keys=tuple(row.reset_setting_keys),
+            agreement_overrides=dict(row.target_agreement_overrides),
             guideline=GuidelineRow(
                 id=row.guideline_id,
                 version_no=row.guideline_version_no,
@@ -188,7 +195,7 @@ class TaskSettingsRepository:
             task_id: The task.
             expected_updated_at: The ``updated_at`` the caller compared its revision with.
             leader_user_id: The caller, who must still lead the task.
-            values: The name, current configuration version, sample and reset marks.
+            values: The name, configuration version, sample, reset marks and thresholds.
             now: The new ``updated_at``.
 
         Returns:
@@ -216,6 +223,7 @@ class TaskSettingsRepository:
                 current_config_version_id=values.config_version_id,
                 sampling_value=values.sampling_value,
                 reset_setting_keys=list(values.reset_setting_keys),
+                target_agreement_overrides=dict(values.agreement_overrides),
                 updated_at=now,
             )
             .execution_options(synchronize_session=False)

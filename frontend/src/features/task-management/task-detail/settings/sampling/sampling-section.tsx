@@ -6,6 +6,7 @@ import { updateSettingsEdit } from "../settings-edit-store";
 import { requestSettingsFocus } from "../settings-focus";
 import { SettingsSectionCard } from "../settings-section-card";
 import { useSectionEditor } from "../use-section-editor";
+import { agreementRows } from "./agreement-rows";
 import { SamplingEditor } from "./sampling-editor";
 import {
   NO_SAMPLING_ERRORS,
@@ -24,7 +25,7 @@ import { useSamplingSave } from "./use-sampling-save";
  * `resetSettings`, so it goes away only once a save answered.
  */
 export function SamplingSection() {
-  const { task, detail, editKey, guardLeave } = useSettingsContext();
+  const { task, detail, options, editKey, guardLeave } = useSettingsContext();
   const editor = useSectionEditor(editKey, "sampling");
   const sampling = useSamplingSave();
   const edit = editor.edit?.section === "sampling" ? editor.edit : null;
@@ -64,11 +65,12 @@ export function SamplingSection() {
       foot={<SectionSaveError outcome={edit?.outcome ?? null} />}
     >
       {edit === null ? (
-        <SamplingView detail={detail} />
+        <SamplingView detail={detail} options={options} />
       ) : (
         <SamplingEditor
           draft={edit.draft}
           errors={edit.errors}
+          rows={agreementRows(detail, options)}
           resetShown={samplingWasReset(detail)}
           saving={sampling.saving}
           onChange={(draft, errors) => {

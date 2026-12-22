@@ -7,19 +7,26 @@
  * `setTaskMember`, a status other than draft is written with `setTaskStatus`.
  *
  * Partial scenarios carry their ID and check this change's half only, as the
- * title says: S121 (four rows; the per-output metric list waits for #1115),
- * S187 (the arbiter label follows the roster at once; the load distribution
- * waits for #780) and S91 (all or nothing on the sampling settings with an
- * invalid minimum annotators; the threshold example waits for #1115). The
- * moved S120, S123, S125–S128, S148 and S151 are not written here. Waits are
- * web-first assertions or expect.poll; there is no fixed sleep.
+ * title says: S187 (the arbiter label follows the roster at once; the load
+ * distribution waits for #780). S91 on the screen, with a target threshold of
+ * 1.5, and every other threshold journey are in
+ * task-settings-thresholds.spec.ts; here the same rule is checked on the API.
+ * Waits are web-first assertions or expect.poll; there is no fixed sleep.
  */
 import type { Locator, Page } from "@playwright/test";
 
+import { expectStyleInBothThemes, taskWithOutputs } from "../shared/agreement-thresholds.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { detailTab } from "../shared/task-detail-page.ts";
-import { DESKTOP, member, toast } from "../shared/task-list-page.ts";
+import {
+  DESKTOP,
+  PHONE,
+  boxOf,
+  expectNoSideScroll,
+  member,
+  toast,
+} from "../shared/task-list-page.ts";
 import { card, openMembers, assignmentTable } from "../shared/task-members.ts";
 import {
   SECTIONS,
@@ -49,8 +56,9 @@ const SAVED_GUIDELINE = "標記說明已更新";
 const SAVED_SAMPLING = "抽樣設定已更新";
 const SAVED_REVIEW = "審核設定已更新";
 const SMALL_SAMPLE = "樣本數過小時，IAA 指標僅為描述性估計，不具統計推論意義。";
-const SAMPLING_RULE =
-  "每回合抽樣筆數要是 1 以上的整數；上限由平台在儲存時檢查，超過會顯示提示。試標只抽資料集的一部分。";
+const SAMPLING_RULE = "每回合抽樣筆數要是 1 以上、小於資料集總筆數的整數。試標只抽資料集的一部分。";
+const SAMPLING_RULE_EN =
+  "Enter a whole number that is at least 1 and less than the dataset total. A dry run samples only part of the dataset.";
 const FORCE_LOCKED = "只能在草稿狀態修改：標記開始之後再改，會改變已經在作答的人看到說明的前提。";
 const RESET_TAG = "已重設為預設值";
 const ARBITER_NOTE =
@@ -296,18 +304,31 @@ test.describe("標記說明", () => {
 });
 
 test.describe("抽樣設定", () => {
-  test("[03-03-S121] 抽樣設定的檢視欄位 (this change's half: the four rows other than the metrics, in order; the per-output metric list waits for #1115)", async ({
-    page,
-  }) => {
-    const task = await leaderWith(page);
+  test("[03-03-S121] 抽樣設定的檢視欄位", async ({ page }) => {
+    const task = await leaderWith(
+      page,
+      taskWithOutputs("entity_recognition", "sequence_tagging", "free_text"),
+    );
     await openSettings(page, task, "抽樣設定");
 
     expect((await rowsOf(sectionCard(page))).map((row) => row.label.replace("*必填", ""))).toEqual([
       "每回合抽樣筆數",
+      "實體辨識",
+      "序列標註",
+      "自由文字",
       "最少標記者數",
       "資料隔離狀態",
       "隔離異動",
     ]);
+    for (const [type, metric] of [
+      ["實體辨識", "Pairwise Entity-level F1（strict）（目標門檻 0.80）"],
+      ["序列標註", "Krippendorff 單位化 u-α"],
+      ["自由文字", "不適用—由審核員評估"],
+    ] as const) {
+      await expect(rowOf(sectionCard(page), type).getByTestId("settings-row-value")).toHaveText(
+        metric,
+      );
+    }
   });
 
   test("[03-03-S122] 抽樣設定不重複顯示回合", async ({ page }) => {
@@ -409,6 +430,55 @@ test.describe("抽樣設定", () => {
     await expect(page.getByRole("tooltip")).toContainText(SAMPLING_RULE);
   });
 
+  test("說明氣泡在手機寬度整個留在畫面內，中英文都是", async ({ page }) => {
+    const task = await leaderWith(page);
+    await page.setViewportSize(PHONE);
+    await openSettings(page, task, "抽樣設定");
+    await startEdit(page, "抽樣設定");
+    // Radix draws the text a second time, hidden, as the role=tooltip copy: the bubble is around it.
+    const bubble = page.locator("[data-slot='tooltip-content']");
+
+    for (const { help, rule } of [
+      { help: "抽樣筆數規則", rule: SAMPLING_RULE },
+      { help: "Sample count rules", rule: SAMPLING_RULE_EN },
+    ]) {
+      await page.getByRole("button", { name: help }).focus();
+      await expect(bubble).toContainText(rule);
+      const box = await boxOf(bubble);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
+      expect(
+        await bubble.evaluate((node) => node.scrollWidth - node.clientWidth),
+        "no text is cut off",
+      ).toBeLessThanOrEqual(0);
+      await expectNoSideScroll(page);
+      if (rule === SAMPLING_RULE) {
+        await page.getByRole("banner").getByTestId("lang-toggle").click();
+      }
+    }
+  });
+
+  test("說明氣泡的樣式照設計 token，亮色與深色都是", async ({ page }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task, "抽樣設定");
+    await startEdit(page, "抽樣設定");
+    await page.getByRole("button", { name: "抽樣筆數規則" }).focus();
+    const bubble = page.locator("[data-slot='tooltip-content']");
+    await expect(bubble).toContainText(SAMPLING_RULE);
+
+    await expectStyleInBothThemes(page, bubble, {
+      // The 6px of the prototype has no token; the shared bubble uses --radius-md (P6).
+      "border-top-left-radius": "var(--radius-md)",
+      "padding-left": "12px",
+      "padding-top": "var(--space-sm)",
+      "font-size": "var(--text-label)",
+      "font-weight": "400",
+      "background-color": "var(--color-ink)",
+      color: "var(--color-white)",
+    });
+    expect((await boxOf(bubble)).width).toBeCloseTo(320, 0);
+  });
+
   test("[03-03-S133] 資料隔離預設開啟", async ({ page }) => {
     const task = await leaderWith(page);
     await openSettings(page, task, "抽樣設定");
@@ -461,26 +531,34 @@ test.describe("抽樣設定", () => {
     await expect(isolationSwitch(page)).not.toBeChecked();
   });
 
-  test("[03-03-S91] 一次儲存是全有或全無 (this change's half: a valid sample count with an invalid minimum annotators stores nothing; the threshold example waits for #1115)", async ({
+  test("一次儲存是全有或全無 (the API half: a valid sample count with an invalid minimum annotators or a target threshold of 1.5 stores nothing)", async ({
     page,
   }) => {
     const task = await leaderWith(page);
     const before = await readSettings(page, task.id);
 
-    const response = await page
-      .context()
-      .request.put(`${await apiOrigin(page)}${settingsApi(task.id, "task-sampling")}`, {
-        headers: { "X-CSRF-Token": await csrfOf(page) },
-        data: {
-          revision: before.revision,
-          samplingValue: 20,
-          minAnnotators: 1,
-          isolationEnabled: true,
-        },
-      });
+    for (const wrong of [
+      { minAnnotators: 1, agreementThresholds: [] },
+      {
+        minAnnotators: 2,
+        agreementThresholds: [{ outputType: "single_label", targetThreshold: 1.5 }],
+      },
+    ]) {
+      const response = await page
+        .context()
+        .request.put(`${await apiOrigin(page)}${settingsApi(task.id, "task-sampling")}`, {
+          headers: { "X-CSRF-Token": await csrfOf(page) },
+          data: {
+            revision: before.revision,
+            samplingValue: 20,
+            isolationEnabled: true,
+            ...wrong,
+          },
+        });
 
-    expect(response.status()).toBe(400);
-    expect(((await response.json()) as { code: string }).code).toBe("TASK_SETTINGS_INVALID");
+      expect(response.status()).toBe(400);
+      expect(((await response.json()) as { code: string }).code).toBe("TASK_SETTINGS_INVALID");
+    }
     const after = await readSettings(page, task.id);
     expect(after.revision).toBe(before.revision);
     expect(after.sampling).toEqual(before.sampling);

@@ -7,13 +7,12 @@ design D10) and to the two tables, two ``task`` columns and membership parent ke
 task-member revision ``5fc62f3609c4`` (task-members-settings), and checks that the models
 and the migrations do not drift, the nine annotation work tables of revision
 ``4ae0a68be1b3`` (submission-tables) included, with their partial index predicates, and
-the IAA result table of revision ``45b142204bb3``. The
-revision chain and the task-creation revision's round trip and row guard are checked in
-``tests/integration/test_migrations.py``; the annotation work tables' structure and
-constraints in ``test_annotation_work_schema.py``.
+the IAA result table of revision ``45b142204bb3`` and the ``task`` column of revision
+``8d09a515c4bb``. The revision chain and the task-creation round trip are checked in
+``tests/integration/test_migrations.py``; the annotation work tables' constraints in
+``test_annotation_work_schema.py``.
 
-PostgreSQL runs share one database, so every test starts from ``downgrade base`` plus
-``upgrade head`` and leaves the schema at an empty head.
+PostgreSQL runs share one database: every test starts from base and leaves an empty head.
 """
 
 import re
@@ -102,6 +101,7 @@ TASK_COLUMNS = {
     "force_guideline",
     "min_annotators",
     "reset_setting_keys",
+    "target_agreement_overrides",
 }
 CONSTRAINT_NAMES = {
     "task": {

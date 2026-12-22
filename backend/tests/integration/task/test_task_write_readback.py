@@ -116,6 +116,7 @@ async def test_a_failed_sampling_read_back_keeps_the_values_and_writes_no_audit_
             "minAnnotators": 3,
             "isolationEnabled": False,
             "confirmIsolationOff": True,
+            "agreementThresholds": [],
         },
     )
 

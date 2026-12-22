@@ -551,6 +551,7 @@ test.describe("disable, enable and remove", () => {
             samplingValue: 12,
             minAnnotators: 3,
             isolationEnabled: true,
+            agreementThresholds: [],
           },
         }),
     );

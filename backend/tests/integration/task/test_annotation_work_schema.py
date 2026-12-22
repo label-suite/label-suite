@@ -39,6 +39,7 @@ from tests.integration.annotation_work_rows import (
 pytestmark = pytest.mark.integration
 
 TASK_MEMBER_REVISION = "5fc62f3609c4"
+TRIAL_IAA_REVISION = "45b142204bb3"
 
 TRIAL_IAA_TABLE = "task_trial_iaa_result"
 """A later revision's table (``45b142204bb3``), also created on the way to head."""
@@ -206,7 +207,7 @@ async def test_head_has_the_nine_empty_tables_and_leaves_the_others_unchanged(
     async with work_engine.connect() as conn:
         existing = await conn.run_sync(_table_names)
         before = await conn.run_sync(_shape, existing)
-    await run_alembic(work_engine, "upgrade", "head")
+    await run_alembic(work_engine, "upgrade", TRIAL_IAA_REVISION)
     async with work_engine.connect() as conn:
         tables = await conn.run_sync(_table_names)
         after = await conn.run_sync(_shape, existing)

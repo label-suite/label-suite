@@ -239,7 +239,8 @@ def test_every_problem_is_listed_at_once() -> None:
 
 def _catalog(*keys: str) -> OutputTypeCatalog:
     return OutputTypeCatalog.from_entries(
-        {"key": key, "group": "single", "name": {"zh-TW": key, "en": key}} for key in keys
+        {"key": key, "group": "single", "name": {"zh-TW": key, "en": key}, "iaa_metric": None}
+        for key in keys
     )
 
 
