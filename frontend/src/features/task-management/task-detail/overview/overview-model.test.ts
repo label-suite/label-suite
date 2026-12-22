@@ -180,6 +180,17 @@ describe("overviewModel's decision with rounds", () => {
     });
   });
 
+  it("leaves a number it does not know out of the sentence, instead of a dash or a zero", () => {
+    const unknown = { officialPoolItemCount: null, usedTrialItemCount: null };
+
+    for (const latest of [PASSED, BELOW]) {
+      const overview = { ...waitingAtR2(latest), ...unknown };
+      expect(overviewModel(overview).decision.description).toEqual({
+        key: "overview.decision.waitingIaa.description",
+      });
+    }
+  });
+
   it("says what is left and what was used beside the verdict", () => {
     expect(overviewModel(waitingAtR2(PASSED)).decision.description.values).toEqual({ count: 80 });
     expect(overviewModel(waitingAtR2(BELOW)).decision.description.values).toEqual({
@@ -195,18 +206,23 @@ function values(overview: TaskOverviewData) {
 }
 
 const EMPTY = { key: "overview.metrics.empty" };
+const used = (count: number, total: number) => ({
+  key: "overview.metrics.trialUsedCount",
+  values: { used: count, total },
+});
+const left = (count: number) => ({ key: "overview.figure", values: { count } });
 
 describe("overviewModel's figures", () => {
   it("已用試標顯示成分數: R1, 20 / 100 and 80, unchanged once the official run started", () => {
-    expect(values(runningOverview())).toEqual(["R1", EMPTY, "20 / 100", "80"]);
+    expect(values(runningOverview())).toEqual(["R1", EMPTY, used(20, 100), left(80)]);
     expect(values(waitingOverview({ status: "official_run_in_progress" })).slice(2)).toEqual([
-      "20 / 100",
-      "80",
+      used(20, 100),
+      left(80),
     ]);
   });
 
   it("a draft has used nothing yet and keeps the whole pool", () => {
-    expect(values(draftOverview())).toEqual([EMPTY, EMPTY, "0 / 100", "100"]);
+    expect(values(draftOverview())).toEqual([EMPTY, EMPTY, used(0, 100), left(100)]);
   });
 
   it("最新 IAA 沒有數值時的寫法: 無法計算 for R1, a dash again once R2 runs", () => {
@@ -328,6 +344,6 @@ describe("overviewModel's sample pool", () => {
       ["round-1", 10],
       ["official", 90],
     ]);
-    expect(values(second)[2]).toBe("10 / 100");
+    expect(values(second)[2]).toEqual(used(10, 100));
   });
 });

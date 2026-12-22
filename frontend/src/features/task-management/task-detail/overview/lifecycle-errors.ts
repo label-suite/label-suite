@@ -82,9 +82,7 @@ export function checkReason(text: string): ReasonProblem | null {
 /** The line under the reason. */
 export function reasonErrorText(problem: ReasonProblem, text: string, t: Translate): string {
   if (problem === "invalidCharacters") return t("overview.publish.noteErrors.invalidCharacters");
-  // Both languages separate the thousands the same way.
-  const count = new Intl.NumberFormat("en").format(reasonLength(text));
-  return t("overview.lifecycle.backToDraft.reasonTooLong", { count });
+  return t("overview.lifecycle.backToDraft.reasonTooLong", { count: reasonLength(text) });
 }
 
 /** The IAA status of the round the attempt names, whichever cycle is current now. */

@@ -113,6 +113,12 @@ describe("TrialRoundTable", () => {
     ]);
   });
 
+  it("separates the thousands of the counts", () => {
+    renderRounds(roundData({ itemCount: 1248, annotatorsPerItem: 1024 }));
+
+    expect(rows()[0]?.slice(0, 3)).toEqual(["R1", "1,248", "1,024"]);
+  });
+
   it("試標回合表不畫連接線: the lines are the cells' lower borders, and a date is one line", () => {
     renderRounds(roundData(), roundData({ roundNo: 2 }), roundData({ roundNo: 3 }));
 

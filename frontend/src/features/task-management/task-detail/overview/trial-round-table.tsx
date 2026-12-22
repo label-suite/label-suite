@@ -106,8 +106,12 @@ function RoundRow({ round }: RoundRowProps) {
   return (
     <DataTableRow data-testid="trial-round-row" className={ROW}>
       <DataTableCell className={CELL}>{`R${String(round.roundNo)}`}</DataTableCell>
-      <DataTableCell className={CELL}>{round.itemCount}</DataTableCell>
-      <DataTableCell className={CELL}>{round.annotatorsPerItem}</DataTableCell>
+      <DataTableCell className={CELL}>
+        {t("overview.figure", { count: round.itemCount })}
+      </DataTableCell>
+      <DataTableCell className={CELL}>
+        {t("overview.figure", { count: round.annotatorsPerItem })}
+      </DataTableCell>
       <OutputCell lines={lines} figure="iaa" />
       <OutputCell lines={lines} figure="std" />
       <DataTableCell className={CELL}>

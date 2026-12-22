@@ -1,6 +1,8 @@
 /** The decision box (spec task-overview 「判定框依任務狀態說明現況」). */
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { DecisionBox } from "./decision-box";
 import {
@@ -65,23 +67,63 @@ describe("DecisionBox", () => {
     expect(container.textContent).not.toMatch(/\{\{/);
   });
 
-  it.each([
-    ["a review is left", { reviewsFinalized: 1 }],
-    ["only an exception is left", { exceptionsResolved: 1 }],
-  ])("[03-03-S375] 試標中的判定框寫出四件事都要完成: %s", (_name, left) => {
-    const overview = runningOverview({ progress: trialProgress(left) });
+  const FOUR_THINGS = [
+    [
+      "zh-TW",
+      "R1 進行中，標註、審核、仲裁與例外處置都完成後進入等待 IAA 確認",
+      "本回合的標註、審核、仲裁與例外處置還沒有全部完成，暫不提供新增下一回合；都完成後任務會進入等待 IAA 確認，再決定下一步。",
+    ],
+    [
+      "en",
+      "R1 is in progress. It moves to Awaiting IAA Confirmation once annotation, review, arbitration and exceptions are complete",
+      "Annotation, review, arbitration and exceptions for this round aren't all complete yet, so adding the next round is unavailable. Once they are, the task moves to Awaiting IAA Confirmation and you can decide the next step.",
+    ],
+  ] as const;
 
-    const { container } = render(<DecisionBox {...overviewModel(overview).decision} />);
+  it.each(
+    FOUR_THINGS.flatMap(([language, title, description]) => [
+      ["a review is left", language, { reviewsFinalized: 1 }, title, description] as const,
+      [
+        "only an exception is left",
+        language,
+        { exceptionsResolved: 1 },
+        title,
+        description,
+      ] as const,
+    ]),
+  )(
+    "[03-03-S375] 試標中的判定框寫出四件事都要完成: %s, in %s",
+    async (_name, language, left, title, description) => {
+      const overview = runningOverview({ progress: trialProgress(left) });
+      await changeInterfaceLanguage(language);
 
-    expect(
-      screen.getByText("R1 進行中，標註、審核、仲裁與例外處置都完成後進入等待 IAA 確認"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "本回合的標註、審核、仲裁與例外處置還沒有全部完成，暫不提供新增下一回合；都完成後任務會進入等待 IAA 確認，再決定下一步。",
-      ),
-    ).toBeInTheDocument();
-    expect(container).not.toHaveTextContent("全員送出後");
+      render(<DecisionBox {...overviewModel(overview).decision} />);
+
+      const box = screen.getByTestId("overview-decision");
+      expect([...box.children].map((each) => each.textContent)).toEqual([title, description]);
+    },
+  );
+
+  afterEach(() => changeInterfaceLanguage("zh-TW"));
+
+  it("separates the thousands of a count", () => {
+    const passed = waitingOverview({
+      officialPoolItemCount: 11232,
+      rounds: [computedRound([OUTPUTS.passed])],
+    });
+    const below = waitingOverview({
+      usedTrialItemCount: 1248,
+      rounds: [computedRound([OUTPUTS.below])],
+    });
+    const completed = waitingOverview({ status: "completed", officialPoolItemCount: 11232 });
+
+    for (const each of [passed, below, completed]) {
+      render(<DecisionBox {...overviewModel(each).decision} />);
+    }
+
+    expect(screen.getByText(/剩餘 11,232 筆樣本/)).toBeInTheDocument();
+    expect(screen.getByText(/僅使用了 1,248 筆試標樣本/)).toBeInTheDocument();
+    expect(screen.getByText("正式標記已完成，共 11,232 筆")).toBeInTheDocument();
   });
 
   it.each([

@@ -21,10 +21,11 @@ import { NEXT_STEP_DESCRIPTION_ID, NEXT_STEP_HINT_ID } from "./next-step-ids";
 import type { LifecycleAction } from "./publish-store";
 import { latestRound, poolCounts, samplePoolOf, type SamplePool } from "./sample-pool";
 
-/** A number that belongs in a sentence and is not known; never a zero. */
-const NO_FIGURE = "—";
-
-/** One text: its `taskDetail` key and the values it takes. */
+/**
+ * One text: its `taskDetail` key and the values it takes. Counts are given as
+ * numbers; the locale files write them, with `{{count, number}}`, so every
+ * count of the overview has its thousands separated in one way.
+ */
 export interface OverviewText {
   /** The key. */
   key: string;
@@ -155,13 +156,20 @@ function waitingDecision(
     "title",
     VERDICTS.includes(result) ? { round: latest.roundNo } : undefined,
   );
+  // A sentence whose number is not known gives way to the one without any.
+  const described = (values: Record<string, number | null>) => {
+    const known = Object.entries(values).flatMap(([name, value]) =>
+      value === null ? [] : [[name, value] as const],
+    );
+    return known.length === Object.keys(values).length
+      ? decisionText(group, "description", Object.fromEntries(known))
+      : decisionText("waitingIaa", "description");
+  };
   if (result === "passed") {
-    const values = { count: officialPoolItemCount ?? NO_FIGURE };
-    return { title, description: decisionText(group, "description", values) };
+    return { title, description: described({ count: officialPoolItemCount }) };
   }
   if (result === "failed") {
-    const values = { used: usedTrialItemCount ?? NO_FIGURE, next: nextRoundNo ?? NO_FIGURE };
-    return { title, description: decisionText(group, "description", values) };
+    return { title, description: described({ used: usedTrialItemCount, next: nextRoundNo }) };
   }
   const noTarget = result === "undetermined" && latest.agreement?.thresholdCount === 0;
   return { title, description: decisionText(noTarget ? "noTarget" : group, "description") };
@@ -204,11 +212,18 @@ function metricsOf(overview: TaskOverviewData): OverviewMetric[] {
     },
     {
       labelKey: "overview.metrics.trialUsed",
-      value: counts === null ? empty : `${String(counts.used)} / ${String(counts.total)}`,
+      value:
+        counts === null
+          ? empty
+          : {
+              key: "overview.metrics.trialUsedCount",
+              values: { used: counts.used, total: counts.total },
+            },
     },
     {
       labelKey: "overview.metrics.officialPool",
-      value: counts === null ? empty : String(counts.official),
+      value:
+        counts === null ? empty : { key: "overview.figure", values: { count: counts.official } },
     },
   ];
 }

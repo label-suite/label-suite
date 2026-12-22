@@ -57,4 +57,14 @@ describe("OverviewMetrics", () => {
   ])("最新 IAA of %s", (_name, outputs, tile) => {
     expect(renderTiles(waitingOverview({ rounds: [computedRound(outputs)] }))[1]).toBe(tile);
   });
+
+  it("separates the thousands of a count", () => {
+    const overview = waitingOverview({
+      totalItemCount: 12480,
+      usedTrialItemCount: 1248,
+      officialPoolItemCount: 11232,
+    });
+
+    expect(renderTiles(overview).slice(2)).toEqual(["已用試標1,248 / 12,480", "正式標記池11,232"]);
+  });
 });

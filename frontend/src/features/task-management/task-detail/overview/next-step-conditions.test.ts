@@ -272,6 +272,34 @@ describe("nextStepConditions while waiting for the IAA confirmation", () => {
   });
 });
 
+describe("counts of a thousand and more", () => {
+  it("have a separator in the rows met and unmet", () => {
+    const overview = waitingOverview({
+      publications: [
+        officialOption({
+          annotators: { required: 1248, actual: 2496 },
+          reviewers: { met: false, required: 1249, actual: 1 },
+          officialPool: { actual: 11232 },
+        }),
+        nextRoundOption({
+          officialPoolAfterSampling: { met: false, required: 1248, actual: 1024 },
+        }),
+      ],
+    });
+
+    expect(groups(overview).flatMap(([, rows]) => rows.map((row) => row.slice(1)))).toEqual([
+      ["啟用中標記者 ≥ 1,248", "目前 2,496 位"],
+      ["啟用中審核員 ≥ 1", "審核員還差 1,248 位"],
+      ["正式標記池有剩餘", "剩餘 11,232 筆"],
+      [
+        "抽樣後正式標記池仍有剩餘",
+        "每回合抽樣 1,248 筆，超過目前可用的 1,024 筆，至少要留 1 筆給正式標記。要再試標，請先退回草稿。",
+      ],
+      expect.anything(),
+    ]);
+  });
+});
+
 describe("nextStepConditions elsewhere", () => {
   it.each<[string, TaskOverviewData]>([
     ["a reviewer", draftOverview({ publications: null })],

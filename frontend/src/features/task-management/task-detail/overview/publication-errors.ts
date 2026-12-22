@@ -187,9 +187,7 @@ export function publicationNotice(
  */
 export function noteErrorText(error: NoteError, length: number, t: Translate): string {
   if (error.problem === "required") return t(`overview.publish.noteErrors.${error.field}`);
-  // Both languages separate the thousands the same way (ui-design §文案 N5).
-  const count = new Intl.NumberFormat("en").format(length);
-  return t(`overview.publish.noteErrors.${error.problem}`, { count });
+  return t(`overview.publish.noteErrors.${error.problem}`, { count: length });
 }
 
 /**

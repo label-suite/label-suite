@@ -104,6 +104,23 @@ describe("a running trial round", () => {
   });
 });
 
+describe("counts of a thousand and more", () => {
+  const LEFT = {
+    assignedWork: 1248,
+    submittedWork: 1248,
+    reviewsFinalized: 1248,
+    disputesResolved: 1248,
+    exceptionsResolved: 1248,
+  };
+
+  it("have a separator in every row of both runs", () => {
+    const all = [...trial(LEFT), ...official(LEFT).slice(0, 4)];
+
+    expect(all).toHaveLength(9);
+    for (const [, , value] of all) expect(value).toContain("尚有 1,248 ");
+  });
+});
+
 describe("an official run", () => {
   it("結案條件的五列", () => {
     expect(
