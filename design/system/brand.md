@@ -250,7 +250,7 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 
 | 斷點 | 條數 | 位置 |
 | :--- | :--- | :--- |
-| `max-width: 767px` | 16 | `dataset-analysis-detail.html:218`、`role-settings.html:253`、`:323`、`dataset-analysis-list.html:199`、`annotation-workspace.html:957`、`:1026`、`verify-email.html:292`、`sidebar.css:1086`、`:1124`、`login.html:354`、`user-management.html:253`、`:331`、`register.html:342`、`profile.html:649`、`forgot-password.html:319`、`reset-password.html:413` |
+| `max-width: 767px` | 16 | `dataset-analysis-detail.html:244`、`role-settings.html:253`、`:323`、`dataset-analysis-list.html:199`、`annotation-workspace.html:957`、`:1026`、`verify-email.html:292`、`sidebar.css:1086`、`:1124`、`login.html:354`、`user-management.html:253`、`:331`、`register.html:342`、`profile.html:649`、`forgot-password.html:319`、`reset-password.html:413` |
 | `max-width: 768px` | 8 | `task-list.html:156`、`task-new.html:152`、`task-detail.html:1006`、`:1873`、`dashboard.components.css:275`、`content-tabs.css:36`、`annotation-list.html:367`、`sidebar.css:828` |
 | `min-width: 768px` | 1 | `profile.html:50` |
 | `max-width: 420px` | 3 | `task-list.html:170`、`task-detail.html:1040`、`annotation-list.html:416` |
@@ -461,7 +461,7 @@ SVG 檔無法引用 CSS 變數，維護者裁定保留寫死色值（2026-11-18�
 
 ### Q3：字元圖示（27 行）
 
-- `✕`（4）：`components-showcase.html:1534`、`dataset-analysis-list.html:312`、`dataset-analysis-detail.html:364`、`annotation-workspace.html:1328`（toast 關閉鈕）。
+- `✕`（4）：`components-showcase.html:1534`、`dataset-analysis-list.html:312`、`dataset-analysis-detail.html:450`、`annotation-workspace.html:1328`（toast 關閉鈕）。
 - `←`（9）：`reset-password.html:588`、`:653`、`:679`；`forgot-password.html:438`、`:453`、`:488`、`:491`、`:506`、`:509`。
 - `▾`（1）：`task-config.engine.js:662`。
 - `✓`、`✗`、`✎`、`○`、`ⓘ`（7）：`task-config.engine.js:2258`、`:2825`；`task-detail.html:6459`、`:8606`、`:8608`；`annotation-workspace.config.js:3628`、`:3629`。
@@ -476,7 +476,7 @@ SVG 檔無法引用 CSS 變數，維護者裁定保留寫死色值（2026-11-18�
 ### Q7：線寬不是 2 的內嵌圖示（29 處＋ logo 1 處）
 
 - 2.5（21）：`task-config.engine.js:1315`、`:2495`、`:4053`；`dataset-analysis-detail.partials/quality-multi_label.html:25`、`quality-single_dim.html:34`、`quality-entity_recognition.html:47`、`quality-multi_dim.html:66`、`quality-relation_identification.html:29`、`quality-single_label.html:25`；`annotation-workspace.html:1150`、`:1165`、`:1181`、`:1202`、`:1216`、`:1235`、`:1246`；`verify-email.html:376`、`:388`；`forgot-password.html:446`；`reset-password.html:501`、`:596`。
-- 1.5（3）：`dataset-analysis-detail.html:296`、`:315`；`user-management.html:555`。
+- 1.5（3）：`dataset-analysis-detail.html:355`、`:400`；`user-management.html:555`。
 - 3（2）：`components-showcase.html:1234`、`task-new.html:902`。
 - 2.2（2）：`verify-email.html:366`、`reset-password.html:491`。
 - 2.4（1）：`profile.html:1069`。

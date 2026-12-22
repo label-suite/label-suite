@@ -540,7 +540,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `/annotation/annotation-workspace` | **`task_id`（必填）**——解不到任務就導回清單（`annotation-workspace.config.js:7233`–`:7236`）、`role`（`reviewer` \| `project_leader` \| `annotator`）、`run_type`、**`sample_id`（必填）**——沒帶就不載入作業區，標記員與審核員導回清單、專案負責人導回任務詳情的最終例外池（`buildExceptionPoolUrl()`，`:7240`–`:7241`）、`sim_state`；另外 **`status`、`q`、`limit`、`page`、`annotator_id`、`reviewer_id` 六個會被原封不動讀出再轉手回清單**（`page` 從 1 起算，不記 `offset`）（`buildListReturnUrl()`，`:1699`–`:1710`），工作區自己不用它們，但「返回清單」要去哪裡由它們決定 |
 | `/dashboard/dashboard` | `view`（`skeleton` \| `error`）、`scenario`（`annotator` \| `reviewer` \| `project_leader` \| `super_admin_data` \| `user`，而且 `dashboard.html` 要有對應的 `id="view-<值>"`）、`card_a`（只認 `off`：卡 A 不顯示、只剩卡 B、卡 C 與兩張卡的副標，`dashboard.js:16`；控制列的「卡 A 隱藏」開關會同步它） |
 | `/dataset/dataset-analysis-list` | `keyword`、`iaa_status`、`output_type`、`view`（只認 `empty`）、`error`（只認 `1`，載入失敗；`dataset-analysis-list.model.js:215`）、`invalid_task`、`limit`、`page`（從 1 起算，不記 `offset`）、`notice`（一次性，只認 `switch_task`：切換提示，掛載側欄前就從網址拿掉，`dataset-analysis-list.html:226`） |
-| `/dataset/dataset-analysis-detail` | **`task_id`（必填）**——缺少、不認得或成員角色不在允許清單，一律導回列表並帶 `invalid_task=1`（`dataset-analysis-detail.html:2474`–`:2481`）、`tab`（**只認 `quality`**，其餘一律落到統計總覽，`:2603`）、`q_state`（`dry_run_in_progress` \| `report_pending` \| `report_generating` \| `report_failed` \| `ready`）、`s_state`（只認 `empty`）、`error`（只認 `1`，兩個面板都載入失敗；`:1507`，網址同步時不保留） |
+| `/dataset/dataset-analysis-detail` | **`task_id`（必填）**——缺少、不認得、任務已封存（`T110`），或在那個任務不是專案負責人，一律導回列表並帶 `invalid_task=1`（`dataset-analysis-detail.html:2840`–`:2847`）、`tab`（**只認 `quality`**，其餘一律落到統計總覽，`:2863`）、`q_state`（`dry_run_in_progress` \| `report_pending` \| `report_generating` \| `report_failed` \| `loading` 停在載入中 \| `denied` 這個分頁的資料被拒 \| `ready`）、`s_state`（`empty` \| `loading` \| `denied`）、`error`（只認 `1`，兩個面板都載入失敗；`:1732`，網址同步時不保留）。示範任務：`T003` 階層標籤、`T111` 輸出類型認不得、`T112` 沒有輸出類型、`T113`／`T114`／`T115` 一／三／四個維度、`T116` 項目對、`T117` 八種輸出類型 |
 
 ### `/task-management/task-detail` 的畫面狀態參數
 
@@ -554,7 +554,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 > | :--- | :--- | :--- |
 > | `task-management/task-detail.html:5715` | `URL_VIEW_STATE`（19 個） | 是——就是下表 |
 > | `annotation/annotation-workspace.config.js:1705` | `LIST_VIEW_STATE_KEYS`（`:1689`）＋ `LIST_IDENTITY_KEYS`（`:1697`） | 是——見 §各頁專屬 的工作區那一列 |
-> | `dataset/dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS`（`:2510`，只有 `s_state`） | 否，那個名字已在表上 |
+> | `dataset/dataset-analysis-detail.html:2795` | `PROTOTYPE_ONLY_PARAMS`（`:2785`，只有 `s_state`） | 否，那個名字已在表上 |
 > | `shared/sidebar.js:892` | `oldParams.get(key)`，列舉既有鍵 | 否，只比對有沒有變 |
 >
 > 第一版只列了兩處並宣稱「所以這一節現在是完整的」——**那句話是錯的**，漏掉中間兩處（判例：[PR #400](https://github.com/label-suite/label-suite/pull/400) 的獨立審查）。要掃參數就得把這四處都走過。
@@ -605,6 +605,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | Version | Date | Change Summary |
 |---------|------|----------------|
+| 1.6.5 | 2026-12-23 | `/dataset/dataset-analysis-detail` 照 #782、#783 的裁定更新（[Issue #1250](https://github.com/label-suite/label-suite/issues/1250)）：只有專案負責人進得來，已封存的任務導回列表；`s_state` 與 `q_state` 新增 `loading`、`denied`；新增示範任務 `T110`～`T117`。 |
 | 1.6.4 | 2026-12-23 | `/task-management/task-detail` 照 #1147 的裁定更新（[Issue #1226](https://github.com/label-suite/label-suite/issues/1226)）：新增 `sim_iaa` 與示範任務 `T019`（四種輸出類型、等待 IAA 確認）；退回草稿的原因最多 500 字，對話框點遮罩不關。 |
 | 1.6.3 | 2026-12-23 | `/annotation/annotation-workspace` 照 #777、#778 的裁定更新（[Issue #1220](https://github.com/label-suite/label-suite/issues/1220)）：新增 `sim_state`；`sample_id` 改為必填；專案負責人的麵包屑第 2 層連到最終例外池。 |
 | 1.6.2 | 2026-12-22 | `/task-management/task-detail` 照 #770 的裁定更新（[Issue #1149](https://github.com/label-suite/label-suite/issues/1149)）：新增 `sim_export_denied`、`sim_export_background` 與區塊錨點 `#final-exception-pool`；`ar_annotator` 改為可多選；匯出記錄表的示範紀錄只在 `status=completed` 出現；排除作業與每次匯出都先開對話框。 |
