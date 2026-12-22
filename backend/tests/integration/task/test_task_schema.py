@@ -1,17 +1,11 @@
 """Integration tests for the task-group revisions' structure (task-layer-authz design D6, D7).
 
 Covers the ``database-migration`` scenarios "升到最新後有三張任務表且沒有資料", "三張任務表的
-約束名稱在兩種資料庫相同" and "三張表在兩種資料庫都能升級也能還原", extended to the two tables
-and four ``task`` columns of the task-creation revision ``be8c6af4c475`` (task-new-create
-design D10) and to the two tables, two ``task`` columns and membership parent key of the
-task-member revision ``5fc62f3609c4`` (task-members-settings), and checks that the models
-and the migrations do not drift, the nine annotation work tables of revision
-``4ae0a68be1b3`` (submission-tables) included, with their partial index predicates, and
-the IAA result table of revision ``45b142204bb3`` and the ``task`` column of revision
-``8d09a515c4bb`` and those of revisions ``e2c94b7d10a6`` and ``a7c3e5190b42``. The revision
-chain and the task-creation round trip are checked in
-``tests/integration/test_migrations.py``; the
-annotation work tables' constraints in ``test_annotation_work_schema.py``.
+約束名稱在兩種資料庫相同" and "三張表在兩種資料庫都能升級也能還原", extended to the tables and
+``task`` columns the later task-group revisions add, up to ``a7c3e5190b42``, and checks that
+the models and the migrations do not drift, partial index predicates included. The revision
+chain and the task-creation round trip are checked in ``test_migrations.py``, the annotation
+work tables' constraints in ``test_annotation_work_schema.py``.
 
 PostgreSQL runs share one database: every test starts from base and leaves an empty head.
 """

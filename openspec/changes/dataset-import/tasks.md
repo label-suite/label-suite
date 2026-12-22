@@ -76,7 +76,7 @@
 - [x] 5.3 新增 `DS/repository/versions.py`、`DS/service/sealing.py`；`backend/app/core/audit_registry.py` 登錄 `dataset_version.sealed`。先寫失敗的 `tests/integration/dataset/test_sealing.py`：`[05-03-S08]`、`[05-03-S09]`、`[05-03-S10]`、「快照不完整不得定版」、`[05-03-S32]`、`[05-03-S33]`、`[05-03-S34]`（以 SQL 監聽與打不開的來源檔）、`[05-03-S35]`、`[05-03-S36]`（兩條連線真的同時送，連跑 10 次）、`[05-03-S47]`、「相同內容的兩個版本摘要不同」「特殊字元與數字原樣保留」；並改 `tests/unit/test_audit_registry.py`。驗證：兩輪通過（sd §定版） [@backend-developer]
 - [x] 5.4 新增 `DS/service/drafts.py`。先寫失敗的 `tests/integration/dataset/test_drafts.py`：`[05-03-S05]`、`[05-03-S06]`、`[05-03-S07]`、`[05-03-S18]`、`[05-03-S28]` 到 `[05-03-S31]`、`[05-03-S38]`、`[05-03-S40]`、`[05-03-S42]`、`[05-03-S43]`、`[05-03-S45]`、`[05-03-S46]`、「丟棄途中失敗」；每個動作都先鎖住版本：「改分類和定版同時發生」「加檔案和定版同時發生」「丟棄和定版同時發生」在 PostgreSQL 以兩條連線真的同時送，連跑 10 次，SQLite 驗依序；「同一個版本裡也試不出答案」（保留的批次連摘要與隨機值一起複製，不重讀檔案）；複製與改分類期間沒有查詢取回受保護的欄位（D4）。`[05-03-S44]` 要有外鍵才驗得到，在 8.2。驗證：兩輪通過 [@backend-developer]
 - [x] 5.5 新增 `DS/service/scoring_access.py`。先寫失敗的 `tests/integration/dataset/test_scoring_access.py`：`[05-03-S24]`、`[05-03-S25]`、「正式程式沒有任何計分授權」；請求的 session、代理與子類別都被拒；回傳的型別印不出內容、也不能序列化。驗證：兩輪通過（sd §兩個只在背景工作能用的讀取） [@backend-developer]
-- [ ] 5.6 依實作校正 `docs/diagrams/architecture/backend-modules.mdx` §dataset 與 §`core/` 各模組。驗證：`pnpm check:specs`；`cd backend && uv run pytest tests/unit/dataset tests/integration/dataset` 兩輪與「後端檢查」通過 [@backend-developer]
+- [x] 5.6 依實作校正 `docs/diagrams/architecture/backend-modules.mdx` §dataset 與 §`core/` 各模組。驗證：`pnpm check:specs`；`cd backend && uv run pytest tests/unit/dataset tests/integration/dataset` 兩輪與「後端檢查」通過 [@backend-developer]
 
 ## 6. 第三段：建立任務時匯入並綁定
 
