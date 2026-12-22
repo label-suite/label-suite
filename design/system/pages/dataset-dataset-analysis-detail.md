@@ -14,7 +14,7 @@
 
 品質監控的 IAA 報告由 `dataset-analysis-detail.iaa.js` 依結果畫出，`quality-*` partial 只留標題（#1255）。每一型的結果只算一次（`resolveAll`，`dataset-analysis-detail.iaa.js:100`），分數卡與「IAA 綜合結果」的徽章都讀那一份（`summaryBadge`，`:117`）。判定用生效門檻：任務設定填了目標門檻就用填的，否則用 `OUTPUT_TYPE_IAA_REGISTRY` 的預設（05-02-S191、S196）。有門檻的型別只有達標綠、未達紅；自由文字、序列標註與算不出來的都是中性。要判定的型別還沒有試標資料時，品質監控顯示空狀態的預設文案（`qualityView`，`dataset-analysis-detail.html:2460`）。
 
-示範任務：`T118` 多標籤的稀有標籤排除清單（`.iaa-excluded`，`dataset-analysis-detail.html:101`）、`T119` 四型都填了目標門檻、`T120` 單維度填到嚴格階以上、`T121` 標記員或樣本不足；`T103` 序列標註、`T108` 與 `T117` 有「小樣本估計」徽章。
+示範任務：`T118` 多標籤的稀有標籤排除清單（`.iaa-excluded`，`dataset-analysis-detail.html:101`）、`T119` 四型都填了目標門檻、`T120` 單維度填到嚴格階以上、`T121` 標記員或樣本不足；有「小樣本估計」徽章的是 `T108`（單維度）、`T117`（序列標註）、`T107` 與 `T116`（單一標籤），以及值由標記資料算出的 `T014`（3 位標記員）。
 
 **角色閘門**：`task_id` 缺值、不認得，或任務已封存（`deletedAt`），或這個帳號在該任務不是專案負責人（`TASK_ROLES_ALLOWED = ['project_leader']`，`:1267`），過卡控之前不渲染任何內容（`canEnterTask`，`:1552`），一律導回 `dataset-analysis-list.html?invalid_task=1`（`:2560`–`:2567`），看到的是 `dataset/dataset-analysis-list#param-invalid-task`。
 

@@ -41,11 +41,11 @@
     return null;
   }
 
-  /* 單一標籤的值從標記資料算；那份資料還沒有這個任務時才用示範值。 */
+  /* 單一標籤的值、標記員數與樣本數都從標記資料算，三個一起換；那份資料還沒有這個任務時才用示範值。 */
   function withComputedAlpha(data, computed) {
     if (!computed) return data;
     if (computed.computable && computed.units >= MINIMUM_UNITS) {
-      return Object.assign({}, data, { value: computed.alpha });
+      return { value: computed.alpha, n: computed.raters, samples: computed.units };
     }
     return data;
   }
