@@ -16,6 +16,7 @@ import {
   taskData,
 } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
 import {
+  basicInfoHandler,
   detailHandler,
   settingsData,
   settingsError,
@@ -23,6 +24,7 @@ import {
 } from "@/features/task-management/task-detail/settings/settings-fixtures.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
+import { signedOutHandlers } from "@/test/session-fixtures";
 
 import {
   DETAIL_URL,
@@ -153,6 +155,22 @@ describe("the settings tab in the shell", () => {
     await waitFor(() => {
       expect(detailTab()?.unsaved).toBe(false);
     });
+  });
+
+  it("goes to sign-in when the session is over at a save, instead of saying it failed", async () => {
+    const user = userEvent.setup();
+    await rename(user, "改過的名稱");
+    server.use(
+      ...signedOutHandlers(),
+      basicInfoHandler(settingsError(401, "AUTH_REQUIRED")).handler,
+    );
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    await waitFor(() => {
+      expect(currentUrl()).toBe("/account/login");
+    });
+    expect(getWorkspaceTabsSnapshot().state.tabs).toEqual([]);
   });
 
   it("設定分頁跟著介面語言切換: the navigation, the card and the dialog in English", async () => {

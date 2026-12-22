@@ -1,4 +1,4 @@
-// Browser tests for scripts/sample-tasks/seed.mjs (#1104): the whole Playwright flow against a fake
+// Browser tests for scripts/sample-tasks/seed.mjs (#1104): the whole run against a fake
 // app (fixtures/sample-tasks/fake-app.mjs), so they run in `pnpm run test:scripts` with no stack.
 //
 // They need `pnpm install` and `pnpm --filter e2e exec playwright install chromium`. Locally,
@@ -64,8 +64,8 @@ async function run(app, extra = {}) {
   });
 }
 
-describe("the New Task flow", () => {
-  test("walks every step, skips an existing name, and a second run creates nothing", async (t) => {
+describe("the create requests", () => {
+  test("carry the dataset with its declarations, skip an existing name, and a second run creates nothing", async (t) => {
     if (skip) return t.skip(skip);
     const app = await startFakeApp({ existing: ["[範例] nli"] });
     try {
@@ -76,8 +76,22 @@ describe("the New Task flow", () => {
       );
       const [singleLabel, absa] = app.created;
       assert.deepEqual(singleLabel.fieldRoles, { text: "input" });
-      assert.equal(singleLabel.datasetRecordCount, 5);
-      assert.equal(absa.datasetRecordCount, 2);
+      assert.deepEqual(singleLabel.dataset.files[0].classification, {
+        public: ["id", "text"],
+        answer: ["gold_label"],
+        split: [],
+        other: [],
+      });
+      assert.deepEqual(app.files[0], {
+        name: "single-label.json",
+        records: samples[0].records,
+      });
+      assert.equal(app.files.length, 2);
+      assert.deepEqual(absa.outputTypes, [
+        "entity_recognition",
+        "relation_identification",
+        "multi_dimension",
+      ]);
 
       assert.deepEqual(await run(app), { created: 0, skipped: 3, failed: 0 });
       assert.equal(app.created.length, 2);
@@ -92,7 +106,36 @@ describe("the New Task flow", () => {
         "nothing is ever deleted",
       );
       const posted = app.requests.filter((r) => r.method === "POST" && r.path === "/api/v1/tasks");
-      for (const request of posted) assert.doesNotMatch(request.body, /gold|吸塵器/);
+      assert.equal(new Set(posted.map((r) => r.headers["idempotency-key"])).size, 2);
+      for (const request of posted) assert.equal(request.headers["x-csrf-token"], "fake-csrf");
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe("a create request that fails", () => {
+  test("is reported by its codes and does not stop the other samples", async (t) => {
+    if (skip) return t.skip(skip);
+    const app = await startFakeApp({ refused: ["[範例] nli"] });
+    const lines = [];
+    try {
+      const tally = await run(app, { log: (line) => lines.push(line) });
+      assert.deepEqual(tally, { created: 2, skipped: 0, failed: 1 });
+      assert.match(
+        lines.find((line) => line.startsWith("FAIL")) ?? "",
+        /nli.*400 TASK_CREATE_INVALID.*datasetFiles\.0 columns_differ/,
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("a count other than the file's is a failure", async (t) => {
+    if (skip) return t.skip(skip);
+    const app = await startFakeApp({ countOffset: 1 });
+    try {
+      assert.deepEqual(await run(app), { created: 0, skipped: 0, failed: 3 });
     } finally {
       await app.close();
     }

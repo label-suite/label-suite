@@ -2,7 +2,8 @@
 security-agent-rules S3, S4; api-contract §getTaskOverview 錯誤).
 
 The task has a round that ended, so a leak would show: no refusal carries the round, a
-count, the status or the task's name. An annotator is refused whatever the matrix stores.
+count, the status, an agreement or the task's name. An annotator is refused whatever the matrix
+stores.
 """
 
 import uuid
@@ -17,12 +18,24 @@ from tests.support.browser import Browser
 from tests.support.publications import overview_path
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
-from tests.support.trial_rounds import add_trial_round
+from tests.support.trial_rounds import add_result, add_trial_round
 
 pytestmark = pytest.mark.integration
 
 NAME = "Overview task"
-WORDS = (NAME, "waiting_iaa_confirmation", "Round", "ItemCount", "itemCount", "iaa", "7341")
+WORDS = (
+    NAME,
+    "waiting_iaa_confirmation",
+    "Round",
+    "ItemCount",
+    "itemCount",
+    "iaa",
+    "7341",
+    "progress",
+    "agreement",
+    "0.8231",
+    "rejectionReason",
+)
 
 
 async def _read(browser: Browser, task_id: uuid.UUID | str) -> httpx.Response:
@@ -45,7 +58,8 @@ async def test_an_annotator_and_a_non_member_never_read_the_overview(
     task = await add_task(
         account_db, created_by=creator, name=NAME, status="waiting_iaa_confirmation"
     )
-    await add_trial_round(account_db, task.id, item_count=7341, ended=True)
+    row = await add_trial_round(account_db, task.id, item_count=7341, ended=True, iaa_status="done")
+    await add_result(account_db, row.round_id, 0.8231)
     annotator = await sign_in(client, account_db, "n@example.com", Role(task.id, "annotator"))
 
     stored_off = _refusal(await _read(annotator, task.id), 403, "PERMISSION_DENIED")

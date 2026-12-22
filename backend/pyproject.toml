@@ -96,9 +96,10 @@ include_external_packages = true
 name = "Module layers"
 type = "layers"
 containers = ["app.modules.*"]
-# Top to bottom. schemas sits lowest so every layer may use it; models is optional
-# because a module only gets one when it has tables.
-layers = ["router", "service", "repository", "(models)", "schemas"]
+# Top to bottom. schemas sits lowest so every layer may use it. Three layers are optional:
+# a module gets models only when it has tables, and router and schemas only when it has an
+# endpoint of its own, which the dataset module does not (#1199).
+layers = ["(router)", "service", "repository", "(models)", "(schemas)"]
 
 [[tool.importlinter.contracts]]
 name = "Routers do not use the data layer"
@@ -207,6 +208,12 @@ ignore_imports = [
     "app.modules.task.service.settings -> app.modules.account.service",
     # Member management reads accounts through account_service's member functions; users belong to account (#766, ADR-003 D12).
     "app.modules.task.service.member_directory -> app.modules.account.service",
+    # Creating a task imports, seals and binds its dataset in one transaction; datasets belong to dataset (#1199, ADR-003 D12).
+    "app.modules.task.service.task_create -> app.modules.dataset.service",
+    # A project leader reads which dataset version the task uses and its source files (#1199, ADR-003 D12).
+    "app.modules.task.service.dataset_lineage -> app.modules.dataset.service",
+    # Publishing and the overview read the items of the version the task is bound to (#1199, ADR-003 D12).
+    "app.modules.task.service.dataset_sources -> app.modules.dataset.service",
 ]
 
 [[tool.importlinter.contracts]]
@@ -262,6 +269,23 @@ ignore_imports = [
     # The account write gate is the one place that takes the account row lock (#1017).
     "app.modules.account.service.account_gate -> app.modules.account.repository.account_lock",
 ]
+
+# Protected dataset content (#1199, Hard Rule 6). The answers, the splits and the other
+# protected values have a model of their own, and one repository module is the only importer
+# of it, so no other query can be written that selects them. The reads for background scoring
+# are importable by nobody until a scoring job is registered in SCORING_READ_GRANTS; that job
+# is then added to allowed_importers here as well (ADR-006 D4).
+[[tool.importlinter.contracts]]
+name = "Only the private item repository reads protected dataset content"
+type = "protected"
+protected_modules = ["app.modules.dataset.models.private_items"]
+allowed_importers = ["app.modules.dataset.repository.private_items"]
+
+[[tool.importlinter.contracts]]
+name = "Only registered scoring jobs import dataset scoring access"
+type = "protected"
+protected_modules = ["app.modules.dataset.service.scoring_access"]
+allowed_importers = []
 
 [tool.coverage.run]
 source = ["app"]

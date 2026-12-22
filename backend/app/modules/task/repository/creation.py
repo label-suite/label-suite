@@ -10,7 +10,7 @@ deferred to the commit. Nothing here commits: the service owns the transaction.
 
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import (
@@ -86,3 +86,30 @@ class TaskCreationRepository:
         await self._session.flush()
         self._session.add_all([config, guideline, leader, request])
         await self._session.flush()
+
+    async def bind_dataset(
+        self, task_id: uuid.UUID, version_id: uuid.UUID, condition: ColumnElement[bool]
+    ) -> bool:
+        """Bind a dataset version to a task that has none; return whether it was bound.
+
+        Args:
+            task_id: The new task.
+            version_id: The version.
+            condition: What must hold for it; the dataset module says when it is sealed.
+
+        Raises:
+            sqlalchemy.exc.IntegrityError: Another task has the version already.
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        bound = await self._session.scalar(
+            update(Task)
+            .where(Task.id == task_id, Task.dataset_version_id.is_(None), condition)
+            .values(dataset_version_id=version_id)
+            .returning(Task.id)
+            .execution_options(synchronize_session=False)
+        )
+        return bound is not None
+
+    async def dataset_version_of(self, task_id: uuid.UUID) -> uuid.UUID | None:
+        """Return the dataset version a task is bound to, or ``None``."""
+        return await self._session.scalar(select(Task.dataset_version_id).where(Task.id == task_id))

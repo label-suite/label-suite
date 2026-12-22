@@ -1,8 +1,10 @@
 """Moving a draft task to the archive (spec 03-01 §刪除任務; task-list design 決策 2).
 
-``TaskArchiveService.archive`` decides and writes in one conditional ``UPDATE``: a draft,
-not archived, and, for a platform member, an effective project-leader membership. Only
-when no row changed does it read again to tell why, in a fixed order: no such open task
+``TaskArchiveService.archive`` first locks the task with the lock member changes and publishing
+use, which for a platform member also asks for an effective project-leader membership once the
+lock is held, and then archives it in one conditional ``UPDATE`` when it is a draft. So a leader
+removed while the request waited archives nothing. Only when one of the two changed no row does
+it read again to tell why, in a fixed order: no such open task
 (``404``); a platform member without any effective role (the same ``404``, clarification
 D13); a role but not project leader (``403``); not a draft (``409``). A system
 administrator is decided by the system role alone. The service owns the transaction: it
@@ -19,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import Principal
 from app.core.db import get_db
 from app.modules.task.errors import TaskDeleteForbiddenError, TaskNotDraftError
-from app.modules.task.repository import TaskRepository
+from app.modules.task.repository import TaskMemberWriteRepository, TaskRepository
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.refusal import explain_refusal
 
@@ -36,6 +38,7 @@ class TaskArchiveService:
         db: The request's session; written and committed.
         roles: Reads the caller's effective task roles when the archive did not apply.
         tasks: Writes and reads the task; built over ``db`` when omitted.
+        locks: Locks the task for the caller; built over ``db`` when omitted.
     """
 
     def __init__(
@@ -44,10 +47,12 @@ class TaskArchiveService:
         *,
         roles: TaskRoleReader,
         tasks: TaskRepository | None = None,
+        locks: TaskMemberWriteRepository | None = None,
     ) -> None:
         self._db = db
         self._roles = roles
         self._tasks = tasks or TaskRepository(db)
+        self._locks = locks or TaskMemberWriteRepository(db)
 
     async def archive(self, principal: Principal, task_id: uuid.UUID, now: datetime) -> None:
         """Move the draft task to the archive, recording ``principal`` and ``now``.
@@ -70,12 +75,10 @@ class TaskArchiveService:
         """
         admin = principal.role == "super_admin"
         try:
-            if await self._tasks.archive_draft(
-                task_id,
-                principal.user_id,
-                now,
-                leader_user_id=None if admin else principal.user_id,
-            ):
+            leader = None if admin else principal.user_id
+            if await self._locks.lock_task(
+                task_id, leader, now
+            ) and await self._tasks.archive_draft(task_id, principal.user_id, now):
                 await self._db.commit()
                 return
             await self._refusal(principal, task_id, admin=admin)

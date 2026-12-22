@@ -287,9 +287,10 @@ def test_worker_settings_load_without_api_only_settings_on_the_lite_tier() -> No
     assert not Path("data").exists()
     assert "cors_allowed_origins" not in WorkerSettings.model_fields
     assert "auth_secret" not in WorkerSettings.model_fields
+    assert "dataset_digest_key" not in WorkerSettings.model_fields
 
 
-def test_worker_settings_load_without_auth_secret_on_the_production_tier(
+def test_worker_settings_load_without_the_api_secrets_on_the_production_tier(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:pw@db/app")

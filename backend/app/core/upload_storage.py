@@ -6,7 +6,6 @@ import errno
 import io
 import os
 import re
-import shutil
 from collections.abc import Buffer, Callable, Mapping
 from dataclasses import dataclass
 from enum import Enum, auto
@@ -17,6 +16,7 @@ from typing import BinaryIO, cast
 from uuid import uuid4
 
 from app.core.upload_paths import (
+    BATCH_NAME,
     DEVICE_NAME,
     OBJECT_KEY,
     PUBLISHED_DIRECTORY,
@@ -25,6 +25,8 @@ from app.core.upload_paths import (
     UnsafeUploadPath,
     check_upload_directories,
     open_upload_file,
+    prune_empty_batch,
+    remove_upload_batch,
     upload_file_identity,
 )
 
@@ -351,12 +353,7 @@ class UploadBatch:
                 return
             try:
                 check_upload_directories(self._root, self._directory.parent)
-                try:
-                    check_upload_directories(self._root, self._directory)
-                    shutil.rmtree(self._directory)
-                except FileNotFoundError:
-                    if os.path.lexists(self._directory):
-                        raise
+                remove_upload_batch(self._root, self._directory)
             except OSError:
                 raise UploadStorageError("rollback_failed") from None
             self._state = _BatchState.ROLLED_BACK
@@ -439,8 +436,7 @@ class UploadStorage:
             target batch or file was already absent.
 
         Raises:
-            UploadStorageError: The key, storage boundary, directory structure,
-                object, cleanup, or deletion result is unsafe or indeterminate.
+            UploadStorageError: The key, a path or the deletion result is unsafe or unknown.
         """
         match = OBJECT_KEY.fullmatch(object_key)
         if match is None:
@@ -464,20 +460,33 @@ class UploadStorage:
             except FileNotFoundError:
                 if os.path.lexists(path):
                     raise UnsafeUploadPath from None
-                self._prune_empty_batch(published, batch)
+                prune_empty_batch(published, batch)
                 return UploadDeleteOutcome.NOT_FOUND
             path.unlink()
-            self._prune_empty_batch(published, batch)
+            prune_empty_batch(published, batch)
         except OSError:
             raise UploadStorageError("delete_failed") from None
         return UploadDeleteOutcome.DELETED
 
-    @staticmethod
-    def _prune_empty_batch(published: Path, batch: Path) -> None:
+    def delete_batch(self, scope: UploadScope, batch: str) -> UploadDeleteOutcome:
+        """Delete one whole batch, published or not, that nothing refers to any more.
+
+        Args:
+            scope: The scope the batch was created in.
+            batch: The batch identifier, the part of an object key before the hyphen.
+
+        Returns:
+            ``DELETED``, or ``NOT_FOUND`` when it was already gone; repeating is safe.
+
+        Raises:
+            UploadValidationError: ``batch`` is not a batch identifier.
+            UploadStorageError: The location is unsafe or the removal failed.
+        """
+        if not BATCH_NAME.fullmatch(batch):
+            raise UploadValidationError("invalid_batch")
+        directory = self._root / scope.namespace / scope.owner_key / batch
         try:
-            published.rmdir()
-        except OSError as error:
-            if error.errno not in {errno.ENOTEMPTY, errno.EEXIST}:
-                raise
-            return
-        batch.rmdir()
+            removed = remove_upload_batch(self._root, directory)
+        except OSError:
+            raise UploadStorageError("delete_failed") from None
+        return UploadDeleteOutcome.DELETED if removed else UploadDeleteOutcome.NOT_FOUND

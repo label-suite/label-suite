@@ -1698,12 +1698,76 @@ export interface TaskCategoryOption {
   selection: TaskCategoryOptionSelection;
 }
 
+/**
+ * Every first-level column of one source file, in exactly one of four lists.
+ *
+ * Lists and not an object keyed by column: a repeated key of an object would vanish while
+ * the JSON is read.
+ *
+ * Attributes:
+ *     public: Columns anyone in the task may see.
+ *     answer: Ground-truth answers.
+ *     split: The column that declares the data split; at most one.
+ *     other: Personal or other protected data.
+ */
+export interface TaskDatasetClassification {
+  answer: string[];
+  other: string[];
+  public: string[];
+  split: string[];
+}
+
+export type TaskDatasetReviewOutcome = typeof TaskDatasetReviewOutcome[keyof typeof TaskDatasetReviewOutcome];
+
+
+export const TaskDatasetReviewOutcome = {
+  no_sensitive_content: 'no_sensitive_content',
+  sensitive_fields_protected: 'sensitive_fields_protected',
+  deidentified_before_upload: 'deidentified_before_upload',
+} as const;
+
+/**
+ * The personal data review of one source file.
+ *
+ * Attributes:
+ *     outcome: What the creator states.
+ *     basis: The reasons; 1 to 500 characters without the white space around them.
+ *     evidence_index: Which ``reviewEvidence`` file supports it, or ``None``.
+ */
+export interface TaskDatasetReview {
+  basis: string;
+  evidenceIndex: number | null;
+  outcome: TaskDatasetReviewOutcome;
+}
+
+/**
+ * What is declared for one source file.
+ *
+ * Attributes:
+ *     classification: The kind of every column.
+ *     review: The personal data review.
+ */
+export interface TaskCreateDatasetFileFields {
+  classification: TaskDatasetClassification;
+  review: TaskDatasetReview;
+}
+
+/**
+ * The declarations of the source files, in the order of the ``datasetFiles`` parts.
+ *
+ * Attributes:
+ *     files: One entry per source file.
+ */
+export interface TaskCreateDataset {
+  files: TaskCreateDatasetFileFields[];
+}
+
 export type TaskCreateFieldsConfig = { [key: string]: unknown };
 
 export type TaskCreateFieldsFieldRoles = {[key: string]: 'unused' | 'evidence' | 'input' | 'output'};
 
 /**
- * The four New Task steps as one request; every field is required.
+ * The four New Task steps as one request; every field but ``dataset`` is required.
  *
  * Attributes:
  *     name: The task name as typed.
@@ -1716,17 +1780,21 @@ export type TaskCreateFieldsFieldRoles = {[key: string]: 'unused' | 'evidence' |
  *     list_title: The column shown as each record's title, or ``None`` for automatic.
  *     thread_fields: The thread columns, or ``None`` when there is no thread.
  *     row_source: The path to the records inside the dataset file.
- *     dataset_record_count: How many records the browser counted.
+ *     dataset_record_count: How many records the browser counted; neither checked nor
+ *         used when source files are sent, because the platform counts them.
  *     sampling_value: Records sampled per round.
  *     isolation_enabled: Whether data isolation is on.
  *     annotator_guideline_text: The annotators' guideline text; may be empty.
  *     reviewer_guideline_text: The reviewers' guideline text; may be empty.
  *     force_guideline: Whether the guideline is shown before annotating starts.
+ *     dataset: The declarations of the source files; ``None`` or left out for a task
+ *         without a dataset.
  */
 export interface TaskCreateFields {
   annotatorGuidelineText: string;
   categories: string[];
   config: TaskCreateFieldsConfig;
+  dataset?: TaskCreateDataset | null;
   datasetRecordCount: number;
   fieldRoles: TaskCreateFieldsFieldRoles;
   forceGuideline: boolean;
@@ -1747,8 +1815,11 @@ export interface TaskCreateFields {
  *
  * Attributes:
  *     task_id: The task ID.
+ *     dataset_record_count: How many records the platform counted, or ``None`` for a task
+ *         without a dataset.
  */
 export interface TaskCreatedData {
+  datasetRecordCount: number | null;
   taskId: string;
 }
 
@@ -1775,17 +1846,30 @@ export interface TaskCreatedDataResponse {
  *     guideline_text_max_length: The most code points of each guideline text.
  *     guideline_attachments_max_count: The most attachments each guideline group may
  *         have.
- *     guideline_attachment_max_bytes: The largest guideline attachment, in bytes.
+ *     guideline_attachment_max_bytes: The largest guideline attachment, in bytes; also
+ *         the largest supporting document of a review.
+ *     dataset_files_max_count: The most source files of one dataset.
+ *     dataset_total_max_bytes: The most bytes of all source files together.
+ *     dataset_max_records: The most records of all source files together.
+ *     dataset_record_max_bytes: The most bytes one record takes in its file.
+ *     dataset_max_columns: The most first-level columns of one source file.
+ *     review_basis_max_length: The most code points of a review's reasons.
  */
 export interface TaskCreationLimits {
   configFileMaxBytes: number;
   datasetFileMaxBytes: number;
+  datasetFilesMaxCount: number;
+  datasetMaxColumns: number;
+  datasetMaxRecords: number;
   datasetMinRecords: number;
+  datasetRecordMaxBytes: number;
+  datasetTotalMaxBytes: number;
   guidelineAttachmentMaxBytes: number;
   guidelineAttachmentsMaxCount: number;
   guidelineTextMaxLength: number;
   itemNameMaxLength: number;
   prefillDistinctValuesMax: number;
+  reviewBasisMaxLength: number;
   taskNameMaxLength: number;
 }
 
@@ -1845,6 +1929,142 @@ export interface TaskCreatorData {
   name: string | null;
 }
 
+export type TaskCycleClosureCreateKind = typeof TaskCycleClosureCreateKind[keyof typeof TaskCycleClosureCreateKind];
+
+
+export const TaskCycleClosureCreateKind = {
+  returned_to_draft: 'returned_to_draft',
+  completed: 'completed',
+} as const;
+
+/**
+ * Closing the task's current cycle; every field is required.
+ *
+ * Attributes:
+ *     kind: Send the task back to draft, or mark it completed.
+ *     cycle_no: The task's current cycle as the caller last read it.
+ *     round_no: The latest round of that cycle as the caller last read it.
+ *     reason: Why the task goes back to draft; an empty text when none is given, and
+ *         always when completing.
+ */
+export interface TaskCycleClosureCreate {
+  cycleNo: number;
+  kind: TaskCycleClosureCreateKind;
+  reason: string;
+  roundNo: number;
+}
+
+export type TaskCycleClosureDataKind = typeof TaskCycleClosureDataKind[keyof typeof TaskCycleClosureDataKind];
+
+
+export const TaskCycleClosureDataKind = {
+  returned_to_draft: 'returned_to_draft',
+  completed: 'completed',
+} as const;
+
+export type TaskCycleClosureDataStatus = typeof TaskCycleClosureDataStatus[keyof typeof TaskCycleClosureDataStatus];
+
+
+export const TaskCycleClosureDataStatus = {
+  draft: 'draft',
+  dry_run_in_progress: 'dry_run_in_progress',
+  waiting_iaa_confirmation: 'waiting_iaa_confirmation',
+  official_run_in_progress: 'official_run_in_progress',
+  completed: 'completed',
+} as const;
+
+/**
+ * What closing a cycle did.
+ *
+ * Attributes:
+ *     kind: Which of the two was done.
+ *     cycle_no: The cycle that was closed.
+ *     status: The task's new status.
+ *     closed_at: When the cycle was closed (UTC).
+ */
+export interface TaskCycleClosureData {
+  closedAt: string;
+  cycleNo: number;
+  kind: TaskCycleClosureDataKind;
+  status: TaskCycleClosureDataStatus;
+}
+
+export interface TaskCycleClosureDataResponse {
+  code: string;
+  data: TaskCycleClosureData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * One source file.
+ *
+ * Attributes:
+ *     ordinal: Its source order, from 1.
+ *     digest: A digest under the platform's key and a random salt; not the file's SHA-256,
+ *         and another one even for the same file sent again.
+ *     record_path: Where the records are in it: ``$`` or an RFC 6901 pointer.
+ *     preprocessing_version: The version of the platform's reading rules.
+ *     item_count: How many records were taken from it; may be 0.
+ */
+export interface TaskDatasetSourceData {
+  digest: string;
+  itemCount: number;
+  ordinal: number;
+  preprocessingVersion: string;
+  recordPath: string;
+}
+
+/**
+ * The dataset version a task is bound to.
+ *
+ * Attributes:
+ *     dataset_id: The dataset.
+ *     version_id: The version.
+ *     version_no: Its number within the dataset, from 1.
+ *     parent_version_no: The number of the version it was made from, or ``None``.
+ *     state: A task is only ever bound to a sealed version.
+ *     digest: A digest of the whole version, made like a source's; two versions of the same
+ *         content differ, so it cannot be used to compare them.
+ *     created_at: When the version was created (UTC).
+ *     sealed_at: When it was sealed (UTC).
+ *     item_count: How many records it holds.
+ *     sources: Its source files in source order, at most 10.
+ */
+export interface TaskDatasetVersionData {
+  createdAt: string;
+  datasetId: string;
+  digest: string;
+  itemCount: number;
+  parentVersionNo: number | null;
+  sealedAt: string;
+  sources: TaskDatasetSourceData[];
+  state: 'sealed';
+  versionId: string;
+  versionNo: number;
+}
+
+/**
+ * Where the task's data came from.
+ *
+ * Attributes:
+ *     version: The version the task is bound to now, or ``None`` without a dataset.
+ */
+export interface TaskDatasetLineageData {
+  version: TaskDatasetVersionData | null;
+}
+
+export interface TaskDatasetLineageDataResponse {
+  code: string;
+  data: TaskDatasetLineageData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
 export type TaskDetailDataAnnotationStage = typeof TaskDetailDataAnnotationStage[keyof typeof TaskDetailDataAnnotationStage] | null;
 
 
@@ -1902,6 +2122,8 @@ export interface TaskViewerData {
  *         draft.
  *     current_round_no: The latest dry-run round of the current publication cycle, or
  *         ``None`` when there is none.
+ *     total_item_count: How many records the task's dataset has, or ``None`` without one;
+ *         never the count declared when the task was created.
  *     viewer: The caller's own roles and permissions in the task.
  */
 export interface TaskDetailData {
@@ -1910,6 +2132,7 @@ export interface TaskDetailData {
   id: string;
   name: string;
   status: TaskDetailDataStatus;
+  totalItemCount: number | null;
   viewer: TaskViewerData;
 }
 
@@ -1989,6 +2212,42 @@ export interface TaskGuidelineFields {
      * @maxLength 64
      */
   revision: string;
+}
+
+/**
+ * Computing a round's agreement again; every field is required.
+ *
+ * Attributes:
+ *     cycle_no: The cycle of the round.
+ *     round_no: The round, which must be the last one that ended.
+ */
+export interface TaskIaaRetryCreate {
+  cycleNo: number;
+  roundNo: number;
+}
+
+/**
+ * What a retry did.
+ *
+ * Attributes:
+ *     cycle_no: The cycle of the round.
+ *     round_no: The round.
+ *     queued: Whether the computation was handed over; ``False`` when the computing
+ *         service could not be reached and the round has failed again.
+ */
+export interface TaskIaaRetryData {
+  cycleNo: number;
+  queued: boolean;
+  roundNo: number;
+}
+
+export interface TaskIaaRetryDataResponse {
+  code: string;
+  data: TaskIaaRetryData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
 }
 
 /**
@@ -2436,6 +2695,40 @@ export interface TaskMembershipStatusUpdate {
   status: TaskMembershipStatusUpdateStatus;
 }
 
+export type TaskOutputAgreementDataStatus = typeof TaskOutputAgreementDataStatus[keyof typeof TaskOutputAgreementDataStatus];
+
+
+export const TaskOutputAgreementDataStatus = {
+  computed: 'computed',
+  uncomputable: 'uncomputable',
+  not_measured: 'not_measured',
+} as const;
+
+/**
+ * One output type's agreement in one round.
+ *
+ * Attributes:
+ *     output_type: The output type's key.
+ *     name: Its name in the request's language; its key once the platform no longer
+ *         lists the type.
+ *     status: Whether there is a value, and why not.
+ *     value: The value as computed, not rounded; ``None`` unless ``status`` is
+ *         ``computed``.
+ *     std: The standard deviation of the agreement between pairs of annotators, or
+ *         ``None`` when there is none.
+ *     threshold: The target threshold when the round was published; ``None`` without one.
+ *     met: Whether the value reaches the threshold; ``None`` unless there are both.
+ */
+export interface TaskOutputAgreementData {
+  met: boolean | null;
+  name: string;
+  outputType: string;
+  status: TaskOutputAgreementDataStatus;
+  std: number | null;
+  threshold: number | null;
+  value: number | null;
+}
+
 /**
  * The platform's output-type catalog in the request's language; no task data.
  *
@@ -2465,6 +2758,71 @@ export const TaskOverviewDataStatus = {
   official_run_in_progress: 'official_run_in_progress',
   completed: 'completed',
 } as const;
+
+export type TaskRunCycleDataCloseReason = typeof TaskRunCycleDataCloseReason[keyof typeof TaskRunCycleDataCloseReason] | null;
+
+
+export const TaskRunCycleDataCloseReason = {
+  returned_to_draft: 'returned_to_draft',
+  completed: 'completed',
+} as const;
+
+/**
+ * One publication cycle and how it ended.
+ *
+ * Attributes:
+ *     cycle_no: Its number within the task, from 1.
+ *     closed_at: When it was closed (UTC); ``None`` while it is open.
+ *     close_reason: How it was closed; ``None`` while it is open.
+ *     rejection_reason: Why the task went back to draft, as the project leader wrote it;
+ *         empty when no reason was given, ``None`` when it did not go back to draft.
+ */
+export interface TaskRunCycleData {
+  closeReason: TaskRunCycleDataCloseReason;
+  closedAt: string | null;
+  cycleNo: number;
+  rejectionReason: string | null;
+}
+
+export type TaskProgressConditionDataKey = typeof TaskProgressConditionDataKey[keyof typeof TaskProgressConditionDataKey];
+
+
+export const TaskProgressConditionDataKey = {
+  assignedWork: 'assignedWork',
+  submittedWork: 'submittedWork',
+  reviewsFinalized: 'reviewsFinalized',
+  disputesResolved: 'disputesResolved',
+  exceptionsResolved: 'exceptionsResolved',
+  qualityReady: 'qualityReady',
+} as const;
+
+/**
+ * One condition of ending what is running now, met or not.
+ *
+ * Attributes:
+ *     key: Which condition it is.
+ *     met: Whether it holds now.
+ *     actual: How much is left; ``None`` when that is unknown, when there is nothing to
+ *         review yet, and always for ``qualityReady``.
+ */
+export interface TaskProgressConditionData {
+  actual: number | null;
+  key: TaskProgressConditionDataKey;
+  met: boolean;
+}
+
+/**
+ * What is left of the running dry-run round or of the official run.
+ *
+ * Attributes:
+ *     can_complete: Whether every condition is met. A dry-run round ends by itself; an
+ *         official run ends when a project leader completes the task.
+ *     conditions: Every condition in a fixed order, the met ones included.
+ */
+export interface TaskRunProgressData {
+  canComplete: boolean;
+  conditions: TaskProgressConditionData[];
+}
 
 export type TaskPublicationConditionDataKey = typeof TaskPublicationConditionDataKey[keyof typeof TaskPublicationConditionDataKey];
 
@@ -2524,6 +2882,32 @@ export interface TaskPublicationOptionData {
   revisionNotesRequired: boolean;
 }
 
+export type TaskRoundAgreementDataResult = typeof TaskRoundAgreementDataResult[keyof typeof TaskRoundAgreementDataResult];
+
+
+export const TaskRoundAgreementDataResult = {
+  passed: 'passed',
+  failed: 'failed',
+  undetermined: 'undetermined',
+} as const;
+
+/**
+ * What the agreement of a computed round says.
+ *
+ * Attributes:
+ *     result: Passed, failed, or not determined.
+ *     met_count: How many output types reach their threshold.
+ *     threshold_count: How many output types have a threshold, the ones without a value
+ *         included.
+ *     outputs: Every output type the round's cycle froze, in the settings' order.
+ */
+export interface TaskRoundAgreementData {
+  metCount: number;
+  outputs: TaskOutputAgreementData[];
+  result: TaskRoundAgreementDataResult;
+  thresholdCount: number;
+}
+
 export type TaskTrialRoundDataIaaStatus = typeof TaskTrialRoundDataIaaStatus[keyof typeof TaskTrialRoundDataIaaStatus] | null;
 
 
@@ -2543,10 +2927,12 @@ export const TaskTrialRoundDataIaaStatus = {
  *     item_count: How many items it drew.
  *     annotators_per_item: How many annotators each item was assigned to.
  *     completed_at: When it ended (UTC); ``None`` while it is still being annotated.
- *     iaa_status: How far its agreement is; ``None`` until the round ends. It says
- *         neither the value nor whether a threshold was met.
+ *     iaa_status: How far its agreement is; ``None`` until the round ends.
+ *     agreement: The agreement of each output type and whether the round passed; ``None``
+ *         until it was computed, with or without a value.
  */
 export interface TaskTrialRoundData {
+  agreement: TaskRoundAgreementData | null;
   annotatorsPerItem: number;
   completedAt: string | null;
   cycleNo: number;
@@ -2556,7 +2942,7 @@ export interface TaskTrialRoundData {
 }
 
 /**
- * A task's rounds, its item counts and what can be published next.
+ * A task's cycles and rounds, its item counts and what comes next.
  *
  * Attributes:
  *     status: The task status.
@@ -2570,7 +2956,11 @@ export interface TaskTrialRoundData {
  *         for a draft.
  *     official_pool_item_count: How many items the rounds left for the official run;
  *         ``None`` for a draft or without a dataset.
+ *     cycles: Every publication cycle, the oldest first; empty before the first
+ *         publication.
  *     rounds: Every round, earlier cycles included, by cycle and round number.
+ *     progress: What is left of the dry-run round or the official run in progress, for a
+ *         caller who leads the task; ``None`` for everyone else and in any other status.
  *     publications: What can be published now, for a caller who leads the task; ``None``
  *         for everyone else. A draft has one entry, a task awaiting confirmation has the
  *         official run and then the next round, and any other status has none.
@@ -2578,8 +2968,10 @@ export interface TaskTrialRoundData {
 export interface TaskOverviewData {
   currentCycleNo: number | null;
   currentRoundNo: number | null;
+  cycles: TaskRunCycleData[];
   nextRoundNo: number | null;
   officialPoolItemCount: number | null;
+  progress: TaskRunProgressData | null;
   publications: TaskPublicationOptionData[] | null;
   rounds: TaskTrialRoundData[];
   status: TaskOverviewDataStatus;
@@ -2625,12 +3017,16 @@ export interface TaskRevisionNotes {
  *
  * Attributes:
  *     kind: Publish the next dry-run round, or start the official run.
- *     latest_round_no: The task's latest round as the caller last read it, or ``None``
- *         for a draft.
+ *     cycle_no: The task's current cycle as the caller last read it, or ``None`` for a
+ *         draft, even one that had cycles before. Every cycle starts from round 1, so
+ *         the round alone would not tell a stale page.
+ *     latest_round_no: The latest round of that cycle as the caller last read it, or
+ *         ``None`` for a draft.
  *     revision_notes: The notes a second or later round needs; ``None`` for the first
  *         round and the official run.
  */
 export interface TaskPublicationCreate {
+  cycleNo: number | null;
   kind: TaskPublicationCreateKind;
   latestRoundNo: number | null;
   revisionNotes: TaskRevisionNotes | null;
@@ -2868,6 +3264,8 @@ export type TaskSettingsDetailDataFieldRoles = {[key: string]: 'evidence' | 'inp
  *     sampling: The sampling section.
  *     review: The counts of the review roster.
  *     reset_settings: The settings a basic-info save reset that were not saved again.
+ *     total_item_count: How many records the task's dataset has, or ``None`` without one;
+ *         never the count declared when the task was created.
  */
 export interface TaskSettingsDetailData {
   categories: string[];
@@ -2886,6 +3284,7 @@ export interface TaskSettingsDetailData {
   revision: string;
   sampling: TaskSamplingData;
   threadFields: TaskThreadFields | null;
+  totalItemCount: number | null;
   updatedAt: string;
 }
 
@@ -3096,10 +3495,26 @@ export type CreateTaskHeaders = {
 };
 
 export type CreateTaskBody = {
-  /** @maxItems 10 */
+  /**
+     * Guideline attachments.
+     * @maxItems 10
+     */
   annotatorAttachments?: (Blob | File)[];
+  /**
+     * JSON source files in source order; sent together with payload.dataset or not at all.
+     * @maxItems 10
+     */
+  datasetFiles?: (Blob | File)[];
   payload: Blob | File | string;
-  /** @maxItems 10 */
+  /**
+     * Supporting documents; each is named by exactly one review's evidenceIndex.
+     * @maxItems 10
+     */
+  reviewEvidence?: (Blob | File)[];
+  /**
+     * Guideline attachments.
+     * @maxItems 10
+     */
   reviewerAttachments?: (Blob | File)[];
 };
 

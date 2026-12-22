@@ -113,6 +113,7 @@ async def test_a_project_leader_reads_a_draft_with_the_initial_matrix(
         "status": "draft",
         "annotationStage": None,
         "currentRoundNo": None,
+        "totalItemCount": None,
         "viewer": {
             "roles": ["project_leader"],
             "canEditSettings": True,
