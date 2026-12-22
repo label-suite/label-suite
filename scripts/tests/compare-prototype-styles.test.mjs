@@ -359,8 +359,9 @@ const TOKENS = new Set(
 // when it names a token, or a custom property that some prototype file gives a
 // value holding one, over any number of steps. A variable the page computes
 // itself (a measured height, an angle) is not a design token and does not count.
-// A name completed at runtime ('var(--data-round-' + n + ')') counts when a
-// counted name starts with the written part. Sources:
+// A name completed at runtime, where it is set or read ('var(--data-round-' + n
+// + ')'), is kept as its written part and "*", and stands for every name that
+// starts with that part. JavaScript comments are left out. Sources:
 //   CSS        declarations in .css files, <style> blocks, style="" attributes
 //              and cssText strings
 //   attributes any other HTML or SVG attribute whose value holds var(--…), its
@@ -372,18 +373,44 @@ const TOKENS = new Set(
 // Not detectable: a property or value built at runtime (style[name] = …, a
 // variable that holds the var(--…) string, Object.assign(el.style, …), a
 // cssText piece held in a variable, a custom property a script sets from a
-// function call). design-handoff.mdx notes the same gap.
+// function call), nor what an assignment to el.style.<camel> or cssText holds
+// after its first line. design-handoff.mdx notes the same gap.
+const VAR = /var\(\s*--/;
+const STRING = /'(?:\\[\s\S]|[^'\\\n])*'|"(?:\\[\s\S]|[^"\\\n])*"|`(?:\\[\s\S]|[^`\\])*`/.source;
+// A regular expression literal, told from a division by what stands before it.
+const REGEX =
+  /(?<=(?:^|[=(,:[!&|?{};]|\breturn)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//
+    .source;
+// JavaScript without its comments; strings and regular expressions stay.
+const withoutComments = (js) =>
+  js.replace(
+    new RegExp(`(${STRING}|${REGEX})|//[^\\n]*|/\\*[\\s\\S]*?\\*/`, "g"),
+    (m, kept) => kept ?? " ",
+  );
+// The arguments of the call whose opening bracket is just before `start`.
+const argumentsAt = (js, start) => {
+  let depth = 1;
+  for (const m of js.slice(start).matchAll(new RegExp(`${STRING}|[()]`, "g"))) {
+    if (m[0] === "(") depth++;
+    else if (m[0] === ")" && --depth === 0) return js.slice(start, start + m.index);
+  }
+  return js.slice(start);
+};
+
 function tokenDeclarations(files) {
   const uses = [];
   const add = (prop, value, file) => {
     // Custom property names are case-sensitive; other property names are not.
-    const name = prop.startsWith("--") ? prop : prop.toLowerCase();
-    uses.push({ name, file, vars: [...value.matchAll(/var\((--[\w-]*)/g)].map((m) => m[1]) });
+    const name = prop.startsWith("--") ? prop.replace(/-$/, "-*") : prop.toLowerCase();
+    const vars = [...value.matchAll(/var\(\s*(--[\w-]*)(\s*[,)])?/g)].map((m) =>
+      m[2] && !m[1].endsWith("-") ? m[1] : `${m[1]}*`,
+    );
+    uses.push({ name, file, vars });
   };
   const css = (text, file) => {
     for (const m of text
       .replace(/\/\*[\s\S]*?\*\//g, "")
-      .matchAll(/(?:^|[;{\s])(-{0,2}[a-zA-Z][\w-]*)\s*:\s*([^;{}]*var\(--[^;{}]*)/g)) {
+      .matchAll(/(?:^|[;{\s])(-{0,2}[a-zA-Z][\w-]*)\s*:\s*([^;{}]*var\(\s*--[^;{}]*)/g)) {
       add(m[1], m[2], file);
     }
   };
@@ -400,17 +427,21 @@ function tokenDeclarations(files) {
         const value = m[2] ?? m[3];
         if (name === "style") css(`;${value}`, file);
         else if (name.startsWith("on")) script(value, file);
-        else if (value.includes("var(--")) add(name, value, file);
+        else if (VAR.test(value)) add(name, value, file);
       }
     }
   };
-  const script = (text, file) => {
+  const script = (source, file) => {
+    const text = withoutComments(source);
     for (const m of text.matchAll(/\.style\.(\w+)\s*\+?=\s*([^\n]*)/g)) {
       if (m[1] === "cssText") css(`;${strings(m[2])}`, file);
-      else if (m[2].includes("var(--")) add(kebab(m[1]), m[2], file);
+      else if (VAR.test(m[2])) add(kebab(m[1]), m[2], file);
     }
-    for (const m of text.matchAll(/\.style\.setProperty\(\s*['"]([\w-]+)['"]\s*,([^\n]*)/g)) {
-      if (m[2].includes("var(--")) add(m[1], m[2], file);
+    for (const m of text.matchAll(
+      /\.style\.setProperty\(\s*(?:['"`]([\w-]+)['"`]\s*,|['"`](--[\w-]*))/g,
+    )) {
+      const value = argumentsAt(text, m.index + m[0].indexOf("(") + 1);
+      if (VAR.test(value)) add(m[1] ?? `${m[2]}*`, value, file);
     }
     markup(text, file);
   };
@@ -424,8 +455,9 @@ function tokenDeclarations(files) {
     }
   }
   const counted = new Set(TOKENS);
+  const covers = (a, b) => a.endsWith("*") && b.startsWith(a.slice(0, -1));
   const counts = (name) =>
-    counted.has(name) || (name.endsWith("-") && [...counted].some((c) => c.startsWith(name)));
+    counted.has(name) || [...counted].some((c) => covers(name, c) || covers(c, name));
   for (let size = 0; size !== counted.size;) {
     size = counted.size;
     for (const { name, vars } of uses) {
@@ -533,6 +565,59 @@ test("a token in a fallback, or one whose name is completed at runtime, counts",
     "p.js": "el.style.scrollPaddingTop = 'var(--own-' + size + ')';",
   });
   assert.deepEqual(Object.keys(found).sort(), ["mask-position", "scroll-margin-top"]);
+});
+
+test("a setProperty call with its arguments on several lines counts", () => {
+  const found = tokenDeclarations({
+    "q.js": "el.style.setProperty(\n  'scroll-margin-top',\n  'var(--space-md)',\n);",
+    "r.js": "el.style.setProperty(\n  '--x',\n  on ? fn(1) : 'var(--space-md)',\n);",
+    "s.css": ".s { mask-position: var(--x) 0; }",
+  });
+  assert.deepEqual(Object.keys(found).sort(), ["--x", "mask-position", "scroll-margin-top"]);
+});
+
+test("a page variable whose name is completed at runtime counts where it is read", () => {
+  const set = {
+    concatenated: `root.style.setProperty("--offset-" + mode, "var(--space-md)");`,
+    template: "root.style.setProperty(`--offset-${mode}`, 'var(--space-md)');",
+    "no dash": `root.style.setProperty("--offset" + n, "var(--space-md)");`,
+  };
+  for (const [label, code] of Object.entries(set)) {
+    const found = tokenDeclarations({
+      "t.js": `${code} el.style.scrollMarginTop = "var(--offset-" + mode + ")";`,
+      "u.css": ".u { mask-position: var(--offset-wide) 0; flex: 0 0 var(--other); }",
+    });
+    assert.equal(found["scroll-margin-top"], "t.js", label);
+    assert.equal(found["mask-position"], "u.css", label);
+    assert.equal(found.flex, undefined, label);
+  }
+});
+
+test("a space or a line break after var( does not hide a token", () => {
+  const found = tokenDeclarations({
+    "v.css": ".v { scroll-margin-top: var( --space-md); mask-position: var(\n  --space-md\n) 0; }",
+    "w.js": "el.style.scrollPaddingTop = 'var( --space-md)';",
+    "x.html": '<svg><rect paint-order="var( --space-md)"/></svg>',
+  });
+  assert.deepEqual(Object.keys(found).sort(), [
+    "mask-position",
+    "paint-order",
+    "scroll-margin-top",
+    "scroll-padding-top",
+  ]);
+});
+
+test("commented-out JavaScript does not count, and // or /* in a string or regex is no comment", () => {
+  const off = "root.style.setProperty('--offset', 'var(--space-md)');";
+  const use = { "use.css": ".u { flex: 0 0 var(--offset); }" };
+  assert.deepEqual(tokenDeclarations({ "y.js": `// ${off}\n/*\n${off}\n*/`, ...use }), {});
+  for (const before of [
+    "a = 'https://x.y';",
+    'a = "/*";',
+    "a = `//`;",
+    "a = s.replace(/[/'\"]\\//g, 1);",
+  ])
+    assert.equal(tokenDeclarations({ "z.js": `${before} ${off}`, ...use }).flex, "use.css", before);
 });
 
 test("every longhand of a mapped shorthand is compared, whether or not a token uses it today", () => {
