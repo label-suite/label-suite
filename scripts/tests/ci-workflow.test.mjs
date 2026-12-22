@@ -1114,6 +1114,21 @@ describe("C7: changes and compose", () => {
       /select\(\.value\.environment \/\/ \{\} \| has\("IAA_STAND_IN_ENABLED"\)\).*== \{"backend": "false", "worker": "false"\}/,
     );
     assert.match(forTier("lite")[0], /::error::lite: [^"]*IAA_STAND_IN_ENABLED[^"]*"; exit 1; \}/);
+    // .env.example is copied to .env before this step, so the ":-" default in the Lite file is
+    // only reached when the value is empty; the second resolution makes the step read it.
+    assert.match(
+      run,
+      /\n\s*IAA_STAND_IN_ENABLED= docker compose config --format json > "\$RUNNER_TEMP\/lite-empty\.json"/,
+    );
+    const empty = lines.filter(
+      (line) => line.includes('"$RUNNER_TEMP/lite-empty.json"') && line.includes("jq"),
+    );
+    assert.equal(empty.length, 1);
+    assert.match(
+      empty[0],
+      /select\(\.value\.environment \/\/ \{\} \| has\("IAA_STAND_IN_ENABLED"\)\).*== \{"backend": "false", "worker": "false"\}/,
+    );
+    assert.match(empty[0], /::error::lite: [^"]*empty[^"]*IAA_STAND_IN_ENABLED[^"]*"; exit 1; \}/);
     assert.equal(forTier("prod").length, 1);
     assert.match(
       forTier("prod")[0],

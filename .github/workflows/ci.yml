@@ -1150,7 +1150,10 @@ jobs:
       # service gets RESEND_API_BASE_URL (self-register design D6, D7). The Lite worker mounts the backend's data volume.
       # On Lite exactly backend and worker get IAA_STAND_IN_ENABLED, and .env.example
       # leaves it "false"; on production no service gets it (iaa-calculation-interface
-      # design D4).
+      # design D4). .env.example is already copied to .env here, so the ":-" default
+      # in docker-compose.yml is never read by the first resolution; Lite is resolved
+      # a second time with the value empty (the shell wins over .env, and ":-" treats
+      # empty as unset) and the same assertion must hold, so a default of "true" fails.
       # In both tiers only backend and worker mount label-suite-uploads at /app/uploads,
       # with the same UPLOAD_STORAGE_ROOT. Both tiers run one scheduler
       # (daily-scheduler design D1, D2, D10): the backend image running beat, waiting
@@ -1163,6 +1166,7 @@ jobs:
         run: |
           docker compose config --format json > "$RUNNER_TEMP/lite.json"
           AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod.json"
+          IAA_STAND_IN_ENABLED= docker compose config --format json > "$RUNNER_TEMP/lite-empty.json"
           docker compose -p avatar-reclaim-lite config --format json > "$RUNNER_TEMP/lite-isolated.json"
           AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -p avatar-reclaim-prod -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod-isolated.json"
           jq -e '.name == "avatar-reclaim-lite" and .volumes["label-suite-uploads"].name == "avatar-reclaim-lite_label-suite-uploads"' "$RUNNER_TEMP/lite-isolated.json" > /dev/null || { echo "::error::lite: resolved project or upload volume name is not isolated"; exit 1; }
@@ -1196,6 +1200,7 @@ jobs:
           done
           jq -e '([.services.worker.volumes[]? | select(.type == "volume" and .source == "label-suite-data" and .target == "/app/data")] | length == 1) and .services.worker.environment.SQLITE_PATH == .services.backend.environment.SQLITE_PATH' "$RUNNER_TEMP/lite.json" > /dev/null || { echo "::error::lite: worker must mount label-suite-data at /app/data with the backend's SQLITE_PATH"; exit 1; }
           jq -e '[.services | to_entries[] | select(.value.environment // {} | has("IAA_STAND_IN_ENABLED")) | {(.key): .value.environment.IAA_STAND_IN_ENABLED}] | add == {"backend": "false", "worker": "false"}' "$RUNNER_TEMP/lite.json" > /dev/null || { echo "::error::lite: exactly backend and worker must get IAA_STAND_IN_ENABLED, false by default"; exit 1; }
+          jq -e '[.services | to_entries[] | select(.value.environment // {} | has("IAA_STAND_IN_ENABLED")) | {(.key): .value.environment.IAA_STAND_IN_ENABLED}] | add == {"backend": "false", "worker": "false"}' "$RUNNER_TEMP/lite-empty.json" > /dev/null || { echo "::error::lite: when the value is empty (the docker-compose.yml default), IAA_STAND_IN_ENABLED must still go to exactly backend and worker, false"; exit 1; }
           jq -e '[.services[] | (.environment // {}) | has("IAA_STAND_IN_ENABLED")] | any | not' "$RUNNER_TEMP/prod.json" > /dev/null || { echo "::error::prod: no container may get IAA_STAND_IN_ENABLED"; exit 1; }
           for pair in lite:label-suite-beat prod:beat-state; do
             file=${pair%%:*} volume=${pair#*:}
