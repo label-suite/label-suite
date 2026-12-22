@@ -182,7 +182,10 @@ describe("planPrefill: seeding", () => {
     expect(result.outputSettings).toEqual(draft.outputSettings);
     expect(result.seeded).toEqual([]);
     expect(result.firstValues).toEqual([
-      ["sequence_tagging", { shape: "spans", value: [{ start: 0, end: 3, label: "PER" }] }],
+      [
+        "sequence_tagging",
+        { shape: "spans", value: [{ segment: null, start: 0, end: 3, label: "PER" }] },
+      ],
       ["single_dimension", { shape: "number", value: 3 }],
     ]);
   });

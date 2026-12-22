@@ -40,7 +40,9 @@ export function EntityRecognitionPreview(props: OutputPreviewProps) {
             color: colorFor(labels, entity.label),
           }))}
           highlight={marks.pending === null ? null : { ...marks.pending, tone: "pending" }}
-          onSelect={marks.onSelect}
+          onSelect={(range) => {
+            marks.onSelect({ ...range, segment: null });
+          }}
           testId="sequence-source-text"
         />
       )}

@@ -13,21 +13,30 @@ afterEach(() => {
 
 describe("snapSelection", () => {
   it("keeps a character selection as dragged", () => {
-    expect(snapSelection("hello brave world", { start: 7, end: 9 }, "character", "en")).toEqual({
+    expect(
+      snapSelection("hello brave world", { segment: null, start: 7, end: 9 }, "character", "en"),
+    ).toEqual({
+      segment: null,
       start: 7,
       end: 9,
     });
   });
 
   it("widens a word selection to the words around its ends", () => {
-    expect(snapSelection("hello brave world", { start: 7, end: 13 }, "word", "en")).toEqual({
+    expect(
+      snapSelection("hello brave world", { segment: null, start: 7, end: 13 }, "word", "en"),
+    ).toEqual({
+      segment: null,
       start: 6,
       end: 17,
     });
   });
 
   it("leaves a selection already on word boundaries alone", () => {
-    expect(snapSelection("hello brave world", { start: 6, end: 11 }, "word", "en")).toEqual({
+    expect(
+      snapSelection("hello brave world", { segment: null, start: 6, end: 11 }, "word", "en"),
+    ).toEqual({
+      segment: null,
       start: 6,
       end: 11,
     });
@@ -37,7 +46,10 @@ describe("snapSelection", () => {
     vi.stubGlobal("Intl", { ...Intl, Segmenter: undefined });
     const setting = "word";
 
-    expect(snapSelection("hello brave world", { start: 2, end: 5 }, setting, "en")).toEqual({
+    expect(
+      snapSelection("hello brave world", { segment: null, start: 2, end: 5 }, setting, "en"),
+    ).toEqual({
+      segment: null,
       start: 2,
       end: 5,
     });
@@ -50,9 +62,18 @@ describe("snapSelection", () => {
     }
     vi.stubGlobal("Intl", { ...Intl, Segmenter: Broken });
 
-    expect(snapSelection("hello brave world", { start: 2, end: 5 }, "word", "en")).toEqual({
+    expect(
+      snapSelection("hello brave world", { segment: null, start: 2, end: 5 }, "word", "en"),
+    ).toEqual({
+      segment: null,
       start: 2,
       end: 5,
     });
+  });
+
+  it.each(["character", "word"])("keeps the text the selection is in: %s", (unit) => {
+    expect(
+      snapSelection("hello brave world", { segment: 1, start: 6, end: 11 }, unit, "en"),
+    ).toEqual({ segment: 1, start: 6, end: 11 });
   });
 });

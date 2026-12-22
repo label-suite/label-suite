@@ -260,9 +260,9 @@ describe("EntityRelationPreview", () => {
               shape: "triples",
               value: [
                 {
-                  e1: { start: 0, end: 2, text: "吸菸" },
-                  rel: "導致",
-                  e2: { start: 4, end: 6, text: "肺癌" },
+                  e1: { segment: null, start: 0, end: 2, text: "吸菸" },
+                  rel: { text: "導致", position: null },
+                  e2: { segment: null, start: 4, end: 6, text: "肺癌" },
                   relationType: null,
                 },
               ],

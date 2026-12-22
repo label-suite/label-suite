@@ -65,7 +65,10 @@ function useSequenceMarks(text: string, snap: string, locale: string, initial: r
   };
   const onType = (label: string) => {
     if (pending === null || pending.blocking.length > 0) return;
-    setMarks([...marks, { start: pending.start, end: pending.end, label }]);
+    setMarks([
+      ...marks,
+      { segment: pending.segment, start: pending.start, end: pending.end, label },
+    ]);
     setPending(null);
   };
   const onDelete = (index: number) => {
@@ -123,7 +126,9 @@ export function SequenceTaggingPreview(props: OutputPreviewProps) {
           text={text}
           marks={textMarks}
           highlight={highlight}
-          onSelect={onSelect}
+          onSelect={(range) => {
+            onSelect({ ...range, segment: null });
+          }}
           testId="sequence-source-text"
         />
       )}

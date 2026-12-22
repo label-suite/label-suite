@@ -21,16 +21,16 @@ import { dragSelect } from "./span-previews.test-helper";
 const TEXT = "吸菸導致肺癌";
 const RECORD = previewRecord({ text: TEXT }, { text: "input" });
 const TRIPLE: PrefillTriple = {
-  e1: { start: 0, end: 2, text: "吸菸" },
-  rel: "導致",
-  e2: { start: 4, end: 6, text: "肺癌" },
+  e1: { segment: null, start: 0, end: 2, text: "吸菸" },
+  rel: { text: "導致", position: null },
+  e2: { segment: null, start: 4, end: 6, text: "肺癌" },
   relationType: null,
 };
 const SERVICE = "這家餐廳的服務很好";
 const SERVICE_TRIPLE: PrefillTriple = {
-  e1: { start: 5, end: 7, text: "服務" },
-  rel: "is",
-  e2: { start: 7, end: 9, text: "很好" },
+  e1: { segment: null, start: 5, end: 7, text: "服務" },
+  rel: { text: "is", position: null },
+  e2: { segment: null, start: 7, end: 9, text: "很好" },
   relationType: null,
 };
 

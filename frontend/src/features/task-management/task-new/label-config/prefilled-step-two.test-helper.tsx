@@ -14,7 +14,7 @@ import { toConfigDocument } from "./config-document";
 import { dataProblemsOf, previewPrefillFrom } from "./draft-preview";
 import { defaultValues, previewRecord } from "./label-config.test-helper";
 import type { OutputSettingsValue } from "./output-config";
-import { checkPrefillPositions, firstInputCell } from "./prefill/check-prefill-positions";
+import { checkPrefillPositions, inputCells } from "./prefill/check-prefill-positions";
 import { mergePrefillSummaries } from "./prefill/merge-prefill";
 import { planPrefill } from "./prefill/plan-prefill";
 import { fileOf, PREFILL_LIMITS } from "./prefill/prefill.test-helper";
@@ -50,7 +50,7 @@ function prefillOf({ records, roles, keys, inputType = "single_item" }: Prefille
   };
   const plan = planPrefill(merged, draft, CATALOG);
   const record = previewRecord(records[0] ?? {}, roles);
-  const checked = checkPrefillPositions(merged.firstRecord, firstInputCell(record));
+  const checked = checkPrefillPositions(merged.firstRecord, 1, inputCells(record));
   return { plan, record, checked, settings: plan.outputSettings ?? defaults };
 }
 

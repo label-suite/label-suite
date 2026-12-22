@@ -4,17 +4,23 @@
  * ranges (ADR-006 D3), so a span ending where the next starts does not touch it.
  */
 
-/** A half-open character range. */
-export interface SpanRange {
+/** A half-open character range of one text. */
+export interface TextRange {
   /** The first character. */
   start: number;
   /** One past the last character. */
   end: number;
 }
 
-/** True when two half-open ranges share a character. */
+/** A half-open character range, and the text it is in. */
+export interface SpanRange extends TextRange {
+  /** Which input column's text, from 0; null when the input type has one text. */
+  segment: number | null;
+}
+
+/** True when two half-open ranges of the same text share a character. */
 export function rangesIntersect(a: SpanRange, b: SpanRange): boolean {
-  return a.start < b.end && b.start < a.end;
+  return a.segment === b.segment && a.start < b.end && b.start < a.end;
 }
 
 /** The indexes of the existing spans a new selection would overlap; empty when it may be added. */

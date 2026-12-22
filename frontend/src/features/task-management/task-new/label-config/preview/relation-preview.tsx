@@ -62,7 +62,7 @@ export function RelationPreview(props: OutputPreviewProps) {
           marks={entities.map((entity) => ({ ...entity, color: "var(--ring)" }))}
           highlight={selection === null ? null : { ...selection, tone: "pending" }}
           onSelect={(range) => {
-            setSelection({ ...range, text: text.slice(range.start, range.end) });
+            setSelection({ ...range, segment: null, text: text.slice(range.start, range.end) });
           }}
         />
       )}

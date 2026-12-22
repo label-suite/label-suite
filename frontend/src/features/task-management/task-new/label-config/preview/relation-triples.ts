@@ -2,6 +2,7 @@
 import type { PrefillValue } from "../../dataset/prefill-scan";
 import type { SpanRange } from "../span-rules";
 import type { OutputPreviewProps } from "./output-preview-props";
+import { prefilledRange } from "./prefill-values";
 
 /** A piece of the text: what it says and where. */
 export interface TextSlot extends SpanRange {
@@ -25,9 +26,9 @@ export interface Triple {
 export function prefilledTriples(value: PrefillValue | null | undefined): Triple[] {
   if (value?.shape !== "triples") return [];
   return value.value.map((triple) => ({
-    e1: triple.e1,
-    rel: { text: triple.rel },
-    e2: triple.e2,
+    e1: { ...prefilledRange(triple.e1), text: triple.e1.text },
+    rel: { text: triple.rel.text },
+    e2: { ...prefilledRange(triple.e2), text: triple.e2.text },
     type: triple.relationType,
   }));
 }

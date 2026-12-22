@@ -66,7 +66,7 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
           marks={marks.entities.map((item) => ({ ...item, color: colorFor(labels, item.label) }))}
           highlight={marks.pending === null ? null : { ...marks.pending, tone: "pending" }}
           onSelect={(range) => {
-            const snapped = marks.onSelect(range);
+            const snapped = marks.onSelect({ ...range, segment: null });
             setSelection({ ...snapped, text: text.slice(snapped.start, snapped.end) });
           }}
           testId="sequence-source-text"

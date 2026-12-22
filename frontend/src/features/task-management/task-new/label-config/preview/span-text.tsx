@@ -2,11 +2,11 @@ import { useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
-import type { SpanRange } from "../span-rules";
+import type { TextRange } from "../span-rules";
 import { cssVar } from "./css-vars";
 
 /** One marked range, painted in its type's colour. */
-export interface TextMark extends SpanRange {
+export interface TextMark extends TextRange {
   /** The colour to paint (a palette variable or a stored colour). */
   color: string;
   /** Draw a dashed outline: this mark blocked the current selection. */
@@ -16,7 +16,7 @@ export interface TextMark extends SpanRange {
 }
 
 /** The current selection drawn over the text. */
-export interface TextHighlight extends SpanRange {
+export interface TextHighlight extends TextRange {
   /** `pending` waits for a type; `error` was refused (M4, `--color-error*`). */
   tone: "pending" | "error";
 }
@@ -30,7 +30,7 @@ export interface SpanTextProps {
   /** The selection to show, if any. */
   highlight: TextHighlight | null;
   /** A drag ended on a non-empty range of the text; absent for a read-only text. */
-  onSelect?: (range: SpanRange) => void;
+  onSelect?: (range: TextRange) => void;
   /** The text's data-testid. */
   testId?: string;
 }
@@ -57,7 +57,7 @@ function cuts(
   return [...points].sort((a, b) => a - b);
 }
 
-function within(range: SpanRange | null, start: number): boolean {
+function within(range: TextRange | null, start: number): boolean {
   return range !== null && range.start <= start && start < range.end;
 }
 
