@@ -14,17 +14,17 @@
 
 ## 0. 開工前的量測（沒有 commit）
 
-- [ ] 0.1 量兩個只讀過、沒有量的值，2.2 與 3.2 要用：以 `PROTOTYPE_PORT=4391 pnpm prototype` 開原型的新增任務，上傳檔案後量「預覽資料集」的靜態字色；選自由文字並指定背景欄位後，量背景參考到下一塊的距離與有沒有線。淺色與深色各一次，回報量到的值與用的選擇器。與 `ui-design.md` 不同就停下來回報，不自己改目標；腳本不提交 [@frontend-developer]
+- [x] 0.1 量兩個只讀過、沒有量的值，2.2 與 3.2 要用：以 `PROTOTYPE_PORT=4391 pnpm prototype` 開原型的新增任務，上傳檔案後量「預覽資料集」的靜態字色；選自由文字並指定背景欄位後，量背景參考到下一塊的距離與有沒有線。淺色與深色各一次，回報量到的值與用的選擇器。與 `ui-design.md` 不同就停下來回報，不自己改目標；腳本不提交 [@frontend-developer]
 
 ## 1. 共用 `Button` 與元件展示頁【共用層】
 
-- [ ] 1.1 新增四個變體與 `step` 尺寸（D1）。先改 `frontend/src/components/ui/button.test.tsx`：兩個陣列的宣告（新值在最後）；每個新變體靜態、滑過、停用的 class；`step` 的高度、內距、字級、字重、行高；既有變體的停用 class 不變；四個新變體在 `disabled` 與 `aria-disabled` 時滑過都不變色（`aria-disabled` 的按鈕仍收得到滑鼠，要有自己的 class 蓋過滑過的顏色）。再改 `frontend/src/components/ui/button.tsx`（含尺寸的說明註解）與 `frontend/src/components/ui/tokens-usage.test.ts` 裡 `border-[1.5px]` 的理由。與 1.2 同一個 commit：只做這一步，展示頁的完整性測試是紅的。驗證：見 1.2 [@frontend-developer]
-- [ ] 1.2 元件展示頁列出新值。先改 `frontend/src/pages/dev-gallery/completeness.test.tsx`：Button 標頭是「variant × 16 · size × 6 · 狀態 × 2」，Dialog 與其他區塊的計數不動。再改 `frontend/src/pages/dev-gallery/variant-catalog.ts`；項目名稱就是值本身，計數由宣告算出，兩個語言檔的 `devGallery.json` 不必改。驗證（1.1 與 1.2 一起）：`pnpm --filter frontend exec vitest run src/components/ui src/pages/dev-gallery` [@frontend-developer]
+- [x] 1.1 新增四個變體與 `step` 尺寸（D1）。先改 `frontend/src/components/ui/button.test.tsx`：兩個陣列的宣告（新值在最後）；每個新變體靜態、滑過、停用的 class；`step` 的高度、內距、字級、字重、行高；既有變體的停用 class 不變；四個新變體在 `disabled` 與 `aria-disabled` 時滑過都不變色（`aria-disabled` 的按鈕仍收得到滑鼠，要有自己的 class 蓋過滑過的顏色）。再改 `frontend/src/components/ui/button.tsx`（含尺寸的說明註解）與 `frontend/src/components/ui/tokens-usage.test.ts` 裡 `border-[1.5px]` 的理由。與 1.2 同一個 commit：只做這一步，展示頁的完整性測試是紅的。驗證：見 1.2 [@frontend-developer]
+- [x] 1.2 元件展示頁列出新值。先改 `frontend/src/pages/dev-gallery/completeness.test.tsx`：Button 標頭是「variant × 16 · size × 6 · 狀態 × 2」，Dialog 與其他區塊的計數不動。再改 `frontend/src/pages/dev-gallery/variant-catalog.ts`；項目名稱就是值本身，計數由宣告算出，兩個語言檔的 `devGallery.json` 不必改。驗證（1.1 與 1.2 一起）：`pnpm --filter frontend exec vitest run src/components/ui src/pages/dev-gallery` [@frontend-developer]
 
 ## 2. 移除類小圖示鈕
 
-- [ ] 2.1 標記設定的三處：`settings/label-list-field.tsx`、`settings/dimension-cards.tsx` 用 `ghost-error`，拿掉使用處的字色；`settings/taxonomy-tree-row.tsx` 的 `RowButton` 加一個 prop，只有刪除那顆用 `neutral-outline-error`。先在 `settings/editors.test.tsx`、`settings/taxonomy-tree-row.test.tsx` 寫失敗的測試：變體、大小的 class 不變、使用處沒有字色 class、其他四顆仍是 `neutral-outline`。驗證：`pnpm --filter frontend exec vitest run src/features/task-management/task-new/label-config/settings` [@frontend-developer]
-- [ ] 2.2 檔案列的兩處：`task-new/guidelines/guideline-file-row.tsx`、`task-new/dataset/dataset-file-row.tsx` 的移除鈕用 `ghost-error`；「預覽資料集」維持 `ghost`，靜態字色改灰。先在 `task-new/guidelines/guideline-role-section.test.tsx`、`task-new/dataset/dataset-field.test.tsx` 寫失敗的測試。驗證：`pnpm --filter frontend exec vitest run src/features/task-management/task-new/guidelines src/features/task-management/task-new/dataset src/features/task-management/task-detail/settings` [@frontend-developer]
+- [x] 2.1 標記設定的三處：`settings/label-list-field.tsx`、`settings/dimension-cards.tsx` 用 `ghost-error`，拿掉使用處的字色；`settings/taxonomy-tree-row.tsx` 的 `RowButton` 加一個 prop，只有刪除那顆用 `neutral-outline-error`。先在 `settings/editors.test.tsx`、`settings/taxonomy-tree-row.test.tsx` 寫失敗的測試：變體、大小的 class 不變、使用處沒有字色 class、其他四顆仍是 `neutral-outline`。驗證：`pnpm --filter frontend exec vitest run src/features/task-management/task-new/label-config/settings` [@frontend-developer]
+- [x] 2.2 檔案列的兩處：`task-new/guidelines/guideline-file-row.tsx`、`task-new/dataset/dataset-file-row.tsx` 的移除鈕用 `ghost-error`；「預覽資料集」維持 `ghost`，靜態字色改灰。先在 `task-new/guidelines/guideline-role-section.test.tsx`、`task-new/dataset/dataset-field.test.tsx` 寫失敗的測試。驗證：`pnpm --filter frontend exec vitest run src/features/task-management/task-new/guidelines src/features/task-management/task-new/dataset src/features/task-management/task-detail/settings` [@frontend-developer]
 
 ## 3. 標題與間距
 
