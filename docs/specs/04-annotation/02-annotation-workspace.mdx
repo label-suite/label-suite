@@ -2334,7 +2334,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S12 | 進度摘要（審核員） | 審核員已送出 2 個單位、共 15 個單位 | 查看中欄上方 | 顯示「我已送出審核 2 / 15 個審核單位」 |
 | 04-02-S13 | 首末筆按鈕停用 | 目前停在第一筆 | 查看導覽列 | 「上一筆」停用，「下一筆」可用 |
 | 04-02-S14 | 麵包屑有三層 | 審核員在某個審核單位 | 查看麵包屑 | 三層：「審核作業」、「〈任務名稱〉（正式標記）」、目前單位；只有第 3 層是目前層級 |
-| 04-02-S15 | 第 3 層（審核員） | 同上<mark>；這張清單分兩種：(1) 有一筆沒有 `id`，這一筆的 `id` 是 `absa-001`、排在清單第 3 筆；(2) 每一筆都有可公開的 `id`，這一筆的長度是 250 個字元</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> | 查看第 3 層文字 | **同時**有那一筆的識別碼與受審標記員的帳號<mark>；識別碼是：(1) 列號 3，不是 `absa-001`；(2) `id` 的前 200 個字元加「…」</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> |
+| 04-02-S15 | 第 3 層（審核員） | 同上<mark>；這張清單分兩種：(1) 清單裡的第 5 筆沒有 `id`；現在看的是第 3 筆，它的 `id` 是 `absa-001`；(2) 每一筆都有可公開的 `id`，現在看的這一筆的 `id` 有 250 個字元</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> | 查看第 3 層文字 | **同時**有那一筆的識別碼與受審標記員的帳號<mark>；識別碼是：(1) 列號 3，不是 `absa-001`；(2) `id` 的前 200 個字元加「…」</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> |
 | 04-02-S16 | 第 3 層（標記員） | 標記員在第 2 筆、共 10 筆 | 查看第 3 層文字 | 顯示「樣本 2 / 10」，**不含**那一筆的識別碼，**也不含**自己的帳號 |
 | 04-02-S17 | 第 1 層（專案負責人） | 專案負責人在處理最終例外 | 查看麵包屑第 1 層 | 文字是「例外處置」，不是「標記作業」 |
 | 04-02-S18 | 第 2 層（專案負責人）回最終例外池 | 專案負責人在處理最終例外 | 點麵包屑第 2 層 | 回到這個任務詳情的最終例外池，沒有進入標記清單 |
@@ -2558,7 +2558,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S236 | 六個分支恰一個成立 | 某單位爭議中、檢視者具仲裁資格 | 開啟它 | 落在仲裁版面；**沒有**同時出現審核卡或定稿卡 |
 | 04-02-S237 | 左欄依資料分組 | 某任務有 5 筆資料、每筆 3 位標記員 | 以審核員身分查看左欄 | 5 個分組容器，每個裡面 3 列 |
 | 04-02-S238 | 摘要只出現一次 | 同上 | 數某一個分組裡的文本摘要 | 恰好一次（在表頭），三列裡都沒有 |
-| 04-02-S239 | 表頭帶人數 | 同上<mark>；這張清單分兩種：(1) 有一筆沒有 `id`，這一筆的 `id` 是 `absa-001`、排在清單第 3 筆；(2) 每一筆都有可公開的 `id`，這一筆的長度是 250 個字元</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> | <mark>把游標停在那一筆分組表頭的識別碼上</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> | <mark>表頭</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup>有那一筆的識別碼、標記員人數與文本摘要<mark>；停留時顯示的識別碼是：(1) 列號 3，不是 `absa-001`；(2) `id` 的前 200 個字元加「…」，沒有第 201 個字元之後的內容</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> |
+| 04-02-S239 | 表頭帶人數 | 同上<mark>；這張清單分兩種：(1) 清單裡的第 5 筆沒有 `id`；現在看的是第 3 筆，它的 `id` 是 `absa-001`；(2) 每一筆都有可公開的 `id`，現在看的這一筆的 `id` 有 250 個字元</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> | <mark>把游標停在那一筆分組表頭的識別碼上</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> | <mark>表頭</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup>有那一筆的識別碼、標記員人數與文本摘要<mark>；停留時顯示的識別碼是：(1) 列號 3，不是 `absa-001`；(2) `id` 的前 200 個字元加「…」，沒有第 201 個字元之後的內容</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> |
 | 04-02-S240 | 項目不重複識別碼 | 同上 | 查看分組裡的任一列 | 只有標記員帳號與審核狀態，**沒有**那一筆的識別碼 |
 | 04-02-S241 | 選取標在兩個層級 | 同上，選了第二個分組的第一列 | 查看那一列與它的分組容器 | 兩者都帶得出選取狀態 |
 | 04-02-S242 | 標記員視角不分組 | 同一個任務 | 以標記員身分查看左欄 | 沒有分組容器，每一筆一列並各自顯示摘要 |
