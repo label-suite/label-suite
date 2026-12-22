@@ -36,6 +36,8 @@ pytestmark = pytest.mark.integration
 REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
+CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
+LATER_TASK_COLUMNS = frozenset({"target_agreement_overrides", "current_run_cycle_id"})
 TABLE = "task_trial_iaa_result"
 COLUMNS = [
     "trial_round_id",
@@ -57,7 +59,7 @@ def test_the_revision_sits_on_the_reviewer_dataset_fix_under_the_head() -> None:
     revision = script.get_revision(TRIAL_IAA_REVISION)
 
     assert script.get_revision(TARGET_AGREEMENT_REVISION) is not None
-    assert script.get_heads() == [TARGET_AGREEMENT_REVISION]
+    assert script.get_heads() == [CURRENT_CYCLE_REVISION]
     assert revision is not None
     assert revision.down_revision == REVIEWER_DATASET_REVISION
 
@@ -210,12 +212,12 @@ async def test_stepping_down_with_a_result_drops_only_the_table_and_up_restores_
         again = await conn.run_sync(_shapes)
 
     assert written == {chain.trial_round_id}
-    # The column of the later revision is not part of this revision's round trip.
+    # The columns of the later revisions are not part of this revision's round trip.
     task_columns, task_names = before["task"]
     without_column = before | {
         "task": (
-            [column for column in task_columns if column[0] != "target_agreement_overrides"],
-            task_names,
+            [column for column in task_columns if column[0] not in LATER_TASK_COLUMNS],
+            task_names - {"fk_task_current_run_cycle_id_task_run_cycle"},
         )
     }
     assert downgraded == {t: shape for t, shape in without_column.items() if t != TABLE}

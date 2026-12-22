@@ -31,15 +31,16 @@ pytestmark = pytest.mark.integration
 
 TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
+CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
 COLUMN = "target_agreement_overrides"
 OTHER_COLUMNS = [c for c in Task.__table__.columns if c.name != COLUMN]
 
 
-def test_the_revision_is_the_only_head_on_top_of_the_trial_iaa_revision() -> None:
+def test_the_revision_sits_on_the_trial_iaa_revision_under_the_only_head() -> None:
     script = ScriptDirectory.from_config(alembic_config())
     revision = script.get_revision(TARGET_AGREEMENT_REVISION)
 
-    assert script.get_heads() == [TARGET_AGREEMENT_REVISION]
+    assert script.get_heads() == [CURRENT_CYCLE_REVISION]
     assert revision is not None
     assert revision.down_revision == TRIAL_IAA_REVISION
 
@@ -90,7 +91,7 @@ async def test_the_column_is_required_and_the_revision_changes_no_other_column(
     await run_alembic(target_engine, "downgrade", TRIAL_IAA_REVISION)
     async with target_engine.connect() as conn:
         before = await conn.run_sync(_task_columns)
-    await run_alembic(target_engine, "upgrade", "head")
+    await run_alembic(target_engine, "upgrade", TARGET_AGREEMENT_REVISION)
     async with target_engine.connect() as conn:
         after = await conn.run_sync(_task_columns)
 

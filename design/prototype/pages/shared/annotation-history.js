@@ -311,8 +311,14 @@
 
      Events with no started_at each count on their own. They predate FR-088
      and carry no session identity, so there is nothing to group them by, and
-     assuming they share one would silently shrink historical totals. */
+     assuming they share one would silently shrink historical totals.
+
+     An event that HAS the field but holds `null` is different: its duration
+     could not be computed from a trustworthy end time (規格 04-01 §審核員的
+     處理狀況與逐列統計 第 63、64 條). The total is then `null` (shown as
+     「未知」), never a smaller sum that leaves that event out. */
   function totalLeadTime(events) {
+    if ((events || []).some(function (event) { return event && event.lead_time === null; })) return null;
     var sessions = {};
     var total = 0;
     (events || []).forEach(function (event) {
@@ -333,11 +339,16 @@
     return total;
   }
 
-  function formatLeadTime(ms) {
+  /* `lang` 'zh' gives the Chinese wording of 規格 04-01 第 59 條; without it the
+     compact English form is used (the workspace history panel). */
+  function formatLeadTime(ms, lang) {
+    if (ms === null) return lang === 'zh' ? '未知' : 'Unknown';
     var totalSeconds = Math.max(0, Math.round(ms / 1000));
-    if (totalSeconds < 60) return totalSeconds + 's';
+    var minutes = Math.floor(totalSeconds / 60);
     var seconds = totalSeconds % 60;
-    return Math.floor(totalSeconds / 60) + 'm ' + (seconds < 10 ? '0' : '') + seconds + 's';
+    if (lang === 'zh') return (minutes ? minutes + ' 分 ' : '') + seconds + ' 秒';
+    if (!minutes) return seconds + 's';
+    return minutes + 'm ' + (seconds < 10 ? '0' : '') + seconds + 's';
   }
 
   global.LabelSuiteAnnotationHistory = {

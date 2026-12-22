@@ -7,7 +7,11 @@ import {
   subscribeWorkspaceTabs,
 } from "@/features/app-shell";
 import { useCachedSessionState } from "@/features/auth";
-import { clearTaskNewDraft, purgeTaskNewSavedDrafts } from "@/features/task-management";
+import {
+  clearTaskNewDraft,
+  pruneUnsavedWork,
+  purgeTaskNewSavedDrafts,
+} from "@/features/task-management";
 
 import { SessionCheckContext, createSessionCheckMark } from "./session-check";
 
@@ -34,6 +38,10 @@ import { SessionCheckContext, createSessionCheckMark } from "./session-check";
  * all, or the session's end emptying the tab list. One subscription here
  * covers every path, and features/task-management never reads the tabs.
  *
+ * The same subscription forgets the task detail's unsaved work of every tab
+ * that is gone, the typed revision notes included, whichever page is shown
+ * when the session ends (Hard Rule 6).
+ *
  * The first account read after a full page load, and every change of account
  * after that, deletes New Task's reload saves of any other account; once
  * nobody is signed in, every save goes (task-new-create design D3; Hard Rule
@@ -59,6 +67,7 @@ export function AppRoot() {
     () =>
       subscribeWorkspaceTabs(() => {
         const { tabs } = getWorkspaceTabsSnapshot().state;
+        pruneUnsavedWork(tabs.map((tab) => tab.id));
         if (!tabs.some((tab) => tab.display.kind === "taskNew")) clearTaskNewDraft();
       }),
     [],

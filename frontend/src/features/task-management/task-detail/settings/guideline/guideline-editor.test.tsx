@@ -91,6 +91,35 @@ describe("GuidelineEditor", () => {
     expect(latest?.reviewer.added.map((entry) => entry.file.name)).toEqual(["notes.md"]);
   });
 
+  it("[03-03-S354] 附件超過大小或個數時擋下那一個, and what is listed stays", async () => {
+    const user = userEvent.setup();
+    render(<Editor detail={DETAIL} forceLocked={false} />);
+    const region = screen.getByRole("region", { name: "提供給標記員" });
+    const input = region.querySelector('input[type="file"]');
+    if (!(input instanceof HTMLInputElement)) throw new Error("no file input");
+    const big = new File(["x"], "big.pdf");
+    Object.defineProperty(big, "size", { value: 20 * 1024 * 1024 + 1 });
+
+    await user.upload(input, [big]);
+
+    expect(within(region).getByText(/「big.pdf」超過 20 MB，沒有加入/)).toBeInTheDocument();
+    expect(within(region).getByText("rules.pdf")).toBeInTheDocument();
+    expect(latest?.annotator.added).toEqual([]);
+
+    // One stored file and nine more fill the group of ten.
+    await user.upload(
+      input,
+      Array.from({ length: 9 }, (_, i) => new File(["x"], `ok-${String(i)}.pdf`)),
+    );
+    await user.upload(input, [new File(["x"], "eleventh.pdf")]);
+
+    expect(
+      within(region).getByText(/「eleventh.pdf」沒有加入，這一組的附件已達 10 個/),
+    ).toBeInTheDocument();
+    expect(latest?.annotator.kept).toHaveLength(1);
+    expect(latest?.annotator.added).toHaveLength(9);
+  });
+
   it("lists a stored attachment with its open link and removes it", async () => {
     const user = userEvent.setup();
     render(<Editor detail={DETAIL} forceLocked={false} />);

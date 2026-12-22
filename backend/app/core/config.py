@@ -1,9 +1,8 @@
 """Environment-only settings (backend-agent-rules B10, Hard Rule 8).
 
-Alembic reads DatabaseSettings for database paths and URLs. The worker, beat and
-daily-job runner read WorkerSettings for the database, queue, mail, eager execution, IAA
-stand-in, logging and daily schedule. The API reads Settings for those values plus CORS, API
-docs, proxy, sign-in, public mail-link addresses and upload storage.
+Alembic reads DatabaseSettings for database paths and URLs. The worker, beat and daily-job
+runner read WorkerSettings; the API reads Settings, which adds what only a web server or a
+publication needs.
 
 Optional secrets, mail and queue settings treat empty Compose strings as unset.
 Build settings through load_settings to report variable names and reasons without
@@ -144,10 +143,9 @@ class WorkerSettings(DatabaseSettings):
         upload_storage_root: Private storage root from ``UPLOAD_STORAGE_ROOT``. Loading
             settings validates the value but does not create the directory.
         redis_url: ``REDIS_URL``, ``redis://`` or ``rediss://`` plus a host, with an optional port,
-            credentials and query string, and an empty path or ``/`` (no database number);
-            ``redis://localhost:6379`` when unset or empty. Use ``broker_url`` and
-            ``result_backend_url`` instead of reading it. Left out of ``repr``, because it may hold
-            credentials.
+            credentials and query string, and no database number; ``redis://localhost:6379`` when
+            unset or empty. Use ``broker_url`` and ``result_backend_url`` instead of reading it.
+            Left out of ``repr``, because it may hold credentials.
         resend_api_key: ``RESEND_API_KEY``; ``None`` when unset or empty.
         mail_from: ``MAIL_FROM``, the sender of every mail; ``None`` when unset or empty. It must
             not contain CR or LF (sender-header injection, Hard Rule 9). ``RESEND_API_KEY`` and
@@ -298,25 +296,21 @@ class Settings(WorkerSettings):
         api_docs_enabled: Whether the built-in ``/docs``, ``/docs/oauth2-redirect``, ``/redoc`` and
             ``/openapi.json`` routes are served; the production compose file pins it to false.
         forwarded_allow_ips: The proxy addresses uvicorn trusts for ``X-Forwarded-For`` and
-            ``X-Forwarded-Proto``, from ``FORWARDED_ALLOW_IPS``: a comma-separated list of single IP
-            addresses or CIDR networks, trimmed, ``["127.0.0.1", "::1"]`` by default. The backend
-            only validates it; uvicorn reads the same variable and does the matching. ``*``, a
-            zero-length prefix, host bits, hostnames, empty items and an empty list are rejected
-            because uvicorn would trust everyone or drop them silently.
+            ``X-Forwarded-Proto``, from ``FORWARDED_ALLOW_IPS``: comma-separated IP addresses or
+            CIDR networks. The backend only validates it; uvicorn reads the same variable. Anything
+            uvicorn would trust as everyone or drop silently is rejected.
         auth_secret: ``AUTH_SECRET``, at least 32 characters; ``None`` when unset or empty.
-            ``create_app`` replaces ``None`` with the value ``resolve_auth_secret`` returns
-            (generated on the Lite tier, required on the production tier), so after start-up it is
-            always set.
+            ``create_app`` replaces ``None`` with what ``resolve_auth_secret`` returns (generated
+            on the Lite tier, required on production), so after start-up it is always set.
         google_client_id: ``GOOGLE_CLIENT_ID``; ``None`` when unset or empty.
         google_client_secret: ``GOOGLE_CLIENT_SECRET``; ``None`` when unset or empty.
         google_redirect_uri: ``GOOGLE_REDIRECT_URI``; ``None`` when unset or empty. The three Google
-            settings are set together or not at all; a partial set is rejected, naming each missing
-            variable.
+            settings are set together or not at all; a partial set names each missing variable.
         public_base_url: ``PUBLIC_BASE_URL``, the public address the links in mail point to, without
-            a trailing ``/``: ``http://`` or ``https://`` plus a host, with an optional port and
-            path prefix, and no query string, fragment, credentials, CR or LF. ``None`` when unset
-            or empty; required when ``mail_configured()`` is true (self-register design D6). The
-            worker does not read it: links are composed in the API.
+            a trailing ``/`` (``is_plain_base_url``, path prefix allowed). ``None`` when unset or
+            empty; required when ``mail_configured()`` is true (self-register design D6).
+        dataset_source_stand_in_enabled: ``DATASET_SOURCE_STAND_IN_ENABLED``; when true, a task has
+            a made-up dataset with nothing but a count. False by default; Lite tier only.
     """
 
     cors_allowed_origins: Annotated[list[str], NoDecode]
@@ -328,6 +322,7 @@ class Settings(WorkerSettings):
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = None
     public_base_url: str | None = None
+    dataset_source_stand_in_enabled: bool = False
 
     @field_validator(
         "auth_secret",
@@ -366,6 +361,15 @@ class Settings(WorkerSettings):
             raise ValueError(
                 "PUBLIC_BASE_URL: required when RESEND_API_KEY and MAIL_FROM are set; it is "
                 "the public address the links in mail point to"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _dataset_stand_in_on_lite_only(self) -> "Settings":
+        if self.dataset_source_stand_in_enabled and not self.is_lite():
+            raise ValueError(
+                "DATASET_SOURCE_STAND_IN_ENABLED: must not be true when DATABASE_URL is set; "
+                "the stand-in holds no real data and is for the Lite tier only"
             )
         return self
 

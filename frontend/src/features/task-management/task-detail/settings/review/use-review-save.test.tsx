@@ -9,13 +9,15 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { getGetTaskOverviewQueryKey } from "@/api/generated/label-suite";
 import type {
   TaskReviewRosterData,
   TaskReviewRosterDataResponse,
 } from "@/api/generated/label-suite.schemas";
 import { server } from "@/test/msw-server";
 
-import { taskData } from "../../task-detail-fixtures.test-helper";
+import { draftOverview } from "../../overview/overview-fixtures.test-helper";
+import { TASK_ID, taskData } from "../../task-detail-fixtures.test-helper";
 import { renderSection } from "../section-harness.test-helper";
 import { pruneSettingsEdits } from "../settings-edit-store";
 import {
@@ -170,6 +172,26 @@ describe("useReviewSave", () => {
     expect(sent).toHaveLength(1);
     expect(screen.getByRole("button", { name: "儲存" })).not.toHaveAttribute("aria-disabled");
   });
+
+  it.each([
+    ["a save", () => HttpResponse.json(settingsBody(SAVED))],
+    ["a stale save", () => settingsError(409, "TASK_SETTINGS_CONFLICT")],
+  ])(
+    "has the overview read again after %s, since its conditions count the roster",
+    async (_name, save) => {
+      handlers([TWO], save);
+      const { user, client } = renderSection(<ReviewSettingsSection />);
+      client.setQueryData(getGetTaskOverviewQueryKey(TASK_ID), { data: draftOverview() });
+      await user.click(screen.getByRole("button", { name: "編輯審核設定" }));
+      await screen.findByRole("group", { name: "審核員" });
+
+      await user.click(screen.getByRole("button", { name: "儲存" }));
+
+      await waitFor(() => {
+        expect(client.getQueryState(getGetTaskOverviewQueryKey(TASK_ID))?.isInvalidated).toBe(true);
+      });
+    },
+  );
 
   it("maps the platform's no_plain_reviewer to the list line, never its message", async () => {
     handlers([TWO], () =>

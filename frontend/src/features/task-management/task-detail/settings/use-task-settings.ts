@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 
 import { classifyRejection, isApiError } from "@/api/api-error";
 import {
+  getGetTaskOverviewQueryKey,
   getGetTaskQueryKey,
   getGetTaskSettingsDetailQueryKey,
   getGetTaskSettingsOptionsQueryKey,
@@ -223,7 +224,8 @@ export type SettingsWriter = (
 
 /**
  * The shared tail of every section save for `taskId`: the answer replaces the
- * settings cache and the task read follows; a task that left its draft
+ * settings cache, and the task and its overview (whose publishing conditions
+ * count the sample, the annotators and the roster) are read again; a task that left its draft
  * mid-edit is read again, so the Edit entries follow. Nothing is optimistic.
  */
 export function useSettingsWriter(taskId: string): SettingsWriter {
@@ -235,6 +237,10 @@ export function useSettingsWriter(taskId: string): SettingsWriter {
   const saved = (answer: SavedAnswer): TaskSettingsDetailData => {
     queryClient.setQueryData(getGetTaskSettingsDetailQueryKey(pathId), answer);
     refreshTask();
+    void queryClient.invalidateQueries({
+      queryKey: getGetTaskOverviewQueryKey(pathId),
+      exact: true,
+    });
     return answer.data;
   };
   return async (send) => {

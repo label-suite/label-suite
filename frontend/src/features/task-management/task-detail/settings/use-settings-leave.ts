@@ -1,5 +1,5 @@
 /**
- * The one leave question for an edit key (task-settings-edit design D12, D13;
+ * The one leave question for an edit key, a settings edit or an unfinished publication (task-settings-edit design D12, D13;
  * spec 03-03 §設定分頁 第 14–17 條): an unchanged edit is dropped without asking,
  * so leaving it returns the section to its view; a changed one opens
  * {@link SettingsLeaveDialog} first and goes on only after 「放棄變更」.
@@ -7,7 +7,7 @@
 import { useCallback, useState } from "react";
 
 import type { SettingsLeaveDialogProps } from "./settings-leave-dialog";
-import { discardSettingsEdit, isSettingsDirty } from "./settings-edit-store";
+import { discardUnsavedWork, hasUnsavedWork } from "../unsaved-work";
 import type { GuardLeave } from "./use-section-editor";
 
 /** The leave question's side for one edit key. */
@@ -30,13 +30,13 @@ export function useSettingsLeave(key: string): SettingsLeave {
 
   const decide = useCallback(
     (onAnswer: (discard: boolean) => void) => {
-      if (!isSettingsDirty(key)) {
-        discardSettingsEdit(key);
+      if (!hasUnsavedWork(key)) {
+        discardUnsavedWork(key);
         onAnswer(true);
         return;
       }
       setAnswer(() => (discard: boolean) => {
-        if (discard) discardSettingsEdit(key);
+        if (discard) discardUnsavedWork(key);
         onAnswer(discard);
       });
     },

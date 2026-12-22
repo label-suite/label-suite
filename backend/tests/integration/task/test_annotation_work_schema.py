@@ -181,7 +181,7 @@ def _table_names(connection: Connection) -> set[str]:
 
 
 def _dataset_columns(connection: Connection) -> dict[str, Any]:
-    """Read the nullability and foreign keys of the two dataset columns, and ``task``'s columns."""
+    """Read the nullability and foreign keys of the two dataset columns."""
     inspector = inspect(connection)
 
     def nullable(table: str, column: str) -> bool:
@@ -195,7 +195,6 @@ def _dataset_columns(connection: Connection) -> dict[str, Any]:
         "cycle_dataset_version_fk": has_fk("task_run_cycle", "dataset_version_id"),
         "item_dataset_item_nullable": nullable("task_run_item", "dataset_item_id"),
         "item_dataset_item_fk": has_fk("task_run_item", "dataset_item_id"),
-        "task_columns": {col["name"] for col in inspector.get_columns("task")},
     }
 
 
@@ -227,7 +226,6 @@ async def test_head_has_the_nine_empty_tables_and_leaves_the_others_unchanged(
     assert dataset["cycle_dataset_version_fk"] is False
     assert dataset["item_dataset_item_nullable"] is False
     assert dataset["item_dataset_item_fk"] is False
-    assert "current_run_cycle_id" not in dataset["task_columns"]
 
 
 async def test_the_nine_tables_carry_the_same_constraint_names_on_both_tiers(

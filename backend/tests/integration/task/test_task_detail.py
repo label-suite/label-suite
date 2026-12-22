@@ -1,5 +1,5 @@
 """``GET /api/v1/tasks/{taskId}`` answers a granted caller (spec task-detail "讀取任務詳情只回
-任務的識別、狀態與呼叫者自己的權限"; api-contract §getTask).
+任務的識別、狀態、回合與呼叫者自己的權限"; api-contract §getTask).
 
 Real login, real ``require_permission`` with ``TaskRoleReader`` and the initial matrix.
 The ``200`` body is the allowlist only, the same field set for a project leader and a
@@ -20,11 +20,12 @@ from tests.factories.tasks import add_task
 from tests.support.browser import Browser
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, sign_in
+from tests.support.trial_rounds import add_trial_round
 
 pytestmark = pytest.mark.integration
 
 NAME = "客服對話意圖標記"
-DATA_FIELDS = {"id", "name", "status", "annotationStage", "viewer"}
+DATA_FIELDS = {"id", "name", "status", "annotationStage", "currentRoundNo", "viewer"}
 VIEWER_FIELDS = {"roles", "canEditSettings", "canManageMembers", "canManageLifecycle"}
 
 
@@ -62,11 +63,12 @@ async def test_a_project_leader_reads_a_draft(
         "name": NAME,
         "status": "draft",
         "annotationStage": None,
+        "currentRoundNo": None,
         "viewer": {
             "roles": ["project_leader"],
             "canEditSettings": True,
             "canManageMembers": True,
-            "canManageLifecycle": False,
+            "canManageLifecycle": True,
         },
     }
     body = response.json()
@@ -81,6 +83,8 @@ async def test_a_reviewer_gets_the_same_fields_and_no_action(
 ) -> None:
     """Scenario: 審核員看不到成員管理 (the response)."""
     task_id = await _task(account_db, "waiting_iaa_confirmation")
+    for _ in range(2):
+        await add_trial_round(account_db, task_id, ended=True)
     reviewer = await sign_in(client, account_db, "r@example.com", Role(task_id, "reviewer"))
 
     data = _data(await _read(reviewer, task_id))
@@ -88,6 +92,7 @@ async def test_a_reviewer_gets_the_same_fields_and_no_action(
     assert set(data) == DATA_FIELDS
     assert set(data["viewer"]) == VIEWER_FIELDS
     assert (data["status"], data["annotationStage"]) == ("waiting_iaa_confirmation", "dry_run")
+    assert data["currentRoundNo"] == 2
     assert data["viewer"] == {
         "roles": ["reviewer"],
         "canEditSettings": False,
@@ -114,7 +119,7 @@ async def test_a_leader_who_also_reviews_gets_the_union(
     assert data["annotationStage"] == "official_run"
     assert data["viewer"]["roles"] == ["project_leader", "reviewer"]
     assert (data["viewer"]["canEditSettings"], data["viewer"]["canManageMembers"]) == (True, True)
-    assert data["viewer"]["canManageLifecycle"] is False
+    assert data["viewer"]["canManageLifecycle"] is True
 
 
 async def test_undeclared_query_parameters_are_ignored(

@@ -3,8 +3,8 @@
 ``lock_task`` is the first write of every member change: one conditional ``UPDATE`` of the
 task's ``updated_at``, which takes the row lock on PostgreSQL and the write lock on SQLite,
 so two changes to one task's members run one after the other and the last-leader rule
-cannot be raced. Its ``EXISTS`` is the moment-of-write check of the caller's authorization:
-a caller disabled or removed in between no longer matches. The other writes are
+cannot be raced. It is also the moment-of-write check of the caller's authorization: a
+caller disabled or removed in between is refused. The other writes are
 conditional too and report whether they changed a row. Nothing here commits: the caller
 owns the transaction.
 """
@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CursorResult, update
+from sqlalchemy import CursorResult, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import TaskRole
@@ -43,6 +43,11 @@ class TaskMemberWriteRepository:
     ) -> bool:
         """Lock the open task's row by moving its ``updated_at`` to ``now``.
 
+        When the ``UPDATE`` had to wait, PostgreSQL re-reads the task's row but judges the
+        ``EXISTS`` on ``task_membership`` by the snapshot from before the wait. So whether the
+        caller still leads the task is read once more, in a statement that starts after the
+        lock is held; every member change takes the same lock, so that answer stands.
+
         Args:
             task_id: The task.
             leader_user_id: The caller, who must be an effective project leader of the
@@ -50,7 +55,8 @@ class TaskMemberWriteRepository:
             now: The new ``updated_at``.
 
         Returns:
-            Whether the row was locked.
+            Whether the row was locked for this caller. On ``False`` the caller rolls back:
+            the row may have been locked for someone who no longer leads the task.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
@@ -61,7 +67,14 @@ class TaskMemberWriteRepository:
         result = await self._session.execute(
             statement.values(updated_at=now).execution_options(synchronize_session=False)
         )
-        return _changed(result)
+        if not _changed(result):
+            return False
+        if leader_user_id is None:
+            return True
+        still_leads = await self._session.scalar(
+            select(Task.id).where(Task.id == task_id, leads_task(leader_user_id))
+        )
+        return still_leads is not None
 
     async def add_active(
         self, task_id: uuid.UUID, user_id: uuid.UUID, task_role: TaskRole, now: datetime

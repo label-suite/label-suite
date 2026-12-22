@@ -114,10 +114,11 @@
       "summaryTotal": "總筆數 {{count}} 筆",
       "summaryUsed": "已用試標 {{count}} 筆",
       "summaryOfficial": "可進正式 {{count}} 筆",
+      "summarySeparator": " · ",
       "ratioLabel": "資料分配比例",
-      "legendRound": "R{{n}} {{count}} 筆",
-      "legendOfficial": "正式 {{count}} 筆",
-      "legendTotal": "總筆數 {{count}} 筆"
+      "legendRound": "<label>R{{n}}</label> <count>{{count}} 筆</count>",
+      "legendOfficial": "<label>正式</label> <count>{{count}} 筆</count>",
+      "legendTotal": "<label>總筆數</label> <count>{{count}} 筆</count>"
     },
     "nextStep": {
       "draft": {
@@ -140,6 +141,7 @@
       "readOnly": "{{label}}（唯讀）",
       "reviewerHint": "只有專案負責人能操作",
       "leaderHint": "推進操作尚未開放",
+      "backToDraftHint": "退回草稿尚未開放",
       "conditionsUnavailable": "這個動作需要的條件尚未開放。"
     },
     "actions": {
@@ -154,12 +156,37 @@
         "thisAction": "這個動作需要",
         "both": "兩個動作都需要",
         "startOfficial": "「開始正式標記」需要",
+        "addRound": "「新增試標回合 R{{n}}」需要",
         "reminder": "提醒"
       },
       "status": {
         "met": "已滿足",
         "unmet": "未滿足",
         "reminder": "提醒"
+      },
+      "labels": {
+        "officialPool": "正式標記池有剩餘",
+        "poolAfterSampling": "抽樣後正式標記池仍有剩餘",
+        "annotators": "啟用中標記者 ≥ {{count}}",
+        "reviewers": "啟用中審核員 ≥ 1",
+        "iaaReminder": "IAA 提醒"
+      },
+      "values": {
+        "itemsLeft": "剩餘 {{count}} 筆",
+        "members": "目前 {{count}} 位",
+        "iaaReminder": "第一回合結束後才會計算，不阻擋發布"
+      },
+      "gaps": {
+        "noDataset": "這個任務還沒有資料集",
+        "datasetNotReady": "資料集還沒有準備好，暫時不能發布",
+        "draftPool": "依目前抽樣數，發布後正式標記池將剩 0 筆，請調降抽樣數",
+        "trialPool": "每回合抽樣 {{n}} 筆，超過目前可用的 {{max}} 筆，至少要留 1 筆給正式標記。要再試標，請先退回草稿。",
+        "officialPool": "正式標記池剩餘 0 筆，無法開始正式標記",
+        "annotators": "標記員還差 {{count}} 位",
+        "reviewers": "審核員還差 {{count}} 位",
+        "nonArbiterReviewers": "至少需 1 位未被指定為仲裁者的啟用中審核員",
+        "iaaPending": "IAA 計算中，完成後才能繼續",
+        "iaaFailed": "IAA 計算失敗，請重試計算"
       }
     },
     "rounds": {
@@ -188,7 +215,45 @@
         "sentBackPlain": "第 {{n}} 輪試標（已退回）"
       },
       "emptyDraft": "尚未建立任何試標回合。先建立 R1 再開始追蹤一致性。",
-      "unavailable": "試標回合資料尚未開放。"
+      "empty": "尚未建立任何試標回合。"
+    },
+    "publish": {
+      "succeeded": {
+        "dry_run": "已建立試標回合",
+        "official_run": "已啟動正式標記"
+      },
+      "membersShort": "啟用中成員人數不足，無法發布：{{gaps}}",
+      "reasonJoiner": "；",
+      "memberGapJoiner": "、",
+      "changed": "任務剛剛有變動，這次沒有發布。畫面已更新，請確認後再試一次。",
+      "notPublished": "任務剛剛有變動，這次沒有發布。",
+      "noResult": "沒有收到發布的結果。請再按一次，不會重複發布。",
+      "noteErrors": {
+        "priorRoundFindings": "請填寫前一輪發現摘要。",
+        "guidelineChangeSummary": "請填寫指引異動摘要，或勾選「本輪未變更指引」並說明理由。",
+        "noChangeReason": "勾選「本輪未變更指引」時，請填寫未變更理由。",
+        "tooLong": "最多 10,000 字，目前 {{count}} 字，請刪減後再建立。",
+        "invalidCharacters": "內容有無法儲存的字元，請重新輸入這一欄。"
+      },
+      "cancel": "取消",
+      "confirm": {
+        "roundTitle": "發布試標回合 R{{n}}？",
+        "officialTitle": "開始正式標記？",
+        "description": "這個任務沒有指定仲裁者，之後的爭議由專案負責人在「標記進度」分頁逐項裁定。",
+        "submit": "發布"
+      },
+      "notes": {
+        "title": "新增試標回合 R{{n}}：本輪修訂紀錄",
+        "description": "建立下一個試標回合前，請記錄前一輪的發現與本輪的指引調整；若本輪未變更指引，請勾選並說明理由。",
+        "fields": {
+          "priorRoundFindings": "前一輪發現摘要",
+          "guidelineChangeSummary": "指引異動摘要",
+          "noChangeReason": "未變更理由"
+        },
+        "unchanged": "本輪未變更指引",
+        "submit": "建立 R{{n}}",
+        "incomplete": "修訂紀錄未完成，無法新增試標回合 R{{n}}：{{fields}}"
+      }
     }
   },
   "settings": {

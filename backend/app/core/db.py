@@ -17,11 +17,12 @@ and ``WorkerDatabase.session()`` yields exactly ``Session``, never a subclass.
 
 import sqlite3
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, Literal
 
 from fastapi import Request
-from sqlalchemy import DateTime, Engine, MetaData, event
+from sqlalchemy import DateTime, Engine, MetaData, event, text
 from sqlalchemy import create_engine as create_sqlalchemy_engine
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
@@ -30,6 +31,7 @@ from sqlalchemy.dialects.sqlite.dml import Insert as SQLiteInsert
 from sqlalchemy.engine import Dialect
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import (
+    AsyncConnection,
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
@@ -53,6 +55,7 @@ __all__ = [
     "get_db",
     "is_core_session",
     "is_write_conflict",
+    "read_snapshot",
 ]
 
 NAMING_CONVENTION: dict[str, str] = {
@@ -274,6 +277,97 @@ def create_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]
     while the response is built.
     """
     return async_sessionmaker(engine, expire_on_commit=False)
+
+
+async def _has_written(session: AsyncSession) -> bool:
+    """Return whether rolling ``session`` back would lose a write, sent or not."""
+    if session.new or session.dirty or session.deleted:
+        return True
+    if not session.in_transaction():
+        return False
+    connection = await session.connection()
+    if connection.dialect.name == "sqlite":
+        # The driver starts a transaction for the first write and never for a SELECT.
+        driver = (await connection.get_raw_connection()).driver_connection
+        return bool(getattr(driver, "in_transaction", True))
+    # PostgreSQL gives a transaction its number with the first write.
+    return await session.scalar(text("SELECT pg_current_xact_id_if_assigned()::text")) is not None
+
+
+@asynccontextmanager
+async def _sqlite_read_only(connection: AsyncConnection) -> AsyncIterator[None]:
+    """Refuse every write on the connection inside the block.
+
+    ``PRAGMA query_only`` outlives a rollback, so the connection only goes back to the pool
+    once it was turned off again. When turning it on or off fails or is cancelled, whether
+    the driver ran it is unknown, and the connection is thrown away instead.
+    """
+    opened = False
+    try:
+        await connection.exec_driver_sql("PRAGMA query_only = ON")
+        opened = True
+        yield
+    finally:
+        restored = False
+        try:
+            # SQLAlchemy has already thrown it away when a statement was cancelled.
+            if opened and not connection.invalidated:
+                await connection.exec_driver_sql("PRAGMA query_only = OFF")
+                restored = True
+        finally:
+            if not restored and not connection.invalidated:
+                await connection.invalidate()
+
+
+@asynccontextmanager
+async def read_snapshot(session: AsyncSession) -> AsyncIterator[None]:
+    """Read several statements from one state of the database; for a service that only reads.
+
+    Without it each ``SELECT`` sees what was committed when it started, so a change committed
+    between two of them is half seen. It ends the transaction the request's earlier reads
+    left open and starts a read-only one whose reads all see the same state:
+    ``REPEATABLE READ READ ONLY`` on PostgreSQL, and on SQLite ``PRAGMA query_only`` with an
+    explicit ``BEGIN``, because the driver starts none for a ``SELECT``. It locks no row.
+    PostgreSQL writers are not affected; on SQLite, where any reader does this, a commit
+    waits until the block ends, so nothing slow belongs in it.
+
+    Args:
+        session: The request's session. Its transaction is rolled back on entry and on exit.
+
+    Yields:
+        Nothing; read through ``session`` inside the block.
+
+    Raises:
+        RuntimeError: The session has written in this transaction or holds objects to
+            write, which the rollback would lose. Nothing was rolled back: the caller can
+            still commit. A programming error, not a refusal for the user.
+        sqlalchemy.exc.DBAPIError: Something was written inside the block; the database
+            refused it. An object only added to the session is sent, and refused, on exit.
+    """
+    if await _has_written(session):
+        raise RuntimeError(
+            "read_snapshot: the session has written in this transaction; commit first or "
+            "read without a snapshot"
+        )
+    await session.rollback()
+    try:
+        if session.get_bind().dialect.name == "sqlite":
+            connection = await session.connection()
+            async with _sqlite_read_only(connection):
+                await connection.exec_driver_sql("BEGIN")
+                yield
+                await session.flush()
+        else:
+            await session.connection(
+                execution_options={
+                    "isolation_level": "REPEATABLE READ",
+                    "postgresql_readonly": True,
+                }
+            )
+            yield
+            await session.flush()
+    finally:
+        await session.rollback()
 
 
 async def get_db(request: Request) -> AsyncIterator[AsyncSession]:

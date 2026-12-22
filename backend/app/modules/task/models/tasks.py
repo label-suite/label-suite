@@ -1,11 +1,13 @@
-"""ORM model of a task (``task``), first three batches of columns (data-table-dictionary §五).
+"""ORM model of a task (``task``), first five batches of columns (data-table-dictionary §五).
 
 The first batch is the nine columns that the task list, deleting a draft task and
 task-scoped authorization need; the second batch is the four that task creation writes
 (the current guideline version, the sampling count, data isolation and the forced
 guideline); the third batch is the two that the sampling settings and the reset marks of
-the task settings tab need (the minimum annotator count and the reset setting keys). The
-other columns of the dictionary's target shape land with the tables they depend on.
+the task settings tab need (the minimum annotator count and the reset setting keys); the
+fourth batch is the target agreement thresholds; the fifth batch is the current publication
+cycle, which publishing writes. The dataset version of the dictionary's target shape lands
+with the tables it depends on.
 """
 
 import uuid
@@ -55,6 +57,9 @@ class Task(Base):
     impact confirmation reset that the project leader has not saved again since.
     ``target_agreement_overrides`` maps an output-type key to a target threshold; its range
     from 0 to 1 is checked by the application, not by a CHECK.
+    ``current_run_cycle_id`` is a deferred foreign key on the cycle alone, so the database
+    checks that the cycle exists but not that it belongs to this task: the writer keeps that
+    true, and a reader compares the cycle's task as well.
     """
 
     __tablename__ = "task"
@@ -113,6 +118,14 @@ class Task(Base):
         comment=(
             "Current guideline version; with id, a deferred foreign key to a version of this "
             "same task."
+        ),
+    )
+    current_run_cycle_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid,
+        ForeignKey("task_run_cycle.id", use_alter=True, deferrable=True, initially="DEFERRED"),
+        comment=(
+            "Current publication cycle, a deferred foreign key; NULL before the first "
+            "publication and after going back to draft, and the last cycle once completed."
         ),
     )
     sampling_value: Mapped[int] = mapped_column(

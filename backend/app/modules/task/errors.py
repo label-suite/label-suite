@@ -22,6 +22,9 @@ __all__ = [
     "TaskMemberInvitationNotSentError",
     "TaskMemberInvitationUnavailableError",
     "TaskNotDraftError",
+    "TaskPublicationConflictError",
+    "TaskPublicationInvalidError",
+    "TaskPublicationStateChangedError",
     "TaskSettingsConflictError",
     "TaskSettingsInvalidError",
     "TaskSettingsRequestTooLargeError",
@@ -183,3 +186,33 @@ class TaskMemberInvitationNotSentError(AppError):
     status_code = 503
     code = "TASK_MEMBER_INVITATION_NOT_SENT"
     message_key = "task.member_invitation_not_sent"
+
+
+class TaskPublicationInvalidError(AppError):
+    """``400``: the revision notes or a condition of the publication is not met.
+
+    ``errors`` names every one at once; none carries a count, a name, an item or the text sent.
+    """
+
+    status_code = 400
+    code = "TASK_PUBLICATION_INVALID"
+    message_key = "task.publication_invalid"
+
+
+class TaskPublicationStateChangedError(AppError):
+    """``409``: the task's status or latest round is no longer the one the caller saw."""
+
+    status_code = 409
+    code = "TASK_PUBLICATION_STATE_CHANGED"
+    message_key = "task.publication_state_changed"
+
+
+class TaskPublicationConflictError(AppError):
+    """``409``: the ``Idempotency-Key`` already published this task with other content.
+
+    It never carries the result of that publication.
+    """
+
+    status_code = 409
+    code = "TASK_PUBLICATION_CONFLICT"
+    message_key = "task.publication_conflict"
