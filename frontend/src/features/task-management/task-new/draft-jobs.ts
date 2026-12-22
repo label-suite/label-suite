@@ -6,6 +6,7 @@
  * parsed file of its own. Step two's dataset prefill reads every read file
  * again for its Output columns (#761).
  */
+import type { DatasetJob } from "./dataset/dataset-worker-client";
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
 import { PREFILL_ERRORS_MAX, type PrefillLimits } from "./dataset/prefill-scan";
@@ -99,4 +100,9 @@ export function prefillLimits(options: TaskCreationOptionsData | null): PrefillL
     distinctValuesMax: options?.limits.prefillDistinctValuesMax ?? 500,
     errorsMax: PREFILL_ERRORS_MAX,
   };
+}
+
+/** True for a job that reads the file into the dataset, so its row shows how far it is. */
+export function readsFile(job: DatasetJob): boolean {
+  return job.kind === "read" || job.kind === "summarize";
 }

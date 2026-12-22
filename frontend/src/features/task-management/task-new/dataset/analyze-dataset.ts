@@ -153,21 +153,33 @@ function pageEnds(json: string, size: number): number[] {
   return ends;
 }
 
+/** The column's value in the current source's first record; undefined when it has none. */
+function firstColumnValue(root: unknown, current: SourcePath | null, column: string): unknown {
+  const first = current === null ? undefined : extractRecords(root, current)?.[0];
+  return first !== undefined && Object.hasOwn(first, column) ? first[column] : undefined;
+}
+
 /**
  * Page `index` of the single-file preview: the record `previewRecord` picks,
  * as indented JSON, cut into pages of at most `size` characters that never
- * split a surrogate pair. Null past the last page, or when the text does not parse.
+ * split a surrogate pair. With `column` it is only that column's value in the
+ * current source's first record (「看內容」 of the classification). Null past the last page, or when the text does not parse.
  */
 export function previewDatasetPage(
   text: string,
   current: SourcePath | null,
   index: number,
   size = PREVIEW_PAGE_CHARACTERS,
+  column?: string,
 ): PreviewPage | null {
   const parsed = parseDatasetText(text);
   if (!parsed.ok) return null;
-  const record = previewRecord(parsed.root, findRecordSources(parsed.root), current);
-  const json = JSON.stringify(record, null, 2);
+  const shown =
+    column === undefined
+      ? previewRecord(parsed.root, findRecordSources(parsed.root), current)
+      : firstColumnValue(parsed.root, current, column);
+  if (shown === undefined) return null;
+  const json = JSON.stringify(shown, null, 2);
   const ends = pageEnds(json, size);
   const end = ends[index];
   if (!Number.isInteger(index) || index < 0 || end === undefined) return null;

@@ -1,8 +1,9 @@
 /**
  * The dataset Web Worker entry (task-new-basics design D2). One Worker reads
  * one file for one job: progress while reading, `analyzing` while parsing,
- * then a compact `FileSummary` (or one page of the preview record, or a
- * prefill summary of the output columns only), every
+ * then a compact `FileSummary` (or one page of the preview record or column, a
+ * prefill summary of the output columns only, or what a data split column
+ * holds), every
  * message carrying the request's id. The parsed file never
  * leaves the Worker, which the page terminates after the answer. The main
  * thread creates it with
@@ -11,6 +12,7 @@
 import { analyzeDatasetText, previewDatasetPage } from "./analyze-dataset";
 import { scanPrefillText, type PrefillLimits, type PrefillScanRequest } from "./prefill-scan";
 import { readDatasetText } from "./read-dataset-stream";
+import { checkSplitText } from "./split-check";
 import { isPlainObject, type AppendContext, type SourcePath } from "./record-source";
 import type { DatasetWorkerMessage } from "./worker-messages";
 
@@ -89,12 +91,24 @@ async function run(
     });
     return;
   }
+  const column = typeof request.column === "string" ? request.column : undefined;
+  if (request.kind === "splitCheck") {
+    post({
+      type: "splitCheck",
+      requestId,
+      result:
+        read.ok && sourcePath !== null && column !== undefined
+          ? checkSplitText(read.text, { source: sourcePath, column })
+          : null,
+    });
+    return;
+  }
   if (request.kind === "preview") {
     const page = typeof request.page === "number" ? request.page : 0;
     post({
       type: "preview",
       requestId,
-      page: read.ok ? previewDatasetPage(read.text, sourcePath, page) : null,
+      page: read.ok ? previewDatasetPage(read.text, sourcePath, page, undefined, column) : null,
     });
     return;
   }

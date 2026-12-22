@@ -7,8 +7,9 @@
  * A job is one of: the first `read` of a file (checked against the dataset's
  * current source and columns when it is appended), a `summarize` of a file
  * already read under another record source, or one `preview` page of its
- * first record, or a `prefill` summary of its output columns for step two
- * (#761 api-contract §帶入的資料不經 API). Every job reads the file again from its `File`: the page
+ * first record (or of one column of it), a `prefill` summary of its output
+ * columns for the label settings (#761 api-contract §帶入的資料不經 API), or a
+ * `splitCheck` of the column chosen as the data split. Every job reads the file again from its `File`: the page
  * keeps only the Worker's compact summaries, never a parsed file.
  *
  * Every job gets an id, sent to its Worker as the request id; a message that
@@ -28,6 +29,7 @@
 import type { FileSummary, PreviewPage } from "./analyze-dataset";
 import type { PrefillFileSummary, PrefillLimits } from "./prefill-scan";
 import type { AppendContext, DatasetBlockReason, SourcePath } from "./record-source";
+import type { SplitCheckResult } from "./split-check";
 import {
   readWorkerMessage,
   type DatasetWorkerMessage,
@@ -40,7 +42,19 @@ export type { DatasetWorkerMessage, DatasetWorkerRequest } from "./worker-messag
 export type DatasetJob =
   | { kind: "read" }
   | { kind: "summarize"; sourcePath: SourcePath }
-  | { kind: "preview"; sourcePath: SourcePath | null; page: number }
+  | {
+      kind: "preview";
+      sourcePath: SourcePath | null;
+      page: number;
+      /** Shows only this column of the current source's first record. */
+      column?: string;
+    }
+  | {
+      kind: "splitCheck";
+      sourcePath: SourcePath;
+      /** The column chosen as the data split; the Worker reads nothing else. */
+      column: string;
+    }
   | {
       kind: "prefill";
       sourcePath: SourcePath;
@@ -88,6 +102,8 @@ export interface DatasetReaderEvents {
   preview: (fileId: string, page: PreviewPage | null, job: TrackedJob) => void;
   /** A prefill job's summary; null when the file could not be read again. */
   prefill?: (fileId: string, summary: PrefillFileSummary | null, job: TrackedJob) => void;
+  /** What a data split column holds; null when the file could not be read again. */
+  splitCheck?: (fileId: string, result: SplitCheckResult | null, job: TrackedJob) => void;
 }
 
 /** How a reader is set up. */
@@ -166,7 +182,13 @@ function requestFor(queued: QueuedJob, append: () => AppendContext | null): Data
   const { file, job } = queued;
   const requestId = job.id;
   if (job.kind === "preview") {
-    return { kind: "preview", requestId, file, sourcePath: job.sourcePath, page: job.page };
+    const { sourcePath, page, column } = job;
+    const request = { kind: "preview", requestId, file, sourcePath, page } as const;
+    return column === undefined ? request : { ...request, column };
+  }
+  if (job.kind === "splitCheck") {
+    const { sourcePath, column } = job;
+    return { kind: "splitCheck", requestId, file, sourcePath, column };
   }
   if (job.kind === "prefill") {
     return {
@@ -184,12 +206,18 @@ function requestFor(queued: QueuedJob, append: () => AppendContext | null): Data
   return { kind: "summarize", requestId, file, append: append(), sourcePath: null };
 }
 
-/** A preview job ends only with a page, a prefill job only with its summary, any other with a result. */
+/** How each job ends: a preview with a page, a prefill and a split check with their own answer. */
+const ANSWER_OF = {
+  read: "result",
+  summarize: "result",
+  preview: "preview",
+  prefill: "prefill",
+  splitCheck: "splitCheck",
+} as const satisfies Record<DatasetJob["kind"], DatasetWorkerMessage["type"]>;
+
 function allowed(job: TrackedJob, message: DatasetWorkerMessage): boolean {
-  if (message.type === "preview") return job.kind === "preview";
-  if (message.type === "prefill") return job.kind === "prefill";
-  if (message.type === "result") return job.kind !== "preview" && job.kind !== "prefill";
-  return true;
+  if (message.type === "progress" || message.type === "analyzing") return true;
+  return message.type === ANSWER_OF[job.kind];
 }
 
 /**
@@ -219,6 +247,9 @@ function deliver(
     case "prefill":
       events.prefill?.(current.id, message.summary, current.job);
       return true;
+    case "splitCheck":
+      events.splitCheck?.(current.id, message.result, current.job);
+      return true;
     case "result":
       if (message.outcome.status === "accepted") {
         events.accepted(current.id, message.outcome.summary, current.job);
@@ -246,6 +277,7 @@ export function createDatasetReader(options: DatasetReaderOptions): DatasetReade
   const fail = (current: ActiveJob): void => {
     if (current.job.kind === "preview") events.preview(current.id, null, current.job);
     else if (current.job.kind === "prefill") events.prefill?.(current.id, null, current.job);
+    else if (current.job.kind === "splitCheck") events.splitCheck?.(current.id, null, current.job);
     else events.blocked(current.id, "unreadable", current.job);
     finish(current);
   };

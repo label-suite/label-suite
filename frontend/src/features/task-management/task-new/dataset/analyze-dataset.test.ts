@@ -72,6 +72,21 @@ describe("previewDatasetPage", () => {
     );
   });
 
+  it("shows one column's whole first value under the current source", () => {
+    const turns = [{ text: "hi" }, { text: "yo" }];
+    const source = JSON.stringify({ rows: [{ id: 1, turns }], other: [{ turns: "no" }] });
+
+    expect(previewDatasetPage(source, ["rows"], 0, undefined, "turns")).toEqual({
+      text: JSON.stringify(turns, null, 2),
+      index: 0,
+      count: 1,
+    });
+    // Neither a column the record lacks nor the object's built-in has a value to show.
+    expect(previewDatasetPage(source, ["rows"], 0, undefined, "missing")).toBeNull();
+    expect(previewDatasetPage(source, ["rows"], 0, undefined, "constructor")).toBeNull();
+    expect(previewDatasetPage(source, ["gone"], 0, undefined, "turns")).toBeNull();
+  });
+
   it("cuts the whole record's JSON into fixed pages that join back to every character", () => {
     const record = { text: "x".repeat(25) };
     const json = JSON.stringify(record, null, 2);

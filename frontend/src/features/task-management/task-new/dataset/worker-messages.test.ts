@@ -448,3 +448,27 @@ describe("readWorkerMessage: the prefill answer", () => {
     expect(readWorkerMessage(prefill(heavy))).toBeNull();
   });
 });
+
+describe("readWorkerMessage: the answer about a data split column", () => {
+  const answer = (result: unknown) => ({ type: "splitCheck", requestId: REQUEST, result });
+
+  it("takes a count and whether there is a test record, or null", () => {
+    for (const result of [{ invalid: 1, hasTest: false }, { invalid: 0, hasTest: true }, null]) {
+      expect(readWorkerMessage(answer(result))).toEqual(answer(result));
+    }
+  });
+
+  it("refuses anything else, above all a record's value", () => {
+    for (const result of [
+      undefined,
+      { invalid: -1, hasTest: false },
+      { invalid: 1.5, hasTest: false },
+      { invalid: 1, hasTest: "yes" },
+      { invalid: 1 },
+      { invalid: 1, hasTest: false, values: ["holdout"] },
+    ]) {
+      expect(readWorkerMessage(answer(result))).toBeNull();
+    }
+    expect(readWorkerMessage({ ...answer(null), extra: 1 })).toBeNull();
+  });
+});

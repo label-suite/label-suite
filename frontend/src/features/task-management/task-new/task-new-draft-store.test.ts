@@ -190,6 +190,8 @@ function fakeWorker(): DatasetWorkerPort {
         deliver({ type: "prefill", summary: scanPrefillBytes(bytes, request) });
         return;
       }
+      // No test of this store asks about a data split column.
+      if (request.kind === "splitCheck") return;
       const { append, sourcePath } = request;
       deliver({ type: "result", outcome: analyzeDatasetBytes(bytes, { append, sourcePath }) });
     },

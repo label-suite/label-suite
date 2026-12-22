@@ -43,7 +43,7 @@ import {
   type TaskNewStep,
 } from "./draft-transitions";
 import { keepChosenSettings, moveToStep, syncEditor, withOutputSetting } from "./draft-settings";
-import { missingSummaries, pendingKey, type SummaryJob } from "./draft-jobs";
+import { missingSummaries, pendingKey, readsFile, type SummaryJob } from "./draft-jobs";
 import * as laterSteps from "./draft-later-steps";
 import * as stepTwo from "./task-new-step-two-store";
 import {
@@ -130,12 +130,10 @@ function createReader(createWorker?: DatasetWorkerFactory): DatasetReader {
     events: {
       progress: (fileId, progress, job) => {
         if (job.kind === "prefill") stepTwo.prefillAnswerProgress(fileId, progress);
-        else if (job.kind !== "preview") updateFile(fileId, { status: "reading", progress });
+        else if (readsFile(job)) updateFile(fileId, { status: "reading", progress });
       },
       analyzing: (fileId, job) => {
-        if (job.kind === "summarize" || job.kind === "read") {
-          updateFile(fileId, { status: "analyzing", progress: 100 });
-        }
+        if (readsFile(job)) updateFile(fileId, { status: "analyzing", progress: 100 });
       },
       accepted: (fileId, summary, job) => {
         settle(fileId, job);
