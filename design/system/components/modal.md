@@ -18,13 +18,13 @@
 
 **可見性契約**寫在檔頭註解（`modal.css:3`–`:4`）：`.modal-overlay` 預設 `display: none`，**只用切換 `.show` 開關**（`:16`）。頁面專屬的尺寸（`.modal-xl`）、預覽與表單留在各頁。
 
-標題與說明各有兩種寫法：`:where(.modal) h2` 的零特異性版本讓頁面可以直接寫 `<h2>`，`.modal-title` 則多一個 `--font-serif-display`（`:35`）——**兩者外觀不同**，用 `<h2>` 拿不到襯線標題。
+標題與說明各有兩種寫法：`:where(.modal) h2` 的零特異性版本讓頁面可以直接寫 `<h2>`，`.modal-title` 另外明寫 `--font-serif-display`（`:35`）。兩種都是襯線標題：直接寫 `<h2>` 時，字體來自全站的 `h2` 規則（`design/prototype/assets/tokens.css:31`）。
 
 ## 變體
 
 版式只有一種，寬度與按鈕列的線是變體。原型的 `.modal` 預設 `min(520px, 100%)`（`modal.css:18`），其餘寬度由各頁自己寫；前端的 `Dialog` 以 `size` 收成四種，量到的值與原型相同。
 
-| 寬度 | 前端 `size` | 原型 | 用在 |
+| 寬度 | 前端 `size` | 原型 | 用在（只列產品的對話框，不含元件展示頁與開發用頁面） |
 | :--- | :--- | :--- | :--- |
 | 400px | `sm` | `role-settings.html:357`（`.modal-center`）、`user-management.html:582`（`#disableModal`） | 放棄變更、停用帳號、刪除使用者 |
 | 520px | `default`（沒傳時） | `modal.css:18`（`.modal`） | 其餘九個：新增與編輯使用者、刪除任務、刪除分類分支、離開新增任務、關閉資料隔離、離開設定、儲存影響、成員操作 |
@@ -92,7 +92,7 @@
 | 標題 `DialogTitle` | `font-heading`（襯線）、`text-xl`（20px）、700、行高 `--leading-snug`（1.3） |
 | 說明 `DialogDescription` | `--text-caption`（14px）、行高 `--leading-body-zh`（1.8）、`muted-foreground` |
 | 標題區 `DialogHeader` | 間距 `--space-sm`；有關閉鈕時右側留 `--space-2xl` |
-| 關閉鈕 | 選用：傳 `closeLabel` 才有。32×32、透明底、1px 框、`--radius-md`，距面板內緣上、右各 `--space-xl`；hover 底 `surface-subtle`、圖示 `foreground`；它是面板的第一個可聚焦元素，開啟時焦點先落在它 |
+| 關閉鈕 | 選用：傳 `closeLabel` 才有。32×32、透明底、1px 框、`--radius-md`，距面板內緣上、右各 `--space-xl`；hover 底 `surface-subtle`、圖示 `foreground`；它是面板的第一個可聚焦元素，使用處沒有改 `onOpenAutoFocus` 時，開啟後焦點先落在它；停用帳號與刪除使用者改落在確認鈕，使用者表單改落在第一個欄位 |
 | 按鈕列 `DialogFooter` | 橫排、靠右、間隔 `--space-sm`、放不下的整顆換行，任何寬度都不上下疊；DOM 順序是取消、確認 |
 
 - **我們有而它沒有**：`size`（四種寬度）、`divided`（按鈕列的線）、關閉鈕由 `closeLabel` 決定有沒有；標題與說明的襯線與行高。
