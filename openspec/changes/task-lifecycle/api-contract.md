@@ -420,7 +420,7 @@ operationId 由路由函式名算出：`create_task_cycle_closure`、`create_tas
 | 「不隨語言改變、不帶 `Vary`」       | 只剩 `getTaskOverview` 帶 `Vary: Accept-Language`                                             | `router/overview.py`                                                                                                                                                                                                                                                           |
 | `getTask`、`getTaskSettingsDetail`  | 不變                                                                                          | —                                                                                                                                                                                                                                                                              |
 
-介面描述裡名稱含 `iaa` 的，在 #1146 的 `iaaStatus`、`iaaComputed` 之外，多了 `createTaskIaaRetry` 的路徑、操作識別與它的 schema；`test_iaa_isolation.py` 的名單改成恰好這些。
+介面描述裡名稱含 `iaa` 的，在 #1146 的 `iaaStatus` 之外，多了 `createTaskIaaRetry` 的路徑、操作識別與它的 schema；`test_iaa_isolation.py` 的名單改成恰好這些。`iaaComputed` 是條件 `key` 的值，不是名稱，不算在內。
 
 ## 前端要重讀什麼
 
