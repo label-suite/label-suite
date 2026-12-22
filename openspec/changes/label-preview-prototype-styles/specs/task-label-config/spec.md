@@ -10,7 +10,7 @@
 
 - **WHEN** 在序列標註預覽（新增任務第二步，淺色主題）讀取沒選的類型 chip 的計算後樣式
 - **THEN** 圓角是 8px，不是半圓；字重 700；內距上下 4px、左右 10px；底色透明，框線 2px 實線、色與字色同為該類型的資料色
-- **AND** 點選之後底色變成該類型的資料色、字色是 `--color-on-cta`，`aria-pressed` 為 `true`，chip 的寬高不變
+- **AND** 在整合預覽點選一個類型 chip 之後，它的底色變成該類型的資料色、字色是 `--color-on-cta`，`aria-pressed` 為 `true`，chip 的寬高不變（序列標註的類型 chip 點選後不會維持按下，不在這一條）
 
 #### Scenario: 較大 chip 與「無法判定」chip
 
