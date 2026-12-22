@@ -3756,7 +3756,7 @@ classDiagram
 
 **本節是規劃，還沒有程式。** `annotation_history_event` 的唯一寫入函式與唯一讀取出口，04-01 的處理狀況、04-02 的操作紀錄與定稿卡共用；03-03 標記結果的審核歷程是同一個出口之後的第二個用途。沒有端點；存草稿、提交、審核、仲裁與例外收尾各自的功能在自己的交易裡呼叫寫入函式，各頁的端點經讀取出口取得資料。
 
-- **寫入**：`service/history_writer.py` 的 `record_history(db, write)`。一個 `HistoryWrite` 是一個人的一次動作，可以帶好幾筆事件、跨好幾個名額。在呼叫端的交易裡鎖住名額（依 `id` 遞增）、依序編 `event_no`、寫入並 flush，不 commit。檢查不過丟 `HistoryEntryError`，它是呼叫端的程式錯誤，不是使用者可修正的拒絕；訊息只有原因代碼、動作與固定名單裡的鍵名，不含內容，也不帶使用者打的鍵名。每一個角色的每一次動作都必帶起算時間；耗時只放第一筆，其餘留空。快照的形狀由 `answer_values.py` 依輸出類型目錄的 `presentation` 與 `answer_rules` 檢查，形狀的本體在字典；只有標記員提交時「無法判定」的理由必填，其他動作的快照可以沒有理由、清單可以是空的。操作者的角色必須和成員資格那一列相同。函式不判斷重複：呼叫端鎖到名額之後先看自己的狀態，重送時不呼叫。
+- **寫入**：`service/history_writer.py` 的 `record_history(db, write)`。一個 `HistoryWrite` 是一個人的一次動作，可以帶好幾筆事件、跨好幾個名額。在呼叫端的交易裡鎖住名額（依 `id` 遞增）、依序編 `event_no`、寫入並 flush，不 commit。檢查不過丟 `HistoryEntryError`，它是呼叫端的程式錯誤，不是使用者可修正的拒絕；訊息只有原因代碼、動作與固定名單裡的鍵名，不含內容，也不帶使用者打的鍵名。每一個角色的每一次動作都必帶起算時間；耗時只放第一筆，其餘留空。快照的形狀由 `answer_values.py` 依輸出類型目錄的 `presentation` 與 `answer_rules` 檢查，形狀的本體在字典；只有標記員提交時「無法判定」的理由必填，其他動作的快照可以沒有理由、清單可以是空的。快照一律是整份作答，函式自己讀那一輪凍結的設定來核對評分的維度。操作者的角色必須和成員資格那一列相同。函式不判斷重複：呼叫端鎖到名額之後先看自己的狀態，重送時不呼叫。
 - **誰看得到什麼**：`history_visibility.py` 的 `level_for(viewer, unit, event)` 是唯一的判斷，純函式，只回四級之一：看不到、只有事件列、加上內容、再加上耗時。輸入是檢視者目前的作用角色、名額與回合的狀態、檢視者和這個審核單位的關係 `ReviewStanding`（四個布林，預設全部是否）。缺任何一個事實，結果就是看得到最少的那一級。之後的用途「標記結果」（03-03 的審核歷程）加在同一個函式與同一個讀取出口，只給審核員與專案負責人；沒有指定用途時照操作紀錄的規則。
 - **讀取**：`service/history_reader.py` 的 `HistoryReader`。`viewer(...)` 自己查有效的成員資格，查不到回 `None`；`timeline(viewer, assignment_id)` 讀一筆資料在同一次執行裡的事件；`activity(viewer, assignment_ids)` 一次讀一頁至多 100 個名額的最後動作、最後活動時間與累計耗時（累計只給這個單位自己的審核員），並把同一筆資料的其他名額算進判斷，結論和 `timeline` 一致。先只讀不含內容的欄位、判完級別，才讀看得到內容的那幾筆的快照與理由，所以看不到的內容不離開資料庫。回傳型別分三層，看不到的欄位在型別上就不存在，不以空值代替；看得到內容的才另有來源識別與只在那一次回應有效、以帳號為準的操作者序號，端點不輸出這兩項。
 - **審核那一側的事實**：模組層常數 `REVIEW_STANDINGS` 是唯一的接點，目前回空的結果。審核、仲裁與例外的功能換掉它的實作，`HistoryReader` 與判斷規則不動。
@@ -3805,6 +3805,7 @@ classDiagram
     <<repository>>
     +lock_units(task_id, assignment_ids) dict~UUID, UUID~
     +member_role(task_id, membership_id) TaskRole | None
+    +frozen_configs(units) dict~UUID, dict~
     +last_event_nos(units) dict~UUID, int~
     +units_of_items(task_id, assignment_ids) list~UnitRow~
     +headers(units) list~EventHeader~

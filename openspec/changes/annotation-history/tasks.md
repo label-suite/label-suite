@@ -34,8 +34,8 @@
 
 ## 2. 作答的形狀（可與群組 3 同時）
 
-- [ ] 2.1 先查 `origin/main` 有沒有 `backend/app/modules/task/answer_values.py`，結果記在 PR，下面兩個 task 照它走。**有**：字典那一節已在 `main`，只核對。**沒有**：`git fetch origin feat/task-progress-results`，把那個分支的 `docs/diagrams/architecture/data-table-dictionary.mdx` 裡 `annotation_record` 的「`answer_payload` 的結構」整節、它在決策紀錄的那一列，以及 `database-schema.er.json` 對應的 `answer_payload` 說明逐字帶入；不帶同一分支的其他異動（名額的兩欄、索引、張數與欄數）。分支不在遠端，或那一節還沒有寫明 R1 的兩項差別時，停下回報，不自己寫。驗證：那一節與分支逐字相同（以 `git show` 取出比對），`pnpm check:er`、`pnpm check:specs` 通過（D7；clarification R3） [@dba]
-- [ ] 2.2 2.1 查到**有**：不改它，確認五種形狀的檢查把「理由必填」「清單不得是空的」和形狀分開，`backend/tests/contracts/answer_value_cases.json` 在、`backend/tests/unit/task/test_answer_values.py` 通過，記在 PR；2.3 也以同樣方式確認。缺 R1 那兩個案例時只補案例，檢查沒有分開時停下回報。**沒有**：先寫案例檔與失敗的 `test_answer_values.py`，再建 `answer_values.py`；鍵名、形狀、錯誤代碼與必含的案例照 #1258 的 `system-design.md` §作答的形狀 與 2.1 帶入的字典那一節。檢查函式只收形狀與規則，不看輸出類型的名稱。驗證：案例全部通過，含維度 `split`、標籤 `gold`、表情符號前後的位置、多一個鍵、`null` 位置、`end` 等於 `start`，以及 R1 的兩例：無法判定而理由是空字串、清單是空的，兩例在標記員提交時都被拒絕，在草稿與其他動作都通過；「至少一筆」是一個參數（D7；clarification R1） [@backend-developer]
+- [ ] 2.1 先查 `origin/main` 有沒有 `backend/app/modules/task/answer_values.py`，結果記在 PR，下面兩個 task 照它走。**有**：字典那一節已在 `main`，只核對。**沒有**：`git fetch origin feat/task-progress-results`，把那個分支的 `docs/diagrams/architecture/data-table-dictionary.mdx` 裡 `annotation_record` 的「`answer_payload` 的結構」整節、它在決策紀錄的那一列，以及 `database-schema.er.json` 對應的 `answer_payload` 說明逐字帶入；不帶同一分支的其他異動（名額的兩欄、索引、張數與欄數）。分支不在遠端，或那一節還沒有寫明 R1 的兩項差別與「維度齊不齊」，或「不給維度名稱」那一列還寫著「與它的快照」時，停下回報，不自己寫。驗證：那一節與分支逐字相同（以 `git show` 取出比對），`pnpm check:er`、`pnpm check:specs` 通過（D7；clarification R3） [@dba]
+- [ ] 2.2 2.1 查到**有**：不改它，確認五種形狀的檢查把「理由必填」「清單不得是空的」和形狀分開，而且有參數 `expected_dimensions`（每種輸出類型的維度名稱，沒有預設值，`None` 只給單一爭議項的定案值），同一個模組有 `dimension_names(config)`，`backend/tests/contracts/answer_value_cases.json` 在、`backend/tests/unit/task/test_answer_values.py` 通過，記在 PR；2.3 也以同樣方式確認。缺 R1 那兩個案例時只補案例，檢查沒有分開或少了 `expected_dimensions`、`dimension_names` 時停下回報。**沒有**：先寫案例檔與失敗的 `test_answer_values.py`，再建 `answer_values.py`，含純函式 `dimension_names(config)`：只看 `output_settings.json` 宣告為 `dimension`、`dimension_list` 的欄位，不看輸出類型的名稱；測試含單一維度、多個維度、完全沒有維度的設定，以及以測試用的輸出類型宣告維度欄位；鍵名、形狀、錯誤代碼與必含的案例照 #1258 的 `system-design.md` §作答的形狀 與 2.1 帶入的字典那一節。檢查函式只收形狀與規則，不看輸出類型的名稱。驗證：案例全部通過，含維度 `split`、標籤 `gold`、表情符號前後的位置、多一個鍵、`null` 位置、`end` 等於 `start`，以及 R1 的兩例：無法判定而理由是空字串、清單是空的，兩例在標記員提交時都被拒絕，在草稿與其他動作都通過；「至少一筆」是一個參數；`expected_dimensions` 的案例：剛好通過、順序不同也通過、缺一個與多一個都拒絕、`None` 時只有一個維度的定案值通過、草稿一個維度都沒填時 `value` 是 `null` 通過、空的 `scores` 不論哪一種都拒絕（D7；clarification R1） [@backend-developer]
 - [ ] 2.3 2.1 是「沒有」時：在 `output_types.json` 的每一種加 `presentation` 與 `answer_rules`，由 `output_types.py` 載入時檢查，沒有寫或不認得就起不來；以 `OutputTypeCatalog.from_entries` 自己組目錄的既有測試與 `backend/tests/support/agreement.py` 一起補上兩欄。先在 `backend/tests/unit/task/test_output_types.py` 寫失敗的測試：缺欄、不認得的值、以平台沒有的 `probe_output` 登錄成每一種形狀。驗證：同檔通過，`getTaskOutputTypeCatalog` 的既有測試不改就通過、回應沒有新欄位（D7；`AGENTS.md` Hard Rule 5） [@backend-developer]
 - [ ] 2.4 跑「全套」，回報摘要 [@backend-developer]
 
@@ -48,9 +48,9 @@
 
 ## 4. 寫入
 
-- [ ] 4.1 新增 `repository/history.py` 寫入要用的部分（`lock_units`、`last_event_nos` 與新增）（讀名額時一併讀操作者成員身分的角色）和 `service/history_writer.py` 的 `record_history`，由 `service/__init__.py` 匯出；`HistoryRepository` 不從 `repository/__init__.py` 匯出。先寫失敗的測試：
+- [ ] 4.1 新增 `repository/history.py` 寫入要用的部分（`lock_units`、`last_event_nos` 與新增）（讀名額時一併讀操作者成員身分的角色；有快照時自己讀那次執行凍結的設定，以 `dimension_names` 取維度名稱交給 `expected_dimensions`，呼叫端不傳；沒有快照時不多這一次查詢）和 `service/history_writer.py` 的 `record_history`，由 `service/__init__.py` 匯出；`HistoryRepository` 不從 `repository/__init__.py` 匯出。先寫失敗的測試：
   - `backend/tests/unit/task/test_history_write_checks.py`：spec「動作只有八種而且要符合任務角色」「答案有變就一定留快照」（含改過答案的無法裁決，D6）「快照只能是作答」「理由一定寫入且輸出類型照動作填」「每一次動作都記起算時間且耗時只在第一筆」的每一種拒絕，含例外收尾與已排除沒有輸出類型；「採用沒填理由的無法判定時成立」「逐項採用後什麼都不剩時成立」「標記員送出無法判定卻沒有理由時拒絕」與「標記員送出空的清單時拒絕」；快照的正確作答讀案例檔
-  - `backend/tests/integration/task/test_history_writer.py`：「一次送出的多筆事件一起成立或一起退回」「單位不屬於這個任務時拒絕」「成員身分和角色不符時拒絕」（原因是 `actor_role`）、R1 的兩例寫入後讀回相同、耗時只在第一筆、來源放進動作對應的欄位、登入紀錄不確定時是空的、錯誤與日誌不含標記字串
+  - `backend/tests/integration/task/test_history_writer.py`：「一次送出的多筆事件一起成立或一起退回」「單位不屬於這個任務時拒絕」「成員身分和角色不符時拒絕」（原因是 `actor_role`）、R1 的兩例寫入後讀回相同、「評分的快照缺維度時拒絕」以真的凍結設定驗、有快照才多一次讀設定的查詢、耗時只在第一筆、來源放進動作對應的欄位、登入紀錄不確定時是空的、錯誤與日誌不含標記字串
   - `backend/tests/integration/task/test_history_writer_race.py`：「同時寫同一個單位時順序不重複」，PostgreSQL 用兩條真的連線
 
   驗證：三檔在兩種資料庫通過（D1、D5、D6、D7；clarification R1、R5、R7；sd §寫入） [@backend-developer]
