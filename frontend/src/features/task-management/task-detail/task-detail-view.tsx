@@ -67,7 +67,9 @@ function TabContent({
   openMembers,
 }: TabContentProps) {
   if (tab === "overview") {
-    return <OverviewTab task={task} onRetry={retryAll} onAccessLoss={onAccessLoss} />;
+    return (
+      <OverviewTab task={task} onRetry={retryAll} onAccessLoss={onAccessLoss} notify={notify} />
+    );
   }
   if (tab === "settings") {
     return (

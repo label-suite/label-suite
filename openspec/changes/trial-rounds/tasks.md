@@ -92,7 +92,7 @@
 
 - [ ] 10.1 併入 `origin/main`，確認 `frontend/src/components/ui/dialog.tsx` 已是原型的樣子。拿掉 `ui-design.md` 的 E3 列與「版面與控制項對照」裡的 E3，以及 `style-map.json` 登記 E3 的項目；標題照合併後的共用樣式。驗證：`node scripts/compare-prototype-impl.mjs openspec/changes/trial-rounds/style-map.json --prototype-only` 結束碼 0；`grep -rn E3 openspec/changes/trial-rounds/style-map.json` 沒有結果（D8） [@frontend-developer]
 - [x] 10.2 `overview/trial-round-table.tsx` 改用 `components/ui/data-table.tsx` 並接上資料；拿掉語言檔的 `rounds.unavailable`。先改 `trial-round-table.test.tsx`：spec「試標回合歷程一個回合一列……」七個 Scenario。驗證：該檔通過 [@frontend-developer]
-- [ ] 10.3 `overview/next-step-card.tsx` 與 `overview-model.ts` 的「下一步」：按鈕依條件可用、寫出 R{n}、停用的原因、審核員的版本。先改兩者的測試：spec「專案負責人的推進按鈕……」五個、「下一步卡片依狀態……」三個、「審核員的下一步卡片……」兩個 Scenario。驗證：以上檔案通過 [@frontend-developer]
+- [x] 10.3 `overview/next-step-card.tsx` 與 `overview-model.ts` 的「下一步」：按鈕依條件可用、寫出 R{n}、停用的原因、審核員的版本。先改兩者的測試：spec「專案負責人的推進按鈕……」五個、「下一步卡片依狀態……」三個、「審核員的下一步卡片……」兩個 Scenario。驗證：以上檔案通過 [@frontend-developer]
 - [ ] 10.4 新增 `overview/publish-confirm-dialog.tsx`。先寫失敗的 `publish-confirm-dialog.test.tsx`：spec「沒有啟用中的仲裁者時先確認再發布」三個 Scenario、兩種發布各自的標題與按鈕。驗證：該檔通過 [@frontend-developer]
 - [ ] 10.5 新增 `overview/revision-notes-dialog.tsx`。先寫失敗的 `revision-notes-dialog.test.tsx`：spec「修訂紀錄對話框逐欄說明缺什麼」四個 Scenario、改動某一欄就清掉它的錯誤、點遮罩不關、送出中欄位唯讀、字數以碼位計。驗證：該檔通過 [@frontend-developer]
 - [ ] 10.6 在 `overview/overview-tab.tsx` 接起來：先確認、再填、再送出；通知與焦點。先改 `overview-tab.test.tsx`：spec「送出中只送一次並說明結果」與「發布被擋下時說明原因並更新畫面」的七個 Scenario。驗證：該檔與「前端檢查」通過 [@frontend-developer]

@@ -85,17 +85,25 @@ export function reviewerGap(option: TaskPublicationOptionData): OverviewText | n
   return null;
 }
 
+/** The rows a disabled button can be described by. */
+export type ConditionRowName = "pool" | "annotators" | "reviewers" | "official-pool" | "round-pool";
+
+/** A row's id in the page. */
+export function conditionRowId(name: ConditionRowName): string {
+  return `next-step-condition-${name}`;
+}
+
 /** One row: unmet with its gap, or met with its current value. */
 function row(
   t: Translate,
-  id: string,
+  name: ConditionRowName,
   label: OverviewText,
   unmet: OverviewText | null,
   met: OverviewText,
 ): ConditionItem {
   const value = unmet ?? met;
   return {
-    id: `next-step-condition-${id}`,
+    id: conditionRowId(name),
     status: unmet === null ? "met" : "unmet",
     label: t(label.key, { ...label.values }),
     value: t(value.key, { ...value.values }),
@@ -105,7 +113,7 @@ function row(
 /** The row of the option's pool, saying how many items stay for the official run. */
 function poolRow(
   t: Translate,
-  id: string,
+  name: ConditionRowName,
   labelKey: string,
   option: TaskPublicationOptionData,
   draft: boolean,
@@ -114,7 +122,7 @@ function poolRow(
   const actual = pool?.actual ?? 0;
   // A round can take at most `actual` items, which already keeps one back.
   const count = option.kind === "official_run" ? actual : actual + 1 - (pool?.required ?? 0);
-  return row(t, id, { key: `overview.conditions.labels.${labelKey}` }, poolGap(option, draft), {
+  return row(t, name, { key: `overview.conditions.labels.${labelKey}` }, poolGap(option, draft), {
     key: "overview.conditions.values.itemsLeft",
     values: { count },
   });

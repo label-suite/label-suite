@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type { OverviewText } from "./overview-model";
+import { DECISION_TITLE_ID, type OverviewText } from "./overview-model";
 
 /** Props of {@link DecisionBox}. */
 export interface DecisionBoxProps {
@@ -13,7 +13,8 @@ export interface DecisionBoxProps {
 /**
  * The decision box (ui-design §元件樹 DecisionBox; the prototype's
  * `.exec-stage-banner`): one sentence and one line on where the task stands,
- * on the primary soft background with the primary border.
+ * on the primary soft background with the primary border. The sentence has an
+ * id, because it is also why a button is disabled while the IAA is not done.
  */
 export function DecisionBox({ title, description }: DecisionBoxProps) {
   const { t } = useTranslation("taskDetail");
@@ -23,7 +24,10 @@ export function DecisionBox({ title, description }: DecisionBoxProps) {
       data-testid="overview-decision"
       className="flex flex-col gap-(--space-xs) rounded-lg border border-primary-border bg-accent p-(--space-md)"
     >
-      <strong className="text-(length:--text-h3) leading-(--leading-tight) text-foreground">
+      <strong
+        id={DECISION_TITLE_ID}
+        className="text-(length:--text-h3) leading-(--leading-tight) text-foreground"
+      >
         {t(title.key, { ...title.values })}
       </strong>
       <p className="text-(length:--text-meta) text-muted-foreground">

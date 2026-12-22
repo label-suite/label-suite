@@ -141,6 +141,7 @@
       "readOnly": "{{label}}（唯讀）",
       "reviewerHint": "只有專案負責人能操作",
       "leaderHint": "推進操作尚未開放",
+      "backToDraftHint": "退回草稿尚未開放",
       "conditionsUnavailable": "這個動作需要的條件尚未開放。"
     },
     "actions": {
@@ -217,6 +218,10 @@
       "empty": "尚未建立任何試標回合。"
     },
     "publish": {
+      "succeeded": {
+        "dry_run": "已建立試標回合",
+        "official_run": "已啟動正式標記"
+      },
       "membersShort": "啟用中成員人數不足，無法發布：{{gaps}}",
       "reasonJoiner": "；",
       "memberGapJoiner": "、",

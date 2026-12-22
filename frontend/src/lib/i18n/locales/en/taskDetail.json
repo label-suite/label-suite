@@ -141,6 +141,7 @@
       "readOnly": "{{label}} (Read-only)",
       "reviewerHint": "Only the project leader can do this",
       "leaderHint": "Task progression isn't available yet",
+      "backToDraftHint": "Back to draft isn't available yet",
       "conditionsUnavailable": "The conditions this action needs aren't available yet."
     },
     "actions": {
@@ -217,6 +218,10 @@
       "empty": "No trial rounds were created."
     },
     "publish": {
+      "succeeded": {
+        "dry_run": "Trial round created",
+        "official_run": "Official run started"
+      },
       "membersShort": "Not enough active members to publish: {{gaps}}",
       "reasonJoiner": "; ",
       "memberGapJoiner": "; ",

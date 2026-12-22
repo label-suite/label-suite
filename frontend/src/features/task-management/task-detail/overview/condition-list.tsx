@@ -69,18 +69,21 @@ export function ConditionList({ groups }: ConditionListProps) {
                   key={item.id}
                   id={item.id}
                   data-status={item.status}
-                  className="flex flex-wrap items-center gap-1.5 text-muted-foreground"
+                  className="text-muted-foreground"
                 >
-                  <Icon aria-hidden="true" className={cn("size-3.5", TONES[item.status])} />
+                  <Icon
+                    aria-hidden="true"
+                    className={cn("inline size-3.5 align-[-2px]", TONES[item.status])}
+                  />{" "}
                   <span
                     data-testid="condition-status"
                     className={cn("font-semibold", TONES[item.status])}
                   >
                     {t(`overview.conditions.status.${item.status}`)}
-                  </span>
+                  </span>{" "}
                   <span data-testid="condition-label" className="text-foreground">
                     {item.label}
-                  </span>
+                  </span>{" "}
                   <span data-testid="condition-value">{item.value}</span>
                 </li>
               );

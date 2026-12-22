@@ -48,7 +48,7 @@ const CASES = [
     step: "trial",
     decision: "overview.decision.dryRun",
     nextStep: "overview.nextStep.dryRun",
-    actions: [["overview.actions.addRound", "cta"]],
+    actions: [["overview.actions.addRoundNumbered", "cta"]],
     rounds: "overview.rounds.empty",
   },
   {
@@ -58,7 +58,7 @@ const CASES = [
     nextStep: "overview.nextStep.waitingIaa",
     actions: [
       ["overview.actions.startOfficial", "cta"],
-      ["overview.actions.addRound", "outline"],
+      ["overview.actions.addRoundNumbered", "outline"],
       ["overview.actions.backToDraft", "outline"],
     ],
     rounds: "overview.rounds.empty",
@@ -87,6 +87,15 @@ const CASES = [
   actions: readonly (readonly [string, "cta" | "outline"])[];
   rounds: string;
 }[];
+
+/** The visible sentence under a leader's buttons, by status. */
+const HINTS: Record<TaskDetailDataStatus, string | null> = {
+  draft: null,
+  dry_run_in_progress: null,
+  waiting_iaa_confirmation: "overview.nextStep.backToDraftHint",
+  official_run_in_progress: "overview.nextStep.leaderHint",
+  completed: null,
+};
 
 describe.each(CASES)("overviewModel for $status without round or dataset", (expected) => {
   it.each([
@@ -129,8 +138,11 @@ describe.each(CASES)("overviewModel for $status without round or dataset", (expe
       titleKey: `${expected.nextStep}.title`,
       descriptionKey: `${expected.nextStep}.description`,
       readOnly: !leader,
-      hintKey: leader ? "overview.nextStep.leaderHint" : "overview.nextStep.reviewerHint",
-      conditionsKey: leader ? "overview.nextStep.conditionsUnavailable" : null,
+      hintKey: leader ? HINTS[expected.status] : "overview.nextStep.reviewerHint",
+      conditionsKey:
+        leader && !["draft", "waiting_iaa_confirmation"].includes(expected.status)
+          ? "overview.nextStep.conditionsUnavailable"
+          : null,
     });
     const actions = model.nextStep.kind === "actions" ? model.nextStep.actions : [];
     expect(actions.map((action) => [action.labelKey, action.variant])).toEqual(expected.actions);
@@ -154,16 +166,8 @@ describe("overviewModel details", () => {
 
     expect(model.nextStep).toMatchObject({
       readOnly: false,
-      hintKey: "overview.nextStep.leaderHint",
+      hintKey: "overview.nextStep.backToDraftHint",
     });
-  });
-
-  it("keeps a leader's buttons disabled until they are wired to publishing", () => {
-    const model = overviewModel(draftOverview(), { ...LEADER, canManageLifecycle: true });
-
-    expect(model.nextStep).toMatchObject({ hintKey: "overview.nextStep.leaderHint" });
-    const actions = model.nextStep.kind === "actions" ? model.nextStep.actions : [];
-    expect(actions.map((action) => action.disabled)).toEqual([true]);
   });
 });
 

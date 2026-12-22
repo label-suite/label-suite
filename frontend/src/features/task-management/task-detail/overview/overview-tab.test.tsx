@@ -15,24 +15,36 @@ import { server } from "@/test/msw-server";
 
 import { TASK_ID, taskData, type TaskDataOptions } from "../task-detail-fixtures.test-helper";
 import {
+  draftOption,
   draftOverview,
   emptyOverview,
+  nextRoundOption,
+  officialOption,
   overviewError,
   overviewHandler,
+  publicationHandler,
+  refusal,
   waitingOverview,
 } from "./overview-fixtures.test-helper";
 import { OverviewTab } from "./overview-tab";
 
 const onRetry = vi.fn();
 const onAccessLoss = vi.fn();
+const notify = vi.fn();
 
 /** Draws the overview without waiting for its read. */
 function drawOverview(task: TaskDataOptions = {}) {
   onRetry.mockClear();
   onAccessLoss.mockClear();
+  notify.mockClear();
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <OverviewTab task={taskData(task)} onRetry={onRetry} onAccessLoss={onAccessLoss} />
+      <OverviewTab
+        task={taskData(task)}
+        onRetry={onRetry}
+        onAccessLoss={onAccessLoss}
+        notify={notify}
+      />
     </QueryClientProvider>,
   );
 }
@@ -190,5 +202,87 @@ describe("OverviewTab reading", () => {
     });
     expect(screen.queryByText("這個分頁載入失敗")).toBeNull();
     expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+  });
+});
+
+describe("OverviewTab publishing without a dialog", () => {
+  it("有仲裁者的第一回合直接送出: one request, then the success notice", async () => {
+    const publication = publicationHandler();
+    server.use(publication.handler);
+    await renderOverview();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "新增試標回合 R1" }));
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith({
+        variant: "success",
+        message: "已建立試標回合",
+        placement: "bottom-end",
+      });
+    });
+    expect(publication.sent().map((request) => request.body)).toEqual([
+      { kind: "dry_run", latestRoundNo: null, revisionNotes: null },
+    ]);
+  });
+
+  it("starts the official run with the round on screen", async () => {
+    const publication = publicationHandler();
+    server.use(publication.handler);
+    await renderOverview(waitingOverview());
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "開始正式標記" }));
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: "已啟動正式標記" }));
+    });
+    expect(publication.sent()[0]?.body).toEqual({
+      kind: "official_run",
+      latestRoundNo: 1,
+      revisionNotes: null,
+    });
+  });
+
+  it("says why a publication was refused", async () => {
+    const change = { annotators: { met: false, actual: 2 } };
+    server.use(
+      publicationHandler(
+        overviewError(400, "TASK_PUBLICATION_INVALID", [refusal("annotators_short")]),
+      ).handler,
+    );
+    await renderOverview(waitingOverview({ publications: [officialOption(change)] }));
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "開始正式標記" }));
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith({
+        variant: "error",
+        message: "啟用中成員人數不足，無法發布：標記員還差 1 位",
+        placement: "bottom-end",
+      });
+    });
+  });
+
+  it.each([
+    [
+      "the missing arbiter's confirmation",
+      draftOverview({ publications: [draftOption({}, { arbiterMissing: true })] }),
+      "新增試標回合 R1",
+    ],
+    [
+      "the revision notes",
+      waitingOverview({ publications: [officialOption(), nextRoundOption()] }),
+      "新增試標回合 R2",
+    ],
+  ])("never publishes past %s: disabled with a visible reason", async (_name, overview, name) => {
+    const publication = publicationHandler();
+    server.use(publication.handler);
+    await renderOverview(overview);
+
+    const button = screen.getByRole("button", { name });
+    await userEvent.setup().click(button);
+
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription("推進操作尚未開放");
+    expect(publication.sent()).toEqual([]);
   });
 });

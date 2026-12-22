@@ -185,9 +185,10 @@ export function runningOverview(overrides: Partial<TaskOverviewData> = {}): Task
 
 /** A task that has no round and no dataset, whatever its status. */
 export function emptyOverview(status: TaskOverviewData["status"]): TaskOverviewData {
+  const ended = status === "official_run_in_progress" || status === "completed";
   return draftOverview({
     status,
-    nextRoundNo: null,
+    nextRoundNo: ended ? null : 1,
     totalItemCount: null,
     publications: [],
   });

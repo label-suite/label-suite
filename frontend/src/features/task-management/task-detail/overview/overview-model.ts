@@ -8,11 +8,24 @@
 import type {
   TaskDetailDataStatus,
   TaskOverviewData,
+  TaskPublicationOptionData,
   TaskTrialRoundData,
   TaskViewerData,
 } from "@/api/generated/label-suite.schemas";
 
 import { stageOf, type StageStep } from "../stage-label";
+import {
+  annotatorGap,
+  conditionRowId,
+  poolGap,
+  publicationOption,
+  reviewerGap,
+} from "./next-step-conditions";
+
+/** The ids of the visible sentences a disabled button can be described by. */
+export const DECISION_TITLE_ID = "overview-decision-title";
+export const NEXT_STEP_DESCRIPTION_ID = "next-step-description";
+export const NEXT_STEP_HINT_ID = "next-step-hint";
 
 /** One text: its `taskDetail` key and the values it takes. */
 export interface OverviewText {
@@ -32,6 +45,10 @@ export interface OverviewAction {
   variant: "cta" | "outline";
   /** Whether it is disabled. */
   disabled: boolean;
+  /** The ids of the visible reasons it is disabled; empty when it is not. */
+  reasonIds: string[];
+  /** What it publishes, or null for a button that does not publish. */
+  option: TaskPublicationOptionData | null;
 }
 
 /** The next-step card: the state's actions, or the completed sentence alone. */
@@ -47,9 +64,9 @@ export type OverviewNextStep =
       actions: OverviewAction[];
       /** True for a caller without the project leader role: names get 「（唯讀）」. */
       readOnly: boolean;
-      /** The visible sentence the disabled buttons are described by, or null. */
+      /** The visible sentence under the buttons, or null. */
       hintKey: string | null;
-      /** The card body's key where the conditions go, or null when none are shown. */
+      /** The sentence for conditions still to come (#1147), or null when they are listed or not shown. */
       conditionsKey: string | null;
     };
 
@@ -107,21 +124,6 @@ const STATE_KEY = {
   official_run_in_progress: "official",
   completed: "completed",
 } as const satisfies Record<TaskDetailDataStatus, string>;
-
-/** Each status's buttons: label key, interpolation and variant (spec 03-03 §概覽 第 14 條, Q59). */
-const ACTIONS: Record<TaskDetailDataStatus, readonly Omit<OverviewAction, "disabled">[]> = {
-  draft: [
-    { labelKey: "overview.actions.addRoundNumbered", labelValues: { n: "1" }, variant: "cta" },
-  ],
-  dry_run_in_progress: [{ labelKey: "overview.actions.addRound", variant: "cta" }],
-  waiting_iaa_confirmation: [
-    { labelKey: "overview.actions.startOfficial", variant: "cta" },
-    { labelKey: "overview.actions.addRound", variant: "outline" },
-    { labelKey: "overview.actions.backToDraft", variant: "outline" },
-  ],
-  official_run_in_progress: [{ labelKey: "overview.actions.markComplete", variant: "cta" }],
-  completed: [],
-};
 
 /** How many round colours the data palette has; R6 starts them again (ui-design W11). */
 const ROUND_COLORS = 5;
@@ -269,23 +271,110 @@ function samplePoolOf(overview: TaskOverviewData): SamplePool {
   };
 }
 
+/** Why `option` cannot be published now, as the ids of the visible reasons. */
+function reasonIdsOf(option: TaskPublicationOptionData, overview: TaskOverviewData): string[] {
+  if (overview.status === "draft") {
+    return [
+      ...(poolGap(option, true) === null ? [] : [conditionRowId("pool")]),
+      ...(annotatorGap(option) === null ? [] : [conditionRowId("annotators")]),
+      ...(reviewerGap(option) === null ? [] : [conditionRowId("reviewers")]),
+    ];
+  }
+  const row = option.kind === "official_run" ? "official-pool" : "round-pool";
+  const iaaDone = option.conditions.find((each) => each.key === "iaaComputed")?.met ?? true;
+  return [
+    ...(iaaDone ? [] : [DECISION_TITLE_ID]),
+    ...(poolGap(option, false) === null ? [] : [conditionRowId(row)]),
+  ];
+}
+
 /**
- * The next-step card. The buttons do nothing yet, so a leader's stay disabled
- * with the sentence that says so, whatever `viewer.canManageLifecycle` is:
- * that flag names the project leader, not what can be published now.
+ * A publishing button. A draft follows `canPublish`. While waiting for the
+ * IAA confirmation it looks at the dataset and the IAA only: missing people
+ * have no row there before #1147, so the button stays usable and the backend
+ * says who is missing, instead of a disabled button with no reason.
  */
-function nextStepOf(status: TaskDetailDataStatus, viewer: TaskViewerData): OverviewNextStep {
+function publishAction(
+  overview: TaskOverviewData,
+  kind: TaskPublicationOptionData["kind"],
+  variant: OverviewAction["variant"],
+): OverviewAction {
+  const option = publicationOption(overview, kind);
+  const reasonIds = option === null ? [] : reasonIdsOf(option, overview);
+  const blocked = overview.status === "draft" ? option?.canPublish !== true : reasonIds.length > 0;
+  return {
+    ...(kind === "official_run"
+      ? { labelKey: "overview.actions.startOfficial" }
+      : roundLabel(overview.nextRoundNo)),
+    variant,
+    disabled: option === null || blocked,
+    reasonIds,
+    option,
+  };
+}
+
+/** 「新增試標回合 R{n}」, without the number when there is no next round. */
+function roundLabel(round: number | null): Pick<OverviewAction, "labelKey" | "labelValues"> {
+  return round === null
+    ? { labelKey: "overview.actions.addRound" }
+    : { labelKey: "overview.actions.addRoundNumbered", labelValues: { n: String(round) } };
+}
+
+/** A button that is always disabled for the visible reason `reasonId`. */
+function closedAction(
+  label: Pick<OverviewAction, "labelKey" | "labelValues">,
+  variant: OverviewAction["variant"],
+  reasonId: string,
+): OverviewAction {
+  return { ...label, variant, disabled: true, reasonIds: [reasonId], option: null };
+}
+
+/** The status's buttons, in their row order, as a project leader has them. */
+function leaderActions(overview: TaskOverviewData): OverviewAction[] {
+  switch (overview.status) {
+    case "draft":
+      return [publishAction(overview, "dry_run", "cta")];
+    case "dry_run_in_progress":
+      return [closedAction(roundLabel(overview.nextRoundNo), "cta", NEXT_STEP_DESCRIPTION_ID)];
+    case "waiting_iaa_confirmation":
+      return [
+        publishAction(overview, "official_run", "cta"),
+        publishAction(overview, "dry_run", "outline"),
+        closedAction({ labelKey: "overview.actions.backToDraft" }, "outline", NEXT_STEP_HINT_ID),
+      ];
+    case "official_run_in_progress":
+      return [
+        closedAction({ labelKey: "overview.actions.markComplete" }, "cta", NEXT_STEP_HINT_ID),
+      ];
+    case "completed":
+      return [];
+  }
+}
+
+/** The sentence under a leader's buttons, by status. */
+const LEADER_HINTS: Partial<Record<TaskDetailDataStatus, string>> = {
+  waiting_iaa_confirmation: "overview.nextStep.backToDraftHint",
+  official_run_in_progress: "overview.nextStep.leaderHint",
+};
+
+/** The next-step card; someone who is not a project leader gets the same buttons, all closed. */
+function nextStepOf(overview: TaskOverviewData, viewer: TaskViewerData): OverviewNextStep {
+  const { status } = overview;
   if (status === "completed") return { kind: "completed" };
   const group = `overview.nextStep.${STATE_KEY[status]}`;
   const leader = viewer.roles.includes("project_leader");
+  const actions = leaderActions(overview);
+  const listed = status === "draft" || status === "waiting_iaa_confirmation";
   return {
     kind: "actions",
     titleKey: `${group}.title`,
     descriptionKey: `${group}.description`,
-    actions: ACTIONS[status].map((action) => ({ ...action, disabled: true })),
+    actions: leader
+      ? actions
+      : actions.map((action) => closedAction(action, action.variant, NEXT_STEP_HINT_ID)),
     readOnly: !leader,
-    hintKey: leader ? "overview.nextStep.leaderHint" : "overview.nextStep.reviewerHint",
-    conditionsKey: leader ? "overview.nextStep.conditionsUnavailable" : null,
+    hintKey: leader ? (LEADER_HINTS[status] ?? null) : "overview.nextStep.reviewerHint",
+    conditionsKey: leader && !listed ? "overview.nextStep.conditionsUnavailable" : null,
   };
 }
 
@@ -302,7 +391,7 @@ export function overviewModel(overview: TaskOverviewData, viewer: TaskViewerData
     decision: decisionOf(overview),
     metrics: metricsOf(overview),
     samplePool: samplePoolOf(overview),
-    nextStep: nextStepOf(status, viewer),
+    nextStep: nextStepOf(overview, viewer),
     roundsEmptyKey: status === "draft" ? "overview.rounds.emptyDraft" : "overview.rounds.empty",
   };
 }
