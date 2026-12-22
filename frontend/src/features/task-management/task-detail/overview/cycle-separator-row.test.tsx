@@ -60,5 +60,7 @@ describe("CycleSeparatorRow", () => {
     expect(header).toHaveTextContent(reason);
     expect(header).toHaveClass("whitespace-normal");
     expect(header.firstElementChild).toHaveClass("sticky", "left-0", "wrap-anywhere");
+    // Padding on its sides would push the text out of the box at the end of the scroll.
+    expect(header).toHaveClass("px-0");
   });
 });

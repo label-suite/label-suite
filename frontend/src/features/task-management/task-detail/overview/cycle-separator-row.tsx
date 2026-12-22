@@ -39,7 +39,7 @@ export function CycleSeparatorRow({ cycle, running, columns }: CycleSeparatorRow
       <DataTableHead
         scope="rowgroup"
         colSpan={columns}
-        className="pt-3.5 pr-3 pb-(--space-sm) pl-0 text-(length:--text-meta) font-bold tracking-normal whitespace-normal text-foreground normal-case"
+        className="px-0 pt-3.5 pb-(--space-sm) text-(length:--text-meta) font-bold tracking-normal whitespace-normal text-foreground normal-case"
       >
         <span className="sticky left-0 inline-block max-w-[100cqi] wrap-anywhere">{text()}</span>
       </DataTableHead>
