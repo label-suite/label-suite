@@ -346,15 +346,15 @@
       between.remove();
       return;
     }
-    root.querySelector('#statsDimBetweenDesc').textContent = context.fmt(context.t('statsDimBetweenDescFmt'), {
-      dimensions: dimensions.map(function (dimension) { return dimension.name; }).join(' × '),
-    });
     var plots = root.querySelector('[data-stats-dim-pairs]');
     for (var left = 0; left < dimensions.length; left += 1) {
       for (var right = left + 1; right < dimensions.length; right += 1) {
         var pairName = dimensions[left].name + ' × ' + dimensions[right].name;
         var figure = el('figure', 'stats-scatter-figure');
-        if (dimensions.length > 2) figure.appendChild(el('figcaption', 'stats-scatter-caption', pairName));
+        /* 一張圖只有兩個維度，副標跟著圖走，不把所有維度寫進同一句。 */
+        figure.appendChild(el('figcaption', 'stats-scatter-caption', context.fmt(context.t('statsDimBetweenDescFmt'), {
+          first: dimensions[left].name, second: dimensions[right].name,
+        })));
         var scroller = el('div', 'stats-scatter-wrap');
         scroller.appendChild(scatter(dimensions, left, right, context.t('statsDimBetweenTitle') + ' — ' + pairName));
         figure.appendChild(scroller);

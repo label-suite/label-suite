@@ -435,7 +435,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 ### `/dataset/dataset-analysis-detail` ✅
 
-此頁以 `tab=stats` / `tab=quality` 在同一 HTML 中切換「統計總覽」與「品質監控」，並依 `task_type` 動態載入 partial。
+此頁以 `tab=stats` / `tab=quality` 在同一 HTML 中切換「統計總覽」與「品質監控」，進頁時依 `task_id` 那個任務的全部輸出類型載入兩個分頁的 partial；複合任務依原順序並列，輸出類型不由網址決定。
 
 | 方向 | 觸發條件 | 目標 |
 |------|---------|------|
@@ -449,8 +449,11 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Outgoing | Shared sidebar → 系統管理 | `/admin/user-management` |
 | Outgoing | 使用者 chip | `/account/profile` |
 | Outgoing | 登出 | `/account/login` |
-| Inline | 統計總覽 / 品質監控 tab 切換 | 停留，更新 `tab` query 並載入對應 partial |
-| Inline | task type partial 切換 / 匯出 / IAA 狀態檢視 | 停留，更新內容或顯示 Toast |
+| Outgoing | 品質監控 → 標記員風險評估的「調整參與狀態」 | `/task-management/task-detail?task_id=<id>&tab=member-management` |
+| Outgoing | 進不來的任務（見 §網址參數） | `/dataset/dataset-analysis-list?invalid_task=1` |
+| Inline | 統計總覽 / 品質監控 tab 切換 | 停留，換顯示的分頁並更新 `tab`，不重新載入 |
+| Inline | 品質監控的 Strict / Partial 切換（只有實體辨識）、展開輔助指標 | 停留，更新內容 |
+| Inline | 載入失敗的「重新載入」、計算失敗的「重新計算」 | 重新載入本頁 |
 
 ---
 

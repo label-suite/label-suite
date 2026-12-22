@@ -189,7 +189,7 @@
     .stats-histogram,.stats-scatter{width:100%;max-width:360px;height:auto;display:block}
     .stats-histogram{margin:var(--space-sm) 0 var(--space-md);overflow:visible}
     .stats-scatter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:var(--space-md)}
-    .stats-scatter-caption{font-size:13px;font-weight:600;color:var(--color-ink);margin-bottom:4px;overflow-wrap:anywhere}
+    .stats-scatter-figure{display:flex;flex-direction:column;justify-content:space-between} .stats-scatter-caption{font-size:13px;color:var(--color-text-soft);margin:2px 0 var(--space-md);overflow-wrap:anywhere}
     .stats-legend{display:flex;flex-wrap:wrap;gap:4px var(--space-md);margin-top:var(--space-sm);list-style:none;font-size:var(--text-label);color:var(--color-text-soft)}
     .stats-legend li{display:flex;align-items:center;gap:6px}
     .stats-legend-main{background:var(--color-primary)}
@@ -474,7 +474,7 @@ var I18N = {
     statsDimHistDescFmt:'標記員在 {min}–{max} 評分量表上的分佈情形（共 {count} 筆有效標記）',
     statsLblMean:'Mean',statsLblStd:'SD',statsLblMedian:'Median',statsLblMin:'Min',statsLblMax:'Max',
     statsDimBetweenTitle:'維度之間的分佈',
-    statsDimBetweenDescFmt:'每筆標記在 {dimensions} 空間的分佈，紅點為高分歧旗標樣本',
+    statsDimBetweenDescFmt:'每筆標記在 {first} × {second} 空間的分佈，紅點為高分歧旗標樣本',
     statsVALegendMain:'主要標記群',statsVALegendOutlier:'高分歧旗標',statsVALegendLow:'低頻分佈',
     statsClsDistTitle:'標籤分佈',
     statsClsDistDescFmt:'各標籤在已送出標記中的次數與比例（共 {total} 筆標記，多標籤任務）',
@@ -885,7 +885,7 @@ var I18N = {
     statsDimHistDescFmt:'Annotator distribution on the {min}–{max} rating scale ({count} valid annotations)',
     statsLblMean:'Mean',statsLblStd:'SD',statsLblMedian:'Median',statsLblMin:'Min',statsLblMax:'Max',
     statsDimBetweenTitle:'Distribution Between Dimensions',
-    statsDimBetweenDescFmt:'Distribution of all annotations in the {dimensions} space. Red dots are high-divergence flagged samples.',
+    statsDimBetweenDescFmt:'Distribution of all annotations in the {first} × {second} space. Red dots are high-divergence flagged samples.',
     statsVALegendMain:'Main cluster',statsVALegendOutlier:'High-divergence',statsVALegendLow:'Low-frequency',
     statsClsDistTitle:'Label Distribution',
     statsClsDistDescFmt:'Frequency and proportion of each label in submitted annotations ({total} total, multi-label)',
