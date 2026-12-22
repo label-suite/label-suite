@@ -8,7 +8,7 @@
 
 - **改前改後各建一份正式版**（`vite build`），輪流放在同一個埠 5762，用同一支 Playwright 腳本、同一個真後端（埠 8762，SQLite）各跑一次。每次開跑前與跑完後都核對網頁載入的 `assets/index-*.js` 檔名，確定跑到的是該跑的那一份（改前 `index-BDRFjuYr.js`、改後 `index-Ci8X-dPb.js`）。第一輪比對時改前那份沒有真的啟動，結果作廢重跑；下面的數字都是重跑之後的。
 - 腳本在瀏覽器裡攔 `history.replaceState` 與 `pushState`，記下每一次讓網址改變的寫入、寫完的網址與當下的 `history.length`，也記下每一個列表請求。
-- 六個 Scenario 另寫成 E2E `e2e/task-management/list-pagination-acceptance.spec.ts`（9 個案例）留在 repo，在 Vite 開發伺服器上也跑過。**它是驗收時新增的，CI 與跨模型審查跑的 `0db37c23` 都還沒有它**。
+- 六個 Scenario 另寫成 E2E `e2e/task-management/list-pagination-acceptance.spec.ts`（8 個案例）留在 repo，在 Vite 開發伺服器上也跑過。**它是驗收時新增的，CI 與跨模型審查跑的 `0db37c23` 都還沒有它**。
 
 ### Scenario 結果
 
