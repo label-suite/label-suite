@@ -133,7 +133,7 @@ def test_the_password_link_operations_follow_the_contract(
     assert "201" not in operation["responses"]
 
 
-OPERATION_COUNT = 68
+OPERATION_COUNT = 70
 """Health, the thirteen sign-in and account-flow operations, the thirteen profile settings,
 the eight user-management operations, the three role-settings operations, the
 dashboard entry access, the four task-list operations, the task creation options,

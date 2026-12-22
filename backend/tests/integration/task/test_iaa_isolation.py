@@ -1,12 +1,12 @@
 """An annotator reaches nothing about the IAA computation (design D10; Hard Rule 6).
 
-Spec ``iaa-calculation`` "計算狀態只給專案負責人與審核員". The one place that carries a round's
-computation status is the overview, which an annotator and a non-member are refused. The
-other endpoints gain nothing: the same annotator reads every task and dashboard endpoint
-before and after the rounds exist, and the exported document is searched by name. Only
-names are searched, never the whole text: the status value ``waiting_iaa_confirmation`` is
-no leak. Each search is also run on a sample that holds ``iaaStatus``, to show that it can
-fail.
+Spec ``iaa-calculation`` "計算狀態與結果只給專案負責人與審核員". The one place that carries a
+round's computation status is the overview, and the one that starts a computation is the
+retry; an annotator and a non-member are refused both. The other endpoints gain nothing: the
+same annotator reads every task and dashboard endpoint before and after the rounds exist, and
+the exported document is searched by name. Only names are searched, never the whole text: the
+status value ``waiting_iaa_confirmation`` is no leak. Each search is also run on a sample that
+holds ``iaaStatus``, to show that it can fail.
 """
 
 import json
@@ -17,11 +17,13 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.celery_app import LabelSuiteCelery, worker_session
 from app.modules.task.iaa_calculation import PermanentIaaError
 from app.modules.task.iaa_calculators import IaaCalculatorSelector
+from app.modules.task.models import Submission
 from app.modules.task.service import IaaComputationService
 from app.scripts.export_openapi import main
 from tests.conftest import make_test_database_settings
@@ -37,6 +39,7 @@ from tests.support.iaa import (
     value,
     worker_app,
 )
+from tests.support.lifecycle import send_retry
 from tests.support.publications import overview_path
 from tests.support.task_list import Role, set_task_cell, sign_in
 from tests.support.trial_rounds import add_trial_round
@@ -44,6 +47,16 @@ from tests.support.trial_rounds import add_trial_round
 pytestmark = pytest.mark.integration
 
 FORBIDDEN_TEXT = ("0.8231", "stand_in", "stand-in/1", "unsupported_shape", "scripted/1")
+IAA_NAMES = (
+    "iaaStatus",
+    "/api/v1/tasks/{taskId}/task-iaa-retries",
+    "createTaskIaaRetry",
+    "TaskIaaRetryCreate",
+    "TaskIaaRetryData",
+    "TaskIaaRetryDataResponse",
+)
+"""Every name of the exported document that holds ``iaa``: a round's status and the retry."""
+
 SHARED_READS = (
     "/api/v1/tasks",
     "/api/v1/task-list-access",
@@ -136,11 +149,24 @@ async def test_an_annotator_reads_the_same_fields_with_and_without_computed_roun
     for task_id in task_ids:
         await _refused_overview(annotator, task_id, 403)
         await _refused_overview(outsider, task_id, 404)
+    failed, jobs = task_ids[1], await _job_count(account_db)
+    for reader, status in ((annotator, 403), (outsider, 404)):
+        _assert_silent(await send_retry(reader, failed), status)
+    assert await _job_count(account_db) == jobs
 
 
 async def _refused_overview(reader: Browser, task_id: uuid.UUID, status: int) -> None:
     """Assert the overview answers ``reader`` with ``status`` and nothing about the rounds."""
-    response = await reader.request("GET", overview_path(task_id))
+    _assert_silent(await reader.request("GET", overview_path(task_id)), status)
+
+
+async def _job_count(db: AsyncSession) -> int:
+    await db.commit()
+    return await db.scalar(select(func.count()).select_from(Submission)) or 0
+
+
+def _assert_silent(response: httpx.Response, status: int) -> None:
+    """Assert a refusal with ``status`` that says nothing about any computation."""
     assert response.status_code == status, response.text
     assert response.json()["data"] is None
     for text in FORBIDDEN_TEXT:
@@ -236,10 +262,10 @@ def _document_names(document: dict[str, Any]) -> list[str]:
     return names
 
 
-def test_the_exported_document_names_the_status_of_a_round_and_nothing_else(
+def test_the_exported_document_names_the_status_of_a_round_and_the_retry_only(
     tmp_path: Path,
 ) -> None:
-    """Scenario: 介面描述裡只有回合列帶計算狀態."""
+    """Scenario: 介面描述裡含 iaa 的名稱只有計算狀態與重試."""
     output = tmp_path / "openapi.json"
     assert main(["--output", str(output)]) == 0
     exported: dict[str, Any] = json.loads(output.read_text(encoding="utf-8"))
@@ -247,7 +273,7 @@ def test_the_exported_document_names_the_status_of_a_round_and_nothing_else(
     names = _document_names(exported)
 
     assert {"/api/v1/tasks", "listTasks", "taskId", "TaskDetailData"} <= set(names)
-    assert _names_iaa(names) == ["iaaStatus"]
+    assert sorted(_names_iaa(names)) == sorted(IAA_NAMES)
     assert "iaaStatus" in exported["components"]["schemas"]["TaskTrialRoundData"]["properties"]
 
 
