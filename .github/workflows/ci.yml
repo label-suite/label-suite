@@ -2218,6 +2218,7 @@ jobs:
             scripts/tests/ci-backend-inputs.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
+            scripts/tests/measure-dataset-import.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
             scripts/tests/compare-prototype-impl.test.mjs \
             scripts/tests/compare-prototype-styles.test.mjs \
@@ -2262,6 +2263,7 @@ jobs:
             scripts/tests/ci-backend-inputs.test.mjs \
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
+            scripts/tests/measure-dataset-import.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
             scripts/tests/compare-prototype-impl.test.mjs \
             scripts/tests/compare-prototype-styles.test.mjs \
