@@ -105,6 +105,13 @@ describe("ConditionList", () => {
       expect(onAction).toHaveBeenCalledOnce();
     });
 
+    it("starts its own line under the text at narrow widths", () => {
+      render(<ConditionList groups={RETRY} />);
+
+      // jsdom has no layout: a flex box, unlike the inline one, cannot share the text's line.
+      expect(retry()).toHaveClass("max-[640px]:flex", "max-[640px]:w-fit");
+    });
+
     it("is busy while it is being sent, and off while something else is", async () => {
       const onAction = vi.fn();
       const view = render(<ConditionList groups={RETRY} onAction={onAction} actionState="busy" />);

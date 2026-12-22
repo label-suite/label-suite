@@ -96,6 +96,7 @@ function ConditionRow({ item, actionState = "ready", onAction }: ConditionRowPro
             loading={actionState === "busy"}
             disabled={actionState === "disabled"}
             onClick={onAction}
+            className="max-[640px]:mt-(--space-xs) max-[640px]:flex max-[640px]:w-fit"
           >
             {item.action.label}
           </Button>
