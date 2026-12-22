@@ -88,9 +88,9 @@
 | `task-management/task-detail`（`#tab-annotation-progress`、`#tab-annotation-results`、`#tab-work-log`） | `empty-state-panel`（`annotation-progress.html:157`、`annotation-results.html:170`、`work-log.html:88`） |
 | `task-management/task-new#state-step2` | `empty-state-compact`（`task-config.engine.js:1890`） |
 | `dashboard/dashboard#param-scenario-reviewer` | `empty-state-compact`（`dashboard.js:434`） |
-| `annotation/annotation-list`（`#state-empty`、`#state-filtered-empty`） | `empty-state-page`（`annotation-list.html:549`）；兩種空換文案，只有篩不到才給清除篩選（`renderEmptyState`，`:2031`–`:2048`）→ UXC-09 |
-| `annotation/annotation-list`（`#state-no-task`、`#state-task-not-found`、`#param-notice-no-actionable-review`） | `empty-state-panel`（`#taskNotFound`，`annotation-list.html:501`；`#noActionableNotice`，`role="status"`，`:511`）。沒帶任務時標題是「尚未選擇任務」，與「找不到這個任務」分開（#423）→ `../design-gaps.md` G-48 |
-| `annotation/annotation-list#param-view-empty` | `empty-state-panel`（`#taskPickerEmpty`，`role="status"`，`annotation-list.html:507`）：標題、說明、「回儀表板」三件，由 `renderTaskPicker`（`:2585`）填 |
+| `annotation/annotation-list`（`#state-empty`、`#state-filtered-empty`） | `empty-state-page`（`annotation-list.html:550`）；兩種空換文案，只有篩不到才給清除篩選（`renderEmptyState`，`:2035`–`:2052`）→ UXC-09 |
+| `annotation/annotation-list`（`#state-no-task`、`#state-task-not-found`、`#param-notice-no-actionable-review`） | `empty-state-panel`（`#taskNotFound`，`annotation-list.html:502`；`#noActionableNotice`，`role="status"`，`:512`）。沒帶任務時標題是「尚未選擇任務」，與「找不到這個任務」分開（#423）→ `../design-gaps.md` G-48 |
+| `annotation/annotation-list#param-view-empty` | `empty-state-panel`（`#taskPickerEmpty`，`role="status"`，`annotation-list.html:508`）：標題、說明、「回儀表板」三件，由 `renderTaskPicker`（`:2589`）填 |
 | `annotation/annotation-workspace#tab-history` | 沒有操作紀錄時 `empty-state-compact`（`annotation-workspace.config.js:2280`） |
 | `dataset/dataset-analysis-list`（`#state-filtered-empty`、`#param-view-empty`、`#param-error`） | 表格內一列的 `empty-state empty-state-cell`（`createEmptyRow`，`dataset-analysis-list.view.js:118`），依參數換文案；清除鈕在工具列。`#param-error` 是同一個容器的錯誤列（`createErrorRow`，`:144`），`.error-title` 加一顆 `.clear-btn` 重試 |
 | `dataset/dataset-analysis-detail`（`#state-stats-empty`、`#param-q-state-dry-run-in-progress`、`#param-q-state-report-pending`、`#param-q-state-report-generating`、`#state-quality-single-label`、`#state-quality-multi-label`、`#state-quality-single-dim`、`#state-quality-relation-identification`） | `empty-state-panel`：統計 `#statsEmpty`（`dataset-analysis-detail.html:281`）、品質 `#qualityEmpty`（`:300`）；四個 quality partial 另有 `empty-state-panel empty-state-compact` |

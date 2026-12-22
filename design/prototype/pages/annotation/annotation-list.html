@@ -271,7 +271,7 @@
        沿用 skeleton.md 的 shimmer 變體；每列的儲存格與真實列同一組 padding，
        文字欄放三條灰條（等於截斷行數 3），列高貼近長文字任務的真實列，資料到位時不跳版（UXC-08）。 */
     .skeleton-row td { vertical-align: top; }
-    .skeleton-row:hover { background: transparent; }
+    #sampleRows .skeleton-row, #sampleRows .skeleton-row:hover { background: transparent; cursor: default; }
     .skeleton {
       display: block;
       background: linear-gradient(90deg, var(--color-border) 25%, var(--color-border-muted) 50%, var(--color-border) 75%);
@@ -287,7 +287,8 @@
     .skel-bar { height: 15px; margin: 4px 0; }
     .skel-line { height: 15px; margin: 4px 0; }
     .skel-line + .skel-line { margin-top: 7px; }
-    .skel-badge { height: 20px; width: 56px; border-radius: var(--radius-full); }
+    /* 「展開全文」控制項的位置：與它同高，上方留同樣 4px 的間距。 */
+    .skel-toggle { height: 23.4px; width: 64px; margin: 4px 0 0; }
     .skel-btn { height: 30px; width: 56px; }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
@@ -1862,6 +1863,9 @@
           line.style.width = l === 2 ? '60%' : '100%';
           td.appendChild(line);
         }
+        var toggle = document.createElement('span');
+        toggle.className = 'skeleton skel-toggle';
+        td.appendChild(toggle);
       } else if (i === columnCount - 1) {
         var btn = document.createElement('span');
         btn.className = 'skeleton skel-btn';
