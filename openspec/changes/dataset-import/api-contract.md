@@ -1,27 +1,44 @@
 # API Contract
 
-一個新的唯讀端點，`createTask` 可以帶資料集，另外四個既有端點多欄位或多代碼。設計見 `system-design.md`。
+一個新的唯讀端點，`createTask` 可以帶資料集，另外五個既有端點多欄位，四個設定寫入端點多一個 `422` 代碼。設計見 `system-design.md`。
 
 **沒有 BREAKING**：舊表單送的內容與得到的結果都不變，見 §相容。部署的人升級正式環境前必須先設 `DATASET_DIGEST_KEY`。
 
 ## 共用契約
 
 - **沿用現況**：envelope、cookie 身分、CSRF、`Cache-Control: private, no-store`。
-- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。`data` 只有鍵、數字、時間與使用者自己的檔名，不隨語言改變；`message` 依語言，`errors[].message` 是固定英文。
+- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。`data` 只有鍵、數字與時間，不隨語言改變；`message` 依語言，`errors[].message` 是固定英文。
 - **錯誤的位置**：`errors[]` 的 `location` 都是 `body`。只有檔案序號、行序、清單序號與代碼，**不寫檔名、欄位名稱或任何值**。
 - **兩種編號**：陣列的序號從 0 起（`datasetFiles.1` 是第二個檔案）；來源順序與行序從 1 起。
 - **測試集答案隔離**：每個端點各寫一行。
+- **含 `U+0000` 的文字**：PostgreSQL 的 `jsonb`、`text` 存不下它，SQLite 存得下，所以兩種資料庫都在寫入前拒絕，回 `422 VALIDATION_FAILED`、`errors[].code` 為 `invalid_characters`，位置只到宣告的欄位，不帶送來的值。**完整清單**（`createTask` 的 `payload` 與設定分頁的 JSON 相同，後者沒有 `payload.` 這一層）：
+
+  | 文字                                 | 位置（`createTask`）                                                                 | 也適用於                                                            |
+  | :----------------------------------- | :----------------------------------------------------------------------------------- | :------------------------------------------------------------------ |
+  | 任務名稱                             | `payload.name`                                                                       | `createTaskBasicInfoImpact`、`updateTaskBasicInfo`：`name`          |
+  | 有用途的欄位名稱（輸入、背景、輸出） | `payload.fieldRoles.<i>`（`<i>` 是送來的物件裡第幾個鍵，0 起）                       | 同上：`fieldRoles.<i>`                                              |
+  | 清單標題、對話串欄位                 | `payload.listTitle`、`payload.threadFields.<子欄位>`                                 | 同上：`threadFields.<子欄位>`；`updateTaskLabelConfig`：`listTitle` |
+  | 資料列來源                           | `payload.rowSource.<i>`                                                              | 只有建立                                                            |
+  | 整份設定（標籤、選項、輸出名稱等）   | `payload.config`（只到這一層，因為裡面的鍵可能是送件人自己的字；每一層的鍵與值都查） | `updateTaskLabelConfig`：`config`                                   |
+  | 標記員、審核員說明文字               | `payload.annotatorGuidelineText`、`payload.reviewerGuidelineText`                    | `updateTaskGuideline`：同名欄位                                     |
+  - 沒有用途（`unused`）的欄位不存進任務，名稱可以含這種字元，照常匯入；檔案本身與紀錄的內容不受影響。
+  - 未配對的代理字元到不了這裡，JSON 剖析就拒絕：`422 json_invalid`。
+  - 其他文字各有自己的規則，不屬這一條：審查依據（`400 invalid_characters`，見建立的下表）、修訂說明（`400`，`revisionNotes.<欄位>`）、設定檔檔名（`400`，`configFileName`）。分類 `categories` 的值不在平台清單裡，是既有的 `400`。
 
 ## 端點總覽
 
-| Method | Path                                          | operationId              | 模組（tag） | 角色                 | 異動                             |
-| :----- | :-------------------------------------------- | :----------------------- | :---------- | :------------------- | :------------------------------- |
-| POST   | `/api/v1/tasks`                               | `createTask`             | `task`      | 平台成員、系統管理員 | 可以帶資料集；回應多總筆數       |
-| GET    | `/api/v1/tasks/{taskId}/task-dataset-lineage` | `getTaskDatasetLineage`  | `task`      | 專案負責人           | 新增                             |
-| GET    | `/api/v1/task-creation-options`               | `getTaskCreationOptions` | `task`      | 平台成員、系統管理員 | `limits` 多六個上限              |
-| GET    | `/api/v1/tasks/{taskId}`                      | `getTask`                | `task`      | 專案負責人、審核員   | 多總筆數                         |
-| GET    | `/api/v1/tasks/{taskId}/task-settings-detail` | `getTaskSettingsDetail`  | `task`      | 專案負責人、審核員   | 多總筆數；五個儲存端點的回應相同 |
-| POST   | `/api/v1/tasks/{taskId}/task-publications`    | `createTaskPublication`  | `task`      | 專案負責人           | 測試集缺答案時多位置與總數       |
+| Method | Path                                             | operationId                 | 模組（tag） | 角色                 | 異動                                                    |
+| :----- | :----------------------------------------------- | :-------------------------- | :---------- | :------------------- | :------------------------------------------------------ |
+| POST   | `/api/v1/tasks`                                  | `createTask`                | `task`      | 平台成員、系統管理員 | 可以帶資料集；回應多總筆數                              |
+| GET    | `/api/v1/tasks/{taskId}/task-dataset-lineage`    | `getTaskDatasetLineage`     | `task`      | 專案負責人           | 新增                                                    |
+| GET    | `/api/v1/task-creation-options`                  | `getTaskCreationOptions`    | `task`      | 平台成員、系統管理員 | `limits` 多六個上限                                     |
+| GET    | `/api/v1/tasks/{taskId}`                         | `getTask`                   | `task`      | 專案負責人、審核員   | 多總筆數                                                |
+| GET    | `/api/v1/tasks/{taskId}/task-settings-detail`    | `getTaskSettingsDetail`     | `task`      | 專案負責人、審核員   | 多總筆數；五個儲存端點的回應相同                        |
+| POST   | `/api/v1/tasks/{taskId}/task-publications`       | `createTaskPublication`     | `task`      | 專案負責人           | 測試集缺答案時多位置與總數                              |
+| POST   | `/api/v1/tasks/{taskId}/task-basic-info-impacts` | `createTaskBasicInfoImpact` | `task`      | 專案負責人           | 多 `422 invalid_characters`                             |
+| PUT    | `/api/v1/tasks/{taskId}/task-basic-info`         | `updateTaskBasicInfo`       | `task`      | 專案負責人           | 多 `422 invalid_characters`；回應多總筆數               |
+| PUT    | `/api/v1/tasks/{taskId}/task-label-config`       | `updateTaskLabelConfig`     | `task`      | 專案負責人           | 多 `422 invalid_characters`；回應多總筆數               |
+| PUT    | `/api/v1/tasks/{taskId}/task-guideline`          | `updateTaskGuideline`       | `task`      | 專案負責人           | 多 `422 invalid_characters`；收檔時擋大小；回應多總筆數 |
 
 新的 operationId 依專案的產生規則（最後一段路徑）算出，沒有和既有的重複。`getTaskOverview` 的形狀不變，只是總筆數來自真的資料集。
 
@@ -130,43 +147,43 @@
 
 HTTP 與錯誤碼都是既有的：
 
-| HTTP     | `code`                          | 觸發條件                                                                            |
-| :------- | :------------------------------ | :---------------------------------------------------------------------------------- |
-| 400      | `TASK_CREATE_INVALID`           | 下表；什麼都沒留下                                                                  |
-| 401、403 | 不變                            | 未登入；沒有新增任務的權限、CSRF、換了帳號                                          |
-| 409      | `TASK_CREATE_CONFLICT`          | 同一個鍵換了內容：任何一個檔案、順序、檔名、分類、審查或證明文件不同都算            |
-| 413      | `TASK_CREATE_REQUEST_TOO_LARGE` | 各段內容合計超過 1,002 MB；經過 nginx 時超過 1,010 MB 由它回 413，沒有外層          |
-| 422      | `VALIDATION_FAILED`             | 段的名稱、數量、檔名或 `payload` 的形狀不對；檔名含 `\ / : < > " \| ? *` 或控制字元 |
-| 500      | `INTERNAL_ERROR`                | 存放或寫入失敗。結果不明時**用同一個鍵再送**；確定沒成立的也可以用同一個鍵          |
+| HTTP     | `code`                          | 觸發條件                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| :------- | :------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400      | `TASK_CREATE_INVALID`           | 下表；什麼都沒留下                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 401、403 | 不變                            | 未登入；沒有新增任務的權限、CSRF、換了帳號                                                                                                                                                                                                                                                                                                                                                                                               |
+| 409      | `TASK_CREATE_CONFLICT`          | 同一個鍵換了內容：任何一個檔案、順序、檔名、分類、審查或證明文件不同都算                                                                                                                                                                                                                                                                                                                                                                 |
+| 413      | `TASK_CREATE_REQUEST_TOO_LARGE` | 各段內容合計超過 1,002 MB；經過 nginx 時超過 1,010 MB 由它回 413，沒有外層                                                                                                                                                                                                                                                                                                                                                               |
+| 422      | `VALIDATION_FAILED`             | 段的名稱、數量、檔名或 `payload` 的形狀不對；檔名含 `\ / : < > " \| ? *` 或控制字元；任何要存進資料庫的文字含 `U+0000`（名稱、標籤、對話串欄位、`rowSource`、說明文字、設定用到的欄位名稱），代碼 `invalid_characters`，位置在那段文字上，建立與設定分頁（含儲存說明）相同；整份設定裡只到 `payload.config`，因為它的鍵可能是送件人自己的字。未配對的代理字元到不了這裡，是 `422 json_invalid`。設定沒用到的欄位可以有這種名稱，照樣匯入 |
+| 500      | `INTERNAL_ERROR`                | 存放或寫入失敗。結果不明時**用同一個鍵再送**；確定沒成立的也可以用同一個鍵                                                                                                                                                                                                                                                                                                                                                               |
 
-`errors[]`，依序：整體 → 分類與審查 → 每個檔案 → 紀錄。不必讀檔就看得出來的問題（`payload`、附件、分類重複或衝突、審查）先回，那時不讀檔；分類有沒有恰好涵蓋檔案的欄位，讀完才知道。每檔每種代碼至多 20 筆，總共至多 200 項。`<n>` 是檔案序號（0 起），`<r>` 是行序（1 起），`<i>` 是清單序號（0 起）。
+`errors[]`，依序：整體 → 分類與審查 → 每個檔案 → 紀錄。不必讀檔就看得出來的問題（`payload`、附件、分類重複或衝突、審查）先回，那時不讀檔；分類有沒有恰好涵蓋檔案的欄位，讀完才知道。單檔 200 MB 與來源檔合計 400 MB（附件同理）**在收檔時**就檢查：讀到第一個超過的檔案或合計超過的那一刻就停，回 `400`、`too_large` 或 `total_too_large`，不會把超過的內容暫存下來；`413` 只在宣告的 `Content-Length` 或讀到的串流太大，或合計多出的那一個位元組最後才到時回。儲存說明（`updateTaskGuideline`）相同。每檔每種代碼至多 20 筆，總共至多 200 項。`<n>` 是檔案序號（0 起），`<r>` 是行序（1 起），`<i>` 是清單序號（0 起）。
 
-| `field`                                                                              | `code`                                                                | 意思                                                                                              |
-| :----------------------------------------------------------------------------------- | :-------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
-| `payload.dataset`                                                                    | `incomplete_dataset`                                                  | 分類、檔案只給了一部分，或個數不同                                                                |
-| `datasetFiles`                                                                       | `total_too_large`                                                     | 合計超過 400 MB                                                                                   |
-| `datasetFiles`                                                                       | `too_many_records`、`too_few_records`                                 | 總筆數超過 200,000，或少於 2；只數物件                                                            |
-| `payload.samplingValue`                                                              | `out_of_range`                                                        | 不小於真實的總筆數                                                                                |
-| `payload.fieldRoles.<i>`                                                             | `not_a_column`                                                        | 有用途的欄位不在檔案裡；`<i>` 是送來的物件裡第幾個鍵（0 起）                                      |
-| `payload.listTitle`、`payload.threadFields.<column、text、speaker、turnId、replyTo>` | `not_a_column`                                                        | 不在檔案裡；後四個是任何一則發言都沒有這個子欄位                                                  |
-| `datasetFiles.<n>`                                                                   | `unsupported_format`、`too_large`                                     | 不是 `.json`；超過 200 MB                                                                         |
-| `datasetFiles.<n>`                                                                   | `not_utf8`、`invalid_json`                                            | 編碼不對；整份不是 JSON，也不是一行一筆                                                           |
-| `datasetFiles.<n>`                                                                   | `record_source_missing`                                               | 這個檔案在 `rowSource` 的位置沒有陣列                                                             |
-| `datasetFiles.<n>`                                                                   | `columns_differ`                                                      | 欄位集合和第一個有紀錄的檔案不同                                                                  |
-| `datasetFiles.<n>`                                                                   | `too_many_columns`、`column_name_too_long`、`duplicate_field`         | 超過 1,000 欄；名稱超過 1,000 字；`rowSource` 經過的鍵重複（沒有第幾筆，規格 03-02 另有一句文字） |
-| `datasetFiles.<n>.records.<r>`                                                       | `invalid_json`                                                        | 這一筆不是 JSON，後面沒有再讀                                                                     |
-| `datasetFiles.<n>.records.<r>`                                                       | `duplicate_field`                                                     | 同一個物件裡有同名的欄位，巢狀的也算                                                              |
-| `datasetFiles.<n>.records.<r>`                                                       | `record_too_large`、`too_deep`、`unsupported_number`                  | 超過 1 MB；超過 100 層；數字存不下                                                                |
-| `datasetFiles.<n>.records.<r>`                                                       | `unknown_split`                                                       | 切分不是六個寫法之一                                                                              |
-| `datasetFiles.<n>.records.<r>`                                                       | `missing_value`                                                       | 用途是輸入或背景的某一欄缺值                                                                      |
-| `payload.dataset.files.<n>.classification`                                           | `unclassified_column`                                                 | 檔案裡有欄位沒有分類；不說哪一欄，一個檔案一項                                                    |
-| `payload.dataset.files.<n>.classification.<類別>.<i>`                                | `not_a_column`、`duplicate`                                           | 檔案裡沒有這一欄；出現兩次或分成兩類                                                              |
-| `payload.dataset.files.<n>.classification.<類別>.<i>`                                | `role_not_public`、`list_title_not_public`、`thread_field_not_public` | 有用途、是清單標題或對話串欄位，卻標成受保護                                                      |
-| `payload.dataset.files.<n>.classification.split`                                     | `several_split_columns`                                               | 超過一欄                                                                                          |
-| `payload.dataset.files.<n>.review.basis`                                             | `blank`、`too_long`、`invalid_characters`                             | 沒填、超過 500 字、含 NUL                                                                         |
-| `payload.dataset.files.<n>.review.outcome`                                           | `review_contradicts_classification`                                   | 說已標成受保護，但沒有任何一欄受保護                                                              |
-| `payload.dataset.files.<n>.review.evidenceIndex`、`reviewEvidence.<i>`               | `evidence_mismatch`                                                   | 指到不存在的檔案，或有檔案沒被指到、被指到兩次                                                    |
-| `reviewEvidence.<i>`                                                                 | `unsupported_format`、`too_large`                                     | 同說明附件                                                                                        |
+| `field`                                                                              | `code`                                                                | 意思                                                                                                                                                                                                                                              |
+| :----------------------------------------------------------------------------------- | :-------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `payload.dataset`                                                                    | `incomplete_dataset`                                                  | 分類、檔案只給了一部分，或個數不同                                                                                                                                                                                                                |
+| `datasetFiles`                                                                       | `total_too_large`                                                     | 合計超過 400 MB                                                                                                                                                                                                                                   |
+| `datasetFiles`                                                                       | `too_many_records`、`too_few_records`                                 | 總筆數超過 200,000，或少於 2；只數物件                                                                                                                                                                                                            |
+| `payload.samplingValue`                                                              | `out_of_range`                                                        | 不小於真實的總筆數                                                                                                                                                                                                                                |
+| `payload.fieldRoles.<i>`                                                             | `not_a_column`                                                        | 有用途的欄位不在檔案裡；`<i>` 是送來的物件裡第幾個鍵（0 起）                                                                                                                                                                                      |
+| `payload.listTitle`、`payload.threadFields.<column、text、speaker、turnId、replyTo>` | `not_a_column`                                                        | 不在檔案裡；後四個是任何一則發言都沒有這個子欄位                                                                                                                                                                                                  |
+| `datasetFiles.<n>`                                                                   | `unsupported_format`、`too_large`                                     | 不是 `.json`；超過 200 MB                                                                                                                                                                                                                         |
+| `datasetFiles.<n>`                                                                   | `not_utf8`、`invalid_json`                                            | 編碼不對；整份不是 JSON，也不是一行一筆                                                                                                                                                                                                           |
+| `datasetFiles.<n>`                                                                   | `record_source_missing`                                               | 這個檔案在 `rowSource` 的位置沒有陣列                                                                                                                                                                                                             |
+| `datasetFiles.<n>`                                                                   | `columns_differ`                                                      | 欄位集合和第一個有紀錄的檔案不同                                                                                                                                                                                                                  |
+| `datasetFiles.<n>`                                                                   | `too_many_columns`、`column_name_too_long`、`duplicate_field`         | 超過 1,000 欄；名稱超過 1,000 字；紀錄**以外**的物件（含 `rowSource` 經過的鍵，也含和紀錄並排的）有同名的欄位。那些物件的鍵名個數與合計大小沒有上限；只有單一個鍵名就超過 1 MB（一筆紀錄的上限）時，回 `column_name_too_long`。這幾項都沒有第幾筆 |
+| `datasetFiles.<n>.records.<r>`                                                       | `invalid_json`                                                        | 這一筆不是 JSON，後面沒有再讀                                                                                                                                                                                                                     |
+| `datasetFiles.<n>.records.<r>`                                                       | `duplicate_field`                                                     | 紀錄裡有同名的欄位，巢狀的也算                                                                                                                                                                                                                    |
+| `datasetFiles.<n>.records.<r>`                                                       | `record_too_large`、`too_deep`、`unsupported_number`                  | 超過 1 MB；超過 100 層；數字存不下                                                                                                                                                                                                                |
+| `datasetFiles.<n>.records.<r>`                                                       | `unknown_split`                                                       | 切分不是六個寫法之一                                                                                                                                                                                                                              |
+| `datasetFiles.<n>.records.<r>`                                                       | `missing_value`                                                       | 用途是輸入或背景的某一欄缺值                                                                                                                                                                                                                      |
+| `payload.dataset.files.<n>.classification`                                           | `unclassified_column`                                                 | 檔案裡有欄位沒有分類；不說哪一欄，一個檔案一項                                                                                                                                                                                                    |
+| `payload.dataset.files.<n>.classification.<類別>.<i>`                                | `not_a_column`、`duplicate`                                           | 檔案裡沒有這一欄；出現兩次或分成兩類                                                                                                                                                                                                              |
+| `payload.dataset.files.<n>.classification.<類別>.<i>`                                | `role_not_public`、`list_title_not_public`、`thread_field_not_public` | 有用途、是清單標題或對話串欄位，卻標成受保護                                                                                                                                                                                                      |
+| `payload.dataset.files.<n>.classification.split`                                     | `several_split_columns`                                               | 超過一欄                                                                                                                                                                                                                                          |
+| `payload.dataset.files.<n>.review.basis`                                             | `blank`、`too_long`、`invalid_characters`                             | 沒填、超過 500 字、含 NUL                                                                                                                                                                                                                         |
+| `payload.dataset.files.<n>.review.outcome`                                           | `review_contradicts_classification`                                   | 說已標成受保護，但沒有任何一欄受保護                                                                                                                                                                                                              |
+| `payload.dataset.files.<n>.review.evidenceIndex`、`reviewEvidence.<i>`               | `evidence_mismatch`                                                   | 指到不存在的檔案，或有檔案沒被指到、被指到兩次                                                                                                                                                                                                    |
+| `reviewEvidence.<i>`                                                                 | `unsupported_format`、`too_large`                                     | 同說明附件                                                                                                                                                                                                                                        |
 
 其他既有的代碼（名稱、設定、附件）不變。
 
@@ -198,7 +215,6 @@ HTTP 與錯誤碼都是既有的：
 | `version.itemCount`                      | integer                  | 否       | 總筆數                                                                            |
 | `version.sources`                        | object[]                 | 否       | 依來源順序，至多 10 個，不分頁                                                    |
 | `sources[].ordinal`                      | integer                  | 否       | 來源順序，從 1 起                                                                 |
-| `sources[].name`                         | string                   | 否       | 來源檔的名稱                                                                      |
 | `sources[].digest`                       | string                   | 否       | 以平台密鑰與隨機值計算，**不是檔案的 SHA-256**；同一個檔案送兩次也不同            |
 | `sources[].recordPath`                   | string                   | 否       | `$` 或 RFC 6901，例 `/data/items`                                                 |
 | `sources[].preprocessingVersion`         | string                   | 否       | 平台讀檔規則的版本                                                                |
@@ -219,7 +235,6 @@ HTTP 與錯誤碼都是既有的：
     "sources": [
       {
         "ordinal": 1,
-        "name": "complaints.json",
         "digest": "0c2e4a6880a2c4e60c2e4a6880a2c4e60c2e4a6880a2c4e60c2e4a6880a2c4e6",
         "recordPath": "$",
         "preprocessingVersion": "dataset-reader/1",
@@ -232,13 +247,13 @@ HTTP 與錯誤碼都是既有的：
 
 ### 欄位遮蔽
 
-| 沒有給的                                                               | 誰看不到 | 怎麼表示               |
-| :--------------------------------------------------------------------- | :------- | :--------------------- |
-| 受限來源參照                                                           | 所有人   | 沒有這個欄位           |
-| 分類清單、受保護欄位的名稱與欄數、審查結果、審查依據、證明文件有沒有附 | 所有人   | 沒有這個欄位           |
-| 兩種摘要的隨機值                                                       | 所有人   | 沒有這個欄位           |
-| 舊版本的來源與摘要                                                     | 所有人   | 只有 `parentVersionNo` |
-| 來源檔的大小                                                           | 所有人   | 沒有這個欄位           |
+| 沒有給的                                                               | 誰看不到 | 怎麼表示                                                                    |
+| :--------------------------------------------------------------------- | :------- | :-------------------------------------------------------------------------- |
+| 受限來源參照                                                           | 所有人   | 沒有這個欄位                                                                |
+| 分類清單、受保護欄位的名稱與欄數、審查結果、審查依據、證明文件有沒有附 | 所有人   | 沒有這個欄位                                                                |
+| 兩種摘要的隨機值                                                       | 所有人   | 沒有這個欄位                                                                |
+| 舊版本的來源與摘要                                                     | 所有人   | 只有 `parentVersionNo`                                                      |
+| 來源檔的檔名（來源名稱）與大小                                         | 所有人   | 沒有這兩個欄位；只有專案負責人編輯草稿任務的基本資料時讀得到，由 #1200 提供 |
 
 測試集答案隔離：標記員與審核員拿不到 `200`。兼任標記員的專案負責人看到的也只有檔案層級的資訊，沒有測試集或缺答案的筆數。
 
@@ -312,6 +327,16 @@ Request 與成功的回應不變。資料集不能發布時，`400 TASK_PUBLICAT
 
 欄位遮蔽：兼任標記員時沒有 `missing_answer`。測試集答案隔離：**這是規格的例外**，說出位置等於說出那幾筆屬於測試集；不寫欄位、值與檔名。
 
+## 設定分頁的四個寫入端點
+
+`createTaskBasicInfoImpact`、`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline`（都在 `task` 模組，角色與其他錯誤不變）。這次只多兩件事，Request 與其他錯誤不變：
+
+- **`422 VALIDATION_FAILED`、`invalid_characters`**：位置見 §共用契約的清單，body 的欄位名不帶 `payload.`（`updateTaskGuideline` 是 multipart，位置是 `payload.annotatorGuidelineText`、`payload.reviewerGuidelineText`）。檢查在規則檢查之前，所以什麼都沒寫入。
+- **回應多 `totalItemCount`**：`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline` 與 `getTaskSettingsDetail` 同一個 schema（`TaskSettingsDetailData`），見該節。
+- `updateTaskGuideline`：單一附件超過上限或附件合計超過上限時，讀到那一刻就停，回 `400 TASK_SETTINGS_INVALID`（`too_large`，位置 `annotatorAttachments.<i>`、`reviewerAttachments.<i>`）；`413` 只在整份 `Content-Length` 或串流超過上限時回。
+
+欄位遮蔽：無（回應與 `getTaskSettingsDetail` 相同）。測試集答案隔離：無風險，請求只有任務的設定與說明文字，回應沒有資料集內容。
+
 ## 相容
 
 | 誰送的、什麼時候                                   | 結果                                                         |
@@ -339,3 +364,4 @@ Request 與成功的回應不變。資料集不能發布時，`400 TASK_PUBLICAT
 | 9   | 概覽的 `datasetReady` 沒成立時的文字，以及發布被擋時的位置，由 #1200 顯示                                                                                                                                            |
 | 10  | 換檔的端點由 #1200 新增：掛 `dataset.ingestion.create` 加 `TASK_DRAFT_ONLY`，用 `DatasetDraftService.open_successor` 接 `seal`；`payload.dataset` 的形狀可以沿用。nginx 要替那個路徑另加一段，並重新確認回合都已清掉 |
 | 11  | 舊表單的入口關掉（沒有 `dataset` 就 `400`），範例任務與測試不受影響，因為它們已經送資料集                                                                                                                            |
+| 12  | 來源檔的檔名與大小只給正在編輯草稿任務基本資料的專案負責人（05-03-S68）；讀取的出口由 #1200 新增，讀 `source_name` 與 `source_byte_size`                                                                             |

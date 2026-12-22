@@ -4,6 +4,7 @@ Nothing here commits: the service that owns the transaction does. ``private_item
 exported on purpose: whoever writes or counts protected rows names that module.
 """
 
+from app.modules.dataset.repository.answer_gaps import AnswerGapRepository
 from app.modules.dataset.repository.drafts import (
     DatasetDraftRepository,
     FileReference,
@@ -21,11 +22,13 @@ from app.modules.dataset.repository.stored_references import StoredReferenceRepo
 from app.modules.dataset.repository.versions import (
     DatasetVersionRepository,
     SealingBatchRow,
+    VersionFacts,
     VersionRow,
     is_sealed,
 )
 
 __all__ = [
+    "AnswerGapRepository",
     "DatasetLineageRepository",
     "SourceLineage",
     "StoredReferenceRepository",
@@ -39,6 +42,7 @@ __all__ = [
     "PublicRow",
     "PublicUpdate",
     "SealingBatchRow",
+    "VersionFacts",
     "VersionRow",
     "is_sealed",
 ]

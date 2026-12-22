@@ -63,9 +63,10 @@ function markDirty() {
   if (state.settingsEditMode) state.settingsDirty = true;
 }
 
-/* task-detail has no step wizard; the engine still calls this after every
-   field change to refresh a "next" button's disabled state. No-op here. */
-function revalidateCurrentStep() {}
+/* task-detail has no step wizard; the engine calls this after every field
+   change, so the labeling settings refresh their errors here (#1159). Queued
+   because the taxonomy editor calls this before it redraws its rows. */
+function revalidateCurrentStep() { queueMicrotask(function() { if (state.settingsEditMode) validateLabelingEdit(); }); }
 
 /* saveCodeToVisual() calls this on the outputs[] path; task-new defines the
    step validator, task-detail has none, so an undefined call aborted 套用

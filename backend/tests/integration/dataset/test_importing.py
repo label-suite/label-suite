@@ -132,7 +132,7 @@ async def test_the_same_content_in_two_batches_is_not_a_repeat(
 async def test_skipped_items_keep_their_row_numbers(
     db: AsyncSession, user_id: uuid.UUID, root: Path
 ) -> None:
-    """Scenario: 略過的紀錄不影響行序."""
+    """[05-03-S66] Scenario: 略過的紀錄不影響行序."""
     file = source_file([{"a": 1}, "a text", {"a": 2}], public=["a"])
 
     imported = await import_draft(db, root, user_id, [file])
@@ -329,7 +329,7 @@ async def test_two_tasks_of_different_kinds_import_the_same_dataset(
     }
     assert fields == {
         "record_source", "files", "needs", "classification", "review", "evidence_index",
-        "public", "filled", "account_id", "actor", "task_id", "now",
+        "existing", "nested", "public", "filled", "account_id", "actor", "task_id", "now",
     }  # fmt: skip
 
     first = await import_draft(db, root, user_id, [canary_file()])

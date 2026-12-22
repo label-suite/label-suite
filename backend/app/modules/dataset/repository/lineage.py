@@ -1,7 +1,8 @@
 """What a project leader may know of where a version came from; every column is named.
 
 The restricted columns of a batch (its stored files, salts, classification, review, content
-digests, size and the records without an answer) are never selected here (Hard Rule 6).
+digests and the records without an answer) are never selected here (Hard Rule 6), nor are the
+file name and size, which only the editing of a draft's basic data may show (spec 05-03, #1200).
 """
 
 import uuid
@@ -19,10 +20,9 @@ __all__ = ["DatasetLineageRepository", "SourceLineage", "VersionLineage"]
 
 @dataclass(frozen=True)
 class SourceLineage:
-    """One source file of a version; its name stays out of the ``repr``."""
+    """One source file of a version, without its name and size."""
 
     ordinal: int
-    name: str = field(repr=False)
     digest: str
     record_path: str = field(repr=False)
     preprocessing_version: str
@@ -78,7 +78,6 @@ class DatasetLineageRepository:
         sources = await self._db.execute(
             select(
                 DatasetImportBatch.source_ordinal,
-                DatasetImportBatch.source_name,
                 DatasetImportBatch.source_digest,
                 DatasetImportBatch.record_path,
                 DatasetImportBatch.preprocessing_version,

@@ -7,8 +7,10 @@ built here and hold ``CANARY`` wherever a leak could start.
 
 import io
 import json
+import tempfile
 import tracemalloc
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -189,6 +191,140 @@ def test_memory_does_not_grow_with_the_file(by_line: bool) -> None:
     assert large <= 20 * 1024 * 1024
 
 
+def _around(*members: str) -> bytes:
+    """Return an object with ``members`` around a list of one record."""
+    return ("{" + ",".join([*members, '"data":[{"text":"b"}]']) + "}").encode()
+
+
+def _read_inside(content: bytes, window: int = 4_096) -> list[SourceRecord | RecordProblem]:
+    return list(iter_records(io.BytesIO(content), ["data"], ReadLimits(window=window)))
+
+
+def _vocabulary(*more: str, words: int = 200_000) -> str:
+    """Return an object whose names alone take more than one record may."""
+    names = [f'"字{number:07}":{number}' for number in range(words)]
+    assert sum(len(name.encode()) for name in names) > 2 * MAX_RECORD_BYTES
+    return "{" + ",".join([*names, *more]) + "}"
+
+
+@pytest.fixture
+def waiting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Give the process a temporary directory of its own."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    return tmp_path
+
+
+@pytest.mark.parametrize("place", ["beside", "around"])
+def test_metadata_may_have_any_number_of_names(place: str, waiting: Path) -> None:
+    vocabulary = _vocabulary()
+    content = (
+        _around(f'"vocabulary":{vocabulary}') if place == "beside" else _around(vocabulary[1:-1])
+    )
+
+    [record] = _read_inside(content)
+
+    assert isinstance(record, SourceRecord) and record.names == ["text"]
+    assert list(waiting.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "repeated",
+    [
+        f'"vocabulary":{_vocabulary('"字0000007":1')}',
+        f'"vocabulary":{_vocabulary('"\\u5b570000007":1')}',
+        f'"vocabulary":{_vocabulary('"字0199999":1')}',
+        f'"outer":1,"vocabulary":{_vocabulary()},"outer":2',
+        f'"a":{{"b":{{"inner":1,"c":{_vocabulary()},"inner":2}}}}',
+        f'"a":[{_vocabulary()},{_vocabulary()},{{"x":{_vocabulary()},"x":1}}]',
+    ],
+    ids=["first", "escaped", "last", "outer", "between", "third"],
+)
+def test_a_name_repeated_across_a_large_object_is_found(repeated: str, waiting: Path) -> None:
+    with pytest.raises(DatasetFileError) as caught:
+        _read_inside(_around(repeated))
+
+    assert (caught.value.code, caught.value.row_no) == ("duplicate_field", None)
+    assert list(_chain(caught.value)) == [caught.value]
+    assert list(waiting.iterdir()) == []
+
+
+def test_two_objects_may_have_the_same_many_names(waiting: Path) -> None:
+    vocabulary = _vocabulary()
+    nested = _vocabulary(f'"字":{vocabulary}')
+
+    assert (
+        len(_read_inside(_around(f'"a":{vocabulary}', f'"b":{vocabulary}', f'"c":{nested}'))) == 1
+    )
+
+
+@pytest.mark.parametrize("window", [4_096, 8 * 1024 * 1024])
+@pytest.mark.parametrize("character", CHARACTERS.values(), ids=list(CHARACTERS))
+@pytest.mark.parametrize("depth", [0, 1])
+def test_one_name_outside_the_records_may_be_as_long_as_a_record(
+    window: int, character: str, depth: int
+) -> None:
+    def content(size: int) -> bytes:
+        count, rest = divmod(size, len(character.encode()))
+        member = f'"{character * count}{"x" * rest}":1'
+        return _around(f'"m":{{{member}}}' if depth else member)
+
+    assert len(_read_inside(content(MAX_RECORD_BYTES), window)) == 1
+    with pytest.raises(DatasetFileError) as caught:
+        _read_inside(content(MAX_RECORD_BYTES + 1), window)
+    assert (caught.value.code, caught.value.row_no) == ("column_name_too_long", None)
+
+
+def test_the_names_on_disk_are_gone_when_reading_ends_early(waiting: Path) -> None:
+    records = iter_records(io.BytesIO(_around(f'"vocabulary":{_vocabulary()}')), ["data"])
+    next(records)
+
+    assert list(waiting.iterdir()) == [], "the file has no name even while it is in use"
+    records.close()
+    with pytest.raises(StopIteration):
+        next(records)
+
+
+def test_closed_objects_do_not_count_against_the_open_ones() -> None:
+    inner = ",".join(f'"{number:07}":1' for number in range(5_000))
+    members = [f'"m{number}":{{{inner}}}' for number in range(100)]
+
+    assert len(_read_inside(_around(*members))) == 1
+
+
+@pytest.mark.parametrize("name", ["x" * 3_000, "\\u0061" * 3_000], ids=["plain", "escaped"])
+def test_a_repeated_name_longer_than_the_window_is_found(name: str) -> None:
+    with pytest.raises(DatasetFileError) as caught:
+        _read_inside(_around(f'"{name}":1', f'"{name}":2'), window=100)
+
+    assert (caught.value.code, caught.value.row_no) == ("duplicate_field", None)
+
+
+@pytest.mark.parametrize("shape", ["many objects", "one object"])
+def test_memory_does_not_grow_with_what_is_outside_the_records(shape: str) -> None:
+    def content(megabytes: int) -> bytes:
+        if shape == "one object":
+            words = megabytes * 1024 * 1024 // 12
+            return _around(*(f'"{number:07}":1' for number in range(words)))
+        objects = (megabytes * 1024 * 1024) // 60_000
+        inner = ",".join(f'"{number:07}":1' for number in range(5_000))
+        return _around(*(f'"m{number}":{{{inner}}}' for number in range(objects)))
+
+    def peak(data: bytes) -> int:
+        stream = io.BytesIO(data)
+        tracemalloc.start()
+        try:
+            for _ in iter_records(stream, ["data"]):
+                pass
+            return tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+
+    small, large = peak(content(4)), peak(content(16))
+
+    assert large - small <= 2 * 1024 * 1024
+    assert large <= 20 * 1024 * 1024
+
+
 def _chain(error: BaseException | None) -> Iterator[BaseException]:
     while error is not None:
         yield error
@@ -204,6 +340,7 @@ def _chain(error: BaseException | None) -> Iterator[BaseException]:
         b'[{"CANARY":"CANARY"',
         b'{"CANARY":"CANARY"}\n{"CANARY":"CANARY\n',
         b'"CANARY"',
+        b'[[{"CANARY":1,"CANARY":2}]]',
         json.dumps([{"CANARY" * 200: 1}]).encode(),
     ],
     ids=[
@@ -213,6 +350,7 @@ def _chain(error: BaseException | None) -> Iterator[BaseException]:
         "cut-record",
         "broken-line",
         "no-list",
+        "repeated-outside",
         "long-name",
     ],
 )

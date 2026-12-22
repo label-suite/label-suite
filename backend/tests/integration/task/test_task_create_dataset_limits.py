@@ -6,6 +6,7 @@ everything else with the real one.
 """
 
 import json
+import tempfile
 from pathlib import Path
 
 import httpx
@@ -84,11 +85,13 @@ async def test_one_byte_past_the_total_refuses_the_creation(
     size = sum(len(file.content) for file in files)
     assert import_plan.MAX_TOTAL_BYTES == 400 * 1024 * 1024
 
+    # nosemgrep: label-suite-test-self-mock-object -- T4 lower limit, 400 MB is too much for a test
     monkeypatch.setattr(import_plan, "MAX_TOTAL_BYTES", size - 1)
     over = await send_dataset(member, files)
     assert problems_of(over) == [("datasetFiles", "total_too_large")]
     await assert_nothing_left(audit_db, tmp_path / "uploads")
 
+    # nosemgrep: label-suite-test-self-mock-object -- T4 lower limit, 400 MB is too much for a test
     monkeypatch.setattr(import_plan, "MAX_TOTAL_BYTES", size)
     assert (await send_dataset(member, files)).status_code == 201
 
@@ -102,3 +105,36 @@ async def test_exactly_two_hundred_thousand_records_and_one_that_is_none(
     assert response.json()["data"]["datasetRecordCount"] == 200_000
     counts = await dataset_counts(audit_db)
     assert counts["dataset_item"] == counts["dataset_item_private"] == 200_000
+
+
+async def test_names_outside_the_records_have_no_limit_together(
+    member: Browser, audit_db: AsyncSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: 紀錄外面的物件有大量欄位."""
+    waiting = tmp_path / "waiting"
+    waiting.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(waiting))
+    words = [b'"CANARY%06d":1' % number for number in range(200_000)]
+
+    def around(*more: bytes) -> SourceFile:
+        content = b'{"vocabulary":{%b},"data":[%b,%b]}' % (
+            b",".join([*words, *more]),
+            RECORD,
+            RECORD,
+        )
+        return source_file(content, public=["text"])
+
+    for last, code in (
+        (words[0], "duplicate_field"),
+        (b'"%b":1' % (b"x" * (1024 * 1024 + 1)), "column_name_too_long"),
+    ):
+        refused = await send_dataset(member, [around(last)], rowSource=["data"])
+        assert problems_of(refused) == [("datasetFiles.0", code)]
+        assert "CANARY" not in refused.text
+        await assert_nothing_left(audit_db, tmp_path / "uploads")
+        assert list(waiting.iterdir()) == []
+
+    created = await send_dataset(member, [around()], rowSource=["data"])
+
+    assert created.status_code == 201, created.text
+    assert list(waiting.iterdir()) == []

@@ -307,8 +307,6 @@ class Settings(WorkerSettings):
         public_base_url: ``PUBLIC_BASE_URL``, the public address the links in mail point to, without
             a trailing ``/`` (``is_plain_base_url``, path prefix allowed). ``None`` when unset or
             empty; required when ``mail_configured()`` is true (self-register design D6).
-        dataset_source_stand_in_enabled: ``DATASET_SOURCE_STAND_IN_ENABLED``; when true, a task has
-            a made-up count for a dataset. False by default; Lite tier only.
     """
 
     cors_allowed_origins: Annotated[list[str], NoDecode]
@@ -321,7 +319,6 @@ class Settings(WorkerSettings):
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = None
     public_base_url: str | None = None
-    dataset_source_stand_in_enabled: bool = False
 
     @field_validator(
         "auth_secret",
@@ -361,15 +358,6 @@ class Settings(WorkerSettings):
             raise ValueError(
                 "PUBLIC_BASE_URL: required when RESEND_API_KEY and MAIL_FROM are set; it is "
                 "the public address the links in mail point to"
-            )
-        return self
-
-    @model_validator(mode="after")
-    def _dataset_stand_in_on_lite_only(self) -> "Settings":
-        if self.dataset_source_stand_in_enabled and not self.is_lite():
-            raise ValueError(
-                "DATASET_SOURCE_STAND_IN_ENABLED: must not be true when DATABASE_URL is set; "
-                "the stand-in holds no real data and is for the Lite tier only"
             )
         return self
 

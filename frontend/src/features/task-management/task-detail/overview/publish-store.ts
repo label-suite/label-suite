@@ -1,0 +1,114 @@
+/**
+ * The publications not finished yet, kept outside the component tree
+ * (ui-design §狀態管理; spec task-publication 「離開前先問還沒完成的發布」). The
+ * shell unmounts the page on a sidebar click or another workspace tab, so the
+ * open dialog, the typed notes, a send still out and the key of one without a
+ * result live here, keyed as the settings edits are (`settingsEditKey`). It
+ * stays in memory only: the notes may quote answers and never reach the
+ * browser's storage or the address (Hard Rule 6).
+ */
+import { useSyncExternalStore } from "react";
+
+import type {
+  TaskPublicationCreate,
+  TaskPublicationOptionData,
+} from "@/api/generated/label-suite.schemas";
+
+import { sameValue, workspaceTabOf } from "../settings/settings-edit-store";
+import type { ConfirmedPublication } from "./publish-confirm-dialog";
+import { EMPTY_REVISION, type RevisionDraft } from "./revision-notes";
+
+/** One publication on its way through the dialogs, from the press on. */
+export interface PublishSteps extends ConfirmedPublication {
+  /** The dialog open now. */
+  step: "confirm" | "notes";
+  /** Whether it needs revision notes. */
+  notesRequired: boolean;
+  /** The latest round when the button was pressed. */
+  latestRoundNo: number | null;
+}
+
+/** One request and the key it is sent with. */
+export interface PublishAttempt {
+  /** Its `Idempotency-Key`. */
+  key: string;
+  /** What it sends. */
+  request: TaskPublicationCreate;
+}
+
+/** What one workspace tab has open for one task. */
+export interface PublishWork {
+  /** The dialogs' publication, or null while none is open. */
+  steps: PublishSteps | null;
+  /** The revision notes as typed. */
+  notes: RevisionDraft;
+  /** What is being sent, until its reads are back; null when nothing is. */
+  sending: TaskPublicationOptionData["kind"] | null;
+  /** The request out now, or the last one without a result; its key is used again for the same content. */
+  attempt: PublishAttempt | null;
+  /** True while nobody knows whether `attempt` was published. */
+  unanswered: boolean;
+}
+
+const NOTHING: PublishWork = {
+  steps: null,
+  notes: EMPTY_REVISION,
+  sending: null,
+  attempt: null,
+  unanswered: false,
+};
+
+let entries: ReadonlyMap<string, PublishWork> = new Map();
+const listeners = new Set<() => void>();
+
+function emit(next: ReadonlyMap<string, PublishWork>): void {
+  entries = next;
+  for (const listener of listeners) listener();
+}
+
+/** The work under `key`; nothing open when there is none. */
+export function getPublishWork(key: string): PublishWork {
+  return entries.get(key) ?? NOTHING;
+}
+
+/** Changes the work under `key`; returning it unchanged writes nothing. */
+export function updatePublishWork(key: string, change: (work: PublishWork) => PublishWork): void {
+  const work = getPublishWork(key);
+  const next = change(work);
+  if (next !== work) emit(new Map(entries).set(key, next));
+}
+
+/** Forgets the work under `key`; a request already out still finishes. */
+export function discardPublishWork(key: string): void {
+  if (!entries.has(key)) return;
+  const next = new Map(entries);
+  next.delete(key);
+  emit(next);
+}
+
+/** Forgets the work of every workspace tab not in `liveTabIds`. */
+export function prunePublishWork(liveTabIds: readonly string[]): void {
+  const live = new Set(liveTabIds);
+  const kept = [...entries].filter(([key]) => live.has(workspaceTabOf(key)));
+  if (kept.length !== entries.size) emit(new Map(kept));
+}
+
+/** Whether leaving would lose something: typed notes, a send still out, or a result nobody knows. */
+export function isPublishUnfinished(key: string): boolean {
+  const { steps, notes, sending, unanswered } = getPublishWork(key);
+  const typed = steps?.step === "notes" && !sameValue(notes, EMPTY_REVISION);
+  return typed || sending !== null || unanswered;
+}
+
+/** Calls `listener` on every change; returns the unsubscribe. */
+export function subscribePublishWork(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** The work under `key`, re-rendering on change. */
+export function usePublishWork(key: string): PublishWork {
+  return useSyncExternalStore(subscribePublishWork, () => getPublishWork(key));
+}

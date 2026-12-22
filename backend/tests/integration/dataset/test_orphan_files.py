@@ -187,6 +187,7 @@ def test_the_daily_job_logs_counts_only(
     now = utc_now()
     left = [_leave(root) for _ in range(3)]
     _age(root / SOURCE_NAMESPACE, now, 25)
+    # nosemgrep: label-suite-test-self-mock-object -- T4 fault injection, design D3
     monkeypatch.setattr(tasks, "UploadStorage", _FailsOnce)
     app = create_celery_app(make_test_settings(tmp_path))
 

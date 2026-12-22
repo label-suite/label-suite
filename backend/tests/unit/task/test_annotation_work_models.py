@@ -39,6 +39,7 @@ EXPECTED_NAMES: dict[str, set[str]] = {
         "ix_task_run_cycle_task_id_open",
         "fk_task_run_cycle_task_id_task",
         "fk_task_run_cycle_config_version",
+        "fk_task_run_cycle_dataset_version_id_dataset_version",
         "ck_task_run_cycle_cycle_no_positive",
         "ck_task_run_cycle_closed_pair",
         "ck_task_run_cycle_close_reason_allowed",
@@ -86,6 +87,7 @@ EXPECTED_NAMES: dict[str, set[str]] = {
         "uq_task_run_item_run_id_list_position",
         "fk_task_run_item_task_run_id_task_run",
         "fk_task_run_item_task_run_cycle",
+        "fk_task_run_item_dataset_item_id_dataset_item",
         "ck_task_run_item_list_position_positive",
     },
     "task_annotation_assignment": {

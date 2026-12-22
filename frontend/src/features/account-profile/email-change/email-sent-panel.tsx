@@ -45,7 +45,7 @@ export function EmailSentPanel({ email, canResend, resend, onBack }: EmailSentPa
         <h2
           ref={titleRef}
           tabIndex={-1}
-          className="mb-(--space-xs) text-(length:--text-h3) font-bold text-foreground outline-none"
+          className="mb-(--space-sm) font-heading text-(length:--text-h2) leading-(--leading-body-zh) font-bold text-foreground outline-none"
         >
           {t("emailChange.sent.title")}
         </h2>

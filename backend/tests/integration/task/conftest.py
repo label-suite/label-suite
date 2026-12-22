@@ -10,7 +10,7 @@ answers the provider's API at the network boundary; ``mail_app`` lets a test rea
 app it serves. ``work_engine`` is the test database at an empty head, for the annotation
 work schema tests that write rows directly. ``serve_defaults`` serves the harness app with other
 default agreement thresholds registered; ``serve_source`` serves it with another dataset item
-source, because no dataset can be imported yet.
+source, for the faults an imported dataset never has.
 """
 
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping
@@ -159,9 +159,9 @@ def serve_source(app: FastAPI) -> Iterator[Callable[[DatasetItemSource], None]]:
     """Yield a function that serves the app with another dataset item source."""
 
     def serve(source: DatasetItemSource) -> None:
-        # nosemgrep: label-suite-test-dependency-overrides -- T4 no dataset can be imported yet
+        # nosemgrep: label-suite-test-dependency-overrides -- T4 a fault no real dataset has
         app.dependency_overrides[get_dataset_item_source] = lambda: source
 
     yield serve
-    # nosemgrep: label-suite-test-dependency-overrides -- T4 no dataset can be imported yet
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 a fault no real dataset has
     app.dependency_overrides.pop(get_dataset_item_source, None)

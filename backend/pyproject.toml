@@ -212,6 +212,8 @@ ignore_imports = [
     "app.modules.task.service.task_create -> app.modules.dataset.service",
     # A project leader reads which dataset version the task uses and its source files (#1199, ADR-003 D12).
     "app.modules.task.service.dataset_lineage -> app.modules.dataset.service",
+    # Publishing and the overview read the items of the version the task is bound to (#1199, ADR-003 D12).
+    "app.modules.task.service.dataset_sources -> app.modules.dataset.service",
 ]
 
 [[tool.importlinter.contracts]]

@@ -208,6 +208,7 @@ async def test_a_failure_undoes_all_of_it(
         raise OperationalError("INSERT", {}, Exception("made up"))
 
     with monkeypatch.context() as patched:
+        # nosemgrep: label-suite-test-self-mock-object -- T4 fault injection, 05-03-S33
         patched.setattr(AuditRecorder, "record", broken)
         with pytest.raises(OperationalError):
             await _seal(db, draft)

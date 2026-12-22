@@ -2,16 +2,13 @@
 "重送得到原本的結果", "任務已經變動時不發布")."""
 
 import uuid
-from collections.abc import Callable
 from typing import Any
 
 import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.statuses import TaskStatus
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.publications import (
     FIRST_ROUND,
     add_ready_task,
@@ -30,12 +27,6 @@ from tests.support.task_list import stored_task
 from tests.support.trial_rounds import add_trial_round, close_current_cycle
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(autouse=True)
-def _source(serve_source: Callable[[DatasetItemSource], None]) -> None:
-    """Serve a dataset of 100 items."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
 
 
 async def _state(db: AsyncSession, task_id: uuid.UUID) -> tuple[Any, ...]:

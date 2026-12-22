@@ -1,0 +1,306 @@
+"""How the leak scan calls every operation of the API (dataset-import design D8).
+
+``test_dataset_leak_scan.py`` reads ``openapi.json`` and calls each operation as six kinds of
+people on a task whose dataset is full of marked, protected content. An operation that is not
+in ``CALLS`` fails the scan by its ``operationId``; that is on purpose.
+
+To register a new endpoint (#1200 and later):
+
+1. Add its ``operationId`` to ``CALLS``, where it may run: the calls go out in this order, so a
+   write that needs a draft stands before ``createTaskPublication``, and whatever ends the task
+   or the session stands last. A read stands anywhere: every ``GET`` goes out twice, before and
+   after the writes.
+2. Give it ``nothing`` when the path is all it needs, otherwise an ``async`` function that takes
+   the ``Target`` and returns the keyword arguments of ``Browser.request`` (``json``,
+   ``params``, ``files``, ``headers``). Make it a request that succeeds for a project leader: a
+   refused one shows much less of what the endpoint can say.
+3. A new path parameter gets a value in ``Target.path``.
+4. An endpoint of a task goes into ``LEADER_DOES`` too, so that the scan notices when its call
+   stops succeeding.
+5. Never add an exception to what the scan looks for. The only one is the refused publication
+   (spec 05-03 Q21), and it is decided there.
+"""
+
+import re
+import uuid
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from tests.factories.accounts import PLAIN
+from tests.support.agreement import sampling_body
+from tests.support.browser import Browser
+from tests.support.publications import FIRST_ROUND
+from tests.support.task_create import form_parts, payload
+from tests.support.task_create_dataset import canary_request, dataset_fields, dataset_parts
+from tests.support.task_settings import guideline_fields, read_detail
+
+__all__ = ["CALLS", "LEADER_DOES", "Operation", "Target", "operations", "unregistered"]
+
+
+@dataclass(frozen=True)
+class Target:
+    """The task under test and what the calls need to know of it.
+
+    Attributes:
+        db: The test session.
+        owner: The signed-in project leader who made the task; reads its current settings.
+        task_id: The task.
+        caller_email: The account the calls are sent as.
+        roster: The membership of a reviewer who can be on the review roster.
+        member: The membership of an annotator nobody needs.
+        invitation: A pending invitation of the task.
+        spare: An account without any part in the task.
+    """
+
+    db: AsyncSession
+    owner: Browser
+    task_id: uuid.UUID
+    caller_email: str
+    roster: uuid.UUID
+    member: uuid.UUID
+    invitation: uuid.UUID
+    spare: uuid.UUID
+
+    @property
+    def path(self) -> dict[str, str]:
+        """The value of every path parameter."""
+        return {
+            "taskId": str(self.task_id),
+            "versionNo": "1",
+            "group": "annotator",
+            "index": "0",
+            "invitationId": str(self.invitation),
+            "membershipId": str(self.member),
+            "userId": str(self.spare),
+        }
+
+    async def settings(self) -> dict[str, Any]:
+        """Return the task's settings as stored now, with the current ``revision``."""
+        return await read_detail(self.owner, self.task_id)
+
+
+Request = dict[str, Any]
+Build = Callable[[Target], Awaitable[Request]]
+
+
+@dataclass(frozen=True)
+class Operation:
+    """One operation of ``openapi.json``."""
+
+    id: str
+    method: str
+    path: str
+
+    def url(self, target: Target) -> str:
+        """Return the path with every parameter filled in; ``KeyError`` names a new one."""
+        return re.sub(r"\{(\w+)\}", lambda name: target.path[name.group(1)], self.path)
+
+
+def operations(document: Mapping[str, Any]) -> list[Operation]:
+    """Return every operation of an OpenAPI document."""
+    return [
+        Operation(operation["operationId"], method.upper(), path)
+        for path, methods in document["paths"].items()
+        for method, operation in methods.items()
+    ]
+
+
+def unregistered(document: Mapping[str, Any], calls: Mapping[str, Build]) -> list[str]:
+    """Return the operations of ``document`` that ``calls`` cannot call."""
+    return sorted(each.id for each in operations(document) if each.id not in calls)
+
+
+async def nothing(_target: Target) -> Request:
+    """Send the path alone."""
+    return {}
+
+
+def _json(**body: Any) -> Build:
+    async def build(_target: Target) -> Request:
+        return {"json": body}
+
+    return build
+
+
+def _query(**params: str | int) -> Build:
+    async def build(_target: Target) -> Request:
+        return {"params": params}
+
+    return build
+
+
+_KEPT = ("revision", "name", "categories", "inputType", "outputTypes", "fieldRoles", "threadFields")
+
+
+async def _basic_info(target: Target) -> Request:
+    stored = await target.settings()
+    kept = {key: stored[key] for key in _KEPT}
+    return {"json": {**kept, "name": "Renamed by the scan", "acknowledgeResets": False}}
+
+
+async def _basic_info_impact(target: Target) -> Request:
+    stored = await target.settings()
+    return {"json": {key: stored[key] for key in _KEPT}}
+
+
+async def _label_config(target: Target) -> Request:
+    stored = await target.settings()
+    config = stored["config"]
+    config["outputs"][0]["config"]["label_options"][0]["name"] = "renamed"
+    return {
+        "json": {
+            "revision": stored["revision"],
+            "config": config,
+            "configFileName": "labels.json",
+        }
+    }
+
+
+async def _sampling(target: Target) -> Request:
+    return {"json": sampling_body(await target.settings(), samplingValue=2)}
+
+
+async def _guideline(target: Target) -> Request:
+    fields = guideline_fields(await target.settings(), annotatorGuidelineText="Read it all.")
+    return {"files": form_parts(fields)}
+
+
+async def _roster(target: Target) -> Request:
+    revision = (await target.settings())["revision"]
+    chosen = [{"membershipId": str(target.roster), "arbiter": False}]
+    return {"json": {"revision": revision, "reviewers": chosen}}
+
+
+async def _membership(target: Target) -> Request:
+    return {"json": {"userId": str(target.spare), "taskRole": "reviewer"}}
+
+
+async def _publication(_target: Target) -> Request:
+    return {"json": dict(FIRST_ROUND), "headers": {"Idempotency-Key": str(uuid.uuid4())}}
+
+
+async def _create(_target: Target) -> Request:
+    files, roles = canary_request()
+    body = payload(fieldRoles=roles, samplingValue=1, dataset=dataset_fields(files))
+    return {
+        "files": form_parts(body, dataset_parts(files)),
+        "headers": {"Idempotency-Key": str(uuid.uuid4())},
+    }
+
+
+async def _sign_in(target: Target) -> Request:
+    return {"json": {"email": target.caller_email, "password": PLAIN}}
+
+
+_token = _json(token="not-a-token")  # noqa: S106 - a made-up link value
+_google = _json(code="not-a-code", state="not-a-state")
+
+CALLS: Mapping[str, Build] = {
+    # Reads.
+    "getHealth": nothing,
+    "getAuthOptions": nothing,
+    "getCurrentSession": nothing,
+    "getCurrentProfile": nothing,
+    "getCurrentProfileAvatar": _query(v=1),
+    "getNotificationPreferences": nothing,
+    "getGoogleAuthorization": nothing,
+    "getDashboardEntryAccess": nothing,
+    "getTaskRoleSummary": nothing,
+    "getTaskListAccess": nothing,
+    "getTaskOutputTypeCatalog": nothing,
+    "listTasks": _query(limit=100),
+    "getTaskCreationOptions": nothing,
+    "getTask": nothing,
+    "getTaskOverview": nothing,
+    "getTaskDatasetLineage": nothing,
+    "getTaskSettingsDetail": nothing,
+    "getTaskSettingsOptions": nothing,
+    "getTaskGuidelineAttachment": nothing,
+    "getTaskReviewRoster": nothing,
+    "getTaskMemberOverview": nothing,
+    "getTaskMemberSearch": _query(keyword="example", taskRole="annotator"),
+    "getTaskMembershipImpact": nothing,
+    "getRoleMatrix": nothing,
+    "listRoleMatrixChanges": nothing,
+    "listUsers": nothing,
+    "getUser": nothing,
+    "listAccountChanges": nothing,
+    # Writes on the draft task, then its publication.
+    "createTask": _create,
+    "createTaskBasicInfoImpact": _basic_info_impact,
+    "updateTaskBasicInfo": _basic_info,
+    "updateTaskLabelConfig": _label_config,
+    "updateTaskSampling": _sampling,
+    "updateTaskGuideline": _guideline,
+    "updateTaskReviewRoster": _roster,
+    "createTaskMembership": _membership,
+    "updateTaskMembershipStatus": _json(status="disabled"),
+    "deleteTaskMembership": nothing,
+    "createTaskMemberInvitation": _json(email="invited@example.com", taskRole="annotator"),
+    "deleteTaskMemberInvitation": nothing,
+    "createTaskInvitationAcceptance": _token,
+    "createTaskPublication": _publication,
+    # Accounts and settings of the platform.
+    "updateRoleMatrix": _json(version=1, cells=[]),
+    "createUser": _json(email="made@example.com", name="Made", role="user"),
+    "updateUser": _json(email="spare2@example.com", name="Spare", role="user"),
+    "updateAccountStatus": _json(status="inactive"),
+    "createPasswordSetupMail": _json(),
+    "deleteUser": nothing,
+    "updateCurrentProfile": _json(name="Scanned", contactInfo=""),
+    "updateCurrentProfileAvatar": nothing,
+    "updateNotificationPreferences": _json(events=[]),
+    "createEmailChange": _json(newEmail="moved@example.com", currentPassword=PLAIN),
+    "createEmailChangeResend": _json(),
+    "createEmailChangeVerification": _token,
+    "createGoogleLinkAuthorization": _json(currentPassword=PLAIN),
+    "createGoogleLink": _google,
+    "createGoogleLinkChangeAuthorization": _json(currentPassword=PLAIN),
+    "createGoogleLinkChange": _google,
+    "createGoogleSession": _google,
+    "createRegistration": _json(email="new@example.com", name="New", password=PLAIN),
+    "createRegistrationVerification": _token,
+    "createPasswordResetRequest": _json(email="nobody@example.com"),
+    "createPasswordLinkCheck": _token,
+    "createPasswordLinkRedemption": _json(**{"token": "not-a-token", "password": PLAIN}),
+    # What ends the task or the session.
+    "deleteTask": nothing,
+    "updateCurrentPassword": _json(currentPassword="wrong", newPassword=PLAIN),
+    "createSessionRefresh": _json(),
+    "createSession": _sign_in,
+    "deleteCurrentSession": nothing,
+}
+"""How to call each operation, in the order the calls go out."""
+
+LEADER_DOES = frozenset(
+    {
+        "listTasks",
+        "getTask",
+        "getTaskOverview",
+        "getTaskDatasetLineage",
+        "getTaskSettingsDetail",
+        "getTaskSettingsOptions",
+        "getTaskGuidelineAttachment",
+        "getTaskReviewRoster",
+        "getTaskMemberOverview",
+        "getTaskMemberSearch",
+        "getTaskMembershipImpact",
+        "createTask",
+        "createTaskBasicInfoImpact",
+        "updateTaskBasicInfo",
+        "updateTaskLabelConfig",
+        "updateTaskSampling",
+        "updateTaskGuideline",
+        "updateTaskReviewRoster",
+        "createTaskMembership",
+        "updateTaskMembershipStatus",
+        "deleteTaskMembership",
+        "deleteTaskMemberInvitation",
+        "createTaskPublication",
+        "deleteTask",
+    }
+)
+"""The operations of a task that must succeed for a project leader, or the scan shows nothing."""

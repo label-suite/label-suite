@@ -4,13 +4,12 @@ import { describe, expect, it } from "vitest";
 
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 
-import { taskData } from "../task-detail-fixtures.test-helper";
 import { emptyOverview, runningOverview, waitingOverview } from "./overview-fixtures.test-helper";
 import { overviewModel } from "./overview-model";
 import { OverviewMetrics } from "./overview-metrics";
 
 function renderTiles(overview: TaskOverviewData): string[] {
-  render(<OverviewMetrics metrics={overviewModel(overview, taskData().viewer).metrics} />);
+  render(<OverviewMetrics metrics={overviewModel(overview).metrics} />);
   return within(screen.getByTestId("overview-metrics"))
     .getAllByTestId("overview-metric")
     .map((tile) => tile.textContent);

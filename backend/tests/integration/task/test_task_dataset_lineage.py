@@ -33,6 +33,7 @@ from tests.factories.tasks import add_membership
 from tests.support.browser import Browser
 from tests.support.dataset_drafts import draft_service
 from tests.support.profile import assert_error
+from tests.support.publications import overview_path, send_publication
 from tests.support.task_create import payload, send_create
 from tests.support.task_create_dataset import (
     assert_no_canary,
@@ -41,6 +42,7 @@ from tests.support.task_create_dataset import (
     send_dataset,
 )
 from tests.support.task_list import set_task_cell, sign_in, user_id_of
+from tests.support.task_settings import detail_path
 
 pytestmark = pytest.mark.integration
 
@@ -56,7 +58,7 @@ VERSION_KEYS = {
     "itemCount",
     "sources",
 }
-SOURCE_KEYS = {"ordinal", "name", "digest", "recordPath", "preprocessingVersion", "itemCount"}
+SOURCE_KEYS = {"ordinal", "digest", "recordPath", "preprocessingVersion", "itemCount"}
 HEX = re.compile(r"[0-9a-f]{64}")
 
 
@@ -184,12 +186,9 @@ async def test_two_source_files(leader: Browser, audit_db: AsyncSession) -> None
     assert version["itemCount"] == 98
     assert [set(source) for source in version["sources"]] == [SOURCE_KEYS] * 2
     assert [
-        (s["ordinal"], s["name"], s["recordPath"], s["preprocessingVersion"], s["itemCount"])
+        (s["ordinal"], s["recordPath"], s["preprocessingVersion"], s["itemCount"])
         for s in version["sources"]
-    ] == [
-        (1, "made-up.json", "$", "dataset-reader/1", 98),
-        (2, "empty.json", "$", "dataset-reader/1", 0),
-    ]
+    ] == [(1, "$", "dataset-reader/1", 98), (2, "$", "dataset-reader/1", 0)]
     for digest in (version["digest"], *(source["digest"] for source in version["sources"])):
         assert HEX.fullmatch(digest)
     assert_no_canary(response)
@@ -197,6 +196,30 @@ async def test_two_source_files(leader: Browser, audit_db: AsyncSession) -> None
     batches = (await audit_db.scalars(select(DatasetImportBatch))).all()
     for salt in (row.digest_salt, *(batch.source_digest_salt for batch in batches)):
         assert salt not in response.text
+
+
+async def test_the_file_name_and_size_are_told_to_nobody(
+    leader: Browser, audit_db: AsyncSession
+) -> None:
+    """Scenario: 檔名對專案負責人也不說 (05-03 §誰讀得到什麼; 05-03-S68 belongs to #1200)."""
+    name = "CANARY-FILE-NAME.json"
+    created = await send_dataset(leader, [plain_file(5, name=name)])
+    task_id = await _created(created)
+    refused = await send_dataset(leader, [source_file(b"[{]", public=["text"], name=name)])
+    assert refused.status_code == 400
+    [stored] = (await audit_db.scalars(select(DatasetImportBatch))).all()
+    assert stored.source_name == name
+
+    responses = [created, refused, await leader.request("GET", _path(task_id))]
+    for path in (f"/api/v1/tasks/{task_id}", overview_path(task_id), detail_path(task_id)):
+        responses.append(await leader.request("GET", path))
+    assert [r.status_code for r in responses[2:]] == [200] * 4
+    responses.append(await send_publication(leader, task_id))
+
+    for response in responses:
+        said = response.text + str(response.headers)
+        assert "CANARY-FILE-NAME" not in said
+        assert not re.search(r"(?i)sourceName|byteSize|fileSize", said)
 
 
 async def test_a_task_without_a_dataset(leader: Browser) -> None:
@@ -245,8 +268,8 @@ async def test_only_the_version_in_use_can_be_read(
 
     version = response.json()["data"]["version"]
     assert (version["versionNo"], version["parentVersionNo"]) == (2, 1)
-    assert [source["name"] for source in version["sources"]] == ["kept.json"]
-    assert "CANARY-OLD" not in response.text
+    assert [source["ordinal"] for source in version["sources"]] == [1]
+    assert first["sources"][0]["digest"] not in response.text
     assert first["digest"] not in response.text
     assert first["versionId"] not in response.text
 

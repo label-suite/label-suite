@@ -8,7 +8,7 @@
 
 單一 `<span class="spinner">`：18×18、2.5px 邊框、頂邊換色、`border-radius: 50%`，以 `@keyframes spin` 持續旋轉（0.7s linear infinite）。
 
-依據：`pages/account/login.html:306`。
+依據：`pages/account/login.html:307`。
 
 放在送出鈕內，取代按鈕文字。
 
@@ -27,25 +27,25 @@
 
 | 狀態 | 有沒有 | 依據 |
 | :--- | :--- | :--- |
-| 旋轉中 | 這是它唯一的狀態 | `login.html:306` |
-| 減少動態 | **有**。五個登出帳號頁各自都寫了 `@media (prefers-reduced-motion: reduce)`，以 `*, *::before, *::after { animation-duration: 0.01ms !important; }` 蓋掉旋轉 | `login.html:342`–`:344`，另四頁同理（`register.html:329`、`forgot-password.html:310`、`reset-password.html:404`、`verify-email.html:280`） |
+| 旋轉中 | 這是它唯一的狀態 | `login.html:307` |
+| 減少動態 | **有**。五個登出帳號頁各自都寫了 `@media (prefers-reduced-motion: reduce)`，以 `*, *::before, *::after { animation-duration: 0.01ms !important; }` 蓋掉旋轉 | `login.html:343`–`:345`，另四頁同理（`register.html:332`、`forgot-password.html:310`、`reset-password.html:407`、`verify-email.html:280`） |
 | 其他 | 不適用 | — |
 
 ## token
 
-**只有 `--color-on-cta` 一個**：#420 起頂邊改用 `--color-on-cta`（`login.html:312`），跟著 CTA 上的文字色走，深色模式下會一起換。其餘三邊原本是寫死的半透明白 `rgba(255,255,255,0.4)`，#437 改成 `color-mix(in srgb, var(--color-on-cta) 40%, transparent)`（`:311`），淺色下算出來是同一個顏色，深色下變成 40% 的深墨色。`account/profile` 的按鈕內 spinner 同樣改成 35% 的 `--color-on-cta`。原值見 `../design-gaps.md` G-02。
+**只有 `--color-on-cta` 一個**：#420 起頂邊改用 `--color-on-cta`（`login.html:313`），跟著 CTA 上的文字色走，深色模式下會一起換。其餘三邊原本是寫死的半透明白 `rgba(255,255,255,0.4)`，#437 改成 `color-mix(in srgb, var(--color-on-cta) 40%, transparent)`（`:312`），淺色下算出來是同一個顏色，深色下變成 40% 的深墨色。`account/profile` 的按鈕內 spinner 同樣改成 35% 的 `--color-on-cta`。原值見 `../design-gaps.md` G-02。
 
 尺寸 18px、邊框 2.5px、0.7s 都是字面值。
 
 ## 鍵盤與焦點
 
-不可聚焦。`account/login#state-submitting` 的重現步驟寫明：送出後按鈕停用、文字換成帶 `aria-label="載入中"` 的 spinner（`login.html:696`–`:703`），所以有無障礙名稱。
+不可聚焦。`account/login#state-submitting` 的重現步驟寫明：送出後按鈕停用、文字換成帶 `aria-label="載入中"` 的 spinner（`login.html:708`–`:715`），所以有無障礙名稱。
 
 `forgot-password` 與 `reset-password` 另有 `.loading-status` 這個 class，待逐頁確認是不是同一套的 live region。
 
 ## 樣式出處
 
-`.spinner`：`design/prototype/pages/account/login.html:308` 及另外三頁各自的 `<style>`。
+`.spinner`：`design/prototype/pages/account/login.html:309` 及另外三頁各自的 `<style>`。
 
 ## 可重現樣本
 

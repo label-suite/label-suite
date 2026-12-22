@@ -1934,7 +1934,6 @@ export interface TaskCreatorData {
  *
  * Attributes:
  *     ordinal: Its source order, from 1.
- *     name: Its file name.
  *     digest: A digest under the platform's key and a random salt; not the file's SHA-256,
  *         and another one even for the same file sent again.
  *     record_path: Where the records are in it: ``$`` or an RFC 6901 pointer.
@@ -1944,7 +1943,6 @@ export interface TaskCreatorData {
 export interface TaskDatasetSourceData {
   digest: string;
   itemCount: number;
-  name: string;
   ordinal: number;
   preprocessingVersion: string;
   recordPath: string;
@@ -2055,6 +2053,8 @@ export interface TaskViewerData {
  *         draft.
  *     current_round_no: The latest dry-run round of the current publication cycle, or
  *         ``None`` when there is none.
+ *     total_item_count: How many records the task's dataset has, or ``None`` without one;
+ *         never the count declared when the task was created.
  *     viewer: The caller's own roles and permissions in the task.
  */
 export interface TaskDetailData {
@@ -2063,6 +2063,7 @@ export interface TaskDetailData {
   id: string;
   name: string;
   status: TaskDetailDataStatus;
+  totalItemCount: number | null;
   viewer: TaskViewerData;
 }
 
@@ -3021,6 +3022,8 @@ export type TaskSettingsDetailDataFieldRoles = {[key: string]: 'evidence' | 'inp
  *     sampling: The sampling section.
  *     review: The counts of the review roster.
  *     reset_settings: The settings a basic-info save reset that were not saved again.
+ *     total_item_count: How many records the task's dataset has, or ``None`` without one;
+ *         never the count declared when the task was created.
  */
 export interface TaskSettingsDetailData {
   categories: string[];
@@ -3039,6 +3042,7 @@ export interface TaskSettingsDetailData {
   revision: string;
   sampling: TaskSamplingData;
   threadFields: TaskThreadFields | null;
+  totalItemCount: number | null;
   updatedAt: string;
 }
 

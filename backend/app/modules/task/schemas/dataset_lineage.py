@@ -1,9 +1,9 @@
 """Dataset lineage schemas of the task module (api-contract §getTaskDatasetLineage).
 
 An explicit allowlist (security-agent-rules S4): the identity of the version the task is bound
-to and of its source files. No size, classification, protected column or their number, review,
-supporting document, salt, storage reference, creator, or count of the test set or of missing
-answers is part of it (Hard Rule 6).
+to and of its source files. No file name, size, classification, protected column or their
+number, review, supporting document, salt, storage reference, creator, or count of the test
+set or of missing answers is part of it (Hard Rule 6).
 """
 
 import uuid
@@ -19,7 +19,6 @@ class TaskDatasetSourceData(ResponseModel):
 
     Attributes:
         ordinal: Its source order, from 1.
-        name: Its file name.
         digest: A digest under the platform's key and a random salt; not the file's SHA-256,
             and another one even for the same file sent again.
         record_path: Where the records are in it: ``$`` or an RFC 6901 pointer.
@@ -28,7 +27,6 @@ class TaskDatasetSourceData(ResponseModel):
     """
 
     ordinal: int
-    name: str
     digest: str
     record_path: str
     preprocessing_version: str

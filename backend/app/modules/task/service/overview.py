@@ -5,16 +5,18 @@ the request. The round numbers come from the same repository read as the task he
 what can be published from the same ``conditions`` the publication refuses with. What can be
 published is for the task's project leaders: the service decides from the grant's roles and
 gives everyone else ``None``. The counts come from the rounds, never from the drawn items, so
-the number of statements does not grow with either. It only reads.
+the number of statements does not grow with either. It only reads, and reads everything from
+one ``read_snapshot``, so a publication committed meanwhile is seen whole or not at all.
 """
 
+import uuid
 from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authz import AccessGrant
-from app.core.db import get_db
+from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
 from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.publication_checks import PublicationFacts, conditions, publication_kinds
@@ -98,6 +100,7 @@ class TaskOverviewService:
     """
 
     def __init__(self, db: AsyncSession, *, source: DatasetItemSource) -> None:
+        self._db = db
         self._tasks = TaskSettingsRepository(db)
         self._rounds = TrialRoundRepository(db)
         self._facts = PublicationFactsReader(db, source)
@@ -115,7 +118,12 @@ class TaskOverviewService:
         """
         if grant.task_id is None:
             raise ValueError("the task overview needs a task-scoped grant")
-        task = await self._tasks.find_settings(grant.task_id)
+        async with read_snapshot(self._db):
+            return await self._read(grant, grant.task_id)
+
+    async def _read(self, grant: AccessGrant, task_id: uuid.UUID) -> TaskOverviewData:
+        """Read and compose the overview; every read belongs to the caller's snapshot."""
+        task = await self._tasks.find_settings(task_id)
         if task is None:
             raise NotFoundError
         status = as_task_status(task.status)

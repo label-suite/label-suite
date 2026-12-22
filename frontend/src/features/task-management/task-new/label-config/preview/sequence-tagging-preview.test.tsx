@@ -17,6 +17,8 @@ import { LabelPreviewPanel, type LabelPreviewPanelProps } from "./label-preview-
 import {
   dragAcross,
   dragSelect,
+  expectPreviewTitle,
+  gapAround,
   itemTitles,
   PAIR_RECORD,
   pairText,
@@ -324,5 +326,19 @@ describe("SequenceTaggingPreview: an item pair", () => {
     expect(screen.getByTestId("sequence-span-prefill-error")).toHaveTextContent(
       "「前提」的預標記 offset (6, 8) 超出文本範圍，已略過該筆。",
     );
+  });
+
+  it("titles its parts alike, each 6px above its own part and 12px below the one before", async () => {
+    render(panel());
+    await mark(0, 2, "PER");
+
+    const titles = ["原始文本", "標籤類型", "已標記清單"].map((name) =>
+      screen.getByRole("heading", { level: 5, name }),
+    );
+    for (const title of titles) {
+      expectPreviewTitle(title);
+      expect(gapAround(title)).toEqual(["gap-1.5"]);
+      expect(gapAround(title.parentElement)).toEqual(["gap-3"]);
+    }
   });
 });

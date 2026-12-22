@@ -1,7 +1,7 @@
 /**
- * What the overview shows, from one read of the overview and the caller's own
- * roles (trial-rounds design D3, D8; spec task-overview; ui-design §各狀態的
- * 內容). Pure: every text is a `taskDetail` key with its values. A figure that
+ * What the overview shows, from one read of the overview alone, who may publish
+ * included (trial-rounds design D3, D8; spec task-overview; ui-design
+ * §各狀態的內容). Pure: every text is a `taskDetail` key with its values. A figure that
  * has no value is `—`, never a zero, and the sample pool draws the current
  * cycle's rounds only.
  */
@@ -10,7 +10,6 @@ import type {
   TaskOverviewData,
   TaskPublicationOptionData,
   TaskTrialRoundData,
-  TaskViewerData,
 } from "@/api/generated/label-suite.schemas";
 
 import { stageOf, type StageStep } from "../stage-label";
@@ -260,12 +259,17 @@ const LEADER_HINTS: Partial<Record<TaskDetailDataStatus, string>> = {
   official_run_in_progress: "overview.nextStep.leaderHint",
 };
 
-/** The next-step card; someone who is not a project leader gets the same buttons, all closed. */
-function nextStepOf(overview: TaskOverviewData, viewer: TaskViewerData): OverviewNextStep {
+/**
+ * The next-step card. Who may publish is the overview's own answer
+ * (`publications` is null for everyone else), never the roles of the task
+ * read, which can be older or newer; someone who may not gets the same
+ * buttons, all closed.
+ */
+function nextStepOf(overview: TaskOverviewData): OverviewNextStep {
   const { status } = overview;
   if (status === "completed") return { kind: "completed" };
   const group = `overview.nextStep.${STATE_KEY[status]}`;
-  const leader = viewer.roles.includes("project_leader");
+  const leader = overview.publications !== null;
   const actions = leaderActions(overview);
   const listed = status === "draft" || status === "waiting_iaa_confirmation";
   return {
@@ -282,19 +286,18 @@ function nextStepOf(overview: TaskOverviewData, viewer: TaskViewerData): Overvie
 }
 
 /**
- * The overview as `viewer` sees it.
+ * The overview as its reader sees it.
  *
- * @param overview The task's status, rounds and counts from `getTaskOverview`.
- * @param viewer The caller's own roles and permissions from `getTask`.
+ * @param overview The one answer of `getTaskOverview` every block is drawn from.
  */
-export function overviewModel(overview: TaskOverviewData, viewer: TaskViewerData): OverviewModel {
+export function overviewModel(overview: TaskOverviewData): OverviewModel {
   const { status } = overview;
   return {
     step: stageOf(status),
     decision: decisionOf(overview),
     metrics: metricsOf(overview),
     samplePool: samplePoolOf(overview),
-    nextStep: nextStepOf(overview, viewer),
+    nextStep: nextStepOf(overview),
     roundsEmptyKey: status === "draft" ? "overview.rounds.emptyDraft" : "overview.rounds.empty",
   };
 }

@@ -93,13 +93,13 @@ def _pragma(engine: Engine, name: str) -> Any:
 # --- SQLite foreign keys, busy timeout and journal mode --------------------------------
 
 
-def test_sqlite_sync_connection_enables_foreign_keys_and_a_thirty_second_busy_timeout(
+def test_sqlite_sync_connection_enables_foreign_keys_and_a_sixty_second_busy_timeout(
     lite_engine: Engine,
 ) -> None:
-    assert db.SQLITE_BUSY_TIMEOUT_SECONDS == 30
+    assert db.SQLITE_BUSY_TIMEOUT_SECONDS == 60
     assert _pragma(lite_engine, "foreign_keys") == 1
-    assert _pragma(lite_engine, "busy_timeout") == 30000
-    assert str(_pragma(lite_engine, "journal_mode")).lower() == "delete"
+    assert _pragma(lite_engine, "busy_timeout") == 60000
+    assert str(_pragma(lite_engine, "journal_mode")) == "wal"
 
 
 def test_sqlite_sync_connection_rejects_a_foreign_key_violation(lite_engine: Engine) -> None:

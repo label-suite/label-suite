@@ -319,7 +319,7 @@ def test_dialect_insert_rejects_an_unsupported_dialect() -> None:
 
 
 @pytest.mark.parametrize(
-    ("given", "expected"), [({}, 30_000), ({"busy_timeout_seconds": 1}, 1_000)]
+    ("given", "expected"), [({}, 60_000), ({"busy_timeout_seconds": 1}, 1_000)]
 )
 async def test_a_lite_async_connection_waits_as_long_as_the_sync_one(
     tmp_path: Path, given: dict[str, float], expected: int

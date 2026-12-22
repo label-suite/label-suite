@@ -3,8 +3,9 @@
 ``send_publication`` sends ``createTaskPublication`` through the real route with a fresh
 ``Idempotency-Key`` unless one is given. ``left_behind`` counts every row a publication
 writes, over all tasks, so a refusal can show that it wrote nothing. ``add_ready_task``
-writes a task that meets every condition, with its members and roster, straight to the test
-database. The texts are plainly made up and hold no ground-truth answer (Hard Rule 6).
+writes a task that meets every condition, with its members, its roster and an imported
+dataset, to the test database. The texts are plainly made up and hold no ground-truth answer
+(Hard Rule 6).
 """
 
 import uuid
@@ -31,7 +32,9 @@ from app.modules.task.models import (
 )
 from app.modules.task.statuses import TaskStatus
 from tests.factories.accounts import add_user
+from tests.factories.datasets import SourceFile
 from tests.factories.tasks import DEFAULT_CONFIG, add_membership, add_task
+from tests.support.bound_dataset import BoundDataset, bind_dataset
 from tests.support.browser import Browser
 from tests.support.task_list import Role, sign_in
 
@@ -131,12 +134,19 @@ class ReadyTask:
         leader: The signed-in project leader.
         annotators: The active annotators' memberships, in member-list order.
         reviewers: The memberships on the review roster, the arbiters last.
+        dataset: The dataset it is bound to; ``None`` without one.
     """
 
     id: uuid.UUID
     leader: Browser
     annotators: tuple[uuid.UUID, ...]
     reviewers: tuple[uuid.UUID, ...]
+    dataset: BoundDataset | None = None
+
+    @property
+    def items(self) -> tuple[uuid.UUID, ...]:
+        """The items of its dataset, in source order."""
+        return () if self.dataset is None else self.dataset.items
 
 
 async def _members(
@@ -174,6 +184,8 @@ async def add_ready_task(
     db: AsyncSession,
     *,
     declared: int | None = 100,
+    rows: int | None = 100,
+    files: Sequence[SourceFile] | None = None,
     sampling_value: int = 20,
     min_annotators: int = 3,
     annotators: int = 3,
@@ -189,6 +201,8 @@ async def add_ready_task(
         client: The test client of the app.
         db: The test session; every write is committed.
         declared: The record count the configuration declares; ``None`` declares none.
+        rows: How many records its dataset has; ``None`` binds no dataset.
+        files: The source files of its dataset, in place of ``rows`` plain records.
         sampling_value: Items a dry-run round draws.
         min_annotators: Annotators each dry-run item needs.
         annotators: How many active annotators the task has.
@@ -217,13 +231,14 @@ async def add_ready_task(
         .values(min_annotators=min_annotators, target_agreement_overrides=dict(overrides or {}))
     )
     await db.commit()
+    dataset = None if rows is None else await bind_dataset(db, task.id, rows=rows, files=files)
     team, roster = await add_team(
         db, task.id, annotators=annotators, reviewers=reviewers, arbiters=arbiters
     )
     leader = await sign_in(
         client, db, f"leader-{uuid.uuid4().hex}@example.com", Role(task.id, "project_leader")
     )
-    return ReadyTask(task.id, leader, team, roster)
+    return ReadyTask(task.id, leader, team, roster, dataset)
 
 
 def notes(

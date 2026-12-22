@@ -25,7 +25,7 @@ from tests.factories.datasets import (
     source_file,
     stored_items,
 )
-from tests.integration.dataset_rows import read_rows, version_row
+from tests.integration.dataset_rows import DIGEST, WHEN, read_rows, version_row
 from tests.support.dataset_drafts import (
     draft_file,
     draft_service,
@@ -46,8 +46,8 @@ pytestmark = pytest.mark.integration
 async def test_a_successor_has_its_own_complete_rows(
     audited_engine: AsyncEngine, db: AsyncSession, base: Imported, root: Path
 ) -> None:
-    """[05-03-S38] Scenario: 改內容要建後繼版本; [05-03-S07] Scenario: 父版本只記錄版本來源;
-    [05-03-S40] Scenario: 既有版本不因後繼版本改變."""
+    """[05-03-S38][05-03-S07][05-03-S40] Scenarios: 改內容要建後繼版本; 父版本只記錄版本來源;
+    既有版本不因後繼版本改變."""
     before = await stored_items(db, base.version_id)
     rows_before = await read_rows(audited_engine)
 
@@ -196,6 +196,27 @@ async def test_the_lineage_cannot_become_a_circle(
             .where(DatasetVersion.id == base.version_id)
             .values(parent_version_id=successor)
         )
+    await db.rollback()
+
+
+async def test_a_version_with_a_successor_can_never_be_changed(
+    db: AsyncSession, base: Imported, root: Path
+) -> None:
+    """[05-03-S06] Scenario: 父版本不得形成循環, why no circle is left to look for.
+
+    There is no search for a circle: one needs a version that has a successor and gets its
+    parent changed afterwards. Only a draft can be changed, and a draft has no successor,
+    because every version starts as a draft and a dataset has one draft at most.
+    """
+    draft = await open_successor(db, root, base, [1])
+    successor = version_row(base.dataset_id, version_no=3, parent_version_id=draft)
+
+    with pytest.raises(IntegrityError, match=r"(?i)unique"):
+        await db.execute(insert(DatasetVersion).values(successor))
+    await db.rollback()
+    sealed = {"state": "sealed", "content_digest": DIGEST, "sealed_at": WHEN}
+    with pytest.raises(IntegrityError, match="a sealed dataset version never changes"):
+        await db.execute(insert(DatasetVersion).values({**successor, **sealed}))
     await db.rollback()
 
 

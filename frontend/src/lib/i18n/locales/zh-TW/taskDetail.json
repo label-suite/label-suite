@@ -226,6 +226,7 @@
       "reasonJoiner": "；",
       "memberGapJoiner": "、",
       "changed": "任務剛剛有變動，這次沒有發布。畫面已更新，請確認後再試一次。",
+      "notPublished": "任務剛剛有變動，這次沒有發布。",
       "noResult": "沒有收到發布的結果。請再按一次，不會重複發布。",
       "noteErrors": {
         "priorRoundFindings": "請填寫前一輪發現摘要。",

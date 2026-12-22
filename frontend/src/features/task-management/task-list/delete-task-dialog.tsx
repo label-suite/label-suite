@@ -47,7 +47,6 @@ export function DeleteTaskDialog({ name, onConfirm, onClose, returnFocus }: Dele
     >
       <DialogContent
         role="alertdialog"
-        className="sm:max-w-110"
         {...events}
         onCloseAutoFocus={(event) => {
           event.preventDefault();

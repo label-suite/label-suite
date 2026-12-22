@@ -19,11 +19,11 @@ import { closeEvents } from "@/lib/use-locked-submit";
 
 import { noteErrorText, type NoteError, type NoteField } from "./publication-errors";
 import {
-  EMPTY_REVISION,
   checkRevision,
   noteLength,
   revisionPayload,
   shownFields,
+  type RevisionDraft,
 } from "./revision-notes";
 
 /** Each field's id in the page; its message's id and test id derive from the slug. */
@@ -93,10 +93,43 @@ function NoteTextField({ field, value, error, readOnly, onChange }: NoteTextFiel
   );
 }
 
+/** Props of {@link UnchangedBox}. */
+interface UnchangedBoxProps {
+  /** Whether it is ticked. */
+  checked: boolean;
+  /** While the notes are being sent. */
+  disabled: boolean;
+  /** It was ticked or unticked. */
+  onChange: (checked: boolean) => void;
+}
+
+/** 「本輪未變更指引」, which swaps the second field. */
+function UnchangedBox({ checked, disabled, onChange }: UnchangedBoxProps) {
+  const { t } = useTranslation("taskDetail");
+  return (
+    <label className="inline-flex min-h-9 items-center gap-(--space-sm) self-start text-(length:--text-caption) text-foreground">
+      <input
+        type="checkbox"
+        className="size-4 accent-primary"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => {
+          onChange(event.target.checked);
+        }}
+      />
+      {t("overview.publish.notes.unchanged")}
+    </label>
+  );
+}
+
 /** Props of {@link NotesForm}. */
 interface NotesFormProps {
   /** The round the notes are for. */
   roundNo: number;
+  /** The notes as typed. */
+  draft: RevisionDraft;
+  /** The notes were changed. */
+  onChange: (change: (draft: RevisionDraft) => RevisionDraft) => void;
   /** While the notes are being sent. */
   submitting: boolean;
   /** 「取消」. */
@@ -108,13 +141,20 @@ interface NotesFormProps {
 }
 
 /**
- * The fields and the buttons. Its state lives only while the dialog is open,
- * so closing it clears what was typed; nothing is kept anywhere else, since
- * notes may quote answers (Hard Rule 6).
+ * The fields and the buttons. What is typed belongs to the caller, which
+ * clears it when the dialog closes and keeps it in memory only, since notes
+ * may quote answers (Hard Rule 6).
  */
-function NotesForm({ roundNo, submitting, onCancel, onSubmit, notify }: NotesFormProps) {
+function NotesForm({
+  roundNo,
+  draft,
+  onChange,
+  submitting,
+  onCancel,
+  onSubmit,
+  notify,
+}: NotesFormProps) {
   const { t } = useTranslation("taskDetail");
-  const [draft, setDraft] = useState(EMPTY_REVISION);
   const [errors, setErrors] = useState<readonly NoteError[]>([]);
   const [findings, second] = shownFields(draft.unchanged);
 
@@ -149,7 +189,7 @@ function NotesForm({ roundNo, submitting, onCancel, onSubmit, notify }: NotesFor
       error={errors.find((each) => each.field === field)}
       readOnly={submitting}
       onChange={(value) => {
-        setDraft((current) => ({ ...current, texts: { ...current.texts, [field]: value } }));
+        onChange((current) => ({ ...current, texts: { ...current.texts, [field]: value } }));
         setErrors((current) => current.filter((each) => each.field !== field));
       }}
     />
@@ -165,19 +205,13 @@ function NotesForm({ roundNo, submitting, onCancel, onSubmit, notify }: NotesFor
       }}
     >
       {textField(findings)}
-      <label className="inline-flex min-h-9 items-center gap-(--space-sm) self-start text-(length:--text-caption) text-foreground">
-        <input
-          type="checkbox"
-          className="size-4 accent-primary"
-          checked={draft.unchanged}
-          disabled={submitting}
-          onChange={(event) => {
-            const unchanged = event.target.checked;
-            setDraft((current) => ({ ...current, unchanged }));
-          }}
-        />
-        {t("overview.publish.notes.unchanged")}
-      </label>
+      <UnchangedBox
+        checked={draft.unchanged}
+        disabled={submitting}
+        onChange={(unchanged) => {
+          onChange((current) => ({ ...current, unchanged }));
+        }}
+      />
       {textField(second)}
       <DialogFooter>
         <Button

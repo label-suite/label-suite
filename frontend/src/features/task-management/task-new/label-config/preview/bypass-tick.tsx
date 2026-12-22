@@ -39,7 +39,7 @@ export interface BypassRowProps {
 /** The row at the bottom of a preview: a dashed top rule, the ticks wrapping when they do not fit. */
 export function BypassRow({ children }: BypassRowProps) {
   return (
-    <div className="flex flex-wrap gap-(--space-sm) border-t border-dashed border-border pt-(--space-sm)">
+    <div className="flex flex-wrap gap-(--space-sm) border-t border-dashed border-border pt-2.5">
       {children}
     </div>
   );

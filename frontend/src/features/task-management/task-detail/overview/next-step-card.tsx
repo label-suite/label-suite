@@ -34,6 +34,8 @@ interface ActionButtonProps {
   label: string;
   /** What is being sent, or null. */
   publishing: TaskPublicationOptionData["kind"] | null;
+  /** Whether other buttons share its row. */
+  shared: boolean;
   /** The reason as a hover title, for a reviewer (the prototype's `.btn-disabled-tip`). */
   hoverHint: string | undefined;
   /** It was pressed. */
@@ -43,9 +45,16 @@ interface ActionButtonProps {
 /**
  * One action; a disabled one is wrapped so it can still show its hover title.
  * The one being sent spins and keeps focus; the others are disabled meanwhile.
- * At 640px and below the buttons share one row, so their names wrap.
+ * At 640px and below several buttons share one row, so their names wrap.
  */
-function ActionButton({ action, label, publishing, hoverHint, onPublish }: ActionButtonProps) {
+function ActionButton({
+  action,
+  label,
+  publishing,
+  shared,
+  hoverHint,
+  onPublish,
+}: ActionButtonProps) {
   const { option, reasonIds } = action;
   const sending = option !== null && option.kind === publishing;
   return (
@@ -60,7 +69,11 @@ function ActionButton({ action, label, publishing, hoverHint, onPublish }: Actio
         onClick={() => {
           if (option !== null) onPublish(option);
         }}
-        className="max-[640px]:h-auto max-[640px]:min-h-11 max-[640px]:w-full max-[640px]:min-w-0 max-[640px]:px-(--space-sm) max-[640px]:py-(--space-sm) max-[640px]:whitespace-normal"
+        className={cn(
+          "max-[640px]:w-full max-[640px]:min-w-0",
+          shared &&
+            "max-[640px]:h-auto max-[640px]:min-h-11 max-[640px]:px-(--space-sm) max-[640px]:py-(--space-sm) max-[640px]:whitespace-normal",
+        )}
       >
         {label}
       </Button>
@@ -94,6 +107,7 @@ function ActionColumn({ nextStep, publishing, onPublish }: ActionColumnProps) {
               action={action}
               label={nextStep.readOnly ? t("overview.nextStep.readOnly", { label: name }) : name}
               publishing={publishing}
+              shared={nextStep.actions.length > 1}
               hoverHint={nextStep.readOnly && hint !== null ? hint : undefined}
               onPublish={onPublish}
             />

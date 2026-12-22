@@ -68,7 +68,13 @@ function TabContent({
 }: TabContentProps) {
   if (tab === "overview") {
     return (
-      <OverviewTab task={task} onRetry={retryAll} onAccessLoss={onAccessLoss} notify={notify} />
+      <OverviewTab
+        task={task}
+        editKey={settingsKey}
+        onRetry={retryAll}
+        onAccessLoss={onAccessLoss}
+        notify={notify}
+      />
     );
   }
   if (tab === "settings") {

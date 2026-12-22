@@ -376,8 +376,9 @@
 #### Scenario: 升到最新後有九張標記作業表且沒有資料
 
 - **WHEN** 對空的 SQLite 與 PostgreSQL 測試資料庫各升到最新
-- **THEN** 兩者都有 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`、`annotation_record`、`annotation_history_event`，九張表都沒有任何列，既有表的欄位與約束和升級前相同
-- **AND** `task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 都是不可空、沒有外鍵；`task` 沒有 `current_run_cycle_id` 欄
+- **THEN** 兩者都有 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`、`annotation_record`、`annotation_history_event`，九張表都沒有任何列
+- **AND** `task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 都是不可空、沒有外鍵
+- **AND** 只從前一版升到建立九張表的那一版時，既有表的欄位與約束和升級前相同
 
 #### Scenario: 九張表的約束名稱在兩種資料庫相同
 
@@ -396,7 +397,7 @@
 #### Scenario: 九張表在兩種資料庫都能升級也能還原
 
 - **WHEN** 升到最新，寫入一個帳號、一個任務與它的設定、一列標記員成員資格，以及一個發布週期、一個試標回合、一份抽樣快照、一次執行、一個執行項目、一個指派名額、一份標記紀錄、一筆歷程事件與一次評分工作後，降回任務成員那一版，再升到最新
-- **THEN** 降回在兩種資料庫上都成功，九張表都不在，任務、設定、成員資格與帳號仍在，其他已落地的表仍在
+- **THEN** 降回在兩種資料庫上都成功，九張表與 `task` 的 `current_run_cycle_id` 都不在，任務、設定、成員資格與帳號仍在，其他已落地的表仍在
 - **AND** 再升到最新後九張表存在且沒有任何列
 
 #### Scenario: 一個指派名額至多一份沒有作廢的標記紀錄
@@ -446,3 +447,24 @@
 
 - **WHEN** 直接刪除一個有結果、沒有執行的試標回合
 - **THEN** 回合與它的結果都不在，其他回合的結果仍在
+
+### Requirement: 任務指向目前的發布週期的欄位可升可降
+
+新增的遷移 SHALL 為 `task` 加上可空的 `current_run_cycle_id`，指向 `task_run_cycle`，兩種資料庫的外鍵名稱相同；升級時 SHALL 為已有發布週期的任務填上沒關閉的那一輪，已完成的任務填最後一輪，其餘留空。遷移 MUST NOT 改動 `task` 的其他欄位、約束與資料；降回前一版 MUST 只拿掉這一欄，有資料也不得失敗。
+
+來源：ADR-003 D7、D10；backend-agent-rules B6、B7；testing-agent-rules T4；資料表字典 §五。
+
+#### Scenario: 既有的任務升級後指向自己的發布週期
+
+- **WHEN** 在前一版寫入四個任務：沒有週期的草稿、有一輪未關閉的試標中任務、舊的一輪已關閉的草稿、已完成而且有兩輪的任務，再升到最新
+- **THEN** 四個任務的 `current_run_cycle_id` 依序是空、那一輪、空、最後一輪；其他欄位的值都不變
+
+#### Scenario: 有資料時也能還原與再升級
+
+- **WHEN** 承上，降回前一版，再升到最新
+- **THEN** 兩種資料庫都成功；降回後只少了這一欄，任務、成員、設定與週期都還在；再升級後四個值和第一次相同
+
+#### Scenario: 指不到不存在的發布週期
+
+- **WHEN** 在兩種資料庫上把某個任務的 `current_run_cycle_id` 寫成不存在的識別碼並提交
+- **THEN** 兩者都在提交時拒絕；同一個交易裡先寫任務、後寫週期則成功

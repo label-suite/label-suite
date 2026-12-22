@@ -70,7 +70,9 @@ class PrivateItemRepository:
             protected_payload=bindparam("other", type_=JsonText()),
             created_at=now,
         )
-        await self._db.execute(statement, list(rows))
+        # On the connection: the session would first take every row through the ORM.
+        connection = await self._db.connection()
+        await connection.execute(statement, list(rows))
 
     async def counts(self, version_id: uuid.UUID) -> dict[uuid.UUID, int]:
         """Return how many protected rows each batch has, by their key alone."""

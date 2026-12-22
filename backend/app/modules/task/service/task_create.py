@@ -1,14 +1,13 @@
 """Creating a task in one transaction, with replays (spec 03-02 §建立任務).
 
-The transaction follows system-design §交易邊界與 session.
-``TaskCreateService.create`` reads the account's replay record of the ``Idempotency-Key``
-first: within the replay window the same content returns the first task and other
-content is a conflict, whatever it holds. A new creation is checked, its attachments are
-staged and published in the upload storage, and the five rows are written and committed
-together; the attachments are retained only after the commit. Any failure before or
-during the commit undoes the database and this batch of files together. When the
-connection is lost during the commit the result is unknown, so only the database is
-rolled back and the files are kept, as a reference to them may exist (the
+The transaction follows system-design §交易邊界與 session. ``TaskCreateService.create`` reads the
+account's replay record of the ``Idempotency-Key`` first: within the replay window the same
+content returns the first task and other content is a conflict, whatever it holds. A new
+creation is checked, its attachments are staged and published in the upload storage, and the
+five rows are written and committed together; the attachments are retained only after the
+commit. Any failure before or during the commit undoes the database and this batch of files
+together. When the connection is lost during the commit the result is unknown, so only the
+database is rolled back and the files are kept, as a reference to them may exist (the
 ``UploadBatch`` contract); a replay then finds the task if it was written.
 
 Two sends of one creation that both find no record race to the unique key of
@@ -33,7 +32,7 @@ from app.core.audit import AuditActor
 from app.core.auth import Principal
 from app.core.clock import Clock, utc_now
 from app.core.config import Settings
-from app.core.db import get_db
+from app.core.db import bulk_write, get_db
 from app.core.upload_storage import (
     StoredUpload,
     UploadStorage,
@@ -379,13 +378,13 @@ class TaskCreateService:
         committing = False
         try:
             stored, dataset_id = await self._store(new, parts, prepared, files)
-            if replaced is not None:
-                await self._requests.delete_request(replaced)
-            # The replay record comes before the dataset: a second send of the same creation
-            # learns that it lost before it writes every item.
-            await self._requests.add_task(*task_rows(new, stored, self._replay_window))
-            if prepared is not None and files.dataset is not None:
-                await self._bind_dataset(new, prepared, files.dataset, dataset_id)
+            async with bulk_write(self._db):
+                if replaced is not None:
+                    await self._requests.delete_request(replaced)
+                # Before the dataset: a second send loses here and not after writing every item.
+                await self._requests.add_task(*task_rows(new, stored, self._replay_window))
+                if prepared is not None and files.dataset is not None:
+                    await self._bind_dataset(new, prepared, files.dataset, dataset_id)
             committing = True
             await self._db.commit()
         except BaseException as exc:

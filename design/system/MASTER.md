@@ -30,7 +30,7 @@
 
 ### 「工作頁籤」與「Content Tabs」是兩個東西
 
-`sidebar.css:1073` 與 `sidebar.js:843` 都引用「MASTER.md 的 terminology note」來區分這兩者。本節就是那一節，內容由那兩處註解與程式碼反推：
+`sidebar.css:1075` 與 `sidebar.js:865` 都引用「MASTER.md 的 terminology note」來區分這兩者。本節就是那一節，內容由那兩處註解與程式碼反推：
 
 | 名稱 | 是什麼 | 元件 |
 | :--- | :--- | :--- |
@@ -98,7 +98,7 @@
 
 ### 正典區塊定義的（20）
 
-來源是 `design/prototype/components-showcase.html:140`–`:980` 的「MASTER.md canonical component CSS」。
+來源是 `design/prototype/components-showcase.html:141`–`:981` 的「MASTER.md canonical component CSS」。
 
 | 元件 | 正典章節 | b1 | b2 | b3 | b4 | 狀態 |
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
@@ -131,7 +131,7 @@
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
 | [Empty State](components/empty-state.md) | `shared/empty-state.css`（經 `sidebar.css` 的 `@import` 散佈） | 0 | 6 | 2 | 2 | ✅ b2 補上樣本 |
 | [Desktop Content Tabs](components/content-tabs.md) | `shared/content-tabs.css` | 0 | 3 | 1 | 1 | ✅ b2 補上樣本 |
-| [Modal](components/modal.md) | `shared/modal.css` ＋ `shared/modal-focus.js` | 0 | 5 | 1 | 0 | ✅ b2 補上樣本 |
+| [Modal](components/modal.md) | `shared/modal.css` ＋ `shared/modal-focus.js` | 0 | 5 | 2 | 0 | ✅ b2 補上樣本 |
 | [List Toolbar](components/list-toolbar.md) | `shared/list-page.css:1`–`:47` | 0 | 2 | 1 | 1 | ✅ b2 補上樣本 |
 | [Data Table](components/data-table.md) | `shared/list-page.css:49`–`:72` | 0 | 4 | 1 | 2 | ✅ b2 補上樣本 |
 
@@ -217,8 +217,8 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 ### b3 接手時要先讀的
 
 1. G-01、G-03、G-28、G-33、G-34 已有裁定，不要重開；G-37～G-45 的待決問題等維護者。
-2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:666`、`:3099`；UXC-03、UXC-09 還有 b3 的引用要核對（`:1989`、`:2041`，`annotation-list.html:1955`）。
-3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4000`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
+2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:816`、`:3462`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2254`、`:2307`，`annotation-list.html:2194`）。
+3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4358`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
 4. **別批的使用關係要保留**（鐵律 5）。
 
 ### b3 的成果
@@ -227,7 +227,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 - 畫面規格 **2 份**，涵蓋交付包 b3 的全部 22 個視圖；其中 `annotation/annotation-list#state-loading` 與 `annotation/annotation-workspace#state-task-goal-and-instruction` 是交付包列為**無法重現**的視圖，畫面檔照實寫明，追蹤在 label-suite/label-suite#187。
 - 跨元件約定新寫 **2 條**（UXC-04／05），共 9 條寫完；UXC-03、07、09 加上 b3 的核對。
 - 差異新增 **6 筆**（G-46～G-51），共 48 筆：原型與規格差異 20、缺狀態證據 8、待重新設計 20。G-02、G-04、G-10、G-13、G-22、G-23、G-24、G-36、G-37、G-41、G-43 追加了 b3 的核對結果，過去的裁定不動。
-- `annotation-workspace` 的六個 overlay 都接了 `modal-focus.js`，但指引閘門按 Esc 就能略過（G-46，#423 已修正）。
+- `annotation-workspace` 的五個對話框都接了 `modal-focus.js`，但指引閘門按 Esc 就能略過（G-46，#423 已修正）。
 
 ### b4 接手時要先讀的
 
@@ -256,7 +256,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 同一次重跑點名 b1～b3 的 prototype 沒有動、但視圖指向的規格頁改過。逐條核對後只記差異，不改畫面：
 
 - **b1**（#558，`01-account/04-profile.mdx`）：新增 **2 筆**——G-58 換 Email 的驗證連結失效面板、G-59 連結 Google 帳號時取消或不通過的狀態，原型都沒有。
-- **b2**：新增 **1 筆**——G-60 沒有設定寄信服務的狀態與「信未寄出」標記（`06-admin/01-user-management.mdx`）。#551 的另外兩項與原型一致：側欄「系統管理」次選單已有「角色設定」（`pages/shared/sidebar.js:830`–`:831`），「只能查看的系統管理員」這種被刪掉的狀態原型本來就沒有。#434 的刪除確認點遮罩不關閉與原型一致，記在 G-45 的複核。
+- **b2**：新增 **1 筆**——G-60 沒有設定寄信服務的狀態與「信未寄出」標記（`06-admin/01-user-management.mdx`）。#551 的另外兩項與原型一致：側欄「系統管理」次選單已有「角色設定」（`pages/shared/sidebar.js:852`–`:853`），「只能查看的系統管理員」這種被刪掉的狀態原型本來就沒有。#434 的刪除確認點遮罩不關閉與原型一致，記在 G-45 的複核。
 - **b3**（#434，`04-annotation/02-annotation-workspace.mdx`）：指引閘門的兩個出口、Esc 與點遮罩不關、初始焦點在確認，與原型一致，記在 G-46 的複核；沒有新差異。
 - `07-shared/*` 只改來源說明與一條不洩漏存在的規則，沒有改畫面該有的東西（`handoff/coverage.md` §九 第十三次），不另記。
 

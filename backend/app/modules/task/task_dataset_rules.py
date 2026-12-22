@@ -94,17 +94,12 @@ def check_dataset_parts(
 
     Returns:
         ``incomplete_dataset`` alone when the parts do not belong together, so half a
-        dataset is never taken for a task without one. Otherwise ``invalid_characters`` for
-        each step of ``rowSource`` that cannot be stored, then each supporting document of
+        dataset is never taken for a task without one. Otherwise each supporting document of
         another format or over its size.
     """
     if fields.dataset is None or not files or len(fields.dataset.files) != len(files):
         return [CreateProblem(("payload", "dataset"), "incomplete_dataset")]
-    problems = [
-        CreateProblem(("payload", "rowSource", index), "invalid_characters")
-        for index, step in enumerate(fields.row_source)
-        if isinstance(step, str) and "\x00" in step
-    ]
+    problems: list[CreateProblem] = []
     for document in evidence:
         extension = PurePath(document.filename).suffix.lower()
         if extension not in GUIDELINE_ATTACHMENT_EXTENSIONS or document.byte_size == 0:

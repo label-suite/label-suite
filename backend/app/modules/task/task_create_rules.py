@@ -133,10 +133,12 @@ PublicationProblemCode = Literal[
     "official_pool_short",
     "dataset_missing",
     "dataset_not_ready",
+    "missing_answer_total",
+    "missing_answer",
     "iaa_not_computed",
 ]
-"""The rule codes only publishing reports: the revision notes, then the conditions, whose path
-is empty."""
+"""The rule codes only publishing reports: the revision notes, the conditions, whose path is
+empty, and where a test set lacks answers."""
 
 COLUMN_NAME_MAX_LENGTH = 1_000
 """The most code points of a column name in ``fieldRoles``."""

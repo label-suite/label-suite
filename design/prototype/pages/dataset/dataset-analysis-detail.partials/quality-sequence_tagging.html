@@ -1,21 +1,8 @@
+<!-- IAA 報告的內容由 dataset-analysis-detail.iaa.js 依這一型的結果畫出 -->
 <section class="panel" aria-labelledby="iaaTitle">
   <div class="panel-head-row">
     <h2 class="panel-title" id="iaaTitle">IAA 報告</h2>
   </div>
-  <div class="iaa-method-row">
-    <span class="iaa-primary-star" aria-label="主要指標" data-i18n-aria-label="iaaPrimaryAria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
-    <span class="iaa-method-name" id="iaaMethodName" data-i18n="sequenceTaggingQuality.methodName">Krippendorff 單位化 u-α</span>
-    <span id="iaaMethodSuffix" data-i18n="sequenceTaggingQuality.methodSuffix">— 主要指標（span 為計算單位）</span>
-  </div>
-  <div class="iaa-score-grid iaa-score-grid-1">
-    <div class="iaa-score-card">
-      <div class="iaa-card-label" id="lblSeqTagMetric" data-i18n="sequenceTaggingQuality.metricLabel">u-α</div>
-      <div class="iaa-card-value">0.78</div>
-      <div class="iaa-card-calc" id="lblSeqTagCalc" data-i18n="sequenceTaggingQuality.calcDesc">以 span 為比較單位；u-α 以連續體長度加權處理未標記區段</div>
-      <div class="iaa-bar-wrap"><div class="iaa-bar-fill" style="width:78%"></div></div>
-    </div>
-  </div>
-  <p class="group-avg-note" style="margin-top:var(--space-sm)" id="seqTagCalibrationNote" data-i18n="sequenceTaggingQuality.calibrationNote">u-α 待實證校準：目前僅顯示點估計值與排序，尚未訂定達標門檻。</p>
 </section>
 
 <section class="panel" aria-labelledby="lowConsistencyTitle">
@@ -78,7 +65,7 @@
 <section class="panel" aria-labelledby="boundaryTitle">
   <h2 class="panel-title" id="boundaryTitle" data-i18n="qualityListRank.boundaryTitle">邊界分歧分析</h2>
   <p class="panel-subtitle" style="margin-top:0;margin-bottom:var(--space-md)" data-i18n="qualityListRank.boundarySubtitle">統計部分重疊但邊界不一致的案例（span_too_long / span_too_short / wrong_boundary）</p>
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px">
     <div style="border:1px solid var(--color-warning-border);border-radius:var(--radius-md);padding:14px 16px;background:var(--color-warning-bg)">
       <div style="font-size:11px;font-weight:700;color:var(--color-ink-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">span_too_long</div>
       <div style="font-size:28px;font-weight:700;font-family:var(--font-mono);color:var(--color-ink)">9</div>

@@ -37,16 +37,28 @@ as a column constraint, the same on both tiers, so ``task`` is not rebuilt and b
 directions run with tasks in it. The SQL comment repeats the key in the form SQLAlchemy
 matches when it reads the schema back from SQLite; revision ``e2c94b7d10a6`` explains both.
 
+``task_run_cycle.dataset_version_id`` and ``task_run_item.dataset_item_id`` landed without a
+foreign key and get it here. SQLite rebuilds a table to add one, which works only while
+nothing refers to a row of it, so both tables have to be empty. **Data loss:** on the Lite
+tier the rounds published from the stand-in dataset are deleted with their items, slots,
+records, scoring jobs, results and history, and their tasks become drafts; no other row and
+no audit record is touched, and the log says how many cycles went. If a single cycle was not
+made by the stand-in, or PostgreSQL, where the stand-in could not be turned on, has any
+cycle, the upgrade stops before it changes anything.
+
 Downgrade stops when there is any dataset: a sealed version must not be deleted, and the
 stored source files would be left behind with nothing that knows them. Without datasets it
-drops everything this revision made and loses no data.
+drops everything this revision made and loses no data; the deleted rounds do not come back.
 
 Revision ID: a7c3e5190b42
 Revises: e2c94b7d10a6
 Create Date: 2026-12-22 20:30:00.000000
 """
 
+import logging
+import uuid
 from collections.abc import Sequence
+from typing import NamedTuple
 
 import sqlalchemy as sa
 from alembic import op
@@ -62,6 +74,70 @@ TASK_INDEX = "uq_task_dataset_version_id"
 TASK_COLUMN_COMMENT = (
     "Sealed dataset version the task is bound to, at most one task per version; "
     "NULL for a task created without a dataset."
+)
+
+logger = logging.getLogger(f"alembic.revision.{revision}")
+
+STAND_IN_NAMESPACE = uuid.UUID("9d0c6d7e-5b0e-4f3b-8a51-0f6f1c7f1146")
+"""The stand-in's version of a task is the UUID version 5 of the task's identifier in it."""
+
+ROUND_TABLES = (
+    "task_trial_iaa_result",
+    "annotation_history_event",
+    "annotation_record",
+    "submission",
+    "task_annotation_assignment",
+    "task_run_item",
+    "task_run",
+    "task_sample_snapshot",
+    "task_trial_round",
+)
+"""Everything below a publication cycle, children first; each row belongs to one cycle."""
+
+_task = sa.table(
+    "task",
+    sa.column("id", sa.Uuid()),
+    sa.column("status", sa.String()),
+    sa.column("current_run_cycle_id", sa.Uuid()),
+)
+_cycle = sa.table(
+    "task_run_cycle",
+    sa.column("task_id", sa.Uuid()),
+    sa.column("dataset_version_id", sa.Uuid()),
+)
+
+
+class RoundLink(NamedTuple):
+    """A foreign key from a publication table to a dataset table."""
+
+    table: str
+    column: str
+    parent: str
+    name: str
+    comment: str
+    old_comment: str
+
+
+ROUND_LINKS = (
+    RoundLink(
+        table="task_run_cycle",
+        column="dataset_version_id",
+        parent="dataset_version",
+        name="fk_task_run_cycle_dataset_version_id_dataset_version",
+        comment="Frozen dataset version the cycle publishes.",
+        old_comment=(
+            "Frozen dataset version the cycle publishes; no foreign key until the dataset "
+            "tables land."
+        ),
+    ),
+    RoundLink(
+        table="task_run_item",
+        column="dataset_item_id",
+        parent="dataset_item",
+        name="fk_task_run_item_dataset_item_id_dataset_item",
+        comment="Public dataset item placed in the run.",
+        old_comment="Public dataset item; no foreign key until the dataset tables land.",
+    ),
 )
 
 PROTECTED_TABLES = (
@@ -749,6 +825,67 @@ def _bind_tasks() -> None:
     op.create_index(TASK_INDEX, "task", ["dataset_version_id"], unique=True)
 
 
+def _clear_stand_in_rounds() -> None:
+    """Delete what the stand-in dataset published, or stop before anything is changed.
+
+    Every cycle has to be one the stand-in made: a round that names a dataset nobody
+    imported cannot get a foreign key, and a round nobody recognises must not be deleted.
+    """
+    pairs = op.get_bind().execute(sa.select(_cycle.c.task_id, _cycle.c.dataset_version_id)).all()
+    if not pairs:
+        return
+    if _dialect() == "postgresql":
+        raise RuntimeError(
+            f"there are {len(pairs)} publication cycle(s), which cannot come from the stand-in "
+            f"dataset on PostgreSQL; revision {revision} deletes none of them. Restore the "
+            "backup taken before the upgrade and report this."
+        )
+    unknown = sum(version != uuid.uuid5(STAND_IN_NAMESPACE, str(task)) for task, version in pairs)
+    if unknown:
+        raise RuntimeError(
+            f"{unknown} of {len(pairs)} publication cycle(s) were not made by the stand-in "
+            f"dataset; revision {revision} deletes none of them. Stay on the previous version "
+            "and report this, or delete those tasks' published rounds yourself after a backup."
+        )
+    for name in ROUND_TABLES:
+        op.execute(sa.delete(sa.table(name)))
+    tasks = {task for task, _ in pairs}
+    for task in tasks:
+        op.execute(
+            _task.update()
+            .where(_task.c.id == task)
+            .values(status="draft", current_run_cycle_id=None)
+        )
+    op.execute(sa.delete(_cycle))
+    logger.info(
+        "deleted %d publication cycle(s) of the stand-in dataset; %d task(s) are drafts again",
+        len(pairs),
+        len(tasks),
+    )
+
+
+def _link_rounds() -> None:
+    """Point the published cycles and items at the dataset tables; both tables are empty.
+
+    SQLite can only do this by rebuilding the two tables, which keeps their other
+    constraints, names and indexes.
+    """
+    for link in ROUND_LINKS:
+        with op.batch_alter_table(link.table) as batch:
+            batch.alter_column(link.column, existing_type=sa.Uuid(), comment=link.comment)
+            batch.create_foreign_key(
+                link.name, link.parent, [link.column], ["id"], ondelete="RESTRICT"
+            )
+
+
+def _unlink_rounds() -> None:
+    """Drop the two foreign keys; without datasets there is no row in either table."""
+    for link in reversed(ROUND_LINKS):
+        with op.batch_alter_table(link.table) as batch:
+            batch.drop_constraint(link.name, type_="foreignkey")
+            batch.alter_column(link.column, existing_type=sa.Uuid(), comment=link.old_comment)
+
+
 def _stop_when_datasets_exist() -> None:
     """Raise when ``dataset`` has rows; sealed versions must not be deleted."""
     count = op.get_bind().execute(sa.select(sa.func.count()).select_from(sa.table("dataset")))
@@ -762,17 +899,20 @@ def _stop_when_datasets_exist() -> None:
 
 
 def upgrade() -> None:
-    """Create the dataset tables and their triggers, then bind tasks to versions."""
+    """Clear the stand-in's rounds, create the dataset tables and link what uses them."""
+    _clear_stand_in_rounds()
     _create_tables()
     for statement in POSTGRES_UPGRADE if _dialect() == "postgresql" else SQLITE_UPGRADE:
         op.execute(statement)
     _bind_tasks()
+    _link_rounds()
 
 
 def downgrade() -> None:
     """Drop everything ``upgrade`` made; stops while any dataset exists."""
     _stop_when_datasets_exist()
     _run_pending_checks()
+    _unlink_rounds()
     op.drop_index(TASK_INDEX, table_name="task")
     op.drop_column("task", "dataset_version_id")
     for statement in POSTGRES_DOWNGRADE if _dialect() == "postgresql" else SQLITE_DOWNGRADE:

@@ -5,6 +5,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { plainClasses } from "@/test/plain-classes";
+
 import {
   chosenOf,
   defaultValues,
@@ -15,6 +17,7 @@ import type { PreviewPrefill } from "../draft-preview";
 import type { OutputSettingsValue } from "../output-config";
 import type { PreviewRecord } from "../preview-text";
 import { LabelPreviewPanel } from "./label-preview-panel";
+import { expectPreviewTitle, gapAround } from "./span-previews.test-helper";
 
 function panel(
   keys: string[],
@@ -217,5 +220,28 @@ describe("FreeTextPreview", () => {
     expect(answer()).toHaveValue("😀😀😀");
     expect(answer()).not.toHaveAttribute("maxlength");
     expect(screen.getByText("3 / 3")).toBeInTheDocument();
+  });
+
+  it("titles both instructions alike, each 6px above its own part, the second 12px below the input", () => {
+    panel(["free_text"], previewRecord({ text: "文章內容" }, { text: "input" }));
+
+    const input = screen.getByTestId("free-text-input-instruction");
+    const output = screen.getByTestId("free-text-output-instruction");
+    for (const title of [input, output]) {
+      expectPreviewTitle(title);
+      expect(gapAround(title)).toEqual(["gap-1.5"]);
+      expect(gapAround(title.parentElement)).toEqual(["gap-3"]);
+    }
+  });
+
+  it("draws the answer box 10px 12px inside with a 1.5px border, its count 13px below on the right", () => {
+    panel(["free_text"], null);
+
+    expect(plainClasses(answer(), /^p[xy]?-/)).toEqual(["px-3", "py-2.5"]);
+    expect(plainClasses(answer(), /^border/)).toEqual(["border-[1.5px]", "border-input"]);
+    expect(answer()).toHaveClass("bg-card", "text-foreground");
+    expect(gapAround(answer())).toEqual(["gap-3.25"]);
+    const count = screen.getByText("0 / 512");
+    expect(count).toHaveClass("self-end", "leading-(--leading-body-zh)", "text-muted-foreground");
   });
 });

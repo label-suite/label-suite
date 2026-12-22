@@ -127,20 +127,22 @@ export function SequenceTaggingPreview(props: OutputPreviewProps) {
       : { ...pending, tone: pending.blocking.length > 0 ? "error" : "pending" };
 
   return (
-    <div className="flex flex-col gap-(--space-sm)">
-      <h5
-        data-testid="sequence-source-text-label"
-        className="text-(length:--text-label) font-semibold text-muted-foreground"
-      >
-        {t("labelConfig.preview.text")}
-      </h5>
-      <SpanSources
-        items={items}
-        marks={textMarks}
-        highlight={highlight}
-        onSelect={onSelect}
-        testId="sequence-source-text"
-      />
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <h5
+          data-testid="sequence-source-text-label"
+          className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
+        >
+          {t("labelConfig.preview.text")}
+        </h5>
+        <SpanSources
+          items={items}
+          marks={textMarks}
+          highlight={highlight}
+          onSelect={onSelect}
+          testId="sequence-source-text"
+        />
+      </div>
       <SpanRejection message={refusalOf(pending, marks, items, t)} />
       <PrefillErrorList
         rejected={props.prefill?.rejected ?? []}

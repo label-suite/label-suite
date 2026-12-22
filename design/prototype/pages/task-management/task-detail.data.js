@@ -1,5 +1,5 @@
 /*
- * Seed configuration profiles for the 16 task-list example tasks (T001-T016).
+ * Seed configuration profiles for the 18 task-list example tasks (T001-T016, T018, T019).
  *
  * Sources:
  *  - docs/product/task-configs/<sourceFile>   -> outputs[] (ADR-029 composition model)
@@ -128,7 +128,7 @@
       annotationProgress: {
         rounds: [
           {
-            id: 'r1', roundNum: 1, status: 'completed', result: null, iaa: null,
+            id: 'r1', roundNum: 1, status: 'completed', iaa: null,
             totalSamples: 1, completedSamples: 1, avgSpeed: 12.0, remainingEta: '-', remainingEtaEn: '-',
             members: [
               { name: 'Alex Wang', role: 'annotator', completed: 1, pending: 0, avgSpeed: 12.4, lastSubmitted: '2026-07-28 09:40', quality: '', qualityInsufficient: true },
@@ -137,7 +137,7 @@
             ]
           }
         ],
-        official: { id: 'official', status: 'pending', result: null, iaa: null, totalSamples: 0, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
+        official: { id: 'official', status: 'pending', iaa: null, totalSamples: 0, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
       },
       unassignedAssignments: []
     },
@@ -1050,7 +1050,7 @@
          Huang" unassigned rows onto this 1-record task). */
       annotationProgress: {
         rounds: [],
-        official: { id: 'official', status: 'pending', result: null, iaa: null, totalSamples: 0, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
+        official: { id: 'official', status: 'pending', iaa: null, totalSamples: 0, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
       },
       workLogEntries: [],
       unassignedAssignments: []
@@ -1136,8 +1136,8 @@
       /* issue singyichen/label-suite#1232: T014 is dry_run_in_progress, so its latest (and only)
          trial round is still open. Without an explicit seed the page
          synthesizes the round from live IAA and prints 'failed' with a
-         date. This seed pins it as in_progress (no verdict, no completion
-         date). agreement/annotators mirror computeIaaAlpha('T014',
+         date. This seed pins it as open (no completion date; the task status
+         keeps it without a verdict). agreement/annotators mirror computeIaaAlpha('T014',
          'dry_run', ...) (0.59, 3 raters) so the live IAA stays visible;
          issue-489-task-detail-iaa-derived.spec.ts fails if they drift.
          issue singyichen/label-suite#1429: R1 consumes the 5 listed records (sampleCount 5).
@@ -1153,7 +1153,6 @@
           agreement: 0.59,
           annotators: 3,
           std: null,
-          result: 'in_progress',
           usedSamples: 5,
           date: ''
         }
@@ -1230,7 +1229,6 @@
           agreement: 0.62,
           annotators: 3,
           std: 0.1,
-          result: 'failed',
           usedSamples: 1,
           date: '2026-08-18',
           noteZh: 'R1 試標一致性低於目標值 0.80，未通過，已調整指南後進入正式標記。',
@@ -1305,7 +1303,6 @@
           agreement: 0.62,
           annotators: 3,
           std: 0.1,
-          result: 'failed',
           usedSamples: 1,
           date: '2026-08-18',
           noteZh: 'R1 試標一致性低於目標值 0.80，未通過，已調整指南後再試標。',
@@ -1318,7 +1315,6 @@
           agreement: 0.84,
           annotators: 3,
           std: 0.1,
-          result: 'passed',
           usedSamples: 1,
           date: '2026-08-19',
           noteZh: 'R2 試標一致性達到目標值 0.80，已通過，進入正式標記。',
@@ -1385,7 +1381,6 @@
           agreement: null,
           annotators: 3,
           std: null,
-          result: null,
           usedSamples: 5,
           date: '2026-08-22',
           noteZh: '第一回合的樣本已收齊，但 IAA 計算執行失敗，尚未產生一致性數值。',
@@ -1401,13 +1396,146 @@
          round, "Jason Huang" unassigned rows). */
       annotationProgress: {
         rounds: [
-          { id: 'r1', roundNum: 1, status: 'completed', result: null, iaa: null, totalSamples: 5, completedSamples: 5, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
+          { id: 'r1', roundNum: 1, status: 'completed', iaa: null, totalSamples: 5, completedSamples: 5, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
         ],
-        official: { id: 'official', status: 'pending', result: null, iaa: null, totalSamples: 0, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
+        official: { id: 'official', status: 'pending', iaa: null, totalSamples: 0, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
+      },
+      workLogEntries: [],
+      unassignedAssignments: []
+    },
+
+    /* 規格 03-03 §每一種輸出類型的 IAA 怎麼寫（Q91）：四種輸出類型各一種情況——達標、
+       低於門檻、算不出數值、沒有門檻，所以數字卡是「1/3 達標」。其餘情況用
+       `?sim_iaa=`（下方 IAA_CASES）切換。 */
+    T019: {
+      taskCategories: ['classification', 'sequence'],
+      taskInputTypes: ['single_item'],
+      reviewerIds: ['reviewer_wang', 'reviewer_li', 'reviewer_chen', 'reviewer_lin'],
+      arbiterIds: ['reviewer_chen'],
+      outputs: [
+        {
+          type: 'single_label',
+          config: {
+            label_options: [
+              { name: 'positive', color: '#10B981' },
+              { name: 'neutral', color: '#F59E0B' },
+              { name: 'negative', color: '#EC4899' }
+            ]
+          }
+        },
+        {
+          type: 'entity_recognition',
+          config: {
+            entities: [
+              { name: 'aspect', color: '#10B981' },
+              { name: 'opinion', color: '#EC4899' }
+            ],
+            allow_overlapping: false
+          }
+        },
+        {
+          type: 'relation_identification',
+          config: { relation_types: ['has_opinion'], source_output: 'entity_recognition' }
+        },
+        {
+          type: 'sequence_tagging',
+          config: {
+            entities: [
+              { name: 'LOC', color: '#10B981' },
+              { name: 'TIME', color: '#F59E0B' }
+            ],
+            snap_unit: 'character',
+            allow_bypass: true
+          }
+        }
+      ],
+      /* 只給題目：這個任務用來看 IAA，不帶任何答案欄位，標記工作區才不會預填。 */
+      fieldRoleMap: { text: 'input' },
+      datasetFileName: 'multi-output-iaa.json',
+      datasetRecords: [
+        {
+          id: 'moi-01',
+          text: '台南店的服務親切，昨天等候很短。'
+        },
+        {
+          id: 'moi-02',
+          text: '高雄店的餐點普通，今天份量剛好。'
+        }
+      ],
+      /* 整份資料 40 筆，R1 抽 10 筆，正式標記池剩 30 筆，兩顆執行按鈕才按得動。 */
+      datasetTotal: 40,
+      trialRounds: [
+        {
+          round: 1,
+          sampleCount: 10,
+          annotators: 3,
+          outputs: [
+            { type: 'single_label', agreement: 0.84, std: 0.05 },
+            { type: 'entity_recognition', agreement: 0.71, std: 0.12 },
+            { type: 'relation_identification', agreement: null, std: null },
+            { type: 'sequence_tagging', agreement: 0.66, std: 0.09 }
+          ],
+          usedSamples: 10,
+          date: '2026-08-23',
+          iaaComputationStatus: 'done'
+        }
+      ],
+      annotationProgress: {
+        rounds: [
+          { id: 'r1', roundNum: 1, status: 'completed', iaa: null, totalSamples: 10, completedSamples: 10, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
+        ],
+        official: { id: 'official', status: 'pending', iaa: null, totalSamples: 30, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
       },
       workLogEntries: [],
       unassignedAssignments: []
     }
+  };
+
+  /* 原型專用：`task-detail.html?sim_iaa=<鍵>` 把最新回合換成規格 03-03 §每一種輸出類型的
+     IAA 怎麼寫 那張表的一種情況。只給資料，達標與否一律由畫面推導。`outputs` 的類型順序
+     就是任務的輸出類型；沒寫 `status` 的是「等待 IAA 確認」。 */
+  var IAA_CASES = {
+    'one-passed': { annotators: 2, outputs: [{ type: 'single_label', agreement: 0.81, std: null }] },
+    'one-below': { outputs: [{ type: 'single_label', agreement: 0.62, std: 0.1 }] },
+    'one-below-close': { outputs: [{ type: 'single_label', agreement: 0.798, std: 0.04 }] },
+    'one-uncomputable': { outputs: [{ type: 'single_label', agreement: null, std: null }] },
+    'one-no-target': { outputs: [{ type: 'sequence_tagging', agreement: 0.72, std: 0.06 }] },
+    'one-free-text': { outputs: [{ type: 'free_text', agreement: null, std: null }] },
+    'many-passed': { outputs: [
+      { type: 'single_label', agreement: 0.84, std: 0.05 },
+      { type: 'entity_recognition', agreement: 0.86, std: 0.03 }
+    ] },
+    'many-below': { outputs: [
+      { type: 'single_label', agreement: 0.84, std: 0.05 },
+      { type: 'entity_recognition', agreement: 0.71, std: 0.12 },
+      { type: 'relation_identification', agreement: null, std: null },
+      { type: 'sequence_tagging', agreement: 0.66, std: 0.09 }
+    ] },
+    'many-below-two': { outputs: [
+      { type: 'single_label', agreement: 0.62, std: 0.1 },
+      { type: 'entity_recognition', agreement: 0.71, std: 0.12 },
+      { type: 'relation_identification', agreement: 0.78, std: 0.07 }
+    ] },
+    'many-uncomputable': { outputs: [
+      { type: 'single_label', agreement: 0.84, std: 0.05 },
+      { type: 'entity_recognition', agreement: null, std: null }
+    ] },
+    'many-no-target': { outputs: [
+      { type: 'sequence_tagging', agreement: 0.66, std: 0.09 },
+      { type: 'free_text', agreement: null, std: null }
+    ] },
+    running: { status: 'dry_run_in_progress', outputs: [
+      { type: 'single_label', agreement: null, std: null },
+      { type: 'entity_recognition', agreement: null, std: null }
+    ] },
+    computing: { iaaComputationStatus: 'pending', outputs: [
+      { type: 'single_label', agreement: null, std: null },
+      { type: 'entity_recognition', agreement: null, std: null }
+    ] },
+    'compute-failed': { iaaComputationStatus: 'failed', outputs: [
+      { type: 'single_label', agreement: null, std: null },
+      { type: 'entity_recognition', agreement: null, std: null }
+    ] }
   };
 
   /* Guideline & Files (spec 015 v2.0.0 AC-5.1-5.3, 區塊 C): every
@@ -1416,11 +1544,11 @@
    * `type` (pdf/image/markdown), never by task_id or task category
    * (Generalization-First; annotation-015 spec's TaskProfile entity
    * explicitly forbids per-task-type hardcoded file lists here). One
-   * shared demo file set covers all 17 seed profiles.
+   * shared demo file set covers all 18 seed profiles.
    *
    * issue singyichen/label-suite#185: the image entry used to be VA_emj.png (a valence/arousal
    * emotion-scale image), which reads as task-specific and misleads
-   * annotators on the other 16 non-VA profiles; it is now a generic
+   * annotators on the other 17 non-VA profiles; it is now a generic
    * placeholder explicitly labeled "通用範例圖" (generic example) instead
    * of fabricating per-category example images, which would need either
    * 13 bespoke assets or per-task-type branching that the entity above
@@ -1452,14 +1580,14 @@
 
   /* T014-T016 review-flow demo guidelines (issue singyichen/label-suite#620, FR-096 4th clause):
    * appended on top of the shared DEFAULT_GUIDELINE_FILES above (not a
-   * replacement -- DEFAULT_GUIDELINE_FILES is shared by all 17 seed
+   * replacement -- DEFAULT_GUIDELINE_FILES is shared by all 18 seed
    * profiles, so touching it directly would ripple into unrelated tests)
    * so review feedback reasons on these three review-flow tasks have real
    * section headings to cite and jump to (group 2,
    * issue-620-guideline-citation-jump.spec.ts). Uses .concat() rather than
    * .push() because the forEach above assigns every profile the same
    * DEFAULT_GUIDELINE_FILES array reference -- pushing would mutate that
-   * shared array and leak this file into the other 14 profiles too.
+   * shared array and leak this file into the other 15 profiles too.
    * Content mirrors the sentiment thresholds already used in
    * REVIEWER_GUIDELINE_SENTIMENT_BOUNDARY_ZH so it reads as a genuine
    * labeling criteria doc rather than filler; out of scope for singyichen/label-suite#620 is the
@@ -1745,6 +1873,7 @@
 
   global.LabelSuiteTaskDetailData = {
     profiles: profiles,
+    IAA_CASES: IAA_CASES,
     AR_REVIEW_STATUS: AR_REVIEW_STATUS,
     ARBITER_CANDIDATE_RULE: ARBITER_CANDIDATE_RULE,
     OVERVIEW_EDITABLE_FIELDS: OVERVIEW_EDITABLE_FIELDS,

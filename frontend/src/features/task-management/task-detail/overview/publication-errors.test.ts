@@ -273,6 +273,29 @@ describe("publicationNotice", () => {
     });
   });
 
+  it.each([
+    ["a conflict", http(409, "TASK_PUBLICATION_CONFLICT")],
+    ["a refused condition", invalid(refusal("annotators_short"))],
+  ])("claims no update after %s when the task could not be read again", (_name, error) => {
+    expect(publicationNotice(classifyPublicationError(error), "dry_run", null, zhText)).toEqual({
+      variant: "error",
+      message: "任務剛剛有變動，這次沒有發布。",
+      description: "這個分頁載入失敗",
+      placement: "bottom-end",
+    });
+  });
+
+  it("says the reading failed when the fields say the rest", () => {
+    const fields = invalid(refusal("too_long", "revisionNotes.priorRoundFindings"));
+
+    expect(publicationNotice(classifyPublicationError(fields), "dry_run", null, zhText)).toEqual({
+      variant: "error",
+      message: "這個分頁載入失敗",
+      description: "其他分頁仍然可以使用。重試會重新載入整個頁面。",
+      placement: "bottom-end",
+    });
+  });
+
   it("raises nothing for errors shown at the fields, or for lost access", () => {
     const fields = invalid(refusal("note_required", "revisionNotes.priorRoundFindings"));
 
@@ -311,6 +334,10 @@ describe("keepsRevisionNotes", () => {
     expect(kept(CONFLICT, waitingOverview())).toBe(true);
     expect(kept(CONFLICT, runningOverview())).toBe(false);
     expect(kept(CONFLICT, waitingOverview({ currentRoundNo: 2 }))).toBe(false);
+  });
+
+  it("keeps it when nobody could read whether the task moved on", () => {
+    expect(keepsRevisionNotes(classifyPublicationError(CONFLICT), 1, null)).toBe(true);
   });
 
   it("closes it when access is lost", () => {

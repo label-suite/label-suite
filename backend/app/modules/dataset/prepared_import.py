@@ -7,6 +7,7 @@ import leaves nothing behind. Everything here blocks, so a service runs it in a 
 
 from collections import Counter
 from collections.abc import Sequence
+from contextlib import closing
 from dataclasses import dataclass, field
 from types import TracebackType
 from typing import Self
@@ -166,24 +167,30 @@ class _FileReading:
     def read(self, limits: ReadLimits) -> None:
         """Read every record; a broken file ends the reading, a bad record does not."""
         splitter = RecordSplitter(self._plan.classification, self._whole.needs, self._file_no)
-        records = iter_records(self._upload.stream, self._whole.record_source, limits, self.columns)
+        source = self._whole.record_source
         try:
-            for record in records:
-                self.item_count += 1
-                if isinstance(record, RecordProblem):
-                    self.incomplete = True
-                    path = ("sources", self._file_no, "records", record.row_no)
-                    self._add(DatasetProblem(path, record.code))
-                    continue
-                self._look_inside(record)
-                parts = splitter.split(record)
-                if isinstance(parts, DatasetProblem):
-                    self._add(parts)
-                else:
-                    self._keep(parts)
+            with closing(
+                iter_records(self._upload.stream, source, limits, self.columns)
+            ) as records:
+                for record in records:
+                    self._take(record, splitter)
         except DatasetFileError as error:
             self.incomplete = True
             self._add(self._file_problem(error))
+
+    def _take(self, record: SourceRecord | RecordProblem, splitter: RecordSplitter) -> None:
+        self.item_count += 1
+        if isinstance(record, RecordProblem):
+            self.incomplete = True
+            path = ("sources", self._file_no, "records", record.row_no)
+            self._add(DatasetProblem(path, record.code))
+            return
+        self._look_inside(record)
+        parts = splitter.split(record)
+        if isinstance(parts, DatasetProblem):
+            self._add(parts)
+        else:
+            self._keep(parts)
 
     def _look_inside(self, record: SourceRecord) -> None:
         """Note which of the needed fields the objects in the record's list have."""

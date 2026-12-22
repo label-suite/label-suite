@@ -10,6 +10,8 @@ import { classifyRejection, isAccessLoss } from "@/api/api-error";
 import { useGetTaskOverview } from "@/api/generated/label-suite";
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 
+import { readOverview } from "./read-together";
+
 /** What the overview tab draws. */
 export type TaskOverviewRead =
   | { status: "loading" | "failed" | "accessLoss"; overview: null }
@@ -17,7 +19,10 @@ export type TaskOverviewRead =
 
 /** Reads the overview of `taskId`. */
 export function useTaskOverview(taskId: string): TaskOverviewRead {
-  const { data, error } = useGetTaskOverview(encodeURIComponent(taskId));
+  const pathId = encodeURIComponent(taskId);
+  const { data, error } = useGetTaskOverview(pathId, {
+    query: { queryFn: (context) => readOverview(pathId, context) },
+  });
   if (isAccessLoss(error) || classifyRejection(error) === "notFound") {
     return { status: "accessLoss", overview: null };
   }

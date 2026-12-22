@@ -262,3 +262,11 @@ html[data-theme="dark"] {
 
 /* `data-theme` is always resolved to "light" or "dark" by theme.js.
    The "system" choice is resolved client-side using matchMedia. */
+
+/* ── Overlay (issue #1185) ────────────────────────────────────
+   Appended after everything else, so the line numbers other documents cite
+   stay put. Fixed in both themes by design: the dark block does not
+   re-declare it, because a mask has to darken the page in either theme. */
+:root {
+  --color-overlay:          rgba(0, 0, 0, 0.5);   /* mask behind dialogs; the side sheet uses 60% of it */
+}

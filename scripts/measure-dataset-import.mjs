@@ -1,0 +1,582 @@
+#!/usr/bin/env node
+// measure-dataset-import.mjs — measures large dataset imports against design D9 of dataset-import.
+//
+//   node scripts/measure-dataset-import.mjs --compose docker-compose.yml
+//   node scripts/measure-dataset-import.mjs --compose docker-compose.prod.yml
+//
+//   --only <case,...>  measure and judge these cases only (see CASES)
+//   --port <number>    host port of the public entry (default 18250)
+//
+// Run by hand, not in CI: one tier takes 10 to 30 minutes. It needs Docker, `pnpm install`, about
+// 1 GB in the temporary directory and 8 GB for Docker. For each case it starts the
+// given compose file under a project, a network, a port and images of its own, with the backend
+// limited to 2 CPUs and 1 GB, sends made-up files through the public entry as a signed-in user, and
+// takes everything down again, volumes and files included. The backend runs with a stopwatch around
+// it (measure-dataset-import/timed_app.py), because the import logs nothing.
+//
+// Exit codes: 0 every limit holds; 1 a limit is exceeded or a number is missing; 2 usage; 3 the
+// measuring itself failed.
+import { spawnSync } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import {
+  createWriteStream,
+  mkdtempSync,
+  openAsBlob,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { once } from "node:events";
+import { cpus, loadavg, tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+
+import { ROOT, buildSampleTasks } from "./sample-tasks/transform.mjs";
+
+/** Every case; `records50` also measures the triggers. `POLLED` says which also poll. */
+export const CASES = ["records370", "columns1000", "nonObjects", "records50", "concurrent"];
+
+/** Design D9 (seconds and MB) and the spec's 300 s for any answer. Lower the design, not these. */
+export const LIMITS = {
+  read: { records370: 30, columns1000: 90, nonObjects: 250 },
+  hold: { lite: 50, production: 60 },
+  triggers: { lite: 3, production: 10 },
+  request: 150,
+  response: 300,
+  memoryMb: 200,
+  readsAtOnce: 2,
+};
+
+const TIERS = { "docker-compose.yml": "lite", "docker-compose.prod.yml": "production" };
+/** What is read once a second during a case; every answer has to be 200. */
+const POLLED = { records370: ["task list", "health check"], concurrent: ["health check"] };
+const MIB = 1024 * 1024;
+
+const fixed = (seconds) => seconds.toFixed(1);
+
+/** The most `[start, end]` spans that overlap at one moment; `NaN` when any is incomplete. */
+export function mostAtOnce(spans) {
+  if (!spans.every((span) => span?.length === 2 && span.every(Number.isFinite))) return NaN;
+  const reading = (at) => spans.filter(([start, end]) => start <= at && at < end).length;
+  return Math.max(...spans.map(([at]) => reading(at)));
+}
+
+/** The longest step of one request, as text; `write` is the time the transaction was open. */
+export function slowestStep({ read, store, hold }) {
+  const steps = Object.entries({ read, store, write: hold }).filter(([, s]) => Number.isFinite(s));
+  const [name, seconds] = steps.sort((a, b) => b[1] - a[1])[0] ?? ["none", 0];
+  return `${name} ${fixed(seconds)} s`;
+}
+
+function judgeSend(tier, name, send, over) {
+  const found = [];
+  const status = name === "nonObjects" ? 400 : 201;
+  if (send.status !== status) {
+    found.push(`${name}: answered ${send.status}, expected ${status}`);
+    return found;
+  }
+  if (status === 400 && send.code !== "too_few_records")
+    found.push(`${name}: refused with ${send.code}, expected too_few_records`);
+  if (name in LIMITS.read) over(found, `${name}: reading`, send.read, LIMITS.read[name], "s");
+  if (status === 201) over(found, `${name}: writing`, send.hold, LIMITS.hold[tier], "s");
+  const alone = name !== "nonObjects" && name !== "concurrent";
+  const limit = alone ? LIMITS.request : LIMITS.response;
+  over(found, `${name}: the request`, send.total, limit, "s");
+  if (found.length > 0) found[0] += `; slowest step: ${slowestStep(send)}`;
+  return found;
+}
+
+function judgePolls(name, polls) {
+  return (POLLED[name] ?? []).flatMap((what) => {
+    const mine = polls.filter((poll) => poll.what === what);
+    if (mine.length === 0) return [`${name}: ${what} not measured`];
+    return [...new Set(mine.map((poll) => poll.status))]
+      .filter((status) => status !== 200)
+      .map((status) => {
+        const bad = mine.filter((poll) => poll.status === status);
+        const slowest = Math.max(...bad.map((poll) => poll.seconds));
+        return `${name}: ${what} answered ${status} ${bad.length} of ${mine.length} times, after up to ${fixed(slowest)} s`;
+      });
+  });
+}
+
+/**
+ * Every limit the measurements break; a number that is missing counts as broken.
+ *
+ * @param {"lite" | "production"} tier
+ * @param {Record<string, object>} measured what `measure` returned, by case
+ * @param {string[]} [cases] the cases that had to be measured
+ * @returns {string[]} one line per problem, naming the case; empty when every limit holds
+ */
+export function judge(tier, measured, cases = CASES) {
+  const over = (found, what, value, limit, unit) => {
+    if (!Number.isFinite(value)) found.push(`${what} not measured`);
+    else if (value > limit) found.push(`${what} ${fixed(value)} ${unit}, limit ${limit} ${unit}`);
+  };
+  return cases.flatMap((name) => {
+    const one = measured[name];
+    if (one === undefined) return [`${name}: not measured`];
+    const found = one.sends.flatMap((send) => judgeSend(tier, name, send, over));
+    const expected = name === "concurrent" ? 3 : 1;
+    if (one.sends.length !== expected)
+      found.push(`${name}: ${one.sends.length} of ${expected} requests measured`);
+    over(found, `${name}: memory`, one.memoryMb, LIMITS.memoryMb, "MB");
+    found.push(...judgePolls(name, one.polls ?? []));
+    if (name === "records50")
+      over(found, "triggers:", one.triggers?.on - one.triggers?.off, LIMITS.triggers[tier], "s");
+    if (name === "concurrent" && !Number.isFinite(one.readsAtOnce))
+      found.push(`${name}: reads at once not measured`);
+    else if (name === "concurrent" && one.readsAtOnce > LIMITS.readsAtOnce)
+      found.push(`${name}: ${one.readsAtOnce} imports read at once, limit ${LIMITS.readsAtOnce}`);
+    return found;
+  });
+}
+
+// --- Made-up files --------------------------------------------------------------------------
+
+const FILLER = "這是一段編造的文字，用來量匯入要多久。The quick brown fox jumps over it. ".repeat(
+  80,
+);
+const FILLER_BYTES_PER_CHAR = Buffer.byteLength(FILLER) / FILLER.length;
+
+async function writeText(path, chunks) {
+  const out = createWriteStream(path);
+  for (const chunk of chunks) if (!out.write(chunk)) await once(out, "drain");
+  out.end();
+  await once(out, "finish");
+}
+
+/** Rows `first` to `last` as a JSON array of about `bytes` bytes, in pieces of 1,000. */
+function* recordRows(first, last, bytes, wide) {
+  const average = bytes / (last - first);
+  const row = (no, text) => ({
+    id: `made-up-${no}`,
+    text,
+    label: no % 2 === 0 ? "正面" : "負面",
+    split: no % 10 === 0 ? "test" : "train",
+    person: `Person ${no}`,
+    source: "made-up",
+    title: `第 ${no} 筆`,
+    batch: no % 7,
+    ...(wide ? { published: "2026-01-01", score: 0.5 } : {}),
+  });
+  const plain = Buffer.byteLength(JSON.stringify(row(last, ""))) + 1;
+  const text = FILLER.slice(0, Math.floor((average - plain) / FILLER_BYTES_PER_CHAR));
+  yield "[";
+  for (let no = first; no < last; no += 1_000) {
+    const rows = [];
+    for (let at = no; at < Math.min(no + 1_000, last); at += 1)
+      rows.push(JSON.stringify(row(at, text)));
+    yield `${no === first ? "" : ","}${rows.join(",")}`;
+  }
+  yield "]";
+}
+
+/** Repeats `item` in a JSON array until it is just under `bytes`. */
+function* repeated(item, bytes) {
+  const size = Buffer.byteLength(item) + 1;
+  const total = Math.floor((bytes - 2) / size);
+  const step = Math.max(1, Math.floor(MIB / size));
+  yield "[";
+  for (let done = 0; done < total; done += step) {
+    const count = Math.min(step, total - done);
+    yield `${done === 0 ? "" : ","}${Array(count).fill(item).join(",")}`;
+  }
+  yield "]";
+}
+
+const NARROW = {
+  public: ["id", "text", "source", "title", "batch"],
+  answer: ["label"],
+  split: ["split"],
+  other: ["person"],
+};
+const WIDE = { ...NARROW, public: [...NARROW.public, "published", "score"] };
+const COLUMNS = Array.from({ length: 1_000 }, (_, index) => (index + 10).toString(36));
+const COLUMNS_ROW = `{${COLUMNS.map((name) => `"${name}":1`).join(",")}}`;
+
+/** What each made-up dataset is: its files, its columns and the column that is annotated. */
+const DATASETS = {
+  records370: {
+    files: [0, 1].map((n) => () => recordRows(n * 100_000, (n + 1) * 100_000, 185 * MIB, true)),
+    classification: WIDE,
+    input: "text",
+    records: 200_000,
+  },
+  columns1000: {
+    files: [0, 1].map(() => () => repeated(COLUMNS_ROW, 199.9 * MIB)),
+    classification: { public: COLUMNS.slice(1), answer: [COLUMNS[0]], split: [], other: [] },
+    input: COLUMNS[1],
+  },
+  nonObjects: {
+    files: [0, 1].map(() => () => repeated("1", 199.9 * MIB)),
+    classification: NARROW,
+    input: "text",
+  },
+  records50: {
+    files: [() => recordRows(0, 200_000, 50 * MIB, false)],
+    classification: NARROW,
+    input: "text",
+    records: 200_000,
+  },
+};
+
+// --- The measured stack ---------------------------------------------------------------------
+
+const RESULTS = "/tmp/measure-dataset-import.jsonl";
+const TRIGGERED = [
+  "dataset_version",
+  "dataset_import_batch",
+  "dataset_item",
+  "dataset_item_private",
+];
+const DROP_LITE_TRIGGERS = `
+import os, sqlite3
+db = sqlite3.connect(os.environ["SQLITE_PATH"])
+names = [n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'dataset%'")]
+for name in names:
+    db.execute(f'DROP TRIGGER "{name}"')
+db.commit()
+print(len(names))
+`;
+
+/** One compose project of this run: started, used for some cases, and taken down for good. */
+class Stack {
+  constructor(composeFile, tier, port, dir) {
+    this.tier = tier;
+    this.base = `http://127.0.0.1:${port}`;
+    this.project = `ls-measure-${tier}`;
+    this.images = ["backend", "frontend"].map((name) => `${this.project}-${name}:latest`);
+    this.accounts = 0;
+    const [backend, frontend] = this.images;
+    const secret = () => randomBytes(32).toString("hex");
+    const values = {
+      POSTGRES_PASSWORD: secret(),
+      AUTH_SECRET: secret(),
+      DATASET_DIGEST_KEY: secret(),
+      FRONTEND_PORT: String(port),
+    };
+    let env = readFileSync(join(ROOT, ".env.example"), "utf8");
+    for (const [name, value] of Object.entries(values))
+      env = env.replace(new RegExp(`^${name}=.*$`, "m"), `${name}=${value}`);
+    writeFileSync(join(dir, "stack.env"), env, { mode: 0o600 });
+    // Its own subnet: the compose files pin one, which another local stack may be using.
+    const override = `
+services:
+  migrate: { image: "${backend}" }
+  worker: { image: "${backend}" }
+  scheduler: { image: "${backend}" }
+  backend:
+    image: "${backend}"
+    cpus: 2
+    mem_limit: 1g
+    memswap_limit: 1g
+    command: [uvicorn, "timed_app:create_app", --factory, --app-dir, /measure, --host, 0.0.0.0, --port, "8000"]
+    environment: { FORWARDED_ALLOW_IPS: 10.77.249.10 }
+    volumes: [${JSON.stringify(`${join(ROOT, "scripts/measure-dataset-import")}:/measure:ro`)}]
+  frontend:
+    image: "${frontend}"
+    networks: { default: { ipv4_address: 10.77.249.10 } }
+networks:
+  default:
+    ipam: !override
+      config: [{ subnet: 10.77.249.0/24, ip_range: 10.77.249.128/25 }]
+`;
+    writeFileSync(join(dir, "override.yml"), override);
+    this.options = ["compose", "-p", this.project, "--env-file", join(dir, "stack.env")];
+    this.options.push("-f", join(ROOT, composeFile), "-f", join(dir, "override.yml"));
+  }
+
+  /** Runs `docker compose <args>` and returns its output. */
+  compose(args, input = "") {
+    const result = spawnSync("docker", [...this.options, ...args], {
+      input,
+      encoding: "utf8",
+      maxBuffer: 64 * MIB,
+    });
+    if (result.status !== 0)
+      throw new Error(`docker compose ${args[0]} failed:\n${(result.stderr ?? "").slice(-2_000)}`);
+    return result.stdout;
+  }
+
+  up() {
+    this.compose(["up", "--build", "--wait", "--wait-timeout", "300"]);
+  }
+
+  down() {
+    this.compose(["down", "-v"]);
+  }
+
+  removeImages() {
+    spawnSync("docker", ["image", "rm", ...this.images], { stdio: "ignore" });
+  }
+
+  backend(command, input) {
+    return this.compose(["exec", "-T", "backend", ...command], input);
+  }
+
+  /** Creates an account and signs it in; returns the headers its requests carry. */
+  async signIn() {
+    this.accounts += 1;
+    const email = `measure-${this.accounts}@example.test`;
+    const password = `Aa1${randomBytes(16).toString("hex")}`;
+    this.compose(["cp", join(ROOT, "e2e/shared/account_db.py"), "backend:/tmp/account_db.py"]);
+    const add = ["python", "/tmp/account_db.py", "add", "--email", email, "--name", "Measure"];
+    this.backend(add, `${password}\n`);
+    const response = await fetch(`${this.base}/api/v1/sessions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (response.status !== 201) throw new Error(`signing in answered ${response.status}`);
+    const cookies = response.headers.getSetCookie().map((cookie) => cookie.split(";")[0]);
+    const csrf = cookies.find((cookie) => cookie.startsWith("__Host-ls_csrf="));
+    if (csrf === undefined) throw new Error("signing in set no CSRF cookie");
+    return { Cookie: cookies.join("; "), "X-CSRF-Token": csrf.slice(csrf.indexOf("=") + 1) };
+  }
+
+  /** Forgets the memory high point so far, so that the next one belongs to one case. */
+  resetMemory() {
+    this.backend(["sh", "-c", "echo 5 > /proc/1/clear_refs"]);
+  }
+
+  /** The most resident memory of the backend process since `resetMemory`, in MB. */
+  memoryMb() {
+    const status = this.backend(["cat", "/proc/1/status"]);
+    return Number(/^VmHWM:\s*(\d+) kB$/m.exec(status)?.[1] ?? NaN) / 1024;
+  }
+
+  /** What the stopwatch noted for the requests with these keys. */
+  timings(keys) {
+    const lines = this.backend(["cat", RESULTS]).trim().split("\n");
+    return lines.map((line) => JSON.parse(line)).filter(({ key }) => keys.includes(key));
+  }
+
+  /** Takes the sealing triggers away; this database is thrown away afterwards. */
+  removeTriggers() {
+    if (this.tier === "lite") {
+      const dropped = Number(this.backend(["python", "-c", DROP_LITE_TRIGGERS]));
+      if (!(dropped > 0)) throw new Error("no trigger was dropped");
+      return;
+    }
+    const sql = TRIGGERED.map((table) => `ALTER TABLE ${table} DISABLE TRIGGER USER;`).join(" ");
+    const psql = 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"';
+    this.compose(["exec", "-T", "db", "sh", "-c", psql], sql);
+  }
+}
+
+/** The `payload` part for one made-up dataset, over the single-label sample's configuration. */
+function payloadOf(name, dataset, sample) {
+  const review = { outcome: "no_sensitive_content", basis: "編造的內容", evidenceIndex: null };
+  return {
+    name,
+    categories: sample.selection.categories.map((category) => category.key),
+    inputType: sample.selection.inputType.key,
+    outputTypes: sample.config.outputs.map((output) => output.type),
+    config: sample.config,
+    fieldRoles: { [dataset.input]: "input" },
+    listTitle: null,
+    threadFields: null,
+    rowSource: [],
+    datasetRecordCount: 2,
+    samplingValue: 1,
+    isolationEnabled: true,
+    annotatorGuidelineText: "量測用",
+    reviewerGuidelineText: "",
+    forceGuideline: false,
+    dataset: {
+      files: dataset.files.map(() => ({ classification: dataset.classification, review })),
+    },
+  };
+}
+
+/** Reads each of `what` once a second; the returned function stops it and gives the answers. */
+function startPolls(base, headers, what) {
+  const polls = [];
+  const running = [];
+  const requests = {
+    "task list": ["/api/v1/tasks", { headers }],
+    "health check": ["/api/v1/health", {}],
+  };
+  const read = async (name, [path, init]) => {
+    const started = performance.now();
+    let status = "nothing";
+    try {
+      const response = await fetch(`${base}${path}`, {
+        ...init,
+        signal: AbortSignal.timeout(60_000),
+      });
+      await response.arrayBuffer();
+      status = response.status;
+    } catch {
+      // stays "nothing": no answer is a failed poll, not a failed measurement
+    }
+    polls.push({ what: name, status, seconds: (performance.now() - started) / 1_000 });
+  };
+  const timer = setInterval(() => {
+    for (const name of what) running.push(read(name, requests[name]));
+  }, 1_000);
+  return async () => {
+    clearInterval(timer);
+    await Promise.all(running);
+    return polls;
+  };
+}
+
+/** Generates one dataset's files, sends them `copies` times at once, and returns the numbers. */
+async function measure(stack, dir, datasetName, { copies = 1, polled = [] } = {}) {
+  const dataset = DATASETS[datasetName];
+  const sample = buildSampleTasks().find(({ name }) => name === "single-label");
+  const paths = dataset.files.map((_, index) => join(dir, `${datasetName}-${index}.json`));
+  const headers = await stack.signIn();
+  const reader = await stack.signIn();
+  try {
+    for (const [index, path] of paths.entries()) await writeText(path, dataset.files[index]());
+    const blobs = await Promise.all(paths.map((path) => openAsBlob(path)));
+    const megabytes = blobs.reduce((sum, blob) => sum + blob.size, 0) / MIB;
+    stack.resetMemory();
+    const stopPolls = startPolls(stack.base, reader, polled);
+    const keys = Array.from({ length: copies }, () => randomUUID());
+    const answers = await Promise.all(
+      keys.map(async (key, index) => {
+        const form = new FormData();
+        const name = `Measure ${datasetName} ${key.slice(0, 8)}`;
+        form.append("payload", JSON.stringify(payloadOf(name, dataset, sample)));
+        for (const [at, blob] of blobs.entries())
+          form.append("datasetFiles", blob, `made-up-${at}.json`);
+        const started = performance.now();
+        const response = await fetch(`${stack.base}/api/v1/tasks`, {
+          method: "POST",
+          headers: { ...headers, "Idempotency-Key": keys[index] },
+          body: form,
+        });
+        const body = await response.text();
+        const count = response.status === 201 ? JSON.parse(body).data.datasetRecordCount : null;
+        if (dataset.records !== undefined && response.status === 201 && count !== dataset.records)
+          throw new Error(`${datasetName}: ${count} records counted, ${dataset.records} sent`);
+        return {
+          key,
+          status: response.status,
+          records: count,
+          code: response.status === 400 ? JSON.parse(body).errors?.[0]?.code : null,
+          total: (performance.now() - started) / 1_000,
+        };
+      }),
+    );
+    const polls = await stopPolls();
+    const memoryMb = stack.memoryMb();
+    const timings = stack.timings(keys);
+    const sends = answers.map((answer) => ({
+      ...timings.find(({ key }) => key === answer.key),
+      ...answer,
+    }));
+    const readsAtOnce = mostAtOnce(sends.map(({ readSpan }) => readSpan));
+    return { sends, polls, memoryMb, megabytes, readsAtOnce };
+  } finally {
+    for (const path of paths) rmSync(path, { force: true });
+  }
+}
+
+// --- The report -----------------------------------------------------------------------------
+
+const cell = (seconds) => (Number.isFinite(seconds) ? fixed(seconds) : "-");
+
+function printCase(name, one) {
+  for (const send of one.sends) {
+    const numbers = [send.read, send.store, send.hold, send.backend, send.total].map(cell);
+    const facts = [name, send.status, one.megabytes.toFixed(0), send.records ?? "-", ...numbers];
+    console.log(`| ${[...facts, one.memoryMb.toFixed(0)].join(" | ")} |`);
+    if (send.code) console.log(`  refused with ${send.code}`);
+  }
+  if (one.triggers)
+    console.log(
+      `  triggers: written in ${cell(one.triggers.on)} s with, ${cell(one.triggers.off)} s without`,
+    );
+  for (const what of POLLED[name] ?? []) {
+    const mine = one.polls.filter((poll) => poll.what === what);
+    const slowest = Math.max(...mine.map((poll) => poll.seconds));
+    console.log(`  ${what}: ${mine.length} reads, slowest ${cell(slowest)} s`);
+  }
+  if (name === "concurrent") console.log(`  imports reading at once: ${one.readsAtOnce}`);
+}
+
+async function measureCase(stack, dir, name) {
+  if (name === "concurrent")
+    return measure(stack, dir, "records370", { copies: 3, polled: POLLED[name] });
+  if (name !== "records50") return measure(stack, dir, name, { polled: POLLED[name] });
+  // The first import also warms the database up; the pair that is compared runs right after it.
+  const first = await measure(stack, dir, name);
+  const on = await measure(stack, dir, name);
+  stack.removeTriggers();
+  const off = await measure(stack, dir, name);
+  return { ...first, triggers: { on: on.sends[0].write, off: off.sends[0].write } };
+}
+
+function usage(message) {
+  console.error(
+    `${message}\nusage: node scripts/measure-dataset-import.mjs --compose <${Object.keys(TIERS).join("|")}> [--only ${CASES.join(",")}] [--port 18250]`,
+  );
+  return 2;
+}
+
+async function main(argv) {
+  let values;
+  try {
+    ({ values } = parseArgs({
+      args: argv,
+      options: {
+        compose: { type: "string" },
+        only: { type: "string", default: CASES.join(",") },
+        port: { type: "string", default: "18250" },
+      },
+    }));
+  } catch (error) {
+    return usage(error.message);
+  }
+  const tier = TIERS[values.compose];
+  const chosen = values.only.split(",");
+  if (tier === undefined) return usage("--compose names no orchestration file of this repository");
+  if (!chosen.every((name) => CASES.includes(name))) return usage("--only names an unknown case");
+  if (!/^\d+$/.test(values.port)) return usage("--port is not a number");
+
+  const dir = mkdtempSync(join(tmpdir(), "measure-dataset-import-"));
+  const stack = new Stack(values.compose, tier, Number(values.port), dir);
+  const measured = {};
+  const interrupted = () => {
+    stack.down();
+    rmSync(dir, { recursive: true, force: true });
+    process.exit(3);
+  };
+  process.on("SIGINT", interrupted);
+  process.on("SIGTERM", interrupted);
+  console.log(`${tier}: ${values.compose}, backend with 2 CPUs and 1 GB, on ${cpus().length} CPUs`);
+  console.log(
+    "| case | status | MB | records | read s | store s | write s | backend s | request s | memory MB |",
+  );
+  console.log("| :-- | --: | --: | --: | --: | --: | --: | --: | --: | --: |");
+  try {
+    // A stack of its own for each case: one after another would fill several GB of disk.
+    for (const name of chosen) {
+      stack.up();
+      measured[name] = await measureCase(stack, dir, name);
+      printCase(name, measured[name]);
+      console.log(`  load average: ${loadavg().map(fixed).join(" ")}`);
+      stack.down();
+    }
+  } catch (error) {
+    console.error(`the measuring failed: ${error.message}`, error.cause ?? "");
+    return 3;
+  } finally {
+    stack.down();
+    stack.removeImages();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const problems = judge(tier, measured, chosen);
+  for (const problem of problems) console.log(`FAIL: ${problem}`);
+  if (problems.length === 0) console.log(`OK: every limit holds (${chosen.join(", ")})`);
+  return problems.length === 0 ? 0 : 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  process.exitCode = await main(process.argv.slice(2));

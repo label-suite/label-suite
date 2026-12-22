@@ -28,7 +28,7 @@ import {
 } from "../shared/task-list-page.ts";
 import { rowButton } from "../shared/task-members.ts";
 import { SINGLE_OUTPUT, createConfiguredTask } from "../shared/task-settings.ts";
-import { setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { addDataset, setTaskMember, type TestTask } from "../shared/tasks.ts";
 import {
   addTeam,
   createReadyTask,
@@ -135,6 +135,7 @@ test("成員改變後回到概覽: enabling the missing annotator makes R1 possi
   await page.setViewportSize(DESKTOP);
   await signIn(page, member("試標回合旅程"));
   const task = await createConfiguredTask(page, SINGLE_OUTPUT);
+  addDataset(task.id, 100);
   const { annotators } = await addTeam(page, task.id);
   const [away] = annotators;
   if (away === undefined) throw new Error("the team has no annotator");
@@ -236,12 +237,10 @@ test.describe("the round table", () => {
       ["uncomputable", "無法計算", "無法判定"],
       ["computed", "—", "無法判定"],
     ];
-    for (const [index, [iaa, value, result]] of cases.entries()) {
-      const each = index === 0 ? task : await createReadyTask(page, 10);
-      if (index > 0) await publishRound(page, each.id);
-      finishRound(each.id, iaa);
+    for (const [iaa, value, result] of cases) {
+      finishRound(task.id, iaa);
 
-      await openDetail(page, each.id, each.name);
+      await openDetail(page, task.id, task.name);
 
       await expect(page.getByTestId("trial-round-result")).toHaveText(result);
       expect((await rows(page))[0]?.slice(3, 6)).toEqual([value, "—", result]);

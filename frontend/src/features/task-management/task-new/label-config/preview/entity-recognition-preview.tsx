@@ -37,7 +37,7 @@ export function EntityRecognitionPreview(props: OutputPreviewProps) {
   );
 
   return (
-    <div className="flex flex-col gap-(--space-sm)">
+    <div className="flex flex-col gap-3">
       <SpanSources
         items={items}
         marks={marks.entities.map((entity) => ({

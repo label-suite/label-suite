@@ -80,7 +80,7 @@
 
 ### Requirement: 讀不了的檔案或紀錄整次拒絕
 
-編碼、格式、資料列來源、欄位集合或任一筆紀錄不合規則時，建立 SHALL 回 `400 TASK_CREATE_INVALID`，什麼都不留下。錯誤 SHALL 指出第幾個檔案，和紀錄有關時再指出行序與代碼；MUST NOT 帶檔名、欄位名稱或值。每檔每種代碼至多 20 項，整個回應至多 200 項。
+編碼、格式、資料列來源、欄位集合或任一筆紀錄不合規則時，建立 SHALL 回 `400 TASK_CREATE_INVALID`，什麼都不留下。錯誤 SHALL 指出第幾個檔案，和紀錄有關時再指出行序與代碼；MUST NOT 帶檔名、欄位名稱或值。每檔每種代碼至多 20 項，整個回應至多 200 項。同一個欄位名稱重複出現，SHALL 在來源檔的每一層都拒絕，包含資料列來源以外、包在紀錄外面的物件；那一處沒有紀錄行序，`field` 只指到檔案。紀錄以外的物件，欄位名稱的個數與合計大小 SHALL NOT 有上限；單一個名稱就超過一筆紀錄的上限（1 MB）時回 `column_name_too_long`。
 
 來源：規格 03-02 §上傳資料集 第 10、11 條、§卡控機制、Q6、Q45；api-contract §createTask 錯誤；03-02-S265。
 
@@ -89,6 +89,18 @@
 - **WHEN** 第二個檔案的第 7 筆分別是：巢狀物件裡有兩個同名欄位 `CANARY-COL`、數字是 `1e400`、有 101 層
 - **THEN** 三次都回 `400`，`errors` 有 `field` 為 `datasetFiles.1.records.7`、`code` 依序為 `duplicate_field`、`unsupported_number`、`too_deep` 的一項；回應找不到 `CANARY-COL` 與檔名
 - **AND** 沒有任務、資料集、版本、來源檔或附件留下
+
+#### Scenario: 紀錄外面的物件有同名欄位
+
+- **WHEN** 第二個檔案是 `{"CANARY-DUP":1,"CANARY-DUP":2,"data":[{"text":"b"}]}`，資料列來源是 `data`
+- **THEN** 回 `400`，`errors` 有 `field` 為 `datasetFiles.1`、`code` 為 `duplicate_field` 的一項，沒有行序；回應找不到 `CANARY-DUP` 與檔名
+- **AND** 沒有任務、資料集、版本、來源檔或附件留下
+
+#### Scenario: 紀錄外面的物件有大量欄位
+
+- **WHEN** 檔案是 `{"vocabulary": {20 萬個不同的字}, "data": [兩筆]}`，名稱合計超過 1 MB，資料列來源是 `data`
+- **THEN** 建立成功，暫存目錄沒有留下檔案
+- **AND** 同一個檔案的 `vocabulary` 把最前面的一個字在最後再寫一次時，回 `400`、`datasetFiles.0` 的 `duplicate_field`；其中一個名稱超過 1 MB 時，回 `datasetFiles.0` 的 `column_name_too_long`；兩次的暫存目錄都沒有留下檔案
 
 #### Scenario: 檔案本身讀不了
 
@@ -124,7 +136,7 @@
 
 ### Requirement: 接近上限的匯入在請求裡做完
 
-在 2 顆 CPU、1 GB 記憶體的後端，一次 20 萬筆、合計約 370 MB 的匯入 SHALL 在 300 秒內回應，後端的記憶體用量 MUST NOT 隨檔案變大。Lite 層寫入期間，其他請求 SHALL 等待後成功，不得回錯誤；同時送來的匯入至多兩個在讀檔，其餘排隊。
+在 2 顆 CPU、1 GB 記憶體的後端，一次 20 萬筆、合計約 370 MB 的匯入 SHALL 在 300 秒內回應，後端的記憶體用量 MUST NOT 隨檔案變大。Lite 層寫入期間，其他人 SHALL 能照常讀取，不得回錯誤；其他寫入 SHALL 等待後成功；同時送來的匯入至多兩個在讀檔，其餘排隊。
 
 來源：規格 03-02 §建立任務 第 1 條、Q44；規格 05-03 §兩種部署方式要有同樣的保護；system-design §上限（實測）。
 

@@ -8,7 +8,7 @@ import { reportCurrentTaskRoles, showToast, useWorkspaceTabsSnapshot } from "@/f
 import {
   SettingsLeaveDialog,
   TaskDetailView,
-  discardSettingsEdit,
+  discardUnsavedWork,
   settingsEditKey,
   useTaskDetail,
   useTaskDetailParams,
@@ -122,7 +122,7 @@ export function TaskDetailPage() {
   // A refused page keeps no settings edit: it may hold what the caller can no longer see.
   const refused = detail.kind === "denied" || detail.kind === "notFound";
   useEffect(() => {
-    if (refused) discardSettingsEdit(settingsKey);
+    if (refused) discardUnsavedWork(settingsKey);
   }, [refused, settingsKey]);
 
   const blocked =

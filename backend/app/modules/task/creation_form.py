@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import Request
 
 from app.modules.task.creation_options import (
+    DATASET_FILE_MAX_BYTES,
     DATASET_FILES_MAX_COUNT,
     DATASET_TOTAL_MAX_BYTES,
     GUIDELINE_ATTACHMENT_MAX_BYTES,
@@ -54,23 +55,30 @@ def task_create_limits(
     payload_max_bytes: int = PAYLOAD_MAX_BYTES,
     attachment_max_bytes: int = GUIDELINE_ATTACHMENT_MAX_BYTES,
     dataset_max_bytes: int = DATASET_TOTAL_MAX_BYTES,
+    dataset_file_max_bytes: int = DATASET_FILE_MAX_BYTES,
 ) -> FormLimits:
     """Return the limits of one create request; a test passes smaller ones.
 
     Args:
         payload_max_bytes: The largest ``payload`` part.
-        attachment_max_bytes: The largest guideline attachment and supporting document the
-            total allows for.
+        attachment_max_bytes: The largest guideline attachment and supporting document.
         dataset_max_bytes: The most bytes of all source files together.
+        dataset_file_max_bytes: The largest source file.
     """
     return FormLimits(
         (
             attachment_groups(attachment_max_bytes),
-            FileGroups((DATASET_FILES,), DATASET_FILES_MAX_COUNT, dataset_max_bytes),
+            FileGroups(
+                (DATASET_FILES,),
+                DATASET_FILES_MAX_COUNT,
+                dataset_max_bytes,
+                dataset_file_max_bytes,
+            ),
             FileGroups(
                 (REVIEW_EVIDENCE,),
                 DATASET_FILES_MAX_COUNT,
                 DATASET_FILES_MAX_COUNT * attachment_max_bytes,
+                attachment_max_bytes,
             ),
         ),
         payload_max_bytes,
@@ -174,6 +182,7 @@ async def task_create_form(
 
     Raises:
         TaskCreateRequestTooLargeError: The request is over ``limits``.
+        TaskCreateInvalidError: A file or the source files together are over their limit.
         fastapi.exceptions.RequestValidationError: As ``multipart_form``.
     """
     async with multipart_form(request, TaskCreateFields, limits=limits) as (fields, files):

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +19,7 @@ from app.modules.dataset.stored_files import review_scope, source_scope
 from app.modules.task.models import Task, TaskConfigVersion
 from tests.factories.datasets import CANARIES, stored_items
 from tests.support.browser import Browser
+from tests.support.datasets import statements
 from tests.support.task_create import PDF, payload, row_counts, send_create, stored_files
 from tests.support.task_create_dataset import (
     assert_no_canary,
@@ -161,3 +163,20 @@ async def test_the_old_form_still_creates_a_task_without_a_dataset(
     assert set((await dataset_counts(audit_db)).values()) == {0}
     assert set((await row_counts(audit_db)).values()) == {1}
     assert (await audit_db.scalars(select(Task.dataset_version_id))).all() == [None]
+
+
+async def test_the_faster_settings_are_on_before_the_first_row(
+    app: FastAPI, member: Browser
+) -> None:
+    """SQLite looks at them when the write begins; PostgreSQL has none (``bulk_write``)."""
+    with statements(app.state.engine) as sent:
+        response = await send_dataset(member, [plain_file()])
+
+    assert response.status_code == 201, response.text
+    if app.state.engine.dialect.name != "sqlite":
+        assert not [one for one in sent if one.startswith("PRAGMA")]
+        return
+    writes = [at for at, one in enumerate(sent) if one.startswith("INSERT INTO")]
+    assert "INSERT INTO task " in sent[writes[0]]
+    assert sent.index("PRAGMA temp_store = MEMORY") < writes[0]
+    assert sent.index("PRAGMA temp_store = DEFAULT") > writes[-1]

@@ -146,7 +146,8 @@ export function settingsEditKey(tabId: string, taskId: string): string {
   return `${tabId}${SEPARATOR}${taskId}`;
 }
 
-function tabOf(key: string): string {
+/** The workspace tab a {@link settingsEditKey} belongs to. */
+export function workspaceTabOf(key: string): string {
   return key.split(SEPARATOR)[0] ?? "";
 }
 
@@ -189,7 +190,7 @@ export function isSettingsDirty(key: string): boolean {
 /** Starts or replaces the edit under `key`. */
 export function startSettingsEdit(key: string, edit: SettingsEdit): void {
   const next = new Map(entries);
-  next.set(key, { tabId: tabOf(key), edit });
+  next.set(key, { tabId: workspaceTabOf(key), edit });
   emit(next);
 }
 

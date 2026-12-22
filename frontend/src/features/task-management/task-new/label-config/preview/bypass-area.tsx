@@ -48,7 +48,7 @@ export interface BypassAreaProps {
 export function BypassArea({ enabled, selfBypass, children, toggle }: BypassAreaProps) {
   const tick = useBypassTick(enabled);
   return (
-    <div className="flex flex-col gap-(--space-sm)">
+    <div className="flex flex-col gap-3">
       <BypassRegion tick={tick} wrap={!selfBypass}>
         {children(tick.on)}
       </BypassRegion>

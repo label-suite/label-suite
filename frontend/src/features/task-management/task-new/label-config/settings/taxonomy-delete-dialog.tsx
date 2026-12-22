@@ -47,7 +47,6 @@ export function TaxonomyDeleteDialog({
     >
       <DialogContent
         role="alertdialog"
-        className="sm:max-w-100"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           confirmRef.current?.focus();
@@ -63,7 +62,7 @@ export function TaxonomyDeleteDialog({
           event.preventDefault();
         }}
       >
-        <DialogHeader className="pr-0">
+        <DialogHeader>
           <DialogTitle>{t("labelConfig.tree.deleteDialog.title")}</DialogTitle>
           <DialogDescription>
             {t("labelConfig.tree.deleteDialog.description", { count })}

@@ -5,16 +5,18 @@ route's request model, and file parts in named groups. The routes declare no for
 parameter, so FastAPI never reads the body: the authorization dependencies decide first, and
 only then is it read. ``FormLimits`` says which groups a route takes and how much. The total
 counts the parts' content bytes, so a request whose parts are each at their own limit always
-fits; the stream itself is bounded before any chunk reaches the parser, at that limit plus
-``FRAMING_MAX_BYTES`` for the multipart boundaries and part headers. The parser takes exactly
-one ``payload`` part (a plain field, or a file part typed ``application/json`` whatever its
-file name) and at most ``FileGroups.max_parts`` files of each kind; one more, any other part,
-a second ``payload``, a part of the wrong kind or an unsafe file name is ``422`` without
-echoing the name sent. Each file is spooled to a temporary file while its SHA-256 is computed,
-so the service never reads it twice. Every spooled file is closed when the context ends. The
-same bounded reading exists for the avatar in the account module; modules do not import each
-other (system-design T6). ``declared_size`` and ``bounded_chunks`` are public: the task
-settings read their JSON bodies through them too, with their own too-large error.
+fits. A file over its own limit, or files over their group's, end the reading at once with the
+problem the rules report for it, before more reaches the disk; the stream itself is bounded
+before any chunk reaches the parser, at that limit plus ``FRAMING_MAX_BYTES`` for the multipart
+boundaries and part headers. The parser takes exactly one ``payload`` part (a plain field, or a
+file part typed ``application/json`` whatever its file name) and at most
+``FileGroups.max_parts`` files of each kind; one more, any other part, a second ``payload``, a
+part of the wrong kind or an unsafe file name is ``422`` without echoing the name sent. Each
+file is spooled to a temporary file while its SHA-256 is computed, so the service never reads it
+twice. Every spooled file is closed when the context ends. The same bounded reading exists for
+the avatar in the account module; modules do not import each other (system-design T6).
+``declared_size`` and ``bounded_chunks`` are public: the task settings read their JSON bodies
+through them too, with their own too-large error.
 """
 
 import hashlib
@@ -27,7 +29,6 @@ from typing import Any, BinaryIO
 from anyio import CancelScope
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
-from pydantic import ValidationError
 from starlette.datastructures import FormData, Headers, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
@@ -38,9 +39,11 @@ from app.modules.task.creation_options import (
     GUIDELINE_ATTACHMENT_MAX_BYTES,
     GUIDELINE_ATTACHMENTS_MAX_COUNT,
 )
-from app.modules.task.errors import TaskCreateRequestTooLargeError
-from app.modules.task.request_paths import declared_loc
+from app.modules.task.errors import TaskCreateInvalidError, TaskCreateRequestTooLargeError
+from app.modules.task.request_body import validated_body
 from app.modules.task.schemas import ATTACHMENT_GROUPS, TaskCreateAttachment
+from app.modules.task.service.problems import problem_detail
+from app.modules.task.task_create_rules import CreateProblem
 
 __all__ = [
     "FRAMING_MAX_BYTES",
@@ -77,11 +80,13 @@ class FileGroups:
         names: The form parts.
         max_parts: The most files of all of them together; one more is ``422``.
         max_bytes: The most content bytes of all of them together; counts toward the total.
+        file_max_bytes: The most content bytes of one file.
     """
 
     names: tuple[str, ...]
     max_parts: int
     max_bytes: int
+    file_max_bytes: int
 
 
 @dataclass(frozen=True)
@@ -135,7 +140,7 @@ class ReceivedFile:
 def attachment_groups(max_bytes: int = GUIDELINE_ATTACHMENT_MAX_BYTES) -> FileGroups:
     """Return the two guideline attachment groups, each file at most ``max_bytes``."""
     count = len(ATTACHMENT_GROUPS) * GUIDELINE_ATTACHMENTS_MAX_COUNT
-    return FileGroups(ATTACHMENT_GROUPS, count, count * max_bytes)
+    return FileGroups(ATTACHMENT_GROUPS, count, count * max_bytes, max_bytes)
 
 
 def get_guideline_form_limits() -> FormLimits:
@@ -187,6 +192,10 @@ async def bounded_chunks(
         yield chunk
 
 
+class _FilesTooLargeError(Exception):
+    """Reading stopped at a file or a group over its limit; its argument is the problem."""
+
+
 class _CreateParser(MultiPartParser):
     """Starlette's parser, refusing unknown parts and hashing each file as it arrives."""
 
@@ -210,8 +219,11 @@ class _CreateParser(MultiPartParser):
         self._limits = limits
         self._too_large = too_large
         self._payload_bytes = 0
+        self._file_bytes = 0
         self._content_bytes = 0
         self._parts: dict[tuple[str, ...], int] = {}
+        self._index: dict[str, int] = {}
+        self._group_bytes: dict[tuple[str, ...], int] = {}
 
     def on_headers_finished(self) -> None:
         self._refuse_windows_paths()
@@ -238,6 +250,8 @@ class _CreateParser(MultiPartParser):
             validate_upload_filename(file.filename or "")
         except UploadValidationError:
             raise invalid_form(name) from None
+        self._index[name] = self._index.get(name, -1) + 1
+        self._file_bytes = 0
         self.digests[id(file)] = hashlib.sha256()
 
     def _refuse_windows_paths(self) -> None:
@@ -255,12 +269,29 @@ class _CreateParser(MultiPartParser):
             raise self._too_large
         file = self._current_part.file
         if file is not None and id(file) in self.digests:
+            self._count_file(self._current_part.field_name, end - start)
             self.digests[id(file)].update(data[start:end])
         elif file is not None:
             self._payload_bytes += end - start
             if self._payload_bytes > self._limits.payload_max_bytes:
                 raise invalid_form()
         super().on_part_data(data, start, end)
+
+    def _count_file(self, name: str, size: int) -> None:
+        """Count one more piece of the current file.
+
+        Raises:
+            _FilesTooLargeError: The file or its group is over its limit now.
+        """
+        group = self._limits.group_of(name)
+        if group is None:
+            return
+        self._file_bytes += size
+        self._group_bytes[group.names] = self._group_bytes.get(group.names, 0) + size
+        if self._file_bytes > group.file_max_bytes:
+            raise _FilesTooLargeError(CreateProblem((name, self._index[name]), "too_large"))
+        if self._group_bytes[group.names] > group.max_bytes:
+            raise _FilesTooLargeError(CreateProblem((name,), "total_too_large"))
 
     def on_end(self) -> None:
         self.complete = True
@@ -279,19 +310,7 @@ def _fields[M: RequestModel](form: FormData, limits: FormLimits, model: type[M])
         text: str | bytes = sent.file.read(limits.payload_max_bytes + 1)
     else:
         text = sent
-    try:
-        return model.model_validate_json(text)
-    except ValidationError as exc:
-        raise RequestValidationError(
-            [
-                {
-                    "loc": ("body", _PAYLOAD, *declared_loc(model, error["loc"])),
-                    "msg": error["msg"],
-                    "type": error["type"],
-                }
-                for error in exc.errors()
-            ]
-        ) from None
+    return validated_body(model, text, _PAYLOAD)
 
 
 def _files(
@@ -364,6 +383,7 @@ async def multipart_form[M: RequestModel](
     *,
     limits: FormLimits,
     too_large: type[AppError] = TaskCreateRequestTooLargeError,
+    invalid: type[AppError] = TaskCreateInvalidError,
 ) -> AsyncIterator[tuple[M, dict[str, tuple[ReceivedFile, ...]]]]:
     """Read one bounded multipart request and close its spooled files on every exit.
 
@@ -372,6 +392,7 @@ async def multipart_form[M: RequestModel](
         model: The request model the ``payload`` part validates as.
         limits: The file parts the route takes and the size limits.
         too_large: The route's error for a request over its limits.
+        invalid: The route's error for a file or a group of files over its limit.
 
     Yields:
         The validated ``payload`` and the files by part name, each in the order sent with its
@@ -380,7 +401,9 @@ async def multipart_form[M: RequestModel](
     Raises:
         AppError: ``too_large``, when the parts' content is over
             ``limits.content_max_bytes``, or the declared or read body is over
-            ``limits.stream_max_bytes``.
+            ``limits.stream_max_bytes``. ``invalid``, naming the first file over its own
+            limit (``too_large``) or the part whose files are over theirs together
+            (``total_too_large``); the rest is not read.
         fastapi.exceptions.RequestValidationError: The body is not multipart, has an
             unknown, repeated or wrongly typed part, more files than a group takes, an
             unsafe file name, or a ``payload`` that is not JSON or does
@@ -400,6 +423,8 @@ async def multipart_form[M: RequestModel](
         form = await parser.parse()
     except MultiPartException:
         raise invalid_form() from None
+    except _FilesTooLargeError as error:
+        raise invalid(errors=[problem_detail(error.args[0])]) from None
     try:
         if not parser.complete:
             raise invalid_form()
@@ -416,6 +441,7 @@ async def guideline_form[M: RequestModel](
     *,
     limits: FormLimits,
     too_large: type[AppError] = TaskCreateRequestTooLargeError,
+    invalid: type[AppError] = TaskCreateInvalidError,
 ) -> AsyncIterator[GuidelineFormParts[M]]:
     """Read one request of a ``payload`` and the two guideline attachment groups.
 
@@ -425,6 +451,8 @@ async def guideline_form[M: RequestModel](
     Yields:
         The validated ``payload`` and the attachments, annotator group first.
     """
-    async with multipart_form(request, model, limits=limits, too_large=too_large) as parts:
+    async with multipart_form(
+        request, model, limits=limits, too_large=too_large, invalid=invalid
+    ) as parts:
         fields, files = parts
         yield GuidelineFormParts(fields=fields, attachments=guideline_attachments(files))

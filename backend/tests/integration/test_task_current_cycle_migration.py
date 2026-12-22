@@ -277,9 +277,9 @@ async def test_both_directions_run_in_one_transaction_with_rows(
 
     def up_down_up(connection: Connection) -> None:
         config = alembic_config(connection)
-        command.upgrade(config, "head")
+        command.upgrade(config, CURRENT_CYCLE_REVISION)
         command.downgrade(config, TARGET_AGREEMENT_REVISION)
-        command.upgrade(config, "head")
+        command.upgrade(config, CURRENT_CYCLE_REVISION)
 
     async with cycle_engine.begin() as conn:
         await conn.run_sync(up_down_up)
@@ -293,7 +293,7 @@ async def _point_at(conn: AsyncConnection, task_id: uuid.UUID, cycle_id: uuid.UU
 
 async def test_a_missing_cycle_is_refused_on_commit(cycle_engine: AsyncEngine) -> None:
     """指不到不存在的發布週期."""
-    scope = await write_scope(cycle_engine, "current-cycle-missing@example.test")
+    scope = await write_scope(cycle_engine, "current-cycle-missing@example.test", dataset=True)
 
     async with cycle_engine.connect() as conn:
         await _point_at(conn, scope.task_id, uuid.uuid4())

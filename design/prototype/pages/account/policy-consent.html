@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<!-- Spec: docs/specs/07-shared/06-policy-consent.mdx §登入後的同意畫面 (label-suite/label-suite#1243) -->
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="../../assets/logo/icon-colored.svg">
+  <title>Label Suite — 請先同意隱私政策與使用條款</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../assets/tokens.css" />
+  <link rel="stylesheet" href="../shared/button.css" />
+  <link rel="stylesheet" href="../shared/checkbox.css" />
+  <link rel="stylesheet" href="../shared/policy-consent.css" />
+  <!-- 外觀沿用這台瀏覽器的設定（規格 07-06 §登入後的同意畫面） -->
+  <script src="../../assets/theme-fouc.js"></script>
+  <style>
+    /* ── Reset ─────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-surface);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    /* 行高和其他帳號頁相同 */
+    html[lang] body { line-height: normal; }
+
+    /* ── Navbar ─────────────────────────────────────────────────── */
+    .navbar {
+      height: 64px;
+      background: var(--color-white);
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 32px;
+      position: sticky;
+      top: 0;
+      z-index: var(--z-sticky);
+    }
+    .navbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+    .navbar-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      flex-shrink: 0;
+      background: var(--color-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .navbar-logo svg {
+      width: 20px;
+      height: 20px;
+    }
+    .navbar-wordmark {
+      font-family: 'Crimson Pro', serif;
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--color-ink);
+      line-height: 1;
+    }
+    .lang-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 6px 12px;
+      background: var(--color-white);
+      color: var(--color-ink);
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      white-space: nowrap;
+    }
+    .lang-toggle:hover {
+      border-color: var(--color-primary);
+      background: var(--color-primary-soft-bg);
+    }
+    .lang-toggle svg { flex-shrink: 0; }
+
+    /* ── Main ───────────────────────────────────────────────────── */
+    .main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 16px;
+    }
+
+    /* ── Card ───────────────────────────────────────────────────── */
+    .card {
+      background: var(--color-white);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 40px 40px 36px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    /* ── Card Header ────────────────────────────────────────────── */
+    .card-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .card-logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      flex-shrink: 0;
+      background: var(--color-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card-logo svg {
+      width: 30px;
+      height: 30px;
+    }
+    .card-title {
+      font-family: 'Crimson Pro', serif;
+      font-weight: 700;
+      font-size: 22px;
+      color: var(--color-ink);
+      line-height: 1.3;
+      text-align: center;
+    }
+    .card-subtitle {
+      font-size: 15px;
+      color: var(--color-ink-muted);
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    /* 進頁時焦點落在標題，只是給螢幕閱讀器的起點，不是可以操作的東西，不畫外框 */
+    .card-title:focus { outline: none; }
+
+    /* ── Error Banner ───────────────────────────────────────────── */
+    .error-banner {
+      display: none;
+      align-items: flex-start;
+      gap: 8px;
+      background: var(--color-error-bg);
+      border: 1px solid var(--color-error-border);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 14px;
+      color: var(--color-error);
+      line-height: 1.4;
+    }
+    .error-banner.visible { display: flex; }
+    .error-banner svg { flex-shrink: 0; margin-top: 1px; }
+
+    /* ── Documents ──────────────────────────────────────────────── */
+    .docs {
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-slate-50);
+      padding: 14px 16px;
+    }
+    .docs-version { font-size: 13px; color: var(--color-ink-muted); line-height: 1.5; }
+    .docs-list { list-style: none; display: flex; flex-direction: column; margin-top: 4px; }
+    .docs-list li { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; }
+    .docs-list svg { flex: none; color: var(--color-primary); }
+
+    /* ── Form ───────────────────────────────────────────────────── */
+    .form { display: flex; flex-direction: column; gap: 16px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field-error { font-size: 12px; color: var(--color-error); line-height: 1.5; display: none; }
+    .field-error.visible { display: block; }
+
+    /* ── Buttons：同意沿用帳號頁的送出鈕，不同意是 shared/button.css 的 .btn-secondary ── */
+    .actions { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+    .submit-btn {
+      width: 100%;
+      height: 44px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: var(--color-cta);
+      color: var(--color-on-cta);
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .submit-btn:hover { background: var(--color-cta-hover); }
+    .submit-btn:active { transform: translateY(1px); }
+    .submit-btn:focus-visible { outline: 2px solid var(--color-cta); outline-offset: 2px; }
+    .actions .btn-secondary { width: 100%; min-height: 44px; font-family: 'Inter', sans-serif; font-size: 15px; }
+    .actions .btn-secondary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+    .actions button:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+    .actions .btn-secondary:disabled:hover { background: transparent; }
+
+    .decline-note { font-size: 13px; color: var(--color-ink-muted); line-height: 1.6; }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid color-mix(in srgb, var(--color-on-cta) 40%, transparent);
+      border-top-color: var(--color-on-cta);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Responsive ─────────────────────────────────────────────── */
+    @media (max-width: 767px) {
+      .navbar { height: 56px; padding: 0 16px; }
+      .navbar-logo { width: 28px; height: 28px; border-radius: 7px; }
+      .navbar-wordmark { font-size: 16px; }
+      .main { padding: 24px 16px; align-items: flex-start; }
+      .card { padding: 28px 20px 24px; border-radius: var(--radius-lg); }
+      .card-logo { width: 52px; height: 52px; border-radius: 13px; }
+    }
+
+    /* ── Accessibility ──────────────────────────────────────────── */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+
+  </style>
+</head>
+<body>
+
+  <!-- ── Navbar ─────────────────────────────────────────────────── -->
+  <header class="navbar" role="banner">
+    <a class="navbar-brand" href="#" aria-label="Label Suite 首頁">
+      <!-- Logo 32×32 -->
+      <div class="navbar-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="color: var(--color-on-cta)">
+          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="7" y1="7" x2="7.01" y2="7"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <span class="navbar-wordmark">Label Suite</span>
+    </a>
+    <button class="lang-toggle" id="langToggle" data-testid="lang-toggle" aria-label="切換語言" type="button">
+      <!-- Globe icon -->
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="2" y1="12" x2="22" y2="12"/>
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+      </svg>
+      <span id="langLabel" data-testid="lang-label">ZH</span>
+    </button>
+  </header>
+
+  <!-- ── Main ───────────────────────────────────────────────────── -->
+  <!-- 沒有側欄、工作頁籤與通知，也沒有關閉鈕：出口只有「同意並繼續」與「不同意並登出」。
+       頁面不聽 Esc，所以按了不會離開。文字由 applyLang() 填。 -->
+  <main class="main" role="main">
+    <div class="card" role="region" aria-labelledby="cardTitle">
+
+      <div class="card-header">
+        <!-- Logo 56×56 -->
+        <div class="card-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="color: var(--color-on-cta)">
+            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="7" y1="7" x2="7.01" y2="7"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h1 class="card-title" id="cardTitle" tabindex="-1"></h1>
+        <p class="card-subtitle" id="cardIntro" data-testid="consent-intro"></p>
+      </div>
+
+      <!-- 平台沒有回應：可以重試，勾選保留 -->
+      <div class="error-banner" id="errorBanner" data-testid="error-banner" role="alert" aria-live="assertive">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span id="errorMsg"></span>
+      </div>
+
+      <form class="form" id="consentForm" novalidate>
+        <div class="docs">
+          <p class="docs-version" id="docsVersion" data-testid="consent-version"></p>
+          <ul class="docs-list" id="docsList"></ul>
+        </div>
+
+        <div class="field" id="policyField"></div>
+
+        <div class="actions">
+          <button type="submit" class="submit-btn" id="acceptBtn" data-testid="consent-accept"></button>
+          <button type="button" class="btn-secondary" id="declineBtn" data-testid="consent-decline"></button>
+        </div>
+        <p class="decline-note" id="declineNote"></p>
+      </form>
+
+    </div>
+  </main>
+
+  <div class="policy-sr-only" id="loadingStatus" data-testid="loading-status" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="../shared/sidebar.js"></script>
+  <script src="../shared/policy-consent.js"></script>
+  <script src="../../assets/analytics.js"></script>
+  <script>
+    window.LabelSuiteAnalytics.init({
+      page: 'policy-consent',
+    });
+
+    const consent = window.LabelSuitePolicyConsent;
+    const NAV_TEXT = {
+      zh: { home: 'Label Suite 首頁', langToggle: '切換語言' },
+      en: { home: 'Label Suite home', langToggle: 'Switch language' },
+    };
+    const DASHBOARD = '../dashboard/dashboard.html';
+
+    /* 第一次同意（沒帶參數也是）或改版後再同意，只差說明那一句。 */
+    const consentState = consent.consentState || 'first';
+    let lang = window.LabelSuiteSharedSidebar.getStoredLang();
+    let sending = false;
+
+    const agree = consent.mountCheckbox(document.getElementById('policyField'), { linksInTabOrder: false });
+    const acceptBtn = document.getElementById('acceptBtn');
+    const declineBtn = document.getElementById('declineBtn');
+    const errorBanner = document.getElementById('errorBanner');
+    const getTrackingContext = () => ({ lang, consent_state: consentState });
+
+    function enterPlatform() {
+      window.LabelSuiteSharedSidebar.markLoggedIn();
+      window.location.href = DASHBOARD;
+    }
+
+    function paintVersion() {
+      document.getElementById('docsVersion').textContent = consent.text(lang, 'version', { version: consent.getVersion().current });
+    }
+
+    /* 送出中：spinner 取代「同意並繼續」的文字；兩個按鈕與勾選框都不能再按（第 5 條）。 */
+    function paintSending() {
+      acceptBtn.disabled = sending;
+      declineBtn.disabled = sending;
+      agree.box.disabled = sending;
+      if (sending) {
+        const spinner = document.createElement('span');
+        spinner.className = 'spinner';
+        spinner.setAttribute('role', 'img');
+        spinner.setAttribute('aria-label', consent.text(lang, 'loading'));
+        acceptBtn.replaceChildren(spinner);
+      } else {
+        acceptBtn.textContent = consent.text(lang, 'accept');
+      }
+      document.getElementById('loadingStatus').textContent = sending ? consent.text(lang, 'loading') : '';
+    }
+
+    function applyLang(l) {
+      const nextLang = l === 'en' ? 'en' : 'zh';
+      lang = window.LabelSuiteSharedSidebar.applyGlobalLanguage(nextLang, {
+        langToggleAria: NAV_TEXT[nextLang].langToggle,
+        labelIds: ['langLabel'],
+        toggleIds: ['langToggle'],
+      });
+      document.title = 'Label Suite — ' + consent.text(lang, 'title');
+      document.getElementById('cardTitle').textContent = consent.text(lang, 'title');
+      document.getElementById('cardIntro').textContent = consent.text(lang, consentState === 'updated' ? 'introUpdated' : 'introFirst');
+      document.getElementById('docsList').replaceChildren(...consent.docs.map((doc) => {
+        const li = document.createElement('li');
+        /* Lucide file-text */
+        li.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>';
+        li.append(consent.link(doc, lang));
+        return li;
+      }));
+      declineBtn.textContent = consent.text(lang, 'decline');
+      document.getElementById('declineNote').textContent = consent.text(lang, 'declineNote');
+      document.querySelector('.navbar-brand').setAttribute('aria-label', NAV_TEXT[lang].home);
+      paintVersion();
+      paintSending();
+      /* 換語言：勾選保留，錯誤先清掉（§畫面文字）。 */
+      agree.paint(lang);
+      errorBanner.classList.remove('visible');
+    }
+
+    document.getElementById('langToggle').addEventListener('click', () => {
+      const previousLang = lang;
+      applyLang(lang === 'zh' ? 'en' : 'zh');
+      window.LabelSuiteAnalytics.track('prototype_lang_switched', {
+        source: 'policy_consent_lang_toggle',
+        from_lang: previousLang,
+        to_lang: lang,
+      });
+    });
+
+    document.getElementById('consentForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (sending) return;
+      errorBanner.classList.remove('visible');
+      agree.clearError();
+      if (agree.isMissing()) {
+        agree.showError(lang, 'notChecked');
+        agree.box.focus();
+        return;
+      }
+
+      sending = true;
+      paintSending();
+      const outcome = consent.takeSubmitOutcome();
+      if (outcome === 'loading') return; // ?sim_consent_submit=loading：停在送出中
+      await new Promise(r => setTimeout(r, 800));
+
+      if (outcome === 'ok') {
+        window.LabelSuiteAnalytics.track('prototype_policy_consent_accepted', getTrackingContext());
+        enterPlatform();
+        return;
+      }
+
+      sending = false;
+      paintSending();
+      if (outcome === 'changed') {
+        /* 送出前剛好改版：不留紀錄，換成新的版本，請他重新勾選（S43）。 */
+        paintVersion();
+        agree.box.checked = false;
+        agree.showError(lang, 'justChanged');
+        agree.box.focus();
+      } else {
+        /* 平台沒有回應：停在原處，勾選保留，可以再按一次（S44）。 */
+        document.getElementById('errorMsg').textContent = consent.text(lang, 'noResponse');
+        errorBanner.classList.add('visible');
+        acceptBtn.focus();
+      }
+    });
+
+    /* 不同意：這一台登出、回到登入頁，不再多問一次；下次登入再問（第 4 條）。 */
+    declineBtn.addEventListener('click', () => {
+      window.LabelSuiteAnalytics.track('prototype_policy_consent_declined', getTrackingContext());
+      window.LabelSuiteSharedSidebar.clearLoggedIn();
+      window.location.href = consent.pageUrl('./login.html', consentState);
+    });
+
+    /* ── Init ──────────────────────────────────────────────────── */
+    if (consent.docs.length === 0) {
+      /* 停在這一頁時功能被關掉：重新整理就進入儀表板（S52）。 */
+      enterPlatform();
+    } else {
+      applyLang(lang);
+      /* 嵌在規格書的 iframe 裡時不搶焦點。 */
+      if (window.top === window.self) document.getElementById('cardTitle').focus();
+      window.LabelSuiteAnalytics.trackPageView('policy-consent', getTrackingContext);
+    }
+  </script>
+</body>
+</html>

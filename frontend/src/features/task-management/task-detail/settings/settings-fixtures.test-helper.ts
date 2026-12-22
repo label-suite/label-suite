@@ -112,6 +112,7 @@ export function settingsData(
     },
     review: { reviewerCount: 0, arbiterCount: 0 },
     resetSettings: [],
+    totalItemCount: null,
     ...overrides,
   };
 }
