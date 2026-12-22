@@ -1003,6 +1003,21 @@
         }
       },
       "browser": "reads"
+    },
+    {
+      "name": "columnNamedLikeABuiltIn",
+      "note": "A column named like an object built-in is missing where the record has no key of its own.",
+      "text": "[{\"constructor\":1},{\"a\":1}]",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["constructor", "a"],
+        "missing": {
+          "constructor": 1,
+          "a": 1
+        }
+      }
     }
   ]
 }
