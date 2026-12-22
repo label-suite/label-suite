@@ -2659,6 +2659,150 @@
       "status": "moved",
       "issue": 962,
       "note": "Added by a new spec page (#960); no test yet. #962 builds the consent to the privacy policy and terms of use."
+    },
+    {
+      "id": "02-01-S96",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S98",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S99",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S100",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S101",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S102",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S103",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S104",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S105",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S106",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S107",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1212); no test yet. #736 builds the annotator layout of the dashboard."
+    },
+    {
+      "id": "07-01-S17",
+      "status": "moved",
+      "issue": 773,
+      "note": "Handed over by the sidebar-nav change (#720); no test yet. #773 builds the annotation list the sidebar opens."
+    },
+    {
+      "id": "04-01-S195",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1221); no test yet. #773 builds opening the list and its role in use."
+    },
+    {
+      "id": "04-02-S313",
+      "status": "moved",
+      "issue": 777,
+      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+    },
+    {
+      "id": "04-02-S314",
+      "status": "moved",
+      "issue": 777,
+      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+    },
+    {
+      "id": "04-02-S315",
+      "status": "moved",
+      "issue": 777,
+      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+    },
+    {
+      "id": "04-02-S316",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S317",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S318",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S319",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S320",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S321",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S322",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S323",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
     }
   ]
 }
