@@ -39,7 +39,7 @@
 
 拿掉各自的外觀，改傳選項，目標照 §對話框對照。開發者頁的 `frontend/src/pages/dev-tab-fixtures/fixture-unsaved.tsx` 也用共用對話框，預設尺寸，不改。路徑除另外寫明的，都在 `frontend/src/features/` 之下。每個 task 先把自己的目錄加進 `frontend/src/styles/shared-look.test.ts` 的掃描範圍並確認紅燈，再改檔案。
 
-- [ ] 4.1 外殼。先在 `shared-look.test.ts` 加規則（D4）：只看 `DialogContent`、`DialogHeader`、`DialogFooter`、`DialogTitle` 自己的 `className`，面板不得寫寬度、內距、圓角、陰影，標題區不得寫內距，按鈕列不得寫上框線、內距、排列方向，標題不得寫字體、字級、字重。用假的字串證明：四個元素各一個違規會回報檔案與類別；裡層元素的 `rounded-md` 不回報；標題區的 `mb-(--space-md)` 與標題的 `text-error` 不回報。掃描 `frontend/src/components/app-shell/`，再改 `frontend/src/components/app-shell/shortcut-overview.tsx`：`lg`。驗證：`pnpm --filter frontend exec vitest run src/styles src/components/app-shell`；E2E `app-shell/sidebar.spec.ts` [@frontend-developer]
+- [x] 4.1 外殼。先在 `shared-look.test.ts` 加規則（D4）：只看 `DialogContent`、`DialogHeader`、`DialogFooter`、`DialogTitle` 自己的 `className`，面板不得寫寬度、內距、圓角、陰影，標題區不得寫內距，按鈕列不得寫上框線、內距、排列方向，標題不得寫字體、字級、字重。用假的字串證明：四個元素各一個違規會回報檔案與類別；裡層元素的 `rounded-md` 不回報；標題區的 `mb-(--space-md)` 與標題的 `text-error` 不回報。掃描 `frontend/src/components/app-shell/`，再改 `frontend/src/components/app-shell/shortcut-overview.tsx`：`lg`。驗證：`pnpm --filter frontend exec vitest run src/styles src/components/app-shell`；E2E `app-shell/sidebar.spec.ts` [@frontend-developer]
 - [ ] 4.2 系統管理。掃描加 `features/admin/`；先在 `admin/user-management/user-writes.test.tsx`、`user-delete.test.tsx` 斷言標題區是 `mb-(--space-md)`、按鈕列有分隔線而沒有自己的外距。再改： [@frontend-developer]
   - `admin/role-settings/discard-changes-dialog.tsx`：`sm`，拿掉 `pr-0`，文字維持置中
   - `admin/user-management/delete-user-dialog.tsx`、`disable-user-dialog.tsx`：`sm`、`divided`；`DialogHeader` 加 `mb-(--space-md)`；標題維持 `text-error`
