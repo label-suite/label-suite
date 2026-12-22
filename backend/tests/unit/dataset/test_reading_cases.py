@@ -19,6 +19,7 @@ from app.modules.dataset.record_reader import (
     DatasetFileError,
     ReadLimits,
     RecordProblem,
+    SourceRecord,
     iter_records,
 )
 
@@ -107,3 +108,25 @@ def test_reading_stops_at_the_first_broken_line() -> None:
     assert rows == [1, 2]
     assert (caught.value.code, caught.value.row_no) == ("invalid_json", 3)
     assert "CANARY" not in repr(caught.value) + str(caught.value)
+
+
+@pytest.mark.parametrize("window", [1, 40, 65_536])
+def test_flat_and_nested_records_give_the_same_parts(window: int) -> None:
+    """The quick way of reading a flat record must cut out exactly what the thorough one does."""
+    flat = '{ "a" : "x,\\"b\\":1" ,"b":-1.50E+3,\t"\\u0063\\"" :null,"d":"" , "e":true}'
+    nested = flat[:-1] + ',"z":[]}'
+    bracket = flat[:-1] + ',"z":"[{"}'
+    content = f"[{flat},{flat},{nested},{nested},{flat},{bracket},{flat},{{}},{flat}]".encode()
+
+    records = list(iter_records(io.BytesIO(content), [], ReadLimits(window=window)))
+
+    members = ['"a" : "x,\\"b\\":1"', '"b":-1.50E+3', '"\\u0063\\"" :null', '"d":""', '"e":true']
+    last = {3: ['"z":[]'], 4: ['"z":[]'], 6: ['"z":"[{"']}
+    assert len(records) == 9
+    for record in records:
+        assert isinstance(record, SourceRecord)
+        expected = [] if record.row_no == 8 else [*members, *last.get(record.row_no, [])]
+        assert record.members == expected
+        assert len(record.names) == len(record.values) == len(expected)
+    assert records[0].names == ["a", "b", 'c"', "d", "e"]  # type: ignore[union-attr]
+    assert records[0].values == ['x,"b":1', -1500.0, None, "", True]  # type: ignore[union-attr]

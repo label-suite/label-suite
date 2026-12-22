@@ -8,7 +8,7 @@ scanner decode each name and value, so the text between them can be cut out as i
 import json
 import re
 from collections.abc import Callable
-from math import isfinite
+from math import inf, isfinite
 from typing import Literal, cast
 
 from app.modules.dataset.json_window import match_end
@@ -18,6 +18,7 @@ __all__ = [
     "RefusedObjectError",
     "RefusedObjectCode",
     "nesting",
+    "read_flat_object",
     "read_object",
     "read_string",
 ]
@@ -29,6 +30,9 @@ type ObjectMembers = tuple[list[str], list[object], list[str]]
 _SPACE = " \t\n\r"
 _SPACES = re.compile(r"[ \t\n\r]*+")
 _BRACKETS = re.compile(r'"(?:[^"\\]|\\.)*+"|[\[\]{}]')
+_STRING = r'"[^"\\]*+(?:\\.[^"\\]*+)*+"'
+_FLAT_MEMBER = re.compile(rf"{_STRING}[ \t\n\r]*+:[ \t\n\r]*+(?:{_STRING}|[-+.0-9A-Za-z]++)")
+"""One member of a valid object whose value is neither an array nor an object."""
 
 
 class RefusedObjectError(Exception):
@@ -73,6 +77,15 @@ _scan_value = cast(
             parse_float=_number,
             parse_int=_number,
             parse_constant=_constant,
+        )
+    )["scan_once"],
+)
+# Without a Python call for every number: a flat object shows an infinite one at a glance.
+_scan_flat = cast(
+    Callable[[str, int], tuple[object, int]],
+    vars(
+        json.JSONDecoder(
+            object_pairs_hook=_unique, parse_float=float, parse_int=float, parse_constant=_constant
         )
     )["scan_once"],
 )
@@ -132,6 +145,35 @@ def read_object(text: str, pos: int) -> tuple[ObjectMembers, int]:
         if text[pos] != ",":
             raise IndexError
         pos += 1
+
+
+def read_flat_object(text: str, pos: int) -> tuple[ObjectMembers, int] | None:
+    """Do what ``read_object`` does in half the time, when no value is an array or object.
+
+    The compiled scanner checks and decodes the whole object at once; one pattern then cuts
+    the members out, which only works without nesting.
+
+    Args:
+        text: As for ``read_object``.
+        pos: Where the object starts.
+
+    Returns:
+        What ``read_object`` returns, or ``None`` when it has to do it.
+
+    Raises:
+        StopIteration, ValueError, RefusedObjectError, RecursionError: As ``read_object``; a
+            repeated first-level name is refused here already.
+    """
+    fields, end = _scan_flat(text, pos)
+    if text.count("{", pos, end) + text.count("[", pos, end) > 1 or not isinstance(fields, dict):
+        return None
+    values = list(fields.values())
+    if inf in values or -inf in values:
+        raise RefusedObjectError("unsupported_number")
+    members = _FLAT_MEMBER.findall(text, pos + 1, end)
+    if len(members) != len(values):
+        return None
+    return (list(fields), values, members), end
 
 
 def read_string(text: str, pos: int) -> str | None:

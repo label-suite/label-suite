@@ -16,7 +16,13 @@ from dataclasses import dataclass, field
 from typing import BinaryIO, Literal
 
 from app.modules.dataset.file_form import is_read_by_line, open_text
-from app.modules.dataset.json_object import RefusedObjectError, nesting, read_object, read_string
+from app.modules.dataset.json_object import (
+    RefusedObjectError,
+    nesting,
+    read_flat_object,
+    read_object,
+    read_string,
+)
 from app.modules.dataset.json_window import (
     JsonSyntaxError,
     NotUtf8Error,
@@ -152,6 +158,8 @@ class _FileReader:
         self._columns = columns
         self._names: list[str] | None = None
         self._by_line = False
+        self._flat = True
+        """The record before had no array and no object in it, so the next may have none."""
         self._line = 0
 
     def read(
@@ -334,7 +342,8 @@ class _FileReader:
         while True:
             text, start = window.text, window.pos
             try:
-                (names, values, members), end = read_object(text, start)
+                found = read_flat_object(text, start) if self._flat else None
+                (names, values, members), end = found or read_object(text, start)
             except RefusedObjectError as error:
                 refused = error.code
             except RecursionError:
@@ -369,6 +378,7 @@ class _FileReader:
             if len(text[start:end].encode("utf-8")) > limits.max_record_bytes:
                 return "record_too_large"
         brackets = text.count("[", start, end) + text.count("{", start, end)
+        self._flat = brackets == 1
         if brackets > limits.max_nesting and nesting(text[start:end]) > limits.max_nesting:
             return "too_deep"
         return None
