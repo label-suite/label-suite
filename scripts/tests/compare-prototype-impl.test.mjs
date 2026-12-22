@@ -277,6 +277,28 @@ test("notData names what a fixed token painted in both themes", () => {
   assert.deepEqual(judged([0, 1, 0, 1], [0, 1, 1, 1], own), []);
 });
 
+test("one border side in a token colour is enough to refuse border-color as data", () => {
+  const [RED, BLUE, TASK] = [
+    [1, 0, 0, 1],
+    [0, 0, 1, 1],
+    [0, 1, 0, 1],
+  ];
+  const side = (error, top) => ({
+    raw: raw({
+      width: "1px",
+      style: "solid",
+      colors: each(SIDES, (s) => `border-${s}-color`, [top, TASK, TASK, TASK]),
+    }),
+    tokens: { "--color-error": error },
+  });
+  const judged = (light, dark) => notData(["border-color"], [side(RED, light), side(BLUE, dark)]);
+  assert.equal(judged(RED, BLUE).length, 1);
+  assert.match(judged(RED, BLUE)[0], /^border-color is the design token --color-error;/);
+  assert.deepEqual(judged(TASK, TASK), []);
+  // The token in one theme only is a coincidence of the task's colour.
+  assert.deepEqual(judged(RED, TASK), []);
+});
+
 test("only a colour can be data, and an exception names its row and the approved values", () => {
   const refuses = (extra, pattern) => assert.throws(() => parseMapping(mapping(extra)), pattern);
   refuses({ dataColors: ["border-radius"] }, /dataColors/);

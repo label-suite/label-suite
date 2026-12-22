@@ -403,19 +403,19 @@ export function compareStyles(prototype, frontend) {
 // `sides` holds the frontend's { raw, tokens: { name: colour } } of each theme;
 // a task's own colour can meet a token's value in one theme, never in both.
 export function notData(dataColors, sides) {
-  const painted = ({ raw, tokens }, property) => {
-    const names =
-      property === "border-color" ? COLORS.filter((_, i) => hasBorder(raw, i)) : [property];
-    if (names.length === 0) return [];
-    return Object.keys(tokens).filter((t) =>
-      names.every((name) => sameColor(raw.colors[name], tokens[t])),
-    );
-  };
+  const isPainted = (name) =>
+    !COLORS.includes(name) || sides.every(({ raw }) => hasBorder(raw, COLORS.indexOf(name)));
+  const fixed = Object.keys(sides[0].tokens).filter((token) => !token.startsWith("--data-"));
   return dataColors.flatMap((property) => {
-    const [first, ...rest] = sides.map((side) => painted(side, property));
-    const names = first
-      .filter((name) => !name.startsWith("--data-"))
-      .filter((name) => rest.every((other) => other.includes(name)));
+    // Each border side is judged alone: one side in a token colour is enough.
+    const painted = (property === "border-color" ? COLORS : [property]).filter(isPainted);
+    const names = fixed.filter((token) =>
+      painted.some((name) =>
+        sides.every(
+          ({ raw, tokens }) => token in tokens && sameColor(raw.colors[name], tokens[token]),
+        ),
+      ),
+    );
     if (names.length === 0) return [];
     return [
       `${property} is the design token ${names.join(", ")}; use a task whose colours are no design tokens, or register an exception with the approved value`,
