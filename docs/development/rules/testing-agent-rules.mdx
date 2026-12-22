@@ -43,7 +43,7 @@ updatedAt: '2026-11-30'
 
 :::note{title="T1 的反例與檢查方式" collapsible}
 - **反例**：`e2e/annotation/submit.spec.ts` 裡其實是用 httpx 打 `/api/v1/...`（那是 integration）；用 Playwright 驗一個日期格式化函式
-- **檢查方式**：e2e 的位置由 CI 的 `e2e` job 在跑旅程前先跑 `pnpm --filter e2e test:static`，其中一項要求每個 spec 都在 `e2e/<module>/<page>.spec.ts`（同一支檢查另擋 spec 與共用檔裡的固定時間等待、設定檔以外的主機與埠，以及 `shared/fixtures/` 底下的非 TypeScript 檔）
+- **檢查方式**：e2e 的位置由 CI 的 `e2e-checks` job 跑 `pnpm --filter e2e test:static` 檢查，其中一項要求每個 spec 都在 `e2e/<module>/<page>.spec.ts`（同一支檢查另擋 spec 與共用檔裡的固定時間等待、設定檔以外的主機與埠，以及 `shared/fixtures/` 底下的非 TypeScript 檔）
 - **審查**：程式審查對照主責模組、同目錄測試與實際搬移的路徑引用，也核對測試名稱是否描述行為。
 :::
 
@@ -196,7 +196,8 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 :::note{title="T8 的反例與檢查方式" collapsible}
 - **反例**：`page.locator('.task-row > td:nth-child(3)')`；`await page.waitForTimeout(3000)`；在每個 spec 開頭走一次登入表單
-- **檢查方式**：CI 的 `e2e` job 在跑旅程前先跑 `pnpm --filter e2e test:static`，`e2e/static/e2e-static-checks.mjs` 在 `*.spec.ts` 與 `shared/**` 裡找 `waitForTimeout(`、`setTimeout(`、`sleep(` 這類固定等待，並在 `e2e/` 中 `playwright.config.ts` 以外的每個檔案找 `localhost`、`127.0.0.1` 與埠號，命中即失敗。CSS locator **待建置**；一個 spec 一條旅程、不各自重新登入沒有機械檢查，靠審查
+- **檢查方式**：CI 的 `e2e-checks` job 跑 `pnpm --filter e2e test:static`，`e2e/static/e2e-static-checks.mjs` 在 `*.spec.ts` 與 `shared/**` 裡找 `waitForTimeout(`、`setTimeout(`、`sleep(` 這類固定等待，並在 `e2e/` 中 `playwright.config.ts` 以外的每個檔案找 `localhost`、`127.0.0.1` 與埠號，命中即失敗。CSS locator **待建置**；一個 spec 一條旅程、不各自重新登入沒有機械檢查，靠審查
+- **CI 的分份**：旅程分成五份平行跑，每份有自己的資料庫，所以 spec 不得依賴其他 spec 檔先跑過或留下的資料；`test.skip` 會讓 `e2e` 因為「清單上的測試沒有跑」而失敗（作法見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)）
 :::
 
 ### T9 開發前要落實的自動 gate
@@ -378,6 +379,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | CI 的 E2E 旅程分成五份平行跑，每份上限 25 分鐘（[T8](#t8-e2e-的選擇器設定與等待)）；理由見 [ADR-003 的決策紀錄](../adr/003-backend-architecture.mdx#決策紀錄) | 單一 `e2e` job、上限 60 分鐘 | [#1165](https://github.com/label-suite/label-suite/issues/1165) |
 | 2026-12-17 | CI 的 `e2e` job 上限由 40 分鐘改為 60 分鐘（[T8](#t8-e2e-的選擇器設定與等待)）；理由是旅程已增到約 792 個測試，執行機的快慢差異在 1.09 到 1.83 倍之間，40 分鐘在慢的執行機上會先被取消 | `e2e` job 上限 40 分鐘 | [#1122](https://github.com/label-suite/label-suite/issues/1122) |
 | 2026-12-14 | 架構 lint 放 `backend/tests/lint/`、不屬三層，T3 的 lint 與行為區分改為已建置；T4、T5、T9 的測試指令改為 `-m "not redis and not lint"`，T9 的型別檢查範圍加 `tests/support`、import 邊界列加架構 lint 步驟 | T3 的區分標「待建置」；兩個資料庫輪都收 lint 測試 | [#1049](https://github.com/label-suite/label-suite/issues/1049) |
 | 2026-12-12 | CI 的 `e2e` job 上限由 30 分鐘改為 40 分鐘（[T8](#t8-e2e-的選擇器設定與等待)）；理由是全套旅程在 CI 已跑到約 27 分鐘，加上執行機約 3 分鐘的快慢差異就會在上限前被取消 | `e2e` job 上限 30 分鐘 | [#760](https://github.com/label-suite/label-suite/issues/760) |

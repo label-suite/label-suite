@@ -1,7 +1,7 @@
 // Browser tests for scripts/compare-prototype-styles.mjs: they open real pages
 // in Playwright's Chromium, so they need `pnpm install` and
 // `pnpm --filter e2e exec playwright install chromium`. CI runs this file in
-// the e2e job, right after it installs Chromium; the scripts-tests jobs
+// the e2e-checks job, right after it installs Chromium; the scripts-tests jobs
 // install no browser and leave it out. pnpm test:scripts runs it through its
 // glob. Locally, without a browser every test is skipped with the reason;
 // under CI=true a missing browser fails instead, so a broken install shows.

@@ -1,7 +1,7 @@
 /**
- * The only place that reads E2E_BASE_URL, E2E_API_URL and E2E_TARGET and holds
- * their local defaults (testing-agent-rules T8; system-design D8, D8a; #568
- * system-design D5).
+ * The only place that reads E2E_BASE_URL, E2E_API_URL, E2E_TARGET and
+ * E2E_WITHOUT_CHROMIUM and holds their local defaults (testing-agent-rules T8;
+ * system-design D8, D8a; #568 system-design D5).
  *
  * Two ways to run:
  *
@@ -49,6 +49,10 @@
  *   (matrix-ceiling); admin/role-settings-stored-ceiling.spec.ts writes a
  *   task cell outside the PRD ceiling on, so the stored matrix is refused
  *   whole until it puts the cell back, and it runs last (matrix-corrupt).
+ * - E2E_WITHOUT_CHROMIUM=true lets those three groups follow the setup project
+ *   instead of the chromium project, in the same order. Only CI sets it, for
+ *   the part that runs them alone on a database of its own while other parts
+ *   run the chromium project (ci.yml, e2e-parts).
  * - The backend has a mail service and Google sign-in configured, with
  *   placeholder credentials, so the sign-in page shows both entrances
  *   (self-register design D14). Its mail goes to a third web server, the mail
@@ -144,6 +148,9 @@ function portOf(url: URL): string {
 /** Whether to target a running public entry point instead of dev servers. */
 const targetsCompose = process.env.E2E_TARGET === "compose";
 
+/** Whether the matrix projects run without the chromium project before them (one CI part). */
+const withoutChromium = process.env.E2E_WITHOUT_CHROMIUM === "true";
+
 /** Settings shared by both ways to run. */
 const shared = {
   testDir: ".",
@@ -209,7 +216,7 @@ function devServerConfig(): Config {
         workers: 1,
         testIgnore: [...DEV_IGNORE, ...MATRIX_CEILING, ...MATRIX_CORRUPT],
         use: { ...devices["Desktop Chrome"] },
-        dependencies: ["chromium"],
+        dependencies: [withoutChromium ? "setup" : "chromium"],
       },
       // Journeys that save the whole matrix: not beside matrix-exclusive, whose
       // saves would move the version under them (role-ceiling-fixed-cells

@@ -46,6 +46,8 @@ const CONDITIONAL_JOBS = {
   "backend-postgres": "backend",
   "backend-redis": "backend",
   frontend: "frontend",
+  "e2e-checks": "e2e",
+  "e2e-parts": "e2e",
   e2e: "e2e",
   coverage: "frontend",
   "api-contract": "api_contract",
@@ -145,7 +147,8 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
       const found = job(name);
       const needs = [].concat(found.needs ?? []);
       assert.ok(needs.includes("changes"), `${name} must need changes`);
-      if (name !== "coverage") {
+      // coverage and e2e judge other jobs' results; their own tests check their conditions.
+      if (name !== "coverage" && name !== "e2e") {
         assert.equal(
           found.if,
           changesCondition(output),
@@ -195,7 +198,8 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
 
   test("frontend and e2e keep their own wider conditions, so a frontend-only change still runs them", () => {
     assert.equal(job("frontend").if, changesCondition("frontend"));
-    assert.equal(job("e2e").if, changesCondition("e2e"));
+    assert.equal(job("e2e-checks").if, changesCondition("e2e"));
+    assert.equal(job("e2e-parts").if, changesCondition("e2e"));
   });
 
   test("no job reads the removed code output", () => {
@@ -749,19 +753,21 @@ describe("C5: frontend", () => {
   });
 });
 
-describe("C8: e2e", () => {
-  test("gives the whole suite sixty minutes", () => {
-    // The suite grew to about 792 tests, and runner speed varies 1.09-1.83x.
-    assert.equal(job("e2e")["timeout-minutes"], 60);
-  });
-
-  test("runs test:static before the Playwright run", () => {
+describe("C8: the e2e checks that run once", () => {
+  test("runs the static checks, then Chromium, then the browser tests and the full list", () => {
     const order = [
-      requireStep("e2e", /\bpnpm install --frozen-lockfile\b/),
-      requireStep("e2e", /\buv sync --locked\b/),
-      requireStep("e2e", /\be2e test:static\b/),
-      requireStep("e2e", /\bplaywright install --with-deps chromium\b/),
-      requireStep("e2e", /\bpnpm --filter e2e test\s*$/m),
+      requireStep("e2e-checks", /\bpnpm install --frozen-lockfile\b/),
+      requireStep("e2e-checks", /\be2e test:static\b/),
+      requireStep("e2e-checks", /\bplaywright install --with-deps chromium\b/),
+      requireStep(
+        "e2e-checks",
+        /^node --test scripts\/tests\/compare-prototype-styles-browser\.test\.mjs\s*$/m,
+      ),
+      requireStep(
+        "e2e-checks",
+        /^node --test scripts\/tests\/sample-tasks-browser\.test\.mjs\s*$/m,
+      ),
+      requireStep("e2e-checks", /\bplaywright test --list --reporter=json\s*$/m),
     ];
     assert.deepEqual(
       order,
@@ -770,51 +776,134 @@ describe("C8: e2e", () => {
     assert.equal(new Set(order).size, order.length, "each command is its own step");
   });
 
-  test("runs the style comparison browser tests right after Chromium is installed", () => {
-    const install = requireStep("e2e", /\bplaywright install --with-deps chromium\b/);
-    const browser = requireStep(
-      "e2e",
-      /^node --test scripts\/tests\/compare-prototype-styles-browser\.test\.mjs\s*$/m,
-    );
-    assert.equal(browser, install + 1);
-  });
-
-  test("runs the sample task browser tests after Chromium is installed and before the journeys", () => {
-    const install = requireStep("e2e", /\bplaywright install --with-deps chromium\b/);
-    const browser = requireStep(
-      "e2e",
-      /^node --test scripts\/tests\/sample-tasks-browser\.test\.mjs\s*$/m,
-    );
-    const journeys = requireStep("e2e", /\bpnpm --filter e2e test\s*$/m);
-    assert.ok(install < browser && browser < journeys);
+  test("no part repeats them", () => {
+    assert.doesNotMatch(JSON.stringify(job("e2e-parts")), /test:static|node --test|--list/);
   });
 
   test("leaves the opt-in sample task stack test out of CI", () => {
     assert.doesNotMatch(readFileSync(WORKFLOW_PATH, "utf8"), /sample-tasks-stack/);
   });
 
-  test("installs the backend from the backend directory", () => {
-    const step = job("e2e").steps[requireStep("e2e", /\buv sync --locked\b/)];
-    assert.ok(
-      /\bcd backend\b/.test(step.run) || step["working-directory"] === "backend",
-      "uv sync --locked must run in backend/",
-    );
+  test("uploads the full list for the e2e job", () => {
+    const uploads = uploadSteps("e2e-checks");
+    assert.equal(uploads.length, 1);
+    assert.equal(uploads[0].with.name, "e2e-list");
+    assert.equal(uploads[0].with["if-no-files-found"], "error");
+  });
+});
+
+describe("C8: the e2e parts (issue #1165)", () => {
+  const JOURNEYS = /\bpnpm --filter e2e test \$\{\{ matrix\.select \}\}/;
+
+  test("are four shards of the chromium project and one part with the matrix projects", () => {
+    // --shard splits only the projects named on the command line, so each shard names chromium
+    // alone. matrix-corrupt is the last of the chained matrix projects and pulls in the others.
+    assert.deepEqual(job("e2e-parts").strategy.matrix.include, [
+      { part: 1, select: "--project=chromium --shard=1/4" },
+      { part: 2, select: "--project=chromium --shard=2/4" },
+      { part: 3, select: "--project=chromium --shard=3/4" },
+      { part: 4, select: "--project=chromium --shard=4/4" },
+      { part: "matrix", select: "--project=matrix-corrupt", without_chromium: "true" },
+    ]);
   });
 
-  test("the report upload runs only on failure and fails when the report is missing", () => {
-    const uploads = uploadSteps("e2e");
-    assert.equal(uploads.length, 1);
-    assert.equal(uploads[0].if, "failure()");
-    assert.match(uploads[0].with.path, /e2e\/playwright-report/);
-    assert.equal(uploads[0].with["if-no-files-found"], "error");
+  test("a failing part does not cancel the others, and each has twenty-five minutes", () => {
+    assert.equal(job("e2e-parts").strategy["fail-fast"], false);
+    assert.equal(job("e2e-parts")["timeout-minutes"], 25);
+  });
+
+  test("no part carries the check name e2e", () => {
+    assert.equal(job("e2e-parts").name, "e2e (${{ matrix.part }})");
+  });
+
+  test("install everything before the journeys, the backend from its own directory", () => {
+    const sync = requireStep("e2e-parts", /\buv sync --locked\b/);
+    const order = [
+      requireStep("e2e-parts", /\bpnpm install --frozen-lockfile\b/),
+      sync,
+      requireStep("e2e-parts", /\bplaywright install --with-deps chromium\b/),
+      requireStep("e2e-parts", JOURNEYS),
+    ];
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => a - b),
+    );
+    assert.match(job("e2e-parts").steps[sync].run, /\bcd backend\b/);
+  });
+
+  test("the journeys step writes the JSON report the e2e job counts", () => {
+    const step = job("e2e-parts").steps[requireStep("e2e-parts", JOURNEYS)];
+    assert.match(step.run, /--reporter=list,html,json\s*$/);
+    assert.equal(step.env.E2E_WITHOUT_CHROMIUM, "${{ matrix.without_chromium }}");
+    assert.match(step.env.PLAYWRIGHT_JSON_OUTPUT_FILE, /e2e-ran-\$\{\{ matrix\.part \}\}\.json$/);
+  });
+
+  test("a failing part uploads its report, a passing part its results, each under its own name", () => {
+    const [report, ran, ...rest] = uploadSteps("e2e-parts");
+    assert.equal(rest.length, 0);
+    assert.equal(report.if, "failure()");
+    assert.equal(report.with.name, "playwright-report-${{ matrix.part }}");
+    assert.equal(report.with.path, "e2e/playwright-report");
+    assert.equal(report.with["if-no-files-found"], "error");
+    assert.equal("if" in ran, false);
+    assert.equal(ran.with.name, "e2e-ran-${{ matrix.part }}");
+    assert.equal(ran.with["if-no-files-found"], "error");
   });
 
   test("no other step is conditional or allowed to fail", () => {
-    for (const step of job("e2e").steps) {
-      if (step.uses?.startsWith("actions/upload-artifact@")) continue;
-      assert.equal("if" in step, false, JSON.stringify(step));
-      assert.equal("continue-on-error" in step, false, JSON.stringify(step));
+    for (const name of ["e2e-checks", "e2e-parts", "e2e"]) {
+      for (const step of job(name).steps) {
+        if (step.with?.name?.startsWith("playwright-report")) continue;
+        assert.equal("if" in step, false, JSON.stringify(step));
+        assert.equal("continue-on-error" in step, false, JSON.stringify(step));
+      }
     }
+  });
+});
+
+describe("C8: the e2e check (issue #1165)", () => {
+  test("keeps the name and waits for changes, the checks and every part", () => {
+    assert.equal(job("e2e").name, "e2e");
+    assert.deepEqual(job("e2e").needs, ["changes", "e2e-checks", "e2e-parts"]);
+  });
+
+  // A skipped check passes, so the job may be skipped only when changes said e2e is not needed:
+  // always() keeps it from being skipped after a failed or cancelled part.
+  test("is skipped only when changes succeeded and e2e is not needed", () => {
+    assert.equal(job("e2e").if, changesCondition("e2e").replace("!cancelled()", "always()"));
+  });
+
+  test("its first step fails unless the checks and the parts both succeeded", () => {
+    const step = job("e2e").steps[0];
+    assert.equal(step.env.CHECKS, "${{ needs.e2e-checks.result }}");
+    assert.equal(step.env.PARTS, "${{ needs.e2e-parts.result }}");
+    const results = ["success", "failure", "cancelled", "skipped"];
+    for (const CHECKS of results) {
+      for (const PARTS of results) {
+        const { status } = spawnSync("bash", ["-e", "-c", step.run], {
+          env: { PATH: process.env.PATH, CHECKS, PARTS },
+        });
+        const expected = CHECKS === "success" && PARTS === "success" ? 0 : 1;
+        assert.equal(status, expected, `checks=${CHECKS} parts=${PARTS}`);
+      }
+    }
+  });
+
+  test("then compares the tests that ran with the full list", () => {
+    const { steps } = job("e2e");
+    const downloads = steps.filter((step) => step.uses?.startsWith("actions/download-artifact@"));
+    assert.deepEqual(
+      downloads.map((step) => step.with),
+      [
+        { name: "e2e-list", path: "e2e-results" },
+        { pattern: "e2e-ran-*", path: "e2e-results/parts", "merge-multiple": true },
+      ],
+    );
+    const compare = requireStep(
+      "e2e",
+      /^node scripts\/check-e2e-parts\.mjs e2e-results\/e2e-list\.json e2e-results\/parts\s*$/,
+    );
+    assert.equal(compare, steps.length - 1);
   });
 });
 

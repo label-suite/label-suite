@@ -170,6 +170,7 @@ tags: [adr, testing, coverage, e2e]
 - 多一個 Node 套件要安裝、升級與稽核
 - 共用型別要跨套件：`e2e/` 用 `tsconfig` 專案參照 `frontend/`，並保持相依精簡
 - 整套服務的啟動、seed 與清理是新的基礎設施，本 repo 還沒有先例
+- 旅程隨功能增加而變慢，CI 要拆成多份平行跑，每份各起一套服務（作法見 [agent-hook-contract §H7](../rules/agent-hook-contract.mdx#h7-ci重跑必要檢查)）
 
 ### 什麼情況要重新討論
 
