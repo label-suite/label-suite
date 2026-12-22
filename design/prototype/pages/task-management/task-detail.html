@@ -2768,6 +2768,7 @@
       excludeAssignmentTitle: '確定要排除這筆作業？',
       excludeAssignmentBody: '排除後這筆作業不計入完成率與標記分布統計，試標也不計入 IAA。排除無法撤回。',
       excludeAssignmentReasonLabel: '排除原因',
+      excludeAssignmentReasonRequired: '請填寫排除原因。',
       excludeAssignmentCancelBtn: '取消',
       memberProgressTitle: '成員進度表',
       progressSortLabel: '排序',
@@ -2848,6 +2849,7 @@
       progressEtaNone: '-',
       progressStageMetaTpl: '{completed}/{total}（{rate}%）',
       reviewerTabBlocked: '審核員無權限檢視成員管理，已導回概覽。',
+      reviewerExceptionPoolBlocked: '審核員無權限檢視最終例外池，已導回概覽。',
       toastMemberUpdated: '成員設定已更新',
       toastClose: '關閉通知',
       toastMemberInvited: '邀請已寄出，等待對方接受後加入任務',
@@ -3469,6 +3471,7 @@
       excludeAssignmentTitle: 'Exclude this assignment?',
       excludeAssignmentBody: 'An excluded assignment no longer counts toward the completion rate or the annotation distribution; a trial assignment does not count toward IAA either. Exclusion cannot be undone.',
       excludeAssignmentReasonLabel: 'Reason for exclusion',
+      excludeAssignmentReasonRequired: 'Enter the reason for exclusion.',
       excludeAssignmentCancelBtn: 'Cancel',
       memberProgressTitle: 'Member progress',
       progressSortLabel: 'Sort by',
@@ -3549,6 +3552,7 @@
       progressEtaNone: '-',
       progressStageMetaTpl: '{completed}/{total} ({rate}%)',
       reviewerTabBlocked: 'Reviewers cannot access member management. Redirected to overview.',
+      reviewerExceptionPoolBlocked: 'Reviewers cannot access the final exception pool. Redirected to overview.',
       toastMemberUpdated: 'Member setting updated',
       toastClose: 'Dismiss notification',
       toastMemberInvited: 'Invitation sent. The member will join after accepting it',
@@ -10987,7 +10991,7 @@ function interpolate(template, payload) {
     var assignmentId = state.pendingExcludeAssignmentId;
     if (!assignmentId) return;
     if (!reason) {
-      setExcludeAssignmentError(t('errSchemaRequired'));
+      setExcludeAssignmentError(t('excludeAssignmentReasonRequired'));
       input.focus();
       return;
     }
@@ -11291,7 +11295,7 @@ function interpolate(template, payload) {
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     setTabByRole('overview', true);
     renderTabs();
-    showToast(t('errPermissionDenied'), true);
+    showToast(t('reviewerExceptionPoolBlocked'), true);
   }
 
   function renderFinalExceptionPoolSection() {
@@ -14663,6 +14667,7 @@ function interpolate(template, payload) {
 
     on('excludeAssignmentCancelBtn', 'click', closeExcludeAssignmentModal);
     on('excludeAssignmentConfirmBtn', 'click', confirmExcludeAssignment);
+    on('excludeAssignmentReasonInput', 'input', function() { setExcludeAssignmentError(''); });
     on('noChangeCheckbox', 'change', syncNoChangeFields);
     on('backToDraftCancelBtn', 'click', closeBackToDraftModal);
     on('backToDraftConfirmBtn', 'click', function() {

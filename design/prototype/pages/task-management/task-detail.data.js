@@ -1486,7 +1486,7 @@
   });
 
   /* Wizard-created tasks (issue singyichen/label-suite#285): merge the same localStorage bucket
-   * task-list.data.js reads, so resetTaskData() (task-detail.html:4303)
+   * task-list.data.js reads, so resetTaskData() (task-detail.html)
    * can resolve a profile for the id task-new.html just created instead of
    * falling into TASK_NOT_FOUND. Key is mirrored from task-new.html's
    * CREATED_TASKS_KEY / task-list.data.js's loadCreatedTasks() (cross-file
