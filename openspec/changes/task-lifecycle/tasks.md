@@ -53,7 +53,7 @@
 
 ## 1. 併入 main
 
-- [ ] 1.1 確認 #1146（PR #1217）與 PR #1223 都已合併，併入 `origin/main`。#1146 先以它的分支併進來，PR 還沒合併；`origin/main` 有它之後再併一次，這一格才能打勾。核對規劃有沒有過期：規格 03-03 的 Q91 到 Q94、S370 到 S376、§任務的五個狀態與轉換 第 9 條和 `ui-design.md` §文案、§IAA 怎麼寫 逐字相同；#1146 審查之後改到的程式和 sd §分層與類別 的「修改」「沿用」兩種列對得上；遷移的 head 是哪一個。有不符就停下來回報，不自己改規劃。驗證：`cd backend && uv run alembic heads` 只有一個；`pnpm check:er && pnpm check:specs`；`pnpm exec openspec validate task-lifecycle --strict` 通過，而且沒有「Archive would refuse」 [@backend-developer]
+- [x] 1.1 確認 #1146（PR #1217）與 PR #1223 都已合併，併入 `origin/main`。#1146 先以它的分支併進來，PR 還沒合併；`origin/main` 有它之後再併一次，這一格才能打勾。核對規劃有沒有過期：規格 03-03 的 Q91 到 Q94、S370 到 S376、§任務的五個狀態與轉換 第 9 條和 `ui-design.md` §文案、§IAA 怎麼寫 逐字相同；#1146 審查之後改到的程式和 sd §分層與類別 的「修改」「沿用」兩種列對得上；遷移的 head 是哪一個。有不符就停下來回報，不自己改規劃。驗證：`cd backend && uv run alembic heads` 只有一個；`pnpm check:er && pnpm check:specs`；`pnpm exec openspec validate task-lifecycle --strict` 通過，而且沒有「Archive would refuse」 [@backend-developer]
 
 ## 2. 後端：封存的競態與排除紀錄表（可平行）
 
