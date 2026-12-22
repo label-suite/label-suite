@@ -3,13 +3,14 @@
  * 「概覽自己載入並在資料改變後更新」, 「概覽只呈現彙總資料」). MSW answers.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 
@@ -84,7 +85,8 @@ async function renderOverview(
   roles?: TaskDataOptions["roles"],
 ) {
   server.use(overviewHandler(overview).handler);
-  const view = drawOverview({ status: overview.status, roles });
+  const { status, currentRoundNo } = overview;
+  const view = drawOverview({ status, currentRoundNo, roles });
   await screen.findByRole("region", { name: "任務狀態與執行控制" });
   return view;
 }
@@ -220,6 +222,27 @@ describe("OverviewTab when the task read and the overview disagree", () => {
 });
 
 describe("OverviewTab reading", () => {
+  it("切換語言時輸出類型的名稱跟著換, with the same values and result", async () => {
+    const round = (first: string, second: string) =>
+      waitingOverview({
+        rounds: [
+          computedRound([
+            outputData({ name: first }),
+            outputData({ outputType: "sample_type_2", name: second, value: 0.86 }),
+          ]),
+        ],
+      });
+    await renderOverview(round("單一標籤", "實體辨識"));
+    server.use(overviewHandler(round("Single label", "Entity recognition")).handler);
+
+    await act(() => changeInterfaceLanguage("en"));
+
+    expect(await screen.findByText("Single label 0.81")).toBeInTheDocument();
+    expect(screen.getByText("Entity recognition 0.86")).toBeInTheDocument();
+    expect(screen.getByTestId("trial-round-result")).toHaveTextContent("Passed");
+    await act(() => changeInterfaceLanguage("zh-TW"));
+  });
+
   it("第一次載入的骨架: skeletons and one 載入中 until the overview is read", async () => {
     server.use(overviewHandler(draftOverview()).handler);
     const { container } = drawOverview();

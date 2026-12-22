@@ -26,7 +26,7 @@ import { useTaskOverview } from "./use-task-overview";
 
 /** Props of {@link OverviewTab}. */
 export interface OverviewTabProps {
-  /** The task read by the page; only its id is used, everything drawn comes from the overview. */
+  /** The task read by the page; everything drawn comes from the overview, which must agree with it. */
   task: TaskDetailData;
   /** Reads the whole page again, from the error card. */
   onRetry: () => void;
@@ -97,7 +97,7 @@ function OverviewContent({ overview, ...card }: OverviewContentProps) {
  * three dialogs its actions may need. It shows aggregates only.
  */
 export function OverviewTab({ task, editKey, onRetry, onAccessLoss, notify }: OverviewTabProps) {
-  const read = useTaskOverview(task.id);
+  const read = useTaskOverview(task.id, task);
   const flow = usePublishFlow(editKey, task.id, read.overview, notify);
   const lifecycle = useLifecycleFlow(editKey, task.id, read.overview, notify);
   const sending = usePublishWork(editKey).sending?.action ?? null;

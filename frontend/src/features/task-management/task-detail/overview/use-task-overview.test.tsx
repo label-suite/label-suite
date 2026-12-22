@@ -4,19 +4,28 @@
  */
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { delay, http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
-import { getGetTaskOverviewQueryKey } from "@/api/generated/label-suite";
+import { getGetTaskOverviewQueryKey, useGetTask } from "@/api/generated/label-suite";
 import { createQueryClient } from "@/app/query-client";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 
-import { TASK_ID } from "../task-detail-fixtures.test-helper";
+import {
+  TASK_ID,
+  getTaskHandler,
+  taskData,
+  taskUrl,
+  type TaskAnswer,
+} from "../task-detail-fixtures.test-helper";
 import {
   draftOverview,
   overviewError,
   overviewHandler,
   runningOverview,
+  waitingOverview,
 } from "./overview-fixtures.test-helper";
 import { useTaskOverview } from "./use-task-overview";
 
@@ -93,5 +102,146 @@ describe("useTaskOverview", () => {
     await waitFor(() => {
       expect(view.result.current).toEqual({ status: "accessLoss", overview: null });
     });
+  });
+});
+
+describe("useTaskOverview when the language changes", () => {
+  afterEach(() => changeInterfaceLanguage("zh-TW"));
+
+  it("切換語言時重讀, in the new language, with the old overview until it is there", async () => {
+    const languages: (string | null)[] = [];
+    const view = renderRead(runningOverview(), waitingOverview());
+    server.use(
+      http.get(`${taskUrl()}/task-overview`, ({ request }) => {
+        languages.push(request.headers.get("Accept-Language"));
+      }),
+    );
+    await waitFor(() => {
+      expect(view.result.current.status).toBe("ready");
+    });
+
+    await act(() => changeInterfaceLanguage("en"));
+    expect(view.result.current).toEqual({ status: "ready", overview: runningOverview() });
+
+    await waitFor(() => {
+      expect(view.result.current.overview).toEqual(waitingOverview());
+    });
+    expect(view.requests()).toBe(2);
+    expect(languages.at(-1)).toMatch(/^en/);
+  });
+
+  it("does not keep an answer to a request in the old language", async () => {
+    const languages: (string | null)[] = [];
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const view = renderRead(waitingOverview());
+    server.use(
+      http.get(`${taskUrl()}/task-overview`, async ({ request }) => {
+        languages.push(request.headers.get("Accept-Language"));
+        if (languages.length === 1) {
+          await held;
+          return HttpResponse.json({ data: runningOverview() });
+        }
+        return undefined;
+      }),
+    );
+    await waitFor(() => {
+      expect(languages).toHaveLength(1);
+    });
+
+    await act(() => changeInterfaceLanguage("en"));
+    release();
+
+    await waitFor(() => {
+      expect(view.result.current.overview).toEqual(waitingOverview());
+    });
+    expect(languages).toHaveLength(2);
+  });
+});
+
+/** The hook beside the header's own read of the task, each answering in turn. */
+function renderBesideHeader(tasks: TaskAnswer[], ...overviews: Parameters<typeof overviewHandler>) {
+  const task = getTaskHandler(tasks);
+  const read = overviewHandler(...overviews);
+  server.use(task.handler, read.handler);
+  const client = createQueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const view = renderHook(
+    () => {
+      const header = useGetTask(TASK_ID).data?.data;
+      return { header, read: useTaskOverview(TASK_ID, header) };
+    },
+    { wrapper },
+  );
+  return { ...view, requests: () => [task.requests(), read.requests()] };
+}
+
+const RUNNING_TASK = taskData({ status: "dry_run_in_progress", currentRoundNo: 1 });
+const WAITING_TASK = taskData({ status: "waiting_iaa_confirmation", currentRoundNo: 1 });
+
+describe("useTaskOverview when the header says something else", () => {
+  it("切回概覽時任務已經完成試標: reads both together once, and they agree", async () => {
+    const view = renderBesideHeader([RUNNING_TASK, WAITING_TASK], waitingOverview());
+
+    await waitFor(() => {
+      expect(view.result.current.header?.status).toBe("waiting_iaa_confirmation");
+    });
+
+    expect(view.result.current.read.overview?.status).toBe("waiting_iaa_confirmation");
+    await delay(30);
+    expect(view.requests()).toEqual([2, 2]);
+  });
+
+  it("notices another round in the same status", async () => {
+    const view = renderBesideHeader(
+      [RUNNING_TASK, taskData({ status: "dry_run_in_progress", currentRoundNo: 2 })],
+      runningOverview({ currentRoundNo: 2 }),
+    );
+
+    await waitFor(() => {
+      expect(view.result.current.header?.currentRoundNo).toBe(2);
+    });
+  });
+
+  it("asks once at most, even if they still differ", async () => {
+    const view = renderBesideHeader([RUNNING_TASK], waitingOverview());
+
+    await waitFor(() => {
+      expect(view.requests()).toEqual([2, 2]);
+    });
+    await delay(50);
+
+    expect(view.requests()).toEqual([2, 2]);
+    expect(view.result.current.read.status).toBe("ready");
+  });
+
+  it("keeps the overview when that reading fails", async () => {
+    const view = renderBesideHeader(
+      [RUNNING_TASK],
+      waitingOverview(),
+      overviewError(500, "INTERNAL_ERROR"),
+    );
+
+    await waitFor(() => {
+      expect(view.requests()).toEqual([2, 2]);
+    });
+    await delay(30);
+
+    expect(view.result.current.read).toEqual({ status: "ready", overview: waitingOverview() });
+  });
+
+  it("reads nothing more while they agree", async () => {
+    const view = renderBesideHeader([WAITING_TASK], waitingOverview());
+
+    await waitFor(() => {
+      expect(view.result.current.read.status).toBe("ready");
+    });
+    await delay(30);
+
+    expect(view.requests()).toEqual([1, 1]);
   });
 });
