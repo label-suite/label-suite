@@ -80,7 +80,7 @@ def _line(key: str, marks: dict[str, Any]) -> str:
             "store": between("store_start", "store_end"),
             "write": between("write_start", "write_end"),
             "hold": between("add_task_end", "commit_end") if wrote else None,
-            "request": between("received", "responded"),
+            "backend": between("received", "responded"),
         }
     )
 
@@ -100,7 +100,7 @@ def create_app() -> Callable[..., Awaitable[None]]:
 
         async def noting_receive() -> Any:
             message = await receive()
-            if message["type"] == "http.request":
+            if message["type"] == "http.request" and "received" not in marks:
                 _mark("received")
             return message
 

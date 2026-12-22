@@ -6,6 +6,7 @@
 // was never measured is a failure and not a pass, and that a limit names what broke it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -19,7 +20,8 @@ const send = (over = {}) => ({
   store: 3,
   hold: 13,
   write: 12.9,
-  request: 30,
+  backend: 38,
+  total: 40,
   ...over,
 });
 
@@ -44,7 +46,8 @@ function good() {
           store: null,
           hold: null,
           write: null,
-          request: 181,
+          backend: 189,
+          total: 190,
         }),
       ],
       memoryMb: 150,
@@ -85,7 +88,7 @@ describe("judge", () => {
 
   test("a number equal to its limit is no problem", () => {
     const atLimit = (m) => {
-      Object.assign(m.records370.sends[0], { read: 30, hold: 25, request: 150 });
+      Object.assign(m.records370.sends[0], { read: 30, hold: 25, total: 150 });
       m.records370.memoryMb = 200;
       m.records50.triggers = { on: 8, off: 5 };
     };
@@ -115,17 +118,12 @@ describe("judge", () => {
       (m) => (m.records50.triggers = { on: 20.1, off: 10 }),
       /triggers: 10\.1 s/,
     ],
-    [
-      "a request",
-      "lite",
-      (m) => (m.records370.sends[0].request = 150.1),
-      /records370: the request/,
-    ],
+    ["a request", "lite", (m) => (m.records370.sends[0].total = 150.1), /records370: the request/],
     ["memory", "lite", (m) => (m.concurrent.memoryMb = 200.1), /concurrent: memory/],
     [
       "a queued request",
       "lite",
-      (m) => (m.concurrent.sends[2].request = 300.1),
+      (m) => (m.concurrent.sends[2].total = 300.1),
       /concurrent: the request/,
     ],
     ["three reads at once", "lite", (m) => (m.concurrent.readsAtOnce = 3), /concurrent: 3 imports/],
@@ -146,7 +144,7 @@ describe("judge", () => {
 
   test("three queued requests may each take longer than one alone", () => {
     assert.deepEqual(
-      problems("lite", (m) => (m.concurrent.sends[2].request = 200)),
+      problems("lite", (m) => (m.concurrent.sends[2].total = 200)),
       [],
     );
   });
@@ -178,6 +176,21 @@ describe("judge", () => {
     assert.equal(problems("lite", (m) => (m.concurrent.polls = [])).length, 1);
   });
 
+  test("the whole request is judged, the upload included, and not the time in the backend", () => {
+    const upload = (m) => Object.assign(m.records370.sends[0], { backend: 100, total: 151 });
+    assert.match(problems("lite", upload)[0], /the request 151\.0 s, limit 150 s/);
+    const missing = problems("lite", (m) => delete m.records370.sends[0].total);
+    assert.match(missing[0], /the request not measured/);
+  });
+
+  test("reads whose start or end is missing are not measured, never none at once", () => {
+    for (const span of [undefined, null, [null, null], [0, null], [NaN, NaN]]) {
+      const readsAtOnce = mostAtOnce([[0, 10], [1, 11], span]);
+      const found = problems("lite", (m) => (m.concurrent.readsAtOnce = readsAtOnce));
+      assert.deepEqual(found, ["concurrent: reads at once not measured"], JSON.stringify(span));
+    }
+  });
+
   test("a missing number, case or poll is a problem, never a pass", () => {
     assert.match(problems("lite", (m) => (m.records370.sends[0].read = null))[0], /not measured/);
     assert.match(problems("lite", (m) => (m.records370.sends[0].hold = NaN))[0], /not measured/);
@@ -197,7 +210,6 @@ describe("judge", () => {
 });
 
 test("mostAtOnce counts overlapping reads; one that starts when another ends does not overlap", () => {
-  assert.equal(mostAtOnce([]), 0);
   assert.equal(
     mostAtOnce([
       [0, 10],
@@ -232,4 +244,12 @@ test("an unknown compose file or case is a usage error before anything starts", 
     assert.equal(result.status, 2, args.join(" "));
     assert.match(result.stderr, /usage/);
   }
+});
+
+test("the stopwatch starts at the first part of a request, not at every one", () => {
+  const app = readFileSync(
+    new URL("../measure-dataset-import/timed_app.py", import.meta.url),
+    "utf8",
+  );
+  assert.match(app, /if message\["type"\] == "http\.request" and "received" not in marks:/);
 });

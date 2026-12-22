@@ -55,12 +55,11 @@ const MIB = 1024 * 1024;
 
 const fixed = (seconds) => seconds.toFixed(1);
 
-/** The most `[start, end]` spans that overlap at one moment. */
+/** The most `[start, end]` spans that overlap at one moment; `NaN` when any is incomplete. */
 export function mostAtOnce(spans) {
-  return Math.max(
-    0,
-    ...spans.map(([at]) => spans.filter(([start, end]) => start <= at && at < end).length),
-  );
+  if (!spans.every((span) => span?.length === 2 && span.every(Number.isFinite))) return NaN;
+  const reading = (at) => spans.filter(([start, end]) => start <= at && at < end).length;
+  return Math.max(...spans.map(([at]) => reading(at)));
 }
 
 /** The longest step of one request, as text; `write` is the time the transaction was open. */
@@ -83,7 +82,7 @@ function judgeSend(tier, name, send, over) {
   if (status === 201) over(found, `${name}: writing`, send.hold, LIMITS.hold[tier], "s");
   const alone = name !== "nonObjects" && name !== "concurrent";
   const limit = alone ? LIMITS.request : LIMITS.response;
-  over(found, `${name}: the request`, send.request, limit, "s");
+  over(found, `${name}: the request`, send.total, limit, "s");
   if (found.length > 0) found[0] += `; slowest step: ${slowestStep(send)}`;
   return found;
 }
@@ -126,7 +125,9 @@ export function judge(tier, measured, cases = CASES) {
     found.push(...judgePolls(name, one.polls ?? []));
     if (name === "records50")
       over(found, "triggers:", one.triggers?.on - one.triggers?.off, LIMITS.triggers[tier], "s");
-    if (name === "concurrent" && !(one.readsAtOnce <= LIMITS.readsAtOnce))
+    if (name === "concurrent" && !Number.isFinite(one.readsAtOnce))
+      found.push(`${name}: reads at once not measured`);
+    else if (name === "concurrent" && one.readsAtOnce > LIMITS.readsAtOnce)
       found.push(`${name}: ${one.readsAtOnce} imports read at once, limit ${LIMITS.readsAtOnce}`);
     return found;
   });
@@ -470,7 +471,7 @@ async function measure(stack, dir, datasetName, { copies = 1, polled = [] } = {}
       ...timings.find(({ key }) => key === answer.key),
       ...answer,
     }));
-    const readsAtOnce = mostAtOnce(sends.map(({ readSpan }) => readSpan ?? [NaN, NaN]));
+    const readsAtOnce = mostAtOnce(sends.map(({ readSpan }) => readSpan));
     return { sends, polls, memoryMb, megabytes, readsAtOnce };
   } finally {
     for (const path of paths) rmSync(path, { force: true });
@@ -483,7 +484,7 @@ const cell = (seconds) => (Number.isFinite(seconds) ? fixed(seconds) : "-");
 
 function printCase(name, one) {
   for (const send of one.sends) {
-    const numbers = [send.read, send.store, send.hold, send.request, send.total].map(cell);
+    const numbers = [send.read, send.store, send.hold, send.backend, send.total].map(cell);
     const facts = [name, send.status, one.megabytes.toFixed(0), send.records ?? "-", ...numbers];
     console.log(`| ${[...facts, one.memoryMb.toFixed(0)].join(" | ")} |`);
     if (send.code) console.log(`  refused with ${send.code}`);
@@ -551,7 +552,7 @@ async function main(argv) {
   process.once("SIGTERM", interrupted);
   console.log(`${tier}: ${values.compose}, backend with 2 CPUs and 1 GB, on ${cpus().length} CPUs`);
   console.log(
-    "| case | status | MB | records | read s | store s | write s | request s | with upload s | memory MB |",
+    "| case | status | MB | records | read s | store s | write s | backend s | request s | memory MB |",
   );
   console.log("| :-- | --: | --: | --: | --: | --: | --: | --: | --: | --: |");
   try {
