@@ -3347,6 +3347,102 @@
       "status": "moved",
       "issue": 784,
       "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its auxiliary metrics."
+    },
+    {
+      "id": "05-02-S215",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S216",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S217",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S218",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S219",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S220",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the shared derivation of the sequence export."
+    },
+    {
+      "id": "07-04-S15",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S16",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S17",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S18",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S19",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S20",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S21",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S22",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-01-S104",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 builds the notification list in the sidebar."
+    },
+    {
+      "id": "07-01-S93",
+      "status": "moved",
+      "issue": 740,
+      "note": "Assigned by #1264; no test yet. The same case as 07-04-S13; #740 builds the notification list in the sidebar."
     }
   ]
 }
