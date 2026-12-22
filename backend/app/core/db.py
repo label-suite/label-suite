@@ -296,17 +296,27 @@ async def _has_written(session: AsyncSession) -> bool:
 
 @asynccontextmanager
 async def _sqlite_read_only(connection: AsyncConnection) -> AsyncIterator[None]:
-    """Refuse every write on the connection inside the block; it goes back to the pool."""
-    await connection.exec_driver_sql("PRAGMA query_only = ON")
+    """Refuse every write on the connection inside the block.
+
+    ``PRAGMA query_only`` outlives a rollback, so the connection only goes back to the pool
+    once it was turned off again. When turning it on or off fails or is cancelled, whether
+    the driver ran it is unknown, and the connection is thrown away instead.
+    """
+    opened = False
     try:
+        await connection.exec_driver_sql("PRAGMA query_only = ON")
+        opened = True
         yield
     finally:
+        restored = False
         try:
-            await connection.exec_driver_sql("PRAGMA query_only = OFF")
-        except BaseException:
-            # A connection that may still refuse writes must not serve another request.
-            await connection.invalidate()
-            raise
+            # SQLAlchemy has already thrown it away when a statement was cancelled.
+            if opened and not connection.invalidated:
+                await connection.exec_driver_sql("PRAGMA query_only = OFF")
+                restored = True
+        finally:
+            if not restored and not connection.invalidated:
+                await connection.invalidate()
 
 
 @asynccontextmanager

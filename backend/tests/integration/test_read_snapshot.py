@@ -4,15 +4,19 @@ The table is this file's own. That several reads see one state is tested where i
 with the task overview (``tests/integration/task/test_task_overview_snapshot.py``).
 """
 
+import asyncio
 from collections.abc import AsyncIterator
+from typing import Any
 
 import pytest
-from sqlalchemy import insert, select, text
+from sqlalchemy import event, insert, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.util import await_only
 
 from app.core.db import create_sessionmaker, read_snapshot
+from tests.conftest import TEST_DATABASE_URL
 
 pytestmark = pytest.mark.integration
 
@@ -126,3 +130,63 @@ async def _read_and_fail(session: AsyncSession) -> None:
         async with read_snapshot(session):
             await session.execute(select(Note.id))
             raise LookupError
+
+
+STATEMENTS = (
+    ("PRAGMA query_only = ON", "BEGIN", "SELECT read_snapshot_note", "PRAGMA query_only = OFF")
+    if TEST_DATABASE_URL is None
+    else ("SELECT read_snapshot_note",)
+)
+"""What a snapshot sends, in order. PostgreSQL opens its transaction with the first read."""
+
+
+async def _broken_off_at(engine: AsyncEngine, statement: str, moment: str, how: str) -> None:
+    """End a snapshot at ``statement``, before or after the driver ran it.
+
+    ``how`` is ``cancelled``, as a request is while it waits there, or ``failed``.
+    """
+    reached = asyncio.Event()
+
+    def pause(_conn: Any, _cursor: Any, sent: str, *_: Any) -> None:
+        if sent.startswith(statement) and not reached.is_set():
+            reached.set()
+            if how == "failed":
+                raise ConnectionResetError("made up")
+            await_only(asyncio.Event().wait())
+
+    async def reading() -> None:
+        async with create_sessionmaker(engine)() as session, read_snapshot(session):
+            await session.execute(select(Note.id))
+
+    event.listen(engine.sync_engine, moment, pause)
+    try:
+        task = asyncio.create_task(reading())
+        await asyncio.wait_for(reached.wait(), 10)
+        if how == "cancelled":
+            task.cancel()
+        expected = asyncio.CancelledError if how == "cancelled" else ConnectionResetError
+        with pytest.raises(expected):
+            await task
+    finally:
+        event.remove(engine.sync_engine, moment, pause)
+
+
+@pytest.mark.parametrize("how", ["cancelled", "failed"])
+@pytest.mark.parametrize("moment", ["before_cursor_execute", "after_cursor_execute"])
+@pytest.mark.parametrize("statement", STATEMENTS)
+async def test_a_snapshot_broken_off_leaves_no_read_only_connection_in_the_pool(
+    notes: AsyncEngine, statement: str, moment: str, how: str
+) -> None:
+    """Whatever was sent when the snapshot broke off, the pool's next user can write."""
+    await _broken_off_at(notes, statement, moment, how)
+
+    async with notes.begin() as first, notes.connect() as second:
+        await first.execute(insert(Note).values(id=1, name="kept"))
+        if notes.dialect.name == "sqlite":
+            for connection in (first, second):
+                assert await connection.scalar(text("PRAGMA query_only")) == 0
+        else:
+            assert await second.scalar(text("SHOW transaction_read_only")) == "off"
+            assert await second.scalar(text("SHOW transaction_isolation")) == "read committed"
+
+    assert await _names(notes) == ["kept"]
