@@ -4,7 +4,7 @@ description: 'main 上後端會回的每一個錯誤碼：HTTP 狀態、i18n 訊
 category: '架構'
 tags: [架構, 後端, API, 錯誤碼]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-22'
+updatedAt: '2026-12-23'
 ---
 
 # 錯誤碼
@@ -150,6 +150,12 @@ updatedAt: '2026-12-22'
 
 三個 `TASK_PUBLICATION_*` 都什麼都沒寫入，不帶任務識別碼、項目、送來的文字或例外內容；前端依碼顯示自己語言檔的文字。`TASK_PUBLICATION_INVALID` 是使用者可修正的拒絕，人數與筆數由概覽重讀後顯示；另外兩個要重新載入。發布與概覽也會回既有的碼：[`createTaskPublication`](/view/diagrams/architecture/api.openapi#op/createTaskPublication) 回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`（含不是專案負責人）、`NOT_FOUND`、`VALIDATION_FAILED`（`Idempotency-Key` 或 body 的形狀）、`TASK_SETTINGS_REQUEST_TOO_LARGE`（body 超過 2 MiB），資料集給的項目和它說的筆數不符時回 `INTERNAL_ERROR`；[`getTaskOverview`](/view/diagrams/architecture/api.openapi#op/getTaskOverview) 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
 
+### task 的標記工作區（規劃中）
+
+本節是規劃，實作後併入 [§task](#task) 並依程式校正。
+
+沒有新的碼。`getAnnotationWorkspace`、`listAnnotationWorkspaceItems` 與 `getAnnotationWorkspaceItem` 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`。任務不存在、已封存、從沒發布過、路徑上的作用角色不是標記員或他沒有標記員身分，都是同一個 `NOT_FOUND`；`getAnnotationWorkspaceItem` 的那一筆不存在、不是自己的、屬於別的回合、被排除或格式不對，也是同一個，不帶原因與送來的值。`PERMISSION_DENIED` 只在有標記員身分、任務發布過而平台關掉那一格時出現。自己一筆都沒有、`getAnnotationWorkspace` 收到的那一筆不是自己的、頁次超過最後一頁，都不是錯誤。
+
 ## 已知限制
 
 | 還沒有 | 風險 | 追蹤 |
@@ -163,6 +169,7 @@ updatedAt: '2026-12-22'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記工作區的三個讀取（規劃，待實作後依程式校正）：沒有新的碼；看不到任務與不是自己的那一筆共用同一個 `NOT_FOUND`（[§task 的標記工作區（規劃中）](#task-的標記工作區規劃中)） | 無 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
 | 2026-12-22 | 發布試標與正式標記已落地並依實作校正：三個碼、HTTP 狀態、訊息鍵、兩種語言的訊息與會回它的端點都和規劃相同，併入 task 表（[§task](#task)） | 同日規劃列的「待實作後依程式校正」與另立的一節 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記（規劃，待實作後依程式校正）：新增 `TASK_PUBLICATION_INVALID`、`TASK_PUBLICATION_STATE_CHANGED`、`TASK_PUBLICATION_CONFLICT`；人數、資料池與計算未完成用 `400` 並逐項列出，`409` 只留給狀態已經變動與重送內容不同（[§task](#task)） | 已知限制「狀態轉換的 `409`」 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 目標門檻的檢查已落地並依實作校正：`TASK_SETTINGS_INVALID` 的兩個規則代碼與 `TASK_SETTINGS_RESET_UNCONFIRMED` 的範圍都和規劃相同；只有不列出的目標門檻被清掉時不要求確認（[§task](#task)） | 同日規劃列的「待實作後依程式校正」 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |

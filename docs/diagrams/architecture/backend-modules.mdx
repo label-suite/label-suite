@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-22'
+updatedAt: '2026-12-23'
 ---
 
 # 後端模組與基礎建設
@@ -37,7 +37,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | [health](#health) | `app/modules/health/` | `getHealth`（`GET /api/v1/health`） | `openspec/specs/health-check/` |
 | [account](#account) | `app/modules/account/` | `getAuthOptions`、`createSession`、`getCurrentSession`、`createSessionRefresh`、`deleteCurrentSession`、`getGoogleAuthorization`、`createGoogleSession`、`createRegistration`、`createRegistrationVerification`、`createPasswordResetRequest`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`、`createEmailChangeVerification`；個人設定的 `getCurrentProfile`、`updateCurrentProfile`、`getCurrentProfileAvatar`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`getNotificationPreferences`、`updateNotificationPreferences`、`createGoogleLinkAuthorization`、`createGoogleLink`、`createGoogleLinkChangeAuthorization`、`createGoogleLinkChange`、`createEmailChange`、`createEmailChangeResend`；使用者管理的 `listUsers`、`getUser`、`createUser`、`updateUser`、`updateAccountStatus`、`deleteUser`、`createPasswordSetupMail`、`listAccountChanges`（路徑以 `backend/openapi.json` 為準） | `openspec/specs/` 的 `account-login`、`login-session`、`auth-guard`、`csrf-protection`、`password-reset`（01-03）、`login-lockout`、`account-retention`、承接 01-02 與 01-04 的 capability；使用者管理與 Seeder 指令是 `user-management` |
 | [dashboard](#dashboard) | `app/modules/dashboard/` | `getDashboardEntryAccess`（`GET /api/v1/dashboard-entry-access`） | `openspec/specs/dashboard/` |
-| [task](#task) | `app/modules/task/` | 任務列表的 `listTasks`、`getTaskListAccess`、`getTaskOutputTypeCatalog`、`deleteTask`；新增任務的 `getTaskCreationOptions`、`createTask`（見 [§03-02 新增任務](#03-02-新增任務)）；任務詳情的 `getTask`；設定分頁的 `getTaskSettingsDetail`、`getTaskSettingsOptions`、`createTaskBasicInfoImpact`、`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline`、`getTaskGuidelineAttachment`、`updateTaskSampling`、`getTaskReviewRoster`、`updateTaskReviewRoster`（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)）；成員管理的 `getTaskMemberOverview`、`getTaskMemberSearch`、`createTaskMembership`、`updateTaskMembershipStatus`、`deleteTaskMembership`、`getTaskMembershipImpact`、`createTaskMemberInvitation`、`deleteTaskMemberInvitation`，以及不帶任務的 `createTaskInvitationAcceptance`、`getTaskRoleSummary`（見 [§03-03 成員管理](#03-03-成員管理)）；發布與概覽的 `createTaskPublication`、`getTaskOverview`（見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）（路徑以 `backend/openapi.json` 為準）；另提供任務成員身分給授權依賴 | 任務列表是 `task-list`；成員身分怎麼用見 `permission-authorization`；三張表的遷移見 `database-migration` |
+| [task](#task) | `app/modules/task/` | 任務列表的 `listTasks`、`getTaskListAccess`、`getTaskOutputTypeCatalog`、`deleteTask`；新增任務的 `getTaskCreationOptions`、`createTask`（見 [§03-02 新增任務](#03-02-新增任務)）；任務詳情的 `getTask`；設定分頁的 `getTaskSettingsDetail`、`getTaskSettingsOptions`、`createTaskBasicInfoImpact`、`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline`、`getTaskGuidelineAttachment`、`updateTaskSampling`、`getTaskReviewRoster`、`updateTaskReviewRoster`（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)）；成員管理的 `getTaskMemberOverview`、`getTaskMemberSearch`、`createTaskMembership`、`updateTaskMembershipStatus`、`deleteTaskMembership`、`getTaskMembershipImpact`、`createTaskMemberInvitation`、`deleteTaskMemberInvitation`，以及不帶任務的 `createTaskInvitationAcceptance`、`getTaskRoleSummary`（見 [§03-03 成員管理](#03-03-成員管理)）；發布與概覽的 `createTaskPublication`、`getTaskOverview`（見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；規劃中的標記工作區 `getAnnotationWorkspace`、`listAnnotationWorkspaceItems`、`getAnnotationWorkspaceItem`（見 [§04-02 標記工作區（規劃中）](#04-02-標記工作區規劃中)）（路徑以 `backend/openapi.json` 為準）；另提供任務成員身分給授權依賴 | 任務列表是 `task-list`；成員身分怎麼用見 `permission-authorization`；三張表的遷移見 `database-migration` |
 | [admin](#admin) | `app/modules/admin/` | 角色設定的 `getRoleMatrix`、`updateRoleMatrix`、`listRoleMatrixChanges`（路徑以 `backend/openapi.json` 為準）；另提供權限矩陣給授權依賴 | `openspec/specs/` 的 `role-permission-matrix` 與承接 06-02 的 capability；授權怎麼用矩陣見 `permission-authorization` |
 
 還沒有程式的模組與每張資料表歸哪個模組，見 [§預定模組與資料表歸屬](#預定模組與資料表歸屬)。
@@ -3664,6 +3664,82 @@ sequenceDiagram
   end
 ```
 
+### 04-02 標記工作區（規劃中）
+
+標記員開啟工作區、讀題目與操作指引、換筆。三個端點都是唯讀。本節是規劃，還沒有程式。
+
+- **誰進得來**：任務與作用角色都在路徑上，只檢查標記員那一個角色與它的格 `annotation.annotate`。任務不存在、已封存、從沒發布過、沒有標記員身分，或路徑上是別的角色，都是同一個 `404`；格關掉是 `403`。讀資料的快照裡再確認一次。審核員有審核單位之前也是 `404`。
+- **看哪一次執行**：試標是目前這一輪最新的回合，正式標記是目前這一輪的那一次。設定讀那一輪凍結的版本，操作指引讀那一次執行釘住的版本，而且只選標記員那一組的文字。
+- **三個讀取**：外框（任務名稱、輸出類型、自己的筆數與已送出、操作指引、實際要開的那一筆）；左欄的一頁（佇列位置、狀態、摘要、對話串的則數與人數）；一筆題目（每個欄位的名稱、用途、格式與全文）。換筆只讀題目那一個，它的查詢量和自己那一份多大無關。
+- **只算自己那一份**：筆數、位置與進度都只算呼叫者受派、沒有被排除的名額，不讀整次執行或資料集的筆數。網址那一筆不存在、是別人的、是別的回合的或格式不對，外框都換成自己的第一筆，不說原因；直接讀那一筆是 `404`。
+- **題目給什麼**：只有設定裡用途是輸入或背景參考的欄位，逐一點名，每一筆都是同樣的幾項；沒有值是空字串。用途是輸出、沒有用途的欄位與對話串裡設定沒有點名的子欄位不讀、不給。內容只經 `dataset` 的公開欄位函式，讀不到受保護的部分。設定不整份交出去。
+- **編號**：一律是自己那一份裡的位置，不給資料的 `id`，也不給整張清單的列號；清單標題指定 `id` 時摘要是空值。
+- **欄位順序**：照 `config_payload.field_order[]`，因為 PostgreSQL 的 `jsonb` 不保留物件的鍵順序。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/annotation_workspace.py`、`router/common.py` 的 `WORKSPACE_GRANT` | 三個端點；作用角色對到權限鍵 |
+| Service | `service/annotation_workspace.py` | `AnnotationWorkspaceService`：外框、左欄的一頁、一筆題目 |
+| Service | `service/item_texts.py` | `ItemTextReader.queue_summaries`、`content`；唯一向 `dataset` 要內容的地方 |
+| 純函式 | `item_fields.py`、`item_summary.py` | 哪些欄位、什麼順序、值怎麼變成文字；摘要與對話串的人數 |
+| Repository | `repository/annotator_share.py`、`repository/annotation_workspace.py` | 自己那一份的位置與第一筆、名額是不是自己的；標記員那一組的說明文字 |
+
+```mermaid
+classDiagram
+  direction LR
+  class AnnotationWorkspaceService {
+    <<service>>
+    +open(grant AccessGrant, run_type RunType, wanted str | None, locale str) AnnotationWorkspaceData
+    +items(grant AccessGrant, run_type RunType, limit int, offset int, locale str) PaginatedResponse~AnnotationWorkspaceItemData~
+    +item(grant AccessGrant, run_type RunType, item_id str) AnnotationWorkspaceItemContentData
+  }
+  class ItemTextReader {
+    <<service>>
+    +queue_summaries(config StoredSettings, item_ids Sequence~UUID~, locale str) Mapping~UUID, ItemSummary~
+    +content(config StoredSettings, item_id UUID) tuple~ItemField~
+  }
+  class AnnotatorShareRepository {
+    <<repository>>
+    +position_of(share ShareKey, item_id UUID) int | None
+    +first_item(share ShareKey) UUID | None
+    +holds(share ShareKey, item_id UUID) bool
+  }
+  class AnnotationWorkspaceRepository {
+    <<repository>>
+    +annotator_guideline(run_id UUID) str
+  }
+  AnnotationWorkspaceService --> AnnotatorShareRepository
+  AnnotationWorkspaceService --> AnnotationWorkspaceRepository
+  AnnotationWorkspaceService --> ItemTextReader
+```
+
+#### 讀工作區的一筆題目
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Auth as require_acting_permission
+  participant S as AnnotationWorkspaceService
+  participant T as ItemTextReader
+  participant DB
+  Client->>Auth: GET …/acting-roles/annotator/annotation-workspace-items/{datasetItemId}
+  Auth->>DB: 生效的角色、那個角色的格、發布過沒有
+  alt 沒有標記員身分，或任務看不到
+    Auth-->>Client: 404
+  else 格關掉
+    Auth-->>Client: 403
+  end
+  Auth->>S: AccessGrant
+  S->>DB: read_snapshot 開始；再確認任務與資格，決定哪一次執行
+  S->>DB: 那個名額是不是自己的、有沒有排除
+  opt 不是自己的
+    S-->>Client: 404，和看不到任務相同
+  end
+  S->>T: content(凍結的設定, 那一筆)
+  T->>DB: 只點名輸入與背景參考的公開欄位
+  S-->>Client: 200
+```
+
 ### 標記作業資料
 
 03-03 的推進試標與正式標記、未指派的標記作業，04-01 標記清單與 04-02 標記工作區共用的九張表，以 Alembic revision `4ae0a68be1b3` 落地：`run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`，與 `annotation` 組的 `annotation_record`、`annotation_history_event`；欄位與限制見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七。本節沒有端點：發布的寫入見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)，作答與審核的寫入由各自的功能接上；目前另外用到這些表的是成員管理的兩個接縫，以及寫 `submission` 與回合計算狀態的 [§試標 IAA 計算](#試標-iaa-計算)。
@@ -4942,6 +5018,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記工作區的三個讀取（規劃，待實作後依程式校正）：外框、左欄的一頁、一筆題目分開讀，設定不整份交出去，只給標記員自己那一份（[§04-02 標記工作區（規劃中）](#04-02-標記工作區規劃中)） | 工作區沒有後端 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽已落地並依實作校正：分層、交易順序、來源介面、抽樣與指派都和規劃相同；`lock_task` 鎖到之後再確認一次專案負責人，成員異動也受惠；概覽的讀取包在 `core/db.py` 新增的 `read_snapshot`；抽樣與指派用專案既有的 `asyncio.to_thread`；`Idempotency-Key` 的讀取搬到 `router/common.py` 共用（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 同日規劃列的「待實作後依程式校正」；`lock_task` 只靠 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽（規劃，待實作後依程式校正）：`task` 加一節，兩種發布共用一個交易與一份條件清單，沿用成員異動的鎖；資料集項目經只給識別碼的來源介面，替身只在 Lite 層；稽核登錄加 `task.status_changed`、設定加 `DATASET_SOURCE_STAND_IN_ENABLED`；`canManageLifecycle` 改看是不是專案負責人；沒有新的跨模組呼叫（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | `canManageLifecycle` 恆為否 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 一致性指標與預設門檻的登錄、目標門檻已落地並依實作校正：登錄、生效門檻、抽樣設定的讀寫、選項與重設都和規劃相同；`plan_resets` 與 `suggested_sampling` 移到 `task_settings_resets.py`，回傳的 `ResetPlan` 也帶重設標記，`StoredSettings` 因此也帶重設標記；三組選擇只換順序不算改變；達標判定、發布時的留存與「下一步」卡片還沒有（[§03-03 調整任務設定](#03-03-調整任務設定)、[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)） | 同日規劃列的「待實作後依程式校正」；`plan_resets` 放在 `task_settings_rules.py` | [#1115](https://github.com/label-suite/label-suite/issues/1115) |

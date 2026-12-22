@@ -1,0 +1,421 @@
+{
+  "views": [
+    {
+      "name": "標記員 試標 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T001&sample_id=sent-001"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          },
+          {
+            "click": "[data-testid=annotation-row-edit] >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "麵包屑列",
+          "prototype": ".workspace-crumb-bar",
+          "frontend": "[data-testid=ws-crumb-bar]"
+        },
+        {
+          "name": "麵包屑連結",
+          "prototype": "#entryBreadcrumb >> a >> nth=0",
+          "frontend": "[data-testid=ws-crumb-bar] >> [data-slot=breadcrumb-link] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E6",
+              "properties": {
+                "border-radius": "4px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "麵包屑分隔",
+          "prototype": "#entryBreadcrumb >> .breadcrumb-sep >> nth=0",
+          "frontend": "[data-testid=ws-crumb-bar] >> [data-slot=breadcrumb-separator] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "麵包屑目前層級",
+          "prototype": "#entryBreadcrumb >> [aria-current=page]",
+          "frontend": "[data-testid=ws-crumb-bar] >> [data-slot=breadcrumb-page]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "左欄外框",
+          "prototype": ".col-samples",
+          "frontend": "[data-testid=ws-sample-column]"
+        },
+        {
+          "name": "左欄標題列",
+          "prototype": ".col-header",
+          "frontend": "[data-testid=ws-sample-header]"
+        },
+        {
+          "name": "左欄標題",
+          "prototype": "#sampleListTitle",
+          "frontend": "[data-testid=ws-sample-title]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "左欄筆數",
+          "prototype": "#sampleListCount",
+          "frontend": "[data-testid=ws-sample-count]"
+        },
+        {
+          "name": "目前那一列",
+          "prototype": ".sample-item.active",
+          "frontend": "[data-testid=ws-sample-item][aria-current]",
+          "exceptions": [
+            {
+              "id": "W5",
+              "properties": {
+                "color": {
+                  "light": "rgb(30 27 75)",
+                  "dark": "rgb(226 232 240)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "其他列",
+          "prototype": ".sample-item:not(.active) >> nth=0",
+          "frontend": "[data-testid=ws-sample-item]:not([aria-current]) >> nth=0",
+          "exceptions": [
+            {
+              "id": "W5",
+              "properties": {
+                "color": {
+                  "light": "rgb(30 27 75)",
+                  "dark": "rgb(226 232 240)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "目前那一列的序號",
+          "prototype": ".sample-item.active >> .sample-index",
+          "frontend": "[data-testid=ws-sample-item][aria-current] >> [data-testid=ws-sample-position]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "其他列的序號",
+          "prototype": ".sample-item:not(.active) >> nth=0 >> .sample-index",
+          "frontend": "[data-testid=ws-sample-item]:not([aria-current]) >> nth=0 >> [data-testid=ws-sample-position]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "12px"
+              }
+            },
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "列的摘要",
+          "prototype": ".sample-item.active >> .sample-snippet",
+          "frontend": "[data-testid=ws-sample-item][aria-current] >> [data-testid=ws-sample-summary]"
+        },
+        {
+          "name": "待標記標籤",
+          "prototype": ".sample-item.active >> .sample-status-label",
+          "frontend": "[data-testid=ws-sample-item][aria-current] >> [data-testid=ws-sample-status]"
+        },
+        {
+          "name": "中欄",
+          "prototype": ".content-scroll",
+          "frontend": "[data-testid=ws-content]"
+        },
+        {
+          "name": "下一筆按鈕",
+          "prototype": "#wsNextBtn",
+          "frontend": "[data-testid=ws-next]",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "padding": "0px 12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "進度文字",
+          "prototype": "#wsProgressText",
+          "frontend": "[data-testid=ws-progress-text]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "進度條軌道",
+          "prototype": "#wsProgressTrack",
+          "frontend": "[data-testid=ws-progress] >> [data-slot=progress]"
+        },
+        {
+          "name": "說明區收合按鈕",
+          "prototype": "#wsGuidelineCollapseBtn",
+          "frontend": "[data-testid=ws-guideline-toggle]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E4",
+              "properties": {
+                "font-size": "14px",
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "題目卡",
+          "prototype": "[data-testid=ws-question-card]",
+          "frontend": "[data-testid=ws-question-card]"
+        },
+        {
+          "name": "題目小標",
+          "prototype": "[data-testid=ws-question-card] >> text=/^原始文本$/",
+          "frontend": "[data-testid=ws-question-card] >> role=heading"
+        },
+        {
+          "name": "題目全文",
+          "prototype": "[data-testid=ws-question-card] >> .annotation-preview-sample",
+          "frontend": "[data-testid=ws-question-card] >> [data-testid=ws-field-text] >> nth=0"
+        },
+        {
+          "name": "右欄外框",
+          "prototype": ".col-guideline",
+          "frontend": "[data-testid=ws-guideline-column]"
+        },
+        {
+          "name": "右欄標題",
+          "prototype": "#wsTabGuideline",
+          "frontend": "[data-testid=ws-guideline-heading]"
+        },
+        {
+          "name": "任務說明框",
+          "prototype": "#wsGuidelinePanel >> .guideline-summary",
+          "frontend": "[data-testid=ws-task-guide]"
+        },
+        {
+          "name": "任務說明標題",
+          "prototype": "#wsGuidelinePanel >> .guideline-summary-title",
+          "frontend": "[data-testid=ws-task-guide-title]"
+        },
+        {
+          "name": "任務名稱",
+          "prototype": "#guidelineSummaryText",
+          "frontend": "[data-testid=ws-task-name]"
+        },
+        {
+          "name": "操作指引小標",
+          "prototype": "#wsTaskBrief >> .guideline-brief-title >> nth=1",
+          "frontend": "[data-testid=ws-instructions-title]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "操作指引內文",
+          "prototype": "#wsTaskBrief >> .guideline-summary-text >> nth=1",
+          "frontend": "[data-testid=ws-instructions-text]"
+        }
+      ]
+    },
+    {
+      "name": "已送出的列與摘要標籤 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T014&sample_id=1"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          },
+          {
+            "click": "[data-testid=annotation-row-edit] >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "已送出標籤",
+          "prototype": ".sample-item >> nth=0 >> .sample-status-label",
+          "frontend": "[data-testid=ws-sample-item][data-status=submitted] >> nth=0 >> [data-testid=ws-sample-status]"
+        },
+        {
+          "name": "已送出的序號",
+          "prototype": ".sample-item >> nth=0 >> .sample-index",
+          "frontend": "[data-testid=ws-sample-item][data-status=submitted] >> nth=0 >> [data-testid=ws-sample-position]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "對話串的摘要標籤 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T013&sample_id=1"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          },
+          {
+            "click": "[data-testid=annotation-row-edit] >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "摘要標籤",
+          "prototype": ".sample-summary-tag >> nth=0",
+          "frontend": "[data-testid=ws-sample-tag] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "標記員 試標 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T001&sample_id=sent-001"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          },
+          {
+            "click": "[data-testid=annotation-row-edit] >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "手機抽屜",
+          "prototype": "#wsMobileDrawer",
+          "frontend": "[data-testid=ws-guideline-drawer]"
+        },
+        {
+          "name": "手機抽屜把手",
+          "prototype": "#wsMobileDrawerHandle",
+          "frontend": "[data-testid=ws-guideline-drawer-handle]"
+        },
+        {
+          "name": "手機任務名稱",
+          "prototype": "#wsMobileGuidelineSummaryText",
+          "frontend": "[data-testid=ws-guideline-drawer] >> [data-testid=ws-task-name]"
+        }
+      ]
+    }
+  ]
+}
