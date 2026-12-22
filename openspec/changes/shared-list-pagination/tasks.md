@@ -28,7 +28,7 @@
 
 ## 3. 共用分頁元件
 
-- [ ] 3.1 新增 `frontend/src/components/list-pagination.tsx` 與 `frontend/src/components/list-pagination.test.tsx`，props 照決策 3；只 import `components/ui/pagination`、`components/ui/list-toolbar` 與 `lib/use-page-params`，不 import i18n。先寫失敗的測試，兩種版型都跑：預設版型沒有看得見的「每頁顯示」、選單以 `aria-label` 命名；`showPageSizeLabel` 版型有看得見的文字、選單名稱相同且沒有 `aria-label`；導覽區、上一頁、下一頁的名稱來自 `labels`；`formatInfo` 與 `formatPageSizeOption` 的結果有渲染出來。搬入 `member-list-pagination.test.tsx` 的兩個案例（摘要加換頁與改每頁筆數；`page` 大於頁數時顯示最後一頁）；另驗單頁時上一頁與下一頁停用、選到不在 `PAGE_SIZES` 的值不回呼。驗證：`pnpm --filter frontend test src/components/list-pagination.test.tsx`；`pnpm --filter frontend lint`。[@frontend-developer]
+- [x] 3.1 新增 `frontend/src/components/list-pagination.tsx` 與 `frontend/src/components/list-pagination.test.tsx`，props 照決策 3；只 import `components/ui/pagination`、`components/ui/list-toolbar` 與 `lib/use-page-params`，不 import i18n。先寫失敗的測試，兩種版型都跑：預設版型沒有看得見的「每頁顯示」、選單以 `aria-label` 命名；`showPageSizeLabel` 版型有看得見的文字、選單名稱相同且沒有 `aria-label`；導覽區、上一頁、下一頁的名稱來自 `labels`；`formatInfo` 與 `formatPageSizeOption` 的結果有渲染出來。搬入 `member-list-pagination.test.tsx` 的兩個案例（摘要加換頁與改每頁筆數；`page` 大於頁數時顯示最後一頁）；另驗單頁時上一頁與下一頁停用、選到不在 `PAGE_SIZES` 的值不回呼。驗證：`pnpm --filter frontend test src/components/list-pagination.test.tsx`；`pnpm --filter frontend lint`。[@frontend-developer]
 
 ## 4. 三個呼叫端換成共用元件
 
