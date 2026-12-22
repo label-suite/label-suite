@@ -342,7 +342,7 @@
       globalTitle: '全域',
       globalOpen: '開啟快捷鍵總覽',
       globalClose: '關閉視窗或取消選取',
-      workspaceTitle: '標記作業',
+      workspaceTitle: '工作區',
       workspaceSave: '儲存草稿',
       workspaceSubmit: '送出目前標記',
       workspacePrevious: '上一筆',
@@ -2335,7 +2335,7 @@
             '</div>' +
             '<div class="shortcut-help-section">' +
               '<div class="shortcut-help-section-header">' +
-                '<h3 id="shortcutWorkspaceTitle">標記作業</h3>' +
+                '<h3 id="shortcutWorkspaceTitle">工作區</h3>' +
               '</div>' +
               '<dl class="shortcut-help-list">' +
                 '<div class="shortcut-help-row"><dt><strong id="shortcutWorkspaceSave">儲存草稿</strong></dt>' + keyGroup(['CTRL', 'CMD', 'S']) + '</div>' +

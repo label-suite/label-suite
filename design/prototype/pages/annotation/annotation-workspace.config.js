@@ -60,6 +60,8 @@
       guidelineSummaryTitle: '任務說明',
       guidelineFileActionPreview: '預覽',
       mobileDrawerTitle: '說明與檔案',
+      guidelineCollapse: '收合說明區',
+      guidelineExpand: '展開說明區',
       guidelineImageModalCloseAria: '關閉圖片預覽',
       guidelinePdfModalCloseAria: '關閉 PDF 預覽',
       guidelineMdModalCloseAria: '關閉 Markdown 預覽',
@@ -271,6 +273,8 @@
       guidelineSummaryTitle: 'Task Guideline',
       guidelineFileActionPreview: 'Preview',
       mobileDrawerTitle: 'Guidelines & Files',
+      guidelineCollapse: 'Collapse guidelines',
+      guidelineExpand: 'Expand guidelines',
       guidelineImageModalCloseAria: 'Close image preview',
       guidelinePdfModalCloseAria: 'Close PDF preview',
       guidelineMdModalCloseAria: 'Close Markdown preview',
@@ -1834,10 +1838,12 @@
     appendCrumbLink(nav, '../dashboard/dashboard.html', t(workAreaKey));
     appendCrumbSep(nav);
     appendCrumbLink(nav, currentRole === 'project_leader' ? buildExceptionPoolUrl(currentProfile.id) : buildListReturnUrl(),
+      /* 任務名稱只有一個，切換語言時不變（規格 04-02 §入口麵包屑的第三層 第 4 條）。 */
       t('crumbTaskTpl')
-        .replace('{name}', (state.lang === 'en' && currentProfile.nameEn)
-          ? currentProfile.nameEn : currentProfile.nameZh)
+        .replace('{name}', currentProfile.nameZh)
         .replace('{run}', t(currentRunType === 'official_run' ? 'unitCtxRunOfficial' : 'unitCtxRunDry')));
+    nav.lastChild.className = 'breadcrumb-task';
+    nav.lastChild.title = nav.lastChild.textContent;
     appendCrumbSep(nav);
 
     /* An annotator IS the annotator, so naming them back at themselves adds
@@ -2310,7 +2316,9 @@
      Any interaction inside .col-content counts as an edit signal; the
      three persistence paths clear it. */
   var hasUnsavedChanges = false;
-  function markUnsaved() {
+  function markUnsaved(event) {
+    /* 換筆與收合說明不是作答。 */
+    if (event.target.closest('.sample-nav')) return;
     hasUnsavedChanges = true;
     /* issue singyichen/label-suite#470: the visible indicator must flip to DIRTY on the same
        interaction that arms the navigation guard, not lag behind it. */
@@ -2777,6 +2785,10 @@
     restoreSample(currentSampleId);
     syncUrlToUnit();
     renderWorkspace();
+    /* 新的一筆從頭看；左欄捲到看得見目前那一列。 */
+    document.getElementById('contentScroll').scrollTop = 0;
+    var activeRow = document.querySelector('.sample-item.active');
+    if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
   }
 
   /* A workspace URL addresses one REVIEW UNIT, so every switch writes the
@@ -2830,8 +2842,7 @@
      row below it carry only what actually differs (annotator + review
      state), and gives the sample boundary a structural marker instead of
      asking the reviewer to diff three lines of small print.
-     `role="group"` + `aria-label` is the ARIA-sanctioned way to partition a
-     listbox, so the grouping is exposed to AT rather than being purely
+     `role="group"` + `aria-label` names the partition, so the grouping is exposed to AT rather than being purely
      visual (the annotation-list counterpart, FR-067, only had table rows to
      work with and had to settle for a border + de-emphasis). */
   function buildSampleGroup(record, recordId, unitCount) {
@@ -2990,9 +3001,7 @@
         globalIdx += 1;
         var isActive = poolItem.sampleId === String(currentSampleId)
           && poolItem.annotatorId === currentAnnotatorId();
-        var item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'sample-item' + (isActive ? ' active' : '');
+        var item = buildSampleRow(poolItem.sampleId, poolItem.annotatorId, isActive);
         item.setAttribute('data-testid', 'ws-exception-queue-item');
         item.setAttribute('data-sample-id', poolItem.sampleId);
         item.setAttribute('data-annotator-id', poolItem.annotatorId);
@@ -3046,40 +3055,90 @@
 
         item.appendChild(meta);
 
-        item.addEventListener('click', function () {
-          selectSample(poolItem.sampleId, poolItem.annotatorId);
-        });
-
-        groupEl.appendChild(item);
+        appendSampleRow(groupEl, item);
       });
 
       listEl.appendChild(groupEl);
     });
   }
 
+  /* 左欄三種角色共用的一列：連結，網址就是那一筆。直接點在原頁換筆；按住 Ctrl、⌘ 或 Shift
+     照瀏覽器的方式另開。 */
+  function buildSampleRow(sampleId, annotatorId, isActive) {
+    var params = new URLSearchParams(window.location.search);
+    params.set('sample_id', sampleId);
+    if (currentRole !== 'annotator') params.set('annotator_id', annotatorId);
+    var row = document.createElement('a');
+    row.href = window.location.pathname + '?' + params.toString();
+    row.className = 'sample-item' + (isActive ? ' active' : '');
+    row.tabIndex = -1;
+    if (isActive) row.setAttribute('aria-current', 'true');
+    row.addEventListener('click', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      row.focus({ preventScroll: true }); /* Safari 點連結不會給焦點 */
+      selectSample(sampleId, annotatorId);
+    });
+    return row;
+  }
+
+  function appendSampleRow(container, row) {
+    var list = container.lastElementChild;
+    if (!list || !list.classList.contains('sample-rows')) {
+      list = document.createElement('ol');
+      list.className = 'sample-rows';
+      /* list-style: none 會讓部分瀏覽器不再把它當清單 */
+      list.setAttribute('role', 'list');
+      container.appendChild(list);
+    }
+    var entry = document.createElement('li');
+    entry.appendChild(row);
+    list.appendChild(entry);
+  }
+
+  /* 整份清單只有一個 Tab 停留點；重畫之後，原本停在清單裡的焦點留在目前那一列。 */
   function renderSampleList() {
     var listEl = document.getElementById('sampleList');
+    var focusedAt = Array.from(listEl.querySelectorAll('.sample-item')).indexOf(document.activeElement);
+    var scrollTop = listEl.scrollTop;
+    listEl.textContent = '';
+    renderSampleRows(listEl);
+    listEl.scrollTop = scrollTop;
+    var rows = listEl.querySelectorAll('.sample-item');
+    /* 例外處置的同一個單位可能佔好幾列，焦點留在他剛按的那一列。 */
+    var stop = focusedAt >= 0 && rows[focusedAt] && rows[focusedAt].classList.contains('active')
+      ? rows[focusedAt]
+      : listEl.querySelector('.sample-item.active') || rows[0];
+    if (!stop) return;
+    stop.tabIndex = 0;
+    if (focusedAt >= 0) stop.focus({ preventScroll: true });
+  }
+
+  function setupSampleListKeys() {
+    document.getElementById('sampleList').addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      var rows = Array.from(this.querySelectorAll('.sample-item'));
+      var at = rows.indexOf(document.activeElement);
+      var next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[e.key];
+      if (at < 0 || next === undefined) return;
+      e.preventDefault();
+      if (!rows[next]) return;
+      rows[at].tabIndex = -1;
+      rows[next].tabIndex = 0;
+      rows[next].focus();
+    });
+  }
+
+  function renderSampleRows(listEl) {
     var countEl = document.getElementById('sampleListCount');
-    if (!listEl) return;
-    while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
     if (currentRole === 'project_leader') {
       renderExceptionQueueList(listEl, countEl);
       return;
     }
     var units = buildUnits();
-    /* Spec 015 line "筆數仍需依 materialized run context 顯示": the count
-       reflects the run's materialized list size when the profile declares
-       one for the current run_type; the rendered rows stay the seed
-       records (prototype subset). Title stays a fixed 標記清單 -- run
-       labels in the column title are forbidden by the same clause.
-       Reviewers are the exception (FR-056): a materialized run counts
-       SAMPLES, which is the annotator's workload, while the reviewer's is
-       one unit per annotator per sample -- so their count is the rendered
-       unit count, matching annotation-list's 共 N 筆. */
-    var runCtx = currentProfile.materializedRuns && currentProfile.materializedRuns[currentRunType];
-    var totalCount =
-      currentRole === 'reviewer' || !runCtx || typeof runCtx.total !== 'number' ? units.length : runCtx.total;
-    if (countEl) countEl.textContent = totalCount + (state.lang === 'zh' ? ' 筆' : ' items');
+    /* 筆數是自己那一份：標記員算樣本、審核員算審核單位，和列出來的列、進度與「樣本 i / n」
+       同一個數字（規格 04-02 §左欄 第 3、5 條）。 */
+    if (countEl) countEl.textContent = units.length + (state.lang === 'zh' ? ' 筆' : ' items');
 
     /* Group size is the roster size of that sample, counted off the same
        flattened `units` the rows come from -- never re-derived from the
@@ -3104,9 +3163,7 @@
         unitIdentity(unit)
       );
       var isActive = isCurrentUnit(unit);
-      var item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'sample-item' + (isActive ? ' active' : '');
+      var item = buildSampleRow(recordId, unit.annotatorId, isActive);
       if (status === 'submitted') item.classList.add('status-submitted');
       else if (status === 'saved') item.classList.add('status-saved');
       item.setAttribute('data-testid', 'ws-sample-item');
@@ -3182,12 +3239,8 @@
         );
       }
 
-      item.addEventListener('click', function () {
-        selectSample(recordId, unit.annotatorId);
-      });
-
       if (currentRole !== 'reviewer') {
-        listEl.appendChild(item);
+        appendSampleRow(listEl, item);
         return;
       }
       if (openGroupId !== recordId) {
@@ -3196,7 +3249,7 @@
         listEl.appendChild(openGroupEl);
       }
       if (isActive) openGroupEl.classList.add('has-active');
-      openGroupEl.appendChild(item);
+      appendSampleRow(openGroupEl, item);
     });
   }
 
@@ -7370,7 +7423,12 @@
     btn.addEventListener('click', function () {
       var collapsed = body.classList.toggle('guideline-collapsed');
       btn.setAttribute('aria-expanded', String(!collapsed));
+      labelGuidelineCollapse();
     });
+  }
+  function labelGuidelineCollapse() {
+    var btn = document.getElementById('wsGuidelineCollapseBtn');
+    btn.setAttribute('aria-label', t(btn.getAttribute('aria-expanded') === 'true' ? 'guidelineCollapse' : 'guidelineExpand'));
   }
   /* 說明與檔案 / 歷程 tab switching (區塊 C): tab state is page-level and
      never re-rendered on sample switch, so the active tab survives
@@ -7440,6 +7498,10 @@
     }
     /* Native <button>: Enter/Space activation comes for free, no keydown shim. */
     handle.addEventListener('click', toggle);
+    /* 題目區要留多少底部空間，看抽屜實際多高。 */
+    new ResizeObserver(function () {
+      document.getElementById('wsRoot').style.setProperty('--drawer-height', drawer.offsetHeight + 'px');
+    }).observe(drawer);
   }
 
   /* ── guideline modal ──────────────────────────────────────────────── */
@@ -7615,6 +7677,7 @@
     setText('guidelineSummaryTitle', t('guidelineSummaryTitle'));
     setText('wsGuidelineImageModalTitleText', t('guidelineSummaryTitle'));
     setText('wsMobileDrawerTitle', t('mobileDrawerTitle'));
+    labelGuidelineCollapse();
     var closeBtn = document.getElementById('wsGuidelineImageModalClose');
     if (closeBtn) closeBtn.setAttribute('aria-label', t('guidelineImageModalCloseAria'));
     var pdfCloseBtn = document.getElementById('wsGuidelinePdfModalClose');
@@ -7624,7 +7687,7 @@
     setText('wsReviewFlowDrawerTitle', t('flowDrawerTitle'));
     var flowCloseBtn = document.getElementById('wsReviewFlowDrawerClose');
     if (flowCloseBtn) flowCloseBtn.setAttribute('aria-label', t('flowDrawerCloseAria'));
-    var taskName = currentProfile ? (state.lang === 'zh' ? currentProfile.nameZh : currentProfile.nameEn) : '';
+    var taskName = currentProfile ? currentProfile.nameZh : '';
     setText('guidelineSummaryText', taskName);
     setText('wsMobileGuidelineSummaryText', taskName);
     if (currentProfile) renderTaskBrief();
@@ -7673,6 +7736,7 @@
         : params.get('role') === 'project_leader'
           ? 'project_leader'
           : 'annotator';
+    document.getElementById('wsRoot').dataset.role = currentRole;
     currentRunType = params.get('run_type') === 'official_run' ? 'official_run' : 'dry_run';
     currentIdentity = window.LabelSuiteAnnotationWorkspaceData.resolveIdentity(params);
 
@@ -7734,6 +7798,7 @@
     setupGuidelineCollapse();
     setupGuidelineTabs();
     setupSampleNav();
+    setupSampleListKeys();
     setupMobileDrawer();
     if (!openGuidelineSectionFromHash()) setupGuidelineModal();
     setupLangToggle();
