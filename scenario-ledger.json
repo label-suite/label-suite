@@ -3329,6 +3329,18 @@
       "status": "moved",
       "issue": 784,
       "note": "Added by a spec change (#1257); no test yet. #784 adds the lower limit of the target threshold, which publishing checks too."
+    },
+    {
+      "id": "05-02-S213",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its threshold row."
+    },
+    {
+      "id": "04-01-S208",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1257); no test yet. #773 builds the shell of the annotation list and its paging row."
     }
   ]
 }
