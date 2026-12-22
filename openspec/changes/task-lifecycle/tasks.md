@@ -117,7 +117,7 @@
 
 ## 10. 前端：畫面對照與文件
 
-- [ ] 10.1 依實作校正 `style-map.json` 的前端 selector 與任務名稱（ui-design §selector 對照），用 9.2 的指令準備 12 個視圖的任務，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/task-lifecycle/style-map.json --frontend <網址>`。沒有登記在兩張例外表的差異改到相符；原型比不到的（多種輸出類型、送出中）照 ui-design §版面與控制項對照 逐條看。驗證：結束碼 0，回報輸出 [@frontend-developer]
+- [x] 10.1 依實作校正 `style-map.json` 的前端 selector 與任務名稱（ui-design §selector 對照），用 9.2 的指令準備 12 個視圖的任務，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/task-lifecycle/style-map.json --frontend <網址>`。沒有登記在兩張例外表的差異改到相符；原型比不到的（多種輸出類型、送出中）照 ui-design §版面與控制項對照 逐條看。驗證：結束碼 0，回報輸出 [@frontend-developer]
 - [x] 10.2 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：`pnpm check:specs` [@frontend-developer]
 
 ## 11. 整體檢查

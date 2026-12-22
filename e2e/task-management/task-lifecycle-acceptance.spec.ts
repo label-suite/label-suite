@@ -17,11 +17,14 @@ import { signIn } from "../shared/fixtures/roles.ts";
 import {
   DENIED_TITLE,
   NOT_FOUND_TITLE,
+  countTaskReads,
   header,
+  markDocument,
   nextStep,
   openDetail,
+  sameDocument,
 } from "../shared/task-detail-page.ts";
-import { DESKTOP, member, toast } from "../shared/task-list-page.ts";
+import { DESKTOP, mainNav, member, toast } from "../shared/task-list-page.ts";
 import { setTaskMember, type TestTask } from "../shared/tasks.ts";
 import {
   closeCycle,
@@ -287,6 +290,55 @@ test("登入真的過期時: sending the task back goes to the sign-in page, and
   await openDetail(page, task.id, task.name);
   await expect(question(page)).toHaveCount(0);
   expect((await readOverview(page, task.id)).status).toBe("waiting_iaa_confirmation");
+});
+
+test("登出時動作還在送出: the next person in the same tab gets neither the notice nor the project leader's page", async ({
+  page,
+}) => {
+  const task = await waitingTask(page);
+  const reviewer = member("任務狀態下一位");
+  setTaskMember(task.id, reviewer, { role: "reviewer", status: "active" });
+  await markDocument(page);
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let answered = false;
+  // The backend retries at once; only its answer waits until the next person is in.
+  await page.route(
+    (url) => url.pathname.endsWith("/task-iaa-retries"),
+    async (route) => {
+      const response = await route.fetch();
+      answered = true;
+      await held;
+      await route.fulfill({ response }).catch(() => undefined);
+    },
+  );
+  await action(page, "重試計算").click();
+  await expect.poll(() => answered).toBe(true);
+
+  await page.getByRole("banner").getByRole("button", { name: "登出" }).click();
+  const leave = page.getByRole("button", { name: "放棄變更", exact: true });
+  await expect(page.getByLabel("電子郵件").or(leave)).toBeVisible();
+  if (await leave.isVisible()) await leave.click();
+  // Typed here instead of with signIn, which loads the document again and with it a new cache.
+  await page.getByLabel("電子郵件").fill(reviewer.email);
+  await page.getByLabel("密碼", { exact: true }).fill(reviewer.passphrase);
+  await page.getByRole("button", { name: "登入", exact: true }).click();
+  await mainNav(page).getByRole("link", { name: "任務管理" }).click();
+  await page.getByRole("main").getByRole("link", { name: task.name }).first().click();
+  await expect(nextStep(page).getByText(READ_ONLY, { exact: true })).toBeVisible();
+  const reads = countTaskReads(page, task.id);
+  const late = page.waitForEvent("requestfinished", {
+    predicate: (request) => request.url().endsWith("/task-iaa-retries"),
+    timeout: 3000,
+  });
+  release();
+  await late.catch(() => undefined);
+
+  await expect(nextStep(page).getByText(READ_ONLY, { exact: true })).toBeVisible();
+  await expect(nextStep(page).getByRole("listitem")).toHaveCount(0);
+  await expect(toast(page)).toHaveCount(0);
+  expect(reads()).toBe(0);
+  expect(await sameDocument(page)).toBe(true);
 });
 
 test("切換語言時輸出類型的名稱跟著換: changed while the page is being read again after an action", async ({
