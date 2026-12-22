@@ -7,66 +7,30 @@
  */
 import type { Locator, Page } from "@playwright/test";
 
-import { createAccount, type TestAccount } from "../shared/accounts.ts";
+import { createAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
+import {
+  DESKTOP,
+  LANDING_PATH,
+  LOGIN_PATH,
+  NEWS,
+  closeTab,
+  expectActive,
+  expectTitles,
+  heading,
+  openOverview,
+  panel,
+  signIn,
+  tab,
+  tabBar,
+  typeDraft,
+  urlIs,
+} from "../shared/workspace-tabs.ts";
 
-const LOGIN_PATH = "/account/login";
-const LANDING_PATH = "/dashboard/dashboard";
 const CATALOG = "頁籤夾具";
-const DESKTOP = { width: 1280, height: 800 };
 const TABLET = { width: 820, height: 1180 };
 const PHONE = { width: 375, height: 667 };
-const NEWS = "新聞情緒標記";
 const HAN = /[㐀-鿿]/;
-
-/** Matches a path on the base URL, optionally with an exact query. */
-function urlIs(pathAndQuery: string): RegExp {
-  const escaped = pathAndQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^[a-z]+://[^/]+${escaped}$`);
-}
-
-/** Signs `account` in through the page in Chinese and waits for the landing page. */
-async function signIn(page: Page, account: TestAccount = createAccount()): Promise<TestAccount> {
-  await page.goto(LOGIN_PATH);
-  await page.getByLabel("電子郵件").fill(account.email);
-  await page.getByLabel("密碼", { exact: true }).fill(account.passphrase);
-  await page.getByRole("button", { name: "登入", exact: true }).click();
-  await expect(page).toHaveURL(urlIs(LANDING_PATH));
-  await expect(page.getByRole("navigation", { name: "主導覽" })).toBeVisible();
-  return account;
-}
-
-function tabBar(page: Page): Locator {
-  return page.getByTestId("workspace-tab-bar");
-}
-
-function tab(page: Page, title: string): Locator {
-  // includeHidden: a page's own modal dialog hides the strip from the accessibility tree.
-  return tabBar(page).getByRole("tab", { name: title, exact: true, includeHidden: true });
-}
-
-function panel(page: Page): Locator {
-  return page.getByRole("tabpanel");
-}
-
-function heading(page: Page, name: string): Locator {
-  return panel(page).getByRole("heading", { level: 1, name, exact: true });
-}
-
-/** The tab titles, left to right. */
-async function titles(page: Page): Promise<string[]> {
-  return tabBar(page)
-    .getByRole("tab")
-    .evaluateAll((all) => all.map((each) => each.getAttribute("title") ?? ""));
-}
-
-async function expectTitles(page: Page, expected: string[]): Promise<void> {
-  await expect.poll(() => titles(page)).toEqual(expected);
-}
-
-async function expectActive(page: Page, title: string): Promise<void> {
-  await expect(tab(page, title)).toHaveAttribute("aria-selected", "true");
-}
 
 /** Opens the fixture catalog by URL (a page load) and waits for it. */
 async function openCatalog(page: Page): Promise<void> {
@@ -101,28 +65,10 @@ async function control(page: Page, label: string, id: string): Promise<void> {
   await page.getByRole("button", { name: `${label} ${id}`, exact: true }).click();
 }
 
-/**
- * Clicks a tab's close button. An inactive tab shows it only on hover or
- * focus (it keeps its width with visibility), so hover the tab first.
- */
-async function closeTab(page: Page, title: string): Promise<void> {
-  await tab(page, title).hover();
-  await tabBar(page)
-    .getByRole("button", { name: `關閉 ${title}`, exact: true })
-    .click();
-}
-
 /** Loads `path` and waits until its page is drawn in the tab panel. */
 async function load(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await expect(panel(page).getByRole("heading", { level: 1 })).toBeVisible();
-}
-
-async function openOverview(page: Page): Promise<Locator> {
-  await page.getByRole("button", { name: /^已開啟 \d+ 頁$/ }).click();
-  const menu = page.getByTestId("workspace-tab-overview-menu");
-  await expect(menu).toBeVisible();
-  return menu;
 }
 
 /** Opens six plain fixtures A–F from the catalog: with 儀表板 and the catalog, eight tabs. */
@@ -133,11 +79,6 @@ async function fillToEight(page: Page): Promise<void> {
     await expect(heading(page, `示範頁面 ${slot}`)).toBeVisible();
   }
   await expect(tabBar(page).getByRole("tab")).toHaveCount(8);
-}
-
-/** Types into the sample answer field of the workspace or new-task fixture on screen. */
-async function typeDraft(page: Page, text = "x"): Promise<void> {
-  await panel(page).getByLabel("示意作答欄").fill(text);
 }
 
 /** Records, from now on, every level-one heading and loading status the page draws. */
@@ -772,7 +713,7 @@ test.describe("access lost while away", () => {
     await typeDraft(page);
     await control(page, "收回權限", "T-1001");
     await tab(page, `標記 ${NEWS}`).click();
-    await expect(heading(page, "無權限檢視此任務")).toBeVisible();
+    await expect(heading(page, "找不到這個任務")).toBeVisible();
 
     await closeTab(page, `標記 ${NEWS}`);
 
@@ -788,7 +729,7 @@ test.describe("access lost while away", () => {
     await typeDraft(page);
     await control(page, "收回權限", "T-1001");
     await tab(page, `標記 ${NEWS}`).click();
-    await expect(heading(page, "無權限檢視此任務")).toBeVisible();
+    await expect(heading(page, "找不到這個任務")).toBeVisible();
     await toCatalog(page);
 
     await (await openOverview(page)).getByRole("button", { name: "全部關閉" }).click();

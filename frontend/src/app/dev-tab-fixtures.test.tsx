@@ -170,7 +170,7 @@ describe("the unsaved fixtures", () => {
     expect(getWorkspaceTabsSnapshot().state.tabs[0]?.unsaved).toBe(false);
   });
 
-  it("切回已載入過的頁籤時發現失去權限: last content first, then blocked, closable, flag kept", async () => {
+  it("標記工作區失去網址上的角色顯示找不到: last content first, then not found, closable, flag kept", async () => {
     const user = userEvent.setup();
     openAt(WORKSPACE);
     await user.type(await screen.findByLabelText("示意作答欄"), "x");
@@ -182,8 +182,9 @@ describe("the unsaved fixtures", () => {
 
     expect(screen.queryByRole("status")).toBeNull();
     expect(
-      await screen.findByRole("heading", { level: 1, name: "無權限檢視此任務" }),
+      await screen.findByRole("heading", { level: 1, name: "找不到這個任務" }),
     ).toBeInTheDocument();
+    expect(screen.queryByText("無權限檢視此任務")).toBeNull();
     const workspace = getWorkspaceTabsSnapshot().state.tabs.find((tab) =>
       tab.url.includes("workspace"),
     );

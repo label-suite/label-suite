@@ -160,7 +160,15 @@ export function devTabFixtureRoutes(): RouteObject[] {
         title: { chip: MODE_CHIP, kindNameKey: "workspaceTabs.kindName.annotationWorkspace" },
         taskIdParam: "taskId",
         iconNavKey: "annotation",
-        identity: { params: ["mode"] },
+        identity: {
+          params: [
+            {
+              name: "mode",
+              values: ["annotate", "review", "exception"],
+              default: "annotate",
+            },
+          ],
+        },
         reportsUnsaved: true,
       },
     }),

@@ -76,7 +76,11 @@ function TaskFixture({ kind }: DevTabFixturePageProps) {
       </p>
     );
   }
-  if (data.kind !== "visible") return <FixtureBlocked kind={data.kind} taskId={taskId} />;
+  if (data.kind !== "visible") {
+    // The role is in the workspace's address: without it there is no such workspace (07-02-S86).
+    const blocked = kind === "workspace" ? "notFound" : data.kind;
+    return <FixtureBlocked kind={blocked} taskId={taskId} />;
+  }
   const kindName = t(KIND_NAME_KEYS[kind] ?? "", { ns: "appShell" });
   const name = data.nameUnavailable ? taskId : data.task.name;
   return <FixtureBody kind={kind} heading={`${kindName} ${name}`} />;
