@@ -21,6 +21,7 @@ from sqlalchemy import (
     ColumnElement,
     CursorResult,
     Row,
+    ScalarSelect,
     Select,
     Update,
     and_,
@@ -124,6 +125,10 @@ def _changed(result: object) -> bool:
     return int(typing.cast("CursorResult[Any]", result).rowcount) == 1
 
 
+def _run_of_job() -> ColumnElement[bool]:
+    return and_(TaskRun.task_id == Submission.task_id, TaskRun.id == Submission.task_run_id)
+
+
 def _round_of_run() -> ColumnElement[bool]:
     """The round of the run, in the run's own publish cycle."""
     return and_(
@@ -147,6 +152,18 @@ def _config_of_cycle() -> ColumnElement[bool]:
     )
 
 
+def _move_round(
+    round_id: uuid.UUID | ScalarSelect[uuid.UUID | None], source: str, target: str
+) -> Update:
+    """Move the round to ``target`` while it is in ``source``."""
+    return (
+        update(TaskTrialRound)
+        .where(TaskTrialRound.id == round_id, TaskTrialRound.iaa_computation_status == source)
+        .values(iaa_computation_status=target)
+        .execution_options(synchronize_session=False)
+    )
+
+
 def _fail_job(
     submission_id: uuid.UUID, from_statuses: Collection[str], code: str, at: datetime
 ) -> Update:
@@ -163,19 +180,11 @@ def _fail_round_of(submission_id: uuid.UUID) -> Update:
     """Fail the round the job computes while it waits; no row when its run has no round."""
     round_id = (
         select(TaskRun.trial_round_id)
-        .join(
-            Submission,
-            and_(Submission.task_id == TaskRun.task_id, Submission.task_run_id == TaskRun.id),
-        )
+        .join(Submission, _run_of_job())
         .where(Submission.id == submission_id)
         .scalar_subquery()
     )
-    return (
-        update(TaskTrialRound)
-        .where(TaskTrialRound.id == round_id, TaskTrialRound.iaa_computation_status == "pending")
-        .values(iaa_computation_status="failed")
-        .execution_options(synchronize_session=False)
-    )
+    return _move_round(round_id, "pending", "failed")
 
 
 def _dry_runs_of(
@@ -248,12 +257,7 @@ class AsyncIaaJobRepository:
         Returns:
             Whether the round was failed and now waits; only one of two callers gets it.
         """
-        result = await self._session.execute(
-            update(TaskTrialRound)
-            .where(TaskTrialRound.id == round_id, TaskTrialRound.iaa_computation_status == "failed")
-            .values(iaa_computation_status="pending")
-            .execution_options(synchronize_session=False)
-        )
+        result = await self._session.execute(_move_round(round_id, "failed", "pending"))
         return _changed(result)
 
     async def next_attempt(self, run_id: uuid.UUID) -> int:
@@ -367,10 +371,7 @@ class IaaJobRepository:
                 TaskConfigVersion.id.label("config_version_id"),
                 TaskConfigVersion.config_payload,
             )
-            .join(
-                TaskRun,
-                and_(TaskRun.task_id == Submission.task_id, TaskRun.id == Submission.task_run_id),
-            )
+            .join(TaskRun, _run_of_job())
             .join(TaskTrialRound, _round_of_run())
             .join(TaskRunCycle, _cycle_of_round())
             .join(TaskConfigVersion, _config_of_cycle())
@@ -410,13 +411,7 @@ class IaaJobRepository:
         if not _changed(job):
             return False
         trial_round = self._session.execute(
-            update(TaskTrialRound)
-            .where(
-                TaskTrialRound.id == context.round.trial_round_id,
-                TaskTrialRound.iaa_computation_status == "pending",
-            )
-            .values(iaa_computation_status="done")
-            .execution_options(synchronize_session=False)
+            _move_round(context.round.trial_round_id, "pending", "done")
         )
         if not _changed(trial_round):
             return False
@@ -452,3 +447,27 @@ class IaaJobRepository:
             return False
         self._session.execute(_fail_round_of(submission_id))
         return True
+
+    def overdue(self, before: datetime, limit: int) -> list[uuid.UUID]:
+        """Return the oldest jobs of trial rounds created by ``before`` that have not ended.
+
+        Args:
+            before: Inclusive bound on the creation time.
+            limit: Maximum jobs to return.
+
+        Returns:
+            The jobs' ids by creation time, then id.
+        """
+        return list(
+            self._session.scalars(
+                select(Submission.id)
+                .join(TaskRun, _run_of_job())
+                .where(
+                    Submission.status.in_(("pending", "running")),
+                    Submission.created_at <= before,
+                    TaskRun.run_type == "dry_run",
+                )
+                .order_by(Submission.created_at, Submission.id)
+                .limit(limit)
+            )
+        )

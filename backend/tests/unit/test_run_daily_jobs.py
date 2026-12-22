@@ -107,6 +107,7 @@ DAILY_NAMES = (
     "purge_email_change_requests",
     "reclaim_avatar_files",
     "purge_audit_personal_data",
+    "fail_overdue_iaa_jobs",
 )
 
 
@@ -147,6 +148,21 @@ def test_queued_the_command_publishes_with_the_time_limits(tmp_path: Path) -> No
     ]
     assert messages(result)[-1] == "dailyJobsTriggered=daily_heartbeat mode=queued"
     assert "dailyJob=" not in result.stderr
+
+
+def test_the_overdue_iaa_clean_up_can_be_triggered_alone(tmp_path: Path) -> None:
+    """Spec ``iaa-calculation`` "收尾登記為每日工作": the command triggers it at once."""
+    result = run(
+        tmp_path,
+        "--job",
+        "fail_overdue_iaa_jobs",
+        CELERY_TASK_ALWAYS_EAGER="true",
+        **migrated_lite(tmp_path),
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "iaaOverdue failed=0 complete=true" in messages(result)
+    assert messages(result)[-1] == "dailyJobsTriggered=fail_overdue_iaa_jobs mode=in_process"
 
 
 # --- 觸發指令的錯誤結束碼 ---------------------------------------------------------------

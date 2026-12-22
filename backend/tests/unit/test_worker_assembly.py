@@ -31,12 +31,15 @@ DAILY_NAMES = (
     "purge_email_change_requests",
     "reclaim_avatar_files",
     "purge_audit_personal_data",
+    "fail_overdue_iaa_jobs",
 )
-"""The heartbeat, the five account purges, avatar reclaim and the audit personal-data purge."""
+"""The heartbeat, the five account purges, avatar reclaim, the audit personal-data purge and
+the clean-up of overdue IAA jobs."""
 DAILY_TASKS = (
     "app.scheduler.tasks.daily_heartbeat",
-    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-1]),
+    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-2]),
     "app.scheduler.tasks.purge_audit_personal_data",
+    "app.modules.task.tasks.fail_overdue_iaa_jobs",
 )
 _SCRUBBED = (
     "CORS_ALLOWED_ORIGINS",
@@ -183,7 +186,7 @@ for body, kwargs in spy.calls[before:]:
     name = kwargs["headers"]["task"]
     queue = kwargs["routing_key"]
     published.append({"task": name, "queue": queue, "args": list(args), "kwargs": task_kwargs})
-    # The purges need a migrated database.
+    # The purges and the IAA clean-up need a migrated database.
     if not name.startswith("app.modules.") and not name.endswith(".purge_audit_personal_data"):
         app.tasks[name].apply(args, task_kwargs)
 monkeypatch.undo()

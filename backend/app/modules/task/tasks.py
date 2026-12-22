@@ -8,9 +8,13 @@ would not take fail the job and its round at once. Every session is closed befor
 is sent: in-process, the next attempt runs inside that call and would otherwise wait for
 its own SQLite write lock.
 
+``fail_overdue_iaa_jobs`` is a daily job of ``app.worker``: no argument, no result, no
+retry. It ends the jobs nothing else can end, and the next day's run carries on.
+
 Every line goes to ``app.modules.task.iaa`` and holds only ``iaaJob``, ``outcome``,
 ``attempt``, ``reason`` (a code) and ``excType``: never a task, a member, an answer, the
-config, a value or an exception's text (Hard Rule 6; security-agent-rules S9).
+config, a value or an exception's text (Hard Rule 6; security-agent-rules S9). The daily
+job writes ``iaaOverdue`` with two counts instead.
 """
 
 import logging
@@ -33,15 +37,20 @@ from app.modules.task.iaa_calculation import (
     exc_type_name,
 )
 from app.modules.task.iaa_calculators import IaaCalculatorSelector, selector_for
-from app.modules.task.service import IaaComputationService
+from app.modules.task.service import IaaComputationService, IaaOverdueService
 
 __all__ = [
+    "FAIL_OVERDUE_IAA_JOBS_TASK",
     "MAX_RETRIES",
     "RETRY_COUNTDOWNS",
     "SOFT_TIME_LIMIT_SECONDS",
     "TIME_LIMIT_SECONDS",
     "compute_round_iaa",
+    "fail_overdue_iaa_jobs",
 ]
+
+FAIL_OVERDUE_IAA_JOBS_TASK = "app.modules.task.tasks.fail_overdue_iaa_jobs"
+"""The registered name of the daily clean-up."""
 
 RETRY_COUNTDOWNS = (60, 180, 540)
 """Seconds before the first, second and third retry (backend-agent-rules B9)."""
@@ -143,4 +152,18 @@ def _fail(
         attempt,
         code,
         exc_type_name(cause),
+    )
+
+
+@shared_task(bind=True, name=FAIL_OVERDUE_IAA_JOBS_TASK, ignore_result=True, max_retries=0)
+def fail_overdue_iaa_jobs(self: Task[Any, Any]) -> None:
+    """Fail the IAA jobs that have not ended an hour after they were created.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The overdue jobs could not be read.
+    """
+    with worker_session(self.app) as db:
+        outcome = IaaOverdueService(db).run()
+    _log.info(
+        "iaaOverdue failed=%d complete=%s", outcome.failed, "true" if outcome.complete else "false"
     )

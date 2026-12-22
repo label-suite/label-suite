@@ -21,7 +21,7 @@ from app.core.config import DatabaseSettings
 from app.modules.task import tasks
 from app.modules.task.iaa_calculation import COMPUTE_ROUND_IAA_TASK, IaaRound
 from app.modules.task.repository import IaaJobContext
-from app.modules.task.service import iaa_computation
+from app.modules.task.service import IaaOverdueOutcome, iaa_computation
 from tests.support.iaa import iaa_lines, retry_delays, run_task, use_calculator, value, worker_app
 
 JOB = uuid.uuid4()
@@ -114,3 +114,28 @@ def test_an_app_without_settings_is_an_assembly_error() -> None:
     result = foreign.tasks[COMPUTE_ROUND_IAA_TASK].apply(args=(str(JOB),))
 
     assert isinstance(result.result, RuntimeError)
+
+
+@pytest.mark.parametrize(
+    ("outcome", "line"),
+    [
+        (IaaOverdueOutcome(failed=0, complete=True), "iaaOverdue failed=0 complete=true"),
+        (IaaOverdueOutcome(failed=500, complete=False), "iaaOverdue failed=500 complete=false"),
+    ],
+)
+def test_the_daily_clean_up_keeps_no_result_never_retries_and_logs_two_counts(
+    app: LabelSuiteCelery,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    outcome: IaaOverdueOutcome,
+    line: str,
+) -> None:
+    caplog.set_level(logging.INFO)
+    monkeypatch.setattr(tasks.IaaOverdueService, "run", lambda self: outcome)
+    task = app.tasks[tasks.FAIL_OVERDUE_IAA_JOBS_TASK]
+
+    task.apply(throw=True)
+
+    assert task.name == "app.modules.task.tasks.fail_overdue_iaa_jobs"
+    assert (task.ignore_result, task.max_retries) == (True, 0)
+    assert iaa_lines(caplog) == [f"INFO {line}"]

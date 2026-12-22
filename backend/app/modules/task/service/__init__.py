@@ -20,6 +20,7 @@ from app.modules.task.service.guideline_update import (
     get_task_guideline_update_service,
 )
 from app.modules.task.service.iaa_computation import IaaComputationService, IaaRunOutcome
+from app.modules.task.service.iaa_overdue import IaaOverdueOutcome, IaaOverdueService
 from app.modules.task.service.iaa_schedule import IaaDispatchStatus, IaaScheduleService
 from app.modules.task.service.listing import TaskListService, get_task_list_service
 from app.modules.task.service.member_invitations import (
@@ -62,6 +63,8 @@ __all__ = [
     "GuidelineAttachmentFile",
     "IaaComputationService",
     "IaaDispatchStatus",
+    "IaaOverdueOutcome",
+    "IaaOverdueService",
     "IaaRunOutcome",
     "IaaScheduleService",
     "KeywordMatch",

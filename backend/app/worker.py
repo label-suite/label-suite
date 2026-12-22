@@ -56,6 +56,7 @@ DAILY_JOBS: tuple[DailyJob, ...] = (
         name="purge_audit_personal_data",
         task="app.scheduler.tasks.purge_audit_personal_data",
     ),
+    DailyJob(name="fail_overdue_iaa_jobs", task="app.modules.task.tasks.fail_overdue_iaa_jobs"),
 )
 """The daily jobs beat triggers at ``DAILY_JOBS_UTC_TIME``, in registration order."""
 
