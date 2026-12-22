@@ -54,6 +54,7 @@ Listed = list[tuple[str, bool, int | None]]
 def reviews(monkeypatch: pytest.MonkeyPatch) -> FixedReviews:
     """Answer for the reviews with the counts a test sets; at first nothing is left."""
     fixed = FixedReviews()
+    # nosemgrep: label-suite-test-self-mock-object -- T4 the review seam, design D2
     monkeypatch.setattr(run_progress_reader, "REVIEW_PROGRESS", fixed)
     return fixed
 

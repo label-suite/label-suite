@@ -55,6 +55,7 @@ REASON = "標記說明要重寫"
 def reviews(monkeypatch: pytest.MonkeyPatch) -> FixedReviews:
     """Answer for the reviews with the counts a test sets; at first nothing is left."""
     fixed = FixedReviews()
+    # nosemgrep: label-suite-test-self-mock-object -- T4 the review seam, design D2
     monkeypatch.setattr(run_progress_reader, "REVIEW_PROGRESS", fixed)
     return fixed
 
@@ -298,6 +299,7 @@ async def test_the_trial_run_does_not_count_towards_completing(
     )
     await audit_db.commit()
     await submit(audit_db, official, 0)
+    # nosemgrep: label-suite-test-self-mock-object -- T4 the review seam, design D2
     monkeypatch.setattr(run_progress_reader, "REVIEW_PROGRESS", TrialReviewsOpen(row.run_id))
 
     assert (await _closed(official, COMPLETE))["status"] == "completed"
