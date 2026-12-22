@@ -2,7 +2,7 @@
 
 ## Context
 
-標記預覽的作答 chip、已標記清單的列與「刪除」鈕與原型不一致，對 `main` 量到 67 筆差異（`ui-design.md` §版面與控制項對照）。這是前端樣式修正：`system-design.md` 與 `api-contract.md` 都無後端、API、資料或常駐文件異動，沒有 migration；元件位置、差異總表、已核可例外都在 `ui-design.md`，這裡不重抄數值。
+標記預覽的作答 chip、已標記清單的列與「刪除」鈕與原型不一致，對 `main` 量到 95 筆未登記差異（`ui-design.md` §量測方式）。這是前端樣式修正：`system-design.md` 與 `api-contract.md` 都無後端、API、資料或常駐文件異動，沒有 migration；元件位置、差異總表、已核可例外都在 `ui-design.md`，這裡不重抄數值。
 
 兩頁（新增任務第二步、任務詳情標記設定）經同一個 `LabelPreviewPanel` 畫預覽，所以改元件即兩頁同時生效。現有的程式事實：
 
@@ -88,7 +88,7 @@
 - **字級取最接近一階，偏離原型 0.2 到 0.8px。** 已核可，登記在已核可例外；例外對照檔寫核可的值，量到別的值腳本會失敗。
 - **1.5px 框寬只有像素比 2 量得到。** 緩解見 D8；若 #1163 遲遲不進 `main`，框寬沒人驗，此時由元件測試斷言 class 含 `border-[1.5px]` 兜底，並在驗收時以 `--force-device-scale-factor=2` 手量。
 - **清單列底色改成淺灰後與面板同色。** 序列標註與單獨的實體辨識在原型就是這樣，不是缺陷；整合預覽靠 D6 的白框。
-- **W2（深色位置字色）、W7（長文字單行、清單高度）仍待維護者確認**（`ui-design.md`）。它們是現有行為或棄用 token 的取捨，不阻擋實作，由主 session 列進 PR。
+- **W2（深色位置字色）、W7（長文字單行加刪節號）、W8（整合預覽的清單最高 160px，原型 200px）仍待維護者確認**（`ui-design.md` §待維護者確認）。它們是現有行為或棄用 token 的取捨，不阻擋實作，由主 session 列進 PR；spec 以 Scenario「與原型的已知差異」寫出現況，與已核可的例外分開。
 - **回滾。** 無資料與 migration；還原這個 PR 即回到現狀。`Button` 只新增值，既有使用處不受影響，所以部分還原（只還原元件、保留 `Button` 新值）也可行。
 
 ## Migration Plan
@@ -98,5 +98,4 @@
 ## Open Questions
 
 - `component-gallery`「展示頁列出每個宣告的項目」的 Button 計數也要改（D9），clarification 只提到第一條 requirement。本 change 兩條一起改，請 design-reviewer 確認這樣沒有越界。
-- `ui-design.md` §元件樹目前仍寫 `SpanText`「加一個外觀 prop」，與 Q6 的決議（不加 prop）不符；`ui-ux` 修訂後以 Q6 與 D6 為準，兩者不同時回頭對齊。
-- `scripts/compare-prototype-impl.mjs` 目前不在 `main`（`scripts/` 只有 `compare-prototype-styles.mjs`），名稱與路徑沿用派工與 `ui-design.md` 的寫法，待 #1163 合併後核對。
+- `scripts/compare-prototype-impl.mjs` 目前不在 `main`（#1163 審查中，預期在本 change 合併前進 `main`），名稱與路徑沿用 `ui-design.md` 的寫法，進 `main` 後核對。

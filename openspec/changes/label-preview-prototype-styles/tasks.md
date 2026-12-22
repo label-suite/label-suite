@@ -30,7 +30,7 @@
 
 ## 1. 共用 `Button` 的新變體與尺寸，與元件展示頁（可獨立提交）【共用層】
 
-- [ ] 1.1 先寫失敗的測試，再新增 `error-outline` 變體與 `2xs` 尺寸（D1、D2）：測試斷言宣告陣列尾端多這兩個值、`error-outline` 透明底與 `--color-error` 框與字、hover 底換 `--color-error-bg`、`2xs` 的高度與內距與圓角（目標值見 ui-design §`Button` 新增的變體與尺寸）、`error-soft` 的 class 不變；`button.tsx` 的 `border-[1.5px]` 與 `tokens-usage.test.ts` 的 `PX_EXCEPTIONS` 登記（檔案、字面值、理由）同時提交；更新 `button.tsx` 說明 `xs` 是最小尺寸的註解。路徑：`frontend/src/components/ui/button.tsx`、`frontend/src/components/ui/button.test.tsx`、`frontend/src/components/ui/tokens-usage.test.ts` [@frontend-developer]
+- [ ] 1.1 先寫失敗的測試，再新增 `error-outline` 變體與 `2xs` 尺寸（D1、D2）。誰證明什麼：元件測試只證明 class（宣告陣列尾端多這兩個值、`error-outline` 的透明底與 `--color-error` 框與字與 hover 的 `--color-error-bg` class、`2xs` 的高度與內距與圓角 class、`border-[1.5px]`、`error-soft` 的 class 不變），jsdom 沒有版面，不量盒高；顏色、高度與 hover 的計算後值由第 5 組的 E2E 證明；框寬 1.5px 由 7.2 在裝置像素比 2 證明。目標值見 ui-design §`Button` 新增的變體與尺寸；`button.tsx` 的 `border-[1.5px]` 與 `tokens-usage.test.ts` 的 `PX_EXCEPTIONS` 登記（檔案、字面值、理由）同時提交；更新 `button.tsx` 說明 `xs` 是最小尺寸的註解。路徑：`frontend/src/components/ui/button.tsx`、`frontend/src/components/ui/button.test.tsx`、`frontend/src/components/ui/tokens-usage.test.ts` [@frontend-developer]
 - [ ] 1.2 先改 `completeness.test.tsx` 的計數斷言使其紅燈，再在展示頁目錄補上新值：`frontend/src/pages/dev-gallery/variant-catalog.ts`（`variant` 與 `size` 加在最後）、`frontend/src/pages/dev-gallery/completeness.test.tsx`；確認展示頁的 Button 區塊出現 `error-outline` 與 `2xs` 各一次（spec `component-gallery` 的兩條 requirement） [@frontend-developer]
 
 ## 2. 作答 chip（三種形態）
@@ -39,7 +39,7 @@
 
 ## 3. 已標記清單的列與兩處「刪除」鈕
 
-- [ ] 3.1 先寫失敗的元件測試，再改 `MarkedSpanList`（D5）：列的底色、無框、內距、字級與行高；類型徽章的圓角、字重、內距；位置用等寬字（`font-mono`）；「刪除」鈕改為 `variant="error-outline" size="2xs"`；一次只刪一筆、名稱「刪除」、沒有標記時不畫清單與標題、長文字單行加刪節號、清單最高 160px 不變；列高 35px、「刪除」鈕高 27px 與 1.5px 框。目標值見 ui-design §差異總表的清單各列。路徑：`frontend/src/features/task-management/task-new/label-config/preview/marked-span-list.tsx`、新增 `frontend/src/features/task-management/task-new/label-config/preview/marked-span-list.test.tsx` [@frontend-developer]
+- [ ] 3.1 先寫失敗的元件測試，再改 `MarkedSpanList`（D5）：列的底色、無框、內距、字級與行高；類型徽章的圓角、字重、內距；位置用等寬字（`font-mono`）；「刪除」鈕改為 `variant="error-outline" size="2xs"`；一次只刪一筆、名稱「刪除」、沒有標記時不畫清單與標題、長文字單行加刪節號、清單最高 160px 不變；高度（列高 35px、「刪除」鈕 27px）jsdom 量不到，由第 5 組的 E2E 證明，這裡只斷言 class。目標值見 ui-design §差異總表的清單各列。路徑：`frontend/src/features/task-management/task-new/label-config/preview/marked-span-list.tsx`、新增 `frontend/src/features/task-management/task-new/label-config/preview/marked-span-list.test.tsx` [@frontend-developer]
 - [ ] 3.2 先寫失敗的元件測試，再改 `RelationBuilder` 的三元組列（D7）：「刪除」鈕改為 `error-outline` 加 `2xs`，與清單的變體尺寸相同；該列容器加垂直置中對齊，使「刪除」鈕與「類型」鈕同列置中；除此之外的 class 與 DOM 不變，沒有三元組時仍顯示「（尚無三元組，請從上方新增）」且沒有「刪除」鈕。路徑：`frontend/src/features/task-management/task-new/label-config/preview/relation-builder.tsx`、`frontend/src/features/task-management/task-new/label-config/preview/relation-preview.test.tsx`（既有，補斷言） [@frontend-developer]
 
 ## 4. 原文塊與整合預覽的白底內框
@@ -47,17 +47,21 @@
 - [ ] 4.1 先寫失敗的元件測試，再改 `SpanText` 的共用樣式（D6、Q6）：四種預覽的原文塊底色是 `--color-slate-50`（前端 `surface-subtle`）、內距上下 10px 左右 12px，圓角、字級、行高與 `--color-ink` 不變；不新增 prop。測試分別經序列標註、實體辨識、關係識別與整合預覽的元件各斷言一次；既有的圈選、高亮、錯誤色、`data-testid` 斷言不變。路徑：`frontend/src/features/task-management/task-new/label-config/preview/span-text.tsx`、新增 `frontend/src/features/task-management/task-new/label-config/preview/span-text.test.tsx` [@frontend-developer]
 - [ ] 4.2 先寫失敗的元件測試，再於 `EntityRelationPreview` 的根元素加原型 `.preview-unified` 那一層（D6）：白底（`card`）、1px `--color-border` 框、`--radius-md` 圓角、內距 16px，框住標題到「無法判定」那一列；勾「實體辨識：無法判定」後框內內容變淡、框不變淡；測試同時斷言序列標註、單獨的實體辨識與單獨的關係識別沒有這一層。路徑：`frontend/src/features/task-management/task-new/label-config/preview/entity-relation-preview.tsx`、`frontend/src/features/task-management/task-new/label-config/preview/entity-relation-preview.test.tsx`（既有，補斷言） [@frontend-developer]
 
-## 5. 兩頁的計算樣式 E2E（可平行）
+## 5. 兩頁的計算樣式 E2E
 
-- [ ] 5.1 新增任務第二步：新增一則 `getComputedStyle` 斷言，涵蓋 spec `task-label-config` 的 Scenario「一般作答 chip 是小圓角矩形」「較大 chip 與『無法判定』chip 的圓角」「已標記清單的列」「類型徽章與位置的字型」「清單的『刪除』鈕是透明底紅框」（不斷言框寬，D8）、「四種預覽的原文塊都是淺灰底」「整合預覽有白底內框，其他預覽沒有」；斷言值取 ui-design 差異總表的目標值（一般 chip 圓角 8px）。路徑：`e2e/task-management/task-new-step-two.spec.ts` [@frontend-developer]
-- [ ] 5.2 任務詳情標記設定（按「編輯」後的預覽）：同一組斷言，並加 Scenario「新增任務與任務詳情的樣式相同」「三元組的『刪除』鈕與清單的相同」「樣式修正不改行為」；390px 寬度加「窄螢幕不破版」。路徑：`e2e/task-management/task-settings-edit.spec.ts` [@frontend-developer]
+Scenario 名稱照 `specs/task-label-config/spec.md` 一字不差。盒高（chip、列、「刪除」鈕）與 hover 只有 E2E 量得到。E2E 的裝置像素比是 1，**不斷言框寬**（1.5px 會算成 1px），框寬歸 7.2。
+
+- [ ] 5.1 共用的目標值與量測輔助（先做，5.2、5.3 共用，不各寫一份）：新增 `e2e/shared/label-preview-styles.ts`，放 ui-design 差異總表目標值的常數（一般 chip 圓角 8px、列高 35px、刪除鈕 27px 等）、讀計算後樣式與盒高的函式、算兩個顏色對比的函式；並在 `e2e/shared/task-settings.ts` 補現有 payload 沒有的：序列標註（含一筆預標記）、實體辨識、關係識別，以及整合預覽（同時選實體辨識與關係識別，帶一個實體與一個三元組）。單一標籤的 `SINGLE_OUTPUT` 已有（較大 chip 與「無法判定」）。路徑：`e2e/shared/label-preview-styles.ts`、`e2e/shared/task-settings.ts` [@frontend-developer]
+- [ ] 5.2 新增任務第二步：新增一則斷言，涵蓋 Scenario「一般作答 chip 是小圓角矩形」「較大 chip 與「無法判定」chip」「已標記清單的列、徽章與位置」「清單的「刪除」鈕是透明底紅框」（含 hover 的底色，不含框寬）「三元組的「刪除」鈕與清單的相同」「四種預覽的原文塊都是淺灰底」「整合預覽有白底內框，其他預覽沒有」。路徑：`e2e/task-management/task-new-step-two.spec.ts` [@frontend-developer]
+- [ ] 5.3 任務詳情標記設定（按「編輯」後的預覽）：同一組斷言，並加 Scenario「新增任務與任務詳情的樣式相同」「深色主題沿用同一組樣式」（切到深色，量「刪除」鈕靜態與 hover 的字色對底色、位置文字對列底色，對比至少 4.5:1）「窄螢幕不破版」（390px）「樣式修正不改行為」。路徑：`e2e/task-management/task-settings-edit.spec.ts` [@frontend-developer]
+- [ ] 5.4 E2E 在實作之後不會自己變紅，所以要證明新斷言真的會失敗：在**另一個 worktree**（`git worktree add`，不用 `git stash`）檢出第 1 組之前的 commit，把 5.1 到 5.3 的檔案複製進去，各跑一次新增的斷言，並在回報裡貼失敗輸出（要是因目標值不符而失敗，不是因找不到元素）；之後 `git worktree remove` 該 worktree。不提交任何東西 [@frontend-developer]
 
 ## 6. 設計系統文件
 
-- [ ] 6.1 依 ui-design §後續要改的文件校正三份：`design/system/components/button.md`「清單與三元組的『刪除』鈕」列（前端改 `variant="error-outline"` 加 `size="2xs"`，拿掉待維護者確認的註記；差異改寫為已核可例外與字級；`button.tsx` 新增兩值後其他列的行號一併校正）、`design/system/design-gaps.md` G-50（補前端現況：`.chip` 對應 `AnswerChip`，一般 chip 圓角取 `--radius-md`；合併與否仍待決，不動）、`design/system/components/chip.md`（§token 講 `.chip` 的句子補前端實作位置，「程式實作」維持 `components/ui/chip.tsx`）。不改 `badge.md`、`MASTER.md`、`design/system/tokens/`。完成後跑 `pnpm check:specs` 與 `node scripts/check-citations.mjs --strict`；不在 worktree 跑 `pnpm exec notecraftapp build`。路徑：`design/system/components/button.md`、`design/system/design-gaps.md`、`design/system/components/chip.md` [@technical-writer]
+- [ ] 6.1 依 ui-design §後續要改的文件校正三份：`design/system/components/button.md`「清單與三元組的『刪除』鈕」列（前端改 `variant="error-outline"` 加 `size="2xs"`，拿掉待維護者確認的註記；差異改寫為已核可例外與字級；`button.tsx` 新增兩值後其他列的行號一併校正，包含 `button.md:35` 的 `:38`–`:49` 行號範圍，與 `.mini-btn-warning` 那一列，它寫「尚無對應變體」但 `warning-soft` 早已存在）、`design/system/design-gaps.md` G-50（補前端現況：`.chip` 對應 `AnswerChip`，一般 chip 圓角取 `--radius-md`；合併與否仍待決，不動）、`design/system/components/chip.md`（§token 講 `.chip` 的句子補前端實作位置，「程式實作」維持 `components/ui/chip.tsx`）。不改 `badge.md`、`MASTER.md`、`design/system/tokens/`。完成後跑 `pnpm check:specs` 與 `node scripts/check-citations.mjs --strict`；不在 worktree 跑 `pnpm exec notecraftapp build`。路徑：`design/system/components/button.md`、`design/system/design-gaps.md`、`design/system/components/chip.md` [@technical-writer]
 
 ## 7. 收尾檢查
 
 - [ ] 7.1 前端全套檢查全綠；`git diff main -- backend/` 無輸出，`openapi.json` 與前端產生的 API client 無 diff（system-design §驗證方式）；兩頁 E2E 通過 [@frontend-developer]
-- [ ] 7.2 `scripts/compare-prototype-impl.mjs` 與它的 CI 部分（#1163）預期在本 change 合併前進 `main`：以本 change 的 `style-map.json` 在淺色與深色各跑一次（框寬要用 `--force-device-scale-factor=2`），結束碼 0；例外對照檔寫的是核可的值，所以結束碼 0 即證明例外的屬性做對了（D3、D8）。#1163 還沒進 `main` 時此項不勾，在 `acceptance.md` 記為尚未驗證，不能當作通過 [@frontend-developer]
-- [ ] 7.3 收尾提醒（寫在 PR 本文，不改程式）：#1098 接著改同一個資料夾（`marked-span-list.tsx`、`relation-builder.tsx` 等），必須沿用本單的圓角、字型與刪除鈕變體，不得改回；W2、W7 仍待維護者確認（ui-design §待維護者確認）一併列在 PR [@frontend-developer]
+- [ ] 7.2 本 change 在 #1163（`scripts/compare-prototype-impl.mjs` 與它的 CI 部分）之後才合併，那一張已在審查中，會先進 `main`。從 `main` 執行腳本，以本 change 的 `style-map.json` 在淺色與深色各跑一次，框寬用 `--force-device-scale-factor=2`，結束碼 0；例外對照檔寫的是核可的值，所以結束碼 0 即證明 Scenario「已核可的例外」，同時證明 Scenario「清單的「刪除」鈕是透明底紅框」的 1.5px 框寬（D3、D8）。指令與輸出貼進 `acceptance.md`。#1163 還不在 `main` 時這一項不能開始，等它合併後再做 [@frontend-developer]
+- [ ] 7.3 收尾提醒（寫在 PR 本文，不改程式）：#1098 接著改同一個資料夾（`marked-span-list.tsx`、`relation-builder.tsx`、`span-text.tsx`、`entity-relation-preview.tsx` 等），必須沿用本單的圓角、字型與刪除鈕變體，不得改回；W2、W7、W8 仍待維護者確認（ui-design §待維護者確認，spec Scenario「與原型的已知差異」）一併列在 PR [@frontend-developer]

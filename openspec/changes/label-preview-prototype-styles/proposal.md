@@ -62,7 +62,7 @@
 
 ## 引用的需求來源
 
-- Issue #1162 與維護者 2026-12-22 的五條裁定（`clarification.md` Q1～Q5），以及 P1～P4 的回修。
+- Issue #1162 與維護者 2026-12-22 的六條裁定（`clarification.md` Q1～Q6），以及 P1～P4 的回修。
 - 規格 03-02 §規格（各預覽）、03-03 §標記設定：確認沒有相關條文，不修改。
 - 原型：`design/prototype/pages/task-management/task-config.css`（`.chip`、`.chip--lg`、`.chip--bypass`）、`task-config.engine.js`。
 - 設計系統：`design/system/components/button.md`、`chip.md`、`design-gaps.md` G-50、`design/system/tokens/tokens.css`。

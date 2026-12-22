@@ -15,13 +15,14 @@
 #### Scenario: error-outline 與 2xs 的呈現
 
 - **WHEN** 渲染一個 variant 為 `error-outline`、尺寸為 `2xs` 的 Button，讀取它的計算後樣式
-- **THEN** 底色是透明，框線色與字色都等於 `<html>` 上 `--color-error` 的計算值，框線寬 1.5px，高度是 27px，圓角等於 `--radius-sm`
+- **THEN** 底色是透明，框線色與字色都等於 `<html>` 上 `--color-error` 的計算值，高度是 27px，圓角等於 `--radius-sm`
+- **AND** 框線寬是 1.5px；只有以 `--force-device-scale-factor=2`（裝置像素比 2）量測才驗得到，比 1 時會算成 1px
 - **AND** 滑鼠移上去時底色等於 `--color-error-bg`，框線色與字色不變
 
-#### Scenario: error-soft 不受新增的 variant 影響
+#### Scenario: error-soft 的三個色值
 
 - **WHEN** 渲染一個 variant 為 `error-soft`、尺寸為 `xs` 的 Button
-- **THEN** 它的底色是 `--color-error-bg`、框線色是 `--color-error-border`、字色是 `--color-error`，與新增 `error-outline` 之前相同
+- **THEN** 它的底色是 `--color-error-bg`、框線色是 `--color-error-border`、字色是 `--color-error`
 
 #### Scenario: Badge 與 Alert 的 variant 集合
 
