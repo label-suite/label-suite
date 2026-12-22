@@ -1,6 +1,6 @@
 ## 驗收：shared-list-pagination
 
-結論：通過（CI 的 `e2e` job 在寫這份報告時還在跑，見 §DoD；合併前要等它變綠）
+結論：行為驗收通過。合併以最終 head 的完整 CI（含這次新增的 E2E）全綠為條件，結果記在 PR #1157 的 Test Plan，不回寫這份報告（回寫會再改變 head）。新增的 E2E 到目前只在本機跑過，還沒有在 CI 跑過。
 
 驗收對象：分支 `refactor/shared-list-pagination`，實作的最後一個 commit `0db37c23`，PR #1157，issue #1130，驗收日 2026-12-22。比對基準是 `origin/main` `01aed961`（分支的分岔點 `dcfd831f` 之後，`main` 沒有動 `frontend/`、`e2e/`、`backend/`）。這是純前端重構，通過的條件是行為、網址、文案、無障礙名稱與畫面都不變。
 
@@ -9,6 +9,20 @@
 - **改前改後各建一份正式版**（`vite build`），輪流放在同一個埠 5762，用同一支 Playwright 腳本、同一個真後端（埠 8762，SQLite）各跑一次。每次開跑前與跑完後都核對網頁載入的 `assets/index-*.js` 檔名，確定跑到的是該跑的那一份（改前 `index-BDRFjuYr.js`、改後 `index-Ci8X-dPb.js`）。第一輪比對時改前那份沒有真的啟動，結果作廢重跑；下面的數字都是重跑之後的。
 - 腳本在瀏覽器裡攔 `history.replaceState` 與 `pushState`，記下每一次讓網址改變的寫入、寫完的網址與當下的 `history.length`，也記下每一個列表請求。
 - 六個 Scenario 另寫成 E2E `e2e/task-management/list-pagination-acceptance.spec.ts`（8 個案例）留在 repo，在 Vite 開發伺服器上也跑過。**它是驗收時新增的，CI 與跨模型審查跑的 `0db37c23` 都還沒有它**。
+
+本機執行的證據（2026-12-22 10:51 至 10:56，macOS arm64，都在 worktree 根目錄執行）。第一次跑的時候沒有記下離開碼，所以整組重跑，下面是重跑的紀錄：
+
+- **commit**：`5b3a5d42`。`git diff --stat 6b948970 HEAD -- frontend backend e2e` 沒有輸出，前端程式與 CI 跑的 `0db37c23` 相同，只多了新增的 E2E。
+- **版本**：Node 22.23.3（`package.json` 要求 26 以上，pnpm 只警告、不擋；CI 才是要求的版本）、pnpm 10.18.3、Playwright 1.65.1（Chromium 159.0.8154.6）、uv 0.12.18、Python 3.12.13。
+- **受影響的 E2E**（Vite 開發伺服器、真後端）：離開碼 0，28 passed，0 failed、0 skipped。28 個含 1 個 `setup`（`account/seeder.setup.ts`），其餘 27 個是 `list-pagination-acceptance.spec.ts` 8、`user-management.spec.ts` 5、`task-list-layout.spec.ts` 10、`task-list-tabs.spec.ts` 2、`task-members.spec.ts` 2。
+
+  ```bash
+  E2E_BASE_URL=http://localhost:5762 E2E_API_URL=http://localhost:8762 pnpm --filter e2e test --workers=2 --project=chromium admin/user-management.spec.ts task-management/task-list-layout.spec.ts task-management/task-members.spec.ts task-management/task-list-tabs.spec.ts task-management/list-pagination-acceptance.spec.ts -g "page in the URL|S97|分頁列|S55|S71|S82|四種狀態|空狀態與錯誤|一次整理|還沒套用|一起更新|都保留|只改頁次|seeder|create the Seeder"
+  ```
+
+- **改前改後比對**：改前、改後各一次，離開碼都是 0，各 12 passed、0 failed、0 skipped，12 個含 1 個 `setup`、驗收 E2E 8 個、比對腳本 3 個。指令是上面那一條去掉 `-g`，spec 換成 `task-management/list-pagination-acceptance.spec.ts task-management/zz-probe1130.spec.ts`，前端換成 `vite preview --port 5762` 供應的正式版：改前由 `origin/main` `01aed961`、改後由 `0db37c23` 建置。`zz-probe1130.spec.ts` 是暫時的比對腳本，沒有提交，所以這一組不能只靠 repo 重跑。
+- **重跑時修正了腳本的一個量測錯誤**：每頁筆數下拉的焦點環是漸變出現的，腳本原本在漸變途中就讀值，有一種組合因此讀到不同的數字。改成等漸變結束再讀，改前改後都重跑，40 種組合全部相同，552 個 Tab 停留點都量到 3px 的焦點環。
+- **沒有跑的**：上面五支 spec 裡 `-g` 沒選到的案例、其他 E2E spec 與三組改權限矩陣的 project（`matrix-exclusive`、`matrix-ceiling`、`matrix-corrupt`），以及整套 Vitest 與 lint，本機都沒有跑，以 CI 為準。後端測試不適用。
 
 ### Scenario 結果
 
@@ -117,9 +131,9 @@ CI 是 PR #1157 在 `0db37c23` 的 run：<https://github.com/label-suite/label-s
 - [x] 覆蓋表：本單不交付規格頁的列，可能受影響的列都重驗過
 - [x] Decision Table 都有對應驗證
 - [x] 前端 lint、型別、Vitest、build：CI [`frontend`](https://github.com/label-suite/label-suite/actions/runs/50953142945/job/157297346504) success，381 個檔、5356 個測試通過，build 成功。偶爾會逾時的 `[03-01-S69]` 這次沒有紅
-- [ ] 根目錄 `e2e/` 全綠：CI [`e2e`](https://github.com/label-suite/label-suite/actions/runs/50953142945/job/157297346622) **還在跑**（`Run the e2e journeys`），這一項留著不勾。本機只跑受影響的案例：28 passed（含驗收 E2E 的 8 個）
+- [ ] 根目錄 `e2e/` 全綠：CI [`e2e`](https://github.com/label-suite/label-suite/actions/runs/50953142945/job/157297346622) **還在跑**（`Run the e2e journeys`），這一項留著不勾，也不會在這裡補勾：最終 head 的完整結果（含新增的 E2E）記在 PR #1157 的 Test Plan。本機只跑受影響的案例：在 `5b3a5d42` 上離開碼 0、28 passed（1 個 `setup` 加 27 個案例，其中驗收 E2E 8 個）、0 skipped；指令、版本與沒有跑的範圍見「怎麼驗的」
 - [x] CI 其他 job：`coverage`、`format`、`specs`、`docs-site`、`compose`、`commit-messages`、`scenario-coverage`、`semgrep`、`dependency-audit`、三個平台的 `hooks` 都是 success
-- [x] 驗收 E2E 的本機檢查：`pnpm --filter e2e test:static` 52 pass、`tsc --noEmit`、Prettier 通過
+- [x] 驗收 E2E 的本機檢查：在 `5b3a5d42` 上 `pnpm --filter e2e test:static` 離開碼 0（52 pass、0 skipped）、在 `e2e/` 執行 `node_modules/.bin/tsc --noEmit` 離開碼 0；Prettier 通過
 - [x] `pnpm exec openspec validate shared-list-pagination --strict` valid；`pnpm check:specs` OK；`node scripts/check-component-reuse.mjs` PASS
 - [x] 範圍：`git diff --name-only origin/main...HEAD -- design docs/specs frontend/src/lib/i18n frontend/src/components/ui frontend/src/pages scenario-ledger.json` 沒有輸出
 - [x] 常駐文件 `frontend-routes.mdx` 已同步
