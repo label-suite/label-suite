@@ -10,6 +10,14 @@
     logoutAria:           '登出',
     logoutTitle:          '登出',
     outputTypeGroupAriaTpl:'輸出類型：{types}',
+    /* 規格 02-01 §系統管理員看到的四個區塊 第 8 條：管理端任務摘要由姓名、人數與完成率組成。 */
+    taskSummaryReviewersTpl: '{n} 位審核員',
+    taskSummaryAnnotatorsTpl: '{n} 位標記員',
+    taskSummaryCompletionTpl: '完成率 {percent}%',
+    /* 規格 03-01 §點任務進入任務詳情 第 1、3 條：換頁前的提示與看不了詳情的提示。 */
+    toastNavigating:         '前往任務詳情…',
+    toastNoPermission:       '無權限檢視任務詳情',
+    toastCloseAria:          '關閉通知',
     runTypeLabel: {
       official_run: '正式標記',
       dry_run: '試標',
@@ -168,6 +176,12 @@
     logoutAria:           'Sign out',
     logoutTitle:          'Sign out',
     outputTypeGroupAriaTpl:'Output types: {types}',
+    taskSummaryReviewersTpl: '{n} reviewers',
+    taskSummaryAnnotatorsTpl: '{n} annotators',
+    taskSummaryCompletionTpl: 'Completion {percent}%',
+    toastNavigating:         'Opening task details…',
+    toastNoPermission:       'No permission to view task details',
+    toastCloseAria:          'Dismiss notification',
     runTypeLabel: {
       official_run: 'Official Run',
       dry_run: 'Dry Run',

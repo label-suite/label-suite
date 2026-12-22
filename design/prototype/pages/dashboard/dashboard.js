@@ -47,6 +47,22 @@
      ever appear embedded inside the localized `detail` text), so only a
      progress-based key is offered here. */
   var taskListSort = { annotator: 'default', reviewer: 'default' };
+
+  /* 規格 02-01 §瀏覽與排序任務列 第 19、20 條：系統管理員與專案負責人的任務列表只收這三種狀態，
+     依更新時間由新到舊，最多 5 筆，其餘走「查看全部」。 */
+  var ADMIN_LIST_STATUSES = {
+    dry_run_in_progress: true,
+    waiting_iaa_confirmation: true,
+    official_run_in_progress: true,
+  };
+  var ADMIN_LIST_LIMIT = 5;
+
+  /* 規格 03-01 §頁面的內容 第 5 條補充條：提示 5 秒自動消失，錯誤不自動消失、只能手動關掉。 */
+  var TOAST_DURATIONS = { info: 5000, error: 0 };
+  var NAVIGATE_DELAY_MS = 220;
+  var toastTimer = null;
+  var toastKey = '';
+
   var SORT_COMPARATORS = {
     progress_desc: function (a, b) {
       return (Number(b.progress) || 0) - (Number(a.progress) || 0);
@@ -59,6 +75,23 @@
   function sortEntries(entries, sortKey) {
     var comparator = SORT_COMPARATORS[sortKey];
     return comparator ? entries.slice().sort(comparator) : entries;
+  }
+
+  /* The admin / project-leader list: running states only, newest update first,
+     at most five. Selection is data-driven, so a draft or completed task in
+     the seeds can never reach the screen however recent it is. */
+  function selectAdminEntries(entries) {
+    return entries
+      .filter(function (entry) { return ADMIN_LIST_STATUSES[entry.status]; })
+      .sort(function (a, b) {
+        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      })
+      .slice(0, ADMIN_LIST_LIMIT);
+  }
+
+  /* One decimal everywhere a rate is shown (規格 02-01 第 8 條、04-01 §任務資訊卡 第 7 條、brand.md). */
+  function formatPercent(value) {
+    return (Number(value) || 0).toFixed(1);
   }
 
   function localizedText(source) {
@@ -164,25 +197,31 @@
     return lang === 'en' ? task.nameEn : task.nameZh;
   }
 
+  /* 規格 02-01 第 8 條：「〈專案負責人姓名〉 · 〈人數〉 位審核員 · 〈人數〉 位標記員 · 完成率 〈百分比〉%」；
+     專案負責人版面沒有姓名那一段。 */
+  function formatManagementSummary(entry, role) {
+    var parts = [];
+    if (role === 'super_admin') parts.push(localizedText(entry.leader));
+    parts.push(t('taskSummaryReviewersTpl').replace('{n}', String(entry.reviewers)));
+    parts.push(t('taskSummaryAnnotatorsTpl').replace('{n}', String(entry.annotators)));
+    parts.push(t('taskSummaryCompletionTpl').replace('{percent}', formatPercent(entry.progress)));
+    return parts.join(' · ');
+  }
+
   function createTaskCard(entry, task, role, index, outputTypeMap) {
-    var isInteractive = role === 'annotator' || role === 'reviewer';
-    var cardClass = 'list-item' + (isInteractive ? ' role-task-card' : '');
+    /* Every row opens something: the annotation list (annotator, reviewer) or
+       the task detail (admin, project leader). Only the first two also carry a
+       quick-action button. */
+    var hasQuickAction = role === 'annotator' || role === 'reviewer';
     /* role=button + tabindex mirror the pending-IAA stat pattern
        (issue singyichen/label-suite#186): the row click must stay keyboard operable
        (issue singyichen/label-suite#311). aria-label gives the row an accessible name (the
        task title) without swallowing the inner quick-action button's
        own name into the row's computed name. */
-    var interactiveAttributes = isInteractive
-      ? ' data-role="' + escapeHtml(role)
-        + '" data-task-index="' + String(index) + '"'
-        + ' role="button" tabindex="0"'
-        + ' aria-label="' + escapeHtml(getTaskTitle(task)) + '"'
-      : '';
-    var slotId = entry.slotId || '';
-    var titleId = slotId ? ' id="' + escapeHtml(slotId + 'Title') + '"' : '';
-    var detailId = slotId ? ' id="' + escapeHtml(slotId + 'Detail') + '"' : '';
-    var runTypeId = slotId ? ' id="' + escapeHtml(slotId + 'RunType') + '"' : '';
-    var statusId = slotId ? ' id="' + escapeHtml(slotId + 'Badge') + '"' : '';
+    var interactiveAttributes = ' data-role="' + escapeHtml(role)
+      + '" data-task-index="' + String(index) + '"'
+      + ' role="button" tabindex="0"'
+      + ' aria-label="' + escapeHtml(getTaskTitle(task)) + '"';
     var runTypeClass = entry.runTypeClass
       || RUN_TYPE_CLASS[entry.runType]
       || 'badge-dry-run';
@@ -196,7 +235,7 @@
     var actionMarkup = '';
     var progressMarkup = '';
 
-    if (isInteractive) {
+    if (hasQuickAction) {
       actionMarkup =
         '<div class="task-item-actions">'
         + '<button class="btn btn-primary role-task-action-btn"'
@@ -229,27 +268,31 @@
         + '</div>';
     }
 
-    return '<div class="' + cardClass + '"'
+    var summaryText = hasQuickAction
+      ? localizedText(entry.detail)
+      : formatManagementSummary(entry, role);
+
+    return '<div class="list-item role-task-card"'
       + ' data-example-task-id="' + escapeHtml(task.id) + '"'
       + interactiveAttributes
       + '>'
       + '<div class="task-item-header">'
       + '<div class="task-item-summary">'
-      + '<span' + titleId + ' class="list-item-title">'
+      + '<span class="list-item-title">'
       + escapeHtml(getTaskTitle(task))
       + '</span>'
-      + '<span' + detailId + ' class="list-item-detail">'
-      + escapeHtml(localizedText(entry.detail))
+      + '<span class="list-item-detail">'
+      + escapeHtml(summaryText)
       + '</span>'
       + '</div>'
       + '<div class="task-item-meta">'
       + '<div class="task-item-badges">'
       + renderOutputTags(task, outputTypeMap)
-      + '<span' + runTypeId + ' class="badge '
+      + '<span class="badge '
       + escapeHtml(runTypeClass) + '">'
       + escapeHtml(getRunTypeText(entry))
       + '</span>'
-      + '<span' + statusId + ' class="badge '
+      + '<span class="badge '
       + escapeHtml(statusClass) + '">'
       + escapeHtml(getStatusText(entry))
       + '</span>'
@@ -356,14 +399,68 @@
     global.location.href = workspaceUrl;
   }
 
+  /* 規格 02-01 §瀏覽與排序任務列 第 22、23 條，換頁前的提示與看不了詳情的處理照規格 03-01
+     §點任務進入任務詳情 第 1、3 條。沒有任務詳情權限的列留在儀表板、不換頁。詳情頁沒帶 tab，
+     停在概覽分頁。 */
+  function openTaskDetail(role, entry) {
+    var allowed = Boolean(entry.canViewDetail);
+    global.LabelSuiteAnalytics.track('prototype_cta_clicked', {
+      cta: role === 'super_admin'
+        ? 'admin_task_detail_open'
+        : 'project_leader_task_detail_open',
+      allowed: allowed,
+      task_role: role,
+      lang: lang,
+      scenario: scenario,
+    });
+    if (!allowed) {
+      showToast('toastNoPermission', 'error');
+      return;
+    }
+    showToast('toastNavigating', 'info');
+    global.setTimeout(function () {
+      global.location.href = '../task-management/task-detail.html?task_id='
+        + encodeURIComponent(entry.exampleTaskId)
+        + '&task_role=project_leader';
+    }, NAVIGATE_DELAY_MS);
+  }
+
+  function openTaskTarget(role, entry) {
+    if (role === 'annotator' || role === 'reviewer') openAnnotationList(role, entry);
+    else openTaskDetail(role, entry);
+  }
+
+  function hideToast() {
+    document.getElementById('toast').classList.remove('show');
+    global.clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+
+  /* One toast at a time; `key` is a dictionary key so a language switch can re-word it. */
+  function showToast(key, variant) {
+    var toast = document.getElementById('toast');
+    toastKey = key;
+    renderToastText();
+    toast.classList.toggle('toast-error', variant === 'error');
+    toast.classList.add('show');
+    global.clearTimeout(toastTimer);
+    toastTimer = null;
+    if (TOAST_DURATIONS[variant] > 0) toastTimer = global.setTimeout(hideToast, TOAST_DURATIONS[variant]);
+  }
+
+  function renderToastText() {
+    if (!toastKey) return;
+    document.getElementById('toastMsg').textContent = t(toastKey);
+    document.getElementById('toastCloseBtn').setAttribute('aria-label', t('toastCloseAria'));
+  }
+
   function bindRoleTaskEvents(container, role, entries) {
-    if (role !== 'annotator' && role !== 'reviewer') return;
     Array.prototype.forEach.call(
       container.querySelectorAll('.role-task-card'),
       function (card) {
         function openList() {
           var target = entries[Number(card.dataset.taskIndex)];
-          if (target) openAnnotationList(role, target);
+          if (target) openTaskTarget(role, target);
         }
         card.addEventListener('click', openList);
         card.addEventListener('keydown', function (event) {
@@ -422,9 +519,12 @@
     var taskMap = buildMap(data.tasks, 'id');
     var outputTypeMap = buildMap(data.outputTypes, 'key');
     var sourceEntries = data.roleLists[listKey] || [];
-    if (adminListEmpty && (role === 'super_admin' || role === 'project_leader')) sourceEntries = [];
+    var isManagement = role === 'super_admin' || role === 'project_leader';
+    if (adminListEmpty && isManagement) sourceEntries = [];
     if (role === 'reviewer') sourceEntries = sourceEntries.map(deriveReviewerEntry);
-    var entries = sortEntries(sourceEntries, sortKey);
+    var entries = isManagement
+      ? selectAdminEntries(sourceEntries)
+      : sortEntries(sourceEntries, sortKey);
     var markup = entries.map(function (entry, index) {
       var task = taskMap[entry.exampleTaskId];
       if (!task || !Array.isArray(task.outputTypes)) return '';
@@ -432,7 +532,8 @@
     }).join('');
     if (!markup) {
       /* 審核員有自己的句子（規格 02-01 §邊界情況 第 2 條）：他的區塊副標是「我的待審任務」，
-         共用標記員的「目前沒有進行中的任務」語意對不上。 */
+         共用標記員的「目前沒有進行中的任務」語意對不上。系統管理員與專案負責人沿用標記員那一句
+         （規格 02-01 第 21 條）。 */
       var emptyKey = role === 'reviewer' ? 'reviewerTaskListEmpty' : 'taskListEmpty';
       markup = '<p class="empty-state empty-state-compact" data-testid="task-list-empty">'
         + escapeHtml(t(emptyKey))
@@ -546,6 +647,7 @@
     });
     applyCardAVisibility();
     renderTaskLists();
+    renderToastText();
   }
 
   /* 卡 A 顯示與否，以及跟著卡片數量換的副標（規格 02-01 §還沒有任務角色的人看到什麼 第 1、9 條、
@@ -743,6 +845,7 @@
         syncCardAToUrl();
       }
     );
+    document.getElementById('toastCloseBtn').addEventListener('click', hideToast);
     document.getElementById('adminListEmptyDemoToggle').addEventListener(
       'click',
       function () {
