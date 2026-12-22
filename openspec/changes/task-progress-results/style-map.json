@@ -185,8 +185,8 @@
         },
         {
           "name": "表格內文格",
-          "prototype": "#unassignedAnnotationBody >> tr >> nth=0 >> td >> nth=2",
-          "frontend": "[data-testid=unassigned-row] >> nth=0 >> td >> nth=2"
+          "prototype": "#memberProgressTableBody >> tr >> nth=0 >> td >> nth=2",
+          "frontend": "[data-testid=member-progress-row] >> nth=0 >> td >> nth=2"
         },
         {
           "name": "指派給選單",
@@ -348,7 +348,7 @@
       "name": "成員標記細項 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=dry_run_in_progress&tab=annotation-progress&ap_stage=r1",
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T003&tab=annotation-progress&ap_stage=official",
         "steps": [
           {
             "click": "#memberProgressTableBody >> .btn-view-detail >> nth=0"
@@ -723,7 +723,7 @@
       "name": "標記結果 多種輸出類型 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T013&status=official_run_in_progress&tab=annotation-results",
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T013&status=waiting_iaa_confirmation&tab=annotation-results",
         "steps": [
           {
             "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
