@@ -223,9 +223,13 @@
        * the preview. */
       if (event.clientX === pointerX && event.clientY === pointerY) return;
       pointerX = event.clientX; pointerY = event.clientY;
-      var day = event.target.closest('.date-range-day');
-      if (!tentativeStart || !day || day.getAttribute('data-date') === previewDate) return;
-      previewDate = day.getAttribute('data-date');
+      /* Read the day from its cell, so crossing the space between two days does
+       * not flicker; an empty cell has no day, and the focused day takes over. */
+      var cell = event.target.closest('td');
+      var day = cell && cell.querySelector('.date-range-day');
+      var next = day ? day.getAttribute('data-date') : focusedDate;
+      if (!tentativeStart || next === previewDate) return;
+      previewDate = next;
       paintDays();
     });
     gridBody.addEventListener('mouseleave', function () {
