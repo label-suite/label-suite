@@ -326,6 +326,8 @@ test("登出時動作還在送出: the next person in the same tab gets neither 
   await mainNav(page).getByRole("link", { name: "任務管理" }).click();
   await page.getByRole("main").getByRole("link", { name: task.name }).first().click();
   await expect(nextStep(page).getByText(READ_ONLY, { exact: true })).toBeVisible();
+  // The list's own notice of opening the task stays for as long as an assertion waits.
+  await expect(toast(page)).toHaveCount(0, { timeout: 10_000 });
   const reads = countTaskReads(page, task.id);
   const late = page.waitForEvent("requestfinished", {
     predicate: (request) => request.url().endsWith("/task-iaa-retries"),
