@@ -311,7 +311,7 @@ key(item)   = SHA-256(seed ‖ item.bytes)
 | `getTaskSettingsDetail` | `sampling.latestRoundItemCount`                                                  | 專案負責人、審核員                  |
 
 - 標頭與概覽的回合數來自同一個 repository 函式（`current_cycle`），經 `task.current_run_cycle_id` 讀，不會兩邊不一樣（S15）。
-- 概覽的全部讀取看同一個時間點的資料（`core/db.py` 的 `read_snapshot`）：先結束授權留下的交易，PostgreSQL 另開 `REPEATABLE READ`，SQLite 明確 `BEGIN`。讀到一半有人發布時，回應整份是發布之前的樣子。不鎖任何列；SQLite 的發布要等這次讀完才能 commit，和其他讀取一樣。
+- 概覽的全部讀取看同一個時間點的資料（`core/db.py` 的 `read_snapshot`）：先結束授權留下的交易，PostgreSQL 另開 `REPEATABLE READ READ ONLY`，SQLite 以 `PRAGMA query_only` 加明確的 `BEGIN`；已經寫過的 session 不能進來。讀到一半有人發布時，回應整份是發布之前的樣子。不鎖任何列；SQLite 的發布要等這次讀完才能 commit，和其他讀取一樣。
 - 概覽固定約 6 句 SQL，和回合數、項目數無關：筆數取自回合的 `sampling_value`，不去數清單。
 - **不給任何人**：抽中哪幾筆、種子、清單摘要、快照編號、修訂紀錄、發布者、測試集的任何提示、擋下的資料集原因。
 - 計算狀態有四個值加空值：還沒結束是 `null`；`pending`、`failed`；算完分 `computed`（至少一個輸出類型有數值）與 `uncomputable`。不給數值、失敗代碼與替身識別。
