@@ -303,7 +303,6 @@ export function overviewModel(overview: TaskOverviewData, viewer: TaskViewerData
     metrics: metricsOf(overview),
     samplePool: samplePoolOf(overview),
     nextStep: nextStepOf(status, viewer),
-    roundsEmptyKey:
-      status === "draft" ? "overview.rounds.emptyDraft" : "overview.rounds.unavailable",
+    roundsEmptyKey: status === "draft" ? "overview.rounds.emptyDraft" : "overview.rounds.empty",
   };
 }

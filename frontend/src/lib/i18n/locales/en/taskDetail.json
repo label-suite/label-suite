@@ -214,7 +214,7 @@
         "sentBackPlain": "Trial cycle {{n}} (sent back)"
       },
       "emptyDraft": "No trial rounds yet. Create R1 first to start tracking agreement.",
-      "unavailable": "Trial round data isn't available yet."
+      "empty": "No trial rounds were created."
     },
     "publish": {
       "membersShort": "Not enough active members to publish: {{gaps}}",

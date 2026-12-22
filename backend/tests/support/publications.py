@@ -10,12 +10,14 @@ database. The texts are plainly made up and hold no ground-truth answer (Hard Ru
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import AuditEvent
 from app.core.permissions import TaskRole
 from app.modules.task.models import (
     Task,
@@ -38,11 +40,20 @@ __all__ = [
     "NOTHING",
     "LeftBehind",
     "ReadyTask",
+    "StoredRun",
     "add_ready_task",
+    "add_team",
+    "end_round",
     "left_behind",
+    "next_round",
+    "notes",
+    "official",
     "overview_path",
     "publication_path",
+    "published",
     "send_publication",
+    "status_records",
+    "stored_runs",
 ]
 
 FIRST_ROUND: Mapping[str, Any] = {
@@ -139,6 +150,25 @@ async def _members(
     return tuple(found)
 
 
+async def add_team(
+    db: AsyncSession, task_id: uuid.UUID, *, annotators: int, reviewers: int, arbiters: int
+) -> tuple[tuple[uuid.UUID, ...], tuple[uuid.UUID, ...]]:
+    """Add active annotators and a review roster to a task; return both, the arbiters last."""
+    team = await _members(db, task_id, "annotator", annotators)
+    roster = await _members(db, task_id, "reviewer", reviewers + arbiters)
+    db.add_all(
+        TaskReviewerRosterMember(
+            task_id=task_id,
+            reviewer_membership_id=member,
+            can_arbitrate=position >= reviewers,
+            sort_order=position,
+        )
+        for position, member in enumerate(roster)
+    )
+    await db.commit()
+    return team, roster
+
+
 async def add_ready_task(
     client: httpx.AsyncClient,
     db: AsyncSession,
@@ -187,19 +217,158 @@ async def add_ready_task(
         .values(min_annotators=min_annotators, target_agreement_overrides=dict(overrides or {}))
     )
     await db.commit()
-    team = await _members(db, task.id, "annotator", annotators)
-    roster = await _members(db, task.id, "reviewer", reviewers + arbiters)
-    db.add_all(
-        TaskReviewerRosterMember(
-            task_id=task.id,
-            reviewer_membership_id=member,
-            can_arbitrate=position >= reviewers,
-            sort_order=position,
-        )
-        for position, member in enumerate(roster)
+    team, roster = await add_team(
+        db, task.id, annotators=annotators, reviewers=reviewers, arbiters=arbiters
     )
-    await db.commit()
     leader = await sign_in(
         client, db, f"leader-{uuid.uuid4().hex}@example.com", Role(task.id, "project_leader")
     )
     return ReadyTask(task.id, leader, team, roster)
+
+
+def notes(
+    findings: str = "測試用的前一輪發現",
+    summary: str | None = None,
+    reason: str | None = "測試用的理由",
+) -> dict[str, str | None]:
+    """Return revision notes; by default the guideline did not change."""
+    return {
+        "priorRoundFindings": findings,
+        "guidelineChangeSummary": summary,
+        "noChangeReason": reason,
+    }
+
+
+def next_round(latest: int, revision: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Return the body that publishes the round after ``latest``."""
+    return {
+        "kind": "dry_run",
+        "latestRoundNo": latest,
+        "revisionNotes": notes() if revision is None else dict(revision),
+    }
+
+
+def official(latest: int) -> dict[str, Any]:
+    """Return the body that starts the official run after round ``latest``."""
+    return {"kind": "official_run", "latestRoundNo": latest, "revisionNotes": None}
+
+
+async def published(
+    task: ReadyTask, body: object = FIRST_ROUND, *, key: uuid.UUID | None = None
+) -> dict[str, Any]:
+    """Publish and return ``data``; it must succeed as a new publication."""
+    response = await send_publication(task.leader, task.id, body, key=key)
+    assert response.status_code == 201, response.text
+    data: dict[str, Any] = response.json()["data"]
+    return data
+
+
+async def end_round(db: AsyncSession, task_id: uuid.UUID, *, iaa_status: str = "done") -> None:
+    """End the task's latest round and wait for confirmation, as #1147 will."""
+    await db.commit()
+    task = await db.get_one(Task, task_id, populate_existing=True)
+    latest = await db.scalar(
+        select(func.max(TaskTrialRound.round_no)).where(
+            TaskTrialRound.task_run_cycle_id == task.current_run_cycle_id
+        )
+    )
+    await db.execute(
+        update(TaskTrialRound)
+        .where(
+            TaskTrialRound.task_run_cycle_id == task.current_run_cycle_id,
+            TaskTrialRound.round_no == latest,
+        )
+        .values(
+            completed_at=datetime(2026, 12, 22, 8, 0, tzinfo=UTC), iaa_computation_status=iaa_status
+        )
+    )
+    await db.execute(
+        update(Task).where(Task.id == task_id).values(status="waiting_iaa_confirmation")
+    )
+    await db.commit()
+
+
+@dataclass(frozen=True)
+class StoredRun:
+    """One run as stored: its list in order and who got each item, by slot number.
+
+    Attributes:
+        run: The run.
+        round: Its trial round; ``None`` for the official run.
+        snapshot: Its selection snapshot.
+        cycle: Its cycle.
+        items: The drawn items, in list order.
+        slots: The assignees of each item, in slot order.
+    """
+
+    run: TaskRun
+    round: TaskTrialRound | None
+    snapshot: TaskSampleSnapshot
+    cycle: TaskRunCycle
+    items: tuple[uuid.UUID, ...]
+    slots: Mapping[uuid.UUID, tuple[uuid.UUID | None, ...]]
+
+    @property
+    def assignees(self) -> list[uuid.UUID | None]:
+        """Every assignment in list order."""
+        return [member for item in self.items for member in self.slots[item]]
+
+
+async def stored_runs(db: AsyncSession, task_id: uuid.UUID) -> list[StoredRun]:
+    """Return every run of the task as committed now, in the order they were published."""
+    await db.commit()
+    fresh = {"populate_existing": True}
+    runs = await db.scalars(
+        select(TaskRun)
+        .join(TaskRunCycle, TaskRunCycle.id == TaskRun.task_run_cycle_id)
+        .outerjoin(TaskTrialRound, TaskTrialRound.id == TaskRun.trial_round_id)
+        .where(TaskRun.task_id == task_id)
+        .order_by(
+            TaskRunCycle.cycle_no,
+            TaskTrialRound.round_no.is_(None),
+            TaskTrialRound.round_no,
+        )
+        .execution_options(**fresh)
+    )
+    found: list[StoredRun] = []
+    for run in list(runs):
+        rows = await db.execute(
+            select(TaskRunItem.dataset_item_id, TaskRunItem.list_position)
+            .where(TaskRunItem.task_run_id == run.id)
+            .order_by(TaskRunItem.list_position)
+        )
+        numbered = [(item, position) for item, position in rows]
+        assert [position for _, position in numbered] == list(range(1, len(numbered) + 1))
+        slots: dict[uuid.UUID, list[uuid.UUID | None]] = {item: [] for item, _ in numbered}
+        for slot in await db.scalars(
+            select(TaskAnnotationAssignment)
+            .where(TaskAnnotationAssignment.task_run_id == run.id)
+            .order_by(TaskAnnotationAssignment.slot_no)
+            .execution_options(**fresh)
+        ):
+            slots[slot.dataset_item_id].append(slot.assignee_membership_id)
+        found.append(
+            StoredRun(
+                run=run,
+                round=None
+                if run.trial_round_id is None
+                else await db.get_one(TaskTrialRound, run.trial_round_id, populate_existing=True),
+                snapshot=await db.get_one(TaskSampleSnapshot, run.sample_snapshot_id),
+                cycle=await db.get_one(TaskRunCycle, run.task_run_cycle_id, populate_existing=True),
+                items=tuple(item for item, _ in numbered),
+                slots={item: tuple(members) for item, members in slots.items()},
+            )
+        )
+    return found
+
+
+async def status_records(db: AsyncSession, task_id: uuid.UUID) -> list[AuditEvent]:
+    """Return the task's status-change records, oldest first."""
+    await db.commit()
+    return list(
+        await db.scalars(
+            select(AuditEvent)
+            .where(AuditEvent.task_id == task_id, AuditEvent.action == "task.status_changed")
+            .order_by(AuditEvent.id)
+        )
+    )

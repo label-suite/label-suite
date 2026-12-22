@@ -49,7 +49,7 @@ const CASES = [
     decision: "overview.decision.dryRun",
     nextStep: "overview.nextStep.dryRun",
     actions: [["overview.actions.addRound", "cta"]],
-    rounds: "overview.rounds.unavailable",
+    rounds: "overview.rounds.empty",
   },
   {
     status: "waiting_iaa_confirmation",
@@ -61,7 +61,7 @@ const CASES = [
       ["overview.actions.addRound", "outline"],
       ["overview.actions.backToDraft", "outline"],
     ],
-    rounds: "overview.rounds.unavailable",
+    rounds: "overview.rounds.empty",
   },
   {
     status: "official_run_in_progress",
@@ -69,7 +69,7 @@ const CASES = [
     decision: "overview.decision.official",
     nextStep: "overview.nextStep.official",
     actions: [["overview.actions.markComplete", "cta"]],
-    rounds: "overview.rounds.unavailable",
+    rounds: "overview.rounds.empty",
   },
   {
     status: "completed",
@@ -77,7 +77,7 @@ const CASES = [
     decision: "overview.decision.completed",
     nextStep: null,
     actions: [],
-    rounds: "overview.rounds.unavailable",
+    rounds: "overview.rounds.empty",
   },
 ] as const satisfies readonly {
   status: TaskDetailDataStatus;

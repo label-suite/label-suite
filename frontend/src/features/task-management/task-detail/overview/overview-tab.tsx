@@ -63,7 +63,7 @@ export function OverviewTab({ task, onRetry, onAccessLoss }: OverviewTabProps) {
       <OverviewMetrics metrics={model.metrics} />
       <SamplePoolSplit summary={model.samplePool.summary} segments={model.samplePool.segments} />
       <NextStepCard nextStep={model.nextStep} />
-      <TrialRoundTable emptyKey={model.roundsEmptyKey} />
+      <TrialRoundTable rounds={read.overview.rounds} emptyKey={model.roundsEmptyKey} />
     </OverviewSection>
   );
 }

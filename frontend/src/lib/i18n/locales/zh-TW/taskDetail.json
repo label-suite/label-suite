@@ -214,7 +214,7 @@
         "sentBackPlain": "第 {{n}} 輪試標（已退回）"
       },
       "emptyDraft": "尚未建立任何試標回合。先建立 R1 再開始追蹤一致性。",
-      "unavailable": "試標回合資料尚未開放。"
+      "empty": "尚未建立任何試標回合。"
     },
     "publish": {
       "membersShort": "啟用中成員人數不足，無法發布：{{gaps}}",

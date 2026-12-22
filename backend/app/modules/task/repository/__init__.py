@@ -38,6 +38,13 @@ from app.modules.task.repository.memberships import (
     TaskMembershipRepository,
     active_membership,
 )
+from app.modules.task.repository.publications import (
+    CycleValues,
+    PublicationRepository,
+    PublishedRun,
+    RoundValues,
+    RunValues,
+)
 from app.modules.task.repository.rosters import (
     ReviewRosterRepository,
     RosterCounts,
@@ -68,6 +75,11 @@ __all__ = [
     "AnnotationWorkRepository",
     "AsyncIaaJobRepository",
     "CurrentCycle",
+    "CycleValues",
+    "PublicationRepository",
+    "PublishedRun",
+    "RoundValues",
+    "RunValues",
     "ISOLATION_CHANGED",
     "IaaJobContext",
     "IaaJobRepository",
