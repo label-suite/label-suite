@@ -1879,7 +1879,7 @@
     .split-legend { display: flex; gap: var(--space-md); flex-wrap: wrap; }
     /* 畫面 4 的影響確認表：只列會被重設的值。 */
     /* 畫面 5：被重設的值旁的標籤。 */
-    .reset-default-tag { display: inline-flex; align-items: center; margin-left: 8px; padding: 2px 8px; border-radius: var(--radius-full); border: 1px solid var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning); font-size: 12px; font-weight: 500; white-space: nowrap; }
+    .reset-default-tag { display: inline-flex; align-items: center; margin-left: 8px; padding: 2px 8px; border-radius: var(--radius-full); border: 1px solid var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning); font-size: 12px; font-weight: 500; white-space: nowrap; } .sampling-iaa-type-row .reset-default-tag { align-self: flex-start; margin-left: 0; }
     .member-action-note { margin: 4px 0 0; font-size: 12px; color: var(--color-text-soft); }
     .page-size-label { display: inline-flex; align-items: center; gap: var(--space-sm); font-size: 13px; color: var(--color-ink-muted); }
     .review-empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-sm); }
@@ -6951,14 +6951,14 @@ function interpolate(template, payload) {
     }
 
     var overrides = data.targetAgreementOverrides || {};
+    var badTypes = {}; /* P8：每個錯的門檻都標出來，outputType 是第一個錯的，其餘在 targetErrors。 */
     for (var outputType in overrides) {
       if (!Object.prototype.hasOwnProperty.call(overrides, outputType)) continue;
       var overrideVal = Number(overrides[outputType]);
-      if (!Number.isFinite(overrideVal) || overrideVal < 0 || overrideVal > 1) {
-        return { valid: false, field: 'target', outputType: outputType,
-          message: interpolate(t('samplingErrorAgreementTpl'), { type: getOutputTypeDisplayLabel(outputType) }) };
-      }
+      if (!Number.isFinite(overrideVal) || overrideVal < 0 || overrideVal > 1) badTypes[outputType] = interpolate(t('samplingErrorAgreementTpl'), { type: getOutputTypeDisplayLabel(outputType) });
     }
+    var firstBad = (TASK_DATA.outputs || []).map(function(o) { return o.type; }).filter(function(k) { return badTypes[k]; })[0] || Object.keys(badTypes)[0];
+    if (firstBad) return { valid: false, field: 'target', outputType: firstBad, targetErrors: badTypes, message: badTypes[firstBad] };
 
     return { valid: true, message: '' };
   }
@@ -7266,7 +7266,7 @@ function interpolate(template, payload) {
     showSamplingFieldError('minAnnotatorsInput', 'minAnnotatorsError', !result.valid && result.field === 'minAnnotators' ? result.message : '');
     document.querySelectorAll('#samplingIaaEditRows .iaa-override-input').forEach(function(input) {
       var type = input.getAttribute('data-output-type');
-      var message = !result.valid && result.field === 'target' && result.outputType === type ? result.message : '';
+      var message = !result.valid && result.field === 'target' && result.targetErrors[type] ? result.targetErrors[type] : '';
       input.classList.toggle('error', Boolean(message));
       var err = document.getElementById('samplingTargetError-' + type);
       if (err) { err.textContent = message; err.classList.toggle('show', Boolean(message)); }
@@ -7328,7 +7328,7 @@ function interpolate(template, payload) {
         input.setAttribute('aria-label', t('targetAgreementInputLabel') + ' - ' + getOutputTypeDisplayLabel(out.type));
         /* #766 B3：沒覆寫就留空，登錄表的預設門檻只當提示值。 */
         var override = Number(overrides[out.type]);
-        input.value = Number.isFinite(override) ? String(overrides[out.type]) : '';
+        var raw = draft && draft.targetAgreementRaw && draft.targetAgreementRaw[out.type]; input.value = typeof raw === 'string' ? raw : (Number.isFinite(override) ? String(overrides[out.type]) : '');
         input.placeholder = Number(entry.defaultThreshold).toFixed(2);
         input.disabled = !editable;
         input.setAttribute('aria-describedby', 'samplingTargetError-' + out.type);
@@ -7901,14 +7901,14 @@ function interpolate(template, payload) {
         before: interpolate(t('samplingValueCountTpl'), { value: TASK_DATA.samplingValue }),
         after: interpolate(t('samplingValueCountTpl'), { value: nextSampling }) });
     }
-    var overrides = TASK_DATA.targetAgreementOverrides || {};
+    var overrides = TASK_DATA.targetAgreementOverrides || {}; /* P9：完整的值，不進位，不足兩位小數補到兩位 */ var full = function(n) { return String(n).replace(/^\d+(\.\d)?$/, function(m, d) { return d ? m + '0' : m + '.00'; }); };
     newOutputTypes.forEach(function(outType) {
       var entry = getIaaEntry(outType);
       if (!entry || entry.notApplicable || !Number.isFinite(entry.defaultThreshold)) return;
       var current = Number(overrides[outType]);
       if (!Number.isFinite(current) || current === entry.defaultThreshold) return;
       rows.push({ field: 'target:' + outType, label: getOutputTypeDisplayLabel(outType) + ' ' + t('targetAgreementInputLabel'),
-        before: current.toFixed(2), after: Number(entry.defaultThreshold).toFixed(2) });
+        before: full(current), after: full(Number(entry.defaultThreshold)) });
     });
     return { samplingValue: nextSampling, rows: rows };
   }
@@ -8225,7 +8225,7 @@ function interpolate(template, payload) {
     var result = validateSamplingData(state.samplingDraft);
     if (!result.valid) {
       state.samplingShowErrors = true;
-      renderSamplingState();
+      renderSamplingState(); var firstBadInput /* P8：焦點到第一個錯的門檻欄位 */ = result.field === 'target' ? document.getElementById('samplingTargetInput-' + result.outputType) : null; if (firstBadInput) firstBadInput.focus();
       return;
     }
     state.samplingShowErrors = false;
@@ -14550,17 +14550,17 @@ function interpolate(template, payload) {
         if (!e.target.classList.contains('iaa-override-input')) return;
         if (!state.samplingEditMode || !state.samplingDraft) return;
         var outputType = e.target.getAttribute('data-output-type');
-        var normalized = String(e.target.value || '').replace(/[^0-9.]/g, '');
-        var firstDot = normalized.indexOf('.');
-        if (firstDot >= 0) {
-          normalized = normalized.slice(0, firstDot + 1) + normalized.slice(firstDot + 1).replace(/\./g, '');
-        }
-        e.target.value = normalized;
+        /* P10：打的字原樣保留，不邊打邊刪；
+           不合法的值留到「儲存」才擋（raw 留原字，
+           overrides 存可算的值或 NaN）。 */
+        var normalized = String(e.target.value || '').trim();
+        if (!state.samplingDraft.targetAgreementRaw) state.samplingDraft.targetAgreementRaw = {};
+        state.samplingDraft.targetAgreementRaw[outputType] = e.target.value;
         if (!state.samplingDraft.targetAgreementOverrides) state.samplingDraft.targetAgreementOverrides = {};
         /* §抽樣設定 第 10 條（#766 B3）：沒填就是沒有覆寫，用登錄表的預設門檻；預設值只是
            提示值，不是填進去的值，所以清空不會被擋。 */
         if (normalized === '') delete state.samplingDraft.targetAgreementOverrides[outputType];
-        else state.samplingDraft.targetAgreementOverrides[outputType] = Number(normalized);
+        else state.samplingDraft.targetAgreementOverrides[outputType] = /^(\d+\.?\d*|\.\d+)$/.test(normalized) ? Number(normalized) : NaN;
         markSamplingDirty();
       });
     }
