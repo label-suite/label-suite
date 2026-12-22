@@ -1,8 +1,8 @@
 """Environment-only settings (backend-agent-rules B10, Hard Rule 8).
 
 Alembic reads DatabaseSettings for database paths and URLs. The worker, beat and
-daily-job runner read WorkerSettings for the database, queue, mail, eager execution,
-logging and daily schedule. The API reads Settings for those values plus CORS, API
+daily-job runner read WorkerSettings for the database, queue, mail, eager execution, IAA
+stand-in, logging and daily schedule. The API reads Settings for those values plus CORS, API
 docs, proxy, sign-in, public mail-link addresses and upload storage.
 
 Optional secrets, mail and queue settings treat empty Compose strings as unset.
@@ -154,18 +154,16 @@ class WorkerSettings(DatabaseSettings):
             ``MAIL_FROM`` are set together or not at all; a partial set is rejected, naming the
             missing variable.
         resend_api_base_url: ``RESEND_API_BASE_URL``, an override of the mail provider's base
-            address without a trailing ``/``: ``http://`` or ``https://`` plus a host and an
-            optional port, with no path, query string, fragment or credentials. ``None`` when unset
-            or empty. Any value is rejected together with ``DATABASE_URL``, so only the Lite tier
-            (local development and e2e) can point mail at a stand-in (self-register design D7). Use
-            ``resend_base_url()`` instead of reading it.
+            address without a trailing ``/`` (``is_plain_base_url``, no path); ``None`` when unset
+            or empty. Lite tier only: any value is rejected together with ``DATABASE_URL``
+            (self-register design D7). Use ``resend_base_url()`` instead of reading it.
         celery_task_always_eager: ``CELERY_TASK_ALWAYS_EAGER``; when true, background tasks run in
-            the calling process instead of through the queue. False by default, and rejected
-            together with ``DATABASE_URL``, so only the Lite tier can turn it on.
+            the calling process instead of through the queue. False by default; Lite tier only.
+        iaa_stand_in_enabled: ``IAA_STAND_IN_ENABLED``; when true, trial-round IAA uses the
+            stand-in, whose every result is "cannot be computed". False by default; Lite tier only.
         log_level: The lowest level the whole backend writes, from ``LOG_LEVEL``; case-insensitive,
-            normalised to upper case and ``INFO`` by default. The database engine, pool and driver
-            loggers do not follow it (``configure_logging`` pins them to ``WARNING``), and
-            ``DatabaseSettings`` (Alembic) never reads it.
+            ``INFO`` by default. The database engine, pool and driver loggers do not follow it
+            (``configure_logging`` pins them to ``WARNING``).
         daily_jobs_utc_time: ``DAILY_JOBS_UTC_TIME``, the UTC time every daily job is triggered at:
             ``HH:MM`` (``is_plain_utc_time``), ``18:00`` when unset or empty.
     """
@@ -177,6 +175,7 @@ class WorkerSettings(DatabaseSettings):
     mail_from: str | None = None
     resend_api_base_url: str | None = None
     celery_task_always_eager: bool = False
+    iaa_stand_in_enabled: bool = False
     log_level: LogLevel = "INFO"
     daily_jobs_utc_time: time = DEFAULT_DAILY_JOBS_UTC_TIME
 
@@ -251,6 +250,11 @@ class WorkerSettings(DatabaseSettings):
             problems.append(
                 "CELERY_TASK_ALWAYS_EAGER: must not be true when DATABASE_URL is set; "
                 "running background tasks in the calling process is for the Lite tier only"
+            )
+        if self.iaa_stand_in_enabled and self.database_url is not None:
+            problems.append(
+                "IAA_STAND_IN_ENABLED: must not be true when DATABASE_URL is set; the "
+                "stand-in computes no real agreement and is for the Lite tier only"
             )
         if self.resend_api_base_url is not None and self.database_url is not None:
             problems.append(

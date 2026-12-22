@@ -448,6 +448,30 @@ describe("the background-work setting in the resolved config", () => {
   });
 });
 
+describe("the IAA stand-in setting in the resolved config", () => {
+  const backendEnv = (/** @type {ReturnType<typeof resolveConfig>} */ config) =>
+    config.webServer?.find((server) => server.name === "backend")?.env;
+
+  it("starts the backend with the stand-in on", () => {
+    const config = resolveConfig({}, ["E2E_TARGET", "IAA_STAND_IN_ENABLED"]);
+    assert.equal(backendEnv(config)?.IAA_STAND_IN_ENABLED, "true");
+  });
+
+  it("does not let the surrounding environment override it", () => {
+    const config = resolveConfig({ IAA_STAND_IN_ENABLED: "false" }, ["E2E_TARGET"]);
+    assert.equal(backendEnv(config)?.IAA_STAND_IN_ENABLED, "true");
+  });
+
+  it("starts no server, so passes no stand-in value, when targeting compose", () => {
+    const config = resolveConfig({
+      E2E_TARGET: "compose",
+      E2E_BASE_URL: "http://example.test",
+    });
+    assert.equal(config.webServer, undefined);
+    assert.ok(!JSON.stringify(config).includes("IAA_STAND_IN_ENABLED"));
+  });
+});
+
 describe("the Redis setting in the resolved config", () => {
   // Built from pieces: this file is scanned for hosts and ports outside the config.
   const CLOSED_PORT_REDIS = `redis://${LOOPBACK}${[":", "1"].join("")}`;

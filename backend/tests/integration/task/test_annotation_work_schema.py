@@ -40,6 +40,9 @@ pytestmark = pytest.mark.integration
 
 TASK_MEMBER_REVISION = "5fc62f3609c4"
 
+TRIAL_IAA_TABLE = "task_trial_iaa_result"
+"""A later revision's table (``45b142204bb3``), also created on the way to head."""
+
 CONSTRAINT_NAMES: dict[str, set[str]] = {
     "task_run_cycle": {
         "pk_task_run_cycle",
@@ -215,7 +218,7 @@ async def test_head_has_the_nine_empty_tables_and_leaves_the_others_unchanged(
             for model in ANNOTATION_WORK_MODELS
         }
 
-    assert tables == existing | ANNOTATION_WORK_TABLES
+    assert tables == existing | ANNOTATION_WORK_TABLES | {TRIAL_IAA_TABLE}
     assert not existing & ANNOTATION_WORK_TABLES
     assert after == before
     assert counts == dict.fromkeys(ANNOTATION_WORK_TABLES, 0)

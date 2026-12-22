@@ -49,6 +49,7 @@ from app.modules.task.models import (
     TaskRunCycle,
     TaskRunItem,
     TaskSampleSnapshot,
+    TaskTrialIaaResult,
     TaskTrialRound,
 )
 from tests.conftest import alembic_config, run_alembic
@@ -58,12 +59,12 @@ async def clear_accounts(engine: AsyncEngine) -> None:
     """Delete every row of the task tables, the eight account tables and the scan cursor.
 
     Children go first, all in one transaction. The task tables are emptied first because
-    they restrict deleting accounts: the annotation work (history events, records, scoring
-    jobs, slots, run items, runs, snapshots, rounds, cycles), roster rows, invitations,
-    memberships, creation requests, configuration and guideline versions, then tasks; the
-    task's deferred foreign keys to its current versions are only checked on commit. Each
-    is skipped when it does not exist, as after ``reset_audit_schema`` or a migration test
-    steps below it.
+    they restrict deleting accounts: the IAA results, the annotation work (history events,
+    records, scoring jobs, slots, run items, runs, snapshots, rounds, cycles), roster rows,
+    invitations, memberships, creation requests, configuration and guideline versions, then
+    tasks; the task's deferred foreign keys to its current versions are only checked on
+    commit. Each is skipped when it does not exist, as after ``reset_audit_schema`` or a
+    migration test steps below it.
     """
     models = (
         AccountAvatarOrphanScanCursor,
@@ -76,6 +77,7 @@ async def clear_accounts(engine: AsyncEngine) -> None:
         AccountSession,
     )
     task_models = (
+        TaskTrialIaaResult,
         AnnotationHistoryEvent,
         AnnotationRecord,
         Submission,

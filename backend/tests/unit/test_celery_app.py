@@ -22,12 +22,14 @@ from pathlib import Path
 
 import pytest
 from celery import Celery, signals
-from kombu.exceptions import ContentDisallowed
+from kombu.exceptions import ContentDisallowed, OperationalError
 from kombu.serialization import loads, prepare_accept_content
+from redis.exceptions import RedisError
 from sqlalchemy import text
 
 from app.core.celery_app import (
     QUEUE_DEFAULT,
+    QUEUE_ERRORS,
     QUEUE_SCORING,
     LabelSuiteCelery,
     create_celery_app,
@@ -249,3 +251,7 @@ def test_building_the_app_twice_leaves_one_disposal_receiver_per_signal(tmp_path
     finally:
         _database(first).dispose()
         _database(second).dispose()
+
+
+def test_queue_errors_are_exactly_the_broker_unreachable_types() -> None:
+    assert set(QUEUE_ERRORS) == {OperationalError, RedisError, OSError}

@@ -5,14 +5,12 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import and_, case, delete, or_, select
-from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.dialects.sqlite.dml import Insert as SQLiteInsert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from app.core.db import Base
+from app.core.db import dialect_insert
 from app.modules.account.models import AccountAvatarReclaimCandidate
 from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
@@ -22,28 +20,7 @@ __all__ = [
     "AvatarReclaimCursor",
     "AvatarReclaimRepository",
     "candidate_insert",
-    "dialect_insert",
 ]
-
-
-def dialect_insert(
-    session: Session | AsyncSession, model: type[Base]
-) -> SQLiteInsert | PostgreSQLInsert:
-    """Return the bound dialect's native ``INSERT`` of ``model``, which supports ``ON CONFLICT``.
-
-    Args:
-        session: The sync or async session whose bound dialect selects the statement.
-        model: The mapped class to insert into.
-
-    Raises:
-        RuntimeError: The session uses a database tier unsupported by the app.
-    """
-    dialect = session.get_bind().dialect.name
-    if dialect == "sqlite":
-        return sqlite_insert(model)
-    if dialect == "postgresql":
-        return postgresql_insert(model)
-    raise RuntimeError("unsupported_database")
 
 
 def candidate_insert(

@@ -180,12 +180,12 @@ cd backend && uv run --env-file ../.env python -m app.scripts.run_daily_jobs --j
 3. 另開一個終端機起 worker：`cd backend && uv run celery -A app.worker worker`
 4. 照常 `pnpm run dev`
 
-Windows 的 worker 加 `--pool=solo`：`cd backend && uv run celery -A app.worker worker --pool=solo`。
-worker 只讀自己終端機的環境變數，不讀 `.env`；`REDIS_URL` 沒設時兩邊都用 `redis://localhost:6379`，要換位址、帶寄信設定（`RESEND_API_KEY` 與 `MAIL_FROM`，以及要改寄到收信替身時的 `RESEND_API_BASE_URL`）、`DATABASE_URL` 或 `UPLOAD_STORAGE_ROOT` 時，後端與 worker 要設成同一組值；`PUBLIC_BASE_URL` 只有後端讀，worker 不需要。
+macOS 與 Windows 的 worker 都要加 `--pool=solo`（這兩個系統的子行程以 spawn 重新啟動，預設的多行程池起不來，worker 會報 `WorkerLostError`）：`cd backend && uv run celery -A app.worker worker --pool=solo`。
+worker 只讀自己終端機的環境變數，不讀 `.env`；`REDIS_URL` 沒設時兩邊都用 `redis://localhost:6379`，要換位址、帶寄信設定（`RESEND_API_KEY` 與 `MAIL_FROM`，以及要改寄到收信替身時的 `RESEND_API_BASE_URL`）、`DATABASE_URL`、`UPLOAD_STORAGE_ROOT` 或 `IAA_STAND_IN_ENABLED` 時，後端與 worker 要設成同一組值（worker 漏設 `IAA_STAND_IN_ENABLED` 時，真佇列裡的試標 IAA 會全部算失敗）；`PUBLIC_BASE_URL` 只有後端讀，worker 不需要。
 起好之後 `cd backend && uv run celery -A app.worker inspect ping` 回 `pong` 就是 worker 連上了。
 要試每日排程時，再另開一個終端機起 beat：`cd backend && uv run celery -A app.worker beat --schedule <可寫路徑>`（例 `/tmp/label-suite-celerybeat-schedule`）。beat 一樣只讀自己終端機的環境變數，觸發時刻由 `DAILY_JOBS_UTC_TIME` 決定；一次只起一個 beat，起兩個同一天就會觸發兩次。
 
-設了 `DATABASE_URL` 時不可開 `CELERY_TASK_ALWAYS_EAGER`，後端與 worker 都會拒絕啟動，錯誤訊息點名 `CELERY_TASK_ALWAYS_EAGER`；對本機 PostgreSQL 開發就要走真佇列。`RESEND_API_BASE_URL` 也一樣只限沒有 `DATABASE_URL` 的時候：兩者同時設時後端與 worker 拒絕啟動，錯誤訊息點名 `RESEND_API_BASE_URL`。
+設了 `DATABASE_URL` 時不可開 `CELERY_TASK_ALWAYS_EAGER`，後端與 worker 都會拒絕啟動，錯誤訊息點名 `CELERY_TASK_ALWAYS_EAGER`；對本機 PostgreSQL 開發就要走真佇列。`RESEND_API_BASE_URL` 也一樣只限沒有 `DATABASE_URL` 的時候：兩者同時設時後端與 worker 拒絕啟動，錯誤訊息點名 `RESEND_API_BASE_URL`。設了 `DATABASE_URL` 時 `IAA_STAND_IN_ENABLED` 也不可為 `true`，否則後端與 worker 拒絕啟動，錯誤訊息點名 `IAA_STAND_IN_ENABLED`。
 
 ## 建立第一位系統管理員
 
@@ -275,6 +275,7 @@ PostgreSQL 與 Redis 兩輪都不應有任何測試被跳過；CI 會用 `script
 | `RESEND_API_BASE_URL` | 把信改寄到收信替身，只供本機開發與 e2e：`http://` 或 `https://` 加主機，可帶埠，不得帶路徑、查詢字串、fragment 或帳密；信一律送到它底下的 `/emails`。設了 `DATABASE_URL` 時有值就拒絕啟動，所以正式層用不了 | 不設：寄到寄信服務的正式位址；空字串等同沒設；`.env.example` 在本機開發段落以註解列出 | 後端、worker（兩份編排檔都不傳，容器裡一律寄到正式位址） |
 | `REDIS_URL` | 背景工作的佇列位址：`redis://` 或 `rediss://` 加主機，可帶埠、帳密與查詢字串，不帶資料庫編號（佇列固定用 DB 0、結果用 DB 1） | `redis://localhost:6379`；兩份編排檔固定為 `redis://redis:6379`，不讀它，所以 `.env.example` 把它註解掉 | 後端、worker（容器外跑時） |
 | `CELERY_TASK_ALWAYS_EAGER` | 為 `true` 時背景工作在後端行程內執行，不經 Redis 與 worker；與 `DATABASE_URL` 同時設時後端與 worker 拒絕啟動；編排檔不傳它，容器裡不得設。用法見 [§想走真佇列時](#想走真佇列時) | `false`；`.env.example` 給 `true`，只有 `pnpm run dev` 與以 `--env-file` 帶入 `.env` 的 `run_daily_jobs` 讀 | 後端、worker、`scripts/dev.mjs` |
+| `IAA_STAND_IN_ENABLED` | 為 `true` 時試標回合的 IAA 由替身計算：每種輸出類型都回「無法計算」，不給任何數值，只讓任務能走過「等待 IAA 確認」，不是真正的一致性結果。沒有真正的算法又沒開替身時，回合記為算失敗 `calculator_unavailable`。設了 `DATABASE_URL` 而為 `true` 時後端與 worker 拒絕啟動，錯誤訊息點名 `IAA_STAND_IN_ENABLED`。用法見 [§想走真佇列時](#想走真佇列時) | `false`；`.env.example` 也是 `false`，要用時自己改成 `true` | 後端、worker、Lite 編排檔（傳給 `backend` 與 `worker`；`scheduler` 與正式層編排檔不傳） |
 | `DAILY_JOBS_UTC_TIME` | 每日工作的觸發時刻，**以 UTC 計**，格式 `HH:MM`（`00:00`～`23:59`），所有每日工作共用；不合法時拒絕啟動。改值後要重啟 `scheduler` 才生效，新時刻今天已過、上次觸發在昨天時，重啟後會立刻補觸發一次 | `18:00`（台灣時間 02:00）；空字串等同沒設 | `scheduler`（兩份編排檔只傳給它）；容器外起的 beat |
 | `FRONTEND_PORT` | 前端容器在主機上公開的埠，是兩層唯一公開的埠 | `8080` | 兩份編排檔 |
 | `DEV_SEED_ADMIN_EMAIL`、`DEV_SEED_ADMIN_NAME`、`DEV_SEED_ADMIN_PASSWORD` | `pnpm run dev` 啟動前建立本機 Seeder 管理員；三個一起填才生效，行為見 [§讓 `pnpm run dev` 自動建立本機管理員](#讓-pnpm-run-dev-自動建立本機管理員) | 不填；`.env.example` 刻意留空 | `scripts/dev.mjs` |
