@@ -106,5 +106,5 @@
 ## Workflow follow-up
 
 - `code-reviewer`（Codex）審查之後由 `acceptance-verifier` 逐條驗收；接近 1 GB 的案例引用 10.1 的腳本重跑一次，寫進 `acceptance.md`。
-- 規格 03-03-S278 到 S281 留在 #770；design §#770 的義務 由主 session 貼到 #770。
+- 規格 03-03-S278 到 S281 留在 #1260；design §#1260 的義務 由主 session 貼到 #1260。
 - 規格 05-03 第 4 條的加註在 #1242；`ops` 歸檔前確認 #1147 與 #1199 都已在 `main`。
