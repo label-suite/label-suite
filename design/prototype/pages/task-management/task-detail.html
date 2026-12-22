@@ -266,6 +266,7 @@
       padding: 9px 12px;
       border: 1px solid var(--color-border-control);
       border-radius: var(--radius-md);
+      font-family: inherit;
       font-size: 14px;
       color: var(--color-ink);
       background: var(--color-white);
@@ -11468,7 +11469,10 @@ function interpolate(template, payload) {
           btn.textContent = t(pair[1]);
           btn.addEventListener('click', function() {
             choice = pair[0];
-            buttons.forEach(function(b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+            buttons.forEach(function(b) {
+              b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+              b.classList.toggle('mini-btn-primary', b === btn);
+            });
             syncConfirm();
           });
           buttons.push(btn);
@@ -11479,7 +11483,7 @@ function interpolate(template, payload) {
       reason.setAttribute('data-leader-adjudication-reason', '');
       reason.className = 'input-textarea';
       reason.rows = 2;
-      reason.style.cssText = 'display:block;margin:6px 0;font-family:inherit;';
+      reason.style.cssText = 'display:block;margin:6px 0;';
       reason.placeholder = t('leaderAdjudicationReasonPlaceholder');
       reason.setAttribute('aria-label', t('leaderAdjudicationReasonPlaceholder'));
       /* No input listener: syncConfirm() no longer reads the reason, so
