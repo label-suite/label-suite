@@ -6,10 +6,13 @@ import { reportBlocked, reportTaskName } from "@/features/app-shell";
 
 import { DevTabCatalog } from "./dev-tab-catalog";
 import { FixtureBlocked } from "./fixture-blocked";
+import { FixtureItemList } from "./fixture-item-list";
+import { FixtureItemWorkspace } from "./fixture-item-workspace";
 import type { FixtureKind } from "./fixture-kind";
 import { useFixtureTask } from "./fixture-store";
 import { FixtureUnsaved } from "./fixture-unsaved";
 import { FixtureViewControls } from "./fixture-view-controls";
+import { useFixtureDocumentTitle } from "./use-fixture-document-title";
 
 /** Props of {@link DevTabFixturePage}. */
 export interface DevTabFixturePageProps {
@@ -33,15 +36,6 @@ function useDeclaredTitleKey(): string {
   return typeof declared.title === "string" ? declared.title : "";
 }
 
-/** Sets the browser title to the fixture's own name (the fixture sets it, design D9). */
-function useDocumentTitle(name: string): void {
-  const { t } = useTranslation("common");
-  const title = t("documentTitle", { page: name });
-  useEffect(() => {
-    document.title = title;
-  }, [title]);
-}
-
 /** Props of {@link FixtureBody}. */
 interface FixtureBodyProps {
   /** Which fixture. */
@@ -52,7 +46,7 @@ interface FixtureBodyProps {
 
 /** The fixture's content: heading, the unsaved sample or the view controls. */
 function FixtureBody({ kind, heading }: FixtureBodyProps) {
-  useDocumentTitle(heading);
+  useFixtureDocumentTitle(heading);
   return (
     <div className="flex flex-col gap-(--space-lg) p-(--space-lg) md:p-(--space-2xl)">
       <h1 className="text-(length:--text-h1) font-bold">{heading}</h1>
@@ -102,6 +96,8 @@ function PageFixture({ kind }: DevTabFixturePageProps) {
  */
 export function DevTabFixturePage({ kind }: DevTabFixturePageProps) {
   if (kind === "catalog") return <DevTabCatalog />;
+  if (kind === "itemList") return <FixtureItemList />;
+  if (kind === "itemWorkspace") return <FixtureItemWorkspace />;
   if (TASK_KINDS.includes(kind)) return <TaskFixture kind={kind} />;
   return <PageFixture kind={kind} />;
 }

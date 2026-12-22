@@ -13,6 +13,7 @@ import { registerNamespace } from "@/lib/i18n";
 import en from "@/lib/i18n/locales/en/devTabFixtures.json";
 import zhTW from "@/lib/i18n/locales/zh-TW/devTabFixtures.json";
 
+import { ITEM_LIST_HREF } from "./fixture-items";
 import type { FixtureKind } from "./fixture-kind";
 
 /** Registers the devTabFixtures namespace (called from the router's development branch). */
@@ -36,6 +37,15 @@ const MODE_CHIP = {
     annotate: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
     review: { key: "workspaceTabs.chip.review", tone: "info" },
     exception: { key: "workspaceTabs.chip.exceptionDisposition", tone: "neutral" },
+  },
+  fallback: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
+} as const;
+
+const ROLE_CHIP = {
+  param: "role",
+  values: {
+    annotator: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
+    reviewer: { key: "workspaceTabs.chip.review", tone: "info" },
   },
   fallback: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
 } as const;
@@ -87,6 +97,32 @@ function pageFixtureRoutes(): RouteObject[] {
       workspaceTab: plainTab(`devPage-${key}`, `workspaceTabs.pageName.${name}`, navKey),
     });
   });
+}
+
+/** The item list and the item workspace, whose task and mode are both in the query. */
+function itemFixtureRoutes(): RouteObject[] {
+  return [
+    fixture(ITEM_LIST_HREF, "itemList", {
+      navKey: "annotation",
+      workspaceTab: plainTab("devItemList", "devTabFixtures:pageName.itemList", "annotation"),
+    }),
+    fixture("/dev/tabs/item-workspace", "itemWorkspace", {
+      navKey: "annotation",
+      workspaceTab: {
+        kind: "devItemWorkspace",
+        title: { chip: ROLE_CHIP, kindNameKey: "workspaceTabs.kindName.annotationWorkspace" },
+        taskIdParam: { query: "task_id" },
+        iconNavKey: "annotation",
+        identity: {
+          params: [
+            "task_id",
+            { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
+          ],
+        },
+        reportsUnsaved: true,
+      },
+    }),
+  ];
 }
 
 /** Every fixture route, each declaring its sidebar item and workspace tab. */
@@ -154,6 +190,7 @@ export function devTabFixtureRoutes(): RouteObject[] {
         "datasetAnalysis",
       ),
     }),
+    ...itemFixtureRoutes(),
     ...pageFixtureRoutes(),
   ];
 }
