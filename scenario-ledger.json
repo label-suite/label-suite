@@ -2305,6 +2305,12 @@
       "status": "moved",
       "issue": 775,
       "note": "Added by a spec change (#1214); no test yet. #775 adds the speaker prefix to the title preview (maintainer ruling M6 of 2026-12-13)."
+    },
+    {
+      "id": "04-01-S205",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1214); no test yet. #773 builds the task info card."
     }
   ]
 }
