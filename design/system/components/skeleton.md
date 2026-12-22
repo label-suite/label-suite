@@ -65,6 +65,7 @@ B：`--radius-md`、`--radius-full`，漸層用 `--color-border` 與 `--color-bo
 | `account/profile`（`state-default`） | `profile.html` 共 49 處 |
 | `dashboard/dashboard#param-view-skeleton` | shimmer 變體（`dashboard.components.css:336`–`:346`），與正典逐字相同；#420 起兩份都改用 token，暗色那組漸層已刪 |
 | `dataset/dataset-analysis-detail`（`?s_state=loading`、`?q_state=loading`） | pulse 變體（`dataset-analysis-detail.html:218`–`:226`），多一個與共用指標同高的 `.tile`；容器帶 `role="status"`、`aria-busy` 與 `aria-label`「載入中」 |
+| `dataset/dataset-analysis-list`（`?view=skeleton`） | shimmer 變體（`dataset-analysis-list.html:151`–`:161`），表頭下五列 `.skeleton-row`，灰條高度等於各欄真實內容；`#tableContainer` 帶 `aria-busy`，`#loadingStatus`（`role="status"`）讀出「載入中」 |
 | `task-management/task-detail`（載入中，交付包未列） | pulse 變體（`task-detail.html:90`–`:112`），與正典（`components-showcase.html:438` 起）逐字相同 |
 
 另有 b2 的 `dashboard`（含 `dashboard.components.css`、`dashboard.js`）與 `task-management/task-detail`，以及 `shared/sidebar.js`、`shared/modal.css` 各自提到 skeleton，b2 已核對（見上表）：`dashboard` 與 `task-detail` 都是正典的逐字複製，各有一份 → `../design-gaps.md` G-10。`shared/sidebar.js`、`shared/modal.css` 的部分待 b3 一併看。

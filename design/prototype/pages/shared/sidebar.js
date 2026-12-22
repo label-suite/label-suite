@@ -1266,7 +1266,7 @@
     en: {
       dashboard: 'Dashboard', 'task-list': 'Task Management', 'task-new': 'New Task',
       'task-detail': 'Task Detail', 'annotation-list': 'Annotation List',
-      'dataset-analysis-list': 'Dataset Analytics', 'dataset-analysis-detail': 'Dataset Analytics',
+      'dataset-analysis-list': 'Dataset Analysis List', 'dataset-analysis-detail': 'Dataset Analysis Detail',
       'user-management': 'User Management', 'role-settings': 'Role Settings', 'report-management': 'Report Management', profile: 'Profile'
     }
   };
