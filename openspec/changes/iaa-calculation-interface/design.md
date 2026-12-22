@@ -15,14 +15,14 @@
 
 **Goals:**
 
-- #768 只要呼叫 `request`、`dispatch`、`retry` 三個方法，不必知道佇列、替身或結果表
+- #1147（試標完成與重試，由 #768 拆出）只要呼叫 `request`、`dispatch`、`retry` 三個方法，不必知道佇列、替身或結果表
 - #784 只要新增一個 `IaaCalculator` 實作並在 `output_types.json` 指名，不改排入、重試與狀態推進
 - 狀態推進的每一步都能用測試製造競爭與故障，不必等真實時間
 
 **Non-Goals:**
 
 - 不做通用的 outbox 或通用的評分工作框架；寄信的行為不變
-- 不提供讀取計算狀態的 service：第一個讀的人是 #768，由它依畫面需要寫
+- 不提供讀取計算狀態的 service：第一個讀的人是 #1146（試標回合表，由 #768 拆出），由它依畫面需要寫
 - 不建 T10 的 IAA 關鍵路徑檢查（歸 #111），只在驗收時量一次數字（D11）
 
 ## Decisions
@@ -38,7 +38,7 @@
 
 `task_trial_iaa_result` 以一個接在 `cb38db9c3dd0` 之後的 revision 建立（sd §資料模型異動），約束名稱由既有命名規則產生，JSON 欄用 `JSON(none_as_null=True)` 加 `JSONB` variant，和 `annotation_record` 一致。CHECK 短名為 `result_schema_version_positive`。
 
-釘住目前 head 或表清單的既有測試要跟著改，否則會紅：`test_annotation_work_migration.py`、`test_task_creation_migration.py`、`test_task_schema.py`、`test_audit_events_schema.py`、`test_db_comments.py` 與它的 support 清單、`tests/integration/conftest.py` 的清理順序。
+釘住目前 head 或表清單的既有測試要跟著改，否則會紅：`test_annotation_work_migration.py`、`test_task_creation_migration.py`、`test_task_schema.py`、`tests/integration/task/test_annotation_work_schema.py`、`test_audit_events_schema.py`、`test_db_comments.py` 與它的 support 清單、`tests/integration/conftest.py` 的清理順序。新表不加進 `ANNOTATION_WORK_TABLES`：那個集合的意思是「revision `4ae0a68be1b3` 的九張表」。
 
 - **替代方案**：把結果塞進 `submission`。一回合至多一份就不能由主鍵保證，字典也已定案分表
 
@@ -58,7 +58,7 @@
 - **範例檔為什麼不是 `true`**：Lite 層就是拿 `.env.example` 複製成 `.env` 起的，範例檔寫 `true` 等於 Lite 層預設開啟，違反 Q1 的「預設關閉、明確打開」。`CELERY_TASK_ALWAYS_EAGER` 可以寫 `true`，是因為編排檔從不傳它
 - **正式層的兩道防線**：編排檔不傳，`.env` 寫了 `true` 也進不了容器；直接在行程環境設定時，由 D3 的檢查拒絕啟動
 
-CI 的 `compose` job 加結構斷言：Lite 層恰好 `backend` 與 `worker` 帶這個鍵且值為 `false`，正式層沒有任何服務帶它。
+CI 的 `compose` job 加結構斷言：Lite 層恰好 `backend` 與 `worker` 帶這個鍵且值為 `false`，正式層沒有任何服務帶它（spec ci-quality-gates「IAA 替身的設定傳錯時 CI 失敗」）。
 
 ### D5 由資料指名算法，替身優先
 
@@ -71,15 +71,16 @@ CI 的 `compose` job 加結構斷言：Lite 層恰好 `backend` 與 `worker` 帶
 
 每一次推進都以「目前狀態」為條件，改不到列就是過期的嘗試，整筆 rollback（sd §交易與並發）。寫入順序固定 `submission` → `task_trial_round` → `task_trial_iaa_result`。
 
-`run` 在計算結束後、寫入之前，**先結束讀取輸入用的交易**，再開始只含三個寫入的交易。
+`run` 以 rollback（不是 commit）結束讀取用的交易，**共兩次**：讀完 `IaaJobContext`、進入逐類型的計算迴圈之前一次；迴圈結束、寫入之前再一次。最後的交易只含三個寫入。`IaaJobContext` 只放純值，rollback 之後仍可使用。
 
-- **為什麼要先結束**：計算可能長達 270 秒。SQLite 上由讀升級成寫，遇到別的寫入者會立刻失敗、不等 busy timeout；PostgreSQL 上則是長時間佔著交易。計算介面只讀不 commit，所以結束交易不會丟資料
+- **為什麼要兩次**：計算可能長達 270 秒，PostgreSQL 上不先結束就會在計算期間一直佔著交易；算法自己的查詢會再開一個交易，所以寫入之前還要再結束一次。計算介面只讀不 commit，rollback 不會丟資料
+- **怎麼驗**：斷言 session 在第一次進入算法時、以及 `complete` 開始時都沒有進行中的交易。不以「另一條連線寫得進 SQLite」判斷：SQLite 驅動的預設模式不會為 `SELECT` 開交易，有沒有 rollback 都會通過
 - **重新確認**：讀與寫不在同一個交易，靠 `WHERE status = 'running'` 判斷這次嘗試還算不算數，不靠快照
 - **替代方案**：`SELECT … FOR UPDATE` 鎖住工作直到算完。每日收尾與重試都會被擋住，SQLite 也沒有列鎖
 
 ### D7 `request`、`retry` 不 commit，`dispatch` 在 commit 之後
 
-兩個方法只在呼叫端的交易裡寫，讓 #768 能和狀態轉換同時成立（B4、ADR-003 D14）。`dispatch` 另外呼叫，送不進佇列時自己開一個短交易記為算失敗並回傳狀態（Q3），不丟例外，因為呼叫端是系統的自動轉換，沒有使用者能接到這個錯誤。
+兩個方法只在呼叫端的交易裡寫，讓 #1147 能和狀態轉換同時成立（B4、ADR-003 D14）。`dispatch` 另外呼叫，送不進佇列時自己開一個短交易記為算失敗並回傳狀態（Q3），不丟例外，因為呼叫端是系統的自動轉換，沒有使用者能接到這個錯誤。那個短交易接住的資料庫錯誤是 `SQLAlchemyError`、`OSError`、`TimeoutError`（連線被拒時驅動丟的是 `OSError`，不是 SQLAlchemy 的例外；既有的 `health/service.py` 也接這幾類），接到就 rollback、記一行 `ERROR`；其他例外是程式錯誤，照常往外丟。
 
 派送以 `celery.tasks[<名稱>]` 取得 task 物件再 `apply_async`：`send_task` 不理會行程內執行的設定。所以 `app/main.py` 要 import `app.modules.task.tasks`，service 不 import `tasks`。
 
@@ -88,6 +89,8 @@ CI 的 `compose` job 加結構斷言：Lite 層恰好 `backend` 與 `worker` 帶
 ### D8 task 只負責重試與 log，規則都在 service
 
 `compute_round_iaa` 開 session、組選擇器、呼叫 `IaaComputationService.run`，把暫時性失敗換成 `self.retry`，用盡時呼叫 `fail`。**`self.retry` 要在 `worker_session` 離開之後才呼叫**：行程內執行時重試會在同一個呼叫堆疊裡立刻重跑，前一個 session 還開著就會和自己搶 SQLite 的寫入鎖。
+
+**重試的訊息送不進佇列**：Celery 的 `Task.retry` 會接住送出時的錯誤，改丟 `celery.exceptions.Reject(requeue=False)`，訊息就此消失。所以 task 在 `self.retry` 外接住 `Reject`，另開一個 session 呼叫 `fail(submission_id, "queue_unavailable")`（可由「正在算」改起），再正常結束（Q3、B4）。`outcome=retry` 只在重試真的送出時才記。這次寫入也失敗時記一行 `ERROR`，由每日收尾處理。訊息其實有送達時，晚到的那次看到工作已是失敗，當成過期的嘗試結束。
 
 觸發者的角色不重查（SD-2）；工作狀態、回合、執行與設定版本要重查。
 
@@ -115,13 +118,13 @@ CI 的 `compose` job 加結構斷言：Lite 層恰好 `backend` 與 `worker` 帶
 
 ### D12 文件
 
-`backend-modules.mdx` 由寫程式的角色依實作校正；字典與 ER 由 `dba` 校正（標已落地與 revision）。`backend-agent-rules.mdx` 的 B4、B9 各補一句並在決策紀錄加一列（SD-1、SD-2、P2），`local-development.mdx` §想走真佇列時 把 `IAA_STAND_IN_ENABLED` 加進後端與 worker 要設成同一組的清單，兩份由 `technical-writer` 寫：worker 不讀 `.env`，漏設時本機真佇列會全部算失敗。
+`backend-modules.mdx` 由寫程式的角色依實作校正；字典與 ER 由 `dba` 校正（標已落地與 revision）。`backend-agent-rules.mdx` 的 B4、B9 各補一句並在決策紀錄加一列（SD-1、SD-2、P2），`local-development.mdx` §想走真佇列時 把 `IAA_STAND_IN_ENABLED` 加進後端與 worker 要設成同一組的清單，§環境變數 的表加它的一列（那一節承諾 `.env.example` 的每個設定都有一列），兩份由 `technical-writer` 寫：worker 不讀 `.env`，漏設時本機真佇列會全部算失敗。
 
 ## Risks / Trade-offs
 
-- **#784 完成前，正式層的試標回合都是算失敗** → Q1 已接受。失敗代碼 `calculator_unavailable` 讓 #768、#782 說得出原因；專案負責人仍可退回草稿
+- **#784 完成前，正式層的試標回合都是算失敗** → Q1 已接受。失敗代碼 `calculator_unavailable` 讓 #1146、#1147、#782 說得出原因；專案負責人仍可退回草稿
 - **遺失的工作最久約一天才顯示為失敗** → 每日只觸發一次。部署者可用 `run_daily_jobs --job fail_overdue_iaa_jobs` 立即收尾；行程內執行沒有觸發者，只能用這個指令
-- **重試訊息本身送不進佇列** → 工作停在「正在算」、沒有下一次嘗試，由每日收尾處理。不在 task 裡再寫一套補償
+- **重試訊息本身送不進佇列** → 立即記為算失敗 `queue_unavailable`（D8）；只有資料庫同時也寫不進去時，才停在「正在算」等每日收尾
 - **真正的算法上線後排隊可能超過一小時** → 還沒開始的工作會被判失敗，重試不會產生第二份結果（SD-4）；由 #784 量過後調整
 - **訊息重複送達時可能同時算兩次** → 只有一份寫得進去，另一份 rollback；代價是多一次計算
 - **`config.py` 接近行數上限** → D3 濃縮說明；下一個設定要先拆檔
@@ -132,7 +135,7 @@ CI 的 `compose` job 加結構斷言：Lite 層恰好 `backend` 與 `worker` 帶
 1. 升級順序照既有編排：`migrate` 先完成，後端與 worker 才啟動。新表沒有既有資料要回填，舊版程式不讀它，升級期間不需要停機
 2. 正式層不必新增任何環境變數。Lite 層不設時替身是關的；要走完試標流程，在 `.env` 設 `IAA_STAND_IN_ENABLED=true` 後重建 `backend` 與 `worker`
 3. 回滾：先換回舊版映像，再視需要 `alembic downgrade cb38db9c3dd0`。舊版 worker 不認得佇列裡剩下的 `compute_round_iaa` 訊息，會丟棄並記錯；對應的工作停在等待中，重新升級後由每日收尾記為算失敗
-4. **降版不還原結果內容**：已是算完的回合會沒有結果，再升版也不會自己補。#768 接上之前，正式環境不會有這種回合
+4. **降版不還原結果內容**：已是算完的回合會沒有結果，再升版也不會自己補。#1147 接上之前，正式環境不會有這種回合
 
 ## Open Questions
 
