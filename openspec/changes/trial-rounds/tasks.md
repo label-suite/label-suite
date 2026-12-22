@@ -77,7 +77,7 @@
 
 ## 8. 前端：發布的 hook（可和 4 到 6 平行）
 
-- [ ] 8.1 新增 `overview/publication-errors.ts`：錯誤碼與條件對到語言檔的鍵與畫面反應。先寫失敗的 `publication-errors.test.ts`：ui-design §發布被拒絕 的每一列、資料池與人數之間的「；」、不認得的代碼當成結果不明。驗證：該檔通過 [@frontend-developer]
+- [ ] 8.1 新增 `overview/publication-errors.ts`：錯誤碼與條件對到語言檔的鍵與畫面反應。先寫失敗的 `publication-errors.test.ts`：ui-design §發布被拒絕 的每一列、資料池與人數之間的「；」；`400 TASK_PUBLICATION_INVALID` 永遠不當成結果不明：不認得的代碼略過、認得的照樣說明，一個都不認得時用「任務剛剛有變動」；其他狀態碼的不認得錯誤碼才當成結果不明。驗證：該檔通過 [@frontend-developer]
 - [ ] 8.2 新增 `overview/use-publish-task.ts`。先寫失敗的 `use-publish-task.test.tsx`：連按只送一次；重送鍵在斷線、`500` 而且內容沒改時沿用，得到 `400`、`409`、成功或改了內容就換新；成功與被拒絕都重讀五份資料；任務與概覽都讀回來才解除送出中。驗證：該檔通過（D7） [@frontend-developer]
 - [ ] 8.3 成員異動、審核名冊與抽樣設定儲存後讓概覽重讀：`members/use-member-actions.ts`、`settings/use-task-settings.ts`、`settings/review/use-review-save.ts`。先改各自的測試。驗證：「前端檢查」通過 [@frontend-developer]
 
@@ -95,7 +95,7 @@
 - [ ] 10.3 `overview/next-step-card.tsx` 與 `overview-model.ts` 的「下一步」：按鈕依條件可用、寫出 R{n}、停用的原因、審核員的版本。先改兩者的測試：spec「專案負責人的推進按鈕……」五個、「下一步卡片依狀態……」三個、「審核員的下一步卡片……」兩個 Scenario。驗證：以上檔案通過 [@frontend-developer]
 - [ ] 10.4 新增 `overview/publish-confirm-dialog.tsx`。先寫失敗的 `publish-confirm-dialog.test.tsx`：spec「沒有啟用中的仲裁者時先確認再發布」三個 Scenario、兩種發布各自的標題與按鈕。驗證：該檔通過 [@frontend-developer]
 - [ ] 10.5 新增 `overview/revision-notes-dialog.tsx`。先寫失敗的 `revision-notes-dialog.test.tsx`：spec「修訂紀錄對話框逐欄說明缺什麼」四個 Scenario、改動某一欄就清掉它的錯誤、點遮罩不關、送出中欄位唯讀、字數以碼位計。驗證：該檔通過 [@frontend-developer]
-- [ ] 10.6 在 `overview/overview-tab.tsx` 接起來：先確認、再填、再送出；通知與焦點。先改 `overview-tab.test.tsx`：spec「送出中只送一次並說明結果」與「發布被擋下時說明原因並更新畫面」的六個 Scenario。驗證：該檔與「前端檢查」通過 [@frontend-developer]
+- [ ] 10.6 在 `overview/overview-tab.tsx` 接起來：先確認、再填、再送出；通知與焦點。先改 `overview-tab.test.tsx`：spec「送出中只送一次並說明結果」與「發布被擋下時說明原因並更新畫面」的七個 Scenario。驗證：該檔與「前端檢查」通過 [@frontend-developer]
 - [ ] 10.7 新增 `e2e/task-management/trial-rounds.spec.ts`：由畫面發布 R1、結束回合、填修訂紀錄發布 R2、結束、開始正式標記的一條旅程，與回合表的 `[03-03-S24]`、`[03-03-S58]`、`[03-03-S59]`、`[03-03-S331]`；spec「成員改變後回到概覽」；390 寬與英文各走一次 R1。驗證：該檔通過，連跑 3 次沒有偶發失敗 [@frontend-developer]
 - [ ] 10.8 新增 `e2e/task-management/trial-rounds-refused.spec.ts`：`[03-03-S211]`、`[03-03-S213]`、`[03-03-S217]`、`[03-03-S218]`、`[03-03-S219]`、`[03-03-S220]`、`[03-03-S311]`、`[03-03-S312]`、`[03-03-S314]`。資料池的準備：S217 是 2 筆、每回合 1 筆，發布 R1 後結束；S218、S219 在 R1 結束後以 `set-pool` 把宣告的筆數改成已用的筆數，S219 的 R1 用 `computed`；S220 以 `set-pool` 把抽樣筆數設成總筆數。驗證：該檔通過，連跑 3 次沒有偶發失敗 [@frontend-developer]
 - [ ] 10.9 舊斷言與資料隔離：`task-detail.spec.ts` 裡「推進操作尚未開放」「試標回合資料尚未開放。」「這個動作需要的條件尚未開放。」與沒有 R{n} 的按鈕名稱照新的 spec 改，`[03-03-S21]` 補草稿的條件清單、其餘註明等 #1147；`task-detail-access.spec.ts` 同樣核對。`task-settings-sections.spec.ts` 加 `[03-03-S257]`、`[03-03-S258]`、`[03-03-S259]`，行為已經做好，只補驗。驗證：三個檔全部通過 [@frontend-developer]
