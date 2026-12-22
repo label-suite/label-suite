@@ -35,12 +35,14 @@ texts have rules of their own."""
 
 
 def _unstorable(value: object, path: _Path) -> Iterator[_Path]:
-    """Yield where in ``value`` a text cannot be stored."""
+    """Yield where in ``value`` a text cannot be stored, the names in its objects included."""
     if isinstance(value, str):
         if "\x00" in value:
             yield path
     elif isinstance(value, Mapping):
         for key, child in value.items():
+            if isinstance(key, str) and "\x00" in key:
+                yield (*path, key)
             yield from _unstorable(child, (*path, key))
     elif isinstance(value, list | tuple):
         for index, child in enumerate(value):

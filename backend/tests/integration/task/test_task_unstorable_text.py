@@ -64,7 +64,16 @@ def _texts(value: Any, path: Spot = ()) -> Iterator[Spot]:
             yield from _texts(child, (*path, step))
 
 
-def _with(value: Any, path: Spot, text: str) -> Any:
+def _objects(value: Any, path: Spot = ()) -> Iterator[Spot]:
+    """Yield the path of every object in ``value``, itself included."""
+    if isinstance(value, dict):
+        yield path
+    if isinstance(value, dict | list):
+        for step, child in value.items() if isinstance(value, dict) else enumerate(value):
+            yield from _objects(child, (*path, step))
+
+
+def _with(value: Any, path: Spot, text: Any) -> Any:
     changed = copy.deepcopy(value)
     holder = changed
     for step in path[:-1]:
@@ -126,6 +135,20 @@ async def test_a_creation_names_every_text_that_cannot_be_stored(
 
         assert _problems(response) == [(f"payload.{_place(path)}", "invalid_characters")], path
     assert await row_counts(audit_db) == before
+
+
+@pytest.mark.parametrize("name", REQUESTS)
+async def test_a_creation_refuses_a_key_that_cannot_be_stored(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, name: str
+) -> None:
+    """The rules accept an additional key inside the configuration, so it would be stored."""
+    request = REQUESTS[name]
+    member = await sign_in(audit_client, audit_db, "a@example.com")
+
+    for path in _objects(request["config"]):
+        response = await send_create(member, _with(request, ("config", *path, NUL), 1))
+
+        assert _problems(response) == [("payload.config", "invalid_characters")], path
 
 
 @pytest.mark.parametrize("sent", ["old form", "with its dataset"])
@@ -208,6 +231,10 @@ async def test_the_settings_sections_refuse_the_same_texts(
             response = await _saved(leader, task_id, path, _with(body, spot, NUL))
 
             assert _problems(response) == [(_place(spot), "invalid_characters")], spot
+    for spot in _objects(detail["config"]):
+        body = {"config": _with(detail["config"], (*spot, NUL), 1), "configFileName": None}
+        response = await _saved(leader, task_id, label_config_path(task_id), body)
+        assert _problems(response) == [("config", "invalid_characters")], spot
     for key in ("annotatorGuidelineText", "reviewerGuidelineText"):
         fields = guideline_fields(detail, **{key: NUL})
         response = await send_guideline(leader, task_id, fields)
