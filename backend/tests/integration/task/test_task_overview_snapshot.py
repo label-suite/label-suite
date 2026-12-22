@@ -16,9 +16,9 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import Engine, event
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.util import await_only
 
 from app.modules.task.dataset_items import DatasetItemSource
-from app.modules.task.repository import TrialRoundRepository
 from tests.support.browser import Browser
 from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.publications import (
@@ -44,20 +44,32 @@ async def _read(browser: Browser, task: ReadyTask) -> dict[str, Any]:
     return data
 
 
+BEFORE = {"current_cycle": "FROM task_run_cycle", "rounds": "task_trial_iaa_result"}
+"""What only the statement of each read holds: the current cycle, and every round."""
+
+
 class Pause:
-    """Stops the first call of one ``TrialRoundRepository`` read until it is released."""
+    """Stops the first statement that holds ``text``, before the driver gets it.
 
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, method: str) -> None:
+    The statement event runs where the driver's own calls are awaited, so it can wait
+    without stopping the event loop: everything else goes on, on other connections.
+    """
+
+    def __init__(self, engine: Engine, text: str) -> None:
         self.reached, self.go_on = asyncio.Event(), asyncio.Event()
-        read = getattr(TrialRoundRepository, method)
+        self._engine, self._text = engine, text
 
-        async def paused(repository: TrialRoundRepository, *args: Any) -> Any:
-            if not self.reached.is_set():
-                self.reached.set()
-                await self.go_on.wait()
-            return await read(repository, *args)
+    def _before(self, _conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        if self._text in " ".join(statement.split()) and not self.reached.is_set():
+            self.reached.set()
+            await_only(self.go_on.wait())
 
-        monkeypatch.setattr(TrialRoundRepository, method, paused)
+    def __enter__(self) -> "Pause":
+        event.listen(self._engine, "before_cursor_execute", self._before)
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        event.remove(self._engine, "before_cursor_execute", self._before)
 
 
 @contextmanager
@@ -96,40 +108,44 @@ async def _prepared(
 
 
 async def _publish_during(
-    engine: Engine, pause: Pause, reading: Coroutine[Any, Any, Any], task: ReadyTask, body: object
+    engine: Engine, before: str, reading: Coroutine[Any, Any, Any], task: ReadyTask, body: object
 ) -> tuple[Any, dict[str, Any]]:
-    """Publish while ``reading`` is paused; return what it read and what was published.
+    """Publish while ``reading`` stands before the read ``before``.
 
     PostgreSQL must commit the publication meanwhile, SQLite must let it wait to commit.
+    Both listeners stay until everything has ended: the paused statement is still being
+    handed to them, so none may be added or removed before it goes on.
+
+    Returns:
+        What was read, and the ``data`` of the publication.
     """
     lite = engine.dialect.name == "sqlite"
-    started = asyncio.create_task(reading)
-    try:
-        await asyncio.wait_for(pause.reached.wait(), WAIT_SECONDS)
-        with _publication_commit(engine) as committing:
+    with _publication_commit(engine) as committing, Pause(engine, BEFORE[before]) as pause:
+        started = asyncio.create_task(reading)
+        try:
+            await asyncio.wait_for(pause.reached.wait(), WAIT_SECONDS)
             publishing = asyncio.create_task(send_publication(task.leader, task.id, body))
             await asyncio.wait_for(committing.wait(), WAIT_SECONDS)
             await asyncio.wait({publishing}, timeout=1.0 if lite else WAIT_SECONDS)
-        committed_meanwhile = publishing.done()
-    finally:
-        pause.go_on.set()
+            committed_meanwhile = publishing.done()
+        finally:
+            pause.go_on.set()
+            await asyncio.wait({started}, timeout=WAIT_SECONDS)
+        response = await publishing
 
-    read = await started
-    response = await publishing
     assert response.status_code == 201, response.text
     assert committed_meanwhile is not lite
     data: dict[str, Any] = response.json()["data"]
-    return read, data
+    return await started, data
 
 
 @pytest.mark.parametrize("step", ["R1", "R2"])
-@pytest.mark.parametrize("before", ["current_cycle", "rounds"])
+@pytest.mark.parametrize("before", list(BEFORE))
 async def test_a_publication_during_the_reading_is_not_half_seen(
     app: FastAPI,
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
     serve_source: Callable[[DatasetItemSource], None],
-    monkeypatch: pytest.MonkeyPatch,
     before: str,
     step: str,
 ) -> None:
@@ -137,10 +153,9 @@ async def test_a_publication_during_the_reading_is_not_half_seen(
     serve_source(ScriptedDatasetSource(item_ids(100)))
     task, body = await _prepared(audit_client, audit_db, step)
     expected = await _read(task.leader, task)
-    pause = Pause(monkeypatch, before)
     engine: Engine = app.state.engine.sync_engine
 
-    read, data = await _publish_during(engine, pause, _read(task.leader, task), task, body)
+    read, data = await _publish_during(engine, before, _read(task.leader, task), task, body)
 
     assert read == expected
     after = await _read(task.leader, task)
@@ -155,7 +170,6 @@ async def test_the_task_header_is_one_reading_too(
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
     serve_source: Callable[[DatasetItemSource], None],
-    monkeypatch: pytest.MonkeyPatch,
     step: str,
 ) -> None:
     """``getTask`` never pairs the old status with the new round."""
@@ -169,9 +183,9 @@ async def test_the_task_header_is_one_reading_too(
         return data["status"], data["currentRoundNo"]
 
     expected = await header()
-    pause = Pause(monkeypatch, "current_cycle")
+    engine: Engine = app.state.engine.sync_engine
 
-    read, data = await _publish_during(app.state.engine.sync_engine, pause, header(), task, body)
+    read, data = await _publish_during(engine, "current_cycle", header(), task, body)
 
     assert read == expected
     assert await header() == ("dry_run_in_progress", data["roundNo"])
