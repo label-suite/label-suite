@@ -5,6 +5,8 @@
 //   node scripts/measure-dataset-import.mjs --compose docker-compose.prod.yml
 //
 //   --only <case,...>  measure and judge these cases only (see CASES)
+//   --concurrent-mb <number>  size of each of the three simultaneous datasets (default 370); smaller
+//                      ones show the queue where the disk cannot hold the full size
 //   --port <number>    host port of the public entry (default 18250)
 //
 // Run by hand, not in CI: one tier takes 10 to 30 minutes. It needs Docker, `pnpm install`, about
@@ -196,14 +198,24 @@ const WIDE = { ...NARROW, public: [...NARROW.public, "published", "score"] };
 const COLUMNS = Array.from({ length: 1_000 }, (_, index) => (index + 10).toString(36));
 const COLUMNS_ROW = `{${COLUMNS.map((name) => `"${name}":1`).join(",")}}`;
 
-/** What each made-up dataset is: its files, its columns and the column that is annotated. */
-const DATASETS = {
-  records370: {
-    files: [0, 1].map((n) => () => recordRows(n * 100_000, (n + 1) * 100_000, 185 * MIB, true)),
+/** The size of the largest realistic dataset, which the simultaneous ones have by default. */
+export const CONCURRENT_MB = 370;
+
+/** Two files of `megabytes` MB together, with records of the same size whatever the total. */
+export function recordsDataset(megabytes) {
+  const half = Math.round((100_000 * megabytes) / CONCURRENT_MB);
+  const bytes = (megabytes * MIB) / 2;
+  return {
+    files: [0, 1].map((n) => () => recordRows(n * half, (n + 1) * half, bytes, true)),
     classification: WIDE,
     input: "text",
-    records: 200_000,
-  },
+    records: 2 * half,
+  };
+}
+
+/** What each made-up dataset is: its files, its columns and the column that is annotated. */
+const DATASETS = {
+  records370: recordsDataset(370),
   columns1000: {
     files: [0, 1].map(() => () => repeated(COLUMNS_ROW, 199.9 * MIB)),
     classification: { public: COLUMNS.slice(1), answer: [COLUMNS[0]], split: [], other: [] },
@@ -425,8 +437,8 @@ function startPolls(base, headers, what) {
 }
 
 /** Generates one dataset's files, sends them `copies` times at once, and returns the numbers. */
-async function measure(stack, dir, datasetName, { copies = 1, polled = [] } = {}) {
-  const dataset = DATASETS[datasetName];
+async function measure(stack, dir, datasetName, options = {}) {
+  const { copies = 1, polled = [], dataset = DATASETS[datasetName] } = options;
   const sample = buildSampleTasks().find(({ name }) => name === "single-label");
   const paths = dataset.files.map((_, index) => join(dir, `${datasetName}-${index}.json`));
   const headers = await stack.signIn();
@@ -501,9 +513,13 @@ function printCase(name, one) {
   if (name === "concurrent") console.log(`  imports reading at once: ${one.readsAtOnce}`);
 }
 
-async function measureCase(stack, dir, name) {
+async function measureCase(stack, dir, name, concurrentMb) {
   if (name === "concurrent")
-    return measure(stack, dir, "records370", { copies: 3, polled: POLLED[name] });
+    return measure(stack, dir, name, {
+      copies: 3,
+      polled: POLLED[name],
+      dataset: recordsDataset(concurrentMb),
+    });
   if (name !== "records50") return measure(stack, dir, name, { polled: POLLED[name] });
   // The first import also warms the database up; the pair that is compared runs right after it.
   const first = await measure(stack, dir, name);
@@ -515,7 +531,7 @@ async function measureCase(stack, dir, name) {
 
 function usage(message) {
   console.error(
-    `${message}\nusage: node scripts/measure-dataset-import.mjs --compose <${Object.keys(TIERS).join("|")}> [--only ${CASES.join(",")}] [--port 18250]`,
+    `${message}\nusage: node scripts/measure-dataset-import.mjs --compose <${Object.keys(TIERS).join("|")}> [--only ${CASES.join(",")}] [--concurrent-mb ${CONCURRENT_MB}] [--port 18250]`,
   );
   return 2;
 }
@@ -528,6 +544,7 @@ async function main(argv) {
       options: {
         compose: { type: "string" },
         only: { type: "string", default: CASES.join(",") },
+        "concurrent-mb": { type: "string", default: String(CONCURRENT_MB) },
         port: { type: "string", default: "18250" },
       },
     }));
@@ -538,6 +555,9 @@ async function main(argv) {
   const chosen = values.only.split(",");
   if (tier === undefined) return usage("--compose names no orchestration file of this repository");
   if (!chosen.every((name) => CASES.includes(name))) return usage("--only names an unknown case");
+  const concurrentMb = Number(values["concurrent-mb"]);
+  if (!(Number.isInteger(concurrentMb) && concurrentMb >= 1 && concurrentMb <= CONCURRENT_MB))
+    return usage(`--concurrent-mb is not a whole number from 1 to ${CONCURRENT_MB}`);
   if (!/^\d+$/.test(values.port)) return usage("--port is not a number");
 
   const dir = mkdtempSync(join(tmpdir(), "measure-dataset-import-"));
@@ -559,7 +579,7 @@ async function main(argv) {
     // A stack of its own for each case: one after another would fill several GB of disk.
     for (const name of chosen) {
       stack.up();
-      measured[name] = await measureCase(stack, dir, name);
+      measured[name] = await measureCase(stack, dir, name, concurrentMb);
       printCase(name, measured[name]);
       console.log(`  load average: ${loadavg().map(fixed).join(" ")}`);
       stack.down();

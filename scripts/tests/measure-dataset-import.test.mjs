@@ -10,7 +10,15 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { CASES, LIMITS, judge, mostAtOnce, slowestStep } from "../measure-dataset-import.mjs";
+import {
+  CASES,
+  CONCURRENT_MB,
+  LIMITS,
+  judge,
+  mostAtOnce,
+  recordsDataset,
+  slowestStep,
+} from "../measure-dataset-import.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../measure-dataset-import.mjs", import.meta.url));
 
@@ -239,6 +247,9 @@ test("an unknown compose file or case is a usage error before anything starts", 
     [],
     ["--compose", "docker-compose.other.yml"],
     ["--compose", "docker-compose.yml", "--only", "nothing"],
+    ["--compose", "docker-compose.yml", "--concurrent-mb", "0"],
+    ["--compose", "docker-compose.yml", "--concurrent-mb", "371"],
+    ["--compose", "docker-compose.yml", "--concurrent-mb", "some"],
   ]) {
     const result = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
     assert.equal(result.status, 2, args.join(" "));
@@ -259,4 +270,16 @@ test("a second stop signal does not kill the script while it takes its stack dow
   const source = readFileSync(SCRIPT, "utf8");
   for (const signal of ["SIGINT", "SIGTERM"])
     assert.ok(source.includes(`process.on("${signal}", interrupted)`), signal);
+});
+
+test("the simultaneous files are full size unless told otherwise; smaller ones have fewer records", () => {
+  assert.equal(CONCURRENT_MB, 370);
+  assert.equal(recordsDataset(CONCURRENT_MB).records, 200_000);
+  const small = recordsDataset(2);
+  const files = small.files.map((chunks) => [...chunks()].join(""));
+  const records = files.flatMap((file) => JSON.parse(file));
+  assert.equal(records.length, small.records);
+  assert.equal(new Set(records.map(({ id }) => id)).size, small.records);
+  const bytes = files.reduce((sum, file) => sum + Buffer.byteLength(file), 0);
+  assert.ok(Math.abs(bytes / (2 * 1024 * 1024) - 1) < 0.05, `${bytes} bytes`);
 });
