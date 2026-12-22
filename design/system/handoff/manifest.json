@@ -2228,7 +2228,7 @@
         },
         {
           "id": "task-management/task-detail#modal-publish-no-arbiter",
-          "how": "`?task_id=T001&task_role=project_leader`（預設沒有指定仲裁者），在概覽的「下一步」卡片按「新增試標回合 R1」：彈出 `#publishConfirmModal`（`task-detail.html:2130`）「發布試標回合 R1？」，說明爭議由專案負責人在「標記進度」分頁逐項裁定，按鈕「取消」「發布」；`&status=waiting_iaa_confirmation` 按「開始正式標記」時標題與按鈕是「開始正式標記？」「開始正式標記」。有指定仲裁者時不彈",
+          "how": "先讓任務沒有指定仲裁者（示範任務都預設有一位仲裁者，直接按不會彈）：開 `?task_id=T001&task_role=project_leader&tab=settings&section=review`（任務要在草稿狀態才能編輯），按「編輯」，取消勾選已勾的仲裁者（陳美玲），按「儲存」；再開 `?task_id=T001&task_role=project_leader`，在概覽的「下一步」卡片按「新增試標回合 R1」：彈出 `#publishConfirmModal`（`task-detail.html:2130`）「發布試標回合 R1？」，說明爭議由專案負責人在「標記進度」分頁逐項裁定，按鈕「取消」「發布」；同一個任務網址加 `&status=waiting_iaa_confirmation`，按「開始正式標記」時標題與按鈕是「開始正式標記？」「開始正式標記」。有指定仲裁者時不彈。要在全新的瀏覽器工作階段照這兩段重做；先按過「新增試標回合 R1」發布的任務已離開草稿，無法再編輯審核設定",
           "spec": "docs/specs/03-task-management/03-task-detail.mdx#審核設定",
           "evidence": [
             "design/prototype/pages/task-management/task-detail.html",

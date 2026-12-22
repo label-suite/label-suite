@@ -19,7 +19,7 @@
 | 主題切換 `#sidebarThemeToggleBtn`／`#mobileThemeToggleBtn` | 必填 | `sidebar.js:2266`／`:2228` |
 | 使用者區：`#userAvatar`、`#userName`、`#roleIndicator` | 必填 | `sidebar.js:2283`、`:2285` |
 | 登出 `#logoutBtn`／`#mobileLogoutBtn` | 必填 | `sidebar.js:2289`／`:2244` |
-| `#shortcutHelpModal` 快捷鍵說明 | 選用 | `sidebar.js:2294`（開關在 `:2504`） |
+| `#shortcutHelpModal` 快捷鍵說明 | 選用；外觀見下「快捷鍵總覽的外觀」 | `sidebar.js:2294`（開關在 `:2504`） |
 | `.workspace-tab-bar` 工作頁籤列 | 條件式，開過兩頁以上才出現 | `sidebar.css:1063`、`sidebar.js:1685` |
 
 `#userAvatar` 標了 `aria-hidden="true"`（`sidebar.js:2283`），所以頭像不朗讀，身分靠 `#userName` 與 `#roleIndicator` 的文字。
@@ -66,6 +66,12 @@ hover／focus／disabled 等元件層狀態**未逐項盤點**——外殼不是
 `#shortcutHelpModal` 的存在表示有一套鍵盤快捷鍵，但**它不用 `modal-focus.js`**：整個 modal 由 `sidebar.js:2294` 自己注入與開關（`:2504`），`sidebar.js` 全檔沒有引用 `LabelSuiteModalFocus`。`#notificationDropdown` 同樣是 `sidebar.js:2555` 自建。
 
 所以 prototype 有**兩套覆蓋層焦點處理**：[Modal](modal.md) 的共用模組，與 app-shell 自己的。→ `../design-gaps.md` G-23
+
+## 快捷鍵總覽的外觀
+
+原型的 `#shortcutHelpModal` 不用 [Modal](modal.md) 的 `.modal`，自己有一套（`sidebar.css:480`–`:552`）：遮罩（`.shortcut-help-backdrop`）淺色 `rgba(30, 27, 75, 0.36)`、不模糊（`:480`–`:489`；深色改黑 60%，`:736`），面板 `min(760px, 100%)`、圓角 `--radius-lg`、內距 20px、陰影 `0 24px 48px rgba(30, 27, 75, 0.18)`（`:495`–`:505`），標題 18px／700，關閉鈕 34×34 白底、hover 框換主色（`:516`–`:552`）。
+
+前端不照這一套，用共用的 `Dialog`（`frontend/src/components/ui/dialog.tsx`），`size="lg"` 取原型的寬度 760px，其餘用 [Modal](modal.md) 的外觀：遮罩 `--color-overlay` 加模糊 4px、圓角 `--radius-xl`、內距 `--space-xl`、陰影 `--shadow-xl`、標題襯線 20px／700、關閉鈕 32×32 透明底。分組的小標與快捷鍵列留在 `shortcut-overview.tsx`（無襯線 `--text-label`，分組框圓角 `--radius-lg`）。這是登記的差異 W1（#1185）：照原型要多一個遮罩 token 與一個陰影 token，只同意新增遮罩一個；見 `openspec/changes/archive/2026-12-22-prototype-headings-dialog/ui-design.md` §差異。
 
 ## 樣式出處
 
