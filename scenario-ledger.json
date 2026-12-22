@@ -3460,7 +3460,13 @@
       "id": "01-04-S209",
       "status": "moved",
       "issue": 740,
-      "note": "Added by a spec change (#1264); no test yet. The delivered profile page still shows the old sentence; #740 changes it together with the notice."
+      "note": "Added by a spec change (#1264); no test yet. The delivered profile page still shows the old name and sentence; #740 changes them together with the notice."
+    },
+    {
+      "id": "05-02-S221",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
     }
   ]
 }
