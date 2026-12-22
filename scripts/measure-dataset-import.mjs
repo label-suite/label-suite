@@ -123,7 +123,9 @@ export function judge(tier, measured, cases = CASES) {
     const expected = name === "concurrent" ? 3 : 1;
     if (one.sends.length !== expected)
       found.push(`${name}: ${one.sends.length} of ${expected} requests measured`);
-    over(found, `${name}: memory`, one.memoryMb, LIMITS.memoryMb, "MB");
+    // The limit is for one import; of several at once, only `readsAtOnce` are read together.
+    const memoryMb = LIMITS.memoryMb * (name === "concurrent" ? LIMITS.readsAtOnce : 1);
+    over(found, `${name}: memory`, one.memoryMb, memoryMb, "MB");
     found.push(...judgePolls(name, one.polls ?? []));
     if (name === "records50")
       over(found, "triggers:", one.triggers?.on - one.triggers?.off, LIMITS.triggers[tier], "s");

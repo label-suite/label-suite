@@ -127,7 +127,7 @@ describe("judge", () => {
       /triggers: 10\.1 s/,
     ],
     ["a request", "lite", (m) => (m.records370.sends[0].total = 150.1), /records370: the request/],
-    ["memory", "lite", (m) => (m.concurrent.memoryMb = 200.1), /concurrent: memory/],
+    ["memory", "lite", (m) => (m.records370.memoryMb = 200.1), /records370: memory/],
     [
       "a queued request",
       "lite",
@@ -148,6 +148,17 @@ describe("judge", () => {
       problems("production", (m) => (m.records370.sends[0].hold = 55)),
       [],
     );
+  });
+
+  test("three imports at once may take the memory of the two that are read at the same time", () => {
+    const limit = LIMITS.memoryMb * LIMITS.readsAtOnce;
+    assert.equal(limit, 400);
+    assert.deepEqual(
+      problems("lite", (m) => (m.concurrent.memoryMb = limit)),
+      [],
+    );
+    const found = problems("lite", (m) => (m.concurrent.memoryMb = limit + 0.1));
+    assert.deepEqual(found, ["concurrent: memory 400.1 MB, limit 400 MB"]);
   });
 
   test("three queued requests may each take longer than one alone", () => {
