@@ -99,8 +99,13 @@ export function AppShellLayout() {
       notice={notice}
       onNoticeDismiss={dismissToast}
     >
-      {/* Not drawn while the tabs and the URL are out of step (design D3). */}
-      {tabs.showPage ? <Outlet key={signedInUser.id} /> : null}
+      {/*
+       * Not drawn while the tabs and the URL are out of step (design D3). The
+       * key gives every tab its own page: two tabs may share one route, and a
+       * page's state must not follow the user from one to the other
+       * (workspace-tab-content design D1).
+       */}
+      {tabs.showPage ? <Outlet key={`${signedInUser.id} ${String(tabs.view.activeId)}`} /> : null}
     </AppShell>
   );
 }

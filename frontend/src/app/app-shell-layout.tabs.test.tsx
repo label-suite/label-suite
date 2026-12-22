@@ -9,7 +9,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { StrictMode, useEffect, useState } from "react";
-import { createMemoryRouter, Link, useParams } from "react-router";
+import { createMemoryRouter, Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -56,6 +56,36 @@ const UNSAVED_TAB = {
   identity: "viewState",
   reportsUnsaved: true,
 };
+
+/**
+ * A page told apart by its task and mode, both in the query; `item` is its
+ * content (workspace-tab-content design D1).
+ */
+const ITEM_TAB = {
+  kind: "testItems",
+  title: {
+    chip: {
+      param: "role",
+      values: { reviewer: { key: "workspaceTabs.chip.review", tone: "info" } },
+      fallback: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
+    },
+    kindNameKey: "workspaceTabs.kindName.annotationWorkspace",
+  },
+  taskIdParam: { query: "task" },
+  iconNavKey: "annotation",
+  identity: {
+    params: ["task", { name: "role", values: ["annotator", "reviewer"], default: "annotator" }],
+  },
+  reportsUnsaved: true,
+};
+
+/** Item `item` of `task` on the page above. */
+function itemUrl(item: number, task = "T-1"): string {
+  return `/w?task=${task}&item=${String(item)}`;
+}
+
+/** How often the item page has been mounted, and has been asked before a close. */
+const itemPage = { mounts: 0, asked: 0 };
 
 /** A page that names itself and links to the others. */
 function PlainPage() {
@@ -136,6 +166,78 @@ function UnsavedPage() {
   );
 }
 
+/**
+ * An item page: a section and a typed draft that live in the page alone, ways
+ * to other items and to the other task, and its own confirmation, which it
+ * leaves open when the item changes under it.
+ */
+function ItemPage() {
+  const [search] = useSearchParams();
+  const navigate = useNavigate();
+  const [expanded, setExpanded] = useState(false);
+  const [asking, setAsking] = useState<((ok: boolean) => void) | null>(null);
+  const task = search.get("task") ?? "";
+  const item = Number(search.get("item"));
+
+  useEffect(() => {
+    itemPage.mounts += 1;
+  }, []);
+  useEffect(
+    () =>
+      registerUnsavedConfirm(() => {
+        itemPage.asked += 1;
+        return new Promise<boolean>((resolve) => {
+          setAsking(() => resolve);
+        });
+      }),
+    [],
+  );
+
+  return (
+    <div data-testid="item-page">
+      <h1>{`${task} item ${String(item)}`}</h1>
+      <button
+        type="button"
+        onClick={() => {
+          void navigate(itemUrl(item + 1, task), { replace: true });
+        }}
+      >
+        next item
+      </button>
+      <Link to={itemUrl(item + 1, task)}>to the next item</Link>
+      <Link to={itemUrl(1, task === "T-1" ? "T-2" : "T-1")}>to the other task</Link>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => {
+          setExpanded((open) => !open);
+        }}
+      >
+        section
+      </button>
+      <label>
+        answer
+        <input
+          onChange={() => {
+            reportUnsaved(true);
+          }}
+        />
+      </label>
+      {asking === null ? null : (
+        <button
+          type="button"
+          onClick={() => {
+            asking(true);
+            setAsking(null);
+          }}
+        >
+          discard the item
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** An unsaved page that registers its confirmation only once it is ready (slow to load). */
 function SlowPage() {
   const [ready, setReady] = useState(false);
@@ -195,6 +297,11 @@ function routes() {
               path: "/s/:slot",
               element: <SlowPage />,
               handle: { navKey: "taskManagement", workspaceTab: SLOW_TAB },
+            },
+            {
+              path: "/w",
+              element: <ItemPage />,
+              handle: { navKey: "annotation", workspaceTab: ITEM_TAB },
             },
           ],
         },
@@ -943,5 +1050,218 @@ describe("removing a page that could not be entered (workspace-tabs design D11)"
       expect(activeTabName()).toBe("任務列表");
     });
     expect(getWorkspaceTabsSnapshot().state.freshIds).toEqual([]);
+  });
+});
+
+describe("a page told apart by named params keeps its page (workspace-tab-content design D1, D6)", () => {
+  /** Expands the section and types an answer. */
+  async function fillItem(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    await user.click(await screen.findByRole("button", { name: "section" }));
+    await user.type(screen.getByLabelText("answer"), "x");
+  }
+
+  /** Expects the section and the typed answer still there, or both back to their defaults. */
+  function expectItemState(kept: boolean): void {
+    expect(screen.getByRole("button", { name: "section" })).toHaveAttribute(
+      "aria-expanded",
+      String(kept),
+    );
+    expect(screen.getByLabelText("answer")).toHaveValue(kept ? "x" : "");
+  }
+
+  /** The unsaved flag of each open item tab, by URL. */
+  function unsavedByUrl(): Record<string, boolean> {
+    const { tabs } = getWorkspaceTabsSnapshot().state;
+    return Object.fromEntries(tabs.map((each) => [each.url, each.unsaved]));
+  }
+
+  it("在頁面裡換一筆: the same page, its focus, section and answer stay", async () => {
+    const user = userEvent.setup();
+    openAt(itemUrl(2));
+    await fillItem(user);
+    const page = screen.getByTestId("item-page");
+    const mounts = itemPage.mounts;
+    const next = screen.getByRole("button", { name: "next item" });
+
+    await user.click(next);
+
+    expect(await screen.findByRole("heading", { name: "T-1 item 3" })).toBeInTheDocument();
+    expect(url()).toBe(itemUrl(3));
+    expect(screen.getByTestId("item-page")).toBe(page);
+    expect(itemPage.mounts).toBe(mounts);
+    expect(next).toHaveFocus();
+    expectItemState(true);
+    expect(await tabNames()).toEqual(["標記 T-1"]);
+    expect(unsavedByUrl()).toEqual({ [itemUrl(3)]: true });
+  });
+
+  it("上一頁回到前一筆: the page stays after a pushed item and back again", async () => {
+    const user = userEvent.setup();
+    const memory = openAt(itemUrl(1));
+    await user.click(await screen.findByRole("link", { name: "to the next item" }));
+    await screen.findByRole("heading", { name: "T-1 item 2" });
+    await fillItem(user);
+    const mounts = itemPage.mounts;
+
+    await act(async () => {
+      await memory.navigate(-1);
+    });
+
+    expect(await screen.findByRole("heading", { name: "T-1 item 1" })).toBeInTheDocument();
+    expect(url()).toBe(itemUrl(1));
+    expect(itemPage.mounts).toBe(mounts);
+    expectItemState(true);
+    expect(await tabNames()).toEqual(["標記 T-1"]);
+  });
+
+  it("點頁籤在兩個任務之間切換: each tab has its own page, and the unsaved one still asks", async () => {
+    const user = userEvent.setup();
+    openAt(itemUrl(2));
+    await tabNames();
+    await visit(itemUrl(1, "T-2"));
+    await user.click(screen.getByRole("tab", { name: "標記 T-1" }));
+    await screen.findByRole("heading", { name: "T-1 item 2" });
+    await fillItem(user);
+
+    await user.click(screen.getByRole("tab", { name: "標記 T-2" }));
+
+    expect(await screen.findByRole("heading", { name: "T-2 item 1" })).toBeInTheDocument();
+    expectItemState(false);
+    expect(unsavedByUrl()).toEqual({ [itemUrl(2)]: true, [itemUrl(1, "T-2")]: false });
+
+    await user.click(screen.getByRole("button", { name: "關閉 標記 T-1" }));
+    await user.click(await screen.findByRole("button", { name: "discard the item" }));
+    await waitFor(() => {
+      expect(url()).toBe(itemUrl(1, "T-2"));
+    });
+    expect(await tabNames()).toEqual(["標記 T-2"]);
+  });
+
+  it("在工作區裡點別的任務: a link to the other task draws it afresh and keeps the first address", async () => {
+    const user = userEvent.setup();
+    openAt(itemUrl(2));
+    await fillItem(user);
+
+    await user.click(screen.getByRole("link", { name: "to the other task" }));
+
+    expect(await screen.findByRole("heading", { name: "T-2 item 1" })).toBeInTheDocument();
+    expectItemState(false);
+    expect(await tabNames()).toEqual(["標記 T-1", "標記 T-2"]);
+    expect(unsavedByUrl()).toEqual({ [itemUrl(2)]: true, [itemUrl(1, "T-2")]: false });
+    expect(screen.queryByText("已切換至既有頁籤")).toBeNull();
+
+    // Back by a link too: the open tab takes the address that was clicked.
+    await user.click(screen.getByRole("link", { name: "to the other task" }));
+    expect(await screen.findByRole("heading", { name: "T-1 item 1" })).toBeInTheDocument();
+    expectItemState(false);
+    expect(await tabNames()).toHaveLength(2);
+  });
+
+  it("確認對話開著時按上一頁: that close is off, though the page answers later; the next one asks again", async () => {
+    const user = userEvent.setup();
+    const memory = openAt(itemUrl(1));
+    await user.click(await screen.findByRole("link", { name: "to the next item" }));
+    await screen.findByRole("heading", { name: "T-1 item 2" });
+    await fillItem(user);
+    const asked = itemPage.asked;
+    await user.click(screen.getByRole("button", { name: "關閉 標記 T-1" }));
+    await screen.findByRole("button", { name: "discard the item" });
+
+    await act(async () => {
+      await memory.navigate(-1);
+    });
+    await screen.findByRole("heading", { name: "T-1 item 1" });
+    await user.click(screen.getByRole("button", { name: "discard the item" }));
+
+    expect(await tabNames()).toEqual(["標記 T-1"]);
+    expect(unsavedByUrl()).toEqual({ [itemUrl(1)]: true });
+
+    await user.click(screen.getByRole("button", { name: "關閉 標記 T-1" }));
+    await user.click(await screen.findByRole("button", { name: "discard the item" }));
+    expect(itemPage.asked).toBe(asked + 2);
+    await waitFor(() => {
+      expect(screen.queryByRole("tablist")).toBeNull();
+    });
+  });
+
+  it("starts another item at the top, restores the same one, and leaves an in-page change alone", async () => {
+    const scrollTo = vi.fn();
+    window.scrollTo = scrollTo;
+    const scrolled = (y: number) => {
+      Object.defineProperty(window, "scrollY", { configurable: true, value: y });
+      window.dispatchEvent(new Event("scroll"));
+    };
+    const user = userEvent.setup();
+    openAt("/p/a");
+    await screen.findByRole("heading", { name: "page a" });
+    await visit(itemUrl(2));
+    await screen.findByRole("heading", { name: "T-1 item 2" });
+    scrolled(600);
+    await user.click(screen.getByRole("tab", { name: "任務列表" }));
+    await screen.findByRole("heading", { name: "page a" });
+    scrolled(0);
+
+    await visit(itemUrl(2));
+    await waitFor(() => {
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 600);
+    });
+
+    scrolled(600);
+    scrollTo.mockClear();
+    await user.click(screen.getByRole("button", { name: "next item" }));
+    await screen.findByRole("heading", { name: "T-1 item 3" });
+    await act(async () => {
+      await new Promise(requestAnimationFrame);
+    });
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("tab", { name: "任務列表" }));
+    await screen.findByRole("heading", { name: "page a" });
+    scrolled(0);
+    await visit(itemUrl(5));
+    await screen.findByRole("heading", { name: "T-1 item 5" });
+    await waitFor(() => {
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    });
+    expect(getWorkspaceTabsSnapshot().state.tabs).toHaveLength(2);
+    window.scrollTo = () => undefined;
+  });
+
+  it("每個頁籤各是自己的一份畫面 on a phone, switching from the overview menu", async () => {
+    const user = userEvent.setup();
+    stubPhone();
+    openAt(itemUrl(1, "T-2"));
+    await screen.findByRole("heading", { name: "T-2 item 1" });
+    await visit(itemUrl(2));
+    await screen.findByRole("heading", { name: "T-1 item 2" });
+    await fillItem(user);
+
+    await user.click(screen.getByRole("button", { name: "已開啟 2 頁" }));
+    const menu = await screen.findByTestId("workspace-tab-overview-menu");
+    await user.click(within(menu).getByRole("option", { name: "標記 T-2" }));
+
+    expect(await screen.findByRole("heading", { name: "T-2 item 1" })).toBeInTheDocument();
+    expectItemState(false);
+  });
+
+  it("瀏覽器不讓記東西時: another item keeps the page, another task draws it afresh", async () => {
+    const user = userEvent.setup();
+    const refuse = (): never => {
+      throw new DOMException("denied", "SecurityError");
+    };
+    vi.stubGlobal("sessionStorage", { getItem: refuse, setItem: refuse, removeItem: refuse });
+    openAt(itemUrl(2));
+    await fillItem(user);
+    const mounts = itemPage.mounts;
+
+    await user.click(screen.getByRole("button", { name: "next item" }));
+    await screen.findByRole("heading", { name: "T-1 item 3" });
+    expect(itemPage.mounts).toBe(mounts);
+    expectItemState(true);
+
+    await user.click(screen.getByRole("link", { name: "to the other task" }));
+    expect(await screen.findByRole("heading", { name: "T-2 item 1" })).toBeInTheDocument();
+    expectItemState(false);
+    expect(await tabNames()).toEqual(["標記 T-2"]);
   });
 });

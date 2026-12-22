@@ -32,6 +32,8 @@ export interface TabActionsOptions {
   snapshot: WorkspaceTabsSnapshot;
   /** The page on screen is the active tab's page. */
   inStep: boolean;
+  /** The current path and query; a change drops the close being asked about. */
+  url: string;
   /** Which layout; decides where focus goes after a menu action. */
   viewport: ShellViewport;
   /** Closes the overview menu. */
@@ -65,7 +67,7 @@ interface PendingClose {
  * before answering, so the close flow is never left waiting: when no
  * confirmation is registered for the tab any more, or when `cancel` is
  * called (the page left the screen, even if a new instance of it then
- * registered again, as after a same-path POP).
+ * registered again, as after a same-path POP; or its content changed).
  */
 function askWhileRegistered(
   tabId: string,
@@ -122,6 +124,7 @@ function useCloseFlow(
   effects: TabEffects,
   snapshot: WorkspaceTabsSnapshot,
   inStep: boolean,
+  url: string,
 ): CloseFlow {
   const pending = useRef<PendingClose | null>(null);
   const confirming = useRef(false);
@@ -163,6 +166,14 @@ function useCloseFlow(
     if (!inStep) cancelAsk.current?.();
   }, [inStep]);
 
+  // The page may stay while its content changes: the user was asked about the
+  // content that is gone, so the answer must not close what is there now
+  // (workspace-tab-content design D6). Kept before the effect that asks, which
+  // runs on the same change when the shell switched to the tab first.
+  useEffect(() => {
+    cancelAsk.current?.();
+  }, [url]);
+
   useEffect(() => {
     const waiting = pending.current;
     if (waiting === null || !inStep) return;
@@ -187,8 +198,13 @@ function useCloseFlow(
 }
 
 export function useTabActions(options: TabActionsOptions): TabActions {
-  const { effects, snapshot, inStep, viewport, closeOverview } = options;
-  const { finish, confirmThenClose, pending, confirming } = useCloseFlow(effects, snapshot, inStep);
+  const { effects, snapshot, inStep, url, viewport, closeOverview } = options;
+  const { finish, confirmThenClose, pending, confirming } = useCloseFlow(
+    effects,
+    snapshot,
+    inStep,
+    url,
+  );
   const menuFocus = useCallback(
     (target: ShellFocusTarget): ShellFocusTarget =>
       viewport === "desktop" || target.type === "emptyTitle" ? target : { type: "overviewTrigger" },
