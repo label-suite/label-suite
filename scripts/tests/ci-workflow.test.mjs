@@ -1488,6 +1488,18 @@ describe("C7: changes and compose", () => {
     }
   });
 
+  test("the db log check runs once, on the production tier between its health check and its headers", () => {
+    // Spec dataset-protected-content "寫入失敗時資料庫紀錄沒有內容".
+    const check = indexes(/^scripts\/check-dataset-db-log\.sh\s*$/m);
+    assert.equal(check.length, 1);
+    assert.ok(indexes(HEALTH)[1] < check[0] && check[0] < indexes(HEADERS)[1]);
+    const { env } = stepsOf()[check[0]];
+    for (const name of ["AUTH_SECRET", "DATASET_DIGEST_KEY", "POSTGRES_PASSWORD"])
+      assert.equal(env?.[name], `\${{ env.GENERATED_${name} }}`, name);
+    for (const name of ["scripts-tests", "scripts-tests-windows"])
+      requireStep(name, /scripts\/tests\/check-dataset-db-log\.test\.mjs/);
+  });
+
   test("each tier pings its worker once, after its health check and before its headers", () => {
     const [liteHealth, prodHealth] = indexes(HEALTH);
     for (const [ping, health, headers, down] of [

@@ -1979,6 +1979,15 @@ jobs:
           assert (directory / ("c" * 32)).exists()
           PY
 
+      # Two refused writes of made-up protected rows must leave errors but no content in
+      # PostgreSQL's own log (dataset-import spec dataset-protected-content).
+      - name: Check that the production database log has no protected content
+        env:
+          AUTH_SECRET: ${{ env.GENERATED_AUTH_SECRET }}
+          DATASET_DIGEST_KEY: ${{ env.GENERATED_DATASET_DIGEST_KEY }}
+          POSTGRES_PASSWORD: ${{ env.GENERATED_POSTGRES_PASSWORD }}
+        run: scripts/check-dataset-db-log.sh
+
       - name: Check the production security headers
         run: scripts/check-security-headers.sh http://localhost:8080
 
@@ -2205,6 +2214,7 @@ jobs:
             scripts/tests/backend-test-parts.test.mjs \
             scripts/tests/check-coverage.test.mjs \
             scripts/tests/check-critical-coverage.test.mjs \
+            scripts/tests/check-dataset-db-log.test.mjs \
             scripts/tests/check-e2e-parts.test.mjs \
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \
@@ -2248,6 +2258,7 @@ jobs:
             scripts/tests/backend-test-parts.test.mjs \
             scripts/tests/check-coverage.test.mjs \
             scripts/tests/check-critical-coverage.test.mjs \
+            scripts/tests/check-dataset-db-log.test.mjs \
             scripts/tests/check-e2e-parts.test.mjs \
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \

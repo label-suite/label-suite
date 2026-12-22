@@ -53,6 +53,7 @@ const COMPOSE_EXACT = new Set([
   // The compose job starts both tiers from it (email-celery-worker design D11).
   ".env.example",
   "frontend/nginx.conf",
+  "scripts/check-dataset-db-log.sh",
   "scripts/check-security-headers.sh",
   "e2e/playwright.config.ts",
 ]);
