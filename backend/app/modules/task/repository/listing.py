@@ -2,7 +2,7 @@
 
 ``TaskRepository.page`` reads one page of the task list. Whether a task has an output type
 is "the ``outputs`` subtree, as text, contains ``"key"``": a key is lower-case letters and
-underscores, so the quotes keep ``single_label`` from matching ``multi_label``, and the
+underscores, so the quotes keep one key from matching a longer key that contains it, and the
 test is the same SQL on SQLite and PostgreSQL even though their subtree text differs
 (task-list design 決策 4). Task names are compared through ``lower()``, which SQLite
 applies to ASCII letters only (system-design T4). Nothing here commits: the caller owns

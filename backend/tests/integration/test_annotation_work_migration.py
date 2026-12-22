@@ -33,6 +33,7 @@ TASK_MEMBER_REVISION = "5fc62f3609c4"
 ANNOTATION_WORK_REVISION = "4ae0a68be1b3"
 REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 TRIAL_IAA_REVISION = "45b142204bb3"
+TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
 TRIAL_IAA_TABLE = "task_trial_iaa_result"
 
 
@@ -42,7 +43,7 @@ def test_the_annotation_work_revision_sits_after_the_task_member_revision_under_
     data_fix = script.get_revision(REVIEWER_DATASET_REVISION)
     head = script.get_revision(TRIAL_IAA_REVISION)
 
-    assert script.get_heads() == [TRIAL_IAA_REVISION]
+    assert script.get_heads() == [TARGET_AGREEMENT_REVISION]
     assert revision is not None
     assert revision.down_revision == TASK_MEMBER_REVISION
     assert data_fix is not None

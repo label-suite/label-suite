@@ -97,6 +97,14 @@ async def test_the_guideline_and_sampling_are_read_as_stored(
         "minAnnotators": 2,
         "isolationEnabled": True,
         "isolationLastChange": None,
+        "agreementThresholds": [
+            {
+                "outputType": "single_label",
+                "targetThreshold": None,
+                "effectiveThreshold": 0.8,
+                "wasReset": False,
+            }
+        ],
     }
     assert data["review"] == {"reviewerCount": 0, "arbiterCount": 0}
     assert data["resetSettings"] == []

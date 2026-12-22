@@ -76,7 +76,7 @@ function withSentimentScore(): TaskCreationOptionsData {
         ...category,
         outputTypes: [
           ...category.outputTypes,
-          { key: "sentiment_score", name: "情感分數", settings: single.settings },
+          { ...single, key: "sentiment_score", name: "情感分數" },
         ],
       };
     }),

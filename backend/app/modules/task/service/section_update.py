@@ -15,9 +15,12 @@ reviewer's row stays and counts again once the reviewer is enabled. A roster rea
 member change carries an old ``revision``, because member changes move the task's
 ``updated_at``, so its save is a conflict (api-contract U9).
 
-The sampling save also refuses turning isolation off without ``confirmIsolationOff``
-(``409 TASK_ISOLATION_OFF_UNCONFIRMED``), records a real isolation change as
-``task.isolation_changed`` in the same transaction, and clears the sample's reset mark.
+The sampling save replaces every target agreement threshold with the ones sent, which
+``check_agreement_thresholds`` checks against the registered defaults. It also refuses
+turning isolation off without ``confirmIsolationOff`` (``409
+TASK_ISOLATION_OFF_UNCONFIRMED``), records a real isolation change as
+``task.isolation_changed`` in the same transaction, and clears every reset mark of the
+section: the sample's and the thresholds'.
 Time comes from the injected clock, read once per save and shared with the audit record.
 """
 
@@ -31,6 +34,7 @@ from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.db import get_db
 from app.core.errors import NotFoundError
+from app.modules.task.agreement_targets import check_agreement_thresholds, effective_targets
 from app.modules.task.errors import (
     TaskIsolationOffUnconfirmedError,
     TaskNotDraftError,
@@ -38,6 +42,11 @@ from app.modules.task.errors import (
     TaskSettingsInvalidError,
 )
 from app.modules.task.models.tasks import MIN_ANNOTATORS_FLOOR
+from app.modules.task.output_types import (
+    OUTPUT_TYPE_CATALOG,
+    OutputTypeCatalog,
+    get_output_type_catalog,
+)
 from app.modules.task.repository import (
     ISOLATION_CHANGED,
     ReviewRosterRepository,
@@ -70,8 +79,6 @@ __all__ = [
 ]
 
 _DRAFT = frozenset({"draft"})
-_SAMPLING_KEY = "sampling_value"
-"""The stored reset mark a sampling save clears."""
 
 
 def _sampling_problems(update: TaskSamplingUpdate, record_count: int) -> list[CreateProblem]:
@@ -81,6 +88,15 @@ def _sampling_problems(update: TaskSamplingUpdate, record_count: int) -> list[Cr
     if update.min_annotators < MIN_ANNOTATORS_FLOOR:
         problems.append(CreateProblem(("minAnnotators",), "below_minimum"))
     return problems
+
+
+def _overrides(update: TaskSamplingUpdate) -> dict[str, float]:
+    """Return the sent target thresholds as they are stored.
+
+    Adding ``0.0`` turns ``-0.0`` into ``0.0`` and changes nothing else: PostgreSQL's
+    ``jsonb`` has no negative zero, so the two databases would read back different values.
+    """
+    return {e.output_type: e.target_threshold + 0.0 for e in update.agreement_thresholds}
 
 
 def _roster_problems(update: TaskReviewRosterUpdate, active: set[object]) -> list[CreateProblem]:
@@ -111,7 +127,8 @@ class TaskSectionUpdateService:
     Args:
         db: The request's session; written and committed.
         roles: Reads the caller's effective roles when a write matched no row.
-        reader: Reads the settings back after a save.
+        reader: Reads the settings back after a save; over the same ``catalog``.
+        catalog: The registered metrics and default thresholds.
         recorder: Writes the isolation change record; one bound to the save's ``now``
             when omitted.
         clock: The time of a save; read once per save.
@@ -123,12 +140,14 @@ class TaskSectionUpdateService:
         *,
         roles: TaskRoleReader,
         reader: TaskSettingsService,
+        catalog: OutputTypeCatalog,
         recorder: AuditRecorder | None = None,
         clock: Clock = utc_now,
     ) -> None:
         self._db = db
         self._roles = roles
         self._reader = reader
+        self._catalog = catalog
         self._recorder = recorder
         self._tasks = TaskSettingsRepository(db)
         self._sections = TaskSectionRepository(db)
@@ -235,7 +254,7 @@ class TaskSectionUpdateService:
     async def update_sampling(
         self, grant: AccessGrant, update: TaskSamplingUpdate
     ) -> TaskSettingsDetailData:
-        """Save the sampling section: the sample, the minimum annotators and isolation.
+        """Save the sampling section: sample, minimum annotators, isolation and thresholds.
 
         Args:
             grant: The ``task.detail.edit`` grant of the task-scoped request.
@@ -260,8 +279,14 @@ class TaskSectionUpdateService:
         """
         try:
             row = await self._load(grant, update.revision)
-            record_count = stored_settings_of(row).dataset_record_count
-            problems = _sampling_problems(update, record_count)
+            stored = stored_settings_of(row)
+            targets = effective_targets(
+                self._catalog, stored.selection.output_types, row.agreement_overrides
+            )
+            problems = [
+                *_sampling_problems(update, stored.dataset_record_count),
+                *check_agreement_thresholds(update.agreement_thresholds, targets),
+            ]
             if problems:
                 raise TaskSettingsInvalidError(errors=problem_details(problems))
             turning_off = row.isolation_enabled and not update.isolation_enabled
@@ -271,13 +296,15 @@ class TaskSectionUpdateService:
                 sampling_value=update.sampling_value,
                 min_annotators=update.min_annotators,
                 isolation_enabled=update.isolation_enabled,
-                reset_setting_keys=tuple(k for k in row.reset_setting_keys if k != _SAMPLING_KEY),
+                reset_setting_keys=(),
+                agreement_overrides=_overrides(update),
             )
             if values == SamplingValues(
                 row.sampling_value,
                 row.min_annotators,
                 row.isolation_enabled,
                 row.reset_setting_keys,
+                row.agreement_overrides,
             ):
                 data = await self._reader.detail(grant)
                 await self._db.rollback()
@@ -338,6 +365,7 @@ def build_task_section_update_service(
     *,
     recorder: AuditRecorder | None = None,
     reader: TaskSettingsService | None = None,
+    catalog: OutputTypeCatalog = OUTPUT_TYPE_CATALOG,
 ) -> TaskSectionUpdateService:
     """Return the service over ``db``.
 
@@ -346,17 +374,21 @@ def build_task_section_update_service(
         recorder: A stand-in audit recorder, for fault injection in tests.
         reader: A stand-in settings reader, for fault injection in tests; built over
             ``db`` when omitted.
+        catalog: The registered metrics and default thresholds; the shipped ones when
+            omitted.
     """
     return TaskSectionUpdateService(
         db,
         roles=TaskRoleReader(),
-        reader=reader or TaskSettingsService(db),
+        reader=reader or TaskSettingsService(db, catalog=catalog),
+        catalog=catalog,
         recorder=recorder,
     )
 
 
 def get_task_section_update_service(
     db: Annotated[AsyncSession, Depends(get_db)],
+    catalog: Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)],
 ) -> TaskSectionUpdateService:
     """FastAPI dependency: a ``TaskSectionUpdateService`` over the request's session."""
-    return build_task_section_update_service(db)
+    return build_task_section_update_service(db, catalog=catalog)

@@ -300,6 +300,7 @@ def scripted_selector(
                 "key": key,
                 "group": "single",
                 "name": {"zh-TW": "名稱", "en": "Name"},
+                "iaa_metric": None,
                 "iaa_calculator": "scripted",
             }
             for key in keys

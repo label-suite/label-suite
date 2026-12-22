@@ -208,7 +208,7 @@ async def test_the_creation_options_carry_no_list_group(
 
     output_types = [o for c in response.json()["data"]["categories"] for o in c["outputTypes"]]
     assert output_types
-    assert all(set(o) == {"key", "name", "settings"} for o in output_types)
+    assert all(set(o) == {"key", "name", "settings", "agreementMetric"} for o in output_types)
 
 
 @pytest.mark.parametrize("locale", ["zh-TW", "en"])
