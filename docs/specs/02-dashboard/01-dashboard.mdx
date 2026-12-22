@@ -229,7 +229,7 @@ import Spec0201DashboardFlow from '@notes/components/spec-02-01-dashboard-flow'
 4. 每張指標卡的**標籤在上、數值在下**；標籤是小字、數值是大字
 5. 區塊 C 的每一筆提醒都包含**提醒標題**與**提醒內容**；點「IAA 待確認」那一筆 → 前往[任務列表](../03-task-management/01-task-list.mdx)，並已經套用「等待 IAA 確認」的狀態篩選，和區塊 B 那張卡相同（[規格 07-04 §點一則通知](../07-shared/04-notification-events.mdx#點一則通知)，驗收在 `07-04-S22`）
    - <mark>依提醒發生的時間**由新到舊**排列，**最多 5 筆**（[§已確認決議](#已確認決議) Q32）</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup>
-   - <mark>提醒**載入失敗**時 → 只在這個區塊裡顯示 `提醒載入失敗，請稍後再試` 與 `重試`，其他三個區塊照常顯示；按 `重試` 只重新讀取提醒（[§已確認決議](#已確認決議) Q32）。英文版與其他介面文字一起提供</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup>
+   - <mark>提醒**載入失敗**時 → 只在這個區塊裡顯示 `提醒載入失敗，請稍後再試` 與 `重試`，其他三個區塊照常顯示；按 `重試` 只重新讀取提醒（[§已確認決議](#已確認決議) Q32，英文字面也在那裡）</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup>
 6. 區塊 C **沒有任何提醒**時 → 顯示<mark> `目前沒有提醒`</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup>，**不得只留一塊空白**（見[§已確認決議](#已確認決議) Q11）
 7. <mark>第 6 條的「沒有提醒」和載入失敗是兩件事，文字不得混用：讀不到的時候不寫 `目前沒有提醒`</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup>
 8. 區塊 D 的任務列顯示任務名稱、任務摘要、徽章群組與完成率進度條；任務摘要寫成 `〈專案負責人姓名〉 · 〈人數〉 位審核員 · 〈人數〉 位標記員 · 完成率 〈百分比〉%`，例如 `王小明 · 2 位審核員 · 8 位標記員 · 完成率 89.0%`（[§已確認決議](#已確認決議) Q26）；姓名與人數只算這個任務裡啟用中的成員，完成率是整個任務的完成率，顯示到小數一位
@@ -1033,6 +1033,12 @@ import Spec0201DashboardFlow from '@notes/components/spec-02-01-dashboard-flow'
 - [x] 由新到舊，最多 5 筆；載入失敗時只在該區塊顯示 `提醒載入失敗，請稍後再試` 與 `重試`；沒有提醒時顯示 `目前沒有提醒`
 - [ ] 全部列出；載入失敗時整頁顯示錯誤
 
+> | 位置 | 中文 | English |
+> | :--- | :--- | :--- |
+> | 沒有提醒 | 目前沒有提醒 | No recent alerts |
+> | 載入失敗 | 提醒載入失敗，請稍後再試 | Alerts could not be loaded. Please try again later. |
+> | 重新讀取的按鈕 | 重試 | Retry |
+>
 > 理由：筆數和同一個版面的任務列表一致（Q27）。提醒讀不到不影響其他三個區塊，不必讓整頁都不能用。
 > 落地位置：[§系統管理員看到的四個區塊](#系統管理員看到的四個區塊)第 5 到 7 條、[§卡控機制](#卡控機制)、[§邊界情況](#邊界情況edge-case)、02-01-S24、02-01-S113～S115。點提醒去哪裡見[規格 07-04 §已確認決議](../07-shared/04-notification-events.mdx#已確認決議) Q10。
 > 依據：主 session 2026-12-23，依維護者 2026-12-22 的授權裁定，維護者可覆核
