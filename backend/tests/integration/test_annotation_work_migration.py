@@ -2,11 +2,11 @@
 
 The revision only creates the nine annotation work tables and their indexes on top of the
 task-member revision. These tests check that it sits right after that revision, with only
-the reviewer dataset-cell data fix, the trial IAA result table and the two later ``task``
-columns above it, and
+the reviewer dataset-cell data fix, the trial IAA result table, the later ``task`` columns
+and the dataset tables above it, and
 cover the spec ``database-migration`` scenario "九張表在兩種資料庫都能升級也能還原": with one row
 in each of the nine tables, stepping down drops exactly those tables, and the IAA result
-table that a later revision hangs on them, and keeps the
+and dataset tables of later revisions, and keeps the
 task, its versions, the membership and the account, and stepping up again brings the nine
 back empty. The structure at head and the constraints are checked in
 ``tests/integration/task/test_annotation_work_schema.py``.
@@ -27,6 +27,7 @@ from app.modules.task.models import Task, TaskConfigVersion, TaskGuidelineVersio
 from tests.conftest import alembic_config, run_alembic
 from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES, write_chain
 from tests.integration.conftest import clear_accounts
+from tests.integration.dataset_rows import DATASET_TABLES
 
 pytestmark = pytest.mark.integration
 
@@ -35,7 +36,6 @@ ANNOTATION_WORK_REVISION = "4ae0a68be1b3"
 REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
-CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
 TRIAL_IAA_TABLE = "task_trial_iaa_result"
 
 
@@ -45,7 +45,7 @@ def test_the_annotation_work_revision_sits_after_the_task_member_revision_under_
     data_fix = script.get_revision(REVIEWER_DATASET_REVISION)
     head = script.get_revision(TRIAL_IAA_REVISION)
 
-    assert script.get_heads() == [CURRENT_CYCLE_REVISION]
+    assert len(script.get_heads()) == 1
     assert revision is not None
     assert revision.down_revision == TASK_MEMBER_REVISION
     assert data_fix is not None
@@ -127,7 +127,7 @@ async def test_stepping_down_with_rows_drops_only_the_nine_tables_and_up_restore
     counts_again = await _counts(work_engine, ANNOTATION_WORK_TABLES)
 
     assert ANNOTATION_WORK_TABLES <= before
-    assert downgraded == before - ANNOTATION_WORK_TABLES - {TRIAL_IAA_TABLE}
+    assert downgraded == before - ANNOTATION_WORK_TABLES - {TRIAL_IAA_TABLE} - DATASET_TABLES
     assert kept == (1, 1, 1, 1, 1)
     assert again == before
     assert counts_again == dict.fromkeys(ANNOTATION_WORK_TABLES, 0)

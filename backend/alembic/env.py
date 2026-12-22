@@ -36,14 +36,19 @@ if config.config_file_name is not None and config.attributes.get("configure_logg
 def import_module_models() -> None:
     """Import every ``app.modules.<module>.models`` so its tables join ``Base.metadata``.
 
-    New modules are picked up without editing this file.
+    New modules are picked up without editing this file. The submodules of a ``models``
+    package are imported too, because a package may leave a model out of its exports on
+    purpose, as ``app.modules.dataset.models`` does with the private items.
     """
     for module in pkgutil.iter_modules(app.modules.__path__, prefix=f"{app.modules.__name__}."):
         if not module.ispkg:
             continue
         models_name = f"{module.name}.models"
-        if importlib.util.find_spec(models_name) is not None:
-            importlib.import_module(models_name)
+        if importlib.util.find_spec(models_name) is None:
+            continue
+        models = importlib.import_module(models_name)
+        for submodule in pkgutil.iter_modules(getattr(models, "__path__", ())):
+            importlib.import_module(f"{models_name}.{submodule.name}")
 
 
 import_module_models()

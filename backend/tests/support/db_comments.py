@@ -59,6 +59,11 @@ LANDED_TABLES: frozenset[str] = frozenset(
         "annotation_record",
         "annotation_history_event",
         "task_trial_iaa_result",
+        "dataset",
+        "dataset_version",
+        "dataset_import_batch",
+        "dataset_item",
+        "dataset_item_private",
     }
 )
 """Tables that already exist; the loaded metadata must contain all of them (subset check)."""
@@ -89,14 +94,24 @@ CORE_MODEL_MODULES: tuple[str, ...] = ("app.core.audit",)
 
 
 def module_models_on_disk() -> list[str]:
-    """Return ``app.modules.<m>.models`` for every module package that has a models file."""
+    """Return ``app.modules.<m>.models`` and its submodules for every module that has them.
+
+    The submodules count too, because a package may leave a model out of its exports on
+    purpose, as ``app.modules.dataset.models`` does with the private items.
+    """
     found: list[str] = []
     for module in pkgutil.iter_modules(app.modules.__path__, prefix=f"{app.modules.__name__}."):
         if not module.ispkg:
             continue
         models_name = f"{module.name}.models"
-        if importlib.util.find_spec(models_name) is not None:
-            found.append(models_name)
+        spec = importlib.util.find_spec(models_name)
+        if spec is None:
+            continue
+        found.append(models_name)
+        found.extend(
+            f"{models_name}.{submodule.name}"
+            for submodule in pkgutil.iter_modules(spec.submodule_search_locations or ())
+        )
     return found
 
 

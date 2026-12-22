@@ -30,14 +30,21 @@ from tests.integration.annotation_work_rows import (
     write_chain,
 )
 from tests.integration.conftest import clear_accounts
+from tests.integration.dataset_rows import DATASET_TABLES
 
 pytestmark = pytest.mark.integration
 
 REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
-CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
-LATER_TASK_COLUMNS = frozenset({"target_agreement_overrides", "current_run_cycle_id"})
+LATER_TASK_COLUMNS = frozenset(
+    {"target_agreement_overrides", "current_run_cycle_id", "dataset_version_id"}
+)
+LATER_TASK_NAMES = {
+    "fk_task_current_run_cycle_id_task_run_cycle",
+    "fk_task_dataset_version_id_dataset_version",
+    "uq_task_dataset_version_id",
+}
 TABLE = "task_trial_iaa_result"
 COLUMNS = [
     "trial_round_id",
@@ -59,7 +66,7 @@ def test_the_revision_sits_on_the_reviewer_dataset_fix_under_the_head() -> None:
     revision = script.get_revision(TRIAL_IAA_REVISION)
 
     assert script.get_revision(TARGET_AGREEMENT_REVISION) is not None
-    assert script.get_heads() == [CURRENT_CYCLE_REVISION]
+    assert len(script.get_heads()) == 1
     assert revision is not None
     assert revision.down_revision == REVIEWER_DATASET_REVISION
 
@@ -214,10 +221,10 @@ async def test_stepping_down_with_a_result_drops_only_the_table_and_up_restores_
     assert written == {chain.trial_round_id}
     # The columns of the later revisions are not part of this revision's round trip.
     task_columns, task_names = before["task"]
-    without_column = before | {
+    without_column = {t: shape for t, shape in before.items() if t not in DATASET_TABLES} | {
         "task": (
             [column for column in task_columns if column[0] not in LATER_TASK_COLUMNS],
-            task_names - {"fk_task_current_run_cycle_id_task_run_cycle"},
+            task_names - LATER_TASK_NAMES,
         )
     }
     assert downgraded == {t: shape for t, shape in without_column.items() if t != TABLE}

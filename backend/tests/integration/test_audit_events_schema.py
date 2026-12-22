@@ -33,6 +33,7 @@ from app.modules.account.models import User
 from tests.conftest import TEST_DATABASE_URL, make_test_database_settings, run_alembic
 from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES
 from tests.integration.conftest import AUDIT_PRIOR_REVISION, reset_audit_schema
+from tests.integration.dataset_rows import DATASET_TABLES
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="module")]
 
@@ -287,6 +288,7 @@ async def test_downgrade_drops_only_the_audit_table_and_its_triggers(
         "task_member_invitation",
         *ANNOTATION_WORK_TABLES,
         "task_trial_iaa_result",
+        *DATASET_TABLES,
     }
     assert down_triggers == set()
     assert down_functions == 0

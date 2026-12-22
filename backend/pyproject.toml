@@ -96,9 +96,10 @@ include_external_packages = true
 name = "Module layers"
 type = "layers"
 containers = ["app.modules.*"]
-# Top to bottom. schemas sits lowest so every layer may use it; models is optional
-# because a module only gets one when it has tables.
-layers = ["router", "service", "repository", "(models)", "schemas"]
+# Top to bottom. schemas sits lowest so every layer may use it. Three layers are optional:
+# a module gets models only when it has tables, and router and schemas only when it has an
+# endpoint of its own, which the dataset module does not (#1199).
+layers = ["(router)", "service", "repository", "(models)", "(schemas)"]
 
 [[tool.importlinter.contracts]]
 name = "Routers do not use the data layer"

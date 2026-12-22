@@ -10,6 +10,7 @@ The "core model not loaded" case runs in a subprocess, because this pytest proce
 already imported ``app.core.audit`` and a mapped class cannot be removed again.
 """
 
+import importlib
 import json
 import subprocess
 import sys
@@ -30,6 +31,7 @@ from tests.support.db_comments import (
     metadata_tables,
     missing_comments,
     model_modules_on_disk,
+    module_models_on_disk,
     registers_a_model,
 )
 
@@ -219,8 +221,8 @@ def test_each_landed_table_missing_from_the_metadata_is_named(missing: str) -> N
     assert problems == [f"{missing}: landed table is missing from the loaded metadata"]
 
 
-def test_the_landed_baseline_is_the_thirty_one_known_tables() -> None:
-    """資料表集合缺少已落地的表時失敗: the baseline is these 31 tables."""
+def test_the_landed_baseline_is_the_thirty_six_known_tables() -> None:
+    """資料表集合缺少已落地的表時失敗: the baseline is these 36 tables."""
     assert LANDED_TABLES == {
         "users",
         "account_session",
@@ -253,10 +255,21 @@ def test_the_landed_baseline_is_the_thirty_one_known_tables() -> None:
         "annotation_record",
         "annotation_history_event",
         "task_trial_iaa_result",
+        "dataset",
+        "dataset_version",
+        "dataset_import_batch",
+        "dataset_item",
+        "dataset_item_private",
     }
     assert db_comments.is_blank(None)
     assert db_comments.is_blank("  ")
     assert not db_comments.is_blank("x")
+
+
+def test_a_model_its_package_does_not_export_is_still_expected() -> None:
+    """The private items stay out of ``app.modules.dataset.models`` (Hard Rule 6)."""
+    assert "app.modules.dataset.models.private_items" in module_models_on_disk()
+    assert "DatasetItemPrivate" not in vars(importlib.import_module("app.modules.dataset.models"))
 
 
 def test_the_core_audit_model_is_an_expected_models_module() -> None:

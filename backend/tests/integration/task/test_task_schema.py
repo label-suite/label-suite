@@ -8,8 +8,9 @@ task-member revision ``5fc62f3609c4`` (task-members-settings), and checks that t
 and the migrations do not drift, the nine annotation work tables of revision
 ``4ae0a68be1b3`` (submission-tables) included, with their partial index predicates, and
 the IAA result table of revision ``45b142204bb3`` and the ``task`` column of revision
-``8d09a515c4bb`` and that of revision ``e2c94b7d10a6``. The revision chain and the
-task-creation round trip are checked in ``tests/integration/test_migrations.py``; the
+``8d09a515c4bb`` and those of revisions ``e2c94b7d10a6`` and ``a7c3e5190b42``. The revision
+chain and the task-creation round trip are checked in
+``tests/integration/test_migrations.py``; the
 annotation work tables' constraints in ``test_annotation_work_schema.py``.
 
 PostgreSQL runs share one database: every test starts from base and leaves an empty head.
@@ -53,6 +54,7 @@ from tests.conftest import run_alembic
 from tests.factories.accounts import add_user
 from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES
 from tests.integration.conftest import clear_accounts
+from tests.integration.dataset_rows import DATASET_TABLES
 
 pytestmark = pytest.mark.integration
 
@@ -105,6 +107,7 @@ TASK_COLUMNS = {
     "reset_setting_keys",
     "target_agreement_overrides",
     "current_run_cycle_id",
+    "dataset_version_id",
 }
 CONSTRAINT_NAMES = {
     "task": {
@@ -112,12 +115,14 @@ CONSTRAINT_NAMES = {
         "fk_task_created_by_user_id_users",
         "fk_task_archived_by_user_id_users",
         *DEFERRED_FKS,
+        "fk_task_dataset_version_id_dataset_version",
         "ck_task_status_allowed",
         "ck_task_sampling_value_positive",
         "ck_task_min_annotators_minimum",
         "ck_task_name_length",
         "ck_task_archived_pair",
         "ix_task_updated_at_id",
+        "uq_task_dataset_version_id",
     },
     "task_config_version": {
         "pk_task_config_version",
@@ -438,5 +443,6 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
 
     assert downgraded == before - FIRST_TASK_TABLES
     assert kept == [(user.id,)]
-    assert again == before | TASK_TABLES | ANNOTATION_WORK_TABLES | {"task_trial_iaa_result"}
+    later_tables = ANNOTATION_WORK_TABLES | {"task_trial_iaa_result"} | DATASET_TABLES
+    assert again == before | TASK_TABLES | later_tables
     assert counts_again == dict.fromkeys(TASK_TABLES, 0)

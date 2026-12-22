@@ -8,6 +8,7 @@ one transaction, as ``alembic upgrade`` does.
 
 Rows are written with Core ``insert`` at the revision below, where the column does not exist
 yet: Core leaves out a nullable column that no value was given for, the ORM does not.
+The comparisons stop at this revision, so tables of later revisions do not enter them.
 PostgreSQL runs share one database, so every test starts with ``downgrade base`` and ends
 with the rows deleted and ``upgrade head``.
 """
@@ -40,15 +41,15 @@ pytestmark = pytest.mark.integration
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
 CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
 COLUMN = "current_run_cycle_id"
-OTHER_COLUMNS = [c for c in Task.__table__.columns if c.name != COLUMN]
+LATER_COLUMNS = {"dataset_version_id"}
+"""Columns that later revisions add to ``task``; they do not exist at the two compared here."""
+OTHER_COLUMNS = [c for c in Task.__table__.columns if c.name not in {COLUMN, *LATER_COLUMNS}]
 KEPT_MODELS = (Task, TaskMembership, TaskConfigVersion, TaskGuidelineVersion, TaskRunCycle)
 
 
-def test_the_revision_is_the_only_head_on_top_of_the_target_agreement_revision() -> None:
-    script = ScriptDirectory.from_config(alembic_config())
-    revision = script.get_revision(CURRENT_CYCLE_REVISION)
+def test_the_revision_sits_on_the_target_agreement_revision() -> None:
+    revision = ScriptDirectory.from_config(alembic_config()).get_revision(CURRENT_CYCLE_REVISION)
 
-    assert script.get_heads() == [CURRENT_CYCLE_REVISION]
     assert revision is not None
     assert revision.down_revision == TARGET_AGREEMENT_REVISION
 
@@ -219,7 +220,7 @@ async def test_existing_tasks_point_at_their_cycle_after_the_upgrade(
     expected = await _write_four_tasks(cycle_engine, "current-cycle-existing@example.test")
     others = await _other_values(cycle_engine)
 
-    await run_alembic(cycle_engine, "upgrade", "head")
+    await run_alembic(cycle_engine, "upgrade", CURRENT_CYCLE_REVISION)
 
     assert await _current_cycles(cycle_engine) == expected
     assert await _other_values(cycle_engine) == others
@@ -233,14 +234,14 @@ async def test_stepping_down_with_rows_drops_only_the_column_and_up_fills_it_aga
     before = await _read_shapes(cycle_engine)
     others = await _other_values(cycle_engine)
     counts = await _counts(cycle_engine)
-    await run_alembic(cycle_engine, "upgrade", "head")
+    await run_alembic(cycle_engine, "upgrade", CURRENT_CYCLE_REVISION)
     upgraded = await _read_shapes(cycle_engine)
 
     await run_alembic(cycle_engine, "downgrade", TARGET_AGREEMENT_REVISION)
     downgraded = await _read_shapes(cycle_engine)
     others_down = await _other_values(cycle_engine)
     counts_down = await _counts(cycle_engine)
-    await run_alembic(cycle_engine, "upgrade", "head")
+    await run_alembic(cycle_engine, "upgrade", CURRENT_CYCLE_REVISION)
     upgraded_again = await _read_shapes(cycle_engine)
 
     assert upgraded_again == upgraded
