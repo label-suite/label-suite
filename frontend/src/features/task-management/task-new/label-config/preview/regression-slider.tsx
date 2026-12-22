@@ -90,10 +90,10 @@ function useSliderValue(min: number, max: number, step: number, initial: number 
 }
 
 /**
- * The width of the browser's own slider thumb, in pixels. The thumb's centre
+ * The width of the slider thumb Chromium draws, in pixels. The thumb's centre
  * travels the track less half of it at each end, so the value above it does too.
  */
-const THUMB = 18;
+const THUMB = 16;
 
 /**
  * One dimension's slider row (ui-design §八種預覽互動「單維度」): the minimum,

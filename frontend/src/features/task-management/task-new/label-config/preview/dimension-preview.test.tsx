@@ -134,15 +134,15 @@ describe("RegressionSlider look (#1177)", () => {
   });
 
   it.each([
-    ["1", "calc(0% + 9px)"],
+    ["1", "calc(0% + 8px)"],
     ["3", "calc(50% + 0px)"],
-    ["5", "calc(100% - 9px)"],
+    ["5", "calc(100% - 8px)"],
   ])("puts the value over the thumb's centre at %s", (value, left) => {
     panel(["single_dimension"]);
 
     fireEvent.change(slider(), { target: { value } });
 
-    // Half the 18px thumb at each end is out of its centre's reach (jsdom simplifies the sum).
+    // Half the 16px thumb at each end is out of its centre's reach (jsdom simplifies the sum).
     expect(screen.getByRole("status").style.left).toBe(left);
   });
 
