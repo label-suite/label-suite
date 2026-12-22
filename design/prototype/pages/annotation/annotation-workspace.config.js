@@ -2407,10 +2407,6 @@
     boundary: 'wsHistoryDiffBoundary',
   };
 
-  function spanRange(span) {
-    return '[' + span.start + ',' + span.end + ']';
-  }
-
   /* `kind` is null for plain-value diffs: those read as one before/after
      line and have no add/delete/boundary distinction to name. */
   function diffItem(kind, text) {
@@ -2429,28 +2425,32 @@
     return item;
   }
 
-  /* FR-087: position-bearing types list one row per entity, so a boundary
-     that moved is visible even when the entity count did not change. The
-     comparator itself lives in the shared history module -- this only
-     decides how a change reads.
-
-     entity_recognition spans already carry `text` (denormalized at
-     creation, per placeCompactEntities); sequence_tagging spans do not
-     (the shared module has no access to the sample's source text), so it
-     is resolved here the same way buildSequencePairsFromSpans() does. */
-  function positionalDiffText(span) {
-    if (span.text != null) return span.text;
-    return window.LabelSuiteWorkspaceSpans.spanText(span);
+  /* FR-087: position-bearing types list one row per item, so a boundary that
+     moved is visible even when the item count did not change. The comparison
+     itself is the shared one -- this only decides how a change reads. */
+  function placeText(start, end, segment, uttId) {
+    var source = segment != null ? window.LabelSuiteWorkspaceSpans.itemPairNames()[segment] : uttId != null ? '#' + uttId : '';
+    return [source, start != null && end != null ? '[' + start + ',' + end + ']' : ''].filter(Boolean).join(' ');
   }
-  function positionalDiffItems(outKey, before, after) {
-    return window.LabelSuiteAnnotationHistory.diffPositional(outKey, before, after).map(function (change) {
-      var label = outKey + ': ' + change.span.label + ' ' + positionalDiffText(change.span) + ' ';
-      return diffItem(
-        change.kind,
-        change.kind === 'boundary'
-          ? label + spanRange(change.from) + ' → ' + spanRange(change.span)
-          : label + spanRange(change.span)
-      );
+
+  /* 三元組三個部分的文字本來就帶著自己的位置；沒有位置、只記了發言的，補上是哪一則。 */
+  function tripleText(triple) {
+    return [['subj', triple.subj], ['rel', triple.rel], ['obj', triple.obj]].map(function (part) {
+      var uttId = triple[part[0] + 'UttId'];
+      return part[1] + (uttId != null && triple[part[0] + 'Start'] == null ? ' (#' + uttId + ')' : '');
+    }).join(' → ') + (triple.relType ? ' · ' + triple.relType : '');
+  }
+
+  function positionalDiffItems(outKey, changes) {
+    return changes.map(function (change) {
+      var item = change.item;
+      if (outKey === 'relation_identification') {
+        return diffItem(change.kind, outKey + ': ' + (change.from ? tripleText(change.from) + ' ➔ ' : '') + tripleText(item));
+      }
+      function place(mark) { return placeText(mark.start, mark.end, mark.segment, mark.utt_id); }
+      return diffItem(change.kind, outKey + ': ' + (item.type || item.label) + ' '
+        + (item.text || window.LabelSuiteWorkspaceSpans.spanText(item)) + ' '
+        + (change.from ? place(change.from) + ' → ' : '') + place(item));
     });
   }
 
@@ -2459,19 +2459,14 @@
     historyOutputKeys(before, after).forEach(function (outKey) {
       var from = describeOutputAnswer(outKey, before);
       var to = describeOutputAnswer(outKey, after);
-      /* FR-098 §6 (issue singyichen/label-suite#590): per-snapshot-pair, not per-type -- a type
-         registered as position-bearing still falls back to the plain-value
-         diff below when both snapshots in THIS pair already carry an answer
-         but hasComparablePositions() finds at least one without a
-         comparable position (e.g. gold-shaped plain-string triples). A side
-         with no prior answer at all (`from`/`to` empty) is the pre-existing
-         "brand new answer" case, not the missing-offset case §6 targets --
-         diffPositional() already renders it correctly as pure added/removed
-         entries, so it stays exempt from the stricter both-sides check. */
-      var canDiffPositionally = window.LabelSuiteAnnotationHistory.isPositionalOutput(outKey) &&
-        (!from || !to || window.LabelSuiteAnnotationHistory.hasComparablePositions(outKey, before, after));
-      if (canDiffPositionally) {
-        items = items.concat(positionalDiffItems(outKey, before, after));
+      /* FR-098 §6: when both snapshots answer but one of them records no place
+         at all (gold-shaped plain-string triples), the pair falls back to the
+         plain-value line below -- unless that line would read the same on both
+         sides although the items differ, such as a changed relation type. */
+      var history = window.LabelSuiteAnnotationHistory;
+      var changes = history.diffPositional(outKey, before, after);
+      if (changes && (!from || !to || from === to || history.hasComparablePositions(outKey, before, after))) {
+        items = items.concat(positionalDiffItems(outKey, changes));
         return;
       }
       if (from === to) return;
@@ -2755,6 +2750,7 @@
        the identity too -- an annotator addresses only their own records. */
     if (annotatorId && currentRole !== 'annotator') currentIdentity.annotatorId = annotatorId;
     reviewRowSeeded = {};
+    reviewRowOriginalTokens = {};
     reviewSubmittedEditMode = false;
     state.datasetRawFirstRow = buildAnnotatorRecord(record, currentProfile);
     /* The engine only rebuilds columnOutputTypeMap inside its own
@@ -3525,6 +3521,7 @@
      annotator control, do not build a dedicated correction UI" mandate. */
   var reviewRowDecisions = {};
   var reviewRowOriginals = {};
+  var reviewRowOriginalTokens = {};
   /* issue singyichen/label-suite#809: reviewRowOriginals is a raw-value cache (isRowCorrected()
      and issue-453's pre-submit-summary spec diff/assert against it), so the
      annotator's previewBypass flag -- an explicit "I cannot judge this
@@ -3946,8 +3943,20 @@
      recorded while this is true cannot be trusted to still match what is
      on screen after a reload; see restoreReviewDraft() below. */
   function isRowCorrected(outKey) {
-    return currentRowAnswer(outKey) !== (reviewRowOriginals[outKey] || '');
+    return currentAnswerToken(outKey) !== reviewRowOriginalTokens[outKey];
   }
+
+  /* 兩份答案一不一樣：逐筆的類型比每一筆的合併鍵，同樣的字在別的位置、別的段落或發言就是不一樣；
+     其餘類型比答案的文字。 */
+  function answerToken(outKey, src) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    if (!window.LabelSuiteAnnotationHistory.isPositionalOutput(outKey)) return describeOutputAnswer(outKey, src);
+    return JSON.stringify(data.convertSubmissionAnswer(outKey, src).map(function (item) {
+      return data.itemMergeKey(outKey, item);
+    }).sort());
+  }
+
+  function currentAnswerToken(outKey) { return answerToken(outKey, state); }
 
   /* Reviewer draft persistence (issue singyichen/label-suite#196, CONT-03 / role symmetry with the
      annotator's markSampleSaved): every row-decision change writes the
@@ -4032,7 +4041,7 @@
         if (leaveEditingWhenVoted()) return;
         var key = decisionKey(outKey, rowName);
         reviewRowDecisions[key] = reviewRowDecisions[key] === decision ? null : decision;
-        reviewDecisionAnswers[key] = currentRowAnswer(outKey);
+        reviewDecisionAnswers[key] = currentAnswerToken(outKey);
         reviewDecisionRefreshers.forEach(function (refreshRow) { refreshRow(); });
         persistReviewDraft();
         if (onChange) onChange();
@@ -4078,7 +4087,7 @@
       reviewRowDecisions[key] = cancels ? null : decision;
       /* Same AC-3.42 snapshot the click handlers take -- the shortcut is
          the other way to reach the exact same decision. */
-      reviewDecisionAnswers[key] = currentRowAnswer(outKey);
+      reviewDecisionAnswers[key] = currentAnswerToken(outKey);
     });
     reviewDecisionRefreshers.forEach(function (refresh) {
       refresh();
@@ -4399,6 +4408,7 @@
   function seedReviewRow(outKey, submission, correctionSource) {
     if (submission) {
       reviewRowOriginals[outKey] = describeOutputAnswer(outKey, submission);
+      reviewRowOriginalTokens[outKey] = answerToken(outKey, submission);
       reviewRowOriginalBypass[outKey] = !!(submission.previewBypass && submission.previewBypass[outKey]);
       reviewRowOriginalBypassReason[outKey] = (submission.bypassReasons && submission.bypassReasons[outKey]) || '';
       if (!reviewRowSeeded[outKey]) {
@@ -4418,6 +4428,8 @@
     if (!reviewRowSeeded[outKey]) {
       seedReviewState(outKey, answer, true);
       reviewRowSeeded[outKey] = true;
+      /* 示範答案沒有位置，放進修正區時才找出位置，所以拿放好的那一份當原答案。 */
+      reviewRowOriginalTokens[outKey] = currentAnswerToken(outKey);
     }
   }
 
@@ -4521,7 +4533,7 @@
       var key = decisionKey(outKey, rowName);
       var decision = reviewRowDecisions[key];
       if (!decision) return;
-      var answer = currentRowAnswer(outKey);
+      var answer = currentAnswerToken(outKey);
       if (!(key in reviewDecisionAnswers)) {
         reviewDecisionAnswers[key] = answer;
         return;
