@@ -76,6 +76,7 @@ export {
 } from "./workspace-tabs/store";
 export {
   activateTab,
+  clearFresh,
   rememberScroll,
   setBlocked,
   setTaskName,

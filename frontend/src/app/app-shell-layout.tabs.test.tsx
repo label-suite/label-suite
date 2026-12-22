@@ -1265,3 +1265,93 @@ describe("a page told apart by named params keeps its page (workspace-tab-conten
     expect(await tabNames()).toEqual(["標記 T-2"]);
   });
 });
+
+describe("the mark of a tab just opened (workspace-tab-content design D5)", () => {
+  /** The addresses of the tabs marked as just opened. */
+  function freshUrls(): string[] {
+    const { tabs, freshIds } = getWorkspaceTabsSnapshot().state;
+    return tabs.filter((each) => freshIds.includes(each.id)).map((each) => each.url);
+  }
+
+  /** Starts the page again from sessionStorage alone, as a reload at `path` would. */
+  function reloadAt(path: string): void {
+    const { ownerId } = getWorkspaceTabsSnapshot();
+    if (ownerId === null) throw new Error("no owner");
+    router().dispose();
+    current = undefined;
+    document.body.innerHTML = "";
+    loadWorkspaceTabs(ownerId);
+    openAt(path);
+  }
+
+  it.each(["its tab", "the overview menu", "the close of another tab"])(
+    "還沒讀完就切走再切回: leaving by %s clears it, and coming back does not bring it back",
+    async (way) => {
+      const user = userEvent.setup();
+      openAt("/u/1");
+      await user.type(await screen.findByLabelText("draft"), "x");
+      await visit("/p/a");
+      await screen.findByRole("heading", { name: "page a" });
+      expect(freshUrls()).toContain("/p/a");
+
+      if (way === "its tab") {
+        await user.click(screen.getByRole("tab", { name: "新增任務" }));
+      } else if (way === "the overview menu") {
+        await user.click(screen.getByRole("button", { name: "已開啟 2 頁" }));
+        const menu = await screen.findByTestId("workspace-tab-overview-menu");
+        await user.click(within(menu).getByRole("option", { name: "新增任務" }));
+      } else {
+        // An unsaved tab is switched to before its page asks; keeping it stays there.
+        await user.click(screen.getByRole("button", { name: "關閉 新增任務" }));
+        await user.click(await screen.findByRole("button", { name: "keep" }));
+      }
+      await screen.findByRole("heading", { name: "unsaved 1" });
+      expect(freshUrls()).toEqual([]);
+
+      await user.click(screen.getByRole("tab", { name: "任務列表" }));
+      await screen.findByRole("heading", { name: "page a" });
+      expect(freshUrls()).toEqual([]);
+    },
+  );
+
+  it("在標記工作區的頁籤上重新整理: a page told apart by params is just opened again", async () => {
+    openAt("/dashboard/dashboard");
+    await tabNames();
+    await visit(itemUrl(2));
+    await screen.findByRole("heading", { name: "T-1 item 2" });
+
+    reloadAt(itemUrl(2));
+
+    expect(await screen.findByRole("heading", { name: "T-1 item 2" })).toBeInTheDocument();
+    expect(freshUrls()).toEqual([itemUrl(2)]);
+    expect(await tabNames()).toHaveLength(2);
+  });
+
+  it("is not on that tab when the reload was on another one", async () => {
+    const user = userEvent.setup();
+    openAt("/dashboard/dashboard");
+    await tabNames();
+    await visit(itemUrl(2));
+    await user.click(screen.getByRole("tab", { name: "儀表板" }));
+    await screen.findByRole("heading", { name: "page dashboard" });
+
+    reloadAt("/dashboard/dashboard");
+    await user.click(await screen.findByRole("tab", { name: "標記 T-1" }));
+
+    expect(await screen.findByRole("heading", { name: "T-1 item 2" })).toBeInTheDocument();
+    expect(freshUrls()).toEqual([]);
+  });
+
+  it("用網址開啟已開著的標記工作區: another item by its address is just opened, with one tab", async () => {
+    openAt("/dashboard/dashboard");
+    await tabNames();
+    await visit(itemUrl(2), "/p/a");
+    await screen.findByRole("heading", { name: "page a" });
+
+    reloadAt(itemUrl(5));
+
+    expect(await screen.findByRole("heading", { name: "T-1 item 5" })).toBeInTheDocument();
+    expect(freshUrls()).toEqual([itemUrl(5)]);
+    expect(await tabNames()).toEqual(["儀表板", "標記 T-1", "任務列表"]);
+  });
+});
