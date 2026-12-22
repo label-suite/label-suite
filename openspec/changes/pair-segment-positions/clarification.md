@@ -21,7 +21,7 @@
 
 ## 決議（Q）
 
-維護者的五題都在 [#1098 的裁定留言](https://github.com/label-suite/label-suite/issues/1098#issuecomment-7943447144)（Q1、Q2、Q4、Q5、Q7）。其餘四題由主 session 依維護者的概括授權決定，屬於技術邊界，畫面上看得到的差異只有 Q3 的提示。
+維護者的五題都在 [#1098 的裁定留言](https://github.com/label-suite/label-suite/issues/1098#issuecomment-7943447144)（Q1、Q2、Q4、Q5、Q7）與[第二次留言](https://github.com/label-suite/label-suite/issues/1098#issuecomment-7944360099)（Q3、Q10）。Q6、Q8、Q9 由主 session 依維護者的概括授權決定，屬於技術邊界。
 
 ### Q1. 沒有資料集時，項目對的預覽畫一塊還是兩塊？
 
@@ -45,7 +45,7 @@
 - **決議**：不可以。只在圈選的那一段裡找，那一段沒有就照 `03-02-S95` 提示先建立實體。單一項目不變
 - **理由**：在第二段選的字若記成第一段的實體，三元組兩端的段落就錯了
 - **已回修**：`ui-design.md` A3；`system-design.md`
-- **日期**：2026-12-22（主 session 依授權）
+- **日期**：2026-12-22（主 session 依授權決定，[維護者同日確認](https://github.com/label-suite/label-suite/issues/1098#issuecomment-7944360099)）
 
 ### Q4. 預標記帶不進來的三句說明怎麼寫？
 
@@ -94,6 +94,14 @@
 - **理由**：前三種預覽需要一句有人名、地名的文字才能試標
 - **已回修**：交給 specs
 - **日期**：2026-12-22（主 session 依授權）
+
+### Q10. 清單列加上項目名稱後，桌面與手機怎麼排？
+
+- **來源**：`ui-design.md` E14
+- **決議**：桌面每筆一行，項目名稱最寬 96px，太長加「…」；清單窄於 384px 時（手機）折成兩行，標記的文字在上，項目名稱與位置在下
+- **理由**：手機上擠在一行時，標記的文字會短到看不出是什麼
+- **已回修**：`ui-design.md` §已核可例外
+- **日期**：2026-12-22（[維護者](https://github.com/label-suite/label-suite/issues/1098#issuecomment-7944360099)）
 
 ## 已修正（P）
 
