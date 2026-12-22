@@ -3221,6 +3221,30 @@
       "status": "moved",
       "issue": 785,
       "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+    },
+    {
+      "id": "05-02-S204",
+      "status": "moved",
+      "issue": 782,
+      "note": "Added by a spec change (#1251); no test yet. #782 builds the two tabs and the message of a refused tab."
+    },
+    {
+      "id": "05-02-S205",
+      "status": "moved",
+      "issue": 782,
+      "note": "Added by a spec change (#1251); no test yet. #782 builds the two tabs and the message of a refused tab."
+    },
+    {
+      "id": "05-02-S206",
+      "status": "moved",
+      "issue": 782,
+      "note": "Added by a spec change (#1251); no test yet. #782 builds the page and its browser title."
+    },
+    {
+      "id": "05-02-S207",
+      "status": "moved",
+      "issue": 783,
+      "note": "Added by a spec change (#1251); no test yet. #783 builds the span length distribution."
     }
   ]
 }
