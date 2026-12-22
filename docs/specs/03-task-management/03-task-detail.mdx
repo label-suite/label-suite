@@ -145,7 +145,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
     3. 他按「儲存」→ 系統檢查這個區塊的每一個欄位
     4. 全部通過 → 系統把這個區塊整個存進去，回到檢視狀態
   - 替代流程：
-    - A1（第 3 步）他改了任務類型或資料集 → 系統先問一次，講清楚會影響抽樣設定與既有的標記預覽，並列出會被重設的值；確認之後才儲存，並標明哪些值被重設，回到第 4 步；沒有確認就不儲存，回到第 2 步。重設的範圍分兩種：**抽樣筆數**在換了資料集或輸出類型時重設（[§已確認決議](#已確認決議) Q20），**全部目標門檻**在大分類、輸入類型、輸出類型任何一組改了就重設（[§設定分頁的區塊導覽與編輯](#設定分頁的區塊導覽與編輯) 第 20 條的說明）
+    - A1（第 3 步）他改了任務類型或資料集 → 系統先問一次，講清楚會影響抽樣設定與既有的標記預覽，並列出會被重設的值；確認之後才儲存，並標明哪些值被重設，回到第 4 步；沒有確認就不儲存，回到第 2 步。重設的範圍分兩種：大分類、輸入類型、輸出類型任何一組改了，重設每回合抽樣筆數與全部目標門檻；只改資料集，只重設每回合抽樣筆數（見 [§設定分頁的區塊導覽與編輯](#設定分頁的區塊導覽與編輯) 第 20 條的說明）
     - A2（第 2 步）他改過內容而按「取消」、切到別的區塊或分頁、關掉這個工作頁籤，或在站內離開這一頁 → 系統先問一次；選繼續編輯就回到第 2 步，選放棄變更就丟掉改過的內容，流程結束
     - A3（第 2 步）任務在「等待 IAA 確認」 → 只有「標記說明」能編輯，而且只能改四個指引內容欄位；內容真的改過並存成功，才產生下一個指引版本，回到第 3 步
   - 例外流程：
@@ -331,8 +331,9 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 - 第 14 條之所以連「取消」也要問，是因為「取消」和「放棄變更」是兩個不同的動作：前者是離開編輯，後者是承認改過的內容不要了
 - 第 19 條的「全有或全無」是刻意的：抽樣筆數存進去了而門檻沒存進去，會讓這個任務處在一個誰都沒設計過的組合
-- 第 20 條影響確認之後，受影響的值**重設為依新資料集換算的預設值**，並在畫面上標明哪些值被重設（[§已確認決議](#已確認決議) Q20）
-- <mark>大分類、輸入類型、輸出類型**任何一組**改了，填過的目標門檻就**全部**回到預設門檻。儲存前的影響確認只列還在任務裡、而且值真的會變的門檻；儲存之後，那些門檻標明已重設，到下一次儲存抽樣設定才消失（[§已確認決議](#已確認決議) Q85）</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup>
+- 第 20 條影響確認之後，受影響的值**重設為<mark>預設值</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup>**（每回合抽樣筆數依新資料集換算），並在畫面上標明哪些值被重設（[§已確認決議](#已確認決議) Q20）
+- <mark>大分類、輸入類型、輸出類型**任何一組**改了，每回合抽樣筆數與填過的**全部**目標門檻都回到預設；**只改資料集**時，只重設每回合抽樣筆數，目標門檻不動（[§已確認決議](#已確認決議) Q89）</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup>
+- <mark>儲存前的影響確認一起列出會變的值：抽樣筆數有變才列，目標門檻只列還在任務裡、而且值真的會變的；儲存之後，這些值標明已重設，到下一次儲存抽樣設定才消失（[§已確認決議](#已確認決議) Q85）</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup>
 
 #### 基本資料
 
@@ -1590,16 +1591,18 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S353 | 目標門檻桌面一行兩個、手機一行一個 | <mark>任務有兩個以上登錄過預設門檻的輸出類型，專案負責人在「抽樣設定」編輯狀態</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>分兩種寬度查看目標門檻的排法：(1) 桌面；(2) 手機</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>桌面一行兩個輸出類型，手機一行一個；兩種都依輸出類型順序排列</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
 | 03-03-S354 | 任務詳情的附件超過上限時擋下那一個 | <mark>專案負責人在「標記說明」編輯狀態，分兩種：(1) 要加的檔案超過 20 MB；(2) 那一區已經有 10 個附件</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>上傳一個格式正確的檔案</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>那一個檔案沒有加入，畫面說明是超過大小還是超過個數；已經在清單上的附件不變</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
 | 03-03-S355 | 任務詳情的說明超過字數時存不進去 | <mark>專案負責人在「標記說明」編輯狀態，某一個說明內容欄位超過 10,000 字</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>按「儲存」</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>沒有儲存，留在編輯狀態、打的內容留著，欄位下方說明上限與目前的字數</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
-| 03-03-S356 | 改任務類型的任何一組都會清掉目標門檻 | <mark>任務有兩個填過目標門檻的輸出類型，專案負責人在「基本資料」編輯狀態，分三種：(1) 改了大分類；(2) 改了輸入類型；(3) 改了輸出類型</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>按「儲存」並確認</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>每一個填過的目標門檻都回到預設門檻</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
-| 03-03-S357 | 影響確認只列會變的目標門檻 | <mark>任務有三個填過目標門檻的輸出類型：第一個和預設門檻不同，第二個和預設門檻相同，第三個剛在「基本資料」取消勾選</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>按「儲存」</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>確認視窗在目標門檻只列第一個，寫出它目前與儲存後的值</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
+| 03-03-S356 | 改任務類型的任何一組都會重設抽樣筆數與目標門檻 | <mark>任務的每回合抽樣筆數與兩個輸出類型的目標門檻都改過，不是預設值；專案負責人在「基本資料」編輯狀態，分三種：(1) 改了大分類；(2) 改了輸入類型；(3) 改了輸出類型</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>按「儲存」並確認</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>每回合抽樣筆數與兩個目標門檻都回到預設</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
+| 03-03-S357 | 影響確認只列會變的目標門檻 | <mark>任務有三個填過目標門檻的輸出類型：第一個和預設門檻不同，第二個和預設門檻相同，第三個剛在「基本資料」取消勾選</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>按「儲存」</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>確認視窗列出會變的目標門檻時只列第一個，寫出它目前與儲存後的值</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
 | 03-03-S358 | 目標門檻的已重設標示到儲存抽樣設定才消失 | <mark>某個目標門檻因為改任務類型而重設，重新整理之後抽樣設定仍標明它已重設</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>儲存抽樣設定</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>那個標示消失</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
 | 03-03-S359 | 目標門檻照填的值存、檢視顯示兩位小數 | <mark>專案負責人在「抽樣設定」編輯狀態，把某個目標門檻填成 0.7985</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>按「儲存」</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>檢視狀態顯示 0.80；再進編輯狀態，輸入框是 0.7985</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
 | 03-03-S360 | 速度卡片不計入時長不可信的列 | <mark>篩選結果有三列標記工作：兩列可信，合計 20 筆、2 小時；一列 10 筆、工作時長不可信</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>查看各類工作速度那張卡片</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>標記是每小時 10 件，沒有把不可信那一列的 10 筆算進去</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
 | 03-03-S361 | 總標記筆數計入時長不可信的列 | <mark>篩選結果有三列標記工作：兩列可信，合計 20 筆；一列 10 筆、工作時長不可信</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>查看總標記筆數</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>是 30 筆</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
+| 03-03-S365 | 只改資料集不動目標門檻 | <mark>任務的每回合抽樣筆數與某個輸出類型的目標門檻都改過，不是預設值；專案負責人在「基本資料」只換了資料集，任務類型沒有動</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>按「儲存」並確認</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>確認視窗只列出會變的抽樣筆數；儲存之後每回合抽樣筆數改成依新資料集換算的預設值，目標門檻和原本一樣</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
+| 03-03-S366 | 沒點連結只登入不算接受邀請 | <mark>某個 Email 在這個任務是「邀請中」，他沒有點信裡的連結</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>他自己打開登入頁，用受邀的那個 Email 登入</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> | <mark>專案負責人的成員清單上，他仍然是「邀請中」；他在這個任務沒有得到任何角色</mark><sup>[#1169](https://github.com/label-suite/label-suite/issues/1169)</sup> |
 
 ## 待釐清
 
-**沒有未決問題**，全部題目都在[§已確認決議](#已確認決議)。題號**只增不重排**：Q50、Q51 已於 2026-11-24 由維護者裁定；Q52–Q54 也已於 2026-11-24、Q55–Q79 已於 2026-12-16 由維護者裁定；Q80 起的裁定日期寫在各題標題，後續從 Q88 起算。
+**沒有未決問題**，全部題目都在[§已確認決議](#已確認決議)。題號**只增不重排**：Q50、Q51 已於 2026-11-24 由維護者裁定；Q52–Q54 也已於 2026-11-24、Q55–Q79 已於 2026-12-16 由維護者裁定；Q80 起的裁定日期寫在各題標題，後續從 Q90 起算。
 
 ## 已確認決議
 
@@ -1781,7 +1784,9 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 > 理由：`AC-3.73`（v12.0.0）寫「固定欄位為『設定檔』與『標記類型』，其餘摘要列**依 `outputs[]` 動態產生**」。而來源的介面定義散文仍寫「依當前 `task_type` 與 subtype 的 schema 動態顯示」，另有三段還逐一列著 `single_sentence_va_scoring`、`sequence_labeling.subtype = ner`、`aspect_list` 的專屬規則。
 > `task_type` 已由搬移設計文件 **D3 退役**，所以那幾段作廢。這與[規格 03-02 §已確認決議](./02-task-new.mdx#已確認決議) Q2（拿掉「任務類型」層級）同一個方向（#114）。
 
-### Q20. 換了資料集或輸出類型之後，已存的抽樣筆數與目標門檻怎麼處理？（已定案，維護者裁定 2026-11-08）
+### Q20. 換了資料集或輸出類型之後，已存的抽樣筆數與目標門檻怎麼處理？（已定案，維護者裁定 2026-11-08；重設的時機與範圍已由 Q89 修正）
+
+> 哪一種改動重設哪些值，已由 [Q89](#已確認決議) 修正（2026-12-22）；「重設並標明」不變。以下保留當時的裁定。
 
 - [x] 重設為依新資料集換算的預設值，並在畫面上標明哪些值被重設
 - [ ] 保留舊值，不合法時再擋
@@ -2346,7 +2351,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 - [x] 大分類、輸入類型、輸出類型任何一組改了，全部回到預設門檻並告知；確認視窗只列還在任務裡、而且值真的會變的門檻
 - [ ] 只清掉被取消的輸出類型，仍選著的保留
 
-> 理由：和原型一致。本題補充 Q20：Q20 定了會重設並標明，沒有寫哪些改動會清掉目標門檻、確認視窗列哪些。
+> 理由：和每回合抽樣筆數同一個時機（Q89），也和原型一致。Q20 定了會重設並標明，沒有寫確認視窗列哪些。
 > 來源：[Issue #1169](https://github.com/label-suite/label-suite/issues/1169)、[Issue #1115 的裁定留言](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7937234299)第 2 點
 
 ### Q86. 目標門檻可以填幾位小數？（已定案，維護者裁定 2026-12-22）
@@ -2364,11 +2369,19 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 > 理由：筆數取全部、時數只取可信的列，算出來的速度會偏快。
 > 來源：[Issue #1169 的第二次裁定留言](https://github.com/label-suite/label-suite/issues/1169#issuecomment-7946347770)
 
+### Q89. 改任務類型與改資料集，各重設哪些抽樣設定？（已定案，維護者裁定 2026-12-22）
+
+- [x] 大分類、輸入類型、輸出類型任何一組改了，每回合抽樣筆數與全部目標門檻都回到預設；只改資料集，只重設每回合抽樣筆數，目標門檻不動
+- [ ] 照 Q20 的字面，換了資料集或輸出類型才重設抽樣筆數
+
+> 理由：系統已經這樣運作，照已上線的改規格。修正 Q20 的重設時機與範圍；儲存前一起列出會變的值。
+> 來源：[Issue #1169 的第三次裁定留言](https://github.com/label-suite/label-suite/issues/1169#issuecomment-7947785877)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1169](https://github.com/label-suite/label-suite/issues/1169) | 2026-12-22 | 頁首、§業務流程（新增四段）、§規格 › 標記說明（第 5、7 條）、§規格 › 抽樣設定（第 8 條，新增第 19 條）、§規格 › 設定分頁的區塊導覽與編輯（第 20 條的補充說明）、§資料欄位（資料規劃入口、標記員說明文字／附件、目標一致性門檻）、§規格 › 工時紀錄（第 8 條）、§規格 › 成員管理（第 10、29 條）、§卡控機制、§驗收標準（改寫 S167 的 Given 與 When，新增 S353–S361）、§待釐清、§已確認決議；清掉上一輪（#1151）的變更標示 | §業務流程 只有進入任務詳情、審核員看到的任務詳情、看自己的工時三段；目標門檻一列一個輸出類型；說明字數與附件的上限沒有寫；改哪些設定會清掉目標門檻、門檻能填幾位小數沒有寫；速度卡片遇到工作時長不可信的列怎麼算沒有寫；重複邀請只寫同一個 Email；第 29 條只寫用受邀的 Email 登入，沒有提到要點連結；資料規劃入口列 13 張表 | 補上推進試標、調整任務設定、管理成員、退回停用或移除成員的作業四段，只把既有條文串成流程，沒有新規則，流程圖還沒有這四段；目標門檻桌面一行兩個、手機一行一個；說明最多 10,000 字，附件每個 20 MB、每一區 10 個；任務類型任何一組改了，目標門檻全部回到預設；門檻的小數位數不限、檢視顯示兩位；速度不計入工作時長不可信的列，總標記筆數照計；重複邀請寫明帳號已經持有這個角色也算；第 29 條指回第 11 條，要點了連結才算接受（條文補齊，規則沒有變）；資料規劃入口補上 `task_member_invitation`，共 14 張 | **新增 Q83–Q87**（維護者裁定 2026-12-22） |
+| [#1169](https://github.com/label-suite/label-suite/issues/1169) | 2026-12-22 | 頁首、§業務流程（新增四段）、§規格 › 標記說明（第 5、7 條）、§規格 › 抽樣設定（第 8 條，新增第 19 條）、§規格 › 設定分頁的區塊導覽與編輯（第 20 條的補充說明）、§資料欄位（資料規劃入口、標記員說明文字／附件、目標一致性門檻）、§規格 › 工時紀錄（第 8 條）、§規格 › 成員管理（第 10、29 條）、§卡控機制、§驗收標準（改寫 S167 的 Given 與 When，新增 S353–S361、S365、S366）、§待釐清、§已確認決議；清掉上一輪（#1151）的變更標示 | §業務流程 只有進入任務詳情、審核員看到的任務詳情、看自己的工時三段；目標門檻一列一個輸出類型；說明字數與附件的上限沒有寫；換了資料集或輸出類型，抽樣筆數與目標門檻都重設；門檻能填幾位小數沒有寫；速度卡片遇到工作時長不可信的列怎麼算沒有寫；重複邀請只寫同一個 Email；第 29 條只寫用受邀的 Email 登入，沒有提到要點連結；資料規劃入口列 13 張表 | 補上推進試標、調整任務設定、管理成員、退回停用或移除成員的作業四段，只把既有條文串成流程，沒有新規則，流程圖還沒有這四段；目標門檻桌面一行兩個、手機一行一個；說明最多 10,000 字，附件每個 20 MB、每一區 10 個；任務類型任何一組改了，抽樣筆數與全部目標門檻回到預設，只改資料集就只重設抽樣筆數；門檻的小數位數不限、檢視顯示兩位；速度不計入工作時長不可信的列，總標記筆數照計；重複邀請寫明帳號已經持有這個角色也算；第 29 條指回第 11 條，要點了連結才算接受（條文補齊，規則沒有變）；資料規劃入口補上 `task_member_invitation`，共 14 張 | **新增 Q83–Q87、Q89**（Q89 修正 Q20）（維護者裁定 2026-12-22） |
 | [#1151](https://github.com/label-suite/label-suite/issues/1151) | 2026-12-22 | 頁首、§規格 › 工時紀錄（第 6 條）、§邊界情況、§驗收標準（改寫 S33，新增 S351、S352）、§待釐清、§已確認決議；清掉上一輪（#1116）的變更標示。改名：`03-03-S33` 由「時長不可信時速度顯示破折號」改為「時長不可信時速度顯示未知」 | S33 與 §邊界情況 寫工作時長不可信時速度顯示 `—`，和 Q3 矛盾；總工時遇到不可信的列怎麼算沒有寫 | 工作時長不可信時速度顯示「未知」；總工時只加總可信的工作時長，一列可信的都沒有就顯示「未知」 | Q82（S33 與 §邊界情況 依 Q3） |
 | [#1116](https://github.com/label-suite/label-suite/issues/1116) | 2026-12-18 | 頁首、§規格 › 進入任務詳情 › 共用任務標頭（第 5、9 條與第 3 條的補充說明）、§資料欄位（任務的編號）、§驗收標準（改寫 S12、S334，新增 S349、S350）、§已確認決議（Q2、Q56 標註已被取代）；清掉上一輪（#763）的變更標示。改名：`03-03-S334` 由「窄螢幕仍取得到完整編號」改為「窄螢幕的長名稱單行截斷」 | 麵包屑是「任務管理 / 任務編號」，編號完整顯示、窄螢幕截斷但取得到完整值 | 麵包屑是「任務管理 / 任務名稱」，與主標題同名，切換語言不變；名稱太長單行截斷但取得到完整名稱，375 寬不橫向溢出；載入中、找不到、無權限時麵包屑只有「任務管理」 | Q81（取代 Q2、Q56） |
 | [#763](https://github.com/label-suite/label-suite/issues/763) | 2026-12-16 | 頁首、§規格 › 網址與畫面狀態同步（第 4 條）、§邊界情況（連點五次篩選之後按上一頁）、§驗收標準（改寫 S69 的 Then）、§已確認決議；清掉上一輪（#1097）的變更標示 | S69 與網址同步第 4 條寫「連點五次篩選之後按一次上一頁就直接離開這一頁」，與規格 07-02「上一頁只在同一個頁籤內移動」矛盾 | 篩選不留瀏覽歷史：上一頁不逐一退回篩選狀態、不切換頁籤、頁籤數不變；S69 的名稱與編號不變 | Q80（以 07-02 為準） |
