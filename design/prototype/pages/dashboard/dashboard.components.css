@@ -6,7 +6,11 @@
       background: var(--color-slate-50);
     }
 
-    .list-item.role-task-card:hover {
+    /* 最近提醒的一則：整塊是連結。 */
+    .alert-link { display: block; color: inherit; text-decoration: none; }
+
+    .list-item.role-task-card:hover,
+    .alert-link:hover {
       border-color: var(--color-primary);
     }
 
@@ -489,7 +493,8 @@
     }
 
     /* Every row is keyboard operable (role=button, tabindex=0); show where focus is. */
-    .list-item.role-task-card:focus-visible {
+    .list-item.role-task-card:focus-visible,
+    .alert-link:focus-visible {
       outline: 2px solid var(--color-primary);
       outline-offset: 2px;
     }

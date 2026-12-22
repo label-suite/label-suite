@@ -17,6 +17,8 @@
   /* 示範開關：四種有任務列表的版面一個任務都沒有（規格 02-01 §瀏覽與排序任務列 第 15、16、21 條、
      §邊界情況）。網址參數 tasks=empty 或控制列按鈕切換。 */
   var taskListsEmpty = new URL(global.location.href).searchParams.get('tasks') === 'empty';
+  /* PROTOTYPE-ONLY：alerts=empty 讓「最近提醒」一筆都沒有（02-01-S24）。 */
+  var alertsEmpty = new URL(global.location.href).searchParams.get('alerts') === 'empty';
 
   /* FR-018/FR-019: task_membership load simulation. Real duration is
      arbitrary (prototype has no backend); short enough to stay
@@ -330,22 +332,23 @@
     );
   }
 
-  /* 規格 02-01 §標記員看到的兩個區塊與「快速繼續」第 6、7 條（S38、S39）：目標是這個任務第一筆
-     還沒提交的資料（已儲存的或還沒開始的都算），由標記員自己的提交狀態即時推導，不讀種子裡寫死的
-     樣本。全部都已提交時回傳空字串，呼叫端改去標記清單、不指定某一筆。 */
-  function firstUnsubmittedSampleId(entry) {
+  /* 規格 02-01 §標記員看到的兩個區塊與「快速繼續」第 6、7 條（S38、S39、S111），優先序照規格 04-01
+     §兩種入口並存 第 5、10 條，和 annotation-list 的 findLatestUnfinishedSampleId() 相同：他自己那一份裡
+     最後一筆待處理 → 最後一筆已儲存 → 都送出時是最後一筆。由提交狀態即時推導，不讀種子裡寫死的樣本。
+     一筆都沒有時回傳空字串，呼叫端改去標記清單、不指定某一筆。 */
+  function latestUnfinishedSampleId(entry) {
     var workspaceData = global.LabelSuiteAnnotationWorkspaceData;
-    var detailData = global.LabelSuiteTaskDetailData;
-    var profile = detailData && detailData.profiles && detailData.profiles[entry.exampleTaskId];
-    if (!workspaceData || !profile) return '';
-    var records = profile.datasetRecords || [];
-    for (var index = 0; index < records.length; index += 1) {
-      var sampleId = workspaceData.getRecordId(records[index], index);
+    var items = workspaceData ? workspaceData.listRunItems(entry.exampleTaskId, entry.runType) : [];
+    if (items.length === 0) return '';
+    var lastPending = '';
+    var lastSaved = '';
+    items.forEach(function (item) {
       var status = workspaceData.getSampleStatus(
-        entry.exampleTaskId, 'annotator', entry.runType, sampleId);
-      if (status !== 'submitted') return sampleId;
-    }
-    return '';
+        entry.exampleTaskId, 'annotator', entry.runType, item.sampleId);
+      if (status === 'pending') lastPending = item.sampleId;
+      else if (status === 'saved') lastSaved = item.sampleId;
+    });
+    return lastPending || lastSaved || items[items.length - 1].sampleId;
   }
 
   function identityQuery(role, entry) {
@@ -394,7 +397,7 @@
     var sampleId = '';
     var annotatorId = '';
     if (role === 'annotator') {
-      sampleId = firstUnsubmittedSampleId(entry);
+      sampleId = latestUnfinishedSampleId(entry);
     } else {
       var unit = nextActionableUnit(entry);
       /* Nothing this reviewer may act on: the list states that outright.
@@ -899,6 +902,15 @@
       }
     );
     bindPendingIaaStatEvent('adminPendingIaaValue', 'super_admin');
+    document.getElementById('adminAlertList').classList.toggle('hidden', alertsEmpty);
+    document.getElementById('alertsEmpty').classList.toggle('hidden', !alertsEmpty);
+    document.getElementById('adminIaaAlert').addEventListener('click', function () {
+      global.LabelSuiteAnalytics.track('prototype_cta_clicked', {
+        cta: 'recent_alert_iaa_clicked',
+        lang: lang,
+        scenario: scenario,
+      });
+    });
     bindPendingIaaStatEvent('plPendingIaaValue', 'project_leader');
     bindSortSelect('annotatorSortSelect', 'annotator');
     bindSortSelect('reviewerSortSelect', 'reviewer');
