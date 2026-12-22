@@ -49,8 +49,8 @@ PageName
 
 <!-- 給 frontend-developer 自檢與 acceptance-verifier 在瀏覽器比對用。只寫受本次影響的區塊，每塊每個適用斷點寫 2 到 5 條，挑看得出對錯的：
      對齊（靠左／靠右／置中）、排列（同列／換行／堆疊）、相對位置、寬度上限、顯示或隱藏、停用或唯讀、焦點。不重抄整頁，也不寫像素級的長相。
-     有變體的控制項（主要按鈕、危險按鈕等）另寫元件變體與底色：原型 class、照 design/system/components/<元件>.md 對照得到的前端變體、底色的語意 token，
-     例「『新增任務』原型 .btn-primary → cta 變體，底色 --color-cta」；須與原型一致，也要與元件樹寫的變體相同。元件規格還沒有對照時不停下，直接比對原型 CSS 用的語意 token 與前端變體用的 token。
+     「原型數值」：受影響元素的固定屬性組，填 node scripts/compare-prototype-impl.mjs <change 目錄>/style-map.json --prototype-only 量到的值，有 token 的寫 token 名，不得只寫「一致」；只比版面的列寫「無」。
+     設計系統沒有而新建的元件，逐項列原型 class 與數值。有變體的控制項另寫前端變體，例「『新增任務』原型 .btn-primary → cta 變體，底色 --color-cta」。規則見 openspec/config.yaml 的 rules.ui-design。
      斷點依 design/system/brand.md：桌面 min-width 768px、手機 max-width 767px；頁面自己的斷點照 brand.md 寫。驗收用的視窗寬度寫實際數字（例 1470、390）。
      原型視圖寫 design/system/handoff/manifest.json 的視圖 ID（例 account/profile、account/profile#sim-no-mail），沒有 ID 時寫 HTML 路徑與重現方式；
      來源是 Ready gate 核可的 artifact 時，寫 artifact 連結與核可的 issue 留言。
@@ -58,10 +58,18 @@ PageName
      依據無效、循環引用或還沒有人裁定的差異不進這兩張表，列為待決問題。
      沒有 UI 變更時，依 openspec/config.yaml 的 rules.ui-design，整份檔案只寫單行「本次無 UI 變更」，不寫這一節。 -->
 
-| 區塊 | 視窗寬度 | 原型視圖 | 畫面狀態 | 可驗證的預期 | 例外 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-|  | 桌面 1470 |  | 已載入 |  |  |
-|  | 手機 390 |  | 已載入 |  |  |
+| 區塊 | 視窗寬度 | 原型視圖 | 畫面狀態 | 可驗證的預期 | 原型數值 | 例外 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+|  | 桌面 1470 |  | 已載入 |  |  |  |
+|  | 手機 390 |  | 已載入 |  |  |  |
+
+### selector 對照
+
+<!-- 本體是同目錄的 style-map.json，格式見 scripts/compare-prototype-impl.mjs 檔頭；元素、資料色與例外編號只寫在那裡，這裡不重抄。
+     前端還沒有的元素先寫預定的 data-testid 或 role，實作後由 frontend-developer 校正前端的網址、步驟與 selector。
+     對照表沒有受影響的元素（只比版面）時寫「無」。 -->
+
+- 對照檔：`style-map.json`
 
 ### 已核可例外
 
