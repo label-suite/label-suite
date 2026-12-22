@@ -3547,7 +3547,7 @@ sequenceDiagram
 - **重送**：以任務與 `Idempotency-Key` 找發布過的執行；內容相同回原結果，不同是衝突。沒有期限。
 - **條件清單**：`publication_checks.py` 的純函式；發布與概覽用同一份，兩種發布都在後端檢查全部條件。
 - **抽樣**：依 `SHA-256(種子 ‖ 項目識別碼)` 排序，取前 n 筆這一輪還沒用過的；湊不到就不發布。清單位置就是這個排列的位置，與來源檔的順序無關。種子每一輪一顆，不進回應與 log。
-- **指派**：啟用中的標記員依成員清單順序輪流；試標每筆恰好「最少標記者數」位，正式標記每筆一位，同一次發布裡每個人最多差 1。
+- **指派**：試標每筆恰好「最少標記者數」位，依序挑目前筆數最少、和這一筆已選的人最少一起做過、成員清單順序在前的標記員，讓一致性不只量到固定的幾組；正式標記每筆一位，依成員清單順序輪流。同一次發布裡每個人最多差 1。
 - **資料集項目來源**：`dataset_items.py` 的 `DatasetItemSource` 只給版本、筆數、能不能發布與識別碼，型別上沒有答案、切分、受保護的值或公開內容。預設是 `NoDatasetSource`（不能發布）；`DATASET_SOURCE_STAND_IN_ENABLED` 打開時用替身，它的識別碼是 UUID 第 5 版，認得出來。
 - **留存**：回合釘住指引版本與實際筆數；抽樣快照存每筆幾位、每個輸出類型的指標與生效門檻（`effective_targets`）。
 - **發布後**：commit 之後呼叫 `publication_events.py` 的 `after_run_published`，通知在這裡接上；重送不呼叫。
@@ -3636,7 +3636,7 @@ sequenceDiagram
     S-->>Client: 400 TASK_PUBLICATION_INVALID（一次列完）
   else 通過
     S->>Src: item_ids(task, version)
-    S->>S: 取樣、輪流指派
+    S->>S: 取樣、指派
     S->>DB: 一輪、快照、回合、執行、項目、名額、狀態、紀錄
     S->>DB: COMMIT
     S->>S: after_run_published

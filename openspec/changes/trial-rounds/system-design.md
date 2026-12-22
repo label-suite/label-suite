@@ -2,7 +2,7 @@
 
 本文件是 change `trial-rounds`（issue #1146）的後端設計。用詞沿用 `system-analysis.md`：輪（發布週期）、回合、來源、替身、指派名額。端點與欄位在 `api-contract.md`；#1147 的退回草稿、試標完成、重試與結案不在這裡。
 
-**已定案、照做**（2026-12-22 #1146 留言）：每筆剛好給「最少標記者數」位、照成員清單輪流；人數照任務的成員狀態算；修訂紀錄只保存；推進的權限鍵不啟用，看是不是專案負責人；沒有資料集時寫「這個任務還沒有資料集」；測試集缺答案只在來源介面留「能不能與原因」；兩種發布的條件後端全部檢查。
+**已定案、照做**（2026-12-22 #1146 留言）：每筆剛好給「最少標記者數」位、每人筆數最多差 1，試標在這個前提下讓組合變化（T4）；人數照任務的成員狀態算；修訂紀錄只保存；推進的權限鍵不啟用，看是不是專案負責人；沒有資料集時寫「這個任務還沒有資料集」；測試集缺答案只在來源介面留「能不能與原因」；兩種發布的條件後端全部檢查。
 
 ## 決定
 
@@ -24,30 +24,30 @@
 
 都在 `backend/app/modules/task/`；沒有新的跨模組呼叫，不加 `ignore_imports`。
 
-| 層          | 檔案                                                                          | 狀態 | 做什麼                                                                                                                                |
-| :---------- | :---------------------------------------------------------------------------- | :--- | :------------------------------------------------------------------------------------------------------------------------------------ |
-| 純函式      | `run_selection.py`                                                            | 新增 | 種子、排列、取樣、輪流指派、清單摘要                                                                                                  |
-| 純函式      | `publication_checks.py`                                                       | 新增 | 兩種發布的條件清單、修訂紀錄的檢查、請求摘要；**概覽與發布用同一份**                                                                  |
-| 介面        | `dataset_items.py`                                                            | 新增 | `DatasetItemSource` 與兩個值型別                                                                                                      |
-| Service     | `service/dataset_sources.py`                                                  | 新增 | `NoDatasetSource`、`StandInDatasetSource`，依設定選一個的 `get_dataset_item_source`                                                   |
-| Service     | `service/publication.py`                                                      | 新增 | `TaskPublicationService`，擁有發布的交易                                                                                              |
-| Service     | `service/publication_facts.py`                                                | 新增 | 讀出條件需要的事實，發布與概覽共用                                                                                                    |
-| Service     | `service/publication_events.py`                                               | 新增 | commit 之後的接點 `after_run_published`；#740 在這裡接通知                                                                            |
-| Service     | `service/status_changes.py`                                                   | 新增 | 轉換狀態並寫恰好一筆紀錄；#1147 沿用                                                                                                  |
-| Service     | `service/overview.py`                                                         | 新增 | 概覽的讀取                                                                                                                            |
-| Service     | `service/conditions.py`                                                       | 修改 | 加第 4 步條件 `TASK_LEADER_ONLY`                                                                                                      |
-| Service     | `service/detail.py`、`service/settings.py`                                    | 修改 | 標頭的回合數與能不能推進；抽樣設定的實際筆數                                                                                          |
-| Repository  | `repository/publications.py`                                                  | 新增 | 發布的寫入與「這一輪用過的項目」                                                                                                      |
-| Repository  | `repository/rounds.py`                                                        | 新增 | 目前這一輪、回合列表的讀取                                                                                                            |
-| Repository  | `repository/memberships.py`                                                   | 修改 | `active_ids(task_id, task_role)`，順序同成員清單（加入時間、識別碼）                                                                  |
-| Model       | `models/tasks.py`                                                             | 修改 | `current_run_cycle_id`                                                                                                                |
-| Schemas     | `schemas/publications.py`、`schemas/overview.py`                              | 新增 | 見 `api-contract.md`                                                                                                                  |
-| Router      | `router/publications.py`、`router/overview.py`                                | 新增 | 兩個端點                                                                                                                              |
-| 錯誤        | `errors.py`、`service/problems.py`                                            | 修改 | 三個錯誤碼與規則代碼的固定訊息                                                                                                        |
-| core        | `core/config.py`、`core/audit_registry.py`                                    | 修改 | 一個設定、一筆稽核登錄，見 §給使用者的介面說明                                                                                        |
-| 沿用        | `TaskMemberWriteRepository.lock_task`、`explain_refusal`                      | 不改 | 鎖與拒絕的原因                                                                                                                        |
-| 沿用        | `ReviewRosterRepository.counts`、`effective_targets`、`AsyncIaaJobRepository` | 不改 | 名冊人數、生效門檻、計算狀態                                                                                                          |
-| 沿用 `core` | `require_permission`、`AuditRecorder`、`is_write_conflict`、`Clock`           | 不改 | 已搜過 `app/core/` 與 `app/modules/task/`：沒有既有的抽樣、輪流指派或條件清單可沿用；`iaa_stand_in.py` 是算法替身，只比照它的開關規則 |
+| 層          | 檔案                                                                          | 狀態 | 做什麼                                                                                                                            |
+| :---------- | :---------------------------------------------------------------------------- | :--- | :-------------------------------------------------------------------------------------------------------------------------------- |
+| 純函式      | `run_selection.py`                                                            | 新增 | 種子、排列、取樣、試標指派、正式標記輪流、清單摘要                                                                                |
+| 純函式      | `publication_checks.py`                                                       | 新增 | 兩種發布的條件清單、修訂紀錄的檢查、請求摘要；**概覽與發布用同一份**                                                              |
+| 介面        | `dataset_items.py`                                                            | 新增 | `DatasetItemSource` 與兩個值型別                                                                                                  |
+| Service     | `service/dataset_sources.py`                                                  | 新增 | `NoDatasetSource`、`StandInDatasetSource`，依設定選一個的 `get_dataset_item_source`                                               |
+| Service     | `service/publication.py`                                                      | 新增 | `TaskPublicationService`，擁有發布的交易                                                                                          |
+| Service     | `service/publication_facts.py`                                                | 新增 | 讀出條件需要的事實，發布與概覽共用                                                                                                |
+| Service     | `service/publication_events.py`                                               | 新增 | commit 之後的接點 `after_run_published`；#740 在這裡接通知                                                                        |
+| Service     | `service/status_changes.py`                                                   | 新增 | 轉換狀態並寫恰好一筆紀錄；#1147 沿用                                                                                              |
+| Service     | `service/overview.py`                                                         | 新增 | 概覽的讀取                                                                                                                        |
+| Service     | `service/conditions.py`                                                       | 修改 | 加第 4 步條件 `TASK_LEADER_ONLY`                                                                                                  |
+| Service     | `service/detail.py`、`service/settings.py`                                    | 修改 | 標頭的回合數與能不能推進；抽樣設定的實際筆數                                                                                      |
+| Repository  | `repository/publications.py`                                                  | 新增 | 發布的寫入與「這一輪用過的項目」                                                                                                  |
+| Repository  | `repository/rounds.py`                                                        | 新增 | 目前這一輪、回合列表的讀取                                                                                                        |
+| Repository  | `repository/memberships.py`                                                   | 修改 | `active_ids(task_id, task_role)`，順序同成員清單（加入時間、識別碼）                                                              |
+| Model       | `models/tasks.py`                                                             | 修改 | `current_run_cycle_id`                                                                                                            |
+| Schemas     | `schemas/publications.py`、`schemas/overview.py`                              | 新增 | 見 `api-contract.md`                                                                                                              |
+| Router      | `router/publications.py`、`router/overview.py`                                | 新增 | 兩個端點                                                                                                                          |
+| 錯誤        | `errors.py`、`service/problems.py`                                            | 修改 | 三個錯誤碼與規則代碼的固定訊息                                                                                                    |
+| core        | `core/config.py`、`core/audit_registry.py`                                    | 修改 | 一個設定、一筆稽核登錄，見 §給使用者的介面說明                                                                                    |
+| 沿用        | `TaskMemberWriteRepository.lock_task`、`explain_refusal`                      | 不改 | 鎖與拒絕的原因                                                                                                                    |
+| 沿用        | `ReviewRosterRepository.counts`、`effective_targets`、`AsyncIaaJobRepository` | 不改 | 名冊人數、生效門檻、計算狀態                                                                                                      |
+| 沿用 `core` | `require_permission`、`AuditRecorder`、`is_write_conflict`、`Clock`           | 不改 | 已搜過 `app/core/` 與 `app/modules/task/`：沒有既有的抽樣、指派或條件清單可沿用；`iaa_stand_in.py` 是算法替身，只比照它的開關規則 |
 
 每個檔案都在 400 行內（`tests/unit/test_size_limits.py`）；`publication.py` 只留順序，判斷與寫入都在別的檔。
 
@@ -93,7 +93,8 @@ classDiagram
     <<純函式>>
     +new_seed() str
     +draw(item_ids, used, seed str, count int | None) tuple~UUID~
-    +rotate(items, member_ids, per_item int) Iterator~Slot~
+    +assign_trial(items, member_ids, per_item int) list~Slot~
+    +rotate_official(items, member_ids) list~Slot~
     +digest(items) str
   }
   class publication_checks {
@@ -150,7 +151,7 @@ classDiagram
 |    3 | 讀任務、設定、指引、目前這一輪與最新回合                                    | —                                              |
 |    4 | 狀態允許這種發布，而且 `latestRoundNo` 等於實際的最新回合                   | `409 …_STATE_CHANGED`                          |
 |    5 | 修訂紀錄與全部條件，**一次列完**                                            | `400 TASK_PUBLICATION_INVALID`                 |
-|    6 | 從來源取識別碼，扣掉這一輪用過的，取樣                                      | 筆數不等於要求 → 例外、整筆 rollback（不縮小） |
+|    6 | 從來源取識別碼，扣掉這一輪用過的，取樣並算好全部指派                        | 筆數不等於要求 → 例外、整筆 rollback（不縮小） |
 |    7 | R1：新增一輪（資料集版本、設定版本、新種子）；R2 起與正式標記沿用           | —                                              |
 |    8 | 依序新增：抽樣快照 → 回合（試標才有）→ 執行 → 清單項目 → 指派名額           | —                                              |
 |    9 | `UPDATE task` 的狀態與目前這一輪（`WHERE status = 原狀態`），寫一筆狀態紀錄 | 更新 0 列 → 例外、rollback                     |
@@ -244,13 +245,21 @@ key(item)   = SHA-256(seed ‖ item.bytes)
 排列        = 全部項目依 key 由小到大
 試標        = 排列裡前 n 筆「這一輪還沒用過」的
 正式標記    = 排列裡全部「這一輪還沒用過」的
-第 i 筆的第 j 位（從 0 起） = members[(i × k + j) mod m]    k：每筆幾位；m：啟用中的標記員
+正式標記第 i 筆 = members[i mod m]                          m：啟用中的標記員
+試標每一筆（依清單順序）重複 k 次，挑還沒選進這一筆的人：  k：每筆幾位
+  1. 目前筆數最少的
+  2. 同樣少時，和這一筆已選的人一起做過的次數最少的
+  3. 再相同時，成員清單順序在前的
 ```
 
-- **種子**：`secrets.token_hex(16)`，開新的一輪時產生一次，存在這一輪與每一份快照；演算法版本是 `sha256-order/1`。種子不進任何回應與 log：知道種子和識別碼就能預測下一回合。
+- **種子**：`secrets.token_hex(16)`，開新的一輪時產生一次，存在這一輪與每一份快照；演算法版本是 `sha256-order/1+balanced-pairs/1`（抽樣加試標指派）。種子不進任何回應與 log：知道種子和識別碼就能預測下一回合。
 - **剛好 n 筆或沒有**：取樣少於 n 就丟例外。新的一輪有新種子，也不排除舊輪的項目（S328）。
-- **輪流**：`k ≤ m`（條件已檢查），所以同一筆不會給同一個人兩次；同一次發布裡每個人差最多 1。每次發布都從名單第一位開始。
-- **正式標記** `k = 1`。
+- **為什麼試標不用單純輪流**：4 個人、每筆 2 位時，單純輪流永遠是第 1、2 位一組、第 3、4 位一組，一致性只量得到固定的兩組，而且發布之後補救不了。照上面的規則，前 6 筆就是 6 種組合各一次。
+- **一定成立**：`k ≤ m`（條件已檢查），同一筆不會給同一個人兩次；在清單的任何一個位置停下來，每個人的筆數都最多差 1。
+- **不保證**每一對都碰得到：人多而每筆只有 2 位時，挑法會先固定一部分組合。實算：10 人、每筆 2 位，200 筆時碰到 45 對中的 41 對，之後不再增加；但所有人已經由共同的樣本連成一組。每筆 3 位時 20 筆就碰到全部 45 對。
+- **純函式**：輸入是清單、成員與 k，沒有亂數；在讀完名單之後、**第一個 `INSERT` 之前**全部算好（任務的鎖已經拿到，因為名單要在鎖住之後讀）。每次發布從零算起，不看前面回合的組合。
+- **單元測試**：任何前綴的筆數差最多 1；4 人每筆 2 位，6 筆內出現全部 6 種組合；`k = m` 時每筆是全部的人；`k = m − 1`；同樣的輸入得到同樣的結果。
+- **正式標記**每筆一位，單純輪流。
 
 | 規模（m = 100）                  | 清單項目 | 指派名額 | 每人  | SQL 句數                                      |
 | :------------------------------- | -------: | -------: | :---- | :-------------------------------------------- |
@@ -258,8 +267,12 @@ key(item)   = SHA-256(seed ‖ item.bytes)
 | 試標 2,000 筆、每筆 3 位         |    2,000 |    6,000 | 60    | 固定約 17 句，加項目 1 批、名額 2 批          |
 | 極端：試標 9,999 筆、每筆 100 位 |    9,999 |  999,900 | 9,999 | 固定約 17 句，加項目 2 批、名額 200 批，見 T3 |
 
-- 項目與名額以 Core 的 `insert(...)` 每 5,000 列一批（executemany），名額由產生器逐批交出，不整份放在記憶體。句數不隨成員數增加；整合測試鎖住前兩列的句數。
-- 10,000 筆的排列在本機約 10 毫秒；仍以 `anyio.to_thread` 執行，資料很大時不卡住其他請求。
+- 項目與名額以 Core 的 `insert(...)` 每 5,000 列一批（executemany），名額先全部算好再分批送出。句數不隨成員數增加；整合測試鎖住前兩列的句數。
+- **計算的代價**：抽樣排列 10,000 筆約 10 毫秒。試標指派是「筆數 × k × m」，10,000 筆、100 位標記員在本機的純 Python 實測如下；計算以 `anyio.to_thread` 執行，不卡住事件迴圈，但鎖會多占這段時間。
+
+| 每筆幾位（k） |       2 |       3 |     10 |     50 |      99 |           100（全部的人） |
+| :------------ | ------: | ------: | -----: | -----: | ------: | ------------------------: |
+| 計算時間      | 0.24 秒 | 0.37 秒 | 1.3 秒 | 6.8 秒 | 13.3 秒 | 0.01 秒（直接給全部的人） |
 
 ## 每次發布的留存
 
@@ -334,7 +347,7 @@ sequenceDiagram
   S->>Src: binding(task)
   S->>S: conditions(dry_run, facts)：全部成立
   S->>Src: item_ids(task, version)
-  S->>S: draw(…, count=抽樣筆數)、rotate(…, k=最少標記者數)
+  S->>S: draw(…, count=抽樣筆數)、assign_trial(…, k=最少標記者數)
   S->>Repo: 一輪、快照、回合 R1、執行、項目、名額
   Repo->>DB: INSERT（項目與名額每 5,000 列一批）
   S->>Repo: 狀態 draft → dry_run_in_progress、目前這一輪、一筆紀錄
@@ -377,7 +390,7 @@ sequenceDiagram
   Router->>S: publish
   S->>DB: 鎖、查重送、讀狀態、最新回合的計算狀態、人數、用過的項目
   S->>S: draw(count=None)：這一輪剩下的全部 80 筆
-  S->>S: rotate(k=1)：3 位標記員得 27、27、26 筆
+  S->>S: rotate_official：3 位標記員得 27、27、26 筆
   S->>DB: 快照、執行（沒有回合）、80 個項目、80 個名額
   S->>DB: waiting_iaa_confirmation → official_run_in_progress、一筆紀錄、COMMIT
   S-->>Client: 201（roundNo=null、itemCount=80）
@@ -537,14 +550,14 @@ sequenceDiagram
 
 ## 技術待決問題
 
-都已照建議設計，不必停下來等。
+T1 到 T7 都已由主 session 依維護者 2026-12-22 的授權定案。
 
-| #   | 問題                                                                                  | 採用的做法與理由                                                                                                                         | 狀態              |
-| :-- | :------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------- | :---------------- |
-| T1  | 字典寫清單憑證是「私有、以內容定址」的位置，要不要真的存一份檔                        | 不存（D9）。清單已在 `task_run_item`，可以重算摘要核對；之後真的要外部檔時，這一欄的前綴分得出來                                         | 主 session 待確認 |
-| T2  | `current_run_cycle_id` 原本規劃複合 FK                                                | 改單欄（D10）。擋不住指到別的任務的輪，但只有發布與 #1147 會寫，而且輪是同一個交易裡為這個任務開的；讀取時一併比對任務                   | 主 session 待確認 |
-| T3  | 最少標記者數與每回合筆數沒有上限，極端設定會在一個交易寫近一百萬列                    | 不加上限：規格沒有寫，一般規模是幾千到兩萬列。寫入期間會占住這個任務的鎖，SQLite 會占住整個檔案。真的遇到時再由規格定上限                | 主 session 待確認 |
-| T4  | 輪流的人固定分組：4 個人、每筆 2 位時，第 1、2 位永遠一起，和第 3、4 位沒有共同的樣本 | 照裁定「依成員清單順序輪流」。會讓跨組的一致性量不到；要改成輪轉的配對，只要換 `rotate` 並改演算法版本，建議在 #784 算真正的數值之前決定 | 主 session 待確認 |
-| T5  | 重送的保證要不要期限（建立任務是 24 小時）                                            | 不設。重送鍵本來就在執行上，執行永遠不刪                                                                                                 | 主 session 待確認 |
-| T6  | `canManageLifecycle` 的意思從「那一格開著」變成「是專案負責人」                       | 沿用同一個欄位。鍵啟用時（#1147 之後）改回讀格，前端不必改                                                                               | 主 session 待確認 |
-| T7  | 舊的輪的「已退回」與退回原因要不要一起給                                              | 不給，只給 `cycleNo`；原因是自由文字，由 #1147 連同分隔列一起加                                                                          | 主 session 待確認 |
+| #   | 問題                                                                    | 採用的做法與理由                                                                                                             | 狀態 |
+| :-- | :---------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- | :--- |
+| T1  | 字典寫清單憑證是「私有、以內容定址」的位置，要不要真的存一份檔          | 不存（D9）。清單已在 `task_run_item`，可以重算摘要核對；之後真的要外部檔時，這一欄的前綴分得出來                             | 已定 |
+| T2  | `current_run_cycle_id` 原本規劃複合 FK                                  | 改單欄（D10）。擋不住指到別的任務的輪，但只有發布與 #1147 會寫，而且輪是同一個交易裡為這個任務開的；讀取時一併比對任務       | 已定 |
+| T3  | 最少標記者數與每回合筆數沒有上限，極端設定會在一個交易寫近一百萬列      | 不加上限：規格沒有寫，一般規模是幾千到兩萬列。寫入期間會占住這個任務的鎖，SQLite 會占住整個檔案。真的遇到時再由規格定上限    | 已定 |
+| T4  | 試標怎麼分組：單純輪流會固定分組，4 個人、每筆 2 位時第 1、2 位永遠一起 | 改成先平衡筆數、再挑最少一起做過的人（見 §抽樣與指派）；正式標記維持單純輪流。否則一致性只量得到固定的幾組，發布之後補救不了 | 已定 |
+| T5  | 重送的保證要不要期限（建立任務是 24 小時）                              | 不設。重送鍵本來就在執行上，執行永遠不刪                                                                                     | 已定 |
+| T6  | `canManageLifecycle` 的意思從「那一格開著」變成「是專案負責人」         | 沿用同一個欄位。鍵啟用時（#1147 之後）改回讀格，前端不必改                                                                   | 已定 |
+| T7  | 舊的輪的「已退回」與退回原因要不要一起給                                | 不給，只給 `cycleNo`；原因是自由文字，由 #1147 連同分隔列一起加                                                              | 已定 |
