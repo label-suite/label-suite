@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { i18n } from "@/lib/i18n";
+import { plainClasses } from "@/test/plain-classes";
 
 import { chosenOf, previewPrefillOf, previewRecord } from "../label-config.test-helper";
 import { LabelPreviewPanel } from "./label-preview-panel";
@@ -59,6 +60,9 @@ async function buildOneTriple() {
   await press("E2/Arg2");
   await press("新增");
 }
+
+/** The classes that draw a box: fill, border, radius and padding. */
+const BOX = /^(?:bg|border|rounded|p[xy]?)(?:-|$)/;
 
 function areaOf(tick: HTMLElement): HTMLElement | null {
   return document.getElementById(tick.getAttribute("aria-controls") ?? "");
@@ -143,6 +147,54 @@ describe("EntityRelationPreview", () => {
     ).toEqual(["整合預覽"]);
     expect(screen.queryByRole("region", { name: "實體辨識" })).toBeNull();
     expect(screen.queryByRole("region", { name: "關係識別" })).toBeNull();
+  });
+
+  it("整合預覽有白底內框: a card with a border, 8px round, 16px inside, around the title to the ticks", () => {
+    renderUnified();
+    const frame = screen.getByRole("region", { name: "整合預覽" });
+
+    expect(plainClasses(frame, BOX)).toEqual([
+      "bg-card",
+      "border",
+      "border-border",
+      "p-(--space-md)",
+      "rounded-(--radius-md)",
+    ]);
+    expect(frame).toContainElement(screen.getByRole("heading", { name: "整合預覽" }));
+    for (const tick of screen.getAllByTestId("bypass-toggle")) expect(frame).toContainElement(tick);
+  });
+
+  it("keeps the frame whole when 「無法判定」 fades what is in it", async () => {
+    renderUnified();
+    const tick = screen.getByRole("button", { name: ENTITY_TICK });
+
+    await userEvent.setup().click(tick);
+
+    const frame = screen.getByRole("region", { name: "整合預覽" });
+    expect(areaOf(tick)).toHaveClass("opacity-50");
+    expect(frame).not.toBe(areaOf(tick));
+    expect(plainClasses(frame, /^opacity-/)).toEqual([]);
+  });
+
+  it.each([["sequence_tagging"], ["entity_recognition"], ["relation_identification"]])(
+    "其他預覽沒有白底內框: %s alone draws no frame",
+    (key) => {
+      renderUnified([key]);
+
+      expect(previewKinds()).toHaveLength(1);
+      const root = document.querySelector("[data-preview]");
+      if (root === null) throw new Error("expected a preview");
+      expect(plainClasses(root, BOX)).toEqual([]);
+    },
+  );
+
+  it("leaves the other types' previews outside the frame", () => {
+    renderUnified([...KEYS, "free_text"]);
+
+    const frame = screen.getByRole("region", { name: "整合預覽" });
+    expect(frame.querySelector("[data-preview]")).toBeNull();
+    expect(frame.parentElement?.closest("[data-preview]")).toBeNull();
+    expect(previewKinds()).toEqual(["entity_relation", "free_text"]);
   });
 
   it("[03-02-S127] ends with two ticks named by their types", () => {

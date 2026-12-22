@@ -44,8 +44,8 @@
 
 ## 4. 原文塊與整合預覽的白底內框
 
-- [ ] 4.1 先寫失敗的元件測試，再改 `SpanText` 的共用樣式（D6、Q6）：四種預覽的原文塊底色是 `--color-slate-50`（前端 `surface-subtle`）、內距上下 10px 左右 12px，圓角、字級、行高與 `--color-ink` 不變；不新增 prop。測試分別經序列標註、實體辨識、關係識別與整合預覽的元件各斷言一次；既有的圈選、高亮、錯誤色、`data-testid` 斷言不變。路徑：`frontend/src/features/task-management/task-new/label-config/preview/span-text.tsx`、新增 `frontend/src/features/task-management/task-new/label-config/preview/span-text.test.tsx` [@frontend-developer]
-- [ ] 4.2 先寫失敗的元件測試，再於 `EntityRelationPreview` 的根元素加原型 `.preview-unified` 那一層（D6）：白底（`card`）、1px `--color-border` 框、`--radius-md` 圓角、內距 16px，框住標題到「無法判定」那一列；勾「實體辨識：無法判定」後框內內容變淡、框不變淡；測試同時斷言序列標註、單獨的實體辨識與單獨的關係識別沒有這一層。路徑：`frontend/src/features/task-management/task-new/label-config/preview/entity-relation-preview.tsx`、`frontend/src/features/task-management/task-new/label-config/preview/entity-relation-preview.test.tsx`（既有，補斷言） [@frontend-developer]
+- [x] 4.1 先寫失敗的元件測試，再改 `SpanText` 的共用樣式（D6、Q6）：四種預覽的原文塊底色是 `--color-slate-50`（前端 `surface-subtle`）、內距上下 10px 左右 12px，圓角、字級、行高與 `--color-ink` 不變；不新增 prop。測試分別經序列標註、實體辨識、關係識別與整合預覽的元件各斷言一次；既有的圈選、高亮、錯誤色、`data-testid` 斷言不變。路徑：`frontend/src/features/task-management/task-new/label-config/preview/span-text.tsx`、新增 `frontend/src/features/task-management/task-new/label-config/preview/span-text.test.tsx` [@frontend-developer]
+- [x] 4.2 先寫失敗的元件測試，再於 `EntityRelationPreview` 的根元素加原型 `.preview-unified` 那一層（D6）：白底（`card`）、1px `--color-border` 框、`--radius-md` 圓角、內距 16px，框住標題到「無法判定」那一列；勾「實體辨識：無法判定」後框內內容變淡、框不變淡；測試同時斷言序列標註、單獨的實體辨識與單獨的關係識別沒有這一層。路徑：`frontend/src/features/task-management/task-new/label-config/preview/entity-relation-preview.tsx`、`frontend/src/features/task-management/task-new/label-config/preview/entity-relation-preview.test.tsx`（既有，補斷言） [@frontend-developer]
 
 ## 5. 兩頁的計算樣式 E2E
 
