@@ -20,11 +20,9 @@ from sqlalchemy import Engine, event
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.util import await_only
 
-from app.modules.task.dataset_items import DatasetItemSource
 from tests.conftest import make_test_database_settings
 from tests.support.browser import Browser
 from tests.support.closing import Closer, add_running_task
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.iaa import worker_app
 from tests.support.lifecycle import closure, send_closure
 from tests.support.mail import PublishSpy
@@ -169,12 +167,10 @@ async def test_a_publication_during_the_reading_is_not_half_seen(
     app: FastAPI,
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
-    serve_source: Callable[[DatasetItemSource], None],
     before: str,
     step: str,
 ) -> None:
     """The publication arrives after the task was read and before ``before`` is."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
     task, body = await _prepared(audit_client, audit_db, step)
     expected = await _read(task.leader, task)
     engine: Engine = app.state.engine.sync_engine
@@ -248,11 +244,9 @@ async def test_the_task_header_is_one_reading_too(
     app: FastAPI,
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
-    serve_source: Callable[[DatasetItemSource], None],
     step: str,
 ) -> None:
     """``getTask`` never pairs the old status with the new round."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
     task, body = await _prepared(audit_client, audit_db, step)
 
     async def header() -> tuple[str, int | None]:

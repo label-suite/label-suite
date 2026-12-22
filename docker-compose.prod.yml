@@ -12,10 +12,10 @@
 # (system-design D7). Both tiers run Redis, a Celery worker and the daily scheduler
 # next to the backend (email-celery-worker design D11; ADR-008 D11).
 #
-# POSTGRES_PASSWORD and AUTH_SECRET have no default: unset or empty makes Compose
-# fail interpolation before any container is created (system-design D4;
-# login-auth-guard design D4; Hard Rule 8 - both come from .env, never from this
-# file).
+# POSTGRES_PASSWORD, AUTH_SECRET and DATASET_DIGEST_KEY have no default: unset or
+# empty makes Compose fail interpolation before any container is created
+# (system-design D4; login-auth-guard design D4; dataset-import system-design;
+# Hard Rule 8 - all three come from .env, never from this file).
 
 # Own project name, so this tier never reuses the Lite tier's containers or its
 # named volume.
@@ -36,6 +36,12 @@ x-database-url: &database-url
 services:
   db:
     image: postgres:16
+    # When a write fails, PostgreSQL by default logs the refused row or the invalid
+    # value, which for a protected dataset row is the answer (Hard Rule 6). terse
+    # drops the DETAIL and CONTEXT lines that quote it; the other setting keeps bound
+    # parameters out of logged statements. scripts/check-dataset-db-log.sh proves both
+    # on the running stack. An external database needs the same two settings.
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_parameter_max_length=0"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-label_suite}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -94,6 +100,9 @@ services:
       # No default on purpose: unset or empty makes Compose fail interpolation
       # before any container is created (login-auth-guard design D4; Hard Rule 8).
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required for the production tier}
+      # The key of every dataset digest: required for the same reason, and passed to
+      # this service only (dataset-import system-design).
+      DATASET_DIGEST_KEY: ${DATASET_DIGEST_KEY:?DATASET_DIGEST_KEY is required for the production tier}
       # Optional; empty counts as unset (design D4).
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}

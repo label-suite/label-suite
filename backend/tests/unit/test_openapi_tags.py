@@ -169,6 +169,7 @@ EXPECTED_OPERATION_TAGS = {
     ("GET", "/api/v1/tasks/{taskId}"): ["task"],
     ("DELETE", "/api/v1/tasks/{taskId}"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-overview"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/task-dataset-lineage"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-publications"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-cycle-closures"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-iaa-retries"): ["task"],

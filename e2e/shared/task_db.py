@@ -27,15 +27,18 @@ status. ``add-invitation`` writes pending invitations and prints their link code
 opens the link, or one that needs many rows in the member list, so no mail has to be sent
 for them. Like the backend, it stores only each code's hash.
 
-``--record-count`` declares how many records the dataset has, which is what gives a task
-the stand-in dataset; without it a task has none, as before. Trial rounds are published
-and closed through the real API; ``finish-round`` and ``set-pool`` write only what nothing
-can do yet (trial-rounds design D9): ending the latest round with its IAA status, until
-reviews can be finalized (#781), and a pool the settings API refuses to leave empty.
-The IAA values ``finish-round`` stores, one per output type of the cycle's configuration,
-are made-up numbers. ``submit-work`` and ``exclude-work`` write only slots of the run the
-task is on now (task-lifecycle system-design, test data): the first few as submitted with a
-made-up answer, and every one not submitted as excluded.
+``add-dataset`` gives a task a dataset through the application's real import: the same
+service that creating a task with a dataset uses reads, splits, stores and seals made-up
+records, and the sealed version is bound to the task. A task made by ``add`` has none.
+Trial rounds are published and closed through the real API; ``finish-round`` and
+``set-pool`` write only what nothing can do yet (trial-rounds design D9): ending the latest
+round with its IAA status, until reviews can be finalized (#781), and a pool the settings
+API refuses to leave empty, which ``set-pool --use-up`` makes by putting every item that is
+left into the latest round's list (dataset-import design D7), as a sealed dataset's total
+can no longer be changed. The IAA values ``finish-round`` stores, one per output type of the
+cycle's configuration, are made-up numbers. ``submit-work`` and ``exclude-work`` write only
+slots of the run the task is on now (task-lifecycle system-design, test data): the first few
+as submitted with a made-up answer, and every one not submitted as excluded.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
@@ -47,7 +50,9 @@ standard output.
 import argparse
 import asyncio
 import hashlib
+import io
 import json
+import logging
 import os
 import sys
 import uuid
@@ -77,17 +82,27 @@ def _refuse_other_databases() -> None:
 # Before the imports below, so a refused run loads neither the backend nor a database driver.
 _refuse_other_databases()
 
-from sqlalchemy import ColumnElement, and_, delete, select, update
+from pydantic import SecretStr
+from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.audit import AuditEvent
-from app.core.config import DatabaseSettings, load_settings
+from app.core.audit import AuditActor, AuditEvent
+from app.core.config import SECRET_MIN_LENGTH, DatabaseSettings, load_settings
+from app.core.dataset_digest_key import KEY_FILE_NAME
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
 from app.core.permissions import PERMISSION_REGISTRY
+from app.core.stored_secret import StoredSecretSpec, resolve_stored_secret
 from app.core.tokens import hash_token, new_opaque_token
+from app.core.upload_storage import UploadStorage
 from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
+from app.modules.dataset.classification import ColumnNeeds, FileClassification, FileReview
+from app.modules.dataset.import_plan import FilePlan, ImportPlan, UploadedFile
+from app.modules.dataset.service import DatasetImportService
+from app.modules.dataset.service.importing import ImportContext
+from app.modules.dataset.service.source import version_item_ids
+from app.modules.task.guideline_attachments import GUIDELINE_ATTACHMENT_POLICY
 from app.modules.task.models import (
     AnnotationRecord,
     Task,
@@ -149,8 +164,6 @@ async def _add_one(db: AsyncSession, args: argparse.Namespace, name: str) -> uui
     """Add one task with its first configuration and guideline versions and its members."""
     creator = await _user_id(db, args.creator)
     payload: dict[str, object] = {"input_type": "single", "outputs": args.outputs.split(",")}
-    if args.record_count is not None:
-        payload["dataset_record_count"] = args.record_count
     task_id = uuid.uuid4()
     version_id = uuid.uuid4()
     guideline_id = uuid.uuid4()
@@ -218,6 +231,60 @@ async def _add(db: AsyncSession, args: argparse.Namespace) -> object:
         else [f"{args.name} {n:02d}" for n in range(1, args.count + 1)]
     )
     return [{"id": str(await _add_one(db, args, name)), "name": name} for name in names]
+
+
+def _made_up_file(rows: int) -> tuple[UploadedFile, ImportPlan]:
+    """Return ``rows`` made-up records and the declarations that import them."""
+    content = json.dumps([{"text": f"第 {n} 句範例文字"} for n in range(1, rows + 1)]).encode()
+    file = UploadedFile(
+        "made-up.json", io.BytesIO(content), len(content), hashlib.sha256(content).hexdigest()
+    )
+    review = FileReview("deidentified_before_upload", "The content is made up.")
+    plan = ImportPlan(
+        (), (FilePlan(FileClassification(("text",), (), (), ()), review, None),), ColumnNeeds()
+    )
+    return file, plan
+
+
+async def _add_dataset(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Import ``--rows`` made-up records for a task through the real import and bind the version.
+
+    The import seals the version in the same transaction, as creating a task does, so the
+    task ends up with a sealed dataset and its public and protected halves where the
+    application puts them.
+    """
+    if args.rows < 1:
+        raise SystemExit("add-dataset needs --rows of at least 1")
+    task = await _task(db, args.task)
+    if task.dataset_version_id is not None:
+        raise SystemExit(f"task already has a dataset: {args.task}")
+    # The backend's own defaults for the storage root and the Lite-tier key file, read
+    # without the full settings, which would ask for a CORS origin this helper never uses.
+    configured = os.environ.get("DATASET_DIGEST_KEY")
+    key = resolve_stored_secret(
+        load_settings(DatabaseSettings),
+        StoredSecretSpec(
+            variable="DATASET_DIGEST_KEY",
+            file_name=KEY_FILE_NAME,
+            min_length=SECRET_MIN_LENGTH,
+            configured=SecretStr(configured) if configured else None,
+            logger=logging.getLogger(__name__),
+        ),
+    )
+    storage = UploadStorage(Path(os.environ.get("UPLOAD_STORAGE_ROOT", "./data/uploads")))
+    service = DatasetImportService(storage, key, GUIDELINE_ATTACHMENT_POLICY)
+    file, plan = _made_up_file(args.rows)
+    creator = await db.get_one(User, task.created_by_user_id)
+    actor = AuditActor.user(creator.id, creator.role)
+    context = ImportContext(creator.id, actor, task.id, datetime.now(UTC))
+    dataset_id = uuid.uuid4()
+    with await service.prepare([file], plan) as prepared:
+        stored = await service.store(prepared, [], dataset_id)
+        sealed = await service.write(db, prepared, stored, dataset_id, context)
+        task.dataset_version_id = sealed.version_id
+        await db.commit()
+        stored.retain()
+    return {"id": args.task, "versionId": str(sealed.version_id), "items": sealed.item_count}
 
 
 async def _show(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -530,26 +597,55 @@ async def _exclude_work(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"id": args.task, "excluded": len(slots)}
 
 
+async def _use_up_pool(db: AsyncSession, task: Task) -> int:
+    """Put every item the cycle has not used yet into the latest round's list; return how many."""
+    cycle = await db.get_one(TaskRunCycle, task.current_run_cycle_id)
+    run = await db.scalar(
+        select(TaskRun)
+        .join(TaskTrialRound, TaskTrialRound.id == TaskRun.trial_round_id)
+        .where(TaskRun.task_run_cycle_id == cycle.id)
+        .order_by(TaskTrialRound.round_no.desc())
+        .limit(1)
+    )
+    if run is None:
+        raise SystemExit(f"no round in task: {task.id}")
+    taken = set(
+        await db.scalars(
+            select(TaskRunItem.dataset_item_id).where(TaskRunItem.task_run_cycle_id == cycle.id)
+        )
+    )
+    position = await db.scalar(
+        select(func.max(TaskRunItem.list_position)).where(TaskRunItem.task_run_id == run.id)
+    )
+    left = [
+        item for item in await version_item_ids(db, cycle.dataset_version_id) if item not in taken
+    ]
+    for offset, item_id in enumerate(left, start=1):
+        db.add(
+            TaskRunItem(
+                task_run_id=run.id,
+                dataset_item_id=item_id,
+                task_run_cycle_id=cycle.id,
+                list_position=(position or 0) + offset,
+            )
+        )
+    run.item_count += len(left)
+    # The pool counts what the rounds drew by their sample counts, so the round says so too.
+    latest = await db.get_one(TaskTrialRound, run.trial_round_id)
+    latest.sampling_value += len(left)
+    return len(left)
+
+
 async def _set_pool(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Store the sample count, the declared record count, or both, bypassing the save rules."""
-    if args.sampling_value is None and args.record_count is None:
-        raise SystemExit("set-pool needs --sampling-value or --record-count")
+    """Store the sample count, or use up the pool, bypassing the save rules."""
+    if args.sampling_value is None and not args.use_up:
+        raise SystemExit("set-pool needs --sampling-value or --use-up")
     task = await _task(db, args.task)
     if args.sampling_value is not None:
         task.sampling_value = args.sampling_value
-    if args.record_count is not None:
-        version = await db.get_one(TaskConfigVersion, task.current_config_version_id)
-        version.config_payload = {
-            **version.config_payload,
-            "dataset_record_count": args.record_count,
-        }
-        version.content_digest = _digest(version.config_payload)
+    added = await _use_up_pool(db, task) if args.use_up else 0
     await db.commit()
-    return {
-        "id": args.task,
-        "samplingValue": args.sampling_value,
-        "recordCount": args.record_count,
-    }
+    return {"id": args.task, "samplingValue": args.sampling_value, "usedUp": added}
 
 
 async def _add_invitation(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -639,10 +735,16 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     )
     exclude.add_argument("--task", required=True, help="the task's id")
     exclude.set_defaults(run=_exclude_work)
-    pool = commands.add_parser("set-pool", help="store the sample count and the record count")
+    dataset = commands.add_parser("add-dataset", help="import made-up records and bind them")
+    dataset.add_argument("--task", required=True, help="the task's id")
+    dataset.add_argument("--rows", type=int, default=100, help="how many records")
+    dataset.set_defaults(run=_add_dataset)
+    pool = commands.add_parser("set-pool", help="store the sample count, or use up the pool")
     pool.add_argument("--task", required=True, help="the task's id")
     pool.add_argument("--sampling-value", type=int)
-    pool.add_argument("--record-count", type=int)
+    pool.add_argument(
+        "--use-up", action="store_true", help="put every item left into the latest round's list"
+    )
     pool.set_defaults(run=_set_pool)
 
 
@@ -661,9 +763,6 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("--count", type=int, default=1, help="how many tasks, numbered")
     add.add_argument(
         "--reviewer-guideline", default="", help="the reviewers' guideline text of version 1"
-    )
-    add.add_argument(
-        "--record-count", type=int, help="the declared record count; no dataset when left out"
     )
     add.set_defaults(run=_add)
 

@@ -18,6 +18,7 @@ tables before and after each test, because PostgreSQL runs share one database.
 
 import logging
 import sqlite3
+import threading
 import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -25,11 +26,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import event, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core import db as core_db
+from app.core.config import DatabaseSettings
 from app.core.worker_db import WorkerDatabase
 from app.modules.account.models import User
 from tests.conftest import make_test_database_settings, run_alembic
@@ -165,7 +167,7 @@ async def test_a_lite_write_locked_past_the_timeout_is_rolled_back_and_released(
         await run_alembic(engine, "upgrade", "head")
     finally:
         await engine.dispose()
-    database = WorkerDatabase(settings)
+    database = WorkerDatabase(settings, busy_timeout_seconds=1)
     holder = sqlite3.connect(settings.sqlite_path, isolation_level=None)
     holder.execute("BEGIN IMMEDIATE")
     started = time.monotonic()
@@ -177,10 +179,55 @@ async def test_a_lite_write_locked_past_the_timeout_is_rolled_back_and_released(
             db.add(new_user("locked@example.com"))
             db.commit()
         waited = time.monotonic() - started
-        assert core_db.SQLITE_BUSY_TIMEOUT_SECONDS - 0.5 <= waited < 10
+        assert 0.5 <= waited < 10
         assert checked_out(database) == 0
         holder.execute("ROLLBACK")
         assert emails(database) == []
     finally:
+        holder.close()
+        database.dispose()
+
+
+def test_a_lite_worker_session_has_foreign_keys_and_a_thirty_second_busy_timeout(
+    tmp_path: Path,
+) -> None:
+    """Scenario: SQLite 同步連線啟用外鍵並設有界的等鎖時間."""
+    settings = DatabaseSettings(database_url=None, sqlite_path=tmp_path / "lite.db")
+    database = WorkerDatabase(settings)
+    bounded = WorkerDatabase(settings, busy_timeout_seconds=1)
+    try:
+        with database.session() as db:
+            assert db.scalar(text("PRAGMA foreign_keys")) == 1
+            assert db.scalar(text("PRAGMA busy_timeout")) == 30_000
+            assert db.scalar(text("PRAGMA journal_mode")) == "delete"
+        with bounded.session() as db:
+            assert db.scalar(text("PRAGMA busy_timeout")) == 1_000
+    finally:
+        database.dispose()
+        bounded.dispose()
+
+
+async def test_a_lite_worker_write_waits_for_the_other_writer_and_then_succeeds(
+    tmp_path: Path,
+) -> None:
+    """Scenario: Lite 層 worker 與 API 同時寫入同一個 SQLite 檔 (the lock is released in time)."""
+    settings = DatabaseSettings(database_url=None, sqlite_path=tmp_path / "lite.db")
+    engine = core_db.create_engine(settings)
+    try:
+        await run_alembic(engine, "upgrade", "head")
+    finally:
+        await engine.dispose()
+    database = WorkerDatabase(settings)
+    holder = sqlite3.connect(settings.sqlite_path, isolation_level=None, check_same_thread=False)
+    holder.execute("BEGIN IMMEDIATE")
+    release = threading.Timer(0.5, holder.execute, args=("COMMIT",))
+    release.start()
+    try:
+        with database.session() as db:
+            db.add(new_user("waited@example.com"))
+            db.commit()
+        assert emails(database) == ["waited@example.com"]
+    finally:
+        release.join()
         holder.close()
         database.dispose()

@@ -1,11 +1,10 @@
 """Task-detail schemas of the task module (schemas layer; api-contract.md §getTask).
 
 The response is an explicit allowlist (security-agent-rules S4): the task's ID, name,
-status, annotation stage and current round number, and the caller's own roles and three
-booleans. Project
-leaders and reviewers get the same fields. No creator, member, archive, configuration,
-guideline, sampling, isolation or dataset field is part of it, and no answer of any kind
-(Hard Rule 6).
+status, annotation stage, current round number and item total, and the caller's own roles and
+three booleans. Project leaders and reviewers get the same fields. No creator, member,
+archive, configuration, guideline, sampling or isolation field is part of it, nothing else of
+the dataset, and no answer of any kind (Hard Rule 6).
 """
 
 import uuid
@@ -46,6 +45,8 @@ class TaskDetailData(ResponseModel):
             draft.
         current_round_no: The latest dry-run round of the current publication cycle, or
             ``None`` when there is none.
+        total_item_count: How many records the task's dataset has, or ``None`` without one;
+            never the count declared when the task was created.
         viewer: The caller's own roles and permissions in the task.
     """
 
@@ -54,4 +55,5 @@ class TaskDetailData(ResponseModel):
     status: TaskStatus
     annotation_stage: AnnotationStage | None
     current_round_no: int | None
+    total_item_count: int | None
     viewer: TaskViewerData

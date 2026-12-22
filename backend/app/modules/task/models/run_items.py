@@ -24,8 +24,9 @@ class TaskRunItem(Base):
     ``(task_run_cycle_id, dataset_item_id)`` keeps a dry run and the official run of one
     cycle from selecting the same item, which no constraint across two tables can do. The
     composite foreign key to ``task_run(id, task_run_cycle_id)`` keeps that copy equal to
-    the run's cycle. ``dataset_item_id`` has no foreign key until the dataset tables land.
-    Deleting a run deletes its items.
+    the run's cycle. Deleting a run deletes its items; an item that is in a run cannot be
+    deleted from its dataset. The foreign key to ``dataset_item`` uses ``use_alter`` for the
+    reason given at ``Task.dataset_version_id``.
     """
 
     __tablename__ = "task_run_item"
@@ -56,8 +57,14 @@ class TaskRunItem(Base):
     )
     dataset_item_id: Mapped[uuid.UUID] = mapped_column(
         Uuid,
+        ForeignKey(
+            "dataset_item.id",
+            ondelete="RESTRICT",
+            name="fk_task_run_item_dataset_item_id_dataset_item",
+            use_alter=True,
+        ),
         primary_key=True,
-        comment="Public dataset item; no foreign key until the dataset tables land.",
+        comment="Public dataset item placed in the run.",
     )
     task_run_cycle_id: Mapped[uuid.UUID] = mapped_column(
         Uuid,

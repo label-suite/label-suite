@@ -1,7 +1,8 @@
 """Write trial rounds the way publishing leaves them, for tests that only read them (#1146).
 
 ``add_trial_round`` publishes the next round of the task's current cycle, opening one when
-there is none, and points the task at it, so several rounds share a cycle.
+there is none, and points the task at it, so several rounds share a cycle. The cycle freezes
+the task's dataset version, or one of its own when the task has none.
 ``close_current_cycle`` is what going back to draft does (#1147): the cycle closes, the task
 points at none and is a draft again. ``add_official_run`` publishes the official run after
 them. Each writes one item with one slot per entry of ``holders``, by default a single slot
@@ -33,6 +34,8 @@ from app.modules.task.models import (
 )
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.repository import PublicationRepository, RunProgressRepository
+from tests.factories.datasets import stored_items
+from tests.support.bound_dataset import write_dataset
 
 __all__ = [
     "ENDED",
@@ -54,6 +57,9 @@ ENDED = datetime(2026, 12, 20, 8, 0, tzinfo=UTC)
 SEED = "CANARY-seed"
 """The selection seed of every written cycle; no response may carry it."""
 
+ITEMS = 8
+"""How many records the dataset of a cycle has when its task has none; each slot takes one."""
+
 _DIGEST = "0" * 64
 
 
@@ -67,18 +73,21 @@ class RoundRow:
     slots: tuple[uuid.UUID, ...] = ()
 
 
-async def _current_cycle(db: AsyncSession, task: Task, dataset_version_id: uuid.UUID) -> uuid.UUID:
+async def _current_cycle(db: AsyncSession, task: Task) -> uuid.UUID:
     """Return the cycle the task points at, opening and pointing at a new one without it."""
     if task.current_run_cycle_id is not None:
         return task.current_run_cycle_id
     highest = await db.scalar(
         select(func.max(TaskRunCycle.cycle_no)).where(TaskRunCycle.task_id == task.id)
     )
+    version_id = task.dataset_version_id
+    if version_id is None:
+        version_id = (await write_dataset(db, task.created_by_user_id, rows=ITEMS)).version_id
     cycle = TaskRunCycle(
         id=uuid.uuid4(),
         task_id=task.id,
         cycle_no=(highest or 0) + 1,
-        dataset_version_id=dataset_version_id,
+        dataset_version_id=version_id,
         config_version_id=task.current_config_version_id,
         selection_seed=SEED,
         selection_algorithm_version="v1",
@@ -91,13 +100,29 @@ async def _current_cycle(db: AsyncSession, task: Task, dataset_version_id: uuid.
     return cycle.id
 
 
+async def _free_items(db: AsyncSession, cycle_id: uuid.UUID) -> list[uuid.UUID]:
+    """Return the items of the cycle's dataset that none of its runs holds, in source order."""
+    version_id = await db.scalar(
+        select(TaskRunCycle.dataset_version_id).where(TaskRunCycle.id == cycle_id)
+    )
+    assert version_id is not None
+    used = set(
+        await db.scalars(
+            select(TaskRunItem.dataset_item_id).where(TaskRunItem.task_run_cycle_id == cycle_id)
+        )
+    )
+    items = await stored_items(db, version_id)
+    return [item.item_id for item in items if item.item_id not in used]
+
+
 async def _add_slots(
     db: AsyncSession, run: TaskRun, holders: Sequence[uuid.UUID | None]
 ) -> tuple[uuid.UUID, ...]:
-    """Write one item with one slot per holder; ``None`` leaves the slot unassigned."""
+    """Write the next free item with one slot per holder; ``None`` leaves the slot unassigned."""
     slots: list[uuid.UUID] = []
-    for position, holder in enumerate(holders, start=1):
-        item_id = uuid.uuid4()
+    free = await _free_items(db, run.task_run_cycle_id)
+    assert len(holders) <= len(free), "the dataset has too few records left for the slots"
+    for position, (holder, item_id) in enumerate(zip(holders, free, strict=False), start=1):
         db.add(
             TaskRunItem(
                 task_run_id=run.id,
@@ -170,7 +195,6 @@ async def add_trial_round(
     per_item: int = 2,
     ended: bool = False,
     iaa_status: str = "pending",
-    dataset_version_id: uuid.UUID | None = None,
     holders: Sequence[uuid.UUID | None] = (None,),
 ) -> RoundRow:
     """Write and commit the next round of the task's current cycle with its dry run.
@@ -182,8 +206,6 @@ async def add_trial_round(
         per_item: How many annotators each item was given to.
         ended: Whether the round has ended, at ``ENDED``.
         iaa_status: The stored computation status: ``pending``, ``done`` or ``failed``.
-        dataset_version_id: The dataset version a new cycle freezes; a random one when
-            omitted.
         holders: The annotator membership of each slot; ``None`` for one nobody holds.
 
     Returns:
@@ -191,7 +213,7 @@ async def add_trial_round(
     """
     await db.commit()
     task = await db.get_one(Task, task_id, populate_existing=True)
-    cycle_id = await _current_cycle(db, task, dataset_version_id or uuid.uuid4())
+    cycle_id = await _current_cycle(db, task)
     highest = await db.scalar(
         select(func.max(TaskTrialRound.round_no)).where(
             TaskTrialRound.task_run_cycle_id == cycle_id

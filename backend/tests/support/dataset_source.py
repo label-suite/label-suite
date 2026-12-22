@@ -1,71 +1,55 @@
-"""A dataset item source the tests control (trial-rounds design D5, D9).
+"""The task's own dataset with a fault the real one never has (trial-rounds design D5, D9).
 
-``ScriptedDatasetSource`` follows ``DatasetItemSource`` and nothing more, and keeps made-up
-protected values next to its items, all starting with ``CANARY-GOLD-``: selecting and
-publishing have no way to reach them, so finding one anywhere is a leak. The values are
-plainly made up and hold no ground-truth answer (Hard Rule 6).
+``ScriptedDatasetSource`` reads the bound dataset like the shipped source and replaces what a
+test sets: a withdrawn version, a count that no longer fits or items that do not match it.
 """
 
+import dataclasses
 import uuid
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Sequence
+from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.dataset_items import DatasetBinding, DatasetBlockReason
+from app.modules.task.service.dataset_sources import BoundDatasetSource
 
-__all__ = ["GOLD", "ScriptedDatasetSource", "item_ids"]
-
-GOLD = "CANARY-GOLD-"
-"""How every protected value of the source starts."""
-
-
-def item_ids(count: int) -> list[uuid.UUID]:
-    """Return ``count`` new item identifiers."""
-    return [uuid.uuid4() for _ in range(count)]
+__all__ = ["ScriptedDatasetSource"]
 
 
 @dataclass
 class ScriptedDatasetSource:
-    """Gives every task the same dataset.
+    """Gives every task its own dataset, except for what is set here.
 
     Attributes:
-        items: The identifiers ``item_ids`` gives, in this order.
-        item_count: The count ``binding`` gives; the number of ``items`` when ``None``.
-        block_reason: Why the dataset cannot be published now, if it cannot.
-        test_items: Which items are marked as test data, a value no method gives.
-        version_id: The dataset version.
+        item_count: The count ``binding`` gives instead of the real one.
+        block_reason: Why the dataset cannot be published now.
+        items: The identifiers ``item_ids`` gives instead of the real ones.
+        missing: Whether the dataset is gone.
     """
 
-    items: Sequence[uuid.UUID]
     item_count: int | None = None
     block_reason: DatasetBlockReason | None = None
-    test_items: frozenset[uuid.UUID] = frozenset()
-    version_id: uuid.UUID = field(default_factory=uuid.uuid4)
-
-    @property
-    def protected(self) -> Mapping[uuid.UUID, dict[str, str]]:
-        """What a real source holds about each item and must never give out."""
-        return {
-            item: {
-                "answer": f"{GOLD}answer-{index}",
-                "split": f"{GOLD}{'test' if item in self.test_items else 'train'}",
-                "source_reference": f"{GOLD}row-{index}",
-            }
-            for index, item in enumerate(self.items)
-        }
+    items: Sequence[uuid.UUID] | None = None
+    missing: bool = False
 
     async def binding(
         self, db: AsyncSession, task_id: uuid.UUID, version_id: uuid.UUID | None = None
     ) -> DatasetBinding | None:
-        """Return the one dataset, or ``None`` for another version."""
-        if version_id is not None and version_id != self.version_id:
+        """Return the task's dataset with the count and the reason set here."""
+        found = await BoundDatasetSource().binding(db, task_id, version_id)
+        if found is None or self.missing:
             return None
-        count = len(self.items) if self.item_count is None else self.item_count
-        return DatasetBinding(self.version_id, count, self.block_reason)
+        return dataclasses.replace(
+            found,
+            item_count=found.item_count if self.item_count is None else self.item_count,
+            block_reason=self.block_reason or found.block_reason,
+        )
 
     async def item_ids(
         self, db: AsyncSession, task_id: uuid.UUID, version_id: uuid.UUID
     ) -> Sequence[uuid.UUID]:
-        """Return the identifiers in the source's own order."""
-        return list(self.items)
+        """Return the identifiers set here, or the real ones."""
+        if self.items is not None:
+            return self.items
+        return await BoundDatasetSource().item_ids(db, task_id, version_id)

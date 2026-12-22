@@ -39,6 +39,11 @@ from app.modules.task.schemas.creation_options import (
     TaskSettingField,
     TextField,
 )
+from app.modules.task.schemas.dataset_lineage import (
+    TaskDatasetLineageData,
+    TaskDatasetSourceData,
+    TaskDatasetVersionData,
+)
 from app.modules.task.schemas.detail import TaskDetailData, TaskViewerData
 from app.modules.task.schemas.lifecycle import (
     CycleCloseReason,
@@ -136,14 +141,22 @@ from app.modules.task.schemas.settings_sections import (
 )
 from app.modules.task.schemas.task_create import (
     ATTACHMENT_GROUPS,
+    DATASET_FILES,
     FIELD_ROLES_MAX_KEYS,
+    REVIEW_EVIDENCE,
     ROW_SOURCE_MAX_DEPTH,
     AttachmentGroup,
     FieldRole,
+    ReviewOutcome,
     TaskCreateAttachment,
+    TaskCreateDataset,
+    TaskCreateDatasetFile,
+    TaskCreateDatasetFileFields,
     TaskCreatedData,
     TaskCreateFields,
     TaskCreateForm,
+    TaskDatasetClassification,
+    TaskDatasetReview,
     TaskThreadFields,
 )
 
@@ -161,6 +174,17 @@ __all__ = [
     "TaskCycleClosureData",
     "TaskIaaRetryCreate",
     "TaskIaaRetryData",
+    "TaskDatasetLineageData",
+    "TaskDatasetSourceData",
+    "TaskDatasetVersionData",
+    "DATASET_FILES",
+    "REVIEW_EVIDENCE",
+    "ReviewOutcome",
+    "TaskCreateDataset",
+    "TaskCreateDatasetFile",
+    "TaskCreateDatasetFileFields",
+    "TaskDatasetClassification",
+    "TaskDatasetReview",
     "PublicationConditionKey",
     "RoundIaaStatus",
     "TaskOverviewData",

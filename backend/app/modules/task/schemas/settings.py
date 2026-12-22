@@ -4,14 +4,15 @@ The requests are the whole of one section, camelCase only, with every undeclared
 refused; their checks against the stored settings are rules, not schema, so a value the
 rules refuse is a ``400``, not a ``422``.
 
-The detail is an explicit allowlist (security-agent-rules S4) of seventeen fields: the
+The detail is an explicit allowlist (security-agent-rules S4) of eighteen fields: the
 stored name, three choices, column roles, list title, thread columns, whole
 configuration and configuration file name, the creator as named now, two times, the
-opaque ``revision``, and the guideline, sampling and review sections with the reset marks.
+opaque ``revision``, the guideline, sampling and review sections with the reset marks, and the
+total of the bound dataset.
 Project leaders and reviewers get the same fields: both guideline groups (the reviewer
 group may hold grading notes, so annotators never reach this read), the sampling values
 with the last isolation change and each output type's agreement thresholds, and only the
-counts of the review roster. No dataset count, row source, member, Email, storage key or
+counts of the review roster. No declared count, row source, member, Email, storage key or
 identifier is part of it, and no answer of any kind (Hard Rule 6).
 """
 
@@ -209,6 +210,8 @@ class TaskSettingsDetailData(ResponseModel):
         sampling: The sampling section.
         review: The counts of the review roster.
         reset_settings: The settings a basic-info save reset that were not saved again.
+        total_item_count: How many records the task's dataset has, or ``None`` without one;
+            never the count declared when the task was created.
     """
 
     name: str
@@ -228,6 +231,7 @@ class TaskSettingsDetailData(ResponseModel):
     sampling: TaskSamplingData
     review: TaskReviewSummaryData
     reset_settings: list[ResetSetting]
+    total_item_count: int | None
 
 
 class TaskLabelConfigUpdate(RequestModel):

@@ -14,7 +14,7 @@ import { signIn } from "../shared/fixtures/roles.ts";
 import { nextStep, openDetail } from "../shared/task-detail-page.ts";
 import { DESKTOP, member, toast } from "../shared/task-list-page.ts";
 import { SINGLE_OUTPUT, apiOrigin, createConfiguredTask, csrfOf } from "../shared/task-settings.ts";
-import { setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { addDataset, setTaskMember, type TestTask } from "../shared/tasks.ts";
 import {
   addTeam,
   createReadyTask,
@@ -115,7 +115,7 @@ test("[03-03-S217] 試標不得吃光正式標記池: the button is off and says
 
 test("[03-03-S218] 正式池為 0 擋下發布", async ({ page }) => {
   const task = await waitingTask(page);
-  setPool(task.id, { recordCount: 10 });
+  setPool(task.id, { useUp: true });
 
   await openDetail(page, task.id, task.name);
 
@@ -128,7 +128,7 @@ test("[03-03-S219] 資料池不足與 IAA 分開講", async ({ page }) => {
   const task = await createReadyTask(page, 10);
   await publishRound(page, task.id);
   finishRound(task.id, "computed");
-  setPool(task.id, { recordCount: 10 });
+  setPool(task.id, { useUp: true });
 
   await openDetail(page, task.id, task.name);
 
@@ -167,6 +167,7 @@ test("[03-03-S311] 標記員人數不足擋下發布: in the list, in the draft 
   await expect(action(page, "新增試標回合 R1")).toHaveAccessibleDescription(/標記員還差 1 位$/);
 
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, samplingValue: 10 });
+  addDataset(task.id, 100);
   const { annotators } = await addTeam(page, task.id);
   await publishRound(page, task.id);
   finishRound(task.id);
@@ -194,6 +195,7 @@ test("[03-03-S311] 標記員人數不足擋下發布: in the list, in the draft 
 
 test("[03-03-S312] 審核員不足一位擋下發布", async ({ page }) => {
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, samplingValue: 10 });
+  addDataset(task.id, 100);
   const { reviewer } = await addTeam(page, task.id, { arbiter: false });
   setTaskMember(task.id, reviewer, { role: "reviewer", status: "disabled" });
 

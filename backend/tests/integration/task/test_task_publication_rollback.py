@@ -8,7 +8,6 @@ raise it, under the real service, session and database.
 """
 
 import uuid
-from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -17,9 +16,7 @@ from fastapi import FastAPI
 from sqlalchemy import Engine, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import Task
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.failing_writes import failing_commit, writes_of
 from tests.support.publications import (
     FIRST_ROUND,
@@ -104,11 +101,9 @@ async def test_a_failure_at_any_write_or_at_the_commit_leaves_nothing(
     app: FastAPI,
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
-    serve_source: Callable[[DatasetItemSource], None],
     step: str,
 ) -> None:
     """[03-03-S222] Scenario: 發布是全有或全無."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
     engine: Engine = app.state.engine.sync_engine
     body = BODIES[step]
     counted = await _prepared(audit_client, audit_db, step)

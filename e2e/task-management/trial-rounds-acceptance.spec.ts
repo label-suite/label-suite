@@ -13,7 +13,7 @@ import { signIn } from "../shared/fixtures/roles.ts";
 import { metrics, nextStep, openDetail } from "../shared/task-detail-page.ts";
 import { DESKTOP, activeIndex, closeTabAt, member, tabs, toast } from "../shared/task-list-page.ts";
 import { LEAVE_TITLE, SINGLE_OUTPUT, createConfiguredTask } from "../shared/task-settings.ts";
-import { setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { addDataset, setTaskMember, type TestTask } from "../shared/tasks.ts";
 import {
   addTeam,
   createReadyTask,
@@ -140,6 +140,7 @@ test("發布時非仲裁者的審核員歸零: the draft's row names the reviewe
   page,
 }) => {
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, samplingValue: 10 });
+  addDataset(task.id, 100);
   const { reviewer } = await addTeam(page, task.id);
   setTaskMember(task.id, reviewer, { role: "reviewer", status: "disabled" });
 

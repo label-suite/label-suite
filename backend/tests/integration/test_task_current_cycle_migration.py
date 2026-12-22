@@ -8,6 +8,7 @@ one transaction, as ``alembic upgrade`` does.
 
 Rows are written with Core ``insert`` at the revision below, where the column does not exist
 yet: Core leaves out a nullable column that no value was given for, the ORM does not.
+The comparisons stop at this revision, so tables of later revisions do not enter them.
 PostgreSQL runs share one database, so every test starts with ``downgrade base`` and ends
 with the rows deleted and ``upgrade head``.
 """
@@ -39,17 +40,16 @@ pytestmark = pytest.mark.integration
 
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
 CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
-EXCLUSION_REVISION = "a7d3e5f1b208"
 COLUMN = "current_run_cycle_id"
-OTHER_COLUMNS = [c for c in Task.__table__.columns if c.name != COLUMN]
+LATER_COLUMNS = {"dataset_version_id"}
+"""Columns that later revisions add to ``task``; they do not exist at the two compared here."""
+OTHER_COLUMNS = [c for c in Task.__table__.columns if c.name not in {COLUMN, *LATER_COLUMNS}]
 KEPT_MODELS = (Task, TaskMembership, TaskConfigVersion, TaskGuidelineVersion, TaskRunCycle)
 
 
-def test_the_revision_is_the_only_head_on_top_of_the_target_agreement_revision() -> None:
-    script = ScriptDirectory.from_config(alembic_config())
-    revision = script.get_revision(CURRENT_CYCLE_REVISION)
+def test_the_revision_sits_on_the_target_agreement_revision() -> None:
+    revision = ScriptDirectory.from_config(alembic_config()).get_revision(CURRENT_CYCLE_REVISION)
 
-    assert script.get_heads() == [EXCLUSION_REVISION]
     assert revision is not None
     assert revision.down_revision == TARGET_AGREEMENT_REVISION
 
@@ -220,7 +220,7 @@ async def test_existing_tasks_point_at_their_cycle_after_the_upgrade(
     expected = await _write_four_tasks(cycle_engine, "current-cycle-existing@example.test")
     others = await _other_values(cycle_engine)
 
-    await run_alembic(cycle_engine, "upgrade", "head")
+    await run_alembic(cycle_engine, "upgrade", CURRENT_CYCLE_REVISION)
 
     assert await _current_cycles(cycle_engine) == expected
     assert await _other_values(cycle_engine) == others
@@ -277,9 +277,9 @@ async def test_both_directions_run_in_one_transaction_with_rows(
 
     def up_down_up(connection: Connection) -> None:
         config = alembic_config(connection)
-        command.upgrade(config, "head")
+        command.upgrade(config, CURRENT_CYCLE_REVISION)
         command.downgrade(config, TARGET_AGREEMENT_REVISION)
-        command.upgrade(config, "head")
+        command.upgrade(config, CURRENT_CYCLE_REVISION)
 
     async with cycle_engine.begin() as conn:
         await conn.run_sync(up_down_up)
@@ -293,7 +293,7 @@ async def _point_at(conn: AsyncConnection, task_id: uuid.UUID, cycle_id: uuid.UU
 
 async def test_a_missing_cycle_is_refused_on_commit(cycle_engine: AsyncEngine) -> None:
     """指不到不存在的發布週期."""
-    scope = await write_scope(cycle_engine, "current-cycle-missing@example.test")
+    scope = await write_scope(cycle_engine, "current-cycle-missing@example.test", dataset=True)
 
     async with cycle_engine.connect() as conn:
         await _point_at(conn, scope.task_id, uuid.uuid4())

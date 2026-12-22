@@ -22,19 +22,19 @@ from tests.integration.conftest import clear_accounts
 
 pytestmark = pytest.mark.integration
 
-CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
+DATASET_REVISION = "a7c3e5190b42"
 EXCLUSION_REVISION = "a7d3e5f1b208"
 TABLE = "task_annotation_exclusion"
 COLUMNS = ["id", "assignment_id", "excluded_by_user_id", "excluded_at", "reason"]
 
 
-def test_the_revision_is_the_head_and_sits_on_the_current_cycle_revision() -> None:
+def test_the_revision_is_the_head_and_sits_on_the_dataset_revision() -> None:
     script = ScriptDirectory.from_config(alembic_config())
     revision = script.get_revision(EXCLUSION_REVISION)
 
     assert script.get_heads() == [EXCLUSION_REVISION]
     assert revision is not None
-    assert revision.down_revision == CURRENT_CYCLE_REVISION
+    assert revision.down_revision == DATASET_REVISION
 
 
 @pytest.fixture
@@ -80,7 +80,7 @@ async def test_head_adds_the_empty_table_with_five_required_columns(
     exclusion_engine: AsyncEngine,
 ) -> None:
     """升到最新後有排除紀錄表且沒有資料."""
-    await run_alembic(exclusion_engine, "downgrade", CURRENT_CYCLE_REVISION)
+    await run_alembic(exclusion_engine, "downgrade", DATASET_REVISION)
     async with exclusion_engine.connect() as conn:
         before = await conn.run_sync(_shapes)
     await run_alembic(exclusion_engine, "upgrade", EXCLUSION_REVISION)
@@ -99,7 +99,7 @@ async def test_stepping_down_with_an_exclusion_drops_only_the_table_and_up_resto
     exclusion_engine: AsyncEngine,
 ) -> None:
     """排除紀錄表可以還原再升級: the downgrade loses the exclusions, nothing else."""
-    chain = await write_chain(exclusion_engine, "exclusion-migration@example.test")
+    chain = await write_chain(exclusion_engine, "exclusion-migration@example.test", dataset=True)
     async with exclusion_engine.begin() as conn:
         await conn.execute(
             insert(TaskAnnotationExclusion),
@@ -116,7 +116,7 @@ async def test_stepping_down_with_an_exclusion_drops_only_the_table_and_up_resto
     async with exclusion_engine.connect() as conn:
         before = await conn.run_sync(_shapes)
 
-    await run_alembic(exclusion_engine, "downgrade", CURRENT_CYCLE_REVISION)
+    await run_alembic(exclusion_engine, "downgrade", DATASET_REVISION)
     async with exclusion_engine.connect() as conn:
         downgraded = await conn.run_sync(_shapes)
         slots = (

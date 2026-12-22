@@ -470,9 +470,7 @@ test.describe("the overview", () => {
     }
   });
 
-  test("[03-03-S56] 草稿任務的概覽: no round yet, and only the total in the sample pool", async ({
-    page,
-  }) => {
+  test("草稿任務的概覽: no round yet, and only the total in the sample pool", async ({ page }) => {
     const task = await leaderOfReadyTask(page, 20);
     await openDetail(page, task.id, task.name);
     const card = overview(page);
@@ -497,9 +495,7 @@ test.describe("the overview", () => {
     await expect(page.getByTestId("sample-pool-legend-item")).toHaveCount(0);
   });
 
-  test("[03-03-S18] 已用試標顯示成分數 (the total of a real dataset waits for #1199)", async ({
-    page,
-  }) => {
+  test("已用試標顯示成分數", async ({ page }) => {
     const task = await leaderOfReadyTask(page, 20);
     await publishRound(page, task.id);
 
@@ -508,7 +504,7 @@ test.describe("the overview", () => {
     expect(await metricValues(page)).toEqual(["R1", "—", "20 / 100", "80"]);
   });
 
-  test("[03-03-S20][03-03-S68] 樣本池分配 of two rounds: three colours by share, three sums and a legend (the total of a real dataset waits for #1199)", async ({
+  test("[03-03-S20] 樣本池分配 of two rounds: three colours by share, three sums and a legend", async ({
     page,
   }) => {
     const task = await leaderOfReadyTask(page, 10);

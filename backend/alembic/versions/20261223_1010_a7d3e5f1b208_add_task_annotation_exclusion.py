@@ -6,15 +6,18 @@ slot. Five required columns; a unique key on ``assignment_id`` (at most one excl
 slot), restricting foreign keys to ``task_annotation_assignment`` and ``users``, and a CHECK
 that ``reason`` is not the empty string. The table is created empty and only read for now.
 
-The upgrade is one ``CREATE TABLE`` and the downgrade one ``DROP TABLE`` with identical
-statements on SQLite and PostgreSQL; no existing table is rebuilt or touched. This revision
+The upgrade is one ``CREATE TABLE`` and the downgrade one ``DROP TABLE``, identical on SQLite
+and PostgreSQL; no existing table is rebuilt or touched. The downgrade deletes the rows first:
+on SQLite only a data statement opens the transaction (raw DML, backend-agent-rules B5,
+exception 1). Without it the table would stay dropped when the revision below refuses to step
+down because there is a dataset, while the database still names this revision. This revision
 depends on its parent only through the referenced tables, so it can be re-parented.
 
 Data loss: none on upgrade. Downgrade drops the table, so every exclusion is lost, and the
 excluded slots then count as unassigned again. Do not step down once exclusions are written.
 
 Revision ID: a7d3e5f1b208
-Revises: e2c94b7d10a6
+Revises: a7c3e5190b42
 Create Date: 2026-12-23 10:10:00.000000
 """
 
@@ -25,7 +28,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "a7d3e5f1b208"
-down_revision: str | Sequence[str] | None = "e2c94b7d10a6"
+down_revision: str | Sequence[str] | None = "a7c3e5190b42"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -87,4 +90,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Drop ``task_annotation_exclusion`` with its rows; nothing else is touched."""
+    op.execute("DELETE FROM task_annotation_exclusion")
     op.drop_table("task_annotation_exclusion")
