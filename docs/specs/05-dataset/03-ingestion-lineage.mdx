@@ -267,10 +267,10 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 3. 標記員與審核員看不到受保護欄位的名稱，依據是[§公開的部分只放允許清單裡的欄位](#公開的部分只放允許清單裡的欄位)第 4 條：公開的部分恰好只有允許清單裡的欄位
 4. 計分程序那一列的上限在 [PRD §不是角色的讀取對象](../00-prd.mdx#不是角色的讀取對象)：它只讀標準答案與資料集裡其他受保護的內容
 5. 可公開但沒有用途的欄位不顯示給標記員與審核員；`id` 被選為清單標題時例外
-6. <mark>唯一的例外：發布試標因為測試集缺答案而被擋下時，平台告訴按下發布的專案負責人是哪幾筆，但他在這個任務不能同時是標記員（[§已確認決議](#已確認決議) Q21）。這等於說出那幾筆是測試集，所以只說到這裡為止</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>：
-   - <mark>只說來源檔順序與來源行序，最多列 50 筆，另外說總共幾筆；不寫欄位名稱、內容與檔名</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
-   - <mark>他在這個任務也是標記員時，只說總共幾筆</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
-   - <mark>不寫進任何紀錄，包含系統紀錄檔、追蹤記錄與稽核紀錄</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+6. <mark>唯一的例外：發布試標因為測試集缺答案而被擋下時，平台告訴按下發布的專案負責人缺了什麼（[§已確認決議](#已確認決議) Q21）。說出是哪幾筆，等於說出那幾筆是測試集，所以分兩種</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>：
+   - <mark>他在這個任務不是標記員：說出是哪幾筆，只寫來源檔順序與來源行序，最多列 50 筆，另外說總共幾筆；不寫欄位名稱、內容與檔名</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+   - <mark>他在這個任務也是標記員：只說總共幾筆</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+   - <mark>兩種都不寫進任何紀錄，包含系統紀錄檔、追蹤記錄與稽核紀錄</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
 
 #### 受保護紀錄：來源宣告的切分與答案
 
