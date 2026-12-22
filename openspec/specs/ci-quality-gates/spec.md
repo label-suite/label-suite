@@ -72,23 +72,49 @@ CI SHALL 以 SQLite 與 PostgreSQL 各執行一次後端測試，兩輪都包含
 #### Scenario: PostgreSQL 那一輪有測試被跳過時 CI 失敗
 
 - **WHEN** PR 讓一個標記為 PostgreSQL 的測試在 PostgreSQL 那一輪被跳過（其餘測試全部通過）
-- **THEN** CI 的 PostgreSQL job 失敗，輸出列出被跳過的測試名
+- **THEN** CI 跑到該測試的那一份與 `backend-postgres` 都失敗，輸出列出被跳過的測試名
 
 #### Scenario: SQLite 那一輪回報跳過數
 
 - **WHEN** PR 的後端測試在 SQLite 那一輪全部通過
-- **THEN** CI 的 SQLite job 成功，job 摘要寫出該輪被跳過的測試數
+- **THEN** CI 的 `backend-sqlite` 成功，每一份的 job 摘要寫出該份被跳過的測試數
 
 #### Scenario: 只在 PostgreSQL 失敗的測試讓 CI 失敗
 
 - **WHEN** PR 加入一個在 SQLite 通過、在 PostgreSQL 失敗的測試
-- **THEN** CI 的 PostgreSQL job 失敗，SQLite job 成功
+- **THEN** CI 的 `backend-postgres` 失敗，`backend-sqlite` 成功
 
 #### Scenario: 兩個資料庫輪不收集架構 lint 的測試
 
-- **WHEN** 讀取 `backend-sqlite` 與 `backend-postgres` 兩輪的 JUnit 報告
-- **THEN** 兩份報告都沒有 `backend/tests/lint/` 底下的測試案例
-- **AND** 兩輪的測試案例數，各等於同一個 commit 不排除 `lint` 標記時收集到的數目減去 `lint` 標記的測試數
+- **WHEN** 讀取 `backend-sqlite` 與 `backend-postgres` 兩輪各份的 JUnit 報告
+- **THEN** 每一份報告都沒有 `backend/tests/lint/` 底下的測試案例
+- **AND** 兩輪各份合計的測試案例數，各等於同一個 commit 不排除 `lint` 標記時收集到的數目減去 `lint` 標記的測試數
+
+### Requirement: 後端測試分份平行執行且不漏測試
+
+CI SHALL 把 SQLite 與 PostgreSQL 兩輪各拆成三份平行執行，以測試檔為單位分配，同一個測試檔 MUST NOT 拆到兩份；PostgreSQL 的每一份 MUST 有自己的資料庫服務。分配 SHALL 由取出的測試檔與簽入的耗時權重決定，新增的測試檔 MUST 不必登記就分到其中一份。`ruff`、型別檢查、匯入契約與架構 lint SHALL 只在 SQLite 的第一份執行。名為 `backend-sqlite` 與 `backend-postgres` 的檢查 SHALL 只在該輪三份全部成功、且各份 JUnit 報告裡的測試合起來等於不經分配收集到的全部測試、每個剛好一次時通過。只有 `changes` 成功且 `backend` 輸出為 `false` 時，這兩個檢查才 SHALL 被略過。一份失敗 MUST NOT 取消其他份。
+
+來源：Issue #1168；ADR-003 D1；testing-agent-rules T4、T5；agent-hook-contract §H7。
+
+#### Scenario: 任一份沒有成功時該輪的檢查失敗
+
+- **WHEN** SQLite 或 PostgreSQL 的任一份失敗、被取消、逾時或沒有執行
+- **THEN** 該輪同名的檢查失敗，不是 skipped；其他份照常跑完
+
+#### Scenario: 有測試沒被任何一份執行時該輪的檢查失敗
+
+- **WHEN** 三份都成功，但收集到的一個測試不在任何一份的 JUnit 報告裡
+- **THEN** 該輪同名的檢查失敗，輸出列出那個測試
+
+#### Scenario: 同一個測試執行兩次時該輪的檢查失敗
+
+- **WHEN** 三份都成功，但一個測試在兩份的 JUnit 報告裡都有
+- **THEN** 該輪同名的檢查失敗，輸出列出那個測試與次數
+
+#### Scenario: 新增測試檔不必登記
+
+- **WHEN** PR 在 `backend/tests/` 新增一個測試檔，沒有改權重清單
+- **THEN** 兩輪各有恰好一份執行它，兩個檢查都通過
 
 ### Requirement: 前端 lint、型別檢查、測試與建置在 CI 執行
 
@@ -227,7 +253,7 @@ CI SHALL 另取 PR base 分支上的 `coverage-baseline.json`，與 PR 所帶的
 
 ### Requirement: 覆蓋率的量測範圍
 
-後端覆蓋率 SHALL 合併 SQLite、PostgreSQL 與 `backend-redis` 三份的結果，分母只含 `backend/app/`（不含遷移腳本與設定）。前端覆蓋率的分母 SHALL 涵蓋 `frontend/src/` 下所有原始檔，排除產生的呼叫層、測試輔助目錄、測試檔、型別宣告檔與設定檔；未被任何測試載入的原始檔 MUST 以 0% 計入分母。
+後端覆蓋率 SHALL 合併 SQLite 各份、PostgreSQL 各份與 `backend-redis` 的結果，分母只含 `backend/app/`（不含遷移腳本與設定）。前端覆蓋率的分母 SHALL 涵蓋 `frontend/src/` 下所有原始檔，排除產生的呼叫層、測試輔助目錄、測試檔、型別宣告檔與設定檔；未被任何測試載入的原始檔 MUST 以 0% 計入分母。
 
 來源：ADR-007 D2；clarification Q12；testing-agent-rules T10；clarification Q7、Q8。
 
@@ -543,8 +569,8 @@ CI 的兩個後端測試 job SHALL 不起 Redis 或 worker；寄信與背景工�
 
 #### Scenario: 後端 job 沒有佇列服務
 
-- **WHEN** 讀取 `.github/workflows/ci.yml` 的 `backend-sqlite` 與 `backend-postgres` 兩個 job
-- **THEN** 兩者的 `services` 都沒有 Redis，步驟中沒有起 worker
+- **WHEN** 讀取 `.github/workflows/ci.yml` 中 `backend-sqlite` 與 `backend-postgres` 兩輪的各份與彙總 job
+- **THEN** 它們的 `services` 都沒有 Redis，步驟中沒有起 worker
 
 #### Scenario: 寄信測試在沒有佇列服務時通過
 
@@ -662,7 +688,7 @@ CI SHALL 有一個獨立的 `backend-redis` job，只執行標了 `redis` 的後
 
 ### Requirement: backend-redis 與兩個既有後端 job 同條件執行並併入覆蓋率
 
-`backend-sqlite`、`backend-postgres`、`backend-redis` SHALL 使用相同的執行條件：`changes` 的 `backend` 輸出為 `true`，或 `changes` 沒有成功。`backend` 群組 MUST 涵蓋後端測試與其工具讀到的每個檔案。三個後端 job 各自上傳覆蓋率資料。`coverage` job SHALL 在 `frontend` 成功後執行：三個後端 job 都成功時合併三份後端覆蓋率資料；三個都因 `backend` 為 `false` 而被略過時，後端不重新量測、沿用基準值。`coverage` 的 job 層級條件 MUST NOT 依後端 job 的結果過濾，只在 workflow 被取消時不啟動；其他結果組合下 `coverage` MUST 失敗。
+`backend-sqlite`、`backend-postgres`、`backend-redis` SHALL 使用相同的執行條件：`changes` 的 `backend` 輸出為 `true`，或 `changes` 沒有成功。`backend` 群組 MUST 涵蓋後端測試與其工具讀到的每個檔案。`backend-redis` 與兩個資料庫輪的每一份各自上傳覆蓋率資料。`coverage` job SHALL 在 `frontend` 成功後執行：三個後端檢查都成功時合併七個後端覆蓋率檔，缺任何一個 MUST 失敗；三個都因 `backend` 為 `false` 而被略過時，後端不重新量測、沿用基準值。`coverage` 的 job 層級條件 MUST NOT 依後端 job 的結果過濾，只在 workflow 被取消時不啟動；其他結果組合下 `coverage` MUST 失敗。
 
 來源：clarification Q12；testing-agent-rules T4、T10；agent-hook-contract §H7；ADR-003 D1；ADR-004 D7；Issue #1039 第 2 項。
 
@@ -674,7 +700,7 @@ CI SHALL 有一個獨立的 `backend-redis` job，只執行標了 `redis` 的後
 #### Scenario: 覆蓋率合併包含 backend-redis
 
 - **WHEN** pull request 修改 `backend/` 下的檔案，三個後端 job 都成功
-- **THEN** `coverage` 下載 `backend-redis` 的覆蓋率資料並與 SQLite、PostgreSQL 兩份一起合併；`backend-redis` 失敗時 `coverage` 也失敗
+- **THEN** `coverage` 下載 `backend-redis` 的覆蓋率資料並與 SQLite、PostgreSQL 各三份一起合併；`backend-redis` 失敗時 `coverage` 也失敗
 
 #### Scenario: 只改前端時不跑後端測試
 
@@ -684,7 +710,7 @@ CI SHALL 有一個獨立的 `backend-redis` job，只執行標了 `redis` 的後
 #### Scenario: 改語系檔時跑後端測試
 
 - **WHEN** pull request 只修改 `frontend/src/lib/i18n/locales/` 下的檔案
-- **THEN** `changes` 的 `backend` 輸出為 `true`，三個後端 job 都執行，`coverage` 合併三份後端覆蓋率資料
+- **THEN** `changes` 的 `backend` 輸出為 `true`，三個後端檢查都執行，`coverage` 合併七個後端覆蓋率檔
 
 #### Scenario: 後端 job 結果不一致時 coverage 不通過
 
@@ -724,14 +750,19 @@ CI SHALL 在每一張 pull request 執行 `commit-messages`、`format`、`specs`
 
 ### Requirement: 後端測試的輸入已通過時不重跑
 
-`backend-sqlite`、`backend-postgres`、`backend-redis` SHALL 以合併後內容裡後端測試的全部輸入、workflow、工具版本與服務映像算出雜湊，並以 job 名稱加雜湊查詢通過紀錄。紀錄 MUST 只在該 job 的檢查全部通過後寫入，並存下該 job 的覆蓋率檔。命中時 job SHALL 略過檢查步驟、上傳紀錄裡的覆蓋率檔並以成功結束。fork 的 PR MUST NOT 讀取或寫入紀錄。
+`backend-redis` 與 `backend-sqlite`、`backend-postgres` 兩輪的每一份 SHALL 各自以合併後內容裡後端測試的全部輸入、workflow、工具版本與服務映像算出雜湊，並以 job 名稱加雜湊查詢通過紀錄。紀錄 MUST 只在該 job 的檢查全部通過後寫入，並存下該 job 的覆蓋率檔，資料庫輪另存 JUnit 報告。一份的紀錄 MUST NOT 被另一份或拆份前的 job 使用。命中時 job SHALL 略過檢查步驟、上傳紀錄裡的檔案並以成功結束；`backend-sqlite` 與 `backend-postgres` 的比對照常執行。fork 的 PR MUST NOT 讀取或寫入紀錄。
 
-來源：testing-agent-rules T10；agent-hook-contract §H7；ADR-003 D1；Issue #1039 第 3 項。
+來源：testing-agent-rules T10；agent-hook-contract §H7；ADR-003 D1；Issue #1039 第 3 項；Issue #1168。
+
+#### Scenario: 只有部分的份命中紀錄
+
+- **WHEN** 同一張 PR 前一次執行中 PostgreSQL 的第 1、3 份通過、第 2 份失敗，同樣輸入再執行一次
+- **THEN** 第 1、3 份命中而不重跑，第 2 份執行自己的全部檢查；`backend-postgres` 以紀錄裡的兩份報告加上這次的一份比對全部測試
 
 #### Scenario: 同樣輸入已通過時不重跑
 
 - **WHEN** 同一張同 repo 的 PR 再次執行，後端 job 的輸入雜湊與先前一次全部通過的執行相同
-- **THEN** 該 job 略過 lint、型別檢查、pytest 與 skipped 檢查，上傳紀錄裡的覆蓋率檔並以成功結束；`coverage` 仍合併三份實測的後端覆蓋率資料，不以 `--skip-backend` 執行
+- **THEN** 該 job 略過 lint、型別檢查、pytest 與 skipped 檢查，上傳紀錄裡的覆蓋率檔並以成功結束；`coverage` 仍合併七個實測的後端覆蓋率檔，不以 `--skip-backend` 執行
 
 #### Scenario: 沒有紀錄時照常全跑
 
@@ -750,7 +781,7 @@ CI SHALL 在每一張 pull request 執行 `commit-messages`、`format`、`specs`
 
 ### Requirement: 兩個資料庫 job 平行執行後端測試
 
-CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行後端測試，行程數 SHALL 依 runner 的 CPU 數決定；平行執行選到的測試 MUST 與單一行程執行相同（仍排除 `redis` 與 `lint` 標記的測試）。`backend-redis` SHALL 維持單一行程。本機 `check` 的 SQLite、PostgreSQL 兩輪 MUST 使用與這兩個 job 逐字相同的指令。
+CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行後端測試，行程數 SHALL 依 runner 的 CPU 數決定；平行執行選到的測試 MUST 與單一行程執行相同（仍排除 `redis` 與 `lint` 標記的測試）。`backend-redis` SHALL 維持單一行程。本機 `check` 的 SQLite、PostgreSQL 兩輪 MUST 使用與這兩輪相同的指令，CI 只多一個指定該份測試檔的參數。
 
 來源：issue #938 §任務項目第 1 條；#936 調查結論 §方案比較 A 與維護者裁定（2026-12-04）；testing-agent-rules T4、T9；backend-agent-rules B7；issue #1049 工作項 2（clarification Q2、Q3）；本 change design D2、Migration Plan 第 3 點。
 
@@ -774,10 +805,10 @@ CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行
 - **WHEN** 在同一個 commit 以 SQLite 那一輪的選擇分別以平行與單一行程各執行一次
 - **THEN** 兩份 JUnit 報告的測試案例名稱集合相同，被跳過的測試名稱集合也相同
 
-#### Scenario: check 的兩輪與 CI 指令逐字相同
+#### Scenario: check 的兩輪與 CI 指令相同
 
 - **WHEN** 比對 `pnpm run check` 的 SQLite、PostgreSQL 兩輪 pytest 指令與 `backend-sqlite`、`backend-postgres` 的 pytest 步驟
-- **THEN** 兩邊的指令與參數逐字相同，都含 `-n auto`
+- **THEN** CI 的指令等於本機的指令加上 `@test-results/part-files.txt`，其餘逐字相同，都含 `-n auto`
 
 ### Requirement: 平行執行時每個行程的測試資料庫互不共用
 
@@ -837,29 +868,29 @@ CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行
 
 ### Requirement: 平行執行下測試報告與覆蓋率照常產出
 
-平行執行時，兩個資料庫 job SHALL 各產生一份涵蓋所有行程結果的 JUnit 報告與一份覆蓋率資料檔，路徑與 artifact 名稱不變；跳過檢查 SHALL 照舊（PostgreSQL 輪任何 skipped 即失敗、SQLite 輪在 job 摘要回報數字）；最慢 30 個階段的清單 SHALL 照舊印在 job log。`coverage` job 合併後的後端覆蓋率 MUST 與同一個 commit 單一行程執行的結果相差不超過基準檔的容許誤差。
+平行執行時，兩個資料庫輪的每一份 SHALL 各產生一份涵蓋所有行程結果的 JUnit 報告與一份覆蓋率資料檔，以帶份數的 artifact 名稱上傳，互不覆蓋；跳過檢查 SHALL 照舊（PostgreSQL 輪任何 skipped 即失敗、SQLite 輪的每一份在 job 摘要回報數字）；最慢 30 個階段的清單 SHALL 照舊印在 job log。`coverage` job 合併後的後端覆蓋率 MUST 與同一個 commit 單一行程執行的結果相差不超過基準檔的容許誤差。
 
 來源：issue #938 §任務項目第 4 條；testing-agent-rules T10、T11；主規格本檔「後端測試在兩種資料庫各跑一輪」「覆蓋率的量測範圍」。
 
 #### Scenario: JUnit 報告涵蓋所有行程
 
-- **WHEN** `backend-postgres` 平行執行完畢
-- **THEN** `backend/test-results/junit-postgres.xml` 只有一份，其中的測試案例數等於該輪收集到的測試數，並以 `junit-backend-postgres` 上傳
+- **WHEN** `backend-postgres` 的第 2 份平行執行完畢
+- **THEN** 該份的 `backend/test-results/junit-postgres.xml` 只有一份，其中的測試案例數等於該份選到的測試檔收集到的測試數，並以 `junit-backend-postgres-2` 上傳
 
 #### Scenario: 平行執行下 PostgreSQL 輪有跳過仍讓 job 失敗
 
 - **WHEN** 平行執行的 PostgreSQL 那一輪中，任一行程有一個測試被跳過（其餘全部通過）
-- **THEN** 「Fail on skipped tests」步驟以非 0 結束並列出該測試名，整個 job 失敗
+- **THEN** 「Fail on skipped tests」步驟以非 0 結束並列出該測試名，該份與 `backend-postgres` 都失敗
 
 #### Scenario: 平行執行下 SQLite 輪回報跳過數
 
 - **WHEN** 平行執行的 SQLite 那一輪全部通過
-- **THEN** job 摘要寫出該輪被跳過的測試數，數字等於同一個 commit 單一行程執行時的跳過數
+- **THEN** 每一份的 job 摘要寫出該份被跳過的測試數，合計等於同一個 commit 單一行程執行時的跳過數
 
-#### Scenario: 每個 job 只上傳一份覆蓋率資料檔
+#### Scenario: 每一份只上傳一份覆蓋率資料檔
 
-- **WHEN** `backend-sqlite` 平行執行完畢
-- **THEN** `backend/.coverage.sqlite` 存在並以 `coverage-backend-sqlite` 上傳，`coverage` job 的合併步驟以原指令成功
+- **WHEN** `backend-sqlite` 的第 1 份平行執行完畢
+- **THEN** `backend/.coverage.sqlite.1` 存在並以 `coverage-backend-sqlite-1` 上傳，`coverage` job 的合併步驟指名七個檔並成功
 
 #### Scenario: 平行與單一行程的後端覆蓋率一致
 
@@ -868,7 +899,7 @@ CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行
 
 #### Scenario: 慢測試清單照常印出
 
-- **WHEN** 檢視平行執行的 `backend-sqlite` 或 `backend-postgres` 的測試步驟 log
+- **WHEN** 檢視 `backend-sqlite` 或 `backend-postgres` 任一份的測試步驟 log
 - **THEN** log 有最慢階段的清單，列出 30 筆
 
 ### Requirement: 測試結果不受行程數與分配順序影響
@@ -890,7 +921,7 @@ CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行
 
 ### Requirement: 後端架構 lint 在 CI 以獨立步驟執行一次
 
-架構靜態檢查（以讀原始碼判定的檢查與它們的違規樣本測試）SHALL 放在 `backend/tests/lint/`，該目錄的每個測試 SHALL 自動帶 `lint` 標記。`backend-sqlite` SHALL 在匯入契約檢查之後，以單一行程只執行 `lint` 標記的測試一次，受與其他檢查相同的通過紀錄控制；任一測試失敗 MUST 讓 job 失敗。`backend-postgres` 與 `backend-redis` MUST NOT 執行它們。本機 `check` MUST 有逐字相同的一步。
+架構靜態檢查（以讀原始碼判定的檢查與它們的違規樣本測試）SHALL 放在 `backend/tests/lint/`，該目錄的每個測試 SHALL 自動帶 `lint` 標記。`backend-sqlite` 的第一份 SHALL 在匯入契約檢查之後，以單一行程只執行 `lint` 標記的測試一次，受與其他檢查相同的通過紀錄控制；任一測試失敗 MUST 讓 job 失敗。`backend-postgres` 與 `backend-redis` MUST NOT 執行它們。本機 `check` MUST 有逐字相同的一步。
 
 來源：testing-agent-rules T1、T3、T9；backend-agent-rules B16；agent-rules R8；issue #1049 工作項 2（clarification Q2、Q3）。
 
@@ -901,8 +932,8 @@ CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行
 
 #### Scenario: lint 步驟的位置與執行條件
 
-- **WHEN** 讀取 `.github/workflows/ci.yml` 的 `backend-sqlite` job
-- **THEN** 後端架構 lint 那一步緊接在匯入契約檢查之後、SQLite 測試之前，指令只選 `lint` 標記的測試、停用平行外掛、不帶覆蓋率參數，條件與 lint、型別檢查等步驟相同（通過紀錄命中時略過）
+- **WHEN** 讀取 `.github/workflows/ci.yml` 中 `backend-sqlite` 的各份
+- **THEN** 後端架構 lint 那一步只在第一份執行，緊接在匯入契約檢查之後、SQLite 測試之前，指令只選 `lint` 標記的測試、停用平行外掛、不帶覆蓋率參數，條件與 lint、型別檢查等步驟相同（通過紀錄命中時略過）
 - **AND** `backend-postgres` 與 `backend-redis` 沒有執行 `lint` 標記測試的步驟
 
 #### Scenario: lint 目錄的測試自動帶標記

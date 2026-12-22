@@ -125,7 +125,7 @@ integration 測試走真實路由、真認證授權、真 test DB，harness 不�
 
 :::note{title="T4 的反例與檢查方式" collapsible}
 - **反例**：`monkeypatch` 掉授權 dependency 以免準備成員資格——那會讓最該被測的那一段永遠沒被測到；用 SQLite 的結果宣稱 PostgreSQL 也可以
-- **檢查方式**：雙資料庫由 CI 的 `backend-sqlite` 與 `backend-postgres` 兩個 job 各以多個行程平行跑一輪 `uv run pytest -n auto -m "not redis and not lint"`，兩個 job 都不起 Redis；`redis` 標記的測試由 `backend-redis` 以 Redis service 與單一行程的 `uv run pytest -m redis` 執行，任何 skipped 都失敗（見 [backend-agent-rules.mdx](backend-agent-rules.mdx) 的 B6、B7）。測試替身邊界檢查與 harness 組裝比對已建置：
+- **檢查方式**：雙資料庫由 CI 的 `backend-sqlite` 與 `backend-postgres` 各跑一輪 `uv run pytest -n auto -m "not redis and not lint"`：每一輪依測試檔拆成三份平行的 job，每份再以多個行程平行跑（作法見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)），都不起 Redis；`redis` 標記的測試由 `backend-redis` 以 Redis service 與單一行程的 `uv run pytest -m redis` 執行，任何 skipped 都失敗（見 [backend-agent-rules.mdx](backend-agent-rules.mdx) 的 B6、B7）。測試替身邊界檢查與 harness 組裝比對已建置：
   - **靜態掃描**：CI `semgrep` job 在規則樣本驗證與既有專案禁令掃描之後多一步，指令是 `semgrep scan --error --x-ignore-semgrepignore-files --config .semgrep/test-boundaries.yml backend/`；本機用 `pnpm run check --with-semgrep`，其中的「Semgrep test boundaries」步驟跑同一個指令。規則在 `.semgrep/test-boundaries.yml`，範圍是上面四個適用路徑，擋下以字串指名替換 `app` 模組、替換從 `app` 匯入的物件、寫入 `dependency_overrides`、使用 mock 物件（含匯入 `unittest.mock`）與另建應用程式；`backend/tests/unit/` 不在範圍。Semgrep 預設會略過 `tests/`，所以指令帶 `--x-ignore-semgrepignore-files`；這個實驗旗標只由 CI 釘住的 `semgrep/semgrep` 映像版本保證，**升級映像版本時要在同一個 PR 重驗範圍**（暫時在 `conftest.py`、`probe.py` 與 `tests/integration/` 的檔案各放一行違規，確認被擋再還原，並重跑 `semgrep --test .semgrep/`）
   - **組裝比對**：`backend/tests/integration/test_harness_parity.py` 比對 production 的 `create_app(...)` 與 `conftest.py` 的 `app` fixture，兩者的中介層類別與順序、例外處理器的鍵、OpenAPI 的路徑必須相同，harness 只准多出探針路由的路徑；比對不跑 lifespan、不連資料庫，所以兩輪資料庫結果一致
   - **例外記法**：不得改的寫法只能以單行註解放行，格式為 `# nosemgrep: <rule-id> -- T4|T6 <理由>`；`backend/tests/unit/test_semgrep_exemptions.py` 檢查 `backend/tests/` 底下每個 `nosemgrep` 標記都指名 `label-suite-test-*` 規則並引用 T4 或 T6，裸標記與缺理由的標記都會失敗
@@ -144,7 +144,7 @@ integration 測試走真實路由、真認證授權、真 test DB，harness 不�
 
 :::note{title="T5 的反例與檢查方式" collapsible}
 - **反例**：`conftest.py` 在 session 層建一筆任務讓二十個測試共用並各自改它；`await conn.execute("TRUNCATE tasks")`；`pytest ... | head -50` 之後以為 exit 0 就是過了（EPIPE 會截斷輸出並讓退出碼失真）
-- **檢查方式**：平行執行已在 CI 跑：`backend-sqlite`、`backend-postgres` 以 `uv run pytest -n auto -m "not redis and not lint"` 執行，PostgreSQL 輪每個行程連自己的 `<基底>_gw<n>` 資料庫，建不了庫就失敗、不跳過；`backend-redis` 維持單一行程。「只清自己的資料」仍靠審查
+- **檢查方式**：平行執行已在 CI 跑：`backend-sqlite`、`backend-postgres` 以 `uv run pytest -n auto -m "not redis and not lint"` 執行，PostgreSQL 輪每個行程連自己的 `<基底>_gw<n>` 資料庫，建不了庫就失敗、不跳過；`backend-redis` 維持單一行程。兩輪在 CI 各分成三份、在不同機器上跑，所以測試不得依賴其他測試檔先跑過。「只清自己的資料」仍靠審查
 :::
 
 ### T6 外部替身設在邊界上
@@ -240,9 +240,9 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 :::note{title="T10 的反例與檢查方式" collapsible}
 - **反例**：把 `src/api/generated/` 算進分母（產物是工具產生的，覆蓋它沒有意義，而且會讓整體數字看起來很高）；為了讓百分比好看而刪掉一個會紅的測試
-- **檢查方式**：CI 的 `coverage` job 在 `backend-sqlite`、`backend-postgres`、`backend-redis`、`frontend` 都完成後執行：合併三個後端 job 的覆蓋率檔，連同前端的 `coverage-summary.json`，交給 `node scripts/check-coverage.mjs`，和 repo 根目錄的 `coverage-baseline.json`（後端 `percentCovered`，前端 `statements` 與 `branches`，容許誤差 0.1 個百分點）比。依序檢查：（1）PR 的基準不得低於 base 分支的基準（任何一項較低或容許誤差變大即失敗）；（2）實測值不得低於「PR 的基準減容許誤差」。只能持平或上升。要調低基準，須由維護者在 PR 加 `coverage-baseline-lower` 標籤，第（1）步才放行
+- **檢查方式**：CI 的 `coverage` job 在 `backend-sqlite`、`backend-postgres`、`backend-redis`、`frontend` 都完成後執行：合併七個後端覆蓋率檔（兩個資料庫輪各三份，加上 Redis 一份，缺任何一個就失敗），連同前端的 `coverage-summary.json`，交給 `node scripts/check-coverage.mjs`，和 repo 根目錄的 `coverage-baseline.json`（後端 `percentCovered`，前端 `statements` 與 `branches`，容許誤差 0.1 個百分點）比。依序檢查：（1）PR 的基準不得低於 base 分支的基準（任何一項較低或容許誤差變大即失敗）；（2）實測值不得低於「PR 的基準減容許誤差」。只能持平或上升。要調低基準，須由維護者在 PR 加 `coverage-baseline-lower` 標籤，第（1）步才放行
 - **後端測試沒跑時**：PR 沒動到後端測試讀的任何檔案（`scripts/ci-changed-paths.mjs` 的 `backend` 群組）時，三個後端 job 被略過，`coverage` 照樣在 `frontend` 完成後執行，兩支檢查腳本改帶 `--skip-backend`：後端不重新量測、沿用基準值，前端照常比對，第（1）步照常比對全部欄位，關鍵路徑只判前端一層並為後端印 `SKIP`。兩份基準檔都是全域觸發，改到它們的 PR 一定會跑後端測試。`coverage` 只要 `frontend` 成功、workflow 沒有被取消就啟動，不看後端 job 的結果，由第一步判斷：三個後端 job 不是「都成功」或「因 `backend` 群組沒改而都略過」時（失敗、只略過一部分，或 workflow 繼續跑而單一 job 以 cancelled 結束）`coverage` 失敗，因為被 `if:` 略過的 job 在必要檢查裡算通過。整個 workflow 被取消時 `coverage` 不啟動，這時必要的後端檢查是 cancelled 而不是成功或略過，合併照樣被擋下
-- **後端測試的輸入已全綠時**：每個後端 job 在測試全部通過（含 PostgreSQL 與 Redis 輪的「不得有 skipped」檢查）後，以 `actions/cache` 存一筆通過紀錄，鍵是 job 名稱加上 `scripts/ci-backend-inputs.mjs` 算出的輸入雜湊，內容含該 job 的覆蓋率檔。之後同樣輸入的執行還原這筆紀錄、略過檢查步驟、上傳還原的覆蓋率檔並以成功結束，所以 `coverage` 仍判定後端「都成功」、照常合併三份實測資料，不走 `--skip-backend`。雜湊範圍與防偽造的理由見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)
+- **後端測試的輸入已全綠時**：每個跑後端測試的 job（資料庫輪的每一份各算一個）在測試全部通過（含 PostgreSQL 與 Redis 輪的「不得有 skipped」檢查）後，以 `actions/cache` 存一筆通過紀錄，鍵是 job 名稱加上 `scripts/ci-backend-inputs.mjs` 算出的輸入雜湊，內容含該 job 的覆蓋率檔，資料庫輪另含 JUnit 報告，供彙總 job 核對每個測試都跑過。之後同樣輸入的執行還原這筆紀錄、略過檢查步驟、上傳還原的覆蓋率檔並以成功結束，所以 `coverage` 仍判定後端「都成功」、照常合併七個實測的檔，不走 `--skip-backend`。雜湊範圍與防偽造的理由見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)
 - **更新基準是選擇性的**：實測上升時不失敗，`coverage` job 印出完整的建議基準檔並上傳為 artifact `coverage-baseline-suggested`；想把基準往上收，就把這個 artifact 原樣提交成 `coverage-baseline.json`，不收也照樣通過。數字只以 CI 的為準：腳本沒有 `--update`、不寫回 repo，本機的 `check` 指令不產出並合併三份 CI coverage，數字對不上
 - **分母**：後端只量 `app/`（Alembic 不在其中）；前端量 `src/**`，排除 `src/api/generated/`、測試與設定檔
 - **關鍵路徑 90% 分支覆蓋**：「認證」（`authentication`）與「授權與權限檢查」（`authorization`）兩項已建立。repo 根的 `critical-coverage.json` 列出每一項在後端與前端各算哪些檔案；同一個 `coverage` job 再執行 `node scripts/check-critical-coverage.mjs`，讀合併後的後端 `coverage.json` 與前端 `coverage-summary.json`，每項每層把分支數加總後算百分比，低於 90.0 就失敗；清單列到不存在的檔案也失敗。「不得下降」那一項檢查不受影響
@@ -379,6 +379,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | CI 的兩個資料庫輪各拆成三份平行跑，覆蓋率合併七個後端檔（[T4](#t4-integration-的真實邊界)、[T10](#t10-覆蓋率)）；理由見 [ADR-003 的 D1](../adr/003-backend-architecture.mdx#d1-前後端放在同一個-repo) | 每輪單一 job，合併三個後端檔 | [#1168](https://github.com/label-suite/label-suite/issues/1168) |
 | 2026-12-22 | CI 的 E2E 旅程分成五份平行跑，每份上限 25 分鐘（[T8](#t8-e2e-的選擇器設定與等待)）；理由見 [ADR-003 的 D1](../adr/003-backend-architecture.mdx#d1-前後端放在同一個-repo) | 單一 `e2e` job、上限 60 分鐘 | [#1165](https://github.com/label-suite/label-suite/issues/1165) |
 | 2026-12-17 | CI 的 `e2e` job 上限由 40 分鐘改為 60 分鐘（[T8](#t8-e2e-的選擇器設定與等待)）；理由是旅程已增到約 792 個測試，執行機的快慢差異在 1.09 到 1.83 倍之間，40 分鐘在慢的執行機上會先被取消 | `e2e` job 上限 40 分鐘 | [#1122](https://github.com/label-suite/label-suite/issues/1122) |
 | 2026-12-14 | 架構 lint 放 `backend/tests/lint/`、不屬三層，T3 的 lint 與行為區分改為已建置；T4、T5、T9 的測試指令改為 `-m "not redis and not lint"`，T9 的型別檢查範圍加 `tests/support`、import 邊界列加架構 lint 步驟 | T3 的區分標「待建置」；兩個資料庫輪都收 lint 測試 | [#1049](https://github.com/label-suite/label-suite/issues/1049) |
