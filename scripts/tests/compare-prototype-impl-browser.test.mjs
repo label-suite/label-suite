@@ -297,6 +297,49 @@ test("a selector without exactly one visible match, a failed step and a missing 
   assert.equal(exitCode(stuck), 2);
 });
 
+test("a step on a disabled button says that it is disabled", async (t) => {
+  const outcome = await run(t, {
+    prototype: '<p id="x">x</p>',
+    frontend: '<button id="x" disabled>x</button>',
+    steps: CLICK,
+    options: { timeoutMs: 600 },
+  });
+  if (!outcome) return;
+  assert.equal(
+    outcome.errors[0],
+    'v [light] frontend: step click "#x" matches a disabled element (page: /)',
+  );
+});
+
+test("an exception passes with the approved value and fails with any other", async (t) => {
+  const box = (radius) =>
+    `<div id="x" style="width:80px;height:26px;border-radius:${radius};background:var(--color-error-bg)">x</div>`;
+  const elements = [
+    {
+      name: "x",
+      prototype: "#x",
+      frontend: "#x",
+      exceptions: [
+        {
+          id: "E-1",
+          properties: {
+            "border-radius": "8px",
+            "background-color": { light: "rgb(254 242 242)", dark: "rgb(42 20 20)" },
+          },
+        },
+      ],
+    },
+  ];
+  const prototype = '<div id="x" style="width:80px;height:26px;border-radius:6px">x</div>';
+  const approved = await run(t, { prototype, frontend: box("8px"), elements });
+  if (!approved) return;
+  assert.deepEqual(approved.errors, []);
+  assert.equal(exitCode(approved), 0);
+  const pill = await run(t, { prototype, frontend: box("9999px"), elements });
+  assert.equal(exitCode(pill), 1);
+  assert.match(formatReport(pill), /^DIFF .*border-radius: 6px -> full \(E-1 approves 8px\)$/m);
+});
+
 test("a radius with two axes is not the pill its first value looks like", async (t) => {
   const box = (radius) =>
     `<div id="x" style="width:80px;height:26px;border-radius:${radius}">x</div>`;

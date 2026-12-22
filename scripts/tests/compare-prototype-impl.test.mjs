@@ -258,12 +258,23 @@ test("notData names what a fixed token painted in both themes", () => {
   ]);
 });
 
-test("only a colour can be data, and an exception names its row and known properties", () => {
+test("only a colour can be data, and an exception names its row and the approved values", () => {
   const refuses = (extra, pattern) => assert.throws(() => parseMapping(mapping(extra)), pattern);
   refuses({ dataColors: ["border-radius"] }, /dataColors/);
-  refuses({ exceptions: [{ properties: ["border-radius"] }] }, /id/);
-  refuses({ exceptions: [{ id: "E-1", properties: [] }] }, /properties/);
-  refuses({ exceptions: [{ id: "E-1", properties: ["radius"] }] }, /radius/);
+  const excepted = (properties) => ({ exceptions: [{ id: "E-1", properties }] });
+  refuses({ exceptions: [{ properties: { "border-radius": "8px" } }] }, /id/);
+  refuses(excepted({}), /properties/);
+  refuses(excepted(["border-radius"]), /properties/);
+  refuses(excepted({ radius: "8px" }), /radius/);
+  refuses(excepted({ "border-radius": 8 }), /border-radius/);
+  refuses(excepted({ "border-radius": "" }), /border-radius/);
+  refuses(excepted({ color: { light: "rgb(0 0 0)" } }), /dark/);
+  refuses(excepted({ color: { light: "a", dark: "b", dim: "c" } }), /dim/);
+  refuses({ dataColors: ["color"], ...excepted({ color: "rgb(0 0 0)" }) }, /color .*dataColors/);
+  const [view] = parseMapping(mapping(excepted({ "border-radius": " 8px " }))).views;
+  assert.deepEqual(view.elements[0].exceptions, [
+    { id: "E-1", approved: { "border-radius": { light: "8px", dark: "8px" } } },
+  ]);
 });
 
 test("registeredElements reads the 區塊 of the rows of the two exception tables only", () => {
@@ -329,7 +340,15 @@ test("data colours and exceptions do not fail, and both are printed", () => {
   const extra = {
     diffs: [radius, color],
     dataColors: ["color"],
-    exceptions: [{ id: "E-1", properties: ["border-radius", "padding"] }],
+    exceptions: [
+      {
+        id: "E-1",
+        approved: {
+          "border-radius": { light: "full", dark: "full" },
+          padding: { light: "4px", dark: "4px" },
+        },
+      },
+    ],
   };
   const results = [result("light", extra), result("dark", extra)];
   const text = formatReport({ results, errors: [] });
@@ -339,6 +358,29 @@ test("data colours and exceptions do not fail, and both are printed", () => {
   assert.match(text, /EXCEPTION E-1 preview › chip \[light, dark\] padding: no difference/);
   assert.match(text, /0 difference\(s\)/);
   assert.equal(exitCode({ results, errors: [] }), 0);
+});
+
+test("an exception covers only the value it approves, in the theme it approves it for", () => {
+  const approving = (light, dark) => {
+    const exceptions = [{ id: "E-1", approved: { "border-radius": { light, dark } } }];
+    const results = ["light", "dark"].map((theme) =>
+      result(theme, { diffs: [radius], exceptions }),
+    );
+    return { results, errors: [] };
+  };
+  const wrong = approving("8px", "8px");
+  assert.equal(exitCode(wrong), 1);
+  assert.match(
+    formatReport(wrong),
+    /^DIFF preview › chip \[light, dark\] border-radius: 6px -> full \(E-1 approves 8px\)$/m,
+  );
+  assert.doesNotMatch(formatReport(wrong), /^EXCEPTION/m);
+
+  const half = approving("full", "8px");
+  assert.equal(exitCode(half), 1);
+  assert.match(formatReport(half), /^DIFF preview › chip \[dark\] border-radius/m);
+  assert.match(formatReport(half), /^EXCEPTION E-1 preview › chip \[light\] border-radius/m);
+  assert.equal(exitCode(approving("full", "full")), 0);
 });
 
 test("an error outweighs everything, and nothing compared is an error too", () => {
@@ -391,7 +433,7 @@ test("the command exits 2, with the reason, before it opens a browser", async (t
   assert.match(await run("[]"), /must be an object/);
   assert.match(await run(mapping(), { COMPARE_EMAIL: "a@example.com" }), /COMPARE_PASSWORD/);
 
-  const excepted = mapping({ exceptions: [{ id: "E-9", properties: ["padding"] }] });
+  const excepted = mapping({ exceptions: [{ id: "E-9", properties: { padding: "4px" } }] });
   assert.match(await run(excepted), /ui-design\.md/);
   const table = (row) =>
     writeFileSync(join(dir, "ui-design.md"), `### 已核可例外\n| 編號 | 區塊 |\n${row}\n`);

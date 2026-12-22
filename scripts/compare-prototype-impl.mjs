@@ -19,7 +19,9 @@
 //         "name": "answer chip",
 //         "prototype": ".chip >> nth=0", "frontend": "[data-testid=chip] >> nth=0",
 //         "dataColors": ["border-color", "color"],           optional: comes with the task
-//         "exceptions": [{ "id": "E-1", "properties": ["padding"] }]     optional
+//         "exceptions": [{ "id": "E-1", "properties": {      optional: approved values
+//           "border-radius": "8px",
+//           "background-color": { "light": "rgb(254 242 242)", "dark": "rgb(42 20 20)" } } }]
 //   }] }] }
 //
 // Selectors are Playwright's and must match exactly one visible element. A step
@@ -31,7 +33,9 @@
 // with a design token (one that is no --data-* colour as well). An exception
 // must be a row of one of the two exception tables of the ui-design.md beside
 // the mapping, whose 區塊 column holds the element's "name" (several are joined
-// with 、). Neither fails the run and both are printed.
+// with 、). It states the approved frontend value of each property the way this
+// script prints it, once or per theme; any value that is neither that nor the
+// prototype's is a difference. Neither fails the run and both are printed.
 //
 // With COMPARE_EMAIL and COMPARE_PASSWORD set, the frontend is opened signed in
 // as that account; both origins must be on this machine, and the browser reaches
@@ -134,6 +138,26 @@ function properties(value, known, at) {
   return value;
 }
 
+// The approved value of each property as { light, dark }, the way it is printed.
+function parseException(entry, at, dataColors) {
+  onlyKeys(entry, ["id", "properties"], at);
+  onlyKeys(entry.properties, PROPERTIES, `${at}.properties`);
+  const stated = Object.entries(entry.properties);
+  if (stated.length === 0) throw new Error(`${at}.properties must approve at least one value`);
+  const approved = stated.map(([property, value]) => {
+    const where = `${at}.properties.${property}`;
+    if (dataColors.includes(property))
+      throw new Error(`${where}: ${property} is in dataColors too`);
+    if (typeof value !== "object") value = { light: value, dark: value };
+    onlyKeys(value, THEMES, where);
+    return [
+      property,
+      Object.fromEntries(THEMES.map((t) => [t, text(value[t], `${where} (${t})`).trim()])),
+    ];
+  });
+  return { id: text(entry.id, `${at}.id`), approved: Object.fromEntries(approved) };
+}
+
 function parseSide(side, at, pattern, hint) {
   onlyKeys(side, ["url", "steps", "path"], at);
   const path = side.path ?? text(side.url, `${at}.url`).replace(/[?#].*$/, "");
@@ -192,14 +216,9 @@ export function parseMapping(source) {
             element.dataColors === undefined
               ? []
               : properties(element.dataColors, COLOR_PROPERTIES, `${where}.dataColors`),
-          exceptions: list(element.exceptions ?? [], `${where}.exceptions`).map((entry, x) => {
-            const which = `${where}.exceptions[${x}]`;
-            onlyKeys(entry, ["id", "properties"], which);
-            return {
-              id: text(entry.id, `${which}.id`),
-              properties: properties(entry.properties, PROPERTIES, `${which}.properties`),
-            };
-          }),
+          exceptions: list(element.exceptions ?? [], `${where}.exceptions`).map((entry, x) =>
+            parseException(entry, `${where}.exceptions[${x}]`, element.dataColors ?? []),
+          ),
         };
       }),
     };
@@ -406,10 +425,16 @@ function foldThemes(entries, separator = " ") {
 const place = (r) => `${r.view} › ${r.element}`;
 const shown = (d) => `${d.property}: ${d.prototype} -> ${d.frontend}`;
 
-// Sorts one element's differences into what fails and what was registered.
-function judge({ diffs, dataColors, exceptions }) {
-  const excepted = new Set(exceptions.flatMap((x) => x.properties));
-  return diffs.filter((d) => !dataColors.includes(d.property) && !excepted.has(d.property));
+// The differences of one element that fail: no data colour, and no value an
+// exception approves for this theme. `note` says what was approved instead.
+function judge({ theme, diffs, dataColors, exceptions }) {
+  return diffs.flatMap((d) => {
+    const about = exceptions.filter((x) => d.property in x.approved);
+    if (dataColors.includes(d.property)) return [];
+    if (about.some((x) => x.approved[d.property][theme] === d.frontend)) return [];
+    const approvals = about.map((x) => `${x.id} approves ${x.approved[d.property][theme]}`);
+    return [{ ...d, note: approvals.length > 0 ? ` (${approvals.join(", ")})` : "" }];
+  });
 }
 
 // One line with the origins the browser was kept from, if any.
@@ -428,20 +453,19 @@ export function formatReport({ results, errors, refused = [] }) {
   };
   const entries = (pick) => foldThemes(results.flatMap(pick));
   const failing = entries((r) =>
-    judge(r).map((d) => ({ at: `DIFF ${place(r)}`, theme: r.theme, line: shown(d) })),
+    judge(r).map((d) => ({ at: `DIFF ${place(r)}`, theme: r.theme, line: shown(d) + d.note })),
   );
   const data = entries((r) =>
     r.dataColors.map((p) => ({ at: `DATA ${place(r)}`, theme: r.theme, line: line(r, p) })),
   );
-  const exceptions = entries((r) =>
-    r.exceptions.flatMap((x) =>
-      x.properties.map((p) => ({
-        at: `EXCEPTION ${x.id} ${place(r)}`,
-        theme: r.theme,
-        line: line(r, p),
-      })),
-    ),
-  );
+  const exceptions = entries((r) => {
+    const failed = judge(r).map((d) => d.property);
+    return r.exceptions.flatMap((x) =>
+      Object.keys(x.approved)
+        .filter((p) => !failed.includes(p))
+        .map((p) => ({ at: `EXCEPTION ${x.id} ${place(r)}`, theme: r.theme, line: line(r, p) })),
+    );
+  });
   const elements = new Set(results.map(place)).size;
   return [
     ...errors.map((e) => `ERROR ${e}`),
@@ -515,19 +539,17 @@ const READ = {
 
 const firstLine = (error) => error.message.split("\n")[0];
 
-// Why a selector has no single visible match, in one sentence.
+// Why waiting for a selector, or a step on it, failed, in one sentence.
 async function whyNoMatch(page, selector, error) {
-  const count = await page
-    .locator(selector)
-    .count()
-    .catch(() => null);
+  const found = page.locator(selector);
+  const count = await found.count().catch(() => null);
+  let what;
   if (count === null) return firstLine(error);
-  const what =
-    count === 0
-      ? "matches nothing"
-      : count === 1
-        ? "matches an element that is not visible"
-        : `matches ${count} elements, add ">> nth=0" or a narrower selector`;
+  else if (count === 0) what = "matches nothing";
+  else if (count > 1) what = `matches ${count} elements, add ">> nth=0" or a narrower selector`;
+  else if (!(await found.isVisible())) what = "matches an element that is not visible";
+  else if (await found.isDisabled()) what = "matches a disabled element";
+  else what = `matches an element that did not respond: ${firstLine(error)}`;
   return `${what} (page: ${new URL(page.url()).pathname})`;
 }
 
