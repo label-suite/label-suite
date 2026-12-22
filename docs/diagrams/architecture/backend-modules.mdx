@@ -51,7 +51,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | `account` | [01-01](../../specs/01-account/01-login.mdx)～[01-05](../../specs/01-account/05-login-state.mdx)、[06-01 使用者管理](../../specs/06-admin/01-user-management.mdx) | 10 | 已有程式，見 [§account](#account)：model 有 `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`user_deletion_request` 10 張 |
 | `dashboard` | [02-01 儀表板](../../specs/02-dashboard/01-dashboard.mdx) | 0 | 部分有程式，見 [§dashboard](#dashboard)：只有讀取「建立新任務」「檢視任務列表」兩格的一個端點；任務角色摘要與任務列未實作 |
 | `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 27 | 部分有程式，見 [§task](#task)：`task`（分批落地，前三批十五欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_creation_request` 七張表與標記作業資料的九張表（發布與執行、標記紀錄、背景評分工作，見 [§標記作業資料](#標記作業資料)）、試標 IAA 的結果表 `task_trial_iaa_result` 與背景計算（見 [§試標 IAA 計算](#試標-iaa-計算)）、授權用的任務成員身分讀取，03-01 任務列表的四個端點，以及 03-02 新增任務的建立選項端點（第一步的三組選擇與上限、第二步每一種輸出類型的設定宣告、階層標籤樹的上限、範本、資料集帶入的形狀、實體來源與項目對名稱的退回值），以及整份設定的檢查；03-02 的建立任務端點（建立前重驗、保存兩組說明與附件、24 小時內的重送保證）；03-03 的任務詳情、設定分頁五個區塊、成員管理與邀請、接受邀請與任務角色彙總（見 [§03-03 成員管理](#03-03-成員管理)）；標記員停用或移除時的交接處理器與讀真實資料的標記作業數（見 [§標記作業資料](#標記作業資料)）；其餘 10 張表與 03、04 的其他功能未實作 |
-| `dataset` | [05-01](../../specs/05-dataset/01-analysis-list.mdx)～[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx) | 5 | 見 [§dataset](#dataset規劃中)：五張表、匯入、定版、草稿、來源資訊、每日清理、發布的來源與只給背景計分用的讀取已實作；缺答案的位置**規劃中**；沒有自己的端點。05-01、05-02 未實作 |
+| `dataset` | [05-01](../../specs/05-dataset/01-analysis-list.mdx)～[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx) | 5 | 見 [§dataset](#dataset)：五張表、匯入、定版、草稿、來源資訊、每日清理、發布的來源與缺答案的位置、只給背景計分用的讀取；沒有自己的端點。05-01、05-02 未實作 |
 | `admin` | [06-02 角色設定](../../specs/06-admin/02-role-settings.mdx) | 4 | 部分有程式，見 [§admin](#admin)：`admin_role_permission`、`admin_role_permission_version` 兩張表、初始矩陣、授權用的讀矩陣，以及 06-02 的讀整份矩陣、帶版本儲存與操作紀錄；`ai_runs`、`ai_run_events` 未實作 |
 | `app/core/`（不是業務模組） | — | 1 | `audit_events`，[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)；model 與寫入見 [§稽核紀錄](#稽核紀錄) |
 
@@ -136,7 +136,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | # | 呼叫端 → 被呼叫端 | 用途 |
 | ---: | :--- | :--- |
 | 1 | `task` → `account` | 顯示使用者姓名與頭像（`task` 側指向 `users` 的 FK、標記歷程的真實操作者）；03-03 成員管理的搜尋平台成員、成員清單的姓名與 Email、以 Email 判斷邀請是否重複與受邀者是否用受邀的 Email 登入（`account` 的 `search_member_accounts`、`member_accounts`、`member_account_by_email`，見 [§03-03 成員管理](#03-03-成員管理)）；寄「你被分配標記／審核清單」前讀通知開關（[07-04](../../specs/07-shared/04-notification-events.mdx) 事件 5、6） |
-| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀項目的識別碼與筆數（經 `task` 的 `DatasetItemSource`，不讀內容，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；03-02 建任務時匯入、定版並綁定資料集，03-03 讀來源與版本資訊（三條 `ignore_imports`，見 [§dataset](#dataset規劃中)）；評分 worker 經 `dataset` 的 `scoring_access` 讀受保護紀錄；04-01 工作區與清單顯示公開項目 |
+| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀項目的識別碼與筆數（經 `task` 的 `DatasetItemSource`，不讀內容，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；03-02 建任務時匯入、定版並綁定資料集，03-03 讀來源與版本資訊（三條 `ignore_imports`，見 [§dataset](#dataset)）；評分 worker 經 `dataset` 的 `scoring_access` 讀受保護紀錄；04-01 工作區與清單顯示公開項目 |
 | 3 | `dataset` → `task` | 05-01 列出可分析的任務；05-02 驗成員資格、讀試標 IAA 結果、用指派與排除算統計、即時計算標記與審核結果 |
 | 4 | `dataset` → `account` | 05-03 顯示資料集的建立者 |
 | 5 | `dashboard` → `task` | 02-01 的任務角色摘要、任務列欄位、「快速繼續」與「快速審核」、審核覆蓋率與審核單位計數 |
@@ -2471,7 +2471,7 @@ sequenceDiagram
 03-02 新增任務在本模組有兩個端點，都掛在 `/api/v1` 下、tag 為 `task`，都掛 `require_permission(task.create)`（平台層的鍵，不宣告 `task_id_param`）：進頁時讀的 `GET /task-creation-options`（`getTaskCreationOptions`），以及第四步按「建立任務」時呼叫的 `POST /tasks`（`createTask`，見下方 [§建立任務](#建立任務)）。建立選項只讀設定、不碰資料庫的業務表，回 `Cache-Control: private, no-store` 與 `Vary: Accept-Language`。
 
 - **進頁的權限**：新增任務頁每次掛載（含切回已開著的頁籤）都呼叫這個端點；那一格關掉時授權依賴回 `403 PERMISSION_DENIED`，前端依它帶回任務列表，或在已開著的頁籤內顯示無法開啟。端點不另回一個「能不能建立」的布林，所以不必有 `task.list.view` 也進得了新增任務。
-- **帶資料集建立（規劃中）**：`createTask` 可以另帶來源檔、每檔的分類與個資審查；一起匯入、定版、綁定，任何一步失敗就什麼都不留，見 [§dataset](#dataset規劃中)。沒有帶的請求照下一點，任務沒有資料集；只帶一部分是 `400`。
+- **帶資料集建立**：`createTask` 可以另帶來源檔、每檔的分類與個資審查；一起匯入、定版、綁定，任何一步失敗就什麼都不留，見 [§dataset](#dataset)。沒有帶的請求照下一點，任務沒有資料集；只帶一部分是 `400`。
 - **沒有帶資料集時，資料集不經後端**：第一步的上傳、格式與大小檢查、UTF-8 檢查、資料列來源偵測、欄位剖析、缺值判斷與至少 2 筆，全部在瀏覽器完成；建立任務也不送資料集內容，只送資料集的總筆數與第一步的選擇（欄位用途、清單標題、對話串對應、資料列來源），所以沒有暫存的上傳、沒有暫存表，也沒有要回收的資料集檔案。資料集的匯入、分類與定版不在本模組。
 - **設定**：`creation_options.json` 依序列出大分類（`key`、兩種語言的名稱、`selection` 為 `single` 或 `multiple`、依序列出它底下的輸出類型 key）、輸入類型（`key`、兩種語言的名稱、`inputFieldCount`），以及自動猜測輸入欄位的線索詞與還沒選輸入類型時的上限。`creation_options.py` 在模組載入時讀檔並對照輸出類型名單驗證：大分類與輸入類型的清單都不是空的、key 只含小寫字母與底線而且同一層不重複、兩種語言都有名稱、`selection` 只有兩種值、每個輸出類型 key 都在名單裡、名單裡的每一個輸出類型恰好屬於一個大分類、`inputFieldCount` 與上限是正整數（布林不算）、線索詞是不重複的小寫非空字串；所有問題收集完才一起放進 `TaskCreationOptionsError` 丟出，服務起不來。輸出類型名單的 `group` 不是大分類，本節不讀它。
 - **上限**：任務名稱字數上限、單檔位元組上限（`200 * 1024 * 1024`）與資料集最少筆數（2）是 `creation_options.py` 的常數，回應原樣帶出，讓前端與建立任務的重驗用同一份值；第四步說明與附件的三個上限（`GUIDELINE_TEXT_MAX_LENGTH`、`GUIDELINE_ATTACHMENTS_MAX_COUNT`、`GUIDELINE_ATTACHMENT_MAX_BYTES`）也一樣經 `limits` 帶出。
@@ -2610,7 +2610,7 @@ sequenceDiagram
 
 - **授權**：授權依賴每個請求都重讀那一格，同一次建立的重送也一樣，所以送出後被收回權限的人重送時回 `403 PERMISSION_DENIED`，不回任務；登入狀態失效回 `401`。CSRF 由 `CsrfMiddleware` 檢查（不在放行清單）。
 - **帳號核對**：選用標頭 `X-Expected-Account-Id` 與 [§account](#account) 個人設定三個端點同名、同一個型別與比對；比對寫成接在 `require_permission(task.create)` 之後的依賴 `require_expected_account`（以 grant 為參數，所以一定在授權之後）；帶了而不等於 `principal.user_id` 時丟 `TaskCreateAccountMismatchError`，回 `403 TASK_CREATE_ACCOUNT_MISMATCH`，handler 不執行、什麼都不讀也不寫。另立錯誤碼而不沿用個人設定的 `PERMISSION_DENIED`，因為新增任務的畫面要把「換了帳號」與「權限被收回」分開顯示。router 之間不能互相 import，宣告在 `router.py` 照同樣寫法寫一份；CORS 清單本來就有這個標頭。
-- **帶資料集**：另有選填的 `payload.dataset`、`datasetFiles` 與 `reviewEvidence`，三者都沒有就是原本的建立，只有一部分回 `400 incomplete_dataset`（`task_dataset_rules.py`）。順序：找重送紀錄後放開連線 → 不必讀檔的檢查 → `DatasetImportService.prepare` 讀檔與檢查 → 存放附件、來源檔、證明文件 → 一個交易寫任務五列、資料集、定版並以「已定版」為條件綁定 → commit → 保留檔案。總筆數與抽樣筆數的檢查以平台數的為準；有資料集的重送摘要以 `DATASET_DIGEST_KEY` 計算，沒有的和以前一字不差。讀檔與隔離的規則見 [§dataset](#dataset規劃中)。
+- **帶資料集**：另有選填的 `payload.dataset`、`datasetFiles` 與 `reviewEvidence`，三者都沒有就是原本的建立，只有一部分回 `400 incomplete_dataset`（`task_dataset_rules.py`）。順序：找重送紀錄後放開連線 → 不必讀檔的檢查 → `DatasetImportService.prepare` 讀檔與檢查 → 存放附件、來源檔、證明文件 → 一個交易寫任務五列、資料集、定版並以「已定版」為條件綁定 → commit → 保留檔案。總筆數與抽樣筆數的檢查以平台數的為準；有資料集的重送摘要以 `DATASET_DIGEST_KEY` 計算，沒有的和以前一字不差。讀檔與隔離的規則見 [§dataset](#dataset)。
 - **請求**：`multipart/form-data`。`payload` 一段 JSON（`TaskCreateFields`，未知欄位拒收），加上兩組附件 `annotatorAttachments`、`reviewerAttachments`（各自依序、可以沒有）。`Idempotency-Key` 標頭是瀏覽器為「同一次建立」產生的 UUID；它不宣告成型別化的 `Header` 參數，由 handler 讀出再轉成 UUID（OpenAPI 以 `openapi_extra` 列為必填標頭），缺少或不是 UUID 回 `422 VALIDATION_FAILED`，所以判定順序是 `401` → `403 PERMISSION_DENIED` → `403 TASK_CREATE_ACCOUNT_MISMATCH` → `422`（`Idempotency-Key`）→ 讀 multipart。`creation_form.py` 的 `task_create_form` 以有界串流讀整個請求，上限是 `TaskCreateRequestLimits`，由依賴 `get_task_create_request_limits` 交給 handler：各段內容的位元組合計不得超過 `TASK_CREATE_REQUEST_MAX_BYTES`（`payload` 上限 `TASK_CREATE_PAYLOAD_MAX_BYTES` 2 MiB 加 20 個附件各 20 MB），所以每一段都在自己上限內的請求一定放得下；multipart 的邊界與段標頭另有 `TASK_CREATE_FRAMING_MAX_BYTES`（1 MiB）的額度，宣告的 `Content-Length` 或讀到的位元組超過「內容上限加額度」也停止。超過就停止讀取並回 `413 TASK_CREATE_REQUEST_TOO_LARGE`。附件交給 Starlette 的暫存檔（超過 1 MB 落到磁碟），讀取時同時算每個檔案的 SHA-256；context 結束時關閉所有暫存檔。只收一段 `payload`（一般欄位，或類型為 `application/json` 的檔案段）與兩組檔案段，全部至多 21 段：段數超過、沒有或多一段 `payload`、`payload` 是其他類型的檔案、附件不是檔案、不認得的段名、不合法的檔名（`validate_upload_filename`）、`payload` 不是 JSON 或不符 `TaskCreateFields`（`model_validate_json`，路徑接在 `payload` 之後），都回 `422`；不認得的段名不回傳（`field` 為空字串），訊息也不回傳送來的內容。
 - **重送**：讀完請求後，service 先以呼叫者與 `Idempotency-Key` 讀 `task_creation_request`，重送不重跑檢查。請求摘要是 `payload` 的正規化 JSON 加上每個附件的組別、序號、檔名、位元組數與 SHA-256 的 SHA-256。找到而且 `expires_at` 還沒到：摘要相同就回原本那一個任務、不寫入也不暫存檔案；摘要不同就丟 `TaskCreateConflictError`，回 `409 TASK_CREATE_CONFLICT`。找到但已過期：在同一個交易裡刪掉那一列，當成新的建立；沒有找到也是新的建立。
 - **檢查**：新的建立才檢查。`task_create_rules.py` 的 `check_task_create(fields, attachments, rules)` 是純函式，不讀資料庫、不讀附件內容、不丟例外，問題全部收集後依契約的欄位順序回傳：任務名稱（去空白後不為空、不超過 `TASK_NAME_MAX_LENGTH` 個 code point）、第一步的選擇（大分類、輸入類型、輸出類型都在設定裡而且不重複，每個輸出類型屬於已選的大分類，單選的大分類最多一個）、整份設定（呼叫 `validate_task_config`，路徑接在 `payload.config` 之後）、欄位用途（欄位名不為空、不超過 `COLUMN_NAME_MAX_LENGTH`，用途為輸入的個數等於輸入類型的 `inputFieldCount`）、清單標題是欄位而且用途不是輸出、對話串的每個非空欄位都是欄位、資料集總筆數至少 `DATASET_MIN_RECORDS`、每回合抽樣筆數是 1 到總筆數減 1、兩段說明不超過 `GUIDELINE_TEXT_MAX_LENGTH`，最後依組別是每組附件不超過 `GUIDELINE_ATTACHMENTS_MAX_COUNT` 個、各附件的副檔名在 `GUIDELINE_ATTACHMENT_EXTENSIONS` 裡而且不是 0 位元組（否則判格式不支援），不超過 `GUIDELINE_ATTACHMENT_MAX_BYTES`。有問題時 service 丟 `TaskCreateInvalidError`，回 `400 TASK_CREATE_INVALID`，每個問題一個 `ErrorDetail`（`location` 為 `body`、`field` 是從表單段開始以點串接的路徑、規則代碼與固定的英文訊息；附件以組別與序號指出，不回檔名）。
@@ -2775,6 +2775,7 @@ sequenceDiagram
 - **進得來的人**：授權第 2 步讀不到生效角色（不是成員、邀請中、已停用、已移除、任務已封存或不存在，含沒有任務角色的系統管理員）回 `404 NOT_FOUND`；`taskId` 不是 UUID 時 `require_permission` 在轉換路徑參數時就回同一個 `404`，所以格式錯的編號與不存在的任務是同一個回應。有生效角色但第 3 步不通過（只有標記員的角色，或角色那一格被關掉、在 PRD 上限外）回 `403 PERMISSION_DENIED`，不帶任務名稱或角色。多個角色時第 3 步取聯集。
 - **授權之後才讀任務**：`TaskDetailService.get` 以 `TaskRepository.find_detail` 讀未封存的任務（`id`、`name`、`status`）；授權與讀取之間任務被封存而讀不到時丟 `NotFoundError`，與第 2 步的 `404` 相同。生效角色直接取 `AccessGrant.task_roles`，不再讀一次成員身分。
 - **可做操作的三個布林**：`canEditSettings`、`canManageMembers` 是任務層 `task.detail.edit`、`task.members.manage` 對呼叫者生效角色的判定，以 `Authorizer.task_cells(key)` 各讀一次格、再以 `TaskCells.allows(生效角色)` 算出，規則與授權第 3 步相同（含 PRD 上限與聯集），只回布林、不拒絕；讀格失敗原樣往上傳，以 `500 INTERNAL_ERROR` 失敗，不當成否。`canManageLifecycle` 是呼叫者的生效角色含不含專案負責人，不讀格，因為 `task.lifecycle.manage` 尚未啟用；它不代表現在就能發布，那看 `getTaskOverview` 的 `publications`。
+- **總筆數**：`totalItemCount` 是任務綁定的資料集版本的筆數，沒有資料集時是空值，不拿建立時宣告的筆數代替；和回合在同一個 `read_snapshot` 裡讀。設定的 `totalItemCount` 用同一個函式，五個儲存端點的回應也帶。
 - **目前的回合**：`currentRoundNo` 是目前這一輪的最新回合，沒有時是空值；由 `TrialRoundRepository.current_cycle` 讀，和任務狀態在同一個 `read_snapshot` 裡，讀到一半有人發布也不會配錯；概覽與抽樣設定的 `latestRoundItemCount` 用同一個函式，不會各說各的。
 - **不回的東西**：建立者、成員名單、封存資訊、設定內容、指引、抽樣筆數、資料隔離與任何標記內容都不回；任務模組沒有答案欄位，本端點也不讀資料集或標記結果。試標輪、回合列表、IAA 的計算狀態與資料集總筆數由 `getTaskOverview` 給；退回原因還沒有資料來源，由產生它的功能以新增欄位加入。
 - **依賴**：只用本模組的 `Task` 與 `app/core/authz.py` 的 `require_permission`、`get_authorizer`、`TaskCells`；不呼叫別的業務模組，沒有新增的 `ignore_imports`。
@@ -2818,6 +2819,7 @@ classDiagram
     +status TaskStatus
     +annotation_stage AnnotationStage | None
     +current_round_no int | None
+    +total_item_count int | None
     +viewer TaskViewerData
   }
   class TaskViewerData {
@@ -2873,6 +2875,7 @@ sequenceDiagram
       Service-->>Client: 404 NOT_FOUND
     else 讀到
       Service->>DB: 讀目前這一輪的最新回合（TrialRoundRepository.current_cycle）
+      Service->>DB: 讀綁定版本的總筆數（total_item_count）
       loop task.detail.edit、task.members.manage
         Service->>Z: task_cells(key, db)
         Z->>DB: 讀版本列與這個鍵的三格
@@ -2911,7 +2914,7 @@ sequenceDiagram
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
 | Router | `router/settings.py` | 五個 handler：授權依賴先於 body 驗證，三個寫入端點不宣告 `Body` 參數，授權通過之後由 `router/common.py` 的 `read_json_body` 以 `declared_size`、`bounded_chunks` 讀至多 `TASK_SETTINGS_REQUEST_MAX_BYTES`（2 MiB，超過回 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`），再以請求模型 `model_validate_json`，失敗轉成 `RequestValidationError`（`422`）；請求模型列在 `REQUEST_MODELS`，經 `OPENAPI_COMPONENT_MODELS` 以 `register_component_models` 登錄成 OpenAPI 元件，`openapi_extra` 的 `requestBody` 以 `$ref` 指向；把 `AccessGrant`、請求模型與請求語言交給 service，包 envelope，五個都設 `Cache-Control`（選項另加 `Vary`） |
-| Service | `service/settings.py` | `TaskSettingsService.detail(grant)`：讀當前設定與指引版本、最後一次隔離異動與有效名冊的人數，並以 `actor_names` 一次取建立者與隔離操作者的姓名；只讀、不 commit。`stored_settings_of(row)` 把讀到的列轉成規則用的 `StoredSettings` |
+| Service | `service/settings.py` | `TaskSettingsService.detail(grant)`：讀當前設定與指引版本、最後一次隔離異動與有效名冊的人數，並以 `actor_names` 一次取建立者與隔離操作者的姓名，另帶資料集的總筆數；只讀、不 commit。`stored_settings_of(row)` 把讀到的列轉成規則用的 `StoredSettings` |
 | Service | `service/settings_update.py` | `TaskSettingsUpdateService` 的 `impact`、`update_basic_info`、`update_label_config`：比對 revision、檢查、組出新的設定版本、條件式寫入（`_write`，寫入後在同一個交易裡以 `TaskSettingsService.detail` 讀回、最後才 commit）、0 列時重讀說明原因（`_refusal` 呼叫 `service/refusal.py` 的 `explain_refusal`）；抽樣筆數、目標門檻與重設標記一律取自 `ResetPlan`，不在 service 計算；失敗一律 rollback；時間取自建構子注入的 `clock`，一次儲存只取一次。`impact` 只讀、結束時 rollback。`build_task_settings_update_service(db, *, tasks=None)` 組出出貨設定的 service，`get_task_settings_update_service` 是它的 FastAPI 依賴 |
 | Service | `service/problems.py` | `problem_detail`、`problem_details`：規則問題轉成 `ErrorDetail`，與建立任務共用每個代碼的固定英文訊息 |
 | Service | `service/conditions.py` | `TaskStatusCondition` 與它的兩個實例 `TASK_DRAFT_ONLY`、`TASK_GUIDELINE_WRITABLE` |
@@ -3560,7 +3563,7 @@ sequenceDiagram
 - **條件清單**：`publication_checks.py` 的純函式；發布與概覽用同一份，兩種發布都在後端檢查全部條件。
 - **抽樣**：依 `SHA-256(種子 ‖ 項目識別碼)` 排序，取前 n 筆這一輪還沒用過的；湊不到、來源給的識別碼有重複或個數不符，都是 `SelectionShortageError`，以 `500` 整筆 rollback。清單位置就是這個排列的位置，與來源檔的順序無關。種子每一輪一顆，不進回應與 log。
 - **指派**：試標每筆恰好「最少標記者數」位，依序挑目前筆數最少、和這一筆已選的人最少一起做過、成員清單順序在前的標記員，讓一致性不只量到固定的幾組；正式標記每筆一位，依成員清單順序輪流。同一次發布裡，清單停在任何位置，每個人都最多差 1。項目與名額每 5,000 列一句 `INSERT`，句數不隨標記員數增加。
-- **資料集項目來源**：`dataset_items.py` 的 `DatasetItemSource` 只給版本、筆數、能不能發布與識別碼，型別上沒有答案、切分、受保護的值或公開內容。正式的實作是 `BoundDatasetSource`：讀任務綁定的版本，目前這一輪已經固定版本時讀那一個；經 `dataset` service 的 `version_facts` 取筆數、有沒有定版與有沒有缺答案（只有是或否），經 `version_item_ids` 取識別碼。沒有綁定就是沒有資料集，不能發布，也不拿建立時宣告的筆數代替。**規劃中**：測試集有紀錄缺答案時發布被擋，`dataset_answer_gaps` 只在這時取得筆數與行序，兼任標記員的專案負責人只拿得到筆數（[§dataset](#dataset規劃中)）。
+- **資料集項目來源**：`dataset_items.py` 的 `DatasetItemSource` 只給版本、筆數、能不能發布與識別碼，型別上沒有答案、切分、受保護的值或公開內容。正式的實作是 `BoundDatasetSource`：讀任務綁定的版本，目前這一輪已經固定版本時讀那一個；經 `dataset` service 的 `version_facts` 取筆數、有沒有定版與有沒有缺答案（只有是或否），經 `version_item_ids` 取識別碼。沒有綁定就是沒有資料集，不能發布，也不拿建立時宣告的筆數代替。**缺答案的位置**：發布因測試集有紀錄缺答案被擋時，`TaskPublicationService` 才呼叫 `answer_gap_problems`，經 `dataset` service 的 `version_answer_gaps` 取總筆數與前 50 筆的來源順序、行序；`grant.task_roles` 含標記員時不讀位置，只回總筆數。其他原因、成功的發布與概覽都不讀（[§dataset](#dataset)）。
 - **留存**：回合釘住指引版本與實際筆數；抽樣快照存每筆幾位、每個輸出類型的指標與生效門檻（`effective_targets`），沒有的存空值；不看輸出類型的名稱。
 - **發布後**：commit 之後呼叫 `publication_events.py` 的 `after_run_published`，目前只寫一行 INFO log（任務、執行、種類、筆數），通知在這裡接上；重送不呼叫。
 - **誰能做**：兩個端點都掛 `task.detail.view`；發布另掛第 4 步的 `TASK_LEADER_ONLY`。條件清單只回給專案負責人。
@@ -3573,7 +3576,7 @@ sequenceDiagram
 | Service | `service/publication_facts.py`、`service/overview.py` | 條件需要的事實，人數只看任務的成員狀態、不看平台帳號；概覽的讀取，全部在一個 `read_snapshot` 裡，讀到一半有人發布也不會混到兩個時間點；計算狀態只說算到哪裡、不給數值 |
 | Service | `service/conditions.py` | 第 4 步的 `TASK_LEADER_ONLY`（`TaskLeaderCondition`），看第 3 步檢查過的角色，不讀資料庫 |
 | Service | `service/status_changes.py`、`service/publication_events.py` | 轉換狀態並寫一筆紀錄；發布後的接點 |
-| Service | `service/dataset_sources.py` | `BoundDatasetSource`：任務綁定的版本，或目前這一輪固定的版本。**規劃中**：發布被擋時取缺答案的位置 |
+| Service | `service/dataset_sources.py` | `BoundDatasetSource`：任務綁定的版本，或目前這一輪固定的版本；`total_item_count` 給任務詳情與設定用的總筆數；`answer_gap_problems` 只在發布因缺答案被擋時取位置與總筆數 |
 | Repository | `repository/publications.py`、`repository/rounds.py` | 發布的寫入；目前這一輪與回合的讀取。不 commit |
 | 純函式 | `run_selection.py`、`publication_checks.py` | 抽樣與指派；條件清單、修訂紀錄的檢查與請求摘要 |
 | 介面 | `dataset_items.py` | `DatasetItemSource`、`DatasetBinding` |
@@ -3678,7 +3681,8 @@ sequenceDiagram
 - **約束命名**：命名規則只取第一欄，這九張表會撞名，所以每一個唯一、部分唯一、索引、FK 都在 model 上給完整名稱，CHECK 給短名由命名規則補上表名；名稱都不超過 63 個字元。JSON 欄（`target_agreement_overrides`、`answer_payload`、`result_snapshot`）是 `JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")`，Python 的 `None` 存成 SQL `NULL`，NOT NULL 與 CHECK 才擋得住。
 - **常數**：`work_states.py` 放各表 CHECK 的值：`RUN_TYPES`、`CYCLE_CLOSE_REASONS`、`IAA_COMPUTATION_STATUSES`、`ANNOTATION_RECORD_STATUSES`、`SUBMISSION_STATUSES`、`HISTORY_ACTIONS`（八個）與 `ANSWER_CHANGING_ACTIONS`（`submitted`、`modified`、`adjudicated`）；model 的 CHECK 由它們推出，文字與 migration 的字面一致。
 - **答案隔離**：九張表都沒有標準答案；`annotation_record.answer_payload` 是標記員自己的作答，`submission` 不存答案也不存結果。本節的查詢都不 JOIN `dataset_item_private`。
-- **還沒有的**：`dataset` 組的表還沒有，`task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 先不帶 FK，由 `dataset` 的 revision 補上（規劃中）；`annotation_history_event` 還沒有寫入者，所以 `account` 的 `SessionReferenceChecker` 還沒有接上（[§已知限制](#已知限制)）。
+- **指向資料集**：`task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 是指向 `dataset` 組的 FK，由 `dataset` 的 revision 補上。
+- **還沒有的**：`annotation_history_event` 還沒有寫入者，所以 `account` 的 `SessionReferenceChecker` 還沒有接上（[§已知限制](#已知限制)）。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
@@ -3900,9 +3904,9 @@ sequenceDiagram
   end
 ```
 
-## dataset（規劃中）
+## dataset
 
-**建立任務時的匯入、來源資訊、草稿、計分用的讀取、每日清理與發布的來源都已有程式；缺答案的位置還沒有**，下面標「規劃中」。`dataset` 模組收下來源檔，把可公開與受保護的內容分開存放，定版後給任務綁定。**它沒有自己的端點**：匯入經 `task` 的 `createTask`，來源與版本資訊經 `task` 的 `getTaskDatasetLineage`。05-01、05-02 的分析之後加進同一個模組。
+`dataset` 模組收下來源檔，把可公開與受保護的內容分開存放，定版後給任務綁定。**它沒有自己的端點**：匯入經 `task` 的 `createTask`，來源與版本資訊經 `task` 的 `getTaskDatasetLineage`。05-01、05-02 的分析之後加進同一個模組。
 
 - **交易屬於呼叫端**：寫入的函式都收呼叫端的 session，不 commit。建立任務時，任務、資料集、版本、項目、受保護紀錄、定版、稽核與綁定在同一個交易。
 - **先讀完、再開交易**：每個檔案以有上限的緩衝逐筆讀，檢查全部規則、算摘要，並把要寫的列放進不具名的暫存檔；全部通過才存放來源檔、開交易寫入。讀取是固定記憶體，和檔案大小無關。同時最多兩個匯入在讀檔，第三個排隊。
@@ -3922,10 +3926,11 @@ sequenceDiagram
 | Service | `service/importing.py` | `DatasetImportService`：`check` 檢查不必讀檔的宣告、`prepare` 讀檔與檢查、`store` 存放檔案、`write` 寫入並定版（`write_draft`、`add_files` 只寫） |
 | Service | `service/sealing.py`、`service/drafts.py` | `DatasetSealingService.seal`；`DatasetDraftService` 的 `open_successor`、`add_files`、`protect_column`、`discard` |
 | Service | `service/source.py`、`service/lineage.py` | 給 `task` 用的公開函式：版本已定版的條件 `sealed_version`、總筆數 `version_item_count`、能不能發布 `version_facts`、項目的識別碼 `version_item_ids`、來源資訊 `version_lineage` |
-| Service（規劃中） | `service/answer_gaps.py` | 發布被擋時缺答案的位置與總數 |
+| Service | `service/answer_gaps.py` | `version_answer_gaps`：缺答案的總筆數，要位置時另給前 50 筆的來源順序與行序；只給被擋下的發布用，`AnswerGaps` 不印進 `repr` |
 | Service | `service/scoring_access.py` | 只給背景計分用的讀取，兩個授權 |
 | Service | `service/orphan_files.py` | `OrphanFileService.sweep`：兩個命名空間依序列出 24 小時沒改過的整批，沒有批次用到就刪；一次最多刪 1,000 批、240 秒，只回批數 |
 | Repository | `repository/imports.py`、`repository/versions.py`、`repository/drafts.py` | 寫入；定版要的事實；後繼版本的複製與草稿的改動；都不碰受保護紀錄 |
+| Repository | `repository/answer_gaps.py` | 唯一選缺答案筆數與行序的查詢 |
 | Repository | `repository/lineage.py`、`repository/stored_references.py` | 來源資訊的公開欄位；清理時比對的物件編號（worker 的同步 session） |
 | Repository | `repository/private_items.py` | 唯一 import 受保護 model 的地方：請求用的只寫入、複製、計數與刪除，`ProtectedItemReader` 只給 `scoring_access.py` |
 | 純函式 | `record_reader.py`、`file_form.py`、`json_window.py`、`json_object.py` | 逐筆讀檔；整份或一行一筆；會移動的文字窗與只驗文法的略過；切出每一欄的原文 |
@@ -4503,7 +4508,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | worker 不裝 Celery 自己的 handler（`worker_hijack_root_logger=False`），`setup_logging` signal 改呼叫 `configure_logging`，worker 的紀錄和 API 一樣是一行 `key=value`、`traceId=-` | `create_celery_app` |
 | 每日工作的紀錄只寫 `dailyJob`、`outcome`、`durationMs`、`attempt`／`attempts` 與 `excType`，不寫 task 的參數、結果、設定值與堆疊；Celery 自己對已登記每日工作寫的失敗與重試（`celery.app.trace`）由 logging filter 改寫成只剩例外型別、去掉 `exc_info`，成功紀錄只留耗時、去掉回傳值；`celery.beat` 每一筆帶例外的紀錄（附在 `exc_info` 或放在參數裡，含送出失敗的 `Message Error`、文字會寫出 broker 主機與埠的 `beat: Connection error`、`beat raised exception`）都改寫成「標籤: excType=…」，只留例外型別；`run_daily_jobs` 的錯誤不回顯使用者輸入的參數與名稱 | `install_daily_job_log`、`run_daily_jobs` |
 | `AUTH_SECRET` 只記來源與路徑，不記值、長度或雜湊；Google 交換或驗證失敗時丟出的錯誤不串接原例外，Google 的回應不會進 log | `resolve_auth_secret`、`GoogleOidcClient.exchange` |
-| **規劃中**：`dataset` 只記版本識別碼、檔案數、筆數、耗時與固定代碼，不記檔名、欄位名稱、任何值、分類或審查。正式層的 PostgreSQL 以 `log_error_verbosity=terse` 與 `log_parameter_max_length=0` 啟動：違反限制時，資料庫預設會把整列內容寫進自己的紀錄 | `app/modules/dataset/`、`docker-compose.prod.yml` |
+| `dataset` 只記版本識別碼、檔案數、筆數、耗時與固定代碼，不記檔名、欄位名稱、任何值、分類或審查。正式層的 PostgreSQL 以 `log_error_verbosity=terse` 與 `log_parameter_max_length=0` 啟動：違反限制時，資料庫預設會把整列內容寫進自己的紀錄 | `app/modules/dataset/`、`docker-compose.prod.yml` |
 | engine 一律 `hide_parameters=True`，SQL 參數不會出現在例外訊息或 SQL echo | `db.create_engine` |
 | 設定錯誤只寫變數名與原因，不寫設定值；原本的 `ValidationError` 以 `from None` 丟掉 | `config.load_settings` |
 
@@ -4545,7 +4550,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | `FORWARDED_ALLOW_IPS` | API | 否 | 逗號分隔的單一 IP 或 CIDR（去除空白），預設 `127.0.0.1,::1`；`*`、前綴長度 0（`0.0.0.0/0`、`::/0`）、帶主機位元的網段（`127.0.0.1/8`）、主機名稱、空項目與空清單都 `ConfigError`。**後端只驗證，不使用它的值**：uvicorn 讀同一個變數做比對。兩層編排檔以 `${FORWARDED_ALLOW_IPS:-10.77.250.10}` 傳入後端容器，`migrate` 不傳 |
 | `AUTH_SECRET` | API | 正式層是 | 至少 32 字元；簽 access JWT、CSRF token 的 HMAC 與 Google 登入流程的短期 cookie，三者以不同的用途標籤各自衍生金鑰。有設 `DATABASE_URL`（正式層）而沒設就 `ConfigError`；Lite 層沒設時 `resolve_auth_secret` 讀或產生 `SQLITE_PATH` 同目錄的 `auth_secret`（權限 `0o600`，在資料 volume 裡，刪 volume 才會變），啟動時記一行 INFO 只寫來源與路徑，不印值 |
 | `DATASET_DIGEST_KEY` | API | 正式層是 | 至少 32 字元；資料集摘要與帶資料集的重送用的密鑰，不和 `AUTH_SECRET` 共用。Lite 層沒設時 `resolve_dataset_digest_key` 讀或產生 `SQLITE_PATH` 同目錄的 `dataset_digest_key`（權限 `0o600`）。換掉或遺失不影響資料，但舊版本的摘要不能再核對，24 小時內帶資料集的重送會變成衝突 |
-| `DATASET_DIGEST_KEY`（**規劃中**） | API | 正式層是 | 至少 32 字元；只用來計算資料集的來源、內容與版本摘要，以及帶資料集的建立請求的比對摘要，不用於登入。有設 `DATABASE_URL` 而沒設就 `ConfigError`；Lite 層沒設時讀或產生 `SQLITE_PATH` 同目錄的 `dataset_digest_key`。**設定之後不能更換**：換了或遺失，既有版本的摘要再也核對不了，資料本身不受影響；要和資料庫一起備份。只傳給 `backend` |
+| `DATASET_DIGEST_KEY` | API | 正式層是 | 至少 32 字元；只用來計算資料集的來源、內容與版本摘要，以及帶資料集的建立請求的比對摘要，不用於登入。有設 `DATABASE_URL` 而沒設就 `ConfigError`；Lite 層沒設時讀或產生 `SQLITE_PATH` 同目錄的 `dataset_digest_key`。**設定之後不能更換**：換了或遺失，既有版本的摘要再也核對不了，資料本身不受影響；要和資料庫一起備份。只傳給 `backend` |
 | `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`GOOGLE_REDIRECT_URI` | API | 否 | 三個一起設或一起不設，只設一部分就 `ConfigError`；都沒設時 `google_configured()` 為 false |
 | `RESEND_API_KEY`、`MAIL_FROM` | worker | 否 | 寄信服務的金鑰與寄件人，兩個一起設或一起不設，只設一個就 `ConfigError` 並點名缺的那個；`MAIL_FROM` 含 CR 或 LF 就 `ConfigError`。兩個都有設時 `mail_configured()` 為 true：登入頁的 `selfRegistrationEnabled`、`MailService` 與 worker 端的 `send_mail` 都用這一個判斷 |
 | `PUBLIC_BASE_URL` | API | 設定寄信服務時是 | 信中連結的對外網址：`http(s)://host[:port]`，可帶路徑前綴，不得帶查詢字串、fragment、帳密、CR 或 LF，結尾的 `/` 去掉；`mail_configured()` 為 true 而沒設就 `ConfigError`，否則會寄出連不到的連結。worker 不需要，因為連結在 API 組好 |
@@ -4876,9 +4881,8 @@ flowchart TD
 | 觀測 | `app/scheduler/observability.py` | `install_daily_job_log(jobs)` 接 `task_prerun`、`task_success`、`task_retry`、`task_failure` 四個 signal，只對登記的 task 寫 `dailyJob=` 行；在 `celery.app.trace` 與 `celery.beat` 掛 logging filter，見 [§log 安全規則](#log-安全規則)。重複呼叫以最後一次的清單為準 |
 | 共用基礎建設的每日工作 | `app/scheduler/tasks.py` | 兩支，都是 `ignore_result=True`、`max_retries=0`、不收參數。`daily_heartbeat` 不開資料庫，寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，證明「beat 送出、worker 執行」每天通過一次。`purge_audit_personal_data`（`bind=True`）以 `worker_session(self.app)` 開同步 Session、呼叫 `core.audit_retention.AuditPersonalDataPurge(db).run()`，寫一行只有計數的 `INFO` `auditRetention=personal_data cleared=<n> batches=<n> complete=<布林>`（`complete` 為 `true` 或 `false`）；時間上限用預設 270／300 秒，見 [§稽核紀錄](#稽核紀錄)。兩支都只 import `app.core`，契約 `Scheduler entry does not import modules` 照擋 |
 | 業務的每日工作 | `app/modules/account/tasks.py` | `account` 的六支維護工作：既有五支 `purge_*` 加 `reclaim_avatar_files`，以 `app.modules.account.tasks.<名稱>` 登記，時間上限用預設 270／300 秒；見 [§account](#account) |
-| 業務的每日工作 | `app/modules/dataset/tasks.py` | `dataset` 的 `sweep_orphan_dataset_files`，`DAILY_JOBS` 的最後一列：刪掉超過 24 小時沒有批次用到的來源檔與證明文件；見 [§dataset](#dataset規劃中) |
+| 業務的每日工作 | `app/modules/dataset/tasks.py` | `dataset` 的 `sweep_orphan_dataset_files`，`DAILY_JOBS` 的最後一列：刪掉超過 24 小時沒有批次用到的來源檔與證明文件，含服務中途停掉時還沒定稿的；見 [§dataset](#dataset) |
 | 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `fail_overdue_iaa_jobs`：把滿一小時沒結束的 IAA 計算記為算失敗，時間上限用預設 270／300 秒；見 [§試標 IAA 計算](#試標-iaa-計算) |
-| 業務的每日工作（**規劃中**） | `app/modules/dataset/tasks.py` | `dataset` 的 `sweep_orphan_dataset_files`：刪掉存放超過 24 小時、沒有任何批次用到的來源檔與證明文件，含服務中途停掉時還沒定稿的；見 [§dataset](#dataset規劃中) |
 | 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
 | 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
 
@@ -5090,10 +5094,11 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 缺答案的位置與總筆數已落地並依實作校正：`version_answer_gaps` 只在發布因缺答案被擋時讀，兼任標記員的專案負責人不讀位置；任務詳情與設定多總筆數，兩者和概覽都經 `DatasetItemSource`；回合的兩個資料集 FK 已補上（[§dataset](#dataset)、[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | §dataset 的「規劃中」 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 發布與概覽改讀任務綁定的資料集版本：`BoundDatasetSource` 經 `dataset` service 的 `version_facts`、`version_item_ids` 讀，缺答案只知道有沒有；移除兩個舊的來源、替身的設定與啟動時的警告（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | `NoDatasetSource`、`StandInDatasetSource`、`DATASET_SOURCE_STAND_IN_ENABLED` | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
-| 2026-12-23 | 帶資料集的建立、來源資訊端點與每日清理已落地並依實作校正：multipart 的讀取拆到 `multipart_form.py`，建立任務多 `task_create_rows.py`、`task_create_files.py` 與 `task_dataset_rules.py`；`DatasetImportService` 由 `create_app` 建一個；欄位名稱的摘要改成不加密鑰（[§dataset](#dataset規劃中)、[§03-02 新增任務](#03-02-新增任務)） | 同日規劃列的這幾段；`TaskCreateRequestLimits` | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
-| 2026-12-22 | 資料集的讀檔、匯入、定版、草稿與計分用的讀取已落地並依實作校正：讀檔多分出 `file_form.py`、`json_window.py`、`json_object.py`，匯入多分出 `import_plan.py`、`prepared_import.py`、`stored_files.py`、`manifest.py`，草稿有自己的 `repository/drafts.py`；內容摘要多一個欄位名稱的摘要，定版才發現得了分類清單少了欄位；計分的讀取也不收 `AsyncSession` 裡包著的同步 session（[§dataset](#dataset規劃中)） | 同日規劃列的「待實作後依程式校正」裡，這幾段的部分 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
-| 2026-12-22 | 資料集匯入與來源隔離（規劃，待實作後依程式校正）：新增 `dataset` 模組，沒有自己的端點；`createTask` 在一個交易裡匯入、定版並綁定；受保護紀錄有自己的 model、repository 與型別，只有背景計分的入口讀得到；`DatasetItemSource` 改接真實資料，替身與 `DATASET_SOURCE_STAND_IN_ENABLED` 移除；加 `DATASET_DIGEST_KEY`、`stored_secret.py`、整批清理的兩個上傳儲存函式與一支每日工作；Lite 層的 busy timeout 改成 30 秒；`task` → `dataset` 三條 `ignore_imports`（[§dataset](#dataset規劃中)） | 資料集不經後端；發布用替身；busy timeout 5 秒 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
+| 2026-12-23 | 帶資料集的建立、來源資訊端點與每日清理已落地並依實作校正：multipart 的讀取拆到 `multipart_form.py`，建立任務多 `task_create_rows.py`、`task_create_files.py` 與 `task_dataset_rules.py`；`DatasetImportService` 由 `create_app` 建一個；欄位名稱的摘要改成不加密鑰（[§dataset](#dataset)、[§03-02 新增任務](#03-02-新增任務)） | 同日規劃列的這幾段；`TaskCreateRequestLimits` | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
+| 2026-12-22 | 資料集的讀檔、匯入、定版、草稿與計分用的讀取已落地並依實作校正：讀檔多分出 `file_form.py`、`json_window.py`、`json_object.py`，匯入多分出 `import_plan.py`、`prepared_import.py`、`stored_files.py`、`manifest.py`，草稿有自己的 `repository/drafts.py`；內容摘要多一個欄位名稱的摘要，定版才發現得了分類清單少了欄位；計分的讀取也不收 `AsyncSession` 裡包著的同步 session（[§dataset](#dataset)） | 同日規劃列的「待實作後依程式校正」裡，這幾段的部分 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
+| 2026-12-22 | 資料集匯入與來源隔離（規劃，待實作後依程式校正）：新增 `dataset` 模組，沒有自己的端點；`createTask` 在一個交易裡匯入、定版並綁定；受保護紀錄有自己的 model、repository 與型別，只有背景計分的入口讀得到；`DatasetItemSource` 改接真實資料，替身與 `DATASET_SOURCE_STAND_IN_ENABLED` 移除；加 `DATASET_DIGEST_KEY`、`stored_secret.py`、整批清理的兩個上傳儲存函式與一支每日工作；Lite 層的 busy timeout 改成 30 秒；`task` → `dataset` 三條 `ignore_imports`（[§dataset](#dataset)） | 資料集不經後端；發布用替身；busy timeout 5 秒 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽已落地並依實作校正：分層、交易順序、來源介面、抽樣與指派都和規劃相同；`lock_task` 鎖到之後再確認一次專案負責人，成員異動也受惠；概覽的讀取包在 `core/db.py` 新增的 `read_snapshot`；抽樣與指派用專案既有的 `asyncio.to_thread`；`Idempotency-Key` 的讀取搬到 `router/common.py` 共用（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 同日規劃列的「待實作後依程式校正」；`lock_task` 只靠 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽（規劃，待實作後依程式校正）：`task` 加一節，兩種發布共用一個交易與一份條件清單，沿用成員異動的鎖；資料集項目經只給識別碼的來源介面，替身只在 Lite 層；稽核登錄加 `task.status_changed`、設定加 `DATASET_SOURCE_STAND_IN_ENABLED`；`canManageLifecycle` 改看是不是專案負責人；沒有新的跨模組呼叫（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | `canManageLifecycle` 恆為否 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 一致性指標與預設門檻的登錄、目標門檻已落地並依實作校正：登錄、生效門檻、抽樣設定的讀寫、選項與重設都和規劃相同；`plan_resets` 與 `suggested_sampling` 移到 `task_settings_resets.py`，回傳的 `ResetPlan` 也帶重設標記，`StoredSettings` 因此也帶重設標記；三組選擇只換順序不算改變；達標判定、發布時的留存與「下一步」卡片還沒有（[§03-03 調整任務設定](#03-03-調整任務設定)、[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)） | 同日規劃列的「待實作後依程式校正」；`plan_resets` 放在 `task_settings_rules.py` | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
