@@ -3043,6 +3043,60 @@
       "status": "moved",
       "issue": 784,
       "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
+    },
+    {
+      "id": "04-02-S354",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S355",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1236); no test yet. #1228 builds the review unit and its assignment."
+    },
+    {
+      "id": "04-02-S356",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S357",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S358",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "03-03-S378",
+      "status": "moved",
+      "issue": 770,
+      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S379",
+      "status": "moved",
+      "issue": 770,
+      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+    },
+    {
+      "id": "05-02-S203",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1236); no test yet. #785 builds the quality figures of each annotator."
+    },
+    {
+      "id": "04-01-S207",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1236); no test yet. #776 builds the review list and its task summary."
     }
   ]
 }

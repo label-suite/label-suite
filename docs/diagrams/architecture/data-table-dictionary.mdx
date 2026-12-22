@@ -1101,7 +1101,7 @@ import PluginView from '@/components/PluginView.astro';
 | `created_at` | 建立時間 | `timestamptz` | NOT NULL | — | — |
 | `updated_at` | 最後改動 | `timestamptz` | NOT NULL | — | — |
 
-**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:673`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1075`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:673`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1076`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **沒有 `status` 欄，這是刻意的。** [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。
 
@@ -1379,6 +1379,8 @@ import PluginView from '@/components/PluginView.astro';
 | `finalized_value` | 採用或自訂的答案 | `json` | **可空** | **CHECK** `action='exclude' → has_finalized_value = false` | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**排除不產生最終答案** |
 | `resolved_at` | 確認時間 | `timestamptz` | NOT NULL | — | — |
 
+**這張表有三個限制放不下「自訂答案取代已經定案的項目」，落地時要改。** [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#最終例外池是最後一道出口) 第 11 條：自訂答案會取代同一單位同一輸出類型裡已經定案的項，每一項多一筆收尾、舊的保留。所以同一個子項可以有不只一筆收尾（子項唯一），同一張票可以對到不只一筆（票唯一），而且那張票可能是採 A 或採 B（不只「兩者皆非」）。這張表還沒落地，由 [#781](https://github.com/label-suite/label-suite/issues/781) 落地時改；要守住的是舊列不改不刪、以最新一筆為準、同一批重送不多寫。
+
 **「自訂答案只適用正式標記」擋不進這張表的 CHECK**——`run_type` 在 `task_run` 上，CHECK 看不到另一張表。**應用層**。
 
 **「排除」排除的是爭議輸出項目，不是刪 `dataset_item`、執行項目或指派名額。** 這一點要寫清楚，否則會有人以為排除要去刪上游的列。
@@ -1505,7 +1507,7 @@ import PluginView from '@/components/PluginView.astro';
 | `task_id` | 同任務作用域 | `uuid` | NOT NULL | 見上**兩組**複合 FK | **刻意的反正規化**：它讓「匯出與執行必須屬同一任務」用兩個複合 FK 就擋得住 |
 | `position` | 清單中的順序 | `integer` | NOT NULL | **唯一 `(export_id, position)`**；CHECK `>= 1` | 從 1 開始。順序寫進產物的有序清單 |
 
-**規格來源**：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1085`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1086`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **這張表是反推出來的六項之一**（[盤點總帳§二](./data-field-inventory.mdx#二九條流程的反推)）：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的畫面只顯示一個匯出時間，但「請求被接受」與「實際讀取結果」是兩個時刻，而一次匯出可以納入多次執行——所以要有這張表記順序。
 
@@ -1618,6 +1620,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | `annotation_exception_resolution`（還沒落地）寫明三個限制放不下「自訂答案取代已經定案的項目」，由 #781 落地時改；表、欄、索引與限制這次都不變 | 只寫一個子項最多收尾一次 | [#1236](https://github.com/label-suite/label-suite/issues/1236) |
 | 2026-12-23 | `annotation_record.answer_payload` 的三元組寫明關係觸發詞也記文字與位置，所屬發言有沒有位置都記，配對任務的段落跟著位置記；ER 的說明同步；表、欄、索引與限制都不變 | 只寫主體與客體各自記所屬發言，沒有提關係觸發詞與段落 | [#1231](https://github.com/label-suite/label-suite/issues/1231) |
 | 2026-12-22 | `annotation_record.answer_payload` 的實體範圍能不能相交，改成看釘住的設定裡的「允許重疊標記」，序列標記仍然一律不得相交；ER 的說明同步；表、欄、索引與限制都不變 | 序列標記與實體的範圍都不得相交 | [#1221](https://github.com/label-suite/label-suite/issues/1221) |
 | 2026-12-22 | 任務的目標門檻已落地並依實作校正：`task` 第四批 `target_agreement_overrides` 以 Alembic revision `8d09a515c4bb`（接在 `45b142204bb3` 之後）只做一句 `ADD COLUMN`，型別 `jsonb`（SQLite 為 JSON 文字）、NOT NULL、伺服器預設 `{}`，既有任務得到 `{}`，降版只做 `DROP COLUMN` 而已填的門檻會遺失，兩種資料庫都不重建 `task`、不加 CHECK；寫明物件形狀、沒填不放鍵、0 到 1 由應用層守住與精度；`reset_setting_keys` 多 `target_agreement_overrides.<輸出類型>` 這種鍵；表、欄與單欄 FK 的數目都不變 | `target_agreement_overrides` 型別是 `json`；`reset_setting_keys` 目前只有 `sampling_value` | [#1115](https://github.com/label-suite/label-suite/issues/1115) |

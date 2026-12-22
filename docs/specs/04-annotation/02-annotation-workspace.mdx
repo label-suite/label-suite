@@ -1388,8 +1388,8 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 
 | 輸出類型 | 一個爭議項是什麼 |
 | :--- | :--- |
-| 多選階層標籤、實體辨識、關係識別 | 逐合併鍵各一項——**實體改型別就拆成兩項**（舊鍵移除、新鍵新增）；配對任務的實體辨識與關係識別，鍵含段落（見[§項目對任務的位置](#項目對任務的位置)） |
-| 序列標記 | 逐「起點＋終點＋標籤」（配對任務另加段落）各一項；**同文字不同位置不合併**；改標籤同樣形成兩項 |
+| 多選階層標籤、實體辨識、關係識別 | 逐合併鍵各一項——**實體改型別就拆成兩項**（舊鍵移除、新鍵新增）；<mark>段落**有記**就在鍵裡，所屬發言**不論有沒有位置**都在鍵裡（見[§差異比對：審核員到底改了什麼](#差異比對審核員到底改了什麼)第 8 條）</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| 序列標記 | 逐「起點＋終點＋標籤」（配對任務另加段落<mark>、對話串另加所屬發言</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>）各一項；**同文字不同位置不合併**；改標籤同樣形成兩項 |
 | 多維度評分 | **逐維度**，只有有差異的維度成項 |
 | 單選標籤、單一維度評分、自由文本 | 整個輸出類型**至多一項** |
 | <mark>任何輸出類型，審核員選了「無法裁決」，不論有沒有改過答案</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>**整個輸出類型一項**：A 是標記員的整份答案，B 是「無法裁決」；改過的答案不另外拆成爭議項（[§已確認決議](#已確認決議) Q51）</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
@@ -1420,16 +1420,16 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 13. 版面上**必須載明仲裁的效果**：逐爭議項選定定稿值、不重新標記
 14. **爭議中不是終態**：這個單位所有爭議項都解決了（仲裁定案、例外池收尾，或當事審核員在還沒有任何仲裁票時改判為全部通過）就推導為**已定稿**；還有未解決的就維持爭議中
 15. 送出仲裁的按鈕位置與互斥規則見[§中欄下方：操作列](#中欄下方操作列)第 5、6 條
-16. <mark>啟用中的仲裁者**全都審過這個單位**時，沒有人可以仲裁它，**比照沒有啟用中的仲裁者，由專案負責人裁定**，選項相同（[§已確認決議](#已確認決議) Q50）；規則見[規格 03-03 §負責人裁定](../03-task-management/03-task-detail.mdx#負責人裁定)第 1 條</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
+16. <mark>啟用中的仲裁者**全都審過這個單位**時，沒有人可以仲裁它，**比照沒有啟用中的仲裁者，由專案負責人裁定**，選項相同（[§已確認決議](#已確認決議) Q50）；規則見[規格 03-03 §負責人裁定](../03-task-management/03-task-detail.mdx#負責人裁定)第 1 條。負責人自己是這個單位的審核員或標記員時**照樣可以裁定**，操作紀錄寫出裁定的人與他的角色，看得出是同一個人（[規格 03-03 §已確認決議](../03-task-management/03-task-detail.mdx#已確認決議) Q96）</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
 17. <mark>這個版面的字面如下，空白的理由顯示 `未填寫理由`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>：
 
-| <mark>位置</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>字面</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| :--- | :--- |
-| <mark>標題與說明</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`爭議仲裁`；`此審核單位已進入爭議池。請逐項裁定採用 A（標記員）、B（審核員）或兩者皆非；仲裁不重新標記，僅逐爭議項選定定稿值。`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>每一個爭議項的標題</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>輸出類型的名稱加那一項的鍵，例如 `實體辨識 · {鍵}`；整個輸出類型只有一項時只寫名稱</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>三個選項</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`A · 標記員：{值}`、`B · 審核員：{值}`、`兩者皆非`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>理由欄的提示</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`裁定理由（選填）`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>還沒全部裁定就送出</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`請完成所有爭議項目的裁定`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>位置</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>字面</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>英文</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| :--- | :--- | :--- |
+| <mark>標題與說明</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`爭議仲裁`；`此審核單位已進入爭議池。請逐項裁定採用 A（標記員）、B（審核員）或兩者皆非；仲裁不重新標記，僅逐爭議項選定定稿值。`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`Dispute arbitration`; `This review unit is in the dispute pool. Decide each item as A (annotator), B (reviewer), or neither; arbitration does not re-annotate, it only settles a final value per disputed item.`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>每一個爭議項的標題</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>輸出類型的名稱加那一項的鍵，例如 `實體辨識 · {鍵}`；整個輸出類型只有一項時只寫名稱</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`Entity recognition · {key}`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>三個選項</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`A · 標記員：{值}`、`B · 審核員：{值}`、`兩者皆非`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`A · Annotator: {value}`, `B · Reviewer: {value}`, `Neither (reject both)`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>理由欄的提示</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`裁定理由（選填）`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`Reason for this decision (optional)`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>還沒全部裁定就送出</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`請完成所有爭議項目的裁定`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`Please decide every dispute item first`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
 
 #### 當事審核員重入爭議單位
 
@@ -1504,10 +1504,11 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 9. **返程**：專案負責人把例外處置畫面的全部待處置例外項收尾完之後，回到這個任務的[規格 03-03 §最終例外池](../03-task-management/03-task-detail.mdx#最終例外池)；例外池清空時那一區照樣顯示，呈現依同一節第 3 條
 10. 處置例外時點側欄的「例外處置」，進到[規格 03-01 任務列表](../03-task-management/01-task-list.mdx)，不進標記清單（[規格 07-01 §進入模組的條件](../07-shared/01-sidebar.mdx#進入模組的條件)）
 11. <mark>「自訂答案」給的是**整個輸出類型的答案**，不是單一項的答案（[§已確認決議](#已確認決議) Q46）</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>：
-    - <mark>它取代這個審核單位在那個輸出類型的整份答案，包含仲裁已經採 A、採 B 的項目</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
+    - <mark>它取代這個審核單位在那個輸出類型的整份答案，**包含已經定案的項目**：仲裁採 A、採 B 的，以及先前在例外池收尾的，不論當時選的是哪一種處置（[§已確認決議](#已確認決議) Q52）</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
     - <mark>同一個單位、同一個輸出類型的其他待處置項**一併收尾**；別的輸出類型、別的單位不受影響</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
-    - <mark>一併收尾的每一項**各留一筆收尾紀錄與歷程事件**，動作都是「例外收尾」，定案值與理由相同</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
-    - <mark>**按下「確認處置」之前就要看得到**這個答案會取代什麼、哪幾項會一併收尾（字面見[§例外處置畫面的外殼](#例外處置畫面的外殼)第 7 條）</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
+    - <mark>一併收尾與被取代的每一項**各多一筆收尾紀錄與歷程事件**，動作都是「例外收尾」，定案值與理由相同；**原本的仲裁票、收尾紀錄與事件都保留、不改寫**，以最新的一筆為準</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
+    - <mark>**全部一起寫入，或全部不寫入**：畫面讀到之後，那個單位在那個輸出類型有任何一項變動，就什麼都不寫，並請他重新載入</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
+    - <mark>**按下「確認處置」之前就要看得到**哪幾項會一併收尾、哪幾項已經定案而會被取代（字面見[§例外處置畫面的外殼](#例外處置畫面的外殼)第 7 條）</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
 12. 「自訂答案」展開的作答控件**就是那個輸出類型在標記員畫面上原本的作答控件**，不另做一套；寫入時**只接受那個輸出類型的合法答案**，不合法的值**不寫入**，那一項<mark>與會一併收尾的項目都</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>維持待處置
 
 - 第 9 條回到來處的理由：專案負責人是從最終例外池單向進來的，回到那裡才看得到剩下還有沒有例外（[§已確認決議](#已確認決議) Q17）
@@ -1545,17 +1546,19 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 6. **權限上限**：這個畫面的四個收尾動作都是**寫入**。PRD §權限矩陣 給專案負責人的上限是 `R/E`，`E` 只用在例外池，見[§使用角色](#使用角色)
 7. <mark>這個畫面的字面如下，數量一律用「項」</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>：
 
-| <mark>位置</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>字面</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| :--- | :--- |
-| <mark>標題與說明</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`例外池收尾`；`仲裁判定兩者皆非的爭議項，由專案負責人逐項決定最終處置。`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>進度</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`待處置例外 {total} 項`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>這一項的兩位當事人</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`標記員：{a} · 審核員：{b}`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>裁定者與理由</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`仲裁者：{arbiter} · 兩者皆非理由：{reason}`；沒有指定仲裁者時是 `負責人裁定（無指定仲裁者） · 兩者皆非理由：{reason}`。理由空白時 `{reason}` 是 `未填寫理由`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>理由欄的提示</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`處置理由（選填）`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>彙整，沒有定案值／有定案值</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`已選擇：{action}`／`已選擇：{action}，定稿值：{value}`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>選了自訂答案，沒有其他項會一併收尾</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`這個答案會取代「{輸出類型}」的整份答案。`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>選了自訂答案，有其他項會一併收尾</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`這個答案會取代「{輸出類型}」的整份答案，並一併收尾同一個審核單位的另外 {n} 項：{list}`，`{list}` 逐項列出</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
-| <mark>確認之後</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`已完成處置`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>位置</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>字面</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>英文</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| :--- | :--- | :--- |
+| <mark>標題與說明</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`例外池收尾`；`仲裁判定兩者皆非的爭議項，由專案負責人逐項決定最終處置。`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`Exception pool disposition`; `Dispute items arbitration marked neither side adoptable, decided one at a time by a project leader.`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>進度</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`待處置例外 {total} 項`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`{total} exceptions awaiting disposition`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>這一項的兩位當事人</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`標記員：{a} · 審核員：{b}`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`Annotator: {a} · Reviewer: {b}`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>裁定者與理由</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`仲裁者：{arbiter} · 兩者皆非理由：{reason}`；沒有啟用中的仲裁者時是 `負責人裁定（無指定仲裁者） · 兩者皆非理由：{reason}`；啟用中的仲裁者都審過這個單位時是 `負責人裁定（仲裁者都審過這個單位） · 兩者皆非理由：{reason}`。理由空白時 `{reason}` 是 `未填寫理由`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`Arbiter: {arbiter} · Rejected because: {reason}`; `Leader adjudication (no arbiter designated) · Rejected because: {reason}`; `Leader adjudication (every arbiter reviewed this unit) · Rejected because: {reason}`; `No reason given`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>理由欄的提示</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`處置理由（選填）`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`Reason for this disposition (optional)`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>彙整，沒有定案值／有定案值</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`已選擇：{action}`／`已選擇：{action}，定稿值：{value}`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`Selected: {action}` / `Selected: {action} · Final value: {value}`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>選了自訂答案，沒有其他項會一併收尾</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`這個答案會取代「{輸出類型}」的整份答案。`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`This answer replaces the whole {output type} answer.`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>選了自訂答案，有其他項會一併收尾</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`這個答案會取代「{輸出類型}」的整份答案，並一併收尾同一個審核單位的另外 {n} 項：{list}`，`{list}` 逐項列出</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`This answer replaces the whole {output type} answer and also settles {n} other items of this review unit: {list}`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>選了自訂答案，同一類型有已經定案的項</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>前一句之後另起一行：`已經定案的 {m} 項也會被取代：{list}`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`{m} items already settled will also be replaced: {list}`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>畫面讀到之後，那個輸出類型有任何一項變動</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`這個審核單位的處置在你開啟之後有變動，這次沒有存入。請重新載入後再處置。`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`Something in this review unit changed after you opened it, so nothing was saved. Reload and decide again.`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>確認之後</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`已完成處置`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>`Disposition recorded`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
 
 ### 查看操作紀錄
 
@@ -1566,7 +1569,7 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 右欄那個頁籤的外殼寫在[§右欄：說明與檔案、操作紀錄](#右欄說明與檔案操作紀錄)；這一段寫**裡面放什麼**。清單側的呈現已寫在 [規格 04-01 §處理狀況](./01-annotation-list.mdx#處理狀況)，**這一頁不重寫那一半**。
 
 1. 同一筆資料的標記員事件與審核員事件**合併成單一時序清單，最新的在前**；沒有紀錄時顯示<mark>`這一筆還沒有操作紀錄`</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
-2. 每一筆事件呈現：操作者的角色與身分<mark>（仲裁的事件，角色寫 `仲裁者`，英文 `Arbiter`）</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>、時間、動作徽章、對應輸出類型的作答摘要
+2. 每一筆事件呈現：操作者的角色與身分<mark>（仲裁者裁定的事件，角色寫 `仲裁者`，英文 `Arbiter`；負責人裁定的寫 `專案負責人`，英文 `Project leader`）</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>、時間、動作徽章、對應輸出類型的作答摘要
 3. 動作的集合是**固定的八種**，**不得是自由字串**：
 
 | 動作 | 什麼時候產生 |
@@ -1815,7 +1818,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 5. **併發時只有先完成且符合當時條件的那一方成功**，另一方拿到衝突：標記員與審核員同時搶同一個指派的首次提交、或原審核員的改判與仲裁者的首票同時發生，都適用
 6. **不得留下指向舊版本、或 A／B 來源已經漂移的票**
 7. 仲裁的整批送出要能**重送**：同一批次同樣內容**回傳原結果**；內容不同或送第二批**拒絕**，而且驗證失敗時**不得留下部分票、也不得改寫原票的時間**
-8. 例外池的收尾同理：同一個爭議項已有唯一的待處置票時，同內容重送**回既有結果**、異內容**拒絕**，已定的紀錄**不覆寫**
+8. 例外池的收尾同理：同一個爭議項已有唯一的待處置票時，同內容重送**回既有結果**、異內容**拒絕**，已定的紀錄**不覆寫**<mark>。自訂答案一次寫入的那幾項當成**同一批**：同一批同樣內容重送（例如第一次成功了，但結果沒有傳回畫面）**回傳原結果**，不多寫任何紀錄，也不算「讀到之後有變動」；內容不同就依[§最終例外池是最後一道出口](#最終例外池是最後一道出口)第 11 條檢查。被取代的項目是**新增一筆**，不是改寫舊的</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>
 9. **排除於資料集只排除那個爭議輸出項**，**不刪掉公開的資料項，也不刪指派**
 10. 標記員的工作被重派時：前任**還沒提交的草稿同一筆交易轉為「已放棄」並保留原作者**，繼任者**不得讀到前任的內容**，**從空白紀錄開始**
 11. 審核員還沒提交的草稿，**其他角色連它存不存在都不可見**（見[§盲審隔離](#盲審隔離還沒送出的判斷只有本人看得到)）
@@ -1895,7 +1898,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 仲裁裁定 | 單選：採 A、採 B、兩者皆非 | 是 | 全部裁定才送得出去；<mark>兩者皆非沒有定案值；</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>**每項至多一張不可變票** | 仲裁版面的選擇 |
 | 裁定理由 | 文字 | 否 | 選填<mark>，三種裁定都可以附</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>；空白時顯示 `未填寫理由` | 裁定旁的理由欄 |
 | 定案值 | 與對應輸出類型同形狀，或**沒有** | 否 | 採 B 而來源是「無法裁決」時**定案值就是空的**——那是設計語意、不是缺陷 | 定稿卡的「最終結果」 |
-| 例外池的處置 | 單選：採標記員答案、採審核員答案、自訂答案、排除於資料集 | 是 | **自訂答案只適用正式標記**<mark>，取代整個輸出類型的答案，並一併收尾同一單位同一輸出類型的其他待處置項</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>；排除**不產生最終答案** | 收尾畫面的四個動作 |
+| 例外池的處置 | 單選：採標記員答案、採審核員答案、自訂答案、排除於資料集 | 是 | **自訂答案只適用正式標記**<mark>，取代整個輸出類型的答案，並一併收尾同一單位同一輸出類型的其他待處置項、取代已經定案的項</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup>；排除**不產生最終答案** | 收尾畫面的四個動作 |
 | 處置理由 | 文字 | 否 | 選填，但**欄位本身必須隨每筆收尾寫入** | 收尾畫面的理由欄 |
 | 決策草稿 | 逐輸出類型的決策與理由 | 否 | 與提交紀錄**分離**；送出成功後**必須清除** | 重新整理後還原的決策 |
 
@@ -2181,7 +2184,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 專案負責人處理例外時點麵包屑第 2 層 | 連到這個任務的最終例外池，**不得**連到標記清單 |
 | 收尾紀錄 | 理由**選填**但欄位**必須隨每筆寫入、不得省略**；要算已收尾**必須真的持有定案值** |
 | 自訂答案的定案值為空 | **不算已定稿** |
-| <mark>自訂答案的範圍</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>取代**整個輸出類型**的答案，並一併收尾同一單位同一輸出類型的其他待處置項；**確認之前必須列出那幾項**</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>自訂答案的範圍</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>取代**整個輸出類型**的答案，並一併收尾同一單位同一輸出類型的其他待處置項、取代已經定案的項；**確認之前必須列出那幾項**；**全部一起寫入或全部不寫入**</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
 | 自訂答案的作答控件與寫入的值 | 用那個輸出類型原本的作答控件；**只接受合法答案**，不合法的值不寫入 |
 | 「採用審核員答案」承接「無法裁決」 | 定案值為空**是設計語意、不是缺陷**，仍算已定稿且**不得回填標記員原答案** |
 | 例外處置畫面 | **不得沿用標記員工作區的樣本導覽外殼**（含頂部麵包屑）；**不得有自動儲存狀態列** |
@@ -2291,6 +2294,8 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 標記員還沒提交、但已有審核員決策 | 爭議項清單是**空的**（推導的輸入缺一半） |
 | 仲裁者把某一項裁為「兩者皆非」、其餘採 A | 該單位**維持爭議中**，只有那一項落入例外池 |
 | <mark>同一單位的實體辨識有三項落入例外池，專案負責人對其中一項填了自訂答案</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>確認前看得到另外兩項會一併收尾；確認後三項都從佇列消失，實體辨識的定案值就是那份自訂答案</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>負責人在填自訂答案時，另一個視窗收尾了同一輸出類型的一項</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>按「確認處置」後什麼都沒寫入，畫面請他重新載入；重新載入後，那一項列在「已經定案」</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| <mark>自訂答案已經寫入，但結果沒有傳回畫面，負責人再按一次</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>看到已完成處置；操作紀錄沒有多出第二批事件</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
 | 仲裁者只裁定了一部分爭議項 | 送不出去；而且**沒有任何狀態被寫入** |
 | 仲裁送出後又想改票 | 改不了——每項至多一張不可變票 |
 | 當事審核員在仲裁票出現後點「修改我的審核」 | 只看到唯讀的原因，進不了編輯態 |
@@ -2663,10 +2668,15 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S351 | 修正後的答案只出現一次 | 審核員在自由文本選了「修正」，把文字改成另一段 | 查看那一列 | 改過的文字只出現一次，在標題是「直接修正（審核員修正後答案）」的修正區；沒有另外一列「審核員修正後答案：」 |
 | 04-02-S352 | 同一個關係觸發詞在兩個位置是兩筆 | 標記員建了兩筆三元組，主體、客體與關係類型都相同，關係觸發詞是同一個詞；分兩種：(1) 在同一段文字的兩個位置；(2) 對話串任務，在兩則發言的同樣起訖。審核員刪掉後面那一筆 | 查看差異 | 兩種情況都恰有一個差異項，是被刪掉的那一筆；前面那一筆是「相同」 |
 | 04-02-S353 | 沒有位置的同樣文字在兩則發言是兩筆 | 對話串任務，標記員有兩筆三元組，主體、關係觸發詞與客體都沒有位置、文字各自相同，一筆的所屬發言都是第 1 則、另一筆都是第 2 則；審核員刪掉第 2 則那一筆 | 查看差異 | 恰有一個差異項，是第 2 則那一筆；第 1 則那一筆是「相同」 |
+| 04-02-S354 | 負責人裁定自己審過的單位看得出是同一人 | <mark>任務沒有啟用中的仲裁者；專案負責人也是某個爭議中單位的審核員</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>他在負責人裁定把全部爭議項採標記員答案</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>單位已定稿；操作紀錄的審核與仲裁定案兩筆寫的是同一個人，後一筆的角色是專案負責人</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| 04-02-S355 | 每個審核單位恰有一位審核員 | <mark>正式標記的任務有 3 位可分派的審核員</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>標記員送出 6 筆</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>6 個審核單位各指派恰好一位審核員，每位審核員 2 個；沒有任何單位有兩位</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| 04-02-S356 | 自訂答案取代已經定案的項目 | <mark>某單位的實體辨識有三項：一項仲裁採 A、一項先前在例外池採用審核員答案、一項待處置；專案負責人對待處置那一項填了合法的自訂答案，畫面列出「已經定案的 2 項也會被取代」</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>按「確認處置」</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>定案的實體就是填的那一份；三項各多一筆「例外收尾」；原本的仲裁票與收尾紀錄都還在、沒有改變</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| 04-02-S357 | 另一個視窗先收尾時整批不寫入 | <mark>專案負責人在甲視窗選了實體辨識的自訂答案；之後在乙視窗把同一單位實體辨識的另一項收尾了</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>在甲視窗按「確認處置」</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>一項都沒有寫入，顯示「這個審核單位的處置在你開啟之後有變動，這次沒有存入。請重新載入後再處置。」；乙視窗的收尾不變</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
+| 04-02-S358 | 自訂答案重送不會多寫一批 | <mark>自訂答案已經成功寫入三項，但結果沒有傳回畫面</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>以同樣內容再送一次</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> | <mark>回傳第一次的結果；操作紀錄仍然只有那三筆「例外收尾」</mark><sup>[#1236](https://github.com/label-suite/label-suite/issues/1236)</sup> |
 
 ## 待釐清
 
-**沒有未決問題。** 這一頁的決議都已定案，在[§已確認決議](#已確認決議)。題號**只往後加、不重編**，一題在待釐清與已確認決議之間搬動時保留原號，所以決議區的號碼不連續；Q11 撤回、號碼不再重用（經過見[§變更紀錄](#變更紀錄)「階段四」那一列）；後續新題從 **Q52** 起算。
+**沒有未決問題。** 這一頁的決議都已定案，在[§已確認決議](#已確認決議)。題號**只往後加、不重編**，一題在待釐清與已確認決議之間搬動時保留原號，所以決議區的號碼不連續；Q11 撤回、號碼不再重用（經過見[§變更紀錄](#變更紀錄)「階段四」那一列）；後續新題從 **Q53** 起算。
 
 ## 已確認決議
 
@@ -3140,11 +3150,21 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 > 依據：主 session 2026-12-23，依維護者 2026-12-22 的授權；維護者可覆核
 > 來源：[Issue #1236 的補充決定](https://github.com/label-suite/label-suite/issues/1236#issuecomment-7958233174)第 8 題
 
+### Q52. 自訂答案遇到同一輸出類型已經定案的項目，或另一個視窗同時在處置，怎麼辦？（已定案，主 session 依授權裁定 2026-12-23）
+
+- [x] 已經定案的一起被取代，每一項多一筆歷程、舊紀錄保留；全部寫入或全部不寫入，讀到之後有任何一項變動就不寫入並請他重新載入
+- [ ] 只收尾待處置的項目，已經定案的不動
+
+> 理由：自訂答案是整份答案，留著先前定案的項目，同一份答案就有兩個來源。分開寫入會只收尾一半，不檢查變動會蓋掉別人剛做的決定。
+> 落地位置：[§最終例外池是最後一道出口](#最終例外池是最後一道出口)第 11 條、[§例外處置畫面的外殼](#例外處置畫面的外殼)第 7 條、[§跨回合、凍結與併發](#跨回合凍結與併發)第 8 條、[§卡控機制](#卡控機制)一列、[§邊界情況](#邊界情況edge-case)兩列、04-02-S356～S358。
+> 依據：主 session 2026-12-23，依維護者 2026-12-22 的授權；維護者可覆核
+> 來源：[Issue #1236 的補充決定（第二批）](https://github.com/label-suite/label-suite/issues/1236#issuecomment-7959404326)第 10 題
+
 ## 變更紀錄
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
-| [#1236](https://github.com/label-suite/label-suite/issues/1236) | 2026-12-23 | **新增 Q43～Q51**（主 session 依授權裁定）。變更章節：§規格（對話串資料的整合預覽、預填的第二道守門、爭議項、仲裁版面、當事審核員重入、盲審隔離、最終例外池、例外處置畫面的外殼、操作紀錄、歷程的分層遮蔽、提交紀錄怎麼定址、審核單位的判定式）、§資料欄位、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§待釐清、§已確認決議。原本：爭議項與四條驗收假設一個單位有多位審核員，和審核指派矛盾；「兩者皆非」沒有寫記成哪一種動作；只有兩者皆非能附理由；自訂答案管一項還是整個輸出類型，兩處說法不同；遮蔽表沒有專案負責人；字串輸入同時有宣告的欄位與輸出欄位時沒有寫用哪一個。改為：一律一位審核員；記成「仲裁定案」；三種裁定都能附理由；自訂答案取代整個輸出類型並一併收尾，確認前列出；處置例外時看得到全部已送出的事件；用宣告的欄位。另寫定 #781 開工前比對採用的字面。套用一位審核員之後會卡住的三種情況一起定下來：試標的審核員被停用時只改派沒審的單位；仲裁者全都審過時由專案負責人裁定；「無法裁決」時整個輸出類型一個爭議項。新增 04-02-S340～S350。清掉 #1231 的舊標示 |
+| [#1236](https://github.com/label-suite/label-suite/issues/1236) | 2026-12-23 | **新增 Q43～Q52**（主 session 依授權裁定）。變更章節：§規格（對話串資料的整合預覽、預填的第二道守門、爭議項、仲裁版面、當事審核員重入、盲審隔離、最終例外池、例外處置畫面的外殼、操作紀錄、歷程的分層遮蔽、提交紀錄怎麼定址、審核單位的判定式）、§資料欄位、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§待釐清、§已確認決議。原本：爭議項與四條驗收假設一個單位有多位審核員，和審核指派矛盾；「兩者皆非」沒有寫記成哪一種動作；只有兩者皆非能附理由；自訂答案管一項還是整個輸出類型，兩處說法不同；遮蔽表沒有專案負責人；字串輸入同時有宣告的欄位與輸出欄位時沒有寫用哪一個。改為：一律一位審核員；記成「仲裁定案」；三種裁定都能附理由；自訂答案取代整個輸出類型並一併收尾，確認前列出；處置例外時看得到全部已送出的事件；用宣告的欄位。另寫定 #781 開工前比對採用的字面。套用一位審核員之後會卡住的三種情況一起定下來：試標的審核員被停用時只改派沒審的單位；仲裁者全都審過時由專案負責人裁定；「無法裁決」時整個輸出類型一個爭議項。自訂答案連同已經定案的項目一起取代，全部寫入或全部不寫入；負責人裁定的來源多一種寫法；兩張字面表補上英文。新增 04-02-S340～S350、S354～S358（S351～S353 由 #1231 使用）。清掉 #1231 的舊標示 |
 | [#1231](https://github.com/label-suite/label-suite/issues/1231) | 2026-12-22 | **新增 Q33～Q42**（主 session 依授權裁定）。變更章節：§規格（關係識別、對話串資料的整合預覽、畫面上的字面、「無法判定」、預填的第二道守門、作答完整性與提交阻擋、版本衝突、提交之後往哪、作答被鎖住的兩種情況、審核員視角的六個互斥分支、審核決策說明、審核卡、修正與無法裁決要附理由、差異比對、決策快捷鍵、審核員送出之後往哪、定稿結果卡、剩餘可處理量、當事審核員重入）、§資料欄位、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§待釐清、§已確認決議。原本：「下一筆」沒有寫遇到已送出的怎麼辦；整合模式勾了實體的無法判定，關係識別永遠答不完；預填的來源兩條規則互相矛盾；未指派排在空單位之前；離冊的當事審核員仍可改判；實體與關係沒有合併鍵，三元組沒有寫要記關係觸發詞；修正後答案有兩個標題；不能互動的單位按快捷鍵沒有寫；定稿卡三段只是畫面現況。改為：跳過已送出的、到尾端從頭找；關係識別一併記為無法判定並說明清除了幾筆；只管物件陣列；空單位在前；離冊不能改判；補上合併鍵與關係觸發詞；只留一個標題；不觸發也不寫草稿；三段寫定。另寫定 #779、#780 開工前比對採用的字面。三元組的關係觸發詞和兩端一樣記文字與位置；合併鍵也是規格 05-02 一致性計算的依據。新增 04-02-S324～S339、S351～S353（S340～S350 由 #1236 使用）。清掉 #1221 的舊標示 |
 | [#1221](https://github.com/label-suite/label-suite/issues/1221) | 2026-12-22 | **新增 Q23～Q32**（Q23 是維護者 2026-11-27 的裁定，其餘由主 session 依授權裁定）。變更章節：§規格（開啟工作區、挑一筆與翻筆、讀任務說明與說明檔案、在中欄作答、儲存與提交，以及審核各節引用的畫面文字）、§資料欄位、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§待釐清、§已確認決議。原本：沒有寫同一個人兼專案負責人與標記員時測試集辨識資訊怎麼遮蔽；多份 Markdown 時彈窗顯示哪一份沒有寫；評分中點看不出還沒評分；沒圈選就點實體類型會報錯，和「先選類型再圈選」矛盾；預填的評分不在級距上也擋；實體能不能相交沒有寫；預填超出文本時擋送出與略過兩種說法並存；題目截不截斷沒有寫；畫面文字用「提交」；彈窗按鈕叫「確認」；手機寫「精簡的目標列」。改為：以標記員身分進入時一律遮蔽；依序全部接起來；加「尚未評分」小標；當作先選類型；只看範圍；看「允許重疊標記」設定；一律略過並列出；全文呈現；畫面文字用「送出」；按鈕是「我已閱讀，開始標記」；手機留麵包屑與中欄。04-02-S105 改名：原名「沒圈選就點類型要報錯」，新名「沒圈選就點類型只是先選類型」。預填彼此相交而任務不允許時，只留前面那一筆。新增 04-02-S313～S323。清掉 #1079 的舊標示 |
 | [#1079](https://github.com/label-suite/label-suite/issues/1079) | 2026-12-16 | **新增 Q20、Q21、Q22**（維護者 2026-12-16 裁定）。變更章節：§規格 › 項目對任務的位置（新增）、§序列標記、§修正控制項的初始值要從哪裡來、§差異比對、§爭議項、§標記員的作答、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§已確認決議。原本規格沒有寫配對任務的範圍與三元組位置對到哪一段，相交與差異比對只看起點、終點與標籤；改為兩段各自標，位置記成第幾段加那一段裡的起訖，三元組帶位置的兩端可以跨段，相交、提交前驗證、差異比對與爭議項都連同段落一起看；兩段上下兩塊、各帶小標、不顯示段落編號，跨塊拖曳不建立範圍；修正控制項的初始實體缺位置時兩段都找、兩段都找到就各建一個；新增 04-02-S290～04-02-S312。清掉 #196 的舊標示 |
