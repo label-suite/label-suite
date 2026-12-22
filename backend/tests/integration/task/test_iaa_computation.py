@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -26,7 +26,6 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
-from app.modules.task.repository import IaaJobRepository
 from app.modules.task.service import IaaComputationService, IaaRunOutcome
 from tests.conftest import make_test_database_settings
 from tests.support.iaa import (
@@ -345,41 +344,62 @@ async def test_a_message_delivered_twice_computes_once(
     assert len(calculator.requests) == 1
 
 
+def _watch(db: Session, log: list[str]) -> None:
+    """Append ``begin``, ``before commit``, ``commit`` and ``rollback`` as the session has them."""
+    for name, label in (
+        ("after_begin", "begin"),
+        ("before_commit", "before commit"),
+        ("after_commit", "commit"),
+        ("after_rollback", "rollback"),
+    ):
+        event.listen(db, name, lambda *_, label=label: log.append(label))
+
+
 async def test_no_transaction_is_open_while_computing_or_when_completing_begins(
-    worker: LabelSuiteCelery, account_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    worker: LabelSuiteCelery, account_db: AsyncSession
 ) -> None:
     """Design D6: one rollback before the loop and one after it, seen from both ends."""
     case = await _case(account_db, "alpha")
     job_id = await add_job(account_db, case)
-    open_transaction: dict[str, bool] = {}
+    log: list[str] = []
 
     def querying(db: Session) -> IaaOutcome:
-        open_transaction["calculate"] = db.in_transaction()
+        log.append("enter calculator, open" if db.in_transaction() else "enter calculator")
         db.scalar(select(Submission.status).where(Submission.id == job_id))
         assert db.in_transaction()
         return value(0.5)
 
-    original = IaaJobRepository.complete
+    selector = scripted_selector(ScriptedCalculator([querying]), "alpha")
+    with worker_session(worker) as db:
+        _watch(db, log)
+        outcome = IaaComputationService(db, selector, clock=lambda: NOW).run(job_id, "message-1")
 
-    def complete(repo: IaaJobRepository, *args: Any) -> bool:
-        open_transaction["complete"] = repo._session.in_transaction()
-        return original(repo, *args)
-
-    monkeypatch.setattr(IaaJobRepository, "complete", complete)
-
-    _run(worker, scripted_selector(ScriptedCalculator([querying]), "alpha"), job_id)
-
-    assert open_transaction == {"calculate": False, "complete": False}
+    assert outcome is IaaRunOutcome.DONE
+    assert log == [
+        # the job starts and commits, then the round is read and its transaction is closed
+        "begin",
+        "before commit",
+        "commit",
+        "begin",
+        "rollback",
+        # no transaction while entering the calculator; its own queries end with a rollback
+        "enter calculator",
+        "begin",
+        "rollback",
+        # the final writes open a new transaction, which the one commit ends
+        "begin",
+        "before commit",
+        "commit",
+    ]
 
 
 async def test_another_connection_never_sees_half_of_the_completion(
-    worker: LabelSuiteCelery, account_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    worker: LabelSuiteCelery, account_db: AsyncSession
 ) -> None:
     """Scenario: 試標完成時排入計算，結果與算完同時生效 (what another connection sees)."""
     case = await _case(account_db, "alpha")
     job_id = await add_job(account_db, case)
     seen: list[tuple[str, bool]] = []
-    original = IaaJobRepository.complete
 
     def look() -> None:
         with worker_session(worker) as other:
@@ -391,14 +411,11 @@ async def test_another_connection_never_sees_half_of_the_completion(
             assert status is not None
             seen.append((status, other.get(TaskTrialIaaResult, case.trial_round_id) is not None))
 
-    def complete(repo: IaaJobRepository, *args: Any) -> bool:
-        completed = original(repo, *args)
-        look()
-        return completed
-
-    monkeypatch.setattr(IaaJobRepository, "complete", complete)
-
-    _run(worker, scripted_selector(ScriptedCalculator([value(0.5)]), "alpha"), job_id)
+    selector = scripted_selector(ScriptedCalculator([value(0.5)]), "alpha")
+    with worker_session(worker) as db:
+        # The last look is taken when the writes are in the transaction and not yet committed.
+        event.listen(db, "before_commit", lambda *_: look())
+        IaaComputationService(db, selector, clock=lambda: NOW).run(job_id, "message-1")
     look()
 
-    assert seen == [("pending", False), ("done", True)]
+    assert seen[-2:] == [("pending", False), ("done", True)]

@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 from kombu.exceptions import OperationalError as BrokerUnavailable
-from sqlalchemy import insert, select, update
+from sqlalchemy import event, insert, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -22,7 +22,6 @@ from app.core.clock import utc_now
 from app.core.db import create_engine
 from app.modules.task.iaa_calculation import IaaTicket, attempt_key
 from app.modules.task.models import Submission, TaskRun
-from app.modules.task.repository import IaaJobRepository
 from app.modules.task.service import (
     IaaDispatchStatus,
     IaaOverdueOutcome,
@@ -97,7 +96,7 @@ async def test_only_unfinished_jobs_a_full_hour_old_fail_and_only_once(
 
 
 async def test_a_job_that_cannot_be_written_does_not_stop_the_others(
-    worker: LabelSuiteCelery, account_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    worker: LabelSuiteCelery, account_db: AsyncSession
 ) -> None:
     """Scenario: 一份寫入失敗不影響其他份."""
     cases = await _rounds(account_db, 3)
@@ -105,17 +104,23 @@ async def test_a_job_that_cannot_be_written_does_not_stop_the_others(
         await add_job(account_db, case, created_at=REQUESTED - timedelta(minutes=9 - index))
         for index, case in enumerate(cases)
     ]
-    original = IaaJobRepository.fail_job
+    lost = jobs[1].hex
 
-    def failing(repo: IaaJobRepository, submission_id: uuid.UUID, *args: Any) -> bool:
-        written = original(repo, submission_id, *args)
-        if submission_id == jobs[1]:
-            raise OperationalError("UPDATE", {}, Exception("CANARY-lost"))
-        return written
+    def refuse(*args: Any) -> None:
+        """Make the database refuse the write that fails this one job, as a lost connection."""
+        statement, parameters = str(args[2]), str(args[3]).replace("-", "")
+        if statement.lstrip().upper().startswith("UPDATE") and lost in parameters:
+            raise OperationalError(statement, {}, Exception("CANARY-lost"))
 
-    with monkeypatch.context() as patched:
-        patched.setattr(IaaJobRepository, "fail_job", failing)
+    with worker_session(worker):
+        pass  # builds the engine, so the listener can attach before the clean-up runs
+    engine = worker.worker_database.engine
+    assert engine is not None
+    event.listen(engine, "before_cursor_execute", refuse)
+    try:
         outcome = _clean_up(worker)
+    finally:
+        event.remove(engine, "before_cursor_execute", refuse)
 
     assert outcome == IaaOverdueOutcome(failed=2, complete=False)
     assert [(await round_state(account_db, case)).status for case in cases] == [

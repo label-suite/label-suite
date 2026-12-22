@@ -18,10 +18,10 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.core.celery_app import LabelSuiteCelery
-from app.modules.task import tasks as task_tasks
+from app.core.celery_app import LabelSuiteCelery, worker_session
 from app.modules.task.iaa_calculation import PermanentIaaError
 from app.modules.task.iaa_calculators import IaaCalculatorSelector
+from app.modules.task.service import IaaComputationService
 from app.scripts.export_openapi import DEFAULT_OUTPUT, main
 from tests.conftest import make_test_database_settings
 from tests.support.browser import Browser
@@ -32,7 +32,6 @@ from tests.support.iaa import (
     add_job,
     add_round,
     round_state,
-    run_task,
     scripted_selector,
     value,
     worker_app,
@@ -91,7 +90,6 @@ async def test_an_annotator_reads_the_same_fields_with_and_without_computed_roun
     account_db: AsyncSession,
     matrix_db: AsyncEngine,
     worker: LabelSuiteCelery,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Scenario: 以標記員身分到不了計算狀態與結果."""
     created = [
@@ -123,7 +121,7 @@ async def test_an_annotator_reads_the_same_fields_with_and_without_computed_roun
         scripted_selector(ScriptedCalculator([value(1.0)]), "single_label", stand_in_enabled=True),
     ]
     cases = [
-        await _computed(worker, account_db, monkeypatch, owner, selector)
+        await _computed(worker, account_db, owner, selector)
         for owner, selector in zip(created, selectors, strict=True)
     ]
     states = [await round_state(account_db, case) for case in cases]
@@ -136,15 +134,21 @@ async def test_an_annotator_reads_the_same_fields_with_and_without_computed_roun
 async def _computed(
     worker: LabelSuiteCelery,
     db: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
     owner: tuple[uuid.UUID, uuid.UUID],
     selector: IaaCalculatorSelector,
 ) -> RoundCase:
-    """Write an ended round of the task and run its job with ``selector``."""
+    """Write an ended round of the task and compute its job with ``selector``.
+
+    A refusal ends the job as the Celery task does: the failure is recorded with the reason.
+    """
     case = await add_round(db, *owner)
     job_id = await add_job(db, case)
-    monkeypatch.setattr(task_tasks, "selector_for", lambda settings: selector)
-    run_task(worker, job_id)
+    with worker_session(worker) as session:
+        service = IaaComputationService(session, selector)
+        try:
+            service.run(job_id, str(job_id))
+        except PermanentIaaError as error:
+            service.fail(job_id, error.reason)
     return case
 
 
