@@ -12,11 +12,16 @@ import { plainClasses } from "@/test/plain-classes";
 
 import type { PrefillTriple, PrefillValue } from "../../dataset/prefill-scan";
 import { OPTIONS_EN } from "../../task-new-fixtures.test-helper";
-import { chosenOf, defaultValues, previewRecord } from "../label-config.test-helper";
+import {
+  chosenOf,
+  defaultValues,
+  previewPrefillOf,
+  previewRecord,
+} from "../label-config.test-helper";
 import { StepTwoHost } from "../step-two-card-host.test-helper";
 import { LabelPreviewPanel } from "./label-preview-panel";
 import { RelationPreview } from "./relation-preview";
-import { dragSelect } from "./span-previews.test-helper";
+import { dragSelect, itemTitles, PAIR_RECORD, pairText } from "./span-previews.test-helper";
 
 const TEXT = "吸菸導致肺癌";
 const RECORD = previewRecord({ text: TEXT }, { text: "input" });
@@ -52,6 +57,8 @@ function relation(types: string[], value: PrefillValue | null = triples(TRIPLE),
       type={type}
       chosen={chosen}
       record={record}
+      inputFieldCount={1}
+      itemNames={[]}
       locale="zh-TW"
       prefill={{ value, rejected: [], problems: [], column: null }}
     />
@@ -272,7 +279,16 @@ describe("RelationPreview", () => {
     );
     const [type] = chosen;
     if (type === undefined) throw new Error("expected relation identification");
-    render(<RelationPreview type={type} chosen={chosen} record={RECORD} locale="en" />);
+    render(
+      <RelationPreview
+        type={type}
+        chosen={chosen}
+        record={RECORD}
+        inputFieldCount={1}
+        itemNames={[]}
+        locale="en"
+      />,
+    );
 
     expect(screen.getByRole("note")).toHaveTextContent(
       "Relation Identification needs entities already in the dataset. To mark entities yourself, go back to Step 1 and also select Entity Recognition.",
@@ -319,5 +335,57 @@ describe("RelationPreview", () => {
 
     expect(screen.getByText("這一欄內容太大，無法預覽")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "E1/Arg1" })).toBeEnabled();
+  });
+});
+
+describe("RelationPreview: an item pair", () => {
+  const pairTriple: PrefillTriple = {
+    e1: { segment: 0, start: 0, end: 2, text: "王小" },
+    rel: { text: "is", position: null },
+    e2: { segment: 1, start: 0, end: 2, text: "小明" },
+    relationType: null,
+  };
+  function renderPair(entry: Parameters<typeof previewPrefillOf>[0][string]) {
+    return render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["relation_identification"])}
+        record={PAIR_RECORD}
+        inputFieldCount={2}
+        locale="zh-TW"
+        prefill={previewPrefillOf({ relation_identification: entry })}
+      />,
+    );
+  }
+
+  it("兩段同起訖的既有實體都有高亮: one in each text", () => {
+    renderPair({ value: triples(pairTriple) });
+
+    expect(itemTitles()).toEqual(["premise", "hypothesis"]);
+    expect(within(pairText(0)).getByTestId("sequence-span")).toHaveTextContent("王小");
+    expect(within(pairText(1)).getByTestId("sequence-span")).toHaveTextContent("小明");
+  });
+
+  it("沒有資料集時兩塊用關係識別自己的範例句", () => {
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["relation_identification"])}
+        record={null}
+        inputFieldCount={2}
+        locale="zh-TW"
+      />,
+    );
+
+    for (const index of [0, 1])
+      expect(pairText(index).textContent).toBe("這是一段範例文本，請依目前設定完成標記。");
+  });
+
+  it("names the text of a pre-annotation past its end", () => {
+    renderPair({
+      rejected: [{ column: "relations", segment: 0, start: 6, end: 8, reason: "outOfRange" }],
+    });
+
+    expect(screen.getByTestId("sequence-span-prefill-error")).toHaveTextContent(
+      "「premise」的預標記 offset (6, 8) 超出文本範圍，已略過該筆。",
+    );
   });
 });

@@ -151,6 +151,8 @@ export function LabelPreviewPanel({
               type: of,
               chosen,
               record,
+              inputFieldCount,
+              itemNames,
               locale,
               prefill: typePrefill(prefill, of.key),
               entityNotice,

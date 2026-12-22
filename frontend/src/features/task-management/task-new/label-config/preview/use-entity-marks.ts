@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { snapSelection } from "../snap-selection";
 import type { SpanRange } from "../span-rules";
+import { type SourceItem, textOf } from "./preview-source";
 
 /** One trial entity: a range and its type. */
 export interface Entity extends SpanRange {
@@ -12,11 +13,13 @@ export interface Entity extends SpanRange {
 
 /**
  * The entity preview's trial state: both orders of type and drag (S87–S90).
+ * An item pair's two texts share the types and the one waiting highlight; a
+ * drag snaps to the words of its own text.
  * `onSelect` gives back the snapped range, for the unified preview's
  * relation draft to use the same drag.
  */
 export function useEntityMarks(
-  text: string,
+  items: readonly SourceItem[],
   snap: string,
   locale: string,
   initial: readonly Entity[] = [],
@@ -26,7 +29,7 @@ export function useEntityMarks(
   const [pending, setPending] = useState<SpanRange | null>(null);
 
   const onSelect = (range: SpanRange): SpanRange => {
-    const snapped = snapSelection(text, range, snap, locale);
+    const snapped = snapSelection(textOf(items, range.segment), range, snap, locale);
     if (active === null) setPending(snapped);
     else setEntities([...entities, { ...snapped, label: active }]);
     return snapped;

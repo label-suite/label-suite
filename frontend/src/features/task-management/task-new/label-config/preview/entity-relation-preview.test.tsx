@@ -12,7 +12,13 @@ import { plainClasses } from "@/test/plain-classes";
 
 import { chosenOf, previewPrefillOf, previewRecord } from "../label-config.test-helper";
 import { LabelPreviewPanel } from "./label-preview-panel";
-import { dragSelect } from "./span-previews.test-helper";
+import {
+  dragAcross,
+  dragSelect,
+  itemTitles,
+  PAIR_RECORD,
+  pairText,
+} from "./span-previews.test-helper";
 
 const TEXT = "吸菸導致肺癌";
 const RECORD = previewRecord({ text: TEXT }, { text: "input" });
@@ -306,5 +312,73 @@ describe("EntityRelationPreview", () => {
     expect(previewKinds()).toEqual(["entity_relation", "free_text"]);
     expect(screen.queryByTestId("free-text-input-content")).toBeNull();
     expect(screen.getByText("請閱讀以下內容")).toBeInTheDocument();
+  });
+});
+
+describe("EntityRelationPreview: an item pair", () => {
+  function renderPair(prefill?: ReturnType<typeof previewPrefillOf>) {
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(KEYS)}
+        record={PAIR_RECORD}
+        inputFieldCount={2}
+        locale="zh-TW"
+        prefill={prefill}
+      />,
+    );
+    const user = userEvent.setup();
+    return { press: (name: string) => user.click(screen.getByRole("button", { name })) };
+  }
+
+  it("項目對的整合預覽共用一組兩塊文字: both in the frame, one set of chips and one selection", () => {
+    renderPair();
+    const frame = screen.getByRole("region", { name: "整合預覽" });
+
+    expect(itemTitles()).toEqual(["premise", "hypothesis"]);
+    for (const block of screen.getAllByTestId("preview-segment"))
+      expect(frame).toContainElement(block);
+    expect(within(frame).getAllByRole("heading", { name: "實體類型" })).toHaveLength(1);
+    expect(within(frame).getAllByRole("button", { name: "target" })).toHaveLength(1);
+    expect(within(frame).getAllByText(/^目前選取：/)).toHaveLength(1);
+  });
+
+  it("跨塊拖曳不影響之前的反白: the highlight, the selection and E1 all stay", async () => {
+    const { press } = renderPair();
+    dragSelect(pairText(0), 0, 3);
+    await press("target");
+    await press("E1/Arg1");
+    await press("target");
+    dragSelect(pairText(0), 3, 5);
+    const slots = () => [screen.getByText(/^E1：/), screen.getByText(/^目前選取：/)];
+    const before = slots().map((node) => node.textContent);
+    expect(before).toEqual([
+      expect.stringMatching(/^E1：王小明/),
+      expect.stringMatching(/^目前選取：睡著/),
+    ]);
+
+    dragAcross(pairText(0), 1, pairText(1), 4);
+
+    expect(slots().map((node) => node.textContent)).toEqual(before);
+    expect(screen.getByTestId("sequence-span-pending")).toHaveTextContent("睡著");
+    expect(within(pairText(1)).queryByTestId("sequence-span")).toBeNull();
+  });
+
+  it("names the texts of both columns' pre-annotations past their ends", () => {
+    const rejected = (column: string, segment: number) => [
+      { column, segment, start: 6, end: 20, reason: "outOfRange" as const },
+    ];
+    renderPair(
+      previewPrefillOf({
+        entity_recognition: { rejected: rejected("spans", 0) },
+        relation_identification: { rejected: rejected("relations", 1) },
+      }),
+    );
+
+    expect(
+      screen.getAllByTestId("sequence-span-prefill-error").map((line) => line.textContent),
+    ).toEqual([
+      "「premise」的預標記 offset (6, 20) 超出文本範圍，已略過該筆。",
+      "「hypothesis」的預標記 offset (6, 20) 超出文本範圍，已略過該筆。",
+    ]);
   });
 });

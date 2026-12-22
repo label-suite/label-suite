@@ -43,7 +43,7 @@ export function MarkedSpanList({ title, spans, onDelete }: MarkedSpanListProps) 
       <ul className="flex max-h-40 flex-col gap-(--space-xs) overflow-y-auto">
         {spans.map((span, index) => (
           <li
-            key={`${String(span.start)}-${String(span.end)}`}
+            key={`${String(index)}-${String(span.start)}-${String(span.end)}`}
             className="flex items-center gap-(--space-sm) rounded-(--radius-md) bg-surface-subtle px-2.5 py-1 text-(length:--text-caption) leading-(--leading-body-zh)"
           >
             <span

@@ -15,6 +15,7 @@ import {
   type PreviewContent,
   type PreviewRecord,
 } from "../preview-text";
+import type { SpanRange } from "../span-rules";
 import type { OutputPreviewProps } from "./output-preview-props";
 
 /** One input text's place and name. */
@@ -106,10 +107,15 @@ export function sourceItems(
   }));
 }
 
-/** The source text of `record`'s first input, `sample` before any dataset. */
-export function sourceText(record: PreviewRecord | null, sample: string): SourceText {
-  const [block] = inputBlocks(record);
-  return sourceOf(block?.content ?? { kind: "empty" }, sample);
+/** The characters of `range` in its own text; empty when that text was omitted. */
+export function textAt(items: readonly SourceItem[], range: SpanRange): string {
+  return textOf(items, range.segment).slice(range.start, range.end);
+}
+
+/** The whole text of `segment`; empty when it was omitted. */
+export function textOf(items: readonly SourceItem[], segment: number | null): string {
+  const source = items.find((item) => item.segment === segment)?.source;
+  return source?.kind === "text" ? source.text : "";
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {

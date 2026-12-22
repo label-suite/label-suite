@@ -83,6 +83,16 @@ describe("MarkedSpanList", () => {
     expect(onDelete.mock.calls).toEqual([[0]]);
   });
 
+  it("兩段同起訖有兩列: rows with the same offsets are both listed, with no duplicate key", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const same = { label: "PER", text: "小明", start: 0, end: 2, color: "var(--data-entity-2)" };
+    render(<MarkedSpanList title="已標記清單" spans={[same, same]} onDelete={vi.fn()} />);
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it("draws neither the list nor its title without a mark", () => {
     const { container } = render(
       <MarkedSpanList title="已標記清單" spans={[]} onDelete={vi.fn()} />,

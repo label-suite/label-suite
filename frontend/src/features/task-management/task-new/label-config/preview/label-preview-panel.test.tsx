@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { CONFIRMED_DIALOGUE, chosenOf, previewRecord } from "../label-config.test-helper";
 import type { PreviewRecord } from "../preview-text";
 import { LabelPreviewPanel } from "./label-preview-panel";
+import { itemTitles, PAIR_RECORD } from "./span-previews.test-helper";
 
 function renderPreview(keys: string[], record: PreviewRecord | null = null, inputFieldCount = 1) {
   return render(
@@ -155,6 +156,25 @@ describe("LabelPreviewPanel", () => {
     expect(genericBlock().textContent).toBe(
       `原始文本${["句子 A", "句子 B"].map((name) => `${name}這是一段範例文本，請依目前設定完成標記。`).join("")}`,
     );
+  });
+
+  it.each([
+    ["序列標註", ["sequence_tagging"]],
+    ["實體辨識", ["entity_recognition"]],
+    ["關係識別", ["relation_identification"]],
+    ["整合預覽", ["entity_recognition", "relation_identification"]],
+  ])("四種預覽都分兩塊: %s has two for a pair and one for a single item", (_name, keys) => {
+    const { unmount } = renderPreview(keys, PAIR_RECORD, 2);
+    expect(itemTitles()).toEqual(["premise", "hypothesis"]);
+    expect(screen.getByText("王小明睡著了")).toBeInTheDocument();
+    expect(screen.getByText("小明今天住在台北")).toBeInTheDocument();
+    unmount();
+
+    renderPreview(keys, previewRecord({ text: "王小明睡著了" }, { text: "input" }));
+
+    expect(itemTitles()).toEqual([]);
+    expect(screen.queryByTestId("preview-segment")).toBeNull();
+    expect(screen.getAllByText("王小明睡著了")).toHaveLength(1);
   });
 
   it("單一項目的通用輸入區塊沒有小標", () => {

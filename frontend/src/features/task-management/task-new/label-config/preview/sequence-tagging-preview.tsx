@@ -8,10 +8,19 @@ import { MarkedSpanList } from "./marked-span-list";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans } from "./prefill-values";
-import { colorFor, labelsOf, snapUnitOf, sourceText, spanFieldKeys } from "./preview-source";
-import { OmittedSource, TypeChips } from "./span-parts";
+import {
+  colorFor,
+  labelsOf,
+  snapUnitOf,
+  sourceItems,
+  type SourceItem,
+  spanFieldKeys,
+  textAt,
+  textOf,
+} from "./preview-source";
+import { TypeChips } from "./span-parts";
 import { SpanRejection } from "./span-rejection";
-import { SpanText, type TextHighlight, type TextMark } from "./span-text";
+import { SpanSources, type SourceHighlight, type SourceMark } from "./span-sources";
 
 /** One trial mark: a range and its type. */
 interface Mark extends SpanRange {
@@ -38,7 +47,7 @@ function isInside(pending: Pending | null, marks: readonly Mark[]): boolean {
 function refusalOf(
   pending: Pending | null,
   marks: readonly Mark[],
-  text: string,
+  items: readonly SourceItem[],
   t: TFunction<"taskNew">,
 ): string | null {
   if (pending === null || pending.blocking.length === 0) return null;
@@ -48,7 +57,7 @@ function refusalOf(
     return [
       t("labelConfig.preview.overlapItem", {
         label: mark.label,
-        text: text.slice(mark.start, mark.end),
+        text: textAt(items, mark),
       }),
     ];
   });
@@ -56,11 +65,16 @@ function refusalOf(
 }
 
 /** The sequence preview's trial state: marks that never overlap. */
-function useSequenceMarks(text: string, snap: string, locale: string, initial: readonly Mark[]) {
+function useSequenceMarks(
+  items: readonly SourceItem[],
+  snap: string,
+  locale: string,
+  initial: readonly Mark[],
+) {
   const [marks, setMarks] = useState<Mark[]>([...initial]);
   const [pending, setPending] = useState<Pending | null>(null);
   const onSelect = (range: SpanRange) => {
-    const snapped = snapSelection(text, range, snap, locale);
+    const snapped = snapSelection(textOf(items, range.segment), range, snap, locale);
     setPending({ ...snapped, blocking: blockingSpans(marks, snapped) });
   };
   const onType = (label: string) => {
@@ -85,28 +99,28 @@ function useSequenceMarks(text: string, snap: string, locale: string, initial: r
  * (an inside one outlines the mark instead) and a row names the marks in the
  * way; pressing a type then keeps the selection and adds nothing (S165).
  * Touching a mark is fine (S163). Word snapping applies when the drag ends.
- * When the text was too large to bring back, no selectable text is drawn.
+ * An item pair has two texts, each with its own marks: only a mark of the same
+ * text can be in the way. A text too large to bring back is not selectable.
  * The prefilled spans are the starting marks; a legal one past the shown cut
  * is only listed, and the rejected ones are listed under the text (S162).
  */
 export function SequenceTaggingPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
   const labels = labelsOf(props.type.settings[spanFieldKeys(props).labels]);
-  const source = sourceText(props.record, t("labelConfig.preview.sequenceSample"));
-  const text = source.kind === "text" ? source.text : "";
+  const items = sourceItems(props, t("labelConfig.preview.sequenceSample"), t);
   const { marks, pending, onSelect, onType, onDelete } = useSequenceMarks(
-    text,
+    items,
     snapUnitOf(props),
     props.locale,
     prefilledSpans(props.prefill?.value),
   );
   const inside = isInside(pending, marks);
-  const textMarks: TextMark[] = marks.map((mark, index) => ({
+  const textMarks: SourceMark[] = marks.map((mark, index) => ({
     ...mark,
     color: colorFor(labels, mark.label),
     outlined: inside && pending !== null && pending.blocking.includes(index),
   }));
-  const highlight: TextHighlight | null =
+  const highlight: SourceHighlight | null =
     pending === null || inside
       ? null
       : { ...pending, tone: pending.blocking.length > 0 ? "error" : "pending" };
@@ -119,21 +133,18 @@ export function SequenceTaggingPreview(props: OutputPreviewProps) {
       >
         {t("labelConfig.preview.text")}
       </h5>
-      {source.kind === "omitted" ? (
-        <OmittedSource />
-      ) : (
-        <SpanText
-          text={text}
-          marks={textMarks}
-          highlight={highlight}
-          onSelect={(range) => {
-            onSelect({ ...range, segment: null });
-          }}
-          testId="sequence-source-text"
-        />
-      )}
-      <SpanRejection message={refusalOf(pending, marks, text, t)} />
-      <PrefillErrorList rejected={props.prefill?.rejected ?? []} />
+      <SpanSources
+        items={items}
+        marks={textMarks}
+        highlight={highlight}
+        onSelect={onSelect}
+        testId="sequence-source-text"
+      />
+      <SpanRejection message={refusalOf(pending, marks, items, t)} />
+      <PrefillErrorList
+        rejected={props.prefill?.rejected ?? []}
+        itemNames={items.map((item) => item.name)}
+      />
       <TypeChips
         title={t("labelConfig.preview.labelTypes")}
         labels={labels}
@@ -145,7 +156,7 @@ export function SequenceTaggingPreview(props: OutputPreviewProps) {
         title={t("labelConfig.preview.markedSpans")}
         spans={marks.map((mark) => ({
           ...mark,
-          text: text.slice(mark.start, mark.end),
+          text: textAt(items, mark),
           color: colorFor(labels, mark.label),
         }))}
         onDelete={onDelete}

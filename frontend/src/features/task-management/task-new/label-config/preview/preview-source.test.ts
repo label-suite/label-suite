@@ -12,6 +12,7 @@ import {
   defaultValues,
   previewRecord,
 } from "../label-config.test-helper";
+import type { PreviewRecord } from "../preview-text";
 import {
   colorFor,
   labelOptions,
@@ -19,7 +20,7 @@ import {
   previewItems,
   snapUnitOf,
   sourceItems,
-  sourceText,
+  type SourceText,
   spanFieldKeys,
 } from "./preview-source";
 
@@ -31,10 +32,17 @@ function props(key: string, settings?: Record<string, unknown>) {
   );
   const [type] = chosen;
   if (type === undefined) throw new Error(`no ${key}`);
-  return { type, chosen, record: null, locale: "zh-TW" };
+  return { type, chosen, record: null, inputFieldCount: 1, itemNames: [], locale: "zh-TW" };
 }
 
-describe("sourceText", () => {
+const T = i18n.getFixedT("zh-TW", "taskNew");
+
+/** The one text a single item's preview marks up. */
+function sourceText(record: PreviewRecord | null, sample: string): SourceText | undefined {
+  return sourceItems({ record, inputFieldCount: 1, itemNames: [] }, sample, T)[0]?.source;
+}
+
+describe("sourceItems: a single item", () => {
   it("is the sample before any dataset and the first input value after", () => {
     expect(sourceText(null, "範例")).toEqual({ kind: "text", text: "範例" });
     expect(sourceText(previewRecord({ text: "原文" }, { text: "input" }), "範例")).toEqual({
@@ -75,7 +83,6 @@ describe("sourceText", () => {
   });
 });
 
-const T = i18n.getFixedT("zh-TW", "taskNew");
 const PAIR = previewRecord(
   { hypothesis: "小明今天住在台北", premise: "王小明睡著了" },
   { premise: "input", hypothesis: "input" },
@@ -118,7 +125,7 @@ describe("previewItems", () => {
   });
 });
 
-describe("sourceItems", () => {
+describe("sourceItems: an item pair", () => {
   const itemsOf = (record: typeof PAIR | null) =>
     sourceItems({ record, inputFieldCount: 2, itemNames: [] }, "範例", T);
 

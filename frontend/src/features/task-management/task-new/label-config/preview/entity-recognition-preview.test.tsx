@@ -1,14 +1,14 @@
 /**
  * The entity recognition preview (spec task-label-config 「實體辨識預覽兩種順序都支援」).
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { chosenOf, previewRecord } from "../label-config.test-helper";
+import { chosenOf, previewPrefillOf, previewRecord } from "../label-config.test-helper";
 import type { PreviewRecord } from "../preview-text";
 import { LabelPreviewPanel } from "./label-preview-panel";
-import { dragSelect } from "./span-previews.test-helper";
+import { dragAcross, dragSelect, PAIR_RECORD, pairText } from "./span-previews.test-helper";
 
 function renderEntity(
   record: PreviewRecord | null = previewRecord({ text: "服務很好但價格太高" }, { text: "input" }),
@@ -87,5 +87,95 @@ describe("EntityRecognitionPreview", () => {
     expect(screen.queryByTestId("sequence-source-text")).toBeNull();
     expect(screen.getByText("這一欄內容太大，無法預覽")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "target" })).toBeInTheDocument();
+  });
+});
+
+describe("EntityRecognitionPreview: an item pair", () => {
+  function renderPair(
+    record = PAIR_RECORD,
+    prefill?: ReturnType<typeof previewPrefillOf>,
+    snap = "character",
+  ) {
+    const [type] = chosenOf(["entity_recognition"]);
+    if (type === undefined) throw new Error("expected entity recognition");
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["entity_recognition"], {
+          entity_recognition: { ...type.settings, snap_unit: snap },
+        })}
+        record={record}
+        inputFieldCount={2}
+        locale="en"
+        prefill={prefill}
+      />,
+    );
+    return userEvent.setup();
+  }
+  const pending = () => screen.queryAllByTestId("sequence-span-pending");
+
+  it("[03-02-S220] makes an entity in the second text; the same characters in the first stay unmarked", async () => {
+    const user = renderPair();
+
+    dragSelect(pairText(1), 0, 2);
+    await user.click(screen.getByRole("button", { name: "target" }));
+
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toMatch(/^target小明.*\(0, 2\)刪除$/);
+    expect(within(pairText(1)).getByTestId("sequence-span")).toHaveTextContent("小明");
+    expect(within(pairText(0)).queryByTestId("sequence-span")).toBeNull();
+  });
+
+  it("在另一塊圈新的取代前一塊的反白", () => {
+    renderPair();
+    dragSelect(pairText(0), 0, 3);
+
+    dragSelect(pairText(1), 6, 8);
+
+    expect(pending().map((piece) => piece.textContent)).toEqual(["台北"]);
+    expect(pairText(1)).toContainElement(pending()[0] ?? null);
+  });
+
+  it("跨塊拖曳不影響之前的反白 nor the active type", async () => {
+    const user = renderPair();
+    dragSelect(pairText(0), 0, 3);
+
+    dragAcross(pairText(0), 4, pairText(1), 2);
+
+    expect(pending().map((piece) => piece.textContent)).toEqual(["王小明"]);
+    const aspect = screen.getByRole("button", { name: "aspect" });
+    await user.click(aspect);
+    dragAcross(pairText(0), 4, pairText(1), 2);
+    expect(aspect).toHaveAttribute("aria-pressed", "true");
+    expect(rows()).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("snaps to the words of the text the drag was made in", async () => {
+    const record = previewRecord(
+      { premise: "a bb ccc", hypothesis: "hello brave world" },
+      { premise: "input", hypothesis: "input" },
+    );
+    const user = renderPair(record, undefined, "word");
+
+    dragSelect(pairText(1), 7, 9);
+    await user.click(screen.getByRole("button", { name: "target" }));
+
+    expect(rows()[0]).toContain("brave");
+    expect(rows()[0]).toContain("(6, 11)");
+  });
+
+  it("names the text of a pre-annotation past its end", () => {
+    renderPair(
+      PAIR_RECORD,
+      previewPrefillOf({
+        entity_recognition: {
+          rejected: [{ column: "spans", segment: 1, start: 6, end: 20, reason: "outOfRange" }],
+        },
+      }),
+    );
+
+    expect(screen.getByTestId("sequence-span-prefill-error")).toHaveTextContent(
+      "「hypothesis」的預標記 offset (6, 20) 超出文本範圍，已略過該筆。",
+    );
   });
 });

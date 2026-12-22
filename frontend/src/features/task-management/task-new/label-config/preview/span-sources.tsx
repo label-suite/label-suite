@@ -4,14 +4,20 @@ import { SegmentBlock } from "./segment-block";
 import { OmittedSource } from "./span-parts";
 import { SpanText, type TextHighlight, type TextMark } from "./span-text";
 
+/** One mark, in the text it is in. */
+export type SourceMark = TextMark & SpanRange;
+
+/** The current selection, in the text it is in. */
+export type SourceHighlight = TextHighlight & SpanRange;
+
 /** Props of {@link SpanSources}. */
 export interface SpanSourcesProps {
   /** The input texts in segment order (`sourceItems`). */
   items: readonly SourceItem[];
   /** The marks of every text; each is painted in its own. */
-  marks: readonly (TextMark & SpanRange)[];
+  marks: readonly SourceMark[];
   /** The selection to show, in its own text only. */
-  highlight: (TextHighlight & SpanRange) | null;
+  highlight: SourceHighlight | null;
   /** A drag ended on a non-empty range inside one text. */
   onSelect: (range: SpanRange) => void;
   /** Each selectable text's data-testid. */

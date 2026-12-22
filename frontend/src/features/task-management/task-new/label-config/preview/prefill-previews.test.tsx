@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { PrefilledStepTwo, type PrefilledStepTwoProps } from "../prefilled-step-two.test-helper";
+import { pairText } from "./span-previews.test-helper";
 
 function renderPrefilled(props: PrefilledStepTwoProps) {
   return render(<PrefilledStepTwo {...props} />);
@@ -78,25 +79,6 @@ describe("span previews from the prefill", () => {
     expect(rejections()).toEqual(["預標記 offset (5, 5) 超出文本範圍，已略過該筆。"]);
   });
 
-  it("項目對的預標記位置對到第一個輸入欄位: 0–2 on premise, 7–9 rejected, nothing on hypothesis", () => {
-    renderPrefilled({
-      records: [
-        {
-          premise: "甲乙丙丁戊己",
-          hypothesis: "子丑寅卯辰巳午未",
-          spans: [span(0, 2, "PER"), span(7, 9, "LOC")],
-        },
-        { premise: "a", hypothesis: "b", spans: [] },
-      ],
-      roles: { premise: "input", hypothesis: "input", spans: "output" },
-      keys: ["sequence_tagging"],
-      inputType: "item_pair",
-    });
-
-    expect(marks()).toEqual([["PER", "甲乙"]]);
-    expect(rejections()).toEqual(["預標記 offset (7, 9) 超出文本範圍，已略過該筆。"]);
-  });
-
   it("截斷之外的合法預標記只列在清單: 550–560 is listed, not drawn, not rejected", () => {
     renderPrefilled({
       records: [
@@ -124,6 +106,193 @@ describe("span previews from the prefill", () => {
 
     expect(marks()).toEqual([["target", "台積電"]]);
     expect(rejections()).toEqual(["預標記 offset (6, 20) 超出文本範圍，已略過該筆。"]);
+  });
+});
+
+describe("an item pair's prefill", () => {
+  const PAIR = { premise: "王小明睡著了", hypothesis: "小明今天住在台北" };
+  const PAIR_ROLES = { premise: "input", hypothesis: "input", spans: "output" } as const;
+  const at = (segment: unknown, start: number, end: number, label: string) => ({
+    segment,
+    ...span(start, end, label),
+  });
+  function renderPair(spans: unknown[], first: Record<string, unknown> = PAIR) {
+    return renderPrefilled({
+      records: [
+        { ...first, spans },
+        { premise: "a", hypothesis: "b", spans: [] },
+      ],
+      roles: PAIR_ROLES,
+      keys: ["sequence_tagging"],
+      inputType: "item_pair",
+    });
+  }
+  const marksIn = (index: number) =>
+    within(pairText(index))
+      .queryAllByTestId("sequence-span")
+      .map((node) => [node.dataset.label, node.textContent]);
+
+  it("[03-02-S217] places a pre-annotation in the text it names", () => {
+    renderPair([at(1, 6, 8, "LOC")]);
+
+    expect(marksIn(0)).toEqual([]);
+    expect(marksIn(1)).toEqual([["LOC", "台北"]]);
+    expect(rejections()).toEqual([]);
+    expect(next()).toBeEnabled();
+  });
+
+  it("[03-02-S218] leaves out only the one past its own text's end, naming the text", () => {
+    renderPair([at(0, 6, 8, "LOC"), at(0, 0, 3, "PER")]);
+
+    expect(rejections()).toEqual(["「premise」的預標記 offset (6, 8) 超出文本範圍，已略過該筆。"]);
+    expect(marksIn(0)).toEqual([["PER", "王小明"]]);
+    expect(marksIn(1)).toEqual([]);
+    expect(next()).toBeEnabled();
+  });
+
+  it("[03-02-S219] leaves out only the one in a text that does not exist", () => {
+    renderPair([at(2, 0, 2, "PER"), at(1, 0, 2, "PER")]);
+
+    expect(rejections()).toEqual(["預標記 offset (0, 2) 記的段落不存在，已略過該筆。"]);
+    expect(marksIn(1)).toEqual([["PER", "小明"]]);
+    expect(next()).toBeEnabled();
+  });
+
+  it("[03-02-S223] leaves out the ones that name no text, and loads the rest", () => {
+    renderPair([span(0, 2, "PER"), at(null, 2, 4, "PER"), at(1, 6, 8, "LOC")]);
+
+    expect(rejections()).toEqual([
+      "預標記 offset (0, 2) 沒有記是哪一段文字，已略過該筆。",
+      "預標記 offset (2, 4) 沒有記是哪一段文字，已略過該筆。",
+    ]);
+    expect(marksIn(0)).toEqual([]);
+    expect(marksIn(1)).toEqual([["LOC", "台北"]]);
+    expect(next()).toBeEnabled();
+  });
+
+  it('段落是其他值時算不存在: "0", -1, 0.5, true and {} are each left out, 0 is not', () => {
+    renderPair(["0", -1, 0.5, true, {}, 0].map((segment) => at(segment, 0, 2, "PER")));
+
+    expect(rejections()).toEqual(
+      Array.from({ length: 5 }, () => "預標記 offset (0, 2) 記的段落不存在，已略過該筆。"),
+    );
+    expect(marksIn(0)).toEqual([["PER", "王小"]]);
+  });
+
+  it("一段量不出長度時另一段照查", () => {
+    renderPair([at(0, 0, 500, "PER"), at(1, 6, 9, "LOC")], { ...PAIR, premise: { a: 1 } });
+
+    expect(rejections()).toEqual([
+      "「hypothesis」的預標記 offset (6, 9) 超出文本範圍，已略過該筆。",
+    ]);
+    expect(screen.getByRole("button", { name: "刪除" }).closest("li")).toHaveTextContent(
+      "(0, 500)",
+    );
+  });
+
+  it("改名後錯誤清單的名稱跟著變, and the marks stay", async () => {
+    const user = userEvent.setup();
+    renderPair([at(0, 6, 8, "LOC"), at(0, 0, 3, "PER")]);
+    const name = screen.getByRole("textbox", { name: "項目一名稱" });
+
+    await user.clear(name);
+    await user.type(name, "前提");
+
+    expect(rejections()).toEqual(["「前提」的預標記 offset (6, 8) 超出文本範圍，已略過該筆。"]);
+    expect(marksIn(0)).toEqual([["PER", "王小明"]]);
+  });
+
+  const relationsOf = (...relations: unknown[]) =>
+    renderPrefilled({
+      records: [
+        { ...PAIR, relations },
+        { premise: "a", hypothesis: "b", relations: [] },
+      ],
+      roles: { premise: "input", hypothesis: "input", relations: "output" },
+      keys: ["relation_identification"],
+      inputType: "item_pair",
+    });
+  const LEGAL = {
+    e1: { segment: 0, start: 0, end: 3, text: "王小明" },
+    rel: "住在",
+    e2: { segment: 1, start: 6, end: 8, text: "台北" },
+  };
+
+  it("三元組任一處不合法就整筆不帶入: the legal one spans both texts", () => {
+    relationsOf({ ...LEGAL, e2: { start: 0, end: 2, text: "小明" } }, LEGAL);
+
+    const row = screen.getByTestId("relation-triple-row");
+    expect(row).toHaveTextContent("王小明");
+    expect(row).toHaveTextContent("台北");
+    expect(within(pairText(0)).getByTestId("sequence-span")).toHaveTextContent("王小明");
+    expect(within(pairText(1)).getByTestId("sequence-span")).toHaveTextContent("台北");
+    expect(rejections()).toEqual(["預標記 offset (0, 2) 沒有記是哪一段文字，已略過該筆。"]);
+  });
+
+  it("關係的位置不合法時整筆不帶入: its position names no text", () => {
+    relationsOf({ ...LEGAL, rel: { text: "住在", start: 4, end: 6 } });
+
+    expect(screen.queryByTestId("relation-triple-row")).toBeNull();
+    expect(rejections()).toEqual(["預標記 offset (4, 6) 沒有記是哪一段文字，已略過該筆。"]);
+  });
+
+  it("錯誤清單不列標籤與文字: SECRET-GOLD is nowhere in it", () => {
+    const secret = (segment: unknown) => ({ segment, start: 0, end: 99, text: "SECRET-GOLD" });
+    renderPrefilled({
+      records: [
+        {
+          ...PAIR,
+          spans: [at(0, 0, 99, "SECRET-GOLD")],
+          relations: [{ e1: secret(1), rel: "SECRET-GOLD", e2: secret(null) }],
+        },
+        { ...PAIR, spans: [], relations: [] },
+      ],
+      roles: { ...PAIR_ROLES, relations: "output" },
+      keys: ["entity_recognition", "relation_identification"],
+      inputType: "item_pair",
+    });
+
+    expect(rejections()).toHaveLength(2);
+    expect(screen.getByTestId("prefill-error-list").textContent).not.toContain("SECRET-GOLD");
+  });
+});
+
+describe("a single item's prefill", () => {
+  it("單一項目忽略段落: the sentence says nothing about texts", () => {
+    renderPrefilled({
+      records: [
+        {
+          text: "一二三四五六七八九十",
+          spans: [
+            { segment: 1, ...span(0, 2, "PER") },
+            { segment: "x", ...span(8, 15, "LOC") },
+          ],
+        },
+        { text: "其他", spans: [] },
+      ],
+      roles: SPAN_ROLES,
+      keys: ["sequence_tagging"],
+    });
+
+    expect(marks()).toEqual([["PER", "一二"]]);
+    expect(rejections()).toEqual(["預標記 offset (8, 15) 超出文本範圍，已略過該筆。"]);
+  });
+
+  it("關係的位置不合法時整筆不帶入: past the only text", () => {
+    renderPrefilled({
+      records: [
+        {
+          text: TRIPLE_TEXT,
+          relations: [{ ...triple(null), rel: { text: "導致", start: 2, end: 99 } }],
+        },
+        { text: "其他", relations: [] },
+      ],
+      roles: { text: "input", relations: "output" },
+      keys: ["relation_identification"],
+    });
+
+    expect(screen.queryByTestId("relation-triple-row")).toBeNull();
+    expect(rejections()).toEqual(["預標記 offset (2, 99) 超出文本範圍，已略過該筆。"]);
   });
 });
 

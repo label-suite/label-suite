@@ -5,7 +5,7 @@ import { Separator } from "@/components/ui/separator";
 
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
-import { sourceText } from "./preview-source";
+import { sourceItems, textAt } from "./preview-source";
 import { RelationBuilder } from "./relation-builder";
 import { RelationEntityNotice } from "./relation-entity-notice";
 import {
@@ -15,14 +15,13 @@ import {
   type TextSlot,
   type Triple,
 } from "./relation-triples";
-import { OmittedSource } from "./span-parts";
-import { SpanText } from "./span-text";
+import { SpanSources } from "./span-sources";
 
-/** The existing entities: both ends of every triple, each range once, in order (Q2). */
+/** The existing entities: both ends of every triple, each range of a text once, in order (Q2). */
 function entitiesOf(triples: readonly Triple[]): TextSlot[] {
   const seen = new Map<string, TextSlot>();
   for (const end of triples.flatMap((triple) => [triple.e1, triple.e2])) {
-    const key = `${String(end.start)}-${String(end.end)}`;
+    const key = `${String(end.segment)}-${String(end.start)}-${String(end.end)}`;
     if (!seen.has(key)) seen.set(key, end);
   }
   return [...seen.values()];
@@ -39,8 +38,7 @@ function entitiesOf(triples: readonly Triple[]): TextSlot[] {
  */
 export function RelationPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
-  const source = sourceText(props.record, t("labelConfig.preview.sample"));
-  const text = source.kind === "text" ? source.text : "";
+  const items = sourceItems(props, t("labelConfig.preview.sample"), t);
   const [initial] = useState(() => prefilledTriples(props.prefill?.value));
   const entities = entitiesOf(initial);
   const [selection, setSelection] = useState<TextSlot | null>(null);
@@ -54,19 +52,18 @@ export function RelationPreview(props: OutputPreviewProps) {
           message={props.entityNotice?.(props.type.name, props.type.entitySourceName)}
         />
       ) : null}
-      {source.kind === "omitted" ? (
-        <OmittedSource />
-      ) : (
-        <SpanText
-          text={text}
-          marks={entities.map((entity) => ({ ...entity, color: "var(--ring)" }))}
-          highlight={selection === null ? null : { ...selection, tone: "pending" }}
-          onSelect={(range) => {
-            setSelection({ ...range, segment: null, text: text.slice(range.start, range.end) });
-          }}
-        />
-      )}
-      <PrefillErrorList rejected={props.prefill?.rejected ?? []} />
+      <SpanSources
+        items={items}
+        marks={entities.map((entity) => ({ ...entity, color: "var(--ring)" }))}
+        highlight={selection === null ? null : { ...selection, tone: "pending" }}
+        onSelect={(range) => {
+          setSelection({ ...range, text: textAt(items, range) });
+        }}
+      />
+      <PrefillErrorList
+        rejected={props.prefill?.rejected ?? []}
+        itemNames={items.map((item) => item.name)}
+      />
       <Separator />
       <RelationBuilder
         name={props.type.name}

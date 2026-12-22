@@ -11,7 +11,7 @@ import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schema
 import type { PrefillFileSummary } from "./dataset/prefill-scan";
 import { prefillLimits } from "./draft-jobs";
 import { configDraftOf } from "./draft-settings";
-import type { TaskNewDraft } from "./draft-transitions";
+import { inputFieldCount, type TaskNewDraft } from "./draft-transitions";
 import { previewRecordOf } from "./label-config/draft-preview";
 import { checkPrefillPositions, inputCells } from "./label-config/prefill/check-prefill-positions";
 import { mergePrefillSummaries } from "./label-config/prefill/merge-prefill";
@@ -66,7 +66,11 @@ function finish(draft: TaskNewDraft, options: TaskCreationOptionsData): TaskNewD
   });
   const merged = mergePrefillSummaries(files, prefillLimits(options));
   const plan = planPrefill(merged, configDraftOf(draft), taskConfigCatalog(options));
-  const checked = checkPrefillPositions(merged.firstRecord, 1, inputCells(previewRecordOf(draft)));
+  const checked = checkPrefillPositions(
+    merged.firstRecord,
+    inputFieldCount(draft, options) ?? 1,
+    inputCells(previewRecordOf(draft)),
+  );
   return {
     ...draft,
     outputSettings: plan.outputSettings ?? draft.outputSettings,
