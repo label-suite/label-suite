@@ -80,7 +80,11 @@ def _stored_roles(stored: StoredSettings) -> dict[str, StoredFieldRole]:
 def stored_settings_of(row: TaskSettingsRow) -> StoredSettings:
     """Return the rules' view of a settings row."""
     return StoredSettings.from_payload(
-        name=row.name, sampling_value=row.sampling_value, payload=row.config_payload
+        name=row.name,
+        sampling_value=row.sampling_value,
+        payload=row.config_payload,
+        agreement_overrides=row.agreement_overrides,
+        reset_setting_keys=row.reset_setting_keys,
     )
 
 

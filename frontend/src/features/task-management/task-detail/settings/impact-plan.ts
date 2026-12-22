@@ -4,9 +4,12 @@
  * choices asks first; what is reset and to what is computed once, by the
  * backend's `plan_resets`, never here.
  */
-import type { TaskSettingResetData } from "@/api/generated/label-suite.schemas";
+import type { TaskBasicInfoImpactData } from "@/api/generated/label-suite.schemas";
 
 import type { BasicInfoValues } from "./settings-edit-store";
+
+/** One value a save would reset; `setting` tells the kinds apart. */
+type ImpactReset = TaskBasicInfoImpactData["resets"][number];
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -25,11 +28,10 @@ export function needsImpactCheck(base: BasicInfoValues, draft: BasicInfoValues):
 }
 
 /** Which of the two dialogs to open. */
-export type ImpactDialog =
-  { kind: "reset"; resets: readonly TaskSettingResetData[] } | { kind: "noReset" };
+export type ImpactDialog = { kind: "reset"; resets: readonly ImpactReset[] } | { kind: "noReset" };
 
 /** The dialog for an impact check's resets: the table with any, the plain question without. */
-export function impactDialog(resets: readonly TaskSettingResetData[]): ImpactDialog {
+export function impactDialog(resets: readonly ImpactReset[]): ImpactDialog {
   return resets.length === 0 ? { kind: "noReset" } : { kind: "reset", resets };
 }
 
@@ -45,7 +47,7 @@ export interface ImpactRow {
 
 /** The table's rows in the interface language, numbers with thousands separators. */
 export function impactRows(
-  resets: readonly TaskSettingResetData[],
+  resets: readonly ImpactReset[],
   t: Translate,
   locale: string,
 ): ImpactRow[] {

@@ -2,8 +2,9 @@
 
 ``effective_targets`` is the only place that computes it: whoever judges, records or shows a
 threshold calls it, so they all read the same number. ``check_agreement_thresholds`` checks
-the target thresholds a caller wants to store against its result. Pure functions; nothing
-here reads the database or knows an output type by its key (Hard Rule 5).
+the target thresholds a caller wants to store against its result, and ``threshold_resets``
+tells which change once they are all cleared. Pure functions; nothing here reads the
+database or knows an output type by its key (Hard Rule 5).
 """
 
 from collections.abc import Mapping, Sequence
@@ -13,7 +14,14 @@ from app.modules.task.output_types import IaaMetric, OutputTypeCatalog
 from app.modules.task.schemas import TaskAgreementThresholdEntry
 from app.modules.task.task_create_rules import CreateProblem
 
-__all__ = ["AgreementTarget", "check_agreement_thresholds", "effective_targets", "reset_key"]
+__all__ = [
+    "AgreementTarget",
+    "ThresholdReset",
+    "check_agreement_thresholds",
+    "effective_targets",
+    "reset_key",
+    "threshold_resets",
+]
 
 
 @dataclass(frozen=True)
@@ -33,6 +41,21 @@ class AgreementTarget:
     metric: IaaMetric | None
     override: float | None
     threshold: float | None
+
+
+@dataclass(frozen=True)
+class ThresholdReset:
+    """One threshold in force that changes when the task's target thresholds are cleared.
+
+    Attributes:
+        output_type: The output type's catalog key.
+        current: The target threshold filled in, as stored.
+        after: The registered default, in force afterwards.
+    """
+
+    output_type: str
+    current: float
+    after: float
 
 
 def reset_key(output_type: str) -> str:
@@ -99,3 +122,31 @@ def check_agreement_thresholds(
             problems.append(CreateProblem((*path, "targetThreshold"), "threshold_out_of_range"))
         seen.add(entry.output_type)
     return problems
+
+
+def threshold_resets(
+    catalog: OutputTypeCatalog, output_types: Sequence[str], overrides: Mapping[str, float]
+) -> tuple[ThresholdReset, ...]:
+    """Return the thresholds in force that change when every target threshold is cleared.
+
+    Args:
+        catalog: The registry of metrics and default thresholds.
+        output_types: The output types the task keeps.
+        overrides: The stored target thresholds by output type.
+
+    Returns:
+        One reset per threshold that changes, in the order given. A target equal to its
+        default and one without a default change nothing in force.
+    """
+    pairs = zip(
+        effective_targets(catalog, output_types, overrides),
+        effective_targets(catalog, output_types, {}),
+        strict=True,
+    )
+    return tuple(
+        ThresholdReset(now.output_type, now.threshold, cleared.threshold)
+        for now, cleared in pairs
+        if now.threshold is not None
+        and cleared.threshold is not None
+        and now.threshold != cleared.threshold
+    )

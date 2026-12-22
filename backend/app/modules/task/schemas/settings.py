@@ -27,6 +27,7 @@ __all__ = [
     "Revision",
     "StoredFieldRole",
     "TaskAgreementThresholdData",
+    "TaskAgreementThresholdResetData",
     "TaskBasicInfoDraft",
     "TaskBasicInfoImpactData",
     "TaskBasicInfoUpdate",
@@ -274,10 +275,10 @@ class TaskBasicInfoUpdate(TaskBasicInfoDraft):
 
 
 class TaskSettingResetData(ResponseModel):
-    """One value a basic-info save would reset.
+    """The sample a basic-info save would reset.
 
     Attributes:
-        setting: Which setting.
+        setting: Which kind of value it is.
         current: Its stored value.
         after: Its value after the save.
     """
@@ -287,11 +288,33 @@ class TaskSettingResetData(ResponseModel):
     after: int
 
 
+class TaskAgreementThresholdResetData(ResponseModel):
+    """One output type's threshold a basic-info save would reset.
+
+    Attributes:
+        setting: Which kind of value it is.
+        output_type: The output type's key; still one of the task's after the save.
+        current: The target threshold filled in, as stored.
+        after: The registered default, in force after the save.
+    """
+
+    setting: Literal["agreementThreshold"]
+    output_type: str
+    current: float
+    after: float
+
+
 class TaskBasicInfoImpactData(ResponseModel):
     """What a basic-info save would reset; nothing was written.
 
     Attributes:
-        resets: Each value that differs after the save; empty when there is none.
+        resets: Each value that differs after the save, told apart by ``setting``: the
+            sample first, then the thresholds in the order of the new output types; empty
+            when there is none.
     """
 
-    resets: list[TaskSettingResetData]
+    resets: list[
+        Annotated[
+            TaskSettingResetData | TaskAgreementThresholdResetData, Field(discriminator="setting")
+        ]
+    ]

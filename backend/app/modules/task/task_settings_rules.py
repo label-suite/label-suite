@@ -1,6 +1,7 @@
 """The rules of the task settings' basic info and label settings (design D4–D6).
 
-They follow system-design §基本資料的內容與檢查, §標記設定的內容與檢查 and §要被重設的值.
+They follow system-design §基本資料的內容與檢查 and §標記設定的內容與檢查. What a basic-info save
+resets is planned in ``task_settings_resets.py``.
 
 Pure functions over the stored settings, the request and the shipped configuration; none
 reads a database or changes its input.
@@ -10,9 +11,8 @@ reads a database or changes its input.
 - ``check_basic_info`` runs task creation's name, first-step and column checks with the
   columns limited to the stored ones; ``check_label_config`` checks a whole configuration
   against the stored choice, and ``check_config_file_name`` the configuration file name.
-- ``compose_config`` builds the whole configuration a basic-info save stores, and
-  ``plan_resets`` the values that save resets; both read the declarations and ratios only,
-  never an output type's or a category's key (Hard Rule 5).
+- ``compose_config`` builds the whole configuration a basic-info save stores; it reads the
+  declarations only, never an output type's or a category's key (Hard Rule 5).
 
 Every problem is a path from the body root and a rule code, never a submitted value, a
 column or a file name.
@@ -24,10 +24,8 @@ import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import ROUND_HALF_UP, Decimal
-from typing import Any, Literal
+from typing import Any
 
-from app.modules.task.creation_options import TaskCreationOptions
 from app.modules.task.output_settings import default_settings
 from app.modules.task.schemas import FieldRole, TaskThreadFields
 from app.modules.task.task_config_rules import (
@@ -45,8 +43,6 @@ from app.modules.task.task_create_rules import (
 
 __all__ = [
     "CONFIG_FILE_NAME_MAX_LENGTH",
-    "ResetSetting",
-    "SettingReset",
     "SettingsSelection",
     "StoredSettings",
     "check_basic_info",
@@ -56,17 +52,12 @@ __all__ = [
     "compose_config",
     "config_file_name_of",
     "order_outputs",
-    "plan_resets",
     "revision_of",
-    "suggested_sampling",
     "updated_at_of",
 ]
 
 CONFIG_FILE_NAME_MAX_LENGTH = 255
 """The most code points of a stored configuration file name."""
-
-ResetSetting = Literal["samplingValue"]
-"""A setting a basic-info save may reset."""
 
 _REVISION = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z", re.ASCII)
 _REVISION_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
@@ -88,40 +79,41 @@ class SettingsSelection:
 
 
 @dataclass(frozen=True)
-class SettingReset:
-    """One value a basic-info save resets.
-
-    Attributes:
-        setting: Which setting.
-        current: Its stored value.
-        after: Its value after the save.
-    """
-
-    setting: ResetSetting
-    current: int
-    after: int
-
-
-@dataclass(frozen=True)
 class StoredSettings:
-    """A task's name, sample and current configuration version, as stored; immutable.
+    """A task's settings and current configuration version, as stored; immutable.
 
     Attributes:
         name: The task name.
         sampling_value: Records sampled per round.
         payload: The current ``config_payload``; never changed here.
+        agreement_overrides: The target thresholds by output type.
+        reset_setting_keys: The marks of the settings reset and not saved again.
     """
 
     name: str
     sampling_value: int
     payload: Mapping[str, Any]
+    agreement_overrides: Mapping[str, float]
+    reset_setting_keys: tuple[str, ...]
 
     @classmethod
     def from_payload(
-        cls, *, name: str, sampling_value: int, payload: Mapping[str, Any]
+        cls,
+        *,
+        name: str,
+        sampling_value: int,
+        payload: Mapping[str, Any],
+        agreement_overrides: Mapping[str, float],
+        reset_setting_keys: Sequence[str],
     ) -> "StoredSettings":
         """Return the stored settings over a deep copy of ``payload``."""
-        return cls(name=name, sampling_value=sampling_value, payload=copy.deepcopy(payload))
+        return cls(
+            name=name,
+            sampling_value=sampling_value,
+            payload=copy.deepcopy(payload),
+            agreement_overrides=dict(agreement_overrides),
+            reset_setting_keys=tuple(reset_setting_keys),
+        )
 
     @property
     def selection(self) -> SettingsSelection:
@@ -371,47 +363,3 @@ def compose_config(
         document["item_names"] = [""] * catalog.item_name_counts[selection.input_type]
     document["outputs"] = outputs
     return copy.deepcopy(document)
-
-
-def suggested_sampling(record_count: int, ratios: Sequence[float]) -> int:
-    """Return the suggested sample: the count times the highest ratio, rounded half up.
-
-    The product is rounded as the New Task page's ``prefillSampling`` rounds it
-    (``Math.round`` of the same floating-point product, so ``x.5`` goes up), then kept
-    between 1 and ``record_count - 1`` so it can be stored.
-
-    Args:
-        record_count: The declared record count; at least 2.
-        ratios: The dry-run ratios of the chosen categories; none gives 0 before the clamp.
-    """
-    product = record_count * max(ratios) if ratios else 0.0
-    rounded = int(Decimal(product).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-    return min(max(rounded, 1), record_count - 1)
-
-
-def plan_resets(
-    stored: StoredSettings, selection: SettingsSelection, options: TaskCreationOptions
-) -> tuple[SettingReset, ...]:
-    """Return the values a basic-info save with ``selection`` resets.
-
-    Only a change of any of the three choices resets anything. The sample becomes
-    ``suggested_sampling`` of the declared record count and the new categories' dry-run
-    ratios, listed only when it differs from the stored one.
-
-    Args:
-        stored: The task's stored settings.
-        selection: The new three choices; already checked.
-        options: The categories and their ratios.
-
-    Returns:
-        The resets, possibly none.
-    """
-    if selection == stored.selection:
-        return ()
-    ratios = {category.key: category.dry_run_sample_ratio for category in options.categories()}
-    after = suggested_sampling(
-        stored.dataset_record_count, [ratios[key] for key in selection.categories if key in ratios]
-    )
-    if after == stored.sampling_value:
-        return ()
-    return (SettingReset("samplingValue", stored.sampling_value, after),)

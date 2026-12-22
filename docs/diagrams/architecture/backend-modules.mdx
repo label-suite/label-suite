@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-21'
+updatedAt: '2026-12-22'
 ---
 
 # 後端模組與基礎建設
@@ -2083,7 +2083,8 @@ sequenceDiagram
 | 設定 | `output_settings.py`、`output_settings_rules.py`、`output_settings.json` | 每一種輸出類型的設定欄位宣告、預設值與檢查規則，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `output_settings_parts.py`、`label_tree_rules.py`、`task_config_rules.py` | 宣告裡的範本、帶入形狀與實體來源的讀取，階層標籤樹的規則，以及整份設定的檢查，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `task_create_rules.py`、`guideline_attachments.py` | 建立任務的請求在寫入前的整套檢查，以及說明附件的上傳政策，見 [§03-02 新增任務](#03-02-新增任務)；任務名稱、第一步選擇與欄位用途三段檢查拆成公開函式，設定分頁共用 |
-| 設定 | `task_settings_rules.py` | 設定分頁儲存前的檢查、依新的三組選擇調整整份設定、要被重設的值與 revision 的轉換，見 [§03-03 調整任務設定](#03-03-調整任務設定) |
+| 設定 | `task_settings_rules.py` | 設定分頁儲存前的檢查、依新的三組選擇調整整份設定與 revision 的轉換，見 [§03-03 調整任務設定](#03-03-調整任務設定) |
+| 設定 | `task_settings_resets.py` | 改三組選擇時要被重設的值，見 [§03-03 調整任務設定](#03-03-調整任務設定) |
 | 錯誤 | `errors.py` | 刪除草稿任務的兩種拒絕，見 [§03-01 任務列表](#03-01-任務列表)；建立任務的四種拒絕，見 [§03-02 新增任務](#03-02-新增任務)；設定分頁的四種拒絕，以及沿用的 `TaskNotDraftError`，見 [§03-03 調整任務設定](#03-03-調整任務設定)；標記說明、抽樣設定與成員管理的拒絕，見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 成員管理](#03-03-成員管理) |
 
 ### 分層與類別
@@ -2887,7 +2888,7 @@ sequenceDiagram
 - **revision 前置條件**：讀取端點回 `revision`，是 `task.updated_at` 轉成的不透明字串（`task_settings_rules.py` 的 `revision_of`、`updated_at_of`）；寫入端點都要帶回它。service 先比對讀到的 `updated_at`，不同就回 `409 TASK_SETTINGS_CONFLICT`，再做內容檢查；寫入時以 `TaskSettingsRepository.update_current` 的一個條件式 `UPDATE`（`status = 'draft'`、未封存、`updated_at` 等於帶回的值、呼叫者仍是有效專案負責人）同時確認狀態與版本。沒有更新到列時再讀一次說明原因：任務不見或沒有生效角色是 `404`，有角色但不是專案負責人是 `403 PERMISSION_DENIED`，不是草稿是 `409 TASK_NOT_DRAFT`，其餘是 `409 TASK_SETTINGS_CONFLICT`。
 - **全有或全無**：一次儲存在一個交易裡做完，回應的設定也在同一個交易、commit 之前讀回，讀回失敗就和其他錯誤一樣整筆 rollback：條件式更新 `task` 的 `name`、`current_config_version_id`、`sampling_value`、`updated_at`，再新增一列 `task_config_version`（`version_no` 為這個任務現有最大值加一）；任何一步失敗都 rollback，交易由 service 擁有（[B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層)）。任務指向當前設定版本是延後複合 FK，所以先更新 `task`、後新增版本列，提交時才檢查。新的 `config_payload` 與存著的整份相同、名稱與抽樣筆數也沒有變時不寫入、不更新 `updated_at`，直接回目前的設定；只改名稱時不新增設定版本，`current_config_version_id` 維持原值。
 - **基本資料的內容**：可改任務名稱、三組選擇（大分類、輸入類型、輸出類型）、欄位用途與對話串對應（`null` 存成「沒有」）。欄位用途只能在已存的欄位之間調整，不能加入新欄位名稱，也不能讓清單標題那一欄變成輸出或不使用（`list_title_column`）；清單標題、資料列來源與宣告的資料集總筆數沿用已存的值。檢查重用 `task_create_rules.py` 拆出的 `check_task_name`、`check_first_step`、`check_columns`（給 `stored_columns` 時多擋已存欄位之外的名稱與清單標題那一欄），路徑從請求的欄位開始，欄位問題的路徑一律是 `fieldRoles`。整份設定由 `compose_config` 依新的三組選擇調整：仍選著的輸出類型保留已存的片段，取消的移除，新加的以 `default_settings` 依請求語言組出預設片段，宣告了實體來源（`entitySource`）的片段依來源類型有沒有被選加上或拿掉那個鍵，輸入類型改了時 `item_names` 依新輸入類型的退回名稱個數重設成空字串（沒有退回名稱時拿掉）；調整後的整份設定再過一次 `validate_task_config`。規則只讀宣告與建立選項，不認得任何輸出類型或大分類的名字。
-- **要被重設的值**：`plan_resets` 比較儲存前後，三組選擇有任何一組改變時，以新選擇的大分類中最高的 `dryRunSampleRatio` 乘宣告的資料集總筆數、四捨五入（0.5 進位），再夾在 1 與總筆數減 1 之間，得到建議的抽樣筆數；和目前的 `sampling_value` 不同才列為一項重設。同一個條件也清空全部目標門檻（規劃中）：仍在任務裡、而且生效門檻真的會變的輸出類型各列一項，其餘不列但一樣清掉。重設清單是以 `setting` 區分的兩種項目：抽樣筆數帶整數，門檻帶輸出類型與小數。試算端點與儲存端點呼叫同一個函式；儲存時有重設項而請求的 `acknowledgeResets` 不是 `true`，回 `409 TASK_SETTINGS_RESET_UNCONFIRMED`、不寫入。
+- **要被重設的值**：`plan_resets` 比較儲存前後，三組選擇有任何一組改變時（只換順序不算），以新選擇的大分類中最高的 `dryRunSampleRatio` 乘宣告的資料集總筆數、四捨五入（0.5 進位），再夾在 1 與總筆數減 1 之間，得到建議的抽樣筆數；和目前的 `sampling_value` 不同才列為一項重設。同一個條件也清空全部目標門檻：仍在任務裡、而且生效門檻真的會變的輸出類型各列一項，其餘不列但一樣清掉。重設清單是以 `setting` 區分的兩種項目：抽樣筆數帶整數，門檻帶輸出類型與小數。試算端點與儲存端點呼叫同一個函式，它回的 `ResetPlan` 帶重設清單，以及儲存後的抽樣筆數、目標門檻與重設標記；沒有改三組選擇的儲存與標記設定的儲存用 `ResetPlan.keeping`，把存著的值原樣寫回；儲存時有重設項而請求的 `acknowledgeResets` 不是 `true`，回 `409 TASK_SETTINGS_RESET_UNCONFIRMED`、不寫入。
 - **標記設定的內容**：整份設定與設定檔檔名。設定的輸入類型與輸出類型集合必須和已存的三組選擇相同，以 `validate_task_config` 依已存的選擇檢查（少了某個輸出類型就不通過）；存入時 `outputs[]` 依已存的輸出類型順序排列。`configFileName` 為 `null` 時沿用已存的檔名，是字串時整串不得含控制字元，只取最後一段路徑（`config_file_name_of`），那一段去空白後不得為空、至多 255 字，寫進設定版本的 `config_file_name` 鍵。
 - **錯誤不回送值**：內容檢查不通過回 `400 TASK_SETTINGS_INVALID`，`errors` 每一項只有路徑、規則代碼與 `service/problems.py` 的固定英文訊息，不帶送來的值、欄位名稱、鍵或檔名：`unknown_key` 的路徑停在裝著那個鍵的物件。body 不合請求模型的 `422` 由 `request_paths.py` 的 `declared_loc`（建立任務的 `creation_form.py` 也用它）把路徑截在最後一個宣告過的欄位或容器，未宣告的欄位與 `fieldRoles`、`config` 裡的鍵都不出現。
 - **不推導單一任務類型**：設定版本只存三組選擇，不另存或回傳一個單一的任務類型。
@@ -2899,13 +2900,14 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | Router | `router/settings.py` | 五個 handler：授權依賴先於 body 驗證，三個寫入端點不宣告 `Body` 參數，授權通過之後由 `router/common.py` 的 `read_json_body` 以 `declared_size`、`bounded_chunks` 讀至多 `TASK_SETTINGS_REQUEST_MAX_BYTES`（2 MiB，超過回 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`），再以請求模型 `model_validate_json`，失敗轉成 `RequestValidationError`（`422`）；請求模型列在 `REQUEST_MODELS`，經 `OPENAPI_COMPONENT_MODELS` 以 `register_component_models` 登錄成 OpenAPI 元件，`openapi_extra` 的 `requestBody` 以 `$ref` 指向；把 `AccessGrant`、請求模型與請求語言交給 service，包 envelope，五個都設 `Cache-Control`（選項另加 `Vary`） |
 | Service | `service/settings.py` | `TaskSettingsService.detail(grant)`：讀當前設定與指引版本、最後一次隔離異動與有效名冊的人數，並以 `actor_names` 一次取建立者與隔離操作者的姓名；只讀、不 commit。`stored_settings_of(row)` 把讀到的列轉成規則用的 `StoredSettings` |
-| Service | `service/settings_update.py` | `TaskSettingsUpdateService` 的 `impact`、`update_basic_info`、`update_label_config`：比對 revision、檢查、組出新的設定版本、條件式寫入（`_write`，寫入後在同一個交易裡以 `TaskSettingsService.detail` 讀回、最後才 commit）、0 列時重讀說明原因（`_refusal` 呼叫 `service/refusal.py` 的 `explain_refusal`）；`update_basic_info` 重設了抽樣筆數時把 `sampling_value` 加進重設標記、失敗一律 rollback；時間取自建構子注入的 `clock`，一次儲存只取一次。`impact` 只讀、結束時 rollback。`build_task_settings_update_service(db, *, tasks=None)` 組出出貨設定的 service，`get_task_settings_update_service` 是它的 FastAPI 依賴 |
+| Service | `service/settings_update.py` | `TaskSettingsUpdateService` 的 `impact`、`update_basic_info`、`update_label_config`：比對 revision、檢查、組出新的設定版本、條件式寫入（`_write`，寫入後在同一個交易裡以 `TaskSettingsService.detail` 讀回、最後才 commit）、0 列時重讀說明原因（`_refusal` 呼叫 `service/refusal.py` 的 `explain_refusal`）；抽樣筆數、目標門檻與重設標記一律取自 `ResetPlan`，不在 service 計算；失敗一律 rollback；時間取自建構子注入的 `clock`，一次儲存只取一次。`impact` 只讀、結束時 rollback。`build_task_settings_update_service(db, *, tasks=None)` 組出出貨設定的 service，`get_task_settings_update_service` 是它的 FastAPI 依賴 |
 | Service | `service/problems.py` | `problem_detail`、`problem_details`：規則問題轉成 `ErrorDetail`，與建立任務共用每個代碼的固定英文訊息 |
 | Service | `service/conditions.py` | `TaskStatusCondition` 與它的兩個實例 `TASK_DRAFT_ONLY`、`TASK_GUIDELINE_WRITABLE` |
-| Repository | `repository/settings.py` | `TaskSettingsRepository`：`find_settings(task_id)` 一個 `SELECT` 連當前設定版本與當前指引版本讀出 `TaskSettingsRow`（含 `min_annotators`、`isolation_enabled`、`force_guideline`、`reset_setting_keys` 與 `GuidelineRow`）；`update_current(...)` 以 `TaskCurrentValues`（名稱、當前設定版本、抽樣筆數、重設標記）做條件式 `UPDATE`，以影響列數回 `bool`；`add_config_version(...)` 讀這個任務最大的 `version_no` 再新增一列並 flush。不 commit |
-| Schemas | `schemas/settings.py` | `TaskSettingsDetailData`、`TaskCreatorData`、`TaskBasicInfoImpactData`、`TaskSettingResetData`（回應；時間以共用的 `Timestamp` 輸出）；`TaskBasicInfoDraft`、`TaskBasicInfoUpdate`、`TaskLabelConfigUpdate`（請求，未宣告的欄位一律拒絕，`revision` 1 到 64 字）；常數 `TASK_SETTINGS_REQUEST_MAX_BYTES`；對話串對應沿用 `TaskThreadFields` |
+| Repository | `repository/settings.py` | `TaskSettingsRepository`：`find_settings(task_id)` 一個 `SELECT` 連當前設定版本與當前指引版本讀出 `TaskSettingsRow`（含 `min_annotators`、`isolation_enabled`、`force_guideline`、`reset_setting_keys` 與 `GuidelineRow`）；`update_current(...)` 以 `TaskCurrentValues`（名稱、當前設定版本、抽樣筆數、重設標記、目標門檻）做條件式 `UPDATE`，以影響列數回 `bool`；`add_config_version(...)` 讀這個任務最大的 `version_no` 再新增一列並 flush。不 commit |
+| Schemas | `schemas/settings.py` | `TaskSettingsDetailData`、`TaskCreatorData`、`TaskBasicInfoImpactData`、`TaskSettingResetData`、`TaskAgreementThresholdResetData`（回應；時間以共用的 `Timestamp` 輸出）；`TaskBasicInfoDraft`、`TaskBasicInfoUpdate`、`TaskLabelConfigUpdate`（請求，未宣告的欄位一律拒絕，`revision` 1 到 64 字）；常數 `TASK_SETTINGS_REQUEST_MAX_BYTES`；對話串對應沿用 `TaskThreadFields` |
 | Router 輔助 | `request_paths.py` | `declared_loc(model, loc)`：依請求模型宣告的欄位、巢狀模型與清單索引走 `loc`，停在第一個不是宣告名稱的位置（未宣告的欄位、`fieldRoles` 或 `config` 這類以鍵為名的物件），建立任務與設定分頁的 `422` 都用它，不回送呼叫端取的名字 |
-| 設定 | `task_settings_rules.py` | `StoredSettings`（以存著的 `config_payload` 為準，提供三組選擇、欄位用途、整份設定等唯讀檢視）、`SettingsSelection`、`SettingReset`；`check_basic_info`、`check_label_config`、`check_config`、`check_config_file_name`、`config_file_name_of`、`order_outputs`、`compose_config`、`plan_resets`、`suggested_sampling`、`revision_of`、`updated_at_of`，都是純函式。`suggested_sampling` 以 `Decimal` 對同一個浮點乘積做 0.5 進位，與前端 `prefillSampling` 的 `Math.round` 結果相同 |
+| 設定 | `task_settings_rules.py` | `StoredSettings`（以存著的 `config_payload` 為準，提供三組選擇、欄位用途、整份設定等唯讀檢視）、`SettingsSelection`；`check_basic_info`、`check_label_config`、`check_config`、`check_config_file_name`、`config_file_name_of`、`order_outputs`、`compose_config`、`revision_of`、`updated_at_of`，都是純函式 |
+| 設定 | `task_settings_resets.py` | `plan_resets`、`suggested_sampling` 與值物件 `ResetPlan`、`SettingReset`，都是純函式；門檻的重設取自 `agreement_targets.py` 的 `threshold_resets`。`suggested_sampling` 以 `Decimal` 對同一個浮點乘積做 0.5 進位，與前端 `prefillSampling` 的 `Math.round` 結果相同 |
 | 設定 | `service/task_create_payload.py` | `config_payload_of` 改由共用的 `build_config_payload` 組出，建立任務與設定分頁寫同一種 `config_payload` |
 | 錯誤 | `errors.py` | `TaskSettingsInvalidError`（`400 TASK_SETTINGS_INVALID`，帶 `errors`）、`TaskSettingsConflictError`（`409 TASK_SETTINGS_CONFLICT`）、`TaskSettingsResetUnconfirmedError`（`409 TASK_SETTINGS_RESET_UNCONFIRMED`）、`TaskSettingsRequestTooLargeError`（`413 TASK_SETTINGS_REQUEST_TOO_LARGE`）；沿用 `TaskNotDraftError`，訊息改成通用的「已不是草稿」 |
 
@@ -2929,7 +2931,7 @@ classDiagram
     +impact(grant AccessGrant, draft TaskBasicInfoDraft, locale str) TaskBasicInfoImpactData
     +update_basic_info(grant AccessGrant, update TaskBasicInfoUpdate, locale str) TaskSettingsDetailData
     +update_label_config(grant AccessGrant, update TaskLabelConfigUpdate) TaskSettingsDetailData
-    -_write(grant AccessGrant, row TaskSettingsRow, name str, sampling_value int, payload dict, reset_keys tuple) TaskSettingsDetailData
+    -_write(grant AccessGrant, row TaskSettingsRow, name str, payload dict, plan ResetPlan) TaskSettingsDetailData
     -_refusal(grant AccessGrant, task_id UUID) NoReturn
   }
   class TaskStatusCondition {
@@ -2951,9 +2953,21 @@ classDiagram
     +check_label_config(document object, config_file_name str | None, stored StoredSettings, rules TaskCreateRules) list~CreateProblem~
     +check_config(document object, selection SettingsSelection, rules TaskCreateRules) list~CreateProblem~
     +compose_config(stored StoredSettings, selection SettingsSelection, catalog TaskConfigCatalog, locale str) dict
-    +plan_resets(stored StoredSettings, selection SettingsSelection, options TaskCreationOptions) tuple~SettingReset~
     +revision_of(updated_at datetime) str
     +updated_at_of(revision str) datetime | None
+  }
+  class TaskSettingsResets {
+    <<functions task_settings_resets.py>>
+    +plan_resets(stored StoredSettings, selection SettingsSelection, options TaskCreationOptions, catalog OutputTypeCatalog) ResetPlan
+    +suggested_sampling(record_count int, ratios Sequence~float~) int
+  }
+  class ResetPlan {
+    <<value task_settings_resets.py>>
+    +resets tuple~SettingReset | ThresholdReset~
+    +sampling_value int
+    +agreement_overrides Mapping~str, float~
+    +reset_setting_keys tuple~str~
+    +keeping(stored StoredSettings) ResetPlan$
   }
   class AccessCondition {
     <<Protocol: core.authz>>
@@ -2970,6 +2984,8 @@ classDiagram
   TaskSettingsUpdateService --> TaskSettingsRepository
   TaskSettingsUpdateService --> TaskSettingsService
   TaskSettingsUpdateService ..> TaskSettingsRules
+  TaskSettingsUpdateService ..> TaskSettingsResets
+  TaskSettingsResets ..> ResetPlan
 ```
 
 #### 儲存標記設定
@@ -3006,7 +3022,7 @@ sequenceDiagram
         Service-->>Router: 目前的設定（不寫入）
       else 寫入
         Service->>Repo: update_current(…, expected_updated_at, leader)
-        Repo->>DB: UPDATE task SET current_config_version_id, updated_at WHERE id AND status = 'draft' AND archived_at IS NULL AND updated_at = :expected AND EXISTS(有效專案負責人)
+        Repo->>DB: UPDATE task SET current_config_version_id, updated_at（其餘欄寫回存著的值）WHERE id AND status = 'draft' AND archived_at IS NULL AND updated_at = :expected AND EXISTS(有效專案負責人)
         alt 0 列
           Service-->>Client: 404／403／409 TASK_NOT_DRAFT／409 TASK_SETTINGS_CONFLICT（重讀說明原因，rollback）
         else 1 列
@@ -3030,7 +3046,7 @@ sequenceDiagram
   participant Auth as require_permission + TASK_DRAFT_ONLY
   participant Router as settings router
   participant Service as TaskSettingsUpdateService
-  participant Rules as task_settings_rules
+  participant Rules as task_settings_rules／resets
   participant Repo as TaskSettingsRepository
   participant DB as 資料庫
   Client->>Auth: POST /api/v1/tasks/{taskId}/task-basic-info-impacts
@@ -3048,7 +3064,7 @@ sequenceDiagram
   alt 有重設項而 acknowledgeResets 不是 true
     Service-->>Client: 409 TASK_SETTINGS_RESET_UNCONFIRMED（rollback）
   else 可以寫入
-    Service->>Repo: update_current（name、設定版本、sampling_value 為重設後的值）
+    Service->>Repo: update_current（name、設定版本，以及 ResetPlan 的抽樣筆數、目標門檻與重設標記）
     Repo->>DB: 條件式 UPDATE task（0 列時重讀說明原因，同上一張圖）
     Service->>Repo: add_config_version（config_payload 有變時）
     Service->>DB: COMMIT
@@ -3076,7 +3092,7 @@ sequenceDiagram
 - **抽樣設定**：抽樣筆數至少 1 而且小於設定版本裡宣告的資料集總筆數，最少標記者數至少 2。三個值與全部目標門檻都沒變而且沒有待清的重設標記時不寫入；儲存一律清掉抽樣設定這一區的重設標記。資料隔離從開到關而請求沒帶確認時回 `409`、不寫入；隔離真的變動時以 `AuditRecorder.record` 寫 `task.isolation_changed`（變更前後的 `isolation_enabled`，`details` 的 `reason_code` 只有 `sampling_settings`），值沒變不寫。
 - **一致性指標與預設門檻的登錄**：`output_types.json` 每一項都要有 `iaa_metric`，三種寫法是三種狀態：`null` 是永久沒有自動指標；有兩種語言的 `name` 而沒有 `default_threshold` 是有指標、還沒有門檻；兩者都有才能填目標門檻。缺 `iaa_metric`、不是 `null` 也不是物件、名稱不全、有不認得的欄位（例如拼錯的 `default_threshold`），或 `default_threshold` 不是 0 到 1 的數字（含 `null`、布林與 NaN）時服務起不來，錯誤一次列出全部問題並指出是哪一個輸出類型。讀的人以 `OutputTypeCatalog.iaa_metric` 取，沒有門檻就是 `None`，不補任何數字；登錄一個新門檻只改這個檔案。指標名稱與預設門檻隨設定選項回傳（依語言），設定的讀取只帶每個輸出類型的目標門檻與生效門檻。會回整份設定的服務都由依賴 `get_output_type_catalog` 拿名單、傳給讀回用的 `TaskSettingsService`，讀取與每一個儲存的回應因此算出同一個生效門檻。
 - **目標門檻與生效門檻**：目標門檻存在 `task.target_agreement_overrides`。`agreement_targets.py` 的 `effective_targets` 是算生效門檻的唯一一處，不讀資料庫，依傳入的順序每個輸出類型回一個 `AgreementTarget`：沒有登錄預設門檻的輸出類型（含名單以外的）沒有生效門檻，存著舊的目標門檻也一樣；其餘有目標門檻取目標門檻（`0` 也算有填）、沒有取預設門檻。達標判定、發布時的留存與「下一步」卡片都用它（這三處在規劃中）。儲存送整份門檻（請求必填，沒帶是 `422`，不會悄悄清掉），沒列到的輸出類型就是沒有填；列到不在任務裡或沒有預設門檻的輸出類型、重複，或值不在 0 到 1，整筆 `400 TASK_SETTINGS_INVALID`，每一個有問題的項目各回一筆，路徑是 `agreementThresholds.<序號>`，序號是送來那一份清單裡的位置，不回送送來的鍵或數字。值照送來的存，只有 `-0.0` 存成 `0.0`，因為 `jsonb` 沒有負零。
-- **重設標記**：`updateTaskBasicInfo` 確認重設、改了抽樣筆數時，同一個條件式 `UPDATE` 把 `sampling_value` 加進 `task.reset_setting_keys`；讀取回成 `resetSettings`，抽樣設定存過一次就清掉全部標記。被重設的門檻各記一個 `target_agreement_overrides.<輸出類型>`，讀取回成那個輸出類型的 `wasReset`；由 `updateTaskBasicInfo` 寫入這種標記，以及下一次重設時拿掉已離開任務的輸出類型的標記，在規劃中。
+- **重設標記**：`updateTaskBasicInfo` 確認重設、改了抽樣筆數時，同一個條件式 `UPDATE` 把 `sampling_value` 加進 `task.reset_setting_keys`；讀取回成 `resetSettings`，抽樣設定存過一次就清掉全部標記。被重設的門檻各記一個 `target_agreement_overrides.<輸出類型>`，讀取回成那個輸出類型的 `wasReset`；`updateTaskBasicInfo` 只標影響確認列出過的門檻，並在同一次寫入拿掉已離開任務的輸出類型的標記。
 - **審核名冊**：名冊存在 `task_reviewer_roster_member`，一位審核員一列，`can_arbitrate` 表達仲裁者。**有效名冊**是成員資格仍是 `active` 的那幾列；被停用的人的列留著，重新啟用就回到有效名冊，被移除的人的列在移除的同一個交易刪掉。儲存的檢查：至少一位審核員、成員資格不重複、每一位都是這個任務啟用中的審核員、扣掉仲裁者至少留一位；寫入時只換掉啟用中審核員的列（列出的照順序寫入、沒列出的刪掉），停用中的人的列不動。仲裁者是審核員的子集合由結構保證。
 - **答案隔離**：標記員在授權第 3 步就被擋下，五個端點都拿不到；審核員那一組說明與附件只回給讀得到任務詳情的專案負責人與審核員。只讀標記員那一組的讀取由標記工作區提供，本節沒有。
 - **設定驅動**：本節沒有任何依輸出類型或大分類分支的程式；指標與門檻依 `output_types.json` 的登錄逐一列出。
@@ -3096,7 +3112,7 @@ sequenceDiagram
 | Repository | `repository/rosters.py` | `ReviewRosterRepository`：`effective(task_id)`（每一位啟用中的審核員與他在名冊上的位置，名冊上的在前）、`counts(task_id)`、`replace_active(task_id, entries)`、`delete_for(task_id, membership_id)`；值物件 `RosterRow`、`RosterEntry`、`RosterCounts`。不 commit |
 | Schemas | `schemas/settings.py` | 回應加 `TaskGuidelineData`、`TaskGuidelineGroupData`、`TaskGuidelineAttachmentData`、`TaskSamplingData`、`TaskIsolationChangeData`（操作者沿用 `TaskCreatorData` 的形狀）、`TaskAgreementThresholdData`、`TaskReviewSummaryData` 與 `resetSettings`；型別 `GuidelineGroup`、`ResetSetting` |
 | Schemas | `schemas/settings_sections.py` | 請求 `TaskGuidelineFields`（multipart 的 `payload`）、`TaskSamplingUpdate`（兩個 32 位元嚴格整數，`agreement_thresholds` 至多 `AGREEMENT_THRESHOLDS_MAX_ENTRIES` 100 項）、`TaskAgreementThresholdEntry`（嚴格浮點數）、`TaskReviewRosterUpdate`、`TaskReviewRosterEntry`（至多 `REVIEW_ROSTER_MAX_ENTRIES` 500 項）；回應 `TaskReviewRosterData`、`TaskReviewRosterEligibleData` |
-| 設定 | `output_types.py`、`output_types.json`、`agreement_targets.py` | `IaaMetric`（`names`、`default_threshold`）與 `OutputTypeCatalog.iaa_metric`；純函式 `effective_targets`、`check_agreement_thresholds`、`reset_key` 與值物件 `AgreementTarget`。`TaskSettingsRow` 與 `SamplingValues` 各帶目標門檻，讀寫都在原本那一句 `SELECT` 與條件式 `UPDATE` 裡；`TaskCurrentValues` 與 `StoredSettings` 也帶目標門檻，在規劃中 |
+| 設定 | `output_types.py`、`output_types.json`、`agreement_targets.py` | `IaaMetric`（`names`、`default_threshold`）與 `OutputTypeCatalog.iaa_metric`；純函式 `effective_targets`、`check_agreement_thresholds`、`threshold_resets`、`reset_key` 與值物件 `AgreementTarget`、`ThresholdReset`。`TaskSettingsRow`、`TaskCurrentValues`、`SamplingValues` 與 `StoredSettings` 各帶目標門檻，讀寫都在原本那一句 `SELECT` 與條件式 `UPDATE` 裡 |
 | Models | `models/rosters.py` | `TaskReviewerRosterMember` |
 | 錯誤 | `errors.py` | `TaskGuidelineLockedError`、`TaskIsolationOffUnconfirmedError`；內容、版本與大小沿用 `TaskSettingsInvalidError`、`TaskSettingsConflictError`、`TaskSettingsRequestTooLargeError` |
 
@@ -3149,6 +3165,7 @@ classDiagram
     <<functions agreement_targets.py>>
     +effective_targets(catalog OutputTypeCatalog, output_types Sequence~str~, overrides Mapping~str, float~) tuple~AgreementTarget~
     +check_agreement_thresholds(entries Sequence~TaskAgreementThresholdEntry~, targets Sequence~AgreementTarget~) list~CreateProblem~
+    +threshold_resets(catalog OutputTypeCatalog, output_types Sequence~str~, overrides Mapping~str, float~) tuple~ThresholdReset~
     +reset_key(output_type str) str
   }
   class AgreementTarget {
@@ -4799,6 +4816,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 一致性指標與預設門檻的登錄、目標門檻已落地並依實作校正：登錄、生效門檻、抽樣設定的讀寫、選項與重設都和規劃相同；`plan_resets` 與 `suggested_sampling` 移到 `task_settings_resets.py`，回傳的 `ResetPlan` 也帶重設標記，`StoredSettings` 因此也帶重設標記；三組選擇只換順序不算改變；達標判定、發布時的留存與「下一步」卡片還沒有（[§03-03 調整任務設定](#03-03-調整任務設定)、[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)） | 同日規劃列的「待實作後依程式校正」；`plan_resets` 放在 `task_settings_rules.py` | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
 | 2026-12-22 | 一致性指標與預設門檻的登錄、目標門檻（規劃，待實作後依程式校正）：`output_types.json` 每一項加必填的 `iaa_metric`；`agreement_targets.py` 是算生效門檻的唯一一處；抽樣設定的讀寫加目標門檻，設定選項加指標名稱與預設門檻；改任務類型清空全部目標門檻，重設清單改成以 `setting` 區分的兩種項目；沒有新端點、沒有新的跨模組呼叫（[§03-01 任務列表](#03-01-任務列表)、[§03-02 新增任務](#03-02-新增任務)、[§03-03 調整任務設定](#03-03-調整任務設定)、[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)） | 設定驅動那一條的「由指標與預設門檻登錄表的 change 加在抽樣設定上」；重設清單只有抽樣筆數 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
 | 2026-12-22 | 試標 IAA 計算已落地並依實作校正：`task` 加 [§試標 IAA 計算](#試標-iaa-計算)，計算介面、依設定選實作、替身、排入／重試／派送、背景計算與每日收尾照設計實作，結果落在 `task_trial_iaa_result`；`request_digest` 由 service 算好交給 repository，log 的共用名稱與例外型別的寫法放在 `iaa_calculation.py`，失敗寫不進資料庫時 `reason` 是 `not_recorded`；新設定 `IAA_STAND_IN_ENABLED` 只有 Lite 層能開，Lite 層編排檔傳入、預設 `false`，正式層編排檔不傳；每日工作加 `fail_overdue_iaa_jobs`；`core/celery_app.py` 公開 `QUEUE_ERRORS`、`core/db.py` 公開 `dialect_insert`；沒有新端點、沒有新的跨模組呼叫；[§已知限制](#已知限制) 加一列 | `QUEUE_ERRORS` 是 `app/mail/service.py` 的私有常數；`dialect_insert` 在 `account` 的 repository | [#767](https://github.com/label-suite/label-suite/issues/767) |
 | 2026-12-21 | 審核員的三個資料集格移出 PRD 上限已落地並依實作校正：`permissions.py` 三個鍵的審核員欄改為上限外、初始值為關，上限外的任務層格 26 格；資料修正 revision 為 `cb38db9c3dd0`，§admin 固定格段補上兩個 revision 編號；`admin`、`authz.py`、`task` 與 `dashboard` 的程式沒有改，分層表、Class 圖與 Sequence 圖和規劃相同（[§admin](#admin)） | 同日規劃列的「待實作後依程式校正」 | [ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |

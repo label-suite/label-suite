@@ -3047,6 +3047,37 @@
         "title": "TaskAgreementThresholdEntry",
         "type": "object"
       },
+      "TaskAgreementThresholdResetData": {
+        "additionalProperties": false,
+        "description": "One output type's threshold a basic-info save would reset.\n\nAttributes:\n    setting: Which kind of value it is.\n    output_type: The output type's key; still one of the task's after the save.\n    current: The target threshold filled in, as stored.\n    after: The registered default, in force after the save.",
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "number"
+          },
+          "current": {
+            "title": "Current",
+            "type": "number"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "setting": {
+            "const": "agreementThreshold",
+            "title": "Setting",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setting",
+          "outputType",
+          "current",
+          "after"
+        ],
+        "title": "TaskAgreementThresholdResetData",
+        "type": "object"
+      },
       "TaskAutoInputGuess": {
         "additionalProperties": false,
         "description": "The rule for guessing input fields from column names; nothing else is guessed.\n\nAttributes:\n    cues: Lower-case words; a column whose name contains one, ignoring case, matches.\n    limit_without_input_type: How many input fields are guessed before an input type\n        is chosen; afterwards the input type's ``input_field_count`` is the limit.",
@@ -3141,11 +3172,25 @@
       },
       "TaskBasicInfoImpactData": {
         "additionalProperties": false,
-        "description": "What a basic-info save would reset; nothing was written.\n\nAttributes:\n    resets: Each value that differs after the save; empty when there is none.",
+        "description": "What a basic-info save would reset; nothing was written.\n\nAttributes:\n    resets: Each value that differs after the save, told apart by ``setting``: the\n        sample first, then the thresholds in the order of the new output types; empty\n        when there is none.",
         "properties": {
           "resets": {
             "items": {
-              "$ref": "#/components/schemas/TaskSettingResetData"
+              "discriminator": {
+                "mapping": {
+                  "agreementThreshold": "#/components/schemas/TaskAgreementThresholdResetData",
+                  "samplingValue": "#/components/schemas/TaskSettingResetData"
+                },
+                "propertyName": "setting"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TaskSettingResetData"
+                },
+                {
+                  "$ref": "#/components/schemas/TaskAgreementThresholdResetData"
+                }
+              ]
             },
             "title": "Resets",
             "type": "array"
@@ -5689,7 +5734,7 @@
       },
       "TaskSettingResetData": {
         "additionalProperties": false,
-        "description": "One value a basic-info save would reset.\n\nAttributes:\n    setting: Which setting.\n    current: Its stored value.\n    after: Its value after the save.",
+        "description": "The sample a basic-info save would reset.\n\nAttributes:\n    setting: Which kind of value it is.\n    current: Its stored value.\n    after: Its value after the save.",
         "properties": {
           "after": {
             "title": "After",

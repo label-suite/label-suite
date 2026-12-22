@@ -259,3 +259,24 @@ def test_the_metric_registry_is_only_read_through_the_two_options_operations(
 
     assert holders == {"TaskCreationOutputType"}
     assert reads == {"getTaskCreationOptions", "getTaskSettingsOptions"}
+
+
+def test_the_resets_of_an_impact_check_are_told_apart_by_setting(exported: dict[str, Any]) -> None:
+    """api-contract §createTaskBasicInfoImpact: ``oneOf`` with a discriminator."""
+    schemas = exported["components"]["schemas"]
+    items = schemas["TaskBasicInfoImpactData"]["properties"]["resets"]["items"]
+    sample, threshold = "TaskSettingResetData", "TaskAgreementThresholdResetData"
+
+    assert [option["$ref"] for option in items["oneOf"]] == [
+        COMPONENT_REF + sample,
+        COMPONENT_REF + threshold,
+    ]
+    assert items["discriminator"] == {
+        "propertyName": "setting",
+        "mapping": {
+            "samplingValue": COMPONENT_REF + sample,
+            "agreementThreshold": COMPONENT_REF + threshold,
+        },
+    }
+    assert set(schemas[sample]["required"]) == {"setting", "current", "after"}
+    assert set(schemas[threshold]["required"]) == {"setting", "outputType", "current", "after"}
