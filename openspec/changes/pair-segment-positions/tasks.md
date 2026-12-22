@@ -42,7 +42,7 @@
 
 ## 5. 任務詳情：沒有資料集
 
-- [ ] 5.1 為任務詳情的標記設定補測試（Q1、Q9）：項目對的整合預覽是兩塊，文字都是「台積電董事長魏哲家今天出席台北產業論壇」，小標是存著的兩個名稱；在第二塊標一筆，清單寫出名稱與位置；改名時小標跟著變；沒有錯誤清單；單獨的關係識別用「這是一段範例文本，請依目前設定完成標記。」；單一項目仍是一塊。元件與第 3、4 組共用，預期不用改程式，所以先暫時把 `inputFieldCount` 改成 1，確認新測試會失敗，再改回來，並在回報裡附失敗輸出。真的要改時只能改 `label-settings-editor.tsx`。路徑：`frontend/src/features/task-management/task-detail/settings/label-settings/label-settings-editor.test.tsx`、`label-settings-editor.tsx`（同目錄）。驗證：該測試檔通過；接著跑前端全套並提交 [@frontend-developer]
+- [x] 5.1 為任務詳情的標記設定補測試（Q1、Q9）：項目對的整合預覽是兩塊，文字都是「台積電董事長魏哲家今天出席台北產業論壇」，小標是存著的兩個名稱；在第二塊標一筆，清單寫出名稱與位置；改名時小標跟著變；沒有錯誤清單；單獨的關係識別用「這是一段範例文本，請依目前設定完成標記。」；單一項目仍是一塊。元件與第 3、4 組共用，預期不用改程式，所以先暫時把 `inputFieldCount` 改成 1，確認新測試會失敗，再改回來，並在回報裡附失敗輸出。真的要改時只能改 `label-settings-editor.tsx`。路徑：`frontend/src/features/task-management/task-detail/settings/label-settings/label-settings-editor.test.tsx`、`label-settings-editor.tsx`（同目錄）。驗證：該測試檔通過；接著跑前端全套並提交 [@frontend-developer]
 
 ## 6. E2E
 
