@@ -3,7 +3,8 @@
 
 The total limit counts the bytes of the parts' content, not the multipart framing: a
 request whose ``payload``, twenty attachments, source files and supporting documents are
-each at their own limit is within it, and one more content byte is ``413``. More than one
+each at their own limit is within it, and one more content byte is ``413``. A file over its
+own limit while the total still fits is a ``400`` that names it. More than one
 ``payload`` and twenty attachments is ``422``, however the ``payload`` is sent.
 Small limits are served through the request-limit dependency so the boundary is cheap to
 reach.
@@ -34,7 +35,12 @@ from tests.support.task_create import (
     payload,
     send_create,
 )
-from tests.support.task_create_dataset import PLAIN_ROLES, dataset_fields, dataset_parts
+from tests.support.task_create_dataset import (
+    PLAIN_ROLES,
+    dataset_fields,
+    dataset_parts,
+    problems_of,
+)
 from tests.support.task_list import sign_in
 
 pytestmark = pytest.mark.integration
@@ -84,9 +90,10 @@ def _full(extra: int = 0) -> list[FilePart]:
     files: list[FilePart] = [
         (group, f"g{i}.pdf", _pdf_of(SMALL_FILE)) for group in GROUPS for i in range(10)
     ]
+    files += dataset_parts(_sources())
     group, name, content = files[-1]
     files[-1] = (group, name, content + b" " * extra)
-    return files + dataset_parts(_sources())
+    return files
 
 
 async def test_every_part_at_its_limit_fits_the_total(
@@ -100,6 +107,20 @@ async def test_every_part_at_its_limit_fits_the_total(
     assert SMALL.content_max_bytes == 8192 + 30 * SMALL_FILE + SMALL_DATASET
     assert get_task_create_request_limits().content_max_bytes == 1002 * 1024 * 1024
     assert response.status_code == 201, response.text
+
+
+async def test_a_file_over_its_own_limit_is_refused_before_the_total_is(
+    member: Browser, audit_db: AsyncSession, tmp_path: Path, small_limits: FormLimits
+) -> None:
+    """The rest of the request is not read, so only this file is named."""
+    files = _full()
+    group, name, content = files[10]
+    files[10] = (group, name, content + b" ")
+
+    response = await send_create(member, parts=form_parts(_payload_of(4096), files))
+
+    assert problems_of(response) == [("reviewerAttachments.0", "too_large")]
+    await assert_nothing_written(audit_db, tmp_path / "uploads")
 
 
 async def test_one_content_byte_over_the_total_is_too_large(
