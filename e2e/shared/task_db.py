@@ -35,17 +35,44 @@ going back to draft (both until #1147), and a pool the settings API refuses to l
 The IAA value ``finish-round`` stores is a fixed made-up number.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
-``SQLITE_PATH`` (or ``DATABASE_URL``) in the environment, as account_db.py is. Output is
-one JSON document on standard output.
+``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
+any other file, or with ``DATABASE_URL`` set, the script ends with an error before it loads
+any database code (task-lifecycle spec e2e-testing). Output is one JSON document on
+standard output.
 """
 
 import argparse
 import asyncio
 import hashlib
 import json
+import os
 import sys
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
+
+
+def _refuse_other_databases() -> None:
+    """End the script unless the environment names a SQLite file of an e2e run.
+
+    Raises:
+        SystemExit: ``DATABASE_URL`` is set, or ``SQLITE_PATH`` is missing or not under
+            ``e2e/test-results/`` once links and ``..`` are resolved.
+    """
+    run_directory = Path(__file__).resolve().parent.parent / "test-results"
+    problem = None
+    if "DATABASE_URL" in os.environ:
+        problem = "DATABASE_URL is set"
+    elif not os.environ.get("SQLITE_PATH"):
+        problem = "SQLITE_PATH is not set"
+    elif run_directory not in Path(os.environ["SQLITE_PATH"]).expanduser().resolve().parents:
+        problem = "SQLITE_PATH is somewhere else"
+    if problem is not None:
+        raise SystemExit(f"task_db.py writes only a SQLite file under {run_directory}: {problem}.")
+
+
+# Before the imports below, so a refused run loads neither the backend nor a database driver.
+_refuse_other_databases()
 
 from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
