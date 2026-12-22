@@ -25,7 +25,15 @@ import {
   type SourcePath,
 } from "./record-source";
 
-export type { PrefillEnd, PrefillSpan, PrefillTriple, PrefillValue } from "./prefill-shapes";
+export type {
+  PrefillEnd,
+  PrefillPosition,
+  PrefillRelation,
+  PrefillSegment,
+  PrefillSpan,
+  PrefillTriple,
+  PrefillValue,
+} from "./prefill-shapes";
 export type { PrefillTreeNode } from "./prefill-tree";
 
 /** How many data errors one file keeps; `errorCount` still counts them all. */

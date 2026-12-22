@@ -4,8 +4,8 @@
  * schema's keys, every row is a positive count, and the whole summary stays
  * within `SUMMARY_BUDGET`, so a misbehaving Worker cannot hand the page more
  * than the bounded summary. Span and triple positions only have to be finite
- * numbers: integers, order and range are `checkPrefillPositions`' job on the
- * page (design D7).
+ * numbers and a segment one of `PrefillSegment`: integers, order, range and
+ * which texts exist are `checkPrefillPositions`' job on the page (design D7).
  */
 import type {
   PrefillColumnSummary,
@@ -13,7 +13,10 @@ import type {
   PrefillError,
   PrefillFileSummary,
   PrefillFirstRecord,
+  PrefillPosition,
   PrefillRange,
+  PrefillRelation,
+  PrefillSegment,
   PrefillSpan,
   PrefillTreeNode,
   PrefillTriple,
@@ -111,9 +114,23 @@ function isColumn(value: unknown): value is PrefillColumnSummary {
   );
 }
 
+function isSegment(value: unknown): value is PrefillSegment {
+  return value === null || value === "invalid" || finite(value);
+}
+
+function isPosition(value: unknown): value is PrefillPosition {
+  return (
+    exact(value, ["segment", "start", "end"]) &&
+    isSegment(value.segment) &&
+    finite(value.start) &&
+    finite(value.end)
+  );
+}
+
 function isSpan(value: unknown): value is PrefillSpan {
   return (
-    exact(value, ["start", "end", "label"]) &&
+    exact(value, ["segment", "start", "end", "label"]) &&
+    isSegment(value.segment) &&
     finite(value.start) &&
     finite(value.end) &&
     isString(value.label)
@@ -122,10 +139,19 @@ function isSpan(value: unknown): value is PrefillSpan {
 
 function isEnd(value: unknown): value is PrefillEnd {
   return (
-    exact(value, ["start", "end", "text"]) &&
+    exact(value, ["segment", "start", "end", "text"]) &&
+    isSegment(value.segment) &&
     finite(value.start) &&
     finite(value.end) &&
     isString(value.text)
+  );
+}
+
+function isRelation(value: unknown): value is PrefillRelation {
+  return (
+    exact(value, ["text", "position"]) &&
+    isString(value.text) &&
+    (value.position === null || isPosition(value.position))
   );
 }
 
@@ -133,7 +159,7 @@ function isTriple(value: unknown): value is PrefillTriple {
   return (
     exact(value, ["e1", "rel", "e2", "relationType"]) &&
     isEnd(value.e1) &&
-    isString(value.rel) &&
+    isRelation(value.rel) &&
     isEnd(value.e2) &&
     (value.relationType === null || isString(value.relationType))
   );

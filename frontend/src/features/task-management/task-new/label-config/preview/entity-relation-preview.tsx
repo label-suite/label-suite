@@ -10,11 +10,19 @@ import { BYPASS_KEY } from "./output-preview-registry";
 import { prefillWhile, type OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans } from "./prefill-values";
-import { colorFor, labelsOf, snapUnitOf, sourceText, spanFieldKeys } from "./preview-source";
+import {
+  colorFor,
+  labelsOf,
+  nameOf,
+  snapUnitOf,
+  sourceItems,
+  spanFieldKeys,
+  textAt,
+} from "./preview-source";
 import { RelationBuilder } from "./relation-builder";
 import { entityAt, prefilledTriples, relationTypesOf, type TextSlot } from "./relation-triples";
-import { OmittedSource, TypeChips } from "./span-parts";
-import { SpanText } from "./span-text";
+import { TypeChips } from "./span-parts";
+import { SpanSources } from "./span-sources";
 import { type BypassTickState, useBypassTick } from "./use-bypass-tick";
 import { useEntityMarks } from "./use-entity-marks";
 
@@ -38,17 +46,17 @@ interface UnifiedBodyProps extends EntityRelationPreviewProps {
 }
 
 /**
- * The shared text, the entity part and the relation part. One drag is both
+ * The shared text (an item pair's two), the entity part and the relation part. One drag is both
  * the entity selection and the relation draft's selection (第 2 條); E1 and
  * E2 must be a marked entity, as in the prototype; the relation part starts over on its own tick, leaving the entities (S129).
  */
 function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
   const { t } = useTranslation("taskNew");
   const labels = labelsOf(entity.type.settings[spanFieldKeys(entity).labels]);
-  const source = sourceText(entity.record, t("labelConfig.preview.sequenceSample"));
-  const text = source.kind === "text" ? source.text : "";
+  const items = sourceItems(entity, t("labelConfig.preview.sequenceSample"), t);
+  const itemNames = items.map((item) => item.name);
   const marks = useEntityMarks(
-    text,
+    items,
     snapUnitOf(entity),
     entity.locale,
     prefilledSpans(entity.prefill?.value),
@@ -58,22 +66,19 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
 
   return (
     <div className="flex flex-col gap-(--space-sm)">
-      {source.kind === "omitted" ? (
-        <OmittedSource />
-      ) : (
-        <SpanText
-          text={text}
-          marks={marks.entities.map((item) => ({ ...item, color: colorFor(labels, item.label) }))}
-          highlight={marks.pending === null ? null : { ...marks.pending, tone: "pending" }}
-          onSelect={(range) => {
-            const snapped = marks.onSelect(range);
-            setSelection({ ...snapped, text: text.slice(snapped.start, snapped.end) });
-          }}
-          testId="sequence-source-text"
-        />
-      )}
+      <SpanSources
+        items={items}
+        marks={marks.entities.map((item) => ({ ...item, color: colorFor(labels, item.label) }))}
+        highlight={marks.pending === null ? null : { ...marks.pending, tone: "pending" }}
+        onSelect={(range) => {
+          const snapped = marks.onSelect(range);
+          setSelection({ ...snapped, text: textAt(items, snapped) });
+        }}
+        testId="sequence-source-text"
+      />
       <PrefillErrorList
         rejected={[...(entity.prefill?.rejected ?? []), ...(relation.prefill?.rejected ?? [])]}
+        itemNames={itemNames}
       />
       <TypeChips
         title={t("labelConfig.preview.entityTypes")}
@@ -85,7 +90,8 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
         title={t("labelConfig.preview.entityList")}
         spans={marks.entities.map((item) => ({
           ...item,
-          text: text.slice(item.start, item.end),
+          text: textAt(items, item),
+          itemName: nameOf(items, item.segment),
           color: colorFor(labels, item.label),
         }))}
         onDelete={marks.onDelete}
@@ -96,10 +102,11 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
           name={relation.type.name}
           types={relationTypesOf(relation)}
           initialTriples={prefilledTriples(relationPrefill?.value)}
+          itemNames={itemNames}
           selection={selection}
           resolve={(selected) =>
             entityAt(
-              marks.entities.map((item) => ({ ...item, text: text.slice(item.start, item.end) })),
+              marks.entities.map((item) => ({ ...item, text: textAt(items, item) })),
               selected,
             )
           }

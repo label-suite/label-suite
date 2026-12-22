@@ -1182,6 +1182,36 @@
       "note": "Both layers fully verify the Then; e2e owns it because only the browser journey checks that the real sessionStorage tab id and IndexedDB save are gone when New Task is opened again."
     },
     {
+      "id": "03-02-S215",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because only a real mouse drag selects the characters of the second block; the component test sets the selection itself."
+    },
+    {
+      "id": "03-02-S216",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because only a real mouse drag selects across the two blocks in turn; the component test sets the selections itself."
+    },
+    {
+      "id": "03-02-S218",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the real Web Worker reads the uploaded file and Next is seen on the real page; the component test feeds the records in memory."
+    },
+    {
+      "id": "03-02-S221",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the stacking, the equal widths and the 8px gaps are measured only in a real browser; the component test checks the order and the titles."
+    },
+    {
+      "id": "03-02-S222",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because only a real browser leaves a selection behind when a drag ends in the other block or on its name; the component test sets the selection itself."
+    },
+    {
+      "id": "03-02-S223",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the real Web Worker reads the uploaded file and the journey goes on to step three; the component test feeds the records in memory."
+    },
+    {
       "id": "07-02-S08",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because deduplication across the address bar and the task list entry is only fully observable on the real route."
