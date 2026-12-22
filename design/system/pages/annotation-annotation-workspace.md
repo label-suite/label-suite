@@ -18,7 +18,7 @@
 | :--- | :--- | :--- |
 | `#role-annotator` | 不給 `role`，或給不認得的值（預設） | [App Shell](../components/app-shell.md)、[Breadcrumb](../components/breadcrumb.md)（`nav#entryBreadcrumb`，`:1340`）、[Progress Bar](../components/progress-bar.md)（本頁 `.progress-track`，`:335`–`:346`、markup `:1365`）、[Card](../components/card.md)（`.content-card`，外框在 `pages/shared/card.css:8`–`:16`，本頁 `annotation-workspace.html:273` 只留 G-41 註解）、[Input](../components/input.md)（「無法判定」理由，`.input`，`annotation-workspace.config.js:800`–`:832`）、[Button](../components/button.md)、[Toast](../components/toast.md)（`#toast`，`annotation-workspace.html:1460`） |
 | `#role-reviewer` | `?role=reviewer` | 同上，加 [Review Status Track](../components/review-status-track.md)（`.review-track`，CSS `:473`–`:494`，算繪 `annotation-workspace.config.js:6216`）、[Tooltip](../components/tooltip.md)（審核單位脈絡橫幅的審核說明，`:4411`–`:4445`）、[Input](../components/input.md)（`.input-textarea`，審核理由） |
-| `#tab-guideline` | 右欄預設分頁「說明與檔案」 | [Content Tabs](../components/content-tabs.md)（`.admin-tabs.admin-tabs--panel`，`:1418`–`:1419`） |
+| `#tab-guideline` | 右欄預設分頁「說明與檔案」 | [Content Tabs](../components/content-tabs.md)（`.admin-tabs.admin-tabs--panel`，`:1419`–`:1421`） |
 | `#tab-history` | 切到「操作紀錄」（`renderHistoryPanel`，`annotation-workspace.config.js:2590`） | [Content Tabs](../components/content-tabs.md)、[Empty State](../components/empty-state.md)（沒有紀錄時 `empty-state-compact`，`:2607`） |
 | `#modal-guideline-gate` | 任務要求先讀說明且這個帳號尚未確認（`setupGuidelineModal`，`annotation-workspace.config.js:7539`；markup `wsGuidelineModal`，`annotation-workspace.html:1260`） | [Modal](../components/modal.md)、[Button](../components/button.md)（`.btn.btn-cta` 確認、`.btn.btn-secondary` 返回標記清單，#423） |
 | `#modal-guideline-image` | 右欄點圖片檔（`:1273`） | [Modal](../components/modal.md) |
@@ -58,7 +58,7 @@
 | :--- | :--- |
 | 三欄與兩欄的排法 | 看工作區自己的寬度（`.workspace-frame` 是 `container: workspace`，`annotation-workspace.html:82`）：992px 以上三欄；不到時清單在左上、說明在左下、題目在右（`:793`），不到 640px 時左欄再縮成 200px（`:813`）。視窗 767px 以下只有題目 |
 | 導覽列 `.sample-nav`（`:297`） | 停在題目區最上面；「下一筆」右邊是收合說明的圓鈕（`#wsGuidelineCollapseBtn`，`:1373`），箭頭指向說明要去的方向，名稱跟著開合與語言換（`labelGuidelineCollapse`，`annotation-workspace.config.js:7429`）。工作區不到 640px 時，審核員與專案負責人的進度文字換到第二列 |
-| 左欄清單 `.sample-item` | 導覽區裡的編號清單與連結（`buildSampleRow`，`annotation-workspace.config.js:3067`），整份一個 Tab 停留點；上下方向鍵、Home、End 移動（`setupSampleListKeys`，`:3117`），Enter 才換筆，換筆後焦點留在那一列（`renderSampleList`，`:3100`）。三種角色共用 |
+| 左欄清單 `.sample-item` | 導覽區裡的編號清單與連結（`buildSampleRow`，`annotation-workspace.config.js:3067`），整份一個 Tab 停留點；上下方向鍵、Home、End 移動（`setupSampleListKeys`，`:3117`），Enter 才換筆，換筆後焦點留在那一列（`renderSampleList`，`:3099`）。三種角色共用 |
 | `.content-card` | `pages/shared/card.css` 的別名，本頁不再重寫（#423）→ [Card](../components/card.md)、G-41 |
 | `.review-track*`（`:473`–`:494`） | 自稱「CSS verbatim」，核對後 11 條規則與 `components-showcase.html:659`–`:723` 逐字相同 → [Review Status Track](../components/review-status-track.md) |
 | `.mini-btn-active-approve`／`-modify`／`-bypass`、`.rv-choice-group` | 審核三向決策的選中狀態，疊在正典 `pages/shared/button.css` 的 `.mini-btn` 上；#423 起本頁不再重寫 `.mini-btn` 本體與 `-danger` → G-37 |

@@ -3072,7 +3072,6 @@
     row.href = window.location.pathname + '?' + params.toString();
     row.className = 'sample-item' + (isActive ? ' active' : '');
     row.tabIndex = -1;
-    if (isActive) row.setAttribute('aria-current', 'true');
     row.addEventListener('click', function (e) {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
@@ -3111,6 +3110,7 @@
       : listEl.querySelector('.sample-item.active') || rows[0];
     if (!stop) return;
     stop.tabIndex = 0;
+    if (stop.classList.contains('active')) stop.setAttribute('aria-current', 'true');
     if (focusedAt >= 0) stop.focus({ preventScroll: true });
   }
 
