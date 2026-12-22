@@ -126,15 +126,19 @@ const CODE_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
 const CODE_PREFIXES = ["backend/", "frontend/"];
 /** The token source, read by the frontend's token extraction and by the dashboard e2e journey. */
 const DESIGN_TOKENS = "design/system/tokens/";
-/** The style comparison and the prototype server it uses; the e2e job runs its browser tests. */
+/** The style comparisons and the prototype server they use; the e2e-checks job runs their browser tests. */
 const STYLE_COMPARISON = [
+  "scripts/compare-prototype-impl.mjs",
   "scripts/compare-prototype-styles.mjs",
+  "scripts/tests/compare-prototype-impl-browser.test.mjs",
   "scripts/tests/compare-prototype-styles-browser.test.mjs",
   "scripts/serve-prototype.mjs",
 ];
 /** The snapshots the sample task command transforms (scripts/sample-tasks/). */
 const SAMPLE_SNAPSHOTS = ["docs/product/task-configs/", "docs/product/example-data/"];
-/** The sample task command, its browser test and fixture; the e2e job runs that test. */
+/** Checks that the e2e parts ran every test; the e2e job runs it. */
+const E2E_PARTS_CHECK = "scripts/check-e2e-parts.mjs";
+/** The sample task command, its browser test and fixture; the e2e-checks job runs that test. */
 const SAMPLE_TASKS_BROWSER = [
   "scripts/sample-tasks/",
   "scripts/tests/sample-tasks-browser.test.mjs",
@@ -150,7 +154,7 @@ const TABLE = {
   backend: BACKEND_GROUP,
   frontend: { exact: CODE_EXACT, prefixes: [...CODE_PREFIXES, DESIGN_TOKENS] },
   e2e: {
-    exact: [...CODE_EXACT, ...STYLE_COMPARISON],
+    exact: [...CODE_EXACT, ...STYLE_COMPARISON, E2E_PARTS_CHECK],
     prefixes: [...CODE_PREFIXES, DESIGN_TOKENS, "e2e/", ...SAMPLE_TASKS_BROWSER],
   },
   api_contract: {

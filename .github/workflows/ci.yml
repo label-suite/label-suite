@@ -807,16 +807,93 @@ jobs:
   # Runs when backend/, frontend/ or e2e/ changed, against the development servers
   # and a SQLite file; CI=true (set by Actions) makes Playwright start fresh
   # servers and retry once. The report is uploaded only when a journey fails.
-  e2e:
-    name: e2e
+  # The e2e work is three jobs (#1165): the checks that run once, the journeys
+  # split over parallel parts, and `e2e`, which judges both.
+  e2e-checks:
+    name: e2e-checks
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-latest
-    # The full suite plus the serial matrix-exclusive project exceeds 20 min,
-    # and by #760 it took about 27 min with a few minutes of runner variance.
-    # The suite has since grown to about 792 tests and runner speed varies
-    # 1.09-1.83x, so the limit is 60 min (#1122).
-    timeout-minutes: 60
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the static e2e constraints
+        run: pnpm --filter e2e test:static
+
+      - name: Install Chromium
+        run: pnpm --filter e2e exec playwright install --with-deps chromium
+
+      # Needs the Chromium installed above; the scripts-tests jobs install no
+      # browser. The script resolves Playwright from e2e/, so it runs from the
+      # repository root, and under CI=true a missing browser fails, not skips.
+      - name: Style comparison browser tests
+        run: node --test scripts/tests/compare-prototype-styles-browser.test.mjs
+
+      # The comparison of the prototype with the frontend, on fixture pages. CI
+      # never compares a real screen: that needs a signed-in frontend and the
+      # mapping of one change (frontend-agent-rules F6).
+      - name: Prototype and frontend comparison browser tests
+        run: node --test scripts/tests/compare-prototype-impl-browser.test.mjs
+
+      # The sample task command (#1104) against a fake app, in the same Chromium.
+      # Its opt-in test against a real stack is left out of CI.
+      - name: Sample task browser tests
+        run: node --test scripts/tests/sample-tasks-browser.test.mjs
+
+      # Every test of every project; the e2e job checks that the parts ran them all.
+      - name: List every e2e test
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-list.json
+        run: pnpm --filter e2e exec playwright test --list --reporter=json
+
+      - name: Upload the list
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-list
+          path: ${{ runner.temp }}/e2e-list.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # Each part is its own machine, so it has its own backend and SQLite file. The
+  # shards name the chromium project alone, because --shard splits only the
+  # projects named on the command line and runs their dependencies in full. The
+  # matrix projects change the global permission matrix and run one after
+  # another: they are a part of their own, which starts at the last of them and
+  # so runs the earlier ones first. One part's failure does not cancel the others.
+  e2e-parts:
+    name: e2e (${{ matrix.part }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
+    runs-on: ubuntu-latest
+    # The slowest part takes about 13 min on a slow runner, and runner speed
+    # varies up to 1.83x (#1122).
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            select: --project=chromium --shard=1/4
+          - part: 2
+            select: --project=chromium --shard=2/4
+          - part: 3
+            select: --project=chromium --shard=3/4
+          - part: 4
+            select: --project=chromium --shard=4/4
+          - part: matrix
+            select: --project=matrix-corrupt
+            without_chromium: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -835,33 +912,74 @@ jobs:
       - name: Install the backend dependencies
         run: cd backend && uv sync --locked
 
-      - name: Check the static e2e constraints
-        run: pnpm --filter e2e test:static
-
       - name: Install Chromium
         run: pnpm --filter e2e exec playwright install --with-deps chromium
 
-      # Needs the Chromium installed above; the scripts-tests jobs install no
-      # browser. The script resolves Playwright from e2e/, so it runs from the
-      # repository root, and under CI=true a missing browser fails, not skips.
-      - name: Style comparison browser tests
-        run: node --test scripts/tests/compare-prototype-styles-browser.test.mjs
-
-      # The sample task command (#1104) against a fake app, in the same Chromium.
-      # Its opt-in test against a real stack is left out of CI.
-      - name: Sample task browser tests
-        run: node --test scripts/tests/sample-tasks-browser.test.mjs
-
-      - name: Run the e2e journeys
-        run: pnpm --filter e2e test
+      - name: Run this part's e2e journeys
+        env:
+          E2E_WITHOUT_CHROMIUM: ${{ matrix.without_chromium }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-ran-${{ matrix.part }}.json
+        run: pnpm --filter e2e test ${{ matrix.select }} --reporter=list,html,json
 
       - name: Upload the Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: e2e/playwright-report
           if-no-files-found: error
+
+      - name: Upload the results of this part
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-ran-${{ matrix.part }}
+          path: ${{ runner.temp }}/e2e-ran-${{ matrix.part }}.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # The one check to watch: green only when the checks and every part succeeded
+  # and no test was lost. A skipped check counts as passing, so this job is
+  # skipped only when `changes` succeeded and said e2e is not needed. `always()`
+  # rather than `!cancelled()`: a cancelled part or run must end red, not skipped.
+  e2e:
+    name: e2e
+    needs: [changes, e2e-checks, e2e-parts]
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the checks and every part to have succeeded
+        env:
+          CHECKS: ${{ needs.e2e-checks.result }}
+          PARTS: ${{ needs.e2e-parts.result }}
+        run: |
+          if [ "$CHECKS" != success ] || [ "$PARTS" != success ]; then
+            echo "::error::e2e-checks=$CHECKS e2e-parts=$PARTS; open the jobs named e2e-checks and e2e (...)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Download the full list
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-list
+          path: e2e-results
+
+      - name: Download the results of every part
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-ran-*
+          path: e2e-results/parts
+          merge-multiple: true
+
+      - name: Check that the parts ran every test
+        run: node scripts/check-e2e-parts.mjs e2e-results/e2e-list.json e2e-results/parts
 
   # Catches an API change that was not exported, and an exported change that was
   # not regenerated into the frontend client (or a hand-edited generated file).
@@ -1148,6 +1266,12 @@ jobs:
       # no service gets CELERY_TASK_ALWAYS_EAGER, although .env.example sets it for
       # `pnpm run dev`; the backend gets PUBLIC_BASE_URL and the worker does not; no
       # service gets RESEND_API_BASE_URL (self-register design D6, D7). The Lite worker mounts the backend's data volume.
+      # On Lite exactly backend and worker get IAA_STAND_IN_ENABLED, and .env.example
+      # leaves it "false"; on production no service gets it (iaa-calculation-interface
+      # design D4). .env.example is already copied to .env here, so the ":-" default
+      # in docker-compose.yml is never read by the first resolution; Lite is resolved
+      # a second time with the value empty (the shell wins over .env, and ":-" treats
+      # empty as unset) and the same assertion must hold, so a default of "true" fails.
       # In both tiers only backend and worker mount label-suite-uploads at /app/uploads,
       # with the same UPLOAD_STORAGE_ROOT. Both tiers run one scheduler
       # (daily-scheduler design D1, D2, D10): the backend image running beat, waiting
@@ -1160,6 +1284,7 @@ jobs:
         run: |
           docker compose config --format json > "$RUNNER_TEMP/lite.json"
           AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod.json"
+          IAA_STAND_IN_ENABLED= docker compose config --format json > "$RUNNER_TEMP/lite-empty.json"
           docker compose -p avatar-reclaim-lite config --format json > "$RUNNER_TEMP/lite-isolated.json"
           AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -p avatar-reclaim-prod -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod-isolated.json"
           jq -e '.name == "avatar-reclaim-lite" and .volumes["label-suite-uploads"].name == "avatar-reclaim-lite_label-suite-uploads"' "$RUNNER_TEMP/lite-isolated.json" > /dev/null || { echo "::error::lite: resolved project or upload volume name is not isolated"; exit 1; }
@@ -1192,6 +1317,9 @@ jobs:
             jq -e '[.services | to_entries[] | select(.key != "scheduler") | (.value.command // []) | (if type == "string" then [.] else . end) | map(select(test("(^|\\s)(-B|--beat|beat)(\\s|$)"))) | length] | add == 0' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: no service but scheduler may run beat, -B or --beat, also inside a shell command"; exit 1; }
           done
           jq -e '([.services.worker.volumes[]? | select(.type == "volume" and .source == "label-suite-data" and .target == "/app/data")] | length == 1) and .services.worker.environment.SQLITE_PATH == .services.backend.environment.SQLITE_PATH' "$RUNNER_TEMP/lite.json" > /dev/null || { echo "::error::lite: worker must mount label-suite-data at /app/data with the backend's SQLITE_PATH"; exit 1; }
+          jq -e '[.services | to_entries[] | select(.value.environment // {} | has("IAA_STAND_IN_ENABLED")) | {(.key): .value.environment.IAA_STAND_IN_ENABLED}] | add == {"backend": "false", "worker": "false"}' "$RUNNER_TEMP/lite.json" > /dev/null || { echo "::error::lite: exactly backend and worker must get IAA_STAND_IN_ENABLED, false by default"; exit 1; }
+          jq -e '[.services | to_entries[] | select(.value.environment // {} | has("IAA_STAND_IN_ENABLED")) | {(.key): .value.environment.IAA_STAND_IN_ENABLED}] | add == {"backend": "false", "worker": "false"}' "$RUNNER_TEMP/lite-empty.json" > /dev/null || { echo "::error::lite: when the value is empty (the docker-compose.yml default), IAA_STAND_IN_ENABLED must still go to exactly backend and worker, false"; exit 1; }
+          jq -e '[.services[] | (.environment // {}) | has("IAA_STAND_IN_ENABLED")] | any | not' "$RUNNER_TEMP/prod.json" > /dev/null || { echo "::error::prod: no container may get IAA_STAND_IN_ENABLED"; exit 1; }
           for pair in lite:label-suite-beat prod:beat-state; do
             file=${pair%%:*} volume=${pair#*:}
             jq -e --arg v "$volume" '[.services.scheduler.volumes[]? | select(.type == "volume")] == [.services.scheduler.volumes[]? | select(.type == "volume" and .source == $v and .target == "/app/beat")] and ([.services.scheduler.volumes[]? | select(.source == $v)] | length == 1) and ([.services | to_entries[] | select(.key != "scheduler") | .value.volumes[]? | select(.source == $v)] | length == 0)' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: scheduler alone must mount $volume at /app/beat, and no other named volume"; exit 1; }
@@ -1906,6 +2034,7 @@ jobs:
           node --test \
             scripts/tests/check-coverage.test.mjs \
             scripts/tests/check-critical-coverage.test.mjs \
+            scripts/tests/check-e2e-parts.test.mjs \
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \
             scripts/tests/ci-changed-paths.test.mjs \
@@ -1913,6 +2042,7 @@ jobs:
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
+            scripts/tests/compare-prototype-impl.test.mjs \
             scripts/tests/compare-prototype-styles.test.mjs \
             scripts/tests/sample-tasks.test.mjs
 
@@ -1946,6 +2076,7 @@ jobs:
           node --test \
             scripts/tests/check-coverage.test.mjs \
             scripts/tests/check-critical-coverage.test.mjs \
+            scripts/tests/check-e2e-parts.test.mjs \
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \
             scripts/tests/ci-changed-paths.test.mjs \
@@ -1953,5 +2084,6 @@ jobs:
             scripts/tests/check.test.mjs \
             scripts/tests/dev.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
+            scripts/tests/compare-prototype-impl.test.mjs \
             scripts/tests/compare-prototype-styles.test.mjs \
             scripts/tests/sample-tasks.test.mjs

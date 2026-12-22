@@ -1,7 +1,7 @@
 /**
- * The only place that reads E2E_BASE_URL, E2E_API_URL and E2E_TARGET and holds
- * their local defaults (testing-agent-rules T8; system-design D8, D8a; #568
- * system-design D5).
+ * The only place that reads E2E_BASE_URL, E2E_API_URL, E2E_TARGET and
+ * E2E_WITHOUT_CHROMIUM and holds their local defaults (testing-agent-rules T8;
+ * system-design D8, D8a; #568 system-design D5).
  *
  * Two ways to run:
  *
@@ -26,6 +26,9 @@
  *   (CELERY_TASK_ALWAYS_EAGER=true), so no Redis or worker is needed (REDIS_URL
  *   points at a closed port so no counter reaches a real Redis); compose
  *   mode starts no backend and passes no such value (email-celery-worker D12).
+ * - The backend computes trial-round IAA with the stand-in
+ *   (IAA_STAND_IN_ENABLED=true), so a trial round can finish computing; compose
+ *   mode passes no such value (iaa-calculation-interface design D4).
  * - The backend runs on a SQLite file under the Playwright output directory,
  *   which Playwright clears before it starts the web servers, so every run
  *   migrates a fresh database.
@@ -49,6 +52,10 @@
  *   (matrix-ceiling); admin/role-settings-stored-ceiling.spec.ts writes a
  *   task cell outside the PRD ceiling on, so the stored matrix is refused
  *   whole until it puts the cell back, and it runs last (matrix-corrupt).
+ * - E2E_WITHOUT_CHROMIUM=true lets those three groups follow the setup project
+ *   instead of the chromium project, in the same order. Only CI sets it, for
+ *   the part that runs them alone on a database of its own while other parts
+ *   run the chromium project (ci.yml, e2e-parts).
  * - The backend has a mail service and Google sign-in configured, with
  *   placeholder credentials, so the sign-in page shows both entrances
  *   (self-register design D14). Its mail goes to a third web server, the mail
@@ -144,6 +151,9 @@ function portOf(url: URL): string {
 /** Whether to target a running public entry point instead of dev servers. */
 const targetsCompose = process.env.E2E_TARGET === "compose";
 
+/** Whether the matrix projects run without the chromium project before them (one CI part). */
+const withoutChromium = process.env.E2E_WITHOUT_CHROMIUM === "true";
+
 /** Settings shared by both ways to run. */
 const shared = {
   testDir: ".",
@@ -209,7 +219,7 @@ function devServerConfig(): Config {
         workers: 1,
         testIgnore: [...DEV_IGNORE, ...MATRIX_CEILING, ...MATRIX_CORRUPT],
         use: { ...devices["Desktop Chrome"] },
-        dependencies: ["chromium"],
+        dependencies: [withoutChromium ? "setup" : "chromium"],
       },
       // Journeys that save the whole matrix: not beside matrix-exclusive, whose
       // saves would move the version under them (role-ceiling-fixed-cells
@@ -253,6 +263,8 @@ function devServerConfig(): Config {
           // Background work runs in the backend process: no Redis, no worker.
           // Fixed here, never read from the root .env (e2e-testing spec).
           CELERY_TASK_ALWAYS_EAGER: "true",
+          // No real IAA algorithm exists yet: the stand-in lets a trial round finish.
+          IAA_STAND_IN_ENABLED: "true",
           // Without this the backend falls back to redis://localhost:6379, this
           // machine's real Redis, and reuseExistingServer makes that certain
           // locally. A closed port sends the login lockout, current-password and

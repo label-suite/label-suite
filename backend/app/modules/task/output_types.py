@@ -1,8 +1,9 @@
 """The platform's output-type catalog (task-list design 決策 5; clarification D2).
 
 ``output_types.json`` lists every output type in order: its ``key``, its tag ``group`` and
-its name in each supported language. It is the one source of the list, its order and its
-names; no code branches on a single output type (Hard Rule 5). The file is read and
+its name in each supported language, and optionally the ``iaa_calculator`` that computes
+its trial-round IAA (``iaa_calculators.py``). It is the one source of the list, its order
+and its names; no code branches on a single output type (Hard Rule 5). The file is read and
 validated when this module is imported, so a broken catalog stops the service from
 starting instead of failing on a request.
 """
@@ -40,6 +41,7 @@ class _OutputType:
     key: str
     group: str
     names: Mapping[str, str]
+    iaa_calculator: str | None
 
 
 def _problems(index: int, entry: object) -> list[str]:
@@ -53,6 +55,10 @@ def _problems(index: int, entry: object) -> list[str]:
     group = entry.get("group")
     if not isinstance(group, str) or not group:
         problems.append(f"entry {index} has no group")
+    if "iaa_calculator" in entry:
+        calculator = entry["iaa_calculator"]
+        if not isinstance(calculator, str) or not calculator:
+            problems.append(f"entry {index} has an iaa_calculator that is not a name")
     names = entry.get("name")
     if not isinstance(names, Mapping):
         return [*problems, f"entry {index} has no names"]
@@ -77,8 +83,9 @@ class OutputTypeCatalog:
     def from_entries(cls, entries: Iterable[Any]) -> "OutputTypeCatalog":
         """Build a catalog from raw entries shaped like ``output_types.json``.
 
-        Each entry is ``{"key": ..., "group": ..., "name": {"zh-TW": ..., "en": ...}}``;
-        further fields are allowed and ignored here.
+        Each entry is ``{"key": ..., "group": ..., "name": {"zh-TW": ..., "en": ...}}``,
+        with an optional ``"iaa_calculator"`` name; further fields are allowed and ignored
+        here.
 
         Args:
             entries: The raw entries, in catalog order.
@@ -88,8 +95,8 @@ class OutputTypeCatalog:
 
         Raises:
             OutputTypeCatalogError: The list is empty, a key is not lower-case letters and
-                underscores or repeats, a group is missing, or a supported language has no
-                name.
+                underscores or repeats, a group is missing, a supported language has no
+                name, or an ``iaa_calculator`` is not a non-empty string.
         """
         raw = list(entries)
         problems = [problem for i, entry in enumerate(raw) for problem in _problems(i, entry)]
@@ -108,6 +115,7 @@ class OutputTypeCatalog:
                     key=entry["key"],
                     group=entry["group"],
                     names={locale: entry["name"][locale] for locale in SUPPORTED_LOCALES},
+                    iaa_calculator=entry.get("iaa_calculator"),
                 )
                 for entry in raw
             )
@@ -148,6 +156,15 @@ class OutputTypeCatalog:
             KeyError: ``key`` is not in the catalog or ``locale`` is not supported.
         """
         return self._by_key[key].names[locale]
+
+    def iaa_calculator(self, key: str) -> str | None:
+        """Return the name of the implementation that computes the IAA of ``key``.
+
+        ``None`` when the catalog names none, or when ``key`` is not in the catalog. Whether
+        the name has an implementation is checked by ``iaa_calculators.py``.
+        """
+        output_type = self._by_key.get(key)
+        return None if output_type is None else output_type.iaa_calculator
 
     def options(self, locale: str) -> tuple[OutputTypeOption, ...]:
         """Return every output type named in ``locale``, in catalog order.

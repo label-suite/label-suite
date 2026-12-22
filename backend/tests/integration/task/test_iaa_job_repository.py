@@ -1,0 +1,195 @@
+"""The conditional writes of the IAA jobs (iaa-calculation-interface design D6).
+
+Every step moves a job or a round only from the statuses it may leave, so each one is tried
+from every status. ``complete`` changes nothing that lasts when any of its rows has moved
+on, and the result is replaced by primary key, so a round never has two.
+"""
+
+import uuid
+from collections.abc import Iterator
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.celery_app import LabelSuiteCelery, worker_session
+from app.modules.task.models import TaskTrialRound
+from app.modules.task.repository import IaaJobRepository, IaaResultValues
+from app.modules.task.work_states import SUBMISSION_STATUSES
+from tests.conftest import make_test_database_settings
+from tests.support.iaa import (
+    ENDED,
+    REQUESTED,
+    RoundCase,
+    add_iaa_task,
+    add_job,
+    add_round,
+    round_state,
+    worker_app,
+)
+
+pytestmark = pytest.mark.integration
+
+NOW = REQUESTED + timedelta(minutes=5)
+LATER = NOW + timedelta(minutes=5)
+
+
+@pytest.fixture
+def worker(tmp_path: Path, account_db: AsyncSession) -> Iterator[LabelSuiteCelery]:
+    with worker_app(make_test_database_settings(tmp_path)) as app:
+        yield app
+
+
+async def _case(db: AsyncSession, *, status: str = "pending") -> RoundCase:
+    task_id, member_id = await add_iaa_task(db)
+    return await add_round(db, task_id, member_id, status=status)
+
+
+def _values(version: str = "scripted/1") -> IaaResultValues:
+    return IaaResultValues(
+        result_schema_version=1,
+        algorithm_version=version,
+        input_digest="c" * 64,
+        result_payload={"per_output": []},
+    )
+
+
+def _failure(status: str) -> str | None:
+    return "internal_error" if status == "failed" else None
+
+
+@pytest.mark.parametrize("status", SUBMISSION_STATUSES)
+async def test_a_job_starts_only_while_it_has_not_ended(
+    worker: LabelSuiteCelery, account_db: AsyncSession, status: str
+) -> None:
+    case = await _case(account_db)
+    job_id = await add_job(account_db, case, status=status, failure_code=_failure(status))
+
+    with worker_session(worker) as db:
+        started = IaaJobRepository(db).start(job_id, "message-1", NOW)
+        db.commit()
+
+    job = (await round_state(account_db, case)).job
+    assert started is (status in ("pending", "running"))
+    assert job.status == ("running" if started else status)
+    assert job.celery_task_id == ("message-1" if started else None)
+    # The start time is written once: a retry keeps the first one.
+    assert job.started_at == {"pending": NOW}.get(status, REQUESTED)
+
+
+async def test_the_context_holds_the_round_and_the_config_frozen_by_its_cycle(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    case = await _case(account_db)
+    job_id = await add_job(account_db, case)
+
+    with worker_session(worker) as db:
+        context = IaaJobRepository(db).context(job_id)
+        missing = IaaJobRepository(db).context(uuid.uuid4())
+
+    assert missing is None
+    assert context is not None
+    assert (context.submission_id, context.round.task_id) == (job_id, case.task_id)
+    assert (context.round.trial_round_id, context.round.task_run_id) == (
+        case.trial_round_id,
+        case.run_id,
+    )
+    assert context.config_payload["outputs"] == ["single_label"]
+
+
+@pytest.mark.parametrize("job_status", SUBMISSION_STATUSES)
+@pytest.mark.parametrize("round_status", ["pending", "done", "failed"])
+async def test_a_job_completes_only_when_it_runs_and_its_round_waits(
+    worker: LabelSuiteCelery, account_db: AsyncSession, job_status: str, round_status: str
+) -> None:
+    case = await _case(account_db, status=round_status)
+    job_id = await add_job(account_db, case, status=job_status, failure_code=_failure(job_status))
+
+    with worker_session(worker) as db:
+        repo = IaaJobRepository(db)
+        context = repo.context(job_id)
+        assert context is not None
+        completed = repo.complete(context, _values(), NOW)
+        if completed:
+            db.commit()
+        else:
+            db.rollback()
+
+    state = await round_state(account_db, case)
+    assert completed is (job_status == "running" and round_status == "pending")
+    if completed:
+        assert (state.status, state.job.status, state.job.finished_at) == ("done", "done", NOW)
+        assert state.result is not None
+        assert state.result.computed_at == NOW
+    else:
+        assert (state.status, state.job.status) == (round_status, job_status)
+        assert state.result is None
+
+
+async def test_a_second_result_replaces_the_first(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    case = await _case(account_db)
+    for attempt, (version, at) in enumerate((("one/1", NOW), ("two/1", LATER)), start=1):
+        job_id = await add_job(account_db, case, status="running", attempt=attempt)
+        with worker_session(worker) as db:
+            repo = IaaJobRepository(db)
+            context = repo.context(job_id)
+            assert context is not None
+            assert repo.complete(context, _values(version), at)
+            db.commit()
+        if attempt == 1:
+            await _reopen(account_db, case)
+
+    result = (await round_state(account_db, case)).result
+    assert result is not None
+    assert (result.algorithm_version, result.computed_at) == ("two/1", LATER)
+
+
+async def _reopen(db: AsyncSession, case: RoundCase) -> None:
+    await db.execute(
+        update(TaskTrialRound)
+        .where(TaskTrialRound.id == case.trial_round_id)
+        .values(iaa_computation_status="pending")
+    )
+    await db.commit()
+
+
+@pytest.mark.parametrize("status", SUBMISSION_STATUSES)
+@pytest.mark.parametrize("sources", [("pending",), ("pending", "running")])
+async def test_a_job_fails_only_from_the_given_statuses_and_takes_its_round_along(
+    worker: LabelSuiteCelery, account_db: AsyncSession, status: str, sources: tuple[str, ...]
+) -> None:
+    case = await _case(account_db)
+    job_id = await add_job(account_db, case, status=status, failure_code=_failure(status))
+
+    with worker_session(worker) as db:
+        failed = IaaJobRepository(db).fail_job(job_id, sources, "queue_unavailable", NOW)
+        db.commit()
+
+    state = await round_state(account_db, case)
+    assert failed is (status in sources)
+    if failed:
+        assert (state.status, state.job.status) == ("failed", "failed")
+        assert (state.job.failure_code, state.job.finished_at) == ("queue_unavailable", NOW)
+    else:
+        assert (state.status, state.job.status) == ("pending", status)
+        assert state.job.failure_code == _failure(status)
+
+
+async def test_failing_a_job_leaves_other_rounds_and_a_computed_round_alone(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    task_id, member_id = await add_iaa_task(account_db)
+    other = await add_round(account_db, task_id, member_id, closed=True)
+    done = await add_round(account_db, task_id, member_id, ended_at=ENDED, status="done")
+    job_id = await add_job(account_db, done, status="running")
+
+    with worker_session(worker) as db:
+        assert IaaJobRepository(db).fail_job(job_id, ("running",), "overdue", NOW)
+        db.commit()
+
+    assert (await round_state(account_db, other)).status == "pending"
+    assert (await round_state(account_db, done)).status == "done"
