@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 
 import { createAccount, type TestAccount } from "./accounts.ts";
+import { test } from "./fixtures/index.ts";
 import {
   SINGLE_OUTPUT,
   apiOrigin,
@@ -22,7 +23,7 @@ import {
   settingsApi,
   type TaskPayload,
 } from "./task-settings.ts";
-import { runHelper, setTaskMember, type TestTask } from "./tasks.ts";
+import { runHelper, type TestTask } from "./tasks.ts";
 
 /** How far a finished round's IAA is; the value of `computed` is a fixed made-up one. */
 export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
@@ -95,24 +96,29 @@ export async function readOverview(page: Page, taskId: string): Promise<StoredOv
   return (await dataOf(response)) as StoredOverview;
 }
 
-/** Adds annotators and a review roster, so the task has everyone a publication needs. */
+/**
+ * Adds annotators and a review roster, so the task has everyone a publication
+ * needs. Each account is one run of a helper script, so the journey gets more time.
+ */
 export async function addTeam(
   page: Page,
   taskId: string,
   { annotators = 2, arbiter = true }: TeamOptions = {},
 ): Promise<Team> {
+  test.slow();
   const team: Team = {
-    annotators: Array.from({ length: annotators }, () => createAccount({ name: "測試標記員" })),
+    annotators: Array.from({ length: annotators }, (_, index) =>
+      createAccount({ name: `測試標記員 ${String(index + 1)}` }),
+    ),
     reviewer: createAccount({ name: "測試審核員" }),
     arbiter: arbiter ? createAccount({ name: "測試仲裁者" }) : null,
   };
-  for (const each of team.annotators) {
-    setTaskMember(taskId, each, { role: "annotator", status: "active" });
-  }
-  setTaskMember(taskId, team.reviewer, { role: "reviewer", status: "active" });
-  if (team.arbiter !== null) {
-    setTaskMember(taskId, team.arbiter, { role: "reviewer", status: "active" });
-  }
+  const reviewing = team.arbiter === null ? [team.reviewer] : [team.reviewer, team.arbiter];
+  const members = [
+    ...team.annotators.map((each) => `${each.email}:annotator`),
+    ...reviewing.map((each) => `${each.email}:reviewer`),
+  ];
+  runHelper(["add-members", "--task", taskId, ...members.flatMap((each) => ["--member", each])]);
   const path = settingsApi(taskId, "task-review-roster");
   const read = await page.context().request.get(`${await apiOrigin(page)}${path}`);
   const roster = (await dataOf(read)) as {
@@ -127,22 +133,25 @@ export async function addTeam(
   return team;
 }
 
-/** Stores the sample count of a draft through the real settings API. */
-export async function setSamplingValue(
+/** Stores the sample count of a draft, and the minimum annotators when given, through the real settings API. */
+export async function setSampling(
   page: Page,
   taskId: string,
-  samplingValue: number,
+  change: { samplingValue: number; minAnnotators?: number },
 ): Promise<void> {
-  const { revision, sampling } = (await readSettings(page, taskId)) as {
+  const { revision, sampling: stored } = (await readSettings(page, taskId)) as {
     revision: string;
     sampling: { minAnnotators: number; isolationEnabled: boolean };
   };
-  const { minAnnotators, isolationEnabled } = sampling;
+  const sampling = {
+    minAnnotators: stored.minAnnotators,
+    isolationEnabled: stored.isolationEnabled,
+  };
   await write(
     page,
     "PUT",
     settingsApi(taskId, "task-sampling"),
-    { revision, samplingValue, minAnnotators, isolationEnabled, agreementThresholds: [] },
+    { revision, ...sampling, ...change, agreementThresholds: [] },
     200,
   );
 }
@@ -152,6 +161,7 @@ async function publish(
   page: Page,
   taskId: string,
   kind: "dry_run" | "official_run",
+  findings = NOTES.priorRoundFindings,
 ): Promise<void> {
   const { currentRoundNo } = await readOverview(page, taskId);
   await write(
@@ -161,16 +171,19 @@ async function publish(
     {
       kind,
       latestRoundNo: currentRoundNo,
-      revisionNotes: kind === "dry_run" && currentRoundNo !== null ? NOTES : null,
+      revisionNotes:
+        kind === "dry_run" && currentRoundNo !== null
+          ? { ...NOTES, priorRoundFindings: findings }
+          : null,
     },
     201,
     { "Idempotency-Key": randomUUID() },
   );
 }
 
-/** Publishes the next trial round, with made-up revision notes from the second on. */
-export async function publishRound(page: Page, taskId: string): Promise<void> {
-  await publish(page, taskId, "dry_run");
+/** Publishes the next trial round; from the second on with made-up revision notes, or `findings` in them. */
+export async function publishRound(page: Page, taskId: string, findings?: string): Promise<void> {
+  await publish(page, taskId, "dry_run", findings);
 }
 
 /** Starts the official run. */
@@ -207,8 +220,9 @@ export async function createReadyTask(
   page: Page,
   samplingValue: number,
   payload: Partial<TaskPayload> = {},
+  team: TeamOptions = {},
 ): Promise<TestTask> {
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, ...payload, samplingValue });
-  await addTeam(page, task.id);
+  await addTeam(page, task.id, team);
   return task;
 }

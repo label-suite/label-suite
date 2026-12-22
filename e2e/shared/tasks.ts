@@ -240,6 +240,21 @@ export function setTaskStatus(taskId: string, status: TaskStatus): void {
   runHelper(["set-status", "--task", taskId, "--status", status]);
 }
 
+/** One stored change of a task's data isolation. */
+export interface IsolationRecord {
+  /** Isolation before the change. */
+  before: boolean;
+  /** Isolation after it. */
+  after: boolean;
+  /** The fixed reason code. */
+  reason: string;
+}
+
+/** Reads the isolation change records of `taskId`, oldest first; the screen shows only the last. */
+export function isolationRecords(taskId: string): IsolationRecord[] {
+  return runHelper(["isolation-records", "--task", taskId]) as IsolationRecord[];
+}
+
 /** A pending invitation the helper wrote, with its link code. */
 export interface WrittenInvitation {
   /** The invitation's id. */

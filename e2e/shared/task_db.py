@@ -50,6 +50,7 @@ from datetime import UTC, datetime
 from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.audit import AuditEvent
 from app.core.config import DatabaseSettings, load_settings
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
@@ -286,6 +287,44 @@ async def _set_member(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"member": args.email, "role": args.role, "status": args.status}
 
 
+async def _add_members(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Add every ``--member`` to the task in one run, for a journey that needs a whole team."""
+    task = await _task(db, args.task)
+    for spec in args.member:
+        email, role, status = _member(spec)
+        db.add(
+            TaskMembership(
+                id=uuid.uuid4(),
+                task_id=task.id,
+                user_id=await _user_id(db, email),
+                task_role=role,
+                membership_status=status,
+            )
+        )
+    await db.commit()
+    return {"id": args.task, "members": len(args.member)}
+
+
+async def _isolation_records(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Read the task's isolation change records, oldest first."""
+    rows = await db.scalars(
+        select(AuditEvent)
+        .where(
+            AuditEvent.task_id == uuid.UUID(args.task),
+            AuditEvent.action == "task.isolation_changed",
+        )
+        .order_by(AuditEvent.id)
+    )
+    return [
+        {
+            "before": row.payload_summary["changes"]["isolation_enabled"]["from"],
+            "after": row.payload_summary["changes"]["isolation_enabled"]["to"],
+            "reason": row.payload_summary["details"]["reason_code"],
+        }
+        for row in rows
+    ]
+
+
 async def _set_status(db: AsyncSession, args: argparse.Namespace) -> object:
     """Store ``--status`` on the task, touching only ``status`` and ``updated_at``."""
     result = await db.execute(
@@ -450,6 +489,13 @@ def _add_set_status(commands: "argparse._SubParsersAction[argparse.ArgumentParse
 
 
 def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    members = commands.add_parser("add-members", help="add several members to a task at once")
+    members.add_argument("--task", required=True, help="the task's id")
+    members.add_argument("--member", action="append", required=True, help="email:role[:removed]")
+    members.set_defaults(run=_add_members)
+    records = commands.add_parser("isolation-records", help="read the isolation change records")
+    records.add_argument("--task", required=True, help="the task's id")
+    records.set_defaults(run=_isolation_records)
     finish = commands.add_parser(
         "finish-round", help="end the latest round; the task waits for the IAA confirmation"
     )
