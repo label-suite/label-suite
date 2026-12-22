@@ -50,10 +50,10 @@
 
 ## 5. 計算樣式的 E2E 與原型比對
 
-- [ ] 5.1 目標值與量測函式放 `e2e/shared/prototype-look.ts`（D5），再新增標題的斷言：`e2e/dashboard/dashboard-look.spec.ts`、`e2e/account/profile-look.spec.ts`（含「確認信已寄出」）、`e2e/admin/admin-look.spec.ts`（矩陣與頁首）、`e2e/task-management/task-look.spec.ts`（任務詳情三個分頁、設定五個區塊、新增任務頁首、維持無襯線的標題）。涵蓋 `design-token-mapping`「卡片與區塊標題照原型用襯線體」與「切換主題時遮罩色不變」，兩種主題、1470 與 390、中英文各量一次。驗證：四個檔案通過 [@frontend-developer]
-- [ ] 5.2 對話框與側欄的斷言，涵蓋 `component-gallery` 新增的兩條 requirement。使用者管理與角色設定的對話框、兩個側欄加在 `admin-look.spec.ts`；任務列表、新增任務、任務詳情的對話框新增 `e2e/task-management/task-dialogs-look.spec.ts`；快捷鍵總覽新增 `e2e/app-shell/shortcut-look.spec.ts`。每一個對話框都驗寬度與標題字體；遮罩、面板、陰影、關閉鈕與 hover 在兩種主題驗；390 驗按鈕並排、取消在左；390×600 驗表單在對話框內捲動、後面的頁面不動；英文介面在 390 開過每一個對話框，按鈕不截斷。驗證：三個檔案通過 [@frontend-developer]
-- [ ] 5.3 證明新斷言會失敗：以 `git worktree add` 另開一個 worktree 到第 1 組之前的 commit，複製 5.1、5.2 的檔案各跑一次，回報因目標值不符而失敗的輸出，之後 `git worktree remove`。不提交任何東西 [@frontend-developer]
-- [ ] 5.4 在 `openspec/changes/prototype-headings-dialog/style-map.json` 加 390 寬的畫面：儀表板、任務詳情概覽、刪除任務、停用使用者、關閉資料隔離，元素名稱與例外沿用 1470 的；加之前已有的畫面不改。以 `pnpm run sample-tasks` 的範例任務與 Seeder 管理員跑 `node scripts/compare-prototype-impl.mjs openspec/changes/prototype-headings-dialog/style-map.json --frontend http://localhost:5760`（帶 `COMPARE_EMAIL`、`COMPARE_PASSWORD`）。驗證：淺色與深色都沒有未登記的差異，結束碼 0，回報輸出。有差異時改程式，不改例外 [@frontend-developer]
+- [x] 5.1 目標值與量測函式放 `e2e/shared/prototype-look.ts`（D5），再新增標題的斷言：`e2e/dashboard/dashboard-look.spec.ts`、`e2e/account/profile-look.spec.ts`（含「確認信已寄出」）、`e2e/admin/admin-look.spec.ts`（矩陣與頁首）、`e2e/task-management/task-look.spec.ts`（任務詳情三個分頁、設定五個區塊、新增任務頁首、維持無襯線的標題）。涵蓋 `design-token-mapping`「卡片與區塊標題照原型用襯線體」與「切換主題時遮罩色不變」，兩種主題、1470 與 390、中英文各量一次。驗證：四個檔案通過 [@frontend-developer]
+- [x] 5.2 對話框與側欄的斷言，涵蓋 `component-gallery` 新增的兩條 requirement。使用者管理與角色設定的對話框、兩個側欄加在 `admin-look.spec.ts`；任務列表、新增任務、任務詳情的對話框新增 `e2e/task-management/task-dialogs-look.spec.ts`；快捷鍵總覽新增 `e2e/app-shell/shortcut-look.spec.ts`。每一個對話框都驗寬度與標題字體；遮罩、面板、陰影、關閉鈕與 hover 在兩種主題驗；390 驗按鈕並排、取消在左；390×600 驗表單在對話框內捲動、後面的頁面不動；英文介面在 390 開過每一個對話框，按鈕不截斷。驗證：三個檔案通過 [@frontend-developer]
+- [x] 5.3 證明新斷言會失敗：以 `git worktree add` 另開一個 worktree 到第 1 組之前的 commit，複製 5.1、5.2 的檔案各跑一次，回報因目標值不符而失敗的輸出，之後 `git worktree remove`。不提交任何東西 [@frontend-developer]
+- [x] 5.4 在 `openspec/changes/prototype-headings-dialog/style-map.json` 加 390 寬的畫面：儀表板、任務詳情概覽、刪除任務、停用使用者、關閉資料隔離，元素名稱與例外沿用 1470 的；加之前已有的畫面不改。以 `pnpm run sample-tasks` 的範例任務與 Seeder 管理員跑 `node scripts/compare-prototype-impl.mjs openspec/changes/prototype-headings-dialog/style-map.json --frontend http://localhost:5760`（帶 `COMPARE_EMAIL`、`COMPARE_PASSWORD`）。驗證：淺色與深色都沒有未登記的差異，結束碼 0，回報輸出。有差異時改程式，不改例外 [@frontend-developer]
 
 ## 6. 收尾檢查
 
