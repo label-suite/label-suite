@@ -3,6 +3,8 @@
 > Read the issue-type mapping and the security-finding rule in [AGENTS.md § Issue types and titles](../AGENTS.md#issue-types-and-titles) first; come here only to copy a template.
 >
 > **Language (issue #380)**: bodies are written in Traditional Chinese; titles use an English structural head plus a Chinese description (`[Bug] <component>: <中文描述>`); labels stay in English.
+>
+> **Child issues**: add `--parent <Epic number>` to the command, then add the new issue to the checklist in the Epic's body. Leave Sprint and milestone out; see [AGENTS.md § Project Board and Dispatch](../AGENTS.md#project-board-and-dispatch).
 
 ### Bug Report — `[Bug]`
 
@@ -10,6 +12,8 @@
 cat <<'EOF' | gh issue create \
   --title "[Bug] <component>: <一行問題描述>" \
   --label "bug" \
+  --type Bug \
+  --project "Label Suite" \
   --body-file -
 ## 📌 問題描述
 <問題描述>
@@ -36,6 +40,8 @@ EOF
 cat <<'EOF' | gh issue create \
   --title "[Feature] <module/page>: <中文描述>" \
   --label "feature" \
+  --type Feature \
+  --project "Label Suite" \
   --body-file -
 ## 👤 使用情境 / 功能範圍
 <誰在什麼情境下需要，範圍包含什麼、排除什麼>
@@ -67,6 +73,8 @@ EOF
 cat <<'EOF' | gh issue create \
   --title "[Enhancement] <module/page>: <中文描述>" \
   --label "enhancement" \
+  --type Feature \
+  --project "Label Suite" \
   --body-file -
 ## 🎯 修改目的
 <既有行為為什麼需要調整>
@@ -97,6 +105,8 @@ EOF
 cat <<'EOF' | gh issue create \
   --title "[Task] <中文描述>" \
   --label "task" \
+  --type Task \
+  --project "Label Suite" \
   --body-file -
 ## 🎯 目的
 <為什麼需要這項任務>
@@ -120,6 +130,8 @@ EOF
 cat <<'EOF' | gh issue create \
   --title "[UI] <component>: <中文描述>" \
   --label "ui" \
+  --type Feature \
+  --project "Label Suite" \
   --body-file -
 ## 📌 問題描述
 <UI／樣式問題>
@@ -148,6 +160,8 @@ EOF
 cat <<'EOF' | gh issue create \
   --title "[Spike] <研究主題>" \
   --label "spike" \
+  --type Task \
+  --project "Label Suite" \
   --body-file -
 ## 🎯 研究目標
 <需要釐清的問題是什麼>
@@ -170,6 +184,8 @@ EOF
 cat <<'EOF' | gh issue create \
   --title "[Docs] <中文描述>" \
   --label "docs" \
+  --type Task \
+  --project "Label Suite" \
   --body-file -
 ## 📌 問題描述
 <缺少或有誤的文件內容>
@@ -189,6 +205,8 @@ EOF
 cat <<'EOF' | gh issue create \
   --title "[Question] <中文描述>" \
   --label "question" \
+  --type Task \
+  --project "Label Suite" \
   --body-file -
 ## 📌 問題 / 想問的事
 <問題或協助需求>
@@ -207,6 +225,8 @@ EOF
 cat <<'EOF' | gh issue create \
   --title "[Incident] <中文描述>" \
   --label "incident" \
+  --type Bug \
+  --project "Label Suite" \
   --body-file -
 ## 🔥 嚴重度
 <P0/P1/P2/P3>

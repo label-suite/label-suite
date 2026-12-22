@@ -141,9 +141,9 @@ function TripleRow({ triple, types, onType, onDelete }: TripleRowProps) {
           {t("labelConfig.preview.typeBadge", { type: triple.type })}
         </span>
       ) : null}
-      <span className="ml-auto flex gap-(--space-xs)">
+      <span className="ml-auto flex items-center gap-(--space-xs)">
         {types.length > 0 ? <TypeMenu triple={triple} types={types} onType={onType} /> : null}
-        <Button type="button" variant="error-soft" size="xs" onClick={onDelete}>
+        <Button type="button" variant="error-outline" size="2xs" onClick={onDelete}>
           {t("labelConfig.preview.delete")}
         </Button>
       </span>

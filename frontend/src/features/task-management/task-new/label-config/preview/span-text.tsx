@@ -65,7 +65,8 @@ function within(range: SpanRange | null, start: number): boolean {
  * The selectable source text (ui-design §八種預覽互動; §元件與 design token
  * 「已標記的範圍」「被拒絕的圈選」): marks in their type's colour (20% fill, 2px
  * underline and text in the colour), the pending selection in the primary
- * 30% tint, a refused one in the error colours. Releasing a drag reports the
+ * 30% tint, a refused one in the error colours. The block itself is a subtle
+ * fill without a border in every preview, as in the prototype. Releasing a drag reports the
  * selected half-open range in characters.
  */
 export function SpanText({ text, marks, highlight, onSelect, testId }: SpanTextProps) {
@@ -91,7 +92,7 @@ export function SpanText({ text, marks, highlight, onSelect, testId }: SpanTextP
       ref={ref}
       data-testid={testId}
       onMouseUp={onMouseUp}
-      className="rounded-(--radius-md) bg-card px-3 py-2 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground"
+      className="rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground"
     >
       {points.slice(0, -1).map((start, index) => {
         const end = points[index + 1] ?? start;
