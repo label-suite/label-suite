@@ -12,14 +12,18 @@
  * The Hard Rule 6 journey plants a canary in the reviewers' guideline and a
  * reviewers' attachment, then calls the five new endpoints as an annotator
  * with the CSRF header: every answer is a 403 that carries neither the canary,
- * the task name nor an attachment's file name. Waits are web-first assertions
- * or expect.poll.
+ * the task name nor an attachment's file name. A second one plants a target
+ * threshold (iaa-metric-registry task 8.1) and searches what the page gets as
+ * well as the four endpoints that know the thresholds. Waits are web-first
+ * assertions or expect.poll.
  */
 import type { APIRequestContext, Browser, Page } from "@playwright/test";
 
+import { taskWithOutputs } from "../shared/agreement-thresholds.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn, signedInDevice } from "../shared/fixtures/roles.ts";
-import { DESKTOP, member, toast } from "../shared/task-list-page.ts";
+import { DENIED_NOTICE } from "../shared/task-detail-page.ts";
+import { DESKTOP, listUrl, member, toast } from "../shared/task-list-page.ts";
 import {
   NOT_DRAFT_REASON,
   NO_PERMISSION_REASON,
@@ -39,6 +43,7 @@ import {
   rowsOf,
   sectionCard,
   settingsApi,
+  settingsHref,
   startEdit,
   type FilePart,
   type SectionName,
@@ -307,4 +312,123 @@ test("審核員從標記說明的附件連結下載得到", async ({ page, brows
   expect(response.status()).toBe(200);
   expect((await response.body()).equals(guide.buffer)).toBe(true);
   await other.context().close();
+});
+
+/** Planted as a target threshold: no answer an annotator gets may carry it. */
+const THRESHOLD_CANARY = 0.4321;
+
+/** As the leader on `page`, stores `THRESHOLD_CANARY` for 實體辨識 of `task`. */
+async function storeThresholdCanary(page: Page, task: TestTask): Promise<void> {
+  const stored = await readSettings(page, task.id);
+  await dataOf(
+    await page
+      .context()
+      .request.put(`${await apiOrigin(page)}${settingsApi(task.id, "task-sampling")}`, {
+        headers: { "X-CSRF-Token": await csrfOf(page) },
+        data: {
+          revision: stored.revision,
+          samplingValue: 12,
+          minAnnotators: 2,
+          isolationEnabled: true,
+          agreementThresholds: [
+            { outputType: "entity_recognition", targetThreshold: THRESHOLD_CANARY },
+          ],
+        },
+      }),
+  );
+}
+
+test("標記員讀不到目標門檻與生效門檻: neither by the address nor by the four endpoints", async ({
+  page,
+  browser,
+}) => {
+  const task = await leaderWith(page, taskWithOutputs("entity_recognition"));
+  await storeThresholdCanary(page, task);
+  const stored = await readSettings(page, task.id);
+  const secrets = [
+    String(THRESHOLD_CANARY),
+    "agreementThresholds",
+    "targetThreshold",
+    "effectiveThreshold",
+  ];
+  // The control: the same search finds all four in the leader's own read.
+  for (const secret of secrets) expect(JSON.stringify(stored)).toContain(secret);
+  const origin = await apiOrigin(page);
+  const annotator = await join(browser, task, "annotator");
+
+  // Through the page: every API answer it gets on the way is searched too.
+  const answered: Promise<string>[] = [];
+  annotator.on("response", (response) => {
+    if (new URL(response.url()).pathname.startsWith("/api/v1/")) {
+      answered.push(response.text().catch(() => ""));
+    }
+  });
+  await annotator.goto(settingsHref(task.id, "抽樣設定"));
+  await expect(annotator).toHaveURL(listUrl());
+  await expect(annotator.getByText(DENIED_NOTICE)).toHaveCount(1);
+  await expect(sectionCard(annotator)).toHaveCount(0);
+  await expect(annotator.locator("body")).not.toContainText(String(THRESHOLD_CANARY));
+  const bodies = await Promise.all(answered);
+  expect(bodies.some((body) => body.includes("PERMISSION_DENIED"))).toBe(true);
+  for (const secret of secrets) expect(bodies.join("\n")).not.toContain(secret);
+
+  // Through the endpoints directly, with bodies that a leader could send.
+  const request = annotator.context().request;
+  const headers = await csrfHeader(request);
+  const answers = [
+    await request.get(`${origin}${settingsApi(task.id, "task-settings-detail")}`),
+    await request.get(`${origin}${settingsApi(task.id, "task-settings-options")}`),
+    await request.post(`${origin}${settingsApi(task.id, "task-basic-info-impacts")}`, {
+      headers,
+      data: {
+        revision: stored.revision,
+        name: stored.name,
+        categories: ["sequence", "generation"],
+        inputType: stored.inputType,
+        outputTypes: ["entity_recognition", "free_text"],
+        fieldRoles: stored.fieldRoles,
+        threadFields: stored.threadFields,
+      },
+    }),
+    await request.put(`${origin}${settingsApi(task.id, "task-sampling")}`, {
+      headers,
+      data: {
+        revision: stored.revision,
+        samplingValue: 5,
+        minAnnotators: 2,
+        isolationEnabled: true,
+        agreementThresholds: [{ outputType: "entity_recognition", targetThreshold: 0.9 }],
+      },
+    }),
+  ];
+  for (const answer of answers) {
+    const body = await answer.text();
+    expect(answer.status(), body).toBe(403);
+    expect(JSON.parse(body)).toMatchObject({ code: "PERMISSION_DENIED", data: null });
+    for (const secret of secrets) expect(body).not.toContain(secret);
+  }
+  expect(await readSettings(page, task.id)).toEqual(stored);
+  await annotator.context().close();
+});
+
+test("審核員看得到指標與目標門檻，沒有編輯", async ({ page, browser }) => {
+  const task = await leaderWith(
+    page,
+    taskWithOutputs("entity_recognition", "sequence_tagging", "free_text"),
+  );
+  await storeThresholdCanary(page, task);
+  const reviewer = await join(browser, task, "reviewer");
+
+  await openSettings(reviewer, task, "抽樣設定");
+
+  const rows = await rowsOf(sectionCard(reviewer));
+  expect(rows.slice(1, 4)).toEqual([
+    { label: "實體辨識", value: "Pairwise Entity-level F1（strict）（目標門檻 0.43）" },
+    { label: "序列標註", value: "Krippendorff 單位化 u-α" },
+    { label: "自由文字", value: "不適用—由審核員評估" },
+  ]);
+  await expect(reviewer.getByRole("button", { name: /^編輯/ })).toHaveCount(0);
+  await expect(sectionCard(reviewer).getByText(REVIEWER_REASON)).toBeVisible();
+  await expect(sectionCard(reviewer).getByRole("textbox")).toHaveCount(0);
+  await reviewer.context().close();
 });

@@ -66,8 +66,8 @@
 
 ## 8. 標記員的完整旅程與畫面比對
 
-- [ ] 8.1 `e2e/task-management/task-settings-sections-access.spec.ts` 加：任務存著 `0.4321` 時，標記員以網址進不了抽樣設定，讀設定、讀選項與儲存都是 `403`，本文找不到 `0.4321`；審核員看到指標清單而沒有「編輯」。驗證：該檔通過（Hard Rule 6） [@frontend-developer]
-- [ ] 8.2 以 `openspec/changes/iaa-metric-registry/style-map.json` 比對原型與前端：`node scripts/compare-prototype-impl.mjs openspec/changes/iaa-metric-registry/style-map.json --frontend <網址>`，先依 ui-design §selector 對照 校正 selector。腳本來自 #1170：已合併就先併入 `origin/main`；還沒合併時從它的 worktree 執行並給本單對照檔的絕對路徑，不複製腳本。沒有登記的差異改到相符。驗證：結束碼 0，回報輸出（ui-design §版面與控制項對照） [@frontend-developer]
+- [x] 8.1 `e2e/task-management/task-settings-sections-access.spec.ts` 加：任務存著 `0.4321` 時，標記員以網址進不了抽樣設定，讀設定、讀選項與儲存都是 `403`，本文找不到 `0.4321`；審核員看到指標清單而沒有「編輯」。驗證：該檔通過（Hard Rule 6） [@frontend-developer]
+- [x] 8.2 以 `openspec/changes/iaa-metric-registry/style-map.json` 比對原型與前端：`node scripts/compare-prototype-impl.mjs openspec/changes/iaa-metric-registry/style-map.json --frontend <網址>`，先依 ui-design §selector 對照 校正 selector。腳本來自 #1170：已合併就先併入 `origin/main`；還沒合併時從它的 worktree 執行並給本單對照檔的絕對路徑，不複製腳本。沒有登記的差異改到相符。驗證：結束碼 0，回報輸出（ui-design §版面與控制項對照） [@frontend-developer]
 
 ## 9. 最後的完整檢查
 
