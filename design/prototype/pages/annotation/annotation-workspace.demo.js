@@ -97,6 +97,13 @@
   var SIM_ROLES = {
     pair: ['annotator', 'reviewer'],
     finalized_mixed: ['reviewer'],
+    dispute_items: ['reviewer'],
+    vote_during_edit: ['reviewer'],
+    lead_time_unknown: ['reviewer'],
+    exceptions_many: ['project_leader'],
+    exception_excluded: ['project_leader'],
+    exception_changed: ['project_leader'],
+    leader_ruled: ['project_leader'],
   };
 
   function pause() {
@@ -143,6 +150,13 @@
       identity: annotator,
       items: data.getDisputeItems(profile.id, context.runType, sampleId, annotator, profile.outputs.map(function (output) { return output.type; })),
     };
+  }
+
+  /* 專案負責人收尾第二個爭議項。 */
+  function settleException(profile, context, unit, action) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    data.resolveExceptionPoolItem(profile.id, context.runType, unit.sampleId, unit.identity,
+      data.exceptionPoolKeyFor(unit.items[1]), action, unit.items[1].annotatorValue, '');
   }
 
   /* 仲裁者對每個爭議項投一票；choose 回傳 { choice, reason }。 */
@@ -303,6 +317,61 @@
     finalized_mixed: function (profile, context) {
       var unit = seedReviewedUnit(profile, context, 'reviewer_wang', 'approve');
       if (unit) voteOnUnit(profile, context, unit, function (item, i) { return { choice: i === 1 ? 'adopt_a' : 'adopt_b' }; });
+    },
+
+    /* 爭議中、還沒有仲裁票：實體辨識三項，關係識別因為「無法裁決」整個是一項。
+       以 `reviewer_id=reviewer_chen` 開啟是仲裁版面。 */
+    dispute_items: function (profile, context) { seedReviewedUnit(profile, context, 'reviewer_wang', 'bypass'); },
+
+    /* 同一個單位，以當事審核員開啟；按「修改我的審核」之後，仲裁者才投下第一張票。 */
+    vote_during_edit: function (profile, context) {
+      var unit = seedReviewedUnit(profile, context, context.identity.reviewerId, 'approve');
+      if (!unit) return;
+      document.addEventListener('click', function (event) {
+        if (!event.target.closest('[data-testid="ws-review-edit-my-decision-btn"]')) return;
+        /* 等畫面進到編輯之後才投票。 */
+        setTimeout(function () { voteOnUnit(profile, context, unit, function () { return { choice: 'reject' }; }); }, 0);
+      }, true);
+    },
+
+    /* 標記員的登入狀態因為閒置而失效：有起算時間，算不出耗時。 */
+    lead_time_unknown: function (profile, context) {
+      var data = window.LabelSuiteAnnotationWorkspaceData;
+      data.markSampleSubmitted(profile.id, 'annotator', context.runType, data.getRecordId(profile.datasetRecords[0], 0), {
+        previewState: {}, timing: { startedAt: new Date().toISOString(), leadTime: null },
+      }, '', context.identity);
+    },
+
+    /* 仲裁者把實體辨識的一項採 A，另外兩項與關係識別裁為「兩者皆非」。 */
+    exceptions_many: function (profile, context) {
+      var unit = seedReviewedUnit(profile, context, 'reviewer_wang', 'bypass');
+      if (!unit) return null;
+      voteOnUnit(profile, context, unit, function (item, i) {
+        return i === 0 ? { choice: 'adopt_a' } : { choice: 'reject', reason: i === 1 ? '兩邊的範圍都不對。' : '' };
+      });
+      return unit;
+    },
+
+    /* 同上，實體辨識已經有一項排除於資料集。 */
+    exception_excluded: function (profile, context) {
+      var unit = SIM_STATES.exceptions_many(profile, context);
+      if (unit) settleException(profile, context, unit, 'exclude_from_dataset');
+    },
+
+    /* 同上，畫面開著的時候，另一個視窗把實體辨識的一項收尾了。 */
+    exception_changed: function (profile, context) {
+      var unit = SIM_STATES.exceptions_many(profile, context);
+      if (unit) profile.afterLoad = function () { settleException(profile, context, unit, 'adopt_annotator'); };
+    },
+
+    /* 唯一的仲裁者就是審過這個單位的審核員，所以由負責人裁定，全部裁為「兩者皆非」。 */
+    leader_ruled: function (profile, context) {
+      var unit = seedReviewedUnit(profile, context, 'reviewer_chen', 'bypass');
+      if (!unit) return;
+      window.LabelSuiteAnnotationWorkspaceData.submitLeaderAdjudication(profile.id, context.runType, unit.sampleId,
+        unit.items.map(function (item) {
+          return { annotatorId: unit.identity.annotatorId, itemId: item.outKey + '::' + item.key, choice: 'reject', reason: '' };
+        }), []);
     },
 
     /* 自由文本的字數上限剛好等於預填的字數。 */

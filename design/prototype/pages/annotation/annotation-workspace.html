@@ -543,6 +543,7 @@
     .rv-finalized-summary-label { color: var(--color-text-soft); font-weight: 700; }
     .rv-finalized-summary-values { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .rv-finalized-summary-value { white-space: pre-line; overflow-wrap: anywhere; }
+    .rv-review-frozen { margin-top: 10px; font-size: 13px; color: var(--color-text-soft); }
     .rv-finalized-basis { color: var(--color-ink); }
     /* 微型衝突歷程：一列一條責任鏈，停留或聚焦時展開帳號與時間 */
     .rv-trace-row { position: relative; border-radius: var(--radius-sm); color: var(--color-ink); overflow-wrap: anywhere; }
@@ -579,6 +580,9 @@
     .rv-annotator-name { font-size: 12px; font-weight: 700; color: var(--color-ink); flex-shrink: 0; }
 
     .rv-choice-group { display: flex; gap: 6px; flex-shrink: 0; }
+    /* 仲裁與例外處置的選項帶著答案的值，長的要換行，不撐寬卡片 */
+    .rv-choice-group--wrap { flex-wrap: wrap; }
+    .rv-choice-group--wrap .mini-btn { height: auto; white-space: normal; text-align: left; overflow-wrap: anywhere; }
     /* .mini-btn 與其 variant（含 exclude_from_dataset 用的 .mini-btn-danger，issue
        singyichen/label-suite#907）在 pages/shared/button.css（#423, G-37）。本頁只留審核
        三向決策的選中狀態；hover 也要維持選中色，不被共用的 hover 蓋成主色。 */
@@ -769,6 +773,7 @@
     .history-meta { display: flex; align-items: center; gap: 8px; }
     .history-time { font-size: 11px; color: var(--color-ink-muted); }
     .history-action-badge {
+      white-space: nowrap;
       font-size: 12px;
       font-weight: 700;
       text-transform: uppercase;
@@ -778,7 +783,7 @@
       background: var(--color-surface);
       color: var(--color-text-soft);
     }
-    /* FR-086 (issue singyichen/label-suite#578): one badge per HISTORY_ACTIONS value, seven
+    /* FR-086 (issue singyichen/label-suite#578): one badge per HISTORY_ACTIONS value, eight
        pairwise-distinct semantic colors. The mapping action -> modifier
        class lives in shared/annotation-history.js; only the colors are here,
        so both themes resolve through tokens. An event whose action is
@@ -787,8 +792,10 @@
     .history-action-badge.submitted { background: var(--color-surface); color: var(--color-cta); }
     .history-action-badge.modified { background: var(--color-info-bg); color: var(--color-info); }
     .history-action-badge.accepted { background: var(--color-success-bg); color: var(--color-success); }
-    .history-action-badge.rejected { background: var(--color-error-bg); color: var(--color-error); }
     .history-action-badge.adjudicated { background: var(--color-primary-soft-bg); color: var(--color-primary-strong); }
+    .history-action-badge.bypassed { background: var(--color-error-bg); color: var(--color-error); }
+    .history-action-badge.exception-resolved { background: var(--color-accent-bg); color: var(--color-accent); }
+    .history-action-badge.excluded { background: var(--color-ink-muted); color: var(--color-white); }
     /* v3.0.0 reviewer run_type split (spec 015 FR-040): dry_run
        consensus-adjudication badge (ws-review-consensus-badge), reusing
        .history-action-badge's shape. */

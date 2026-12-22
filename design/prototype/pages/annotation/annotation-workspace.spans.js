@@ -410,6 +410,8 @@
   /* ── 序列標記 ─────────────────────────────────────────────────── */
   function sequenceState(outKey) {
     var ps = ensurePreviewState(outKey, { spans: [], pendingSelection: null, prefillErrors: [], textKey: null, _seeded: false });
+    /* 作答帶著原始文本走：清單、差異比對與仲裁都用它取出範圍的文字。 */
+    ps.textKey = getDatasetPreviewText() || '';
     if (ps._seeded || state.previewBypass[outKey]) return ps;
     ps._seeded = true;
     ps.prefillErrors = [];
