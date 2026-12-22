@@ -14,27 +14,12 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 
 import { stageOf, type StageStep } from "../stage-label";
-import {
-  annotatorGap,
-  conditionRowId,
-  poolGap,
-  publicationOption,
-  reviewerGap,
-} from "./next-step-conditions";
-import { currentRounds, poolCounts, samplePoolOf, type SamplePool } from "./sample-pool";
+import { annotatorGap, poolGap, publicationOption, reviewerGap } from "./next-step-conditions";
+import { NEXT_STEP_DESCRIPTION_ID, NEXT_STEP_HINT_ID, conditionRowId } from "./next-step-ids";
+import { latestRound, poolCounts, samplePoolOf, type SamplePool } from "./sample-pool";
 
-/** The ids of the visible sentences a disabled button can be described by. */
+/** The decision box's sentence, why a button is off while the IAA is not done. */
 export const DECISION_TITLE_ID = "overview-decision-title";
-export const NEXT_STEP_DESCRIPTION_ID = "next-step-description";
-export const NEXT_STEP_HINT_ID = "next-step-hint";
-
-/** The next-step card's title, which takes focus after a publication. */
-export const NEXT_STEP_TITLE_ID = "next-step-title";
-
-/** A publishing button's id, so focus can go back to it. */
-export function publishButtonId(kind: TaskPublicationOptionData["kind"]): string {
-  return `next-step-publish-${kind}`;
-}
 
 /** One text: its `taskDetail` key and the values it takes. */
 export interface OverviewText {
@@ -111,11 +96,6 @@ const STATE_KEY = {
   official_run_in_progress: "official",
   completed: "completed",
 } as const satisfies Record<TaskDetailDataStatus, string>;
-
-/** The current cycle's latest round, or null before its first. */
-export function latestRound(overview: TaskOverviewData): TaskTrialRoundData | null {
-  return currentRounds(overview).find((round) => round.roundNo === overview.currentRoundNo) ?? null;
-}
 
 /** The round a request was made from, as the overview showed it. */
 export type SeenRound = Pick<TaskPublicationCreate, "cycleNo" | "latestRoundNo">;

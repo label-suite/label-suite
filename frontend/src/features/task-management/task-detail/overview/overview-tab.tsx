@@ -5,9 +5,10 @@ import type { TaskDetailData, TaskOverviewData } from "@/api/generated/label-sui
 import type { ToastNotice } from "@/components/ui/toast";
 
 import { TabLoadError } from "../tab-load-error";
+import type { Translate } from "./condition-rows";
 import { DecisionBox } from "./decision-box";
 import { NextStepCard } from "./next-step-card";
-import { nextStepConditions, type Translate } from "./next-step-conditions";
+import { nextStepConditions } from "./next-step-conditions";
 import { overviewModel } from "./overview-model";
 import { OverviewMetrics } from "./overview-metrics";
 import { OverviewSection } from "./overview-section";

@@ -18,14 +18,17 @@ import type {
   TaskPublicationData,
   TaskPublicationDataResponse,
   TaskPublicationOptionData,
+  TaskProgressConditionData,
+  TaskProgressConditionDataKey,
   TaskRoundAgreementData,
+  TaskRunProgressData,
   TaskTrialRoundData,
 } from "@/api/generated/label-suite.schemas";
 
 import { i18n } from "@/lib/i18n";
 
 import { TASK_ID, taskUrl } from "../task-detail-fixtures.test-helper";
-import type { Translate } from "./next-step-conditions";
+import type { Translate } from "./condition-rows";
 
 /** The page's translate function in Traditional Chinese. */
 export const zhText: Translate = (key, options) =>
@@ -263,11 +266,64 @@ export function waitingOverview(overrides: Partial<TaskOverviewData> = {}): Task
   };
 }
 
-/** A task in its first trial round. */
+/** How many of each condition are left; null when nobody can say, which is never met. */
+export type ConditionsLeft = Partial<Record<TaskProgressConditionDataKey, number | null>>;
+
+const TRIAL_KEYS: readonly TaskProgressConditionDataKey[] = [
+  "assignedWork",
+  "submittedWork",
+  "reviewsFinalized",
+  "disputesResolved",
+  "exceptionsResolved",
+];
+
+function progressOf(conditions: TaskProgressConditionData[]): TaskRunProgressData {
+  return { canComplete: conditions.every((each) => each.met), conditions };
+}
+
+function countsLeft(
+  keys: readonly TaskProgressConditionDataKey[],
+  left: ConditionsLeft,
+): TaskProgressConditionData[] {
+  return keys.map((key) => {
+    const { [key]: actual = 0 } = left;
+    return { key, met: actual === 0, actual };
+  });
+}
+
+/** What a trial round still needs; everything not in `left` is done. */
+export function trialProgress(left: ConditionsLeft = {}): TaskRunProgressData {
+  return progressOf(countsLeft(TRIAL_KEYS, left));
+}
+
+/** What an official run still needs; everything not in `left` is done. */
+export function officialProgress(
+  left: ConditionsLeft = {},
+  qualityReady = true,
+): TaskRunProgressData {
+  return progressOf([
+    ...countsLeft(TRIAL_KEYS.slice(1), left),
+    { key: "qualityReady", met: qualityReady, actual: null },
+  ]);
+}
+
+/** A task in its first trial round, nothing submitted yet: 60 pieces of work are out. */
 export function runningOverview(overrides: Partial<TaskOverviewData> = {}): TaskOverviewData {
   return waitingOverview({
     status: "dry_run_in_progress",
     rounds: [roundData({ completedAt: null, iaaStatus: null })],
+    progress: trialProgress({ submittedWork: 60, reviewsFinalized: null, disputesResolved: null }),
+    publications: [],
+    ...overrides,
+  });
+}
+
+/** A leader's official run over the 80 items left, everything done unless overridden. */
+export function officialOverview(overrides: Partial<TaskOverviewData> = {}): TaskOverviewData {
+  return waitingOverview({
+    status: "official_run_in_progress",
+    nextRoundNo: null,
+    progress: officialProgress(),
     publications: [],
     ...overrides,
   });

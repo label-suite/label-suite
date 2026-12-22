@@ -203,7 +203,7 @@ describe("OverviewTab when the task read and the overview disagree", () => {
 
     const card = within(screen.getByTestId("next-step-card"));
     expect(card.getByRole("button", { name: "開始正式標記" })).toBeEnabled();
-    expect(card.getAllByRole("listitem")).toHaveLength(2);
+    expect(card.getAllByRole("listitem")).toHaveLength(5);
     expect(card.queryByText(/（唯讀）|只有專案負責人能操作/)).toBeNull();
   });
 });

@@ -20,8 +20,10 @@ import type {
 import type { ToastNotice } from "@/components/ui/toast";
 
 import { TASK_DETAIL_PANEL_ID } from "../visible-tabs";
-import { publicationOption, type Translate } from "./next-step-conditions";
-import { NEXT_STEP_TITLE_ID, isAtRound, publishButtonId, seenRound } from "./overview-model";
+import type { Translate } from "./condition-rows";
+import { publicationOption } from "./next-step-conditions";
+import { NEXT_STEP_TITLE_ID, actionButtonId } from "./next-step-ids";
+import { isAtRound, seenRound } from "./overview-model";
 import { keepsRevisionNotes, publicationNotice, type NoteError } from "./publication-errors";
 import type { ConfirmedPublication } from "./publish-confirm-dialog";
 import {
@@ -49,7 +51,7 @@ interface FocusTarget {
  * to the load error's Retry when the card itself is gone.
  */
 function focusCard({ kind, published }: FocusTarget): void {
-  const button = document.getElementById(publishButtonId(kind));
+  const button = document.getElementById(actionButtonId(kind));
   const usable = button instanceof HTMLButtonElement && !button.disabled && !published;
   const title = document.getElementById(NEXT_STEP_TITLE_ID);
   const retry = document.getElementById(TASK_DETAIL_PANEL_ID)?.querySelector("button");

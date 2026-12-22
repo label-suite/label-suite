@@ -13,8 +13,12 @@ import {
 import {
   draftOption,
   draftOverview,
+  computedRound,
   nextRoundOption,
   officialOption,
+  outputData,
+  OUTPUTS,
+  roundData,
   runningOverview,
   waitingOverview,
   zhText,
@@ -42,7 +46,7 @@ function draftRows(changes: ConditionChanges) {
 const NO_POOL: ConditionChanges = { officialPoolAfterSampling: { met: false, actual: null } };
 
 describe("nextStepConditions for a draft", () => {
-  it("草稿的條件都成立: three met rows in order, then the reminder", () => {
+  it("[03-03-S60] 下一步卡片列出條件: three met rows in order, then the reminder", () => {
     expect(groups(draftOverview())).toEqual([
       [
         "這個動作需要",
@@ -114,11 +118,45 @@ describe("nextStepConditions for a draft", () => {
   });
 });
 
+const PEOPLE_MET = [
+  ["met", "啟用中標記者 ≥ 3", "目前 4 位"],
+  ["met", "啟用中審核員 ≥ 1", "目前 2 位"],
+];
+
+/** The rows of the pool groups alone. */
+function poolRows(overview: TaskOverviewData) {
+  return groups(overview)
+    .filter(([title]) => title.endsWith("需要") && title.startsWith("「"))
+    .map(([, rows]) => rows);
+}
+
+/** A waiting task both of whose publications have `changes`. */
+function bothWith(changes: ConditionChanges, overrides: Partial<TaskOverviewData> = {}) {
+  return waitingOverview({
+    publications: [officialOption(changes), nextRoundOption(changes)],
+    ...overrides,
+  });
+}
+
+const reminders = (overview: TaskOverviewData) =>
+  groups(overview).find(([title]) => title === "提醒")?.[1];
+
 describe("nextStepConditions while waiting for the IAA confirmation", () => {
-  it("兩組資料池條件都成立", () => {
+  it("兩組資料池條件都成立, after what both actions need and before the reminder", () => {
     expect(groups(waitingOverview())).toEqual([
+      ["兩個動作都需要", PEOPLE_MET],
       ["「開始正式標記」需要", [["met", "正式標記池有剩餘", "剩餘 80 筆"]]],
       ["「新增試標回合 R2」需要", [["met", "抽樣後正式標記池仍有剩餘", "剩餘 60 筆"]]],
+      [
+        "提醒",
+        [
+          [
+            "reminder",
+            "IAA 無法判定",
+            "R1 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合",
+          ],
+        ],
+      ],
     ]);
   });
 
@@ -130,7 +168,7 @@ describe("nextStepConditions while waiting for the IAA confirmation", () => {
       ],
     });
 
-    expect(groups(overview).map(([, rows]) => rows)).toEqual([
+    expect(poolRows(overview)).toEqual([
       [["unmet", "正式標記池有剩餘", "正式標記池剩餘 0 筆，無法開始正式標記"]],
       [
         [
@@ -155,20 +193,90 @@ describe("nextStepConditions while waiting for the IAA confirmation", () => {
       publications: [officialOption(official), nextRoundOption(round)],
     });
 
-    const rows = nextStepConditions(overview, zhText).flatMap((group) => group.items);
-    expect(rows.map((row) => [row.status, row.value])).toEqual([
+    expect(
+      poolRows(overview)
+        .flat()
+        .map(([status, , text]) => [status, text]),
+    ).toEqual([
       ["unmet", value],
       ["unmet", value],
     ]);
-    expect(new Set(rows.map((row) => row.id)).size).toBe(2);
+    const ids = nextStepConditions(overview, zhText).flatMap((group) =>
+      group.items.map((item) => item.id),
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("人數的兩列: one annotator missing and only arbiters as reviewers", () => {
+    const [first] = groups(
+      bothWith({
+        annotators: { met: false, actual: 2 },
+        reviewers: { actual: 1 },
+        nonArbiterReviewers: { met: false, actual: 0 },
+      }),
+    );
+
+    expect(first).toEqual([
+      "兩個動作都需要",
+      [
+        ["unmet", "啟用中標記者 ≥ 3", "標記員還差 1 位"],
+        ["unmet", "啟用中審核員 ≥ 1", "至少需 1 位未被指定為仲裁者的啟用中審核員"],
+      ],
+    ]);
+  });
+
+  it.each([
+    ["pending", "IAA 計算中，完成後才能繼續", undefined],
+    ["failed", "IAA 計算失敗，請重試計算", "重試計算"],
+  ] as const)(
+    "an IAA that is %s is the first row, with a retry only after a failure, and no reminder",
+    (iaaStatus, value, retry) => {
+      const overview = bothWith(
+        { iaaComputed: { met: false } },
+        { rounds: [roundData({ iaaStatus })] },
+      );
+
+      expect(groups(overview)[0]).toEqual([
+        "兩個動作都需要",
+        [["unmet", "IAA 計算完成", value], ...PEOPLE_MET],
+      ]);
+      expect(nextStepConditions(overview, zhText)[0]?.items[0]?.action?.label).toBe(retry);
+      expect(reminders(overview)).toBeUndefined();
+    },
+  );
+
+  it("好幾種未達標時逐一提醒, one row per output type below its target", () => {
+    const overview = waitingOverview({
+      rounds: [
+        computedRound([
+          OUTPUTS.below,
+          OUTPUTS.passed,
+          outputData({ outputType: "sample_type_6", name: "關係識別", value: 0.5, met: false }),
+        ]),
+      ],
+    });
+
+    expect(reminders(overview)).toEqual([
+      ["reminder", "IAA 未達目標", "實體辨識：IAA 0.71，低於目標 0.80；只是提醒，不阻擋任何動作"],
+      ["reminder", "IAA 未達目標", "關係識別：IAA 0.50，低於目標 0.80；只是提醒，不阻擋任何動作"],
+    ]);
+  });
+
+  it("has no reminder once the latest round passed, whatever an earlier one did", () => {
+    const overview = waitingOverview({
+      currentRoundNo: 2,
+      rounds: [computedRound([OUTPUTS.below]), computedRound([OUTPUTS.passed], { roundNo: 2 })],
+    });
+
+    expect(reminders(overview)).toBeUndefined();
   });
 });
 
 describe("nextStepConditions elsewhere", () => {
   it.each<[string, TaskOverviewData]>([
     ["a reviewer", draftOverview({ publications: null })],
-    ["a running round", runningOverview()],
-    ["an official run", waitingOverview({ status: "official_run_in_progress", publications: [] })],
+    ["a reviewer of a waiting task", waitingOverview({ publications: null })],
+    ["a reviewer of a running round", runningOverview({ progress: null, publications: null })],
   ])("has no group for %s", (_name, overview) => {
     expect(groups(overview)).toEqual([]);
   });
@@ -194,14 +302,7 @@ describe("every unmet condition is explained", () => {
     expect(unmetRows(overview)).toHaveLength(1);
   });
 
-  // People do not disable the buttons here (#1147 adds their rows); the decision box says the IAA's.
-  const ELSEWHERE: readonly string[] = [
-    "annotators",
-    "reviewers",
-    "nonArbiterReviewers",
-    "iaaComputed",
-  ];
-  it.each(KEYS.filter((key) => !ELSEWHERE.includes(key)))("%s while waiting", (key) => {
+  it.each(KEYS)("%s while waiting", (key) => {
     const change = { [key]: { met: false, required: 1, actual: 0 } };
     const overview = waitingOverview({
       publications: [

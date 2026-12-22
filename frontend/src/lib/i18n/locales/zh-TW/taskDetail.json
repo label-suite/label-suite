@@ -151,7 +151,8 @@
       "addRound": "新增試標回合",
       "startOfficial": "開始正式標記",
       "markComplete": "標記完成",
-      "backToDraft": "退回草稿"
+      "backToDraft": "退回草稿",
+      "retryIaa": "重試計算"
     },
     "conditions": {
       "groups": {
@@ -173,7 +174,14 @@
         "reviewers": "啟用中審核員 ≥ 1",
         "iaaReminder": "IAA 提醒",
         "iaaBelowTarget": "IAA 未達目標",
-        "iaaUndetermined": "IAA 無法判定"
+        "iaaUndetermined": "IAA 無法判定",
+        "iaaComputed": "IAA 計算完成",
+        "assignedWork": "沒有未指派的作業",
+        "submittedWork": "標註全部送出",
+        "reviewsFinalized": "審核單位全部定稿",
+        "disputesResolved": "爭議都已仲裁",
+        "exceptionsResolved": "最終例外池已處置",
+        "qualityReady": "品質指標就緒"
       },
       "values": {
         "itemsLeft": "剩餘 {{count}} 筆",
@@ -181,7 +189,8 @@
         "iaaReminder": "第一回合結束後才會計算，不阻擋發布",
         "iaaBelowTarget": "IAA {{alpha}}，低於目標 {{target}}；只是提醒，不阻擋任何動作",
         "iaaBelowTargetNamed": "{{type}}：IAA {{alpha}}，低於目標 {{target}}；只是提醒，不阻擋任何動作",
-        "iaaUndetermined": "R{{round}} 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合"
+        "iaaUndetermined": "R{{round}} 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合",
+        "done": "已完成"
       },
       "gaps": {
         "noDataset": "這個任務還沒有資料集",
@@ -193,7 +202,20 @@
         "reviewers": "審核員還差 {{count}} 位",
         "nonArbiterReviewers": "至少需 1 位未被指定為仲裁者的啟用中審核員",
         "iaaPending": "IAA 計算中，完成後才能繼續",
-        "iaaFailed": "IAA 計算失敗，請重試計算"
+        "iaaFailed": "IAA 計算失敗，請重試計算",
+        "assignedWork": "尚有 {{count}} 筆作業未指派",
+        "submittedWork": "尚有 {{count}} 筆標註未送出",
+        "reviewsFinalized": "尚有 {{count}} 個審核單位未定稿",
+        "disputesResolvedTrial": "尚有 {{count}} 個審核單位處於爭議中，須完成仲裁",
+        "disputesResolved": "尚有 {{count}} 個審核單位處於爭議中",
+        "exceptionsResolved": "最終例外池尚有 {{count}} 項待處置",
+        "noReviewsTrial": "尚無審核資料，所有審核單位須定稿後才能完成本回合",
+        "noReviews": "尚無審核資料，所有審核單位須定稿後才能結案",
+        "noDisputesTrial": "尚無審核資料，爭議須仲裁完畢後才能完成本回合",
+        "noDisputes": "尚無審核資料，爭議須仲裁完畢後才能結案",
+        "noCount": "目前沒有資料可以計算",
+        "qualityPending": "品質指標仍在計算中，完成後才能標記完成",
+        "qualityFailed": "品質指標計算失敗，無法標記完成"
       }
     },
     "rounds": {

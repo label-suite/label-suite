@@ -15,14 +15,10 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
-import {
-  annotatorGap,
-  poolGap,
-  publicationOption,
-  reviewerGap,
-  type Translate,
-} from "./next-step-conditions";
-import { isAtRound, latestRound, type OverviewText, type SeenRound } from "./overview-model";
+import type { Translate } from "./condition-rows";
+import { annotatorGap, poolGap, publicationOption, reviewerGap } from "./next-step-conditions";
+import { isAtRound, type OverviewText, type SeenRound } from "./overview-model";
+import { latestRound } from "./sample-pool";
 
 /** One of the three revision note fields. */
 export type NoteField = keyof TaskRevisionNotes;

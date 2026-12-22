@@ -3,12 +3,14 @@
  * 文字」): checked with fixed props; which rows a task gets is next-step-conditions'.
  */
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
 import { ConditionList } from "./condition-list";
 
 const GROUPS = [
   {
+    key: "thisAction",
     title: "這個動作需要",
     items: [
       { id: "pool", status: "met", label: "正式標記池有剩餘", value: "80 筆" },
@@ -63,5 +65,56 @@ describe("ConditionList", () => {
     expect(text("condition-status")).toEqual(["已滿足", "未滿足", "提醒"]);
     expect(text("condition-label")).toEqual(["正式標記池有剩餘", "啟用中標記者 ≥ 3", "仲裁者"]);
     expect(text("condition-value")).toEqual(["80 筆", "2 位", "尚未指派"]);
+  });
+
+  describe("a row with a button", () => {
+    const RETRY = [
+      {
+        key: "both",
+        title: "兩個動作都需要",
+        items: [
+          {
+            id: "iaa",
+            status: "unmet",
+            label: "IAA 計算完成",
+            value: "IAA 計算失敗，請重試計算",
+            action: { id: "retry", label: "重試計算" },
+          },
+        ],
+      },
+    ] as const;
+    const retry = () => screen.getByRole("button", { name: "重試計算" });
+
+    it("has it after the value, and leaves its name out of the row's description", async () => {
+      const onAction = vi.fn();
+      render(
+        <>
+          <button type="button" disabled aria-describedby="iaa">
+            開始正式標記
+          </button>
+          <ConditionList groups={RETRY} onAction={onAction} />
+        </>,
+      );
+
+      expect(within(screen.getByRole("listitem")).getByRole("button")).toBe(retry());
+      expect(retry()).toHaveAttribute("id", "retry");
+      expect(screen.getByRole("button", { name: "開始正式標記" })).toHaveAccessibleDescription(
+        "未滿足 IAA 計算完成 IAA 計算失敗，請重試計算",
+      );
+      await userEvent.setup().click(retry());
+      expect(onAction).toHaveBeenCalledOnce();
+    });
+
+    it("is busy while it is being sent, and off while something else is", async () => {
+      const onAction = vi.fn();
+      const view = render(<ConditionList groups={RETRY} onAction={onAction} actionState="busy" />);
+      expect(retry()).toHaveAttribute("aria-busy", "true");
+      await userEvent.setup().click(retry());
+
+      view.rerender(<ConditionList groups={RETRY} onAction={onAction} actionState="disabled" />);
+
+      expect(retry()).toBeDisabled();
+      expect(onAction).not.toHaveBeenCalled();
+    });
   });
 });

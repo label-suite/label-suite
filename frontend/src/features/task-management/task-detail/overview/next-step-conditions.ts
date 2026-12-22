@@ -1,10 +1,10 @@
 /**
  * The next-step card's conditions as rows (trial-rounds design D3; ui-design
- * §元件樹, §「下一步」卡片（專案負責人）; spec 03-03 §概覽 第 14–20 條). The
- * backend decides what is met; this only words it. Each status has its own
- * function returning ordered groups. While waiting for the IAA confirmation
- * the full order is 「兩個動作都需要」, 「開始正式標記」, 「新增試標回合」,
- * 「提醒」; the first and the last come with the rest of that card (#1147).
+ * §「下一步」卡片; spec 03-03 §概覽 第 14–20 條). The backend decides what is
+ * met; this only words it. Each status has its own function returning ordered
+ * groups: a draft's here, a running round's and official run's in
+ * {@link completionConditions}, and while waiting for the IAA confirmation
+ * 「兩個動作都需要」, 「開始正式標記」, 「新增試標回合」, 「提醒」.
  */
 import type {
   TaskOverviewData,
@@ -13,11 +13,13 @@ import type {
   TaskPublicationOptionData,
 } from "@/api/generated/label-suite.schemas";
 
+import { reminderTexts } from "./agreement-text";
+import { completionConditions } from "./completion-conditions";
 import type { ConditionGroup, ConditionItem } from "./condition-list";
+import { conditionItem, gap, type Translate } from "./condition-rows";
+import { actionButtonId, conditionRowId } from "./next-step-ids";
 import type { OverviewText } from "./overview-model";
-
-/** The `taskDetail` translate function. */
-export type Translate = (key: string, options?: Record<string, unknown>) => string;
+import { latestRound } from "./sample-pool";
 
 /** The publication of `kind` the overview offers, or null. */
 export function publicationOption(
@@ -40,10 +42,6 @@ function poolCondition(option: TaskPublicationOptionData) {
     option,
     option.kind === "official_run" ? "officialPool" : "officialPoolAfterSampling",
   );
-}
-
-function gap(name: string, values?: OverviewText["values"]): OverviewText {
-  return { key: `overview.conditions.gaps.${name}`, ...(values === undefined ? {} : { values }) };
 }
 
 /**
@@ -85,35 +83,10 @@ export function reviewerGap(option: TaskPublicationOptionData): OverviewText | n
   return null;
 }
 
-/** The rows a disabled button can be described by. */
-export type ConditionRowName = "pool" | "annotators" | "reviewers" | "official-pool" | "round-pool";
-
-/** A row's id in the page. */
-export function conditionRowId(name: ConditionRowName): string {
-  return `next-step-condition-${name}`;
-}
-
-/** One row: unmet with its gap, or met with its current value. */
-function row(
-  t: Translate,
-  name: ConditionRowName,
-  label: OverviewText,
-  unmet: OverviewText | null,
-  met: OverviewText,
-): ConditionItem {
-  const value = unmet ?? met;
-  return {
-    id: conditionRowId(name),
-    status: unmet === null ? "met" : "unmet",
-    label: t(label.key, { ...label.values }),
-    value: t(value.key, { ...value.values }),
-  };
-}
-
 /** The row of the option's pool, saying how many items stay for the official run. */
 function poolRow(
   t: Translate,
-  name: ConditionRowName,
+  name: string,
   labelKey: string,
   option: TaskPublicationOptionData,
   draft: boolean,
@@ -122,46 +95,52 @@ function poolRow(
   const actual = pool?.actual ?? 0;
   // A round can take at most `actual` items, which already keeps one back.
   const count = option.kind === "official_run" ? actual : actual + 1 - (pool?.required ?? 0);
-  return row(t, name, { key: `overview.conditions.labels.${labelKey}` }, poolGap(option, draft), {
-    key: "overview.conditions.values.itemsLeft",
-    values: { count },
+  return conditionItem(t, {
+    name,
+    label: { key: `overview.conditions.labels.${labelKey}` },
+    unmet: poolGap(option, draft),
+    met: { key: "overview.conditions.values.itemsLeft", values: { count } },
   });
 }
 
-function draftGroups(overview: TaskOverviewData, t: Translate): ConditionGroup[] {
-  const option = publicationOption(overview, "dry_run");
-  if (option === null) return [];
+/** The two rows of the people every publication needs. */
+function peopleRows(t: Translate, option: TaskPublicationOptionData): ConditionItem[] {
   const members = (key: "annotators" | "reviewers"): OverviewText => ({
     key: "overview.conditions.values.members",
     values: { count: conditionOf(option, key)?.actual ?? 0 },
   });
   const minimum = conditionOf(option, "annotators")?.required ?? 0;
   return [
+    conditionItem(t, {
+      name: "annotators",
+      label: { key: "overview.conditions.labels.annotators", values: { count: minimum } },
+      unmet: annotatorGap(option),
+      met: members("annotators"),
+    }),
+    conditionItem(t, {
+      name: "reviewers",
+      label: { key: "overview.conditions.labels.reviewers" },
+      unmet: reviewerGap(option),
+      met: members("reviewers"),
+    }),
+  ];
+}
+
+function draftGroups(overview: TaskOverviewData, t: Translate): ConditionGroup[] {
+  const option = publicationOption(overview, "dry_run");
+  if (option === null) return [];
+  return [
     {
+      key: "thisAction",
       title: t("overview.conditions.groups.thisAction"),
-      items: [
-        poolRow(t, "pool", "officialPool", option, true),
-        row(
-          t,
-          "annotators",
-          { key: "overview.conditions.labels.annotators", values: { count: minimum } },
-          annotatorGap(option),
-          members("annotators"),
-        ),
-        row(
-          t,
-          "reviewers",
-          { key: "overview.conditions.labels.reviewers" },
-          reviewerGap(option),
-          members("reviewers"),
-        ),
-      ],
+      items: [poolRow(t, "pool", "officialPool", option, true), ...peopleRows(t, option)],
     },
     {
+      key: "reminder",
       title: t("overview.conditions.groups.reminder"),
       items: [
         {
-          id: "next-step-condition-iaa-reminder",
+          id: conditionRowId("iaa-reminder"),
           status: "reminder",
           label: t("overview.conditions.labels.iaaReminder"),
           value: t("overview.conditions.values.iaaReminder"),
@@ -171,31 +150,70 @@ function draftGroups(overview: TaskOverviewData, t: Translate): ConditionGroup[]
   ];
 }
 
+/** The row of a computation not finished yet, with a retry once it failed; none when it is done. */
+function iaaRows(
+  t: Translate,
+  option: TaskPublicationOptionData,
+  overview: TaskOverviewData,
+): ConditionItem[] {
+  if (conditionOf(option, "iaaComputed")?.met !== false) return [];
+  const failed = latestRound(overview)?.iaaStatus === "failed";
+  const row = conditionItem(t, {
+    name: "iaa",
+    label: { key: "overview.conditions.labels.iaaComputed" },
+    unmet: gap(failed ? "iaaFailed" : "iaaPending"),
+    met: { key: "overview.conditions.values.done" },
+  });
+  if (!failed) return [row];
+  const action = { id: actionButtonId("iaa_retry"), label: t("overview.actions.retryIaa") };
+  return [{ ...row, action }];
+}
+
+function reminderGroup(overview: TaskOverviewData, t: Translate): ConditionGroup[] {
+  const latest = latestRound(overview);
+  const texts = latest === null ? [] : reminderTexts(latest);
+  if (texts.length === 0) return [];
+  const items = texts.map(({ id, label, value }): ConditionItem => ({
+    id: conditionRowId(`reminder-${id}`),
+    status: "reminder",
+    label: t(label.key, { ...label.values }),
+    value: t(value.key, { ...value.values }),
+  }));
+  return [{ key: "reminder", title: t("overview.conditions.groups.reminder"), items }];
+}
+
 function waitingGroups(overview: TaskOverviewData, t: Translate): ConditionGroup[] {
   const official = publicationOption(overview, "official_run");
   const round = publicationOption(overview, "dry_run");
-  const groups: ConditionGroup[] = [];
+  const either = official ?? round;
+  if (either === null) return [];
+  const groups: ConditionGroup[] = [
+    {
+      key: "both",
+      title: t("overview.conditions.groups.both"),
+      items: [...iaaRows(t, either, overview), ...peopleRows(t, either)],
+    },
+  ];
   if (official !== null) {
     groups.push({
+      key: "startOfficial",
       title: t("overview.conditions.groups.startOfficial"),
       items: [poolRow(t, "official-pool", "officialPool", official, false)],
     });
   }
   if (round !== null) {
     groups.push({
+      key: "addRound",
       title: t("overview.conditions.groups.addRound", { n: overview.nextRoundNo }),
       items: [poolRow(t, "round-pool", "poolAfterSampling", round, false)],
     });
   }
-  return groups;
+  return [...groups, ...reminderGroup(overview, t)];
 }
 
-/**
- * The condition groups for the overview's status, in order; none for a caller
- * who cannot publish and for the statuses that show no conditions yet.
- */
+/** The condition groups for the overview's status, in order; none for a caller who may only read. */
 export function nextStepConditions(overview: TaskOverviewData, t: Translate): ConditionGroup[] {
   if (overview.status === "draft") return draftGroups(overview, t);
   if (overview.status === "waiting_iaa_confirmation") return waitingGroups(overview, t);
-  return [];
+  return completionConditions(overview, t);
 }

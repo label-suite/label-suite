@@ -151,7 +151,8 @@
       "addRound": "Add trial round",
       "startOfficial": "Start official run",
       "markComplete": "Mark complete",
-      "backToDraft": "Back to draft"
+      "backToDraft": "Back to draft",
+      "retryIaa": "Retry computation"
     },
     "conditions": {
       "groups": {
@@ -173,7 +174,14 @@
         "reviewers": "Active reviewers ≥ 1",
         "iaaReminder": "IAA reminder",
         "iaaBelowTarget": "IAA below target",
-        "iaaUndetermined": "IAA cannot be determined"
+        "iaaUndetermined": "IAA cannot be determined",
+        "iaaComputed": "IAA computation finished",
+        "assignedWork": "No unassigned assignments",
+        "submittedWork": "All annotations submitted",
+        "reviewsFinalized": "All review units finalized",
+        "disputesResolved": "All disputes arbitrated",
+        "exceptionsResolved": "Final exception pool handled",
+        "qualityReady": "Quality metrics ready"
       },
       "values": {
         "itemsLeft": "{{count}} left",
@@ -181,7 +189,8 @@
         "iaaReminder": "Computed after the first round ends; does not block publishing",
         "iaaBelowTarget": "IAA {{alpha}} is below the target {{target}}; reminder only, nothing is blocked",
         "iaaBelowTargetNamed": "{{type}}: IAA {{alpha}} is below the target {{target}}; reminder only, nothing is blocked",
-        "iaaUndetermined": "R{{round}} IAA cannot determine whether the target is met. You can start the official run directly, or add another trial round"
+        "iaaUndetermined": "R{{round}} IAA cannot determine whether the target is met. You can start the official run directly, or add another trial round",
+        "done": "Done"
       },
       "gaps": {
         "noDataset": "This task has no dataset yet",
@@ -193,7 +202,20 @@
         "reviewers": "reviewers need {{count}} more",
         "nonArbiterReviewers": "at least 1 active reviewer must not be designated as an arbiter",
         "iaaPending": "IAA computation is in progress; you can continue once it finishes",
-        "iaaFailed": "IAA computation failed. Please retry the computation"
+        "iaaFailed": "IAA computation failed. Please retry the computation",
+        "assignedWork": "{{count}} assignment(s) are still unassigned",
+        "submittedWork": "{{count}} annotation(s) are not yet submitted",
+        "reviewsFinalized": "{{count}} review unit(s) are not yet finalized",
+        "disputesResolvedTrial": "{{count}} review unit(s) are still disputed and need arbitration",
+        "disputesResolved": "{{count}} review unit(s) are still disputed",
+        "exceptionsResolved": "Final exception pool still has {{count}} pending item(s)",
+        "noReviewsTrial": "No review data yet; every review unit must be finalized before this round can complete",
+        "noReviews": "No review data yet; every review unit must be finalized before completion",
+        "noDisputesTrial": "No review data yet; every dispute must be arbitrated before this round can finish",
+        "noDisputes": "No review data yet; every dispute must be arbitrated before the task can be completed",
+        "noCount": "No data to count yet",
+        "qualityPending": "Quality metrics are still being computed; wait for them before completing",
+        "qualityFailed": "Quality metrics computation failed; cannot complete yet"
       }
     },
     "rounds": {

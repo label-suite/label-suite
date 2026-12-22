@@ -9,10 +9,9 @@ import {
   NEXT_STEP_DESCRIPTION_ID,
   NEXT_STEP_HINT_ID,
   NEXT_STEP_TITLE_ID,
-  publishButtonId,
-  type OverviewAction,
-  type OverviewNextStep,
-} from "./overview-model";
+  actionButtonId,
+} from "./next-step-ids";
+import type { OverviewAction, OverviewNextStep } from "./overview-model";
 
 /** Props of {@link NextStepCard}. */
 export interface NextStepCardProps {
@@ -60,7 +59,7 @@ function ActionButton({
   return (
     <span title={hoverHint} className="inline-flex min-w-0 max-[640px]:flex-1">
       <Button
-        id={option === null ? undefined : publishButtonId(option.kind)}
+        id={option === null ? undefined : actionButtonId(option.kind)}
         type="button"
         variant={action.variant}
         loading={sending}
