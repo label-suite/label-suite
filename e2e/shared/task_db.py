@@ -47,20 +47,24 @@ import asyncio
 import hashlib
 import io
 import json
+import logging
 import os
 import sys
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
+from pydantic import SecretStr
 from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.audit import AuditActor, AuditEvent
-from app.core.config import DatabaseSettings, Settings, load_settings
-from app.core.dataset_digest_key import resolve_dataset_digest_key
+from app.core.config import SECRET_MIN_LENGTH, DatabaseSettings, load_settings
+from app.core.dataset_digest_key import KEY_FILE_NAME
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
 from app.core.permissions import PERMISSION_REGISTRY
+from app.core.stored_secret import StoredSecretSpec, resolve_stored_secret
 from app.core.tokens import hash_token, new_opaque_token
 from app.core.upload_storage import UploadStorage
 from app.modules.account.models import User
@@ -223,15 +227,21 @@ async def _add_dataset(db: AsyncSession, args: argparse.Namespace) -> object:
     task = await _task(db, args.task)
     if task.dataset_version_id is not None:
         raise SystemExit(f"task already has a dataset: {args.task}")
-    # The full settings are needed for the storage root and the digest key; the helper
-    # serves nothing, so the origin the backend requires is a placeholder it never uses.
-    os.environ.setdefault("CORS_ALLOWED_ORIGINS", "http://localhost")
-    settings = load_settings(Settings)
-    service = DatasetImportService(
-        UploadStorage(settings.upload_storage_root),
-        resolve_dataset_digest_key(settings),
-        GUIDELINE_ATTACHMENT_POLICY,
+    # The backend's own defaults for the storage root and the Lite-tier key file, read
+    # without the full settings, which would ask for a CORS origin this helper never uses.
+    configured = os.environ.get("DATASET_DIGEST_KEY")
+    key = resolve_stored_secret(
+        load_settings(DatabaseSettings),
+        StoredSecretSpec(
+            variable="DATASET_DIGEST_KEY",
+            file_name=KEY_FILE_NAME,
+            min_length=SECRET_MIN_LENGTH,
+            configured=SecretStr(configured) if configured else None,
+            logger=logging.getLogger(__name__),
+        ),
     )
+    storage = UploadStorage(Path(os.environ.get("UPLOAD_STORAGE_ROOT", "./data/uploads")))
+    service = DatasetImportService(storage, key, GUIDELINE_ATTACHMENT_POLICY)
     file, plan = _made_up_file(args.rows)
     creator = await db.get_one(User, task.created_by_user_id)
     actor = AuditActor.user(creator.id, creator.role)
