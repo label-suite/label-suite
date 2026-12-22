@@ -2016,7 +2016,7 @@
       "id": "03-03-S372",
       "status": "partial",
       "issue": 784,
-      "note": "Added by a spec change (#1147). #1147 verifies that no value is shown as a dash; no test yet. The standard deviation for three or more annotators needs the algorithm of #784."
+      "note": "Added by a spec change (#1147). #1147 verifies that a round with two annotators is shown as a dash, and as not computable when the IAA has no result; no test yet. The standard deviation for three or more annotators needs the algorithm of #784."
     },
     {
       "id": "03-03-S373",
@@ -2035,6 +2035,12 @@
       "status": "moved",
       "issue": 1147,
       "note": "Added by a spec change (#1147). No test yet. #1147 builds the decision box of a running trial round."
+    },
+    {
+      "id": "03-03-S376",
+      "status": "partial",
+      "issue": 784,
+      "note": "Added by a spec change (#1147). #1147 verifies the wording and the result with prepared values; no test yet. The values computed from real annotations come from #784."
     },
     {
       "id": "04-01-S194",
