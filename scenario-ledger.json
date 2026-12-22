@@ -2305,6 +2305,12 @@
       "status": "moved",
       "issue": 773,
       "note": "Added by a spec change (#1214); no test yet. #773 builds the task info card."
+    },
+    {
+      "id": "04-01-S206",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
     }
   ]
 }
