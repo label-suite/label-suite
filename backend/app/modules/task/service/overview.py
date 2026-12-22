@@ -4,13 +4,18 @@
 the request. The round numbers come from the same repository read as the task header's, and
 what can be published from the same ``conditions`` the publication refuses with. What can be
 published is for the task's project leaders: the service decides from the grant's roles and
-gives everyone else ``None``. The counts come from the rounds, never from the drawn items, so
-the number of statements does not grow with either. It only reads, and reads everything from
-one ``read_snapshot``, so a publication committed meanwhile is seen whole or not at all.
+gives everyone else ``None``, and does the same with what is left of the run in progress: the
+numbers and conditions that end a round or complete the task. The agreement of a round is
+judged by ``round_agreement``; only the output types' names follow the request's language. The
+counts come from the rounds, never from the drawn items, so the number of statements does not
+grow with either. It only reads, and reads everything from one ``read_snapshot``, so a
+publication, a round that ends or a cycle that closes meanwhile is seen whole or not at all.
 """
 
 import uuid
-from typing import Annotated
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import asdict, replace
+from typing import Annotated, Any
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,25 +24,59 @@ from app.core.authz import AccessGrant
 from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
 from app.modules.task.dataset_items import DatasetItemSource
+from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.publication_checks import PublicationFacts, conditions, publication_kinds
 from app.modules.task.repository import (
+    CurrentCycle,
+    CycleRow,
     TaskSettingsRepository,
     TrialRoundRepository,
     TrialRoundRow,
 )
+from app.modules.task.round_agreement import round_agreement
+from app.modules.task.run_progress import (
+    ProgressCondition,
+    RunProgress,
+    official_conditions,
+    review_data_exists,
+    trial_conditions,
+)
 from app.modules.task.schemas import (
+    CycleCloseReason,
+    ProgressConditionKey,
     RoundIaaStatus,
+    TaskOutputAgreementData,
     TaskOverviewData,
+    TaskProgressConditionData,
     TaskPublicationConditionData,
     TaskPublicationOptionData,
+    TaskRoundAgreementData,
+    TaskRunCycleData,
+    TaskRunProgressData,
     TaskTrialRoundData,
 )
 from app.modules.task.service.dataset_sources import get_dataset_item_source
 from app.modules.task.service.publication_facts import PublicationFactsReader
+from app.modules.task.service.run_progress_reader import RunProgressReader, running_run
 from app.modules.task.statuses import TaskStatus, as_task_status
 from app.modules.task.work_states import RunType
 
 __all__ = ["TaskOverviewService", "get_task_overview_service"]
+
+
+_CLOSE_REASONS: Mapping[str, CycleCloseReason] = {
+    "rejected": "returned_to_draft",
+    "completed": "completed",
+}
+"""How the overview names each stored ``close_reason``."""
+
+_REVIEW_KEYS: frozenset[ProgressConditionKey] = frozenset({"reviewsFinalized", "disputesResolved"})
+"""The conditions that say nothing before the run's first submission."""
+
+
+def _has_value(result: Mapping[str, Any] | None) -> bool:
+    entries = [] if result is None else result.get("per_output") or []
+    return any(entry.get("status") == "computed" for entry in entries)
 
 
 def _iaa_status(row: TrialRoundRow) -> RoundIaaStatus | None:
@@ -45,19 +84,46 @@ def _iaa_status(row: TrialRoundRow) -> RoundIaaStatus | None:
     if row.completed_at is None:
         return None
     if row.iaa_status == "done":
-        return "computed" if row.has_value else "uncomputable"
+        return "computed" if _has_value(row.result) else "uncomputable"
     return "failed" if row.iaa_status == "failed" else "pending"
 
 
-def _round(row: TrialRoundRow) -> TaskTrialRoundData:
-    return TaskTrialRoundData(
-        cycle_no=row.cycle_no,
-        round_no=row.round_no,
-        item_count=row.item_count,
-        annotators_per_item=row.annotators_per_item,
-        completed_at=row.completed_at,
-        iaa_status=_iaa_status(row),
-        agreement=None,
+def _cycles(rows: Iterable[CycleRow]) -> list[TaskRunCycleData]:
+    """Return each cycle once, in the order of ``rows``."""
+    return [
+        TaskRunCycleData(
+            cycle_no=row.cycle_no,
+            closed_at=row.closed_at,
+            close_reason=None if row.close_reason is None else _CLOSE_REASONS[row.close_reason],
+            rejection_reason=row.rejection_reason if row.close_reason == "rejected" else None,
+        )
+        for row in dict.fromkeys(rows)
+    ]
+
+
+def _shown(
+    listed: Sequence[ProgressCondition], progress: RunProgress | None
+) -> list[ProgressCondition]:
+    """Return the conditions as shown: nothing to review yet is unknown, not done.
+
+    The completion check still counts these as they are. The two never disagree on the whole,
+    because some work is not submitted then.
+    """
+    if progress is None or review_data_exists(progress):
+        return list(listed)
+    return [
+        replace(condition, met=False, actual=None) if condition.key in _REVIEW_KEYS else condition
+        for condition in listed
+    ]
+
+
+def _progress_data(listed: Sequence[ProgressCondition]) -> TaskRunProgressData:
+    return TaskRunProgressData(
+        can_complete=all(condition.met for condition in listed),
+        conditions=[
+            TaskProgressConditionData(key=condition.key, met=condition.met, actual=condition.actual)
+            for condition in listed
+        ],
     )
 
 
@@ -98,21 +164,28 @@ class TaskOverviewService:
     Args:
         db: The request's session; only read.
         source: Where the task's dataset is read.
+        catalog: The platform's output types, only for their names.
     """
 
-    def __init__(self, db: AsyncSession, *, source: DatasetItemSource) -> None:
+    def __init__(
+        self, db: AsyncSession, *, source: DatasetItemSource, catalog: OutputTypeCatalog
+    ) -> None:
         self._db = db
         self._tasks = TaskSettingsRepository(db)
         self._rounds = TrialRoundRepository(db)
         self._facts = PublicationFactsReader(db, source)
+        self._progress = RunProgressReader(db)
+        self._catalog = catalog
 
-    async def get(self, grant: AccessGrant) -> TaskOverviewData:
+    async def get(self, grant: AccessGrant, locale: str) -> TaskOverviewData:
         """Return the granted task's rounds, counts and, for its leaders, what is next.
 
         Args:
             grant: The ``task.detail.view`` grant of the task-scoped request.
+            locale: The request's language, for the output types' names.
 
         Raises:
+            LookupError: A round lacks what its publication must have frozen.
             NotFoundError: The task does not exist or was archived after the grant.
             ValueError: The grant is not task-scoped.
             Exception: Whatever a read raises, unchanged.
@@ -120,9 +193,9 @@ class TaskOverviewService:
         if grant.task_id is None:
             raise ValueError("the task overview needs a task-scoped grant")
         async with read_snapshot(self._db):
-            return await self._read(grant, grant.task_id)
+            return await self._read(grant, grant.task_id, locale)
 
-    async def _read(self, grant: AccessGrant, task_id: uuid.UUID) -> TaskOverviewData:
+    async def _read(self, grant: AccessGrant, task_id: uuid.UUID, locale: str) -> TaskOverviewData:
         """Read and compose the overview; every read belongs to the caller's snapshot."""
         task = await self._tasks.find_settings(task_id)
         if task is None:
@@ -141,6 +214,8 @@ class TaskOverviewService:
             options = [_option(kind, facts, next_no) for kind in kinds]
         else:
             dataset = await self._facts.dataset(task.id, cycle)
+        progress = await self._run_progress(task.id, status, cycle) if leads else None
+        rows = await self._rounds.rounds(task.id)
         total = None if dataset is None else dataset.item_count
         used = None if cycle is None else cycle.used_items
         return TaskOverviewData(
@@ -153,16 +228,64 @@ class TaskOverviewService:
             official_pool_item_count=(
                 None if total is None or used is None else max(total - used, 0)
             ),
-            cycles=[],
-            rounds=[_round(row) for row in await self._rounds.rounds(task.id)],
-            progress=None,
+            cycles=_cycles(row.cycle for row in rows),
+            rounds=[self._round(row, locale) for row in rows],
+            progress=progress,
             publications=options if leads else None,
         )
+
+    async def _run_progress(
+        self, task_id: uuid.UUID, status: TaskStatus, cycle: CurrentCycle | None
+    ) -> TaskRunProgressData | None:
+        """Return what is left of the run in progress, ``None`` when none is."""
+        if status not in ("dry_run_in_progress", "official_run_in_progress"):
+            return None
+        run = running_run(status, cycle)
+        progress = await self._progress.read(task_id, None if run is None else run.id)
+        if status == "dry_run_in_progress":
+            listed = trial_conditions(progress)
+        else:
+            latest = None if cycle is None else cycle.latest_round
+            listed = official_conditions(progress, None if latest is None else latest.iaa_status)
+        return _progress_data(_shown(listed, progress))
+
+    def _round(self, row: TrialRoundRow, locale: str) -> TaskTrialRoundData:
+        iaa_status = _iaa_status(row)
+        computed = iaa_status in ("computed", "uncomputable")
+        return TaskTrialRoundData(
+            cycle_no=row.cycle.cycle_no,
+            round_no=row.round_no,
+            item_count=row.item_count,
+            annotators_per_item=row.annotators_per_item,
+            completed_at=row.completed_at,
+            iaa_status=iaa_status,
+            agreement=self._agreement(row, locale) if computed else None,
+        )
+
+    def _agreement(self, row: TrialRoundRow, locale: str) -> TaskRoundAgreementData:
+        agreement = round_agreement(row.output_types, row.result, row.targets)
+        return TaskRoundAgreementData(
+            result=agreement.result,
+            met_count=agreement.met_count,
+            threshold_count=agreement.threshold_count,
+            outputs=[
+                TaskOutputAgreementData(
+                    name=self._name(output.output_type, locale), **asdict(output)
+                )
+                for output in agreement.outputs
+            ],
+        )
+
+    def _name(self, output_type: str, locale: str) -> str:
+        """Return the output type's name, or its key once the platform no longer lists it."""
+        known = self._catalog.is_known(output_type)
+        return self._catalog.name(output_type, locale) if known else output_type
 
 
 def get_task_overview_service(
     db: Annotated[AsyncSession, Depends(get_db)],
     source: Annotated[DatasetItemSource, Depends(get_dataset_item_source)],
+    catalog: Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)],
 ) -> TaskOverviewService:
     """FastAPI dependency: a ``TaskOverviewService`` over the request's session."""
-    return TaskOverviewService(db, source=source)
+    return TaskOverviewService(db, source=source, catalog=catalog)

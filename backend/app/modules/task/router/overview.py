@@ -17,6 +17,7 @@ from app.modules.task.router.common import (
     DetailGrant,
     TaskId,
     headers,
+    locale_of,
     no_store,
 )
 from app.modules.task.schemas import TaskOverviewData
@@ -44,6 +45,6 @@ async def get_task_overview(
     The names of the output types follow the request's language. A task that does
     not exist, is archived or that the caller holds no role in is reported as not found.
     """
-    data = await service.get(grant)
+    data = await service.get(grant, locale_of(request))
     no_store(response, by_language=True)
     return ok(data, request)

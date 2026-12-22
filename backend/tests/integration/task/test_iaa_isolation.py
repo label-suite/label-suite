@@ -1,12 +1,12 @@
 """An annotator reaches nothing about the IAA computation (design D10; Hard Rule 6).
 
 Spec ``iaa-calculation`` "計算狀態與結果只給專案負責人與審核員". The one place that carries a
-round's computation status is the overview, and the one that starts a computation is the
-retry; an annotator and a non-member are refused both. The other endpoints gain nothing: the
-same annotator reads every task and dashboard endpoint before and after the rounds exist, and
-the exported document is searched by name. Only names are searched, never the whole text: the
-status value ``waiting_iaa_confirmation`` is no leak. Each search is also run on a sample that
-holds ``iaaStatus``, to show that it can fail.
+round's computation status and its result is the overview, and the one that starts a
+computation is the retry; an annotator and a non-member are refused both. The other endpoints
+gain nothing: the same annotator reads every task and dashboard endpoint before and after the
+rounds exist, and the exported document is searched by name. Only names are searched, never the
+whole text: the status value ``waiting_iaa_confirmation`` is no leak. Each search is also run on
+a sample that holds ``iaaStatus``, to show that it can fail.
 """
 
 import json
@@ -46,7 +46,12 @@ from tests.support.trial_rounds import add_trial_round
 
 pytestmark = pytest.mark.integration
 
-FORBIDDEN_TEXT = ("0.8231", "stand_in", "stand-in/1", "unsupported_shape", "scripted/1")
+COMPUTATION_DETAILS = ("stand_in", "stand-in/1", "unsupported_shape", "scripted/1")
+"""What nobody is told: reasons, failure codes and algorithms."""
+
+FORBIDDEN_TEXT = ("0.8231", *COMPUTATION_DETAILS)
+"""What an annotator is not told either: the value."""
+
 IAA_NAMES = (
     "iaaStatus",
     "/api/v1/tasks/{taskId}/task-iaa-retries",
@@ -203,10 +208,10 @@ async def _compute(
     return job_id
 
 
-async def test_a_leader_and_a_reviewer_see_only_how_far_the_computation_is(
+async def test_a_leader_and_a_reviewer_see_the_result_and_not_how_it_was_computed(
     client: httpx.AsyncClient, account_db: AsyncSession, worker: LabelSuiteCelery
 ) -> None:
-    """Scenario: 專案負責人與審核員只看得到計算狀態."""
+    """Scenario: 專案負責人與審核員看得到結果而看不到計算的細節."""
     selectors = [
         scripted_selector(ScriptedCalculator([value(0.8231)]), "single_label"),
         scripted_selector(ScriptedCalculator([value(1.0)]), "single_label", stand_in_enabled=True),
@@ -234,7 +239,11 @@ async def test_a_leader_and_a_reviewer_see_only_how_far_the_computation_is(
         assert response.status_code == 200, response.text
         rounds = response.json()["data"]["rounds"]
         assert [r["iaaStatus"] for r in rounds] == ["computed", "uncomputable", "failed"]
-        for text in (*FORBIDDEN_TEXT, *forbidden):
+        agreements = [r["agreement"] for r in rounds]
+        assert [a and a["outputs"][0]["value"] for a in agreements] == [0.8231, None, None]
+        assert agreements[1] is not None
+        assert agreements[2] is None
+        for text in (*COMPUTATION_DETAILS, *forbidden):
             assert text not in response.text
 
 

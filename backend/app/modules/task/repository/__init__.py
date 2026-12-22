@@ -53,6 +53,7 @@ from app.modules.task.repository.rosters import (
 )
 from app.modules.task.repository.rounds import (
     CurrentCycle,
+    CycleRow,
     LatestRound,
     TrialRoundRepository,
     TrialRoundRow,
@@ -76,6 +77,7 @@ __all__ = [
     "AnnotationWorkRepository",
     "AsyncIaaJobRepository",
     "CurrentCycle",
+    "CycleRow",
     "CycleValues",
     "PublicationRepository",
     "PublishedRun",
