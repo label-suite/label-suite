@@ -23,7 +23,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import Settings
 from app.main import create_app
-from tests.conftest import ALLOWED_ORIGIN, TEST_AUTH_SECRET, TEST_DATABASE_URL
+from tests.conftest import (
+    ALLOWED_ORIGIN,
+    TEST_AUTH_SECRET,
+    TEST_DATABASE_URL,
+    TEST_DATASET_DIGEST_KEY,
+)
 from tests.integration.conftest import CLOSED_LOCAL_PORT
 
 pytestmark = pytest.mark.integration
@@ -55,6 +60,7 @@ def _settings(database_url: str, tmp_path: Path) -> Settings:
         database_url=database_url,
         sqlite_path=tmp_path / "unused.db",
         auth_secret=SecretStr(TEST_AUTH_SECRET),
+        dataset_digest_key=SecretStr(TEST_DATASET_DIGEST_KEY),
     )
 
 
@@ -263,6 +269,7 @@ def _clear_service_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         "SQLITE_PATH",
         "CORS_ALLOW_CREDENTIALS",
         "AUTH_SECRET",
+        "DATASET_DIGEST_KEY",
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
         "GOOGLE_REDIRECT_URI",
@@ -322,6 +329,7 @@ async def test_production_tier_with_database_url(
     monkeypatch.setenv("SQLITE_PATH", str(lite))
     monkeypatch.setenv("DATABASE_URL", _with_scheme(scheme))
     monkeypatch.setenv("AUTH_SECRET", TEST_AUTH_SECRET)
+    monkeypatch.setenv("DATASET_DIGEST_KEY", TEST_DATASET_DIGEST_KEY)
 
     async with _serve(create_app()) as http:
         response = await http.get(HEALTH_PATH)

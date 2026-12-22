@@ -28,7 +28,12 @@ from pydantic import SecretStr
 from app.core.config import LogLevel, Settings
 from app.core.middleware import route_template
 from app.main import create_api_router, create_app
-from tests.conftest import ALLOWED_ORIGIN, TEST_AUTH_SECRET, make_test_settings
+from tests.conftest import (
+    ALLOWED_ORIGIN,
+    TEST_AUTH_SECRET,
+    TEST_DATASET_DIGEST_KEY,
+    make_test_settings,
+)
 from tests.integration.conftest import CLOSED_LOCAL_PORT
 from tests.integration.uvicorn_process import start_healthy_uvicorn
 from tests.probe import (
@@ -268,6 +273,7 @@ async def test_unreachable_database_leaves_one_warning_record_with_the_trace_id(
         database_url=f"postgresql://u:p@127.0.0.1:{CLOSED_LOCAL_PORT}/x",
         sqlite_path=tmp_path / "unused.db",
         auth_secret=SecretStr(TEST_AUTH_SECRET),
+        dataset_digest_key=SecretStr(TEST_DATASET_DIGEST_KEY),
     )
     app = create_app(settings)
     tap = LogTap(capture_logs(settings))

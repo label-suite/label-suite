@@ -48,13 +48,14 @@ PLACEHOLDER_SETTINGS = Settings(
     database_url=None,
     sqlite_path=Path("./data/label_suite.db"),
     # Random per run and never used to sign anything: it only keeps create_app from
-    # reading or writing the Lite-tier secret file (system-design §AUTH_SECRET 的來源).
+    # reading or writing the Lite-tier secret files (system-design §AUTH_SECRET 的來源).
     auth_secret=SecretStr(secrets.token_urlsafe(48)),
+    dataset_digest_key=SecretStr(secrets.token_urlsafe(48)),
 )
 """Fixed settings for the export. Every field is set explicitly, so no
 environment variable can change the document; none of them reaches the schema,
 no database is opened because the lifespan never runs, and no secret file is
-touched because ``auth_secret`` is set."""
+touched because both secrets are set."""
 
 
 def render_openapi(app: FastAPI) -> str:

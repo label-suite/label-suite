@@ -27,13 +27,14 @@ BIND_ATTEMPTS = 5
 """How many ports ``start_healthy_uvicorn`` tries before it reports the port race as a failure."""
 _PORT_TAKEN = "address already in use"
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-_SCRUBBED = {
+SCRUBBED_ENVIRONMENT = {
     "DATABASE_URL",
     "TEST_DATABASE_URL",
     "LOG_LEVEL",
     "SQLITE_PATH",
     "FORWARDED_ALLOW_IPS",
     "AUTH_SECRET",
+    "DATASET_DIGEST_KEY",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
     "GOOGLE_REDIRECT_URI",
@@ -80,7 +81,7 @@ def scrubbed_env(tmp_path: Path, cors_origin: str, **extra: str) -> dict[str, st
     The child gets its own ``SQLITE_PATH`` under ``tmp_path`` and ``cors_origin`` as the
     only allowed origin; ``extra`` adds or overrides further variables.
     """
-    env = {key: value for key, value in os.environ.items() if key not in _SCRUBBED}
+    env = {key: value for key, value in os.environ.items() if key not in SCRUBBED_ENVIRONMENT}
     env["CORS_ALLOWED_ORIGINS"] = cors_origin
     env["SQLITE_PATH"] = str(tmp_path / "app.db")
     env.update(extra)

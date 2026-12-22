@@ -8,7 +8,7 @@ import logging
 
 from pydantic import SecretStr
 
-from app.core.config import AUTH_SECRET_MIN_LENGTH, Settings
+from app.core.config import SECRET_MIN_LENGTH, Settings
 from app.core.stored_secret import StoredSecretSpec, resolve_stored_secret
 
 __all__ = ["KEY_FILE_NAME", "resolve_auth_secret"]
@@ -43,7 +43,7 @@ def resolve_auth_secret(settings: Settings) -> SecretStr:
         StoredSecretSpec(
             variable="AUTH_SECRET",
             file_name=KEY_FILE_NAME,
-            min_length=AUTH_SECRET_MIN_LENGTH,
+            min_length=SECRET_MIN_LENGTH,
             configured=settings.auth_secret,
             logger=logger,
         ),
