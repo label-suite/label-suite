@@ -32,10 +32,10 @@
 
 遵守它的元件（兩個以上）：
 
-- [Spinner](components/spinner.md)：取代送出鈕的文字，帶 `aria-label="載入中"`（`design/prototype/pages/account/login.html:703`）
-- [Button](components/button.md)：`.btn-loading` 以 `opacity: .7` ＋ `pointer-events: none` 表示送出中（`design/prototype/components-showcase.html:214`）
+- [Spinner](components/spinner.md)：取代送出鈕的文字，帶 `aria-label="載入中"`（`design/prototype/pages/account/login.html:715`）
+- [Button](components/button.md)：`.btn-loading` 以 `opacity: .7` ＋ `pointer-events: none` 表示送出中（`design/prototype/components-showcase.html:215`）
 
-引用處：`design/prototype/pages/account/profile.html:355`（「UXC-06 / MASTER Loading state: opacity-70 + spinner while pending」）、`:1562`（「loading state + double-submission guard while the (simulated) request runs」）、`:1605`。
+引用處：`design/prototype/pages/account/profile.html:362`（「UXC-06 / MASTER Loading state: opacity-70 + spinner while pending」）、`:1605`（「loading state + double-submission guard while the (simulated) request runs」）、`:1648`。
 
 **已知缺口**：`.btn-loading` 只關掉滑鼠（`pointer-events: none`），**沒有加 `disabled`**，所以鍵盤仍然按得動——防護只擋得住一半（[`design-gaps.md`](design-gaps.md) G-06）。
 
@@ -50,7 +50,7 @@
 | warning | 8000ms |
 | error | **0 ＝ 只能手動關** |
 
-依據：`design/prototype/components-showcase.html:1508`（`TOAST_DURATIONS`），`:1552` 的 `if (duration)` 讓 `0` 落到「不設計時器」。單一實例靠 `:1549` 的 `replaceChildren()`——是覆蓋，不是佇列。
+依據：`design/prototype/components-showcase.html:1535`（`TOAST_DURATIONS`），`:1579` 的 `if (duration)` 讓 `0` 落到「不設計時器」。單一實例靠 `:1576` 的 `replaceChildren()`——是覆蓋，不是佇列。
 
 遵守它的元件：[Toast](components/toast.md) 本身，以及 [App Shell](components/app-shell.md) 的通知（待 b2 核對是否同一套）。
 
@@ -60,18 +60,18 @@
 
 **b4 核對**：`dataset/dataset-analysis-list` 照抄 `TOAST_DURATIONS`（`design/prototype/pages/dataset/dataset-analysis-list.js:25`），遵守。`dataset/dataset-analysis-detail` 原本有 toast 的 markup 與關閉鈕，卻沒有任何程式顯示它；#423 已刪掉，本頁不用 toast，不適用 → [`design-gaps.md`](design-gaps.md) G-55。
 
-這是 prototype 引用最多的一條 `UXC-07`：42 處裡獨佔 **20 處**，其中 4 處在 `components-showcase.html`（`:144`、`:402`、`:1124`、`:1507`），`:144` 甚至把它寫進正典 CSS 區塊的標頭。
+這是 prototype 引用最多的一條 `UXC-07`：42 處裡獨佔 **20 處**，其中 4 處在 `components-showcase.html`（`:145`、`:403`、`:1151`、`:1534`），`:145` 甚至把它寫進正典 CSS 區塊的標頭。
 
 ## UXC-08：Skeleton 尺寸要貼合載入後的內容
 
 骨架的尺寸要照著載入後真正會出現的東西量，**以防 layout shift**。
 
-依據：`design/prototype/components-showcase.html:1135`（「尺寸須貼合載入後內容以防 layout shift（UXC-08）」）。
+依據：`design/prototype/components-showcase.html:1162`（「尺寸須貼合載入後內容以防 layout shift（UXC-08）」）。
 
 遵守它的元件：
 
-- [Skeleton](components/skeleton.md)：A variant 的 `.skeleton-line.title` 220×20、`.body` 12px、`.body.short` 65%；B variant 的 `.skel-avatar` 72×72、`.skel-input` 42px、`.skel-btn` 90×40（`components-showcase.html:449`–`:451`、`:464`–`:467`）
-- [Avatar](components/avatar.md)：`account/profile` 的 `.avatar-preview` 與 `.skel-avatar` **都是 72×72**（`profile.html:149`、`:568`），骨架和載入後的頭像一樣大——這是本批次找到最乾淨地遵守 UXC-08 的一處
+- [Skeleton](components/skeleton.md)：A variant 的 `.skeleton-line.title` 220×20、`.body` 12px、`.body.short` 65%；B variant 的 `.skel-avatar` 72×72、`.skel-input` 42px、`.skel-btn` 90×40（`components-showcase.html:450`–`:452`、`:465`–`:468`）
+- [Avatar](components/avatar.md)：`account/profile` 的 `.avatar-preview` 與 `.skel-avatar` **都是 72×72**（`profile.html:150`、`:575`），骨架和載入後的頭像一樣大——這是本批次找到最乾淨地遵守 UXC-08 的一處
 
 **這條約定解釋了為什麼 Skeleton 的尺寸不該 token 化**：它們是逐處量出來的，不是設計刻度。
 
@@ -79,7 +79,7 @@
 
 清單頁的 `q`／`keyword`、`status`、`limit`／`page` 這類狀態寫進網址，重新整理與分享連結都能回到同一個畫面；頁碼式表格記頁次 `page`（從 1 起算），不記 `offset`（API 的 `offset` 由前端共用 hook 換算，見 [F4](../../docs/development/rules/frontend-agent-rules.mdx#f4-狀態的三個去處)）。
 
-依據：`design/prototype/pages/admin/user-management.html:960`（「URL state (UXC-11): q / role / status / limit / page」）、`pages/annotation/annotation-list.html:1114`（「filter/search/pagination live in the URL (limit/page…」）、`components-showcase.html:1181`（「行為契約見 UXC-11（limit/page、URL 同步）」）。
+依據：`design/prototype/pages/admin/user-management.html:960`（「URL state (UXC-11): q / role / status / limit / page」）、`pages/annotation/annotation-list.html:1114`（「filter/search/pagination live in the URL (limit/page…」）、`components-showcase.html:1208`（「行為契約見 UXC-11（limit/page、URL 同步）」）。
 
 遵守它的元件：[Pagination](components/pagination.md)、[List Toolbar](components/list-toolbar.md)。兩者在 b1 都**沒有可重現的視圖**（showcase 只展示版面、不展示網址行為），所以這一條在本批次只記到契約層。
 
@@ -147,7 +147,7 @@
 
 遵守它的元件：
 
-- [Input](components/input.md)：`annotation/annotation-workspace` 的理由輸入框，`input` 事件一有非空白的值就隱藏錯誤（`syncOnInput`，`design/prototype/pages/annotation/annotation-workspace.config.js:761`–`:767`）；帳號頁的 `.field-error` 同樣在 `input` 事件清掉（`account/login.html:654`–`:663`、`account/register.html:768`–`:774`、`account/reset-password.html:780`–`:785`）
-- [Alert Banner](components/alert-banner.md)：`account/register` 一開始打字就把表單層級的錯誤橫幅收起來（`register.html:776`）
+- [Input](components/input.md)：`annotation/annotation-workspace` 的理由輸入框，`input` 事件一有非空白的值就隱藏錯誤（`syncOnInput`，`design/prototype/pages/annotation/annotation-workspace.config.js:761`–`:767`）；帳號頁的 `.field-error` 同樣在 `input` 事件清掉（`account/login.html:666`–`:675`、`account/register.html:784`–`:790`、`account/reset-password.html:818`–`:823`）
+- [Alert Banner](components/alert-banner.md)：`account/register` 一開始打字就把表單層級的錯誤橫幅收起來（`register.html:792`）
 
 只清**錯誤**，不清值，也不在輸入當下重新驗證——那會變成檢查就驗證，違反 UXC-04。

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="../shared/sidebar.css" />
   <link rel="stylesheet" href="../shared/button.css" />
   <link rel="stylesheet" href="../shared/card.css" />
+  <link rel="stylesheet" href="../shared/policy-consent.css" />
   <script src="../../assets/theme-fouc.js"></script>
   <style>
     /* ── Design Tokens ─────────────────────────────────────────── */
@@ -300,6 +301,12 @@
 
     .google-account,
     .google-no-unlink { font-size: 13px; color: var(--color-text-soft); }
+
+    /* ── 隱私政策與使用條款（label-suite/label-suite#1243） ───────── */
+    .policy-section[hidden] { display: none; }
+    .policy-section .policy-line { font-size: 14px; line-height: 1.6; }
+    .policy-section .policy-next { color: var(--color-ink-muted); }
+    .policy-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; font-size: 14px; }
 
     .email-change-btn:focus {
       outline: 2px solid var(--color-primary);
@@ -666,6 +673,7 @@
   <!-- ═══════════════════════════════════════════════════════════ -->
   <div id="sharedSidebarMount"></div>
   <script src="../shared/sidebar.js"></script>
+  <script src="../shared/policy-consent.js"></script>
   <script>
     window.LabelSuiteSharedSidebar.mountSidebar({
       mountId: 'sharedSidebarMount',
@@ -1082,6 +1090,19 @@
           </div>
         </section>
 
+        <!-- ──────────────────────────────────────────────────────── -->
+        <!-- 隱私政策與使用條款（最後一個區塊）                       -->
+        <!-- 規格 07-06 §個人設定的同意狀態：只能看，不能在這裡同意或 -->
+        <!-- 撤回。文字由 paintPolicySection() 填；功能關閉時不顯示。 -->
+        <!-- ──────────────────────────────────────────────────────── -->
+        <section class="section-card policy-section" id="policy-section" data-testid="policy-section" aria-labelledby="policySectionTitle">
+          <h2 class="section-title" id="policySectionTitle">隱私政策與使用條款</h2>
+          <p class="section-desc" id="policySectionDesc">查看你同意過的版本與時間</p>
+          <p class="policy-line" id="policyStatus" data-testid="policy-status"></p>
+          <p class="policy-line policy-next" id="policyNext" data-testid="policy-next"></p>
+          <div class="policy-links" id="policyLinks"></div>
+        </section>
+
       </div><!-- /liveState -->
 
       <!-- ──────────────────────────────────────────────────────── -->
@@ -1453,6 +1474,28 @@
       document.getElementById('apDark').setAttribute('aria-label', t('prefApDarkAria'));
       document.getElementById('savePwLabel').textContent =
         currentState === 'sso' ? t('savePwLabelSSO') : t('savePwLabel');
+      paintPolicySection();
+    }
+
+    /* 規格 07-06 §個人設定的同意狀態 第 1～3 條的三種狀態：沒帶參數 = 同意過目前的版本；
+       `?sim_consent=updated` 同意過 v1、目前是 v2；`?sim_consent=first` 沒有任何紀錄。 */
+    function paintPolicySection() {
+      const consent = window.LabelSuitePolicyConsent;
+      const version = consent.getVersion();
+      const outdated = consent.consentState === 'updated';
+      const status = consent.consentState === 'first'
+        ? consent.text(lang, 'profileNone')
+        : consent.text(lang, 'profileAgreed', {
+            time: consent.formatTime(outdated ? '2026-06-01T09:15:00+08:00' : '2026-12-22T14:30:00+08:00'),
+            version: outdated ? version.previous : version.current,
+          });
+      document.getElementById('policy-section').hidden = consent.docs.length === 0;
+      document.getElementById('policySectionTitle').textContent = consent.text(lang, 'profileTitle');
+      document.getElementById('policySectionDesc').textContent = consent.text(lang, 'profileDesc');
+      document.getElementById('policyStatus').textContent = status;
+      document.getElementById('policyNext').textContent = consent.text(lang, 'profileOutdated', { version: version.current });
+      document.getElementById('policyNext').hidden = !outdated;
+      document.getElementById('policyLinks').replaceChildren(...consent.docs.map((doc) => consent.link(doc, lang)));
     }
 
     document.getElementById('langToggle').addEventListener('click', () => {
