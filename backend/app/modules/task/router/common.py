@@ -12,7 +12,6 @@ from typing import Annotated, Any
 
 from fastapi import Depends, Path, Request, Response
 from fastapi.exceptions import RequestValidationError
-from pydantic import ValidationError
 
 from app.core.authz import AccessGrant, require_permission
 from app.core.i18n import MessageCatalog
@@ -20,7 +19,7 @@ from app.core.permissions import PermissionKey
 from app.core.schemas import ErrorResponse, RequestModel
 from app.modules.task.errors import TaskSettingsRequestTooLargeError
 from app.modules.task.multipart_form import bounded_chunks, declared_size
-from app.modules.task.request_paths import declared_loc
+from app.modules.task.request_body import validated_body
 from app.modules.task.schemas import TASK_SETTINGS_REQUEST_MAX_BYTES
 
 __all__ = [
@@ -119,16 +118,4 @@ async def read_json_body[M: RequestModel](request: Request, model: type[M]) -> M
     body = bytearray()
     async for chunk in bounded_chunks(request, limit, too_large=TaskSettingsRequestTooLargeError):
         body.extend(chunk)
-    try:
-        return model.model_validate_json(bytes(body))
-    except ValidationError as exc:
-        raise RequestValidationError(
-            [
-                {
-                    "loc": ("body", *declared_loc(model, error["loc"])),
-                    "msg": error["msg"],
-                    "type": error["type"],
-                }
-                for error in exc.errors()
-            ]
-        ) from None
+    return validated_body(model, bytes(body))

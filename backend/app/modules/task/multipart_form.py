@@ -29,7 +29,6 @@ from typing import Any, BinaryIO
 from anyio import CancelScope
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
-from pydantic import ValidationError
 from starlette.datastructures import FormData, Headers, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
@@ -41,7 +40,7 @@ from app.modules.task.creation_options import (
     GUIDELINE_ATTACHMENTS_MAX_COUNT,
 )
 from app.modules.task.errors import TaskCreateInvalidError, TaskCreateRequestTooLargeError
-from app.modules.task.request_paths import declared_loc
+from app.modules.task.request_body import validated_body
 from app.modules.task.schemas import ATTACHMENT_GROUPS, TaskCreateAttachment
 from app.modules.task.service.problems import problem_detail
 from app.modules.task.task_create_rules import CreateProblem
@@ -311,19 +310,7 @@ def _fields[M: RequestModel](form: FormData, limits: FormLimits, model: type[M])
         text: str | bytes = sent.file.read(limits.payload_max_bytes + 1)
     else:
         text = sent
-    try:
-        return model.model_validate_json(text)
-    except ValidationError as exc:
-        raise RequestValidationError(
-            [
-                {
-                    "loc": ("body", _PAYLOAD, *declared_loc(model, error["loc"])),
-                    "msg": error["msg"],
-                    "type": error["type"],
-                }
-                for error in exc.errors()
-            ]
-        ) from None
+    return validated_body(model, text, _PAYLOAD)
 
 
 def _files(

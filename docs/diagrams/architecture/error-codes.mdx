@@ -157,7 +157,6 @@ updatedAt: '2026-12-22'
 | `code` | 多了什麼 | 位置（`field`） |
 | :--- | :--- | :--- |
 | `TASK_CREATE_INVALID` | 欄位不在檔案裡：`not_a_column` | `payload.fieldRoles.<序號>`、`payload.listTitle`、`payload.threadFields.<固定的欄位名>` |
-| `TASK_CREATE_INVALID` | 資料列來源的鍵含 NUL：`invalid_characters` | `payload.rowSource.<序號>` |
 | `TASK_CREATE_INVALID` | 抽樣筆數不小於平台數出來的總筆數：`out_of_range` | `payload.samplingValue` |
 | `TASK_CREATE_INVALID` | 整體：`incomplete_dataset`、`total_too_large`、`too_many_records`、`too_few_records` | `payload.dataset` 或 `datasetFiles` |
 | `TASK_CREATE_INVALID` | 檔案：`unsupported_format`、`too_large`、`not_utf8`、`invalid_json`、`record_source_missing`、`columns_differ`、`too_many_columns`、`column_name_too_long`、`duplicate_field` | `datasetFiles.<檔案序號>` |
@@ -168,6 +167,7 @@ updatedAt: '2026-12-22'
 
 - 檔案序號從 0 起，和附件相同；行序與來源順序從 1 起，和規格相同。
 - 不必讀檔就看得出來的先回，那時不讀檔；檔案或證明文件的段數、檔名與 `payload.dataset` 的形狀不對是 `422 VALIDATION_FAILED`。
+- 任務要存的文字含 `U+0000` 時資料庫存不下，`request_body.py` 在規則檢查之前回 `422 VALIDATION_FAILED`、代碼 `invalid_characters`：有用途的欄位是 `payload.fieldRoles.<序號>`，清單標題、對話串欄位、`payload.rowSource.<序號>`、任務名稱與兩段說明在各自的位置，整份設定只到 `payload.config`。設定分頁的儲存與試算相同，JSON 的 body 沒有 `payload.`。沒有用途的欄位不查，名稱照原樣匯入。
 - 每一個檔案的每一種代碼最多列前 20 筆，整個回應最多 200 項。
 - `getTaskDatasetLineage` 回既有的 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
 
@@ -184,6 +184,7 @@ updatedAt: '2026-12-22'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 任務要存的文字含 `U+0000` 時回 `422 VALIDATION_FAILED` 的 `invalid_characters`，建立與設定分頁相同；單一檔案或來源檔合計超過上限時，收檔當下就停（[§帶資料集的建立](#帶資料集的建立)） | PostgreSQL 寫入時的 `500`；`payload.rowSource` 的 `400`；整份收完才檢查大小 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 發布因測試集缺答案被擋時的 `missing_answer_total` 與 `missing_answer` 已落地：代碼、位置與上限 50 項和規劃相同，兼任標記員的專案負責人只有總筆數（[§帶資料集的建立](#帶資料集的建立)） | 發布那一列的「規劃中」 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 帶資料集的建立已落地並依實作校正：檔案數超過上限是 `422`，不是 `too_many_files`；多 `payload.rowSource` 的 `invalid_characters` 與證明文件自己的位置（[§帶資料集的建立](#帶資料集的建立)） | 同日規劃列的建立那一半 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 帶資料集的建立與發布被擋的位置（規劃，待實作後依程式校正）：不新增錯誤碼，`TASK_CREATE_INVALID` 與 `TASK_PUBLICATION_INVALID` 多規則代碼；位置只有檔案序號、行序與清單序號；缺答案的位置只給按下發布的專案負責人（[§帶資料集的建立](#帶資料集的建立)） | `dataset_not_ready` 不說是哪一筆 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
