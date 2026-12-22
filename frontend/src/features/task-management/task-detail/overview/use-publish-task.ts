@@ -12,11 +12,14 @@
  *   ({@link readTaskAndOverview}).
  * - All of it is kept in the publish store, so leaving the page and coming
  *   back finds a send still out, or the key to send again with.
+ * - A `401` asks for the session again, from here and not from the page, which
+ *   may have been left by then.
  * - Without an answer nothing is read again: a failing read would replace the
  *   page, and with it the notes still to be sent.
  */
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 
+import { isAuthError } from "@/api/api-error";
 import {
   getGetTaskMemberOverviewQueryKey,
   getGetTaskSettingsDetailQueryKey,
@@ -37,7 +40,7 @@ import {
   usePublishWork,
   type PublishAttempt,
 } from "./publish-store";
-import { readTaskAndOverview } from "./read-together";
+import { readTaskAndOverview, recheckSession } from "./read-together";
 
 /** What is published: the kind, the latest round on screen and the revision notes. */
 export type PublishRequest = TaskPublicationCreate;
@@ -63,7 +66,8 @@ export interface PublishTask {
 /** The publishing action for `taskId`, whose state is the work under `key`. */
 export function usePublishTask(key: string, taskId: string): PublishTask {
   const queryClient = useQueryClient();
-  const { mutateAsync } = useCreateTaskPublication();
+  // Not kept once the page is gone: the request holds the revision notes (Hard Rule 6).
+  const { mutateAsync } = useCreateTaskPublication({ mutation: { gcTime: 0 } });
   const { sending } = usePublishWork(key);
   const pathId = encodeURIComponent(taskId);
 
@@ -87,6 +91,9 @@ export function usePublishTask(key: string, taskId: string): PublishTask {
       return { ok: true, publication: answer.data };
     } catch (error) {
       const failure = classifyPublicationError(error);
+      if (isAuthError(error) && !(await recheckSession(queryClient))) {
+        return { ok: false, failure, overview: null };
+      }
       const overview = failure.kind === "unknown" ? null : await readAgain();
       return { ok: false, failure, overview };
     }

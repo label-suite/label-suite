@@ -14,16 +14,22 @@ import {
   draftOverview,
   overviewError,
   overviewHandler,
+  publicationData,
   publicationHandler,
   runningOverview,
   waitingOverview,
 } from "@/features/task-management/task-detail/overview/overview-fixtures.test-helper";
+import { getPublishWork } from "@/features/task-management/task-detail/overview/publish-store";
+import { settingsEditKey } from "@/features/task-management/task-detail/settings/settings-edit-store";
 import {
+  TASK_ID,
   TASK_NAME,
+  getTaskHandler,
   taskData,
   taskUrl,
 } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
 import { server } from "@/test/msw-server";
+import { signedOutHandlers } from "@/test/session-fixtures";
 
 import {
   DETAIL_URL,
@@ -234,5 +240,128 @@ describe("nothing to lose", () => {
 
     expect(detailTab()?.unsaved).toBe(false);
     expect(asksBeforeUnload()).toBe(false);
+  });
+});
+
+/** A gate a handler waits at until the test opens it. */
+function gate() {
+  let open = (): void => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { opened, open };
+}
+
+/** The page's key in the publish store, taken while its tab is open. */
+function workKey(): string {
+  return settingsEditKey(detailTab()?.id ?? "", TASK_ID);
+}
+
+const refused = () => overviewError(401, "AUTH_REQUIRED");
+
+describe("the session ending while publishing", () => {
+  it.each([
+    ["at publishing", true, false],
+    ["at the reading afterwards", false, true],
+    ["at both", true, true],
+  ])("goes to sign-in, not to a task error, and forgets the notes: %s", async (_at, send, read) => {
+    const user = setup();
+    await typeNotes(user);
+    await user.type(screen.getByRole("textbox", { name: /指引異動摘要/ }), "測試用的指引異動");
+    const key = workKey();
+    server.use(
+      ...signedOutHandlers(),
+      publicationHandler(send ? refused() : publicationData({ roundNo: 2 })).handler,
+      ...(read ? [overviewHandler(refused()).handler, http.get(taskUrl(), () => refused())] : []),
+    );
+
+    await user.click(screen.getByRole("button", { name: "建立 R2" }));
+
+    await waitFor(() => {
+      expect(currentUrl()).toBe("/account/login");
+    });
+    expect(screen.queryByText("任務詳情載入失敗")).toBeNull();
+    expect(getWorkspaceTabsSnapshot().state.tabs).toEqual([]);
+    expect(getPublishWork(key)).toEqual(getPublishWork("nothing"));
+  });
+
+  it("forgets them too when the page was already left", async () => {
+    const user = setup();
+    await typeNotes(user);
+    const key = workKey();
+    const held = gate();
+    server.use(
+      http.post(`${taskUrl()}/task-publications`, async () => {
+        await held.opened;
+        return refused();
+      }),
+    );
+    await user.type(screen.getByRole("textbox", { name: /指引異動摘要/ }), "測試用的指引異動");
+    await user.click(screen.getByRole("button", { name: "建立 R2" }));
+    await act(() => currentRouter().navigate("/dashboard/dashboard"));
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    expect(getPublishWork(key).notes.texts.priorRoundFindings).toBe(FINDINGS);
+
+    server.use(...signedOutHandlers());
+    held.open();
+
+    await waitFor(() => {
+      expect(currentUrl()).toBe("/account/login");
+    });
+    expect(getPublishWork(key)).toEqual(getPublishWork("nothing"));
+  });
+});
+
+describe("coming back while the task and the overview are read together", () => {
+  it.each([
+    ["the task", "the overview"],
+    ["the overview", "the task"],
+  ])("shows neither alone when %s answers before %s", async (first) => {
+    const user = setup();
+    await openOn(draftOverview());
+    const task = gate();
+    const overview = gate();
+    const reads = { task: 0, overview: 0 };
+    const after = {
+      task: getTaskHandler(taskData({ status: "dry_run_in_progress", currentRoundNo: 1 })),
+      overview: overviewHandler(runningOverview()),
+    };
+    server.use(
+      publicationHandler(publicationData()).handler,
+      after.task.handler,
+      after.overview.handler,
+    );
+    // Runs before the answers above, which take over once the gate is open.
+    server.use(
+      http.get(taskUrl(), async () => {
+        reads.task += 1;
+        await task.opened;
+      }),
+      http.get(`${taskUrl()}/task-overview`, async () => {
+        reads.overview += 1;
+        await overview.opened;
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "新增試標回合 R1" }));
+    await waitFor(() => {
+      expect(reads).toEqual({ task: 1, overview: 1 });
+    });
+
+    await leaveAndReturn(user);
+    await screen.findByTestId("next-step-card");
+    (first === "the task" ? task : overview).open();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const header = screen.getByRole("heading", { level: 1 }).parentElement;
+    expect(header).toHaveTextContent("草稿");
+    expect(screen.getByTestId("overview-decision")).toHaveTextContent("尚未建立試標回合");
+    expect(reads).toEqual({ task: 1, overview: 1 });
+
+    (first === "the task" ? overview : task).open();
+
+    await waitFor(() => {
+      expect(header).toHaveTextContent("試標階段 · 第 1 回合");
+    });
+    expect(screen.getByTestId("overview-decision")).toHaveTextContent("R1 進行中");
   });
 });
