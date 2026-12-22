@@ -40,9 +40,9 @@
 
 ## 5. 內容框、維度與自由文字
 
-- [ ] 5.1 內容框與對話串：`preview/preview-content.tsx`、`preview/dialogue-thread.tsx`，以及 `preview/span-parts.tsx` 的 `OmittedSource`（內容太大沒有帶回來時的提示，框與內容框相同，只改內距）。先寫失敗的斷言：`preview/label-preview-panel.test.tsx` 的原文、背景參考、對話串各一，`preview/span-sources.test.tsx` 的 `OmittedSource` 一則。驗證：`pnpm --filter frontend exec vitest run src/features/task-management/task-new/label-config/preview` [@frontend-developer]
-- [ ] 5.2 維度與滑桿（D4）：`preview/dimension-preview.tsx`、`preview/regression-slider.tsx`；不改 `frontend/src/components/ui/color-dot.tsx`、`input.tsx`。先在 `preview/dimension-preview.test.tsx` 寫失敗的斷言：名稱、圓點、下限、目前數值與它的位置（最小、中間、最大）、輸入框；雙向同步、小數與校正的既有測試不改而通過。驗證：同 5.1 [@frontend-developer]
-- [ ] 5.3 自由文字（D4）：`preview/free-text-preview.tsx` 的兩段說明、作答框與字數；不改 `frontend/src/components/ui/textarea.tsx`。先在 `preview/free-text-preview.test.tsx` 寫失敗的斷言；字數維持靠右（P2）。驗證：同 5.1 [@frontend-developer]
+- [x] 5.1 內容框與對話串：`preview/preview-content.tsx`、`preview/dialogue-thread.tsx`，以及 `preview/span-parts.tsx` 的 `OmittedSource`（內容太大沒有帶回來時的提示，框與內容框相同，只改內距）。先寫失敗的斷言：`preview/label-preview-panel.test.tsx` 的原文、背景參考、對話串各一，`preview/span-sources.test.tsx` 的 `OmittedSource` 一則。驗證：`pnpm --filter frontend exec vitest run src/features/task-management/task-new/label-config/preview` [@frontend-developer]
+- [x] 5.2 維度與滑桿（D4）：`preview/dimension-preview.tsx`、`preview/regression-slider.tsx`；不改 `frontend/src/components/ui/color-dot.tsx`、`input.tsx`。先在 `preview/dimension-preview.test.tsx` 寫失敗的斷言：名稱、圓點、下限、目前數值與它的位置（最小、中間、最大）、輸入框；雙向同步、小數與校正的既有測試不改而通過。驗證：同 5.1 [@frontend-developer]
+- [x] 5.3 自由文字（D4）：`preview/free-text-preview.tsx` 的兩段說明、作答框與字數；不改 `frontend/src/components/ui/textarea.tsx`。先在 `preview/free-text-preview.test.tsx` 寫失敗的斷言；字數維持靠右（P2）。驗證：同 5.1 [@frontend-developer]
 
 ## 6. 計算樣式的 E2E 與原型比對
 

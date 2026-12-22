@@ -322,4 +322,26 @@ describe("LabelPreviewPanel", () => {
     expect(plainClasses(panel, /^p[xy]?-/)).toEqual(["px-(--space-md)", "py-3"]);
     expect(plainClasses(panel, /^gap-/)).toEqual(["gap-2.5"]);
   });
+
+  it("frames the input, the background and a dialogue alike, 14px 16px inside", () => {
+    const BOX = /^(?:border|rounded|bg|p[xy]?)(?:-|$)/;
+    const FRAME = ["bg-card", "border", "border-border", "px-4", "py-3.5", "rounded-(--radius-md)"];
+    const { unmount } = renderPreview(
+      ["free_text"],
+      previewRecord({ text: "原文", context: "背景" }, { text: "input", context: "evidence" }),
+    );
+    for (const name of ["原文", "背景"]) {
+      const block = screen.getByText(name);
+      expect(plainClasses(block, BOX)).toEqual(FRAME);
+      expect(plainClasses(block, /^leading-/)).toEqual(["leading-(--leading-body)"]);
+    }
+    unmount();
+
+    const turns = [{ utt_id: "u1", speaker: "A", text: "你好", reply_to: null }];
+    renderPreview(
+      ["single_label"],
+      previewRecord({ turns }, { turns: "input" }, CONFIRMED_DIALOGUE),
+    );
+    expect(plainClasses(screen.getByTestId("dialogue-thread-preview"), BOX)).toEqual(FRAME);
+  });
 });

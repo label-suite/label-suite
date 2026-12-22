@@ -90,6 +90,12 @@ function useSliderValue(min: number, max: number, step: number, initial: number 
 }
 
 /**
+ * The width of the browser's own slider thumb, in pixels. The thumb's centre
+ * travels the track less half of it at each end, so the value above it does too.
+ */
+const THUMB = 18;
+
+/**
  * One dimension's slider row (ui-design §八種預覽互動「單維度」): the minimum,
  * a native range slider with the current value above its thumb, and a number
  * box. It starts at the prefilled value, or in the middle without one.
@@ -104,19 +110,23 @@ export function RegressionSlider({
 }: RegressionSliderProps) {
   const { t } = useTranslation("taskNew");
   const slider = useSliderValue(min, max, step, initial);
-  const share = ((slider.value - min) / (max - min)) * 100;
+  const share = (slider.value - min) / (max - min);
 
   return (
     <div
       style={cssVar("--dimension-color", color)}
-      className="flex items-center gap-(--space-sm) text-(length:--text-label)"
+      className="flex items-end gap-(--space-sm) text-(length:--text-label)"
     >
-      <span className="shrink-0 text-muted-foreground">{min}</span>
-      <div className="relative flex-1 pt-6">
+      <span className="min-w-6 shrink-0 pb-px text-center leading-(--leading-body-zh) text-muted-foreground">
+        {min}
+      </span>
+      <div className="relative min-w-0 flex-1 pt-8">
         <output
           aria-live="polite"
-          style={{ left: `${String(share)}%` }}
-          className="absolute top-0 -translate-x-1/2 rounded-(--radius-sm) border border-(--dimension-color) bg-card px-1.5 text-(--dimension-color)"
+          style={{
+            left: `calc(${String(THUMB / 2)}px + (100% - ${String(THUMB)}px) * ${String(share)})`,
+          }}
+          className="absolute top-0 -translate-x-1/2 rounded-(--radius-sm) border border-(--dimension-color) bg-card min-w-7.5 px-1.75 py-0.5 text-center leading-(--leading-normal) font-bold text-(--dimension-color) after:absolute after:top-full after:left-1/2 after:size-1.5 after:-translate-x-1/2 after:-translate-y-0.75 after:rotate-45 after:border-r after:border-b after:border-(--dimension-color) after:bg-card"
         >
           {slider.value}
         </output>
@@ -127,7 +137,7 @@ export function RegressionSlider({
           max={max}
           step={slider.dragging ? step : "any"}
           value={slider.value}
-          className="w-full accent-(--dimension-color)"
+          className="block w-full accent-(--dimension-color)"
           onChange={slider.onSlider}
           onKeyDown={slider.onSliderKey}
           onPointerDown={() => {
@@ -148,7 +158,7 @@ export function RegressionSlider({
         max={max}
         step="any"
         value={slider.typed}
-        className="h-8 w-20 shrink-0"
+        className="h-9.5 w-17 shrink-0 rounded-(--radius-sm) px-2 py-1.5 text-center text-(length:--text-meta) font-semibold"
         onChange={slider.onBox}
         onBlur={slider.commit}
         onKeyDown={slider.onBoxKey}
