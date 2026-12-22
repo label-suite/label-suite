@@ -10,7 +10,8 @@ so a tree without them would fail every test for a reason none of them is about.
 same reason ``account`` keeps its ``service`` and ``repository`` as packages, with
 ``repository/account_lock.py``, the ``service/account_gate.py`` that imports it (the one
 import the account write gate contract lets through, ``ACCOUNT_GATE_EXEMPTION``) and
-``tasks.py``, all of which that contract names.
+``tasks.py``, all of which that contract names; and ``dataset`` holds the two modules whose
+importers are limited, the protected model with its repository and the scoring reads.
 """
 
 import os
@@ -55,6 +56,9 @@ ACCOUNT_GATE_EXEMPTION = (
     "app.modules.account.service.account_gate -> app.modules.account.repository.account_lock"
 )
 """The one import of the account row lock ``pyproject.toml`` lets through (#1017)."""
+
+PRIVATE_ITEMS = "Only the private item repository reads protected dataset content"
+SCORING_ACCESS = "Only registered scoring jobs import dataset scoring access"
 
 # Third-party packages each entry owns; must equal that contract's forbidden_modules (design D4).
 ENTRY_THIRD_PARTY: dict[str, set[str]] = {
@@ -103,6 +107,7 @@ def build_tree(root: Path, modules: tuple[str, ...] = ("health", "other")) -> No
     write_operation_log_exemption(root)
     write_task_settings_exemption(root)
     write_account_gate(root)
+    write_dataset_boundary(root)
 
 
 def write_operation_log_exemption(root: Path) -> None:
@@ -162,6 +167,29 @@ def write_account_gate(root: Path) -> None:
         "from app.modules.account.repository.account_lock import AccountRowLock\n",
     )
     write(root, "app/modules/account/tasks.py", "")
+
+
+def write_dataset_boundary(root: Path) -> None:
+    """Add a ``dataset`` whose packages hold the protected model and who may import it.
+
+    ``repository/private_items.py`` is the one importer of ``models/private_items.py``, and
+    ``service/scoring_access.py``, which nobody may import yet, reads through it.
+    """
+    for relative, content in {
+        "__init__.py": "",
+        "models/__init__.py": "from app.core.base import Base\n",
+        "models/private_items.py": "class DatasetItemPrivate: ...\n",
+        "repository/__init__.py": "",
+        "repository/private_items.py": (
+            "from app.modules.dataset.models.private_items import DatasetItemPrivate\n"
+        ),
+        "repository/versions.py": "from app.modules.dataset.models import Base\n",
+        "service/__init__.py": "from app.modules.dataset.repository.versions import Base\n",
+        "service/scoring_access.py": (
+            "from app.modules.dataset.repository.private_items import DatasetItemPrivate\n"
+        ),
+    }.items():
+        write(root, f"app/modules/dataset/{relative}", content)
 
 
 def run_lint_imports(cwd: Path) -> subprocess.CompletedProcess[str]:

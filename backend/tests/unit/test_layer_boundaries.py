@@ -25,9 +25,11 @@ from tests.unit.import_tree import (
     MAIL,
     MAIL_MODULES,
     OIDC,
+    PRIVATE_ITEMS,
     ROUTER_MAIL,
     ROUTER_PROTECTED,
     SCHEDULER_MODULES,
+    SCORING_ACCESS,
     append,
     build_tree,
     load_contracts,
@@ -56,6 +58,8 @@ EXPECTED_CONTRACTS = {
     MAIL_MODULES,
     SCHEDULER_MODULES,
     ACCOUNT_GATE,
+    PRIVATE_ITEMS,
+    SCORING_ACCESS,
 }
 
 
@@ -356,8 +360,8 @@ def test_scheduler_package_reaching_a_module_through_a_relay_package_fails(
     assert f"{SCHEDULER_MODULES} BROKEN" in result.stdout
 
 
-def test_the_real_backend_has_fourteen_contracts() -> None:
-    assert len(load_contracts()) == 14
+def test_the_real_backend_has_sixteen_contracts() -> None:
+    assert len(load_contracts()) == 16
 
 
 LOCK_IMPORT = "from app.modules.account.repository.account_lock import AccountRowLock"
@@ -418,3 +422,59 @@ def test_a_service_importing_the_gate_passes(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stdout
     assert f"{ACCOUNT_GATE} KEPT" in result.stdout
+
+
+# --- protected dataset content (dataset-import, Hard Rule 6) ----------------------------
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "app/modules/dataset/repository/versions.py",
+        "app/modules/task/service/publication.py",
+        "app/modules/task/router.py",
+        "app/modules/dataset/models/__init__.py",
+        "app/worker.py",
+    ],
+    ids=["another-repository", "task-service", "task-router", "models-package", "worker"],
+)
+def test_importing_the_protected_model_elsewhere_fails(tmp_path: Path, relative: str) -> None:
+    """Scenario: 一般程式碰受保護的模型時檢查失敗."""
+    build_tree(tmp_path)
+    if not (tmp_path / relative).exists():
+        write(tmp_path, relative, "")
+    append(
+        tmp_path,
+        relative,
+        "from app.modules.dataset.models.private_items import DatasetItemPrivate",
+    )
+
+    result = run_lint_imports(tmp_path)
+
+    assert result.returncode != 0
+    assert f"{PRIVATE_ITEMS} BROKEN" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "app/modules/task/service/scoring.py",
+        "app/modules/task/tasks.py",
+        "app/modules/dataset/service/__init__.py",
+        "app/worker.py",
+    ],
+    ids=["task-service", "unregistered-job", "public-interface", "worker"],
+)
+def test_importing_the_scoring_reads_without_registration_fails(
+    tmp_path: Path, relative: str
+) -> None:
+    """Scenario: 一般程式用計分的讀取時檢查失敗."""
+    build_tree(tmp_path)
+    if not (tmp_path / relative).exists():
+        write(tmp_path, relative, "")
+    append(tmp_path, relative, "import app.modules.dataset.service.scoring_access")
+
+    result = run_lint_imports(tmp_path)
+
+    assert result.returncode != 0
+    assert f"{SCORING_ACCESS} BROKEN" in result.stdout

@@ -45,3 +45,27 @@ def test_any_other_cross_module_import_still_fails(
 
     assert result.returncode != 0
     assert f"{INDEPENDENCE} BROKEN" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("relative", "imported"),
+    [
+        ("app/modules/task/service/task_create.py", "app.modules.dataset.repository"),
+        ("app/modules/task/service/publication.py", "app.modules.dataset.service"),
+        ("app/modules/dataset/service/importing.py", "app.modules.task"),
+    ],
+    ids=["past-the-public-interface", "a-service-without-exemption", "the-other-way-round"],
+)
+def test_a_task_reaches_a_dataset_only_through_its_public_interface(
+    tmp_path: Path, relative: str, imported: str
+) -> None:
+    """Scenario: 任務只能經資料集的公開介面使用它."""
+    build_tree(tmp_path)
+    path = tmp_path / relative
+    existing = path.read_text() if path.exists() else ""
+    write(tmp_path, relative, f"{existing}import {imported}\n")
+
+    result = run_lint_imports(tmp_path)
+
+    assert result.returncode != 0
+    assert f"{INDEPENDENCE} BROKEN" in result.stdout

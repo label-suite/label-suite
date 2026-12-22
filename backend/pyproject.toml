@@ -264,6 +264,23 @@ ignore_imports = [
     "app.modules.account.service.account_gate -> app.modules.account.repository.account_lock",
 ]
 
+# Protected dataset content (#1199, Hard Rule 6). The answers, the splits and the other
+# protected values have a model of their own, and one repository module is the only importer
+# of it, so no other query can be written that selects them. The reads for background scoring
+# are importable by nobody until a scoring job is registered in SCORING_READ_GRANTS; that job
+# is then added to allowed_importers here as well (ADR-006 D4).
+[[tool.importlinter.contracts]]
+name = "Only the private item repository reads protected dataset content"
+type = "protected"
+protected_modules = ["app.modules.dataset.models.private_items"]
+allowed_importers = ["app.modules.dataset.repository.private_items"]
+
+[[tool.importlinter.contracts]]
+name = "Only registered scoring jobs import dataset scoring access"
+type = "protected"
+protected_modules = ["app.modules.dataset.service.scoring_access"]
+allowed_importers = []
+
 [tool.coverage.run]
 source = ["app"]
 branch = true
