@@ -266,6 +266,7 @@
       padding: 9px 12px;
       border: 1px solid var(--color-border-control);
       border-radius: var(--radius-md);
+      font-family: inherit;
       font-size: 14px;
       color: var(--color-ink);
       background: var(--color-white);
@@ -984,6 +985,7 @@
     .leader-adjudication-answers { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--space-sm); margin: 6px 0 8px; font-size: 13px; }
     .leader-adjudication-answers dt { color: var(--color-text-soft); }
     .leader-adjudication-answers dd { margin: 0; color: var(--color-ink); font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+    .leader-adjudication-choices { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
     .md-id-cell { font-family: var(--font-mono); font-size: 12px; font-weight: 700; white-space: nowrap; }
     .md-text-cell { font-size: 13px; max-width: 280px; }
     .md-chips { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -2921,6 +2923,7 @@
       mdPrevPageAria: '上一頁',
       mdNextPageAria: '下一頁',
       wlPaginationTpl: '共 {total} 筆 · 第 {page} / {totalPages} 頁',
+      wlPageSizeLabelText: '每頁顯示',
       wlPageSizeLabel: ' 筆/頁',
       wlPrevPageAria: '上一頁',
       wlNextPageAria: '下一頁',
@@ -3624,6 +3627,7 @@
       mdPrevPageAria: 'Previous page',
       mdNextPageAria: 'Next page',
       wlPaginationTpl: 'Total {total} · Page {page} / {totalPages}',
+      wlPageSizeLabelText: 'Rows per page',
       wlPageSizeLabel: ' / page',
       wlPrevPageAria: 'Previous page',
       wlNextPageAria: 'Next page',
@@ -4023,6 +4027,10 @@
        two stretches it actually was; the hours still add up to 1.8. */
     { date: '2026-04-21', memberEmail: 'iris@labelsuite.io', memberName: 'Iris Tsai', loginAt: '15:08', logoutAt: '16:20', durationHours: 1.2, annotatedCount: null, reviewedCount: 7, arbitratedCount: null, stage: 'official' },
     { date: '2026-04-21', memberEmail: 'iris@labelsuite.io', memberName: 'Iris Tsai', loginAt: '16:25', logoutAt: '17:21', durationHours: 0.6, annotatedCount: null, reviewedCount: null, arbitratedCount: 2, stage: 'official' },
+    /* §工時紀錄 第 5 條（#771 G1、G2）：`logoutAt: null` 是沒有明確登出，`durationHours: null`
+       是沒有可信的工作區間。兩件事各自獨立，所以各有一列。 */
+    { date: '2026-04-22', memberEmail: 'olivia.lin@labelsuite.io', memberName: 'Olivia Lin', loginAt: '09:00', logoutAt: null, durationHours: 2.5, annotatedCount: 40, reviewedCount: null, arbitratedCount: null, stage: 'official' },
+    { date: '2026-04-23', memberEmail: 'derek.yeh@labelsuite.io', memberName: 'Derek Yeh', loginAt: '13:05', logoutAt: '17:40', durationHours: null, annotatedCount: 26, reviewedCount: null, arbitratedCount: null, stage: 'official' },
   ];
   var WORK_LOG_ENTRIES_BY_TASK = {
     T014: [
@@ -6341,6 +6349,7 @@ function interpolate(template, payload) {
     setText('workLogSummaryAnnotatedLabel', t('workLogSummaryAnnotatedLabel'));
     setText('workLogSummaryReviewedLabel', t('workLogSummaryReviewedLabel'));
     setText('workLogSummarySpeedLabel', t('workLogSummarySpeedLabel'));
+    setText('wlPageSizeLabelText', t('wlPageSizeLabelText'));
     setText('workLogAlertTitle', t('workLogAlertTitle'));
     setText('workLogEmptyTitle', t('workLogEmptyTitle'));
     setText('workLogBackToOverviewBtn', t('workLogBackToOverviewBtn'));
@@ -11440,6 +11449,8 @@ function interpolate(template, payload) {
 
       var choice = '';
       var buttons = [];
+      var choices = document.createElement('div');
+      choices.className = 'leader-adjudication-choices';
       var reason = document.createElement('textarea');
       var confirm = document.createElement('button');
       /* Q45 (label-suite/label-suite#170): 第 7 條 -- a missing reason must not
@@ -11458,16 +11469,21 @@ function interpolate(template, payload) {
           btn.textContent = t(pair[1]);
           btn.addEventListener('click', function() {
             choice = pair[0];
-            buttons.forEach(function(b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+            buttons.forEach(function(b) {
+              b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+              b.classList.toggle('mini-btn-primary', b === btn);
+            });
             syncConfirm();
           });
           buttons.push(btn);
-          row.appendChild(btn);
+          choices.appendChild(btn);
         });
+      row.appendChild(choices);
 
       reason.setAttribute('data-leader-adjudication-reason', '');
+      reason.className = 'input-textarea';
       reason.rows = 2;
-      reason.style.cssText = 'display:block;width:100%;margin:6px 0;font:inherit;';
+      reason.style.cssText = 'display:block;margin:6px 0;';
       reason.placeholder = t('leaderAdjudicationReasonPlaceholder');
       reason.setAttribute('aria-label', t('leaderAdjudicationReasonPlaceholder'));
       /* No input listener: syncConfirm() no longer reads the reason, so
@@ -11549,7 +11565,21 @@ function interpolate(template, payload) {
     });
   }
 
+  /* §工時紀錄 第 5 條、Q16（#771 G2）：不可信的工作時長是 `null`，不拿來加總、不拿來
+     除，也不由登入登出時間回推。 */
+  function hasTrustedDuration(entry) {
+    return typeof entry.durationHours === 'number';
+  }
+
+  /* 一列可信的都沒有就是 `null`（顯示「未知」），不是 0（#771 裁定 2）。 */
+  function sumTrustedDuration(entries) {
+    var trusted = entries.filter(hasTrustedDuration);
+    if (!trusted.length) return null;
+    return trusted.reduce(function(sum, entry) { return sum + entry.durationHours; }, 0);
+  }
+
   function formatWorkLogDuration(hours) {
+    if (hours === null) return t('speedUnknown');
     var totalMinutes = Math.round(hours * 60);
     var durationHours = Math.floor(totalMinutes / 60);
     var durationMinutes = totalMinutes % 60;
@@ -11557,19 +11587,19 @@ function interpolate(template, payload) {
   }
 
   function getOnlineDurationMinutes(entry) {
-    if (!entry.loginAt || !entry.logoutAt) return 0;
+    if (!entry.logoutAt) return null;
     var login = entry.loginAt.split(':').map(Number);
     var logout = entry.logoutAt.split(':').map(Number);
-    if (login.length < 2 || logout.length < 2) return 0;
     return Math.max(0, ((logout[0] * 60) + logout[1]) - ((login[0] * 60) + login[1]));
   }
 
   function formatWorkLogLoginLogout(entry) {
-    return (entry.loginAt || '--:--') + ' / ' + (entry.logoutAt || '--:--');
+    return entry.loginAt + ' / ' + (entry.logoutAt || t('speedUnknown'));
   }
 
   function formatWorkLogOnlineDuration(entry) {
     var totalMinutes = getOnlineDurationMinutes(entry);
+    if (totalMinutes === null) return t('speedUnknown');
     var hours = Math.floor(totalMinutes / 60);
     var minutes = totalMinutes % 60;
     return interpolate(t('workLogOnlineDurationTpl'), { hours: hours, minutes: minutes });
@@ -11637,16 +11667,14 @@ function interpolate(template, payload) {
        `—`/omission for that and 未知 for "there is such a column but it
        cannot be computed". */
     var lines = WORK_LOG_SPEED_KINDS.map(function (kind) {
-      var carried = false;
-      var count = 0;
-      var hours = 0;
-      entries.forEach(function (entry) {
-        if (!hasWorkLogKind(entry, kind.countKey)) return;
-        carried = true;
-        count += entry[kind.countKey];
-        hours += entry.durationHours || 0;
-      });
-      if (!carried) return null;
+      var carrying = entries.filter(function (entry) { return hasWorkLogKind(entry, kind.countKey); });
+      if (!carrying.length) return null;
+      /* Count and hours come from the same rows. The count of a row without a
+         trustworthy duration still shows in the table and the count cards, but
+         dividing it by other rows' hours would overstate the speed. */
+      var trusted = carrying.filter(hasTrustedDuration);
+      var hours = sumTrustedDuration(trusted);
+      var count = trusted.reduce(function (sum, entry) { return sum + entry[kind.countKey]; }, 0);
       /* Same two conditions as the cell: no trustworthy duration, or nothing
          completed in that kind -- §邊界情況 says the latter reads 算不出來 too. */
       if (!(hours > 0) || !(count > 0)) return t(kind.nameKey) + ' ' + t('speedUnknown');
@@ -11764,11 +11792,10 @@ function interpolate(template, payload) {
   }
 
   function renderWorkLogSummary(entries) {
-    var totalHours = entries.reduce(function(sum, entry) { return sum + (entry.durationHours || 0); }, 0);
     var totalAnnotated = entries.reduce(function(sum, entry) { return sum + (entry.annotatedCount || 0); }, 0);
     var totalReviewed = entries.reduce(function(sum, entry) { return sum + (entry.reviewedCount || 0); }, 0);
 
-    setText('workLogSummaryHoursValue', formatWorkLogDuration(totalHours));
+    setText('workLogSummaryHoursValue', formatWorkLogDuration(sumTrustedDuration(entries)));
     setText('workLogSummaryAnnotatedValue', String(totalAnnotated));
     setText('workLogSummaryReviewedValue', String(totalReviewed));
     /* The 每筆平均耗時 sub-line was the reciprocal of the weighted speed, so it

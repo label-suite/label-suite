@@ -128,9 +128,11 @@ const CODE_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
 const CODE_PREFIXES = ["backend/", "frontend/"];
 /** The token source, read by the frontend's token extraction and by the dashboard e2e journey. */
 const DESIGN_TOKENS = "design/system/tokens/";
-/** The style comparison and the prototype server it uses; the e2e-checks job runs its browser tests. */
+/** The style comparisons and the prototype server they use; the e2e-checks job runs their browser tests. */
 const STYLE_COMPARISON = [
+  "scripts/compare-prototype-impl.mjs",
   "scripts/compare-prototype-styles.mjs",
+  "scripts/tests/compare-prototype-impl-browser.test.mjs",
   "scripts/tests/compare-prototype-styles-browser.test.mjs",
   "scripts/serve-prototype.mjs",
 ];
