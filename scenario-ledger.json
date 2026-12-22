@@ -1221,24 +1221,6 @@
       "note": "Both layers fully verify the Then; e2e owns it because deduplication across the address bar and the task list entry is only fully observable on the real route."
     },
     {
-      "id": "03-03-S60",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
-    },
-    {
-      "id": "03-03-S61",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
-    },
-    {
-      "id": "03-03-S62",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
-    },
-    {
       "id": "03-03-S197",
       "status": "partial",
       "issue": 740,
@@ -1261,18 +1243,6 @@
       "status": "partial",
       "issue": 781,
       "note": "#1147 verifies that every open condition is named at once with prepared numbers; real disputes and exceptions come with #781."
-    },
-    {
-      "id": "03-03-S240",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
-    },
-    {
-      "id": "03-03-S241",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
     },
     {
       "id": "03-03-S50",
@@ -1311,12 +1281,6 @@
       "id": "03-03-S350",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because the user switches the language with the real toggle and sees the name stay; the header unit test checks the same after an i18n language switch."
-    },
-    {
-      "id": "03-03-S21",
-      "status": "partial",
-      "issue": 1147,
-      "note": "The trial-rounds change (#1146) verifies the next-step sentence and the conditions of a draft in task-detail.spec.ts; the number of people waiting for IAA confirmation, the IAA row, the reminder and the other statuses stay for #1147."
     },
     {
       "id": "03-03-S255",
@@ -1937,24 +1901,6 @@
       "status": "partial",
       "issue": 784,
       "note": "#1147 verifies a dash for two annotators, a given standard deviation and the uncomputable text; the real standard deviation of three or more annotators needs the algorithm of #784."
-    },
-    {
-      "id": "03-03-S373",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Added by a spec change (#1147). No test yet. #1147 builds the return to draft and its reason."
-    },
-    {
-      "id": "03-03-S374",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Added by a spec change (#1147). No test yet. #1147 builds the return to draft and its reason."
-    },
-    {
-      "id": "03-03-S375",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Added by a spec change (#1147). No test yet. #1147 builds the decision box of a running trial round."
     },
     {
       "id": "03-03-S376",
