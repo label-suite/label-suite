@@ -239,6 +239,15 @@ describe("MemberListPanel", () => {
     expect(await screen.findByText("共 25 筆 · 第 2 / 2 頁")).toBeInTheDocument();
   });
 
+  it("sets its title in the shared card heading (#1176)", () => {
+    setup([]);
+
+    expect(screen.getByRole("heading", { level: 2, name: "目前成員清單" })).toHaveClass(
+      "heading-card",
+      "text-foreground",
+    );
+  });
+
   it("names the pagination 成員清單分頁, shows 每頁顯示 and counts one page when nobody is listed", () => {
     setup([]);
 

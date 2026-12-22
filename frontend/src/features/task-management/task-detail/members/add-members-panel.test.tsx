@@ -36,6 +36,13 @@ describe("AddMembersPanel", () => {
         .getAllByRole("heading", { level: 3 })
         .map((h) => h.textContent),
     ).toEqual(["搜尋平台成員", "電子郵件邀請"]);
+    expect(within(panel).getByRole("heading", { level: 2 })).toHaveClass(
+      "heading-card",
+      "text-foreground",
+    );
+    for (const entry of within(panel).getAllByRole("heading", { level: 3 })) {
+      expect(entry).not.toHaveClass("heading-card");
+    }
     expect(within(panel).queryByText(/@example\.com/)).not.toBeInTheDocument();
   });
 

@@ -8,7 +8,10 @@ describe("TrialRoundTable", () => {
   it("草稿任務的回合歷程沒有列: the title, the description and the draft sentence, no table", () => {
     render(<TrialRoundTable emptyKey="overview.rounds.emptyDraft" />);
 
-    expect(screen.getByRole("heading", { level: 3, name: "試標回合歷程" })).toBeInTheDocument();
+    const title = screen.getByRole("heading", { level: 3, name: "試標回合歷程" });
+    // Sans-serif in the prototype (`h3.sub-panel-title`), so neither shared heading class (#1176).
+    expect(title).not.toHaveClass("heading-card");
+    expect(title).not.toHaveClass("font-heading");
     expect(
       screen.getByText(
         "每個回合使用新的抽樣樣本；IAA 未達標不會擋下推進，可以直接開始正式標記或再試標一回合。",

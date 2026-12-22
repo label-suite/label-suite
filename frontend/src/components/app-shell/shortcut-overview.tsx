@@ -79,7 +79,7 @@ export function ShortcutOverview({ open, onOpenChange, groups }: ShortcutOvervie
       <DialogContent
         closeLabel={t("shortcuts.close")}
         aria-describedby={undefined}
-        className="sm:max-w-3xl"
+        size="lg"
         onOpenAutoFocus={() => {
           const focused = document.activeElement;
           returnFocusTo.current = focused instanceof HTMLElement ? focused : null;

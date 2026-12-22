@@ -19,6 +19,9 @@ describe("Card", () => {
 
     expect(card).toHaveTextContent(/^Card titleDescriptionBodyActions$/);
     expect(card.querySelector('[data-slot="card-header"]')).not.toBeNull();
+    expect(screen.getByText("Card title")).toHaveClass("heading-card");
+    expect(screen.getByText("Card title")).not.toHaveClass("leading-none");
+    expect(screen.getByText("Card title")).not.toHaveClass("font-semibold");
     expect(card.querySelector('[data-slot="card-content"]')).not.toBeNull();
     expect(card.querySelector('[data-slot="card-footer"]')).not.toBeNull();
   });
