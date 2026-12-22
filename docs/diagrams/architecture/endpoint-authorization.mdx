@@ -121,6 +121,17 @@ updatedAt: '2026-12-22'
 - 「出處」寫掛授權依賴或做遮蔽的程式位置，以及描述這個行為的 `openspec/specs/` capability
 :::
 
+### 規劃中的端點與異動
+
+本節是規劃，實作後併入上表並依程式校正。
+
+| `operationId` | Method 與路徑 | 系統角色 | 任務成員身分 | PRD 權限矩陣 | 遮蔽的欄位（含答案） | 出處 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `createTaskCycleClosure` | `POST /api/v1/tasks/{taskId}/task-cycle-closures` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 沒有生效角色 `404`；標記員、審核員 `403`；只有專案負責人通過 | `task.detail.view`；依任務角色：03 任務詳情，專案負責人 `R/E`；再看第 4 步的 `TASK_LEADER_ONLY`，先於讀 body（`task.lifecycle.manage` 尚未啟用，不讀它的格）；鎖住任務之後再確認一次仍是專案負責人 | 只有種類、輪、新狀態與時間，不帶退回原因；`400` 只有條件代碼，不帶個數、不說哪一筆（**答案：無**）；`Cache-Control: private, no-store` | `task/router/lifecycle.py`、`TaskLifecycleService.close` |
+| `createTaskIaaRetry` | `POST /api/v1/tasks/{taskId}/task-iaa-retries` | 同上 | 同上 | 同上 | 只有輪、回合與有沒有排進佇列，不帶數值、失敗代碼或工作識別（**答案：無**）；`Cache-Control: private, no-store` | `task/router/lifecycle.py`、`TaskLifecycleService.retry_iaa` |
+| `getTaskOverview`（異動） | 不變 | 不變 | 不變 | 不變 | `progress`（條件與剩餘數）只給專案負責人，其他人是 `null`；`cycles`（含退回原因）與 `rounds[].agreement`（每種輸出類型的 IAA 數值、門檻、達不達標）給專案負責人與審核員。不帶是誰、哪一筆、失敗代碼、演算法識別（**答案：無**）；多 `Vary: Accept-Language` | `task/router/overview.py`、`TaskOverviewService` |
+| `createTaskPublication`（異動） | 不變 | 不變 | 不變 | 不變 | 不變；請求多必填的 `cycleNo` | `task/router/publications.py` |
+
 ## 不在本表的路徑
 
 下表的路徑由 `main` 上的程式提供或掛載，但不是 `/api/v1` 的業務端點，不進 [§端點](#端點)。
@@ -146,6 +157,7 @@ updatedAt: '2026-12-22'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 任務狀態、完成條件與結案（規劃，待實作後依程式校正）：新增 `createTaskCycleClosure` 與 `createTaskIaaRetry`，只有專案負責人，不啟用 `task.lifecycle.manage`；`getTaskOverview` 第一次帶 IAA 數值與退回原因，只給專案負責人與審核員，剩餘數只給專案負責人；`createTaskPublication` 的請求多 `cycleNo`（[§規劃中的端點與異動](#規劃中的端點與異動)） | 沒有任何端點帶 IAA 數值 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽已落地並依實作校正：兩個端點併入 [§端點](#端點)，放行的角色、對到的 PRD 格、第 4 步與遮蔽都和規劃相同；鎖住任務之後另以一句再確認專案負責人；端點總數 66 → 68（任務模組二十九） | 同日規劃列的「待實作後依程式校正」與另立的一節 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽（規劃，待實作後依程式校正）：新增 `createTaskPublication` 與 `getTaskOverview`；發布看專案負責人角色，不啟用 `task.lifecycle.manage`；計算狀態第一次出現在回應，只給專案負責人與審核員；條件清單只給專案負責人（[§端點](#端點)） | `canManageLifecycle` 恆為 `false`；沒有任何端點帶計算狀態 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 一致性指標與目標門檻已落地並依實作校正：設定讀取的門檻、兩個選項端點的指標與預設門檻、試算的重設項目都和規劃相同；放行的角色、任務成員身分、對到的格與第 4 步都沒有改，標記員拿不到任務的門檻（[§端點](#端點)） | 同日規劃列的「待實作後依程式校正」 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
