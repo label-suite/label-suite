@@ -253,6 +253,7 @@ def test_the_landed_baseline_is_the_thirty_one_known_tables() -> None:
         "annotation_record",
         "annotation_history_event",
         "task_trial_iaa_result",
+        "task_annotation_exclusion",
     }
     assert db_comments.is_blank(None)
     assert db_comments.is_blank("  ")

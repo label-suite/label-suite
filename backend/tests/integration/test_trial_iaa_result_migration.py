@@ -37,8 +37,10 @@ REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
 CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
+EXCLUSION_REVISION = "a7d3e5f1b208"
 LATER_TASK_COLUMNS = frozenset({"target_agreement_overrides", "current_run_cycle_id"})
 TABLE = "task_trial_iaa_result"
+EXCLUSION_TABLE = "task_annotation_exclusion"
 COLUMNS = [
     "trial_round_id",
     "result_schema_version",
@@ -59,7 +61,7 @@ def test_the_revision_sits_on_the_reviewer_dataset_fix_under_the_head() -> None:
     revision = script.get_revision(TRIAL_IAA_REVISION)
 
     assert script.get_revision(TARGET_AGREEMENT_REVISION) is not None
-    assert script.get_heads() == [CURRENT_CYCLE_REVISION]
+    assert script.get_heads() == [EXCLUSION_REVISION]
     assert revision is not None
     assert revision.down_revision == REVIEWER_DATASET_REVISION
 
@@ -220,9 +222,11 @@ async def test_stepping_down_with_a_result_drops_only_the_table_and_up_restores_
             task_names - {"fk_task_current_run_cycle_id_task_run_cycle"},
         )
     }
-    assert downgraded == {t: shape for t, shape in without_column.items() if t != TABLE}
+    assert downgraded == {
+        t: shape for t, shape in without_column.items() if t not in {TABLE, EXCLUSION_TABLE}
+    }
     assert status == "done"
-    assert again == without_column
+    assert again == {t: s for t, s in without_column.items() if t != EXCLUSION_TABLE}
     assert await _result_rounds(iaa_engine) == set()
 
 

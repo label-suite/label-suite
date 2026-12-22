@@ -36,7 +36,9 @@ REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
 CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
+EXCLUSION_REVISION = "a7d3e5f1b208"
 TRIAL_IAA_TABLE = "task_trial_iaa_result"
+EXCLUSION_TABLE = "task_annotation_exclusion"
 
 
 def test_the_annotation_work_revision_sits_after_the_task_member_revision_under_the_head() -> None:
@@ -45,7 +47,7 @@ def test_the_annotation_work_revision_sits_after_the_task_member_revision_under_
     data_fix = script.get_revision(REVIEWER_DATASET_REVISION)
     head = script.get_revision(TRIAL_IAA_REVISION)
 
-    assert script.get_heads() == [CURRENT_CYCLE_REVISION]
+    assert script.get_heads() == [EXCLUSION_REVISION]
     assert revision is not None
     assert revision.down_revision == TASK_MEMBER_REVISION
     assert data_fix is not None
@@ -127,7 +129,7 @@ async def test_stepping_down_with_rows_drops_only_the_nine_tables_and_up_restore
     counts_again = await _counts(work_engine, ANNOTATION_WORK_TABLES)
 
     assert ANNOTATION_WORK_TABLES <= before
-    assert downgraded == before - ANNOTATION_WORK_TABLES - {TRIAL_IAA_TABLE}
+    assert downgraded == before - ANNOTATION_WORK_TABLES - {TRIAL_IAA_TABLE, EXCLUSION_TABLE}
     assert kept == (1, 1, 1, 1, 1)
     assert again == before
     assert counts_again == dict.fromkeys(ANNOTATION_WORK_TABLES, 0)

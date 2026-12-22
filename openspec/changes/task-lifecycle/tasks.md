@@ -58,7 +58,7 @@
 ## 2. 後端：封存的競態與排除紀錄表（可平行）
 
 - [ ] 2.1 封存草稿的競態，**先只寫測試**：新增 `BT/integration/task/test_task_delete_race.py`，以 `BT/support/task_lock.py` 的 `held_task` 驗 spec task-list「等待時被移除的負責人」「等待時只剩審核員角色」「等待時任務離開草稿」。PostgreSQL 上失敗才照 sd §封存草稿 改 `TK/service/archiving.py` 與 `TK/repository/listing.py`，並改 `BT/unit/task/test_archiving.py`；沒有失敗就只留測試。同檔加「封存有回合資料的草稿」。回報修之前 PostgreSQL 的紅燈或綠燈。驗證：該檔與 `test_task_delete.py`、`test_task_delete_rejections.py` 兩輪通過，競態連跑 10 次（D7） [@backend-developer]
-- [ ] 2.2 新增 `TK/models/exclusions.py` 與一個 revision（接在 1.1 確認的 head 之後）。先寫失敗的 `BT/integration/test_annotation_exclusion_migration.py`（spec database-migration「升到最新後有排除紀錄表且沒有資料」「排除紀錄表可以還原再升級」）與 `BT/integration/task/test_annotation_exclusion_schema.py`（「排除紀錄表擋下不合法的值」）。跟著改釘住 head 的遷移測試與 `BT/integration/conftest.py` 的清理順序。依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：標已落地與 revision、重新數已落地的表。驗證：以上檔案、`BT/integration/test_migrations.py`、`BT/unit/test_db_comments.py` 兩輪通過；`pnpm check:er && pnpm check:specs`（sd §資料模型異動） [@dba]
+- [x] 2.2 新增 `TK/models/exclusions.py` 與一個 revision（接在 1.1 確認的 head 之後）。先寫失敗的 `BT/integration/test_annotation_exclusion_migration.py`（spec database-migration「升到最新後有排除紀錄表且沒有資料」「排除紀錄表可以還原再升級」）與 `BT/integration/task/test_annotation_exclusion_schema.py`（「排除紀錄表擋下不合法的值」）。跟著改釘住 head 的遷移測試與 `BT/integration/conftest.py` 的清理順序。依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：標已落地與 revision、重新數已落地的表。驗證：以上檔案、`BT/integration/test_migrations.py`、`BT/unit/test_db_comments.py` 兩輪通過；`pnpm check:er && pnpm check:specs`（sd §資料模型異動） [@dba]
 
 ## 3. 後端：先交契約（完成後前端就能開始）
 

@@ -39,6 +39,7 @@ pytestmark = pytest.mark.integration
 
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
 CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
+EXCLUSION_REVISION = "a7d3e5f1b208"
 COLUMN = "current_run_cycle_id"
 OTHER_COLUMNS = [c for c in Task.__table__.columns if c.name != COLUMN]
 KEPT_MODELS = (Task, TaskMembership, TaskConfigVersion, TaskGuidelineVersion, TaskRunCycle)
@@ -48,7 +49,7 @@ def test_the_revision_is_the_only_head_on_top_of_the_target_agreement_revision()
     script = ScriptDirectory.from_config(alembic_config())
     revision = script.get_revision(CURRENT_CYCLE_REVISION)
 
-    assert script.get_heads() == [CURRENT_CYCLE_REVISION]
+    assert script.get_heads() == [EXCLUSION_REVISION]
     assert revision is not None
     assert revision.down_revision == TARGET_AGREEMENT_REVISION
 
@@ -233,14 +234,14 @@ async def test_stepping_down_with_rows_drops_only_the_column_and_up_fills_it_aga
     before = await _read_shapes(cycle_engine)
     others = await _other_values(cycle_engine)
     counts = await _counts(cycle_engine)
-    await run_alembic(cycle_engine, "upgrade", "head")
+    await run_alembic(cycle_engine, "upgrade", CURRENT_CYCLE_REVISION)
     upgraded = await _read_shapes(cycle_engine)
 
     await run_alembic(cycle_engine, "downgrade", TARGET_AGREEMENT_REVISION)
     downgraded = await _read_shapes(cycle_engine)
     others_down = await _other_values(cycle_engine)
     counts_down = await _counts(cycle_engine)
-    await run_alembic(cycle_engine, "upgrade", "head")
+    await run_alembic(cycle_engine, "upgrade", CURRENT_CYCLE_REVISION)
     upgraded_again = await _read_shapes(cycle_engine)
 
     assert upgraded_again == upgraded

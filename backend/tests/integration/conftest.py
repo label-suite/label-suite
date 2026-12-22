@@ -39,6 +39,7 @@ from app.modules.task.models import (
     Submission,
     Task,
     TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskCreationRequest,
     TaskGuidelineVersion,
@@ -59,8 +60,8 @@ async def clear_accounts(engine: AsyncEngine) -> None:
     """Delete every row of the task tables, the eight account tables and the scan cursor.
 
     Children go first, all in one transaction. The task tables are emptied first because
-    they restrict deleting accounts: the IAA results, the annotation work (history events,
-    records, scoring jobs, slots, run items, runs, snapshots, rounds, cycles), roster rows,
+    they restrict deleting accounts: the IAA results, the exclusions, the annotation work (history
+    events, records, scoring jobs, slots, run items, runs, snapshots, rounds, cycles), roster rows,
     invitations, memberships, creation requests, configuration and guideline versions, then
     tasks; the task's deferred foreign keys to its current versions and its current cycle
     are only checked on commit, so the cycles and versions can go before the tasks. Each is
@@ -79,6 +80,7 @@ async def clear_accounts(engine: AsyncEngine) -> None:
     )
     task_models = (
         TaskTrialIaaResult,
+        TaskAnnotationExclusion,
         AnnotationHistoryEvent,
         AnnotationRecord,
         Submission,

@@ -59,6 +59,7 @@ LANDED_TABLES: frozenset[str] = frozenset(
         "annotation_record",
         "annotation_history_event",
         "task_trial_iaa_result",
+        "task_annotation_exclusion",
     }
 )
 """Tables that already exist; the loaded metadata must contain all of them (subset check)."""

@@ -287,6 +287,7 @@ async def test_downgrade_drops_only_the_audit_table_and_its_triggers(
         "task_member_invitation",
         *ANNOTATION_WORK_TABLES,
         "task_trial_iaa_result",
+        "task_annotation_exclusion",
     }
     assert down_triggers == set()
     assert down_functions == 0

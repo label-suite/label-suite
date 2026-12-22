@@ -438,5 +438,8 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
 
     assert downgraded == before - FIRST_TASK_TABLES
     assert kept == [(user.id,)]
-    assert again == before | TASK_TABLES | ANNOTATION_WORK_TABLES | {"task_trial_iaa_result"}
+    assert again == before | TASK_TABLES | ANNOTATION_WORK_TABLES | {
+        "task_trial_iaa_result",
+        "task_annotation_exclusion",
+    }
     assert counts_again == dict.fromkeys(TASK_TABLES, 0)
