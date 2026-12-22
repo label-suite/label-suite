@@ -7,7 +7,7 @@ commit, which waits the moment the reading takes. Neither refuses it.
 """
 
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Coroutine, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -95,6 +95,33 @@ async def _prepared(
     return task, next_round(1)
 
 
+async def _publish_during(
+    engine: Engine, pause: Pause, reading: Coroutine[Any, Any, Any], task: ReadyTask, body: object
+) -> tuple[Any, dict[str, Any]]:
+    """Publish while ``reading`` is paused; return what it read and what was published.
+
+    PostgreSQL must commit the publication meanwhile, SQLite must let it wait to commit.
+    """
+    lite = engine.dialect.name == "sqlite"
+    started = asyncio.create_task(reading)
+    try:
+        await asyncio.wait_for(pause.reached.wait(), WAIT_SECONDS)
+        with _publication_commit(engine) as committing:
+            publishing = asyncio.create_task(send_publication(task.leader, task.id, body))
+            await asyncio.wait_for(committing.wait(), WAIT_SECONDS)
+            await asyncio.wait({publishing}, timeout=1.0 if lite else WAIT_SECONDS)
+        committed_meanwhile = publishing.done()
+    finally:
+        pause.go_on.set()
+
+    read = await started
+    response = await publishing
+    assert response.status_code == 201, response.text
+    assert committed_meanwhile is not lite
+    data: dict[str, Any] = response.json()["data"]
+    return read, data
+
+
 @pytest.mark.parametrize("step", ["R1", "R2"])
 @pytest.mark.parametrize("before", ["current_cycle", "rounds"])
 async def test_a_publication_during_the_reading_is_not_half_seen(
@@ -112,24 +139,39 @@ async def test_a_publication_during_the_reading_is_not_half_seen(
     expected = await _read(task.leader, task)
     pause = Pause(monkeypatch, before)
     engine: Engine = app.state.engine.sync_engine
-    lite = engine.dialect.name == "sqlite"
 
-    reading = asyncio.create_task(_read(task.leader, task))
-    try:
-        await asyncio.wait_for(pause.reached.wait(), WAIT_SECONDS)
-        with _publication_commit(engine) as committing:
-            publishing = asyncio.create_task(send_publication(task.leader, task.id, body))
-            await asyncio.wait_for(committing.wait(), WAIT_SECONDS)
-            await asyncio.wait({publishing}, timeout=1.0 if lite else WAIT_SECONDS)
-        committed_meanwhile = publishing.done()
-    finally:
-        pause.go_on.set()
+    read, data = await _publish_during(engine, pause, _read(task.leader, task), task, body)
 
-    assert await reading == expected
-    response = await publishing
-    assert response.status_code == 201, response.text
-    assert committed_meanwhile is not lite
+    assert read == expected
     after = await _read(task.leader, task)
     assert after["status"] == "dry_run_in_progress"
-    assert after["currentRoundNo"] == response.json()["data"]["roundNo"]
+    assert after["currentRoundNo"] == data["roundNo"]
     assert len(after["rounds"]) == len(expected["rounds"]) + 1
+
+
+@pytest.mark.parametrize("step", ["R1", "R2"])
+async def test_the_task_header_is_one_reading_too(
+    app: FastAPI,
+    audit_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    serve_source: Callable[[DatasetItemSource], None],
+    monkeypatch: pytest.MonkeyPatch,
+    step: str,
+) -> None:
+    """``getTask`` never pairs the old status with the new round."""
+    serve_source(ScriptedDatasetSource(item_ids(100)))
+    task, body = await _prepared(audit_client, audit_db, step)
+
+    async def header() -> tuple[str, int | None]:
+        response = await task.leader.request("GET", f"/api/v1/tasks/{task.id}")
+        assert response.status_code == 200, response.text
+        data = response.json()["data"]
+        return data["status"], data["currentRoundNo"]
+
+    expected = await header()
+    pause = Pause(monkeypatch, "current_cycle")
+
+    read, data = await _publish_during(app.state.engine.sync_engine, pause, header(), task, body)
+
+    assert read == expected
+    assert await header() == ("dry_run_in_progress", data["roundNo"])

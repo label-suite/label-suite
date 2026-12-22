@@ -2771,7 +2771,7 @@ sequenceDiagram
 - **進得來的人**：授權第 2 步讀不到生效角色（不是成員、邀請中、已停用、已移除、任務已封存或不存在，含沒有任務角色的系統管理員）回 `404 NOT_FOUND`；`taskId` 不是 UUID 時 `require_permission` 在轉換路徑參數時就回同一個 `404`，所以格式錯的編號與不存在的任務是同一個回應。有生效角色但第 3 步不通過（只有標記員的角色，或角色那一格被關掉、在 PRD 上限外）回 `403 PERMISSION_DENIED`，不帶任務名稱或角色。多個角色時第 3 步取聯集。
 - **授權之後才讀任務**：`TaskDetailService.get` 以 `TaskRepository.find_detail` 讀未封存的任務（`id`、`name`、`status`）；授權與讀取之間任務被封存而讀不到時丟 `NotFoundError`，與第 2 步的 `404` 相同。生效角色直接取 `AccessGrant.task_roles`，不再讀一次成員身分。
 - **可做操作的三個布林**：`canEditSettings`、`canManageMembers` 是任務層 `task.detail.edit`、`task.members.manage` 對呼叫者生效角色的判定，以 `Authorizer.task_cells(key)` 各讀一次格、再以 `TaskCells.allows(生效角色)` 算出，規則與授權第 3 步相同（含 PRD 上限與聯集），只回布林、不拒絕；讀格失敗原樣往上傳，以 `500 INTERNAL_ERROR` 失敗，不當成否。`canManageLifecycle` 是呼叫者的生效角色含不含專案負責人，不讀格，因為 `task.lifecycle.manage` 尚未啟用；它不代表現在就能發布，那看 `getTaskOverview` 的 `publications`。
-- **目前的回合**：`currentRoundNo` 是目前這一輪的最新回合，沒有時是空值；由 `TrialRoundRepository.current_cycle` 讀，概覽與抽樣設定的 `latestRoundItemCount` 用同一個函式，不會各說各的。
+- **目前的回合**：`currentRoundNo` 是目前這一輪的最新回合，沒有時是空值；由 `TrialRoundRepository.current_cycle` 讀，和任務狀態在同一個 `read_snapshot` 裡，讀到一半有人發布也不會配錯；概覽與抽樣設定的 `latestRoundItemCount` 用同一個函式，不會各說各的。
 - **不回的東西**：建立者、成員名單、封存資訊、設定內容、指引、抽樣筆數、資料隔離與任何標記內容都不回；任務模組沒有答案欄位，本端點也不讀資料集或標記結果。試標輪、回合列表、IAA 的計算狀態與資料集總筆數由 `getTaskOverview` 給；退回原因還沒有資料來源，由產生它的功能以新增欄位加入。
 - **依賴**：只用本模組的 `Task` 與 `app/core/authz.py` 的 `require_permission`、`get_authorizer`、`TaskCells`；不呼叫別的業務模組，沒有新增的 `ignore_imports`。
 
