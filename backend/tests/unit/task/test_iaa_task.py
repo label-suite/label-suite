@@ -1,0 +1,116 @@
+"""The IAA Celery task without a database (iaa-calculation-interface design D8).
+
+A stand-in repository answers for the database, so only the task, the service's reading of
+an error and Celery's own retry run here. Retry delays come from Celery's ``task_retry``
+signal instead of waiting.
+"""
+
+import logging
+import uuid
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from celery import Celery
+from celery.exceptions import SoftTimeLimitExceeded
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.orm import Session
+
+from app.core.celery_app import LabelSuiteCelery
+from app.core.config import DatabaseSettings
+from app.modules.task import tasks
+from app.modules.task.iaa_calculation import COMPUTE_ROUND_IAA_TASK, IaaRound
+from app.modules.task.repository import IaaJobContext
+from app.modules.task.service import iaa_computation
+from tests.support.iaa import iaa_lines, retry_delays, run_task, use_calculator, value, worker_app
+
+JOB = uuid.uuid4()
+CONTEXT = IaaJobContext(
+    submission_id=JOB,
+    round=IaaRound(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()),
+    config_payload={"outputs": ["single_label"]},
+)
+
+
+class _Jobs:
+    """A repository whose job may always run; it records the failures it is asked for."""
+
+    failures: list[str] = []
+
+    def __init__(self, session: Session) -> None:
+        pass
+
+    def start(self, *_: Any) -> bool:
+        return True
+
+    def context(self, *_: Any) -> IaaJobContext:
+        return CONTEXT
+
+    def complete(self, *_: Any) -> bool:
+        return True
+
+    def fail_job(self, submission_id: uuid.UUID, sources: Any, code: str, at: Any) -> bool:
+        self.failures.append(code)
+        return True
+
+
+@pytest.fixture
+def app(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[LabelSuiteCelery]:
+    monkeypatch.setattr(iaa_computation, "IaaJobRepository", _Jobs)
+    monkeypatch.setattr(_Jobs, "failures", [])
+    with worker_app(DatabaseSettings(database_url=None, sqlite_path=tmp_path / "x.db")) as built:
+        yield built
+
+
+class _Busy(Exception):
+    sqlite_errorcode = 5
+
+
+def test_the_task_has_a_fixed_name_keeps_no_result_and_is_bounded(app: LabelSuiteCelery) -> None:
+    task = app.tasks[COMPUTE_ROUND_IAA_TASK]
+
+    assert task.name == "app.modules.task.tasks.compute_round_iaa"
+    assert task.ignore_result is True
+    assert (task.soft_time_limit, task.time_limit) == (270, 300)
+    assert (task.max_retries, tasks.RETRY_COUNTDOWNS) == (3, (60, 180, 540))
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (OperationalError("SELECT", {}, Exception("CANARY-gone")), "database_unavailable"),
+        (InterfaceError("SELECT", {}, Exception("CANARY-gone")), "database_unavailable"),
+        (OperationalError("UPDATE", {}, _Busy("CANARY-busy")), "write_conflict"),
+        (SoftTimeLimitExceeded(), "time_limit"),
+    ],
+)
+def test_a_lost_connection_a_write_conflict_and_the_soft_limit_retry_after_60_seconds(
+    app: LabelSuiteCelery,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+    reason: str,
+) -> None:
+    """Scenario: 資料庫暫時不能寫入與軟上限到達時會重試."""
+    caplog.set_level(logging.INFO)
+    use_calculator(monkeypatch, error, value(0.5))
+
+    with retry_delays() as delays:
+        run_task(app, JOB)
+
+    assert delays == [60]
+    exc_type = f"{type(error).__module__}.{type(error).__qualname__}"
+    assert iaa_lines(caplog) == [
+        f"WARNING iaaJob={JOB} outcome=retry attempt=1 reason={reason} excType={exc_type}",
+        f"INFO iaaJob={JOB} outcome=done attempt=2",
+    ]
+    assert _Jobs.failures == []
+    assert "CANARY" not in caplog.text
+
+
+def test_an_app_without_settings_is_an_assembly_error() -> None:
+    foreign = Celery("foreign", set_as_current=False)
+
+    result = foreign.tasks[COMPUTE_ROUND_IAA_TASK].apply(args=(str(JOB),))
+
+    assert isinstance(result.result, RuntimeError)

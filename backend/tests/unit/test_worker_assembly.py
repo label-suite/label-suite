@@ -90,7 +90,8 @@ def test_the_worker_loads_without_api_only_settings(
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [
-        "['app.mail.tasks', 'app.modules.account.tasks', 'app.scheduler.tasks']",
+        "['app.mail.tasks', 'app.modules.account.tasks', 'app.modules.task.tasks', "
+        "'app.scheduler.tasks']",
         "redis://redis:6379/0",
         "True",
         "True",

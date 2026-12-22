@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 __all__ = [
     "CALCULATOR_UNAVAILABLE",
     "COMPUTE_ROUND_IAA_TASK",
+    "IAA_LOGGER_NAME",
     "INTERNAL_ERROR",
     "OVERDUE",
     "QUEUE_UNAVAILABLE",
@@ -39,6 +40,9 @@ __all__ = [
 
 COMPUTE_ROUND_IAA_TASK = "app.modules.task.tasks.compute_round_iaa"
 """The registered name of the Celery task that computes one round."""
+
+IAA_LOGGER_NAME = "app.modules.task.iaa"
+"""The logger every IAA line is written to: job id, outcome, attempt, reason, exception type."""
 
 # The fixed ``submission.failure_code`` vocabulary. An implementation adds its own codes
 # through ``PermanentIaaError``.

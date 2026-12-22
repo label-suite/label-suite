@@ -24,7 +24,12 @@ from app.scheduler.observability import install_daily_job_log
 
 __all__ = ["DAILY_JOBS", "TASK_MODULES", "celery_app"]
 
-TASK_MODULES = ["app.mail.tasks", "app.scheduler.tasks", "app.modules.account.tasks"]
+TASK_MODULES = [
+    "app.mail.tasks",
+    "app.scheduler.tasks",
+    "app.modules.account.tasks",
+    "app.modules.task.tasks",
+]
 """Modules whose tasks this worker runs; a new task module is registered here."""
 
 DAILY_JOBS: tuple[DailyJob, ...] = (
