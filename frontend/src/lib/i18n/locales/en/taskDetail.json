@@ -275,6 +275,7 @@
       "cancel": "Cancel",
       "confirm": "Save and reset",
       "settings": {
+        "agreementThreshold": "{{type}} Target threshold",
         "samplingValue": "Per-round sample count"
       },
       "values": {

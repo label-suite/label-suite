@@ -1,6 +1,6 @@
 /**
  * Filling in the target thresholds of the sampling settings, in a real browser
- * against the real backend and Vite dev server (iaa-metric-registry tasks 6.3;
+ * against the real backend and Vite dev server (iaa-metric-registry tasks 6.3, 7.5;
  * design D9). Every journey signs in its own project leader and creates a
  * draft task with the output types it needs through the real createTask API
  * (shared/agreement-thresholds.ts). S128 needs another registry and S127 has
@@ -28,7 +28,9 @@ import {
 } from "../shared/task-list-page.ts";
 import {
   cardButton,
+  chooseSection,
   createConfiguredTask,
+  impactDialog,
   openSettings,
   readSettings,
   rowOf,
@@ -39,6 +41,7 @@ import {
 import type { TestTask } from "../shared/tasks.ts";
 
 const SAVED = "抽樣設定已更新";
+const RESET_TAG = "已重設為預設值";
 const ENTITY_METRIC = "Pairwise Entity-level F1（strict）";
 const SEQUENCE_METRIC = "Krippendorff 單位化 u-α";
 
@@ -292,4 +295,139 @@ test("門檻錯誤的樣式照設計 token，亮色與深色都是", async ({ pa
   const message = await boxOf(errors.first());
   // --space-sm; the prototype's 12px has no nearer token (P7).
   expect(message.y - (field.y + field.height)).toBeCloseTo(8, 0);
+});
+
+/** Adds the category 生成 and its output type in the basics and presses 「儲存」. */
+async function addFreeText(page: Page): Promise<void> {
+  await chooseSection(page, "基本資料");
+  await startEdit(page, "基本資料");
+  const basics = sectionCard(page);
+  await basics.getByRole("checkbox", { name: "生成", exact: true }).click();
+  await basics.getByRole("checkbox", { name: "自由文字", exact: true }).click();
+  await cardButton(page, "儲存").click();
+}
+
+test("改任務類型後門檻清回預設：先列在影響確認，再標「已重設為預設值」到下一次儲存抽樣設定", async ({
+  page,
+}) => {
+  const task = await leaderOn(page, "entity_recognition", "relation_identification");
+  await startEdit(page, "抽樣設定");
+  await threshold(page, "實體辨識").fill("0.9");
+  await threshold(page, "關係識別").fill("0.6");
+  await save(page);
+
+  await addFreeText(page);
+  const dialog = impactDialog(page, "儲存會重設抽樣設定");
+  await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+  const rows = dialog.getByRole("row");
+  await expect(rows.filter({ hasText: "目標門檻" })).toHaveText([
+    "實體辨識 目標門檻0.900.80",
+    "關係識別 目標門檻0.600.75",
+  ]);
+  const cell = rows.last().getByRole("cell").first();
+  for (const viewport of [DESKTOP, PHONE]) {
+    await page.setViewportSize(viewport);
+    await expectStyleInBothThemes(page, dialog.getByRole("columnheader").first(), {
+      "font-size": "var(--text-label)",
+      "font-weight": "600",
+      // The prototype's --color-text-soft is retired (P2), its 6px and 12px have no token (P4).
+      color: "var(--color-ink-muted)",
+      "background-color": "transparent",
+      "padding-left": "0px",
+      "padding-right": "var(--space-sm)",
+      "padding-top": "var(--space-sm)",
+      "border-bottom-width": "1px",
+      "border-bottom-color": "var(--color-border)",
+    });
+    await expectStyleInBothThemes(page, dialog.locator("thead"), {
+      "background-color": "transparent",
+    });
+    await expectStyleInBothThemes(page, cell, {
+      "font-size": "var(--text-meta)",
+      "font-weight": "400",
+      color: "var(--color-ink)",
+      "padding-left": "0px",
+      "padding-right": "var(--space-sm)",
+      "padding-top": "var(--space-sm)",
+      "border-bottom-width": "1px",
+      "border-bottom-color": "var(--color-border-muted)",
+    });
+    const region = dialog.getByRole("region");
+    expect(await region.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+    const [name, current] = await Promise.all([
+      boxOf(cell),
+      boxOf(rows.last().getByRole("cell").nth(1)),
+    ]);
+    expect(name.width).toBeGreaterThan(current.width);
+    // One line of 13px text and its padding: the setting's name does not wrap.
+    expect(name.height).toBeLessThan(45);
+  }
+  await page.setViewportSize(DESKTOP);
+  await dialog.getByRole("button", { name: "儲存並重設" }).click();
+  await expect(toast(page).filter({ hasText: "基本資料已更新" })).toHaveCount(1);
+  expect(await targetsOf(page, task.id)).toEqual({
+    entity_recognition: null,
+    relation_identification: null,
+    free_text: null,
+  });
+
+  await chooseSection(page, "抽樣設定");
+  await page.reload();
+  await expect(metricOf(page, "實體辨識")).toHaveText(
+    `${ENTITY_METRIC}（目標門檻 0.80）${RESET_TAG}`,
+  );
+  await expect(metricOf(page, "關係識別")).toContainText(`（目標門檻 0.75）${RESET_TAG}`);
+  await expect(metricOf(page, "自由文字")).toHaveText("不適用—由審核員評估");
+  const tagStyle = {
+    // The sample count's tag is already a pill with 2px 8px (P5).
+    "border-top-width": "1px",
+    "border-top-color": "var(--color-warning-border)",
+    "font-size": "var(--text-label)",
+    "font-weight": "500",
+    "background-color": "var(--color-warning-bg)",
+    color: "var(--color-warning)",
+    "padding-left": "8px",
+  };
+  const viewTag = metricOf(page, "實體辨識").getByTestId("sampling-reset-tag");
+  for (const viewport of [DESKTOP, PHONE]) {
+    await page.setViewportSize(viewport);
+    await expectStyleInBothThemes(page, viewTag, tagStyle);
+    await expectNoSideScroll(page);
+  }
+
+  await startEdit(page, "抽樣設定");
+  const editTag = group(page, "實體辨識").getByTestId("sampling-reset-tag");
+  for (const viewport of [PHONE, DESKTOP]) {
+    await page.setViewportSize(viewport);
+    await expectStyleInBothThemes(page, editTag, tagStyle);
+    const [field, tag] = [await boxOf(threshold(page, "實體辨識")), await boxOf(editTag)];
+    expect(tag.y).toBeGreaterThanOrEqual(field.y + field.height);
+    expect(tag.x).toBeCloseTo(field.x, 0);
+    expect(tag.width).toBeLessThan(field.width / 2);
+  }
+  await expect(group(page, "關係識別").getByTestId("sampling-reset-tag")).toHaveText(RESET_TAG);
+  await expect(group(page, "自由文字").getByTestId("sampling-reset-tag")).toHaveCount(0);
+  await save(page);
+  await expect(page.getByTestId("sampling-reset-tag")).toHaveCount(0);
+});
+
+test("等於預設的門檻被清掉時不列出也不標示", async ({ page }) => {
+  const task = await leaderOn(page, "entity_recognition", "relation_identification");
+  await startEdit(page, "抽樣設定");
+  await threshold(page, "實體辨識").fill("0.8");
+  await threshold(page, "關係識別").fill("0.6");
+  await save(page);
+
+  await addFreeText(page);
+  const dialog = impactDialog(page, "儲存會重設抽樣設定");
+  await expect(dialog.getByRole("row").filter({ hasText: "目標門檻" })).toHaveText([
+    "關係識別 目標門檻0.600.75",
+  ]);
+  await dialog.getByRole("button", { name: "儲存並重設" }).click();
+  await expect(toast(page).filter({ hasText: "基本資料已更新" })).toHaveCount(1);
+
+  expect((await targetsOf(page, task.id)).entity_recognition).toBeNull();
+  await chooseSection(page, "抽樣設定");
+  await expect(metricOf(page, "實體辨識")).toHaveText(`${ENTITY_METRIC}（目標門檻 0.80）`);
+  await expect(metricOf(page, "關係識別")).toContainText(RESET_TAG);
 });

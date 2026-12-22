@@ -275,6 +275,7 @@
       "cancel": "取消",
       "confirm": "儲存並重設",
       "settings": {
+        "agreementThreshold": "{{type}} 目標門檻",
         "samplingValue": "每回合抽樣筆數"
       },
       "values": {

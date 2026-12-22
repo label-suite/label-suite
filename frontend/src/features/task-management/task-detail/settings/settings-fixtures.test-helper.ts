@@ -12,9 +12,9 @@ import type {
   ErrorDetail,
   ErrorResponse,
   TaskAgreementThresholdData,
+  TaskBasicInfoImpactData,
   TaskBasicInfoImpactDataResponse,
   TaskCreationOptionsData,
-  TaskSettingResetData,
   TaskSettingsDetailData,
   TaskSettingsDetailDataResponse,
 } from "@/api/generated/label-suite.schemas";
@@ -211,8 +211,11 @@ export function labelConfigHandler(...answers: SettingsAnswer[]): RecordingHandl
   );
 }
 
+/** What an impact check lists: the sample count, the target thresholds, or both. */
+type ImpactResets = TaskBasicInfoImpactData["resets"];
+
 /** The `200` envelope of an impact check. */
-export function impactBody(resets: TaskSettingResetData[]): TaskBasicInfoImpactDataResponse {
+export function impactBody(resets: ImpactResets): TaskBasicInfoImpactDataResponse {
   return {
     success: true,
     code: "OK",
@@ -224,7 +227,7 @@ export function impactBody(resets: TaskSettingResetData[]): TaskBasicInfoImpactD
 }
 
 /** Answers `createTaskBasicInfoImpact` with each `resets` (or response) in turn. */
-export function impactHandler(...answers: (TaskSettingResetData[] | Response)[]): RecordingHandler {
+export function impactHandler(...answers: (ImpactResets | Response)[]): RecordingHandler {
   const seen: Recorded[] = [];
   const list = answers.length > 0 ? answers : [[]];
   const handler = http.post(settingsUrl("task-basic-info-impacts"), async ({ request }) => {

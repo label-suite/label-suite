@@ -6,6 +6,7 @@
  */
 import type { TaskBasicInfoImpactData } from "@/api/generated/label-suite.schemas";
 
+import { formatFullThreshold } from "./sampling/agreement-rows";
 import type { BasicInfoValues } from "./settings-edit-store";
 
 /** One value a save would reset; `setting` tells the kinds apart. */
@@ -37,6 +38,8 @@ export function impactDialog(resets: readonly ImpactReset[]): ImpactDialog {
 
 /** One row of the impact table, worded. */
 export interface ImpactRow {
+  /** Tells the rows apart: several thresholds share one kind of setting. */
+  key: string;
   /** The setting's name. */
   setting: string;
   /** Its stored value. */
@@ -45,18 +48,36 @@ export interface ImpactRow {
   after: string;
 }
 
-/** The table's rows in the interface language, numbers with thousands separators. */
+/**
+ * The table's rows in the interface language: the sample count with thousands
+ * separators, a target threshold whole, so 0.798 going back to 0.80 is seen
+ * (iaa-metric-registry design D4). `outputTypeName` names an output type from
+ * all of the options, because one just chosen is not in the task yet (D7).
+ */
 export function impactRows(
   resets: readonly ImpactReset[],
   t: Translate,
   locale: string,
+  outputTypeName: (key: string) => string,
 ): ImpactRow[] {
   const number = new Intl.NumberFormat(locale);
-  const value = (setting: string, n: number) =>
-    t(`settings.impact.values.${setting}`, { n: number.format(n) });
-  return resets.map((reset) => ({
-    setting: t(`settings.impact.settings.${reset.setting}`),
-    current: value(reset.setting, reset.current),
-    after: value(reset.setting, reset.after),
-  }));
+  const count = (n: number) => t("settings.impact.values.samplingValue", { n: number.format(n) });
+  return resets.map((reset) => {
+    if (reset.setting === "samplingValue") {
+      return {
+        key: reset.setting,
+        setting: t("settings.impact.settings.samplingValue"),
+        current: count(reset.current),
+        after: count(reset.after),
+      };
+    }
+    return {
+      key: `${reset.setting}.${reset.outputType}`,
+      setting: t("settings.impact.settings.agreementThreshold", {
+        type: outputTypeName(reset.outputType),
+      }),
+      current: formatFullThreshold(reset.current),
+      after: formatFullThreshold(reset.after),
+    };
+  });
 }
