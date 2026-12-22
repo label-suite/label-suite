@@ -191,7 +191,10 @@ export async function startOfficialRun(page: Page, taskId: string): Promise<void
   await publish(page, taskId, "official_run");
 }
 
-/** Ends the running round; the task then waits for the IAA confirmation. */
+/**
+ * Ends the running round; the task then waits for the IAA confirmation. On a
+ * round that already ended it only changes the IAA status.
+ */
 export function finishRound(taskId: string, iaa: RoundIaa = "uncomputable"): void {
   runHelper(["finish-round", "--task", taskId, "--iaa", iaa]);
 }

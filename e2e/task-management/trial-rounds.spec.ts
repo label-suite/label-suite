@@ -236,12 +236,10 @@ test.describe("the round table", () => {
       ["uncomputable", "無法計算", "無法判定"],
       ["computed", "—", "無法判定"],
     ];
-    for (const [index, [iaa, value, result]] of cases.entries()) {
-      const each = index === 0 ? task : await createReadyTask(page, 10);
-      if (index > 0) await publishRound(page, each.id);
-      finishRound(each.id, iaa);
+    for (const [iaa, value, result] of cases) {
+      finishRound(task.id, iaa);
 
-      await openDetail(page, each.id, each.name);
+      await openDetail(page, task.id, task.name);
 
       await expect(page.getByTestId("trial-round-result")).toHaveText(result);
       expect((await rows(page))[0]?.slice(3, 6)).toEqual([value, "—", result]);
