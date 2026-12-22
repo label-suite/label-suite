@@ -68,17 +68,26 @@ export function thresholdFieldId(outputType: string): string {
   return `sampling-threshold-${outputType}`;
 }
 
-/** The stored values an edit starts from. */
+/**
+ * The stored values an edit starts from. A target counts only while the settings
+ * give its output type a threshold in force: `effectiveThreshold` is null when
+ * the platform has no default for it now, and it would refuse the target. The
+ * options cannot tell, because they may be older than the settings.
+ */
 export function samplingValuesOf(detail: TaskSettingsDetailData): SamplingValues {
   return {
     samplingValue: String(detail.sampling.samplingValue),
     minAnnotators: String(detail.sampling.minAnnotators),
     isolationEnabled: detail.sampling.isolationEnabled,
     thresholds: Object.fromEntries(
-      detail.sampling.agreementThresholds.map(({ outputType, targetThreshold }) => [
-        outputType,
-        targetThreshold === null ? "" : thresholdText(targetThreshold),
-      ]),
+      detail.sampling.agreementThresholds.map(
+        ({ outputType, targetThreshold, effectiveThreshold }) => [
+          outputType,
+          targetThreshold === null || effectiveThreshold === null
+            ? ""
+            : thresholdText(targetThreshold),
+        ],
+      ),
     ),
   };
 }
@@ -127,11 +136,10 @@ export function hasSamplingErrors(errors: SamplingErrors): boolean {
  * The save's body; turning isolation off carries the confirmation the screen
  * asked for (spec task-settings 「在抽樣設定關掉資料隔離先在畫面上確認」). The
  * thresholds replace the whole stored set, so the list starts from every target
- * stored when the edit began and only a field of `fillable` can change one.
- * `fillable` comes from the options, which may be older than the settings: a
- * target without a field goes back as it was, and the platform's refusal, if
- * any, is shown instead of the target being dropped. An unfilled output type is
- * left out, never `null`.
+ * of `base` (those in force, {@link samplingValuesOf}) and only a field of
+ * `fillable` can change one. `fillable` comes from the options, which may be
+ * older than the settings, so a target without a field goes back as it was. An
+ * unfilled output type is left out, never `null`.
  */
 export function samplingPayload(
   base: SamplingValues,

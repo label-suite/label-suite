@@ -130,8 +130,19 @@ describe("useSamplingSave", () => {
   );
 
   describe("a stored target of an output type the options know no default for", () => {
-    /** 序列標註 has a target in the settings and no default in the shipped options. */
-    const STORED = withTypes({ sequence_tagging: 0.7, relation_identification: 0.6 });
+    /** 序列標註 has a target and no default in the shipped options, nor on the platform. */
+    const UNREGISTERED = withTypes({ sequence_tagging: 0.7, relation_identification: 0.6 });
+    /** The same with a default on the platform: the settings give it a threshold in force. */
+    const STORED = {
+      ...UNREGISTERED,
+      sampling: {
+        ...UNREGISTERED.sampling,
+        agreementThresholds: UNREGISTERED.sampling.agreementThresholds.map((item) => ({
+          ...item,
+          effectiveThreshold: item.targetThreshold ?? item.effectiveThreshold,
+        })),
+      },
+    };
 
     it("goes back unchanged when only the sample count changes", async () => {
       const sent = samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
@@ -156,7 +167,23 @@ describe("useSamplingSave", () => {
       });
     });
 
-    it("shows the failure when the platform no longer takes it, instead of dropping it", async () => {
+    it("is not sent once the platform has no default for it, and the save works", async () => {
+      const sent = samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
+      const { user, notify } = renderSection(<SamplingSection />, UNREGISTERED);
+      await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+
+      await user.click(screen.getByRole("button", { name: "儲存" }));
+
+      await waitFor(() => {
+        expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: "抽樣設定已更新" }));
+      });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toHaveProperty("agreementThresholds", [
+        { outputType: "relation_identification", targetThreshold: 0.6 },
+      ]);
+    });
+
+    it("shows the failure when its default went away after the settings were read", async () => {
       samplingHandler(() =>
         settingsError(400, "TASK_SETTINGS_INVALID", "CANARY-type", [
           {

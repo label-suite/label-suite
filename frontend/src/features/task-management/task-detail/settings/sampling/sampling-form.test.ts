@@ -40,6 +40,12 @@ describe("samplingValuesOf", () => {
     });
   });
 
+  it("leaves out a stored target that has no threshold in force", () => {
+    expect(
+      samplingValuesOf(withTargets({ sequence_tagging: 0.7 })).thresholds.sequence_tagging,
+    ).toBe("");
+  });
+
   it("keeps every stored target threshold by its output type", () => {
     expect(samplingValuesOf(withTargets({ entity_recognition: 0.755 })).thresholds).toEqual({
       entity_recognition: "0.755",
@@ -140,17 +146,12 @@ describe("samplingPayload", () => {
     ).toEqual([{ outputType: "entity_recognition", targetThreshold: 0.5 }]);
   });
 
-  it("sends a stored target of an output type without a field back as it was, whatever the draft holds", () => {
-    const detail = withTargets({ sequence_tagging: 0.7 });
-    const base = samplingValuesOf(detail);
+  it("sends a target in force without a field back as it was, whatever the draft holds", () => {
+    const base = { ...BASE, thresholds: { sequence_tagging: "0.7" } };
 
     expect(
-      samplingPayload(
-        base,
-        { ...base, thresholds: { sequence_tagging: "x" } },
-        "r1",
-        fillableTypes(agreementRows(detail, OPTIONS_ZH)),
-      ).agreementThresholds,
+      samplingPayload(base, { ...base, thresholds: { sequence_tagging: "x" } }, "r1", [])
+        .agreementThresholds,
     ).toEqual([{ outputType: "sequence_tagging", targetThreshold: 0.7 }]);
   });
 });
