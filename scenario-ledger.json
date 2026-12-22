@@ -838,7 +838,7 @@
     {
       "id": "06-01-S77",
       "status": "moved",
-      "issue": 780,
+      "issue": 1229,
       "note": "Annotations, reviews and task membership do not exist yet; moved out of the account-deletion change (#942) to 04-02 review, where all three records exist (maintainer ruling 2026-12-06)."
     },
     {
@@ -895,7 +895,7 @@
     {
       "id": "06-02-S45",
       "status": "moved",
-      "issue": 780,
+      "issue": 1229,
       "note": "Judging writes by the active role needs real workspace review writes; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
     },
     {
@@ -1467,8 +1467,8 @@
     {
       "id": "03-03-S174",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the review load field and the assigned = pending + completed shape with figures 0; the real figures wait for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the review load field and the assigned = pending + completed shape with figures 0; the real figures wait for #1229."
     },
     {
       "id": "03-03-S179",
@@ -1485,20 +1485,20 @@
     {
       "id": "03-03-S184",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the card is read-only with its three columns and position, figures 0; the real figures wait for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the card is read-only with its three columns and position, figures 0; the real figures wait for #1229."
     },
     {
       "id": "03-03-S186",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies both places list the same reviewers from one source, figures 0; matching real figures waits for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies both places list the same reviewers from one source, figures 0; matching real figures waits for #1229."
     },
     {
       "id": "03-03-S187",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-settings-sections.spec.ts verifies the arbiter label in review assignment follows a saved roster at once; the change in load distribution waits for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-settings-sections.spec.ts verifies the arbiter label in review assignment follows a saved roster at once; the change in load distribution waits for #1229."
     },
     {
       "id": "03-03-S188",
@@ -1509,20 +1509,20 @@
     {
       "id": "03-03-S326",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies a removed reviewer leaves the roster; handing back pending reviews and reassigning them wait for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies a removed reviewer leaves the roster; handing back pending reviews and reassigning them wait for #1229."
     },
     {
       "id": "03-03-S344",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the warning and that the disabled reviewer leaves the roster; handing back pending reviews waits for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the warning and that the disabled reviewer leaves the roster; handing back pending reviews waits for #1229."
     },
     {
       "id": "03-03-S345",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once and restores the roster and arbiter ticks; that returned reviews do not come back waits for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once and restores the roster and arbiter ticks; that returned reviews do not come back waits for #1229."
     },
     {
       "id": "03-03-S339",
@@ -2659,6 +2659,306 @@
       "status": "moved",
       "issue": 962,
       "note": "Added by a new spec page (#960); no test yet. #962 builds the consent to the privacy policy and terms of use."
+    },
+    {
+      "id": "02-01-S96",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S98",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S99",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S100",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S101",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S102",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S103",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S104",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S105",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S106",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S107",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1212); no test yet. #736 builds the annotator layout of the dashboard."
+    },
+    {
+      "id": "07-01-S17",
+      "status": "moved",
+      "issue": 773,
+      "note": "Handed over by the sidebar-nav change (#720); no test yet. #773 builds the annotation list the sidebar opens."
+    },
+    {
+      "id": "04-01-S195",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1221); no test yet. #773 builds opening the list and its role in use."
+    },
+    {
+      "id": "04-02-S313",
+      "status": "moved",
+      "issue": 777,
+      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+    },
+    {
+      "id": "04-02-S314",
+      "status": "moved",
+      "issue": 777,
+      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+    },
+    {
+      "id": "04-02-S315",
+      "status": "moved",
+      "issue": 777,
+      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+    },
+    {
+      "id": "04-02-S316",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S317",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S318",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S319",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S320",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S321",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S322",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S323",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S324",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S325",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S326",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S327",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S328",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S329",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S330",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S331",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S332",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S333",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S334",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S335",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S336",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S337",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S338",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1231); no test yet. #1229 builds submitting a review and the finalized card."
+    },
+    {
+      "id": "04-02-S339",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1231); no test yet. #1229 builds submitting a review and the finalized card."
+    },
+    {
+      "id": "07-01-S50",
+      "status": "moved",
+      "issue": 777,
+      "note": "Handed over by the sidebar change (#720); the previous and next shortcuts exist only once #777 builds the workspace."
+    },
+    {
+      "id": "07-01-S51",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Handed over by the sidebar change (#720); the review shortcuts are listed only once review can be submitted."
+    },
+    {
+      "id": "04-02-S351",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S352",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "05-02-S198",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
+    },
+    {
+      "id": "05-02-S199",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
+    },
+    {
+      "id": "05-02-S200",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
+    },
+    {
+      "id": "05-02-S201",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
+    },
+    {
+      "id": "04-02-S353",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "05-02-S202",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
     }
   ]
 }
