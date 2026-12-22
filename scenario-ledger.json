@@ -3351,8 +3351,8 @@
     {
       "id": "05-03-S22",
       "status": "partial",
-      "issue": 777,
-      "note": "The dataset-import change (#1199) verifies the platform half: the task, the lists, the settings, the source and the status hold no answer for an annotator. Assignments and items wait for #777; the answer to a submission waits for #779."
+      "issue": 1279,
+      "note": "The dataset-import change (#1199) verifies the platform half: the task, the lists, the settings, the source and the status hold no answer for an annotator. Assignments and items wait for #1279 (split off #777); the answer to a submission waits for #779."
     },
     {
       "id": "05-03-S23",
