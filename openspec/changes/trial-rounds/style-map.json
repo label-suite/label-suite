@@ -708,31 +708,12 @@
         {
           "name": "發布確認外框",
           "prototype": "#publishConfirmModal >> .modal",
-          "frontend": "role=alertdialog",
-          "exceptions": [
-            {
-              "id": "E3",
-              "properties": {
-                "border-radius": "12px",
-                "padding": "24px"
-              }
-            }
-          ]
+          "frontend": "role=alertdialog"
         },
         {
           "name": "發布確認標題",
           "prototype": "#publishConfirmModal >> h2",
-          "frontend": "role=alertdialog >> [data-slot=dialog-title]",
-          "exceptions": [
-            {
-              "id": "E3",
-              "properties": {
-                "font-family": "Inter, Noto Sans TC, PingFang TC, -apple-system, sans-serif",
-                "font-size": "18px",
-                "font-weight": "600"
-              }
-            }
-          ]
+          "frontend": "role=alertdialog >> [data-slot=dialog-title]"
         },
         {
           "name": "發布確認說明",
@@ -832,31 +813,12 @@
         {
           "name": "修訂紀錄外框",
           "prototype": "#trialRoundRevisionModal >> .modal",
-          "frontend": "role=dialog",
-          "exceptions": [
-            {
-              "id": "E3",
-              "properties": {
-                "border-radius": "12px",
-                "padding": "24px"
-              }
-            }
-          ]
+          "frontend": "role=dialog"
         },
         {
           "name": "修訂紀錄標題",
           "prototype": "#trialRoundRevisionModal >> h2",
-          "frontend": "role=dialog >> [data-slot=dialog-title]",
-          "exceptions": [
-            {
-              "id": "E3",
-              "properties": {
-                "font-family": "Inter, Noto Sans TC, PingFang TC, -apple-system, sans-serif",
-                "font-size": "18px",
-                "font-weight": "600"
-              }
-            }
-          ]
+          "frontend": "role=dialog >> [data-slot=dialog-title]"
         },
         {
           "name": "修訂紀錄說明",
@@ -984,31 +946,12 @@
         {
           "name": "修訂紀錄外框",
           "prototype": "#trialRoundRevisionModal >> .modal",
-          "frontend": "role=dialog",
-          "exceptions": [
-            {
-              "id": "E3",
-              "properties": {
-                "border-radius": "12px",
-                "padding": "24px"
-              }
-            }
-          ]
+          "frontend": "role=dialog"
         },
         {
           "name": "修訂紀錄標題",
           "prototype": "#trialRoundRevisionModal >> h2",
-          "frontend": "role=dialog >> [data-slot=dialog-title]",
-          "exceptions": [
-            {
-              "id": "E3",
-              "properties": {
-                "font-family": "Inter, Noto Sans TC, PingFang TC, -apple-system, sans-serif",
-                "font-size": "18px",
-                "font-weight": "600"
-              }
-            }
-          ]
+          "frontend": "role=dialog >> [data-slot=dialog-title]"
         },
         {
           "name": "修訂紀錄說明",

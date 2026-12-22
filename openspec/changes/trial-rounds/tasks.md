@@ -90,7 +90,7 @@
 
 ## 10. 前端：對話框、標題與旅程（等 `prototype-headings-dialog` 合併）
 
-- [ ] 10.1 併入 `origin/main`，確認 `frontend/src/components/ui/dialog.tsx` 已是原型的樣子。拿掉 `ui-design.md` 的 E3 列與「版面與控制項對照」裡的 E3，以及 `style-map.json` 登記 E3 的項目；標題照合併後的共用樣式。驗證：`node scripts/compare-prototype-impl.mjs openspec/changes/trial-rounds/style-map.json --prototype-only` 結束碼 0；`grep -rn E3 openspec/changes/trial-rounds/style-map.json` 沒有結果（D8） [@frontend-developer]
+- [x] 10.1 併入 `origin/main`，確認 `frontend/src/components/ui/dialog.tsx` 已是原型的樣子。拿掉 `ui-design.md` 的 E3 列與「版面與控制項對照」裡的 E3，以及 `style-map.json` 登記 E3 的項目；標題照合併後的共用樣式。驗證：`node scripts/compare-prototype-impl.mjs openspec/changes/trial-rounds/style-map.json --prototype-only` 結束碼 0；`grep -rn E3 openspec/changes/trial-rounds/style-map.json` 沒有結果（D8） [@frontend-developer]
 - [x] 10.2 `overview/trial-round-table.tsx` 改用 `components/ui/data-table.tsx` 並接上資料；拿掉語言檔的 `rounds.unavailable`。先改 `trial-round-table.test.tsx`：spec「試標回合歷程一個回合一列……」七個 Scenario。驗證：該檔通過 [@frontend-developer]
 - [x] 10.3 `overview/next-step-card.tsx` 與 `overview-model.ts` 的「下一步」：按鈕依條件可用、寫出 R{n}、停用的原因、審核員的版本。先改兩者的測試：spec「專案負責人的推進按鈕……」五個、「下一步卡片依狀態……」三個、「審核員的下一步卡片……」兩個 Scenario。驗證：以上檔案通過 [@frontend-developer]
 - [x] 10.4 新增 `overview/publish-confirm-dialog.tsx`。先寫失敗的 `publish-confirm-dialog.test.tsx`：spec「沒有啟用中的仲裁者時先確認再發布」三個 Scenario、兩種發布各自的標題與按鈕。驗證：該檔通過 [@frontend-developer]
@@ -100,7 +100,7 @@
 - [ ] 10.8 新增 `e2e/task-management/trial-rounds-refused.spec.ts`：`[03-03-S211]`、`[03-03-S213]`、`[03-03-S217]`、`[03-03-S218]`、`[03-03-S219]`、`[03-03-S220]`、`[03-03-S311]`、`[03-03-S312]`、`[03-03-S314]`。資料池的準備：S217 是 2 筆、每回合 1 筆，發布 R1 後結束；S218、S219 在 R1 結束後以 `set-pool` 把宣告的筆數改成已用的筆數，S219 的 R1 用 `computed`；S220 以 `set-pool` 把抽樣筆數設成總筆數。驗證：該檔通過，連跑 3 次沒有偶發失敗 [@frontend-developer]
 - [x] 10.9 舊斷言與資料隔離：`task-detail.spec.ts` 裡「推進操作尚未開放」「試標回合資料尚未開放。」「這個動作需要的條件尚未開放。」與沒有 R{n} 的按鈕名稱照新的 spec 改，`[03-03-S21]` 補草稿的條件清單、其餘註明等 #1147；`task-detail-access.spec.ts` 同樣核對。`task-settings-sections.spec.ts` 加 `[03-03-S257]`、`[03-03-S258]`、`[03-03-S259]`，行為已經做好，只補驗。驗證：三個檔全部通過 [@frontend-developer]
 - [x] 10.10 新增 `e2e/task-management/trial-rounds-access.spec.ts`：審核員的唯讀卡片與沒有條件清單；標記員與沒有角色的人直接打開、直接呼叫兩個端點；含 `CANARY-note` 的修訂紀錄在審核員與標記員到得了的頁面、網址與瀏覽器儲存都找不到。驗證：該檔通過（Hard Rule 6） [@frontend-developer]
-- [ ] 10.11 依 ui-design §selector 對照 校正 `style-map.json` 的 selector 並比對：`node scripts/compare-prototype-impl.mjs openspec/changes/trial-rounds/style-map.json --frontend <網址>`，沒有登記的差異改到相符。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：結束碼 0，回報輸出；`pnpm check:specs` 通過 [@frontend-developer]
+- [x] 10.11 依 ui-design §selector 對照 校正 `style-map.json` 的 selector 並比對：`node scripts/compare-prototype-impl.mjs openspec/changes/trial-rounds/style-map.json --frontend <網址>`，沒有登記的差異改到相符。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：結束碼 0，回報輸出；`pnpm check:specs` 通過 [@frontend-developer]
 
 ## 11. 整體檢查
 
