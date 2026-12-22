@@ -46,8 +46,8 @@
 
 | 參數 | 讀它的程式 | 契約現況 |
 | :--- | :--- | :--- |
-| `sim_no_mail` | `login.html:569`、`register.html:656`、`profile.html:1640`（#683、#704） | `navigation.mdx` §網址參數 的 `sim_*` 表與各頁專屬表都沒有 |
-| `sim_google_no_account` | `login.html:578`（#705） | 同上 |
+| `sim_no_mail` | `login.html:576`、`register.html:668`、`profile.html:1683`（#683、#704） | `navigation.mdx` §網址參數 的 `sim_*` 表與各頁專屬表都沒有 |
+| `sim_google_no_account` | `login.html:585`（#705） | 同上 |
 
 兩個都是 `sim_` 模擬旗標，規格 01-01 §用 Google 帳號登入 也點名了 `?sim_google_no_account=1`，但契約沒有跟上。維護者 2026-11-30 裁定在同一張 PR 補進 `navigation.mdx`（1.3.2：§模擬旗標 `sim_*` 表與 §各頁專屬 的三列帳號頁），交付包因此釘在補完的那個 commit，**兩個方向各 0 筆**。四個視圖已收為 `#sim-no-mail`（login、register、profile）與 `account/login#sim-google-no-account`。
 
@@ -85,7 +85,7 @@
 
 | 位置 | 名字從哪來 | 宣告新參數 |
 | :--- | :--- | ---: |
-| `task-detail.html:5711` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
+| `task-detail.html:5715` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
 | `annotation-workspace.config.js:1705` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
 | `dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
 | `sidebar.js:817` | 列舉既有鍵 | 0 |

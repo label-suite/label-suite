@@ -45,7 +45,7 @@ export function RelationPreview(props: OutputPreviewProps) {
   const [selection, setSelection] = useState<TextSlot | null>(null);
 
   return (
-    <div className="flex flex-col gap-(--space-sm)">
+    <div className="flex flex-col gap-3">
       {entities.length === 0 && props.type.entitySourceName !== null ? (
         <RelationEntityNotice
           name={props.type.name}
