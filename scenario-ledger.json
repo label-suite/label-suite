@@ -1303,7 +1303,7 @@
     {
       "id": "03-03-S255",
       "status": "moved",
-      "issue": 770,
+      "issue": 1260,
       "note": "Moved out of the trial-rounds change (#1146), clarification Q8: the action is the export, which that change does not build; no test carries the ID."
     },
     {
@@ -3047,6 +3047,180 @@
       "status": "moved",
       "issue": 776,
       "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-02-S359",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S360",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S361",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S362",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S363",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S364",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S365",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S366",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1236); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "02-01-S108",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1236); no test yet. #736 builds the annotator and reviewer dashboard."
+    },
+    {
+      "id": "02-01-S109",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1236); no test yet. #736 builds the annotator and reviewer dashboard."
+    },
+    {
+      "id": "04-02-S367",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1236); no test yet. #1229 hands pending reviews back and reassigns them."
+    },
+    {
+      "id": "04-02-S368",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S369",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "03-03-S385",
+      "status": "moved",
+      "issue": 770,
+      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+    },
+    {
+      "id": "04-02-S354",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S355",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1236); no test yet. #1228 builds the review unit and its assignment."
+    },
+    {
+      "id": "04-02-S356",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S357",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S358",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "03-03-S386",
+      "status": "moved",
+      "issue": 770,
+      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S387",
+      "status": "moved",
+      "issue": 770,
+      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+    },
+    {
+      "id": "05-02-S203",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1236); no test yet. #785 builds the quality figures of each annotator."
+    },
+    {
+      "id": "04-01-S207",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1236); no test yet. #776 builds the review list and its task summary."
+    },
+    {
+      "id": "04-02-S370",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S371",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S372",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "03-03-S261",
+      "status": "moved",
+      "issue": 785,
+      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+    },
+    {
+      "id": "03-03-S265",
+      "status": "moved",
+      "issue": 785,
+      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+    },
+    {
+      "id": "03-03-S285",
+      "status": "moved",
+      "issue": 785,
+      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
     }
   ]
 }
