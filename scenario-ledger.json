@@ -1713,6 +1713,42 @@
       "status": "moved",
       "issue": 771,
       "note": "Added by a spec change (#1151); no test yet. The work log tab does not exist and #771 builds it."
+    },
+    {
+      "id": "03-03-S353",
+      "status": "moved",
+      "issue": 1115,
+      "note": "Added by a spec change (#1169); no test yet. #1115 builds the target threshold fields."
+    },
+    {
+      "id": "05-02-S191",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1169); no test yet. #784 builds the per-type IAA report and its pass or fail result."
+    },
+    {
+      "id": "05-02-S192",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1169); no test yet. #784 builds the per-type IAA report and its pass or fail result."
+    },
+    {
+      "id": "05-02-S193",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1169); no test yet. #784 builds the per-type IAA report with its reference lines."
+    },
+    {
+      "id": "05-02-S194",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1169); no test yet. #785 builds the annotator risk assessment."
+    },
+    {
+      "id": "05-02-S195",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1169); no test yet. #785 reads the fixed risk numbers, so it verifies that task settings offer no field for them."
     }
   ]
 }
