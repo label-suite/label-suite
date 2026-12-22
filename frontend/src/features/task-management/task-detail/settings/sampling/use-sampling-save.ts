@@ -1,10 +1,12 @@
 /**
  * The sampling section's 「儲存」 (task-members-settings design D5, D14; ui-design
  * §三個區塊的儲存狀態, §關掉資料隔離; clarification Q13): the screen checks only
- * "at least 1" and the format, putting each message under its field with focus
- * on the first; otherwise one request carries the three values and, when
- * isolation goes from on to off, the confirmation the dialog took. The
- * platform's `out_of_range` and `below_minimum` come back to the same fields;
+ * "at least 1", the formats and the thresholds' range, putting each message
+ * under its field with focus on the first; otherwise one request carries the
+ * values, every filled target threshold and, when isolation goes from on to
+ * off, the confirmation the dialog took. The platform's refusals come back to
+ * the same fields, a threshold's through the list that was sent; one that fits
+ * no field shows the general line at the card's foot.
  * `TASK_ISOLATION_OFF_UNCONFIRMED` turns the switch back on so it is asked
  * again. Every other failure goes through the shared section outcome.
  */
@@ -24,6 +26,7 @@ import {
   hasSamplingErrors,
   samplingErrorsFromServer,
   samplingPayload,
+  thresholdFieldId,
   type SamplingErrors,
   type SamplingValues,
 } from "./sampling-form";
@@ -46,13 +49,14 @@ export interface SamplingSave {
   save: (source: SamplingSaveSource) => void;
 }
 
-/** Puts focus on the first field with a message. */
+/** Puts focus on the first field with a message, in the screen's order. */
 function focusFirst(errors: SamplingErrors): void {
-  const id =
-    errors.samplingValue !== null
-      ? SAMPLING_FIELD_IDS.samplingValue
-      : SAMPLING_FIELD_IDS.minAnnotators;
-  document.getElementById(id)?.focus();
+  const [first] = [
+    ...(errors.samplingValue === null ? [] : [SAMPLING_FIELD_IDS.samplingValue]),
+    ...(errors.minAnnotators ? [SAMPLING_FIELD_IDS.minAnnotators] : []),
+    ...errors.thresholds.map(thresholdFieldId),
+  ];
+  if (first !== undefined) document.getElementById(first)?.focus();
 }
 
 /** Changes the sampling edit under `key`; another section's edit is left alone. */
@@ -71,20 +75,21 @@ export function useSamplingSave(): SamplingSave {
   const { mutateAsync } = useUpdateTaskSampling();
   const [saving, setSaving] = useState(false);
 
+  const fillable = fillableTypes(agreementRows(detail, options));
+
   const send = async ({ revision, base, draft }: SamplingSaveSource) => {
     setSaving(true);
-    const fillable = fillableTypes(agreementRows(detail, options));
     const data = samplingPayload(base, draft, revision, fillable);
     const result = await write((taskId) => mutateAsync({ taskId, data }));
     setSaving(false);
     const left = apply(result);
     if (left.kind === "invalid") {
-      const errors = samplingErrorsFromServer(left.errors);
-      if (errors === null) {
-        updateSampling(editKey, (edit) => ({ ...edit, outcome: "failed" }));
-        return;
-      }
-      updateSampling(editKey, (edit) => ({ ...edit, errors }));
+      const { errors, placedAll } = samplingErrorsFromServer(left.errors, data.agreementThresholds);
+      updateSampling(editKey, (edit) => ({
+        ...edit,
+        errors,
+        outcome: placedAll ? edit.outcome : "failed",
+      }));
       focusFirst(errors);
       return;
     }
@@ -98,7 +103,7 @@ export function useSamplingSave(): SamplingSave {
   };
 
   const save = (source: SamplingSaveSource) => {
-    const errors = checkSamplingValues(source.draft);
+    const errors = checkSamplingValues(source.draft, fillable);
     if (hasSamplingErrors(errors)) {
       updateSampling(editKey, (edit) => ({ ...edit, errors }));
       focusFirst(errors);

@@ -3,15 +3,19 @@
  * design D5, D14; ui-design §三個區塊的儲存狀態; clarification Q13). Only "at
  * least 1" and the format of the sample count are checked before sending: the
  * contract never gives the dataset's size, so the upper bound is the backend's
- * `400 out_of_range`. Pure functions: the section and the save hook call them.
+ * `400 out_of_range`. The target thresholds are kept by output type as typed
+ * and become a list only when sent (iaa-metric-registry design D5). Pure
+ * functions: the section and the save hook call them.
  */
 import type {
+  TaskAgreementThresholdEntry,
   TaskSamplingUpdate,
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
 
 import { checkSampling } from "../../../task-new/startup/startup-rules";
 import type { SaveFieldError } from "../use-task-settings";
+import { thresholdText } from "./agreement-rows";
 
 /** The sampling section's editable values, the numbers as typed. */
 export interface SamplingValues {
@@ -28,18 +32,24 @@ export interface SamplingValues {
 /** What is wrong with the sample count: its format or floor, or the platform's range. */
 export type SamplingValueError = "invalid" | "outOfRange";
 
-/** The two fields' messages; null or false for none. */
+/** Every field's message; null, false or an empty list for none. */
 export interface SamplingErrors {
   /** The sample count's message. */
   samplingValue: SamplingValueError | null;
   /** True when the minimum annotators is not a whole number of 2 or more. */
   minAnnotators: boolean;
+  /** The output types whose target threshold is not a number from 0 to 1, in order. */
+  thresholds: readonly string[];
 }
 
-/** No message on either field. */
-export const NO_SAMPLING_ERRORS: SamplingErrors = { samplingValue: null, minAnnotators: false };
+/** No message on any field. */
+export const NO_SAMPLING_ERRORS: SamplingErrors = {
+  samplingValue: null,
+  minAnnotators: false,
+  thresholds: [],
+};
 
-/** The two fields' ids, so a failed check can put focus on one. */
+/** The fixed fields' ids, so a failed check can put focus on one. */
 export const SAMPLING_FIELD_IDS = {
   samplingValue: "sampling-value",
   minAnnotators: "sampling-min-annotators",
@@ -50,6 +60,13 @@ export const SAMPLING_FIELD_IDS = {
 const INT32_LIMIT = 2_147_483_648;
 const WHOLE_NUMBER = /^\d+$/;
 const MIN_ANNOTATORS = 2;
+/** Digits with at most one point and at least one digit: no sign, no exponent (design D5). */
+const PLAIN_DECIMAL = /^(\d+(\.\d*)?|\.\d+)$/;
+
+/** The id of an output type's target threshold field. */
+export function thresholdFieldId(outputType: string): string {
+  return `sampling-threshold-${outputType}`;
+}
 
 /** The stored values an edit starts from. */
 export function samplingValuesOf(detail: TaskSettingsDetailData): SamplingValues {
@@ -60,7 +77,7 @@ export function samplingValuesOf(detail: TaskSettingsDetailData): SamplingValues
     thresholds: Object.fromEntries(
       detail.sampling.agreementThresholds.map(({ outputType, targetThreshold }) => [
         outputType,
-        targetThreshold === null ? "" : String(targetThreshold),
+        targetThreshold === null ? "" : thresholdText(targetThreshold),
       ]),
     ),
   };
@@ -77,17 +94,33 @@ export function samplingWasReset(detail: TaskSettingsDetailData): boolean {
   return detail.resetSettings.includes("samplingValue");
 }
 
-/** The screen's own checks, made when 「儲存」 is pressed. */
-export function checkSamplingValues(draft: SamplingValues): SamplingErrors {
+/** An empty threshold is not filled in; anything else must be a number from 0 to 1. */
+function thresholdWrong(raw: string): boolean {
+  const text = raw.trim();
+  return text !== "" && (!PLAIN_DECIMAL.test(text) || Number(text) > 1);
+}
+
+/**
+ * The screen's own checks, made when 「儲存」 is pressed: all fields at once, the
+ * thresholds of `fillable` only and in its order.
+ */
+export function checkSamplingValues(
+  draft: SamplingValues,
+  fillable: readonly string[],
+): SamplingErrors {
   const sampling = checkSampling(draft.samplingValue.trim(), INT32_LIMIT);
   const samplingValue: SamplingValueError | null =
     sampling === "ok" ? null : sampling === "notLess" ? "outOfRange" : "invalid";
-  return { samplingValue, minAnnotators: minAnnotatorsWrong(draft.minAnnotators.trim()) };
+  return {
+    samplingValue,
+    minAnnotators: minAnnotatorsWrong(draft.minAnnotators.trim()),
+    thresholds: fillable.filter((outputType) => thresholdWrong(draft.thresholds[outputType] ?? "")),
+  };
 }
 
 /** True when any field has a message. */
 export function hasSamplingErrors(errors: SamplingErrors): boolean {
-  return errors.samplingValue !== null || errors.minAnnotators;
+  return errors.samplingValue !== null || errors.minAnnotators || errors.thresholds.length > 0;
 }
 
 /**
@@ -115,14 +148,35 @@ export function samplingPayload(
   };
 }
 
-/** A `400`'s items as the two fields' messages; null when none names either field. */
-export function samplingErrorsFromServer(errors: readonly SaveFieldError[]): SamplingErrors | null {
-  const samplingValue = errors.some(
-    (item) => item.field === "samplingValue" && item.code === "out_of_range",
+/** A `400`'s items as the fields' messages. */
+export interface ServerSamplingErrors {
+  /** The messages that belong to a field. */
+  errors: SamplingErrors;
+  /** False when an item names no field of this screen, or refuses the output type itself. */
+  placedAll: boolean;
+}
+
+/**
+ * Sorts a `400`'s items under their fields. A threshold's index counts `sent`,
+ * the list the save carried, not the task's output types (api-contract
+ * §updateTaskSampling), so a blank first type does not shift the message.
+ */
+export function samplingErrorsFromServer(
+  items: readonly SaveFieldError[],
+  sent: readonly TaskAgreementThresholdEntry[],
+): ServerSamplingErrors {
+  const has = (field: string, code: string) =>
+    items.some((item) => item.field === field && item.code === code);
+  const thresholds = sent.flatMap(({ outputType }, index) =>
+    has(`agreementThresholds.${String(index)}.targetThreshold`, "threshold_out_of_range")
+      ? [outputType]
+      : [],
   );
-  const minAnnotators = errors.some(
-    (item) => item.field === "minAnnotators" && item.code === "below_minimum",
-  );
-  if (!samplingValue && !minAnnotators) return null;
-  return { samplingValue: samplingValue ? "outOfRange" : null, minAnnotators };
+  const samplingValue = has("samplingValue", "out_of_range");
+  const minAnnotators = has("minAnnotators", "below_minimum");
+  const placed = thresholds.length + Number(samplingValue) + Number(minAnnotators);
+  return {
+    errors: { samplingValue: samplingValue ? "outOfRange" : null, minAnnotators, thresholds },
+    placedAll: placed === items.length,
+  };
 }

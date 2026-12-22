@@ -8,10 +8,10 @@
  *
  * Partial scenarios carry their ID and check this change's half only, as the
  * title says: S187 (the arbiter label follows the roster at once; the load
- * distribution waits for #780) and S91 (all or nothing on the sampling
- * settings with an invalid minimum annotators or target threshold). Editing
- * the target thresholds is in task-settings-thresholds.spec.ts. Waits are
- * web-first assertions or expect.poll; there is no fixed sleep.
+ * distribution waits for #780). S91 on the screen, with a target threshold of
+ * 1.5, and every other threshold journey are in
+ * task-settings-thresholds.spec.ts; here the same rule is checked on the API.
+ * Waits are web-first assertions or expect.poll; there is no fixed sleep.
  */
 import type { Locator, Page } from "@playwright/test";
 
@@ -531,7 +531,7 @@ test.describe("抽樣設定", () => {
     await expect(isolationSwitch(page)).not.toBeChecked();
   });
 
-  test("[03-03-S91] 一次儲存是全有或全無 (the sampling half: a valid sample count with an invalid minimum annotators or a target threshold of 1.5 stores nothing)", async ({
+  test("一次儲存是全有或全無 (the API half: a valid sample count with an invalid minimum annotators or a target threshold of 1.5 stores nothing)", async ({
     page,
   }) => {
     const task = await leaderWith(page);

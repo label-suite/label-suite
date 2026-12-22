@@ -9,15 +9,13 @@
  * matrix-exclusive project, one journey at a time (playwright.config.ts).
  *
  * Partial scenarios carry their ID and check one half only, as the title
- * says: S91 (all or nothing on the basics; the sampling half, with the
- * threshold example, is in task-settings-sections.spec.ts)
- * and S155 (only the three choices are stored; the results and the export
- * wait for #770). S85 and S156 are verified whole in
+ * says: S155 (only the three choices are stored; the results and the export
+ * wait for #770). S91 is verified in task-settings-thresholds.spec.ts; here
+ * the same rule is checked on the basics. S85 and S156 are verified whole in
  * task-settings-sections-access.spec.ts; the untagged journeys here keep the
- * basics and label settings half. The Hard
- * Rule 6 journey calls the five endpoints as an annotator and finds neither
- * the planted canary nor the task name in any answer. Waits are web-first
- * assertions or expect.poll.
+ * basics and label settings half. The Hard Rule 6 journey calls the five
+ * endpoints as an annotator and finds neither the planted canary nor the task
+ * name in any answer. Waits are web-first assertions or expect.poll.
  */
 import type { Browser, Page } from "@playwright/test";
 
@@ -179,7 +177,7 @@ test("等待 IAA 確認時其餘四個區塊看得到但不可用", async ({ pag
   }
 });
 
-test("[03-03-S91] 一次儲存是全有或全無 (the basics half: a valid name with a bad output type stores nothing; the sampling half is task-settings-sections.spec.ts)", async ({
+test("一次儲存是全有或全無 (the basics: a valid name with a bad output type stores nothing)", async ({
   page,
 }) => {
   const task = await leaderWith(page);

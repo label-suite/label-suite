@@ -6,6 +6,7 @@ import { updateSettingsEdit } from "../settings-edit-store";
 import { requestSettingsFocus } from "../settings-focus";
 import { SettingsSectionCard } from "../settings-section-card";
 import { useSectionEditor } from "../use-section-editor";
+import { agreementRows } from "./agreement-rows";
 import { SamplingEditor } from "./sampling-editor";
 import {
   NO_SAMPLING_ERRORS,
@@ -69,6 +70,7 @@ export function SamplingSection() {
         <SamplingEditor
           draft={edit.draft}
           errors={edit.errors}
+          rows={agreementRows(detail, options)}
           resetShown={samplingWasReset(detail)}
           saving={sampling.saving}
           onChange={(draft, errors) => {
