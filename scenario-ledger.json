@@ -3821,6 +3821,18 @@
       "status": "moved",
       "issue": 779,
       "note": "From the split of #777 (#1281); no test yet. #1279 verifies assignments and items; submissions wait for #779."
+    },
+    {
+      "id": "07-03-S02",
+      "status": "moved",
+      "issue": 782,
+      "note": "Rewritten by a spec change (#1281); no test yet. #782 builds the first page after it that shows both screens to a user whose permission was withdrawn."
+    },
+    {
+      "id": "07-03-S04",
+      "status": "moved",
+      "issue": 782,
+      "note": "Rewritten by a spec change (#1281); no test yet. #782 builds the first page after it that shows both screens to a user whose permission was withdrawn."
     }
   ]
 }
