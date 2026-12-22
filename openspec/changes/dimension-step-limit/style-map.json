@@ -1,0 +1,39 @@
+{
+  "views": [
+    {
+      "name": "task detail labeling settings, step field message",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=TODO&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "TODO edit button"
+          },
+          {
+            "click": "[data-testid=regression-dimension-add-btn]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-detail?task_id=TODO&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "TODO edit button"
+          },
+          {
+            "click": "[data-testid=regression-dimension-add-btn]"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "step field error message",
+          "prototype": "[data-testid=labeling-field-error] >> nth=0",
+          "frontend": "[data-testid=settings-field-error] >> nth=0"
+        }
+      ],
+      "_note": "URL, steps and selectors are corrected after implementation (tasks); the step-too-large state is not reachable by clicks, the E2E measures it"
+    }
+  ]
+}
