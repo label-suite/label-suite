@@ -199,7 +199,7 @@ DatasetFileRow           設計系統無：沿用 task-new/dataset/dataset-file-
 
 | 按鈕                                 | 原型 class                    | 原型 hover         | 前端 hover 現在 | 前端變體                |
 | :----------------------------------- | :---------------------------- | :----------------- | :-------------- | :---------------------- |
-| 移除類型（標籤、實體、關係類型）     | `.entity-remove-btn`          | 紅字、淡紅底       | 靛字、淡靛底    | `ghost-error`           |
+| 移除類型（標籤、實體）               | `.entity-remove-btn`          | 紅字、淡紅底       | 靛字、淡靛底    | `ghost-error`           |
 | 移除維度卡（**issue 沒列**）         | `.entity-remove-btn`          | 紅字、淡紅底       | 靛字、淡靛底    | `ghost-error`           |
 | 移除附件（第四步、任務詳情標記說明） | `.guideline-item-remove`      | 紅字、淡紅底       | 靛字、淡靛底    | `ghost-error`           |
 | 移除資料集檔案（**issue 沒列**）     | `.upload-file-remove`         | 紅字、淡紅底       | 靛字、淡靛底    | `ghost-error`           |

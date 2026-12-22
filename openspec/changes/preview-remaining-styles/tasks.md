@@ -8,7 +8,7 @@
 - **TDD**：先寫會失敗的測試，確認紅燈是因為樣式還沒做，再實作。斷言目標值，不是「和現在不同」。元件測試以 `@/test/plain-classes` 的 `plainClasses` 斷言 class，jsdom 不量尺寸。
 - **前端檢查**（每組提交前）：`pnpm --filter frontend lint`、`typecheck`、`test`、`build`；動到 `e2e/` 時加 `pnpm --filter e2e test:static`。
 - **E2E**：`E2E_BASE_URL=http://localhost:5770 E2E_API_URL=http://localhost:8770 pnpm --filter e2e exec playwright test <檔案>`。先以 `lsof` 確認兩個埠空著，被占用就換；不得連或占用 `5432`、`6379`、`4331`、`5173`、`8000`。
-- **範圍**：不改 `backend/`、`docs/`、`design/`、`openspec/specs/`，也不改 `preview/segment-block.tsx`、`preview/item-name.tsx` 的樣子。文案、可存取名稱、`data-testid`、`aria-*`、鍵盤順序與停用的條件不變。
+- **範圍**：不改 `backend/`、`docs/`、`openspec/specs/`，`design/` 只有 `design/system/components/button.md` 因本變更移動了它所引用的行而校正行號（內容沒改），也不改 `preview/segment-block.tsx`、`preview/item-name.tsx` 的樣子。文案、可存取名稱、`data-testid`、`aria-*`、鍵盤順序與停用的條件不變。
 - **路徑**：`preview/`、`settings/` 指 `frontend/src/features/task-management/task-new/label-config/` 之下的同名資料夾，`task-new/` 指它的上一層。
 - **提交**：一組一個 commit，每個 commit 都要能 build、測試全綠；沒有檔案變更就不提交。不得用 `git stash`、`--amend`、`git reset --hard`。
 
