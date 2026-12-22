@@ -145,11 +145,23 @@ updatedAt: '2026-12-22'
 | `TASK_MEMBER_INVITATION_UNAVAILABLE` | `409` | `task.member_invitation_unavailable` | `TaskMemberInvitationService.invite`：`Settings.mail_configured()` 為假，或 `MailService.send_now` 回 `NOT_CONFIGURED` | [`createTaskMemberInvitation`](/view/diagrams/architecture/api.openapi#op/createTaskMemberInvitation)；不嘗試寄信、不寫入。訊息 zh-TW 為「這個平台沒有設定寄信服務，無法寄送邀請。」，英文為 `This platform has no mail service set up, so invitations can't be sent.` |
 | `TASK_MEMBER_INVITATION_NOT_SENT` | `503` | `task.member_invitation_not_sent` | `TaskMemberInvitationService.invite`：`MailService.send_now` 回 `FAILED`（寄信服務拒絕、逾時或連不上，只試一次） | [`createTaskMemberInvitation`](/view/diagrams/architecture/api.openapi#op/createTaskMemberInvitation)；什麼都沒寫入。訊息 zh-TW 為「邀請沒有寄出，請稍後再試。」，英文為 `The invitation wasn't sent. Try again later.` |
 
+### task 的發布（規劃中）
+
+**本節還沒有程式**，實作後併入上面的 task 表。三個碼都是 `createTaskPublication` 專用，都什麼都沒寫入，不帶任務識別碼、項目、送來的文字或例外內容；前端依碼顯示自己語言檔的文字。`TASK_PUBLICATION_INVALID` 是使用者可修正的拒絕，人數與筆數由概覽重讀後顯示；另外兩個要重新載入。
+
+| `code` | HTTP | 訊息鍵 | 在哪裡產生 | 會回這個碼的端點 |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK_PUBLICATION_INVALID` | `400` | `task.publication_invalid` | `TaskPublicationService.publish` 鎖住任務並確認狀態之後，修訂紀錄或發布的條件有缺；`errors` 一次列完：修訂紀錄的 `field` 是 `revisionNotes.<欄位>`、代碼 `note_required`、`note_not_allowed`、`too_long`、`invalid_characters`；條件的 `field` 是空字串、代碼 `annotators_short`、`reviewers_short`、`non_arbiter_reviewers_short`、`official_pool_short`、`dataset_missing`、`dataset_not_ready`、`iaa_not_computed`。訊息固定英文，不帶人數、筆數或項目 | `createTaskPublication`；訊息 zh-TW 為「發布沒有通過檢查，任務沒有變動。」，英文為 `Some checks didn't pass, so nothing was published.` |
+| `TASK_PUBLICATION_STATE_CHANGED` | `409` | `task.publication_state_changed` | 任務的狀態不允許這種發布（含第二次正式標記），或 `latestRoundNo` 不是目前的最新回合；或寫入時資料庫回報並行衝突（`is_write_conflict`） | `createTaskPublication`；訊息 zh-TW 為「這個任務剛剛有變動，這次沒有發布。請重新載入後再試一次。」，英文為 `This task just changed, so nothing was published. Reload and try again.` |
+| `TASK_PUBLICATION_CONFLICT` | `409` | `task.publication_conflict` | 同一個任務、同一個 `Idempotency-Key` 已經發布過，而這次的內容不同 | `createTaskPublication`；不帶原本那一次的結果。訊息 zh-TW 為「這次送出的內容和先前的不同，沒有再發布一次。請重新載入後確認。」，英文為 `This request doesn't match the one sent earlier, so nothing was published again. Reload to check.` |
+
+兩個新端點也會回既有的碼：`createTaskPublication` 回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`（含不是專案負責人）、`NOT_FOUND`、`VALIDATION_FAILED`（`Idempotency-Key` 或 body 的形狀）、`TASK_SETTINGS_REQUEST_TOO_LARGE`（body 超過 2 MiB）；`getTaskOverview` 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
+
 ## 已知限制
 
 | 還沒有 | 風險 | 追蹤 |
 | :--- | :--- | :--- |
-| 狀態轉換的 `409` | 授權第 4 步「看得到但狀態不允許」已有 `TASK_NOT_DRAFT`（只有草稿可寫）；狀態轉換本身（發布試標、退回草稿等）的碼由第一個有狀態機的端點定義 | 推進試標與正式標記的 change（[#768](https://github.com/label-suite/label-suite/issues/768)） |
+| 其餘狀態轉換的 `409` | 授權第 4 步「看得到但狀態不允許」已有 `TASK_NOT_DRAFT`（只有草稿可寫）；發布試標與開始正式標記的碼見 [§task 的發布](#task-的發布規劃中)；退回草稿與標記完成的碼還沒有 | 推進任務狀態與結案的 change（[#1147](https://github.com/label-suite/label-suite/issues/1147)） |
 | 矩陣版本列不在時回衝突 | 三個角色設定端點在授權第 3 步回 `403 PERMISSION_DENIED`，不是 `409 ADMIN_ROLE_MATRIX_CONFLICT`，`AdminPermissionMatrixProvider` 記一行 WARNING；授權通過之後才消失時，`getRoleMatrix`、`updateRoleMatrix` 由 `RoleSettingsService` 記同一行 WARNING 並回 `403`。只有直接改資料庫才會發生 | [#729](https://github.com/label-suite/label-suite/issues/729) |
 | `admin.role_settings.*` 的系統管理員格被改壞時回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID` | 三個角色設定端點都同時要求 `admin.role_settings.view` 與 `.manage`，任一格壞掉都先在授權第 3 步回 `403 PERMISSION_DENIED`，系統管理員看不到不合法橫幅；`AdminPermissionMatrixProvider` 記一行 WARNING，修復走資料庫維運 | [#729](https://github.com/label-suite/label-suite/issues/729) |
 | 本文與 `openapi.json`、程式的自動一致性檢查 | 只靠審查時人工對照，漏改不會讓任何檢查失敗 | [#547](https://github.com/label-suite/label-suite/issues/547) §不在範圍 |
@@ -158,6 +170,7 @@ updatedAt: '2026-12-22'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 發布試標與正式標記（規劃，待實作後依程式校正）：新增 `TASK_PUBLICATION_INVALID`、`TASK_PUBLICATION_STATE_CHANGED`、`TASK_PUBLICATION_CONFLICT`；人數、資料池與計算未完成用 `400` 並逐項列出，`409` 只留給狀態已經變動與重送內容不同（[§task 的發布](#task-的發布規劃中)） | 已知限制「狀態轉換的 `409`」 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 目標門檻的檢查已落地並依實作校正：`TASK_SETTINGS_INVALID` 的兩個規則代碼與 `TASK_SETTINGS_RESET_UNCONFIRMED` 的範圍都和規劃相同；只有不列出的目標門檻被清掉時不要求確認（[§task](#task)） | 同日規劃列的「待實作後依程式校正」 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
 | 2026-12-22 | 目標門檻的檢查（規劃，待實作後依程式校正）：`TASK_SETTINGS_INVALID` 的 `updateTaskSampling` 多兩個規則代碼 `threshold_not_allowed`、`threshold_out_of_range`，並沿用 `duplicate`；`TASK_SETTINGS_RESET_UNCONFIRMED` 也涵蓋目標門檻；沒有新的錯誤碼、訊息鍵或 HTTP 狀態（[§task](#task)） | 無 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
 | 2026-12-21 | 審核員的資料集三格成為固定關已落地並依實作校正：送成開回 `400 ADMIN_ROLE_MATRIX_INVALID`（`field` 為 `cells.reviewer.<permissionKey>`、`code` 為 `fixed_cell`），存成開時讀取回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID`，碼、HTTP 狀態、訊息鍵與端點都和規劃相同，§admin 正文不改（[§admin](#admin)） | 同日規劃列的「待實作後依程式校正」 | [#1028](https://github.com/label-suite/label-suite/issues/1028) |
