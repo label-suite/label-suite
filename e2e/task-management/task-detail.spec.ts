@@ -69,10 +69,17 @@ import {
   createTask,
   journeyTag,
   setTaskMember,
+  setTaskStatus,
   type TaskRole,
   type TaskStatus,
   type TestTask,
 } from "../shared/tasks.ts";
+import {
+  createReadyTask,
+  finishRound,
+  publishRound,
+  startOfficialRun,
+} from "../shared/trial-rounds.ts";
 
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
@@ -104,6 +111,20 @@ async function metricValues(page: Page): Promise<string[]> {
   return metrics(page).evaluateAll((all) =>
     all.map((each) => each.querySelector("strong")?.textContent ?? ""),
   );
+}
+
+/** A project leader on a desktop with a draft of 100 records, `samplingValue` a round, ready to publish. */
+async function leaderOfReadyTask(page: Page, samplingValue: number): Promise<TestTask> {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, member("試標回合旅程"));
+  return createReadyTask(page, samplingValue);
+}
+
+/** Publishes R1, ends it without an IAA value and publishes R2. */
+async function publishTwoRounds(page: Page, task: TestTask): Promise<void> {
+  await publishRound(page, task.id);
+  finishRound(task.id);
+  await publishRound(page, task.id);
 }
 
 /** The query parameters of the current address, as name=value pairs. */
@@ -267,15 +288,14 @@ test.describe("switching tabs", () => {
 });
 
 test.describe("the header", () => {
-  test("[03-03-S12] 標頭顯示任務名稱與階段 (the header half: the round suffix waits for #768)", async ({
-    page,
-  }) => {
-    const { task } = await signedInWith(page, ["project_leader"], "dry_run_in_progress");
+  test("[03-03-S12] 標頭顯示任務名稱與階段, in the second trial round", async ({ page }) => {
+    const task = await leaderOfReadyTask(page, 10);
+    await publishTwoRounds(page, task);
 
     await openDetail(page, task.id, task.name);
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    const stage = header(page).getByText("試標階段", { exact: true });
+    const stage = header(page).getByText("試標階段 · 第 2 回合", { exact: true });
     await expect(stage).toBeVisible();
     expect(await stage.evaluate((element) => element.tagName)).toBe("P");
     await expect(header(page).locator("[data-slot='badge']")).toHaveCount(0);
@@ -302,34 +322,50 @@ test.describe("the header", () => {
     }
   });
 
-  test("[03-03-S15][03-03-S66] 標頭的階段與概覽同源 for the five statuses (the round number waits for #768)", async ({
+  test("[03-03-S15][03-03-S66] 標頭的階段與概覽同源 through the five statuses, with the round in the trial stage only", async ({
     page,
   }) => {
-    const account = member("同源旅程");
-    const tag = journeyTag();
-    const cases = [
-      ["draft", "草稿"],
-      ["dry_run_in_progress", "試標階段"],
-      ["waiting_iaa_confirmation", "試標階段"],
-      ["official_run_in_progress", "正式標記中"],
-      ["completed", "已完成"],
-    ] as const;
-    const tasks = cases.map(([status, stage]) => ({
-      stage,
-      task: createTask({
-        creator: account,
-        name: `${status} ${tag}`,
-        status,
-        members: [{ account, role: "project_leader" }],
-      }),
-    }));
-    await page.setViewportSize(DESKTOP);
-    await signIn(page, account);
+    const task = await leaderOfReadyTask(page, 10);
+    const steps: { stage: string; line: string; round: string; reach: () => Promise<void> }[] = [
+      { stage: "草稿", line: "草稿", round: "—", reach: () => Promise.resolve() },
+      {
+        stage: "試標階段",
+        line: "試標階段 · 第 2 回合",
+        round: "R2",
+        reach: () => publishTwoRounds(page, task),
+      },
+      {
+        stage: "試標階段",
+        line: "試標階段 · 第 2 回合",
+        round: "R2",
+        reach: () => {
+          finishRound(task.id);
+          return Promise.resolve();
+        },
+      },
+      {
+        stage: "正式標記中",
+        line: "正式標記中",
+        round: "R2",
+        reach: () => startOfficialRun(page, task.id),
+      },
+      {
+        stage: "已完成",
+        line: "已完成",
+        round: "R2",
+        reach: () => {
+          setTaskStatus(task.id, "completed");
+          return Promise.resolve();
+        },
+      },
+    ];
 
-    for (const { stage, task } of tasks) {
+    for (const { stage, line, round, reach } of steps) {
+      await reach();
       await openDetail(page, task.id, task.name);
-      await expect(header(page).getByText(stage, { exact: true })).toBeVisible();
+      await expect(header(page).getByText(line, { exact: true })).toBeVisible();
       await expect(currentStep(page)).toHaveText(stage);
+      expect((await metricValues(page))[0]).toBe(round);
     }
   });
 
@@ -434,39 +470,81 @@ test.describe("the overview", () => {
     }
   });
 
-  test("[03-03-S18][03-03-S56] 草稿任務的概覽 shows no values yet (the fraction waits for #768, the total for #737)", async ({
+  test("[03-03-S56] 草稿任務的概覽: no round yet, and only the total in the sample pool", async ({
     page,
   }) => {
-    const { task } = await signedInWith(page, ["project_leader"]);
+    const task = await leaderOfReadyTask(page, 20);
     await openDetail(page, task.id, task.name);
     const card = overview(page);
 
-    expect(await metricValues(page)).toEqual(["—", "—", "—", "—"]);
-    await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 —");
-    const bar = card.getByRole("img", { name: "資料分配比例" });
-    expect(await bar.evaluate((element) => element.childElementCount)).toBe(0);
-    await expect(card.getByText(/^R\d+ \d+ 筆$|^正式 \d+ 筆$/)).toHaveCount(0);
+    expect(await metricValues(page)).toEqual(["—", "—", "0 / 100", "100"]);
+    await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 100 筆");
+    await expect(page.getByTestId("sample-pool-legend-item")).toHaveText(["總筆數 100 筆"]);
+    await expect(page.getByTestId("sample-pool-segment")).toHaveCount(1);
     await expect(
       card.getByText("尚未建立任何試標回合。先建立 R1 再開始追蹤一致性。"),
     ).toBeVisible();
     await expect(card.getByRole("table")).toHaveCount(0);
   });
 
-  test("[03-03-S20][03-03-S68] 樣本池分配 (the layout half: segments, legends and counts wait for #768)", async ({
+  test("沒有資料集的草稿概覽: dashes, an empty track and no legend", async ({ page }) => {
+    const { task } = await signedInWith(page, ["project_leader"]);
+    await openDetail(page, task.id, task.name);
+
+    expect(await metricValues(page)).toEqual(["—", "—", "—", "—"]);
+    await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 —");
+    await expect(page.getByTestId("sample-pool-segment")).toHaveCount(0);
+    await expect(page.getByTestId("sample-pool-legend-item")).toHaveCount(0);
+  });
+
+  test("[03-03-S18] 已用試標顯示成分數 (the total of a real dataset waits for #1199)", async ({
     page,
   }) => {
-    const { task } = await signedInWith(page, ["project_leader"], "waiting_iaa_confirmation");
-    await openDetail(page, task.id, task.name);
-    const card = overview(page);
+    const task = await leaderOfReadyTask(page, 20);
+    await publishRound(page, task.id);
 
-    await expect(card.getByText("樣本池分配", { exact: true })).toBeVisible();
-    await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 —");
-    const bar = card.getByRole("img", { name: "資料分配比例" });
+    await openDetail(page, task.id, task.name);
+
+    expect(await metricValues(page)).toEqual(["R1", "—", "20 / 100", "80"]);
+  });
+
+  test("[03-03-S20][03-03-S68] 樣本池分配 of two rounds: three colours by share, three sums and a legend (the total of a real dataset waits for #1199)", async ({
+    page,
+  }) => {
+    const task = await leaderOfReadyTask(page, 10);
+    await publishTwoRounds(page, task);
+    await openDetail(page, task.id, task.name);
+
+    await expect(page.getByTestId("overview-split-summary")).toHaveText(
+      "總筆數 100 筆 · 已用試標 20 筆 · 可進正式 80 筆",
+    );
+    await expect(page.getByTestId("sample-pool-legend-item")).toHaveText([
+      "R1 10 筆",
+      "R2 10 筆",
+      "正式 80 筆",
+    ]);
+    const bar = overview(page).getByRole("img", { name: "資料分配比例" });
     await expect(bar).toBeVisible();
-    expect(await bar.evaluate((element) => element.childElementCount)).toBe(0);
-    expect(await metricValues(page)).toEqual(["—", "—", "—", "—"]);
-    await expect(card.getByText("試標回合資料尚未開放。")).toBeVisible();
-    await expect(card.getByRole("table")).toHaveCount(0);
+    // Read once the width transition is over.
+    await expect
+      .poll(() =>
+        page.getByTestId("sample-pool-segment").evaluateAll((all) =>
+          all.map((each) => {
+            const whole = each.parentElement?.getBoundingClientRect().width ?? 0;
+            return Math.round((each.getBoundingClientRect().width / whole) * 100);
+          }),
+        ),
+      )
+      .toEqual([10, 10, 80]);
+    const colors = await page
+      .getByTestId("sample-pool-segment")
+      .evaluateAll((all) => all.map((each) => getComputedStyle(each).backgroundColor));
+    expect(new Set(colors).size).toBe(3);
+    const dots = await page
+      .getByTestId("sample-pool-legend-item")
+      .locator("[data-slot='color-dot']")
+      .evaluateAll((all) => all.map((each) => getComputedStyle(each).backgroundColor));
+    expect(dots).toEqual(colors);
   });
 
   test("[03-03-S21] 概覽顯示下一步該做什麼 (the card half: the conditions wait for #768)", async ({

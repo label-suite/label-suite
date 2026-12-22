@@ -51,6 +51,7 @@ import {
   type TaskPayload,
 } from "../shared/task-settings.ts";
 import { setTaskMember, setTaskStatus, type TestTask } from "../shared/tasks.ts";
+import { closeCycle, createReadyTask, publishRound, setPool } from "../shared/trial-rounds.ts";
 
 const SAVED_GUIDELINE = "標記說明已更新";
 const SAVED_SAMPLING = "抽樣設定已更新";
@@ -341,6 +342,29 @@ test.describe("抽樣設定", () => {
       expect(labels).not.toContain(gone);
       await expect(sectionCard(page).getByText(gone, { exact: true })).toHaveCount(0);
     }
+  });
+
+  test("[03-03-S123] 已建立的回合顯示實際筆數: 20 as drawn, then the stored value back in draft", async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, member("設定三區塊旅程"));
+    const task = await createReadyTask(page, 20);
+    await publishRound(page, task.id);
+    // Nothing on screen can change the stored value once the task left its draft.
+    setPool(task.id, { samplingValue: 30 });
+
+    await openSettings(page, task, "抽樣設定");
+
+    const count = rowOf(sectionCard(page), "每回合抽樣筆數").getByTestId("settings-row-value");
+    await expect(count).toHaveText("每回合 20 筆");
+
+    closeCycle(task.id);
+    await page.reload();
+
+    await expect(count).toHaveText("每回合 30 筆");
+    await startEdit(page, "抽樣設定");
+    await expect(page.getByRole("textbox", { name: "每回合抽樣筆數" })).toHaveValue("30");
   });
 
   test("[03-03-S124] 小樣本忠告不擋操作", async ({ page }) => {
