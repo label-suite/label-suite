@@ -1695,6 +1695,24 @@
       "id": "07-01-S103",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because the tap at 390, the bubble inside the window and its four-second lifetime are seen in a real browser; the component tests check the same with fake timers."
+    },
+    {
+      "id": "03-03-S33",
+      "status": "moved",
+      "issue": 771,
+      "note": "Reworded by a spec change (#1151); no test yet. The work log tab does not exist and #771 builds it."
+    },
+    {
+      "id": "03-03-S351",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1151); no test yet. The work log tab does not exist and #771 builds it."
+    },
+    {
+      "id": "03-03-S352",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1151); no test yet. The work log tab does not exist and #771 builds it."
     }
   ]
 }
