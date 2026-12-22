@@ -355,7 +355,7 @@ CI SHALL 在 pull request 動到 `docker-compose.yml`、`docker-compose.prod.yml
 
 ### Requirement: e2e 在相關路徑變更時執行
 
-CI SHALL 在 `changes` 的 `e2e` 輸出為 `true`，或 `changes` 沒有成功時，以 SQLite 與前端開發伺服器執行 e2e。`e2e` 輸出 SHALL 在 pull request 動到 `backend/`、`frontend/`、`e2e/`、`design/system/tokens/`、覆蓋率與 skip 的三支檢查腳本、樣式比對腳本、它的瀏覽器測試與它使用的 prototype 伺服器腳本、E2E 各份的比對腳本，或任一全域觸發路徑時為 `true`。任一旅程失敗 MUST 讓名為 `e2e` 的檢查失敗並保留報告供下載。
+CI SHALL 在 `changes` 的 `e2e` 輸出為 `true`，或 `changes` 沒有成功時，以 SQLite 與前端開發伺服器執行 e2e。`e2e` 輸出 SHALL 在 pull request 動到 `backend/`、`frontend/`、`e2e/`、`design/system/tokens/`、覆蓋率與 skip 的三支檢查腳本、兩支樣式比對腳本、它們的瀏覽器測試與使用的 prototype 伺服器腳本、E2E 各份的比對腳本，或任一全域觸發路徑時為 `true`。任一旅程失敗 MUST 讓名為 `e2e` 的檢查失敗並保留報告供下載。
 
 來源：clarification Q1、Q3；ADR-007 D1、D4；#506 §驗收條件 1；agent-hook-contract §H7；Issue #823；Issue #1039 第 2 項；Issue #1165。
 

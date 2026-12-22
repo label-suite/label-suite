@@ -765,6 +765,10 @@ describe("C8: the e2e checks that run once", () => {
       ),
       requireStep(
         "e2e-checks",
+        /^node --test scripts\/tests\/compare-prototype-impl-browser\.test\.mjs\s*$/m,
+      ),
+      requireStep(
+        "e2e-checks",
         /^node --test scripts\/tests\/sample-tasks-browser\.test\.mjs\s*$/m,
       ),
       requireStep("e2e-checks", /\bplaywright test --list --reporter=json\s*$/m),
@@ -1869,6 +1873,7 @@ describe("C9: scripts-tests", () => {
     "check",
     "dev",
     "ci-workflow",
+    "compare-prototype-impl",
     "compare-prototype-styles",
     "sample-tasks",
   ];

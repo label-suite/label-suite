@@ -1,7 +1,7 @@
 // Browser tests for scripts/compare-prototype-impl.mjs: a small design/ tree and
 // a small frontend, opened in Playwright's Chromium, so they need `pnpm install`
-// and `pnpm --filter e2e exec playwright install chromium`. pnpm test:scripts
-// runs this file through its glob. Locally, without a browser every test is
+// and `pnpm --filter e2e exec playwright install chromium`. CI runs this file in
+// the e2e-checks job; pnpm test:scripts runs it through its glob. Locally, without a browser every test is
 // skipped with the reason; under CI=true a missing browser fails instead.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
