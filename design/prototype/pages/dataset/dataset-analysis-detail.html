@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/svg+xml" href="../../assets/logo/icon-colored.svg">
-  <title>Label Suite — 資料集分析詳情</title>
+  <title>任務分析詳情 — Label Suite</title>
   <link rel="stylesheet" href="../../assets/tokens.css" />
   <link rel="stylesheet" href="../../assets/data-palette.css" />
   <link rel="stylesheet" href="../shared/sidebar.css" />
@@ -186,12 +186,26 @@
     .stats-summary-item-label{font-size:var(--text-label);color:var(--color-text-soft);text-transform:uppercase;letter-spacing:.04em}
     .stats-summary-item-val{font-size:18px;font-weight:700;font-family:var(--font-mono);color:var(--color-ink)}
     .stats-scatter-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .stats-histogram,.stats-scatter{width:100%;max-width:360px;height:auto;display:block}
+    .stats-histogram{margin:var(--space-sm) 0 var(--space-md);overflow:visible}
+    .stats-scatter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:var(--space-md)}
+    .stats-scatter-figure{display:flex;flex-direction:column;justify-content:space-between} .stats-scatter-caption{font-size:13px;color:var(--color-text-soft);margin:2px 0 var(--space-md);overflow-wrap:anywhere}
+    .stats-legend{display:flex;flex-wrap:wrap;gap:4px var(--space-md);margin-top:var(--space-sm);list-style:none;font-size:var(--text-label);color:var(--color-text-soft)}
+    .stats-legend li{display:flex;align-items:center;gap:6px}
+    .stats-legend-main{background:var(--color-primary)}
+    /* 複合任務：一種輸出類型一張卡，partial 自己的 .panel 在卡裡退成用分隔線隔開的小節 */
+    .stats-type-title{font-size:18px;font-weight:700;color:var(--color-ink);margin-bottom:var(--space-md)}
+    .stats-type-card .panel{border:0;border-top:1px solid var(--color-border-muted);border-radius:0;padding:var(--space-md) 0;margin:0;background:none}
+    .stats-type-card .panel:last-child{padding-bottom:0}
     .stats-hbar-chart{display:grid;gap:10px}
     .stats-hbar-row{display:grid;grid-template-columns:150px 1fr 90px;align-items:center;gap:8px;font-size:13px}
     .stats-hbar-label{color:var(--color-ink);font-weight:500;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
     .stats-hbar-track{height:10px;background:var(--color-border-muted);border-radius:var(--radius-full);overflow:hidden}
     .stats-hbar-fill{height:100%;border-radius:var(--radius-full);background:var(--color-primary);transition:width .4s var(--ease-standard)}
     .stats-hbar-value{color:var(--color-text-soft);font-size:11px;font-family:var(--font-mono)}
+    /* 階層路徑比單一標籤長，換行顯示、不截斷 */
+    .is-path .stats-hbar-row{grid-template-columns:240px 1fr 90px}
+    .is-path .stats-hbar-label{white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.5}
     .stats-comatrix{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:var(--space-sm)}
     .stats-comatrix-table{border-collapse:collapse;font-size:12px;white-space:nowrap}
     .stats-comatrix-table th{background:var(--color-slate-50);border:1px solid var(--color-border);padding:7px 12px;font-weight:600;color:var(--color-ink-muted)}
@@ -201,6 +215,16 @@
     .stats-comatrix-mid{background:var(--color-slate-50);color:var(--color-text-soft)}
     .stats-comatrix-low{color:var(--color-ink-muted)}
 
+    /* 載入中的骨架：pulse 變體，與 components-showcase.html 的 .skeleton-stack 相同 */
+    .skeleton-stack{display:grid;gap:var(--space-md)}
+    .skeleton-card{border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-white);padding:var(--space-lg)}
+    .skeleton-line{border-radius:var(--radius-sm);background:var(--color-border);animation:pulse var(--dur-normal) var(--ease-standard) infinite alternate}
+    .skeleton-line.title{width:220px;max-width:100%;height:20px;margin-bottom:14px}
+    .skeleton-line.body{width:100%;height:12px;margin-bottom:10px}
+    .skeleton-line.body.short{width:65%}
+    .skeleton-line.tile{height:104px}
+    @keyframes pulse{0%{opacity:.55}100%{opacity:.95}}
+
     /* Responsive */
     @media(max-width:767px){
       .layout{padding:var(--space-md) var(--space-md) var(--space-xl)}
@@ -208,7 +232,9 @@
       .stats-metric-grid{grid-template-columns:1fr}
       .stats-hist-grid{grid-template-columns:1fr}
       .stats-summary-grid{grid-template-columns:1fr}
-      .stats-hbar-row{grid-template-columns:80px 1fr 60px}
+      .stats-hbar-row{grid-template-columns:80px 1fr 90px}
+      .is-path .stats-hbar-row{grid-template-columns:1fr 90px}
+      .is-path .stats-hbar-label{grid-column:1 / -1;text-align:left}
     }
     @media(prefers-reduced-motion:reduce){
       *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
@@ -236,7 +262,8 @@
 
 <!-- ══ MAIN ══════════════════════════════════════════════════════════ -->
 <main id="detailMain">
-<div class="layout">
+<!-- 過了卡控才拿掉 hidden：驗不過時不渲染任何內容（規格 05-02 §進來先驗兩件事） -->
+<div class="layout hidden" id="detailLayout">
 
   <!-- Page header -->
   <header class="page-header">
@@ -250,7 +277,7 @@
   <nav class="breadcrumb" aria-label="breadcrumb">
     <a href="./dataset-analysis-list.html" id="bcRoot">資料集分析</a>
     <span class="breadcrumb-sep" aria-hidden="true">›</span>
-    <span id="bcCurrent">產品評論序列標記（NER / Aspect）</span>
+    <span id="bcCurrent"></span>
   </nav>
 
   <!-- Tabs -->
@@ -261,17 +288,49 @@
 
   <!-- ═══ Stats Tab ══════════════════════════════════════════════ -->
   <div id="statsPanel" role="tabpanel" aria-labelledby="tabStats">
+    <!-- 載入中：資料還沒到位 -->
+    <div id="statsLoading" class="hidden skeleton-stack" role="status" aria-busy="true" aria-label="載入中" data-i18n-aria-label="panelLoading">
+      <div class="skeleton-card">
+        <div class="skeleton-line title"></div>
+        <div class="stats-metric-grid">
+          <div class="skeleton-line tile"></div>
+          <div class="skeleton-line tile"></div>
+          <div class="skeleton-line tile"></div>
+          <div class="skeleton-line tile"></div>
+          <div class="skeleton-line tile"></div>
+        </div>
+      </div>
+      <div class="skeleton-card">
+        <div class="skeleton-line title"></div>
+        <div class="skeleton-line body"></div>
+        <div class="skeleton-line body"></div>
+        <div class="skeleton-line body"></div>
+        <div class="skeleton-line body short"></div>
+      </div>
+    </div>
+    <!-- 有任務上下文、但沒有「看任務統計」：只擋這一個分頁 -->
+    <div id="statsDenied" class="hidden empty-state empty-state-panel">
+      <div class="empty-state-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <p class="empty-state-title" data-i18n="tabDeniedTitle">無法檢視此分頁</p>
+      <p class="empty-state-desc" data-i18n="tabDeniedDesc">你沒有檢視此分頁資料的權限；另一個分頁仍可查看。</p>
+    </div>
     <!-- Ready state -->
     <div id="statsReady">
       <!-- Shared metrics (FR-008) -->
-      <section class="panel" aria-labelledby="statsSharedTitle">
+      <section class="panel" id="statsShared" aria-labelledby="statsSharedTitle">
         <h2 class="panel-title" id="statsSharedTitle">共用指標</h2>
+        <!-- 只有項目對任務顯示：任務設定裡那一對的名稱 -->
+        <p class="panel-subtitle hidden" id="statsItemPair"></p>
         <div class="stats-metric-grid" style="margin-top:var(--space-md)">
           <div class="metric"><span id="statsLblSentence">句子數量</span><strong>1,248</strong><div class="metric-desc" id="statsDescSentence">分析母體</div></div>
           <div class="metric"><span id="statsLblToken">Token 數量</span><strong>42,816</strong><div class="metric-desc" id="statsDescToken">空格分詞</div></div>
           <div class="metric" data-stats-needs-submissions><span id="statsLblCompletion">完成率</span><strong style="color:var(--color-success)">87.5%</strong><div class="metric-desc" id="statsDescCompletion">1,092 / 1,248 已完成</div></div>
           <div class="metric" data-stats-needs-submissions><span id="statsLblSubmitted">已送出樣本</span><strong>1,092</strong><div class="metric-desc" id="statsDescSubmitted">至少 1 位已送出</div></div>
-          <div class="metric" data-stats-needs-submissions><span id="statsLblAvgTime">平均標記時間</span><strong>48<small style="font-size:18px;font-weight:500">s</small></strong><div class="metric-desc" id="statsDescAvgTime">每句平均用時</div></div>
+          <div class="metric" data-stats-needs-submissions><span id="statsLblAvgTime">平均標記時間</span><strong>48<small style="font-size:18px;font-weight:500" id="statsAvgTimeUnit"> 秒</small></strong><div class="metric-desc" id="statsDescAvgTime">每句平均用時</div></div>
         </div>
       </section>
       <!-- issue label-suite/label-suite#155 (Q6, maintainer 2026-11-08): the empty state
@@ -295,6 +354,32 @@
 
   <!-- ═══ Quality Tab ══════════════════════════════════════════════ -->
   <div id="qualityPanel" class="hidden" role="tabpanel" aria-labelledby="tabQuality">
+    <!-- 載入中：資料還沒到位 -->
+    <div id="qualityLoading" class="hidden skeleton-stack" role="status" aria-busy="true" aria-label="載入中" data-i18n-aria-label="panelLoading">
+      <div class="skeleton-card">
+        <div class="skeleton-line title"></div>
+        <div class="skeleton-line body"></div>
+        <div class="skeleton-line body"></div>
+        <div class="skeleton-line body short"></div>
+      </div>
+      <div class="skeleton-card">
+        <div class="skeleton-line title"></div>
+        <div class="skeleton-line body"></div>
+        <div class="skeleton-line body"></div>
+        <div class="skeleton-line body"></div>
+        <div class="skeleton-line body short"></div>
+      </div>
+    </div>
+    <!-- 有任務上下文、但沒有「看品質分析」：只擋這一個分頁 -->
+    <div id="qualityDenied" class="hidden empty-state empty-state-panel">
+      <div class="empty-state-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <p class="empty-state-title" data-i18n="tabDeniedTitle">無法檢視此分頁</p>
+      <p class="empty-state-desc" data-i18n="tabDeniedDesc">你沒有檢視此分頁資料的權限；另一個分頁仍可查看。</p>
+    </div>
 
     <!-- Empty state (shown when qualityState != ready) -->
     <div id="qualityEmpty" class="hidden empty-state empty-state-panel">
@@ -352,17 +437,21 @@
 <script src="../task-management/task-detail.data.js"></script>
 <script src="../task-management/task-config.data.js"></script>
 <script src="../annotation/annotation-workspace.data.js"></script>
+<script src="./dataset-analysis-detail.stats.js"></script>
 <script>
 /* ── i18n ──────────────────────────────────────────────────────────── */
 var I18N = {
   zh: {
-    docTitle: '資料集分析詳情 — Label Suite（原型）',
+    docTitle: '任務分析詳情 — Label Suite',
     bcRoot: '資料集分析', bcCurrent: '任務詳情',
     pageTitle: '任務分析詳情',
     pageSubtitle: '檢視統計總覽與品質監控',
     panelErrorTitle: '資料載入失敗',
     panelErrorDesc: '無法載入此面板的內容，請稍後再試。',
     panelErrorRetry: '重新載入',
+    panelLoading: '載入中',
+    tabDeniedTitle: '無法檢視此分頁',
+    tabDeniedDesc: '你沒有檢視此分頁資料的權限；另一個分頁仍可查看。', tabDeniedDescOnly: '你沒有檢視此分頁資料的權限。',
     /* issue label-suite/label-suite#155 (Q24, maintainer 2026-11-08): the 錯誤 state covers two
        different causes (spec 05-02 §畫面狀態). Saying "could not be loaded"
        when the data arrived and only the IAA could not be computed is a false
@@ -376,23 +465,20 @@ var I18N = {
     statsLblToken:'Token 數量',statsDescToken:'空格分詞',
     statsLblCompletion:'完成率',statsDescCompletion:'1,092 / 1,248 已完成',
     statsLblSubmitted:'已送出樣本',statsDescSubmitted:'至少 1 位已送出',
-    statsLblAvgTime:'平均標記時間',statsDescAvgTime:'每句平均用時',
+    statsLblAvgTime:'平均標記時間',statsDescAvgTime:'每句平均用時',statsAvgTimeUnit:' 秒',
+    statsItemPairFmt:'項目對：{first}、{second}',
     statsEmptyTitle:'尚無標記資料',
     statsEmptyDesc:'標記員送出標記後，系統將自動計算統計資料。請先完成 Dry Run 並等待標記員送出標記。',
     statsEmptyBtn:'前往任務詳情',
-    statsVAHistTitle:'Valence / Arousal 分佈直方圖',
-    statsVAHistDesc:'標記員在 1–7 評分量表上的分佈情形（共 412 筆有效標記）',
-    statsVALblValence:'Valence（V）',statsVALblArousal:'Arousal（A）',
-    statsVAValenceAria:'Valence 分佈直方圖',
-    statsVAArousalAria:'Arousal 分佈直方圖',
+    statsDimHistTitleFmt:'{name} 分佈直方圖',
+    statsDimHistDescFmt:'標記員在 {min}–{max} 評分量表上的分佈情形（共 {count} 筆有效標記）',
     statsLblMean:'Mean',statsLblStd:'SD',statsLblMedian:'Median',statsLblMin:'Min',statsLblMax:'Max',
-    statsVAScatterTitle:'V-A 二維分佈',
-    statsVAScatterDesc:'每筆標記在 Valence × Arousal 空間的分佈，紅點為 high_divergence 旗標樣本',
-    statsVAScatterAria:'V-A 二維分佈 scatter plot',
+    statsDimBetweenTitle:'維度之間的分佈',
+    statsDimBetweenDescFmt:'每筆標記在 {first} × {second} 空間的分佈，紅點為高分歧旗標樣本',
     statsVALegendMain:'主要標記群',statsVALegendOutlier:'高分歧旗標',statsVALegendLow:'低頻分佈',
     statsClsDistTitle:'標籤分佈',
-    statsClsDistDesc:'各標籤在已送出標記中的次數與比例（共 1,248 筆標記，多標籤任務）',
-    statsClsDistNote:'平均每筆標記包含 1.96 個標籤（多標籤任務）',
+    statsClsDistDescFmt:'各標籤在已送出標記中的次數與比例（共 {total} 筆標記，多標籤任務）',
+    statsClsDistNoteFmt:'平均每筆標記包含 {average} 個標籤（多標籤任務）',
     statsClsCooccTitle:'多標籤共現矩陣',
     statsClsCooccDesc:'兩個標籤同時出現的次數。對角線為各標籤出現的總次數。',
     statsClsCooccNote:'顏色深度反映共現頻率高低；白色格子代表極少共現。',
@@ -431,7 +517,7 @@ var I18N = {
     statsRelTotalTripleLabel:'Triple 總數',statsRelTotalTripleDesc:'所有標記員送出的 triple 總計',
     statsRelUniqueTripleLabel:'唯一 Triple 數',statsRelUniqueTripleDesc:'去重後的 triple 集合大小',
     statsRelAvgTripleLabel:'平均 / 句',statsRelAvgTripleDesc:'每個樣本平均標記的 triple 數',
-    statsRelAnnotated5xLabel:'≥ 5 次標記 Triple',statsRelAnnotated5xDesc:'達到一致性比較門檻的 triple 數',
+    statsRelAnnotated5xLabel:'≥ 5 次標記 Triple',statsRelAnnotated5xDesc:'至少 5 位標記員標過的 triple 數',
     statsRelAvgAnnotatorsLabel:'平均標記員數 / Triple',statsRelAvgAnnotatorsDesc:'每個唯一 triple 的平均覆蓋標記員數',
     statsRelMaxTripleLabel:'單句最多 Triple',statsRelMaxTripleDesc:'單一樣本出現最多 triple 的數量',
     iaaTitle: 'IAA 報告', iaaMethodSuffix: '— 主要指標', iaaMethodSuffixRef: '— 參考顯示', iaaPrimaryAria: '主要指標',
@@ -771,13 +857,16 @@ var I18N = {
     roleUser: '一般使用者',
   },
   en: {
-    docTitle: 'Dataset Analysis Detail — Label Suite (Prototype)',
+    docTitle: 'Task Analysis Detail — Label Suite',
     bcRoot: 'Dataset Analysis', bcCurrent: 'Task Detail',
     pageTitle: 'Task Analysis Detail',
     pageSubtitle: 'Review statistics and quality monitoring',
     panelErrorTitle: 'Failed to load data',
     panelErrorDesc: 'This panel could not be loaded. Please try again later.',
     panelErrorRetry: 'Reload',
+    panelLoading: 'Loading',
+    tabDeniedTitle: 'You can\'t view this tab',
+    tabDeniedDesc: 'You don\'t have permission to view this tab\'s data. The other tab is still available.', tabDeniedDescOnly: 'You don\'t have permission to view this tab\'s data.',
     calcErrorTitle: 'IAA calculation failed',
     calcErrorDesc: 'This dry run\u2019s data was read, but the IAA could not be computed. Contact the maintainer if recomputing fails again.',
     calcErrorRetry: 'Recompute',
@@ -787,23 +876,20 @@ var I18N = {
     statsLblToken:'Token Count',statsDescToken:'Whitespace split',
     statsLblCompletion:'Completion Rate',statsDescCompletion:'1,092 / 1,248 completed',
     statsLblSubmitted:'Submitted Samples',statsDescSubmitted:'Submitted by at least 1 annotator',
-    statsLblAvgTime:'Avg Annotation Time',statsDescAvgTime:'Avg time per sentence',
+    statsLblAvgTime:'Avg Annotation Time',statsDescAvgTime:'Avg time per sentence',statsAvgTimeUnit:'s',
+    statsItemPairFmt:'Item pair: {first}, {second}',
     statsEmptyTitle:'No annotation data',
     statsEmptyDesc:'Statistics will be calculated once annotators submit. Complete the Dry Run first.',
     statsEmptyBtn:'Go to Task Detail',
-    statsVAHistTitle:'Valence / Arousal Distribution',
-    statsVAHistDesc:'Annotator distribution on the 1–7 rating scale (412 valid annotations)',
-    statsVALblValence:'Valence (V)',statsVALblArousal:'Arousal (A)',
-    statsVAValenceAria:'Valence histogram',
-    statsVAArousalAria:'Arousal histogram',
+    statsDimHistTitleFmt:'{name} Distribution Histogram',
+    statsDimHistDescFmt:'Annotator distribution on the {min}–{max} rating scale ({count} valid annotations)',
     statsLblMean:'Mean',statsLblStd:'SD',statsLblMedian:'Median',statsLblMin:'Min',statsLblMax:'Max',
-    statsVAScatterTitle:'V-A 2D Distribution',
-    statsVAScatterDesc:'Distribution of all annotations in the V × A space. Red dots are high-divergence flagged samples.',
-    statsVAScatterAria:'V-A 2D scatter plot',
+    statsDimBetweenTitle:'Distribution Between Dimensions',
+    statsDimBetweenDescFmt:'Distribution of all annotations in the {first} × {second} space. Red dots are high-divergence flagged samples.',
     statsVALegendMain:'Main cluster',statsVALegendOutlier:'High-divergence',statsVALegendLow:'Low-frequency',
     statsClsDistTitle:'Label Distribution',
-    statsClsDistDesc:'Frequency and proportion of each label in submitted annotations (1,248 total, multi-label)',
-    statsClsDistNote:'Average 1.96 labels per annotation (multi-label task)',
+    statsClsDistDescFmt:'Frequency and proportion of each label in submitted annotations ({total} total, multi-label)',
+    statsClsDistNoteFmt:'Average {average} labels per annotation (multi-label task)',
     statsClsCooccTitle:'Multi-label Co-occurrence Matrix',
     statsClsCooccDesc:'Number of co-occurrences for any two labels. Diagonal = total occurrences of each label.',
     statsClsCooccNote:'Color depth reflects co-occurrence frequency; white cells indicate rare co-occurrence.',
@@ -842,7 +928,7 @@ var I18N = {
     statsRelTotalTripleLabel:'Total triples',statsRelTotalTripleDesc:'Total triples submitted by all annotators',
     statsRelUniqueTripleLabel:'Unique triples',statsRelUniqueTripleDesc:'Deduplicated triple set size',
     statsRelAvgTripleLabel:'Avg / sentence',statsRelAvgTripleDesc:'Average triples labeled per sample',
-    statsRelAnnotated5xLabel:'≥ 5× annotated',statsRelAnnotated5xDesc:'Triples meeting comparison threshold',
+    statsRelAnnotated5xLabel:'≥ 5× annotated',statsRelAnnotated5xDesc:'Triples annotated by at least 5 annotators',
     statsRelAvgAnnotatorsLabel:'Avg annotators / triple',statsRelAvgAnnotatorsDesc:'Avg annotator coverage per unique triple',
     statsRelMaxTripleLabel:'Max triples / sentence',statsRelMaxTripleDesc:'Max triples in a single sample',
     iaaTitle: 'IAA Report', iaaMethodSuffix: '— Primary metric', iaaMethodSuffixRef: '— Reference only', iaaPrimaryAria: 'Primary metric',
@@ -1161,7 +1247,7 @@ var I18N = {
 };
 
 /* ── State ─────────────────────────────────────────────────────────── */
-var S = { lang: 'zh', tab: 'stats', type: 'multi_label', qState: 'ready', seqMode: 'strict', scrollTopByTab: { stats: 0, quality: 0 } };
+var S = { lang: 'zh', tab: 'stats', type: null, sState: 'ready', qState: 'ready', seqMode: 'strict', scrollTopByTab: { stats: 0, quality: 0 } };
 var STATS_PANEL_PATHS = {
   multi_dim: './dataset-analysis-detail.partials/stats-multi_dim.html',
   multi_label: './dataset-analysis-detail.partials/stats-multi_label.html',
@@ -1189,27 +1275,56 @@ var IAA_GATE_EXCLUDED_TYPES = ['free_text'];
  * all), so kept as a separate list, never merged into it. */
 var IAA_UNCALIBRATED_TYPES = ['sequence_tagging'];
 var IAA_SMALL_SAMPLE_THRESHOLD = 5;
-var OUTPUT_TYPE_LABELS = {
-  zh: {
-    single_label: '單選標籤', multi_label: '多選標籤', single_dim: '單維度評分', multi_dim: '多維度評分',
-    entity_recognition: '實體辨識', relation_identification: '關係抽取', sequence_tagging: '序列標記', free_text: '自由文字',
-  },
-  en: {
-    single_label: 'Single-label', multi_label: 'Multi-label', single_dim: 'Single-dimension Scoring', multi_dim: 'Multi-dimension Scoring',
-    entity_recognition: 'Entity Recognition', relation_identification: 'Relation Identification', sequence_tagging: 'Sequence Tagging', free_text: 'Free Text',
-  },
-};
+/* 輸出類型的名稱與任務列表同一份（task-list.data.js），這一頁不另寫一套。 */
+var OUTPUT_TYPE_LABELS = { zh: {}, en: {} };
+((window.LabelSuiteTaskListData && window.LabelSuiteTaskListData.outputTypes) || []).forEach(function(item) {
+  OUTPUT_TYPE_LABELS.zh[item.key] = item.zh;
+  OUTPUT_TYPE_LABELS.en[item.key] = item.en;
+});
+/* 示範用的多標籤送出：paths 是同一筆標記選到的路徑，count 是這樣選的筆數；次數與共現由這裡算出來。 */
+var FLAT_LABEL_GROUPS = [
+  { paths: [['politics'], ['technology']], count: 126 },
+  { paths: [['politics'], ['finance']], count: 98 },
+  { paths: [['politics'], ['sports']], count: 42 },
+  { paths: [['politics'], ['entertainment']], count: 18 },
+  { paths: [['technology'], ['finance']], count: 112 },
+  { paths: [['technology'], ['sports']], count: 24 },
+  { paths: [['technology'], ['entertainment']], count: 31 },
+  { paths: [['finance'], ['sports']], count: 19 },
+  { paths: [['finance'], ['entertainment']], count: 22 },
+  { paths: [['sports'], ['entertainment']], count: 38 },
+  { paths: [['politics']], count: 290 },
+  { paths: [['technology']], count: 180 },
+  { paths: [['finance']], count: 140 },
+  { paths: [['sports']], count: 68 },
+  { paths: [['entertainment']], count: 40 },
+];
+/* 階層標籤：路徑停在中間一層與停在最末一層是兩個類別，祖先與子孫也可以同時送出。 */
+var HIERARCHICAL_LABEL_GROUPS = [
+  { paths: [['emotion', 'negative', 'sad'], ['care_context', 'clinical', 'urgent']], count: 58 },
+  { paths: [['emotion', 'negative', 'anxious'], ['care_context', 'communication', 'needs_explanation']], count: 49 },
+  { paths: [['emotion', 'positive', 'hopeful'], ['care_context', 'recovery', 'follow_up']], count: 44 },
+  { paths: [['emotion'], ['care_context', 'communication']], count: 12 },
+  { paths: [['emotion'], ['emotion', 'negative', 'sad']], count: 9 },
+  { paths: [['emotion', 'negative', 'sad']], count: 27 },
+  { paths: [['care_context', 'recovery', 'follow_up']], count: 21 },
+  { paths: [], count: 5 },
+];
+function scoreDimensions(names, max) {
+  return { multi_dim: { dimensions: names.map(function(name) { return { name: name, min: 1, max: max, step: 1 }; }) } };
+}
 /* T001–T013 mirror the 13-task registry in dataset-analysis-list.data.js
  * (same titles, outputs, roles; iaaData is consistent with each row's
  * iaaStatus) so navigating from the list never contradicts the list row.
- * T101–T109 are spec-scenario fixtures (FR-024A/B/C composite badge,
- * small-sample flags, …) that have no host among the 13 registry tasks;
+ * T101–T117 are spec-scenario fixtures (FR-024A/B/C composite badge,
+ * small-sample flags, archived task, unreadable output types, 1/3/4
+ * dimensions, item pair, all eight types, …) that have no host among the 13 registry tasks;
  * they are reachable only by direct URL and are exercised by tests.
  * T014–T016 are the review-flow demo tasks (task-list.data.js, issue singyichen/label-suite#302);
- * like T101–T109 they have no host row in the list's 13-task registry and
+ * like T101–T117 they have no host row in the list's 13-task registry and
  * are reachable only by direct task_id URL (issue singyichen/label-suite#490). */
-/* Roles allowed on this page: specs/_shared/constants.md TASK_ROLES_ALLOWED (017 AC-1.4). */
-var TASK_ROLES_ALLOWED = ['project_leader', 'reviewer'];
+/* 只有專案負責人進得來（規格 05-02 §進來先驗兩件事、Q30）；審核員、標記員、缺少或認不得的角色都導回列表。 */
+var TASK_ROLES_ALLOWED = ['project_leader'];
 var TASK_META = {
   T001: {
     outputs: ['single_label'],
@@ -1225,6 +1340,7 @@ var TASK_META = {
   },
   T003: {
     outputs: ['multi_label'],
+    labelGroups: HIERARCHICAL_LABEL_GROUPS,
     iaaData: {},
     title: { zh: '病患情緒與照護情境階層分類', en: 'Patient Emotion and Care Context Hierarchical Classification' },
     membershipRole: 'project_leader',
@@ -1310,15 +1426,17 @@ var TASK_META = {
   },
   T101: {
     outputs: ['multi_label'],
+    labelGroups: FLAT_LABEL_GROUPS,
     iaaData: { multi_label: { pass: true, n: 15 } },
     title: { zh: '新聞標題多標籤分類', en: 'News Headline Multi-label Classification' },
     membershipRole: 'project_leader',
   },
   T102: {
     outputs: ['multi_dim'],
+    configs: scoreDimensions(['Valence', 'Arousal'], 7),
     iaaData: { multi_dim: { pass: true, n: 14 } },
     title: { zh: '情感 VA 雙維度評分', en: 'Sentiment VA Dual-axis Scoring' },
-    membershipRole: 'reviewer',
+    membershipRole: 'project_leader',
   },
   T103: {
     outputs: ['sequence_tagging'],
@@ -1336,13 +1454,13 @@ var TASK_META = {
     outputs: ['single_label'],
     iaaData: { single_label: { pass: true, n: 20 } },
     title: { zh: '客服對話情感單選分類', en: 'Customer Service Sentiment Single-label Classification' },
-    membershipRole: 'reviewer',
+    membershipRole: 'project_leader',
   },
   T106: {
     outputs: ['entity_recognition'],
     iaaData: { entity_recognition: { pass: false, n: 12 } },
     title: { zh: 'NER 命名實體辨識', en: 'NER Named Entity Recognition' },
-    membershipRole: 'reviewer',
+    membershipRole: 'project_leader',
   },
   T107: {
     outputs: ['entity_recognition', 'single_label', 'free_text'],
@@ -1354,25 +1472,131 @@ var TASK_META = {
     outputs: ['single_dim'],
     iaaData: { single_dim: { pass: true, n: 3 } },
     title: { zh: '早期試辦品質評分（小樣本）', en: 'Pilot Quality Scoring (Small Sample)' },
-    membershipRole: 'reviewer',
+    membershipRole: 'project_leader',
   },
   T109: {
     outputs: ['free_text'],
     iaaData: {},
     title: { zh: '開放式意見回饋收集', en: 'Open-ended Feedback Collection' },
-    membershipRole: 'reviewer',
+    membershipRole: 'project_leader',
+  },
+  /* 已封存：直接打網址也進不來，導回列表（05-02-S129）。 */
+  T110: {
+    outputs: ['single_label'],
+    iaaData: { single_label: { pass: true, n: 18 } },
+    title: { zh: '已封存的新聞立場分類', en: 'Archived News Stance Classification' },
+    membershipRole: 'project_leader',
+    deletedAt: '2026-11-30',
+  },
+  /* 輸出類型含認不得的鍵、是空的：兩個分頁都顯示可重試的錯誤（05-02-S32、S33）。 */
+  T111: {
+    outputs: ['single_label', 'unknown_output_type'],
+    iaaData: {},
+    title: { zh: '輸出類型認不得的任務', en: 'Task with an Unknown Output Type' },
+    membershipRole: 'project_leader',
+  },
+  T112: {
+    outputs: [],
+    iaaData: {},
+    title: { zh: '沒有輸出類型的任務', en: 'Task without Output Types' },
+    membershipRole: 'project_leader',
+  },
+  /* 一、三、四個維度（05-02-S124、S49）。 */
+  T113: {
+    outputs: ['multi_dim'],
+    configs: scoreDimensions(['Fluency'], 5),
+    iaaData: {},
+    title: { zh: '只有一個維度的翻譯評分', en: 'Translation Scoring with One Dimension' },
+    membershipRole: 'project_leader',
+  },
+  T114: {
+    outputs: ['multi_dim'],
+    configs: scoreDimensions(['Fluency', 'Adequacy', 'Coherence'], 5),
+    iaaData: {},
+    title: { zh: '三個維度的翻譯評分', en: 'Translation Scoring with Three Dimensions' },
+    membershipRole: 'project_leader',
+  },
+  T115: {
+    outputs: ['multi_dim'],
+    configs: scoreDimensions(['Fluency', 'Adequacy', 'Coherence', 'Style'], 5),
+    iaaData: {},
+    title: { zh: '四個維度的翻譯評分', en: 'Translation Scoring with Four Dimensions' },
+    membershipRole: 'project_leader',
+  },
+  /* 輸入類型是項目對（05-02-S45）。 */
+  T116: {
+    outputs: ['single_label'],
+    itemPairLabels: ['前提', '假設'],
+    iaaData: {},
+    title: { zh: '醫療前提與假設推論', en: 'Medical Premise and Hypothesis Inference' },
+    membershipRole: 'project_leader',
+  },
+  /* 八種輸出類型都有（05-02-S43）。 */
+  T117: {
+    outputs: ['single_label', 'multi_label', 'single_dim', 'multi_dim', 'sequence_tagging', 'entity_recognition', 'relation_identification', 'free_text'],
+    labelGroups: FLAT_LABEL_GROUPS,
+    configs: scoreDimensions(['Valence', 'Arousal'], 7),
+    iaaData: {},
+    title: { zh: '八種輸出類型的複合任務', en: 'Composite Task with All Eight Output Types' },
+    membershipRole: 'project_leader',
   },
 };
-var DEFAULT_TASK_ID = 'T001';
-var S_ROUTE = { taskId: DEFAULT_TASK_ID };
+var S_ROUTE = { taskId: null };
+
+function findListTask(taskId) {
+  return ((window.LabelSuiteTaskListData && window.LabelSuiteTaskListData.tasks) || [])
+    .filter(function(task) { return task.id === taskId; })[0];
+}
+
+/* 進頁的卡控：任務存在、沒有封存、而且使用者是這個任務的專案負責人。三種不成立走同一條路，不分辨原因。 */
+function canEnterTask(taskId) {
+  if (!taskId || !Object.prototype.hasOwnProperty.call(TASK_META, taskId)) return false;
+  var listTask = findListTask(taskId);
+  if (TASK_META[taskId].deletedAt || (listTask && listTask.deletedAt)) return false;
+  return TASK_ROLES_ALLOWED.indexOf(TASK_META[taskId].membershipRole) !== -1;
+}
+
+function currentTaskMeta() { return TASK_META[S_ROUTE.taskId]; }
+
+/* 取不到、是空的、或含認不得的鍵，整份都不算數：不挑預設值，也不只畫認得的那幾個（規格 05-02 §載入失敗只換掉內容區 第 4、5 條）。 */
+function outputTypesReadable() {
+  var outputs = currentTaskMeta().outputs;
+  return Array.isArray(outputs) && outputs.length > 0 && outputs.every(function(type) {
+    return Object.prototype.hasOwnProperty.call(STATS_PANEL_PATHS, type);
+  });
+}
+
+function currentTaskProfile() {
+  var profiles = (window.LabelSuiteTaskDetailData && window.LabelSuiteTaskDetailData.profiles) || {};
+  return profiles[S_ROUTE.taskId] || {};
+}
+
+/* 任務設定裡某一種輸出類型的設定。 */
+function outputConfig(type) {
+  var configs = currentTaskMeta().configs || {};
+  if (configs[type]) return configs[type];
+  var output = (currentTaskProfile().outputs || []).filter(function(item) { return item.type === type; })[0];
+  return (output && output.config) || {};
+}
+
+/* 項目對任務的兩個名稱：照任務設定，沒有填的那一側是輸入欄位的原始名稱；不是項目對就回傳 null。 */
+function itemPairNames() {
+  var own = currentTaskMeta().itemPairLabels;
+  if (own) return own;
+  var profile = currentTaskProfile();
+  if ((profile.taskInputTypes || []).indexOf('item_pair') === -1) return null;
+  var roles = profile.fieldRoleMap || {};
+  var columns = Object.keys(roles).filter(function(name) { return roles[name] === 'input'; });
+  var labels = profile.itemPairLabels || [];
+  return [0, 1].map(function(i) { return (labels[i] || '').trim() || columns[i] || ''; });
+}
 
 /* Shared single_label IAA derivation (singyichen/label-suite#1451): the card and the header badge both read this,
  * so they cannot disagree. Returns null when the shared data module is absent (callers fall
  * back to the static iaaData). */
 function getSingleLabelIaaState() {
   if (!window.LabelSuiteAnnotationWorkspaceData) return null;
-  var listTask = ((window.LabelSuiteTaskListData && window.LabelSuiteTaskListData.tasks) || [])
-    .filter(function(task) { return task.id === S_ROUTE.taskId; })[0];
+  var listTask = findListTask(S_ROUTE.taskId);
   var runType = (listTask && listTask.runType === 'official_run') ? 'official_run' : 'dry_run';
   var result = window.LabelSuiteAnnotationWorkspaceData.computeIaaAlpha(S_ROUTE.taskId, runType, 'single_label');
   var threshold = OUTPUT_TYPE_IAA_REGISTRY.single_label.defaultThreshold;
@@ -1479,7 +1703,8 @@ function setText(id, key) {
    loaded last overwrite the other panel's data-i18n text (issue singyichen/label-suite#835). */
 function applySimpleIds(root) {
   SIMPLE_IDS.forEach(function(id) {
-    if (root.querySelector('#' + id)) setText(id, id);
+    var el = root.querySelector('#' + id);
+    if (el) setElText(el, id);
   });
 }
 function applyDataI18n(root) {
@@ -1506,27 +1731,65 @@ function applyDataI18n(root) {
 var DEMO_LOAD_ERROR = false;
 try { DEMO_LOAD_ERROR = new URLSearchParams(window.location.search).get('error') === '1'; } catch (e) { DEMO_LOAD_ERROR = false; }
 
+/* 統計總覽同一時刻恰好一種樣子。loading、denied、empty 靠原型專用的 s_state 重現；
+   輸出類型讀不到排在空狀態之前，不會被當成「還沒有標記資料」（05-02-S33）。 */
+function statsView() {
+  if (S.sState === 'denied' || S.sState === 'loading') return S.sState;
+  if (DEMO_LOAD_ERROR || !outputTypesReadable()) return 'error';
+  return S.sState === 'empty' ? 'empty' : 'ready';
+}
+
+/* 一種輸出類型的統計區塊：先翻譯、畫完圖，複合任務再包成一張卡並替 id 加上型別，避免重複。 */
+function buildStatsBlock(html, type, isComposite) {
+  var block = document.createElement(isComposite ? 'section' : 'div');
+  block.setAttribute('data-output-type', type);
+  block.innerHTML = html.trim();
+  applySimpleIds(block);
+  applyDataI18n(block);
+  window.LabelSuiteDatasetDetailStats.render(type, block, {
+    meta: currentTaskMeta(), config: outputConfig(type), t: t, fmt: fmt,
+  });
+  if (!isComposite) return block;
+  Array.prototype.forEach.call(block.querySelectorAll('h2'), function(heading) {
+    heading.setAttribute('aria-level', '3');
+  });
+  namespaceIds(block, type);
+  var title = document.createElement('h2');
+  title.className = 'stats-type-title';
+  title.id = 'statsTypeTitle__' + type;
+  title.textContent = qualityTypeLabel(type);
+  block.className = 'panel stats-type-card';
+  block.setAttribute('aria-labelledby', title.id);
+  block.insertBefore(title, block.firstChild);
+  return block;
+}
+
 function loadStatsPanel() {
   var mount = document.getElementById('statsPanelMount');
-  var path = STATS_PANEL_PATHS[S.type] || STATS_PANEL_PATHS.multi_dim;
-  if (!mount || !path) return Promise.resolve();
-  mount.innerHTML = '';
-  if (DEMO_LOAD_ERROR) {
-    renderPanelLoadError('statsPanelMount');
+  var view = statsView();
+  if (view === 'error') renderPanelLoadError('statsPanelMount');
+  if (view !== 'ready') {
+    applyStatsState(view);
     return Promise.resolve();
   }
-  return fetch(path, { cache: 'no-store' })
-    .then(function(r) {
-      if (!r.ok) throw new Error('stats panel load failed: ' + path);
+  /* 換語言時舊內容留到新內容備妥才整份換掉，捲動位置才不會跟著變（05-02-S35）。 */
+  applyStatsState(mount.hasChildNodes() ? 'ready' : 'loading');
+  var outputs = currentTaskMeta().outputs;
+  return Promise.all(outputs.map(function(type) {
+    return fetch(STATS_PANEL_PATHS[type], { cache: 'no-store' }).then(function(r) {
+      if (!r.ok) throw new Error('stats panel load failed: ' + type);
       return r.text();
+    });
+  }))
+    .then(function(htmlList) {
+      var blocks = htmlList.map(function(html, i) { return buildStatsBlock(html, outputs[i], outputs.length > 1); });
+      mount.replaceChildren.apply(mount, blocks);
+      applyStatsState('ready');
     })
-    .then(function(html) {
-      mount.innerHTML = html.trim();
-      applySimpleIds(mount);
-      applyDataI18n(mount);
-      updateStatsEmptyBtn();
-    })
-    .catch(function() { renderPanelLoadError('statsPanelMount'); });
+    .catch(function() {
+      renderPanelLoadError('statsPanelMount');
+      applyStatsState('error');
+    });
 }
 
 function updateStatsEmptyBtn() {
@@ -1534,11 +1797,8 @@ function updateStatsEmptyBtn() {
   if (btn) btn.href = taskDetailUrl();
 }
 
-function applyStatsState() {
-  var params;
-  try { params = new URLSearchParams(window.location.search); } catch(e) { return; }
-  var sState = params.get('s_state');
-  var isEmpty = sState === 'empty';
+function applyStatsState(view) {
+  var isEmpty = view === 'empty';
   var emptyEl = document.getElementById('statsEmpty');
   var mountEl = document.getElementById('statsPanelMount');
   /* issue label-suite/label-suite#155 (Q6, maintainer 2026-11-10): the shared metrics stay on
@@ -1548,13 +1808,8 @@ function applyStatsState() {
      those are exactly the two the ruling's rationale names. */
   Array.prototype.forEach.call(document.querySelectorAll('[data-stats-needs-submissions]'), function(metric) {
     var value = metric.querySelector('strong');
-    if (value) {
-      /* The <strong> holds static markup -- no id, not in SIMPLE_IDS -- so the
-         stash taken on the first call is the real value and applyLang cannot
-         overwrite the dash. */
-      if (value.getAttribute('data-ready-value') === null) value.setAttribute('data-ready-value', value.innerHTML);
-      value.innerHTML = isEmpty ? '—' : value.getAttribute('data-ready-value');
-    }
+    /* s_state 只在進頁時讀一次，空狀態不會變回有數字，所以不必記住原值。 */
+    if (value && isEmpty) value.textContent = '—';
     var desc = metric.querySelector('.metric-desc');
     /* The description IS i18n-driven (statsDescCompletion and friends are in
        SIMPLE_IDS), so it is hidden rather than retyped -- setText would put
@@ -1563,7 +1818,15 @@ function applyStatsState() {
   });
   /* issue label-suite/label-suite#155 (Q6): statsReady is never hidden any more --
      only the per-type mount swaps with the empty state, so the shared
-     metrics stay on screen in both states. */
+     metrics stay on screen in both states. (載入中、被拒與錯誤時沒有資料可看，連共用指標一起收起。) */
+  document.getElementById('statsLoading').classList.toggle('hidden', view !== 'loading');
+  document.getElementById('statsDenied').classList.toggle('hidden', view !== 'denied');
+  document.getElementById('statsReady').classList.toggle('hidden', view === 'loading' || view === 'denied');
+  document.getElementById('statsShared').classList.toggle('hidden', view === 'error');
+  var pair = itemPairNames();
+  var pairEl = document.getElementById('statsItemPair');
+  pairEl.classList.toggle('hidden', !pair);
+  if (pair) pairEl.textContent = fmt(t('statsItemPairFmt'), { first: pair[0], second: pair[1] });
   if (emptyEl) emptyEl.classList.toggle('hidden', !isEmpty);
   if (mountEl) mountEl.classList.toggle('hidden', isEmpty);
   updateStatsEmptyBtn();
@@ -1601,8 +1864,8 @@ function renderPanelLoadError(mountId, cause) {
 }
 
 function currentMembershipRole() {
-  var taskMeta = TASK_META[S_ROUTE.taskId] || TASK_META[DEFAULT_TASK_ID];
-  return taskMeta.membershipRole || 'reviewer';
+  var taskMeta = currentTaskMeta();
+  return taskMeta.membershipRole;
 }
 
 /* Single builder for every task-detail.html link: always carries task_role so
@@ -1649,12 +1912,10 @@ function updateTaskDetailHref() {
 /* ── Apply language ─────────────────────────────────────────────── */
 var SIMPLE_IDS = [
   'bcRoot',
-  'statsSharedTitle','statsLblSentence','statsDescSentence','statsLblToken','statsDescToken','statsLblCompletion','statsDescCompletion','statsLblSubmitted','statsDescSubmitted','statsLblAvgTime','statsDescAvgTime',
+  'statsSharedTitle','statsLblSentence','statsDescSentence','statsLblToken','statsDescToken','statsLblCompletion','statsDescCompletion','statsLblSubmitted','statsDescSubmitted','statsLblAvgTime','statsDescAvgTime','statsAvgTimeUnit',
   'statsEmptyTitle','statsEmptyDesc','statsEmptyBtn',
-  'statsVAHistTitle','statsVAHistDesc','statsVALblValence','statsVALblArousal',
-  'statsLblMean','statsLblStd','statsLblMedian','statsLblMin','statsLblMax',
-  'statsVAScatterTitle','statsVAScatterDesc','statsVALegendMain','statsVALegendOutlier','statsVALegendLow',
-  'statsClsDistTitle','statsClsDistDesc','statsClsDistNote','statsClsCooccTitle','statsClsCooccDesc','statsClsCooccNote',
+  'statsDimBetweenTitle','statsVALegendMain','statsVALegendOutlier','statsVALegendLow',
+  'statsClsDistTitle','statsClsCooccTitle','statsClsCooccDesc','statsClsCooccNote',
   'statsSeqEntityDistTitle','statsSeqEntityDistDesc','statsSeqAvgEntityTitle','statsSeqAvgLabel',
   'statsSeqTotalSentLabel','statsSeqTotalEntityLabel','statsSeqZeroEntityLabel','statsSeqMaxEntityLabel',
   'statsSeqSpanLenTitle','statsSeqSpanLenDesc','statsSeqSpanLenXLabel',
@@ -1701,12 +1962,16 @@ function applyLang(l) {
   document.documentElement.lang = l === 'en' ? 'en' : 'zh-TW';
   document.title = t('docTitle');
   SIMPLE_IDS.forEach(function(id) { setText(id, id); });
+  ['statsLoading', 'statsDenied', 'qualityLoading', 'qualityDenied'].forEach(function(id) {
+    var holder = document.getElementById(id);
+    applyDataI18n(holder);
+    if (holder.hasAttribute('data-i18n-aria-label')) holder.setAttribute('aria-label', t('panelLoading'));
+  });
   document.getElementById('pageTitle').textContent = t('pageTitle');
   document.getElementById('pageSubtitle').textContent = t('pageSubtitle');
   document.getElementById('tabStats').textContent = t('tabStats');
   document.getElementById('tabQuality').textContent = t('tabQuality');
   applyTypeContent();
-  applyQualityState();
   if (window.LabelSuiteSharedSidebar) {
     window.LabelSuiteSharedSidebar.applyGlobalLanguage(l, {
       langToggleAria: l === 'zh' ? '切換語言' : 'Switch language',
@@ -1735,7 +2000,7 @@ function updateConsistencyDeviationTexts() {
 function updateSummaryBadge() {
   var badge = document.getElementById('iaaSummaryBadge');
   if (!badge) return;
-  var taskMeta = TASK_META[S_ROUTE.taskId] || TASK_META[DEFAULT_TASK_ID];
+  var taskMeta = currentTaskMeta();
   // SC-006B: entity_recognition's partial-overlap F1 display toggle (S.seqMode) is
   // display-only and must never change the composite gate state — strict Span F1 is
   // the only metric that gates pass/fail (iaaData.pass is fixed regardless of S.seqMode).
@@ -1762,8 +2027,8 @@ function applySmallSampleBadge() {
   var mount = document.getElementById('qualityPanelMount');
   if (!mount) return;
   Array.prototype.forEach.call(mount.querySelectorAll('.small-sample-badge'), function(el) { el.remove(); });
-  var taskMeta = TASK_META[S_ROUTE.taskId] || TASK_META[DEFAULT_TASK_ID];
-  var outputs = (taskMeta && taskMeta.outputs && taskMeta.outputs.length) ? taskMeta.outputs : [S.type];
+  var taskMeta = currentTaskMeta();
+  var outputs = taskMeta.outputs;
   var iaaData = (taskMeta && taskMeta.iaaData) || {};
   outputs.forEach(function(type, index) {
     var data = iaaData[type];
@@ -1794,8 +2059,8 @@ function applySmallSampleBadge() {
 function applySingleLabelIaaCard() {
   var mount = document.getElementById('qualityPanelMount');
   if (!mount || !window.LabelSuiteAnnotationWorkspaceData) return;
-  var taskMeta = TASK_META[S_ROUTE.taskId] || TASK_META[DEFAULT_TASK_ID];
-  var outputs = (taskMeta && taskMeta.outputs && taskMeta.outputs.length) ? taskMeta.outputs : [S.type];
+  var taskMeta = currentTaskMeta();
+  var outputs = taskMeta.outputs;
   var index = outputs.indexOf('single_label');
   if (index === -1) return;
   var scope = index === 0
@@ -1915,8 +2180,8 @@ function applyAnnotatorModificationRates() {
   var section = document.getElementById('annotatorModRateSection');
   if (!section || !window.LabelSuiteAnnotationWorkspaceData) return;
   applyDataI18n(section);
-  var taskMeta = TASK_META[S_ROUTE.taskId] || TASK_META[DEFAULT_TASK_ID];
-  var outputs = (taskMeta && taskMeta.outputs && taskMeta.outputs.length) ? taskMeta.outputs : [S.type];
+  var taskMeta = currentTaskMeta();
+  var outputs = taskMeta.outputs;
   var headRow = document.getElementById('annotatorModRateHeadRow');
   var headerTotal = document.getElementById('annotatorModRateHeaderTotal');
   var body = document.getElementById('annotatorModRateBody');
@@ -2376,18 +2641,15 @@ function loadQualityPanel() {
   var mount = document.getElementById('qualityPanelMount');
   /* issue label-suite/label-suite#155 (Q24): the 計算失敗 state owns the whole mount -- no
      partial is fetched, because the failure is not a loading failure. */
-  if (S.qState === 'report_failed') {
-    renderPanelLoadError('qualityPanelMount', 'calc');
+  var view = qualityView();
+  if (view === 'error') renderPanelLoadError('qualityPanelMount', S.qState === 'report_failed' && outputTypesReadable() && !DEMO_LOAD_ERROR ? 'calc' : 'load');
+  if (view !== 'ready') {
+    applyQualityState(view);
     return Promise.resolve();
   }
-  if (DEMO_LOAD_ERROR) {
-    renderPanelLoadError('qualityPanelMount');
-    return Promise.resolve();
-  }
-  var taskMeta = TASK_META[S_ROUTE.taskId] || TASK_META[DEFAULT_TASK_ID];
-  var outputs = (taskMeta && taskMeta.outputs && taskMeta.outputs.length) ? taskMeta.outputs : [S.type];
-  if (!mount) return Promise.resolve();
-  mount.innerHTML = '';
+  applyQualityState(mount.hasChildNodes() ? 'ready' : 'loading');
+  var taskMeta = currentTaskMeta();
+  var outputs = taskMeta.outputs;
   var finish = function(htmlList) {
     applySimpleIds(mount);
     applyDataI18n(mount);
@@ -2409,17 +2671,21 @@ function loadQualityPanel() {
     aggregateSharedBlocks(mount, outputs, htmlList || []);
     syncRoleUi();
     wireQualityPanelInteractions();
+    applyQualityState('ready');
+  };
+  var fail = function() {
+    renderPanelLoadError();
+    applyQualityState('error');
   };
   if (outputs.length <= 1) {
-    var path = QUALITY_PANEL_PATHS[outputs[0]] || QUALITY_PANEL_PATHS.multi_label;
-    if (!path) return Promise.resolve();
+    var path = QUALITY_PANEL_PATHS[outputs[0]];
     return fetch(path, { cache: 'no-store' })
       .then(function(response) {
         if (!response.ok) throw new Error('Failed to load panel partial: ' + path);
         return response.text();
       })
       .then(function(html) { mount.innerHTML = html.trim(); finish([html]); })
-      .catch(function() { renderPanelLoadError(); });
+      .catch(fail);
   }
   /* Composite task: 區塊A per-type IAA cards (outputs[] order, primary mounted in
      full then secondaries appended as IAA-only cards) followed by 區塊B — the
@@ -2446,15 +2712,14 @@ function loadQualityPanel() {
       }
     }
     finish(htmlList);
-  }).catch(function() { renderPanelLoadError(); });
+  }).catch(fail);
 }
 
 /* ── Header texts per type ──────────────────────────────────────── */
 function applyTypeContent() {
-  var catalogTask = ((window.LabelSuiteTaskListData && window.LabelSuiteTaskListData.tasks) || [])
-    .filter(function(task) { return task.id === S_ROUTE.taskId; })[0];
+  var catalogTask = findListTask(S_ROUTE.taskId);
   var catalogTitle = catalogTask && (S.lang === 'en' ? catalogTask.nameEn : catalogTask.nameZh);
-  var taskMeta = TASK_META[S_ROUTE.taskId] || TASK_META[DEFAULT_TASK_ID];
+  var taskMeta = currentTaskMeta();
   var fallbackTitle = taskMeta && taskMeta.title
     ? (taskMeta.title[S.lang] || taskMeta.title.zh || taskMeta.title.en)
     : '';
@@ -2466,22 +2731,32 @@ function applyTypeContent() {
 }
 
 /* ── Quality state ──────────────────────────────────────────────── */
-function applyQualityState() {
-  /* issue label-suite/label-suite#155 (Q24): report_failed is the 錯誤 state, not an empty one
-     (spec 05-02 §畫面狀態), so qualityReady stays visible and the mount shows
-     the calculation-failure copy. The mount is written by loadQualityPanel
-     alone -- rendering it here would be overwritten, because applyTypeContent
-     starts the partial fetch asynchronously just before this runs. */
-  var isEmpty = S.qState !== 'ready' && S.qState !== 'report_failed';
+var QUALITY_WAITING_STATES = ['dry_run_in_progress', 'report_pending', 'report_generating'];
+
+/* 品質監控同一時刻恰好一種樣子；empty 底下再依 q_state 分三種文案。 */
+function qualityView() {
+  if (S.qState === 'denied' || S.qState === 'loading') return S.qState;
+  /* issue label-suite/label-suite#155 (Q24): report_failed is the 錯誤 state, not an empty one. */
+  if (DEMO_LOAD_ERROR || !outputTypesReadable() || S.qState === 'report_failed') return 'error';
+  return QUALITY_WAITING_STATES.indexOf(S.qState) !== -1 ? 'empty' : 'ready';
+}
+
+function applyQualityState(view) {
+  var isEmpty = view === 'empty';
+  document.getElementById('qualityLoading').classList.toggle('hidden', view !== 'loading');
+  document.getElementById('qualityDenied').classList.toggle('hidden', view !== 'denied');
   document.getElementById('qualityEmpty').classList.toggle('hidden', !isEmpty);
-  document.getElementById('qualityReady').classList.toggle('hidden', isEmpty);
+  document.getElementById('qualityReady').classList.toggle('hidden', view !== 'ready' && view !== 'error');
+  /* 錯誤時內容區只剩錯誤面板，不留空的綜合結果與空表格。 */
+  document.getElementById('compositeBadgeRow').classList.toggle('hidden', view === 'error');
+  document.getElementById('annotatorModRateSection').classList.toggle('hidden', view === 'error');
   if (isEmpty) {
     var msgs = (t('emptyStateMsgs') || I18N.zh.emptyStateMsgs)[S.qState];
     if (msgs) {
       document.getElementById('emptyTitle').textContent = msgs[0];
       document.getElementById('emptyDesc').textContent  = msgs[1];
     }
-    var taskMeta = TASK_META[S_ROUTE.taskId] || TASK_META[DEFAULT_TASK_ID];
+    var taskMeta = currentTaskMeta();
     var outputs = (taskMeta && taskMeta.outputs) || [];
     var counted = outputs.filter(function(type) {
       return IAA_GATE_EXCLUDED_TYPES.indexOf(type) === -1 && IAA_UNCALIBRATED_TYPES.indexOf(type) === -1;
@@ -2554,55 +2829,44 @@ function resetSequenceAndAltViews() {
 }
 
 function applyRouteTask(taskId) {
-  var taskMeta = TASK_META[taskId] || TASK_META[DEFAULT_TASK_ID];
-  S_ROUTE.taskId = TASK_META[taskId] ? taskId : DEFAULT_TASK_ID;
-  S.type = taskMeta.outputs[0];
+  S_ROUTE.taskId = taskId;
+  S.type = outputTypesReadable() ? currentTaskMeta().outputs[0] : null;
   resetSequenceAndAltViews();
-  return applyTypeContent();
 }
 
 /* ── Init ────────────────────────────────────────────────────────── */
 (function() {
-  var params;
-  try {
-    params = new URLSearchParams(window.location.search);
-    var routeTaskId = params.get('task_id');
-    if (!routeTaskId || !TASK_META[routeTaskId] ||
-        TASK_ROLES_ALLOWED.indexOf(TASK_META[routeTaskId].membershipRole) === -1) {
-      /* Role gate (singyichen/label-suite#1267): raw membershipRole, fail closed on annotator/unknown/missing. */
-      /* FR-002 / INVALID_TASK_TRIGGER: unknown or missing task_id must redirect
-         to the list with an error toast, not silently fall back to a default
-         task (issue singyichen/label-suite#261 drift). */
-      window.location.href = './dataset-analysis-list.html?invalid_task=1';
-      return;
-    }
-    /* issue label-suite/label-suite#155 (Q24): q_state is read BEFORE applyRouteTask, which
-       starts the first loadQualityPanel. Read after it, that first load still
-       saw the default 'ready', fetched the partials, and its resolve -- always
-       later than this synchronous init -- overwrote the 計算失敗 panel with a
-       complete normal one. 'report_failed' is the demo route to that copy; it
-       is the 錯誤 state, not an empty one. */
-    var qState = params.get('q_state');
-    if (qState === 'dry_run_in_progress' || qState === 'report_pending' || qState === 'report_generating' || qState === 'report_failed' || qState === 'ready') {
-      S.qState = qState;
-    }
-    applyRouteTask(routeTaskId);
-  } catch(e) {
-    applyRouteTask(DEFAULT_TASK_ID);
+  var params = new URLSearchParams(window.location.search);
+  var routeTaskId = params.get('task_id');
+  if (!canEnterTask(routeTaskId)) {
+    /* FR-002 / INVALID_TASK_TRIGGER: unknown or missing task_id must redirect
+       to the list with an error toast, not silently fall back to a default
+       task (issue singyichen/label-suite#261 drift). 封存與角色不符走同一條路、同一句提示。 */
+    window.location.href = './dataset-analysis-list.html?invalid_task=1';
+    return;
   }
+  /* 兩個狀態參數要在第一次載入面板之前讀：'report_failed' is the demo route
+     to the 計算失敗 copy; it is the 錯誤 state, not an empty one. */
+  var sState = params.get('s_state');
+  if (['empty', 'loading', 'denied'].indexOf(sState) !== -1) S.sState = sState;
+  var qState = params.get('q_state');
+  if (QUALITY_WAITING_STATES.concat(['report_failed', 'loading', 'denied']).indexOf(qState) !== -1) S.qState = qState;
+  /* 另一個分頁也讀不到時，說明只留第一句（05-02-S208）。 */
+  if (S.sState === 'denied' && S.qState === 'denied') {
+    document.querySelectorAll('[data-i18n="tabDeniedDesc"]').forEach(function(desc) {
+      desc.setAttribute('data-i18n', 'tabDeniedDescOnly');
+    });
+  }
+  applyRouteTask(routeTaskId);
+  document.getElementById('detailLayout').classList.remove('hidden');
 
   try {
     var stored = window.LabelSuiteSharedSidebar.getStoredLang();
     applyLang(stored || 'zh');
   } catch(e) { applyLang('zh'); }
 
-  applyStatsState();
-
   /* Read ?tab= from URL */
-  try {
-    var tab = (params || new URLSearchParams(window.location.search)).get('tab');
-    switchTab(tab === 'quality' ? 'quality' : 'stats');
-  } catch(e) {}
+  switchTab(params.get('tab') === 'quality' ? 'quality' : 'stats');
 
   if (window.LabelSuiteAnalytics) {
     window.LabelSuiteAnalytics.init({ page: 'dataset-analysis-detail' });

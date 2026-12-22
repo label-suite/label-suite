@@ -31,7 +31,7 @@
 
 **b3 核對**：`annotation/annotation-list` 的 CSS 約 30 個寫死 hex ＋ 1 個 rgba，集中在階段徽章（`annotation-list.html:167`–`:174`）、結果標籤（`:343`–`:345`）與暗色模式覆寫（`:401`–`:407`）；`annotation-workspace` 把同一組結果標籤 hex 再寫一份（`annotation-workspace.html:596`–`:601`），另有 `rgba(99,102,241,0.2)`（`:834`、`:855`）與 `var(--color-surface, #…)` 的 hex 後備值（`:953`）。作答控制項的 hex 在引擎裡 → G-50。
 
-**b4 核對**：`dataset/dataset-analysis-list` 只有一個寫死值，焦點環的 `rgba(99, 102, 241, 0.18)`（`dataset-analysis-list.html:76`）；輸出類型徽章載入 `task-type-badge.css`，那 36 個 hex 已算在上面。`dataset/dataset-analysis-detail` 與十六個 partial 沒有 hex 或 rgba，SVG 與 inline `style` 全用 `var(--*)`；只有平均標記時間的 `<small style="font-size:18px">`（`dataset-analysis-detail.html:273`）寫死字級。
+**b4 核對**：`dataset/dataset-analysis-list` 只有一個寫死值，焦點環的 `rgba(99, 102, 241, 0.18)`（`dataset-analysis-list.html:76`）；輸出類型徽章載入 `task-type-badge.css`，那 36 個 hex 已算在上面。`dataset/dataset-analysis-detail` 與十六個 partial 沒有 hex 或 rgba，SVG 與 inline `style` 全用 `var(--*)`；只有平均標記時間的 `<small style="font-size:18px">`（`dataset-analysis-detail.html:333`）寫死字級。
 
 **狀態（#420）**：已修正。`design/prototype/` 的 6 位 hex 從 22 個檔 662 處降到 8 個檔 171 處（不含 `tokens.css` 與 logo SVG）。剩下的分三種，都是刻意留下：
 
@@ -41,7 +41,7 @@
 
 `white` 關鍵字、`rgba()` 與焦點環的 `color-mix()` 不在本單範圍（`white` 見 #437）。本段列的是修正後的行號；上文盤點的行號指的是修正前。深色主題順帶修正：主色填色上的 `#fff` 改 `--color-on-cta`、當文字用的 slate-400 改 `--color-ink-muted`、深色的關係徽章文字改 `--color-primary-strong`；正式徽章原本沒有深色覆寫，現在跟著 `--color-accent*` 換色。
 
-**狀態（#437）**：`white` 關鍵字已處理。`design/prototype/` 的 CSS、HTML、JS 原有 25 處獨立的 `white`（不算 `--color-white`、`white-space` 這類字串），其中 15 處是實際上色、10 處是註解與文案；上色的 15 處全部換掉。現在剩 11 處 `white`，都不是上色：`tokens.css` 的註解 7 處（含 #437 新增的一處）、`dashboard.components.css:375`、`:379` 的註解 3 處、`dataset-analysis-detail.html:809` 的畫面文案 1 處。寫死的 `#fff` 原有 2 處（不算 `modal.css:78` 的註解），換掉側欄通知徽章那處，剩 `account/profile.html:179`：頭像遮罩上的上傳圖示，遮罩固定是 48% 黑，白色在兩種主題都對。改法分三類：
+**狀態（#437）**：`white` 關鍵字已處理。`design/prototype/` 的 CSS、HTML、JS 原有 25 處獨立的 `white`（不算 `--color-white`、`white-space` 這類字串），其中 15 處是實際上色、10 處是註解與文案；上色的 15 處全部換掉。現在剩 11 處 `white`，都不是上色：`tokens.css` 的註解 7 處（含 #437 新增的一處）、`dashboard.components.css:375`、`:379` 的註解 3 處、`dataset-analysis-detail.html:895` 的畫面文案 1 處。寫死的 `#fff` 原有 2 處（不算 `modal.css:78` 的註解），換掉側欄通知徽章那處，剩 `account/profile.html:179`：頭像遮罩上的上傳圖示，遮罩固定是 48% 黑，白色在兩種主題都對。改法分三類：
 
 - **主色填色上的字與圖形**改 `--color-on-cta`：Toggle Switch 開啟時的圓鈕（`task-config.css:248`、`components-showcase.html:342`、`account/profile.html:649`）、分類預覽勾選框（`task-config.css:233`）、輸出類型序號徽章（`:490`）、選取 chip 的勾與圓點（`:561`–`:564`，showcase `:525`–`:537`）。帳號頁與個人資料頁 spinner 的其餘三邊由半透明白改成 `--color-on-cta` 的 `color-mix()`。
 - **版面底色**改 `--color-white`：關係抽取預覽列（`task-config.css:439`、`:445`）、統一預覽框（`:480`）、任務列表按鈕焦點環的外圈（`task-list.html:69`）。
@@ -141,7 +141,7 @@
 | **依據** | 正典：`components-showcase.html:1297`「`§Divider — 水平線 / 文字分隔（僅登入頁 OAuth 與帳號登入之間）…`」，CSS 是 `.divider-text` ＋ 兩個 `<hr class="divider-hr">`（`:845`–`:847`）。實作：`pages/account/login.html:186` 的 `.divider` 用 `::before`／`::after`（`:194`），markup 是 `<div class="divider"><span id="dividerText">或</span></div>`（`:415`）。`.divider-hr` 全 prototype 只有 showcase 用。 |
 | **待決問題** | 正典要不要改成 `::before`／`::after` 的做法（少兩個 DOM 節點），還是 `login.html` 改用正典？ |
 
-**b4 核對**：`dataset-analysis-detail` 又有一份做法，`hr.panel-divider`（`dataset-analysis-detail.html:55`，用 `--color-border-muted`），用在 `stats-single_dim.html:27` 與 `stats-multi_dim.html:61`；也不是正典的 `.divider-hr`。
+**b4 核對**：`dataset-analysis-detail` 又有一份做法，`hr.panel-divider`（`dataset-analysis-detail.html:55`，用 `--color-border-muted`），用在 `stats-single_dim.html:27`；也不是正典的 `.divider-hr`。
 
 ### G-19 `.metric` 的正典少了 `display: block`
 
@@ -345,7 +345,7 @@
 
 **狀態（#423）**：已修正。實體辨識的部分重疊卡改成「Relaxed 參考值 0.70」／"Relaxed reference value 0.70"，關係識別第二列改成「高品質參考值 0.80」／"High-quality reference value 0.80"，兩者都拿掉「— 通過／未達」，圓點改中性的新 `.t-dot-neutral`（`--color-ink-muted`）。部分重疊卡的數值與長條原本是綠色（等於說它過了），也改中性：數值不帶狀態 class，長條用新的 `.iaa-bar-fill.neutral`。「兩種計算模式比較」表頭從「門檻」改「門檻／參考值」（"Threshold / reference"），因為 Strict 那一列的 0.80 仍是真門檻；部分重疊那一列的結果從綠色「通過」改成中性徽章「不判定」（"Not judged"），Strict 那一列的「未達」不動。中英文 i18n 一併改；`T007`、`T008` 與複合任務 `T010` 淺深色實測。上文的行號指的是修正前。
 
-**規格（#434）**：維護者 2026-11-19 裁定用詞改為「**參考線**」（`Relaxed 參考線 0.70`、`高品質參考線 0.80`），「不判定」加進達標狀態列舉當第六個值（`02-analysis-detail.mdx` Q26、Q27）。原型**這兩處**的「參考值」與表頭「門檻／參考值」已由 #473 改成「參考線」（`quality-entity_recognition.html:42`、`:55`，`quality-relation_identification.html:24`；中文 i18n `dataset-analysis-detail.html:466`、`:480`、`:481`，英文 `reference line` 在同檔 `:877`、`:886`、`:887`）。同頁另有 16 處「參考值」是排行榜指標名與邊界範例的對照標註，與這條無關、不在改動範圍。
+**規格（#434）**：維護者 2026-11-19 裁定用詞改為「**參考線**」（`Relaxed 參考線 0.70`、`高品質參考線 0.80`），「不判定」加進達標狀態列舉當第六個值（`02-analysis-detail.mdx` Q26、Q27）。原型**這兩處**的「參考值」與表頭「門檻／參考值」已由 #473 改成「參考線」（`quality-entity_recognition.html:42`、`:55`，`quality-relation_identification.html:24`；中文 i18n `dataset-analysis-detail.html:552`、`:566`、`:567`，英文 `reference line` 在同檔 `:963`、`:972`、`:973`）。同頁另有 16 處「參考值」是排行榜指標名與邊界範例的對照標註，與這條無關、不在改動範圍。
 
 ### G-57 實體辨識切到部分重疊時，標題列的星號收起、後綴改「參考顯示」，規格沒有寫
 
@@ -355,7 +355,7 @@
 | :--- | :--- |
 | **重現方式** | 開實體辨識任務的品質監控（例如 `pages/dataset/dataset-analysis-detail.html?task_id=T007&tab=quality`），標題列是星號、「Pairwise Entity-level F1（strict）」與「— 主要指標」。點 `Partial overlap`：星號消失，後綴變成「— 參考顯示」（英文模式「— Reference only」）。點回 `Strict match`：星號與「— 主要指標」回來。 |
 | **受影響範圍** | `dataset/dataset-analysis-detail#state-seq-match-partial`、`#state-seq-match-strict`、`#state-quality-entity-recognition`；本頁專屬的 `.iaa-primary-star` |
-| **依據** | 原型：`updateMethodName`（`dataset-analysis-detail.html:1968`–`:1991`）在 `S.seqMode === 'partial'` 時對星號加 `.hidden` 並移除 `aria-label`、把 `#iaaMethodSuffix` 換成 `iaaMethodSuffixRef`（「— 參考顯示」，`:437`；英文 `:848`），註解寫「依據 規格 05-02 §八種輸出類型各自的主指標與門檻 第 11 條、維護者裁定 2026-11-19 (#435)」。規格 [`05-dataset/02-analysis-detail.mdx`](../../docs/specs/05-dataset/02-analysis-detail.mdx) §逐型 IAA 報告的版面 第 3 條：「主指標旁有一個**星號標記**，標題後綴是 `— 主要指標`；星號的作用是標出『這一個才是用來判定達標的』」，沒有寫切到部分重疊時的例外；同頁 §八種輸出類型各自的主指標與門檻 第 11 條只說部分重疊「**只能切換顯示**，**不得**當成第二道達標判定」，也沒有出現「參考顯示」這個字。[Issue #435](https://github.com/label-suite/label-suite/issues/435) 的工作項寫「選 Partial overlap 時方法後綴仍是『— 主要指標』，與規格第 11 點不符」，但 issue 上沒有記下「參考顯示」這個用詞的裁定。 |
+| **依據** | 原型：`updateMethodName`（`dataset-analysis-detail.html:2233`–`:2256`）在 `S.seqMode === 'partial'` 時對星號加 `.hidden` 並移除 `aria-label`、把 `#iaaMethodSuffix` 換成 `iaaMethodSuffixRef`（「— 參考顯示」，`:523`；英文 `:934`），註解寫「依據 規格 05-02 §八種輸出類型各自的主指標與門檻 第 11 條、維護者裁定 2026-11-19 (#435)」。規格 [`05-dataset/02-analysis-detail.mdx`](../../docs/specs/05-dataset/02-analysis-detail.mdx) §逐型 IAA 報告的版面 第 3 條：「主指標旁有一個**星號標記**，標題後綴是 `— 主要指標`；星號的作用是標出『這一個才是用來判定達標的』」，沒有寫切到部分重疊時的例外；同頁 §八種輸出類型各自的主指標與門檻 第 11 條只說部分重疊「**只能切換顯示**，**不得**當成第二道達標判定」，也沒有出現「參考顯示」這個字。[Issue #435](https://github.com/label-suite/label-suite/issues/435) 的工作項寫「選 Partial overlap 時方法後綴仍是『— 主要指標』，與規格第 11 點不符」，但 issue 上沒有記下「參考顯示」這個用詞的裁定。 |
 | **待決問題** | **已裁定（2026-11-24，#614）**：照原型，規格 05-02 §逐型 IAA 報告的版面 第 3 條補上這條例外，裁定記在 05-02 §已確認決議 Q29；原型不改。原題保留：原型與規格要對齊到哪一邊（屬維護者）：(a) 照原型，用 `spec-writing` 在 05-02 §逐型 IAA 報告的版面 第 3 條補上「實體辨識切到部分重疊時星號收起、後綴改『— 參考顯示』」這條例外；(b) 照規格，維持第 3 條不變，改原型讓標題列不隨模式切換（屬**畫面修正**，開 UI issue 走 Ready gate）。不論選哪一邊，這次裁定要記在哪裡才查得到（例如 05-02 §已確認決議，或 #435 上的留言）？ |
 
 ### G-62 登入送出中只停用按鈕，規格要整頁凍結
@@ -555,7 +555,7 @@
 | :--- | :--- |
 | **重現方式** | `dataset-analysis-list`：讓資料腳本載入失敗（`state.loadFailed`），表格只剩一列錯誤與重試鈕。`dataset-analysis-detail`：讓任一個 partial 的請求失敗，那個分頁顯示「載入失敗」面板與重試鈕。兩者都沒有網址參數可以觸發，也沒有視圖 ID。 |
 | **受影響範圍** | [Data Table](components/data-table.md)、[Card](components/card.md)、[Button](components/button.md)；`dataset/dataset-analysis-list`、`dataset/dataset-analysis-detail` |
-| **依據** | 清單：`createErrorRow`（`dataset-analysis-list.view.js:144`），條件 `dataset-analysis-list.model.js:119`，樣式 `.error-title`（`dataset-analysis-list.html:149`）。詳情：`renderPanelLoadError(mountId, 'load')`（`dataset-analysis-detail.html:1575`），`aria-live="polite"`（`:1582`）。同一個函式以 `'calc'` 呼叫時就是交付包有列的 `#param-q-state-report-failed`，`'load'` 這一支沒有列。交付包 `dataset-analysis-list` 四個視圖、`dataset-analysis-detail` 二十六個視圖都不含它們。 |
+| **依據** | 清單：`createErrorRow`（`dataset-analysis-list.view.js:144`），條件 `dataset-analysis-list.model.js:119`，樣式 `.error-title`（`dataset-analysis-list.html:149`）。詳情：`renderPanelLoadError(mountId, 'load')`（`dataset-analysis-detail.html:1838`），`aria-live="polite"`（`:1845`）。同一個函式以 `'calc'` 呼叫時就是交付包有列的 `#param-q-state-report-failed`，`'load'` 這一支沒有列。交付包 `dataset-analysis-list` 四個視圖、`dataset-analysis-detail` 二十六個視圖都不含它們。 |
 | **待決問題** | **已裁定（2026-11-18）**：下次重跑 `design-handoff` 時補上這兩個視圖；原型先加 `?error=1` 示範開關，於 #422 處理。原題保留：要不要在下一次重跑 `design-handoff` 時補上這兩個視圖？沒有網址參數能觸發，要不要先在原型加一個示範開關（屬畫面修正，走 Ready gate）？ |
 
 **狀態（#422）**：原型已加 `?error=1` 示範開關。`dataset-analysis-list.html?error=1` 讓 `state.loadFailed` 為真（`dataset-analysis-list.model.js:215`），只剩錯誤列與重試鈕；`dataset-analysis-detail.html?task_id=<id>&error=1` 讓統計與品質兩個 partial 都顯示載入失敗面板。參數只在載入時讀取，`syncUrl` 不會帶著它，所以重試（重新載入）會恢復，和真實的重試一致。視圖 ID 要等下次重跑 `design-handoff` 才補，這裡不處理。
@@ -685,7 +685,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1391`），�
 
 **b3 核對**：`annotation-workspace` 的 `.admin-tabs--panel`（`annotation-workspace.html:1340`–`:1341`）是兩顆 `<button>`，**沒有補上**語意，只能點（`setupGuidelineTabs`，`annotation-workspace.config.js:7354`–`:7372`）。
 
-**b4 核對**：`dataset-analysis-detail` 的 `.admin-tabs`（`dataset-analysis-detail.html:256`–`:258`）**自己補上了** `role="tablist"`／`tab`／`tabpanel` 與 `aria-selected`、`aria-controls`，但沒有方向鍵，只能點（`:2524`–`:2529`）。
+**b4 核對**：`dataset-analysis-detail` 的 `.admin-tabs`（`dataset-analysis-detail.html:283`–`:285`）**自己補上了** `role="tablist"`／`tab`／`tabpanel` 與 `aria-selected`、`aria-controls`，但沒有方向鍵，只能點（`:2820`–`:2825`）。
 
 ### G-23 覆蓋層有兩套焦點處理
 
@@ -791,11 +791,11 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1391`），�
 
 > b4 新增。
 
-`.match-btn`（`dataset-analysis-detail.html:107`–`:109`，markup `quality-entity_recognition.html:11`–`:12`）是兩顆原生 `<button>`，修正前選項只靠 `.active` 的樣式表示（`syncSequenceUi`，`dataset-analysis-detail.html:2008`–`:2022`），沒有 `aria-pressed`，也不是 `role="radiogroup"`。對照組：`annotation-workspace` 的審核三向決策 `.mini-btn` 有 `aria-pressed`。這是全站唯一的分段切換鈕，不屬任何元件。
+`.match-btn`（`dataset-analysis-detail.html:107`–`:109`，markup `quality-entity_recognition.html:11`–`:12`）是兩顆原生 `<button>`，修正前選項只靠 `.active` 的樣式表示（`syncSequenceUi`，`dataset-analysis-detail.html:2273`–`:2287`），沒有 `aria-pressed`，也不是 `role="radiogroup"`。對照組：`annotation-workspace` 的審核三向決策 `.mini-btn` 有 `aria-pressed`。這是全站唯一的分段切換鈕，不屬任何元件。
 
 **已裁定（2026-11-18）**：修正：加 `aria-pressed`。修正於 #422。
 
-**狀態（#422）**：已修正。`quality-entity_recognition.html` 的 `#matchStrict`／`#matchPartial` 帶 `aria-pressed`，`syncSequenceUi` 每次切換都與 `.active` 同步更新（`dataset-analysis-detail.html:2022` 起）。`.match-btn` 樣式現在在 `:107`–`:109`。
+**狀態（#422）**：已修正。`quality-entity_recognition.html` 的 `#matchStrict`／`#matchPartial` 帶 `aria-pressed`，`syncSequenceUi` 每次切換都與 `.active` 同步更新（`dataset-analysis-detail.html:2287` 起）。`.match-btn` 樣式現在在 `:107`–`:109`。
 
 ### G-68 無權限與找不到的共用畫面沒有元件規格
 
