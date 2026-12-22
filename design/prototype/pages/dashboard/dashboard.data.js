@@ -188,6 +188,21 @@
       id: 'T016',
       outputTypes: ['single_label'],
     },
+    /* T018-T019: waiting-IAA demo tasks of the task list; their update time
+       comes from that catalog too, below. */
+    {
+      id: 'T018',
+      outputTypes: ['single_label'],
+    },
+    {
+      id: 'T019',
+      outputTypes: [
+        'single_label',
+        'entity_recognition',
+        'relation_identification',
+        'sequence_tagging',
+      ],
+    },
   ];
 
   var taskCatalog = (global.LabelSuiteTaskListData && global.LabelSuiteTaskListData.tasks) || [];
@@ -200,6 +215,7 @@
     task.nameZh = catalogTask.nameZh;
     task.nameEn = catalogTask.nameEn;
     task.sourceFile = catalogTask.sourceFile;
+    if (!task.updatedAt) task.updatedAt = catalogTask.updatedAt;
   });
 
   /*
@@ -308,6 +324,29 @@
         runType: 'dry_run',
         status: 'dry_run_in_progress',
         taskRole: 'annotator',
+      },
+      /* The two waiting-IAA demo tasks of the task list keep that list's own
+         update times, which are older than every task above, so they sit
+         outside the five-row cap. */
+      {
+        exampleTaskId: 'T019',
+        leader: text('黃建宏', 'Huang Jianhong'),
+        reviewers: 2,
+        annotators: 4,
+        progress: 100,
+        runType: 'dry_run',
+        status: 'waiting_iaa_confirmation',
+        taskRole: 'reviewer',
+      },
+      {
+        exampleTaskId: 'T018',
+        leader: text('李安琪', 'Li Anqi'),
+        reviewers: 2,
+        annotators: 3,
+        progress: 100,
+        runType: 'dry_run',
+        status: 'waiting_iaa_confirmation',
+        taskRole: null,
       },
     ],
     /* The signed-in project leader's own tasks only (S100), so no leader
