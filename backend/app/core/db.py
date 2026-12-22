@@ -17,6 +17,7 @@ and ``WorkerDatabase.session()`` yields exactly ``Session``, never a subclass.
 
 import sqlite3
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -53,6 +54,7 @@ __all__ = [
     "get_db",
     "is_core_session",
     "is_write_conflict",
+    "read_snapshot",
 ]
 
 NAMING_CONVENTION: dict[str, str] = {
@@ -274,6 +276,35 @@ def create_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]
     while the response is built.
     """
     return async_sessionmaker(engine, expire_on_commit=False)
+
+
+@asynccontextmanager
+async def read_snapshot(session: AsyncSession) -> AsyncIterator[None]:
+    """Read several statements from one state of the database; for a service that only reads.
+
+    Without it each ``SELECT`` sees what was committed when it started, so a change committed
+    between two of them is half seen. It ends the transaction the request's earlier reads
+    left open and starts one whose reads all see the same state: ``REPEATABLE READ`` on
+    PostgreSQL, and on SQLite an explicit ``BEGIN``, because the driver starts none for a
+    ``SELECT``. It locks no row. PostgreSQL writers are not affected; on SQLite, where any
+    reader does this, a commit waits until the block ends, so nothing slow belongs in it.
+
+    Args:
+        session: The request's session. It must not have written anything: what it holds is
+            rolled back on entry and again on exit.
+
+    Yields:
+        Nothing; read through ``session`` inside the block.
+    """
+    await session.rollback()
+    try:
+        if session.get_bind().dialect.name == "sqlite":
+            await (await session.connection()).exec_driver_sql("BEGIN")
+        else:
+            await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        yield
+    finally:
+        await session.rollback()
 
 
 async def get_db(request: Request) -> AsyncIterator[AsyncSession]:

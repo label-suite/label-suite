@@ -23,12 +23,19 @@ from sqlalchemy import (
     String,
     Table,
     inspect,
+    select,
     text,
 )
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import DatabaseSettings
-from app.core.db import NAMING_CONVENTION, Base, create_engine
+from app.core.db import (
+    NAMING_CONVENTION,
+    Base,
+    create_engine,
+    create_sessionmaker,
+    read_snapshot,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -100,3 +107,30 @@ async def test_lite_tier_enables_sqlite_foreign_keys_and_creates_the_parent_dire
         assert db_path.is_file()
     finally:
         await engine.dispose()
+
+
+async def test_a_read_snapshot_ends_with_its_block(
+    naming_tables: AsyncEngine,
+) -> None:
+    """It opens a transaction of its own and leaves neither it nor its isolation behind.
+
+    What it is for is tested with the overview (``test_task_overview_snapshot.py``).
+    """
+    sessions = create_sessionmaker(naming_tables)
+    level = text("SHOW transaction_isolation")
+    postgres = naming_tables.dialect.name == "postgresql"
+    async with sessions() as session:
+        await session.execute(select(1))
+        async with read_snapshot(session):
+            assert await session.scalar(select(1)) == 1
+            if postgres:
+                assert await session.scalar(level) == "repeatable read"
+            assert session.in_transaction()
+        assert not session.in_transaction()
+        if postgres:
+            assert await session.scalar(level) == "read committed"
+    async with sessions() as session:
+        with pytest.raises(LookupError):
+            async with read_snapshot(session):
+                raise LookupError
+        assert not session.in_transaction()
