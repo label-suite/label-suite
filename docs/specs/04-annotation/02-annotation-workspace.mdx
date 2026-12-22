@@ -652,6 +652,7 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 | <mark>送出前驗證到某一筆範圍超出原始文本</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>`第 {i} 筆〈{label}〉的位置超出原始文本，請刪除後重標`</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | <mark>預填的分數超出設定的範圍</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>`預填的分數 {v} 不在 {min}–{max} 內，請重新評分`</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | <mark>預填的位置超出原始文本</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>`預標記（{s}–{e}）超出原始文本範圍，未帶入`</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
+| <mark>預填的位置與前面已帶入的相交（不允許相交時）</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>`預標記（{s}–{e}）與前面的預標記相交，未帶入`</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | <mark>配對任務缺了一邊的內容</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>`這筆資料缺少「{欄位名}」的內容，無法送出，請回報專案負責人`</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 
 #### 「無法判定」
@@ -699,6 +700,8 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 7. 第 5、6 條是**不可協商**的
 8. 預填**不是**標準答案：它是任務建立者明確指定要讓標記員看見的起始內容，所以可以編修、也可以直接送出
 9. <mark>預填的範圍、實體，或三元組帶位置的一端，**位置不合法**時（超出原始文本、起點小於 0、起點不小於終點）：**那一筆不帶入**、列在錯誤清單，其餘照常帶入，**不擋送出**；和[規格 03-02](../03-task-management/02-task-new.mdx#卡控機制) §卡控機制 對預覽的規則相同（[§已確認決議](#已確認決議) Q29）。配對任務的段落另見[§項目對任務的位置](#項目對任務的位置)第 9 條</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup>
+10. <mark>預填的範圍或實體**與前面已帶入的相交**，而序列標記一律不得相交、或任務沒有開啟實體的「允許重疊標記」時：依資料裡的順序，**前面那一筆照常帶入，後面那一筆不帶入**、列在錯誤清單，不擋送出；配對任務只比同一段（[§已確認決議](#已確認決議) Q32）</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup>
+11. <mark>錯誤清單的句子：超出原始文本與相交的兩句見[§畫面上的字面](#畫面上的字面)；其他原因（起點小於 0、起點不小於終點、沒有記段落、記的段落不存在）和建立任務的預覽用同一份句子，寫在[規格 03-02](../03-task-management/02-task-new.mdx#從資料集帶入預設值) §從資料集帶入預設值 第 11 條</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup>
 
 :::note{title="第 5 條只管預填這條路徑，不是「這些欄位不給標記員看」"}
 來源那一句若單獨照字面讀，會連**題目內容**與**背景參考**都一起剝掉；但同一份來源另有三處明文要求把它們顯示出來——`FR-024N`（背景參考卡要呈現該欄位的**實際內容**）、`FR-107` 第 5 點（對話串**只渲染**用途是輸入的欄位，也就是說輸入欄位本來就要渲染）、`AC-2.49`（宣告的預填欄位用途是輸入或背景參考時，內容**照常載入**）。所以它限定的是**預填的來源**，而它真正要擋的是那一句自己的結尾：**隱藏的標準答案不得以任何形式下發**。
@@ -1959,6 +1962,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 整合模式勾了關係識別的「無法判定」 | **只**清空停用關係建構器與三元組列表，實體標記不受影響 |
 | 初始化一筆、沒有儲存值也沒有預填 | 所有控制項**空白／未選取**；**不得預填任何合成預設值（含數值中間點）** |
 | <mark>預填的位置超出原始文本、起點小於 0，或起點不小於終點</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>**那一筆不帶入**並列在錯誤清單；其餘照常帶入，**不擋送出**</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
+| <mark>預填的範圍或實體與前面已帶入的相交，而那個輸出類型不允許相交</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>**後面那一筆不帶入**並列在錯誤清單，前面那一筆照常帶入；**不擋送出**</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | 欄位沒標用途、或標成「輸入」「背景參考」 | **不得作為逐輸出類型預填的來源**（它們各自的呈現規則另有定義） |
 | 任何路徑 | **不得把隱藏的測試集標準答案下發到標記員接觸得到的地方**（不可協商） |
 | 審核單位已定稿（標記員確有真實已儲存提交） | 渲染已定稿提示；「儲存草稿」與<mark>「送出標記」</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup>**停用但仍留在畫面上**；快捷鍵也不得繞過 |
@@ -2165,6 +2169,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 配對任務的三元組主體在第一段、客體在第二段 | 照常新增，兩端各記自己所在的段落與位置 |
 | 配對任務圈選時從第一塊拖進第二塊 | 放開後不建立範圍，這次圈選取消 |
 | 預標記的範圍超出原始文本長度 | 那幾筆<mark>不帶入</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup>並列在錯誤清單，其餘正常載入<mark>，不擋送出</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
+| <mark>不允許相交的任務，預標記依序是甲、乙、丙；乙和甲、丙都相交，甲和丙不相交</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>甲和丙照常帶入，只有乙不帶入並列在錯誤清單</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | <mark>題目有好幾千字</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>全文都在，往下捲動就讀得到</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | 配對任務的預標記帶了位置卻沒有記段落，或記了不存在的段落 | 那幾筆不帶入並列在錯誤清單，不會被當成第一段，其餘正常載入 |
 | 關係識別純模式、反白的文字不是既有實體 | `E1`／`E2` 那一格不填入並顯示錯誤；`Relation` 那一格照樣接受 |
@@ -2541,9 +2546,9 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S307 | 配對任務跨塊拖曳不建立範圍 | 任務是配對輸入且有序列標記 | 從第一塊拖曳到第二塊再放開 | 沒有新增任何範圍，這次圈選被取消 |
 | 04-02-S308 | 初始實體在兩段都找到就各建一個 | 配對任務只有關係識別，資料紀錄的一個實體沒有位置，它的文字在兩段各出現一次 | 審核員開啟修正控制項 | 兩段各有一個那個文字的實體，各記自己所在的段落與位置 |
 | 04-02-S309 | 初始實體兩段都找不到就維持沒有位置 | 配對任務只有關係識別，資料紀錄的一個實體沒有位置，它的文字在兩段都不存在 | 審核員開啟修正控制項 | 那個實體只列在清單裡、不高亮，也沒有被記到任何一段 |
-| 04-02-S310 | 配對任務的預填沒記段落時不帶入 | 任務是配對輸入且有序列標記，「輸出」用途欄位的一筆範圍有起點與終點、但沒有記是哪一段 | 開啟那一筆 | 那一筆沒有畫在任何一段，列在錯誤清單，其餘預填正常載入 |
+| 04-02-S310 | 配對任務的預填沒記段落時不帶入 | 任務是配對輸入且有序列標記，「輸出」用途欄位的一筆範圍有起點與終點、但沒有記是哪一段 | 開啟那一筆 | <mark>那一筆沒有畫在任何一段，列在錯誤清單，句子是[規格 03-02](../03-task-management/02-task-new.mdx#從資料集帶入預設值) §從資料集帶入預設值 第 11 條「沒有記段落」那一句；其餘預填正常載入</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | 04-02-S311 | 初始實體只在一段找到就只建那一段 | 配對任務只有關係識別，資料紀錄的一個實體沒有位置，它的文字只出現在第二段 | 審核員開啟修正控制項 | 只有第二段有一個那個文字的實體，記在第二段，第一段沒有 |
-| 04-02-S312 | 配對任務的預填記了不存在的段落時不帶入 | 任務是配對輸入且有序列標記，「輸出」用途欄位的一筆範圍記在第三段 | 開啟那一筆 | 那一筆沒有畫在任何一段，列在錯誤清單，其餘預填正常載入 |
+| 04-02-S312 | 配對任務的預填記了不存在的段落時不帶入 | 任務是配對輸入且有序列標記，「輸出」用途欄位的一筆範圍記在第三段 | 開啟那一筆 | <mark>那一筆沒有畫在任何一段，列在錯誤清單，句子是[規格 03-02](../03-task-management/02-task-new.mdx#從資料集帶入預設值) §從資料集帶入預設值 第 11 條「記的段落不存在」那一句；其餘預填正常載入</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | 04-02-S313 | 同時是負責人與標記員時看不出測試集 | <mark>某人在同一個任務同時是專案負責人與標記員，指派給他的資料裡有一筆測試集題目</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>以標記員身分開啟那一筆</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>他在工作區取得的所有內容（畫面、網址、訊息，以及沒有顯示出來的部分）都看不出它是測試集題目，也沒有遮蔽的記號</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | 04-02-S314 | 多份 Markdown 依序接起來 | <mark>某任務開了「先讀說明」，檔案清單依序是兩份 Markdown</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>進入工作區</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>說明彈窗依清單的順序顯示兩份的全文，每一份前面有它的檔名小標</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | 04-02-S315 | 說明檔案失效不擋標記 | <mark>右欄有一份連結已失效的說明檔案 `guide.pdf`</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>點它</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>顯示`無法開啟「guide.pdf」（追蹤碼 {traceId}）。標記可以照常進行。`，`{traceId}` 是那一次的追蹤碼；中欄照樣可以作答</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
@@ -2554,10 +2559,11 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S320 | 允許重疊時實體可以相交 | <mark>任務有實體辨識、開啟了「允許重疊標記」，已有一個實體</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>圈出與它相交的一段並點實體類型</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>正常建立，兩個實體都在列表裡</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | 04-02-S321 | 預填超出文本長度就不帶入 | <mark>原始文本有 20 個字，「輸出」用途欄位有兩筆預標記：一筆是 18 到 25，另一筆在範圍內；(1) 序列標記、(2) 實體辨識、(3) 關係識別的三元組其中一端</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>開啟那一筆</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>三種情況都一樣：超出的那一筆沒有帶入，錯誤清單顯示「預標記（18–25）超出原始文本範圍，未帶入」；另一筆照常帶入</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 | 04-02-S322 | 題目與背景參考全文呈現 | <mark>題目內容有 2,000 字，背景參考有 3,000 字</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>開啟那一筆</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>兩段的全文都在畫面上，沒有被截斷，也沒有用省略號代替</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
+| 04-02-S323 | 不允許相交時預填只留前面那一筆 | <mark>「輸出」用途欄位依序有兩筆相交的預標記，第一筆是 0 到 5，第二筆是 3 到 8；(1) 序列標記、(2) 實體辨識而且沒有開啟「允許重疊標記」</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>開啟那一筆</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> | <mark>兩種情況都一樣：0 到 5 那一筆照常帶入；3 到 8 那一筆沒有帶入，錯誤清單顯示「預標記（3–8）與前面的預標記相交，未帶入」</mark><sup>[#1221](https://github.com/label-suite/label-suite/issues/1221)</sup> |
 
 ## 待釐清
 
-**沒有未決問題。** 這一頁的決議都已定案，在[§已確認決議](#已確認決議)。題號**只往後加、不重編**，一題在待釐清與已確認決議之間搬動時保留原號，所以決議區的號碼不連續；Q11 撤回、號碼不再重用（經過見[§變更紀錄](#變更紀錄)「階段四」那一列）；後續新題從 **Q32** 起算。
+**沒有未決問題。** 這一頁的決議都已定案，在[§已確認決議](#已確認決議)。題號**只往後加、不重編**，一題在待釐清與已確認決議之間搬動時保留原號，所以決議區的號碼不連續；Q11 撤回、號碼不再重用（經過見[§變更紀錄](#變更紀錄)「階段四」那一列）；後續新題從 **Q33** 起算。
 
 ## 已確認決議
 
@@ -2831,11 +2837,21 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 > 依據：主 session 2026-12-22，依維護者授權；維護者可覆核
 > 來源：[Issue #1221](https://github.com/label-suite/label-suite/issues/1221)
 
+### Q32. 任務不允許相交，預填的範圍卻彼此相交時怎麼辦？（已定案，主 session 依授權裁定 2026-12-22）
+
+- [x] 依資料裡的順序，後面那一筆略過並列在錯誤清單，前面那一筆照常帶入
+- [ ] 兩筆都帶入，由標記員刪掉一筆
+
+> 理由：和其他不合法的預填同一種處理（Q29）：不是標記員做的，不該要他修好才能送出。
+> 落地位置：[§預填：兩道方向相反的守門](#預填兩道方向相反的守門)第 10、11 條、[§畫面上的字面](#畫面上的字面)一列、[§卡控機制](#卡控機制)與[§邊界情況](#邊界情況edge-case)各一列、04-02-S310、S312、S323。
+> 依據：主 session 2026-12-22，依維護者授權；維護者可覆核
+> 來源：[Issue #1221](https://github.com/label-suite/label-suite/issues/1221)
+
 ## 變更紀錄
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
-| [#1221](https://github.com/label-suite/label-suite/issues/1221) | 2026-12-22 | **新增 Q23～Q31**（Q23 是維護者 2026-11-27 的裁定，其餘由主 session 依授權裁定）。變更章節：§規格（開啟工作區、挑一筆與翻筆、讀任務說明與說明檔案、在中欄作答、儲存與提交，以及審核各節引用的畫面文字）、§資料欄位、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§待釐清、§已確認決議。原本：沒有寫同一個人兼專案負責人與標記員時測試集辨識資訊怎麼遮蔽；多份 Markdown 時彈窗顯示哪一份沒有寫；評分中點看不出還沒評分；沒圈選就點實體類型會報錯，和「先選類型再圈選」矛盾；預填的評分不在級距上也擋；實體能不能相交沒有寫；預填超出文本時擋送出與略過兩種說法並存；題目截不截斷沒有寫；畫面文字用「提交」；彈窗按鈕叫「確認」；手機寫「精簡的目標列」。改為：以標記員身分進入時一律遮蔽；依序全部接起來；加「尚未評分」小標；當作先選類型；只看範圍；看「允許重疊標記」設定；一律略過並列出；全文呈現；畫面文字用「送出」；按鈕是「我已閱讀，開始標記」；手機留麵包屑與中欄。04-02-S105 改名：原名「沒圈選就點類型要報錯」，新名「沒圈選就點類型只是先選類型」。新增 04-02-S313～S322。清掉 #1079 的舊標示 |
+| [#1221](https://github.com/label-suite/label-suite/issues/1221) | 2026-12-22 | **新增 Q23～Q32**（Q23 是維護者 2026-11-27 的裁定，其餘由主 session 依授權裁定）。變更章節：§規格（開啟工作區、挑一筆與翻筆、讀任務說明與說明檔案、在中欄作答、儲存與提交，以及審核各節引用的畫面文字）、§資料欄位、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§待釐清、§已確認決議。原本：沒有寫同一個人兼專案負責人與標記員時測試集辨識資訊怎麼遮蔽；多份 Markdown 時彈窗顯示哪一份沒有寫；評分中點看不出還沒評分；沒圈選就點實體類型會報錯，和「先選類型再圈選」矛盾；預填的評分不在級距上也擋；實體能不能相交沒有寫；預填超出文本時擋送出與略過兩種說法並存；題目截不截斷沒有寫；畫面文字用「提交」；彈窗按鈕叫「確認」；手機寫「精簡的目標列」。改為：以標記員身分進入時一律遮蔽；依序全部接起來；加「尚未評分」小標；當作先選類型；只看範圍；看「允許重疊標記」設定；一律略過並列出；全文呈現；畫面文字用「送出」；按鈕是「我已閱讀，開始標記」；手機留麵包屑與中欄。04-02-S105 改名：原名「沒圈選就點類型要報錯」，新名「沒圈選就點類型只是先選類型」。預填彼此相交而任務不允許時，只留前面那一筆。新增 04-02-S313～S323。清掉 #1079 的舊標示 |
 | [#1079](https://github.com/label-suite/label-suite/issues/1079) | 2026-12-16 | **新增 Q20、Q21、Q22**（維護者 2026-12-16 裁定）。變更章節：§規格 › 項目對任務的位置（新增）、§序列標記、§修正控制項的初始值要從哪裡來、§差異比對、§爭議項、§標記員的作答、§卡控機制、§邊界情況（Edge Case）、§驗收標準、§已確認決議。原本規格沒有寫配對任務的範圍與三元組位置對到哪一段，相交與差異比對只看起點、終點與標籤；改為兩段各自標，位置記成第幾段加那一段裡的起訖，三元組帶位置的兩端可以跨段，相交、提交前驗證、差異比對與爭議項都連同段落一起看；兩段上下兩塊、各帶小標、不顯示段落編號，跨塊拖曳不建立範圍；修正控制項的初始實體缺位置時兩段都找、兩段都找到就各建一個；新增 04-02-S290～04-02-S312。清掉 #196 的舊標示 |
 | [#897](https://github.com/label-suite/label-suite/issues/897) | 2026-12-02 | §變更紀錄原有列序不一致，改為依日期由新到舊排列，同日紀錄維持原相對順序。無新決議，規則一條未改。 |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | **無新決議，條文一字未改。**變更章節：§驗收標準。原本表格四欄（Scenario／Given／When／Then），沒有編號；表格最前面加一欄 ID，289 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 |

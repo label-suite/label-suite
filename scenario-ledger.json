@@ -2233,6 +2233,12 @@
       "status": "moved",
       "issue": 778,
       "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S323",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
     }
   ]
 }
