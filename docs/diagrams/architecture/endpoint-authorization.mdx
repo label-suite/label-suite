@@ -124,12 +124,19 @@ updatedAt: '2026-12-22'
 
 ### 規劃中的端點與異動
 
-**本節還沒有程式**，實作後併入上表。下面的異動對到 PRD「03 任務詳情」：專案負責人 `R/E`、審核員 `R`、標記員 `—`。沒有超出權限矩陣。
+**本節還沒有程式**，實作後併入上表。下面的異動對到 PRD「03 任務詳情」（專案負責人 `R/E`、審核員 `R`、標記員 `—`）與「05 資料匯入與版本」（專案負責人 `R/C`，其他 `—`）。沒有超出權限矩陣。
 
 | `operationId` | Method 與路徑 | 系統角色 | 任務成員身分 | PRD 權限矩陣 | 遮蔽的欄位（含答案） | 出處 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `getTask`、`getTaskSettingsDetail`（資料集） | 不變 | 不變 | 不變 | 不變 | 多 `totalItemCount`：綁定版本的筆數，沒有資料集是 `null`；專案負責人與審核員相同。不說有幾欄受保護、有幾筆測試集或缺答案（**答案：無**） | `TaskDetailService`、`TaskSettingsService` |
 | `createTaskPublication`（異動） | 不變 | 不變 | 不變 | 不變 | 測試集有紀錄缺答案時，`400` 告訴按下發布的專案負責人總筆數與前 50 筆的來源順序、行序；他在這個任務也是標記員時只有總筆數。不寫欄位、值與檔名，不進 log 與稽核（**答案：無；會說出那幾筆屬於測試集，是規格的例外**） | `TaskPublicationService` |
+| `updateTaskDataset`（新增） | `PUT /api/v1/tasks/{taskId}/task-dataset` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 沒有生效角色 `404`；標記員、審核員 `403`；專案負責人通過。第 4 步 `TASK_DRAFT_ONLY`，不是草稿 `409 TASK_NOT_DRAFT`。讀 body 之前判定，寫入的交易裡再看一次 | `task.detail.edit`、`dataset.ingestion.view`、`dataset.ingestion.create` 三格都要開；03 任務詳情 `E`、05 資料匯入與版本 `R/C`，都只有專案負責人 | 回應與 `getTaskSettingsDetail` 相同，沒有檔名、大小、分類、受保護欄位的名稱或欄數。請求帶標準答案與個資，錯誤只有序號、行序與代碼（**答案：只進不出**） | `TaskDatasetUpdateService` |
+| `createTaskDatasetImpact`（新增） | `POST /api/v1/tasks/{taskId}/task-dataset-impacts` | 同上 | 同上 | 同上三格 | 只有會被重設的值，目前的與儲存後的；不寫入（**答案：無**） | `TaskDatasetUpdateService` |
+| `getTaskDataset`（新增） | `GET /api/v1/tasks/{taskId}/task-dataset` | 同上 | 沒有生效角色 `404`；標記員、審核員 `403`；專案負責人通過，兼任標記員時內容相同。第 4 步 `TASK_DRAFT_ONLY` | 依序 `task.detail.edit`、`dataset.ingestion.view`，兩格都要開；03 任務詳情 `E`、05 資料匯入與版本 `R`，都只有專案負責人。不能編輯的負責人 `403` | 只給編輯基本資料用：綁定版本的檔名、大小、筆數，以及**每個檔案都可公開**的欄位：名稱、型別、缺值、前 3 筆的值、前 20 筆的對話串形狀。沒有查詢參數，不能翻頁。**任何人都拿不到**：受保護欄位的名稱、欄數與值、在某個檔案受保護的欄位、分類、審查、證明文件、測試集或缺答案的線索、原始檔、舊版本（**答案：無**） | `TaskDatasetReadingService` |
+| `getTaskLabelPreview`（新增） | `GET /api/v1/tasks/{taskId}/task-label-preview` | 同上 | 同上 | 同上 | 綁定版本第 1 筆裡，存著的用途是輸入或背景的欄位，給標記設定的預覽。**沒有**檔名、大小、來源、筆數、用途是輸出或沒有用途的欄位，以及上一列任何人都拿不到的東西；沒有查詢參數（**答案：無**） | `TaskDatasetReadingService` |
+| `updateTaskBasicInfo`、`createTaskBasicInfoImpact`（異動） | 不變 | 不變 | 不變 | 不變；不看 05 資料匯入與版本的格 | 用途可以給綁定版本裡任何可公開的欄位；受保護的欄位和不存在的欄位得到相同的拒絕（**答案：無**） | `TaskSettingsUpdateService` |
+| `getTask`（資料集的權限） | 不變 | 不變 | 不變 | `viewer.canViewDataset` 讀 `task.detail.edit` 與 `dataset.ingestion.view`；`viewer.canReplaceDataset` 讀換資料集的三格 | 只有呼叫者自己的權限；審核員兩個都是 `false`（**答案：無**） | `TaskDetailService` |
+| `createTask`（異動） | 不變 | 不變 | 不變 | 不變 | 沒有帶資料集就拒絕；遮蔽不變（**答案：只進不出**） | `TaskCreateService` |
 
 ## 不在本表的路徑
 
@@ -156,6 +163,7 @@ updatedAt: '2026-12-22'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 換資料集與編輯時的讀取（規劃，待實作後依程式校正）：新增 `updateTaskDataset`、`createTaskDatasetImpact`、`getTaskDataset`、`getTaskLabelPreview`，只有專案負責人、只在草稿；`dataset.ingestion.create` 開始有端點使用；`getTask` 的 `viewer` 多兩個布林；`createTask` 一定要帶資料集（[§規劃中的端點與異動](#規劃中的端點與異動)） | 沒有端點看 `dataset.ingestion.create`；匯入後沒有任何讀取公開內容的端點 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 帶資料集的 `createTask` 與 `getTaskDatasetLineage` 已落地並依實作校正：放行的角色、對到的格與不回的欄位和規劃相同；端點總數 68 → 69（[§端點](#端點)） | 同日規劃列的這兩個端點 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 資料集匯入（規劃，待實作後依程式校正）：`createTask` 可以帶資料集，放行的角色不變、授權先於讀 body；新增 `getTaskDatasetLineage`，只有專案負責人；發布因測試集缺答案被擋時告訴專案負責人位置，兼任標記員只有筆數；`getTask`、`getTaskSettingsDetail` 多總筆數（[§規劃中的端點與異動](#規劃中的端點與異動)） | `createTask` 不帶資料集內容；`400` 不說哪一筆不完整 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽已落地並依實作校正：兩個端點併入 [§端點](#端點)，放行的角色、對到的 PRD 格、第 4 步與遮蔽都和規劃相同；鎖住任務之後另以一句再確認專案負責人；端點總數 66 → 68（任務模組二十九） | 同日規劃列的「待實作後依程式校正」與另立的一節 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |

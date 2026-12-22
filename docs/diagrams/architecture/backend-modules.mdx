@@ -136,7 +136,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | # | 呼叫端 → 被呼叫端 | 用途 |
 | ---: | :--- | :--- |
 | 1 | `task` → `account` | 顯示使用者姓名與頭像（`task` 側指向 `users` 的 FK、標記歷程的真實操作者）；03-03 成員管理的搜尋平台成員、成員清單的姓名與 Email、以 Email 判斷邀請是否重複與受邀者是否用受邀的 Email 登入（`account` 的 `search_member_accounts`、`member_accounts`、`member_account_by_email`，見 [§03-03 成員管理](#03-03-成員管理)）；寄「你被分配標記／審核清單」前讀通知開關（[07-04](../../specs/07-shared/04-notification-events.mdx) 事件 5、6） |
-| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀項目的識別碼與筆數（經 `task` 的 `DatasetItemSource`，不讀內容，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；03-02 建任務時匯入、定版並綁定資料集，03-03 讀來源與版本資訊（三條 `ignore_imports`，見 [§dataset](#dataset規劃中)）；評分 worker 經 `dataset` 的 `scoring_access` 讀受保護紀錄；04-01 工作區與清單顯示公開項目 |
+| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀項目的識別碼與筆數（經 `task` 的 `DatasetItemSource`，不讀內容，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；03-02 建任務時匯入、定版並綁定資料集，03-03 讀來源與版本資訊（三條 `ignore_imports`，見 [§dataset](#dataset規劃中)）；**規劃中**：03-03 換資料集、編輯時讀可公開的內容、基本資料的欄位檢查（再四條，見 [§03-03 換資料集](#03-03-換資料集規劃中)）；評分 worker 經 `dataset` 的 `scoring_access` 讀受保護紀錄；04-01 工作區與清單顯示公開項目 |
 | 3 | `dataset` → `task` | 05-01 列出可分析的任務；05-02 驗成員資格、讀試標 IAA 結果、用指派與排除算統計、即時計算標記與審核結果 |
 | 4 | `dataset` → `account` | 05-03 顯示資料集的建立者 |
 | 5 | `dashboard` → `task` | 02-01 的任務角色摘要、任務列欄位、「快速繼續」與「快速審核」、審核覆蓋率與審核單位計數 |
@@ -3551,6 +3551,123 @@ sequenceDiagram
   end
 ```
 
+### 03-03 換資料集（規劃中）
+
+**本節還沒有程式。** 草稿任務的基本資料可以追加、移除、換掉或補上資料集，並在編輯時讀回已匯入資料的可公開部分。四個端點都只給專案負責人、只在草稿，掛在 `task`，因為要先知道任務綁哪一個版本。
+
+| 端點 | 授權 | 做什麼 |
+| :--- | :--- | :--- |
+| `PUT /tasks/{taskId}/task-dataset`（`updateTaskDataset`） | `task.detail.edit`、`dataset.ingestion.view`、`dataset.ingestion.create` + 草稿 | 一次存下整個基本資料區塊與資料集：保留哪些已匯入的檔案、加哪些新檔案。multipart，各段內容合計 602 MB |
+| `POST /tasks/{taskId}/task-dataset-impacts`（`createTaskDatasetImpact`） | 同上 | 試算會被重設的值，也是上傳前的檢查；不寫入 |
+| `GET /tasks/{taskId}/task-dataset`（`getTaskDataset`） | `task.detail.edit`、`dataset.ingestion.view` + 草稿 | 來源檔的檔名、大小、筆數，與每個檔案都可公開的欄位：型別、缺值、前 3 筆、前 20 筆的對話串形狀。沒有查詢參數 |
+| `GET /tasks/{taskId}/task-label-preview`（`getTaskLabelPreview`） | `task.detail.edit`、`dataset.ingestion.view` + 草稿 | 標記設定的預覽要的第 1 筆，只有存著的用途是輸入或背景的欄位；沒有檔名、大小與筆數 |
+
+- **收檔案之前先看版本**：`revision` 放在標頭 `X-Expected-Revision`，權限、狀態、版本都在讀 body 之前判定，然後放開連線。讀檔之前再比一次；擋得住的是寫入那一刻的條件式 `UPDATE`。
+- **一個交易**：第一句是任務列的條件式 `UPDATE`，所以晚到的人在複製項目之前就停下。接著在同一個交易裡重看三格、加設定版本、開後繼版本並定版、綁定（條件是新版本已定版，而且任務仍綁著原本那一版）、讀回設定，最後才 commit。
+- **失敗什麼都不留**：整個交易退回、這次存的檔案刪掉，任務仍綁原本的版本，沒有草稿版本。commit 的結果不明時檔案留著，沒有參照的由每日工作清掉。
+- **同一個 `revision` 至多成功一次**，所以不另存重送紀錄；斷線後由瀏覽器重讀設定與版本號判斷。
+- **發布與換檔**都先鎖任務那一列，只有一個成立；不會有回合用舊版本、任務綁新版本。
+- **重設**：`plan_resets` 多收總筆數，給了就一律重算建議的抽樣筆數，目標門檻只在三組選擇也改了時清空。移除過已匯入的檔案、輸入欄位的集合或輸入類型改了時，項目對名稱重設成空字串。標記設定不動。
+- **不動檔案的儲存**仍是 `updateTaskBasicInfo`：欄位改成可以是綁定版本裡可公開的任何欄位，清單標題一起存，新改成輸入或背景的欄位由平台看全部紀錄有沒有缺值，沒有資料集時拒絕。
+- **不說哪一欄受保護**：已匯入的檔案裡不存在的欄位和受保護的欄位得到同一個答案；新檔案的欄位不同時只說不同，比的是欄位名稱的摘要。
+- **檔名與大小只在 `getTaskDataset`**：只有編輯基本資料時用它；標記預覽有自己的讀取，查詢不選這兩欄。
+- **掃描有自己的名額**：讀取可公開內容的型別與缺值、儲存時檢查缺值與對話串子欄位，同時至多 2 個，不和匯入共用；先放開連線、拿到名額才查詢。
+- **對話串的子欄位**：對應有改或移除了已匯入的檔案才掃保留的檔案；只追加時把存著的子欄位當成已找到，交給讀新檔案的那一步合起來判斷。
+- **不改資料表**：後繼版本、來源檔大小與綁定欄都是既有的。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/dataset.py`、`dataset_form.py` | 四個 handler；換檔的 multipart，段的定義與建立任務共用 |
+| Service | `service/dataset_update.py` | `TaskDatasetUpdateService` 的 `precheck`、`impact`、`replace`；擁有交易 |
+| Service | `service/dataset_reading.py` | `TaskDatasetReadingService` 的 `get`、`label_preview` |
+| Service | `service/dataset_import_plan.py`、`service/settings_write.py` | 把請求轉成 `ImportPlan`，與建立任務共用；條件式寫入，與基本資料的儲存共用 |
+| Repository | `repository/settings.py` | 讀綁定的版本；`bind_dataset` 多一個「原本綁著哪一版」的條件 |
+| `dataset` 的 Service | `service/replacing.py`、`service/bound_files.py`、`service/version_preview.py` | 第 1 版或後繼版本加定版；保留檔案的事實與欄位檢查；編輯時的讀取 |
+| `dataset` 的 Repository | `repository/public_contents.py` | 來源檔的四個欄位、可公開欄位的交集、公開內容的分頁讀取；受保護的名稱不離開這裡 |
+
+```mermaid
+classDiagram
+  direction LR
+  class TaskDatasetUpdateService {
+    <<task service>>
+    +precheck(grant AccessGrant, revision str) None
+    +impact(grant AccessGrant, draft TaskDatasetImpactDraft, locale str) TaskBasicInfoImpactData
+    +replace(grant AccessGrant, revision str, form TaskDatasetForm, locale str) TaskSettingsDetailData
+  }
+  class TaskDatasetReadingService {
+    <<task service>>
+    +get(grant AccessGrant) TaskDatasetData
+    +label_preview(grant AccessGrant) TaskLabelPreviewData
+  }
+  class TaskSettingsRepository {
+    <<repository>>
+  }
+  class DatasetReplacementService {
+    <<dataset service>>
+    +replace(db, kept KeptFiles, prepared, stored, context) SealedVersion
+  }
+  class BoundFiles {
+    <<dataset service 函式>>
+    +kept_files(db, version_id, ordinals) KeptFiles
+    +check_kept(db, kept KeptFiles, needs ColumnNeeds, scan KeptScan) KeptCheck
+    +public_columns(db, version_id UUID) tuple~str~
+  }
+  class VersionPreviewReader {
+    <<dataset service 函式>>
+    +version_preview(db, version_id UUID) VersionPreview
+    +first_public_record(db, version_id UUID, columns) PublicRecord | None
+  }
+  class PublicContentRepository {
+    <<repository>>
+  }
+  TaskDatasetUpdateService --> TaskSettingsRepository
+  TaskDatasetUpdateService --> DatasetReplacementService
+  TaskDatasetUpdateService --> BoundFiles
+  TaskDatasetReadingService --> TaskSettingsRepository
+  TaskDatasetReadingService --> VersionPreviewReader
+  BoundFiles --> PublicContentRepository
+  VersionPreviewReader --> PublicContentRepository
+```
+
+#### 換檔案就是後繼版本
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Router as update_task_dataset
+  participant T as TaskDatasetUpdateService
+  participant D as dataset service
+  participant F as UploadStorage
+  participant DB
+  Client->>Router: PUT …/task-dataset（X-Expected-Revision）
+  Router->>T: precheck(grant, revision)
+  T->>DB: 讀任務；ROLLBACK
+  alt revision 不同
+    T-->>Client: 409 TASK_SETTINGS_CONFLICT（沒有讀 body）
+  end
+  Router->>Router: 收 payload、datasetFiles、reviewEvidence
+  Router->>T: replace(grant, revision, form)
+  T->>DB: 重讀任務；保留檔案的事實；ROLLBACK
+  T->>D: prepare：逐檔讀、檢查、算摘要
+  D-->>T: 平台數的筆數
+  T->>T: plan_resets、新的 config_payload
+  T->>F: 來源檔、證明文件：stage、publish
+  T->>DB: BEGIN；UPDATE task（草稿、updated_at 沒變、仍是負責人）
+  alt 0 列
+    T->>DB: 重讀原因；ROLLBACK
+    T->>F: 刪掉這次的兩批
+    T-->>Client: 404／403／409
+  else 1 列
+    T->>DB: 重看三格；新增設定版本
+    T->>D: replace(kept, prepared, stored)
+    D->>DB: 鎖資料集、開第 2 版、複製保留的、寫新的、定版、一筆稽核
+    T->>DB: 綁定（已定版、仍綁著第 1 版）；讀回設定；COMMIT
+    T->>F: retain
+    T-->>Router: TaskSettingsDetailData
+    Router-->>Client: 200
+  end
+```
+
 ### 03-03 發布試標與正式標記
 
 專案負責人發布試標回合或開始正式標記，以及概覽讀回合與條件清單。兩個端點：`createTaskPublication`（`POST /tasks/{taskId}/task-publications`）與 `getTaskOverview`（`GET /tasks/{taskId}/task-overview`）。
@@ -5091,6 +5208,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 換資料集（規劃，待實作後依程式校正）：`task` 加四個端點，換檔與基本資料在同一個交易裡存；`dataset` 加後繼版本的單一入口、保留檔案的檢查與可公開內容的讀取；`task` → `dataset` 再加四條 `ignore_imports`；不改資料表（[§03-03 換資料集](#03-03-換資料集規劃中)） | 後繼版本沒有入口；基本資料只能改存著的欄位；沒有資料集也能存 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 帶資料集的建立、來源資訊端點與每日清理已落地並依實作校正：multipart 的讀取拆到 `multipart_form.py`，建立任務多 `task_create_rows.py`、`task_create_files.py` 與 `task_dataset_rules.py`；`DatasetImportService` 由 `create_app` 建一個；欄位名稱的摘要改成不加密鑰（[§dataset](#dataset規劃中)、[§03-02 新增任務](#03-02-新增任務)） | 同日規劃列的這幾段；`TaskCreateRequestLimits` | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 資料集的讀檔、匯入、定版、草稿與計分用的讀取已落地並依實作校正：讀檔多分出 `file_form.py`、`json_window.py`、`json_object.py`，匯入多分出 `import_plan.py`、`prepared_import.py`、`stored_files.py`、`manifest.py`，草稿有自己的 `repository/drafts.py`；內容摘要多一個欄位名稱的摘要，定版才發現得了分類清單少了欄位；計分的讀取也不收 `AsyncSession` 裡包著的同步 session（[§dataset](#dataset規劃中)） | 同日規劃列的「待實作後依程式校正」裡，這幾段的部分 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 資料集匯入與來源隔離（規劃，待實作後依程式校正）：新增 `dataset` 模組，沒有自己的端點；`createTask` 在一個交易裡匯入、定版並綁定；受保護紀錄有自己的 model、repository 與型別，只有背景計分的入口讀得到；`DatasetItemSource` 改接真實資料，替身與 `DATASET_SOURCE_STAND_IN_ENABLED` 移除；加 `DATASET_DIGEST_KEY`、`stored_secret.py`、整批清理的兩個上傳儲存函式與一支每日工作；Lite 層的 busy timeout 改成 30 秒；`task` → `dataset` 三條 `ignore_imports`（[§dataset](#dataset規劃中)） | 資料集不經後端；發布用替身；busy timeout 5 秒 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |

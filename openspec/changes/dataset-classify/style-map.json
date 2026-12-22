@@ -1,0 +1,159 @@
+{
+  "views": [
+    {
+      "name": "基本資料 編輯 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=settings",
+        "steps": [
+          {
+            "click": "#overviewEditBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標草稿']"
+          },
+          {
+            "click": "role=tab[name='設定']"
+          },
+          {
+            "click": "role=button[name='編輯基本資料']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "資料集標籤",
+          "prototype": "#editDatasetLabel",
+          "frontend": "[data-testid=dataset-label]",
+          "exceptions": [
+            {
+              "id": "W14",
+              "properties": {
+                "font-size": "13px",
+                "color": {
+                  "light": "rgb(30 27 75)",
+                  "dark": "rgb(226 232 240)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "上傳區",
+          "prototype": "#datasetUploadZone",
+          "frontend": "[data-testid=dataset-drop-zone]",
+          "exceptions": [
+            {
+              "id": "W14",
+              "properties": {
+                "padding": "24px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "上傳區主句",
+          "prototype": "#uploadZoneLabel",
+          "frontend": "[data-testid=dataset-drop-zone] >> span >> nth=0"
+        },
+        {
+          "name": "上傳區限制",
+          "prototype": "#uploadZoneHint",
+          "frontend": "[data-testid=dataset-drop-zone] >> span >> nth=1",
+          "exceptions": [
+            {
+              "id": "W13",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "已匯入檔案列",
+          "prototype": "#datasetFileList > * >> nth=0",
+          "frontend": "[data-testid=imported-file-row] >> nth=0",
+          "exceptions": [
+            {
+              "id": "W13",
+              "properties": {
+                "padding": "8px 16px"
+              }
+            },
+            {
+              "id": "W6",
+              "properties": {
+                "background-color": {
+                  "light": "rgb(248 250 252)",
+                  "dark": "rgb(31 31 40)"
+                },
+                "border-color": {
+                  "light": "rgb(226 232 240)",
+                  "dark": "rgb(42 42 53)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "欄位預覽標題",
+          "prototype": "#inlinePreviewTitle",
+          "frontend": "[data-testid=field-preview-title]",
+          "exceptions": [
+            {
+              "id": "W14",
+              "properties": {
+                "font-size": "14px",
+                "color": {
+                  "light": "rgb(30 27 75)",
+                  "dark": "rgb(226 232 240)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "欄位預覽提示",
+          "prototype": "#inlinePreviewHint",
+          "frontend": "[data-testid=field-preview-hint]",
+          "exceptions": [
+            {
+              "id": "W13",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "資料列來源列",
+          "prototype": "#inlinePreviewSourceBar",
+          "frontend": "[data-testid=record-source-bar]",
+          "exceptions": [
+            {
+              "id": "W14",
+              "properties": {
+                "font-size": "14px",
+                "padding": "16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "欄位表外框",
+          "prototype": ".inline-dataset-preview-wrap",
+          "frontend": "[data-testid=field-preview-table] >> xpath=.."
+        }
+      ]
+    }
+  ]
+}
