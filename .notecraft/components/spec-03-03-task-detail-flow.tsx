@@ -714,7 +714,7 @@ const FLOWS: Flow[] = [
       { id: "s", lane: 0, col: 0, kind: "start", label: [] },
       { id: "n1", lane: 0, col: 0, kind: "action", label: ["發布", "試標回合"] },
       { id: "n2", lane: 1, col: 1, kind: "system", label: ["檢查通過", "建清單指派"] },
-      { id: "n3", lane: 2, col: 2, kind: "action", label: ["標記、審核", "與仲裁"] },
+      { id: "n3", lane: 2, col: 2, kind: "action", label: ["標記、審核", "仲裁、例外"] },
       { id: "n4", lane: 1, col: 3, kind: "decision", label: ["完成條件", "都滿足？"] },
       { id: "n5", lane: 1, col: 4, kind: "system", label: ["等待確認", "計算 IAA"] },
       { id: "n6", lane: 0, col: 5, kind: "action", label: ["看過結果按", "開始正式標記"] },
