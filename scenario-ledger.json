@@ -3833,6 +3833,18 @@
       "status": "moved",
       "issue": 782,
       "note": "Rewritten by a spec change (#1281); no test yet. #782 builds the first page after it that shows both screens to a user whose permission was withdrawn."
+    },
+    {
+      "id": "04-01-S22",
+      "status": "moved",
+      "issue": 1279,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+    },
+    {
+      "id": "04-02-S119",
+      "status": "moved",
+      "issue": 779,
+      "note": "Rewritten by a spec change (#1281); no test yet. #779 builds the threaded view. #1279 shows the same turns read-only before it and leaves out the same sub-fields."
     }
   ]
 }
