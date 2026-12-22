@@ -62,9 +62,10 @@ async def clear_accounts(engine: AsyncEngine) -> None:
     they restrict deleting accounts: the IAA results, the annotation work (history events,
     records, scoring jobs, slots, run items, runs, snapshots, rounds, cycles), roster rows,
     invitations, memberships, creation requests, configuration and guideline versions, then
-    tasks; the task's deferred foreign keys to its current versions are only checked on
-    commit. Each is skipped when it does not exist, as after ``reset_audit_schema`` or a
-    migration test steps below it.
+    tasks; the task's deferred foreign keys to its current versions and its current cycle
+    are only checked on commit, so the cycles and versions can go before the tasks. Each is
+    skipped when it does not exist, as after ``reset_audit_schema`` or a migration test
+    steps below it.
     """
     models = (
         AccountAvatarOrphanScanCursor,
