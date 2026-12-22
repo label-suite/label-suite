@@ -1,14 +1,14 @@
 # System Design
 
-本文件是 change `iaa-calculation-interface`（issue #767）的後端設計，脈絡基準是同目錄的 `system-analysis.md`。它的 12 個待決問題都還沒裁定，本設計先照各題的建議畫；依賴某一題的地方標「（待決 N）」，裁定不同時要改哪裡集中在[§待決問題的對照](#待決問題的對照)。
+本文件是 change `iaa-calculation-interface`（issue #767）的後端設計，脈絡基準是同目錄的 `system-analysis.md`。它的 12 個待決問題與本設計的 SD-1 至 SD-5 已在 [`clarification.md`](clarification.md) 收成 Q1–Q3 與「不需維護者決定的結論」，本設計照裁定寫；定案的重點見[§已定案的重點](#已定案的重點)。
 
 本 change **沒有新增或修改任何端點**，`openapi.json` 與前端產生的 client 不變。它做五件事：
 
 1. 定義計算介面：輸入是「一個試標回合的一種輸出類型」，輸出是一個確定結果，或丟出暫時性、永久性失敗
-2. 提供替身，由新設定 `IAA_STAND_IN_ENABLED` 明確開啟（待決 1、2）
-3. 提供排入、重試與派送三個 service 方法，給 #768 呼叫（待決 3、4）
-4. 背景計算與狀態推進，結果落在 `task_trial_iaa_result`（待決 5）
-5. 每日工作把逾一小時沒結束的計算記為算失敗（待決 6）
+2. 提供替身，由新設定 `IAA_STAND_IN_ENABLED` 明確開啟（`clarification.md` Q1、Q2）
+3. 提供排入、重試與派送三個 service 方法，給 #768 呼叫（`clarification.md` 待決 3、4 的結論）
+4. 背景計算與狀態推進，結果落在 `task_trial_iaa_result`（`clarification.md` 待決 5 的結論）
+5. 每日工作把逾一小時沒結束的計算記為算失敗（`clarification.md` Q3）
 
 ## 分層與類別
 
@@ -21,18 +21,18 @@
 | Router               | —                                                                              | 無         | 本 change 沒有端點；第一個呼叫者是 #768 的 service                                                                                                             |
 | 計算介面             | `iaa_calculation.py`                                                           | 新增       | Protocol `IaaCalculator`；值物件 `IaaRound`、`IaaRequest`、`IaaOutcome`；錯誤 `TransientIaaError`、`PermanentIaaError`；失敗代碼、task 名稱與 `iaa:<n>` 重試鍵 |
 | 計算介面             | `iaa_calculators.py`                                                           | 新增       | `IAA_CALCULATORS`（名稱 → 實作，本 change 是空的）與 `IaaCalculatorSelector`：依設定替每種輸出類型選實作                                                       |
-| 計算介面             | `iaa_stand_in.py`                                                              | 新增       | `StandInIaaCalculator`（待決 1）                                                                                                                               |
+| 計算介面             | `iaa_stand_in.py`                                                              | 新增       | `StandInIaaCalculator`（Q2）                                                                                                                                   |
 | 輸出類型名單         | `output_types.py` 的 `OutputTypeCatalog`                                       | 修改       | 讀 `output_types.json` 每一項的選填欄 `iaa_calculator`，加 `iaa_calculator(key) -> str \| None`。資料檔本 change 不改，八種都沒有這一欄                        |
 | Service（API 端）    | `service/iaa_schedule.py` 的 `IaaScheduleService`                              | 新增       | `request`、`retry` 只在呼叫端的交易裡寫，不 commit；`dispatch` 在呼叫端 commit 之後派送                                                                        |
 | Service（worker 端） | `service/iaa_computation.py` 的 `IaaComputationService`                        | 新增       | 開始、計算、完成、失敗；每一步自己一個交易                                                                                                                     |
-| Service（worker 端） | `service/iaa_overdue.py` 的 `IaaOverdueService`                                | 新增       | 每日工作的規則（待決 6）                                                                                                                                       |
+| Service（worker 端） | `service/iaa_overdue.py` 的 `IaaOverdueService`                                | 新增       | 每日工作的規則（Q3）                                                                                                                                           |
 | Celery task          | `tasks.py`                                                                     | 新增       | `compute_round_iaa(submission_id)` 走 `scoring`；`fail_overdue_iaa_jobs()` 是每日工作，走 `default`                                                            |
 | Repository           | `repository/iaa_jobs.py`                                                       | 新增       | `AsyncIaaJobRepository`（request session）與 `IaaJobRepository`（worker session）；兩者共用同一組 SQL 建構函式，做法同 `account` 的 `avatar_reclaims.py`       |
 | Model                | `models/trial_iaa_results.py` 的 `TaskTrialIaaResult`                          | 新增       | 見[§資料模型異動](#資料模型異動)                                                                                                                               |
 | Model                | `Submission`、`TaskTrialRound`、`TaskRun`、`TaskRunCycle`、`TaskConfigVersion` | 沿用       | 只加寫入者，欄位不變                                                                                                                                           |
 | 組裝                 | `app/worker.py`                                                                | 修改       | `TASK_MODULES` 加 `app.modules.task.tasks`；`DAILY_JOBS` 加 `fail_overdue_iaa_jobs`                                                                            |
 | 組裝                 | `app/main.py`                                                                  | 修改       | import `app.modules.task.tasks`，讓 API 行程的 Celery app 認得這支 task。派送要拿到 task 物件：`send_task` 只送名稱，不理會 eager                              |
-| 共用                 | `app/core/config.py`                                                           | 修改       | `WorkerSettings.iaa_stand_in_enabled`（待決 2）                                                                                                                |
+| 共用                 | `app/core/config.py`                                                           | 修改       | `WorkerSettings.iaa_stand_in_enabled`（Q1）                                                                                                                    |
 | 共用                 | `app/core/celery_app.py`                                                       | 修改       | 公開 `QUEUE_ERRORS`，由 `app/mail/service.py` 的私有 `_QUEUE_ERRORS` 移來                                                                                      |
 | 共用                 | `app/core/db.py`                                                               | 修改       | 公開 `dialect_insert`，由 `account` 的 `repository/avatar_reclaims.py` 移來                                                                                    |
 
@@ -60,13 +60,13 @@ class IaaCalculator(Protocol):
 
 1. `IAA_STAND_IN_ENABLED` 為 `true`：一律回替身。不和真的算法混用，同一份結果才不會一半真一半假
 2. 名單的 `iaa_calculator` 有值：回 `IAA_CALCULATORS` 裡同名的實作。名稱對不到實作時，import 階段就丟錯，服務起不來
-3. 其他情況（沒有這一欄，或輸出類型不在名單裡）：丟 `PermanentIaaError("calculator_unavailable")`（待決 2）
+3. 其他情況（沒有這一欄，或輸出類型不在名單裡）：丟 `PermanentIaaError("calculator_unavailable")`（Q1）
 
 `iaa_calculator` 只回答「由哪個實作算」，不是指標或門檻登錄；那一份只由 #1115 建。
 
-**替身**（待決 1）：對任何輸出類型都回 `uncomputable_reason="stand_in"`、沒有數值，`algorithm_version` 固定 `stand-in/1`；`input_digest` 是回合、執行、設定版本識別與輸出類型的 SHA-256，不讀作答。需要數值的測試（#768 的達標情境）自己實作 `IaaCalculator` 傳進 `IaaComputationService`，不改替身。
+**替身**（Q2）：對任何輸出類型都回 `uncomputable_reason="stand_in"`、沒有數值，`algorithm_version` 固定 `stand-in/1`；`input_digest` 是回合、執行、設定版本識別與輸出類型的 SHA-256，不讀作答。需要數值的測試（#768 的達標情境）自己實作 `IaaCalculator` 傳進 `IaaComputationService`，不改替身。
 
-**哪些輸出類型要算**（待決 8）：這次回合的 `task_run_cycle.config_version_id` 所指設定的 `outputs[]` 全部，依原順序。「永久沒有自動指標」的類型由 #784 依 #1115 的登錄在 `IaaComputationService` 的 `_outputs` 一處排除；排除後是空清單時直接算完，`per_output` 是空陣列。
+**哪些輸出類型要算**（`clarification.md` 待決 8 的結論）：這次回合的 `task_run_cycle.config_version_id` 所指設定的 `outputs[]` 全部，依原順序。「永久沒有自動指標」的類型由 #784 依 #1115 的登錄在 `IaaComputationService` 的 `_outputs` 一處排除；排除後是空清單時直接算完，`per_output` 是空陣列。
 
 ### 類別圖
 
@@ -247,11 +247,11 @@ stateDiagram-v2
 
 | `failure_code`           | 何時                                     | 自動重試 |
 | :----------------------- | :--------------------------------------- | :------- |
-| `queue_unavailable`      | 送不進佇列（待決 6）                     | 否       |
-| `calculator_unavailable` | 沒有可用的算法，也沒開替身（待決 2）     | 否       |
+| `queue_unavailable`      | 送不進佇列（Q3）                         | 否       |
+| `calculator_unavailable` | 沒有可用的算法，也沒開替身（Q1）         | 否       |
 | `round_unavailable`      | 執行時查不到對得上的回合、執行或設定版本 | 否       |
 | `retries_exhausted`      | 暫時性失敗用盡三次重試                   | 已用盡   |
-| `overdue`                | 建立滿一小時沒有結束（待決 6）           | 否       |
+| `overdue`                | 建立滿一小時沒有結束（Q3）               | 否       |
 | `internal_error`         | 沒預期到的例外；只在 log 記例外型別      | 否       |
 | 實作給的 `reason`        | `PermanentIaaError`                      | 否       |
 
@@ -292,11 +292,11 @@ stateDiagram-v2
 
 ### 設定
 
-| 環境變數                         | 層     | 預設    | 規則                                                                                                                                                                                                                 |
-| :------------------------------- | :----- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IAA_STAND_IN_ENABLED`（待決 2） | worker | `false` | 布林。有設 `DATABASE_URL`（正式層）而為 `true` 時 `ConfigError`，API、worker 與 beat 都拒絕啟動，比照 `RESEND_API_BASE_URL`。兩份編排檔都不傳它；`.env.example`（本機開發）與 `e2e/playwright.config.ts` 設為 `true` |
+| 環境變數                     | 層     | 預設    | 規則                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| :--------------------------- | :----- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `IAA_STAND_IN_ENABLED`（Q1） | worker | `false` | 布林。有設 `DATABASE_URL`（正式層）而為 `true` 時 `ConfigError`，API、worker 與 beat 都拒絕啟動，比照 `RESEND_API_BASE_URL`。Lite 層的 `docker-compose.yml` 以 `${IAA_STAND_IN_ENABLED:-false}` 傳給 `backend` 與 `worker`，不傳給 `scheduler`（它只有三個環境鍵）；正式層的 `docker-compose.prod.yml` 不傳它，主機環境裡的值在那裡被忽略。`.env.example` 寫 `false`（Lite Compose 從它複製出的 `.env` 執行，預設關閉），要用時自己改成 `true`；本機開發的行程與 `e2e/playwright.config.ts` 設為 `true` |
 
-所以在 #784 完成之前，兩份編排檔部署出來的環境，試標回合都會落在算失敗、代碼 `calculator_unavailable`。
+所以在 #784 完成之前：Lite 層的 Compose 把 `IAA_STAND_IN_ENABLED` 設為 `true` 才能走過「等待 IAA 確認」，結果都是「無法計算」（`stand_in`）；沒設的 Lite 層與正式層，試標回合落在算失敗、代碼 `calculator_unavailable`，不自動重試。正式層（`docker-compose.prod.yml`）不傳入這個變數，主機環境裡的值在容器裡看不到，會被忽略；只有行程自己的環境同時有這個變數為 `true` 與 `DATABASE_URL` 時，才會拒絕啟動。
 
 ### log
 
@@ -304,7 +304,7 @@ stateDiagram-v2
 
 ## 關鍵情境
 
-本單沒有對應的規格頁驗收標準，下列名稱由 `specs` 沿用。沒有端點，所以圖止於 service 或 task 結束；「呼叫端」在本 change 是測試，之後是 #768 的 service（待決 3）。
+本單沒有對應的規格頁驗收標準，下列名稱由 `specs` 沿用。沒有端點，所以圖止於 service 或 task 結束；「呼叫端」在本 change 是測試，之後是 #768 的 service（待決 3 的結論：本單驗入口之後的全部）。
 
 ### Scenario: 試標完成時排入計算，結果與算完同時生效
 
@@ -359,7 +359,7 @@ sequenceDiagram
 
 ### Scenario: 送不進佇列時立即記為算失敗
 
-（待決 6）
+（Q3）
 
 ```mermaid
 sequenceDiagram
@@ -402,7 +402,7 @@ sequenceDiagram
 
 ### Scenario: 沒有可用的算法時記為算失敗
 
-（待決 2）
+（Q1）
 
 ```mermaid
 sequenceDiagram
@@ -420,7 +420,7 @@ sequenceDiagram
 
 ### Scenario: 計算失敗後重新排入，同時按兩次只排入一次
 
-（待決 4、9）
+（`clarification.md` 待決 4、9 的結論）
 
 ```mermaid
 sequenceDiagram
@@ -456,7 +456,7 @@ sequenceDiagram
 
 ### Scenario: 逾一小時沒有結束的計算由每日工作記為算失敗
 
-（待決 6）
+（Q3）
 
 ```mermaid
 sequenceDiagram
@@ -477,16 +477,17 @@ sequenceDiagram
 
 ## 常駐文件異動
 
-- 常駐文件：`docs/diagrams/architecture/backend-modules.mdx`、`docs/development/architecture.mdx`
+- 常駐文件：`docs/diagrams/architecture/backend-modules.mdx`、`docs/development/architecture.mdx`、`docs/development/rules/backend-agent-rules.mdx`
 
-| 節                                          | 異動     | 摘要                                                            |
-| :------------------------------------------ | :------- | :-------------------------------------------------------------- |
-| `backend-modules.mdx` §task › 試標 IAA 計算 | 新增     | 分層表、Class Diagram、主要情境、失敗代碼、狀態的讀法           |
-| 同上 §設定                                  | 新增一列 | `IAA_STAND_IN_ENABLED`                                          |
-| 同上 §每日排程                              | 修改     | 業務的每日工作加 `task` 的 `fail_overdue_iaa_jobs`              |
-| 同上 §已知限制                              | 新增一列 | 沒有真正的算法；鎖的順序加三張表                                |
-| 同上 §決策紀錄                              | 新增一列 | 規劃狀態，實作後校正                                            |
-| `architecture.mdx` §非同步任務              | 補一段   | 試標 IAA 與通用流程的差異：系統觸發、不讀標準答案（需求矛盾 5） |
+| 節                                          | 異動     | 摘要                                                                                                                                                                                                                      |
+| :------------------------------------------ | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `backend-modules.mdx` §task › 試標 IAA 計算 | 新增     | 分層表、Class Diagram、主要情境、失敗代碼、狀態的讀法                                                                                                                                                                     |
+| 同上 §設定                                  | 新增一列 | `IAA_STAND_IN_ENABLED`                                                                                                                                                                                                    |
+| 同上 §每日排程                              | 修改     | 業務的每日工作加 `task` 的 `fail_overdue_iaa_jobs`                                                                                                                                                                        |
+| 同上 §已知限制                              | 新增一列 | 沒有真正的算法；鎖的順序加三張表                                                                                                                                                                                          |
+| 同上 §決策紀錄                              | 新增一列 | 規劃狀態，實作後校正                                                                                                                                                                                                      |
+| `architecture.mdx` §非同步任務              | 補一段   | 試標 IAA 與通用流程的差異：系統觸發、不讀標準答案（需求矛盾 5）                                                                                                                                                           |
+| `backend-agent-rules.mdx` B4、B9            | 各補一句 | B4：試標 IAA 送不進佇列即記為算失敗，滿一小時未結束由每日工作收尾（SD-1、Q3）；B9：重試後按的人失去角色不取消計算，task 重查工作狀態、回合、執行與設定版本（SD-2）。由 `[@technical-writer]` 在實作的 PR 寫入，本階段不改 |
 
 沒有端點與錯誤碼異動，所以不改 `error-codes.mdx` 與 `endpoint-authorization.mdx`。
 
@@ -495,15 +496,15 @@ sequenceDiagram
 - 字典：`docs/diagrams/architecture/data-table-dictionary.mdx`
 - ER：`docs/diagrams/architecture/database-schema.er.json`
 
-| 表                                | 異動                                              | 欄位／索引                                                                                              | 波及的表（依字典 FK 與被參照）          | Alembic migration 可逆                                                                                        | SQLite 與 PostgreSQL 的差異                                                                                |
-| :-------------------------------- | :------------------------------------------------ | :------------------------------------------------------------------------------------------------------ | :-------------------------------------- | :------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------- |
-| `task_trial_iaa_result`（待決 5） | 新表落地，六欄同字典；`result_payload` 改 `jsonb` | PK 兼 FK `trial_round_id` → `task_trial_round.id` CASCADE；CHECK `result_schema_version >= 1`；不加索引 | 只指向 `task_trial_round`，沒有表參照它 | 結構可逆：`downgrade` 只 `DROP TABLE`。**結果內容不還原**，已是 `done` 的回合會沒有結果列，再升版也不會自己補 | `JSON(none_as_null=True)` 加 `JSONB` variant，SQLite 是 JSON 文字；upsert 走各自的 `ON CONFLICT`；其餘相同 |
-| `submission`、`task_trial_round`  | 只加寫入者                                        | 沒有                                                                                                    | —                                       | 沒有 migration                                                                                                | `UPDATE … WHERE status` 兩邊同義；PostgreSQL 鎖列，SQLite 鎖整個檔案                                       |
+| 表                               | 異動                                              | 欄位／索引                                                                                              | 波及的表（依字典 FK 與被參照）          | Alembic migration 可逆                                                                                        | SQLite 與 PostgreSQL 的差異                                                                                |
+| :------------------------------- | :------------------------------------------------ | :------------------------------------------------------------------------------------------------------ | :-------------------------------------- | :------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------- |
+| `task_trial_iaa_result`          | 新表落地，六欄同字典；`result_payload` 改 `jsonb` | PK 兼 FK `trial_round_id` → `task_trial_round.id` CASCADE；CHECK `result_schema_version >= 1`；不加索引 | 只指向 `task_trial_round`，沒有表參照它 | 結構可逆：`downgrade` 只 `DROP TABLE`。**結果內容不還原**，已是 `done` 的回合會沒有結果列，再升版也不會自己補 | `JSON(none_as_null=True)` 加 `JSONB` variant，SQLite 是 JSON 文字；upsert 走各自的 `ON CONFLICT`；其餘相同 |
+| `submission`、`task_trial_round` | 只加寫入者                                        | 沒有                                                                                                    | —                                       | 沒有 migration                                                                                                | `UPDATE … WHERE status` 兩邊同義；PostgreSQL 鎖列，SQLite 鎖整個檔案                                       |
 
 - 一個 revision，接在目前的 head `cb38db9c3dd0` 之後，不改既有的表、不寫資料。升版當下沒有任何試標回合，不需要回填
 - 不替每日工作加索引：一個回合一份工作，`submission` 的列數等於回合數加重試次數
-- **字典更正**（system-analysis 需求矛盾 2、3；待決 10）：§IAA 的兩套東西 的分界改為「逐回合的 IAA 結果」與「05-02 的其餘統計」；IAA 結果是**離開**「等待 IAA 確認」的前提，不是轉入的前提；逐型 IAA 讀保存的結果
-- 字典 §待決 第 4 列（觸發成員）保留到待決 4、9 裁定後再移除
+- **字典更正**（system-analysis 需求矛盾 2、3；`clarification.md` 待決 10 的結論）：§IAA 的兩套東西 的分界改為「逐回合的 IAA 結果」與「05-02 的其餘統計」；IAA 結果是**離開**「等待 IAA 確認」的前提，不是轉入的前提；逐型 IAA 讀保存的結果
+- 字典 §待決 第 4 列（觸發成員）已移除：觸發成員記完成最後一個收尾動作的人，人工重試記按下的專案負責人，欄位維持必填（`clarification.md` 待決 9），結論寫在字典 `submission` 的「寫入者」列
 - `pnpm check:er` 已通過；表、欄與單欄 FK 的數目不變（48、407、47）。revision 編號與已落地張數由 `dba` 在實作時補
 
 ## 給使用者的介面說明
@@ -533,7 +534,7 @@ await iaa.dispatch(ticket)  # never raises for a queue failure
 | 位置                         | 檢查                                                                                                                                                          | 誰   |
 | :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--- |
 | 端點                         | 無。本 change 沒有使用者能到達的入口                                                                                                                          | —    |
-| `IaaScheduleService.request` | 不做授權：由系統在試標完成時觸發，`membership_id` 只供追溯（待決 9）；同任務由複合 FK 保證                                                                    | 系統 |
+| `IaaScheduleService.request` | 不做授權：由系統在試標完成時觸發，`membership_id` 只供追溯（`clarification.md` 待決 9）；同任務由複合 FK 保證                                                 | 系統 |
 | `IaaScheduleService.retry`   | 不做授權，只驗「最新一個已結束的回合是算失敗」。「只有專案負責人」由 #768 的端點掛 `require_permission` 擋；系統管理員沒有任務角色時同樣不行（03-03 第 8 條） | #768 |
 | `compute_round_iaa`          | 重新查證工作狀態、任務、回合、執行與凍結的設定版本。不重查觸發者的角色，見技術待決 SD-2                                                                       | 系統 |
 
@@ -546,29 +547,24 @@ await iaa.dispatch(ticket)  # never raises for a queue failure
 
 **權限上限**：沒有新的鍵或格，沒有超出 PRD §權限矩陣。
 
-## 待決問題的對照
+## 已定案的重點
 
-| 待決               | 本設計採用                                                                | 裁定不同時改哪裡                                                                                                    |
-| :----------------- | :------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------ |
-| 1 替身的固定結果   | 一律「無法計算」，原因 `stand_in`，識別 `stand-in/1`                      | 只改 `iaa_stand_in.py` 回傳數值                                                                                     |
-| 2 沒有真正的算法時 | 替身要明確開啟、只限 Lite 層；否則算失敗 `calculator_unavailable`         | 一律用替身：拿掉設定與 `ConfigError`，`for_output` 第 3 步改回替身                                                  |
-| 3 驗到哪裡         | 測試準備回合，驗入口之後的全部                                            | 要驗完整串接就得先有 #768 的轉換，範圍改變                                                                          |
-| 4 重試的入口與條件 | 本單只做 `retry`；不看任務狀態                                            | 本單開端點：加 router、授權、錯誤碼與契約。限定任務狀態：`retry` 多一個條件                                         |
-| 5 結果落地         | 本單落地 `task_trial_iaa_result`                                          | 不落地：拿掉 model、migration 與完成交易的第三個寫入；替身算完沒有結果可讀                                          |
-| 6 送不進佇列與遺失 | 立即算失敗；每日工作收滿一小時的                                          | 不要立即失敗：`dispatch` 不寫狀態，留給每日工作。不要每日工作：拿掉 `iaa_overdue.py` 與登記，遺失的工作永遠停在待算 |
-| 7 算完能否重算     | 不提供；#784 以 `algorithm_version = 'stand-in/1'` 找出替身的結果重新排入 | 開放重算：加「`done` → `pending` 並刪除結果」的方法，upsert 不變                                                    |
-| 8 哪些輸出類型要等 | 全部都算；排除名單由 #1115、#784 接在 `_outputs` 一處                     | 只影響 #784 的排除條件                                                                                              |
-| 9 觸發者           | 完成最後一個收尾動作的成員；重試記按下的人                                | 記「系統」：`submitted_by_membership_id` 改可空，多一次 migration                                                   |
-| 10 逐型報告讀哪裡  | 讀保存的結果；字典已更正                                                  | 維持即時計算：還原字典 §IAA 的兩套東西 對應的列，程式不變                                                           |
-| 11 03-03 補流程    | 不影響後端                                                                | —                                                                                                                   |
-| 12 被移除的標記員  | 不影響：本單不讀作答                                                      | 只影響 #784                                                                                                         |
+下列各點已由 [`clarification.md`](clarification.md) 裁定（Q 為維護者逐題裁定，其餘為「不需維護者決定的結論」），本設計照它寫：
 
-## 技術待決問題
+- 替身只在明確開啟時使用，預設關閉；只限本機開發、E2E 與 Lite 層，有設 `DATABASE_URL` 時開啟會拒絕啟動（Q1）
+- 替身對每種輸出類型回「無法計算」，原因 `stand_in`，識別 `stand-in/1`，不給數值（Q2）
+- 送不進佇列即記為算失敗；建立滿一小時還沒結束的，由每日工作記為算失敗（Q3）
+- 本單驗入口之後的全部，完整串接移交 #768；兩顆重試按鈕是同一個動作，本單只做規則（待決 3、4）
+- `task_trial_iaa_result` 在本單落地；算完的回合不提供重算，替身的結果由 #784 重新排入（待決 5、7）
+- 觸發成員記完成最後一個收尾動作的人，人工重試記按下的專案負責人，欄位維持必填（待決 9）
+- 逐型 IAA 報告讀保存的結果，其餘統計即時計算（待決 10）；序列標註的排除名單由 #1115 登錄、#784 接上（待決 8）；03-03 補流程與被移除的標記員不影響後端（待決 11、12）
 
-| #    | 問題                                                                                                           | 建議                                                                                                                          |
-| :--- | :------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
-| SD-1 | B4 寫「派送失敗由狀態欄留在待派送，由排程補送或人工重送」，待決 6 的建議是立即記為算失敗、由人工重試，字面不同 | 採待決 6：待派送與計算中在畫面上分不開，使用者會沒有按鈕可按。裁定後由 `technical-writer` 在同一個 PR 的 B4 補一句 IAA 的寫法 |
-| SD-2 | B9 要求 task 重新查權限。重試之後、執行之前，按下的人可能失去專案負責人角色                                    | 不取消計算：它是系統對回合做的事，結果不回給觸發者，取消只會讓回合卡住。B9 要補一句說明，與 SD-1 同一處處理                   |
-| SD-3 | Lite 層的 Compose 要不要能開替身                                                                               | 不要，兩份編排檔都不傳，與寄信替身一致。代價是 #784 完成前，用 Compose 試用時走不過「等待 IAA 確認」                          |
-| SD-4 | 真正的算法上線後，`scoring` 排隊可能超過一小時，還沒開始的工作會被每日工作判失敗                               | 接受：重試不會產生第二份結果。每日只檢查一次，實際碰到的機會低；#784 量過耗時後再調整                                         |
-| SD-5 | 單一算法實作讀大量作答時的一致性與耗時                                                                         | 回合已結束、作答不再變動，不需要快照交易。查詢數與 270 秒的關係由 #784 量測                                                   |
+## 技術待決問題（SD）
+
+| #    | 問題                                                                                                       | 建議                                                                                                                                                                                       |
+| :--- | :--------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SD-1 | B4 寫「派送失敗由狀態欄留在待派送，由排程補送或人工重送」，Q3 的裁定是立即記為算失敗、由人工重試，字面不同 | 已定案（Q3）：待派送與計算中在畫面上分不開，使用者會沒有按鈕可按。由 `[@technical-writer]` 在同一個 PR 的 B4 補一句 IAA 的寫法                                                             |
+| SD-2 | B9 要求 task 重新查權限。重試之後、執行之前，按下的人可能失去專案負責人角色                                | 不取消計算：它是系統對回合做的事，結果不回給觸發者，取消只會讓回合卡住。B9 要補一句說明，與 SD-1 同一處處理                                                                                |
+| SD-3 | Lite 層的 Compose 要不要能開替身                                                                           | 已定案（Q1）：要。`docker-compose.yml` 傳給 `backend` 與 `worker`、預設 `false`；`docker-compose.prod.yml` 不傳。用 Compose 試用的人在 `.env` 打開後能走完流程，正式環境不會把替身當成算法 |
+| SD-4 | 真正的算法上線後，`scoring` 排隊可能超過一小時，還沒開始的工作會被每日工作判失敗                           | 接受：重試不會產生第二份結果。每日只檢查一次，實際碰到的機會低；#784 量過耗時後再調整                                                                                                      |
+| SD-5 | 單一算法實作讀大量作答時的一致性與耗時                                                                     | 回合已結束、作答不再變動，不需要快照交易。查詢數與 270 秒的關係由 #784 量測                                                                                                                |
