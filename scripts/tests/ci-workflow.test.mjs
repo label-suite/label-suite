@@ -1414,6 +1414,80 @@ describe("C7: changes and compose", () => {
     );
   });
 
+  test("a missing DATASET_DIGEST_KEY is rejected before anything starts, and the rejection names it", () => {
+    // Spec ci-quality-gates "資料集的部署設定錯誤時 CI 失敗": a default value would make this succeed.
+    const rejected = indexes(
+      /if [^\n]*DATASET_DIGEST_KEY= AUTH_SECRET="\$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="\$GENERATED_POSTGRES_PASSWORD" docker compose -f docker-compose\.prod\.yml config --quiet/,
+    );
+    assert.equal(rejected.length, 1);
+    assert.ok(rejected[0] < indexes(LITE_UP)[0]);
+    const { run } = stepsOf()[rejected[0]];
+    assert.match(run, /::error::prod: an empty DATASET_DIGEST_KEY was accepted/);
+    assert.match(run, /grep -q DATASET_DIGEST_KEY/);
+    assert.equal(run.match(/exit 1/g)?.length, 2);
+  });
+
+  test("the digest key is generated for this run and masked, and every production command gets it", () => {
+    // Spec ci-quality-gates "展開正式層時提供摘要密鑰".
+    const steps = stepsOf();
+    const generated = steps.flatMap((step, i) =>
+      /GENERATED_DATASET_DIGEST_KEY=[^\n]*GITHUB_ENV/.test(step.run ?? "") ? [i] : [],
+    );
+    assert.equal(generated.length, 1);
+    const lines = steps[generated[0]].run.trim().split("\n");
+    assert.match(lines[0], /^(\w+)=\$\(openssl rand -hex 32\)$/);
+    assert.match(lines[1], /^echo "::add-mask::\$\w+"$/);
+    assert.match(lines[2], /^echo "GENERATED_DATASET_DIGEST_KEY=\$\w+" >> "\$GITHUB_ENV"$/);
+    assert.equal(lines.length, 3);
+    let checked = 0;
+    for (const [i, step] of steps.entries()) {
+      if (step.env?.COMPOSE_FILE === "docker-compose.prod.yml") {
+        assert.match(String(step.env.DATASET_DIGEST_KEY), /env\.GENERATED_DATASET_DIGEST_KEY/);
+        checked += 1;
+      }
+      for (const line of String(step.run ?? "").split("\n")) {
+        if (!/docker compose [^\n]*docker-compose\.prod\.yml|check-dataset-db-log\.sh/.test(line))
+          continue;
+        checked += 1;
+        assert.ok(generated[0] < i, line);
+        if (step.env?.DATASET_DIGEST_KEY !== undefined)
+          assert.match(String(step.env.DATASET_DIGEST_KEY), /env\.GENERATED_DATASET_DIGEST_KEY/);
+        else assert.match(line, /DATASET_DIGEST_KEY=("\$GENERATED_DATASET_DIGEST_KEY")? /, line);
+      }
+    }
+    assert.ok(checked > 10, `only ${checked} production commands were found`);
+  });
+
+  test("the static assertions pass DATASET_DIGEST_KEY to the backend only, in both tiers", () => {
+    // Spec ci-quality-gates "資料集的部署設定錯誤時 CI 失敗".
+    const run = stepsOf()[indexes(STATIC)[0]].run;
+    const checks = run
+      .split("\n")
+      .filter((line) => line.includes("jq") && line.includes("DATASET_DIGEST_KEY"));
+    assert.equal(checks.length, 1);
+    assert.ok(
+      checks[0].includes(
+        '[.services | to_entries[] | select(.value.environment // {} | has("DATASET_DIGEST_KEY")) | .key] == ["backend"]',
+      ),
+    );
+    assert.match(checks[0], /"\$RUNNER_TEMP\/\$file\.json"/);
+    assert.match(checks[0], /::error::\$file: [^"]*DATASET_DIGEST_KEY[^"]*"; exit 1; \}/);
+  });
+
+  test("the static assertions require both log settings of the production db, one error each", () => {
+    // Spec ci-quality-gates "資料集的部署設定錯誤時 CI 失敗": the output names the setting.
+    const run = stepsOf()[indexes(STATIC)[0]].run;
+    for (const setting of ["log_error_verbosity=terse", "log_parameter_max_length=0"]) {
+      const checks = run
+        .split("\n")
+        .filter((line) => line.includes("jq") && line.includes(`index("${setting}")`));
+      assert.equal(checks.length, 1, setting);
+      assert.match(checks[0], /\.services\.db\.command/);
+      assert.match(checks[0], /"\$RUNNER_TEMP\/prod\.json"/);
+      assert.match(checks[0], new RegExp(`::error::prod: [^"]*${setting}[^"]*"; exit 1; \\}`));
+    }
+  });
+
   test("each tier pings its worker once, after its health check and before its headers", () => {
     const [liteHealth, prodHealth] = indexes(HEALTH);
     for (const [ping, health, headers, down] of [
@@ -1487,6 +1561,82 @@ describe("C7: changes and compose", () => {
     for (const step of stepsOf()) {
       assert.equal("continue-on-error" in step, false, JSON.stringify(step));
     }
+  });
+});
+
+describe("the deployment settings of datasets", () => {
+  const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+  const compose = (path) => parse(read(path), { merge: true });
+  const LITE = "docker-compose.yml";
+  const PROD = "docker-compose.prod.yml";
+
+  test("only the backend gets the digest key; production has no default for it", () => {
+    // Spec runtime-config "只有後端拿到摘要密鑰"; container-runtime "正式層編排缺摘要密鑰時拒絕啟動".
+    for (const [path, value] of [
+      [LITE, /^\$\{DATASET_DIGEST_KEY:-\}$/],
+      [PROD, /^\$\{DATASET_DIGEST_KEY:\?[^}]*DATASET_DIGEST_KEY[^}]*\}$/],
+    ]) {
+      const { services } = compose(path);
+      const holders = Object.keys(services).filter((name) =>
+        JSON.stringify(services[name]).includes("DATASET_DIGEST_KEY"),
+      );
+      assert.deepEqual(holders, ["backend"], path);
+      assert.match(services.backend.environment.DATASET_DIGEST_KEY, value, path);
+    }
+  });
+
+  test("the production db writes no row content and no parameters to its log", () => {
+    assert.deepEqual(compose(PROD).services.db.command, [
+      "postgres",
+      "-c",
+      "log_error_verbosity=terse",
+      "-c",
+      "log_parameter_max_length=0",
+    ]);
+  });
+
+  test("the example file lists the digest key empty and says how to keep it", () => {
+    // Spec container-runtime "範例檔說明摘要密鑰".
+    const lines = read(".env.example").split("\n");
+    const at = lines.findIndex((line) => line.startsWith("DATASET_DIGEST_KEY"));
+    assert.equal(lines[at], "DATASET_DIGEST_KEY=");
+    assert.equal(lines.filter((line) => /^#?\s*DATASET_DIGEST_KEY=/.test(line)).length, 1);
+    let start = at;
+    while (lines[start - 1]?.startsWith("#")) start -= 1;
+    const comment = lines
+      .slice(start, at)
+      .map((line) => line.replace(/^#\s*/, ""))
+      .join(" ");
+    for (const point of [
+      /Lite tier[^:]*: may stay unset/,
+      /Production tier: required/,
+      /at least 32 characters/,
+      /do not change it/i,
+      /digests[^.]*can never be checked again/,
+      /back it up together with the database and the uploaded files/i,
+    ]) {
+      assert.match(comment, point);
+    }
+  });
+
+  test("only the route that creates a task accepts 1010m; no other limit is raised", () => {
+    // Spec container-runtime "其他路徑的上限沒有放寬". A location without a line keeps nginx's 1m.
+    const limits = {};
+    let location = "server";
+    for (const line of read("frontend/nginx.conf").split("\n")) {
+      const opened = line.match(/^\s*location (.+) \{$/);
+      if (opened) location = opened[1];
+      const limit = line.match(/^\s*client_max_body_size ([^;]+);/);
+      if (limit) limits[location] = limit[1];
+    }
+    assert.deepEqual(limits, {
+      "= /api/v1/current-profile-avatar": "6m",
+      "= /api/v1/tasks": "1010m",
+      "~ ^/api/v1/tasks/[^/]+/task-guideline$": "410m",
+      "~ ^/api/v1/tasks/[^/]+/(task-basic-info|task-basic-info-impacts|task-label-config|task-sampling|task-review-roster|task-memberships(/[^/]+)?|task-membership-statuses/[^/]+|task-member-invitations(/[^/]+)?)$":
+        "3m",
+      "= /api/v1/task-invitation-acceptances": "3m",
+    });
   });
 });
 

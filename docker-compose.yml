@@ -67,6 +67,10 @@ services:
       # an empty string, which it treats as unset: without AUTH_SECRET the Lite
       # backend generates one and keeps it on the data volume below.
       AUTH_SECRET: ${AUTH_SECRET:-}
+      # The key of every dataset digest, passed to this service only. Unset works the
+      # same way: the backend keeps the one it generates as dataset_digest_key on the
+      # data volume (dataset-import system-design).
+      DATASET_DIGEST_KEY: ${DATASET_DIGEST_KEY:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
