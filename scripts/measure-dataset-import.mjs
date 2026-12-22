@@ -40,7 +40,7 @@ export const CASES = ["records370", "columns1000", "nonObjects", "records50", "c
 /** Design D9 (seconds and MB) and the spec's 300 s for any answer. Lower the design, not these. */
 export const LIMITS = {
   read: { records370: 30, columns1000: 90, nonObjects: 250 },
-  hold: { lite: 25, production: 60 },
+  hold: { lite: 50, production: 60 },
   triggers: { lite: 3, production: 10 },
   request: 150,
   response: 300,

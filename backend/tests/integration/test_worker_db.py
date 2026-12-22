@@ -188,7 +188,7 @@ async def test_a_lite_write_locked_past_the_timeout_is_rolled_back_and_released(
         database.dispose()
 
 
-def test_a_lite_worker_session_has_foreign_keys_and_a_thirty_second_busy_timeout(
+def test_a_lite_worker_session_has_foreign_keys_and_a_sixty_second_busy_timeout(
     tmp_path: Path,
 ) -> None:
     """Scenario: SQLite 同步連線啟用外鍵並設有界的等鎖時間."""
@@ -198,8 +198,8 @@ def test_a_lite_worker_session_has_foreign_keys_and_a_thirty_second_busy_timeout
     try:
         with database.session() as db:
             assert db.scalar(text("PRAGMA foreign_keys")) == 1
-            assert db.scalar(text("PRAGMA busy_timeout")) == 30_000
-            assert db.scalar(text("PRAGMA journal_mode")) == "delete"
+            assert db.scalar(text("PRAGMA busy_timeout")) == 60_000
+            assert db.scalar(text("PRAGMA journal_mode")) == "wal"
         with bounded.session() as db:
             assert db.scalar(text("PRAGMA busy_timeout")) == 1_000
     finally:
