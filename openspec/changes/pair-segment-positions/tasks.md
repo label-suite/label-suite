@@ -56,8 +56,8 @@
 ## 8. 收尾檢查
 
 - [ ] 8.1 併入最新的 `origin/main`（#1115 要已合併；還沒合併時先做 8.2，等它合併後再做這一項）。有衝突時不得丟掉任何一邊；#1115 動過的檔案以 `main` 為準。重跑前端全套，以及 `task-new-pair-segments`、`task-new-step-two`、`task-new-step-two-handover`、`task-new-create`、`task-settings-edit`、`task-detail-access`、`task-settings-access` 七個 E2E 檔。後兩個證明標記員到不了，不新寫測試（D10）。驗證：全部通過 [@frontend-developer]
-- [ ] 8.2 用 `style-map.json` 跑 `scripts/compare-prototype-impl.mjs`：`COMPARE_EMAIL=<帳號> COMPARE_PASSWORD=<密碼> node scripts/compare-prototype-impl.mjs openspec/changes/pair-segment-positions/style-map.json --frontend http://localhost:5798`，後端要先跑過範例任務腳本。只准校正選擇器與測試標記，不得加例外或改原型的值；有未登記的差異就修程式。路徑：`openspec/changes/pair-segment-positions/style-map.json`。驗證：離開碼 0，輸出附在回報；8.1 若在這之後才做，要再跑一次 [@frontend-developer]
-- [ ] 8.3 確認範圍：`git diff origin/main...HEAD --name-only` 沒有 `backend/`、`docs/`、`design/`、`frontend/src/api/generated/` 與共同約定列出的檔案；`pnpm check:scenarios` 的 `03-02` 沒有未對應的 `S215` 到 `S223`；`pnpm exec openspec validate pair-segment-positions --strict` 通過 [@frontend-developer]
+- [x] 8.2 用 `style-map.json` 跑 `scripts/compare-prototype-impl.mjs`：`COMPARE_EMAIL=<帳號> COMPARE_PASSWORD=<密碼> node scripts/compare-prototype-impl.mjs openspec/changes/pair-segment-positions/style-map.json --frontend http://localhost:5798`，後端要先跑過範例任務腳本。只准校正選擇器與測試標記，不得加例外或改原型的值；有未登記的差異就修程式。路徑：`openspec/changes/pair-segment-positions/style-map.json`。驗證：離開碼 0，輸出附在回報；8.1 若在這之後才做，要再跑一次 [@frontend-developer]
+- [x] 8.3 確認範圍：`git diff origin/main...HEAD --name-only` 沒有 `backend/`、`docs/`、`design/`、`frontend/src/api/generated/` 與共同約定列出的檔案；`pnpm check:scenarios` 的 `03-02` 沒有未對應的 `S215` 到 `S223`；`pnpm exec openspec validate pair-segment-positions --strict` 通過 [@frontend-developer]
 
 ## Workflow follow-up
 
