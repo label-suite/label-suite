@@ -127,7 +127,7 @@
           ]
         },
         {
-          "name": "提交進度後綴",
+          "name": "送出進度後綴",
           "prototype": "#progressMetricRateValue >> .progress-rate-suffix",
           "frontend": "[data-testid=submission-suffix]",
           "exceptions": [
@@ -397,7 +397,7 @@
           "frontend": "[data-testid=member-detail-row] >> nth=0 >> [data-testid=answer-label] >> nth=0"
         },
         {
-          "name": "細項提交時間",
+          "name": "細項送出時間",
           "prototype": "#memberDetailTableBody >> tr >> nth=0 >> .md-time-cell",
           "frontend": "[data-testid=member-detail-row] >> nth=0 >> td >> nth=3"
         }
@@ -576,7 +576,7 @@
           "frontend": "[data-testid=result-row] >> nth=0 >> [data-testid=result-item-id]"
         },
         {
-          "name": "完成狀態徽章（已提交）",
+          "name": "完成狀態徽章（已送出）",
           "prototype": "#arResultTableBody >> .badge-ar-submitted >> nth=0",
           "frontend": "[data-testid=result-row] >> [data-status=submitted] >> nth=0"
         },
@@ -629,7 +629,7 @@
           "frontend": "[data-testid=result-answer] >> nth=0 >> [data-testid=answer-value] >> nth=0"
         },
         {
-          "name": "子列提交時間",
+          "name": "子列送出時間",
           "prototype": "#arResultTableBody >> .annotator-submitted-at >> nth=0",
           "frontend": "[data-testid=result-answer] >> nth=0 >> [data-testid=answer-submitted]",
           "exceptions": [
