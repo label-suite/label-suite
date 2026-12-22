@@ -55,11 +55,11 @@
         "description": "Create the first trial round to validate agreement before deciding whether to start official work."
       },
       "dryRun": {
-        "title": "The trial round is in progress. It moves to Waiting for IAA confirmation once annotation, review, arbitration and exceptions are complete",
-        "description": "Annotation, review, arbitration and exceptions for this round aren't all complete yet, so adding the next round is unavailable. Once they are, the task moves to Waiting for IAA confirmation and you can decide the next step."
+        "title": "The trial round is in progress. It moves to Awaiting IAA Confirmation once annotation, review, arbitration and exceptions are complete",
+        "description": "Annotation, review, arbitration and exceptions for this round aren't all complete yet, so adding the next round is unavailable. Once they are, the task moves to Awaiting IAA Confirmation and you can decide the next step."
       },
       "dryRunRound": {
-        "title": "R{{round}} is in progress. It moves to Waiting for IAA confirmation once annotation, review, arbitration and exceptions are complete"
+        "title": "R{{round}} is in progress. It moves to Awaiting IAA Confirmation once annotation, review, arbitration and exceptions are complete"
       },
       "waitingIaa": {
         "title": "The trial round has ended. Decide the next step",
