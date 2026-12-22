@@ -92,8 +92,13 @@ function finite(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+/** Not written: a missing key, or the null an export writes for an empty value. */
+function absent(value: unknown): value is null | undefined {
+  return value === undefined || value === null;
+}
+
 function asSegment(value: unknown): PrefillSegment {
-  if (value === undefined || value === null) return null;
+  if (absent(value)) return null;
   return finite(value) ? value : "invalid";
 }
 
@@ -122,7 +127,7 @@ function asEnd(item: unknown): PrefillEnd | null {
 function asRelation(item: unknown): PrefillRelation | null {
   if (typeof item === "string") return { text: item, position: null };
   if (!isPlainObject(item) || typeof item.text !== "string") return null;
-  if (item.start === undefined && item.end === undefined) {
+  if (absent(item.start) && absent(item.end)) {
     return { text: item.text, position: null };
   }
   const position = asPosition(item);

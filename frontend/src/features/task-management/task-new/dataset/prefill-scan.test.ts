@@ -125,6 +125,16 @@ describe("scanPrefill: a triple's relation", () => {
     });
   });
 
+  it("reads a null start and end as not written, as an export writes empty values", () => {
+    const textOnly = { text: "is", position: null };
+
+    expect(relOf({ text: "is", start: null, end: null })).toEqual(textOnly);
+    expect(relOf({ text: "is", start: null })).toEqual(textOnly);
+    expect(relOf({ segment: null, text: "is", start: null, end: null })).toEqual(textOnly);
+    expect(column([withRel({ text: "is", start: 6, end: null })]).shape).toBe("unknown");
+    expect(column([withRel({ text: "is", start: null, end: 8 })]).shape).toBe("unknown");
+  });
+
   it("關係只寫起點時認不出來: half a position, or no text, is unknown", () => {
     expect(column([withRel({ text: "is", start: 6 })]).shape).toBe("unknown");
     expect(column([withRel({ text: "is", end: 8 })]).shape).toBe("unknown");
