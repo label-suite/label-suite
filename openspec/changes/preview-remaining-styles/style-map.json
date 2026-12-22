@@ -823,6 +823,20 @@
           ]
         },
         {
+          "name": "原始文本的內容框",
+          "prototype": ".annotation-preview-sample:visible",
+          "frontend": "[data-testid=generation-input-preview] > p",
+          "exceptions": [
+            {
+              "id": "W7",
+              "properties": {
+                "font-size": "14px",
+                "font-weight": "400"
+              }
+            }
+          ]
+        },
+        {
           "name": "移除鈕（類型）",
           "prototype": ".entity-remove-btn:visible >> nth=0",
           "frontend": "button:visible:has(svg.lucide-x)[data-variant=ghost-error] >> nth=0",
@@ -897,6 +911,53 @@
               }
             }
           ]
+        },
+        {
+          "name": "維度名稱",
+          "prototype": ".annotation-preview .regression-dimension-title >> nth=0",
+          "frontend": "[data-testid=multi-dim-control] > div > span >> nth=0"
+        },
+        {
+          "name": "維度圓點",
+          "prototype": ".annotation-preview .regression-dimension-dot >> nth=0",
+          "frontend": "[data-testid=multi-dim-control] [data-slot=color-dot] >> nth=0"
+        },
+        {
+          "name": "滑桿的下限",
+          "prototype": ".annotation-preview .regression-slider-bound >> nth=0",
+          "frontend": "[data-testid=multi-dim-control] > div > div > span >> nth=0",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "滑桿的目前數值",
+          "prototype": ".annotation-preview .regression-slider-value >> nth=0",
+          "frontend": "[data-testid=multi-dim-control] output >> nth=0"
+        },
+        {
+          "name": "滑桿的數值輸入框",
+          "prototype": ".annotation-preview .regression-value-input >> nth=0",
+          "frontend": "[data-testid=multi-dim-control] input[type=number] >> nth=0",
+          "exceptions": [
+            {
+              "id": "W9",
+              "properties": {
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -952,6 +1013,62 @@
               "id": "E1",
               "properties": {
                 "font-size": "14px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "自由文字的內容框",
+          "prototype": "[data-testid=free-text-input-content]",
+          "frontend": "[data-testid=free-text-input-content] > p",
+          "exceptions": [
+            {
+              "id": "W7",
+              "properties": {
+                "font-size": "14px",
+                "font-weight": "400"
+              }
+            }
+          ]
+        },
+        {
+          "name": "作答框",
+          "prototype": "[data-testid=generation-answer-input]",
+          "frontend": "[data-testid=generation-answer-input]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "14px"
+              }
+            },
+            {
+              "id": "W8",
+              "properties": {
+                "color": {
+                  "light": "rgb(30 27 75)",
+                  "dark": "rgb(226 232 240)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "字數",
+          "prototype": "[data-testid=free-text-response-area] > div >> nth=-1",
+          "frontend": "[data-testid=free-text-response-area] > span",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
               }
             }
           ]
