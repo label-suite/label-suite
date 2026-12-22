@@ -285,6 +285,30 @@
         "submit": "Create R{{n}}",
         "incomplete": "Revision note incomplete, cannot add trial round R{{n}}: {{fields}}"
       }
+    },
+    "lifecycle": {
+      "succeeded": {
+        "returned_to_draft": "Task sent back to draft",
+        "completed": "Task marked as completed"
+      },
+      "changed": {
+        "returned_to_draft": "The task just changed, so it wasn't sent back to draft. The page is up to date now; check it and try again.",
+        "completed": "The task just changed, so it wasn't marked complete. The page is up to date now; check it and try again.",
+        "iaa_retry": "The task just changed, so the computation wasn't retried. The page is up to date now; check it and try again."
+      },
+      "noResult": {
+        "returned_to_draft": "We didn't get the result. Press the button again; it won't be sent back twice.",
+        "completed": "We didn't get the result. Press the button again; it won't be completed twice.",
+        "iaa_retry": "We didn't get the result. Press the button again; it won't be computed twice at once."
+      },
+      "notQueued": "The computation service isn't available, so nothing was started. Try again later.",
+      "conditionsUnmet": "Completion preconditions not met, cannot mark complete: {{reasons}}",
+      "backToDraft": {
+        "title": "Send back to draft?",
+        "description": "This closes the current trial cycle and returns the task to draft. Published rounds, sample lists, assignments and exclusion evidence are neither deleted nor rewritten; the next trial publication starts a new cycle numbered from R1.",
+        "reason": "Reason (optional)",
+        "reasonTooLong": "Up to 500 characters. This one has {{count}}. Shorten it before sending the task back."
+      }
     }
   },
   "settings": {

@@ -285,6 +285,30 @@
         "submit": "建立 R{{n}}",
         "incomplete": "修訂紀錄未完成，無法新增試標回合 R{{n}}：{{fields}}"
       }
+    },
+    "lifecycle": {
+      "succeeded": {
+        "returned_to_draft": "任務已退回草稿",
+        "completed": "任務已標記完成"
+      },
+      "changed": {
+        "returned_to_draft": "任務剛剛有變動，這次沒有退回草稿。畫面已更新，請確認後再試一次。",
+        "completed": "任務剛剛有變動，這次沒有標記完成。畫面已更新，請確認後再試一次。",
+        "iaa_retry": "任務剛剛有變動，這次沒有重試計算。畫面已更新，請確認後再試一次。"
+      },
+      "noResult": {
+        "returned_to_draft": "沒有收到退回草稿的結果。請再按一次，不會重複退回。",
+        "completed": "沒有收到標記完成的結果。請再按一次，不會重複處理。",
+        "iaa_retry": "沒有收到重試計算的結果。請再按一次，不會同時算兩次。"
+      },
+      "notQueued": "計算服務目前無法使用，這次沒有開始計算。請稍後再重試。",
+      "conditionsUnmet": "結案前置條件尚未滿足，無法標記完成：{{reasons}}",
+      "backToDraft": {
+        "title": "退回草稿？",
+        "description": "這會關閉目前這一輪試標並把任務退回草稿。已經發布的回合、樣本清單、作業指派與排除證據都不會被刪除或改寫；下一次發布試標會開新的一輪，回合從 R1 重新算。",
+        "reason": "退回原因（選填）",
+        "reasonTooLong": "最多 500 字，目前 {{count}} 字，請刪減後再退回。"
+      }
     }
   },
   "settings": {
