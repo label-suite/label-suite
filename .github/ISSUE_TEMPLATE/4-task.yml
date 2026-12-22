@@ -3,6 +3,7 @@ description: "用於追蹤明確可執行的任務或待辦"
 title: "[Task] "
 labels: ["task"]
 type: Task
+projects: ["label-suite/1"]
 body:
   - type: markdown
     attributes:

@@ -3,6 +3,7 @@ description: "提出版型、UI、樣式或視覺調整需求"
 title: "[UI] "
 labels: ["ui"]
 type: Feature
+projects: ["label-suite/1"]
 body:
   - type: markdown
     attributes:

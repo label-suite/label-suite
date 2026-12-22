@@ -3,6 +3,7 @@ description: "非 bug/需求的提問、卡關求救、使用支援"
 title: "[Question] "
 labels: ["question"]
 type: Task
+projects: ["label-suite/1"]
 body:
   - type: markdown
     attributes:
