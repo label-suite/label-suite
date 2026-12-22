@@ -521,9 +521,8 @@
   function addEntity(slot, type) {
     var entity = Object.assign(spanSlot(slot), { type: type });
     if (!entitiesMayOverlap() && state.previewEntities.some(function (other) { return intersects(other, entity); })) return false;
-    var known = state.previewEntities.some(function (other) {
-      return other.type === type && sameSource(other, entity) && other.start === entity.start && other.end === entity.end;
-    });
+    var keyOf = window.LabelSuiteAnnotationWorkspaceData.itemMergeKey.bind(null, 'entity_recognition');
+    var known = state.previewEntities.some(function (other) { return keyOf(other) === keyOf(entity); });
     if (!known) state.previewEntities.push(entity);
     return true;
   }

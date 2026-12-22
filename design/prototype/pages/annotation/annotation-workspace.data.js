@@ -494,8 +494,8 @@
         lastForOutKey.role === role &&
         lastForOutKey.actorId === normalizedActorId &&
         (lastForOutKey.reason || null) === (extra.reason || null) &&
-        JSON.stringify(outKeyDecisionValue(extra.outKey, lastForOutKey.result_snapshot)) ===
-          JSON.stringify(outKeyDecisionValue(extra.outKey, extra.result_snapshot))
+        answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, lastForOutKey.result_snapshot)) ===
+          answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, extra.result_snapshot))
       ) {
         return false;
       }
@@ -1970,6 +1970,9 @@
    * signed-in-annotator row and the official_run list's single
    * real-annotator row (FR-047; the row was keyed 'current' before v3.8.0). */
   function convertSubmissionAnswer(outKey, submission) {
+    /* A bypassed output has no answer; whatever its control still shows, such
+       as the midpoint of a score, is not one. */
+    if (submission.previewBypass && submission.previewBypass[outKey]) submission = {};
     var ps = (submission.previewState && submission.previewState[outKey]) || {};
     switch (outKey) {
       case 'single_label':
@@ -2119,80 +2122,61 @@
   var EXCEPTION_POOL_ACTIONS = ['adopt_annotator', 'adopt_reviewer', 'custom_answer', 'exclude_from_dataset'];
   var REVIEW_ASSIGNMENT_GRANULARITY = { dry_run: 'per_sample', official_run: 'per_unit' };
 
-  function normalizeScalar(value) {
-    return value === undefined ? null : value;
-  }
+  var ITEM_OUTPUT_TYPES = ['multi_label', 'sequence_tagging', 'entity_recognition', 'relation_identification'];
 
-  /* Set-shaped types (multi_label / entity_recognition /
-   * relation_identification) are order-independent: a diff is an item present
-   * on exactly one side, keyed by itemMergeKey(). */
-  function diffItemSets(outKey, annotatorItems, reviewerItems) {
-    var byKey = {};
-    var order = [];
-    function collect(items, side) {
-      (Array.isArray(items) ? items : []).forEach(function (item) {
+  /* The canonical form of one answer in the CompactAnswer shape, and the only
+   * thing answers are compared by: its parts as [{ key, value, token }]. Two
+   * parts are the same when key and token are.
+   *   - item types: one part per merge key, so neither the order nor a repeat
+   *     carries meaning, and a retag is another part;
+   *   - multi_dim: one part per scored dimension;
+   *   - every other type: at most one part, the value itself.
+   * An absent value has no part. Scores keep STRICT equality on purpose: a
+   * 0.1 nudge is still an edit. */
+  function canonicalAnswer(outKey, answer) {
+    if (ITEM_OUTPUT_TYPES.indexOf(outKey) >= 0) {
+      var seen = {};
+      return (Array.isArray(answer) ? answer : []).map(function (item) {
         var key = itemMergeKey(outKey, item);
-        if (!byKey[key]) {
-          byKey[key] = { key: key, annotator: null, reviewer: null };
-          order.push(key);
-        }
-        byKey[key][side] = item;
+        return { key: key, value: item, token: key };
+      }).filter(function (part) {
+        if (seen['key ' + part.key]) return false;
+        seen['key ' + part.key] = true;
+        return true;
       });
     }
-    collect(annotatorItems, 'annotator');
-    collect(reviewerItems, 'reviewer');
-    return order
-      .map(function (key) { return byKey[key]; })
-      .filter(function (entry) { return entry.annotator === null || entry.reviewer === null; });
+    var values = outKey === 'multi_dim' ? answer || {} : {};
+    if (outKey !== 'multi_dim') values[outKey] = answer;
+    return Object.keys(values).filter(function (key) {
+      return values[key] !== null && values[key] !== undefined;
+    }).map(function (key) {
+      return { key: key, value: values[key], token: values[key] };
+    });
   }
 
-  /* "Did the reviewer change the annotator's answer", per output type, over
-   * the CompactAnswer shape convertSubmissionAnswer() produces.
-   *
-   * single_dim / multi_dim compare with STRICT equality on purpose:
-   * DIM_CONSENSUS_TOLERANCE answers "are two annotators close enough to
-   * count as agreeing", a different question from "was this value edited".
-   * A 0.1 nudge is still an edit. */
+  /* The canonical form as one string, for a caller that keeps an answer to
+   * compare it later. */
+  function answerToken(outKey, answer) {
+    return JSON.stringify(canonicalAnswer(outKey, answer).map(function (part) {
+      return JSON.stringify([part.key, part.token]);
+    }).sort());
+  }
+
+  /* "Did the reviewer change the annotator's answer": every part that only one
+   * side has, or that has another value there (spec 04-02, difference
+   * comparison). `annotator` / `reviewer` is null where a side has none. */
   function compareOutputAnswer(outKey, annotatorAnswer, reviewerAnswer) {
-    var diffs;
-    switch (outKey) {
-      /* FR-052: an item is matched by its key, so array order carries no
-         meaning and a retag reads as one removal plus one addition -- 2 items
-         whatever the span's length, where the retired positional walk over
-         per-token pairs produced one per character. */
-      case 'multi_label':
-      case 'sequence_tagging':
-      case 'entity_recognition':
-      case 'relation_identification':
-        diffs = diffItemSets(outKey, annotatorAnswer, reviewerAnswer);
-        break;
-      case 'multi_dim': {
-        var annotatorDims = annotatorAnswer || {};
-        var reviewerDims = reviewerAnswer || {};
-        var names = Object.keys(annotatorDims);
-        Object.keys(reviewerDims).forEach(function (name) {
-          if (names.indexOf(name) < 0) names.push(name);
-        });
-        diffs = names
-          .map(function (name) {
-            return {
-              key: name,
-              annotator: normalizeScalar(annotatorDims[name]),
-              reviewer: normalizeScalar(reviewerDims[name]),
-            };
-          })
-          .filter(function (entry) { return entry.annotator !== entry.reviewer; });
-        break;
-      }
-      default: {
-        var annotatorValue = normalizeScalar(annotatorAnswer);
-        var reviewerValue = normalizeScalar(reviewerAnswer);
-        diffs =
-          annotatorValue === reviewerValue
-            ? []
-            : [{ key: outKey, annotator: annotatorValue, reviewer: reviewerValue }];
-      }
+    var annotatorParts = canonicalAnswer(outKey, annotatorAnswer);
+    var reviewerParts = canonicalAnswer(outKey, reviewerAnswer);
+    function partOf(parts, key) {
+      return parts.filter(function (part) { return part.key === key; })[0] || { value: null, token: null };
     }
+    var keys = annotatorParts.concat(reviewerParts).map(function (part) { return part.key; });
+    var diffs = keys.filter(function (key, index) {
+      return keys.indexOf(key) === index && partOf(annotatorParts, key).token !== partOf(reviewerParts, key).token;
+    }).map(function (key) {
+      return { key: key, annotator: partOf(annotatorParts, key).value, reviewer: partOf(reviewerParts, key).value };
+    });
     return { equal: diffs.length === 0, diffs: diffs };
   }
 
@@ -4398,6 +4382,8 @@
     NO_ACTIONABLE_REVIEW_LABELS: NO_ACTIONABLE_REVIEW_LABELS,
     getDisputeItems: getDisputeItems,
     itemMergeKey: itemMergeKey,
+    placeKey: placeKey,
+    answerToken: answerToken,
     isArbiterCandidate: isArbiterCandidate,
     readReviewerSubmissions: readReviewerSubmissions,
     getReworkReasons: getReworkReasons,

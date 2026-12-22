@@ -1234,14 +1234,13 @@
   }
   renderAbsaUnifiedPreview = patchedRenderAbsaUnifiedPreview;
 
-  /* Same label the engine's relation builder writes into a triple (fmtRelSpan),
-     so cascade-delete matches dialogue spans ("詞 (#utt_id:start,end)") too. */
-  function fmtEntityForTriple(ent) {
-    return fmtRelSpan(ent);
-  }
+  /* The same place as in the merge key, so an entity with the same words in
+     another segment or utterance keeps its triples. */
   function tripleReferencesEntity(triple, ent) {
-    var label = fmtEntityForTriple(ent);
-    return triple.subj === label || triple.obj === label;
+    var placeKey = window.LabelSuiteAnnotationWorkspaceData.placeKey;
+    var key = placeKey(ent.text, ent.start, ent.end, ent.segment, ent.utt_id);
+    return placeKey(triple.subj, triple.subjStart, triple.subjEnd, triple.subjSegment, triple.subjUttId) === key ||
+      placeKey(triple.obj, triple.objStart, triple.objEnd, triple.objSegment, triple.objUttId) === key;
   }
 
   /* Entity type legend chips + entity list rows only render when
@@ -2428,30 +2427,42 @@
   /* FR-087: position-bearing types list one row per item, so a boundary that
      moved is visible even when the item count did not change. The comparison
      itself is the shared one -- this only decides how a change reads. */
-  function placeText(start, end, segment, uttId) {
-    var source = segment != null ? window.LabelSuiteWorkspaceSpans.itemPairNames()[segment] : uttId != null ? '#' + uttId : '';
-    return [source, start != null && end != null ? '[' + start + ',' + end + ']' : ''].filter(Boolean).join(' ');
-  }
-
-  /* 三元組三個部分的文字本來就帶著自己的位置；沒有位置、只記了發言的，補上是哪一則。 */
-  function tripleText(triple) {
-    return [['subj', triple.subj], ['rel', triple.rel], ['obj', triple.obj]].map(function (part) {
-      var uttId = triple[part[0] + 'UttId'];
-      return part[1] + (uttId != null && triple[part[0] + 'Start'] == null ? ' (#' + uttId + ')' : '');
-    }).join(' → ') + (triple.relType ? ' · ' + triple.relType : '');
-  }
-
   function positionalDiffItems(outKey, changes) {
     return changes.map(function (change) {
       var item = change.item;
       if (outKey === 'relation_identification') {
-        return diffItem(change.kind, outKey + ': ' + (change.from ? tripleText(change.from) + ' ➔ ' : '') + tripleText(item));
+        return diffItem(change.kind, outKey + ': ' + (change.from ? tripleWithType(change.from, ' → ') + ' ➔ ' : '')
+          + tripleWithType(item, ' → '));
       }
-      function place(mark) { return placeText(mark.start, mark.end, mark.segment, mark.utt_id); }
       return diffItem(change.kind, outKey + ': ' + (item.type || item.label) + ' '
         + (item.text || window.LabelSuiteWorkspaceSpans.spanText(item)) + ' '
-        + (change.from ? place(change.from) + ' → ' : '') + place(item));
+        + (change.from ? placeText(change.from) + ' → ' : '') + placeText(item));
     });
+  }
+
+  /* 一個位置的寫法只有這一種，和三元組列表相同：段落的名稱或 `#發言`，加起訖。沒有起訖、
+     只記了發言的，寫是哪一則；都沒有就是空字串。 */
+  function placeText(slot) {
+    if (slot.start == null || slot.end == null) return slot.utt_id != null ? '(#' + slot.utt_id + ')' : '';
+    var word = '_ ';
+    return fmtRelSpan(Object.assign({}, slot, { text: word })).slice(word.length).trim();
+  }
+
+  /* 三元組三個部分各寫文字加位置。存下來的文字可能已經帶著位置，先拿掉再依記下的位置寫，才不會寫兩次或漏寫。 */
+  function tripleText(triple, separator) {
+    return ['subj', 'rel', 'obj'].map(function (part) {
+      var place = placeText({
+        start: triple[part + 'Start'], end: triple[part + 'End'], segment: triple[part + 'Segment'], utt_id: triple[part + 'UttId'],
+      });
+      var word = String(triple[part] == null ? '' : triple[part]);
+      if (place && word.slice(-place.length) === place) word = word.slice(0, -place.length).trim();
+      return [word, place].filter(Boolean).join(' ');
+    }).join(separator);
+  }
+
+  /* 逐筆比較的地方要連關係類型一起寫：只差類型的兩筆才看得出不同。 */
+  function tripleWithType(triple, separator) {
+    return tripleText(triple, separator) + (triple.relType ? ' · ' + triple.relType : '');
   }
 
   function buildHistoryDiff(before, after) {
@@ -2465,6 +2476,9 @@
          sides although the items differ, such as a changed relation type. */
       var history = window.LabelSuiteAnnotationHistory;
       var changes = history.diffPositional(outKey, before, after);
+      var data = window.LabelSuiteAnnotationWorkspaceData;
+      if (data.answerToken(outKey, data.convertSubmissionAnswer(outKey, before || {})) ===
+          data.answerToken(outKey, data.convertSubmissionAnswer(outKey, after || {}))) return;
       if (changes && (!from || !to || from === to || history.hasComparablePositions(outKey, before, after))) {
         items = items.concat(positionalDiffItems(outKey, changes));
         return;
@@ -3583,7 +3597,7 @@
         return (src.previewEntities || []).map(function (e) { return e.text; }).join(', ');
       case 'relation_identification':
         return (src.previewTriples || [])
-          .map(function (tr) { return tr.subj + ' -> ' + tr.rel + ' -> ' + tr.obj; })
+          .map(function (tr) { return tripleText(tr, ' -> '); })
           .join('\n');
       case 'free_text':
         return ps.text || '';
@@ -3610,7 +3624,7 @@
       case 'entity_recognition':
         return (Array.isArray(answer) ? answer : []).map(function (e) { return e.text; }).join(', ');
       case 'relation_identification':
-        return (Array.isArray(answer) ? answer : []).map(function (tr) { return tr.subj + ' -> ' + tr.rel + ' -> ' + tr.obj; }).join('\n');
+        return (Array.isArray(answer) ? answer : []).map(function (tr) { return tripleText(tr, ' -> '); }).join('\n');
       case 'free_text':
         return answer || '';
       default:
@@ -3946,14 +3960,10 @@
     return currentAnswerToken(outKey) !== reviewRowOriginalTokens[outKey];
   }
 
-  /* 兩份答案一不一樣：逐筆的類型比每一筆的合併鍵，同樣的字在別的位置、別的段落或發言就是不一樣；
-     其餘類型比答案的文字。 */
+  /* 兩份答案一不一樣，由資料層的標準形式決定，這裡只把引擎的狀態交過去。 */
   function answerToken(outKey, src) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
-    if (!window.LabelSuiteAnnotationHistory.isPositionalOutput(outKey)) return describeOutputAnswer(outKey, src);
-    return JSON.stringify(data.convertSubmissionAnswer(outKey, src).map(function (item) {
-      return data.itemMergeKey(outKey, item);
-    }).sort());
+    return data.answerToken(outKey, data.convertSubmissionAnswer(outKey, src));
   }
 
   function currentAnswerToken(outKey) { return answerToken(outKey, state); }
@@ -4824,7 +4834,7 @@
     if (value == null || value === '' || (Array.isArray(value) && !value.length)) return t('reviewNoAnswer');
     if (Array.isArray(value)) return value.map(formatDisputeValue).join('、');
     if (typeof value !== 'object') return String(value);
-    if (value.subj != null) return [value.subj, value.rel, value.obj].join(' → ');
+    if (value.subj != null) return tripleWithType(value, ' → ');
     if (value.text != null) return value.text + ' · ' + (value.type || value.label);
     return Object.keys(value).map(function (name) { return name + '=' + value[name]; }).join('、');
   }
@@ -4856,7 +4866,7 @@
     var value = item.annotatorValue || Object.keys(item.reviewerValues || {}).map(function (id) {
       return item.reviewerValues[id];
     })[0];
-    if (value && value.subj != null) return [value.subj, value.rel, value.obj].join(' / ');
+    if (value && value.subj != null) return tripleWithType(value, ' / ');
     if (value && value.text != null) return fmtRelSpan(value) + ' / ' + (value.type || value.label);
     return String(item.key).split('::').join(' / ');
   }

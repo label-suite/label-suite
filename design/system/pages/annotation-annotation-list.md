@@ -1,10 +1,10 @@
 # `annotation/annotation-list`
 
-> 批次 `b3-annotation-review` ｜規格 [`docs/specs/04-annotation/01-annotation-list.mdx`](../../../docs/specs/04-annotation/01-annotation-list.mdx) ｜檔案 `design/prototype/pages/annotation/annotation-list.html`（2811 行）｜交付包 commit `eb9a884`；第十四次重跑後重驗（交付包 `503bafa`，#854）
+> 批次 `b3-annotation-review` ｜規格 [`docs/specs/04-annotation/01-annotation-list.mdx`](../../../docs/specs/04-annotation/01-annotation-list.mdx) ｜檔案 `design/prototype/pages/annotation/annotation-list.html`（2817 行）｜交付包 commit `eb9a884`；第十四次重跑後重驗（交付包 `503bafa`，#854）
 
 ## 入口
 
-`dashboard/dashboard` 的任務卡「繼續標記」、行動入口卡「開始標記／開始審核」（`?entry=nav&role=…`，原型另帶 `view=empty`）或側欄「標記清單」（`?entry=nav`）；從 `annotation/annotation-workspace` 返回時帶回清單的檢視狀態（UXC-11，`:1263`）。
+三種。(1) `dashboard/dashboard` 標記員、審核員版面的任務列（按鈕以外的地方），帶那一列的任務、角色與標記階段。(2) 同一頁的「快速繼續」「快速審核」，只在沒有可以直接開的資料時才落到這裡：標記員全部都已送出，或審核員沒有可處理的審核單位（帶 `notice=no_actionable_review`）。(3) 側欄「標記作業」（`?entry=nav`；網址已經帶著任務時沿用）。從 `annotation/annotation-workspace` 返回時帶回清單的檢視狀態（UXC-11，`:1263`）。
 
 載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/sidebar.css`、`button.css`、`modal.css`、`empty-state.css`、`list-page.css`、`task-type-badge.css`；腳本 `sidebar.js`、`annotation-history.js`、`modal-focus.js`、`theme.js`、`analytics.js`。`modal.css`、`modal-focus.js` 由鎖定提示使用（#1213）；本頁沒有 toast。
 
