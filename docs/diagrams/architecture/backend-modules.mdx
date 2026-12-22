@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-22'
+updatedAt: '2026-12-23'
 ---
 
 # 後端模組與基礎建設
@@ -310,7 +310,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `email_change_mail.py` | `EmailChangeMailComposer`：組換 Email 驗證信（中英雙語、繁中在前、`kind` 是 `email_change`、只有一條連結、不寫帳號狀態）與信中連結 `{PUBLIC_BASE_URL}/account/verify-email-change#token=<權杖>`；只組內容，寄送交給 `app.mail` |
 | `email_change_limit.py` | `EmailChangeLimitService`（`admit(user_id)`：以 `email-change-limit:v1:` 加 `HMAC-SHA256(TokenKeys.email_change_limit, user_id)` 為鍵，經 store 的 `hit` 計一次，這個帳號一小時內已滿 5 次時丟 `EmailChangeLimitedError`（`429`）；store 不可用時放行，寫一行 `WARNING emailChangeLimit=unavailable excType=…`，不含鍵與帳號）、`EMAIL_CHANGE_LIMIT`（值物件 `WindowLimit`：5 次、3600 秒；也是建構子 `limit`、`window_seconds` 的預設值）、Protocol `WindowCounterStore`，與依賴工廠 `get_email_change_limit_service`（從 `app.state.email_change_limit_store` 與 `app.state.token_keys.email_change_limit` 組） |
 | `reauth_limit.py` | `ReauthLimitService`（`verify_current_password(principal, hashed_password, supplied)`：以 `reauth-limit:v1:` 加 `HMAC-SHA256(TokenKeys.reauth_limit, session_id)` 為鍵，先經 store 的 `attempt` 計一次、到上限丟 `ReauthLimitedError`（`429`）不驗密碼；在 worker thread 驗證，不符丟 `CurrentPasswordInvalidError`（`400`）、計數保留；相符就 `clear`。store 不可用時放行、照常驗證，寫一行 `WARNING reauthLimit=unavailable step=… excType=…`，不含鍵）、`REAUTH_LIMIT_POLICY`（`LoginLockoutPolicy` 的另一個實例：10 次、30 分鐘、30 天）與依賴工廠 `get_reauth_limit_service`（從 `app.state.reauth_attempt_store` 與 `app.state.token_keys.reauth_limit` 組）；沿用 `lockout.py` 的 Protocol、政策與計數票，與 `LoginLockoutService` 的計數互不影響；改密碼、開始連結 Google 與送出新 Email 三處共用 |
-| `retention.py` | 同步的 `AccountRetentionService`（只給每日工作用：五個 `purge_*` 方法各清一種紀錄、各回 `RetentionOutcome`；每一批一筆交易並 commit，每批之間檢查時間預算，用完就回 `complete=False`；截止日期的「現在」取注入的 `clock`（預設 `utc_now`），時間預算以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，牆上時間跳動不會提早結束或拖長一次執行；例外不接住，由 `worker_session` rollback 後原樣往上丟）、`RetentionPolicy`（13 個月、延續憑證在自然到期後多留 1 天、Email 變更申請在 `expires_at` 不晚於執行當下時清（`email_change_before` 直接回當下時間）、每批 500 列、預算 240 秒；兩條期限、註冊申請保留與重設時間窗取自 `SessionPolicy`、`RegistrationPolicy`、`PasswordResetPolicy`）、`SessionCutoffs`、`TokenCutoffs`、`RetentionOutcome`（13 個月的回推用 `core.clock.months_before`），以及 Protocol `SessionReferenceChecker` 與預設實作 `NoSessionReferences`（目前沒有標記作業，回空集合） |
+| `retention.py` | 同步的 `AccountRetentionService`（只給每日工作用：五個 `purge_*` 方法各清一種紀錄、各回 `RetentionOutcome`；每一批一筆交易並 commit，每批之間檢查時間預算，用完就回 `complete=False`；截止日期的「現在」取注入的 `clock`（預設 `utc_now`），時間預算以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，牆上時間跳動不會提早結束或拖長一次執行；例外不接住，由 `worker_session` rollback 後原樣往上丟）、`RetentionPolicy`（13 個月、延續憑證在自然到期後多留 1 天、Email 變更申請在 `expires_at` 不晚於執行當下時清（`email_change_before` 直接回當下時間）、每批 500 列、預算 240 秒；兩條期限、註冊申請保留與重設時間窗取自 `SessionPolicy`、`RegistrationPolicy`、`PasswordResetPolicy`）、`SessionCutoffs`、`TokenCutoffs`、`RetentionOutcome`（13 個月的回推用 `core.clock.months_before`），以及 Protocol `SessionReferenceChecker` 與預設實作 `NoSessionReferences`（目前沒有標記作業，回空集合）。**規劃**：拿掉 `NoSessionReferences` 與建構參數 `references`，`purge_login_sessions(references)` 改成必填參數；`service/session_references.py` 的 `load_session_references(app)` 依 `app/worker.py` 的 `SESSION_REFERENCE_SOURCES` 載入每一個來源、合成一個 checker（取聯集），沒有登記任何來源時丟 `RuntimeError`，不當成「沒有引用」 |
 | `google_flow.py` | `GoogleOidcFlow`：登入與連結共用的 Google 流程，組 `GoogleOidcClient`（部署沒有設定 Google 時丟 `409`）、簽發流程 cookie（`state`、`nonce`、PKCE verifier、到期時刻，加上用途 `intent`（`login`、`link`、`change`）與連結、更換時綁定的帳號與登入狀態；連結用途的 `state` 以 `link.` 開頭，更換用途以 `change.` 開頭）、讀回並比對 `state` 與用途（`read`，不連 Google；用途不符、連結或更換的 cookie 缺綁定，或沒有用途欄卻要讀成連結或更換，一律當成流程不成立）、向 Google 換 ID token（`identify`；連結與更換時另收呼叫者的綁定，cookie 的綁定不符就在連 Google 之前丟出），以及以模組內函式 `display_email` 把 Google 回報的 Email 經 `normalize_email` 轉成顯示用 Email（超過 254 字為空值）；`identify` 的結果另帶 `recorded_email`，是稽核紀錄與通知信用的 Email，一定有值：顯示用 Email 為空時改用 `fold_email` 摺疊後的原值（摺疊後是空字串時用原值），截到 1024 字。唯讀屬性 `enabled` 表示部署有沒有設定 Google；依賴工廠 `get_google_oidc_flow`。建構子帶可注入的 `clock`，見下方摺疊區塊 |
 | `google.py` | `GoogleLoginService`（經 `GoogleOidcFlow` 以用途 `login` 開始與讀回流程；用途不是 `login` 的流程 cookie 一律當成流程不成立；已連結的帳號登入時更新 `google_email`；自動連結只對還沒連結任何 Google 帳號的帳號，經帳號寫入入口（`may_sign_in` 加讀到的憑證與 Email）鎖列重讀之後以 `link_google` 一併寫入，在同一筆交易、撤銷全部登入狀態之前以 `delete_for_user` 取消待驗證的 Email 變更，並以 `AuditRecorder` 寫 `user.google_linked`（操作者是被連結的帳號自己、角色取鎖住重讀的那一列）；已連結帳號的登入不取消；`EmailChangeRequestRepository` 可由建構子的關鍵字參數注入，失敗時由請求的 session 依賴 rollback）、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
 | `google_link.py` | `GoogleLinkService`（`begin`、`complete`）與依賴工廠 `get_google_link_service`：`begin` 依序判斷部署有設定 Google（`GoogleOidcFlow.enabled`）、帳號還沒有連結 Google、帳號有本地密碼時經 `ReauthLimitService` 驗現有密碼，都通過才建立流程，流程 cookie 綁定呼叫者的帳號與登入狀態；`complete` 先核對流程 cookie 是連結用途且綁定呼叫者這一段（不符就不連 Google），再在交易外向 Google 換 ID token，之後於一筆交易依序確認那個 Google 帳號沒有連到別的帳號、呼叫者還沒連結，再寫入 `google_subject`、`google_email`，清掉 `hashed_password`、`credential_version` 加一、以 `delete_for_user` 取消待驗證的 Email 變更、以 `revoke_all` 撤銷全部登入狀態、以 `AuditRecorder` 寫 `user.google_linked`（`previous_google_email` 為空、`new_google_email` 是 `recorded_email`）並 commit；不看 Google 的 Email 是否相同或已驗證，**不作廢設定密碼連結**。流程不成立、用途或綁定不符、Google 驗證不通過、那個 Google 帳號已連結到別的帳號（含唯一限制撞到）、呼叫者已經連結過，一律 rollback 後丟同一個 `400`，登入狀態不變；寫入前經帳號寫入入口（`may_sign_in` 加讀到的憑證，Google 連結必須仍是空的）鎖列重讀，不成立時 rollback 後丟 `409`，之後以 `link_google` 寫入 |
@@ -1175,7 +1175,7 @@ sequenceDiagram
   loop 每一批，直到選不到或 timer() - started 達時間預算
     Svc->>Repo: ended_session_batch(..., 500)
     Repo->>DB: SELECT id WHERE source_info IS NOT NULL AND 三個條件任一 ORDER BY id LIMIT 500
-    Svc->>Ref: referenced(db, ids)（預設回空集合）
+    Svc->>Ref: referenced(db, ids)（預設回空集合；規劃：查標記歷程引用了哪幾筆，查詢失敗時這一批什麼都不刪）
     Svc->>Repo: delete_sessions(沒被引用的)、scrub_source_info(被引用的)
     Repo->>DB: DELETE 延續憑證、DELETE 登入狀態、UPDATE source_info = NULL
     Svc->>DB: commit
@@ -3674,7 +3674,7 @@ sequenceDiagram
 - **約束命名**：命名規則只取第一欄，這九張表會撞名，所以每一個唯一、部分唯一、索引、FK 都在 model 上給完整名稱，CHECK 給短名由命名規則補上表名；名稱都不超過 63 個字元。JSON 欄（`target_agreement_overrides`、`answer_payload`、`result_snapshot`）是 `JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")`，Python 的 `None` 存成 SQL `NULL`，NOT NULL 與 CHECK 才擋得住。
 - **常數**：`work_states.py` 放各表 CHECK 的值：`RUN_TYPES`、`CYCLE_CLOSE_REASONS`、`IAA_COMPUTATION_STATUSES`、`ANNOTATION_RECORD_STATUSES`、`SUBMISSION_STATUSES`、`HISTORY_ACTIONS`（八個）與 `ANSWER_CHANGING_ACTIONS`（`submitted`、`modified`、`adjudicated`）；model 的 CHECK 由它們推出，文字與 migration 的字面一致。
 - **答案隔離**：九張表都沒有標準答案；`annotation_record.answer_payload` 是標記員自己的作答，`submission` 不存答案也不存結果。本節的查詢都不 JOIN `dataset_item_private`。
-- **還沒有的**：`dataset` 組的表還沒有，`task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 先不帶 FK；`annotation_history_event` 還沒有寫入者，所以 `account` 的 `SessionReferenceChecker` 還沒有接上（[§已知限制](#已知限制)）。
+- **還沒有的**：`dataset` 組的表還沒有，`task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 先不帶 FK；`annotation_history_event` 還沒有寫入者，所以 `account` 的 `SessionReferenceChecker` 還沒有接上（[§已知限制](#已知限制)）；寫入、讀取與接線的規劃見 [§標記歷程](#標記歷程)。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
@@ -3751,6 +3751,75 @@ classDiagram
 ```
 
 其餘七個 model 的欄位見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七，表與表的 FK 見[候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)。
+
+### 標記歷程
+
+**本節是規劃，還沒有程式。** `annotation_history_event` 的唯一寫入函式與唯一讀取出口，04-01 的處理狀況、04-02 的操作紀錄與定稿卡共用；03-03 標記結果的審核歷程是同一個出口之後的第二個用途。沒有端點；存草稿、提交、審核、仲裁與例外收尾各自的功能在自己的交易裡呼叫寫入函式，各頁的端點經讀取出口取得資料。
+
+- **寫入**：`service/history_writer.py` 的 `record_history(db, write)`。一個 `HistoryWrite` 是一個人的一次動作，可以帶好幾筆事件、跨好幾個名額。在呼叫端的交易裡鎖住名額（依 `id` 遞增）、依序編 `event_no`、寫入並 flush，不 commit。檢查不過丟 `HistoryEntryError`，它是呼叫端的程式錯誤，不是使用者可修正的拒絕；訊息只有原因代碼、動作與固定名單裡的鍵名，不含內容，也不帶使用者打的鍵名。每一個角色的每一次動作都必帶起算時間；耗時只放第一筆，其餘留空。快照的形狀由 `answer_values.py` 依輸出類型目錄的 `presentation` 與 `answer_rules` 檢查，形狀的本體在字典；只有標記員提交時「無法判定」的理由必填，其他動作的快照可以沒有理由、清單可以是空的。操作者的角色必須和成員資格那一列相同。函式不判斷重複：呼叫端鎖到名額之後先看自己的狀態，重送時不呼叫。
+- **誰看得到什麼**：`history_visibility.py` 的 `level_for(viewer, unit, event)` 是唯一的判斷，純函式，只回四級之一：看不到、只有事件列、加上內容、再加上耗時。輸入是檢視者目前的作用角色、名額與回合的狀態、檢視者和這個審核單位的關係 `ReviewStanding`（四個布林，預設全部是否）。缺任何一個事實，結果就是看得到最少的那一級。之後的用途「標記結果」（03-03 的審核歷程）加在同一個函式與同一個讀取出口，只給審核員與專案負責人；沒有指定用途時照操作紀錄的規則。
+- **讀取**：`service/history_reader.py` 的 `HistoryReader`。`viewer(...)` 自己查有效的成員資格，查不到回 `None`；`timeline(viewer, assignment_id)` 讀一筆資料在同一次執行裡的事件；`activity(viewer, assignment_ids)` 一次讀一頁至多 100 個名額的最後動作、最後活動時間與累計耗時（累計只給這個單位自己的審核員），並把同一筆資料的其他名額算進判斷，結論和 `timeline` 一致。先只讀不含內容的欄位、判完級別，才讀看得到內容的那幾筆的快照與理由，所以看不到的內容不離開資料庫。回傳型別分三層，看不到的欄位在型別上就不存在，不以空值代替；看得到內容的才另有來源識別與只在那一次回應有效、以帳號為準的操作者序號，端點不輸出這兩項。
+- **審核那一側的事實**：模組層常數 `REVIEW_STANDINGS` 是唯一的接點，目前回空的結果。審核、仲裁與例外的功能換掉它的實作，`HistoryReader` 與判斷規則不動。
+- **揭露**：`round_reveal.py` 的 `is_round_revealed(run_type, completed_at)`。試標回合的 `completed_at` 有值就是已揭露；04-01 的試標歷史回饋與歷程共用這一個函式。
+- **只有一個出口**：`tests/lint/test_history_access.py` 掃描 `app/`，`AnnotationHistoryEvent` 只准出現在 `models/` 與 `repository/history.py`，docstring 以外的字串 `annotation_history_event` 只准在 model；`HistoryRepository` 只准 `history_writer.py`、`history_reader.py`、`history_session_references.py` import；`HistoryViewer` 只准 `history_reader.py` 建立，`app/` 不得給 `HistoryReader` 傳 `standings=`。
+- **登入紀錄的引用**：`service/history_session_references.py` 的 `HistorySessionReferences.referenced(db, session_ids)` 用 worker 的同步 Session，只回被引用的登入紀錄識別碼。`app/worker.py` 的 `SESSION_REFERENCE_SOURCES` 以字串登記它，`account` 的每日工作載入；兩個模組不互相 import，不加 `ignore_imports`。
+- **資料庫**：觸發器、索引與耗時組合見[候選資料表字典](./data-table-dictionary.mdx)的 `annotation_history_event`。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Service | `service/history_writer.py` | `record_history` |
+| Service | `service/history_reader.py` | `HistoryReader`、Protocol `ReviewStandingSource`、`NoReviewStandings`、`REVIEW_STANDINGS` |
+| Service | `service/history_session_references.py` | `HistorySessionReferences` |
+| Repository | `repository/history.py` | `HistoryRepository`（非同步）與 `referenced_sessions`（同步） |
+| 規則 | `answer_values.py` | 作答五種形狀的檢查，讀寫作答的功能共用 |
+| 規則 | `history_visibility.py`、`history_activity.py`、`round_reveal.py` | 純函式：級別、最後動作與累計耗時、揭露 |
+| 型別 | `history_types.py` | 寫入的輸入、讀取的回傳、`HistoryEntryError` |
+| Model | `models/history_events.py` | `AnnotationHistoryEvent` |
+
+```mermaid
+classDiagram
+  direction LR
+  class record_history {
+    <<service history_writer.py 模組層函式>>
+    +record_history(db AsyncSession, write HistoryWrite) tuple~UUID~
+  }
+  class HistoryReader {
+    <<service history_reader.py>>
+    +viewer(task_id UUID, user_id UUID, acting_role TaskRole) HistoryViewer | None
+    +timeline(viewer HistoryViewer, assignment_id UUID) tuple~HistoryRow~
+    +activity(viewer HistoryViewer, assignment_ids Collection~UUID~) Mapping~UUID, UnitActivity~
+  }
+  class ReviewStandingSource {
+    <<Protocol>>
+    +standings(db AsyncSession, viewer HistoryViewer, assignment_ids Collection~UUID~) Mapping~UUID, ReviewStanding~
+  }
+  class history_visibility {
+    <<純函式>>
+    +level_for(viewer HistoryViewer, unit UnitFacts, event EventFacts) HistoryLevel
+  }
+  class HistorySessionReferences {
+    <<service 同步>>
+    +referenced(db Session, session_ids Sequence~UUID~) set~UUID~
+  }
+  class HistoryRepository {
+    <<repository>>
+    +lock_units(task_id, assignment_ids) dict~UUID, UUID~
+    +member_role(task_id, membership_id) TaskRole | None
+    +last_event_nos(units) dict~UUID, int~
+    +units_of_items(task_id, assignment_ids) list~UnitRow~
+    +headers(units) list~EventHeader~
+    +contents(event_ids) dict~UUID, EventContent~
+  }
+  class referenced_sessions {
+    <<repository history.py 模組層函式，同步>>
+    +referenced_sessions(db Session, session_ids Sequence~UUID~) set~UUID~
+  }
+  record_history --> HistoryRepository
+  HistoryReader --> HistoryRepository
+  HistoryReader --> ReviewStandingSource
+  HistoryReader ..> history_visibility
+  HistorySessionReferences --> referenced_sessions
+```
 
 ### 試標 IAA 計算
 
@@ -4724,7 +4793,7 @@ flowchart TD
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| 組裝點 | `app/worker.py` | `DAILY_JOBS` 是唯一的登記清單；以 `build_beat_schedule(DAILY_JOBS, settings.daily_jobs_utc_time, utc_now)` 寫進 `conf.beat_schedule`，`conf.beat_scheduler` 指向 `LabelSuiteScheduler`，呼叫 `install_daily_job_log(DAILY_JOBS)`。task 以字串引用，不 import 業務模組，不需要 `ignore_imports` |
+| 組裝點 | `app/worker.py` | `DAILY_JOBS` 是唯一的登記清單；以 `build_beat_schedule(DAILY_JOBS, settings.daily_jobs_utc_time, utc_now)` 寫進 `conf.beat_schedule`，`conf.beat_scheduler` 指向 `LabelSuiteScheduler`，呼叫 `install_daily_job_log(DAILY_JOBS)`。task 以字串引用，不 import 業務模組，不需要 `ignore_imports`。**規劃**：`SESSION_REFERENCE_SOURCES` 以同樣的字串寫法列出「誰還引用登入紀錄」的來源，寫進 `conf.session_reference_sources`，見 [§標記歷程](#標記歷程) |
 | 登記 | `app/scheduler/jobs.py` | `DailyJob` 是凍結的 dataclass：`name`（`^[a-z][a-z0-9_]{0,63}$`）、`task`（Celery 註冊名稱）、`soft_time_limit`（預設 270）、`time_limit`（預設 300，超過 300 拒絕）；建構時不合格就丟 `ValueError`。`build_beat_schedule` 每支一個 `crontab(minute, hour, nowfun=clock)`，`options` 帶 `queue="default"` 與兩個時間上限，不帶參數、不設 `expires`；名稱重複丟 `ValueError` |
 | 觸發 | `app/scheduler/beat.py` | `LabelSuiteScheduler` 繼承 `PersistentScheduler`：`setup_schedule()` 寫一行 `INFO` `scheduler=enabled at=<HH:MM>Z jobs=<名稱>`（不寫在 `__init__`，lazy 建構時不寫）；每次 `tick` 先更新存活心跳檔 `HEARTBEAT_PATH`（`/tmp/label-suite-beat.alive`，可由建構參數 `heartbeat_path` 覆寫）再照常檢查。補觸發靠 shelve 狀態檔記的 `last_run_at` |
 | 觀測 | `app/scheduler/observability.py` | `install_daily_job_log(jobs)` 接 `task_prerun`、`task_success`、`task_retry`、`task_failure` 四個 signal，只對登記的 task 寫 `dailyJob=` 行；在 `celery.app.trace` 與 `celery.beat` 掛 logging filter，見 [§log 安全規則](#log-安全規則)。重複呼叫以最後一次的清單為準 |
@@ -4915,7 +4984,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 其他模組顯示已刪除的使用者 | 目前只有使用者管理的列表與異動紀錄會回 `deletedCode`；任務成員、標記、審核、資料集與角色設定的操作紀錄要顯示同一個「已刪除的使用者 #短碼」時，要經 `account` service 的公開函式取得短碼，不直接讀 `users` | 第一個顯示其他使用者的 `task` 或 `dataset` change |
 | 稽核紀錄裡別的對象帶著這個人的個資 | 帳號刪除只清 `target_type = 'user'`、目標是這個帳號的紀錄；之後有模組在別的對象的紀錄登錄了某個人的個資欄位時，刪除那個人不會清到它 | 第一個登錄這類欄位的 change 要一併規劃刪除時怎麼找到它們 |
 | 本機開發（`pnpm run dev`）與 e2e 沒有 Redis | 登入失敗鎖定、現有密碼嘗試次數與換 Email 次數在那裡永遠放行，每次經過都寫一行 `loginLockout=unavailable`、`reauthLimit=unavailable` 或 `emailChangeLimit=unavailable` 的 `WARNING`；三種計數只由後端整合測試（假 store）與 CI 的 `backend-redis`（真 Redis）驗 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數) |
-| 引用登入狀態的判定只有預設實作 | `NoSessionReferences` 一律回「沒有引用」。指向 `account_session` 的兩張表裡，`annotation_history_event` 隨 [§標記作業資料](#標記作業資料) 落地但還沒有寫入者，`task_work_interval` 還沒落地，所以目前沒有任何列引用登入狀態，13 個月的清除照常整筆刪掉到期的登入狀態。兩張表的 FK 都是 `RESTRICT`：第一筆歷程事件寫入之後若 checker 還沒接上，刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | 第一個寫歷程事件的 change（標記工作區）在寫入之前實作 `SessionReferenceChecker` 並接線 |
+| 引用登入狀態的判定只有預設實作 | `NoSessionReferences` 一律回「沒有引用」。指向 `account_session` 的兩張表裡，`annotation_history_event` 隨 [§標記作業資料](#標記作業資料) 落地但還沒有寫入者，`task_work_interval` 還沒落地，所以目前沒有任何列引用登入狀態，13 個月的清除照常整筆刪掉到期的登入狀態。兩張表的 FK 都是 `RESTRICT`：第一筆歷程事件寫入之後若 checker 還沒接上，刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | 規劃見 [§標記歷程](#標記歷程)：在任何功能寫入事件之前接上查歷程的實作；`task_work_interval` 落地的 change 在 `SESSION_REFERENCE_SOURCES` 加一個來源 |
 | 標記作業的鎖順序只靠約定 | PostgreSQL 上，碰到標記作業資料的寫入交易都要照同一個順序拿列鎖：`task` → `task_membership` → `task_annotation_assignment`（一次多列時依 `id` 遞增）→ `annotation_record`，可以跳過某一層、不可以倒過來。成員停用與移除的交接（[§標記作業資料](#標記作業資料)）照這個順序；之後的存草稿與提交要先更新受派者的 `task_membership.last_activity_at`，再 `SELECT … FOR UPDATE` 名額（同時確認受派者仍是自己，不是就拒絕），最後寫紀錄。倒過來會與交接互相等待而死結；沒有工具檢查這個順序。SQLite 是整個檔案的寫入鎖，不會死結 | 標記工作區的存草稿與提交各自的 change 照做；程式審查核對 |
 | 試標 IAA 還沒有真正的算法，寫入順序只靠約定 | 沒開替身的部署（正式層，與沒設的 Lite 層），試標回合都會落在算失敗，重試也一樣，只能退回草稿。鎖的順序接在上一列之後：`submission` → `task_trial_round` → `task_trial_iaa_result`；人工重試先改回合再新增工作，不等既有的工作列。遺失的工作最久約一天才顯示為失敗，因為每日工作一天只跑一次（[§試標 IAA 計算](#試標-iaa-計算)） | 05-02 逐型 IAA 的 change 補上算法；程式審查核對順序 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
@@ -4942,6 +5011,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記歷程的寫入、讀取與登入紀錄的引用（規劃，待實作後依程式校正）：放在 `task`，不另開 `annotation` 模組；一個寫入函式、一個判斷級別的純函式、一個讀取出口，審核那一側的事實由 `REVIEW_STANDINGS` 一個接點提供、缺了就給最少；每日清除的引用來源由 `app/worker.py` 以字串登記，`NoSessionReferences` 移除；沒有新端點、不加 `ignore_imports`（[§標記歷程](#標記歷程)、[§account](#account)、[§每日排程](#每日排程)、[§已知限制](#已知限制)） | 第一個寫歷程的功能自己接上引用檢查 | [#774](https://github.com/label-suite/label-suite/issues/774) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽已落地並依實作校正：分層、交易順序、來源介面、抽樣與指派都和規劃相同；`lock_task` 鎖到之後再確認一次專案負責人，成員異動也受惠；概覽的讀取包在 `core/db.py` 新增的 `read_snapshot`；抽樣與指派用專案既有的 `asyncio.to_thread`；`Idempotency-Key` 的讀取搬到 `router/common.py` 共用（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 同日規劃列的「待實作後依程式校正」；`lock_task` 只靠 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽（規劃，待實作後依程式校正）：`task` 加一節，兩種發布共用一個交易與一份條件清單，沿用成員異動的鎖；資料集項目經只給識別碼的來源介面，替身只在 Lite 層；稽核登錄加 `task.status_changed`、設定加 `DATASET_SOURCE_STAND_IN_ENABLED`；`canManageLifecycle` 改看是不是專案負責人；沒有新的跨模組呼叫（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | `canManageLifecycle` 恆為否 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 一致性指標與預設門檻的登錄、目標門檻已落地並依實作校正：登錄、生效門檻、抽樣設定的讀寫、選項與重設都和規劃相同；`plan_resets` 與 `suggested_sampling` 移到 `task_settings_resets.py`，回傳的 `ResetPlan` 也帶重設標記，`StoredSettings` 因此也帶重設標記；三組選擇只換順序不算改變；達標判定、發布時的留存與「下一步」卡片還沒有（[§03-03 調整任務設定](#03-03-調整任務設定)、[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)） | 同日規劃列的「待實作後依程式校正」；`plan_resets` 放在 `task_settings_rules.py` | [#1115](https://github.com/label-suite/label-suite/issues/1115) |

@@ -1789,7 +1789,7 @@
      "name": "completed_at",
      "type": "timestamptz",
      "required": "nullable",
-     "note": "回合結束時間。來源：轉入「等待 IAA 確認」時寫一次"
+     "note": "回合結束時間。來源：轉入「等待 IAA 確認」時寫一次，之後不清空；有值就是這一回合已揭露"
     }
    ],
    "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**三個摘要欄構成一組跨欄位條件限制，DB 擋不住——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)、[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)、[05-02](/notes/specs/05-dataset/02-analysis-detail#資料欄位)"
@@ -2786,7 +2786,7 @@
      "name": "account_session_id",
      "type": "uuid",
      "required": "nullable",
-     "note": "可驗證的登入狀態；FK → account_session.id，RESTRICT。來源：不得由操作者或時間猜測補值",
+     "note": "可驗證的登入狀態；FK → account_session.id，RESTRICT；索引（規劃）。來源：不得由操作者或時間猜測補值",
      "fk": "account_session"
     },
     {
@@ -2799,7 +2799,7 @@
      "name": "output_key",
      "type": "varchar(120)",
      "required": "nullable",
-     "note": "動作所涉輸出類型。來源：整單位動作時為空"
+     "note": "動作所涉輸出類型。來源：已存草稿與已送出為空，其他六種動作必填（應用層，規劃）"
     },
     {
      "name": "reason",
@@ -2811,19 +2811,19 @@
      "name": "result_snapshot",
      "type": "jsonb",
      "required": "nullable",
-     "note": "結果快照；CHECK 三種改變答案的 action（submitted、modified、adjudicated）→ 非空；空值是 SQL NULL，不是 JSON 的 null，CHECK 才擋得住；Lite 層（SQLite）是 JSON 文字。來源：04-02：只有會改變答案的事件（提交、審核修正、仲裁定案）必須保存；必須排除原始文本與資料集欄位；差異在呈現時由相鄰兩筆計算、不另存"
+     "note": "結果快照；CHECK 三種改變答案的 action（submitted、modified、adjudicated）→ 非空；空值是 SQL NULL，不是 JSON 的 null，CHECK 才擋得住；Lite 層（SQLite）是 JSON 文字。來源：04-02：會改變答案的事件（提交、審核修正、仲裁定案）必須保存，改過答案的審核通過、無法裁決與例外收尾也要（應用層）；已存草稿與已排除一律沒有快照（應用層）；必須排除原始文本與資料集欄位；差異在呈現時由相鄰兩筆計算、不另存"
     },
     {
      "name": "started_at",
      "type": "timestamptz",
      "required": "nullable",
-     "note": "起算時間；CHECK 與 lead_time_ms 同時為空或同時非空。來源：04-02：一次作業只記一份；審核員一次送出多筆事件時只有第一筆帶"
+     "note": "起算時間；與 lead_time_ms 各自可空，有起算時間而沒有耗時＝量不到，兩者都空＝這一筆沒有自己的耗時（規劃：拿掉成對的 CHECK）。來源：04-02：一次作業只記一份；審核員一次送出多筆事件時只有第一筆帶"
     },
     {
      "name": "lead_time_ms",
      "type": "integer",
      "required": "nullable",
-     "note": "耗時；CHECK >= 0；見上。來源：04-02：頁面可見時間累計，切到背景暫停；不得用事件時間相減；登入狀態失效的時間不得當結束時間；算不出來就留空並顯示「未知」、不補推估值（不論原因）"
+     "note": "耗時；CHECK >= 0；與 started_at 的組合見字典。來源：04-02：頁面可見時間累計，切到背景暫停；不得用事件時間相減；登入狀態失效的時間不得當結束時間；算不出來就留空並顯示「未知」、不補推估值（不論原因）"
     },
     {
      "name": "occurred_at",
@@ -2856,7 +2856,7 @@
      "note": "來源：例外收尾；同上"
     }
    ],
-   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**append-only。** [04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位) 明寫「事件**永不刪除**，一般寫入路徑**只能追加**」。\n\n**`lead_time_ms` 不等於工時，兩個數不能共用一欄。** [04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位) 明寫「這裡的耗時**不等於工時**——工時由 03-03 那一側計算」，而那一側是 `task_work_interval`。\n\n**未提交的審核員草稿不產生事件。** [04-02](/notes/specs/04-annotation/02-annotation-workspace#盲審隔離還沒送出的判斷只有本人看得到) 的盲審隔離要求連「已有動作」都不得外洩，所以草稿**不寫歷程**——這是結構上的保證，不只是遮蔽。\n\n**規格來源**：[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位)、[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)"
+   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**append-only。** [04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位) 明寫「事件**永不刪除**，一般寫入路徑**只能追加**」。修改與刪除由兩層資料庫的觸發器擋（規劃）；寫入只經 `task` 的 `record_history`，讀取只經 `HistoryReader`（規劃）。\n\n**`lead_time_ms` 不等於工時，兩個數不能共用一欄。** [04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位) 明寫「這裡的耗時**不等於工時**——工時由 03-03 那一側計算」，而那一側是 `task_work_interval`。\n\n**未提交的審核員草稿不產生事件。** [04-02](/notes/specs/04-annotation/02-annotation-workspace#盲審隔離還沒送出的判斷只有本人看得到) 的盲審隔離要求連「已有動作」都不得外洩，所以草稿**不寫歷程**——這是結構上的保證，不只是遮蔽。\n\n**規格來源**：[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位)、[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)"
   },
   {
    "name": "task_export",
