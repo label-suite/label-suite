@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { SyntheticEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { plainClasses } from "@/test/plain-classes";
 import { attachUtilityCss } from "@/test/utility-css";
 
 import { Button, buttonSizeValues, buttonVariantValues } from "./button";
@@ -243,18 +244,13 @@ describe("Button warning-soft", () => {
 });
 
 describe("Button error-outline and 2xs", () => {
-  /** The classes of `button` without a variant prefix matching `pattern`. */
-  function plain(button: HTMLElement, pattern: RegExp): string[] {
-    return [...button.classList].filter((name) => !/^[a-z-]+:/.test(name) && pattern.test(name));
-  }
-
   it("draws error-outline with no fill and a 1.5px border and text in the error colour", () => {
     render(<Button variant="error-outline">Delete</Button>);
     const button = screen.getByRole("button", { name: "Delete" });
 
     // Only the class: jsdom, like a browser at device pixel ratio 1, computes 1.5px as 1px.
-    expect(plain(button, /^border/)).toEqual(["border-[1.5px]", "border-error"]);
-    expect(plain(button, /^bg-/)).toEqual(["bg-transparent"]);
+    expect(plainClasses(button, /^border/)).toEqual(["border-[1.5px]", "border-error"]);
+    expect(plainClasses(button, /^bg-/)).toEqual(["bg-transparent"]);
     expect(button).toHaveClass("text-error");
   });
 
@@ -271,12 +267,12 @@ describe("Button error-outline and 2xs", () => {
     render(<Button size="2xs">Delete</Button>);
     const button = screen.getByRole("button", { name: "Delete" });
 
-    expect(plain(button, /^h-/)).toEqual(["h-6.75"]);
-    expect(plain(button, /^p[xy]?-/).sort()).toEqual(["px-1.5", "py-0.5"]);
-    expect(plain(button, /^rounded/)).toEqual(["rounded-(--radius-sm)"]);
-    expect(plain(button, /^text-\(length:/)).toEqual(["text-(length:--text-label)"]);
-    expect(plain(button, /^font-/)).toEqual(["font-bold"]);
-    expect(plain(button, /^leading-/)).toEqual(["leading-(--leading-body-zh)"]);
+    expect(plainClasses(button, /^h-/)).toEqual(["h-6.75"]);
+    expect(plainClasses(button, /^p[xy]?-/)).toEqual(["px-1.5", "py-0.5"]);
+    expect(plainClasses(button, /^rounded/)).toEqual(["rounded-(--radius-sm)"]);
+    expect(plainClasses(button, /^text-\(length:/)).toEqual(["text-(length:--text-label)"]);
+    expect(plainClasses(button, /^font-/)).toEqual(["font-bold"]);
+    expect(plainClasses(button, /^leading-/)).toEqual(["leading-(--leading-body-zh)"]);
   });
 
   it("leaves error-soft as it was", () => {
@@ -287,7 +283,7 @@ describe("Button error-outline and 2xs", () => {
     );
     const button = screen.getByRole("button", { name: "Delete" });
 
-    expect(plain(button, /^bg-/)).toEqual(["bg-error-bg"]);
+    expect(plainClasses(button, /^bg-/)).toEqual(["bg-error-bg"]);
     expect(button).toHaveClass(
       "border",
       "border-error-border",

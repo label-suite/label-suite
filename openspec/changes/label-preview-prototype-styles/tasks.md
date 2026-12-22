@@ -35,7 +35,7 @@
 
 ## 2. 作答 chip（三種形態）
 
-- [ ] 2.1 先寫失敗的元件測試，再改 `AnswerChip`（D3、D4）：一般、較大（radio）與「無法判定」三種形態的圓角、字重、內距、間隔、行高、較大 chip 的圓點尺寸、「無法判定」方框尺寸與圓角，目標值見 ui-design §差異總表的 chip 各列；已勾時方框內是 Lucide `Check`（`aria-hidden`），不是實心方塊；`aria-pressed`、`aria-controls`、`data-testid`、可存取名稱與 2px focus 外框不變；同步改檔內「transparent pill」「dashed muted pill」的註解。路徑：`frontend/src/features/task-management/task-new/label-config/preview/answer-chip.tsx`、新增 `frontend/src/features/task-management/task-new/label-config/preview/answer-chip.test.tsx`；既有 `choice-previews.test.tsx`、`bypass-area.test.tsx`、`sequence-tagging-preview.test.tsx` 要仍通過 [@frontend-developer]
+- [x] 2.1 先寫失敗的元件測試，再改 `AnswerChip`（D3、D4）：一般、較大（radio）與「無法判定」三種形態的圓角、字重、內距、間隔、行高、較大 chip 的圓點尺寸、「無法判定」方框尺寸與圓角，目標值見 ui-design §差異總表的 chip 各列；已勾時方框內是 Lucide `Check`（`aria-hidden`），不是實心方塊；`aria-pressed`、`aria-controls`、`data-testid`、可存取名稱與 2px focus 外框不變；同步改檔內「transparent pill」「dashed muted pill」的註解。路徑：`frontend/src/features/task-management/task-new/label-config/preview/answer-chip.tsx`、新增 `frontend/src/features/task-management/task-new/label-config/preview/answer-chip.test.tsx`；既有 `choice-previews.test.tsx`、`bypass-area.test.tsx`、`sequence-tagging-preview.test.tsx` 要仍通過 [@frontend-developer]
 
 ## 3. 已標記清單的列與兩處「刪除」鈕
 
