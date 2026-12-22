@@ -89,7 +89,7 @@
 - [x] 6.7 故障注入：`tests/integration/task/test_task_create_dataset_rollback.py`，`[05-03-S52]`、「不知道有沒有成立時用同一個識別再送」。先數一次成功建立有幾個寫入點，再讓每一個與 commit 各失敗一次；每一次都看任務五張表、資料集五張表、稽核、三個命名空間與暫存目錄都是空的。驗證：兩輪通過 [@backend-developer]
 - [x] 6.8 新增 `DS/service/lineage.py`、`TK/service/dataset_lineage.py`、`TK/router/dataset_lineage.py`、`TK/schemas/dataset_lineage.py`，`pyproject.toml` 加對應的放行。先寫失敗的 `tests/integration/task/test_task_dataset_lineage.py`：`[05-03-S58]`、spec dataset-lineage 其餘六個 Scenario、dataset-protected-content「經由平台也試不出答案」。驗證：兩輪通過 [@backend-developer]
 - [x] 6.9 新增 `DS/service/orphan_files.py`、`DS/tasks.py`，在 `backend/app/worker.py` 登記每日工作。先寫失敗的 `tests/integration/dataset/test_orphan_files.py`：spec「沒有人用的檔案每天清掉」三個 Scenario、一次的上限到了隔天接著做；改 `tests/unit/test_scheduler_jobs.py`。驗證：兩輪通過（sd §沒人用的檔案） [@backend-developer]
-- [ ] 6.10 「重新產生契約」；新的必填欄位讓型別檢查失敗的前端測試資料，只在測試輔助檔補上。依實作校正 `error-codes.mdx`、`endpoint-authorization.mdx`、`backend-modules.mdx`。驗證：`tests/integration/test_exported_document.py`、`pnpm check:specs`、「後端檢查」、「前端檢查」通過；`git diff --name-only` 在 `frontend/src/` 只有 `api/generated/` 與測試檔 [@backend-developer]
+- [x] 6.10 「重新產生契約」；新的必填欄位讓型別檢查失敗的前端測試資料，只在測試輔助檔補上。依實作校正 `error-codes.mdx`、`endpoint-authorization.mdx`、`backend-modules.mdx`。驗證：`tests/integration/test_exported_document.py`、`pnpm check:specs`、「後端檢查」、「前端檢查」通過；`git diff --name-only` 在 `frontend/src/` 只有 `api/generated/` 與測試檔 [@backend-developer]
 
 ## 7. 第四段：部署設定（等 #1146 合併）
 

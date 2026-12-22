@@ -83,6 +83,7 @@ import type {
   TaskBasicInfoUpdate,
   TaskCreatedDataResponse,
   TaskCreationOptionsDataResponse,
+  TaskDatasetLineageDataResponse,
   TaskDetailDataResponse,
   TaskInvitationAcceptanceCreate,
   TaskInvitationAcceptanceDataResponse,
@@ -3464,6 +3465,11 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
 /**
  * Create a draft task from the four New Task steps, with its guideline attachments.
  *
+ * When ``payload.dataset`` and ``datasetFiles`` are sent, the task gets that dataset: the
+ * platform reads and classifies the files, seals the version and binds it, all or nothing
+ * with the task. The response then holds the platform's own record count and nothing else
+ * about the dataset.
+ *
  * The caller becomes the task's project leader. Sending the same creation again within
  * 24 hours returns the task it created without writing anything; sending other content
  * under the same key is a conflict. The task's configuration, guideline and settings
@@ -3480,7 +3486,13 @@ export const createTask = (
 if(createTaskBody.annotatorAttachments !== undefined) {
  createTaskBody.annotatorAttachments.forEach(value => formData.append(`annotatorAttachments`, value));
  }
+if(createTaskBody.datasetFiles !== undefined) {
+ createTaskBody.datasetFiles.forEach(value => formData.append(`datasetFiles`, value));
+ }
 formData.append(`payload`, createTaskBody.payload instanceof Blob ? createTaskBody.payload : new Blob([createTaskBody.payload], { type: 'application/json' }));
+if(createTaskBody.reviewEvidence !== undefined) {
+ createTaskBody.reviewEvidence.forEach(value => formData.append(`reviewEvidence`, value));
+ }
 if(createTaskBody.reviewerAttachments !== undefined) {
  createTaskBody.reviewerAttachments.forEach(value => formData.append(`reviewerAttachments`, value));
  }
@@ -3532,6 +3544,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Create a draft task from the four New Task steps, with its guideline attachments.
+ *
+ * When ``payload.dataset`` and ``datasetFiles`` are sent, the task gets that dataset: the
+ * platform reads and classifies the files, seals the version and binds it, all or nothing
+ * with the task. The response then holds the platform's own record count and nothing else
+ * about the dataset.
  *
  * The caller becomes the task's project leader. Sending the same creation again within
  * 24 hours returns the task it created without writing anything; sending other content
@@ -3913,6 +3930,137 @@ export const useCreateTaskBasicInfoImpact = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getCreateTaskBasicInfoImpactMutationOptions(options), queryClient);
     }
+
+/**
+ * Return which dataset version a task uses and the source files it came from.
+ *
+ * Only the task's project leaders get it, in any task status, and only for the version the
+ * task is bound to now; ``version`` is null for a task without a dataset. Neither digest
+ * can be used to tell whether two tasks have the same content. A task that does not exist,
+ * is archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Dataset Lineage
+ */
+export const getTaskDatasetLineage = (
+    taskId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskDatasetLineageDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-dataset-lineage`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskDatasetLineageQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-dataset-lineage`
+    ] as const;
+    }
+
+
+export const getGetTaskDatasetLineageQueryOptions = <TData = Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError = ErrorType<ErrorResponse>>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskDatasetLineageQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskDatasetLineage>>> = ({ signal }) => getTaskDatasetLineage(taskId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskDatasetLineageQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskDatasetLineage>>>
+export type GetTaskDatasetLineageQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return which dataset version a task uses and the source files it came from.
+ *
+ * Only the task's project leaders get it, in any task status, and only for the version the
+ * task is bound to now; ``version`` is null for a task without a dataset. Neither digest
+ * can be used to tell whether two tasks have the same content. A task that does not exist,
+ * is archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Dataset Lineage
+ */
+export function useGetTaskDatasetLineage<TData = Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskDatasetLineage>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskDatasetLineage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return which dataset version a task uses and the source files it came from.
+ *
+ * Only the task's project leaders get it, in any task status, and only for the version the
+ * task is bound to now; ``version`` is null for a task without a dataset. Neither digest
+ * can be used to tell whether two tasks have the same content. A task that does not exist,
+ * is archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Dataset Lineage
+ */
+export function useGetTaskDatasetLineage<TData = Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskDatasetLineage>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskDatasetLineage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return which dataset version a task uses and the source files it came from.
+ *
+ * Only the task's project leaders get it, in any task status, and only for the version the
+ * task is bound to now; ``version`` is null for a task without a dataset. Neither digest
+ * can be used to tell whether two tasks have the same content. A task that does not exist,
+ * is archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Dataset Lineage
+ */
+export function useGetTaskDatasetLineage<TData = Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return which dataset version a task uses and the source files it came from.
+ *
+ * Only the task's project leaders get it, in any task status, and only for the version the
+ * task is bound to now; ``version`` is null for a task without a dataset. Neither digest
+ * can be used to tell whether two tasks have the same content. A task that does not exist,
+ * is archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Dataset Lineage
+ */
+export function useGetTaskDatasetLineage<TData = Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskDatasetLineageQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Save a task's guideline: both groups' text and attachments, and whether it is shown.

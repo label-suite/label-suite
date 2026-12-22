@@ -3357,9 +3357,45 @@
         "title": "TaskCategoryOption",
         "type": "object"
       },
+      "TaskCreateDataset": {
+        "additionalProperties": false,
+        "description": "The declarations of the source files, in the order of the ``datasetFiles`` parts.\n\nAttributes:\n    files: One entry per source file.",
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCreateDatasetFileFields"
+            },
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "TaskCreateDataset",
+        "type": "object"
+      },
+      "TaskCreateDatasetFileFields": {
+        "additionalProperties": false,
+        "description": "What is declared for one source file.\n\nAttributes:\n    classification: The kind of every column.\n    review: The personal data review.",
+        "properties": {
+          "classification": {
+            "$ref": "#/components/schemas/TaskDatasetClassification"
+          },
+          "review": {
+            "$ref": "#/components/schemas/TaskDatasetReview"
+          }
+        },
+        "required": [
+          "classification",
+          "review"
+        ],
+        "title": "TaskCreateDatasetFileFields",
+        "type": "object"
+      },
       "TaskCreateFields": {
         "additionalProperties": false,
-        "description": "The four New Task steps as one request; every field is required.\n\nAttributes:\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    config: The whole step-two configuration (``input_type``, ``item_names``,\n        ``outputs``), keys in snake_case.\n    field_roles: Each dataset column and what it is used for.\n    list_title: The column shown as each record's title, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None`` when there is no thread.\n    row_source: The path to the records inside the dataset file.\n    dataset_record_count: How many records the browser counted.\n    sampling_value: Records sampled per round.\n    isolation_enabled: Whether data isolation is on.\n    annotator_guideline_text: The annotators' guideline text; may be empty.\n    reviewer_guideline_text: The reviewers' guideline text; may be empty.\n    force_guideline: Whether the guideline is shown before annotating starts.",
+        "description": "The four New Task steps as one request; every field but ``dataset`` is required.\n\nAttributes:\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    config: The whole step-two configuration (``input_type``, ``item_names``,\n        ``outputs``), keys in snake_case.\n    field_roles: Each dataset column and what it is used for.\n    list_title: The column shown as each record's title, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None`` when there is no thread.\n    row_source: The path to the records inside the dataset file.\n    dataset_record_count: How many records the browser counted; neither checked nor\n        used when source files are sent, because the platform counts them.\n    sampling_value: Records sampled per round.\n    isolation_enabled: Whether data isolation is on.\n    annotator_guideline_text: The annotators' guideline text; may be empty.\n    reviewer_guideline_text: The reviewers' guideline text; may be empty.\n    force_guideline: Whether the guideline is shown before annotating starts.\n    dataset: The declarations of the source files; ``None`` or left out for a task\n        without a dataset.",
         "properties": {
           "annotatorGuidelineText": {
             "title": "Annotatorguidelinetext",
@@ -3376,6 +3412,17 @@
             "additionalProperties": true,
             "title": "Config",
             "type": "object"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskCreateDataset"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "datasetRecordCount": {
             "title": "Datasetrecordcount",
@@ -3486,8 +3533,19 @@
       },
       "TaskCreatedData": {
         "additionalProperties": false,
-        "description": "The created task, or on a replay the task the first send created.\n\nAttributes:\n    task_id: The task ID.",
+        "description": "The created task, or on a replay the task the first send created.\n\nAttributes:\n    task_id: The task ID.\n    dataset_record_count: How many records the platform counted, or ``None`` for a task\n        without a dataset.",
         "properties": {
+          "datasetRecordCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datasetrecordcount"
+          },
           "taskId": {
             "format": "uuid",
             "title": "Taskid",
@@ -3495,7 +3553,8 @@
           }
         },
         "required": [
-          "taskId"
+          "taskId",
+          "datasetRecordCount"
         ],
         "title": "TaskCreatedData",
         "type": "object"
@@ -3541,7 +3600,7 @@
       },
       "TaskCreationLimits": {
         "additionalProperties": false,
-        "description": "The limits of the New Task steps.\n\nAttributes:\n    task_name_max_length: The most characters a task name may have.\n    dataset_file_max_bytes: The largest dataset file, in bytes.\n    dataset_min_records: The fewest records the merged dataset may have.\n    config_file_max_bytes: The largest settings file step two reads, in bytes.\n    item_name_max_length: The most code points of each item-pair name.\n    prefill_distinct_values_max: The most distinct values a single-label column\n        may seed.\n    guideline_text_max_length: The most code points of each guideline text.\n    guideline_attachments_max_count: The most attachments each guideline group may\n        have.\n    guideline_attachment_max_bytes: The largest guideline attachment, in bytes.",
+        "description": "The limits of the New Task steps.\n\nAttributes:\n    task_name_max_length: The most characters a task name may have.\n    dataset_file_max_bytes: The largest dataset file, in bytes.\n    dataset_min_records: The fewest records the merged dataset may have.\n    config_file_max_bytes: The largest settings file step two reads, in bytes.\n    item_name_max_length: The most code points of each item-pair name.\n    prefill_distinct_values_max: The most distinct values a single-label column\n        may seed.\n    guideline_text_max_length: The most code points of each guideline text.\n    guideline_attachments_max_count: The most attachments each guideline group may\n        have.\n    guideline_attachment_max_bytes: The largest guideline attachment, in bytes; also\n        the largest supporting document of a review.\n    dataset_files_max_count: The most source files of one dataset.\n    dataset_total_max_bytes: The most bytes of all source files together.\n    dataset_max_records: The most records of all source files together.\n    dataset_record_max_bytes: The most bytes one record takes in its file.\n    dataset_max_columns: The most first-level columns of one source file.\n    review_basis_max_length: The most code points of a review's reasons.",
         "properties": {
           "configFileMaxBytes": {
             "title": "Configfilemaxbytes",
@@ -3551,8 +3610,28 @@
             "title": "Datasetfilemaxbytes",
             "type": "integer"
           },
+          "datasetFilesMaxCount": {
+            "title": "Datasetfilesmaxcount",
+            "type": "integer"
+          },
+          "datasetMaxColumns": {
+            "title": "Datasetmaxcolumns",
+            "type": "integer"
+          },
+          "datasetMaxRecords": {
+            "title": "Datasetmaxrecords",
+            "type": "integer"
+          },
           "datasetMinRecords": {
             "title": "Datasetminrecords",
+            "type": "integer"
+          },
+          "datasetRecordMaxBytes": {
+            "title": "Datasetrecordmaxbytes",
+            "type": "integer"
+          },
+          "datasetTotalMaxBytes": {
+            "title": "Datasettotalmaxbytes",
             "type": "integer"
           },
           "guidelineAttachmentMaxBytes": {
@@ -3575,6 +3654,10 @@
             "title": "Prefilldistinctvaluesmax",
             "type": "integer"
           },
+          "reviewBasisMaxLength": {
+            "title": "Reviewbasismaxlength",
+            "type": "integer"
+          },
           "taskNameMaxLength": {
             "title": "Tasknamemaxlength",
             "type": "integer"
@@ -3589,7 +3672,13 @@
           "prefillDistinctValuesMax",
           "guidelineTextMaxLength",
           "guidelineAttachmentsMaxCount",
-          "guidelineAttachmentMaxBytes"
+          "guidelineAttachmentMaxBytes",
+          "datasetFilesMaxCount",
+          "datasetTotalMaxBytes",
+          "datasetMaxRecords",
+          "datasetRecordMaxBytes",
+          "datasetMaxColumns",
+          "reviewBasisMaxLength"
         ],
         "title": "TaskCreationLimits",
         "type": "object"
@@ -3734,6 +3823,260 @@
           "deletedCode"
         ],
         "title": "TaskCreatorData",
+        "type": "object"
+      },
+      "TaskDatasetClassification": {
+        "additionalProperties": false,
+        "description": "Every first-level column of one source file, in exactly one of four lists.\n\nLists and not an object keyed by column: a repeated key of an object would vanish while\nthe JSON is read.\n\nAttributes:\n    public: Columns anyone in the task may see.\n    answer: Ground-truth answers.\n    split: The column that declares the data split; at most one.\n    other: Personal or other protected data.",
+        "properties": {
+          "answer": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Answer",
+            "type": "array"
+          },
+          "other": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Other",
+            "type": "array"
+          },
+          "public": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Public",
+            "type": "array"
+          },
+          "split": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Split",
+            "type": "array"
+          }
+        },
+        "required": [
+          "public",
+          "answer",
+          "split",
+          "other"
+        ],
+        "title": "TaskDatasetClassification",
+        "type": "object"
+      },
+      "TaskDatasetLineageData": {
+        "additionalProperties": false,
+        "description": "Where the task's data came from.\n\nAttributes:\n    version: The version the task is bound to now, or ``None`` without a dataset.",
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskDatasetVersionData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "TaskDatasetLineageData",
+        "type": "object"
+      },
+      "TaskDatasetLineageDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskDatasetLineageData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskDatasetLineageDataResponse",
+        "type": "object"
+      },
+      "TaskDatasetReview": {
+        "additionalProperties": false,
+        "description": "The personal data review of one source file.\n\nAttributes:\n    outcome: What the creator states.\n    basis: The reasons; 1 to 500 characters without the white space around them.\n    evidence_index: Which ``reviewEvidence`` file supports it, or ``None``.",
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "evidenceIndex": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidenceindex"
+          },
+          "outcome": {
+            "enum": [
+              "no_sensitive_content",
+              "sensitive_fields_protected",
+              "deidentified_before_upload"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "basis",
+          "evidenceIndex"
+        ],
+        "title": "TaskDatasetReview",
+        "type": "object"
+      },
+      "TaskDatasetSourceData": {
+        "additionalProperties": false,
+        "description": "One source file.\n\nAttributes:\n    ordinal: Its source order, from 1.\n    name: Its file name.\n    digest: A digest under the platform's key and a random salt; not the file's SHA-256,\n        and another one even for the same file sent again.\n    record_path: Where the records are in it: ``$`` or an RFC 6901 pointer.\n    preprocessing_version: The version of the platform's reading rules.\n    item_count: How many records were taken from it; may be 0.",
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "itemCount": {
+            "title": "Itemcount",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "preprocessingVersion": {
+            "title": "Preprocessingversion",
+            "type": "string"
+          },
+          "recordPath": {
+            "title": "Recordpath",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ordinal",
+          "name",
+          "digest",
+          "recordPath",
+          "preprocessingVersion",
+          "itemCount"
+        ],
+        "title": "TaskDatasetSourceData",
+        "type": "object"
+      },
+      "TaskDatasetVersionData": {
+        "additionalProperties": false,
+        "description": "The dataset version a task is bound to.\n\nAttributes:\n    dataset_id: The dataset.\n    version_id: The version.\n    version_no: Its number within the dataset, from 1.\n    parent_version_no: The number of the version it was made from, or ``None``.\n    state: A task is only ever bound to a sealed version.\n    digest: A digest of the whole version, made like a source's; two versions of the same\n        content differ, so it cannot be used to compare them.\n    created_at: When the version was created (UTC).\n    sealed_at: When it was sealed (UTC).\n    item_count: How many records it holds.\n    sources: Its source files in source order, at most 10.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "datasetId": {
+            "format": "uuid",
+            "title": "Datasetid",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "itemCount": {
+            "title": "Itemcount",
+            "type": "integer"
+          },
+          "parentVersionNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentversionno"
+          },
+          "sealedAt": {
+            "format": "date-time",
+            "title": "Sealedat",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/TaskDatasetSourceData"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "state": {
+            "const": "sealed",
+            "title": "State",
+            "type": "string"
+          },
+          "versionId": {
+            "format": "uuid",
+            "title": "Versionid",
+            "type": "string"
+          },
+          "versionNo": {
+            "title": "Versionno",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "datasetId",
+          "versionId",
+          "versionNo",
+          "parentVersionNo",
+          "state",
+          "digest",
+          "createdAt",
+          "sealedAt",
+          "itemCount",
+          "sources"
+        ],
+        "title": "TaskDatasetVersionData",
         "type": "object"
       },
       "TaskDetailData": {
@@ -10695,7 +11038,7 @@
         ]
       },
       "post": {
-        "description": "Create a draft task from the four New Task steps, with its guideline attachments.\n\nThe caller becomes the task's project leader. Sending the same creation again within\n24 hours returns the task it created without writing anything; sending other content\nunder the same key is a conflict. The task's configuration, guideline and settings\nare checked again here, the same way the page checks them.",
+        "description": "Create a draft task from the four New Task steps, with its guideline attachments.\n\nWhen ``payload.dataset`` and ``datasetFiles`` are sent, the task gets that dataset: the\nplatform reads and classifies the files, seals the version and binds it, all or nothing\nwith the task. The response then holds the platform's own record count and nothing else\nabout the dataset.\n\nThe caller becomes the task's project leader. Sending the same creation again within\n24 hours returns the task it created without writing anything; sending other content\nunder the same key is a conflict. The task's configuration, guideline and settings\nare checked again here, the same way the page checks them.",
         "operationId": "createTask",
         "parameters": [
           {
@@ -10732,6 +11075,16 @@
                 "additionalProperties": false,
                 "properties": {
                   "annotatorAttachments": {
+                    "description": "Guideline attachments.",
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
+                  "datasetFiles": {
+                    "description": "JSON source files in source order; sent together with payload.dataset or not at all.",
                     "items": {
                       "format": "binary",
                       "type": "string"
@@ -10746,7 +11099,17 @@
                     },
                     "type": "string"
                   },
+                  "reviewEvidence": {
+                    "description": "Supporting documents; each is named by exactly one review's evidenceIndex.",
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
                   "reviewerAttachments": {
+                    "description": "Guideline attachments.",
                     "items": {
                       "format": "binary",
                       "type": "string"
@@ -11424,6 +11787,120 @@
           }
         },
         "summary": "Create Task Basic Info Impact",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-dataset-lineage": {
+      "get": {
+        "description": "Return which dataset version a task uses and the source files it came from.\n\nOnly the task's project leaders get it, in any task status, and only for the version the\ntask is bound to now; ``version`` is null for a task without a dataset. Neither digest\ncan be used to tell whether two tasks have the same content. A task that does not exist,\nis archived or that the caller holds no role in is reported as not found.",
+        "operationId": "getTaskDatasetLineage",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDatasetLineageDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Dataset Lineage",
         "tags": [
           "task"
         ]

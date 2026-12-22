@@ -1698,12 +1698,76 @@ export interface TaskCategoryOption {
   selection: TaskCategoryOptionSelection;
 }
 
+/**
+ * Every first-level column of one source file, in exactly one of four lists.
+ *
+ * Lists and not an object keyed by column: a repeated key of an object would vanish while
+ * the JSON is read.
+ *
+ * Attributes:
+ *     public: Columns anyone in the task may see.
+ *     answer: Ground-truth answers.
+ *     split: The column that declares the data split; at most one.
+ *     other: Personal or other protected data.
+ */
+export interface TaskDatasetClassification {
+  answer: string[];
+  other: string[];
+  public: string[];
+  split: string[];
+}
+
+export type TaskDatasetReviewOutcome = typeof TaskDatasetReviewOutcome[keyof typeof TaskDatasetReviewOutcome];
+
+
+export const TaskDatasetReviewOutcome = {
+  no_sensitive_content: 'no_sensitive_content',
+  sensitive_fields_protected: 'sensitive_fields_protected',
+  deidentified_before_upload: 'deidentified_before_upload',
+} as const;
+
+/**
+ * The personal data review of one source file.
+ *
+ * Attributes:
+ *     outcome: What the creator states.
+ *     basis: The reasons; 1 to 500 characters without the white space around them.
+ *     evidence_index: Which ``reviewEvidence`` file supports it, or ``None``.
+ */
+export interface TaskDatasetReview {
+  basis: string;
+  evidenceIndex: number | null;
+  outcome: TaskDatasetReviewOutcome;
+}
+
+/**
+ * What is declared for one source file.
+ *
+ * Attributes:
+ *     classification: The kind of every column.
+ *     review: The personal data review.
+ */
+export interface TaskCreateDatasetFileFields {
+  classification: TaskDatasetClassification;
+  review: TaskDatasetReview;
+}
+
+/**
+ * The declarations of the source files, in the order of the ``datasetFiles`` parts.
+ *
+ * Attributes:
+ *     files: One entry per source file.
+ */
+export interface TaskCreateDataset {
+  files: TaskCreateDatasetFileFields[];
+}
+
 export type TaskCreateFieldsConfig = { [key: string]: unknown };
 
 export type TaskCreateFieldsFieldRoles = {[key: string]: 'unused' | 'evidence' | 'input' | 'output'};
 
 /**
- * The four New Task steps as one request; every field is required.
+ * The four New Task steps as one request; every field but ``dataset`` is required.
  *
  * Attributes:
  *     name: The task name as typed.
@@ -1716,17 +1780,21 @@ export type TaskCreateFieldsFieldRoles = {[key: string]: 'unused' | 'evidence' |
  *     list_title: The column shown as each record's title, or ``None`` for automatic.
  *     thread_fields: The thread columns, or ``None`` when there is no thread.
  *     row_source: The path to the records inside the dataset file.
- *     dataset_record_count: How many records the browser counted.
+ *     dataset_record_count: How many records the browser counted; neither checked nor
+ *         used when source files are sent, because the platform counts them.
  *     sampling_value: Records sampled per round.
  *     isolation_enabled: Whether data isolation is on.
  *     annotator_guideline_text: The annotators' guideline text; may be empty.
  *     reviewer_guideline_text: The reviewers' guideline text; may be empty.
  *     force_guideline: Whether the guideline is shown before annotating starts.
+ *     dataset: The declarations of the source files; ``None`` or left out for a task
+ *         without a dataset.
  */
 export interface TaskCreateFields {
   annotatorGuidelineText: string;
   categories: string[];
   config: TaskCreateFieldsConfig;
+  dataset?: TaskCreateDataset | null;
   datasetRecordCount: number;
   fieldRoles: TaskCreateFieldsFieldRoles;
   forceGuideline: boolean;
@@ -1747,8 +1815,11 @@ export interface TaskCreateFields {
  *
  * Attributes:
  *     task_id: The task ID.
+ *     dataset_record_count: How many records the platform counted, or ``None`` for a task
+ *         without a dataset.
  */
 export interface TaskCreatedData {
+  datasetRecordCount: number | null;
   taskId: string;
 }
 
@@ -1775,17 +1846,30 @@ export interface TaskCreatedDataResponse {
  *     guideline_text_max_length: The most code points of each guideline text.
  *     guideline_attachments_max_count: The most attachments each guideline group may
  *         have.
- *     guideline_attachment_max_bytes: The largest guideline attachment, in bytes.
+ *     guideline_attachment_max_bytes: The largest guideline attachment, in bytes; also
+ *         the largest supporting document of a review.
+ *     dataset_files_max_count: The most source files of one dataset.
+ *     dataset_total_max_bytes: The most bytes of all source files together.
+ *     dataset_max_records: The most records of all source files together.
+ *     dataset_record_max_bytes: The most bytes one record takes in its file.
+ *     dataset_max_columns: The most first-level columns of one source file.
+ *     review_basis_max_length: The most code points of a review's reasons.
  */
 export interface TaskCreationLimits {
   configFileMaxBytes: number;
   datasetFileMaxBytes: number;
+  datasetFilesMaxCount: number;
+  datasetMaxColumns: number;
+  datasetMaxRecords: number;
   datasetMinRecords: number;
+  datasetRecordMaxBytes: number;
+  datasetTotalMaxBytes: number;
   guidelineAttachmentMaxBytes: number;
   guidelineAttachmentsMaxCount: number;
   guidelineTextMaxLength: number;
   itemNameMaxLength: number;
   prefillDistinctValuesMax: number;
+  reviewBasisMaxLength: number;
   taskNameMaxLength: number;
 }
 
@@ -1843,6 +1927,75 @@ export interface TaskCreationOptionsDataResponse {
 export interface TaskCreatorData {
   deletedCode: string | null;
   name: string | null;
+}
+
+/**
+ * One source file.
+ *
+ * Attributes:
+ *     ordinal: Its source order, from 1.
+ *     name: Its file name.
+ *     digest: A digest under the platform's key and a random salt; not the file's SHA-256,
+ *         and another one even for the same file sent again.
+ *     record_path: Where the records are in it: ``$`` or an RFC 6901 pointer.
+ *     preprocessing_version: The version of the platform's reading rules.
+ *     item_count: How many records were taken from it; may be 0.
+ */
+export interface TaskDatasetSourceData {
+  digest: string;
+  itemCount: number;
+  name: string;
+  ordinal: number;
+  preprocessingVersion: string;
+  recordPath: string;
+}
+
+/**
+ * The dataset version a task is bound to.
+ *
+ * Attributes:
+ *     dataset_id: The dataset.
+ *     version_id: The version.
+ *     version_no: Its number within the dataset, from 1.
+ *     parent_version_no: The number of the version it was made from, or ``None``.
+ *     state: A task is only ever bound to a sealed version.
+ *     digest: A digest of the whole version, made like a source's; two versions of the same
+ *         content differ, so it cannot be used to compare them.
+ *     created_at: When the version was created (UTC).
+ *     sealed_at: When it was sealed (UTC).
+ *     item_count: How many records it holds.
+ *     sources: Its source files in source order, at most 10.
+ */
+export interface TaskDatasetVersionData {
+  createdAt: string;
+  datasetId: string;
+  digest: string;
+  itemCount: number;
+  parentVersionNo: number | null;
+  sealedAt: string;
+  sources: TaskDatasetSourceData[];
+  state: 'sealed';
+  versionId: string;
+  versionNo: number;
+}
+
+/**
+ * Where the task's data came from.
+ *
+ * Attributes:
+ *     version: The version the task is bound to now, or ``None`` without a dataset.
+ */
+export interface TaskDatasetLineageData {
+  version: TaskDatasetVersionData | null;
+}
+
+export interface TaskDatasetLineageDataResponse {
+  code: string;
+  data: TaskDatasetLineageData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
 }
 
 export type TaskDetailDataAnnotationStage = typeof TaskDetailDataAnnotationStage[keyof typeof TaskDetailDataAnnotationStage] | null;
@@ -3096,10 +3249,26 @@ export type CreateTaskHeaders = {
 };
 
 export type CreateTaskBody = {
-  /** @maxItems 10 */
+  /**
+     * Guideline attachments.
+     * @maxItems 10
+     */
   annotatorAttachments?: (Blob | File)[];
+  /**
+     * JSON source files in source order; sent together with payload.dataset or not at all.
+     * @maxItems 10
+     */
+  datasetFiles?: (Blob | File)[];
   payload: Blob | File | string;
-  /** @maxItems 10 */
+  /**
+     * Supporting documents; each is named by exactly one review's evidenceIndex.
+     * @maxItems 10
+     */
+  reviewEvidence?: (Blob | File)[];
+  /**
+     * Guideline attachments.
+     * @maxItems 10
+     */
   reviewerAttachments?: (Blob | File)[];
 };
 
