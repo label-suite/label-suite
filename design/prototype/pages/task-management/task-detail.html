@@ -7901,7 +7901,7 @@ function interpolate(template, payload) {
         before: interpolate(t('samplingValueCountTpl'), { value: TASK_DATA.samplingValue }),
         after: interpolate(t('samplingValueCountTpl'), { value: nextSampling }) });
     }
-    var overrides = TASK_DATA.targetAgreementOverrides || {}; /* P9：完整的值，不進位，不足兩位小數補到兩位 */ var full = function(n) { var s = String(n), m = s.match(/e-(\d+)$/); /* 指數寫法展開成完整小數 */ if (m) s = Number(n).toFixed(Math.min(100, Number(m[1]) + (s.split('e')[0].split('.')[1] || '').length)); return /\.\d\d/.test(s) ? s : Number(s).toFixed(2); };
+    var overrides = TASK_DATA.targetAgreementOverrides || {}; /* P9：完整的值，不進位，不足兩位小數補到兩位 */ var full = function(n) { var parts = String(n).split('e-'), text = parts.length === 1 ? parts[0] : '0.' + '0'.repeat(Number(parts[1]) - 1) + parts[0].replace('.', ''), w = text.split('.'); return w[0] + '.' + (w[1] || '').padEnd(2, '0'); }; /* 指數寫法展開成零，與前端 formatFullThreshold 同 */
     newOutputTypes.forEach(function(outType) {
       var entry = getIaaEntry(outType);
       if (!entry || entry.notApplicable || !Number.isFinite(entry.defaultThreshold)) return;
