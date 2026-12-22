@@ -12,7 +12,7 @@ updatedAt: '2026-12-07'
 本文說明前端的十二條開發規範，由 `AGENTS.md` 的 Agent Rules Index 指過來；`AGENTS.md` 是規則本體，兩邊說法不同時以 `AGENTS.md` 為準，並回報給維護者。
 跨領域的規範在 [agent-rules.mdx](agent-rules.mdx)、後端在 [backend-agent-rules.mdx](backend-agent-rules.mdx)、授權與答案隔離在 [security-agent-rules.mdx](security-agent-rules.mdx)、API 契約與單一 HTTP 邊界在 [api-agent-rules.mdx](api-agent-rules.mdx)，這裡不重複。
 
-**`frontend/` 已存在，但在 CI 跑的只有 F1、F2、F3 與 F12 的檢查，以及 F5、F10 的一部分**（job 與指令寫在各條的「檢查方式」）；F4、F6 至 F9 與 F11 仍標「待建置」。標「待建置」就是字面意思：那些檢查還沒有寫，**不得因為這份文件存在就宣稱規則已被強制**。
+**`frontend/` 已存在，但在 CI 跑的只有 F1、F2、F3 與 F12 的檢查，以及 F5、F10 的一部分**（job 與指令寫在各條的「檢查方式」）；F4、F6 至 F9 與 F11 仍標「待建置」，其中 F6 的樣式數值另有不在 CI 跑的比對腳本。標「待建置」就是字面意思：那些檢查還沒有寫，**不得因為這份文件存在就宣稱規則已被強制**。
 
 每條規範的反例與檢查方式收在摺疊區塊，預設收起；適用路徑、禁止、正例與例外在表裡。
 
@@ -184,7 +184,7 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 
 :::note{title="F6 的反例與檢查方式" collapsible}
 - **反例**：`<div className="bg-[#6366F1]">`；`<path stroke="#e5e7eb" />`（改成 `currentColor` 或 `var(--color-border)`）；在 `src/styles/themes/neutral.css` 貼一份 shadcn 預設色值——那會變成第二個色值來源
-- **檢查方式**：**待建置**。可用 stylelint 或自寫腳本掃 `#[0-9a-f]{3,6}`、`rgb(`、Tailwind 原色 class 與任意值 class；對照層是否齊全要靠審查
+- **檢查方式**：畫面與原型的樣式數值用 `node scripts/compare-prototype-impl.mjs <change 目錄>/style-map.json` 比：照對照表的 selector 在瀏覽器量兩邊固定一組屬性的計算值，淺色與深色各一次，未登記的差異結束碼 1、沒有量成結束碼 2（對照格式與屬性組見腳本檔頭）。比對要有登入後的前端與各 change 自己的對照，所以 **CI 不跑**，由交付前自檢與驗收執行（規則在 `openspec/config.yaml` 的 apply 段）。寫死色碼的掃描仍**待建置**：可用 stylelint 或自寫腳本掃 `#[0-9a-f]{3,6}`、`rgb(`、Tailwind 原色 class 與任意值 class；對照層是否齊全要靠審查
 :::
 
 ### F7 圖示與 SVG
@@ -407,6 +407,7 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 畫面與原型的樣式一致由 `scripts/compare-prototype-impl.mjs` 量固定一組屬性判定（[F6](#f6-視覺基準與-design-token-的映射)） | 只列出過事的屬性，由 agent 自己記得量 | [#1163](https://github.com/label-suite/label-suite/issues/1163) |
 | 2026-12-16 | 頁碼式表格的網址一律記 `page`（從 1 起算）與 `limit`，不記 `offset`；頁次與 `offset` 的換算只在前端一個共用 hook 做（[F4](#f4-狀態的三個去處)） | 部分頁面的網址記 `offset`、由頁面自己換算 | [#1087](https://github.com/label-suite/label-suite/issues/1087) |
 | 2026-12-11 | 路由用 React Router v7，沿用資料路由（data mode）（[前提](#前提)） | 前提的 React Router v6 | [#881](https://github.com/label-suite/label-suite/issues/881) |
 | 2026-12-09 | 通知的中性型別只在 `components/ui/toast.tsx` 定義一次（`ToastNotice`），各處延伸它（[F5](#f5-重用與不過度抽象)） | 各處各自重寫通知型別 | [#998](https://github.com/label-suite/label-suite/issues/998) |
