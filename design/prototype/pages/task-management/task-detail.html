@@ -2410,6 +2410,7 @@
       readonlySuffix: '（唯讀）',
       execReasonsBothTitle: '兩個動作都需要',
       execReasonsOfficialOnlyTitle: '「開始正式標記」需要',
+      execReasonsTrialOnlyTitle: '「新增試標回合 R{n}」需要',
       iaaComputationPendingReason: 'IAA 計算中，完成後才能繼續',
       publishUndeterminedNote: 'R{round} 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合',
       nextStepTitleDraft: '下一步：新增試標回合 R1',
@@ -2423,6 +2424,7 @@
       nextStepGroupReminder: '提醒',
       nextStepValueDone: '已完成',
       nextStepCondPool: '正式標記池有剩餘',
+      nextStepCondTrialPool: '抽樣後正式標記池仍有剩餘',
       nextStepPoolLeftTpl: '剩餘 {count} 筆',
       nextStepCondAnnotatorsTpl: '啟用中標記者 ≥ {count}',
       nextStepCondReviewers: '啟用中審核員 ≥ 1',
@@ -2433,6 +2435,7 @@
       nextStepCondIaaAdvisory: 'IAA 未達目標',
       nextStepIaaAdvisoryTpl: 'IAA {alpha}，低於目標 {target}；只是提醒，不阻擋任何動作',
       nextStepCondIaaUndetermined: 'IAA 無法判定',
+      nextStepCondUnassigned: '沒有未指派的作業',
       nextStepCondSubmission: '標註全部送出',
       nextStepCondReview: '審核單位全部定稿',
       nextStepCondDispute: '爭議都已仲裁',
@@ -2460,6 +2463,7 @@
       panelLoadRetry: '重試',
       officialPoolEmptyReason: '正式標記池剩餘 0 筆，無法開始正式標記',
       draftPoolEmptyReason: '依目前抽樣數，發布後正式標記池將剩 0 筆，請調降抽樣數',
+      trialPoolExceededReasonTpl: '每回合抽樣 {n} 筆，超過目前可用的 {max} 筆。請調降抽樣筆數，至少要留 1 筆給正式標記。',
       iaaComputationFailedReason: 'IAA 計算失敗，請重試計算',
       trialRoundRevisionTitleTpl: '新增試標回合 R{round}：本輪修訂紀錄',
       trialRoundRevisionDesc: '建立下一個試標回合前，請記錄前一輪的發現與本輪的指引調整；若本輪未變更指引，請勾選並說明理由。',
@@ -2509,6 +2513,7 @@
       memberGapReviewerTpl: '審核員還差 {count} 位',
       memberGapAssignableReviewer: '至少需 1 位未被指定為仲裁者的啟用中審核員',
       memberGapJoiner: '、',
+      publishBlockJoiner: '；',
       yes: '是',
       no: '否',
       guidelineUploaded: '已上傳',
@@ -2685,7 +2690,8 @@
       completeBlockerDisputedNoData: '尚無審核資料，爭議須仲裁完畢後才能結案',
       completeBlockerQualityPending: '品質指標仍在計算中，完成後才能標記完成',
       completeBlockerQualityFailed: '品質指標計算失敗，無法標記完成',
-      trialBlockerSubmission: '本回合的標註未全部送出',
+      trialBlockerUnassignedTpl: '尚有 {count} 筆作業未指派',
+      trialBlockerSubmissionTpl: '尚有 {count} 筆標註未送出',
       trialBlockerReviewNoData: '尚無審核資料，所有審核單位須定稿後才能完成本回合',
       trialBlockerDisputedTpl: '尚有 {count} 個審核單位處於爭議中，須完成仲裁',
       trialBlockerDisputedNoData: '尚無審核資料，爭議須仲裁完畢後才能完成本回合',
@@ -3102,6 +3108,7 @@
       readonlySuffix: ' (Read-only)',
       execReasonsBothTitle: 'Needed for both actions',
       execReasonsOfficialOnlyTitle: '"Start official run" needs',
+      execReasonsTrialOnlyTitle: '"Add trial round R{n}" needs',
       iaaComputationPendingReason: 'IAA computation is in progress; you can continue once it finishes',
       publishUndeterminedNote: 'R{round} IAA cannot determine whether the target is met. You can start the official run directly, or add another trial round',
       nextStepTitleDraft: 'Next step: add trial round R1',
@@ -3115,6 +3122,7 @@
       nextStepGroupReminder: 'Reminder',
       nextStepValueDone: 'Done',
       nextStepCondPool: 'Official pool has items left',
+      nextStepCondTrialPool: 'Official pool still has items left after sampling',
       nextStepPoolLeftTpl: '{count} left',
       nextStepCondAnnotatorsTpl: 'Active annotators ≥ {count}',
       nextStepCondReviewers: 'Active reviewers ≥ 1',
@@ -3125,6 +3133,7 @@
       nextStepCondIaaAdvisory: 'IAA below target',
       nextStepIaaAdvisoryTpl: 'IAA {alpha} is below the target {target}; reminder only, nothing is blocked',
       nextStepCondIaaUndetermined: 'IAA cannot be determined',
+      nextStepCondUnassigned: 'No unassigned assignments',
       nextStepCondSubmission: 'All annotations submitted',
       nextStepCondReview: 'All review units finalized',
       nextStepCondDispute: 'All disputes arbitrated',
@@ -3152,6 +3161,7 @@
       panelLoadRetry: 'Retry',
       officialPoolEmptyReason: 'The official pool has 0 items remaining, so the official run cannot start',
       draftPoolEmptyReason: 'With the current sampling value the official pool would have 0 items left; lower the sampling value',
+      trialPoolExceededReasonTpl: 'The per-round sample count of {n} exceeds the {max} currently available. Lower it and leave at least 1 item for the official run.',
       iaaComputationFailedReason: 'IAA computation failed. Please retry the computation',
       trialRoundRevisionTitleTpl: 'Add trial round R{round}: revision note',
       trialRoundRevisionDesc: 'Before creating the next trial round, record what the previous round found and how the guideline changed. If the guideline is unchanged, check the box and give a reason.',
@@ -3201,6 +3211,7 @@
       memberGapReviewerTpl: 'reviewers need {count} more',
       memberGapAssignableReviewer: 'at least 1 active reviewer must not be designated as an arbiter',
       memberGapJoiner: '; ',
+      publishBlockJoiner: '; ',
       yes: 'Yes',
       no: 'No',
       guidelineUploaded: 'Uploaded',
@@ -3364,7 +3375,8 @@
       completeBlockerDisputedNoData: 'No review data yet; every dispute must be arbitrated before the task can be completed',
       completeBlockerQualityPending: 'Quality metrics are still being computed; wait for them before completing',
       completeBlockerQualityFailed: 'Quality metrics computation failed; cannot complete yet',
-      trialBlockerSubmission: 'Not all annotations for this round have been submitted',
+      trialBlockerUnassignedTpl: '{count} assignment(s) are still unassigned',
+      trialBlockerSubmissionTpl: '{count} annotation(s) are not yet submitted',
       trialBlockerReviewNoData: 'No review data yet; every review unit must be finalized before this round can complete',
       trialBlockerDisputedTpl: '{count} review unit(s) are still disputed and need arbitration',
       trialBlockerDisputedNoData: 'No review data yet; every dispute must be arbitrated before this round can finish',
@@ -6368,12 +6380,26 @@ function interpolate(template, payload) {
     return Math.max(TASK_DATA.datasetTotal - sampleCount, 0);
   }
 
-  /* FR-022: i18n key of the pool-zero reason that blocks the next publish
-     (draft R1 at the current sampling value, or the official run), else null. */
+  /* §試標回合 第 29 條: how many items the next round of the open cycle may
+     draw. Every round draws unused items and at least 1 stays for the official
+     run, so this is the pool minus 1. */
+  function getTrialDrawLimit() {
+    return Math.max(getOfficialPoolCount() - 1, 0);
+  }
+
+  /* FR-022: i18n key of the pool reason that blocks the next publish (draft R1
+     at the current sampling value, a later round that would use up the pool, or
+     the official run), else null. Render it with getPublishPoolBlockMessage(). */
   function getPublishPoolBlockKey(kind) {
     if (kind === 'official') return getOfficialPoolCount() === 0 ? 'officialPoolEmptyReason' : null;
-    if (TASK_DATA.status !== 'draft') return null;
-    return getReserveAfterSampling(Number(TASK_DATA.samplingValue) || 0) === 0 ? 'draftPoolEmptyReason' : null;
+    var sampleCount = Number(TASK_DATA.samplingValue) || 0;
+    if (TASK_DATA.status === 'draft') return getReserveAfterSampling(sampleCount) === 0 ? 'draftPoolEmptyReason' : null;
+    return sampleCount > getTrialDrawLimit() ? 'trialPoolExceededReasonTpl' : null;
+  }
+
+  function getPublishPoolBlockMessage(kind) {
+    var key = getPublishPoolBlockKey(kind);
+    return key ? interpolate(t(key), { n: Number(TASK_DATA.samplingValue) || 0, max: getTrialDrawLimit() }) : '';
   }
 
   function poolReasonHtml(key) {
@@ -7162,8 +7188,8 @@ function interpolate(template, payload) {
   }
 
   function nextStepGroup(key, rows) {
-    var titleKeys = { required: 'nextStepGroupRequired', both: 'execReasonsBothTitle', 'official-only': 'execReasonsOfficialOnlyTitle', reminder: 'nextStepGroupReminder' };
-    return { key: key, title: t(titleKeys[key]), rows: rows };
+    var titleKeys = { required: 'nextStepGroupRequired', both: 'execReasonsBothTitle', 'official-only': 'execReasonsOfficialOnlyTitle', 'trial-only': 'execReasonsTrialOnlyTitle', reminder: 'nextStepGroupReminder' };
+    return { key: key, title: interpolate(t(titleKeys[key]), { n: getTrialRounds().length + 1 }), rows: rows };
   }
 
   function escapeHtml(value) {
@@ -7205,8 +7231,10 @@ function interpolate(template, payload) {
     return (ids.length || forceDisabled ? ' disabled' : '') + (ids.length ? ' aria-describedby="' + ids.join(' ') + '"' : '');
   }
 
-  /* FR-008a / FR-008b: one row per completion condition, met / unmet from the same reducer the gate uses. */
+  /* FR-008a / FR-008b: one row per completion condition, met / unmet from the same reducer the gate uses.
+     `unassigned` is §試標完成條件 第 1 條 and has no counterpart in §結案條件. */
   var COMPLETION_ROW_DEFS = [
+    { key: 'unassigned', code: 'unassigned_assignments', labelKey: 'nextStepCondUnassigned', trialOnly: true },
     { key: 'submission', code: 'submission_incomplete', labelKey: 'nextStepCondSubmission' },
     { key: 'review', code: 'review_pending', labelKey: 'nextStepCondReview' },
     { key: 'dispute', code: 'disputed_units', labelKey: 'nextStepCondDispute' },
@@ -7218,7 +7246,7 @@ function interpolate(template, payload) {
     var detailData = window.LabelSuiteTaskDetailData;
     var trial = runType === 'dry_run';
     var blockers = detailData ? detailData.getTaskCompletionBlockers(getCompletionSignals(runType)) : [];
-    return COMPLETION_ROW_DEFS.filter(function(def) { return !(trial && def.officialOnly); }).map(function(def) {
+    return COMPLETION_ROW_DEFS.filter(function(def) { return trial ? !def.officialOnly : !def.trialOnly; }).map(function(def) {
       var blocker = blockers.filter(function(item) { return item.code === def.code; })[0];
       return blocker
         ? nextStepRow(def.key, 'unmet', t(def.labelKey), getBlockerMessage(blocker, trial))
@@ -7226,21 +7254,39 @@ function interpolate(template, payload) {
     });
   }
 
+  /* §試標回合 第 22–23 條: the member-count rows both publish actions need, in draft and in waiting_iaa_confirmation. */
+  function getMemberRows() {
+    var gaps = getMembershipGaps();
+    return [
+      nextStepRow('annotators', gaps.annotators.length ? 'unmet' : 'met', interpolate(t('nextStepCondAnnotatorsTpl'), { count: TASK_DATA.minAnnotators }),
+        gaps.annotators.length ? gaps.annotators.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getActiveAnnotatorMembers().length })),
+      nextStepRow('reviewers', gaps.reviewers.length ? 'unmet' : 'met', t('nextStepCondReviewers'),
+        gaps.reviewers.length ? gaps.reviewers.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getEffectiveReviewerIds(TASK_DATA.reviewerIds).length }))
+    ];
+  }
+
   /* waiting_iaa_confirmation rows (FR-010o-3 / FR-010o-4 / FR-022): IAA never blocks except while computing or failed. */
   function getWaitingGroups() {
     var currentRound = getCurrentTrialRound();
     var computationStatus = getRoundComputationStatus(currentRound);
     var officialPoolKey = getPublishPoolBlockKey('official');
+    var trialPoolKey = getPublishPoolBlockKey('dry');
     var groups = [];
+    var bothRows = getMemberRows();
     if (computationStatus !== 'done') {
       var isPending = computationStatus === 'pending';
-      groups.push(nextStepGroup('both', [nextStepRow('iaa-computed', 'unmet', t('nextStepCondIaaComputed'),
+      bothRows.unshift(nextStepRow('iaa-computed', 'unmet', t('nextStepCondIaaComputed'),
         t(isPending ? 'iaaComputationPendingReason' : 'iaaComputationFailedReason'), 'publishIaaReason',
-        isPending ? '' : '<button class="btn btn-secondary" type="button" id="retryIaaComputationBtn">' + t('retryIaaComputation') + '</button>')]));
+        isPending ? '' : '<button class="btn btn-secondary" type="button" id="retryIaaComputationBtn">' + t('retryIaaComputation') + '</button>'));
     }
+    groups.push(nextStepGroup('both', bothRows));
     groups.push(nextStepGroup('official-only', [officialPoolKey
-      ? nextStepRow('pool', 'unmet', t('nextStepCondPool'), t(officialPoolKey), 'publishPoolReason')
+      ? nextStepRow('pool', 'unmet', t('nextStepCondPool'), getPublishPoolBlockMessage('official'), 'publishPoolReason')
       : nextStepRow('pool', 'met', t('nextStepCondPool'), interpolate(t('nextStepPoolLeftTpl'), { count: getOfficialPoolCount() }))]));
+    /* §試標回合 第 29–30 條: a round that would use up the official pool is refused, never shrunk. */
+    groups.push(nextStepGroup('trial-only', [trialPoolKey
+      ? nextStepRow('trial-pool', 'unmet', t('nextStepCondTrialPool'), getPublishPoolBlockMessage('dry'))
+      : nextStepRow('trial-pool', 'met', t('nextStepCondTrialPool'), interpolate(t('nextStepPoolLeftTpl'), { count: getOfficialPoolCount() - Number(TASK_DATA.samplingValue) }))]));
     if (computationStatus === 'done') {
       var iaa = getPrimaryIaaResult();
       var target = Number(getPrimaryTargetAgreement());
@@ -7296,16 +7342,11 @@ function interpolate(template, payload) {
       noteHtml = '<p class="exec-action-readonly-note">' + t('reviewerHint') + '</p>';
     } else if (status === 'draft') {
       var draftPoolKey = getPublishPoolBlockKey('dry');
-      var gaps = getMembershipGaps();
       groups = [nextStepGroup('required', [
         draftPoolKey
-          ? nextStepRow('pool', 'unmet', t('nextStepCondPool'), t(draftPoolKey), 'publishPoolReason')
-          : nextStepRow('pool', 'met', t('nextStepCondPool'), interpolate(t('nextStepPoolLeftTpl'), { count: getReserveAfterSampling(Number(TASK_DATA.samplingValue) || 0) })),
-        nextStepRow('annotators', gaps.annotators.length ? 'unmet' : 'met', interpolate(t('nextStepCondAnnotatorsTpl'), { count: TASK_DATA.minAnnotators }),
-          gaps.annotators.length ? gaps.annotators.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getActiveAnnotatorMembers().length })),
-        nextStepRow('reviewers', gaps.reviewers.length ? 'unmet' : 'met', t('nextStepCondReviewers'),
-          gaps.reviewers.length ? gaps.reviewers.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getEffectiveReviewerIds(TASK_DATA.reviewerIds).length }))
-      ]), nextStepGroup('reminder', [nextStepRow('iaa-later', 'info', t('nextStepCondIaaLater'), t('nextStepIaaLaterValue'))])];
+          ? nextStepRow('pool', 'unmet', t('nextStepCondPool'), getPublishPoolBlockMessage('dry'), 'publishPoolReason')
+          : nextStepRow('pool', 'met', t('nextStepCondPool'), interpolate(t('nextStepPoolLeftTpl'), { count: getReserveAfterSampling(Number(TASK_DATA.samplingValue) || 0) }))
+      ].concat(getMemberRows())), nextStepGroup('reminder', [nextStepRow('iaa-later', 'info', t('nextStepCondIaaLater'), t('nextStepIaaLaterValue'))])];
       /* Q29: the same count as every other label and as publishDryRun(), so a
          task sent back to draft cannot show one number and publish another. */
       buttonsHtml = '<button class="btn btn-primary" type="button" id="publishDryRunBtn"' + nextStepGateAttrs(nextStepUnmetIds(groups, ['required'])) + '>' + t('publishDryRun') + ' R' + nextRound + '</button>';
@@ -7319,7 +7360,7 @@ function interpolate(template, payload) {
       groups = getWaitingGroups();
       buttonsHtml =
         '<button class="btn btn-primary" type="button" id="publishOfficialRunBtn"' + nextStepGateAttrs(nextStepUnmetIds(groups, ['both', 'official-only'])) + '>' + t('publishOfficialRun') + '</button>' +
-        '<button class="btn btn-secondary" type="button" id="publishDryRunBtn"' + nextStepGateAttrs(nextStepUnmetIds(groups, ['both'])) + '>' + t('publishDryRun') + ' R' + nextRound + '</button>' +
+        '<button class="btn btn-secondary" type="button" id="publishDryRunBtn"' + nextStepGateAttrs(nextStepUnmetIds(groups, ['both', 'trial-only'])) + '>' + t('publishDryRun') + ' R' + nextRound + '</button>' +
         /* Q29: the far right of the row (maintainer, 2026-11-12), secondary
            style, and deliberately NOT gated by the two execution buttons'
            conditions -- §狀態與轉換 第 11 條 says it is a third path that goes
@@ -13191,8 +13232,13 @@ function interpolate(template, payload) {
     if (poolKey) {
       /* FR-022(3): the pool reason never replaces the FR-010t member check. */
       var poolGaps = getMembershipGapMessages();
-      showToast(t(poolKey) + (poolGaps.length ? ' ' + t('toastPublishBlockedMembers') + poolGaps.join(t('memberGapJoiner')) : ''), true);
-      trackEvent('prototype_publish_failed', { reason: (kind === 'official' ? 'official_pool_empty' : 'draft_pool_empty') + (poolGaps.length ? '; member_gap: ' + poolGaps.join(', ') : '') });
+      var poolMessage = getPublishPoolBlockMessage(kind);
+      /* The joiner replaces the full stop a pool reason may end with. */
+      if (poolGaps.length) {
+        poolMessage = poolMessage.replace(/[。.]$/, '') + t('publishBlockJoiner') + t('toastPublishBlockedMembers') + poolGaps.join(t('memberGapJoiner'));
+      }
+      showToast(poolMessage, true);
+      trackEvent('prototype_publish_failed', { reason: { officialPoolEmptyReason: 'official_pool_empty', draftPoolEmptyReason: 'draft_pool_empty', trialPoolExceededReasonTpl: 'trial_pool_exceeded' }[poolKey] + (poolGaps.length ? '; member_gap: ' + poolGaps.join(', ') : '') });
       return false;
     }
     var result = validateSampling();
@@ -13321,23 +13367,29 @@ function interpolate(template, payload) {
     renderOverview();
   }
 
+  /* 'r{round}' of the open round; getDefaultProgressStage() would fall back to 'official'. */
+  function getDryRunStageId() {
+    return 'r' + ((getCurrentTrialRound() || {}).round || 1);
+  }
+
   /* issue singyichen/label-suite#1120 (D1): the dry_run submission signal is the current round's
-     progress flag (round-stamped, singyichen/label-suite#850), minus legally excluded assignments
-     (FR-005h) and with no unassigned dry-run work left. */
-  function getDryRunSubmissionComplete() {
+     progress flag (round-stamped, singyichen/label-suite#850). §試標完成條件 第 2 條 counts only
+     work assigned to active annotators: excluded assignments (第 9 條) and unassigned ones
+     (第 1 條, a row of its own) are left out. */
+  function getDryRunUnsubmittedCount() {
+    var stageId = getDryRunStageId();
+    var currentRound = getCurrentTrialRound() || {};
     var progress = readDryRunProgress();
-    if (!progress || progress.runType !== 'dry_run') return false;
-    if (progress.taskId && progress.taskId !== TASK_DATA.taskId) return false;
-    var activeRound = (getCurrentTrialRound() || {}).round || 1;
-    if ((progress.round >= 1 ? progress.round : 1) !== activeRound) return false;
-    var submitted = Number(progress.submittedSamples);
-    var total = Number(progress.totalSamples);
-    if (!Number.isFinite(submitted) || !Number.isFinite(total)) return false;
-    /* Dry-run stages are keyed 'r{round}'; getDefaultProgressStage() would fall back to 'official'. */
-    var stageId = 'r' + activeRound;
-    var effectiveTotal = total - getAssignmentCount(getExcludedForStage(stageId));
-    return effectiveTotal >= 1 && submitted >= effectiveTotal &&
-      getAssignmentCount(getUnassignedForStage(stageId)) === 0;
+    var hasProgress = Boolean(progress) && progress.runType === 'dry_run' &&
+      (!progress.taskId || progress.taskId === TASK_DATA.taskId) &&
+      'r' + (progress.round >= 1 ? progress.round : 1) === stageId &&
+      Number.isFinite(Number(progress.submittedSamples)) && Number(progress.totalSamples) >= 1;
+    var total = hasProgress ? Number(progress.totalSamples) : Number(currentRound.sampleCount) || 0;
+    var submitted = hasProgress ? Number(progress.submittedSamples) : 0;
+    var remaining = total - submitted - getAssignmentCount(getExcludedForStage(stageId)) -
+      getAssignmentCount(getUnassignedForStage(stageId));
+    /* No progress for this round means nothing was submitted yet; missing data is never completion. */
+    return Math.max(remaining, hasProgress ? 0 : 1);
   }
 
   /* FR-008b: live completion signals. Scoped to the given runType
@@ -13356,8 +13408,10 @@ function interpolate(template, payload) {
     var detailData = window.LabelSuiteTaskDetailData;
     var wsData = window.LabelSuiteAnnotationWorkspaceData;
     var submissionComplete;
+    var unsubmittedCount;
     if (runType === 'dry_run') {
-      submissionComplete = getDryRunSubmissionComplete();
+      unsubmittedCount = getDryRunUnsubmittedCount();
+      submissionComplete = unsubmittedCount === 0;
     } else {
       var officialProgress = ANNOTATION_PROGRESS && ANNOTATION_PROGRESS.official;
       var excluded = getAssignmentCount(getExcludedForStage('official'));
@@ -13398,6 +13452,7 @@ function interpolate(template, payload) {
     });
     var signals = {
       submissionComplete: submissionComplete,
+      unsubmittedCount: unsubmittedCount,
       reviewFinalized: units.length > 0 && unfinalized === 0,
       reviewUnfinalizedCount: units.length ? unfinalized : null,
       noDisputedUnits: units.length > 0 && disputed === 0,
@@ -13408,6 +13463,8 @@ function interpolate(template, payload) {
        done (a missing status reads as done), reusing the single singyichen/label-suite#783 derivation. */
     if (runType !== 'dry_run') {
       signals.qualityMetricsReady = getRoundComputationStatus(getCurrentTrialRound()) === 'done';
+    } else {
+      signals.unassignedCount = getAssignmentCount(getUnassignedForStage(getDryRunStageId()));
     }
     return signals;
   }
@@ -13419,8 +13476,8 @@ function interpolate(template, payload) {
   }
 
   /* issue singyichen/label-suite#1120 (FR-008a): same reducer for the trial round. The trial's own
-     submission reason is the legacy "submit all outputs" hint; the review
-     reasons are never phrased as an IAA problem (FR-010o-3). Condition 5
+     reasons carry the count that is still open (§試標完成條件 第 6 條) and
+     are never phrased as an IAA problem (FR-010o-3). Condition 5
      (quality metrics) stays official-only. */
   function getDryRunCompletionBlockers() {
     var detailData = window.LabelSuiteTaskDetailData;
@@ -13435,7 +13492,14 @@ function interpolate(template, payload) {
     if (blocker.code === 'exception_pool_pending') {
       return interpolate(t('completeBlockerExceptionPoolTpl'), { count: blocker.count });
     }
-    if (blocker.code === 'submission_incomplete') return t(trial ? 'trialBlockerSubmission' : 'completeBlockerSubmission');
+    if (blocker.code === 'unassigned_assignments') {
+      return interpolate(t('trialBlockerUnassignedTpl'), { count: blocker.count });
+    }
+    if (blocker.code === 'submission_incomplete') {
+      return trial
+        ? interpolate(t('trialBlockerSubmissionTpl'), { count: blocker.count })
+        : t('completeBlockerSubmission');
+    }
     if (blocker.code === 'review_pending') {
       return blocker.count === null || blocker.count === undefined
         ? t(trial ? 'trialBlockerReviewNoData' : 'completeBlockerReviewNoData')

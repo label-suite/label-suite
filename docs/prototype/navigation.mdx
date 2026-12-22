@@ -507,15 +507,15 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | 參數 | 哪一頁 | 作用 |
 |------|--------|------|
 | `sim_403` | `/task-management/task-detail` | 對一個**種子資料裡找得到**的任務模擬無權限（不是找不到） |
-| `sim_member_search` | `/task-management/task-detail` | 成員管理的「搜尋平台成員」：`loading` 停在骨架列、`error` 第一次搜尋失敗並顯示「重試」，按下後成功（`task-detail.html:9735`） |
-| `sim_invite_error` | `/task-management/task-detail` | 只認 `1`：「電子郵件邀請」寄送失敗，保留已填內容；格式與重複的錯誤也顯示在輸入框下方同一行，不需要這個參數（`task-detail.html:9841`） |
-| `sim_settings_save` | `/task-management/task-detail` | 設定分頁五個區塊按「儲存」：`error` 儲存失敗、變更都沒有生效、內容留著；`status_changed` 途中任務離開草稿，這次不存、區塊回到檢視；`conflict` 內容已過時，留在編輯、內容保留，「儲存」停用直到放棄變更（`task-detail.html:7859`） |
-| `sim_no_edit_settings` | `/task-management/task-detail` | 只認 `1`：專案負責人的「編輯任務設定」格被關掉。設定分頁五個區塊都不出現「編輯」，改寫「你沒有編輯任務設定的權限」（`task-detail.html:5546`） |
-| `sim_isolation_no_change` | `/task-management/task-detail` | 只認 `1`：資料隔離從沒變過，抽樣設定的「隔離異動」寫「尚無異動」；之後改了隔離並儲存，照常顯示那一筆（`task-detail.html:5239`） |
+| `sim_member_search` | `/task-management/task-detail` | 成員管理的「搜尋平台成員」：`loading` 停在骨架列、`error` 第一次搜尋失敗並顯示「重試」，按下後成功（`task-detail.html:9776`） |
+| `sim_invite_error` | `/task-management/task-detail` | 只認 `1`：「電子郵件邀請」寄送失敗，保留已填內容；格式與重複的錯誤也顯示在輸入框下方同一行，不需要這個參數（`task-detail.html:9882`） |
+| `sim_settings_save` | `/task-management/task-detail` | 設定分頁五個區塊按「儲存」：`error` 儲存失敗、變更都沒有生效、內容留著；`status_changed` 途中任務離開草稿，這次不存、區塊回到檢視；`conflict` 內容已過時，留在編輯、內容保留，「儲存」停用直到放棄變更（`task-detail.html:7900`） |
+| `sim_no_edit_settings` | `/task-management/task-detail` | 只認 `1`：專案負責人的「編輯任務設定」格被關掉。設定分頁五個區塊都不出現「編輯」，改寫「你沒有編輯任務設定的權限」（`task-detail.html:5558`） |
+| `sim_isolation_no_change` | `/task-management/task-detail` | 只認 `1`：資料隔離從沒變過，抽樣設定的「隔離異動」寫「尚無異動」；之後改了隔離並儲存，照常顯示那一筆（`task-detail.html:5251`） |
 | `sim_delete_error` | `/task-management/task-list` | 刪除任務時模擬失敗 |
 | `sim_hold` | `/account/verify-email` | 擋住驗證成功後的那一次導向，讓成功面板留在畫面上 |
 | `sim_logged_in` ／ `sim_logged_out` | `/account/login`、`/account/register`、`/account/forgot-password`、`/account/reset-password` | 見上。**只有這四頁呼叫 `redirectIfLoggedIn()`**；其餘 15 頁帶這兩個參數沒有作用 |
-| `sim_no_mail` | `/account/login`、`/account/register`、`/account/profile`、`/task-management/task-detail` | 只認 `1`：模擬這個部署沒有設定寄信服務。任務詳情的成員管理停用「電子郵件邀請」的輸入框與按鈕並說明原因（`task-detail.html:9892`）。登入頁隱藏「還沒有帳號？ 前往註冊」整列（`login.html:569`）；註冊頁不顯示表單，改顯示說明卡（`register.html:656`），說明卡的「回到登入」帶著同一個參數；個人設定的「變更」Email 不可點並多一行說明（`profile.html:1640`） |
+| `sim_no_mail` | `/account/login`、`/account/register`、`/account/profile`、`/task-management/task-detail` | 只認 `1`：模擬這個部署沒有設定寄信服務。任務詳情的成員管理停用「電子郵件邀請」的輸入框與按鈕並說明原因（`task-detail.html:9933`）。登入頁隱藏「還沒有帳號？ 前往註冊」整列（`login.html:569`）；註冊頁不顯示表單，改顯示說明卡（`register.html:656`），說明卡的「回到登入」帶著同一個參數；個人設定的「變更」Email 不可點並多一行說明（`profile.html:1640`） |
 | `sim_google_no_account` | `/account/login` | 只認 `1`：模擬用 Google 登入卻沒有對應帳號，進頁即顯示錯誤橫幅與那一句說明（`login.html:578`）；送出或換語言時收起 |
 
 ### 各頁專屬
@@ -531,7 +531,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `/admin/report-management` | `report`（回報編號，例如 `R-0043`）：打開那一筆的詳情；讀完就從網址拿掉，不記進工作頁籤 |
 | `/admin/user-management` | `role`（`user` \| `super_admin`，`user-management.html:961` 的 `VALID_URL_ROLES`；不在清單內的值忽略）、`q`、`status`、`limit`、`page`（從 1 起算，不記 `offset`） |
 | `/task-management/task-list` | `keyword`、`status`、`output_type`、`run_stage`、`task_role`、`limit`、`page`（從 1 起算，不記 `offset`）、`view`（認 `empty`、`error`、`skeleton`、`denied`）、`blocked`（一次性，`dataset_analysis` \| `task_create`，讀完即從網址拿掉；`task_create` 改寫成 `can_create=0`）、`can_create`（`0` 不畫「新增任務」）、`unauthorized`（一次性）、`sim_delete_error` |
-| `/task-management/task-detail` | **`task_id`（必填）**——沒帶就顯示找不到任務、說明網址沒有指定任務（`task-detail.html:5534`）；被規格書的 `PrototypeFrame` 用 iframe 嵌入時例外，照舊落到第一個示範任務。`task_role`（`project_leader` \| `reviewer` \| `annotator`，不給或不認得一律落到 `annotator`）；**`role` 是它的別名，`task_role` 優先**（`task-detail.html:5531`）、`status`、`view`（`error` 整頁載入失敗、`skeleton` 停在載入中的骨架，`:5537`）、`sim_403`、`sim_member_search`、`sim_invite_error`、`sim_settings_save`、`sim_no_edit_settings`、`sim_isolation_no_change`、`sim_no_mail`，以及 `URL_VIEW_STATE` 那 **19 個**畫面狀態參數（見下表） |
+| `/task-management/task-detail` | **`task_id`（必填）**——沒帶就顯示找不到任務、說明網址沒有指定任務（`task-detail.html:5546`）；被規格書的 `PrototypeFrame` 用 iframe 嵌入時例外，照舊落到第一個示範任務。`task_role`（`project_leader` \| `reviewer` \| `annotator`，不給或不認得一律落到 `annotator`）；**`role` 是它的別名，`task_role` 優先**（`task-detail.html:5543`）、`status`、`view`（`error` 整頁載入失敗、`skeleton` 停在載入中的骨架，`:5549`）、`sim_403`、`sim_member_search`、`sim_invite_error`、`sim_settings_save`、`sim_no_edit_settings`、`sim_isolation_no_change`、`sim_no_mail`，以及 `URL_VIEW_STATE` 那 **19 個**畫面狀態參數（見下表） |
 | `/annotation/annotation-list` | `role`（`reviewer` \| `project_leader` \| `annotator`：**清單本體只二分** `reviewer`／`annotator`（`annotation-list.html:1059`），`project_leader` 只改側欄那一項的名稱與角色標示（`:422`–`:425`））、`run_type`、`status`、`q`、`notice`（`no_actionable_review`，而且要同時 `role=reviewer`）、`entry`（只認 `nav`：不帶 `task_id` 時列出可挑的任務，不顯示「尚未選擇任務」，`annotation-list.html:1070`）、`view`（只認 `empty`，而且只在不帶 `task_id`、帶 `entry=nav` 時有作用：可挑的任務清單當成空的，顯示空狀態，`:1073`）、`limit`、`page`（從 1 起算，不記 `offset`） |
 | `/annotation/annotation-workspace` | **`task_id`（必填）**——解不到任務就導回清單（`annotation-workspace.config.js:7033`–`:7036`）、`role`（`reviewer` \| `project_leader` \| `annotator`）、`run_type`、`sample_id`；另外 **`status`、`q`、`limit`、`page`、`annotator_id`、`reviewer_id` 六個會被原封不動讀出再轉手回清單**（`page` 從 1 起算，不記 `offset`）（`buildListReturnUrl()`，`:1554`–`:1565`），工作區自己不用它們，但「返回清單」要去哪裡由它們決定 |
 | `/dashboard/dashboard` | `view`（`skeleton` \| `error`）、`scenario`（`annotator` \| `reviewer` \| `project_leader` \| `super_admin_data` \| `user`，而且 `dashboard.html` 要有對應的 `id="view-<值>"`）、`card_a`（只認 `off`：卡 A 不顯示、只剩卡 B、卡 C 與兩張卡的副標，`dashboard.js:16`；控制列的「卡 A 隱藏」開關會同步它） |
@@ -540,7 +540,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 ### `/task-management/task-detail` 的畫面狀態參數
 
-這一頁把 19 個參數**定義在一張表裡**（`task-detail.html:5401` 的 `URL_VIEW_STATE`），用 `params.get(entry.param)` 讀（`:5484`），載入時由 `applyViewStateFromUrl()` 套用（`:5586`）。切換六個分頁會留下瀏覽歷史，按上一頁回到前一個分頁；篩選、排序、頁碼與每頁筆數不留（`:5526`）。
+這一頁把 19 個參數**定義在一張表裡**（`task-detail.html:5413` 的 `URL_VIEW_STATE`），用 `params.get(entry.param)` 讀（`:5496`），載入時由 `applyViewStateFromUrl()` 套用（`:5598`）。切換六個分頁會留下瀏覽歷史，按上一頁回到前一個分頁；篩選、排序、頁碼與每頁筆數不留（`:5538`）。
 
 > ⚠️ **這種寫法逐字搜 `.get('<名稱>')` 搜不到。** 這一節第一版就因此漏掉其中 14 個（判例：[PR #399](https://github.com/label-suite/label-suite/pull/399) 的獨立審查）。要掃這一頁的參數，必須回去讀 `URL_VIEW_STATE` 本身。
 >
@@ -548,7 +548,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 >
 > | 位置 | 名字從哪來 | 宣告新參數？ |
 > | :--- | :--- | :--- |
-> | `task-management/task-detail.html:5480` | `URL_VIEW_STATE`（19 個） | 是——就是下表 |
+> | `task-management/task-detail.html:5492` | `URL_VIEW_STATE`（19 個） | 是——就是下表 |
 > | `annotation/annotation-workspace.config.js:1560` | `LIST_VIEW_STATE_KEYS`（`:1544`）＋ `LIST_IDENTITY_KEYS`（`:1552`） | 是——見 §各頁專屬 的工作區那一列 |
 > | `dataset/dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS`（`:2510`，只有 `s_state`） | 否，那個名字已在表上 |
 > | `shared/sidebar.js:892` | `oldParams.get(key)`，列舉既有鍵 | 否，只比對有沒有變 |
@@ -559,7 +559,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | 參數 | 管什麼 | 值 | 預設 |
 | :--- | :--- | :--- | :--- |
-| `tab` | 哪一個分頁 | 六個 panel 名 | `overview`。`restore: false` 的意思是**不由 `applyViewStateFromUrl()` 從網址還原**（`task-detail.html:5481`）——它由 `parseRole()`（`:5529`）自行讀並過角色閘；**照樣會被 `syncUrlToViewState()` 寫回網址**（`:5505` 不看 `restore`） |
+| `tab` | 哪一個分頁 | 六個 panel 名 | `overview`。`restore: false` 的意思是**不由 `applyViewStateFromUrl()` 從網址還原**（`task-detail.html:5493`）——它由 `parseRole()`（`:5541`）自行讀並過角色閘；**照樣會被 `syncUrlToViewState()` 寫回網址**（`:5517` 不看 `restore`） |
 | `section` | 設定分頁的區段 | `SETTINGS_SECTIONS` 的 slug | `basic`（**只在 `tab=settings` 時生效**） |
 | `ap_stage` | 標記進度的階段 | `getProgressStageValues()` | 依任務算。**使用者選過階段才寫進網址**，就算選的正是預設那一個；沒選過不寫，工作頁籤的小標是「詳情」 |
 | `ap_sort` | 標記進度的排序 | `PROGRESS_SORT_COMPARATORS` 的鍵 | `DEFAULT_PROGRESS_SORT` |
