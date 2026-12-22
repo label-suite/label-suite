@@ -1,0 +1,950 @@
+{
+  "views": [
+    {
+      "name": "試標中 條件清單 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T014"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "條件列狀態字（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "條件列狀態字（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "新增試標回合 R2（試標中）",
+          "prototype": "#publishDryRunBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='新增試標回合 R2']",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "試標中 條件清單 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T014"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "條件列狀態字（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "條件列狀態字（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "新增試標回合 R2（試標中）",
+          "prototype": "#publishDryRunBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='新增試標回合 R2']",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "等待確認 計算失敗 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T018"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] IAA 計算失敗']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "條件列狀態字（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "重試計算",
+          "prototype": "#retryIaaComputationBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='重試計算']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "退回草稿",
+          "prototype": "#backToDraftBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='退回草稿']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "開始正式標記（停用）",
+          "prototype": "#publishOfficialRunBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='開始正式標記']",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "等待確認 計算失敗 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T018"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] IAA 計算失敗']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "條件列狀態字（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "重試計算",
+          "prototype": "#retryIaaComputationBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='重試計算']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "退回草稿",
+          "prototype": "#backToDraftBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='退回草稿']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "開始正式標記（停用）",
+          "prototype": "#publishOfficialRunBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='開始正式標記']",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "等待確認 無法判定 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=waiting_iaa_confirmation"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 等待 IAA 確認']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "條件列狀態字（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "等待確認 兩個回合 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T016&status=waiting_iaa_confirmation"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 已達標']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "判定框標題",
+          "prototype": "#trialDecisionTitle",
+          "frontend": "[data-testid=overview-decision] >> strong"
+        },
+        {
+          "name": "回合表結果（未通過）",
+          "prototype": "[data-testid=trial-round-result] >> nth=0",
+          "frontend": "[data-testid=trial-round-result] >> nth=0"
+        },
+        {
+          "name": "回合表結果（已通過）",
+          "prototype": "[data-testid=trial-round-result] >> nth=1",
+          "frontend": "[data-testid=trial-round-result] >> nth=1"
+        }
+      ]
+    },
+    {
+      "name": "正式標記中 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T016"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 正式標記中']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "條件列狀態字（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "條件列狀態字（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "標記完成（停用）",
+          "prototype": "#publishCompleteBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='標記完成']",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "已完成 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=completed"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 已完成']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "已完成的句子",
+          "prototype": "#nextStepTitle",
+          "frontend": "[data-testid=next-step-card] >> role=heading"
+        }
+      ]
+    },
+    {
+      "name": "退回草稿視窗 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T018",
+        "steps": [
+          {
+            "click": "#backToDraftBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] IAA 計算失敗']"
+          },
+          {
+            "click": "[data-testid=next-step-card] >> role=button[name='退回草稿']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "退回草稿視窗外框",
+          "prototype": "#backToDraftModal >> .modal",
+          "frontend": "role=dialog"
+        },
+        {
+          "name": "退回草稿視窗標題",
+          "prototype": "#backToDraftModalTitle",
+          "frontend": "role=dialog >> [data-slot=dialog-title]"
+        },
+        {
+          "name": "退回草稿視窗說明",
+          "prototype": "#backToDraftModalDesc",
+          "frontend": "role=dialog >> [data-slot=dialog-description]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "退回草稿視窗 欄位標籤",
+          "prototype": "#backToDraftReasonLabel",
+          "frontend": "role=dialog >> label[for=back-to-draft-reason]"
+        },
+        {
+          "name": "退回草稿視窗 文字框",
+          "prototype": "#backToDraftReasonInput",
+          "frontend": "role=dialog >> textarea",
+          "exceptions": [
+            {
+              "id": "W9",
+              "properties": {
+                "padding": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "退回草稿視窗 取消",
+          "prototype": "#backToDraftCancelBtn",
+          "frontend": "role=dialog >> role=button[name='取消']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "退回草稿視窗 退回草稿",
+          "prototype": "#backToDraftConfirmBtn",
+          "frontend": "role=dialog >> role=button[name='退回草稿']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "退回草稿視窗 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T018",
+        "steps": [
+          {
+            "click": "#backToDraftBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] IAA 計算失敗']"
+          },
+          {
+            "click": "[data-testid=next-step-card] >> role=button[name='退回草稿']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "退回草稿視窗外框",
+          "prototype": "#backToDraftModal >> .modal",
+          "frontend": "role=dialog"
+        },
+        {
+          "name": "退回草稿視窗標題",
+          "prototype": "#backToDraftModalTitle",
+          "frontend": "role=dialog >> [data-slot=dialog-title]"
+        },
+        {
+          "name": "退回草稿視窗說明",
+          "prototype": "#backToDraftModalDesc",
+          "frontend": "role=dialog >> [data-slot=dialog-description]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "退回草稿視窗 欄位標籤",
+          "prototype": "#backToDraftReasonLabel",
+          "frontend": "role=dialog >> label[for=back-to-draft-reason]"
+        },
+        {
+          "name": "退回草稿視窗 文字框",
+          "prototype": "#backToDraftReasonInput",
+          "frontend": "role=dialog >> textarea",
+          "exceptions": [
+            {
+              "id": "W9",
+              "properties": {
+                "padding": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "退回草稿視窗 取消",
+          "prototype": "#backToDraftCancelBtn",
+          "frontend": "role=dialog >> role=button[name='取消']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "退回草稿視窗 退回草稿",
+          "prototype": "#backToDraftConfirmBtn",
+          "frontend": "role=dialog >> role=button[name='退回草稿']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "回合表 兩輪 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=waiting_iaa_confirmation",
+        "steps": [
+          {
+            "click": "#backToDraftBtn"
+          },
+          {
+            "click": "#backToDraftConfirmBtn"
+          },
+          {
+            "click": "#publishDryRunBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 退回後重新試標']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "輪次分隔列",
+          "prototype": ".round-cycle-separator >> th >> nth=0",
+          "frontend": "[data-testid=trial-cycle-separator] >> th >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "回合表 兩輪 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=waiting_iaa_confirmation",
+        "steps": [
+          {
+            "click": "#backToDraftBtn"
+          },
+          {
+            "click": "#backToDraftConfirmBtn"
+          },
+          {
+            "click": "#publishDryRunBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 退回後重新試標']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "輪次分隔列",
+          "prototype": ".round-cycle-separator >> th >> nth=0",
+          "frontend": "[data-testid=trial-cycle-separator] >> th >> nth=0"
+        }
+      ]
+    }
+  ]
+}
