@@ -411,8 +411,8 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 2. 回第一步追加檔案 → 新檔案從全部未分類、未審查開始，已完成的檔案不變
 3. 移除檔案 → 它的分類與審查一起移除；再上傳同名或內容相同的檔案，當成新檔案
 4. 換資料列來源 → 所有檔案的分類與審查清空，並顯示「已換資料列來源，請重新分類。」（[§已確認決議](#已確認決議) Q41）
-5. 回第一步把受保護的欄位改成有用途 → 分類不會自動改；回到這一步時那一欄顯示衝突並擋下（分類只能由建立者自己宣告，[規格 05-03](../05-dataset/03-ingestion-lineage.mdx#匯入前要把欄位分成可公開與受保護) §匯入前要把欄位分成可公開與受保護 第 1、3、6 條）
-6. 第一步因為追加或移除檔案而重設用途時，不影響已選的分類（理由同第 5 條）
+5. 回第一步把受保護的欄位改成有用途 → 分類保留、不會自動改（[§已確認決議](#已確認決議) Q43）；回到這一步時那一欄顯示衝突並擋下
+6. 第一步因為追加或移除檔案而重設用途時，不影響已選的分類（同 Q43）
 
 #### 什麼時候才能離開欄位分類
 
@@ -831,6 +831,7 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 | <mark>「資料切分」有不合法的值</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | 「下一步」不能點；「「{'{欄位}'}」有 {'{n}'} 筆的值不是訓練、驗證或測試，請修正來源檔後重新上傳。」 |
 | <mark>沒有選審查結果</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | 「下一步」不能點；「請選擇審查結果。」 |
 | <mark>審查依據是空的或只有空白</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | 「下一步」不能點；「請寫下審查依據。」 |
+| <mark>審查依據超過 500 字</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | 「下一步」不能點 |
 | <mark>審查結果是「有，相關欄位都已標成受保護」，但沒有受保護的欄位</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | 「下一步」不能點；「還沒有任何欄位標成受保護，請修改分類或審查結果。」 |
 | <mark>證明文件的格式或大小不符</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | 只擋那一個檔案並提示，其他內容不變 |
 | <mark>檔案沒有「標準答案」欄位</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | **不擋**，只提示 |
@@ -1197,15 +1198,22 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 | 03-02-S248 | 追加檔案不影響已完成的 | <mark>一個檔案已完成分類與審查，使用者回第一步追加了另一個檔案</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>再進到第二步</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>原檔案仍是完成，新檔案全部未分類</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
 | 03-02-S249 | 重新上傳同一個檔案要重做 | <mark>已完成的檔案被移除</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>再上傳同一個檔案</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>它是未分類、未審查</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
 | 03-02-S250 | 換資料列來源會清空分類 | <mark>分類與審查都完成，資料有兩個候選來源</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>換成另一個來源</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>所有檔案的分類與審查清空並說明原因</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
-| 03-02-S251 | 重新整理後分類還在 | <mark>使用者在欄位分類填到一半</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>按 F5 並在瀏覽器的確認視窗選繼續</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>回到欄位分類，已選的分類與審查都回填</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
+| 03-02-S251 | 重新整理後分類還在 | <mark>使用者在欄位分類填到一半，瀏覽器存得下資料集檔案</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>按 F5 並在瀏覽器的確認視窗選繼續</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>回到欄位分類，已選的分類與審查都回填</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
 | 03-02-S252 | 受保護的 id 不當清單標題 | <mark>清單標題選了 `id`</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>把 `id` 選成受保護</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>清單標題退回自動並說明原因，預覽沒有出現 `id` 的值</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
 | 03-02-S253 | 繞過畫面也擋得住 | <mark>送出的內容分兩種：(1) 少一欄分類；(2) 把輸入欄位標成受保護</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>不經畫面直接向平台送出建立</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>被拒絕，沒有建立任務也沒有留下資料，錯誤訊息沒有欄位的值</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
 | 03-02-S254 | 標記員與審核員拿不到受保護的資料 | <mark>任務以三種受保護各一欄建立，個資審查附了證明文件；分兩種身分：(1) 標記員；(2) 審核員</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>依序查看他看得到的標記預覽、清單標題與摘要、項目內容、預填的標記、標記結果與錯誤訊息</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>每一處都沒有受保護欄位的內容與名稱，也沒有審查結果、審查依據與證明文件</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
 | 03-02-S255 | 手機完成得了欄位分類 | <mark>使用者在手機寬度</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>分類所有欄位並完成審查</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>都做得到，整頁不需要左右滑動</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
+| 03-02-S256 | 標準答案可以有多欄 | <mark>一個檔案有兩欄沒有用途</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>把兩欄都選成標準答案</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>兩欄都接受，沒有錯誤</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
+| 03-02-S257 | 沒分類完不能套用到其他檔案 | <mark>兩個檔案，目前的檔案還有一欄未分類</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>查看「把這份分類套用到其他檔案」</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>不能點</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
+| 03-02-S258 | 蓋掉既有分類前先確認 | <mark>兩個檔案都已分類，選的不一樣</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>在第一個檔案點「把這份分類套用到其他檔案」</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>先要求確認；確認之前第二個檔案的分類沒有變</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
+| 03-02-S259 | 審查結果是三個固定選項 | <mark>使用者在欄位分類</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>查看「審查結果」</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>只有三個：「這個檔案沒有個資或敏感內容」、「有，相關欄位都已標成受保護」、「有，上傳前已經去識別化」</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
+| 03-02-S260 | 審查依據最多五百字 | <mark>其餘條件都成立，審查依據分兩種：(1) 500 字；(2) 501 字</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>查看第二步</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>(1) 「下一步」可以點；(2) 「下一步」不能點</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
+| 03-02-S261 | 證明文件不符格式或大小時擋下 | <mark>使用者在欄位分類，要附的檔案分兩種：(1) 不是 PDF、圖片或 Markdown；(2) 格式正確但超過 20 MB</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>選擇那個檔案當證明文件</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>那個檔案沒有加入並說明原因；已選的分類與審查內容不變</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
+| 03-02-S262 | 瀏覽器存不下資料集時重選並重新分類 | <mark>使用者在欄位分類填到一半，瀏覽器存不下資料集檔案</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>按 F5 並在瀏覽器的確認視窗選繼續</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> | <mark>停在欄位分類，要求重新選擇資料集檔案，「下一步」不能點；原本的分類與審查沒有回填，重選的檔案要重新分類</mark><sup>[#1144](https://github.com/label-suite/label-suite/issues/1144)</sup> |
 
 ## 待釐清
 
-**目前沒有待釐清的項目。** 每一題都已結案，見[§已確認決議](#已確認決議)；Q27–Q31 已於 2026-12-16、Q32–Q42 已於 2026-12-22 由維護者裁定。題號**只增不重排**，後續若有新題目從 Q43 起算。
+**目前沒有待釐清的項目。** 每一題都已結案，見[§已確認決議](#已確認決議)；Q27–Q31 已於 2026-12-16、Q32–Q42 已於 2026-12-22 由維護者裁定，Q43 由主 session 依授權裁定。題號**只增不重排**，後續若有新題目從 Q44 起算。
 
 
 ## 已確認決議
@@ -1613,11 +1621,20 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 > 依據：維護者 2026-12-22 以問答裁定（第二次）
 > 來源：[Issue #1144 的第二次裁定留言](https://github.com/label-suite/label-suite/issues/1144#issuecomment-7947786350)
 
+### Q43. 欄位的用途改了，已選的分類要不要跟著清掉？（已定案，主 session 依授權裁定 2026-12-22）
+
+- [x] 不清：分類保留；和新的用途衝突時顯示衝突並擋下，由建立者自己改。因為追加或移除檔案而重設用途時也一樣
+- [ ] 清掉，要求重新宣告
+
+> 理由：分類說的是這一欄的內容是什麼，不是拿來做什麼。內容沒有變卻要再選一次，只會讓人不看就點。
+> 依據：主 session 2026-12-22，依維護者授權；維護者可覆核
+> 來源：[Issue #1144](https://github.com/label-suite/label-suite/issues/1144)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1144](https://github.com/label-suite/label-suite/issues/1144) | 2026-12-22 | 頁首、§目標、§業務流程（新增「分類欄位」）、§規格 › 五個步驟（原 §四個步驟）、清單標題、分類欄位（新增）、建立任務、離開這一頁與重新整理、§資料欄位、§卡控機制、§邊界情況（Edge Case）、§驗收標準（改寫 S01、S05，新增 S230–S255）、§待釐清、§已確認決議；清掉上一輪（#1158）的變更標示。原 §什麼時候才能離開第二步 改名為 §什麼時候才能離開標記設定檔。改名：`03-02-S01` 由「四個步驟依序顯示」改為「五個步驟依序顯示」；`03-02-S175` 由「第三步提示成員在建立後邀請」改為「啟動設定提示成員在建立後邀請」；`03-02-S186` 由「第三步沒有進度條」改為「啟動設定沒有進度條」；`03-02-S189` 由「第四步整步可以空著」改為「標記說明整步可以空著」；`03-02-S198` 由「第四步的下一步變成建立任務」改為「最後一步的下一步變成建立任務」；`03-02-S207` 由「建立失敗後留在第四步」改為「建立失敗後留在標記說明」；`03-02-S211` 由「深色模式下四步都看得清楚」改為「深色模式下五步都看得清楚」 | 新增任務是四步；沒有問每一欄能不能給標記員看，也沒有個資審查；建立任務不含匯入資料集 | 新增任務是五步，第二步「欄位分類」逐欄選可公開、標準答案、資料切分、個資或其他，並為每個檔案完成個資審查；建立任務時一併匯入資料集，失敗就一起清掉；受保護的 `id` 不當清單標題。原本的第二、三、四步順延成第三、四、五步，只是連帶改號，不逐處標示；流程圖補上「分類欄位」這一段；只有凍結的原型還是四步 | **新增 Q35–Q42**（維護者裁定 2026-12-22） |
+| [#1144](https://github.com/label-suite/label-suite/issues/1144) | 2026-12-22 | 頁首、§目標、§業務流程（新增「分類欄位」）、§規格 › 五個步驟（原 §四個步驟）、清單標題、分類欄位（新增）、建立任務、離開這一頁與重新整理、§資料欄位、§卡控機制、§邊界情況（Edge Case）、§驗收標準（改寫 S01、S05，新增 S230–S262）、§待釐清、§已確認決議；清掉上一輪（#1158）的變更標示。原 §什麼時候才能離開第二步 改名為 §什麼時候才能離開標記設定檔。改名：`03-02-S01` 由「四個步驟依序顯示」改為「五個步驟依序顯示」；`03-02-S175` 由「第三步提示成員在建立後邀請」改為「啟動設定提示成員在建立後邀請」；`03-02-S186` 由「第三步沒有進度條」改為「啟動設定沒有進度條」；`03-02-S189` 由「第四步整步可以空著」改為「標記說明整步可以空著」；`03-02-S198` 由「第四步的下一步變成建立任務」改為「最後一步的下一步變成建立任務」；`03-02-S207` 由「建立失敗後留在第四步」改為「建立失敗後留在標記說明」；`03-02-S211` 由「深色模式下四步都看得清楚」改為「深色模式下五步都看得清楚」 | 新增任務是四步；沒有問每一欄能不能給標記員看，也沒有個資審查；建立任務不含匯入資料集 | 新增任務是五步，第二步「欄位分類」逐欄選可公開、標準答案、資料切分、個資或其他，並為每個檔案完成個資審查；建立任務時一併匯入資料集，失敗就一起清掉；受保護的 `id` 不當清單標題。原本的第二、三、四步順延成第三、四、五步，只是連帶改號，不逐處標示；流程圖補上「分類欄位」這一段；只有凍結的原型還是四步 | **新增 Q35–Q43**（Q35–Q42 維護者裁定 2026-12-22，Q43 主 session 依授權裁定） |
 | [#1158](https://github.com/label-suite/label-suite/issues/1158) | 2026-12-22 | 頁首、§規格 › 每一種輸出類型的設定欄位（單維度、多維度與補充條）、§規格 › 什麼時候才能離開第二步、§卡控機制、§邊界情況（Edge Case）、§驗收標準（新增 S226–S229）、§待釐清、§已確認決議；清掉上一輪（#1169）的變更標示 | 維度的間距只要求大於 0；設定欄位的錯誤顯示在哪裡沒有寫 | 間距不能大於最大值與最小值的差，除不盡可以、最後一格停在最大值；設定欄位的錯誤同時顯示在欄位下方與設定面板最下方；任務詳情的標記設定一起適用 | **新增 Q33、Q34**（維護者裁定 2026-12-22） |
 | [#1169](https://github.com/label-suite/label-suite/issues/1169) | 2026-12-22 | 頁首、§規格 › 標記說明（第 2、4、5、6、8 條）、§資料欄位、§卡控機制、§驗收標準（新增 S224、S225）、§待釐清、§已確認決議；清掉上一輪（#762）的變更標示 | 說明文字與附件只寫格式，沒有寫字數、大小與個數的上限 | 每一個說明欄位最多 10,000 字，超過時「建立任務」不能點；附件每個最大 20 MB、每一組最多 10 個，超過就擋下那一個檔案 | **新增 Q32**（維護者裁定 2026-12-22） |
 | [#762](https://github.com/label-suite/label-suite/issues/762) | 2026-12-16 | §規格 › 啟動設定、§規格 › 離開這一頁與重新整理、§邊界情況（Edge Case）、§驗收標準、§已確認決議 | 第三步的「下一步」第 9 條寫筆數通過才能點，03-02-S178、03-02-S185 卻寫「點下一步→被擋下」；關閉瀏覽器分頁算在「離開此頁面？」的確認視窗內。Scenario 名稱：03-02-S178「抽樣筆數為零時擋下」、03-02-S185「抽樣筆數不小於總筆數時擋下」 | 筆數不合格或清空時「下一步」不能點，原因即時顯示在欄位下方與頁首（頁首只列第一個），兩條 Scenario 的 When 改為「查看第三步」；關閉瀏覽器分頁與按 F5 改用瀏覽器原生提示（文字由瀏覽器決定、只在改過東西時問），點「取消」與關閉工作頁籤仍用「離開此頁面？」；名稱與 ID 不變。§業務流程「中途離開或重新整理」的觸發與兩份流程圖 prompt、流程元件同步改（關閉瀏覽器分頁不進這段流程）。清掉 #1079 的舊標示。另：建立成功後按瀏覽器上一頁改依工作頁籤規則，不回到新增任務（原本：回到空白的第一步），§離開這一頁與重新整理第 5、6 條、§邊界情況一列同步；03-02-S210 的 When 由「按瀏覽器上一頁回到這一頁」改為「再點「新增任務」」，名稱與 ID 不變 | **新增 Q29、Q30、Q31**（維護者 2026-12-16 以問答裁定） |

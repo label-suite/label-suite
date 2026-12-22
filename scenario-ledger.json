@@ -1981,6 +1981,66 @@
       "status": "moved",
       "issue": 1145,
       "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "03-02-S256",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S257",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S258",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S259",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S260",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S261",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S262",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "05-03-S57",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S58",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S59",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
     }
   ]
 }
