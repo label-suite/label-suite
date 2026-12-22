@@ -107,7 +107,7 @@
 | 無（b1） | — |
 | `task-management/task-list#sim-delete-error` | `#deleteTaskModal`（`task-list.html:396`–`:404`）；**有接** `modal-focus.js`（`:916`、`:925`）；點遮罩不關（UXC-10，#423 起）→ `../design-gaps.md` G-45 |
 | `task-management/task-new`（`#modal-dataset-preview`、`#modal-leave-confirm`） | `datasetPreviewModal`（`.modal-xl`，`task-new.html:557`）、`leaveModal`（`:533`）、`taxonomyDeleteModal`（`:545`）；**沒有接** `modal-focus.js` |
-| `task-management/task-detail`（`#tab-*`、`#param-status`、`#param-section-labeling`） | 十一個 modal（`task-detail.html:2077`–`:2233`、`annotation-results.html:138`），全部接了 `modal-focus.js` → `../design-gaps.md` G-43 |
+| `task-management/task-detail`（`#tab-*`、`#param-status`、`#param-section-labeling`） | 十一個 modal（`task-detail.html:2087`–`:2244`、`annotation-results.html:138`），全部接了 `modal-focus.js` → `../design-gaps.md` G-43 |
 | `admin/user-management`（`#modal-invite`、`#toast-action`） | `addModal`（`user-management.html:478`）、`editModal`（`:531`）、`disableModal`（`:582`），帶 `role="dialog"`／`aria-modal`；**沒有接** `modal-focus.js` |
 | `admin/role-settings`（離開確認，交付包未列） | `#dirtyModal`（`role-settings.html:1117`）；**沒有接** `modal-focus.js` |
 | `annotation/annotation-list`（`sim_lock`，交付包未列） | `#lockModal`（`annotation-list.html:591`）：點被別人鎖住的列時擋下寫入；**有接** `modal-focus.js`（`openLockDialog`，`:1061`），焦點先落在「稍後再試」，Esc 與點遮罩都等於「稍後再試」（#1213） |
