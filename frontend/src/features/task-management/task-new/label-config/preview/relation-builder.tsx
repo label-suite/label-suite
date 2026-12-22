@@ -101,7 +101,7 @@ function TypeMenu({ triple, types, onType }: Omit<TripleRowProps, "onDelete" | "
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="xs">
+        <Button type="button" variant="primary-outline" size="2xs">
           {t("labelConfig.preview.typeButton")}
         </Button>
       </PopoverTrigger>
@@ -144,11 +144,11 @@ function TripleRow({ triple, types, itemNames, onType, onDelete }: TripleRowProp
       <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />
       <TripleEnd value={placed(triple.e2)} itemNames={itemNames} />
       {types.length > 0 && triple.type !== null ? (
-        <span className="rounded-full bg-success-bg px-2 py-0.5 font-semibold text-success">
+        <span className="ml-(--space-xs) rounded-(--radius-sm) border border-success-border bg-success-bg px-1.75 py-px leading-(--leading-body-zh) font-bold text-success">
           {t("labelConfig.preview.typeBadge", { type: triple.type })}
         </span>
       ) : null}
-      <span className="ml-auto flex items-center gap-(--space-xs)">
+      <span className="ml-auto flex items-center gap-2.5">
         {types.length > 0 ? <TypeMenu triple={triple} types={types} onType={onType} /> : null}
         <Button type="button" variant="error-outline" size="2xs" onClick={onDelete}>
           {t("labelConfig.preview.delete")}
@@ -173,13 +173,16 @@ function RelationSteps({ builder, itemNames }: RelationStepsProps) {
     slot === null ? none : slotLabel(slot, itemNames);
   return (
     <>
-      <div className="flex flex-wrap items-center gap-(--space-xs) text-(length:--text-label)">
+      <div className="flex flex-wrap items-center gap-1.5 text-(length:--text-label)">
         {SLOTS.map((slot) => (
           <span
             key={slot}
             data-current={builder.next === slot ? "true" : undefined}
             className={cn(
-              "min-w-0 rounded-(--radius-sm) border bg-card px-2 py-0.5 [overflow-wrap:anywhere]",
+              "min-w-0 rounded-full border-[1.5px] px-2 py-0.5 leading-(--leading-body-zh) font-semibold [overflow-wrap:anywhere]",
+              builder.draft[slot] === null
+                ? "text-muted-foreground"
+                : "bg-accent text-accent-foreground",
               builder.next === slot ? "border-ring" : "border-border",
             )}
           >
@@ -194,12 +197,13 @@ function RelationSteps({ builder, itemNames }: RelationStepsProps) {
           })}
         </span>
       </div>
-      <div className="flex flex-wrap gap-(--space-xs)">
+      <div className="flex flex-wrap gap-(--space-sm)">
         {SLOTS.map((slot) => (
           <Button
             key={slot}
             type="button"
-            size="xs"
+            variant="primary-solid"
+            size="step"
             disabled={builder.next !== slot}
             onClick={() => {
               builder.fill(slot);
@@ -210,14 +214,20 @@ function RelationSteps({ builder, itemNames }: RelationStepsProps) {
         ))}
         <Button
           type="button"
-          variant="outline"
-          size="xs"
+          variant="primary-solid"
+          size="step"
           disabled={builder.filled === null}
           onClick={builder.undo}
         >
           {t("labelConfig.preview.undo")}
         </Button>
-        <Button type="button" size="xs" disabled={builder.next !== null} onClick={builder.add}>
+        <Button
+          type="button"
+          variant="primary-solid"
+          size="step"
+          disabled={builder.next !== null}
+          onClick={builder.add}
+        >
           {t("labelConfig.preview.add")}
         </Button>
       </div>
@@ -267,7 +277,7 @@ export function RelationBuilder({
         <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
           {t("labelConfig.preview.relationType")}
         </h5>
-        <p className="text-(length:--text-meta) text-muted-foreground">
+        <p className="text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground">
           {t("labelConfig.preview.relationHelp")}
         </p>
       </div>
@@ -281,11 +291,11 @@ export function RelationBuilder({
         {t("labelConfig.preview.triples", { name })}
       </h5>
       {builder.triples.length === 0 ? (
-        <p className="text-(length:--text-label) text-muted-foreground">
+        <p className="p-(--space-sm) text-(length:--text-meta) leading-(--leading-body-zh) text-muted-foreground">
           {t("labelConfig.preview.noTriples")}
         </p>
       ) : (
-        <ul className="flex flex-col gap-(--space-xs)">
+        <ul className="flex flex-col gap-1.5">
           {builder.triples.map((triple, index) => (
             <TripleRow
               key={index}

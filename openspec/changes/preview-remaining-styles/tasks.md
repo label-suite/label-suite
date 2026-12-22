@@ -33,7 +33,7 @@
 
 ## 4. 關係識別的部分
 
-- [ ] 4.1 `preview/relation-builder.tsx` 的欄位、步驟鈕、「類型」鈕、類型徽章、說明、提示與兩個小標題，`preview/triple-end.tsx` 的關係徽章。先改 `preview/relation-preview.test.tsx`：
+- [x] 4.1 `preview/relation-builder.tsx` 的欄位、步驟鈕、「類型」鈕、類型徽章、說明、提示與兩個小標題，`preview/triple-end.tsx` 的關係徽章。先改 `preview/relation-preview.test.tsx`：
   - 會失敗的三處改成目標值：「三元組的『刪除』鈕與清單的相同」的 `gap-(--space-xs)`；「樣式修正不改行為: 類型 and the row look as before」的 `outline`、`xs`（標題一併改，列本身的 class 斷言不變）；長名稱那則的 `font-semibold`，關係那一個改成 `font-bold`
   - 新增：空的、輪到的與已填的欄位；五顆步驟鈕的變體與尺寸，可按時「退回」與其他相同；停用的條件不變；兩種徽章；沒有三元組的提示
   - 驗證：`pnpm --filter frontend exec vitest run src/features/task-management/task-new/label-config/preview` [@frontend-developer]
