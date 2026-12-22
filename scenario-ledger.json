@@ -3043,18 +3043,6 @@
       "status": "moved",
       "issue": 784,
       "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
-      "id": "04-02-S353",
-      "status": "moved",
-      "issue": 1228,
-      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
-    },
-    {
-      "id": "05-02-S202",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
     }
   ]
 }
