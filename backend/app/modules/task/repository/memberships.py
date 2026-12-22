@@ -208,6 +208,26 @@ class TaskMembershipRepository:
         )
         return count or 0
 
+    async def active_ids(self, task_id: uuid.UUID, task_role: TaskRole) -> tuple[uuid.UUID, ...]:
+        """Return the task's active memberships of ``task_role``, in member-list order.
+
+        That is by when the membership was created, then by ID, as ``page_members`` orders
+        them. The platform account is not looked at.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        result = await self._session.scalars(
+            select(TaskMembership.id)
+            .where(
+                TaskMembership.task_id == task_id,
+                TaskMembership.task_role == task_role,
+                TaskMembership.membership_status == "active",
+            )
+            .order_by(TaskMembership.created_at, TaskMembership.id)
+        )
+        return tuple(result)
+
     async def holders(self, task_id: uuid.UUID, task_role: TaskRole) -> frozenset[uuid.UUID]:
         """Return the accounts holding ``task_role`` in the task, in any status but removed.
 

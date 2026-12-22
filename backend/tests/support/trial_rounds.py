@@ -20,10 +20,19 @@ from app.modules.task.models import (
     TaskRun,
     TaskRunCycle,
     TaskSampleSnapshot,
+    TaskTrialIaaResult,
     TaskTrialRound,
 )
 
-__all__ = ["ENDED", "PUBLISHED", "SEED", "RoundRow", "add_trial_round", "close_current_cycle"]
+__all__ = [
+    "ENDED",
+    "PUBLISHED",
+    "SEED",
+    "RoundRow",
+    "add_result",
+    "add_trial_round",
+    "close_current_cycle",
+]
 
 PUBLISHED = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
 """When every written round was published."""
@@ -46,7 +55,7 @@ class RoundRow:
     run_id: uuid.UUID
 
 
-async def _current_cycle(db: AsyncSession, task: Task) -> uuid.UUID:
+async def _current_cycle(db: AsyncSession, task: Task, dataset_version_id: uuid.UUID) -> uuid.UUID:
     """Return the cycle the task points at, opening and pointing at a new one without it."""
     if task.current_run_cycle_id is not None:
         return task.current_run_cycle_id
@@ -57,7 +66,7 @@ async def _current_cycle(db: AsyncSession, task: Task) -> uuid.UUID:
         id=uuid.uuid4(),
         task_id=task.id,
         cycle_no=(highest or 0) + 1,
-        dataset_version_id=uuid.uuid4(),
+        dataset_version_id=dataset_version_id,
         config_version_id=task.current_config_version_id,
         selection_seed=SEED,
         selection_algorithm_version="v1",
@@ -78,6 +87,7 @@ async def add_trial_round(
     per_item: int = 2,
     ended: bool = False,
     iaa_status: str = "pending",
+    dataset_version_id: uuid.UUID | None = None,
 ) -> RoundRow:
     """Write and commit the next round of the task's current cycle with its dry run.
 
@@ -88,13 +98,15 @@ async def add_trial_round(
         per_item: How many annotators each item was given to.
         ended: Whether the round has ended, at ``ENDED``.
         iaa_status: The stored computation status: ``pending``, ``done`` or ``failed``.
+        dataset_version_id: The dataset version a new cycle freezes; a random one when
+            omitted.
 
     Returns:
         The identifiers of the cycle, the round and the run.
     """
     await db.commit()
     task = await db.get_one(Task, task_id, populate_existing=True)
-    cycle_id = await _current_cycle(db, task)
+    cycle_id = await _current_cycle(db, task, dataset_version_id or uuid.uuid4())
     highest = await db.scalar(
         select(func.max(TaskTrialRound.round_no)).where(
             TaskTrialRound.task_run_cycle_id == cycle_id
@@ -147,6 +159,31 @@ async def add_trial_round(
         await db.flush()
     await db.commit()
     return RoundRow(cycle_id=cycle_id, round_id=trial_round.id, run_id=run.id)
+
+
+async def add_result(db: AsyncSession, round_id: uuid.UUID, *values: float | None) -> None:
+    """Store the result of a computed round, one output per value; ``None`` has no value."""
+    entries = [
+        {
+            "output_key": f"output-{position}",
+            "status": "uncomputable" if value is None else "computed",
+            "value": value,
+            "uncomputable_reason": "stand_in" if value is None else None,
+            "algorithm_version": "stand-in/1",
+        }
+        for position, value in enumerate(values)
+    ]
+    db.add(
+        TaskTrialIaaResult(
+            trial_round_id=round_id,
+            result_schema_version=1,
+            algorithm_version="stand-in/1",
+            input_digest=_DIGEST,
+            result_payload={"per_output": entries},
+            computed_at=ENDED,
+        )
+    )
+    await db.commit()
 
 
 async def close_current_cycle(db: AsyncSession, task_id: uuid.UUID) -> None:

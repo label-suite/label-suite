@@ -39,6 +39,7 @@ from tests.support.iaa import (
 )
 from tests.support.publications import overview_path
 from tests.support.task_list import Role, set_task_cell, sign_in
+from tests.support.trial_rounds import add_trial_round
 
 pytestmark = pytest.mark.integration
 
@@ -153,11 +154,19 @@ async def _computed(
     owner: tuple[uuid.UUID, uuid.UUID],
     selector: IaaCalculatorSelector,
 ) -> RoundCase:
-    """Write an ended round of the task and compute its job with ``selector``.
+    """Write an ended round of the task and compute its job with ``selector``."""
+    case = await add_round(db, *owner)
+    await _compute(worker, db, case, selector)
+    return case
+
+
+async def _compute(
+    worker: LabelSuiteCelery, db: AsyncSession, case: RoundCase, selector: IaaCalculatorSelector
+) -> uuid.UUID:
+    """Compute one ended round and return its job.
 
     A refusal ends the job as the Celery task does: the failure is recorded with the reason.
     """
-    case = await add_round(db, *owner)
     job_id = await add_job(db, case)
     with worker_session(worker) as session:
         service = IaaComputationService(session, selector)
@@ -165,7 +174,42 @@ async def _computed(
             service.run(job_id, str(job_id))
         except PermanentIaaError as error:
             service.fail(job_id, error.reason)
-    return case
+    return job_id
+
+
+async def test_a_leader_and_a_reviewer_see_only_how_far_the_computation_is(
+    client: httpx.AsyncClient, account_db: AsyncSession, worker: LabelSuiteCelery
+) -> None:
+    """Scenario: 專案負責人與審核員只看得到計算狀態."""
+    selectors = [
+        scripted_selector(ScriptedCalculator([value(0.8231)]), "single_label"),
+        scripted_selector(ScriptedCalculator([value(1.0)]), "single_label", stand_in_enabled=True),
+        scripted_selector(
+            ScriptedCalculator([PermanentIaaError("unsupported_shape")]), "single_label"
+        ),
+    ]
+    task_id, membership_id = await add_iaa_task(account_db)
+    forbidden = [str(membership_id)]
+    for selector in selectors:
+        row = await add_trial_round(account_db, task_id, ended=True)
+        case = RoundCase(task_id, row.round_id, row.run_id, membership_id)
+        forbidden.append(str(await _compute(worker, account_db, case, selector)))
+    leader = await sign_in(client, account_db, "l@example.com", Role(task_id, "project_leader"))
+    both = await sign_in(
+        client,
+        account_db,
+        "both@example.com",
+        Role(task_id, "annotator"),
+        Role(task_id, "reviewer"),
+    )
+
+    for reader in (leader, both):
+        response = await reader.request("GET", overview_path(task_id))
+        assert response.status_code == 200, response.text
+        rounds = response.json()["data"]["rounds"]
+        assert [r["iaaStatus"] for r in rounds] == ["computed", "uncomputable", "failed"]
+        for text in (*FORBIDDEN_TEXT, *forbidden):
+            assert text not in response.text
 
 
 def _document_names(document: dict[str, Any]) -> list[str]:

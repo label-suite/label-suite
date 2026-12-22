@@ -49,10 +49,10 @@
 
 ## 5. 後端：抽樣、條件與概覽
 
-- [ ] 5.1 新增 `run_selection.py`。先寫失敗的 `backend/tests/unit/task/test_run_selection.py`：spec「同一顆種子重現同一次抽樣」「來源倒過來時清單不變」「每一筆剛好幾位而且筆數平均」（檢查每一個前綴）「一起標的人有變化」「標記員剛好等於最少標記者數」、`k = m − 1`、正式標記 80 筆 3 人得 27、27、26；取樣不足時丟例外。驗證：該檔通過（sd §抽樣與指派） [@backend-developer]
-- [ ] 5.2 新增 `publication_checks.py`：條件、修訂紀錄的檢查、請求摘要。先寫失敗的 `backend/tests/unit/task/test_publication_checks.py`：每一個條件成立與不成立、固定順序、只有不能發布時才有 `datasetReady`；修訂紀錄的六種錯誤；10,000 字以碼位計（含表情符號）。驗證：該檔通過（D3） [@backend-developer]
-- [ ] 5.3 新增 `service/publication_facts.py`，`repository/memberships.py` 加 `active_ids`。先寫失敗的 `backend/tests/integration/task/test_publication_facts.py`：順序同成員清單、平台帳號停用但任務裡啟用的人算在內、停用與移除的不算、名冊有仲裁者但都停用算沒有。驗證：兩輪通過 [@backend-developer]
-- [ ] 5.4 補完 `service/overview.py`。先寫失敗的 `backend/tests/integration/task/test_task_overview.py`：spec task-overview「審核員讀概覽沒有發布條件」「草稿的發布條件」、五種狀態的 `publications`、舊的一輪仍在 `rounds` 而不算進已用筆數、開始正式標記後池不變、沒有資料集時 `totalItemCount` 是 `null`、五種計算狀態；SQL 句數不隨回合數增加。`test_iaa_isolation.py` 加「專案負責人與審核員只看得到計算狀態」。驗證：兩輪與「後端檢查」通過；「重新產生契約」零差異 [@backend-developer]
+- [x] 5.1 新增 `run_selection.py`。先寫失敗的 `backend/tests/unit/task/test_run_selection.py`：spec「同一顆種子重現同一次抽樣」「來源倒過來時清單不變」「每一筆剛好幾位而且筆數平均」（檢查每一個前綴）「一起標的人有變化」「標記員剛好等於最少標記者數」、`k = m − 1`、正式標記 80 筆 3 人得 27、27、26；取樣不足時丟例外。驗證：該檔通過（sd §抽樣與指派） [@backend-developer]
+- [x] 5.2 新增 `publication_checks.py`：條件、修訂紀錄的檢查、請求摘要。先寫失敗的 `backend/tests/unit/task/test_publication_checks.py`：每一個條件成立與不成立、固定順序、只有不能發布時才有 `datasetReady`；修訂紀錄的六種錯誤；10,000 字以碼位計（含表情符號）。驗證：該檔通過（D3） [@backend-developer]
+- [x] 5.3 新增 `service/publication_facts.py`，`repository/memberships.py` 加 `active_ids`。先寫失敗的 `backend/tests/integration/task/test_publication_facts.py`：順序同成員清單、平台帳號停用但任務裡啟用的人算在內、停用與移除的不算、名冊有仲裁者但都停用算沒有。驗證：兩輪通過 [@backend-developer]
+- [x] 5.4 補完 `service/overview.py`。先寫失敗的 `backend/tests/integration/task/test_task_overview.py`：spec task-overview「審核員讀概覽沒有發布條件」「草稿的發布條件」、五種狀態的 `publications`、舊的一輪仍在 `rounds` 而不算進已用筆數、開始正式標記後池不變、沒有資料集時 `totalItemCount` 是 `null`、五種計算狀態；SQL 句數不隨回合數增加。`test_iaa_isolation.py` 加「專案負責人與審核員只看得到計算狀態」。驗證：兩輪與「後端檢查」通過；「重新產生契約」零差異 [@backend-developer]
 
 ## 6. 後端：發布
 

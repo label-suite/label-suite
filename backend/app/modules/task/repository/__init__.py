@@ -44,7 +44,12 @@ from app.modules.task.repository.rosters import (
     RosterEntry,
     RosterRow,
 )
-from app.modules.task.repository.rounds import CurrentCycle, LatestRound, TrialRoundRepository
+from app.modules.task.repository.rounds import (
+    CurrentCycle,
+    LatestRound,
+    TrialRoundRepository,
+    TrialRoundRow,
+)
 from app.modules.task.repository.sections import (
     ISOLATION_CHANGED,
     GuidelineRow,
@@ -96,6 +101,7 @@ __all__ = [
     "TaskSettingsRepository",
     "TaskSettingsRow",
     "TrialRoundRepository",
+    "TrialRoundRow",
     "active_membership",
     "leads_task",
 ]
