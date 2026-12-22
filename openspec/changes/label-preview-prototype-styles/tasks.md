@@ -62,6 +62,6 @@ Scenario 名稱照 `specs/task-label-config/spec.md` 一字不差。盒高（chi
 
 ## 7. 收尾檢查
 
-- [ ] 7.1 前端全套檢查全綠；`git diff main -- backend/` 無輸出，`openapi.json` 與前端產生的 API client 無 diff（system-design §驗證方式）；兩頁 E2E 通過 [@frontend-developer]
-- [ ] 7.2 本 change 在 #1163（`scripts/compare-prototype-impl.mjs` 與它的 CI 部分）之後才合併，那一張已在審查中，會先進 `main`。從 `main` 執行腳本，以本 change 的 `style-map.json` 在淺色與深色各跑一次，框寬用 `--force-device-scale-factor=2`，結束碼 0；例外對照檔寫的是核可的值，所以結束碼 0 即證明 Scenario「已核可的例外」，同時證明 Scenario「清單的「刪除」鈕是透明底紅框」的 1.5px 框寬（D3、D8）。指令與輸出貼進 `acceptance.md`。#1163 還不在 `main` 時這一項不能開始，等它合併後再做 [@frontend-developer]
-- [ ] 7.3 收尾提醒（寫在 PR 本文，不改程式）：#1098 接著改同一個資料夾（`marked-span-list.tsx`、`relation-builder.tsx`、`span-text.tsx`、`entity-relation-preview.tsx` 等），必須沿用本單的圓角、字型與刪除鈕變體，不得改回；W7、W8 與焦點外框仍待維護者確認（ui-design §待維護者確認，spec Scenario「與原型的已知差異」）一併列在 PR [@frontend-developer]
+- [x] 7.1 前端全套檢查全綠；`git diff main -- backend/` 無輸出，`openapi.json` 與前端產生的 API client 無 diff（system-design §驗證方式）；兩頁 E2E 通過 [@frontend-developer]
+- [x] 7.2 本 change 在 #1163（`scripts/compare-prototype-impl.mjs` 與它的 CI 部分）之後才合併，那一張已在審查中，會先進 `main`。從 `main` 執行腳本，以本 change 的 `style-map.json` 在淺色與深色各跑一次，框寬用 `--force-device-scale-factor=2`，結束碼 0；例外對照檔寫的是核可的值，所以結束碼 0 即證明 Scenario「已核可的例外」，同時證明 Scenario「清單的「刪除」鈕是透明底紅框」的 1.5px 框寬（D3、D8）。指令與輸出貼進 `acceptance.md`。#1163 還不在 `main` 時這一項不能開始，等它合併後再做 [@frontend-developer]
+- [x] 7.3 收尾提醒（寫在 PR 本文，不改程式）：#1098 接著改同一個資料夾（`marked-span-list.tsx`、`relation-builder.tsx`、`span-text.tsx`、`entity-relation-preview.tsx` 等），必須沿用本單的圓角、字型與刪除鈕變體，不得改回；W7、W8 與焦點外框仍待維護者確認（ui-design §待維護者確認，spec Scenario「與原型的已知差異」）一併列在 PR [@frontend-developer]
