@@ -1341,6 +1341,7 @@
       border-color: var(--color-primary);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent);
     }
+    .input-textarea.error:focus { border-color: var(--color-error); }
     .upload-multi-zone {
       border: 2px dashed var(--color-border);
       border-radius: var(--radius-md);
@@ -1752,11 +1753,12 @@
       margin-bottom: 14px;
       flex-wrap: wrap;
     }
-    .round-timeline { overflow-x: auto; }
+    .round-timeline { overflow-x: auto; container-type: inline-size; }
     .round-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
     .round-table th, .round-table td { padding: 8px 12px 8px 0; text-align: left; border-bottom: 1px solid var(--color-border); }
     .round-table th { font-size: 12px; font-weight: 600; color: var(--color-text-soft); white-space: nowrap; }
-    .round-table td { color: var(--color-ink); }
+    .round-table td { color: var(--color-ink); vertical-align: top; }
+    .round-output-line { white-space: nowrap; }
     /* Clause 29 of §試標回合表 (label-suite/label-suite#170 Q7): 「日期保持一行」.
        The header row already had nowrap; the body cell did not, so a narrow
        date column broke the date across two lines. Only the date cell is
@@ -1774,7 +1776,15 @@
       font-weight: 700;
       color: var(--color-ink);
       text-transform: none;
-      padding-top: 14px;
+      padding: 14px 0 8px;
+    }
+    /* 退回原因最長 500 字：貼著捲動框左邊、最寬等於看得見的寬度，沒有空格的長字在框內斷行。 */
+    .round-cycle-separator-text {
+      display: inline-block;
+      position: sticky;
+      left: 0;
+      max-width: 100cqi;
+      overflow-wrap: anywhere;
     }
     .round-status-badge { font-weight: 700; white-space: nowrap; }
     .round-status-badge.failed { color: var(--color-error); }
@@ -2164,14 +2174,15 @@
 <!-- FR-010f-5 / AC-3.40 (label-suite/label-suite#170 Q29): the only way back from
      「等待 IAA 確認」. The maintainer ruled on 2026-11-11 that it takes a confirm
      dialog and that the reason is optional. -->
-<div class="modal-overlay" id="backToDraftModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="backToDraftModalTitle">
+<div class="modal-overlay" id="backToDraftModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="backToDraftModalTitle" aria-describedby="backToDraftModalDesc">
   <div class="modal">
     <h2 id="backToDraftModalTitle"></h2>
     <p id="backToDraftModalDesc"></p>
     <div class="settings-edit-form">
       <div class="field-group">
         <label class="field-label" id="backToDraftReasonLabel" for="backToDraftReasonInput"></label>
-        <textarea class="input-textarea" id="backToDraftReasonInput"></textarea>
+        <textarea class="input-textarea" id="backToDraftReasonInput" aria-describedby="backToDraftReasonError"></textarea>
+        <p class="inline-error" id="backToDraftReasonError" role="alert"></p>
       </div>
       <div class="modal-actions">
         <button class="btn btn-secondary" type="button" id="backToDraftCancelBtn"></button>
@@ -2458,6 +2469,8 @@
       iaaMetricInputLabel: 'IAA 指標（自動選定）',
       iaaNotApplicable: '不適用—由審核員評估',
       iaaNotComputableShort: '無法計算',
+      iaaPassedCountTpl: '{passed}/{total} 達標',
+      iaaNoTarget: '不適用',
       iaaSummaryValueTpl: '{metric}（目標門檻 {target}）',
       targetAgreementInputLabel: '目標門檻',
       minAnnotatorsInputLabel: '最少標記者數',
@@ -2504,6 +2517,7 @@
       nextStepCondIaaComputed: 'IAA 計算完成',
       nextStepCondIaaAdvisory: 'IAA 未達目標',
       nextStepIaaAdvisoryTpl: 'IAA {alpha}，低於目標 {target}；只是提醒，不阻擋任何動作',
+      nextStepIaaAdvisoryTypeTpl: '{type}：IAA {alpha}，低於目標 {target}；只是提醒，不阻擋任何動作',
       nextStepCondIaaUndetermined: 'IAA 無法判定',
       nextStepCondUnassigned: '沒有未指派的作業',
       nextStepCondSubmission: '標註全部送出',
@@ -2516,16 +2530,18 @@
       nextStepStatusInfo: '提醒',
       reviewerHint: '只有專案負責人能操作',
       officialRunDisabled: '開始正式標記（唯讀）',
-      dryRunNextRoundReason: '本回合的標註、必要審核與必要仲裁全部完成後才能新增下一回合',
+      dryRunNextRoundReason: '本回合的標註、必要審核、必要仲裁與例外處置全部完成後才能新增下一回合',
       retryIaaComputation: '重試計算',
       backToDraftBtn: '退回草稿',
       backToDraftModalTitle: '退回草稿？',
       backToDraftModalDesc: '這會關閉目前這一輪試標並把任務退回草稿。已經發布的回合、樣本清單、作業指派與排除證據都不會被刪除或改寫；下一次發布試標會開新的一輪，回合從 R1 重新算。',
       backToDraftReasonLabel: '退回原因（選填）',
+      backToDraftReasonTooLongTpl: '最多 {max} 字，目前 {count} 字，請刪減後再退回。',
       backToDraftCancel: '取消',
       backToDraftConfirm: '退回草稿',
       toastBackToDraft: '任務已退回草稿',
       trialCycleOpenTpl: '第 {n} 輪試標（進行中）',
+      trialCycleEndedTpl: '第 {n} 輪試標',
       trialCycleClosedTpl: '第 {n} 輪試標（已退回：{reason}）',
       trialCycleClosedNoReasonTpl: '第 {n} 輪試標（已退回）',
       panelLoadErrorTitle: '這個分頁載入失敗',
@@ -2599,13 +2615,15 @@
       roundHistoryHint: '每個回合使用新的抽樣樣本；IAA 未達標不會擋下推進，可以直接開始正式標記或再試標一回合。',
       roundDecisionTitlePassedTpl: 'R{round} 已達標，可啟動正式標記',
       roundDecisionTitleFailedTpl: 'R{round} 未達標，可開始正式標記或新增試標回合',
-      roundDecisionTitleRoundActiveTpl: 'R{round} 進行中，全員送出後進入等待 IAA 確認',
+      roundDecisionTitleRoundActiveTpl: 'R{round} 進行中，標註、審核、仲裁與例外處置都完成後進入等待 IAA 確認',
+      roundDecisionTitleRoundActiveNoNumber: '試標回合進行中，標註、審核、仲裁與例外處置都完成後進入等待 IAA 確認',
       roundDecisionDescPassedTpl: '系統將以尚未進入試標的剩餘 {count} 筆樣本建立正式標記池，避免與前面回合混用。',
       /* 依 #763 clarification Q14（ui-design W7）：說明與按鈕「新增試標回合 R{n}」同名。 */
       roundDecisionDescFailedTpl: '目前僅使用了 {used} 筆試標樣本，IAA 未達標僅供參考：可直接開始正式標記，或新增試標回合 R{next} 再抽新樣本。',
-      roundDecisionDescRoundActiveTpl: '本回合尚未全員送出，暫不提供新增下一回合；全數送出後任務會進入等待 IAA 確認，再決定下一步。',
-      roundDecisionTitleInProgressTpl: 'R{round} 尚無法判定是否達標',
-      roundDecisionDescInProgressTpl: '目前沒有足夠的標記資料可計算一致性，待標記員完成後即可判定是否達標。',
+      roundDecisionDescRoundActive: '本回合的標註、審核、仲裁與例外處置還沒有全部完成，暫不提供新增下一回合；都完成後任務會進入等待 IAA 確認，再決定下一步。',
+      roundDecisionTitleUndeterminedTpl: 'R{round} 尚無法判定是否達標',
+      roundDecisionDescUncomputable: '這一回合的標記資料不足以計算一致性。可以直接開始正式標記，或再試標一回合。',
+      roundDecisionDescNoTarget: '這個任務的輸出類型沒有目標門檻，所以不判定是否達標。可以直接開始正式標記，或再試標一回合。',
       iaaComputationPendingTitle: 'IAA 計算中',
       iaaComputationPendingDesc: '本回合的 IAA 尚在計算中，完成後才能判定是否達標，暫不提供開始正式標記或新增下一回合。',
       iaaComputationFailedTitle: 'IAA 計算失敗',
@@ -2755,7 +2773,7 @@
       leaderAdjudicationConfirm: '確認裁定',
       toastCompleteBlocked: '結案前置條件尚未滿足，無法標記完成：',
       completeBlockerExceptionPoolTpl: '最終例外池尚有 {count} 項待處置',
-      completeBlockerSubmission: '正式標記作業尚未全數送出',
+      blockerNoCount: '目前沒有資料可以計算',
       completeBlockerReviewTpl: '尚有 {count} 個審核單位未定稿',
       completeBlockerReviewNoData: '尚無審核資料，所有審核單位須定稿後才能結案',
       completeBlockerDisputedTpl: '尚有 {count} 個審核單位處於爭議中',
@@ -2763,7 +2781,7 @@
       completeBlockerQualityPending: '品質指標仍在計算中，完成後才能標記完成',
       completeBlockerQualityFailed: '品質指標計算失敗，無法標記完成',
       trialBlockerUnassignedTpl: '尚有 {count} 筆作業未指派',
-      trialBlockerSubmissionTpl: '尚有 {count} 筆標註未送出',
+      blockerSubmissionTpl: '尚有 {count} 筆標註未送出',
       trialBlockerReviewNoData: '尚無審核資料，所有審核單位須定稿後才能完成本回合',
       trialBlockerDisputedTpl: '尚有 {count} 個審核單位處於爭議中，須完成仲裁',
       trialBlockerDisputedNoData: '尚無審核資料，爭議須仲裁完畢後才能完成本回合',
@@ -3180,6 +3198,8 @@
       iaaMetricInputLabel: 'IAA metric (auto-selected)',
       iaaNotApplicable: 'Not applicable — assessed by reviewer',
       iaaNotComputableShort: 'Not computable',
+      iaaPassedCountTpl: '{passed}/{total} Passed',
+      iaaNoTarget: 'Not applicable',
       iaaSummaryValueTpl: '{metric} (target threshold {target})',
       targetAgreementInputLabel: 'Target threshold',
       minAnnotatorsInputLabel: 'Minimum annotators',
@@ -3226,6 +3246,7 @@
       nextStepCondIaaComputed: 'IAA computation finished',
       nextStepCondIaaAdvisory: 'IAA below target',
       nextStepIaaAdvisoryTpl: 'IAA {alpha} is below the target {target}; reminder only, nothing is blocked',
+      nextStepIaaAdvisoryTypeTpl: '{type}: IAA {alpha} is below the target {target}; reminder only, nothing is blocked',
       nextStepCondIaaUndetermined: 'IAA cannot be determined',
       nextStepCondUnassigned: 'No unassigned assignments',
       nextStepCondSubmission: 'All annotations submitted',
@@ -3238,16 +3259,18 @@
       nextStepStatusInfo: 'Reminder',
       reviewerHint: 'Only the project leader can do this',
       officialRunDisabled: 'Start official run (Read-only)',
-      dryRunNextRoundReason: 'Finish this round\'s annotation, required review and required arbitration before adding the next round',
+      dryRunNextRoundReason: 'Finish this round\'s annotation, required review, required arbitration and exceptions before adding the next round',
       retryIaaComputation: 'Retry computation',
       backToDraftBtn: 'Back to draft',
       backToDraftModalTitle: 'Send back to draft?',
-      backToDraftModalDesc: 'This closes the current trial cycle and returns the task to draft. Published rounds, sample lists, assignments and exclusion evidence are neither deleted nor rewritten; the next dry run starts a new cycle numbered from R1.',
+      backToDraftModalDesc: 'This closes the current trial cycle and returns the task to draft. Published rounds, sample lists, assignments and exclusion evidence are neither deleted nor rewritten; the next trial publication starts a new cycle numbered from R1.',
       backToDraftReasonLabel: 'Reason (optional)',
+      backToDraftReasonTooLongTpl: 'Up to {max} characters. This one has {count}. Shorten it before sending the task back.',
       backToDraftCancel: 'Cancel',
       backToDraftConfirm: 'Back to draft',
       toastBackToDraft: 'Task sent back to draft',
       trialCycleOpenTpl: 'Trial cycle {n} (in progress)',
+      trialCycleEndedTpl: 'Trial cycle {n}',
       trialCycleClosedTpl: 'Trial cycle {n} (sent back: {reason})',
       trialCycleClosedNoReasonTpl: 'Trial cycle {n} (sent back)',
       panelLoadErrorTitle: 'This tab failed to load',
@@ -3321,12 +3344,14 @@
       roundHistoryHint: 'Each round uses a fresh sample slice. An IAA below target does not block progress: you can start official work or run another trial round.',
       roundDecisionTitlePassedTpl: 'R{round} passed and official work can start',
       roundDecisionTitleFailedTpl: 'R{round} did not pass. Start official work or add another round',
-      roundDecisionTitleRoundActiveTpl: 'R{round} is in progress. It moves to Waiting for IAA confirmation once everyone submits',
+      roundDecisionTitleRoundActiveTpl: 'R{round} is in progress. It moves to Waiting for IAA confirmation once annotation, review, arbitration and exceptions are complete',
+      roundDecisionTitleRoundActiveNoNumber: 'The trial round is in progress. It moves to Waiting for IAA confirmation once annotation, review, arbitration and exceptions are complete',
       roundDecisionDescPassedTpl: 'The system will build the official pool from the remaining {count} unused items to avoid mixing with previous rounds.',
       roundDecisionDescFailedTpl: 'Only {used} items have been consumed by trials so far. The IAA result is advisory only -- you can start official work directly, or add trial round R{next} to draw a new sample.',
-      roundDecisionDescRoundActiveTpl: 'This round has not been fully submitted yet, so adding the next round is unavailable. Once everyone submits, the task moves to Waiting for IAA confirmation and you can decide the next step.',
-      roundDecisionTitleInProgressTpl: 'R{round} outcome not yet determined',
-      roundDecisionDescInProgressTpl: 'There is not enough marked data yet to compute agreement. The outcome will be clear once annotators finish.',
+      roundDecisionDescRoundActive: 'Annotation, review, arbitration and exceptions for this round aren\'t all complete yet, so adding the next round is unavailable. Once they are, the task moves to Waiting for IAA confirmation and you can decide the next step.',
+      roundDecisionTitleUndeterminedTpl: 'R{round} outcome not yet determined',
+      roundDecisionDescUncomputable: 'This round doesn\'t have enough annotations to compute agreement. You can start the official run directly, or add another trial round.',
+      roundDecisionDescNoTarget: 'None of this task\'s output types has a target, so there is no pass or fail. You can start the official run directly, or add another trial round.',
       iaaComputationPendingTitle: 'IAA computation in progress',
       iaaComputationPendingDesc: 'This round\'s IAA is still being computed. Starting official work and adding the next round are unavailable until it finishes.',
       iaaComputationFailedTitle: 'IAA computation failed',
@@ -3464,7 +3489,7 @@
       leaderAdjudicationConfirm: 'Confirm ruling',
       toastCompleteBlocked: 'Completion preconditions not met, cannot mark complete: ',
       completeBlockerExceptionPoolTpl: 'Final exception pool still has {count} pending item(s)',
-      completeBlockerSubmission: 'Official run submissions are not yet complete',
+      blockerNoCount: 'No data to count yet',
       completeBlockerReviewTpl: '{count} review unit(s) are not yet finalized',
       completeBlockerReviewNoData: 'No review data yet; every review unit must be finalized before completion',
       completeBlockerDisputedTpl: '{count} review unit(s) are still disputed',
@@ -3472,7 +3497,7 @@
       completeBlockerQualityPending: 'Quality metrics are still being computed; wait for them before completing',
       completeBlockerQualityFailed: 'Quality metrics computation failed; cannot complete yet',
       trialBlockerUnassignedTpl: '{count} assignment(s) are still unassigned',
-      trialBlockerSubmissionTpl: '{count} annotation(s) are not yet submitted',
+      blockerSubmissionTpl: '{count} annotation(s) are not yet submitted',
       trialBlockerReviewNoData: 'No review data yet; every review unit must be finalized before this round can complete',
       trialBlockerDisputedTpl: '{count} review unit(s) are still disputed and need arbitration',
       trialBlockerDisputedNoData: 'No review data yet; every dispute must be arbitrated before this round can finish',
@@ -3740,10 +3765,7 @@
     samplingValue: 10,
     trialRound: 2,
     targetAgreementOverrides: {},
-    currentAgreement: 0.81,
     minAnnotators: 3,
-    currentAnnotators: 3,
-    currentStd: 0.08,
     isolationEnabled: true,
     isolationLastActor: 'Iris Tsai',
     isolationLastUpdated: '2026-04-20 19:42',
@@ -3758,7 +3780,6 @@
         agreement: 0.68,
         annotators: 3,
         std: 0.15,
-        result: 'failed',
         usedSamples: 10,
         date: '2026-05-01',
         noteZh: '第一回合在情緒界線案例分歧較大，未達正式啟動門檻。',
@@ -3770,7 +3791,6 @@
         agreement: 0.81,
         annotators: 3,
         std: 0.08,
-        result: 'passed',
         usedSamples: 10,
         date: '2026-05-03',
         noteZh: '第二回合調整說明後達標，可用剩餘樣本進入正式標記。',
@@ -3876,7 +3896,6 @@
         id: 'r1',
         roundNum: 1,
         status: 'completed',
-        result: 'failed',
         iaa: 0.68,
         totalSamples: 40,
         completedSamples: 40,
@@ -3893,7 +3912,6 @@
         id: 'r2',
         roundNum: 2,
         status: 'active',
-        result: 'passed',
         iaa: 0.81,
         totalSamples: 124,
         completedSamples: 84,
@@ -3910,7 +3928,6 @@
     official: {
       id: 'official',
       status: 'pending',
-      result: null,
       iaa: null,
       totalSamples: 1160,
       completedSamples: 0,
@@ -3931,7 +3948,7 @@
     T014: {
       rounds: [
         {
-          id: 'r1', roundNum: 1, status: 'active', result: null, iaa: 0.75,
+          id: 'r1', roundNum: 1, status: 'active', iaa: 0.75,
           totalSamples: 5, completedSamples: 5, avgSpeed: 6.5,
           remainingEta: '-', remainingEtaEn: '-',
           members: [
@@ -3944,12 +3961,12 @@
           ],
         },
       ],
-      official: { id: 'official', status: 'pending', result: null, iaa: null, totalSamples: 0, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] },
+      official: { id: 'official', status: 'pending', iaa: null, totalSamples: 0, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] },
     },
     T015: {
       rounds: [
         {
-          id: 'r1', roundNum: 1, status: 'completed', result: 'failed', iaa: 0.62,
+          id: 'r1', roundNum: 1, status: 'completed', iaa: 0.62,
           totalSamples: 1, completedSamples: 1, avgSpeed: 5.0,
           remainingEta: '-', remainingEtaEn: '-',
           members: [
@@ -3958,7 +3975,7 @@
         },
       ],
       official: {
-        id: 'official', status: 'active', result: null, iaa: null,
+        id: 'official', status: 'active', iaa: null,
         totalSamples: 5, completedSamples: 4, avgSpeed: 5.0,
         remainingEta: '30分鐘', remainingEtaEn: '30m',
         members: [
@@ -3970,7 +3987,7 @@
     T016: {
       rounds: [
         {
-          id: 'r1', roundNum: 1, status: 'completed', result: 'failed', iaa: 0.62,
+          id: 'r1', roundNum: 1, status: 'completed', iaa: 0.62,
           totalSamples: 1, completedSamples: 1, avgSpeed: 5.0,
           remainingEta: '-', remainingEtaEn: '-',
           members: [
@@ -3978,7 +3995,7 @@
           ],
         },
         {
-          id: 'r2', roundNum: 2, status: 'completed', result: 'passed', iaa: 0.84,
+          id: 'r2', roundNum: 2, status: 'completed', iaa: 0.84,
           totalSamples: 1, completedSamples: 1, avgSpeed: 5.0,
           remainingEta: '-', remainingEtaEn: '-',
           members: [
@@ -3987,7 +4004,7 @@
         },
       ],
       official: {
-        id: 'official', status: 'active', result: null, iaa: null,
+        id: 'official', status: 'active', iaa: null,
         totalSamples: 5, completedSamples: 5, avgSpeed: 5.5,
         remainingEta: '-', remainingEtaEn: '-',
         members: [
@@ -5304,16 +5321,6 @@ function interpolate(template, payload) {
 
   function resetRunProgressData() {
     TASK_DATA.trialRound = 0;
-    /* issue singyichen/label-suite#491: null, not 0. 0 previously masqueraded as "IAA computed as
-       zero (total disagreement)" instead of "no trial round exists yet" --
-       exactly the coercion the issue flagged. Consumers (getTrialRounds()'s
-       fallback round, the currentAgreementValue/round-timeline renderers,
-       and the next-step card IAA row) must treat null as "no data yet" and
-       prefer getPrimaryIaaResult()'s live computeIaaAlpha() reading when
-       one is computable. */
-    TASK_DATA.currentAgreement = null;
-    TASK_DATA.currentAnnotators = null;
-    TASK_DATA.currentStd = null;
     TASK_DATA.trialRounds = [];
   }
 
@@ -5326,9 +5333,6 @@ function interpolate(template, payload) {
          are cleared once a cycle has been closed. */
       if ((TASK_DATA.closedCycles || []).length) {
         TASK_DATA.trialRound = 0;
-        TASK_DATA.currentAgreement = null;
-        TASK_DATA.currentAnnotators = null;
-        TASK_DATA.currentStd = null;
         if (!Array.isArray(TASK_DATA.trialRounds)) TASK_DATA.trialRounds = [];
         return;
       }
@@ -5757,6 +5761,31 @@ function interpolate(template, payload) {
     window.history.replaceState(window.history.state, '', nextUrl);
   }
 
+  /* 原型專用：`sim_iaa=<鍵>` 把任務換成 IAA_CASES（task-detail.data.js）的一種情況：
+     輸出類型、唯一的一個回合與狀態。不認得的鍵不作用；同時給 `status` 時以 `status` 為準。 */
+  function applyIaaCase(caseKey) {
+    var cases = window.LabelSuiteTaskDetailData.IAA_CASES;
+    if (!Object.prototype.hasOwnProperty.call(cases, caseKey)) return;
+    var iaaCase = cases[caseKey];
+    var sampleCount = getSyntheticTrialRoundSampleCount();
+    TASK_DATA.outputs = iaaCase.outputs.map(function(item) {
+      return (TASK_DATA.outputs || []).filter(function(out) { return out.type === item.type; })[0] ||
+        { type: item.type, config: getOutputTypeDefaultConfig(item.type) };
+    });
+    TASK_DATA.status = iaaCase.status || 'waiting_iaa_confirmation';
+    TASK_DATA.trialCycle = 1;
+    TASK_DATA.closedCycles = [];
+    TASK_DATA.trialRounds = [{
+      round: 1,
+      sampleCount: sampleCount,
+      annotators: iaaCase.annotators || 3,
+      outputs: cloneData(iaaCase.outputs),
+      usedSamples: sampleCount,
+      date: '2026-08-23',
+      iaaComputationStatus: iaaCase.iaaComputationStatus || 'done'
+    }];
+  }
+
   function parseRole() {
     var params = new URLSearchParams(window.location.search);
     var role = params.get('task_role') || params.get('role') || 'annotator';
@@ -5786,6 +5815,7 @@ function interpolate(template, payload) {
     TASK_FORBIDDEN = params.get('sim_403') === '1';
     if (TASK_FORBIDDEN) return;
     applySamplingDefaultsToTaskData();
+    applyIaaCase(params.get('sim_iaa'));
     if (urlStatus && STATUS_ORDER.indexOf(urlStatus) >= 0) TASK_DATA.status = urlStatus;
     normalizeTaskRunState();
 
@@ -6050,24 +6080,12 @@ function interpolate(template, payload) {
        completes a trial round; review, arbitration and the dry_run exception
        pool must also be closed. Same signals/reducer as the render path. */
     if (getDryRunCompletionBlockers().length) return;
-    /* issue singyichen/label-suite#791 (D2): materialize getTrialRounds()'s synthetic fallback
-       into TASK_DATA.trialRounds (same technique as publishDryRun(), D1) so
-       a round created without a real seed still gets its outcome filled in
-       below, then fill the current (latest) round's agreement/std/result
-       from its scripted scenario now that it is fully submitted -- this is
+    /* issue singyichen/label-suite#791 (D2): fill the current (latest) round's figures from its
+       scripted scenario now that every completion condition is met -- this is
        the only point where a round's IAA outcome becomes real. */
-    if (!Array.isArray(TASK_DATA.trialRounds) || !TASK_DATA.trialRounds.length) {
-      TASK_DATA.trialRounds = getTrialRounds();
-    }
+    materializeTrialRounds();
     var currentRound = TASK_DATA.trialRounds[TASK_DATA.trialRounds.length - 1];
-    if (currentRound) {
-      var scenario = getTrialRoundScenario(currentRound.round);
-      currentRound.agreement = scenario.agreement;
-      currentRound.std = scenario.std;
-      currentRound.result = scenario.result;
-      TASK_DATA.currentAgreement = scenario.agreement;
-      TASK_DATA.currentStd = scenario.std;
-    }
+    if (currentRound) currentRound.outputs = getScenarioOutputs(currentRound);
     TASK_DATA.status = 'waiting_iaa_confirmation';
     TASK_DATA.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
     persistTrialRunState();
@@ -6446,32 +6464,18 @@ function interpolate(template, payload) {
     return getSampleCountFromData(TASK_DATA);
   }
 
-  /* issue singyichen/label-suite#489/singyichen/label-suite#491: first output type computeIaaAlpha() can actually
-     derive an alpha for (currently 'single_label' only -- see
-     IAA_NOMINAL_OUTPUT_TYPES in annotation-workspace.data.js). Same "first
-     applicable output type" precedent as getPrimaryTargetAgreement() below,
-     but filtered to what the single IAA derivation supports instead of
-     what has a configured threshold -- passing an unsupported type through
-     would just bounce back computable:false/unsupported_output_type. */
-  function getPrimaryIaaOutKey() {
-    var outputs = TASK_DATA.outputs || [];
-    var nominal = (window.LabelSuiteAnnotationWorkspaceData && window.LabelSuiteAnnotationWorkspaceData.IAA_NOMINAL_OUTPUT_TYPES) || [];
-    for (var i = 0; i < outputs.length; i++) {
-      if (nominal.indexOf(outputs[i].type) !== -1) return outputs[i].type;
-    }
-    return outputs.length ? outputs[0].type : null;
+  /* The alpha formula lives only in computeIaaAlpha(); every IAA figure on this
+     page that has real submissions reads it here, one output type at a time. */
+  function computeOutputIaa(outputType, runType) {
+    return window.LabelSuiteAnnotationWorkspaceData.computeIaaAlpha(TASK_DATA.taskId, runType, outputType);
   }
 
-  /* Every task-detail IAA consumer reads through this shared derivation --
-     never re-implements the alpha formula itself (that lives only in
-     computeIaaAlpha()). Trial-round consumers rely on the dry_run default;
-     stage-aware consumers pass their selected run type explicitly. */
-  function getPrimaryIaaResult(runType) {
-    var outKey = getPrimaryIaaOutKey();
-    if (!outKey || !window.LabelSuiteAnnotationWorkspaceData) {
-      return { computable: false, reason: 'unknown_task', outKey: outKey };
-    }
-    return window.LabelSuiteAnnotationWorkspaceData.computeIaaAlpha(TASK_DATA.taskId, runType || 'dry_run', outKey);
+  /* 標記進度的「正式標記」那一段：第一種算得出來的輸出類型（目前只有 single_label，見
+     annotation-workspace.data.js 的 IAA_NOMINAL_OUTPUT_TYPES）。試標回合不用這一支。 */
+  function getOfficialIaaResult() {
+    var types = (TASK_DATA.outputs || []).map(function(out) { return out.type; });
+    var nominal = window.LabelSuiteAnnotationWorkspaceData.IAA_NOMINAL_OUTPUT_TYPES;
+    return computeOutputIaa(types.filter(function(type) { return nominal.indexOf(type) !== -1; })[0] || types[0], 'official_run');
   }
 
   /* Preserve the shared IAA result's three states: unsupported outputs are
@@ -6554,30 +6558,27 @@ function interpolate(template, payload) {
     /* issue singyichen/label-suite#489/singyichen/label-suite#491/#887: this is the fallback synthetic round only for
        legacy tasks that never got an explicit trial-round field. An explicit
        empty array is authoritative and must not consume the official pool.
-       agreement/annotators now come from computeIaaAlpha() -- the single
-       IAA derivation -- instead of TASK_DATA.currentAgreement/
-       currentAnnotators, which resetRunProgressData() always nulls before
-       this runs. result is a real alpha-vs-threshold comparison rather
-       than a guess from TASK_DATA.status: the old status-only mapping
-       could show "in progress" for a round that had already failed, or
-       "failed" for a task where alpha simply isn't computable yet. */
-    var iaa = getPrimaryIaaResult();
-    var target = Number(getPrimaryTargetAgreement());
-    var result = iaa.computable
-      ? (iaa.alpha >= target ? 'passed' : 'failed')
-      : 'in_progress';
+       Its figures come from computeIaaAlpha(), one per output type; without
+       submissions they are null, never 0. */
+    var live = (TASK_DATA.outputs || []).map(function(out) { return computeOutputIaa(out.type, 'dry_run'); });
     var syntheticSampleCount = getSyntheticTrialRoundSampleCount();
     return [{
       round: Number(TASK_DATA.trialRound) || 1,
       sampleCount: syntheticSampleCount,
-      agreement: iaa.computable ? iaa.alpha : null,
-      annotators: iaa.computable ? iaa.raters : 0,
-      /* Q58：沒有實測值就是 null，不得補成 0（畫面會讀成完全一致）。 */
-      std: TASK_DATA.currentStd === null || TASK_DATA.currentStd === undefined ? null : Number(TASK_DATA.currentStd),
-      result: result,
+      annotators: live.reduce(function(most, iaa) { return Math.max(most, iaa.computable ? iaa.raters : 0); }, 0),
+      outputs: live.map(function(iaa) { return { type: iaa.outKey, agreement: iaa.computable ? iaa.alpha : null, std: null }; }),
       usedSamples: syntheticSampleCount,
       date: TASK_DATA.updatedAt ? String(TASK_DATA.updatedAt).slice(0, 10) : ''
     }];
+  }
+
+  /* Every action that changes the round history starts here: the synthetic
+     fallback round becomes a real one (otherwise the first push onto the empty
+     array would lose it), and each round keeps its output types and targets, so
+     a later change of the settings cannot rewrite what a published round shows. */
+  function materializeTrialRounds() {
+    TASK_DATA.trialRounds = getAllTrialRounds();
+    TASK_DATA.trialRounds.forEach(function(round) { round.outputs = getRoundOutputs(round); });
   }
 
   function getCurrentTrialRound() {
@@ -6631,10 +6632,6 @@ function interpolate(template, payload) {
     return '<li id="publishPoolReason">' + t(key) + '</li>';
   }
 
-  function hasPassedTrialRound() {
-    return getTrialRounds().some(function(round) { return round.result === 'passed'; });
-  }
-
   function getTaskStageKey() {
     if (TASK_DATA.status === 'official_run_in_progress') return 'official';
     if (TASK_DATA.status === 'completed') return 'completed';
@@ -6645,52 +6642,74 @@ function interpolate(template, payload) {
   /* issue singyichen/label-suite#783 (FR-010o-4(1)): a missing field means the round predates
      this feature (or is the synthetic getTrialRounds() fallback), which is
      always a determined outcome -- so absence MUST read as 'done', not
-     'pending'. This is a separate axis from round.result: result is the
-     IAA verdict (passed/failed/in_progress), this is whether the async
-     computation itself has finished. */
+     'pending'. This is a separate axis from getRoundAgreement(): that is the
+     IAA verdict, this is whether the async computation itself has finished. */
   function getRoundComputationStatus(round) {
     return (round && round.iaaComputationStatus) || 'done';
   }
 
-  /* issue singyichen/label-suite#489/singyichen/label-suite#491: "publish trial round" simulator for the demo Publish
-     button. The scripted date has no computeIaaAlpha() equivalent
-     and is kept verbatim. Only the NUMBERS
-     (agreement, result) are replaced -- and only when computeIaaAlpha()
-     actually has real annotator data for this task (T014-T016; every other
-     seed task has no seeded dry_run submissions, so computeIaaAlpha()
-     returns computable:false and this function is an exact passthrough of
-     the old scripted table). std has no computeIaaAlpha() equivalent
-     (Krippendorff's alpha carries no standard deviation) so it always
-     stays scripted. */
-  function getTrialRoundScenario(roundNumber) {
-    var scenarios = [
-      {
-        agreement: 0.68,
-        std: 0.15,
-        result: 'failed',
-        date: '2026-05-01'
-      },
-      {
-        agreement: 0.81,
-        std: 0.08,
-        result: 'passed',
-        date: '2026-05-03'
-      }
-    ];
-    var scenario = scenarios[roundNumber - 1] || {
-      agreement: Number(getPrimaryTargetAgreement() || 0.8),
-      std: 0.08,
-      result: 'passed',
-      date: '2026-05-05'
+  /* 規格 03-03 §每一種輸出類型的 IAA 怎麼寫（Q91）：一個回合的每一種輸出類型各一筆。
+     `target` 是那一回合發布時的門檻，沒有門檻是 null；`measured` 為 false 的（自由文字）
+     沒有自動指標。沒有逐類型資料的回合（只有一種輸出類型的種子、標記進度的共用數字）
+     用回合上的那一個數值。 */
+  function getRoundOutputs(round) {
+    var outputs = round.outputs || (TASK_DATA.outputs || []).map(function(out) {
+      return { type: out.type, agreement: round.agreement, std: round.std };
+    });
+    return outputs.map(function(out) {
+      var entry = getIaaEntry(out.type);
+      var measured = Boolean(entry) && !entry.notApplicable;
+      return {
+        type: out.type,
+        measured: measured,
+        target: out.target === undefined ? getEffectiveTargetAgreement(out.type) : out.target,
+        agreement: measured && Number.isFinite(out.agreement) ? out.agreement : null,
+        std: measured && Number.isFinite(out.std) ? out.std : null
+      };
+    });
+  }
+
+  /* 達標與否只在這裡判斷；數字卡、判定框、提醒列與回合表都讀這一份，不另外數。
+     只看有門檻的類型：任何一種低於門檻是未通過，全部達標是已通過，其餘無法判定。 */
+  function getRoundAgreement(round) {
+    var outputs = getRoundOutputs(round);
+    var withTarget = outputs.filter(function(out) { return out.target !== null; });
+    var computed = withTarget.filter(function(out) { return out.agreement !== null; });
+    var below = computed.filter(function(out) { return out.agreement < out.target; });
+    var passedCount = computed.length - below.length;
+    return {
+      outputs: outputs,
+      targetCount: withTarget.length,
+      passedCount: passedCount,
+      below: below,
+      verdict: below.length ? 'failed' : withTarget.length && passedCount === withTarget.length ? 'passed' : 'undetermined'
     };
-    var iaa = getPrimaryIaaResult();
-    if (iaa.computable) {
-      scenario = Object.assign({}, scenario, {
-        agreement: iaa.alpha,
-        result: iaa.alpha >= Number(getPrimaryTargetAgreement()) ? 'passed' : 'failed'
-      });
-    }
-    return scenario;
+  }
+
+  /* Scripted figures of a demo round; the third round and later land exactly on
+     their target. */
+  function getTrialRoundScenario(roundNumber) {
+    return [
+      { agreement: 0.68, std: 0.15, date: '2026-05-01' },
+      { agreement: 0.81, std: 0.08, date: '2026-05-03' }
+    ][roundNumber - 1] || { std: 0.08, date: '2026-05-05' };
+  }
+
+  /* The outcome of a round that has just finished: the live alpha where the task
+     has submissions (T014-T016), the scripted figure otherwise. Two annotators
+     make one pair, so there is no standard deviation (Q92). */
+  function getScenarioOutputs(round) {
+    var scenario = getTrialRoundScenario(round.round);
+    return getRoundOutputs(round).map(function(out) {
+      var live = computeOutputIaa(out.type, 'dry_run');
+      var scripted = scenario.agreement || out.target || 0.8;
+      return {
+        type: out.type,
+        target: out.target,
+        agreement: live.computable ? live.alpha : scripted,
+        std: Number(round.annotators) > 2 ? scenario.std : null
+      };
+    });
   }
 
   /* 概覽第 25、33、34 條（Q58，#1093 依 #763 題 4）：結果欄只有正在跑的那一回合
@@ -6716,24 +6735,47 @@ function interpolate(template, payload) {
     var computation = getRoundComputationStatus(round);
     if (computation === 'pending') return 'computing';
     if (computation === 'failed') return 'compute_failed';
-    if (round.result === 'passed' || round.result === 'failed') return round.result;
-    return 'undetermined';
+    return getRoundAgreement(round).verdict;
   }
 
-  /* 概覽第 34 條：還沒有值顯示「—」，算完但算不出數值才寫「無法計算」；
-     進行中、計算中、計算失敗的回合都還沒有值（第 8 條：不顯示數值）。 */
+  /* 概覽第 34 條：進行中、計算中、計算失敗的回合都還沒有值，一律「—」，也不列出類型；
+     算完但算不出數值才寫「無法計算」。 */
+  function hasRoundValues(verdict) {
+    return ['running', 'computing', 'compute_failed'].indexOf(verdict) === -1;
+  }
+
+  /* 數字卡：一種類型寫數值，好幾種寫達標數與分母，沒有任何一種有門檻寫「不適用」。 */
   function formatRoundIaa(round, verdict) {
-    if (verdict === 'running' || verdict === 'computing' || verdict === 'compute_failed') return '—';
-    return formatIaaValue(round.agreement);
+    if (!hasRoundValues(verdict)) return '—';
+    var agreement = getRoundAgreement(round);
+    if (!agreement.targetCount) return t('iaaNoTarget');
+    if (agreement.outputs.length === 1) return formatIaaValue(agreement.outputs[0].agreement);
+    return interpolate(t('iaaPassedCountTpl'), { passed: agreement.passedCount, total: agreement.targetCount });
   }
 
-  /* 概覽第 32 條：Std 是那一回合的實測值；沒有值不得顯示 0.00。 */
-  function formatRoundStd(round, verdict) {
-    if (verdict === 'running' || verdict === 'computing' || verdict === 'compute_failed') return '—';
-    if (round.std === null || round.std === undefined || round.std === '') {
-      return round.agreement === null ? t('iaaNotComputableShort') : '—';
-    }
-    return Number(round.std).toFixed(2);
+  function formatOutputIaa(out) {
+    return out.measured ? formatIaaValue(out.agreement) : t('iaaNotApplicable');
+  }
+
+  /* Std 是標記員兩兩之間一致性的標準差（Q92）；沒有值不得顯示 0.00。 */
+  function formatOutputStd(out) {
+    if (out.measured && out.agreement === null) return t('iaaNotComputableShort');
+    return out.std === null ? '—' : out.std.toFixed(2);
+  }
+
+  /* 回合表的 IAA 與 Std：好幾種輸出類型時一種一行，兩欄行對行。 */
+  function roundOutputCell(round, verdict, formatOutput, withName) {
+    if (!hasRoundValues(verdict)) return '—';
+    var outputs = getRoundAgreement(round).outputs;
+    if (outputs.length === 1) return formatOutput(outputs[0]);
+    var lines = document.createElement('div');
+    outputs.forEach(function(out) {
+      var line = document.createElement('div');
+      line.className = 'round-output-line';
+      line.textContent = (withName ? getOutputTypeDisplayLabel(out.type) + ' ' : '') + formatOutput(out);
+      lines.appendChild(line);
+    });
+    return lines;
   }
 
   function getRoundColor(roundNumber) {
@@ -6843,7 +6885,10 @@ function interpolate(template, payload) {
         var sepCell = document.createElement('th');
         sepCell.setAttribute('scope', 'rowgroup');
         sepCell.setAttribute('colspan', '7');
-        sepCell.textContent = trialCycleLabel(cycle);
+        var sepText = document.createElement('span');
+        sepText.className = 'round-cycle-separator-text';
+        sepText.textContent = trialCycleLabel(cycle);
+        sepCell.appendChild(sepText);
         sepRow.appendChild(sepCell);
         tbody.appendChild(sepRow);
         lastCycle = cycle;
@@ -6861,8 +6906,8 @@ function interpolate(template, payload) {
         'R' + round.round,
         String(round.sampleCount),
         String(round.annotators),
-        formatRoundIaa(round, verdict),
-        formatRoundStd(round, verdict),
+        roundOutputCell(round, verdict, formatOutputIaa, true),
+        roundOutputCell(round, verdict, formatOutputStd, false),
         result
       ].forEach(function(value) {
         var td = document.createElement('td');
@@ -6886,7 +6931,8 @@ function interpolate(template, payload) {
      reason gets its own template rather than an empty parenthesis. */
   function trialCycleLabel(cycle) {
     if (cycle === getCurrentTrialCycle()) {
-      return interpolate(t('trialCycleOpenTpl'), { n: cycle });
+      /* 試標結束之後（正式標記中、已完成）不再寫「進行中」。 */
+      return interpolate(t(getTaskStageKey() === 'trial' ? 'trialCycleOpenTpl' : 'trialCycleEndedTpl'), { n: cycle });
     }
     var closed = (TASK_DATA.closedCycles || []).filter(function (entry) {
       return Number(entry.cycle) === cycle;
@@ -6903,6 +6949,7 @@ function interpolate(template, payload) {
     var input = document.getElementById('backToDraftReasonInput');
     if (!modal) return;
     if (input) input.value = '';
+    setBackToDraftError('');
     modal.classList.add('show');
     modal.setAttribute('aria-hidden', 'false');
     if (window.LabelSuiteModalFocus) {
@@ -6918,6 +6965,36 @@ function interpolate(template, payload) {
     if (window.LabelSuiteModalFocus) window.LabelSuiteModalFocus.close(modal);
   }
 
+  function setBackToDraftError(message) {
+    var input = document.getElementById('backToDraftReasonInput');
+    var error = document.getElementById('backToDraftReasonError');
+    input.classList.toggle('error', Boolean(message));
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+    error.textContent = message;
+    error.classList.toggle('show', Boolean(message));
+  }
+
+  /* 退回原因最多 500 字（Q93）：去掉頭尾空白後以字元計，超過就留在視窗，打的內容不動。 */
+  var BACK_TO_DRAFT_REASON_LIMIT = 500;
+
+  function confirmBackToDraft() {
+    var input = document.getElementById('backToDraftReasonInput');
+    var reason = input.value.trim();
+    var count = Array.from(reason).length;
+    if (count > BACK_TO_DRAFT_REASON_LIMIT) {
+      setBackToDraftError(interpolate(t('backToDraftReasonTooLongTpl'), {
+        max: BACK_TO_DRAFT_REASON_LIMIT, count: count.toLocaleString('en-US')
+      }));
+      input.focus();
+      return;
+    }
+    closeBackToDraftModal();
+    backToDraft(reason);
+    /* 開視窗的那顆按鈕已經不在，焦點移到卡片標題。 */
+    document.getElementById('nextStepTitle').focus();
+  }
+
   /* §狀態與轉換 第 5 條 / `FR-010f-5`: closes the current cycle, records the
      reason and clears the current-cycle metrics -- and deletes or rewrites
      nothing. `TASK_DATA.trialRounds` is deliberately untouched; the rounds stay
@@ -6929,21 +7006,18 @@ function interpolate(template, payload) {
     if (TASK_DATA.status !== 'waiting_iaa_confirmation') return;
     /* 概覽第 26 條（#763 第 15 條）：沒有種子回合的示範任務，回合是 getTrialRounds()
        的合成列；不先落地，退回草稿後 getTrialRounds() 回空陣列，已關閉的回合列
-       就從表上消失。和 publishDryRun() 落地合成回合是同一個做法。 */
-    if (!Array.isArray(TASK_DATA.trialRounds) || !TASK_DATA.trialRounds.length) {
-      TASK_DATA.trialRounds = getTrialRounds();
-    }
+       就從表上消失。 */
+    materializeTrialRounds();
     var cycle = getCurrentTrialCycle();
     TASK_DATA.closedCycles = (TASK_DATA.closedCycles || []).concat([{
       cycle: cycle,
-      reason: String(reason || '').trim(),
+      reason: reason,
       closedAt: new Date().toISOString().slice(0, 10)
     }]);
     TASK_DATA.trialCycle = cycle + 1;
     TASK_DATA.status = 'draft';
-    /* the current-cycle indicators, not the rounds */
+    /* the current-cycle indicator, not the rounds */
     TASK_DATA.trialRound = 0;
-    TASK_DATA.currentAgreement = null;
     /* Every other status transition on this page persists; without this the
        send-back lives only in this page session and a reload puts the task
        back in 「等待 IAA 確認」. */
@@ -7016,17 +7090,6 @@ function interpolate(template, payload) {
     var overrides = overridesMap || TASK_DATA.targetAgreementOverrides || {};
     var overrideVal = Number(overrides[outputType]);
     return Number.isFinite(overrideVal) ? overrideVal : entry.defaultThreshold;
-  }
-
-  /* Legacy single-value consumers (trial round scenarios, stop-condition
-     pill) read the target agreement of the first IAA-applicable output type. */
-  function getPrimaryTargetAgreement() {
-    var outputs = TASK_DATA.outputs || [];
-    for (var i = 0; i < outputs.length; i++) {
-      var val = getEffectiveTargetAgreement(outputs[i].type);
-      if (val !== null) return val;
-    }
-    return 0.8;
   }
 
   /* Config-driven (constitution: Generalization-First) — one read-only row
@@ -7124,7 +7187,6 @@ function interpolate(template, payload) {
     /* 依 #763 ui-design 已核可例外 E2、規格 03-03 S56：沒有回合時顯示「—」。 */
     setText('trialRoundValue', currentRound ? 'R' + currentRound.round : '—');
     setText('trialUsedValue', usedTrialCount + ' / ' + TASK_DATA.datasetTotal);
-    setText('targetAgreementValue', Number(getPrimaryTargetAgreement()).toFixed(2));
     /* issue singyichen/label-suite#491: formatIaaValue() renders "cannot compute" instead of
        coercing null/undefined to 0 -- the exact bug this issue reports.
        #1093（#763 第 7、8 條，Q58）：草稿沒有回合時沒有值，顯示「—」；
@@ -7150,39 +7212,29 @@ function interpolate(template, payload) {
     } else if (taskStageKey === 'completed') {
       setText('trialDecisionTitle', interpolate(t('roundDecisionTitleCompletedTpl'), { count: getOfficialRunCount() }));
       setText('trialDecisionDesc', t('roundDecisionDescCompletedTpl'));
-    } else if (TASK_DATA.status === 'dry_run_in_progress' && currentRound) {
-      /* issue singyichen/label-suite#791 (FR-013(1)/D2): this round has not finished yet, so its
-         scripted/computed outcome (currentRound.result) must not drive the
-         banner -- adding the next round is disabled until the round
-         completes, and suggesting it here would point at a disabled
-         button. */
-      setText('trialDecisionTitle', interpolate(t('roundDecisionTitleRoundActiveTpl'), { round: currentRound.round }));
-      setText('trialDecisionDesc', t('roundDecisionDescRoundActiveTpl'));
-    } else if (TASK_DATA.status === 'waiting_iaa_confirmation' && currentRound && getRoundComputationStatus(currentRound) !== 'done') {
-      /* issue singyichen/label-suite#783 (FR-010o-4(2)-(4)): the computation has not finished, so
-         it MUST NOT be presented as an IAA-not-met verdict -- this branch
-         takes priority over the result-based branches below, which only
-         apply once the computation is done. */
-      if (getRoundComputationStatus(currentRound) === 'pending') {
-        setText('trialDecisionTitle', t('iaaComputationPendingTitle'));
-        setText('trialDecisionDesc', t('iaaComputationPendingDesc'));
-      } else {
-        setText('trialDecisionTitle', t('iaaComputationFailedTitle'));
-        setText('trialDecisionDesc', t('iaaComputationFailedDesc'));
-      }
-    } else if (currentRound && currentRound.result === 'passed') {
-      setText('trialDecisionTitle', interpolate(t('roundDecisionTitlePassedTpl'), { round: currentRound.round }));
-      setText('trialDecisionDesc', interpolate(t('roundDecisionDescPassedTpl'), { count: reserveCount }));
-    } else if (currentRound && currentRound.result === 'in_progress') {
-      /* Newly discovered defect (not part of issue singyichen/label-suite#489/singyichen/label-suite#491): this banner only
-         special-cased 'passed' and treated everything else -- including a round
-         still waiting on marked data -- as 'failed'. That is wrong; a round with
-         no computable IAA yet has not failed, it just is not decided yet. */
-      setText('trialDecisionTitle', interpolate(t('roundDecisionTitleInProgressTpl'), { round: currentRound.round }));
-      setText('trialDecisionDesc', t('roundDecisionDescInProgressTpl'));
+    } else if (TASK_DATA.status === 'dry_run_in_progress') {
+      /* issue singyichen/label-suite#791 (FR-013(1)/D2): this round has not finished yet, so no
+         outcome may drive the banner -- adding the next round is disabled until
+         the round completes. */
+      setText('trialDecisionTitle', currentRound
+        ? interpolate(t('roundDecisionTitleRoundActiveTpl'), { round: currentRound.round })
+        : t('roundDecisionTitleRoundActiveNoNumber'));
+      setText('trialDecisionDesc', t('roundDecisionDescRoundActive'));
     } else if (currentRound) {
-      setText('trialDecisionTitle', interpolate(t('roundDecisionTitleFailedTpl'), { round: currentRound.round }));
-      setText('trialDecisionDesc', interpolate(t('roundDecisionDescFailedTpl'), { used: usedTrialCount, next: getTrialRounds().length + 1 }));
+      /* 判定框跟著結果走，不另外判斷。計算中與計算失敗不得寫成未達標（FR-010o-4）；
+         無法判定分兩種：有門檻但算不出數值、沒有任何一種有門檻。 */
+      var decision = {
+        computing: ['iaaComputationPendingTitle', 'iaaComputationPendingDesc'],
+        compute_failed: ['iaaComputationFailedTitle', 'iaaComputationFailedDesc'],
+        passed: ['roundDecisionTitlePassedTpl', 'roundDecisionDescPassedTpl'],
+        failed: ['roundDecisionTitleFailedTpl', 'roundDecisionDescFailedTpl'],
+        undetermined: ['roundDecisionTitleUndeterminedTpl',
+          getRoundAgreement(currentRound).targetCount ? 'roundDecisionDescUncomputable' : 'roundDecisionDescNoTarget']
+      }[getRoundVerdict(currentRound)];
+      setText('trialDecisionTitle', interpolate(t(decision[0]), { round: currentRound.round }));
+      setText('trialDecisionDesc', interpolate(t(decision[1]), {
+        count: reserveCount, used: usedTrialCount, next: getTrialRounds().length + 1
+      }));
     } else {
       setText('trialDecisionTitle', state.lang === 'zh' ? '尚未建立試標回合' : 'No trial round created yet');
       setText('trialDecisionDesc', state.lang === 'zh'
@@ -7490,6 +7542,16 @@ function interpolate(template, payload) {
     ];
   }
 
+  /* 提醒列（§每一種輸出類型的 IAA 怎麼寫 第 6 條）。數值與目標進位到兩位後相同時（0.798 對
+     0.80），兩個一起多寫位數，寫到分得出來為止，才看得出為什麼未達標。 */
+  function formatIaaAdvisory(out, withName) {
+    var digits = 2;
+    while (digits < 10 && out.agreement.toFixed(digits) === out.target.toFixed(digits)) digits += 1;
+    return interpolate(t(withName ? 'nextStepIaaAdvisoryTypeTpl' : 'nextStepIaaAdvisoryTpl'), {
+      type: getOutputTypeDisplayLabel(out.type), alpha: out.agreement.toFixed(digits), target: out.target.toFixed(digits)
+    });
+  }
+
   /* waiting_iaa_confirmation rows (FR-010o-3 / FR-010o-4 / FR-022): IAA never blocks except while computing or failed. */
   function getWaitingGroups() {
     var currentRound = getCurrentTrialRound();
@@ -7512,16 +7574,17 @@ function interpolate(template, payload) {
     groups.push(nextStepGroup('trial-only', [trialPoolKey
       ? nextStepRow('trial-pool', 'unmet', t('nextStepCondTrialPool'), getPublishPoolBlockMessage('dry'))
       : nextStepRow('trial-pool', 'met', t('nextStepCondTrialPool'), interpolate(t('nextStepPoolLeftTpl'), { count: getOfficialPoolCount() - Number(TASK_DATA.samplingValue) }))]));
-    if (computationStatus === 'done') {
-      var iaa = getPrimaryIaaResult();
-      var target = Number(getPrimaryTargetAgreement());
-      if (currentRound && currentRound.result === 'in_progress') {
+    if (computationStatus === 'done' && currentRound) {
+      var agreement = getRoundAgreement(currentRound);
+      if (agreement.verdict === 'undetermined') {
         /* issue singyichen/label-suite#1348 D3: both buttons stay enabled, so say what pressing them means. */
         groups.push(nextStepGroup('reminder', [nextStepRow('iaa-undetermined', 'info', t('nextStepCondIaaUndetermined'),
           interpolate(t('publishUndeterminedNote'), { round: currentRound.round }), 'publishUndeterminedNote')]));
-      } else if (iaa.computable && iaa.alpha < target) {
-        groups.push(nextStepGroup('reminder', [nextStepRow('iaa-advisory', 'info', t('nextStepCondIaaAdvisory'),
-          interpolate(t('nextStepIaaAdvisoryTpl'), { alpha: Number(iaa.alpha).toFixed(2), target: target.toFixed(2) }))]));
+      } else if (agreement.verdict === 'failed') {
+        groups.push(nextStepGroup('reminder', agreement.below.map(function(out) {
+          return nextStepRow('iaa-advisory', 'info', t('nextStepCondIaaAdvisory'),
+            formatIaaAdvisory(out, agreement.outputs.length > 1), 'nextStepCond-iaa-advisory-' + out.type);
+        })));
       }
     }
     return groups;
@@ -10556,7 +10619,7 @@ function interpolate(template, payload) {
       var number = Number(round.round);
       if (ANNOTATION_PROGRESS.rounds.some(function(item) { return Number(item.roundNum) === number; })) return;
       ANNOTATION_PROGRESS.rounds.push({
-        id: 'r' + number, roundNum: number, status: 'active', result: null, iaa: null,
+        id: 'r' + number, roundNum: number, status: 'active', iaa: null,
         totalSamples: Number(round.sampleCount) || 0, completedSamples: 0, avgSpeed: 0,
         remainingEta: '-', remainingEtaEn: '-', members: []
       });
@@ -10572,7 +10635,7 @@ function interpolate(template, payload) {
     var recorded = (TASK_DATA.trialRounds || []).filter(function(item) {
       return Number(item.round) === Number(round.roundNum);
     }).pop();
-    return recorded || { round: round.roundNum, agreement: round.iaa, result: round.result, seeded: true };
+    return recorded || { round: round.roundNum, agreement: round.iaa, seeded: true };
   }
 
   function getProgressRoundVerdict(round) {
@@ -10582,7 +10645,7 @@ function interpolate(template, payload) {
        until the task itself is past the trial stage. */
     if (round.status === 'active' && !(TASK_DATA.trialRounds || []).length &&
       ['draft', 'dry_run_in_progress'].indexOf(TASK_DATA.status) !== -1) return 'running';
-    return record.result === 'passed' || record.result === 'failed' ? record.result : 'undetermined';
+    return getRoundAgreement(record).verdict;
   }
 
   /* #770 G1 fixes 「通過」 here; the overview table keeps its own 「已通過」. */
@@ -10832,7 +10895,7 @@ function interpolate(template, payload) {
   function getProgressIaaText(stageData, unassignedCount) {
     if (state.progressStage === 'official') {
       return TASK_DATA.status === 'official_run_in_progress' || TASK_DATA.status === 'completed'
-        ? formatIaaValue(getIaaAlphaValue(getPrimaryIaaResult('official_run')))
+        ? formatIaaValue(getIaaAlphaValue(getOfficialIaaResult()))
         : '—';
     }
     if (unassignedCount || !stageData) return '—';
@@ -14119,15 +14182,7 @@ function interpolate(template, payload) {
     }
     state.publishingDryRun = true;
     setTimeout(function() { state.publishingDryRun = false; }, 200);
-    /* issue singyichen/label-suite#791 (D1): materialize getTrialRounds()'s synthetic fallback
-       into TASK_DATA.trialRounds before pushing the new round, instead of
-       pushing onto whatever TASK_DATA.trialRounds already holds. Without
-       this, a task that reached waiting_iaa_confirmation via a page load
-       (no real TASK_DATA.trialRounds seed) would lose the fallback R1 entry
-       the moment R2 is pushed onto the still-empty real array. */
-    if (!Array.isArray(TASK_DATA.trialRounds) || !TASK_DATA.trialRounds.length) {
-      TASK_DATA.trialRounds = getTrialRounds();
-    }
+    materializeTrialRounds();
     /* Q29 (label-suite/label-suite#170): the OPEN cycle, not the whole array.
        §狀態與轉換 第 6 條 and §資料欄位 both say the round number restarts at 1
        after a send-back, and the button label at the action row already counted
@@ -14136,18 +14191,15 @@ function interpolate(template, payload) {
     var nextRound = getTrialRounds().length + 1;
     var scenario = getTrialRoundScenario(nextRound);
     /* issue singyichen/label-suite#791 (D2): a round's IAA outcome is not known until it
-       finishes -- only the round number, sample count, and date are real at
-       publish time. agreement/std/result stay null until
-       syncStatusFromDryRunProgress() fills them in from this same scenario
-       table once the round is fully submitted. */
+       finishes -- at publish time `outputs` only fixes the output types and the
+       targets this round is judged by; syncStatusFromDryRunProgress() fills in
+       the figures. */
     TASK_DATA.trialRounds.push({
       cycle: getCurrentTrialCycle(),
       round: nextRound,
       sampleCount: Number(TASK_DATA.samplingValue) || 0,
-      agreement: null,
       annotators: Number(TASK_DATA.minAnnotators) || 0,
-      std: null,
-      result: null,
+      outputs: getRoundOutputs({}),
       usedSamples: Number(TASK_DATA.samplingValue) || 0,
       date: scenario.date,
       priorRoundFindings: revisionNote ? revisionNote.priorRoundFindings : null,
@@ -14155,9 +14207,6 @@ function interpolate(template, payload) {
       noChangeReason: revisionNote ? revisionNote.noChangeReason : null
     });
     TASK_DATA.trialRound = nextRound;
-    TASK_DATA.currentAgreement = null;
-    TASK_DATA.currentAnnotators = Number(TASK_DATA.minAnnotators) || 0;
-    TASK_DATA.currentStd = null;
     /* issue singyichen/label-suite#791 (FR-010o-3): publishing any round always moves the task
        into dry_run_in_progress. The round's IAA outcome is not written here
        (D2) and MUST NOT decide the task's status -- only a fully-submitted
@@ -14196,9 +14245,7 @@ function interpolate(template, payload) {
   function retryIaaComputation() {
     var currentRound = getCurrentTrialRound();
     if (!currentRound || getRoundComputationStatus(currentRound) !== 'failed') return;
-    if (!Array.isArray(TASK_DATA.trialRounds) || !TASK_DATA.trialRounds.length) {
-      TASK_DATA.trialRounds = getTrialRounds();
-    }
+    materializeTrialRounds();
     TASK_DATA.trialRounds[TASK_DATA.trialRounds.length - 1].iaaComputationStatus = 'pending';
     persistTrialRunState();
     trackEvent('prototype_cta_clicked', { cta: 'retry_iaa_computation' });
@@ -14229,8 +14276,8 @@ function interpolate(template, payload) {
     var stageId = getDryRunStageId();
     var progress = getDryRunRoundProgress();
     var total = Number(progress ? progress.totalSamples : (getCurrentTrialRound() || {}).sampleCount);
-    /* An unknown total is never read as completion. */
-    if (!(total >= 1)) return 1;
+    /* An unknown total is never read as completion: null is "no data", not 0. */
+    if (!(total >= 1)) return null;
     return Math.max(total - (progress ? Number(progress.submittedSamples) : 0) -
       getAssignmentCount(getExcludedForStage(stageId)) - getAssignmentCount(getUnassignedForStage(stageId)), 0);
   }
@@ -14250,17 +14297,15 @@ function interpolate(template, payload) {
   function getCompletionSignals(runType) {
     var detailData = window.LabelSuiteTaskDetailData;
     var wsData = window.LabelSuiteAnnotationWorkspaceData;
-    var submissionComplete;
     var unsubmittedCount;
     if (runType === 'dry_run') {
       unsubmittedCount = getDryRunUnsubmittedCount();
-      submissionComplete = unsubmittedCount === 0;
     } else {
       var officialProgress = ANNOTATION_PROGRESS && ANNOTATION_PROGRESS.official;
       var excluded = getAssignmentCount(getExcludedForStage('official'));
       var effectiveTotal = officialProgress ? Math.max(0, Number(officialProgress.totalSamples) - excluded) : 0;
-      submissionComplete = Boolean(officialProgress) && effectiveTotal > 0 &&
-        Number(officialProgress.completedSamples) >= effectiveTotal;
+      /* 筆數包含未指派的作業（ui-design W12）：結案五條沒有單獨一條寫未指派。 */
+      unsubmittedCount = effectiveTotal > 0 ? Math.max(effectiveTotal - Number(officialProgress.completedSamples), 0) : null;
     }
 
     var units = wsData && wsData.listReviewUnits ? wsData.listReviewUnits(TASK_DATA.taskId, runType) : [];
@@ -14294,7 +14339,7 @@ function interpolate(template, payload) {
       unfinalized += 1;
     });
     var signals = {
-      submissionComplete: submissionComplete,
+      submissionComplete: unsubmittedCount === 0,
       unsubmittedCount: unsubmittedCount,
       reviewFinalized: units.length > 0 && unfinalized === 0,
       reviewUnfinalizedCount: units.length ? unfinalized : null,
@@ -14339,9 +14384,9 @@ function interpolate(template, payload) {
       return interpolate(t('trialBlockerUnassignedTpl'), { count: blocker.count });
     }
     if (blocker.code === 'submission_incomplete') {
-      return trial
-        ? interpolate(t('trialBlockerSubmissionTpl'), { count: blocker.count })
-        : t('completeBlockerSubmission');
+      return blocker.count === null
+        ? t('blockerNoCount')
+        : interpolate(t('blockerSubmissionTpl'), { count: blocker.count });
     }
     if (blocker.code === 'review_pending') {
       return blocker.count === null || blocker.count === undefined
@@ -14832,9 +14877,9 @@ function interpolate(template, payload) {
       }
     });
 
-    /* W5（#766 clarification Q11，UXC-10）：關掉隔離與成員確認兩個視窗點遮罩不關。
+    /* W5（#766 clarification Q11，UXC-10）：關掉隔離、成員確認與退回草稿的視窗點遮罩不關。
        只擋下遮罩的 mousedown，焦點才會留在視窗裡，`Esc` 照樣等同「取消」。 */
-    ['riskModal', 'memberActionModal', 'excludeAssignmentModal'].forEach(function(id) {
+    ['riskModal', 'memberActionModal', 'excludeAssignmentModal', 'backToDraftModal'].forEach(function(id) {
       on(id, 'mousedown', function(e) {
         if (e.target.id === id) e.preventDefault();
       });
@@ -14845,15 +14890,8 @@ function interpolate(template, payload) {
     on('excludeAssignmentReasonInput', 'input', function() { setExcludeAssignmentError(''); });
     on('noChangeCheckbox', 'change', syncNoChangeFields);
     on('backToDraftCancelBtn', 'click', closeBackToDraftModal);
-    on('backToDraftConfirmBtn', 'click', function() {
-      var input = document.getElementById('backToDraftReasonInput');
-      var reason = input ? input.value : '';
-      closeBackToDraftModal();
-      backToDraft(reason);
-    });
-    on('backToDraftModal', 'click', function(e) {
-      if (e.target.id === 'backToDraftModal') closeBackToDraftModal();
-    });
+    on('backToDraftConfirmBtn', 'click', confirmBackToDraft);
+    on('backToDraftReasonInput', 'input', function() { setBackToDraftError(''); });
     on('trialRoundRevisionCancelBtn', 'click', closeTrialRoundRevisionModal);
     on('trialRoundRevisionConfirmBtn', 'click', confirmTrialRoundRevision);
     on('trialRoundRevisionModal', 'click', function(e) {

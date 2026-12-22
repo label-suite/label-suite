@@ -15,6 +15,8 @@ import { LabelPreviewPanel } from "./label-preview-panel";
 import {
   dragAcross,
   dragSelect,
+  expectPreviewTitle,
+  gapAround,
   itemTitles,
   PAIR_RECORD,
   pairText,
@@ -457,5 +459,32 @@ describe("EntityRelationPreview: the same entity twice", () => {
     for (const index of [0, 1, 0, 1]) dragSelect(pairText(index), 0, 2);
 
     expect(entityRows()).toEqual(["aspect王小premise(0, 2)刪除", "aspect小明hypothesis(0, 2)刪除"]);
+  });
+
+  it("puts its title 10px above the text and draws every title alike, 12px between the parts", async () => {
+    renderUnified();
+    await buildOneTriple();
+
+    const title = screen.getByRole("heading", { level: 4, name: "整合預覽" });
+    expectPreviewTitle(title);
+    expect(gapAround(title)).toEqual(["gap-2.5"]);
+    for (const name of ["實體類型", "已標記實體"]) {
+      const small = screen.getByRole("heading", { level: 5, name });
+      expectPreviewTitle(small);
+      expect(gapAround(small)).toEqual(["gap-1.5"]);
+      expect(gapAround(small.parentElement)).toEqual(["gap-3"]);
+    }
+    for (const name of ["關係類型", /已建立的三元組/]) {
+      expectPreviewTitle(screen.getByRole("heading", { level: 5, name }));
+    }
+  });
+
+  it("keeps its 「無法判定」 row at the distances of every other preview: 12px, then 10px", () => {
+    renderUnified();
+
+    const [tick] = screen.getAllByTestId("bypass-toggle");
+    const row = tick?.parentElement ?? null;
+    expect(gapAround(row)).toEqual(["gap-3"]);
+    expect(row).toHaveClass("border-t", "border-dashed", "pt-2.5", "gap-(--space-sm)");
   });
 });

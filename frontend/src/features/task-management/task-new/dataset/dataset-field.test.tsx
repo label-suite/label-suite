@@ -8,6 +8,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { plainClasses } from "@/test/plain-classes";
+
 import { getTaskNewDraft, resetTaskNewDraft, setTaskNewOptions } from "../task-new-draft-store";
 import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
 import { DatasetField } from "./dataset-field";
@@ -151,6 +153,22 @@ describe("DatasetField", () => {
     await settle();
 
     expect(rejections()).toEqual([]);
+  });
+
+  it("draws the remove button red under the pointer and the preview button grey at rest beside it (#1177)", async () => {
+    const { user, input } = setup();
+    await user.upload(input, sample("array"));
+    await settle();
+
+    const preview = screen.getByRole("button", { name: "預覽資料集" });
+    const remove = screen.getByRole("button", { name: "移除檔案" });
+    expect(remove).toHaveAttribute("data-variant", "ghost-error");
+    expect(preview).toHaveAttribute("data-variant", "ghost");
+    for (const button of [preview, remove]) {
+      expect(button).toHaveAttribute("data-size", "sm");
+      expect(plainClasses(button, /^text-(?!\()/)).toEqual(["text-muted-foreground"]);
+    }
+    expect(preview).toHaveClass("hover:text-accent-foreground", "hover:bg-accent");
   });
 
   it("[03-02-S14] previews a file's first record, read-only, and a click outside gives focus back", async () => {
