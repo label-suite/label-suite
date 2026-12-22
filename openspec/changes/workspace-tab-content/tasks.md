@@ -19,7 +19,8 @@
       證據：`origin/main` 已併入、含 #1281 的規格，開著的三張 PR 都沒動到外殼；`pnpm check:specs` 印出 `docs OK`
 - [x] 1.2 同一性的合法值與預設：`TABS/declaration.ts` 的 `IdentityParam` 與 `readIdentity`、`TABS/identity.ts` 的 `identityKey` 與 `isSameParamsTab`、`frontend/src/features/app-shell/index.ts` 匯出（D1、D2）。先寫失敗的 U1（`declaration.test.ts`）、U2、U3（`identity.test.ts`）、U10（`store.test.ts`）；U2 加任務代碼缺值。`serialization.ts` 不改，版本仍是 2。驗證：`cd frontend && pnpm exec vitest run src/features/app-shell/workspace-tabs` [@frontend-developer]
       證據：實作前 U1、U2、U3、U10 共 8 個測試失敗（宣告被拒、鍵不同、沒有這個函式），實作後 `src/features/app-shell/workspace-tabs` 185 個全過
-- [ ] 1.3 到達的規則：`TABS/open-tab.ts` 的 `arriveAt` 與 `switchTo`、`TABS/reconcile-location.ts` 的 `staysOnPage` 與第一次判斷時的記號（D3、D4、D5）。先寫失敗的 U4–U6（`open-tab.test.ts`）、U7、U8（`reconcile-location.test.ts`），再補鎖住現況的 U9（`close-all-reopen.test.ts`）。U7 加：連結到已開著的另一種模式時換成剛到的網址、沒有通知；U8 加：不是第一次判斷而切到已開著的參數頁面時不標。`open-tab.test.ts` 既有的一個測試每次呼叫都新建 `context()`，兩個頁籤的 id 都是 `new-1`，`arriveAt` 會同時改到兩個；改成整個測試共用一個 `context`，斷言不改。驗證：同 1.2 [@frontend-developer]
+- [x] 1.3 到達的規則：`TABS/open-tab.ts` 的 `arriveAt` 與 `switchTo`、`TABS/reconcile-location.ts` 的 `staysOnPage` 與第一次判斷時的記號（D3、D4、D5）。先寫失敗的 U4–U6（`open-tab.test.ts`）、U7、U8（`reconcile-location.test.ts`），再補鎖住現況的 U9（`close-all-reopen.test.ts`）。U7 加：連結到已開著的另一種模式時換成剛到的網址、沒有通知；U8 加：不是第一次判斷而切到已開著的參數頁面時不標。`open-tab.test.ts` 既有的一個測試每次呼叫都新建 `context()`，兩個頁籤的 id 都是 `new-1`，`arriveAt` 會同時改到兩個；改成整個測試共用一個 `context`，斷言不改。驗證：同 1.2 [@frontend-developer]
+      證據：實作前 U4–U8 共 8 個測試失敗，實作後同一個資料夾 199 個全過；U9 鎖住現況、一開始就綠；其餘前端測試 6,000 多個沒有因此變紅
 
 ## 2. 外殼
 
