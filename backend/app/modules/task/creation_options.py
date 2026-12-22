@@ -28,12 +28,18 @@ __all__ = [
     "CREATE_REPLAY_WINDOW",
     "CREATION_OPTIONS_FILE",
     "DATASET_FILE_MAX_BYTES",
+    "DATASET_FILES_MAX_COUNT",
+    "DATASET_MAX_COLUMNS",
+    "DATASET_MAX_RECORDS",
     "DATASET_MIN_RECORDS",
+    "DATASET_RECORD_MAX_BYTES",
+    "DATASET_TOTAL_MAX_BYTES",
     "GUIDELINE_ATTACHMENTS_MAX_COUNT",
     "GUIDELINE_ATTACHMENT_MAX_BYTES",
     "GUIDELINE_TEXT_MAX_LENGTH",
     "ITEM_NAME_MAX_LENGTH",
     "PREFILL_DISTINCT_VALUES_MAX",
+    "REVIEW_BASIS_MAX_LENGTH",
     "TASK_CREATION_OPTIONS",
     "TASK_NAME_MAX_LENGTH",
     "AutoInputGuessEntry",
@@ -55,6 +61,24 @@ DATASET_FILE_MAX_BYTES = 200 * 1024 * 1024
 
 DATASET_MIN_RECORDS = 2
 """The fewest records the merged dataset may have."""
+
+DATASET_FILES_MAX_COUNT = 10
+"""The most source files of one dataset; also the most supporting documents."""
+
+DATASET_TOTAL_MAX_BYTES = 400 * 1024 * 1024
+"""The most bytes of all source files together."""
+
+DATASET_MAX_RECORDS = 200_000
+"""The most records of all source files together; only objects count."""
+
+DATASET_RECORD_MAX_BYTES = 1024 * 1024
+"""The most bytes one record takes in its source file."""
+
+DATASET_MAX_COLUMNS = 1_000
+"""The most first-level columns of one source file."""
+
+REVIEW_BASIS_MAX_LENGTH = 500
+"""The most code points of a review's reasons, without the white space around them."""
 
 CONFIG_FILE_MAX_BYTES = 1_048_576
 """The largest settings file step two reads, in bytes; a larger one is not read."""

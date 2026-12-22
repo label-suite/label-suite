@@ -242,6 +242,9 @@ async def migrated_engine(db_engine: AsyncEngine) -> AsyncEngine:
 
 ALLOWED_ORIGIN = "http://localhost:5173"
 
+TEST_DATASET_DIGEST_KEY = secrets.token_urlsafe(48)
+"""A per-run ``DATASET_DIGEST_KEY`` for the harness, required on the production tier."""
+
 TEST_AUTH_SECRET = secrets.token_urlsafe(48)
 """A per-run ``AUTH_SECRET`` for the harness, generated so no secret is written down
 (Hard Rule 8); the production tier refuses to start without one."""
@@ -264,6 +267,7 @@ def make_test_settings(tmp_path: Path) -> Settings:
         database_url=TEST_DATABASE_URL,
         sqlite_path=tmp_path / "test.db",
         auth_secret=SecretStr(TEST_AUTH_SECRET),
+        dataset_digest_key=SecretStr(TEST_DATASET_DIGEST_KEY),
         redis_url=CLOSED_PORT_REDIS_URL,
         resend_api_key=None,
         mail_from=None,

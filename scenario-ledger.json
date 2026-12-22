@@ -1283,46 +1283,16 @@
       "note": "Several layers carry this ID; e2e owns it because the user switches the language with the real toggle and sees the name stay; the header unit test checks the same after an i18n language switch."
     },
     {
-      "id": "03-03-S18",
-      "status": "partial",
-      "issue": 1199,
-      "note": "The trial-rounds change (#1146) verifies 已用試標 as a fraction of the trial rounds with prepared round data in task-detail.spec.ts; the total taken from a real imported dataset stays for #1199."
-    },
-    {
       "id": "03-03-S21",
       "status": "partial",
       "issue": 1147,
       "note": "The trial-rounds change (#1146) verifies the next-step sentence and the conditions of a draft in task-detail.spec.ts; the number of people waiting for IAA confirmation, the IAA row, the reminder and the other statuses stay for #1147."
     },
     {
-      "id": "03-03-S68",
-      "status": "partial",
-      "issue": 1199,
-      "note": "The trial-rounds change (#1146) verifies the three-part summary of the sample pool with prepared round data in task-detail.spec.ts; the total taken from a real imported dataset stays for #1199."
-    },
-    {
       "id": "03-03-S255",
       "status": "moved",
       "issue": 1260,
       "note": "Moved out of the trial-rounds change (#1146), clarification Q8: the action is the export, which that change does not build; no test carries the ID."
-    },
-    {
-      "id": "03-03-S274",
-      "status": "partial",
-      "issue": 1199,
-      "note": "The trial-rounds change (#1146) verifies in test_task_publication_isolation.py that sampling reads no answer through the source interface; the half against a real protected record stays for #1199."
-    },
-    {
-      "id": "03-03-S275",
-      "status": "partial",
-      "issue": 1199,
-      "note": "The trial-rounds change (#1146) verifies in test_task_publication_isolation.py that the list carries no test-set mark through the source interface; the half against a real protected record stays for #1199."
-    },
-    {
-      "id": "03-03-S56",
-      "status": "partial",
-      "issue": 1199,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the figures and the sample pool show 「—」 and the round table has no row; the dataset's total in the sample pool stays for #1199."
     },
     {
       "id": "03-03-S95",
@@ -1903,48 +1873,6 @@
       "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
     },
     {
-      "id": "05-03-S49",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S50",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S51",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S52",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S53",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S54",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S55",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
       "id": "03-03-S367",
       "status": "moved",
       "issue": 1200,
@@ -2013,8 +1941,8 @@
     {
       "id": "05-03-S56",
       "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+      "issue": 1260,
+      "note": "Moved out of the dataset-import change (#1199), clarification Q15: there is no export yet. #1260 builds it; #770, named there, was split and closed."
     },
     {
       "id": "03-02-S256",
@@ -2060,21 +1988,15 @@
     },
     {
       "id": "05-03-S57",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+      "status": "partial",
+      "issue": 1200,
+      "note": "The dataset-import change (#1199) verifies the platform half: the logs, the trace records, the server's temporary files and the test data. What the browser keeps and screenshots wait for #1200, which puts protected columns on a screen."
     },
     {
       "id": "05-03-S58",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S59",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+      "status": "partial",
+      "issue": 1200,
+      "note": "The dataset-import change (#1199) verifies the platform half: the source digest, the record path, the preprocessing version and the restricted reference. The source name can only be read while editing a draft (05-03-S68), which #1200 builds."
     },
     {
       "id": "03-02-S263",
@@ -2083,28 +2005,10 @@
       "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
     },
     {
-      "id": "03-02-S264",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "03-02-S265",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
       "id": "03-02-S266",
       "status": "moved",
       "issue": 1200,
       "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "03-02-S267",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
     },
     {
       "id": "03-02-S268",
@@ -2125,46 +2029,9 @@
       "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
     },
     {
-      "id": "05-03-S60",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S61",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S62",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
       "id": "05-03-S63",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S64",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S65",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
-    },
-    {
-      "id": "05-03-S66",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
+      "owner": "integration",
+      "note": "The unit test verifies comparing with plain file digests; integration owns it because comparing through tasks made on the platform, and the plain digests again, runs only against the real import."
     },
     {
       "id": "05-03-S67",
@@ -3427,6 +3294,12 @@
       "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its auxiliary metrics."
     },
     {
+      "id": "05-03-S23",
+      "status": "partial",
+      "issue": 1200,
+      "note": "The dataset-import change (#1199) verifies the platform half: the logs, the trace records, the server's temporary files and the test data. What the browser keeps and screenshots wait for #1200."
+    },
+    {
       "id": "05-02-S215",
       "status": "moved",
       "issue": 785,
@@ -3818,9 +3691,9 @@
     },
     {
       "id": "05-03-S22",
-      "status": "moved",
-      "issue": 779,
-      "note": "From the split of #777 (#1281); no test yet. #1279 verifies assignments and items; submissions wait for #779."
+      "status": "partial",
+      "issue": 1279,
+      "note": "The dataset-import change (#1199) verifies the platform half: the task, the lists, the settings, the source and the status hold no answer for an annotator. Assignments and items wait for #1279 (split off #777, #1281); the answer to a submission waits for #779."
     },
     {
       "id": "07-03-S02",

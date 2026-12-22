@@ -229,6 +229,13 @@ _STATUS_REASON = AuditFieldSpec(
 )
 """What moved the task; a fixed code, never the caller's own text."""
 
+_SEALED_VERSION = (
+    AuditFieldSpec("version_no", pii=False),
+    AuditFieldSpec("batch_count", pii=False),
+    AuditFieldSpec("item_count", pii=False),
+)
+"""How large a sealed dataset version is; callers put the numbers in ``details`` only."""
+
 AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec(
         "user.created",
@@ -262,6 +269,9 @@ AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec(
         "task.status_changed", "task", "change", "required", (_TASK_STATUS, _STATUS_REASON)
     ),
+    AuditActionSpec(
+        "dataset_version.sealed", "dataset_version", "event", "required", _SEALED_VERSION
+    ),
 )
 """Every registered action; each caller's change adds its own entries.
 
@@ -285,6 +295,10 @@ names its task, and neither field is personal data.
 status, once per move: ``status`` goes in ``before`` and ``after`` and the fixed
 ``reason_code`` in ``details``. Neither is personal data, and no count, item or text the
 caller typed is part of it.
+
+``dataset_version.sealed`` is written by the dataset module once per sealed version: three
+numbers in ``details`` and nothing about the files, their columns or the review. None is
+personal data; the entry names the task the dataset is for.
 """
 
 AUDIT_REGISTRY = AuditRegistry(AUDIT_ACTIONS)

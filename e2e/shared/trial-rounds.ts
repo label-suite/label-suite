@@ -1,10 +1,10 @@
 /**
  * Tasks with trial rounds (trial-rounds design D9). A round is always really
- * published, through the API with the project leader's session; the backend
- * runs with the stand-in dataset. Only what nothing can do yet is written into
- * the database by shared/task_db.py: ending a round with its IAA status and
- * going back to draft (both until #1147), and a pool the settings API would
- * refuse to leave empty. The revision notes are made up on purpose and hold no
+ * published, through the API with the project leader's session, from a dataset
+ * the application's own import made (`addDataset`). Only what nothing can do yet
+ * is written into the database by shared/task_db.py: ending a round with its IAA
+ * status and going back to draft (both until #1147), and a pool the settings API
+ * would refuse to leave empty. The revision notes are made up on purpose and hold no
  * ground-truth answer (Hard Rule 6). The overview's type is the generated
  * contract's, imported as a type only, so nothing of the frontend is loaded.
  */
@@ -26,7 +26,7 @@ import {
   settingsApi,
   type TaskPayload,
 } from "./task-settings.ts";
-import { runHelper, type TestTask } from "./tasks.ts";
+import { addDataset, runHelper, type TestTask } from "./tasks.ts";
 
 /** How far a finished round's IAA is; the value of `computed` is a fixed made-up one. */
 export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
@@ -189,20 +189,23 @@ export function closeCycle(taskId: string): void {
   runHelper(["close-cycle", "--task", taskId]);
 }
 
-/** Stores the sample count or the record count, even one that leaves no official pool. */
+/**
+ * Stores the sample count even where it leaves no official pool, and with `useUp` puts
+ * every item that is left into the latest round's list, so that none is left to draw.
+ */
 export function setPool(
   taskId: string,
-  { samplingValue, recordCount }: { samplingValue?: number; recordCount?: number },
+  { samplingValue, useUp }: { samplingValue?: number; useUp?: boolean },
 ): void {
   const args = ["set-pool", "--task", taskId];
   if (samplingValue !== undefined) args.push("--sampling-value", String(samplingValue));
-  if (recordCount !== undefined) args.push("--record-count", String(recordCount));
+  if (useUp === true) args.push("--use-up");
   runHelper(args);
 }
 
 /**
- * Creates a draft of 100 records, `samplingValue` a round, that the project
- * leader signed in on `page` can publish at once.
+ * Creates a draft with a real dataset of `datasetRecordCount` records (100 by default),
+ * `samplingValue` a round, that the project leader signed in on `page` can publish at once.
  */
 export async function createReadyTask(
   page: Page,
@@ -211,6 +214,7 @@ export async function createReadyTask(
   team: TeamOptions = {},
 ): Promise<TestTask> {
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, ...payload, samplingValue });
+  addDataset(task.id, payload.datasetRecordCount ?? SINGLE_OUTPUT.datasetRecordCount);
   await addTeam(page, task.id, team);
   return task;
 }

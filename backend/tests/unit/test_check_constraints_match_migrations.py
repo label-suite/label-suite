@@ -22,6 +22,16 @@ from app.core.auth import SystemRole
 from app.core.permissions import SYSTEM_ROLES
 from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
+from app.modules.dataset.models import DatasetImportBatch, DatasetItem, DatasetVersion
+from app.modules.dataset.models.private_items import DatasetItemPrivate
+from app.modules.dataset.value_sets import (
+    DATASET_VERSION_STATES,
+    DECLARED_SPLITS,
+    REVIEW_OUTCOMES,
+    DatasetVersionState,
+    DeclaredSplit,
+    ReviewOutcome,
+)
 from app.modules.task.models import (
     MEMBERSHIP_STATUSES,
     AnnotationHistoryEvent,
@@ -54,6 +64,12 @@ ANNOTATION_WORK_MIGRATION = (
     VERSIONS_DIR / "20261218_0613_4ae0a68be1b3_add_annotation_work_tables.py"
 )
 TRIAL_IAA_MIGRATION = VERSIONS_DIR / "20261222_0927_45b142204bb3_add_trial_iaa_result_table.py"
+DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_tables.py"
+DATASET_TABLES = tuple(
+    model.__table__
+    for model in (DatasetVersion, DatasetImportBatch, DatasetItem, DatasetItemPrivate)
+)
+"""The dataset tables that have a CHECK; every one of them is compared below."""
 ANNOTATION_WORK_TABLES = tuple(
     model.__table__
     for model in (
@@ -194,8 +210,12 @@ def model_check_text(table: Table, constraint_name: str) -> str:
         # collect the same parameters in the same order.
         *sorted(
             (
-                (table, ANNOTATION_WORK_MIGRATION, str(constraint.name))
-                for table in ANNOTATION_WORK_TABLES
+                (table, migration, str(constraint.name))
+                for tables, migration in (
+                    (ANNOTATION_WORK_TABLES, ANNOTATION_WORK_MIGRATION),
+                    (DATASET_TABLES, DATASET_MIGRATION),
+                )
+                for table in tables
                 for constraint in table.constraints
                 if isinstance(constraint, CheckConstraint)
             ),
@@ -223,12 +243,23 @@ def test_the_membership_status_tuple_and_type_hold_the_same_values() -> None:
     assert set(MEMBERSHIP_STATUSES) == set(get_args(MembershipStatus))
 
 
-def test_every_annotation_work_check_is_compared() -> None:
+def test_the_dataset_tuples_and_types_hold_the_same_values() -> None:
+    assert DATASET_VERSION_STATES == get_args(DatasetVersionState.__value__)
+    assert DECLARED_SPLITS == get_args(DeclaredSplit.__value__)
+    assert REVIEW_OUTCOMES == get_args(ReviewOutcome.__value__)
+
+
+@pytest.mark.parametrize(
+    ("tables", "expected"), [(ANNOTATION_WORK_TABLES, 28), (DATASET_TABLES, 12)]
+)
+def test_every_check_of_the_table_groups_is_compared(
+    tables: tuple[Table, ...], expected: int
+) -> None:
     checks = [
         constraint
-        for table in ANNOTATION_WORK_TABLES
+        for table in tables
         for constraint in table.constraints
         if isinstance(constraint, CheckConstraint)
     ]
 
-    assert len(checks) == 28
+    assert len(checks) == expected

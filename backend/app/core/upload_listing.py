@@ -1,4 +1,4 @@
-"""Bounded, ordered listing of published objects in one private upload namespace.
+"""Bounded, ordered listing of one private upload namespace: published objects, or old batches.
 
 Kept apart from ``upload_storage`` so that module stays within the file-size limit;
 both share the canonical naming rules in ``upload_paths``. Listing never writes.
@@ -11,6 +11,7 @@ import os
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.core.upload_paths import (
@@ -29,6 +30,8 @@ __all__ = [
     "MAX_ENTRY_BUDGET",
     "MAX_LIST_LIMIT",
     "ScanDirectory",
+    "StaleUploadBatch",
+    "StaleUploadBatchPage",
     "StoredUploadObject",
     "UploadListCursor",
     "UploadListPage",
@@ -122,6 +125,31 @@ class UploadListPage:
     """
 
     items: tuple[StoredUploadObject, ...]
+    resume_after: UploadListCursor | None
+    complete: bool
+    exhausted: bool
+
+
+@dataclass(frozen=True)
+class StaleUploadBatch:
+    """One batch nobody changed since the cutoff, published or not; no path and no file name.
+
+    Attributes:
+        owner_key: The owner the batch belongs to.
+        batch: The batch identifier, the part of its object keys before the hyphen.
+        last_modified: The latest change of the batch directory or a directory in it (UTC).
+    """
+
+    owner_key: str
+    batch: str
+    last_modified: datetime
+
+
+@dataclass(frozen=True)
+class StaleUploadBatchPage:
+    """One result of listing stale batches; the fields mean what they do in ``UploadListPage``."""
+
+    items: tuple[StaleUploadBatch, ...]
     resume_after: UploadListCursor | None
     complete: bool
     exhausted: bool
@@ -248,6 +276,45 @@ class _Walk:
                 raise _Full
 
 
+class _StaleWalk(_Walk):
+    """A walk that stops at the batches and keeps those last changed before ``cutoff``."""
+
+    def __init__(
+        self,
+        root: Path,
+        scan: ScanDirectory,
+        start: UploadListCursor | None,
+        limit: int,
+        budget: int,
+        cutoff: datetime,
+    ) -> None:
+        super().__init__(root, scan, start, limit, budget)
+        self.cutoff = cutoff
+        self.stale: list[StaleUploadBatch] = []
+
+    def batch(self, directory: Path, owner: str, batch: str) -> None:
+        check_upload_directories(self.root, directory)
+        names, _ = self.read(
+            directory,
+            lambda name: name in {STAGED_DIRECTORY, PUBLISHED_DIRECTORY},
+            lambda _: True,
+            2,
+        )
+        # Adding or publishing a file changes one of these directories, so the files
+        # themselves are not read.
+        seconds = directory.lstat().st_mtime
+        for name in names:
+            check_upload_directories(self.root, directory / name)
+            seconds = max(seconds, (directory / name).lstat().st_mtime)
+        changed = datetime.fromtimestamp(seconds, UTC)
+        if changed >= self.cutoff:
+            return
+        self.stale.append(StaleUploadBatch(owner, batch, changed))
+        if len(self.stale) == self.limit:
+            self.advance(UploadListCursor.batch_end(owner, batch))
+            raise _Full
+
+
 def _bounded(value: int, maximum: int, reason: str) -> None:
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= maximum:
         raise UploadValidationError(reason)
@@ -294,20 +361,64 @@ class UploadListing:
         """
         _bounded(limit, MAX_LIST_LIMIT, "invalid_limit")
         _bounded(entry_budget, MAX_ENTRY_BUDGET, "invalid_entry_budget")
+        walk = _Walk(self._root, self._scan, after, limit, entry_budget)
+        complete, exhausted = self._run(walk, namespace)
+        return UploadListPage(
+            tuple(walk.items), None if complete else walk.resume, complete, exhausted
+        )
+
+    def list_stale_batches(
+        self,
+        namespace: UploadNamespace,
+        cutoff: datetime,
+        after: UploadListCursor | None,
+        limit: int,
+        entry_budget: int,
+    ) -> StaleUploadBatchPage:
+        """Return the batches last changed before ``cutoff``, in position order.
+
+        Batches that were never published are included: a service that stopped half-way
+        leaves its files in one, and ``list_page`` does not show it.
+
+        Args:
+            namespace: The namespace to list.
+            cutoff: An aware time; a batch changed at or after it is skipped.
+            after: The ``resume_after`` of the previous page, or ``None`` to start over.
+            limit: Maximum batches to return, 1 to ``MAX_LIST_LIMIT``.
+            entry_budget: Maximum directory entries to read, 1 to ``MAX_ENTRY_BUDGET``.
+
+        Returns:
+            A complete, a full or an exhausted page (see ``UploadListPage``).
+
+        Raises:
+            UploadValidationError: An argument is out of range, or ``cutoff`` has no zone.
+            UploadStorageError: As ``list_page``. No partial result is returned.
+        """
+        _bounded(limit, MAX_LIST_LIMIT, "invalid_limit")
+        _bounded(entry_budget, MAX_ENTRY_BUDGET, "invalid_entry_budget")
+        if cutoff.tzinfo is None:
+            raise UploadValidationError("invalid_cutoff")
+        walk = _StaleWalk(self._root, self._scan, after, limit, entry_budget, cutoff)
+        complete, exhausted = self._run(walk, namespace)
+        return StaleUploadBatchPage(
+            tuple(walk.stale), None if complete else walk.resume, complete, exhausted
+        )
+
+    def _run(self, walk: _Walk, namespace: UploadNamespace) -> tuple[bool, bool]:
+        """Walk one namespace and return whether it is complete, then whether it ran out."""
         directory = self._root / namespace.name
         try:
             check_upload_directories(self._root, directory)
         except FileNotFoundError:
-            return UploadListPage((), None, True, False)
+            return True, False
         except OSError:
             raise UploadStorageError("list_failed") from None
-        walk = _Walk(self._root, self._scan, after, limit, entry_budget)
         try:
             walk.namespace(directory)
         except _Full:
-            return UploadListPage(tuple(walk.items), walk.resume, False, False)
+            return False, False
         except _Exhausted:
-            return UploadListPage(tuple(walk.items), walk.resume, False, True)
+            return False, True
         except OSError:
             raise UploadStorageError("list_failed") from None
-        return UploadListPage(tuple(walk.items), None, True, False)
+        return True, False

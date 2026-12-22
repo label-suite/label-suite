@@ -2,12 +2,11 @@
 
 A publication is sent while the overview has read some of its rows and not the others. The
 answer must be the task from before it, whole, never a draft that already has a round.
-PostgreSQL lets the publication commit meanwhile; SQLite lets it do everything but the
-commit, which waits the moment the reading takes. Neither refuses it.
+Both databases let the publication commit meanwhile, and neither refuses it.
 """
 
 import asyncio
-from collections.abc import Callable, Coroutine, Iterator
+from collections.abc import Coroutine, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -18,9 +17,7 @@ from sqlalchemy import Engine, event
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.util import await_only
 
-from app.modules.task.dataset_items import DatasetItemSource
 from tests.support.browser import Browser
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.publications import (
     FIRST_ROUND,
     ReadyTask,
@@ -112,21 +109,20 @@ async def _publish_during(
 ) -> tuple[Any, dict[str, Any]]:
     """Publish while ``reading`` stands before the read ``before``.
 
-    PostgreSQL must commit the publication meanwhile, SQLite must let it wait to commit.
+    The publication must be committed meanwhile.
     Both listeners stay until everything has ended: the paused statement is still being
     handed to them, so none may be added or removed before it goes on.
 
     Returns:
         What was read, and the ``data`` of the publication.
     """
-    lite = engine.dialect.name == "sqlite"
     with _publication_commit(engine) as committing, Pause(engine, BEFORE[before]) as pause:
         started = asyncio.create_task(reading)
         try:
             await asyncio.wait_for(pause.reached.wait(), WAIT_SECONDS)
             publishing = asyncio.create_task(send_publication(task.leader, task.id, body))
             await asyncio.wait_for(committing.wait(), WAIT_SECONDS)
-            await asyncio.wait({publishing}, timeout=1.0 if lite else WAIT_SECONDS)
+            await asyncio.wait({publishing}, timeout=WAIT_SECONDS)
             committed_meanwhile = publishing.done()
         finally:
             pause.go_on.set()
@@ -134,7 +130,7 @@ async def _publish_during(
         response = await publishing
 
     assert response.status_code == 201, response.text
-    assert committed_meanwhile is not lite
+    assert committed_meanwhile
     data: dict[str, Any] = response.json()["data"]
     return await started, data
 
@@ -145,12 +141,10 @@ async def test_a_publication_during_the_reading_is_not_half_seen(
     app: FastAPI,
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
-    serve_source: Callable[[DatasetItemSource], None],
     before: str,
     step: str,
 ) -> None:
     """The publication arrives after the task was read and before ``before`` is."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
     task, body = await _prepared(audit_client, audit_db, step)
     expected = await _read(task.leader, task)
     engine: Engine = app.state.engine.sync_engine
@@ -169,11 +163,9 @@ async def test_the_task_header_is_one_reading_too(
     app: FastAPI,
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
-    serve_source: Callable[[DatasetItemSource], None],
     step: str,
 ) -> None:
     """``getTask`` never pairs the old status with the new round."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
     task, body = await _prepared(audit_client, audit_db, step)
 
     async def header() -> tuple[str, int | None]:

@@ -5,6 +5,7 @@
 // file is itself scanned by the "no host or port outside the config" check.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -472,24 +473,20 @@ describe("the IAA stand-in setting in the resolved config", () => {
   });
 });
 
-describe("the dataset stand-in setting in the resolved config", () => {
+describe("the dataset setting in the resolved config", () => {
   const backendEnv = (/** @type {ReturnType<typeof resolveConfig>} */ config) =>
     config.webServer?.find((server) => server.name === "backend")?.env;
 
-  it("e2e 自起的後端打開資料集替身: on, whatever the surrounding environment says", () => {
-    const unset = resolveConfig({}, ["E2E_TARGET", "DATASET_SOURCE_STAND_IN_ENABLED"]);
-    assert.equal(backendEnv(unset)?.DATASET_SOURCE_STAND_IN_ENABLED, "true");
-    const off = resolveConfig({ DATASET_SOURCE_STAND_IN_ENABLED: "false" }, ["E2E_TARGET"]);
-    assert.equal(backendEnv(off)?.DATASET_SOURCE_STAND_IN_ENABLED, "true");
+  it("設定檔沒有替身: the backend gets no dataset stand-in, whatever the surrounding environment says", () => {
+    const unset = resolveConfig({}, ["E2E_TARGET"]);
+    assert.ok(!JSON.stringify(backendEnv(unset)).includes("DATASET_SOURCE_STAND_IN_ENABLED"));
+    const on = resolveConfig({ DATASET_SOURCE_STAND_IN_ENABLED: "true" }, ["E2E_TARGET"]);
+    assert.ok(!JSON.stringify(backendEnv(on)).includes("DATASET_SOURCE_STAND_IN_ENABLED"));
   });
 
-  it("對準容器入口時不帶資料集替身的設定", () => {
-    const config = resolveConfig({
-      E2E_TARGET: "compose",
-      E2E_BASE_URL: "http://example.test",
-    });
-    assert.equal(config.webServer, undefined);
-    assert.ok(!JSON.stringify(config).includes("DATASET_SOURCE_STAND_IN_ENABLED"));
+  it("the config file does not name the dataset stand-in at all", () => {
+    const text = readFileSync(new URL("../playwright.config.ts", import.meta.url), "utf8");
+    assert.ok(!text.includes("DATASET_SOURCE_STAND_IN_ENABLED"));
   });
 });
 

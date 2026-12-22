@@ -31,7 +31,6 @@ pytestmark = pytest.mark.integration
 
 TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
-CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
 COLUMN = "target_agreement_overrides"
 OTHER_COLUMNS = [c for c in Task.__table__.columns if c.name != COLUMN]
 
@@ -40,7 +39,7 @@ def test_the_revision_sits_on_the_trial_iaa_revision_under_the_only_head() -> No
     script = ScriptDirectory.from_config(alembic_config())
     revision = script.get_revision(TARGET_AGREEMENT_REVISION)
 
-    assert script.get_heads() == [CURRENT_CYCLE_REVISION]
+    assert len(script.get_heads()) == 1
     assert revision is not None
     assert revision.down_revision == TRIAL_IAA_REVISION
 

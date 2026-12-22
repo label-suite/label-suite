@@ -3,7 +3,8 @@
 ``TaskSettingsService.detail`` runs after ``require_permission(task.detail.view)`` has
 granted the request. It reads the open task and its current configuration and guideline
 versions once more, because the task may have been archived since the grant, the last
-isolation change, the latest round and the counts of the review roster, and names the
+isolation change, the latest round, the counts of the review roster and the total of the bound
+dataset, and names the
 creator and the person who last changed isolation through ``account``'s public
 ``actor_names`` (ADR-003 D12): the current name, or the deletion code of a deleted account,
 never an Email or account ID. The response lists its fields explicitly; attachments are
@@ -28,6 +29,7 @@ from app.core.authz import AccessGrant
 from app.core.db import get_db
 from app.core.errors import NotFoundError
 from app.modules.task.agreement_targets import effective_targets, reset_key
+from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.output_types import (
     OUTPUT_TYPE_CATALOG,
     OutputTypeCatalog,
@@ -54,6 +56,11 @@ from app.modules.task.schemas import (
     TaskSamplingData,
     TaskSettingsDetailData,
     TaskThreadFields,
+)
+from app.modules.task.service.dataset_sources import (
+    BoundDatasetSource,
+    get_dataset_item_source,
+    total_item_count,
 )
 from app.modules.task.task_settings_rules import StoredSettings, revision_of
 
@@ -155,6 +162,7 @@ class TaskSettingsService:
         tasks: Reads the task and its configuration; built over ``db`` when omitted.
         catalog: The registered metrics and default thresholds; the shipped ones when
             omitted.
+        source: Where the task's dataset is read; the bound version when omitted.
     """
 
     def __init__(
@@ -163,6 +171,7 @@ class TaskSettingsService:
         *,
         tasks: TaskSettingsRepository | None = None,
         catalog: OutputTypeCatalog = OUTPUT_TYPE_CATALOG,
+        source: DatasetItemSource | None = None,
     ) -> None:
         self._db = db
         self._catalog = catalog
@@ -170,6 +179,7 @@ class TaskSettingsService:
         self._sections = TaskSectionRepository(db)
         self._rosters = ReviewRosterRepository(db)
         self._rounds = TrialRoundRepository(db)
+        self._source = source or BoundDatasetSource()
 
     async def detail(self, grant: AccessGrant) -> TaskSettingsDetailData:
         """Return the granted task's basic info and label settings with their revision.
@@ -178,7 +188,7 @@ class TaskSettingsService:
             grant: A task-scoped grant (``task.detail.view`` or ``task.detail.edit``).
 
         Returns:
-            The seventeen fields of the allowlist.
+            The eighteen fields of the allowlist.
 
         Raises:
             NotFoundError: The task does not exist or was archived after the grant.
@@ -231,6 +241,7 @@ class TaskSettingsService:
                 for key in row.reset_setting_keys
                 if key in RESET_SETTING_NAMES
             ],
+            total_item_count=await total_item_count(self._db, self._source, row.id),
         )
 
     def _thresholds(
@@ -261,6 +272,7 @@ class TaskSettingsService:
 def get_task_settings_service(
     db: Annotated[AsyncSession, Depends(get_db)],
     catalog: Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)],
+    source: Annotated[DatasetItemSource, Depends(get_dataset_item_source)],
 ) -> TaskSettingsService:
     """FastAPI dependency: a ``TaskSettingsService`` over the request's session."""
-    return TaskSettingsService(db, catalog=catalog)
+    return TaskSettingsService(db, catalog=catalog, source=source)

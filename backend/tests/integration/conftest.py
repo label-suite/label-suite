@@ -4,8 +4,9 @@
 uses (both are keyed on ``tmp_path``). PostgreSQL runs share one database, so the
 eight account tables and the avatar orphan scan cursor, which has no foreign key to
 cascade from, are emptied before and after each test; emptying ``users`` lifts the
-Seeder protection triggers for that one delete. The task tables point at ``users``
-with ``RESTRICT``, so they are emptied first in the same transaction. ``matrix_db`` rewrites
+Seeder protection triggers for that one delete. The task and dataset tables point at
+``users`` with ``RESTRICT``, so they are emptied first in the same transaction; emptying the
+dataset tables lifts the triggers that protect sealed versions. ``matrix_db`` rewrites
 the role permission matrix to the registry's initial cells and version 1 before and after
 each test that writes it. ``reset_audit_schema`` empties the
 append-only ``audit_events`` the only way it can be emptied: by stepping its revision
@@ -13,12 +14,13 @@ down and up again.
 """
 
 from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import cast
 
 import pytest
 from alembic.script import ScriptDirectory
-from sqlalchemy import delete, insert, inspect, text, update
+from sqlalchemy import delete, exists, insert, inspect, select, text, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.modules.account.models import (
@@ -33,6 +35,13 @@ from app.modules.account.models import (
 )
 from app.modules.account.models.avatar_reclaims import AccountAvatarOrphanScanCursor
 from app.modules.admin.models import AdminRolePermission, AdminRolePermissionVersion
+from app.modules.dataset.models import (
+    Dataset,
+    DatasetImportBatch,
+    DatasetItem,
+    DatasetVersion,
+)
+from app.modules.dataset.models.private_items import DatasetItemPrivate
 from app.modules.task.models import (
     AnnotationHistoryEvent,
     AnnotationRecord,
@@ -54,81 +63,99 @@ from app.modules.task.models import (
 )
 from tests.conftest import alembic_config, run_alembic
 
+ACCOUNT_MODELS = (
+    AccountAvatarOrphanScanCursor,
+    AccountEmailChangeRequest,
+    AccountNotificationPreference,
+    AccountPasswordResetRequest,
+    AccountPasswordToken,
+    AccountRegistrationRequest,
+    AccountRefreshToken,
+    AccountSession,
+)
+TASK_MODELS = (
+    TaskTrialIaaResult,
+    AnnotationHistoryEvent,
+    AnnotationRecord,
+    Submission,
+    TaskAnnotationAssignment,
+    TaskRunItem,
+    TaskRun,
+    TaskSampleSnapshot,
+    TaskTrialRound,
+    TaskRunCycle,
+    TaskReviewerRosterMember,
+    TaskMemberInvitation,
+    TaskMembership,
+    TaskCreationRequest,
+    TaskConfigVersion,
+    TaskGuidelineVersion,
+    Task,
+)
+SEALED_MODELS = (DatasetItemPrivate, DatasetItem, DatasetImportBatch, DatasetVersion)
+"""The tables whose triggers protect sealed versions, children first."""
+
 
 async def clear_accounts(engine: AsyncEngine) -> None:
-    """Delete every row of the task tables, the eight account tables and the scan cursor.
+    """Delete every row of the task, dataset and eight account tables and the scan cursor.
 
-    Children go first, all in one transaction. The task tables are emptied first because
-    they restrict deleting accounts: the IAA results, the annotation work (history events,
-    records, scoring jobs, slots, run items, runs, snapshots, rounds, cycles), roster rows,
-    invitations, memberships, creation requests, configuration and guideline versions, then
-    tasks; the task's deferred foreign keys to its current versions and its current cycle
-    are only checked on commit, so the cycles and versions can go before the tasks. Each is
-    skipped when it does not exist, as after ``reset_audit_schema`` or a migration test
-    steps below it.
+    Everything goes in one transaction. The task tables are emptied first, then the dataset
+    tables, because both restrict deleting accounts and a task restricts deleting the version
+    it is bound to.
     """
-    models = (
-        AccountAvatarOrphanScanCursor,
-        AccountEmailChangeRequest,
-        AccountNotificationPreference,
-        AccountPasswordResetRequest,
-        AccountPasswordToken,
-        AccountRegistrationRequest,
-        AccountRefreshToken,
-        AccountSession,
-    )
-    task_models = (
-        TaskTrialIaaResult,
-        AnnotationHistoryEvent,
-        AnnotationRecord,
-        Submission,
-        TaskAnnotationAssignment,
-        TaskRunItem,
-        TaskRun,
-        TaskSampleSnapshot,
-        TaskTrialRound,
-        TaskRunCycle,
-        TaskReviewerRosterMember,
-        TaskMemberInvitation,
-        TaskMembership,
-        TaskCreationRequest,
-        TaskConfigVersion,
-        TaskGuidelineVersion,
-        Task,
-    )
     async with engine.begin() as conn:
-        present = await conn.run_sync(lambda sync: set(inspect(sync).get_table_names()))
-        for task_model in task_models:
-            if task_model.__tablename__ in present:
-                await conn.execute(delete(task_model))
-        for model in models:
+        await _delete_tasks_and_datasets(conn)
+        for model in ACCOUNT_MODELS:
             await conn.execute(delete(model))
-        await _delete_users(conn)
+        async with _triggers_lifted(conn, "users"):
+            await conn.execute(delete(User))
 
 
-async def _delete_users(conn: AsyncConnection) -> None:
-    """Delete every ``users`` row, the Seeder row included, inside the caller's transaction.
+async def _delete_tasks_and_datasets(conn: AsyncConnection) -> None:
+    """Delete every task and dataset row inside the caller's transaction, children first.
 
-    The Seeder protection triggers refuse to delete the Seeder row, by design. Test
-    cleanup is the one place that must, so it lifts the triggers on ``users`` for this
-    delete only and puts them back before the transaction commits; a failure rolls the
-    whole step back, triggers included. PostgreSQL disables and re-enables them; SQLite
-    has no switch, so its triggers are dropped and recreated from their stored DDL.
+    The task's deferred foreign keys to its current versions and its current cycle are only
+    checked on commit, so the cycles and versions can go before the tasks. A table that does
+    not exist is skipped, as after ``reset_audit_schema`` or a migration test steps below it.
+    A dataset version restricts deleting its parent row by row, so the lineage goes first.
+    """
+    present = await conn.run_sync(lambda sync: set(inspect(sync).get_table_names()))
+    for model in TASK_MODELS:
+        if model.__tablename__ in present:
+            await conn.execute(delete(model))
+    if Dataset.__tablename__ not in present or not await conn.scalar(select(exists(Dataset.id))):
+        return
+    async with _triggers_lifted(conn, *(model.__tablename__ for model in SEALED_MODELS)):
+        await conn.execute(update(DatasetVersion).values(parent_version_id=None))
+        for sealed_model in SEALED_MODELS:
+            await conn.execute(delete(sealed_model))
+    await conn.execute(delete(Dataset))
+
+
+@asynccontextmanager
+async def _triggers_lifted(conn: AsyncConnection, *tables: str) -> AsyncIterator[None]:
+    """Lift the triggers of ``tables`` for the block, inside the caller's transaction.
+
+    The Seeder triggers refuse to delete the Seeder row and the dataset triggers refuse to
+    delete a sealed version, by design. Test cleanup is the one place that must do both, and
+    no application code can. The triggers are back before the transaction commits; a failure
+    rolls the whole step back, triggers included. PostgreSQL disables and re-enables them;
+    SQLite has no switch, so they are dropped and recreated from their stored DDL.
     """
     if conn.dialect.name == "postgresql":
-        await conn.execute(text("ALTER TABLE users DISABLE TRIGGER USER"))
-        await conn.execute(delete(User))
-        await conn.execute(text("ALTER TABLE users ENABLE TRIGGER USER"))
+        for table in tables:
+            await conn.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER USER"))
+        yield
+        for table in tables:
+            await conn.execute(text(f"ALTER TABLE {table} ENABLE TRIGGER USER"))
         return
-    stored = text(
-        "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'users'"
-    )
-    triggers = (await conn.execute(stored)).all()
+    stored = text("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = :t")
+    triggers = [row for table in tables for row in (await conn.execute(stored, {"t": table})).all()]
     for name, _ in triggers:
         await conn.execute(text(f'DROP TRIGGER "{name}"'))
-    await conn.execute(delete(User))
+    yield
     for _, ddl in triggers:
-        await conn.execute(text(ddl))
+        await conn.exec_driver_sql(ddl)
 
 
 CLOSED_LOCAL_PORT = 29871
@@ -154,9 +181,12 @@ async def reset_audit_schema(engine: AsyncEngine) -> None:
     down to the revision below the audit log (dropping the table and its triggers), clears
     the accounts while the table is gone, and upgrades to head again. It never goes down
     to base. The first ``upgrade head`` only brings a new database to head, so the step
-    down has a revision to leave.
+    down has a revision to leave. Datasets go before the step down, because the dataset
+    revision refuses to be taken back while one exists.
     """
     await run_alembic(engine, "upgrade", "head")
+    async with engine.begin() as conn:
+        await _delete_tasks_and_datasets(conn)
     await run_alembic(engine, "downgrade", AUDIT_PRIOR_REVISION)
     await clear_accounts(engine)
     await run_alembic(engine, "upgrade", "head")

@@ -49,6 +49,8 @@ export interface TaskDataOptions {
   roles?: TaskViewerDataRolesItem[];
   /** The current cycle's latest round. */
   currentRoundNo?: number | null;
+  /** The records of the task's dataset. */
+  totalItemCount?: number | null;
 }
 
 /** One task's `data`, a project leader's draft by default. */
@@ -58,6 +60,7 @@ export function taskData({
   status = "draft",
   roles = ["project_leader"],
   currentRoundNo = null,
+  totalItemCount = null,
 }: TaskDataOptions = {}): TaskDetailData {
   const leader = roles.includes("project_leader");
   return {
@@ -66,6 +69,7 @@ export function taskData({
     status,
     annotationStage: STAGES[status],
     currentRoundNo,
+    totalItemCount,
     viewer: {
       roles,
       canEditSettings: leader,

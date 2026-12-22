@@ -55,9 +55,10 @@ describe("touchesCompose", () => {
     }
   });
 
-  test("the header check, the e2e config and the public-entry and shared e2e files: true", () => {
+  test("the header and db log checks, the e2e config and the public-entry and shared e2e files: true", () => {
     for (const path of [
       "scripts/check-security-headers.sh",
+      "scripts/check-dataset-db-log.sh",
       "e2e/playwright.config.ts",
       "e2e/public-entry/shell.spec.ts",
       "e2e/public-entry/another.spec.ts",

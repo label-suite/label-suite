@@ -2,7 +2,7 @@
 審核員", "概覽給出現在可以走的發布與條件"; api-contract §getTaskOverview).
 
 Real login, real authorization and the real matrix. The rounds are written the way
-publishing leaves them; the dataset comes from a source the tests control.
+publishing leaves them; the dataset is imported and bound to the task.
 """
 
 import uuid
@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.dataset_items import DatasetBlockReason, DatasetItemSource
 from app.modules.task.statuses import TaskStatus
 from tests.support.browser import Browser
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
+from tests.support.dataset_source import ScriptedDatasetSource
 from tests.support.publications import ReadyTask, add_ready_task, overview_path
 from tests.support.task_list import Role, sign_in
 from tests.support.trial_rounds import add_result, add_trial_round, close_current_cycle
@@ -41,26 +41,24 @@ async def _read(browser: Browser, task_id: uuid.UUID) -> dict[str, Any]:
 
 @pytest.fixture
 def source(serve_source: Serve) -> ScriptedDatasetSource:
-    """Serve a dataset of 100 items."""
-    scripted = ScriptedDatasetSource(item_ids(100))
+    """Serve every task its own dataset, with the reason a test sets."""
+    scripted = ScriptedDatasetSource()
     serve_source(scripted)
     return scripted
 
 
-async def _round(
-    db: AsyncSession, task: ReadyTask, source: ScriptedDatasetSource, **values: Any
-) -> uuid.UUID:
+async def _round(db: AsyncSession, task: ReadyTask, **values: Any) -> uuid.UUID:
     values = {"item_count": 20, "per_item": 3, "ended": True, "iaa_status": "done"} | values
-    row = await add_trial_round(db, task.id, dataset_version_id=source.version_id, **values)
+    row = await add_trial_round(db, task.id, **values)
     return row.round_id
 
 
 async def test_a_reviewer_reads_everything_but_the_publications(
-    client: httpx.AsyncClient, account_db: AsyncSession, source: ScriptedDatasetSource
+    client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """Scenario: 審核員讀概覽沒有發布條件."""
     task = await add_ready_task(client, account_db, status=WAITING)
-    round_id = await _round(account_db, task, source)
+    round_id = await _round(account_db, task)
     await add_result(account_db, round_id, None)
     reviewer = await sign_in(client, account_db, "r@example.com", Role(task.id, "reviewer"))
 
@@ -92,7 +90,7 @@ async def test_a_reviewer_reads_everything_but_the_publications(
 
 
 async def test_a_draft_lists_what_its_first_round_needs(
-    client: httpx.AsyncClient, account_db: AsyncSession, source: ScriptedDatasetSource
+    client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """Scenario: 草稿的發布條件."""
     task = await add_ready_task(client, account_db, annotators=2, reviewers=1, arbiters=0)
@@ -132,10 +130,10 @@ async def test_a_draft_lists_what_its_first_round_needs(
 
 
 async def test_awaiting_confirmation_offers_the_official_run_and_the_next_round(
-    client: httpx.AsyncClient, account_db: AsyncSession, source: ScriptedDatasetSource
+    client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     task = await add_ready_task(client, account_db, status=WAITING)
-    await _round(account_db, task, source)
+    await _round(account_db, task)
 
     official, dry = (await _read(task.leader, task.id))["publications"]
 
@@ -167,12 +165,11 @@ async def test_awaiting_confirmation_offers_the_official_run_and_the_next_round(
 async def test_the_other_statuses_offer_nothing_and_keep_the_pool(
     client: httpx.AsyncClient,
     account_db: AsyncSession,
-    source: ScriptedDatasetSource,
     status: TaskStatus,
     next_round: int | None,
 ) -> None:
     task = await add_ready_task(client, account_db, status=status)
-    await _round(account_db, task, source)
+    await _round(account_db, task)
 
     data = await _read(task.leader, task.id)
 
@@ -186,14 +183,14 @@ async def test_the_other_statuses_offer_nothing_and_keep_the_pool(
 
 
 async def test_an_earlier_cycle_stays_listed_and_its_items_are_not_used(
-    client: httpx.AsyncClient, account_db: AsyncSession, source: ScriptedDatasetSource
+    client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     task = await add_ready_task(client, account_db, status=WAITING)
-    await _round(account_db, task, source, item_count=30)
-    await _round(account_db, task, source, item_count=5)
+    await _round(account_db, task, item_count=30)
+    await _round(account_db, task, item_count=5)
     await close_current_cycle(account_db, task.id)
     draft = await _read(task.leader, task.id)
-    await _round(account_db, task, source, item_count=20)
+    await _round(account_db, task, item_count=20)
 
     data = await _read(task.leader, task.id)
 
@@ -210,12 +207,18 @@ async def test_an_earlier_cycle_stays_listed_and_its_items_are_not_used(
 
 @pytest.mark.parametrize("status", ["draft", WAITING])
 async def test_without_a_dataset_the_counts_are_unknown(
-    client: httpx.AsyncClient, account_db: AsyncSession, status: TaskStatus
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    source: ScriptedDatasetSource,
+    status: TaskStatus,
 ) -> None:
-    """Scenario: 沒有來源時不能發布 (the overview; no source is served)."""
-    task = await add_ready_task(client, account_db, status=status)
-    if status != "draft":
-        await add_trial_round(account_db, task.id, item_count=20, ended=True, iaa_status="done")
+    """Scenario: 沒有來源時不能發布 (the overview)."""
+    if status == "draft":
+        task = await add_ready_task(client, account_db, status=status, rows=None)
+    else:
+        task = await add_ready_task(client, account_db, status=status)
+        await _round(account_db, task)
+        source.missing = True
 
     data = await _read(task.leader, task.id)
 
@@ -254,14 +257,14 @@ async def test_a_dataset_that_is_not_ready_says_only_that(
 
 
 async def test_each_round_says_how_far_its_computation_is(
-    client: httpx.AsyncClient, account_db: AsyncSession, source: ScriptedDatasetSource
+    client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     task = await add_ready_task(client, account_db, status=WAITING)
-    none_computed = await _round(account_db, task, source, item_count=1)
-    one_computed = await _round(account_db, task, source, item_count=1)
-    await _round(account_db, task, source, item_count=1, iaa_status="failed")
-    await _round(account_db, task, source, item_count=1, iaa_status="pending")
-    await _round(account_db, task, source, item_count=1, iaa_status="pending", ended=False)
+    none_computed = await _round(account_db, task, item_count=1)
+    one_computed = await _round(account_db, task, item_count=1)
+    await _round(account_db, task, item_count=1, iaa_status="failed")
+    await _round(account_db, task, item_count=1, iaa_status="pending")
+    await _round(account_db, task, item_count=1, iaa_status="pending", ended=False)
     await add_result(account_db, none_computed, None, None)
     await add_result(account_db, one_computed, None, 0.0)
 
@@ -292,14 +295,14 @@ def _selects() -> Iterator[list[str]]:
 
 
 async def test_the_number_of_statements_does_not_grow_with_the_rounds(
-    client: httpx.AsyncClient, account_db: AsyncSession, source: ScriptedDatasetSource
+    client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     task = await add_ready_task(client, account_db, status=WAITING)
-    await _round(account_db, task, source, item_count=1)
+    await _round(account_db, task, item_count=1)
     with _selects() as few:
         await _read(task.leader, task.id)
     for _ in range(6):
-        await _round(account_db, task, source, item_count=1)
+        await _round(account_db, task, item_count=1)
     with _selects() as many:
         await _read(task.leader, task.id)
 
