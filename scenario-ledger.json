@@ -3251,6 +3251,18 @@
       "status": "moved",
       "issue": 782,
       "note": "Added by a spec change (#1251); no test yet. #782 builds the two tabs and the message of a refused tab."
+    },
+    {
+      "id": "05-01-S47",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1251); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "02-01-S110",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1251); no test yet. #733 builds the task lists of the platform and leader layouts."
     }
   ]
 }
