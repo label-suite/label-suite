@@ -19,9 +19,9 @@ from tests.support.closing import RunningTask, add_running_task
 from tests.support.iaa import RoundCase, RoundState, add_job, round_state
 from tests.support.lifecycle import closure, cycle_state, send_closure, send_retry
 from tests.support.mail import PublishSpy
-from tests.support.publications import end_round, overview_path
+from tests.support.publications import add_ready_task, end_round, overview_path
 from tests.support.task_authz import assert_status
-from tests.support.trial_rounds import add_trial_round
+from tests.support.trial_rounds import add_trial_round, close_current_cycle
 
 pytestmark = pytest.mark.integration
 
@@ -145,6 +145,31 @@ async def test_only_the_last_ended_round_is_queued(
 
     second = RoundCase(task.id, latest.round_id, latest.run_id, case.membership_id)
     assert (await round_state(audit_db, second)).jobs == ()
+
+
+async def test_the_last_ended_round_goes_by_its_numbers_and_not_by_the_clock(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every R1 was published and ended at the same moment: only the newest cycle's counts.
+
+    Cycles are added until an earlier round has the highest identifier, so an order that falls
+    back to the identifier always takes a wrong one.
+    """
+    sent = PublishSpy().install(monkeypatch)
+    task = await add_ready_task(audit_client, audit_db, status="waiting_iaa_confirmation")
+    rounds = [await add_trial_round(audit_db, task.id, ended=True, iaa_status="failed")]
+    while rounds[-1].round_id == max(row.round_id for row in rounds):
+        await close_current_cycle(audit_db, task.id)
+        rounds.append(await add_trial_round(audit_db, task.id, ended=True, iaa_status="failed"))
+    newest = len(rounds)
+
+    for cycle in range(1, newest):
+        response = await send_retry(task.leader, task.id, {"cycleNo": cycle, "roundNo": 1})
+        assert_status(response, 409, "TASK_LIFECYCLE_STATE_CHANGED")
+    assert sent.calls == []
+
+    response = await send_retry(task.leader, task.id, {"cycleNo": newest, "roundNo": 1})
+    assert _retried(response, task.id) == {"cycleNo": newest, "roundNo": 1, "queued": True}
 
 
 async def test_a_task_whose_round_never_ended_has_nothing_to_retry(
