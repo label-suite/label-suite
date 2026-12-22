@@ -115,12 +115,14 @@ def test_the_input_count_follows_the_new_input_type() -> None:
     assert _basic(selection=pair) == [(("fieldRoles",), "input_count_mismatch")]
 
 
-def test_a_thread_column_must_be_a_used_column() -> None:
+@pytest.mark.parametrize("column", ["label", "skip", "nope"])
+def test_only_the_thread_column_itself_must_be_a_used_column(column: str) -> None:
     thread = TaskThreadFields.model_validate(
-        {"column": "text", "text": "label", "speaker": "nope", "turnId": None, "replyTo": None}
+        {"column": column, "text": "words", "speaker": "who", "turnId": "n", "replyTo": "up"}
     )
 
-    assert _basic(thread=thread) == [(("threadFields", "speaker"), "not_a_column")]
+    expected: Problems = [] if column == "label" else [(("threadFields", "column"), "not_a_column")]
+    assert _basic(thread=thread) == expected
 
 
 def test_the_name_and_first_step_are_checked_from_the_body_root() -> None:

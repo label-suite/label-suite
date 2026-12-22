@@ -272,3 +272,46 @@ async def test_a_reset_without_acknowledgement_writes_nothing(
     assert (await stored_task(account_db, task_id)).sampling_value == 12
     assert await version_count(account_db, task_id) == 1
     assert (await leader.request("GET", detail_path(task_id))).status_code == 200
+
+
+TURNS = {
+    "column": "turns",
+    "text": "text",
+    "speaker": "speaker",
+    "turnId": None,
+    "replyTo": None,
+}
+
+
+async def test_a_dialogue_task_can_be_renamed(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 對話串任務改名稱存得起來."""
+    leader, task_id = await create_task(
+        client, account_db, fieldRoles={"turns": "input"}, threadFields=TURNS
+    )
+
+    response = await _save(leader, task_id, name="Renamed")
+
+    assert response.status_code == 200, response.text
+    stored = await read_detail(leader, task_id)
+    assert (stored["name"], stored["threadFields"]) == ("Renamed", TURNS)
+
+
+async def test_a_thread_column_that_goes_unused_is_the_only_problem(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 對話串的欄位改成不使用."""
+    roles = {"turns": "input", "note": "evidence"}
+    leader, task_id = await create_task(client, account_db, fieldRoles=roles, threadFields=TURNS)
+    before = await read_detail(leader, task_id)
+
+    response = await _save(leader, task_id, fieldRoles={"turns": "unused", "note": "input"})
+
+    assert response.status_code == 400, response.text
+    body = response.json()
+    assert body["code"] == "TASK_SETTINGS_INVALID"
+    assert [(e["field"], e["code"]) for e in body["errors"]] == [
+        ("threadFields.column", "not_a_column")
+    ]
+    assert await read_detail(leader, task_id) == before

@@ -209,13 +209,13 @@ def check_basic_info(
         name: The task name sent.
         selection: The three choices sent.
         field_roles: Each column and its role as sent.
-        thread: The thread columns sent, or ``None``.
+        thread: The thread column and its sub-fields as sent, or ``None``.
         stored: The task's stored settings; its columns and list title apply.
         rules: The creation options to check against.
 
     Returns:
         The name, the first step's choice, then the columns (``not_a_column``,
-        ``input_count_mismatch`` and ``list_title_column`` under ``fieldRoles``, each
+        ``input_count_mismatch`` and ``list_title_column`` under ``fieldRoles``, the
         thread column under ``threadFields``); empty when the request may be saved.
     """
     problems = check_task_name(name, ())

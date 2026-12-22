@@ -279,27 +279,29 @@ def check_columns(
     *,
     stored_columns: Collection[str] | None = None,
 ) -> list[CreateProblem]:
-    """Check the column roles, the list title and the thread columns.
+    """Check the column roles, the list title and the thread column.
 
     Without ``stored_columns`` these are the create rules: the list title must be a
-    column that is not an output, and each thread column must be named in
+    column that is not an output, and the thread column must be named in
     ``field_roles``. With them (the task settings) every column must be a stored one,
-    the stored list title's column must stay in use and not become an output, and each
+    the stored list title's column must stay in use and not become an output, and the
     thread column must be one whose role is not ``unused``; those problems name
-    ``fieldRoles`` and never a column.
+    ``fieldRoles`` and never a column. The thread's other four fields (text, speaker,
+    turn ID, reply target) are sub-fields inside each turn, not columns, so they are not
+    checked here.
 
     Args:
         field_roles: Each column and its role.
         input_type: The chosen input type key; its ``inputFieldCount`` is enforced.
         list_title: The list-title column, or ``None`` for automatic.
-        thread: The thread columns, or ``None``.
+        thread: The thread column and its sub-fields, or ``None``.
         rules: The creation options to check against.
         path: The prefix of every problem path.
         stored_columns: The columns the task already stores, or ``None`` when creating.
 
     Returns:
         Blank or too long column names, columns outside ``stored_columns``, the input
-        count, the list title, then each thread column; empty when all hold.
+        count, the list title, then the thread column; empty when all hold.
     """
     roles = field_roles
     problems: list[CreateProblem] = []
@@ -319,15 +321,8 @@ def check_columns(
         used = (
             roles if stored_columns is None else {k: v for k, v in roles.items() if v != "unused"}
         )
-        for alias, value in (
-            ("column", thread.column),
-            ("text", thread.text),
-            ("speaker", thread.speaker),
-            ("turnId", thread.turn_id),
-            ("replyTo", thread.reply_to),
-        ):
-            if value is not None and value not in used:
-                problems.append(CreateProblem((*path, "threadFields", alias), "not_a_column"))
+        if thread.column not in used:
+            problems.append(CreateProblem((*path, "threadFields", "column"), "not_a_column"))
     return problems
 
 
