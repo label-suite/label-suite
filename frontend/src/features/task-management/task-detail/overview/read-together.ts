@@ -26,8 +26,10 @@ import { isRecord } from "@/lib/type-guards";
 type TaskAnswer = Awaited<ReturnType<typeof getTask>>;
 type OverviewAnswer = Awaited<ReturnType<typeof getTaskOverview>>;
 
-/** Both answers, already in the cache; null when either read failed. */
-type Pair = { task: TaskAnswer; overview: OverviewAnswer } | null;
+/** Both answers, already in the cache, or why the reads failed. */
+type Pair =
+  | { ok: true; task: TaskAnswer; overview: OverviewAnswer }
+  | { ok: false; reasons: readonly unknown[] };
 
 /** The readings of both now under way, by path id, for each page load's cache. */
 const underWay = new WeakMap<QueryClient, Map<string, Promise<Pair>>>();
@@ -43,13 +45,13 @@ interface ReadContext {
 /** The page's read of the task: the one of a reading of both under way, else its own. */
 export async function readTask(pathId: string, context: ReadContext): Promise<TaskAnswer> {
   const pair = await underWay.get(context.client)?.get(pathId);
-  return pair?.task ?? getTask(pathId, undefined, context.signal);
+  return pair?.ok === true ? pair.task : getTask(pathId, undefined, context.signal);
 }
 
 /** The page's read of the overview; see {@link readTask}. */
 export async function readOverview(pathId: string, context: ReadContext): Promise<OverviewAnswer> {
   const pair = await underWay.get(context.client)?.get(pathId);
-  return pair?.overview ?? getTaskOverview(pathId, undefined, context.signal);
+  return pair?.ok === true ? pair.overview : getTaskOverview(pathId, undefined, context.signal);
 }
 
 /**
@@ -83,13 +85,15 @@ export async function readTaskAndOverview(
   underWay.set(client, mine);
   const reading = readBoth(client, pathId);
   mine.set(pathId, reading);
-  try {
-    return (await reading)?.overview.data ?? null;
-  } finally {
-    if (mine.get(pathId) === reading) mine.delete(pathId);
-  }
+  const pair = await reading;
+  // Before anything below reads again: the page's reads wait for whatever is under way.
+  if (mine.get(pathId) === reading) mine.delete(pathId);
+  if (pair.ok) return pair.overview.data;
+  await showFailure(client, pathId, pair.reasons);
+  return null;
 }
 
+/** Reads both, and puts them in the cache together once both arrived. */
 async function readBoth(client: QueryClient, pathId: string): Promise<Pair> {
   const taskKey = getGetTaskQueryKey(pathId);
   const overviewKey = getGetTaskOverviewQueryKey(pathId);
@@ -104,13 +108,23 @@ async function readBoth(client: QueryClient, pathId: string): Promise<Pair> {
       client.setQueryData(taskKey, task.value);
       client.setQueryData(overviewKey, overview.value);
     });
-    return { task: task.value, overview: overview.value };
+    return { ok: true, task: task.value, overview: overview.value };
   }
 
-  const reasons = [reasonOf(task), reasonOf(overview)];
+  return { ok: false, reasons: [reasonOf(task), reasonOf(overview)] };
+}
+
+/** Hands a failed reading to the session guards, to the page, or to the overview's load error. */
+async function showFailure(
+  client: QueryClient,
+  pathId: string,
+  reasons: readonly unknown[],
+): Promise<void> {
+  const taskKey = getGetTaskQueryKey(pathId);
+  const overviewKey = getGetTaskOverviewQueryKey(pathId);
   if (reasons.some(isAuthError)) {
     await recheckSession(client);
-    return null;
+    return;
   }
   if (reasons.some((each) => isAccessLoss(each) || classifyRejection(each) === "notFound")) {
     // The page handles lost access from its own reads.
@@ -118,7 +132,7 @@ async function readBoth(client: QueryClient, pathId: string): Promise<Pair> {
       client.invalidateQueries({ queryKey: taskKey, exact: true }),
       client.invalidateQueries({ queryKey: overviewKey, exact: true }),
     ]);
-    return null;
+    return;
   }
   const error = reasons.find((each) => each instanceof Error) ?? new Error("The read failed.");
   client.getQueryCache().find({ queryKey: overviewKey, exact: true })?.setState({
@@ -127,5 +141,4 @@ async function readBoth(client: QueryClient, pathId: string): Promise<Pair> {
     status: "error",
     fetchStatus: "idle",
   });
-  return null;
 }
