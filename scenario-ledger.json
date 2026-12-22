@@ -1073,7 +1073,9 @@
     {
       "id": "03-02-S01",
       "owner": "e2e",
-      "note": "Both layers fully verify the Then; e2e owns it because the four steps and the sidebar's place are what the signed-in user sees after the real options read."
+      "note": "Both layers fully verify the Then; e2e owns it because the four steps and the sidebar's place are what the signed-in user sees after the real options read. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1145 updates them.",
+      "status": "partial",
+      "issue": 1145
     },
     {
       "id": "03-02-S04",
@@ -1083,7 +1085,9 @@
     {
       "id": "03-02-S05",
       "owner": "e2e",
-      "note": "Both layers fully verify the Then; e2e owns it because reaching step two needs a real file read by the real Web Worker."
+      "note": "Both layers fully verify the Then; e2e owns it because reaching step two needs a real file read by the real Web Worker. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1145 updates them.",
+      "status": "partial",
+      "issue": 1145
     },
     {
       "id": "03-02-S10",
@@ -1325,8 +1329,8 @@
     {
       "id": "03-03-S96",
       "status": "moved",
-      "issue": 737,
-      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: the file list (name, size, preview, remove) waits for dataset import (#737); no test carries the ID."
+      "issue": 1145,
+      "note": "Reworded by a spec change (#1144): an imported file has no preview. No test yet; #1145 builds dataset import and the file list of imported files."
     },
     {
       "id": "03-03-S114",
@@ -1767,6 +1771,228 @@
       "status": "moved",
       "issue": 1159,
       "note": "Added by a spec change (#1158); no test yet. #1159 builds the upper limit of the dimension step, which a step equal to the range must pass."
+    },
+    {
+      "id": "03-02-S230",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S231",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S232",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S233",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S234",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S235",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S236",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S237",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S238",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S239",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S240",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S241",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S242",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S243",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S244",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S245",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S246",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S247",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S248",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S249",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S250",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S251",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S252",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S253",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S254",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "03-02-S255",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds the column classification step."
+    },
+    {
+      "id": "05-03-S49",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S50",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S51",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S52",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S53",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S54",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S55",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "03-03-S362",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 connects classification to the dataset fields of the task settings."
+    },
+    {
+      "id": "03-03-S363",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 connects classification to the dataset fields of the task settings."
+    },
+    {
+      "id": "03-03-S364",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 connects classification to the dataset fields of the task settings."
+    },
+    {
+      "id": "04-01-S194",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 stores which columns are protected, which the summary has to respect."
     }
   ]
 }
