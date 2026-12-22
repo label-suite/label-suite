@@ -1,0 +1,1101 @@
+{
+  "views": [
+    {
+      "name": "草稿 條件都滿足 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標草稿']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "樣本池摘要",
+          "prototype": "#splitSummary",
+          "frontend": "[data-testid=overview-split-summary]"
+        },
+        {
+          "name": "色帶",
+          "prototype": "#dataSplitBar",
+          "frontend": "[data-testid=sample-pool-bar]"
+        },
+        {
+          "name": "色帶第一段",
+          "prototype": ".split-seg >> nth=0",
+          "frontend": "[data-testid=sample-pool-segment] >> nth=0"
+        },
+        {
+          "name": "圖例項",
+          "prototype": "#splitLegendDynamic >> .split-legend-item >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0"
+        },
+        {
+          "name": "圖例色點",
+          "prototype": "#splitLegendDynamic >> .split-dot >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-slot=color-dot]"
+        },
+        {
+          "name": "圖例名稱",
+          "prototype": "#splitLegendDynamic >> .split-legend-key >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-testid=legend-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "圖例筆數",
+          "prototype": "#splitLegendDynamic >> .split-legend-value >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-testid=legend-count]"
+        },
+        {
+          "name": "條件群組標題",
+          "prototype": ".next-step-group-title >> nth=0",
+          "frontend": "[data-testid=next-step-card] >> [data-testid=condition-group-title] >> nth=0"
+        },
+        {
+          "name": "條件列狀態字（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "條件列狀態字（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "新增試標回合 R1（草稿）",
+          "prototype": "#publishDryRunBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='新增試標回合 R1']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "草稿 條件都滿足 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標草稿']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "樣本池摘要",
+          "prototype": "#splitSummary",
+          "frontend": "[data-testid=overview-split-summary]"
+        },
+        {
+          "name": "色帶",
+          "prototype": "#dataSplitBar",
+          "frontend": "[data-testid=sample-pool-bar]"
+        },
+        {
+          "name": "色帶第一段",
+          "prototype": ".split-seg >> nth=0",
+          "frontend": "[data-testid=sample-pool-segment] >> nth=0"
+        },
+        {
+          "name": "圖例項",
+          "prototype": "#splitLegendDynamic >> .split-legend-item >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0"
+        },
+        {
+          "name": "圖例色點",
+          "prototype": "#splitLegendDynamic >> .split-dot >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-slot=color-dot]"
+        },
+        {
+          "name": "圖例名稱",
+          "prototype": "#splitLegendDynamic >> .split-legend-key >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-testid=legend-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "圖例筆數",
+          "prototype": "#splitLegendDynamic >> .split-legend-value >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-testid=legend-count]"
+        },
+        {
+          "name": "條件群組標題",
+          "prototype": ".next-step-group-title >> nth=0",
+          "frontend": "[data-testid=next-step-card] >> [data-testid=condition-group-title] >> nth=0"
+        },
+        {
+          "name": "條件列狀態字（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "條件列狀態字（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "新增試標回合 R1（草稿）",
+          "prototype": "#publishDryRunBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='新增試標回合 R1']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "草稿 資料池不足 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T013"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標池不足']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "條件列狀態字（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（未滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=unmet] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=unmet] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "試標中 R1 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T014"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "樣本池摘要",
+          "prototype": "#splitSummary",
+          "frontend": "[data-testid=overview-split-summary]"
+        },
+        {
+          "name": "色帶",
+          "prototype": "#dataSplitBar",
+          "frontend": "[data-testid=sample-pool-bar]"
+        },
+        {
+          "name": "色帶第一段",
+          "prototype": ".split-seg >> nth=0",
+          "frontend": "[data-testid=sample-pool-segment] >> nth=0"
+        },
+        {
+          "name": "圖例項",
+          "prototype": "#splitLegendDynamic >> .split-legend-item >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0"
+        },
+        {
+          "name": "圖例色點",
+          "prototype": "#splitLegendDynamic >> .split-dot >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-slot=color-dot]"
+        },
+        {
+          "name": "圖例名稱",
+          "prototype": "#splitLegendDynamic >> .split-legend-key >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-testid=legend-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "圖例筆數",
+          "prototype": "#splitLegendDynamic >> .split-legend-value >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-testid=legend-count]"
+        },
+        {
+          "name": "回合表表頭",
+          "prototype": ".round-table th >> nth=0",
+          "frontend": "[data-testid=trial-round-table] >> th >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "回合表儲存格",
+          "prototype": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=0",
+          "frontend": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=0"
+        },
+        {
+          "name": "回合表結果",
+          "prototype": "[data-testid=trial-round-result] >> nth=0",
+          "frontend": "[data-testid=trial-round-result] >> nth=0"
+        },
+        {
+          "name": "新增試標回合 R2（試標中）",
+          "prototype": "#publishDryRunBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='新增試標回合 R2']",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "試標中 R1 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T014"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "樣本池摘要",
+          "prototype": "#splitSummary",
+          "frontend": "[data-testid=overview-split-summary]"
+        },
+        {
+          "name": "色帶",
+          "prototype": "#dataSplitBar",
+          "frontend": "[data-testid=sample-pool-bar]"
+        },
+        {
+          "name": "色帶第一段",
+          "prototype": ".split-seg >> nth=0",
+          "frontend": "[data-testid=sample-pool-segment] >> nth=0"
+        },
+        {
+          "name": "圖例項",
+          "prototype": "#splitLegendDynamic >> .split-legend-item >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0"
+        },
+        {
+          "name": "圖例色點",
+          "prototype": "#splitLegendDynamic >> .split-dot >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-slot=color-dot]"
+        },
+        {
+          "name": "圖例名稱",
+          "prototype": "#splitLegendDynamic >> .split-legend-key >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-testid=legend-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "圖例筆數",
+          "prototype": "#splitLegendDynamic >> .split-legend-value >> nth=0",
+          "frontend": "[data-testid=sample-pool-legend-item] >> nth=0 >> [data-testid=legend-count]"
+        },
+        {
+          "name": "回合表表頭",
+          "prototype": ".round-table th >> nth=0",
+          "frontend": "[data-testid=trial-round-table] >> th >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "回合表儲存格",
+          "prototype": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=0",
+          "frontend": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=0"
+        },
+        {
+          "name": "回合表結果",
+          "prototype": "[data-testid=trial-round-result] >> nth=0",
+          "frontend": "[data-testid=trial-round-result] >> nth=0"
+        },
+        {
+          "name": "新增試標回合 R2（試標中）",
+          "prototype": "#publishDryRunBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='新增試標回合 R2']",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "等待 IAA 確認 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=waiting_iaa_confirmation"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 等待 IAA 確認']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "條件群組標題",
+          "prototype": ".next-step-group-title >> nth=0",
+          "frontend": "[data-testid=next-step-card] >> [data-testid=condition-group-title] >> nth=0"
+        },
+        {
+          "name": "條件列狀態字（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（已滿足）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=met] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=met] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "回合表結果",
+          "prototype": "[data-testid=trial-round-result] >> nth=0",
+          "frontend": "[data-testid=trial-round-result] >> nth=0"
+        },
+        {
+          "name": "開始正式標記",
+          "prototype": "#publishOfficialRunBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='開始正式標記']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "新增試標回合 R2（等待確認）",
+          "prototype": "#publishDryRunBtn",
+          "frontend": "[data-testid=next-step-card] >> role=button[name='新增試標回合 R2']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "發布確認 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=settings&section=review",
+        "steps": [
+          {
+            "click": "#reviewEditBtn"
+          },
+          {
+            "click": "#arbiterOptionList input:checked"
+          },
+          {
+            "click": "#reviewSaveBtn"
+          },
+          {
+            "click": "#reviewSummaryView"
+          },
+          {
+            "click": "#tabOverview"
+          },
+          {
+            "click": "#executionTitle"
+          },
+          {
+            "click": "#publishDryRunBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 沒有仲裁者']"
+          },
+          {
+            "click": "[data-testid=next-step-card] >> role=button[name='新增試標回合 R1']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "發布確認外框",
+          "prototype": "#publishConfirmModal >> .modal",
+          "frontend": "role=alertdialog",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "border-radius": "12px",
+                "padding": "24px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "發布確認標題",
+          "prototype": "#publishConfirmModal >> h2",
+          "frontend": "role=alertdialog >> [data-slot=dialog-title]",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-family": "Inter, Noto Sans TC, PingFang TC, -apple-system, sans-serif",
+                "font-size": "18px",
+                "font-weight": "600"
+              }
+            }
+          ]
+        },
+        {
+          "name": "發布確認說明",
+          "prototype": "#publishConfirmModal >> .modal > p",
+          "frontend": "role=alertdialog >> [data-slot=dialog-description]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "發布確認 取消",
+          "prototype": "#publishConfirmCancelBtn",
+          "frontend": "role=alertdialog >> role=button[name='取消']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "發布確認 發布",
+          "prototype": "#publishConfirmConfirmBtn",
+          "frontend": "role=alertdialog >> role=button[name='發布']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "修訂紀錄 缺項 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=waiting_iaa_confirmation",
+        "steps": [
+          {
+            "click": "#publishDryRunBtn"
+          },
+          {
+            "click": "#trialRoundRevisionConfirmBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 等待 IAA 確認']"
+          },
+          {
+            "click": "[data-testid=next-step-card] >> role=button[name='新增試標回合 R2']"
+          },
+          {
+            "click": "role=dialog >> role=button[name='建立 R2']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "修訂紀錄外框",
+          "prototype": "#trialRoundRevisionModal >> .modal",
+          "frontend": "role=dialog",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "border-radius": "12px",
+                "padding": "24px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "修訂紀錄標題",
+          "prototype": "#trialRoundRevisionModal >> h2",
+          "frontend": "role=dialog >> [data-slot=dialog-title]",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-family": "Inter, Noto Sans TC, PingFang TC, -apple-system, sans-serif",
+                "font-size": "18px",
+                "font-weight": "600"
+              }
+            }
+          ]
+        },
+        {
+          "name": "修訂紀錄說明",
+          "prototype": "#trialRoundRevisionModal >> .modal > p",
+          "frontend": "role=dialog >> [data-slot=dialog-description]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "修訂紀錄 欄位標籤",
+          "prototype": "#trialRoundRevisionModal >> .field-label >> nth=0",
+          "frontend": "role=dialog >> label[for$=prior-round-findings]"
+        },
+        {
+          "name": "修訂紀錄 文字框（錯誤）",
+          "prototype": "#priorRoundFindingsInput",
+          "frontend": "role=dialog >> textarea >> nth=0",
+          "exceptions": [
+            {
+              "id": "W2",
+              "properties": {
+                "padding": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "修訂紀錄 欄位錯誤",
+          "prototype": "#priorRoundFindingsError",
+          "frontend": "role=dialog >> [data-testid=prior-round-findings-error]"
+        },
+        {
+          "name": "修訂紀錄 勾選列",
+          "prototype": "#trialRoundRevisionModal >> .settings-checkbox-row",
+          "frontend": "role=dialog >> label:has(input[type=checkbox])"
+        },
+        {
+          "name": "修訂紀錄 取消",
+          "prototype": "#trialRoundRevisionCancelBtn",
+          "frontend": "role=dialog >> role=button[name='取消']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "修訂紀錄 建立",
+          "prototype": "#trialRoundRevisionConfirmBtn",
+          "frontend": "role=dialog >> role=button[name='建立 R2']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "修訂紀錄 缺項 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=waiting_iaa_confirmation",
+        "steps": [
+          {
+            "click": "#publishDryRunBtn"
+          },
+          {
+            "click": "#trialRoundRevisionConfirmBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 等待 IAA 確認']"
+          },
+          {
+            "click": "[data-testid=next-step-card] >> role=button[name='新增試標回合 R2']"
+          },
+          {
+            "click": "role=dialog >> role=button[name='建立 R2']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "修訂紀錄外框",
+          "prototype": "#trialRoundRevisionModal >> .modal",
+          "frontend": "role=dialog",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "border-radius": "12px",
+                "padding": "24px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "修訂紀錄標題",
+          "prototype": "#trialRoundRevisionModal >> h2",
+          "frontend": "role=dialog >> [data-slot=dialog-title]",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-family": "Inter, Noto Sans TC, PingFang TC, -apple-system, sans-serif",
+                "font-size": "18px",
+                "font-weight": "600"
+              }
+            }
+          ]
+        },
+        {
+          "name": "修訂紀錄說明",
+          "prototype": "#trialRoundRevisionModal >> .modal > p",
+          "frontend": "role=dialog >> [data-slot=dialog-description]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "修訂紀錄 欄位標籤",
+          "prototype": "#trialRoundRevisionModal >> .field-label >> nth=0",
+          "frontend": "role=dialog >> label[for$=prior-round-findings]"
+        },
+        {
+          "name": "修訂紀錄 文字框（錯誤）",
+          "prototype": "#priorRoundFindingsInput",
+          "frontend": "role=dialog >> textarea >> nth=0",
+          "exceptions": [
+            {
+              "id": "W2",
+              "properties": {
+                "padding": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "修訂紀錄 欄位錯誤",
+          "prototype": "#priorRoundFindingsError",
+          "frontend": "role=dialog >> [data-testid=prior-round-findings-error]"
+        },
+        {
+          "name": "修訂紀錄 勾選列",
+          "prototype": "#trialRoundRevisionModal >> .settings-checkbox-row",
+          "frontend": "role=dialog >> label:has(input[type=checkbox])"
+        },
+        {
+          "name": "修訂紀錄 取消",
+          "prototype": "#trialRoundRevisionCancelBtn",
+          "frontend": "role=dialog >> role=button[name='取消']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "修訂紀錄 建立",
+          "prototype": "#trialRoundRevisionConfirmBtn",
+          "frontend": "role=dialog >> role=button[name='建立 R2']",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
