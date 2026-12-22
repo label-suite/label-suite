@@ -2,7 +2,8 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { ColorDot } from "@/components/ui/color-dot";
 
-import type { OverviewText, PoolSegment } from "./overview-model";
+import type { OverviewText } from "./overview-model";
+import type { PoolSegment } from "./sample-pool";
 
 /** Props of {@link SamplePoolSplit}. */
 export interface SamplePoolSplitProps {

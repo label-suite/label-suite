@@ -13,7 +13,12 @@ import { createQueryClient } from "@/app/query-client";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 
-import { TASK_ID, taskData, type TaskDataOptions } from "../task-detail-fixtures.test-helper";
+import {
+  TASK_ID,
+  getTaskHandler,
+  taskData,
+  type TaskDataOptions,
+} from "../task-detail-fixtures.test-helper";
 import {
   draftOption,
   draftOverview,
@@ -22,8 +27,10 @@ import {
   officialOption,
   overviewError,
   overviewHandler,
+  publicationData,
   publicationHandler,
   refusal,
+  runningOverview,
   waitingOverview,
 } from "./overview-fixtures.test-helper";
 import { OverviewTab } from "./overview-tab";
@@ -205,13 +212,47 @@ describe("OverviewTab reading", () => {
   });
 });
 
-describe("OverviewTab publishing without a dialog", () => {
-  it("有仲裁者的第一回合直接送出: one request, then the success notice", async () => {
-    const publication = publicationHandler();
-    server.use(publication.handler);
-    await renderOverview();
+const R1_NAME = "新增試標回合 R1";
+const R2_NAME = "新增試標回合 R2";
+const CHANGED = "任務剛剛有變動，這次沒有發布。畫面已更新，請確認後再試一次。";
+const NO_RESULT = "沒有收到發布的結果。請再按一次，不會重複發布。";
+const FINDINGS = "測試用的前一輪發現";
+const press = (name: string) => userEvent.setup().click(screen.getByRole("button", { name }));
+const nextStepTitle = () =>
+  within(screen.getByTestId("next-step-card")).getByRole("heading", { level: 3 });
+const lastNotice = () => (notify.mock.lastCall as [{ message: string }] | undefined)?.[0];
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "新增試標回合 R1" }));
+/** Draws the overview, answering its reads and the publications in turn. */
+async function renderPublishing(
+  overviews: [TaskOverviewData, ...TaskOverviewData[]],
+  ...answers: Parameters<typeof publicationHandler>
+) {
+  const publication = publicationHandler(...answers);
+  await renderOverview(overviews[0]);
+  server.use(
+    publication.handler,
+    overviewHandler(...(overviews.length > 1 ? overviews.slice(1) : overviews)).handler,
+    getTaskHandler(taskData()).handler,
+  );
+  return publication.sent;
+}
+
+/** Opens the revision notes of R2, fills them in and sends them. */
+async function sendNotes() {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: R2_NAME }));
+  await user.type(screen.getByRole("textbox", { name: /前一輪發現摘要/ }), FINDINGS);
+  await user.type(screen.getByRole("textbox", { name: /指引異動摘要/ }), "測試用的指引異動");
+  await user.click(screen.getByRole("button", { name: "建立 R2" }));
+}
+
+const findings = () => screen.queryByRole("textbox", { name: /前一輪發現摘要/ });
+
+describe("OverviewTab publishing", () => {
+  it("有仲裁者的第一回合直接送出, and 發布成功後的畫面: the notice, R1 and focus on the title", async () => {
+    const sent = await renderPublishing([draftOverview(), runningOverview()], publicationData());
+
+    await press(R1_NAME);
 
     await waitFor(() => {
       expect(notify).toHaveBeenCalledWith({
@@ -220,69 +261,219 @@ describe("OverviewTab publishing without a dialog", () => {
         placement: "bottom-end",
       });
     });
-    expect(publication.sent().map((request) => request.body)).toEqual([
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(sent().map((request) => request.body)).toEqual([
       { kind: "dry_run", latestRoundNo: null, revisionNotes: null },
     ]);
+    expect(screen.getAllByTestId("overview-metric")[0]).toHaveTextContent("R1");
+    expect(screen.getAllByTestId("trial-round-row")).toHaveLength(1);
+    expect(nextStepTitle()).toHaveFocus();
   });
 
-  it("starts the official run with the round on screen", async () => {
-    const publication = publicationHandler();
-    server.use(publication.handler);
-    await renderOverview(waitingOverview());
+  it("連按兩次只送一次, busy meanwhile", async () => {
+    const sent = await renderPublishing([draftOverview(), runningOverview()], publicationData());
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "開始正式標記" }));
+    await userEvent.setup().dblClick(screen.getByRole("button", { name: R1_NAME }));
 
     await waitFor(() => {
-      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: "已啟動正式標記" }));
+      expect(notify).toHaveBeenCalledOnce();
     });
-    expect(publication.sent()[0]?.body).toEqual({
-      kind: "official_run",
-      latestRoundNo: 1,
-      revisionNotes: null,
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("沒有仲裁者時先確認再發布: 取消 sends nothing and gives focus back, 發布 sends", async () => {
+    const without = draftOverview({ publications: [draftOption({}, { arbiterMissing: true })] });
+    const sent = await renderPublishing([without, runningOverview()], publicationData());
+
+    await press(R1_NAME);
+    await press("取消");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: R1_NAME })).toHaveFocus();
+    });
+    expect(sent()).toEqual([]);
+
+    await press(R1_NAME);
+    await press("發布");
+
+    await waitFor(() => {
+      expect(lastNotice()?.message).toBe("已建立試標回合");
+    });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(sent()).toHaveLength(1);
+    await waitFor(() => {
+      expect(nextStepTitle()).toHaveFocus();
     });
   });
 
-  it("says why a publication was refused", async () => {
-    const change = { annotators: { met: false, actual: 2 } };
-    server.use(
-      publicationHandler(
-        overviewError(400, "TASK_PUBLICATION_INVALID", [refusal("annotators_short")]),
-      ).handler,
-    );
-    await renderOverview(waitingOverview({ publications: [officialOption(change)] }));
+  it("asks for the confirmation first and the notes next, then sends both rounds of answers once", async () => {
+    const without = waitingOverview({
+      publications: [officialOption(), nextRoundOption({}, { arbiterMissing: true })],
+    });
+    const sent = await renderPublishing([without, runningOverview()], publicationData());
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "開始正式標記" }));
+    await press(R2_NAME);
+    expect(screen.getByRole("alertdialog", { name: "發布試標回合 R2？" })).toBeInTheDocument();
+    await press("發布");
+    await waitFor(() => {
+      expect(findings()).toHaveFocus();
+    });
+    expect(sent()).toEqual([]);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: /前一輪發現摘要/ }), FINDINGS);
+    await user.type(screen.getByRole("textbox", { name: /指引異動摘要/ }), "測試用的指引異動");
+    await press("建立 R2");
+
+    await waitFor(() => {
+      expect(findings()).toBeNull();
+    });
+    expect(sent().map((request) => request.body)).toEqual([
+      {
+        kind: "dry_run",
+        latestRoundNo: 1,
+        revisionNotes: {
+          priorRoundFindings: FINDINGS,
+          guidelineChangeSummary: "測試用的指引異動",
+          noChangeReason: null,
+        },
+      },
+    ]);
+  });
+});
+
+describe("OverviewTab refused publications", () => {
+  it("資料池與人數都不足: the reasons as read again, and focus on the title once the button is off", async () => {
+    const after = waitingOverview({
+      publications: [
+        officialOption({
+          officialPool: { met: false, actual: 0 },
+          annotators: { met: false, actual: 2 },
+        }),
+      ],
+    });
+    await renderPublishing(
+      [waitingOverview(), after],
+      overviewError(400, "TASK_PUBLICATION_INVALID", [
+        refusal("annotators_short"),
+        refusal("official_pool_short"),
+      ]),
+    );
+
+    await press("開始正式標記");
 
     await waitFor(() => {
       expect(notify).toHaveBeenCalledWith({
         variant: "error",
-        message: "啟用中成員人數不足，無法發布：標記員還差 1 位",
+        message:
+          "正式標記池剩餘 0 筆，無法開始正式標記；啟用中成員人數不足，無法發布：標記員還差 1 位",
         placement: "bottom-end",
       });
     });
+    expect(screen.getByRole("button", { name: "開始正式標記" })).toBeDisabled();
+    expect(nextStepTitle()).toHaveFocus();
+  });
+
+  it("closes the confirmation when a condition refused it", async () => {
+    const option = draftOption({}, { arbiterMissing: true });
+    const short = draftOption({ annotators: { met: false, actual: 2 } }, { arbiterMissing: true });
+    await renderPublishing(
+      [draftOverview({ publications: [option] }), draftOverview({ publications: [short] })],
+      overviewError(400, "TASK_PUBLICATION_INVALID", [refusal("annotators_short")]),
+    );
+
+    await press(R1_NAME);
+    await press("發布");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(lastNotice()?.message).toMatch(/標記員還差 1 位$/);
   });
 
   it.each([
-    [
-      "the missing arbiter's confirmation",
-      draftOverview({ publications: [draftOption({}, { arbiterMissing: true })] }),
-      "新增試標回合 R1",
-    ],
-    [
-      "the revision notes",
-      waitingOverview({ publications: [officialOption(), nextRoundOption()] }),
-      "新增試標回合 R2",
-    ],
-  ])("never publishes past %s: disabled with a visible reason", async (_name, overview, name) => {
-    const publication = publicationHandler();
-    server.use(publication.handler);
-    await renderOverview(overview);
+    ["the same round still waits", waitingOverview(), true],
+    ["another round is running", runningOverview({ currentRoundNo: 2 }), false],
+  ])("任務剛有變動: with %s the notes are kept: %s", async (_name, after, kept) => {
+    await renderPublishing(
+      [waitingOverview(), after],
+      overviewError(409, "TASK_PUBLICATION_STATE_CHANGED"),
+    );
 
-    const button = screen.getByRole("button", { name });
-    await userEvent.setup().click(button);
+    await sendNotes();
 
-    expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription("推進操作尚未開放");
-    expect(publication.sent()).toEqual([]);
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith({
+        variant: "warning",
+        message: CHANGED,
+        placement: "bottom-end",
+      });
+    });
+    if (kept) expect(findings()).toHaveValue(FINDINGS);
+    else expect(findings()).toBeNull();
+  });
+
+  it("被拒絕的原因有不認得的代碼: only the known one, or that the task changed", async () => {
+    const short = waitingOverview({
+      publications: [officialOption({ annotators: { met: false, actual: 2 } })],
+    });
+    await renderPublishing(
+      [short],
+      overviewError(400, "TASK_PUBLICATION_INVALID", [
+        refusal("from_the_future"),
+        refusal("annotators_short"),
+      ]),
+      overviewError(400, "TASK_PUBLICATION_INVALID", [refusal("from_the_future")]),
+    );
+
+    await press("開始正式標記");
+    await waitFor(() => {
+      expect(lastNotice()?.message).toBe("啟用中成員人數不足，無法發布：標記員還差 1 位");
+    });
+    await press("開始正式標記");
+    await waitFor(() => {
+      expect(lastNotice()?.message).toBe(CHANGED);
+    });
+  });
+
+  it("沒有收到發布的結果: the notes stay and pressing again sends the same request; a refusal ends the key", async () => {
+    const sent = await renderPublishing(
+      [waitingOverview()],
+      HttpResponse.error(),
+      overviewError(400, "TASK_PUBLICATION_INVALID", [
+        refusal("invalid_characters", "revisionNotes.priorRoundFindings"),
+      ]),
+      publicationData({ roundNo: 2 }),
+    );
+
+    await sendNotes();
+    await waitFor(() => {
+      expect(lastNotice()?.message).toBe(NO_RESULT);
+    });
+    expect(findings()).toHaveValue(FINDINGS);
+    await press("建立 R2");
+    await waitFor(() => {
+      expect(findings()).toHaveAccessibleDescription("內容有無法儲存的字元，請重新輸入這一欄。");
+    });
+    expect(findings()).toHaveFocus();
+    await userEvent.setup().type(screen.getByRole("textbox", { name: /前一輪發現摘要/ }), "改");
+    await press("建立 R2");
+    await waitFor(() => {
+      expect(findings()).toBeNull();
+    });
+
+    const [first, second, third] = sent();
+    expect(second).toEqual(first);
+    expect(third?.key).not.toBe(first?.key);
+  });
+
+  it("never shows the backend's message or the notes in a notice", async () => {
+    await renderPublishing([waitingOverview()], overviewError(500, "INTERNAL_ERROR"));
+
+    await sendNotes();
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalled();
+    });
+
+    expect(JSON.stringify(notify.mock.calls)).not.toMatch(new RegExp(`CANARY|${FINDINGS}`));
+    expect(document.body.textContent).not.toMatch(/CANARY/);
   });
 });

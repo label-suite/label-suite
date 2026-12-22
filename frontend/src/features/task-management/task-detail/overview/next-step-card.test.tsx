@@ -237,16 +237,6 @@ describe("NextStepCard for a project leader", () => {
     expect(button("新增試標回合 R2")).toBeDisabled();
     expect(onPublish).not.toHaveBeenCalled();
   });
-
-  it("holds back a publication whose dialog is not there yet, and says so", () => {
-    renderCard(waitingOverview(), ["project_leader"], {
-      heldBack: (option) => option.revisionNotesRequired,
-    });
-
-    expect(button("開始正式標記")).toBeEnabled();
-    expect(button("新增試標回合 R2")).toBeDisabled();
-    expect(button("新增試標回合 R2")).toHaveAccessibleDescription("推進操作尚未開放");
-  });
 });
 
 describe("NextStepCard for a reviewer", () => {

@@ -1,10 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import type {
-  TaskDetailData,
-  TaskPublicationOptionData,
-} from "@/api/generated/label-suite.schemas";
+import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
 import { TabLoadError } from "../tab-load-error";
@@ -15,11 +12,12 @@ import { overviewModel } from "./overview-model";
 import { OverviewMetrics } from "./overview-metrics";
 import { OverviewSection } from "./overview-section";
 import { OverviewSkeleton } from "./overview-skeleton";
-import { publicationNotice } from "./publication-errors";
+import { PublishConfirmDialog } from "./publish-confirm-dialog";
+import { RevisionNotesDialog } from "./revision-notes-dialog";
 import { SamplePoolSplit } from "./sample-pool-split";
 import { StageStepper } from "./stage-stepper";
 import { TrialRoundTable } from "./trial-round-table";
-import { usePublishTask } from "./use-publish-task";
+import { usePublishFlow } from "./use-publish-flow";
 import { useTaskOverview } from "./use-task-overview";
 
 /** Props of {@link OverviewTab}. */
@@ -35,27 +33,18 @@ export interface OverviewTabProps {
 }
 
 /**
- * True for a publication that must first be confirmed (no active arbiter) or
- * needs revision notes. Those two dialogs are not here yet, so its button is
- * held back instead of publishing past them.
- */
-function needsDialog(option: TaskPublicationOptionData): boolean {
-  return option.arbiterMissing || option.revisionNotesRequired;
-}
-
-/**
  * The overview tab (spec task-overview; ui-design §元件樹 OverviewTab): its
  * own read's skeleton, its own load error with the page's Retry, the page's
  * lost-permission handling (the skeleton stays while the page reads the task
  * again), and once read, one card titled 「任務狀態與執行控制」 holding, top to
  * bottom, the four-step indicator, the decision box, the four figures, the
- * sample pool split, the next-step card and the trial round history. It shows
- * aggregates only.
+ * sample pool split, the next-step card and the trial round history, with the
+ * two dialogs publishing may need. It shows aggregates only.
  */
 export function OverviewTab({ task, onRetry, onAccessLoss, notify }: OverviewTabProps) {
   const { t } = useTranslation("taskDetail");
   const read = useTaskOverview(task.id);
-  const { publishing, publish } = usePublishTask(task.id);
+  const flow = usePublishFlow(task.id, notify);
   const lost = read.status === "accessLoss";
 
   useEffect(() => {
@@ -78,23 +67,6 @@ export function OverviewTab({ task, onRetry, onAccessLoss, notify }: OverviewTab
   const translate: Translate = (key, options) => t(key, options ?? {});
   const model = overviewModel(overview, task.viewer);
 
-  const publishNow = async ({ kind }: TaskPublicationOptionData) => {
-    const result = await publish({
-      kind,
-      latestRoundNo: overview.currentRoundNo,
-      revisionNotes: null,
-    });
-    if (result === null) return;
-    const notice: ToastNotice | null = result.ok
-      ? {
-          variant: "success",
-          message: t(`overview.publish.succeeded.${kind}`),
-          placement: "bottom-end",
-        }
-      : publicationNotice(result.failure, kind, result.overview, translate);
-    if (notice !== null) notify(notice);
-  };
-
   return (
     <OverviewSection title={t("overview.title")}>
       <StageStepper step={model.step} />
@@ -104,13 +76,27 @@ export function OverviewTab({ task, onRetry, onAccessLoss, notify }: OverviewTab
       <NextStepCard
         nextStep={model.nextStep}
         conditions={nextStepConditions(overview, translate)}
-        publishing={publishing}
+        publishing={flow.publishing}
         onPublish={(option) => {
-          void publishNow(option);
+          flow.start(option, overview);
         }}
-        heldBack={needsDialog}
       />
       <TrialRoundTable rounds={overview.rounds} emptyKey={model.roundsEmptyKey} />
+      <PublishConfirmDialog
+        publication={flow.confirming}
+        submitting={flow.publishing !== null}
+        onCancel={flow.cancel}
+        onConfirm={flow.confirm}
+        onClosed={flow.closed}
+      />
+      <RevisionNotesDialog
+        roundNo={flow.notesRoundNo}
+        submitting={flow.publishing !== null}
+        onCancel={flow.cancel}
+        onSubmit={flow.submitNotes}
+        onClosed={flow.closed}
+        notify={notify}
+      />
     </OverviewSection>
   );
 }
