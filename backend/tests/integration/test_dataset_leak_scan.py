@@ -25,7 +25,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import Engine, event, select, update
+from sqlalchemy import Engine, delete, event, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -35,7 +35,7 @@ from app.core.config import Settings
 from app.core.permissions import TaskRole
 from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
 from app.modules.dataset import tasks as dataset_tasks
-from app.modules.dataset.models import DatasetImportBatch
+from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
 from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.models import Task
 from tests.factories.accounts import add_user
@@ -275,6 +275,37 @@ async def test_a_secret_made_during_the_scan_is_named(
     assert scan.statuses == {"createTask": 201}
     [leak] = scan.leaks
     assert leak.startswith("createTask: source salt ")
+
+
+async def test_a_secret_deleted_by_the_request_itself_is_named(
+    http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
+) -> None:
+    """The very first request deletes a draft version and gives its salt away in its answer."""
+    sealed = await db.scalar(select(DatasetVersion).limit(1))
+    assert sealed is not None
+    draft = DatasetVersion(
+        dataset_id=sealed.dataset_id,
+        version_no=2,
+        parent_version_id=sealed.id,
+        state="draft",
+        digest_salt="5a17" * 16,
+    )
+    db.add(draft)
+    await db.commit()
+    scan = Scan(scene.owner, db, watch.engine)
+    target = await _target(db, scene.ready, "owner@example.com")
+    [operation] = [each for each in operations(DOCUMENT) if each.id == "getTask"]
+
+    async def delete_and_give_away(response: httpx.Response) -> None:
+        await db.execute(delete(DatasetVersion).where(DatasetVersion.id == draft.id))
+        await db.commit()
+        response.headers["X-Trace"] = "5a17" * 16
+
+    http.event_hooks["response"].append(delete_and_give_away)
+    await scan.call(operation, target, {})
+
+    assert f"version salt {draft.id}" not in await secrets_of(db)
+    assert scan.leaks == [f"getTask: version salt {draft.id}"]
 
 
 async def test_a_canary_outside_the_responses_is_named_with_its_place(watch: Watch) -> None:

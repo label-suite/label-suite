@@ -161,7 +161,8 @@ class Scan:
 
     Attributes:
         secrets: What was looked for so far. A request can make secrets and delete them, so they
-            are read again after every request, and the ones of before are kept.
+            are read before and after every request, and what was known stays known. Those of a
+            creation that was rolled back are not in it: nothing is protected with them.
         leaks: What was given away, by operation.
         statuses: The lowest status each operation answered, so whether it ever succeeded.
     """
@@ -175,6 +176,7 @@ class Scan:
 
     async def call(self, operation: Operation, target: Target, request: dict[str, Any]) -> str:
         """Send one request, check it, and return the response's body."""
+        self.secrets |= await secrets_of(self.db)
         with sent_statements(self.engine) as sent:
             response = await self.caller.request(
                 operation.method,
