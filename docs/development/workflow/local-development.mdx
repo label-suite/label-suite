@@ -184,7 +184,7 @@ docker compose -f docker-compose.prod.yml up --build -d --wait --wait-timeout 30
 
 ### Lite 層的備份、升級與回滾
 
-Lite 層沒有 `db` 服務：資料庫是 `label-suite_label-suite-data` 裡的 SQLite 檔，`auth_secret` 與 `dataset_digest_key` 也在同一個 volume，上傳檔案在 `label-suite_label-suite-uploads`。SQLite 檔不能邊寫邊複製，所以先停服務，再打包兩個 volume；升級的五步裡第 2、4 步不必做，其餘與正式層相同，指令不加 `-f docker-compose.prod.yml`。
+Lite 層沒有 `db` 服務：資料庫是 `label-suite_label-suite-data` 裡的 SQLite 檔，`auth_secret` 與 `dataset_digest_key` 也在同一個 volume，上傳檔案在 `label-suite_label-suite-uploads`。SQLite 檔不能邊寫邊複製，旁邊還會有 `-wal` 與 `-shm` 兩個檔（最近的寫入可能只在 `-wal` 裡），所以不要只複製資料庫檔：先停服務，再打包兩個 volume；升級的五步裡第 2、4 步不必做，其餘與正式層相同，指令不加 `-f docker-compose.prod.yml`。
 
 ```bash
 # 備份

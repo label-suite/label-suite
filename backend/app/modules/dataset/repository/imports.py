@@ -81,4 +81,6 @@ class DatasetImportRepository:
             public_payload=bindparam("payload", type_=JsonText()),
             created_at=now,
         )
-        await self._db.execute(statement, list(rows))
+        # On the connection: the session would first take every row through the ORM.
+        connection = await self._db.connection()
+        await connection.execute(statement, list(rows))

@@ -2,9 +2,8 @@
 
 A publication, the last closing action of a round or going back to draft is sent while the
 overview has read some of its rows and not the others. The answer must be the task from before
-it, whole, never a draft that already has a round. PostgreSQL lets the change commit meanwhile;
-SQLite lets it do everything but the commit, which waits the moment the reading takes. Neither
-refuses it.
+it, whole, never a draft that already has a round. Both databases let the change commit
+meanwhile, and neither refuses it.
 """
 
 import asyncio
@@ -124,28 +123,27 @@ async def _change_during[T](
 ) -> tuple[Any, T]:
     """Do ``change`` while ``reading`` stands before the read ``before``.
 
-    PostgreSQL must commit the change meanwhile, SQLite must let it wait to commit.
+    The change must be committed meanwhile.
     Both listeners stay until everything has ended: the paused statement is still being
     handed to them, so none may be added or removed before it goes on.
 
     Returns:
         What was read, and what the change answered.
     """
-    lite = engine.dialect.name == "sqlite"
     with _change_commit(engine) as committing, Pause(engine, BEFORE[before]) as pause:
         started = asyncio.create_task(reading)
         try:
             await asyncio.wait_for(pause.reached.wait(), WAIT_SECONDS)
             changing = asyncio.create_task(change())
             await asyncio.wait_for(committing.wait(), WAIT_SECONDS)
-            await asyncio.wait({changing}, timeout=1.0 if lite else WAIT_SECONDS)
+            await asyncio.wait({changing}, timeout=WAIT_SECONDS)
             committed_meanwhile = changing.done()
         finally:
             pause.go_on.set()
             await asyncio.wait({started}, timeout=WAIT_SECONDS)
         answer = await changing
 
-    assert committed_meanwhile is not lite
+    assert committed_meanwhile
     return await started, answer
 
 

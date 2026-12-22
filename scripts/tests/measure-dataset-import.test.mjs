@@ -72,7 +72,7 @@ describe("judge", () => {
   test("the limits are the ones of design D9", () => {
     assert.deepEqual(LIMITS, {
       read: { records370: 30, columns1000: 90, nonObjects: 250 },
-      hold: { lite: 25, production: 60 },
+      hold: { lite: 50, production: 60 },
       triggers: { lite: 3, production: 10 },
       request: 150,
       response: 300,
@@ -88,7 +88,7 @@ describe("judge", () => {
 
   test("a number equal to its limit is no problem", () => {
     const atLimit = (m) => {
-      Object.assign(m.records370.sends[0], { read: 30, hold: 25, total: 150 });
+      Object.assign(m.records370.sends[0], { read: 30, hold: 50, total: 150 });
       m.records370.memoryMb = 200;
       m.records50.triggers = { on: 8, off: 5 };
     };
@@ -99,7 +99,7 @@ describe("judge", () => {
     ["reading 370 MB", "lite", (m) => (m.records370.sends[0].read = 30.1), /records370: reading/],
     ["1,000 columns", "lite", (m) => (m.columns1000.sends[0].read = 90.1), /columns1000: reading/],
     ["no objects", "lite", (m) => (m.nonObjects.sends[0].read = 250.1), /nonObjects: reading/],
-    ["the Lite write", "lite", (m) => (m.records370.sends[0].hold = 25.1), /records370: writing/],
+    ["the Lite write", "lite", (m) => (m.records370.sends[0].hold = 50.1), /records370: writing/],
     [
       "the PostgreSQL write",
       "production",
@@ -135,9 +135,9 @@ describe("judge", () => {
     });
   }
 
-  test("the 25 s of the Lite write do not bind PostgreSQL", () => {
+  test("the 50 s of the Lite write do not bind PostgreSQL", () => {
     assert.deepEqual(
-      problems("production", (m) => (m.records370.sends[0].hold = 28)),
+      problems("production", (m) => (m.records370.sends[0].hold = 55)),
       [],
     );
   });

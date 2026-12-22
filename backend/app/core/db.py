@@ -46,8 +46,10 @@ __all__ = [
     "NAMING_CONVENTION",
     "POSTGRES_CONNECT_TIMEOUT_SECONDS",
     "SQLITE_BUSY_TIMEOUT_SECONDS",
+    "SQLITE_WAL_SIZE_LIMIT_BYTES",
     "Base",
     "UtcDateTime",
+    "bulk_write",
     "create_engine",
     "create_sessionmaker",
     "create_sync_engine",
@@ -77,13 +79,24 @@ POSTGRES_CONNECT_TIMEOUT_SECONDS = 5
 The health check also bounds its whole query by it (``HealthService.check``).
 """
 
-SQLITE_BUSY_TIMEOUT_SECONDS = 30
+SQLITE_BUSY_TIMEOUT_SECONDS = 60
 """Seconds any SQLite connection, async or sync, waits for another writer before failing.
 
-A large dataset import holds the write lock for about 13 seconds, and readers wait for it
-too. The journal mode is left as the file was created (no WAL), so on the Lite tier the
-worker and the API wait for each other up to this long.
+The largest dataset import holds the write lock for less than this. Only writers wait for
+each other: the file is in WAL mode (``_configure_sqlite``).
 """
+
+SQLITE_WAL_SIZE_LIMIT_BYTES = 64 * 1024 * 1024
+"""The size the ``-wal`` file is cut down to once its content is in the database file.
+
+Without it the file keeps the size of the largest transaction there ever was.
+"""
+
+
+def _is_sqlite_busy(error: BaseException | None) -> bool:
+    """Return whether the SQLite driver reports a lock, any extended code of it included."""
+    code = getattr(error, "sqlite_errorcode", None)
+    return isinstance(code, int) and (code & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}
 
 
 def is_write_conflict(exc: BaseException) -> bool:
@@ -98,9 +111,8 @@ def is_write_conflict(exc: BaseException) -> bool:
     """
     if not isinstance(exc, DBAPIError) or exc.connection_invalidated:
         return False
-    code = getattr(exc.orig, "sqlite_errorcode", None)
-    if isinstance(code, int):
-        return (code & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}
+    if _is_sqlite_busy(exc.orig):
+        return True
     sqlstate = getattr(exc.orig, "sqlstate", None)
     if sqlstate is None:
         sqlstate = getattr(exc.orig, "pgcode", None)
@@ -195,11 +207,24 @@ class UtcDateTime(TypeDecorator[datetime]):
         return value.astimezone(UTC)
 
 
-def _enable_sqlite_foreign_keys(dbapi_connection: Any, _connection_record: Any) -> None:
-    """Turn on foreign-key enforcement for each new SQLite connection."""
+def _configure_sqlite(dbapi_connection: Any, _connection_record: Any) -> None:
+    """Turn on foreign keys and WAL for each new SQLite connection.
+
+    In WAL mode a reader never waits for a writer. The mode is kept in the file: the first
+    connection to a new or an older file changes it, and for every later one the statement
+    does nothing. Changing it needs the file for a moment, so when another connection has it
+    this one goes on in the old mode, which works too, and the next new connection tries
+    again. The size limit belongs to the connection and is set on each.
+    """
     cursor = dbapi_connection.cursor()
     try:
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute(f"PRAGMA journal_size_limit={SQLITE_WAL_SIZE_LIMIT_BYTES}")
+        try:
+            cursor.execute("PRAGMA journal_mode=WAL")
+        except sqlite3.OperationalError as error:
+            if not _is_sqlite_busy(error):
+                raise
     finally:
         cursor.close()
 
@@ -210,9 +235,9 @@ def create_engine(
     """Create the async engine for the tier that ``settings`` selects.
 
     Lite tier: creates the parent directory of ``SQLITE_PATH``, waits up to
-    ``busy_timeout_seconds`` for another writer and enables ``PRAGMA foreign_keys`` on
-    every connection. Production tier: bounds the
-    connection attempt with ``POSTGRES_CONNECT_TIMEOUT_SECONDS`` and pings pooled
+    ``busy_timeout_seconds`` for another writer, enables ``PRAGMA foreign_keys`` on every
+    connection and keeps the file in WAL mode. Production tier: bounds the connection
+    attempt with ``POSTGRES_CONNECT_TIMEOUT_SECONDS`` and pings pooled
     connections before use so a restarted database does not fail the first request.
     Both tiers set ``hide_parameters`` so bound values never appear in a
     ``DBAPIError`` message or in SQL echo logs.
@@ -231,7 +256,7 @@ def create_engine(
         engine = create_async_engine(
             url, connect_args={"timeout": busy_timeout_seconds}, hide_parameters=True
         )
-        event.listen(engine.sync_engine, "connect", _enable_sqlite_foreign_keys)
+        event.listen(engine.sync_engine, "connect", _configure_sqlite)
         return engine
     return create_async_engine(
         url,
@@ -247,9 +272,9 @@ def create_sync_engine(
     """Create the worker's sync engine for the tier that ``settings`` selects.
 
     The URL is ``settings.sync_database_url()``. Lite tier: creates the parent directory of
-    ``SQLITE_PATH``, waits up to ``busy_timeout_seconds`` for another writer and enables
-    ``PRAGMA foreign_keys`` on every connection, like the async engine; the journal mode is
-    not changed. Production tier (psycopg2): bounds the connection attempt with
+    ``SQLITE_PATH``, waits up to ``busy_timeout_seconds`` for another writer, enables
+    ``PRAGMA foreign_keys`` on every connection and keeps the file in WAL mode, like the
+    async engine. Production tier (psycopg2): bounds the connection attempt with
     ``POSTGRES_CONNECT_TIMEOUT_SECONDS`` and pings pooled connections before use. Both tiers
     set ``hide_parameters`` so bound values never appear in an error or a log.
 
@@ -267,7 +292,7 @@ def create_sync_engine(
         engine = create_sqlalchemy_engine(
             url, connect_args={"timeout": busy_timeout_seconds}, hide_parameters=True
         )
-        event.listen(engine, "connect", _enable_sqlite_foreign_keys)
+        event.listen(engine, "connect", _configure_sqlite)
         return engine
     return create_sqlalchemy_engine(
         url,
@@ -301,17 +326,28 @@ async def _has_written(session: AsyncSession) -> bool:
     return await session.scalar(text("SELECT pg_current_xact_id_if_assigned()::text")) is not None
 
 
-@asynccontextmanager
-async def _sqlite_read_only(connection: AsyncConnection) -> AsyncIterator[None]:
-    """Refuse every write on the connection inside the block.
+_READ_ONLY = (("PRAGMA query_only = ON", "PRAGMA query_only = OFF"),)
+_BULK_WRITE = (
+    ("PRAGMA temp_store = MEMORY", "PRAGMA temp_store = DEFAULT"),
+    ("PRAGMA cache_size = -16000", "PRAGMA cache_size = -2000"),
+)
+"""16 MB of cache instead of SQLite's own default of 2 MB."""
 
-    ``PRAGMA query_only`` outlives a rollback, so the connection only goes back to the pool
-    once it was turned off again. When turning it on or off fails or is cancelled, whether
-    the driver ran it is unknown, and the connection is thrown away instead.
+
+@asynccontextmanager
+async def _sqlite_settings(
+    connection: AsyncConnection, settings: tuple[tuple[str, str], ...]
+) -> AsyncIterator[None]:
+    """Hold settings of a SQLite connection inside the block; each comes with its opposite.
+
+    They outlive a rollback, so the connection only goes back to the pool once they were
+    turned off again. When turning one on or off fails or is cancelled, whether the driver
+    ran it is unknown, and the connection is thrown away instead.
     """
     opened = False
     try:
-        await connection.exec_driver_sql("PRAGMA query_only = ON")
+        for turn_on, _ in settings:
+            await connection.exec_driver_sql(turn_on)
         opened = True
         yield
     finally:
@@ -319,7 +355,8 @@ async def _sqlite_read_only(connection: AsyncConnection) -> AsyncIterator[None]:
         try:
             # SQLAlchemy has already thrown it away when a statement was cancelled.
             if opened and not connection.invalidated:
-                await connection.exec_driver_sql("PRAGMA query_only = OFF")
+                for _, turn_off in settings:
+                    await connection.exec_driver_sql(turn_off)
                 restored = True
         finally:
             if not restored and not connection.invalidated:
@@ -335,8 +372,8 @@ async def read_snapshot(session: AsyncSession) -> AsyncIterator[None]:
     left open and starts a read-only one whose reads all see the same state:
     ``REPEATABLE READ READ ONLY`` on PostgreSQL, and on SQLite ``PRAGMA query_only`` with an
     explicit ``BEGIN``, because the driver starts none for a ``SELECT``. It locks no row.
-    PostgreSQL writers are not affected; on SQLite, where any reader does this, a commit
-    waits until the block ends, so nothing slow belongs in it.
+    Writers are not affected on either tier, but the database keeps what they replace until
+    the block ends, so nothing slow belongs in it.
 
     Args:
         session: The request's session. Its transaction is rolled back on entry and on exit.
@@ -360,7 +397,7 @@ async def read_snapshot(session: AsyncSession) -> AsyncIterator[None]:
     try:
         if session.get_bind().dialect.name == "sqlite":
             connection = await session.connection()
-            async with _sqlite_read_only(connection):
+            async with _sqlite_settings(connection, _READ_ONLY):
                 await connection.exec_driver_sql("BEGIN")
                 yield
                 await session.flush()
@@ -375,6 +412,32 @@ async def read_snapshot(session: AsyncSession) -> AsyncIterator[None]:
             await session.flush()
     finally:
         await session.rollback()
+
+
+@asynccontextmanager
+async def bulk_write(session: AsyncSession) -> AsyncIterator[None]:
+    """Write very many rows with less work for the disk; opens and ends no transaction.
+
+    Enter it before the first write of the transaction and leave it before the commit. The
+    tables of a sealed dataset have triggers, so SQLite keeps an undo journal per row and
+    writes it to a temporary file; here it stays in memory, as big as one statement's changes
+    to existing pages. Statements must therefore write a row each: one that copies or changes
+    a whole dataset would need memory for all of it. PostgreSQL needs nothing of this.
+
+    Args:
+        session: The session that writes; it must not have written in this transaction yet.
+
+    Yields:
+        Nothing; write through ``session`` inside the block.
+
+    Raises:
+        sqlalchemy.exc.DBAPIError: The database refused a setting.
+    """
+    if session.get_bind().dialect.name != "sqlite":
+        yield
+        return
+    async with _sqlite_settings(await session.connection(), _BULK_WRITE):
+        yield
 
 
 async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
