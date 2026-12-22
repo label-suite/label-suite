@@ -448,6 +448,17 @@
 | **依據** | 原型：`pages/task-management/task-new.html:1707`「`el('taxonomyDeleteModal').addEventListener('click', function(e) { if (e.target === el('taxonomyDeleteModal')) hideTaxonomyDeleteModal(); });`」，`task-detail.config.js:311`–`:312` 同一段。UXC-10 要求破壞性確認不因點遮罩而關，`user-management.html:1256`「`/* UXC-10: a destructive confirmation must not dismiss on overlay click */`」。規格 [03-02](../../docs/specs/03-task-management/02-task-new.mdx) §階層標籤的編輯與選取 第 7 條沒有寫遮罩的行為；本單 spec delta「刪除階層標籤的節點」寫「可以取消，點遮罩不關」。 |
 | **待決問題** | 主 session 依 UXC-10 與 G-45 的裁定決定（2026-12-15，#761 clarification Q21）：前端照 UXC-10，點遮罩不關、Esc 與「取消」才關；原型不改。原題保留：原型這兩處要不要改成點遮罩不關？屬**畫面修正**，走 Ready gate。 |
 
+### G-72 共用輸入框的提示文字顏色與聚焦外圈濃度和原型不同
+
+> #1186 新增（維護者 2026-12-22 問答裁定，見 [#1115 的留言](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7945816366)；`design/prototype/` 與 `design/system/tokens/` 不改）。
+
+| 欄 | 內容 |
+| :--- | :--- |
+| **重現方式** | 開 `pages/shared/input.css` 的 `.input` 樣本（`components-showcase#comp-inputs`）：提示文字是瀏覽器預設灰 `rgb(117 117 117)`，點進去後聚焦外圈是 3px、主色 12% 濃度。再開前端任何用 `frontend/src/components/ui/input.tsx` 的畫面：提示文字是 `--color-ink-muted`（`#5E6B7F`），聚焦外圈同為 3px、但主色 50% 濃度。 |
+| **受影響範圍** | [Input](components/input.md)；全站用到 `frontend/src/components/ui/input.tsx` 的畫面 |
+| **依據** | 原型：`input.css` 沒有 `::placeholder` 規則（提示文字走瀏覽器預設），`input.css:21` 的聚焦外圈是 `color-mix(in srgb, var(--color-primary) 12%, transparent)`。前端：`input.tsx:18` 的 `placeholder:text-muted-foreground`（對照層把它指到 `--color-ink-muted`）與 `input.tsx:20` 的 `focus-visible:ring-[3px] focus-visible:ring-ring/50`。 |
+| **待決問題** | **已裁定（2026-12-22）**：共用輸入框維持現狀，兩處差異全站接受，登記一次，之後用到這個輸入框的畫面單不再重問；原型不改。 |
+
 ## 二、缺少狀態證據
 
 ### G-05 焦點樣式幾乎全面缺席
