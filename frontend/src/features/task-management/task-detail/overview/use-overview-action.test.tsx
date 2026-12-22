@@ -5,6 +5,7 @@
  */
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { http as route } from "msw";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -19,7 +20,7 @@ import { createQueryClient } from "@/app/query-client";
 import { server } from "@/test/msw-server";
 
 import { settingsEditKey } from "../settings/settings-edit-store";
-import { TASK_ID, getTaskHandler, taskData } from "../task-detail-fixtures.test-helper";
+import { TASK_ID, getTaskHandler, taskData, taskUrl } from "../task-detail-fixtures.test-helper";
 import {
   draftOverview,
   overviewError,
@@ -267,6 +268,58 @@ describe("a 401", () => {
       failure: { kind: "unknown", traceId: null },
       overview: null,
     });
+    expect(view.result.current.action.sending).toBeNull();
+  });
+});
+
+describe("a session that ends while an action is out", () => {
+  const sessionKey = getGetCurrentSessionQueryKey();
+  const ended = { ok: false, failure: { kind: "accessLoss" }, overview: null };
+
+  it.each([
+    ["done", () => Promise.resolve("answer")],
+    ["refused", () => Promise.reject(http(409, "TASK_LIFECYCLE_STATE_CHANGED"))],
+    ["lost", lost],
+  ])("its answer (%s) reads nothing and claims nothing", async (_, answer) => {
+    const view = await setup(waitingOverview());
+    view.client.setQueryData(sessionKey, { kind: "signedIn", user: { id: "a" } });
+
+    const result = await act(() =>
+      view.result.current.action.run(
+        "completed",
+        () => {
+          view.client.setQueryData(sessionKey, { kind: "signedIn", user: { id: "b" } });
+          return answer();
+        },
+        { checkNoResult: true },
+      ),
+    );
+
+    expect(result).toEqual(ended);
+    expect(view.requests()).toEqual([0, 1]);
+    expect(view.invalidated()).toEqual([]);
+    expect(view.result.current.action.sending).toBeNull();
+  });
+
+  it("while its reads are out: the action ends without claiming success", async () => {
+    const view = await setup(waitingOverview());
+    view.client.setQueryData(sessionKey, { kind: "signedIn", user: { id: "a" } });
+    server.use(
+      route.get(`${taskUrl()}/task-overview`, () => new Promise<Response>(() => undefined)),
+    );
+    let done: Promise<unknown> = Promise.resolve();
+    act(() => {
+      done = view.result.current.action.run("completed", () => Promise.resolve("answer"));
+    });
+    await waitFor(() => {
+      expect(view.invalidated()).toEqual(STALE);
+    });
+
+    act(() => {
+      view.client.setQueryData(sessionKey, { kind: "signedOut" });
+    });
+
+    expect(await act(() => done)).toEqual(ended);
     expect(view.result.current.action.sending).toBeNull();
   });
 });

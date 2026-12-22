@@ -12,6 +12,8 @@
  * - A `401` asks for the session again, from here and not from the page, which
  *   may have been left by then. Nothing is read for a session that is over;
  *   with one that is still valid it counts as no answer.
+ * - An answer that arrives after the session it was sent in is over claims
+ *   nothing and reads nothing: it ends as lost access, which is the guards'.
  * - Nothing is ever sent again by itself.
  */
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
@@ -24,6 +26,7 @@ import {
 } from "@/api/generated/label-suite";
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 
+import { sessionSignal } from "../session-signal";
 import { classifyActionFailure, type ActionFailure } from "./action-failure";
 import {
   getPublishWork,
@@ -40,6 +43,9 @@ export type ActionResult<T> =
   | { ok: true; data: T; overview: TaskOverviewData | null }
   /** Not done, or nobody knows; the overview is null when it was not or could not be read again. */
   | { ok: false; failure: ActionFailure; overview: TaskOverviewData | null };
+
+/** How a send ends whose session is over. */
+const SESSION_OVER = { ok: false, failure: { kind: "accessLoss" }, overview: null } as const;
 
 /** What one kind of action does differently. */
 export interface ActionOptions<T> {
@@ -79,9 +85,10 @@ export function useOverviewAction(key: string, taskId: string): OverviewActionRu
     return readTaskAndOverview(queryClient, pathId, { keepScreen });
   };
 
-  const settled = async <T>(
+  const answered = async <T>(
     send: (pathId: string) => Promise<T>,
     checkNoResult: boolean,
+    session: AbortSignal,
   ): Promise<ActionResult<T>> => {
     let data: T;
     try {
@@ -89,15 +96,24 @@ export function useOverviewAction(key: string, taskId: string): OverviewActionRu
     } catch (error) {
       let failure = classifyActionFailure(error);
       if (isAuthError(error)) {
-        if (!(await recheckSession(queryClient))) return { ok: false, failure, overview: null };
+        if (!(await recheckSession(queryClient))) return SESSION_OVER;
         // Still signed in: access is not lost, so it can be pressed again with all that was typed.
         failure = { kind: "unknown", traceId: traceIdOf(error) };
       }
+      if (session.aborted) return SESSION_OVER;
       const unknown = failure.kind === "unknown";
       const overview = unknown && !checkNoResult ? null : await readAgain(unknown);
       return { ok: false, failure, overview };
     }
+    if (session.aborted) return SESSION_OVER;
     return { ok: true, data, overview: await readAgain(false) };
+  };
+
+  const settled = async <T>(send: (pathId: string) => Promise<T>, checkNoResult: boolean) => {
+    const session = sessionSignal(queryClient);
+    const result = await answered(send, checkNoResult, session);
+    // It can also have ended during the reads.
+    return session.aborted ? SESSION_OVER : result;
   };
 
   const run = async <T>(

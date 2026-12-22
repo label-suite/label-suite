@@ -13,6 +13,10 @@
  * All who wait for one task wait for the same promise. Only the newest reading
  * keeps it, whoever started it: an older one still out is ignored whenever it
  * answers, so it holds nobody back and shows nothing.
+ *
+ * A reading belongs to the session it was started in ({@link sessionSignal}).
+ * When that is over, everybody's wait ends with a failure at once, and nothing
+ * that arrives later is put in the cache or shown.
  */
 import { notifyManager, type QueryClient } from "@tanstack/react-query";
 
@@ -28,6 +32,8 @@ import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 import { getCurrentLanguage } from "@/lib/i18n";
 import { isRecord } from "@/lib/type-guards";
 
+import { sessionSignal } from "../session-signal";
+
 type TaskAnswer = Awaited<ReturnType<typeof getTask>>;
 type OverviewAnswer = Awaited<ReturnType<typeof getTaskOverview>>;
 
@@ -36,6 +42,8 @@ type Pair = { ok: true; task: TaskAnswer; overview: OverviewAnswer } | { ok: fal
 
 /** The readings of one task as long as anybody waits for them. */
 interface Shared {
+  /** The session the readings are for; aborted once it is over. */
+  session: AbortSignal;
   /** The number of the newest reading; an older one's answers are ignored. */
   newest: number;
   /** The language the newest reading asks in. */
@@ -44,8 +52,10 @@ interface Shared {
   keepScreen: boolean;
   /** What everybody waits for: the newest reading's answers, already in the cache. */
   pair: Promise<Pair>;
-  /** Ends the wait. */
+  /** Ends the wait; only the first call counts. */
   finish: (pair: Pair) => void;
+  /** Ends it with nothing, as the session is over. */
+  giveUp: () => void;
   /** Done once a failure is on screen. */
   shown: Promise<void>;
 }
@@ -61,13 +71,17 @@ interface ReadContext {
   signal: AbortSignal;
 }
 
-/** The answers of the reading under way, or null when there is none or it failed. */
+/**
+ * The answers of the reading under way, or null when there is none or it
+ * failed. Throws when its session is over: nothing more is read for it.
+ */
 async function sharedPair(client: QueryClient, pathId: string) {
   const shared = underWay.get(client)?.get(pathId);
   if (shared === undefined) return null;
   // The backend words part of the overview: an answer in the old language is of no use.
   if (shared.language !== getCurrentLanguage()) void readBoth(client, pathId, shared);
   const pair = await shared.pair;
+  if (shared.session.aborted) throw new Error("The session is over.");
   return pair.ok ? pair : null;
 }
 
@@ -110,7 +124,8 @@ export interface ReadTogetherOptions {
 /**
  * Reads both for the task's path id.
  *
- * @returns The new overview, now in the cache with the task; null when either read failed.
+ * @returns The new overview, now in the cache with the task; null when either
+ *   read failed or the session ended meanwhile.
  */
 export async function readTaskAndOverview(
   client: QueryClient,
@@ -121,7 +136,7 @@ export async function readTaskAndOverview(
   underWay.set(client, readings);
   let shared = readings.get(pathId);
   if (shared === undefined) {
-    shared = openShared();
+    shared = openShared(client, pathId);
     readings.set(pathId, shared);
     // An older read of the page still out must not land on top; later ones join this one.
     void client.cancelQueries({ queryKey: getGetTaskQueryKey(pathId), exact: true });
@@ -135,42 +150,52 @@ export async function readTaskAndOverview(
   return null;
 }
 
-function openShared(): Shared {
+function openShared(client: QueryClient, pathId: string): Shared {
   let finish: Shared["finish"] = () => undefined;
   const pair = new Promise<Pair>((resolve) => {
     finish = resolve;
   });
+  const session = sessionSignal(client);
+  const giveUp = () => {
+    underWay.get(client)?.delete(pathId);
+    finish({ ok: false });
+  };
+  session.addEventListener("abort", giveUp, { once: true });
   return {
+    session,
     newest: 0,
     language: getCurrentLanguage(),
     keepScreen: true,
     pair,
     finish,
+    giveUp,
     shown: Promise.resolve(),
   };
 }
 
 /**
  * Starts the newest reading of `shared`. If it is still the newest when it is
- * back, it puts both answers in the cache together, or shows why there are
- * none, and ends everybody's wait.
+ * back, and the session is still there, it puts both answers in the cache
+ * together, or shows why there are none, and ends everybody's wait.
  */
 async function readBoth(client: QueryClient, pathId: string, shared: Shared): Promise<void> {
   shared.newest += 1;
   shared.language = getCurrentLanguage();
   const { newest: mine, language } = shared;
+  const ignored = () => shared.session.aborted || mine !== shared.newest;
   const [task, overview] = await Promise.allSettled([getTask(pathId), getTaskOverview(pathId)]);
-  if (mine !== shared.newest) return;
+  if (ignored()) return;
   const reasons = [reasonOf(task), reasonOf(overview)];
   const signedOut = reasons.some(isAuthError) && !(await recheckSession(client));
-  // Another one can have started while the session was asked for.
-  if (mine !== shared.newest) return;
+  // The session can have ended, or another reading started, while it was asked for.
+  if (ignored()) return;
   if (!signedOut && language !== getCurrentLanguage()) {
     void readBoth(client, pathId, shared);
     return;
   }
   // Closed before anything below reads again: the page's reads wait for whatever is open.
   underWay.get(client)?.delete(pathId);
+  shared.session.removeEventListener("abort", shared.giveUp);
   if (task.status === "fulfilled" && overview.status === "fulfilled") {
     notifyManager.batch(() => {
       client.setQueryData(getGetTaskQueryKey(pathId), task.value);

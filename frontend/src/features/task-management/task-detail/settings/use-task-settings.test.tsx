@@ -314,6 +314,28 @@ describe("useSaveTaskSettings", () => {
     });
   });
 
+  it.each([
+    ["saved", settingsData()],
+    ["refused", settingsError(409, "TASK_NOT_DRAFT")],
+  ])("writes nothing for a session that is over by the answer (%s)", async (_, answer) => {
+    const save = basicInfoHandler(answer);
+    server.use(save.handler);
+    const client = createQueryClient();
+    const sessionKey = getGetCurrentSessionQueryKey();
+    client.setQueryData(sessionKey, { kind: "signedIn", user: { id: "a" } });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(() => useSaveTaskSettings(TASK_ID), {
+      wrapper: wrapper(client),
+    });
+
+    const saving = result.current.saveBasicInfo(BASIC_BODY);
+    client.setQueryData(sessionKey, { kind: "signedOut" });
+
+    expect(await saving).toEqual({ ok: false, failure: { kind: "signedOut", errors: [] } });
+    expect(client.getQueryData(getGetTaskSettingsDetailQueryKey(TASK_ID))).toBeUndefined();
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
   it("classifies anything that is not an ApiError as a failure", () => {
     expect(classifySaveError(new Error("boom"))).toEqual({ kind: "failed", errors: [] });
   });

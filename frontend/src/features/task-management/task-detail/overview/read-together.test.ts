@@ -18,7 +18,13 @@ import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
-import { SESSION_REFRESH_URL, sessionCreatedResponse } from "@/test/session-fixtures";
+import {
+  SAMPLE_ADMIN,
+  SAMPLE_MEMBER,
+  SESSION_REFRESH_URL,
+  accountErrorResponse,
+  sessionCreatedResponse,
+} from "@/test/session-fixtures";
 
 import { TASK_ID, taskBody, taskData, taskUrl } from "../task-detail-fixtures.test-helper";
 import {
@@ -30,7 +36,7 @@ import {
   runningOverview,
   waitingOverview,
 } from "./overview-fixtures.test-helper";
-import { readOverview, readTaskAndOverview } from "./read-together";
+import { readOverview, readTask, readTaskAndOverview } from "./read-together";
 
 /** One request waiting for its answer. */
 interface Waiting {
@@ -294,4 +300,130 @@ it("a 401 with a session that is still valid shows the load error, not stale fig
 
   expect(shown(cache).status).toBe("error");
   stop();
+});
+
+describe("the session the reading was started in is over", () => {
+  const sessionKey = getGetCurrentSessionQueryKey();
+  const member = { kind: "signedIn", user: SAMPLE_MEMBER };
+  const signal = () => new AbortController().signal;
+
+  /** A cache of a signed-in member that already shows the task. */
+  function memberClient(): QueryClient {
+    const made = client();
+    made.setQueryData(sessionKey, member);
+    return made;
+  }
+
+  /** Drops what was read for the account, then says who is there now, as the session query does. */
+  function change(cache: QueryClient, session: unknown): void {
+    cache.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== sessionKey[0] });
+    cache.setQueryData(sessionKey, session);
+  }
+
+  const kept = (cache: QueryClient) =>
+    cache
+      .getQueryCache()
+      .getAll()
+      .map(({ queryKey }) => queryKey);
+
+  /** Long enough for an answer to arrive and be dealt with. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+  it("an older one's 401 ends the newer too, whose late answer is not kept", async () => {
+    const waiting = holdOverviews();
+    server.use(
+      http.post(SESSION_REFRESH_URL, () => accountErrorResponse("AUTH_REQUIRED", 401)),
+      // Only the first task request is refused; the later one succeeds.
+      http.get(taskUrl(), () => overviewError(401, "AUTH_REQUIRED"), { once: true }),
+    );
+    const cache = memberClient();
+    let end = (): void => undefined;
+    const stop = new QueryObserver(cache, {
+      queryKey: sessionKey,
+      staleTime: Infinity,
+      queryFn: async () => {
+        await new Promise<void>((resolve) => {
+          end = resolve;
+        });
+        cache.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== sessionKey[0] });
+        return { kind: "signedOut" };
+      },
+    }).subscribe(() => undefined);
+    const older = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 1);
+    answer(waiting, 0, overviewError(401, "AUTH_REQUIRED"));
+    await waitFor(() => {
+      expect(cache.isFetching({ queryKey: sessionKey })).toBe(1);
+    });
+    const newer = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 2);
+    end();
+    await waitFor(() => {
+      expect(cache.getQueryData(sessionKey)).toEqual({ kind: "signedOut" });
+    });
+    answer(waiting, 1, overviewResponse(runningOverview()));
+    await settle();
+
+    expect(kept(cache)).toEqual([sessionKey]);
+    expect(await Promise.all([older, newer])).toEqual([null, null]);
+    stop();
+  });
+
+  it.each([
+    ["signing out", [{ kind: "signedOut" }]],
+    ["another account", [{ kind: "signedIn", user: SAMPLE_ADMIN }]],
+    ["signing out and in again", [{ kind: "signedOut" }, member]],
+  ])("%s: everyone waiting ends at once and the answer is not kept", async (_, sessions) => {
+    const waiting = holdOverviews();
+    const cache = memberClient();
+    const reading = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 1);
+    const joined = [
+      readTask(TASK_ID, { client: cache, signal: signal() }),
+      readOverview(TASK_ID, { client: cache, signal: signal() }),
+    ];
+    const ends = Promise.allSettled(joined);
+
+    for (const session of sessions) change(cache, session);
+
+    expect(await reading).toBeNull();
+    expect((await ends).map(({ status }) => status)).toEqual(["rejected", "rejected"]);
+    answer(waiting, 0, overviewResponse(runningOverview()));
+    await settle();
+    expect(kept(cache)).toEqual([sessionKey]);
+    expect(waiting).toHaveLength(1);
+  });
+
+  it("a late failure is not shown to the next account", async () => {
+    const waiting = holdOverviews();
+    const cache = memberClient();
+    const reading = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 1);
+    change(cache, { kind: "signedIn", user: SAMPLE_ADMIN });
+    cache.setQueryData(getGetTaskOverviewQueryKey(TASK_ID), { data: draftOverview() });
+
+    answer(waiting, 0, failure());
+
+    expect(await reading).toBeNull();
+    await settle();
+    expect(shown(cache)).toEqual({ status: "success", overview: draftOverview() });
+  });
+
+  it("the next account's reading is its own, and the same session asked again ends nothing", async () => {
+    const waiting = holdOverviews();
+    const cache = memberClient();
+    const old = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 1);
+    change(cache, { kind: "signedIn", user: SAMPLE_ADMIN });
+    const next = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 2);
+    cache.setQueryData(sessionKey, { kind: "signedIn", user: { ...SAMPLE_ADMIN, name: "New" } });
+
+    answer(waiting, 0, overviewResponse(draftOverview()));
+    expect(await old).toBeNull();
+    answer(waiting, 1, overviewResponse(runningOverview()));
+
+    expect(await next).toEqual(runningOverview());
+    expect(shown(cache).overview).toEqual(runningOverview());
+  });
 });

@@ -14,7 +14,8 @@
  * - A save's failure is classified by its code alone (spec frontend-i18n): the
  *   result never carries the backend's message, only a 400's paths and codes.
  *   After a `401` the session is asked for again: once it is over, the guard
- *   goes to sign-in and the section says nothing.
+ *   goes to sign-in and the section says nothing. The same for any answer that
+ *   arrives after the session it was sent in is over; it is not cached either.
  */
 import { keepPreviousData, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
@@ -43,6 +44,7 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 
 import { recheckSession } from "../overview/read-together";
+import { sessionSignal } from "../session-signal";
 import type { SaveOutcome } from "./settings-edit-store";
 
 /** A settings save's answer as the client hands it over. */
@@ -213,17 +215,20 @@ export interface TaskSettingsSaves {
   checkImpact: (body: TaskBasicInfoDraft) => Promise<SaveResult<TaskBasicInfoImpactData["resets"]>>;
 }
 
+const SIGNED_OUT = { ok: false, failure: { kind: "signedOut", errors: [] } } as const;
+
 async function settle<T, R>(
   client: QueryClient,
   run: () => Promise<R>,
   pick: (answer: R) => T,
 ): Promise<SaveResult<T>> {
+  const session = sessionSignal(client);
   try {
-    return { ok: true, data: pick(await run()) };
+    const answer = await run();
+    return session.aborted ? SIGNED_OUT : { ok: true, data: pick(answer) };
   } catch (error) {
-    if (isAuthError(error) && !(await recheckSession(client))) {
-      return { ok: false, failure: { kind: "signedOut", errors: [] } };
-    }
+    if (isAuthError(error) && !(await recheckSession(client))) return SIGNED_OUT;
+    if (session.aborted) return SIGNED_OUT;
     return { ok: false, failure: classifySaveError(error) };
   }
 }
