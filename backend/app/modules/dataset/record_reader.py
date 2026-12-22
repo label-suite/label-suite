@@ -11,12 +11,12 @@ the errors are raised outside the ``except`` blocks so that they have no ``__con
 """
 
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import BinaryIO, Literal
 
 from app.modules.dataset.file_form import is_read_by_line, open_text
-from app.modules.dataset.json_names import OpenNames, TooManyNamesError
+from app.modules.dataset.json_names import NameTooLongError, OpenNames
 from app.modules.dataset.json_object import (
     RefusedObjectError,
     nesting,
@@ -182,13 +182,17 @@ class _FileReader:
             code = "invalid_json"
         except NotUtf8Error:
             code = "not_utf8"
-        except TooManyNamesError:
-            code = "too_many_columns"
-        if code is None and self._outside.repeated:
+        except NameTooLongError:
+            code = "column_name_too_long"
+        if code is None and self._outside.finish():
             code = "duplicate_field"
         if code is not None:
             row_no = self._line if code == "invalid_json" and not source else 0
             raise DatasetFileError(code, row_no or None)
+
+    def close(self) -> None:
+        """Delete the names outside the records that were kept on disk."""
+        self._outside.close()
 
     def _record_lines(self) -> Iterator[SourceRecord | RecordProblem]:
         """Read every line as one item of the record list."""
@@ -398,8 +402,11 @@ def iter_records(
     source: Sequence[str | int],
     limits: ReadLimits | None = None,
     columns: dict[str, None] | None = None,
-) -> Iterator[SourceRecord | RecordProblem]:
+) -> Generator[SourceRecord | RecordProblem, None, None]:
     """Read the records of one source file in file order.
+
+    Close the generator when it is not read to its end: many names outside the records wait
+    in an unnamed temporary file.
 
     Args:
         stream: The file, seekable; it is read from the start, twice at most, and not closed.
@@ -414,7 +421,7 @@ def iter_records(
     Raises:
         DatasetFileError: The file cannot be read, holds too much, or has no list at
             ``source``. Records already yielded are then to be thrown away.
-        OSError: Reading the stream failed.
+        OSError: Reading the stream failed, or the temporary directory is full.
     """
     limits = limits or ReadLimits()
     try:
@@ -426,4 +433,7 @@ def iter_records(
     reader = _FileReader(
         open_text(stream, limits.window), limits, {} if columns is None else columns
     )
-    yield from reader.read(source, by_line)
+    try:
+        yield from reader.read(source, by_line)
+    finally:
+        reader.close()

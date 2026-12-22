@@ -7,8 +7,10 @@ built here and hold ``CANARY`` wherever a leak could start.
 
 import io
 import json
+import tempfile
 import tracemalloc
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -198,14 +200,88 @@ def _read_inside(content: bytes, window: int = 4_096) -> list[SourceRecord | Rec
     return list(iter_records(io.BytesIO(content), ["data"], ReadLimits(window=window)))
 
 
-def test_names_outside_the_records_may_take_as_much_as_one_record() -> None:
-    fits = MAX_RECORD_BYTES // (7 + 4) - 1
-    names = [f'"{number:07}":1' for number in range(fits + 2)]
+def _vocabulary(*more: str, words: int = 200_000) -> str:
+    """Return an object whose names alone take more than one record may."""
+    names = [f'"字{number:07}":{number}' for number in range(words)]
+    assert sum(len(name.encode()) for name in names) > 2 * MAX_RECORD_BYTES
+    return "{" + ",".join([*names, *more]) + "}"
 
-    assert len(_read_inside(_around(*names[:fits]))) == 1
+
+@pytest.fixture
+def waiting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Give the process a temporary directory of its own."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    return tmp_path
+
+
+@pytest.mark.parametrize("place", ["beside", "around"])
+def test_metadata_may_have_any_number_of_names(place: str, waiting: Path) -> None:
+    vocabulary = _vocabulary()
+    content = (
+        _around(f'"vocabulary":{vocabulary}') if place == "beside" else _around(vocabulary[1:-1])
+    )
+
+    [record] = _read_inside(content)
+
+    assert isinstance(record, SourceRecord) and record.names == ["text"]
+    assert list(waiting.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "repeated",
+    [
+        f'"vocabulary":{_vocabulary('"字0000007":1')}',
+        f'"vocabulary":{_vocabulary('"\\u5b570000007":1')}',
+        f'"vocabulary":{_vocabulary('"字0199999":1')}',
+        f'"outer":1,"vocabulary":{_vocabulary()},"outer":2',
+        f'"a":{{"b":{{"inner":1,"c":{_vocabulary()},"inner":2}}}}',
+        f'"a":[{_vocabulary()},{_vocabulary()},{{"x":{_vocabulary()},"x":1}}]',
+    ],
+    ids=["first", "escaped", "last", "outer", "between", "third"],
+)
+def test_a_name_repeated_across_a_large_object_is_found(repeated: str, waiting: Path) -> None:
     with pytest.raises(DatasetFileError) as caught:
-        _read_inside(_around(*names))
-    assert (caught.value.code, caught.value.row_no) == ("too_many_columns", None)
+        _read_inside(_around(repeated))
+
+    assert (caught.value.code, caught.value.row_no) == ("duplicate_field", None)
+    assert list(_chain(caught.value)) == [caught.value]
+    assert list(waiting.iterdir()) == []
+
+
+def test_two_objects_may_have_the_same_many_names(waiting: Path) -> None:
+    vocabulary = _vocabulary()
+    nested = _vocabulary(f'"字":{vocabulary}')
+
+    assert (
+        len(_read_inside(_around(f'"a":{vocabulary}', f'"b":{vocabulary}', f'"c":{nested}'))) == 1
+    )
+
+
+@pytest.mark.parametrize("window", [4_096, 8 * 1024 * 1024])
+@pytest.mark.parametrize("character", CHARACTERS.values(), ids=list(CHARACTERS))
+@pytest.mark.parametrize("depth", [0, 1])
+def test_one_name_outside_the_records_may_be_as_long_as_a_record(
+    window: int, character: str, depth: int
+) -> None:
+    def content(size: int) -> bytes:
+        count, rest = divmod(size, len(character.encode()))
+        member = f'"{character * count}{"x" * rest}":1'
+        return _around(f'"m":{{{member}}}' if depth else member)
+
+    assert len(_read_inside(content(MAX_RECORD_BYTES), window)) == 1
+    with pytest.raises(DatasetFileError) as caught:
+        _read_inside(content(MAX_RECORD_BYTES + 1), window)
+    assert (caught.value.code, caught.value.row_no) == ("column_name_too_long", None)
+
+
+def test_the_names_on_disk_are_gone_when_reading_ends_early(waiting: Path) -> None:
+    records = iter_records(io.BytesIO(_around(f'"vocabulary":{_vocabulary()}')), ["data"])
+    next(records)
+
+    assert list(waiting.iterdir()) == [], "the file has no name even while it is in use"
+    records.close()
+    with pytest.raises(StopIteration):
+        next(records)
 
 
 def test_closed_objects_do_not_count_against_the_open_ones() -> None:
@@ -223,8 +299,12 @@ def test_a_repeated_name_longer_than_the_window_is_found(name: str) -> None:
     assert (caught.value.code, caught.value.row_no) == ("duplicate_field", None)
 
 
-def test_memory_does_not_grow_with_what_is_outside_the_records() -> None:
+@pytest.mark.parametrize("shape", ["many objects", "one object"])
+def test_memory_does_not_grow_with_what_is_outside_the_records(shape: str) -> None:
     def content(megabytes: int) -> bytes:
+        if shape == "one object":
+            words = megabytes * 1024 * 1024 // 12
+            return _around(*(f'"{number:07}":1' for number in range(words)))
         objects = (megabytes * 1024 * 1024) // 60_000
         inner = ",".join(f'"{number:07}":1' for number in range(5_000))
         return _around(*(f'"m{number}":{{{inner}}}' for number in range(objects)))
@@ -239,7 +319,7 @@ def test_memory_does_not_grow_with_what_is_outside_the_records() -> None:
         finally:
             tracemalloc.stop()
 
-    small, large = peak(content(1)), peak(content(8))
+    small, large = peak(content(4)), peak(content(16))
 
     assert large - small <= 2 * 1024 * 1024
     assert large <= 20 * 1024 * 1024

@@ -184,6 +184,8 @@ class TextWindow:
                 _, end = _scan(self.text, self.pos)
                 if names is not None:
                     names.repeated = True
+        if names is not None and (end - self.pos) * 4 > names.limit:
+            end = -1  # large enough for a name over the limit, so its names are read one by one
         if end < 0 or (self._space is _LINE[0] and "\n" in self.text[self.pos : end]):
             self._scan_from = self._dropped + len(self.text)
             return False
@@ -266,7 +268,8 @@ def skip_name(window: TextWindow, names: OpenNames | None) -> str | None:
 
     Raises:
         JsonSyntaxError: There is no name, or no colon after it.
-        TooManyNamesError: The names of the open objects are over their limit.
+        NameTooLongError: A name alone is over the limit of ``names``.
+        OSError: The names could not be kept on disk.
     """
     if window.peek() != '"':
         raise JsonSyntaxError
@@ -279,12 +282,22 @@ def skip_name(window: TextWindow, names: OpenNames | None) -> str | None:
 
 
 def _whole_string(window: TextWindow, limit: int) -> str | None:
-    """Decode the string at the window; ``None`` when it is broken or longer than ``limit``."""
+    """Decode the string at the window.
+
+    Returns:
+        The string; ``None`` when it is broken or takes more than ``limit`` bytes in the file.
+    """
     while True:
+        start = window.pos + 1
         # The error is the ``json`` module's and holds the text, so it ends here.
         with suppress(ValueError):
-            return _scan_name(window.text, window.pos + 1, True)[0]
-        if len(window.text) - window.pos > _LONGEST_ESCAPE * limit or not window.more():
+            name, end = _scan_name(window.text, start, True)
+            # At most four bytes a character, so most names need no encoding to be measured.
+            if (end - start) * 4 <= limit:
+                return name
+            size = len(window.text[start : end - 1].encode("utf-8"))
+            return name if size <= limit else None
+        if len(window.text) - start > limit or not window.more():
             return None
 
 
@@ -330,7 +343,8 @@ def skip_value(
     Raises:
         JsonSyntaxError: The value is not JSON, or nests deeper than anything readable.
         NotUtf8Error: The bytes are not UTF-8.
-        TooManyNamesError: The names of the open objects are over their limit.
+        NameTooLongError: A name alone is over the limit of ``names``.
+        OSError: The names could not be kept on disk.
     """
     stack = bytearray()  # one byte per open container: 1 for an object, 0 for an array
     following = True

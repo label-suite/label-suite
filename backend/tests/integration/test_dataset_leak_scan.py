@@ -244,7 +244,7 @@ async def test_an_endpoint_that_gives_a_canary_away_is_named(
     leaked = update(Task).where(Task.id == scene.ready.id).values(name=CANARIES["answer"])
     await db.execute(leaked)
     await db.commit()
-    scan = Scan(scene.owner, await secrets_of(db), watch.engine)
+    scan = Scan(scene.owner, db, watch.engine)
     target = await _target(db, scene.ready, "owner@example.com")
 
     for operation in operations(DOCUMENT):
@@ -252,6 +252,29 @@ async def test_an_endpoint_that_gives_a_canary_away_is_named(
             await scan.call(operation, target, await CALLS[operation.id](target))
 
     assert scan.leaks == ["listTasks: answer", "getTask: answer"]
+
+
+async def test_a_secret_made_during_the_scan_is_named(
+    http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
+) -> None:
+    """The scan knows what the request itself made: here a header holds the new task's salt."""
+    scan = Scan(scene.owner, db, watch.engine)
+    target = await _target(db, scene.ready, "owner@example.com")
+    [operation] = [each for each in operations(DOCUMENT) if each.id == "createTask"]
+    known = set((await secrets_of(db)).values())
+
+    async def give_away(response: httpx.Response) -> None:
+        [salt] = {
+            batch.source_digest_salt for batch in await db.scalars(select(DatasetImportBatch))
+        } - known
+        response.headers["X-Trace"] = salt
+
+    http.event_hooks["response"].append(give_away)
+    await scan.call(operation, target, await CALLS["createTask"](target))
+
+    assert scan.statuses == {"createTask": 201}
+    [leak] = scan.leaks
+    assert leak.startswith("createTask: source salt ")
 
 
 async def test_a_canary_outside_the_responses_is_named_with_its_place(watch: Watch) -> None:
@@ -298,7 +321,7 @@ async def test_nobody_reads_the_protected_half_from_any_endpoint(
     roles = [Role(task.id, role) for task in (scene.ready, scene.short) for role in person.roles]
     caller = await sign_in(http, db, email, *roles, system_role=person.system)
     ready, short = [await _target(db, task, email) for task in (scene.ready, scene.short)]
-    scan = Scan(caller, await secrets_of(db), watch.engine)
+    scan = Scan(caller, db, watch.engine)
 
     refused = await _call_everything(scan, ready, short)
 

@@ -77,17 +77,19 @@ async def secrets_of(db: AsyncSession) -> dict[str, str]:
     """
     await db.commit()
     found = {**CANARIES, "file name": FILE_NAME}
-    for index, batch in enumerate(await db.scalars(select(DatasetImportBatch))):
-        found[f"stored source {index}"] = batch.source_ref
-        found[f"stored source key {index}"] = batch.source_ref.rsplit("/", 1)[-1]
-        found[f"source salt {index}"] = batch.source_digest_salt
+    # The session may hold these rows from before; what the database has now is what counts.
+    now = {"populate_existing": True}
+    for batch in await db.scalars(select(DatasetImportBatch).execution_options(**now)):
+        found[f"stored source {batch.id}"] = batch.source_ref
+        found[f"stored source key {batch.id}"] = batch.source_ref.rsplit("/", 1)[-1]
+        found[f"source salt {batch.id}"] = batch.source_digest_salt
         for kind, digest in dict(batch.content_digests).items():
-            found[f"{kind} digest {index}"] = str(digest)
+            found[f"{kind} digest {batch.id}"] = str(digest)
         evidence = batch.review_evidence
         if evidence is not None:
-            found[f"stored document {index}"] = str(evidence["object_key"])
-    for index, version in enumerate(await db.scalars(select(DatasetVersion))):
-        found[f"version salt {index}"] = version.digest_salt
+            found[f"stored document {batch.id}"] = str(evidence["object_key"])
+    for version in await db.scalars(select(DatasetVersion).execution_options(**now)):
+        found[f"version salt {version.id}"] = version.digest_salt
     await db.commit()
     return found
 
@@ -158,13 +160,16 @@ class Scan:
     """Calls operations as one person and keeps what each response and query gave away.
 
     Attributes:
+        secrets: What was looked for so far. A request can make secrets and delete them, so they
+            are read again after every request, and the ones of before are kept.
         leaks: What was given away, by operation.
         statuses: The lowest status each operation answered, so whether it ever succeeded.
     """
 
     caller: Browser
-    secrets: dict[str, str]
+    db: AsyncSession
     engine: Engine
+    secrets: dict[str, str] = field(default_factory=dict)
     leaks: list[str] = field(default_factory=list)
     statuses: dict[str, int] = field(default_factory=dict)
 
@@ -177,6 +182,7 @@ class Scan:
                 csrf=operation.method != "GET",
                 **request,
             )
+        self.secrets |= await secrets_of(self.db)
         best = self.statuses.get(operation.id, response.status_code)
         self.statuses[operation.id] = min(best, response.status_code)
         self._note(operation.id, response, sent)

@@ -3911,7 +3911,7 @@ sequenceDiagram
 - **交易屬於呼叫端**：寫入的函式都收呼叫端的 session，不 commit。建立任務時，任務、資料集、版本、項目、受保護紀錄、定版、稽核與綁定在同一個交易。
 - **先讀完、再開交易**：每個檔案以有上限的緩衝逐筆讀，檢查全部規則、算摘要，並把要寫的列放進不具名的暫存檔；全部通過才存放來源檔、開交易寫入。讀取是固定記憶體，和檔案大小無關。同時最多兩個匯入在讀檔，第三個排隊。
 - **和瀏覽器一樣的讀檔規則**：先當整份 JSON、不行才一行一筆；去掉 BOM；不是物件的紀錄略過而行序照原位置；缺值照規格 03-02 的定義。`file_form.py` 只看第一個有內容的行與它後面有沒有東西，就能判斷是哪一種，不必讀整份。兩邊跑同一份案例檔 `backend/tests/contracts/dataset_reading_cases.json`。
-- **同名的欄位一律拒絕**：紀錄裡的由 `json_object.py` 發現，指到第幾筆；紀錄以外的每一層物件由 `json_names.py` 發現，只指到檔案。同時開著的物件，名稱合計至多一筆紀錄的大小（1 MB），所以記憶體不隨檔案變大；超過時是 `too_many_columns`。
+- **同名的欄位一律拒絕**：紀錄裡的由 `json_object.py` 發現，指到第幾筆；紀錄以外的每一層物件由 `json_names.py` 發現，只指到檔案。名稱的個數沒有上限：同時開著的物件，名稱合計在一筆紀錄的大小（1 MB）以內放在記憶體，超過就移到不具名的暫存檔，讀完再分段比對，所以記憶體不隨檔案變大。單一個名稱就超過 1 MB 時是 `column_name_too_long`。
 - **存的是檔案自己的文字**：`json_object.py` 逐欄切出原文，寫進資料庫時不重新序列化，所以 `1.10`、`1E5`、`\u0000` 與單獨的代理字元都原樣保留；`repository/json_text.py` 的 `JsonText` 讓兩種資料庫直接收這段文字，`json_as_text` 把它原樣讀回。
 - **錯誤不帶內容**：每個問題只有位置（序號與固定的字）和代碼；自己定義的例外在 `except` 之外丟出，沒有 `__cause__` 也沒有 `__context__`，因為 `json` 的例外帶著整段原文。帶內容的型別都不把內容印進 `repr`。
 - **受保護的內容只進不出**：`DatasetItemPrivate` 是另一張表、另一個 model 檔、另一個 repository，沒有 ORM 關聯；一般的 repository 不 import 它。批次的查詢也不選缺答案的筆數與行序，因為它們說得出哪幾筆是測試集：能不能發布只問「有沒有缺」，筆數與行序只有發布被擋時的 `answer_gaps.py` 讀。讀取只有 `scoring_access.py` 一個入口，只收背景工作的同步 session，答案與切分、其他受保護的值各自授權。`AsyncSession` 裡包著的同步 session 也不收。
@@ -5098,6 +5098,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 紀錄以外的鍵名超過 1 MB 時改放不具名的暫存檔，不再拒絕（[§dataset](#dataset)） | 合計超過 1 MB 就是 `too_many_columns`，擋下了正確的檔案 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 缺答案的位置與總筆數已落地並依實作校正：`version_answer_gaps` 只在發布因缺答案被擋時讀，兼任標記員的專案負責人不讀位置；任務詳情與設定多總筆數，兩者和概覽都經 `DatasetItemSource`；回合的兩個資料集 FK 已補上（[§dataset](#dataset)、[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | §dataset 的「規劃中」 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 發布與概覽改讀任務綁定的資料集版本：`BoundDatasetSource` 經 `dataset` service 的 `version_facts`、`version_item_ids` 讀，缺答案只知道有沒有；移除兩個舊的來源、替身的設定與啟動時的警告（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | `NoDatasetSource`、`StandInDatasetSource`、`DATASET_SOURCE_STAND_IN_ENABLED` | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 帶資料集的建立、來源資訊端點與每日清理已落地並依實作校正：multipart 的讀取拆到 `multipart_form.py`，建立任務多 `task_create_rows.py`、`task_create_files.py` 與 `task_dataset_rules.py`；`DatasetImportService` 由 `create_app` 建一個；欄位名稱的摘要改成不加密鑰（[§dataset](#dataset)、[§03-02 新增任務](#03-02-新增任務)） | 同日規劃列的這幾段；`TaskCreateRequestLimits` | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
