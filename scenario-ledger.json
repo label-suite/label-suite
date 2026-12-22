@@ -2911,6 +2911,66 @@
       "status": "moved",
       "issue": 1229,
       "note": "Handed over by the sidebar change (#720); the review shortcuts are listed only once review can be submitted."
+    },
+    {
+      "id": "04-02-S340",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S341",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S342",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S343",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S344",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S345",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S346",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S347",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1236); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "02-01-S108",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1236); no test yet. #736 builds the annotator and reviewer dashboard."
+    },
+    {
+      "id": "02-01-S109",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1236); no test yet. #736 builds the annotator and reviewer dashboard."
     }
   ]
 }
