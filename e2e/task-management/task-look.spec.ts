@@ -25,6 +25,9 @@ import {
 } from "../shared/task-settings.ts";
 import type { TestTask } from "../shared/tasks.ts";
 
+// Each title or panel is measured in two widths, two themes and two languages.
+test.describe.configure({ timeout: 60_000 });
+
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
 });
@@ -81,7 +84,6 @@ test("成員管理的三個標題是襯線體，搜尋與邀請的小標仍是�
 });
 
 test("設定五個區塊的標題是 600 的襯線體，標記說明的兩個小標仍是無襯線", async ({ page }) => {
-  test.slow();
   const task = await leaderWith(page);
   for (const section of SECTIONS) {
     await openSettings(page, task, section);

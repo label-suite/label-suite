@@ -57,7 +57,7 @@
 
 ## 6. 收尾檢查
 
-- [ ] 6.1 「前端檢查」四項全綠；`pnpm --filter e2e test:static` 與整套 E2E 通過；`node scripts/build-design-artifact-tokens.mjs --check`、`node scripts/check-citations.mjs --strict` 與 `pnpm format:check` 通過；`git diff origin/main...HEAD -- backend/ docs/ frontend/src/api/generated/ frontend/src/features/task-management/task-new/label-config/preview/` 無輸出；`git diff --name-only origin/main...HEAD -- design/` 只有 `tokens.css` 與 `tokens.json`。回報每一項的指令與結果 [@frontend-developer]
+- [x] 6.1 「前端檢查」四項全綠；`pnpm --filter e2e test:static` 與整套 E2E 通過；`node scripts/build-design-artifact-tokens.mjs --check`、`node scripts/check-citations.mjs --strict` 與 `pnpm format:check` 通過；`git diff origin/main...HEAD -- backend/ docs/ frontend/src/api/generated/ frontend/src/features/task-management/task-new/label-config/preview/` 無輸出；`git diff --name-only origin/main...HEAD -- design/` 只有 `tokens.css` 與 `tokens.json`。回報每一項的指令與結果 [@frontend-developer]
 
 ## Workflow follow-up
 

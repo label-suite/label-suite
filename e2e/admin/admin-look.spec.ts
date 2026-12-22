@@ -27,6 +27,9 @@ import {
 } from "../shared/prototype-look.ts";
 import { DESKTOP, PHONE, boxOf } from "../shared/task-list-page.ts";
 
+// Each title or panel is measured in two widths, two themes and two languages.
+test.describe.configure({ timeout: 60_000 });
+
 const USERS_PATH = "/admin/user-management";
 const ROLES_PATH = "/admin/role-settings";
 
