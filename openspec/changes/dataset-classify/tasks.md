@@ -11,7 +11,7 @@
 | 群組                 | 角色 | 要等                                                     | 可以同時的                     |
 | :------------------- | :--- | :------------------------------------------------------- | :----------------------------- |
 | 1 併入與核對         | 後端 | #1146、#1199 合併並封存                                  | 無                             |
-| 2 契約先行           | 兩者 | 1；依序做                                                | 5、6、7、8.1、9.2              |
+| 2 契約先行           | 兩者 | 1；依序做；2.7 之前要有 8.1                              | 5、6、7、8.1、9.2              |
 | 3 編輯時的讀取       | 後端 | 2.1 到 2.4                                               | 5、6、7、8.1、9.2              |
 | 4 換檔               | 後端 | 3；4.2 之前要有 2.6、2.7                                 | 5、6、7、8、9                  |
 | 5 欄位分類的元件     | 前端 | 1                                                        | 2、3、4                        |
@@ -19,7 +19,7 @@
 | 7 建立任務送出資料集 | 前端 | 6                                                        | 2、3、4                        |
 | 8 任務詳情換檔       | 前端 | 8.1 只等 1；其餘等 2.5、3、5、7，8.5 之前要有 4.4        | 4；8.1 另可和 2、3 同時        |
 | 9 標記預覽與發布     | 前端 | 9.2 等 1 與 #1147 合併；9.1 等 3 與 8；9.3 等 9.1 與 9.2 | 4；9.2 另可和 2、3 同時        |
-| 10 關掉舊入口        | 兩者 | 4（含 4.8 的量測）、7、9；依序做                         | 無                             |
+| 10 關掉舊入口        | 兩者 | 4（含 4.8 的量測）、7、9（因此也等 #1147）；依序做       | 無                             |
 | 11 E2E               | 前端 | 10                                                       | 12                             |
 | 12 洩漏、部署與量測  | 後端 | 10                                                       | 11；量測那一段時間不要跑 E2E   |
 | 13 畫面對照          | 前端 | 11                                                       | 12                             |
@@ -29,13 +29,13 @@
 
 第 1 組做完，前端就能和後端的第 2 組同時開始。這些工作只用 #1199 已有的契約（建立任務收資料集、`totalItemCount`、發布被擋時的位置）：
 
-1. 5.1 到 5.5，再 6.1 到 6.3，再 7.1 到 7.3，照順序
-2. 8.1（檢視狀態的總筆數）：任何空檔都能做
-3. 9.2（發布被擋的說明）：和 #1147 改同一批檔案；#1147 排在 #1199 之後合併，等它進 `main` 並併入本分支再做
+1. 8.1（檢視狀態的總筆數）：先做。2.7 要把 E2E 的 `—` 換成真實筆數，沒有它就過不了
+2. 5.1 到 5.5，再 6.1 到 6.3，再 7.1 到 7.3，照順序
+3. 9.2（發布被擋的說明）：和 #1147 改同一批檔案；#1147 排在 #1199 之後合併，等它進 `main` 並併入本分支再做。#1147 不擋開工，只擋 9.2 與它後面的 9.3、第 10 到 14 組
 
 穿插第 2 組的規則：
 
-- 2.4 產生的 client 會讓前端的型別檢查失敗，直到 2.5 做完。所以 2.4 一交出，前端下一個工作就是 2.5，接著等 2.6 做 2.7；4.2 在等 2.7
+- 2.4 產生的 client 會讓前端的型別檢查失敗，直到 2.5 做完。所以 2.4 一交出，前端下一個工作就是 2.5，接著等 2.6 做 2.7（8.1 要已經做完）；4.2 在等 2.7
 - 6.1 與 6.2 一起提交，中間不插別的工作
 - E2E 會跑到 worktree 裡的後端程式：跑之前和後端說好停在通過檢查的狀態
 
@@ -88,25 +88,26 @@
 - [ ] 2.4 「重新產生契約」。驗證：`cd backend && uv run pytest tests/integration/test_exported_document.py tests/unit/test_openapi.py tests/unit/test_openapi_tags.py`；四個 operationId 與 `getTaskSettingsDetail` 的 `fieldOrder` 和 `api-contract.md` 相同；「後端檢查」通過 [@backend-developer]
 - [ ] 2.5 前端接上新的必填欄位：`TD/settings/basic-info/basic-info-form.ts` 先把讀到的 `listTitle` 原樣送回；`TD/settings/settings-fixtures.test-helper.ts`、`TD/task-detail-fixtures.test-helper.ts` 補兩個布林與 `fieldOrder`；`TD/settings/basic-info/field-role-list.tsx` 照 `fieldOrder` 列出，不照 `fieldRoles` 的鍵；`e2e/shared/task-settings.ts` 的儲存與試算補 `listTitle`。先改 `basic-info-form.test.ts`：送出的內容有 `listTitle`；`field-role-list.test.tsx`：欄位 `"2"`、`"1"` 依這個順序列出。驗證：「前端檢查」；`pnpm --filter e2e exec playwright test task-management/task-settings-edit public-entry/task-settings-request-size` 通過 [@frontend-developer]
 - [ ] 2.6 後端測試的任務一律帶小的資料集（D11）：`BT/support/` 的 `task_settings.py`、`task_create.py`、`task_list.py` 改用 #1199 已有的 `BT/support/task_create_dataset.py` 的 `send_dataset` 與 `BT/factories/datasets.py`，不另寫一份；沒有資料集的草稿由 `BT/factories/tasks.py` 另外準備，只給驗舊草稿的測試用。驗「舊表單照常建立」的既有測試留著，改成在測試裡自己寫不帶資料集的請求，10.1 才刪。先寫失敗的 `BT/unit/task/test_task_support_defaults.py`：預設準備出來的任務有綁定的版本，另一個沒有。驗證：`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪通過 [@backend-developer]
-- [ ] 2.7 E2E 的任務一律帶小的資料集（D11），沿用 `e2e/shared/task-settings.ts` 已有的 `createDatasetTask`：`e2e/shared/task-settings.ts`、`tasks.ts`，與 `e2e/public-entry/` 的 `task-create-upload`、`task-guideline-upload`、`task-settings-request-size`；`e2e/shared/task_db.py` 加「沒有資料集的草稿」，在 `task-settings.spec.ts` 驗 spec「舊草稿準備得出來」的畫面那一半（檢視是 `—`、發布條件的說明）。原本斷言總筆數是 `—` 的旅程（含 `task-dataset-totals.spec.ts` 的舊表單任務）改成真實筆數或改用舊草稿。驗證：`pnpm --filter e2e test:static`；`pnpm --filter e2e exec playwright test public-entry task-management` 通過 [@frontend-developer]
+- [ ] 2.7 E2E 的任務一律帶小的資料集（D11），沿用 `e2e/shared/task-settings.ts` 已有的 `createDatasetTask`：`e2e/shared/task-settings.ts`、`tasks.ts`，與 `e2e/public-entry/` 的 `task-create-upload`、`task-guideline-upload`、`task-settings-request-size`；`e2e/shared/task_db.py` 加「沒有資料集的草稿」，在 `task-settings.spec.ts` 驗 spec「舊草稿準備得出來」的畫面那一半（檢視是 `—`、發布條件的說明）。原本斷言總筆數是 `—` 的旅程改成真實筆數或改用舊草稿，含 `task-dataset-totals.spec.ts` 的舊表單任務，與 `task-settings.spec.ts` 的 03-03-S93（要先有 8.1；編號改由 8.1 的測試帶，這裡拿掉）。驗證：`pnpm --filter e2e test:static`；`pnpm --filter e2e exec playwright test public-entry task-management` 通過 [@frontend-developer]
 
 ## 3. 編輯時的讀取
 
 - [ ] 3.1 新增 `DS/column_profiles.py`：型別、缺值、對話串的形狀，和瀏覽器同一套規則。先在 `BT/contracts/dataset_reading_cases.json` 替每個案例補預期的型別、缺值與形狀，並加一則 `subfieldNamedLikeABuiltIn`（發言的子欄位叫 `constructor`，只有第一則有），再寫失敗的 `BT/unit/dataset/test_column_profiles.py`。驗證：該檔、`test_reading_cases.py` 與 `pnpm --filter frontend test reading-cases` 都通過（新的預期值前端還不比對，由 5.1 接上） [@backend-developer]
-- [ ] 3.2 新增 `DS/repository/public_contents.py`（由 `repository/drafts.py` 搬來 `public_pages`）、`DS/service/version_preview.py`；寫完 `TaskDatasetReadingService.get` 與 `getTaskDataset`。先寫失敗的 `BT/integration/task/test_task_dataset_reading.py`：spec dataset-editing-preview 從「只列每個檔案都可公開的欄位」到「對話串的形狀沒有值」的每一個 Scenario。`backend/pyproject.toml` 加 `dataset_reading` 那一條放行，註解含 `#1200` 與 `D12`，比對放行條數的測試同時加一。掃描用自己的名額（`MAX_CONCURRENT_SCANS` 是 2，`app.state.dataset_scan_limiter`），放開連線之後才等名額（D15）：占滿匯入的名額，讀取仍然完成；占滿掃描的名額，第三個在等的時候不占連線。欄位摘要只取分類清單的 `public`：查詢寫成 `classification_manifest -> 'public'`，鍵是 SQL 裡的字面值，不讀整份清單。洩漏掃描：`LEADER_DOES` 加 `getTaskDataset`；`BT/support/leak_scan.py` 只放行它的 `200` 有檔名、查詢取 `source_name` 與 `source_byte_size`，以及取 `public` 這個字面鍵；三種各加一則反例（別的端點回檔名、別的端點取檔案大小、讀整份分類清單都要抓到），並改 `leak_calls.py` 開頭第 5 條的說明。驗證：該檔、`test_dataset_leak_scan.py` 與 `BT/integration/dataset/test_drafts.py` 兩輪通過；「後端檢查」 [@backend-developer]
+- [ ] 3.2 新增 `DS/repository/public_contents.py`（由 `repository/drafts.py` 搬來 `public_pages`）、`DS/service/version_preview.py`；寫完 `TaskDatasetReadingService.get` 與 `getTaskDataset`。先寫失敗的 `BT/integration/task/test_task_dataset_reading.py`：spec dataset-editing-preview 從「只列每個檔案都可公開的欄位」到「對話串的形狀沒有值」的每一個 Scenario。`backend/pyproject.toml` 加 `dataset_reading` 那一條放行，註解含 `#1200` 與 `D12`，比對放行條數的測試同時加一。掃描用自己的名額（`MAX_CONCURRENT_SCANS` 是 2，`app.state.dataset_scan_limiter`），放開連線之後才等名額（D15）：占滿匯入的名額，讀取仍然完成；占滿掃描的名額，第三個在等的時候不占連線。欄位摘要只取分類清單的 `public`：查詢寫成 `classification_manifest -> 'public'`，鍵是 SQL 裡的字面值，不讀整份清單。洩漏掃描：`LEADER_DOES` 加 `getTaskDataset`；`BT/support/leak_scan.py` 只放行它的 `200` 有檔名、查詢取 `source_name` 與 `source_byte_size`，以及取 `public` 這個字面鍵；三種各加一則反例（別的端點回檔名、別的端點取檔案大小、讀整份分類清單都要抓到），並改 `leak_calls.py` 開頭第 5 條的說明。測試檔名 `CANARY-SOURCE-NAME.json` 本身會碰到「來源名稱」的提示字：只對這個 `200`，先把檔名從內容拿掉再找提示字，不關掉提示字的檢查；反例是拿掉檔名之後仍有 `source_name` 這種字，要抓到。驗證：該檔、`test_dataset_leak_scan.py` 與 `BT/integration/dataset/test_drafts.py` 兩輪通過；「後端檢查」 [@backend-developer]
 - [ ] 3.3 寫完 `getTaskLabelPreview`：`first_public_record` 與 `TaskDatasetReadingService.label_preview`。先寫失敗的 `BT/integration/task/test_task_label_preview.py`：「預覽不取 Output 欄位」的平台那一半、「項目對的順序照來源檔」「沒有資料集的草稿」；以 SQL 監聽確認沒有取來源檔的檔名與大小，也只取一列。`LEADER_DOES` 加這個端點，取 `public` 的放行也加它。驗證：該檔與 `test_dataset_leak_scan.py` 兩輪通過 [@backend-developer]
 - [ ] 3.4 在 `BT/integration/task/test_task_dataset_reading.py` 加「兼任前後相同」與 05-03-S68 的平台那一半：四種人、`getTaskDataset` 以外的每一個操作都找不到檔名。依實作校正 `backend-modules.mdx`、`endpoint-authorization.mdx` 的讀取部分。驗證：兩輪通過；`pnpm check:specs` [@backend-developer]
 
 ## 4. 換檔
 
 - [ ] 4.1 新增 `DS/service/bound_files.py`：保留檔案的事實、欄位檢查、新改成輸入或背景的缺值掃描；`DS/import_plan.py`、`prepared_import.py` 從 `kept` 開始算上限、欄位摘要與對話串子欄位；`TK/service/problems.py` 加五個規則代碼。先寫失敗的 `BT/integration/dataset/test_bound_files.py`：合起來剛好與超過上限、欄位不同、不存在與受保護得到同一個答案、一檔公開一檔受保護、滿 20 筆就停；對話串子欄位（`KeptScan.known_nested`、`KeptCheck`、`KeptFiles.nested_found`）三種：移除唯一有 `speaker` 的檔案時要掃保留的檔案並回報沒有；只追加沒有 `speaker` 的檔案時不掃而且通過；同時移除與追加時看新檔案有沒有。驗證：該檔與 `test_importing.py`、`test_import_refusals.py` 兩輪通過 [@backend-developer]
-- [ ] 4.2 `TK/service/settings_update.py`、`task_settings_rules.py`、`task_settings_resets.py`：用途可以給任何可公開的欄位、缺值看全部紀錄、輸入欄位改變時重設項目對名稱、沒有資料集時拒絕；條件式寫入拆到 `TK/service/settings_write.py`；`plan_resets` 多收總筆數；`field_order[]` 改取綁定版本第一個有紀錄的檔案的可公開清單（`bound_files.public_columns`）。先改 `test_task_basic_info_update.py`、`test_task_basic_info_impact.py`、`test_task_thresholds_reset.py`、`BT/unit/task/test_task_settings_resets.py`：spec task-settings「沒有用途的可公開欄位可以改回輸入」「新的輸入欄位有缺值」「欄位不在可公開的範圍」「儲存後順序仍照資料集」的前兩次與「沒有存過順序的舊設定」的儲存那一半，以及 task-dataset-replacement「其他四個區塊照常能存」。`settings_update` 那一條放行加進 `pyproject.toml`，條數的測試同時加一。洩漏掃描只多放行兩件：基本資料兩個端點取 `public` 這個字面鍵；被拒絕的儲存在代碼是 `missing_value` 的那幾項可以有 `dataset.files.<來源順序>.records.<行序>`。各加一則反例：同樣的位置配別的代碼要抓到。驗證：以上與 `test_dataset_leak_scan.py` 兩輪與「後端檢查」通過；`pnpm --filter e2e exec playwright test task-management/task-settings` 仍通過 [@backend-developer]
-- [ ] 4.3 寫完 `createTaskDatasetImpact`。先寫失敗的 `BT/integration/task/test_task_dataset_impact.py`：`[03-03-S365]` 的數字（1,698 筆、比例 0.12、結果 204）、沒有值會變、`acknowledgeResets` 不影響試算、版本過時、上限、`row_source_fixed`、`unknown_source`、`dataset_required`、`dataset_unchanged`；不寫入。`LEADER_DOES` 加這個端點，取 `public` 的放行也加它。驗證：該檔與 `test_dataset_leak_scan.py` 兩輪通過 [@backend-developer]
+- [ ] 4.2 `TK/service/settings_update.py`、`task_settings_rules.py`、`task_settings_resets.py`：用途可以給任何可公開的欄位、缺值看全部紀錄、對話串對應有改時核對子欄位（和缺值同一趟掃描）、輸入欄位改變時重設項目對名稱、沒有資料集時拒絕；條件式寫入拆到 `TK/service/settings_write.py`；`plan_resets` 多收總筆數；`field_order[]` 改取綁定版本第一個有紀錄的檔案的可公開清單（`bound_files.public_columns`）。先改 `test_task_basic_info_update.py`、`test_task_basic_info_impact.py`、`test_task_thresholds_reset.py`、`BT/unit/task/test_task_settings_resets.py`：spec task-settings「沒有用途的可公開欄位可以改回輸入」「新的輸入欄位有缺值」「欄位不在可公開的範圍」「對話串的子欄位要真的有」「儲存後順序仍照資料集」的前兩次與「沒有存過順序的舊設定」的儲存那一半，以及 task-dataset-replacement「其他四個區塊照常能存」。`settings_update` 那一條放行加進 `pyproject.toml`，條數的測試同時加一。洩漏掃描只多放行兩件：基本資料兩個端點取 `public` 這個字面鍵；被拒絕的儲存在代碼是 `missing_value` 的那幾項可以有 `dataset.files.<來源順序>.records.<行序>`。各加一則反例：同樣的位置配別的代碼要抓到。驗證：以上與 `test_dataset_leak_scan.py` 兩輪與「後端檢查」通過；`pnpm --filter e2e exec playwright test task-management/task-settings` 仍通過 [@backend-developer]
+- [ ] 4.3 寫完 `createTaskDatasetImpact`。先寫失敗的 `BT/integration/task/test_task_dataset_impact.py`：`[03-03-S365]` 的數字（1,698 筆、比例 0.12、結果 204）、沒有值會變、`acknowledgeResets` 不影響試算、版本過時、上限、`row_source_fixed`、`unknown_source`、`dataset_required`、`dataset_unchanged`；不寫入。`LEADER_DOES` 加這個端點。洩漏掃描只放行它的查詢取 `source_byte_size`（合計 400 MB 的上限要算保留的檔案），不放行 `source_name`，反例是它讀了檔名；和 4.4 共用 `kept_files` 時，另放行取 `columns` 這個字面鍵；它不讀 `public`，不放行。驗證：該檔與 `test_dataset_leak_scan.py` 兩輪通過 [@backend-developer]
 - [ ] 4.4 寫完 `updateTaskDataset`：`TK/dataset_form.py`（段的定義由 `creation_form.py` 抽出共用）、`TK/service/dataset_import_plan.py`（由 `task_create.py` 搬出）、`TK/service/dataset_update.py`、`DS/service/replacing.py`、`bind_dataset` 搬到 `TK/repository/settings.py`，順序照 sd §順序與失敗時留下什麼。 [@backend-developer]
   - `bulk_write`：沒有保留任何檔案時（第一次補上、整批換掉），從條件式 `UPDATE` 到綁定整段包在裡面，commit 之前離開；有保留的檔案時整個交易都不用
-  - `field_order[]`：有保留的檔案時取第一個有紀錄的保留檔案的可公開清單，否則取 `PreparedImport.public_columns`
-  - 洩漏掃描：`LEADER_DOES` 加這個端點，請求帶有記號的檔案而且要成功；只放行它的 `INSERT`、`INSERT … SELECT`、計數與定版既有的敘述，以及取 `public`、`columns` 這兩個字面鍵；反例是單獨 `SELECT` 受保護內容、讀整份 `content_digests`，都要抓到
-  - 先寫失敗的 `BT/integration/task/test_task_dataset_update.py`：`[05-03-S67]`、追加、移除其中一個、「移除唯一有發言者的檔案」「追加沒有發言者的檔案」「同時移除與追加」、退回草稿的任務、補上、`[03-03-S154]` 與名稱不變、標記設定保留、分類與審查的平台那一半、「儲存後順序仍照資料集」的後兩次、有保留與沒有保留檔案時各自有沒有進 `bulk_write`、03-03-S383、S384、S95 的平台那一半、虛構的類型。`pyproject.toml` 加最後兩條放行，條數的測試同時改成 spec backend-code-boundaries 的數目。驗證：該檔、`test_task_create_dataset*.py`、`test_dataset_leak_scan.py` 兩輪通過；「後端檢查」
+  - `field_order[]`：取第一個有紀錄的保留檔案的可公開清單；沒有保留檔案，或保留的檔案都沒有紀錄時，取 `PreparedImport.public_columns`
+  - 洩漏掃描：`LEADER_DOES` 加這個端點，請求帶有記號的檔案而且要成功；只放行它的 `INSERT`、`INSERT … SELECT`、計數與定版既有的敘述，取 `public`、`columns` 這兩個字面鍵，以及取 `source_byte_size`（不含 `source_name`）；反例是單獨 `SELECT` 受保護內容、讀整份 `content_digests`、讀檔名，都要抓到
+  - 被拒絕的換檔：只放行 `updateTaskDataset` 的錯誤位置以 `payload.dataset.files.<序號>` 開頭，以及沒有 `payload.` 而代碼是 `missing_value` 的 `dataset.files.<來源順序>.records.<行序>`；反例是沒有 `payload.` 而代碼不是 `missing_value` 的位置，要抓到
+  - 先寫失敗的 `BT/integration/task/test_task_dataset_update.py`：`[05-03-S67]`、追加、移除其中一個、「移除唯一有發言者的檔案」「追加沒有發言者的檔案」「同時移除與追加」、退回草稿的任務、補上、`[03-03-S154]` 與名稱不變、標記設定保留、分類與審查的平台那一半、「儲存後順序仍照資料集」的後兩次、保留的檔案都沒有紀錄時順序取自新檔案、有保留與沒有保留檔案時各自有沒有進 `bulk_write`、03-03-S383、S384、S95 的平台那一半、虛構的類型。`pyproject.toml` 加最後兩條放行，條數的測試同時改成 spec backend-code-boundaries 的數目。驗證：該檔、`test_task_create_dataset*.py`、`test_dataset_leak_scan.py` 兩輪通過；「後端檢查」
 - [ ] 4.5 失敗與同時：先寫失敗的 `BT/integration/task/test_task_dataset_update_rollback.py`，以驅動邊界讓第 n 句寫入與提交失敗（D13），逐一比對任務列、設定版本數、資料集五張表、稽核與兩個檔案目錄，再以同一個 `revision` 重送一次成功：`[05-03-S69]`、`[05-03-S70]`、`[05-03-S71]`、「提交的結果不明時不誤刪」；先數寫入點，數目改變而沒有測到就失敗。再寫 `test_task_dataset_update_races.py`：「兩個人同時換檔」「收檔案之前就知道過時」「換檔與發布同時」兩種先後、「上傳到一半權限改變」；另在 SQLite 驗換檔寫到一半時，任務列表與 `getTaskDataset` 不必等就回 `200`。驗證：兩輪通過；races 在 PostgreSQL 連跑 10 次沒有偶發失敗 [@backend-developer]
 - [ ] 4.6 「重新產生契約」；依實作校正 `backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，把這三份「規劃中」的節併進正文，類別圖與 Sequence 照程式。驗證：`test_exported_document.py`、`pnpm check:specs`、「後端檢查」；`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪通過 [@backend-developer]
 - [ ] 4.7 `frontend/nginx.conf`：換資料集的路徑 610 MB、不緩衝、收與等 300 秒；影響試算加進既有的 3m 那一段，兩個讀取不必改。先在 `scripts/tests/ci-workflow.test.mjs` 旁新增 `nginx-task-limits.test.mjs` 寫失敗的比對：兩個路徑的上限與其他路徑沒有放寬。驗證：該檔通過；兩種編排從公開入口各送一次 400 MB 換檔得到 `200`、611 MB 得到 `413` [@backend-developer]
@@ -167,7 +168,7 @@
 
 ## 12. 洩漏、部署與量測
 
-- [ ] 12.1 `BT/integration/test_dataset_leak_scan.py` 補齊每一種會失敗的換檔，並確認例外只有 3.2、3.3、4.2 到 4.4 寫出來的那幾種（端點都已在各自的工作登記）：`[03-02-S254]` 的本單部分、「專案負責人也拿不到」「換檔的紀錄沒有內容」、不存在與受保護的欄位得到同一個答案。先讓一個端點回記號，測試要抓到。驗證：兩輪通過 [@backend-developer]
+- [ ] 12.1 `BT/integration/test_dataset_leak_scan.py` 補齊每一種會失敗的換檔，並確認例外只有 3.2、3.3、4.2 到 4.4 寫出來的那幾種，每一種都有反例：影響試算與換檔只多讀檔案大小、不讀檔名，錯誤位置只放行 4.2 與 4.4 寫的形式（端點都已在各自的工作登記）：`[03-02-S254]` 的本單部分、「專案負責人也拿不到」「換檔的紀錄沒有內容」、不存在與受保護的欄位得到同一個答案。先讓一個端點回記號，測試要抓到。驗證：兩輪通過 [@backend-developer]
 - [ ] 12.2 用 4.8 的腳本在兩種編排再量一次，條件與停止條件相同；另量建立與換檔同時各送一個，先在 `measure-dataset-import.test.mjs` 加失敗的判斷。驗證：結束碼 0，數字留給 `acceptance.md` [@backend-developer]
 - [ ] 12.3 `docs/development/workflow/local-development.mdx` 與 `CHANGELOG.md`：三個 BREAKING 端點、前後端一起部署的順序、入口要放寬的路徑、每換一次檔多一份資料、舊草稿怎麼補、已存在的範例任務要先移除才會重建。驗證：`pnpm check:specs`、`pnpm format:check`；照文件在正式層的編排由 #1199 的映像升級並回滾一次，貼出輸出 [@technical-writer]
 

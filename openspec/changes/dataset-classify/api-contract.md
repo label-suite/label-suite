@@ -117,7 +117,7 @@
 
 - 新舊檔案合起來算上限：10 個、400 MB、2 到 200,000 筆。上限從 `getTaskSettingsOptions` 的 `limits` 讀：它看的是任務詳情的權限，而 `getTaskCreationOptions` 要「新增任務」的權限，沒有那個權限的負責人會得到 `403`。
 - 新檔案的第一層欄位要和保留的檔案完全相同，含受保護的欄位。
-- `classification.public` 要照畫面上欄位的順序送：全部是新檔案時，第一個有紀錄的檔案的這份清單決定 `fieldOrder`。有保留的檔案時沿用原本的順序。
+- `classification.public` 要照畫面上欄位的順序送：保留的檔案裡有紀錄時沿用原本的順序；沒有保留檔案，或保留的都是零筆時，由第一個有紀錄的新檔案的這份清單決定 `fieldOrder`。
 - `fieldRoles.<i>` 的 `<i>` 是**送出的 JSON 文字**裡第幾個鍵。瀏覽器會把整數樣子的鍵排到最前面，所以畫面要用送出的那個物件對回欄位，不要用欄位表的位置。
 - 已匯入的檔案不能改分類；要改就不保留它，重新上傳。
 - 沒有 `datasetRecordCount`、`samplingValue` 與項目名稱：筆數由平台數，另外兩樣由平台決定。
@@ -510,7 +510,7 @@ JSON，至多 2 MB，全部必填。
 | :--- | :------------- | :--------------- | :------------- | :--------------------------------------------------------------------------------------------- |
 | body | `listTitle`    | string，nullable | 是（**新增**） | 同 `updateTaskDataset`                                                                         |
 | body | `fieldRoles`   | object           | 是             | 改成可以是綁定版本裡可公開的任何欄位，不再限於存著的。這次才變成輸入或背景的，全部紀錄都要有值 |
-| body | `threadFields` | object，nullable | 是             | 對應有改時，四個子欄位至少在一則發言裡出現過                                                   |
+| body | `threadFields` | object，nullable | 是             | 對應有改時，四個子欄位至少在一則發言裡出現過（**新增**的檢查，和建立任務相同）                 |
 
 ### Response
 
@@ -524,12 +524,13 @@ JSON，至多 2 MB，全部必填。
 
 HTTP 與錯誤碼不變。`400 TASK_SETTINGS_INVALID` 多：
 
-| `field`                                                | `code`                                  | 意思                                     |
-| :----------------------------------------------------- | :-------------------------------------- | :--------------------------------------- |
-| `dataset`                                              | `dataset_required`                      | 任務沒有資料集（決定 5），只改名稱也一樣 |
-| `fieldRoles.<i>`、`listTitle`、`threadFields.<欄位名>` | `not_a_column`                          | 不是可以用的欄位                         |
-| `listTitle`                                            | `role_not_allowed`、`list_title_column` | 用途是輸出；沒有用途而且不是 `id`        |
-| `fieldRoles.<i>` 與 `dataset.files.<s>.records.<r>`    | `missing_value`                         | 同 `updateTaskDataset`                   |
+| `field`                                                | `code`                                  | 意思                                                                     |
+| :----------------------------------------------------- | :-------------------------------------- | :----------------------------------------------------------------------- |
+| `dataset`                                              | `dataset_required`                      | 任務沒有資料集（決定 5），只改名稱也一樣                                 |
+| `fieldRoles.<i>`、`listTitle`、`threadFields.column`   | `not_a_column`                          | 不是可以用的欄位                                                         |
+| `threadFields.text`、`.speaker`、`.turnId`、`.replyTo` | `not_a_column`                          | 任何一則發言都沒有這個子欄位；代碼與位置同 `createTask`，只少 `payload.` |
+| `listTitle`                                            | `role_not_allowed`、`list_title_column` | 用途是輸出；沒有用途而且不是 `id`                                        |
+| `fieldRoles.<i>` 與 `dataset.files.<s>.records.<r>`    | `missing_value`                         | 同 `updateTaskDataset`                                                   |
 
 `not_a_column` 的位置由 `fieldRoles` 改成 `fieldRoles.<i>`；清單標題的問題由 `fieldRoles` 改到 `listTitle`。
 
@@ -543,7 +544,7 @@ HTTP 與錯誤碼不變。`400 TASK_SETTINGS_INVALID` 多：
 - **模組（tag）**：`task`
 - **角色**：不變
 
-Request 與錯誤的改變同 `updateTaskBasicInfo`，但**不查缺值**，所以不會回 `missing_value`；Response 不變。沒有動到檔案才用它；動到檔案用 `createTaskDatasetImpact`。欄位遮蔽：無。測試集答案隔離：同上。
+Request 與錯誤的改變同 `updateTaskBasicInfo`，但**不查缺值與子欄位**，所以不會回 `missing_value`，也不會在 `threadFields` 的四個子欄位回 `not_a_column`；Response 不變。沒有動到檔案才用它；動到檔案用 `createTaskDatasetImpact`。欄位遮蔽：無。測試集答案隔離：同上。
 
 ## createTask
 
