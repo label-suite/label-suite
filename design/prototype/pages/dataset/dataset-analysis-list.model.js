@@ -20,6 +20,7 @@
   }
 
   var VALID_LIMITS = [20, 50, 100];
+  var DEMO_VIEWS = ['empty', 'skeleton'];
 
   function isNonEmptyString(value) {
     return typeof value === 'string' && value.trim().length > 0;
@@ -117,6 +118,8 @@
     limit: 20,
     offset: 0,
     loadFailed: !dataReady,
+    loading: false,
+    demoView: '',
   };
 
   function getOutputTypeMeta(outputType) {
@@ -145,10 +148,14 @@
     ].filter(Boolean).join(' ').toLowerCase();
   }
 
-  function getFilteredTasks(translateNested) {
-    var tasks = state.tasks.filter(function (task) {
+  function getListedTasks() {
+    return state.tasks.filter(function (task) {
       return membershipRoles(task).indexOf(LISTED_MEMBERSHIP_ROLE) !== -1;
     });
+  }
+
+  function getFilteredTasks(translateNested) {
+    var tasks = getListedTasks();
 
     if (state.outputType) {
       tasks = tasks.filter(function (task) {
@@ -202,13 +209,19 @@
     var requestedLimit = /^[0-9]+$/.test(rawLimit)
       ? Number.parseInt(rawLimit, 10)
       : NaN;
-    var rawPage = params.get('page') || '';
-    var requestedPage = /^[1-9][0-9]*$/.test(rawPage)
-      ? Number.parseInt(rawPage, 10)
-      : 1;
+    /* 位移是非負整數，不合法時回退成 0；超出結果範圍由 render() 收到最後一頁（規格 05-01 §查詢條件保留在網址 第 7 條）。 */
+    var rawOffset = params.get('offset') || '';
+    var requestedOffset = /^[0-9]+$/.test(rawOffset)
+      ? Number.parseInt(rawOffset, 10)
+      : 0;
 
     state.keyword = params.get('keyword') || '';
-    if (params.get('view') === 'empty') state.tasks = [];
+    /* PROTOTYPE-ONLY: view=empty 是一個可分析的任務都沒有；view=skeleton 停在載入中，方便檢視骨架列
+       （規格 05-01 §四種互斥的頁面狀態，與 task-list、annotation-list 的 view 同名）。syncUrl() 會留著 view，
+       否則已開著這一頁的頁籤時，側欄會把它當成同一頁、換回沒有 view 的網址。 */
+    if (DEMO_VIEWS.indexOf(params.get('view')) !== -1) state.demoView = params.get('view');
+    if (state.demoView === 'empty') state.tasks = [];
+    state.loading = state.demoView === 'skeleton';
     /* PROTOTYPE-ONLY demo switch (G-54): shows the load-failed state, so the
        design handoff can reproduce it. syncUrl() does not carry it over, so
        the Retry button (a reload) recovers, as a real retry would. */
@@ -222,7 +235,8 @@
     state.limit = VALID_LIMITS.indexOf(requestedLimit) !== -1
       ? requestedLimit
       : 20;
-    state.offset = (requestedPage - 1) * state.limit;
+    /* 分頁按鈕只走每頁筆數的倍數；落在一頁中間的位移收到那一頁的開頭，頁碼才與畫面上的列一致。 */
+    state.offset = Math.floor(requestedOffset / state.limit) * state.limit;
   }
 
   global.LabelSuiteDatasetAnalysisModel = {
@@ -232,6 +246,7 @@
     state: state,
     getOutputTypeMeta: getOutputTypeMeta,
     getOutputTypeLabel: getOutputTypeLabel,
+    getListedTasks: getListedTasks,
     getFilteredTasks: getFilteredTasks,
     getVisiblePaginationPages: getVisiblePaginationPages,
     parseInitialState: parseInitialState,
