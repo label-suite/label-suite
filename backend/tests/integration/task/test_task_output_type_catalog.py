@@ -79,7 +79,12 @@ async def test_the_english_catalog(client: httpx.AsyncClient, account_db: AsyncS
 @pytest.fixture
 def stand_in(app: FastAPI) -> Iterator[None]:
     catalog = OutputTypeCatalog.from_entries(
-        {"key": key, "group": "single", "name": {"zh-TW": key, "en": key.title()}}
+        {
+            "key": key,
+            "group": "single",
+            "name": {"zh-TW": key, "en": key.title()},
+            "iaa_metric": None,
+        }
         for key in ("free_text", "alpha", "beta")
     )
     # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped on purpose

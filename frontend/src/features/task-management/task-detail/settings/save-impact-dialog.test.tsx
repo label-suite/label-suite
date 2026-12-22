@@ -11,7 +11,14 @@ import { SaveImpactDialog } from "./save-impact-dialog";
 function renderDialog(dialog: Parameters<typeof SaveImpactDialog>[0]["dialog"]) {
   const onCancel = vi.fn();
   const onConfirm = vi.fn();
-  render(<SaveImpactDialog dialog={dialog} onCancel={onCancel} onConfirm={onConfirm} />);
+  render(
+    <SaveImpactDialog
+      dialog={dialog}
+      outputTypeName={(key) => `類型 ${key}`}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />,
+  );
   return { onCancel, onConfirm, user: userEvent.setup() };
 }
 
@@ -35,6 +42,35 @@ describe("SaveImpactDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "儲存並重設" }));
     expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it("影響確認列出會重設的目標門檻: one row per output type after the sample count", () => {
+    const warn = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    renderDialog({
+      kind: "reset",
+      resets: [
+        { setting: "samplingValue", current: 15, after: 18 },
+        { setting: "agreementThreshold", outputType: "a", current: 0.798, after: 0.8 },
+        { setting: "agreementThreshold", outputType: "b", current: 0.9, after: 0.75 },
+      ],
+    });
+
+    const cells = screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .map((cell) => cell.textContent),
+      );
+    expect(cells).toEqual([
+      ["每回合抽樣筆數", "每回合 15 筆", "每回合 18 筆"],
+      ["類型 a 目標門檻", "0.798", "0.80"],
+      ["類型 b 目標門檻", "0.90", "0.75"],
+    ]);
+    expect(screen.getByRole("button", { name: "取消" })).toHaveFocus();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("沒有值會被重設時照樣問: another wording, no table", async () => {

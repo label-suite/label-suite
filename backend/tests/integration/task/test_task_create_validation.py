@@ -77,10 +77,19 @@ async def test_a_missing_or_malformed_idempotency_key_is_invalid(
         (form_parts() + form_parts(), "payload"),
         (form_parts("{not json"), "payload"),
         (form_parts(payload(status="published")), "payload"),
+        (form_parts(payload(agreementThresholds=[])), "payload"),
         (form_parts(payload(samplingValue=True)), "payload.samplingValue"),
         (form_parts() + [("datasetFile", ("data.csv", b"text", "text/csv"))], ""),
     ],
-    ids=["no payload", "two payloads", "not json", "extra field", "boolean", "extra part"],
+    ids=[
+        "no payload",
+        "two payloads",
+        "not json",
+        "extra field",
+        "target thresholds",
+        "boolean",
+        "extra part",
+    ],
 )
 async def test_a_payload_that_breaks_the_contract_is_invalid(
     member: Browser,
@@ -89,7 +98,7 @@ async def test_a_payload_that_breaks_the_contract_is_invalid(
     parts: list[Any],
     field: str,
 ) -> None:
-    """Scenario: payload 不合契約."""
+    """Scenarios: payload 不合契約; 建立請求帶目標門檻被拒."""
     response = await send_create(member, parts=parts)
 
     body = assert_error(response, 422, "VALIDATION_FAILED")

@@ -9,14 +9,16 @@ rules, not schema, so they answer ``400`` with paths and codes only.
 import uuid
 from typing import Annotated
 
-from pydantic import Field, StrictBool, StrictInt, StrictStr
+from pydantic import Field, StrictBool, StrictFloat, StrictInt, StrictStr
 
 from app.core.schemas import RequestModel, ResponseModel
 from app.modules.task.schemas.settings import Revision
 
 __all__ = [
+    "AGREEMENT_THRESHOLDS_MAX_ENTRIES",
     "REVIEW_ROSTER_MAX_ENTRIES",
     "Int32",
+    "TaskAgreementThresholdEntry",
     "TaskGuidelineFields",
     "TaskReviewRosterEligibleData",
     "TaskReviewRosterData",
@@ -27,6 +29,9 @@ __all__ = [
 
 REVIEW_ROSTER_MAX_ENTRIES = 500
 """The most reviewers one roster save may list; more is ``422``."""
+
+AGREEMENT_THRESHOLDS_MAX_ENTRIES = 100
+"""The most target thresholds one sampling save may list; more is ``422``."""
 
 Int32 = Annotated[StrictInt, Field(ge=-(2**31), le=2**31 - 1)]
 """A strict integer within 32 bits; the range a rule accepts is checked as a rule."""
@@ -53,6 +58,19 @@ class TaskGuidelineFields(RequestModel):
     force_guideline: StrictBool
 
 
+class TaskAgreementThresholdEntry(RequestModel):
+    """The target threshold of one output type.
+
+    Attributes:
+        output_type: The output type's key; one of the task's that has a registered default
+            (a rule).
+        target_threshold: From 0 to 1 (a rule), with any number of decimals; stored as sent.
+    """
+
+    output_type: StrictStr
+    target_threshold: StrictFloat
+
+
 class TaskSamplingUpdate(RequestModel):
     """The sampling section as one save.
 
@@ -64,6 +82,9 @@ class TaskSamplingUpdate(RequestModel):
         isolation_enabled: Whether data isolation is on.
         confirm_isolation_off: Whether the caller confirmed turning isolation off; needed
             only for that change.
+        agreement_thresholds: Every target threshold of the task; an output type that is
+            not listed has none afterwards. Required, so a caller that does not know the
+            field cannot clear them; at most ``AGREEMENT_THRESHOLDS_MAX_ENTRIES``.
     """
 
     revision: Revision
@@ -71,6 +92,9 @@ class TaskSamplingUpdate(RequestModel):
     min_annotators: Int32
     isolation_enabled: StrictBool
     confirm_isolation_off: StrictBool = False
+    agreement_thresholds: Annotated[
+        list[TaskAgreementThresholdEntry], Field(max_length=AGREEMENT_THRESHOLDS_MAX_ENTRIES)
+    ]
 
 
 class TaskReviewRosterEntry(RequestModel):

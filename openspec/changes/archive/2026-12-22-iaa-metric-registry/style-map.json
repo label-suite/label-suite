@@ -1,0 +1,470 @@
+{
+  "views": [
+    {
+      "name": "檢視 三種輸出類型",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=sampling&task_id=T013"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] absa-va']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "role=tab[name='抽樣設定']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "指標列",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-row:has(> .kv-dl-key:text-is('實體辨識'))",
+          "frontend": "[data-testid=settings-row]:has([data-testid=settings-row-label]:text-is('實體辨識'))",
+          "exceptions": [
+            {
+              "id": "P1",
+              "properties": {
+                "padding": "0px 0px 8px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "指標列類型名稱",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-key:text-is('實體辨識')",
+          "frontend": "[data-testid=settings-row-label]:text-is('實體辨識')"
+        },
+        {
+          "name": "指標列內容",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-row:has(> .kv-dl-key:text-is('實體辨識')) >> .kv-dl-value",
+          "frontend": "[data-testid=settings-row]:has([data-testid=settings-row-label]:text-is('實體辨識')) >> [data-testid=settings-row-value]"
+        }
+      ]
+    },
+    {
+      "name": "檢視 三種輸出類型（手機）",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=sampling&task_id=T013"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] absa-va']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "role=tab[name='抽樣設定']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "指標列",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-row:has(> .kv-dl-key:text-is('實體辨識'))",
+          "frontend": "[data-testid=settings-row]:has([data-testid=settings-row-label]:text-is('實體辨識'))",
+          "exceptions": [
+            {
+              "id": "P1",
+              "properties": {
+                "padding": "0px 0px 8px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "指標列類型名稱",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-key:text-is('實體辨識')",
+          "frontend": "[data-testid=settings-row-label]:text-is('實體辨識')"
+        },
+        {
+          "name": "指標列內容",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-row:has(> .kv-dl-key:text-is('實體辨識')) >> .kv-dl-value",
+          "frontend": "[data-testid=settings-row]:has([data-testid=settings-row-label]:text-is('實體辨識')) >> [data-testid=settings-row-value]"
+        }
+      ]
+    },
+    {
+      "name": "檢視 還沒有門檻",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=sampling&task_id=T006"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] sequence-tagging']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "role=tab[name='抽樣設定']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "指標列",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-row:has(> .kv-dl-key:text-is('序列標註'))",
+          "frontend": "[data-testid=settings-row]:has([data-testid=settings-row-label]:text-is('序列標註'))",
+          "exceptions": [
+            {
+              "id": "P1",
+              "properties": {
+                "padding": "0px 0px 8px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "指標列類型名稱",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-key:text-is('序列標註')",
+          "frontend": "[data-testid=settings-row-label]:text-is('序列標註')"
+        },
+        {
+          "name": "指標列內容",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-row:has(> .kv-dl-key:text-is('序列標註')) >> .kv-dl-value",
+          "frontend": "[data-testid=settings-row]:has([data-testid=settings-row-label]:text-is('序列標註')) >> [data-testid=settings-row-value]"
+        }
+      ]
+    },
+    {
+      "name": "檢視 沒有自動指標",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=sampling&task_id=T009"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] free-text']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "role=tab[name='抽樣設定']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "指標列",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-row:has(> .kv-dl-key:text-is('自由文字'))",
+          "frontend": "[data-testid=settings-row]:has([data-testid=settings-row-label]:text-is('自由文字'))",
+          "exceptions": [
+            {
+              "id": "P1",
+              "properties": {
+                "padding": "0px 0px 8px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "指標列類型名稱",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-key:text-is('自由文字')",
+          "frontend": "[data-testid=settings-row-label]:text-is('自由文字')"
+        },
+        {
+          "name": "指標列內容",
+          "prototype": "#samplingIaaSummaryList >> .kv-dl-row:has(> .kv-dl-key:text-is('自由文字')) >> .kv-dl-value",
+          "frontend": "[data-testid=settings-row]:has([data-testid=settings-row-label]:text-is('自由文字')) >> [data-testid=settings-row-value]"
+        }
+      ]
+    },
+    {
+      "name": "編輯 兩種輸出類型",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=sampling&task_id=T010",
+        "steps": [
+          {
+            "click": "#samplingEditBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "role=tab[name='抽樣設定']"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "抽樣筆數標籤",
+          "prototype": "#samplingValueLabel",
+          "frontend": "label[for=sampling-value]"
+        },
+        {
+          "name": "說明鈕",
+          "prototype": "#samplingValueHelp",
+          "frontend": "[data-slot=tooltip-trigger]"
+        },
+        {
+          "name": "最少標記者數標籤",
+          "prototype": "#minAnnotatorsInputLabel",
+          "frontend": "label[for=sampling-min-annotators]"
+        },
+        {
+          "name": "類型標題",
+          "prototype": ".sampling-iaa-type-row:has-text('實體辨識') >> .field-label >> nth=0",
+          "frontend": "role=group[name=/^實體辨識/] >> [data-testid=iaa-metric-title]"
+        },
+        {
+          "name": "指標名稱",
+          "prototype": ".sampling-iaa-type-row:has-text('實體辨識') >> .status-hint",
+          "frontend": "role=group[name=/^實體辨識/] >> [data-testid=iaa-metric-name]",
+          "exceptions": [
+            {
+              "id": "P2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "門檻標籤",
+          "prototype": ".sampling-iaa-type-row:has-text('實體辨識') >> .sampling-iaa-target-label",
+          "frontend": "role=group[name=/^實體辨識/] >> label"
+        },
+        {
+          "name": "門檻輸入框",
+          "prototype": ".sampling-iaa-type-row:has-text('實體辨識') >> .iaa-override-input",
+          "frontend": "role=textbox[name='目標門檻 - 實體辨識']",
+          "exceptions": [
+            {
+              "id": "P3",
+              "properties": {
+                "padding": "0px 12px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "編輯 兩種輸出類型（手機）",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=sampling&task_id=T010",
+        "steps": [
+          {
+            "click": "#samplingEditBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "role=tab[name='抽樣設定']"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "抽樣筆數標籤",
+          "prototype": "#samplingValueLabel",
+          "frontend": "label[for=sampling-value]"
+        },
+        {
+          "name": "說明鈕",
+          "prototype": "#samplingValueHelp",
+          "frontend": "[data-slot=tooltip-trigger]"
+        },
+        {
+          "name": "最少標記者數標籤",
+          "prototype": "#minAnnotatorsInputLabel",
+          "frontend": "label[for=sampling-min-annotators]"
+        },
+        {
+          "name": "類型標題",
+          "prototype": ".sampling-iaa-type-row:has-text('實體辨識') >> .field-label >> nth=0",
+          "frontend": "role=group[name=/^實體辨識/] >> [data-testid=iaa-metric-title]"
+        },
+        {
+          "name": "指標名稱",
+          "prototype": ".sampling-iaa-type-row:has-text('實體辨識') >> .status-hint",
+          "frontend": "role=group[name=/^實體辨識/] >> [data-testid=iaa-metric-name]",
+          "exceptions": [
+            {
+              "id": "P2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "門檻標籤",
+          "prototype": ".sampling-iaa-type-row:has-text('實體辨識') >> .sampling-iaa-target-label",
+          "frontend": "role=group[name=/^實體辨識/] >> label"
+        },
+        {
+          "name": "門檻輸入框",
+          "prototype": ".sampling-iaa-type-row:has-text('實體辨識') >> .iaa-override-input",
+          "frontend": "role=textbox[name='目標門檻 - 實體辨識']",
+          "exceptions": [
+            {
+              "id": "P3",
+              "properties": {
+                "padding": "0px 12px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "編輯 還沒有門檻",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=sampling&task_id=T006",
+        "steps": [
+          {
+            "click": "#samplingEditBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] sequence-tagging']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "role=tab[name='抽樣設定']"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "類型標題",
+          "prototype": ".sampling-iaa-type-row:has-text('序列標註') >> .field-label >> nth=0",
+          "frontend": "role=group[name=/^序列標註/] >> [data-testid=iaa-metric-title]"
+        },
+        {
+          "name": "指標名稱",
+          "prototype": ".sampling-iaa-type-row:has-text('序列標註') >> .status-hint",
+          "frontend": "role=group[name=/^序列標註/] >> [data-testid=iaa-metric-name]",
+          "exceptions": [
+            {
+              "id": "P2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "編輯 沒有自動指標",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=sampling&task_id=T009",
+        "steps": [
+          {
+            "click": "#samplingEditBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] free-text']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "role=tab[name='抽樣設定']"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "類型標題",
+          "prototype": ".sampling-iaa-type-row:has-text('自由文字') >> .field-label >> nth=0",
+          "frontend": "role=group[name=/^自由文字/] >> [data-testid=iaa-metric-title]"
+        },
+        {
+          "name": "指標名稱",
+          "prototype": ".sampling-iaa-type-row:has-text('自由文字') >> .status-hint",
+          "frontend": "role=group[name=/^自由文字/] >> [data-testid=iaa-metric-name]",
+          "exceptions": [
+            {
+              "id": "P2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

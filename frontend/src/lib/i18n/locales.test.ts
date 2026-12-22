@@ -700,3 +700,15 @@ describe("disabled navigation and no-task-role dashboard copy (sidebar-task-role
     }
   });
 });
+
+describe("agreement metric names (iaa-metric-registry)", () => {
+  // The words the registered metrics' names are built on, in both languages.
+  it.each(["Krippendorff", "ICC", "Intraclass", "Pairwise"])(
+    "holds no metric name in any locale file: the platform supplies them (%s)",
+    (word) => {
+      for (const [path, tree] of Object.entries(files)) {
+        expect(JSON.stringify(tree), `${path} holds ${word}`).not.toContain(word);
+      }
+    },
+  );
+});

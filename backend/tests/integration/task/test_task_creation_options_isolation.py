@@ -43,7 +43,7 @@ def _shipped_settings(*keys: str) -> dict[str, Any]:
 async def test_an_annotator_reads_the_options_without_any_answer(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Scenario: 以標記員身分讀建立選項取不到答案."""
+    """Scenarios: 以標記員身分讀建立選項取不到答案; 標記員從建立選項只讀得到平台設定."""
     creator = await add_creator(account_db)
     config = {
         **DEFAULT_CONFIG,
@@ -51,6 +51,8 @@ async def test_an_annotator_reads_the_options_without_any_answer(
         "sample": {"text": "A sentence", "gold_label": GOLD},
     }
     task = await add_task(account_db, created_by=creator, name="Gold task", config=config)
+    task.target_agreement_overrides = {"entity_recognition": 0.4321}
+    await account_db.commit()
     annotator = await sign_in(client, account_db, "a@example.com", Role(task.id, "annotator"))
 
     response = await annotator.request("GET", OPTIONS)
@@ -60,8 +62,14 @@ async def test_an_annotator_reads_the_options_without_any_answer(
     assert set(body["data"]) == {"categories", "inputTypes", "autoInputGuess", "limits"}
     assert_no_answer(body, task.id)
     serialized = json.dumps(body, ensure_ascii=False)
-    for word in ("gold_label", GOLD, "A sentence", "Gold task"):
+    for word in ("gold_label", GOLD, "A sentence", "Gold task", "0.4321"):
         assert word not in serialized
+    for word in ("targetThreshold", "effectiveThreshold"):
+        assert word not in serialized
+    metrics = {
+        o["key"]: o["agreementMetric"] for c in body["data"]["categories"] for o in c["outputTypes"]
+    }
+    assert metrics["entity_recognition"]["defaultThreshold"] == 0.8
     fields = [
         field
         for category in body["data"]["categories"]
@@ -83,7 +91,14 @@ async def test_an_annotator_reads_the_options_without_any_answer(
 @pytest.fixture
 def stand_in(app: FastAPI) -> Iterator[None]:
     catalog = OutputTypeCatalog.from_entries(
-        [{"key": "single_label", "group": "single", "name": {"zh-TW": "單標", "en": "One"}}]
+        [
+            {
+                "key": "single_label",
+                "group": "single",
+                "name": {"zh-TW": "單標", "en": "One"},
+                "iaa_metric": None,
+            }
+        ]
     )
     options = TaskCreationOptions.from_data(
         {
@@ -135,7 +150,7 @@ async def test_the_options_follow_the_configuration_without_code_changes(
         }
     ]
     assert [{k: v for k, v in o.items() if k != "settings"} for o in output_types] == [
-        {"key": "single_label", "name": "One"}
+        {"key": "single_label", "name": "One", "agreementMetric": None}
     ]
     settings = output_types[0]["settings"]
     assert settings["preview"] == "single_choice"
@@ -175,12 +190,17 @@ SENTIMENT_TEMPLATE = {
 """The stand-in ``sentiment_score``'s own template."""
 
 
-@pytest.fixture
-def sentiment_score(app: FastAPI) -> Iterator[None]:
-    """A catalog, categories and declarations with ``sentiment_score``, like single dimension."""
-    keys = ("single_dimension", "sentiment_score")
+def _service_with(added_key: str, metric: dict[str, Any] | None) -> TaskCreationService:
+    """Return a service that offers ``added_key`` as well, like single dimension."""
+    keys = ("single_dimension", added_key)
     catalog = OutputTypeCatalog.from_entries(
-        {"key": key, "group": "scoring", "name": {"zh-TW": key, "en": key}} for key in keys
+        {
+            "key": key,
+            "group": "scoring",
+            "name": {"zh-TW": key, "en": key},
+            "iaa_metric": metric if key == added_key else None,
+        }
+        for key in keys
     )
     options = TaskCreationOptions.from_data(
         {
@@ -203,10 +223,16 @@ def sentiment_score(app: FastAPI) -> Iterator[None]:
     data = _shipped_settings("single_dimension")
     added = copy.deepcopy(data["outputTypes"][0])
     data["outputTypes"].append(
-        {**added, "key": "sentiment_score", "previewOrder": 65, "template": SENTIMENT_TEMPLATE}
+        {**added, "key": added_key, "previewOrder": 65, "template": SENTIMENT_TEMPLATE}
     )
     settings = OutputSettingsCatalog.from_data(data, catalog)
-    service = TaskCreationService(options=options, catalog=catalog, settings=settings)
+    return TaskCreationService(options=options, catalog=catalog, settings=settings)
+
+
+@pytest.fixture
+def sentiment_score(app: FastAPI) -> Iterator[None]:
+    """A catalog, categories and declarations with ``sentiment_score``, like single dimension."""
+    service = _service_with("sentiment_score", None)
     # nosemgrep: label-suite-test-dependency-overrides -- T4 options are config, swapped on purpose
     app.dependency_overrides[get_task_creation_service] = lambda: service
     yield
@@ -251,3 +277,32 @@ async def test_templates_are_keyed_by_output_type(
     assert settings["sentiment_score"]["template"] == SENTIMENT_TEMPLATE
     assert settings["single_dimension"]["template"] is None
     assert set(data) == {"categories", "inputTypes", "autoInputGuess", "limits"}
+
+
+@pytest.fixture
+def probe_output(app: FastAPI) -> Iterator[None]:
+    """A configuration that offers ``probe_output`` with a metric of its own."""
+    names = {"zh-TW": "測試指標", "en": "Test metric"}
+    service = _service_with("probe_output", {"name": names, "default_threshold": 0.6})
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 options are config, swapped on purpose
+    app.dependency_overrides[get_task_creation_service] = lambda: service
+    yield
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 options are config, swapped on purpose
+    app.dependency_overrides.pop(get_task_creation_service, None)
+
+
+@pytest.mark.usefixtures("probe_output")
+async def test_a_new_output_type_brings_its_own_metric(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 名單多一種輸出類型."""
+    member = await sign_in(client, account_db, "a@example.com")
+
+    response = await member.request("GET", OPTIONS, headers={"Accept-Language": "zh-TW"})
+
+    assert response.status_code == 200, response.text
+    output_types = response.json()["data"]["categories"][0]["outputTypes"]
+    assert {o["key"]: o["agreementMetric"] for o in output_types} == {
+        "single_dimension": None,
+        "probe_output": {"name": "測試指標", "defaultThreshold": 0.6},
+    }

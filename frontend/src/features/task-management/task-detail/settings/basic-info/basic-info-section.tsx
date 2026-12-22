@@ -25,6 +25,10 @@ export function BasicInfoSection() {
   const basics = useBasicInfoSave();
   const edit = editor.edit?.section === "basic" ? editor.edit : null;
 
+  const outputTypeName = (key: string) =>
+    options.categories.flatMap((category) => category.outputTypes).find((type) => type.key === key)
+      ?.name ?? key;
+
   const start = () => {
     const values = basicValuesOf(detail);
     editor.start({
@@ -80,6 +84,7 @@ export function BasicInfoSection() {
       )}
       <SaveImpactDialog
         dialog={basics.impact}
+        outputTypeName={outputTypeName}
         onCancel={basics.cancelImpact}
         onConfirm={() => {
           if (edit !== null) basics.confirmImpact(edit);

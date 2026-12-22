@@ -1,11 +1,16 @@
 """The platform's output-type catalog (task-list design 決策 5; clarification D2).
 
 ``output_types.json`` lists every output type in order: its ``key``, its tag ``group`` and
-its name in each supported language, and optionally the ``iaa_calculator`` that computes
-its trial-round IAA (``iaa_calculators.py``). It is the one source of the list, its order
-and its names; no code branches on a single output type (Hard Rule 5). The file is read and
-validated when this module is imported, so a broken catalog stops the service from
-starting instead of failing on a request.
+its name in each supported language, its ``iaa_metric``, and optionally the
+``iaa_calculator`` that computes its trial-round IAA (``iaa_calculators.py``). It is the one
+source of the list, its order and its names; no code branches on a single output type (Hard
+Rule 5). The file is read and validated when this module is imported, so a broken catalog
+stops the service from starting instead of failing on a request.
+
+``iaa_metric`` registers the agreement metric and its default threshold
+(iaa-metric-registry design D1). The three ways to write it are the three states an output
+type can be in: ``null`` (never an automatic metric), an object with only ``name`` (a
+metric without a threshold yet), and an object with ``name`` and ``default_threshold``.
 """
 
 import json
@@ -21,6 +26,7 @@ from app.modules.task.schemas import OutputTypeOption
 __all__ = [
     "CATALOG_FILE",
     "OUTPUT_TYPE_CATALOG",
+    "IaaMetric",
     "OutputTypeCatalog",
     "OutputTypeCatalogError",
     "get_output_type_catalog",
@@ -30,10 +36,25 @@ CATALOG_FILE = Path(__file__).resolve().parent / "output_types.json"
 """The catalog data file shipped with the task module."""
 
 _KEY = re.compile(r"[a-z_]+")
+_METRIC_FIELDS = frozenset({"name", "default_threshold"})
 
 
 class OutputTypeCatalogError(Exception):
     """The catalog data breaks a rule; the message names every problem found."""
+
+
+@dataclass(frozen=True)
+class IaaMetric:
+    """The agreement metric registered for one output type.
+
+    Attributes:
+        names: The metric's name in each supported language.
+        default_threshold: The platform's threshold, 0 to 1; ``None`` when the output type
+            has no threshold yet. Never replace that ``None`` with a number.
+    """
+
+    names: Mapping[str, str]
+    default_threshold: float | None
 
 
 @dataclass(frozen=True)
@@ -42,6 +63,50 @@ class _OutputType:
     group: str
     names: Mapping[str, str]
     iaa_calculator: str | None
+    iaa_metric: IaaMetric | None
+
+
+def _is_threshold(value: object) -> bool:
+    """Return whether ``value`` is a number from 0 to 1; a boolean and NaN are not."""
+    return isinstance(value, int | float) and not isinstance(value, bool) and 0 <= value <= 1
+
+
+def _metric_problems(entry: Mapping[str, Any]) -> list[str]:
+    """Return what is wrong with the ``iaa_metric`` of one raw entry."""
+    if "iaa_metric" not in entry:
+        return ["has no iaa_metric; write null when it never has an automatic metric"]
+    metric = entry["iaa_metric"]
+    if metric is None:
+        return []
+    if not isinstance(metric, Mapping):
+        return ["has an iaa_metric that is neither null nor an object"]
+    # A misspelt field must not read as "no threshold yet".
+    problems = [
+        f"has an unknown iaa_metric field {field!r}"
+        for field in metric
+        if field not in _METRIC_FIELDS
+    ]
+    names = metric.get("name")
+    for locale in SUPPORTED_LOCALES:
+        name = names.get(locale) if isinstance(names, Mapping) else None
+        if not isinstance(name, str) or not name:
+            problems.append(f"has no {locale} iaa_metric name")
+    if "default_threshold" in metric and not _is_threshold(metric["default_threshold"]):
+        problems.append(
+            "has a default_threshold that is not a number from 0 to 1; "
+            "leave the field out when there is no threshold yet"
+        )
+    return problems
+
+
+def _metric(raw: Mapping[str, Any] | None) -> IaaMetric | None:
+    """Build the metric from a raw ``iaa_metric`` that has no problems."""
+    if raw is None:
+        return None
+    return IaaMetric(
+        names={locale: raw["name"][locale] for locale in SUPPORTED_LOCALES},
+        default_threshold=float(raw["default_threshold"]) if "default_threshold" in raw else None,
+    )
 
 
 def _problems(index: int, entry: object) -> list[str]:
@@ -59,6 +124,7 @@ def _problems(index: int, entry: object) -> list[str]:
         calculator = entry["iaa_calculator"]
         if not isinstance(calculator, str) or not calculator:
             problems.append(f"entry {index} has an iaa_calculator that is not a name")
+    problems.extend(f"entry {index} ({key!r}) {problem}" for problem in _metric_problems(entry))
     names = entry.get("name")
     if not isinstance(names, Mapping):
         return [*problems, f"entry {index} has no names"]
@@ -83,9 +149,11 @@ class OutputTypeCatalog:
     def from_entries(cls, entries: Iterable[Any]) -> "OutputTypeCatalog":
         """Build a catalog from raw entries shaped like ``output_types.json``.
 
-        Each entry is ``{"key": ..., "group": ..., "name": {"zh-TW": ..., "en": ...}}``,
-        with an optional ``"iaa_calculator"`` name; further fields are allowed and ignored
-        here.
+        Each entry is ``{"key": ..., "group": ..., "name": {"zh-TW": ..., "en": ...},
+        "iaa_metric": ...}``, with an optional ``"iaa_calculator"`` name; further fields are
+        allowed and ignored here. ``iaa_metric`` is ``None`` or ``{"name": {"zh-TW": ...,
+        "en": ...}, "default_threshold": ...}`` with the threshold optional, and allows no
+        further field.
 
         Args:
             entries: The raw entries, in catalog order.
@@ -96,7 +164,8 @@ class OutputTypeCatalog:
         Raises:
             OutputTypeCatalogError: The list is empty, a key is not lower-case letters and
                 underscores or repeats, a group is missing, a supported language has no
-                name, or an ``iaa_calculator`` is not a non-empty string.
+                name, an ``iaa_calculator`` is not a non-empty string, or an ``iaa_metric``
+                is missing or breaks a rule above.
         """
         raw = list(entries)
         problems = [problem for i, entry in enumerate(raw) for problem in _problems(i, entry)]
@@ -116,6 +185,7 @@ class OutputTypeCatalog:
                     group=entry["group"],
                     names={locale: entry["name"][locale] for locale in SUPPORTED_LOCALES},
                     iaa_calculator=entry.get("iaa_calculator"),
+                    iaa_metric=_metric(entry["iaa_metric"]),
                 )
                 for entry in raw
             )
@@ -165,6 +235,16 @@ class OutputTypeCatalog:
         """
         output_type = self._by_key.get(key)
         return None if output_type is None else output_type.iaa_calculator
+
+    def iaa_metric(self, key: str) -> IaaMetric | None:
+        """Return the agreement metric registered for ``key``.
+
+        ``None`` when the output type never has an automatic metric, or when ``key`` is not
+        in the catalog. A metric without a threshold yet is an ``IaaMetric`` whose
+        ``default_threshold`` is ``None``.
+        """
+        output_type = self._by_key.get(key)
+        return None if output_type is None else output_type.iaa_metric
 
     def options(self, locale: str) -> tuple[OutputTypeOption, ...]:
         """Return every output type named in ``locale``, in catalog order.

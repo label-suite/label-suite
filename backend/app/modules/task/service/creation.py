@@ -32,6 +32,7 @@ from app.modules.task.output_settings import (
 )
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG, OutputTypeCatalog
 from app.modules.task.schemas import (
+    TaskAgreementMetricOption,
     TaskAutoInputGuess,
     TaskCategoryOption,
     TaskCreationLimits,
@@ -135,6 +136,15 @@ class TaskCreationService:
             else None,
         )
 
+    def _agreement_metric(self, key: str, locale: str) -> TaskAgreementMetricOption | None:
+        """Return the metric registered for ``key`` in ``locale``, or ``None``."""
+        metric = self._catalog.iaa_metric(key)
+        if metric is None:
+            return None
+        return TaskAgreementMetricOption(
+            name=metric.names[locale], default_threshold=metric.default_threshold
+        )
+
     @staticmethod
     def _input_type(entry: InputTypeEntry, locale: str) -> TaskInputTypeOption:
         """Return one input type in ``locale`` with its fallback item names, if any."""
@@ -153,8 +163,9 @@ class TaskCreationService:
             locale: A supported language, as resolved for the request.
 
         Returns:
-            The categories with their output types and their settings declarations, the
-            input types with their fallback item names, the guess rule and the limits.
+            The categories with their output types, each with its settings declaration and
+            agreement metric, the input types with their fallback item names, the guess
+            rule and the limits.
 
         Raises:
             KeyError: ``locale`` is not supported, or the options refer to a key the
@@ -173,6 +184,7 @@ class TaskCreationService:
                             key=key,
                             name=self._catalog.name(key, locale),
                             settings=self._settings(key, locale),
+                            agreement_metric=self._agreement_metric(key, locale),
                         )
                         for key in category.output_types
                     ],

@@ -39,7 +39,12 @@ function unseenOptions(): TaskCreationOptionsData {
         ...category,
         outputTypes: [
           ...category.outputTypes,
-          { key: "emotion_tree", name: "情緒樹", settings: { ...multi.settings, template } },
+          {
+            ...multi,
+            key: "emotion_tree",
+            name: "情緒樹",
+            settings: { ...multi.settings, template },
+          },
         ],
       };
     }),

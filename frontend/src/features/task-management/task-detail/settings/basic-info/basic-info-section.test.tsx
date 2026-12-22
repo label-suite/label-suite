@@ -203,6 +203,22 @@ describe("BasicInfoSection", () => {
     });
   });
 
+  it("names the thresholds from the settings options, a type just chosen included", async () => {
+    server.use(
+      impactHandler([
+        { setting: "agreementThreshold", outputType: "multi_label", current: 0.9, after: 0.8 },
+      ]).handler,
+    );
+    const { user } = renderSection();
+
+    await user.click(screen.getByRole("button", { name: "編輯基本資料" }));
+    await user.click(screen.getByRole("radio", { name: "多標籤" }));
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    const dialog = await screen.findByRole("alertdialog", { name: "儲存會重設抽樣設定" });
+    expect(within(dialog).getAllByRole("row")[1]).toHaveTextContent("多標籤 目標門檻0.900.80");
+  });
+
   it("試算之後設定又變了就再問一次", async () => {
     const write = basicInfoHandler(
       settingsError(409, "TASK_SETTINGS_RESET_UNCONFIRMED"),

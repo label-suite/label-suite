@@ -15,6 +15,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from tests.support.agreement import create_sequence_task, sampling_body, store_thresholds
 from tests.support.browser import Browser
 from tests.support.task_authz import ANSWER_WORDS, assert_status
 from tests.support.task_create import PDF, FilePart, config_for
@@ -152,6 +153,7 @@ async def test_an_annotator_alone_is_refused_by_the_writes_without_any_content(
         "minAnnotators": 3,
         "isolationEnabled": False,
         "confirmIsolationOff": True,
+        "agreementThresholds": [],
     }
     roster = {
         "revision": before["revision"],
@@ -197,3 +199,31 @@ async def test_the_roster_names_reach_only_the_member_managers(
         assert_status(response, 403, "PERMISSION_DENIED")
         for word in (*REFUSAL_WORDS, "task.members.manage", str(task_id), "@example.com"):
             assert word not in response.text
+
+
+async def test_an_annotator_never_learns_a_target_or_effective_threshold(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 標記員讀不到目標門檻與生效門檻; the leader's read is the control."""
+    leader, task_id = await create_sequence_task(client, account_db)
+    await store_thresholds(account_db, task_id, {"entity_recognition": 0.4321})
+    control = await leader.request("GET", detail_path(task_id))
+    words = ("0.4321", "agreementThresholds", "targetThreshold", "effectiveThreshold")
+    assert all(word in control.text for word in words)
+    before = control.json()["data"]
+    names = ("revision", "name", "categories", "inputType", "outputTypes", "fieldRoles")
+    draft = {name: before[name] for name in (*names, "threadFields")}
+    annotator = await sign_in(client, account_db, "n@example.com", Role(task_id, "annotator"))
+
+    responses = [
+        *await _reads(annotator, task_id),
+        await send(annotator, "POST", impact_path(task_id), draft),
+        await send(annotator, "PUT", sampling_path(task_id), sampling_body(before)),
+    ]
+
+    assert len(responses) == 4
+    for response in responses:
+        assert assert_status(response, 403, "PERMISSION_DENIED")["data"] is None
+        for word in words:
+            assert word not in response.text
+    assert await read_detail(leader, task_id) == before

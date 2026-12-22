@@ -88,12 +88,23 @@ async def test_the_sampling_save_never_echoes_a_key_or_value(
         "samplingValue": 12,
         "minAnnotators": 2,
         "isolationEnabled": True,
+        "agreementThresholds": [],
     }
 
     extra = await send(leader, "PUT", sampling_path(task_id), {**body, CANARY: 1})
     typed = await send(leader, "PUT", sampling_path(task_id), {**body, "samplingValue": CANARY})
     ranged = await send(
         leader, "PUT", sampling_path(task_id), {**body, "samplingValue": 987654, "minAnnotators": 1}
+    )
+    refused_type = {"outputType": CANARY, "targetThreshold": 987654}
+    thresholds = await send(
+        leader, "PUT", sampling_path(task_id), {**body, "agreementThresholds": [refused_type]}
+    )
+    extra_item = await send(
+        leader,
+        "PUT",
+        sampling_path(task_id),
+        {**body, "agreementThresholds": [{**refused_type, CANARY: 1}]},
     )
 
     assert [
@@ -105,9 +116,14 @@ async def test_the_sampling_save_never_echoes_a_key_or_value(
         ("samplingValue", "out_of_range"),
         ("minAnnotators", "below_minimum"),
     ]
-    for response in (extra, typed, ranged):
+    refused = assert_status(thresholds, 400, "TASK_SETTINGS_INVALID")
+    assert [(e["field"], e["code"]) for e in refused["errors"]] == [
+        ("agreementThresholds.0.outputType", "threshold_not_allowed")
+    ]
+    assert_status(extra_item, 422, "VALIDATION_FAILED")
+    for response in (extra, typed, ranged, thresholds, extra_item):
         assert CANARY not in response.text
-    assert "987654" not in ranged.text
+        assert "987654" not in response.text
 
 
 async def test_the_roster_save_never_echoes_a_key_or_membership(

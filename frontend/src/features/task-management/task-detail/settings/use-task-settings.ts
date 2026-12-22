@@ -33,10 +33,10 @@ import {
 } from "@/api/generated/label-suite";
 import type {
   TaskBasicInfoDraft,
+  TaskBasicInfoImpactData,
   TaskBasicInfoUpdate,
   TaskCreationOptionsData,
   TaskLabelConfigUpdate,
-  TaskSettingResetData,
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
 
@@ -205,7 +205,7 @@ export interface TaskSettingsSaves {
   /** Saves the label settings. */
   saveLabelConfig: (body: TaskLabelConfigUpdate) => Promise<SaveResult<TaskSettingsDetailData>>;
   /** Checks what a basics save would reset; nothing is written. */
-  checkImpact: (body: TaskBasicInfoDraft) => Promise<SaveResult<TaskSettingResetData[]>>;
+  checkImpact: (body: TaskBasicInfoDraft) => Promise<SaveResult<TaskBasicInfoImpactData["resets"]>>;
 }
 
 async function settle<T, R>(run: () => Promise<R>, pick: (answer: R) => T): Promise<SaveResult<T>> {
