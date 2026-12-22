@@ -30,13 +30,13 @@
 
 ## 2. 結果表與遷移
 
-- [ ] 2.1 新增 `backend/app/modules/task/models/trial_iaa_results.py` 的 `TaskTrialIaaResult`，由 `models/__init__.py` 匯出：六欄、PK 兼 FK CASCADE、CHECK 短名 `result_schema_version_positive`、JSON 欄 `JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")`、每表每欄有註解。先寫失敗的 `backend/tests/unit/task/test_trial_iaa_result_model.py`：約束名稱恰為 spec 列出的三個、不超過 63 字元、JSON 欄在兩種 dialect 都是 `none_as_null`。驗證：`uv run pytest tests/unit/task/test_trial_iaa_result_model.py`（D2；spec database-migration；sd §資料模型異動） [@dba]
-- [ ] 2.2 以 `uv run alembic revision -m "add trial IAA result table"` 建立接在 `cb38db9c3dd0` 之後的 revision：只 `CREATE TABLE`，downgrade 只 `DROP TABLE`，不改既有表、不寫資料。測試：
+- [x] 2.1 新增 `backend/app/modules/task/models/trial_iaa_results.py` 的 `TaskTrialIaaResult`，由 `models/__init__.py` 匯出：六欄、PK 兼 FK CASCADE、CHECK 短名 `result_schema_version_positive`、JSON 欄 `JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")`、每表每欄有註解。先寫失敗的 `backend/tests/unit/task/test_trial_iaa_result_model.py`：約束名稱恰為 spec 列出的三個、不超過 63 字元、JSON 欄在兩種 dialect 都是 `none_as_null`。驗證：`uv run pytest tests/unit/task/test_trial_iaa_result_model.py`（D2；spec database-migration；sd §資料模型異動） [@dba]
+- [x] 2.2 以 `uv run alembic revision -m "add trial IAA result table"` 建立接在 `cb38db9c3dd0` 之後的 revision：只 `CREATE TABLE`，downgrade 只 `DROP TABLE`，不改既有表、不寫資料。測試：
   - 新增 `backend/tests/integration/test_trial_iaa_result_migration.py`：revision 是唯一 head、`down_revision` 是 `cb38db9c3dd0`；spec 的五個 Scenario（空表與六欄、約束名稱、有結果時降回再升、擋下四種不合法的值、刪回合連帶刪結果）
   - `backend/tests/unit/test_check_constraints_match_migrations.py` 加這張表的 CHECK；`backend/tests/support/db_comments.py` 與 `backend/tests/unit/test_db_comments.py` 的已落地清單加這張表
   - `backend/tests/integration/conftest.py` 的 `clear_accounts` 先刪這張表；`backend/tests/integration/test_annotation_work_migration.py`、`test_task_creation_migration.py`、`test_audit_events_schema.py`、`backend/tests/integration/task/test_task_schema.py`、`backend/tests/integration/task/test_annotation_work_schema.py` 中釘住 head 或表集合的斷言依新 head 更新，不放寬成子集合比對；新表在斷言裡另外列出，不加進 `ANNOTATION_WORK_TABLES`（它指 `4ae0a68be1b3` 的九張表）
   - 驗證：以上檔案兩輪通過（D2） [@dba]
-- [ ] 2.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `docs/diagrams/architecture/database-schema.er.json`：`task_trial_iaa_result` 標 `` **已落地**：Alembic revision `<2.2 的 revision>` ``，開頭的已落地清單、張數與 ER 的 `meta.description` 同步，決策紀錄那一列的「規劃」改為現況，不一致處照實作改。驗證：`pnpm check:er`、`pnpm check:specs` 通過（D12） [@dba]
+- [x] 2.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `docs/diagrams/architecture/database-schema.er.json`：`task_trial_iaa_result` 標 `` **已落地**：Alembic revision `<2.2 的 revision>` ``，開頭的已落地清單、張數與 ER 的 `meta.description` 同步，決策紀錄那一列的「規劃」改為現況，不一致處照實作改。驗證：`pnpm check:er`、`pnpm check:specs` 通過（D12） [@dba]
 - [ ] 2.4 跑 `uv run pytest -m 'not redis and not lint'` 兩輪（PostgreSQL 0 skipped）、「契約零差異」與「靜態檢查」，確認與 api-contract 一致（D2） [@dba]
 
 ## 3. 替身開關的設定
@@ -45,7 +45,7 @@
 - [x] 3.2 `docker-compose.yml` 的 `backend` 與 `worker` 加 `IAA_STAND_IN_ENABLED: ${IAA_STAND_IN_ENABLED:-false}`，`scheduler` 與 `docker-compose.prod.yml` 不改；`.env.example` 加 `IAA_STAND_IN_ENABLED=false` 與 spec container-runtime「範例檔說明 IAA 替身的開關」要求的英文註解。`.github/workflows/ci.yml` 的 `compose` job 加 `jq` 斷言：Lite 層恰好 `backend`、`worker` 帶這個鍵且值為 `"false"`，正式層沒有服務帶它；先在 `scripts/tests/ci-workflow.test.mjs` 寫失敗的測試要求這兩條斷言存在（spec ci-quality-gates「IAA 替身的設定傳錯時 CI 失敗」）。驗證：`node --test scripts/tests/ci-workflow.test.mjs`；對 spec runtime-config「只有 Lite 層編排傳入 IAA 替身的設定」的三個 Scenario 各執行 `docker compose … config --format json` 並以 `jq` 比對，回報指令與輸出（D4；P1） [@backend-developer]
 - [x] 3.3 `e2e/playwright.config.ts` 自起的後端 `env` 加 `IAA_STAND_IN_ENABLED: "true"` 與一行英文說明，檔頭的說明補一句。先在 `e2e/static/e2e-static-checks.test.mjs` 寫失敗的測試，涵蓋 spec e2e-testing 的三個 Scenario（打開、環境設 `false` 不影響、對準 compose 時沒有這個字串）。驗證：`node --test e2e/static/e2e-static-checks.test.mjs`（D4；Q1） [@backend-developer]
 - [x] 3.4 依實作校正 `docs/diagrams/architecture/backend-modules.mdx` §設定 的 `IAA_STAND_IN_ENABLED` 列（拿掉「規劃」、只傳給 `backend` 與 `worker`）；跑「契約零差異」與「靜態檢查」，確認與 api-contract 一致；`pnpm check:specs` 通過（D4、D12） [@backend-developer]
-- [ ] 3.5 `docs/development/workflow/local-development.mdx` §想走真佇列時：把 `IAA_STAND_IN_ENABLED` 加進「後端與 worker 要設成同一組值」的清單，並寫明設了 `DATABASE_URL` 時不可打開；§環境變數 的表加 `IAA_STAND_IN_ENABLED` 一列：用途、預設 `false`（`.env.example` 也是 `false`）、設了 `DATABASE_URL` 而為 `true` 時拒絕啟動、誰讀（後端、worker、Lite 編排檔；正式層編排檔不傳）。驗證：`pnpm check:specs` 通過（D12） [@technical-writer]
+- [x] 3.5 `docs/development/workflow/local-development.mdx` §想走真佇列時：把 `IAA_STAND_IN_ENABLED` 加進「後端與 worker 要設成同一組值」的清單，並寫明設了 `DATABASE_URL` 時不可打開；§環境變數 的表加 `IAA_STAND_IN_ENABLED` 一列：用途、預設 `false`（`.env.example` 也是 `false`）、設了 `DATABASE_URL` 而為 `true` 時拒絕啟動、誰讀（後端、worker、Lite 編排檔；正式層編排檔不傳）。驗證：`pnpm check:specs` 通過（D12） [@technical-writer]
 
 ## 4. 計算介面、替身與選擇器
 
@@ -79,7 +79,7 @@
 
 - [ ] 8.1 新增 `backend/tests/integration/task/test_iaa_isolation.py`：spec「以標記員身分到不了計算狀態與結果」（同一個帳號先後讀任務列表、任務詳情與儀表板，比對有沒有兩個回合時欄位集合相同，回應沒有名稱含 `iaa` 的欄位、`0.8231`、`stand_in`、`stand-in/1` 或失敗代碼）與「介面描述沒有新增路徑也沒有 iaa 欄位」（只比對路徑、`operationId`、參數、schema 與屬性的名稱）；負向檢查各以一份含 `iaaStatus` 的樣本證明會失敗。驗證：該檔兩輪通過（D10；Hard Rule 6） [@backend-developer]
 - [ ] 8.2 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`：§試標 IAA 計算、§標記作業資料、§背景工作與寄信（`QUEUE_ERRORS`）、§資料庫雙層（`dialect_insert`）、§每日排程、§已知限制 中「規劃」的寫法改成現況，類別、路徑、失敗代碼、鎖的順序與實作一致；§決策紀錄 那一列改為實作紀錄。`error-codes.mdx`、`endpoint-authorization.mdx`、`frontend-routes.mdx` 不改。驗證：`pnpm check:specs` 通過（D12） [@backend-developer]
-- [ ] 8.3 `docs/development/rules/backend-agent-rules.mdx`：B4 補一句「試標 IAA 送不進佇列時立即記為算失敗，由人工重試；滿一小時沒結束的由每日工作記為算失敗」；B9 補一句「試標 IAA 的 task 重查工作狀態、回合、執行與設定版本，不重查觸發者的角色，因為計算是系統對回合做的事，結果不回給觸發者」；決策紀錄加一列，連到 #767。其他規則不改。驗證：`pnpm check:specs` 通過（SD-1、SD-2、P2） [@technical-writer]
+- [x] 8.3 `docs/development/rules/backend-agent-rules.mdx`：B4 補一句「試標 IAA 送不進佇列時立即記為算失敗，由人工重試；滿一小時沒結束的由每日工作記為算失敗」；B9 補一句「試標 IAA 的 task 重查工作狀態、回合、執行與設定版本，不重查觸發者的角色，因為計算是系統對回合做的事，結果不回給觸發者」；決策紀錄加一列，連到 #767。其他規則不改。驗證：`pnpm check:specs` 通過（SD-1、SD-2、P2） [@technical-writer]
 - [ ] 8.4 跑「契約零差異」與「靜態檢查」，確認與 api-contract 一致（D10） [@backend-developer]
 
 ## 9. 最後的完整檢查
