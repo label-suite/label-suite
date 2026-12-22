@@ -3966,7 +3966,7 @@
       },
       "TaskDatasetSourceData": {
         "additionalProperties": false,
-        "description": "One source file.\n\nAttributes:\n    ordinal: Its source order, from 1.\n    name: Its file name.\n    digest: A digest under the platform's key and a random salt; not the file's SHA-256,\n        and another one even for the same file sent again.\n    record_path: Where the records are in it: ``$`` or an RFC 6901 pointer.\n    preprocessing_version: The version of the platform's reading rules.\n    item_count: How many records were taken from it; may be 0.",
+        "description": "One source file.\n\nAttributes:\n    ordinal: Its source order, from 1.\n    digest: A digest under the platform's key and a random salt; not the file's SHA-256,\n        and another one even for the same file sent again.\n    record_path: Where the records are in it: ``$`` or an RFC 6901 pointer.\n    preprocessing_version: The version of the platform's reading rules.\n    item_count: How many records were taken from it; may be 0.",
         "properties": {
           "digest": {
             "title": "Digest",
@@ -3975,10 +3975,6 @@
           "itemCount": {
             "title": "Itemcount",
             "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
           },
           "ordinal": {
             "title": "Ordinal",
@@ -3995,7 +3991,6 @@
         },
         "required": [
           "ordinal",
-          "name",
           "digest",
           "recordPath",
           "preprocessingVersion",

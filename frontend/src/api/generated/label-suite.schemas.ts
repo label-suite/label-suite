@@ -1934,7 +1934,6 @@ export interface TaskCreatorData {
  *
  * Attributes:
  *     ordinal: Its source order, from 1.
- *     name: Its file name.
  *     digest: A digest under the platform's key and a random salt; not the file's SHA-256,
  *         and another one even for the same file sent again.
  *     record_path: Where the records are in it: ``$`` or an RFC 6901 pointer.
@@ -1944,7 +1943,6 @@ export interface TaskCreatorData {
 export interface TaskDatasetSourceData {
   digest: string;
   itemCount: number;
-  name: string;
   ordinal: number;
   preprocessingVersion: string;
   recordPath: string;

@@ -15,8 +15,8 @@
 #### Scenario: 來源資訊只有專案負責人讀得到
 
 - **WHEN** 專案負責人、審核員、標記員、沒有任務角色的系統管理員各讀一次；另以有授權的背景計分工作與匯入程序讀取受限來源參照
-- **THEN** 四個人依序是 `200`、`403`、`403`、`404`；只有專案負責人的回應有來源名稱、來源摘要碼、紀錄路徑與前處理版本
-- **AND** 受限來源參照只有後兩者讀得到，專案負責人的回應裡沒有這個欄位
+- **THEN** 四個人依序是 `200`、`403`、`403`、`404`；只有專案負責人的回應有來源摘要碼、紀錄路徑與前處理版本
+- **AND** 受限來源參照只有後兩者讀得到，專案負責人的回應裡沒有這個欄位；四個人的回應都沒有來源名稱與檔案大小
 
 #### Scenario: 那一格被關掉
 
@@ -30,7 +30,7 @@
 
 ### Requirement: 回應只有版本與來源的識別資訊
 
-成功的回應 SHALL 帶 `Cache-Control: private, no-store`，`data` 恰有 `version`。`version` 恰有 `datasetId`、`versionId`、`versionNo`、`parentVersionNo`、`state`、`digest`、`createdAt`、`sealedAt`、`itemCount`、`sources`；`sources` 依來源順序，每項恰有 `ordinal`、`name`、`digest`、`recordPath`、`preprocessingVersion`、`itemCount`。兩種 `digest` 只認得這一個版本，MUST NOT 能用來判斷兩個任務的內容是否相同。
+成功的回應 SHALL 帶 `Cache-Control: private, no-store`，`data` 恰有 `version`。`version` 恰有 `datasetId`、`versionId`、`versionNo`、`parentVersionNo`、`state`、`digest`、`createdAt`、`sealedAt`、`itemCount`、`sources`；`sources` 依來源順序，每項恰有 `ordinal`、`digest`、`recordPath`、`preprocessingVersion`、`itemCount`。兩種 `digest` 只認得這一個版本，MUST NOT 能用來判斷兩個任務的內容是否相同。來源檔的檔名與大小只有專案負責人在編輯草稿任務的基本資料時讀得到（05-03-S68，由 #1200 提供），本端點與本單的其他回應 MUST NOT 帶它們，對專案負責人也一樣。
 
 來源：規格 05-03 §資料欄位、§誰讀得到什麼；api-contract §getTaskDatasetLineage。
 
@@ -38,7 +38,7 @@
 
 - **WHEN** 任務綁定第 1 版，第一個來源檔 98 筆、第二個零筆，專案負責人讀取
 - **THEN** `version` 的 `versionNo` 是 1、`parentVersionNo` 是 `null`、`state` 是 `sealed`、`itemCount` 是 98；`sources` 有兩項，`ordinal` 是 1 與 2，`itemCount` 是 98 與 0；兩種 `digest` 都是 64 個十六進位字元
-- **AND** 任何一層都沒有檔案大小、分類、受保護欄位的名稱或欄數、審查、證明文件、測試集或缺答案的筆數、建立者
+- **AND** 任何一層都沒有檔名、檔案大小、分類、受保護欄位的名稱或欄數、審查、證明文件、測試集或缺答案的筆數、建立者
 
 #### Scenario: 沒有資料集的任務
 
@@ -49,6 +49,11 @@
 
 - **WHEN** 同一位專案負責人以相同的檔案建立兩個任務，各讀取兩次
 - **THEN** 同一個任務兩次的 `digest` 相同，兩個任務之間都不同
+
+#### Scenario: 檔名對專案負責人也不說
+
+- **WHEN** 來源檔的檔名含一個記號，專案負責人建立任務（成功一次、被拒絕一次），再讀來源與版本資訊、任務詳情、概覽、任務設定，並發布一次
+- **THEN** 每一個回應的內文與標頭都找不到這個記號，也沒有檔案的大小
 
 ### Requirement: 只回現在綁定的版本
 

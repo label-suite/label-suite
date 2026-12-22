@@ -7,7 +7,7 @@
 ## 共用契約
 
 - **沿用現況**：envelope、cookie 身分、CSRF、`Cache-Control: private, no-store`。
-- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。`data` 只有鍵、數字、時間與使用者自己的檔名，不隨語言改變；`message` 依語言，`errors[].message` 是固定英文。
+- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。`data` 只有鍵、數字與時間，不隨語言改變；`message` 依語言，`errors[].message` 是固定英文。
 - **錯誤的位置**：`errors[]` 的 `location` 都是 `body`。只有檔案序號、行序、清單序號與代碼，**不寫檔名、欄位名稱或任何值**。
 - **兩種編號**：陣列的序號從 0 起（`datasetFiles.1` 是第二個檔案）；來源順序與行序從 1 起。
 - **測試集答案隔離**：每個端點各寫一行。
@@ -198,7 +198,6 @@ HTTP 與錯誤碼都是既有的：
 | `version.itemCount`                      | integer                  | 否       | 總筆數                                                                            |
 | `version.sources`                        | object[]                 | 否       | 依來源順序，至多 10 個，不分頁                                                    |
 | `sources[].ordinal`                      | integer                  | 否       | 來源順序，從 1 起                                                                 |
-| `sources[].name`                         | string                   | 否       | 來源檔的名稱                                                                      |
 | `sources[].digest`                       | string                   | 否       | 以平台密鑰與隨機值計算，**不是檔案的 SHA-256**；同一個檔案送兩次也不同            |
 | `sources[].recordPath`                   | string                   | 否       | `$` 或 RFC 6901，例 `/data/items`                                                 |
 | `sources[].preprocessingVersion`         | string                   | 否       | 平台讀檔規則的版本                                                                |
@@ -219,7 +218,6 @@ HTTP 與錯誤碼都是既有的：
     "sources": [
       {
         "ordinal": 1,
-        "name": "complaints.json",
         "digest": "0c2e4a6880a2c4e60c2e4a6880a2c4e60c2e4a6880a2c4e60c2e4a6880a2c4e6",
         "recordPath": "$",
         "preprocessingVersion": "dataset-reader/1",
@@ -232,13 +230,13 @@ HTTP 與錯誤碼都是既有的：
 
 ### 欄位遮蔽
 
-| 沒有給的                                                               | 誰看不到 | 怎麼表示               |
-| :--------------------------------------------------------------------- | :------- | :--------------------- |
-| 受限來源參照                                                           | 所有人   | 沒有這個欄位           |
-| 分類清單、受保護欄位的名稱與欄數、審查結果、審查依據、證明文件有沒有附 | 所有人   | 沒有這個欄位           |
-| 兩種摘要的隨機值                                                       | 所有人   | 沒有這個欄位           |
-| 舊版本的來源與摘要                                                     | 所有人   | 只有 `parentVersionNo` |
-| 來源檔的大小                                                           | 所有人   | 沒有這個欄位           |
+| 沒有給的                                                               | 誰看不到 | 怎麼表示                                                                    |
+| :--------------------------------------------------------------------- | :------- | :-------------------------------------------------------------------------- |
+| 受限來源參照                                                           | 所有人   | 沒有這個欄位                                                                |
+| 分類清單、受保護欄位的名稱與欄數、審查結果、審查依據、證明文件有沒有附 | 所有人   | 沒有這個欄位                                                                |
+| 兩種摘要的隨機值                                                       | 所有人   | 沒有這個欄位                                                                |
+| 舊版本的來源與摘要                                                     | 所有人   | 只有 `parentVersionNo`                                                      |
+| 來源檔的檔名（來源名稱）與大小                                         | 所有人   | 沒有這兩個欄位；只有專案負責人編輯草稿任務的基本資料時讀得到，由 #1200 提供 |
 
 測試集答案隔離：標記員與審核員拿不到 `200`。兼任標記員的專案負責人看到的也只有檔案層級的資訊，沒有測試集或缺答案的筆數。
 
@@ -339,3 +337,4 @@ Request 與成功的回應不變。資料集不能發布時，`400 TASK_PUBLICAT
 | 9   | 概覽的 `datasetReady` 沒成立時的文字，以及發布被擋時的位置，由 #1200 顯示                                                                                                                                            |
 | 10  | 換檔的端點由 #1200 新增：掛 `dataset.ingestion.create` 加 `TASK_DRAFT_ONLY`，用 `DatasetDraftService.open_successor` 接 `seal`；`payload.dataset` 的形狀可以沿用。nginx 要替那個路徑另加一段，並重新確認回合都已清掉 |
 | 11  | 舊表單的入口關掉（沒有 `dataset` 就 `400`），範例任務與測試不受影響，因為它們已經送資料集                                                                                                                            |
+| 12  | 來源檔的檔名與大小只給正在編輯草稿任務基本資料的專案負責人（05-03-S68）；讀取的出口由 #1200 新增，讀 `source_name` 與 `source_byte_size`                                                                             |

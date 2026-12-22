@@ -41,7 +41,6 @@ def _version(found: VersionLineage) -> TaskDatasetVersionData:
         sources=[
             TaskDatasetSourceData(
                 ordinal=source.ordinal,
-                name=source.name,
                 digest=source.digest,
                 record_path=source.record_path,
                 preprocessing_version=source.preprocessing_version,
