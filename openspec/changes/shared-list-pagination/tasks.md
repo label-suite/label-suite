@@ -18,8 +18,8 @@
 
 ## 1. 共用 hook 與成員列表
 
-- [ ] 1.1 擴充 `frontend/src/lib/use-page-params.ts`，測試在 `frontend/src/lib/use-page-params.test.ts`（決策 1）：加上 `RewriteOwnParams`、`tidyOwn`、`writeOwn`、`isTidy`、`update`、`tidyPageSearch`，整理網址的 effect 收進 `usePageParams`；檔頭註解同步。先寫失敗的測試：進入時自家參數與頁次一次整理，只有一次 `REPLACE`，整理前的渲染 `isTidy` 為假、之後為真；已整理的網址不觸發導覽；`tidyOwn` 每次渲染都是新函式也只寫一次；沒有 `tidyOwn` 時 `offset` 等其他參數保留，`tidyOwn` 拿掉 `offset` 時同一次消失；帶字首時照樣整理；`setPage`、`setLimit` 帶上 `writeOwn`，沒給時用 `tidyOwn`；`update` 以傳入的函式取代 `writeOwn`，並與頁次一次寫入；渲染後接連兩次更新都保留。既有案例不改。驗證：`pnpm --filter frontend test src/lib/use-page-params.test.ts`。[@frontend-developer]
-- [ ] 1.2 `frontend/src/features/task-management/task-detail/members/use-member-list-params.ts` 拿掉自己的 `useSearchParams` 與整理 effect，只留字首與 `fitTotal`（決策 2）；同目錄 `use-member-list-params.test.tsx` 先補一條鎖住現況的案例：`offset=20&mm_page=abc&mm_limit=30` 整理後只留 `offset=20` 與其他參數（D4）。保持綠：該檔既有案例、`use-member-list.test.tsx`、`member-list-panel.test.tsx`、`members-tab.test.tsx`。驗證：`pnpm --filter frontend test src/features/task-management/task-detail/members`。[@frontend-developer]
+- [x] 1.1 擴充 `frontend/src/lib/use-page-params.ts`，測試在 `frontend/src/lib/use-page-params.test.ts`（決策 1）：加上 `RewriteOwnParams`、`tidyOwn`、`writeOwn`、`isTidy`、`update`、`tidyPageSearch`，整理網址的 effect 收進 `usePageParams`；檔頭註解同步。先寫失敗的測試：進入時自家參數與頁次一次整理，只有一次 `REPLACE`，整理前的渲染 `isTidy` 為假、之後為真；已整理的網址不觸發導覽；`tidyOwn` 每次渲染都是新函式也只寫一次；沒有 `tidyOwn` 時 `offset` 等其他參數保留，`tidyOwn` 拿掉 `offset` 時同一次消失；帶字首時照樣整理；`setPage`、`setLimit` 帶上 `writeOwn`，沒給時用 `tidyOwn`；`update` 以傳入的函式取代 `writeOwn`，並與頁次一次寫入；渲染後接連兩次更新都保留。既有案例不改。驗證：`pnpm --filter frontend test src/lib/use-page-params.test.ts`。[@frontend-developer]
+- [x] 1.2 `frontend/src/features/task-management/task-detail/members/use-member-list-params.ts` 拿掉自己的 `useSearchParams` 與整理 effect，只留字首與 `fitTotal`（決策 2）；同目錄 `use-member-list-params.test.tsx` 先補一條鎖住現況的案例：`offset=20&mm_page=abc&mm_limit=30` 整理後只留 `offset=20` 與其他參數（D4）。保持綠：該檔既有案例、`use-member-list.test.tsx`、`member-list-panel.test.tsx`、`members-tab.test.tsx`。驗證：`pnpm --filter frontend test src/features/task-management/task-detail/members`。[@frontend-developer]
 
 ## 2. 使用者列表與任務列表改用共用 hook（可平行）
 

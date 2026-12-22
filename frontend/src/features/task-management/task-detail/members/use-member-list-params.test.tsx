@@ -45,6 +45,14 @@ describe("useMemberListParams", () => {
     expect(result.current.location.search).toBe("?task_id=T&tab=member-management&section=review");
   });
 
+  it("tidies only its own page parameters: offset and every other parameter stay", () => {
+    const { result } = setup(`${BASE}&offset=20&mm_page=abc&mm_limit=30&page=abc`);
+    expect(result.current.location.search).toBe(
+      "?task_id=T&tab=member-management&offset=20&page=abc",
+    );
+    expect(result.current.navigation).toBe("REPLACE");
+  });
+
   it("replaces a page past the last one away once the total is known (S71)", () => {
     const { result } = setup(`${BASE}&mm_page=9`);
     expect(result.current.pages.params.page).toBe(9);
