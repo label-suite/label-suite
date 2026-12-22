@@ -6,7 +6,7 @@
 
 1. 定義計算介面：輸入是「一個試標回合的一種輸出類型」，輸出是一個確定結果，或丟出暫時性、永久性失敗
 2. 提供替身，由新設定 `IAA_STAND_IN_ENABLED` 明確開啟（`clarification.md` Q1、Q2）
-3. 提供排入、重試與派送三個 service 方法，給 #768 呼叫（`clarification.md` 待決 3、4 的結論）
+3. 提供排入、重試與派送三個 service 方法，給 #1147 呼叫（`clarification.md` 待決 3、4 的結論）
 4. 背景計算與狀態推進，結果落在 `task_trial_iaa_result`（`clarification.md` 待決 5 的結論）
 5. 每日工作把逾一小時沒結束的計算記為算失敗（`clarification.md` Q3）
 
@@ -16,25 +16,25 @@
 
 除了標明的檔案，都在 `backend/app/modules/task/`（`run` 組的表歸 `task`，見 `backend-modules.mdx` §預定模組與資料表歸屬）。沒有跨模組呼叫，**不加任何 `ignore_imports`**。
 
-| 層                   | 元件                                                                           | 新增／修改 | 職責                                                                                                                                                           |
-| :------------------- | :----------------------------------------------------------------------------- | :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Router               | —                                                                              | 無         | 本 change 沒有端點；第一個呼叫者是 #768 的 service                                                                                                             |
-| 計算介面             | `iaa_calculation.py`                                                           | 新增       | Protocol `IaaCalculator`；值物件 `IaaRound`、`IaaRequest`、`IaaOutcome`；錯誤 `TransientIaaError`、`PermanentIaaError`；失敗代碼、task 名稱與 `iaa:<n>` 重試鍵 |
-| 計算介面             | `iaa_calculators.py`                                                           | 新增       | `IAA_CALCULATORS`（名稱 → 實作，本 change 是空的）與 `IaaCalculatorSelector`：依設定替每種輸出類型選實作                                                       |
-| 計算介面             | `iaa_stand_in.py`                                                              | 新增       | `StandInIaaCalculator`（Q2）                                                                                                                                   |
-| 輸出類型名單         | `output_types.py` 的 `OutputTypeCatalog`                                       | 修改       | 讀 `output_types.json` 每一項的選填欄 `iaa_calculator`，加 `iaa_calculator(key) -> str \| None`。資料檔本 change 不改，八種都沒有這一欄                        |
-| Service（API 端）    | `service/iaa_schedule.py` 的 `IaaScheduleService`                              | 新增       | `request`、`retry` 只在呼叫端的交易裡寫，不 commit；`dispatch` 在呼叫端 commit 之後派送                                                                        |
-| Service（worker 端） | `service/iaa_computation.py` 的 `IaaComputationService`                        | 新增       | 開始、計算、完成、失敗；每一步自己一個交易                                                                                                                     |
-| Service（worker 端） | `service/iaa_overdue.py` 的 `IaaOverdueService`                                | 新增       | 每日工作的規則（Q3）                                                                                                                                           |
-| Celery task          | `tasks.py`                                                                     | 新增       | `compute_round_iaa(submission_id)` 走 `scoring`；`fail_overdue_iaa_jobs()` 是每日工作，走 `default`                                                            |
-| Repository           | `repository/iaa_jobs.py`                                                       | 新增       | `AsyncIaaJobRepository`（request session）與 `IaaJobRepository`（worker session）；兩者共用同一組 SQL 建構函式，做法同 `account` 的 `avatar_reclaims.py`       |
-| Model                | `models/trial_iaa_results.py` 的 `TaskTrialIaaResult`                          | 新增       | 見[§資料模型異動](#資料模型異動)                                                                                                                               |
-| Model                | `Submission`、`TaskTrialRound`、`TaskRun`、`TaskRunCycle`、`TaskConfigVersion` | 沿用       | 只加寫入者，欄位不變                                                                                                                                           |
-| 組裝                 | `app/worker.py`                                                                | 修改       | `TASK_MODULES` 加 `app.modules.task.tasks`；`DAILY_JOBS` 加 `fail_overdue_iaa_jobs`                                                                            |
-| 組裝                 | `app/main.py`                                                                  | 修改       | import `app.modules.task.tasks`，讓 API 行程的 Celery app 認得這支 task。派送要拿到 task 物件：`send_task` 只送名稱，不理會 eager                              |
-| 共用                 | `app/core/config.py`                                                           | 修改       | `WorkerSettings.iaa_stand_in_enabled`（Q1）                                                                                                                    |
-| 共用                 | `app/core/celery_app.py`                                                       | 修改       | 公開 `QUEUE_ERRORS`，由 `app/mail/service.py` 的私有 `_QUEUE_ERRORS` 移來                                                                                      |
-| 共用                 | `app/core/db.py`                                                               | 修改       | 公開 `dialect_insert`，由 `account` 的 `repository/avatar_reclaims.py` 移來                                                                                    |
+| 層                   | 元件                                                                           | 新增／修改 | 職責                                                                                                                                                                                                                                                                                                      |
+| :------------------- | :----------------------------------------------------------------------------- | :--------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Router               | —                                                                              | 無         | 本 change 沒有端點；第一個呼叫者是 #1147 的 service                                                                                                                                                                                                                                                       |
+| 計算介面             | `iaa_calculation.py`                                                           | 新增       | Protocol `IaaCalculator`；值物件 `IaaRound`、`IaaRequest`、`IaaOutcome`、`IaaTicket`（放這裡，repository 與 service 才都能用，不違反 import-linter 的分層）；錯誤 `TransientIaaError`、`PermanentIaaError`；失敗代碼、task 名稱與 `iaa:<n>` 重試鍵                                                        |
+| 計算介面             | `iaa_calculators.py`                                                           | 新增       | `IAA_CALCULATORS`（名稱 → 實作，本 change 是空的）與 `IaaCalculatorSelector(catalog, calculators, *, stand_in_enabled)`：依設定替每種輸出類型選實作；`selector_for(settings: WorkerSettings) -> IaaCalculatorSelector` 是 task 唯一呼叫的建構點，task 層的測試只換這一處，service 層的測試直接建 selector |
+| 計算介面             | `iaa_stand_in.py`                                                              | 新增       | `StandInIaaCalculator`（Q2）                                                                                                                                                                                                                                                                              |
+| 輸出類型名單         | `output_types.py` 的 `OutputTypeCatalog`                                       | 修改       | 讀 `output_types.json` 每一項的選填欄 `iaa_calculator`，加 `iaa_calculator(key) -> str \| None`。資料檔本 change 不改，八種都沒有這一欄                                                                                                                                                                   |
+| Service（API 端）    | `service/iaa_schedule.py` 的 `IaaScheduleService`                              | 新增       | `request`、`retry` 只在呼叫端的交易裡寫，不 commit；`dispatch` 在呼叫端 commit 之後派送                                                                                                                                                                                                                   |
+| Service（worker 端） | `service/iaa_computation.py` 的 `IaaComputationService`                        | 新增       | 開始、計算、完成、失敗；每一步自己一個交易                                                                                                                                                                                                                                                                |
+| Service（worker 端） | `service/iaa_overdue.py` 的 `IaaOverdueService`                                | 新增       | 每日工作的規則（Q3）                                                                                                                                                                                                                                                                                      |
+| Celery task          | `tasks.py`                                                                     | 新增       | `compute_round_iaa(submission_id)` 走 `scoring`；`fail_overdue_iaa_jobs()` 是每日工作，走 `default`                                                                                                                                                                                                       |
+| Repository           | `repository/iaa_jobs.py`                                                       | 新增       | `AsyncIaaJobRepository`（request session）與 `IaaJobRepository`（worker session）；兩者共用同一組 SQL 建構函式，另放 repository 自己的值物件 `IaaRunRow`、`IaaJobValues`、`IaaJobContext`、`IaaResultValues`（`IaaJobContext` 只含純值，不含 ORM 物件）；做法同 `account` 的 `avatar_reclaims.py`         |
+| Model                | `models/trial_iaa_results.py` 的 `TaskTrialIaaResult`                          | 新增       | 見[§資料模型異動](#資料模型異動)                                                                                                                                                                                                                                                                          |
+| Model                | `Submission`、`TaskTrialRound`、`TaskRun`、`TaskRunCycle`、`TaskConfigVersion` | 沿用       | 只加寫入者，欄位不變                                                                                                                                                                                                                                                                                      |
+| 組裝                 | `app/worker.py`                                                                | 修改       | `TASK_MODULES` 加 `app.modules.task.tasks`；`DAILY_JOBS` 加 `fail_overdue_iaa_jobs`                                                                                                                                                                                                                       |
+| 組裝                 | `app/main.py`                                                                  | 修改       | import `app.modules.task.tasks`，讓 API 行程的 Celery app 認得這支 task。派送要拿到 task 物件：`send_task` 只送名稱，不理會 eager                                                                                                                                                                         |
+| 共用                 | `app/core/config.py`                                                           | 修改       | `WorkerSettings.iaa_stand_in_enabled`（Q1）                                                                                                                                                                                                                                                               |
+| 共用                 | `app/core/celery_app.py`                                                       | 修改       | 公開 `QUEUE_ERRORS`，由 `app/mail/service.py` 的私有 `_QUEUE_ERRORS` 移來                                                                                                                                                                                                                                 |
+| 共用                 | `app/core/db.py`                                                               | 修改       | 公開 `dialect_insert`，由 `account` 的 `repository/avatar_reclaims.py` 移來                                                                                                                                                                                                                               |
 
 **沿用的 `core/` 元件**：`worker_session`、`settings_of`、`QUEUE_SCORING`、`is_write_conflict`、`Clock`／`utc_now`、`Base`、`UtcDateTime`。
 
@@ -64,7 +64,7 @@ class IaaCalculator(Protocol):
 
 `iaa_calculator` 只回答「由哪個實作算」，不是指標或門檻登錄；那一份只由 #1115 建。
 
-**替身**（Q2）：對任何輸出類型都回 `uncomputable_reason="stand_in"`、沒有數值，`algorithm_version` 固定 `stand-in/1`；`input_digest` 是回合、執行、設定版本識別與輸出類型的 SHA-256，不讀作答。需要數值的測試（#768 的達標情境）自己實作 `IaaCalculator` 傳進 `IaaComputationService`，不改替身。
+**替身**（Q2）：對任何輸出類型都回 `uncomputable_reason="stand_in"`、沒有數值，`algorithm_version` 固定 `stand-in/1`；`input_digest` 是回合、執行、設定版本識別與輸出類型的 SHA-256，不讀作答。需要數值的測試（#1147 的達標情境）自己實作 `IaaCalculator`，建一個 `IaaCalculatorSelector` 傳進 `IaaComputationService`（task 層則換掉 `selector_for`），不改替身。
 
 **哪些輸出類型要算**（`clarification.md` 待決 8 的結論）：這次回合的 `task_run_cycle.config_version_id` 所指設定的 `outputs[]` 全部，依原順序。「永久沒有自動指標」的類型由 #784 依 #1115 的登錄在 `IaaComputationService` 的 `_outputs` 一處排除；排除後是空清單時直接算完，`per_output` 是空陣列。
 
@@ -83,7 +83,7 @@ classDiagram
     +dispatch(ticket IaaTicket) IaaDispatchStatus
   }
   class IaaTicket {
-    <<新增 value object>>
+    <<新增 value object iaa_calculation.py>>
     +submission_id UUID
     +created bool
   }
@@ -117,6 +117,8 @@ classDiagram
   }
   class IaaCalculatorSelector {
     <<新增 iaa_calculators.py>>
+    +IaaCalculatorSelector(catalog OutputTypeCatalog, calculators Mapping, stand_in_enabled bool)
+    +selector_for(settings WorkerSettings) IaaCalculatorSelector$
     +for_output(output_key str) IaaCalculator
   }
   class IaaCalculator {
@@ -245,27 +247,27 @@ stateDiagram-v2
 
 失敗代碼的固定字彙：
 
-| `failure_code`           | 何時                                     | 自動重試 |
-| :----------------------- | :--------------------------------------- | :------- |
-| `queue_unavailable`      | 送不進佇列（Q3）                         | 否       |
-| `calculator_unavailable` | 沒有可用的算法，也沒開替身（Q1）         | 否       |
-| `round_unavailable`      | 執行時查不到對得上的回合、執行或設定版本 | 否       |
-| `retries_exhausted`      | 暫時性失敗用盡三次重試                   | 已用盡   |
-| `overdue`                | 建立滿一小時沒有結束（Q3）               | 否       |
-| `internal_error`         | 沒預期到的例外；只在 log 記例外型別      | 否       |
-| 實作給的 `reason`        | `PermanentIaaError`                      | 否       |
+| `failure_code`           | 何時                                             | 自動重試 |
+| :----------------------- | :----------------------------------------------- | :------- |
+| `queue_unavailable`      | 送不進佇列：首次派送，或自動重試排不回佇列（Q3） | 否       |
+| `calculator_unavailable` | 沒有可用的算法，也沒開替身（Q1）                 | 否       |
+| `round_unavailable`      | 執行時查不到對得上的回合、執行或設定版本         | 否       |
+| `retries_exhausted`      | 暫時性失敗用盡三次重試                           | 已用盡   |
+| `overdue`                | 建立滿一小時沒有結束（Q3）                       | 否       |
+| `internal_error`         | 沒預期到的例外；只在 log 記例外型別              | 否       |
+| 實作給的 `reason`        | `PermanentIaaError`                              | 否       |
 
 ### 交易與並發
 
-| 步驟           | 交易                                                   | 防重複                                                                                                                                           |
-| :------------- | :----------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `request`      | 呼叫端的交易；不 commit                                | 固定鍵 `iaa:1`，`ON CONFLICT DO NOTHING`；衝突時回既有工作、`created=False`。`request_digest` 是任務、回合、執行、設定版本識別與第幾次的 SHA-256 |
-| `retry`        | 呼叫端的交易；不 commit                                | `UPDATE 回合 SET pending WHERE status='failed'`，只有一個人改得到；沒改到的回 `None`                                                             |
-| `dispatch`     | commit 之後呼叫；送不進佇列時自己開一個短交易並 commit | 只把還是 `pending` 的工作改成 `failed`：訊息其實送達、worker 已開始時不蓋掉它                                                                    |
-| worker 開始    | 短交易                                                 | `WHERE status IN ('pending','running')`；改不到就是過期的嘗試，記一行 log 後結束                                                                 |
-| 計算           | 讀完輸入就算，不寫、不持有列鎖                         | —                                                                                                                                                |
-| worker 完成    | 一個交易三個寫入                                       | 工作 `WHERE status='running'` → 回合 `WHERE status='pending'` → 結果 upsert；任何一個改不到就 rollback                                           |
-| 失敗、每日工作 | 每份工作一個短交易                                     | 工作先改、改到了才改回合                                                                                                                         |
+| 步驟           | 交易                                                                                      | 防重複                                                                                                                                                                                                              |
+| :------------- | :---------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`      | 呼叫端的交易；不 commit                                                                   | 固定鍵 `iaa:1`，`ON CONFLICT DO NOTHING`；衝突時回既有工作、`created=False`。`request_digest` 是任務、回合、執行、設定版本識別與第幾次的 SHA-256                                                                    |
+| `retry`        | 呼叫端的交易；不 commit                                                                   | `UPDATE 回合 SET pending WHERE status='failed'`，只有一個人改得到；沒改到的回 `None`                                                                                                                                |
+| `dispatch`     | commit 之後呼叫；送不進佇列時自己開一個短交易並 commit                                    | 只把還是 `pending` 的工作改成 `failed`：訊息其實送達、worker 已開始時不蓋掉它                                                                                                                                       |
+| worker 開始    | 短交易                                                                                    | `WHERE status IN ('pending','running')`；改不到就是過期的嘗試，記一行 log 後結束                                                                                                                                    |
+| 計算           | 讀完輸入就算，不寫；讀完 `IaaJobContext` 後先 rollback 一次、算完進寫入前再 rollback 一次 | 結束讀取交易，計算期間不佔連線的交易。PostgreSQL 的 READ COMMITTED 讀取交易照樣佔著連線與快照；SQLite 的 pysqlite 預設不為 SELECT 開交易，所以不是 SQLite 的問題。測試斷言計算與完成開始時 session 都沒有開著的交易 |
+| worker 完成    | 一個交易三個寫入                                                                          | 工作 `WHERE status='running'` → 回合 `WHERE status='pending'` → 結果 upsert；任何一個改不到就 rollback                                                                                                              |
+| 失敗、每日工作 | 每份工作一個短交易                                                                        | 工作先改、改到了才改回合                                                                                                                                                                                            |
 
 - **`request` 的前提**：回合屬於這個任務、有試標執行，而且呼叫端已在同一個交易寫好 `completed_at`。不符合是程式錯誤，丟 `ValueError`，不是使用者可修正的拒絕
 - **一份回合最多一份沒結束的工作**：回合轉 `failed` 與工作轉 `failed` 同一個交易，而 `retry` 只從 `failed` 出發
@@ -278,6 +280,7 @@ stateDiagram-v2
 
 - 暫時性：`TransientIaaError`、軟上限的 `SoftTimeLimitExceeded`、`is_write_conflict` 為真、SQLAlchemy 的 `OperationalError` 與 `InterfaceError`。重試期間工作維持 `running`、回合維持 `pending`
 - 其他例外一律永久性，記 `internal_error`
+- **重試排不回佇列**：`self.retry` 發佈失敗時 Celery 丟 `Reject(exc, requeue=False)`，原訊息被丟棄。`compute_round_iaa` 在 `self.retry` 外接住 `celery.exceptions.Reject`，以新的 session 呼叫 `fail(submission_id, "queue_unavailable")`，`from_statuses` 含 `running`，才不會讓回合停在「計算中」到隔天。這一步也寫不進去時，只留一行 `ERROR`，由每日工作收尾；之後才送達的舊訊息會看到 `failed`，記為 stale 結束
 - 重試用盡而且資料庫還是連不上時，`fail` 自己也寫不進去：只留一行 `ERROR`，由每日工作收尾
 - 硬上限、行程被殺或 Redis 掉訊息時沒有程式能寫狀態，同樣由每日工作收尾
 - `ignore_result=True`：結果只在資料庫，不進 result backend
@@ -300,17 +303,17 @@ stateDiagram-v2
 
 ### log
 
-沿用一行 `key=value`。logger `app.modules.task.iaa` 只寫 `iaaJob`（工作識別）、`outcome`（`queued`、`queue_unavailable`、`stale`、`done`、`retry`、`failed`）、`attempt`、`reason`、`excType`；每日工作寫 `iaaOverdue failed=<n> complete=<布林>`。不寫任務、成員、作答、設定內容、數值與例外文字。
+沿用一行 `key=value`。logger `app.modules.task.iaa` 只寫 `iaaJob`（工作識別）、`outcome`（`queued`、`queue_unavailable`〔含自動重試排不回佇列〕、`stale`、`done`、`retry`、`failed`）、`attempt`、`reason`、`excType`；每日工作寫 `iaaOverdue failed=<n> complete=<布林>`。不寫任務、成員、作答、設定內容、數值與例外文字。
 
 ## 關鍵情境
 
-本單沒有對應的規格頁驗收標準，下列名稱由 `specs` 沿用。沒有端點，所以圖止於 service 或 task 結束；「呼叫端」在本 change 是測試，之後是 #768 的 service（待決 3 的結論：本單驗入口之後的全部）。
+本單沒有對應的規格頁驗收標準，下列名稱由 `specs` 沿用。沒有端點，所以圖止於 service 或 task 結束；「呼叫端」在本 change 是測試，之後是 #1147 的 service（待決 3 的結論：本單驗入口之後的全部）。
 
 ### Scenario: 試標完成時排入計算，結果與算完同時生效
 
 ```mermaid
 sequenceDiagram
-  participant C as 呼叫端 service（#768）
+  participant C as 呼叫端 service（#1147）
   participant S as IaaScheduleService
   participant R as AsyncIaaJobRepository
   participant DB
@@ -374,7 +377,7 @@ sequenceDiagram
   S->>DB: 工作 pending → failed(queue_unavailable)、回合 → failed
   alt 寫入成功
     S->>DB: COMMIT
-  else 資料庫也寫不進去
+  else 資料庫也寫不進去（SQLAlchemyError、OSError、TimeoutError）
     S->>S: rollback，記一行 ERROR；由每日工作收尾
   end
   S-->>C: QUEUE_UNAVAILABLE（不丟例外，任務狀態不倒退）
@@ -393,7 +396,13 @@ sequenceDiagram
   W-->>T: 暫時性失敗（rollback，沒有寫任何結果）
   alt 重試次數小於 3
     T->>Q: self.retry(countdown=60、180、540)
-    Note over DB: 工作仍是 running、回合仍是 pending
+    alt 發佈成功
+      Note over DB: 工作仍是 running、回合仍是 pending
+    else 發佈失敗（Celery 丟 Reject，原訊息已丟棄）
+      T->>W: fail(submission_id, queue_unavailable)，新的 session，from_statuses 含 running
+      W->>DB: 工作 failed、回合 failed，COMMIT
+      Note over T: 這一步也寫不進去：記一行 ERROR，由每日工作收尾
+    end
   else 已用盡
     T->>W: fail(submission_id, retries_exhausted)
     W->>DB: 工作 failed、回合 failed，COMMIT
@@ -473,7 +482,7 @@ sequenceDiagram
   O-->>T: 份數、是否做完
 ```
 
-每份各自 commit；一份寫入失敗就 rollback，其餘留給隔天。重跑只會看到還沒結束的工作，所以冪等。超過 500 份時隔天接著做。
+每份各自 commit；一份寫入失敗就 rollback、留給下一次，並繼續處理其餘，這一次的 `complete` 為 false。重跑只會看到還沒結束的工作，所以冪等。超過 500 份時隔天接著做。
 
 ## 常駐文件異動
 
@@ -517,26 +526,26 @@ sequenceDiagram
 | 同步或 async   | 讀屬性                                                   | 用在 `except`；`apply_async` 會阻塞數秒，非 eager 時直接呼叫、eager 時放進 `asyncio.to_thread` | 同步、不做 I/O，只回敘述物件；同步與非同步 session 都收                      |
 | 誰重試或清理   | 部署者改設定後重啟                                       | 呼叫端；`MailService` 轉成自己的錯誤，`IaaScheduleService` 記為算失敗                          | 呼叫端擁有交易                                                               |
 | 生命週期與邊界 | 行程啟動時讀一次；API 與 worker 各讀各的                 | 模組常數                                                                                       | 敘述用在同一個 session 的 dialect，不跨資料庫                                |
-| 下一個呼叫者   | `compute_round_iaa` 以 `settings_of(self.app)` 讀        | #768 不直接用，經 `dispatch`                                                                   | `repository/iaa_jobs.py`；`account` 的兩個既有呼叫點改 import 路徑，行為不變 |
+| 下一個呼叫者   | `compute_round_iaa` 以 `settings_of(self.app)` 讀        | #1147 不直接用，經 `dispatch`                                                                  | `repository/iaa_jobs.py`；`account` 的兩個既有呼叫點改 import 路徑，行為不變 |
 
-模組內給 #768 的用法：
+模組內給 #1147 的用法：
 
 ```python
 ticket = await iaa.request(task_id, round_id, membership_id)  # in the transition's transaction
 await db.commit()
-await iaa.dispatch(ticket)  # never raises for a queue failure
+await iaa.dispatch(ticket)  # never raises: queue errors (QUEUE_ERRORS) and database errors (SQLAlchemyError, OSError, TimeoutError) are logged and returned as a status
 ```
 
-`retry` 回 `None` 代表沒有可重試的回合，由 #768 轉成它自己的錯誤碼。`dispatch` 漏呼叫時，工作會停在 `pending`，由每日工作在一小時後收尾。
+`retry` 回 `None` 代表沒有可重試的回合，由 #1147 轉成它自己的錯誤碼。`dispatch` 漏呼叫時，工作會停在 `pending`，由每日工作在一小時後收尾。
 
 ## 權限檢查點
 
-| 位置                         | 檢查                                                                                                                                                          | 誰   |
-| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--- |
-| 端點                         | 無。本 change 沒有使用者能到達的入口                                                                                                                          | —    |
-| `IaaScheduleService.request` | 不做授權：由系統在試標完成時觸發，`membership_id` 只供追溯（`clarification.md` 待決 9）；同任務由複合 FK 保證                                                 | 系統 |
-| `IaaScheduleService.retry`   | 不做授權，只驗「最新一個已結束的回合是算失敗」。「只有專案負責人」由 #768 的端點掛 `require_permission` 擋；系統管理員沒有任務角色時同樣不行（03-03 第 8 條） | #768 |
-| `compute_round_iaa`          | 重新查證工作狀態、任務、回合、執行與凍結的設定版本。不重查觸發者的角色，見技術待決 SD-2                                                                       | 系統 |
+| 位置                         | 檢查                                                                                                                                                           | 誰    |
+| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---- |
+| 端點                         | 無。本 change 沒有使用者能到達的入口                                                                                                                           | —     |
+| `IaaScheduleService.request` | 不做授權：由系統在試標完成時觸發，`membership_id` 只供追溯（`clarification.md` 待決 9）；同任務由複合 FK 保證                                                  | 系統  |
+| `IaaScheduleService.retry`   | 不做授權，只驗「最新一個已結束的回合是算失敗」。「只有專案負責人」由 #1147 的端點掛 `require_permission` 擋；系統管理員沒有任務角色時同樣不行（03-03 第 8 條） | #1147 |
+| `compute_round_iaa`          | 重新查證工作狀態、任務、回合、執行與凍結的設定版本。不重查觸發者的角色，見技術待決 SD-2                                                                        | 系統  |
 
 **測試集答案隔離（Hard Rule 6）**：
 
@@ -554,7 +563,7 @@ await iaa.dispatch(ticket)  # never raises for a queue failure
 - 替身只在明確開啟時使用，預設關閉；只限本機開發、E2E 與 Lite 層，有設 `DATABASE_URL` 時開啟會拒絕啟動（Q1）
 - 替身對每種輸出類型回「無法計算」，原因 `stand_in`，識別 `stand-in/1`，不給數值（Q2）
 - 送不進佇列即記為算失敗；建立滿一小時還沒結束的，由每日工作記為算失敗（Q3）
-- 本單驗入口之後的全部，完整串接移交 #768；兩顆重試按鈕是同一個動作，本單只做規則（待決 3、4）
+- 本單驗入口之後的全部，完整串接移交 #1147（試標完成條件與「IAA 還在算或算失敗」屬任務狀態，不屬 #1146 的試標回合與資料隔離）；兩顆重試按鈕是同一個動作，本單只做規則（待決 3、4）
 - `task_trial_iaa_result` 在本單落地；算完的回合不提供重算，替身的結果由 #784 重新排入（待決 5、7）
 - 觸發成員記完成最後一個收尾動作的人，人工重試記按下的專案負責人，欄位維持必填（待決 9）
 - 逐型 IAA 報告讀保存的結果，其餘統計即時計算（待決 10）；序列標註的排除名單由 #1115 登錄、#784 接上（待決 8）；03-03 補流程與被移除的標記員不影響後端（待決 11、12）

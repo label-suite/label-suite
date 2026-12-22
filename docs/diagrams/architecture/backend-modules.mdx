@@ -3586,9 +3586,9 @@ classDiagram
 - **替身**：一律回「無法計算」、原因 `stand_in`、`algorithm_version` 是 `stand-in/1`，不產生數值。
 - **狀態一起推進**：結果 upsert、`submission.status` 轉 `done` 與回合轉 `done` 在同一個交易；轉 `failed` 時兩者也在同一個交易，不寫結果。每一步都是條件式 `UPDATE`，改不到列就是過期的嘗試，整筆 rollback。
 - **派送**：`request`、`retry` 不 commit；`dispatch` 在呼叫端 commit 之後呼叫，送不進佇列時把工作與回合記為算失敗，不丟例外。訊息只帶 `submission_id`。
-- **重試**：暫時性失敗依 60、180、540 秒最多重試三次，期間工作是 `running`、回合是 `pending`；單次軟上限 270 秒、硬上限 300 秒。算失敗之後的人工重試另建一份工作，只收任務最新一個已結束的回合。
+- **重試**：暫時性失敗依 60、180、540 秒最多重試三次，期間工作是 `running`、回合是 `pending`；重試排不回佇列（Celery 丟 `Reject`）時立即記為算失敗 `queue_unavailable`；單次軟上限 270 秒、硬上限 300 秒。算失敗之後的人工重試另建一份工作，只收任務最新一個已結束的回合。
 - **收尾**：每日工作 `fail_overdue_iaa_jobs` 把建立滿一小時還沒結束的工作記為 `overdue`，每份一個交易、一次最多 500 份。
-- **失敗代碼**：`queue_unavailable`、`calculator_unavailable`、`round_unavailable`、`retries_exhausted`、`overdue`、`internal_error`，以及實作給的代碼（`^[a-z][a-z0-9_]{0,63}$`）。
+- **失敗代碼**：`queue_unavailable`（含自動重試排不回佇列）、`calculator_unavailable`、`round_unavailable`、`retries_exhausted`、`overdue`、`internal_error`，以及實作給的代碼（`^[a-z][a-z0-9_]{0,63}$`）。
 - **答案隔離**：標記員能到達的端點都不讀這裡的狀態與結果；佇列訊息、失敗代碼與 log 不含作答。
 
 | 回合狀態 | 最新一份工作 | 意思 |
@@ -3601,13 +3601,13 @@ classDiagram
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| 計算介面 | `iaa_calculation.py` | `IaaCalculator`（Protocol）、`IaaRequest`、`IaaOutcome`、兩個沒有文字的錯誤、失敗代碼與 task 名稱 |
-| 計算介面 | `iaa_calculators.py`、`iaa_stand_in.py` | `IaaCalculatorSelector.for_output(output_key)`；`StandInIaaCalculator` |
+| 計算介面 | `iaa_calculation.py` | `IaaCalculator`（Protocol）、`IaaRequest`、`IaaOutcome`、`IaaTicket`、兩個沒有文字的錯誤、失敗代碼與 task 名稱 |
+| 計算介面 | `iaa_calculators.py`、`iaa_stand_in.py` | `IaaCalculatorSelector(catalog, calculators, *, stand_in_enabled).for_output(output_key)`、`selector_for(settings)`（task 唯一的建構點）；`StandInIaaCalculator` |
 | Service | `service/iaa_schedule.py` | `IaaScheduleService`（API 端，非同步 session）：`request`、`retry`、`dispatch` |
 | Service | `service/iaa_computation.py` | `IaaComputationService`（worker 端，同步 session）：`run`、`fail` |
 | Service | `service/iaa_overdue.py` | `IaaOverdueService.run()` |
 | Task | `tasks.py` | `compute_round_iaa(submission_id)` 走 `scoring`；`fail_overdue_iaa_jobs()` 走 `default` |
-| Repository | `repository/iaa_jobs.py` | `AsyncIaaJobRepository`、`IaaJobRepository`，共用同一組 SQL 建構函式 |
+| Repository | `repository/iaa_jobs.py` | `AsyncIaaJobRepository`、`IaaJobRepository`，共用同一組 SQL 建構函式；`IaaRunRow`、`IaaJobValues`、`IaaJobContext`（只含純值）、`IaaResultValues` 也在這個檔 |
 | Models | `models/trial_iaa_results.py` | `TaskTrialIaaResult` |
 
 ```mermaid
