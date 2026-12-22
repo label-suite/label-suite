@@ -1,11 +1,12 @@
 /**
- * The next-step card's actions not finished yet, kept outside the component tree
- * (ui-design §狀態管理; spec task-publication 「離開前先問還沒完成的發布」). The
- * shell unmounts the page on a sidebar click or another workspace tab, so the
- * open dialog, the typed notes, a send still out and the key of one without a
+ * The next-step card's actions not finished yet, kept outside the component
+ * tree (ui-design §狀態管理; spec task-publication 「離開前先問還沒完成的發布」,
+ * spec task-lifecycle 「離開前先問還沒完成的動作」). The shell unmounts the page
+ * on a sidebar click or another workspace tab, so the open dialog, the typed
+ * notes or reason, a send still out and the key of a publication without a
  * result live here, keyed as the settings edits are (`settingsEditKey`). It
- * stays in memory only: the notes may quote answers and never reach the
- * browser's storage or the address (Hard Rule 6).
+ * stays in memory only: the notes and the reason may quote answers and never
+ * reach the browser's storage or the address (Hard Rule 6).
  */
 import { useSyncExternalStore } from "react";
 
@@ -118,10 +119,16 @@ export function prunePublishWork(liveTabIds: readonly string[]): void {
   if (kept.length !== entries.size) emit(new Map(kept));
 }
 
-/** Whether leaving would lose something: typed notes, a send still out, or a result nobody knows. */
+/**
+ * Whether leaving would lose something: typed notes or a typed reason, a send
+ * still out, or a publication nobody knows the result of. The other actions
+ * have no key to send again with, so without a result they lose nothing.
+ */
 export function isPublishUnfinished(key: string): boolean {
-  const { steps, notes, sending, unanswered } = getPublishWork(key);
-  const typed = steps?.step === "notes" && !sameValue(notes, EMPTY_REVISION);
+  const { steps, notes, backToDraft, sending, unanswered } = getPublishWork(key);
+  const typed =
+    (steps?.step === "notes" && !sameValue(notes, EMPTY_REVISION)) ||
+    (backToDraft !== null && backToDraft.reason.trim() !== "");
   return typed || sending !== null || unanswered;
 }
 
