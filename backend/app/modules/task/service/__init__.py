@@ -6,6 +6,10 @@ here, not from the submodules.
 """
 
 from app.modules.task.service.archiving import TaskArchiveService, get_task_archive_service
+from app.modules.task.service.closing_actions import (
+    ClosingActionRunner,
+    get_closing_action_runner,
+)
 from app.modules.task.service.conditions import (
     TASK_DRAFT_ONLY,
     TASK_GUIDELINE_WRITABLE,
@@ -50,6 +54,12 @@ from app.modules.task.service.role_summary import (
     TaskRoleSummaryService,
     get_task_role_summary_service,
 )
+from app.modules.task.service.round_completion import RunStateError
+from app.modules.task.service.run_progress_reader import (
+    REVIEW_PROGRESS,
+    ReviewProgressReader,
+    RunProgressReader,
+)
 from app.modules.task.service.search import KeywordMatch, build_keyword_match
 from app.modules.task.service.section_update import (
     TaskSectionUpdateService,
@@ -70,9 +80,11 @@ from app.modules.task.service.task_create import (
 
 __all__ = [
     "MAX_TASK_IDS",
+    "REVIEW_PROGRESS",
     "TASK_DRAFT_ONLY",
     "TASK_GUIDELINE_WRITABLE",
     "TASK_LEADER_ONLY",
+    "ClosingActionRunner",
     "GuidelineAttachmentFile",
     "IaaComputationService",
     "IaaDispatchStatus",
@@ -82,6 +94,9 @@ __all__ = [
     "IaaScheduleService",
     "KeywordMatch",
     "PublicationOutcome",
+    "ReviewProgressReader",
+    "RunProgressReader",
+    "RunStateError",
     "TaskArchiveService",
     "TaskCreateOutcome",
     "TaskCreateService",
@@ -107,6 +122,7 @@ __all__ = [
     "build_task_member_service",
     "build_task_section_update_service",
     "build_task_settings_update_service",
+    "get_closing_action_runner",
     "get_task_archive_service",
     "get_task_create_service",
     "get_task_creation_service",

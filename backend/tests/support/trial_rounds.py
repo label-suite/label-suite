@@ -3,12 +3,15 @@
 ``add_trial_round`` publishes the next round of the task's current cycle, opening one when
 there is none, and points the task at it, so several rounds share a cycle.
 ``close_current_cycle`` is what going back to draft does (#1147): the cycle closes, the task
-points at none and is a draft again. Items and slots are not written: what reads a round
-takes its count from the round. Every write goes through the ORM and is committed. The
+points at none and is a draft again. ``add_official_run`` publishes the official run after
+them. Each writes one item with one slot per entry of ``holders``, by default a single slot
+nobody holds, because a published run always has work; how many items a round drew is only
+said on the round. Every write goes through the ORM and is committed. The
 texts are made up and hold no ground-truth answer (Hard Rule 6).
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -17,8 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import (
     Task,
+    TaskAnnotationAssignment,
     TaskRun,
     TaskRunCycle,
+    TaskRunItem,
     TaskSampleSnapshot,
     TaskTrialIaaResult,
     TaskTrialRound,
@@ -29,6 +34,7 @@ __all__ = [
     "PUBLISHED",
     "SEED",
     "RoundRow",
+    "add_official_run",
     "add_result",
     "add_trial_round",
     "close_current_cycle",
@@ -48,11 +54,12 @@ _DIGEST = "0" * 64
 
 @dataclass(frozen=True)
 class RoundRow:
-    """The identifiers of one written round."""
+    """The identifiers of one written round or official run; ``slots`` in ``holders`` order."""
 
     cycle_id: uuid.UUID
     round_id: uuid.UUID
     run_id: uuid.UUID
+    slots: tuple[uuid.UUID, ...] = ()
 
 
 async def _current_cycle(db: AsyncSession, task: Task, dataset_version_id: uuid.UUID) -> uuid.UUID:
@@ -79,6 +86,56 @@ async def _current_cycle(db: AsyncSession, task: Task, dataset_version_id: uuid.
     return cycle.id
 
 
+async def _add_slots(
+    db: AsyncSession, run: TaskRun, holders: Sequence[uuid.UUID | None]
+) -> tuple[uuid.UUID, ...]:
+    """Write one item with one slot per holder; ``None`` leaves the slot unassigned."""
+    slots: list[uuid.UUID] = []
+    for position, holder in enumerate(holders, start=1):
+        item_id = uuid.uuid4()
+        db.add(
+            TaskRunItem(
+                task_run_id=run.id,
+                dataset_item_id=item_id,
+                task_run_cycle_id=run.task_run_cycle_id,
+                list_position=position,
+            )
+        )
+        await db.flush()
+        slot = TaskAnnotationAssignment(
+            id=uuid.uuid4(),
+            task_id=run.task_id,
+            task_run_id=run.id,
+            dataset_item_id=item_id,
+            slot_no=1,
+            assignee_membership_id=holder,
+            created_at=PUBLISHED,
+            updated_at=PUBLISHED,
+        )
+        db.add(slot)
+        slots.append(slot.id)
+    await db.flush()
+    return tuple(slots)
+
+
+def _snapshot(
+    task: Task, cycle_id: uuid.UUID, requested: int | None, per_item: int
+) -> TaskSampleSnapshot:
+    return TaskSampleSnapshot(
+        id=uuid.uuid4(),
+        task_run_cycle_id=cycle_id,
+        selection_seed=SEED,
+        selection_algorithm_version="v1",
+        requested_sampling_value=requested,
+        target_agreement_overrides={},
+        min_annotators=per_item,
+        selection_manifest_ref="manifest/example",
+        selected_item_digest=_DIGEST,
+        locked_at=PUBLISHED,
+        locked_by_user_id=task.created_by_user_id,
+    )
+
+
 async def add_trial_round(
     db: AsyncSession,
     task_id: uuid.UUID,
@@ -88,6 +145,7 @@ async def add_trial_round(
     ended: bool = False,
     iaa_status: str = "pending",
     dataset_version_id: uuid.UUID | None = None,
+    holders: Sequence[uuid.UUID | None] = (None,),
 ) -> RoundRow:
     """Write and commit the next round of the task's current cycle with its dry run.
 
@@ -100,9 +158,10 @@ async def add_trial_round(
         iaa_status: The stored computation status: ``pending``, ``done`` or ``failed``.
         dataset_version_id: The dataset version a new cycle freezes; a random one when
             omitted.
+        holders: The annotator membership of each slot; ``None`` for one nobody holds.
 
     Returns:
-        The identifiers of the cycle, the round and the run.
+        The identifiers of the cycle, the round, the run and its slots.
     """
     await db.commit()
     task = await db.get_one(Task, task_id, populate_existing=True)
@@ -127,19 +186,7 @@ async def add_trial_round(
         created_at=PUBLISHED,
         completed_at=ENDED if ended else None,
     )
-    snapshot = TaskSampleSnapshot(
-        id=uuid.uuid4(),
-        task_run_cycle_id=cycle_id,
-        selection_seed=SEED,
-        selection_algorithm_version="v1",
-        requested_sampling_value=item_count,
-        target_agreement_overrides={},
-        min_annotators=per_item,
-        selection_manifest_ref="manifest/example",
-        selected_item_digest=_DIGEST,
-        locked_at=PUBLISHED,
-        locked_by_user_id=task.created_by_user_id,
-    )
+    snapshot = _snapshot(task, cycle_id, item_count, per_item)
     run = TaskRun(
         id=uuid.uuid4(),
         task_id=task_id,
@@ -157,8 +204,53 @@ async def add_trial_round(
     for row in (trial_round, snapshot, run):
         db.add(row)
         await db.flush()
+    slots = await _add_slots(db, run, holders)
     await db.commit()
-    return RoundRow(cycle_id=cycle_id, round_id=trial_round.id, run_id=run.id)
+    return RoundRow(cycle_id=cycle_id, round_id=trial_round.id, run_id=run.id, slots=slots)
+
+
+async def add_official_run(
+    db: AsyncSession,
+    task_id: uuid.UUID,
+    *,
+    round_id: uuid.UUID,
+    holders: Sequence[uuid.UUID | None] = (None,),
+) -> RoundRow:
+    """Write and commit the official run of the task's current cycle.
+
+    Args:
+        db: The test session; committed.
+        task_id: A task whose current cycle has an ended round.
+        round_id: That round, only returned.
+        holders: The annotator membership of each slot; ``None`` for one nobody holds.
+
+    Returns:
+        The identifiers of the cycle, the round, the official run and its slots.
+    """
+    await db.commit()
+    task = await db.get_one(Task, task_id, populate_existing=True)
+    assert task.current_run_cycle_id is not None
+    snapshot = _snapshot(task, task.current_run_cycle_id, None, 2)
+    run = TaskRun(
+        id=uuid.uuid4(),
+        task_id=task_id,
+        task_run_cycle_id=task.current_run_cycle_id,
+        run_type="official_run",
+        trial_round_id=None,
+        sample_snapshot_id=snapshot.id,
+        guideline_version_id=task.current_guideline_version_id,
+        item_count=max(len(holders), 1),
+        publication_idempotency_key=uuid.uuid4().hex,
+        publication_request_digest=_DIGEST,
+        created_by_user_id=task.created_by_user_id,
+        created_at=PUBLISHED,
+    )
+    for row in (snapshot, run):
+        db.add(row)
+        await db.flush()
+    slots = await _add_slots(db, run, holders)
+    await db.commit()
+    return RoundRow(task.current_run_cycle_id, round_id, run.id, slots)
 
 
 async def add_result(db: AsyncSession, round_id: uuid.UUID, *values: float | None) -> None:

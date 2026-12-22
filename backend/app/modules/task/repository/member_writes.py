@@ -51,7 +51,9 @@ class TaskMemberWriteRepository:
         Args:
             task_id: The task.
             leader_user_id: The caller, who must be an effective project leader of the
-                task; ``None`` asks only that the task is open (accepting an invitation).
+                task; ``None`` asks only that the task is open: accepting an invitation, archiving
+                as a system administrator, or a closing action, which looks at the caller's
+                own role itself.
             now: The new ``updated_at``.
 
         Returns:

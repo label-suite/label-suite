@@ -57,6 +57,7 @@ from app.modules.task.repository.rounds import (
     TrialRoundRepository,
     TrialRoundRow,
 )
+from app.modules.task.repository.run_progress import RunProgressRepository, SlotCounts
 from app.modules.task.repository.sections import (
     ISOLATION_CHANGED,
     GuidelineRow,
@@ -79,7 +80,9 @@ __all__ = [
     "PublicationRepository",
     "PublishedRun",
     "RoundValues",
+    "RunProgressRepository",
     "RunValues",
+    "SlotCounts",
     "ISOLATION_CHANGED",
     "IaaJobContext",
     "IaaJobRepository",

@@ -208,6 +208,22 @@ class TaskMembershipRepository:
         )
         return count or 0
 
+    async def active_id(
+        self, task_id: uuid.UUID, user_id: uuid.UUID, task_role: TaskRole
+    ) -> uuid.UUID | None:
+        """Return the user's effective membership of ``task_role`` in the task, or ``None``.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        return await self._session.scalar(
+            select(TaskMembership.id).where(
+                TaskMembership.task_id == task_id,
+                TaskMembership.task_role == task_role,
+                active_membership(user_id),
+            )
+        )
+
     async def active_ids(self, task_id: uuid.UUID, task_role: TaskRole) -> tuple[uuid.UUID, ...]:
         """Return the task's active memberships of ``task_role``, in member-list order.
 

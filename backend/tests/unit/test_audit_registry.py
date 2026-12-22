@@ -150,7 +150,18 @@ def test_the_status_change_registers_only_fixed_values() -> None:
     assert (spec.target_type, spec.kind, spec.task_scope) == ("task", "change", "required")
     assert {field.name: (field.pii, field.allowed_values) for field in spec.fields} == {
         "status": (False, frozenset(TASK_STATUSES)),
-        "reason_code": (False, frozenset({"dry_run_published", "official_run_published"})),
+        "reason_code": (
+            False,
+            frozenset(
+                {
+                    "dry_run_published",
+                    "official_run_published",
+                    "trial_round_completed",
+                    "returned_to_draft",
+                    "official_run_completed",
+                }
+            ),
+        ),
     }
 
 

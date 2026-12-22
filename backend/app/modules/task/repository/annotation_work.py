@@ -8,9 +8,9 @@ transaction, in the global lock order ``task`` -> ``task_membership`` ->
 ``release_unsubmitted``, each a new statement with a new snapshot on PostgreSQL, see a
 submission committed while the lock was awaited. SQLite emits no ``FOR UPDATE``; its
 database write lock serializes the writers. ``open_annotation_counts`` counts each
-membership's held slots that have no submitted record; ``current_record`` reads an
-annotator's own live record of a slot. Nothing here commits: the caller owns the
-transaction.
+membership's held slots that have no submitted record and were not excluded;
+``current_record`` reads an annotator's own live record of a slot. Nothing here commits:
+the caller owns the transaction.
 """
 
 import typing
@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskRun,
     TaskRunCycle,
 )
@@ -100,6 +101,11 @@ def _submitted() -> ColumnElement[bool]:
         AnnotationRecord.assignment_id == TaskAnnotationAssignment.id,
         AnnotationRecord.status == "submitted",
     )
+
+
+def _excluded() -> ColumnElement[bool]:
+    """The slot of the enclosing statement was excluded."""
+    return exists().where(TaskAnnotationExclusion.assignment_id == TaskAnnotationAssignment.id)
 
 
 class AnnotationWorkRepository:
@@ -197,7 +203,9 @@ class AnnotationWorkRepository:
     async def open_annotation_counts(
         self, task_id: uuid.UUID, membership_ids: Collection[uuid.UUID]
     ) -> dict[uuid.UUID, int]:
-        """Count each membership's slots in an open cycle that have no submitted record.
+        """Count each membership's slots in an open cycle that are still to be submitted.
+
+        An excluded slot is not: nobody has to do it any more.
 
         Args:
             task_id: The task.
@@ -219,6 +227,7 @@ class AnnotationWorkRepository:
                 TaskAnnotationAssignment.assignee_membership_id.in_(list(counts)),
                 TaskAnnotationAssignment.task_run_id.in_(_open_runs(task_id)),
                 ~_submitted(),
+                ~_excluded(),
             )
             .group_by(TaskAnnotationAssignment.assignee_membership_id)
         )

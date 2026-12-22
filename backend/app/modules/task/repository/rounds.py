@@ -34,11 +34,15 @@ class LatestRound:
     """The latest trial round of a cycle.
 
     Attributes:
+        id: The round.
+        run_id: Its dry run.
         round_no: Its number within the cycle, from 1.
         item_count: How many items it drew.
         iaa_status: Its stored computation status: ``pending``, ``done`` or ``failed``.
     """
 
+    id: uuid.UUID
+    run_id: uuid.UUID
     round_no: int
     item_count: int
     iaa_status: str
@@ -54,6 +58,7 @@ class CurrentCycle:
         dataset_version_id: The dataset version it froze.
         used_items: How many items its trial rounds drew.
         latest_round: Its latest trial round, or ``None`` when it has none.
+        official_run_id: Its official run, or ``None`` before that starts.
     """
 
     id: uuid.UUID
@@ -61,6 +66,7 @@ class CurrentCycle:
     dataset_version_id: uuid.UUID
     used_items: int
     latest_round: LatestRound | None
+    official_run_id: uuid.UUID | None
 
 
 @dataclass(frozen=True)
@@ -120,6 +126,15 @@ class TrialRoundRepository:
             .where(drawn.c.task_run_cycle_id == TaskRunCycle.id)
             .scalar_subquery()
         )
+        official = TaskRun.__table__.alias("official")
+        official_run = (
+            select(official.c.id)
+            .where(
+                official.c.task_run_cycle_id == TaskRunCycle.id,
+                official.c.run_type == "official_run",
+            )
+            .scalar_subquery()
+        )
         row = (
             await self._session.execute(
                 select(
@@ -127,6 +142,9 @@ class TrialRoundRepository:
                     TaskRunCycle.cycle_no,
                     TaskRunCycle.dataset_version_id,
                     used.label("used_items"),
+                    official_run.label("official_run_id"),
+                    TaskTrialRound.id.label("round_id"),
+                    TaskRun.id.label("run_id"),
                     TaskTrialRound.round_no,
                     TaskTrialRound.sampling_value,
                     TaskTrialRound.iaa_computation_status,
@@ -139,6 +157,7 @@ class TrialRoundRepository:
                     ),
                 )
                 .outerjoin(TaskTrialRound, TaskTrialRound.task_run_cycle_id == TaskRunCycle.id)
+                .outerjoin(TaskRun, TaskRun.trial_round_id == TaskTrialRound.id)
                 .where(Task.id == task_id)
                 .order_by(TaskTrialRound.round_no.desc())
                 .limit(1)
@@ -149,7 +168,13 @@ class TrialRoundRepository:
         latest = (
             None
             if row.round_no is None
-            else LatestRound(row.round_no, row.sampling_value, row.iaa_computation_status)
+            else LatestRound(
+                id=row.round_id,
+                run_id=row.run_id,
+                round_no=row.round_no,
+                item_count=row.sampling_value,
+                iaa_status=row.iaa_computation_status,
+            )
         )
         return CurrentCycle(
             id=row.id,
@@ -157,6 +182,7 @@ class TrialRoundRepository:
             dataset_version_id=row.dataset_version_id,
             used_items=int(row.used_items),
             latest_round=latest,
+            official_run_id=row.official_run_id,
         )
 
     async def rounds(self, task_id: uuid.UUID) -> list[TrialRoundRow]:
