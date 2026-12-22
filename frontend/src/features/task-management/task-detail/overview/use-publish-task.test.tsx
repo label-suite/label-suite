@@ -8,7 +8,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   getGetTaskMemberOverviewQueryKey,
@@ -19,6 +19,7 @@ import {
 import { createQueryClient } from "@/app/query-client";
 import { server } from "@/test/msw-server";
 
+import { settingsEditKey } from "../settings/settings-edit-store";
 import {
   TASK_ID,
   getTaskHandler,
@@ -36,9 +37,11 @@ import {
   runningOverview,
   waitingOverview,
 } from "./overview-fixtures.test-helper";
+import { prunePublishWork } from "./publish-store";
 import { usePublishTask, type PublishRequest } from "./use-publish-task";
 import { useTaskOverview } from "./use-task-overview";
 
+const KEY = settingsEditKey("tab-1", TASK_ID);
 const R1: PublishRequest = { kind: "dry_run", latestRoundNo: null, revisionNotes: null };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -76,7 +79,7 @@ async function setup(...given: (PublicationAnswer | OnRender)[]) {
       const task = useGetTask(TASK_ID);
       const overview = useTaskOverview(TASK_ID);
       onRender?.(task.data?.data.status, overview.overview?.status);
-      return { task, overview, publish: usePublishTask(TASK_ID) };
+      return { task, overview, publish: usePublishTask(KEY, TASK_ID) };
     },
     { wrapper },
   );
@@ -107,6 +110,10 @@ const STALE = [
 ]
   .map(([address]) => address)
   .sort();
+
+afterEach(() => {
+  prunePublishWork([]);
+});
 
 describe("usePublishTask", () => {
   it("sends the publication with a new UUID key and returns what it created", async () => {
@@ -236,6 +243,7 @@ describe("usePublishTask", () => {
         expect(view.result.current.task.data?.data.status).toBe("draft");
         expect(view.result.current.overview).toEqual({ status: "failed", overview: null });
         view.unmount();
+        prunePublishWork([]);
       }
     },
   );

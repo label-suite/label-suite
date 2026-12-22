@@ -26,6 +26,8 @@ export interface OverviewTabProps {
   task: TaskDetailData;
   /** Reads the whole page again, from the error card. */
   onRetry: () => void;
+  /** Where an unfinished publication is kept (`settingsEditKey`). */
+  editKey: string;
   /** The read found the permission gone. */
   onAccessLoss: () => void;
   /** Raises the shell's notice. */
@@ -70,7 +72,7 @@ function OverviewContent({ overview, flow }: OverviewContentProps) {
         conditions={nextStepConditions(overview, translate)}
         publishing={flow.publishing}
         onPublish={(option) => {
-          flow.start(option, overview);
+          flow.start(option);
         }}
       />
       <TrialRoundTable rounds={overview.rounds} emptyKey={model.roundsEmptyKey} />
@@ -87,9 +89,9 @@ function OverviewContent({ overview, flow }: OverviewContentProps) {
  * sample pool split, the next-step card and the trial round history, with the
  * two dialogs publishing may need. It shows aggregates only.
  */
-export function OverviewTab({ task, onRetry, onAccessLoss, notify }: OverviewTabProps) {
+export function OverviewTab({ task, editKey, onRetry, onAccessLoss, notify }: OverviewTabProps) {
   const read = useTaskOverview(task.id);
-  const flow = usePublishFlow(task.id, notify);
+  const flow = usePublishFlow(editKey, task.id, read.overview, notify);
   const lost = read.status === "accessLoss";
 
   useEffect(() => {
@@ -115,6 +117,8 @@ export function OverviewTab({ task, onRetry, onAccessLoss, notify }: OverviewTab
         roundNo={mayPublish ? flow.notesRoundNo : null}
         submitting={flow.publishing !== null}
         onCancel={flow.cancel}
+        draft={flow.notes}
+        onChange={flow.changeNotes}
         onSubmit={flow.submitNotes}
         onClosed={flow.closed}
         notify={notify}

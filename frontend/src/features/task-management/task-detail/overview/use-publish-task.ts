@@ -10,11 +10,12 @@
  *   else's change can have moved is read again. It counts as sending until
  *   the task and the overview are both back, and they are shown together
  *   ({@link readTaskAndOverview}).
+ * - All of it is kept in the publish store, so leaving the page and coming
+ *   back finds a send still out, or the key to send again with.
  * - Without an answer nothing is read again: a failing read would replace the
  *   page, and with it the notes still to be sent.
  */
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { useRef, useState } from "react";
 
 import {
   getGetTaskMemberOverviewQueryKey,
@@ -28,7 +29,14 @@ import type {
   TaskPublicationData,
 } from "@/api/generated/label-suite.schemas";
 
+import { sameValue } from "../settings/settings-edit-store";
 import { classifyPublicationError, type PublicationFailure } from "./publication-errors";
+import {
+  getPublishWork,
+  updatePublishWork,
+  usePublishWork,
+  type PublishAttempt,
+} from "./publish-store";
 import { readTaskAndOverview } from "./read-together";
 
 /** What is published: the kind, the latest round on screen and the revision notes. */
@@ -52,22 +60,11 @@ export interface PublishTask {
   publish: (request: PublishRequest) => Promise<PublishResult | null>;
 }
 
-/** A send nobody knows the result of. */
-interface OpenAttempt {
-  /** Its `Idempotency-Key`. */
-  key: string;
-  /** What it sent. */
-  content: string;
-}
-
-/** The publishing action for `taskId`. */
-export function usePublishTask(taskId: string): PublishTask {
+/** The publishing action for `taskId`, whose state is the work under `key`. */
+export function usePublishTask(key: string, taskId: string): PublishTask {
   const queryClient = useQueryClient();
   const { mutateAsync } = useCreateTaskPublication();
-  const [publishing, setPublishing] = useState<PublishTask["publishing"]>(null);
-  // A ref, set synchronously: a second press lands before React renders again.
-  const locked = useRef(false);
-  const open = useRef<OpenAttempt | null>(null);
+  const { sending } = usePublishWork(key);
   const pathId = encodeURIComponent(taskId);
 
   const readAgain = () => {
@@ -79,37 +76,46 @@ export function usePublishTask(taskId: string): PublishTask {
     return readTaskAndOverview(queryClient, pathId);
   };
 
-  const send = async (request: PublishRequest): Promise<PublishResult> => {
-    const content = JSON.stringify(request);
-    const attempt =
-      open.current?.content === content ? open.current : { key: crypto.randomUUID(), content };
-    open.current = attempt;
+  const send = async ({ key: attemptKey, request }: PublishAttempt): Promise<PublishResult> => {
     try {
       const answer = await mutateAsync({
         taskId: pathId,
         data: request,
-        headers: { "Idempotency-Key": attempt.key },
+        headers: { "Idempotency-Key": attemptKey },
       });
-      open.current = null;
       await readAgain();
       return { ok: true, publication: answer.data };
     } catch (error) {
       const failure = classifyPublicationError(error);
-      if (failure.kind === "unknown") return { ok: false, failure, overview: null };
-      open.current = null;
-      return { ok: false, failure, overview: await readAgain() };
+      const overview = failure.kind === "unknown" ? null : await readAgain();
+      return { ok: false, failure, overview };
     }
   };
 
   const publish = async (request: PublishRequest): Promise<PublishResult | null> => {
-    if (locked.current) return null;
-    locked.current = true;
-    setPublishing(request.kind);
-    const result = await send(request);
-    locked.current = false;
-    setPublishing(null);
+    // Read from the store, not from a render: a second press lands before React renders again.
+    const work = getPublishWork(key);
+    if (work.sending !== null) return null;
+    const attempt =
+      work.attempt !== null && sameValue(work.attempt.request, request)
+        ? work.attempt
+        : { key: crypto.randomUUID(), request };
+    updatePublishWork(key, (current) => ({
+      ...current,
+      sending: request.kind,
+      attempt,
+      unanswered: false,
+    }));
+    const result = await send(attempt);
+    const unanswered = !result.ok && result.failure.kind === "unknown";
+    // Discarded meanwhile, or replaced: the work under the key is not this one's any more.
+    updatePublishWork(key, (current) =>
+      current.attempt === attempt
+        ? { ...current, sending: null, attempt: unanswered ? attempt : null, unanswered }
+        : current,
+    );
     return result;
   };
 
-  return { publishing, publish };
+  return { publishing: sending, publish };
 }

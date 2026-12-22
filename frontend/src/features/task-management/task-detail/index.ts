@@ -19,10 +19,10 @@ export {
   type SettingsLeaveDialogProps,
 } from "./settings/settings-leave-dialog";
 export { useSettingsLeave, type SettingsLeave } from "./settings/use-settings-leave";
+export { settingsEditKey } from "./settings/settings-edit-store";
 export {
-  discardSettingsEdit,
-  isSettingsDirty,
-  pruneSettingsEdits,
-  settingsEditKey,
-  subscribeSettingsEdits,
-} from "./settings/settings-edit-store";
+  discardUnsavedWork,
+  hasUnsavedWork,
+  pruneUnsavedWork,
+  subscribeUnsavedWork,
+} from "./unsaved-work";

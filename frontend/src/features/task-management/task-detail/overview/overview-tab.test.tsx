@@ -6,13 +6,14 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 
+import { settingsEditKey } from "../settings/settings-edit-store";
 import {
   TASK_ID,
   getTaskHandler,
@@ -34,11 +35,16 @@ import {
   runningOverview,
   waitingOverview,
 } from "./overview-fixtures.test-helper";
+import { isPublishUnfinished, prunePublishWork } from "./publish-store";
 import { OverviewTab } from "./overview-tab";
 
 const onRetry = vi.fn();
 const onAccessLoss = vi.fn();
 const notify = vi.fn();
+
+afterEach(() => {
+  prunePublishWork([]);
+});
 
 /** Draws the overview without waiting for its read. */
 function drawOverview(task: TaskDataOptions = {}) {
@@ -50,6 +56,7 @@ function drawOverview(task: TaskDataOptions = {}) {
       <div id={TASK_DETAIL_PANEL_ID}>
         <OverviewTab
           task={taskData(task)}
+          editKey={settingsEditKey("tab-1", TASK_ID)}
           onRetry={onRetry}
           onAccessLoss={onAccessLoss}
           notify={notify}
@@ -364,6 +371,37 @@ describe("OverviewTab publishing", () => {
         },
       },
     ]);
+  });
+});
+
+describe("OverviewTab revision notes", () => {
+  it("關掉對話框就清空", async () => {
+    await renderPublishing([waitingOverview()]);
+    const user = userEvent.setup();
+    await press(R2_NAME);
+    await user.type(screen.getByRole("textbox", { name: /前一輪發現摘要/ }), FINDINGS);
+    await press("取消");
+    await waitFor(() => {
+      expect(findings()).toBeNull();
+    });
+
+    await press(R2_NAME);
+
+    expect(findings()).toHaveValue("");
+  });
+
+  it("closes them, and forgets them, once the overview offers this person no publication", async () => {
+    await renderPublishing(
+      [waitingOverview(), waitingOverview({ publications: null })],
+      overviewError(409, "TASK_PUBLICATION_STATE_CHANGED"),
+    );
+
+    await sendNotes();
+
+    await waitFor(() => {
+      expect(findings()).toBeNull();
+    });
+    expect(isPublishUnfinished(settingsEditKey("tab-1", TASK_ID))).toBe(false);
   });
 });
 
