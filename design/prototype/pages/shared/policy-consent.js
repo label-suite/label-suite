@@ -58,9 +58,12 @@
       agree: 'I have read and agree to the {docs}',
       notChecked: 'Please tick the box to agree before you continue.',
       justChanged: 'The documents were just updated. Please read them again and tick the box to agree.',
+      justChangedOne: 'The document was just updated. Please read it again and tick the box to agree.',
       title: 'Please agree to the {docs}',
       introFirst: 'Before you start, please read the documents below and tick the box to agree.',
+      introFirstOne: 'Before you start, please read the document below and tick the box to agree.',
       introUpdated: 'The documents have been updated. Please read them again and tick the box to agree.',
+      introUpdatedOne: 'The document has been updated. Please read it again and tick the box to agree.',
       version: 'Version {version}',
       accept: 'Agree and Continue',
       decline: 'Decline and Sign Out',
@@ -84,7 +87,9 @@
     var join = key === 'profileTitle' ? PROFILE_TITLE_JOIN[norm(lang)] : t.docJoin;
     var all = { docs: docs.map(function (d) { return t.docNames[d]; }).join(join) };
     Object.keys(values || {}).forEach(function (k) { all[k] = values[k]; });
-    return t[key].replace(/\{(\w+)\}/g, function (_, k) { return all[k]; });
+    /* 只設定一份文件時，英文用單數的那一句（中文不分單複數，沒有 One 版本）。 */
+    var sentence = (docs.length === 1 && t[key + 'One']) || t[key];
+    return sentence.replace(/\{(\w+)\}/g, function (_, k) { return all[k]; });
   }
 
   /* 一份文件的連結：開新分頁，名稱後面接只給螢幕閱讀器的補充。 */

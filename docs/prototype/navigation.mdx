@@ -551,7 +551,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `sim_google_no_account` | `/account/login` | 只認 `1`：模擬用 Google 登入卻沒有對應帳號，進頁即顯示錯誤橫幅與那一句說明（`login.html:585`）；送出或換語言時收起 |
 | `sim_policy` | `/account/login`、`/account/register`、`/account/reset-password`（要和 `sim_set_password=1` 一起帶）、`/account/policy-consent`、`/account/profile` | 部署單位設定了哪幾份文件：`off` 兩個網址都沒有設定，連結、勾選框與個人設定的區塊都不出現，同意畫面直接進儀表板；`privacy`、`terms` 只設定那一份，文字只提那一份；不帶或其他值 = 兩份都有（`policy-consent.js:20`） |
 | `sim_consent` | `/account/login`、`/account/policy-consent`、`/account/profile` | 這個人的同意紀錄（`policy-consent.js:26`）：`first` 沒有同意過、`updated` 同意過 `v1` 而目前是 `v2`。登入頁帶了就在登入成功後先到同意畫面，不帶直接進儀表板；同意畫面只差說明那一句，不帶等同 `first`；個人設定換狀態句，不帶 = 同意過目前的版本 |
-| `sim_consent_submit` | `/account/policy-consent`、`/account/register`、`/account/reset-password`（要和 `sim_set_password=1` 一起帶） | 勾選並送出之後的結果（`policy-consent.js:189`）：`changed` 送出前剛好改版，勾選框變回沒有勾並顯示提示；另外兩個值只有同意畫面有作用：`loading` 停在送出中、`error` 平台沒有回應。`changed` 與 `error` 只發生一次，再送一次就成功 |
+| `sim_consent_submit` | `/account/policy-consent`、`/account/register`、`/account/reset-password`（要和 `sim_set_password=1` 一起帶） | 勾選並送出之後的結果（`policy-consent.js:194`）：`changed` 送出前剛好改版，勾選框變回沒有勾並顯示提示；另外兩個值只有同意畫面有作用：`loading` 停在送出中、`error` 平台沒有回應。`changed` 與 `error` 只發生一次，再送一次就成功 |
 | `sim_set_password` | `/account/reset-password` | 只認 `1`：連結來自受邀者的設定密碼信，標題、副標、按鈕與成功面板換成「設定密碼」的字面，多一個同意勾選框（`reset-password.html:660`） |
 | `sim_no_response` | `/account/login` | 只認 `1`：第一次登入時平台沒有回應，留在登入頁顯示「平台暫時沒有回應，請稍後再試。」，已填的內容保留；再按一次就成功（`login.html:589`） |
 
