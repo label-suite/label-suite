@@ -15,7 +15,8 @@
 
 ## 1. 常駐文件與頁籤的規則
 
-- [ ] 1.1 併入 `origin/main`，確認 #1281 的規格在裡面、沒有另一張開著的 PR 動到 `frontend/src/app/` 或 `frontend/src/features/app-shell/`；有就停下回報。接著改 `docs/diagrams/architecture/frontend-routes.mdx`，取 `system-design.md` §前端常駐文件待更新 與 ui §常駐文件異動 的聯集：§路由 的 `/dev/tabs/tasks/:taskId/workspace` 列與兩條新夾具路由；§路由 handle 的宣告 的 `identity`；「工作頁籤」段；`freshIds` 的說明；§已知限制 的工作頁籤列；§決策紀錄 加一列，註明是規劃、待實作後校正。驗證：`pnpm check:specs` [@frontend-developer]
+- [x] 1.1 併入 `origin/main`，確認 #1281 的規格在裡面、沒有另一張開著的 PR 動到 `frontend/src/app/` 或 `frontend/src/features/app-shell/`；有就停下回報。接著改 `docs/diagrams/architecture/frontend-routes.mdx`，取 `system-design.md` §前端常駐文件待更新 與 ui §常駐文件異動 的聯集：§路由 的 `/dev/tabs/tasks/:taskId/workspace` 列與兩條新夾具路由；§路由 handle 的宣告 的 `identity`；「工作頁籤」段；`freshIds` 的說明；§已知限制 的工作頁籤列；§決策紀錄 加一列，註明是規劃、待實作後校正。驗證：`pnpm check:specs` [@frontend-developer]
+      證據：`origin/main` 已併入、含 #1281 的規格，開著的三張 PR 都沒動到外殼；`pnpm check:specs` 印出 `docs OK`
 - [ ] 1.2 同一性的合法值與預設：`TABS/declaration.ts` 的 `IdentityParam` 與 `readIdentity`、`TABS/identity.ts` 的 `identityKey` 與 `isSameParamsTab`、`frontend/src/features/app-shell/index.ts` 匯出（D1、D2）。先寫失敗的 U1（`declaration.test.ts`）、U2、U3（`identity.test.ts`）、U10（`store.test.ts`）；U2 加任務代碼缺值。`serialization.ts` 不改，版本仍是 2。驗證：`cd frontend && pnpm exec vitest run src/features/app-shell/workspace-tabs` [@frontend-developer]
 - [ ] 1.3 到達的規則：`TABS/open-tab.ts` 的 `arriveAt` 與 `switchTo`、`TABS/reconcile-location.ts` 的 `staysOnPage` 與第一次判斷時的記號（D3、D4、D5）。先寫失敗的 U4–U6（`open-tab.test.ts`）、U7、U8（`reconcile-location.test.ts`），再補鎖住現況的 U9（`close-all-reopen.test.ts`）。U7 加：連結到已開著的另一種模式時換成剛到的網址、沒有通知；U8 加：不是第一次判斷而切到已開著的參數頁面時不標。`open-tab.test.ts` 既有的一個測試每次呼叫都新建 `context()`，兩個頁籤的 id 都是 `new-1`，`arriveAt` 會同時改到兩個；改成整個測試共用一個 `context`，斷言不改。驗證：同 1.2 [@frontend-developer]
 
