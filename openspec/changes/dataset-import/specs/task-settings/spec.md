@@ -1,5 +1,23 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: 儲存基本資料時對話串只查欄位本身
+
+儲存基本資料時，對話串對應的欄位 SHALL 是已存而且有用途的欄位；它的文字、發言者、發言編號與回覆對象是子欄位，MUST NOT 被當成第一層欄位檢查。
+
+來源：規格 03-03 §基本資料；規格 03-02 §對話串欄位；api-contract §updateTaskBasicInfo（task-settings-edit）。
+
+#### Scenario: 對話串任務改名稱存得起來
+
+- **WHEN** 任務存著對話串對應：欄位 `turns`、文字 `text`、發言者 `speaker`，用途只有 `turns` 是輸入；專案負責人只改任務名稱並儲存基本資料
+- **THEN** 回 `200`，名稱改變，對話串對應不變
+
+#### Scenario: 對話串的欄位改成不使用
+
+- **WHEN** 同一個任務，專案負責人把 `turns` 改成不使用、另一欄改成輸入，仍送出原本的對話串對應
+- **THEN** 回 `400 TASK_SETTINGS_INVALID`，`errors` 有 `threadFields.column` 的 `not_a_column`，沒有子欄位的錯誤，什麼都沒寫入
+
 ## MODIFIED Requirements
 
 ### Requirement: 讀取任務設定只回存著的設定值與版本

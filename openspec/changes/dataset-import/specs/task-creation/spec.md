@@ -29,6 +29,22 @@
 - **WHEN** 請求宣告 100 筆，平台數出來是 50 筆，抽樣筆數分別是 20 與 50
 - **THEN** 第一次回 `201`，`datasetRecordCount` 是 50，之後讀到的總筆數也是 50；第二次回 `400`，`errors` 有 `payload.samplingValue` 的 `out_of_range`，沒有留下任何資料
 
+### Requirement: 對話串的子欄位不是第一層欄位
+
+建立時，對話串對應裡只有欄位本身 SHALL 是有列出用途的第一層欄位；文字、發言者、發言編號與回覆對象是它裡面的子欄位，MUST NOT 被當成第一層欄位檢查。帶資料集時，四個子欄位 SHALL 至少在一則發言出現過。
+
+來源：規格 03-02 §對話串欄位；api-contract §createTask；system-design §用途、清單標題與對話串對到檔案。
+
+#### Scenario: 對話串任務建立得起來
+
+- **WHEN** 平台成員在新增任務上傳 `turns` 是發言清單的資料集，把 `turns` 設成輸入、保留對話串的提議（文字 `text`、發言者 `speaker`、發言編號 `turn_id`），走完步驟並點「建立任務」
+- **THEN** 建立成功並前往任務詳情；存下的對話串對應和畫面上選的相同
+
+#### Scenario: 對話串指到沒有的欄位
+
+- **WHEN** 不帶資料集的建立請求，對話串的欄位是用途清單裡沒有的 `missing`
+- **THEN** 回 `400`，`errors` 恰好一項 `payload.threadFields.column` 的 `not_a_column`，沒有子欄位的錯誤
+
 ### Requirement: 只帶一半的資料集不當成舊表單
 
 `payload.dataset`、來源檔與證明文件都沒有帶時，SHALL 照原本的方式建立沒有資料集的任務；分類與來源檔只有其中一種，或個數不同時，MUST 整次拒絕。

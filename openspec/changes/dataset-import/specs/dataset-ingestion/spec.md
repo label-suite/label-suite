@@ -55,7 +55,7 @@
 #### Scenario: 共用的案例兩邊結果相同
 
 - **WHEN** 平台與瀏覽器的讀檔程式各跑一次共用案例檔的每一個案例，含 BOM、一行一筆帶 `\r\n`、空行、巢狀來源、陣列位置的來源、不是物件的紀錄、零筆、含 `/` 與 `~` 的鍵、跨讀取邊界的字元與數字
-- **THEN** 每個案例兩邊的筆數、行序、欄位與缺值數都等於案例檔的預期
+- **THEN** 每個案例兩邊的筆數、行序、欄位與缺值數都等於案例檔的預期；零筆的案例例外：瀏覽器擋下，平台收成空批次
 
 #### Scenario: 只有平台會擋的案例
 
@@ -107,15 +107,15 @@
 
 ### Requirement: 資料集的上限在平台端再擋一次
 
-一次建立 SHALL 至多 10 個檔案、每檔 200 MB、合計 400 MB、200,000 筆、每檔 1,000 個第一層欄位、每筆 1 MB，合計至少 2 筆；MB 是 1,048,576 位元組。超過任何一項 MUST 整次拒絕並說是哪一項，剛好到上限 SHALL 接受。
+一次建立 SHALL 至多 10 個檔案、每檔 200 MB、合計 400 MB、200,000 筆、每檔 1,000 個第一層欄位、每筆 1 MB，合計至少 2 筆；筆數只數物件；MB 是 1,048,576 位元組。超過任何一項 MUST 整次拒絕並說是哪一項，剛好到上限 SHALL 接受。
 
 來源：規格 03-02 §上傳資料集 第 8、9 條、Q9、Q12、Q44；api-contract §createTask Request；03-02-S264。
 
 #### Scenario: 繞過畫面也不能超過上限
 
-- **WHEN** 直接向平台分別送出：11 個檔案、合計 400 MB 加 1 位元組、200,001 筆、1,001 個欄位、有一筆 1 MB 加 1 位元組、剛好 200,000 筆而其他都沒有超過
+- **WHEN** 直接向平台分別送出：11 個檔案、合計 400 MB 加 1 位元組、200,001 筆、1,001 個欄位、有一筆 1 MB 加 1 位元組、剛好 200,000 筆、另外夾著一筆不是物件的，而其他都沒有超過
 - **THEN** 第一種回 `422 VALIDATION_FAILED`；第二到第五種回 `400`，`code` 依序是 `total_too_large`、`too_many_records`、`too_many_columns`、`record_too_large`；五種都沒有留下任何資料
-- **AND** 第六種建立成功
+- **AND** 第六種建立成功，總筆數是 200,000
 
 #### Scenario: 合計少於兩筆
 
@@ -246,13 +246,13 @@
 
 #### Scenario: 有用途的欄位標成受保護
 
-- **WHEN** 第二個檔案把輸入欄標成標準答案；另一次把選為清單標題的 `id` 標成個資；另一次把對話串的發言者欄位標成個資
-- **THEN** 三次都回 `400`，`field` 指到第二個檔案或那個檔案的分類，`code` 依序是 `role_not_public`、`list_title_not_public`、`thread_field_not_public`
+- **WHEN** 第二個檔案把輸入欄標成標準答案；另一次把選為清單標題的 `id` 標成個資；另一次把對話串欄位 `utterances` 標成個資
+- **THEN** 三次都回 `400`，`field` 指到第二個檔案或那個檔案的分類，`code` 依序包含 `role_not_public`、`list_title_not_public`、`thread_field_not_public`
 
 #### Scenario: 有用途的欄位不在檔案裡
 
-- **WHEN** 檔案只有 `text` 與 `id`，分別送出：把不存在的 `CANARY-COL` 指定為輸入、選為清單標題、指定為對話串的發言者
-- **THEN** 三次都回 `400 TASK_CREATE_INVALID`，`errors` 指出是哪一個位置；回應找不到 `CANARY-COL`，沒有留下任何資料
+- **WHEN** 檔案只有 `text` 與 `id`，`text` 是輸入；分別送出：用途的第 3 個鍵是不存在的 `CANARY-COL`（背景）、清單標題是 `CANARY-COL`、對話串欄位是 `CANARY-COL`；另一個有對話串欄位 `utterances` 的檔案，發言者指定為任何一則發言都沒有的 `CANARY-COL`
+- **THEN** 四次都回 `400 TASK_CREATE_INVALID`、`code` 為 `not_a_column`，`field` 依序是 `payload.fieldRoles.2`、`payload.listTitle`、`payload.threadFields.column`、`payload.threadFields.speaker`；回應找不到 `CANARY-COL`，沒有留下任何資料
 
 #### Scenario: 零筆的檔案不檢查有用途的欄位
 
