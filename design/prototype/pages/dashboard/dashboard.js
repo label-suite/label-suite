@@ -14,8 +14,9 @@
   /* 示範開關：卡 A 不顯示、只剩卡 B、卡 C（規格 02-01 §還沒有任務角色的人看到什麼 第 9 條）。
      網址參數 card_a=off 或控制列的「卡 A 隱藏」按鈕切換；只影響「一般使用者」版面。 */
   var cardAHidden = new URL(global.location.href).searchParams.get('card_a') === 'off';
-  /* 示範開關：管理端任務列表為空（規格 02-01 §邊界情況）。網址參數 tasks=empty 或控制列按鈕切換。 */
-  var adminListEmpty = new URL(global.location.href).searchParams.get('tasks') === 'empty';
+  /* 示範開關：四種有任務列表的版面一個任務都沒有（規格 02-01 §瀏覽與排序任務列 第 15、16、21 條、
+     §邊界情況）。網址參數 tasks=empty 或控制列按鈕切換。 */
+  var taskListsEmpty = new URL(global.location.href).searchParams.get('tasks') === 'empty';
 
   /* FR-018/FR-019: task_membership load simulation. Real duration is
      arbitrary (prototype has no backend); short enough to stay
@@ -229,6 +230,7 @@
       || STATUS_CLASS[entry.status]
       || 'badge-info';
     var progress = Math.max(0, Math.min(100, Number(entry.progress) || 0));
+    var progressText = formatPercent(progress);
     var isReviewCoverage = role === 'reviewer';
     var reviewDisputed = Math.max(0, Number(entry.reviewDisputed) || 0);
     var coverageUnresolved = isReviewCoverage && progress === 100 && reviewDisputed > 0;
@@ -248,23 +250,23 @@
 
     if (isReviewCoverage) {
       var coverageAriaValue = t('reviewCoverageAriaValueTpl')
-        .replace('{percent}', String(progress))
+        .replace('{percent}', progressText)
         .replace('{disputed}', String(reviewDisputed));
       progressMarkup = '<div class="review-coverage-heading">'
         + '<span class="review-coverage-label">' + escapeHtml(t('reviewCoverageLabel')) + '</span>'
-        + '<span class="review-coverage-value">' + String(progress) + '%</span>'
+        + '<span class="review-coverage-value">' + progressText + '%</span>'
         + '</div>'
         + '<div class="progress' + (coverageUnresolved ? ' coverage-unresolved' : '') + '"'
         + ' role="progressbar"'
         + ' aria-label="' + escapeHtml(t('reviewCoverageLabel')) + '"'
         + ' aria-valuemin="0" aria-valuemax="100"'
-        + ' aria-valuenow="' + String(progress) + '"'
+        + ' aria-valuenow="' + progressText + '"'
         + ' aria-valuetext="' + escapeHtml(coverageAriaValue) + '">'
-        + '<span style="width: ' + String(progress) + '%;"></span>'
+        + '<span style="width: ' + progressText + '%;"></span>'
         + '</div>';
     } else {
       progressMarkup = '<div class="progress" style="margin-top: 10px;">'
-        + '<span style="width: ' + String(progress) + '%;"></span>'
+        + '<span style="width: ' + progressText + '%;"></span>'
         + '</div>';
     }
 
@@ -325,6 +327,24 @@
     );
   }
 
+  /* 規格 02-01 §標記員看到的兩個區塊與「快速繼續」第 6、7 條（S38、S39）：目標是這個任務第一筆
+     還沒提交的資料（已儲存的或還沒開始的都算），由標記員自己的提交狀態即時推導，不讀種子裡寫死的
+     樣本。全部都已提交時回傳空字串，呼叫端改去標記清單、不指定某一筆。 */
+  function firstUnsubmittedSampleId(entry) {
+    var workspaceData = global.LabelSuiteAnnotationWorkspaceData;
+    var detailData = global.LabelSuiteTaskDetailData;
+    var profile = detailData && detailData.profiles && detailData.profiles[entry.exampleTaskId];
+    if (!workspaceData || !profile) return '';
+    var records = profile.datasetRecords || [];
+    for (var index = 0; index < records.length; index += 1) {
+      var sampleId = workspaceData.getRecordId(records[index], index);
+      var status = workspaceData.getSampleStatus(
+        entry.exampleTaskId, 'annotator', entry.runType, sampleId);
+      if (status !== 'submitted') return sampleId;
+    }
+    return '';
+  }
+
   function identityQuery(role, entry) {
     return role === 'reviewer' && entry.reviewerId
       ? '&reviewer_id=' + encodeURIComponent(entry.reviewerId)
@@ -368,12 +388,14 @@
       lang: lang,
       scenario: scenario,
     });
-    var sampleId = entry.latestUnfinishedSampleId || '';
+    var sampleId = '';
     var annotatorId = '';
-    if (role === 'reviewer') {
+    if (role === 'annotator') {
+      sampleId = firstUnsubmittedSampleId(entry);
+    } else {
       var unit = nextActionableUnit(entry);
       /* Nothing this reviewer may act on: the list states that outright.
-         Falling back to the seed's first record would reopen the very
+         Falling back to the task's first record would reopen the very
          read-only unit this CTA exists to skip past (issue singyichen/label-suite#449). */
       if (!unit) {
         openAnnotationList(role, entry, 'no_actionable_review');
@@ -508,7 +530,8 @@
     var derived = {};
     Object.keys(entry).forEach(function (key) { derived[key] = entry[key]; });
     derived.detail = workspaceData.formatReviewSummary(summary, entry.iaa);
-    derived.progress = summary.coveragePct;
+    /* The same ratio coveragePct rounds, kept unrounded so the row can show one decimal. */
+    derived.progress = summary.total === 0 ? 0 : ((summary.total - summary.pending) / summary.total) * 100;
     derived.reviewDisputed = summary.disputed;
     return derived;
   }
@@ -519,9 +542,9 @@
     var taskMap = buildMap(data.tasks, 'id');
     var outputTypeMap = buildMap(data.outputTypes, 'key');
     var sourceEntries = data.roleLists[listKey] || [];
-    var isManagement = role === 'super_admin' || role === 'project_leader';
-    if (adminListEmpty && isManagement) sourceEntries = [];
+    if (taskListsEmpty) sourceEntries = [];
     if (role === 'reviewer') sourceEntries = sourceEntries.map(deriveReviewerEntry);
+    var isManagement = role === 'super_admin' || role === 'project_leader';
     var entries = isManagement
       ? selectAdminEntries(sourceEntries)
       : sortEntries(sourceEntries, sortKey);
@@ -666,8 +689,8 @@
         : dictionary.userWorkflowSubtitle;
     }
     if (toggle) toggle.setAttribute('aria-pressed', cardAHidden ? 'true' : 'false');
-    var emptyToggle = document.getElementById('adminListEmptyDemoToggle');
-    if (emptyToggle) emptyToggle.setAttribute('aria-pressed', adminListEmpty ? 'true' : 'false');
+    var emptyToggle = document.getElementById('taskListEmptyDemoToggle');
+    if (emptyToggle) emptyToggle.setAttribute('aria-pressed', taskListsEmpty ? 'true' : 'false');
   }
 
   function syncCardAToUrl() {
@@ -846,14 +869,14 @@
       }
     );
     document.getElementById('toastCloseBtn').addEventListener('click', hideToast);
-    document.getElementById('adminListEmptyDemoToggle').addEventListener(
+    document.getElementById('taskListEmptyDemoToggle').addEventListener(
       'click',
       function () {
-        adminListEmpty = !adminListEmpty;
-        document.getElementById('adminListEmptyDemoToggle')
-          .setAttribute('aria-pressed', adminListEmpty ? 'true' : 'false');
+        taskListsEmpty = !taskListsEmpty;
+        document.getElementById('taskListEmptyDemoToggle')
+          .setAttribute('aria-pressed', taskListsEmpty ? 'true' : 'false');
         var url = new URL(global.location.href);
-        if (adminListEmpty) url.searchParams.set('tasks', 'empty');
+        if (taskListsEmpty) url.searchParams.set('tasks', 'empty');
         else url.searchParams.delete('tasks');
         global.history.replaceState(null, '', url.toString());
         renderTaskLists();
