@@ -2979,6 +2979,12 @@
       "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
     },
     {
+      "id": "05-03-S71",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
       "id": "03-03-S380",
       "status": "moved",
       "issue": 1200,
