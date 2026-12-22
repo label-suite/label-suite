@@ -64,6 +64,9 @@
           <!-- 示範開關：卡 A 不顯示、只剩兩張卡的狀態（規格 02-01 §還沒有任務角色的人看到什麼 第 9 條，
                權限設定關掉「建立新任務」或「檢視任務列表」任一格）。網址參數 card_a=off 也叫得出來。 -->
           <button class="demo-toggle" type="button" id="cardADemoToggle" aria-pressed="false" data-testid="card-a-demo-toggle">卡 A 隱藏（權限關閉）</button>
+          <!-- 示範開關：管理端（系統管理員、專案負責人）任務列表一個任務都沒有的狀態（規格 02-01 §瀏覽與排序任務列、
+               §邊界情況）。網址參數 tasks=empty 也叫得出來；切到系統管理員或專案負責人版面才看得到。 -->
+          <button class="demo-toggle" type="button" id="adminListEmptyDemoToggle" aria-pressed="false" data-testid="admin-list-empty-demo-toggle">管理端任務列表為空</button>
         </div>
       </section>
 
@@ -281,6 +284,9 @@
                   <strong id="adminReviewersValue">26 人</strong>
                 </div>
               </div>
+              <!-- 規格 02-01 §審核概況那三張卡是示範值 第 6 條（Q4、Q19）：系統管理員與專案負責人的指標卡也是示範值，
+                   同一行字，看得見，不只放在輔助屬性裡。 -->
+              <p id="adminPlatformMetricsDemoNote" class="controls-hint metrics-demo-note" data-testid="metrics-demo-note">示範用靜態值：這些指標卡尚未接上實際資料，算法另案定義。</p>
             </article>
 
             <!-- Task Status -->
@@ -309,6 +315,9 @@
                   <strong id="adminSpeedAlertValue">3 個</strong>
                 </div>
               </div>
+              <!-- 規格 02-01 §審核概況那三張卡是示範值 第 6 條（Q4、Q19）：系統管理員與專案負責人的指標卡也是示範值，
+                   同一行字，看得見，不只放在輔助屬性裡。 -->
+              <p id="adminTaskMetricsDemoNote" class="controls-hint metrics-demo-note" data-testid="metrics-demo-note">示範用靜態值：這些指標卡尚未接上實際資料，算法另案定義。</p>
             </article>
 
             <!-- Recent Alerts -->
@@ -340,7 +349,7 @@
                 <span id="adminTaskListSubtitle" class="panel-subtitle">進行中的所有項目</span>
               </div>
               <div class="btn-row">
-                <button id="adminViewAllBtn" class="btn btn-secondary slim">查看全部</button>
+                <button id="adminViewAllBtn" class="btn btn-cta">查看全部</button>
               </div>
             </div>
             <div class="list" id="adminTaskList"></div>
@@ -374,6 +383,9 @@
                 <strong id="plSpeedAlertValue">3 個</strong>
               </div>
             </div>
+            <!-- 規格 02-01 §審核概況那三張卡是示範值 第 6 條（Q4、Q19）：系統管理員與專案負責人的指標卡也是示範值，
+                 同一行字，看得見，不只放在輔助屬性裡。 -->
+            <p id="plMetricsDemoNote" class="controls-hint metrics-demo-note" data-testid="metrics-demo-note">示範用靜態值：這些指標卡尚未接上實際資料，算法另案定義。</p>
           </article>
 
           <article class="panel">
@@ -383,7 +395,7 @@
                 <span id="plTaskListSubtitle" class="panel-subtitle">進行中的所有項目</span>
               </div>
               <div class="btn-row">
-                <button id="plViewAllBtn" class="btn btn-secondary slim">查看全部</button>
+                <button id="plViewAllBtn" class="btn btn-cta">查看全部</button>
               </div>
             </div>
             <div class="list" id="plTaskList"></div>

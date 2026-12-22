@@ -58,7 +58,7 @@
 | 畫面 | 怎麼用 |
 | :--- | :--- |
 | `components-showcase#state-default` | 65% 樣本 |
-| `dashboard/dashboard`（`#param-scenario-project-leader`、`#param-scenario-annotator`） | `dashboard.components.css:221`–`:256` 的 `.progress`，與正典同名；審核覆蓋率那一條有 `role="progressbar"` 與 `aria-value*`（`dashboard.js:216`–`:221`），一般進度條沒有（`:225`） |
+| `dashboard/dashboard`（`#param-scenario-project-leader`、`#param-scenario-annotator`） | `dashboard.components.css:223`–`:256` 的 `.progress`，與正典同名；審核覆蓋率那一條有 `role="progressbar"` 與 `aria-value*`（`dashboard.js:218`–`:223`），一般進度條沒有（`:227`） |
 | `annotation/annotation-list#state-default` | 任務資訊卡的本頁 `.progress`（`annotation-list.html:192`–`:204`），全用 token；markup 帶 `aria-hidden="true"`（`:469`），旁邊的文字才是給輔助科技的 |
 | `annotation/annotation-list#param-entry-nav` | 每張任務卡底部同一個本頁 `.progress`（`annotation-list.html:2500`–`:2506`），同樣 `aria-hidden="true"` |
 | `annotation/annotation-workspace`（`#role-*`） | 本頁 `.progress-track`／`.progress-fill`（`annotation-workspace.html:305`–`:316`），尺寸與 token 和正典相同、只換了 class 名；帶 `role="progressbar"` 與 `aria-value*`（`:1240`） |
