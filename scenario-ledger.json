@@ -2167,6 +2167,84 @@
       "status": "moved",
       "issue": 1200,
       "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "02-01-S96",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S97",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S98",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S99",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S100",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S101",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S102",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S103",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S104",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S105",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S106",
+      "status": "moved",
+      "issue": 733,
+      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
+    },
+    {
+      "id": "02-01-S107",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1212); no test yet. #736 builds the annotator layout of the dashboard."
+    },
+    {
+      "id": "07-01-S17",
+      "status": "moved",
+      "issue": 773,
+      "note": "Handed over by the sidebar-nav change (#720); no test yet. #773 builds the annotation list the sidebar opens."
     }
   ]
 }
