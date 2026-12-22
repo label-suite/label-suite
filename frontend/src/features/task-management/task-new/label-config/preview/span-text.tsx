@@ -31,6 +31,8 @@ export interface SpanTextProps {
   highlight: TextHighlight | null;
   /** A drag ended on a non-empty range of the text; absent for a read-only text. */
   onSelect?: (range: TextRange) => void;
+  /** Which text of an item pair this is, for the tests and the drag across texts; never shown. */
+  segment?: number | null;
   /** The text's data-testid. */
   testId?: string;
 }
@@ -69,7 +71,7 @@ function within(range: TextRange | null, start: number): boolean {
  * fill without a border in every preview, as in the prototype. Releasing a drag reports the
  * selected half-open range in characters.
  */
-export function SpanText({ text, marks, highlight, onSelect, testId }: SpanTextProps) {
+export function SpanText({ text, marks, highlight, onSelect, segment, testId }: SpanTextProps) {
   const ref = useRef<HTMLParagraphElement>(null);
   const points = cuts(text.length, marks, highlight);
 
@@ -91,6 +93,7 @@ export function SpanText({ text, marks, highlight, onSelect, testId }: SpanTextP
     <p
       ref={ref}
       data-testid={testId}
+      data-segment={segment ?? undefined}
       onMouseUp={onMouseUp}
       className="rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground"
     >

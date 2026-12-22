@@ -22,3 +22,17 @@ export function dragSelect(container: HTMLElement, start: number, end: number): 
   selection?.addRange(range);
   fireEvent.mouseUp(container);
 }
+
+/**
+ * Drags from character `start` of `from` to character `end` of `to` and
+ * releases the mouse on `to`, as a drag across two blocks does.
+ */
+export function dragAcross(from: HTMLElement, start: number, to: HTMLElement, end: number): void {
+  const range = document.createRange();
+  range.setStart(...point(from, start));
+  range.setEnd(...point(to, end));
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  fireEvent.mouseUp(to);
+}

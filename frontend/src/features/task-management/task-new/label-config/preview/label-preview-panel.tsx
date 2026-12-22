@@ -5,7 +5,7 @@ import { Separator } from "@/components/ui/separator";
 
 import type { PreviewPrefill } from "../draft-preview";
 import { orderPreviews } from "../preview-order";
-import { evidenceBlocks, inputBlocks, type PreviewRecord } from "../preview-text";
+import { evidenceBlocks, type PreviewRecord } from "../preview-text";
 import type { ChosenOutputType } from "../step-two-state";
 import { EntityRelationPreview } from "./entity-relation-preview";
 import { EvidenceBlock } from "./evidence-block";
@@ -137,7 +137,7 @@ export function LabelPreviewPanel({
         {generic ? (
           <>
             <GenericInputBlock
-              blocks={inputBlocks(record)}
+              record={record}
               inputFieldCount={inputFieldCount}
               itemNames={itemNames}
             />

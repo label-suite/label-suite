@@ -143,6 +143,27 @@ describe("LabelPreviewPanel", () => {
     expect(within(genericBlock()).getByText("句子 B")).toBeInTheDocument();
   });
 
+  it("draws an item pair's blocks as named groups, with no segment number", () => {
+    renderPreview(["single_label"], null, 2);
+
+    const groups = within(genericBlock()).getAllByRole("group");
+    expect(groups.map((group) => group.getAttribute("data-testid"))).toEqual([
+      "preview-segment",
+      "preview-segment",
+    ]);
+    expect(within(genericBlock()).getByRole("group", { name: "句子 A" })).toBe(groups[0]);
+    expect(genericBlock().textContent).toBe(
+      `原始文本${["句子 A", "句子 B"].map((name) => `${name}這是一段範例文本，請依目前設定完成標記。`).join("")}`,
+    );
+  });
+
+  it("單一項目的通用輸入區塊沒有小標", () => {
+    renderPreview(["single_label"]);
+
+    expect(within(genericBlock()).queryByRole("group")).toBeNull();
+    expect(within(genericBlock()).queryByTestId("preview-item-name")).toBeNull();
+  });
+
   it("對話串一則一列且根發言不縮排: one row per turn, a reply indented, a null reply a root", () => {
     const turns = [
       { utt_id: "u1", speaker: "A", text: "你好", reply_to: null },

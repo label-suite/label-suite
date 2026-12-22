@@ -24,8 +24,8 @@
 
 ## 2. 兩塊的版面元件
 
-- [ ] 2.1 算出項目清單的函式與 `SegmentBlock`，通用輸入區塊改用它們（D5）。先寫失敗的測試：單一項目一項、沒有名稱；項目對兩項，名稱依序用自訂名稱、欄位名稱、「句子 A／B」，空白算沒填；沒有資料集時兩項都是範例句；一段太大時只有那一項是 `omitted`。`SegmentBlock` 有小標時是以小標命名的 `role="group"`，小標到內容 8px、長名稱折行不加刪節號。測試標記用 `preview-segment`、`preview-item-name`。路徑：`PV/preview-source.ts`、`PV/preview-source.test.ts`、新增 `PV/segment-block.tsx`、新增 `PV/segment-block.test.tsx`、`PV/generic-input-block.tsx`、`PV/label-preview-panel.test.tsx`。驗證：四個測試檔通過，「項目對的兩個小標」與「句子 A and 句子 B」兩則不改斷言 [@frontend-developer]
-- [ ] 2.2 `SpanSources`（D4）：依項目清單畫一塊或兩塊，標記與反白依段落分到各塊，圈選回報帶段落；還沒有預覽使用它。先寫失敗的測試：在第二塊圈選回報 `segment` 1 與從第二塊開頭算的起訖；跨塊放開、放在小標上都不回報且 `window.getSelection()` 已清空；一段是 `omitted` 時另一段照常可圈；單一項目只有一塊、沒有小標、回報 `segment` 是 `null`。`SpanText` 只加測試用的 `data-segment`，樣式不改。路徑：新增 `PV/span-sources.tsx`、新增 `PV/span-sources.test.tsx`、`PV/span-text.tsx`、`PV/span-previews.test-helper.ts`（加跨兩個元素的拖曳）。驗證：新測試與 `PV/span-text.test.tsx` 通過；接著跑前端全套並提交 [@frontend-developer]
+- [x] 2.1 算出項目清單的函式與 `SegmentBlock`，通用輸入區塊改用它們（D5）。先寫失敗的測試：單一項目一項、沒有名稱；項目對兩項，名稱依序用自訂名稱、欄位名稱、「句子 A／B」，空白算沒填；沒有資料集時兩項都是範例句；一段太大時只有那一項是 `omitted`。`SegmentBlock` 有小標時是以小標命名的 `role="group"`，小標到內容 8px、長名稱折行不加刪節號。測試標記用 `preview-segment`、`preview-item-name`。路徑：`PV/preview-source.ts`、`PV/preview-source.test.ts`、新增 `PV/segment-block.tsx`、新增 `PV/segment-block.test.tsx`、`PV/generic-input-block.tsx`、`PV/label-preview-panel.test.tsx`。驗證：四個測試檔通過，「項目對的兩個小標」與「句子 A and 句子 B」兩則不改斷言 [@frontend-developer]
+- [x] 2.2 `SpanSources`（D4）：依項目清單畫一塊或兩塊，標記與反白依段落分到各塊，圈選回報帶段落；還沒有預覽使用它。先寫失敗的測試：在第二塊圈選回報 `segment` 1 與從第二塊開頭算的起訖；跨塊放開、放在小標上都不回報且 `window.getSelection()` 已清空；一段是 `omitted` 時另一段照常可圈；單一項目只有一塊、沒有小標、回報 `segment` 是 `null`。`SpanText` 只加測試用的 `data-segment`，樣式不改。路徑：新增 `PV/span-sources.tsx`、新增 `PV/span-sources.test.tsx`、`PV/span-text.tsx`、`PV/span-previews.test-helper.ts`（加跨兩個元素的拖曳）。驗證：新測試與 `PV/span-text.test.tsx` 通過；接著跑前端全套並提交 [@frontend-developer]
 
 ## 3. 四種預覽分兩塊，並接上位置檢查
 
