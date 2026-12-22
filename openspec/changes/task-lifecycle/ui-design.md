@@ -249,7 +249,8 @@ OverviewTab                  設計系統無；沿用 TD/overview/overview-tab.t
 | `400 TASK_CLOSURE_INVALID`，條件                     | 見「標記完成」。重讀後全部成立，或沒有任何認得的代碼時，改用 `409` 的通知                                                                         |
 | `409 TASK_LIFECYCLE_STATE_CHANGED`                   | 先重讀，再看「要的結果是不是已經成立」（見下）。沒有成立 → 警告通知 N2–N4；視窗：任務仍在等待確認、輪與回合都沒變時留著，否則關掉                 |
 | 沒有回應（斷線、`500`、`403 CSRF_FAILED`、不認得的） | 任務與概覽一起重讀，讀不到就保留舊畫面；讀得到就看同一個問題。沒有成立或也讀不到 → 錯誤通知 N5–N7，有追蹤碼就一起顯示；視窗與原因都留著，可以再按 |
-| `403 PERMISSION_DENIED`、`404`                       | 關掉視窗，整頁換成既有的無權限或找不到                                                                                                            |
+| `403 PERMISSION_DENIED`                              | 關掉視窗，任務與概覽重讀。還讀得到（例如仍是審核員）就留在頁面，換成唯讀的卡片，同發布之後；讀不到了才整頁換成既有的無權限或找不到                |
+| `404`                                                | 關掉視窗，整頁換成既有的找不到                                                                                                                    |
 
 **要的結果是不是已經成立**：三個動作沒有重送鍵，第一次成功但回應弄丟時，再按一次會得到 `409`。所以不能只憑 `409` 就說「沒有退回」：
 
@@ -317,13 +318,13 @@ OverviewTab                  設計系統無；沿用 TD/overview/overview-tab.t
 
 ## 畫面狀態
 
-| 狀態          | 呈現                                                                                                                                                   |
-| :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| loading       | 第一次讀概覽：既有的 `OverviewSkeleton`。之後重讀保留舊畫面                                                                                            |
-| error         | 既有的「這個分頁載入失敗」與「重試」。切回來時重讀失敗，保留舊資料；做完動作之後的重讀失敗，換成「載入失敗」（同 #1146）；**不得把讀不到的個數當成 0** |
-| empty         | 沒有回合：既有的一句說明。退回過的草稿有舊回合，所以仍畫表                                                                                             |
-| 無權限（403） | 整頁換成既有的無權限或找不到，不給重試；視窗開著就先關掉。標記員進不來這一頁                                                                           |
-| 欄位被遮蔽    | 沒有遮蔽欄位。審核員拿不到條件清單，那是「不顯示」，用按鈕下方那一句說明                                                                               |
+| 狀態          | 呈現                                                                                                                                                                 |
+| :------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| loading       | 第一次讀概覽：既有的 `OverviewSkeleton`。之後重讀保留舊畫面                                                                                                          |
+| error         | 既有的「這個分頁載入失敗」與「重試」。切回來時重讀失敗，保留舊資料；做完動作之後的重讀失敗，換成「載入失敗」（同 #1146）；**不得把讀不到的個數當成 0**               |
+| empty         | 沒有回合：既有的一句說明。退回過的草稿有舊回合，所以仍畫表                                                                                                           |
+| 無權限（403） | 視窗開著就先關掉，再重讀。還讀得到（例如被降成審核員）就留著並換成唯讀的卡片；讀不到了才整頁換成既有的無權限，不給重試。`404` 一律整頁換成找不到。標記員進不來這一頁 |
+| 欄位被遮蔽    | 沒有遮蔽欄位。審核員拿不到條件清單，那是「不顯示」，用按鈕下方那一句說明                                                                                             |
 
 **測試集答案不外露**（Hard Rule 6）：畫面只有個數、IAA 與計算狀態；計算失敗、條件未滿足、`400`、`409` 都不說是哪一筆，也不提測試集。
 
@@ -377,6 +378,8 @@ OverviewTab                  設計系統無；沿用 TD/overview/overview-tab.t
 | :--- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | E1   | 條件列目前值（已滿足）、條件列目前值（未滿足）、條件列目前值（提醒）、新增試標回合 R2（試標中）、開始正式標記（停用）、標記完成（停用）、退回草稿視窗說明 | 深色主題字色：前端 `rgb(156 163 175)`（`--color-ink-muted`），原型 `rgb(161 161 170)`（`--color-text-soft`，已棄用）；淺色同值                  | F6 取值通則                                                                                                                                                 |
 | E2   | 新增試標回合 R2（試標中）、開始正式標記（停用）、標記完成（停用）、重試計算、退回草稿、退回草稿視窗 取消、退回草稿視窗 退回草稿                           | 前端固定高 44px、內距 0 16px，原型內距 10px 20px。次要按鈕前端 `--color-white` 底、`--color-primary-border` 框，原型透明底、`--color-border` 框 | [維護者 2026-12-22 的裁定](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949)第 4 題：共用按鈕的滑過、框、送出中、大小接受現狀 |
+| E3   | 概覽所有數字（數字卡、回合表、條件列、樣本池、判定框、退回原因字數）                                                                                      | 數字用逗號當千分位（`1,248`）；原型沒有分位                                                                                                     | `design/system/brand.md` 第 62、137 行的數字格式，維護者 2026-11-18 裁定；原型由 [#1265](https://github.com/label-suite/label-suite/issues/1265) 跟上       |
+| E4   | 判定框試標中的兩句與說明（英文）                                                                                                                          | 狀態英文名是 `Awaiting IAA Confirmation`，原型是 `Waiting for IAA confirmation`                                                                 | [#1268](https://github.com/label-suite/label-suite/issues/1268) 定案（03-01 頁與任務列表同名）；原型由 #1265 跟上                                           |
 
 ### 待維護者確認
 
@@ -392,7 +395,7 @@ OverviewTab                  設計系統無；沿用 TD/overview/overview-tab.t
 
 ## 文案
 
-namespace 是 `taskDetail`。語言檔已有而且字不變的不重列（四個群組標題、人數與資料池兩種列、計算中與計算失敗的原因、判定框的已達標與未達標、三種分隔列、結果欄）。數字不加千分位，退回原因的字數除外。
+namespace 是 `taskDetail`。語言檔已有而且字不變的不重列（四個群組標題、人數與資料池兩種列、計算中與計算失敗的原因、判定框的已達標與未達標、三種分隔列、結果欄）。所有數字都用逗號當千分位（`1,248`），退回原因的字數也一樣（`design/system/brand.md` 的數字格式，維護者 2026-11-18 裁定）；前端用 `{{count, number}}`。
 
 ### 規格、gate 或原型已有
 
@@ -415,9 +418,9 @@ namespace 是 `taskDetail`。語言檔已有而且字不變的不重列（四個
 | 數字卡，多種                                          | {passed}/{total} 達標                                                                                                                                  | {passed}/{total} Passed                                                                                                                                                                                                                  | 規格、原型                                     |
 | 數字卡，沒有門檻                                      | 不適用                                                                                                                                                 | Not applicable                                                                                                                                                                                                                           | 規格、原型                                     |
 | 回合表，自由文字                                      | 不適用—由審核員評估                                                                                                                                    | Not applicable — assessed by reviewer                                                                                                                                                                                                    | 規格；英文取原型                               |
-| 判定框，試標中                                        | R{n} 進行中，標註、審核、仲裁與例外處置都完成後進入等待 IAA 確認                                                                                       | R{n} is in progress. It moves to Waiting for IAA confirmation once annotation, review, arbitration and exceptions are complete                                                                                                           | 規格 第 7 條                                   |
-| 判定框，試標中，讀不到回合編號時（`decision.dryRun`） | 試標回合進行中，標註、審核、仲裁與例外處置都完成後進入等待 IAA 確認                                                                                    | The trial round is in progress. It moves to Waiting for IAA confirmation once annotation, review, arbitration and exceptions are complete                                                                                                | 規格 第 7 條，去掉編號                         |
-| 判定框，試標中的說明                                  | 本回合的標註、審核、仲裁與例外處置還沒有全部完成，暫不提供新增下一回合；都完成後任務會進入等待 IAA 確認，再決定下一步。                                | Annotation, review, arbitration and exceptions for this round aren't all complete yet, so adding the next round is unavailable. Once they are, the task moves to Waiting for IAA confirmation and you can decide the next step.          | 規格 第 7 條                                   |
+| 判定框，試標中                                        | R{n} 進行中，標註、審核、仲裁與例外處置都完成後進入等待 IAA 確認                                                                                       | R{n} is in progress. It moves to Awaiting IAA Confirmation once annotation, review, arbitration and exceptions are complete                                                                                                              | 規格 第 7 條                                   |
+| 判定框，試標中，讀不到回合編號時（`decision.dryRun`） | 試標回合進行中，標註、審核、仲裁與例外處置都完成後進入等待 IAA 確認                                                                                    | The trial round is in progress. It moves to Awaiting IAA Confirmation once annotation, review, arbitration and exceptions are complete                                                                                                   | 規格 第 7 條，去掉編號                         |
+| 判定框，試標中的說明                                  | 本回合的標註、審核、仲裁與例外處置還沒有全部完成，暫不提供新增下一回合；都完成後任務會進入等待 IAA 確認，再決定下一步。                                | Annotation, review, arbitration and exceptions for this round aren't all complete yet, so adding the next round is unavailable. Once they are, the task moves to Awaiting IAA Confirmation and you can decide the next step.             | 規格 第 7 條                                   |
 | 下一步，試標中的說明（按鈕停用的原因）                | 本回合的標註、必要審核、必要仲裁與例外處置全部完成後才能新增下一回合                                                                                   | Finish this round's annotation, required review, required arbitration and exceptions before adding the next round                                                                                                                        | 規格 §任務的五個狀態與轉換 第 9 條；英文取原型 |
 | 判定框，算不出來的說明                                | 這一回合的標記資料不足以計算一致性。可以直接開始正式標記，或再試標一回合。                                                                             | This round doesn't have enough annotations to compute agreement. You can start the official run directly, or add another trial round.                                                                                                    | 原型                                           |
 | 判定框，沒有門檻的說明                                | 這個任務的輸出類型沒有目標門檻，所以不判定是否達標。可以直接開始正式標記，或再試標一回合。                                                             | None of this task's output types has a target, so there is no pass or fail. You can start the official run directly, or add another trial round.                                                                                         | 原型                                           |
@@ -452,7 +455,7 @@ N1、N9 已經寫進規格，N10、N11、N13、N14 已經在原型裡，都移�
 
 ## 給原型同步單的落差
 
-沒有新的。[#1226](https://github.com/label-suite/label-suite/issues/1226) 已經把 G1–G3、G5–G8、G10、G11 改好；G4（原型是對的）與 G9（前端共用元件的現狀，W1、W3、W9）照裁定不做。
+兩筆新的，由 [#1265](https://github.com/label-suite/label-suite/issues/1265) 處理：E3（數字千分位）、E4（`Awaiting IAA Confirmation`）。其餘沒有新的。[#1226](https://github.com/label-suite/label-suite/issues/1226) 已經把 G1–G3、G5–G8、G10、G11 改好；G4（原型是對的）與 G9（前端共用元件的現狀，W1、W3、W9）照裁定不做。
 
 ## 元件與 design token
 
