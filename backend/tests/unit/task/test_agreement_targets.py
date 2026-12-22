@@ -8,8 +8,14 @@ from typing import Any
 
 import pytest
 
-from app.modules.task.agreement_targets import AgreementTarget, effective_targets
+from app.modules.task.agreement_targets import (
+    AgreementTarget,
+    check_agreement_thresholds,
+    effective_targets,
+)
 from app.modules.task.output_types import IaaMetric, OutputTypeCatalog
+from app.modules.task.schemas import TaskAgreementThresholdEntry
+from app.modules.task.task_create_rules import CreateProblem
 
 NAMES = {"zh-TW": "測試指標", "en": "Test metric"}
 WITH_DEFAULT = IaaMetric(names=NAMES, default_threshold=0.8)
@@ -108,3 +114,49 @@ def test_the_overrides_are_not_changed() -> None:
 
 def test_a_task_without_output_types_has_no_targets() -> None:
     assert effective_targets(_catalog(), [], {"ready": 0.9}) == ()
+
+
+def _check(*entries: tuple[str, float]) -> list[CreateProblem]:
+    """Check ``entries`` against a task with one output type of each state and an old value."""
+    targets = effective_targets(
+        _catalog(), ["ready", "other", "later", "never"], {"ready": 0.9, "later": 0.4}
+    )
+    sent = [
+        TaskAgreementThresholdEntry.model_validate({"outputType": key, "targetThreshold": value})
+        for key, value in entries
+    ]
+    return check_agreement_thresholds(sent, targets)
+
+
+@pytest.mark.parametrize("value", [0.0, -0.0, 1.0, 0.755, 1e-7])
+def test_a_threshold_from_0_to_1_passes(value: float) -> None:
+    assert _check(("ready", value), ("other", value)) == []
+
+
+def test_an_empty_list_passes() -> None:
+    assert _check() == []
+
+
+@pytest.mark.parametrize("value", [-0.5, 1.0000001, 2, float("inf"), float("-inf"), float("nan")])
+def test_a_threshold_outside_0_to_1_is_refused(value: float) -> None:
+    assert _check(("ready", value)) == [
+        CreateProblem(("agreementThresholds", 0, "targetThreshold"), "threshold_out_of_range")
+    ]
+
+
+@pytest.mark.parametrize("key", ["later", "never", "single", "unlisted", ""])
+def test_an_output_type_without_a_default_or_outside_the_task_is_refused(key: str) -> None:
+    """Even with an old value stored, and before the number is looked at."""
+    assert _check(("ready", 0.5), (key, 7)) == [
+        CreateProblem(("agreementThresholds", 1, "outputType"), "threshold_not_allowed")
+    ]
+
+
+def test_each_entry_has_at_most_one_problem_in_the_order_sent() -> None:
+    assert _check(("other", 2), ("other", 3), ("never", 0.5), ("never", 0.5), ("ready", -1)) == [
+        CreateProblem(("agreementThresholds", 0, "targetThreshold"), "threshold_out_of_range"),
+        CreateProblem(("agreementThresholds", 1, "outputType"), "duplicate"),
+        CreateProblem(("agreementThresholds", 2, "outputType"), "threshold_not_allowed"),
+        CreateProblem(("agreementThresholds", 3, "outputType"), "threshold_not_allowed"),
+        CreateProblem(("agreementThresholds", 4, "targetThreshold"), "threshold_out_of_range"),
+    ]

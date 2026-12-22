@@ -79,6 +79,7 @@ from app.modules.task.schemas.settings import (
     GuidelineGroup,
     ResetSetting,
     StoredFieldRole,
+    TaskAgreementThresholdData,
     TaskBasicInfoDraft,
     TaskBasicInfoImpactData,
     TaskBasicInfoUpdate,
@@ -94,7 +95,9 @@ from app.modules.task.schemas.settings import (
     TaskSettingsDetailData,
 )
 from app.modules.task.schemas.settings_sections import (
+    AGREEMENT_THRESHOLDS_MAX_ENTRIES,
     REVIEW_ROSTER_MAX_ENTRIES,
+    TaskAgreementThresholdEntry,
     TaskGuidelineFields,
     TaskReviewRosterData,
     TaskReviewRosterEligibleData,
@@ -116,6 +119,7 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "AGREEMENT_THRESHOLDS_MAX_ENTRIES",
     "TaskInvitationAcceptanceCreate",
     "TaskInvitationAcceptanceData",
     "TaskRoleSummaryData",
@@ -167,6 +171,8 @@ __all__ = [
     "PreviewKind",
     "OutputTypeOption",
     "TaskAgreementMetricOption",
+    "TaskAgreementThresholdData",
+    "TaskAgreementThresholdEntry",
     "TaskAutoInputGuess",
     "TaskCategoryOption",
     "TaskCreationLimits",

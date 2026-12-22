@@ -45,6 +45,7 @@ class TaskSettingsRow:
         isolation_enabled: Whether data isolation is on.
         force_guideline: Whether the guideline is shown before annotating starts.
         reset_setting_keys: The stored keys of the settings an impact confirmation reset.
+        agreement_overrides: The stored target thresholds by output type.
         guideline: The current guideline version.
     """
 
@@ -62,6 +63,7 @@ class TaskSettingsRow:
     isolation_enabled: bool
     force_guideline: bool
     reset_setting_keys: tuple[str, ...]
+    agreement_overrides: dict[str, float]
     guideline: GuidelineRow
 
 
@@ -113,6 +115,7 @@ class TaskSettingsRepository:
                     Task.isolation_enabled,
                     Task.force_guideline,
                     Task.reset_setting_keys,
+                    Task.target_agreement_overrides,
                     TaskConfigVersion.id.label("config_version_id"),
                     TaskConfigVersion.config_payload,
                     TaskConfigVersion.content_digest,
@@ -158,6 +161,7 @@ class TaskSettingsRepository:
             isolation_enabled=row.isolation_enabled,
             force_guideline=row.force_guideline,
             reset_setting_keys=tuple(row.reset_setting_keys),
+            agreement_overrides=dict(row.target_agreement_overrides),
             guideline=GuidelineRow(
                 id=row.guideline_id,
                 version_no=row.guideline_version_no,

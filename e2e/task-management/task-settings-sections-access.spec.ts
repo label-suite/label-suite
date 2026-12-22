@@ -250,6 +250,7 @@ test("標記員在五個新端點都被擋在格那一步: five 403s with the CS
         samplingValue: 5,
         minAnnotators: 2,
         isolationEnabled: true,
+        agreementThresholds: [],
       },
     }),
     await request.get(`${origin}${settingsApi(task.id, "task-review-roster")}`),

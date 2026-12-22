@@ -10,9 +10,9 @@ configuration and configuration file name, the creator as named now, two times, 
 opaque ``revision``, and the guideline, sampling and review sections with the reset marks.
 Project leaders and reviewers get the same fields: both guideline groups (the reviewer
 group may hold grading notes, so annotators never reach this read), the sampling values
-with the last isolation change, and only the counts of the review roster. No dataset
-count, row source, member, Email, storage key or identifier is part of it, and no answer
-of any kind (Hard Rule 6).
+with the last isolation change and each output type's agreement thresholds, and only the
+counts of the review roster. No dataset count, row source, member, Email, storage key or
+identifier is part of it, and no answer of any kind (Hard Rule 6).
 """
 
 from typing import Annotated, Any, Literal
@@ -26,6 +26,7 @@ __all__ = [
     "TASK_SETTINGS_REQUEST_MAX_BYTES",
     "Revision",
     "StoredFieldRole",
+    "TaskAgreementThresholdData",
     "TaskBasicInfoDraft",
     "TaskBasicInfoImpactData",
     "TaskBasicInfoUpdate",
@@ -132,6 +133,26 @@ class TaskIsolationChangeData(ResponseModel):
     after: bool
 
 
+class TaskAgreementThresholdData(ResponseModel):
+    """The agreement threshold of one of the task's output types.
+
+    Attributes:
+        output_type: The output type's key.
+        target_threshold: What the project leader filled in, as stored; ``None`` when
+            nothing was.
+        effective_threshold: The threshold in force: the target, or the registered default
+            without one. ``None`` when the output type has no default, even if a target is
+            stored; no number stands in for it.
+        was_reset: Whether a basic-info save reset it and the sampling section was not
+            saved since.
+    """
+
+    output_type: str
+    target_threshold: float | None
+    effective_threshold: float | None
+    was_reset: bool
+
+
 class TaskSamplingData(ResponseModel):
     """The sampling section as stored.
 
@@ -141,12 +162,14 @@ class TaskSamplingData(ResponseModel):
         isolation_enabled: Whether data isolation is on.
         isolation_last_change: The last change of isolation, or ``None`` when it never
             changed.
+        agreement_thresholds: Exactly one item per output type, in the task's order.
     """
 
     sampling_value: int
     min_annotators: int
     isolation_enabled: bool
     isolation_last_change: TaskIsolationChangeData | None
+    agreement_thresholds: list[TaskAgreementThresholdData]
 
 
 class TaskReviewSummaryData(ResponseModel):

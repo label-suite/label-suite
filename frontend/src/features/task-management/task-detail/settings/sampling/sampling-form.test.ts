@@ -5,11 +5,12 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { settingsData } from "../settings-fixtures.test-helper";
+import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
+import { settingsData, thresholdsData } from "../settings-fixtures.test-helper";
 import {
   NO_SAMPLING_ERRORS,
   checkSamplingValues,
-  samplingChanged,
+  fillableTypes,
   samplingErrorsFromServer,
   samplingPayload,
   samplingValuesOf,
@@ -17,9 +18,43 @@ import {
 
 const BASE = samplingValuesOf(settingsData());
 
+/** A task with a calibrated, an uncalibrated and another calibrated output type. */
+const TYPES = ["entity_recognition", "sequence_tagging", "relation_identification"];
+
+/** That task's settings with `targets` stored. */
+function withTargets(targets: Record<string, number>) {
+  const base = settingsData({ outputTypes: TYPES });
+  return {
+    ...base,
+    sampling: { ...base.sampling, agreementThresholds: thresholdsData(TYPES, targets) },
+  };
+}
+
 describe("samplingValuesOf", () => {
   it("reads the stored values as typed text and the switch", () => {
-    expect(BASE).toEqual({ samplingValue: "12", minAnnotators: "2", isolationEnabled: true });
+    expect(BASE).toEqual({
+      samplingValue: "12",
+      minAnnotators: "2",
+      isolationEnabled: true,
+      thresholds: { single_label: "", free_text: "" },
+    });
+  });
+
+  it("keeps every stored target threshold by its output type", () => {
+    expect(samplingValuesOf(withTargets({ entity_recognition: 0.755 })).thresholds).toEqual({
+      entity_recognition: "0.755",
+      sequence_tagging: "",
+      relation_identification: "",
+    });
+  });
+});
+
+describe("fillableTypes", () => {
+  it("lists the task's output types with a registered default, in the task's order", () => {
+    expect(fillableTypes(withTargets({}), OPTIONS_ZH)).toEqual([
+      "entity_recognition",
+      "relation_identification",
+    ]);
   });
 });
 
@@ -54,32 +89,51 @@ describe("checkSamplingValues", () => {
   });
 });
 
-describe("samplingChanged", () => {
-  it("is false for the stored values and true once any of the three differs", () => {
-    expect(samplingChanged(BASE, BASE)).toBe(false);
-    expect(samplingChanged(BASE, { ...BASE, samplingValue: "13" })).toBe(true);
-    expect(samplingChanged(BASE, { ...BASE, minAnnotators: "3" })).toBe(true);
-    expect(samplingChanged(BASE, { ...BASE, isolationEnabled: false })).toBe(true);
-  });
-});
-
 describe("samplingPayload", () => {
   it("carries the confirmation only when isolation goes from on to off", () => {
-    expect(samplingPayload(BASE, { ...BASE, isolationEnabled: false }, "r1")).toEqual({
+    expect(samplingPayload(BASE, { ...BASE, isolationEnabled: false }, "r1", [])).toEqual({
       revision: "r1",
       samplingValue: 12,
       minAnnotators: 2,
       isolationEnabled: false,
       confirmIsolationOff: true,
+      agreementThresholds: [],
     });
     const off = { ...BASE, isolationEnabled: false };
-    expect(samplingPayload(off, { ...off, isolationEnabled: true }, "r1")).toEqual({
+    expect(samplingPayload(off, { ...off, isolationEnabled: true }, "r1", [])).toEqual({
       revision: "r1",
       samplingValue: 12,
       minAnnotators: 2,
       isolationEnabled: true,
       confirmIsolationOff: false,
+      agreementThresholds: [],
     });
+  });
+
+  it("sends the stored thresholds back unchanged and in order, leaving blank types out", () => {
+    const detail = withTargets({ relation_identification: 0.0000001, entity_recognition: 0 });
+    const base = samplingValuesOf(detail);
+    const fillable = fillableTypes(detail, OPTIONS_ZH);
+
+    expect(
+      samplingPayload(base, { ...base, samplingValue: "20" }, "r1", fillable).agreementThresholds,
+    ).toEqual([
+      { outputType: "entity_recognition", targetThreshold: 0 },
+      { outputType: "relation_identification", targetThreshold: 0.0000001 },
+    ]);
+    const one = samplingValuesOf(withTargets({ relation_identification: 0.6 }));
+    expect(samplingPayload(one, one, "r1", fillable).agreementThresholds).toEqual([
+      { outputType: "relation_identification", targetThreshold: 0.6 },
+    ]);
+  });
+
+  it("does not send an old threshold of an output type without a default", () => {
+    const detail = withTargets({ sequence_tagging: 0.7 });
+    const base = samplingValuesOf(detail);
+
+    expect(
+      samplingPayload(base, base, "r1", fillableTypes(detail, OPTIONS_ZH)).agreementThresholds,
+    ).toEqual([]);
   });
 });
 

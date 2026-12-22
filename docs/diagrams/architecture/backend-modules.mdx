@@ -3063,20 +3063,20 @@ sequenceDiagram
 
 | 端點 | 授權 | 做什麼 |
 | :--- | :--- | :--- |
-| `GET /tasks/{taskId}/task-settings-detail`（`getTaskSettingsDetail`，加欄位） | `task.detail.view` | 回應多四組：`guideline`（目前的指引版本號、強制顯示、兩組說明文字與附件的序號、檔名、型別與大小）、`sampling`（每回合抽樣筆數、最少標記者數、資料隔離、最後一次隔離異動的時間、操作者目前的姓名或刪除短碼與前後值）、`review`（有效名冊的審核員人數與仲裁者人數）、`resetSettings`（被基本資料的重設改過、還沒有再存過抽樣設定的設定鍵） |
+| `GET /tasks/{taskId}/task-settings-detail`（`getTaskSettingsDetail`，加欄位） | `task.detail.view` | 回應多四組：`guideline`（目前的指引版本號、強制顯示、兩組說明文字與附件的序號、檔名、型別與大小）、`sampling`（每回合抽樣筆數、最少標記者數、資料隔離、最後一次隔離異動的時間、操作者目前的姓名或刪除短碼與前後值，以及每個輸出類型一項的目標門檻、生效門檻與有沒有被重設）、`review`（有效名冊的審核員人數與仲裁者人數）、`resetSettings`（被基本資料的重設改過、還沒有再存過抽樣設定的設定鍵） |
 | `PUT /tasks/{taskId}/task-guideline`（`updateTaskGuideline`） | `task.detail.edit` + `TASK_GUIDELINE_WRITABLE` | multipart：一段 `payload`（revision、兩組說明文字、兩組要保留的既有附件序號、強制顯示）加兩組新附件；四個內容欄位真的改過才新增一列指引版本 |
 | `GET /tasks/{taskId}/task-guideline-attachments/{versionNo}/{group}/{index}`（`getTaskGuidelineAttachment`） | `task.detail.view` | 以版本號、組別與序號定位一個附件，串流回檔案本身（`Content-Disposition: attachment`）；指引版本不可變，同一個網址永遠是同一個檔案 |
-| `PUT /tasks/{taskId}/task-sampling`（`updateTaskSampling`） | `task.detail.edit` + `TASK_DRAFT_ONLY` | 每回合抽樣筆數、最少標記者數、資料隔離一次存進去；關掉隔離要帶 `confirmIsolationOff: true`；隔離真的變動時同一個交易寫一筆 `task.isolation_changed` |
+| `PUT /tasks/{taskId}/task-sampling`（`updateTaskSampling`） | `task.detail.edit` + `TASK_DRAFT_ONLY` | 每回合抽樣筆數、最少標記者數、資料隔離與整份目標門檻一次存進去；關掉隔離要帶 `confirmIsolationOff: true`；隔離真的變動時同一個交易寫一筆 `task.isolation_changed` |
 | `GET /tasks/{taskId}/task-review-roster`（`getTaskReviewRoster`） | `task.members.manage` | 編輯審核設定的人選：任務裡每一位啟用中的審核員的成員資格識別碼、姓名、有沒有被勾為審核員與仲裁者，以及 `revision` |
 | `PUT /tasks/{taskId}/task-review-roster`（`updateTaskReviewRoster`） | `task.members.manage` + `TASK_DRAFT_ONLY` | 整份審核員名冊（依顯示順序的成員資格識別碼與是否為仲裁者）一次存進去 |
 
 - **兩個狀態條件**：`TaskStatusCondition` 的兩個實例。`TASK_DRAFT_ONLY` 放行草稿，拒絕時 `409 TASK_NOT_DRAFT`；`TASK_GUIDELINE_WRITABLE` 放行草稿與等待 IAA 確認，拒絕時丟它自己的錯誤。等待 IAA 確認時送來的強制顯示與存著的不同，service 回 `409 TASK_NOT_DRAFT`、什麼都不寫，與「強制顯示只限草稿」同一個碼。
 - **寫入骨架**：三個儲存都是 [§03-03 調整任務設定](#03-03-調整任務設定) 那一套：讀、比 revision（`409 TASK_SETTINGS_CONFLICT`）、內容檢查（`400 TASK_SETTINGS_INVALID`，`errors` 只有路徑與代碼）、沒變就不寫、條件式 `UPDATE task`（狀態在放行集合裡、未封存、`updated_at` 等於帶回的值、呼叫者仍是有效專案負責人）、在同一個交易裡讀回、最後 commit。0 列時的原因由 `service/refusal.py` 的 `explain_refusal` 說明，基本資料與標記設定的 `_refusal` 改呼叫它。
 - **標記說明**：兩組說明文字各至多 10,000 字，每組附件至多 10 個、每個至多 20 MB，格式與內容檢查沿用 `guideline_attachments.py`；保留的附件以目前版本的序號指定，不能指到不存在的序號或重複，保留的超過 10 個時只回 `too_many_attachments`、不逐個檢查，新附件接在保留的之後。四個內容欄位（兩段文字與兩組附件清單）和目前版本逐項相同時不新增版本，新版本的 `content_digest` 照建立任務的算法存；只有強制顯示變了就只改 `task.force_guideline`。新附件先在共用上傳儲存裡這個任務的 scope stage 並 publish，commit 之後 retain，任何失敗都 rollback 交易與這一批上傳；被拿掉的附件不刪檔，舊版本仍參照它。
-- **抽樣設定**：抽樣筆數至少 1 而且小於設定版本裡宣告的資料集總筆數，最少標記者數至少 2。三個值都沒變而且沒有待清的重設標記時不寫入；儲存一律清掉抽樣設定這一區的重設標記。資料隔離從開到關而請求沒帶確認時回 `409`、不寫入；隔離真的變動時以 `AuditRecorder.record` 寫 `task.isolation_changed`（變更前後的 `isolation_enabled`，`details` 的 `reason_code` 只有 `sampling_settings`），值沒變不寫。
-- **一致性指標與預設門檻的登錄**：`output_types.json` 每一項都要有 `iaa_metric`，三種寫法是三種狀態：`null` 是永久沒有自動指標；有兩種語言的 `name` 而沒有 `default_threshold` 是有指標、還沒有門檻；兩者都有才能填目標門檻。缺 `iaa_metric`、不是 `null` 也不是物件、名稱不全、有不認得的欄位（例如拼錯的 `default_threshold`），或 `default_threshold` 不是 0 到 1 的數字（含 `null`、布林與 NaN）時服務起不來，錯誤一次列出全部問題並指出是哪一個輸出類型。讀的人以 `OutputTypeCatalog.iaa_metric` 取，沒有門檻就是 `None`，不補任何數字；登錄一個新門檻只改這個檔案。指標名稱與預設門檻隨設定選項回傳（依語言），設定的讀取只帶每個輸出類型的目標門檻與生效門檻（規劃中）。
-- **目標門檻與生效門檻**：目標門檻存在 `task.target_agreement_overrides`。`agreement_targets.py` 的 `effective_targets` 是算生效門檻的唯一一處，不讀資料庫，依傳入的順序每個輸出類型回一個 `AgreementTarget`：沒有登錄預設門檻的輸出類型（含名單以外的）沒有生效門檻，存著舊的目標門檻也一樣；其餘有目標門檻取目標門檻（`0` 也算有填）、沒有取預設門檻。達標判定、發布時的留存與「下一步」卡片都用它（這三處與以下的儲存在規劃中）。儲存送整份門檻，沒列到的輸出類型就是沒有填；列到不在任務裡或沒有預設門檻的輸出類型、重複，或值不在 0 到 1，整筆 `400 TASK_SETTINGS_INVALID`，每一個有問題的項目各回一筆，路徑是 `agreementThresholds.<序號>`，不回送送來的鍵。
-- **重設標記**：`updateTaskBasicInfo` 確認重設、改了抽樣筆數時，同一個條件式 `UPDATE` 把 `sampling_value` 加進 `task.reset_setting_keys`；讀取回成 `resetSettings`，抽樣設定存過一次就清掉。被重設的門檻各記一個 `target_agreement_overrides.<輸出類型>`（規劃中），讀取回成那個輸出類型的 `wasReset`，同一次儲存一起清掉；離開任務的輸出類型的標記隨下一次重設拿掉。
+- **抽樣設定**：抽樣筆數至少 1 而且小於設定版本裡宣告的資料集總筆數，最少標記者數至少 2。三個值與全部目標門檻都沒變而且沒有待清的重設標記時不寫入；儲存一律清掉抽樣設定這一區的重設標記。資料隔離從開到關而請求沒帶確認時回 `409`、不寫入；隔離真的變動時以 `AuditRecorder.record` 寫 `task.isolation_changed`（變更前後的 `isolation_enabled`，`details` 的 `reason_code` 只有 `sampling_settings`），值沒變不寫。
+- **一致性指標與預設門檻的登錄**：`output_types.json` 每一項都要有 `iaa_metric`，三種寫法是三種狀態：`null` 是永久沒有自動指標；有兩種語言的 `name` 而沒有 `default_threshold` 是有指標、還沒有門檻；兩者都有才能填目標門檻。缺 `iaa_metric`、不是 `null` 也不是物件、名稱不全、有不認得的欄位（例如拼錯的 `default_threshold`），或 `default_threshold` 不是 0 到 1 的數字（含 `null`、布林與 NaN）時服務起不來，錯誤一次列出全部問題並指出是哪一個輸出類型。讀的人以 `OutputTypeCatalog.iaa_metric` 取，沒有門檻就是 `None`，不補任何數字；登錄一個新門檻只改這個檔案。指標名稱與預設門檻隨設定選項回傳（依語言），設定的讀取只帶每個輸出類型的目標門檻與生效門檻。會回整份設定的服務都由依賴 `get_output_type_catalog` 拿名單、傳給讀回用的 `TaskSettingsService`，讀取與每一個儲存的回應因此算出同一個生效門檻。
+- **目標門檻與生效門檻**：目標門檻存在 `task.target_agreement_overrides`。`agreement_targets.py` 的 `effective_targets` 是算生效門檻的唯一一處，不讀資料庫，依傳入的順序每個輸出類型回一個 `AgreementTarget`：沒有登錄預設門檻的輸出類型（含名單以外的）沒有生效門檻，存著舊的目標門檻也一樣；其餘有目標門檻取目標門檻（`0` 也算有填）、沒有取預設門檻。達標判定、發布時的留存與「下一步」卡片都用它（這三處在規劃中）。儲存送整份門檻（請求必填，沒帶是 `422`，不會悄悄清掉），沒列到的輸出類型就是沒有填；列到不在任務裡或沒有預設門檻的輸出類型、重複，或值不在 0 到 1，整筆 `400 TASK_SETTINGS_INVALID`，每一個有問題的項目各回一筆，路徑是 `agreementThresholds.<序號>`，序號是送來那一份清單裡的位置，不回送送來的鍵或數字。值照送來的存，只有 `-0.0` 存成 `0.0`，因為 `jsonb` 沒有負零。
+- **重設標記**：`updateTaskBasicInfo` 確認重設、改了抽樣筆數時，同一個條件式 `UPDATE` 把 `sampling_value` 加進 `task.reset_setting_keys`；讀取回成 `resetSettings`，抽樣設定存過一次就清掉全部標記。被重設的門檻各記一個 `target_agreement_overrides.<輸出類型>`，讀取回成那個輸出類型的 `wasReset`；由 `updateTaskBasicInfo` 寫入這種標記，以及下一次重設時拿掉已離開任務的輸出類型的標記，在規劃中。
 - **審核名冊**：名冊存在 `task_reviewer_roster_member`，一位審核員一列，`can_arbitrate` 表達仲裁者。**有效名冊**是成員資格仍是 `active` 的那幾列；被停用的人的列留著，重新啟用就回到有效名冊，被移除的人的列在移除的同一個交易刪掉。儲存的檢查：至少一位審核員、成員資格不重複、每一位都是這個任務啟用中的審核員、扣掉仲裁者至少留一位；寫入時只換掉啟用中審核員的列（列出的照順序寫入、沒列出的刪掉），停用中的人的列不動。仲裁者是審核員的子集合由結構保證。
 - **答案隔離**：標記員在授權第 3 步就被擋下，五個端點都拿不到；審核員那一組說明與附件只回給讀得到任務詳情的專案負責人與審核員。只讀標記員那一組的讀取由標記工作區提供，本節沒有。
 - **設定驅動**：本節沒有任何依輸出類型或大分類分支的程式；指標與門檻依 `output_types.json` 的登錄逐一列出。
@@ -3088,15 +3088,15 @@ sequenceDiagram
 | Service | `service/settings.py` | `TaskSettingsService.detail(grant)` 多讀目前的指引版本、有效名冊的人數、最後一次 `task.isolation_changed`、`min_annotators` 與 `reset_setting_keys`；只讀 |
 | Service | `service/guideline_update.py` | `TaskGuidelineUpdateService.update(grant, fields, attachments)`：比對 revision、等待 IAA 確認時擋強制顯示、檢查文字與附件、stage 新附件、比對內容、條件式寫入（強制顯示改變時只放行草稿）、需要時新增指引版本、publish、讀回、commit、retain，commit 之前任何失敗都 rollback 交易並丟掉這一批；`attachment(grant, version_no, group, index)` 回 `GuidelineAttachmentFile`（開好的檔、檔名、型別、大小），檔案不在儲存裡丟 `LookupError`（`500`）。上傳批次的兩個輔助沿用 `service/task_create.py` 公開的 `commit_outcome_unknown`、`discard_batch`；`build_task_guideline_update_service` 可換讀回的 reader 做故障注入 |
 | Service | `service/guideline_rules.py` | 純函式：`check_guideline`（逐組檢查文字長度、保留序號、個數與新檔的副檔名和大小，不讀位元組）、`guideline_contents`、`new_guideline_contents`、`group_assets`、`GUIDELINE_PARTS` |
-| Service | `service/section_update.py` | `TaskSectionUpdateService`：`update_sampling(grant, update)`、`review_roster(grant)`、`update_review_roster(grant, update)`；名冊的儲存以 `TaskSectionRepository.touch_draft` 鎖任務並前進 `updated_at`；`build_task_section_update_service` 可換 `AuditRecorder` 做故障注入 |
+| Service | `service/section_update.py` | `TaskSectionUpdateService`：`update_sampling(grant, update)`、`review_roster(grant)`、`update_review_roster(grant, update)`；名冊的儲存以 `TaskSectionRepository.touch_draft` 鎖任務並前進 `updated_at`；建構時收輸出類型名單，用來檢查門檻；`build_task_section_update_service` 可換 `AuditRecorder` 做故障注入 |
 | Service | `service/member_directory.py` | `accounts`、`by_email`、`search`：本模組讀帳號的唯一出口 |
 | Service | `service/refusal.py` | `explain_refusal(db, roles, principal, task_id, *, allowed, refusal, forbidden, stale, check_roles)`：條件式寫入 0 列時重讀，依序丟 `NotFoundError`、`forbidden`（預設 `PermissionDeniedError`）、`refusal` 或 `stale`（預設 `TaskSettingsConflictError`） |
 | Service | `service/conditions.py` | `TASK_GUIDELINE_WRITABLE` |
 | Repository | `repository/sections.py` | `TaskSectionRepository`：`find_guideline(task_id, version_no)`（未封存任務的那一版）、`update_guideline(...)`、`add_guideline_version(...)`、`update_sampling(...)`、`touch_draft(...)`（寫入都是條件式 `UPDATE`，條件含 `leads_task` 的有效專案負責人，以影響列數回 `bool`）、`last_isolation_change(task_id)`（讀 `audit_events` 這個任務最新一筆 `task.isolation_changed`，回 `AuditEvent`）；值物件 `GuidelineRow`、`SamplingValues`。不 commit |
 | Repository | `repository/rosters.py` | `ReviewRosterRepository`：`effective(task_id)`（每一位啟用中的審核員與他在名冊上的位置，名冊上的在前）、`counts(task_id)`、`replace_active(task_id, entries)`、`delete_for(task_id, membership_id)`；值物件 `RosterRow`、`RosterEntry`、`RosterCounts`。不 commit |
-| Schemas | `schemas/settings.py` | 回應加 `TaskGuidelineData`、`TaskGuidelineGroupData`、`TaskGuidelineAttachmentData`、`TaskSamplingData`、`TaskIsolationChangeData`（操作者沿用 `TaskCreatorData` 的形狀）、`TaskReviewSummaryData` 與 `resetSettings`；型別 `GuidelineGroup`、`ResetSetting` |
-| Schemas | `schemas/settings_sections.py` | 請求 `TaskGuidelineFields`（multipart 的 `payload`）、`TaskSamplingUpdate`（兩個 32 位元嚴格整數）、`TaskReviewRosterUpdate`、`TaskReviewRosterEntry`（至多 `REVIEW_ROSTER_MAX_ENTRIES` 500 項）；回應 `TaskReviewRosterData`、`TaskReviewRosterEligibleData` |
-| 設定 | `output_types.py`、`output_types.json`、`agreement_targets.py` | `IaaMetric`（`names`、`default_threshold`）與 `OutputTypeCatalog.iaa_metric`；純函式 `effective_targets` 與值物件 `AgreementTarget`。規劃中：純函式 `check_agreement_thresholds`；`TaskSettingsRow`、`TaskCurrentValues`、`SamplingValues` 與 `StoredSettings` 各多目標門檻，讀寫都在原本那一句 `SELECT` 與條件式 `UPDATE` 裡 |
+| Schemas | `schemas/settings.py` | 回應加 `TaskGuidelineData`、`TaskGuidelineGroupData`、`TaskGuidelineAttachmentData`、`TaskSamplingData`、`TaskIsolationChangeData`（操作者沿用 `TaskCreatorData` 的形狀）、`TaskAgreementThresholdData`、`TaskReviewSummaryData` 與 `resetSettings`；型別 `GuidelineGroup`、`ResetSetting` |
+| Schemas | `schemas/settings_sections.py` | 請求 `TaskGuidelineFields`（multipart 的 `payload`）、`TaskSamplingUpdate`（兩個 32 位元嚴格整數，`agreement_thresholds` 至多 `AGREEMENT_THRESHOLDS_MAX_ENTRIES` 100 項）、`TaskAgreementThresholdEntry`（嚴格浮點數）、`TaskReviewRosterUpdate`、`TaskReviewRosterEntry`（至多 `REVIEW_ROSTER_MAX_ENTRIES` 500 項）；回應 `TaskReviewRosterData`、`TaskReviewRosterEligibleData` |
+| 設定 | `output_types.py`、`output_types.json`、`agreement_targets.py` | `IaaMetric`（`names`、`default_threshold`）與 `OutputTypeCatalog.iaa_metric`；純函式 `effective_targets`、`check_agreement_thresholds`、`reset_key` 與值物件 `AgreementTarget`。`TaskSettingsRow` 與 `SamplingValues` 各帶目標門檻，讀寫都在原本那一句 `SELECT` 與條件式 `UPDATE` 裡；`TaskCurrentValues` 與 `StoredSettings` 也帶目標門檻，在規劃中 |
 | Models | `models/rosters.py` | `TaskReviewerRosterMember` |
 | 錯誤 | `errors.py` | `TaskGuidelineLockedError`、`TaskIsolationOffUnconfirmedError`；內容、版本與大小沿用 `TaskSettingsInvalidError`、`TaskSettingsConflictError`、`TaskSettingsRequestTooLargeError` |
 
@@ -3146,9 +3146,10 @@ classDiagram
     +last_isolation_change(task_id UUID) AuditEvent | None
   }
   class AgreementTargets {
-    <<functions agreement_targets.py（check_agreement_thresholds 規劃中）>>
+    <<functions agreement_targets.py>>
     +effective_targets(catalog OutputTypeCatalog, output_types Sequence~str~, overrides Mapping~str, float~) tuple~AgreementTarget~
     +check_agreement_thresholds(entries Sequence~TaskAgreementThresholdEntry~, targets Sequence~AgreementTarget~) list~CreateProblem~
+    +reset_key(output_type str) str
   }
   class AgreementTarget {
     <<value agreement_targets.py>>

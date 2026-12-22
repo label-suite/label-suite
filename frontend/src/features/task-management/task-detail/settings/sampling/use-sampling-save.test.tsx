@@ -20,6 +20,7 @@ import {
   settingsData,
   settingsError,
   settingsUrl,
+  thresholdsData,
 } from "../settings-fixtures.test-helper";
 import { SamplingSection } from "./sampling-section";
 
@@ -62,9 +63,37 @@ describe("useSamplingSave", () => {
         minAnnotators: 2,
         isolationEnabled: true,
         confirmIsolationOff: false,
+        agreementThresholds: [],
       },
     ]);
     expect(screen.getByRole("button", { name: "編輯抽樣設定" })).toBeInTheDocument();
+  });
+
+  it("keeps the stored target thresholds when only the sample count changes", async () => {
+    const sent = samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
+    const outputTypes = ["entity_recognition", "sequence_tagging", "relation_identification"];
+    const base = settingsData({ outputTypes });
+    const { user } = renderSection(<SamplingSection />, {
+      ...base,
+      sampling: {
+        ...base.sampling,
+        agreementThresholds: thresholdsData(outputTypes, { relation_identification: 0.755 }),
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+    const count = screen.getByLabelText("每回合抽樣筆數");
+    await user.clear(count);
+    await user.type(count, "20");
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]).toMatchObject({
+      samplingValue: 20,
+      agreementThresholds: [{ outputType: "relation_identification", targetThreshold: 0.755 }],
+    });
   });
 
   it("carries the dialog's confirmation when isolation is turned off", async () => {

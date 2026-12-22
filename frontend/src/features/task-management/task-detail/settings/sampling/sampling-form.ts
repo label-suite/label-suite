@@ -6,6 +6,7 @@
  * `400 out_of_range`. Pure functions: the section and the save hook call them.
  */
 import type {
+  TaskCreationOptionsData,
   TaskSamplingUpdate,
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
@@ -21,6 +22,8 @@ export interface SamplingValues {
   minAnnotators: string;
   /** Whether data isolation is on. */
   isolationEnabled: boolean;
+  /** Each output type's target threshold as typed; an empty text is not filled in. */
+  thresholds: Readonly<Record<string, string>>;
 }
 
 /** What is wrong with the sample count: its format or floor, or the platform's range. */
@@ -55,7 +58,28 @@ export function samplingValuesOf(detail: TaskSettingsDetailData): SamplingValues
     samplingValue: String(detail.sampling.samplingValue),
     minAnnotators: String(detail.sampling.minAnnotators),
     isolationEnabled: detail.sampling.isolationEnabled,
+    thresholds: Object.fromEntries(
+      detail.sampling.agreementThresholds.map(({ outputType, targetThreshold }) => [
+        outputType,
+        targetThreshold === null ? "" : String(targetThreshold),
+      ]),
+    ),
   };
+}
+
+/**
+ * The task's output types that take a target threshold, in the task's order:
+ * those whose options carry a registered default (Hard Rule 5).
+ */
+export function fillableTypes(
+  detail: TaskSettingsDetailData,
+  options: TaskCreationOptionsData,
+): string[] {
+  const types = options.categories.flatMap((category) => category.outputTypes);
+  return detail.outputTypes.filter((key) => {
+    const metric = types.find((type) => type.key === key)?.agreementMetric ?? null;
+    return metric !== null && metric.defaultThreshold !== null;
+  });
 }
 
 function minAnnotatorsWrong(raw: string): boolean {
@@ -82,23 +106,17 @@ export function hasSamplingErrors(errors: SamplingErrors): boolean {
   return errors.samplingValue !== null || errors.minAnnotators;
 }
 
-/** True when the numbers or the switch differ from what was stored. */
-export function samplingChanged(base: SamplingValues, draft: SamplingValues): boolean {
-  return (
-    base.samplingValue !== draft.samplingValue ||
-    base.minAnnotators !== draft.minAnnotators ||
-    base.isolationEnabled !== draft.isolationEnabled
-  );
-}
-
 /**
  * The save's body; turning isolation off carries the confirmation the screen
- * asked for (spec task-settings 「在抽樣設定關掉資料隔離先在畫面上確認」).
+ * asked for (spec task-settings 「在抽樣設定關掉資料隔離先在畫面上確認」). The
+ * thresholds replace the whole stored set, so every filled one of `fillable` is
+ * listed, in that order; an unfilled output type is left out, never `null`.
  */
 export function samplingPayload(
   base: SamplingValues,
   draft: SamplingValues,
   revision: string,
+  fillable: readonly string[],
 ): TaskSamplingUpdate {
   return {
     revision,
@@ -106,6 +124,10 @@ export function samplingPayload(
     minAnnotators: Number(draft.minAnnotators.trim()),
     isolationEnabled: draft.isolationEnabled,
     confirmIsolationOff: base.isolationEnabled && !draft.isolationEnabled,
+    agreementThresholds: fillable.flatMap((outputType) => {
+      const text = (draft.thresholds[outputType] ?? "").trim();
+      return text === "" ? [] : [{ outputType, targetThreshold: Number(text) }];
+    }),
   };
 }
 

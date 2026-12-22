@@ -10,7 +10,7 @@
  * title says: S121 (four rows; the per-output metric list waits for #1115),
  * S187 (the arbiter label follows the roster at once; the load distribution
  * waits for #780) and S91 (all or nothing on the sampling settings with an
- * invalid minimum annotators; the threshold example waits for #1115). The
+ * invalid minimum annotators or target threshold). The
  * moved S120, S123, S125–S128, S148 and S151 are not written here. Waits are
  * web-first assertions or expect.poll; there is no fixed sleep.
  */
@@ -461,26 +461,34 @@ test.describe("抽樣設定", () => {
     await expect(isolationSwitch(page)).not.toBeChecked();
   });
 
-  test("[03-03-S91] 一次儲存是全有或全無 (this change's half: a valid sample count with an invalid minimum annotators stores nothing; the threshold example waits for #1115)", async ({
+  test("[03-03-S91] 一次儲存是全有或全無 (the sampling half: a valid sample count with an invalid minimum annotators or a target threshold of 1.5 stores nothing)", async ({
     page,
   }) => {
     const task = await leaderWith(page);
     const before = await readSettings(page, task.id);
 
-    const response = await page
-      .context()
-      .request.put(`${await apiOrigin(page)}${settingsApi(task.id, "task-sampling")}`, {
-        headers: { "X-CSRF-Token": await csrfOf(page) },
-        data: {
-          revision: before.revision,
-          samplingValue: 20,
-          minAnnotators: 1,
-          isolationEnabled: true,
-        },
-      });
+    for (const wrong of [
+      { minAnnotators: 1, agreementThresholds: [] },
+      {
+        minAnnotators: 2,
+        agreementThresholds: [{ outputType: "single_label", targetThreshold: 1.5 }],
+      },
+    ]) {
+      const response = await page
+        .context()
+        .request.put(`${await apiOrigin(page)}${settingsApi(task.id, "task-sampling")}`, {
+          headers: { "X-CSRF-Token": await csrfOf(page) },
+          data: {
+            revision: before.revision,
+            samplingValue: 20,
+            isolationEnabled: true,
+            ...wrong,
+          },
+        });
 
-    expect(response.status()).toBe(400);
-    expect(((await response.json()) as { code: string }).code).toBe("TASK_SETTINGS_INVALID");
+      expect(response.status()).toBe(400);
+      expect(((await response.json()) as { code: string }).code).toBe("TASK_SETTINGS_INVALID");
+    }
     const after = await readSettings(page, task.id);
     expect(after.revision).toBe(before.revision);
     expect(after.sampling).toEqual(before.sampling);

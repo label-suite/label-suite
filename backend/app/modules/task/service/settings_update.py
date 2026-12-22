@@ -33,7 +33,11 @@ from app.modules.task.errors import (
     TaskSettingsResetUnconfirmedError,
 )
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
-from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
+from app.modules.task.output_types import (
+    OUTPUT_TYPE_CATALOG,
+    OutputTypeCatalog,
+    get_output_type_catalog,
+)
 from app.modules.task.repository import (
     TaskCurrentValues,
     TaskSettingsRepository,
@@ -390,6 +394,7 @@ def build_task_settings_update_service(
     *,
     tasks: TaskSettingsRepository | None = None,
     reader: TaskSettingsService | None = None,
+    catalog: OutputTypeCatalog = OUTPUT_TYPE_CATALOG,
 ) -> TaskSettingsUpdateService:
     """Return the service over ``db`` and the shipped configuration.
 
@@ -399,19 +404,22 @@ def build_task_settings_update_service(
             when omitted.
         reader: A stand-in settings reader, for fault injection in tests; built over
             ``db`` when omitted.
+        catalog: The registered metrics and default thresholds; the shipped ones when
+            omitted.
     """
     return TaskSettingsUpdateService(
         db,
         rules=_SHIPPED_RULES,
         options=TASK_CREATION_OPTIONS,
         roles=TaskRoleReader(),
-        reader=reader or TaskSettingsService(db),
+        reader=reader or TaskSettingsService(db, catalog=catalog),
         tasks=tasks,
     )
 
 
 def get_task_settings_update_service(
     db: Annotated[AsyncSession, Depends(get_db)],
+    catalog: Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)],
 ) -> TaskSettingsUpdateService:
     """FastAPI dependency: a ``TaskSettingsUpdateService`` over the request's session."""
-    return build_task_settings_update_service(db)
+    return build_task_settings_update_service(db, catalog=catalog)

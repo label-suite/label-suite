@@ -2983,6 +2983,70 @@
         "title": "TaskAgreementMetricOption",
         "type": "object"
       },
+      "TaskAgreementThresholdData": {
+        "additionalProperties": false,
+        "description": "The agreement threshold of one of the task's output types.\n\nAttributes:\n    output_type: The output type's key.\n    target_threshold: What the project leader filled in, as stored; ``None`` when\n        nothing was.\n    effective_threshold: The threshold in force: the target, or the registered default\n        without one. ``None`` when the output type has no default, even if a target is\n        stored; no number stands in for it.\n    was_reset: Whether a basic-info save reset it and the sampling section was not\n        saved since.",
+        "properties": {
+          "effectiveThreshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effectivethreshold"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "targetThreshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetthreshold"
+          },
+          "wasReset": {
+            "title": "Wasreset",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outputType",
+          "targetThreshold",
+          "effectiveThreshold",
+          "wasReset"
+        ],
+        "title": "TaskAgreementThresholdData",
+        "type": "object"
+      },
+      "TaskAgreementThresholdEntry": {
+        "additionalProperties": false,
+        "description": "The target threshold of one output type.\n\nAttributes:\n    output_type: The output type's key; one of the task's that has a registered default\n        (a rule).\n    target_threshold: From 0 to 1 (a rule), with any number of decimals; stored as sent.",
+        "properties": {
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "targetThreshold": {
+            "title": "Targetthreshold",
+            "type": "number"
+          }
+        },
+        "required": [
+          "outputType",
+          "targetThreshold"
+        ],
+        "title": "TaskAgreementThresholdEntry",
+        "type": "object"
+      },
       "TaskAutoInputGuess": {
         "additionalProperties": false,
         "description": "The rule for guessing input fields from column names; nothing else is guessed.\n\nAttributes:\n    cues: Lower-case words; a column whose name contains one, ignoring case, matches.\n    limit_without_input_type: How many input fields are guessed before an input type\n        is chosen; afterwards the input type's ``input_field_count`` is the limit.",
@@ -5511,8 +5575,15 @@
       },
       "TaskSamplingData": {
         "additionalProperties": false,
-        "description": "The sampling section as stored.\n\nAttributes:\n    sampling_value: Records sampled per round.\n    min_annotators: The fewest annotators per record, at least 2.\n    isolation_enabled: Whether data isolation is on.\n    isolation_last_change: The last change of isolation, or ``None`` when it never\n        changed.",
+        "description": "The sampling section as stored.\n\nAttributes:\n    sampling_value: Records sampled per round.\n    min_annotators: The fewest annotators per record, at least 2.\n    isolation_enabled: Whether data isolation is on.\n    isolation_last_change: The last change of isolation, or ``None`` when it never\n        changed.\n    agreement_thresholds: Exactly one item per output type, in the task's order.",
         "properties": {
+          "agreementThresholds": {
+            "items": {
+              "$ref": "#/components/schemas/TaskAgreementThresholdData"
+            },
+            "title": "Agreementthresholds",
+            "type": "array"
+          },
           "isolationEnabled": {
             "title": "Isolationenabled",
             "type": "boolean"
@@ -5540,15 +5611,24 @@
           "samplingValue",
           "minAnnotators",
           "isolationEnabled",
-          "isolationLastChange"
+          "isolationLastChange",
+          "agreementThresholds"
         ],
         "title": "TaskSamplingData",
         "type": "object"
       },
       "TaskSamplingUpdate": {
         "additionalProperties": false,
-        "description": "The sampling section as one save.\n\nAttributes:\n    revision: The ``revision`` last read.\n    sampling_value: Records sampled per round; at least 1 and below the dataset's\n        record count (a rule).\n    min_annotators: The fewest annotators per record; at least 2 (a rule).\n    isolation_enabled: Whether data isolation is on.\n    confirm_isolation_off: Whether the caller confirmed turning isolation off; needed\n        only for that change.",
+        "description": "The sampling section as one save.\n\nAttributes:\n    revision: The ``revision`` last read.\n    sampling_value: Records sampled per round; at least 1 and below the dataset's\n        record count (a rule).\n    min_annotators: The fewest annotators per record; at least 2 (a rule).\n    isolation_enabled: Whether data isolation is on.\n    confirm_isolation_off: Whether the caller confirmed turning isolation off; needed\n        only for that change.\n    agreement_thresholds: Every target threshold of the task; an output type that is\n        not listed has none afterwards. Required, so a caller that does not know the\n        field cannot clear them; at most ``AGREEMENT_THRESHOLDS_MAX_ENTRIES``.",
         "properties": {
+          "agreementThresholds": {
+            "items": {
+              "$ref": "#/components/schemas/TaskAgreementThresholdEntry"
+            },
+            "maxItems": 100,
+            "title": "Agreementthresholds",
+            "type": "array"
+          },
           "confirmIsolationOff": {
             "default": false,
             "title": "Confirmisolationoff",
@@ -5581,7 +5661,8 @@
           "revision",
           "samplingValue",
           "minAnnotators",
-          "isolationEnabled"
+          "isolationEnabled",
+          "agreementThresholds"
         ],
         "title": "TaskSamplingUpdate",
         "type": "object"

@@ -50,6 +50,8 @@ SECTION_PROBLEM_MESSAGES: dict[str, str] = {
     "not_assignable": "Is not an active reviewer of this task",
     "no_plain_reviewer": "At least one reviewer must not be an arbiter",
     "invalid_email": "Is not a valid email address",
+    "threshold_not_allowed": "This output type does not take a target threshold",
+    "threshold_out_of_range": "Must be between 0 and 1",
 }
 """The fixed English message of each rule code of the settings sections and members; used
 only outside a task configuration."""

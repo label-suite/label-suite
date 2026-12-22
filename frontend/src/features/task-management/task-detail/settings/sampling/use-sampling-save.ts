@@ -20,6 +20,7 @@ import {
   NO_SAMPLING_ERRORS,
   SAMPLING_FIELD_IDS,
   checkSamplingValues,
+  fillableTypes,
   hasSamplingErrors,
   samplingErrorsFromServer,
   samplingPayload,
@@ -64,7 +65,7 @@ function updateSampling(
 
 /** The sampling section's save. */
 export function useSamplingSave(): SamplingSave {
-  const { task, editKey } = useSettingsContext();
+  const { task, detail, options, editKey } = useSettingsContext();
   const write = useSettingsWriter(task.id);
   const apply = useSectionSave("sampling");
   const { mutateAsync } = useUpdateTaskSampling();
@@ -72,9 +73,8 @@ export function useSamplingSave(): SamplingSave {
 
   const send = async ({ revision, base, draft }: SamplingSaveSource) => {
     setSaving(true);
-    const result = await write((taskId) =>
-      mutateAsync({ taskId, data: samplingPayload(base, draft, revision) }),
-    );
+    const data = samplingPayload(base, draft, revision, fillableTypes(detail, options));
+    const result = await write((taskId) => mutateAsync({ taskId, data }));
     setSaving(false);
     const left = apply(result);
     if (left.kind === "invalid") {

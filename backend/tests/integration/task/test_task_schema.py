@@ -12,8 +12,7 @@ the IAA result table of revision ``45b142204bb3`` and the ``task`` column of rev
 ``tests/integration/test_migrations.py``; the annotation work tables' constraints in
 ``test_annotation_work_schema.py``.
 
-PostgreSQL runs share one database, so every test starts from ``downgrade base`` plus
-``upgrade head`` and leaves the schema at an empty head.
+PostgreSQL runs share one database: every test starts from base and leaves an empty head.
 """
 
 import re

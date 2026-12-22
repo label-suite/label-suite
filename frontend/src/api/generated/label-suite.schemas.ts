@@ -1388,6 +1388,39 @@ export interface TaskAgreementMetricOption {
 }
 
 /**
+ * The agreement threshold of one of the task's output types.
+ *
+ * Attributes:
+ *     output_type: The output type's key.
+ *     target_threshold: What the project leader filled in, as stored; ``None`` when
+ *         nothing was.
+ *     effective_threshold: The threshold in force: the target, or the registered default
+ *         without one. ``None`` when the output type has no default, even if a target is
+ *         stored; no number stands in for it.
+ *     was_reset: Whether a basic-info save reset it and the sampling section was not
+ *         saved since.
+ */
+export interface TaskAgreementThresholdData {
+  effectiveThreshold: number | null;
+  outputType: string;
+  targetThreshold: number | null;
+  wasReset: boolean;
+}
+
+/**
+ * The target threshold of one output type.
+ *
+ * Attributes:
+ *     output_type: The output type's key; one of the task's that has a registered default
+ *         (a rule).
+ *     target_threshold: From 0 to 1 (a rule), with any number of decimals; stored as sent.
+ */
+export interface TaskAgreementThresholdEntry {
+  outputType: string;
+  targetThreshold: number;
+}
+
+/**
  * The rule for guessing input fields from column names; nothing else is guessed.
  *
  * Attributes:
@@ -2518,8 +2551,10 @@ export interface TaskRoleSummaryDataResponse {
  *     isolation_enabled: Whether data isolation is on.
  *     isolation_last_change: The last change of isolation, or ``None`` when it never
  *         changed.
+ *     agreement_thresholds: Exactly one item per output type, in the task's order.
  */
 export interface TaskSamplingData {
+  agreementThresholds: TaskAgreementThresholdData[];
   isolationEnabled: boolean;
   isolationLastChange: TaskIsolationChangeData | null;
   minAnnotators: number;
@@ -2537,8 +2572,13 @@ export interface TaskSamplingData {
  *     isolation_enabled: Whether data isolation is on.
  *     confirm_isolation_off: Whether the caller confirmed turning isolation off; needed
  *         only for that change.
+ *     agreement_thresholds: Every target threshold of the task; an output type that is
+ *         not listed has none afterwards. Required, so a caller that does not know the
+ *         field cannot clear them; at most ``AGREEMENT_THRESHOLDS_MAX_ENTRIES``.
  */
 export interface TaskSamplingUpdate {
+  /** @maxItems 100 */
+  agreementThresholds: TaskAgreementThresholdEntry[];
   confirmIsolationOff?: boolean;
   isolationEnabled: boolean;
   /**

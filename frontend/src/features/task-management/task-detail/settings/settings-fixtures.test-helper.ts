@@ -11,6 +11,7 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 import type {
   ErrorDetail,
   ErrorResponse,
+  TaskAgreementThresholdData,
   TaskBasicInfoImpactDataResponse,
   TaskCreationOptionsData,
   TaskSettingResetData,
@@ -29,6 +30,30 @@ export function settingsUrl(path: string, taskId: string = TASK_ID): string {
 
 /** The stored `revision` of the examples. */
 export const REVISION = "2026-12-17T03:15:42.123456Z";
+
+/**
+ * The stored thresholds of `outputTypes`, in order: the filled ones from
+ * `targets`, the default of the shipped options otherwise, and `null` for an
+ * output type without a default, as the backend answers.
+ */
+export function thresholdsData(
+  outputTypes: readonly string[],
+  targets: Readonly<Record<string, number>> = {},
+  resetTypes: readonly string[] = [],
+): TaskAgreementThresholdData[] {
+  const types = OPTIONS_ZH.categories.flatMap((category) => category.outputTypes);
+  return outputTypes.map((outputType) => {
+    const metric = types.find((type) => type.key === outputType)?.agreementMetric;
+    const defaultThreshold = metric?.defaultThreshold ?? null;
+    const targetThreshold = targets[outputType] ?? null;
+    return {
+      outputType,
+      targetThreshold,
+      effectiveThreshold: defaultThreshold === null ? null : (targetThreshold ?? defaultThreshold),
+      wasReset: resetTypes.includes(outputType),
+    };
+  });
+}
 
 /** One task's settings, a classification and generation task by default. */
 export function settingsData(
@@ -82,6 +107,7 @@ export function settingsData(
       minAnnotators: 2,
       isolationEnabled: true,
       isolationLastChange: null,
+      agreementThresholds: thresholdsData(overrides.outputTypes ?? ["single_label", "free_text"]),
     },
     review: { reviewerCount: 0, arbiterCount: 0 },
     resetSettings: [],

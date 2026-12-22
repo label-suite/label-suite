@@ -10,7 +10,12 @@ import { describe, expect, it } from "vitest";
 import { NO_SAMPLING_ERRORS, type SamplingErrors, type SamplingValues } from "./sampling-form";
 import { SamplingEditor } from "./sampling-editor";
 
-const ON: SamplingValues = { samplingValue: "12", minAnnotators: "2", isolationEnabled: true };
+const ON: SamplingValues = {
+  samplingValue: "12",
+  minAnnotators: "2",
+  isolationEnabled: true,
+  thresholds: {},
+};
 
 let latest: SamplingValues = ON;
 
@@ -52,7 +57,7 @@ describe("SamplingEditor", () => {
     await user.clear(min);
     await user.type(min, "3");
 
-    expect(latest).toEqual({ samplingValue: "30", minAnnotators: "3", isolationEnabled: true });
+    expect(latest).toEqual({ ...ON, samplingValue: "30", minAnnotators: "3" });
     expect(count).not.toHaveAttribute("type", "number");
     expect(screen.queryByText(/%|百分比/)).not.toBeInTheDocument();
     expect(screen.queryByText(/資料集共/)).not.toBeInTheDocument();
