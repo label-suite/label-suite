@@ -328,16 +328,17 @@
                   <span id="adminAlertsSubtitle" class="panel-subtitle">系統通知</span>
                 </div>
               </div>
-              <ul class="list">
-                <li class="list-item">
-                  <span id="alertItem1Title" class="list-item-title">NER Benchmark</span>
-                  <span id="alertItem1Detail" class="list-item-detail">IAA 已達 0.81，待確認後啟動</span>
-                </li>
-                <li class="list-item">
-                  <span id="alertItem2Title" class="list-item-title">意圖分類 v2</span>
-                  <span id="alertItem2Detail" class="list-item-detail">2 位標記員低於標準速度</span>
+              <!-- 規格 07-04 第 8 列：標題是事件名稱，內容說是哪一個任務；點了到套用「等待 IAA 確認」篩選的任務列表，
+                   和任務概況那張卡相同（02-01 §系統管理員看到的四個區塊 第 5 條、07-04-S22）。 -->
+              <ul class="list" id="adminAlertList">
+                <li>
+                  <a id="adminIaaAlert" class="list-item alert-link" href="../task-management/task-list.html?task_role=super_admin&amp;status=waiting_iaa_confirmation">
+                    <span id="alertItem1Title" class="list-item-title">IAA 待確認</span>
+                    <span id="alertItem1Detail" class="list-item-detail">癌症歷程情緒多標籤分類試標已完成，等待 IAA 確認</span>
+                  </a>
                 </li>
               </ul>
+              <p id="alertsEmpty" class="empty-state empty-state-compact hidden">目前沒有提醒</p>
             </article>
           </div>
 
