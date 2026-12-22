@@ -19,8 +19,8 @@
    without touching global `state` or the DOM, so TASK_DATA.taskTypeKey can
    be computed at resetTaskData() time — before the overview panel partial
    (and its chip containers) has been fetched into the page. Legacy,
-   out-of-scope machinery (SAMPLING_DEFAULTS_BY_TYPE, export/results
-   labeling) still keys off this single-registryKey value. */
+   out-of-scope machinery (SAMPLING_DEFAULTS_BY_TYPE) still keys off this
+   single-registryKey value; results and exports read outputs[] (#1149). */
 function resolveLegacyTaskTypeKey(taskCategories, taskInputTypes, taskOutputTypes) {
   var cats = taskCategories || [];
   var inputs = taskInputTypes || [];

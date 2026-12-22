@@ -1,7 +1,7 @@
 <div id="annotationResultsPanel" class="hidden">
 
   <section class="panel" aria-labelledby="arFilterTitle">
-    <h2 class="panel-title" id="arFilterTitle">篩選列</h2>
+    <h2 class="panel-title" id="arFilterTitle">篩選</h2>
     <div class="ar-filter-grid">
       <div>
         <label class="field-label" id="arStageFilterLabel" for="arStageSelect">標記階段</label>
@@ -20,16 +20,19 @@
           <option value="pending">待處理</option>
         </select>
       </div>
-      <div>
-        <label class="field-label" id="arAnnotatorFilterLabel" for="arAnnotatorSelect">標記員</label>
-        <select class="input-select" id="arAnnotatorSelect">
-          <option value="all">全部標記員</option>
-        </select>
+      <!-- §標記結果 第 1、8 條（#770 G7）：多選，外觀同相鄰選單，箭頭換成上下雙箭頭。 -->
+      <div class="ar-multi-select" id="arAnnotatorMulti">
+        <span class="field-label" id="arAnnotatorFilterLabel">標記員</span>
+        <button class="input-select ar-multi-trigger" type="button" id="arAnnotatorTrigger" aria-expanded="false" aria-controls="arAnnotatorMenu" aria-labelledby="arAnnotatorFilterLabel arAnnotatorTriggerText">
+          <span class="ar-multi-trigger-text" id="arAnnotatorTriggerText">全部</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+        </button>
+        <div class="ar-multi-menu hidden" id="arAnnotatorMenu" role="group" aria-labelledby="arAnnotatorFilterLabel"></div>
       </div>
       <div>
         <label class="field-label" id="arReviewerFilterLabel" for="arReviewerSelect">審核員</label>
         <select class="input-select" id="arReviewerSelect">
-          <option value="all">全部審核員</option>
+          <option value="all">全部</option>
         </select>
       </div>
       <div>
@@ -130,32 +133,35 @@
     </div>
   </section>
 
-  <!-- issue singyichen/label-suite#742 (design.md D6): markup only, reusing the `.modal-overlay`
-       show/hide and modal-focus.js focus-trap/Esc mechanism already used by
-       #riskModal (task-detail.html:2318). Selectors are the QA-owned Red
-       contract (tests/task-management/issue-742-seq-tagging-export-dialog.spec.ts);
-       option lists and behaviour wiring land in a later task. -->
-  <div class="modal-overlay" id="arSeqExportModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="arSeqExportModalTitle">
+  <!-- §匯出 第 8、31 條（#770 G8）：每次匯出都開這一個對話框；序列標註的方案與單位
+       （singyichen/label-suite#742）也在這裡，只在任務存了那個輸出類型時顯示。 -->
+  <div class="modal-overlay" id="arExportModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="arExportModalTitle">
     <div class="modal">
-      <h2 id="arSeqExportModalTitle">序列標記匯出設定</h2>
-      <p id="arSeqExportModalBody">選擇本次匯出採用的標註方案與詞元單位。</p>
-      <div class="ar-seq-export-field">
-        <label class="field-label" id="arSeqExportSchemeLabel" for="arSeqExportSchemeSelect">標註方案</label>
-        <select class="input-select" id="arSeqExportSchemeSelect"></select>
-      </div>
-      <div class="ar-seq-export-field">
-        <label class="field-label" id="arSeqExportUnitLabel" for="arSeqExportUnitSelect">詞元單位</label>
-        <select class="input-select" id="arSeqExportUnitSelect"></select>
-      </div>
-      <div class="ar-seq-export-field hidden" id="arSeqExportTokenizerField">
-        <label class="field-label" id="arSeqExportTokenizerLabel" for="arSeqExportTokenizerSelect">切詞引擎</label>
-        <select class="input-select" id="arSeqExportTokenizerSelect"></select>
+      <h2 id="arExportModalTitle">匯出 JSON</h2>
+      <fieldset class="ar-export-rounds" id="arExportRounds">
+        <legend class="field-label"><span id="arExportRoundsLabel">匯出回合</span><span class="required">*</span></legend>
+        <div class="ar-export-round-list" id="arExportRoundList"></div>
+        <p class="inline-help" id="arExportRoundsHint">至少選一個回合，可同時選試標與正式標記</p>
+      </fieldset>
+      <div class="hidden" id="arSeqExportFields">
+        <div class="ar-seq-export-field">
+          <label class="field-label" id="arSeqExportSchemeLabel" for="arSeqExportSchemeSelect">標註方案</label>
+          <select class="input-select" id="arSeqExportSchemeSelect"></select>
+        </div>
+        <div class="ar-seq-export-field">
+          <label class="field-label" id="arSeqExportUnitLabel" for="arSeqExportUnitSelect">詞元單位</label>
+          <select class="input-select" id="arSeqExportUnitSelect"></select>
+        </div>
+        <div class="ar-seq-export-field hidden" id="arSeqExportTokenizerField">
+          <label class="field-label" id="arSeqExportTokenizerLabel" for="arSeqExportTokenizerSelect">切詞引擎</label>
+          <select class="input-select" id="arSeqExportTokenizerSelect"></select>
+        </div>
       </div>
       <div class="ar-seq-export-summary hidden" id="arSeqExportExpansionSummary"></div>
-      <div class="ar-seq-export-blocked hidden" id="arSeqExportBlockedNotice"></div>
+      <div class="ar-seq-export-blocked hidden" id="arSeqExportBlockedNotice" role="alert"></div>
       <div class="modal-actions">
-        <button class="btn btn-secondary" type="button" id="arSeqExportCancelBtn">取消</button>
-        <button class="btn btn-primary" type="button" id="arSeqExportConfirmBtn">確認匯出</button>
+        <button class="btn btn-secondary" type="button" id="arExportCancelBtn">取消</button>
+        <button class="btn btn-primary" type="button" id="arExportConfirmBtn">確認匯出</button>
       </div>
     </div>
   </div>

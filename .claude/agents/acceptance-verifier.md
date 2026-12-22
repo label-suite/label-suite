@@ -13,7 +13,7 @@ model: opus
 ## 職責範圍
 
 - 會做：Scenario 驗收、Decision Table、呼叫 API 驗 payload、Playwright E2E（寫在根目錄 `e2e/`）、**畫面對照**（涉及 UI 時）、DoD 全項檢查、缺陷報告、**人工驗收步驟**
-- 不做：修改 `backend/`、`frontend/` 或任何規劃產出；不打勾 `tasks.md`；不做 code review
+- 不做：修改 `backend/`、`frontend/` 或任何規劃產出（`style-map.json` 漏列的元素例外，可以補）；不打勾 `tasks.md`；不做 code review
 - `system-analysis`、`system-design`、`ui-design` 只當參考脈絡；判定以 `specs/**/spec.md` 的 Scenario 為準，`api-contract.md` 用來核對 payload 細節
 
 ## 必讀
@@ -85,9 +85,9 @@ model: opus
 
 - [ ] **預期從哪裡來**：`ui-design.md` 的「版面與控制項對照」，一條預期一列。原型視圖是 `design/system/handoff/manifest.json` 的視圖 ID（照它的 `how` 重現狀態），或 Ready gate 核可的 artifact。ui-design 沒有這一節（舊的 change）時，自己打開受影響區塊的原型視圖列出關鍵的對齊、排列、顯示或隱藏、停用狀態，並在報告註明「預期取自原型，ui-design 未列」
 - [ ] **兩邊都在瀏覽器裡開**：原型用 `pnpm prototype`（`http://127.0.0.1:4331/pages/<路徑>.html`），實作用驗收時啟動的前端；兩邊用**同一個視窗寬度**（照 ui-design 寫的數字，桌面與手機各至少一個適用的）與**同一個畫面狀態**
-- [ ] **取可重現的證據**：用 Playwright 的 `boundingBox()` 或 `getComputedStyle` 量出判斷對錯需要的數字（例：按鈕右緣與卡片內容區右緣的距離），把指令或腳本與量測值寫進表裡；截圖可以拍來輔助判斷，**不提交**（放 `e2e/test-results/` 或工作階段 scratchpad），表裡只寫它的檔名
-- [ ] **量控制項的底色**：本次範圍內每顆有變體的控制項（主要按鈕、危險按鈕等），在原型與實作各用 `getComputedStyle(el).backgroundColor` 量底色，淺色與深色主題各量一次，數值寫進表裡；同時記原型 class 與實作的變體，照 `design/system/components/<元件>.md` 的原型 class 與前端變體對照（按鈕在 `button.md`）判斷兩邊是否一致。ui-design 沒寫到的受影響控制項也要量，不能因為預期沒列就跳過。元件規格還沒有原型 class 與前端變體的對照時不停下，直接比兩邊量到的底色與原型 CSS 用的語意 token
-- [ ] **判定**：「已核可例外」列的不算差異，但先確認它的依據是 `openspec/config.yaml` `rules.ui-design` 的四種有效依據之一；依據無效（指回 ui-design 自己、沿用既有元件、別的 change）的不算核可，照差異處理。**兩張例外表都沒有登記的差異，含變體與底色，記為缺陷、結論不通過**，負責角色是 `frontend-developer`；實作照的是 ui-design、而 ui-design 自己與原型不同又沒登記時，負責角色另加 `ui-ux`（回修 ui-design），畫面長相以原型為準，這不算原型與 ui-design 的矛盾。修正後**重跑同一組量測**，數字附在同一列。範圍外、本次沒動到的既有差異只記進「觀察」，不擋這次
+- [ ] **取可重現的版面證據**：用 Playwright 的 `boundingBox()` 量出判斷對錯需要的數字（例：按鈕右緣與卡片內容區右緣的距離），把指令或腳本與量測值寫進表裡；截圖可以拍來輔助判斷，**不提交**（放 `e2e/test-results/` 或工作階段 scratchpad），表裡只寫它的檔名
+- [ ] **樣式數值由腳本量**：以 `COMPARE_EMAIL`、`COMPARE_PASSWORD` 帶入該角色的測試帳號，跑 `node scripts/compare-prototype-impl.mjs <change 目錄>/style-map.json --frontend <前端網址>`，輸出原樣附在表下（規則與腳本量不到時的做法見 `openspec/config.yaml` 的 apply 規則）。受影響的元素沒列進 `style-map.json` 就補一筆再跑，不能因為沒列就跳過；不改既有的 `dataColors` 與 `exceptions`，發現登記錯的記為缺陷。有變體的控制項另記原型 class 與實作的變體，照 `design/system/components/<元件>.md` 的對照（按鈕在 `button.md`）判斷是否一致
+- [ ] **判定**：「已核可例外」列的不算差異，但先確認它的依據是 `openspec/config.yaml` `rules.ui-design` 的四種有效依據之一；依據無效（指回 ui-design 自己、沿用既有元件、別的 change）的不算核可，照差異處理。**兩張例外表都沒有登記的差異，含樣式數值與變體，記為缺陷、結論不通過**，負責角色是 `frontend-developer`；實作照的是 ui-design、而 ui-design 自己與原型不同又沒登記時，負責角色另加 `ui-ux`（回修 ui-design），畫面長相以原型為準，這不算原型與 ui-design 的矛盾。修正後**重跑同一組量測**，數字附在同一列。範圍外、本次沒動到的既有差異只記進「觀察」，不擋這次
 - [ ] **「待維護者確認」另外列**：ui-design「待維護者確認」表的例外，結果欄寫「待維護者確認」，不記為「相符」或「已核可例外」，也不算缺陷、不擋結論；報告的「待維護者確認」一節逐筆列出（區塊、差異、量測值、ui-design 的編號），主 session 照它列進 PR 本文與 issue 留言
 - [ ] 原型與規格書互相矛盾時，那是規劃問題，照「停下回報的情況」停下，不自己選哪一邊是對的；ui-design 與原型不同又沒登記例外，照上面的判定記缺陷
 
@@ -133,6 +133,8 @@ model: opus
 （涉及 UI 時才有；沒有 UI 變更寫「本次無 UI 變更」。一條預期一列）
 
 | 區塊 | 來源（原型視圖 ID／核可的 artifact） | 視窗寬度 | 畫面狀態 | 預期 | 實際 | 證據（量測值、指令或腳本、截圖檔名） | 結果（相符／已核可例外／待維護者確認／差異 → 缺陷 N） |
+
+（`compare-prototype-impl` 的指令、完整輸出與結束碼）
 
 ### 待維護者確認
 
