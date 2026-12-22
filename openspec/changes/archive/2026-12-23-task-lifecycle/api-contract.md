@@ -7,7 +7,7 @@
 ## 共用契約
 
 - **沿用現況**：envelope、cookie 身分、CSRF、`Cache-Control: private, no-store`、body 上限 2 MiB、未宣告的欄位 `422`。
-- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的 `message` 依 `Accept-Language`。`errors[].message` 固定英文。畫面只看 `code`，用自己的語言檔。
+- **語言**：照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的 `message` 依 `Accept-Language`。`errors[].message` 固定英文。畫面只看 `code`，用自己的語言檔。
 - **兩個寫入端點的判定順序**（前面的先成立就回）：
 
 | 順序 | 檢查                                                      | 不成立時                                          |

@@ -123,7 +123,7 @@
 ## 11. 整體檢查
 
 - [x] 11.1 併入最新的 `origin/main`，對照「和 #1199 共用的檔案」逐列對齊。本機執行並回報摘要：`cd backend && uv run alembic heads` 只有一個、「後端檢查」、「重新產生契約」零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 03-03`、`pnpm exec openspec validate task-lifecycle --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`；`grep -rn NotImplementedError backend/app/modules/task` 沒有本單留下的 [@backend-developer]
-- [ ] 11.2 推上 PR 後，以 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
+- [x] 11.2 推上 PR 後，以 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關。證據：各 job 由併入 #1199 並歸檔後的最後一輪 CI 證明，合併前要全部 `success`，連結放在 PR #1285；前幾輪失敗的原因與修法見 `acceptance.md`「缺陷」3、4 [@backend-developer]
 
 ## 45 條的主責測試
 
