@@ -53,6 +53,8 @@ class Task(Base):
     ``sampling_value`` (below the dataset's record count) is checked by the application;
     the database only knows it is at least 1. ``reset_setting_keys`` lists the settings an
     impact confirmation reset that the project leader has not saved again since.
+    ``target_agreement_overrides`` maps an output-type key to a target threshold; its range
+    from 0 to 1 is checked by the application, not by a CHECK.
     """
 
     __tablename__ = "task"
@@ -130,6 +132,15 @@ class Task(Base):
         comment=(
             "Setting keys reset by an impact confirmation and not saved again since; "
             "an empty list means none."
+        ),
+    )
+    target_agreement_overrides: Mapped[dict[str, float]] = mapped_column(
+        JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql"),
+        default=dict,
+        server_default=text("'{}'"),
+        comment=(
+            "Target agreement thresholds the project owner filled in, as an object that "
+            "maps an output-type key to a number from 0 to 1; a missing key means none."
         ),
     )
     isolation_enabled: Mapped[bool] = mapped_column(

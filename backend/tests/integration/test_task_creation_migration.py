@@ -47,6 +47,7 @@ TASK_MEMBER_REVISION = "5fc62f3609c4"
 ANNOTATION_WORK_REVISION = "4ae0a68be1b3"
 REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 TRIAL_IAA_REVISION = "45b142204bb3"
+TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
 TASK_CREATION_TABLES = frozenset({"task_guideline_version", "task_creation_request"})
 TASK_SECOND_BATCH = frozenset(
     {"current_guideline_version_id", "sampling_value", "isolation_enabled", "force_guideline"}
@@ -57,6 +58,7 @@ def test_the_task_creation_revision_sits_on_the_ceiling_data_fix_under_the_membe
     None
 ):
     chain = {
+        TARGET_AGREEMENT_REVISION: TRIAL_IAA_REVISION,
         TRIAL_IAA_REVISION: REVIEWER_DATASET_REVISION,
         REVIEWER_DATASET_REVISION: ANNOTATION_WORK_REVISION,
         ANNOTATION_WORK_REVISION: TASK_MEMBER_REVISION,
@@ -68,7 +70,7 @@ def test_the_task_creation_revision_sits_on_the_ceiling_data_fix_under_the_membe
 
     script = ScriptDirectory.from_config(alembic_config())
 
-    assert script.get_heads() == [TRIAL_IAA_REVISION]
+    assert script.get_heads() == [TARGET_AGREEMENT_REVISION]
     assert {r: getattr(script.get_revision(r), "down_revision", None) for r in chain} == chain
 
 

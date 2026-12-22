@@ -102,6 +102,7 @@ TASK_COLUMNS = {
     "force_guideline",
     "min_annotators",
     "reset_setting_keys",
+    "target_agreement_overrides",
 }
 CONSTRAINT_NAMES = {
     "task": {
