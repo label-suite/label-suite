@@ -3,9 +3,11 @@
 A job is one ``submission`` of a round's dry run. Every step is an ``UPDATE`` conditioned on
 the status it may leave, so a step that changes no row belongs to an attempt that is no
 longer current and its caller rolls back. Rows are written in the order ``submission`` ->
-``task_trial_round`` -> ``task_trial_iaa_result``. ``IaaJobRepository`` works on the
-worker's sync session. Nothing here commits, reads an annotation or reads the ground truth
-(Hard Rule 6): the caller owns the transaction.
+``task_trial_round`` -> ``task_trial_iaa_result``; a retry moves the round first and then
+adds a new job, so it never waits for an existing one. ``AsyncIaaJobRepository`` works on a
+request's session and ``IaaJobRepository`` on the worker's; both fail a job through the same
+statements. Nothing here commits, reads an annotation or reads the ground truth (Hard Rule
+6): the caller owns the transaction.
 """
 
 import typing
@@ -15,11 +17,23 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, CursorResult, Update, and_, func, literal, select, update
+from sqlalchemy import (
+    ColumnElement,
+    CursorResult,
+    Row,
+    Select,
+    Update,
+    and_,
+    func,
+    literal,
+    select,
+    update,
+)
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.core.db import UtcDateTime, dialect_insert
-from app.modules.task.iaa_calculation import IaaRound
+from app.modules.task.iaa_calculation import IaaRound, IaaTicket
 from app.modules.task.models import (
     Submission,
     TaskConfigVersion,
@@ -29,7 +43,49 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 
-__all__ = ["IaaJobContext", "IaaJobRepository", "IaaResultValues"]
+__all__ = [
+    "AsyncIaaJobRepository",
+    "IaaJobContext",
+    "IaaJobRepository",
+    "IaaJobValues",
+    "IaaResultValues",
+    "IaaRunRow",
+]
+
+_KEY_PATTERN = "iaa:%"
+"""Matches every key ``attempt_key`` builds."""
+
+
+@dataclass(frozen=True)
+class IaaRunRow:
+    """A trial round with the dry run and the config version it was published with.
+
+    Attributes:
+        round: The identifiers of the four.
+        ended_at: When the round ended; ``None`` while it is still being annotated.
+    """
+
+    round: IaaRound
+    ended_at: datetime | None
+
+
+@dataclass(frozen=True)
+class IaaJobValues:
+    """A new waiting job.
+
+    Attributes:
+        round: The round to compute.
+        membership_id: The member whose action triggered it.
+        idempotency_key: ``attempt_key`` of this attempt; unique within the run.
+        request_digest: Hex SHA-256 of the request; holds no answer.
+        created_at: When it was requested.
+    """
+
+    round: IaaRound
+    membership_id: uuid.UUID
+    idempotency_key: str
+    request_digest: str
+    created_at: datetime
 
 
 @dataclass(frozen=True)
@@ -120,6 +176,142 @@ def _fail_round_of(submission_id: uuid.UUID) -> Update:
         .values(iaa_computation_status="failed")
         .execution_options(synchronize_session=False)
     )
+
+
+def _dry_runs_of(
+    task_id: uuid.UUID,
+) -> Select[uuid.UUID, datetime | None, uuid.UUID, uuid.UUID]:
+    """The task's trial rounds, each with its dry run and frozen config version."""
+    return (
+        select(
+            TaskTrialRound.id.label("trial_round_id"),
+            TaskTrialRound.completed_at,
+            TaskRun.id.label("task_run_id"),
+            TaskRunCycle.config_version_id,
+        )
+        .join(TaskRun, _round_of_run())
+        .join(TaskRunCycle, _cycle_of_round())
+        .where(TaskTrialRound.task_id == task_id, TaskRun.run_type == "dry_run")
+    )
+
+
+def _run_row(
+    task_id: uuid.UUID, row: Row[uuid.UUID, datetime | None, uuid.UUID, uuid.UUID] | None
+) -> IaaRunRow | None:
+    if row is None:
+        return None
+    return IaaRunRow(
+        round=IaaRound(
+            task_id=task_id,
+            trial_round_id=row.trial_round_id,
+            task_run_id=row.task_run_id,
+            config_version_id=row.config_version_id,
+        ),
+        ended_at=row.completed_at,
+    )
+
+
+class AsyncIaaJobRepository:
+    """Requests, requeues and fails jobs on a request's async session; never commits.
+
+    Every method passes a ``sqlalchemy.exc.SQLAlchemyError`` on unchanged.
+
+    Args:
+        session: The async session; its transaction belongs to the caller.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def dry_run_of(self, task_id: uuid.UUID, round_id: uuid.UUID) -> IaaRunRow | None:
+        """Return the round and its dry run, or ``None`` when the task has no such round."""
+        statement = _dry_runs_of(task_id).where(TaskTrialRound.id == round_id)
+        return _run_row(task_id, (await self._session.execute(statement)).one_or_none())
+
+    async def latest_ended_round(self, task_id: uuid.UUID) -> IaaRunRow | None:
+        """Return the task's round that ended last, in any publish cycle, or ``None``."""
+        statement = (
+            _dry_runs_of(task_id)
+            .where(TaskTrialRound.completed_at.is_not(None))
+            .order_by(
+                TaskTrialRound.completed_at.desc(),
+                TaskTrialRound.created_at.desc(),
+                TaskTrialRound.id.desc(),
+            )
+            .limit(1)
+        )
+        return _run_row(task_id, (await self._session.execute(statement)).one_or_none())
+
+    async def requeue_failed_round(self, round_id: uuid.UUID) -> bool:
+        """Put a failed round back to waiting; on PostgreSQL this waits for its row lock.
+
+        Returns:
+            Whether the round was failed and now waits; only one of two callers gets it.
+        """
+        result = await self._session.execute(
+            update(TaskTrialRound)
+            .where(TaskTrialRound.id == round_id, TaskTrialRound.iaa_computation_status == "failed")
+            .values(iaa_computation_status="pending")
+            .execution_options(synchronize_session=False)
+        )
+        return _changed(result)
+
+    async def next_attempt(self, run_id: uuid.UUID) -> int:
+        """Return the number of the run's next job; jobs are never deleted."""
+        existing = await self._session.scalar(
+            select(func.count())
+            .select_from(Submission)
+            .where(Submission.task_run_id == run_id, Submission.idempotency_key.like(_KEY_PATTERN))
+        )
+        return (existing or 0) + 1
+
+    async def add_job(self, values: IaaJobValues) -> IaaTicket:
+        """Add a waiting job unless the run already has one with the same key.
+
+        On PostgreSQL this waits for a concurrent transaction adding the same key.
+
+        Args:
+            values: The new job.
+
+        Returns:
+            The new job, or the existing one with ``created=False``.
+        """
+        submission_id = await self._session.scalar(
+            dialect_insert(self._session, Submission)
+            .values(
+                id=uuid.uuid4(),
+                task_id=values.round.task_id,
+                task_run_id=values.round.task_run_id,
+                submitted_by_membership_id=values.membership_id,
+                idempotency_key=values.idempotency_key,
+                request_digest=values.request_digest,
+                status="pending",
+                created_at=values.created_at,
+            )
+            .on_conflict_do_nothing(
+                index_elements=[Submission.task_run_id, Submission.idempotency_key]
+            )
+            .returning(Submission.id)
+        )
+        if submission_id is not None:
+            return IaaTicket(submission_id, created=True)
+        existing = await self._session.scalars(
+            select(Submission.id).where(
+                Submission.task_run_id == values.round.task_run_id,
+                Submission.idempotency_key == values.idempotency_key,
+            )
+        )
+        return IaaTicket(existing.one(), created=False)
+
+    async def fail_job(
+        self, submission_id: uuid.UUID, from_statuses: Collection[str], code: str, at: datetime
+    ) -> bool:
+        """Fail the job, then the round it computes; see ``IaaJobRepository.fail_job``."""
+        failed = await self._session.execute(_fail_job(submission_id, from_statuses, code, at))
+        if not _changed(failed):
+            return False
+        await self._session.execute(_fail_round_of(submission_id))
+        return True
 
 
 class IaaJobRepository:

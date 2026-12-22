@@ -24,6 +24,7 @@ __all__ = [
     "COMPUTE_ROUND_IAA_TASK",
     "IAA_LOGGER_NAME",
     "INTERNAL_ERROR",
+    "NOT_RECORDED",
     "OVERDUE",
     "QUEUE_UNAVAILABLE",
     "RETRIES_EXHAUSTED",
@@ -36,6 +37,7 @@ __all__ = [
     "PermanentIaaError",
     "TransientIaaError",
     "attempt_key",
+    "exc_type_name",
 ]
 
 COMPUTE_ROUND_IAA_TASK = "app.modules.task.tasks.compute_round_iaa"
@@ -43,6 +45,9 @@ COMPUTE_ROUND_IAA_TASK = "app.modules.task.tasks.compute_round_iaa"
 
 IAA_LOGGER_NAME = "app.modules.task.iaa"
 """The logger every IAA line is written to: job id, outcome, attempt, reason, exception type."""
+
+NOT_RECORDED = "not_recorded"
+"""The log reason when a failure could not be written; the daily clean-up ends the job."""
 
 # The fixed ``submission.failure_code`` vocabulary. An implementation adds its own codes
 # through ``PermanentIaaError``.
@@ -65,6 +70,11 @@ _REASON = re.compile(r"[a-z][a-z0-9_]{0,63}")
 def attempt_key(attempt: int) -> str:
     """Return the ``submission.idempotency_key`` of a run's ``attempt``-th job, from 1."""
     return f"iaa:{attempt}"
+
+
+def exc_type_name(error: BaseException | None) -> str:
+    """Return the only thing a log line may say of an exception: its type, or ``-``."""
+    return "-" if error is None else f"{type(error).__module__}.{type(error).__qualname__}"
 
 
 def _checked_reason(reason: str) -> str:

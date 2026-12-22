@@ -25,10 +25,12 @@ from app.core.celery_app import settings_of, worker_session
 from app.modules.task.iaa_calculation import (
     COMPUTE_ROUND_IAA_TASK,
     IAA_LOGGER_NAME,
+    NOT_RECORDED,
     QUEUE_UNAVAILABLE,
     RETRIES_EXHAUSTED,
     PermanentIaaError,
     TransientIaaError,
+    exc_type_name,
 )
 from app.modules.task.iaa_calculators import IaaCalculatorSelector, selector_for
 from app.modules.task.service import IaaComputationService
@@ -50,16 +52,9 @@ MAX_RETRIES = len(RETRY_COUNTDOWNS)
 SOFT_TIME_LIMIT_SECONDS = 270
 TIME_LIMIT_SECONDS = 300
 
-_NOT_RECORDED = "not_recorded"
-"""The log reason when a failure could not be written; the daily clean-up ends the job."""
-
 _WRITE_ERRORS = (SQLAlchemyError, OSError, TimeoutError, SoftTimeLimitExceeded)
 
 _log = logging.getLogger(IAA_LOGGER_NAME)
-
-
-def _type_name(error: BaseException | None) -> str:
-    return "-" if error is None else f"{type(error).__module__}.{type(error).__qualname__}"
 
 
 @shared_task(
@@ -117,7 +112,7 @@ def compute_round_iaa(self: Task[Any, Any], submission_id: str) -> None:
         job_id,
         attempt,
         reason,
-        _type_name(cause),
+        exc_type_name(cause),
     )
     raise retry
 
@@ -136,7 +131,7 @@ def _fail(
         with worker_session(task.app) as db:
             recorded = IaaComputationService(db, selector).fail(job_id, code)
     except _WRITE_ERRORS as error:
-        code, cause = _NOT_RECORDED, error
+        code, cause = NOT_RECORDED, error
     else:
         if not recorded:
             _log.info("iaaJob=%s outcome=stale attempt=%d", job_id, attempt)
@@ -147,5 +142,5 @@ def _fail(
         outcome,
         attempt,
         code,
-        _type_name(cause),
+        exc_type_name(cause),
     )
