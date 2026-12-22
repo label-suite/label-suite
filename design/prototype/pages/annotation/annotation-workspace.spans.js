@@ -109,6 +109,14 @@
     if (!slot || slot.segment == null || slot.start == null) return engineFmtRelSpan(slot);
     return slot.text + ' ' + itemPairNames()[slot.segment] + ' (' + slot.start + ',' + slot.end + ')';
   };
+  /* 關係觸發詞和主體、客體一樣，記下自己的起訖與所在的段落或發言；沒有的就不記（§關係識別 第 13、14 條）。 */
+  function triggerPlace(slot) {
+    var place = {};
+    if (slot.start != null && slot.end != null) { place.relStart = slot.start; place.relEnd = slot.end; }
+    if (slot.segment != null) place.relSegment = slot.segment;
+    if (slot.utt_id != null) place.relUttId = slot.utt_id;
+    return place;
+  }
   var engineBuildRelationStateMachine = buildRelationStateMachine;
   buildRelationStateMachine = function (container, relationTypes, refresh, allowEntityEditing) {
     var draft = state.relDraft;
@@ -117,6 +125,7 @@
       var added = state.previewTriples[count];
       if (added && draft.e1 && draft.e1.segment != null) added.subjSegment = draft.e1.segment;
       if (added && draft.e2 && draft.e2.segment != null) added.objSegment = draft.e2.segment;
+      if (added && draft.rel) Object.assign(added, triggerPlace(draft.rel));
       refresh();
     }, allowEntityEditing);
   };
@@ -247,7 +256,7 @@
       if (triple.e2.segment != null) out.objSegment = triple.e2.segment;
       if (triple.e1.utt_id != null) out.subjUttId = triple.e1.utt_id;
       if (triple.e2.utt_id != null) out.objUttId = triple.e2.utt_id;
-      return out;
+      return Object.assign(out, triggerPlace(triple.rel));
     });
   }
 
@@ -624,6 +633,7 @@
       var label = triple.subj + ' → ' + triple.obj;
       return [
         { start: triple.subjStart, end: triple.subjEnd, segment: triple.subjSegment, label: label },
+        { start: triple.relStart, end: triple.relEnd, segment: triple.relSegment, label: label },
         { start: triple.objStart, end: triple.objEnd, segment: triple.objSegment, label: label },
       ];
     });

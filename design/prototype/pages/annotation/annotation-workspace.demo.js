@@ -104,10 +104,12 @@
     dispute_items: ['reviewer'],
     pair_dispute: ['reviewer'],
     finalized_excluded: ['reviewer'],
+    finalized_custom: ['reviewer'],
     vote_during_edit: ['reviewer'],
     lead_time_unknown: ['reviewer'],
     exceptions_many: ['project_leader'],
     exception_excluded: ['project_leader'],
+    exception_settled: ['project_leader'],
     exception_changed: ['project_leader'],
     leader_ruled: ['project_leader'],
   };
@@ -132,9 +134,9 @@
       return Object.assign(halfOpen(entity), { type: entity.type });
     });
     var triples = lists.filter(function (list) { return list[0].entity1; })[0].slice(0, 2).map(function (triple) {
-      var e1 = halfOpen(triple.entity1), e2 = halfOpen(triple.entity2);
+      var e1 = halfOpen(triple.entity1), rel = halfOpen(triple.relation), e2 = halfOpen(triple.entity2);
       return {
-        subj: named(e1), rel: named(halfOpen(triple.relation)), obj: named(e2), relType: triple.relation_type,
+        subj: named(e1), rel: named(rel), relStart: rel.start, relEnd: rel.end, obj: named(e2), relType: triple.relation_type,
         subjStart: e1.start, subjEnd: e1.end, objStart: e2.start, objEnd: e2.end,
       };
     });
@@ -164,11 +166,12 @@
   }
 
   /* 專案負責人收尾一個爭議項，沒指定就是第二個。 */
-  function settleException(profile, context, unit, action, item) {
+  function settleException(profile, context, unit, action, item, value) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var target = item || unit.items[1];
     data.resolveExceptionPoolItem(profile.id, context.runType, unit.sampleId, unit.identity,
-      data.exceptionPoolKeyFor(target), action, target.annotatorValue, '');
+      data.exceptionPoolKeyFor(target), action, value || target.annotatorValue, '');
+    pause();
   }
 
   /* 仲裁者對每個爭議項投一票；choose 回傳 { choice, reason }。 */
@@ -242,7 +245,7 @@
     },
 
     /* 項目對的第一筆缺了第二段的內容。 */
-    pair_incomplete: function (profile) {
+    pair_incomplete: function (profile, context) {
       SIM_STATES.pair(profile, context);
       var second = Object.keys(profile.fieldRoleMap).filter(function (col) { return profile.fieldRoleMap[col] === 'input'; })[1];
       if (second) profile.datasetRecords[0][second] = '';
@@ -372,14 +375,14 @@
         'reviewer_wang', answer(mark(0, 2)), answer(mark(1, 2)));
     },
 
-    /* 同一個單位，以當事審核員開啟；按「修改我的審核」之後，仲裁者才投下第一張票。 */
+    /* 同一個單位，以當事審核員開啟；按「修改我的審核」之後約半秒，仲裁者才投下第一張票。 */
     vote_during_edit: function (profile, context) {
       var unit = seedReviewedUnit(profile, context, context.identity.reviewerId, 'approve');
       if (!unit) return;
       document.addEventListener('click', function (event) {
         if (!event.target.closest('[data-testid="ws-review-edit-my-decision-btn"]')) return;
         /* 等畫面進到編輯之後才投票。 */
-        setTimeout(function () { voteOnUnit(profile, context, unit, function () { return { choice: 'reject' }; }); }, 0);
+        setTimeout(function () { voteOnUnit(profile, context, unit, function () { return { choice: 'reject' }; }); }, 500);
       }, true);
     },
 
@@ -414,6 +417,22 @@
       unit.items.slice(1).forEach(function (item, i) {
         settleException(profile, context, unit, i ? 'adopt_annotator' : 'exclude_from_dataset', item);
       });
+    },
+
+    /* 有三項待處置的單位（exceptions_many），其中一項實體已經在例外池採用標記員答案。 */
+    exception_settled: function (profile, context) {
+      var unit = SIM_STATES.exceptions_many(profile, context);
+      if (unit) settleException(profile, context, unit, 'adopt_annotator');
+      return unit;
+    },
+
+    /* 已定稿的單位：同上，之後自訂答案取代整份實體，關係識別採標記員答案。 */
+    finalized_custom: function (profile, context) {
+      var unit = SIM_STATES.exception_settled(profile, context);
+      if (!unit) return;
+      var entities = unit.items.filter(function (item) { return item.outKey === 'entity_recognition'; });
+      entities.forEach(function (item) { settleException(profile, context, unit, 'custom_answer', item, [entities[0].annotatorValue]); });
+      settleException(profile, context, unit, 'adopt_annotator', unit.items[unit.items.length - 1]);
     },
 
     /* 有三項待處置的單位（exceptions_many），畫面開著的時候，另一個視窗把實體辨識的一項收尾了。 */

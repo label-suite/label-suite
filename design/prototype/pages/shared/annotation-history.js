@@ -204,6 +204,7 @@
        that never carried position data (FR-098 §7's known gap) -- read with
        `!= null`, never `||`, since 0 is a legitimate offset. */
     relation_identification: function (snapshot) {
+      /* `rel` spells out the trigger's own position, so triples that differ only there stay apart. */
       var triples = Array.isArray(snapshot.previewTriples) ? snapshot.previewTriples : [];
       return triples.reduce(function (spans, triple) {
         var relationKey = triple.relType ? triple.relType : triple.rel;
@@ -212,14 +213,14 @@
           end: triple.subjEnd != null ? triple.subjEnd : null,
           label: 'subj@' + relationKey,
           text: triple.subj,
-          source: sourceOf(triple.subjSegment, triple.subjUttId),
+          source: sourceOf(triple.subjSegment, triple.subjUttId) + ' via ' + triple.rel,
         });
         spans.push({
           start: triple.objStart != null ? triple.objStart : null,
           end: triple.objEnd != null ? triple.objEnd : null,
           label: 'obj@' + relationKey,
           text: triple.obj,
-          source: sourceOf(triple.objSegment, triple.objUttId),
+          source: sourceOf(triple.objSegment, triple.objUttId) + ' via ' + triple.rel,
         });
         return spans;
       }, []);

@@ -2017,8 +2017,9 @@
             out.subjUttId = tr.subjUttId != null ? tr.subjUttId : null;
             out.objUttId = tr.objUttId != null ? tr.objUttId : null;
           }
-          if (tr.subjSegment != null) out.subjSegment = tr.subjSegment;
-          if (tr.objSegment != null) out.objSegment = tr.objSegment;
+          ['subjSegment', 'objSegment', 'relStart', 'relEnd', 'relSegment', 'relUttId'].forEach(function (field) {
+            if (tr[field] != null) out[field] = tr[field];
+          });
           return out;
         });
       case 'free_text':
@@ -2038,14 +2039,13 @@
 
   /* The one definition of "the same item" (spec 04-02, difference comparison,
    * points 7 to 9), shared by the difference list, the dispute items and the
-   * finalized answer. A triple stores its trigger word as display text that
-   * already spells out the position. */
+   * finalized answer. */
   function itemMergeKey(outKey, item) {
     if (outKey === 'multi_label' || !item) return String(item);
     if (outKey === 'relation_identification') {
       return [
         placeKey(item.subj, item.subjStart, item.subjEnd, item.subjSegment, item.subjUttId),
-        item.rel,
+        placeKey(item.rel, item.relStart, item.relEnd, item.relSegment, item.relUttId),
         item.relType || '',
         placeKey(item.obj, item.objStart, item.objEnd, item.objSegment, item.objUttId),
       ].join('::');
@@ -3061,8 +3061,9 @@
    * arbitrationBucketKey()), as ONE blob per unit keyed by itemId
    * `outKey::key` (composite outputs) or bare outKey (scalar outputs,
    * legacy records, whole-output custom_answer):
-   * `{ [key]: { resolver_id, action, finalized_value?, reason,
-   * resolved_at } }`. */
+   * `{ [key]: [{ resolver_id, action, finalized_value?, reason,
+   * resolved_at }] }`, oldest first: a later disposition of the same item is
+   * appended and the newest one counts. */
   var EXCEPTION_POOL_KEY_PREFIX = 'labelsuite.wsExceptionPool.';
 
   function exceptionPoolKey(taskId, runType, sampleId, identity) {
@@ -3070,12 +3071,21 @@
   }
 
   function getExceptionPool(taskId, runType, sampleId, identity) {
+    var versions = getExceptionPoolVersions(taskId, runType, sampleId, identity);
+    var pool = {};
+    Object.keys(versions).forEach(function (key) { pool[key] = versions[key][versions[key].length - 1]; });
+    return pool;
+  }
+
+  function getExceptionPoolVersions(taskId, runType, sampleId, identity) {
     try {
       var raw = global.localStorage.getItem(
         EXCEPTION_POOL_KEY_PREFIX + exceptionPoolKey(taskId, runType, sampleId, identity)
       );
-      var parsed = raw ? JSON.parse(raw) : null;
-      return parsed && typeof parsed === 'object' ? parsed : {};
+      var parsed = (raw && JSON.parse(raw)) || {};
+      /* A browser may still hold the former single record per key. */
+      Object.keys(parsed).forEach(function (key) { parsed[key] = [].concat(parsed[key]); });
+      return parsed;
     } catch (e) {
       return {};
     }
@@ -3088,6 +3098,11 @@
    * lookup every per-item consumer goes through. */
   function exceptionPoolRecordFor(pool, item) {
     return pool[exceptionPoolKeyFor(item)] || pool[item.outKey] || null;
+  }
+
+  /* Every disposition of one item, oldest first. */
+  function exceptionPoolVersionsFor(versions, item) {
+    return versions[exceptionPoolKeyFor(item)] || versions[item.outKey] || [];
   }
 
   /* The key a disposition for `item` is written under. An output with no
@@ -3142,7 +3157,7 @@
    * removed the one issue singyichen/label-suite#920 had put there. This layer
    * writes what it is given, unchanged. */
   function resolveExceptionPoolItem(taskId, runType, sampleId, identity, key, action, value, reason) {
-    var pool = getExceptionPool(taskId, runType, sampleId, identity);
+    var versions = getExceptionPoolVersions(taskId, runType, sampleId, identity);
     var record = {
       resolver_id: DEFAULT_PROJECT_LEADER_ID,
       action: action,
@@ -3150,11 +3165,11 @@
       resolved_at: new Date().toISOString(),
     };
     if (action !== 'exclude_from_dataset') record.finalized_value = value;
-    pool[key] = record;
+    versions[key] = (versions[key] || []).concat(record);
     try {
       global.localStorage.setItem(
         EXCEPTION_POOL_KEY_PREFIX + exceptionPoolKey(taskId, runType, sampleId, identity),
-        JSON.stringify(pool)
+        JSON.stringify(versions)
       );
     } catch (e) {
       /* storage unavailable: same silent-tolerant stance as writeArbitrationItem */
@@ -4332,6 +4347,8 @@
     maxRoundOfCycle: maxRoundOfCycle,
     getArbitrationState: getArbitrationState,
     getExceptionPool: getExceptionPool,
+    getExceptionPoolVersions: getExceptionPoolVersions,
+    exceptionPoolVersionsFor: exceptionPoolVersionsFor,
     exceptionPoolRecordFor: exceptionPoolRecordFor,
     exceptionPoolKeyFor: exceptionPoolKeyFor,
     exceptionPoolEntries: exceptionPoolEntries,

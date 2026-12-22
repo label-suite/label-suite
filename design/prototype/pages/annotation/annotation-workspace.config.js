@@ -3873,8 +3873,9 @@
             out.subjUttId = tr.subjUttId != null ? tr.subjUttId : null;
             out.objUttId = tr.objUttId != null ? tr.objUttId : null;
           }
-          if (tr.subjSegment != null) out.subjSegment = tr.subjSegment;
-          if (tr.objSegment != null) out.objSegment = tr.objSegment;
+          ['subjSegment', 'objSegment', 'relStart', 'relEnd', 'relSegment', 'relUttId'].forEach(function (field) {
+            if (tr[field] != null) out[field] = tr[field];
+          });
           return out;
         });
         state.previewInited = true;
@@ -4028,6 +4029,7 @@
          row's reason field (buildReviewReasonField) follows the same
          decision and lives in the same list. */
       btn.addEventListener('click', function () {
+        if (leaveEditingWhenVoted()) return;
         var key = decisionKey(outKey, rowName);
         reviewRowDecisions[key] = reviewRowDecisions[key] === decision ? null : decision;
         reviewDecisionAnswers[key] = currentRowAnswer(outKey);
@@ -4062,6 +4064,7 @@
      so a keystroke decides them all, and repeating it cancels back to
      undecided exactly like clicking an already-active button does. */
   function setReviewUnitDecision(decision) {
+    if (leaveEditingWhenVoted()) return;
     var rowName = currentAnnotatorId();
     var keys = state.selectedOutputTypes.map(function (outKey) {
       return decisionKey(outKey, rowName);
@@ -4457,6 +4460,7 @@
     input.setAttribute('data-outkey', outKey);
     input.setAttribute('placeholder', t('reviewReasonPlaceholder'));
     input.addEventListener('input', function () {
+      if (leaveEditingWhenVoted()) return;
       reviewRowReasons[key] = input.value;
       persistReviewDraft();
     });
@@ -4688,7 +4692,7 @@
       queued = true;
       setTimeout(function () {
         queued = false;
-        syncDecisionsWithCorrections();
+        if (!leaveEditingWhenVoted()) syncDecisionsWithCorrections();
       }, 0);
     }
     ['input', 'change', 'click'].forEach(function (eventName) {
@@ -5169,7 +5173,7 @@
 
   /* 微型衝突歷程（規格 04-02 §定稿結果卡 第 4～6 條）：每個曾衝突的項目一列責任鏈，
      停留或聚焦時展開完整帳號與時間。時間與帳號讀自送出紀錄、仲裁票、收尾紀錄與歷程事件，不另存一份。 */
-  function conflictTraceSteps(item, arbState, exceptionPool) {
+  function conflictTraceSteps(item, arbState, poolVersions) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var steps = [{
       text: t('traceAnnotator'), role: 'wsHistoryRoleAnnotator', actor: currentAnnotatorId(),
@@ -5194,17 +5198,16 @@
         actor: vote.arbiter_id, at: vote.voted_at,
       });
     }
-    var settled = data.exceptionPoolRecordFor(exceptionPool, item);
-    if (settled) {
+    data.exceptionPoolVersionsFor(poolVersions, item).forEach(function (settled) {
       steps.push({
         text: t('traceException').replace('{action}', t(EXCEPTION_ACTION_I18N_KEYS[settled.action])),
         role: 'wsHistoryRoleProjectLeader', actor: settled.resolver_id, at: settled.resolved_at,
       });
-    }
+    });
     return steps;
   }
 
-  function buildConflictTrace(items, arbState, exceptionPool) {
+  function buildConflictTrace(items, arbState, poolVersions) {
     var section = document.createElement('div');
     section.className = 'rv-finalized-summary';
     section.setAttribute('data-testid', 'ws-finalized-trace');
@@ -5215,7 +5218,7 @@
     var rows = document.createElement('div');
     rows.className = 'rv-finalized-summary-values';
     items.forEach(function (item, i) {
-      var steps = conflictTraceSteps(item, arbState, exceptionPool);
+      var steps = conflictTraceSteps(item, arbState, poolVersions);
       var row = document.createElement('div');
       row.className = 'rv-trace-row';
       row.tabIndex = 0;
@@ -5862,7 +5865,10 @@
 
     var basis = finalizedBasisLabels(arbState, exceptionPool);
     if (lane === 'differing' && basis.length) card.appendChild(buildFinalizedBasis(basis));
-    if (disputeItems.length) card.appendChild(buildConflictTrace(disputeItems, arbState, exceptionPool));
+    if (disputeItems.length) {
+      card.appendChild(buildConflictTrace(disputeItems, arbState,
+        data.getExceptionPoolVersions(currentProfile.id, currentRunType, currentSampleId, currentIdentity)));
+    }
 
     preview.appendChild(card);
   }
@@ -5942,7 +5948,7 @@
     btn.textContent = t('reviewEditMyDecisionBtn');
     btn.addEventListener('click', function () {
       reviewSubmittedEditMode = true;
-      renderReviewerWorkspace();
+      if (!leaveEditingWhenVoted()) renderReviewerWorkspace();
     });
     return btn;
   }
@@ -5952,6 +5958,16 @@
     var arbState = window.LabelSuiteAnnotationWorkspaceData.getArbitrationState(
       currentProfile.id, currentRunType, currentSampleId, currentIdentity);
     return Object.keys(arbState).some(function (itemId) { return (arbState[itemId].votes || []).length > 0; });
+  }
+
+  /* 改判到一半才出現第一張仲裁票：這一下不算，退回唯讀摘要。每一個做決定的入口都先問這一句。 */
+  function leaveEditingWhenVoted() {
+    if (!reviewSubmittedEditMode || !hasArbitrationVote()) return false;
+    reviewSubmittedEditMode = false;
+    clearUnsaved();
+    renderReviewerWorkspace();
+    showToast(t('reviewFrozenByVote'), 'warning');
+    return true;
   }
 
   /* issue singyichen/label-suite#1053 (FR-103): "取消，維持原決策" -- returns to the read-only
@@ -6825,13 +6841,7 @@
       getReviewerOwnSubmission()
     ) {
       if (!reviewSubmittedEditMode) return;
-      /* 按下「修改我的審核」之後才出現第一張仲裁票：不寫入，退回唯讀摘要。 */
-      if (hasArbitrationVote()) {
-        reviewSubmittedEditMode = false;
-        renderReviewerWorkspace();
-        showToast(t('reviewFrozenByVote'), 'warning');
-        return;
-      }
+      if (leaveEditingWhenVoted()) return;
     }
     var rowsByOutKey = {};
     var annotatorId = currentAnnotatorId();
