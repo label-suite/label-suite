@@ -43,8 +43,10 @@ export interface TypeChipsProps {
 /** A span preview's heading and its row of type chips. */
 export function TypeChips({ title, labels, pressed, onPress, testId }: TypeChipsProps) {
   return (
-    <>
-      <h5 className="text-(length:--text-label) font-semibold text-muted-foreground">{title}</h5>
+    <div className="flex flex-col gap-1.5">
+      <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
+        {title}
+      </h5>
       <div className="flex flex-wrap gap-(--space-sm)">
         {labels.map((label) => (
           <AnswerChip
@@ -60,6 +62,6 @@ export function TypeChips({ title, labels, pressed, onPress, testId }: TypeChips
           </AnswerChip>
         ))}
       </div>
-    </>
+    </div>
   );
 }

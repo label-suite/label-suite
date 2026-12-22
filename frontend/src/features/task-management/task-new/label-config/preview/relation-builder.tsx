@@ -263,19 +263,21 @@ export function RelationBuilder({
   const builder = useRelationBuilder(initialTriples, selection, resolve, refusal);
   return (
     <div className="flex flex-col gap-(--space-sm)">
-      <h5 className="text-(length:--text-label) font-semibold text-muted-foreground">
-        {t("labelConfig.preview.relationType")}
-      </h5>
-      <p className="text-(length:--text-meta) text-muted-foreground">
-        {t("labelConfig.preview.relationHelp")}
-      </p>
+      <div className="flex flex-col gap-1.5">
+        <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
+          {t("labelConfig.preview.relationType")}
+        </h5>
+        <p className="text-(length:--text-meta) text-muted-foreground">
+          {t("labelConfig.preview.relationHelp")}
+        </p>
+      </div>
       <RelationSteps builder={builder} itemNames={itemNames} />
       {builder.error === null ? null : (
         <p role="alert" className="text-(length:--text-label) text-error">
           {builder.error}
         </p>
       )}
-      <h5 className="text-(length:--text-label) font-semibold text-muted-foreground">
+      <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
         {t("labelConfig.preview.triples", { name })}
       </h5>
       {builder.triples.length === 0 ? (

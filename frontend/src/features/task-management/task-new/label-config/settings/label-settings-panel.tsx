@@ -61,33 +61,32 @@ export function LabelSettingsPanel({
       : chosen.slice(0, 1).map((type) => type.key);
 
   return (
-    <section
-      aria-labelledby="label-settings-title"
-      className="flex min-w-0 flex-col gap-(--space-md)"
-    >
+    <section aria-labelledby="label-settings-title" className="flex min-w-0 flex-col gap-1.5">
       <h3
         id="label-settings-title"
-        className="text-(length:--text-caption) font-semibold text-foreground"
+        className="text-(length:--text-meta) leading-(--leading-body-zh) font-semibold text-foreground"
       >
         {t("labelConfig.settingsTitle")}
       </h3>
-      {itemNames === null ? null : <ItemPairNamesCard {...itemNames} />}
-      <TaxonomyRowWrapContext value={wrapTreeRows}>
-        <Accordion defaultValue={open}>
-          {chosen.map((type) => (
-            <OutputTypePanel
-              key={type.key}
-              type={type}
-              dependsOn={dependencyOf(type, chosen)}
-              onChange={(key, value) => {
-                onChange(type.key, key, value);
-              }}
-              blocker={blocker}
-            />
-          ))}
-        </Accordion>
-      </TaxonomyRowWrapContext>
-      {footer}
+      <div className="flex flex-col gap-(--space-md)">
+        {itemNames === null ? null : <ItemPairNamesCard {...itemNames} />}
+        <TaxonomyRowWrapContext value={wrapTreeRows}>
+          <Accordion defaultValue={open}>
+            {chosen.map((type) => (
+              <OutputTypePanel
+                key={type.key}
+                type={type}
+                dependsOn={dependencyOf(type, chosen)}
+                onChange={(key, value) => {
+                  onChange(type.key, key, value);
+                }}
+                blocker={blocker}
+              />
+            ))}
+          </Accordion>
+        </TaxonomyRowWrapContext>
+        {footer}
+      </div>
     </section>
   );
 }

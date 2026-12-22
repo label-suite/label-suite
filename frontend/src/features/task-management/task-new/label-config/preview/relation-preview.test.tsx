@@ -23,6 +23,8 @@ import { LabelPreviewPanel } from "./label-preview-panel";
 import { RelationPreview } from "./relation-preview";
 import {
   dragSelect,
+  expectPreviewTitle,
+  gapAround,
   itemTitles,
   PAIR_RECORD,
   pairText,
@@ -505,5 +507,16 @@ describe("RelationPreview: where each element is", () => {
     for (const name of within(row).getAllByText(long))
       expect(name).toHaveClass("truncate", "max-w-24", "font-normal");
     expect(within(row).getByText("(0,2)")).toHaveClass("whitespace-nowrap");
+  });
+
+  it("titles the relation part in dark bold text, its help 6px below, the parts of the preview 12px apart", () => {
+    render(relation([]));
+
+    const title = screen.getByRole("heading", { level: 5, name: "關係類型" });
+    expectPreviewTitle(title);
+    expect(gapAround(title)).toEqual(["gap-1.5"]);
+    expect(title.nextElementSibling?.tagName).toBe("P");
+    expectPreviewTitle(screen.getByRole("heading", { level: 5, name: /已建立的三元組/ }));
+    expect(gapAround(document.querySelector("[data-slot='separator']"))).toEqual(["gap-3"]);
   });
 });
