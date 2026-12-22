@@ -900,6 +900,12 @@
       border: 1px solid var(--color-info-border); border-radius: var(--radius-md);
       padding: 3px 12px; font-family: monospace; min-width: 80px; text-align: center;
     }
+    .ar-output-results { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+    .ar-output-result { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; max-width: 100%; }
+    .ar-output-result-label { font-size: 12px; color: var(--color-ink-muted); }
+    .ar-output-result .annotator-result-tag { white-space: pre-line; overflow-wrap: anywhere; min-width: 0; text-align: left; }
+    #memberDetailTable .ar-output-results { min-width: 200px; }
+    .md-score { font-family: var(--font-mono); font-size: 12px; }
     .result-tag-green { color: var(--color-success) !important; background: var(--color-success-bg) !important; border-color: var(--color-success-border) !important; }
     .result-tag-blue  { color: var(--color-info) !important; background: var(--color-info-bg) !important; border-color: var(--color-info-border) !important; }
     .result-tag-red   { color: var(--color-error) !important; background: var(--color-error-bg) !important; border-color: var(--color-error-border) !important; }
@@ -939,6 +945,28 @@
     .badge-ar-submitted { color: var(--color-success); background: var(--color-success-bg); border-color: var(--color-success-border); }
     .badge-ar-draft { color: var(--color-ink-muted); background: var(--color-slate-50); border-color: var(--color-border); }
     .badge-ar-pending { color: var(--color-ink-muted); background: var(--color-slate-50); border-color: var(--color-border); }
+    /* §標記結果 第 8 條: same box as the selects beside it, with its own icon. */
+    .ar-multi-select { position: relative; }
+    .ar-filter-grid .input-select { height: 44px; }
+    .ar-multi-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding-right: 10px; background: var(--color-white); font-family: inherit; line-height: normal; text-align: left; cursor: pointer; }
+    html[data-theme="dark"] .ar-multi-trigger { background-image: none; }
+    .ar-multi-trigger-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ar-multi-trigger svg { flex-shrink: 0; color: var(--color-ink-muted); }
+    .ar-multi-menu { position: absolute; z-index: var(--z-dropdown, 50); top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; overflow-y: auto; padding: 6px 12px; background: var(--color-white); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); }
+    .ar-multi-menu .settings-checkbox-row { display: flex; overflow-wrap: anywhere; }
+    #arExportModal .modal { max-height: 100%; overflow-y: auto; }
+    .ar-export-rounds { margin: 0 0 var(--space-md); padding: 0; border: 0; min-width: 0; }
+    .ar-export-rounds legend { padding: 0; }
+    .ar-export-round-list { display: flex; flex-wrap: wrap; gap: 0 var(--space-md); max-height: 180px; overflow-y: auto; }
+    .ar-export-rounds .inline-help { margin: 4px 0 0; }
+    .ar-export-rounds.error .inline-help { color: var(--color-error); }
+    .ar-seq-export-field { margin-bottom: var(--space-md); }
+    .ar-seq-export-summary { margin-bottom: var(--space-md); }
+    .ar-seq-export-blocked { margin-bottom: var(--space-md); font-size: 13px; color: var(--color-error); }
+    #arSeqExportExpansionList { max-height: 176px; overflow: auto; }
+    .ar-export-ops { display: flex; align-items: center; gap: 8px; }
+    .mini-btn[aria-disabled="true"],
+    .mini-btn[aria-disabled="true"]:hover:not(:disabled) { opacity: 0.45; cursor: not-allowed; }
     .ar-export-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-sm); }
     .ar-export-table-wrap { margin-top: var(--space-sm); }
     .ar-export-action-btn { white-space: nowrap; }
@@ -953,6 +981,9 @@
     .ar-classif-chips { display: flex; flex-wrap: wrap; gap: 4px; }
     .ar-classif-chip { display: inline-block; padding: 2px 10px; border-radius: 9999px; font-size: 12px; background: var(--color-accent-bg); color: var(--color-accent); border: 1px solid var(--color-accent-border); white-space: nowrap; }
     .member-detail-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-sm); }
+    .leader-adjudication-answers { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--space-sm); margin: 6px 0 8px; font-size: 13px; }
+    .leader-adjudication-answers dt { color: var(--color-text-soft); }
+    .leader-adjudication-answers dd { margin: 0; color: var(--color-ink); font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
     .md-id-cell { font-family: var(--font-mono); font-size: 12px; font-weight: 700; white-space: nowrap; }
     .md-text-cell { font-size: 13px; max-width: 280px; }
     .md-chips { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -2696,6 +2727,8 @@
       leaderAdjudicationSourceLabel: '負責人裁定（無指定仲裁者）',
       leaderAdjudicationTitleTpl: '負責人裁定 · {count} 項待裁定',
       leaderAdjudicationSubtitle: '本任務未指定仲裁者，爭議項目由專案負責人裁定；裁定理由選填。',
+      leaderAdjudicationAnnotatorAnswer: '標記員答案',
+      leaderAdjudicationReviewerAnswer: '審核員答案',
       leaderAdjudicationChoiceA: '採標記員答案',
       leaderAdjudicationChoiceB: '採審核員答案',
       leaderAdjudicationChoiceReject: '兩者皆非',
@@ -2839,7 +2872,7 @@
       memberActionRemoveReviewerOffRoster: '他會移出審核設定的名單。',
       memberActionRemoveReviewerAfter: '其他任務角色不受影響。',
       memberActionRemoveReviewerNoneLeft: '移除後沒有人能收新的審核工作，之後發布會被擋下。',
-      arFilterTitle: '篩選列',
+      arFilterTitle: '篩選',
       arStageFilterLabel: '標記階段',
       arStageAll: '全部',
       arStageDry: '試標',
@@ -2850,7 +2883,7 @@
       arStatusDraft: '草稿',
       arStatusPending: '待處理',
       arAnnotatorFilterLabel: '標記員',
-      arAnnotatorAll: '全部標記員',
+      arAnnotatorAll: '全部',
       arTableTitle: '標記結果表',
       thArSampleId: '樣本 ID',
       thArTextPreview: '文本摘要',
@@ -2866,7 +2899,7 @@
       arReviewDisputed: '爭議中',
       arReviewFinalized: '已定稿',
       arReviewerFilterLabel: '審核員',
-      arReviewerAll: '全部審核員',
+      arReviewerAll: '全部',
       arReviewStatusFilterLabel: '審核狀態',
       arReviewStatusAll: '全部',
       arHistoryReviewerRole: '審核員',
@@ -2906,25 +2939,35 @@
       arExportTypeFull: '全部匯出',
       arExportTypeFiltered: '篩選匯出',
       arExportScopeAll: '全任務',
+      arExportScopeAnnotators: '指定標記員',
       arStageBoth: '試標+正式',
       arExportDownload: '下載',
       arExportBlockedByStatus: '任務完成後才能匯出',
       arExportHistoryEmpty: '尚未執行過匯出',
       toastExportJson: '已建立 JSON 匯出',
-      toastExportJsonMin: '已建立精簡 JSON 匯出',
-      arSeqExportModalTitle: '序列標記匯出設定',
-      arSeqExportModalBody: '選擇本次匯出採用的標註方案與詞元單位。',
+      toastExportJsonMin: '已建立 JSON-MIN 匯出',
+      arExportStatusExpired: '已過期',
+      arExportStatusProcessing: '處理中',
+      arExportRefusedExpired: '檔案已超過 30 日保存期限，無法下載，請重新匯出',
+      arExportRefusedRevoked: '這筆匯出已被撤銷，無法下載',
+      arExportRefusedSourceDeleted: '這筆匯出的來源資料已刪除，無法下載',
+      arExportRefusedIntegrity: '檔案驗證未通過，無法下載，請重新匯出',
+      arExportRefusedPermission: '你目前沒有這個任務的匯出權限，無法下載',
+      toastExportBackground: '筆數較多，已改為背景處理，完成後會通知你下載',
+      arExportRoundsLabel: '匯出回合',
+      arExportRoundsHint: '至少選一個回合，可同時選試標與正式標記',
       arSeqExportSchemeLabel: '標註方案',
       arSeqExportUnitLabel: '詞元單位',
       arSeqExportTokenizerLabel: '切詞引擎',
       arSeqExportUnitCharacter: '字元',
       arSeqExportUnitWord: '詞',
-      arSeqExportCancelBtn: '取消',
-      arSeqExportConfirmBtn: '確認匯出',
+      arExportCancelBtn: '取消',
+      arExportConfirmBtn: '確認匯出',
       arSeqExportExpansionToggleTpl: '{count} 段標記因對齊被擴張',
+      arSeqExpansionOriginal: '原始文字',
+      arSeqExpansionExpanded: '擴張後文字',
+      arSeqExpansionDelta: '位置差值（起／訖）',
       arSeqExportBlockedTokenizerVersion: '所選切詞引擎缺少版本資訊，無法以詞為單位匯出，請改選其他引擎或改用字元單位。',
-      arExportSnapshotMissingTitle: '此筆紀錄缺少重新下載所需的匯出條件，無法重建原始檔案。',
-      arSeqExportRedownloadBlockedTokenizer: '切詞引擎「{engine}」已不可用，無法重新下載此詞元單位的匯出結果，請改用字元單位重新匯出。',
       arEmptyTitle: '尚無標記結果',
       arEmptyHint: '標記員送出標記後，結果將顯示於此。',
     },
@@ -3385,6 +3428,8 @@
       leaderAdjudicationSourceLabel: 'Leader adjudication (no arbiter designated)',
       leaderAdjudicationTitleTpl: 'Leader adjudication · {count} awaiting a ruling',
       leaderAdjudicationSubtitle: 'No arbiter is designated for this task, so the project leader rules on disputed items; a reason is optional.',
+      leaderAdjudicationAnnotatorAnswer: 'Annotator answer',
+      leaderAdjudicationReviewerAnswer: 'Reviewer answer',
       leaderAdjudicationChoiceA: 'Adopt annotator answer',
       leaderAdjudicationChoiceB: 'Adopt reviewer answer',
       leaderAdjudicationChoiceReject: 'Neither',
@@ -3539,7 +3584,7 @@
       arStatusDraft: 'Draft',
       arStatusPending: 'Pending',
       arAnnotatorFilterLabel: 'Annotator',
-      arAnnotatorAll: 'All annotators',
+      arAnnotatorAll: 'All',
       arTableTitle: 'Annotation results',
       thArSampleId: 'Sample ID',
       thArTextPreview: 'Text preview',
@@ -3555,7 +3600,7 @@
       arReviewDisputed: 'Disputed',
       arReviewFinalized: 'Finalized',
       arReviewerFilterLabel: 'Reviewer',
-      arReviewerAll: 'All reviewers',
+      arReviewerAll: 'All',
       arReviewStatusFilterLabel: 'Review status',
       arReviewStatusAll: 'All',
       arHistoryReviewerRole: 'Reviewer',
@@ -3595,25 +3640,35 @@
       arExportTypeFull: 'Full export',
       arExportTypeFiltered: 'Filtered export',
       arExportScopeAll: 'All tasks',
+      arExportScopeAnnotators: 'Selected annotators',
       arStageBoth: 'Dry + Official',
       arExportDownload: 'Download',
       arExportBlockedByStatus: 'Export is available after the task is completed',
       arExportHistoryEmpty: 'No exports yet',
       toastExportJson: 'JSON export created',
-      toastExportJsonMin: 'Compact JSON export created',
-      arSeqExportModalTitle: 'Sequence tagging export settings',
-      arSeqExportModalBody: 'Choose the tagging scheme and token unit for this export.',
+      toastExportJsonMin: 'JSON-MIN export created',
+      arExportStatusExpired: 'Expired',
+      arExportStatusProcessing: 'Processing',
+      arExportRefusedExpired: 'The file is past its 30-day retention period and cannot be downloaded. Please export again',
+      arExportRefusedRevoked: 'This export has been revoked and cannot be downloaded',
+      arExportRefusedSourceDeleted: 'The source data of this export has been deleted, so it cannot be downloaded',
+      arExportRefusedIntegrity: 'The file did not pass verification and cannot be downloaded. Please export again',
+      arExportRefusedPermission: 'You do not currently have permission to export this task, so it cannot be downloaded',
+      toastExportBackground: 'There are many records, so the export now runs in the background. You will be notified when it is ready to download',
+      arExportRoundsLabel: 'Rounds to export',
+      arExportRoundsHint: 'Select at least one round. Trial rounds and the official run can be selected together',
       arSeqExportSchemeLabel: 'Tagging scheme',
       arSeqExportUnitLabel: 'Token unit',
       arSeqExportTokenizerLabel: 'Tokenizer engine',
       arSeqExportUnitCharacter: 'Character',
       arSeqExportUnitWord: 'Word',
-      arSeqExportCancelBtn: 'Cancel',
-      arSeqExportConfirmBtn: 'Confirm export',
+      arExportCancelBtn: 'Cancel',
+      arExportConfirmBtn: 'Confirm export',
       arSeqExportExpansionToggleTpl: '{count} label(s) expanded for token alignment',
+      arSeqExpansionOriginal: 'Original text',
+      arSeqExpansionExpanded: 'Expanded text',
+      arSeqExpansionDelta: 'Offset change (start / end)',
       arSeqExportBlockedTokenizerVersion: 'The selected tokenizer engine is missing version information, so a word-level export cannot be produced. Choose a different engine or switch to character-level export.',
-      arExportSnapshotMissingTitle: 'This record is missing the export conditions needed to rebuild the original file.',
-      arSeqExportRedownloadBlockedTokenizer: 'The tokenizer engine "{engine}" is no longer available, so this word-level export cannot be redownloaded. Re-export using character-level units instead.',
       arEmptyTitle: 'No annotation results yet',
       arEmptyHint: 'Results will appear here once annotators submit.',
     }
@@ -3692,21 +3747,27 @@
         noteEn: 'Round 2 passed after guideline refinement and unlocks the remaining pool for official work.'
       }
     ],
-    exportHistory: [
-      { exportedAt: '2026-05-01 14:32', exportType: 'full', stage: 'official', count: 1240, scope: '__all__', exportedBy: 'Iris Tsai', format: 'JSON' },
-      { exportedAt: '2026-05-01 10:15', exportType: 'filtered', stage: 'dry', count: 320, scope: 'ASP-001~010', exportedBy: 'Iris Tsai', format: 'JSON-MIN' },
-      { exportedAt: '2026-04-30 18:20', exportType: 'full', stage: 'all', count: 1560, scope: '__all__', exportedBy: 'System', format: 'JSON' }
-    ]
+    exportHistory: []
   };
   var DEFAULT_TASK_DATA = JSON.parse(JSON.stringify(TASK_DATA));
 
-  /* issue singyichen/label-suite#1120 (design.md D5, FR-010u (1)): DEFAULT_TASK_DATA.exportHistory
-     above was never task-keyed -- every task rendered the exact same 3-row
-     "全任務" seed. T013/T018 have no export history of their own, so they
-     get an explicit empty array (real empty state) instead of silently
-     inheriting another task's rows; resetTaskData() below only overrides
-     TASK_DATA.exportHistory for tasks listed here. */
-  var EXPORT_HISTORY_BY_TASK = { T013: [], T018: [] };
+  /* T013 and T018 keep an empty history (singyichen/label-suite#1120), so the empty state stays reachable. */
+  var TASKS_WITHOUT_EXPORT_HISTORY = ['T013', 'T018'];
+
+  /* #1149 (#770 G9, G10): one record per state of the record table. An export only
+     exists once a task is completed (Q40), so they are shown on a task simulated
+     as completed with `?status=completed`; seedArExportHistory() turns each into a
+     record with a stored file built from that task's own results. `daysAgo` is
+     relative to today, because 「已過期」 is worked out from the 30-day limit. */
+  var DEFAULT_EXPORT_HISTORY = [
+    { daysAgo: 0, format: 'json-min', rounds: 'all', state: 'processing' },
+    { daysAgo: 1, format: 'json', rounds: 'all' },
+    { daysAgo: 2, format: 'json-min', rounds: 'dry', oneAnnotator: true },
+    { daysAgo: 5, format: 'json', rounds: 'official', refusal: 'revoked' },
+    { daysAgo: 8, format: 'json', rounds: 'dry', refusal: 'source_deleted' },
+    { daysAgo: 12, format: 'json-min', rounds: 'official', refusal: 'integrity_failed' },
+    { daysAgo: 45, format: 'json', rounds: 'all' }
+  ];
 
   var SAMPLING_DEFAULTS_BY_TYPE = {
     single_sentence_classification: { targetIAA: 0.75, targetStd: null, minAnnotators: 3, trialPercent: 12 },
@@ -4021,14 +4082,13 @@
     arStatus: 'all',
     arPage: 1,
     arPageSize: 20,
-    arAnnotator: 'all',
+    arAnnotator: [],
     arReviewer: 'all',
     arReviewStatus: 'all',
     arExpandedRows: {},
     arExportPage: 1,
     arExportPageSize: 20,
-    arSeqExportFormat: null,
-    arSeqExportRun: null,
+    arExportFormat: null,
     mdPage: 1,
     mdPageSize: 20,
     mdRows: [],
@@ -4136,8 +4196,6 @@
     '噪音': { zh: '噪音', en: 'Noise' },
     '出風': { zh: '出風', en: 'Airflow' },
     '安裝預約': { zh: '安裝預約', en: 'Installation appointment' },
-    '平均 V/A': { zh: '平均 V/A', en: 'Average V/A' },
-    '分布區間': { zh: '分布區間', en: 'Distribution range' },
     '阿司匹靈': { zh: '阿司匹靈', en: 'Aspirin' },
     '發燒': { zh: '發燒', en: 'fever' },
     '醫師': { zh: '醫師', en: 'doctor' },
@@ -4182,7 +4240,19 @@
     '歐洲全境': { zh: '歐洲全境', en: 'across Europe' },
     '歐洲': { zh: '歐洲', en: 'Europe' },
     '加州山景城': { zh: '加州山景城', en: 'Mountain View, California' },
-    '執行長 Sundar Pichai': { zh: '執行長 Sundar Pichai', en: 'CEO Sundar Pichai' }
+    '執行長 Sundar Pichai': { zh: '執行長 Sundar Pichai', en: 'CEO Sundar Pichai' },
+    '店員': { zh: '店員', en: 'staff' },
+    '非常有耐心': { zh: '非常有耐心', en: 'patiently' },
+    '服務生': { zh: '服務生', en: 'waitstaff' },
+    '態度冷淡': { zh: '態度冷淡', en: 'cold' },
+    '螢幕效果': { zh: '螢幕效果', en: 'display' },
+    '非常清晰': { zh: '非常清晰', en: 'clear' },
+    '環境': { zh: '環境', en: 'restaurant' },
+    '很安靜': { zh: '很安靜', en: 'quiet' },
+    '沿途風景': { zh: '沿途風景', en: 'scenery' },
+    '心曠神怡': { zh: '心曠神怡', en: 'beautiful' },
+    '會議': { zh: '會議', en: 'meeting' },
+    '沮喪': { zh: '沮喪', en: 'frustrated' }
   };
 
   var AR_SAMPLES_CLASSIFICATION = [
@@ -4190,7 +4260,6 @@
         sampleId: 'CLS-001', stage: 'official',
         textZh: '立法院三讀通過科技產業轉型條例，政府宣布擴大研發補助方案。',
         textEn: 'Legislature passes tech industry transformation bill, government announces expanded R&D subsidies.',
-        summaryStats: [{ label: '政治', value: '×2' }, { label: '科技', value: '×3' }],
         status: 'submitted', completedAt: '2026-04-25',
         annotations: [
           { annotator: 'kioleemg12', value: { labels: ['政治', '科技'] }, submittedAt: '2026-04-25 14:10', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-25 15:02' }] },
@@ -4202,7 +4271,6 @@
         sampleId: 'CLS-002', stage: 'official',
         textZh: '知名球星參與公益演唱會，體育與娛樂圈聯手募款關注兒童教育。',
         textEn: 'Famous athletes join charity concert, sports and entertainment sectors team up for children’s education.',
-        summaryStats: [{ label: '體育', value: '×2' }, { label: '娛樂', value: '×2' }, { label: '社會', value: '×2' }],
         status: 'draft', completedAt: '2026-04-23',
         annotations: [
           { annotator: 'kioleemg12', value: { labels: ['體育', '娛樂'] }, submittedAt: '2026-04-23 09:00', reviewStatus: 'pending' },
@@ -4214,7 +4282,6 @@
         sampleId: 'CLS-003', stage: 'official',
         textZh: '颱風逼近造成多地停班停課，中央與地方啟動防災應變機制。',
         textEn: 'Approaching typhoon causes widespread closures as authorities activate disaster response mechanisms.',
-        summaryStats: [{ label: '社會', value: '×3' }, { label: '政治', value: '×1' }],
         status: 'submitted', completedAt: '2026-04-24',
         annotations: [
           { annotator: 'kioleemg12', value: { labels: ['社會'] }, submittedAt: '2026-04-24 11:05', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-24 13:40' }] },
@@ -4226,7 +4293,6 @@
         sampleId: 'CLS-004', stage: 'dry',
         textZh: '國際影展公布入圍名單，台灣導演新作同時關注社會議題。',
         textEn: 'International film festival announces nominations featuring Taiwanese director’s socially conscious new work.',
-        summaryStats: [{ label: '娛樂', value: '×3' }, { label: '社會', value: '×2' }],
         status: 'submitted', completedAt: '2026-04-22',
         annotations: [
           { annotator: 'kioleemg12', value: { labels: ['娛樂'] }, submittedAt: '2026-04-22 16:05', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-22 17:20' }] },
@@ -4238,7 +4304,6 @@
         sampleId: 'CLS-005', stage: 'dry',
         textZh: '半導體大廠宣布新晶片量產時程，帶動台股科技類股上揚。',
         textEn: 'Major chip maker announces new production timeline, boosting tech stocks on the Taiwan exchange.',
-        summaryStats: [{ label: '科技', value: '×3' }, { label: '財經', value: '×2' }],
         status: 'pending', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { labels: ['科技', '財經'] }, submittedAt: '', reviewStatus: 'pending' },
@@ -4247,10 +4312,9 @@
         ]
       },
       {
-        sampleId: 'CLS-006', stage: 'dry',
+        sampleId: 'CLS-006', stage: 'dry', round: 2,
         textZh: '新創公司推出 AI 醫療助手，吸引多家醫院與投資人關注。',
         textEn: 'A startup launches an AI medical assistant, drawing attention from hospitals and investors.',
-        summaryStats: [{ label: '科技', value: '×2' }, { label: '健康', value: '×2' }, { label: '財經', value: '×1' }],
         status: 'submitted', completedAt: '2026-05-01',
         annotations: [
           { annotator: 'kioleemg12', value: { labels: ['科技', '健康'] }, submittedAt: '2026-05-01 09:10', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-05-01 10:05' }] },
@@ -4265,7 +4329,6 @@
         sampleId: 'VA-001', stage: 'official',
         textZh: '整體服務態度很好，店員非常有耐心地解釋，讓我感受到被重視。',
         textEn: 'The overall service was great; the staff explained everything patiently, making me feel valued.',
-        summaryStats: [{ label: '平均 V/A', value: '4.7 / 5.6' }, { label: '分布區間', value: 'V 2.0-6.0 · A 4.0-7.0', muted: true }],
         status: 'submitted', completedAt: '2026-04-23',
         annotations: [
           { annotator: 'kioleemg12', value: { valence: 6, arousal: 5.5 }, submittedAt: '2026-04-23 10:00', reviewStatus: 'pending' },
@@ -4280,7 +4343,6 @@
         sampleId: 'VA-002', stage: 'official',
         textZh: '等了快一個小時才上菜，服務生態度冷淡，食物還是涼的，完全不值得。',
         textEn: 'Waited almost an hour for food, the waitstaff was cold, and the food arrived cold.',
-        summaryStats: [{ label: '平均 V/A', value: '1.8 / 7.5' }, { label: '分布區間', value: 'V 1.5-2.0 · A 7.0-8.0', muted: true }],
         status: 'submitted', completedAt: '2026-04-23',
         annotations: [
           { annotator: 'kioleemg12', value: { valence: 2, arousal: 7 }, submittedAt: '2026-04-23 12:00', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-23 17:30' }] },
@@ -4292,7 +4354,6 @@
         sampleId: 'VA-003', stage: 'official',
         textZh: '這款手機真的超出我的預期，螢幕效果非常清晰，電池也撐得久。',
         textEn: 'This phone exceeded my expectations with a clear display and long battery life.',
-        summaryStats: [{ label: '平均 V/A', value: '7.2 / 4.0' }, { label: '分布區間', value: 'V 6.5-8.0 · A 3.0-5.0', muted: true }],
         status: 'draft', completedAt: '2026-04-23',
         annotations: [
           { annotator: 'kioleemg12', value: { valence: 7, arousal: 4 }, submittedAt: '2026-04-23 14:00', reviewStatus: 'pending' },
@@ -4304,7 +4365,6 @@
         sampleId: 'VA-004', stage: 'dry',
         textZh: '這家餐廳的環境很安靜，適合商務洽談，但菜單選項有限。',
         textEn: 'The restaurant is quiet and suitable for business meetings, though the menu is limited.',
-        summaryStats: [{ label: '平均 V/A', value: '4.0 / 3.7' }, { label: '分布區間', value: 'V 3.0-5.0 · A 3.0-4.0', muted: true }],
         status: 'pending', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: null, submittedAt: '', reviewStatus: 'pending' },
@@ -4316,7 +4376,6 @@
         sampleId: 'VA-005', stage: 'dry',
         textZh: '搭乘高鐵南下，沿途風景讓人心曠神怡，準點率也很高。',
         textEn: 'Took the high-speed rail south with beautiful scenery and excellent punctuality.',
-        summaryStats: [{ label: '平均 V/A', value: '7.5 / 5.0' }, { label: '分布區間', value: 'V 7.0-8.0 · A 4.0-6.0', muted: true }],
         status: 'submitted', completedAt: '2026-05-01',
         annotations: [
           { annotator: 'kioleemg12', value: { valence: 7, arousal: 5 }, submittedAt: '2026-05-01 10:00', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-05-01 17:30' }] },
@@ -4325,10 +4384,9 @@
         ]
       },
       {
-        sampleId: 'VA-006', stage: 'dry',
+        sampleId: 'VA-006', stage: 'dry', round: 2,
         textZh: '臨時取消的會議打亂整天節奏，讓人既沮喪又焦躁。',
         textEn: 'A last-minute meeting cancellation disrupted the whole day and left me frustrated.',
-        summaryStats: [{ label: '平均 V/A', value: '2.3 / 6.8' }, { label: '分布區間', value: 'V 2.0-3.0 · A 6.0-7.0', muted: true }],
         status: 'submitted', completedAt: '2026-05-02',
         annotations: [
           { annotator: 'kioleemg12', value: { valence: 2, arousal: 7 }, submittedAt: '2026-05-02 11:08', reviewStatus: 'pending' },
@@ -4343,7 +4401,6 @@
         sampleId: 'ASP-001', stage: 'official',
         textZh: '這支手機的螢幕顯示很細緻，但電池續航還有進步空間。',
         textEn: 'The phone display is crisp, but the battery life still needs improvement.',
-        summaryStats: [{ label: '螢幕', value: '×3' }, { label: '電池', value: '×2' }],
         status: 'submitted', completedAt: '2026-04-28',
         annotations: [
           { annotator: 'kioleemg12', value: { aspects: ['螢幕', '電池'] }, submittedAt: '2026-04-28 09:12', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-28 17:30' }] },
@@ -4355,7 +4412,6 @@
         sampleId: 'ASP-002', stage: 'official',
         textZh: '客服回覆速度很快，不過退款流程有點繁瑣。',
         textEn: 'Customer service replies quickly, but the refund process is cumbersome.',
-        summaryStats: [{ label: '客服', value: '×3' }, { label: '退款流程', value: '×2' }],
         status: 'submitted', completedAt: '2026-04-28',
         annotations: [
           { annotator: 'kioleemg12', value: { aspects: ['客服', '退款流程'] }, submittedAt: '2026-04-28 10:10', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-28 17:30' }] },
@@ -4367,7 +4423,6 @@
         sampleId: 'ASP-003', stage: 'official',
         textZh: '鍵盤手感紮實，觸控板也夠大，但散熱風扇聲音明顯。',
         textEn: 'The keyboard feels solid and the touchpad is spacious, though the fan is loud.',
-        summaryStats: [{ label: '鍵盤', value: '×2' }, { label: '觸控板', value: '×2' }, { label: '散熱', value: '×3' }],
         status: 'draft', completedAt: '2026-04-27',
         annotations: [
           { annotator: 'kioleemg12', value: { aspects: ['鍵盤', '觸控板', '散熱'] }, submittedAt: '2026-04-27 15:00', reviewStatus: 'pending' },
@@ -4379,7 +4434,6 @@
         sampleId: 'ASP-004', stage: 'dry',
         textZh: '包裝很完整，外盒設計也有質感。',
         textEn: 'The packaging is complete and the outer box feels premium.',
-        summaryStats: [{ label: '包裝', value: '×3' }, { label: '外盒', value: '×1' }],
         status: 'submitted', completedAt: '2026-04-22',
         annotations: [
           { annotator: 'kioleemg12', value: { aspects: ['包裝'] }, submittedAt: '2026-04-22 13:02', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-22 17:30' }] },
@@ -4391,7 +4445,6 @@
         sampleId: 'ASP-005', stage: 'dry',
         textZh: '送貨速度普通，但司機聯繫很即時。',
         textEn: 'Shipping speed is average, but the driver communication is timely.',
-        summaryStats: [{ label: '送貨速度', value: '×2' }, { label: '司機聯繫', value: '×2' }],
         status: 'pending', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { aspects: ['送貨速度'] }, submittedAt: '', reviewStatus: 'pending' },
@@ -4400,10 +4453,9 @@
         ]
       },
       {
-        sampleId: 'ASP-006', stage: 'dry',
+        sampleId: 'ASP-006', stage: 'dry', round: 2,
         textZh: '冷氣很安靜，出風也均勻，但安裝預約等待太久。',
         textEn: 'The air conditioner is quiet with even airflow, but installation scheduling took too long.',
-        summaryStats: [{ label: '噪音', value: '×2' }, { label: '出風', value: '×2' }, { label: '安裝預約', value: '×2' }],
         status: 'submitted', completedAt: '2026-05-01',
         annotations: [
           { annotator: 'kioleemg12', value: { aspects: ['噪音', '出風'] }, submittedAt: '2026-05-01 14:04', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-05-01 17:30' }] },
@@ -4418,7 +4470,6 @@
         sampleId: 'RE-001', stage: 'official',
         textZh: '阿司匹靈可緩解發燒症狀，醫師建議搭配補水。',
         textEn: 'Aspirin can relieve fever symptoms, and doctors recommend hydration.',
-        labelStatsText: '(DRUG:阿司匹靈)→treats→(SYMP:發燒) ×2 · (DOCTOR:醫師)→indicates→(TREATMENT:補水) ×2',
         status: 'submitted', completedAt: '2026-04-30',
         annotations: [
           { annotator: 'kioleemg12', value: { resultText: '(DRUG:阿司匹靈)→treats→(SYMP:發燒)' }, submittedAt: '2026-04-30 09:06', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-30 17:30' }] },
@@ -4430,7 +4481,6 @@
         sampleId: 'RE-002', stage: 'official',
         textZh: '抗生素可能造成腹瀉，需評估是否與既有腸胃疾病相關。',
         textEn: 'Antibiotics may cause diarrhea, requiring evaluation against existing GI disease.',
-        labelStatsText: '(DRUG:抗生素)→causes→(SYMP:腹瀉) ×2 · (SYMP:腹瀉)→associated_with→(DISEASE:腸胃疾病) ×2',
         status: 'submitted', completedAt: '2026-04-30',
         annotations: [
           { annotator: 'kioleemg12', value: { resultText: '(DRUG:抗生素)→causes→(SYMP:腹瀉)' }, submittedAt: '2026-04-30 10:12', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-30 17:30' }] },
@@ -4442,7 +4492,6 @@
         sampleId: 'RE-003', stage: 'official',
         textZh: '流感疫苗降低重症風險，但高燒患者仍需追蹤。',
         textEn: 'Flu vaccines reduce severe risk, but high-fever patients still need follow-up.',
-        labelStatsText: '(DRUG:流感疫苗)→reduces→(RISK:重症風險) ×2 · (SYMP:高燒)→indicates→(ACTION:追蹤) ×1',
         status: 'draft', completedAt: '2026-04-29',
         annotations: [
           { annotator: 'kioleemg12', value: { resultText: '(DRUG:流感疫苗)→reduces→(RISK:重症風險)' }, submittedAt: '2026-04-29 16:02', reviewStatus: 'pending' },
@@ -4454,7 +4503,6 @@
         sampleId: 'RE-004', stage: 'dry',
         textZh: '止痛藥能減輕術後疼痛，但可能引發噁心。',
         textEn: 'Painkillers can reduce postoperative pain but may trigger nausea.',
-        labelStatsText: '(DRUG:止痛藥)→treats→(SYMP:術後疼痛) ×2 · (DRUG:止痛藥)→causes→(SYMP:噁心) ×1',
         status: 'submitted', completedAt: '2026-04-22',
         annotations: [
           { annotator: 'kioleemg12', value: { resultText: '(DRUG:止痛藥)→treats→(SYMP:術後疼痛)' }, submittedAt: '2026-04-22 08:56', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-22 17:30' }] },
@@ -4466,7 +4514,6 @@
         sampleId: 'RE-005', stage: 'dry',
         textZh: '醫師調整胰島素劑量後，病患血糖逐步穩定。',
         textEn: 'After doctors adjusted insulin dosage, the patient’s blood sugar stabilized.',
-        labelStatsText: '(DOCTOR:醫師)→adjusts→(DRUG:胰島素) ×1 · (DRUG:胰島素)→stabilizes→(BIOMARKER:血糖) ×2',
         status: 'pending', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { resultText: '(DOCTOR:醫師)→adjusts→(DRUG:胰島素)' }, submittedAt: '', reviewStatus: 'pending' },
@@ -4475,10 +4522,9 @@
         ]
       },
       {
-        sampleId: 'RE-006', stage: 'dry',
+        sampleId: 'RE-006', stage: 'dry', round: 2,
         textZh: '止咳藥改善夜間咳嗽，但對喉嚨乾癢效果有限。',
         textEn: 'Cough medicine improved nighttime coughing, but had limited effect on throat irritation.',
-        labelStatsText: '(DRUG:止咳藥)→treats→(SYMP:夜間咳嗽) ×2 · (DRUG:止咳藥)→weak_on→(SYMP:喉嚨乾癢) ×1',
         status: 'submitted', completedAt: '2026-05-01',
         annotations: [
           { annotator: 'kioleemg12', value: { resultText: '(DRUG:止咳藥)→treats→(SYMP:夜間咳嗽)' }, submittedAt: '2026-05-01 15:08', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-05-01 17:30' }] },
@@ -4493,7 +4539,6 @@
         sampleId: 'SP-001', stage: 'official',
         textZh: '句子 A：公司宣布今年營收創新高。句子 B：企業營收表現刷新紀錄。',
         textEn: 'Sentence A: The company announced record-high annual revenue. Sentence B: The company set a new revenue record.',
-        summaryStats: [{ label: '蘊含', value: '×2' }, { label: '中立', value: '×1' }],
         status: 'submitted', completedAt: '2026-04-26',
         annotations: [
           { annotator: 'kioleemg12', value: { label: '蘊含' }, submittedAt: '2026-04-26 09:05', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-26 17:30' }] },
@@ -4505,7 +4550,6 @@
         sampleId: 'SP-002', stage: 'official',
         textZh: '句子 A：球隊今天贏得冠軍。句子 B：球隊在決賽失利。',
         textEn: 'Sentence A: The team won the championship today. Sentence B: The team lost the final.',
-        summaryStats: [{ label: '矛盾', value: '×3' }],
         status: 'submitted', completedAt: '2026-04-26',
         annotations: [
           { annotator: 'kioleemg12', value: { label: '矛盾' }, submittedAt: '2026-04-26 10:04', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-26 17:30' }] },
@@ -4517,7 +4561,6 @@
         sampleId: 'SP-003', stage: 'official',
         textZh: '句子 A：新政策預計明年上路。句子 B：政策細節仍待行政院公布。',
         textEn: 'Sentence A: The new policy is expected to launch next year. Sentence B: Details are still pending cabinet release.',
-        summaryStats: [{ label: '中立', value: '×2' }, { label: '蘊含', value: '×1' }],
         status: 'draft', completedAt: '2026-04-26',
         annotations: [
           { annotator: 'kioleemg12', value: { label: '中立' }, submittedAt: '2026-04-26 11:00', reviewStatus: 'pending' },
@@ -4529,7 +4572,6 @@
         sampleId: 'SP-004', stage: 'dry',
         textZh: '句子 A：研究顯示咖啡有助提升警覺。句子 B：喝咖啡可能讓人更清醒。',
         textEn: 'Sentence A: Research shows coffee improves alertness. Sentence B: Coffee may make people more awake.',
-        summaryStats: [{ label: '蘊含', value: '×3' }],
         status: 'submitted', completedAt: '2026-04-21',
         annotations: [
           { annotator: 'kioleemg12', value: { label: '蘊含' }, submittedAt: '2026-04-21 13:06', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-21 17:30' }] },
@@ -4541,7 +4583,6 @@
         sampleId: 'SP-005', stage: 'dry',
         textZh: '句子 A：政府將加碼青年租屋補助。句子 B：政策將刪減租屋補貼預算。',
         textEn: 'Sentence A: The government will increase youth rental subsidies. Sentence B: The policy will cut rental subsidy budgets.',
-        summaryStats: [{ label: '矛盾', value: '×2' }, { label: '中立', value: '×1' }],
         status: 'pending', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { label: '矛盾' }, submittedAt: '', reviewStatus: 'pending' },
@@ -4550,10 +4591,9 @@
         ]
       },
       {
-        sampleId: 'SP-006', stage: 'dry',
+        sampleId: 'SP-006', stage: 'dry', round: 2,
         textZh: '句子 A：企業明年將擴編海外據點。句子 B：公司正在評估東南亞市場機會。',
         textEn: 'Sentence A: The company will expand overseas offices next year. Sentence B: The company is evaluating Southeast Asia opportunities.',
-        summaryStats: [{ label: '中立', value: '×2' }, { label: '蘊含', value: '×1' }],
         status: 'submitted', completedAt: '2026-05-01',
         annotations: [
           { annotator: 'kioleemg12', value: { label: '中立' }, submittedAt: '2026-05-01 10:12', reviewStatus: 'pending' },
@@ -4568,7 +4608,6 @@
         sampleId: 'NER-001', stage: 'official',
         textZh: '台積電創辦人張忠謀在台北出席 2024 年半導體產業論壇。',
         textEn: 'TSMC founder Morris Chang attended the 2024 semiconductor forum in Taipei.',
-        summaryStats: [{ label: 'ORG', value: '×3' }, { label: 'PER', value: '×3' }, { label: 'LOC', value: '×3' }, { label: 'DATE', value: '×2' }],
         status: 'submitted', completedAt: '2026-04-28',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: '台積電' }, { type: 'PER', text: '張忠謀' }, { type: 'LOC', text: '台北' }] }, submittedAt: '2026-04-28 10:10', reviewStatus: 'pending' },
@@ -4580,7 +4619,6 @@
         sampleId: 'NER-002', stage: 'official',
         textZh: '鴻海精密工業宣布在越南胡志明市設立新廠，預計 2025 年完工。',
         textEn: 'Hon Hai announced a new plant in Ho Chi Minh City, Vietnam, expected in 2025.',
-        summaryStats: [{ label: 'ORG', value: '×3' }, { label: 'LOC', value: '×3' }, { label: 'DATE', value: '×3' }],
         status: 'submitted', completedAt: '2026-04-28',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: '鴻海精密工業' }, { type: 'LOC', text: '越南' }, { type: 'LOC', text: '胡志明市' }] }, submittedAt: '2026-04-28 11:08', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-28 17:30' }] },
@@ -4592,7 +4630,6 @@
         sampleId: 'NER-003', stage: 'official',
         textZh: '衛生福利部長薛瑞元出席世界衛生大會，代表台灣宣導健康政策。',
         textEn: 'Minister Hsueh Jui-yuan attended the World Health Assembly on behalf of Taiwan.',
-        summaryStats: [{ label: 'ORG', value: '×2' }, { label: 'PER', value: '×2' }],
         status: 'draft', completedAt: '2026-04-28',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: '衛生福利部' }, { type: 'PER', text: '薛瑞元' }] }, submittedAt: '2026-04-28 13:04', reviewStatus: 'pending' },
@@ -4604,7 +4641,6 @@
         sampleId: 'NER-004', stage: 'dry',
         textZh: '美國聯準會宣布維持利率不變，聯準會主席鮑威爾表示將持續觀察通膨走勢。',
         textEn: 'The Fed kept rates unchanged, and Chair Jerome Powell said inflation will be monitored.',
-        summaryStats: [{ label: 'ORG', value: '×2' }, { label: 'PER', value: '×1' }, { label: 'LOC', value: '×1' }],
         status: 'pending', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'LOC', text: '美國' }, { type: 'ORG', text: '聯準會' }] }, submittedAt: '', reviewStatus: 'pending' },
@@ -4616,7 +4652,6 @@
         sampleId: 'NER-005', stage: 'dry',
         textZh: '歐盟議會通過新版人工智慧法案，預計明年在歐洲全境正式生效。',
         textEn: 'The European Parliament passed a new AI Act to take effect across Europe next year.',
-        summaryStats: [{ label: 'ORG', value: '×3' }, { label: 'LOC', value: '×2' }, { label: 'DATE', value: '×1' }],
         status: 'pending', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: '歐盟議會' }, { type: 'LOC', text: '歐洲' }] }, submittedAt: '', reviewStatus: 'pending' },
@@ -4625,10 +4660,9 @@
         ]
       },
       {
-        sampleId: 'NER-006', stage: 'dry',
+        sampleId: 'NER-006', stage: 'dry', round: 2,
         textZh: 'Google 執行長 Sundar Pichai 在加州山景城發表 Gemini 新版本。',
         textEn: 'Google CEO Sundar Pichai unveiled a new Gemini version in Mountain View, California.',
-        summaryStats: [{ label: 'ORG', value: '×3' }, { label: 'PER', value: '×3' }, { label: 'LOC', value: '×2' }, { label: 'PRODUCT', value: '×2' }],
         status: 'submitted', completedAt: '2026-05-01',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: 'Google' }, { type: 'PER', text: 'Sundar Pichai' }, { type: 'LOC', text: '加州山景城' }] }, submittedAt: '2026-05-01 16:08', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-05-01 17:30' }] },
@@ -4639,7 +4673,7 @@
     ];
 
   /* issue singyichen/label-suite#742 (design.md D4 / maintainer ruling 5): T006 declares output
-     type `sequence_tagging` (task-detail.data.js:338), whose export requires
+     type `sequence_tagging` (its profile in task-detail.data.js), whose export requires
      char-offset `spans[]` -- AR_SAMPLES_NER's `entities:[{type,text}]` value
      shape has no offsets, and T010 (entity_recognition) still needs that
      exact shape, so AR_SAMPLES_NER stays untouched and T006 gets its own
@@ -4652,7 +4686,6 @@
         sampleId: 'NER-001', stage: 'official',
         textZh: '台積電創辦人張忠謀在台北出席 2024 年半導體產業論壇。',
         textEn: 'TSMC founder Morris Chang attended the 2024 semiconductor forum in Taipei.',
-        summaryStats: [{ label: 'ORG', value: '×3' }, { label: 'PER', value: '×3' }, { label: 'LOC', value: '×3' }, { label: 'DATE', value: '×2' }],
         status: 'submitted', completedAt: '2026-04-28',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: '台積電' }, { type: 'PER', text: '張忠謀' }, { type: 'LOC', text: '台北' }], spans: [{ start: 0, end: 3, label: 'ORG' }, { start: 6, end: 9, label: 'PER' }, { start: 10, end: 12, label: 'LOC' }] }, submittedAt: '2026-04-28 10:10', reviewStatus: 'pending' },
@@ -4664,7 +4697,6 @@
         sampleId: 'NER-002', stage: 'official',
         textZh: '鴻海精密工業宣布在越南胡志明市設立新廠，預計 2025 年完工。',
         textEn: 'Hon Hai announced a new plant in Ho Chi Minh City, Vietnam, expected in 2025.',
-        summaryStats: [{ label: 'ORG', value: '×3' }, { label: 'LOC', value: '×3' }, { label: 'DATE', value: '×3' }],
         status: 'submitted', completedAt: '2026-04-28',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: '鴻海精密工業' }, { type: 'LOC', text: '越南' }, { type: 'LOC', text: '胡志明市' }], spans: [{ start: 0, end: 6, label: 'ORG' }, { start: 9, end: 11, label: 'LOC' }, { start: 11, end: 15, label: 'LOC' }] }, submittedAt: '2026-04-28 11:08', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-28 17:30' }] },
@@ -4676,11 +4708,10 @@
         sampleId: 'NER-003', stage: 'official',
         textZh: '衛生福利部長薛瑞元出席世界衛生大會，代表台灣宣導健康政策。',
         textEn: 'Minister Hsueh Jui-yuan attended the World Health Assembly on behalf of Taiwan.',
-        summaryStats: [{ label: 'ORG', value: '×2' }, { label: 'PER', value: '×2' }],
         status: 'draft', completedAt: '2026-04-28',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: '衛生福利部' }, { type: 'PER', text: '薛瑞元' }], spans: [{ start: 0, end: 5, label: 'ORG' }, { start: 6, end: 9, label: 'PER' }] }, submittedAt: '2026-04-28 13:04', reviewStatus: 'pending' },
-          { annotator: '113450022', value: { entities: [{ type: 'ORG', text: '世界衛生大會' }, { type: 'LOC', text: '台灣' }], spans: [{ start: 11, end: 17, label: 'ORG' }, { start: 20, end: 22, label: 'LOC' }] }, submittedAt: '2026-04-28 13:18', reviewStatus: 'disputed', reviews: [{ reviewer: 'dahua_lee', decision: 'modified', result: { entities: [{ type: 'ORG', text: '世界衛生大會' }] }, reviewedAt: '2026-04-28 14:30' }] },
+          { annotator: '113450022', value: { entities: [{ type: 'ORG', text: '世界衛生大會' }, { type: 'LOC', text: '台灣' }], spans: [{ start: 11, end: 17, label: 'ORG' }, { start: 20, end: 22, label: 'LOC' }] }, submittedAt: '2026-04-28 13:18', reviewStatus: 'disputed', reviews: [{ reviewer: 'dahua_lee', decision: 'modified', result: { spans: [{ start: 11, end: 17, label: 'ORG' }] }, reviewedAt: '2026-04-28 14:30' }] },
           { annotator: 'tony0950127', value: { entities: [{ type: 'PER', text: '薛瑞元' }, { type: 'ORG', text: '衛生福利部' }], spans: [{ start: 6, end: 9, label: 'PER' }, { start: 0, end: 5, label: 'ORG' }] }, submittedAt: '2026-04-28 13:34', reviewStatus: 'pending' }
         ]
       },
@@ -4688,7 +4719,6 @@
         sampleId: 'NER-004', stage: 'dry',
         textZh: '美國聯準會宣布維持利率不變，聯準會主席鮑威爾表示將持續觀察通膨走勢。',
         textEn: 'The Fed kept rates unchanged, and Chair Jerome Powell said inflation will be monitored.',
-        summaryStats: [{ label: 'ORG', value: '×2' }, { label: 'PER', value: '×1' }, { label: 'LOC', value: '×1' }],
         status: 'pending', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'LOC', text: '美國' }, { type: 'ORG', text: '聯準會' }], spans: [{ start: 0, end: 2, label: 'LOC' }, { start: 2, end: 5, label: 'ORG' }] }, submittedAt: '', reviewStatus: 'pending' },
@@ -4700,7 +4730,6 @@
         sampleId: 'NER-005', stage: 'dry',
         textZh: '歐盟議會通過新版人工智慧法案，預計明年在歐洲全境正式生效。',
         textEn: 'The European Parliament passed a new AI Act to take effect across Europe next year.',
-        summaryStats: [{ label: 'ORG', value: '×3' }, { label: 'LOC', value: '×2' }, { label: 'DATE', value: '×1' }],
         status: 'pending', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: '歐盟議會' }, { type: 'LOC', text: '歐洲' }], spans: [{ start: 0, end: 4, label: 'ORG' }, { start: 20, end: 22, label: 'LOC' }] }, submittedAt: '', reviewStatus: 'pending' },
@@ -4709,10 +4738,9 @@
         ]
       },
       {
-        sampleId: 'NER-006', stage: 'dry',
+        sampleId: 'NER-006', stage: 'dry', round: 2,
         textZh: 'Google 執行長 Sundar Pichai 在加州山景城發表 Gemini 新版本。',
         textEn: 'Google CEO Sundar Pichai unveiled a new Gemini version in Mountain View, California.',
-        summaryStats: [{ label: 'ORG', value: '×3' }, { label: 'PER', value: '×3' }, { label: 'LOC', value: '×2' }, { label: 'PRODUCT', value: '×2' }],
         status: 'submitted', completedAt: '2026-05-01',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: 'Google' }, { type: 'PER', text: 'Sundar Pichai' }, { type: 'LOC', text: '加州山景城' }], spans: [{ start: 0, end: 6, label: 'ORG' }, { start: 11, end: 24, label: 'PER' }, { start: 26, end: 31, label: 'LOC' }] }, submittedAt: '2026-05-01 16:08', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-05-01 17:30' }] },
@@ -4722,25 +4750,135 @@
       }
     ];
 
-  /* Structural remap after the 13-seed data unification: mock result sets
-     are matched to each task's annotation STRUCTURE (labels / VA scores /
-     aspects / relations / pairs / entities), not its domain text. T009 and
-     T012 (free-text generation) intentionally reuse the classification set,
-     recorded here explicitly rather than relying on an implicit fallback. */
+  /* Free-text answers for T009 and T012 (output type `free_text`). */
+  var AR_SAMPLES_FREE_TEXT = [
+      {
+        sampleId: 'TXT-001', stage: 'official',
+        textZh: '客服在十分鐘內回覆，也主動提供換貨方式，整個過程很順利。',
+        textEn: 'Support replied within ten minutes and offered an exchange, so the whole process went smoothly.',
+        status: 'submitted', completedAt: '2026-04-29',
+        annotations: [
+          { annotator: 'kioleemg12', value: { text: '客服回覆快，換貨過程順利。' }, submittedAt: '2026-04-29 09:12', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-29 15:30' }] },
+          { annotator: '113450022', value: { text: '客服很快就回覆。' }, submittedAt: '2026-04-29 09:30', reviewStatus: 'disputed', reviews: [{ reviewer: 'dahua_lee', decision: 'modified', result: { text: '客服十分鐘內回覆，並主動提供換貨方式。' }, reviewedAt: '2026-04-29 15:42' }] }
+        ]
+      },
+      {
+        sampleId: 'TXT-002', stage: 'official',
+        textZh: '包裝有壓痕，不過商品本身沒有受損，功能也正常。',
+        textEn: 'The box was dented, but the product itself was undamaged and works normally.',
+        status: 'submitted', completedAt: '2026-04-29',
+        annotations: [
+          { annotator: 'kioleemg12', value: { text: '外盒有壓痕，商品完好。' }, submittedAt: '2026-04-29 10:05', reviewStatus: 'pending' },
+          { annotator: '113450022', value: { text: '包裝受損但商品功能正常。' }, submittedAt: '2026-04-29 10:21', reviewStatus: 'pending' }
+        ]
+      },
+      {
+        sampleId: 'TXT-003', stage: 'dry',
+        textZh: '安裝說明太簡略，花了兩個小時才裝好。',
+        textEn: 'The setup guide was too brief, and it took two hours to finish.',
+        status: 'submitted', completedAt: '2026-04-22',
+        annotations: [
+          { annotator: 'kioleemg12', value: { text: '說明太簡略，安裝耗時兩小時。' }, submittedAt: '2026-04-22 14:02', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-04-22 16:10' }] },
+          { annotator: '113450022', value: null, submittedAt: '', reviewStatus: 'pending' }
+        ]
+      },
+      {
+        sampleId: 'TXT-006', stage: 'dry', round: 2,
+        textZh: '價格比門市便宜，但運費偏高，買多一點才划算。',
+        textEn: 'It is cheaper than in store, but shipping is high, so it only pays off for larger orders.',
+        status: 'submitted', completedAt: '2026-05-01',
+        annotations: [
+          { annotator: 'kioleemg12', value: { text: '單價低但運費高，適合一次多買。' }, submittedAt: '2026-05-01 11:20', reviewStatus: 'pending' },
+          { annotator: '113450022', value: { text: '比門市便宜，運費偏高。' }, submittedAt: '2026-05-01 11:36', reviewStatus: 'pending' }
+        ]
+      }
+  ];
+
+  /* #1149 (#770 G11): results and exports read the answer of each stored output
+     type, so a fixture has to carry an answer for every type its task declares.
+     These helpers re-shape one shared set of samples per task instead of keeping
+     a copy per task; `map(value, original)` gets the annotator's value as
+     `original` when it is mapping a reviewer's correction. */
+  function mapSampleValues(samples, map) {
+    return cloneData(samples).map(function(sample) {
+      sample.annotations.forEach(function(annotation, index) {
+        var original = annotation.value;
+        annotation.value = original ? map(original, null, sample, index) : null;
+        (annotation.reviews || []).forEach(function(review) {
+          if (review.result) review.result = map(review.result, original, sample, index);
+        });
+      });
+      return sample;
+    });
+  }
+
+  /* 1–9 onto the 1–5 scale of T004 and T005; a correction always differs from
+     the answer it corrects. */
+  function toFivePoint(score) { return Math.round((score - 1) / 2 + 1); }
+  function correctedScore(score, original) {
+    return original === null || score !== original ? score : (score > 1 ? score - 1 : score + 1);
+  }
+
+  var AR_SAMPLES_SINGLE_LABEL = mapSampleValues(AR_SAMPLES_CLASSIFICATION, function(value, original) {
+    var label = value.labels[0];
+    return { label: original && label === original.labels[0] ? original.labels[1] : label };
+  });
+  var AR_SAMPLES_SINGLE_DIM = mapSampleValues(AR_SAMPLES_VA, function(value, original) {
+    return { score: correctedScore(toFivePoint(value.arousal), original && toFivePoint(original.arousal)) };
+  });
+  var AR_SAMPLES_MULTI_DIM = mapSampleValues(AR_SAMPLES_VA, function(value, original) {
+    return { dims: {
+      fluency: toFivePoint(value.valence),
+      adequacy: correctedScore(toFivePoint(value.arousal), original && toFivePoint(original.arousal)),
+      coherence: toFivePoint((value.valence + value.arousal) / 2)
+    } };
+  });
+
+  /* T010: entities and relations. */
+  var NER_RELATIONS = {
+    'NER-001': [{ subj: '張忠謀', subjType: 'PER', rel: 'founder_of', obj: '台積電', objType: 'ORG' }],
+    'NER-002': [{ subj: '鴻海精密工業', subjType: 'ORG', rel: 'located_in', obj: '胡志明市', objType: 'LOC' }],
+    'NER-003': [{ subj: '薛瑞元', subjType: 'PER', rel: 'member_of', obj: '衛生福利部', objType: 'ORG' }],
+    'NER-006': [
+      { subj: 'Sundar Pichai', subjType: 'PER', rel: 'member_of', obj: 'Google', objType: 'ORG' },
+      { subj: 'Google', subjType: 'ORG', rel: 'located_in', obj: '加州山景城', objType: 'LOC' }
+    ]
+  };
+  var AR_SAMPLES_NER_RELATION = mapSampleValues(AR_SAMPLES_NER, function(value, original, sample, index) {
+    if (original) return value;
+    return { entities: value.entities, relations: index === 0 ? (NER_RELATIONS[sample.sampleId] || []) : [] };
+  });
+
+  /* T013: entities, relations and scores on the same sample. */
+  var VA_ENTITIES = {
+    'VA-001': ['店員', '非常有耐心'], 'VA-002': ['服務生', '態度冷淡'], 'VA-003': ['螢幕效果', '非常清晰'],
+    'VA-004': ['環境', '很安靜'], 'VA-005': ['沿途風景', '心曠神怡'], 'VA-006': ['會議', '沮喪']
+  };
+  var AR_SAMPLES_ENTITY_RELATION_VA = mapSampleValues(AR_SAMPLES_VA, function(value, original, sample, index) {
+    var pair = VA_ENTITIES[sample.sampleId];
+    var mapped = { dims: { valence: value.valence, arousal: value.arousal } };
+    if (original) return mapped;
+    mapped.entities = [{ type: 'Target', text: pair[0] }, { type: 'Opinion', text: pair[1] }];
+    mapped.relations = index === 0 ? [{ subj: pair[0], subjType: 'Target', rel: 'has_opinion', obj: pair[1], objType: 'Opinion' }] : [];
+    return mapped;
+  });
+
+  /* The mock result set of each task matches the output types the task stores,
+     not its domain text. */
   var ANNOTATION_RESULTS_BY_TASK = {
-    T001: AR_SAMPLES_CLASSIFICATION,
+    T001: AR_SAMPLES_SINGLE_LABEL,
     T002: AR_SAMPLES_CLASSIFICATION,
     T003: AR_SAMPLES_CLASSIFICATION,
-    T004: AR_SAMPLES_VA,
-    T005: AR_SAMPLES_VA,
+    T004: AR_SAMPLES_SINGLE_DIM,
+    T005: AR_SAMPLES_MULTI_DIM,
     T006: AR_SAMPLES_SEQ_TAGGING,
     T007: AR_SAMPLES_ASPECT,
     T008: AR_SAMPLES_RELATION,
-    T009: AR_SAMPLES_CLASSIFICATION,
-    T010: AR_SAMPLES_NER,
+    T009: AR_SAMPLES_FREE_TEXT,
+    T010: AR_SAMPLES_NER_RELATION,
     T011: AR_SAMPLES_PAIRS,
-    T012: AR_SAMPLES_CLASSIFICATION,
-    T013: AR_SAMPLES_VA
+    T012: AR_SAMPLES_FREE_TEXT,
+    T013: AR_SAMPLES_ENTITY_RELATION_VA
   };
 
   /* Review identities remain opaque ids until the rendering boundary. The
@@ -5223,9 +5361,6 @@ function interpolate(template, payload) {
     UNASSIGNED_ANNOTATION_ASSIGNMENTS = cloneData(UNASSIGNED_ANNOTATION_ASSIGNMENTS_BY_TASK[resolvedId] || (profile && profile.unassignedAssignments) || DEFAULT_UNASSIGNED_ANNOTATION_ASSIGNMENTS);
     WORK_LOG_ENTRIES = cloneData(WORK_LOG_ENTRIES_BY_TASK[resolvedId] || (profile && profile.workLogEntries) || DEFAULT_WORK_LOG_ENTRIES);
     if (!TASK_NOT_FOUND) restorePersistedTaskMembers(resolvedId);
-    if (EXPORT_HISTORY_BY_TASK[resolvedId]) {
-      TASK_DATA.exportHistory = cloneData(EXPORT_HISTORY_BY_TASK[resolvedId]);
-    }
     if (listEntry) {
       TASK_DATA.taskNameZh = listEntry.nameZh;
       TASK_DATA.taskNameEn = listEntry.nameEn;
@@ -5475,9 +5610,8 @@ function interpolate(template, payload) {
     { param: 'ar_status', field: 'arStatus', type: 'enum',
       values: function() { return collectViewStateValues(getAnnotationResultsData(), 'status'); },
       def: constantDefault('all') },
-    { param: 'ar_annotator', field: 'arAnnotator', type: 'enum',
-      values: function() { return ['all'].concat(getArAnnotators()); },
-      def: constantDefault('all') },
+    { param: 'ar_annotator', field: 'arAnnotator', type: 'list',
+      values: getArAnnotators, def: function() { return []; } },
     { param: 'ar_reviewer', field: 'arReviewer', type: 'enum',
       values: function() { return ['all'].concat(getArReviewers()); },
       def: constantDefault('all') },
@@ -5506,6 +5640,11 @@ function interpolate(template, payload) {
     if (entry.type === 'page') return /^[1-9][0-9]*$/.test(raw) ? parseInt(raw, 10) : null;
     if (entry.type === 'date') return isRealDate(raw) ? raw : null;
     if (entry.type === 'limit') return /^[1-9][0-9]*$/.test(raw) && entry.values().indexOf(parseInt(raw, 10)) >= 0 ? parseInt(raw, 10) : null;
+    if (entry.type === 'list') {
+      /* Annotator ids joined by commas; one unknown id makes the whole value invalid. */
+      var items = raw.split(',').filter(function(item, index, all) { return all.indexOf(item) === index; });
+      return items.every(function(item) { return entry.values().indexOf(item) >= 0; }) ? items : null;
+    }
     return entry.values().indexOf(raw) >= 0 ? raw : null;
   }
 
@@ -5564,7 +5703,7 @@ function interpolate(template, payload) {
     var params = new URLSearchParams(window.location.search);
     URL_VIEW_STATE.forEach(function(entry) {
       var chosen = entry.chosenField && state[entry.chosenField];
-      if ((state[entry.field] === entry.def() && !chosen) || (entry.onlyTab && state.activeTab !== entry.onlyTab)) {
+      if ((String(state[entry.field]) === String(entry.def()) && !chosen) || (entry.onlyTab && state.activeTab !== entry.onlyTab)) {
         params.delete(entry.param);
       } else {
         params.set(entry.param, String(state[entry.field]));
@@ -6166,13 +6305,13 @@ function interpolate(template, payload) {
     setText('thArExportBy', t('thArExportBy'));
     setText('thArExportFormat', t('thArExportFormat'));
     setText('thArExportOps', t('thArExportOps'));
-    setText('arSeqExportModalTitle', t('arSeqExportModalTitle'));
-    setText('arSeqExportModalBody', t('arSeqExportModalBody'));
+    setText('arExportRoundsLabel', t('arExportRoundsLabel'));
+    setText('arExportRoundsHint', t('arExportRoundsHint'));
     setText('arSeqExportSchemeLabel', t('arSeqExportSchemeLabel'));
     setText('arSeqExportUnitLabel', t('arSeqExportUnitLabel'));
     setText('arSeqExportTokenizerLabel', t('arSeqExportTokenizerLabel'));
-    setText('arSeqExportCancelBtn', t('arSeqExportCancelBtn'));
-    setText('arSeqExportConfirmBtn', t('arSeqExportConfirmBtn'));
+    setText('arExportCancelBtn', t('arExportCancelBtn'));
+    setText('arExportConfirmBtn', t('arExportConfirmBtn'));
     renderArSeqExportOptions();
     setText('arEmptyTitle', t('arEmptyTitle'));
     setText('arEmptyHint', t('arEmptyHint'));
@@ -10927,24 +11066,7 @@ function interpolate(template, payload) {
       tr.appendChild(tdText);
 
       var tdResult = document.createElement('td');
-      if (ann.value && ann.value.labels) {
-        var chips = document.createElement('div');
-        chips.className = 'md-chips';
-        ann.value.labels.forEach(function(lbl) {
-          var chip = document.createElement('span');
-          chip.className = 'md-chip';
-          chip.textContent = lbl;
-          chips.appendChild(chip);
-        });
-        tdResult.appendChild(chips);
-      } else if (ann.value && ann.value.valence !== undefined) {
-        tdResult.textContent = 'V:' + ann.value.valence + ' A:' + ann.value.arousal;
-        tdResult.style.fontFamily = 'var(--font-mono)';
-        tdResult.style.fontSize = '12px';
-      } else {
-        tdResult.textContent = '-';
-        tdResult.style.color = 'var(--color-text-soft)';
-      }
+      appendOutputResults(tdResult, sample, ann, true);
       tr.appendChild(tdResult);
 
       var tdTime = document.createElement('td');
@@ -11230,6 +11352,47 @@ function interpolate(template, payload) {
     });
   }
 
+  /* §負責人裁定（#770 G6，維護者 2026-12-22）：每列列出兩邊答案，唯讀。
+     getDisputeItems() 只讀已送出的審核（readReviewerSubmissions 濾掉草稿），
+     負責審核的那一位和 submitLeaderAdjudication() 取的是同一個人。 */
+  function buildLeaderAdjudicationAnswers(wsData, item) {
+    var identity = { annotatorId: item.annotatorId };
+    var dispute = wsData.getDisputeItems(item.taskId, item.runType, item.sampleId, identity, [item.outKey])
+      .filter(function(candidate) { return candidate.key === item.key; })[0] || { reviewerValues: {} };
+    var ownerId = wsData.getStickyReviewerId(item.taskId, item.runType, item.sampleId, identity);
+    if (item.reviewerIds.indexOf(ownerId) === -1) ownerId = item.reviewerIds[0];
+    var reviewerValue = dispute.reviewerValues[ownerId];
+    var output = (TASK_DATA.outputs || []).filter(function(out) { return out.type === item.outKey; })[0] || { type: item.outKey };
+    /* A set-shaped output disputes one item at a time (`key` names it) while a
+       scalar one disputes the whole answer (`key` is the output type itself). */
+    function toText(value) {
+      if (value === null || value === undefined || value === '') return '-';
+      if (item.key === item.outKey) return formatOutputAnswer(output, value) || '-';
+      if (typeof value === 'number') return item.key + ' ' + value;
+      return formatOutputAnswer(output, [value]) || '-';
+    }
+    var submission = wsData.readReviewerSubmissions(item.taskId, item.runType, item.sampleId, identity)
+      .filter(function(entry) { return entry.reviewerId === ownerId; })[0];
+    var bypassed = submission && ((submission.answers || {}).decisions || {})[item.outKey] === 'bypass';
+    var list = document.createElement('dl');
+    list.className = 'leader-adjudication-answers';
+    [
+      ['leaderAdjudicationAnnotatorAnswer', toText(dispute.annotatorValue), 'annotator'],
+      ['leaderAdjudicationReviewerAnswer', bypassed
+        ? window.LabelSuiteSharedSidebar.BYPASS_WORDING[state.lang].answer
+        : toText(reviewerValue), 'reviewer']
+    ].forEach(function(entry) {
+      var term = document.createElement('dt');
+      term.textContent = t(entry[0]);
+      var value = document.createElement('dd');
+      value.setAttribute('data-leader-adjudication-answer', entry[2]);
+      value.textContent = entry[1];
+      list.appendChild(term);
+      list.appendChild(value);
+    });
+    return list;
+  }
+
   /* FR-023: leader adjudication entry point. Shown only to the project leader
      and only while the task has no EFFECTIVE arbiter -- taskArbiterRoster()
      ids filtered through getEffectiveArbiterIds(), because the workspace data
@@ -11269,6 +11432,7 @@ function interpolate(template, payload) {
       var heading = document.createElement('div');
       heading.textContent = item.sampleId + ' · ' + item.annotatorId + ' · ' + item.outputType;
       row.appendChild(heading);
+      row.appendChild(buildLeaderAdjudicationAnswers(wsData, item));
 
       var choice = '';
       var buttons = [];
@@ -11785,59 +11949,6 @@ function interpolate(template, payload) {
     return ANNOTATION_RESULTS_BY_TASK[TASK_DATA.taskId] || [];
   }
 
-  function computeVaStats(annotations) {
-    var vals = annotations.filter(function(a) { return a.value && a.value.valence !== undefined; });
-    if (vals.length === 0) return null;
-    var vArr = vals.map(function(a) { return a.value.valence; });
-    var aArr = vals.map(function(a) { return a.value.arousal; });
-    function mean(arr) { return arr.reduce(function(s, x) { return s + x; }, 0) / arr.length; }
-    function std(arr, m) { return Math.sqrt(arr.reduce(function(s, x) { return s + (x - m) * (x - m); }, 0) / arr.length); }
-    var vm = mean(vArr), am = mean(aArr), vs = std(vArr, vm), as_ = std(aArr, am);
-    return { meanV: vm, meanA: am, stdV: vs, stdA: as_, minV: vm - 1.5 * vs, maxV: vm + 1.5 * vs, minA: am - 1.5 * as_, maxA: am + 1.5 * as_ };
-  }
-
-  function parseVaRangeFromStatsSummary(statsSummary) {
-    if (!statsSummary) return null;
-    var match = statsSummary.match(/±1\.5std V : (-?[0-9.]+)~(-?[0-9.]+)[\s\S]*±1\.5std A : (-?[0-9.]+)~(-?[0-9.]+)/);
-    if (!match) return null;
-    return {
-      minV: parseFloat(match[1]),
-      maxV: parseFloat(match[2]),
-      minA: parseFloat(match[3]),
-      maxA: parseFloat(match[4])
-    };
-  }
-
-  function getVaColorClass(resultStr, statsSummary) {
-    var vaRange = parseVaRangeFromStatsSummary(statsSummary);
-    if (!vaRange) return '';
-    var match = resultStr.match(/\[([0-9.]+),\s*([0-9.]+)\]/);
-    if (!match) return '';
-    var v = parseFloat(match[1]);
-    var a = parseFloat(match[2]);
-    if (v > vaRange.maxV || a > vaRange.maxA) return 'result-tag-red';
-    if (v < vaRange.minV || a < vaRange.minA) return 'result-tag-blue';
-    return 'result-tag-green';
-  }
-
-  function getArStatsText(sample, stats) {
-    if (TASK_DATA.taskTypeKey === 'single_sentence_va_scoring') {
-      if (!stats) return '-';
-      return [
-        'mean [' + stats.meanV.toFixed(2) + ', ' + stats.meanA.toFixed(2) + ']',
-        'std [' + stats.stdV.toFixed(2) + ', ' + stats.stdA.toFixed(2) + ']',
-        '±1.5std V : ' + stats.minV.toFixed(3) + '~' + stats.maxV.toFixed(3),
-        '±1.5std A : ' + stats.minA.toFixed(3) + '~' + stats.maxA.toFixed(3)
-      ].join('\n');
-    }
-    var sep = TASK_DATA.taskTypeKey === 'relation_extraction' ? '\n' : ' · ';
-    if (sample.labelStatsText) return localizeResultText(sample.labelStatsText).replace(/\s·\s/g, sep);
-    if (!sample.summaryStats || sample.summaryStats.length === 0) return '-';
-    return sample.summaryStats.map(function(stat) {
-      return localizeResultLabel(stat.label) + (stat.value ? stat.value : '');
-    }).join(sep);
-  }
-
   function localizeResultLabel(label, lang) {
     var labelText = String(label || '');
     var labelEntry = RESULT_LABEL_I18N[labelText];
@@ -11886,46 +11997,338 @@ function interpolate(template, payload) {
     return localizeResultText(String(answer), lang);
   }
 
-  function getAnnotationResultDisplay(annotation, lang) {
-    var v = annotation.value;
-    if (!v) return { tags: ['-'], colorClass: '' };
-    if (Array.isArray(v.outputAnswers)) {
-      var configuredAnswers = v.outputAnswers.map(function(output) {
-        return formatReviewFlowAnswer(output.answer, lang);
-      }).filter(Boolean);
-      return { tags: [configuredAnswers.length ? configuredAnswers.join(' · ') : '-'], colorClass: '' };
-    }
-    if (v.resultText) {
-      return { tags: [localizeResultText(v.resultText, lang)], colorClass: '' };
-    }
-    if (v.valence !== undefined && v.arousal !== undefined) {
-      return { tags: ['[' + v.valence + ', ' + v.arousal + ']'], colorClass: '' };
-    }
-    if (v.labels && v.labels.length > 0) {
-      return { tags: [v.labels.map(function(label) { return localizeResultLabel(label, lang); }).join(', ')], colorClass: '' };
-    }
-    if (v.aspects && v.aspects.length > 0) {
-      return { tags: [v.aspects.map(function(label) { return localizeResultLabel(label, lang); }).join(', ')], colorClass: '' };
-    }
-    if (v.entities && v.entities.length > 0) {
-      return {
-        tags: [v.entities.map(function(entity) { return entity.type + ':' + localizeResultText(entity.text, lang); }).join(', ')],
-        colorClass: ''
-      };
-    }
-    if (v.triples && v.triples.length > 0) {
-      return { tags: [v.triples.join(' | ')], colorClass: '' };
-    }
-    if (v.label) {
-      return { tags: [localizeResultLabel(v.label, lang)], colorClass: '' };
-    }
-    return { tags: ['-'], colorClass: '' };
+  /* §標記結果 第 14、17 條、§匯出 第 22、26 條（Q67、S155，#770 G11）：結果與匯出
+     逐一走 TASK_DATA.outputs 儲存的輸出類型，不推導單一的任務類型。每個輸出類型在這裡
+     登錄四件事：從示範資料取出答案、畫成幾行文字、這個樣本的統計、匯出的欄位。沒有登錄
+     的類型走 DEFAULT_OUTPUT_HANDLER，新增輸出類型不必改這一頁。欄位名稱各類型不重複，
+     同一個檔案有多種類型時不會互相蓋掉。
+     Answers use the CompactAnswer shape of convertSubmissionAnswer(). */
+  function countItems(items) {
+    var order = [];
+    var counts = {};
+    items.forEach(function(item) {
+      if (!counts[item]) { counts[item] = 0; order.push(item); }
+      counts[item] += 1;
+    });
+    return order.map(function(item) { return item + ' ×' + counts[item]; });
   }
 
-  function renderArDistCell(td, sample, statsText) {
+  function flattenAnswers(answers) {
+    return answers.reduce(function(all, answer) { return all.concat(answer); }, []);
+  }
+
+  function formatEntity(type, text, lang) { return type + ':' + localizeResultText(text, lang); }
+
+  function formatRelation(relation, lang) {
+    function side(type, text) {
+      return type ? '(' + formatEntity(type, text, lang) + ')' : '(' + localizeResultText(text, lang) + ')';
+    }
+    return side(relation.subjType, relation.subj) + '→' + relation.rel + '→' + side(relation.objType, relation.obj);
+  }
+
+  function getDimensionNames(output) {
+    return ((output.config || {}).dimensions || []).map(function(dimension) { return dimension.name; });
+  }
+
+  /* The scores of one answer as [{ name, value }], in the stored order. */
+  function getAnswerScores(output, answer) {
+    if (typeof answer === 'number') return [{ name: (output.config || {}).dimension_name || '', value: answer }];
+    var dims = answer || {};
+    var names = getDimensionNames(output).filter(function(name) { return dims[name] !== undefined && dims[name] !== null; });
+    return (names.length ? names : Object.keys(dims)).map(function(name) { return { name: name, value: Number(dims[name]) }; });
+  }
+
+  /* mean / population std / ±1.5 std per dimension over every submitted answer. */
+  function getScoreStats(output, answers) {
+    var byName = {};
+    var order = [];
+    answers.forEach(function(answer) {
+      getAnswerScores(output, answer).forEach(function(score) {
+        if (!byName[score.name]) { byName[score.name] = []; order.push(score.name); }
+        byName[score.name].push(score.value);
+      });
+    });
+    return order.map(function(name) {
+      var values = byName[name];
+      var mean = values.reduce(function(sum, value) { return sum + value; }, 0) / values.length;
+      var std = Math.sqrt(values.reduce(function(sum, value) { return sum + (value - mean) * (value - mean); }, 0) / values.length);
+      return { name: name, mean: mean, std: std, min: mean - 1.5 * std, max: mean + 1.5 * std };
+    });
+  }
+
+  function formatScoreStats(output, answers) {
+    var stats = getScoreStats(output, answers);
+    if (!stats.length) return [];
+    var single = typeof answers[0] === 'number';
+    function row(label, key) {
+      var numbers = stats.map(function(stat) { return stat[key].toFixed(2); }).join(', ');
+      return label + ' ' + (single ? numbers : '[' + numbers + ']');
+    }
+    return [row('mean', 'mean'), row('std', 'std')].concat(stats.map(function(stat) {
+      return '±1.5std ' + (stat.name ? stat.name + ' : ' : '') + stat.min.toFixed(3) + '~' + stat.max.toFixed(3);
+    }));
+  }
+
+  /* §標記結果 第 18 條: above the band in any dimension is red, else below in any
+     is blue, else green. The tolerance keeps identical answers inside a zero-width band. */
+  function getScoreColorClass(output, answer, answers) {
+    var stats = getScoreStats(output, answers);
+    function outside(test) {
+      return getAnswerScores(output, answer).some(function(score) {
+        var stat = stats.filter(function(item) { return item.name === score.name; })[0];
+        return stat && test(score.value, stat);
+      });
+    }
+    if (outside(function(value, stat) { return value > stat.max + 1e-9; })) return 'result-tag-red';
+    if (outside(function(value, stat) { return value < stat.min - 1e-9; })) return 'result-tag-blue';
+    return 'result-tag-green';
+  }
+
+  /* Offsets follow the entity records of the example data: `end` is the last
+     character itself. */
+  function withOffsets(entity, sample) {
+    var start = entity.start !== undefined && entity.start !== null ? entity.start : sample.textZh.indexOf(entity.text);
+    var end = entity.end !== undefined && entity.end !== null ? entity.end : start + entity.text.length - 1;
+    var record = { text: entity.text, type: entity.type, start: start < 0 ? null : start, end: start < 0 ? null : end };
+    if (entity.utt_id !== undefined) record.utt_id = entity.utt_id;
+    return record;
+  }
+
+  function parseRelationText(text) {
+    var match = String(text).match(/^\((?:([^:()]+):)?(.+?)\)→(.+?)→\((?:([^:()]+):)?(.+)\)$/);
+    return match
+      ? { subj: match[2], subjType: match[1], rel: match[3], obj: match[5], objType: match[4] }
+      : { subj: text, rel: '', obj: '' };
+  }
+
+  var DEFAULT_OUTPUT_HANDLER = {
+    fromValue: function(value, output) { return value[output.type]; },
+    lines: function(answer, output, lang) { return [formatReviewFlowAnswer(answer, lang)]; },
+    stats: function() { return []; },
+    fields: function(answer, context) {
+      var fields = {};
+      fields[context.output.type] = answer === undefined ? null : cloneExportValue(answer);
+      return fields;
+    }
+  };
+
+  var OUTPUT_HANDLERS = {
+    single_label: {
+      asChips: true,
+      fromValue: function(value) { return value.label !== undefined ? value.label : (value.labels || [])[0]; },
+      lines: function(answer, output, lang) { return [localizeResultLabel(answer, lang)]; },
+      stats: function(answers, output, lang) {
+        return [countItems(answers.map(function(label) { return localizeResultLabel(label, lang); })).join(' · ')];
+      },
+      fields: function(answer) { return { label: answer === undefined ? null : answer }; }
+    },
+    multi_label: {
+      asChips: true,
+      fromValue: function(value) { return value.labels || (value.label !== undefined ? [value.label] : undefined); },
+      lines: function(answer, output, lang) {
+        return answer.length ? [answer.map(function(label) { return localizeResultLabel(label, lang); }).join(', ')] : [];
+      },
+      stats: function(answers, output, lang) {
+        return [countItems(flattenAnswers(answers).map(function(label) { return localizeResultLabel(label, lang); })).join(' · ')];
+      },
+      fields: function(answer) {
+        var labels = (answer || []).slice();
+        return { labels: labels, labels_summary: labels.join(', ') };
+      }
+    },
+    single_dim: {
+      isScore: true,
+      fromValue: function(value) { return value.score; },
+      lines: function(answer) { return [String(answer)]; },
+      stats: function(answers, output) { return formatScoreStats(output, answers); },
+      fields: function(answer) { return { score: answer === undefined ? null : answer }; }
+    },
+    multi_dim: {
+      isScore: true,
+      fromValue: function(value) { return value.dims; },
+      lines: function(answer, output) {
+        var scores = getAnswerScores(output, answer);
+        return scores.length ? ['[' + scores.map(function(score) { return score.value; }).join(', ') + ']'] : [];
+      },
+      stats: function(answers, output) { return formatScoreStats(output, answers); },
+      fields: function(answer, context) {
+        var fields = {};
+        getDimensionNames(context.output).forEach(function(name) { fields['score_' + name] = null; });
+        getAnswerScores(context.output, answer).forEach(function(score) { fields['score_' + score.name] = score.value; });
+        return fields;
+      }
+    },
+    entity_recognition: {
+      fromValue: function(value) {
+        return value.entities || (value.aspects && value.aspects.map(function(aspect) { return { type: 'aspect', text: aspect }; }));
+      },
+      lines: function(answer, output, lang) {
+        return answer.length ? [answer.map(function(entity) { return formatEntity(entity.type, entity.text, lang); }).join(', ')] : [];
+      },
+      stats: function(answers) {
+        return [countItems(flattenAnswers(answers).map(function(entity) { return entity.type; })).join(' · ')];
+      },
+      fields: function(answer, context) {
+        var entities = (answer || []).map(function(entity) { return withOffsets(entity, context.sample); });
+        var fields = {
+          entities: entities,
+          entities_summary: entities.map(function(entity) { return entity.type + ':' + entity.text; }).join(', ')
+        };
+        /* §匯出 第 25 條: an aspect answer also carries its sentence and the corrected one. */
+        if (context.value && Array.isArray(context.value.aspects)) {
+          fields.aspects = context.value.aspects.slice();
+          fields.original_sentence = context.lang === 'en' ? context.sample.textEn : context.sample.textZh;
+          fields.corrected_sentence = context.value.corrected_sentence || fields.original_sentence;
+        }
+        return fields;
+      }
+    },
+    relation_identification: {
+      fromValue: function(value) {
+        return value.relations || (value.resultText ? value.resultText.split(' · ').map(parseRelationText) : undefined);
+      },
+      lines: function(answer, output, lang) { return answer.map(function(relation) { return formatRelation(relation, lang); }); },
+      stats: function(answers, output, lang) {
+        return countItems(flattenAnswers(answers).map(function(relation) { return formatRelation(relation, lang); }));
+      },
+      fields: function(answer) {
+        var relations = (answer || []).map(function(relation) {
+          return {
+            subject: { text: relation.subj, type: relation.subjType || null },
+            relation_type: relation.rel,
+            object: { text: relation.obj, type: relation.objType || null }
+          };
+        });
+        return { relations: relations, relations_summary: (answer || []).map(function(relation) { return formatRelation(relation, 'zh'); }).join(' | ') };
+      }
+    },
+    sequence_tagging: {
+      fromValue: function(value, output, sample) {
+        return value.spans && value.spans.map(function(span) {
+          return { text: sample.textZh.slice(span.start, span.end), label: span.label, start: span.start, end: span.end };
+        });
+      },
+      lines: function(answer, output, lang) {
+        return answer.length ? [answer.map(function(span) { return formatEntity(span.label, span.text, lang); }).join(', ')] : [];
+      },
+      stats: function(answers) {
+        return [countItems(flattenAnswers(answers).map(function(span) { return span.label; })).join(' · ')];
+      },
+      fields: function(answer, context) { return buildSequenceExportFields(answer || [], context); }
+    },
+    free_text: {
+      fromValue: function(value) { return value.text; },
+      lines: function(answer) { return [String(answer)]; },
+      stats: function() { return []; },
+      fields: function(answer) { return { answer_text: answer === undefined ? null : answer }; }
+    }
+  };
+
+  function getOutputHandler(output) { return OUTPUT_HANDLERS[output.type] || DEFAULT_OUTPUT_HANDLER; }
+
+  /* The answer one stored value holds for one stored output type; undefined when
+     it holds none, e.g. after the task's output types were changed. */
+  function getOutputAnswer(output, value, sample) {
+    if (!value) return undefined;
+    var answer;
+    if (Array.isArray(value.outputAnswers)) {
+      var entry = value.outputAnswers.filter(function(item) { return item.outKey === output.type; })[0];
+      answer = entry && entry.answer;
+    } else {
+      answer = getOutputHandler(output).fromValue(value, output, sample);
+    }
+    return answer === null || answer === '' ? undefined : answer;
+  }
+
+  /* An annotation that is not submitted has no result: it is not shown, counted
+     or exported (§邊界情況「某樣本所有標記員都還沒提交」). */
+  function getSubmittedValue(annotation) { return annotation.submittedAt ? annotation.value : null; }
+
+  function getSampleAnswers(sample, output) {
+    return sample.annotations.map(function(annotation) {
+      return getOutputAnswer(output, getSubmittedValue(annotation), sample);
+    }).filter(function(answer) { return answer !== undefined; });
+  }
+
+  function formatOutputAnswer(output, answer, lang) {
+    if (answer === undefined || answer === null) return '';
+    return getOutputHandler(output).lines(answer, output, lang).join('\n');
+  }
+
+  function getArStatsText(sample) {
+    var outputs = TASK_DATA.outputs || [];
+    return outputs.map(function(output) {
+      var answers = getSampleAnswers(sample, output);
+      var lines = answers.length ? getOutputHandler(output).stats(answers, output, state.lang).filter(Boolean) : [];
+      if (outputs.length < 2) return lines.join('\n') || '-';
+      return getOutputTypeDisplayLabel(output.type) + (lines.length ? '\n' + lines.join('\n') : ' -');
+    }).join('\n') || '-';
+  }
+
+  /* One line of a reviewer's correction; a review names its output type when the
+     task has several, otherwise the correction speaks for all of them. */
+  function formatReviewResult(review, sample, lang) {
+    return (TASK_DATA.outputs || []).filter(function(output) {
+      return !review.outputKey || review.outputKey === output.type;
+    }).map(function(output) {
+      return formatOutputAnswer(output, getOutputAnswer(output, review.result, sample), lang);
+    }).filter(Boolean).join(' · ') || '-';
+  }
+
+  /* The result of one annotation, one block per stored output type. Shared by the
+     results table's child row and the member detail (#770 G5); `compact` is the
+     latter, where labels are chips and scores are plain text (§標記進度 第 17 條). */
+  function appendOutputResults(container, sample, annotation, compact) {
+    var outputs = TASK_DATA.outputs || [];
+    var list = document.createElement('div');
+    list.className = 'ar-output-results';
+    outputs.forEach(function(output) {
+      var handler = getOutputHandler(output);
+      var answer = getOutputAnswer(output, getSubmittedValue(annotation), sample);
+      var text = formatOutputAnswer(output, answer);
+      var item = document.createElement('div');
+      item.className = 'ar-output-result';
+      item.setAttribute('data-output-key', output.type);
+      if (outputs.length > 1) {
+        var label = document.createElement('span');
+        label.className = 'ar-output-result-label';
+        label.textContent = getOutputTypeDisplayLabel(output.type);
+        item.appendChild(label);
+      }
+      var node;
+      if (compact && !text) {
+        node = document.createElement('span');
+        node.textContent = '-';
+      } else if (compact && handler.asChips) {
+        node = document.createElement('div');
+        node.className = 'md-chips';
+        [].concat(answer).forEach(function(value) {
+          var chip = document.createElement('span');
+          chip.className = 'md-chip';
+          chip.textContent = localizeResultLabel(value);
+          node.appendChild(chip);
+        });
+      } else if (compact && handler.isScore) {
+        node = document.createElement('span');
+        node.className = 'md-score';
+        node.textContent = text;
+      } else {
+        node = document.createElement('span');
+        node.className = 'annotator-result-tag' + (handler.isScore && text
+          ? ' ' + getScoreColorClass(output, answer, getSampleAnswers(sample, output)) : '');
+        node.textContent = text || '-';
+      }
+      item.appendChild(node);
+      list.appendChild(item);
+    });
+    if (!outputs.length) list.textContent = '-';
+    container.appendChild(list);
+  }
+
+  function renderArDistCell(td, sample) {
     var statsEl = document.createElement('span');
     statsEl.className = 'reviewer-stats';
-    statsEl.textContent = statsText || getArStatsText(sample, computeVaStats(sample.annotations));
+    statsEl.textContent = getArStatsText(sample);
     td.className = 'reviewer-stats-cell';
     td.appendChild(statsEl);
   }
@@ -11963,18 +12366,16 @@ function interpolate(template, payload) {
     });
   }
 
-  /* D1: conditions come from the caller -- the export button path builds
-     them from live state (buildArConditionsFromState); the redownload path
-     (task 1.5) builds them from a stored conditions snapshot instead. The
-     no-arg default keeps the results-table renderer and pagination handler,
-     which are outside FR-021's scope, reading live state as before. */
+  /* The results table filters by the stage select. An export names its rounds
+     instead (`rounds`), so the stage select does not narrow it a second time. */
   function getArFilteredSamples(conditions) {
     var c = conditions || buildArConditionsFromState();
     return getAnnotationResultsData().filter(function(sample) {
-      if (c.runStage !== 'all' && sample.stage !== c.runStage) return false;
+      if (c.rounds ? c.rounds.indexOf(getSampleRoundId(sample)) === -1
+        : c.runStage !== 'all' && sample.stage !== c.runStage) return false;
       if (c.submissionStatus !== 'all' && sample.status !== c.submissionStatus) return false;
-      if (c.annotatorScope !== 'all') {
-        var hasAnnotator = sample.annotations.some(function(a) { return a.annotator === c.annotatorScope; });
+      if (c.annotatorScope.length) {
+        var hasAnnotator = sample.annotations.some(function(a) { return c.annotatorScope.indexOf(a.annotator) !== -1; });
         if (!hasAnnotator) return false;
       }
       if (c.reviewerScope !== 'all') {
@@ -12055,22 +12456,53 @@ function interpolate(template, payload) {
     return list;
   }
 
+  /* §標記結果 第 1、8 條（#770 G7）：標記員可多選，一個都沒選就是「全部」。
+     選單開著時只更新勾選狀態，不重建，鍵盤焦點才不會跑掉。 */
+  function setArAnnotators(annotators) {
+    state.arAnnotator = annotators;
+    state.arPage = 1;
+    renderAnnotationResults();
+    trackEvent('prototype_ar_filter_changed', { filter: 'annotator', value: annotators.join(',') || 'all' });
+  }
+
   function renderArAnnotatorSelect() {
-    var sel = document.getElementById('arAnnotatorSelect');
-    if (!sel) return;
-    var current = state.arAnnotator;
-    while (sel.firstChild) sel.removeChild(sel.firstChild);
-    var allOpt = document.createElement('option');
-    allOpt.value = 'all';
-    allOpt.textContent = t('arAnnotatorAll');
-    sel.appendChild(allOpt);
-    getArAnnotators().forEach(function(name) {
-      var opt = document.createElement('option');
-      opt.value = name;
-      opt.textContent = name;
-      sel.appendChild(opt);
+    var menu = document.getElementById('arAnnotatorMenu');
+    var text = document.getElementById('arAnnotatorTriggerText');
+    if (!menu || !text) return;
+    text.textContent = state.arAnnotator.join(state.lang === 'zh' ? '、' : ', ') || t('arAnnotatorAll');
+    var options = [''].concat(getArAnnotators());
+    var signature = state.lang + '|' + options.join('|');
+    if (menu.getAttribute('data-signature') !== signature) {
+      menu.setAttribute('data-signature', signature);
+      clearChildren(menu);
+      options.forEach(function(annotator) {
+        var row = document.createElement('label');
+        row.className = 'settings-checkbox-row';
+        var box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = annotator;
+        box.addEventListener('change', function() {
+          if (!annotator) { setArAnnotators([]); return; }
+          setArAnnotators(getArAnnotators().filter(function(name) {
+            return name === annotator ? box.checked : state.arAnnotator.indexOf(name) !== -1;
+          }));
+        });
+        row.appendChild(box);
+        row.appendChild(document.createTextNode(annotator || t('arAnnotatorAll')));
+        menu.appendChild(row);
+      });
+    }
+    menu.querySelectorAll('input').forEach(function(box) {
+      box.checked = box.value ? state.arAnnotator.indexOf(box.value) !== -1 : !state.arAnnotator.length;
     });
-    sel.value = current;
+  }
+
+  function toggleArAnnotatorMenu(open) {
+    var menu = document.getElementById('arAnnotatorMenu');
+    var trigger = document.getElementById('arAnnotatorTrigger');
+    if (!menu || !trigger) return;
+    menu.classList.toggle('hidden', !open);
+    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   function buildArHistoryLine(lineClass, roleText, nameText, decisionText, timeText, outputKey) {
@@ -12115,10 +12547,10 @@ function interpolate(template, payload) {
     return line;
   }
 
-  function appendArHistoryLines(container, annotation) {
+  function appendArHistoryLines(container, annotation, sample) {
     (annotation.reviews || []).forEach(function(review) {
       var decisionText = review.decision === 'modified'
-        ? [t('arHistoryModifiedPrefix'), getAnnotationResultDisplay({ value: review.result }).tags[0]]
+        ? [t('arHistoryModifiedPrefix'), formatReviewResult(review, sample)]
         : review.decision === 'bypass'
           ? t('arHistoryBypass')
           : t('arHistoryAgree');
@@ -12161,9 +12593,6 @@ function interpolate(template, payload) {
       var text = state.lang === 'en' ? sample.textEn : sample.textZh;
       var textPreview = text.length > 48 ? text.slice(0, 48) + '…' : text;
       var statusBadge = getArStatusBadge(sample.status);
-      var vaStatsText = TASK_DATA.taskTypeKey === 'single_sentence_va_scoring'
-        ? getArStatsText(sample, computeVaStats(sample.annotations))
-        : '';
 
       var tr = document.createElement('tr');
       tr.className = 'ar-summary-row';
@@ -12232,7 +12661,7 @@ function interpolate(template, payload) {
       tr.appendChild(tdText);
 
       var tdDist = document.createElement('td');
-      renderArDistCell(tdDist, sample, vaStatsText);
+      renderArDistCell(tdDist, sample);
       tr.appendChild(tdDist);
 
       tr.addEventListener('click', function() {
@@ -12258,14 +12687,6 @@ function interpolate(template, payload) {
           annotatorName.className = 'annotator-username';
           annotatorName.textContent = annotation.annotator;
 
-          var result = getAnnotationResultDisplay(annotation);
-          var resultSpan = document.createElement('span');
-          var colorClass = TASK_DATA.taskTypeKey === 'single_sentence_va_scoring'
-            ? getVaColorClass(result.tags[0], vaStatsText)
-            : '';
-          resultSpan.className = 'annotator-result-tag' + (colorClass ? ' ' + colorClass : '');
-          resultSpan.textContent = result.tags[0];
-
           var submittedAt = document.createElement('span');
           submittedAt.className = 'annotator-submitted-at';
           submittedAt.textContent = annotation.submittedAt || '-';
@@ -12282,12 +12703,12 @@ function interpolate(template, payload) {
           reviewWrap.appendChild(reviewSpan);
 
           row.appendChild(annotatorName);
-          row.appendChild(resultSpan);
+          appendOutputResults(row, sample, annotation, false);
           metaWrap.appendChild(submittedAt);
           metaWrap.appendChild(reviewWrap);
           row.appendChild(metaWrap);
           detailInner.appendChild(row);
-          appendArHistoryLines(detailInner, annotation);
+          appendArHistoryLines(detailInner, annotation, sample);
         });
 
         detailTd.appendChild(detailInner);
@@ -12297,19 +12718,8 @@ function interpolate(template, payload) {
     });
   }
 
-  function getExportStageLabel(stage) {
-    return stage === 'dry' ? 'Dry Run' : stage === 'official' ? 'Official Run' : 'All';
-  }
-
-  function getExportSampleSnapshotId(stage) {
-    return 'snapshot-' + TASK_DATA.taskId + '-' + (stage || 'all') + '-v1';
-  }
-
-  /* ADR-029: outputs[] is the single source of truth; export reads the
-     primary output's config directly instead of parsing configContent text. */
-  function getExportConfigData() {
-    var out = (TASK_DATA.outputs || [])[0];
-    return out ? (out.config || {}) : {};
+  function getExportSampleSnapshotId(roundId) {
+    return 'snapshot-' + TASK_DATA.taskId + '-' + roundId + '-v1';
   }
 
   /* FR-020(2)/(6): dialog visibility and export-field branching both read
@@ -12319,23 +12729,18 @@ function interpolate(template, payload) {
     return (TASK_DATA.outputs || []).some(function(out) { return out.type === 'sequence_tagging'; });
   }
 
-  function getExportSequenceSubtype(config) {
-    return (config && config.subtype) || '';
-  }
-
   function getExportedByName() {
     return state.taskRole === 'reviewer' ? 'Iris Tsai' : 'Iris Tsai';
   }
 
-  /* D1/D2: the export-button path's single source of a conditions object --
-     built once so exported_at (and the filename stamp that must match it)
-     is a single value shared by every downstream function instead of each
-     one calling `new Date()` independently. */
+  /* The single source of a conditions object: exported_at (and the filename
+     stamp that must match it) is one value shared by every function below.
+     An export adds `rounds`, the round ids chosen in the dialog. */
   function buildArConditionsFromState() {
     return {
       runStage: state.arStage,
       submissionStatus: state.arStatus,
-      annotatorScope: state.arAnnotator,
+      annotatorScope: state.arAnnotator.slice(),
       reviewerScope: state.arReviewer,
       reviewStatusScope: state.arReviewStatus,
       lang: state.lang,
@@ -12372,182 +12777,144 @@ function interpolate(template, payload) {
     return JSON.parse(JSON.stringify(value));
   }
 
-  function buildExportSourceData(sample, config, conditions) {
-    var lang = conditions ? conditions.lang : state.lang;
+  /* §匯出 第 8 條: every export names its rounds, the same list as the pills of
+     the progress tab. */
+  function getExportRounds() {
+    return ANNOTATION_PROGRESS.rounds.map(function(round) {
+      return { id: round.id, stage: 'dry', progress: round,
+        label: interpolate(t('unassignedStageTrialTpl'), { round: round.roundNum }) };
+    }).concat([{ id: 'official', stage: 'official', progress: null, label: t('unassignedStageOfficial') }]);
+  }
+
+  /* A demo sample without a round number belongs to R1; one from a later round
+     than the task ever ran falls into its last round. */
+  function getSampleRoundId(sample) {
+    if (sample.stage === 'official') return 'official';
+    var rounds = ANNOTATION_PROGRESS.rounds;
+    var last = rounds.length ? rounds[rounds.length - 1].roundNum : 1;
+    return 'r' + Math.min(sample.round || 1, last);
+  }
+
+  /* §匯出 第 19 條: the stage of a set of rounds; `all` when it mixes both. */
+  function getRoundsStage(roundIds) {
+    var hasOfficial = roundIds.indexOf('official') !== -1;
+    return hasOfficial && roundIds.length > 1 ? 'all' : (hasOfficial ? 'official' : 'dry');
+  }
+
+  /* §匯出 第 9 條: what held for each round is written per round, never once for
+     the whole file. */
+  function buildExportRoundRecords(samples, conditions) {
+    return getExportRounds().filter(function(round) {
+      return conditions.rounds.indexOf(round.id) !== -1;
+    }).map(function(round) {
+      var record = round.progress ? getProgressRoundRecord(round.progress) : null;
+      return {
+        round_id: round.id,
+        run_stage: round.stage,
+        trial_round: round.progress ? round.progress.roundNum : null,
+        sample_snapshot_id: getExportSampleSnapshotId(round.id),
+        isolation_enabled: TASK_DATA.isolationEnabled,
+        sampling_value: round.progress ? Number(record.sampleCount || round.progress.totalSamples) || 0 : null,
+        applied_iaa_metrics: getAppliedIaaMetrics(conditions.lang),
+        sample_count: samples.filter(function(sample) { return getSampleRoundId(sample) === round.id; }).length,
+        excluded_annotation_assignments: getExcludedExportMetadata(round.id)
+      };
+    });
+  }
+
+  function isPairTask() { return (TASK_DATA.taskInputTypes || []).indexOf('item_pair') !== -1; }
+
+  function buildExportSourceData(sample, conditions) {
     var sourceData = {
-      text: lang === 'en' ? sample.textEn : sample.textZh,
+      text: conditions.lang === 'en' ? sample.textEn : sample.textZh,
       text_zh: sample.textZh,
       text_en: sample.textEn
     };
-    if (TASK_DATA.taskTypeKey === 'sentence_pairs') {
+    if (isPairTask()) {
       var pair = splitSentencePairText(sample.textZh);
+      var roles = TASK_DATA.fieldRoleMap || {};
+      var inputs = Object.keys(roles).filter(function(field) { return roles[field] === 'input'; });
       sourceData.sentence_1 = pair.sentence1;
       sourceData.sentence_2 = pair.sentence2;
-      sourceData.sentence_1_field = config.sentence_1_field || 'sentence_1';
-      sourceData.sentence_2_field = config.sentence_2_field || 'sentence_2';
+      sourceData.sentence_1_field = inputs[0] || 'sentence_1';
+      sourceData.sentence_2_field = inputs[1] || 'sentence_2';
     }
     return sourceData;
   }
 
-  function buildExportReviewData(annotation, index) {
-    var pending = annotation.reviewStatus === 'pending';
-    var reviewData = {
-      review_id: pending ? null : 'review-' + index,
-      reviewer_id: pending ? null : getExportedById(),
-      reviewer_name: pending ? null : getExportedByName(),
-      reviewed_at: pending ? null : ((annotation.reviews && annotation.reviews.length ? annotation.reviews[annotation.reviews.length - 1].reviewedAt : null) || null),
-      decision: annotation.reviewStatus || 'pending',
-      review_note: null
-    };
-    if (!pending && annotation.value) {
-      reviewData.corrected_result = cloneExportValue(annotation.value);
-    } else {
-      reviewData.corrected_result = null;
+  /* FR-020(1)/SC-045: single derivation entry point -- no prefix concatenation,
+     no span/token boundary logic, no second scheme table is reimplemented here.
+     D3: tokens/tokenizer are looked up from seed data by sampleId, never
+     computed on this page. `run` collects what the whole file shares. */
+  function buildSequenceExportFields(spans, context) {
+    var fields = { spans: cloneExportValue(spans) };
+    /* A reviewer's correction is recorded as spans; the sequence of the file is
+       derived from the submitted answer only, so an expansion is counted once. */
+    if (context.isCorrection) return fields;
+    var callOptions = context.seqOptions || {};
+    if (callOptions.token_unit === 'word' && callOptions.tokenizerEngine) {
+      var seed = ((window.LabelSuiteTaskDetailData || {}).SEQ_TAGGING_TOKENIZER_SEEDS || {})[callOptions.tokenizerEngine] || {};
+      callOptions = Object.assign({}, callOptions, {
+        tokenizer: { engine: callOptions.tokenizerEngine, version: seed.version },
+        tokens: (seed.tokensBySample || {})[context.sample.sampleId] || []
+      });
     }
-    return reviewData;
-  }
-
-  function buildTaskSpecificExportFields(sample, annotation, config, seqOptions, conditions) {
-    var value = annotation && annotation.value ? annotation.value : null;
-    var fields = {};
-    if (TASK_DATA.taskTypeKey === 'single_sentence_classification') {
-      fields.labels = value && value.labels ? value.labels.slice() : [];
-      fields.labels_summary = fields.labels.join(', ');
+    var seqResult = window.LabelSuiteSpanTaggingExport.deriveSequence(context.sample.textZh, spans, callOptions);
+    /* D5: blocked must be checked before reading any other field -- the
+       module's blocked result carries no `tags`/`expansions`. */
+    if (seqResult.blocked) {
+      context.run.blocked = true;
       return fields;
     }
-    if (TASK_DATA.taskTypeKey === 'single_sentence_va_scoring') {
-      fields.valence = value && value.valence !== undefined ? value.valence : null;
-      fields.arousal = value && value.arousal !== undefined ? value.arousal : null;
-      return fields;
-    }
-    if (TASK_DATA.taskTypeKey === 'relation_extraction') {
-      fields.relations = value && value.resultText ? [value.resultText] : [];
-      fields.relations_summary = fields.relations.join(' | ');
-      return fields;
-    }
-    if (TASK_DATA.taskTypeKey === 'sentence_pairs') {
-      var pair = splitSentencePairText(sample.textZh);
-      fields.pair_mode = config.pair_mode || 'entailment';
-      fields.response_format = config.response_format || 'classification';
-      fields.sentence_1_field = config.sentence_1_field || 'sentence_1';
-      fields.sentence_2_field = config.sentence_2_field || 'sentence_2';
-      fields.sentence_1 = pair.sentence1;
-      fields.sentence_2 = pair.sentence2;
-      fields.label = value && value.label ? value.label : null;
-      fields.score = value && value.score !== undefined ? value.score : null;
-      fields.unsure = value && value.unsure === true ? true : false;
-      return fields;
-    }
-    if (TASK_DATA.taskTypeKey === 'sequence_labeling') {
-      fields.sequence_labeling_subtype = getExportSequenceSubtype(config);
-      /* FR-015i: outputs[] configs no longer carry `subtype`, so branch on
-         the annotation value's actual shape — aspect-style results carry
-         `aspects[]`, entity-style results carry `entities[]`. */
-      if (value && Array.isArray(value.aspects)) {
-        fields.original_sentence = (conditions ? conditions.lang : state.lang) === 'en' ? sample.textEn : sample.textZh;
-        fields.corrected_sentence = value && value.corrected_sentence ? value.corrected_sentence : fields.original_sentence;
-        fields.aspects = value && value.aspects ? value.aspects.slice() : [];
-        fields.aspects_summary = fields.aspects.join(', ');
-      } else if (value ? Array.isArray(value.spans) : taskHasSequenceTaggingOutput()) {
-        /* FR-020(6): the result-field split reads the annotation value's own
-           structure, never the task config -- a `spans[]` value is carried by
-           FR-020, an `entities[]` value stays on FR-015i-3 even when the task
-           declares a sequence_tagging output. A row with no submission at all
-           has no structure to read, so it falls back to the declared output
-           type and still derives a full-length all-O sequence.
-           FR-020(1)/SC-045: single derivation entry point -- no prefix
-           concatenation, no span/token boundary logic, no second scheme
-           table is reimplemented here. D3: tokens/tokenizer are looked up
-           from seed data by sampleId, never computed on this page. */
-        var callOptions = seqOptions || {};
-        if (callOptions.token_unit === 'word' && callOptions.tokenizerEngine) {
-          var seed = ((window.LabelSuiteTaskDetailData || {}).SEQ_TAGGING_TOKENIZER_SEEDS || {})[callOptions.tokenizerEngine] || {};
-          callOptions = Object.assign({}, callOptions, {
-            tokenizer: { engine: callOptions.tokenizerEngine, version: seed.version },
-            tokens: (seed.tokensBySample || {})[sample.sampleId] || []
-          });
-        }
-        var seqResult = window.LabelSuiteSpanTaggingExport.deriveSequence(
-          sample.textZh,
-          value && Array.isArray(value.spans) ? value.spans : [],
-          callOptions
-        );
-        /* D5: blocked must be checked before reading any other field -- the
-           module's blocked result carries no `tags`/`expansions`. */
-        if (seqResult.blocked) {
-          if (state.arSeqExportRun) state.arSeqExportRun.blocked = true;
-          return fields;
-        }
-        fields.tags = seqResult.tags;
-        fields.tagging_scheme = seqResult.tagging_scheme;
-        fields.token_unit = seqResult.token_unit;
-        if (seqResult.token_unit === 'word' && state.arSeqExportRun) {
-          fields.tokenizer = seqResult.tokenizer;
-          fields.alignment_mode = seqResult.alignment_mode;
-          fields.expanded_span_count = seqResult.expanded_span_count;
-          state.arSeqExportRun.tokenizer = seqResult.tokenizer;
-          state.arSeqExportRun.alignmentMode = seqResult.alignment_mode;
-          state.arSeqExportRun.expandedSpanCount += seqResult.expanded_span_count;
-          state.arSeqExportRun.expansions = state.arSeqExportRun.expansions.concat(seqResult.expansions);
-        }
-      } else {
-        fields.entities = value && value.entities ? cloneExportValue(value.entities) : [];
-        fields.entities_summary = fields.entities.map(function(entity) {
-          return entity.type + ':' + entity.text;
-        }).join(', ');
-      }
-      return fields;
+    fields.tags = seqResult.tags;
+    if (seqResult.token_unit === 'word') {
+      context.run.tokenizer = seqResult.tokenizer;
+      context.run.alignmentMode = seqResult.alignment_mode;
+      context.run.expandedSpanCount += seqResult.expanded_span_count;
+      context.run.expansions = context.run.expansions.concat(seqResult.expansions);
     }
     return fields;
   }
 
-  function buildExportAnnotationRecord(sample, annotation, sampleIndex, annotationIndex, config, seqOptions, conditions) {
-    var annotationId = 'ann-' + sample.sampleId + '-' + (annotationIndex + 1);
-    var taskFields = buildTaskSpecificExportFields(sample, annotation, config, seqOptions, conditions);
-    /* D1: the JSON format records tagging_scheme/token_unit/tokenizer/
-       alignment_mode/expanded_span_count at the manifest level only;
-       JSON-MIN (buildJsonMinExportPayload) is the flat format that repeats
-       them per row instead. */
-    delete taskFields.tagging_scheme;
-    delete taskFields.token_unit;
-    delete taskFields.tokenizer;
-    delete taskFields.alignment_mode;
-    delete taskFields.expanded_span_count;
-    var record = {
-      annotation_id: annotationId,
-      annotator_id: getAnnotatorId(annotation.annotator),
-      annotator_name: annotation.annotator,
-      submitted_at: annotation.submittedAt || null,
-      lead_time_seconds: null,
-      is_draft: sample.status === 'draft',
-      result: Object.assign(
-        {},
-        cloneExportValue(annotation.value) || {},
-        taskFields
-      )
-    };
-    /* FR-023(3): a leader-adjudicated item is distinguishable from an arbiter's. */
-    if (getAnnotationArbitrations(annotation).some(function(arbitration) { return arbitration.source === 'leader'; })) {
-      record.finalization_source = 'leader_adjudication';
-    }
-    return record;
+  /* §匯出 第 22、26 條: the result columns of the stored output types and no
+     others (#770 G11). */
+  function buildOutputExportFields(sample, value, conditions, seqOptions, run) {
+    var fields = {};
+    (TASK_DATA.outputs || []).forEach(function(output) {
+      Object.assign(fields, getOutputHandler(output).fields(getOutputAnswer(output, value, sample), {
+        output: output, sample: sample, value: value, lang: conditions.lang, seqOptions: seqOptions, run: run
+      }));
+    });
+    if (isPairTask()) fields.unsure = Boolean(value && value.unsure);
+    return fields;
   }
 
-  /* Issue singyichen/label-suite#800/FR-021(6): getArFilteredSamples() returning zero rows means
-     the samples.map()/forEach() loops in buildJsonExportPayload and
-     buildJsonMinExportPayload never run, so buildTaskSpecificExportFields's
-     single deriveSequence call site (SC-045) never executes and
-     state.arSeqExportRun.blocked stays false regardless of whether the
-     recorded tokenizer engine is actually available. Reusing that same call
-     site with a synthetic empty sample/annotation keeps the blocked decision
-     coming from the module's own return value (D5) -- this page still never
-     inspects the tokenizer fields itself. */
-  function ensureArSeqExportProbeChecksTokenizer(samples, seqOptions, conditions) {
-    if (samples.length > 0) return;
-    if (!seqOptions || seqOptions.token_unit !== 'word') return;
-    var probeSample = { sampleId: '__ar_seq_export_probe__', textZh: '', textEn: '' };
-    var probeAnnotation = { annotator: '__ar_seq_export_probe__', value: null, reviewStatus: 'pending' };
-    buildTaskSpecificExportFields(probeSample, probeAnnotation, getExportConfigData(), seqOptions, conditions);
+  /* §匯出 第 24 條: what the reviewer changed, next to what the annotator
+     submitted. Only the output types the correction covers are listed. */
+  function buildCorrectionFields(review, sample, conditions) {
+    if (review.decision !== 'modified') return null;
+    var fields = {};
+    (TASK_DATA.outputs || []).forEach(function(output) {
+      if (review.outputKey && review.outputKey !== output.type) return;
+      var answer = getOutputAnswer(output, review.result, sample);
+      if (answer === undefined) return;
+      Object.assign(fields, getOutputHandler(output).fields(answer, {
+        output: output, sample: sample, value: review.result, lang: conditions.lang, isCorrection: true
+      }));
+    });
+    return fields;
+  }
+
+  function getExportAnnotationId(sample, annotation) {
+    return 'ann-' + sample.sampleId + '-' + (sample.annotations.indexOf(annotation) + 1);
+  }
+
+  function getSubmittedAnnotations(sample) {
+    return sample.annotations.filter(function(annotation) { return Boolean(annotation.submittedAt); });
+  }
+
+  function isLeaderAdjudicated(annotation) {
+    return getAnnotationArbitrations(annotation).some(function(arbitration) { return arbitration.source === 'leader'; });
   }
 
   /* Config-driven (constitution: Generalization-First) — one record per
@@ -12568,156 +12935,175 @@ function interpolate(template, payload) {
     });
   }
 
-  /* D1: `conditions` is the sole source of the filter/time/actor/language
-     values that determine this file's content -- the export-button path
-     passes one built from live state (buildArConditionsFromState), the
-     redownload path (task 1.5) passes one rebuilt from a stored snapshot.
-     No `state.*` is read directly below. */
-  function buildJsonExportPayload(samples, conditions, seqOptions) {
-    var c = conditions || buildArConditionsFromState();
-    var config = getExportConfigData();
+  function getExportTaskName(conditions) {
+    return conditions.lang === 'en' ? TASK_DATA.taskNameEn : TASK_DATA.taskNameZh;
+  }
+
+  /* 說明區, shared by both formats (§匯出 第 9、19、29 條). A file with no rows
+     still names its format version, who asked for it and its rounds. */
+  function buildExportManifest(format, samples, conditions, seqOptions) {
     var manifest = {
       task_id: TASK_DATA.taskId,
-      task_name: getCurrentTaskName(),
-      task_type: TASK_DATA.taskTypeKey,
-      export_format: 'json',
-      exported_at: c.exportedAt,
-      exported_by: c.exportedBy,
-      schema_version: '1.1.0',
-      run_stage: c.runStage,
-      isolation_enabled: TASK_DATA.isolationEnabled,
-      sampling_mode: TASK_DATA.samplingMode,
-      sampling_value: TASK_DATA.samplingValue,
-      applied_iaa_metrics: getAppliedIaaMetrics(c.lang),
-      sample_snapshot_id: getExportSampleSnapshotId(c.runStage),
-      excluded_annotation_assignments: getExcludedExportMetadata(c.runStage),
+      task_name: getExportTaskName(conditions),
+      task_categories: (TASK_DATA.taskCategories || []).slice(),
+      task_input_types: (TASK_DATA.taskInputTypes || []).slice(),
+      output_types: (TASK_DATA.outputs || []).map(function(output) { return output.type; }),
+      export_format: format,
+      exported_at: conditions.exportedAt,
+      exported_by: conditions.exportedBy,
+      schema_version: '2.0.0',
+      run_stage: getRoundsStage(conditions.rounds),
+      rounds: buildExportRoundRecords(samples, conditions),
       applied_filters: {
-        run_stage: c.runStage,
-        submission_status: c.submissionStatus,
-        annotators: c.annotatorScope === 'all' ? [] : [c.annotatorScope]
+        submission_status: conditions.submissionStatus,
+        annotators: conditions.annotatorScope.slice(),
+        reviewer: conditions.reviewerScope,
+        review_status: conditions.reviewStatusScope
       }
     };
-    /* AC-1.10 / D1: the character path records tagging_scheme/token_unit in
-       the manifest; it MUST NOT gain a tokenizer/alignment_mode/expanded_span_count
-       key -- those only exist on the word path. */
+    /* AC-1.10: the character path MUST NOT gain a tokenizer/alignment_mode/
+       expanded_span_count key -- those only exist on the word path. */
     if (seqOptions) {
       manifest.tagging_scheme = seqOptions.tagging_scheme;
       manifest.token_unit = seqOptions.token_unit;
     }
-    var items = samples.map(function(sample, sampleIndex) {
-      return {
-        task_id: TASK_DATA.taskId,
-        task_name: getCurrentTaskName(),
-        task_type: TASK_DATA.taskTypeKey,
-        run_stage: sample.stage,
-        sample_snapshot_id: getExportSampleSnapshotId(sample.stage),
-        sample_id: sample.sampleId,
-        source_data: buildExportSourceData(sample, config, c),
-        annotation_status: sample.status,
-        review_status: sample.annotations.every(function(annotation) { return annotation.reviewStatus === 'finalized'; }) ? 'finalized' : 'pending',
-        created_at: sample.completedAt || null,
-        updated_at: sample.completedAt || null,
-        annotations: sample.annotations.map(function(annotation, annotationIndex) {
-          return buildExportAnnotationRecord(sample, annotation, sampleIndex, annotationIndex, config, seqOptions, c);
-        }),
-        reviews: sample.annotations.map(function(annotation, annotationIndex) {
-          return buildExportReviewData(annotation, sample.sampleId + '-' + (annotationIndex + 1));
-        })
-      };
-    });
-    /* AC-1.11/D1: the word path's tokenizer/alignment_mode/expanded_span_count
-       come from state.arSeqExportRun -- the same accumulator
-       buildTaskSpecificExportFields just populated while building `items`
-       above, so the manifest's file-level total is exactly the number of
-       expansions this same pass produced (task 2.4 point 4). */
-    if (seqOptions && seqOptions.token_unit === 'word' && state.arSeqExportRun) {
-      manifest.tokenizer = state.arSeqExportRun.tokenizer;
-      manifest.alignment_mode = state.arSeqExportRun.alignmentMode;
-      manifest.expanded_span_count = state.arSeqExportRun.expandedSpanCount;
-    }
+    return manifest;
+  }
+
+  function buildExportSampleHead(sample, conditions) {
+    var roundId = getSampleRoundId(sample);
     return {
-      manifest: manifest,
-      items: items
+      task_id: TASK_DATA.taskId,
+      task_name: getExportTaskName(conditions),
+      run_stage: sample.stage,
+      round_id: roundId,
+      trial_round: sample.stage === 'dry' ? Number(roundId.slice(1)) : null,
+      sample_snapshot_id: getExportSampleSnapshotId(roundId),
+      sample_id: sample.sampleId,
+      source_data: buildExportSourceData(sample, conditions),
+      annotation_status: sample.status
     };
   }
 
-  function buildJsonMinExportPayload(samples, conditions, seqOptions) {
-    var c = conditions || buildArConditionsFromState();
-    var config = getExportConfigData();
-    var excludedMetadata = getExcludedExportMetadata(c.runStage);
-    var rows = [];
-    samples.forEach(function(sample) {
-      sample.annotations.forEach(function(annotation, annotationIndex) {
-        var taskFields = buildTaskSpecificExportFields(sample, annotation, config, seqOptions, c);
-        var reviewData = buildExportReviewData(annotation, sample.sampleId + '-' + (annotationIndex + 1));
-        rows.push(Object.assign({
-          task_id: TASK_DATA.taskId,
-          task_name: getCurrentTaskName(),
-          task_type: TASK_DATA.taskTypeKey,
-          run_stage: sample.stage,
-          sample_snapshot_id: getExportSampleSnapshotId(sample.stage),
-          sample_id: sample.sampleId,
-          source_data: buildExportSourceData(sample, config, c),
-          annotation_status: sample.status,
-          review_status: annotation.reviewStatus || 'pending',
-          created_at: annotation.submittedAt || null,
-          updated_at: annotation.submittedAt || null,
-          annotation_id: 'ann-' + sample.sampleId + '-' + (annotationIndex + 1),
-          annotator_id: getAnnotatorId(annotation.annotator),
-          annotator_name: annotation.annotator,
-          submitted_at: annotation.submittedAt || null,
-          lead_time_seconds: null,
-          is_draft: sample.status === 'draft',
-          reviewer_id: reviewData.reviewer_id,
-          reviewer_name: reviewData.reviewer_name,
-          reviewed_at: reviewData.reviewed_at,
-          decision: reviewData.decision,
-          corrected_result_summary: reviewData.corrected_result ? getAnnotationResultDisplay({ value: reviewData.corrected_result }, c.lang).tags[0] : null,
-          excluded_annotation_assignments_count: excludedMetadata.reduce(function(sum, item) { return sum + item.sample_count; }, 0),
-          excluded_annotation_assignments_ref: excludedMetadata.map(function(item) { return item.assignment_id; }).join(',')
-        }, taskFields));
+  function buildJsonExportItems(samples, conditions, seqOptions, run) {
+    return samples.map(function(sample) {
+      var submitted = getSubmittedAnnotations(sample);
+      return Object.assign(buildExportSampleHead(sample, conditions), {
+        review_status: submitted.length && submitted.every(function(annotation) { return annotation.reviewStatus === 'finalized'; }) ? 'finalized' : 'pending',
+        created_at: sample.completedAt || null,
+        updated_at: sample.completedAt || null,
+        annotations: submitted.map(function(annotation) {
+          var record = {
+            annotation_id: getExportAnnotationId(sample, annotation),
+            annotator_id: getAnnotatorId(annotation.annotator),
+            annotator_name: annotation.annotator,
+            submitted_at: annotation.submittedAt,
+            lead_time_seconds: null,
+            is_draft: sample.status === 'draft',
+            review_status: annotation.reviewStatus || 'pending',
+            result: buildOutputExportFields(sample, annotation.value, conditions, seqOptions, run)
+          };
+          /* FR-023(3): a leader-adjudicated item is distinguishable from an arbiter's. */
+          if (isLeaderAdjudicated(annotation)) record.finalization_source = 'leader_adjudication';
+          return record;
+        }),
+        reviews: flattenAnswers(submitted.map(function(annotation) {
+          return (annotation.reviews || []).map(function(review, index) {
+            return {
+              review_id: getExportAnnotationId(sample, annotation).replace('ann-', 'review-') + '-' + (index + 1),
+              annotation_id: getExportAnnotationId(sample, annotation),
+              reviewer_id: review.reviewer,
+              reviewer_name: reviewerDisplayName(review.reviewer),
+              reviewed_at: review.reviewedAt || null,
+              output_type: review.outputKey || null,
+              decision: review.decision,
+              corrected_result: buildCorrectionFields(review, sample, conditions)
+            };
+          });
+        }))
       });
     });
-    /* FR-020(3)/FR-020(4): expanded_span_count is metadata of the export
-       itself (the file-level total also shown in the expansion summary and,
-       for JSON, the manifest), not a per-annotation count -- every row must
-       carry the same total so JSON-MIN alone stays reproducible. Stamp it
-       after the loop, once state.arSeqExportRun holds the fully accumulated
-       total, mirroring how buildJsonExportPayload reads it after building
-       `items` above. */
-    if (seqOptions && seqOptions.token_unit === 'word' && state.arSeqExportRun) {
-      rows.forEach(function(row) {
-        row.expanded_span_count = state.arSeqExportRun.expandedSpanCount;
-      });
-    }
-    return rows;
   }
 
-  /* D2: exported_at is decided once by the caller's conditions object and
-     reused for both the manifest field and the filename stamp -- previously
-     this function called `new Date()` a second time here, so the same
-     export could carry two different timestamps across a second boundary. */
-  function downloadArExport(format, conditions, seqOptions) {
-    var c = conditions || buildArConditionsFromState();
-    var samples = getArFilteredSamples(c);
-    var payload = format === 'json' ? buildJsonExportPayload(samples, c, seqOptions) : buildJsonMinExportPayload(samples, c, seqOptions);
-    var stamp = c.exportedAt.slice(0, 19).replace(/[:T]/g, '-');
-    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
+  /* §匯出 第 28 條: one row per submission, the review summary on the same row. */
+  function buildJsonMinExportRows(samples, conditions, seqOptions, run) {
+    return flattenAnswers(samples.map(function(sample) {
+      return getSubmittedAnnotations(sample).map(function(annotation) {
+        var reviews = annotation.reviews || [];
+        var last = reviews[reviews.length - 1] || null;
+        var corrections = reviews.filter(function(review) { return review.decision === 'modified'; });
+        var row = Object.assign(buildExportSampleHead(sample, conditions), {
+          review_status: annotation.reviewStatus || 'pending',
+          created_at: annotation.submittedAt,
+          updated_at: annotation.submittedAt,
+          annotation_id: getExportAnnotationId(sample, annotation),
+          annotator_id: getAnnotatorId(annotation.annotator),
+          annotator_name: annotation.annotator,
+          submitted_at: annotation.submittedAt,
+          lead_time_seconds: null,
+          is_draft: sample.status === 'draft',
+          reviewer_id: last ? last.reviewer : null,
+          reviewer_name: last ? reviewerDisplayName(last.reviewer) : null,
+          reviewed_at: last ? last.reviewedAt || null : null,
+          decision: corrections.length ? 'modified' : (last ? last.decision : null),
+          corrected_result_summary: corrections.map(function(review) {
+            return formatReviewResult(review, sample, conditions.lang);
+          }).join(' | ') || null
+        }, buildOutputExportFields(sample, annotation.value, conditions, seqOptions, run));
+        if (isLeaderAdjudicated(annotation)) row.finalization_source = 'leader_adjudication';
+        return row;
+      });
+    }));
+  }
+
+  /* Builds one export file: its name, its content and how many main entries it
+     holds (samples in JSON, submissions in JSON-MIN). `blocked` means no file --
+     the shared module refused the tokenizer (AC-1.12), which it is asked about
+     even when no sample is left (singyichen/label-suite#800). */
+  function buildArExportFile(format, conditions, seqOptions) {
+    var samples = getArFilteredSamples(conditions);
+    var run = { blocked: false, tokenizer: null, alignmentMode: null, expandedSpanCount: 0, expansions: [] };
+    var manifest = buildExportManifest(format, samples, conditions, seqOptions);
+    var entries = (format === 'json' ? buildJsonExportItems : buildJsonMinExportRows)(samples, conditions, seqOptions, run);
+    if (seqOptions && seqOptions.token_unit === 'word') {
+      if (!run.tokenizer) buildSequenceExportFields([], { sample: { sampleId: '', textZh: '' }, seqOptions: seqOptions, run: run });
+      if (run.blocked) return { blocked: true, run: run };
+      manifest.tokenizer = run.tokenizer;
+      manifest.alignment_mode = run.alignmentMode;
+      manifest.expanded_span_count = run.expandedSpanCount;
+    }
+    /* FR-020(3)/(4): the flat format repeats the file-level sequence settings on
+       every row, so a row alone stays reproducible. */
+    if (seqOptions && format !== 'json') {
+      entries.forEach(function(row) {
+        ['tagging_scheme', 'token_unit', 'tokenizer', 'alignment_mode', 'expanded_span_count'].forEach(function(key) {
+          if (manifest[key] !== undefined) row[key] = manifest[key];
+        });
+      });
+    }
+    manifest.record_count = entries.length;
+    var payload = { manifest: manifest };
+    payload[format === 'json' ? 'items' : 'rows'] = entries;
+    return {
+      blocked: false,
+      run: run,
+      count: entries.length,
+      fileName: TASK_DATA.taskId + '-' + format + '-' + conditions.exportedAt.slice(0, 19).replace(/[:T]/g, '-') + '.json',
+      content: JSON.stringify(payload, null, 2)
+    };
+  }
+
+  function downloadArExportFile(file) {
+    var url = URL.createObjectURL(new Blob([file.content], { type: 'application/json' }));
     var link = document.createElement('a');
-    var suffix = format === 'json' ? 'json' : 'json-min';
     link.href = url;
-    link.download = TASK_DATA.taskId + '-' + suffix + '-' + stamp + '.json';
+    link.download = file.fileName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     setTimeout(function() { URL.revokeObjectURL(url); }, 0);
-    return c.exportedAt;
   }
 
-  /* Both export buttons ran byte-identical bodies apart from the format
-     string, the history label and the toast key; the duplication made any
-     change to export-history bookkeeping a two-place edit. */
   // Export is project_leader only (014 FR-024 / FR-009a; admin-007 dataset.export).
   // Strict equality: any other role value means no export (singyichen/label-suite#1265).
   function canExportResults() {
@@ -12768,53 +13154,96 @@ function interpolate(template, payload) {
     });
   }
 
-  function performArExport(format, seqOptions) {
-    if (!canStartNewExport()) return;
-    var conditions = buildArConditionsFromState();
-    var samples = getArFilteredSamples(conditions);
-    var exportedAt = downloadArExport(format, conditions, seqOptions);
-    var exportType = (conditions.submissionStatus === 'all' && conditions.annotatorScope === 'all' && conditions.runStage === 'all' && conditions.reviewerScope === 'all' && conditions.reviewStatusScope === 'all') ? 'full' : 'filtered';
-    if (!TASK_DATA.exportHistory) TASK_DATA.exportHistory = [];
-    /* FR-021(3)/D2: reviewer/review-status filters, the full-precision
-       export time, the exporter and the interface language are the
-       remaining values that determine this file's content but were not
-       previously on the snapshot -- FR-021(6)/D3 disables "download" when
-       any of them (or the pre-existing fields above) is missing. */
-    var conditionsSnapshot = {
+  /* §匯出 第 11、13 條: the right to export is checked again at every download.
+     `?sim_export_denied=1` simulates it being withdrawn after the page opened. */
+  function hasExportPermissionNow() {
+    return canExportResults() && new URLSearchParams(window.location.search).get('sim_export_denied') !== '1';
+  }
+
+  /* One row of the record table together with the file it stands for (#770 G9):
+     a repeated download hands over `file` as it is. `conditionsSnapshot` is kept
+     for audit only (第 17 條) and never rebuilds a file. */
+  function buildArExportRecord(format, conditions, seqOptions, file) {
+    var narrowed = conditions.submissionStatus !== 'all' || conditions.annotatorScope.length > 0 ||
+      conditions.reviewerScope !== 'all' || conditions.reviewStatusScope !== 'all' ||
+      conditions.rounds.length < getExportRounds().length;
+    var snapshot = {
       export_format: format,
-      run_stage: conditions.runStage,
+      run_stage: getRoundsStage(conditions.rounds),
+      rounds: conditions.rounds.slice(),
       submission_status: conditions.submissionStatus,
-      annotator_scope: conditions.annotatorScope,
+      annotator_scope: conditions.annotatorScope.slice(),
       reviewer_scope: conditions.reviewerScope,
       review_status_scope: conditions.reviewStatusScope,
       exported_at: conditions.exportedAt,
       exported_by: conditions.exportedBy,
-      lang: conditions.lang,
-      excluded_annotation_assignments: getExcludedExportMetadata(conditions.runStage)
+      lang: conditions.lang
     };
-    /* AC-1.10/task 2.4 point 5: recorded on the conditions snapshot so the
-       export-history row shows which scheme/unit (and, on the word path,
-       which tokenizer engine) produced that download. */
     if (seqOptions) {
-      conditionsSnapshot.tagging_scheme = seqOptions.tagging_scheme;
-      conditionsSnapshot.token_unit = seqOptions.token_unit;
-      if (seqOptions.token_unit === 'word') {
-        conditionsSnapshot.tokenizer_engine = seqOptions.tokenizerEngine;
-      }
+      snapshot.tagging_scheme = seqOptions.tagging_scheme;
+      snapshot.token_unit = seqOptions.token_unit;
+      if (seqOptions.token_unit === 'word') snapshot.tokenizer_engine = seqOptions.tokenizerEngine;
     }
-    TASK_DATA.exportHistory.unshift({
-      exportedAt: exportedAt.slice(0, 16).replace('T', ' '),
-      exportType: exportType,
-      stage: conditions.runStage,
-      count: samples.length,
-      scope: conditions.annotatorScope === 'all' ? '__all__' : conditions.annotatorScope,
-      exportedBy: getExportedByName(),
+    return {
+      exportedAt: conditions.exportedAt.slice(0, 16).replace('T', ' '),
+      exportType: narrowed ? 'filtered' : 'full',
+      stage: snapshot.run_stage,
+      count: file.count,
+      annotators: conditions.annotatorScope.slice(),
+      exportedBy: conditions.exportedBy,
       format: format === 'json' ? 'JSON' : 'JSON-MIN',
-      conditionsSnapshot: conditionsSnapshot
+      file: { fileName: file.fileName, content: file.content },
+      conditionsSnapshot: snapshot
+    };
+  }
+
+  function getDefaultSeqOptions() {
+    var seq = window.LabelSuiteSpanTaggingExport;
+    return taskHasSequenceTaggingOutput()
+      ? { tagging_scheme: seq.EXPORT_DEFAULT_TAGGING_SCHEME, token_unit: seq.EXPORT_DEFAULT_TOKEN_UNIT }
+      : null;
+  }
+
+  /* DEFAULT_EXPORT_HISTORY for a task simulated as completed. A task completed on
+     this page has a stored status and starts with no records of its own. */
+  function seedArExportHistory() {
+    if (TASK_DATA.status !== 'completed' || readPersistedTaskRecord(TASK_DATA.taskId).status ||
+      TASKS_WITHOUT_EXPORT_HISTORY.indexOf(TASK_DATA.taskId) !== -1) return;
+    var roundIds = getExportRounds().map(function(round) { return round.id; });
+    TASK_DATA.exportHistory = DEFAULT_EXPORT_HISTORY.map(function(seed) {
+      var conditions = {
+        rounds: roundIds.filter(function(id) {
+          return seed.rounds === 'all' || (id === 'official') === (seed.rounds === 'official');
+        }),
+        submissionStatus: 'all',
+        annotatorScope: seed.oneAnnotator ? getArAnnotators().slice(0, 1) : [],
+        reviewerScope: 'all',
+        reviewStatusScope: 'all',
+        lang: 'zh',
+        exportedAt: new Date(Date.now() - seed.daysAgo * 86400000).toISOString(),
+        exportedBy: getExportedByName()
+      };
+      var seqOptions = getDefaultSeqOptions();
+      var record = buildArExportRecord(seed.format, conditions, seqOptions, buildArExportFile(seed.format, conditions, seqOptions));
+      return Object.assign(record, { state: seed.state || '', refusal: seed.refusal || '' });
     });
+  }
+
+  /* §匯出 第 10 條: the threshold itself is not a figure of this page, and the demo
+     data is far below any, so `?sim_export_background=1` sends an export to the
+     background. The file is fixed when the export is made either way. */
+  function performArExport(format, conditions, seqOptions, file) {
+    var background = new URLSearchParams(window.location.search).get('sim_export_background') === '1';
+    var record = buildArExportRecord(format, conditions, seqOptions, file);
+    if (background) record.state = 'processing';
+    else downloadArExportFile(record.file);
+    TASK_DATA.exportHistory.unshift(record);
+    state.arExportPage = 1;
     renderArExportHistory();
-    showToast(format === 'json' ? t('toastExportJson') : t('toastExportJsonMin'));
-    trackEvent('prototype_ar_export', { format: format, stage: conditions.runStage });
+    if (background) showToast(t('toastExportBackground'), 'info');
+    else showToast(format === 'json' ? t('toastExportJson') : t('toastExportJsonMin'));
+    trackEvent('prototype_ar_export', { format: format, stage: record.stage });
+    return !background;
   }
 
   /* FR-020(2): dialog visibility is config-driven (constitution:
@@ -12889,28 +13318,43 @@ function interpolate(template, payload) {
     toggle.id = 'arSeqExportExpansionToggle';
     toggle.className = 'btn btn-secondary';
     toggle.textContent = interpolate(t('arSeqExportExpansionToggleTpl'), { count: count });
+    toggle.setAttribute('aria-expanded', 'false');
     var list = document.createElement('div');
     list.id = 'arSeqExportExpansionList';
     list.classList.add('hidden');
-    (run.expansions || []).forEach(function(expansion) {
-      var item = document.createElement('div');
-      item.className = 'ar-seq-expansion-item';
-      var original = document.createElement('span');
-      original.className = 'ar-seq-expansion-original';
-      original.textContent = expansion.original_text;
-      var expanded = document.createElement('span');
-      expanded.className = 'ar-seq-expansion-expanded';
-      expanded.textContent = expansion.expanded_text;
-      var delta = document.createElement('span');
-      delta.className = 'ar-seq-expansion-delta';
-      delta.textContent = 'Δ' + expansion.start_delta + ' / Δ' + expansion.end_delta;
-      item.appendChild(original);
-      item.appendChild(expanded);
-      item.appendChild(delta);
-      list.appendChild(item);
+    var table = document.createElement('table');
+    table.className = 'impact-table';
+    var head = document.createElement('tr');
+    ['arSeqExpansionOriginal', 'arSeqExpansionExpanded', 'arSeqExpansionDelta'].forEach(function(key) {
+      var th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = t(key);
+      head.appendChild(th);
     });
+    var thead = document.createElement('thead');
+    thead.appendChild(head);
+    table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    (run.expansions || []).forEach(function(expansion) {
+      var row = document.createElement('tr');
+      row.className = 'ar-seq-expansion-item';
+      [
+        ['ar-seq-expansion-original', expansion.original_text],
+        ['ar-seq-expansion-expanded', expansion.expanded_text],
+        ['ar-seq-expansion-delta', expansion.start_delta + ' / ' + expansion.end_delta]
+      ].forEach(function(cell) {
+        var td = document.createElement('td');
+        td.className = cell[0];
+        td.textContent = cell[1];
+        row.appendChild(td);
+      });
+      tbody.appendChild(row);
+    });
+    table.appendChild(tbody);
+    list.appendChild(table);
     toggle.addEventListener('click', function() {
-      list.classList.toggle('hidden');
+      var open = list.classList.toggle('hidden') === false;
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
     container.appendChild(toggle);
     container.appendChild(list);
@@ -12930,30 +13374,101 @@ function interpolate(template, payload) {
     notice.classList.remove('hidden');
   }
 
-  /* Confirming closes the dialog; re-opening always resets to the module's
-     default scheme/unit (BIO/character) rather than remembering the last
-     selection, per issue singyichen/label-suite#742 task 1.6 spec. */
-  function openArSeqExportModal(format, triggerEl) {
+  /* §匯出 第 8、31、39 條（#770 G8）：每次匯出都開這一個對話框。序列標註的方案與單位
+     只在任務存了那個輸出類型時出現。重開時一律回到沒有勾選、模組的預設方案與單位。 */
+  function renderArExportRounds() {
+    var list = document.getElementById('arExportRoundList');
+    if (!list) return;
+    clearChildren(list);
+    getExportRounds().forEach(function(round) {
+      var row = document.createElement('label');
+      row.className = 'settings-checkbox-row';
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = round.id;
+      box.setAttribute('aria-describedby', 'arExportRoundsHint');
+      box.addEventListener('change', function() { if (getCheckedExportRounds().length) setArExportRoundsError(false); });
+      row.appendChild(box);
+      row.appendChild(document.createTextNode(round.label));
+      list.appendChild(row);
+    });
+  }
+
+  function getCheckedExportRounds() {
+    return Array.prototype.map.call(document.querySelectorAll('#arExportRoundList input:checked'), function(box) { return box.value; });
+  }
+
+  function setArExportRoundsError(invalid) {
+    document.getElementById('arExportRounds').classList.toggle('error', invalid);
+    document.querySelectorAll('#arExportRoundList input').forEach(function(box) {
+      if (invalid) box.setAttribute('aria-invalid', 'true');
+      else box.removeAttribute('aria-invalid');
+    });
+  }
+
+  function openArExportModal(format, triggerEl) {
     if (!canStartNewExport()) return;
-    state.arSeqExportFormat = format;
+    state.arExportFormat = format;
+    setText('arExportModalTitle', t(format === 'json' ? 'arExportJsonBtn' : 'arExportJsonMinBtn'));
+    renderArExportRounds();
+    setArExportRoundsError(false);
+    document.getElementById('arSeqExportFields').classList.toggle('hidden', !taskHasSequenceTaggingOutput());
     renderArSeqExportOptions();
     updateArSeqExportTokenizerVisibility();
     renderArSeqExportExpansionSummary(null);
     renderArSeqExportBlockedNotice(null);
-    var modal = document.getElementById('arSeqExportModal');
+    var modal = document.getElementById('arExportModal');
     modal.classList.add('show');
     modal.setAttribute('aria-hidden', 'false');
     if (window.LabelSuiteModalFocus) {
-      window.LabelSuiteModalFocus.open(modal, { trigger: triggerEl, onClose: closeArSeqExportModal });
+      window.LabelSuiteModalFocus.open(modal, { trigger: triggerEl, onClose: closeArExportModal });
     }
   }
 
-  function closeArSeqExportModal() {
-    var modal = document.getElementById('arSeqExportModal');
+  function closeArExportModal() {
+    var modal = document.getElementById('arExportModal');
     modal.classList.remove('show');
     modal.setAttribute('aria-hidden', 'true');
-    state.arSeqExportFormat = null;
+    state.arExportFormat = null;
     if (window.LabelSuiteModalFocus) window.LabelSuiteModalFocus.close(modal);
+  }
+
+  function confirmArExport() {
+    if (!canStartNewExport()) return;
+    var rounds = getCheckedExportRounds();
+    if (!rounds.length) {
+      setArExportRoundsError(true);
+      document.querySelector('#arExportRoundList input').focus();
+      return;
+    }
+    if (!hasExportPermissionNow()) {
+      closeArExportModal();
+      showToast(t('errPermissionDenied'), true);
+      return;
+    }
+    var format = state.arExportFormat;
+    var seqOptions = null;
+    if (taskHasSequenceTaggingOutput()) {
+      seqOptions = {
+        tagging_scheme: document.getElementById('arSeqExportSchemeSelect').value,
+        token_unit: document.getElementById('arSeqExportUnitSelect').value
+      };
+      if (seqOptions.token_unit === 'word') seqOptions.tokenizerEngine = document.getElementById('arSeqExportTokenizerSelect').value;
+    }
+    var conditions = Object.assign(buildArConditionsFromState(), { rounds: rounds });
+    var file = buildArExportFile(format, conditions, seqOptions);
+    renderArSeqExportExpansionSummary(null);
+    /* AC-1.12: no file and no record; the dialog stays open so the user can
+       switch back to character in the same dialog. */
+    renderArSeqExportBlockedNotice(file.blocked ? t('arSeqExportBlockedTokenizerVersion') : null);
+    if (file.blocked) return;
+    var delivered = performArExport(format, conditions, seqOptions, file);
+    /* AC-1.11: stay open only while there is an expansion summary to read. */
+    if (delivered && file.run.expandedSpanCount) {
+      renderArSeqExportExpansionSummary(file.run);
+      return;
+    }
+    closeArExportModal();
   }
 
   function getArExportStageLabel(stage) {
@@ -12962,80 +13477,39 @@ function interpolate(template, payload) {
     return t('arStageBoth');
   }
 
-  /* FR-021(6)/D3: "download" is only enabled when the row's snapshot has
-     every field a redownload needs to rebuild the exact same file -- no
-     default-filling from the current screen. sequence_tagging tasks also
-     need the scheme/unit (and, for word units, the tokenizer engine)
-     recorded by FR-020(3). */
-  function isArExportSnapshotComplete(snapshot) {
-    if (!snapshot) return false;
-    var requiredBaseFields = ['export_format', 'run_stage', 'submission_status', 'annotator_scope', 'reviewer_scope', 'review_status_scope', 'exported_at', 'exported_by', 'lang'];
-    for (var i = 0; i < requiredBaseFields.length; i++) {
-      if (snapshot[requiredBaseFields[i]] == null) return false;
-    }
-    if (taskHasSequenceTaggingOutput()) {
-      if (!snapshot.tagging_scheme || !snapshot.token_unit) return false;
-      if (snapshot.token_unit === 'word' && !snapshot.tokenizer_engine) return false;
-    }
-    return true;
+  /* §匯出 第 18 條: the file is kept for 30 days from the export itself; pressing
+     「下載」 again does not extend it. */
+  var EXPORT_FILE_RETENTION_DAYS = 30;
+
+  function isArExportExpired(record) {
+    return Date.now() - Date.parse(record.conditionsSnapshot.exported_at) > EXPORT_FILE_RETENTION_DAYS * 86400000;
   }
 
-  /* FR-021(1)(2)(5): rebuilds a past export from its stored conditions
-     snapshot only -- never reads a live `state.ar*` filter or the dialog's
-     current selections, never opens #arSeqExportModal, never writes a new
-     TASK_DATA.exportHistory row, and reuses downloadArExport/
-     buildJsonExportPayload/buildJsonMinExportPayload (D1) so
-     deriveSequence keeps its single call site (SC-045). The caller (see
-     renderArExportHistory) only wires this up when
-     isArExportSnapshotComplete() is true. */
+  /* §匯出 第 13–16 條: the permission of this moment first, then the file. */
+  var EXPORT_REFUSAL_KEYS = {
+    no_permission: 'arExportRefusedPermission',
+    expired: 'arExportRefusedExpired',
+    revoked: 'arExportRefusedRevoked',
+    source_deleted: 'arExportRefusedSourceDeleted',
+    integrity_failed: 'arExportRefusedIntegrity'
+  };
+
+  function getArExportRefusal(record) {
+    if (!hasExportPermissionNow()) return 'no_permission';
+    if (isArExportExpired(record)) return 'expired';
+    return record.refusal || '';
+  }
+
+  /* §匯出 第 11、12 條（#770 G9）：交付匯出當下存的那一份，不開對話框、不套用目前的
+     篩選，也不新增紀錄。 */
   function redownloadArExportRecord(record) {
-    if (!canExportResults()) return;
-    var snapshot = record.conditionsSnapshot;
-    var conditions = {
-      runStage: snapshot.run_stage,
-      submissionStatus: snapshot.submission_status,
-      annotatorScope: snapshot.annotator_scope,
-      reviewerScope: snapshot.reviewer_scope,
-      reviewStatusScope: snapshot.review_status_scope,
-      lang: snapshot.lang,
-      exportedAt: snapshot.exported_at,
-      exportedBy: snapshot.exported_by
-    };
-    var seqOptions = null;
-    if (snapshot.tagging_scheme && snapshot.token_unit) {
-      seqOptions = { tagging_scheme: snapshot.tagging_scheme, token_unit: snapshot.token_unit };
-      if (snapshot.token_unit === 'word') seqOptions.tokenizerEngine = snapshot.tokenizer_engine;
-    }
-    var format = snapshot.export_format;
-    if (seqOptions && seqOptions.token_unit === 'word') {
-      /* FR-021(6)/D4: a probe pass mirrors arSeqExportConfirmBtn's pattern
-         (:10600) -- blocked is decided only by the shared module's return
-         value (SC-045's single deriveSequence call site), never by this
-         page inspecting the snapshot's tokenizer fields itself. The probe
-         accumulator is discarded before any real download. */
-      var probeSamples = getArFilteredSamples(conditions);
-      state.arSeqExportRun = { blocked: false, tokenizer: null, alignmentMode: null, expandedSpanCount: 0, expansions: [] };
-      /* Issue singyichen/label-suite#800: probeSamples can legitimately be empty (the snapshot's
-         own filter conditions re-derive to zero rows) -- without this, the
-         map()/forEach() below never runs and the block check is skipped. */
-      ensureArSeqExportProbeChecksTokenizer(probeSamples, seqOptions, conditions);
-      if (format === 'json') { buildJsonExportPayload(probeSamples, conditions, seqOptions); }
-      else { buildJsonMinExportPayload(probeSamples, conditions, seqOptions); }
-      var blocked = state.arSeqExportRun.blocked;
-      state.arSeqExportRun = null;
-      if (blocked) {
-        showToast(interpolate(t('arSeqExportRedownloadBlockedTokenizer'), { engine: seqOptions.tokenizerEngine }), true);
-        return;
-      }
-      /* D5: the word path's manifest tokenizer/alignment_mode/
-         expanded_span_count come from state.arSeqExportRun, same as a live
-         export -- but redownload MUST NOT render the expansion summary. */
-      state.arSeqExportRun = { blocked: false, tokenizer: null, alignmentMode: null, expandedSpanCount: 0, expansions: [] };
-      downloadArExport(format, conditions, seqOptions);
-      state.arSeqExportRun = null;
+    if (record.state === 'processing') return;
+    var refusal = getArExportRefusal(record);
+    if (refusal) {
+      showToast(t(EXPORT_REFUSAL_KEYS[refusal]), true);
       return;
     }
-    downloadArExport(format, conditions, seqOptions);
+    downloadArExportFile(record.file);
   }
 
   function renderArExportHistory() {
@@ -13059,11 +13533,12 @@ function interpolate(template, payload) {
       var tr = document.createElement('tr');
       var typeLabel = record.exportType === 'filtered' ? t('arExportTypeFiltered') : t('arExportTypeFull');
       var stageLabel = getArExportStageLabel(record.stage);
-      var scopeText = record.scope === '__all__' ? t('arExportScopeAll') : record.scope;
+      var scopeText = t(record.annotators.length ? 'arExportScopeAnnotators' : 'arExportScopeAll');
       [record.exportedAt, typeLabel, stageLabel, record.count.toLocaleString(), scopeText, record.exportedBy].forEach(function(text, i) {
         var td = document.createElement('td');
         td.textContent = text;
         if (i === 3) td.style.textAlign = 'right';
+        if (i === 4 && record.annotators.length) td.title = record.annotators.join(', ');
         tr.appendChild(td);
       });
       var formatTd = document.createElement('td');
@@ -13077,23 +13552,23 @@ function interpolate(template, payload) {
       dlBtn.className = 'mini-btn mini-btn-primary ar-export-action-btn';
       dlBtn.type = 'button';
       dlBtn.textContent = t('arExportDownload');
-      if (isArExportSnapshotComplete(record.conditionsSnapshot)) {
-        dlBtn.addEventListener('click', function() {
-          redownloadArExportRecord(record);
-        });
-        opsTd.appendChild(dlBtn);
-      } else {
-        // issue singyichen/label-suite#1311: .mini-btn:disabled has pointer-events:none, so the hover reason lives on the wrapper (same pattern as singyichen/label-suite#1129).
-        // ponytail: a disabled button is unfocusable, so keyboard users never see the title; aria-disabled + focusable tooltip if needed.
-        var reason = t('arExportSnapshotMissingTitle');
-        dlBtn.disabled = true;
-        dlBtn.title = reason;
-        var dlTip = document.createElement('span');
-        dlTip.className = 'btn-disabled-tip';
-        dlTip.title = reason;
-        dlTip.appendChild(dlBtn);
-        opsTd.appendChild(dlTip);
+      dlBtn.addEventListener('click', function() { redownloadArExportRecord(record); });
+      var ops = document.createElement('div');
+      ops.className = 'ar-export-ops';
+      ops.appendChild(dlBtn);
+      /* #770 G10: both states switch the button off. An expired one is only
+         aria-disabled, so pressing it still says why (S280). */
+      var statusKey = record.state === 'processing' ? 'arExportStatusProcessing'
+        : (isArExportExpired(record) ? 'arExportStatusExpired' : '');
+      if (statusKey) {
+        if (record.state === 'processing') dlBtn.disabled = true;
+        else dlBtn.setAttribute('aria-disabled', 'true');
+        var statusBadge = document.createElement('span');
+        statusBadge.className = 'badge badge-draft';
+        statusBadge.textContent = t(statusKey);
+        ops.appendChild(statusBadge);
       }
+      opsTd.appendChild(ops);
       tr.appendChild(opsTd);
       body.appendChild(tr);
     });
@@ -14342,11 +14817,20 @@ on('memberProgressSort', 'change', function(e) {
       trackEvent('prototype_ar_filter_changed', { filter: 'status', value: state.arStatus });
     });
 
-    on('arAnnotatorSelect', 'change', function(e) {
-      state.arAnnotator = e.target.value || 'all';
-      state.arPage = 1;
-      renderAnnotationResults();
-      trackEvent('prototype_ar_filter_changed', { filter: 'annotator', value: state.arAnnotator });
+    on('arAnnotatorTrigger', 'click', function() {
+      toggleArAnnotatorMenu(document.getElementById('arAnnotatorMenu').classList.contains('hidden'));
+    });
+    on('arAnnotatorMulti', 'keydown', function(e) {
+      if (e.key !== 'Escape') return;
+      toggleArAnnotatorMenu(false);
+      document.getElementById('arAnnotatorTrigger').focus();
+    });
+    on('arAnnotatorMulti', 'focusout', function(e) {
+      if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) toggleArAnnotatorMenu(false);
+    });
+    document.addEventListener('click', function(e) {
+      var multi = document.getElementById('arAnnotatorMulti');
+      if (multi && !multi.contains(e.target)) toggleArAnnotatorMenu(false);
     });
 
     on('arReviewerSelect', 'change', function(e) {
@@ -14363,79 +14847,13 @@ on('memberProgressSort', 'change', function(e) {
       trackEvent('prototype_ar_filter_changed', { filter: 'review_status', value: state.arReviewStatus });
     });
 
-    on('arExportJsonBtn', 'click', function(e) {
-      if (!canStartNewExport()) return;
-      if (taskHasSequenceTaggingOutput()) { openArSeqExportModal('json', e.currentTarget); return; }
-      performArExport('json');
-    });
-
-    on('arExportJsonMinBtn', 'click', function(e) {
-      if (!canStartNewExport()) return;
-      if (taskHasSequenceTaggingOutput()) { openArSeqExportModal('json-min', e.currentTarget); return; }
-      performArExport('json-min');
-    });
-
+    on('arExportJsonBtn', 'click', function(e) { openArExportModal('json', e.currentTarget); });
+    on('arExportJsonMinBtn', 'click', function(e) { openArExportModal('json-min', e.currentTarget); });
     on('arSeqExportUnitSelect', 'change', updateArSeqExportTokenizerVisibility);
-
-    on('arSeqExportCancelBtn', 'click', function() {
-      closeArSeqExportModal();
-    });
-
-    on('arSeqExportModal', 'click', function(e) {
-      if (e.target.id === 'arSeqExportModal') closeArSeqExportModal();
-    });
-
-    on('arSeqExportConfirmBtn', 'click', function() {
-      var unit = document.getElementById('arSeqExportUnitSelect').value;
-      var format = state.arSeqExportFormat;
-      if (unit === 'word') {
-        var wordOptions = {
-          tagging_scheme: document.getElementById('arSeqExportSchemeSelect').value,
-          token_unit: unit,
-          tokenizerEngine: document.getElementById('arSeqExportTokenizerSelect').value
-        };
-        /* AC-1.12/D5: blocked must be decided before any file is written or
-           any history row recorded. A probe pass runs the same payload
-           builder used for the real download so the derivation stays
-           behind the module's single call site (SC-045); its
-           accumulator is discarded before the real download runs, so the
-           probe's expansion count never bleeds into the real pass's total
-           (task 2.4 point 4). */
-        var probeSamples = getArFilteredSamples();
-        state.arSeqExportRun = { blocked: false, tokenizer: null, alignmentMode: null, expandedSpanCount: 0, expansions: [] };
-        /* Issue singyichen/label-suite#800: probeSamples can legitimately be empty (current
-           filters match no rows) -- without this, the map()/forEach() below
-           never runs and the block check is skipped. */
-        ensureArSeqExportProbeChecksTokenizer(probeSamples, wordOptions, null);
-        if (format === 'json') { buildJsonExportPayload(probeSamples, null, wordOptions); }
-        else { buildJsonMinExportPayload(probeSamples, null, wordOptions); }
-        var blocked = state.arSeqExportRun.blocked;
-        state.arSeqExportRun = null;
-        if (blocked) {
-          renderArSeqExportExpansionSummary(null);
-          renderArSeqExportBlockedNotice(t('arSeqExportBlockedTokenizerVersion'));
-          /* AC-1.12: the dialog stays open so the user can switch back to
-             character in the same dialog -- no closeArSeqExportModal() call
-             on the blocked path. */
-          return;
-        }
-        renderArSeqExportBlockedNotice(null);
-        state.arSeqExportRun = { blocked: false, tokenizer: null, alignmentMode: null, expandedSpanCount: 0, expansions: [] };
-        performArExport(format, wordOptions);
-        renderArSeqExportExpansionSummary(state.arSeqExportRun);
-        state.arSeqExportRun = null;
-        /* AC-1.11: the word path does not auto-close either, so the
-           expansion summary just rendered stays readable. */
-        return;
-      }
-      var seqOptions = {
-        tagging_scheme: document.getElementById('arSeqExportSchemeSelect').value,
-        token_unit: unit
-      };
-      renderArSeqExportExpansionSummary(null);
-      renderArSeqExportBlockedNotice(null);
-      closeArSeqExportModal();
-      performArExport(format, seqOptions);
+    on('arExportCancelBtn', 'click', closeArExportModal);
+    on('arExportConfirmBtn', 'click', confirmArExport);
+    on('arExportModal', 'click', function(e) {
+      if (e.target.id === 'arExportModal') closeArExportModal();
     });
 
     on('arPrevPageBtn', 'click', function() {
@@ -14603,6 +15021,7 @@ on('memberProgressSort', 'change', function(e) {
       return;
     }
     syncStatusFromDryRunProgress();
+    seedArExportHistory();
 
     state.lang = window.LabelSuiteSharedSidebar
       ? window.LabelSuiteSharedSidebar.getStoredLang()
