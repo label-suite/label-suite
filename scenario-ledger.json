@@ -2017,6 +2017,12 @@
       "status": "moved",
       "issue": 1145,
       "note": "Added by a spec change (#1144); no test yet. #1145 stores which columns are protected, which the summary has to respect."
+    },
+    {
+      "id": "05-03-S56",
+      "status": "moved",
+      "issue": 1145,
+      "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
     }
   ]
 }
