@@ -197,6 +197,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 :::note{title="T8 的反例與檢查方式" collapsible}
 - **反例**：`page.locator('.task-row > td:nth-child(3)')`；`await page.waitForTimeout(3000)`；在每個 spec 開頭走一次登入表單
 - **檢查方式**：CI 的 `e2e-checks` job 跑 `pnpm --filter e2e test:static`，`e2e/static/e2e-static-checks.mjs` 在 `*.spec.ts` 與 `shared/**` 裡找 `waitForTimeout(`、`setTimeout(`、`sleep(` 這類固定等待，並在 `e2e/` 中 `playwright.config.ts` 以外的每個檔案找 `localhost`、`127.0.0.1` 與埠號，命中即失敗。CSS locator **待建置**；一個 spec 一條旅程、不各自重新登入沒有機械檢查，靠審查
+- **畫面樣式與原型一致**：不在旅程裡逐項斷言，由 `scripts/compare-prototype-impl.mjs` 比對，做法見 [F6](frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)。它不屬三層測試；CI 只跑這支腳本自己的單元與瀏覽器測試，那兩者通過不代表某個畫面和原型一致，證據是 `acceptance.md` 附的比對輸出
 - **CI 的分份**：旅程分成五份平行跑，每份有自己的資料庫，所以 spec 不得依賴其他 spec 檔先跑過或留下的資料；`test.skip` 會讓 `e2e` 因為「清單上的測試沒有跑」而失敗（作法見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)）
 :::
 
