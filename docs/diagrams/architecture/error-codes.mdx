@@ -4,7 +4,7 @@ description: 'main 上後端會回的每一個錯誤碼：HTTP 狀態、i18n 訊
 category: '架構'
 tags: [架構, 後端, API, 錯誤碼]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-22'
+updatedAt: '2026-12-23'
 ---
 
 # 錯誤碼
@@ -145,10 +145,14 @@ updatedAt: '2026-12-22'
 | `TASK_MEMBER_INVITATION_UNAVAILABLE` | `409` | `task.member_invitation_unavailable` | `TaskMemberInvitationService.invite`：`Settings.mail_configured()` 為假，或 `MailService.send_now` 回 `NOT_CONFIGURED` | [`createTaskMemberInvitation`](/view/diagrams/architecture/api.openapi#op/createTaskMemberInvitation)；不嘗試寄信、不寫入。訊息 zh-TW 為「這個平台沒有設定寄信服務，無法寄送邀請。」，英文為 `This platform has no mail service set up, so invitations can't be sent.` |
 | `TASK_MEMBER_INVITATION_NOT_SENT` | `503` | `task.member_invitation_not_sent` | `TaskMemberInvitationService.invite`：`MailService.send_now` 回 `FAILED`（寄信服務拒絕、逾時或連不上，只試一次） | [`createTaskMemberInvitation`](/view/diagrams/architecture/api.openapi#op/createTaskMemberInvitation)；什麼都沒寫入。訊息 zh-TW 為「邀請沒有寄出，請稍後再試。」，英文為 `The invitation wasn't sent. Try again later.` |
 | `TASK_PUBLICATION_INVALID` | `400` | `task.publication_invalid` | `TaskPublicationService.publish` 鎖住任務並確認狀態之後，修訂紀錄或發布的條件有缺；`errors` 一次列完：修訂紀錄的 `field` 是 `revisionNotes.<欄位>`、代碼 `note_required`、`note_not_allowed`、`too_long`、`invalid_characters`；條件的 `field` 是空字串、代碼 `annotators_short`、`reviewers_short`、`non_arbiter_reviewers_short`、`official_pool_short`、`dataset_missing`、`dataset_not_ready`、`iaa_not_computed`。訊息固定英文，不帶人數、筆數或項目；測試集有紀錄缺答案時另有總筆數與位置，見 [§帶資料集的建立](#帶資料集的建立) | [`createTaskPublication`](/view/diagrams/architecture/api.openapi#op/createTaskPublication)；訊息 zh-TW 為「發布沒有通過檢查，任務沒有變動。」，英文為 `Some checks didn't pass, so nothing was published.` |
-| `TASK_PUBLICATION_STATE_CHANGED` | `409` | `task.publication_state_changed` | 任務的狀態不允許這種發布（含第二次正式標記），或 `latestRoundNo` 不是目前的最新回合；或寫入時資料庫回報並行衝突（`is_write_conflict`） | [`createTaskPublication`](/view/diagrams/architecture/api.openapi#op/createTaskPublication)；訊息 zh-TW 為「這個任務剛剛有變動，這次沒有發布。請重新載入後再試一次。」，英文為 `This task just changed, so nothing was published. Reload and try again.` |
+| `TASK_PUBLICATION_STATE_CHANGED` | `409` | `task.publication_state_changed` | 任務的狀態不允許這種發布（含第二次正式標記），或 `cycleNo`、`latestRoundNo` 不是目前這一輪與它的最新回合；或寫入時資料庫回報並行衝突（`is_write_conflict`） | [`createTaskPublication`](/view/diagrams/architecture/api.openapi#op/createTaskPublication)；訊息 zh-TW 為「這個任務剛剛有變動，這次沒有發布。請重新載入後再試一次。」，英文為 `This task just changed, so nothing was published. Reload and try again.` |
 | `TASK_PUBLICATION_CONFLICT` | `409` | `task.publication_conflict` | 同一個任務、同一個 `Idempotency-Key` 已經發布過，而這次的內容不同 | [`createTaskPublication`](/view/diagrams/architecture/api.openapi#op/createTaskPublication)；不帶原本那一次的結果。訊息 zh-TW 為「這次送出的內容和先前的不同，沒有再發布一次。請重新載入後確認。」，英文為 `This request doesn't match the one sent earlier, so nothing was published again. Reload to check.` |
+| `TASK_LIFECYCLE_STATE_CHANGED` | `409` | `task.lifecycle_state_changed` | `TaskLifecycleService` 鎖住任務之後：狀態、輪或回合不是請求指名的（含重送與同時按兩次），要重試的回合已經不是算失敗；或寫入時資料庫回報並行衝突（`is_write_conflict`） | [`createTaskCycleClosure`](/view/diagrams/architecture/api.openapi#op/createTaskCycleClosure)、[`createTaskIaaRetry`](/view/diagrams/architecture/api.openapi#op/createTaskIaaRetry)；訊息 zh-TW 為「這個任務剛剛有變動，這次沒有執行。請重新載入後再試一次。」，英文為 `This task just changed, so nothing was done. Reload and try again.` |
+| `TASK_CLOSURE_INVALID` | `400` | `task.closure_invalid` | `TaskLifecycleService.close` 確認狀態、輪與回合之後（檢查在 `closure_checks.py`）；`errors` 一次列完：原因的 `field` 是 `reason`、代碼 `too_long`、`invalid_characters`、`reason_not_allowed`；條件的 `field` 是空字串、代碼 `work_not_submitted`、`reviews_not_final`、`disputes_open`、`exceptions_open`、`quality_not_ready`。讀不到個數的條件也算沒滿足。訊息固定英文，不帶個數 | [`createTaskCycleClosure`](/view/diagrams/architecture/api.openapi#op/createTaskCycleClosure)；訊息 zh-TW 為「檢查沒有通過，任務沒有變動。」，英文為 `Some checks didn't pass, so the task wasn't changed.` |
 
-三個 `TASK_PUBLICATION_*` 都什麼都沒寫入，不帶任務識別碼、項目、送來的文字或例外內容；前端依碼顯示自己語言檔的文字。`TASK_PUBLICATION_INVALID` 是使用者可修正的拒絕，人數與筆數由概覽重讀後顯示；另外兩個要重新載入。發布與概覽也會回既有的碼：[`createTaskPublication`](/view/diagrams/architecture/api.openapi#op/createTaskPublication) 回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`（含不是專案負責人）、`NOT_FOUND`、`VALIDATION_FAILED`（`Idempotency-Key` 或 body 的形狀）、`TASK_SETTINGS_REQUEST_TOO_LARGE`（body 超過 2 MiB），資料集給的項目和它說的筆數不符時回 `INTERNAL_ERROR`；[`getTaskOverview`](/view/diagrams/architecture/api.openapi#op/getTaskOverview) 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
+三個 `TASK_PUBLICATION_*` 都什麼都沒寫入，不帶任務識別碼、項目、送來的文字或例外內容；前端依碼顯示自己語言檔的文字。`TASK_PUBLICATION_INVALID` 是使用者可修正的拒絕，人數與筆數由概覽重讀後顯示；另外兩個要重新載入。發布與概覽也會回既有的碼：[`createTaskPublication`](/view/diagrams/architecture/api.openapi#op/createTaskPublication) 回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`（含不是專案負責人）、`NOT_FOUND`、`VALIDATION_FAILED`（`Idempotency-Key` 或 body 的形狀）、`TASK_SETTINGS_REQUEST_TOO_LARGE`（body 超過 2 MiB），資料集給的項目和它說的筆數不符時回 `INTERNAL_ERROR`；[`getTaskOverview`](/view/diagrams/architecture/api.openapi#op/getTaskOverview) 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`，發布時留存的指標與門檻少了某一種輸出類型時回 `INTERNAL_ERROR`。
+
+`TASK_LIFECYCLE_STATE_CHANGED` 與 `TASK_CLOSURE_INVALID` 都什麼都沒寫入，不帶任務識別碼、退回原因或例外內容；前端依碼顯示自己語言檔的文字。`TASK_CLOSURE_INVALID` 是使用者可修正的拒絕，剩餘數由概覽重讀後顯示；`TASK_LIFECYCLE_STATE_CHANGED` 要重讀概覽，看要的結果是不是已經成立。兩個端點也會回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`（含不是專案負責人）、`NOT_FOUND`、`VALIDATION_FAILED`（body 的形狀）、`TASK_SETTINGS_REQUEST_TOO_LARGE`（body 超過 2 MiB）。重試時佇列連不上不是錯誤，回應的 `queued` 是 `false`。
 
 ### 帶資料集的建立
 
@@ -176,7 +180,6 @@ updatedAt: '2026-12-22'
 
 | 還沒有 | 風險 | 追蹤 |
 | :--- | :--- | :--- |
-| 其餘狀態轉換的 `409` | 授權第 4 步「看得到但狀態不允許」已有 `TASK_NOT_DRAFT`（只有草稿可寫）；發布試標與開始正式標記的碼見 [§task](#task)；退回草稿與標記完成的碼還沒有 | 推進任務狀態與結案的 change（[#1147](https://github.com/label-suite/label-suite/issues/1147)） |
 | 矩陣版本列不在時回衝突 | 三個角色設定端點在授權第 3 步回 `403 PERMISSION_DENIED`，不是 `409 ADMIN_ROLE_MATRIX_CONFLICT`，`AdminPermissionMatrixProvider` 記一行 WARNING；授權通過之後才消失時，`getRoleMatrix`、`updateRoleMatrix` 由 `RoleSettingsService` 記同一行 WARNING 並回 `403`。只有直接改資料庫才會發生 | [#729](https://github.com/label-suite/label-suite/issues/729) |
 | `admin.role_settings.*` 的系統管理員格被改壞時回 `409 ADMIN_ROLE_MATRIX_STORED_INVALID` | 三個角色設定端點都同時要求 `admin.role_settings.view` 與 `.manage`，任一格壞掉都先在授權第 3 步回 `403 PERMISSION_DENIED`，系統管理員看不到不合法橫幅；`AdminPermissionMatrixProvider` 記一行 WARNING，修復走資料庫維運 | [#729](https://github.com/label-suite/label-suite/issues/729) |
 | 本文與 `openapi.json`、程式的自動一致性檢查 | 只靠審查時人工對照，漏改不會讓任何檢查失敗 | [#547](https://github.com/label-suite/label-suite/issues/547) §不在範圍 |
@@ -185,10 +188,12 @@ updatedAt: '2026-12-22'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：兩個碼、HTTP 狀態、訊息鍵、兩種語言的訊息、規則代碼與會回它們的端點都和規劃相同，併入 task 表；`TASK_PUBLICATION_STATE_CHANGED` 多比對 `cycleNo`（[§task](#task)） | 2026-12-22 規劃列的「待實作後依程式校正」與另立的一節；已知限制「其餘狀態轉換的 `409`」 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 紀錄以外的鍵名不限個數與合計大小，單一個超過 1 MB 才回 `column_name_too_long`；`U+0000` 也查整份設定裡的鍵（[§帶資料集的建立](#帶資料集的建立)） | 合計超過 1 MB 回 `too_many_columns`；設定只查值，鍵在 PostgreSQL 寫入時是 `500` | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 任務要存的文字含 `U+0000` 時回 `422 VALIDATION_FAILED` 的 `invalid_characters`，建立與設定分頁相同；單一檔案或來源檔合計超過上限時，收檔當下就停（[§帶資料集的建立](#帶資料集的建立)） | PostgreSQL 寫入時的 `500`；`payload.rowSource` 的 `400`；整份收完才檢查大小 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 發布因測試集缺答案被擋時的 `missing_answer_total` 與 `missing_answer` 已落地：代碼、位置與上限 50 項和規劃相同，兼任標記員的專案負責人只有總筆數（[§帶資料集的建立](#帶資料集的建立)） | 發布那一列的「規劃中」 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 帶資料集的建立已落地並依實作校正：檔案數超過上限是 `422`，不是 `too_many_files`；多 `payload.rowSource` 的 `invalid_characters` 與證明文件自己的位置（[§帶資料集的建立](#帶資料集的建立)） | 同日規劃列的建立那一半 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
+| 2026-12-22 | 任務狀態、完成條件與結案（規劃，待實作後依程式校正）：新增 `TASK_LIFECYCLE_STATE_CHANGED`（`409`）與 `TASK_CLOSURE_INVALID`（`400`，帶 `errors`）；沒有重送鍵，重送得到 `409`；`TASK_PUBLICATION_STATE_CHANGED` 多比對輪的編號（[§task](#task)） | 退回草稿與標記完成還沒有碼 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-22 | 帶資料集的建立與發布被擋的位置（規劃，待實作後依程式校正）：不新增錯誤碼，`TASK_CREATE_INVALID` 與 `TASK_PUBLICATION_INVALID` 多規則代碼；位置只有檔案序號、行序與清單序號；缺答案的位置只給按下發布的專案負責人（[§帶資料集的建立](#帶資料集的建立)） | `dataset_not_ready` 不說是哪一筆 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 發布試標與正式標記已落地並依實作校正：三個碼、HTTP 狀態、訊息鍵、兩種語言的訊息與會回它的端點都和規劃相同，併入 task 表（[§task](#task)） | 同日規劃列的「待實作後依程式校正」與另立的一節 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記（規劃，待實作後依程式校正）：新增 `TASK_PUBLICATION_INVALID`、`TASK_PUBLICATION_STATE_CHANGED`、`TASK_PUBLICATION_CONFLICT`；人數、資料池與計算未完成用 `400` 並逐項列出，`409` 只留給狀態已經變動與重送內容不同（[§task](#task)） | 已知限制「狀態轉換的 `409`」 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |

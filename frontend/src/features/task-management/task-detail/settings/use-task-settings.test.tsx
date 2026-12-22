@@ -5,16 +5,24 @@
  */
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { http } from "msw";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  getGetCurrentSessionQueryKey,
   getGetTaskOverviewQueryKey,
   getGetTaskQueryKey,
   getGetTaskSettingsDetailQueryKey,
 } from "@/api/generated/label-suite";
 import { createQueryClient } from "@/app/query-client";
+import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
+import {
+  SESSION_REFRESH_URL,
+  accountErrorResponse,
+  sessionCreatedResponse,
+} from "@/test/session-fixtures";
 
 import { draftOverview } from "../overview/overview-fixtures.test-helper";
 import { TASK_ID, getTaskHandler, taskData } from "../task-detail-fixtures.test-helper";
@@ -240,6 +248,91 @@ describe("useSaveTaskSettings", () => {
       ok: false,
       failure: { kind: "invalid", errors: [{ field: "name", code: "blank" }] },
     });
+  });
+
+  describe("a 401", () => {
+    const DRAFT = {
+      revision: REVISION,
+      name: "新名稱",
+      categories: ["classification"],
+      inputType: "single_item",
+      outputTypes: ["single_label"],
+      fieldRoles: { message: "input" as const },
+      threadFields: null,
+    };
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    /** Saves and checks the impact with a 401 for both, and the session as `kind` says. */
+    function setup(kind: "signedOut" | "signedIn") {
+      const refused = () => settingsError(401, "AUTH_REQUIRED");
+      // A write is only sent again with the CSRF cookie it was first sent with.
+      vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=sample");
+      server.use(
+        // The client first tries to extend the session, then sends the request again.
+        http.post(SESSION_REFRESH_URL, () =>
+          kind === "signedIn"
+            ? sessionCreatedResponse()
+            : accountErrorResponse("AUTH_REQUIRED", 401),
+        ),
+        basicInfoHandler(refused()).handler,
+        impactHandler(refused()).handler,
+      );
+      const client = createQueryClient();
+      client.setQueryData(getGetCurrentSessionQueryKey(), { kind });
+      const { result } = renderHook(() => useSaveTaskSettings(TASK_ID), {
+        wrapper: wrapper(client),
+      });
+      const askedAgain = () =>
+        client.getQueryState(getGetCurrentSessionQueryKey())?.isInvalidated === true;
+      return { saves: result.current, askedAgain };
+    }
+
+    it.each([
+      ["signedOut", "signedOut"],
+      ["signedIn", "failed"],
+    ] as const)("at a save asks for the session again; %s reads as %s", async (kind, expected) => {
+      const { saves, askedAgain } = setup(kind);
+
+      const outcome = await saves.saveBasicInfo(BASIC_BODY);
+
+      expect(askedAgain()).toBe(true);
+      expect(outcome).toEqual({ ok: false, failure: { kind: expected, errors: [] } });
+    });
+
+    it.each([
+      ["signedOut", "signedOut"],
+      ["signedIn", "failed"],
+    ] as const)("at the impact check too: %s reads as %s", async (kind, expected) => {
+      const { saves, askedAgain } = setup(kind);
+
+      const outcome = await saves.checkImpact(DRAFT);
+
+      expect(askedAgain()).toBe(true);
+      expect(outcome).toEqual({ ok: false, failure: { kind: expected, errors: [] } });
+    });
+  });
+
+  it.each([
+    ["saved", settingsData()],
+    ["refused", settingsError(409, "TASK_NOT_DRAFT")],
+  ])("writes nothing for a session that is over by the answer (%s)", async (_, answer) => {
+    const save = basicInfoHandler(answer);
+    server.use(save.handler);
+    const client = createQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(() => useSaveTaskSettings(TASK_ID), {
+      wrapper: wrapper(client),
+    });
+
+    const saving = result.current.saveBasicInfo(BASIC_BODY);
+    endSession(client);
+
+    expect(await saving).toEqual({ ok: false, failure: { kind: "signedOut", errors: [] } });
+    expect(client.getQueryData(getGetTaskSettingsDetailQueryKey(TASK_ID))).toBeUndefined();
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it("classifies anything that is not an ApiError as a failure", () => {

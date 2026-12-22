@@ -53,10 +53,12 @@ from app.modules.task.repository.rosters import (
 )
 from app.modules.task.repository.rounds import (
     CurrentCycle,
+    CycleRow,
     LatestRound,
     TrialRoundRepository,
     TrialRoundRow,
 )
+from app.modules.task.repository.run_progress import RunProgressRepository, SlotCounts
 from app.modules.task.repository.sections import (
     ISOLATION_CHANGED,
     GuidelineRow,
@@ -75,11 +77,14 @@ __all__ = [
     "AnnotationWorkRepository",
     "AsyncIaaJobRepository",
     "CurrentCycle",
+    "CycleRow",
     "CycleValues",
     "PublicationRepository",
     "PublishedRun",
     "RoundValues",
+    "RunProgressRepository",
     "RunValues",
+    "SlotCounts",
     "ISOLATION_CHANGED",
     "IaaJobContext",
     "IaaJobRepository",

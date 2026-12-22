@@ -255,6 +255,7 @@ def test_the_landed_baseline_is_the_thirty_six_known_tables() -> None:
         "annotation_record",
         "annotation_history_event",
         "task_trial_iaa_result",
+        "task_annotation_exclusion",
         "dataset",
         "dataset_version",
         "dataset_import_batch",

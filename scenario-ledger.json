@@ -1221,34 +1221,28 @@
       "note": "Both layers fully verify the Then; e2e owns it because deduplication across the address bar and the task list entry is only fully observable on the real route."
     },
     {
-      "id": "03-03-S60",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
+      "id": "03-03-S197",
+      "status": "partial",
+      "issue": 740,
+      "note": "#1147 verifies that the round ends by itself once the five conditions are met; the reminder to the project leaders comes with #740. The reviews, arbitrations and exceptions were set by the tests: #1229 and #781 send their real actions through the same closing runner."
     },
     {
-      "id": "03-03-S61",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
+      "id": "03-03-S199",
+      "status": "partial",
+      "issue": 781,
+      "note": "#1147 verifies the two rows and their counts with prepared numbers; a real dispute comes with #781."
     },
     {
-      "id": "03-03-S62",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
+      "id": "03-03-S202",
+      "status": "partial",
+      "issue": 781,
+      "note": "#1147 verifies the completion with real slots and with review numbers set by the tests; real reviews come with #1229, real disputes and exceptions with #781, the last of the two."
     },
     {
-      "id": "03-03-S240",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
-    },
-    {
-      "id": "03-03-S241",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
+      "id": "03-03-S205",
+      "status": "partial",
+      "issue": 781,
+      "note": "#1147 verifies that every open condition is named at once with prepared numbers; real disputes and exceptions come with #781."
     },
     {
       "id": "03-03-S50",
@@ -1268,6 +1262,12 @@
       "note": "Several layers carry this ID; e2e owns it because the browser shows the header name, the stage with its round number and the breadcrumb the user sees; the header unit test checks the same text and the missing link."
     },
     {
+      "id": "03-03-S329",
+      "status": "partial",
+      "issue": 1229,
+      "note": "#1147 verifies with real slots that an unassigned one keeps the round open; that every review is done is set by the test until #1229."
+    },
+    {
       "id": "03-03-S334",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because one-line truncation and the page not scrolling sideways at 375 are measured in the browser; the header unit test checks the full name as text and title."
@@ -1281,12 +1281,6 @@
       "id": "03-03-S350",
       "owner": "e2e",
       "note": "Several layers carry this ID; e2e owns it because the user switches the language with the real toggle and sees the name stay; the header unit test checks the same after an i18n language switch."
-    },
-    {
-      "id": "03-03-S21",
-      "status": "partial",
-      "issue": 1147,
-      "note": "The trial-rounds change (#1146) verifies the next-step sentence and the conditions of a draft in task-detail.spec.ts; the number of people waiting for IAA confirmation, the IAA row, the reminder and the other statuses stay for #1147."
     },
     {
       "id": "03-03-S255",
@@ -1894,43 +1888,25 @@
       "id": "03-03-S370",
       "status": "partial",
       "issue": 784,
-      "note": "Added by a spec change (#1147). #1147 verifies the wording and the result with prepared values; no test yet. The values computed from real annotations come from #784."
+      "note": "#1147 verifies the wording and the result with prepared values; the values computed from real annotations come from #784."
     },
     {
       "id": "03-03-S371",
       "status": "partial",
       "issue": 784,
-      "note": "Added by a spec change (#1147). #1147 verifies the wording and the result with prepared values; no test yet. The values computed from real annotations come from #784."
+      "note": "#1147 verifies the wording and the result with prepared values; the values computed from real annotations come from #784."
     },
     {
       "id": "03-03-S372",
       "status": "partial",
       "issue": 784,
-      "note": "Added by a spec change (#1147). #1147 verifies that a round with two annotators is shown as a dash, and as not computable when the IAA has no result; no test yet. The standard deviation for three or more annotators needs the algorithm of #784."
-    },
-    {
-      "id": "03-03-S373",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Added by a spec change (#1147). No test yet. #1147 builds the return to draft and its reason."
-    },
-    {
-      "id": "03-03-S374",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Added by a spec change (#1147). No test yet. #1147 builds the return to draft and its reason."
-    },
-    {
-      "id": "03-03-S375",
-      "status": "moved",
-      "issue": 1147,
-      "note": "Added by a spec change (#1147). No test yet. #1147 builds the decision box of a running trial round."
+      "note": "#1147 verifies a dash for two annotators, a given standard deviation and the uncomputable text; the real standard deviation of three or more annotators needs the algorithm of #784."
     },
     {
       "id": "03-03-S376",
       "status": "partial",
       "issue": 784,
-      "note": "Added by a spec change (#1147). #1147 verifies the wording and the result with prepared values; no test yet. The values computed from real annotations come from #784."
+      "note": "#1147 verifies the wording and the result with prepared values; the values computed from real annotations come from #784."
     },
     {
       "id": "04-01-S194",

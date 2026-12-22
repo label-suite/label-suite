@@ -17,6 +17,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { isApiError, traceIdOf } from "@/api/api-error";
 import { getCurrentSession, getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import { SessionUserDataRole, type SessionUserData } from "@/api/generated/label-suite.schemas";
+import { endSession } from "@/lib/session-signal";
 
 import { noticeForSessionError, type LoginNotice } from "./notice";
 
@@ -156,9 +157,11 @@ export function markSignedOut(queryClient: QueryClient): void {
 /**
  * Drops every cached query except the session itself, so nothing of the
  * account that was signed in stays behind (sign-out; a verification link
- * that signs a new account in, self-register design D13).
+ * that signs a new account in, self-register design D13). Its session ends
+ * first, so an answer still on its way is not written afterwards.
  */
 export function removeQueriesOtherThanSession(queryClient: QueryClient): void {
+  endSession(queryClient);
   queryClient.removeQueries({
     predicate: (query) => query.queryKey[0] !== sessionQueryKey[0],
   });

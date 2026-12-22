@@ -45,6 +45,13 @@ from app.modules.task.schemas.dataset_lineage import (
     TaskDatasetVersionData,
 )
 from app.modules.task.schemas.detail import TaskDetailData, TaskViewerData
+from app.modules.task.schemas.lifecycle import (
+    CycleCloseReason,
+    TaskCycleClosureCreate,
+    TaskCycleClosureData,
+    TaskIaaRetryCreate,
+    TaskIaaRetryData,
+)
 from app.modules.task.schemas.listing import (
     MAX_TASK_LIST_LIMIT,
     OutputTypeOption,
@@ -75,11 +82,19 @@ from app.modules.task.schemas.members import (
     TaskReviewLoadData,
 )
 from app.modules.task.schemas.overview import (
+    AgreementResult,
+    OutputAgreementStatus,
+    ProgressConditionKey,
     PublicationConditionKey,
     RoundIaaStatus,
+    TaskOutputAgreementData,
     TaskOverviewData,
+    TaskProgressConditionData,
     TaskPublicationConditionData,
     TaskPublicationOptionData,
+    TaskRoundAgreementData,
+    TaskRunCycleData,
+    TaskRunProgressData,
     TaskTrialRoundData,
 )
 from app.modules.task.schemas.publications import (
@@ -146,6 +161,19 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "AgreementResult",
+    "OutputAgreementStatus",
+    "ProgressConditionKey",
+    "TaskOutputAgreementData",
+    "TaskProgressConditionData",
+    "TaskRoundAgreementData",
+    "TaskRunCycleData",
+    "TaskRunProgressData",
+    "CycleCloseReason",
+    "TaskCycleClosureCreate",
+    "TaskCycleClosureData",
+    "TaskIaaRetryCreate",
+    "TaskIaaRetryData",
     "TaskDatasetLineageData",
     "TaskDatasetSourceData",
     "TaskDatasetVersionData",

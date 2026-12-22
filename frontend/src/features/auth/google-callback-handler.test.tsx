@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
 import { TEST_API_BASE_URL, errorBody } from "@/test/envelope-fixtures";
+import { sessionSignal } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
 import { GOOGLE_LINKS_URL, profileErrorResponse } from "@/test/profile-fixtures";
 import {
@@ -547,10 +548,12 @@ describe("連結用途的回程", () => {
     );
     const client = createQueryClient();
     client.setQueryData(["/api/v1/current-profile"], { data: { name: "sentinel" } });
+    const before = sessionSignal(client);
 
     const router = renderCallback(LINK, { before: "/account/profile", client });
 
     await expectPath(router, "/account/login");
+    expect(before.aborted).toBe(true);
     expect(await screen.findByText("login page null")).toBeInTheDocument();
     expect(router.state.historyAction).toBe("REPLACE");
     expect(client.getQueryData(["/api/v1/current-profile"])).toBeUndefined();

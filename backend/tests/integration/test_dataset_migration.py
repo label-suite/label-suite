@@ -64,20 +64,20 @@ SQLITE_TRIGGERS = {
 }
 
 
-def test_the_revision_is_the_only_head_on_top_of_the_current_cycle_revision() -> None:
+def test_the_revision_sits_on_the_current_cycle_revision_under_the_head() -> None:
     script = ScriptDirectory.from_config(alembic_config())
     revision = script.get_revision(DATASET_REVISION)
 
-    assert script.get_heads() == [DATASET_REVISION]
+    assert len(script.get_heads()) == 1
     assert revision is not None
     assert revision.down_revision == CURRENT_CYCLE_REVISION
 
 
 @pytest.fixture
 async def dataset_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
-    """Yield the test database at an empty head and leave it at an empty head."""
+    """Yield the test database empty at this revision and leave it at an empty head."""
     await run_alembic(db_engine, "downgrade", "base")
-    await run_alembic(db_engine, "upgrade", "head")
+    await run_alembic(db_engine, "upgrade", DATASET_REVISION)
     try:
         yield db_engine
     finally:
@@ -142,7 +142,7 @@ async def test_the_revision_goes_down_and_up_again_without_datasets(
     await run_alembic(dataset_engine, "downgrade", CURRENT_CYCLE_REVISION)
     shapes, programs = await _state(dataset_engine)
     rows_down = await _task_rows(dataset_engine)
-    await run_alembic(dataset_engine, "upgrade", "head")
+    await run_alembic(dataset_engine, "upgrade", DATASET_REVISION)
 
     on_sqlite = dataset_engine.dialect.name == "sqlite"
     ours = SQLITE_TRIGGERS if on_sqlite else POSTGRES_TRIGGERS | POSTGRES_FUNCTIONS
@@ -177,7 +177,7 @@ async def test_both_directions_run_in_one_transaction_with_tasks(
     def down_up(connection: Connection) -> None:
         config = alembic_config(connection)
         command.downgrade(config, "8d09a515c4bb")
-        command.upgrade(config, "head")
+        command.upgrade(config, DATASET_REVISION)
 
     async with dataset_engine.begin() as conn:
         await conn.run_sync(down_up)
@@ -186,7 +186,8 @@ async def test_both_directions_run_in_one_transaction_with_tasks(
 
 
 async def test_the_downgrade_stops_when_there_is_a_dataset(dataset_engine: AsyncEngine) -> None:
-    """有資料集時停止降級."""
+    """有資料集時停止降級, from the head: the later revisions are not taken back either."""
+    await run_alembic(dataset_engine, "upgrade", "head")
     user_id: uuid.UUID = await write_user(dataset_engine, "dataset-kept@example.test")
     await write_version(dataset_engine, user_id, sealed=True)
     before = await _state(dataset_engine)
@@ -201,7 +202,7 @@ async def test_the_downgrade_stops_when_there_is_a_dataset(dataset_engine: Async
     assert await read_rows(dataset_engine) == rows
     async with dataset_engine.connect() as conn:
         version = await conn.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == DATASET_REVISION
+    assert version == ScriptDirectory.from_config(alembic_config()).get_current_head()
 
 
 ROUND_TABLES = ANNOTATION_WORK_TABLES | {"task_trial_iaa_result"}
@@ -267,7 +268,7 @@ async def _assert_the_upgrade_stops(engine: AsyncEngine, match: str) -> None:
     rows = await _all_rows(engine, tables)
 
     with pytest.raises(RuntimeError, match=match):
-        await run_alembic(engine, "upgrade", "head")
+        await run_alembic(engine, "upgrade", DATASET_REVISION)
 
     assert await _state(engine) == before
     assert await _all_rows(engine, tables) == rows
@@ -302,7 +303,7 @@ if ON_SQLITE:
         assert await _counts(dataset_engine) == {2}
 
         with caplog.at_level(logging.INFO, logger="alembic"):
-            await run_alembic(dataset_engine, "upgrade", "head")
+            await run_alembic(dataset_engine, "upgrade", DATASET_REVISION)
 
         assert await _counts(dataset_engine) == {0}
         assert await _all_rows(dataset_engine, KEPT_TABLES) == kept

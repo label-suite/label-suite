@@ -51,7 +51,7 @@ from app.modules.task.errors import (
     TaskNotDraftError,
 )
 from tests.unit.task.test_task_member_errors import CASES as MEMBER_ERROR_CASES
-from tests.unit.task.test_task_settings_errors import PUBLICATION_CASES
+from tests.unit.task.test_task_settings_errors import LIFECYCLE_CASES, PUBLICATION_CASES
 
 # --- resolve_locale -------------------------------------------------------------------
 
@@ -323,7 +323,7 @@ EXPECTED_MESSAGES = {
         "這次儲存會重設其他設定，確認之後才能儲存。",
         "This save resets other settings, so it needs your confirmation first.",
     ),
-    **{case[3]: case[4:] for case in [*MEMBER_ERROR_CASES, *PUBLICATION_CASES]},
+    **{case[3]: case[4:] for case in [*MEMBER_ERROR_CASES, *PUBLICATION_CASES, *LIFECYCLE_CASES]},
 }
 
 

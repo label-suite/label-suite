@@ -40,6 +40,7 @@ from app.modules.task.models import (
     Submission,
     Task,
     TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskCreationRequest,
     TaskGuidelineVersion,
     TaskMemberInvitation,
@@ -64,6 +65,7 @@ ANNOTATION_WORK_MIGRATION = (
     VERSIONS_DIR / "20261218_0613_4ae0a68be1b3_add_annotation_work_tables.py"
 )
 TRIAL_IAA_MIGRATION = VERSIONS_DIR / "20261222_0927_45b142204bb3_add_trial_iaa_result_table.py"
+EXCLUSION_MIGRATION = VERSIONS_DIR / "20261223_1010_a7d3e5f1b208_add_task_annotation_exclusion.py"
 DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_tables.py"
 DATASET_TABLES = tuple(
     model.__table__
@@ -205,6 +207,11 @@ def model_check_text(table: Table, constraint_name: str) -> str:
             TaskTrialIaaResult.__table__,
             TRIAL_IAA_MIGRATION,
             "ck_task_trial_iaa_result_result_schema_version_positive",
+        ),
+        (
+            TaskAnnotationExclusion.__table__,
+            EXCLUSION_MIGRATION,
+            "ck_task_annotation_exclusion_reason_not_empty",
         ),
         # Sorted by name: ``Table.constraints`` is a set, and pytest-xdist workers must
         # collect the same parameters in the same order.

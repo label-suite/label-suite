@@ -30,16 +30,21 @@ for them. Like the backend, it stores only each code's hash.
 ``add-dataset`` gives a task a dataset through the application's real import: the same
 service that creating a task with a dataset uses reads, splits, stores and seals made-up
 records, and the sealed version is bound to the task. A task made by ``add`` has none.
-Trial rounds are published through the real API; ``finish-round``, ``close-cycle`` and
+Trial rounds are published and closed through the real API; ``finish-round`` and
 ``set-pool`` write only what nothing can do yet (trial-rounds design D9): ending the latest
-round with its IAA status, going back to draft (both until #1147), and a pool the settings
+round with its IAA status, until reviews can be finalized (#781), and a pool the settings
 API refuses to leave empty, which ``set-pool --use-up`` makes by putting every item that is
 left into the latest round's list (dataset-import design D7), as a sealed dataset's total
-can no longer be changed. The IAA value ``finish-round`` stores is a fixed made-up number.
+can no longer be changed. The IAA values ``finish-round`` stores, one per output type of the
+cycle's configuration, are made-up numbers. ``submit-work`` and ``exclude-work`` write only
+slots of the run the task is on now (task-lifecycle system-design, test data): the first few
+as submitted with a made-up answer, and every one not submitted as excluded.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
-``SQLITE_PATH`` (or ``DATABASE_URL``) in the environment, as account_db.py is. Output is
-one JSON document on standard output.
+``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
+any other file, or with ``DATABASE_URL`` set, the script ends with an error before it loads
+any database code (task-lifecycle spec e2e-testing). Output is one JSON document on
+standard output.
 """
 
 import argparse
@@ -54,8 +59,31 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
+
+def _refuse_other_databases() -> None:
+    """End the script unless the environment names a SQLite file of an e2e run.
+
+    Raises:
+        SystemExit: ``DATABASE_URL`` is set, or ``SQLITE_PATH`` is missing or not under
+            ``e2e/test-results/`` once links and ``..`` are resolved.
+    """
+    run_directory = Path(__file__).resolve().parent.parent / "test-results"
+    problem = None
+    if "DATABASE_URL" in os.environ:
+        problem = "DATABASE_URL is set"
+    elif not os.environ.get("SQLITE_PATH"):
+        problem = "SQLITE_PATH is not set"
+    elif run_directory not in Path(os.environ["SQLITE_PATH"]).expanduser().resolve().parents:
+        problem = "SQLITE_PATH is somewhere else"
+    if problem is not None:
+        raise SystemExit(f"task_db.py writes only a SQLite file under {run_directory}: {problem}.")
+
+
+# Before the imports below, so a refused run loads neither the backend nor a database driver.
+_refuse_other_databases()
+
 from pydantic import SecretStr
-from sqlalchemy import ColumnElement, delete, func, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.audit import AuditActor, AuditEvent
@@ -76,7 +104,10 @@ from app.modules.dataset.service.importing import ImportContext
 from app.modules.dataset.service.source import version_item_ids
 from app.modules.task.guideline_attachments import GUIDELINE_ATTACHMENT_POLICY
 from app.modules.task.models import (
+    AnnotationRecord,
     Task,
+    TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskGuidelineVersion,
     TaskMemberInvitation,
@@ -416,6 +447,25 @@ async def _task(db: AsyncSession, task_id: str) -> Task:
     return task
 
 
+def _iaa_values(args: argparse.Namespace, outputs: list[str]) -> dict[str, float | None]:
+    """Return what each output type gets; ``None`` is one that could not be computed.
+
+    ``--value`` names the output types that have a value, and the others then have none;
+    without it ``computed`` gives every one the same made-up number.
+    """
+    if args.iaa != "computed":
+        if args.value:
+            raise SystemExit("--value goes with --iaa computed only")
+        return dict.fromkeys(outputs)
+    if not args.value:
+        return dict.fromkeys(outputs, _MADE_UP_IAA)
+    named = {key: float(number) for key, _, number in (each.partition("=") for each in args.value)}
+    unknown = sorted(set(named) - set(outputs))
+    if unknown:
+        raise SystemExit(f"not an output type of the round: {unknown}; it has {outputs}")
+    return {key: named.get(key) for key in outputs}
+
+
 async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
     """End the current cycle's latest round and leave the task waiting for confirmation.
 
@@ -431,6 +481,9 @@ async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
     )
     if latest is None:
         raise SystemExit(f"no round in task: {args.task}")
+    cycle = await db.get_one(TaskRunCycle, latest.task_run_cycle_id)
+    config = await db.get_one(TaskConfigVersion, cycle.config_version_id)
+    values = _iaa_values(args, config.config_payload["outputs"])
     now = datetime.now(UTC)
     computed = args.iaa in ("computed", "uncomputable")
     latest.completed_at = latest.completed_at or now
@@ -439,21 +492,23 @@ async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
     )
     latest.iaa_computation_status = "done" if computed else args.iaa
     if computed:
-        has_value = args.iaa == "computed"
-        entry = {
-            "output_key": "output-0",
-            "status": args.iaa,
-            "value": _MADE_UP_IAA if has_value else None,
-            "uncomputable_reason": None if has_value else "stand_in",
-            "algorithm_version": "stand-in/1",
-        }
+        entries = [
+            {
+                "output_key": key,
+                "status": "uncomputable" if value is None else "computed",
+                "value": value,
+                "uncomputable_reason": "stand_in" if value is None else None,
+                "algorithm_version": "stand-in/1",
+            }
+            for key, value in values.items()
+        ]
         db.add(
             TaskTrialIaaResult(
                 trial_round_id=latest.id,
                 result_schema_version=1,
                 algorithm_version="stand-in/1",
                 input_digest="0" * 64,
-                result_payload={"per_output": [entry]},
+                result_payload={"per_output": entries},
                 computed_at=now,
             )
         )
@@ -463,27 +518,83 @@ async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"id": args.task, "round": latest.round_no, "iaa": args.iaa}
 
 
-async def _close_cycle(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Close the current cycle; the task points at none and is a draft again."""
+async def _open_slots(db: AsyncSession, task: Task) -> list[TaskAnnotationAssignment]:
+    """Return the slots of the run the task is on now that nobody submitted or excluded.
+
+    That run is the cycle's official run once it started, and its latest round's dry run
+    before that. The slots come in the order of the list, then by slot number.
+    """
+    run_id = await db.scalar(
+        select(TaskRun.id)
+        .outerjoin(TaskTrialRound, TaskTrialRound.id == TaskRun.trial_round_id)
+        .where(TaskRun.task_run_cycle_id == task.current_run_cycle_id)
+        .order_by((TaskRun.run_type == "official_run").desc(), TaskTrialRound.round_no.desc())
+        .limit(1)
+    )
+    if run_id is None:
+        raise SystemExit(f"no run in task: {task.id}")
+    slot = TaskAnnotationAssignment
+    submitted = select(AnnotationRecord.assignment_id).where(
+        AnnotationRecord.run_id == run_id, AnnotationRecord.status == "submitted"
+    )
+    rows = await db.scalars(
+        select(slot)
+        .join(
+            TaskRunItem,
+            and_(
+                TaskRunItem.task_run_id == slot.task_run_id,
+                TaskRunItem.dataset_item_id == slot.dataset_item_id,
+            ),
+        )
+        .where(
+            slot.task_run_id == run_id,
+            slot.id.not_in(submitted),
+            slot.id.not_in(select(TaskAnnotationExclusion.assignment_id)),
+        )
+        .order_by(TaskRunItem.list_position, slot.slot_no)
+    )
+    return list(rows)
+
+
+async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Submit the first ``--count`` slots of the current run, each as its assignee."""
     task = await _task(db, args.task)
-    if task.current_run_cycle_id is None:
-        raise SystemExit(f"no open cycle in task: {args.task}")
+    held = [each for each in await _open_slots(db, task) if each.assignee_membership_id]
+    if not 1 <= args.count <= len(held):
+        raise SystemExit(f"--count has to be from 1 to {len(held)}, the slots still to submit")
     now = datetime.now(UTC)
-    await db.execute(
-        update(TaskRunCycle)
-        .where(TaskRunCycle.id == task.current_run_cycle_id)
-        .values(closed_at=now, close_reason="rejected")
-    )
-    task.current_run_cycle_id = None
-    task.status = "draft"
-    task.updated_at = now
+    for slot in held[: args.count]:
+        db.add(
+            AnnotationRecord(
+                task_id=slot.task_id,
+                run_id=slot.task_run_id,
+                assignment_id=slot.id,
+                author_membership_id=slot.assignee_membership_id,
+                answer_payload={"made_up": True},
+                version=1,
+                status="submitted",
+                saved_at=now,
+                submitted_at=now,
+            )
+        )
     await db.commit()
-    closed = await db.scalar(
-        select(func.count())
-        .select_from(TaskRunCycle)
-        .where(TaskRunCycle.task_id == task.id, TaskRunCycle.closed_at.is_not(None))
-    )
-    return {"id": args.task, "closedCycles": closed}
+    return {"id": args.task, "submitted": args.count, "left": len(held) - args.count}
+
+
+async def _exclude_work(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Exclude every slot of the current run that nobody submitted."""
+    task = await _task(db, args.task)
+    slots = await _open_slots(db, task)
+    for slot in slots:
+        db.add(
+            TaskAnnotationExclusion(
+                assignment_id=slot.id,
+                excluded_by_user_id=task.created_by_user_id,
+                reason="Made up for an e2e journey.",
+            )
+        )
+    await db.commit()
+    return {"id": args.task, "excluded": len(slots)}
 
 
 async def _use_up_pool(db: AsyncSession, task: Task) -> int:
@@ -608,10 +719,22 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     )
     finish.add_argument("--task", required=True, help="the task's id")
     finish.add_argument("--iaa", choices=_IAA_STATUSES, required=True)
+    finish.add_argument(
+        "--value",
+        action="append",
+        default=[],
+        help="OUTPUT_TYPE=NUMBER with --iaa computed; an output type not named has no value",
+    )
     finish.set_defaults(run=_finish_round)
-    close = commands.add_parser("close-cycle", help="close the current cycle, back to draft")
-    close.add_argument("--task", required=True, help="the task's id")
-    close.set_defaults(run=_close_cycle)
+    submit = commands.add_parser("submit-work", help="submit slots of the current run")
+    submit.add_argument("--task", required=True, help="the task's id")
+    submit.add_argument("--count", type=int, required=True, help="how many, from the first")
+    submit.set_defaults(run=_submit_work)
+    exclude = commands.add_parser(
+        "exclude-work", help="exclude the slots of the current run nobody submitted"
+    )
+    exclude.add_argument("--task", required=True, help="the task's id")
+    exclude.set_defaults(run=_exclude_work)
     dataset = commands.add_parser("add-dataset", help="import made-up records and bind them")
     dataset.add_argument("--task", required=True, help="the task's id")
     dataset.add_argument("--rows", type=int, default=100, help="how many records")

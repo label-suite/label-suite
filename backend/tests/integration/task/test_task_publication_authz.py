@@ -152,7 +152,7 @@ async def test_a_refused_caller_learns_nothing_about_the_request(
         "POST",
         publication_path(task_id),
         csrf=True,
-        json={"kind": "pilot", "latestRoundNo": 1, "revisionNotes": notes},
+        json={"kind": "pilot", "cycleNo": 1, "latestRoundNo": 1, "revisionNotes": notes},
     )
 
     assert assert_status(response, 403, "PERMISSION_DENIED")["errors"] is None
@@ -172,7 +172,10 @@ async def test_a_request_of_the_wrong_shape_is_refused(
     malformed_key = await send_publication(leader, task_id, key="not-a-uuid")
     unknown_kind = await send_publication(leader, task_id, {**FIRST_ROUND, "kind": "pilot"})
     without_round = await send_publication(
-        leader, task_id, {"kind": "dry_run", "revisionNotes": None}
+        leader, task_id, {"kind": "dry_run", "cycleNo": None, "revisionNotes": None}
+    )
+    without_cycle = await send_publication(
+        leader, task_id, {"kind": "dry_run", "latestRoundNo": None, "revisionNotes": None}
     )
     extra = await send_publication(leader, task_id, {**FIRST_ROUND, "extra": "CANARY-note"})
     too_large = await leader.request(
@@ -188,6 +191,7 @@ async def test_a_request_of_the_wrong_shape_is_refused(
         (malformed_key, "header", "Idempotency-Key", "uuid_parsing"),
         (unknown_kind, "body", "kind", "literal_error"),
         (without_round, "body", "latestRoundNo", "missing"),
+        (without_cycle, "body", "cycleNo", "missing"),
         (extra, "body", "", "extra_forbidden"),
     ]
     for response, location, field, code in expected:
@@ -201,6 +205,7 @@ async def test_a_request_of_the_wrong_shape_is_refused(
 @pytest.mark.parametrize(
     ("body", "field"),
     [
+        pytest.param({"cycleNo": "1"}, "cycleNo", id="cycle as text"),
         pytest.param({"latestRoundNo": "1"}, "latestRoundNo", id="round as text"),
         pytest.param({"latestRoundNo": True}, "latestRoundNo", id="round as boolean"),
         pytest.param({"revisionNotes": "CANARY-note"}, "revisionNotes", id="notes as text"),
