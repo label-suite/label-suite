@@ -1,6 +1,6 @@
 """The limits of a dataset at their exact edge, through ``POST /api/v1/tasks``.
 
-[03-02-S264] Scenario: 繞過畫面也不能超過上限 (dataset-ingestion "資料集的上限在平台端再擋一次").
+Scenario 繞過畫面也不能超過上限 (dataset-ingestion "資料集的上限在平台端再擋一次").
 Each request breaks one limit and no other. The total size is tested with a lowered constant;
 everything else with the real one.
 """
@@ -63,6 +63,7 @@ def _too_large() -> SourceFile:
 async def test_one_past_a_limit_refuses_the_creation(
     member: Browser, audit_db: AsyncSession, tmp_path: Path, files: object, expected: object
 ) -> None:
+    """[03-02-S264] Scenario: 繞過畫面也不能超過上限, kinds (3) to (5)."""
     response = await send_dataset(member, files())  # type: ignore[operator]
 
     assert problems_of(response) == [expected]
@@ -72,6 +73,7 @@ async def test_one_past_a_limit_refuses_the_creation(
 async def test_eleven_files_are_a_wrong_shape(
     member: Browser, audit_db: AsyncSession, tmp_path: Path
 ) -> None:
+    """[03-02-S264] Scenario: 繞過畫面也不能超過上限, kind (1)."""
     response = await send_dataset(member, [plain_file()] * 11)
 
     assert_error(response, 422, "VALIDATION_FAILED")
@@ -81,6 +83,7 @@ async def test_eleven_files_are_a_wrong_shape(
 async def test_one_byte_past_the_total_refuses_the_creation(
     member: Browser, audit_db: AsyncSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """[03-02-S264] Scenario: 繞過畫面也不能超過上限, kind (2)."""
     files = [plain_file(), plain_file()]
     size = sum(len(file.content) for file in files)
     assert import_plan.MAX_TOTAL_BYTES == 400 * 1024 * 1024
@@ -99,6 +102,7 @@ async def test_one_byte_past_the_total_refuses_the_creation(
 async def test_exactly_two_hundred_thousand_records_and_one_that_is_none(
     member: Browser, audit_db: AsyncSession
 ) -> None:
+    """[03-02-S264] Scenario: 繞過畫面也不能超過上限, kind (6)."""
     response = await send_dataset(member, [_of(*[RECORD] * 100_000, b"1", *[RECORD] * 100_000)])
 
     assert response.status_code == 201, response.text
