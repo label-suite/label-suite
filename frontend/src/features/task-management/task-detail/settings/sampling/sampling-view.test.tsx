@@ -7,14 +7,21 @@ import { describe, expect, it } from "vitest";
 
 import type { TaskSamplingData } from "@/api/generated/label-suite.schemas";
 
-import { settingsData } from "../settings-fixtures.test-helper";
+import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
+import { settingsData, thresholdsData } from "../settings-fixtures.test-helper";
 import { SamplingView } from "./sampling-view";
 
-function renderView(sampling: Partial<TaskSamplingData> = {}, reset = false) {
-  const base = settingsData();
+function renderView(
+  sampling: Partial<TaskSamplingData> = {},
+  reset = false,
+  outputTypes: string[] = ["entity_recognition", "sequence_tagging", "free_text"],
+) {
+  const base = settingsData({ outputTypes });
   render(
     <SamplingView
+      options={OPTIONS_ZH}
       detail={settingsData({
+        outputTypes,
         sampling: { ...base.sampling, ...sampling },
         resetSettings: reset ? ["samplingValue"] : [],
       })}
@@ -27,11 +34,14 @@ function rowLabels(): string[] {
 }
 
 describe("SamplingView", () => {
-  it("shows the four rows in order and none of the round rows or metric list", () => {
+  it("shows the sample count, one metric row per output type, then the other rows, and no round row", () => {
     renderView();
 
     expect(rowLabels()).toEqual([
       "每回合抽樣筆數*必填",
+      "實體辨識",
+      "序列標註",
+      "自由文字",
       "最少標記者數",
       "資料隔離狀態",
       "隔離異動",
@@ -42,6 +52,37 @@ describe("SamplingView", () => {
     for (const absent of ["試標回合", "目前判定", "已用試標 / 可進正式", "目標 IAA"]) {
       expect(screen.queryByText(absent)).not.toBeInTheDocument();
     }
+  });
+
+  it("writes each output type's metric and threshold in force without any control", () => {
+    renderView();
+
+    expect(screen.getAllByTestId("settings-row-value").map((value) => value.textContent)).toEqual([
+      "每回合 12 筆",
+      "Pairwise Entity-level F1（strict）（目標門檻 0.80）",
+      "Krippendorff 單位化 u-α",
+      "不適用—由審核員評估",
+      "2",
+      "已隔離",
+      "尚無異動",
+    ]);
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("tags the output type whose threshold was reset and no other row", () => {
+    const outputTypes = ["entity_recognition", "relation_identification"];
+    renderView(
+      { agreementThresholds: thresholdsData(outputTypes, {}, ["entity_recognition"]) },
+      false,
+      outputTypes,
+    );
+
+    const tags = screen.getAllByTestId("sampling-reset-tag");
+    expect(tags).toHaveLength(1);
+    expect(tags[0]?.closest("[data-testid='settings-row']")).toHaveTextContent(
+      "實體辨識Pairwise Entity-level F1（strict）（目標門檻 0.80）已重設為預設值",
+    );
   });
 
   it("adds the small-sample advice below 5", () => {

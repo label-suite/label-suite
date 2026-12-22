@@ -1,5 +1,7 @@
 # Clarification
 
+> **狀態更正（2026-12-22）**：「待維護者確認」的畫面差異與文案已經裁定，見同目錄 `ui-design.md`。Q12 缺的流程與資料規劃入口由[維護者 2026-12-22 的裁定](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949)第 7 題核可補進規格，[#1169](https://github.com/label-suite/label-suite/issues/1169)；Q9 的「03-02 建立時關掉隔離沒有確認」由第 8 題核可不用確認，記在 [#1146](https://github.com/label-suite/label-suite/issues/1146)；儀表板版面由 [#733](https://github.com/label-suite/label-suite/issues/733)、[#736](https://github.com/label-suite/label-suite/issues/736)、[#741](https://github.com/label-suite/label-suite/issues/741) 接手。其餘由主 session 決定的題目依維護者 2026-12-16 晚間「全部依照建議處理」的授權成立並留痕，沒有逐題確認。
+
 ## 檢查範圍
 
 關卡模式。檢查 `system-analysis.md`（待決 1–23、M1–M8）、`system-design.md`（§system-analysis 待決的處理、SD-1–SD-14）、`ui-design.md`（E1–E3、W1–W11、U1–U13）、`api-contract.md`（16 個端點、AC-1–AC-4）、`proposal.md` 五份產出。specs、design、tasks 尚未產生，相關檢查項標「後續產物」。

@@ -69,6 +69,11 @@ _FRAGMENTS: dict[str, dict[str, Any]] = {
         "max_selections": 0,
         "allow_bypass": True,
     },
+    "sequence_tagging": {
+        "entities": [{"name": "PER", "color": "#6366F1"}],
+        "snap_unit": "character",
+        "allow_bypass": True,
+    },
     "entity_recognition": {
         "entities": [{"name": "target", "color": "#EC4899"}],
         "snap_unit": "character",

@@ -2,33 +2,84 @@
   {
     "key": "single_label",
     "group": "single",
-    "name": { "zh-TW": "單一標籤", "en": "Single Label" }
+    "name": { "zh-TW": "單一標籤", "en": "Single Label" },
+    "iaa_metric": {
+      "name": {
+        "zh-TW": "Krippendorff's Alpha（nominal）",
+        "en": "Krippendorff's Alpha (nominal)"
+      },
+      "default_threshold": 0.8
+    }
   },
-  { "key": "multi_label", "group": "single", "name": { "zh-TW": "多標籤", "en": "Multi-Label" } },
+  {
+    "key": "multi_label",
+    "group": "single",
+    "name": { "zh-TW": "多標籤", "en": "Multi-Label" },
+    "iaa_metric": {
+      "name": {
+        "zh-TW": "Krippendorff's Alpha（nominal）",
+        "en": "Krippendorff's Alpha (nominal)"
+      },
+      "default_threshold": 0.8
+    }
+  },
   {
     "key": "single_dimension",
     "group": "scoring",
-    "name": { "zh-TW": "單維度", "en": "Single Dimension" }
+    "name": { "zh-TW": "單維度", "en": "Single Dimension" },
+    "iaa_metric": {
+      "name": {
+        "zh-TW": "ICC（2,1）（Intraclass Correlation Coefficient）",
+        "en": "ICC(2,1) (Intraclass Correlation Coefficient)"
+      },
+      "default_threshold": 0.75
+    }
   },
   {
     "key": "multi_dimension",
     "group": "scoring",
-    "name": { "zh-TW": "多維度", "en": "Multi-Dimension" }
+    "name": { "zh-TW": "多維度", "en": "Multi-Dimension" },
+    "iaa_metric": {
+      "name": {
+        "zh-TW": "ICC（Intraclass Correlation Coefficient）",
+        "en": "ICC (Intraclass Correlation Coefficient)"
+      },
+      "default_threshold": 0.8
+    }
   },
   {
     "key": "sequence_tagging",
     "group": "sequence",
-    "name": { "zh-TW": "序列標註", "en": "Sequence Tagging" }
+    "name": { "zh-TW": "序列標註", "en": "Sequence Tagging" },
+    "iaa_metric": {
+      "name": { "zh-TW": "Krippendorff 單位化 u-α", "en": "Krippendorff's Unitizing u-α" }
+    }
   },
   {
     "key": "entity_recognition",
     "group": "sequence",
-    "name": { "zh-TW": "實體辨識", "en": "Entity Recognition" }
+    "name": { "zh-TW": "實體辨識", "en": "Entity Recognition" },
+    "iaa_metric": {
+      "name": {
+        "zh-TW": "Pairwise Entity-level F1（strict）",
+        "en": "Pairwise Entity-level F1 (strict)"
+      },
+      "default_threshold": 0.8
+    }
   },
   {
     "key": "relation_identification",
     "group": "relation",
-    "name": { "zh-TW": "關係識別", "en": "Relation Identification" }
+    "name": { "zh-TW": "關係識別", "en": "Relation Identification" },
+    "iaa_metric": {
+      "name": { "zh-TW": "Pairwise Triple-level F1", "en": "Pairwise Triple-level F1" },
+      "default_threshold": 0.75
+    }
   },
-  { "key": "free_text", "group": "pairs", "name": { "zh-TW": "自由文字", "en": "Free Text" } }
+  {
+    "key": "free_text",
+    "group": "pairs",
+    "name": { "zh-TW": "自由文字", "en": "Free Text" },
+    "iaa_metric": null
+  }
 ]

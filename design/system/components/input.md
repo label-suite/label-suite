@@ -29,11 +29,20 @@
 | :--- | :--- | :--- |
 | 預設 | 有 | `input.css:3` |
 | hover | **未觀察到** | `input.css` 與正典區塊都沒有 `.input:hover` |
-| focus | 有。邊框換 `--color-primary`，外加 3px 的 focus ring | `input.css:19`（`color-mix(in srgb, var(--color-primary) 12%, transparent)`）／`components-showcase.html:305`（#438 起同為 `color-mix`）→ `../design-gaps.md` G-04 |
+| focus | 有。邊框換 `--color-primary`，外加 3px 的 focus ring | `input.css:21`（`color-mix(in srgb, var(--color-primary) 12%, transparent)`）／`components-showcase.html:305`（#438 起同為 `color-mix`）→ `../design-gaps.md` G-04 |
 | disabled | **未觀察到**。沒有 `.input:disabled` 規則 | 以 `:disabled` 掃 `input.css` 與正典區塊，0 命中 |
 | 載入中 | 不適用 | — |
 | 錯誤 | 有（只在正典區塊） | `components-showcase.html:308` |
 | 空 | 由 `placeholder` 承擔，沒有專屬狀態 | `components-showcase.html:1056` |
+
+## 與原型的已接受差異
+
+前端的共用輸入框（`frontend/src/components/ui/input.tsx`）有兩處和原型不同，全站接受，用到它的畫面不必再逐張登記或詢問 → `../design-gaps.md` G-72。
+
+| 項目 | 原型 | 前端 | 依據 |
+| :--- | :--- | :--- | :--- |
+| 提示文字顏色（placeholder） | 瀏覽器預設灰 `rgb(117 117 117)`（`input.css` 沒有 `::placeholder` 規則） | `--color-ink-muted`（`input.tsx:18` 的 `placeholder:text-muted-foreground`） | [維護者裁定](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7945816366) |
+| 聚焦外圈（focus ring）濃度 | 3px，主色 12%（`input.css:21`） | 3px，主色 50%（`input.tsx:20` 的 `ring-ring/50`） | 同上 |
 
 ## token
 

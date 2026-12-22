@@ -47,6 +47,7 @@ __all__ = [
     "roster_path",
     "sampling_path",
     "send",
+    "set_sampling",
     "set_status",
     "version_count",
     "category_of",
@@ -64,11 +65,21 @@ RULES = TaskCreateRules.from_configuration(
 """The rules over the shipped configuration."""
 
 
-def stored_settings(*, sampling_value: int = 12, **fields: Any) -> StoredSettings:
+def stored_settings(
+    *,
+    sampling_value: int = 12,
+    agreement_overrides: Mapping[str, float] | None = None,
+    reset_setting_keys: Sequence[str] = (),
+    **fields: Any,
+) -> StoredSettings:
     """Return the stored settings of a task created from ``payload(**fields)``."""
     body = TaskCreateFields.model_validate(payload(**fields))
     return StoredSettings.from_payload(
-        name=body.name, sampling_value=sampling_value, payload=config_payload_of(body)
+        name=body.name,
+        sampling_value=sampling_value,
+        payload=config_payload_of(body),
+        agreement_overrides=agreement_overrides or {},
+        reset_setting_keys=reset_setting_keys,
     )
 
 
@@ -222,6 +233,12 @@ async def send(
 async def set_status(db: AsyncSession, task_id: uuid.UUID, status: TaskStatus) -> None:
     """Store ``status`` on the task directly, as test set-up (no transition runs)."""
     await db.execute(update(Task).where(Task.id == task_id).values(status=status))
+    await db.commit()
+
+
+async def set_sampling(db: AsyncSession, task_id: uuid.UUID, value: int) -> None:
+    """Store the sample of a round on the task directly, as test set-up."""
+    await db.execute(update(Task).where(Task.id == task_id).values(sampling_value=value))
     await db.commit()
 
 

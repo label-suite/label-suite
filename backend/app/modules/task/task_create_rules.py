@@ -91,6 +91,8 @@ SectionProblemCode = Literal[
     "not_assignable",
     "no_plain_reviewer",
     "invalid_email",
+    "threshold_not_allowed",
+    "threshold_out_of_range",
 ]
 """The rule codes only the settings sections and the member requests report."""
 

@@ -1,5 +1,7 @@
 # Clarification
 
+> **狀態更正（2026-12-22）**：「另記」的流程補進規格，[#1169](https://github.com/label-suite/label-suite/issues/1169)。其餘由主 session 決定的題目依維護者 2026-12-16 晚間「全部依照建議處理」的授權成立並留痕，沒有逐題確認。
+
 ## 檢查範圍
 
 關卡模式：system-analysis、system-design、ui-design、api-contract、proposal。specs、design、tasks 尚未產生，相關檢查項標「後續產物」。

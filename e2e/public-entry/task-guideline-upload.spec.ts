@@ -235,7 +235,13 @@ test("the public entry lets a sampling save and an invitation acceptance past 2 
     await request.put(`${TASKS_PATH}/${taskId}/task-sampling`, {
       headers,
       data: jsonOfSize(
-        { revision, samplingValue: 12, minAnnotators: 2, isolationEnabled: true },
+        {
+          revision,
+          samplingValue: 12,
+          minAnnotators: 2,
+          isolationEnabled: true,
+          agreementThresholds: [],
+        },
         2 * MIB + 1,
       ),
     }),

@@ -9,6 +9,10 @@ D12): the current name, or the deletion code of a deleted account, never an Emai
 account ID. The response lists its fields explicitly; attachments are named by group and
 index, never by storage key. The service only reads and never commits; a failed read is a
 server fault and is passed on.
+
+Each output type's threshold in force comes from ``effective_targets`` over the output-type
+catalog. A save answers with this service's read, so whoever builds one for a save passes
+the catalog the request runs with.
 """
 
 import uuid
@@ -23,6 +27,12 @@ from app.core.audit import AuditEvent, summary_view
 from app.core.authz import AccessGrant
 from app.core.db import get_db
 from app.core.errors import NotFoundError
+from app.modules.task.agreement_targets import effective_targets, reset_key
+from app.modules.task.output_types import (
+    OUTPUT_TYPE_CATALOG,
+    OutputTypeCatalog,
+    get_output_type_catalog,
+)
 from app.modules.task.repository import (
     GuidelineRow,
     ReviewRosterRepository,
@@ -33,6 +43,7 @@ from app.modules.task.repository import (
 from app.modules.task.schemas import (
     ResetSetting,
     StoredFieldRole,
+    TaskAgreementThresholdData,
     TaskCreatorData,
     TaskGuidelineAttachmentData,
     TaskGuidelineData,
@@ -69,7 +80,11 @@ def _stored_roles(stored: StoredSettings) -> dict[str, StoredFieldRole]:
 def stored_settings_of(row: TaskSettingsRow) -> StoredSettings:
     """Return the rules' view of a settings row."""
     return StoredSettings.from_payload(
-        name=row.name, sampling_value=row.sampling_value, payload=row.config_payload
+        name=row.name,
+        sampling_value=row.sampling_value,
+        payload=row.config_payload,
+        agreement_overrides=row.agreement_overrides,
+        reset_setting_keys=row.reset_setting_keys,
     )
 
 
@@ -137,10 +152,19 @@ class TaskSettingsService:
     Args:
         db: The request's session; only read.
         tasks: Reads the task and its configuration; built over ``db`` when omitted.
+        catalog: The registered metrics and default thresholds; the shipped ones when
+            omitted.
     """
 
-    def __init__(self, db: AsyncSession, *, tasks: TaskSettingsRepository | None = None) -> None:
+    def __init__(
+        self,
+        db: AsyncSession,
+        *,
+        tasks: TaskSettingsRepository | None = None,
+        catalog: OutputTypeCatalog = OUTPUT_TYPE_CATALOG,
+    ) -> None:
         self._db = db
+        self._catalog = catalog
         self._tasks = tasks or TaskSettingsRepository(db)
         self._sections = TaskSectionRepository(db)
         self._rosters = ReviewRosterRepository(db)
@@ -196,6 +220,7 @@ class TaskSettingsService:
                 min_annotators=row.min_annotators,
                 isolation_enabled=row.isolation_enabled,
                 isolation_last_change=_isolation_change(change, names),
+                agreement_thresholds=self._thresholds(row, selection.output_types),
             ),
             review=await self._review(row.id),
             reset_settings=[
@@ -205,6 +230,20 @@ class TaskSettingsService:
             ],
         )
 
+    def _thresholds(
+        self, row: TaskSettingsRow, output_types: Sequence[str]
+    ) -> list[TaskAgreementThresholdData]:
+        """Return the thresholds of every output type, in the task's order."""
+        return [
+            TaskAgreementThresholdData(
+                output_type=target.output_type,
+                target_threshold=target.override,
+                effective_threshold=target.threshold,
+                was_reset=reset_key(target.output_type) in row.reset_setting_keys,
+            )
+            for target in effective_targets(self._catalog, output_types, row.agreement_overrides)
+        ]
+
     async def _review(self, task_id: uuid.UUID) -> TaskReviewSummaryData:
         counts = await self._rosters.counts(task_id)
         return TaskReviewSummaryData(reviewer_count=counts.reviewers, arbiter_count=counts.arbiters)
@@ -212,6 +251,7 @@ class TaskSettingsService:
 
 def get_task_settings_service(
     db: Annotated[AsyncSession, Depends(get_db)],
+    catalog: Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)],
 ) -> TaskSettingsService:
     """FastAPI dependency: a ``TaskSettingsService`` over the request's session."""
-    return TaskSettingsService(db)
+    return TaskSettingsService(db, catalog=catalog)

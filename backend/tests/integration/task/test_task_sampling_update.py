@@ -24,6 +24,7 @@ from app.modules.task.service import (
     build_task_section_update_service,
     get_task_section_update_service,
 )
+from tests.support.agreement import sampling_body
 from tests.support.browser import Browser
 from tests.support.profile import assert_error
 from tests.support.task_authz import assert_status
@@ -39,21 +40,9 @@ from tests.support.task_settings import (
 pytestmark = pytest.mark.integration
 
 
-def _body(detail: dict[str, Any], **changes: Any) -> dict[str, Any]:
-    sampling = detail["sampling"]
-    body = {
-        "revision": detail["revision"],
-        "samplingValue": sampling["samplingValue"],
-        "minAnnotators": sampling["minAnnotators"],
-        "isolationEnabled": sampling["isolationEnabled"],
-    }
-    body.update(changes)
-    return body
-
-
 async def _save(browser: Browser, task_id: uuid.UUID, **changes: Any) -> httpx.Response:
     detail = await read_detail(browser, task_id)
-    return await send(browser, "PUT", sampling_path(task_id), _body(detail, **changes))
+    return await send(browser, "PUT", sampling_path(task_id), sampling_body(detail, **changes))
 
 
 async def _audit_rows(db: AsyncSession, task_id: uuid.UUID) -> int:
@@ -84,6 +73,14 @@ async def test_a_valid_save_stores_all_three_values(
         "minAnnotators": 3,
         "isolationEnabled": True,
         "isolationLastChange": None,
+        "agreementThresholds": [
+            {
+                "outputType": "single_label",
+                "targetThreshold": None,
+                "effectiveThreshold": 0.8,
+                "wasReset": False,
+            }
+        ],
     }
     assert data["revision"] != before["revision"]
     task = await stored_task(account_db, task_id)
@@ -237,7 +234,9 @@ async def test_a_stale_revision_is_a_conflict(
     before = await read_detail(leader, task_id)
     assert (await _save(leader, task_id, samplingValue=20)).status_code == 200
 
-    response = await send(leader, "PUT", sampling_path(task_id), _body(before, samplingValue=30))
+    response = await send(
+        leader, "PUT", sampling_path(task_id), sampling_body(before, samplingValue=30)
+    )
 
     assert_error(response, 409, "TASK_SETTINGS_CONFLICT")
     assert (await read_detail(leader, task_id))["sampling"]["samplingValue"] == 20

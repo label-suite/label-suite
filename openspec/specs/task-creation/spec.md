@@ -39,9 +39,9 @@
 
 ### Requirement: 建立選項的內容、語言與標頭
 
-成功回應的 `data` SHALL 依序列出四個大分類（`key`、名稱、`selection`、試標比例 `dryRunSampleRatio`、底下的輸出類型 `key`、名稱與設定宣告 `settings`）、兩個輸入類型（`key`、名稱、`inputFieldCount`、項目對名稱的退回名稱）、自動猜測的線索詞與還沒選輸入類型時的上限，以及九個上限。名稱、設定宣告與退回名稱裡給人看的字隨 `Accept-Language`，其餘值不隨語言改變；回應帶 `Cache-Control: private, no-store` 與 `Vary: Accept-Language`。
+成功回應的 `data` SHALL 依序列出四個大分類（`key`、名稱、`selection`、試標比例 `dryRunSampleRatio`、底下的輸出類型 `key`、名稱、設定宣告 `settings` 與一致性指標 `agreementMetric`）、兩個輸入類型（`key`、名稱、`inputFieldCount`、項目對名稱的退回名稱）、自動猜測的線索詞與還沒選輸入類型時的上限，以及九個上限。名稱、設定宣告、指標名稱與退回名稱裡給人看的字隨 `Accept-Language`，其餘值不隨語言改變；回應帶 `Cache-Control: private, no-store` 與 `Vary: Accept-Language`。
 
-來源：規格 03-02 §選這個任務要產出什麼 第 1–4、12 條、§自動猜測輸入欄位 第 1、2 條、§任務名稱 第 2 條、§上傳資料集 第 2 條、§每一種輸出類型的設定欄位 第 4–7 條、§項目對名稱 第 4 條、§啟動設定 第 4–6 條、§標記說明 第 5 條、Q9、Q10、Q12；task-new-preview-advanced clarification Q15、Q17、Q18；clarification Q12；api-contract §getTaskCreationOptions。
+來源：規格 03-02 §選這個任務要產出什麼 第 1–4、12 條、§自動猜測輸入欄位 第 1、2 條、§任務名稱 第 2 條、§上傳資料集 第 2 條、§每一種輸出類型的設定欄位 第 4–7 條、§項目對名稱 第 4 條、§啟動設定 第 4–6 條、§標記說明 第 5 條、Q9、Q10、Q12；task-new-preview-advanced clarification Q15、Q17、Q18；clarification Q12；api-contract §getTaskCreationOptions；規格 05-02 §八種輸出類型各自的主指標與門檻 第 2 條（指標名稱與預設門檻的內容見 `iaa-metric-registry`）。
 
 #### Scenario: 中文的建立選項
 
@@ -61,7 +61,7 @@
 #### Scenario: 建立選項不帶任務列表的分組
 
 - **WHEN** 平台成員送出 `GET /api/v1/task-creation-options`
-- **THEN** 每一個輸出類型物件恰好只有 `key`、`name` 與 `settings` 三個鍵，沒有 `group`
+- **THEN** 每一個輸出類型物件恰好只有 `key`、`name`、`settings` 與 `agreementMetric` 四個鍵，沒有 `group`
 
 #### Scenario: 每一種輸出類型帶著設定宣告
 
@@ -1648,3 +1648,19 @@
 
 - **WHEN** 使用者在第三步把筆數改成 13、關掉資料隔離，進第四步填了標記員說明，點「上一步」，再點「下一步」
 - **THEN** 回到第三步時筆數是 13、資料隔離是關；再回到第四步時標記員說明還在
+
+### Requirement: 新增任務不收目標門檻
+
+新增任務的四個步驟 MUST NOT 顯示一致性指標、預設門檻或目標門檻，建立請求也 MUST NOT 接受目標門檻。剛建立的任務 SHALL 沒有任何目標門檻，每個輸出類型的生效門檻就是登錄的預設門檻。
+
+來源：規格 03-02 §資料欄位（沒有這一欄）；規格 03-03 §資料欄位「目標一致性門檻」、§抽樣設定 第 10 條。
+
+#### Scenario: 剛建立的任務沒有目標門檻
+
+- **WHEN** 平台成員建立一個有實體辨識的任務，接著讀取任務設定
+- **THEN** 實體辨識的 `targetThreshold` 是 `null`、`effectiveThreshold` 是 `0.8`
+
+#### Scenario: 建立請求帶目標門檻被拒
+
+- **WHEN** 建立請求多帶一個 `agreementThresholds` 欄位
+- **THEN** 回 `422`，沒有建立任務
