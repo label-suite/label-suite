@@ -1,6 +1,6 @@
 # API Contract
 
-四個新端點：換資料集、它的影響確認，以及編輯「基本資料」與「標記設定」時各一個讀取。另外六個既有端點有改變。設計見 `system-design.md`，下文「決定 n」是 #1200 的決定留言。
+四個新端點：換資料集、它的影響確認，以及編輯「基本資料」與「標記設定」時各一個讀取。另外五個既有端點有改變。設計見 `system-design.md`，下文「決定 n」是 #1200 的決定留言。
 
 ## 共用契約
 
@@ -554,7 +554,7 @@ Request 與錯誤的改變同 `updateTaskBasicInfo`，但**不查缺值**，所�
 **BREAKING**：`payload.dataset` 與 `datasetFiles` 都沒有的請求不再收，回 `400 TASK_CREATE_INVALID`，一項 `payload.dataset`、`incomplete_dataset`、`Send the classification and the source files together, one for each`。
 
 - `dataset` 在 schema 裡仍不是必填：先找重送紀錄才檢查，所以部署前建好的任務，24 小時內以同樣內容重送仍回原本的任務（`200`）。
-- 存下的欄位順序取自第一個有紀錄的檔案的 `classification.public`，所以這份清單要照畫面上欄位的順序送。請求的形狀不變。
+- 存下的欄位順序取自第一個有紀錄的檔案的 `classification.public`，所以這份清單要照畫面上欄位的順序送。工作 10.1 之前還能不帶資料集建立，那時照 `fieldRoles` 送來的鍵順序。請求的形狀不變。
 - 用途是「不使用」的欄位，只有名稱叫 `id` 的可以當清單標題；其他的回 `payload.listTitle`、`list_title_column`。
 - 受影響的：部署時還開著的四步畫面，按「建立任務」會被拒絕，內容留著，重新整理後從「欄位分類」繼續（決定 12）；不帶資料集建立任務的測試與腳本。
 

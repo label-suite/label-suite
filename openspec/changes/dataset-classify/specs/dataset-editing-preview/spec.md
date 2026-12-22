@@ -50,7 +50,7 @@
 
 ### Requirement: 只列每個檔案都可公開的欄位
 
-`getTaskDataset` 的 `columns` SHALL 恰是每一個有紀錄的檔案都可公開的欄位，依第一個檔案的順序。其他欄位的名稱、欄數與值 MUST NOT 出現，回應與畫面也 MUST NOT 說有沒有少列。分類、審查、證明文件、切分與缺答案的筆數 MUST NOT 出現。
+`getTaskDataset` 的 `columns` SHALL 恰是每一個有紀錄的檔案都可公開的欄位，依第一個有紀錄的檔案的順序。其他欄位的名稱、欄數與值 MUST NOT 出現，回應與畫面也 MUST NOT 說有沒有少列。分類、審查、證明文件、切分與缺答案的筆數 MUST NOT 出現。
 
 來源：規格 05-03 §公開的部分只放允許清單裡的欄位、§誰讀得到什麼；#1200 決定第 1、2 題；api-contract §getTaskDataset 欄位遮蔽；05-03-S68。
 

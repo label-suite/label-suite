@@ -138,6 +138,7 @@
 
 - **存法**：`config_payload` 多一個鍵 `field_order[]`：有用途的欄位名稱，照宣告的順序，和 `field_role_map{}` 的鍵恰好相同。`build_config_payload` 多一個必填的具名參數 `field_order`。
 - **順序從哪裡來**：可公開欄位的清單，也就是畫面上欄位表由上到下的順序。有保留的檔案時用**第一個有紀錄的保留檔案**存著的那一份；否則用這次第一個有紀錄的新檔案送來的 `classification.public`。有用途的欄位在每個有紀錄的檔案都要可公開，所以這份清單一定包含它們。**請求不多欄位**：清單已經在請求裡，再收一份就要多檢查兩份是否一致。
+- **沒有新資料集時**：工作 10.1 之前還能不帶資料集建立任務，那時照 `fieldRoles` 送來的鍵順序存。只存基本資料、沒有換檔時，存著的順序不變；這次才有用途的欄位，插在它於可公開清單裡的位置。
 - **誰寫**：建立任務、`updateTaskDataset`、`updateTaskBasicInfo` 每次都寫。`updateTaskLabelConfig` 原樣帶過去，原本沒有就不加。
 - **誰讀**：`StoredSettings.field_roles` 依它排；沒有這個鍵的舊版本照物件的順序，不補寫，因為設定版本不可變。#1258 的摘要、#1279 的題目與 #778 的兩段都經過它，不必各自排。
 - **給畫面**：`getTaskSettingsDetail` 多 `fieldOrder`，因為回應的 `fieldRoles` 是物件，到了瀏覽器順序照樣會變。檢視狀態與審核員讀不到 `getTaskDataset`，只能靠它。

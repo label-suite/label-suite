@@ -119,7 +119,7 @@ NextStepCard                        card.md：沿用 T/task-detail/overview/next
 | 任務詳情的選項與所有上限                                                    | `getTaskSettingsOptions`                                               | 沿用；同一組 `limits`。**不得**改用上一支，它要「建立任務」的權限，沒有的專案負責人會得到 `403`                        |
 | 分類、審查、檔案內容（新檔案）                                              | 不呼叫平台，瀏覽器讀檔                                                 | 新增任務的暫存；任務詳情的編輯內容                                                                                     |
 | 建立任務                                                                    | `createTask`（多 `dataset`、`datasetFiles`、`reviewEvidence`）         | 成功後讓任務列表失效，並清掉暫存                                                                                       |
-| 檢視的總筆數                                                                | `getTaskSettingsDetail` 的 `totalItemCount`                            | 沿用                                                                                                                   |
+| 檢視的總筆數                                                                | `getTaskSettingsDetail` 的 `totalItemCount`                            | 沿用；檢視狀態的欄位與項目，照 `fieldOrder` 的順序列出，不照 `fieldRoles` 物件的鍵順序                                 |
 | 已匯入檔案的檔名與大小；可公開欄位的名稱、型別、缺值；前 3 筆與對話串的形狀 | `getTaskDataset`                                                       | **只有**基本資料的編輯用；有讀取權限的專案負責人按「編輯」才讀；儲存後失效；離開編輯就從快取移除                       |
 | 標記預覽的第 1 筆                                                           | `getTaskLabelPreview`                                                  | **只有**標記設定的編輯用；回應只有輸入與背景，沒有檔名、大小與輸出。離開編輯就從快取移除；儲存基本資料後失效           |
 | 影響確認                                                                    | 有動檔案：`createTaskDatasetImpact`；沒有：`createTaskBasicInfoImpact` | 不快取；有動檔案時上傳前一定先呼叫                                                                                     |
@@ -336,7 +336,7 @@ N22 只有全部列得完時（{n} 不超過 50）改寫「以下是這 {n} 筆�
 
 顯示的規則：
 
-1. 位置只有序號，由畫面對回自己的檔名；`datasetFiles.<n>` 只數這次的新檔案。行序照平台的，不換算。
+1. 位置只有序號，由畫面對回自己的檔名；`datasetFiles.<n>` 只數這次的新檔案。行序照平台的，不換算。`fieldRoles.<i>` 的 `<i>` 是那個鍵在**送出的 JSON 文字**裡的位置，不是畫面上表格的第幾列，也不是 `fieldOrder` 的第幾個。瀏覽器會把整數樣子的鍵（例如欄名 `"2"`、`"1"`）排到物件最前面，所以畫面要對**自己送出的那個物件**：把它的鍵照序列化的順序排好，取第 `<i>` 個，再用欄位名稱對回表格的那一列。
 2. 同一個檔案、同一種代碼只寫第一筆。一次最多列五句，其餘不列；修好再送會看到剩下的。
 3. 建：寫在操作列上方的錯誤框，焦點移過去。詳：能對到欄位的寫在那個欄位下方並移動焦點，其餘寫在卡片最下方，`role="alert"`。
 4. 沒有列在表裡的代碼（限有平台外層的 `4xx`）：有檔案序號寫 N23；沒有就寫「任務沒有建立成功。…」（建）或「儲存失敗，變更都沒有生效。…」（詳），不得當成功。
@@ -363,40 +363,42 @@ N22 只有全部列得完時（{n} 不超過 50）改寫「以下是這 {n} 筆�
 
 **`errors[]` 的規則代碼**
 
-| `code`                                                  | 位置                                                | 畫面上的字                                                                        |
-| :------------------------------------------------------ | :-------------------------------------------------- | :-------------------------------------------------------------------------------- |
-| `dataset_required`                                      | 整體                                                | 詳：「至少要有一個資料集。」，上傳區下方                                          |
-| `dataset_unchanged`                                     | 整體                                                | 不該發生：沒動檔案就不走這支端點。收到時照第 4 條                                 |
-| `too_many_files`、`total_too_large`、`too_many_records` | 整體                                                | N30 的對應那一句，上傳區下方                                                      |
-| `too_few_records`                                       | 整體                                                | N29，不寫檔名（03-03-S384）                                                       |
-| `incomplete_dataset`                                    | 整體                                                | 照第 4 條                                                                         |
-| `unknown_source`                                        | `keptSources`                                       | 詳：N33，卡片最下方；「儲存」停用                                                 |
-| `row_source_fixed`                                      | `rowSource`                                         | 詳：「要換資料列來源，請先移除已匯入的檔案。」                                    |
-| `unsupported_format`、`invalid_json`                    | `datasetFiles.<n>`                                  | 「「{檔名}」：不支援此格式，請上傳 JSON 檔案（.json）」                           |
-| `too_large`                                             | `datasetFiles.<n>`                                  | 「「{檔名}」：檔案超過 200 MB 上限」                                              |
-| `not_utf8`                                              | `datasetFiles.<n>`                                  | 「「{檔名}」不是 UTF-8 編碼，請轉成 UTF-8 後重新上傳」                            |
-| `record_source_missing`                                 | `datasetFiles.<n>`                                  | N23                                                                               |
-| `columns_differ`                                        | `datasetFiles.<n>`                                  | 有保留的檔案：N16。都是新檔案：「欄位不一致：「{檔名}」的欄位與已上傳的檔案不同」 |
-| `too_many_columns`                                      | `datasetFiles.<n>`                                  | 規格 03-02 §上傳資料集 第 12 條「欄位超過 1,000 個上限」                          |
-| `column_name_too_long`                                  | `datasetFiles.<n>`                                  | N23                                                                               |
-| `duplicate_field`                                       | 檔案；紀錄                                          | 同第 12 條：資料列外面的那一句；有第幾筆的那一句                                  |
-| `record_too_large`、`unsupported_number`、`too_deep`    | 紀錄                                                | 同第 12 條各自那一句                                                              |
-| `invalid_json`、`unknown_split`、`missing_value`        | `datasetFiles.<n>.records.<r>`                      | N34 的對應那一句                                                                  |
-| `missing_value`                                         | `fieldRoles.<i>` 加 `dataset.files.<s>.records.<r>` | 詳：N31，欄位表下方；`<s>` 用 `getTaskDataset` 的檔名                             |
-| `unclassified_column`                                   | 分類                                                | N23；平台不說是哪一欄                                                             |
-| `not_a_column`、`duplicate`                             | `classification.<類別>.<i>`                         | N23                                                                               |
-| `role_not_public`                                       | 分類                                                | 建：規格的用途衝突那一句。詳：N24                                                 |
-| `list_title_not_public`、`thread_field_not_public`      | 分類                                                | N23                                                                               |
-| `several_split_columns`                                 | 分類                                                | 「一個檔案只能有一欄是資料切分。」                                                |
-| `review_contradicts_classification`                     | 審查結果                                            | 「還沒有任何欄位標成受保護，請修改分類或審查結果。」                              |
-| `blank`、`too_long`                                     | 審查依據                                            | 「請寫下審查依據。」；N6                                                          |
-| `invalid_characters`、`evidence_mismatch`               | 審查                                                | N23                                                                               |
-| `unsupported_format`、`too_large`                       | `reviewEvidence.<i>`                                | 附件既有的格式、大小兩句                                                          |
-| `not_a_column`                                          | `fieldRoles.<i>`、`listTitle`、`threadFields.*`     | N32。**受保護與不存在用同一句**                                                   |
-| `role_not_allowed`、`list_title_column`                 | `listTitle`                                         | 「原本選定的欄位已不可用，清單標題已改回自動。」，並退回自動                      |
-| `input_count_mismatch`                                  | 用途                                                | 既有的輸入欄位數量那一句                                                          |
-| `out_of_range`                                          | `samplingValue`                                     | 建：第四步既有的抽樣筆數那一句，加「任務沒有建立成功。…」                         |
-| 名稱、三組選擇、標記設定的其他代碼                      | 各自的欄位                                          | 沿用                                                                              |
+| `code`                                               | 位置                                                                                 | 畫面上的字                                                                                                                   |
+| :--------------------------------------------------- | :----------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
+| `dataset_required`                                   | 整體                                                                                 | 詳：「至少要有一個資料集。」，上傳區下方                                                                                     |
+| `dataset_unchanged`                                  | 整體                                                                                 | 不該發生：沒動檔案就不走這支端點。收到時照第 4 條                                                                            |
+| `too_many_files`、`too_many_records`                 | 整體                                                                                 | N30 的對應那一句，上傳區下方                                                                                                 |
+| `total_too_large`                                    | 整體                                                                                 | N30 第二句，上傳區下方。**單獨一項**：平台在收檔案的當下就停止讀取，不和其他錯誤一起回，上傳中途就會得到                     |
+| `too_few_records`                                    | 整體                                                                                 | N29，不寫檔名（03-03-S384）                                                                                                  |
+| `incomplete_dataset`                                 | 整體                                                                                 | 照第 4 條                                                                                                                    |
+| `unknown_source`                                     | `keptSources`                                                                        | 詳：N33，卡片最下方；「儲存」停用                                                                                            |
+| `row_source_fixed`                                   | `rowSource`                                                                          | 詳：「要換資料列來源，請先移除已匯入的檔案。」                                                                               |
+| `unsupported_format`、`invalid_json`                 | `datasetFiles.<n>`                                                                   | 「「{檔名}」：不支援此格式，請上傳 JSON 檔案（.json）」                                                                      |
+| `too_large`                                          | `datasetFiles.<n>`                                                                   | 「「{檔名}」：檔案超過 200 MB 上限」。**單獨一項**：平台收到第一個超過的檔案就停止讀取，上傳中途就會得到，不和其他錯誤一起回 |
+| `not_utf8`                                           | `datasetFiles.<n>`                                                                   | 「「{檔名}」不是 UTF-8 編碼，請轉成 UTF-8 後重新上傳」                                                                       |
+| `record_source_missing`                              | `datasetFiles.<n>`                                                                   | N23                                                                                                                          |
+| `columns_differ`                                     | `datasetFiles.<n>`                                                                   | 有保留的檔案：N16。都是新檔案：「欄位不一致：「{檔名}」的欄位與已上傳的檔案不同」                                            |
+| `too_many_columns`                                   | `datasetFiles.<n>`                                                                   | 規格 03-02 §上傳資料集 第 12 條「欄位超過 1,000 個上限」                                                                     |
+| `column_name_too_long`                               | `datasetFiles.<n>`                                                                   | N23                                                                                                                          |
+| `duplicate_field`                                    | 檔案；紀錄                                                                           | 同第 12 條：資料列外面的那一句；有第幾筆的那一句                                                                             |
+| `record_too_large`、`unsupported_number`、`too_deep` | 紀錄                                                                                 | 同第 12 條各自那一句                                                                                                         |
+| `invalid_json`、`unknown_split`、`missing_value`     | `datasetFiles.<n>.records.<r>`                                                       | N34 的對應那一句                                                                                                             |
+| `missing_value`                                      | `fieldRoles.<i>` 加 `dataset.files.<s>.records.<r>`                                  | 詳：N31，欄位表下方；`<s>` 用 `getTaskDataset` 的檔名                                                                        |
+| `unclassified_column`                                | 分類                                                                                 | N23；平台不說是哪一欄                                                                                                        |
+| `not_a_column`、`duplicate`                          | `classification.<類別>.<i>`                                                          | N23                                                                                                                          |
+| `role_not_public`                                    | 分類                                                                                 | 建：規格的用途衝突那一句。詳：N24                                                                                            |
+| `list_title_not_public`、`thread_field_not_public`   | 分類                                                                                 | N23                                                                                                                          |
+| `several_split_columns`                              | 分類                                                                                 | 「一個檔案只能有一欄是資料切分。」                                                                                           |
+| `review_contradicts_classification`                  | 審查結果                                                                             | 「還沒有任何欄位標成受保護，請修改分類或審查結果。」                                                                         |
+| `blank`、`too_long`                                  | 審查依據                                                                             | 「請寫下審查依據。」；N6                                                                                                     |
+| `invalid_characters`                                 | 宣告的欄位（名稱、有用途的欄位名稱、`listTitle`、`threadFields`、`rowSource`）、審查 | N23（含 `U+0000` 等平台存不下的文字，同審查那一列的句子）                                                                    |
+| `evidence_mismatch`                                  | 審查                                                                                 | N23                                                                                                                          |
+| `unsupported_format`、`too_large`                    | `reviewEvidence.<i>`                                                                 | 附件既有的格式、大小兩句                                                                                                     |
+| `not_a_column`                                       | `fieldRoles.<i>`、`listTitle`、`threadFields.*`                                      | N32。**受保護與不存在用同一句**                                                                                              |
+| `role_not_allowed`、`list_title_column`              | `listTitle`                                                                          | 「原本選定的欄位已不可用，清單標題已改回自動。」，並退回自動                                                                 |
+| `input_count_mismatch`                               | 用途                                                                                 | 既有的輸入欄位數量那一句                                                                                                     |
+| `out_of_range`                                       | `samplingValue`                                                                      | 建：第四步既有的抽樣筆數那一句，加「任務沒有建立成功。…」                                                                    |
+| 名稱、三組選擇、標記設定的其他代碼                   | 各自的欄位                                                                           | 沿用                                                                                                                         |
 
 **要一起改的既有字**：語言檔 `create.configInvalid` 與 `create.configInvalidRoot` 寫「第二步的設定沒有通過檢查」，標記設定檔變成第三步後要改成「第三步」（英文 Step 3）。`settings.basic.datasetNote`、`settings.basic.fieldRolesNote`、`settings.labeling.previewNote`、`settings.basic.errors.listTitleColumn` 不再用，刪掉。
 
