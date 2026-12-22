@@ -89,7 +89,7 @@ model: opus
 - [ ] **樣式數值由腳本量**：以 `COMPARE_EMAIL`、`COMPARE_PASSWORD` 帶入該角色的測試帳號，跑 `node scripts/compare-prototype-impl.mjs <change 目錄>/style-map.json --frontend <前端網址>`，輸出原樣附在表下（規則與腳本量不到時的做法見 `openspec/config.yaml` 的 apply 規則）。受影響的元素沒列進 `style-map.json` 就補一筆再跑，不能因為沒列就跳過；不改既有的 `dataColors` 與 `exceptions`，發現登記錯的記為缺陷。有變體的控制項另記原型 class 與實作的變體，照 `design/system/components/<元件>.md` 的對照（按鈕在 `button.md`）判斷是否一致
 - [ ] **判定**：「已核可例外」列的不算差異，但先確認它的依據是 `openspec/config.yaml` `rules.ui-design` 的五種有效依據之一；依據無效（指回 ui-design 自己、沿用既有元件、別的 change）的不算核可，照差異處理。**兩張例外表都沒有登記的差異，含樣式數值與變體，記為缺陷、結論不通過**，負責角色是 `frontend-developer`；實作照的是 ui-design、而 ui-design 自己與原型不同又沒登記時，負責角色另加 `ui-ux`（回修 ui-design），畫面長相以原型為準，這不算原型與 ui-design 的矛盾。修正後**重跑同一組量測**，數字附在同一列。範圍外、本次沒動到的既有差異只記進「觀察」，不擋這次
 - [ ] **「待維護者確認」另外列**：ui-design「待維護者確認」表的例外，結果欄寫「待維護者確認」，不記為「相符」或「已核可例外」，也不算缺陷、不擋結論；報告的「待維護者確認」一節逐筆列出（區塊、差異、量測值、ui-design 的編號），主 session 照它列進 PR 本文，`ops` 歸檔時照它開待確認單。文案表與 `clarification.md` 裡標成「待維護者確認」的項目也列進這一節。實作者依 [F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射) 的畫面文字通則補寫的字（原型也沒有的）不屬於這一節，另在報告列出中英文原句，主 session 合併後交給維護者
-- [ ] 原型與規格書互相矛盾時，那是規劃問題，照「停下回報的情況」停下，不自己選哪一邊是對的；ui-design 與原型不同又沒登記例外，照上面的判定記缺陷
+- [ ] 原型與規格書互相矛盾時（畫面文字的差異除外，規格逐字定的先於原型，見 [F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)），那是規劃問題，照「停下回報的情況」停下，不自己選哪一邊是對的；ui-design 與原型不同又沒登記例外，照上面的判定記缺陷
 
 ### 6. DoD
 
@@ -189,7 +189,7 @@ model: opus
 - 找不到 spec，或 Scenario 無法驗證
 - Scenario 與 `api-contract.md`、實作行為互相矛盾（**規格問題，不是實作缺陷**）
 - Scenario 與 `docs/specs/` 的規格書矛盾——以規格書為準，記成待維護者回答的問題，**不自行選邊**
-- 原型與規格書互相矛盾——這是規劃問題，停下回報，**不自行選邊**。`ui-design.md` 與原型不同又沒有登記例外時不在此列：畫面長相以原型為準，記缺陷
+- 原型與規格書互相矛盾（畫面文字的差異除外，見 [F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)）——這是規劃問題，停下回報，**不自行選邊**。`ui-design.md` 與原型不同又沒有登記例外時不在此列：畫面長相以原型為準，記缺陷
 - 同一缺陷修正後再次出現
 - 驗收需要繞過認證才做得到（那代表實作或規劃有問題，不是驗收方法的問題）
 - 「部分驗證」的條文找不到還開著、已涵蓋那段行為的接手 issue

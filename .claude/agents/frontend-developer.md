@@ -25,7 +25,7 @@ model: opus
 3. `docs/development/architecture.mdx`：§前端、§認證與授權、§測試集答案不外露、§i18n 兩層、§測試分層、§待決
 4. `design/system/components/` 的對應元件規格——**用哪些元件、哪些狀態以那裡為準**，不要只看 HTML 推回去；每份標頭的「程式實作」是這個元件現在的程式位置（或「尚未實作」）
 5. `design/system/brand.md`——稱謂、按鈕用語、圖示與斷點的規則本體
-6. `design/prototype/pages/` 的對應畫面與 `design/system/tokens/tokens.css`、`label-suite-design` skill——**版面與文案以 prototype 為準，token 以那兩個為唯一來源**
+6. `design/prototype/pages/` 的對應畫面與 `design/system/tokens/tokens.css`、`label-suite-design` skill——**版面與文案以 prototype 為準（規格逐字定了的字先於原型，見 [F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)），token 以那兩個為唯一來源**
 7. 所屬模組 `index.mdx` 的 §Logic Flow——這個頁面在模組裡怎麼被進入、完成後或離開時去哪一頁；路由的進入方式、離開與返回以這裡的節點與連線為準，不要自己發明導覽邏輯。與該頁規格不一致時以規格為準，並停下回報；尚未有這一節時，依該頁規格的 §導向其他頁面，並在產出中記為待補
 8. 既有程式慣例：相鄰的頁面與功能模組
 9. 前端的常駐文件 `docs/diagrams/architecture/frontend-routes.mdx`：現有的路由與頁面元件，以及「前端骨架」節（單一 HTTP 邊界、生成的 hooks 與 MSW mock、元件展示頁）
