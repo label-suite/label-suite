@@ -42,7 +42,7 @@ NoteCraft 的元件讀不到 prototype 的 CSS 變數，依用途分兩種寫法
 | `--color-error` / `-bg` / `-border` | `#B91C1C` / `#FEF2F2` / `#FECACA` | `red-700` / `red-50` / `red-200` | 錯誤、阻擋 |
 | `--color-info` / `-bg` / `-border` | `#1D4ED8` / `#EFF6FF` / `#BFDBFE` | `blue-700` / `blue-50` / `blue-200` | 資訊提示 |
 
-`--color-text-soft` 已棄用、暫時保留：深色值與 `--color-ink-muted` 不同，待裁定；新元件用 `--color-ink-muted`，不要用它。暗色主題的值在 `tokens.css` 的 `html[data-theme="dark"]` 區塊；筆記元件目前以亮色為準。
+`--color-text-soft` 已棄用、暫時保留：深色值與 `--color-ink-muted` 不同；一律改用 `--color-ink-muted`（[F6](../../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)），只剩這個 token 要不要刪除還沒決定。暗色主題的值在 `tokens.css` 的 `html[data-theme="dark"]` 區塊；筆記元件目前以亮色為準。
 
 ### 區分多個模組或角色
 
