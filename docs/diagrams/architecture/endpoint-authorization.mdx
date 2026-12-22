@@ -134,6 +134,7 @@ updatedAt: '2026-12-22'
 | `getTaskLabelPreview`（新增） | `GET /api/v1/tasks/{taskId}/task-label-preview` | 同上 | 同上 | 同上 | 綁定版本第 1 筆裡，存著的用途是輸入或背景的欄位，給標記設定的預覽。**沒有**檔名、大小、來源、筆數、用途是輸出或沒有用途的欄位，以及上一列任何人都拿不到的東西；沒有查詢參數（**答案：無**） | `TaskDatasetReadingService` |
 | `updateTaskBasicInfo`、`createTaskBasicInfoImpact`（異動） | 不變 | 不變 | 不變 | 不變；不看 05 資料匯入與版本的格 | 用途可以給綁定版本裡任何可公開的欄位；受保護的欄位和不存在的欄位得到相同的拒絕（**答案：無**） | `TaskSettingsUpdateService` |
 | `getTask`（資料集的權限） | 不變 | 不變 | 不變 | `viewer.canViewDataset` 讀 `task.detail.edit` 與 `dataset.ingestion.view`；`viewer.canReplaceDataset` 讀換資料集的三格 | 只有呼叫者自己的權限；審核員兩個都是 `false`（**答案：無**） | `TaskDetailService` |
+| `getTaskSettingsDetail`（欄位的順序） | 不變 | 不變 | 不變 | 不變 | 多 `fieldOrder`：和 `fieldRoles` 相同的欄位名稱，只多了順序；專案負責人與審核員相同（**答案：無**） | `TaskSettingsService` |
 | `createTask`（異動） | 不變 | 不變 | 不變 | 不變 | 沒有帶資料集就拒絕；遮蔽不變（**答案：只進不出**） | `TaskCreateService` |
 
 ## 不在本表的路徑

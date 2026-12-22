@@ -3576,6 +3576,8 @@ sequenceDiagram
 - **檔名與大小只在 `getTaskDataset`**：只有編輯基本資料時用它；標記預覽有自己的讀取，查詢不選這兩欄。
 - **掃描有自己的名額**：讀取可公開內容的型別與缺值、儲存時檢查缺值與對話串子欄位，同時至多 2 個，不和匯入共用；先放開連線、拿到名額才查詢。
 - **對話串的子欄位**：對應有改或移除了已匯入的檔案才掃保留的檔案；只追加時把存著的子欄位當成已找到，交給讀新檔案的那一步合起來判斷。
+- **`bulk_write` 只在沒有保留任何檔案時用**：它把復原日誌放在記憶體，只給一句寫一列的敘述用；複製保留的檔案是一句寫整份，所以那時整個交易都不用。
+- **欄位的順序**另存成 `config_payload.field_order[]`，取自第一個有紀錄的檔案的可公開清單，因為 PostgreSQL 的 `jsonb` 不保存鍵的順序。建立任務、換檔與基本資料的儲存都寫；`StoredSettings.field_roles` 依它排，`getTaskSettingsDetail` 以 `fieldOrder` 給畫面。沒有這個鍵的舊版本照物件的順序，不補寫。
 - **不改資料表**：後繼版本、來源檔大小與綁定欄都是既有的。
 
 | 層 | 檔案 | 做什麼 |
@@ -3586,7 +3588,7 @@ sequenceDiagram
 | Service | `service/dataset_import_plan.py`、`service/settings_write.py` | 把請求轉成 `ImportPlan`，與建立任務共用；條件式寫入，與基本資料的儲存共用 |
 | Repository | `repository/settings.py` | 讀綁定的版本；`bind_dataset` 多一個「原本綁著哪一版」的條件 |
 | `dataset` 的 Service | `service/replacing.py`、`service/bound_files.py`、`service/version_preview.py` | 第 1 版或後繼版本加定版；保留檔案的事實與欄位檢查；編輯時的讀取 |
-| `dataset` 的 Repository | `repository/public_contents.py` | 來源檔的四個欄位、可公開欄位的交集、公開內容的分頁讀取；受保護的名稱不離開這裡 |
+| `dataset` 的 Repository | `repository/public_contents.py` | 來源檔的四個欄位、可公開欄位的交集、公開內容的分頁讀取；只取分類清單裡可公開的那一份，受保護的名稱不離開資料庫 |
 
 ```mermaid
 classDiagram

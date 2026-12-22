@@ -1,6 +1,6 @@
 # API Contract
 
-四個新端點：換資料集、它的影響確認，以及編輯「基本資料」與「標記設定」時各一個讀取。另外四個既有端點有改變。設計見 `system-design.md`，下文「決定 n」是 #1200 的決定留言。
+四個新端點：換資料集、它的影響確認，以及編輯「基本資料」與「標記設定」時各一個讀取。另外六個既有端點有改變。設計見 `system-design.md`，下文「決定 n」是 #1200 的決定留言。
 
 ## 共用契約
 
@@ -10,6 +10,8 @@
 - **兩種編號**：陣列的序號從 0 起（`datasetFiles.1` 是這次送的第二個檔案）；已匯入檔案的**來源順序**與紀錄的**行序**從 1 起，和發布被擋時相同。
 - **`revision`**：整個任務一個，任何區塊存過都會變。
 - **看不到的一律同一個答案**：任務不存在、已封存、`taskId` 不是 UUID、沒有生效角色，都是同一個 `404`。
+
+- **含 `U+0000` 的文字**：照 #1199 的共用規則，回 `422 VALIDATION_FAILED`、`errors[].code` 是 `invalid_characters`，位置只到宣告的欄位。新端點的 `name`、有用途的欄位名稱、`listTitle`、`threadFields`、`rowSource` 都算，`updateTaskDataset` 的位置有 `payload.` 開頭；`updateTaskBasicInfo` 多了 `listTitle`。
 
 ## 端點總覽
 
@@ -23,6 +25,7 @@
 | POST   | `/api/v1/tasks/{taskId}/task-basic-info-impacts` | `createTaskBasicInfoImpact` | `task`      | 專案負責人           | **BREAKING**：同上                             |
 | POST   | `/api/v1/tasks`                                  | `createTask`                | `task`      | 平台成員、系統管理員 | **BREAKING**：一定要帶資料集                   |
 | GET    | `/api/v1/tasks/{taskId}`                         | `getTask`                   | `task`      | 專案負責人、審核員   | `viewer` 多兩個布林                            |
+| GET    | `/api/v1/tasks/{taskId}/task-settings-detail`    | `getTaskSettingsDetail`     | `task`      | 專案負責人、審核員   | 多 `fieldOrder`；五個儲存端點的回應相同        |
 
 四個新的 operationId 由最後一段路徑算出，沒有和既有的重複。`createTaskPublication` 不變，見 §發布被擋時的位置。
 
@@ -69,11 +72,11 @@
 
 - 常駐文件：`docs/diagrams/architecture/error-codes.mdx`、`docs/diagrams/architecture/endpoint-authorization.mdx`
 
-| 文件                         | 節                  | 異動 | 摘要                                                                                   |
-| :--------------------------- | :------------------ | :--- | :------------------------------------------------------------------------------------- |
-| `error-codes.mdx`            | §換資料集（規劃中） | 新增 | 沒有新的錯誤碼；四個新端點會回的既有碼、五個新的規則代碼、已匯入欄位只有一種答案的規則 |
-| `endpoint-authorization.mdx` | §規劃中的端點與異動 | 修改 | 四個新端點、`getTask` 的兩個布林、基本資料兩個端點與 `createTask` 的異動               |
-| 兩份                         | §決策紀錄           | 新增 | 各一列，標為規劃                                                                       |
+| 文件                         | 節                  | 異動 | 摘要                                                                                                              |
+| :--------------------------- | :------------------ | :--- | :---------------------------------------------------------------------------------------------------------------- |
+| `error-codes.mdx`            | §換資料集（規劃中） | 新增 | 沒有新的錯誤碼；四個新端點會回的既有碼、五個新的規則代碼、已匯入欄位只有一種答案的規則                            |
+| `endpoint-authorization.mdx` | §規劃中的端點與異動 | 修改 | 四個新端點、`getTask` 的兩個布林、`getTaskSettingsDetail` 的 `fieldOrder`、基本資料兩個端點與 `createTask` 的異動 |
+| 兩份                         | §決策紀錄           | 新增 | 各一列，標為規劃                                                                                                  |
 
 ## updateTaskDataset
 
@@ -89,13 +92,13 @@
 
 `multipart/form-data`。
 
-| 位置   | 欄位                  | 型別                     | 必填 | 驗證                                                                        |
-| :----- | :-------------------- | :----------------------- | :--- | :-------------------------------------------------------------------------- |
-| path   | `taskId`              | string（UUID）           | 是   | 格式不對回 `404`                                                            |
-| header | `X-Expected-Revision` | string，1 到 64 字       | 是   | 讀到的 `revision`。沒帶 `422`；不是目前的（含格式不對）`409`，**不讀 body** |
-| 段     | `payload`             | JSON，至多 2 MB          | 是   | 見下表                                                                      |
-| 段     | `datasetFiles`        | 檔案，可重複，0 到 10 段 | 否   | 同 `createTask`；段的順序就是來源順序，接在保留的檔案之後。只移除檔案時不帶 |
-| 段     | `reviewEvidence`      | 檔案，可重複，0 到 10 段 | 否   | 同 `createTask`；每份恰好被一個 `evidenceIndex` 指到                        |
+| 位置   | 欄位                  | 型別                     | 必填 | 驗證                                                                                          |
+| :----- | :-------------------- | :----------------------- | :--- | :-------------------------------------------------------------------------------------------- |
+| path   | `taskId`              | string（UUID）           | 是   | 格式不對回 `404`                                                                              |
+| header | `X-Expected-Revision` | string，1 到 64 字       | 是   | 讀到的 `revision`。沒帶 `422`；不是目前的（含格式不對）`409`，**不讀 body**                   |
+| 段     | `payload`             | JSON，至多 2 MB          | 是   | 見下表                                                                                        |
+| 段     | `datasetFiles`        | 檔案，可重複，0 到 10 段 | 否   | 同 `createTask`；段的順序就是來源順序，接在保留的檔案之後。只移除檔案時不帶。第 11 段是 `422` |
+| 段     | `reviewEvidence`      | 檔案，可重複，0 到 10 段 | 否   | 同 `createTask`；每份恰好被一個 `evidenceIndex` 指到                                          |
 
 各段內容合計至多 602 MB。經過 nginx 時超過 610 MB 由它回 `413`，沒有外層。
 
@@ -114,6 +117,8 @@
 
 - 新舊檔案合起來算上限：10 個、400 MB、2 到 200,000 筆。上限從 `getTaskSettingsOptions` 的 `limits` 讀：它看的是任務詳情的權限，而 `getTaskCreationOptions` 要「新增任務」的權限，沒有那個權限的負責人會得到 `403`。
 - 新檔案的第一層欄位要和保留的檔案完全相同，含受保護的欄位。
+- `classification.public` 要照畫面上欄位的順序送：全部是新檔案時，第一個有紀錄的檔案的這份清單決定 `fieldOrder`。有保留的檔案時沿用原本的順序。
+- `fieldRoles.<i>` 的 `<i>` 是**送出的 JSON 文字**裡第幾個鍵。瀏覽器會把整數樣子的鍵排到最前面，所以畫面要用送出的那個物件對回欄位，不要用欄位表的位置。
 - 已匯入的檔案不能改分類；要改就不保留它，重新上傳。
 - 沒有 `datasetRecordCount`、`samplingValue` 與項目名稱：筆數由平台數，另外兩樣由平台決定。
 
@@ -156,11 +161,12 @@
 
 ### Response
 
-`200`，`data` 是既有的 `TaskSettingsDetailData`，和 `getTaskSettingsDetail` 同一個 schema，不多欄位。存完會變的：
+`200`，`data` 是既有的 `TaskSettingsDetailData`，和 `getTaskSettingsDetail` 同一個 schema（多的 `fieldOrder` 見 §getTaskSettingsDetail）。存完會變的：
 
 | 欄位                           | 存完之後                                                                                                   |
 | :----------------------------- | :--------------------------------------------------------------------------------------------------------- |
 | `revision`、`updatedAt`        | 新的                                                                                                       |
+| `fieldOrder`                   | 有用途的欄位，照新資料集的順序                                                                             |
 | `totalItemCount`               | 平台數的總筆數。和畫面自己算的不同時，告訴使用者「實際匯入 n 筆，和剛才顯示的 m 筆不同。」（決定 10）      |
 | `sampling.samplingValue`       | 依新的總筆數算的預設值                                                                                     |
 | `resetSettings`                | 抽樣筆數真的改了就含 `samplingValue`                                                                       |
@@ -191,20 +197,20 @@
 
 ### 錯誤
 
-| HTTP | `code`                             | 觸發條件                                                                |
-| :--- | :--------------------------------- | :---------------------------------------------------------------------- |
-| 400  | `TASK_SETTINGS_INVALID`            | 下表                                                                    |
-| 401  | `AUTH_REQUIRED`                    | 未登入或登入失效                                                        |
-| 403  | `CSRF_FAILED`、`PERMISSION_DENIED` | CSRF 不符；三格之一不通過，**上傳期間才被關掉也算**                     |
-| 404  | `NOT_FOUND`                        | 見 §共用契約                                                            |
-| 409  | `TASK_NOT_DRAFT`                   | 任務不是草稿，含上傳期間被發布                                          |
-| 409  | `TASK_SETTINGS_CONFLICT`           | `revision` 不是目前的。收 body 之前、讀檔之前與寫入那一刻各看一次       |
-| 409  | `TASK_SETTINGS_RESET_UNCONFIRMED`  | `acknowledgeResets` 不是 `true`；讀檔之前就回                           |
-| 413  | `TASK_SETTINGS_REQUEST_TOO_LARGE`  | 各段內容合計超過 602 MB                                                 |
-| 422  | `VALIDATION_FAILED`                | 沒帶 `X-Expected-Revision`；段的名稱、個數、檔名或 `payload` 的形狀不對 |
-| 500  | `INTERNAL_ERROR`                   | 存放或寫入失敗。通常什麼都沒留下；結果不明時照下面的做法判斷            |
+| HTTP | `code`                             | 觸發條件                                                                                                               |
+| :--- | :--------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
+| 400  | `TASK_SETTINGS_INVALID`            | 下表                                                                                                                   |
+| 401  | `AUTH_REQUIRED`                    | 未登入或登入失效                                                                                                       |
+| 403  | `CSRF_FAILED`、`PERMISSION_DENIED` | CSRF 不符；三格之一不通過，**上傳期間才被關掉也算**                                                                    |
+| 404  | `NOT_FOUND`                        | 見 §共用契約                                                                                                           |
+| 409  | `TASK_NOT_DRAFT`                   | 任務不是草稿，含上傳期間被發布                                                                                         |
+| 409  | `TASK_SETTINGS_CONFLICT`           | `revision` 不是目前的。收 body 之前、讀檔之前與寫入那一刻各看一次                                                      |
+| 409  | `TASK_SETTINGS_RESET_UNCONFIRMED`  | `acknowledgeResets` 不是 `true`；讀檔之前就回                                                                          |
+| 413  | `TASK_SETTINGS_REQUEST_TOO_LARGE`  | 各段內容合計超過 602 MB                                                                                                |
+| 422  | `VALIDATION_FAILED`                | 沒帶 `X-Expected-Revision`；段的名稱、個數、檔名或 `payload` 的形狀不對；要存的文字含 `U+0000`（`invalid_characters`） |
+| 500  | `INTERNAL_ERROR`                   | 存放或寫入失敗。通常什麼都沒留下；結果不明時照下面的做法判斷                                                           |
 
-`400` 的 `errors[]`，依序：整體與設定 → 分類與審查 → 每個檔案 → 紀錄。不必讀檔就看得出來的先回，那時不讀檔。每檔每種代碼至多 20 筆，總共至多 200 項。`<n>` 是這次的檔案序號（0 起），`<s>` 是已匯入檔案的來源順序（1 起），`<r>` 是行序（1 起），`<i>` 是 `fieldRoles` 送來的第幾個鍵（0 起）。
+`400` 的 `errors[]`，依序：整體與設定 → 分類與審查 → 每個檔案 → 紀錄。不必讀檔就看得出來的先回，那時不讀檔。**收檔的當下**就檢查大小：讀到第一個超過 200 MB 的新檔案、超過 20 MB 的證明文件，或某一組合計超過上限（新的來源檔 400 MB、證明文件 200 MB）就停，只回那一項；保留的加新的一起算的合計，收完才檢查。每檔每種代碼至多 20 筆，總共至多 200 項。`<n>` 是這次的檔案序號（0 起），`<s>` 是已匯入檔案的來源順序（1 起），`<r>` 是行序（1 起），`<i>` 是 `fieldRoles` 送來的第幾個鍵（0 起）。
 
 | `field`                                                                              | `code`                                                    | 意思                                                                       |
 | :----------------------------------------------------------------------------------- | :-------------------------------------------------------- | :------------------------------------------------------------------------- |
@@ -216,7 +222,7 @@
 | `payload.fieldRoles.<i>`、`payload.listTitle`、`payload.threadFields.<固定的欄位名>` | `not_a_column`                                            | 不是可以用的欄位。**已匯入的檔案裡沒有這一欄，或它受保護，都是這一個代碼** |
 | `payload.listTitle`                                                                  | `role_not_allowed`、`list_title_column`                   | 用途是輸出；沒有用途而且不是 `id`                                          |
 | `payload.fieldRoles.<i>` 與 `dataset.files.<s>.records.<r>`                          | `missing_value`                                           | 已匯入的紀錄在這一欄缺值：先一項指出哪一欄，再列至多 20 筆                 |
-| `datasetFiles`                                                                       | `total_too_large`、`too_many_records`、`too_few_records`  | 保留的加新的合計                                                           |
+| `datasetFiles`                                                                       | `total_too_large`、`too_many_records`、`too_few_records`  | 保留的加新的合計。`reviewEvidence` 也可能是 `total_too_large`              |
 | `datasetFiles.<n>`                                                                   | `columns_differ`                                          | 欄位和保留的檔案或第一個新檔案不同；不說差哪裡                             |
 | `datasetFiles.<n>…`、`payload.dataset.files.<n>…`、`reviewEvidence.<i>`              | 其餘同 `createTask`                                       | 見 `openspec/changes/dataset-import/api-contract.md` §createTask 錯誤      |
 
@@ -334,7 +340,7 @@ JSON，至多 2 MB，全部必填。
 | `sources[].name`                                      | string                | 否       | 檔名                                                                                                                  |
 | `sources[].byteSize`                                  | integer               | 否       | 位元組                                                                                                                |
 | `sources[].itemCount`                                 | integer               | 否       | 收下幾筆；可以是 0                                                                                                    |
-| `dataset.columns`                                     | object[]              | 否       | **每一個有紀錄的檔案都可公開**的欄位，依第一個檔案的順序；可以是空的                                                  |
+| `dataset.columns`                                     | object[]              | 否       | **每一個有紀錄的檔案都可公開**的欄位，照第一個有紀錄的檔案的順序；可以是空的                                          |
 | `columns[].name`                                      | string                | 否       | 欄位名稱                                                                                                              |
 | `columns[].types`                                     | string[]              | 否       | 全部紀錄出現過的：`string`、`number`、`boolean`、`array`、`object`。超過一種就是混合；空的就是全部缺值                |
 | `columns[].presentCount`、`missingCount`              | integer               | 否       | 有值、缺值的筆數，合起來是總筆數                                                                                      |
@@ -348,7 +354,7 @@ JSON，至多 2 MB，全部必填。
 | `threadShapes[].columns`                              | object[]              | 否       | 那一筆裡有值、而且在 `columns` 裡的欄位                                                                               |
 | `threadShapes[].columns[].name`                       | string                | 否       | 欄位名稱                                                                                                              |
 | `threadShapes[].columns[].fields`                     | object[]              | 是       | 不是非空的物件清單時是 `null`                                                                                         |
-| `fields[].name`                                       | string                | 否       | 子欄位名稱                                                                                                            |
+| `fields[].name`                                       | string                | 否       | 子欄位名稱。每個欄位至多 100 個，超過 200 個 UTF-16 單位的不列，和瀏覽器自己的上限相同                                |
 | `fields[].isText`、`isTurnId`、`isScalar`、`isFilled` | boolean               | 否       | 每一則都是文字；每一則都是文字或數字；每一則都是文字、數字、`null` 或沒有；至少一則有值                               |
 
 ```json
@@ -408,7 +414,7 @@ JSON，至多 2 MB，全部必填。
 - 按下「基本資料」的「編輯」才讀；檢視狀態不讀。
 - 欄位表畫前 2 筆，清單標題畫 3 筆。
 - 有保留的檔案時，可以選用途的欄位就是 `columns` 這些。新檔案裡有、這裡沒有的欄位不列進選單，也**不要寫出原因**：原因就是它在已匯入的檔案裡受保護。
-- 欄位的順序用這裡的，不要用 `fieldRoles` 的鍵順序。
+- 欄位的順序用這裡的，不要用 `fieldRoles` 的鍵順序；檢視狀態沒有這份回應，用 `getTaskSettingsDetail` 的 `fieldOrder`。
 - 對話串偵測把 `threadShapes` 接上新檔案的，只看前 20 筆。
 - 離開編輯就把這份回應從快取丟掉，不寫進瀏覽器的任何儲存空間。
 
@@ -508,7 +514,7 @@ JSON，至多 2 MB，全部必填。
 
 ### Response
 
-不變（`TaskSettingsDetailData`）。輸入欄位有改時，`config.item_names` 重設成空字串。
+形狀和 `getTaskSettingsDetail` 相同（`TaskSettingsDetailData`，多 `fieldOrder`）。輸入欄位有改時，`config.item_names` 重設成空字串。
 
 ### 欄位遮蔽
 
@@ -526,6 +532,8 @@ HTTP 與錯誤碼不變。`400 TASK_SETTINGS_INVALID` 多：
 | `fieldRoles.<i>` 與 `dataset.files.<s>.records.<r>`    | `missing_value`                         | 同 `updateTaskDataset`                   |
 
 `not_a_column` 的位置由 `fieldRoles` 改成 `fieldRoles.<i>`；清單標題的問題由 `fieldRoles` 改到 `listTitle`。
+
+`422 VALIDATION_FAILED` 另含 `listTitle` 的 `invalid_characters`。
 
 **BREAKING**：沒有更新的舊分頁送出會是 `422`，內容留著，重新整理後就能存。前後端在同一個 PR。
 
@@ -546,6 +554,7 @@ Request 與錯誤的改變同 `updateTaskBasicInfo`，但**不查缺值**，所�
 **BREAKING**：`payload.dataset` 與 `datasetFiles` 都沒有的請求不再收，回 `400 TASK_CREATE_INVALID`，一項 `payload.dataset`、`incomplete_dataset`、`Send the classification and the source files together, one for each`。
 
 - `dataset` 在 schema 裡仍不是必填：先找重送紀錄才檢查，所以部署前建好的任務，24 小時內以同樣內容重送仍回原本的任務（`200`）。
+- 存下的欄位順序取自第一個有紀錄的檔案的 `classification.public`，所以這份清單要照畫面上欄位的順序送。請求的形狀不變。
 - 用途是「不使用」的欄位，只有名稱叫 `id` 的可以當清單標題；其他的回 `payload.listTitle`、`list_title_column`。
 - 受影響的：部署時還開著的四步畫面，按「建立任務」會被拒絕，內容留著，重新整理後從「欄位分類」繼續（決定 12）；不帶資料集建立任務的測試與腳本。
 
@@ -564,9 +573,21 @@ Request 與錯誤的改變同 `updateTaskBasicInfo`，但**不查缺值**，所�
 
 Request、錯誤不變。欄位遮蔽：無。測試集答案隔離：無風險，只有呼叫者自己的權限。只供顯示，平台每次都另外檢查。
 
+## getTaskSettingsDetail
+
+- **Method / Path**：`GET /api/v1/tasks/{taskId}/task-settings-detail`
+- **模組（tag）**：`task`
+- **角色**：不變（專案負責人、審核員）
+
+| 欄位         | 型別     | nullable | 說明                                                                                                                                       |
+| :----------- | :------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| `fieldOrder` | string[] | 否       | 有用途的欄位名稱，照宣告的順序，和 `fieldRoles` 的鍵恰好相同；沒有欄位時是空的。沒有存過順序的舊設定，是平台讀到的物件順序，不保證是宣告的 |
+
+畫面列出欄位、決定哪個是項目一，都照 `fieldOrder`；`fieldRoles` 是物件，鍵的順序不可靠。五個儲存設定的端點回同一個 schema，所以都多這一欄。Request、錯誤不變。欄位遮蔽：無。測試集答案隔離：無風險，名稱都已在 `fieldRoles` 裡，沒有用途或受保護的欄位不會出現；標記員拿不到 `200`。
+
 ## 發布被擋時的位置
 
-`createTaskPublication` 由 #1199 改，本單**只加畫面**。測試集有紀錄缺答案時，`400 TASK_PUBLICATION_INVALID` 的 `errors[]`：
+`createTaskPublication` 已由 #1199 改好，本單**只加畫面**。測試集有紀錄缺答案時，`400 TASK_PUBLICATION_INVALID` 的 `errors[]`：
 
 | `field`                                   | `code`                 | 誰拿得到                                       |
 | :---------------------------------------- | :--------------------- | :--------------------------------------------- |
