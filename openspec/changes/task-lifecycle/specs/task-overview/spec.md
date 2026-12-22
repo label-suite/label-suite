@@ -4,7 +4,7 @@
 
 ### Requirement: 概覽給出目前這一次執行的條件與剩餘數
 
-`progress` SHALL 在試標中依序列出 `assignedWork`、`submittedWork`、`reviewsFinalized`、`disputesResolved`、`exceptionsResolved`，在正式標記中依序列出後四項與 `qualityReady`，其他狀態是 `null`。每一項 SHALL 有成立與否與剩餘數 `actual`；讀不到時 `actual` 是 `null` 而且不成立，MUST NOT 是 0。它的判定 SHALL 和試標完成與標記完成的檢查一致。
+`progress` SHALL 在試標中依序列出 `assignedWork`、`submittedWork`、`reviewsFinalized`、`disputesResolved`、`exceptionsResolved`，在正式標記中依序列出後四項與 `qualityReady`，其他狀態是 `null`。每一項 SHALL 有成立與否與剩餘數 `actual`；讀不到時 `actual` 是 `null` 而且不成立，MUST NOT 是 0。`canComplete` SHALL 和試標完成與標記完成的檢查一致。
 
 來源：規格 03-03 §試標完成條件 第 6、7 條、§結案條件；PRD §權限矩陣「03 任務詳情」；`AGENTS.md` Hard Rule 6。
 
@@ -21,12 +21,33 @@
 #### Scenario: 條件和標記完成的結果一致
 
 - **WHEN** 對結案條件的每一種缺口各準備一個任務，讀概覽之後立刻標記完成
-- **THEN** 概覽沒成立的條件和 `errors` 一一對應；全部成立的任務完成
+- **THEN** 概覽沒成立的條件和 `errors` 一一對應，只有還沒有任何一筆送出時的審核與爭議兩項例外：概覽是不成立，`errors` 不列；全部成立的任務完成
 
 #### Scenario: 讀取概覽不會推進任務
 
 - **WHEN** 試標的五個條件都成立而任務還是試標中，專案負責人讀概覽兩次
 - **THEN** `canComplete` 是 `true`，任務仍是試標中，沒有寫入
+
+### Requirement: 還沒有人送出時審核與爭議不算完成
+
+這一個試標回合或這一次正式標記還沒有任何一筆送出、而且不是全部被排除時，`progress` 的 `reviewsFinalized` 與 `disputesResolved` SHALL 是不成立、`actual` 為 `null`，畫面 SHALL 寫尚無審核資料，MUST NOT 寫「已滿足」「已完成」或 0。全部被排除時兩項 SHALL 是成立、0。
+
+來源：規格 03-03 §概覽 第 15 條、§試標完成條件 第 3、4、9 條、§結案條件 第 2、3 條；#1147 裁定。
+
+#### Scenario: 剛發布還沒有人送出
+
+- **WHEN** 試標回合剛發布、60 筆作業都沒送出；另一個任務剛開始正式標記，試標曾有人送出、正式標記還沒有
+- **THEN** 兩個任務的 `reviewsFinalized` 與 `disputesResolved` 都是不成立、`null`，`submittedWork` 是不成立、剩餘筆數，`canComplete` 是 `false`；清單那兩列是「未滿足」與尚無審核資料的句子
+
+#### Scenario: 第一筆送出之後
+
+- **WHEN** 承上，試標回合有一筆送出、還沒審核
+- **THEN** `reviewsFinalized` 是不成立、1，`disputesResolved` 是成立、0；清單依序寫「尚有 1 個審核單位未定稿」與「已完成」
+
+#### Scenario: 全部被排除時兩項仍算完成
+
+- **WHEN** 正式標記的作業全部被排除、沒有任何一筆送出，最新回合已算完
+- **THEN** `reviewsFinalized` 與 `disputesResolved` 是成立、0，`canComplete` 是 `true`，標記完成成立
 
 ### Requirement: 概覽給出每一輪怎麼結束
 

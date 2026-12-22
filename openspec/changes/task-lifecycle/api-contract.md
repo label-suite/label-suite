@@ -240,16 +240,18 @@ operationId 由路由函式名算出：`create_task_cycle_closure`、`create_tas
 
 `TaskRunProgressData`：`canComplete`（boolean，全部條件都成立）、`conditions`（`TaskProgressConditionData[]`：`key`、`met`、`actual`（integer，nullable））。順序固定，成立的也列：
 
-| `key`                | 試標中 | 正式標記中 | `actual`                                          |
-| :------------------- | :----- | :--------- | :------------------------------------------------ |
-| `assignedWork`       | 有     | —          | 未指派的作業（筆）                                |
-| `submittedWork`      | 有     | 有         | 還沒送出的作業（筆）；正式標記中**包含未指派的**  |
-| `reviewsFinalized`   | 有     | 有         | 待審核的單位（個）                                |
-| `disputesResolved`   | 有     | 有         | 爭議中的單位（個），包含只剩例外要收尾的          |
-| `exceptionsResolved` | 有     | 有         | 例外池待處置的項目（項）                          |
-| `qualityReady`       | —      | 有         | 一律 `null`；計算中或失敗看最新回合的 `iaaStatus` |
+| `key`                | 試標中 | 正式標記中 | `actual`                                                              |
+| :------------------- | :----- | :--------- | :-------------------------------------------------------------------- |
+| `assignedWork`       | 有     | —          | 未指派的作業（筆）                                                    |
+| `submittedWork`      | 有     | 有         | 還沒送出的作業（筆）；正式標記中**包含未指派的**                      |
+| `reviewsFinalized`   | 有     | 有         | 待審核的單位（個）；還沒有任何一筆送出時 `null`                       |
+| `disputesResolved`   | 有     | 有         | 爭議中的單位（個），包含只剩例外要收尾的；還沒有任何一筆送出時 `null` |
+| `exceptionsResolved` | 有     | 有         | 例外池待處置的項目（項）                                              |
+| `qualityReady`       | —      | 有         | 一律 `null`；計算中或失敗看最新回合的 `iaaStatus`                     |
 
-- `actual` 是剩餘數，`0` 才算成立。`null` 是讀不到，`met` 一定是 `false`，畫面不得寫成 0。筆、個、項不相加。
+- `actual` 是剩餘數，`0` 才算成立。`null` 時 `met` 一定是 `false`（`qualityReady` 除外，它一律是 `null`），畫面不得寫成 0；文字見 `ui-design.md`。筆、個、項不相加。`null` 有兩種意思：讀不到；或者只在 `reviewsFinalized` 與 `disputesResolved`，這一個試標回合（正式標記中是這一次正式標記）還沒有任何一筆送出，而且不是全部被排除。
+- 全部被排除時，這兩列是成立、`0`，否則那個回合永遠完成不了。
+- 還沒有任何一筆送出時，`submittedWork` 或 `assignedWork` 一定不成立，所以 `canComplete` 不受影響。這時標記完成的 `errors` 只列 `work_not_submitted`，不列 `reviews_not_final` 與 `disputes_open`。
 - 試標中的 `canComplete` 沒有對應的按鈕；轉換由系統做。
 
 `TaskRunCycleData`：
@@ -412,13 +414,13 @@ operationId 由路由函式名算出：`create_task_cycle_closure`、`create_tas
 
 ## 對 #1146 契約的改變
 
-| 哪裡                                | 改成                                                                                          | 要跟著改的                                                                                                                                                                                                                                                                     |
-| :---------------------------------- | :-------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createTaskPublication` 的 body     | 加必填的 `cycleNo`                                                                            | `schemas/publications.py`、`service/publication.py`；測試的 `support/publications.py`、`test_publication_checks.py` 與 `test_task_publication_*`；前端 `use-publish-flow.ts`、`use-publish-task` 與概覽分頁的測試；`e2e/shared/trial-rounds.ts`、`trial-rounds-access.spec.ts` |
-| `getTaskOverview` 的 `iaaStatus` 表 | `computed` 與 `uncomputable` 的結果欄改看 `agreement.result`，IAA 欄改看 `agreement.outputs`  | 回合表、數字卡、判定框                                                                                                                                                                                                                                                         |
-| `publications[].canPublish`         | 等待 IAA 確認的按鈕**直接看它**；「人數不足仍可按」那一段作廢，因為現在有人數兩列可以說明原因 | `next-step-card.tsx`                                                                                                                                                                                                                                                           |
-| 「不隨語言改變、不帶 `Vary`」       | 只剩 `getTaskOverview` 帶 `Vary: Accept-Language`                                             | `router/overview.py`                                                                                                                                                                                                                                                           |
-| `getTask`、`getTaskSettingsDetail`  | 不變                                                                                          | —                                                                                                                                                                                                                                                                              |
+| 哪裡                                | 改成                                                                                          | 要跟著改的                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createTaskPublication` 的 body     | 加必填的 `cycleNo`                                                                            | `schemas/publications.py`、`service/publication.py`；測試的 `support/publications.py`、`test_publication_checks.py` 與 `test_task_publication_*`；前端 `publish-store.ts` 的 `PublishSteps`、`use-publish-flow.ts`（含 `stillOffered`）、`publication-errors.ts` 的 `keepsRevisionNotes`，三處都要連 `currentCycleNo` 一起比；`publication-errors`、`use-publish-task` 與概覽分頁的測試；`e2e/shared/trial-rounds.ts`、`trial-rounds-access.spec.ts` |
+| `getTaskOverview` 的 `iaaStatus` 表 | `computed` 與 `uncomputable` 的結果欄改看 `agreement.result`，IAA 欄改看 `agreement.outputs`  | 回合表、數字卡、判定框                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `publications[].canPublish`         | 等待 IAA 確認的按鈕**直接看它**；「人數不足仍可按」那一段作廢，因為現在有人數兩列可以說明原因 | `next-step-card.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 「不隨語言改變、不帶 `Vary`」       | 只剩 `getTaskOverview` 帶 `Vary: Accept-Language`                                             | `router/overview.py`                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `getTask`、`getTaskSettingsDetail`  | 不變                                                                                          | —                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 介面描述裡名稱含 `iaa` 的，在 #1146 的 `iaaStatus` 之外，多了 `createTaskIaaRetry` 的路徑、操作識別與它的 schema；`test_iaa_isolation.py` 的名單改成恰好這些。`iaaComputed` 是條件 `key` 的值，不是名稱，不算在內。
 

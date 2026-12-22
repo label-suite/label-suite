@@ -493,6 +493,124 @@
       ]
     },
     {
+      "name": "等待確認 多種輸出類型 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T019&sim_iaa=many-below"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 多種輸出類型']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "條件列狀態字（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "回合表 IAA 的一行",
+          "prototype": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=3 >> .round-output-line >> nth=0",
+          "frontend": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=3 >> [data-testid=round-output-line] >> nth=0"
+        },
+        {
+          "name": "回合表 Std 的一行（無法計算）",
+          "prototype": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=4 >> .round-output-line >> nth=2",
+          "frontend": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=4 >> [data-testid=round-output-line] >> nth=2"
+        },
+        {
+          "name": "回合表結果（未通過）",
+          "prototype": "[data-testid=trial-round-result] >> nth=0",
+          "frontend": "[data-testid=trial-round-result] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "等待確認 多種輸出類型 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T019&sim_iaa=many-below"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 多種輸出類型']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "條件列狀態字（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-status",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-status]"
+        },
+        {
+          "name": "條件列條件（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-label",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-label]"
+        },
+        {
+          "name": "條件列目前值（提醒）",
+          "prototype": "#nextStepConditions >> .next-step-cond[data-status=info] >> nth=0 >> .next-step-cond-value",
+          "frontend": "[data-testid=next-step-card] >> li[data-status=reminder] >> nth=0 >> [data-testid=condition-value]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "回合表 IAA 的一行",
+          "prototype": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=3 >> .round-output-line >> nth=0",
+          "frontend": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=3 >> [data-testid=round-output-line] >> nth=0"
+        },
+        {
+          "name": "回合表 Std 的一行（無法計算）",
+          "prototype": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=4 >> .round-output-line >> nth=2",
+          "frontend": "[data-testid=trial-round-row] >> nth=0 >> td >> nth=4 >> [data-testid=round-output-line] >> nth=2"
+        },
+        {
+          "name": "回合表結果（未通過）",
+          "prototype": "[data-testid=trial-round-result] >> nth=0",
+          "frontend": "[data-testid=trial-round-result] >> nth=0"
+        }
+      ]
+    },
+    {
       "name": "等待確認 兩個回合 1470",
       "width": 1470,
       "prototype": {
@@ -909,6 +1027,11 @@
           "name": "輪次分隔列",
           "prototype": ".round-cycle-separator >> th >> nth=0",
           "frontend": "[data-testid=trial-cycle-separator] >> th >> nth=0"
+        },
+        {
+          "name": "輪次分隔列的字",
+          "prototype": ".round-cycle-separator-text >> nth=0",
+          "frontend": "[data-testid=trial-cycle-separator] >> th >> span >> nth=0"
         }
       ]
     },
@@ -943,6 +1066,11 @@
           "name": "輪次分隔列",
           "prototype": ".round-cycle-separator >> th >> nth=0",
           "frontend": "[data-testid=trial-cycle-separator] >> th >> nth=0"
+        },
+        {
+          "name": "輪次分隔列的字",
+          "prototype": ".round-cycle-separator-text >> nth=0",
+          "frontend": "[data-testid=trial-cycle-separator] >> th >> span >> nth=0"
         }
       ]
     }
