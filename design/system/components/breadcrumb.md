@@ -15,11 +15,11 @@
 | `.breadcrumb-sep`（`›`，`aria-hidden="true"`） | 每兩節之間一個 | `components-showcase.html:653`、樣本 `:1214` |
 | 目前節點（`aria-current="page"`） | 必填 | 樣本 `components-showcase.html:1215` |
 
-**最深兩層**（`components-showcase.html:1210` 的說明）。但同一份 showcase 的 Review Status Track 樣本就用了三層（`:1223`–`:1228`），而 `pages/annotation/annotation-list.html:56` 的註解稱自己用的是「compact form」→ `../design-gaps.md` G-13。
+**最深兩層**（`components-showcase.html:1210` 的說明）。但同一份 showcase 的 Review Status Track 樣本就用了三層（`:1223`–`:1228`），而 `pages/annotation/annotation-list.html:57` 的註解稱自己用的是「compact form」→ `../design-gaps.md` G-13。
 
 ## 變體
 
-正典只有一種。`annotation-list.html:56` 與 `annotation-workspace.html:56` 的註解都提到一個「compact form」，但正典沒有對應的 class。
+正典只有一種。`annotation-list.html:57` 與 `annotation-workspace.html:56` 的註解都提到一個「compact form」，但正典沒有對應的 class。
 
 ## 適用狀態
 
@@ -60,7 +60,7 @@
 | :--- | :--- |
 | `components-showcase#state-default` | 兩層與三層各一 |
 | `task-management/task-detail`（全部 `#tab-*`） | 本頁一行式的 `.breadcrumb`（`task-detail.html:50`–`:52`，markup `:2011`–`:2016`），兩層 |
-| `annotation/annotation-list`（`#state-default`、`#role-*`） | `#entryBreadcrumb`（`annotation-list.html:470`），最後一層 `aria-current="page"`（`:2684`） |
+| `annotation/annotation-list`（`#state-default`、`#role-*`） | `#entryBreadcrumb`（`annotation-list.html:488`），最後一層 `aria-current="page"`（`:2714`） |
 | `annotation/annotation-workspace`（全部視圖） | `nav#entryBreadcrumb`（`annotation-workspace.html:1212`），第三層是樣本，`aria-current="page"`（`annotation-workspace.config.js:1603`） |
 | `dataset/dataset-analysis-detail`（全部視圖） | 本頁 `nav.breadcrumb`（`dataset-analysis-detail.html:250`–`:254`，樣式 `:39`–`:41`）：兩層「資料集分析 › 任務名稱」，分隔符 `aria-hidden`，目前頁是純文字 `<span>`、沒有 `aria-current` |
 

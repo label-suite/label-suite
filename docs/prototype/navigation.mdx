@@ -394,6 +394,8 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Outgoing | 登出 | `/account/login` |
 | Inline | 搜尋 / 篩選 / task type 切換 / 分頁 | 停留，即時更新任務清單 |
 | Inline | 可挑的任務卡或「進入」（只在不帶 `task_id`、帶 `entry=nav` 時出現） | 本頁，帶 `task_id`、`role`、`run_type`、`task_type` 與身分參數 |
+| Inline | 審核員按「快速審核」而沒有他能處理的單位 | 停留，網址補上 `notice=no_actionable_review` 並顯示說明；有能處理的單位時開那個單位 |
+| Inline | 標記員點被別人鎖住的列（`sim_lock`） | 停留，跳出提示：「稍後再試」關閉、「唯讀檢視」進工作區 |
 
 ### `/annotation/annotation-workspace` ✅
 
@@ -497,8 +499,8 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | 參數 | 值 | 作用 |
 |------|-----|------|
-| `annotator_id` | 成員代號 | 以哪一位標記員的身分產生種子資料（`annotation-workspace.data.js:330`） |
-| `reviewer_id` | 成員代號 | 同上，審核員（`annotation-workspace.data.js:331`） |
+| `annotator_id` | 成員代號 | 以哪一位標記員的身分產生種子資料（`annotation-workspace.data.js:348`） |
+| `reviewer_id` | 成員代號 | 同上，審核員（`annotation-workspace.data.js:349`） |
 
 ### 模擬旗標 `sim_*`
 
@@ -515,6 +517,11 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `sim_export_denied` | `/task-management/task-detail` | 只認 `1`：開著頁面之後匯出權限被收回。匯出記錄表按「下載」被拒並說明沒有匯出權限，新的匯出也不成立（`task-detail.html:13339`）。要和 `status=completed` 一起帶 |
 | `sim_export_background` | `/task-management/task-detail` | 只認 `1`：匯出超過當場回應的筆數，改為背景處理：不下載檔案，記錄表多一列「處理中」（`task-detail.html:13415`）。要和 `status=completed` 一起帶 |
 | `sim_delete_error` | `/task-management/task-list` | 刪除任務時模擬失敗 |
+| `sim_lock` | `/annotation/annotation-list` | 標記員清單的第二列被別人鎖住：`1` 一進頁就標出「他人編輯中」；`later` 進頁時沒有鎖，點下去才標出並擋下（`openSampleAsAnnotator()`，`annotation-list.html:1045`）。兩種點下去都顯示「唯讀檢視」與「稍後再試」；工作區還沒有這種唯讀狀態，「唯讀檢視」只示範去處 |
+| `sim_rounds` | `/annotation/annotation-list` | 只認 `1`：把種子資料分給兩個試標回合，其餘是正式標記。試標只列目前的 R2 那一組，順序與來源檔相反；`run_type=official_run` 只列剩餘的（`applyDemoSeeds()`，`annotation-list.html:1105`）。任務至少要有 3 筆，建議用 `T001`；只影響這一頁，進工作區後沒有作用 |
+| `sim_row_number` | `/annotation/annotation-list` | 只認 `1`：`id` 受保護、用途是輸入的欄位都是空的，文本摘要退回列號（在這一回合的清單裡排第幾筆）；可以和 `sim_rounds` 一起帶（`applyDemoSeeds()`，`annotation-list.html:1105`） |
+| `sim_feedback_no_reason` | `/annotation/annotation-list` | 只認 `1`：目前的試標回合當成已結束，而且審核員沒寫理由，試標歷史回饋顯示「未填寫理由」。用 `task_id=T014&annotator_id=113450022`，才有被修改的一筆（`buildDryRunFeedbackRowEl()`，`annotation-list.html:2263`） |
+| `sim_lead_time` | `/annotation/annotation-list` | 只認 `unknown`：審核員清單的累計耗時算不出來，顯示「未知」（`annotation-list.html:1244`） |
 | `sim_hold` | `/account/verify-email` | 擋住驗證成功後的那一次導向，讓成功面板留在畫面上 |
 | `sim_logged_in` ／ `sim_logged_out` | `/account/login`、`/account/register`、`/account/forgot-password`、`/account/reset-password` | 見上。**只有這四頁呼叫 `redirectIfLoggedIn()`**；其餘 15 頁帶這兩個參數沒有作用 |
 | `sim_no_mail` | `/account/login`、`/account/register`、`/account/profile`、`/task-management/task-detail` | 只認 `1`：模擬這個部署沒有設定寄信服務。任務詳情的成員管理停用「電子郵件邀請」的輸入框與按鈕並說明原因（`task-detail.html:10287`）。登入頁隱藏「還沒有帳號？ 前往註冊」整列（`login.html:569`）；註冊頁不顯示表單，改顯示說明卡（`register.html:656`），說明卡的「回到登入」帶著同一個參數；個人設定的「變更」Email 不可點並多一行說明（`profile.html:1640`） |
@@ -534,7 +541,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `/admin/user-management` | `role`（`user` \| `super_admin`，`user-management.html:961` 的 `VALID_URL_ROLES`；不在清單內的值忽略）、`q`、`status`、`limit`、`page`（從 1 起算，不記 `offset`） |
 | `/task-management/task-list` | `keyword`、`status`、`output_type`、`run_stage`、`task_role`、`limit`、`page`（從 1 起算，不記 `offset`）、`view`（認 `empty`、`error`、`skeleton`、`denied`）、`blocked`（一次性，`dataset_analysis` \| `task_create`，讀完即從網址拿掉；`task_create` 改寫成 `can_create=0`）、`can_create`（`0` 不畫「新增任務」）、`unauthorized`（一次性）、`sim_delete_error` |
 | `/task-management/task-detail` | **`task_id`（必填）**——沒帶就顯示找不到任務、說明網址沒有指定任務（`task-detail.html:5765`）；被規格書的 `PrototypeFrame` 用 iframe 嵌入時例外，照舊落到第一個示範任務。`task_role`（`project_leader` \| `reviewer` \| `annotator`，不給或不認得一律落到 `annotator`）；**`role` 是它的別名，`task_role` 優先**（`task-detail.html:5762`）、`status`、`view`（`error` 整頁載入失敗、`skeleton` 停在載入中的骨架，`:5768`）、`sim_403`、`sim_member_search`、`sim_invite_error`、`sim_settings_save`、`sim_no_edit_settings`、`sim_isolation_no_change`、`sim_export_denied`、`sim_export_background`、`sim_no_mail`，以及 `URL_VIEW_STATE` 那 **19 個**畫面狀態參數（見下表）。`tab=annotation-progress` 加區塊錨點 `#final-exception-pool` 直接捲到最終例外池；不是專案負責人就導回概覽並提示沒有權限（`followFinalExceptionPoolLink()`，`task-detail.html:11445`）。`status=completed` 另外帶出匯出記錄表的示範紀錄（可下載、處理中、已過期、已撤銷、來源已刪除、驗證未通過；`T013`、`T018` 維持空的，`seedArExportHistory()`，`:13388`） |
-| `/annotation/annotation-list` | `role`（`reviewer` \| `project_leader` \| `annotator`：**清單本體只二分** `reviewer`／`annotator`（`annotation-list.html:1059`），`project_leader` 只改側欄那一項的名稱與角色標示（`:444`–`:447`））、`run_type`、`status`、`q`、`notice`（`no_actionable_review`，而且要同時 `role=reviewer`）、`entry`（只認 `nav`：不帶 `task_id` 時列出可挑的任務，不顯示「尚未選擇任務」，`annotation-list.html:1095`）、`view`（認 `empty` 與 `skeleton`：`empty` 只在不帶 `task_id`、帶 `entry=nav` 時有作用，可挑的任務清單當成空的，顯示空狀態，`:1098`；`skeleton` 在帶 `task_id` 時停在載入中，顯示骨架列）、`limit`、`page`（從 1 起算，不記 `offset`） |
+| `/annotation/annotation-list` | `role`（`reviewer` \| `project_leader` \| `annotator`：**清單本體只二分** `reviewer`／`annotator`（`annotation-list.html:1220`），`project_leader` 只改側欄那一項的名稱與角色標示（`:462`–`:465`））、`run_type`、`status`、`q`、`notice`（`no_actionable_review`，而且要同時 `role=reviewer`）、`entry`（只認 `nav`：不帶 `task_id` 時列出可挑的任務，不顯示「尚未選擇任務」，`annotation-list.html:1231`）、`view`（認 `empty` 與 `skeleton`：`empty` 只在不帶 `task_id`、帶 `entry=nav` 時有作用，可挑的任務清單當成空的，顯示空狀態，`:1234`；`skeleton` 在帶 `task_id` 時停在載入中，顯示骨架列）、`sim_lock`、`sim_rounds`、`sim_row_number`、`sim_feedback_no_reason`、`sim_lead_time`、`annotator_id`、`reviewer_id`、`limit`、`page`（從 1 起算，不記 `offset`） |
 | `/annotation/annotation-workspace` | **`task_id`（必填）**——解不到任務就導回清單（`annotation-workspace.config.js:7033`–`:7036`）、`role`（`reviewer` \| `project_leader` \| `annotator`）、`run_type`、`sample_id`；另外 **`status`、`q`、`limit`、`page`、`annotator_id`、`reviewer_id` 六個會被原封不動讀出再轉手回清單**（`page` 從 1 起算，不記 `offset`）（`buildListReturnUrl()`，`:1554`–`:1565`），工作區自己不用它們，但「返回清單」要去哪裡由它們決定 |
 | `/dashboard/dashboard` | `view`（`skeleton` \| `error`）、`scenario`（`annotator` \| `reviewer` \| `project_leader` \| `super_admin_data` \| `user`，而且 `dashboard.html` 要有對應的 `id="view-<值>"`）、`card_a`（只認 `off`：卡 A 不顯示、只剩卡 B、卡 C 與兩張卡的副標，`dashboard.js:16`；控制列的「卡 A 隱藏」開關會同步它） |
 | `/dataset/dataset-analysis-list` | `keyword`、`iaa_status`、`output_type`、`view`（只認 `empty`）、`error`（只認 `1`，載入失敗；`dataset-analysis-list.model.js:215`）、`invalid_task`、`limit`、`page`（從 1 起算，不記 `offset`）、`notice`（一次性，只認 `switch_task`：切換提示，掛載側欄前就從網址拿掉，`dataset-analysis-list.html:226`） |
@@ -604,6 +611,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Version | Date | Change Summary |
 |---------|------|----------------|
 | 1.6.2 | 2026-12-22 | `/task-management/task-detail` 照 #770 的裁定更新（[Issue #1149](https://github.com/label-suite/label-suite/issues/1149)）：新增 `sim_export_denied`、`sim_export_background` 與區塊錨點 `#final-exception-pool`；`ar_annotator` 改為可多選；匯出記錄表的示範紀錄只在 `status=completed` 出現；排除作業與每次匯出都先開對話框。 |
+| 1.6.2 | 2026-12-23 | `/annotation/annotation-list` 照 #775、#776 的裁定更新（[Issue #1213](https://github.com/label-suite/label-suite/issues/1213)）：§網址參數 補上 `sim_lock`、`sim_rounds`、`sim_row_number`、`sim_feedback_no_reason`、`sim_lead_time`，並補記這一頁讀的 `annotator_id`、`reviewer_id`；頁內操作補上鎖定提示與沒有可處理的審核 |
 | 1.6.1 | 2026-12-22 | `/task-management/task-detail` 照 #766 的裁定更新（[Issue #1119](https://github.com/label-suite/label-suite/issues/1119)）：新增 `sim_isolation_no_change`（資料隔離從沒變過）；電子郵件邀請的格式與重複錯誤改在輸入框下方顯示，成員確認與關掉隔離的對話框點遮罩不關；抽樣筆數的說明與錯誤改用不帶數字的字面。 |
 | 1.6.0 | 2026-12-21 | 側欄缺任務角色的導覽項顯示但停用、儀表板卡 B 與卡 C 改成說明卡、資料集分析列表只列自己負責的任務（[Issue #1027](https://github.com/label-suite/label-suite/issues/1027)）：§網址參數 補上共用腳本的 `task_roles`、儀表板的 `card_a`、資料集分析列表的一次性 `notice` 與 1 個 `sessionStorage` 鍵；儀表板卡 A 改導向任務列表，刪除標記清單「行動入口卡開始標記／開始審核」那一列 Incoming；§Shared Sidebar 導覽 補停用說明。 |
 | 1.5.1 | 2026-12-21 | `/task-management/task-detail` 照 #764 的裁定更新（[Issue #1112](https://github.com/label-suite/label-suite/issues/1112)）：新增 `sim_no_edit_settings`（專案負責人的「編輯任務設定」格被關掉），`sim_settings_save` 多一個 `conflict`（內容已過時）。 |
