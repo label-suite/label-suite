@@ -21,6 +21,8 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  dialogSizeValues,
+  type DialogSize,
 } from "@/components/ui/dialog";
 import { Empty, EmptyCompact } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
@@ -191,33 +193,64 @@ export function SeparatorSection() {
   );
 }
 
-/** The Dialog section (sidebar-nav D9): one button that opens a sample dialog. */
+/** Props of {@link DialogSample}. */
+interface DialogSampleProps {
+  /** The declared value shown, which names the opening button. */
+  name: string;
+  /** The panel's width; the default size when omitted. */
+  size?: DialogSize;
+  /** Whether the actions row has its line. */
+  divided?: boolean;
+}
+
+/** One button that opens a sample dialog. */
+function DialogSample({ name, size, divided }: DialogSampleProps) {
+  const { t } = useTranslation(NAMESPACE);
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline">
+          {name}
+        </Button>
+      </DialogTrigger>
+      <DialogContent size={size} closeLabel={t("dialog.close")}>
+        <DialogHeader>
+          <DialogTitle>{t("dialog.title")}</DialogTitle>
+          <DialogDescription>{t("dialog.description")}</DialogDescription>
+        </DialogHeader>
+        <p className="text-(length:--text-caption)">{t("dialog.body")}</p>
+        <DialogFooter divided={divided}>
+          <DialogClose asChild>
+            <Button type="button">{t("dialog.confirm")}</Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * The Dialog section (sidebar-nav D9; prototype-headings-dialog D3): a sample
+ * dialog per size, and one whose actions row is divided.
+ */
 export function DialogSection() {
   const { t } = useTranslation(NAMESPACE);
 
   return (
-    <GallerySection id="dialog" title={t("sections.dialog")} meta={t("dialog.meta")}>
+    <GallerySection
+      id="dialog"
+      title={t("sections.dialog")}
+      meta={`${t("count.sizes", { n: dialogSizeValues.length })} · ${t("dialog.meta")}`}
+    >
+      {catalogEntries(variantCatalog.dialog.size).map(([size]) => (
+        <div key={size} data-gallery-item={galleryItem("dialog", "size", size)}>
+          <DialogSample name={size} size={size} />
+        </div>
+      ))}
       {catalogEntries(variantCatalog.dialog.sample).map(([sample]) => (
         <div key={sample} data-gallery-item={galleryItem("dialog", "sample", sample)}>
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button type="button" variant="outline">
-                {t("dialog.open")}
-              </Button>
-            </DialogTrigger>
-            <DialogContent closeLabel={t("dialog.close")}>
-              <DialogHeader>
-                <DialogTitle>{t("dialog.title")}</DialogTitle>
-                <DialogDescription>{t("dialog.description")}</DialogDescription>
-              </DialogHeader>
-              <p className="text-(length:--text-caption)">{t("dialog.body")}</p>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button type="button">{t("dialog.confirm")}</Button>
-                </DialogClose>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <DialogSample name={sample} divided />
         </div>
       ))}
     </GallerySection>

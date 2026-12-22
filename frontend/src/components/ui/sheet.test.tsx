@@ -99,17 +99,42 @@ describe("Sheet", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("closes on a click on the mask, which uses the semantic overlay colour", async () => {
+  it("closes on a click on the mask, 60% of the one overlay token and not blurred", async () => {
     const user = userEvent.setup();
     render(<Sample />);
 
     await user.click(screen.getByRole("button", { name: "查看異動紀錄" }));
     const overlay = document.querySelector<HTMLElement>('[data-slot="sheet-overlay"]');
     expect(overlay).not.toBeNull();
-    expect(overlay).toHaveClass("bg-background/80");
+    expect(overlay).toHaveClass("bg-overlay/60");
+    expect(overlay?.className).not.toMatch(/blur/);
     if (overlay !== null) await user.click(overlay);
 
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("draws its title and close button as the prototype's drawer does", async () => {
+    const user = userEvent.setup();
+    render(<Sample />);
+
+    await user.click(screen.getByRole("button", { name: "查看異動紀錄" }));
+
+    expect(screen.getByRole("heading", { name: "異動紀錄" })).toHaveClass(
+      "font-heading",
+      "text-xl",
+      "leading-(--leading-normal)",
+      "font-bold",
+    );
+    const close = screen.getByRole("button", { name: "關閉" });
+    expect(close).toHaveClass(
+      "size-8",
+      "top-(--space-lg)",
+      "right-(--space-lg)",
+      "bg-transparent",
+      "hover:bg-surface-subtle",
+      "hover:text-foreground",
+    );
+    expect(close).not.toHaveClass("hover:border-ring");
   });
 
   it("rises from the bottom, full width and 72% high, when asked", async () => {

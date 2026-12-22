@@ -48,7 +48,7 @@ export function AddMembersPanel({
       className="min-w-0 gap-(--space-md) px-(--space-lg)"
     >
       <div className="flex flex-col gap-(--space-xs)">
-        <h2 id={titleId} className="text-(length:--text-body) font-bold text-foreground">
+        <h2 id={titleId} className="heading-card text-foreground">
           {t("members.add.title")}
         </h2>
         <p className="text-(length:--text-meta) text-muted-foreground">

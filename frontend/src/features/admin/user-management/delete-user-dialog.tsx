@@ -52,21 +52,21 @@ export function DeleteUserDialog({ user, onConfirm, onClose, returnFocus }: Dele
         role="alertdialog"
         aria-describedby={warningId}
         closeLabel={t("disable.close")}
-        className="sm:max-w-100"
+        size="sm"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           submitRef.current?.focus();
         }}
         {...closeEvents({ submitting, onClose, returnFocus, maskCloses: false })}
       >
-        <DialogHeader>
+        <DialogHeader className="mb-(--space-md)">
           <DialogTitle className="text-error">{t("delete.title", { name: user.name })}</DialogTitle>
         </DialogHeader>
         <Alert variant="warning" id={warningId}>
           <TriangleAlert aria-hidden="true" />
           <AlertDescription>{t("delete.warning")}</AlertDescription>
         </Alert>
-        <DialogFooter className="border-t border-border pt-(--space-lg)">
+        <DialogFooter divided>
           <Button type="button" variant="ghost" disabled={submitting} onClick={onClose}>
             {t("disable.cancel")}
           </Button>

@@ -69,6 +69,20 @@ function rowOf(name: string): HTMLElement {
   return row;
 }
 
+/**
+ * The dialog keeps the shared look at `size`: 32px from its title to its
+ * content (the panel's gap and this margin) and the shared line above the
+ * actions, with no margin of its own (#1185).
+ */
+function expectSharedLook(dialog: HTMLElement, size: string): void {
+  expect(dialog).toHaveAttribute("data-size", size);
+  expect(dialog).not.toHaveClass("gap-0");
+  const header = dialog.querySelector('[data-slot="dialog-header"]');
+  expect(header).toHaveClass("mb-(--space-md)");
+  const footer = dialog.querySelector('[data-slot="dialog-footer"]');
+  expect(footer).toHaveClass("mt-(--space-sm)", "border-t", "pt-(--space-lg)");
+}
+
 async function openAdd(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
   await screen.findByRole("cell", { name: "Rachel Su" });
   await user.click(screen.getByRole("button", { name: "新增使用者" }));
@@ -114,6 +128,16 @@ describe("adding an account", () => {
     ).toEqual(["text", "email"]);
     expect(within(dialog).getAllByRole("combobox")).toHaveLength(1);
     expect(within(dialog).queryByText(/帳號狀態|啟用|停用/)).toBeNull();
+  });
+
+  it("keeps the shared dialog look at 520px, adding and editing (#1185)", async () => {
+    const user = userEvent.setup();
+    renderUserManagement();
+    expectSharedLook(await openAdd(user), "default");
+    await user.keyboard("{Escape}");
+
+    await user.click(within(rowOf("Rachel Su")).getByRole("button", { name: /^編輯/ }));
+    expectSharedLook(screen.getByRole("dialog", { name: "編輯使用者" }), "default");
   });
 
   it("sets the field labels in the meta type size, not a hardcoded 13px", async () => {
@@ -621,6 +645,18 @@ describe("disabling and enabling", () => {
       expect(within(rowOf("Alex Wang")).getByText("停用")).toBeInTheDocument();
     });
     expect(writes().at(-1)?.body).toEqual({ status: "inactive" });
+  });
+
+  it("keeps the shared dialog look at 400px, its title in the error colour (#1185)", async () => {
+    const user = userEvent.setup();
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Rachel Su" });
+
+    await user.click(within(rowOf("Rachel Su")).getByRole("button", { name: /^停用/ }));
+
+    const dialog = screen.getByRole("alertdialog", { name: "停用帳號" });
+    expectSharedLook(dialog, "sm");
+    expect(within(dialog).getByRole("heading", { name: "停用帳號" })).toHaveClass("text-error");
   });
 
   it("[06-01-S36] closes on 取消 and on Esc, not on a click outside, and keeps the account active", async () => {

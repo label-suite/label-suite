@@ -201,9 +201,9 @@ test("[06-01-S86] 以手機寬度開啟刪除確認", async ({ page }) => {
   const submitBox = await submit.boundingBox();
   const cancelBox = await cancel.boundingBox();
   if (submitBox === null || cancelBox === null) throw new Error("the buttons are not laid out");
-  expect(submitBox.y + submitBox.height, "「刪除」 sits above 「取消」").toBeLessThanOrEqual(
-    cancelBox.y,
-  );
+  // Side by side as in the prototype, 「取消」 on the left (#1185).
+  expect(Math.abs(submitBox.y - cancelBox.y)).toBeLessThanOrEqual(1);
+  expect(cancelBox.x + cancelBox.width, "「取消」 sits left of 「刪除」").toBeLessThan(submitBox.x);
   for (const box of [submitBox, cancelBox]) {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);

@@ -45,7 +45,7 @@ function opensElsewhere(event: React.MouseEvent): boolean {
 }
 
 const TITLE =
-  "font-(family-name:--font-serif-display) text-(length:--text-h2) leading-(--leading-snug) font-bold text-foreground [overflow-wrap:anywhere]";
+  "font-heading text-(length:--text-h2) leading-(--leading-snug) font-bold text-foreground [overflow-wrap:anywhere]";
 
 /**
  * The shared task header (spec 03-03 §共用任務標頭; ui-design §元件樹

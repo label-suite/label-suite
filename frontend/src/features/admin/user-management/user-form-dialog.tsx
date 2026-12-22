@@ -79,7 +79,6 @@ export function UserFormDialog({
     >
       <DialogContent
         closeLabel={t("form.close")}
-        className="gap-0 sm:max-w-130"
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
           // Focus starts on the first field, not on the close button (ui-design §互動與表單).
@@ -88,12 +87,12 @@ export function UserFormDialog({
         }}
         {...closeEvents({ submitting, onClose, returnFocus, maskCloses: true })}
       >
-        <DialogHeader className="mb-(--space-lg)">
+        <DialogHeader className="mb-(--space-md)">
           <DialogTitle>{t(adding ? "form.addTitle" : "form.editTitle")}</DialogTitle>
         </DialogHeader>
         <form noValidate onSubmit={submit} className="flex flex-col gap-(--space-md)">
           <UserFormFields adding={adding} values={values} onChange={setValues} nameRef={nameRef} />
-          <DialogFooter className="mt-(--space-sm) border-t border-border pt-(--space-lg)">
+          <DialogFooter divided>
             <Button type="button" variant="ghost" disabled={submitting} onClick={onClose}>
               {t("form.cancel")}
             </Button>

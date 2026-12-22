@@ -1073,7 +1073,9 @@
     {
       "id": "03-02-S01",
       "owner": "e2e",
-      "note": "Both layers fully verify the Then; e2e owns it because the four steps and the sidebar's place are what the signed-in user sees after the real options read."
+      "note": "Both layers fully verify the Then; e2e owns it because the four steps and the sidebar's place are what the signed-in user sees after the real options read. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1200 updates them.",
+      "status": "partial",
+      "issue": 1200
     },
     {
       "id": "03-02-S04",
@@ -1083,7 +1085,9 @@
     {
       "id": "03-02-S05",
       "owner": "e2e",
-      "note": "Both layers fully verify the Then; e2e owns it because reaching step two needs a real file read by the real Web Worker."
+      "note": "Both layers fully verify the Then; e2e owns it because reaching step two needs a real file read by the real Web Worker. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1200 updates them.",
+      "status": "partial",
+      "issue": 1200
     },
     {
       "id": "03-02-S10",
@@ -1343,56 +1347,56 @@
     {
       "id": "03-03-S56",
       "status": "partial",
-      "issue": 737,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the figures and the sample pool show 「—」 and the round table has no row; the dataset's total in the sample pool stays for #737."
+      "issue": 1199,
+      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the figures and the sample pool show 「—」 and the round table has no row; the dataset's total in the sample pool stays for #1199."
     },
     {
       "id": "03-03-S95",
       "status": "moved",
-      "issue": 737,
-      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: the platform holds no dataset files, so removing them down to none and the block that keeps at least one wait for dataset import (#737); no test carries the ID."
+      "issue": 1200,
+      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: the platform holds no dataset files, so removing them down to none and the block that keeps at least one wait for dataset import (#1200); no test carries the ID."
     },
     {
       "id": "03-03-S96",
       "status": "moved",
-      "issue": 737,
-      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: the file list (name, size, preview, remove) waits for dataset import (#737); no test carries the ID."
+      "issue": 1200,
+      "note": "Reworded by a spec change (#1144): an imported file has no preview. No test yet; #1200 builds dataset import and the file list of imported files."
     },
     {
       "id": "03-03-S114",
       "status": "moved",
-      "issue": 737,
+      "issue": 1200,
       "note": "Moved out of the task-settings-edit change (#764), clarification Q1: a dialogue preview of one row per turn needs to read the records; this change's preview only shows the sample text, so no test carries the ID."
     },
     {
       "id": "03-03-S154",
       "status": "moved",
-      "issue": 737,
-      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: replacing the dataset and re-initialising the item-pair names wait for dataset import (#737); no test carries the ID."
+      "issue": 1200,
+      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: replacing the dataset and re-initialising the item-pair names wait for dataset import (#1200); no test carries the ID."
     },
     {
       "id": "03-03-S92",
       "status": "partial",
-      "issue": 737,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies the impact question and the reset after a task type change; the half triggered by replacing the dataset stays for #737."
+      "issue": 1200,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies the impact question and the reset after a task type change; the half triggered by replacing the dataset stays for #1200."
     },
     {
       "id": "03-03-S93",
       "status": "partial",
-      "issue": 737,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings.spec.ts verifies the dataset row shows no file name; the total has no source yet and reads 「—」, so the count stays for #737."
+      "issue": 1200,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings.spec.ts verifies the dataset row shows no file name; the total has no source yet and reads 「—」, so the count stays for #1200."
     },
     {
       "id": "03-03-S99",
       "status": "partial",
-      "issue": 737,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies no dialogue section appears when no mapping is stored; detecting no dialogue in the data needs the records and stays for #737."
+      "issue": 1200,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies no dialogue section appears when no mapping is stored; detecting no dialogue in the data needs the records and stays for #1200."
     },
     {
       "id": "03-03-S115",
       "status": "partial",
-      "issue": 737,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies the sample-text preview carries no output column; comparing the preview with real input columns stays for #737."
+      "issue": 1200,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies the sample-text preview carries no output column; comparing the preview with real input columns stays for #1200."
     },
     {
       "id": "03-03-S155",
@@ -1528,8 +1532,8 @@
     {
       "id": "03-03-S340",
       "status": "partial",
-      "issue": 737,
-      "note": "The settings-edit-tags change (#1114) only covers part: task-settings-edit.spec.ts verifies that after saving the dialogue mapping as none, editing again neither opens the switch nor prefills a mapping; detecting data that looks like a dialogue and showing the switch wait for #737."
+      "issue": 1200,
+      "note": "The settings-edit-tags change (#1114) only covers part: task-settings-edit.spec.ts verifies that after saving the dialogue mapping as none, editing again neither opens the switch nor prefills a mapping; detecting data that looks like a dialogue and showing the switch wait for #1200."
     },
     {
       "id": "03-03-S341",
@@ -1753,8 +1757,8 @@
     {
       "id": "03-03-S365",
       "status": "moved",
-      "issue": 737,
-      "note": "Added by a spec change (#1169); no test yet. A dataset cannot be replaced until #737 builds the import."
+      "issue": 1200,
+      "note": "Added by a spec change (#1169); no test yet. A dataset cannot be replaced until #1200 builds the import."
     },
     {
       "id": "03-02-S226",
@@ -1779,6 +1783,294 @@
       "status": "moved",
       "issue": 1159,
       "note": "Added by a spec change (#1158); no test yet. #1159 builds the upper limit of the dimension step, which a step equal to the range must pass."
+    },
+    {
+      "id": "03-02-S230",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S231",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S232",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S233",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S234",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S235",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S236",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S237",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S238",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S239",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S240",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S241",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S242",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S243",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S244",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S245",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S246",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S247",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S248",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S249",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S250",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S251",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S252",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S253",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S254",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S255",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "05-03-S49",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S50",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S51",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S52",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S53",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S54",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S55",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "03-03-S367",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 connects classification to the dataset fields of the task settings."
+    },
+    {
+      "id": "03-03-S368",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 connects classification to the dataset fields of the task settings."
+    },
+    {
+      "id": "03-03-S369",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 connects classification to the dataset fields of the task settings."
+    },
+    {
+      "id": "04-01-S194",
+      "status": "moved",
+      "issue": 775,
+      "note": "Added by a spec change (#1144); no test yet. #775 builds the annotation list, whose summary has to leave out a protected id."
+    },
+    {
+      "id": "05-03-S56",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "03-02-S256",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S257",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S258",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S259",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S260",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S261",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "03-02-S262",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
+    },
+    {
+      "id": "05-03-S57",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S58",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S59",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
     }
   ]
 }
