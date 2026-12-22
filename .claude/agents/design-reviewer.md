@@ -51,7 +51,7 @@ model: opus
 - [ ] **UI 變更有「版面與控制項對照」**：每一列都能在瀏覽器驗證，並標明原型視圖（handoff manifest 的 view ID 或 Ready gate 核可的 artifact）
 - [ ] **元素的樣式數值與原型一致**：受影響的每個元素都有原型數值與 `style-map.json` 的一筆，跑 `node scripts/compare-prototype-impl.mjs <change 目錄>/style-map.json --prototype-only` 核對數值；有變體的控制項照 `design/system/components/<元件>.md` 的對照（按鈕在 `button.md`）核對前端變體，元件樹與 token 對應寫的變體與它相同，還沒有對照時直接比兩邊用的語意 token，不因此停審。只寫「一致」沒有數值、新建元件沒有原型樣式依據、`dataColors` 登記了不是資料色的顏色、或與原型不同又沒有登記例外的，列「必須修正」
 - [ ] **例外的依據有效，不只是有寫**：逐筆打開「已核可例外」的依據，確認它是 `rules.ui-design` 的五種有效依據之一，而且那一條真的允許這個差異；依據寫 [F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射) 取值通則的，確認附了原型與前端的數值、`tokens.css` 確實沒有對應的值、取的是最接近的一階或指定的替代色票。**依據指回 ui-design 自己（元件樹、token 對應或其他章節）是循環引用**；以沿用既有元件、別的 change 的 ui-design 為依據也無效。這兩種都列「必須修正」，修正方向是把差異改列待決問題或照原型改
-- [ ] **代為裁定的例外分開列**：依據寫著主 session 依維護者授權裁定的，必須在「待維護者確認」表而不在「已核可例外」，否則列「必須修正」；「待維護者確認」每筆有偏離原型的理由（「維持 ui-design 的選擇」不算）、裁定者與日期；符合 F6 取值通則的要移到「已核可例外」。這一類本身不擋實作與合併
+- [ ] **代為裁定的例外分開列**：依據寫著主 session 依維護者授權裁定的，必須在「待維護者確認」表而不在「已核可例外」，否則列「必須修正」；「待維護者確認」每筆有偏離原型的理由（「維持 ui-design 的選擇」不算）、裁定者與日期；符合 F6 取值通則的要移到「已核可例外」。規格沒有逐字定的畫面文字依 [F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射) 的畫面文字通則用，不要求維護者確認，ui-design 把它列成待決問題或「待維護者確認」的，改回照用這一類本身不擋實作與合併
 - [ ] **元件樹每個元件都對到設計系統與程式位置**：引用了 `design/system/components/<元件>.md`，寫明沿用的路徑（與該規格的「程式實作」一致）或新建的位置；共用元件放 `frontend/src/components/`，沒有「由 design.md 決定」這類延後決定的位置
 - [ ] 破壞性變更有標示，前端影響已列入 tasks
 

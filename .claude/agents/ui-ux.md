@@ -65,7 +65,7 @@ model: opus
 - [ ] prototype 已**實際打開**檢視，每頁都有來源對照與規格編號
 - [ ] 元件與狀態已對過 `design/system/components/` 與 `pages/`；畫面上找不到的狀態已查 `design-gaps.md`，沒有當成新發現
 - [ ] 元件樹的每個元件都引用了 `design/system/components/<元件>.md`，寫明沿用的路徑或新建的位置，業務元件位置符合 F1；共用元件都放 `frontend/src/components/`，沒有延後決定的位置
-- [ ] 畫面上的名稱、文案、欄位與控制項都對過 prototype；**畫面沒有的控制項沒有被寫成規則**（列成待決問題）
+- [ ] 畫面上的名稱、文案、欄位與控制項都對過 prototype；**畫面沒有的控制項沒有被寫成規則**（列成待決問題）；規格沒有逐字定的字依 [F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射) 的畫面文字通則用（原型有的照原型，沒有的補寫中英文），不列待決問題，也不列「待維護者確認」
 - [ ] 每個資料區塊都標出 operationId 或待對齊的資料需求
 - [ ] 路由或頁面有異動時：`frontend-routes.mdx` 已先改好，與 ui-design 一致；「常駐文件異動」節寫了路徑與摘要，沒有重抄常駐文件。沒有異動時寫「本次無常駐文件異動」
 - [ ] 每個資料區塊都有 loading／error／empty／無權限四種狀態設計
