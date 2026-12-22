@@ -22,6 +22,7 @@ from app.modules.task.schemas import TASK_SETTINGS_REQUEST_MAX_BYTES
 from app.modules.task.statuses import TaskStatus
 from tests.factories.tasks import add_task
 from tests.support.browser import Browser
+from tests.support.closing import add_running_task, exclude
 from tests.support.lifecycle import (
     ACTIONS,
     RETRY,
@@ -47,10 +48,9 @@ async def _task(
     *,
     status: TaskStatus = "waiting_iaa_confirmation",
     iaa_status: str = "failed",
-    creator: uuid.UUID | None = None,
 ) -> uuid.UUID:
     """Write a task in its first cycle whose only round has ended."""
-    created_by = creator or await add_creator(db)
+    created_by = await add_creator(db)
     task = await add_task(db, created_by=created_by, name=NAME, status=status)
     await add_trial_round(db, task.id, ended=True, iaa_status=iaa_status)
     return task.id
@@ -108,11 +108,12 @@ async def test_an_annotator_may_not_act_and_cannot_tell_the_state(
     client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
 ) -> None:
     """Scenario: 標記員執行三個動作被拒."""
-    ready = await _task(account_db, status="official_run_in_progress", iaa_status="done")
-    creator = (await stored_task(account_db, ready)).created_by_user_id
-    blocked = await _task(
-        account_db, status="official_run_in_progress", iaa_status="failed", creator=creator
+    finished = await add_running_task(client, account_db, kind="official_run", unassigned=1)
+    await exclude(account_db, finished, 0)
+    unfinished = await add_running_task(
+        client, account_db, kind="official_run", unassigned=1, iaa_status="failed"
     )
+    ready, blocked = finished.id, unfinished.id
     annotator = await sign_in(
         client,
         account_db,
