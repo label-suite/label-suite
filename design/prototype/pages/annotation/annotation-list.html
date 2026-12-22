@@ -267,6 +267,31 @@
       cursor: pointer;
     }
     .text-snippet-toggle:hover { text-decoration: underline; }
+    /* 載入中骨架列（規格 04-01 §空的與找不到 第 1、2 條、Q8；brand.md 鐵律 8）。
+       沿用 skeleton.md 的 shimmer 變體；每列的儲存格與真實列同一組 padding，
+       文字欄放三條灰條（等於截斷行數 3），列高貼近長文字任務的真實列，資料到位時不跳版（UXC-08）。 */
+    .skeleton-row td { vertical-align: top; }
+    #sampleRows .skeleton-row, #sampleRows .skeleton-row:hover { background: transparent; cursor: default; }
+    .skeleton {
+      display: block;
+      background: linear-gradient(90deg, var(--color-border) 25%, var(--color-border-muted) 50%, var(--color-border) 75%);
+      background-size: 200% 100%;
+      animation: annotation-list-skeleton-shimmer 1.5s infinite;
+      border-radius: var(--radius-md);
+    }
+    @keyframes annotation-list-skeleton-shimmer {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    /* 灰條寬度用百分比，才不會把表格撐得比真實列寬（欄寬由內容決定，百分比不計入最小內容寬）。 */
+    .skel-bar { height: 15px; margin: 4px 0; }
+    .skel-line { height: 15px; margin: 4px 0; }
+    .skel-line + .skel-line { margin-top: 7px; }
+    /* 「展開全文」控制項的位置：與它同高，上方留同樣 4px 的間距。 */
+    .skel-toggle { height: 23.4px; width: 64px; margin: 4px 0 0; }
+    .skel-btn { height: 30px; width: 56px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
     .status-badge {
       display: inline-flex;
       align-items: center;
@@ -401,12 +426,9 @@
       }
       .pagination-controls { width: 100%; justify-content: flex-end; }
       .task-table td { vertical-align: top; }
-      .text-snippet {
-        max-width: 240px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
+      /* 行動版沿用桌機同一套固定行數截斷與「展開全文」，不另立第二套（規格 04-01 §不同螢幕寬度 第 3 條，#773 裁定 A1）。 */
+      /* min-width 讓三行截斷在窄欄也讀得到字，而不是每行只剩一兩個字。 */
+      .text-snippet { min-width: 200px; max-width: 240px; }
     }
     @media (max-width: 420px) {
       .mobile-user-name { max-width: 56px; font-size: 11px; }
@@ -510,6 +532,7 @@
   </div>
 
   <section class="table-container" id="tableContainer">
+    <span class="sr-only hidden" id="loadingStatus" role="status" aria-label="載入中" data-testid="list-loading-status">載入中</span>
     <div class="task-table-wrap">
       <table class="task-table" aria-label="標記清單" id="taskTable">
         <thead>
@@ -588,6 +611,7 @@
       searchAriaLabel: '搜尋',
       statusFilterAll: '全部完成狀態',
       clearFiltersLabel: '清除篩選',
+      loadingLabel: '載入中',
       emptyNoResults: '找不到符合條件的資料。',
       emptyNoData: '目前尚無資料。',
       paginationTpl: '共 {total} 筆 · 第 {page} / {totalPages} 頁',
@@ -667,6 +691,7 @@
       searchAriaLabel: 'Search',
       statusFilterAll: 'All statuses',
       clearFiltersLabel: 'Clear filters',
+      loadingLabel: 'Loading',
       emptyNoResults: 'No matching data.',
       emptyNoData: 'No data yet.',
       paginationTpl: 'Total {total} · Page {page} / {totalPages}',
@@ -1070,7 +1095,10 @@
       entryNav: params.get('entry') === 'nav',
       /* PROTOTYPE-ONLY demo switch, same name as task-list / dataset-analysis-list:
          view=empty 讓可挑的任務清單變成空的，以重現第 12 條的空狀態。 */
-      demoEmpty: params.get('view') === 'empty'
+      demoEmpty: params.get('view') === 'empty',
+      /* PROTOTYPE-ONLY: view=skeleton 停在載入中，方便檢視骨架列（規格 04-01 §空的與找不到 第 1 條，
+         與 task-list 的 view=skeleton 同名）。 */
+      demoLoading: params.get('view') === 'skeleton'
     };
   }
 
@@ -1816,12 +1844,62 @@
     return wrap;
   }
 
+  /* 載入中：骨架列欄數與表頭一致（標記員 6 欄、審核員 9 欄），文字欄三條灰條、操作欄一顆按鈕大小；
+     灰條對輔助技術隱藏，改由 #loadingStatus 的「載入中」讀出。 */
+  function buildSkeletonRow(context) {
+    var tr = document.createElement('tr');
+    tr.className = 'skeleton-row';
+    tr.setAttribute('aria-hidden', 'true');
+    var reviewer = context.role === 'reviewer';
+    var columnCount = reviewer ? 9 : 6;
+    var textIndex = reviewer ? 4 : 3;
+    for (var i = 0; i < columnCount; i++) {
+      var td = document.createElement('td');
+      if (i === textIndex) {
+        td.className = 'text-snippet';
+        for (var l = 0; l < 3; l++) {
+          var line = document.createElement('span');
+          line.className = 'skeleton skel-line';
+          line.style.width = l === 2 ? '60%' : '100%';
+          td.appendChild(line);
+        }
+        var toggle = document.createElement('span');
+        toggle.className = 'skeleton skel-toggle';
+        td.appendChild(toggle);
+      } else if (i === columnCount - 1) {
+        var btn = document.createElement('span');
+        btn.className = 'skeleton skel-btn';
+        td.appendChild(btn);
+      } else {
+        var bar = document.createElement('span');
+        bar.className = 'skeleton skel-bar';
+        bar.style.width = i === 0 ? '80%' : '60%';
+        td.appendChild(bar);
+      }
+      tr.appendChild(td);
+    }
+    return tr;
+  }
+
   function renderRows(context) {
     var tbodyEl = document.getElementById('sampleRows');
     var emptyEl = document.getElementById('emptyState');
     var profile = context.profile;
     if (!tbodyEl || !emptyEl || !profile) return;
     tbodyEl.innerHTML = '';
+
+    var loadingEl = document.getElementById('loadingStatus');
+    var containerEl = document.getElementById('tableContainer');
+    containerEl.setAttribute('aria-busy', context.demoLoading ? 'true' : 'false');
+    loadingEl.textContent = t('loadingLabel');
+    loadingEl.setAttribute('aria-label', t('loadingLabel'));
+    loadingEl.classList.toggle('hidden', !context.demoLoading);
+    if (context.demoLoading) {
+      emptyEl.classList.add('hidden');
+      document.getElementById('paginationBar').classList.add('hidden');
+      for (var s = 0; s < 5; s++) tbodyEl.appendChild(buildSkeletonRow(context));
+      return;
+    }
 
     var rows = context.role === 'reviewer'
       ? buildReviewUnitRows(context)
