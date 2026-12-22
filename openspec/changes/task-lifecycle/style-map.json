@@ -399,7 +399,6 @@
             {
               "id": "E2",
               "properties": {
-                "padding": "0px 16px",
                 "border-color": {
                   "light": "rgb(199 210 254)",
                   "dark": "rgb(55 48 163)"
@@ -414,6 +413,12 @@
               "id": "W1",
               "properties": {
                 "font-weight": "500"
+              }
+            },
+            {
+              "id": "W14",
+              "properties": {
+                "padding": "0px 8px"
               }
             }
           ]
@@ -433,15 +438,15 @@
               }
             },
             {
-              "id": "E2",
-              "properties": {
-                "padding": "0px 16px"
-              }
-            },
-            {
               "id": "W1",
               "properties": {
                 "font-weight": "500"
+              }
+            },
+            {
+              "id": "W14",
+              "properties": {
+                "padding": "0px 8px"
               }
             }
           ]
