@@ -1733,7 +1733,10 @@
      Filtering to assigned units alone would therefore delete every row on
      which 仲裁 could appear and leave FR-060 unreachable. It stays narrow:
      `arbiterEntry` is already `爭議中 AND isArbiterCandidate`, so a reviewer
-     without the flag gains nothing when a unit turns disputed. */
+     without the flag gains nothing when a unit turns disputed.
+
+     他送出過仲裁裁定的單位一直留著，定稿之後也一樣：工作區的左欄這樣列（規格 04-02
+     §審核員的導覽單位 第 9、12 條），兩邊的筆數必須相同。 */
   function filterToAssignedUnits(context, units) {
     var reviewerId = context.identity && context.identity.reviewerId;
     if (!reviewerId) return units;
@@ -1749,7 +1752,10 @@
       mine[unit.sample_id + '\u0000' + unit.annotator_id] = true;
     });
     return units.filter(function (unit) {
-      return mine[unit.recordId + '\u0000' + unit.annotator] === true || unit.arbiterEntry;
+      return mine[unit.recordId + '\u0000' + unit.annotator] === true || unit.arbiterEntry ||
+        window.LabelSuiteAnnotationWorkspaceData.isArbitrationSubmitted(
+          context.taskId, context.runType, unit.recordId,
+          { annotatorId: unit.annotator, reviewerId: reviewerId }, context.profile.outputTypes);
     });
   }
 

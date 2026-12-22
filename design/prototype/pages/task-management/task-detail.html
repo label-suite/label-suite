@@ -14288,11 +14288,11 @@ function interpolate(template, payload) {
      dry_run gate reads the task's dry_run units as 015 exposes them.
      Nothing here re-derives review status: units come from 015's
      listReviewUnits() (FR-051 derivation) and the open dispute items from
-     listReviewPoolItems(). 015 reads an exclude_from_dataset-closed unit as
-     `disputed` (FR-063, no gold value); FR-008b(2) counts such a unit as
-     closed, so a `disputed` unit with no open dispute item left (every item
-     resolved by arbitration or by the exception pool, incl. exclusion) is
-     treated as closed for conditions (2) and (3) only. A null status (no
+     listReviewPoolItems(). 015 finalizes a unit once every dispute item is
+     settled, exclusion included (spec 04-02 Q54). A `disputed` unit whose
+     items are all settled has no way to occur from its own records; if one
+     does turn up it is treated as closed, here for conditions (2) and (3)
+     only. A null status (no
      annotator submission / no review data) is never closed. */
   function getCompletionSignals(runType) {
     var detailData = window.LabelSuiteTaskDetailData;
