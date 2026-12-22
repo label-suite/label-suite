@@ -428,25 +428,25 @@
 
 ### G-70 序列標註預覽的拒絕回饋用了 tokens.css 沒有的 `--color-danger*`
 
-> #760 新增（clarification Q15，主 session 依維護者的概括授權代為裁定，待維護者確認；`design/prototype/` 與 `design/system/tokens/` 不改）。
+> #760 新增（clarification Q15，主 session 代為裁定，維護者 2026-12-13 核可；`design/prototype/` 與 `design/system/tokens/` 不改）。
 
 | 欄 | 內容 |
 | :--- | :--- |
 | **重現方式** | 開 `pages/task-management/task-new.html`，第一步選「序列標註」進第二步，在預覽圈一段文字標成 PER，再圈一段與它相交的範圍：被拒絕的圈選（`data-testid="sequence-span-selection-error"`）沒有紅底、底線與紅字，下方的說明列（`sequence-span-overlap-error`）也沒有紅框、紅底與紅字，看起來和一般文字一樣。用開發者工具看這兩個元素的計算樣式，`background`、`border` 與 `color` 都落回預設值。 |
 | **受影響範圍** | `task-management/task-new`（`#state-step2`）、`task-management/task-detail`（同一份 `task-config.engine.js`）；[規格 03-02](../../docs/specs/03-task-management/02-task-new.mdx) 序列標註預覽的拒絕回饋；前端第二步的序列標註預覽（改用 `--color-error*`） |
 | **依據** | 原型：`pages/task-management/task-config.engine.js:3292`（`buildSequenceSpanAlertRow`）「`border:1px solid var(--color-danger);…background:var(--color-danger-bg);color:var(--color-danger);`」；`:3366`（`renderSpanTaggingPreview`）「`el.style.outline = '2px dashed var(--color-danger)';`」；`:3372`「`background:var(--color-danger-bg);border-bottom:2px solid var(--color-danger);color:var(--color-danger);`」。`tokens/tokens.css` 全檔沒有 `--color-danger`，錯誤色族是 `:47`–`:49` 的 `--color-error`、`--color-error-bg`、`--color-error-border`；`var()` 引用不存在的變數又沒有後備值，屬性就失效。 |
-| **待決問題** | 主 session 代為裁定（2026-12-12，#760 clarification Q15），待維護者確認：前端用 `--color-error`、`--color-error-bg`、`--color-error-border` 畫拒絕回饋（ui-design M4）；原型不改。原題保留：要在 `tokens.css` 補一組 `--color-danger*`，還是把原型這三處改成 `--color-error*`？兩者都屬**畫面修正**，走 Ready gate。 |
+| **待決問題** | **已裁定（2026-12-13）**：維護者核可 #760 clarification Q15，前端用 `--color-error`、`--color-error-bg`、`--color-error-border` 畫拒絕回饋（ui-design M4）；原型不改。原題保留：要在 `tokens.css` 補一組 `--color-danger*`，還是把原型這三處改成 `--color-error*`？兩者都屬**畫面修正**，走 Ready gate。 |
 
 ### G-71 刪除標籤分支的確認視窗可以點遮罩關閉，與 UXC-10 相反
 
-> #761 新增（clarification Q21，主 session 依維護者的概括授權代為裁定，待維護者確認；`design/prototype/` 不改）。
+> #761 新增（clarification Q21，主 session 依 UXC-10 與 G-45 的裁定決定；`design/prototype/` 不改）。
 
 | 欄 | 內容 |
 | :--- | :--- |
 | **重現方式** | 開 `pages/task-management/task-new.html`，第一步選「多標籤」進第二步，在「標籤選項」樹上給 `emotion` 新增一個子節點，再點 `emotion` 的「刪除」：跳出「刪除標籤分支？」確認視窗後，點視窗外的遮罩，視窗關閉。 |
 | **受影響範圍** | `task-management/task-new`（`#state-step2`）、`task-management/task-detail`（同一個 `#taxonomyDeleteModal`）；[Modal](components/modal.md)、[`ux-conventions.md`](ux-conventions.md) UXC-10；前端第二步的 `TaxonomyDeleteDialog`（點遮罩不關） |
 | **依據** | 原型：`pages/task-management/task-new.html:1707`「`el('taxonomyDeleteModal').addEventListener('click', function(e) { if (e.target === el('taxonomyDeleteModal')) hideTaxonomyDeleteModal(); });`」，`task-detail.config.js:311`–`:312` 同一段。UXC-10 要求破壞性確認不因點遮罩而關，`user-management.html:1256`「`/* UXC-10: a destructive confirmation must not dismiss on overlay click */`」。規格 [03-02](../../docs/specs/03-task-management/02-task-new.mdx) §階層標籤的編輯與選取 第 7 條沒有寫遮罩的行為；本單 spec delta「刪除階層標籤的節點」寫「可以取消，點遮罩不關」。 |
-| **待決問題** | 主 session 代為裁定（2026-12-15，#761 clarification Q21），待維護者確認：前端照 UXC-10，點遮罩不關、Esc 與「取消」才關；原型不改。原題保留：原型這兩處要不要改成點遮罩不關？屬**畫面修正**，走 Ready gate。 |
+| **待決問題** | 主 session 依 UXC-10 與 G-45 的裁定決定（2026-12-15，#761 clarification Q21）：前端照 UXC-10，點遮罩不關、Esc 與「取消」才關；原型不改。原題保留：原型這兩處要不要改成點遮罩不關？屬**畫面修正**，走 Ready gate。 |
 
 ## 二、缺少狀態證據
 
