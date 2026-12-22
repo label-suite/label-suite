@@ -3343,6 +3343,84 @@
       "note": "Added by a spec change (#1257); no test yet. #773 builds the shell of the annotation list and its paging row."
     },
     {
+      "id": "04-01-S209",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S210",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S211",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S212",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S213",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S214",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S215",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S216",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "07-01-S104",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the annotation list the sidebar returns to."
+    },
+    {
+      "id": "02-01-S111",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1267); no test yet. #736 builds the annotator layout of the dashboard."
+    },
+    {
+      "id": "02-01-S112",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1267); no test yet. #736 builds the annotator layout of the dashboard."
+    },
+    {
+      "id": "04-02-S373",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1267); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "03-02-S272",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1267); no test yet. #778 makes the preview count positions by code point, as the workspace does."
+    },
+    {
       "id": "05-02-S214",
       "status": "moved",
       "issue": 784,
@@ -3359,6 +3437,192 @@
       "status": "partial",
       "issue": 1200,
       "note": "The dataset-import change (#1199) verifies the platform half: the logs, the trace records, the server's temporary files and the test data. What the browser keeps and screenshots wait for #1200."
+    },
+    {
+      "id": "05-02-S215",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S216",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S217",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S218",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S219",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S220",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the shared derivation of the sequence export."
+    },
+    {
+      "id": "07-04-S15",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S16",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S17",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S18",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S19",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S20",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S21",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S22",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-01-S105",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 builds the notification list in the sidebar."
+    },
+    {
+      "id": "07-01-S93",
+      "status": "moved",
+      "issue": 740,
+      "note": "Assigned by #1264; no test yet. The same case as 07-04-S13; #740 builds the notification list in the sidebar."
+    },
+    {
+      "id": "07-04-S23",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S24",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "01-04-S209",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. The delivered profile page still shows the old name and sentence; #740 changes them together with the notice."
+    },
+    {
+      "id": "05-02-S221",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "02-01-S113",
+      "status": "moved",
+      "issue": 741,
+      "note": "Added by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S114",
+      "status": "moved",
+      "issue": 741,
+      "note": "Added by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S115",
+      "status": "moved",
+      "issue": 741,
+      "note": "Added by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S24",
+      "status": "moved",
+      "issue": 741,
+      "note": "Rewritten by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S30",
+      "status": "moved",
+      "issue": 741,
+      "note": "Rewritten by a spec change (#1268); no test yet. #741 builds the live count of tasks awaiting IAA confirmation."
+    },
+    {
+      "id": "03-03-S224",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1258 builds the table of unassigned annotation work."
+    },
+    {
+      "id": "03-03-S233",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1258 builds the progress figures of a round."
+    },
+    {
+      "id": "04-01-S78",
+      "status": "moved",
+      "issue": 775,
+      "note": "Rewritten by a spec change (#1268); no test yet. #775 builds the annotator's list and its text summary."
+    },
+    {
+      "id": "04-01-S79",
+      "status": "moved",
+      "issue": 775,
+      "note": "Rewritten by a spec change (#1268); no test yet. #775 builds the annotator's list and its text summary."
+    },
+    {
+      "id": "04-02-S15",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1228 builds the reviewer's breadcrumb."
+    },
+    {
+      "id": "04-02-S239",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1228 builds the grouped left column of the reviewer."
     }
   ]
 }
