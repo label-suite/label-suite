@@ -179,6 +179,8 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 
 這兩種直接登記在 `ui-design.md` 的「已核可例外」，依據寫本節，並列出原型與前端的數值。token 裡有對應值卻沒有用的，不屬於這條。
 
+**畫面上規格沒有逐字定的字，照用，不必再問。** 原型有的照原型；原型也沒有的，由實作者補寫繁體中文與英文兩種語言。這些字不列進 `ui-design.md` 的「待維護者確認」，也不逐張問維護者；補寫的字在合併後列給維護者，讀起來不順的由他改。順序是規格逐字定的字、原型、實作者自補；規格與原型在字面上的差異不是停下回報的理由，也不是待決問題，照規格。
+
 視覺基準是 `design/system/tokens/tokens.css`（103 個不重複的變數名）與 `label-suite-design` skill。映射前要逐一確認三件事，不是改個名字就好，見下方摺疊區塊。
 
 :::note{title="F6 映射前要確認的三件事" collapsible}
@@ -414,6 +416,7 @@ hook 一律在元件最上層無條件呼叫，伺服器資料一律用 Orval �
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 畫面上規格沒有逐字定的字照用：原型有的照原型，沒有的由實作者補寫中英文，不逐張問，合併後列給維護者（[F6](#f6-視覺基準與-design-token-的映射)） | 每張畫面單逐句請維護者確認字面 | [#1115 的維護者裁定](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7945816366) |
 | 2026-12-22 | 原型的間距、圓角、字級沒有對應 token 時取最接近的一階，已棄用的色票改用替代色票，兩類都直接算已核可（[F6](#f6-視覺基準與-design-token-的映射)） | 每張畫面單逐筆請維護者確認 | [#1115 的維護者裁定](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7938831220) |
 | 2026-12-22 | 畫面與原型的樣式一致由 `scripts/compare-prototype-impl.mjs` 量固定一組屬性判定（[F6](#f6-視覺基準與-design-token-的映射)） | 只列出過事的屬性，由 agent 自己記得量 | [#1163](https://github.com/label-suite/label-suite/issues/1163) |
 | 2026-12-16 | 頁碼式表格的網址一律記 `page`（從 1 起算）與 `limit`，不記 `offset`；頁次與 `offset` 的換算只在前端一個共用 hook 做（[F4](#f4-狀態的三個去處)） | 部分頁面的網址記 `offset`、由頁面自己換算 | [#1087](https://github.com/label-suite/label-suite/issues/1087) |

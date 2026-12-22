@@ -306,7 +306,7 @@ gh pr merge <pr> --merge
 
 一次只合併一張。第一張合併後，第二張一律先 `git fetch origin main`、`git merge origin/main`、push，重跑契約漂移與完整 CI，再重新走一次上面的合併條件。共用生成檔（`openapi.json`、`frontend/src/api/generated/`、`scenario-ledger.json`、語系檔）的衝突在這一步解。本 repo 的分支保護不要求分支先跟上 main，不會卡在 BEHIND，但兩張各自通過、合在一起才壞的情況要靠這一步擋。
 
-合併後確認 issue 已經被 `Closes` 關掉，卡片移到 Done，留「已合併」的檢查點。`ops` 歸檔時開了待確認單（`[Task] <頁面>: 待確認例外 #<N>`，做法見 [Ops 的歸檔](../../agents/ops.md#歸檔)）的，在檢查點的剩下欄與波次報告列出它的單號與筆數，提醒維護者裁定。
+合併後確認 issue 已經被 `Closes` 關掉，卡片移到 Done，留「已合併」的檢查點。`ops` 歸檔時開了待確認單（`[Task] <頁面>: 待確認例外 #<N>`，做法見 [Ops 的歸檔](../../agents/ops.md#歸檔)）的，在檢查點的剩下欄與波次報告列出它的單號與筆數，提醒維護者裁定。這張單依 [F6](../../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射) 補寫的畫面文字，也在同處列出中英文原句，讓維護者改讀起來不順的。
 
 子 issue 關閉後，補勾它在 parent Epic 本文上的項目。Epic 頁面的 sub-issues 徽章會自動更新，手寫的 checklist 不會，所以要自己勾，並實際核對：
 
