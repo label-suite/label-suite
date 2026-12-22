@@ -83,7 +83,14 @@ async def test_an_annotator_reads_the_options_without_any_answer(
 @pytest.fixture
 def stand_in(app: FastAPI) -> Iterator[None]:
     catalog = OutputTypeCatalog.from_entries(
-        [{"key": "single_label", "group": "single", "name": {"zh-TW": "單標", "en": "One"}}]
+        [
+            {
+                "key": "single_label",
+                "group": "single",
+                "name": {"zh-TW": "單標", "en": "One"},
+                "iaa_metric": None,
+            }
+        ]
     )
     options = TaskCreationOptions.from_data(
         {
@@ -180,7 +187,8 @@ def sentiment_score(app: FastAPI) -> Iterator[None]:
     """A catalog, categories and declarations with ``sentiment_score``, like single dimension."""
     keys = ("single_dimension", "sentiment_score")
     catalog = OutputTypeCatalog.from_entries(
-        {"key": key, "group": "scoring", "name": {"zh-TW": key, "en": key}} for key in keys
+        {"key": key, "group": "scoring", "name": {"zh-TW": key, "en": key}, "iaa_metric": None}
+        for key in keys
     )
     options = TaskCreationOptions.from_data(
         {
