@@ -1,0 +1,959 @@
+{
+  "views": [
+    {
+      "name": "標記進度 試標進行中 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=r2"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          },
+          {
+            "click": "role=tab[name='標記進度']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "進度卡片標題",
+          "prototype": "#progressSummaryTitle",
+          "frontend": "[data-testid=progress-summary] >> h2"
+        },
+        {
+          "name": "回合切換外框",
+          "prototype": "#progressRoundPills",
+          "frontend": "[data-testid=stage-switch]"
+        },
+        {
+          "name": "回合鈕（選中）",
+          "prototype": "#progressRoundPills >> .stage-btn.active",
+          "frontend": "[data-testid=stage-switch] >> [aria-pressed=true]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "border-radius": "8px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "回合鈕（未選中）",
+          "prototype": "#progressRoundPills >> .stage-btn:not(.active) >> nth=0",
+          "frontend": "[data-testid=stage-switch] >> [aria-pressed=false] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "border-radius": "8px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "回合狀態標籤（進行中）",
+          "prototype": "#roundProgressList >> .phase-status-tag",
+          "frontend": "[data-testid=stage-status]"
+        },
+        {
+          "name": "回合進度條底",
+          "prototype": "#roundProgressList >> .stage-split-track",
+          "frontend": "[data-testid=stage-progress]"
+        },
+        {
+          "name": "回合進度條填色",
+          "prototype": "#roundProgressList >> .stage-split-fill",
+          "frontend": "[data-testid=stage-progress] >> [data-slot=progress-fill]"
+        },
+        {
+          "name": "回合進度文字",
+          "prototype": "#roundProgressList >> .phase-meta",
+          "frontend": "[data-testid=stage-progress-text]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "數字格外框",
+          "prototype": "#annotationProgressPanel >> .progress-metric-grid > .metric >> nth=0",
+          "frontend": "[data-testid=progress-metrics] >> [data-slot=metric] >> nth=0"
+        },
+        {
+          "name": "數字格名稱",
+          "prototype": "#progressMetricTotalLabel",
+          "frontend": "[data-testid=progress-metrics] >> [data-slot=metric] >> nth=0 >> span",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "數字格數值",
+          "prototype": "#progressMetricTotalValue",
+          "frontend": "[data-testid=progress-metrics] >> [data-slot=metric] >> nth=0 >> strong",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "18px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "提交進度後綴",
+          "prototype": "#progressMetricRateValue >> .progress-rate-suffix",
+          "frontend": "[data-testid=submission-suffix]",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "審核定稿狀態外框",
+          "prototype": "[data-testid=review-progress-breakdown]",
+          "frontend": "[data-testid=review-breakdown]"
+        },
+        {
+          "name": "審核定稿狀態名稱",
+          "prototype": "#reviewProgressBreakdownLabel",
+          "frontend": "[data-testid=review-breakdown-label]",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "審核定稿狀態一項",
+          "prototype": "#reviewFinalizedCount",
+          "frontend": "[data-testid=review-finalized]"
+        },
+        {
+          "name": "未指派說明",
+          "prototype": "#unassignedAnnotationSubtitle",
+          "frontend": "[data-testid=unassigned-card] >> [data-testid=unassigned-description]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "表頭格",
+          "prototype": "#thUnassignedStage",
+          "frontend": "[data-testid=unassigned-card] >> th >> nth=0"
+        },
+        {
+          "name": "表格內文格",
+          "prototype": "#unassignedAnnotationBody >> tr >> nth=0 >> td >> nth=2",
+          "frontend": "[data-testid=unassigned-row] >> nth=0 >> td >> nth=2"
+        },
+        {
+          "name": "指派給選單",
+          "prototype": "#unassignedAnnotationBody >> tr >> nth=0 >> select",
+          "frontend": "[data-testid=unassigned-row] >> nth=0 >> select",
+          "exceptions": [
+            {
+              "id": "W3",
+              "properties": {
+                "padding": "7px 32px 7px 10px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "重新指派",
+          "prototype": "#unassignedAnnotationBody >> tr >> nth=0 >> .mini-btn-primary",
+          "frontend": "[data-testid=unassigned-row] >> nth=0 >> [data-testid=reassign]",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "border-color": "transparent",
+                "background-color": {
+                  "light": "rgb(79 70 229)",
+                  "dark": "rgb(165 180 252)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "排除",
+          "prototype": "#unassignedAnnotationBody >> tr >> nth=0 >> .mini-btn-warning",
+          "frontend": "[data-testid=unassigned-row] >> nth=0 >> [data-testid=exclude]"
+        },
+        {
+          "name": "排序名稱",
+          "prototype": "#progressSortLabel",
+          "frontend": "[data-testid=member-progress-card] >> label"
+        },
+        {
+          "name": "排序選單",
+          "prototype": "#memberProgressSort",
+          "frontend": "[data-testid=member-progress-card] >> select",
+          "exceptions": [
+            {
+              "id": "W3",
+              "properties": {
+                "padding": "7px 32px 7px 10px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "成員姓名",
+          "prototype": "#memberProgressTableBody >> tr >> nth=0 >> .member-name",
+          "frontend": "[data-testid=member-progress-row] >> nth=0 >> [data-testid=member-name]"
+        },
+        {
+          "name": "角色徽章（標記員）",
+          "prototype": "#memberProgressTableBody >> tr >> nth=0 >> .role-badge",
+          "frontend": "[data-testid=member-progress-row] >> nth=0 >> [data-testid=member-role]"
+        },
+        {
+          "name": "個人進度條底",
+          "prototype": "#memberProgressTableBody >> tr >> nth=0 >> .progress-inline-track",
+          "frontend": "[data-testid=member-progress-row] >> nth=0 >> role=progressbar"
+        },
+        {
+          "name": "個人進度條填色",
+          "prototype": "#memberProgressTableBody >> tr >> nth=0 >> .progress-inline-fill",
+          "frontend": "[data-testid=member-progress-row] >> nth=0 >> [data-slot=progress-fill]"
+        },
+        {
+          "name": "查看細項",
+          "prototype": "#memberProgressTableBody >> tr >> nth=0 >> .btn-view-detail",
+          "frontend": "[data-testid=member-progress-row] >> nth=0 >> role=button",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "border-radius": "8px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "標記進度 剛被指派的成員 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=official",
+        "steps": [
+          {
+            "click": "#unassignedAnnotationBody >> tr >> nth=0 >> .mini-btn-primary"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          },
+          {
+            "click": "role=tab[name='標記進度']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "品質旗標（資料不足）",
+          "prototype": "#memberProgressTableBody >> .quality-insufficient >> nth=0",
+          "frontend": "[data-testid=member-progress-row] >> [data-quality=insufficient] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "標記進度 未通過的回合 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=r1"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 等待確認']"
+          },
+          {
+            "click": "role=tab[name='標記進度']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "回合狀態標籤（未通過）",
+          "prototype": "#roundProgressList >> .phase-status-tag--failed",
+          "frontend": "[data-testid=stage-status][data-verdict=failed]"
+        }
+      ]
+    },
+    {
+      "name": "成員標記細項 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=r2",
+        "steps": [
+          {
+            "click": "#memberProgressTableBody >> .btn-view-detail >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          },
+          {
+            "click": "role=tab[name='標記進度']"
+          },
+          {
+            "click": "[data-testid=member-progress-row] >> nth=0 >> role=button"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "細項標題",
+          "prototype": "#memberDetailTitle",
+          "frontend": "[data-testid=member-detail] >> h2"
+        },
+        {
+          "name": "細項關閉",
+          "prototype": "#memberDetailCloseBtn",
+          "frontend": "[data-testid=member-detail] >> [data-testid=member-detail-close]"
+        },
+        {
+          "name": "細項樣本 ID",
+          "prototype": "#memberDetailTableBody >> tr >> nth=0 >> .md-id-cell",
+          "frontend": "[data-testid=member-detail-row] >> nth=0 >> td >> nth=0"
+        },
+        {
+          "name": "細項文本摘要",
+          "prototype": "#memberDetailTableBody >> tr >> nth=0 >> .md-text-cell",
+          "frontend": "[data-testid=member-detail-row] >> nth=0 >> td >> nth=1"
+        },
+        {
+          "name": "細項標籤",
+          "prototype": "#memberDetailTableBody >> tr >> nth=0 >> .md-chip >> nth=0",
+          "frontend": "[data-testid=member-detail-row] >> nth=0 >> [data-testid=answer-label] >> nth=0"
+        },
+        {
+          "name": "細項提交時間",
+          "prototype": "#memberDetailTableBody >> tr >> nth=0 >> .md-time-cell",
+          "frontend": "[data-testid=member-detail-row] >> nth=0 >> td >> nth=3"
+        }
+      ]
+    },
+    {
+      "name": "排除作業視窗 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=r2",
+        "steps": [
+          {
+            "click": "#unassignedAnnotationBody >> .mini-btn-warning >> nth=0"
+          },
+          {
+            "click": "#excludeAssignmentConfirmBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          },
+          {
+            "click": "role=tab[name='標記進度']"
+          },
+          {
+            "click": "[data-testid=unassigned-row] >> nth=0 >> [data-testid=exclude]"
+          },
+          {
+            "click": "role=alertdialog >> role=button[name='排除']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "排除視窗標題",
+          "prototype": "#excludeAssignmentTitle",
+          "frontend": "role=alertdialog >> h2"
+        },
+        {
+          "name": "排除視窗內文",
+          "prototype": "#excludeAssignmentBody",
+          "frontend": "role=alertdialog >> [data-slot=dialog-description]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "排除原因欄位名稱",
+          "prototype": "#excludeAssignmentModal >> label",
+          "frontend": "role=alertdialog >> label"
+        },
+        {
+          "name": "排除原因輸入框（錯誤）",
+          "prototype": "#excludeAssignmentReasonInput",
+          "frontend": "role=alertdialog >> textarea",
+          "exceptions": [
+            {
+              "id": "W2",
+              "properties": {
+                "padding": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "排除原因錯誤文字",
+          "prototype": "#excludeAssignmentReasonError",
+          "frontend": "[data-testid=exclusion-reason-error]"
+        },
+        {
+          "name": "排除視窗 取消",
+          "prototype": "#excludeAssignmentCancelBtn",
+          "frontend": "role=alertdialog >> role=button[name='取消']",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "排除視窗 排除",
+          "prototype": "#excludeAssignmentConfirmBtn",
+          "frontend": "role=alertdialog >> role=button[name='排除']",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "padding": "0px 16px"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "標記結果 單一標籤 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-results",
+        "steps": [
+          {
+            "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          },
+          {
+            "click": "role=tab[name='標記結果']"
+          },
+          {
+            "click": "[data-testid=result-row] >> nth=0 >> role=button"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "篩選欄位名稱",
+          "prototype": "#arStageFilterLabel",
+          "frontend": "[data-testid=result-filters] >> label >> nth=0"
+        },
+        {
+          "name": "篩選選單",
+          "prototype": "#arStageSelect",
+          "frontend": "[data-testid=result-filters] >> select >> nth=0"
+        },
+        {
+          "name": "標記員多選鈕",
+          "prototype": "#arAnnotatorTrigger",
+          "frontend": "[data-testid=annotator-filter]"
+        },
+        {
+          "name": "結果樣本 ID",
+          "prototype": "#arResultTableBody >> .ar-id-cell >> nth=0",
+          "frontend": "[data-testid=result-row] >> nth=0 >> [data-testid=result-item-id]"
+        },
+        {
+          "name": "完成狀態徽章（已提交）",
+          "prototype": "#arResultTableBody >> .badge-ar-submitted >> nth=0",
+          "frontend": "[data-testid=result-row] >> [data-status=submitted] >> nth=0"
+        },
+        {
+          "name": "完成狀態徽章（草稿）",
+          "prototype": "#arResultTableBody >> .badge-ar-draft >> nth=0",
+          "frontend": "[data-testid=result-row] >> [data-status=draft] >> nth=0"
+        },
+        {
+          "name": "完成時間",
+          "prototype": "#arResultTableBody >> .ar-completed-cell >> nth=0",
+          "frontend": "[data-testid=result-row] >> nth=0 >> [data-testid=result-completed]"
+        },
+        {
+          "name": "階段徽章（正式標記）",
+          "prototype": "#arResultTableBody >> .badge-run-official >> nth=0",
+          "frontend": "[data-testid=result-row] >> [data-stage=official_run] >> nth=0"
+        },
+        {
+          "name": "階段徽章（試標）",
+          "prototype": "#arResultTableBody >> .badge-run-dry >> nth=0",
+          "frontend": "[data-testid=result-row] >> [data-stage=dry_run] >> nth=0"
+        },
+        {
+          "name": "文本摘要標題",
+          "prototype": "#arResultTableBody >> .ar-summary-title >> nth=0",
+          "frontend": "[data-testid=result-row] >> nth=0 >> [data-testid=result-text]",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "分布統計",
+          "prototype": "#arResultTableBody >> .reviewer-stats >> nth=0",
+          "frontend": "[data-testid=result-row] >> nth=0 >> [data-testid=result-distribution]"
+        },
+        {
+          "name": "子列標記員",
+          "prototype": "#arResultTableBody >> .annotator-username >> nth=0",
+          "frontend": "[data-testid=result-answer] >> nth=0 >> [data-testid=answer-annotator]"
+        },
+        {
+          "name": "子列標記值",
+          "prototype": "#arResultTableBody >> .annotator-result-tag >> nth=0",
+          "frontend": "[data-testid=result-answer] >> nth=0 >> [data-testid=answer-value] >> nth=0"
+        },
+        {
+          "name": "子列提交時間",
+          "prototype": "#arResultTableBody >> .annotator-submitted-at >> nth=0",
+          "frontend": "[data-testid=result-answer] >> nth=0 >> [data-testid=answer-submitted]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "標記結果 評分 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T005&tab=annotation-results",
+        "steps": [
+          {
+            "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] multi-dim']"
+          },
+          {
+            "click": "role=tab[name='標記結果']"
+          },
+          {
+            "click": "[data-testid=result-row] >> nth=0 >> role=button"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "評分標記值（範圍內）",
+          "prototype": "#arResultTableBody >> .result-tag-green >> nth=0",
+          "frontend": "[data-testid=result-answer] >> [data-band=inside] >> nth=0"
+        },
+        {
+          "name": "評分統計",
+          "prototype": "#arResultTableBody >> .reviewer-stats >> nth=0",
+          "frontend": "[data-testid=result-row] >> nth=0 >> [data-testid=result-distribution]"
+        }
+      ]
+    },
+    {
+      "name": "標記結果 關係識別 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T008&tab=annotation-results",
+        "steps": [
+          {
+            "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] relation-identification']"
+          },
+          {
+            "click": "role=tab[name='標記結果']"
+          },
+          {
+            "click": "[data-testid=result-row] >> nth=0 >> role=button"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "關係標記值",
+          "prototype": "#arResultTableBody >> .annotator-result-tag >> nth=0",
+          "frontend": "[data-testid=result-answer] >> nth=0 >> [data-testid=answer-value] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "標記結果 多種輸出類型 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T013&tab=annotation-results",
+        "steps": [
+          {
+            "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 多種輸出類型']"
+          },
+          {
+            "click": "role=tab[name='標記結果']"
+          },
+          {
+            "click": "[data-testid=result-row] >> nth=0 >> role=button"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "輸出類型小標",
+          "prototype": "#arResultTableBody >> .ar-output-result-label >> nth=0",
+          "frontend": "[data-testid=result-answer] >> nth=0 >> [data-testid=output-name] >> nth=0"
+        },
+        {
+          "name": "評分標記值（高於上界）",
+          "prototype": "#arResultTableBody >> .result-tag-red >> nth=0",
+          "frontend": "[data-testid=result-answer] >> [data-band=above] >> nth=0"
+        },
+        {
+          "name": "評分標記值（低於下界）",
+          "prototype": "#arResultTableBody >> .result-tag-blue >> nth=0",
+          "frontend": "[data-testid=result-answer] >> [data-band=below] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "標記結果 待審 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-results&ar_review_status=pending",
+        "steps": [
+          {
+            "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          },
+          {
+            "click": "role=tab[name='標記結果']"
+          },
+          {
+            "click": "[data-testid=result-row] >> nth=0 >> role=button"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "審核狀態徽章（待審）",
+          "prototype": "#arResultTableBody >> .badge-ar-pending-review >> nth=0",
+          "frontend": "[data-testid=result-answer] >> [data-review-status=pending] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "標記結果 空狀態 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-results&ar_status=pending&ar_review_status=disputed"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 尚未發布']"
+          },
+          {
+            "click": "role=tab[name='標記結果']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "結果空狀態外框",
+          "prototype": "#arEmptyState >> .empty-state",
+          "frontend": "[data-testid=results-empty] >> [data-slot=empty]",
+          "exceptions": [
+            {
+              "id": "E5",
+              "properties": {
+                "padding": "24px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "結果空狀態標題",
+          "prototype": "#arEmptyTitle",
+          "frontend": "[data-testid=results-empty] >> p >> nth=0",
+          "exceptions": [
+            {
+              "id": "E5",
+              "properties": {
+                "font-size": "14px"
+              }
+            },
+            {
+              "id": "W4",
+              "properties": {
+                "font-weight": "600"
+              }
+            }
+          ]
+        },
+        {
+          "name": "結果空狀態說明",
+          "prototype": "#arEmptyHint",
+          "frontend": "[data-testid=results-empty] >> p >> nth=1",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "W4",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "標記進度 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=r2"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          },
+          {
+            "click": "role=tab[name='標記進度']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "回合鈕（選中）",
+          "prototype": "#progressRoundPills >> .stage-btn.active",
+          "frontend": "[data-testid=stage-switch] >> [aria-pressed=true]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "border-radius": "8px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "數字格外框",
+          "prototype": "#annotationProgressPanel >> .progress-metric-grid > .metric >> nth=0",
+          "frontend": "[data-testid=progress-metrics] >> [data-slot=metric] >> nth=0"
+        },
+        {
+          "name": "表頭格",
+          "prototype": "#thUnassignedStage",
+          "frontend": "[data-testid=unassigned-card] >> th >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "標記結果 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-results",
+        "steps": [
+          {
+            "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          },
+          {
+            "click": "role=tab[name='標記結果']"
+          },
+          {
+            "click": "[data-testid=result-row] >> nth=0 >> role=button"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "篩選選單",
+          "prototype": "#arStageSelect",
+          "frontend": "[data-testid=result-filters] >> select >> nth=0"
+        },
+        {
+          "name": "子列標記值",
+          "prototype": "#arResultTableBody >> .annotator-result-tag >> nth=0",
+          "frontend": "[data-testid=result-answer] >> nth=0 >> [data-testid=answer-value] >> nth=0"
+        }
+      ]
+    }
+  ]
+}

@@ -121,6 +121,21 @@ updatedAt: '2026-12-22'
 - 「出處」寫掛授權依賴或做遮蔽的程式位置，以及描述這個行為的 `openspec/specs/` capability
 :::
 
+### 標記進度與標記結果的端點（規劃中）
+
+本節是規劃，實作後併入上表並依程式校正。
+
+| `operationId` | Method 與路徑 | 系統角色 | 任務成員身分 | PRD 權限矩陣 | 遮蔽的欄位（含答案） | 出處 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `getTaskAnnotationProgress` | `GET /api/v1/tasks/{taskId}/task-annotation-progress` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 沒有生效角色 `404`；只有標記員角色 `403`；專案負責人、審核員通過，多個角色取聯集；讀資料的那個時間點再確認一次 | `task.detail.view`；依任務角色：03 任務詳情，專案負責人 `R/E`、審核員 `R`，標記員 `—`（上限外）；沒有第 4 步的條件 | 只有個數、時間、成員姓名與狀態；不帶 Email、樣本、作答、草稿是誰的（**答案：無**）；`Cache-Control: private, no-store` | `task/router/annotation_progress.py`、`TaskAnnotationProgressService` |
+| `listTaskUnassignedAnnotations` | `GET /api/v1/tasks/{taskId}/task-unassigned-annotations` | 同上 | 同上 | 同上 | `assignableMembers`、`unavailableMembershipIds` 只給專案負責人，其他人是 `null`；不帶作答，不說前任有沒有草稿（**答案：無**）；`Cache-Control: private, no-store` | `task/router/annotation_progress.py`、`TaskAnnotationSlotService` |
+| `listTaskMemberAnnotations` | `GET /api/v1/tasks/{taskId}/task-member-annotations/{membershipId}` | 同上 | 同上；標記員指名自己也是 `403` | 同上 | 只有已提交的作答；不帶「無法判定」的理由、備註、作答時間、受保護的欄位與來源檔的行序（**答案：標記員已提交的作答，經 `AnswerReader`；標準答案與測試集標記：無**）；`Cache-Control: private, no-store` | `task/router/annotation_progress.py`、`TaskAnnotationSlotService` |
+| `listTaskAnnotationResults` | `GET /api/v1/tasks/{taskId}/task-annotation-results` | 同上 | 沒有生效角色 `404`；只有標記員角色 `403`；專案負責人、審核員通過 | 同上 | 草稿只有狀態，`answers` 是 `null`、不進統計；其餘同上（**答案：同上**）；`Cache-Control: private, no-store` | `task/router/annotation_results.py`、`TaskAnnotationResultsService` |
+| `createTaskAnnotationReassignment` | `POST /api/v1/tasks/{taskId}/task-annotation-reassignments` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 沒有生效角色 `404`；標記員、審核員 `403`；只有專案負責人通過 | `task.detail.view`；依任務角色：03 任務詳情，專案負責人 `R/E`；再看第 4 步的 `TASK_LEADER_ONLY`，先於讀 body；不讀 `task.detail.edit` 的格；鎖住任務之後再確認一次仍是專案負責人 | 只有識別碼與任務狀態（**答案：無**）；`Cache-Control: private, no-store` | `task/router/slot_actions.py`、`TaskSlotActionService.reassign` |
+| `createTaskAnnotationExclusion` | `POST /api/v1/tasks/{taskId}/task-annotation-exclusions` | 同上 | 同上 | 同上 | 只有識別碼、時間與任務狀態，不帶排除原因（**答案：無**）；`Cache-Control: private, no-store` | `task/router/slot_actions.py`、`TaskSlotActionService.exclude` |
+
+兼任標記員的專案負責人與審核員，照專案負責人或審核員的身分看得到別人已提交的作答；標記員用的清單與工作區不得呼叫這些端點。
+
 ## 不在本表的路徑
 
 下表的路徑由 `main` 上的程式提供或掛載，但不是 `/api/v1` 的業務端點，不進 [§端點](#端點)。
@@ -146,6 +161,7 @@ updatedAt: '2026-12-22'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記進度與標記結果（規劃，待實作後依程式校正）：六個新端點都用 `task.detail.view`，兩個寫入只看專案負責人角色；別人已提交的作答第一次出現在回應，只給專案負責人與審核員，草稿只給狀態（[§標記進度與標記結果的端點（規劃中）](#標記進度與標記結果的端點規劃中)） | 沒有任何端點回傳作答 | [#1258](https://github.com/label-suite/label-suite/issues/1258) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽已落地並依實作校正：兩個端點併入 [§端點](#端點)，放行的角色、對到的 PRD 格、第 4 步與遮蔽都和規劃相同；鎖住任務之後另以一句再確認專案負責人；端點總數 66 → 68（任務模組二十九） | 同日規劃列的「待實作後依程式校正」與另立的一節 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽（規劃，待實作後依程式校正）：新增 `createTaskPublication` 與 `getTaskOverview`；發布看專案負責人角色，不啟用 `task.lifecycle.manage`；計算狀態第一次出現在回應，只給專案負責人與審核員；條件清單只給專案負責人（[§端點](#端點)） | `canManageLifecycle` 恆為 `false`；沒有任何端點帶計算狀態 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 一致性指標與目標門檻已落地並依實作校正：設定讀取的門檻、兩個選項端點的指標與預設門檻、試算的重設項目都和規劃相同；放行的角色、任務成員身分、對到的格與第 4 步都沒有改，標記員拿不到任務的門檻（[§端點](#端點)） | 同日規劃列的「待實作後依程式校正」 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |

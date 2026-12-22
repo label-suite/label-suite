@@ -150,6 +150,19 @@ updatedAt: '2026-12-22'
 
 三個 `TASK_PUBLICATION_*` 都什麼都沒寫入，不帶任務識別碼、項目、送來的文字或例外內容；前端依碼顯示自己語言檔的文字。`TASK_PUBLICATION_INVALID` 是使用者可修正的拒絕，人數與筆數由概覽重讀後顯示；另外兩個要重新載入。發布與概覽也會回既有的碼：[`createTaskPublication`](/view/diagrams/architecture/api.openapi#op/createTaskPublication) 回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`（含不是專案負責人）、`NOT_FOUND`、`VALIDATION_FAILED`（`Idempotency-Key` 或 body 的形狀）、`TASK_SETTINGS_REQUEST_TOO_LARGE`（body 超過 2 MiB），資料集給的項目和它說的筆數不符時回 `INTERNAL_ERROR`；[`getTaskOverview`](/view/diagrams/architecture/api.openapi#op/getTaskOverview) 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
 
+### task 的重新指派與排除（規劃中）
+
+本節是規劃，實作後併入 [§task](#task) 並依程式校正。
+
+| `code` | HTTP | 訊息鍵 | 在哪裡產生 | 會回這個碼的端點 |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK_ANNOTATION_SLOT_CHANGED` | `409` | `task.annotation_slot_changed` | `TaskSlotActionService` 鎖住名額之後，它已經不是未指派；或排除過的名額再送一次，但不是同一個人以同樣的原因 | `createTaskAnnotationReassignment`、`createTaskAnnotationExclusion`；訊息 zh-TW 為「這筆作業剛被處理過，這次沒有執行。請重新載入。」，英文為 `This assignment was just handled, so nothing was done. Reload to see it.` |
+| `TASK_ANNOTATION_ASSIGNEE_UNAVAILABLE` | `409` | `task.annotation_assignee_unavailable` | `TaskSlotActionService.reassign`：指定的人不是啟用中的標記員，或同一個帳號在同一次執行已經有這筆樣本 | `createTaskAnnotationReassignment`；訊息 zh-TW 為「這個人現在不能接這筆作業，請改選其他人。」，英文為 `This person can't take this assignment right now. Choose someone else.` |
+| `TASK_ANNOTATION_RUN_CLOSED` | `409` | `task.annotation_run_closed` | 名額所屬的執行已經不是正在進行的那一次；或寫入時資料庫回報並行衝突（`is_write_conflict`） | `createTaskAnnotationReassignment`、`createTaskAnnotationExclusion`；訊息 zh-TW 為「狀態剛剛有變動，這次沒有執行。請重新載入後再確認。」，英文為 `The state just changed, so nothing was done. Reload and check again.` |
+| `TASK_ANNOTATION_EXCLUSION_INVALID` | `400` | `task.annotation_exclusion_invalid` | `TaskSlotActionService.exclude` 鎖任務之前：排除原因不合規則；`errors` 一筆，`field` 是 `reason`、代碼 `blank`、`too_long`、`invalid_characters` | `createTaskAnnotationExclusion`；訊息 zh-TW 為「排除原因不符合規則，這筆作業沒有變動。」，英文為 `The reason isn't valid, so the assignment wasn't changed.` |
+
+四個碼都什麼都沒寫入，不帶名額、樣本、姓名、送來的原因或例外內容；前端依碼顯示自己語言檔的文字。兩個端點也會回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`（含不是專案負責人）、`NOT_FOUND`（含這個任務沒有那個名額）、`VALIDATION_FAILED`、`TASK_SETTINGS_REQUEST_TOO_LARGE`。讀取的 `getTaskAnnotationProgress`、`listTaskUnassignedAnnotations`、`listTaskMemberAnnotations`、`listTaskAnnotationResults` 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`；階段或成員不存在不是錯誤。
+
 ## 已知限制
 
 | 還沒有 | 風險 | 追蹤 |
@@ -163,6 +176,7 @@ updatedAt: '2026-12-22'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 重新指派與排除、標記進度與標記結果（規劃，待實作後依程式校正）：新增 `TASK_ANNOTATION_SLOT_CHANGED`、`TASK_ANNOTATION_ASSIGNEE_UNAVAILABLE`、`TASK_ANNOTATION_RUN_CLOSED`（`409`）與 `TASK_ANNOTATION_EXCLUSION_INVALID`（`400`，帶 `errors`）；同樣的請求再送一次不是錯誤（[§task 的重新指派與排除（規劃中）](#task-的重新指派與排除規劃中)） | 無 | [#1258](https://github.com/label-suite/label-suite/issues/1258) |
 | 2026-12-22 | 發布試標與正式標記已落地並依實作校正：三個碼、HTTP 狀態、訊息鍵、兩種語言的訊息與會回它的端點都和規劃相同，併入 task 表（[§task](#task)） | 同日規劃列的「待實作後依程式校正」與另立的一節 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記（規劃，待實作後依程式校正）：新增 `TASK_PUBLICATION_INVALID`、`TASK_PUBLICATION_STATE_CHANGED`、`TASK_PUBLICATION_CONFLICT`；人數、資料池與計算未完成用 `400` 並逐項列出，`409` 只留給狀態已經變動與重送內容不同（[§task](#task)） | 已知限制「狀態轉換的 `409`」 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 目標門檻的檢查已落地並依實作校正：`TASK_SETTINGS_INVALID` 的兩個規則代碼與 `TASK_SETTINGS_RESET_UNCONFIRMED` 的範圍都和規劃相同；只有不列出的目標門檻被清掉時不要求確認（[§task](#task)） | 同日規劃列的「待實作後依程式校正」 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |

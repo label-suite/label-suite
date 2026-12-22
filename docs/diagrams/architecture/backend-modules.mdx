@@ -37,7 +37,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | [health](#health) | `app/modules/health/` | `getHealth`（`GET /api/v1/health`） | `openspec/specs/health-check/` |
 | [account](#account) | `app/modules/account/` | `getAuthOptions`、`createSession`、`getCurrentSession`、`createSessionRefresh`、`deleteCurrentSession`、`getGoogleAuthorization`、`createGoogleSession`、`createRegistration`、`createRegistrationVerification`、`createPasswordResetRequest`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`、`createEmailChangeVerification`；個人設定的 `getCurrentProfile`、`updateCurrentProfile`、`getCurrentProfileAvatar`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`getNotificationPreferences`、`updateNotificationPreferences`、`createGoogleLinkAuthorization`、`createGoogleLink`、`createGoogleLinkChangeAuthorization`、`createGoogleLinkChange`、`createEmailChange`、`createEmailChangeResend`；使用者管理的 `listUsers`、`getUser`、`createUser`、`updateUser`、`updateAccountStatus`、`deleteUser`、`createPasswordSetupMail`、`listAccountChanges`（路徑以 `backend/openapi.json` 為準） | `openspec/specs/` 的 `account-login`、`login-session`、`auth-guard`、`csrf-protection`、`password-reset`（01-03）、`login-lockout`、`account-retention`、承接 01-02 與 01-04 的 capability；使用者管理與 Seeder 指令是 `user-management` |
 | [dashboard](#dashboard) | `app/modules/dashboard/` | `getDashboardEntryAccess`（`GET /api/v1/dashboard-entry-access`） | `openspec/specs/dashboard/` |
-| [task](#task) | `app/modules/task/` | 任務列表的 `listTasks`、`getTaskListAccess`、`getTaskOutputTypeCatalog`、`deleteTask`；新增任務的 `getTaskCreationOptions`、`createTask`（見 [§03-02 新增任務](#03-02-新增任務)）；任務詳情的 `getTask`；設定分頁的 `getTaskSettingsDetail`、`getTaskSettingsOptions`、`createTaskBasicInfoImpact`、`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline`、`getTaskGuidelineAttachment`、`updateTaskSampling`、`getTaskReviewRoster`、`updateTaskReviewRoster`（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)）；成員管理的 `getTaskMemberOverview`、`getTaskMemberSearch`、`createTaskMembership`、`updateTaskMembershipStatus`、`deleteTaskMembership`、`getTaskMembershipImpact`、`createTaskMemberInvitation`、`deleteTaskMemberInvitation`，以及不帶任務的 `createTaskInvitationAcceptance`、`getTaskRoleSummary`（見 [§03-03 成員管理](#03-03-成員管理)）；發布與概覽的 `createTaskPublication`、`getTaskOverview`（見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）（路徑以 `backend/openapi.json` 為準）；另提供任務成員身分給授權依賴 | 任務列表是 `task-list`；成員身分怎麼用見 `permission-authorization`；三張表的遷移見 `database-migration` |
+| [task](#task) | `app/modules/task/` | 任務列表的 `listTasks`、`getTaskListAccess`、`getTaskOutputTypeCatalog`、`deleteTask`；新增任務的 `getTaskCreationOptions`、`createTask`（見 [§03-02 新增任務](#03-02-新增任務)）；任務詳情的 `getTask`；設定分頁的 `getTaskSettingsDetail`、`getTaskSettingsOptions`、`createTaskBasicInfoImpact`、`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline`、`getTaskGuidelineAttachment`、`updateTaskSampling`、`getTaskReviewRoster`、`updateTaskReviewRoster`（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)）；成員管理的 `getTaskMemberOverview`、`getTaskMemberSearch`、`createTaskMembership`、`updateTaskMembershipStatus`、`deleteTaskMembership`、`getTaskMembershipImpact`、`createTaskMemberInvitation`、`deleteTaskMemberInvitation`，以及不帶任務的 `createTaskInvitationAcceptance`、`getTaskRoleSummary`（見 [§03-03 成員管理](#03-03-成員管理)）；發布與概覽的 `createTaskPublication`、`getTaskOverview`（見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；規劃中的標記進度與標記結果 `getTaskAnnotationProgress`、`listTaskUnassignedAnnotations`、`listTaskMemberAnnotations`、`listTaskAnnotationResults`、`createTaskAnnotationReassignment`、`createTaskAnnotationExclusion`（見 [§03-03 標記進度與標記結果](#03-03-標記進度與標記結果規劃中)）（路徑以 `backend/openapi.json` 為準）；另提供任務成員身分給授權依賴 | 任務列表是 `task-list`；成員身分怎麼用見 `permission-authorization`；三張表的遷移見 `database-migration` |
 | [admin](#admin) | `app/modules/admin/` | 角色設定的 `getRoleMatrix`、`updateRoleMatrix`、`listRoleMatrixChanges`（路徑以 `backend/openapi.json` 為準）；另提供權限矩陣給授權依賴 | `openspec/specs/` 的 `role-permission-matrix` 與承接 06-02 的 capability；授權怎麼用矩陣見 `permission-authorization` |
 
 還沒有程式的模組與每張資料表歸哪個模組，見 [§預定模組與資料表歸屬](#預定模組與資料表歸屬)。
@@ -136,7 +136,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | # | 呼叫端 → 被呼叫端 | 用途 |
 | ---: | :--- | :--- |
 | 1 | `task` → `account` | 顯示使用者姓名與頭像（`task` 側指向 `users` 的 FK、標記歷程的真實操作者）；03-03 成員管理的搜尋平台成員、成員清單的姓名與 Email、以 Email 判斷邀請是否重複與受邀者是否用受邀的 Email 登入（`account` 的 `search_member_accounts`、`member_accounts`、`member_account_by_email`，見 [§03-03 成員管理](#03-03-成員管理)）；寄「你被分配標記／審核清單」前讀通知開關（[07-04](../../specs/07-shared/04-notification-events.mdx) 事件 5、6） |
-| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀項目的識別碼與筆數（經 `task` 的 `DatasetItemSource`，不讀內容，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；03-02 建任務時上傳資料集；評分 worker 讀 `dataset_item_private`；04-01 工作區與清單顯示公開項目 |
+| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀項目的識別碼與筆數（經 `task` 的 `DatasetItemSource`，不讀內容，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；03-02 建任務時上傳資料集；評分 worker 讀 `dataset_item_private`；04-01 工作區與清單、03-03 標記進度與標記結果顯示公開項目（只回點名的公開欄位） |
 | 3 | `dataset` → `task` | 05-01 列出可分析的任務；05-02 驗成員資格、讀試標 IAA 結果、用指派與排除算統計、即時計算標記與審核結果 |
 | 4 | `dataset` → `account` | 05-03 顯示資料集的建立者 |
 | 5 | `dashboard` → `task` | 02-01 的任務角色摘要、任務列欄位、「快速繼續」與「快速審核」、審核覆蓋率與審核單位計數 |
@@ -3664,6 +3664,95 @@ sequenceDiagram
   end
 ```
 
+### 03-03 標記進度與標記結果（規劃中）
+
+專案負責人與審核員看每一個階段的進度與每一份提交，專案負責人另外處理未指派的名額。六個端點都掛 `task.detail.view`，兩個動作另掛第 4 步的 `TASK_LEADER_ONLY`。本節是規劃，還沒有程式。
+
+- **答案的唯一出口**：這兩個分頁只有 `service/answer_access.py` 的 `AnswerReader` 讀得到作答內容。它在快照裡再確認一次角色，問 `ANSWER_POLICY` 這一頁的哪幾份可以看，才依識別碼讀已提交的內容；其他查詢只給狀態與識別碼。規則改嚴時只換 `ANSWER_POLICY`。草稿只說有，內容、筆數與統計都不帶出；一筆樣本裡有任何一份不給看，那一筆就沒有統計。標記員的清單與工作區不使用這裡的端點。
+- **數字**：每個端點的讀取都在一個 `read_snapshot` 裡；摘要與成員進度表是同一個回應，用同一份名額狀態（已排除、已提交、未指派、草稿中、已指派待處理）。只看任務目前指向的那一輪。
+- **重新指派與排除**：經收尾動作共用的 `ClosingActionRunner`，順序是鎖任務、認重送、確認那次執行仍在進行、確認對象、鎖名額、寫入、完成檢查、commit。能派的人是啟用中的標記員，而且同一個帳號在同一次執行沒有這一筆樣本的其他名額。排除不能撤回，沒有刪除的路徑。
+- **來源成員與原因**：停用或移除時，和受派者改成空值同一句寫進名額，只留最後一次。
+- **審核單位的狀態**：和審核的合計在同一個接點 `REVIEW_PROGRESS`；審核的表落地之前，已提交的都是待審。
+- **任務設定驅動**：`output_types.json` 替每種輸出類型登錄一種呈現方式（標籤、評分、範圍、關係、文字），讀法與統計只認呈現方式，不認輸出類型的名稱。
+- **樣本的文字**：經 `dataset` 的 `public_values` 只讀點名的公開欄位；編號與摘要的規則放在 `item_summary.py`，和標記清單共用。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/annotation_progress.py`、`router/annotation_results.py`、`router/slot_actions.py` | 六個端點 |
+| Service | `service/annotation_progress.py`、`service/annotation_slots.py`、`service/annotation_results.py` | 摘要與成員進度表；未指派清單與成員標記細項；標記結果表 |
+| Service | `service/slot_actions.py` | 重新指派與排除 |
+| Service | `service/answer_access.py`、`service/stage_runs.py`、`service/item_texts.py` | 誰看得到答案；選的是哪個階段；樣本的編號與摘要 |
+| Repository | `repository/annotation_progress.py`、`repository/annotation_results.py`、`repository/annotation_answers.py`、`repository/slot_writes.py`、`repository/slot_states.py` | 合計與清單；結果表；答案；動作的寫入；名額狀態的運算式 |
+| 純函式 | `answer_values.py`、`answer_statistics.py`、`item_summary.py` | 答案的形狀；分布與上下界；編號與摘要 |
+
+```mermaid
+classDiagram
+  direction LR
+  class TaskAnnotationProgressService {
+    <<service>>
+    +get(grant AccessGrant, stage str | None, sort MemberSort) TaskAnnotationProgressData
+  }
+  class TaskAnnotationSlotService {
+    <<service>>
+    +unassigned(grant AccessGrant, stage str | None, limit int, offset int) UnassignedPageData
+    +member(grant AccessGrant, membership_id UUID, stage str | None, limit int, offset int) MemberAnnotationPageData
+  }
+  class TaskAnnotationResultsService {
+    <<service>>
+    +list(grant AccessGrant, filters ResultFilters, limit int, offset int) TaskAnnotationResultsData
+  }
+  class TaskSlotActionService {
+    <<service>>
+    +reassign(grant AccessGrant, request ReassignmentCreate) SlotActionOutcome
+    +exclude(grant AccessGrant, request ExclusionCreate) SlotActionOutcome
+  }
+  class AnswerReader {
+    <<service>>
+    +open(grant AccessGrant) AnswerViewer
+    +read(viewer AnswerViewer, units Sequence~AnswerUnit~) Mapping~UUID, StoredAnswer~
+  }
+  class AnswerPolicy {
+    <<Protocol>>
+    +visible(db AsyncSession, viewer AnswerViewer, units Sequence~AnswerUnit~) frozenset~UUID~
+  }
+  class AnnotationAnswerRepository {
+    <<repository>>
+    +submitted(task_id UUID, assignment_ids Collection~UUID~) Mapping~UUID, dict~
+  }
+  class SlotWriteRepository {
+    <<repository>>
+    +lock_slot(locked LockedRun, assignment_id UUID) SlotRow | None
+    +assign(locked LockedRun, assignment_id UUID, membership_id UUID) None
+    +exclude(locked LockedRun, assignment_id UUID, user_id UUID, reason str) None
+  }
+  TaskAnnotationProgressService --> AnswerReader : open
+  TaskAnnotationSlotService --> AnswerReader
+  TaskAnnotationResultsService --> AnswerReader
+  AnswerReader --> AnswerPolicy
+  AnswerReader --> AnnotationAnswerRepository
+  TaskSlotActionService --> SlotWriteRepository
+```
+
+#### 標記結果表是兩層
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Router as list_task_annotation_results
+  participant S as TaskAnnotationResultsService
+  participant A as AnswerReader
+  participant DB
+  Client->>Router: GET …/task-annotation-results
+  Router->>S: list(grant, filters, limit, offset)
+  S->>DB: read_snapshot 開始
+  S->>A: open(grant)（再確認角色）
+  S->>DB: 一頁樣本、總筆數、子列的狀態（沒有內容）
+  S->>A: read(viewer, 已提交的單位)
+  A->>DB: 只讀看得到而且已提交的
+  S->>DB: 這一頁樣本點名的公開欄位
+  S-->>Client: 200
+```
+
 ### 標記作業資料
 
 03-03 的推進試標與正式標記、未指派的標記作業，04-01 標記清單與 04-02 標記工作區共用的九張表，以 Alembic revision `4ae0a68be1b3` 落地：`run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`，與 `annotation` 組的 `annotation_record`、`annotation_history_event`；欄位與限制見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七。本節沒有端點：發布的寫入見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)，作答與審核的寫入由各自的功能接上；目前另外用到這些表的是成員管理的兩個接縫，以及寫 `submission` 與回合計算狀態的 [§試標 IAA 計算](#試標-iaa-計算)。
@@ -4942,6 +5031,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記進度與標記結果（規劃，待實作後依程式校正）：`task` 加一節；作答內容只有一個出口，誰看得到由一個可以換掉的規則決定；重新指派與排除沿用收尾動作的交易；來源成員與原因存在名額；審核單位的狀態併進審核合計的接點；輸出類型登錄呈現方式；`task` → `dataset` 多一個讀公開欄位的用途（[§03-03 標記進度與標記結果](#03-03-標記進度與標記結果規劃中)） | — | [#1258](https://github.com/label-suite/label-suite/issues/1258) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽已落地並依實作校正：分層、交易順序、來源介面、抽樣與指派都和規劃相同；`lock_task` 鎖到之後再確認一次專案負責人，成員異動也受惠；概覽的讀取包在 `core/db.py` 新增的 `read_snapshot`；抽樣與指派用專案既有的 `asyncio.to_thread`；`Idempotency-Key` 的讀取搬到 `router/common.py` 共用（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 同日規劃列的「待實作後依程式校正」；`lock_task` 只靠 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽（規劃，待實作後依程式校正）：`task` 加一節，兩種發布共用一個交易與一份條件清單，沿用成員異動的鎖；資料集項目經只給識別碼的來源介面，替身只在 Lite 層；稽核登錄加 `task.status_changed`、設定加 `DATASET_SOURCE_STAND_IN_ENABLED`；`canManageLifecycle` 改看是不是專案負責人；沒有新的跨模組呼叫（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | `canManageLifecycle` 恆為否 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 一致性指標與預設門檻的登錄、目標門檻已落地並依實作校正：登錄、生效門檻、抽樣設定的讀寫、選項與重設都和規劃相同；`plan_resets` 與 `suggested_sampling` 移到 `task_settings_resets.py`，回傳的 `ResetPlan` 也帶重設標記，`StoredSettings` 因此也帶重設標記；三組選擇只換順序不算改變；達標判定、發布時的留存與「下一步」卡片還沒有（[§03-03 調整任務設定](#03-03-調整任務設定)、[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)） | 同日規劃列的「待實作後依程式校正」；`plan_resets` 放在 `task_settings_rules.py` | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
