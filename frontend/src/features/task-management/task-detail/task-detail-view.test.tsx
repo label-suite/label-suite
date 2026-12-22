@@ -7,7 +7,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
@@ -27,6 +27,7 @@ import {
   settingsUrl,
 } from "./settings/settings-fixtures.test-helper";
 import { envelope, memberUrl, overviewData } from "./members/member-fixtures.test-helper";
+import { overviewHandler } from "./overview/overview-fixtures.test-helper";
 import { TaskDetailView } from "./task-detail-view";
 import type { TaskDetailState } from "./use-task-detail";
 import type { TaskDetailTab } from "./use-task-detail-params";
@@ -64,6 +65,10 @@ function renderView(
   return onSelectTab;
 }
 
+beforeEach(() => {
+  server.use(overviewHandler().handler);
+});
+
 describe("TaskDetailView", () => {
   it("載入中顯示骨架: skeletons, one 載入中 status, no tab, no name and no 尚無資料", () => {
     renderView({ kind: "loading", retryAll });
@@ -83,11 +88,13 @@ describe("TaskDetailView", () => {
     expect(screen.getByRole("tabpanel", { name: "概覽" })).toBeInTheDocument();
   });
 
-  it("draws the overview in the overview's panel", () => {
+  it("draws the overview in the overview's panel", async () => {
     renderView(ready());
 
     const panel = screen.getByRole("tabpanel", { name: "概覽" });
-    expect(within(panel).getByRole("region", { name: "任務狀態與執行控制" })).toBeInTheDocument();
+    expect(
+      await within(panel).findByRole("region", { name: "任務狀態與執行控制" }),
+    ).toBeInTheDocument();
   });
 
   it("管理成員那一格被關掉時分頁仍在", () => {

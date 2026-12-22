@@ -55,7 +55,14 @@ async def test_an_annotator_who_reviews_reads_no_canary(
     for word in ANSWER_WORDS:
         assert word not in response.text
     data = response.json()["data"]
-    assert set(data) == {"id", "name", "status", "annotationStage", "viewer"}
+    assert set(data) == {
+        "id",
+        "name",
+        "status",
+        "annotationStage",
+        "currentRoundNo",
+        "viewer",
+    }
     assert set(data["viewer"]) == {
         "roles",
         "canEditSettings",

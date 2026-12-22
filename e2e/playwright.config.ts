@@ -29,6 +29,9 @@
  * - The backend computes trial-round IAA with the stand-in
  *   (IAA_STAND_IN_ENABLED=true), so a trial round can finish computing; compose
  *   mode passes no such value (iaa-calculation-interface design D4).
+ * - The backend gives every task the stand-in dataset
+ *   (DATASET_SOURCE_STAND_IN_ENABLED=true), so a draft can publish a trial
+ *   round before datasets can be imported; compose mode passes no such value.
  * - The backend runs on a SQLite file under the Playwright output directory,
  *   which Playwright clears before it starts the web servers, so every run
  *   migrates a fresh database.
@@ -265,6 +268,7 @@ function devServerConfig(): Config {
           CELERY_TASK_ALWAYS_EAGER: "true",
           // No real IAA algorithm exists yet: the stand-in lets a trial round finish.
           IAA_STAND_IN_ENABLED: "true",
+          DATASET_SOURCE_STAND_IN_ENABLED: "true",
           // Without this the backend falls back to redis://localhost:6379, this
           // machine's real Redis, and reuseExistingServer makes that certain
           // locally. A closed port sends the login lockout, current-password and

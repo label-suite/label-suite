@@ -3,7 +3,8 @@
 The error response reference, the ``Cache-Control`` and ``Vary`` header descriptions and
 their setter, the request's resolved language, the ``taskId`` path parameter, the
 ``task.detail.view`` grant of the task-scoped reads, and the bounded JSON body reader of
-the writes with its ``openapi_extra`` request body.
+the writes with its ``openapi_extra`` request body, and the ``Idempotency-Key`` reader of the
+two creations that can be sent again.
 """
 
 import uuid
@@ -24,12 +25,14 @@ from app.modules.task.schemas import TASK_SETTINGS_REQUEST_MAX_BYTES
 
 __all__ = [
     "ERROR",
+    "IDEMPOTENCY_KEY_HEADER",
     "NO_STORE",
     "NO_STORE_HEADER",
     "VARY_HEADER",
     "DetailGrant",
     "TaskId",
     "headers",
+    "idempotency_key",
     "json_body_schema",
     "locale_of",
     "no_store",
@@ -42,6 +45,9 @@ ERROR: dict[str, object] = {"model": ErrorResponse}
 REQUIRE_DETAIL = require_permission(PermissionKey.TASK_DETAIL_VIEW, task_id_param="taskId")
 DetailGrant = Annotated[AccessGrant, Depends(REQUIRE_DETAIL)]
 TaskId = Annotated[uuid.UUID, Path(alias="taskId", description="The task ID.")]
+
+IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
+"""The request header naming one creation, the same for every send of it."""
 
 NO_STORE = "private, no-store"
 NO_STORE_HEADER: dict[str, object] = {
@@ -76,6 +82,25 @@ def json_body_schema(model: type[RequestModel]) -> dict[str, object]:
     """``openapi_extra`` naming ``model``'s component as the required JSON body."""
     schema = {"$ref": f"#/components/schemas/{model.__name__}"}
     return {"requestBody": {"required": True, "content": {"application/json": {"schema": schema}}}}
+
+
+def idempotency_key(request: Request) -> uuid.UUID:
+    """Return the ``Idempotency-Key`` header as a UUID; missing or malformed is ``422``."""
+    value = request.headers.get(IDEMPOTENCY_KEY_HEADER)
+    if value is not None:
+        try:
+            return uuid.UUID(value)
+        except ValueError:
+            pass
+    raise RequestValidationError(
+        [
+            {
+                "type": "missing" if value is None else "uuid_parsing",
+                "loc": ("header", IDEMPOTENCY_KEY_HEADER),
+                "msg": "Field required" if value is None else "Input should be a valid UUID",
+            }
+        ]
+    )
 
 
 async def read_json_body[M: RequestModel](request: Request, model: type[M]) -> M:

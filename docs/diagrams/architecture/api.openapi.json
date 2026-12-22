@@ -3738,7 +3738,7 @@
       },
       "TaskDetailData": {
         "additionalProperties": false,
-        "description": "One task as its detail page's header, tabs and overview read it.\n\nAttributes:\n    id: The task ID.\n    name: The task name, at most 100 characters; names may repeat.\n    status: The task status.\n    annotation_stage: The annotation stage derived from the status; ``None`` for a\n        draft.\n    viewer: The caller's own roles and permissions in the task.",
+        "description": "One task as its detail page's header, tabs and overview read it.\n\nAttributes:\n    id: The task ID.\n    name: The task name, at most 100 characters; names may repeat.\n    status: The task status.\n    annotation_stage: The annotation stage derived from the status; ``None`` for a\n        draft.\n    current_round_no: The latest dry-run round of the current publication cycle, or\n        ``None`` when there is none.\n    viewer: The caller's own roles and permissions in the task.",
         "properties": {
           "annotationStage": {
             "anyOf": [
@@ -3754,6 +3754,17 @@
               }
             ],
             "title": "Annotationstage"
+          },
+          "currentRoundNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentroundno"
           },
           "id": {
             "format": "uuid",
@@ -3784,6 +3795,7 @@
           "name",
           "status",
           "annotationStage",
+          "currentRoundNo",
           "viewer"
         ],
         "title": "TaskDetailData",
@@ -5197,6 +5209,162 @@
         "title": "TaskOutputTypeCatalogDataResponse",
         "type": "object"
       },
+      "TaskOverviewData": {
+        "additionalProperties": false,
+        "description": "A task's rounds, its item counts and what can be published next.\n\nAttributes:\n    status: The task status.\n    current_cycle_no: The current publication cycle; ``None`` for a draft and the last\n        one for a completed task.\n    current_round_no: The latest round of the current cycle, or ``None``.\n    next_round_no: The number the next dry-run round would get; ``None`` once no\n        further round can follow.\n    total_item_count: How many items the dataset holds; ``None`` without a dataset.\n    used_trial_item_count: How many items the current cycle's rounds drew; ``None``\n        for a draft.\n    official_pool_item_count: How many items the rounds left for the official run;\n        ``None`` for a draft or without a dataset.\n    rounds: Every round, earlier cycles included, by cycle and round number.\n    publications: What can be published now, for a caller who leads the task; ``None``\n        for everyone else. A draft has one entry, a task awaiting confirmation has the\n        official run and then the next round, and any other status has none.",
+        "properties": {
+          "currentCycleNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentcycleno"
+          },
+          "currentRoundNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentroundno"
+          },
+          "nextRoundNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextroundno"
+          },
+          "officialPoolItemCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Officialpoolitemcount"
+          },
+          "publications": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskPublicationOptionData"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publications"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/TaskTrialRoundData"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "dry_run_in_progress",
+              "waiting_iaa_confirmation",
+              "official_run_in_progress",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "totalItemCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totalitemcount"
+          },
+          "usedTrialItemCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usedtrialitemcount"
+          }
+        },
+        "required": [
+          "status",
+          "currentCycleNo",
+          "currentRoundNo",
+          "nextRoundNo",
+          "totalItemCount",
+          "usedTrialItemCount",
+          "officialPoolItemCount",
+          "rounds",
+          "publications"
+        ],
+        "title": "TaskOverviewData",
+        "type": "object"
+      },
+      "TaskOverviewDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskOverviewData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskOverviewDataResponse",
+        "type": "object"
+      },
       "TaskPrefillDeclaration": {
         "additionalProperties": false,
         "description": "What an output type takes from a dataset in step two.\n\nAttributes:\n    shapes: The dataset shapes it takes, at least one, none repeated.\n    seeds: The field key the data seeds, or ``None`` when only the preview starts\n        from the data.\n    selection_limit: The own ``number`` field key holding how many nodes one record\n        may select; a record selecting more blocks the step. ``None`` when there is\n        no such check.",
@@ -5237,6 +5405,246 @@
           "selectionLimit"
         ],
         "title": "TaskPrefillDeclaration",
+        "type": "object"
+      },
+      "TaskPublicationConditionData": {
+        "additionalProperties": false,
+        "description": "One condition of a publication, met or not.\n\nAttributes:\n    key: Which condition it is.\n    met: Whether it holds now.\n    required: The number needed, or ``None`` when the condition has none.\n    actual: The number there is now, or ``None`` when there is none or it is unknown.",
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "key": {
+            "enum": [
+              "annotators",
+              "reviewers",
+              "nonArbiterReviewers",
+              "officialPoolAfterSampling",
+              "officialPool",
+              "iaaComputed",
+              "datasetReady"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "met": {
+            "title": "Met",
+            "type": "boolean"
+          },
+          "required": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required"
+          }
+        },
+        "required": [
+          "key",
+          "met",
+          "required",
+          "actual"
+        ],
+        "title": "TaskPublicationConditionData",
+        "type": "object"
+      },
+      "TaskPublicationCreate": {
+        "additionalProperties": false,
+        "description": "One publication; every field is required.\n\nAttributes:\n    kind: Publish the next dry-run round, or start the official run.\n    latest_round_no: The task's latest round as the caller last read it, or ``None``\n        for a draft.\n    revision_notes: The notes a second or later round needs; ``None`` for the first\n        round and the official run.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "dry_run",
+              "official_run"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "latestRoundNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latestroundno"
+          },
+          "revisionNotes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskRevisionNotes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "latestRoundNo",
+          "revisionNotes"
+        ],
+        "title": "TaskPublicationCreate",
+        "type": "object"
+      },
+      "TaskPublicationData": {
+        "additionalProperties": false,
+        "description": "What one publication created; a repeat of the same request returns the same.\n\nAttributes:\n    kind: Which of the two was published.\n    cycle_no: The task's publication cycle, from 1; a new one starts after the task\n        goes back to draft.\n    round_no: The round within the cycle, from 1; ``None`` for the official run.\n    item_count: How many items it holds.\n    annotators_per_item: How many annotators each item was assigned to; 1 for the\n        official run.\n    published_at: When it was published (UTC).",
+        "properties": {
+          "annotatorsPerItem": {
+            "title": "Annotatorsperitem",
+            "type": "integer"
+          },
+          "cycleNo": {
+            "title": "Cycleno",
+            "type": "integer"
+          },
+          "itemCount": {
+            "title": "Itemcount",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "dry_run",
+              "official_run"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "publishedAt": {
+            "format": "date-time",
+            "title": "Publishedat",
+            "type": "string"
+          },
+          "roundNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roundno"
+          }
+        },
+        "required": [
+          "kind",
+          "cycleNo",
+          "roundNo",
+          "itemCount",
+          "annotatorsPerItem",
+          "publishedAt"
+        ],
+        "title": "TaskPublicationData",
+        "type": "object"
+      },
+      "TaskPublicationDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskPublicationData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskPublicationDataResponse",
+        "type": "object"
+      },
+      "TaskPublicationOptionData": {
+        "additionalProperties": false,
+        "description": "A publication the task's status allows now, with every condition it needs.\n\nAttributes:\n    kind: The next dry-run round, or the official run.\n    item_count: How many items it would hold; ``None`` when that is not known.\n    revision_notes_required: Whether it needs revision notes.\n    arbiter_missing: Whether the review roster has no active arbiter; a warning that\n        never prevents publishing.\n    can_publish: Whether every condition is met.\n    conditions: Every condition in a fixed order, the met ones included.",
+        "properties": {
+          "arbiterMissing": {
+            "title": "Arbitermissing",
+            "type": "boolean"
+          },
+          "canPublish": {
+            "title": "Canpublish",
+            "type": "boolean"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/TaskPublicationConditionData"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "itemCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itemcount"
+          },
+          "kind": {
+            "enum": [
+              "dry_run",
+              "official_run"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "revisionNotesRequired": {
+            "title": "Revisionnotesrequired",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "itemCount",
+          "revisionNotesRequired",
+          "arbiterMissing",
+          "canPublish",
+          "conditions"
+        ],
+        "title": "TaskPublicationOptionData",
         "type": "object"
       },
       "TaskRejectedKey": {
@@ -5556,6 +5964,45 @@
         "title": "TaskReviewerAssignmentData",
         "type": "object"
       },
+      "TaskRevisionNotes": {
+        "additionalProperties": false,
+        "description": "What changed since the previous round; stored as sent and returned by no response.\n\nAttributes:\n    prior_round_findings: What the previous round showed.\n    guideline_change_summary: What changed in the guideline, or ``None`` when nothing\n        did.\n    no_change_reason: Why the guideline did not change; any value but ``None`` says it\n        did not.",
+        "properties": {
+          "guidelineChangeSummary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guidelinechangesummary"
+          },
+          "noChangeReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nochangereason"
+          },
+          "priorRoundFindings": {
+            "title": "Priorroundfindings",
+            "type": "string"
+          }
+        },
+        "required": [
+          "priorRoundFindings",
+          "guidelineChangeSummary",
+          "noChangeReason"
+        ],
+        "title": "TaskRevisionNotes",
+        "type": "object"
+      },
       "TaskRoleSummaryData": {
         "additionalProperties": false,
         "description": "The caller's effective task roles.\n\nAttributes:\n    held_roles: The distinct roles, project leader, reviewer, annotator in that order.",
@@ -5620,7 +6067,7 @@
       },
       "TaskSamplingData": {
         "additionalProperties": false,
-        "description": "The sampling section as stored.\n\nAttributes:\n    sampling_value: Records sampled per round.\n    min_annotators: The fewest annotators per record, at least 2.\n    isolation_enabled: Whether data isolation is on.\n    isolation_last_change: The last change of isolation, or ``None`` when it never\n        changed.\n    agreement_thresholds: Exactly one item per output type, in the task's order.",
+        "description": "The sampling section as stored.\n\nAttributes:\n    sampling_value: Records sampled per round.\n    latest_round_item_count: How many items the latest round of the current publication\n        cycle drew; ``None`` for a draft.\n    min_annotators: The fewest annotators per record, at least 2.\n    isolation_enabled: Whether data isolation is on.\n    isolation_last_change: The last change of isolation, or ``None`` when it never\n        changed.\n    agreement_thresholds: Exactly one item per output type, in the task's order.",
         "properties": {
           "agreementThresholds": {
             "items": {
@@ -5643,6 +6090,17 @@
               }
             ]
           },
+          "latestRoundItemCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latestrounditemcount"
+          },
           "minAnnotators": {
             "title": "Minannotators",
             "type": "integer"
@@ -5654,6 +6112,7 @@
         },
         "required": [
           "samplingValue",
+          "latestRoundItemCount",
           "minAnnotators",
           "isolationEnabled",
           "isolationLastChange",
@@ -5985,9 +6444,70 @@
         "title": "TaskThreadFields",
         "type": "object"
       },
+      "TaskTrialRoundData": {
+        "additionalProperties": false,
+        "description": "One dry-run round of any of the task's publication cycles.\n\nAttributes:\n    cycle_no: The publication cycle it belongs to, from 1.\n    round_no: Its number within the cycle, from 1.\n    item_count: How many items it drew.\n    annotators_per_item: How many annotators each item was assigned to.\n    completed_at: When it ended (UTC); ``None`` while it is still being annotated.\n    iaa_status: How far its agreement is; ``None`` until the round ends. It says\n        neither the value nor whether a threshold was met.",
+        "properties": {
+          "annotatorsPerItem": {
+            "title": "Annotatorsperitem",
+            "type": "integer"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "cycleNo": {
+            "title": "Cycleno",
+            "type": "integer"
+          },
+          "iaaStatus": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "failed",
+                  "computed",
+                  "uncomputable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iaastatus"
+          },
+          "itemCount": {
+            "title": "Itemcount",
+            "type": "integer"
+          },
+          "roundNo": {
+            "title": "Roundno",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cycleNo",
+          "roundNo",
+          "itemCount",
+          "annotatorsPerItem",
+          "completedAt",
+          "iaaStatus"
+        ],
+        "title": "TaskTrialRoundData",
+        "type": "object"
+      },
       "TaskViewerData": {
         "additionalProperties": false,
-        "description": "What the caller may do in the task; it describes the caller only.\n\nAttributes:\n    roles: The caller's effective task roles, in matrix column order (project leader,\n        reviewer, annotator), without repeats; never empty.\n    can_edit_settings: Whether the caller may edit the task's settings.\n    can_manage_members: Whether the caller may manage the task's members and roles.\n    can_manage_lifecycle: Whether the caller may move the task to its next stage.",
+        "description": "What the caller may do in the task; it describes the caller only.\n\nAttributes:\n    roles: The caller's effective task roles, in matrix column order (project leader,\n        reviewer, annotator), without repeats; never empty.\n    can_edit_settings: Whether the caller may edit the task's settings.\n    can_manage_members: Whether the caller may manage the task's members and roles.\n    can_manage_lifecycle: Whether the caller leads the task, so may move it to its next\n        stage; whether that is possible now is part of the task's overview.",
         "properties": {
           "canEditSettings": {
             "title": "Caneditsettings",
@@ -12561,6 +13081,308 @@
         ]
       }
     },
+    "/api/v1/tasks/{taskId}/task-overview": {
+      "get": {
+        "description": "Return a task's dry-run rounds, its item counts and what can be published next.\n\nOnly callers who may view the task's details get it, in any task status. What can be\npublished, with every condition and whether it is met, is returned to the task's\nproject leaders only. A task that does not exist, is archived or that the caller holds\nno role in is reported as not found.",
+        "operationId": "getTaskOverview",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOverviewDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Overview",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-publications": {
+      "post": {
+        "description": "Publish a task's next dry-run round, or start its official run.\n\nOnly the task's project leaders may publish. Everything is published or nothing is:\nthe drawn items, their assignments and the task's new status. Every condition that is\nnot met is reported at once. Sending the same request again under the same key returns\nwhat it published without writing anything; other content under the same key is a\nconflict, and so is a latest round that is no longer the task's latest.",
+        "operationId": "createTaskPublication",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The same UUID for every send of one publication.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskPublicationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskPublicationDataResponse"
+                }
+              }
+            },
+            "description": "A repeat of an earlier publication; nothing new was written.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskPublicationDataResponse"
+                }
+              }
+            },
+            "description": "The round or the official run was published.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "Where the task's rounds are read: its overview.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Task Publication",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/tasks/{taskId}/task-review-roster": {
       "get": {
         "description": "Return the reviewers who can be put on a task's review roster, with the revision.\n\nOnly callers who may manage the task's members get them. Every active reviewer of the\ntask is listed, those on the roster first in roster order, each named without an\nEmail. It stays readable after the task leaves draft.",
@@ -14279,7 +15101,7 @@
       "name": "dashboard"
     },
     {
-      "description": "Task list, task creation, task details, task settings, task members and their invitations, and moving draft tasks to the archive.",
+      "description": "Task list, task creation, task details and overview, publishing dry-run rounds and the official run, task settings, task members and their invitations, and moving draft tasks to the archive.",
       "name": "task"
     },
     {

@@ -1221,58 +1221,34 @@
       "note": "Both layers fully verify the Then; e2e owns it because deduplication across the address bar and the task list entry is only fully observable on the real route."
     },
     {
-      "id": "03-03-S24",
-      "status": "moved",
-      "issue": 768,
-      "note": "Moved out of the task-detail-overview change (#763), clarification Q18: the Then needs round data, which has no source until #768; no test carries the ID."
-    },
-    {
-      "id": "03-03-S58",
-      "status": "moved",
-      "issue": 768,
-      "note": "Moved out of the task-detail-overview change (#763), clarification Q18: the Then needs round data, which has no source until #768; no test carries the ID."
-    },
-    {
-      "id": "03-03-S59",
-      "status": "moved",
-      "issue": 768,
-      "note": "Moved out of the task-detail-overview change (#763), clarification Q18: the Then needs round data, which has no source until #768; no test carries the ID."
-    },
-    {
       "id": "03-03-S60",
       "status": "moved",
-      "issue": 768,
-      "note": "Moved out of the task-detail-overview change (#763), clarification Q18: the Then needs round data, which has no source until #768; no test carries the ID."
+      "issue": 1147,
+      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
     },
     {
       "id": "03-03-S61",
       "status": "moved",
-      "issue": 768,
-      "note": "Moved out of the task-detail-overview change (#763), clarification Q18: the Then needs round data, which has no source until #768; no test carries the ID."
+      "issue": 1147,
+      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
     },
     {
       "id": "03-03-S62",
       "status": "moved",
-      "issue": 768,
-      "note": "Moved out of the task-detail-overview change (#763), clarification Q18: the Then needs round data, which has no source until #768; no test carries the ID."
+      "issue": 1147,
+      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
     },
     {
       "id": "03-03-S240",
       "status": "moved",
-      "issue": 768,
-      "note": "Moved out of the task-detail-overview change (#763), clarification Q18: the Then needs round data, which has no source until #768; no test carries the ID."
+      "issue": 1147,
+      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
     },
     {
       "id": "03-03-S241",
       "status": "moved",
-      "issue": 768,
-      "note": "Moved out of the task-detail-overview change (#763), clarification Q18: the Then needs round data, which has no source until #768; no test carries the ID."
-    },
-    {
-      "id": "03-03-S331",
-      "status": "moved",
-      "issue": 768,
-      "note": "Moved out of the task-detail-overview change (#763), clarification Q18: the Then needs round data, which has no source until #768; no test carries the ID."
+      "issue": 1147,
+      "note": "Moved out of the task-detail-overview change (#763) and kept out of the trial-rounds change (#1146); no test yet. #1147 builds the round separator rows and the written form of the values."
     },
     {
       "id": "03-03-S50",
@@ -1289,9 +1265,7 @@
     {
       "id": "03-03-S12",
       "owner": "e2e",
-      "status": "partial",
-      "issue": 768,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the name as the only h1, the stage as plain text on its right and the breadcrumb showing the same name; the round number after the stage needs round data and stays for #768. Several layers carry this ID, and e2e owns it because the browser shows the breadcrumb the user sees; the header unit test checks the same text and the missing link."
+      "note": "Several layers carry this ID; e2e owns it because the browser shows the header name, the stage with its round number and the breadcrumb the user sees; the header unit test checks the same text and the missing link."
     },
     {
       "id": "03-03-S334",
@@ -1309,40 +1283,40 @@
       "note": "Several layers carry this ID; e2e owns it because the user switches the language with the real toggle and sees the name stay; the header unit test checks the same after an i18n language switch."
     },
     {
-      "id": "03-03-S15",
-      "status": "partial",
-      "issue": 768,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the header stage and the overview node agree for the five statuses; the round number they share needs round data and stays for #768."
-    },
-    {
       "id": "03-03-S18",
       "status": "partial",
-      "issue": 768,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies 已用試標 shows 「—」 while there is no data; the 20 / 100 fraction needs the trial rounds (#768) and the dataset total (#737), recorded against #768."
-    },
-    {
-      "id": "03-03-S20",
-      "status": "partial",
-      "issue": 768,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the title, the summary and the empty bar named 「資料分配比例」; the per-round segments, colours and legends need round data and stay for #768."
+      "issue": 1199,
+      "note": "The trial-rounds change (#1146) verifies 已用試標 as a fraction of the trial rounds with prepared round data in task-detail.spec.ts; the total taken from a real imported dataset stays for #1199."
     },
     {
       "id": "03-03-S21",
       "status": "partial",
-      "issue": 768,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the status sentence and description on the left and the waiting-IAA buttons on the right, disabled; the conditions list and usable buttons need round data and stay for #768."
-    },
-    {
-      "id": "03-03-S66",
-      "status": "partial",
-      "issue": 768,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies waiting for IAA confirmation stops on 「試標階段」 in the header and the indicator; the round number after it needs round data and stays for #768."
+      "issue": 1147,
+      "note": "The trial-rounds change (#1146) verifies the next-step sentence and the conditions of a draft in task-detail.spec.ts; the number of people waiting for IAA confirmation, the IAA row, the reminder and the other statuses stay for #1147."
     },
     {
       "id": "03-03-S68",
       "status": "partial",
-      "issue": 768,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the summary shows the total as 「—」 with no segment; the used-trial and official counts and their legends need round data and stay for #768."
+      "issue": 1199,
+      "note": "The trial-rounds change (#1146) verifies the three-part summary of the sample pool with prepared round data in task-detail.spec.ts; the total taken from a real imported dataset stays for #1199."
+    },
+    {
+      "id": "03-03-S255",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Moved out of the trial-rounds change (#1146), clarification Q8: the action is the export, which that change does not build; no test carries the ID."
+    },
+    {
+      "id": "03-03-S274",
+      "status": "partial",
+      "issue": 1199,
+      "note": "The trial-rounds change (#1146) verifies in test_task_publication_isolation.py that sampling reads no answer through the source interface; the half against a real protected record stays for #1199."
+    },
+    {
+      "id": "03-03-S275",
+      "status": "partial",
+      "issue": 1199,
+      "note": "The trial-rounds change (#1146) verifies in test_task_publication_isolation.py that the list carries no test-set mark through the source interface; the half against a real protected record stays for #1199."
     },
     {
       "id": "03-03-S56",
@@ -1401,26 +1375,26 @@
     {
       "id": "03-03-S155",
       "status": "partial",
-      "issue": 770,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies a save stores only the three choices and no single task type; the results and the export reading those choices stay for #770."
+      "issue": 1258,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies a save stores only the three choices and no single task type; the results reading those choices stay for #1258, and the export reading them stays for #1260."
     },
     {
       "id": "03-03-S28",
       "status": "partial",
-      "issue": 770,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies switching tabs keeps every other tab's parameters in the address; that the results filters are unaffected by the progress sort stays for #770, which builds those tabs."
+      "issue": 1258,
+      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies switching tabs keeps every other tab's parameters in the address; that the results filters are unaffected by the progress sort stays for #1258, which builds those tabs."
     },
     {
       "id": "03-03-S72",
       "status": "partial",
-      "issue": 770,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the address across the six tabs holds only task_id and tab, with no Email or name; the tabs' own filters stay for #770."
+      "issue": 1258,
+      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the address across the six tabs holds only task_id and tab, with no Email or name; the tabs' own filters stay for #1258."
     },
     {
       "id": "03-03-S335",
       "status": "partial",
-      "issue": 770,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the chip reads 「正式」 with ap_stage=official in the address and 「詳情」 without it; choosing the stage on annotation progress stays for #770, which builds it."
+      "issue": 1258,
+      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the chip reads 「正式」 with ap_stage=official in the address and 「詳情」 without it; choosing the stage on annotation progress stays for #1258, which builds it."
     },
     {
       "id": "03-03-S25",
@@ -1453,18 +1427,6 @@
       "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the address carries no Email or name across the six tabs; the member filter on the work log stays for #771."
     },
     {
-      "id": "03-03-S120",
-      "status": "moved",
-      "issue": 768,
-      "note": "Moved out of the task-members-settings change (#766), clarification Q10: rounds do not exist yet, so pinning a round to its guideline version waits for #768; no test carries the ID."
-    },
-    {
-      "id": "03-03-S123",
-      "status": "moved",
-      "issue": 768,
-      "note": "Moved out of the task-members-settings change (#766), clarification Q10: a round's actual count needs the rounds (#768); no test carries the ID."
-    },
-    {
       "id": "03-03-S174",
       "status": "partial",
       "issue": 1229,
@@ -1474,8 +1436,8 @@
       "id": "03-03-S179",
       "owner": "integration",
       "status": "partial",
-      "issue": 770,
-      "note": "#772 verified the data side in test_annotator_work_release.py (submitted slot kept, unsubmitted slots released, drafts abandoned), and task-members.spec.ts verifies the disabled row; the Then's statistics clause (still counted in statistics) and assignable-list clause (no longer assignable) need #770's screens, so #770 verifies them."
+      "issue": 1258,
+      "note": "#772 verified the data side in test_annotator_work_release.py (submitted slot kept, unsubmitted slots released, drafts abandoned), and task-members.spec.ts verifies the disabled row; the Then's statistics clause (still counted in statistics) and assignable-list clause (no longer assignable) need the screens of #1258, so #1258 verifies them."
     },
     {
       "id": "03-03-S181",
@@ -3167,8 +3129,8 @@
     {
       "id": "03-03-S385",
       "status": "moved",
-      "issue": 770,
-      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+      "issue": 1259,
+      "note": "Added by a spec change (#1236); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "04-02-S354",
@@ -3203,14 +3165,14 @@
     {
       "id": "03-03-S386",
       "status": "moved",
-      "issue": 770,
-      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+      "issue": 1259,
+      "note": "Added by a spec change (#1236); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "03-03-S387",
       "status": "moved",
-      "issue": 770,
-      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+      "issue": 1259,
+      "note": "Added by a spec change (#1236); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "05-02-S203",
@@ -3246,19 +3208,31 @@
       "id": "03-03-S261",
       "status": "moved",
       "issue": 785,
-      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+      "note": "Split from #770: the export of #1260 carries derived sequence tags, and the shared derivation is built by #785."
     },
     {
       "id": "03-03-S265",
       "status": "moved",
       "issue": 785,
-      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+      "note": "Split from #770: the export of #1260 carries derived sequence tags, and the shared derivation is built by #785."
     },
     {
       "id": "03-03-S285",
       "status": "moved",
       "issue": 785,
-      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+      "note": "Split from #770: the export of #1260 carries derived sequence tags, and the shared derivation is built by #785."
+    },
+    {
+      "id": "03-03-S247",
+      "status": "moved",
+      "issue": 785,
+      "note": "Split from #770: the export of #1260 carries derived sequence tags, and the shared derivation is built by #785."
+    },
+    {
+      "id": "03-03-S284",
+      "status": "moved",
+      "issue": 785,
+      "note": "Split from #770: the export of #1260 carries derived sequence tags, and the shared derivation is built by #785."
     }
   ]
 }

@@ -2,12 +2,12 @@
 
 The grant comes from the real ``Authorizer`` over ``AdminPermissionMatrixProvider`` and
 ``TaskRoleReader``, the same pair ``require_permission`` builds, so the roles the service
-reports are the ones step 2 read. Each of the three booleans is that key's cells decided
-for the caller's effective roles inside the PRD ceiling; ``task.lifecycle.manage`` is not
-enabled and is always false. The service only reads: a task archived after the grant is
-``NotFoundError`` and a failed cell read is passed on, never turned into ``False``. Tests
-that change the matrix use ``matrix_db``; ``account_db`` empties the task and account
-tables around each test.
+reports are the ones step 2 read. The first two booleans are that key's cells decided for
+the caller's effective roles inside the PRD ceiling; the third is whether those roles
+include project leader, because ``task.lifecycle.manage`` is not enabled. The service
+only reads: a task archived after the grant is ``NotFoundError`` and a failed cell read is
+passed on, never turned into ``False``. Tests that change the matrix use ``matrix_db``;
+``account_db`` empties the task and account tables around each test.
 """
 
 import uuid
@@ -32,6 +32,7 @@ from app.modules.task.statuses import TaskStatus
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership, add_task
 from tests.support.task_list import set_task_cell
+from tests.support.trial_rounds import add_trial_round, close_current_cycle
 
 pytestmark = pytest.mark.integration
 
@@ -87,9 +88,10 @@ async def _grant(db: AsyncSession, user: User, task_id: uuid.UUID) -> AccessGran
 
 async def _detail(db: AsyncSession, user: User, task_id: uuid.UUID) -> TaskDetailData:
     grant = await _grant(db, user, task_id)
-    return await TaskDetailService(db, authorizer=_authorizer(AdminPermissionMatrixProvider())).get(
-        grant
-    )
+    # A request has a session of its own; the snapshot would expire this test's objects.
+    async with AsyncSession(db.bind) as session:
+        authorizer = _authorizer(AdminPermissionMatrixProvider())
+        return await TaskDetailService(session, authorizer=authorizer).get(grant)
 
 
 def _viewer(data: TaskDetailData) -> Mapping[str, object]:
@@ -110,11 +112,12 @@ async def test_a_project_leader_reads_a_draft_with_the_initial_matrix(
         "name": NAME,
         "status": "draft",
         "annotationStage": None,
+        "currentRoundNo": None,
         "viewer": {
             "roles": ["project_leader"],
             "canEditSettings": True,
             "canManageMembers": True,
-            "canManageLifecycle": False,
+            "canManageLifecycle": True,
         },
     }
 
@@ -152,7 +155,7 @@ async def test_a_leader_who_also_reviews_gets_both_roles_in_order(
         "roles": ["project_leader", "reviewer"],
         "canEditSettings": True,
         "canManageMembers": True,
-        "canManageLifecycle": False,
+        "canManageLifecycle": True,
     }
 
 
@@ -171,22 +174,46 @@ async def test_closing_the_leader_edit_and_members_cells_turns_both_off(
         "roles": ["project_leader"],
         "canEditSettings": False,
         "canManageMembers": False,
-        "canManageLifecycle": False,
+        "canManageLifecycle": True,
     }
 
 
 @pytest.mark.parametrize("status", ["draft", "dry_run_in_progress", "official_run_in_progress"])
-async def test_the_lifecycle_boolean_is_always_false(
+async def test_the_lifecycle_boolean_is_whether_the_caller_leads_the_task(
     account_db: AsyncSession, matrix_db: AsyncEngine, status: TaskStatus
 ) -> None:
-    """Scenario: 推進那一格未啟用時一律回否."""
+    """Scenario: 推進的布林看是不是專案負責人."""
     task = await _task(account_db, status)
     leader = await _member(account_db, task.id, "project_leader")
+    reviewer = await _member(account_db, task.id, "reviewer")
 
-    data = await _detail(account_db, leader, task.id)
+    assert (await _detail(account_db, leader, task.id)).viewer.can_manage_lifecycle is True
+    assert (await _detail(account_db, reviewer, task.id)).viewer.can_manage_lifecycle is False
 
-    assert data.viewer.can_manage_lifecycle is False
-    assert data.status == status
+
+async def test_the_current_round_is_the_latest_of_the_current_cycle(
+    account_db: AsyncSession, matrix_db: AsyncEngine
+) -> None:
+    """The rounds of a closed cycle and of another task never count."""
+    task = await _task(account_db, "waiting_iaa_confirmation")
+    other = await add_task(account_db, created_by=task.created_by_user_id)
+    leader = await _member(account_db, task.id, "project_leader")
+    for _ in range(3):
+        await add_trial_round(account_db, other.id)
+
+    async def round_no() -> int | None:
+        return (await _detail(account_db, leader, task.id)).current_round_no
+
+    seen = [await round_no()]
+    for _ in range(2):
+        await add_trial_round(account_db, task.id, ended=True)
+        seen.append(await round_no())
+    await close_current_cycle(account_db, task.id)
+    seen.append(await round_no())
+    await add_trial_round(account_db, task.id)
+    seen.append(await round_no())
+
+    assert seen == [None, 1, 2, None, 1]
 
 
 async def test_a_task_archived_after_the_grant_is_not_found(

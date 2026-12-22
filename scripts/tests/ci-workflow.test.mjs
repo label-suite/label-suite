@@ -1372,6 +1372,48 @@ describe("C7: changes and compose", () => {
     assert.match(forTier("prod")[0], /::error::prod: [^"]*IAA_STAND_IN_ENABLED[^"]*"; exit 1; \}/);
   });
 
+  test("the static assertions pass DATASET_SOURCE_STAND_IN_ENABLED to the Lite backend only, off", () => {
+    // trial-rounds system-design; spec ci-quality-gates "資料集替身的設定傳錯時 CI 失敗".
+    const run = stepsOf()[indexes(STATIC)[0]].run;
+    const checks = (/** @type {string} */ file) =>
+      run
+        .split("\n")
+        .filter(
+          (line) =>
+            line.includes("DATASET_SOURCE_STAND_IN_ENABLED") &&
+            line.includes("jq") &&
+            line.includes(`"$RUNNER_TEMP/${file}.json"`),
+        );
+    const onlyBackend =
+      /select\(\.value\.environment \/\/ \{\} \| has\("DATASET_SOURCE_STAND_IN_ENABLED"\)\).*\| add == \{"backend": "false"\}/;
+    assert.equal(checks("lite").length, 1);
+    assert.match(checks("lite")[0], onlyBackend);
+    assert.match(
+      checks("lite")[0],
+      /::error::lite: [^"]*DATASET_SOURCE_STAND_IN_ENABLED[^"]*"; exit 1; \}/,
+    );
+    // As for the IAA stand-in: only an empty value reaches the ":-" default of the Lite file.
+    assert.match(
+      run,
+      /\n\s*DATASET_SOURCE_STAND_IN_ENABLED= docker compose config --format json > "\$RUNNER_TEMP\/lite-dataset-empty\.json"/,
+    );
+    assert.equal(checks("lite-dataset-empty").length, 1);
+    assert.match(checks("lite-dataset-empty")[0], onlyBackend);
+    assert.match(
+      checks("lite-dataset-empty")[0],
+      /::error::lite: [^"]*empty[^"]*DATASET_SOURCE_STAND_IN_ENABLED[^"]*"; exit 1; \}/,
+    );
+    assert.equal(checks("prod").length, 1);
+    assert.match(
+      checks("prod")[0],
+      /\[\.services\[\] \| \(\.environment \/\/ \{\}\) \| has\("DATASET_SOURCE_STAND_IN_ENABLED"\)\] \| any \| not/,
+    );
+    assert.match(
+      checks("prod")[0],
+      /::error::prod: [^"]*DATASET_SOURCE_STAND_IN_ENABLED[^"]*"; exit 1; \}/,
+    );
+  });
+
   test("each tier pings its worker once, after its health check and before its headers", () => {
     const [liteHealth, prodHealth] = indexes(HEALTH);
     for (const [ping, health, headers, down] of [

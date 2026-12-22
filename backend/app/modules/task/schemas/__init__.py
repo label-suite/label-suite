@@ -69,6 +69,19 @@ from app.modules.task.schemas.members import (
     TaskReviewerAssignmentData,
     TaskReviewLoadData,
 )
+from app.modules.task.schemas.overview import (
+    PublicationConditionKey,
+    RoundIaaStatus,
+    TaskOverviewData,
+    TaskPublicationConditionData,
+    TaskPublicationOptionData,
+    TaskTrialRoundData,
+)
+from app.modules.task.schemas.publications import (
+    TaskPublicationCreate,
+    TaskPublicationData,
+    TaskRevisionNotes,
+)
 from app.modules.task.schemas.self_service import (
     TaskInvitationAcceptanceCreate,
     TaskInvitationAcceptanceData,
@@ -120,6 +133,15 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "PublicationConditionKey",
+    "RoundIaaStatus",
+    "TaskOverviewData",
+    "TaskPublicationConditionData",
+    "TaskPublicationCreate",
+    "TaskPublicationData",
+    "TaskPublicationOptionData",
+    "TaskRevisionNotes",
+    "TaskTrialRoundData",
     "AGREEMENT_THRESHOLDS_MAX_ENTRIES",
     "TaskInvitationAcceptanceCreate",
     "TaskInvitationAcceptanceData",

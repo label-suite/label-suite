@@ -13,6 +13,7 @@ import { useState } from "react";
 
 import {
   getGetTaskMemberOverviewQueryKey,
+  getGetTaskOverviewQueryKey,
   getGetTaskReviewRosterQueryKey,
   getGetTaskReviewRosterQueryOptions,
   getGetTaskSettingsDetailQueryKey,
@@ -114,6 +115,11 @@ export function useReviewSave(): ReviewSave {
       });
       void queryClient.invalidateQueries({
         queryKey: getGetTaskSettingsDetailQueryKey(pathId),
+        exact: true,
+      });
+      // Someone changed the reviewers, whom the overview's conditions count.
+      void queryClient.invalidateQueries({
+        queryKey: getGetTaskOverviewQueryKey(pathId),
         exact: true,
       });
       const roster = answer.data;

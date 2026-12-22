@@ -38,7 +38,7 @@ const HELPER_ENV: NodeJS.ProcessEnv = Object.fromEntries(
 );
 
 /** Runs one helper command and reads its JSON answer. */
-function runHelper(args: string[]): unknown {
+export function runHelper(args: string[]): unknown {
   const output = execFileSync("uv", ["run", "python", HELPER, ...args], {
     cwd: BACKEND_DIR,
     env: HELPER_ENV,
@@ -95,6 +95,8 @@ export interface NewTask {
   members?: readonly NewMember[];
   /** How many such tasks; with more than one each name ends with its two-digit number. */
   count?: number;
+  /** The declared record count, which gives the task the stand-in dataset; no dataset without it. */
+  recordCount?: number;
   /** The reviewers' guideline text of version 1, which annotators must never receive; empty by default. */
   reviewerGuideline?: string;
 }
@@ -115,6 +117,7 @@ export function createTasks(task: NewTask): TestTask[] {
   if (task.updatedAt !== undefined) args.push("--updated-at", task.updatedAt);
   if (task.archived === true) args.push("--archived");
   if (task.count !== undefined) args.push("--count", String(task.count));
+  if (task.recordCount !== undefined) args.push("--record-count", String(task.recordCount));
   if (task.reviewerGuideline !== undefined)
     args.push("--reviewer-guideline", task.reviewerGuideline);
   for (const member of task.members ?? []) {
@@ -235,6 +238,21 @@ export function setTaskMember(taskId: string, account: TestAccount, change: Memb
  */
 export function setTaskStatus(taskId: string, status: TaskStatus): void {
   runHelper(["set-status", "--task", taskId, "--status", status]);
+}
+
+/** One stored change of a task's data isolation. */
+export interface IsolationRecord {
+  /** Isolation before the change. */
+  before: boolean;
+  /** Isolation after it. */
+  after: boolean;
+  /** The fixed reason code. */
+  reason: string;
+}
+
+/** Reads the isolation change records of `taskId`, oldest first; the screen shows only the last. */
+export function isolationRecords(taskId: string): IsolationRecord[] {
+  return runHelper(["isolation-records", "--task", taskId]) as IsolationRecord[];
 }
 
 /** A pending invitation the helper wrote, with its link code. */

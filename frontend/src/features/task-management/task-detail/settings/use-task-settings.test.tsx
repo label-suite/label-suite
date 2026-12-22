@@ -8,10 +8,15 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
-import { getGetTaskQueryKey, getGetTaskSettingsDetailQueryKey } from "@/api/generated/label-suite";
+import {
+  getGetTaskOverviewQueryKey,
+  getGetTaskQueryKey,
+  getGetTaskSettingsDetailQueryKey,
+} from "@/api/generated/label-suite";
 import { createQueryClient } from "@/app/query-client";
 import { server } from "@/test/msw-server";
 
+import { draftOverview } from "../overview/overview-fixtures.test-helper";
 import { TASK_ID, getTaskHandler, taskData } from "../task-detail-fixtures.test-helper";
 import {
   REVISION,
@@ -128,13 +133,14 @@ describe("useTaskSettings when reading again fails", () => {
 });
 
 describe("useSaveTaskSettings", () => {
-  it("writes the saved settings into the cache and invalidates the task", async () => {
+  it("writes the saved settings into the cache and invalidates the task and the overview", async () => {
     const saved = settingsData({ name: "新名稱", revision: "r2" });
     const write = basicInfoHandler(saved);
     const read = getTaskHandler(taskData());
     server.use(write.handler, read.handler);
     const client = createQueryClient();
     client.setQueryData(getGetTaskQueryKey(TASK_ID), { data: taskData() });
+    client.setQueryData(getGetTaskOverviewQueryKey(TASK_ID), { data: draftOverview() });
     const { result } = renderHook(() => useSaveTaskSettings(TASK_ID), { wrapper: wrapper(client) });
 
     let outcome: Awaited<ReturnType<typeof result.current.saveBasicInfo>> | undefined;
@@ -148,6 +154,7 @@ describe("useSaveTaskSettings", () => {
       data: saved,
     });
     expect(client.getQueryState(getGetTaskQueryKey(TASK_ID))?.isInvalidated).toBe(true);
+    expect(client.getQueryState(getGetTaskOverviewQueryKey(TASK_ID))?.isInvalidated).toBe(true);
   });
 
   it("saves the label config and checks the impact", async () => {

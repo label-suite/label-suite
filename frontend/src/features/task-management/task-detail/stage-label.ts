@@ -29,6 +29,17 @@ export function stepLabelKey(step: StageStep): `stages.${StageStep}` {
   return `stages.${step}`;
 }
 
+/**
+ * The round the header names beside the stage: the latest one of the current
+ * cycle, in the trial stage only, or null.
+ */
+export function stageRoundNo(
+  status: TaskDetailDataStatus,
+  currentRoundNo: number | null,
+): number | null {
+  return stageOf(status) === "trial" ? currentRoundNo : null;
+}
+
 /** The `taskDetail` key of the stage word for `status`. */
 export function stageLabelKey(status: TaskDetailDataStatus): `stages.${StageStep}` {
   return stepLabelKey(stageOf(status));

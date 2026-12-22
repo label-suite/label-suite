@@ -27,13 +27,15 @@ export interface SettingsLeaveDialogProps {
  * 「放棄未儲存的變更？」 (ui-design §元件樹 SettingsLeaveDialog, §響應式與 a11y;
  * spec 03-03 §設定分頁 第 14–16 條): one in-page alert dialog for switching
  * sections or tabs, 「取消」, the breadcrumb and closing the workspace tab.
- * Focus starts on 「取消」; keeping returns it to the card's 「取消」, and
+ * Focus starts on 「取消」; keeping returns it to the card's 「取消」, or to where
+ * it was when no section is in edit (an unfinished publication), and
  * discarding leaves it to the action that goes on.
  */
 export function SettingsLeaveDialog({ open, onKeepEditing, onDiscard }: SettingsLeaveDialogProps) {
   const { t } = useTranslation("taskDetail");
   const keepRef = useRef<HTMLButtonElement>(null);
   const discarded = useRef(false);
+  const before = useRef<Element | null>(null);
 
   return (
     <Dialog
@@ -47,11 +49,16 @@ export function SettingsLeaveDialog({ open, onKeepEditing, onDiscard }: Settings
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           discarded.current = false;
+          before.current = document.activeElement;
           keepRef.current?.focus();
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (!discarded.current) requestSettingsFocus(SETTINGS_CANCEL_ID);
+          if (!discarded.current) {
+            if (document.getElementById(SETTINGS_CANCEL_ID) !== null) {
+              requestSettingsFocus(SETTINGS_CANCEL_ID);
+            } else if (before.current instanceof HTMLElement) before.current.focus();
+          }
           flushSettingsFocus();
         }}
       >
