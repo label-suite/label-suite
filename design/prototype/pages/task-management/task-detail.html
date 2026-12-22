@@ -5826,10 +5826,7 @@ function interpolate(template, payload) {
        exists, that stale round-1 flag must not flip status backward --
        clearDryRunProgressForTask() clears it once, but nothing stops a
        caller (e.g. a re-seeded fixture) from writing it again afterward. */
-    var progress = getDryRunRoundProgress();
-    if (!progress) return;
-    /* A round whose every item is excluded has nothing to compute IAA on, so it does not move on by itself. */
-    if (Number(progress.totalSamples) - getAssignmentCount(getExcludedForStage(getDryRunStageId())) < 1) return;
+    if (!getDryRunRoundProgress()) return;
     /* issue singyichen/label-suite#1120 (DRY_RUN_COMPLETION_RULE): submission alone no longer
        completes a trial round; review, arbitration and the dry_run exception
        pool must also be closed. Same signals/reducer as the render path. */
