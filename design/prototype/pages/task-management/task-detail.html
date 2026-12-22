@@ -9444,7 +9444,7 @@ function interpolate(template, payload) {
 
   function getMemberStatusBadgeClass(status) {
     if (status === 'active') return 'badge-member-active';
-    if (status === 'invited') return 'badge-member-disabled';
+    /* 邀請中、停用、已移除共用灰色標籤，與前端相同。 */
     return 'badge-member-disabled';
   }
 
