@@ -77,5 +77,5 @@ model: opus
 - [ ] 只用語意 token，沒有色碼、沒有自訂間距、沒有依賴某一套主題
 - [ ] 元件以語意描述為主；要指名時只指名 shadcn/ui（元件在 `components/ui/`），沒有貼實作程式碼
 - [ ] 標記員能到達的畫面沒有任何標準答案或測試集辨識資訊
-- [ ] prototype 與需求不一致處已列為待決問題，沒有自己選邊、沒有改 `design/prototype/`
+- [ ] prototype 與需求不一致處已列為待決問題（畫面文字依 [F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射) 除外），沒有自己選邊、沒有改 `design/prototype/`
 - [ ] 章節與 schema 範本一致；全文繁體中文
