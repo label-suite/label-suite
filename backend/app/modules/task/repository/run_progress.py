@@ -106,6 +106,21 @@ class RunProgressRepository:
             submitted=counts.get("submitted", 0),
         )
 
+    async def numbers_of(self, round_id: uuid.UUID) -> tuple[int, int] | None:
+        """Return the number of the round's cycle and its own number, or ``None``.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        row = (
+            await self._session.execute(
+                select(TaskRunCycle.cycle_no, TaskTrialRound.round_no)
+                .join(TaskRunCycle, TaskRunCycle.id == TaskTrialRound.task_run_cycle_id)
+                .where(TaskTrialRound.id == round_id)
+            )
+        ).one_or_none()
+        return None if row is None else (row.cycle_no, row.round_no)
+
     async def end_round(self, round_id: uuid.UUID, now: datetime) -> bool:
         """Record that the round ended at ``now`` when it had not ended yet.
 

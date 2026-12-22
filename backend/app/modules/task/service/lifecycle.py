@@ -24,10 +24,13 @@ from app.core.db import get_db, is_write_conflict
 from app.core.errors import NotFoundError
 from app.modules.task.closure_checks import closure_condition_problems, reason_problems
 from app.modules.task.errors import TaskClosureInvalidError, TaskLifecycleStateChangedError
+from app.modules.task.iaa_calculation import IaaTicket
 from app.modules.task.repository import (
+    AsyncIaaJobRepository,
     CurrentCycle,
     LatestRound,
     RunProgressRepository,
+    TaskMembershipRepository,
     TaskMemberWriteRepository,
     TaskRepository,
     TrialRoundRepository,
@@ -40,6 +43,7 @@ from app.modules.task.schemas import (
     TaskIaaRetryCreate,
     TaskIaaRetryData,
 )
+from app.modules.task.service.iaa_schedule import IaaDispatchStatus, IaaScheduleService
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.problems import problem_details
 from app.modules.task.service.refusal import explain_refusal
@@ -77,7 +81,10 @@ class TaskLifecycleService:
     ) -> None:
         self._db = db
         self._clock = clock
+        self._schedule = IaaScheduleService(db, celery_app, clock=clock)
         self._locks = TaskMemberWriteRepository(db)
+        self._members = TaskMembershipRepository(db)
+        self._jobs = AsyncIaaJobRepository(db)
         self._tasks = TaskRepository(db)
         self._rounds = TrialRoundRepository(db)
         self._runs = RunProgressRepository(db)
@@ -170,8 +177,56 @@ class TaskLifecycleService:
         return cycle, latest
 
     async def retry_iaa(self, grant: AccessGrant, request: TaskIaaRetryCreate) -> TaskIaaRetryData:
-        """Compute the agreement of the task's last ended round again."""
-        raise NotImplementedError
+        """Compute the agreement of the task's last ended round again, when it failed.
+
+        The task's status is neither asked nor changed, and no record is written.
+
+        Args:
+            grant: The project leader's grant of the task-scoped request.
+            request: The round the caller saw fail.
+
+        Returns:
+            The round, and whether its computation was handed over. When the queue is down
+            the retry still stands: its job and the round have failed again.
+
+        Raises:
+            NotFoundError: The task is gone or archived, or the caller lost every role.
+            PermissionDeniedError: The caller no longer leads the task.
+            TaskLifecycleStateChangedError: The round is not the last one that ended or has not
+                failed, or the database gave up on a concurrent write.
+            Exception: Anything else, after a rollback, unchanged: a server fault. When the
+                commit itself failed the outcome is unknown.
+        """
+        try:
+            ticket = await self._requeue(grant, request)
+        except BaseException as exc:
+            await self._db.rollback()
+            if is_write_conflict(exc):
+                raise TaskLifecycleStateChangedError from None
+            raise
+        sent = await self._schedule.dispatch(ticket)
+        return TaskIaaRetryData(
+            cycle_no=request.cycle_no,
+            round_no=request.round_no,
+            queued=sent is IaaDispatchStatus.QUEUED,
+        )
+
+    async def _requeue(self, grant: AccessGrant, request: TaskIaaRetryCreate) -> IaaTicket:
+        """Put the named round back to waiting with a new job, and commit."""
+        task_id, _now = await self._lock(grant)
+        latest = await self._jobs.latest_ended_round(task_id)
+        named = (request.cycle_no, request.round_no)
+        if latest is None or named != await self._runs.numbers_of(latest.round.trial_round_id):
+            raise TaskLifecycleStateChangedError
+        user_id = grant.principal.user_id
+        membership_id = await self._members.active_id(task_id, user_id, "project_leader")
+        if membership_id is None:
+            raise RunStateError("the locked task has no membership of its project leader")
+        ticket = await self._schedule.retry(task_id, membership_id)
+        if ticket is None:
+            raise TaskLifecycleStateChangedError
+        await self._db.commit()
+        return ticket
 
     async def _lock(self, grant: AccessGrant) -> tuple[uuid.UUID, datetime]:
         """Lock the granted task for its project leader; return it with the time used."""
