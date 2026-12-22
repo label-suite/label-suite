@@ -1,6 +1,6 @@
 ---
 title: '候選資料表字典與關聯限制'
-description: '48 張候選資料表、418 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 11 張、系統管理組的權限矩陣 2 張、稽核紀錄 1 張、任務組的 7 張、發布與執行組的 8 張與標記組的 2 張已落地，其餘仍是規劃結構。'
+description: '48 張候選資料表、418 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 11 張、系統管理組的權限矩陣 2 張、稽核紀錄 1 張、資料集組的 5 張、任務組的 7 張、發布與執行組的 8 張與標記組的 2 張已落地，其餘仍是規劃結構。'
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
@@ -13,10 +13,10 @@ import PluginView from '@/components/PluginView.astro';
 
 [候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)由本文件產生，兩邊不一致時是圖要重新產生。複合 FK 與只能在應用層擋的限制只記在這裡：各組的「組的關聯與限制」小節（[`admin`](#admin-組的關聯與限制)、[`dataset`](#dataset-組的關聯與限制)、[`run`](#run-組的關聯與限制)、[`annotation` 與 `review`](#annotation-與-review-組的關聯與限制)），以及 `task_reviewer_roster_member` 與 `task_trial_round` 自己的限制表；**圖上沒有線不代表沒有限制**。
 
-:::warning{title="還有十七張表沒有落地"}
-目前三十一張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），ORM model 都在 `backend/app/modules/account/models/`；以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）與 `audit_events`（Alembic revision `bf7c320e6b58`，ORM model 在 `backend/app/core/audit.py`）；以及 `task` 組的 `task`（第一至四批十六欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），以及 `run` 組的 `task_trial_iaa_result`（Alembic revision `45b142204bb3`），這兩組的 ORM model 都在 `backend/app/modules/task/models/`。**其餘 17 張仍是候選設計**，沒有 revision 也沒有 model。
+:::warning{title="還有十二張表沒有落地"}
+目前三十六張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），ORM model 都在 `backend/app/modules/account/models/`；以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）與 `audit_events`（Alembic revision `bf7c320e6b58`，ORM model 在 `backend/app/core/audit.py`）；以及 `task` 組的 `task`（第一至六批十八欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），以及 `run` 組的 `task_trial_iaa_result`（Alembic revision `45b142204bb3`），這兩組的 ORM model 都在 `backend/app/modules/task/models/`；以及 `dataset` 組的五張（Alembic revision `a7c3e5190b42`，同一個 revision 補上 `task` 的第六批一欄），ORM model 在 `backend/app/modules/dataset/models/`。**其餘 12 張仍是候選設計**，沒有 revision 也沒有 model。
 
-表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那三十一張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
+表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那三十六張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
 :::
 
 <PluginView src="diagrams/architecture/database-schema.er.json" caption="候選資料表 ER 圖（48 張表，從本文件產生）" />
@@ -36,7 +36,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### 規模
 
-字典收 **48 張候選表、418 欄、49 個單欄 FK**；其中 31 張已落地，其餘是規劃結構。
+字典收 **48 張候選表、418 欄、49 個單欄 FK**；其中 36 張已落地，其餘是規劃結構。
 
 | 項目 | 數 | 說明 |
 | :--- | ---: | :--- |
@@ -44,7 +44,7 @@ import PluginView from '@/components/PluginView.astro';
 | 欄位 | **418 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
 | 單欄 FK | **49** | 畫在 ER 圖上 |
 | 複合 FK | 不寫條數 | 逐條在各組的§關聯與限制；為什麼不寫條數見[附錄](#附錄統計與驗收對照)的「計數方式」 |
-| 已落地 | **31 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`user_deletion_request`、`admin_role_permission`、`admin_role_permission_version`、`audit_events`、`task`（第一至四批十六欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_creation_request`、`task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`、`annotation_record`、`annotation_history_event`、`task_trial_iaa_result`；落地的標法見開頭的警示框 |
+| 已落地 | **36 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`user_deletion_request`、`admin_role_permission`、`admin_role_permission_version`、`audit_events`、`task`（第一至六批十八欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_creation_request`、`task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`、`annotation_record`、`annotation_history_event`、`task_trial_iaa_result`、`dataset`、`dataset_version`、`dataset_import_batch`、`dataset_item`、`dataset_item_private`；落地的標法見開頭的警示框 |
 
 ### 收錄原則
 
@@ -556,9 +556,11 @@ import PluginView from '@/components/PluginView.astro';
 
 **權威頁是 [05-03 匯入與版本來源](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)**——它沒有畫面，是全專案最接近資料層的一頁，幾乎全是持久欄位，而且三個保護層級寫得最細。誰讀得到每一欄，唯一出處是[05-03 §誰讀得到什麼](../../specs/05-dataset/03-ingestion-lineage.mdx#誰讀得到什麼)。
 
-**五張表由同一個 revision 落地（規劃中）**，同一個 revision 補上 `task.dataset_version_id`、`task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 的 FK。`dataset_version` 的 `withdrawn_at`、`withdrawal_reason` 不在這一批：還沒有人能撤回版本，由做撤回的 change 補上。
+**五張表由同一個 revision `a7c3e5190b42` 落地**，同一個 revision 加上觸發器與 `task.dataset_version_id`。`task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 的 FK 也由它補上，但還沒寫進去（**規劃中**）。有任何資料集時不能降級：已定版的資料不能刪。`dataset_version` 的 `withdrawn_at`、`withdrawal_reason` 不在這一批：還沒有人能撤回版本，由做撤回的 change 補上。
 
 ### `dataset` — 資料集
+
+**已落地**：Alembic revision `a7c3e5190b42`
 
 一個任務一個資料集；換檔案是同一個資料集的後繼版本。
 
@@ -572,6 +574,8 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `dataset_version` — 完整資料集快照
 
+**已落地**：Alembic revision `a7c3e5190b42`（九欄；`withdrawn_at`、`withdrawal_reason` 是之後的批次）
+
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 版本身分 | `uuid` | 系統寫入 | **PK** | — |
@@ -579,7 +583,7 @@ import PluginView from '@/components/PluginView.astro';
 | `version_no` | 版本號 | `integer` | NOT NULL | **唯一 `(dataset_id, version_no)`**；CHECK `>= 1` | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：**在同一個資料集內唯一**；後繼版本必須遞增 |
 | `parent_version_id` | 父版本 | `uuid` | **可空** | **複合 FK `(dataset_id, parent_version_id)` → `(dataset_id, id)`**；CHECK `parent_version_id <> id` | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：**只記錄版本來源**；**不得跨資料集、不得自參照、不得形成循環**；第一版沒有 |
 | `state` | 版本狀態 | `varchar(16)` | NOT NULL | CHECK 限 `draft`／`sealed` | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：**只能草稿 → 已定版，不得回頭** |
-| `content_digest` | 版本摘要 | `char(64)` | **可空** | **CHECK** 已定版時不得為空 | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：**已定版時必填**，完整快照的摘要。以平台保管的密鑰計算（HMAC-SHA-256），輸入是 `digest_salt`、各批次的摘要與分類，推不出答案；內容相同的兩個版本，摘要不同 |
+| `content_digest` | 版本摘要 | `char(64)` | **可空** | **CHECK** 已定版時不得為空，草稿時必為空；和 `state`、`sealed_at` 同一條（`ck_dataset_version_sealed_fields_together`） | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：**已定版時必填**，完整快照的摘要。以平台保管的密鑰計算（HMAC-SHA-256），輸入是 `digest_salt`、各批次的摘要與分類，推不出答案；內容相同的兩個版本，摘要不同 |
 | `digest_salt` | 版本摘要的隨機值 | `char(64)` | NOT NULL | — | [05-03 §標記員碰不到答案](../../specs/05-dataset/03-ingestion-lineage.mdx#標記員碰不到答案) 第 9 條：沒有它，任何成員都能拿平台算出猜測內容的摘要來比對。建立版本時產生，**不進任何回應、log 與稽核** |
 | `created_at` | 建立時間 | `timestamptz` | 系統寫入 | — | UTC |
 | `sealed_at` | 定版時間 | `timestamptz` | **可空** | **CHECK** 已定版時不得為空，草稿時必為空 | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：**一律以 UTC 表示** |
@@ -598,10 +602,12 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- |
 | **寫入者** | 系統寫入（匯入流程） |
 | **讀取權限** | 專案負責人（[05-03 §誰讀得到什麼](../../specs/05-dataset/03-ingestion-lineage.mdx#誰讀得到什麼)）。審核員、標記員都讀不到 |
-| **不可變** | **定版後整列不可變**（`state='sealed'` 之後），由資料庫的觸發器擋，兩種資料庫相同；加上撤回兩欄時，觸發器要改成只放行它們從空值寫一次 |
+| **不可變** | **定版後整列不可變**（`state='sealed'` 之後），由資料庫的觸發器擋，兩種資料庫相同；`id` 與 `dataset_id` 在草稿時也不能改；加上撤回兩欄時，觸發器要改成只放行它們從空值寫一次 |
 | **保留** | 永久保留供版本來源追溯；撤回只標記、不刪除，撤回後不能再指派到新任務，已經跑過的 run 與帶答案的歷史 JSON 照舊保存，撤回本身記一筆稽核（[ADR-008 D7](../../development/adr/008-deployment-and-operations.mdx#d7-稽核保留至少一個曆年刪除請求就地匿名化同一列)）。只有沒有被回合引用的草稿可以丟棄 |
 
 ### `dataset_import_batch` — 單一來源檔批次
+
+**已落地**：Alembic revision `a7c3e5190b42`
 
 一列是一個已接受的來源檔。[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位) 的八個批次欄位全在這裡。
 
@@ -654,6 +660,8 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `dataset_item` — 公開項目
 
+**已落地**：Alembic revision `a7c3e5190b42`
+
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 項目身分 | `uuid` | 系統寫入 | **PK** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的「樣本 ID」、[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) 的「樣本的 ID」都是它 |
@@ -665,6 +673,8 @@ import PluginView from '@/components/PluginView.astro';
 讀一個版本的全部項目走唯一鍵 `(dataset_import_batch_id, source_row_no)`，讀單筆走主鍵，不另加索引。可公開但沒有用途的欄位也在 `public_payload`，給審核員與標記員看之前要再依欄位用途挑一次。
 
 ### `dataset_item_private` — 受保護紀錄
+
+**已落地**：Alembic revision `a7c3e5190b42`
 
 **這張表是 `AGENTS.md` 硬性規則 6 在資料層的落點。** 本專案規格從三個保護層級獨立得到「公開與隱藏分表」的結論，與原始規劃一致，**可以沿用**。
 
@@ -703,7 +713,7 @@ import PluginView from '@/components/PluginView.astro';
 | 每筆項目恰有一筆受保護紀錄 | **應用層** | 主鍵擋住第二筆；「至少一筆」由定版前的核對擋 |
 | 宣告的切分只有三個值 | **DB** | CHECK；同義寫法在匯入時換成這三個值 |
 | 審查結果與依據 | **DB** | CHECK：三選一、長度 1 到 500 |
-| 定版後整組不可變 | **DB** | 觸發器，兩種資料庫各一套：版本定版後，四張表（版本、批次、項目、受保護紀錄）的新增、更新、刪除、搬進與搬出都被拒絕；PostgreSQL 的 `TRUNCATE`、SQLite 的取代寫入也擋；PostgreSQL 會鎖住版本列，所以和定版同時寫也擋得住 |
+| 定版後整組不可變 | **DB** | 觸發器，兩種資料庫各一套：版本定版後，四張表（版本、批次、項目、受保護紀錄）的新增、更新與刪除都被拒絕，也不能直接新增一個已定版的版本。四張表的識別碼與所屬的父列不論定版與否都不能改，所以沒有東西能搬進或搬出。PostgreSQL 的 `TRUNCATE`、SQLite 的取代寫入（含以隱藏的 `rowid` 取代）也擋；PostgreSQL 會鎖住版本列，所以和定版同時寫也擋得住。SQLite 的 batch migration 重建這四張表時觸發器會跟著消失，重建的 migration 要重新建立 |
 | 撤回欄位定版後只能從空值寫一次 | **應用層** | DB 無法表達「這兩欄只能從空值寫一次」 |
 | 撤回欄位的前提成對 | **DB** | 兩條 CHECK（**提案**）：撤回只發生在已定版的版本；沒有撤回時間就不能有撤回原因 |
 | 任務只能綁已定版的版本 | **應用層** | 綁定的更新帶「版本已定版」的條件；發布時再看一次 |
@@ -726,7 +736,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `task` — 任務
 
-**已落地**：Alembic revision `c5917723a094`（第一批九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`）、Alembic revision `be8c6af4c475`（第二批四欄：`current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`）、Alembic revision `5fc62f3609c4`（第三批兩欄：`min_annotators`、`reset_setting_keys`）、Alembic revision `8d09a515c4bb`（第四批一欄：`target_agreement_overrides`）與 Alembic revision `e2c94b7d10a6`（第五批一欄：`current_run_cycle_id`）
+**已落地**：Alembic revision `c5917723a094`（第一批九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`）、Alembic revision `be8c6af4c475`（第二批四欄：`current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`）、Alembic revision `5fc62f3609c4`（第三批兩欄：`min_annotators`、`reset_setting_keys`）、Alembic revision `8d09a515c4bb`（第四批一欄：`target_agreement_overrides`）、Alembic revision `e2c94b7d10a6`（第五批一欄：`current_run_cycle_id`）與 Alembic revision `a7c3e5190b42`（第六批一欄：`dataset_version_id`）
 
 **只保存當前可變設定與版本指標**，不複製歷史執行的資料集、設定與指引——那些在各自的版本表裡。
 
@@ -734,7 +744,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 任務編號 | `uuid` | NOT NULL | **PK** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**不可編輯**，用在網址，以及找不到任務與無權限面板的說明文字 |
 | `created_by_user_id` | 建立者 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT** | — |
-| `dataset_version_id` | 當前綁定的已定版快照 | `uuid` | **可空** | **FK → `dataset_version.id`，RESTRICT**；唯一索引 `uq_task_dataset_version_id`（**規劃中**） | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：資料集至少一個；**草稿可重綁**同一個資料集的後繼版本。建立任務時一起匯入並綁定；沒有帶資料集建立的草稿為空，發布前必須有，由應用層擋 |
+| `dataset_version_id` | 當前綁定的已定版快照 | `uuid` | **可空** | **FK → `dataset_version.id`，RESTRICT**；唯一索引 `uq_task_dataset_version_id` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：資料集至少一個；**草稿可重綁**同一個資料集的後繼版本。建立任務時一起匯入並綁定；沒有帶資料集建立的草稿為空，發布前必須有，由應用層擋 |
 | `current_config_version_id` | 當前設定版本 | `uuid` | NOT NULL | **延後複合 FK** `(id, current_config_version_id)` → `task_config_version(task_id, id)` | [03-02](../../specs/03-task-management/02-task-new.mdx#資料欄位) 的設定 |
 | `current_guideline_version_id` | 當前指引版本 | `uuid` | NOT NULL | **延後複合 FK** `(id, current_guideline_version_id)` → `task_guideline_version(task_id, id)`（`fk_task_id_task_guideline_version`） | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**每一個回合釘住當時的版本** |
 | `current_run_cycle_id` | 當前發布週期 | `uuid` | **可空** | **延後 FK → `task_run_cycle.id`**（`fk_task_current_run_cycle_id_task_run_cycle`）；同一個任務是**應用層** | 尚未發布或**退回草稿後為空**；已完成後保留指向最終已關閉週期 |
@@ -753,7 +763,7 @@ import PluginView from '@/components/PluginView.astro';
 
 **兩欄是本專案新增的，原始規劃完全沒有：** `archived_at` 與 `archived_by_user_id`。原始 `task` 的 15 欄裡**沒有任何封存欄**，而 [03-01](../../specs/03-task-management/01-task-list.mdx#資料欄位) 明寫封存後「資料留著供查核與復原」。
 
-**這張表分批落地。** 第一批只有任務列表、刪除草稿任務與任務層授權用到的九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`。第二批是建立任務寫入的四欄：`current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`，與 `task_guideline_version`、`task_creation_request` 在同一個 revision 落地；兩個布林欄帶伺服器預設值（`isolation_enabled` 為 `true`、`force_guideline` 為 `false`）。第三批是 03-03 抽樣設定與影響確認的標示用到的兩欄：`min_annotators`、`reset_setting_keys`，與 `task_reviewer_roster_member`、`task_member_invitation` 在同一個 revision 落地，既有任務取伺服器預設值。其餘隨各自依賴的表落地：第四批只有 `target_agreement_overrides`，單獨一個 revision（`8d09a515c4bb`），既有任務取伺服器預設值；第五批只有 `current_run_cycle_id`，單獨一個 revision（`e2c94b7d10a6`），以 `ADD COLUMN` 加上，既有任務依已有的週期補值：已完成的取最後一輪，其餘取沒關閉的那一輪，沒有就留空；第六批只有 `dataset_version_id`（**規劃中**），可空，由資料集的 migration 以 `ADD COLUMN` 加上，既有任務保持空值。上面的欄位表仍是整張表的目標形狀；已落地標記寫在標題下一行時，同行註明目前落地的欄位範圍。
+**這張表分批落地。** 第一批只有任務列表、刪除草稿任務與任務層授權用到的九欄：`id`、`created_by_user_id`、`current_config_version_id`、`name`、`status`、`archived_at`、`archived_by_user_id`、`created_at`、`updated_at`。第二批是建立任務寫入的四欄：`current_guideline_version_id`、`sampling_value`、`isolation_enabled`、`force_guideline`，與 `task_guideline_version`、`task_creation_request` 在同一個 revision 落地；兩個布林欄帶伺服器預設值（`isolation_enabled` 為 `true`、`force_guideline` 為 `false`）。第三批是 03-03 抽樣設定與影響確認的標示用到的兩欄：`min_annotators`、`reset_setting_keys`，與 `task_reviewer_roster_member`、`task_member_invitation` 在同一個 revision 落地，既有任務取伺服器預設值。其餘隨各自依賴的表落地：第四批只有 `target_agreement_overrides`，單獨一個 revision（`8d09a515c4bb`），既有任務取伺服器預設值；第五批只有 `current_run_cycle_id`，單獨一個 revision（`e2c94b7d10a6`），以 `ADD COLUMN` 加上，既有任務依已有的週期補值：已完成的取最後一輪，其餘取沒關閉的那一輪，沒有就留空；第六批只有 `dataset_version_id`，由建立 `dataset` 組的 revision `a7c3e5190b42` 以 `ADD COLUMN` 加上，可空，既有任務保持空值。上面的欄位表仍是整張表的目標形狀；已落地標記寫在標題下一行時，同行註明目前落地的欄位範圍。
 
 第二批的 `NOT NULL` 欄位在建立任務之前補齊：SQLite 的 `ADD COLUMN` 加不了沒有預設值的 `NOT NULL` 欄位，也加不了 CHECK 與延後複合 FK，所以 SQLite 重建這張空表、PostgreSQL 以 `ALTER TABLE` 加欄與約束；`task_config_version`、`task_membership` 已有列指向它時，重建時刪掉舊表會撞上它們的 RESTRICT，所以那個 revision 的 upgrade 與 downgrade 都先確認 `task` 沒有任何列，有列就停下並說明原因。第二批之後才補的 `NOT NULL` 欄位，任務已經有列，必須帶伺服器預設值：`target_agreement_overrides` 是 `{}`，`min_annotators` 是 `2`，`reset_setting_keys` 是 `[]`。這三欄都以 `ADD COLUMN` 加上、不重建 `task`：重建會撞上指向它的 RESTRICT 與延後複合 FK；`min_annotators` 的 CHECK 在兩種資料庫都寫成欄位自己的約束，以同一句 `ALTER TABLE task ADD COLUMN min_annotators INTEGER NOT NULL DEFAULT 2 CONSTRAINT ck_task_min_annotators_minimum CHECK (min_annotators >= 2)` 加上：SQLite 的 `ADD CONSTRAINT` 要重建整張表，PostgreSQL 加常數預設值的欄位不重寫整表；降級時兩種資料庫都以 `DROP COLUMN` 連同這個 CHECK 一起刪掉。
 
@@ -964,7 +974,7 @@ import PluginView from '@/components/PluginView.astro';
 
 **這組的複合 FK 最多，而理由只有一個**：避免合法 ID 被錯接到另一個上下文。單欄 FK 只保證「那個 ID 存在」，擋不住「它屬於另一個任務／另一個週期」。
 
-**這一組比 `dataset` 組先落地。** `task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 指向 `dataset` 組的表，那兩張表還沒有的時候，兩欄先以不帶 FK 的 `NOT NULL` 欄位落地，下面欄位表寫的 FK 由 `dataset` 組的 migration 補上（**規劃中**；SQLite 要重建這兩張表，所以只在它們沒有列時執行）；在那之前「這個資料集版本、這個項目存在」由寫入者經 `dataset` 的 service 確認（**應用層**）。`task.current_run_cycle_id` 不隨這一組落地，由後來的 revision `e2c94b7d10a6` 補上。
+**這一組比 `dataset` 組先落地。** `task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 指向 `dataset` 組的表，那兩張表當時還沒有，兩欄先以不帶 FK 的 `NOT NULL` 欄位落地，下面欄位表寫的 FK 由 `dataset` 組的 migration 補上（**規劃中**；SQLite 要重建這兩張表，所以只在它們沒有列時執行）；在那之前「這個資料集版本、這個項目存在」由寫入者經 `dataset` 的 service 確認（**應用層**）。`task.current_run_cycle_id` 不隨這一組落地，由後來的 revision `e2c94b7d10a6` 補上。
 
 ### `task_run_cycle` — 一輪發布週期
 
@@ -1653,6 +1663,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | `dataset` 組五張表與 `task` 第六批 `dataset_version_id` 已落地並依實作校正：Alembic revision `a7c3e5190b42`（接在 `e2c94b7d10a6` 之後），兩種資料庫都不重建 `task`；版本的狀態、摘要與定版時間合成一條 CHECK，草稿也不得有摘要；四張表的識別碼與父列一律不能改，比「定版後不能搬」更嚴，草稿的項目換批次也擋，因為沒有流程要搬、而且這樣才沒有並行搬移的縫隙；SQLite 另擋以 `rowid` 取代；表、欄、單欄 FK 與限制的數目都不變 | `dataset` 組與 `dataset_version_id` 的規劃標記；`run` 組兩個 FK 仍是規劃 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 資料集匯入（規劃，待 Alembic 落地後校正）：`dataset` 組五張表照規格 05-03 改寫並一起落地，撤回兩欄留給之後的批次；`dataset` 拿掉 `name`；`dataset_import_batch` 加個資審查五欄、`source_byte_size`、`item_count`、`content_digests` 與缺答案兩欄；版本摘要與來源摘要碼改成以平台密鑰計算、各加一個隨機值，並改名 `content_digest`、`source_digest`；`declared_split` 加三值 CHECK；`dataset_item_private` 的 FK 改 RESTRICT；同一個資料集最多一個草稿、定版後不可變、一個版本最多綁一個任務都由 DB 擋；審核員不再讀得到版本；`task.dataset_version_id` 是第六批，`run` 組兩個 FK 由同一個 revision 補上 | 欄 407 → 418、單欄 FK 48 → 49、本專案新增欄位 9 → 21；限制 32 條 DB、24 條應用層 → 37 條、25 條；`manifest_sha256`、`source_sha256`；受保護紀錄隨項目 CASCADE；定版後不可變只在應用層；`dataset_version` 審核員可讀 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 任務的目前發布週期已落地並依實作校正：`task` 第五批 `current_run_cycle_id` 以 Alembic revision `e2c94b7d10a6`（接在 `8d09a515c4bb` 之後）只做一句 `ADD COLUMN`，可空、單欄延後 FK，既有任務依週期補值，降版只做 `DROP COLUMN`、值由週期推得回來，兩種資料庫都不重建 `task`；寫明 FK 的 SQL 註解為什麼要在；表、欄與單欄 FK 的數目都不變 | `current_run_cycle_id` 的規劃標記 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記（規劃，待 Alembic 落地後校正）：`task` 第五批 `current_run_cycle_id` 改成單欄延後 FK，因為 `task` 已有列又被 RESTRICT 指向，SQLite 加不了複合 FK 也重建不了；`task_sample_snapshot.target_agreement_overrides` 存每個輸出類型的指標與生效門檻，`task_trial_iaa_result` 不再存 `metric_name`、`threshold`；`selection_manifest_ref` 指向 `task_run_item`、不另存檔；`list_position` 寫明是抽樣的排列順序；`isolation_enabled` 改成關掉開關的當下確認（規格 03-03 Q72）；表與欄數不變 | 單欄 FK 47 → 48；`current_run_cycle_id` 的延後複合 FK；`result_payload` 的 `metric_name`、`threshold`；清單憑證是外部參照；資料隔離在發布前再確認 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |

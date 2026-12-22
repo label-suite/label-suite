@@ -58,9 +58,9 @@
 
 ## 3. 第一段：資料表
 
-- [ ] 3.1 新增 `DS/__init__.py` 與 `DS/models/`（`datasets.py`、`versions.py`、`import_batches.py`、`items.py`、`private_items.py`，最後一個不從套件轉出），欄位與約束照字典，含版本的 `digest_salt` 與批次的 `source_digest_salt`。`TK/models/tasks.py` 加 `dataset_version_id`。先寫失敗的 `tests/integration/dataset/test_dataset_schema.py`：spec database-migration「升到最新後有五張資料集表且沒有資料」「資料集的表擋下不合法的值」、`[05-03-S02]`、`[05-03-S03]`、`[05-03-S64]`、「版本號要遞增」。驗證：和 3.2 一起兩輪通過；`tests/unit/test_db_comments.py`、`test_check_constraints_match_migrations.py` 通過 [@dba]
-- [ ] 3.2 新增一個 revision，接在 `e2c94b7d10a6` 之後：五張表、兩種資料庫各一套觸發器、`task` 的綁定欄與唯一索引；有資料集時停止降級。**不含**兩個外鍵與替身的清理，那是 8.2（D1）。先寫失敗的 `tests/integration/test_dataset_migration.py`：「沒有資料集時可以還原與再升級」「有資料集時停止降級」；`tests/integration/dataset/test_sealed_immutable.py`：`[05-03-S37]`（sd §資料庫的觸發器 那張表的每一格，兩種資料庫；PostgreSQL 另以兩條連線驗證寫入和定版同時發生時被擋）、`[05-03-S39]`、同一個項目的第二筆受保護紀錄被拒絕。`tests/integration/conftest.py` 的清理照使用者表的做法停用再復原觸發器（D5）。驗證：以上與 `tests/integration/test_migrations.py` 兩輪通過 [@dba]
-- [ ] 3.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：五張表與綁定欄標已落地與 revision，兩個外鍵留到 8.2；總數仍是 418 欄。驗證：`pnpm check:er && pnpm check:specs` [@dba]
+- [x] 3.1 新增 `DS/__init__.py` 與 `DS/models/`（`datasets.py`、`versions.py`、`import_batches.py`、`items.py`、`private_items.py`，最後一個不從套件轉出），欄位與約束照字典，含版本的 `digest_salt` 與批次的 `source_digest_salt`。`TK/models/tasks.py` 加 `dataset_version_id`。先寫失敗的 `tests/integration/dataset/test_dataset_schema.py`：spec database-migration「升到最新後有五張資料集表且沒有資料」「資料集的表擋下不合法的值」、`[05-03-S02]`、`[05-03-S03]`、`[05-03-S64]`、「版本號要遞增」。驗證：和 3.2 一起兩輪通過；`tests/unit/test_db_comments.py`、`test_check_constraints_match_migrations.py` 通過 [@dba]
+- [x] 3.2 新增一個 revision，接在 `e2c94b7d10a6` 之後：五張表、兩種資料庫各一套觸發器、`task` 的綁定欄與唯一索引；有資料集時停止降級。**不含**兩個外鍵與替身的清理，那是 8.2（D1）。先寫失敗的 `tests/integration/test_dataset_migration.py`：「沒有資料集時可以還原與再升級」「有資料集時停止降級」；`tests/integration/dataset/test_sealed_immutable.py`：`[05-03-S37]`（sd §資料庫的觸發器 那張表的每一格，兩種資料庫；PostgreSQL 另以兩條連線驗證寫入和定版同時發生時被擋）、`[05-03-S39]`、同一個項目的第二筆受保護紀錄被拒絕。`tests/integration/conftest.py` 的清理照使用者表的做法停用再復原觸發器（D5）。驗證：以上與 `tests/integration/test_migrations.py` 兩輪通過 [@dba]
+- [x] 3.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：五張表與綁定欄標已落地與 revision，兩個外鍵留到 8.2；總數仍是 418 欄。驗證：`pnpm check:er && pnpm check:specs` [@dba]
 
 ## 4. 第二段：讀檔、分類與摘要（可平行，不碰資料庫）
 
