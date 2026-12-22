@@ -3,6 +3,7 @@ description: "新增、補齊或修正文件（README / Spec / API Doc / SOP 等
 title: "[Docs] "
 labels: ["docs"]
 type: Task
+projects: ["label-suite/1"]
 body:
   - type: markdown
     attributes:
