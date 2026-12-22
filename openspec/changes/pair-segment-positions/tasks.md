@@ -46,8 +46,8 @@
 
 ## 6. E2E
 
-- [ ] 6.1 項目對的測試資料與新增任務的旅程。`premise` 是「王小明睡著了」，`hypothesis` 是「小明今天住在台北」，兩欄都設為輸入。標題各含一個 ID：`[03-02-S221]`（上下順序、等寬、兩段 8px 間距、沒有編號）、`[03-02-S215]`、`[03-02-S216]`、`[03-02-S218]`、`[03-02-S222]`、`[03-02-S223]`。`S222` 用 `page.mouse` 真的拖曳，跨到第二塊與第二個小標各一次，並讀 `window.getSelection()` 確認已清空，之後在第二塊圈選仍可用。`S218` 與 `S223` 驗整句錯誤與「下一步」可以點。路徑：新增 `e2e/shared/fixtures/pair-datasets.ts`、新增 `e2e/task-management/task-new-pair-segments.spec.ts`。驗證：該檔全部通過，並先把 `S215` 的預期位置改錯一次，確認它會失敗 [@frontend-developer]
-- [ ] 6.2 兩頁的版面：任務詳情用項目對加整合預覽的設定，淺色與深色各一次，驗兩塊的底色與內距、白底框仍在；1470px 時清單列一行、名稱不寬於 96px；390px 時清單列兩行、三元組列折行、位置完整、頁面沒有橫向捲動；項目名稱用 100 個沒有空格的字。新增任務在 390px 再驗一次沒有橫向捲動。路徑：`e2e/shared/task-settings.ts`（加一份項目對的設定）、`e2e/task-management/task-settings-edit.spec.ts`、`e2e/task-management/task-new-pair-segments.spec.ts`。驗證：兩個檔案通過，既有的樣式案例不改斷言；接著提交 [@frontend-developer]
+- [x] 6.1 項目對的測試資料與新增任務的旅程。`premise` 是「王小明睡著了」，`hypothesis` 是「小明今天住在台北」，兩欄都設為輸入。標題各含一個 ID：`[03-02-S221]`（上下順序、等寬、兩段 8px 間距、沒有編號）、`[03-02-S215]`、`[03-02-S216]`、`[03-02-S218]`、`[03-02-S222]`、`[03-02-S223]`。`S222` 用 `page.mouse` 真的拖曳，跨到第二塊與第二個小標各一次，並讀 `window.getSelection()` 確認已清空，之後在第二塊圈選仍可用。`S218` 與 `S223` 驗整句錯誤與「下一步」可以點。路徑：新增 `e2e/shared/fixtures/pair-datasets.ts`、新增 `e2e/task-management/task-new-pair-segments.spec.ts`。驗證：該檔全部通過，並先把 `S215` 的預期位置改錯一次，確認它會失敗 [@frontend-developer]
+- [x] 6.2 兩頁的版面：任務詳情用項目對加整合預覽的設定，淺色與深色各一次，驗兩塊的底色與內距、白底框仍在；1470px 時清單列一行、名稱不寬於 96px；390px 時清單列兩行、三元組列折行、位置完整、頁面沒有橫向捲動；項目名稱用 100 個沒有空格的字。新增任務在 390px 再驗一次沒有橫向捲動。路徑：`e2e/shared/task-settings.ts`（加一份項目對的設定）、`e2e/task-management/task-settings-edit.spec.ts`、`e2e/task-management/task-new-pair-segments.spec.ts`。驗證：兩個檔案通過，既有的樣式案例不改斷言；接著提交 [@frontend-developer]
 
 ## 7. `[03-02-S210]` 的偶發失敗
 
