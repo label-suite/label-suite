@@ -20,11 +20,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-import redis.exceptions
 from celery import Celery
-from kombu.exceptions import OperationalError
 
-from app.core.celery_app import QUEUE_DEFAULT
+from app.core.celery_app import QUEUE_DEFAULT, QUEUE_ERRORS
 from app.core.config import WorkerSettings
 from app.mail.errors import MailDeliveryError, MailQueueUnavailableError
 from app.mail.message import MailMessage
@@ -32,8 +30,6 @@ from app.mail.tasks import ARGS_REPR, KWARGS_REPR, LOGGER_NAME, SEND_MAIL_TASK_N
 from app.mail.transport import ResendTransport
 
 __all__ = ["DispatchStatus", "MailDispatch", "MailOutcome", "MailService", "OutcomeStatus"]
-
-_QUEUE_ERRORS = (OperationalError, redis.exceptions.RedisError, OSError)
 
 _log = logging.getLogger(LOGGER_NAME)
 
@@ -122,7 +118,7 @@ class MailService:
                 await asyncio.to_thread(task.apply_async, **options)
             else:
                 task.apply_async(**options)
-        except _QUEUE_ERRORS as error:
+        except QUEUE_ERRORS as error:
             _log.warning(
                 "mailId=%s kind=%s mode=queued outcome=queue_unavailable excType=%s",
                 mail_id,
