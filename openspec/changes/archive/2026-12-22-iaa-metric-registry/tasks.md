@@ -26,7 +26,8 @@
 
 - [x] 2.1 `backend/app/modules/task/models/tasks.py` 加 `target_agreement_overrides`（NOT NULL、伺服器預設 `{}`、`none_as_null`、欄位註解）；以 `uv run alembic revision -m "add task target agreement overrides"` 建立接在目前 head（`45b142204bb3`）之後的 revision：up 只 `ADD COLUMN`，down 只 `DROP COLUMN`，說明寫明 down 會遺失已填的門檻。先寫失敗的 `backend/tests/integration/test_task_target_agreement_migration.py`：唯一的 head 與前一版、`task` 有列時升級得到 `{}`、存著 `{"entity_recognition": 0.755}` 時降一版再升得到 `{}` 而其他欄不變、`0`／`1`／`0.755`／`1e-7` 存讀相等、不接受 NULL。同時更新寫死 head 或欄位清單的測試：`backend/tests/integration/test_trial_iaa_result_migration.py`、`test_annotation_work_migration.py`、`test_task_creation_migration.py`、`backend/tests/integration/task/test_task_schema.py`；`test_annotation_work_schema.py` 與 `backend/tests/unit/test_check_constraints_match_migrations.py` 也寫到 `45b142204bb3`，確認不需要改。驗證：以上檔案兩輪通過（sd §資料模型異動） [@dba]
 - [x] 2.2 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：`target_agreement_overrides` 標為已落地並寫上 revision，決策紀錄那一列改成現況。驗證：`pnpm check:er`、`pnpm check:specs` 通過（D10） [@dba]
-- [ ] 2.3 跑「重新產生契約」確認零差異、「後端檢查」，以及第 1 群組提交後的 `uv run pytest -m 'not redis and not lint'` 兩輪（D9） [@dba]
+- [x] 2.3 跑「重新產生契約」確認零差異、「後端檢查」，以及第 1 群組提交後的 `uv run pytest -m 'not redis and not lint'` 兩輪（D9） [@dba]
+  - 證據：[CI run 51018295333](https://github.com/label-suite/label-suite/actions/runs/51018295333)（`4778f768`） 的 `backend-sqlite`、`backend-postgres`、`api-contract` 都通過。後端的輸入和前一次相同，所以這次沿用通過紀錄；實際跑完兩輪與「後端檢查」的是 [run 51010775402](https://github.com/label-suite/label-suite/actions/runs/51010775402)（`f680a5f0`），PostgreSQL 沒有略過。
 
 ## 3. 選項帶指標與預設門檻
 
@@ -71,7 +72,10 @@
 
 ## 9. 最後的完整檢查
 
-- [ ] 9.1 併入最新的 `origin/main`，確認 `uv run alembic heads` 只有一個；依序執行並回報摘要：後端兩輪 `uv run pytest -m 'not redis and not lint'`（PostgreSQL 0 skipped）、「後端檢查」、「重新產生契約」零差異、「前端檢查」、`pnpm --filter e2e exec playwright test task-management public-entry`、`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm exec openspec validate iaa-metric-registry --strict`；`git diff --name-only origin/main...HEAD` 沒有共同約定列的「不得修改」檔案、`docs/specs/`、`design/`；常駐文件沒有本單留下的「規劃中」。本機跑不動的項目，寫明改由 PR 的 CI 證明（D9） [@backend-developer]
+- [x] 9.1 併入最新的 `origin/main`，確認 `uv run alembic heads` 只有一個；依序執行並回報摘要：後端兩輪 `uv run pytest -m 'not redis and not lint'`（PostgreSQL 0 skipped）、「後端檢查」、「重新產生契約」零差異、「前端檢查」、`pnpm --filter e2e exec playwright test task-management public-entry`、`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm exec openspec validate iaa-metric-registry --strict`；`git diff --name-only origin/main...HEAD` 沒有共同約定列的「不得修改」檔案、`docs/specs/`、`design/`；常駐文件沒有本單留下的「規劃中」。本機跑不動的項目，寫明改由 PR 的 CI 證明（D9） [@backend-developer]
+  - 證據：[CI run 51018295333](https://github.com/label-suite/label-suite/actions/runs/51018295333)（`4778f768`）。`4778f768` 已併入 `origin/main`（`cbd36a2d`），後端兩輪、契約、前端、E2E、`check:specs`、`check:er`、`test:scripts` 對應的 job 都通過；後端兩輪沿用 [run 51010775402](https://github.com/label-suite/label-suite/actions/runs/51010775402)（`f680a5f0`） 的通過紀錄，理由同 2.3。
+  - CI 沒有涵蓋、另外在本機確認：`alembic heads` 只有 `8d09a515c4bb`；不得修改的檔案、`docs/specs/`、`design/` 沒有差異；常駐文件的「規劃中」只剩後續的單；`openspec validate --strict` 見 `acceptance.md` §DoD。
+  - 沒有證據：`hooks (macos-latest)` 沒有 runner 接手，沒有跑。它不在本項列的檢查裡，Ubuntu 與 Windows 都通過。
 
 ## Workflow follow-up
 

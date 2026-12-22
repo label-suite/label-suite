@@ -12,7 +12,7 @@
 ## 共用契約
 
 - **沿用現況**：envelope、cookie 身分、CSRF、`Cache-Control: private, no-store`、body 上限 2 MiB、`revision`，以及錯誤的判定順序（授權全部通過才讀 body）。未宣告的欄位一律 `422`。
-- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。只有兩個選項端點的 `data` 依語言而變（帶 `Vary: Accept-Language`）；設定的讀取與儲存只有鍵與數字，不隨語言改變。
+- **語言**：照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。只有兩個選項端點的 `data` 依語言而變（帶 `Vary: Accept-Language`）；設定的讀取與儲存只有鍵與數字，不隨語言改變。
 - **輸出類型**以鍵表示（例 `entity_recognition`），顯示名稱從選項端點取。
 - **門檻**是 JSON 數字，0 到 1（含），原樣存、原樣回，不四捨五入；兩位小數是畫面的格式。精度上限是雙精度浮點數，與瀏覽器的數字相同。
 - **名稱不含 `iaa`**：主規格 `iaa-calculation` 的「介面描述沒有新增路徑也沒有 iaa 欄位」照舊成立。
