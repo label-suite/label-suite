@@ -171,7 +171,7 @@
     var text = explicitOk ? valueToSummaryText(value, lang, dialogueFields) : '';
     if (!text) {
       Object.keys(roles).some(function (key) {
-        if (roles[key] !== 'input') return false;
+        if (roles[key] !== 'input' || isProtectedField(key, protectedFields)) return false;
         value = record[key];
         text = valueToSummaryText(value, lang, dialogueFields);
         return !!text;
@@ -226,15 +226,15 @@
     return tags;
   }
 
-  /* List search string: the text of EVERY input-role field (never output or
-     evidence — Data Fairness), reusing valueToSummaryText's rules but joining
+  /* List search string: the text of EVERY input-role field (never output,
+     evidence or protected — Data Fairness), reusing valueToSummaryText's rules but joining
      all elements of an object array instead of only the first. A dialogue turn
      is its speaker name directly followed by its text (規格 04-01 §篩選與搜尋 第 21 條, Q25). */
-  function getRecordSearchText(record, fieldRoleMap, lang, dialogueFields) {
+  function getRecordSearchText(record, fieldRoleMap, lang, dialogueFields, protectedFields) {
     if (!record) return '';
     var roles = fieldRoleMap || {};
     return Object.keys(roles).filter(function (key) {
-      return roles[key] === 'input';
+      return roles[key] === 'input' && !isProtectedField(key, protectedFields);
     }).map(function (key) {
       var value = record[key];
       if (isDialogueThread(value, dialogueFields)) {

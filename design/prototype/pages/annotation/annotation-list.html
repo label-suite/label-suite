@@ -864,7 +864,7 @@
       text: data.getRecordSummaryText.apply(null, args) || rowNumber,
       summarySearchText: data.getRecordSummarySearchText.apply(null, args) || rowNumber,
       searchText: data.getRecordSearchText(
-        item.record, profile.fieldRoleMap, CURRENT_LANG, profile.dialogueFields)
+        item.record, profile.fieldRoleMap, CURRENT_LANG, profile.dialogueFields, profile.protectedFields)
     };
   }
 
@@ -1122,13 +1122,13 @@
       ];
       seed.materializedRuns = { dry_run: { round: 2, total: size } };
     }
-    /* `id` 受保護，而且用途是輸入的欄位都是空的：ID 欄與摘要都只剩列號。 */
+    /* `id` 用途是輸入但受保護，其他輸入欄位都是空的：ID 欄與摘要只剩列號，搜 `id` 也找不到。 */
     if (context.demo.rowNumber) {
-      seed.protected_fields = ['id'];
+      Object.assign(seed, { protected_fields: ['id'], fieldRoleMap: Object.assign({}, seed.fieldRoleMap, { id: 'input' }) });
       seed.datasetRecords = records.map(function (record) {
         var copy = Object.assign({}, record);
         Object.keys(seed.fieldRoleMap || {}).forEach(function (key) {
-          if (seed.fieldRoleMap[key] === 'input') copy[key] = '';
+          if (seed.fieldRoleMap[key] === 'input' && key !== 'id') copy[key] = '';
         });
         return copy;
       });
@@ -1936,7 +1936,7 @@
       tr.setAttribute('data-testid', 'ws-sample-item');
       tr.setAttribute('data-position', String(item.position));
 
-      function openWorkspace() { openSampleAsAnnotator(context, item.recordId); }
+      function openWorkspace() { openSampleAsAnnotator(context, item.recordId); } /* 原型的 sample_id 是資料的 `id`；產品用平台自己的識別碼，受保護的 `id` 不得進網址（規格 04-01 §標記員視圖的清單 第 1 條）。 */
 
       var statusSpan = document.createElement('span');
       statusSpan.className = 'status-badge ' + statusBadgeClass(item.status);
