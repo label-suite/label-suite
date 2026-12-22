@@ -7,7 +7,7 @@
 ## 共用契約
 
 - **沿用現況**：envelope、cookie 身分、CSRF、`Cache-Control: private, no-store`。
-- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。`data` 只有鍵、數字與時間，不隨語言改變；`message` 依語言，`errors[].message` 是固定英文。
+- **語言**：照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。`data` 只有鍵、數字與時間，不隨語言改變；`message` 依語言，`errors[].message` 是固定英文。
 - **錯誤的位置**：`errors[]` 的 `location` 都是 `body`。只有檔案序號、行序、清單序號與代碼，**不寫檔名、欄位名稱或任何值**。
 - **兩種編號**：陣列的序號從 0 起（`datasetFiles.1` 是第二個檔案）；來源順序與行序從 1 起。
 - **測試集答案隔離**：每個端點各寫一行。

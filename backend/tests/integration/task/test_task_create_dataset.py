@@ -76,7 +76,7 @@ async def test_a_task_is_created_with_a_sealed_dataset(
 async def test_the_stored_count_is_the_platforms_own(
     member: Browser, audit_db: AsyncSession
 ) -> None:
-    """Scenario: 總筆數以平台數的為準 (the accepted half)."""
+    """[03-02-S267] Scenario: 總筆數以平台數的為準 (the accepted half)."""
     response = await send_dataset(
         member, [plain_file(50)], datasetRecordCount=100, samplingValue=20
     )
