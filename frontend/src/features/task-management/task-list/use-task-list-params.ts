@@ -1,8 +1,9 @@
 /**
  * The task list's six conditions live in the URL (task-list design decision 8;
  * ui-design §網址上的查詢條件, §網址與 API 參數的換算): `keyword`,
- * `output_type`, `run_stage`, `status`, `limit` and `page` (the last two through `@/lib/use-page-params`). This hook is the
- * one place that reads and writes them:
+ * `output_type`, `run_stage`, `status`, `limit` and `page`. The last two, the
+ * tidying of the URL and every write go through `@/lib/use-page-params`; this
+ * hook reads the other four and gives the shared hook the rules for them:
  *
  * - Invalid values are dropped and the URL is tidied by replacing the history
  *   entry; parameters it does not know stay as they are (S07, S18–S20).
@@ -23,7 +24,15 @@ import {
   ListTasksStatus,
   type ListTasksParams,
 } from "@/api/generated/label-suite.schemas";
-import { readPageParams, toApiRange, writePageParams, type PageSize } from "@/lib/use-page-params";
+import {
+  readPageParams,
+  tidyPageSearch,
+  toApiRange,
+  usePageParams,
+  type PageParams,
+  type PageSize,
+  type RewriteOwnParams,
+} from "@/lib/use-page-params";
 
 /** How long typed text waits after the last keystroke before it is written. */
 export const SEARCH_DELAY_MS = 300;
@@ -67,6 +76,9 @@ export interface TaskListParams {
   page: number;
 }
 
+/** The list's own parameters: the keyword and the three filters, without the page. */
+type TaskListFilters = Omit<TaskListParams, keyof PageParams>;
+
 function readStage(value: string | null): RunStage | null {
   return RUN_STAGES.find((stage) => stage === value) ?? null;
 }
@@ -105,22 +117,37 @@ export function readTaskListParams(
 }
 
 /**
- * Writes `params` over `base`: every condition at its default is left out,
+ * Writes the four filters over `base`: every one at its default is left out,
  * and parameters the list does not know keep their place.
  */
-function writeTaskListParams(base: URLSearchParams, params: TaskListParams): URLSearchParams {
+function writeTaskListFilters(base: URLSearchParams, filters: TaskListFilters): URLSearchParams {
   const search = new URLSearchParams(base);
   const entries: [string, string | null][] = [
-    [KEYS.keyword, params.keyword === "" ? null : params.keyword],
-    [KEYS.outputType, params.outputType],
-    [KEYS.runStage, params.runStage],
-    [KEYS.status, params.status],
+    [KEYS.keyword, filters.keyword === "" ? null : filters.keyword],
+    [KEYS.outputType, filters.outputType],
+    [KEYS.runStage, filters.runStage],
+    [KEYS.status, filters.status],
   ];
   for (const [key, value] of entries) {
     if (value === null) search.delete(key);
     else if (search.get(key) !== value || search.getAll(key).length > 1) search.set(key, value);
   }
-  return writePageParams(search, params);
+  return search;
+}
+
+/**
+ * The rule that writes `change` over the filters the URL holds, tidying them;
+ * with an empty `change` it only tidies.
+ *
+ * @param outputTypeKeys The catalog's keys, or null while it is not known.
+ * @param change The filters to set.
+ */
+function changeFilters(
+  outputTypeKeys: readonly string[] | null,
+  change: Partial<TaskListFilters>,
+): RewriteOwnParams {
+  return (search) =>
+    writeTaskListFilters(search, { ...readTaskListParams(search, outputTypeKeys), ...change });
 }
 
 /**
@@ -134,7 +161,7 @@ export function tidyTaskListSearch(
   search: URLSearchParams,
   outputTypeKeys: readonly string[] | null,
 ): URLSearchParams {
-  return writeTaskListParams(search, readTaskListParams(search, outputTypeKeys));
+  return tidyPageSearch(search, { tidyOwn: changeFilters(outputTypeKeys, {}) });
 }
 
 /**
@@ -202,23 +229,22 @@ export interface TaskListParamsControl {
   settleLanguage: () => void;
 }
 
-/** The setters that only write one change. */
-type ParamSetters = Pick<
+/** The setters that change the list's own parameters, and the box's text. */
+type FilterSetters = Pick<
   TaskListParamsControl,
-  | "setText"
-  | "setOutputType"
-  | "setRunStage"
-  | "setStatus"
-  | "setLimit"
-  | "setPage"
-  | "clearFilters"
+  "setText" | "setOutputType" | "setRunStage" | "setStatus" | "clearFilters"
 >;
 
-/** The setters of {@link useTaskListParams}: each writes one change through `update`. */
-function useParamSetters(
-  update: (change: Partial<TaskListParams>) => void,
+/**
+ * The filter setters of {@link useTaskListParams}.
+ *
+ * @param change Writes one change of the filters, from the first page.
+ * @param setText Sets the box's text.
+ */
+function useFilterSetters(
+  change: (filters: Partial<TaskListFilters>) => void,
   setText: (text: string) => void,
-): ParamSetters {
+): FilterSetters {
   return {
     setText: useCallback(
       (next: string) => {
@@ -228,38 +254,26 @@ function useParamSetters(
     ),
     setOutputType: useCallback(
       (outputType) => {
-        update({ outputType, page: 1 });
+        change({ outputType });
       },
-      [update],
+      [change],
     ),
     setRunStage: useCallback(
       (runStage) => {
-        update({ runStage, page: 1 });
+        change({ runStage });
       },
-      [update],
+      [change],
     ),
     setStatus: useCallback(
       (status) => {
-        update({ status, page: 1 });
+        change({ status });
       },
-      [update],
-    ),
-    setLimit: useCallback(
-      (limit) => {
-        update({ limit, page: 1 });
-      },
-      [update],
-    ),
-    setPage: useCallback(
-      (page) => {
-        update({ page: Math.max(1, page) });
-      },
-      [update],
+      [change],
     ),
     clearFilters: useCallback(() => {
       setText("");
-      update({ keyword: "", outputType: null, runStage: null, status: null, page: 1 });
-    }, [update, setText]),
+      change({ keyword: "", outputType: null, runStage: null, status: null });
+    }, [change, setText]),
   };
 }
 
@@ -267,14 +281,13 @@ function useParamSetters(
 export function useTaskListParams({
   outputTypeKeys,
 }: TaskListParamsOptions): TaskListParamsControl {
-  const [search, setSearch] = useSearchParams();
+  // Read only: the shared hook makes every write.
+  const [search] = useSearchParams();
   const { i18n } = useTranslation("taskList");
   const params = useMemo(
     () => readTaskListParams(search, outputTypeKeys),
     [search, outputTypeKeys],
   );
-  const tidy = useMemo(() => tidyTaskListSearch(search, outputTypeKeys), [search, outputTypeKeys]);
-  const isTidy = tidy.toString() === search.toString();
   const [text, setText] = useState(params.keyword);
   const [seenKeyword, setSeenKeyword] = useState(params.keyword);
   const [seenLanguage, setSeenLanguage] = useState(i18n.language);
@@ -292,34 +305,26 @@ export function useTaskListParams({
     setLanguageSwitched(true);
   }
 
-  useEffect(() => {
-    if (!isTidy) setSearch(tidy, { replace: true });
-  }, [isTidy, tidy, setSearch]);
-
-  /** Writes one change over what the URL holds, the box's text as the keyword. */
-  const update = useCallback(
-    (change: Partial<TaskListParams>) => {
-      setSearch(
-        (previous) =>
-          writeTaskListParams(previous, {
-            ...readTaskListParams(previous, outputTypeKeys),
-            keyword: typed,
-            ...change,
-          }),
-        { replace: true },
-      );
-    },
-    [setSearch, outputTypeKeys, typed],
+  const tidyOwn = useMemo(() => changeFilters(outputTypeKeys, {}), [outputTypeKeys]);
+  const writeOwn = useMemo(
+    () => changeFilters(outputTypeKeys, { keyword: typed }),
+    [outputTypeKeys, typed],
   );
+  const { isTidy, setPage, setLimit, update } = usePageParams({ tidyOwn, writeOwn });
 
-  const applyKeyword = useEffectEvent((keyword: string) => {
-    update({ keyword, page: 1 });
-  });
+  /** Writes one change from the first page, the box's text as the keyword unless it sets one. */
+  const change = useCallback(
+    (filters: Partial<TaskListFilters>) => {
+      update(changeFilters(outputTypeKeys, { keyword: typed, ...filters }), { page: 1 });
+    },
+    [update, outputTypeKeys, typed],
+  );
+  const applyChange = useEffectEvent(change);
 
   useEffect(() => {
     if (typed === params.keyword) return;
     const timer = window.setTimeout(() => {
-      applyKeyword(typed);
+      applyChange({ keyword: typed });
     }, SEARCH_DELAY_MS);
     return () => {
       window.clearTimeout(timer);
@@ -327,7 +332,7 @@ export function useTaskListParams({
   }, [typed, params.keyword]);
 
   const filtered = hasConditions(params);
-  const setters = useParamSetters(update, setText);
+  const setters = useFilterSetters(change, setText);
 
   return {
     params,
@@ -335,14 +340,17 @@ export function useTaskListParams({
     filtered,
     showClear: filtered || typed !== "",
     text,
+    setPage,
+    setLimit,
     ...setters,
     correctOverflow: useCallback(
       (totalPages: number) => {
         const page = languageSwitched && totalPages > 0 ? totalPages : 1;
         setLanguageSwitched(false);
-        update({ keyword: params.keyword, page });
+        // The keyword already applied in the URL, not the box's waiting text.
+        update(tidyOwn, { page });
       },
-      [languageSwitched, update, params.keyword],
+      [languageSwitched, update, tidyOwn],
     ),
     settleLanguage: useCallback(() => {
       setLanguageSwitched(false);

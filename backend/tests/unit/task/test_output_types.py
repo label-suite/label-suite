@@ -83,6 +83,20 @@ def test_a_stand_in_catalog_lists_exactly_its_own_entries() -> None:
     assert not catalog.is_known("single_label")
 
 
+def test_an_entry_may_name_its_iaa_calculator() -> None:
+    catalog = OutputTypeCatalog.from_entries(
+        [{**_entry("alpha"), "iaa_calculator": "fixed"}, _entry("beta")]
+    )
+
+    assert catalog.iaa_calculator("alpha") == "fixed"
+    assert catalog.iaa_calculator("beta") is None
+    assert catalog.iaa_calculator("probe_output") is None
+
+
+def test_no_shipped_output_type_names_an_iaa_calculator_yet() -> None:
+    assert [OUTPUT_TYPE_CATALOG.iaa_calculator(key) for key in KEYS] == [None] * len(KEYS)
+
+
 @pytest.mark.parametrize(
     "entries",
     [
@@ -96,6 +110,9 @@ def test_a_stand_in_catalog_lists_exactly_its_own_entries() -> None:
         pytest.param([_entry("a", zh="")], id="empty name"),
         pytest.param([_entry("a", group="")], id="empty group"),
         pytest.param([{"key": "a", "name": {"zh-TW": "甲", "en": "A"}}], id="no group"),
+        pytest.param([{**_entry("a"), "iaa_calculator": 1}], id="IAA calculator is a number"),
+        pytest.param([{**_entry("a"), "iaa_calculator": None}], id="IAA calculator is null"),
+        pytest.param([{**_entry("a"), "iaa_calculator": ""}], id="empty IAA calculator"),
         pytest.param([], id="empty catalog"),
     ],
 )

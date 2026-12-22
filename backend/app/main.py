@@ -47,6 +47,10 @@ from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.health.router import router as health_router
+
+# Registers the IAA task with this process's Celery app: ``IaaScheduleService`` publishes
+# through the task object, because a publish by name ignores in-process execution.
+from app.modules.task import tasks as _task_tasks  # noqa: F401
 from app.modules.task.router import IDEMPOTENCY_KEY_HEADER, OPENAPI_COMPONENT_MODELS
 from app.modules.task.router import router as task_router
 from app.modules.task.service import TaskRoleReader

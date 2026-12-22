@@ -23,6 +23,10 @@ from typing import Any, Literal
 from fastapi import Request
 from sqlalchemy import DateTime, Engine, MetaData, event
 from sqlalchemy import create_engine as create_sqlalchemy_engine
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.dialects.sqlite.dml import Insert as SQLiteInsert
 from sqlalchemy.engine import Dialect
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import (
@@ -45,6 +49,7 @@ __all__ = [
     "create_engine",
     "create_sessionmaker",
     "create_sync_engine",
+    "dialect_insert",
     "get_db",
     "is_core_session",
     "is_write_conflict",
@@ -127,6 +132,26 @@ class Base(DeclarativeBase):
     """Declarative base of every ORM model; its metadata carries ``NAMING_CONVENTION``."""
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def dialect_insert(
+    session: Session | AsyncSession, model: type[Base]
+) -> SQLiteInsert | PostgreSQLInsert:
+    """Return the bound dialect's native ``INSERT`` of ``model``, which supports ``ON CONFLICT``.
+
+    Args:
+        session: The sync or async session whose bound dialect selects the statement.
+        model: The mapped class to insert into.
+
+    Raises:
+        RuntimeError: The session uses a database tier unsupported by the app.
+    """
+    dialect = session.get_bind().dialect.name
+    if dialect == "sqlite":
+        return sqlite_insert(model)
+    if dialect == "postgresql":
+        return postgresql_insert(model)
+    raise RuntimeError("unsupported_database")
 
 
 class UtcDateTime(TypeDecorator[datetime]):

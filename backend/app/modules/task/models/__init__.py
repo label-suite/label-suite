@@ -1,17 +1,18 @@
 """ORM models of the ``task`` module's tables (data-table-dictionary §五, §六, §七).
 
-Sixteen tables land here, one file each. The ``task`` group: ``task`` (its first three
+Seventeen tables land here, one file each. The ``task`` group: ``task`` (its first three
 batches of columns), ``task_config_version``, ``task_guideline_version``,
 ``task_membership``, ``task_reviewer_roster_member``, ``task_member_invitation`` and
 ``task_creation_request``. The annotation work: ``task_run_cycle``, ``task_trial_round``,
 ``task_sample_snapshot``, ``task_run``, ``task_run_item``, ``task_annotation_assignment``,
-``submission``, ``annotation_record`` and ``annotation_history_event``.
+``submission``, ``annotation_record`` and ``annotation_history_event``. The IAA of a dry-run
+round: ``task_trial_iaa_result``.
 
-Columns, nullability and constraints follow the dictionary. The ``task`` group takes its
-constraint names from ``NAMING_CONVENTION``; the annotation work names every unique key,
-index and foreign key explicitly, because the convention uses only the first column and
-several of them would collide (submission-tables system-design §約束命名). Either way
-SQLite and PostgreSQL carry the same names. No row is written by a migration.
+Columns, nullability and constraints follow the dictionary. The ``task`` group and the
+IAA result take their constraint names from ``NAMING_CONVENTION``; the annotation work names
+every unique key, index and foreign key explicitly, because the convention uses only the
+first column and several of them would collide (submission-tables system-design §約束命名).
+Either way SQLite and PostgreSQL carry the same names. No row is written by a migration.
 """
 
 from app.modules.task.models.annotation_records import AnnotationRecord
@@ -33,6 +34,7 @@ from app.modules.task.models.runs import TaskRun
 from app.modules.task.models.sample_snapshots import TaskSampleSnapshot
 from app.modules.task.models.submissions import Submission
 from app.modules.task.models.tasks import Task
+from app.modules.task.models.trial_iaa_results import TaskTrialIaaResult
 from app.modules.task.models.trial_rounds import TaskTrialRound
 
 __all__ = [
@@ -54,5 +56,6 @@ __all__ = [
     "TaskRunCycle",
     "TaskRunItem",
     "TaskSampleSnapshot",
+    "TaskTrialIaaResult",
     "TaskTrialRound",
 ]

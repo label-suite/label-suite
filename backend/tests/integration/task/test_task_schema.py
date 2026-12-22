@@ -6,7 +6,8 @@ and four ``task`` columns of the task-creation revision ``be8c6af4c475`` (task-n
 design D10) and to the two tables, two ``task`` columns and membership parent key of the
 task-member revision ``5fc62f3609c4`` (task-members-settings), and checks that the models
 and the migrations do not drift, the nine annotation work tables of revision
-``4ae0a68be1b3`` (submission-tables) included, with their partial index predicates. The
+``4ae0a68be1b3`` (submission-tables) included, with their partial index predicates, and
+the IAA result table of revision ``45b142204bb3``. The
 revision chain and the task-creation revision's round trip and row guard are checked in
 ``tests/integration/test_migrations.py``; the annotation work tables' structure and
 constraints in ``test_annotation_work_schema.py``.
@@ -439,5 +440,5 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
 
     assert downgraded == before - FIRST_TASK_TABLES
     assert kept == [(user.id,)]
-    assert again == before | TASK_TABLES | ANNOTATION_WORK_TABLES
+    assert again == before | TASK_TABLES | ANNOTATION_WORK_TABLES | {"task_trial_iaa_result"}
     assert counts_again == dict.fromkeys(TASK_TABLES, 0)

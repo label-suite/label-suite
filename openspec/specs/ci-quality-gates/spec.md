@@ -291,7 +291,7 @@ CI SHALL 在 pull request 動到 `docker-compose.yml`、`docker-compose.prod.yml
 
 容器編排驗證 SHALL 依序：確認容器編排工具的版本不低於專案寫明的最低版本，低於時 MUST 失敗並說明；驗證兩份編排檔的語法；確認缺少允許來源或正式層缺資料庫密碼時編排工具拒絕解析（這兩項沒有被拒絕時 MUST 失敗）；比對兩份編排檔的結構（含 `redis`、`worker` 與 `scheduler` 三個服務，見主規格 `container-runtime` 與 `runtime-config`）；以 Lite 與正式層依序起服務、經公開入口取得健康檢查回應、確認 worker 回應 ping、確認 `scheduler` 寫出啟用紀錄、以觸發指令觸發示範用每日工作並在 60 秒內於 worker 的 log 看到它成功，再比對安全標頭（正式層另做瀏覽器檢查），停止後端後比對 502 或 504 回應的安全標頭。任一服務在 300 秒內沒有變成健康、健康檢查回應的 `data.status`、`data.database` 不是 `ok`、worker 沒有回應 ping、`scheduler` 沒有啟用紀錄，或示範用每日工作沒有在 60 秒內成功時 MUST 失敗。
 
-來源：clarification Q1、Q9；ADR-008 D1、D11；#506 §驗收條件 1；system-design D7、D13；issue #568 §驗收條件 2、3；nginx-security-headers clarification Q4；issue #756 §驗收條件 1；email-celery-worker clarification P1、技術預設「CI `compose`」；Issue #857 §驗收條件 第 2、3 條；daily-scheduler clarification T7。
+來源：clarification Q1、Q9；ADR-008 D1、D11；#506 §驗收條件 1；system-design D7、D13；issue #568 §驗收條件 2、3；nginx-security-headers clarification Q4；issue #756 §驗收條件 1；email-celery-worker clarification P1、技術預設「CI `compose`」；Issue #857 §驗收條件 第 2、3 條；daily-scheduler clarification T7；iaa-calculation-interface clarification Q1、P1。
 
 #### Scenario: 缺必要設定卻沒有被拒絕時 CI 失敗
 
@@ -323,6 +323,11 @@ CI SHALL 在 pull request 動到 `docker-compose.yml`、`docker-compose.prod.yml
 - **WHEN** PR 讓任一份編排檔的 `backend`、`worker` 或 `scheduler` 帶 `CELERY_TASK_ALWAYS_EAGER`
 - **THEN** CI 的容器編排驗證失敗，輸出指出容器不得帶這個設定
 
+#### Scenario: IAA 替身的設定傳錯時 CI 失敗
+
+- **WHEN** PR 讓 Lite 層編排檔的 `backend` 或 `worker` 不帶 `IAA_STAND_IN_ENABLED`、讓它的預設值不是 `false`、讓 Lite 層的其他服務帶它，或讓正式層編排檔的任何服務帶它
+- **THEN** CI 的容器編排驗證在起任何服務之前失敗，輸出指出是哪一層不符
+
 #### Scenario: worker 停機寬限不足時 CI 失敗
 
 - **WHEN** PR 把任一份編排檔的 `worker.stop_grace_period` 改成 300 秒以下，或讓 `worker` 的映像與 `backend` 不同
@@ -350,14 +355,14 @@ CI SHALL 在 pull request 動到 `docker-compose.yml`、`docker-compose.prod.yml
 
 ### Requirement: e2e 在相關路徑變更時執行
 
-CI SHALL 在 `changes` 的 `e2e` 輸出為 `true`，或 `changes` 沒有成功時，以 SQLite 與前端開發伺服器執行 e2e。`e2e` 輸出 SHALL 在 pull request 動到 `backend/`、`frontend/`、`e2e/`、`design/system/tokens/`、覆蓋率與 skip 的三支檢查腳本、樣式比對腳本、它的瀏覽器測試與它使用的 prototype 伺服器腳本，或任一全域觸發路徑時為 `true`。任一旅程失敗 MUST 讓該 job 失敗並保留報告供下載。
+CI SHALL 在 `changes` 的 `e2e` 輸出為 `true`，或 `changes` 沒有成功時，以 SQLite 與前端開發伺服器執行 e2e。`e2e` 輸出 SHALL 在 pull request 動到 `backend/`、`frontend/`、`e2e/`、`design/system/tokens/`、覆蓋率與 skip 的三支檢查腳本、樣式比對腳本、它的瀏覽器測試與它使用的 prototype 伺服器腳本、E2E 各份的比對腳本，或任一全域觸發路徑時為 `true`。任一旅程失敗 MUST 讓名為 `e2e` 的檢查失敗並保留報告供下載。
 
-來源：clarification Q1、Q3；ADR-007 D1、D4；#506 §驗收條件 1；agent-hook-contract §H7；Issue #823；Issue #1039 第 2 項。
+來源：clarification Q1、Q3；ADR-007 D1、D4；#506 §驗收條件 1；agent-hook-contract §H7；Issue #823；Issue #1039 第 2 項；Issue #1165。
 
 #### Scenario: e2e 旅程失敗時 CI 失敗並保留報告
 
 - **WHEN** PR 讓健康檢查頁的標題文字改變，使旅程找不到標題
-- **THEN** CI 的 e2e job 失敗，該次執行有可下載的 e2e 報告
+- **THEN** 跑到該旅程的那一份與 `e2e` 檢查都失敗，該次執行有那一份的 e2e 報告可下載
 
 #### Scenario: 只改前端時 e2e 照樣執行
 
@@ -368,6 +373,37 @@ CI SHALL 在 `changes` 的 `e2e` 輸出為 `true`，或 `changes` 沒有成功�
 
 - **WHEN** pull request 只修改 `docs/` 下的檔案
 - **THEN** `changes` 的 `e2e` 輸出為 `false`，e2e job 被標為 skipped
+
+### Requirement: e2e 分份平行執行且不漏測試
+
+CI SHALL 把 e2e 旅程分成多份平行執行，每一份 MUST 有自己的後端與 SQLite 資料庫；會改全域權限矩陣的專案 MUST 自成一份，依設定檔的相依順序執行。靜態檢查、樣式比對與範例任務的瀏覽器測試 SHALL 只執行一次。名為 `e2e` 的檢查 SHALL 只在上述工作全部成功、且各份實際執行的測試合起來等於全部測試清單時通過；`setup` MUST 在每一份都執行，其他測試 MUST 剛好由一份執行。只有 `changes` 成功且 `e2e` 輸出為 `false` 時，這個檢查才 SHALL 被略過。一份失敗 MUST NOT 取消其他份，失敗的每一份 SHALL 以各自的名稱上傳報告。
+
+來源：Issue #1165；ADR-003 D1；testing-agent-rules T8；agent-hook-contract §H7。
+
+#### Scenario: 任一份沒有成功時 e2e 檢查失敗
+
+- **WHEN** 任一份旅程或只跑一次的檢查失敗、被取消、逾時或沒有執行
+- **THEN** `e2e` 檢查失敗，不是 skipped；其他份照常跑完
+
+#### Scenario: 有測試沒被任何一份執行時 e2e 檢查失敗
+
+- **WHEN** 各份都成功，但清單上的一個測試在每一份都沒有結果，或只有 skipped 的結果
+- **THEN** `e2e` 檢查失敗，輸出列出那個測試
+
+#### Scenario: 同一個測試在兩份執行時 e2e 檢查失敗
+
+- **WHEN** `setup` 以外的一個測試在兩份都有結果
+- **THEN** `e2e` 檢查失敗，輸出列出那個測試與份數
+
+#### Scenario: 有一份沒有執行 setup 時 e2e 檢查失敗
+
+- **WHEN** 各份都成功，但其中一份的結果裡沒有執行 `setup`
+- **THEN** `e2e` 檢查失敗，輸出指出是哪一份
+
+#### Scenario: 多份同時失敗時報告不互相覆蓋
+
+- **WHEN** 兩份旅程都有測試失敗
+- **THEN** 該次執行有兩個名稱不同的 e2e 報告可下載
 
 ### Requirement: CI 輔助腳本的測試獨立執行
 

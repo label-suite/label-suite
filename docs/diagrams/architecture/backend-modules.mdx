@@ -50,7 +50,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | :--- | :--- | ---: | :--- |
 | `account` | [01-01](../../specs/01-account/01-login.mdx)～[01-05](../../specs/01-account/05-login-state.mdx)、[06-01 使用者管理](../../specs/06-admin/01-user-management.mdx) | 10 | 已有程式，見 [§account](#account)：model 有 `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`user_deletion_request` 10 張 |
 | `dashboard` | [02-01 儀表板](../../specs/02-dashboard/01-dashboard.mdx) | 0 | 部分有程式，見 [§dashboard](#dashboard)：只有讀取「建立新任務」「檢視任務列表」兩格的一個端點；任務角色摘要與任務列未實作 |
-| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 27 | 部分有程式，見 [§task](#task)：`task`（分批落地，前三批十五欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_creation_request` 七張表與標記作業資料的九張表（發布與執行、標記紀錄、背景評分工作，見 [§標記作業資料](#標記作業資料)）、授權用的任務成員身分讀取，03-01 任務列表的四個端點，以及 03-02 新增任務的建立選項端點（第一步的三組選擇與上限、第二步每一種輸出類型的設定宣告、階層標籤樹的上限、範本、資料集帶入的形狀、實體來源與項目對名稱的退回值），以及整份設定的檢查；03-02 的建立任務端點（建立前重驗、保存兩組說明與附件、24 小時內的重送保證）；03-03 的任務詳情、設定分頁五個區塊、成員管理與邀請、接受邀請與任務角色彙總（見 [§03-03 成員管理](#03-03-成員管理)）；標記員停用或移除時的交接處理器與讀真實資料的標記作業數（見 [§標記作業資料](#標記作業資料)）；其餘 11 張表與 03、04 的其他功能未實作 |
+| `task` | [03-01](../../specs/03-task-management/01-task-list.mdx)～[03-03](../../specs/03-task-management/03-task-detail.mdx)、[04-01](../../specs/04-annotation/01-annotation-list.mdx)、[04-02](../../specs/04-annotation/02-annotation-workspace.mdx) | 27 | 部分有程式，見 [§task](#task)：`task`（分批落地，前三批十五欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_creation_request` 七張表與標記作業資料的九張表（發布與執行、標記紀錄、背景評分工作，見 [§標記作業資料](#標記作業資料)）、試標 IAA 的結果表 `task_trial_iaa_result` 與背景計算（見 [§試標 IAA 計算](#試標-iaa-計算)）、授權用的任務成員身分讀取，03-01 任務列表的四個端點，以及 03-02 新增任務的建立選項端點（第一步的三組選擇與上限、第二步每一種輸出類型的設定宣告、階層標籤樹的上限、範本、資料集帶入的形狀、實體來源與項目對名稱的退回值），以及整份設定的檢查；03-02 的建立任務端點（建立前重驗、保存兩組說明與附件、24 小時內的重送保證）；03-03 的任務詳情、設定分頁五個區塊、成員管理與邀請、接受邀請與任務角色彙總（見 [§03-03 成員管理](#03-03-成員管理)）；標記員停用或移除時的交接處理器與讀真實資料的標記作業數（見 [§標記作業資料](#標記作業資料)）；其餘 10 張表與 03、04 的其他功能未實作 |
 | `dataset` | [05-01](../../specs/05-dataset/01-analysis-list.mdx)～[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx) | 5 | 未實作 |
 | `admin` | [06-02 角色設定](../../specs/06-admin/02-role-settings.mdx) | 4 | 部分有程式，見 [§admin](#admin)：`admin_role_permission`、`admin_role_permission_version` 兩張表、初始矩陣、授權用的讀矩陣，以及 06-02 的讀整份矩陣、帶版本儲存與操作紀錄；`ai_runs`、`ai_run_events` 未實作 |
 | `app/core/`（不是業務模組） | — | 1 | `audit_events`，[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core)；model 與寫入見 [§稽核紀錄](#稽核紀錄) |
@@ -295,7 +295,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | :--- | :--- | :--- |
 | Router | `router/`（套件） | 合起來超過 400 行（B11），拆成 `auth.py`（下列十三個）、`profile.py`（個人設定的九個）、`google_link.py`（個人設定裡連結與更換 Google 帳號的四個）與 `users.py`（使用者管理），`router/__init__.py` 把四個 `APIRouter` 合成一個 `router` 交給 `app.main`。十三個登入與帳號流程的 handler：`get_auth_options`、`create_session`、`get_current_session`、`create_session_refresh`、`delete_current_session`、`get_google_authorization`、`create_google_session`、`create_registration`（`202`）、`create_registration_verification`、`create_password_reset_request`（`202`，回應送出後才以 FastAPI 的 `BackgroundTasks` 執行 `PasswordResetService.deliver`）、`create_password_link_check`（`200`）、`create_password_link_redemption`（`200`）、`create_email_change_verification`（`204`，不需登入；service 回報這一台的 refresh cookie 屬於被換 Email 的帳號時才清三個登入 cookie）。組 `SourceInfo`、發與清 cookie 一律經 `core.cookies.SessionCookies`、在四個建立登入狀態的 `201` 回應（密碼登入、延續、Google 登入完成、點驗證連結）加 `Location: /api/v1/current-session`；錯誤回應也要清 cookie 時，在接住後重丟的錯誤上設 `response_hook`（見 [§錯誤怎麼對到 envelope](#錯誤怎麼對到-envelope)）。頭像表單由同目錄的 `avatar_form.py` 計算實收請求大小、驗證 multipart 欄位，並在處理結束時關閉暫存檔。個人設定在 `profile.py` 的九個 handler：`get_current_profile`、`update_current_profile`、`get_current_profile_avatar`、`update_current_profile_avatar`、`update_current_password`（`204`，不碰 cookie）、`get_notification_preferences`、`update_notification_preferences`、`create_email_change`（`201`）與 `create_email_change_resend`（`201`），兩者都帶 `Location: /api/v1/current-profile`，後兩個另以路由的 `dependencies` 掛 `require_email_change`，部署沒有寄信服務時在驗 body 之前回 `409`。連結與更換 Google 帳號的四個 handler 在 `google_link.py`，掛 `profile.py` 的 `REQUIRE_EDIT`：`create_google_link_authorization` 與 `create_google_link_change_authorization`（都設 Google 流程 cookie）、`create_google_link`（`204`；成功時清三個登入 cookie 與流程 cookie，失敗時以 `response_hook` 只清流程 cookie）、`create_google_link_change`（`204`；成功時清三個登入 cookie 與流程 cookie，並把 service 回的通知交給 `BackgroundTasks`，回應送出之後才執行 `GoogleAccountChangeService.notify`；失敗、選到目前連結的那一個與寫入衝突都以 `response_hook` 只清流程 cookie）。使用者管理的七個 handler 在 `users.py`：`list_users`、`get_user`、`create_user`（`201`，`Location: /api/v1/users/{id}`）、`update_user`、`update_account_status`、`delete_user`（`204` 沒有 body，不碰 cookie）、`create_password_setup_mail`（`201`，`Location` 指向該帳號）、`list_account_changes`；`update_user` 與 `update_account_status` 在 service 回報這一台已登出時以 `SessionCookies.clear` 清三個登入 cookie |
 | Service | `service/`（套件） | 合起來超過 400 行（B11），所以拆成套件；import-linter 仍把 `app.modules.account.service` 當成同一層，呼叫端只從 `service/__init__.py` import。交易都由這一層 commit，依賴工廠也在這裡，各檔見下表 |
-| Repository | `repository/`（套件） | `users.py` 的 `UserRepository` 維持 async request 專用，`names_of(user_ids)` 一次讀多個帳號的識別碼、姓名、`anonymized_at` 與短碼這四欄，回 `UserNameRow` 的清單（給 `actor_names`）；`avatar_reclaims.py` 保留 async 寫候選與同步到期回收，並提供依 dialect 選原生 `INSERT` 的 `dialect_insert(session, model)` 與候選專用的 `candidate_insert(session, values)`（`upsert` 與掃描的 insert-if-absent 共用，不支援的 dialect 丟 `RuntimeError("unsupported_database")`）；`avatar_orphan_sweeps.py` 的同步 `AvatarOrphanSweepRepository` 讀 `profile-avatar` 單列游標，`start_cycle`、`advance_cursor`、`complete_cycle` 都是比較後寫入（重開一輪時以讀到的 `last_completed_at` 為條件的 `UPDATE`，推進與完成以讀到的位置為條件，建列時 `ON CONFLICT DO NOTHING`），以影響列數回 `bool`，另以 `candidate_insert` 加 `ON CONFLICT DO NOTHING` 保存首次確認。帳號列鎖定經同步的 `SyncAccountWriteGate`。`account_lock.py`（`AccountRowLock`、`SyncAccountRowLock`，只由入口 import）與 `locked_account.py`（`LockedAccount`、`Credentials`、`ensure_held`、`StaleAccountLockError`）見 §帳號寫入入口；寫帳號或帳號擁有資料的方法第一個參數都是 `LockedAccount`，開頭先呼叫 `ensure_held`。使用者管理另有 `managed_users.py` 的 `ManagedUserRepository`（列表的搜尋、篩選、計數，條件是值物件 `UserFilters`（`keyword`、`role`、`state`：`None` 為啟用與停用、`active`、`inactive`、`deleted`），關鍵字跳脫 `%`、`_`、`\` 後比對 `lower(name)` 與 `email`，且只比對 `anonymized_at` 為空的列；`get` 讀單一帳號，含已匿名化的；`active_admin_conditions()` 是啟用中、未刪除系統管理員的條件，與 `AccountRowLock.acquire_with_active_admins` 共用；`count_active_admins(excluding)`；改姓名、角色與條件式停用、啟用；`code_taken(code)` 查短碼是否已被使用；`anonymize_if_deactivated(account, values)` 以條件式 `UPDATE` 就地匿名化，只在停用、未匿名化、不是 Seeder 時成立，以影響列數回 `bool`）、`account_changes.py` 的 `AccountChangeRepository`（讀 `audit_events` 中 `target_type = 'user'`、目標是這個帳號且 `action` 是七個 `user.*` 動作之一的列，左外連 `users` 取操作者目前的姓名與短碼，依 `occurred_at DESC, id DESC`，一列回一個 `AccountChangeRow`；`clear_personal_data_of(account)` 以 `core.audit_retention` 的 `personal_data_of_target` 與 `clear_personal_data` 每批至多 1000 筆、清到沒有為止，回清掉的筆數）與 `deletion_requests.py` 的 `UserDeletionRequestRepository`（`add(account, requested_at)`，只新增）；`sessions.py` 的 `AccountSessionRepository` 另有 `clear_source_info_for_user(account)`。Repository 不碰檔案系統、不 commit；兩種資料庫共用相同方法簽章與排序 |
+| Repository | `repository/`（套件） | `users.py` 的 `UserRepository` 維持 async request 專用，`names_of(user_ids)` 一次讀多個帳號的識別碼、姓名、`anonymized_at` 與短碼這四欄，回 `UserNameRow` 的清單（給 `actor_names`）；`avatar_reclaims.py` 保留 async 寫候選與同步到期回收，並提供候選專用的 `candidate_insert(session, values)`（以 `core.db.dialect_insert` 組，`upsert` 與掃描的 insert-if-absent 共用）；`avatar_orphan_sweeps.py` 的同步 `AvatarOrphanSweepRepository` 讀 `profile-avatar` 單列游標，`start_cycle`、`advance_cursor`、`complete_cycle` 都是比較後寫入（重開一輪時以讀到的 `last_completed_at` 為條件的 `UPDATE`，推進與完成以讀到的位置為條件，建列時 `ON CONFLICT DO NOTHING`），以影響列數回 `bool`，另以 `candidate_insert` 加 `ON CONFLICT DO NOTHING` 保存首次確認。帳號列鎖定經同步的 `SyncAccountWriteGate`。`account_lock.py`（`AccountRowLock`、`SyncAccountRowLock`，只由入口 import）與 `locked_account.py`（`LockedAccount`、`Credentials`、`ensure_held`、`StaleAccountLockError`）見 §帳號寫入入口；寫帳號或帳號擁有資料的方法第一個參數都是 `LockedAccount`，開頭先呼叫 `ensure_held`。使用者管理另有 `managed_users.py` 的 `ManagedUserRepository`（列表的搜尋、篩選、計數，條件是值物件 `UserFilters`（`keyword`、`role`、`state`：`None` 為啟用與停用、`active`、`inactive`、`deleted`），關鍵字跳脫 `%`、`_`、`\` 後比對 `lower(name)` 與 `email`，且只比對 `anonymized_at` 為空的列；`get` 讀單一帳號，含已匿名化的；`active_admin_conditions()` 是啟用中、未刪除系統管理員的條件，與 `AccountRowLock.acquire_with_active_admins` 共用；`count_active_admins(excluding)`；改姓名、角色與條件式停用、啟用；`code_taken(code)` 查短碼是否已被使用；`anonymize_if_deactivated(account, values)` 以條件式 `UPDATE` 就地匿名化，只在停用、未匿名化、不是 Seeder 時成立，以影響列數回 `bool`）、`account_changes.py` 的 `AccountChangeRepository`（讀 `audit_events` 中 `target_type = 'user'`、目標是這個帳號且 `action` 是七個 `user.*` 動作之一的列，左外連 `users` 取操作者目前的姓名與短碼，依 `occurred_at DESC, id DESC`，一列回一個 `AccountChangeRow`；`clear_personal_data_of(account)` 以 `core.audit_retention` 的 `personal_data_of_target` 與 `clear_personal_data` 每批至多 1000 筆、清到沒有為止，回清掉的筆數）與 `deletion_requests.py` 的 `UserDeletionRequestRepository`（`add(account, requested_at)`，只新增）；`sessions.py` 的 `AccountSessionRepository` 另有 `clear_source_info_for_user(account)`。Repository 不碰檔案系統、不 commit；兩種資料庫共用相同方法簽章與排序 |
 | Tasks | `tasks.py` | 六支每日工作：既有五支 `purge_*` 加 `reclaim_avatar_files`；全部 `bind=True`、`ignore_result=True`、`max_retries=0`、不收參數。頭像工作呼叫 `reclaim_avatar_objects(db, root, *, clock=utc_now, timer=time.monotonic, sweep_policy=None)`：以注入的 `timer` 算一次共享 deadline（單調秒數：`timer()` 加 `AvatarReclaimPolicy.time_budget` 的 240 秒），並把同一個 `clock` 與 `timer` 交給兩個 service，先 `AvatarReclaimService.reclaim(deadline=...)` 處理已到期候選，再以 `UploadListing(root)` 建 `AvatarOrphanSweepService` 並 `sweep(deadline)`；排程在 `default` 佇列受 270／300 秒 soft／hard 上限。回收與掃描都以每個物件一筆短交易。`avatar_reclaim_line(reclaim, sweep)` 輸出十四欄固定 log：既有七欄後依序是 `scanProcessed`、`scanReferenced`、`scanConfirmed`、`scanUnknownOwner`、`scanPages`、`scanFailed`、`scanComplete`，只有數字與 `true`／`false`，不寫帳號、物件鍵或檔案路徑 |
 | Models | `models/`（套件） | `registration_requests.py` 放 `AccountRegistrationRequest`、`deletion_requests.py` 放 `UserDeletionRequest`（`user_deletion_request`），兩者都由 `__init__.py` import 並 re-export，呼叫端照舊從 `app.modules.account.models` import；`User` 加 `anonymized_code`（`CHAR(6)`、可空、唯一索引）；`avatar_reclaims.py` 放 `AccountAvatarReclaimCandidate` 與孤兒掃描游標 `AccountAvatarOrphanScanCursor`；`__init__.py` import 這個檔案，兩個 model 因此登記到同一份 metadata，但只 re-export `AccountAvatarReclaimCandidate`，游標的使用者從 `app.modules.account.models.avatar_reclaims` 直接 import。import-linter 仍視為 `app.modules.account.models` 層，欄位見[候選資料表字典](./data-table-dictionary.mdx)的 `account` 組 |
 | Schemas | `schemas/`（套件） | 合起來超過 400 行（B11），拆成 `auth.py`（下列）、`profile.py`（個人設定）與 `fields.py`（共用的欄位型別），呼叫端只從 `schemas/__init__.py` import；`fields.py` 放姓名的共用型別 `DisplayName`（註冊與個人設定都用它）、正規化並檢查形狀與長度的 Email 型別 `NormalizedEmail`（註冊與換 Email 都用它）與新密碼組成規則的檢查 `check_password_policy`。個人設定的 request 有 `ProfileUpdateRequest`（`name`、`contactInfo`）、`AvatarFields`（沿用兩欄，另驗證 `avatarAction`）、`PasswordUpdateRequest`（`currentPassword` 可省略、`newPassword`，不收確認密碼）、`NotificationPreferencesUpdateRequest`（每個可設定事件一列、不得重複或缺漏）、`GoogleLinkAuthorizationRequest`（`currentPassword` 可省略，與 `PasswordUpdateRequest` 同一個型別）、`GoogleLinkRequest`（`code`、`state`）、`GoogleLinkChangeAuthorizationRequest`（`currentPassword` 必填，同一個型別）、`GoogleLinkChangeRequest`（`code`、`state`）、`EmailChangeRequest`（`newEmail`、`currentPassword` 可省略）、`EmailChangeResendRequest`（空物件 `{}`）；response 有 `ProfileData`（姓名、聯絡方式、本人頭像網址、遮住一部分的 Email、有沒有本地密碼、Google 連結狀態與顯示用 Email、部署能不能自行換 Email、還沒過期的待驗證變更）、`PendingEmailChangeData`（待驗證的新 Email 與重新寄送還要等幾秒，只回給本人）與 `NotificationPreferencesData`，同樣**不回**完整 Email、密碼雜湊、`google_subject` 與 `credential_version`。登入與帳號流程的 request 有 `LoginRequest`、`RefreshRequest`（一律是空物件 `{}`）、`GoogleSessionRequest`、`RegistrationRequest`（不收確認密碼與角色）、`RegistrationVerificationRequest`、`PasswordResetRequest`（只有 `email`）、`PasswordLinkCheckRequest`（只有 `token`）、`PasswordLinkRedemptionRequest`（`token`、`password`，不收確認密碼）、`EmailChangeVerificationRequest`（只有 `token`）；response 一律明列欄位（登入者自己的 `id`、`name`、`email`、`role`、`avatarUrl`；送出註冊只回正規化後的 `email`；申請重設的 `PasswordResetAcceptedData` 是空物件；檢查連結與用連結設定密碼只回連結用途 `purpose`），**不回** `hashed_password`、`google_subject`、`credential_version`、`is_seeder` 與登入狀態的識別碼。使用者管理的 `users.py`：列表的 `q`、`role`、`status`、`limit`、`offset` 由 router 逐一宣告（沒宣告的 query 參數被忽略，A2），共用的型別是 `UserListKeyword`（去前後空白後 0–254 字）、`AccountStatus`（`active`／`inactive`／`deleted`，回應與列表篩選用）與 `AccountStatusChange`（`active`／`inactive`，停用與啟用的 request 用）；request 有`UserCreateRequest` 與 `UserUpdateRequest`（`name`、`email`、`role`，沿用 `DisplayName`、`NormalizedEmail`）、`AccountStatusUpdateRequest`（`status`，型別是 `AccountStatusChange`）、`PasswordSetupMailRequest`（空物件 `{}`）；刪除沒有 request body；response 有 `ManagedUserData`（`id`、`name`（已刪除時 `null`）、完整 `email`（已刪除時 `null`）、`role`、`status`、`createdAt`、`isSeeder`、`passwordSetupPending`、`setupMailUnsent`、`deletedCode`（只有已刪除時是 6 個字元的短碼））、`CreatedUserData`、`UpdatedUserData`、`PasswordSetupMailData` 與 `AccountChangeData`，同樣不回密碼雜湊、`google_subject`、`google_email`、`credential_version`、聯絡方式與任何連結 |
@@ -3491,7 +3491,7 @@ sequenceDiagram
 
 ### 標記作業資料
 
-03-03 的推進試標與正式標記、未指派的標記作業，04-01 標記清單與 04-02 標記工作區共用的九張表，以 Alembic revision `4ae0a68be1b3` 落地：`run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`，與 `annotation` 組的 `annotation_record`、`annotation_history_event`；欄位與限制見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七。本節沒有端點：發布、作答、審核與評分工作的寫入由各自的功能接上；目前用到這些表的只有成員管理的兩個接縫。
+03-03 的推進試標與正式標記、未指派的標記作業，04-01 標記清單與 04-02 標記工作區共用的九張表，以 Alembic revision `4ae0a68be1b3` 落地：`run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`，與 `annotation` 組的 `annotation_record`、`annotation_history_event`；欄位與限制見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七。本節沒有端點：發布、作答與審核的寫入由各自的功能接上；目前用到這些表的是成員管理的兩個接縫，以及寫 `submission` 與回合計算狀態的 [§試標 IAA 計算](#試標-iaa-計算)。
 
 - **交接處理器**：`service/annotation_work.py` 的 `AnnotatorWorkRelease` 實作 `MembershipLapseHandler`，登錄在 `MEMBERSHIP_LAPSE_HANDLERS`。任務角色不是標記員時什麼都不做；是標記員時，在成員異動的交易裡依序：鎖住他在未關閉週期裡受派的名額（`lock_held_assignments`，PostgreSQL 是依 `id` 排序的 `SELECT … FOR UPDATE OF task_annotation_assignment`，SQLite 不產生子句、本來就是整個檔案的寫入鎖；鎖的順序見 [§已知限制](#已知限制)），把他在未關閉週期裡 `saved` 的紀錄轉 `abandoned`、寫 `abandoned_at`（`abandon_drafts`），再把他在未關閉週期裡、沒有已提交紀錄的名額受派者改成空值、`updated_at` 改成這次異動的時間（`release_unsubmitted`，以 `NOT EXISTS` 排除已提交的名額）。「未關閉週期」是 `task_run_id IN`（同任務、週期 `closed_at IS NULL` 的 run）。已提交的名額保留受派者，前任的紀錄保留原作者；不寫歷程事件、稽核或 `last_activity_at`。先鎖再寫，是讓之後的兩個寫入在鎖到之後才開始、取新的快照，`release_unsubmitted` 的 `NOT EXISTS` 才看得到等鎖期間提交的紀錄；PostgreSQL 的並發測試在拿掉這一步時會失敗。不 commit、不 rollback，例外照原樣丟出，成員異動整筆 rollback。停用與移除的後果相同，只作用在那一列成員資格，同一個人的其他角色不動。
 - **數字來源**：`service/workload.py` 的 `RecordedWorkload` 實作 `TaskWorkloadReader`，模組層常數 `TASK_WORKLOAD` 指向它。`open_work` 的 `open_annotations` 是這位成員在未關閉週期裡受派、還沒有已提交紀錄的名額數（`AnnotationWorkRepository.open_annotation_counts` 的一個 `GROUP BY` 查詢，每個要求的 id 都有值，`membership_ids` 是空集合時不查詢），`pending_reviews`、`completed_reviews` 是 0；`review_pools` 三個數都是 0。審核那一側的數字由審核的功能換掉。
@@ -3577,6 +3577,150 @@ classDiagram
 
 其餘七個 model 的欄位見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七，表與表的 FK 見[候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)。
 
+### 試標 IAA 計算
+
+試標完成後，把那一個回合的 IAA 排進 `scoring` 佇列計算。結果存進 `task_trial_iaa_result`，回合的 `iaa_computation_status` 說算完沒。本節沒有端點；呼叫排入、重試與派送的是推進任務狀態的功能，它還沒有程式，所以目前只有測試會呼叫。
+
+- **介面**：`IaaCalculator.calculate(db, request)` 一次算一個回合的一種輸出類型，回一個有限數值，或「無法計算」加原因代碼；算不成時丟 `TransientIaaError` 或 `PermanentIaaError`。指標名稱、門檻與達標判定不在介面裡，標準答案也不在。
+- **選實作**：由 `output_types.json` 每一項的選填欄 `iaa_calculator` 指名，程式不依輸出類型分支；目前沒有任何一種指名。`IAA_STAND_IN_ENABLED` 為 `true` 時全部改用替身。都沒有時是永久性失敗 `calculator_unavailable`。
+- **替身**：一律回「無法計算」、原因 `stand_in`、`algorithm_version` 是 `stand-in/1`，不產生數值。
+- **算哪些**：回合所屬發布週期凍結的設定版本的 `outputs[]`，依原順序全部計算；`output_configs` 裡同一個 key 的片段原樣交給實作。
+- **狀態一起推進**：`submission.status` 轉 `done`、回合轉 `done`、結果 upsert 依這個順序在同一個交易；轉 `failed` 時工作與回合也在同一個交易，不寫結果。每一步都是條件式 `UPDATE`，改不到列就是過期的嘗試，整筆 rollback。
+- **計算期間沒有開著的交易**：`run` 讀完要算什麼之後 rollback 一次，全部算完、寫入之前再 rollback 一次，實作自己的查詢不會讓交易一直開著。
+- **派送**：`request`、`retry` 不 commit；回合不屬於任務或還沒結束時，`request` 丟 `ValueError`。`dispatch` 在呼叫端 commit 之後呼叫，送不進佇列時把還在等待的工作與回合記為算失敗，不丟例外；資料庫也寫不進去（`SQLAlchemyError`、`OSError`、`TimeoutError`）時只記一行 `ERROR`。訊息只帶 `submission_id`，訊息的識別也是它。
+- **重試**：實作丟的 `TransientIaaError`、軟上限到達、資料庫連線中斷與寫入衝突是暫時性失敗，依 60、180、540 秒最多重試三次，期間工作是 `running`、回合是 `pending`；重試在工作的 session 關閉之後才送出，排不回佇列（Celery 丟 `Reject`）時立即記為算失敗 `queue_unavailable`；其他沒預期的例外是永久性失敗。單次軟上限 270 秒、硬上限 300 秒。算失敗之後的人工重試另建一份工作，只收任務最新一個已結束的回合。
+- **收尾**：每日工作 `fail_overdue_iaa_jobs` 把建立滿一小時還沒結束的工作記為 `overdue`，每份一個交易、一次最多 500 份。
+- **失敗代碼**：`queue_unavailable`（含自動重試排不回佇列）、`calculator_unavailable`、`round_unavailable`、`retries_exhausted`、`overdue`、`internal_error`，以及實作給的代碼（`^[a-z][a-z0-9_]{0,63}$`）。
+- **log**：logger `app.modules.task.iaa` 只寫 `iaaJob`（工作識別）、`outcome`（`queued`、`queue_unavailable`、`stale`、`done`、`retry`、`failed`）、`attempt`、`reason`（代碼；失敗寫不進資料庫時是 `not_recorded`）與 `excType`；每日工作寫 `iaaOverdue failed=<n> complete=<布林>`。
+- **答案隔離**：標記員能到達的端點都不讀這裡的狀態與結果；佇列訊息、失敗代碼與 log 不含作答。
+
+| 回合狀態 | 最新一份工作 | 意思 |
+| :--- | :--- | :--- |
+| `pending` | 沒有 | 回合還沒結束，不能說成計算中 |
+| `pending` | `pending` | 已排入 |
+| `pending` | `running` | 正在算，含等待自動重試 |
+| `done` | `done` | 算完，一定有結果列 |
+| `failed` | `failed` | 算失敗，沒有結果列 |
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| 計算介面 | `iaa_calculation.py` | `IaaCalculator`（Protocol）、`IaaRound`、`IaaRequest`、`IaaOutcome`、`IaaTicket`、兩個沒有文字的錯誤、失敗代碼、task 名稱與 `attempt_key`；log 用的 `IAA_LOGGER_NAME`、`NOT_RECORDED` 與 `exc_type_name` |
+| 計算介面 | `iaa_calculators.py`、`iaa_stand_in.py` | `IaaCalculatorSelector(catalog, calculators, *, stand_in_enabled).for_output(output_key)`、`selector_for(settings)`（task 唯一的建構點）；`StandInIaaCalculator` |
+| Service | `service/iaa_schedule.py` | `IaaScheduleService`（API 端，非同步 session）：`request`、`retry`、`dispatch`；`IaaDispatchStatus` 是 `QUEUED`、`ALREADY_REQUESTED`、`QUEUE_UNAVAILABLE` |
+| Service | `service/iaa_computation.py` | `IaaComputationService`（worker 端，同步 session）：`run` 回 `IaaRunOutcome`（`DONE`、`STALE`）或丟兩個錯誤之一，`fail` 由等待中與正在算改起 |
+| Service | `service/iaa_overdue.py` | `IaaOverdueService.run()` 回 `IaaOverdueOutcome`（份數、是否做完） |
+| Task | `tasks.py` | `compute_round_iaa(submission_id)` 走 `scoring`，只管 session、重試與 log；`fail_overdue_iaa_jobs()` 走 `default`。`app/main.py` 也 import 這個模組，API 行程才拿得到 task 物件來派送（以名稱送出不理會行程內執行） |
+| Repository | `repository/iaa_jobs.py` | `AsyncIaaJobRepository`、`IaaJobRepository`，共用同一組 SQL 建構函式；`IaaRunRow`、`IaaJobValues`、`IaaJobContext`（只含純值）、`IaaResultValues` 也在這個檔 |
+| Models | `models/trial_iaa_results.py` | `TaskTrialIaaResult` |
+
+```mermaid
+classDiagram
+  direction LR
+  class IaaScheduleService {
+    <<service iaa_schedule.py>>
+    +request(task_id UUID, round_id UUID, membership_id UUID) IaaTicket
+    +retry(task_id UUID, membership_id UUID) IaaTicket | None
+    +dispatch(ticket IaaTicket) IaaDispatchStatus
+  }
+  class compute_round_iaa {
+    <<celery task tasks.py>>
+    +compute_round_iaa(self Task, submission_id str) None
+  }
+  class IaaComputationService {
+    <<service iaa_computation.py>>
+    +run(submission_id UUID, celery_task_id str | None) IaaRunOutcome
+    +fail(submission_id UUID, code str) bool
+  }
+  class fail_overdue_iaa_jobs {
+    <<celery task tasks.py>>
+    +fail_overdue_iaa_jobs(self Task) None
+  }
+  class IaaOverdueService {
+    <<service iaa_overdue.py>>
+    +run() IaaOverdueOutcome
+  }
+  class IaaCalculatorSelector {
+    <<iaa_calculators.py>>
+    +for_output(output_key str) IaaCalculator
+  }
+  class IaaCalculator {
+    <<Protocol iaa_calculation.py>>
+    +algorithm_version str
+    +calculate(db Session, request IaaRequest) IaaOutcome
+  }
+  class StandInIaaCalculator {
+    <<iaa_stand_in.py>>
+  }
+  class AsyncIaaJobRepository {
+    <<repository iaa_jobs.py>>
+    +dry_run_of(task_id UUID, round_id UUID) IaaRunRow | None
+    +latest_ended_round(task_id UUID) IaaRunRow | None
+    +requeue_failed_round(round_id UUID) bool
+    +next_attempt(run_id UUID) int
+    +add_job(values IaaJobValues) IaaTicket
+    +fail_job(submission_id UUID, from_statuses Collection~str~, code str, at datetime) bool
+  }
+  class IaaJobRepository {
+    <<repository iaa_jobs.py>>
+    +start(submission_id UUID, celery_task_id str | None, at datetime) bool
+    +context(submission_id UUID) IaaJobContext | None
+    +complete(context IaaJobContext, result IaaResultValues, at datetime) bool
+    +fail_job(submission_id UUID, from_statuses Collection~str~, code str, at datetime) bool
+    +overdue(before datetime, limit int) list~UUID~
+  }
+  class TaskTrialIaaResult {
+    <<model trial_iaa_results.py>>
+    +trial_round_id UUID
+    +result_schema_version int
+    +algorithm_version str
+    +input_digest str
+    +result_payload dict
+    +computed_at datetime
+  }
+  IaaScheduleService --> AsyncIaaJobRepository
+  IaaScheduleService ..> compute_round_iaa : apply_async(queue=scoring)
+  compute_round_iaa --> IaaComputationService
+  IaaComputationService --> IaaCalculatorSelector
+  IaaComputationService --> IaaJobRepository
+  fail_overdue_iaa_jobs --> IaaOverdueService
+  IaaOverdueService --> IaaJobRepository
+  IaaCalculatorSelector ..> IaaCalculator
+  StandInIaaCalculator ..|> IaaCalculator
+  IaaJobRepository ..> TaskTrialIaaResult
+```
+
+#### 試標完成時排入計算，結果與算完同時生效
+
+```mermaid
+sequenceDiagram
+  participant C as 呼叫端 service
+  participant S as IaaScheduleService
+  participant DB
+  participant Q as 佇列 scoring
+  participant T as compute_round_iaa
+  participant W as IaaComputationService
+  C->>S: request（在任務狀態轉換的交易裡）
+  S->>DB: INSERT submission（iaa:1，重複時不建第二份）
+  C->>DB: COMMIT
+  C->>S: dispatch
+  S->>Q: apply_async(submission_id)
+  alt 送不進佇列
+    S->>DB: 工作與回合 → failed，COMMIT
+  else 已排入
+    Q->>T: submission_id
+    T->>W: run
+    W->>DB: 工作 → running，COMMIT
+    W->>W: 逐輸出類型計算
+    alt 每一種都有確定結果
+      W->>DB: 工作 done、回合 done、結果 upsert，COMMIT
+    else 暫時性失敗，還能重試
+      T->>Q: retry（60、180、540 秒）
+    else 永久性失敗或重試用盡
+      W->>DB: 工作與回合 → failed，COMMIT
+    end
+  end
+```
+
 ## 後端基礎建設
 
 `app/core/` 放換一個業務也照樣需要的東西，業務邏輯一律在 `app/modules/<module>/`；理由見 [ADR-003 的 D3](../../development/adr/003-backend-architecture.mdx#d3-後端採模組內分層)。
@@ -3631,8 +3775,8 @@ backend/
 | :--- | :--- | :--- |
 | `config.py` | 唯一的設定入口，三層見 [§設定](#設定) | `DatabaseSettings`（含 `async_database_url()`、`sync_database_url()`）、`WorkerSettings`（含 `upload_storage_root`、`daily_jobs_utc_time`、`mail_configured()`、`resend_base_url()`、`broker_url()`、`result_backend_url()`）、`Settings`（含 `google_configured()`、登入失敗計數用的 `lockout_redis_url()`）、`load_settings`、`ConfigError`、`DEFAULT_RESEND_API_BASE_URL`、`DEFAULT_DAILY_JOBS_UTC_TIME`（`18:00`） |
 | `config_shapes.py` | 設定值的格式判斷，只回真假或改寫已驗過的值，不丟例外、不碰設定值的訊息；`config.py` 的 validator 把假轉成點名變數的 `ConfigError` | `is_plain_origin`、`is_plain_base_url`（`allow_path` 決定可否帶路徑前綴）、`is_plain_redis_url`、`is_plain_utc_time`（恰好 `HH:MM`，`00:00`～`23:59`）、`with_redis_database`、`is_trusted_proxy_entry` |
-| `celery_app.py` | 建 Celery app：佇列、序列化、逾時、eager 開關與 log 接線；時區固定 UTC（`timezone="UTC"`、`enable_utc=True`），beat 至少每 60 秒醒一次（`beat_max_loop_interval=60`）；不 import 任何 task，也不帶 `beat_schedule`（由組裝點帶入）；worker 行程結束時釋放本行程的資料庫連線 | `create_celery_app(settings)`、`LabelSuiteCelery`（記著建它的設定）、`settings_of(app)`、`worker_database`（`LabelSuiteCelery` 的屬性，延遲建立的 `WorkerDatabase`）、`database_of(app)`、`worker_session(app)`（讀寫資料庫的 task 取同步 session 的公開入口，見 [§背景工作與寄信](#背景工作與寄信)）、`QUEUE_DEFAULT`（`default`）、`QUEUE_SCORING`（`scoring`） |
-| `db.py` | 非同步與同步兩種 engine、request session、declarative base、driver 寫入衝突辨識、判斷 session 是不是 core 交出的那一種；時間欄位一律存 UTC | `create_engine`、`create_sync_engine`、`create_sessionmaker`、`get_db`、`is_core_session`（core 的 session 契約：`get_db` 交出確切的 `AsyncSession`、`WorkerDatabase.session()` 交出確切的 `Session`，`kind` 為 `"request"`／`"worker"`，以確切型別判定，代理與子類別判為否，不丟例外、不碰 I/O）、`is_write_conflict`、`SQLITE_BUSY_TIMEOUT_SECONDS`（5）、`Base`、`NAMING_CONVENTION`、`UtcDateTime`（SQLite 讀回的時間沒有時區，這個型別在讀寫時補成 UTC） |
+| `celery_app.py` | 建 Celery app：佇列、序列化、逾時、eager 開關與 log 接線；時區固定 UTC（`timezone="UTC"`、`enable_utc=True`），beat 至少每 60 秒醒一次（`beat_max_loop_interval=60`）；不 import 任何 task，也不帶 `beat_schedule`（由組裝點帶入）；worker 行程結束時釋放本行程的資料庫連線 | `create_celery_app(settings)`、`LabelSuiteCelery`（記著建它的設定）、`settings_of(app)`、`worker_database`（`LabelSuiteCelery` 的屬性，延遲建立的 `WorkerDatabase`）、`database_of(app)`、`worker_session(app)`（讀寫資料庫的 task 取同步 session 的公開入口，見 [§背景工作與寄信](#背景工作與寄信)）、`QUEUE_DEFAULT`（`default`）、`QUEUE_SCORING`（`scoring`）、`QUEUE_ERRORS`（送出訊息時代表佇列連不上的例外型別，`MailService` 與 `IaaScheduleService` 都接這一組） |
+| `db.py` | 非同步與同步兩種 engine、request session、declarative base、driver 寫入衝突辨識、判斷 session 是不是 core 交出的那一種、依 dialect 選原生 `INSERT`；時間欄位一律存 UTC | `create_engine`、`create_sync_engine`、`create_sessionmaker`、`get_db`、`is_core_session`（core 的 session 契約：`get_db` 交出確切的 `AsyncSession`、`WorkerDatabase.session()` 交出確切的 `Session`，`kind` 為 `"request"`／`"worker"`，以確切型別判定，代理與子類別判為否，不丟例外、不碰 I/O）、`is_write_conflict`、`dialect_insert(session, model)`（回 SQLite 或 PostgreSQL 的 `Insert`，可接 `ON CONFLICT`；其他 dialect 丟 `RuntimeError("unsupported_database")`）、`SQLITE_BUSY_TIMEOUT_SECONDS`（5）、`Base`、`NAMING_CONVENTION`、`UtcDateTime`（SQLite 讀回的時間沒有時區，這個型別在讀寫時補成 UTC） |
 | `worker_db.py` | worker 行程的同步資料庫；session 行為見 [§資料庫雙層](#資料庫雙層) | `WorkerDatabase`、`session()`、`dispose()`、`engine` |
 | `schemas.py` | 共用 schema 基底、外層、分頁 | `RequestModel`、`ResponseModel`、`ApiResponse`、`ErrorResponse`、`ErrorDetail`、`PaginatedResponse`、`PaginationParams` |
 | `envelope.py` | 組成功與錯誤外層；correlation id 的 contextvar | `ok`、`success`、`error_response`、`current_trace_id` |
@@ -4034,6 +4178,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | 寄信紀錄只寫 `mailId`、`kind`、`mode`、`outcome`、`attempt`／`attempts`、`reason`（固定字彙：`status_<狀態碼>`、`timeout`、`connect_error`、`retries_exhausted`、`not_configured_in_worker`）、`excType` 與 `providerMessageId`（只收 `[A-Za-z0-9._-]`，否則寫 `-`）；不寫收件者（含網域）、主旨、內文、連結、寄件人、金鑰、寄信服務回應的本文與佇列位址。排不進佇列時不帶 `exc_info`，例外型別手寫進 `excType` | `MailService`、`send_mail`、`ResendTransport` |
 | 寄信入口的錯誤都沒有文字（`args` 是空的），丟出時 `from None`，Celery 的 `Retry in 60s: <exc>` 與失敗紀錄因此印不出內容；排入時與每次重試重新排入時都帶 `argsrepr="()"`、`kwargsrepr="{redacted}"`（常數 `ARGS_REPR`、`KWARGS_REPR` 只定義在 `app/mail/tasks.py`；Celery 的 `retry` 不會沿用第一次的值，所以重試要自己再帶），worker 的收件紀錄、事件與 log 看不到參數，`inspect active`、`scheduled`、`reserved` 讀原始參數，仍會印出；能下 inspect 的人本來就讀得到 Redis，而 Redis 不對外發布埠；`ignore_result=True`，result backend 不存寄信資料 | `app/mail/errors.py`、`MailService.enqueue`、`send_mail` |
 | `REDIS_URL` 可能帶帳密，不出現在設定的 `repr` | `WorkerSettings` |
+| 試標 IAA 的紀錄只寫 `iaaJob`、`outcome`、`attempt`、`reason`（代碼）與 `excType`，不寫任務、成員、作答、設定內容、算出的數值與例外文字；每日工作只寫 `iaaOverdue` 的兩個欄位。計算的兩個錯誤沒有文字，未預期的例外只留型別 | `IaaScheduleService`、`app/modules/task/tasks.py` |
 | 每日清除只寫一行 `accountRetention=<種類> removed=… scrubbed=… batches=… complete=…`，全是數量，不寫登入狀態或帳號的識別碼、Email 與來源位址 | `app/modules/account/tasks.py` 的 `outcome_line` |
 | 登入失敗計數連不上時只寫一行 `WARNING` `loginLockout=unavailable step=admit 或 step=succeeded、excType=型別名稱`，不含 Email、來源位址、計數鍵與 Redis 位址；store 丟的錯誤沒有文字，以 `from None` 丟掉原例外，只留原例外的類別 | `LoginLockoutService`、`RedisLoginFailureStore` |
 | worker 不裝 Celery 自己的 handler（`worker_hijack_root_logger=False`），`setup_logging` signal 改呼叫 `configure_logging`，worker 的紀錄和 API 一樣是一行 `key=value`、`traceId=-` | `create_celery_app` |
@@ -4085,6 +4230,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | `RESEND_API_BASE_URL` | worker | 否 | 寄信服務的位址覆寫，供本機與 e2e 的收信替身使用：`http(s)://host[:port]`，不得帶路徑、查詢字串、fragment、帳密或空白，結尾的 `/` 去掉；沒設或空字串時欄位為 `None`，`resend_base_url()` 回正式位址 `https://api.resend.com`；`ResendTransport` 以 `resend_base_url()` 組出 `{位址}/emails`。只在非正式層可覆寫：有設 `DATABASE_URL` 時有值（包括正式位址本身）就 `ConfigError`；兩層編排檔都不傳它 |
 | `REDIS_URL` | worker | 否 | `redis://` 或 `rediss://` 加主機，可帶埠、帳密與查詢字串，路徑只能是空的或 `/`（不得帶資料庫編號），預設 `redis://localhost:6379`；佇列用 `/0`、工作結果用 `/1`（`broker_url()`、`result_backend_url()` 推導，保留查詢字串），`/2` 給登入失敗計數與現有密碼嘗試次數（`Settings.lockout_redis_url()` 推導，只有 API 用；兩種計數的鍵前綴不同）。不出現在 `repr` |
 | `CELERY_TASK_ALWAYS_EAGER` | worker | 否 | 布林，預設 `false`；`true` 時背景工作在呼叫的行程內同步執行、不經佇列。有設 `DATABASE_URL` 時為 `true` 就 `ConfigError`，所以只有 Lite 層能開；兩層編排檔都不傳它 |
+| `IAA_STAND_IN_ENABLED` | worker | 否 | 布林，預設 `false`；`true` 時試標 IAA 一律用替身，結果都是「無法計算」。有設 `DATABASE_URL` 時為 `true` 就 `ConfigError`，所以只有 Lite 層能開；`docker-compose.yml` 以 `${IAA_STAND_IN_ENABLED:-false}` 傳給 `backend` 與 `worker`（不傳 `scheduler`），`docker-compose.prod.yml` 不傳它，主機環境裡的值在那裡被忽略。沒開而輸出類型又沒有可用的算法時，回合記為算失敗，不自動重試，見 [§試標 IAA 計算](#試標-iaa-計算) |
 | `DAILY_JOBS_UTC_TIME` | worker | 否 | 每日觸發時刻，以 UTC 計、恰好 `HH:MM`（`00:00`～`23:59`，不接受秒、時區後綴、單位數小時、前後空白或換行），預設 `18:00`（台灣時間 02:00），所有每日工作共用；不合法時 `ConfigError`「`DAILY_JOBS_UTC_TIME: must be HH:MM in UTC (00:00-23:59)`」，不回顯值。只有 `scheduler` 的值有作用，兩層編排檔只傳給 `scheduler`；其他行程沒帶時用預設、照樣驗證 |
 
 變數名沒有前綴；`AUTH_SECRET`、三個 `GOOGLE_*`、`RESEND_API_KEY`、`MAIL_FROM`、`PUBLIC_BASE_URL` 與 `RESEND_API_BASE_URL` 的空字串等同沒設，`REDIS_URL` 與 `DAILY_JOBS_UTC_TIME` 的空字串套用預設值（Compose 以 `${VAR:-}` 傳入沒設的變數）。驗證失敗時 `ConfigError` 一行列一個「變數名：原因」，不含設定值。
@@ -4098,6 +4244,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | session | `get_db` 一個請求開一個 `AsyncSession`；發生例外時 rollback 再往外拋，**從不 commit**，交易由 service 負責。worker：一個 task 一個同步 `Session`，經 `worker_session(self.app)` 取得；入口同樣不 commit，`Exception` 時 rollback 後原樣往上丟，結束時 close、連線回到 pool，task 自己在需要的地方 commit（一個 task 可 commit 多次）。API 的 `AsyncSession` 與 worker 的 `Session` 各有自己的 engine，不共用 |
 | model | 繼承 `core.db.Base`，放在 `app/modules/<module>/models.py`；超過 B11 上限時可改為同名 `models/` 套件並從 `__init__.py` re-export；Alembic 自動載入，不必改 `env.py` |
 | 約束命名 | `Base.metadata` 帶固定的命名慣例，SQLite 重建表時 batch migration 才找得到約束 |
+| `ON CONFLICT` | 需要 upsert 或「已存在就不寫」時用 `core.db.dialect_insert`，它依 session 的 dialect 回原生 `INSERT`；目前是 `account` 的頭像候選與 `task` 的 IAA 工作與結果在用 |
 | 延後的 FK | 兩張表互相參照時（例如 `task` 與 `task_config_version`），其中一個方向是 `DEFERRABLE INITIALLY DEFERRED` 的 FK，刪除行為只能是 NO ACTION（PostgreSQL 的 RESTRICT 不能延後）。migration 依資料庫分兩條路、都不重建表：PostgreSQL 先建兩張表，再 `ALTER TABLE … ADD CONSTRAINT`，`downgrade` 先拿掉這個 FK 再刪表；SQLite 建表時就把 FK 寫進去（SQLite 允許指向還沒建立的表），`downgrade` 依序刪表，延後的 FK 在提交時才檢查。不用 batch 重建，因為 SQLite 重建一張已被別的表以 RESTRICT 指向、又有列的表時，刪掉舊表那一步會失敗。model 端同一個 FK 設 `use_alter=True`，`Base.metadata` 的排序與 ORM 寫入順序才不會因循環而報錯；寫入時兩邊在同一個交易裡寫完，提交時才檢查 |
 | migration | `render_as_batch` 一律開啟，一份 migration 兩種資料庫都能跑；目前有空的基準 revision `0dfb129ee036` 與建立 `account` 三張表的 `7bf0f909ce8f` |
 
@@ -4178,7 +4325,7 @@ cd backend && uv run python -m app.scripts.export_openapi
 | `app/mail/errors.py` | `MailDeliveryError` 與它的子類 `TransientMailError`（`reason`）、`PermanentMailError`（`provider_status`、`reason`）、`MailQueueUnavailableError`；全都沒有文字，也不繼承 `AppError`：消費者自己決定要回什麼 |
 | `app/mail/unsent_link.py` | `record_unsent_link(kind, link)` 寫進專用 logger `app.mail.unsent_link`，見 [§log 安全規則](#log-安全規則) |
 | `app/core/celery_app.py` | `create_celery_app(settings)` 建 Celery app，見下表；不 import 任何 task |
-| `app/worker.py` | worker 與 beat 的組裝入口：`load_settings(WorkerSettings)`、`create_celery_app`、`include` 帶入 `TASK_MODULES`（`app.mail.tasks`、`app.scheduler.tasks`），並接上每日排程，見 [§每日排程](#每日排程) |
+| `app/worker.py` | worker 與 beat 的組裝入口：`load_settings(WorkerSettings)`、`create_celery_app`、`include` 帶入 `TASK_MODULES`（`app.mail.tasks`、`app.scheduler.tasks`、`app.modules.account.tasks`、`app.modules.task.tasks`），並接上每日排程，見 [§每日排程](#每日排程) |
 
 ```mermaid
 classDiagram
@@ -4407,6 +4554,7 @@ flowchart TD
 | 觀測 | `app/scheduler/observability.py` | `install_daily_job_log(jobs)` 接 `task_prerun`、`task_success`、`task_retry`、`task_failure` 四個 signal，只對登記的 task 寫 `dailyJob=` 行；在 `celery.app.trace` 與 `celery.beat` 掛 logging filter，見 [§log 安全規則](#log-安全規則)。重複呼叫以最後一次的清單為準 |
 | 共用基礎建設的每日工作 | `app/scheduler/tasks.py` | 兩支，都是 `ignore_result=True`、`max_retries=0`、不收參數。`daily_heartbeat` 不開資料庫，寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，證明「beat 送出、worker 執行」每天通過一次。`purge_audit_personal_data`（`bind=True`）以 `worker_session(self.app)` 開同步 Session、呼叫 `core.audit_retention.AuditPersonalDataPurge(db).run()`，寫一行只有計數的 `INFO` `auditRetention=personal_data cleared=<n> batches=<n> complete=<布林>`（`complete` 為 `true` 或 `false`）；時間上限用預設 270／300 秒，見 [§稽核紀錄](#稽核紀錄)。兩支都只 import `app.core`，契約 `Scheduler entry does not import modules` 照擋 |
 | 業務的每日工作 | `app/modules/account/tasks.py` | `account` 的六支維護工作：既有五支 `purge_*` 加 `reclaim_avatar_files`，以 `app.modules.account.tasks.<名稱>` 登記，時間上限用預設 270／300 秒；見 [§account](#account) |
+| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `fail_overdue_iaa_jobs`，`DAILY_JOBS` 的最後一列：把滿一小時沒結束的 IAA 計算記為算失敗，時間上限用預設 270／300 秒；見 [§試標 IAA 計算](#試標-iaa-計算) |
 | 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
 | 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
 
@@ -4566,6 +4714,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | `factories/accounts.py` | `add_user` 以 ORM 加真正的 argon2id 雜湊建立並 commit 一個帳號（`plain=None` 時沒有本地密碼），與 Seeder 指令寫入的方式相同；`sessions_of`、`tokens_of`、`reload_user` 重新讀回資料庫的狀態；`PLAIN` 是測試帳號的預設密碼 |
 | `factories/tasks.py` | `add_task` 以 ORM 在同一個交易裡寫一個任務與它的第一份設定版本並 commit（先預配置設定版本的 UUID，延後的 FK 在提交時才檢查），可指定名稱、狀態、第一份設定的內容、輸出類型（`outputs`，預設 `single_label`）、`updated_at` 與封存；`add_membership` 寫一筆任務成員資格，可指定角色與狀態。只有測試用，不放進 `app/`，也不隨 migration 寫入正式資料 |
 | `support/annotation_work.py` | 標記作業資料的整合測試共用：發布與提交還沒有入口，`add_run` 以 ORM 寫一個週期（可指定已關閉）與它的一個回合、快照與試標執行，`add_slot` 寫一筆執行項目與指派給指定成員資格（或未指派）的名額，`add_record` 寫一份草稿、已提交或已放棄的紀錄，每次都 commit；`slot`、`record` 結束目前的交易後讀回名額的受派者與紀錄的狀態。寫入無效列的結構測試另用 `tests/integration/annotation_work_rows.py` 的 Core `insert` |
+| `support/iaa.py` | 試標 IAA 的測試共用：`add_iaa_task`、`add_round`（已結束或未結束的回合）、`add_job` 寫資料，`round_state` 讀回已提交的回合、工作與結果；`ScriptedCalculator` 依序回數值、原因或例外，`scripted_selector`、`use_calculator` 把它接上；`worker_app` 建指向測試資料庫的 Celery app，`run_task` 在行程內跑一則訊息，`unreachable_database` 給真的連不上的資料庫設定，`lite_engine` 給固定用 SQLite 檔案的測試 |
 | `support/browser.py` | `Browser` 代表一台裝置：自己保存 cookie、以 `Cookie` 標頭送出（`__Host-` 加 `Secure` 的 cookie 不會被一般 cookie jar 送回 `http://testserver`），`csrf=True` 時像前端一樣把 CSRF cookie 複製到 `X-CSRF-Token`；另有 `set_cookies`、`cleared` 解析 `Set-Cookie` |
 | `support/authz.py` | 授權的測試替身，各自實作 `app.core.authz` 的 Protocol，直接交給 `Authorizer` 或放進 `app.state`：`FakePermissionMatrixProvider`（從 62 個初始格與版本 `1` 開始的記憶體內矩陣，可改格、刪列、拿掉版本）、`FakeTaskMembershipReader`（依 `task_id` 與 `user_id` 回固定的生效任務角色，沒登記的回空集合）、`RefusingCondition`（任一種 `ConditionKind`，一律丟指定的錯）與 `PassingCondition`（一律通過）；兩個條件替身都記下每次收到的 `AccessContext`。`Authorizer` 的單元測試用它們；任務範圍授權的整合測試改用 `factories/tasks.py` 寫進資料庫的成員資格，走 `create_app` 接上的 `TaskRoleReader`，第 4 步的業務條件仍靠條件替身 |
 | `authz_probe.py` | 授權的探測路由，由 `add_authz_probes(probe_router)` 直接加進 `probe.py` 的 `probe_router`（不用 `include_router`：FastAPI 0.165 把包含進來的 router 當成一個延遲展開的項目，`test_harness_parity.py` 的 `probe_paths()` 看不到它的路徑）。每個白名單的鍵各有平台、任務範圍（宣告 `taskId: UUID`）與帶作用角色三條路由，另有兩個白名單外的鍵（平台範圍的 `admin.unknown.view` 與任務範圍的 `task.unknown.view`，`unknown_key_path`、`unknown_task_key_path`）、六種會拒絕的附加條件、兩個都通過的條件、格為關時不該執行的條件，以及掛 `GroundTruthBarrier` 的兩條讀標準答案路由（`task.detail.view` 與 `annotation.annotate`，讓標記員能用他在 PRD 上限內的鍵走到第 4 步），以及一條回報一批任務任務層格的路由（`task_cells_path(key, task_ids)`：依序呼叫 `TaskRoleReader().active_roles_by_task` 與 `Authorizer.task_cells`，每個任務只回一個布林，讀取失敗時整個請求以 `500` 失敗）；`path` 輔助函式組出各自的網址 |
@@ -4592,6 +4741,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 本機開發（`pnpm run dev`）與 e2e 沒有 Redis | 登入失敗鎖定、現有密碼嘗試次數與換 Email 次數在那裡永遠放行，每次經過都寫一行 `loginLockout=unavailable`、`reauthLimit=unavailable` 或 `emailChangeLimit=unavailable` 的 `WARNING`；三種計數只由後端整合測試（假 store）與 CI 的 `backend-redis`（真 Redis）驗 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數) |
 | 引用登入狀態的判定只有預設實作 | `NoSessionReferences` 一律回「沒有引用」。指向 `account_session` 的兩張表裡，`annotation_history_event` 隨 [§標記作業資料](#標記作業資料) 落地但還沒有寫入者，`task_work_interval` 還沒落地，所以目前沒有任何列引用登入狀態，13 個月的清除照常整筆刪掉到期的登入狀態。兩張表的 FK 都是 `RESTRICT`：第一筆歷程事件寫入之後若 checker 還沒接上，刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | 第一個寫歷程事件的 change（標記工作區）在寫入之前實作 `SessionReferenceChecker` 並接線 |
 | 標記作業的鎖順序只靠約定 | PostgreSQL 上，碰到標記作業資料的寫入交易都要照同一個順序拿列鎖：`task` → `task_membership` → `task_annotation_assignment`（一次多列時依 `id` 遞增）→ `annotation_record`，可以跳過某一層、不可以倒過來。成員停用與移除的交接（[§標記作業資料](#標記作業資料)）照這個順序；之後的存草稿與提交要先更新受派者的 `task_membership.last_activity_at`，再 `SELECT … FOR UPDATE` 名額（同時確認受派者仍是自己，不是就拒絕），最後寫紀錄。倒過來會與交接互相等待而死結；沒有工具檢查這個順序。SQLite 是整個檔案的寫入鎖，不會死結 | 標記工作區的存草稿與提交各自的 change 照做；程式審查核對 |
+| 試標 IAA 還沒有真正的算法，寫入順序只靠約定 | 沒開替身的部署（正式層，與沒設的 Lite 層），試標回合都會落在算失敗，重試也一樣，只能退回草稿。鎖的順序接在上一列之後：`submission` → `task_trial_round` → `task_trial_iaa_result`；人工重試先改回合再新增工作，不等既有的工作列。遺失的工作最久約一天才顯示為失敗，因為每日工作一天只跑一次（[§試標 IAA 計算](#試標-iaa-計算)） | 05-02 逐型 IAA 的 change 補上算法；程式審查核對順序 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
 | 授權第 4 步的其餘業務條件（任務歸屬、狀態轉換本身的條件、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `task` 的 `TaskStatusCondition`（`TASK_DRAFT_ONLY` 掛在設定分頁只限草稿的寫入端點，`TASK_GUIDELINE_WRITABLE` 掛在標記說明的儲存），其餘種類只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點是 `task` 的 `getTask`、設定分頁的十個端點與成員管理的八個。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
@@ -4616,6 +4766,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 試標 IAA 計算已落地並依實作校正：`task` 加 [§試標 IAA 計算](#試標-iaa-計算)，計算介面、依設定選實作、替身、排入／重試／派送、背景計算與每日收尾照設計實作，結果落在 `task_trial_iaa_result`；`request_digest` 由 service 算好交給 repository，log 的共用名稱與例外型別的寫法放在 `iaa_calculation.py`，失敗寫不進資料庫時 `reason` 是 `not_recorded`；新設定 `IAA_STAND_IN_ENABLED` 只有 Lite 層能開，Lite 層編排檔傳入、預設 `false`，正式層編排檔不傳；每日工作加 `fail_overdue_iaa_jobs`；`core/celery_app.py` 公開 `QUEUE_ERRORS`、`core/db.py` 公開 `dialect_insert`；沒有新端點、沒有新的跨模組呼叫；[§已知限制](#已知限制) 加一列 | `QUEUE_ERRORS` 是 `app/mail/service.py` 的私有常數；`dialect_insert` 在 `account` 的 repository | [#767](https://github.com/label-suite/label-suite/issues/767) |
 | 2026-12-21 | 審核員的三個資料集格移出 PRD 上限已落地並依實作校正：`permissions.py` 三個鍵的審核員欄改為上限外、初始值為關，上限外的任務層格 26 格；資料修正 revision 為 `cb38db9c3dd0`，§admin 固定格段補上兩個 revision 編號；`admin`、`authz.py`、`task` 與 `dashboard` 的程式沒有改，分層表、Class 圖與 Sequence 圖和規劃相同（[§admin](#admin)） | 同日規劃列的「待實作後依程式校正」 | [ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-21 | 審核員的三個資料集格移出 PRD 上限（規劃，待實作後依程式校正）：`permissions.py` 的 `ceiling` 把審核員的 `dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view` 改為上限外、初始值改為關，上限外的任務層格共 26 格；`admin` 與 `authz.py` 不改程式；加第二個資料修正 revision 只處理這三格，不動 `62c090bfe99d`；沒有新端點，`task` 的任務角色摘要與 `dashboard` 的入口格都不改（[§admin](#admin)） | 本節同日前的「23 格」 | [ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-18 | 標記作業資料已落地並依實作校正：九張表以 revision `4ae0a68be1b3` 落地；`AnnotatorWorkRelease` 登錄進 `MEMBERSHIP_LAPSE_HANDLERS`、`RecordedWorkload` 是 `TASK_WORKLOAD`、`current_record` 是標記員讀自己作答的出口；「未關閉週期」以 `task_run_id IN` 子查詢表示；`abandon_drafts` 只轉 `saved` 的紀錄，`release_unsubmitted` 同時寫名額的 `updated_at`；`AnnotationRecordRow.status` 是 `AnnotationRecordStatus`；§預定模組與資料表歸屬、§task 的 Models 列、§03-03 成員管理 的交接點、數字來源、分層表、Class 圖與 Sequence 圖、§標記作業資料、§測試輔助（加 `support/annotation_work.py`）與 §已知限制 改成現況（[§標記作業資料](#標記作業資料)、[§03-03 成員管理](#03-03-成員管理)、[§已知限制](#已知限制)） | 同日規劃列的「待實作後依程式校正」與各處「規劃中」；§已知限制「交接處理器目前是空的、`TASK_WORKLOAD` 一律回零」 | [#772](https://github.com/label-suite/label-suite/issues/772) |

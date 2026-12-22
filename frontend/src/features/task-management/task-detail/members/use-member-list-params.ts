@@ -2,20 +2,14 @@
  * The member list's page and page size in the URL (task-members-settings design
  * D12; ui-design §網址狀態; spec task-members 「成員清單的頁碼記在網址的 mm_page
  * 與 mm_limit」): `mm_page` and `mm_limit` through the shared page parameters'
- * prefix option, every write replacing the history entry. An invalid value is
- * replaced away as soon as the tab is drawn; a page past the last one is
- * replaced away once the list's total is known (S71). Other parameters stay.
- * Only member management mounts this hook, so other tabs keep any `mm_*`.
+ * prefix option, which replaces an invalid value away as soon as the tab is
+ * drawn and replaces the history entry on every write; a page past the last
+ * one is replaced away once the list's total is known (S71). Other parameters
+ * stay. Only member management mounts this hook, so other tabs keep any `mm_*`.
  */
-import { useCallback, useEffect } from "react";
-import { useSearchParams } from "react-router";
+import { useCallback } from "react";
 
-import {
-  readPageParams,
-  usePageParams,
-  writePageParams,
-  type PageParamsControl,
-} from "@/lib/use-page-params";
+import { usePageParams, type PageParamsControl } from "@/lib/use-page-params";
 
 /** The URL prefix of the member list's parameters. */
 export const MEMBER_LIST_PREFIX = "mm_";
@@ -29,19 +23,7 @@ export interface MemberListParams extends PageParamsControl {
 /** Reads and writes `mm_page` and `mm_limit`, tidying invalid values away. */
 export function useMemberListParams(): MemberListParams {
   const control = usePageParams({ prefix: MEMBER_LIST_PREFIX });
-  const [search, setSearch] = useSearchParams();
   const { params, setPage } = control;
-
-  const raw = search.toString();
-  useEffect(() => {
-    const current = new URLSearchParams(raw);
-    const tidy = writePageParams(
-      current,
-      readPageParams(current, MEMBER_LIST_PREFIX),
-      MEMBER_LIST_PREFIX,
-    );
-    if (tidy.toString() !== current.toString()) setSearch(tidy, { replace: true });
-  }, [raw, setSearch]);
 
   const fitTotal = useCallback(
     (total: number) => {

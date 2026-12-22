@@ -29,9 +29,9 @@ e2e 測試 SHALL 放在根目錄 `e2e/`，是根目錄 pnpm 工作區的一個�
 
 ### Requirement: 位址設定只集中在一處
 
-前端與後端的位址與跑法 SHALL 只由 e2e 設定檔讀取三個環境變數（`E2E_BASE_URL`、`E2E_API_URL`、`E2E_TARGET`）決定，未設定時的本機預設值 MUST 只寫在該設定檔一處。`E2E_TARGET` 為 `compose` 時 SHALL 對準 `E2E_BASE_URL` 所指的既有公開入口、不自起任何伺服器；此時 `E2E_BASE_URL` 未設或為空 MUST 以錯誤結束，MUST NOT 退回預設值。spec 檔 MUST 以相對路徑導覽，MUST NOT 含主機名稱或埠號。
+前端與後端的位址與跑法 SHALL 只由 e2e 設定檔讀取四個環境變數（`E2E_BASE_URL`、`E2E_API_URL`、`E2E_TARGET`、`E2E_WITHOUT_CHROMIUM`）決定，未設定時的本機預設值 MUST 只寫在該設定檔一處。`E2E_TARGET` 為 `compose` 時 SHALL 對準 `E2E_BASE_URL` 所指的既有公開入口、不自起任何伺服器；此時 `E2E_BASE_URL` 未設或為空 MUST 以錯誤結束，MUST NOT 退回預設值。`E2E_WITHOUT_CHROMIUM` 為 `true` 時，會改權限矩陣的專案 SHALL 接在 `setup` 之後依原順序執行，不先執行 `chromium` 專案；未設時 SHALL 接在 `chromium` 之後。spec 檔 MUST 以相對路徑導覽，MUST NOT 含主機名稱或埠號。
 
-來源：testing-agent-rules T8；ADR-007 D4；nginx-security-headers clarification Q4、system-design D5。
+來源：testing-agent-rules T8；ADR-007 D4；nginx-security-headers clarification Q4、system-design D5；Issue #1165。
 
 #### Scenario: spec 不含主機與埠
 
@@ -52,6 +52,11 @@ e2e 測試 SHALL 放在根目錄 `e2e/`，是根目錄 pnpm 工作區的一個�
 
 - **WHEN** 只設 `E2E_TARGET=compose`、不設 `E2E_BASE_URL`，執行 `pnpm --filter e2e test`
 - **THEN** 指令在執行任何旅程之前以非 0 結束，錯誤訊息含 `E2E_BASE_URL`，沒有連到 `http://localhost:5173`
+
+#### Scenario: 單獨執行會改權限矩陣的專案
+
+- **WHEN** 設 `E2E_WITHOUT_CHROMIUM=true`，執行 `pnpm --filter e2e exec playwright test --list --project=matrix-corrupt`
+- **THEN** 列出 `setup`、`matrix-exclusive`、`matrix-ceiling`、`matrix-corrupt` 的測試，沒有 `chromium` 的測試
 
 ### Requirement: 介面語言固定為 zh-TW
 
@@ -333,3 +338,24 @@ e2e 套件中凡是在路由回呼內呼叫 `route.fetch()` 的 spec 檔，SHALL
 
 - **WHEN** 在本機對 `account/google-change.spec.ts` 與 `account/profile-avatar.spec.ts` 以 `--repeat-each=20 --retries=0` 執行
 - **THEN** 0 個失敗，輸出沒有 `Test ended`
+
+### Requirement: e2e 自起的後端打開 IAA 替身
+
+e2e 預設跑法自起的後端 SHALL 帶 `IAA_STAND_IN_ENABLED=true`，讓試標回合能走到算完；這個值 SHALL 寫在 e2e 設定檔，MUST NOT 讀自根目錄 `.env` 或執行時的環境。`E2E_TARGET=compose` 時 e2e 設定檔 MUST NOT 對容器傳入這個值。
+
+來源：testing-agent-rules T8；ADR-007 D4；iaa-calculation-interface clarification Q1；主規格 `runtime-config`「IAA 替身只在非正式層可開啟」。
+
+#### Scenario: e2e 自起的後端打開替身
+
+- **WHEN** 不設 `E2E_TARGET`，讀取 e2e 設定檔解析後的後端伺服器環境
+- **THEN** 環境中 `IAA_STAND_IN_ENABLED` 為 `true`
+
+#### Scenario: 執行時的環境不影響 e2e 的替身設定
+
+- **WHEN** 執行時的環境設 `IAA_STAND_IN_ENABLED=false`，不設 `E2E_TARGET`，讀取 e2e 設定檔解析後的後端伺服器環境
+- **THEN** 環境中 `IAA_STAND_IN_ENABLED` 仍為 `true`
+
+#### Scenario: 對準容器入口時不帶替身設定
+
+- **WHEN** 以 `E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080` 讀取 e2e 設定檔
+- **THEN** 設定中沒有任何自起的伺服器，也沒有任何地方帶 `IAA_STAND_IN_ENABLED`
