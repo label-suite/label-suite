@@ -329,7 +329,7 @@ async def test_two_tasks_of_different_kinds_import_the_same_dataset(
     }
     assert fields == {
         "record_source", "files", "needs", "classification", "review", "evidence_index",
-        "public", "filled", "account_id", "actor", "task_id", "now",
+        "existing", "nested", "public", "filled", "account_id", "actor", "task_id", "now",
     }  # fmt: skip
 
     first = await import_draft(db, root, user_id, [canary_file()])
