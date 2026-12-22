@@ -21,6 +21,9 @@
     :root {
       --col-samples-width: 256px;
       --col-guideline-width: 316px;
+      --navbar-mobile-height: 84px;
+      --navbar-mobile-top-height: 64px;
+      --drawer-handle-height: 52px;
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -69,16 +72,33 @@
       overflow-x: auto;
     }
     .workspace-crumb-bar .breadcrumb { flex-wrap: nowrap; white-space: nowrap; }
+    /* 太長時只截斷任務名稱那一層，最後一層（第幾筆）一定完整；連最後一層都排不下時才橫向捲動
+       （規格 04-02 §入口麵包屑的第三層 第 7 條）。 */
+    .workspace-crumb-bar .breadcrumb > * { flex-shrink: 0; }
+    .workspace-crumb-bar .breadcrumb > .breadcrumb-task { flex-shrink: 1; min-width: 48px; overflow: hidden; text-overflow: ellipsis; }
 
     /* ── Workspace Body (3-column) ──────────────────────────── */
+    /* 排法看工作區自己的寬度，不看視窗：側欄展開佔 240px、收合佔 88px。 */
+    .workspace-frame {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      min-width: 0;
+      container: workspace / inline-size;
+    }
     .workspace-body {
       flex: 1;
       display: grid;
-      grid-template-columns: var(--col-samples-width) 1fr var(--col-guideline-width);
+      grid-template-columns: var(--col-samples-width) minmax(0, 1fr) var(--col-guideline-width);
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-areas: "samples content guideline";
       overflow: hidden;
       min-height: 0;
-      position: relative;
+      min-width: 0;
     }
+    .col-samples { grid-area: samples; }
+    .col-content { grid-area: content; }
+    .col-guideline { grid-area: guideline; }
 
     /* ── Left: Sample List ──────────────────────────────────── */
     .col-samples {
@@ -104,7 +124,8 @@
       letter-spacing: 0.05em;
     }
     .col-header-count { font-size: 12px; color: var(--color-ink-muted); }
-    .sample-list { flex: 1; overflow-y: auto; padding: var(--space-sm); }
+    .sample-list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-sm); }
+    .sample-rows { list-style: none; }
     .sample-item {
       display: flex;
       align-items: flex-start;
@@ -230,6 +251,7 @@
        `.sample-group-id` / `.sample-unit-annotator` above, reused as-is. */
     .sample-exception-meta-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
       gap: 8px;
@@ -246,7 +268,7 @@
       background: var(--color-surface);
       min-height: 0;
     }
-    .content-scroll { flex: 1; height: 0; min-height: 0; overflow-y: auto; padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-md); }
+    .content-scroll { flex: 1; height: 0; min-height: 0; overflow-y: auto; padding: var(--space-lg); scroll-padding-top: 60px; display: flex; flex-direction: column; gap: var(--space-md); }
     .content-scroll > * { flex-shrink: 0; }
     /* .content-card 是 pages/shared/card.css 的 .panel 別名（#423, G-41） */
     .content-card-title {
@@ -275,10 +297,18 @@
     .sample-nav {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: var(--space-md);
+      /* 題目很長時停在捲動區最上面。負的外距讓底色蓋滿整個寬度，靜止時的位置不變。 */
+      position: sticky;
+      top: calc(var(--space-sm) - 2 * var(--space-lg)); /* 瀏覽器從捲動區的內距以內算起，所以要扣兩次 */
+      z-index: var(--z-raised);
+      margin: calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg)) calc(-1 * var(--space-sm));
+      padding: var(--space-lg) var(--space-lg) var(--space-sm);
+      background: var(--color-surface);
     }
     .nav-btn {
+      flex-shrink: 0;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -293,7 +323,7 @@
     }
     .nav-btn:hover:not(:disabled) { border-color: var(--color-primary); color: var(--color-primary-strong); }
     .nav-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .sample-progress-summary { flex: 1; max-width: 260px; min-width: 180px; }
+    .sample-progress-summary { flex: 1; max-width: 260px; min-width: 0; margin-inline: auto; }
     .progress-text {
       display: block;
       font-size: 12px;
@@ -681,7 +711,7 @@
        (issue singyichen/label-suite#907), which also use the base .mini-btn/.rv-choice-group
        rules, are unaffected. */
     .rv-decision-row .rv-choice-group,
-    .rv-decision-row .rv-merged-decision { flex: 1; }
+    .rv-decision-row .rv-merged-decision { flex: 1 1 240px; flex-wrap: wrap; min-width: 0; }
     .rv-decision-row .mini-btn {
       flex: 1;
       justify-content: center;
@@ -720,9 +750,9 @@
     /* issue singyichen/label-suite#563: margin-left:auto keeps the buttons on the right even when
        renderAutosaveStatus() hides .autosave-status for reviewers -- with a
        single flex child, space-between alone would pin them to the left. */
-    .action-bar-right { display: flex; align-items: stretch; gap: var(--space-sm); margin-left: auto; }
+    .action-bar-right { display: flex; align-items: stretch; white-space: nowrap; gap: var(--space-sm); margin-left: auto; }
     /* issue singyichen/label-suite#930 (FR-102): plain-text submit-consequence hint. */
-    .rv-submit-consequence { font-size: 12px; color: var(--color-ink-muted); }
+    .rv-submit-consequence { white-space: normal; font-size: 12px; color: var(--color-ink-muted); }
 
     /* ── Right: Guideline ────────────────────────────────────── */
     .col-guideline {
@@ -734,17 +764,15 @@
       min-width: 0;
       transition: opacity var(--dur-normal) var(--ease-standard), border-color var(--dur-normal) var(--ease-standard);
     }
-    .workspace-body.guideline-collapsed { grid-template-columns: var(--col-samples-width) 1fr 0; }
+    .workspace-body.guideline-collapsed { grid-template-columns: var(--col-samples-width) minmax(0, 1fr) 0; }
+    /* visibility 讓收起的說明區連 Tab 也走不進去 */
     .workspace-body.guideline-collapsed .col-guideline {
       opacity: 0;
-      pointer-events: none;
+      visibility: hidden;
       border-left-color: transparent;
     }
     .guideline-collapse-btn {
-      position: absolute;
-      top: var(--space-md);
-      right: calc(var(--col-guideline-width) + 8px);
-      z-index: 40;
+      flex-shrink: 0;
       width: 32px;
       height: 32px;
       border-radius: var(--radius-full);
@@ -755,11 +783,50 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: right var(--dur-normal) var(--ease-standard);
     }
-    .workspace-body.guideline-collapsed .guideline-collapse-btn { right: 8px; }
-    .guideline-collapse-btn svg { width: 16px; height: 16px; transition: transform var(--dur-normal) var(--ease-standard); }
-    .workspace-body.guideline-collapsed .guideline-collapse-btn svg { transform: rotate(180deg); }
+    /* 箭頭指向說明區要去的方向：三欄往右收、往左展開；兩欄（說明在左下）往下收、往上展開 */
+    .guideline-collapse-btn svg { width: 16px; height: 16px; transform: rotate(var(--collapse-arrow, 0deg)); transition: transform var(--dur-normal) var(--ease-standard); }
+    .workspace-body.guideline-collapsed .guideline-collapse-btn { --collapse-arrow: 180deg; }
+
+    /* ── 工作區較窄的桌面：清單與說明疊在左邊，題目在右邊 ── */
+    @media (min-width: 768px) {
+      @container workspace (max-width: 991px) {
+        .workspace-body {
+          grid-template-columns: var(--col-samples-width) minmax(0, 1fr);
+          grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+          grid-template-areas: "samples content" "guideline content";
+        }
+        .workspace-body.guideline-collapsed {
+          grid-template-columns: var(--col-samples-width) minmax(0, 1fr);
+          grid-template-rows: minmax(0, 1fr) 0;
+        }
+        .col-guideline {
+          border-left: 0;
+          border-right: 1px solid var(--color-border);
+          border-top: 1px solid var(--color-border);
+        }
+        .guideline-collapse-btn { --collapse-arrow: 90deg; }
+        .workspace-body.guideline-collapsed .guideline-collapse-btn { --collapse-arrow: -90deg; }
+        .col-guideline .admin-tabs--panel { padding: 0 var(--space-sm); }
+        .col-guideline .admin-tab { padding-inline: 10px; }
+      }
+      @container workspace (max-width: 639px) {
+        .workspace-body { --col-samples-width: 200px; }
+        .content-scroll { padding: var(--space-md); scroll-padding-top: 52px; }
+        .sample-nav {
+          gap: var(--space-sm);
+          top: calc(var(--space-sm) - 2 * var(--space-md));
+          margin: calc(-1 * var(--space-md)) calc(-1 * var(--space-md)) calc(-1 * var(--space-sm));
+          padding: var(--space-md) var(--space-md) var(--space-sm);
+        }
+        /* 審核員與專案負責人的進度文字較長，換到按鈕下面自己一列 */
+        .workspace-root:not([data-role="annotator"]) .sample-nav { flex-wrap: wrap; }
+        .workspace-root:not([data-role="annotator"]) #wsNextBtn { margin-left: auto; }
+        .workspace-root:not([data-role="annotator"]) .sample-progress-summary { order: 1; flex-basis: 100%; max-width: none; }
+        .col-guideline .admin-tab { flex: 1 1 auto; padding-inline: 4px; white-space: normal; }
+        .action-bar { padding: var(--space-md); }
+      }
+    }
     .guideline-panel { flex: 1; overflow-y: auto; padding: var(--space-md); }
     .history-list { display: flex; flex-direction: column; gap: var(--space-sm); }
     .history-item {
@@ -956,8 +1023,11 @@
     /* ── Mobile drawer (spec 015 v2.0.0 AC-5.2) ────────────────── */
     .mobile-drawer { display: none; }
     @media (max-width: 767px) {
-      .workspace-body { grid-template-columns: 1fr; }
-      .workspace-body.guideline-collapsed { grid-template-columns: 1fr; }
+      /* 上下讓位給品牌列與底部導覽（shared/sidebar.css 的 body 內距），工作區只用剩下的高度 */
+      body { height: 100vh; height: 100dvh; }
+      .workspace-root { height: auto; }
+      .workspace-body,
+      .workspace-body.guideline-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-areas: "content"; }
       .guideline-collapse-btn { display: none; }
       .col-samples { display: none; }
       .col-guideline { display: none; }
@@ -967,14 +1037,14 @@
         position: fixed;
         left: 0;
         right: 0;
-        bottom: 0;
-        max-height: 70vh;
+        bottom: var(--navbar-mobile-height);
+        max-height: 50vh;
         background: var(--color-white);
         border-top: 1px solid var(--color-border);
         border-radius: var(--radius-lg) var(--radius-lg) 0 0;
         box-shadow: var(--shadow-lg);
         z-index: 30;
-        transform: translateY(calc(100% - 52px));
+        transform: translateY(calc(100% - var(--drawer-handle-height)));
         transition: transform var(--dur-normal) var(--ease-standard);
       }
       .mobile-drawer.open { transform: translateY(0); }
@@ -982,8 +1052,9 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        gap: 6px;
         width: 100%;
-        height: 52px;
+        height: var(--drawer-handle-height);
         flex-shrink: 0;
         cursor: pointer;
         font-size: 13px;
@@ -993,10 +1064,17 @@
         border: none;
         background: transparent;
       }
-      .mobile-drawer-content { overflow-y: auto; padding: 0 var(--space-md) var(--space-md); }
-      .sample-progress-summary { min-width: 0; }
-      .nav-btn { white-space: nowrap; flex-shrink: 0; }
-      .action-bar { padding-bottom: calc(var(--space-md) + 52px); }
+      .mobile-drawer.open .mobile-drawer-handle svg { transform: rotate(180deg); }
+      /* 收合時內容整塊隱藏，Tab 走不進去；收起的動畫播完才隱藏 */
+      .mobile-drawer-content { overflow-y: auto; padding: 0 var(--space-md) var(--space-md); visibility: hidden; transition: visibility 0s var(--dur-normal); }
+      .mobile-drawer.open .mobile-drawer-content { visibility: visible; transition: none; }
+      .action-bar { padding-bottom: calc(var(--space-md) + var(--drawer-handle-height)); }
+      /* 抽屜打開時多留它的高度，題目最後一行才捲得出來 */
+      .workspace-root:has(.mobile-drawer.open) .content-scroll::after { content: ''; flex: 0 0 var(--drawer-height, 50vh); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .col-guideline, .guideline-collapse-btn svg, .progress-fill, .mobile-drawer, .mobile-drawer-content { transition: none; }
     }
 
     /* ── Modal ───────────────────────────────────────────────── */
@@ -1261,25 +1339,22 @@
   <div class="workspace-crumb-bar">
     <nav class="breadcrumb" aria-label="breadcrumb" id="entryBreadcrumb" data-testid="entry-breadcrumb"></nav>
   </div>
+  <div class="workspace-frame">
   <div class="workspace-body" id="workspaceBody">
-    <button class="guideline-collapse-btn" type="button" id="wsGuidelineCollapseBtn" data-testid="ws-guideline-collapse-btn" aria-label="收合說明區" aria-expanded="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
-    </button>
-
     <!-- Left: Sample List -->
-    <div class="col-samples">
+    <nav class="col-samples" aria-labelledby="sampleListTitle">
       <div class="col-header">
         <span class="col-header-title" id="sampleListTitle"></span>
         <span class="col-header-count" id="sampleListCount"></span>
       </div>
-      <div class="sample-list" id="sampleList" role="listbox"></div>
-    </div>
+      <div class="sample-list" id="sampleList"></div>
+    </nav>
 
     <!-- Middle: Content + Controls -->
     <div class="col-content">
       <div class="content-scroll" id="contentScroll" data-testid="ws-content-scroll">
 
-        <!-- Sample nav: prev / progress summary / next -->
+        <!-- Sample nav: prev / progress summary / next / guideline toggle -->
         <div class="sample-nav">
           <button class="nav-btn" type="button" id="wsPrevBtn" data-testid="ws-prev-btn">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
@@ -1294,6 +1369,9 @@
           <button class="nav-btn" type="button" id="wsNextBtn" data-testid="ws-next-btn">
             <span id="wsNextBtnLabel"></span>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+          <button class="guideline-collapse-btn" type="button" id="wsGuidelineCollapseBtn" data-testid="ws-guideline-collapse-btn" aria-expanded="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
         </div>
 
@@ -1359,13 +1437,15 @@
     </div>
 
   </div>
+  </div>
 
   <!-- Mobile drawer (spec 015 v2.0.0 AC-5.2): persistent guideline access
        on mobile, open/closed state and content survive sample switching
        because it is rendered once per task load, not per sample. -->
-  <div class="mobile-drawer" id="wsMobileDrawer" aria-label="說明與檔案">
+  <div class="mobile-drawer" id="wsMobileDrawer" role="region" aria-labelledby="wsMobileDrawerTitle">
     <button class="mobile-drawer-handle" type="button" id="wsMobileDrawerHandle" aria-expanded="false" data-testid="ws-guideline-mobile-drawer-handle">
       <span id="wsMobileDrawerTitle"></span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
     </button>
     <div class="mobile-drawer-content">
       <p class="guideline-summary-text" id="wsMobileGuidelineSummaryText"></p>

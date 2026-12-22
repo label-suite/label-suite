@@ -3,7 +3,7 @@
 
   /*
    * 品質監控的逐型 IAA 報告（規格 05-02 §看逐型 IAA 報告、§任務層級的達標徽章）。
-   * 每一型只算一次結果（resolve），卡片與任務層級的徽章都讀那一份，不另外寫死達標與否。
+   * 數字由 quality-calc.js 從標記資料算出；這裡加上門檻與達標與否，卡片與任務層級的徽章都讀同一份。
    * 判定用的預設門檻只來自 OUTPUT_TYPE_IAA_REGISTRY（task-config.data.js）；負責人填了目標門檻就用填的。
    */
 
@@ -13,9 +13,7 @@
   var ENTITY_RELAXED_REFERENCE = 0.7;
   var RELATION_HIGH_QUALITY_REFERENCE = 0.8;
 
-  var RARE_LABEL_MINIMUM = 5;
   var SMALL_SAMPLE_MINIMUM = 5;
-  var MINIMUM_UNITS = 2;
 
   /* 沒有自動指標（自由文字）與還沒有門檻（序列標註）的型別都不進分母，但原因不同，文案不共用。 */
   var NOT_GATED = ['free_text', 'sequence_tagging'];
@@ -35,66 +33,23 @@
 
   /* ── 結果 ──────────────────────────────────────────────────────── */
 
-  function shortageOf(data) {
-    if (data.n !== undefined && data.n < MINIMUM_UNITS) return 'annotators';
-    if (data.samples !== undefined && data.samples < MINIMUM_UNITS) return 'samples';
-    return null;
-  }
-
-  /* 單一標籤的值、標記員數與樣本數都從標記資料算，三個一起換；那份資料還沒有這個任務時才用示範值。 */
-  function withComputedAlpha(data, computed) {
-    if (!computed) return data;
-    if (computed.computable && computed.units >= MINIMUM_UNITS) {
-      return { value: computed.alpha, n: computed.raters, samples: computed.units };
-    }
-    return data;
-  }
-
-  function resolveDimensions(data, dimensions) {
-    return dimensions.map(function (dimension, index) {
-      var entry = data.dimensions[index] || {};
-      var reason = shortageOf(entry);
-      return { name: dimension.name, value: reason ? null : entry.value, reason: reason };
-    });
+  /* 判定用的生效門檻：負責人填了目標門檻就用填的；還沒有門檻的型別是 null。 */
+  function effectiveThreshold(type, targets, registry) {
+    return targets[type] !== undefined ? targets[type] : registry[type].defaultThreshold;
   }
 
   /* 回傳 null 表示這一型還沒有試標資料。 */
   function resolve(type, context) {
-    var data = (context.meta.iaaData || {})[type];
-    if (type === 'single_label') data = withComputedAlpha(data, context.computeAlpha());
-    if (!data) return null;
-
-    var targets = context.meta.targetThresholds || {};
-    var result = {
-      type: type,
-      n: data.n,
-      value: null,
-      reason: shortageOf(data),
-      threshold: targets[type] !== undefined ? targets[type] : context.registry[type].defaultThreshold,
-      gated: NOT_GATED.indexOf(type) === -1,
-      excludedLabels: [],
+    var analysis = context.analyses[type];
+    if (!analysis) return null;
+    var threshold = effectiveThreshold(type, context.meta.targetThresholds || {}, context.registry);
+    var gated = NOT_GATED.indexOf(type) === -1;
+    return {
+      type: type, n: analysis.n, value: analysis.value, reason: analysis.reason, dimensions: analysis.dimensions,
+      excludedLabels: analysis.excludedLabels, auxiliary: analysis.auxiliary, relaxed: analysis.relaxed,
+      threshold: threshold, gated: gated,
+      pass: gated && analysis.value !== null && meets(analysis.value, threshold),
     };
-
-    if (!result.reason && type === 'multi_dim') {
-      result.dimensions = resolveDimensions(data, context.config(type).dimensions || []);
-      var usable = result.dimensions.filter(function (dimension) { return dimension.value !== null; });
-      if (usable.length) {
-        result.value = usable.reduce(function (sum, dimension) { return sum + dimension.value; }, 0) / usable.length;
-      }
-    } else if (!result.reason) {
-      result.value = data.value === undefined ? null : data.value;
-    }
-
-    if (type === 'multi_label') {
-      var labels = context.labelCounts();
-      result.excludedLabels = labels
-        .filter(function (label) { return label.count < RARE_LABEL_MINIMUM; })
-        .map(function (label) { return label.name; });
-      if (labels.length && result.excludedLabels.length === labels.length) result.value = null;
-    }
-
-    result.pass = result.gated && result.value !== null && meets(result.value, result.threshold);
-    return result;
   }
 
   function resolveAll(outputs, context) {
@@ -241,26 +196,10 @@
     return [Object.assign({ key: result.type === 'entity_recognition' ? 'strictMatch' : 'threshold' }, effective)];
   }
 
-  /* ── 輔助指標：只照規格主表，offset 是示範值和主指標的差 ─────────── */
+  /* ── 輔助指標與計算模式比較 ────────────────────────────────────── */
 
-  function auxiliaryMetrics(result) {
-    if (result.type === 'single_label') {
-      return result.n === 2 ? [["Cohen's Kappa", '', -0.02]] : [["Fleiss' Kappa", '', -0.04]];
-    }
-    if (result.type === 'single_dim') {
-      return [["Krippendorff's Alpha", 'interval', -0.03], ['Pearson Correlation', '', 0.05], ['Spearman Correlation', '', 0.02]];
-    }
-    if (result.type === 'relation_identification') return [['Entity-level F1', '', 0.06]];
-    return [];
-  }
-
-  function relaxedValue(result) {
-    return result.value === null ? null : Math.min(1, result.value + 0.06);
-  }
-
-  function shiftedText(result, offset, context) {
-    if (result.value === null) return context.t('iaaNotComputable');
-    return Math.max(0, Math.min(1, result.value + offset)).toFixed(2);
+  function numberText(value, context) {
+    return value === null || value === undefined ? context.t('iaaNotComputable') : value.toFixed(2);
   }
 
   function tableRow(cells) {
@@ -313,14 +252,13 @@
   function matchComparison(result, context) {
     var tone = toneOf(result.value, result.threshold);
     var strictVerdict = tone ? context.t(tone === 'pass' ? 'tPass' : 'tFail') : context.t('iaaNotComputable');
-    var relaxed = relaxedValue(result);
     return collapsible(result, context.t('iaaReport.matchComparison'),
       ['matchMode', 'value', 'matchThreshold', 'matchResult'].map(function (key) { return context.t('iaaReport.' + key); }),
       [
-        tableRow([context.t('matchStrict'), shiftedText(result, 0, context),
+        tableRow([context.t('matchStrict'), numberText(result.value, context),
           context.fmt(context.t('iaaReport.strictMatch'), { threshold: result.threshold.toFixed(2) }),
           el('span', 'badge badge-' + (tone || 'neutral'), strictVerdict)]),
-        tableRow([context.t('matchPartial'), relaxed === null ? context.t('iaaNotComputable') : relaxed.toFixed(2),
+        tableRow([context.t('matchPartial'), numberText(result.relaxed, context),
           context.fmt(context.t('iaaReport.relaxed'), { threshold: ENTITY_RELAXED_REFERENCE.toFixed(2) }),
           el('span', 'badge badge-neutral', context.t('iaaReport.notJudged'))]),
       ], context);
@@ -380,7 +318,7 @@
       var partialBox = el('div', 'hidden');
       partialBox.id = 'seqPartialCard';
       partialBox.appendChild(grid([scoreCard(Object.assign({}, main, {
-        label: context.t('iaaReport.label.entity_recognition_partial'), value: relaxedValue(result), threshold: null,
+        label: context.t('iaaReport.label.entity_recognition_partial'), value: result.relaxed, threshold: null,
         rows: [{ key: 'relaxed', threshold: ENTITY_RELAXED_REFERENCE, judged: false }],
       }), context)]));
       section.appendChild(strictBox);
@@ -393,14 +331,14 @@
     if (type === 'sequence_tagging') {
       section.appendChild(el('p', 'group-avg-note', context.t('sequenceTaggingQuality.calibrationNote')));
     }
-    var metrics = auxiliaryMetrics(result);
+    var metrics = result.auxiliary;
     var extra = [];
     if (type === 'entity_recognition') {
       extra = matchComparison(result, context);
     } else if (metrics.length) {
       extra = collapsible(result, context.t('iaaReport.auxiliary'), [context.t('iaaReport.metric'), context.t('iaaReport.value')],
         metrics.map(function (metric) {
-          return tableRow([metricName(metric[0], metric[1], context), shiftedText(result, metric[2], context)]);
+          return tableRow([metricName(metric[0], metric[1], context), numberText(metric[2], context)]);
         }), context);
     }
     extra.forEach(function (node) { section.appendChild(node); });
@@ -438,6 +376,8 @@
     isPending: isPending,
     summaryBadge: summaryBadge,
     fillReport: fillReport,
+    effectiveThreshold: effectiveThreshold,
+    shortNames: shortNames,
     syncMatchMode: syncMatchMode,
     toggleCollapsible: toggleCollapsible,
   };
