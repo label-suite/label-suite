@@ -120,7 +120,26 @@
           text: '手術前一晚完全睡不著，一直想著萬一出什麼意外怎麼辦，護理師來安慰我才稍微放鬆一點。',
           gold_labels: ['fear']
         }
-      ]
+      ],
+      /* #1149 (#770 G1): T002 waits for IAA confirmation after one finished trial
+         round whose IAA is not a pass or a fail, so its progress tab shows the
+         same single 「無法判定」 round as its overview table instead of the
+         shared default figures. */
+      annotationProgress: {
+        rounds: [
+          {
+            id: 'r1', roundNum: 1, status: 'completed', result: null, iaa: null,
+            totalSamples: 1, completedSamples: 1, avgSpeed: 12.0, remainingEta: '-', remainingEtaEn: '-',
+            members: [
+              { name: 'Alex Wang', role: 'annotator', completed: 1, pending: 0, avgSpeed: 12.4, lastSubmitted: '2026-07-28 09:40', quality: '', qualityInsufficient: true },
+              { name: 'Olivia Lin', role: 'annotator', completed: 1, pending: 0, avgSpeed: 11.8, lastSubmitted: '2026-07-28 09:52', quality: '', qualityInsufficient: true },
+              { name: 'Derek Yeh', role: 'annotator', completed: 1, pending: 0, avgSpeed: 11.9, lastSubmitted: '2026-07-28 10:05', quality: '', qualityInsufficient: true }
+            ]
+          }
+        ],
+        official: { id: 'official', status: 'pending', result: null, iaa: null, totalSamples: 0, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
+      },
+      unassignedAssignments: []
     },
 
     T003: {
