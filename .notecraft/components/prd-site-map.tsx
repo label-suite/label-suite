@@ -405,6 +405,17 @@ const PAGES: PageNode[] = [
     entry: "側欄底部與錯誤訊息的追蹤碼那一行",
     access: SIGNED_IN("op", "R/C (o)：送出與查看自己的回報"),
   },
+  {
+    id: "policy-consent",
+    parent: null,
+    label: "隱私政策與使用條款的同意",
+    module: "m07",
+    spec: "07-06",
+    specState: "written",
+    desc: "不是獨立頁面：還沒同意目前版本的人登入後先看到同意畫面，同意才進得了平台；部署有設定政策連結時才有。",
+    entry: "登入成功之後；連結在登入頁與註冊頁底部、個人設定",
+    access: SIGNED_IN("op", "R/E (o)：替自己的帳號同意、看自己同意了哪一版"),
+  },
 ];
 
 const DEFAULT_SELECTED = "login";
