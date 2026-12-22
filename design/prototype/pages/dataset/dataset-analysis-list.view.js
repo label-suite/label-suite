@@ -1,6 +1,8 @@
 (function (global) {
   'use strict';
 
+  var SKELETON_ROW_COUNT = 5;
+
   function createView(options) {
     var model = options.model;
     var state = model.state;
@@ -59,7 +61,8 @@
       var completionLabelText = document.createElement('span');
       completionLabelText.textContent = t('completionLabel');
       var completionValue = document.createElement('strong');
-      completionValue.textContent = task.completionRate + '%';
+      /* 百分比一律小數一位（brand.md §標點與格式）。 */
+      completionValue.textContent = task.completionRate.toFixed(1) + '%';
       completionLabel.appendChild(completionLabelText);
       completionLabel.appendChild(completionValue);
       completionSection.appendChild(completionLabel);
@@ -97,12 +100,9 @@
           task_id: task.id,
           iaa_status: task.iaaStatus,
         });
-        options.showToast(t('toastNavigating'), 'info');
-        global.setTimeout(function () {
-          global.location.href = './dataset-analysis-detail.html?task_id='
-            + encodeURIComponent(task.id)
-            + '&tab=stats';
-        }, 220);
+        global.location.href = './dataset-analysis-detail.html?task_id='
+          + encodeURIComponent(task.id)
+          + '&tab=stats';
       }
 
       row.addEventListener('click', openStats);
@@ -115,12 +115,48 @@
       return row;
     }
 
-    function createEmptyRow(noResults) {
+    function createSkeletonBar(sizeClass, width) {
+      var bar = document.createElement('span');
+      bar.className = 'skeleton ' + sizeClass;
+      if (width) bar.style.width = width;
+      return bar;
+    }
+
+    /* 載入中：四格對應表頭四欄，灰條的高度與真實列相同，資料到位時不跳版（UXC-08）。
+       灰條對輔助技術隱藏，改由 #loadingStatus 的「載入中」讀出。 */
+    function createSkeletonRow() {
       var row = document.createElement('tr');
-      row.className = 'empty-state-row';
-      var cell = document.createElement('td');
-      cell.className = 'empty-state-td empty-state-dense';
-      cell.colSpan = 4;
+      row.className = 'skeleton-row';
+      row.setAttribute('aria-hidden', 'true');
+
+      var nameCell = document.createElement('td');
+      nameCell.className = 'task-name-cell';
+      nameCell.appendChild(createSkeletonBar('skel-line', '240px'));
+
+      var outputCell = document.createElement('td');
+      outputCell.className = 'output-type-cell';
+      outputCell.appendChild(createSkeletonBar('skel-badge', '120px'));
+
+      var completionCell = document.createElement('td');
+      completionCell.className = 'completion-cell';
+      var completionSection = document.createElement('div');
+      completionSection.className = 'completion-section';
+      completionSection.appendChild(createSkeletonBar('skel-line', '100%'));
+      completionSection.appendChild(createSkeletonBar('skel-track'));
+      completionCell.appendChild(completionSection);
+
+      var iaaCell = document.createElement('td');
+      iaaCell.appendChild(createSkeletonBar('skel-badge'));
+
+      [nameCell, outputCell, completionCell, iaaCell].forEach(function (cell) {
+        row.appendChild(cell);
+      });
+      return row;
+    }
+
+    /* 空狀態與錯誤放在橫向捲動的表格外面（與 annotation-list 的 #emptyState 同一種做法），
+       窄螢幕不必左右捲就看得到說明與「重試」；表頭照留。 */
+    function createEmptyMessage(noResults) {
       var wrap = document.createElement('div');
       wrap.className = 'empty-state empty-state-cell';
       var title = document.createElement('p');
@@ -136,17 +172,10 @@
 
       wrap.appendChild(title);
       wrap.appendChild(description);
-      cell.appendChild(wrap);
-      row.appendChild(cell);
-      return row;
+      return wrap;
     }
 
-    function createErrorRow() {
-      var row = document.createElement('tr');
-      row.className = 'error-row';
-      var cell = document.createElement('td');
-      cell.className = 'empty-state-td empty-state-dense';
-      cell.colSpan = 4;
+    function createErrorMessage() {
       var wrap = document.createElement('div');
       wrap.className = 'empty-state empty-state-cell';
       var title = document.createElement('p');
@@ -166,9 +195,7 @@
       wrap.appendChild(title);
       wrap.appendChild(description);
       wrap.appendChild(retryButton);
-      cell.appendChild(wrap);
-      row.appendChild(cell);
-      return row;
+      return wrap;
     }
 
     function updatePagination(total, currentPage, totalPages) {
@@ -239,19 +266,24 @@
       var total = filtered.length;
       var totalPages = Math.max(1, Math.ceil(total / state.limit));
       var lastPageOffset = Math.max(0, (totalPages - 1) * state.limit);
-      if (total === 0) {
-        state.offset = 0;
-      } else if (state.offset >= total) {
-        state.offset = lastPageOffset;
+      /* 載入中與載入失敗時還不知道結果有幾筆，頁次照留，重試後回到同一頁。
+         網址帶進來的頁次超出範圍 → 第 1 頁；原本有效、換語言後結果變少 → 最後一頁（同 task-list）。 */
+      if (!state.loading && !state.loadFailed) {
+        if (state.offset >= total) {
+          state.offset = state.pageFromUrl ? 0 : lastPageOffset;
+        }
+        state.pageFromUrl = false;
       }
       var currentPage = Math.floor(state.offset / state.limit) + 1;
 
       var tableWrap = document.getElementById('tableWrap');
       var paginationBar = document.getElementById('paginationBar');
       var tableBody = document.getElementById('taskTableBody');
-      if (!tableWrap || !paginationBar || !tableBody) return;
+      var tableMessage = document.getElementById('tableMessage');
+      if (!tableWrap || !paginationBar || !tableBody || !tableMessage) return;
 
       while (tableBody.firstChild) tableBody.removeChild(tableBody.firstChild);
+      tableMessage.textContent = '';
       tableWrap.classList.remove('hidden');
       var hasFilter = !!(
         state.keyword.trim()
@@ -259,12 +291,26 @@
         || state.iaaStatus
       );
 
-      if (state.loadFailed) {
+      var tableContainer = document.getElementById('tableContainer');
+      if (tableContainer) tableContainer.setAttribute('aria-busy', String(state.loading));
+      var loadingStatus = document.getElementById('loadingStatus');
+      if (loadingStatus) {
+        loadingStatus.textContent = state.loading ? t('loadingLabel') : '';
+      }
+
+      if (state.loading) {
         paginationBar.classList.add('hidden');
-        tableBody.appendChild(createErrorRow());
+        for (var index = 0; index < SKELETON_ROW_COUNT; index += 1) {
+          tableBody.appendChild(createSkeletonRow());
+        }
+      } else if (state.loadFailed) {
+        paginationBar.classList.add('hidden');
+        tableMessage.appendChild(createErrorMessage());
       } else if (total === 0) {
         paginationBar.classList.add('hidden');
-        tableBody.appendChild(createEmptyRow(hasFilter));
+        /* 一個可分析的任務都沒有時，不論帶什麼篩選都是「尚無可分析的任務」，
+           不叫他清除篩選（規格 05-01 §四種互斥的頁面狀態 第 2、3 條）。 */
+        tableMessage.appendChild(createEmptyMessage(model.getListedTasks().length > 0));
       } else {
         paginationBar.classList.remove('hidden');
         filtered
@@ -274,6 +320,7 @@
           });
       }
 
+      tableMessage.classList.toggle('hidden', !tableMessage.firstChild);
       updatePagination(total, currentPage, totalPages);
       var clearFiltersButton = document.getElementById('clearFiltersBtn');
       if (clearFiltersButton) {
