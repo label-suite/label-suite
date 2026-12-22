@@ -526,8 +526,11 @@ describe("steps 12 to 14 match ci.yml", () => {
     return steps.filter((step) => typeof step.run === "string");
   }
 
+  /** What CI adds to a database round: the test files of one part and its own coverage file (#1168). */
+  const PART = { files: " @test-results/part-files.txt", coverage: ".${{ matrix.part }}" };
+
   /** One check.mjs step against the CI job that runs the same round. */
-  function assertSameAsCi(stepId, jobName) {
+  function assertSameAsCi(stepId, jobName, part = { files: "", coverage: "" }) {
     const local = STEPS.find((step) => step.id === stepId);
     assert.ok(local, `check.mjs has no step ${stepId}`);
     const ci = ciSteps(jobName);
@@ -535,9 +538,9 @@ describe("steps 12 to 14 match ci.yml", () => {
 
     // CI runs the pytest command in the same form, with `uv run` in front.
     assert.equal(pytestCommand.startsWith("uv run pytest "), true);
-    const ciPytest = ci.find((step) => step.run.trim() === pytestCommand);
+    const ciPytest = ci.find((step) => step.run.trim() === `${pytestCommand}${part.files}`);
     assert.ok(ciPytest, `${jobName} has no step running exactly: ${pytestCommand}`);
-    assert.equal(ciPytest.env?.COVERAGE_FILE, local.env.COVERAGE_FILE);
+    assert.equal(ciPytest.env?.COVERAGE_FILE, `${local.env.COVERAGE_FILE}${part.coverage}`);
 
     // The skip check names the same script and the same report; CI may append
     // shell redirection (the job summary), so compare the leading command.
@@ -545,12 +548,12 @@ describe("steps 12 to 14 match ci.yml", () => {
     assert.ok(ciSkip, `${jobName} has no step running: ${skipCommand}`);
   }
 
-  test("step 12 (SQLite) runs the same pytest and skip summary commands as backend-sqlite", () => {
-    assertSameAsCi("backend-sqlite", "backend-sqlite");
+  test("step 12 (SQLite) runs the same pytest and skip summary commands as a backend-sqlite part", () => {
+    assertSameAsCi("backend-sqlite", "backend-sqlite-parts", PART);
   });
 
-  test("step 13 (PostgreSQL) runs the same pytest and skip check commands as backend-postgres", () => {
-    assertSameAsCi("backend-postgres", "backend-postgres");
+  test("step 13 (PostgreSQL) runs the same pytest and skip check commands as a backend-postgres part", () => {
+    assertSameAsCi("backend-postgres", "backend-postgres-parts", PART);
   });
 
   test("step 14 (Redis) runs the same pytest and skip check commands as backend-redis", () => {
@@ -580,16 +583,16 @@ describe("steps 12 to 14 match ci.yml", () => {
     assert.equal(ids.indexOf("backend-arch-lint"), ids.indexOf("backend-imports") + 1);
     const local = STEPS.find((step) => step.id === "backend-arch-lint");
     assert.deepEqual(local.commands, ["uv run pytest -m lint -p no:xdist tests/lint"]);
-    const ci = ciSteps("backend-sqlite").find(
+    const ci = ciSteps("backend-sqlite-parts").find(
       (step) => step.name === "Check the architecture lint",
     );
-    assert.ok(ci, "backend-sqlite has no step named Check the architecture lint");
+    assert.ok(ci, "backend-sqlite-parts has no step named Check the architecture lint");
     assert.equal(ci.run.trim(), local.commands[0]);
   });
 
   test("the backend typecheck step runs the same command as backend-sqlite", () => {
     const local = STEPS.find((step) => step.id === "backend-typecheck");
-    const ci = ciSteps("backend-sqlite").find((step) => step.name === "Check types");
+    const ci = ciSteps("backend-sqlite-parts").find((step) => step.name === "Check types");
     assert.equal(ci.run.trim(), local.commands[0]);
   });
 

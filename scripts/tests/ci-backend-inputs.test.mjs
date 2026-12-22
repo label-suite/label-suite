@@ -29,7 +29,7 @@ import { BACKEND_GROUP, BACKEND_RECORD_INPUTS, touchesGlobal } from "../ci-chang
 const WORKFLOW = parse(
   readFileSync(fileURLToPath(new URL("../../.github/workflows/ci.yml", import.meta.url)), "utf8"),
 );
-const BACKEND_JOBS = ["backend-sqlite", "backend-postgres", "backend-redis"];
+const BACKEND_JOBS = ["backend-sqlite-parts", "backend-postgres-parts", "backend-redis"];
 
 /** One concrete file for every exact path and every prefix of a matcher. */
 const samplePaths = ({ exact, prefixes }) => [
@@ -141,6 +141,8 @@ describe("the hashed input list", () => {
   test("the job, Node version, runner image and each identity are in the hash", () => {
     const before = hashOf();
     assert.notEqual(hashOf({ job: "backend-postgres" }), before);
+    // Two parts of one round never share a record (issue #1168).
+    assert.notEqual(hashOf({ job: "backend-sqlite-1" }), hashOf({ job: "backend-sqlite-2" }));
     assert.notEqual(hashOf({ node: "v26.0.1" }), before);
     assert.notEqual(hashOf({ runner: "ubuntu24/20261208.1" }), before);
     assert.notEqual(hashOf({ identities: ["python=Python 3.12.9"] }), before);
@@ -155,6 +157,15 @@ describe("the hashed input list", () => {
     const identities = ["service=sha256:abc", "python=Python 3.12.8"];
     assert.equal(hashOf({ identities }), hashOf({ identities: [...identities].reverse() }));
     assert.equal(hashOf({ entries: [...TREE].reverse() }), hashOf());
+  });
+
+  // A record of v1 was written by an undivided job and holds no JUnit report (issue #1168).
+  test("a record from before the parts is refused", () => {
+    const record = { version: "backend-pass-v1", job: "backend-sqlite-1", hash: "a" };
+    assert.match(
+      recordProblems(record, { job: "backend-sqlite-1", hash: "a" }).join(),
+      /version is backend-pass-v1/,
+    );
   });
 
   test("reports which paths it hashed", () => {

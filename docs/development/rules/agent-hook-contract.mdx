@@ -126,7 +126,7 @@ updatedAt: '2026-11-28'
 | | |
 | :--- | :--- |
 | **目的** | 本機 hook 有**四條**被跳過的途徑——Git 的 `--no-verify`、Claude 的 `disableAllHooks`、Codex 的 `[features] hooks = false`，以及 Codex 的 hook 未被信任而 skipped——所以合併前的真正 gate 在 CI |
-| **事件** | `pull_request`（`.github/workflows/ci.yml`）。必要檢查是每次都跑的 `commit-messages`、`format`、`specs`、`semgrep`，以及沒有相關改動時會依路徑略過的 `docs-site`、`backend-sqlite`、`backend-postgres`、`backend-redis`、`frontend`、`api-contract`、`coverage`、`scripts-tests`。在 ubuntu、macOS 與 Windows（Git Bash）三個平台跑檢查器回歸測試的 `hooks`，以及 Windows 的 `scripts-tests-windows`，都不列入必過。矩陣 job 被 job 層 `if:` 略過時，回報的是未展開的名稱，所以 `hooks (...)` 的名稱不能設為必過，除非另加一個每次都跑的彙總 job |
+| **事件** | `pull_request`（`.github/workflows/ci.yml`）。必要檢查是每次都跑的 `commit-messages`、`format`、`specs`、`semgrep`，以及沒有相關改動時會依路徑略過的 `docs-site`、`backend-sqlite`、`backend-postgres`、`backend-redis`、`frontend`、`e2e`、`api-contract`、`coverage`、`scripts-tests`。在 ubuntu、macOS 與 Windows（Git Bash）三個平台跑檢查器回歸測試的 `hooks`，以及 Windows 的 `scripts-tests-windows`，都不列入必過。矩陣 job 被 job 層 `if:` 略過時，回報的是未展開的名稱，所以 `hooks (...)` 這類名稱不能設為必過；`backend-sqlite`、`backend-postgres` 與 `e2e` 因此各有一個同名的彙總 job |
 | **適用路徑／角色** | 整個 PR。`commit-messages`、`format`、`specs`、`semgrep`、`dependency-audit`、`changes`、`scenario-coverage` 每次都跑；其餘 job 只在相關路徑有改動時跑，見下方「依路徑略過的 job」 |
 | **payload 欄位** | GitHub 事件的 `base.sha` 與 `head.sha`（`commit-messages` 與 `changes` 都在用） |
 | **共用檢查器** | 與 H3、H4、H5 **同一組**。CI 與本機共用邏輯是防漂移的唯一辦法 |
@@ -135,7 +135,7 @@ updatedAt: '2026-11-28'
 | **阻擋或提醒** | **阻擋**。**本機通過不能代替 CI**（[T9](testing-agent-rules.mdx) 的禁止格） |
 | **缺工具／無適用檔案** | CI 不得標 not applicable 來跳過已宣告啟用的必要檢查。branch protection 的啟用是**維護者的設定權限**，不是實作這份契約的人能改的——這兩件事要分清楚。依路徑略過 job 是設計好的例外：略過的依據是 `changes` job 算出的路徑，不是 job 自己標 not applicable |
 
-**依路徑略過的 job**：`changes` job 依 `scripts/ci-changed-paths.mjs` 的路徑表決定每個條件 job 跑不跑，路徑表以那支腳本為準。條件 job 一律寫 `needs: changes` 加 job 層的 `if:`，不用 workflow 層的 `paths`，因為以 `if:` 略過的 job 在必要檢查裡算通過。改到全域觸發路徑、base 算不出差異，或 `changes` job 本身失敗時，所有條件 job 都跑。三個後端 job 的路徑涵蓋後端測試讀到的每個檔案，包括 `backend/` 以外的前端語系檔，所以只改前端的 PR 不跑後端測試；這時 `coverage` 只拿前端和基準比，後端沿用基準值，作法見 [testing-agent-rules T10](testing-agent-rules.mdx#t10-覆蓋率)。
+**依路徑略過的 job**：`changes` job 依 `scripts/ci-changed-paths.mjs` 的路徑表決定每個條件 job 跑不跑，路徑表以那支腳本為準。條件 job 一律寫 `needs: changes` 加 job 層的 `if:`，不用 workflow 層的 `paths`，因為以 `if:` 略過的 job 在必要檢查裡算通過。改到全域觸發路徑、base 算不出差異，或 `changes` job 本身失敗時，所有條件 job 都跑。後端各份、`backend-redis` 與彙總 job 的路徑涵蓋後端測試讀到的每個檔案，包括 `backend/` 以外的前端語系檔，所以只改前端的 PR 不跑後端測試；這時 `coverage` 只拿前端和基準比，後端沿用基準值，作法見 [testing-agent-rules T10](testing-agent-rules.mdx#t10-覆蓋率)。
 
 **E2E 分份平行跑**：全端旅程拆成五份平行的 job，由名為 `e2e` 的彙總 job 決定過不過；五份都成功、只跑一次的檢查也成功、而且沒有測試被漏跑，`e2e` 才是綠的。
 
@@ -165,9 +165,38 @@ updatedAt: '2026-11-28'
 
 :::
 
-**後端測試的通過紀錄**：三個後端 job 執行時先以 `scripts/ci-backend-inputs.mjs` 算出輸入雜湊，同樣的雜湊先前已通過時略過檢查步驟、上傳當時存下的覆蓋率檔並以成功結束，必要檢查照樣是綠的，`coverage` 照常合併三份實測資料（[testing-agent-rules T10](testing-agent-rules.mdx#t10-覆蓋率)）。紀錄是 `actions/cache` 的一筆項目，鍵為 job 名稱加雜湊，只在該 job 的檢查全部通過後寫入；沒有命中時檢查照常全跑，PostgreSQL 與 Redis 輪的「不得有 skipped」也照常判定。
+**後端測試分份平行跑**：SQLite 與 PostgreSQL 兩輪各拆成三份平行的 job，由名為 `backend-sqlite`、`backend-postgres` 的彙總 job 決定過不過；三份都成功，而且每個測試剛好跑一次，彙總才是綠的。
 
-- **雜湊範圍**：CI 取出的合併後 commit 裡，`ci-changed-paths.mjs` 的 `BACKEND_RECORD_INPUTS` 列出的每個檔案（`backend` 群組全部路徑，加上 `.github/workflows/ci.yml`、`.nvmrc`、`.gitignore` 與兩支路由腳本）的模式與 blob；再加 job 名稱、Node 版本、runner 映像（`ImageOS`、`ImageVersion`）、uv 版本（三個後端 job 的 `setup-uv` 固定版本，其他 job 仍取最新；uv 與它選的 Python build 若浮動，每次 uv 發版雜湊都會變，紀錄幾乎不會命中）、Python 版本，以及 PostgreSQL 或 Redis 服務容器的映像 id。`uv.lock` 與 `.python-version` 在 `backend/` 裡。路徑清單與 `changes` 的 `backend` 群組同一個來源，不會各自漂移；取出的檔案與 commit 不一致時（改名與複製的來源和目的都算）雜湊步驟失敗；寫入紀錄前再查一次並重算雜湊，檢查步驟改到任何輸入時不寫紀錄、job 失敗。雜湊步驟在 log 逐行印出檔案摘要、job、Node、runner 與每個 identity，沒有命中時可以比對是哪一項變了
+| job | 做什麼 | 上限 |
+| :--- | :--- | :--- |
+| `backend-sqlite (1)`～`backend-sqlite (3)` | 各跑約三分之一的測試檔；第 1 份另外先跑只需一次的 `ruff`、`mypy`、`lint-imports` 與架構 lint | 各 30 分鐘 |
+| `backend-postgres (1)`～`backend-postgres (3)` | 同樣的分法，每份有自己的 PostgreSQL 服務，任何 skipped 都讓那一份失敗 | 各 30 分鐘 |
+| `backend-sqlite`、`backend-postgres` | 彙總：三份的結果，加上 `scripts/backend-test-parts.mjs check` 的比對 | 各 10 分鐘 |
+
+以測試檔為單位分配，同一個檔不拆開。新增測試檔不必登記，下一次執行就會分到某一份；分配的理由見 [ADR-003 的 D1](../adr/003-backend-architecture.mdx#d1-前後端放在同一個-repo)。
+
+:::note{title="後端分份與彙總的細節" collapsible}
+
+| 情況 | 彙總 job 的結果 |
+| :--- | :--- |
+| `changes` 成功且說不需要後端測試 | 略過，GitHub 把略過的檢查當成通過 |
+| `changes` 失敗 | 各份照跑，彙總照樣判定 |
+| `changes` 被取消 | 失敗：各份會略過，只有彙總執行 |
+| 任一份失敗、逾時、被取消或沒有跑 | 失敗；其他份照常跑完 |
+| 整次執行被取消 | 失敗（條件用 `always()`，因為略過會被當成通過） |
+| 部分或全部的份命中通過紀錄 | 照常比對：命中的那一份交出紀錄裡的 JUnit 報告 |
+| 三份都成功，但有測試沒有任何一份跑到、跑了兩次，或跑了清單以外的測試 | 失敗，列出測試名稱 |
+
+- **分配**：每一份各自以 `scripts/backend-test-parts.mjs select` 從 `backend/tests/` 現有的測試檔算出同一個結果：由重到輕，依序放進目前最輕的一份。權重在 `backend/tests/part-weights.json`，只列耗時達平均三倍的檔，其餘共用一個預設值；權重只影響平衡，不影響跑哪些測試
+- **比對的清單**：彙總 job 自己以 `uv run pytest --collect-only` 收集全部測試，不經過分配腳本；PostgreSQL 輪的收集只讀 `TEST_DATABASE_URL` 的字串，不連資料庫
+- **更新權重**：彙總 job 的 log 印出每一份的測試秒數。最慢的一份明顯多於其他份時，把一次實跑的六份 `junit-backend-*` artifact 解壓縮到同一個目錄下的不同資料夾，執行 `node scripts/backend-test-parts.mjs weigh <目錄>`，以輸出取代 `backend/tests/part-weights.json`
+- **改份數**：`ci.yml` 的 `matrix.part`、`select` 的總份數與 `coverage` 合併的檔名要一起改，漏改時 `scripts/tests/ci-workflow.test.mjs` 失敗
+
+:::
+
+**後端測試的通過紀錄**：三個後端檢查的每個測試 job（兩個資料庫輪各三份，加上 `backend-redis`）執行時先以 `scripts/ci-backend-inputs.mjs` 算出輸入雜湊，同樣的雜湊先前已通過時略過檢查步驟、上傳當時存下的覆蓋率檔（資料庫輪另有 JUnit 報告）並以成功結束，必要檢查照樣是綠的，`coverage` 照常合併實測資料（[testing-agent-rules T10](testing-agent-rules.mdx#t10-覆蓋率)）。紀錄是 `actions/cache` 的一筆項目，鍵為 job 名稱加雜湊，只在該 job 的檢查全部通過後寫入；每一份以自己的名稱（例如 `backend-sqlite-1`）存一筆，所以一份的紀錄不能代表另一份。沒有命中時檢查照常全跑，PostgreSQL 與 Redis 輪的「不得有 skipped」也照常判定。
+
+- **雜湊範圍**：CI 取出的合併後 commit 裡，`ci-changed-paths.mjs` 的 `BACKEND_RECORD_INPUTS` 列出的每個檔案（`backend` 群組全部路徑，加上 `.github/workflows/ci.yml`、`.nvmrc`、`.gitignore` 與兩支路由腳本）的模式與 blob；再加 job 名稱、Node 版本、runner 映像（`ImageOS`、`ImageVersion`）、uv 版本（後端 job 的 `setup-uv` 固定版本，其他 job 仍取最新；uv 與它選的 Python build 若浮動，每次 uv 發版雜湊都會變，紀錄幾乎不會命中）、Python 版本，以及 PostgreSQL 或 Redis 服務容器的映像 id。`uv.lock` 與 `.python-version` 在 `backend/` 裡。路徑清單與 `changes` 的 `backend` 群組同一個來源，不會各自漂移；取出的檔案與 commit 不一致時（改名與複製的來源和目的都算）雜湊步驟失敗；寫入紀錄前再查一次並重算雜湊，檢查步驟改到任何輸入時不寫紀錄、job 失敗。雜湊步驟在 log 逐行印出檔案摘要、job、Node、runner 與每個 identity，沒有命中時可以比對是哪一項變了
 - **為什麼偽造不了**：GitHub 的快取範圍規則下，PR 的執行寫入的快取屬於該 PR 的合併 ref（`refs/pull/N/merge`），只有同一張 PR 之後的執行讀得到，base 分支與其他 PR 都讀不到；PR 的執行能讀的另外只有 base 分支與預設分支的快取，而本 workflow 只在 `pull_request` 觸發，那兩個範圍沒有通過紀錄，要寫進去得先合併程式。fork 的 PR 不讀也不寫紀錄、每次全跑，因為它的程式不是有寫入權的人寫的。剩下能寫紀錄的只有同一張同 repo PR 自己先前的執行，也就是已有寫入權、本來就能改 workflow 的人；他要偽造得在 PR 裡放一個中間 commit，以 merge commit 合併時那個 commit 會留在歷史裡
 
 :::note{title="路徑表摘要（以 scripts/ci-changed-paths.mjs 為準）" collapsible}
@@ -175,8 +204,8 @@ updatedAt: '2026-11-28'
 | job | 觸發路徑 |
 | :--- | :--- |
 | 全域觸發（全部都跑） | `.github/**`、lockfile、根目錄的 `package.json` 與 `pnpm-workspace.yaml`、`backend/pyproject.toml`、Prettier 與 lint-staged 設定、兩份覆蓋率基準、`scripts/ci-changed-paths.mjs`、`scripts/ci-backend-inputs.mjs`、`.nvmrc`、根目錄的 `.gitignore` |
-| `backend-sqlite`、`backend-postgres`、`backend-redis` | `backend/**`、`frontend/src/lib/i18n/locales/**`、覆蓋率與 skip 的三支檢查腳本，以及根目錄的 Python 工具設定檔（`pyproject.toml`、`ruff.toml`、`mypy.ini`、`setup.cfg`、`pytest.ini`、`uv.toml`、`.python-version` 等，目前都不存在） |
-| `frontend`、`coverage` | `backend/**`、`frontend/**`、`design/system/tokens/**`，以及同樣三支檢查腳本與根目錄的 Python 工具設定檔（涵蓋後端群組的每條路徑，`coverage` 才不會在只跑後端時被略過） |
+| `backend-sqlite`、`backend-postgres`（含各份）、`backend-redis` | `backend/**`、`frontend/src/lib/i18n/locales/**`、覆蓋率與 skip 的三支檢查腳本、`scripts/backend-test-parts.mjs`，以及根目錄的 Python 工具設定檔（`pyproject.toml`、`ruff.toml`、`mypy.ini`、`setup.cfg`、`pytest.ini`、`uv.toml`、`.python-version` 等，目前都不存在） |
+| `frontend`、`coverage` | `backend/**`、`frontend/**`、`design/system/tokens/**`，以及同樣四支腳本與根目錄的 Python 工具設定檔（涵蓋後端群組的每條路徑，`coverage` 才不會在只跑後端時被略過） |
 | `e2e-checks`、`e2e (<份>)`、`e2e` | 同上，另加 `e2e/**`、樣式比對的兩支腳本、它們的瀏覽器測試與 `scripts/serve-prototype.mjs`，以及 `scripts/check-e2e-parts.mjs` |
 | `api-contract` | `backend/**`、`frontend/src/api/**`、`frontend/orval.config.ts`、`frontend/package.json`、`docs/diagrams/architecture/api.openapi.json` |
 | `docs-site` | `docs/**`、`.notecraft/**`、`design/**` |
@@ -391,6 +420,8 @@ Codex 的 `command` 欄位是**字串，不是陣列**——官方文件的範�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | `backend-sqlite` 與 `backend-postgres` 改為彙總 job，各判定三份平行的測試（[§H7](#h7-ci重跑必要檢查)） | 兩個資料庫輪各由單一 job 跑完 | [#1168](https://github.com/label-suite/label-suite/issues/1168) |
+| 2026-12-22 | `e2e` 列入 `main` 的必要檢查（[§H7](#h7-ci重跑必要檢查)） | 必要檢查沒有 `e2e` | [#1165](https://github.com/label-suite/label-suite/issues/1165) |
 | 2026-12-22 | `e2e` 改為彙總 job：五份旅程與一個檢查 job 都成功、且實際跑到的測試與全部清單一致才通過（[§H7](#h7-ci重跑必要檢查)） | 單一個 `e2e` job 依序跑完全部 | [#1165](https://github.com/label-suite/label-suite/issues/1165) |
 | 2026-12-14 | `.py` 路由的 `mypy --strict` 範圍由 `app/` 擴到 `app/` 與 `tests/support/`，`scripts/check-changed.sh` 的路徑過濾同步（[§H3](#h3-編輯後按路徑跑快速檢查)） | `mypy --strict` 只有 `app/` | [#1049](https://github.com/label-suite/label-suite/issues/1049) |
 | 2026-12-12 | 三個後端 job 的 `setup-uv` 固定 uv 版本，雜湊步驟逐行印出各組成（[§H7](#h7-ci重跑必要檢查)） | 後端 job 取最新 uv，uv 發版時同樣內容的紀錄不命中 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
