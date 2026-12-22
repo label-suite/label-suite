@@ -5854,6 +5854,15 @@ function interpolate(template, payload) {
     persistTrialRunState();
   }
 
+  /* §任務的五個狀態與轉換 第 2 條: the move is automatic, so every action here that can close a
+     completion condition runs the load-time sync too, and redraws the page when the status moved.
+     The exception pool is resolved on the workspace page, which comes back through a load. */
+  function syncStatusAfterCompletionChange() {
+    var previousStatus = TASK_DATA.status;
+    syncStatusFromDryRunProgress();
+    if (TASK_DATA.status !== previousStatus) renderOverview();
+  }
+
   function applyLang(lang) {
     state.lang = lang === 'en' ? 'en' : 'zh';
     document.documentElement.lang = state.lang === 'zh' ? 'zh-TW' : 'en';
@@ -10682,6 +10691,7 @@ function interpolate(template, payload) {
       target.pending += item.sampleIds.length;
     }
     persistTaskMembers();
+    syncStatusAfterCompletionChange();
     showToast(t('toastMemberUpdated'));
     renderAnnotationProgress();
   }
@@ -10694,6 +10704,7 @@ function interpolate(template, payload) {
     item.reason = t('excludedMetadataReason');
     EXCLUDED_ANNOTATION_ASSIGNMENTS.push(item);
     persistTaskMembers();
+    syncStatusAfterCompletionChange();
     showToast(t('toastMemberUpdated'));
     renderAnnotationProgress();
   }
@@ -11141,6 +11152,7 @@ function interpolate(template, payload) {
            ruling shows up in history and in the export without a reload. */
         var rebuilt = buildReviewFlowResults(TASK_DATA.taskId);
         if (rebuilt.length) ANNOTATION_RESULTS_BY_TASK[TASK_DATA.taskId] = rebuilt;
+        syncStatusAfterCompletionChange();
         renderAnnotationProgress();
         renderPublishActions();
       });
