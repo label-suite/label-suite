@@ -4,7 +4,7 @@ description: '48 張候選資料表、407 欄的逐欄字典：英文識別碼�
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
-updatedAt: '2026-12-22'
+updatedAt: '2026-12-23'
 ---
 
 import PluginView from '@/components/PluginView.astro';
@@ -1253,7 +1253,7 @@ import PluginView from '@/components/PluginView.astro';
 | `outputs[].bypassed` | 是否勾了「無法判定」 | **勾了之後其餘作答內容須為空** |
 | `outputs[].bypass_reason` | 「無法判定」的理由 | **整份規格裡唯一仍然必填的理由**；沒填擋下送出 |
 
-四個**規格明文**的結構要點，照收進 `value` 的形狀：**多選階層標籤記從根到節點的完整路徑**；**序列標記與實體的終點本身不算在範圍內；序列標記的範圍不得相交，實體能不能相交看釘住的設定裡的「允許重疊標記」**；**三元組的位置只能來自本來就帶位置的來源，沒帶就是沒有、不得用字串比對回推**；**三元組的主體與客體各自記自己的所屬發言**。
+四個**規格明文**的結構要點，照收進 `value` 的形狀：**多選階層標籤記從根到節點的完整路徑**；**序列標記與實體的終點本身不算在範圍內；序列標記的範圍不得相交，實體能不能相交看釘住的設定裡的「允許重疊標記」**；**三元組的位置只能來自本來就帶位置的來源，沒帶就是沒有、不得用字串比對回推**；**三元組的主體、關係觸發詞與客體都記文字，有位置的各自記起訖；對話串另記各自的所屬發言，有沒有位置都記；配對任務的每一個範圍與三元組有位置的部分另記段落，來源沒帶位置就不記段落**。
 
 **`note` 這一欄留著但本專案不渲染。** [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#工作區不得有存不了的備註欄) 明寫工作區「**不渲染任何沒有持久化路徑的備註欄**」，而它確實有持久化路徑——所以不是「不該存」而是「目前沒有畫面」。**吸附單位不進表**：規格明寫它「只影響滑鼠落點，不影響存下來的值」。
 
@@ -1618,6 +1618,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | `annotation_record.answer_payload` 的三元組寫明關係觸發詞也記文字與位置，所屬發言有沒有位置都記，配對任務的段落跟著位置記；ER 的說明同步；表、欄、索引與限制都不變 | 只寫主體與客體各自記所屬發言，沒有提關係觸發詞與段落 | [#1231](https://github.com/label-suite/label-suite/issues/1231) |
 | 2026-12-22 | 任務的目前發布週期已落地並依實作校正：`task` 第五批 `current_run_cycle_id` 以 Alembic revision `e2c94b7d10a6`（接在 `8d09a515c4bb` 之後）只做一句 `ADD COLUMN`，可空、單欄延後 FK，既有任務依週期補值，降版只做 `DROP COLUMN`、值由週期推得回來，兩種資料庫都不重建 `task`；寫明 FK 的 SQL 註解為什麼要在；表、欄與單欄 FK 的數目都不變 | `current_run_cycle_id` 的規劃標記 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記（規劃，待 Alembic 落地後校正）：`task` 第五批 `current_run_cycle_id` 改成單欄延後 FK，因為 `task` 已有列又被 RESTRICT 指向，SQLite 加不了複合 FK 也重建不了；`task_sample_snapshot.target_agreement_overrides` 存每個輸出類型的指標與生效門檻，`task_trial_iaa_result` 不再存 `metric_name`、`threshold`；`selection_manifest_ref` 指向 `task_run_item`、不另存檔；`list_position` 寫明是抽樣的排列順序；`isolation_enabled` 改成關掉開關的當下確認（規格 03-03 Q72）；表與欄數不變 | 單欄 FK 47 → 48；`current_run_cycle_id` 的延後複合 FK；`result_payload` 的 `metric_name`、`threshold`；清單憑證是外部參照；資料隔離在發布前再確認 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | `annotation_record.answer_payload` 的實體範圍能不能相交，改成看釘住的設定裡的「允許重疊標記」，序列標記仍然一律不得相交；ER 的說明同步；表、欄、索引與限制都不變 | 序列標記與實體的範圍都不得相交 | [#1221](https://github.com/label-suite/label-suite/issues/1221) |
