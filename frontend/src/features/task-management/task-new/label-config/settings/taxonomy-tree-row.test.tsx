@@ -5,7 +5,7 @@
  * id and the buttons wrap together. jsdom has no layout, so the classes that
  * make each one are what is checked.
  */
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { renderSettings } from "../label-config.test-helper";
@@ -28,5 +28,27 @@ describe("TaxonomyTreeRow layout", () => {
     expect(row).not.toHaveClass("flex-wrap");
     expect(name.parentElement).toHaveClass("min-w-0");
     expect(id.parentElement).toBe(row);
+  });
+
+  it("draws only the delete button red under the pointer, all five alike at rest", () => {
+    renderSettings({ keys: ["multi_label"] });
+
+    const [item] = screen.getAllByTestId("taxonomy-treeitem");
+    if (item === undefined) throw new Error("no tree item");
+    const buttons = within(item)
+      .getAllByRole("button")
+      .filter((button) => button.classList.contains("size-7"));
+    expect(buttons.map((button) => button.dataset.variant)).toEqual([
+      "neutral-outline",
+      "neutral-outline",
+      "neutral-outline",
+      "neutral-outline",
+      "neutral-outline-error",
+    ]);
+    for (const button of buttons) {
+      expect(button).toHaveClass("size-7", "p-0", "max-[480px]:size-9", "bg-card", "border-border");
+      expect(button).toHaveClass("text-foreground");
+    }
+    expect(buttons.at(-1)).toHaveAccessibleName(/^刪除 /);
   });
 });

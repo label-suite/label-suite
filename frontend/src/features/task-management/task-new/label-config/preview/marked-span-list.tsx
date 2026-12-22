@@ -65,8 +65,10 @@ export function MarkedSpanList({ title, spans, onDelete }: MarkedSpanListProps) 
   if (spans.length === 0) return null;
   const named = spans.some((span) => (span.itemName ?? null) !== null);
   return (
-    <div className="flex flex-col gap-(--space-xs)">
-      <h5 className="text-(length:--text-label) font-semibold text-muted-foreground">{title}</h5>
+    <div className="flex flex-col gap-1.5">
+      <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
+        {title}
+      </h5>
       <ul
         className={cn(
           "flex max-h-40 flex-col gap-(--space-xs) overflow-y-auto",

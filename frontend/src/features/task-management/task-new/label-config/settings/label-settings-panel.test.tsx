@@ -82,4 +82,18 @@ describe("LabelSettingsPanel", () => {
 
     expect(screen.queryByText(/依賴：/)).toBeNull();
   });
+
+  it("titles the panel as the preview beside it: 13px semibold, 6px above the settings", () => {
+    renderSettings({ keys: ["single_label"] });
+
+    const title = screen.getByRole("heading", { level: 3, name: "標記設定" });
+    expect(title).toHaveClass(
+      "text-(length:--text-meta)",
+      "leading-(--leading-body-zh)",
+      "font-semibold",
+      "text-foreground",
+    );
+    expect(title.parentElement).toHaveClass("flex", "flex-col", "gap-1.5");
+    expect(title.nextElementSibling).toHaveClass("flex", "flex-col", "gap-(--space-md)");
+  });
 });

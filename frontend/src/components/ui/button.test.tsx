@@ -9,7 +9,7 @@ import { attachUtilityCss } from "@/test/utility-css";
 import { Button, buttonSizeValues, buttonVariantValues } from "./button";
 
 describe("Button declarations", () => {
-  it("declares the six variants of the approved screen, the five row-action tints and the outlined delete, without link", () => {
+  it("declares the six variants of the approved screen, the five row-action tints, the outlined delete and the four of the label preview, without link", () => {
     expect([...buttonVariantValues]).toEqual([
       "default",
       "cta",
@@ -23,12 +23,16 @@ describe("Button declarations", () => {
       "neutral-outline",
       "warning-soft",
       "error-outline",
+      "ghost-error",
+      "neutral-outline-error",
+      "primary-outline",
+      "primary-solid",
     ]);
     expect(buttonVariantValues).not.toContain("link");
   });
 
-  it("declares exactly the xs, sm, md, lg and 2xs sizes", () => {
-    expect([...buttonSizeValues]).toEqual(["xs", "sm", "md", "lg", "2xs"]);
+  it("declares exactly the xs, sm, md, lg, 2xs and step sizes", () => {
+    expect([...buttonSizeValues]).toEqual(["xs", "sm", "md", "lg", "2xs", "step"]);
   });
 
   it("draws the xs size 30px high, the table-row button of button.css .mini-btn", () => {
@@ -293,5 +297,126 @@ describe("Button error-outline and 2xs", () => {
       "px-2.5",
       "font-semibold",
     );
+  });
+});
+
+/** The variants of the label preview (issue 1177; ui-design §`Button` 新增的變體與尺寸). */
+const PREVIEW_VARIANTS = [
+  {
+    variant: "ghost-error",
+    border: [],
+    background: [],
+    text: "text-muted-foreground",
+    hover: ["hover:bg-error-bg", "hover:text-error"],
+  },
+  {
+    variant: "neutral-outline-error",
+    border: ["border-border"],
+    background: ["bg-card"],
+    text: "text-foreground",
+    hover: ["hover:bg-error-bg", "hover:border-error", "hover:text-error"],
+  },
+  {
+    variant: "primary-outline",
+    border: ["border-[1.5px]", "border-ring"],
+    background: ["bg-transparent"],
+    text: "text-primary",
+    hover: ["hover:bg-accent"],
+  },
+  {
+    variant: "primary-solid",
+    border: ["border-[1.5px]", "border-ring"],
+    background: ["bg-ring"],
+    text: "text-primary-foreground",
+    hover: ["hover:bg-primary", "hover:border-primary"],
+  },
+] as const;
+
+/** The classes of `element` under the variant prefix `prefix`, sorted. */
+function under(element: Element, prefix: string): string[] {
+  return [...element.classList].filter((name) => name.startsWith(prefix)).sort();
+}
+
+describe("Button variants of the label preview", () => {
+  it.each(PREVIEW_VARIANTS)(
+    "draws $variant at rest and under the pointer",
+    ({ variant, border, background, text, hover }) => {
+      render(<Button variant={variant}>Act</Button>);
+      const button = screen.getByRole("button", { name: "Act" });
+
+      expect(
+        plainClasses(button, /^border-/).filter((name) => name !== "border-transparent"),
+      ).toEqual([...border]);
+      // Without a border colour of its own, the shared transparent one stays.
+      expect(button.classList.contains("border-transparent")).toBe(border.length === 0);
+      expect(plainClasses(button, /^bg-/)).toEqual([...background]);
+      expect(plainClasses(button, /^text-(?!\()/)).toEqual([text]);
+      expect(under(button, "hover:")).toEqual([...hover]);
+    },
+  );
+
+  it("draws a disabled primary-solid clear and at 60%, disabled and aria-disabled alike", () => {
+    render(<Button variant="primary-solid">Add</Button>);
+    const button = screen.getByRole("button", { name: "Add" });
+
+    for (const state of ["disabled:", "aria-disabled:"]) {
+      expect(under(button, state)).toEqual(
+        expect.arrayContaining([
+          `${state}bg-transparent`,
+          `${state}border-border`,
+          `${state}opacity-60`,
+          `${state}text-muted-foreground`,
+        ]),
+      );
+      expect(button).not.toHaveClass(`${state}bg-control-disabled`);
+    }
+  });
+
+  it("leaves the disabled look of every other variant as it was", () => {
+    for (const variant of buttonVariantValues.filter((each) => each !== "primary-solid")) {
+      const { unmount } = render(<Button variant={variant}>Act</Button>);
+      const button = screen.getByRole("button", { name: "Act" });
+      expect(under(button, "disabled:")).toEqual([
+        "disabled:bg-control-disabled",
+        "disabled:border-border",
+        "disabled:pointer-events-none",
+        "disabled:text-muted-foreground",
+      ]);
+      expect(under(button, "aria-disabled:")).toEqual([
+        "aria-disabled:bg-control-disabled",
+        "aria-disabled:border-border",
+        "aria-disabled:cursor-not-allowed",
+        "aria-disabled:text-muted-foreground",
+      ]);
+      unmount();
+    }
+  });
+
+  it.each(PREVIEW_VARIANTS)(
+    "has a disabled class for every colour $variant changes under the pointer",
+    ({ variant, hover }) => {
+      render(<Button variant={variant}>Act</Button>);
+      const button = screen.getByRole("button", { name: "Act" });
+
+      // A native disabled button gets no pointer; an aria-disabled one does, and
+      // its class wins because Tailwind writes it later (styles/theme.test.ts).
+      expect(button).toHaveClass("disabled:pointer-events-none");
+      for (const name of hover) {
+        const property = name.slice("hover:".length).split("-")[0] ?? "";
+        expect(under(button, `aria-disabled:${property}-`)).toHaveLength(1);
+      }
+    },
+  );
+
+  it("draws step 34px high, 4px 12px inside, semibold meta text on the body line height", () => {
+    render(<Button size="step">Add</Button>);
+    const button = screen.getByRole("button", { name: "Add" });
+
+    expect(plainClasses(button, /^h-/)).toEqual(["h-8.5"]);
+    expect(plainClasses(button, /^p[xy]?-/)).toEqual(["px-3", "py-1"]);
+    expect(plainClasses(button, /^rounded/)).toEqual(["rounded-md"]);
+    expect(plainClasses(button, /^text-\(length:/)).toEqual(["text-(length:--text-meta)"]);
+    expect(plainClasses(button, /^font-/)).toEqual(["font-semibold"]);
+    expect(plainClasses(button, /^leading-/)).toEqual(["leading-(--leading-body-zh)"]);
   });
 });

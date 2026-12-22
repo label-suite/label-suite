@@ -78,9 +78,12 @@ export function DimensionPreview(props: OutputPreviewProps) {
         const { min, max, step } = dimension;
         const usable = isNumber(min) && isNumber(max) && isNumber(step) && min < max && step > 0;
         return (
-          <div key={index} className="flex flex-col gap-(--space-xs)">
-            <span className="flex items-center gap-(--space-xs) text-(length:--text-caption) font-semibold text-foreground">
-              <ColorDot color={regressionColor(index)} className="size-2.5" />
+          <div key={index} className="flex flex-col gap-1.5">
+            <span className="flex items-center gap-1.75 text-(length:--text-meta) leading-(--leading-body-zh) font-semibold text-foreground">
+              <ColorDot
+                color={regressionColor(index)}
+                className="size-2.25 rounded-full border-0"
+              />
               {name}
             </span>
             {usable ? (

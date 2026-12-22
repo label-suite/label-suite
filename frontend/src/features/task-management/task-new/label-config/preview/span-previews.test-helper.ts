@@ -3,6 +3,9 @@
  * characters [start, end) and release the mouse, and an item pair's record.
  */
 import { fireEvent, screen, within } from "@testing-library/react";
+import { expect } from "vitest";
+
+import { plainClasses } from "@/test/plain-classes";
 
 import { previewRecord } from "../label-config.test-helper";
 
@@ -11,6 +14,27 @@ export const PAIR_RECORD = previewRecord(
   { premise: "王小明睡著了", hypothesis: "小明今天住在台北" },
   { premise: "input", hypothesis: "input" },
 );
+
+/**
+ * A preview title as the prototype draws it: dark, bold caption text on the
+ * body line height (#1177; ui-design §標題). The pixels are measured in e2e.
+ */
+export function expectPreviewTitle(title: HTMLElement): void {
+  expect(plainClasses(title, /^text-/)).toEqual([
+    "text-(length:--text-caption)",
+    "text-foreground",
+  ]);
+  expect(plainClasses(title, /^font-/)).toEqual(["font-bold"]);
+  expect(plainClasses(title, /^leading-/)).toEqual(["leading-(--leading-body-zh)"]);
+}
+
+/** The gap class of the flex column `element` is a direct child of. */
+export function gapAround(element: Element | null): string[] {
+  const parent = element?.parentElement;
+  if (parent == null) throw new Error("no parent");
+  expect(parent).toHaveClass("flex", "flex-col");
+  return plainClasses(parent, /^gap-/);
+}
 
 /** The selectable text of the block at `index`, from 0. */
 export function pairText(index: number): HTMLElement {
