@@ -58,6 +58,23 @@
       guidelineMdModalCloseAria: '關閉 Markdown 預覽',
       wsSubmitIncomplete: '請完成所有標記項目後再送出',
       wsOutputIncomplete: '這一項還沒作答，完成後才能送出',
+      wsTaskIncomplete: '任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。',
+      wsPairFieldMissing: '這筆資料缺少「{field}」的內容，無法送出，請回報專案負責人',
+      wsScoreUnscored: '尚未評分',
+      wsScorePrefillInvalid: '預填的分數 {v} 不在 {min}–{max} 內，請重新評分',
+      wsSpanOutOfText: '第 {i} 筆〈{label}〉的位置超出原始文本，請刪除後重標',
+      wsSpanOverlap: '新圈選的範圍與既有標記相交：{list}，請重新圈選',
+      wsPrefillOutOfText: '預標記（{s}–{e}）超出原始文本範圍，未帶入',
+      wsPrefillOverlap: '預標記（{s}–{e}）與前面的預標記相交，未帶入',
+      wsPrefillBadRange: '預標記 offset ({s}, {e}) 超出文本範圍，已略過該筆。',
+      wsPrefillBadRangeInItem: '「{name}」的預標記 offset ({s}, {e}) 超出文本範圍，已略過該筆。',
+      wsPrefillMissingSegment: '預標記 offset ({s}, {e}) 沒有記是哪一段文字，已略過該筆。',
+      wsPrefillUnknownSegment: '預標記 offset ({s}, {e}) 記的段落不存在，已略過該筆。',
+      wsTextLimit: '已達字數上限 {max} 字',
+      wsMultiLabelLimit: '已達最多可選數量（{n}），請先移除一個再選',
+      taskGoalTitle: '任務目標',
+      taskInstructionsTitle: '操作指引',
+      guidelineFileBroken: '無法開啟「{name}」（追蹤碼 {traceId}）。標記可以照常進行。',
       wsSubmitSuccess: '標記已送出',
       reviewSubmitLabel: '送出審核',
       reviewApproveLabel: '通過',
@@ -229,6 +246,23 @@
       guidelineMdModalCloseAria: 'Close Markdown preview',
       wsSubmitIncomplete: 'Please answer every output before submitting',
       wsOutputIncomplete: 'Answer this item before submitting',
+      wsTaskIncomplete: 'The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader.',
+      wsPairFieldMissing: 'This item has no content in “{field}”, so it cannot be submitted. Tell the project leader.',
+      wsScoreUnscored: 'Not scored yet',
+      wsScorePrefillInvalid: 'The prefilled score {v} is not within {min}–{max}. Score it again.',
+      wsSpanOutOfText: 'Item {i} “{label}” falls outside the text. Delete it and mark it again.',
+      wsSpanOverlap: 'The new selection overlaps existing marks: {list}. Select again.',
+      wsPrefillOutOfText: 'Pre-annotation ({s}–{e}) falls outside the text and was not loaded.',
+      wsPrefillOverlap: 'Pre-annotation ({s}–{e}) overlaps an earlier one and was not loaded.',
+      wsPrefillBadRange: 'Pre-annotation offset ({s}, {e}) falls outside the text and was skipped.',
+      wsPrefillBadRangeInItem: 'Pre-annotation offset ({s}, {e}) in "{name}" falls outside the text and was skipped.',
+      wsPrefillMissingSegment: 'Pre-annotation offset ({s}, {e}) does not say which text it belongs to and was skipped.',
+      wsPrefillUnknownSegment: 'Pre-annotation offset ({s}, {e}) refers to a text that does not exist and was skipped.',
+      wsTextLimit: 'You have reached the {max}-character limit',
+      wsMultiLabelLimit: 'You have selected the maximum of {n}. Remove one before adding another.',
+      taskGoalTitle: 'Task goal',
+      taskInstructionsTitle: 'Instructions',
+      guidelineFileBroken: 'Cannot open “{name}” (trace ID {traceId}). You can keep annotating.',
       wsSubmitSuccess: 'Submitted',
       reviewSubmitLabel: 'Submit review',
       reviewApproveLabel: 'Approve',
@@ -375,6 +409,8 @@
     previewState: {},
     previewEntities: [],
     previewTriples: [],
+    /* 沒有帶入的預標記（annotation-workspace.spans.js 填），依輸出類型分開記。 */
+    prefillErrors: {},
     previewBypass: {},
     /* issue singyichen/label-suite#1082 (AC-2.29/FR-089 v10.0.0): per-outKey Bypass reason text,
        keyed the same way as previewBypass but kept as a separate map -- the
@@ -427,13 +463,16 @@
   var toastTimer = null;
   /* Auto-dismiss per UXC-07: Error never auto-dismisses (manual close only). */
   var TOAST_DURATIONS = { success: 3000, info: 5000, warning: 8000, error: 0 };
+  /* msg 可以是函式：不會自己消失的通知要跟著語言切換重寫。 */
+  var toastText = null;
   function showToast(msg, variant) {
+    toastText = typeof msg === 'function' ? msg : null;
     var toast = document.getElementById('toast');
     var toastMsg = document.getElementById('toastMsg');
     if (!toast || !toastMsg) return;
     var v = TOAST_DURATIONS.hasOwnProperty(variant) ? variant : 'success';
     toast.className = 'toast toast-' + v + ' visible';
-    toastMsg.textContent = msg || '';
+    toastMsg.textContent = (toastText ? toastText() : msg) || '';
     clearTimeout(toastTimer);
     if (TOAST_DURATIONS[v] > 0) {
       toastTimer = setTimeout(function () {
@@ -482,6 +521,8 @@
   var originalRenderOutputPreview = renderOutputPreview;
   function patchedRenderOutputPreview(container, outKey) {
     container.setAttribute('data-testid', 'ws-output-panel-' + outKey);
+    container.setAttribute('data-output-key', outKey);
+    seedScores(outKey);
     /* 重繪會清掉區塊內容（含送出被擋時加的錯誤文字），錯誤態一併清掉，
        免得框線還在、aria-describedby 卻指向不存在的元素（UXC-05；#423, G-47）。 */
     container.removeAttribute('data-error');
@@ -508,9 +549,11 @@
     originalUpdateAnnotationPreview();
     if (!currentProfile || currentRole === 'reviewer') return;
     patchEvidenceAndInputContent();
+    showFullQuestionText();
     renderEvidenceReferenceCard();
     patchItemPairLayout();
     wrapAnnotatorCards();
+    orderOutputBlocks();
   }
   updateAnnotationPreview = patchedUpdateAnnotationPreview;
 
@@ -560,6 +603,56 @@
       outputEls.forEach(function (node) { annotationCard.appendChild(node); });
       preview.appendChild(annotationCard);
     }
+  }
+
+  /* 標記區塊照凍結清單的順序排（§作答區塊由任務設定驅動 第 1 條）。引擎依「自己會不會畫題目」
+     重排，整合區塊一律在最前面；這裡依清單排回來，整合區塊算在它最前面的那一種。 */
+  function orderOutputBlocks() {
+    var card = document.querySelector('#annotationPreview [data-testid="ws-annotation-card"]');
+    if (!card) return;
+    var blocks = [];
+    var nodes = [];
+    Array.prototype.forEach.call(card.children, function (node) {
+      nodes.push(node);
+      var unified = node.classList.contains('preview-unified');
+      if (!unified && !node.hasAttribute('data-output-key')) return;
+      var keys = unified ? ['entity_recognition', 'relation_identification'] : [node.getAttribute('data-output-key')];
+      blocks.push({
+        nodes: nodes,
+        position: Math.min.apply(null, keys.map(function (key) { return state.selectedOutputTypes.indexOf(key); })),
+      });
+      nodes = [];
+    });
+    blocks.sort(function (a, b) { return a.position - b.position; }).forEach(function (block) {
+      block.nodes.forEach(function (node) { card.appendChild(node); });
+    });
+  }
+
+  /* 題目與背景參考全文呈現（Q30）：引擎的預覽會截到 300 或 500 字，對話最多列 20 則。 */
+  function showFullQuestionText() {
+    var preview = document.getElementById('annotationPreview');
+    var record = state.datasetRawFirstRow || {};
+    function fullText(value) {
+      return value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+    }
+    var evidence = preview.querySelectorAll('[data-testid="ws-evidence-card"] .annotation-preview-sample');
+    getFieldsByRole('evidence').forEach(function (col, i) {
+      if (evidence[i]) evidence[i].textContent = fullText(record[col]);
+    });
+    var question = preview.querySelector('[data-testid="free-text-input-content"]');
+    if (question) {
+      question.textContent = getDatasetPreviewText() || '';
+      return;
+    }
+    var thread = preview.querySelector(':scope > [data-testid="dialogue-thread-preview"]');
+    var inputValue = record[getFieldsByRole('input')[0]];
+    if (thread) {
+      thread.textContent = '';
+      renderDialogueThread(thread, inputValue, state.dialogueFields, { noLimit: true });
+      return;
+    }
+    var input = preview.querySelector(':scope > .annotation-preview-sample');
+    if (input) input.textContent = fullText(inputValue);
   }
 
   function patchOutputPanel(outKey, container) {
@@ -696,6 +789,58 @@
     });
   }
 
+  /* 評分的預填由工作區自己帶入，不經引擎：引擎會把值吸附到級距上、超出範圍時默默略過；
+     規格 04-02 §單一維度評分 第 7 條要照原值帶入，超出範圍的留給標記員重新評分。 */
+  function scoreRange(cfg, defaultMax) {
+    return { min: cfg.min != null ? cfg.min : 1, max: cfg.max != null ? cfg.max : defaultMax };
+  }
+  function multiDimensions() {
+    var cfg = state.outputConfigs.multi_dim || {};
+    return Array.isArray(cfg.dimensions) ? cfg.dimensions : Array.isArray(cfg.va_dimensions) ? cfg.va_dimensions : [];
+  }
+  function seedScores(outKey) {
+    if (state.previewState[outKey] || state.previewBypass[outKey]) return;
+    if (outKey === 'single_dim') {
+      var cfg = state.outputConfigs.single_dim || {};
+      var range = scoreRange(cfg, 5);
+      var step = cfg.step || 1;
+      var score = parseFloat(getOutputFieldValue(outKey));
+      var inRange = score >= range.min && score <= range.max;
+      state.previewState.single_dim = {
+        value: inRange ? score : range.min + Math.round((range.max - range.min) / 2 / step) * step,
+        _seeded: inRange,
+        invalidPrefill: isNaN(score) || inRange ? null : score,
+      };
+    } else if (outKey === 'multi_dim') {
+      var ps = state.previewState.multi_dim = { dims: {}, invalidPrefill: {} };
+      var record = state.datasetRawFirstRow || {};
+      var column = getOutputFieldName(outKey);
+      var scores = column && record[column] && typeof record[column] === 'object' ? record[column] : {};
+      multiDimensions().forEach(function (dim) {
+        var value = parseFloat(scores[dim.name]);
+        var bounds = scoreRange(dim, 9);
+        if (isNaN(value)) return;
+        if (value >= bounds.min && value <= bounds.max) ps.dims[dim.name] = { value: value, touched: true };
+        else ps.invalidPrefill[dim.name] = value;
+      });
+    }
+  }
+  /* 還沒評分的小標掛在數值標籤裡：標記員一動滑桿或輸入框，引擎就重寫標籤的文字，小標跟著消失。 */
+  function markUnscored(valueEl) {
+    var tag = document.createElement('span');
+    tag.className = 'ws-unscored';
+    tag.setAttribute('data-testid', 'ws-unscored');
+    tag.textContent = t('wsScoreUnscored');
+    valueEl.appendChild(tag);
+  }
+  function appendScoreError(host, value, range) {
+    var alert = window.LabelSuiteWorkspaceSpans.alertBox('ws-score-prefill-error', 'alert', [
+      t('wsScorePrefillInvalid').replace('{v}', value).replace('{min}', range.min).replace('{max}', range.max),
+    ]);
+    host.appendChild(alert);
+    return alert;
+  }
+
   function patchSingleDimPanel(container) {
     var slider = container.querySelector('[data-testid="single-dim-slider"]');
     if (!slider) return;
@@ -720,16 +865,19 @@
       slider.dataset.valueSet = 'true';
     }
 
-    slider.addEventListener('input', function () {
+    var answered = ps._touched || ps._seeded || state.previewBypass.single_dim;
+    if (!answered && valueEl) markUnscored(valueEl);
+    var prefillError = !answered && ps.invalidPrefill != null
+      ? appendScoreError(slider.closest('.regression-slider-control'), ps.invalidPrefill, scoreRange(state.outputConfigs.single_dim || {}, 5))
+      : null;
+    function markTouched() {
+      if (input && input.value.trim() === '') return;
       ps._touched = true;
       slider.dataset.valueSet = 'true';
-    });
-    if (input) {
-      input.addEventListener('input', function () {
-        ps._touched = true;
-        slider.dataset.valueSet = 'true';
-      });
+      if (prefillError) prefillError.remove();
     }
+    slider.addEventListener('input', markTouched);
+    if (input) input.addEventListener('input', markTouched);
   }
 
   function patchFreeTextPanel(container) {
@@ -765,8 +913,14 @@
     counter.setAttribute('data-testid', 'ws-free-text-counter');
     var cfg = state.outputConfigs.free_text || {};
     var maxLen = cfg.max_length || 512;
+    var limit = document.createElement('div');
+    limit.className = 'field-hint';
+    limit.setAttribute('role', 'status');
+    limit.setAttribute('data-testid', 'ws-free-text-limit');
+    counter.parentNode.appendChild(limit);
     function refreshCounter() {
       counter.textContent = textarea.value.length + '/' + maxLen;
+      limit.textContent = textarea.value.length >= maxLen ? t('wsTextLimit').replace('{max}', maxLen) : '';
     }
     refreshCounter();
     textarea.addEventListener('input', refreshCounter);
@@ -818,11 +972,11 @@
       var hint = document.createElement('div');
       hint.className = 'field-hint';
       hint.setAttribute('data-testid', 'ws-multi-label-limit-hint');
-      hint.textContent =
-        state.lang === 'zh'
-          ? '已達最多可選數量（' + maxSetting + '）'
-          : 'You can select at most ' + maxSetting + ' labels';
+      hint.textContent = t('wsMultiLabelLimit').replace('{n}', maxSetting);
       container.appendChild(hint);
+      /* 選擇器展開時會蓋住下面那一行，所以選擇器頂端也放一份。 */
+      var sticky = container.querySelector('.taxonomy-selector-sticky');
+      if (sticky) sticky.appendChild(hint.cloneNode(true)).setAttribute('data-testid', 'ws-multi-label-limit-hint-open');
     }
   }
 
@@ -835,13 +989,12 @@
      .multi_dim's dims array (same order the engine iterated in) gives each
      control its per-dimension testid, and ps.dims{} (this host's own nested
      previewState, persisted/restored generically like any other output
-     type's previewState) tracks which dimensions the annotator has actually
-     touched -- the submit gate (isOutputAnswered) needs that distinction;
+     type's previewState) tracks which dimensions have a score, from the
+     prefill (seedScores) or from the annotator -- the submit gate (isOutputAnswered) needs that distinction;
      the value label itself keeps the engine's always-numeric display
      (prefill or midpoint), dashing only while bypassed. */
   function patchMultiDimPanel(container) {
-    var cfg = state.outputConfigs.multi_dim || {};
-    var dims = Array.isArray(cfg.dimensions) ? cfg.dimensions : (Array.isArray(cfg.va_dimensions) ? cfg.va_dimensions : []);
+    var dims = multiDimensions();
     /* Unlike single_dim/single_label, the engine never calls its own
        ensurePreviewState('multi_dim', ...) -- `|| {}` here would otherwise
        build a throwaway object every render, silently discarding ps.dims
@@ -867,39 +1020,44 @@
 
       var saved = ps.dims[name];
       if (saved && saved.touched) {
-        if (slider) slider.value = saved.value;
-        if (valueEl) valueEl.textContent = saved.value;
-        if (input) input.value = saved.value;
+        slider.value = saved.value;
+        syncRegressionSliderValue(slider, valueEl, input);
       } else if (state.previewBypass.multi_dim && valueEl) {
         /* Bypass clears the answer (ps.dims included), so the label may not
            show a number; every other state keeps the engine's numeric
            display -- see the block comment above. */
         valueEl.textContent = '—';
+      } else if (valueEl) {
+        markUnscored(valueEl);
       }
+      var invalid = ps.invalidPrefill && ps.invalidPrefill[name];
+      var prefillError = invalid != null && !saved && !state.previewBypass.multi_dim
+        ? appendScoreError(control, invalid, scoreRange(dim, 9))
+        : null;
 
       function markTouched() {
+        if (input && input.value.trim() === '') return;
         ps.dims[name] = { value: slider ? slider.value : null, touched: true };
+        if (prefillError) prefillError.remove();
       }
       if (slider) slider.addEventListener('input', markTouched);
       if (input) input.addEventListener('input', markTouched);
     });
   }
 
-  /* renderSpanTaggingPreview() (engine.js) already implements the whole
-     span interaction the workspace needs -- drag over the untokenized text,
+  /* renderSpanTaggingPreview() (annotation-workspace.spans.js) implements the
+     whole span interaction the workspace needs -- drag over the untokenized text,
      pick a label type, undo from the marked-span list -- so this host only
      relabels its anchors, exactly as patchSpanOnlyPanel does for
      entity_recognition. Nothing here re-binds a listener: cloning a node to
      strip one (what the retired token-grid patch did) would also strip the
-     engine's own span handlers. */
+     span handlers. */
   function patchSequenceTaggingPanel(container) {
     /* sequence_tagging (registry: rendersInputPreview:true, same as
        entity_recognition) suppresses updateAnnotationPreview()'s generic
        top-level input block, but renderSpanTaggingPreview() tags its own raw
-       text element with data-testid="sequence-source-text" (unlike
-       renderSpanOnlyPreview, whose equivalent element patchSpanOnlyPanel
-       relabels positionally). Relabel that testid'd element in place --
-       setAttribute keeps the mouseup handler the drag depends on. */
+       text element with data-testid="sequence-source-text". Relabel that
+       testid'd element in place. */
     var textEl = container.querySelector('[data-testid="sequence-source-text"]');
     if (textEl) textEl.setAttribute('data-testid', 'ws-input-content');
 
@@ -940,9 +1098,8 @@
      equivalent text element with a testid the way renderFreeTextPreview()
      does for free_text -- so patchEvidenceAndInputContent()'s lookup finds
      nothing and ws-input-content would never exist. Relabel the panel's own
-     text element directly instead; its native mouseup->entity-creation
-     handler is reused completely untouched (span selection, entity type
-     legend, entity list all stay engine-driven). Buttons are told apart by
+     text element directly instead (annotation-workspace.spans.js owns the span
+     selection and the entity type buttons). Buttons are told apart by
      textContent against the configured entity type names, not DOM position,
      since the entity list (and its own delete buttons) only renders once at
      least one entity exists. */
@@ -1255,7 +1412,7 @@
       var text = raw === undefined || raw === null ? '' : (typeof raw === 'object' ? JSON.stringify(raw) : String(raw));
       var content = document.createElement('div');
       content.className = 'annotation-preview-sample';
-      content.textContent = text.length > 500 ? text.substring(0, 500) + '…' : text;
+      content.textContent = text;
       evidenceWrap.appendChild(content);
     });
 
@@ -1298,11 +1455,12 @@
     var leftCol = inputCols[0];
     var rightCol = inputCols[1];
     if (!leftCol || !rightCol) return;
-    var labels =
-      Array.isArray(state.itemPairLabels) && state.itemPairLabels.length >= 2
-        ? state.itemPairLabels
-        : [leftCol, rightCol];
+    var labels = window.LabelSuiteWorkspaceSpans.itemPairNames();
     while (container.firstChild) container.removeChild(container.firstChild);
+    if (window.LabelSuiteWorkspaceSpans.missingPairFields().length) {
+      container.appendChild(window.LabelSuiteWorkspaceSpans.missingPairAlert());
+      return;
+    }
     var leftColumn = buildItemPairColumn(labels[0], state.datasetRawFirstRow[leftCol], 'ws-item-pair-left');
     /* The generic dashboard sweep (dashboard-output-types.spec.ts) looks up
        a single ws-input-content locator for every task regardless of input
@@ -1345,25 +1503,6 @@
      at the record boundary fixes every output type at once, because all
      nine prefill readers funnel through getOutputFieldValue(); a per-type
      guard would have to be re-added for each new type. */
-  function looksLikeEntityList(value) {
-    return (
-      Array.isArray(value) &&
-      value.length > 0 &&
-      value[0] &&
-      typeof value[0] === 'object' &&
-      value[0].text != null &&
-      (value[0].start != null || value[0].type != null)
-    );
-  }
-  function looksLikeTripleList(value) {
-    return (
-      Array.isArray(value) &&
-      value.length > 0 &&
-      value[0] &&
-      typeof value[0] === 'object' &&
-      !!(value[0].entity1 || value[0].subj || value[0].target_text)
-    );
-  }
   function buildAnnotatorRecord(record, profile) {
     var sanitized = window.LabelSuiteAnnotationWorkspaceData.sanitizeRecordForAnnotator(
       record,
@@ -1376,7 +1515,7 @@
         sanitized[col] = deepClone(record[col]);
       });
     }
-    return sanitized;
+    return window.LabelSuiteWorkspaceSpans.toHalfOpenRecord(sanitized);
   }
 
   /* ── TaskProfile / sample state ──────────────────────────────────── */
@@ -1412,6 +1551,7 @@
       previewState: deepClone(state.previewState),
       previewEntities: deepClone(state.previewEntities),
       previewTriples: deepClone(state.previewTriples),
+      prefillErrors: deepClone(state.prefillErrors),
       previewBypass: deepClone(state.previewBypass),
       bypassReasons: deepClone(state.bypassReasons),
       relDraft: deepClone(state.relDraft),
@@ -1421,6 +1561,9 @@
   }
 
   function restoreSample(sampleId) {
+    /* 圈選到一半的範圍屬於上一筆的文本，不帶到下一筆。 */
+    state.relSel = null;
+    state.relMsg = '';
     var snap = sampleAnswers[unitKey(sampleId)];
     /* FR-026 cross-visit restore: with no in-memory snapshot (fresh page
        load), an annotator's persisted answers -- saved draft or earlier
@@ -1454,6 +1597,7 @@
       state.previewState = deepClone(snap.previewState);
       state.previewEntities = deepClone(snap.previewEntities);
       state.previewTriples = deepClone(snap.previewTriples);
+      state.prefillErrors = deepClone(snap.prefillErrors || {});
       state.previewBypass = deepClone(snap.previewBypass);
       state.bypassReasons = deepClone(snap.bypassReasons || {});
       state.relDraft = deepClone(snap.relDraft);
@@ -1463,6 +1607,7 @@
       state.previewState = {};
       state.previewEntities = [];
       state.previewTriples = [];
+      state.prefillErrors = {};
       state.previewBypass = {};
       state.bypassReasons = {};
       state.relDraft = { e1: null, rel: null, e2: null };
@@ -1570,6 +1715,12 @@
     return buildListReturnUrl() + '&notice=no_actionable_review';
   }
 
+  /* 專案負責人進不了標記清單，他的來處是任務詳情的最終例外池（規格 04-02 §入口麵包屑的第三層 第 8 條）。 */
+  function buildExceptionPoolUrl(taskId) {
+    return '../task-management/task-detail.html?task_id=' + encodeURIComponent(taskId)
+      + '&task_role=project_leader&tab=annotation-progress#final-exception-pool';
+  }
+
   function renderEntryBreadcrumb() {
     var nav = document.getElementById('entryBreadcrumb');
     if (!nav) return;
@@ -1586,7 +1737,7 @@
         : 'crumbWorkAreaAnnotator';
     appendCrumbLink(nav, '../dashboard/dashboard.html', t(workAreaKey));
     appendCrumbSep(nav);
-    appendCrumbLink(nav, buildListReturnUrl(),
+    appendCrumbLink(nav, currentRole === 'project_leader' ? buildExceptionPoolUrl(currentProfile.id) : buildListReturnUrl(),
       t('crumbTaskTpl')
         .replace('{name}', (state.lang === 'en' && currentProfile.nameEn)
           ? currentProfile.nameEn : currentProfile.nameZh)
@@ -1728,12 +1879,30 @@
     setPreviewControlsLocked(locked);
   }
 
+  /* 任務設定讀到了，但沒有輸出類型，或某一種必填的清單是空的（標籤、實體類型、維度）。 */
+  function isTaskIncomplete() {
+    return state.selectedOutputTypes.length === 0 || state.selectedOutputTypes.some(function (outKey) {
+      var config = state.outputConfigs[outKey] || {};
+      return ['label_options', 'entities', 'dimensions'].some(function (key) {
+        return Array.isArray(config[key]) && config[key].length === 0;
+      });
+    });
+  }
+
+  function renderTaskIncomplete() {
+    var preview = document.getElementById('annotationPreview');
+    preview.textContent = '';
+    preview.appendChild(window.LabelSuiteWorkspaceSpans.alertBox('ws-task-incomplete', 'alert', [t('wsTaskIncomplete')]));
+  }
+
   function renderWorkspace() {
     renderEntryBreadcrumb();
     if (currentRole === 'reviewer') {
       renderReviewerWorkspace();
     } else if (currentRole === 'project_leader') {
       renderExceptionPoolScreen();
+    } else if (isTaskIncomplete()) {
+      renderTaskIncomplete();
     } else {
       /* patched: original render + testid patches + question/annotation
          card regrouping (patchedUpdateAnnotationPreview above) */
@@ -2169,7 +2338,7 @@
      is resolved here the same way buildSequencePairsFromSpans() does. */
   function positionalDiffText(span) {
     if (span.text != null) return span.text;
-    return (getDatasetPreviewText() || '').substring(span.start, span.end);
+    return window.LabelSuiteWorkspaceSpans.spanText(span);
   }
   function positionalDiffItems(outKey, before, after) {
     return window.LabelSuiteAnnotationHistory.diffPositional(outKey, before, after).map(function (change) {
@@ -2884,10 +3053,8 @@
   /* ── submit ───────────────────────────────────────────────────────── */
   /* Spec 015 AC-2A.10: every outputs[] entry must be answered or bypassed
      before submit. FR-024M output-role prefill counts as answered for
-     every type -- most types carry the prefill in previewState/
-     previewEntities/previewTriples already, but multi_dim's engine-seeded
-     sliders are DOM-only (ps.dims never sees the prefill), so it checks
-     the raw output column instead. */
+     every type: seedScores() and the engine's own seeding put it in
+     previewState / previewEntities / previewTriples. */
   function isOutputAnswered(outKey) {
     if (state.previewBypass[outKey]) return true;
     var ps = state.previewState[outKey];
@@ -2899,19 +3066,8 @@
       case 'single_dim':
         return !!(ps && (ps._touched || ps._seeded));
       case 'multi_dim': {
-        var cfg = state.outputConfigs.multi_dim || {};
-        var dims = Array.isArray(cfg.dimensions)
-          ? cfg.dimensions
-          : Array.isArray(cfg.va_dimensions) ? cfg.va_dimensions : [];
-        if (dims.length === 0) return true;
-        var dimState = (ps && ps.dims) || {};
-        var allTouched = dims.every(function (dim) {
-          return dimState[dim.name] && dimState[dim.name].touched;
-        });
-        if (allTouched) return true;
-        var record = findRecordById(currentSampleId);
-        var prefill = record ? findRawOutputValue('multi_dim', record) : null;
-        return !!(prefill && typeof prefill === 'object');
+        var dims = (ps && ps.dims) || {};
+        return multiDimensions().every(function (dim) { return dims[dim.name] && dims[dim.name].touched; });
       }
       case 'sequence_tagging':
         /* Any marked span (the annotator's own or a well-formed prefill)
@@ -2936,16 +3092,39 @@
     return 'ws-output-error-' + outKey;
   }
 
-  function markPanelError(panel, outKey) {
+  /* 各輸出類型自己的驗證錯誤（§作答完整性與提交阻擋 第 4 條）；沒有就回傳空字串。 */
+  function outputProblem(outKey) {
+    var invalidSpan = window.LabelSuiteWorkspaceSpans.firstInvalidSpan(outKey);
+    if (invalidSpan) {
+      return t('wsSpanOutOfText').replace('{i}', invalidSpan.index).replace('{label}', invalidSpan.label);
+    }
+    var scoreError = document.querySelector('[data-testid="ws-output-panel-' + outKey + '"] [data-testid="ws-score-prefill-error"]');
+    if (scoreError) return scoreError.textContent;
+    if (outKey === 'free_text') {
+      var max = (state.outputConfigs.free_text || {}).max_length || 512;
+      var answer = (state.previewState.free_text || {}).text || '';
+      if (answer.length > max) return t('wsTextLimit').replace('{max}', max);
+    }
+    return '';
+  }
+
+  function markPanelError(panel, outKey, message) {
     panel.setAttribute('data-error', 'true');
+    panel.setAttribute('tabindex', '-1');
+    /* 預填分數不合法時，區塊裡已經寫著原因，不再疊一行。 */
+    var scoreError = panel.querySelector('[data-testid="ws-score-prefill-error"]');
+    if (scoreError) {
+      scoreError.id = 'ws-score-error-' + outKey;
+      panel.setAttribute('aria-describedby', scoreError.id);
+      return;
+    }
     var error = document.createElement('p');
     error.className = 'ws-output-error';
     error.id = outputErrorId(outKey);
     error.setAttribute('data-testid', 'ws-output-error-' + outKey);
-    error.textContent = t('wsOutputIncomplete');
+    error.textContent = message || t('wsOutputIncomplete');
     panel.appendChild(error);
     panel.setAttribute('aria-describedby', error.id);
-    panel.setAttribute('tabindex', '-1');
   }
 
   function clearAllPanelErrors() {
@@ -3062,6 +3241,15 @@
     /* issue singyichen/label-suite#1247: a click that reaches this handler while the lock owns the
        button (aria-disabled) stays silent; only the shortcut explains it. */
     if (isButtonLockDisabled('wsSubmitBtn')) return;
+    /* 標記員自己補不了的問題（任務設定不完整、項目對缺一邊）：原因已經寫在作業區，帶他過去。 */
+    var blocker = document.querySelector('[data-testid="ws-task-incomplete"], [data-testid="ws-pair-missing"]');
+    if (blocker) {
+      blocker.setAttribute('tabindex', '-1');
+      blocker.focus({ preventScroll: true });
+      blocker.scrollIntoView({ block: 'center' });
+      showToast(blocker.textContent, 'warning');
+      return;
+    }
     /* Double-click guard (issue singyichen/label-suite#201 / w6 DUP-01): a busy flag plus a
        temporary native disable so a rapid second click is inert instead of
        re-running the submit flow (backed by the appendHistoryEvent dedupe
@@ -3075,12 +3263,15 @@
     clearAllPanelErrors();
     var allAnswered = true;
     var firstIncompletePanel = null;
+    var firstProblem = '';
     state.selectedOutputTypes.forEach(function (outKey) {
-      if (!isOutputAnswered(outKey)) {
+      var problem = state.previewBypass[outKey] ? '' : outputProblem(outKey);
+      if (problem || !isOutputAnswered(outKey)) {
         allAnswered = false;
+        if (!firstProblem) firstProblem = problem;
         var panel = document.querySelector('[data-testid="ws-output-panel-' + outKey + '"]');
         if (panel) {
-          markPanelError(panel, outKey);
+          markPanelError(panel, outKey, problem);
           if (!firstIncompletePanel) firstIncompletePanel = panel;
         }
       }
@@ -3090,7 +3281,7 @@
         firstIncompletePanel.focus({ preventScroll: true });
         firstIncompletePanel.scrollIntoView({ block: 'center' });
       }
-      showToast(t('wsSubmitIncomplete'), 'warning');
+      showToast(firstProblem || t('wsSubmitIncomplete'), 'warning');
       state.submitBusy = false;
       if (submitBtnEl) submitBtnEl.disabled = false;
       return;
@@ -3268,30 +3459,6 @@
     }
   }
 
-  /* Locates the raw (un-sanitized, Data-Fairness-exempt for reviewers)
-     dataset output-role field matching outKey's answer shape -- reused
-     from the same shape-detection (looksLikeEntityList/looksLikeTripleList)
-     buildAnnotatorRecord() already relies on, not a hardcoded field name. */
-  function findRawOutputValue(outKey, rawRecord) {
-    var roleMap = currentProfile.fieldRoleMap || {};
-    var outputCols = Object.keys(roleMap).filter(function (col) {
-      return roleMap[col] === 'output';
-    });
-    if (outKey === 'entity_recognition') {
-      var entCol = outputCols.filter(function (col) { return looksLikeEntityList(rawRecord[col]); })[0];
-      return entCol ? rawRecord[entCol] : null;
-    }
-    if (outKey === 'relation_identification') {
-      var triCol = outputCols.filter(function (col) { return looksLikeTripleList(rawRecord[col]); })[0];
-      return triCol ? rawRecord[triCol] : null;
-    }
-    var scalarCol = outputCols.filter(function (col) {
-      var v = rawRecord[col];
-      return !looksLikeEntityList(v) && !looksLikeTripleList(v);
-    })[0];
-    return scalarCol ? rawRecord[scalarCol] : null;
-  }
-
   /* ── FR-014 aggregate review card (spec 015 v2.5.0) ──────────────────
      Replaces the old per-outKey approve/reject pair with a legacy-parity
      multi-annotator comparison: a stats box, a bulk approve/reject bar,
@@ -3311,10 +3478,9 @@
      because the review list and review card read it directly and their rows
      do not always travel with the source text. */
   function buildSequencePairsFromSpans(spans) {
-    var text = getDatasetPreviewText() || '';
     return (Array.isArray(spans) ? spans : []).map(function (span) {
       return {
-        text: text.substring(span.start, span.end),
+        text: window.LabelSuiteWorkspaceSpans.spanText(span),
         label: span.label,
         start: span.start,
         end: span.end,
@@ -3437,8 +3603,8 @@
      model what an annotator answered, not the character offsets the marking
      flow records alongside it. The engine highlights an entity in the passage
      only when it has a start offset, so resolve one here -- first occurrence
-     not yet taken by an earlier entity, `end` inclusive to match the engine's
-     own span convention. Offsets come from the passage the panel already
+     not yet taken by an earlier entity, `end` exclusive like every other
+     position on this page. Offsets come from the passage the panel already
      renders, never from the record's entity column (Constitution: Data
      Fairness); an entity whose text no longer occurs stays position-less and
      simply does not highlight, exactly as before. */
@@ -3452,8 +3618,8 @@
       for (var from = 0; text && entity.text; ) {
         var start = text.indexOf(entity.text, from);
         if (start < 0) break;
-        var end = start + entity.text.length - 1;
-        var taken = placed.some(function (p) { return p.start != null && start <= p.end && end >= p.start; });
+        var end = start + entity.text.length;
+        var taken = placed.some(function (p) { return p.start != null && start < p.end && end > p.start; });
         if (!taken) { out.start = start; out.end = end; break; }
         from = start + 1;
       }
@@ -6671,7 +6837,9 @@
       action.textContent = t('guidelineFileActionPreview');
       item.appendChild(action);
       item.addEventListener('click', function () {
-        if (file.type === 'pdf') {
+        if (file.unavailable) {
+          reportBrokenGuideline(file.name);
+        } else if (file.type === 'pdf') {
           openGuidelinePdfModal(file.url, file.name, item);
         } else if (file.type === 'image') {
           openGuidelineImageModal(file.url, file.name, item);
@@ -6680,6 +6848,32 @@
         }
       });
       container.appendChild(item);
+    });
+  }
+  /* 說明檔案打不開不影響標記：只給一則帶追蹤碼的錯誤訊息，留到使用者自己關掉。 */
+  function reportBrokenGuideline(name) {
+    var traceId = Math.random().toString(16).slice(2, 10);
+    showToast(function () {
+      return t('guidelineFileBroken').replace('{name}', name).replace('{traceId}', traceId);
+    }, 'error');
+  }
+  /* 任務目標與操作指引，各帶小標；任務沒有設的那一段不顯示。 */
+  function renderTaskBrief() {
+    var brief = currentProfile.brief;
+    ['wsTaskBrief', 'wsMobileTaskBrief'].forEach(function (id) {
+      var host = document.getElementById(id);
+      host.textContent = '';
+      [['goal', 'taskGoalTitle'], ['instructions', 'taskInstructionsTitle']].forEach(function (part) {
+        if (!brief || !brief[part[0]]) return;
+        var title = document.createElement('h2');
+        title.className = 'guideline-brief-title';
+        title.textContent = t(part[1]);
+        var text = document.createElement('p');
+        text.className = 'guideline-summary-text';
+        text.textContent = brief[part[0]][state.lang];
+        host.appendChild(title);
+        host.appendChild(text);
+      });
     });
   }
   function renderGuidelinePanel() {
@@ -6871,12 +7065,16 @@
            actual prose text in that data -- pdf/image entries are links,
            not text -- so it's what "guideline text" means here. */
         var files = currentProfile.guidelineFiles || [];
-        var mdFile = files.filter(function (file) {
+        var mdFiles = files.filter(function (file) {
           return file.type === 'markdown';
-        })[0];
-        if (mdFile) {
-          /* innerHTML only receives renderMarkdown() output (issue singyichen/label-suite#527). */
-          body.innerHTML = renderMarkdown(mdFile.content);
+        });
+        if (mdFiles.length) {
+          /* 有好幾份時依右欄檔案清單的順序全部接起來，每一份前面加檔名（Q24）。
+             innerHTML only receives escapeHtml() / renderMarkdown() output (issue singyichen/label-suite#527). */
+          body.innerHTML = mdFiles.map(function (file) {
+            var name = mdFiles.length > 1 ? '<div class="guideline-md-file-name">' + escapeHtml(file.name) + '</div>' : '';
+            return name + renderMarkdown(file.content);
+          }).join('');
         } else {
           body.textContent = files
             .map(function (file) {
@@ -6983,6 +7181,7 @@
     var taskName = currentProfile ? (state.lang === 'zh' ? currentProfile.nameZh : currentProfile.nameEn) : '';
     setText('guidelineSummaryText', taskName);
     setText('wsMobileGuidelineSummaryText', taskName);
+    if (currentProfile) renderTaskBrief();
     ['langLabel', 'mobileLangLabel'].forEach(function (id) {
       var langLabel = document.getElementById(id);
       if (langLabel) langLabel.textContent = state.lang === 'zh' ? 'ZH' : 'EN';
@@ -7009,6 +7208,7 @@
            is not a sample switch, so AC-5.1/5.2 persistence is unaffected */
         renderGuidelinePanel();
         renderWorkspace();
+        if (toastText) document.getElementById('toastMsg').textContent = toastText();
       });
     });
   }
@@ -7035,6 +7235,15 @@
       window.location.href = 'annotation-list.html' + window.location.search;
       return;
     }
+    /* 網址沒帶要處理的那一筆：不載入作業區（規格 04-02 §進不來的時候：導回清單 第 3 條）。
+       專案負責人進不了標記清單，回到他的最終例外池。 */
+    if (!sampleId) {
+      window.location.href = currentRole === 'project_leader' ? buildExceptionPoolUrl(taskId) : buildListReturnUrl();
+      return;
+    }
+    currentProfile = window.LabelSuiteWorkspaceDemo.applySimState(window.LabelSuiteWorkspaceDemo.withTaskBrief(currentProfile), {
+      role: currentRole, runType: currentRunType, identity: currentIdentity,
+    });
 
     state.lang = readStoredLang();
     applyDocumentLang();
@@ -7069,11 +7278,7 @@
     setupActionShortcuts();
 
     seedEngineState(currentProfile);
-    selectSample(
-      sampleId ||
-        (currentProfile.datasetRecords[0] &&
-          window.LabelSuiteAnnotationWorkspaceData.getRecordId(currentProfile.datasetRecords[0], 0))
-    );
+    selectSample(sampleId);
     renderGuidelinePanel();
     setupGuidelineImageModal();
     setupGuidelinePdfModal();
