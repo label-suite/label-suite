@@ -117,7 +117,7 @@ CI 是 PR #1157 在 `0db37c23` 的 run：<https://github.com/label-suite/label-s
 - [x] 覆蓋表：本單不交付規格頁的列，可能受影響的列都重驗過
 - [x] Decision Table 都有對應驗證
 - [x] 前端 lint、型別、Vitest、build：CI [`frontend`](https://github.com/label-suite/label-suite/actions/runs/50953142945/job/157297346504) success，381 個檔、5356 個測試通過，build 成功。偶爾會逾時的 `[03-01-S69]` 這次沒有紅
-- [ ] 根目錄 `e2e/` 全綠：CI [`e2e`](https://github.com/label-suite/label-suite/actions/runs/50953142945/job/157297346622) **還在跑**（`Run the e2e journeys`），這一項留著不勾。本機只跑受影響的案例：28 passed（含驗收 E2E 的 9 個）
+- [ ] 根目錄 `e2e/` 全綠：CI [`e2e`](https://github.com/label-suite/label-suite/actions/runs/50953142945/job/157297346622) **還在跑**（`Run the e2e journeys`），這一項留著不勾。本機只跑受影響的案例：28 passed（含驗收 E2E 的 8 個）
 - [x] CI 其他 job：`coverage`、`format`、`specs`、`docs-site`、`compose`、`commit-messages`、`scenario-coverage`、`semgrep`、`dependency-audit`、三個平台的 `hooks` 都是 success
 - [x] 驗收 E2E 的本機檢查：`pnpm --filter e2e test:static` 52 pass、`tsc --noEmit`、Prettier 通過
 - [x] `pnpm exec openspec validate shared-list-pagination --strict` valid；`pnpm check:specs` OK；`node scripts/check-component-reuse.mjs` PASS
