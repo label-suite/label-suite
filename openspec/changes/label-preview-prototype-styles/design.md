@@ -56,7 +56,7 @@
 
 ### D5. 清單列與徽章只改樣式，結構不動
 
-依據：`ui-design.md` §元件樹。`MarkedSpanList` 的 DOM 順序、`data-testid`、刪節號行為都不變。位置改用等寬字（`font-mono`，對應 `--font-mono`）。深色主題的位置字色維持 `--color-ink-muted`，與原型的已棄用 token 不同，屬 `ui-design.md` 的 W2，是待維護者確認的項目，不在本單的已核可例外。
+依據：`ui-design.md` §元件樹。`MarkedSpanList` 的 DOM 順序、`data-testid`、刪節號行為都不變。位置改用等寬字（`font-mono`，對應 `--font-mono`）。深色主題的位置字色維持 `--color-ink-muted`：原型用的 `--color-text-soft` 已棄用，維護者裁定已棄用的色票一律換成後繼（`clarification.md` Q7），所以這是已核可的例外。
 
 ### D6. 整合預覽的白底內框加在 `EntityRelationPreview` 的根元素；原文塊（`SpanText`）四種預覽一起改
 
@@ -88,7 +88,7 @@
 - **字級取最接近一階，偏離原型 0.2 到 0.8px。** 已核可，登記在已核可例外；例外對照檔寫核可的值，量到別的值腳本會失敗。
 - **1.5px 框寬只有像素比 2 量得到。** 緩解見 D8；若 #1163 遲遲不進 `main`，框寬沒人驗，此時由元件測試斷言 class 含 `border-[1.5px]` 兜底，並在驗收時以 `--force-device-scale-factor=2` 手量。
 - **清單列底色改成淺灰後與面板同色。** 序列標註與單獨的實體辨識在原型就是這樣，不是缺陷；整合預覽靠 D6 的白框。
-- **W2（深色位置字色）、W7（長文字單行加刪節號）、W8（整合預覽的清單最高 160px，原型 200px）仍待維護者確認**（`ui-design.md` §待維護者確認）。它們是現有行為或棄用 token 的取捨，不阻擋實作，由主 session 列進 PR；spec 以 Scenario「與原型的已知差異」寫出現況，與已核可的例外分開。
+- **W7（長文字單行加刪節號）、W8（整合預覽的清單最高 160px，原型 200px）與焦點外框（我們的 `ring`，原型是瀏覽器預設，`design-gaps.md` G-05）仍待維護者確認**（`ui-design.md` §待維護者確認）。它們是現有行為或棄用 token 的取捨，不阻擋實作，由主 session 列進 PR；spec 以 Scenario「與原型的已知差異」寫出現況，與已核可的例外分開。
 - **回滾。** 無資料與 migration；還原這個 PR 即回到現狀。`Button` 只新增值，既有使用處不受影響，所以部分還原（只還原元件、保留 `Button` 新值）也可行。
 
 ## Migration Plan

@@ -144,7 +144,7 @@
           "frontend": "li:has([style*='--badge-color']) >> nth=0 >> span >> nth=2",
           "exceptions": [
             {
-              "id": "W2",
+              "id": "E6",
               "properties": {
                 "color": {
                   "light": "rgb(94 107 127)",
