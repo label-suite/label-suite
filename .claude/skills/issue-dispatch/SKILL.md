@@ -306,7 +306,7 @@ gh pr merge <pr> --merge
 
 一次只合併一張。第一張合併後，第二張一律先 `git fetch origin main`、`git merge origin/main`、push，重跑契約漂移與完整 CI，再重新走一次上面的合併條件。共用生成檔（`openapi.json`、`frontend/src/api/generated/`、`scenario-ledger.json`、語系檔）的衝突在這一步解。本 repo 的分支保護不要求分支先跟上 main，不會卡在 BEHIND，但兩張各自通過、合在一起才壞的情況要靠這一步擋。
 
-合併後確認 issue 已經被 `Closes` 關掉，卡片移到 Done，留「已合併」的檢查點。
+合併後確認 issue 已經被 `Closes` 關掉，卡片移到 Done，留「已合併」的檢查點。`ops` 歸檔時開了待確認單（`[Task] <頁面>: 待確認例外 #<N>`，做法見 [Ops 的歸檔](../../agents/ops.md#歸檔)）的，在檢查點的剩下欄與波次報告列出它的單號與筆數，提醒維護者裁定。
 
 子 issue 關閉後，補勾它在 parent Epic 本文上的項目。Epic 頁面的 sub-issues 徽章會自動更新，手寫的 checklist 不會，所以要自己勾，並實際核對：
 
@@ -439,6 +439,7 @@ gh project item-edit --project-id PVT_kwDOEWdNqs4BoCOI --id "$ITEM" \
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 合併後的檢查點與波次報告列出 `ops` 開的待確認單（[步驟 7](#步驟-7-合併)） | 「待維護者確認」的項目只列在 PR 本文與 issue 留言，歸檔後沒人再提 | [#1164](https://github.com/label-suite/label-suite/issues/1164) |
 | 2026-12-14 | 裁定「以規格為準、與原型不同」時當場開原型同步單，不擋 Ready 的 [UI] 單要在卡片進 Ready 前就已存在；凍結頁不開單（[步驟 3](#步驟-3-分類) 的畫面說明；`AGENTS.md` Prototype sync） | 裁定「[UI] 不擋 Ready」後沒有任何一步開原型同步單，原型停在舊樣 | [#1061](https://github.com/label-suite/label-suite/issues/1061) |
 | 2026-12-09 | 產品程式一波最多排兩張，條件在 `AGENTS.md` Dispatch；兩張各有 worktree、一次只合併一張（[步驟 4](#步驟-4-排波次)、[步驟 5](#步驟-5-派工) 的 §SDD 類、[步驟 7](#步驟-7-合併)） | 產品程式一波只排一張 | [#1001](https://github.com/label-suite/label-suite/issues/1001) |
 | 2026-12-09 | 查看板卡片的 `gh project item-list` 一律 `--limit 1000`，並以 `.totalCount` 比對回傳筆數，漏卡時報錯（停滯卡、只給編號、[看板 ID](#看板-id)） | `--limit 400`，看板超過 400 張後靜默漏卡 | [#1000](https://github.com/label-suite/label-suite/issues/1000) |

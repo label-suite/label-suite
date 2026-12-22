@@ -1,5 +1,7 @@
 # Clarification
 
+> **狀態更正（2026-12-22）**：待決 12 缺的流程由[維護者 2026-12-22 的裁定](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949)第 7 題核可補進規格，[#1169](https://github.com/label-suite/label-suite/issues/1169)；Q3 的依賴已由維護者 2026-12-22 裁定兩條線並行，資料集匯入屬 [#1145](https://github.com/label-suite/label-suite/issues/1145)。其餘由主 session 決定的題目依維護者 2026-12-16 晚間「全部依照建議處理」的授權成立並留痕，沒有逐題確認。
+
 ## 檢查範圍
 
 關卡模式：system-analysis、system-design、ui-design、api-contract、proposal。specs、design、tasks 尚未產生，相關檢查項標「後續產物」。

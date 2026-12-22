@@ -1,5 +1,7 @@
 # Clarification
 
+> **狀態更正（2026-12-22）**：「待維護者確認」的畫面差異與文案已經裁定，見同目錄 `ui-design.md`。Q14 的流程補進規格，[#1169](https://github.com/label-suite/label-suite/issues/1169)。其餘由主 session 決定的題目依維護者 2026-12-16 晚間「全部依照建議處理」的授權成立並留痕，沒有逐題確認。
+
 ## 檢查範圍
 
 關卡模式。檢查 `system-analysis.md`（25 條待決、M1–M9）、`system-design.md`（SD-1–SD-11）、`ui-design.md`（E1–E7、W1–W17、U1–U20）、`api-contract.md`（C1–C7）、`proposal.md`（P-1–P-3）五份產出。specs、design、tasks 尚未產生，相關檢查項標「後續產物」。

@@ -27,7 +27,7 @@
 
 維護者裁定（2026-12-07）：
 
-- `--color-text-soft` 深色值 `#A1A1AA` 與 `--color-ink-muted` 的 `#9CA3AF` 不同，本次不動，只標棄用並註明差異待裁定；其餘 7 個別名照單處理。issue 所述「值完全相同」對 `--color-text-soft` 深色不成立。
+- `--color-text-soft` 深色值 `#A1A1AA` 與 `--color-ink-muted` 的 `#9CA3AF` 不同，本次不動，只標棄用並註明差異待裁定（前端的取值已於 2026-12-22 定案：改用 `--color-ink-muted`，見 `docs/development/rules/frontend-agent-rules.mdx` F6 的取值通則）；其餘 7 個別名照單處理。issue 所述「值完全相同」對 `--color-text-soft` 深色不成立。
 - design/system 文件只改名稱、不改意思；`bundle.css` 不動。
 - `token-usage.json` 同步、腳本重產 `project/tokens.json` 並以 `--check` 確認。
 
