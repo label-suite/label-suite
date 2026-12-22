@@ -2463,7 +2463,7 @@
       panelLoadRetry: '重試',
       officialPoolEmptyReason: '正式標記池剩餘 0 筆，無法開始正式標記',
       draftPoolEmptyReason: '依目前抽樣數，發布後正式標記池將剩 0 筆，請調降抽樣數',
-      trialPoolExceededReasonTpl: '每回合抽樣 {n} 筆，超過目前可用的 {max} 筆。請調降抽樣筆數，至少要留 1 筆給正式標記。',
+      trialPoolExceededReasonTpl: '每回合抽樣 {n} 筆，超過目前可用的 {max} 筆，至少要留 1 筆給正式標記。要再試標，請先退回草稿。',
       iaaComputationFailedReason: 'IAA 計算失敗，請重試計算',
       trialRoundRevisionTitleTpl: '新增試標回合 R{round}：本輪修訂紀錄',
       trialRoundRevisionDesc: '建立下一個試標回合前，請記錄前一輪的發現與本輪的指引調整；若本輪未變更指引，請勾選並說明理由。',
@@ -3161,7 +3161,7 @@
       panelLoadRetry: 'Retry',
       officialPoolEmptyReason: 'The official pool has 0 items remaining, so the official run cannot start',
       draftPoolEmptyReason: 'With the current sampling value the official pool would have 0 items left; lower the sampling value',
-      trialPoolExceededReasonTpl: 'The per-round sample count of {n} exceeds the {max} currently available. Lower it and leave at least 1 item for the official run.',
+      trialPoolExceededReasonTpl: 'The per-round sample count of {n} exceeds the {max} currently available; at least 1 item must stay for the official run. To run another trial, send the task back to draft first.',
       iaaComputationFailedReason: 'IAA computation failed. Please retry the computation',
       trialRoundRevisionTitleTpl: 'Add trial round R{round}: revision note',
       trialRoundRevisionDesc: 'Before creating the next trial round, record what the previous round found and how the guideline changed. If the guideline is unchanged, check the box and give a reason.',
@@ -5820,18 +5820,16 @@ function interpolate(template, payload) {
 
   function syncStatusFromDryRunProgress() {
     if (TASK_DATA.status !== 'dry_run_in_progress') return;
-    var progress = readDryRunProgress();
-    if (!progress || progress.runType !== 'dry_run') return;
-    if (progress.taskId && progress.taskId !== TASK_DATA.taskId) return;
     /* issue singyichen/label-suite#850: a progress flag with no round stamp predates this fix and
        can only describe round 1 (matches getCurrentRoundSubmittedCount()'s
        own fallback in annotation-workspace.data.js). Once a later round
        exists, that stale round-1 flag must not flip status backward --
        clearDryRunProgressForTask() clears it once, but nothing stops a
        caller (e.g. a re-seeded fixture) from writing it again afterward. */
-    var activeRound = (getCurrentTrialRound() || {}).round || 1;
-    var progressRound = progress.round >= 1 ? progress.round : 1;
-    if (progressRound !== activeRound) return;
+    var progress = getDryRunRoundProgress();
+    if (!progress) return;
+    /* A round whose every item is excluded has nothing to compute IAA on, so it does not move on by itself. */
+    if (Number(progress.totalSamples) - getAssignmentCount(getExcludedForStage(getDryRunStageId())) < 1) return;
     /* issue singyichen/label-suite#1120 (DRY_RUN_COMPLETION_RULE): submission alone no longer
        completes a trial round; review, arbitration and the dry_run exception
        pool must also be closed. Same signals/reducer as the render path. */
@@ -13257,13 +13255,12 @@ function interpolate(template, payload) {
     return true;
   }
 
-  /* FR-013(1): a trial round can be added from dry_run_in_progress only once the
-     round is complete; re-validated here so a forced click still creates nothing. */
+  /* §任務的五個狀態與轉換 第 2 條: no trial round is ever added from
+     dry_run_in_progress; re-validated here so a forced click still creates nothing. */
   function isTrialRoundCreationBlocked() {
     if (TASK_DATA.status !== 'dry_run_in_progress') return false;
     var reasons = getDryRunCompletionBlockerMessages();
-    if (!reasons.length) return false;
-    showToast(reasons.join(t('memberGapJoiner')), true);
+    showToast(reasons.length ? reasons.join(t('memberGapJoiner')) : t('dryRunNextRoundReason'), true);
     trackEvent('prototype_publish_failed', { reason: 'trial_round_blocked: ' + getDryRunCompletionBlockers().map(function(b) { return b.code; }).join(', ') });
     return true;
   }
@@ -13372,24 +13369,29 @@ function interpolate(template, payload) {
     return 'r' + ((getCurrentTrialRound() || {}).round || 1);
   }
 
-  /* issue singyichen/label-suite#1120 (D1): the dry_run submission signal is the current round's
-     progress flag (round-stamped, singyichen/label-suite#850). §試標完成條件 第 2 條 counts only
-     work assigned to active annotators: excluded assignments (第 9 條) and unassigned ones
-     (第 1 條, a row of its own) are left out. */
+  /* The progress flag, only when it is usable and describes this task's open round
+     (round-stamped, singyichen/label-suite#850); otherwise null, which is missing data. */
+  function getDryRunRoundProgress() {
+    var progress = readDryRunProgress();
+    if (!progress || progress.runType !== 'dry_run') return null;
+    if (progress.taskId && progress.taskId !== TASK_DATA.taskId) return null;
+    if ('r' + (progress.round >= 1 ? progress.round : 1) !== getDryRunStageId()) return null;
+    if (!Number.isFinite(Number(progress.submittedSamples)) || !(Number(progress.totalSamples) >= 1)) return null;
+    return progress;
+  }
+
+  /* issue singyichen/label-suite#1120 (D1): the dry_run submission signal. §試標完成條件 第 2 條
+     counts only work assigned to active annotators: excluded assignments (第 9 條) and unassigned
+     ones (第 1 條, a row of its own) are left out. Without progress data nothing counts as
+     submitted, and syncStatusFromDryRunProgress() never moves the round on. */
   function getDryRunUnsubmittedCount() {
     var stageId = getDryRunStageId();
-    var currentRound = getCurrentTrialRound() || {};
-    var progress = readDryRunProgress();
-    var hasProgress = Boolean(progress) && progress.runType === 'dry_run' &&
-      (!progress.taskId || progress.taskId === TASK_DATA.taskId) &&
-      'r' + (progress.round >= 1 ? progress.round : 1) === stageId &&
-      Number.isFinite(Number(progress.submittedSamples)) && Number(progress.totalSamples) >= 1;
-    var total = hasProgress ? Number(progress.totalSamples) : Number(currentRound.sampleCount) || 0;
-    var submitted = hasProgress ? Number(progress.submittedSamples) : 0;
-    var remaining = total - submitted - getAssignmentCount(getExcludedForStage(stageId)) -
-      getAssignmentCount(getUnassignedForStage(stageId));
-    /* No progress for this round means nothing was submitted yet; missing data is never completion. */
-    return Math.max(remaining, hasProgress ? 0 : 1);
+    var progress = getDryRunRoundProgress();
+    var total = Number(progress ? progress.totalSamples : (getCurrentTrialRound() || {}).sampleCount);
+    /* An unknown total is never read as completion. */
+    if (!(total >= 1)) return 1;
+    return Math.max(total - (progress ? Number(progress.submittedSamples) : 0) -
+      getAssignmentCount(getExcludedForStage(stageId)) - getAssignmentCount(getUnassignedForStage(stageId)), 0);
   }
 
   /* FR-008b: live completion signals. Scoped to the given runType
