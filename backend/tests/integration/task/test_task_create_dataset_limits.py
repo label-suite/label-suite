@@ -84,11 +84,13 @@ async def test_one_byte_past_the_total_refuses_the_creation(
     size = sum(len(file.content) for file in files)
     assert import_plan.MAX_TOTAL_BYTES == 400 * 1024 * 1024
 
+    # nosemgrep: label-suite-test-self-mock-object -- T4 lower limit, 400 MB is too much for a test
     monkeypatch.setattr(import_plan, "MAX_TOTAL_BYTES", size - 1)
     over = await send_dataset(member, files)
     assert problems_of(over) == [("datasetFiles", "total_too_large")]
     await assert_nothing_left(audit_db, tmp_path / "uploads")
 
+    # nosemgrep: label-suite-test-self-mock-object -- T4 lower limit, 400 MB is too much for a test
     monkeypatch.setattr(import_plan, "MAX_TOTAL_BYTES", size)
     assert (await send_dataset(member, files)).status_code == 201
 

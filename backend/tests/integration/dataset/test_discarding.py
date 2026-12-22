@@ -105,6 +105,7 @@ async def test_a_failure_while_discarding_keeps_the_draft(
     async def broken(*_args: object) -> None:
         raise OperationalError("DELETE", {}, Exception("made up"))
 
+    # nosemgrep: label-suite-test-self-mock-object -- T4 fault injection, design D3
     monkeypatch.setattr(DatasetDraftRepository, "delete_public", broken)
     with pytest.raises(OperationalError):
         await draft_service(root).discard(db, draft.version_id)
