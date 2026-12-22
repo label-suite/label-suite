@@ -1341,6 +1341,7 @@
       border-color: var(--color-primary);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent);
     }
+    .input-textarea.error:focus { border-color: var(--color-error); }
     .upload-multi-zone {
       border: 2px dashed var(--color-border);
       border-radius: var(--radius-md);
@@ -2164,14 +2165,15 @@
 <!-- FR-010f-5 / AC-3.40 (label-suite/label-suite#170 Q29): the only way back from
      「等待 IAA 確認」. The maintainer ruled on 2026-11-11 that it takes a confirm
      dialog and that the reason is optional. -->
-<div class="modal-overlay" id="backToDraftModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="backToDraftModalTitle">
+<div class="modal-overlay" id="backToDraftModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="backToDraftModalTitle" aria-describedby="backToDraftModalDesc">
   <div class="modal">
     <h2 id="backToDraftModalTitle"></h2>
     <p id="backToDraftModalDesc"></p>
     <div class="settings-edit-form">
       <div class="field-group">
         <label class="field-label" id="backToDraftReasonLabel" for="backToDraftReasonInput"></label>
-        <textarea class="input-textarea" id="backToDraftReasonInput"></textarea>
+        <textarea class="input-textarea" id="backToDraftReasonInput" aria-describedby="backToDraftReasonError"></textarea>
+        <p class="inline-error" id="backToDraftReasonError" role="alert"></p>
       </div>
       <div class="modal-actions">
         <button class="btn btn-secondary" type="button" id="backToDraftCancelBtn"></button>
@@ -2534,6 +2536,7 @@
       officialPoolEmptyReason: '正式標記池剩餘 0 筆，無法開始正式標記',
       draftPoolEmptyReason: '依目前抽樣數，發布後正式標記池將剩 0 筆，請調降抽樣數',
       trialPoolExceededReasonTpl: '每回合抽樣 {n} 筆，超過目前可用的 {max} 筆，至少要留 1 筆給正式標記。要再試標，請先退回草稿。',
+      backToDraftReasonTooLongTpl: '最多 {max} 字，目前 {count} 字，請刪減後再退回。',
       iaaComputationFailedReason: 'IAA 計算失敗，請重試計算',
       trialRoundRevisionTitleTpl: '新增試標回合 R{round}：本輪修訂紀錄',
       trialRoundRevisionDesc: '建立下一個試標回合前，請記錄前一輪的發現與本輪的指引調整；若本輪未變更指引，請勾選並說明理由。',
@@ -3242,7 +3245,7 @@
       retryIaaComputation: 'Retry computation',
       backToDraftBtn: 'Back to draft',
       backToDraftModalTitle: 'Send back to draft?',
-      backToDraftModalDesc: 'This closes the current trial cycle and returns the task to draft. Published rounds, sample lists, assignments and exclusion evidence are neither deleted nor rewritten; the next dry run starts a new cycle numbered from R1.',
+      backToDraftModalDesc: 'This closes the current trial cycle and returns the task to draft. Published rounds, sample lists, assignments and exclusion evidence are neither deleted nor rewritten; the next trial publication starts a new cycle numbered from R1.',
       backToDraftReasonLabel: 'Reason (optional)',
       backToDraftCancel: 'Cancel',
       backToDraftConfirm: 'Back to draft',
@@ -3262,6 +3265,7 @@
       priorRoundFindingsLabel: 'Previous round findings',
       guidelineChangeSummaryLabel: 'Guideline change summary',
       noChangeLabel: 'Guideline unchanged this round',
+      backToDraftReasonTooLongTpl: 'Up to {max} characters. This one has {count}. Shorten it before sending the task back.',
       noChangeReasonLabel: 'Reason for no change',
       priorRoundFindingsRequired: 'Enter the previous round findings.',
       guidelineChangeSummaryRequired: 'Enter a guideline change summary, or check "Guideline unchanged this round" and give a reason.',
@@ -6936,7 +6940,7 @@ function interpolate(template, payload) {
     var cycle = getCurrentTrialCycle();
     TASK_DATA.closedCycles = (TASK_DATA.closedCycles || []).concat([{
       cycle: cycle,
-      reason: String(reason || '').trim(),
+      reason: reason,
       closedAt: new Date().toISOString().slice(0, 10)
     }]);
     TASK_DATA.trialCycle = cycle + 1;
@@ -6945,6 +6949,7 @@ function interpolate(template, payload) {
     TASK_DATA.trialRound = 0;
     TASK_DATA.currentAgreement = null;
     /* Every other status transition on this page persists; without this the
+    setBackToDraftError('');
        send-back lives only in this page session and a reload puts the task
        back in 「等待 IAA 確認」. */
     persistTrialRunState();
@@ -6960,6 +6965,36 @@ function interpolate(template, payload) {
      （outputType）。B5：清空抽樣筆數是 NaN，原本 `NaN < 1` 為 false 而存得進去。 */
   function validateSamplingData(data) {
     var count = Number(data.samplingValue);
+  function setBackToDraftError(message) {
+    var input = document.getElementById('backToDraftReasonInput');
+    var error = document.getElementById('backToDraftReasonError');
+    input.classList.toggle('error', Boolean(message));
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+    error.textContent = message;
+    error.classList.toggle('show', Boolean(message));
+  }
+
+  /* 退回原因最多 500 字（Q93）：去掉頭尾空白後以字元計，超過就留在視窗，打的內容不動。 */
+  var BACK_TO_DRAFT_REASON_LIMIT = 500;
+
+  function confirmBackToDraft() {
+    var input = document.getElementById('backToDraftReasonInput');
+    var reason = input.value.trim();
+    var count = Array.from(reason).length;
+    if (count > BACK_TO_DRAFT_REASON_LIMIT) {
+      setBackToDraftError(interpolate(t('backToDraftReasonTooLongTpl'), {
+        max: BACK_TO_DRAFT_REASON_LIMIT, count: count.toLocaleString('en-US')
+      }));
+      input.focus();
+      return;
+    }
+    closeBackToDraftModal();
+    backToDraft(reason);
+    /* 開視窗的那顆按鈕已經不在，焦點移到卡片標題。 */
+    document.getElementById('nextStepTitle').focus();
+  }
+
     var errors = { samplingValue: '', minAnnotators: '', target: {} }; /* P8：整區的錯一次收齊 */
     /* E2（維護者 2026-12-22）：小於 1、空白與達到總筆數各用一句，和前端語言檔同字面。 */
     if (!Number.isInteger(count) || count < 1) errors.samplingValue = t('samplingErrorInvalid');
@@ -14834,7 +14869,7 @@ function interpolate(template, payload) {
 
     /* W5（#766 clarification Q11，UXC-10）：關掉隔離與成員確認兩個視窗點遮罩不關。
        只擋下遮罩的 mousedown，焦點才會留在視窗裡，`Esc` 照樣等同「取消」。 */
-    ['riskModal', 'memberActionModal', 'excludeAssignmentModal'].forEach(function(id) {
+    ['riskModal', 'memberActionModal', 'excludeAssignmentModal', 'backToDraftModal'].forEach(function(id) {
       on(id, 'mousedown', function(e) {
         if (e.target.id === id) e.preventDefault();
       });
@@ -14845,15 +14880,8 @@ function interpolate(template, payload) {
     on('excludeAssignmentReasonInput', 'input', function() { setExcludeAssignmentError(''); });
     on('noChangeCheckbox', 'change', syncNoChangeFields);
     on('backToDraftCancelBtn', 'click', closeBackToDraftModal);
-    on('backToDraftConfirmBtn', 'click', function() {
-      var input = document.getElementById('backToDraftReasonInput');
-      var reason = input ? input.value : '';
-      closeBackToDraftModal();
-      backToDraft(reason);
-    });
-    on('backToDraftModal', 'click', function(e) {
-      if (e.target.id === 'backToDraftModal') closeBackToDraftModal();
-    });
+    on('backToDraftConfirmBtn', 'click', confirmBackToDraft);
+    on('backToDraftReasonInput', 'input', function() { setBackToDraftError(''); });
     on('trialRoundRevisionCancelBtn', 'click', closeTrialRoundRevisionModal);
     on('trialRoundRevisionConfirmBtn', 'click', confirmTrialRoundRevision);
     on('trialRoundRevisionModal', 'click', function(e) {
