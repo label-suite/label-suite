@@ -28,7 +28,7 @@ import {
 } from "./task-settings.ts";
 import { runHelper, type TestTask } from "./tasks.ts";
 
-/** How far a finished round's IAA is; the value of `computed` is a fixed made-up one. */
+/** How far a finished round's IAA is; the values of `computed` are made up. */
 export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
 
 /** Who a task gets, besides its project leader. */
@@ -179,10 +179,34 @@ export async function startOfficialRun(page: Page, taskId: string): Promise<void
 
 /**
  * Ends the running round; the task then waits for the IAA confirmation. On a
- * round that already ended it only changes the IAA status.
+ * round that already ended it only changes the IAA status. With numbers by
+ * output type key instead of a status, the round is computed with those, and an
+ * output type left out has no value; `"computed"` gives every one the same number.
  */
-export function finishRound(taskId: string, iaa: RoundIaa = "uncomputable"): void {
-  runHelper(["finish-round", "--task", taskId, "--iaa", iaa]);
+export function finishRound(
+  taskId: string,
+  iaa: RoundIaa | Readonly<Record<string, number>> = "uncomputable",
+): void {
+  const status = typeof iaa === "string" ? iaa : "computed";
+  const values = typeof iaa === "string" ? [] : Object.entries(iaa);
+  runHelper([
+    "finish-round",
+    "--task",
+    taskId,
+    "--iaa",
+    status,
+    ...values.flatMap(([key, value]) => ["--value", `${key}=${String(value)}`]),
+  ]);
+}
+
+/** Submits the first `count` slots nobody submitted yet of the run the task is on now. */
+export function submitWork(taskId: string, count: number): void {
+  runHelper(["submit-work", "--task", taskId, "--count", String(count)]);
+}
+
+/** Excludes every slot nobody submitted of the run the task is on now. */
+export function excludeWork(taskId: string): void {
+  runHelper(["exclude-work", "--task", taskId]);
 }
 
 /** Closes the current cycle; the task is a draft again and keeps its rounds. */
