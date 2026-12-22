@@ -14,6 +14,8 @@
   /* 示範開關：卡 A 不顯示、只剩卡 B、卡 C（規格 02-01 §還沒有任務角色的人看到什麼 第 9 條）。
      網址參數 card_a=off 或控制列的「卡 A 隱藏」按鈕切換；只影響「一般使用者」版面。 */
   var cardAHidden = new URL(global.location.href).searchParams.get('card_a') === 'off';
+  /* 示範開關：管理端任務列表為空（規格 02-01 §邊界情況）。網址參數 tasks=empty 或控制列按鈕切換。 */
+  var adminListEmpty = new URL(global.location.href).searchParams.get('tasks') === 'empty';
 
   /* FR-018/FR-019: task_membership load simulation. Real duration is
      arbitrary (prototype has no backend); short enough to stay
@@ -420,6 +422,7 @@
     var taskMap = buildMap(data.tasks, 'id');
     var outputTypeMap = buildMap(data.outputTypes, 'key');
     var sourceEntries = data.roleLists[listKey] || [];
+    if (adminListEmpty && (role === 'super_admin' || role === 'project_leader')) sourceEntries = [];
     if (role === 'reviewer') sourceEntries = sourceEntries.map(deriveReviewerEntry);
     var entries = sortEntries(sourceEntries, sortKey);
     var markup = entries.map(function (entry, index) {
@@ -561,6 +564,8 @@
         : dictionary.userWorkflowSubtitle;
     }
     if (toggle) toggle.setAttribute('aria-pressed', cardAHidden ? 'true' : 'false');
+    var emptyToggle = document.getElementById('adminListEmptyDemoToggle');
+    if (emptyToggle) emptyToggle.setAttribute('aria-pressed', adminListEmpty ? 'true' : 'false');
   }
 
   function syncCardAToUrl() {
@@ -736,6 +741,19 @@
         cardAHidden = !cardAHidden;
         applyCardAVisibility();
         syncCardAToUrl();
+      }
+    );
+    document.getElementById('adminListEmptyDemoToggle').addEventListener(
+      'click',
+      function () {
+        adminListEmpty = !adminListEmpty;
+        document.getElementById('adminListEmptyDemoToggle')
+          .setAttribute('aria-pressed', adminListEmpty ? 'true' : 'false');
+        var url = new URL(global.location.href);
+        if (adminListEmpty) url.searchParams.set('tasks', 'empty');
+        else url.searchParams.delete('tasks');
+        global.history.replaceState(null, '', url.toString());
+        renderTaskLists();
       }
     );
     document.getElementById('adminViewAllBtn').addEventListener(
