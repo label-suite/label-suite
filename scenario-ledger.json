@@ -3433,7 +3433,7 @@
       "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
     },
     {
-      "id": "07-01-S104",
+      "id": "07-01-S105",
       "status": "moved",
       "issue": 740,
       "note": "Added by a spec change (#1264); no test yet. #740 builds the notification list in the sidebar."
@@ -3443,6 +3443,24 @@
       "status": "moved",
       "issue": 740,
       "note": "Assigned by #1264; no test yet. The same case as 07-04-S13; #740 builds the notification list in the sidebar."
+    },
+    {
+      "id": "07-04-S23",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S24",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "01-04-S209",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. The delivered profile page still shows the old sentence; #740 changes it together with the notice."
     }
   ]
 }
