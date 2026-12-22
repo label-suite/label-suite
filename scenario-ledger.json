@@ -2013,7 +2013,7 @@
       "id": "05-03-S67",
       "status": "moved",
       "issue": 1200,
-      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+      "note": "Rewritten by a spec change (#1294); no test yet. #1200 builds the replacement of a dataset; the version a round has used stays."
     },
     {
       "id": "07-06-S01",
@@ -2541,13 +2541,13 @@
       "id": "04-01-S195",
       "status": "moved",
       "issue": 773,
-      "note": "Added by a spec change (#1221); no test yet. #773 builds opening the list and its role in use."
+      "note": "Rewritten by a spec change (#1294); no test yet. #773 builds opening the list and its role in use."
     },
     {
       "id": "04-02-S313",
       "status": "moved",
       "issue": 1279,
-      "note": "Added by a spec change (#1221); no test yet. #1279 builds opening the workspace and picking an item."
+      "note": "Rewritten by a spec change (#1294); no test yet. #1279 verifies the annotator; the reviewer waits for #1228 and settling exceptions for #781."
     },
     {
       "id": "04-02-S314",
@@ -2631,7 +2631,7 @@
       "id": "04-02-S327",
       "status": "moved",
       "issue": 779,
-      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+      "note": "Rewritten by a spec change (#1294); no test yet. #779 builds the bypass option of the answer area, saving and submitting."
     },
     {
       "id": "04-02-S328",
@@ -3260,8 +3260,8 @@
     {
       "id": "03-02-S272",
       "status": "moved",
-      "issue": 778,
-      "note": "Added by a spec change (#1267); no test yet. #778 makes the preview count positions by code point, as the workspace does."
+      "issue": 1159,
+      "note": "Added by a spec change (#1267); no test yet. #1159 makes the preview count positions by code point, as the workspace does. #1159 instead of #778: the row is about the preview of the settings step, not about the workspace (#1294)."
     },
     {
       "id": "05-02-S214",
@@ -3694,6 +3694,186 @@
       "status": "moved",
       "issue": 779,
       "note": "Rewritten by a spec change (#1281); no test yet. #779 builds the threaded view. #1279 shows the same turns read-only before it and leaves out the same sub-fields."
+    },
+    {
+      "id": "03-02-S273",
+      "status": "moved",
+      "issue": 1159,
+      "note": "Added by a spec change (#1294); no test yet. #1159 fixes the bypass switch on for the three span types on both settings screens."
+    },
+    {
+      "id": "03-02-S274",
+      "status": "moved",
+      "issue": 1159,
+      "note": "Added by a spec change (#1294); no test yet. #1159 fixes the bypass switch on for the three span types on both settings screens."
+    },
+    {
+      "id": "03-03-S391",
+      "status": "moved",
+      "issue": 1159,
+      "note": "Added by a spec change (#1294); no test yet. #1159 fixes the bypass switch on for the three span types on both settings screens."
+    },
+    {
+      "id": "03-03-S392",
+      "status": "moved",
+      "issue": 1159,
+      "note": "Added by a spec change (#1294); no test yet. #1159 fixes the bypass switch on for the three span types on both settings screens."
+    },
+    {
+      "id": "03-03-S393",
+      "status": "moved",
+      "issue": 1159,
+      "note": "Added by a spec change (#1294); no test yet. #1159 fixes the bypass switch on for the three span types on both settings screens."
+    },
+    {
+      "id": "03-02-S29",
+      "status": "partial",
+      "issue": 1159,
+      "note": "Rewritten by a spec change (#1294). The existing test verifies that the step is not blocked and shows the coverage; #1159 adds the line saying the column will not prefill. #1159 instead of #778: the line belongs to the field preview, not to the workspace."
+    },
+    {
+      "id": "03-02-S275",
+      "status": "moved",
+      "issue": 1159,
+      "note": "Added by a spec change (#1294); no test yet. #1159 instead of #778: the row is about the preview of the settings step, not about the workspace."
+    },
+    {
+      "id": "04-02-S385",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S103",
+      "status": "moved",
+      "issue": 778,
+      "note": "Rewritten by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S146",
+      "status": "moved",
+      "issue": 778,
+      "note": "Rewritten by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S140",
+      "status": "moved",
+      "issue": 779,
+      "note": "Rewritten by a spec change (#1294); no test yet. #779 builds the bypass option of the answer area, saving and submitting."
+    },
+    {
+      "id": "04-02-S38",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1280 builds the guidelines and their files; there is no task goal any more."
+    },
+    {
+      "id": "04-01-S95",
+      "status": "moved",
+      "issue": 775,
+      "note": "Rewritten by a spec change (#1294); no test yet. #775 builds the handling column of the annotator's list."
+    },
+    {
+      "id": "04-01-S105",
+      "status": "moved",
+      "issue": 775,
+      "note": "Rewritten by a spec change (#1294); no test yet. #775 builds the handling column of the annotator's list."
+    },
+    {
+      "id": "04-01-S107",
+      "status": "moved",
+      "issue": 775,
+      "note": "Rewritten by a spec change (#1294); no test yet. #775 builds the handling column of the annotator's list."
+    },
+    {
+      "id": "04-01-S109",
+      "status": "moved",
+      "issue": 775,
+      "note": "Rewritten by a spec change (#1294); no test yet. #775 verifies the annotator's own old draft action; the reviewer's half needs the list of #776."
+    },
+    {
+      "id": "04-01-S110",
+      "status": "moved",
+      "issue": 775,
+      "note": "Rewritten by a spec change (#1294); no test yet. #775 builds the shared labels of the last action; the reviewer's list itself is #776."
+    },
+    {
+      "id": "03-03-S394",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
+    },
+    {
+      "id": "03-03-S395",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
+    },
+    {
+      "id": "03-03-S396",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
+    },
+    {
+      "id": "03-03-S397",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
+    },
+    {
+      "id": "03-03-S398",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
+    },
+    {
+      "id": "03-03-S399",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
+    },
+    {
+      "id": "05-03-S40",
+      "status": "partial",
+      "issue": 1295,
+      "note": "Rewritten by a spec change (#1294). The existing test verifies that a successor leaves its parent unchanged; #1295 verifies that this holds for a version a round has used."
+    },
+    {
+      "id": "05-03-S42",
+      "status": "partial",
+      "issue": 1295,
+      "note": "Rewritten by a spec change (#1294). The existing test verifies that a sealed version cannot be deleted; #1295 adds the one exception and verifies the refusal next to it."
+    },
+    {
+      "id": "05-03-S72",
+      "status": "moved",
+      "issue": 1295,
+      "note": "Added by a spec change (#1294); no test yet. #1295 deletes a replaced version that no round has ever used."
+    },
+    {
+      "id": "05-03-S73",
+      "status": "moved",
+      "issue": 1295,
+      "note": "Added by a spec change (#1294); no test yet. #1295 deletes a replaced version that no round has ever used."
+    },
+    {
+      "id": "05-03-S74",
+      "status": "moved",
+      "issue": 1295,
+      "note": "Added by a spec change (#1294); no test yet. #1295 deletes a replaced version that no round has ever used."
+    },
+    {
+      "id": "05-03-S75",
+      "status": "moved",
+      "issue": 1295,
+      "note": "Added by a spec change (#1294); no test yet. #1295 deletes a replaced version that no round has ever used."
+    },
+    {
+      "id": "05-03-S76",
+      "status": "moved",
+      "issue": 1295,
+      "note": "Added by a spec change (#1294); no test yet. #1295 deletes a replaced version that no round has ever used."
     }
   ]
 }
