@@ -1,5 +1,7 @@
 # Clarification
 
+> **狀態更正（2026-12-22）**：「待維護者確認」的畫面差異與文案已經裁定，見同目錄 `ui-design.md`。Q9 不另確認由[維護者 2026-12-22 的裁定](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949)第 8 題核可，記在 [#1146](https://github.com/label-suite/label-suite/issues/1146)；Q12 的上限由第 7 題核可並補進規格，[#1169](https://github.com/label-suite/label-suite/issues/1169)。
+
 ## 檢查範圍
 
 關卡模式：`system-analysis.md`、`system-design.md`、`ui-design.md`、`api-contract.md`、`proposal.md`（分支 `feat/task-new-create`，`b6342524`）。specs、design、tasks 尚未產生，相關檢查項標「後續產物」。

@@ -1,5 +1,7 @@
 # Clarification
 
+> **狀態更正（2026-12-22）**：「待維護者確認」的畫面差異與文案已經裁定，見同目錄 `ui-design.md`。其餘由主 session 決定的題目依維護者 2026-12-16 晚間「全部依照建議處理」的授權成立並留痕，沒有逐題確認。
+
 ## 檢查範圍
 
 關卡模式：`system-analysis.md`、`system-design.md`、`ui-design.md`、`api-contract.md`、`proposal.md`（分支 `feat/task-detail-overview`，`81ac8e78` 之後加上 proposal）。specs、design、tasks 尚未產生，相關檢查項標「後續產物」。

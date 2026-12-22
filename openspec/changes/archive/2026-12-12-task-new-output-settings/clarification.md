@@ -1,5 +1,7 @@
 # Clarification
 
+> **狀態更正（2026-12-22）**：本文列為「待維護者確認」的項目與 Q1–Q19、P1–P6，[維護者 2026-12-13 的留言](https://github.com/label-suite/label-suite/issues/760#issuecomment-7668410361)已整批核可；Q15 的按鈕於 2026-12-22 部分改判，見同目錄 `ui-design.md` 的「照原型修正」。
+
 ## 檢查範圍
 
 關卡模式。檢查了五份產物：`system-analysis.md`（de1ca76d）、`system-design.md`（2cf73753）、`ui-design.md`（3bd869ba）、`api-contract.md`（2a605400）、`proposal.md`（410aa49f）。三份常駐文件 `backend-modules.mdx`、`frontend-routes.mdx`、`endpoint-authorization.mdx` 也一併核對。`specs`、`design` 與 `tasks` 還沒產生，跟它們有關的檢查項標為「後續產物」。
