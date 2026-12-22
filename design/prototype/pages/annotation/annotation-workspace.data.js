@@ -99,15 +99,26 @@
    * article_id / ...). Resolve generically instead of assuming `record.id`
    * (mirrors annotation-list.html's own getRecordId).
    */
-  function getRecordId(record, index) {
-    if (!record) return String(index);
-    if (record.id !== undefined && record.id !== null) return String(record.id);
-    if (record.ID !== undefined && record.ID !== null) return String(record.ID);
-    var idKey = Object.keys(record).filter(function (key) {
+  function recordIdField(record) {
+    return ['id', 'ID'].concat(Object.keys(record || {}).filter(function (key) {
       return /_id$/i.test(key);
+    })).filter(function (key) {
+      return record && record[key] !== undefined && record[key] !== null;
     })[0];
-    if (idKey) return String(record[idKey]);
-    return String(index);
+  }
+
+  function getRecordId(record, index) {
+    var key = recordIdField(record);
+    return key ? String(record[key]) : String(index);
+  }
+
+  /* The id as a person may read it: '' when the record has none, or when that
+     field is an answer or protected (規格 05-03 §誰讀得到什麼). getRecordId()
+     stays the internal key; its index fallback is a source-file position. */
+  function getRecordDisplayId(record, fieldRoleMap, protectedFields) {
+    var key = recordIdField(record);
+    if (!key || (fieldRoleMap || {})[key] === 'output' || isProtectedField(key, protectedFields)) return '';
+    return String(record[key]);
   }
 
   /* FR-106 (issue singyichen/label-suite#1339): the single sample-summary helper shared by the
@@ -144,11 +155,15 @@
     });
   }
 
+  function isProtectedField(field, protectedFields) {
+    return Array.isArray(protectedFields) && protectedFields.indexOf(field) !== -1;
+  }
+
   /* The one field-selection pass behind both the summary text and its tags:
      returns the chosen input-side field value and its summary text. */
-  function pickSummarySource(record, fieldRoleMap, listTitleField, lang, dialogueFields) {
+  function pickSummarySource(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields) {
     var roles = fieldRoleMap || {};
-    var explicitOk = listTitleField != null && (
+    var explicitOk = listTitleField != null && !isProtectedField(listTitleField, protectedFields) && (
       roles[listTitleField] === 'input' || roles[listTitleField] === 'evidence' ||
       (listTitleField === 'id' && roles.id !== 'output')
     );
@@ -156,7 +171,7 @@
     var text = explicitOk ? valueToSummaryText(value, lang, dialogueFields) : '';
     if (!text) {
       Object.keys(roles).some(function (key) {
-        if (roles[key] !== 'input') return false;
+        if (roles[key] !== 'input' || isProtectedField(key, protectedFields)) return false;
         value = record[key];
         text = valueToSummaryText(value, lang, dialogueFields);
         return !!text;
@@ -171,15 +186,28 @@
     return key && el && typeof el[key] === 'string' ? el[key] : '';
   }
 
-  function getRecordSummaryText(record, fieldRoleMap, listTitleField, lang, dialogueFields) {
+  /* '' means no usable text and no usable `id`; the caller then shows the row
+     number, because only it knows the list the item is in. */
+  function buildSummaryText(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields, separator) {
     if (!record) return '';
-    var picked = pickSummarySource(record, fieldRoleMap, listTitleField, lang, dialogueFields);
+    var picked = pickSummarySource(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields);
     if (picked.text) {
       var first = isDialogueThread(picked.value, dialogueFields) ? speakerOf(picked.value[0], dialogueFields) : '';
-      return first ? first + (lang === 'en' ? ': ' : '：') + picked.text : picked.text;
+      return first ? first + separator + picked.text : picked.text;
     }
-    var roles = fieldRoleMap || {};
-    return roles.id !== 'output' && record.id != null ? String(record.id) : '';
+    var idUsable = (fieldRoleMap || {}).id !== 'output' && !isProtectedField('id', protectedFields);
+    return idUsable && record.id != null ? String(record.id) : '';
+  }
+
+  function getRecordSummaryText(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields) {
+    return buildSummaryText(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields,
+      lang === 'en' ? ': ' : '：');
+  }
+
+  /* The same summary as a search compares it: speaker and text joined directly,
+     without the colon that is only shown (規格 04-01 §篩選與搜尋 第 21 條). */
+  function getRecordSummarySearchText(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields) {
+    return buildSummaryText(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields, '');
   }
 
   function getRecordSummaryTags(record, fieldRoleMap, listTitleField, lang, dialogueFields) {
@@ -198,20 +226,21 @@
     return tags;
   }
 
-  /* List search string: the text of EVERY input-role field (never output or
-     evidence — Data Fairness), reusing valueToSummaryText's rules but joining
-     all elements of an object array instead of only the first. */
-  function getRecordSearchText(record, fieldRoleMap, lang, dialogueFields) {
+  /* List search string: the text of EVERY input-role field (never output,
+     evidence or protected — Data Fairness), reusing valueToSummaryText's rules but joining
+     all elements of an object array instead of only the first. A dialogue turn
+     is its speaker name directly followed by its text (規格 04-01 §篩選與搜尋 第 21 條, Q25). */
+  function getRecordSearchText(record, fieldRoleMap, lang, dialogueFields, protectedFields) {
     if (!record) return '';
     var roles = fieldRoleMap || {};
     return Object.keys(roles).filter(function (key) {
-      return roles[key] === 'input';
+      return roles[key] === 'input' && !isProtectedField(key, protectedFields);
     }).map(function (key) {
       var value = record[key];
-      if (Array.isArray(value) && value.length > 0 && value.every(function (el) {
-        return objectTextField(el, dialogueFields) !== undefined;
-      })) {
-        return value.map(function (el) { return objectTextField(el, dialogueFields); }).join(' ');
+      if (isDialogueThread(value, dialogueFields)) {
+        return value.map(function (el) {
+          return speakerOf(el, dialogueFields) + objectTextField(el, dialogueFields);
+        }).join(' ');
       }
       return valueToSummaryText(value, lang, dialogueFields);
     }).filter(Boolean).join(' ');
@@ -1774,14 +1803,31 @@
     }
   }
 
+  /* Mean, SD (2 decimals) and the ±1.5 SD bounds (3 decimals) of one dimension;
+   * '' when nobody scored it. A single-dimension task passes no name. */
+  function dimensionStatsLine(name, answers, lang) {
+    var values = answers.filter(function (answer) {
+      return answer !== null && answer !== undefined && answer !== '' && !isNaN(Number(answer));
+    }).map(Number);
+    if (values.length === 0) return '';
+    var stats = meanStd(values);
+    var half = 1.5 * stats.std;
+    var range = (stats.mean - half).toFixed(3) + '~' + (stats.mean + half).toFixed(3);
+    if (lang === 'en') {
+      return (name ? name + ': ' : '') + 'mean ' + fmt2(stats.mean) + ', SD ' + fmt2(stats.std) + ', ±1.5 SD range ' + range;
+    }
+    return (name ? name + '：' : '') + '平均 ' + fmt2(stats.mean) + '、標準差 ' + fmt2(stats.std) + '，±1.5 標準差範圍 ' + range;
+  }
+
   /* FR-014F: label-distribution stats summary shared by the workspace
    * aggregate review card AND the annotation list's reviewer stats column
    * -- one algorithm per output-type category (not per task_id), one
    * implementation for both consumers so their numbers can never drift.
    * Rows are {answer, bypass} views; bypassed rows are excluded from every
-   * computation. free_text has no numeric stats: returns null so each
-   * caller renders its own localized placeholder. */
-  function computeReviewStats(outKey, rows) {
+   * computation. free_text has no numeric stats: returns null, and no
+   * countable answer returns '', so each caller renders its own localized
+   * placeholder. `lang` only picks the wording of the dimension stats. */
+  function computeReviewStats(outKey, rows, lang) {
     var effectiveRows = rows.filter(function (row) { return !row.bypass; });
     switch (outKey) {
       case 'single_label':
@@ -1800,42 +1846,21 @@
         order.sort(function (a, b) { return counts[b] - counts[a]; });
         return order.map(function (key) { return key + '×' + counts[key]; }).join(' · ');
       }
-      case 'single_dim': {
-        var values = effectiveRows
-          .map(function (row) { return Number(row.answer); })
-          .filter(function (v) { return !isNaN(v); });
-        if (values.length === 0) return '';
-        var stats = meanStd(values);
-        return 'mean : ' + fmt2(stats.mean) + ' , std : ' + fmt2(stats.std);
-      }
+      case 'single_dim':
+        return dimensionStatsLine('', effectiveRows.map(function (row) { return row.answer; }), lang);
       case 'multi_dim': {
-        /* Legacy multi-line block: `mean [..]` / `std [..]` across dims in
-         * first-seen order, then one `±1.5std {dim} : lo~hi` line per dim
-         * (bounds at 3 decimals). Dim labels are the config dimension
-         * names -- never a hardcoded per-task abbreviation. */
+        /* One line per dimension in first-seen order (規格 04-01 §審核員的處理
+         * 狀況與逐列統計 第 72 條). Labels are the config dimension names --
+         * never a hardcoded per-task abbreviation. */
         var dimOrder = [];
-        var dimSeen = {};
         effectiveRows.forEach(function (row) {
           Object.keys(row.answer || {}).forEach(function (name) {
-            if (!dimSeen[name]) { dimSeen[name] = true; dimOrder.push(name); }
+            if (dimOrder.indexOf(name) === -1) dimOrder.push(name);
           });
         });
-        if (dimOrder.length === 0) return '';
-        var perDim = dimOrder.map(function (name) {
-          var dimValues = effectiveRows
-            .map(function (row) { return Number((row.answer || {})[name]); })
-            .filter(function (v) { return !isNaN(v); });
-          return { name: name, stats: meanStd(dimValues) };
-        });
-        var lines = [
-          'mean [' + perDim.map(function (d) { return fmt2(d.stats.mean); }).join(', ') + ']',
-          'std [' + perDim.map(function (d) { return fmt2(d.stats.std); }).join(', ') + ']'
-        ];
-        perDim.forEach(function (d) {
-          var half = 1.5 * d.stats.std;
-          lines.push('±1.5std ' + d.name + ' : ' + (d.stats.mean - half).toFixed(3) + '~' + (d.stats.mean + half).toFixed(3));
-        });
-        return lines.join('\n');
+        return dimOrder.map(function (name) {
+          return dimensionStatsLine(name, effectiveRows.map(function (row) { return (row.answer || {})[name]; }), lang);
+        }).filter(Boolean).join('\n');
       }
       case 'free_text':
         return null;
@@ -3379,6 +3404,42 @@
     });
   }
 
+  /* 規格 04-01 §標記員視圖的清單 第 8–10 條：某個標記階段自己的那一份清單。
+     試標是目前這一輪、目前這一回合抽到的樣本，順序照那一回合的清單；正式標記是資料集
+     扣掉全部已建立的試標回合。回合的樣本寫在 trialRounds[].sampleIds。
+     示範種子的回合多半沒有記 sampleIds（只有筆數），那時照舊列出全部種子資料。
+     `position` 是在這一份清單裡排第幾筆（從 1 起算），也就是第 31 條的列號。 */
+  function listRunItems(taskId, runType) {
+    var detail = findTaskDetailProfile(taskId);
+    var items = ((detail && detail.datasetRecords) || []).map(function (record, index) {
+      return { record: record, sampleId: getRecordId(record, index) };
+    });
+    var rounds = ((detail && detail.trialRounds) || []).filter(function (entry) {
+      return Array.isArray(entry.sampleIds);
+    });
+    if (runType === 'official_run') {
+      items = items.filter(function (item) {
+        return !rounds.some(function (entry) { return entry.sampleIds.indexOf(item.sampleId) !== -1; });
+      });
+    } else {
+      var cycle = currentTrialCycle(taskId);
+      var round = currentTrialRound(taskId);
+      var current = rounds.filter(function (entry) {
+        return (Number(entry.cycle) || 1) === cycle && Number(entry.round) === round;
+      })[0];
+      if (current) {
+        items = items.filter(function (item) {
+          return current.sampleIds.indexOf(item.sampleId) !== -1;
+        }).sort(function (a, b) {
+          return current.sampleIds.indexOf(a.sampleId) - current.sampleIds.indexOf(b.sampleId);
+        });
+      }
+    }
+    return items.map(function (item, index) {
+      return { record: item.record, sampleId: item.sampleId, position: index + 1 };
+    });
+  }
+
   /* ---- Reviewer task summary (spec 015 v4.27.0 FR-072, issue singyichen/label-suite#450) ------
    * SINGLE SOURCE OF TRUTH for the reviewer counters shown on the dashboard
    * task card and the annotation-list task info card. Both used to print a
@@ -3396,12 +3457,11 @@
    * `|| PENDING` fallback. */
   function listReviewUnits(taskId, runType) {
     var listEntry = findTaskListEntry(taskId);
-    var detail = findTaskDetailProfile(taskId);
-    if (!listEntry || !detail) return [];
+    if (!listEntry || !findTaskDetailProfile(taskId)) return [];
     var outKeys = listEntry.outputTypes || [];
     var units = [];
-    (detail.datasetRecords || []).forEach(function (record, index) {
-      var sampleId = getRecordId(record, index);
+    listRunItems(taskId, runType).forEach(function (item) {
+      var sampleId = item.sampleId;
       getReviewUnitRows(taskId, runType, sampleId, outKeys).forEach(function (row) {
         units.push({
           sampleId: sampleId,
@@ -4254,7 +4314,9 @@
     resolveTaskProfile: resolveTaskProfile,
     sanitizeRecordForAnnotator: sanitizeRecordForAnnotator,
     getRecordId: getRecordId,
+    getRecordDisplayId: getRecordDisplayId,
     getRecordSummaryText: getRecordSummaryText,
+    getRecordSummarySearchText: getRecordSummarySearchText,
     getRecordSummaryTags: getRecordSummaryTags,
     getRecordSearchText: getRecordSearchText,
     isSampleSubmitted: isSampleSubmitted,
@@ -4306,6 +4368,7 @@
     computeReviewSummary: computeReviewSummary,
     computeReviewWorkload: computeReviewWorkload,
     formatReviewSummary: formatReviewSummary,
+    listRunItems: listRunItems,
     listReviewUnits: listReviewUnits,
     listReviewPoolItems: listReviewPoolItems,
     listActionableReviewUnits: listActionableReviewUnits,
