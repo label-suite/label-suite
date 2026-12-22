@@ -4,19 +4,22 @@
  * 原因」; ui-design §狀態管理): what is sent, when, and what is kept. What the
  * page shows is overview-tab's; MSW answers.
  */
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import type { ToastNotice } from "@/components/ui/toast";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
+import { SESSION_REFRESH_URL, sessionCreatedResponse } from "@/test/session-fixtures";
 
 import { settingsEditKey } from "../settings/settings-edit-store";
-import { TASK_ID, getTaskHandler, taskData } from "../task-detail-fixtures.test-helper";
+import { TASK_ID, getTaskHandler, taskData, taskUrl } from "../task-detail-fixtures.test-helper";
 import {
   closureData,
   closureHandler,
@@ -53,6 +56,20 @@ const COMPLETED = officialOverview({
 interface Answers {
   closures?: Parameters<typeof closureHandler>;
   retries?: Parameters<typeof retryHandler>;
+}
+
+/** A gate a handler waits at until the test opens it; the answer is the next handler's. */
+function gate() {
+  let open = (): void => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return {
+    opened,
+    open: () => {
+      open();
+    },
+  };
 }
 
 /** Both flows of the card, as the overview holds them, once the first overview was read. */
@@ -92,6 +109,7 @@ async function setup(
   const lifecycle = () => view.result.current.lifecycle;
   return {
     view,
+    client,
     lifecycle,
     publish: () => view.result.current.publish,
     messages: () => notify.mock.calls.map(([notice]) => notice.message),
@@ -248,6 +266,96 @@ describe("回應弄丟後再按一次", () => {
 
     expect(flow.messages()).toEqual(["任務已退回草稿"]);
     expect(flow.lifecycle().reason).toBeNull();
+  });
+});
+
+describe("a 401 while the session is still valid", () => {
+  const refused = () => overviewError(401, "AUTH_REQUIRED");
+
+  /** The client extends the session and sends again; both answers stay a 401. */
+  function keepSession(client: QueryClient) {
+    vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=sample");
+    server.use(http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse()));
+    client.setQueryData(getGetCurrentSessionQueryKey(), { kind: "signedIn" });
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the dialog and the reason of a return to draft", async () => {
+    const flow = await setup([waitingOverview()], { closures: [refused()] });
+    keepSession(flow.client);
+    flow.start("returned_to_draft");
+    flow.type(REASON);
+
+    await flow.submit();
+
+    expect(flow.lifecycle().reason).toBe(REASON);
+    expect(flow.messages()).toEqual(["沒有收到退回草稿的結果。請再按一次，不會重複退回。"]);
+  });
+
+  it.each<[LifecycleAction, TaskOverviewData, string]>([
+    ["completed", officialOverview(), "沒有收到標記完成的結果。請再按一次，不會重複處理。"],
+    ["iaa_retry", FAILED, "沒有收到重試計算的結果。請再按一次，不會同時算兩次。"],
+  ])("says that %s can be pressed again", async (action, overview, message) => {
+    const flow = await setup([overview], { closures: [refused()], retries: [refused()] });
+    keepSession(flow.client);
+
+    flow.start(action);
+    await flow.idle();
+
+    await waitFor(() => {
+      expect(flow.messages()).toEqual([message]);
+    });
+  });
+});
+
+describe("a change of language while an action is out", () => {
+  afterEach(() => changeInterfaceLanguage("zh-TW"));
+
+  it("raises the notice in the language of its end", async () => {
+    const flow = await setup([waitingOverview(), SENT_BACK]);
+    const held = gate();
+    server.use(
+      http.post(`${taskUrl()}/task-cycle-closures`, async () => {
+        await held.opened;
+      }),
+    );
+    flow.start("returned_to_draft");
+    flow.type(REASON);
+    let done: Promise<unknown> = Promise.resolve();
+    act(() => {
+      done = flow.lifecycle().submitReason();
+    });
+
+    await act(() => changeInterfaceLanguage("en"));
+    await act(async () => {
+      held.open();
+      await done;
+    });
+
+    expect(flow.messages()).toEqual(["Task sent back to draft"]);
+  });
+
+  it("does so for a publication too", async () => {
+    const flow = await setup([draftOverview()]);
+    const held = gate();
+    server.use(
+      http.post(`${taskUrl()}/task-publications`, async () => {
+        await held.opened;
+      }),
+    );
+    act(() => {
+      flow.publish().start(draftOption());
+    });
+
+    await act(() => changeInterfaceLanguage("en"));
+    held.open();
+
+    await waitFor(() => {
+      expect(flow.messages()).toEqual(["Trial round created"]);
+    });
   });
 });
 

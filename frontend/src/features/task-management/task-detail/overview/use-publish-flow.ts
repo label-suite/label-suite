@@ -19,7 +19,7 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
-import type { Translate } from "./condition-rows";
+import { currentTranslate, type Translate } from "./condition-rows";
 import { publicationOption } from "./next-step-conditions";
 import { focusCard, type FocusTarget } from "./overview-focus";
 import { isAtRound, seenRound } from "./overview-model";
@@ -138,7 +138,7 @@ export function usePublishFlow(
   overview: TaskOverviewData | null,
   notify: (notice: ToastNotice) => void,
 ): PublishFlow {
-  const { t } = useTranslation("taskDetail");
+  const { i18n } = useTranslation("taskDetail");
   const { publishing, publish } = usePublishTask(key, taskId);
   const work = usePublishWork(key);
   const { steps } = work;
@@ -172,7 +172,7 @@ export function usePublishFlow(
     const result = await publish({ kind, cycleNo, latestRoundNo, revisionNotes });
     if (result === null) return { closes: false, errors: [] };
     if (result.ok) target.current = { action: kind, done: true };
-    const outcome = outcomeOf(result, of, (name, options) => t(name, options ?? {}));
+    const outcome = outcomeOf(result, of, currentTranslate(i18n));
     if (outcome.notice !== null) notify(outcome.notice);
     return outcome;
   };

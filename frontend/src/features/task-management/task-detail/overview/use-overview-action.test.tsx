@@ -253,4 +253,20 @@ describe("a 401", () => {
     expect(view.requests()).toEqual([0, 1]);
     expect(view.invalidated()).toEqual([getGetCurrentSessionQueryKey()[0]]);
   });
+
+  it("with a session that is still valid is a failure that can be tried again", async () => {
+    const view = await setup(waitingOverview());
+    view.client.setQueryData(getGetCurrentSessionQueryKey(), { kind: "signedIn" });
+
+    const result = await act(() =>
+      view.result.current.action.run("completed", () => Promise.reject(http(401, "AUTH_REQUIRED"))),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      failure: { kind: "unknown", traceId: null },
+      overview: null,
+    });
+    expect(view.result.current.action.sending).toBeNull();
+  });
 });

@@ -1,10 +1,20 @@
 /** Building the next-step card's condition rows out of `taskDetail` texts. Pure. */
+import type { i18n as I18n } from "i18next";
+
 import type { ConditionItem } from "./condition-list";
 import { conditionRowId } from "./next-step-ids";
 import type { OverviewText } from "./overview-model";
 
 /** The `taskDetail` translate function. */
 export type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+/**
+ * Translates in the language of the moment it is called. A hook's own `t`
+ * keeps the language of its render, which a request can outlast.
+ */
+export function currentTranslate(i18n: I18n): Translate {
+  return (key, options) => i18n.t(key, { ...options, ns: "taskDetail" });
+}
 
 /** One condition before it is worded. */
 export interface ConditionRow {

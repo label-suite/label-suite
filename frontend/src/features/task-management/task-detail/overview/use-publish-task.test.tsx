@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  getGetCurrentSessionQueryKey,
   getGetTaskMemberOverviewQueryKey,
   getGetTaskSettingsDetailQueryKey,
   getListTasksQueryKey,
@@ -18,6 +19,7 @@ import {
 } from "@/api/generated/label-suite";
 import { createQueryClient } from "@/app/query-client";
 import { server } from "@/test/msw-server";
+import { SESSION_REFRESH_URL, sessionCreatedResponse } from "@/test/session-fixtures";
 
 import { settingsEditKey } from "../settings/settings-edit-store";
 import {
@@ -97,7 +99,7 @@ async function setup(...given: (PublicationAnswer | OnRender)[]) {
     act(async () => view.result.current.publish.publish(request));
   const invalidated = () =>
     invalidate.mock.calls.map(([filters]) => String(filters?.queryKey?.[0])).sort();
-  return { ...view, sent: publication.sent, send, invalidated };
+  return { ...view, client, sent: publication.sent, send, invalidated };
 }
 
 /** Answers both of the page's reads. */
@@ -297,5 +299,24 @@ describe("usePublishTask", () => {
 
     const [first, second] = view.sent().map((request) => request.key);
     expect(second).not.toBe(first);
+  });
+
+  it("a 401 while the session is still valid keeps the key, as no result does", async () => {
+    answerReads(waitingOverview());
+    vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=sample");
+    server.use(http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse()));
+    const refused = () => overviewError(401, "AUTH_REQUIRED");
+    const view = await setup(refused(), refused(), publicationData({ roundNo: 2 }));
+    view.client.setQueryData(getGetCurrentSessionQueryKey(), { kind: "signedIn" });
+
+    const result = await view.send(r2("測試用的前一輪發現"));
+    expect(result).toMatchObject({ ok: false, failure: { kind: "unknown" } });
+    await view.send(r2("測試用的前一輪發現"));
+
+    const keys = view.sent().map((request) => request.key);
+    // The client sends the refused one twice, once before and once after extending the session.
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+    vi.restoreAllMocks();
   });
 });

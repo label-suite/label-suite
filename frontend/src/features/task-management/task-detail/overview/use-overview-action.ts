@@ -10,12 +10,13 @@
  *   else's change can have moved is read again. The task and the overview are
  *   shown together ({@link readTaskAndOverview}); the rest is marked stale.
  * - A `401` asks for the session again, from here and not from the page, which
- *   may have been left by then. Nothing is read for a session that is over.
+ *   may have been left by then. Nothing is read for a session that is over;
+ *   with one that is still valid it counts as no answer.
  * - Nothing is ever sent again by itself.
  */
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 
-import { isAuthError } from "@/api/api-error";
+import { isAuthError, traceIdOf } from "@/api/api-error";
 import {
   getGetTaskMemberOverviewQueryKey,
   getGetTaskSettingsDetailQueryKey,
@@ -86,9 +87,11 @@ export function useOverviewAction(key: string, taskId: string): OverviewActionRu
     try {
       data = await send(pathId);
     } catch (error) {
-      const failure = classifyActionFailure(error);
-      if (isAuthError(error) && !(await recheckSession(queryClient))) {
-        return { ok: false, failure, overview: null };
+      let failure = classifyActionFailure(error);
+      if (isAuthError(error)) {
+        if (!(await recheckSession(queryClient))) return { ok: false, failure, overview: null };
+        // Still signed in: access is not lost, so it can be pressed again with all that was typed.
+        failure = { kind: "unknown", traceId: traceIdOf(error) };
       }
       const unknown = failure.kind === "unknown";
       const overview = unknown && !checkNoResult ? null : await readAgain(unknown);

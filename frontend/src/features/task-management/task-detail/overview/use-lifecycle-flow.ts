@@ -16,6 +16,7 @@ import { useCreateTaskCycleClosure, useCreateTaskIaaRetry } from "@/api/generate
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
+import { currentTranslate } from "./condition-rows";
 import {
   lifecycleOutcome,
   stillApplies,
@@ -95,7 +96,7 @@ export function useLifecycleFlow(
   overview: TaskOverviewData | null,
   notify: (notice: ToastNotice) => void,
 ): LifecycleFlow {
-  const { t } = useTranslation("taskDetail");
+  const { i18n } = useTranslation("taskDetail");
   const { sending, run } = useOverviewAction(key, taskId);
   const sendAttempt = useSendAttempt();
   const { backToDraft: steps } = usePublishWork(key);
@@ -123,7 +124,7 @@ export function useLifecycleFlow(
     });
     if (result === null) return null;
     const answer = result.ok ? { ok: true as const, queued: result.data } : result;
-    const outcome = lifecycleOutcome(attempt, answer, (name, options) => t(name, options ?? {}));
+    const outcome = lifecycleOutcome(attempt, answer, currentTranslate(i18n));
     target.current = { action: attempt.action, done: outcome.done };
     if (outcome.notice !== null) notify(outcome.notice);
     return outcome;

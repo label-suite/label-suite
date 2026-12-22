@@ -411,14 +411,17 @@ function inTurn<T>(answers: readonly Answer<T>[], wrap: (data: T) => Response): 
   };
 }
 
+/** The `200` answer of `getTaskOverview`. */
+export function overviewResponse(data: TaskOverviewData): Response {
+  return HttpResponse.json({ ...ENVELOPE, data } satisfies TaskOverviewDataResponse);
+}
+
 /** A `getTaskOverview` handler that answers in turn and counts its requests. */
 export function overviewHandler(...answers: Answer<TaskOverviewData>[]): {
   handler: HttpHandler;
   requests: () => number;
 } {
-  const next = inTurn(answers.length === 0 ? [draftOverview()] : answers, (data) =>
-    HttpResponse.json({ ...ENVELOPE, data } satisfies TaskOverviewDataResponse),
-  );
+  const next = inTurn(answers.length === 0 ? [draftOverview()] : answers, overviewResponse);
   let count = 0;
   const handler = http.get(`${taskUrl(TASK_ID)}/task-overview`, () => {
     count += 1;
