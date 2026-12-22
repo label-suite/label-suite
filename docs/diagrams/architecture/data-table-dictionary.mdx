@@ -4,7 +4,7 @@ description: '48 張候選資料表、407 欄的逐欄字典：英文識別碼�
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
-updatedAt: '2026-12-18'
+updatedAt: '2026-12-22'
 ---
 
 import PluginView from '@/components/PluginView.astro';
@@ -1101,7 +1101,7 @@ import PluginView from '@/components/PluginView.astro';
 | `created_at` | 建立時間 | `timestamptz` | NOT NULL | — | — |
 | `updated_at` | 最後改動 | `timestamptz` | NOT NULL | — | — |
 
-**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:671`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1075`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:673`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1075`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **沒有 `status` 欄，這是刻意的。** [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。
 
@@ -1253,7 +1253,7 @@ import PluginView from '@/components/PluginView.astro';
 | `outputs[].bypassed` | 是否勾了「無法判定」 | **勾了之後其餘作答內容須為空** |
 | `outputs[].bypass_reason` | 「無法判定」的理由 | **整份規格裡唯一仍然必填的理由**；沒填擋下送出 |
 
-四個**規格明文**的結構要點，照收進 `value` 的形狀：**多選階層標籤記從根到節點的完整路徑**；**序列標記與實體的終點本身不算在範圍內、範圍不得相交**；**三元組的位置只能來自本來就帶位置的來源，沒帶就是沒有、不得用字串比對回推**；**三元組的主體與客體各自記自己的所屬發言**。
+四個**規格明文**的結構要點，照收進 `value` 的形狀：**多選階層標籤記從根到節點的完整路徑**；**序列標記與實體的終點本身不算在範圍內；序列標記的範圍不得相交，實體能不能相交看釘住的設定裡的「允許重疊標記」**；**三元組的位置只能來自本來就帶位置的來源，沒帶就是沒有、不得用字串比對回推**；**三元組的主體與客體各自記自己的所屬發言**。
 
 **`note` 這一欄留著但本專案不渲染。** [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#工作區不得有存不了的備註欄) 明寫工作區「**不渲染任何沒有持久化路徑的備註欄**」，而它確實有持久化路徑——所以不是「不該存」而是「目前沒有畫面」。**吸附單位不進表**：規格明寫它「只影響滑鼠落點，不影響存下來的值」。
 
@@ -1618,6 +1618,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | `annotation_record.answer_payload` 的實體範圍能不能相交，改成看釘住的設定裡的「允許重疊標記」，序列標記仍然一律不得相交；ER 的說明同步；表、欄、索引與限制都不變 | 序列標記與實體的範圍都不得相交 | [#1221](https://github.com/label-suite/label-suite/issues/1221) |
 | 2026-12-22 | 任務的目標門檻已落地並依實作校正：`task` 第四批 `target_agreement_overrides` 以 Alembic revision `8d09a515c4bb`（接在 `45b142204bb3` 之後）只做一句 `ADD COLUMN`，型別 `jsonb`（SQLite 為 JSON 文字）、NOT NULL、伺服器預設 `{}`，既有任務得到 `{}`，降版只做 `DROP COLUMN` 而已填的門檻會遺失，兩種資料庫都不重建 `task`、不加 CHECK；寫明物件形狀、沒填不放鍵、0 到 1 由應用層守住與精度；`reset_setting_keys` 多 `target_agreement_overrides.<輸出類型>` 這種鍵；表、欄與單欄 FK 的數目都不變 | `target_agreement_overrides` 型別是 `json`；`reset_setting_keys` 目前只有 `sampling_value` | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
 | 2026-12-22 | 試標 IAA 計算的結果表已落地並依實作校正：`task_trial_iaa_result` 以 Alembic revision `45b142204bb3`（接在 `cb38db9c3dd0` 之後）只建這一張表，不改既有表、不寫資料，降版時有資料也只刪這一張，欄位數不變，`result_payload` 型別改 `jsonb`，逐輸出加 `output_key`、`status`、`algorithm_version` 三個鍵，指標名稱、門檻、小樣本旗標與方法說明由算出真正數值的功能補上，加寫入者與讀取權限；§IAA 的兩套東西 的分界改成「逐回合的 IAA 結果」與「05-02 的其餘統計」：逐型 IAA 讀保存的結果，結果是離開「等待 IAA 確認」的前提而不是轉入的前提；`submission` 寫明觸發成員（記完成最後一個收尾動作的人，人工重試記按下的人，欄位維持必填；§待決 第 4 列移除）、`iaa:<第幾次>` 的重試鍵、`celery_task_id` 的寫入時機與系統轉 `failed` 的兩種情況；表、欄與單欄 FK 的數目都不變 | 已落地 30 張 → 31 張；逐型 IAA 報告每次讀取重算；轉入「等待 IAA 確認」要有可信的結果；`celery_task_id` 入列前為空 | [#767](https://github.com/label-suite/label-suite/issues/767) |
 | 2026-12-21 | `admin_role_permission` 的固定格再加審核員的三個資料集格已落地並依實作校正：資料修正為 Alembic revision `cb38db9c3dd0`（接在 `4ae0a68be1b3` 之後，沒有 schema 變更），PRD 上限外的任務層固定格共 26 格；表、欄、索引與 CHECK 都不變；revision 把這三格中已存成開的列改成關、有改到才把版本加一、不寫稽核、`downgrade` 不還原；§`admin_role_permission` 的寫入者與 §`admin_role_permission_version` 的寫入者寫上 revision 編號；ER 兩張表的說明同步；已落地張數不變 | 規劃列的「（規劃，待實作後校正）」；寫入者的審核員三格 revision 沒有編號 | [#1028](https://github.com/label-suite/label-suite/issues/1028) |

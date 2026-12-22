@@ -1449,24 +1449,17 @@
           }
         }
       ],
-      fieldRoleMap: { text: 'input', gold_label: 'output', entities: 'output', triples: 'output', spans: 'output' },
+      /* 只給題目：這個任務用來看 IAA，不帶任何答案欄位，標記工作區才不會預填。 */
+      fieldRoleMap: { text: 'input' },
       datasetFileName: 'multi-output-iaa.json',
       datasetRecords: [
         {
           id: 'moi-01',
-          text: '台南店的服務親切，昨天等候很短。',
-          gold_label: 'positive',
-          entities: [{ text: '服務', type: 'aspect', start: 4, end: 5 }, { text: '親切', type: 'opinion', start: 6, end: 7 }],
-          triples: [{ subject: '服務', relation: 'has_opinion', object: '親切' }],
-          spans: [{ start: 0, end: 2, label: 'LOC' }, { start: 9, end: 11, label: 'TIME' }]
+          text: '台南店的服務親切，昨天等候很短。'
         },
         {
           id: 'moi-02',
-          text: '高雄店的餐點普通，今天份量剛好。',
-          gold_label: 'neutral',
-          entities: [{ text: '餐點', type: 'aspect', start: 4, end: 5 }, { text: '普通', type: 'opinion', start: 6, end: 7 }],
-          triples: [{ subject: '餐點', relation: 'has_opinion', object: '普通' }],
-          spans: [{ start: 0, end: 2, label: 'LOC' }, { start: 9, end: 11, label: 'TIME' }]
+          text: '高雄店的餐點普通，今天份量剛好。'
         }
       ],
       /* 整份資料 40 筆，R1 抽 10 筆，正式標記池剩 30 筆，兩顆執行按鈕才按得動。 */

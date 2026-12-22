@@ -104,10 +104,10 @@ banner 與 social preview 上的產品副標是「NLP Annotation Portal」（`de
 
 ### 按鈕用語
 
-- **「送出」＋受詞，不用「提交」。**維護者裁定（2026-11-18）：標記員「送出標記」、審核員「送出審核」（`annotation-workspace.config.js:62` 已是這個寫法）、仲裁「送出仲裁」（`:86`）；狀態詞「已提交」改「已送出」，「提交時間」改「送出時間」。現況與這條不符的行數列在 [§與 prototype 的落差](#與-prototype-的落差)。規格書（`docs/specs/`）把這個動作寫成「提交」時是業務用詞；畫面文案仍一律寫「送出」，實作照本條，不照規格書的字面。
+- **「送出」＋受詞，不用「提交」。**維護者裁定（2026-11-18）：標記員「送出標記」、審核員「送出審核」（`annotation-workspace.config.js:79` 已是這個寫法）、仲裁「送出仲裁」（`:103`）；狀態詞「已提交」改「已送出」，「提交時間」改「送出時間」。現況與這條不符的行數列在 [§與 prototype 的落差](#與-prototype-的落差)。規格書（`docs/specs/`）把這個動作寫成「提交」時是業務用詞；畫面文案仍一律寫「送出」，實作照本條，不照規格書的字面。
 - **帳號流程用「動詞＋受詞」說出結果，不寫「確定」這種空動詞。**登入、建立帳號、寄送重設連結、更新密碼、重新寄送驗證信、前往登入（`register.html:572`、`forgot-password.html:441`、`reset-password.html:605`、`profile.html:1224`）。英文對應：Sign In、Create Account、Send Reset Link、Update Password（Title Case，無句點）。
 - **表單通用鈕是「儲存」與「取消」**（`user-management.html:678`–`:687`、`task-new.html:640`–`:641`）。標記員另有「儲存草稿」（`annotation-workspace.config.js:22`）。
-- **送出鈕旁說明後果。**審核送出旁會寫「送出後進入爭議池，待仲裁定案」或「送出後即定稿，成為最終答案」（`annotation-workspace.config.js:73`–`:74`，顯示在 `#wsReviewSubmitConsequence`，`annotation-workspace.html:1276`）。
+- **送出鈕旁說明後果。**審核送出旁會寫「送出後進入爭議池，待仲裁定案」或「送出後即定稿，成為最終答案」（`annotation-workspace.config.js:90`–`:91`，顯示在 `#wsReviewSubmitConsequence`，`annotation-workspace.html:1310`）。
 - **載入中的按鈕文字**：進行式加刪節號，「建立中…」（`components-showcase.html:1045`）；登入頁的送出鈕改以 spinner 取代文字並帶 `aria-label="載入中"`（UXC-06）。
 - **破壞性動作要先確認，確認句型**：「確定要停用 …」（`user-management.html:806`）、未儲存離開：「你有尚未儲存的變更，離開將會遺失所有已填寫的內容。」（`task-new.html:647`）。UXC-10、UXC-03 在 b2／b3 才寫完。
 - **返回類連結**：「返回登入」「返回個人設定」「前往登入」（`register.html:527`、`profile.html:1234`、`reset-password.html:557`）；**不帶箭頭字元**（見鐵律 12）；現況的 `← 返回登入` 列在落差表。
@@ -119,7 +119,7 @@ banner 與 social preview 上的產品副標是「NLP Annotation Portal」（`de
 - **登入失敗不指出是帳號還是密碼**：「帳號或密碼錯誤，請再試一次」（`login.html:526`）；英文 `Invalid email or password`（`:550`）。
 - **說出原因與下一步。**「瀏覽器的儲存空間放不下這張圖，請換一張小一點的；其他欄位已經存好了」（`profile.html:1239`）——先說發生什麼，再說怎麼辦，並交代沒壞的部分。
 - **一次性連結失效**：「連結無法使用，請重新申請」；英文 `This link can no longer be used. Please request a new one.`（`sidebar.js:332`–`:333`）。
-- **標記員被擋下時說明條件**：句型是「請完成所有標記項目後再送出」（`annotation-workspace.config.js:59`）；審核員失去資格時說明還能做什麼：「…可檢視自己審核過的內容與歷程，但無法再送出審核決策。」（`:114`）。
+- **標記員被擋下時說明條件**：句型是「請完成所有標記項目後再送出」（`annotation-workspace.config.js:59`）；審核員失去資格時說明還能做什麼：「…可檢視自己審核過的內容與歷程，但無法再送出審核決策。」（`:131`）。
 - **無障礙名稱（aria-label）和可見文字一樣要兩種語言**（`ssoAriaLabel`、`navAriaLabel` 等，`login.html:530`–`:535`、`:554`–`:559`）。
 
 ### 標點與格式
