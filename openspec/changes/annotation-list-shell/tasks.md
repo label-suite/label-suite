@@ -1,0 +1,127 @@
+# Tasks
+
+依據：行為看 `specs/`，做法看 [design.md](./design.md)（下稱 D）與 [system-design.md](./system-design.md)（下稱 sd），欄位看 [api-contract.md](./api-contract.md)，畫面看 [ui-design.md](./ui-design.md)（下稱 ui），裁定看 [clarification.md](./clarification.md)。
+
+## 怎麼分工
+
+| 線   | 群組     | 只改這些                                                                                         | 什麼時候開始                |
+| :--- | :------- | :----------------------------------------------------------------------------------------------- | :-------------------------- |
+| 後端 | 2 到 5   | `backend/`、`docs/`（`frontend-routes.mdx` 除外）、`frontend/src/api/generated/`、`scripts/`     | 群組 1 之後，依序           |
+| 前端 | 6        | `frontend/src/`（`api/generated/` 除外）、`design/system/components/`、`design/system/MASTER.md` | 群組 1 之後，和 2 到 5 同時 |
+|      | 7        | 關卡，不改功能                                                                                   | 2 到 6 都完成之後           |
+| 前端 | 8、9、10 | 同 6，加 `e2e/`、`frontend-routes.mdx` 與本 change 的 `style-map.json`                           | 關卡 7.1 通過之後，依序     |
+|      | 11       | 不改功能，只檢查                                                                                 | 全部完成後                  |
+
+可以同時做的只有：群組 2 到 5 和 6；群組 6 的三個 task 彼此；8.2 和 8.3。其餘依序。兩條線在同一個 worktree：各自以路徑 `git add`，不同時提交。
+
+共同約定：
+
+- **路徑**：`TK/` 是 `backend/app/modules/task/`，`BT/` 是 `backend/tests/`，`AL/` 是 `frontend/src/features/annotation/annotation-list/`，`C/` 是 `frontend/src/components/`。語言檔在 `frontend/src/lib/i18n/locales/{zh-TW,en}/`，字面照 ui §字面
+- **TDD**：先寫失敗的測試，確認紅燈是因為行為還沒做，再實作。同一個 task 交付測試與實作
+- **編號**：寫在測試標題的開頭（`[04-01-S<n>]`），一個編號只標在一則主責測試，見最後的對照表。補充的測試只寫 Scenario 名稱
+- **兩輪**：同一組後端測試跑 `cd backend && uv run pytest <檔案>` 與 `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://... uv run pytest <檔案>`（本機 `docker run postgres:16`），PostgreSQL 那一輪 0 skipped
+- **後端檢查**：`cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app tests/support && uv run lint-imports && uv run pytest -m lint -p no:xdist tests/lint && uv run pytest tests/unit/test_size_limits.py`
+- **前端檢查**：`pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend build`
+- **跑指定的前端測試**：`cd frontend && pnpm exec vitest run <檔案>`。`pnpm --filter frontend test -- <檔案>` 會忽略檔名、跑完全部
+- **重新產生契約**：`pnpm api:sync`，再逐欄和 `api-contract.md` 核對
+- 本機只跑 task 列出的檔案，全部的測試由 PR 的 CI 證明（11.2）。每個群組完成、檢查通過才提交；提交後分支上沒有紅的測試
+- 假資料要一眼看得出是假的，記號用 `CANARY-` 開頭。不在 worktree 建置文件站，文件只跑 `pnpm check:specs`
+
+## 1. 認領時核對
+
+- [ ] 1.1 併入 `origin/main`，逐項核對並把「相同／不同／沒有」寫進 issue #773：**#1267**（規格 04-01、07-01 對 `specs/` 的 72 列與 Q35–Q44）；**#1199**（`dataset_item`、欄位分類、真實匯入的測試工具、30 秒等待）；**#1147**（`task_annotation_exclusion`、退回草稿清空 `current_run_cycle_id`、`current_cycle`、`submit-work`、`finish-round`）；**#1258**（`TK/repository/slot_states.py`、`TK/item_summary.py` 的 `sample_label`、`TK/service/item_texts.py` 的 `labels(config, version_id, items)`、`dataset` 的 `public_values` 與 `is_public_in_every_record(db, version_id, column)`、`scripts/measure-annotation-reads.mjs`、`submit-work` 依設定寫答案）。前三張有一張沒合併或名稱不同就停下回報。#1258 沒合併時在它的 issue 留言「共用部分由 #773 先建」。驗證：核對表在 #773；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-list-shell --strict` 通過，而且沒有「Archive would refuse」（D1） [@backend-developer]
+- [ ] 1.2 核對前端：ui §元件樹 每一個「沿用」的檔案都在，`member-role-badge.tsx`、`list-focus.ts` 現在在哪裡、誰在用；`frontend/src/lib/route-paths.ts` 的入口連結；主規格 `component-gallery` 那一條和本單的 delta 從同一份改起。有不同就停下回報。驗證：結果補進同一則核對表 [@frontend-developer]
+
+- 1.1 的結果是 #1258 **沒有**合併時，群組 2 開始前由主 session 派 `planner` 補 D1 說的那一條 delta。
+
+## 2. 後端：和 #1258 共用的部分
+
+- [ ] 2.1 作業狀態。**#1258 已合併**：不改，只跑它的 `BT/integration/task/test_slot_states.py`。**沒有**：照它的 4.1 新增 `TK/repository/slot_states.py` 與同名測試，五個狀態依規格的順序（已排除、已提交、未指派、草稿中、待處理），不改 #1147 的 `run_progress.py`，不標 03-03 的編號。驗證：該檔兩輪通過 [@backend-developer]
+- [ ] 2.2 樣本編號。**已合併**：不改，只跑 `BT/unit/task/test_item_summary.py`、`BT/integration/dataset/test_public_columns.py`、`test_public_values.py`。**沒有**：照它的 4.5 建 `backend/app/modules/dataset/` 的 `service/public_values.py`、`service/public_columns.py` 與各自的 repository、`TK/item_summary.py` 的 `sample_label`、`TK/service/item_texts.py` 的 `labels` 與它收的 `RunItem`（放 `TK/item_summary.py`，欄位是 `item_id: UUID` 與從 1 起算的 `position: int`），加上那三個測試檔裡編號的部分與一條 `ignore_imports`（改 `BT/unit/test_module_independence_exemption.py`、`test_contract_exemptions.py` 釘住的條數）；不建摘要。測試含：一個檔案受保護、一筆沒有值、一筆空字串、零筆的檔案、200 與 201 個碼位、第二次問不再看過每一筆、記住的版本不超過 1,024。驗證：三個檔兩輪、「後端檢查」通過（等 2.1；D1） [@backend-developer]
+
+## 3. 後端：作用角色與契約
+
+- [ ] 3.1 作用角色：新增 `backend/app/core/authz_paths.py`（由 `authz.py` 搬出，行為不變）與 `backend/app/core/authz_acting.py` 的 `require_acting_permission`。先寫失敗的 `BT/unit/test_authorizer_acting.py` 與 `BT/integration/test_authz_acting.py`（用 `BT/authz_probe.py` 的路由）：spec permission-authorization「每種作用角色用自己的權限鍵」「不在對照裡的角色」「權限關掉而且看不到」「權限開著但看不到」，另驗空的對照載入時就失敗、`visible` 的其他例外是 `500`。既有的 `test_authorizer_*.py`、`test_authz_task*.py` 一條斷言都不改。驗證：以上兩輪、「後端檢查」通過（D2） [@backend-developer]
+- [ ] 3.2 三個端點的契約：`TK/schemas/annotation_list.py`、`TK/router/annotation_list.py`、`TK/router/common.py` 的 `ACTING_GRANT`、`TK/service/conditions.py` 的 `TaskPublishedCondition`、`TK/repository/annotation_tasks.py` 的 `is_published`；`service/annotation_tasks.py`、`service/annotation_items.py` 的方法先丟 `NotImplementedError`。先寫失敗的 `BT/integration/task/test_annotation_list_authz.py`：spec annotation-list-access「四種看不到的回應相同」「專案負責人與不認得的作用角色」「從沒發布過而權限也被關掉」「沒有登入」「看不到的任務先於形狀」與 `422` 的形狀；`BT/unit/task/test_annotation_list_schemas.py` 鎖住四個 schema 的欄位名稱與可不可以是空值。驗證：以上兩輪通過；`cd backend && uv run pytest tests/unit/test_openapi.py tests/unit/test_openapi_components.py tests/unit/test_openapi_tags.py` 通過（等 3.1） [@backend-developer]
+- [ ] 3.3 重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致。驗證：`BT/integration/test_exported_document.py` 兩輪、`pnpm --filter frontend typecheck`、「後端檢查」通過（等 3.2） [@backend-developer]
+
+## 4. 後端：三個讀取
+
+- [ ] 4.1 標記員的數字：新增 `TK/annotator_work_rules.py`、`TK/repository/annotator_share.py` 的 `counts` 與 `items_at`、`TK/service/annotator_work.py`，由 `TK/service/__init__.py` 匯出 `AnnotatorWorkReader`。`BT/support/annotation_work.py` 的 `add_record` 加提交時間、`add_run` 加正式標記。先寫失敗的 `BT/unit/task/test_annotator_work_rules.py`（「完成率的邊界」五種、台北零點的兩個邊界、優先序）與 `BT/integration/task/test_annotator_work.py`：`[04-01-S37]`、`[04-01-S38]`、`[04-01-S39]`、`[04-01-S213]`、`[04-01-S214]`（固定的 `Clock`），以及「別人的與被排除的都不算」「移除後又加回來」「停用後重新啟用」「只算正在看的回合」「還沒有工時來源」。#1258 已合併時，同一份資料和它的成員進度那一列相等。驗證：兩輪通過，一次問三個任務也只有固定的句數（D3） [@backend-developer]
+- [ ] 4.2 挑任務與任務資訊卡：完成 `TK/repository/annotation_tasks.py`、`TK/service/annotation_tasks.py`。先寫失敗的 `BT/integration/task/test_annotation_tasks.py`：`[04-01-S21]`、`[04-01-S48]`（以 #736 會用的方式呼叫同一個來源比對）、spec annotation-list-access 的「挑任務時不列從沒發布過的草稿」「同一個任務兩種角色各一筆」「順序固定而且分頁」「挑任務拿得到的」「任務資訊卡拿得到的」「兼任標記員與審核員時各讀各的」「一種角色的權限不能代替另一種」「還沒開始的標記階段」「較早的回合與已關閉的那一輪」；退回草稿（用 #1147 真的動作）、設定讀最近一次發布的那一份、和 `current_cycle` 指同一次執行。驗證：兩輪通過（等 4.1） [@backend-developer]
+- [ ] 4.3 清單的一頁：完成 `TK/repository/annotator_share.py` 的 `page` 與 `TK/service/annotation_items.py`。先寫失敗的 `BT/integration/task/test_annotation_items.py`：「清單的一列拿得到的」「請求帶別人的身分」「篩選只在自己那一份裡」「位置是整個階段的位置」「每一筆都有可公開的 id」「四種不能用 id 的資料集」「編號的長度」「形狀不對與超過最後一頁」「重新指派之後」，以及 `total` 等於卡片的 `itemCount`。驗證：兩輪通過；`grep -rn NotImplementedError backend/app/modules/task` 沒有本單留下的（等 4.2） [@backend-developer]
+- [ ] 4.4 隔離、一致與靜態檢查。先寫失敗的 `BT/integration/task/test_annotation_list_isolation.py`：`[04-01-S195]`（有與沒有測試集的兩個資料集經 #1199 的真實匯入；照 sd §測試怎麼守 在發布前固定種子、讓對應的樣本用同一組識別碼，再逐字比對，**比對前不得排序**；另斷言順序等於 `list_position`。把查詢暫時改成依切分排序試一次，這則要失敗，結果寫進 PR 後改回）、「兼任專案負責人的標記員讀到的相同」「沒有標記員人數的欄位」「每一種不提供的內容都帶記號」（回應、標頭、`repr` 與紀錄檔）；`test_annotation_list_snapshot.py`：「讀到一半有人動作」四種、「授權之後才失去角色」「讀取的句數固定」；`BT/lint/test_annotation_list_readers.py`：「三種越界都被擋下」與三個反例。驗證：兩輪通過；`cd backend && uv run pytest -m lint -p no:xdist tests/lint` 通過（等 4.3；D4） [@backend-developer]
+- [ ] 4.5 依實作校正 `docs/diagrams/architecture/` 的 `backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」。重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致。驗證：`pnpm check:specs`；`pnpm api:sync` 後 `git status --porcelain -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 沒有輸出；「後端檢查」通過（等 4.4） [@backend-developer]
+- [ ] 4.6 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx`：`task_run.item_count` 與推導值的說明和 4.1 的算法一致；沒有表、欄或索引異動。驗證：`pnpm check:er && pnpm check:specs`（等 4.1） [@dba]
+
+## 5. 後端：量測
+
+- [ ] 5.1 `scripts/measure-annotation-reads.mjs` 與 `BT/support/annotation_volume.py` 加三個端點；#1258 還沒合併時照它登記的路徑先建，只含本單的端點，並在 `scripts/tests/measure-annotation-reads.test.mjs` 以假的數字先寫失敗的判斷：超過上限以非 0 結束。後端容器限 1 GB、2 顆 CPU，兩種資料庫；量 sd §資料量 的三種大小，第一頁與最後一頁、有篩選與沒有篩選；前兩種另量新的行程第一次讀與之後再讀。驗證：`node --test scripts/tests/measure-annotation-reads.test.mjs`；主機閒置時 spec annotation-list-access「三種資料量都在上限內」結束碼都是 0，數字貼進 PR，留給 `acceptance.md`。**任何一次超過 PostgreSQL 5 秒或 SQLite 10 秒，停下回報，不進關卡**（等 4.4；D6） [@backend-developer]
+
+## 6. 前端：不讀資料的共用部分（可平行，和 2 到 5 同時）
+
+- [ ] 6.1 搬共用元件，連同使用者一次改完：`C/output-type-tags.tsx`、`C/run-stage-badge.tsx`、`C/task-role-badge.tsx`，徽章的形狀由 `C/ui/badge.tsx` 匯出；標記階段與三個角色名稱移到 `common.json`；改 `features/task-management/task-list/`（`task-row.tsx`、`task-status-badge.tsx`）與 `task-detail/members/member-list-table.tsx`，#1258 已合併時連它的成員進度表；刪掉三個舊檔與舊的鍵。先寫失敗的同名元件測試（含 `probe_output`「平台名單以外的輸出類型」）；`member-badges.test.tsx` 只改匯入。spec frontend-i18n「標記階段與角色名稱只有一份」放語言檔的鍵集測試。校正 `design/system/components/badge.md` 與 `design/system/MASTER.md` 的實作路徑。驗證：`cd frontend && pnpm exec vitest run src/components src/features/task-management/task-list src/features/task-management/task-detail/members src/lib/i18n`；`pnpm --filter e2e exec playwright test task-management/task-list.spec.ts task-management/task-look.spec.ts task-management/task-members.spec.ts`；「前端檢查」（D8） [@frontend-developer]
+- [ ] 6.2 `C/ui/empty.tsx` 加 `page` 尺寸，展示頁的 `variant-catalog.ts` 與樣本跟著加。先改失敗的 `frontend/src/pages/dev-gallery/dev-gallery-page.test.tsx`、`completeness.test.tsx`：spec component-gallery「Empty 區塊有整頁樣本」與「Empty 區塊有表格儲存格樣本」。驗證：`cd frontend && pnpm exec vitest run src/pages/dev-gallery src/components/ui` 與「前端檢查」 [@frontend-developer]
+- [ ] 6.3 網址與焦點：新增 `frontend/src/lib/annotation-address.ts`；`frontend/src/lib/list-focus.ts`（#1258 已合併就連使用者一起搬，否則新建）。先寫失敗的 `annotation-address.test.ts`：`[04-01-S18]`、`[04-01-S22]`、`[04-01-S24]`、`[04-01-S52]`，ui §網址參數 的每一列、「審核員的完成狀態先保留」、進工作區的連結不帶 `notice`、每種組合換到工作區再換回來等於原本的網址、不帶 `task_type` 與 `sampleId` 的值；`list-focus.test.tsx`。驗證：`cd frontend && pnpm exec vitest run src/lib/annotation-address.test.ts src/lib/list-focus.test.tsx` 與「前端檢查」（D7） [@frontend-developer]
+
+## 7. 關卡：第一次審查
+
+- [ ] 7.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、`pnpm api:sync` 零差異、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`；再由主 session 以 `codex exec` 審查群組 1 到 6 的差異，特別看標記員拿得到什麼、四種 `404`、作用角色與數字的唯一來源，結果留在 PR。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 8**（D10） [@backend-developer]
+
+## 8. 前端：標記清單的頁面
+
+- [ ] 8.1 路由、頁首與挑任務：`frontend/src/pages/annotation-annotation-list/annotation-list-page.tsx`、`frontend/src/app/router.tsx`、`frontend/src/features/annotation/index.ts`、`AL/` 的 `annotation-list-view.tsx`、`annotation-list-header.tsx`、`use-annotation-list-params.ts`、`use-task-picker.ts`、`task-picker.tsx`、`task-picker-card.tsx`、`task-picker-empty.tsx`、`task-summary-layout.tsx`、`work-summary.ts`，以及 `annotationList.json` 全部的鍵。先寫失敗的 `frontend/src/app/annotation-list-page.entry.test.tsx`：`[04-01-S07]`、`[04-01-S08]`、`[04-01-S10]`、`[04-01-S34]`、`[04-01-S50]`、`[04-01-S53]`、`[04-01-S54]`、「兼任兩種角色的卡分得出來」「有角色但任務還沒發布」，spec frontend-routing 與 frontend-i18n 新加的 Scenario；`frontend/src/app/app-shell-layout.test.tsx` 的 `UNBUILT_PAGE` 換成還沒有頁面的 `/annotation/annotation-workspace`；`AL/` 同名測試驗 25 張卡分頁與焦點。驗證：`cd frontend && pnpm exec vitest run src/app/annotation-list-page.entry.test.tsx src/features/annotation src/app/router.test.tsx src/app/app-shell-layout.test.tsx src/lib/i18n` 與「前端檢查」 [@frontend-developer]
+- [ ] 8.2 任務資訊卡：`AL/task-info-card.tsx`。先寫失敗的 `AL/task-info-card.test.tsx`：`[04-01-S40]`、`[04-01-S41]`、`[04-01-S43]`、`[04-01-S44]`、`[04-01-S45]`（兩種都驗）、`[04-01-S46]`、`[04-01-S55]`、`[04-01-S205]`、審核員的「快速審核」是可以按的按鈕，按下以取代的方式加上 `notice=no_actionable_review`、焦點不動、「只有清單讀取失敗時仍讀得到停用的原因」（原因在卡片裡、只給讀螢幕）、審核員沒有任何數字。驗證：`cd frontend && pnpm exec vitest run src/features/annotation`（等 8.1；可和 8.3 同時） [@frontend-developer]
+- [ ] 8.3 清單：`AL/` 的 `annotation-list-card.tsx`、`annotation-table.tsx`、`completion-status-pill.tsx`、`annotation-table-skeleton.tsx`、`annotation-list-empty.tsx`、`annotation-load-error.tsx`，與 `frontend/src/features/annotation/no-actionable-review.tsx`（字在 `common.json` 的 `noActionableReview`，給 04-02 共用）。先寫失敗的同名測試：「每一列的內容」「整列與編輯去同一個地方」、三種狀態的字、很長的 ID、沒有可處理的說明（中英文逐字，換掉「目前尚無資料。」；清單讀取失敗時在失敗那一塊上方）、換頁與改每頁筆數的焦點與朗讀。校正 `design/system/components/status-pill.md` 與 `MASTER.md` 的實作路徑。驗證：`cd frontend && pnpm exec vitest run src/features/annotation src/lib/i18n`（等 8.1；可和 8.2 同時） [@frontend-developer]
+- [ ] 8.4 接起來：`AL/use-annotation-list.ts`、`AL/annotation-list-cache.ts`、`annotation-list-view.tsx`，`frontend/src/app/workspace-tabs/use-tab-cache-release.ts` 加上釋放。先寫失敗的 `frontend/src/app/annotation-list-page.list.test.tsx`：`[04-01-S26]`、`[04-01-S27]`、`[04-01-S28]`、`[04-01-S29]`、`[04-01-S30]`、`[04-01-S31]`、`[04-01-S32]`、`[04-01-S113]`；`annotation-list-page.test.tsx`：`[04-01-S15]`、`[04-01-S23]`、`[04-01-S25]`、`[04-01-S216]`、「任務資訊卡或清單讀取失敗」「開著的時候失去角色」「平台關掉那個角色的權限」「審核員打開清單」「快速審核沒有可處理的單位」「沒有可處理的說明記在網址上」、換任務時不殘留、關頁籤釋放快取。驗證：`cd frontend && pnpm exec vitest run src/app/annotation-list-page.list.test.tsx src/app/annotation-list-page.test.tsx src/features/annotation src/app/app-root.tabs.test.tsx` 與「前端檢查」（等 8.2、8.3） [@frontend-developer]
+- [ ] 8.5 側欄：`frontend/src/features/app-shell/sidebar/sidebar-nav-model.ts`、`frontend/src/app/use-sidebar-nav.ts`，標記清單回報作用角色。先寫失敗的 `sidebar-nav-model.test.ts` 與 `frontend/src/app/app-shell-layout.sidebar-roles.test.tsx`：spec app-shell-sidebar「任務載入失敗時去挑任務」、任務讀取中只帶入口標記，task-role-summary「標記清單取網址上的作用角色」「標記清單看不到任務時沒有目前任務」；「點標記作業回到儀表板」的舊斷言跟著改。驗證：`cd frontend && pnpm exec vitest run src/features/app-shell src/app/app-shell-layout.sidebar-roles.test.tsx src/app/app-shell-layout.test.tsx` 與「前端檢查」（等 8.4） [@frontend-developer]
+
+## 9. E2E
+
+- [ ] 9.1 準備資料：`e2e/shared/task_db.py` 的 `submit-work` 加三個選項：哪一位成員、已送出或草稿、提交時間；本單不讀作答，也不自己寫合法的答案：#1258 或 #774 已合併就用 `answer_values.py` 檢查過的那一種，兩張都沒合併時沿用 #1147 `submit-work` 寫的假答案。包裝放 `e2e/shared/trial-rounds.ts`；新增 `e2e/shared/annotation-list-page.ts`。三道防線不變。驗證：每個選項各寫一次並以 `getAnnotationTask` 讀回；`pnpm --filter e2e test:static` [@frontend-developer]
+- [ ] 9.2 新增 `e2e/annotation/annotation-list.spec.ts`：`[04-01-S01]`、`[04-01-S02]`、`[04-01-S04]`、`[04-01-S06]`、`[04-01-S09]`、`[04-01-S11]`、`[04-01-S12]`、`[04-01-S19]`、`[04-01-S51]`、`[04-01-S56]`、`[04-01-S99]`、`[04-01-S208]`。S04 看連結帶的那一筆，S02、S06 直接開網址。驗證：`pnpm --filter e2e exec playwright test annotation/annotation-list.spec.ts --repeat-each=3`（等 9.1） [@frontend-developer]
+- [ ] 9.3 新增 `e2e/annotation/annotation-list-access.spec.ts`：`[04-01-S05]`、`[04-01-S13]`、`[04-01-S14]`、`[04-01-S16]`、`[04-01-S17]`、`[04-01-S49]`、`[04-01-S59]`、`[04-01-S209]`、`[04-01-S210]`、`[04-01-S215]`；另驗背景恢復時「找不到」不自己換回去，帶記號的受保護欄位與別人的姓名不在畫面、網址與瀏覽器儲存。驗證：`pnpm --filter e2e exec playwright test annotation/annotation-list-access.spec.ts --repeat-each=3`（等 9.1） [@frontend-developer]
+- [ ] 9.4 新增 `e2e/annotation/annotation-list-cycles.spec.ts`：`[04-01-S20]`、`[04-01-S42]`、`[04-01-S47]`、`[04-01-S211]`、`[04-01-S212]`；第 1 回合的完成用 `finish-round` 準備，退回草稿與重新發布用產品操作。驗證：`pnpm --filter e2e exec playwright test annotation/annotation-list-cycles.spec.ts --repeat-each=3`（等 9.1） [@frontend-developer]
+- [ ] 9.5 側欄與版面：`e2e/app-shell/sidebar-task-roles.spec.ts` 改成真的進到頁面：`[07-01-S05]`、`[07-01-S06]`、`[07-01-S14]`、`[07-01-S17]`、`[07-01-S104]`（(1)、(3)、(5)）；一個編號在這個檔只留一則，改掉其他層對舊行為的標記。新增 `e2e/annotation/annotation-list-layout.spec.ts`：`[04-01-S33]`、「中等寬度的卡片」，375、768、1440 整頁不左右滑。驗證：兩個檔 `--repeat-each=3` 通過（等 9.2） [@frontend-developer]
+
+## 10. 畫面對照與第二次審查
+
+- [ ] 10.1 校正 `style-map.json` 的 selector 與任務名稱，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-list-shell/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」，並改 §已知限制 與側欄連結那兩段。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
+- [ ] 10.2 **第二次審查。** 本機檢查與 CI 同 7.1；主 session 以 `codex exec` 審查群組 8 到 10 的差異，特別看角色回退、切換任務時的殘留、停用的入口與側欄。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D10） [@frontend-developer]
+
+## 11. 整體檢查
+
+- [ ] 11.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；#1258 在這段期間合併時，共用部分只留 `main` 的那一份，重跑群組 2 與 4 的測試，並由主 session 派 `planner` 拿掉本單 `backend-code-boundaries` 補的那條放行條文，或照主規格重算條數。本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-01,07-01`、`pnpm exec openspec validate annotation-list-shell --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/` [@backend-developer]
+- [ ] 11.2 推上 PR 後，以 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
+
+## 72 條的主責測試
+
+74 條扣掉 S03（#736）與 S101（#775）。沒有寫規格編號的是 04-01；＊是只驗一部分的 19 條，接手的單在 `proposal.md`。
+
+| 在哪裡驗         | task | 編號                                                                | 條數 |
+| :--------------- | :--- | :------------------------------------------------------------------ | ---: |
+| 後端 integration | 4.1  | S37＊、S38＊、S39＊、S213＊、S214                                   |    5 |
+| 後端 integration | 4.2  | S21＊、S48＊                                                        |    2 |
+| 後端 integration | 4.4  | S195＊                                                              |    1 |
+| 前端 unit        | 6.3  | S18＊、S22＊、S24＊、S52＊                                          |    4 |
+| 前端             | 8.1  | S07、S08、S10、S34、S50、S53、S54                                   |    7 |
+| 前端             | 8.2  | S40＊、S41、S43、S44、S45、S46、S55、S205                           |    8 |
+| 前端             | 8.4  | S15、S23＊、S25、S26、S27、S28、S29、S30、S31、S32、S113、S216      |   12 |
+| E2E              | 9.2  | S01、S02＊、S04＊、S06＊、S09、S11、S12、S19、S51＊、S56、S99、S208 |   12 |
+| E2E              | 9.3  | S05、S13、S14、S16、S17、S49、S59、S209、S210、S215                 |   10 |
+| E2E              | 9.4  | S20、S42、S47、S211、S212                                           |    5 |
+| E2E              | 9.5  | S33＊，07-01 的 S05、S06、S14、S17、S104＊                          |    6 |
+
+## Workflow follow-up
+
+- `acceptance-verifier` 覆蓋 74 條：53 條完整、19 條「部分驗證」、2 條移出。量測的數字貼進 `acceptance.md`；寫明哪些列用準備的資料。
+- `ops` 更新 `scenario-ledger.json`：53 條結清；部分的 19 條與 S03、S101 指向 `proposal.md` 寫的接手單。
+- `ops` 在接手的 issue 加移交清單：
+  - #736：S02、S03、S06、S21、S48；用 `AnnotatorWorkReader`，不另外計算
+  - #771：S40 的速度，只在同一個來源接上
+  - #775：S22 的篩選控制項、S33、S101、S195；多一個欄位就要改欄位名單與隔離測試
+  - #776：接上可處理單位的推導（S157–S161），按鈕與第 82 條的說明已經在；審核員的列、摘要與完成狀態，換掉 spec 的「審核員打開清單」
+  - #777：S04、S18、S22、S23、S24、S37、S38、S39、S51、S52、S213 與 07-01-S104 的 (2)、(4)；用 `annotation-address.ts`
+  - #779：用真的提交重跑準備資料的那幾列
+- `ops` 更新 `docs/specs/04-annotation/index.mdx` 的 04-01 與 `docs/specs/07-shared/index.mdx` 的 07-01 實作進度。歸檔前從主規格重新複製本單改過的條文；#1258 先歸檔時，`component-gallery` 那一條要兩邊的修改都在。
+- PR 本文列出 ui §待維護者確認（W1 到 W16）、補寫的文字與 clarification 的六題。原型同步單 #1273 不擋本單。

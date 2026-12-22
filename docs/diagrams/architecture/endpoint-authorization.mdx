@@ -4,7 +4,7 @@ description: 'main 上每個 /api/v1 端點開給誰：系統角色、任務成�
 category: '架構'
 tags: [架構, 後端, API, 授權]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-22'
+updatedAt: '2026-12-23'
 ---
 
 # 端點授權
@@ -121,6 +121,16 @@ updatedAt: '2026-12-22'
 - 「出處」寫掛授權依賴或做遮蔽的程式位置，以及描述這個行為的 `openspec/specs/` capability
 :::
 
+### 標記清單的端點（規劃中）
+
+本節是規劃，實作後併入上表並依程式校正。
+
+| `operationId` | Method 與路徑 | 系統角色 | 任務成員身分 | PRD 權限矩陣 | 遮蔽的欄位（含答案） | 出處 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `listAnnotationTasks` | `GET /api/v1/annotation-tasks` | 登入即可；系統角色不隱含任務角色 | 只列呼叫者生效的標記員與審核員角色，一種角色一列；沒封存、發布過的才列；沒有任何一個時是空的一頁，不拒絕 | `annotation.annotate`、`annotation.review`，關掉的那種角色不列；依任務角色：04 標記清單與標記工作區（產出標記）標記員 `R/C/E (o)`、（審核與仲裁）審核員 `R/E`，只用到 `R` | 只有任務名稱、輸出類型與呼叫者自己的工作統計；審核員的統計是 `null`；不帶別人或整個任務的數字（**答案：無**）；`Cache-Control: private, no-store` | `task/router/annotation_list.py`、`AnnotationTaskService.list` |
+| `getAnnotationTask` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-task` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 只看路徑上的作用角色，不取聯集：沒有那個角色、專案負責人、已封存、從沒發布過都是 `404`；讀資料的那個時間點再確認一次 | 作用角色是標記員時 `annotation.annotate`、審核員時 `annotation.review`，格關掉 `403`；對到的格同上 | 筆數、統計與快速繼續的目標只算呼叫者自己那一份，審核員是 `null`；兼任專案負責人不多給任何欄位（**答案：無**）；`Cache-Control: private, no-store` | `task/router/annotation_list.py`、`AnnotationTaskService.get`；`core/authz_acting.py` 的 `require_acting_permission` |
+| `listAnnotationItems` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-items` | 同上 | 同上 | 同上 | 只有自己受派的列，四個欄位；資料的 `id` 有任何一個來源檔案受保護、用途是輸出，或有任何一筆沒有值時，每一列都改給清單裡的位置，不說明；審核員是空的一頁；不帶項目內容、作答、切分、測試集標記與來源順序（**答案：無**）；`Cache-Control: private, no-store` | `task/router/annotation_list.py`、`AnnotationItemService.list` |
+
 ## 不在本表的路徑
 
 下表的路徑由 `main` 上的程式提供或掛載，但不是 `/api/v1` 的業務端點，不進 [§端點](#端點)。
@@ -146,6 +156,7 @@ updatedAt: '2026-12-22'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記清單的三個讀取（規劃，待實作後依程式校正）：第一次以路徑上的作用角色授權，每種角色對到自己的權限鍵；標記員只讀得到自己那一份（[§標記清單的端點（規劃中）](#標記清單的端點規劃中)） | 沒有正式端點用作用角色授權 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽已落地並依實作校正：兩個端點併入 [§端點](#端點)，放行的角色、對到的 PRD 格、第 4 步與遮蔽都和規劃相同；鎖住任務之後另以一句再確認專案負責人；端點總數 66 → 68（任務模組二十九） | 同日規劃列的「待實作後依程式校正」與另立的一節 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽（規劃，待實作後依程式校正）：新增 `createTaskPublication` 與 `getTaskOverview`；發布看專案負責人角色，不啟用 `task.lifecycle.manage`；計算狀態第一次出現在回應，只給專案負責人與審核員；條件清單只給專案負責人（[§端點](#端點)） | `canManageLifecycle` 恆為 `false`；沒有任何端點帶計算狀態 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 一致性指標與目標門檻已落地並依實作校正：設定讀取的門檻、兩個選項端點的指標與預設門檻、試算的重設項目都和規劃相同；放行的角色、任務成員身分、對到的格與第 4 步都沒有改，標記員拿不到任務的門檻（[§端點](#端點)） | 同日規劃列的「待實作後依程式校正」 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |

@@ -1,0 +1,910 @@
+{
+  "views": [
+    {
+      "name": "標記員 試標 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=T001"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "頁面標題",
+          "prototype": "#pageTitle",
+          "frontend": "main >> role=heading[level=1]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "24px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "頁面導引",
+          "prototype": "#pageSubtitle",
+          "frontend": "[data-testid=annotation-list-subtitle]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "麵包屑連結",
+          "prototype": "#entryBreadcrumb >> a",
+          "frontend": "[data-slot=breadcrumb-link]",
+          "exceptions": [
+            {
+              "id": "E6",
+              "properties": {
+                "border-radius": "4px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "麵包屑分隔",
+          "prototype": "#entryBreadcrumb >> .breadcrumb-sep",
+          "frontend": "[data-slot=breadcrumb-separator]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "麵包屑目前層級",
+          "prototype": "#entryBreadcrumb >> [aria-current=page]",
+          "frontend": "[data-slot=breadcrumb-page]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "任務資訊卡外框",
+          "prototype": "#taskInfoCard >> .list-item",
+          "frontend": "[data-testid=task-info-card]"
+        },
+        {
+          "name": "任務名稱",
+          "prototype": "#taskInfoTitle",
+          "frontend": "[data-testid=task-info-card] >> [data-testid=task-name]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "進度摘要",
+          "prototype": "#taskInfoDetail",
+          "frontend": "[data-testid=task-info-card] >> [data-testid=progress-summary]"
+        },
+        {
+          "name": "輸出類型標籤",
+          "prototype": "#taskInfoOutputTypes >> .output-type-tag >> nth=0",
+          "frontend": "[data-testid=task-info-card] >> [data-testid=output-type-tag] >> nth=0",
+          "dataColors": ["border-color", "background-color", "color"]
+        },
+        {
+          "name": "標記階段徽章（試標）",
+          "prototype": "#taskInfoRunType",
+          "frontend": "[data-testid=task-info-card] >> [data-testid=run-stage-badge]"
+        },
+        {
+          "name": "任務狀態徽章（進行中）",
+          "prototype": "#taskInfoStatus",
+          "frontend": "[data-testid=task-info-card] >> [data-testid=work-status-badge]"
+        },
+        {
+          "name": "快速入口按鈕",
+          "prototype": "#taskQuickContinueBtn",
+          "frontend": "[data-testid=task-info-card] >> [data-testid=quick-entry]",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "padding": "0px 16px",
+                "border-width": "1px",
+                "border-style": "solid",
+                "border-color": "transparent"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "進度條軌道",
+          "prototype": "#taskInfoCard >> .progress",
+          "frontend": "[data-testid=task-info-card] >> [data-slot=progress]"
+        },
+        {
+          "name": "清單外框",
+          "prototype": "#tableContainer",
+          "frontend": "[data-testid=annotation-list-card]"
+        },
+        {
+          "name": "表頭儲存格",
+          "prototype": "#taskTable >> th >> nth=0",
+          "frontend": "[data-slot=data-table-head] >> nth=0"
+        },
+        {
+          "name": "內容儲存格",
+          "prototype": "#sampleRows >> tr >> nth=0 >> td >> nth=0",
+          "frontend": "[data-testid=annotation-row] >> nth=0 >> td >> nth=0"
+        },
+        {
+          "name": "完成狀態標籤（待處理）",
+          "prototype": "#sampleRows >> .status-pending >> nth=0",
+          "frontend": "[data-testid=annotation-row] >> [data-status=pending] >> nth=0"
+        },
+        {
+          "name": "編輯按鈕",
+          "prototype": "#sampleRows >> .mini-btn >> nth=0",
+          "frontend": "[data-testid=annotation-row] >> nth=0 >> role=link",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "border-color": "transparent",
+                "background-color": {
+                  "light": "rgb(79 70 229)",
+                  "dark": "rgb(165 180 252)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "分頁列",
+          "prototype": "#paginationBar",
+          "frontend": "[data-slot=pagination]"
+        },
+        {
+          "name": "分頁資訊",
+          "prototype": "#paginationInfo",
+          "frontend": "[data-slot=pagination-info] >> span >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "每頁筆數選單",
+          "prototype": "#pageSizeSelect",
+          "frontend": "[data-slot=pagination-info] >> select",
+          "exceptions": [
+            {
+              "id": "W3",
+              "properties": {
+                "font-size": "12px",
+                "padding": "0px 28px 0px 10px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "目前頁碼",
+          "prototype": "#paginationControls >> .page-btn.active",
+          "frontend": "[data-slot=pagination-controls] >> [aria-current=page]",
+          "exceptions": [
+            {
+              "id": "W3",
+              "properties": {
+                "font-weight": "400",
+                "padding": "0px",
+                "border-color": {
+                  "light": "rgb(79 70 229)",
+                  "dark": "rgb(165 180 252)"
+                },
+                "background-color": {
+                  "light": "rgb(79 70 229)",
+                  "dark": "rgb(165 180 252)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "標記員 正式標記 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=T001&run_type=official_run"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "標記階段徽章（正式標記）",
+          "prototype": "#taskInfoRunType",
+          "frontend": "[data-testid=task-info-card] >> [data-testid=run-stage-badge]"
+        }
+      ]
+    },
+    {
+      "name": "標記員 已有送出 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=T014"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "完成狀態標籤（已送出）",
+          "prototype": "#sampleRows >> .status-submitted >> nth=0",
+          "frontend": "[data-testid=annotation-row] >> [data-status=submitted] >> nth=0"
+        },
+        {
+          "name": "完成時間儲存格",
+          "prototype": "#sampleRows >> tr >> nth=0 >> td >> nth=2",
+          "frontend": "[data-testid=annotation-row] >> nth=0 >> td >> nth=2"
+        }
+      ]
+    },
+    {
+      "name": "審核員 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=T001&role=reviewer"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=reviewer] >> nth=0 >> role=link"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "快速入口按鈕",
+          "prototype": "#taskQuickContinueBtn",
+          "frontend": "[data-testid=task-info-card] >> [data-testid=quick-entry]",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "padding": "0px 16px",
+                "border-width": "1px",
+                "border-style": "solid",
+                "border-color": "transparent"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "挑任務 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?entry=nav"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav"
+      },
+      "elements": [
+        {
+          "name": "可挑的任務卡外框",
+          "prototype": ".task-picker-card >> nth=0",
+          "frontend": "[data-testid=task-picker-card] >> nth=0"
+        },
+        {
+          "name": "可挑的任務名稱",
+          "prototype": ".task-picker-card >> nth=0 >> .list-item-title",
+          "frontend": "[data-testid=task-picker-card] >> nth=0 >> [data-testid=task-name]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "可挑的任務摘要",
+          "prototype": ".task-picker-card >> nth=0 >> .list-item-detail",
+          "frontend": "[data-testid=task-picker-card] >> nth=0 >> [data-testid=progress-summary]"
+        },
+        {
+          "name": "角色徽章（標記員）",
+          "prototype": ".badge-role-annotator >> nth=0",
+          "frontend": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> [data-testid=task-role-badge]",
+          "exceptions": [
+            {
+              "id": "E7",
+              "properties": {
+                "border-radius": "full",
+                "border-color": {
+                  "light": "rgb(187 247 208)",
+                  "dark": "rgb(31 81 50)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "角色徽章（審核員）",
+          "prototype": ".badge-role-reviewer >> nth=0",
+          "frontend": "[data-testid=task-picker-card][data-role=reviewer] >> nth=0 >> [data-testid=task-role-badge]",
+          "exceptions": [
+            {
+              "id": "E7",
+              "properties": {
+                "border-radius": "full",
+                "padding": "4px 10px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "進入按鈕",
+          "prototype": "[data-testid=list-task-picker-enter] >> nth=0",
+          "frontend": "[data-testid=task-picker-card] >> nth=0 >> role=link",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "padding": "0px 16px",
+                "border-width": "1px",
+                "border-style": "solid",
+                "border-color": "transparent"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "沒有可挑的任務 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?entry=nav&view=empty"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav"
+      },
+      "elements": [
+        {
+          "name": "沒有可挑的任務外框",
+          "prototype": "#taskPickerEmpty",
+          "frontend": "[data-testid=task-picker-empty]",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "padding": "24px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "沒有可挑的任務標題",
+          "prototype": "#taskPickerEmpty >> .empty-state-title",
+          "frontend": "[data-testid=task-picker-empty] >> p >> nth=0",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "14px"
+              }
+            },
+            {
+              "id": "W2",
+              "properties": {
+                "font-weight": "600"
+              }
+            }
+          ]
+        },
+        {
+          "name": "沒有可挑的任務說明",
+          "prototype": "#taskPickerEmpty >> .empty-state-desc",
+          "frontend": "[data-testid=task-picker-empty] >> p >> nth=1",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "W2",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "回儀表板按鈕",
+          "prototype": "#taskPickerEmpty >> .btn-secondary",
+          "frontend": "[data-testid=task-picker-empty] >> role=link",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "padding": "0px 16px",
+                "border-color": {
+                  "light": "rgb(199 210 254)",
+                  "dark": "rgb(55 48 163)"
+                },
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "找不到這個任務 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=NOPE"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?task_id=NOPE"
+      },
+      "elements": [
+        {
+          "name": "找不到畫面外框",
+          "prototype": "#taskNotFound",
+          "frontend": "[data-kind=notFound] >> [data-slot=card]",
+          "exceptions": [
+            {
+              "id": "E5",
+              "properties": {
+                "border-style": "solid",
+                "padding": "24px",
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "找不到畫面標題",
+          "prototype": "#taskNotFound >> strong",
+          "frontend": "[data-kind=notFound] >> role=heading"
+        },
+        {
+          "name": "找不到畫面說明",
+          "prototype": "#taskNotFound >> span >> nth=0",
+          "frontend": "[data-kind=notFound] >> p",
+          "exceptions": [
+            {
+              "id": "E5",
+              "properties": {
+                "font-size": "14px",
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "找不到畫面的回儀表板",
+          "prototype": "#taskNotFound >> a",
+          "frontend": "[data-kind=notFound] >> role=link",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "font-size": "14px",
+                "padding": "0px 12px",
+                "border-color": "transparent",
+                "background-color": {
+                  "light": "rgb(79 70 229)",
+                  "dark": "rgb(165 180 252)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "尚未選擇任務 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list"
+      },
+      "elements": [
+        {
+          "name": "找不到畫面外框",
+          "prototype": "#taskNotFound",
+          "frontend": "[data-kind=notFound] >> [data-slot=card]",
+          "exceptions": [
+            {
+              "id": "E5",
+              "properties": {
+                "border-style": "solid",
+                "padding": "24px",
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "找不到畫面標題",
+          "prototype": "#taskNotFound >> strong",
+          "frontend": "[data-kind=notFound] >> role=heading"
+        },
+        {
+          "name": "找不到畫面說明",
+          "prototype": "#taskNotFound >> span >> nth=0",
+          "frontend": "[data-kind=notFound] >> p",
+          "exceptions": [
+            {
+              "id": "E5",
+              "properties": {
+                "font-size": "14px",
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "找不到畫面的回儀表板",
+          "prototype": "#taskNotFound >> a",
+          "frontend": "[data-kind=notFound] >> role=link",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "font-size": "14px",
+                "padding": "0px 12px",
+                "border-color": "transparent",
+                "background-color": {
+                  "light": "rgb(79 70 229)",
+                  "dark": "rgb(165 180 252)"
+                }
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "篩不到 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=T001&q=zzzz"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "空清單說明",
+          "prototype": "#emptyState >> .empty-state-desc",
+          "frontend": "[data-testid=annotation-list-empty] >> p",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "清除篩選按鈕",
+          "prototype": "#emptyState >> .clear-btn",
+          "frontend": "[data-testid=annotation-list-empty] >> role=button",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "padding": "0px 12px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "標記員 試標 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=T001"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "頁面標題",
+          "prototype": "#pageTitle",
+          "frontend": "main >> role=heading[level=1]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "24px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "頁面導引",
+          "prototype": "#pageSubtitle",
+          "frontend": "[data-testid=annotation-list-subtitle]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "麵包屑目前層級",
+          "prototype": "#entryBreadcrumb >> [aria-current=page]",
+          "frontend": "[data-slot=breadcrumb-page]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "任務資訊卡外框",
+          "prototype": "#taskInfoCard >> .list-item",
+          "frontend": "[data-testid=task-info-card]"
+        },
+        {
+          "name": "任務名稱",
+          "prototype": "#taskInfoTitle",
+          "frontend": "[data-testid=task-info-card] >> [data-testid=task-name]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "font-size": "16px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "進度摘要",
+          "prototype": "#taskInfoDetail",
+          "frontend": "[data-testid=task-info-card] >> [data-testid=progress-summary]"
+        },
+        {
+          "name": "快速入口按鈕",
+          "prototype": "#taskQuickContinueBtn",
+          "frontend": "[data-testid=task-info-card] >> [data-testid=quick-entry]",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "padding": "0px 16px",
+                "border-width": "1px",
+                "border-style": "solid",
+                "border-color": "transparent"
+              }
+            },
+            {
+              "id": "W1",
+              "properties": {
+                "font-weight": "500"
+              }
+            }
+          ]
+        },
+        {
+          "name": "內容儲存格",
+          "prototype": "#sampleRows >> tr >> nth=0 >> td >> nth=0",
+          "frontend": "[data-testid=annotation-row] >> nth=0 >> td >> nth=0"
+        },
+        {
+          "name": "編輯按鈕",
+          "prototype": "#sampleRows >> .mini-btn >> nth=0",
+          "frontend": "[data-testid=annotation-row] >> nth=0 >> role=link",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "border-color": "transparent",
+                "background-color": {
+                  "light": "rgb(79 70 229)",
+                  "dark": "rgb(165 180 252)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "分頁列",
+          "prototype": "#paginationBar",
+          "frontend": "[data-slot=pagination]"
+        }
+      ]
+    },
+    {
+      "name": "沒有可處理的審核 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=T001&role=reviewer&notice=no_actionable_review"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=reviewer] >> nth=0 >> role=link"
+          },
+          {
+            "click": "[data-testid=task-info-card] >> [data-testid=quick-entry]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "沒有可處理的審核標題",
+          "prototype": "#noActionableNotice >> strong",
+          "frontend": "[data-testid=no-actionable-review] >> p >> nth=0",
+          "exceptions": [
+            {
+              "id": "W16",
+              "properties": {
+                "font-size": "14px",
+                "font-weight": "600"
+              }
+            }
+          ]
+        },
+        {
+          "name": "沒有可處理的審核說明",
+          "prototype": "#noActionableNotice >> span",
+          "frontend": "[data-testid=no-actionable-review] >> p >> nth=1",
+          "exceptions": [
+            {
+              "id": "W16",
+              "properties": {
+                "font-size": "13px",
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
