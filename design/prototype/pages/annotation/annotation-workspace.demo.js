@@ -1,0 +1,264 @@
+/* annotation-workspace.demo.js
+ * 標記工作區的示範資料：每個任務的任務目標與操作指引，以及 `sim_state` 模擬的畫面狀態。
+ * 必須在 annotation-workspace.data.js 之後、annotation-workspace.config.js 之前載入。
+ */
+(function () {
+  'use strict';
+
+  /* 每個示範任務自己的任務目標與操作指引（規格 04-02 §右欄：說明與檔案、操作紀錄 第 6 條）。
+     這裡只是資料：頁面讀任務帶著的內容，不看輸出類型。T018 刻意沒有設，右欄只顯示任務名稱。 */
+  var TASK_BRIEFS = {
+    T001: {
+      goal: { zh: '判斷每一則就醫回饋對醫療服務的態度，選出一個標籤。', en: 'Judge how each piece of patient feedback feels about the care, and choose one label.' },
+      instructions: { zh: '先讀完全文再選。好壞都提到時，看整體比較偏哪一邊；兩邊差不多就選 neutral。', en: 'Read the whole text before choosing. When it is mixed, go with the side it leans to; choose neutral when neither side is stronger.' },
+    },
+    T002: {
+      goal: { zh: '找出病友在癌症歷程裡表達的情緒，最多選三個。', en: 'Find the emotions a patient expresses during cancer care. Choose up to three.' },
+      instructions: { zh: '只選文字看得出來的情緒，不要猜他沒說的。超過三個時，留下最強烈的三個。', en: 'Choose only the emotions the text shows; do not guess at others. If there are more than three, keep the strongest ones.' },
+    },
+    T003: {
+      goal: { zh: '從標籤樹選出病人的情緒，以及這段文字發生的照護情境。', en: 'From the label tree, choose the patient’s emotions and the care situation the text describes.' },
+      instructions: { zh: '盡量選到最下面一層。情緒和照護情境都有提到時，兩邊都要選。', en: 'Go down to the lowest level you can. When the text mentions both an emotion and a care situation, choose from both.' },
+    },
+    T004: {
+      goal: { zh: '評估一般民眾讀這段衛教文字有多容易懂。', en: 'Rate how easy this health text is for the general public to read.' },
+      instructions: { zh: '1 分是很難懂，5 分是一讀就懂。專有名詞多、句子長，分數就低。', en: '1 is very hard to understand and 5 is clear at first reading. Many technical terms and long sentences lower the score.' },
+    },
+    T005: {
+      goal: { zh: '比對原文和譯文，分別評流暢度、忠實度與連貫性。', en: 'Compare the translation with its source and score fluency, adequacy and coherence.' },
+      instructions: { zh: '三個分數分開評，不要互相影響。先只看譯文評流暢度，再對照原文評另外兩個。', en: 'Score the three separately. Rate fluency from the translation alone, then check the source for the other two.' },
+    },
+    T006: {
+      goal: { zh: '標出新聞句子裡的人名、組織、地點與時間。', en: 'Mark the people, organisations, places and times in each news sentence.' },
+      instructions: { zh: '圈選完整的名稱，不要包含職稱與標點。同一個名稱出現幾次就標幾次。', en: 'Select the full name without titles or punctuation. Mark a name every time it appears.' },
+    },
+    T007: {
+      goal: { zh: '標出評論談的產品、它的哪一個面向，以及評論者的看法。', en: 'Mark the product a review talks about, the aspect it mentions, and the opinion.' },
+      instructions: { zh: '產品標 target，面向標 aspect，看法標 opinion。看法只圈評價的字，不要連面向一起圈。', en: 'Use target for the product, aspect for the feature and opinion for the view. Select only the words of judgement as the opinion.' },
+    },
+    T008: {
+      goal: { zh: '從已標好的醫療實體裡找出關係，例如哪個疾病導致哪個症狀。', en: 'Find the relations between the medical entities already marked, such as which disease causes which symptom.' },
+      instructions: { zh: '只標文本明白寫出的關係。先選起因的一端，再選關係的字，最後選結果的一端。', en: 'Mark only the relations the text states. Select the source entity first, then the relation words, then the other entity.' },
+    },
+    T009: {
+      goal: { zh: '把醫療新聞寫成一段摘要。', en: 'Write a short summary of each medical news text.' },
+      instructions: { zh: '寫出主要的事實與數字，不要加自己的評論。背景參考只用來確認內容，不要照抄。', en: 'Keep the main facts and figures and leave out your own comments. Use the background reference to check facts, not to copy from.' },
+    },
+    T010: {
+      goal: { zh: '標出醫療文本裡的實體，再把有關係的兩個實體連成三元組。', en: 'Mark the entities in each medical text, then link the related ones into triples.' },
+      instructions: { zh: '先標完所有實體，再建立關係。同一個實體出現幾次就標幾次；只連文本明白寫出的關係。', en: 'Mark all the entities before you build relations. Mark an entity every time it appears, and link only the relations the text states.' },
+    },
+    T011: {
+      goal: { zh: '判斷第一段能不能推論出第二段。', en: 'Judge whether the second text follows from the first.' },
+      instructions: { zh: '能推論選 entailment，互相矛盾選 contradiction，看不出來選 neutral。只根據這兩段判斷。', en: 'Choose entailment if it follows, contradiction if they conflict, and neutral if you cannot tell. Use only these two texts.' },
+    },
+    T012: {
+      goal: { zh: '根據背景參考，回答病友的問題。', en: 'Answer the patient’s question from the background reference.' },
+      instructions: { zh: '只寫背景參考裡有的內容。找不到答案時，直接寫資料沒有提到。', en: 'Use only what the background reference says. If the answer is not there, say that the material does not mention it.' },
+    },
+    T013: {
+      goal: { zh: '在留言串裡標出評論對象、面向與意見，連成三元組，再評整串的情緒分數。', en: 'In each comment thread, mark the target, aspect and opinion, link them into triples, then score the emotion of the whole thread.' },
+      instructions: { zh: '先標實體，再連關係，最後評 valence（正負）與 arousal（激動程度）。一次圈選不要跨兩則留言。', en: 'Mark the entities, link the relations, then score valence (negative to positive) and arousal (calm to excited). Keep each selection within one comment.' },
+    },
+    T014: {
+      goal: { zh: '判斷每一則餐廳評論的態度，選出一個標籤。', en: 'Judge the attitude of each restaurant review and choose one label.' },
+      instructions: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
+    },
+    T015: {
+      goal: { zh: '判斷每一則餐廳評論的態度，選出一個標籤。', en: 'Judge the attitude of each restaurant review and choose one label.' },
+      instructions: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
+    },
+    T016: {
+      goal: { zh: '判斷每一則餐廳評論的態度，選出一個標籤。', en: 'Judge the attitude of each restaurant review and choose one label.' },
+      instructions: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
+    },
+  };
+
+  function withTaskBrief(profile) {
+    return Object.assign({}, profile, { brief: TASK_BRIEFS[profile.id] || null });
+  }
+
+  /* ── sim_state：平常走不到的畫面狀態 ──────────────────────────────
+     可以用逗號疊加，例如 `sim_state=pair,prefill_skipped`；只對標記員視角有作用。
+     不帶這個參數時，這一段什麼都不做。 */
+  function inputColumn(profile) {
+    return Object.keys(profile.fieldRoleMap).filter(function (col) { return profile.fieldRoleMap[col] === 'input'; })[0];
+  }
+
+  function isPositionedList(value) {
+    return Array.isArray(value) && !!value[0] && (value[0].start != null || !!value[0].entity1);
+  }
+
+  function outputConfig(profile, type) {
+    return (profile.outputs.filter(function (output) { return output.type === type; })[0] || {}).config || {};
+  }
+
+  var SIM_STATES = {
+    /* 任務設定沒有任何輸出類型。 */
+    task_incomplete: function (profile) { profile.outputs = []; },
+
+    /* 說明檔案清單裡的 PDF 打不開。 */
+    guideline_broken: function (profile) {
+      profile.guidelineFiles.forEach(function (file) { if (file.type === 'pdf') file.unavailable = true; });
+    },
+
+    /* 任務要求先讀說明。T014～T016 有兩份 Markdown。 */
+    guideline_gate: function (profile) { profile.forceShowGuideline = true; },
+
+    /* 單筆改成項目對：每一筆文字從中間切成兩段，預標記改記它在哪一段。 */
+    pair: function (profile) {
+      if (profile.taskInputTypes[0] === 'item_pair') return;
+      var column = inputColumn(profile);
+      if (typeof profile.datasetRecords[0][column] !== 'string') return;
+      profile.taskInputTypes = ['item_pair'];
+      profile.fieldRoleMap = Object.assign({ premise: 'input', hypothesis: 'input' }, profile.fieldRoleMap);
+      delete profile.fieldRoleMap[column];
+      profile.datasetRecords = profile.datasetRecords.map(function (record) {
+        var text = record[column];
+        var cut = text.indexOf('，', Math.floor(text.length / 3)) + 1 || Math.floor(text.length / 2);
+        /* 切點落在某一筆預標記中間時，往前移到它的開頭，那一筆才完整落在第二段。 */
+        Object.keys(record).forEach(function (key) {
+          if (!isPositionedList(record[key])) return;
+          record[key].forEach(function (slot) { if (slot.start < cut && cut <= slot.end) cut = slot.start; });
+        });
+        function place(slot) {
+          if (!slot || slot.start == null) return slot;
+          var second = slot.start >= cut;
+          return Object.assign({}, slot, {
+            segment: second ? 1 : 0, start: slot.start - (second ? cut : 0), end: slot.end - (second ? cut : 0),
+          });
+        }
+        var out = Object.assign({}, record, { premise: text.slice(0, cut), hypothesis: text.slice(cut) });
+        delete out[column];
+        Object.keys(out).forEach(function (key) {
+          if (!isPositionedList(out[key])) return;
+          out[key] = out[key].map(function (item) {
+            if (!item.entity1) return place(item);
+            return Object.assign({}, item, { entity1: place(item.entity1), relation: place(item.relation), entity2: place(item.entity2) });
+          });
+        });
+        return out;
+      });
+    },
+
+    /* 項目對的第一筆缺了第二段的內容。 */
+    pair_incomplete: function (profile) {
+      SIM_STATES.pair(profile);
+      var second = Object.keys(profile.fieldRoleMap).filter(function (col) { return profile.fieldRoleMap[col] === 'input'; })[1];
+      if (second) profile.datasetRecords[0][second] = '';
+    },
+
+    /* 第一筆的預填分數超出範圍；多維度的第二個維度是範圍內、不在級距上的小數。 */
+    score_out_of_range: function (profile) {
+      var record = profile.datasetRecords[0];
+      Object.keys(profile.fieldRoleMap).forEach(function (col) {
+        if (typeof record[col] === 'number') record[col] = 9;
+        if (record[col] && typeof record[col] === 'object' && !Array.isArray(record[col])) {
+          Object.keys(record[col]).forEach(function (name, i) { record[col][name] = [9, 3.4][i] || record[col][name]; });
+        }
+      });
+    },
+
+    /* 第一筆多了幾筆帶不進來的預標記：超出原文、起訖顛倒、和前面的相交；項目對另有
+       沒記段落與段落不存在的。 */
+    prefill_skipped: function (profile) {
+      var record = profile.datasetRecords[0];
+      var pair = profile.taskInputTypes[0] === 'item_pair';
+      var length = record[inputColumn(profile)].length;
+      Object.keys(profile.fieldRoleMap).forEach(function (column) {
+        if (!isPositionedList(record[column])) return;
+        var first = record[column][0];
+        function broken(start, end, segment) {
+          var slot = { text: '（示範）', start: start, end: end, segment: segment };
+          return Object.assign({}, first, first.entity1 ? { entity2: slot } : slot);
+        }
+        var segment = pair ? 0 : null;
+        var rows = [broken(length - 2, length + (first.entity1 ? 9 : 5), segment), broken(5, 3, segment)];
+        if (!first.entity1) rows.push(broken(first.start + 1, first.start + 5, first.segment));
+        if (pair) rows.push(broken(0, 2, null), broken(0, 2, 2));
+        record[column] = record[column].concat(rows);
+      });
+    },
+
+    /* 草稿裡有位置不合法的範圍；項目對是第一段的範圍超出第一段，另一筆記在不存在的段落。 */
+    draft_invalid: function (profile, context) {
+      var data = window.LabelSuiteAnnotationWorkspaceData;
+      var record = profile.datasetRecords[0];
+      var labels = outputConfig(profile, 'sequence_tagging').entities;
+      if (!labels) return;
+      var pair = profile.taskInputTypes[0] === 'item_pair';
+      var length = record[inputColumn(profile)].length;
+      var spans = [
+        { start: 0, end: 3, label: labels[0].name },
+        { start: length - 2, end: length + 4, label: labels[1].name },
+      ];
+      if (pair) {
+        spans.forEach(function (span) { span.segment = 0; });
+        spans.push({ start: 0, end: 2, label: labels[2].name, segment: 2 });
+      }
+      data.markSampleSaved(profile.id, 'annotator', context.runType, data.getRecordId(record, 0), {
+        previewState: { sequence_tagging: { spans: spans, pendingSelection: null, prefillErrors: [], textKey: null, _seeded: true } },
+      }, '', context.identity);
+    },
+
+    /* 自由文本的字數上限剛好等於預填的字數。 */
+    text_limit: function (profile) {
+      var column = Object.keys(profile.fieldRoleMap).filter(function (col) { return profile.fieldRoleMap[col] === 'output'; })[0];
+      outputConfig(profile, 'free_text').max_length = profile.datasetRecords[0][column].length;
+    },
+
+    /* 實體辨識開啟「允許重疊標記」。 */
+    overlap_allowed: function (profile) { outputConfig(profile, 'entity_recognition').allow_overlapping = true; },
+
+    /* 關係類型清單是空的，預填是沒有寫關係的扁平觀點列。 */
+    relation_untyped: function (profile) {
+      outputConfig(profile, 'relation_identification').relation_types = [];
+      profile.datasetRecords.forEach(function (record) {
+        record.triples = (record.triples || []).filter(function (triple) { return triple.entity1; }).map(function (triple) {
+          return { target_text: triple.entity1.text, aspect_text: triple.entity2.text };
+        });
+      });
+    },
+
+    /* 三種以上的輸出類型，清單順序是自由文本、評分，然後才是任務原本的那幾種。 */
+    mixed_outputs: function (profile) {
+      profile.outputs = [
+        { type: 'free_text', config: { max_length: 100 } },
+        { type: 'single_dim', config: { dimension_name: 'readability', min: 1, max: 5, step: 1 } },
+      ].concat(profile.outputs);
+      Object.assign(profile.fieldRoleMap, { gold_answer: 'output', gold_score: 'output' });
+      profile.datasetRecords.forEach(function (record) {
+        record.gold_answer = '這一筆的摘要。';
+        record.gold_score = 4;
+      });
+    },
+  };
+
+  /* 模擬狀態裡存的草稿與送出只留在這一頁的記憶體，不寫進瀏覽器，免得影響平常的畫面。 */
+  function keepAnswersInMemory() {
+    var memory = {};
+    var realGet = Storage.prototype.getItem;
+    var realSet = Storage.prototype.setItem;
+    function isAnswerKey(key) { return /^labelsuite\.(wsSubmissions|prototypeDryRunProgress|guidelineModalSeen)/.test(key); }
+    Storage.prototype.getItem = function (key) {
+      if (!isAnswerKey(key)) return realGet.call(this, key);
+      return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null;
+    };
+    Storage.prototype.setItem = function (key, value) {
+      if (isAnswerKey(key)) memory[key] = String(value);
+      else realSet.call(this, key, value);
+    };
+  }
+
+  function applySimState(profile, context) {
+    var requested = (new URLSearchParams(window.location.search).get('sim_state') || '').split(',');
+    var names = Object.keys(SIM_STATES).filter(function (name) { return requested.indexOf(name) >= 0; });
+    if (!names.length || context.role !== 'annotator') return profile;
+    keepAnswersInMemory();
+    var copy = JSON.parse(JSON.stringify(profile));
+    names.forEach(function (name) { SIM_STATES[name](copy, context); });
+    return copy;
+  }
+
+  window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState };
+})();
