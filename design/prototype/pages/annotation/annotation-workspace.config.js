@@ -2506,7 +2506,8 @@
     if (summary.indexOf('exception pool resolved: ') === 0) {
       var itemId = summary.slice('exception pool resolved: '.length);
       var outKey = itemId.split('::')[0];
-      return disputeItemLabel({ outKey: outKey, key: itemId === outKey ? outKey : itemId.slice(outKey.length + 2) });
+      return disputeItemLabel(currentDisputeItems().filter(function (item) { return disputeItemId(item) === itemId; })[0]
+        || { outKey: outKey, key: itemId === outKey ? outKey : itemId.slice(outKey.length + 2) });
     }
     structuredReasons.forEach(function (reason) {
       summary = summary.split(' — ' + reason).join('');
@@ -3872,6 +3873,8 @@
             out.subjUttId = tr.subjUttId != null ? tr.subjUttId : null;
             out.objUttId = tr.objUttId != null ? tr.objUttId : null;
           }
+          if (tr.subjSegment != null) out.subjSegment = tr.subjSegment;
+          if (tr.objSegment != null) out.objSegment = tr.objSegment;
           return out;
         });
         state.previewInited = true;
@@ -3887,7 +3890,9 @@
            the answer restored here before the panel ever renders it. */
         state.previewState[outKey] = {
           spans: (mergedValue || []).map(function (span) {
-            return { start: span.start, end: span.end, label: span.label };
+            var out = { start: span.start, end: span.end, label: span.label };
+            if (span.segment != null) out.segment = span.segment;
+            return out;
           }),
           pendingSelection: null,
           prefillErrors: [],
@@ -4827,7 +4832,23 @@
      it actually adds information beyond the outKey. */
   function disputeItemLabel(item) {
     if (item.key === item.outKey) return outputLabel(item.outKey);
-    return outputLabel(item.outKey) + ' · ' + String(item.key).split('::').join(' / ');
+    return outputLabel(item.outKey) + ' · ' + disputeItemName(item);
+  }
+
+  /* 鍵裡是起訖的數字，畫面寫成文字加它在哪一段、從哪到哪。 */
+  function disputeItemName(item) {
+    var value = item.annotatorValue || Object.keys(item.reviewerValues || {}).map(function (id) {
+      return item.reviewerValues[id];
+    })[0];
+    if (value && value.subj != null) return [value.subj, value.rel, value.obj].join(' / ');
+    if (value && value.text != null) return fmtRelSpan(value) + ' / ' + (value.type || value.label);
+    return String(item.key).split('::').join(' / ');
+  }
+
+  function currentDisputeItems() {
+    return window.LabelSuiteAnnotationWorkspaceData.getDisputeItems(
+      currentProfile.id, currentRunType, currentSampleId, currentIdentity, state.selectedOutputTypes
+    );
   }
 
   /* 輸出類型在畫面上的名稱，不顯示內部的鍵名。 */
@@ -4996,18 +5017,6 @@
     exclude_from_dataset: 'exceptionActionExcludeFromDataset',
   };
 
-  function compactItemKey(outKey, value) {
-    if (outKey === 'multi_label') return String(value);
-    if (outKey === 'entity_recognition') return (value && value.text) + '::' + (value && value.type);
-    if (outKey === 'relation_identification') {
-      return (value && value.subj) + '::' + (value && value.rel) + '::' + (value && value.obj);
-    }
-    if (outKey === 'sequence_tagging') {
-      return (value && value.start) + '::' + (value && value.end) + '::' + (value && value.label);
-    }
-    return '';
-  }
-
   function cloneCompactAnswer(value) {
     if (Array.isArray(value)) {
       return value.map(function (item) {
@@ -5024,6 +5033,8 @@
    * multi_dim replaces one dimension; scalar answers replace the whole
    * output. */
   function applyFinalizedItem(outKey, answer, item, finalizedValue) {
+    /* 「無法裁決」與沒有改動的「修正」是整個輸出類型一項，定案值就是整份答案。 */
+    if (item.key === outKey) return cloneCompactAnswer(finalizedValue);
     if (outKey === 'multi_dim') {
       var dims = answer && typeof answer === 'object' ? Object.assign({}, answer) : {};
       if (finalizedValue === null || finalizedValue === undefined) delete dims[item.key];
@@ -5035,7 +5046,7 @@
       || outKey === 'relation_identification' || outKey === 'sequence_tagging'
     ) {
       var items = (Array.isArray(answer) ? answer : []).filter(function (candidate) {
-        return compactItemKey(outKey, candidate) !== item.key;
+        return window.LabelSuiteAnnotationWorkspaceData.itemMergeKey(outKey, candidate) !== item.key;
       });
       if (finalizedValue !== null && finalizedValue !== undefined) {
         items.push(cloneCompactAnswer(finalizedValue));
@@ -5070,7 +5081,9 @@
           return;
         }
         var poolRecord = data.exceptionPoolRecordFor(exceptionPool, item);
-        if (poolRecord && poolRecord.action !== 'exclude_from_dataset' && data.hasLegitimateFinalizedValue(poolRecord)) {
+        if (!poolRecord) return;
+        if (poolRecord.action === 'exclude_from_dataset') answer = applyFinalizedItem(outKey, answer, item, null);
+        else if (data.hasLegitimateFinalizedValue(poolRecord)) {
           answer = applyFinalizedItem(outKey, answer, item, poolRecord.finalized_value);
         }
       });
@@ -5079,7 +5092,8 @@
     return answers;
   }
 
-  function buildFinalizedAnswerSection(testId, labelKey, answers) {
+  /* 被排除的項目沒有定案值，最終結果照寫這一項已排除（§定稿結果卡 第 9 條，S372）。 */
+  function buildFinalizedAnswerSection(testId, labelKey, answers, excludedItems) {
     var section = document.createElement('div');
     section.className = 'rv-finalized-summary';
     section.setAttribute('data-testid', testId);
@@ -5091,11 +5105,17 @@
 
     var values = document.createElement('span');
     values.className = 'rv-finalized-summary-values';
-    state.selectedOutputTypes.forEach(function (outKey) {
+    function addLine(text) {
       var line = document.createElement('span');
       line.className = 'rv-finalized-summary-value';
-      line.textContent = outputLabel(outKey) + '：' + (describeCompactAnswer(outKey, answers[outKey]) || t('reviewNoAnswer'));
+      line.textContent = text;
       values.appendChild(line);
+    }
+    state.selectedOutputTypes.forEach(function (outKey) {
+      var excluded = (excludedItems || []).filter(function (item) { return item.outKey === outKey; });
+      var described = describeCompactAnswer(outKey, answers[outKey]);
+      if (described || !excluded.length) addLine(outputLabel(outKey) + '：' + (described || t('reviewNoAnswer')));
+      excluded.forEach(function (item) { addLine(disputeItemLabel(item) + '：' + t('exceptionActionExcludeFromDataset')); });
     });
     section.appendChild(values);
     return section;
@@ -5262,9 +5282,7 @@
       currentProfile.id, currentRunType, currentSampleId, currentIdentity
     );
 
-    var items = data.getDisputeItems(
-      currentProfile.id, currentRunType, currentSampleId, currentIdentity, state.selectedOutputTypes
-    );
+    var items = currentDisputeItems();
     var arbState = data.getArbitrationState(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
     var openItemIds = [];
     items.forEach(function (item) {
@@ -5343,9 +5361,7 @@
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var pool = data.getExceptionPool(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
     var arbState = data.getArbitrationState(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
-    var items = data.getDisputeItems(
-      currentProfile.id, currentRunType, currentSampleId, currentIdentity, state.selectedOutputTypes
-    );
+    var items = currentDisputeItems();
     return items.filter(function (item) {
       var stored = arbState[disputeItemId(item)];
       var poolRecord = data.exceptionPoolRecordFor(pool, item);
@@ -5821,9 +5837,7 @@
     var exceptionPool = data.getExceptionPool(
       currentProfile.id, currentRunType, currentSampleId, currentIdentity
     );
-    var disputeItems = data.getDisputeItems(
-      currentProfile.id, currentRunType, currentSampleId, currentIdentity, state.selectedOutputTypes
-    );
+    var disputeItems = currentDisputeItems();
     var lane = data.getReviewUnitLane(
       currentProfile.id, currentRunType, currentSampleId, currentIdentity, state.selectedOutputTypes
     );
@@ -5839,7 +5853,11 @@
     }
     card.appendChild(buildFinalizedAnswerSection(
       'ws-finalized-result', 'finalizedResultLabel',
-      finalizedAnswers(submission, disputeItems, arbState, exceptionPool)
+      finalizedAnswers(submission, disputeItems, arbState, exceptionPool),
+      disputeItems.filter(function (item) {
+        var record = data.exceptionPoolRecordFor(exceptionPool, item);
+        return !!record && record.action === 'exclude_from_dataset';
+      })
     ));
 
     var basis = finalizedBasisLabels(arbState, exceptionPool);
@@ -6318,11 +6336,7 @@
   function reviewFlowRouteSummaryKey(unitStatus, lane, exceptionPool) {
     if (lane === 'same' && unitStatus === 'finalized') return 'flowRouteSameFinalized';
     if (lane === 'differing' && unitStatus === 'finalized') {
-      var throughExceptionPool = Object.keys(exceptionPool).some(function (outKey) {
-        var record = exceptionPool[outKey];
-        return record && record.action !== 'exclude_from_dataset';
-      });
-      return throughExceptionPool ? 'flowRouteDifferingException' : 'flowRouteDifferingArbitrated';
+      return Object.keys(exceptionPool).length ? 'flowRouteDifferingException' : 'flowRouteDifferingArbitrated';
     }
     if (lane === 'differing') return 'flowRouteDifferingDisputed';
     return 'flowRoutePending';

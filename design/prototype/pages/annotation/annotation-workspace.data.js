@@ -1968,24 +1968,30 @@
       case 'sequence_tagging': {
         var sourceText = typeof ps.textKey === 'string' ? ps.textKey : '';
         return (Array.isArray(ps.spans) ? ps.spans : []).map(function (span) {
-          return {
-            text: sourceText.substring(span.start, span.end),
+          /* A pair's offsets count inside one of its two texts, so the span
+             brings its own text and `textKey` cannot be sliced. */
+          var out = {
+            text: span.text != null ? span.text : sourceText.substring(span.start, span.end),
             label: span.label,
             start: span.start,
             end: span.end,
           };
+          if (span.segment != null) out.segment = span.segment;
+          if (span.utt_id != null) out.utt_id = span.utt_id;
+          return out;
         });
       }
       case 'entity_recognition':
-        /* FR-107 (2): dialogue-shape entities keep utt_id/start/end; the flat
-         * shape stays exactly {text,type}. */
+        /* Whatever the entity recorded about its place travels with it: the
+         * merge key needs it. An entity without a place stays {text,type}. */
         return (submission.previewEntities || []).map(function (e) {
           var out = { text: e.text, type: e.type };
-          if (e.utt_id != null) {
-            out.utt_id = e.utt_id;
-            out.start = e.start != null ? e.start : null;
-            out.end = e.end != null ? e.end : null;
+          if (e.start != null && e.end != null) {
+            out.start = e.start;
+            out.end = e.end;
           }
+          if (e.segment != null) out.segment = e.segment;
+          if (e.utt_id != null) out.utt_id = e.utt_id;
           return out;
         });
       case 'relation_identification':
@@ -2011,6 +2017,8 @@
             out.subjUttId = tr.subjUttId != null ? tr.subjUttId : null;
             out.objUttId = tr.objUttId != null ? tr.objUttId : null;
           }
+          if (tr.subjSegment != null) out.subjSegment = tr.subjSegment;
+          if (tr.objSegment != null) out.objSegment = tr.objSegment;
           return out;
         });
       case 'free_text':
@@ -2020,9 +2028,31 @@
     }
   }
 
-  function entityMergeKey(ent) { return (ent && ent.text) + '::' + (ent && ent.type); }
-  function relationMergeKey(tr) { return (tr && tr.subj) + '::' + (tr && tr.rel) + '::' + (tr && tr.obj); }
-  function spanMergeKey(sp) { return (sp && sp.start) + '::' + (sp && sp.end) + '::' + (sp && sp.label); }
+  /* Where one mark is: its offsets, or its text when it has none, behind the
+   * segment or utterance whenever that is recorded. */
+  function placeKey(text, start, end, segment, uttId) {
+    var source = segment != null ? segment : uttId;
+    var place = start != null && end != null ? start + '::' + end : String(text);
+    return source != null ? source + '::' + place : place;
+  }
+
+  /* The one definition of "the same item" (spec 04-02, difference comparison,
+   * points 7 to 9), shared by the difference list, the dispute items and the
+   * finalized answer. A triple stores its trigger word as display text that
+   * already spells out the position. */
+  function itemMergeKey(outKey, item) {
+    if (outKey === 'multi_label' || !item) return String(item);
+    if (outKey === 'relation_identification') {
+      return [
+        placeKey(item.subj, item.subjStart, item.subjEnd, item.subjSegment, item.subjUttId),
+        item.rel,
+        item.relType || '',
+        placeKey(item.obj, item.objStart, item.objEnd, item.objSegment, item.objUttId),
+      ].join('::');
+    }
+    return placeKey(item.text, item.start, item.end, item.segment, item.utt_id) + '::' +
+      (outKey === 'sequence_tagging' ? item.label : item.type);
+  }
 
   /* ---- Review unit (spec 015 v5.0.0, issue singyichen/label-suite#596 design.md D1) ------------
    * A review unit is `sample_id x annotator_id x run_type`: the same sample
@@ -2044,10 +2074,8 @@
    *     dispute item(s) not fully resolved              -> disputed
    *   every dispute item resolved via arbitration
    *     (adopt_a/adopt_b) or the exception pool
-   *     (adopt_annotator/adopt_reviewer/custom_answer)  -> finalized (terminal)
-   *   any outKey resolved via the exception pool's
-   *     `exclude_from_dataset`                          -> stays disputed
-   *     (排除記號；MUST NOT read as finalized, FR-063 -- no gold value)
+   *     (adopt_annotator/adopt_reviewer/custom_answer/
+   *     exclude_from_dataset, which has no gold value)  -> finalized (terminal)
    */
   var REVIEW_UNIT_STATUS = {
     PENDING: 'pending',
@@ -2072,14 +2100,13 @@
 
   /* Set-shaped types (multi_label / entity_recognition /
    * relation_identification) are order-independent: a diff is an item present
-   * on exactly one side, keyed by entityMergeKey/relationMergeKey.
-   * `identify` maps an item to its key. */
-  function diffItemSets(annotatorItems, reviewerItems, identify) {
+   * on exactly one side, keyed by itemMergeKey(). */
+  function diffItemSets(outKey, annotatorItems, reviewerItems) {
     var byKey = {};
     var order = [];
     function collect(items, side) {
       (Array.isArray(items) ? items : []).forEach(function (item) {
-        var key = identify(item);
+        var key = itemMergeKey(outKey, item);
         if (!byKey[key]) {
           byKey[key] = { key: key, annotator: null, reviewer: null };
           order.push(key);
@@ -2104,14 +2131,15 @@
   function compareOutputAnswer(outKey, annotatorAnswer, reviewerAnswer) {
     var diffs;
     switch (outKey) {
+      /* FR-052: an item is matched by its key, so array order carries no
+         meaning and a retag reads as one removal plus one addition -- 2 items
+         whatever the span's length, where the retired positional walk over
+         per-token pairs produced one per character. */
       case 'multi_label':
-        diffs = diffItemSets(annotatorAnswer, reviewerAnswer, function (label) { return String(label); });
-        break;
+      case 'sequence_tagging':
       case 'entity_recognition':
-        diffs = diffItemSets(annotatorAnswer, reviewerAnswer, entityMergeKey);
-        break;
       case 'relation_identification':
-        diffs = diffItemSets(annotatorAnswer, reviewerAnswer, relationMergeKey);
+        diffs = diffItemSets(outKey, annotatorAnswer, reviewerAnswer);
         break;
       case 'multi_dim': {
         var annotatorDims = annotatorAnswer || {};
@@ -2131,13 +2159,6 @@
           .filter(function (entry) { return entry.annotator !== entry.reviewer; });
         break;
       }
-      /* FR-052: spans are a set keyed by `(start, end, label)`, so array
-         order carries no meaning and a retag reads as one removal plus one
-         addition -- 2 items whatever the span's length, where the retired
-         positional walk over per-token pairs produced one per character. */
-      case 'sequence_tagging':
-        diffs = diffItemSets(annotatorAnswer, reviewerAnswer, spanMergeKey);
-        break;
       default: {
         var annotatorValue = normalizeScalar(annotatorAnswer);
         var reviewerValue = normalizeScalar(reviewerAnswer);
@@ -2493,11 +2514,8 @@
    * unit) -- a submitted reviewer decision is immediately decisive:
    * unchanged on every outKey -> finalized; changed on any outKey
    * (`modify`/`bypass`) -> disputed until every dispute item resolves via
-   * arbitration or the final exception pool. An `exclude_from_dataset`
-   * exception-pool marker on ANY outKey blocks finalization outright
-   * (checked first, independent of whether that outKey's values ever
-   * differed) -- FR-063 forbids a gold value for an excluded item, so the
-   * unit MUST NOT read as finalized while one is pending.
+   * arbitration or the final exception pool. An excluded item has no gold
+   * value and still counts as resolved (spec 04-02 Q54).
    *
    * The former resolveDisputeConvergence() majority-of-N convergence check
    * is gone entirely (issue singyichen/label-suite#903) -- it had no reviewer-count input left to
@@ -2525,12 +2543,6 @@
 
     var keys = Array.isArray(outKeys) ? outKeys : [];
     var exceptionPool = getExceptionPool(taskId, runType, sampleId, identity);
-    var hasExclusion = keys.some(function (outKey) {
-      return exceptionPoolEntries(exceptionPool, outKey).some(function (entry) {
-        return entry.record.action === 'exclude_from_dataset';
-      });
-    });
-    if (hasExclusion) return REVIEW_UNIT_STATUS.DISPUTED;
 
     if (!anyReviewerChanged(annotatorSubmission, reviewerSubmissions, keys)) {
       return REVIEW_UNIT_STATUS.FINALIZED;
@@ -2539,11 +2551,7 @@
     var items = getDisputeItems(taskId, runType, sampleId, identity, keys);
     var arbState = getArbitrationState(taskId, runType, sampleId, identity);
     var allResolved = items.length > 0 && items.every(function (item) {
-      var stored = arbState[item.outKey + '::' + item.key];
-      if (stored && stored.finalized_by && hasLegitimateFinalizedValue(stored)) return true;
-      var poolRecord = exceptionPoolRecordFor(exceptionPool, item);
-      return !!poolRecord && poolRecord.action !== 'exclude_from_dataset' &&
-        hasLegitimateFinalizedValue(poolRecord);
+      return itemResolved(arbState[item.outKey + '::' + item.key], exceptionPoolRecordFor(exceptionPool, item));
     });
     return allResolved ? REVIEW_UNIT_STATUS.FINALIZED : REVIEW_UNIT_STATUS.DISPUTED;
   }
@@ -3044,10 +3052,9 @@
   }
 
   /* ---- Final exception pool (design.md D2, issue singyichen/label-suite#596) -------------------
-   * Read-only awareness for getReviewUnitStatus(): an outKey resolved via
-   * `exclude_from_dataset` must count as "handled" for the dispute pool but
-   * MUST NOT let the unit read as finalized (FR-063 -- an excluded item
-   * produces no gold value). The write path (FR-095's project-leader
+   * Read-only awareness for getReviewUnitStatus(): an item resolved via
+   * `exclude_from_dataset` counts as settled there although it produces no
+   * gold value (FR-063). The write path (FR-095's project-leader
    * resolution screen) lands in group 6; this only reads whatever is
    * already stored, addressed the same `task_id x run_type x annotator_id x
    * sample_id` way every other review-unit bucket is (matching
@@ -4312,6 +4319,7 @@
     findNextActionableReviewUnit: findNextActionableReviewUnit,
     NO_ACTIONABLE_REVIEW_LABELS: NO_ACTIONABLE_REVIEW_LABELS,
     getDisputeItems: getDisputeItems,
+    itemMergeKey: itemMergeKey,
     isArbiterCandidate: isArbiterCandidate,
     readReviewerSubmissions: readReviewerSubmissions,
     getReworkReasons: getReworkReasons,

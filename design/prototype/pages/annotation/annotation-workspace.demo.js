@@ -102,6 +102,8 @@
     pair: ['annotator', 'reviewer'],
     finalized_mixed: ['reviewer'],
     dispute_items: ['reviewer'],
+    pair_dispute: ['reviewer'],
+    finalized_excluded: ['reviewer'],
     vote_during_edit: ['reviewer'],
     lead_time_unknown: ['reviewer'],
     exceptions_many: ['project_leader'],
@@ -136,18 +138,23 @@
         subjStart: e1.start, subjEnd: e1.end, objStart: e2.start, objEnd: e2.end,
       };
     });
+    var retyped = Object.assign({}, entities[1], { type: types.filter(function (type) { return type !== entities[1].type; })[0] });
+    return submitReviewedUnit(profile, context, sampleId, reviewerId,
+      { previewState: {}, previewEntities: entities, previewTriples: triples },
+      {
+        previewState: {}, previewEntities: [entities[0], retyped], previewTriples: triples,
+        decisions: { entity_recognition: 'modify', relation_identification: relationDecision },
+        reasons: { entity_recognition: '第二個實體的類型標錯，第三個不是實體。', relation_identification: '' },
+      });
+  }
+
+  function submitReviewedUnit(profile, context, sampleId, reviewerId, answer, review) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
     var annotator = { annotatorId: context.identity.annotatorId };
     var reviewer = { annotatorId: context.identity.annotatorId, reviewerId: reviewerId };
-    var retyped = Object.assign({}, entities[1], { type: types.filter(function (type) { return type !== entities[1].type; })[0] });
-    data.markSampleSubmitted(profile.id, 'annotator', context.runType, sampleId, {
-      previewState: {}, previewEntities: entities, previewTriples: triples,
-    }, '', annotator);
+    data.markSampleSubmitted(profile.id, 'annotator', context.runType, sampleId, answer, '', annotator);
     pause();
-    data.markSampleSubmitted(profile.id, 'reviewer', context.runType, sampleId, {
-      previewState: {}, previewEntities: [entities[0], retyped], previewTriples: triples,
-      decisions: { entity_recognition: 'modify', relation_identification: relationDecision },
-      reasons: { entity_recognition: '第二個實體的類型標錯，第三個不是實體。', relation_identification: '' },
-    }, '', reviewer);
+    data.markSampleSubmitted(profile.id, 'reviewer', context.runType, sampleId, review, '', reviewer);
     pause();
     return {
       sampleId: sampleId,
@@ -156,11 +163,12 @@
     };
   }
 
-  /* 專案負責人收尾第二個爭議項。 */
-  function settleException(profile, context, unit, action) {
+  /* 專案負責人收尾一個爭議項，沒指定就是第二個。 */
+  function settleException(profile, context, unit, action, item) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
+    var target = item || unit.items[1];
     data.resolveExceptionPoolItem(profile.id, context.runType, unit.sampleId, unit.identity,
-      data.exceptionPoolKeyFor(unit.items[1]), action, unit.items[1].annotatorValue, '');
+      data.exceptionPoolKeyFor(target), action, target.annotatorValue, '');
   }
 
   /* 仲裁者對每個爭議項投一票；choose 回傳 { choice, reason }。 */
@@ -327,6 +335,43 @@
        以 `reviewer_id=reviewer_chen` 開啟是仲裁版面。 */
     dispute_items: function (profile, context) { seedReviewedUnit(profile, context, 'reviewer_wang', 'bypass'); },
 
+    /* 項目對、爭議中：審核員把一筆標記改到第二段同樣的起訖，三元組的客體也跟著改。 */
+    pair_dispute: function (profile, context) {
+      SIM_STATES.pair(profile, Object.assign({}, context, { role: 'annotator' }));
+      var record = profile.datasetRecords[0];
+      function mark(segment, start) {
+        var column = ['premise', 'hypothesis'][segment];
+        var text = record[column].slice(start, start + 2);
+        return { text: text, start: start, end: start + 2, segment: segment, shown: text + ' ' + column + ' (' + start + ',' + (start + 2) + ')' };
+      }
+      var subject = mark(0, 0);
+      function answer(object) {
+        var out = { previewState: {}, decisions: {}, reasons: {} };
+        function placed(slot, extra) {
+          return Object.assign({ text: slot.text, start: slot.start, end: slot.end, segment: slot.segment }, extra);
+        }
+        profile.outputs.forEach(function (output) {
+          out.decisions[output.type] = 'modify';
+          var types = (output.config.entities || []).map(function (entity) { return entity.name; });
+          if (output.type === 'sequence_tagging') {
+            out.previewState.sequence_tagging = { spans: [placed(mark(object.segment, 0), { label: types[0] })], prefillErrors: [], _seeded: true };
+          } else if (output.type === 'entity_recognition') {
+            out.previewEntities = [placed(subject, { type: types[0] }), placed(object, { type: types[1] })];
+          } else if (output.type === 'relation_identification') {
+            var relation = output.config.relation_types[0];
+            out.previewTriples = [{
+              subj: subject.shown, rel: relation, obj: object.shown, relType: relation,
+              subjStart: subject.start, subjEnd: subject.end, subjSegment: 0,
+              objStart: object.start, objEnd: object.end, objSegment: object.segment,
+            }];
+          }
+        });
+        return out;
+      }
+      submitReviewedUnit(profile, context, window.LabelSuiteAnnotationWorkspaceData.getRecordId(record, 0),
+        'reviewer_wang', answer(mark(0, 2)), answer(mark(1, 2)));
+    },
+
     /* 同一個單位，以當事審核員開啟；按「修改我的審核」之後，仲裁者才投下第一張票。 */
     vote_during_edit: function (profile, context) {
       var unit = seedReviewedUnit(profile, context, context.identity.reviewerId, 'approve');
@@ -362,7 +407,16 @@
       if (unit) settleException(profile, context, unit, 'exclude_from_dataset');
     },
 
-    /* 同上，畫面開著的時候，另一個視窗把實體辨識的一項收尾了。 */
+    /* 已定稿的單位：實體辨識採 A 一項、排除一項、例外池採標記員答案一項，關係識別也採標記員答案。 */
+    finalized_excluded: function (profile, context) {
+      var unit = SIM_STATES.exceptions_many(profile, context);
+      if (!unit) return;
+      unit.items.slice(1).forEach(function (item, i) {
+        settleException(profile, context, unit, i ? 'adopt_annotator' : 'exclude_from_dataset', item);
+      });
+    },
+
+    /* 有三項待處置的單位（exceptions_many），畫面開著的時候，另一個視窗把實體辨識的一項收尾了。 */
     exception_changed: function (profile, context) {
       var unit = SIM_STATES.exceptions_many(profile, context);
       if (unit) profile.afterLoad = function () { settleException(profile, context, unit, 'adopt_annotator'); };

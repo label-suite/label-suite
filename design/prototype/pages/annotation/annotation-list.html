@@ -1401,8 +1401,10 @@
       var poolRecord = data.exceptionPoolRecordFor(exceptionPool, item);
       if (stored && stored.finalized_by && data.hasLegitimateFinalizedValue(stored)) {
         resolvedValue = stored.finalized_value;
-      } else if (poolRecord && poolRecord.action !== 'exclude_from_dataset' &&
-          data.hasLegitimateFinalizedValue(poolRecord)) {
+      } else if (poolRecord && poolRecord.action === 'exclude_from_dataset') {
+        // An excluded item has no final value, so it leaves the answer.
+        resolvedValue = null;
+      } else if (poolRecord && data.hasLegitimateFinalizedValue(poolRecord)) {
         resolvedValue = poolRecord.finalized_value;
       }
       if (resolvedValue !== undefined) {

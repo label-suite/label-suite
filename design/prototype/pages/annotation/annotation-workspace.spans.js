@@ -445,6 +445,8 @@
     var cfg = state.outputConfigs[outKey] || {};
     var labels = (Array.isArray(cfg.entities) ? cfg.entities : []).filter(function (label) { return label && label.name; });
     var ps = sequenceState(outKey);
+    /* 項目對的起訖從自己那一段算起，離開這一頁就查不回文字，所以跟著範圍記下來。 */
+    ps.spans.forEach(function (span) { if (span.segment != null) span.text = spanText(span); });
     var colors = {};
     labels.forEach(function (label, i) { colors[label.name] = safeCssColor(label.color, ENTITY_COLORS[i % ENTITY_COLORS.length]); });
     var marks = ps.spans.map(function (span) {

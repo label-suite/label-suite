@@ -4,11 +4,11 @@
 
 ## 入口
 
-`annotation/annotation-list` 點一列（帶 `task_id`、`sample_id`、`role`、`run_type`，解析在 `annotation-workspace.config.js:7617`–`:7628`）。
+`annotation/annotation-list` 點一列（帶 `task_id`、`sample_id`、`role`、`run_type`，解析在 `annotation-workspace.config.js:7631`–`:7642`）。
 
 載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/modal.css`、`sidebar.css`、`button.css`、`empty-state.css`、`content-tabs.css`、`input.css`、`task-management/task-config.css`；腳本 `sidebar.js`、`annotation-history.js`、`modal-focus.js`（`:1157`）、`theme.js`、`analytics.js`、`task-list.data.js`、`task-detail.data.js`、`task-config.data.js`、`task-config.yaml.js`、`task-config.dataset.js`、`task-config.engine.js`（`:1393`）、`annotation-workspace.data.js`、`annotation-workspace.demo.js`（示範的任務目標與操作指引、`sim_state`）、`annotation-workspace.spans.js`（原文的圈選區）、`annotation-workspace.config.js`。
 
-網址沒帶 `sample_id` 就不載入作業區：標記員與審核員導回標記清單，專案負責人導回任務詳情的最終例外池（`sampleId`，`annotation-workspace.config.js:7640`；`buildExceptionPoolUrl`，`:1816`）。專案負責人的麵包屑第 2 層連到同一處。
+網址沒帶 `sample_id` 就不載入作業區：標記員與審核員導回標記清單，專案負責人導回任務詳情的最終例外池（`sampleId`，`annotation-workspace.config.js:7654`；`buildExceptionPoolUrl`，`:1816`）。專案負責人的麵包屑第 2 層連到同一處。
 
 本頁**沒有定義** `--navbar-mobile-height`／`--navbar-mobile-top-height`，而 `sidebar.css:935`–`:944` 在窄螢幕用到它們且沒有後備值 → `../design-gaps.md` G-24。
 
@@ -17,38 +17,38 @@
 | 視圖 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
 | `#role-annotator` | 不給 `role`，或給不認得的值（預設） | [App Shell](../components/app-shell.md)、[Breadcrumb](../components/breadcrumb.md)（`nav#entryBreadcrumb`，`:1262`）、[Progress Bar](../components/progress-bar.md)（本頁 `.progress-track`，`:305`–`:316`、markup `:1290`）、[Card](../components/card.md)（`.content-card`，外框在 `pages/shared/card.css:8`–`:16`，本頁 `annotation-workspace.html:251` 只留 G-41 註解）、[Input](../components/input.md)（「無法判定」理由，`.input`，`annotation-workspace.config.js:796`–`:828`）、[Button](../components/button.md)、[Toast](../components/toast.md)（`#toast`，`annotation-workspace.html:1380`） |
-| `#role-reviewer` | `?role=reviewer` | 同上，加 [Review Status Track](../components/review-status-track.md)（`.review-track`，CSS `:443`–`:464`，算繪 `annotation-workspace.config.js:6107`）、[Tooltip](../components/tooltip.md)（審核單位脈絡橫幅的審核說明，`:4331`–`:4365`）、[Input](../components/input.md)（`.input-textarea`，審核理由） |
+| `#role-reviewer` | `?role=reviewer` | 同上，加 [Review Status Track](../components/review-status-track.md)（`.review-track`，CSS `:443`–`:464`，算繪 `annotation-workspace.config.js:6125`）、[Tooltip](../components/tooltip.md)（審核單位脈絡橫幅的審核說明，`:4336`–`:4370`）、[Input](../components/input.md)（`.input-textarea`，審核理由） |
 | `#tab-guideline` | 右欄預設分頁「說明與檔案」 | [Content Tabs](../components/content-tabs.md)（`.admin-tabs.admin-tabs--panel`，`:1340`–`:1341`） |
-| `#tab-history` | 切到「操作紀錄」（`renderHistoryPanel`，`annotation-workspace.config.js:2572`） | [Content Tabs](../components/content-tabs.md)、[Empty State](../components/empty-state.md)（沒有紀錄時 `empty-state-compact`，`:2589`） |
-| `#modal-guideline-gate` | 任務要求先讀說明且這個帳號尚未確認（`setupGuidelineModal`，`annotation-workspace.config.js:7431`；markup `wsGuidelineModal`，`annotation-workspace.html:1182`） | [Modal](../components/modal.md)、[Button](../components/button.md)（`.btn.btn-cta` 確認、`.btn.btn-secondary` 返回標記清單，#423） |
+| `#tab-history` | 切到「操作紀錄」（`renderHistoryPanel`，`annotation-workspace.config.js:2573`） | [Content Tabs](../components/content-tabs.md)、[Empty State](../components/empty-state.md)（沒有紀錄時 `empty-state-compact`，`:2590`） |
+| `#modal-guideline-gate` | 任務要求先讀說明且這個帳號尚未確認（`setupGuidelineModal`，`annotation-workspace.config.js:7445`；markup `wsGuidelineModal`，`annotation-workspace.html:1182`） | [Modal](../components/modal.md)、[Button](../components/button.md)（`.btn.btn-cta` 確認、`.btn.btn-secondary` 返回標記清單，#423） |
 | `#modal-guideline-image` | 右欄點圖片檔（`:1195`） | [Modal](../components/modal.md) |
 | `#modal-guideline-pdf` | 右欄點 PDF 檔（`:1210`） | [Modal](../components/modal.md) |
 | `#modal-guideline-md` | 右欄點 Markdown 檔（`:1226`） | [Modal](../components/modal.md) |
-| `#modal-mobile-drawer` | 視窗窄到 767px 以下，點右欄抽屜的把手（`#wsMobileDrawer`，`:1366`；`setupMobileDrawer`，`annotation-workspace.config.js:7387`–`:7397`） | 本頁的抽屜 `.mobile-drawer`（`annotation-workspace.html:957`–`:1001`） |
-| `#state-review-decision` | 審核員選「通過／修正／無法裁決」（`.rv-choice-group`，`annotation-workspace.config.js:4004`–`:4049`） | [Button](../components/button.md)（正典 `.mini-btn` ＋本頁的 `mini-btn-active-*` 選中狀態，`aria-pressed`）、[Review Status Track](../components/review-status-track.md) |
-| `#state-arbitration` | 審核單位處於爭議待裁決（`renderArbitrationCard`，`annotation-workspace.config.js:5222`；呼叫點 `:6450`） | [Card](../components/card.md)、[Button](../components/button.md)（`.mini-btn`） |
-| `#state-exception-pool` | `?role=project_leader`：選處置後按「確認處置」（`renderExceptionPoolScreen`，`annotation-workspace.config.js:5694`；`renderWorkspace` 的分支 `:2000`） | [Card](../components/card.md)、本頁 inline 樣式的理由輸入框 `reasonInput`（`:5532`–`:5540`）→ G-04 |
-| `#state-submitted-next` | 還有未完成的樣本時按「送出標記」：通知成功（`annotation-workspace.config.js:3498`），留在本頁跳到下一筆（`findNextPendingUnit`，`:3509`）；沒有下一筆才回清單（`buildListReturnUrl`，`:3513`） | [Toast](../components/toast.md) |
-| `#modal-review-flow` | 先以標記員身分送出一筆，再以 `?role=reviewer` 開同一筆，點審核單位橫幅的「流程與目前狀態」（`wsReviewFlowDrawer`，`:1247`，`annotation-workspace.config.js:6282` 起） | [Modal](../components/modal.md)（`.modal-overlay.rv-flow-overlay`，`role="dialog"`／`aria-modal`；關閉鈕的名稱是「關閉流程與目前狀態」）、[Review Status Track](../components/review-status-track.md)（`buildReviewStatusTrack`，`annotation-workspace.config.js:6358`） |
+| `#modal-mobile-drawer` | 視窗窄到 767px 以下，點右欄抽屜的把手（`#wsMobileDrawer`，`:1366`；`setupMobileDrawer`，`annotation-workspace.config.js:7401`–`:7411`） | 本頁的抽屜 `.mobile-drawer`（`annotation-workspace.html:957`–`:1001`） |
+| `#state-review-decision` | 審核員選「通過／修正／無法裁決」（`.rv-choice-group`，`annotation-workspace.config.js:4009`–`:4054`） | [Button](../components/button.md)（正典 `.mini-btn` ＋本頁的 `mini-btn-active-*` 選中狀態，`aria-pressed`）、[Review Status Track](../components/review-status-track.md) |
+| `#state-arbitration` | 審核單位處於爭議待裁決（`renderArbitrationCard`，`annotation-workspace.config.js:5242`；呼叫點 `:6464`） | [Card](../components/card.md)、[Button](../components/button.md)（`.mini-btn`） |
+| `#state-exception-pool` | `?role=project_leader`：選處置後按「確認處置」（`renderExceptionPoolScreen`，`annotation-workspace.config.js:5710`；`renderWorkspace` 的分支 `:2000`） | [Card](../components/card.md)、本頁 inline 樣式的理由輸入框 `reasonInput`（`:5548`–`:5556`）→ G-04 |
+| `#state-submitted-next` | 還有未完成的樣本時按「送出標記」：通知成功（`annotation-workspace.config.js:3499`），留在本頁跳到下一筆（`findNextPendingUnit`，`:3510`）；沒有下一筆才回清單（`buildListReturnUrl`，`:3514`） | [Toast](../components/toast.md) |
+| `#modal-review-flow` | 先以標記員身分送出一筆，再以 `?role=reviewer` 開同一筆，點審核單位橫幅的「流程與目前狀態」（`wsReviewFlowDrawer`，`:1247`，`annotation-workspace.config.js:6300` 起） | [Modal](../components/modal.md)（`.modal-overlay.rv-flow-overlay`，`role="dialog"`／`aria-modal`；關閉鈕的名稱是「關閉流程與目前狀態」）、[Review Status Track](../components/review-status-track.md)（`buildReviewStatusTrack`，`annotation-workspace.config.js:6372`） |
 | `#toast-saved` | 以標記員身分作答後按「儲存草稿」（`#wsSaveBtn`） | [Toast](../components/toast.md)（`showToast`，分級存續時間 `annotation-workspace.config.js:512`–`:530`） |
 
-右欄「任務說明」依序是任務名稱、「任務目標」、「操作指引」，後兩段是任務自己帶的內容，沒有設就只顯示名稱（`T018`）（`renderTaskBrief`，`annotation-workspace.config.js:7261`）。交付包仍把 `#state-task-goal-and-instruction` 列為無法重現，下次重跑時收為可重現的視圖。
+右欄「任務說明」依序是任務名稱、「任務目標」、「操作指引」，後兩段是任務自己帶的內容，沒有設就只顯示名稱（`T018`）（`renderTaskBrief`，`annotation-workspace.config.js:7275`）。交付包仍把 `#state-task-goal-and-instruction` 列為無法重現，下次重跑時收為可重現的視圖。
 
-下面幾個狀態平常走不到，由網址的 `sim_state` 帶出（`SIM_STATES`，`annotation-workspace.demo.js:181`；值域見 [`navigation.mdx`](../../../docs/prototype/navigation.mdx) §模擬旗標），交付包還沒有列：
+下面幾個狀態平常走不到，由網址的 `sim_state` 帶出（`SIM_STATES`，`annotation-workspace.demo.js:189`；值域見 [`navigation.mdx`](../../../docs/prototype/navigation.mdx) §模擬旗標），交付包還沒有列：
 
 | 狀態 | 畫面 |
 | :--- | :--- |
 | 任務設定不完整 | 中欄只有一則錯誤（`renderTaskIncomplete`，`annotation-workspace.config.js:1989`），按「送出標記」不會送出 |
-| 說明檔案打不開 | 錯誤通知寫檔名與追蹤碼，不自動消失（`reportBrokenGuideline`，`annotation-workspace.config.js:7254`） |
+| 說明檔案打不開 | 錯誤通知寫檔名與追蹤碼，不自動消失（`reportBrokenGuideline`，`annotation-workspace.config.js:7268`） |
 | 項目對缺一段內容 | 題目的位置改成錯誤訊息，按「送出標記」不會送出 |
 | 預填分數超出範圍 | 滑桿停在中點、標「尚未評分」，下方寫明原本的分數（`seedScores`，`annotation-workspace.config.js:855`） |
 | 預標記沒有帶入 | 原文下方一則錯誤，一筆一句，不擋送出（`takePrefilledSpans`，`annotation-workspace.spans.js:149`） |
-| 草稿的位置不合法 | 按「送出標記」後，區塊下方寫明是第幾筆（`invalidSpanText`，`annotation-workspace.spans.js:631`）；項目對寫出是哪一段 |
-| 別的分頁先存了 | 儲存與送出都不寫入，錯誤通知請他重新載入（`hasNewerStoredVersion`，`annotation-workspace.config.js:3347`） |
+| 草稿的位置不合法 | 按「送出標記」後，區塊下方寫明是第幾筆（`invalidSpanText`，`annotation-workspace.spans.js:633`）；項目對寫出是哪一段 |
+| 別的分頁先存了 | 儲存與送出都不寫入，錯誤通知請他重新載入（`hasNewerStoredVersion`，`annotation-workspace.config.js:3348`） |
 | 爭議中的多個項目 | 仲裁版面逐項列出；審核員選「無法裁決」的輸出類型整個是一項（`renderArbitrationCard`） |
-| 改判時出現仲裁票 | 退回唯讀摘要，寫明不能再修改（`hasArbitrationVote`，`annotation-workspace.config.js:5933`） |
-| 自訂答案的範圍 | 確認之前列出會一併收尾與被取代的項目（`siblingItems`，`annotation-workspace.config.js:5434`）；已有一項排除時不提供 |
-| 處置之前單位有變動 | 整批不寫入，請他重新載入（`dispositionVersion`，`annotation-workspace.config.js:5449`） |
+| 改判時出現仲裁票 | 退回唯讀摘要，寫明不能再修改（`hasArbitrationVote`，`annotation-workspace.config.js:5951`） |
+| 自訂答案的範圍 | 確認之前列出會一併收尾與被取代的項目（`siblingItems`，`annotation-workspace.config.js:5450`）；已有一項排除時不提供 |
+| 處置之前單位有變動 | 整批不寫入，請他重新載入（`dispositionVersion`，`annotation-workspace.config.js:5465`） |
 
 `#modal-review-flow` 與 `#toast-saved` 原本交付包沒有列（`../design-gaps.md` G-51）（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。
 
@@ -65,19 +65,19 @@
 | 原文的圈選區 `.ws-span-area`（`:1142`） | 序列標記、實體辨識、關係識別共用（`buildSourceArea`，`annotation-workspace.spans.js:358`）。單筆一塊；項目對上下兩塊，各帶項目對名稱，拖曳跨到另一塊不建立範圍。凍結的「新增任務」用引擎原本的版本，所以工作區的規則不寫在引擎裡 |
 | `.ws-alert`（`:1123`） | 作答控制項的錯誤，token 同 [Alert Banner](../components/alert-banner.md) |
 | `.ws-unscored`（`:1139`） | 還沒評分的滑桿，數值標籤右邊的「尚未評分」小標；動過滑桿或數字輸入框就消失 |
-| `.rv-trace-row`（`annotation-workspace.html:549`） | 定稿卡的微型衝突歷程：每個曾衝突的項目一條責任鏈，停留或聚焦時展開帳號與時間（`buildConflictTrace`，`annotation-workspace.config.js:5187`） |
-| 操作紀錄 | 仲裁事件的角色寫「仲裁者」；可以附理由的動作留白時寫「未填寫理由」；算不出耗時寫「未知」；專案負責人處置例外時看得到這一筆全部標記員的事件（`historyTrail`，`annotation-workspace.config.js:2547`） |
+| `.rv-trace-row`（`annotation-workspace.html:549`） | 定稿卡的微型衝突歷程：每個曾衝突的項目一條責任鏈，停留或聚焦時展開帳號與時間（`buildConflictTrace`，`annotation-workspace.config.js:5207`） |
+| 操作紀錄 | 仲裁事件的角色寫「仲裁者」；可以附理由的動作留白時寫「未填寫理由」；算不出耗時寫「未知」；專案負責人處置例外時看得到這一筆全部標記員的事件（`historyTrail`，`annotation-workspace.config.js:2548`） |
 | 標記區塊的順序 | 照任務設定的輸出類型清單排，整合區塊沒有例外（`orderOutputBlocks`，`annotation-workspace.config.js:658`） |
 | 結果標籤（`:607`–`:609`）、`.sample-item.active` 與它的半透明主色框線（`:123`、`:847`、`:870`，原本寫死 rgba，原文見 G-10） | 結果標籤 #420 起改用 success／info／error 族（Q3），與 `annotation-list` 仍各寫一份；rgba 不在 #420 範圍，#442 起改成 `color-mix(in srgb, var(--color-primary) 20%, transparent)` → G-02、G-10 |
 
-五個對話框全部接了 `modal-focus.js`：圖片（`annotation-workspace.config.js:6953`）、PDF（`:6977`）、Markdown（`:7142`）、審核流程抽屜（`:6302`）、指引閘門（`:7494`），右欄抽屜由原生按鈕與 `aria-expanded` 控制 → G-23、G-43 在本頁不成立。但：
+五個對話框全部接了 `modal-focus.js`：圖片（`annotation-workspace.config.js:6967`）、PDF（`:6991`）、Markdown（`:7156`）、審核流程抽屜（`:6320`）、指引閘門（`:7508`），右欄抽屜由原生按鈕與 `aria-expanded` 控制 → G-23、G-43 在本頁不成立。但：
 
-- 指引閘門原本把 `onClose` 設成 `hideGuidelineModal`，按 Esc 就能不確認直接開始；#423 改成空函式（`annotation-workspace.config.js:7496`），Esc 不關，另加「返回標記清單」鈕（`:7521`，走 `buildListReturnUrl`、不寫確認紀錄）；開啟時初始焦點在確認鈕 `confirmBtn`（`:7500`）→ G-46
+- 指引閘門原本把 `onClose` 設成 `hideGuidelineModal`，按 Esc 就能不確認直接開始；#423 改成空函式（`annotation-workspace.config.js:7510`），Esc 不關，另加「返回標記清單」鈕（`:7535`，走 `buildListReturnUrl`、不寫確認紀錄）；開啟時初始焦點在確認鈕 `confirmBtn`（`:7514`）→ G-46
 - 審核流程抽屜的關閉鈕（`:1251`）有 `aria-label`「關閉流程與目前狀態」，跟著語言切換（`flowDrawerCloseAria`）；G-49 在本頁已修正（#422）
-- 分頁按鈕沒有 `tablist`／`tab`／`aria-selected`，只能點（`setupGuidelineTabs`，`annotation-workspace.config.js:7332`–`:7350`）→ G-22
+- 分頁按鈕沒有 `tablist`／`tab`／`aria-selected`，只能點（`setupGuidelineTabs`，`annotation-workspace.config.js:7346`–`:7364`）→ G-22
 
-送出被擋時，未完成的輸出區塊加上 `data-error="true"`、一行錯誤文字「這一項還沒作答，完成後才能送出／Answer this item before submitting」（`.ws-output-error`，以 `aria-describedby` 綁到區塊），焦點捲到第一個未完成區塊（`markPanelError`，`annotation-workspace.config.js:3248`；`handleSubmit`，`:3442`）。框線是 `annotation-workspace.html:1110` 的 2px `--color-error` outline；輸出類型自己的錯誤（範圍超出原文、字數超過上限、預填分數不合法）改寫成各自的句子（`outputProblem`，`annotation-workspace.config.js:3235`）。區塊重繪時錯誤態一併清掉（`patchedRenderOutputPreview`）→ G-47（#423 修正）。
+送出被擋時，未完成的輸出區塊加上 `data-error="true"`、一行錯誤文字「這一項還沒作答，完成後才能送出／Answer this item before submitting」（`.ws-output-error`，以 `aria-describedby` 綁到區塊），焦點捲到第一個未完成區塊（`markPanelError`，`annotation-workspace.config.js:3249`；`handleSubmit`，`:3443`）。框線是 `annotation-workspace.html:1110` 的 2px `--color-error` outline；輸出類型自己的錯誤（範圍超出原文、字數超過上限、預填分數不合法）改寫成各自的句子（`outputProblem`，`annotation-workspace.config.js:3236`）。區塊重繪時錯誤態一併清掉（`patchedRenderOutputPreview`）→ G-47（#423 修正）。
 
 ## 業務行為
 
-連回規格 [`04-annotation/02-annotation-workspace.mdx`](../../../docs/specs/04-annotation/02-annotation-workspace.mdx)。UXC 落點：UXC-03（`annotation-workspace.config.js:2308`–`:2335`）、UXC-04 與 UXC-05（`:796`–`:828`、`:3450`–`:3472`）、UXC-06（提交的 `submitBusy`）、UXC-07（`:512`–`:530`）。鍵盤快捷鍵：審核鍵 a／b（`setupReviewShortcuts`，`:4095`）、Ctrl／Cmd＋S、Ctrl／Cmd＋Enter、Alt＋←／→（`setupActionShortcuts`，`:4119`）。
+連回規格 [`04-annotation/02-annotation-workspace.mdx`](../../../docs/specs/04-annotation/02-annotation-workspace.mdx)。UXC 落點：UXC-03（`annotation-workspace.config.js:2308`–`:2335`）、UXC-04 與 UXC-05（`:796`–`:828`、`:3451`–`:3473`）、UXC-06（提交的 `submitBusy`）、UXC-07（`:512`–`:530`）。鍵盤快捷鍵：審核鍵 a／b（`setupReviewShortcuts`，`:4100`）、Ctrl／Cmd＋S、Ctrl／Cmd＋Enter、Alt＋←／→（`setupActionShortcuts`，`:4124`）。
