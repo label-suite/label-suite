@@ -8,8 +8,8 @@
  *   twice. The content sent is what is compared, not whether a dialog closed.
  * - After an answer, a refusal included, everything a publication or someone
  *   else's change can have moved is read again. It counts as sending until
- *   the task and the overview are both back, so the header and the overview
- *   never name different rounds.
+ *   the task and the overview are both back, and they are shown together
+ *   ({@link readTaskAndOverview}).
  * - Without an answer nothing is read again: a failing read would replace the
  *   page, and with it the notes still to be sent.
  */
@@ -18,12 +18,9 @@ import { useRef, useState } from "react";
 
 import {
   getGetTaskMemberOverviewQueryKey,
-  getGetTaskOverviewQueryKey,
-  getGetTaskQueryKey,
   getGetTaskSettingsDetailQueryKey,
   getListTasksQueryKey,
   useCreateTaskPublication,
-  type getTaskOverview,
 } from "@/api/generated/label-suite";
 import type {
   TaskOverviewData,
@@ -32,6 +29,7 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 
 import { classifyPublicationError, type PublicationFailure } from "./publication-errors";
+import { readTaskAndOverview } from "./read-together";
 
 /** What is published: the kind, the latest round on screen and the revision notes. */
 export type PublishRequest = TaskPublicationCreate;
@@ -42,7 +40,7 @@ export type PublishResult =
   | {
       ok: false;
       failure: PublicationFailure;
-      /** The overview after the reads that followed; null when none was ever read. */
+      /** The overview read again after the answer; null without an answer or when that read failed. */
       overview: TaskOverviewData | null;
     };
 
@@ -72,22 +70,14 @@ export function usePublishTask(taskId: string): PublishTask {
   const open = useRef<OpenAttempt | null>(null);
   const pathId = encodeURIComponent(taskId);
 
-  const readAgain = async () => {
+  const readAgain = () => {
     const invalidate = (queryKey: QueryKey, exact: boolean) =>
       queryClient.invalidateQueries({ queryKey, exact });
     void invalidate(getGetTaskSettingsDetailQueryKey(pathId), true);
     void invalidate(getGetTaskMemberOverviewQueryKey(pathId), false);
     void invalidate(getListTasksQueryKey(), false);
-    await Promise.all([
-      invalidate(getGetTaskQueryKey(pathId), true),
-      invalidate(getGetTaskOverviewQueryKey(pathId), true),
-    ]);
+    return readTaskAndOverview(queryClient, pathId);
   };
-
-  const lastOverview = (): TaskOverviewData | null =>
-    queryClient.getQueryData<Awaited<ReturnType<typeof getTaskOverview>>>(
-      getGetTaskOverviewQueryKey(pathId),
-    )?.data ?? null;
 
   const send = async (request: PublishRequest): Promise<PublishResult> => {
     const content = JSON.stringify(request);
@@ -105,11 +95,9 @@ export function usePublishTask(taskId: string): PublishTask {
       return { ok: true, publication: answer.data };
     } catch (error) {
       const failure = classifyPublicationError(error);
-      if (failure.kind !== "unknown") {
-        open.current = null;
-        await readAgain();
-      }
-      return { ok: false, failure, overview: lastOverview() };
+      if (failure.kind === "unknown") return { ok: false, failure, overview: null };
+      open.current = null;
+      return { ok: false, failure, overview: await readAgain() };
     }
   };
 

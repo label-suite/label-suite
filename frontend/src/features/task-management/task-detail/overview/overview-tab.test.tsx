@@ -19,6 +19,7 @@ import {
   taskData,
   type TaskDataOptions,
 } from "../task-detail-fixtures.test-helper";
+import { TASK_DETAIL_PANEL_ID } from "../visible-tabs";
 import {
   draftOption,
   draftOverview,
@@ -46,12 +47,14 @@ function drawOverview(task: TaskDataOptions = {}) {
   notify.mockClear();
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <OverviewTab
-        task={taskData(task)}
-        onRetry={onRetry}
-        onAccessLoss={onAccessLoss}
-        notify={notify}
-      />
+      <div id={TASK_DETAIL_PANEL_ID}>
+        <OverviewTab
+          task={taskData(task)}
+          onRetry={onRetry}
+          onAccessLoss={onAccessLoss}
+          notify={notify}
+        />
+      </div>
     </QueryClientProvider>,
   );
 }
@@ -248,7 +251,7 @@ const lastNotice = () => (notify.mock.lastCall as [{ message: string }] | undefi
 
 /** Draws the overview, answering its reads and the publications in turn. */
 async function renderPublishing(
-  overviews: [TaskOverviewData, ...TaskOverviewData[]],
+  overviews: [TaskOverviewData, ...(TaskOverviewData | Response)[]],
   ...answers: Parameters<typeof publicationHandler>
 ) {
   const publication = publicationHandler(...answers);
@@ -487,6 +490,45 @@ describe("OverviewTab refused publications", () => {
     const [first, second, third] = sent();
     expect(second).toEqual(first);
     expect(third?.key).not.toBe(first?.key);
+  });
+
+  it("發布後讀不回來: the success, then the tab's own error with Retry in place of old figures", async () => {
+    await renderPublishing(
+      [draftOverview(), overviewError(500, "INTERNAL_ERROR")],
+      publicationData(),
+    );
+
+    await press(R1_NAME);
+
+    expect(await screen.findByText("這個分頁載入失敗")).toBeInTheDocument();
+    expect(lastNotice()?.message).toBe("已建立試標回合");
+    expect(screen.queryByTestId("overview-metrics")).toBeNull();
+    const retry = screen.getByRole("button", { name: "重試" });
+    await waitFor(() => {
+      expect(retry).toHaveFocus();
+    });
+    await press("重試");
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("409 而且讀不回來: the notes stay over the error and nothing claims an update", async () => {
+    await renderPublishing(
+      [waitingOverview(), overviewError(500, "INTERNAL_ERROR")],
+      overviewError(409, "TASK_PUBLICATION_STATE_CHANGED"),
+    );
+
+    await sendNotes();
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith({
+        variant: "error",
+        message: "任務剛剛有變動，這次沒有發布。",
+        description: "這個分頁載入失敗",
+        placement: "bottom-end",
+      });
+    });
+    expect(findings()).toHaveValue(FINDINGS);
+    expect(screen.getByText("這個分頁載入失敗")).toBeInTheDocument();
   });
 
   it("never shows the backend's message or the notes in a notice", async () => {

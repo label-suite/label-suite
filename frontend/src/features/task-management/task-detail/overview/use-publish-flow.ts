@@ -18,6 +18,7 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
+import { TASK_DETAIL_PANEL_ID } from "../visible-tabs";
 import { NEXT_STEP_TITLE_ID, publishButtonId } from "./overview-model";
 import { keepsRevisionNotes, publicationNotice, type NoteError } from "./publication-errors";
 import type { ConfirmedPublication } from "./publish-confirm-dialog";
@@ -41,11 +42,16 @@ interface FocusTarget {
   published: boolean;
 }
 
-/** Back to the button, or to the card's title when it is gone or disabled. */
+/**
+ * Back to the button, or to the card's title when it is gone or disabled, or
+ * to the load error's Retry when the card itself is gone.
+ */
 function focusCard({ kind, published }: FocusTarget): void {
   const button = document.getElementById(publishButtonId(kind));
   const usable = button instanceof HTMLButtonElement && !button.disabled && !published;
-  (usable ? button : document.getElementById(NEXT_STEP_TITLE_ID))?.focus();
+  const title = document.getElementById(NEXT_STEP_TITLE_ID);
+  const retry = document.getElementById(TASK_DETAIL_PANEL_ID)?.querySelector("button");
+  (usable ? button : (title ?? retry))?.focus();
 }
 
 /** The publishing flow of the overview. */

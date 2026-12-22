@@ -226,6 +226,7 @@
       "reasonJoiner": "; ",
       "memberGapJoiner": "; ",
       "changed": "The task just changed, so nothing was published. The page is up to date now; check it and try again.",
+      "notPublished": "The task just changed, so nothing was published.",
       "noResult": "We didn't get the result. Press the button again; it won't publish twice.",
       "noteErrors": {
         "priorRoundFindings": "Enter the previous round findings.",

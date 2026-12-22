@@ -104,7 +104,7 @@ SamplingView                       設計系統無；沿用 TD/settings/sampling
 | 新增試標回合、開始正式標記   | `createTaskPublication`                                                     | 見下方「發布之後」                                                 |
 | 設定分頁的「每回合抽樣筆數」 | `getTaskSettingsDetail`                                                     | 既有的查詢鍵；發布後失效                                           |
 
-**發布之後**（成功、被拒絕、狀態已變動都一樣）：讓 `getTask`、`getTaskOverview`、`getTaskSettingsDetail`、成員清單與 `listTasks` 的快取失效。成員、名冊或抽樣設定改變後，也讓 `getTaskOverview` 失效。等 `getTask` 與 `getTaskOverview` 都讀回來，才解除送出中，標頭與概覽就不會一前一後說不同的回合。
+**發布之後**（成功、被拒絕、狀態已變動都一樣）：讓 `getTask`、`getTaskOverview`、`getTaskSettingsDetail`、成員清單與 `listTasks` 的快取失效。成員、名冊或抽樣設定改變後，也讓 `getTaskOverview` 失效。`getTask` 與 `getTaskOverview` 兩份都讀到才一起換上新的，也才解除送出中，標頭與概覽就不會一前一後說不同的回合。其中一份讀不到時兩份都不換，概覽換成「這個分頁載入失敗」與「重試」；通知不說「畫面已更新」，只說「任務剛剛有變動，這次沒有發布。」（N3 的前一句）與「這個分頁載入失敗」，發布成功的照樣通知成功。修訂紀錄開著就留著。沒有收到發布的結果時不重讀。
 
 ### 要由 API 給的資料
 
