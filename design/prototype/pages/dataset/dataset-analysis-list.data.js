@@ -77,7 +77,7 @@
       outputTypes: ['multi_label'],
       completionRate: 42,
       iaaStatus: 'pending',
-      membershipRole: ['reviewer']
+      membershipRole: ['project_leader']
     },
     {
       id: 'T003',

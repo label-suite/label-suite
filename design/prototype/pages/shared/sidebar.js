@@ -80,25 +80,26 @@
        - task_roles=annotator → 在某些任務是標記員、在任何一個任務都不是專案負責人：只有「資料集分析」停用（第 8 條）
        - task_roles=reviewer  → 在某些任務是審核員、在任何一個任務都不是專案負責人：只有「資料集分析」停用（第 8 條）
        - task_roles=lead      → 至少在一個任務是專案負責人：兩項都可以點（第 7 條的三種角色之一，也滿足第 8 條）
+       - 用逗號疊加（例如 task_roles=annotator,reviewer）→ 身兼幾種角色，照聯集算
        - 其他值（例如 task_roles=all）→ 清掉示範，回到原型預設：兩項都可以點
      「有任務角色」照第 7 條讀作「在任一個任務是標記員、審核員或專案負責人」；「負責任務」照第 8 條讀作
      「在任一個任務是專案負責人」。兩條都看任一個任務，不看目前任務（第三個導覽項讀作什麼仍看 opts.taskRole）。
      第 12 條（任務角色改變時下一次操作才更新）原型不示範（#1027 維護者裁定）。 */
   var DEMO_TASK_ROLES_STORAGE_KEY = 'labelsuite.demoTaskRoles';
-  var DEMO_TASK_ROLE_VALUES = ['none', 'annotator', 'reviewer', 'lead'];
+  var DEMO_TASK_ROLE_PATTERN = /^(none|(annotator|reviewer|lead)(,(annotator|reviewer|lead))*)$/;
 
   function readDemoTaskRoles() {
     try {
       var param = new URLSearchParams(window.location.search).get('task_roles');
       if (param !== null) {
-        if (DEMO_TASK_ROLE_VALUES.indexOf(param) !== -1) {
+        if (DEMO_TASK_ROLE_PATTERN.test(param)) {
           window.sessionStorage.setItem(DEMO_TASK_ROLES_STORAGE_KEY, param);
         } else {
           window.sessionStorage.removeItem(DEMO_TASK_ROLES_STORAGE_KEY);
         }
       }
       var stored = window.sessionStorage.getItem(DEMO_TASK_ROLES_STORAGE_KEY);
-      return DEMO_TASK_ROLE_VALUES.indexOf(stored) !== -1 ? stored : '';
+      return DEMO_TASK_ROLE_PATTERN.test(stored) ? stored : '';
     } catch (error) {
       return '';
     }
@@ -108,7 +109,7 @@
   function resolveDisabledNav(demo) {
     return {
       annotation: demo === 'none',
-      dataset: demo === 'none' || demo === 'annotator' || demo === 'reviewer'
+      dataset: demo !== '' && demo.split(',').indexOf('lead') === -1
     };
   }
 
@@ -388,6 +389,8 @@
   var notificationI18n = {
     zh: {
       bellAriaLabel: '通知',
+      bellUnreadTpl: '通知，{n} 則未讀',
+      unread: '未讀',
       dropdownTitle: '通知',
       markAllRead: '全部標為已讀',
       emptyText: '目前沒有通知',
@@ -406,6 +409,8 @@
     },
     en: {
       bellAriaLabel: 'Notifications',
+      bellUnreadTpl: 'Notifications, {n} unread',
+      unread: 'Unread',
       dropdownTitle: 'Notifications',
       markAllRead: 'Mark all as read',
       emptyText: 'No notifications',
@@ -431,17 +436,6 @@
   function setTextById(id, text) {
     var el = document.getElementById(id);
     if (el) el.textContent = text;
-  }
-
-  /* 圖示型控制項的說明文字跟著語言切換（規格 07-01 §語言切換 第 4 條）。 */
-  function updateNotificationBellLanguage(lang) {
-    var label = notificationI18n[normalizeLang(lang)].bellAriaLabel;
-    ['notificationBellBtn', 'mobileNotificationBellBtn'].forEach(function (id) {
-      var btn = document.getElementById(id);
-      if (!btn) return;
-      btn.setAttribute('aria-label', label);
-      btn.setAttribute('title', label);
-    });
   }
 
   function updateShortcutHelpLanguage(lang) {
@@ -583,7 +577,7 @@
     updateAdminSubmenuLanguage(normalizedLang);
     updateIssueReportEntryLanguage(normalizedLang);
     updateL0NavLanguage(normalizedLang);
-    updateNotificationBellLanguage(normalizedLang);
+    if (refreshNotifications) refreshNotifications();
     updateRoleIndicatorLanguage(normalizedLang);
 
     /* 這一段放在 updateRoleIndicatorLanguage 之後：顯式覆寫入口的優先序不變。 */
@@ -786,8 +780,8 @@
   }
 
   /* 規格 06-03 Q13：降級成平台成員後，「有新的問題回報」從通知清單消失、也不算未讀；
-     升回系統管理員時重新出現。通知區塊掛上後把重畫函式放在這裡，角色一改就重算。 */
-  var refreshNotificationsForRole = null;
+     升回系統管理員時重新出現。通知區塊掛上後把重畫函式放在這裡，角色或語言一改就重算。 */
+  var refreshNotifications = null;
 
   function applySystemRole(systemRole) {
     var normalizedRole = normalizeSystemRole(systemRole);
@@ -796,7 +790,7 @@
       adminItem.classList.toggle('hidden', shouldHideAdminByRole(normalizedRole));
     }
     persistSystemRole(normalizedRole);
-    if (refreshNotificationsForRole) refreshNotificationsForRole();
+    if (refreshNotifications) refreshNotifications();
   }
 
   function navItem(config, activeNav) {
@@ -2630,8 +2624,10 @@
     var notifBadge = document.getElementById('notificationBadge');
     var notifList = document.getElementById('notificationList');
 
-    /* 規格 07-04 §事件清單 的九列各一則。actorName 只有第 1、2、5、9 列有（Q9）；href 是點了去哪裡（Q10、Q13）。
-       第 8 列的收件者是專案負責人，直接落在品質監控。任務都是示範資料裡進得去的那幾個。 */
+    /* 規格 07-04 §事件清單 的九列各一則。to 是「誰收得到」：lead 該任務的專案負責人、annotator／reviewer
+       被指派的那一位、admin 系統管理員；匯出（第 7 列）只有專案負責人做得到。actorName 只有第 1、2、5、9 列有（Q9）；href 是點了去哪裡（Q10、Q13）。
+       第 8 列的收件者是專案負責人，直接落在品質監控。
+       任務的狀態與標記階段都對得上那個事件（task-list.data.js；第 7 列照儀表板已完成的 T013）。 */
     function taskDetailHref(taskId, taskRole) {
       return '../task-management/task-detail.html?task_id=' + taskId + '&task_role=' + taskRole;
     }
@@ -2642,6 +2638,7 @@
       {
         id: 'report-R-0043',
         type: 'issue_report_created',
+        to: 'admin',
         actorName: { zh: '陳怡君', en: 'Yijun Chen' },
         reportId: 'R-0043',
         subject: { zh: '匯入的檔案一直轉圈', en: 'Import keeps spinning' },
@@ -2652,23 +2649,26 @@
       {
         id: '1',
         type: 'annotation_complete',
+        to: 'lead',
         actorName: { zh: '陳小明', en: 'Alex Chen' },
-        subject: { zh: '病患情緒與照護情境階層分類', en: 'Patient Emotion and Care Context Hierarchical Classification' },
-        href: taskDetailHref('T003', 'project_leader'),
+        subject: { zh: '審核流程示範：試標', en: 'Review Flow Demo: Dry Run' },
+        href: taskDetailHref('T014', 'project_leader'),
         time: { zh: '5 分鐘前', en: '5 minutes ago' },
         read: false
       },
       {
         id: '8',
         type: 'iaa_pending',
-        subject: { zh: '產品評論觀點實體辨識', en: 'Product Review Opinion Entity Recognition' },
-        href: '../dataset/dataset-analysis-detail.html?task_id=T007&tab=quality',
+        to: 'lead',
+        subject: { zh: '癌症歷程情緒多標籤分類', en: 'Cancer Journey Emotion Multi-label Classification' },
+        href: '../dataset/dataset-analysis-detail.html?task_id=T002&tab=quality',
         time: { zh: '10 分鐘前', en: '10 minutes ago' },
         read: false
       },
       {
         id: '3',
         type: 'dry_run_exceptions',
+        to: 'lead',
         subject: { zh: '審核流程示範：試標', en: 'Review Flow Demo: Dry Run' },
         href: taskDetailHref('T014', 'project_leader'),
         time: { zh: '15 分鐘前', en: '15 minutes ago' },
@@ -2677,25 +2677,28 @@
       {
         id: '2',
         type: 'review_complete',
+        to: 'lead',
         actorName: { zh: '王大偉', en: 'David Wang' },
-        subject: { zh: '審核流程示範：正式標記（基礎審核）', en: 'Review Flow Demo: Official Run (Basic Review)' },
-        href: taskDetailHref('T015', 'project_leader'),
+        subject: { zh: '審核流程示範：正式標記（輪派、仲裁與最終例外）', en: 'Review Flow Demo: Official Run (Round-Robin Assignment, Arbitration, and Final Exceptions)' },
+        href: taskDetailHref('T016', 'project_leader'),
         time: { zh: '1 小時前', en: '1 hour ago' },
         read: true
       },
       {
         id: '7',
         type: 'export_complete',
-        subject: { zh: '醫療文本情感分類', en: 'Medical Text Sentiment Classification' },
+        to: 'lead',
+        subject: { zh: 'ABSA + 情緒回歸（YouTube 留言）', en: 'ABSA + Emotion Regression (YouTube Comments)' },
         /* 直接下載那一次匯出的檔案，不換頁（07-04-S18）；檔名格式與任務詳情的匯出相同。 */
-        href: 'data:application/json,' + encodeURIComponent('{"manifest":{"task_id":"T001","record_count":0},"items":[]}'),
-        download: 'T001-json-2026-12-22T09-30-00.json',
+        href: 'data:application/json,' + encodeURIComponent('{"manifest":{"task_id":"T013","record_count":0},"items":[]}'),
+        download: 'T013-json-2026-12-22T09-30-00.json',
         time: { zh: '2 小時前', en: '2 hours ago' },
         read: true
       },
       {
         id: '4',
         type: 'formal_annotation_all_done',
+        to: 'lead',
         subject: {
           zh: '審核流程示範：正式標記（輪派、仲裁與最終例外）',
           en: 'Review Flow Demo: Official Run (Round-Robin Assignment, Arbitration, and Final Exceptions)'
@@ -2707,19 +2710,21 @@
       {
         id: '5',
         type: 'assignment_created_annotator',
+        to: 'annotator',
         actorName: { zh: '王小明', en: 'Ming Wang' },
-        subject: { zh: '醫療文本可讀性評分', en: 'Medical Text Readability Scoring' },
-        href: '../annotation/annotation-list.html?task_id=T004&role=annotator&run_type=dry_run',
+        subject: { zh: '審核流程示範：試標', en: 'Review Flow Demo: Dry Run' },
+        href: '../annotation/annotation-list.html?task_id=T014&role=annotator&run_type=dry_run',
         time: { zh: '4 小時前', en: '4 hours ago' },
-        read: true
+        read: false
       },
       {
         id: '6',
         type: 'assignment_created_reviewer',
-        subject: { zh: '醫療翻譯品質多維度評分', en: 'Medical Translation Quality Scoring' },
-        href: taskDetailHref('T005', 'reviewer'),
+        to: 'reviewer',
+        subject: { zh: '審核流程示範：正式標記（基礎審核）', en: 'Review Flow Demo: Official Run (Basic Review)' },
+        href: taskDetailHref('T015', 'reviewer'),
         time: { zh: '5 小時前', en: '5 hours ago' },
-        read: true
+        read: false
       }
     ];
     if (simNotifications === 'empty' || simNotifications === 'error') mockNotifs = [];
@@ -2747,11 +2752,13 @@
       updateNotifBadge();
     }
 
+    /* 每一則只給它的收件者（07-04 §事件清單「誰收得到」、07-04-S03）。這個人的任務角色和導覽項同一個來源：
+       示範參數 task_roles；不帶時什麼角色都有，身兼幾種就是聯集。 */
     function visibleNotifs() {
-      var isAdmin = readStoredSystemRole() === 'super_admin';
-      return mockNotifs.filter(function (n) {
-        return n.type !== 'issue_report_created' || isAdmin;
-      });
+      var demo = readDemoTaskRoles();
+      var recipients = demo ? demo.split(',') : ['lead', 'annotator', 'reviewer'];
+      if (readStoredSystemRole() === 'super_admin') recipients = recipients.concat('admin');
+      return mockNotifs.filter(function (n) { return recipients.indexOf(n.to) !== -1; });
     }
 
     function getLocalizedValue(value, lang) {
@@ -2781,7 +2788,15 @@
         notifList.appendChild(emptyDiv);
         return;
       }
-      shown.forEach(function (n) { notifList.appendChild(renderNotif(n, lang)); });
+      var listEl = document.createElement('ul');
+      /* Safari 遇到 list-style: none 會把清單語意拿掉，明寫 role 留住。 */
+      listEl.setAttribute('role', 'list');
+      shown.forEach(function (n) {
+        var li = document.createElement('li');
+        li.appendChild(renderNotif(n, lang));
+        listEl.appendChild(li);
+      });
+      notifList.appendChild(listEl);
     }
 
     /* 每一則三行：事件名稱、哪一筆（任務名稱；第 9 列是回報編號與摘要）、是誰做的與多久以前。
@@ -2825,9 +2840,13 @@
       itemLink.appendChild(bodyDiv);
 
       if (!n.read) {
+        /* 圓點只看得到；「未讀」兩個字藏在裡面給螢幕閱讀器讀。 */
         var dotSpan = document.createElement('span');
         dotSpan.className = 'notif-item-dot';
-        dotSpan.setAttribute('aria-hidden', 'true');
+        var dotText = document.createElement('span');
+        dotText.className = 'notif-sr-text';
+        dotText.textContent = notificationI18n[normalizeLang(lang)].unread;
+        dotSpan.appendChild(dotText);
         itemLink.appendChild(dotSpan);
       }
       itemLink.addEventListener('click', function () {
@@ -2843,6 +2862,13 @@
     function updateNotifBadge() {
       var unread = visibleNotifs().filter(function (n) { return !n.read; }).length;
       var badgeText = unread > 9 ? '9+' : String(unread);
+      /* 徽章對輔助技術隱藏，未讀數量寫進入口的名稱；名稱跟著語言切換（規格 07-01 §語言切換 第 4 條）。 */
+      var t = notificationI18n[normalizeLang(readStoredLang())];
+      [notifBellBtn, document.getElementById('mobileNotificationBellBtn')].forEach(function (btn) {
+        if (!btn) return;
+        btn.setAttribute('aria-label', unread > 0 ? t.bellUnreadTpl.replace('{n}', badgeText) : t.bellAriaLabel);
+        btn.setAttribute('title', t.bellAriaLabel);
+      });
       [notifBadge, document.getElementById('mobileNotificationBadge')].forEach(function (el) {
         if (!el) return;
         if (unread > 0) {
@@ -2854,7 +2880,7 @@
       });
     }
 
-    refreshNotificationsForRole = function () {
+    refreshNotifications = function () {
       updateNotifBadge();
       if (notifDropdown && !notifDropdown.classList.contains('hidden')) renderNotifList(readStoredLang());
     };
@@ -2898,7 +2924,7 @@
 
     if (notifMarkAllBtnEl) {
       notifMarkAllBtnEl.addEventListener('click', function () {
-        markNotifsRead(mockNotifs);
+        markNotifsRead(visibleNotifs());
         renderNotifList(readStoredLang());
       });
     }

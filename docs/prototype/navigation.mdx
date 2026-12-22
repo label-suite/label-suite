@@ -531,14 +531,14 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | 參數 | 值 | 作用 |
 |------|-----|------|
-| `role` | `reviewer` \| 其他 | 工作頁籤記的是標記還是審核模式（`sidebar.js:938`）。**各頁另有自己的 `role` 解讀與值域，見下** |
-| `task_id` | 任務代號 | 工作頁籤的去重鍵與標題（`sidebar.js:937`、`:949`、`:952`）。**三個頁面把它當成必填的路由閘，見下** |
-| `ap_stage` | `r<N>` \| `official` | **只有任務詳情讀**（`sidebar.js:955`）：頁籤上的試標／正式階段徽章（`:955`、`:960`） |
-| `sim_logged_in` | `1` | 不論登入旗標如何都**導走**（`sidebar.js:212`）。只有呼叫 `redirectIfLoggedIn()` 的**四個帳號頁**有作用（`:198`） |
+| `role` | `reviewer` \| 其他 | 工作頁籤記的是標記還是審核模式（`sidebar.js:932`）。**各頁另有自己的 `role` 解讀與值域，見下** |
+| `task_id` | 任務代號 | 工作頁籤的去重鍵與標題（`sidebar.js:931`、`:943`、`:946`）。**三個頁面把它當成必填的路由閘，見下** |
+| `ap_stage` | `r<N>` \| `official` | **只有任務詳情讀**（`sidebar.js:949`）：頁籤上的試標／正式階段徽章（`:949`、`:954`） |
+| `sim_logged_in` | `1` | 不論登入旗標如何都**導走**（`sidebar.js:213`）。只有呼叫 `redirectIfLoggedIn()` 的**四個帳號頁**有作用（`:199`） |
 | `tracker` | `off` \| `on` | `off` 模擬這個部署沒有設定議題追蹤：側欄、手機品牌列與追蹤碼那一行都沒有「回報問題」，側欄也不載入回報視窗（規格 07-05 Q23）。`/admin/report-management` 例外：它自己載入 `issue-report.js` 來畫追蹤碼那一行與回放，但那一行同樣不顯示「回報問題」；記在 `sessionStorage`，換頁後仍然有效，`on` 還原 |
-| `task_roles` | `none` \| `annotator` \| `reviewer` \| `lead`；其他值清除 | 示範這位使用者在所有任務裡的任務角色（規格 07-01 §導覽項目與可見性 第 7、8 條，`sidebar.js:87`–`:113`）：`none` 時「標記作業」與「資料集分析」都停用；`annotator`、`reviewer` 時只有「資料集分析」停用；`lead` 或不帶時兩項都可以點。記在 `sessionStorage`，換頁後仍然有效，登出時清掉 |
-| `sim_logged_out` | `1` | 不論登入旗標如何都**留在本頁**（`sidebar.js:211`）。登入旗標（`labelsuite.loggedIn`，`:51`）一寫下去，那四個帳號頁都會把你導開，而它們沒有側欄可以登出，所以這是唯一的回頭路（`:196`–`:197`） |
-| `sim_notifications` | `empty` \| `error` | `empty` 通知清單是空的、`error` 通知清單載入失敗（規格 07-01 §通知、07-01-S44，`sidebar.js:429`）。只在載入那一頁有效 |
+| `task_roles` | `none`，或 `annotator`、`reviewer`、`lead` 其中幾個（用逗號疊加，例如 `annotator,reviewer`）；其他值清除 | 示範這位使用者在所有任務裡的任務角色（規格 07-01 §導覽項目與可見性 第 7、8 條，`sidebar.js:88`–`:114`）：`none` 時「標記作業」與「資料集分析」都停用；只有 `annotator`、`reviewer` 時只有「資料集分析」停用；有 `lead` 或不帶時兩項都可以點。通知清單也照它只列那個人收得到的（規格 07-04 §事件清單），不帶時三種角色的都列。記在 `sessionStorage`，換頁後仍然有效，登出時清掉 |
+| `sim_logged_out` | `1` | 不論登入旗標如何都**留在本頁**（`sidebar.js:212`）。登入旗標（`labelsuite.loggedIn`，`:51`）一寫下去，那四個帳號頁都會把你導開，而它們沒有側欄可以登出，所以這是唯一的回頭路（`:197`–`:198`） |
+| `sim_notifications` | `empty` \| `error` | `empty` 通知清單是空的、`error` 通知清單載入失敗（規格 07-01 §通知、07-01-S44，`sidebar.js:434`）。只在載入那一頁有效 |
 
 `pages/annotation/annotation-workspace.data.js`（標記清單、工作區、儀表板、任務詳情、新增任務、資料集分析詳情都載入它）：
 
@@ -613,7 +613,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 > | `task-management/task-detail.html:5715` | `URL_VIEW_STATE`（19 個） | 是——就是下表 |
 > | `annotation/annotation-workspace.config.js:1801` | `LIST_VIEW_STATE_KEYS`（`:1785`）＋ `LIST_IDENTITY_KEYS`（`:1793`） | 是——見 §各頁專屬 的工作區那一列 |
 > | `dataset/dataset-analysis-detail.html:2795` | `PROTOTYPE_ONLY_PARAMS`（`:2785`，只有 `s_state`） | 否，那個名字已在表上 |
-> | `shared/sidebar.js:920` | `oldParams.get(key)`，列舉既有鍵 | 否，只比對有沒有變 |
+> | `shared/sidebar.js:914` | `oldParams.get(key)`，列舉既有鍵 | 否，只比對有沒有變 |
 >
 > 第一版只列了兩處並宣稱「所以這一節現在是完整的」——**那句話是錯的**，漏掉中間兩處（判例：[PR #400](https://github.com/label-suite/label-suite/pull/400) 的獨立審查）。要掃參數就得把這四處都走過。
 
@@ -663,7 +663,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | Version | Date | Change Summary |
 |---------|------|----------------|
-| 1.7.5 | 2026-12-23 | 側欄通知與 `/dashboard/dashboard` 照 #740、#741、#1264、#1267 的裁定更新（[Issue #1263](https://github.com/label-suite/label-suite/issues/1263)）：九種通知各自的去向；新增共用參數 `sim_notifications` 與儀表板的 `alerts`；「快速繼續」開最新未完成的那一筆；在標記模組裡點「標記作業」沿用當下的網址。 |
+| 1.7.5 | 2026-12-23 | 側欄通知與 `/dashboard/dashboard` 照 #740、#741、#1264、#1267 的裁定更新（[Issue #1263](https://github.com/label-suite/label-suite/issues/1263)）：九種通知各自的收件者與去向，`task_roles` 可以疊加；新增共用參數 `sim_notifications` 與儀表板的 `alerts`；「快速繼續」開最新未完成的那一筆；在標記模組裡點「標記作業」沿用當下的網址。 |
 | 1.7.4 | 2026-12-23 | `/annotation/annotation-workspace` 照 #779、#1228、#1229、#781 與 #1236 的裁定更新（[Issue #1230](https://github.com/label-suite/label-suite/issues/1230)）：`sim_state` 新增審核員與專案負責人視角的值，以及 `version_conflict`、`dialogue_prefill`；模擬狀態的審核、仲裁與收尾也只留在記憶體；另加 `pair_dispute`、`finalized_excluded`、`finalized_custom`、`exception_settled`。 |
 | 1.7.3 | 2026-12-23 | `/dataset/dataset-analysis-list` 照 #738 的裁定更新（[Issue #1256](https://github.com/label-suite/label-suite/issues/1256)）：`view` 新增 `skeleton`；`page` 無效或超出最後一頁時回第 1 頁；點列直接導頁，沒有提示。 |
 | 1.7.2 | 2026-12-23 | `/dataset/dataset-analysis-detail` 照 #782、#783 的裁定更新（[Issue #1250](https://github.com/label-suite/label-suite/issues/1250)）：只有專案負責人進得來，已封存的任務導回列表；`s_state` 與 `q_state` 新增 `loading`、`denied`；新增示範任務 `T110`～`T117`。 |
