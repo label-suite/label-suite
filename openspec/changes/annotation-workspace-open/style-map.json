@@ -100,34 +100,12 @@
         {
           "name": "目前那一列",
           "prototype": ".sample-item.active",
-          "frontend": "[data-testid=ws-sample-item][aria-current]",
-          "exceptions": [
-            {
-              "id": "W5",
-              "properties": {
-                "color": {
-                  "light": "rgb(30 27 75)",
-                  "dark": "rgb(226 232 240)"
-                }
-              }
-            }
-          ]
+          "frontend": "[data-testid=ws-sample-item][aria-current]"
         },
         {
           "name": "其他列",
           "prototype": ".sample-item:not(.active) >> nth=0",
-          "frontend": "[data-testid=ws-sample-item]:not([aria-current]) >> nth=0",
-          "exceptions": [
-            {
-              "id": "W5",
-              "properties": {
-                "color": {
-                  "light": "rgb(30 27 75)",
-                  "dark": "rgb(226 232 240)"
-                }
-              }
-            }
-          ]
+          "frontend": "[data-testid=ws-sample-item]:not([aria-current]) >> nth=0"
         },
         {
           "name": "目前那一列的序號",
@@ -385,7 +363,12 @@
       "name": "標記員 試標 390",
       "width": 390,
       "prototype": {
-        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T001&sample_id=sent-001"
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T001&sample_id=sent-001",
+        "steps": [
+          {
+            "click": "#wsMobileDrawerHandle"
+          }
+        ]
       },
       "frontend": {
         "url": "/annotation/annotation-list?entry=nav",
@@ -395,6 +378,9 @@
           },
           {
             "click": "[data-testid=annotation-row-edit] >> nth=0"
+          },
+          {
+            "click": "[data-testid=ws-guideline-drawer-handle]"
           }
         ],
         "path": "/annotation/annotation-workspace"
