@@ -1,0 +1,1008 @@
+{
+  "about": [
+    "One list of source files read by the platform and by the browser (issue #1199).",
+    "backend/tests/unit/dataset/test_reading_cases.py and frontend/src/features/task-management/task-new/dataset/reading-cases.test.ts run every case.",
+    "text is the file as UTF-8, base64 its raw bytes. rows are positions in the record list, from 1. The order of columns is not compared.",
+    "browser is only given when the browser differs from expected: reads means only the platform refuses the file; refused means the browser refuses it, which for an expected error is the same answer.",
+    "All content is made up."
+  ],
+  "cases": [
+    {
+      "name": "array",
+      "text": "[{\"id\":1,\"text\":\"句子 1\",\"label\":\"neg\",\"meta\":{\"source\":\"sample\"}},{\"id\":2,\"text\":\"句子 2\",\"label\":\"pos\",\"meta\":{\"source\":\"sample\"}},{\"id\":3,\"text\":\"句子 3\",\"label\":\"neg\",\"meta\":{\"source\":\"sample\"}},{\"id\":4,\"text\":\"句子 4\",\"label\":\"pos\",\"meta\":{\"source\":\"sample\"}},{\"id\":5,\"text\":\"句子 5\",\"label\":\"neg\",\"meta\":{\"source\":\"sample\"}}]",
+      "rowSource": [],
+      "expected": {
+        "count": 5,
+        "rows": [1, 2, 3, 4, 5],
+        "columns": ["id", "text", "label", "meta"],
+        "missing": {
+          "id": 0,
+          "text": 0,
+          "label": 0,
+          "meta": 0
+        }
+      }
+    },
+    {
+      "name": "nestedTwoSources",
+      "text": "{\"train\":[{\"id\":1,\"text\":\"訓練 1\",\"label\":\"pos\"},{\"id\":2,\"text\":\"訓練 2\",\"label\":\"pos\"},{\"id\":3,\"text\":\"訓練 3\",\"label\":\"pos\"}],\"test\":[{\"id\":4,\"text\":\"測試 4\",\"label\":\"neg\"},{\"id\":5,\"text\":\"測試 5\",\"label\":\"neg\"}]}",
+      "rowSource": ["train"],
+      "expected": {
+        "count": 3,
+        "rows": [1, 2, 3],
+        "columns": ["id", "text", "label"],
+        "missing": {
+          "id": 0,
+          "text": 0,
+          "label": 0
+        }
+      }
+    },
+    {
+      "name": "jsonl",
+      "note": "A blank line is not a position, so the rows are 1 to 3.",
+      "text": "{\"id\":1,\"text\":\"一\"}\n{\"id\":2,\"text\":\"二\"}\n\n{\"id\":3,\"text\":\"三\"}\n",
+      "rowSource": [],
+      "expected": {
+        "count": 3,
+        "rows": [1, 2, 3],
+        "columns": ["id", "text"],
+        "missing": {
+          "id": 0,
+          "text": 0
+        }
+      }
+    },
+    {
+      "name": "bom",
+      "base64": "77u/W3siaWQiOjEsInRleHQiOiLnlLIifSx7ImlkIjoyLCJ0ZXh0Ijoi5LmZIn1d",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["id", "text"],
+        "missing": {
+          "id": 0,
+          "text": 0
+        }
+      }
+    },
+    {
+      "name": "replacementChar",
+      "text": "[{\"id\":1,\"text\":\"a�b\"},{\"id\":2,\"text\":\"c\"}]",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["id", "text"],
+        "missing": {
+          "id": 0,
+          "text": 0
+        }
+      }
+    },
+    {
+      "name": "big5",
+      "base64": "W3siaWQiOjEsInRleHQiOiKkpKTlIn0seyJpZCI6MiwidGV4dCI6IqSkpOUifV0=",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "not_utf8",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "noRecords",
+      "text": "{\"title\":\"x\",\"count\":3}",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "record_source_missing",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "oneRecord",
+      "text": "[{\"id\":1,\"text\":\"only\"}]",
+      "rowSource": [],
+      "expected": {
+        "count": 1,
+        "rows": [1],
+        "columns": ["id", "text"],
+        "missing": {
+          "id": 0,
+          "text": 0
+        }
+      }
+    },
+    {
+      "name": "twoRecords",
+      "text": "[{\"id\":1,\"text\":\"first\"},{\"id\":2,\"text\":\"second\"}]",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["id", "text"],
+        "missing": {
+          "id": 0,
+          "text": 0
+        }
+      }
+    },
+    {
+      "name": "differentColumns",
+      "text": "[{\"id\":1,\"body\":\"內文 1\"},{\"id\":2,\"body\":\"內文 2\"},{\"id\":3,\"body\":\"內文 3\"}]",
+      "rowSource": [],
+      "expected": {
+        "count": 3,
+        "rows": [1, 2, 3],
+        "columns": ["id", "body"],
+        "missing": {
+          "id": 0,
+          "body": 0
+        }
+      }
+    },
+    {
+      "name": "missingValues",
+      "text": "[{\"id\":1,\"text\":\"a\"},{\"id\":2,\"text\":\"b\",\"note\":null},{\"id\":3,\"text\":\"c\",\"note\":\"\"},{\"id\":4,\"text\":\"d\",\"note\":\"   \"},{\"id\":5,\"text\":\"e\",\"note\":[]},{\"id\":6,\"text\":\"f\",\"note\":{}},{\"id\":7,\"text\":\"g\",\"note\":0},{\"id\":8,\"text\":\"h\",\"note\":false}]",
+      "rowSource": [],
+      "expected": {
+        "count": 8,
+        "rows": [1, 2, 3, 4, 5, 6, 7, 8],
+        "columns": ["id", "text", "note"],
+        "missing": {
+          "id": 0,
+          "text": 0,
+          "note": 6
+        }
+      }
+    },
+    {
+      "name": "mixedType",
+      "text": "[{\"id\":1,\"value\":\"one\"},{\"id\":2,\"value\":2}]",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["id", "value"],
+        "missing": {
+          "id": 0,
+          "value": 0
+        }
+      }
+    },
+    {
+      "name": "cues",
+      "text": "[{\"text\":\"t1\",\"content\":\"c1\",\"gold_label\":\"pos\",\"answer\":\"yes\",\"gold_entities\":[{\"start\":0,\"end\":1}],\"context\":\"ctx1\"},{\"text\":\"t2\",\"content\":\"c2\",\"gold_label\":\"pos\",\"answer\":\"yes\",\"gold_entities\":[{\"start\":0,\"end\":1}],\"context\":\"ctx2\"}]",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["text", "content", "gold_label", "answer", "gold_entities", "context"],
+        "missing": {
+          "text": 0,
+          "content": 0,
+          "gold_label": 0,
+          "answer": 0,
+          "gold_entities": 0,
+          "context": 0
+        }
+      }
+    },
+    {
+      "name": "dialogue",
+      "text": "[{\"id\":1,\"turns\":[{\"text\":\"第 1 段開場\",\"speaker\":\"A\",\"turn_id\":1,\"reply_to\":\"0\"},{\"text\":\"回應\",\"speaker\":\"B\",\"turn_id\":2,\"reply_to\":null}]},{\"id\":2,\"turns\":[{\"text\":\"第 2 段開場\",\"speaker\":\"A\",\"turn_id\":1,\"reply_to\":\"0\"},{\"text\":\"回應\",\"speaker\":\"B\",\"turn_id\":2,\"reply_to\":null}]},{\"id\":3,\"turns\":[{\"text\":\"第 3 段開場\",\"speaker\":\"A\",\"turn_id\":1,\"reply_to\":\"0\"},{\"text\":\"回應\",\"speaker\":\"B\",\"turn_id\":2,\"reply_to\":null}]}]",
+      "rowSource": [],
+      "expected": {
+        "count": 3,
+        "rows": [1, 2, 3],
+        "columns": ["id", "turns"],
+        "missing": {
+          "id": 0,
+          "turns": 0
+        }
+      }
+    },
+    {
+      "name": "dialogueNoReply",
+      "text": "[{\"id\":1,\"turns\":[{\"text\":\"第 1 則\",\"tags\":[\"x\"]},{\"text\":\"回覆\",\"tags\":[]}]},{\"id\":2,\"turns\":[{\"text\":\"第 2 則\",\"tags\":[\"x\"]},{\"text\":\"回覆\",\"tags\":[]}]},{\"id\":3,\"turns\":[{\"text\":\"第 3 則\",\"tags\":[\"x\"]},{\"text\":\"回覆\",\"tags\":[]}]}]",
+      "rowSource": [],
+      "expected": {
+        "count": 3,
+        "rows": [1, 2, 3],
+        "columns": ["id", "turns"],
+        "missing": {
+          "id": 0,
+          "turns": 0
+        }
+      }
+    },
+    {
+      "name": "longTitle",
+      "text": "[{\"id\":1,\"text\":\"標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題標題\"},{\"id\":2,\"text\":\"\"}]",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["id", "text"],
+        "missing": {
+          "id": 0,
+          "text": 1
+        }
+      }
+    },
+    {
+      "name": "whitespaceOnlyValues",
+      "note": "Only what JavaScript trims is missing; the file and unit separators are values.",
+      "text": "[{\"v\":\"\\u0009\\u000a\\u000b\\u000c\\u000d\\u0020\\u00a0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff\"},{\"v\":\"\\u001c\\u001d\\u001e\\u001f\"},{\"v\":\"\\u0085\"},{\"v\":\"\\u200b\"},{\"v\":\"\\u180e\"}]",
+      "rowSource": [],
+      "expected": {
+        "count": 5,
+        "rows": [1, 2, 3, 4, 5],
+        "columns": ["v"],
+        "missing": {
+          "v": 1
+        }
+      }
+    },
+    {
+      "name": "indentedDocument",
+      "text": "\n [\r\n\t{ \"a\" : 1 ,\n \"b\" : [ 1 , 2 ] } ,\n {\"b\":[ ]}\n ]\r\n \t",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["a", "b"],
+        "missing": {
+          "a": 1,
+          "b": 1
+        }
+      }
+    },
+    {
+      "name": "linesWithCarriageReturns",
+      "text": "{\"a\":1}\r\n{\"a\":2}\r\n\r\n  \t\r\n{\"a\":3}\r\n",
+      "rowSource": [],
+      "expected": {
+        "count": 3,
+        "rows": [1, 2, 3],
+        "columns": ["a"],
+        "missing": {
+          "a": 0
+        }
+      }
+    },
+    {
+      "name": "blankLinesOfOtherSpaces",
+      "note": "A line of non-breaking spaces is blank although JSON has no such white space.",
+      "text": "{\"a\":1}\n\u00a0\u3000\n\ufeff\n{\"a\":2}\n",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["a"],
+        "missing": {
+          "a": 0
+        }
+      }
+    },
+    {
+      "name": "oneLineThenOtherSpaces",
+      "note": "The whole file is not JSON because of the last line, so it is read by line.",
+      "text": "{\"a\":1}\n\u00a0\n",
+      "rowSource": [],
+      "expected": {
+        "count": 1,
+        "rows": [1],
+        "columns": ["a"],
+        "missing": {
+          "a": 0
+        }
+      }
+    },
+    {
+      "name": "otherSpacesThenLines",
+      "text": "\u3000\n[1]\n{\"a\":1}\n",
+      "rowSource": [],
+      "expected": {
+        "count": 1,
+        "rows": [2],
+        "columns": ["a"],
+        "missing": {
+          "a": 0
+        }
+      }
+    },
+    {
+      "name": "lineStartingWithOtherSpace",
+      "text": "{\"a\":1}\n\u00a0{\"a\":2}\n",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": 2
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "lineOfFileSeparator",
+      "text": "{\"a\":1}\n\u001c\n{\"a\":2}\n",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": 2
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "twoByteOrderMarks",
+      "base64": "77u/77u/W3siYSI6MX1d",
+      "rowSource": [],
+      "expected": {
+        "count": 1,
+        "rows": [1],
+        "columns": ["a"],
+        "missing": {
+          "a": 0
+        }
+      }
+    },
+    {
+      "name": "threeByteOrderMarks",
+      "base64": "77u/77u/77u/W3siYSI6MX1d",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "oneObjectOnOneLine",
+      "note": "A single line is a whole document, and its root is not a list.",
+      "text": "{\"a\":1}\n",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "record_source_missing",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "linesOfArrays",
+      "text": "[{\"a\":1}]\n{\"b\":2}\n",
+      "rowSource": [],
+      "expected": {
+        "count": 1,
+        "rows": [2],
+        "columns": ["b"],
+        "missing": {
+          "b": 0
+        }
+      }
+    },
+    {
+      "name": "lineAsSource",
+      "text": "{\"data\":[{\"a\":1},{\"a\":2}]}\n{\"data\":[{\"b\":1}]}\n",
+      "rowSource": [0, "data"],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["a"],
+        "missing": {
+          "a": 0
+        }
+      }
+    },
+    {
+      "name": "brokenDocument",
+      "text": "[{\"a\":1},{\"a\":2}",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "brokenLine",
+      "text": "{\"a\":1}\n{\"a\":2}\n{\"a\":\n{\"a\":4}\nnope\n",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": 3
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "valueSpanningLines",
+      "text": "{\"a\":1}\n{\"a\":\n2}\n",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": 2
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "textAfterDocument",
+      "text": "[\n{\"a\":1}\n] x",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "trailingComma",
+      "text": "[{\"a\":1},]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "singleQuotes",
+      "text": "[{'a':1}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "leadingZero",
+      "text": "[{\"a\":01}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "rawControlCharacter",
+      "text": "[{\"a\":\"x\u0001\"}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "brokenEscape",
+      "text": "[{\"a\":\"\\ud83\"}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "empty",
+      "text": "",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "onlyBlanks",
+      "text": " \r\n\t\u3000\n",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "truncatedCharacter",
+      "base64": "W3siYSI6IuS4In1d",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "not_utf8",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "encodedSurrogate",
+      "base64": "W3siYSI6Iu2ggCJ9XQ==",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "not_utf8",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "arrayPosition",
+      "text": "[[{\"a\":0}],[{\"b\":1},{\"b\":2}],[{\"c\":3}]]",
+      "rowSource": [1],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["b"],
+        "missing": {
+          "b": 0
+        }
+      }
+    },
+    {
+      "name": "keysWithSlashAndTilde",
+      "text": "{\"data\":{\"a/b\":[{\"x\":1}],\"a~b\":[{\"y\":1}]}}",
+      "rowSource": ["data", "a/b"],
+      "expected": {
+        "count": 1,
+        "rows": [1],
+        "columns": ["x"],
+        "missing": {
+          "x": 0
+        }
+      }
+    },
+    {
+      "name": "escapedSourceKey",
+      "text": "{\"d\\u0061ta\":[{\"x\":1}]}",
+      "rowSource": ["data"],
+      "expected": {
+        "count": 1,
+        "rows": [1],
+        "columns": ["x"],
+        "missing": {
+          "x": 0
+        }
+      }
+    },
+    {
+      "name": "skippedSiblings",
+      "note": "Outside the records only the grammar is checked.",
+      "text": "{\"meta\":{\"a\":[1,{\"b\":[]}],\"a\":\"twice\",\"n\":1e400},\"data\":[{\"x\":1}],\"rest\":[[],[[]],{\"y\":\"]}\"}]}",
+      "rowSource": ["data"],
+      "expected": {
+        "count": 1,
+        "rows": [1],
+        "columns": ["x"],
+        "missing": {
+          "x": 0
+        }
+      }
+    },
+    {
+      "name": "sourceIsNotThere",
+      "text": "{\"data\":[{\"a\":1}]}",
+      "rowSource": ["toString"],
+      "expected": {
+        "error": {
+          "code": "record_source_missing",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "sourceIsNoList",
+      "text": "{\"data\":{\"a\":1}}",
+      "rowSource": ["data"],
+      "expected": {
+        "error": {
+          "code": "record_source_missing",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "numberIntoAnObject",
+      "text": "{\"0\":[{\"a\":1}]}",
+      "rowSource": [0],
+      "expected": {
+        "error": {
+          "code": "record_source_missing",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "keyIntoAList",
+      "text": "[[{\"a\":1}]]",
+      "rowSource": ["0"],
+      "expected": {
+        "error": {
+          "code": "record_source_missing",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "positionPastTheEnd",
+      "text": "[[{\"a\":1}]]",
+      "rowSource": [1],
+      "expected": {
+        "error": {
+          "code": "record_source_missing",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "brokenSibling",
+      "text": "{\"data\":[{\"a\":1}],\"rest\":[1,}",
+      "rowSource": ["data"],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "notObjects",
+      "text": "[{\"a\":1},\"text\",{\"a\":2},null,[{\"a\":3}],1.5,{\"a\":4}]",
+      "rowSource": [],
+      "expected": {
+        "count": 3,
+        "rows": [1, 3, 7],
+        "columns": ["a"],
+        "missing": {
+          "a": 0
+        }
+      }
+    },
+    {
+      "name": "lineNotObjects",
+      "text": "1\n{\"a\":1}\n[{\"a\":2}]\n\n\"x\"\n{\"a\":3}\n",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [2, 5],
+        "columns": ["a"],
+        "missing": {
+          "a": 0
+        }
+      }
+    },
+    {
+      "name": "emptyArray",
+      "text": "[]",
+      "rowSource": [],
+      "expected": {
+        "count": 0,
+        "rows": [],
+        "columns": [],
+        "missing": {}
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "noObjects",
+      "text": "[1,\"a\",null,[]]",
+      "rowSource": [],
+      "expected": {
+        "count": 0,
+        "rows": [],
+        "columns": [],
+        "missing": {}
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "emptyNestedArray",
+      "text": "{\"data\":[]}",
+      "rowSource": ["data"],
+      "expected": {
+        "count": 0,
+        "rows": [],
+        "columns": [],
+        "missing": {}
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "emptyRecord",
+      "text": "[{},{\"a\":1}]",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["a"],
+        "missing": {
+          "a": 1
+        }
+      }
+    },
+    {
+      "name": "missingByAbsence",
+      "text": "[{\"a\":1},{\"b\":\"x\"},{\"a\":null,\"b\":[[]]},{\"b\":\"0\"}]",
+      "rowSource": [],
+      "expected": {
+        "count": 4,
+        "rows": [1, 2, 3, 4],
+        "columns": ["a", "b"],
+        "missing": {
+          "a": 3,
+          "b": 1
+        }
+      }
+    },
+    {
+      "name": "loneSurrogates",
+      "text": "[{\"a\":\"\\ud800\"},{\"a\":\"\\udc00\\ud800\"},{\"\\ud801\":1,\"a\":\"\"}]",
+      "rowSource": [],
+      "expected": {
+        "count": 3,
+        "rows": [1, 2, 3],
+        "columns": ["a", "\ud801"],
+        "missing": {
+          "a": 1,
+          "\ud801": 2
+        }
+      }
+    },
+    {
+      "name": "nullCharacter",
+      "text": "[{\"a\":\"\\u0000\"},{\"a\\u0000b\":1}]",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["a", "a\u0000b"],
+        "missing": {
+          "a": 1,
+          "a\u0000b": 1
+        }
+      }
+    },
+    {
+      "name": "numbers",
+      "text": "[{\"n\":-0},{\"n\":1.10},{\"n\":1E5},{\"n\":0.000000000000000000001},{\"n\":1.7976931348623157e308},{\"n\":12345678901234567890123},{\"n\":1e-400}]",
+      "rowSource": [],
+      "expected": {
+        "count": 7,
+        "rows": [1, 2, 3, 4, 5, 6, 7],
+        "columns": ["n"],
+        "missing": {
+          "n": 0
+        }
+      }
+    },
+    {
+      "name": "charactersAcrossBuffers",
+      "text": "[{\"漢字欄位\":\"😀漢é a\",\"n\":1234567890123},{\"漢字欄位\":\"\\ud83d\\ude00\\\"\\\\\",\"n\":-12.5e-3}]",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["漢字欄位", "n"],
+        "missing": {
+          "漢字欄位": 0,
+          "n": 0
+        }
+      }
+    },
+    {
+      "name": "lineSeparatorsInText",
+      "text": "[{\"a\":\"x\u2028y\u2029z\u0085\"}]",
+      "rowSource": [],
+      "expected": {
+        "count": 1,
+        "rows": [1],
+        "columns": ["a"],
+        "missing": {
+          "a": 0
+        }
+      }
+    },
+    {
+      "name": "duplicateColumn",
+      "text": "[{\"a\":1},{\"a\":1,\"b\":2,\"a\":3}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": 2
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "duplicateEscapedColumn",
+      "text": "[{\"a\":1,\"\\u0061\":2}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": 1
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "duplicateNestedField",
+      "text": "[{\"x\":[{\"y\":{\"b\":1,\"b\":2}}]}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": 1
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "duplicateSourceKey",
+      "text": "{\"data\":[{\"a\":1}],\"data\":[{\"a\":2}]}",
+      "rowSource": ["data"],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": null
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "numberTooLarge",
+      "text": "[{\"n\":1},{\"n\":2},{\"n\":[1e400]}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "unsupported_number",
+          "row": 3
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "negativeNumberTooLarge",
+      "text": "[{\"n\":-1e999}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "unsupported_number",
+          "row": 1
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "integerPastDouble",
+      "text": "[{\"n\":1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "unsupported_number",
+          "row": 1
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "integerOfManyDigits",
+      "text": "[{\"n\":99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "unsupported_number",
+          "row": 1
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "notANumber",
+      "note": "Not JSON for the browser.",
+      "text": "[{\"n\":NaN}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "unsupported_number",
+          "row": 1
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "infinityInALine",
+      "note": "Not JSON for the browser.",
+      "text": "{\"n\":1}\n{\"n\":-Infinity}\n",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "unsupported_number",
+          "row": 2
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "notANumberOutside",
+      "text": "{\"m\":NaN,\"data\":[{\"a\":1}]}",
+      "rowSource": ["data"],
+      "expected": {
+        "error": {
+          "code": "invalid_json",
+          "row": null
+        }
+      },
+      "browser": "refused"
+    },
+    {
+      "name": "deepest",
+      "note": "One hundred levels, counting the record.",
+      "text": "[{\"a\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}]",
+      "rowSource": [],
+      "expected": {
+        "count": 1,
+        "rows": [1],
+        "columns": ["a"],
+        "missing": {
+          "a": 0
+        }
+      }
+    },
+    {
+      "name": "tooDeep",
+      "text": "[{\"a\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "too_deep",
+          "row": 1
+        }
+      },
+      "browser": "reads"
+    }
+  ]
+}
