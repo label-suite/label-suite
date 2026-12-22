@@ -363,6 +363,33 @@
     }
   }
 
+  /* 每一條完整路徑的正例次數：設定裡的每個節點都算一條，沒有被直接選過的是 0，不併入子孫的次數。 */
+  function labelCounts(groups, options, fallbackNames) {
+    var counts = Object.create(null);
+    var paths = [];
+    function add(path) {
+      var key = path.join(KEY_SEPARATOR);
+      if (counts[key] !== undefined) return;
+      counts[key] = 0;
+      paths.push(path);
+    }
+    function walk(level, parents) {
+      (level || []).forEach(function (option) {
+        var path = parents.concat(option.id || option.name);
+        add(path);
+        walk(option.children, path);
+      });
+    }
+    walk(options, []);
+    countLabels(groups).rows.forEach(function (row) {
+      add(row.path);
+      counts[row.path.join(KEY_SEPARATOR)] = row.count;
+    });
+    return paths.map(function (path) {
+      return { name: pathText(path, options, fallbackNames), count: counts[path.join(KEY_SEPARATOR)] };
+    });
+  }
+
   var RENDERERS = { multi_label: renderMultiLabel, multi_dim: renderMultiDim };
 
   global.LabelSuiteDatasetDetailStats = {
@@ -370,5 +397,6 @@
     render: function (type, root, context) {
       if (RENDERERS[type]) RENDERERS[type](root, context);
     },
+    labelCounts: labelCounts,
   };
 }(window));

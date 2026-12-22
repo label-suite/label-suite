@@ -3545,6 +3545,72 @@
       "status": "moved",
       "issue": 785,
       "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "02-01-S113",
+      "status": "moved",
+      "issue": 741,
+      "note": "Added by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S114",
+      "status": "moved",
+      "issue": 741,
+      "note": "Added by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S115",
+      "status": "moved",
+      "issue": 741,
+      "note": "Added by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S24",
+      "status": "moved",
+      "issue": 741,
+      "note": "Rewritten by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S30",
+      "status": "moved",
+      "issue": 741,
+      "note": "Rewritten by a spec change (#1268); no test yet. #741 builds the live count of tasks awaiting IAA confirmation."
+    },
+    {
+      "id": "03-03-S224",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1258 builds the table of unassigned annotation work."
+    },
+    {
+      "id": "03-03-S233",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1258 builds the progress figures of a round."
+    },
+    {
+      "id": "04-01-S78",
+      "status": "moved",
+      "issue": 775,
+      "note": "Rewritten by a spec change (#1268); no test yet. #775 builds the annotator's list and its text summary."
+    },
+    {
+      "id": "04-01-S79",
+      "status": "moved",
+      "issue": 775,
+      "note": "Rewritten by a spec change (#1268); no test yet. #775 builds the annotator's list and its text summary."
+    },
+    {
+      "id": "04-02-S15",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1228 builds the reviewer's breadcrumb."
+    },
+    {
+      "id": "04-02-S239",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1228 builds the grouped left column of the reviewer."
     }
   ]
 }
