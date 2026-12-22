@@ -1,28 +1,29 @@
 ---
 title: '問題回報'
-description: '登入的使用者在任何一頁回報系統問題，可以附上一段操作錄製；系統把回報轉成議題追蹤上的一張單，回報者在「我的回報」看處理狀態。'
+description: '登入的使用者在任何一頁回報系統問題，可以附上一段操作錄製與截圖；系統把回報轉成議題追蹤上的一張單，回報者在「我的回報」看處理狀態。'
 category: '規格書'
-tags: [規格書, 共用介面, 已定案]
+tags: [規格書, 共用介面, 草稿]
 createdAt: '2026-12-14'
-updatedAt: '2026-12-16'
+updatedAt: '2026-12-22'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 07-05 問題回報
 
-:badge[已定案]{variant="success"} :badge[共用介面]{variant="neutral"}
+:badge[草稿]{variant="warning"} :badge[變更 #1160]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1160"} :badge[共用介面]{variant="neutral"}
 
-> 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)，維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q25）。**沒有舊來源**，不走搬移流程，所以沒有「附錄：舊編號對照」。
+> 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)，維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q25）；截圖的規則來自 [#1160](https://github.com/label-suite/label-suite/issues/1160)，維護者 2026-12-22 裁定（Q26）。**沒有舊來源**，不走搬移流程，所以沒有「附錄：舊編號對照」。
 > 參考畫面：回報視窗沒有獨立頁面，畫面以 `design/prototype/pages/shared/issue-report.js` 與 `issue-report.css` 為準，原型由 [#1073](https://github.com/label-suite/label-suite/issues/1073) 補上（[§已確認決議](#已確認決議) Q21）；§規格 開頭嵌入的是儀表板，按側欄的「回報問題」即可打開。
-> 相關規格：[規格 07-01 側欄導覽](./01-sidebar.mdx)（入口與追蹤碼那一行）、[規格 07-02 工作頁籤](./02-workspace-tabs.mdx)、[規格 06-03 回報管理](../06-admin/03-report-management.mdx)（系統管理員查看、回放、重送與刪除錄製）
+> 相關規格：[規格 07-01 側欄導覽](./01-sidebar.mdx)（入口與追蹤碼那一行）、[規格 07-02 工作頁籤](./02-workspace-tabs.mdx)、[規格 06-03 回報管理](../06-admin/03-report-management.mdx)（系統管理員查看、回放、重送、刪除錄製與截圖）
 
 ## 目標
 
 - 讓 :ref[平台成員]{id="term.platform-member"} 與 :ref[系統管理員]{id="term.system-admin"} 在遇到問題的那一頁就能回報，不用另外寫信或找人轉達
-- 讓回報附上一段:ref[操作錄製]{id="term.operation-recording"}與:ref[追蹤碼]{id="term.trace-code"}，處理的人不必再回頭問「你按了什麼、在哪一頁」
+- 讓回報附上一段:ref[操作錄製]{id="term.operation-recording"}<mark>、截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>與:ref[追蹤碼]{id="term.trace-code"}，處理的人不必再回頭問「你按了什麼、在哪一頁」
 - 讓回報者在「我的回報」看到自己的回報處理到哪裡
-- 錄製與回報不讓任何人看到他本來看不到的資料：任務資料的內容一律不錄，:ref[標準答案]{id="term.ground-truth"}更不會出現在錄製或議題追蹤上
+- <mark>錄製</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>不讓任何人看到他本來看不到的資料：任務資料的內容一律不錄，:ref[標準答案]{id="term.ground-truth"}更不會出現在錄製或議題追蹤上
+- <mark>截圖可能拍到任務資料或標準答案，所以要經回報者同意才能送出，只有回報者本人與系統管理員看得到，也不送到議題追蹤</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
 
 ## 使用角色
 
@@ -37,8 +38,8 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 | :ref[平台成員]{id="term.platform-member"} | R／C (o) | [PRD §權限矩陣](../00-prd.mdx#權限矩陣)「07 問題回報」給平台成員 `R/C (o)`（[§已確認決議](#已確認決議) Q22） |
 | :ref[系統管理員]{id="term.system-admin"} | R／C (o) | 同一列給系統管理員 `R/C (o)` |
 
-- 兩種系統角色在這一頁做的事一樣：回報、看自己的回報、回放自己的錄製。不能修改或刪除已送出的回報
-- 系統管理員看**所有人**的回報、回放、重送與刪除錄製，寫在[規格 06-03 回報管理](../06-admin/03-report-management.mdx)，不在這一頁
+- 兩種系統角色在這一頁做的事一樣：回報、看自己的回報、回放自己的錄製<mark>、看自己的截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>。不能修改或刪除已送出的回報
+- 系統管理員看**所有人**的回報、回放、重送、刪除錄製<mark>與截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>，寫在[規格 06-03 回報管理](../06-admin/03-report-management.mdx)，不在這一頁
 - 任務角色不影響能不能回報。回報會自動附上回報當下所在任務的:ref[任務角色]{id="term.task-role"}，只當作資訊，不是權限
 - 沒有登入的人不能回報（[§已確認決議](#已確認決議) Q2）
 
@@ -53,8 +54,8 @@ prompt: |
   泳道：平台成員或系統管理員、系統（議題追蹤不是角色，開單與讀回狀態畫在「系統」泳道）
   流程：
     錄製操作：觸發 回報者想讓處理的人看到問題是怎麼發生的；主流程 按「錄製操作」→ 系統顯示錄製說明 → 按「開始錄製」→ 視窗收起、錄製中 → 重現問題 → 按「停止」→ 重開視窗並附上錄製；A1 在錄製說明按「取消」→ 回到表單；A2 錄滿 5 分鐘 → 自動停止並附上錄製；A3 重新整理 → 接續錄製，回到第 3 步；E1 登出或關閉分頁 → 錄製捨棄；結果 表單附上一段錄製，送出前可以回放、重錄或移除
-    送出回報：觸發 回報者填好表單；主流程 按「送出」→ 系統檢查必填與次數 → 存下回報、顯示「已收到回報」與編號、狀態「等待送出」→ 系統在議題追蹤開一張單 → 狀態變成「已送出」；E1 必填沒填 → 欄位下方提示，回到第 1 步；E2 一小時內已回報 10 筆 → 顯示「回報太頻繁」，內容保留；E3 議題追蹤沒有回應 → 回報照存，狀態維持「等待送出」，系統稍後自動再送；結果 回報存在系統，議題追蹤上有一張只有標題、回報編號與連結的單
-    查看我的回報：觸發 回報者想知道自己的回報處理到哪裡；主流程 切到「我的回報」→ 系統列出自己的回報與最新狀態 → 點一筆看內容並回放錄製；A1 還沒有任何回報 → 顯示空狀態；E1 議題追蹤沒有回應 → 顯示上次的狀態與「狀態暫時無法更新」，回到第 2 步；結果 回報者看得到每一筆的狀態，狀態改變不另外通知
+    送出回報：觸發 回報者填好表單；主流程 按「送出」→ 系統檢查必填與次數 → 存下回報、顯示「已收到回報」與編號、狀態「等待送出」→ 系統在議題追蹤開一張單 → 狀態變成「已送出」；E1 必填沒填，或附了截圖卻沒勾同意 → 欄位下方提示，回到第 1 步；E2 一小時內已回報 10 筆 → 顯示「回報太頻繁」，內容保留；E3 議題追蹤沒有回應 → 回報照存，狀態維持「等待送出」，系統稍後自動再送；結果 回報存在系統，議題追蹤上有一張只有標題、回報編號與連結的單
+    查看我的回報：觸發 回報者想知道自己的回報處理到哪裡；主流程 切到「我的回報」→ 系統列出自己的回報與最新狀態 → 點一筆看內容、截圖並回放錄製；A1 還沒有任何回報 → 顯示空狀態；E1 議題追蹤沒有回應 → 顯示上次的狀態與「狀態暫時無法更新」，回到第 2 步；結果 回報者看得到每一筆的狀態，狀態改變不另外通知
   走查對應：依驗收標準的 Scenario 名稱
 caption: 切換流程看不同情境；選「逐步走查」依序看主流程、替代與例外流程
 status: generated
@@ -63,7 +64,7 @@ status: generated
 import GeneratedFrame from '@/components/GeneratedFrame.astro'
 import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-flow'
 
-<GeneratedFrame id="spec-07-05-issue-report-flow" type="motion" prompt={"骨架：.claude/skills/spec-writing/references/flow-skeleton.tsx（複製後只改【流程】）。\n核心洞察：回報者只管描述問題，必要時錄一段操作；系統負責把追蹤碼、角色、頁面帶上，再轉成議題追蹤上的一張單，議題的狀態再回到「我的回報」。\n泳道：平台成員或系統管理員、系統（議題追蹤不是角色，開單與讀回狀態畫在「系統」泳道）\n流程：\n  錄製操作：觸發 回報者想讓處理的人看到問題是怎麼發生的；主流程 按「錄製操作」→ 系統顯示錄製說明 → 按「開始錄製」→ 視窗收起、錄製中 → 重現問題 → 按「停止」→ 重開視窗並附上錄製；A1 在錄製說明按「取消」→ 回到表單；A2 錄滿 5 分鐘 → 自動停止並附上錄製；A3 重新整理 → 接續錄製，回到第 3 步；E1 登出或關閉分頁 → 錄製捨棄；結果 表單附上一段錄製，送出前可以回放、重錄或移除\n  送出回報：觸發 回報者填好表單；主流程 按「送出」→ 系統檢查必填與次數 → 存下回報、顯示「已收到回報」與編號、狀態「等待送出」→ 系統在議題追蹤開一張單 → 狀態變成「已送出」；E1 必填沒填 → 欄位下方提示，回到第 1 步；E2 一小時內已回報 10 筆 → 顯示「回報太頻繁」，內容保留；E3 議題追蹤沒有回應 → 回報照存，狀態維持「等待送出」，系統稍後自動再送；結果 回報存在系統，議題追蹤上有一張只有標題、回報編號與連結的單\n  查看我的回報：觸發 回報者想知道自己的回報處理到哪裡；主流程 切到「我的回報」→ 系統列出自己的回報與最新狀態 → 點一筆看內容並回放錄製；A1 還沒有任何回報 → 顯示空狀態；E1 議題追蹤沒有回應 → 顯示上次的狀態與「狀態暫時無法更新」，回到第 2 步；結果 回報者看得到每一筆的狀態，狀態改變不另外通知\n走查對應：依驗收標準的 Scenario 名稱\n"} caption="切換流程看不同情境；選「逐步走查」依序看主流程、替代與例外流程">
+<GeneratedFrame id="spec-07-05-issue-report-flow" type="motion" prompt={"骨架：.claude/skills/spec-writing/references/flow-skeleton.tsx（複製後只改【流程】）。\n核心洞察：回報者只管描述問題，必要時錄一段操作；系統負責把追蹤碼、角色、頁面帶上，再轉成議題追蹤上的一張單，議題的狀態再回到「我的回報」。\n泳道：平台成員或系統管理員、系統（議題追蹤不是角色，開單與讀回狀態畫在「系統」泳道）\n流程：\n  錄製操作：觸發 回報者想讓處理的人看到問題是怎麼發生的；主流程 按「錄製操作」→ 系統顯示錄製說明 → 按「開始錄製」→ 視窗收起、錄製中 → 重現問題 → 按「停止」→ 重開視窗並附上錄製；A1 在錄製說明按「取消」→ 回到表單；A2 錄滿 5 分鐘 → 自動停止並附上錄製；A3 重新整理 → 接續錄製，回到第 3 步；E1 登出或關閉分頁 → 錄製捨棄；結果 表單附上一段錄製，送出前可以回放、重錄或移除\n  送出回報：觸發 回報者填好表單；主流程 按「送出」→ 系統檢查必填與次數 → 存下回報、顯示「已收到回報」與編號、狀態「等待送出」→ 系統在議題追蹤開一張單 → 狀態變成「已送出」；E1 必填沒填，或附了截圖卻沒勾同意 → 欄位下方提示，回到第 1 步；E2 一小時內已回報 10 筆 → 顯示「回報太頻繁」，內容保留；E3 議題追蹤沒有回應 → 回報照存，狀態維持「等待送出」，系統稍後自動再送；結果 回報存在系統，議題追蹤上有一張只有標題、回報編號與連結的單\n  查看我的回報：觸發 回報者想知道自己的回報處理到哪裡；主流程 切到「我的回報」→ 系統列出自己的回報與最新狀態 → 點一筆看內容、截圖並回放錄製；A1 還沒有任何回報 → 顯示空狀態；E1 議題追蹤沒有回應 → 顯示上次的狀態與「狀態暫時無法更新」，回到第 2 步；結果 回報者看得到每一筆的狀態，狀態改變不另外通知\n走查對應：依驗收標準的 Scenario 名稱\n"} caption="切換流程看不同情境；選「逐步走查」依序看主流程、替代與例外流程">
   <Spec0705IssueReportFlow client:visible />
 </GeneratedFrame>
 
@@ -90,16 +91,16 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
     2. 檢查通過 → 系統存下回報，視窗顯示「已收到回報」與回報編號，狀態「等待送出」
     3. 系統在議題追蹤（GitHub）開一張單 → 狀態變成「已送出」
   - 例外流程：
-    - E1（第 1 步）必填欄位沒填 → 欄位下方顯示提示，不送出，回到第 1 步（見 [§卡控機制](#卡控機制)）
+    - E1（第 1 步）必填欄位沒填<mark>，或附了截圖卻沒有勾選同意</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> → 欄位下方顯示提示，不送出，回到第 1 步（見 [§卡控機制](#卡控機制)）
     - E2（第 1 步）這個人一小時內已回報 10 筆 → 顯示「回報太頻繁」，表單內容保留，流程結束（見 [§卡控機制](#卡控機制)）
     - E3（第 3 步）議題追蹤沒有回應 → 回報照存，狀態維持「等待送出」，系統稍後自動再送，送成功後回到第 3 步的結果（見 [§邊界情況](#邊界情況edge-case)）
-  - 結果：回報存在系統裡；議題追蹤上有一張只有標題、回報編號與連結的單，不含錄製、回報者姓名與 Email
+  - 結果：回報存在系統裡；議題追蹤上有一張只有標題、回報編號與連結的單，不含錄製<mark>、截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>、回報者姓名與 Email
 - **查看我的回報**
   - 觸發：回報者想知道自己的回報處理到哪裡
   - 前置條件：回報者已登入
   - 主流程：
     1. 回報者開啟回報視窗，切到「我的回報」 → 系統列出自己的回報，狀態更新到議題追蹤上的最新狀態
-    2. 回報者點一筆 → 顯示這筆的內容，有錄製時可以回放
+    2. 回報者點一筆 → 顯示這筆的內容，有錄製時可以回放<mark>，有截圖時可以放大看</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
   - 替代流程：
     - A1（第 1 步）還沒有任何回報 → 顯示空狀態，流程結束
   - 例外流程：
@@ -171,6 +172,27 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 - 錄製留下的是畫面的版面、按鈕與標題文字、錯誤訊息，以及使用者點了哪裡、在哪個欄位輸入過（不含輸入的內容）
 - 一份回報最多附一段錄製
 
+### 附上截圖
+
+<mark>使用者在「新回報」附上圖片，讓處理的人直接看到畫面。</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>截圖可以不附，也可以和錄製一起附（[§已確認決議](#已確認決議) Q26）。
+
+1. 使用者用下面任何一種方式加入圖片 → 截圖區塊多一張縮圖
+   - 貼上：在「新回報」按 `Ctrl`＋`V`（Mac 是 `⌘`＋`V`）
+   - 選檔：按「選擇圖片」，一次可以選好幾張
+   - 拖放：把圖片拖到截圖區塊
+2. 截圖區塊有圖片時，下方出現勾選框「我同意提供這些截圖，供系統管理員處理這筆回報」，預設沒有勾選
+3. 使用者點一張縮圖 → 在回報視窗裡放大顯示；按「關閉」或 `Esc` 回到表單
+4. 使用者按縮圖上的「移除」 → 這一張不再附上；一張都不剩時，勾選框跟著消失
+
+- 截圖區塊的說明文字是「附上畫面的截圖（選填）。可以貼上、拖放或選擇圖片；PNG、JPEG、WebP，每張不超過 5 MB，最多 5 張。」
+- 有圖片不能加入時，只擋下那一張，其他合格的照常加入；文字見[§卡控機制](#卡控機制)
+- 焦點在文字欄位、剪貼簿裡有文字時，照常貼上文字，不加入截圖
+- 截圖不會像錄製那樣把資料內容變成灰色區塊，拍到什麼就留下什麼；所以只有回報者本人與系統管理員看得到，其他人不論在任務裡是什麼角色都看不到
+- 截圖的保存期限與刪除同[操作錄製](#資料欄位)：保存 90 天後自動刪除，系統管理員可以提早刪除（[規格 06-03 §查看與刪除截圖](../06-admin/03-report-management.mdx#查看與刪除截圖)）
+- 錄製中畫面上出現的截圖，不論縮圖或放大，在錄製裡都是灰色區塊
+- 已加入的截圖與勾選算「已填的內容」：關閉視窗或重新整理都保留；還沒送出就登出或登入狀態失效時捨棄
+- 勾選之後又加入截圖時，勾選要不要保留，見[§待釐清](#待釐清) Q27
+
 ### 送出回報
 
 使用者按「送出」，系統存下回報並轉到議題追蹤。
@@ -182,7 +204,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 
 - 回報編號由系統依序配發，格式是 `R-` 加上流水號，例如 `R-0042`，不會重複
 - 系統在 :ref[議題追蹤]{id="term.issue-tracker"}開的單，標題是「`[類別前綴] 回報編號`」，類別前綴依下表，例如「[Bug] R-0042」（Q25）；內容只有回報編號與一個要登入平台才打得開的回報連結（Q11）。摘要、頁面、問題描述、預期與實際、追蹤碼、角色、瀏覽器與畫面大小這些回報者填的或系統帶入的內容都留在平台，不放上議題追蹤（Q24、Q25）
-- 議題追蹤上的單**不含**錄製、回報者的姓名與 Email（Q11）
+- 議題追蹤上的單**不含**錄製<mark>、截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>、回報者的姓名與 Email（Q11）
 - 議題追蹤上的單另外加上「使用者回報」分類，與開發者自己開的單分得開（Q10）
 
 | 類別 | 議題追蹤的類別前綴與分類 |
@@ -199,7 +221,8 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 1. 使用者切到「我的回報」 → 列出自己的回報，最新的在上面，每列顯示回報編號、摘要、類別、狀態、回報時間
 2. 使用者點一列 → 顯示這筆的完整內容（與送出時相同），以及狀態
 3. 這筆有錄製時，使用者按「回放」 → 在回報視窗裡播放；錄製已超過保存期限時，「回放」換成「錄製已超過保存期限」文字（Q17）；錄製被系統管理員刪除時，換成「錄製已刪除」文字（[規格 06-03 §已確認決議](../06-admin/03-report-management.mdx#已確認決議) Q10）
-4. 使用者按「返回清單」 → 回到第 1 步的清單，捲動位置保留
+4. <mark>這筆有截圖時，顯示每一張的縮圖，點一張就放大顯示；超過保存期限時換成「截圖已超過保存期限」，被系統管理員刪除時換成「截圖已刪除」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
+5. 使用者按「返回清單」 → 回到第 1 步的清單，捲動位置保留
 
 - 只看得到自己的回報；看不到其他人的
 - 不顯示議題追蹤的連結（Q15）
@@ -227,12 +250,14 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 | 追蹤碼 | 選項（多選） | 否 | 這次登入後最近 10 筆帶有追蹤碼的錯誤，預設全選 | 原值 |
 | 其他追蹤碼 | 文字 | 否 | 最多 5 個，以逗號或換行分開；每個都要符合追蹤碼的格式 | 原值 |
 | 錄製 | 檔案 | 否 | 最多一段、最長 5 分鐘；不含任何資料內容與輸入的文字；保存 90 天後自動刪除（Q17）；系統管理員可以提早刪除 | 可回放，保存期限過後顯示「錄製已超過保存期限」，被刪除後顯示「錄製已刪除」 |
+| <mark>截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | 檔案（多個） | 否 | PNG、JPEG、WebP；每張不超過 5 MB，最多 5 張；保存期限與提早刪除同錄製 | 可以放大看，保存期限過後顯示「截圖已超過保存期限」，被刪除後顯示「截圖已刪除」 |
+| <mark>同意提供截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | 是／否 | 有截圖時必須勾選 | 預設沒有勾選；沒有截圖時不出現 | 不另外顯示：有截圖的回報都已經同意 |
 | 角色、頁面、介面語言、瀏覽器與畫面大小、回報時間 | 文字 | 系統帶入 | 使用者看得到、不能改 | 原值 |
 | 回報者 | 文字 | 系統帶入 | 回報者的姓名與 Email，只存在平台內，不送到議題追蹤 | 原值；帳號被刪除後依 PRD 清掉身分 |
 | 回報編號 | 文字 | 系統配發 | `R-` 加流水號，不重複 | 原值 |
 | 狀態 | 選項 | 系統帶入 | 等待送出、已送出、已解決、不處理 | 原值 |
 
-- 回報的文字內容永久保存；只有錄製有 90 天的保存期限（Q17）
+- 回報的文字內容永久保存；只有錄製<mark>與截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>有 90 天的保存期限（Q17）
 
 :::note{title="資料規劃入口"}
 這一頁的「資料欄位」還沒有進[資料欄位盤點總帳](../../diagrams/architecture/data-field-inventory.mdx)逐列分類（要不要存、存在哪一層）。字典裡**沒有任何一張表把本頁列為規格來源**，所以這裡沒有表清單；全站的候選表與關聯見[候選資料表字典](../../diagrams/architecture/data-table-dictionary.mdx)與 [ER 圖](/view/diagrams/architecture/database-schema.er)。
@@ -250,10 +275,15 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 | 摘要超過 80 字，或問題描述、預期與實際超過 2,000 字 | 不能再輸入，欄位下方顯示已輸入字數與上限 |
 | 「其他追蹤碼」有一個不符合追蹤碼的格式 | 不送出，欄位下方顯示「追蹤碼格式不正確：\{那一個\}」（Q9） |
 | 「其他追蹤碼」超過 5 個 | 不送出，欄位下方顯示「最多 5 個追蹤碼」 |
-| 這個人在過去一小時內已送出 10 筆回報 | 不送出，表單上方顯示「回報太頻繁，請稍後再試。」，已填的內容與錄製保留（Q16） |
-| 回報要送到議題追蹤 | 只送標題（類別前綴與回報編號）、回報編號與連結；摘要、頁面、問題描述、預期與實際、追蹤碼、錄製、回報者姓名與 Email 一律不送（Q11、Q24、Q25） |
+| <mark>加入的檔案不是 PNG、JPEG 或 WebP 圖片（看檔案內容，不只看副檔名）</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | 不加入，截圖區塊下方顯示「\{檔名\}：只支援 PNG、JPEG、WebP」 |
+| <mark>加入的圖片超過 5 MB</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | 不加入，截圖區塊下方顯示「\{檔名\}：超過 5 MB 上限」；貼上的圖片沒有檔名，寫「貼上的圖片」 |
+| <mark>加入之後會超過 5 張</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | 依加入的順序收到第 5 張為止，其餘不加入，截圖區塊下方顯示「最多 5 張截圖」 |
+| <mark>有截圖，但沒有勾選「我同意提供這些截圖，供系統管理員處理這筆回報」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | 不送出，勾選框下方顯示「請先同意提供截圖，或移除截圖」；其他必填都有填時，焦點移到勾選框 |
+| 這個人在過去一小時內已送出 10 筆回報 | 不送出，表單上方顯示「回報太頻繁，請稍後再試。」，已填的內容與錄製<mark>、截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>保留（Q16） |
+| 回報要送到議題追蹤 | 只送標題（類別前綴與回報編號）、回報編號與連結；摘要、頁面、問題描述、預期與實際、追蹤碼、錄製、<mark>截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>、回報者姓名與 Email 一律不送（Q11、Q24、Q25） |
 | 錄製中 | 任務資料的內容、標準答案與測試集資訊、所有輸入的文字都不錄（Q8） |
 | 使用者在「我的回報」 | 只列出自己的回報（Q15） |
+| <mark>不是這筆回報的回報者，也不是系統管理員（含標記員、審核員與專案負責人）</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | 在平台任何地方（畫面、通知、錯誤訊息）與議題追蹤上，都看不到這筆的截圖，也就看不到截圖拍到的標準答案 |
 
 ## 邊界情況（Edge Case）
 
@@ -273,9 +303,16 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
   - 錄製中開了另一個瀏覽器分頁 → 只有開始錄製的那個分頁在錄，另一個分頁沒有錄製中標示
   - 錄製中又按「回報問題」 → 打開回報視窗，表單上方顯示「錄製中，按停止後才能送出」，「送出」不能按
   - 錄不到 1 秒就按「停止」 → 照樣附上，長度顯示 0:00
+- <mark>**附上截圖**</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
+  - 一次加入好幾張，其中有不合格的 → 合格的照常加入，不合格的各顯示一行原因
+  - 已經有 4 張，又一次選了 3 張 → 只加入第 1 張，顯示「最多 5 張截圖」
+  - 圖片剛好 5 MB → 照常加入
+  - 貼上時剪貼簿裡沒有圖片，焦點也不在文字欄位 → 不加入，截圖區塊下方顯示「剪貼簿裡沒有圖片」
+  - 同時附了錄製與截圖 → 兩者都送出；移除其中一種不影響另一種
+  - 還沒送出就登出或登入狀態失效 → 截圖捨棄；下次登入打開回報視窗時，表單沒有附截圖
 - **送出回報**
   - 議題追蹤沒有回應或拒絕開單 → 使用者照樣看到「已收到回報」，狀態「等待送出」；系統稍後自動再送，送成功後變成「已送出」（Q13）
-  - 送出時平台沒有回應 → 不顯示成功畫面，表單上方顯示[規格 07-01](./01-sidebar.mdx#卡控機制) 的通用錯誤；這次失敗帶有追蹤碼時才有追蹤碼那一行，請求沒有送達（例如斷線）時只有說明。已填的內容與錄製保留，可以再按「送出」
+  - 送出時平台沒有回應 → 不顯示成功畫面，表單上方顯示[規格 07-01](./01-sidebar.mdx#卡控機制) 的通用錯誤；這次失敗帶有追蹤碼時才有追蹤碼那一行，請求沒有送達（例如斷線）時只有說明。已填的內容與錄製<mark>、截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>保留，可以再按「送出」
   - 連按兩次「送出」 → 只送出一筆
   - 平台已存下回報，但結果沒有回到使用者（例如回應途中斷線） → 使用者再按「送出」時不產生第二筆，直接顯示「已收到回報」與原本那個回報編號
   - 議題追蹤已開好單，但平台沒有收到結果 → 下一次自動或手動重送時認出那張單，狀態直接變成「已送出」，不開第二張
@@ -284,6 +321,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
   - 議題追蹤沒有回應 → 清單顯示上一次取得的狀態，上方顯示「狀態暫時無法更新」
   - 錄製已超過 90 天 → 「回放」換成「錄製已超過保存期限」文字，其他內容照常顯示（Q17）
   - 錄製被系統管理員刪除 → 「回放」換成「錄製已刪除」文字，其他內容照常顯示
+  - <mark>截圖已超過 90 天 → 縮圖換成「截圖已超過保存期限」文字；被系統管理員刪除 → 換成「截圖已刪除」文字；其他內容照常顯示</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
   - 議題追蹤上的單被刪除 → 狀態停在最後一次取得的狀態
 
 ## 驗收標準
@@ -325,7 +363,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 | 07-05-S33 | 連按送出只送一筆 | 必填都已填 | 連按兩次「送出」 | 只產生一個回報編號，「我的回報」只多一筆 |
 | 07-05-S34 | 回報太頻繁 | 這個人過去一小時已送出 10 筆 | 按「送出」 | 不送出，上方顯示「回報太頻繁，請稍後再試。」，已填內容與錄製保留 |
 | 07-05-S35 | 送出時平台沒有回應 | 必填都已填，平台沒有回應，這次失敗帶有追蹤碼 | 按「送出」 | 表單上方顯示通用錯誤與追蹤碼那一行，內容與錄製保留 |
-| 07-05-S36 | 議題追蹤上的單內容 | 平台成員送出類別「系統錯誤」、頁面「任務列表」、摘要「匯出沒反應」的回報，配發編號 R-0042 | 在議題追蹤打開這張單 | 標題是「[Bug] R-0042」，有「使用者回報」分類，內容只有回報編號與回報連結；標題與內容都沒有摘要、頁面、問題描述、預期與實際、追蹤碼、錄製、回報者姓名與 Email |
+| 07-05-S36 | 議題追蹤上的單內容 | 平台成員送出類別「系統錯誤」、頁面「任務列表」、摘要「匯出沒反應」<mark>、附了一張截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>的回報，配發編號 R-0042 | 在議題追蹤打開這張單 | 標題是「[Bug] R-0042」，有「使用者回報」分類，內容只有回報編號與回報連結；標題與內容都沒有摘要、頁面、問題描述、預期與實際、追蹤碼、錄製、<mark>截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>、回報者姓名與 Email |
 | 07-05-S37 | 議題追蹤沒有回應時照存 | 議題追蹤沒有回應 | 回報者按「送出」 | 顯示「已收到回報」，「我的回報」裡這筆是「等待送出」 |
 | 07-05-S38 | 議題追蹤恢復後自動送出 | 有一筆「等待送出」的回報，議題追蹤已恢復 | 回報者切到「我的回報」 | 這筆變成「已送出」 |
 | 07-05-S39 | 查看我的回報 | 回報者送出過 3 筆 | 切到「我的回報」 | 列出 3 筆，最新的在上面，每列有編號、摘要、類別、狀態與時間 |
@@ -340,16 +378,42 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 | 07-05-S48 | 狀態改變不通知 | 一筆回報的狀態從「已送出」變成「已解決」 | 回報者查看側欄的通知 | 通知清單沒有這件事 |
 | 07-05-S49 | 系統管理員也能回報 | 系統管理員已登入 | 按「回報問題」並送出 | 顯示「已收到回報」，「我的回報」多一筆 |
 | 07-05-S50 | 手機錄製 | 使用者在手機上開始錄製 | 查看畫面 | 錄製中標示在畫面上方，不擋住底部的操作 |
-| 07-05-S51 | 送出後不能修改 | 「我的回報」裡有一筆已送出的回報 | 點這一筆 | 只有「回放」（有錄製時）與「返回清單」，沒有修改或刪除 |
+| 07-05-S51 | 送出後不能修改 | 「我的回報」裡有一筆已送出的回報 | 點這一筆 | 只有「回放」（有錄製時）<mark>、截圖的縮圖（有截圖時）</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>與「返回清單」，沒有修改或刪除 |
 | 07-05-S52 | 錄製被刪除 | 系統管理員已刪除一筆回報的錄製 | 回報者點這一筆 | 「回放」換成「錄製已刪除」，其他內容照常顯示 |
 | 07-05-S53 | 沒有設定議題追蹤時沒有入口 | 這個部署沒有設定議題追蹤，畫面上有一則帶追蹤碼的錯誤 | 平台成員查看側欄底部與追蹤碼那一行 | 兩處都沒有「回報問題」 |
 | 07-05-S54 | 送出時斷線 | 必填都已填，網路中斷，請求沒有送達 | 按「送出」 | 表單上方顯示通用錯誤，沒有追蹤碼那一行，內容與錄製保留 |
 | 07-05-S55 | 回應遺失後再送出 | 平台已存下 R-0042，但結果沒有回到回報者的畫面，表單仍開著 | 再按「送出」 | 顯示「已收到回報」與 R-0042，「我的回報」只有這一筆 |
 | 07-05-S56 | 開單結果遺失 | 議題追蹤已為 R-0042 開好單，但平台沒有收到結果，R-0042 仍是等待送出 | 系統自動再送 | R-0042 變成已送出，議題追蹤上只有一張單 |
+| 07-05-S57 | 貼上截圖 | <mark>「新回報」已打開，焦點不在文字欄位，剪貼簿裡是一張 PNG 圖片</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按 `Ctrl`＋`V`</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖區塊多一張縮圖，下方出現沒有勾選的「我同意提供這些截圖，供系統管理員處理這筆回報」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S58 | 選檔與拖放截圖 | <mark>「新回報」還沒有截圖，分兩種：(1) 有兩張 JPEG；(2) 有一張 WebP</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>(1) 按「選擇圖片」選這兩張；(2) 把它拖到截圖區塊</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>(1) 有兩張縮圖；(2) 有一張縮圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S59 | 截圖格式不符 | <mark>「新回報」已打開，要加入兩個檔案：`a.png` 是 PNG 圖片，另一個分兩種：(1) `b.gif`；(2) 把文字檔改名成 `b.png`</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按「選擇圖片」一次選這兩個檔案</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>`a.png` 照常加入；另一個沒有加入，截圖區塊下方顯示「b.gif：只支援 PNG、JPEG、WebP」或「b.png：只支援 PNG、JPEG、WebP」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S60 | 截圖大小上限 | <mark>「新回報」已打開，`c.png` 分兩種：(1) 剛好 5 MB；(2) 超過 5 MB</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按「選擇圖片」選 `c.png`</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>(1) 照常加入；(2) 沒有加入，截圖區塊下方顯示「c.png：超過 5 MB 上限」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S61 | 截圖最多 5 張 | <mark>表單已附 4 張截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按「選擇圖片」一次選 3 張 PNG</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>只加入第 1 張，共 5 張，截圖區塊下方顯示「最多 5 張截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S62 | 貼上的不是圖片 | <mark>剪貼簿裡只有文字「匯出沒反應」，焦點分兩種：(1) 不在文字欄位；(2) 在問題描述</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按 `Ctrl`＋`V`</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>都沒有加入截圖；(1) 截圖區塊下方顯示「剪貼簿裡沒有圖片」；(2) 問題描述多了「匯出沒反應」，沒有提示</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S63 | 送出前預覽截圖 | <mark>表單已附一張截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點那一張縮圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>在回報視窗裡放大顯示，有「關閉」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S64 | 移除截圖 | <mark>表單已附一段錄製與一張截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按縮圖上的「移除」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>沒有截圖，同意的勾選框消失，錄製仍在</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S65 | 沒有同意不能送出 | <mark>必填都已填，附了一張截圖，沒有勾選同意</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按「送出」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>不送出，勾選框下方顯示「請先同意提供截圖，或移除截圖」，焦點移到勾選框，截圖仍在</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S66 | 同意後連同錄製送出 | <mark>必填都已填，附了一段錄製與兩張截圖，已勾選同意</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按「送出」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>顯示「已收到回報」與回報編號；「我的回報」這一筆有「回放」與兩張縮圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S67 | 沒有截圖時不必同意 | <mark>必填都已填，沒有截圖，表單上沒有同意的勾選框</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按「送出」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>顯示「已收到回報」與回報編號</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S68 | 送出失敗時保留截圖 | <mark>必填都已填，附了一張截圖並勾選同意，分三種：(1) 過去一小時已送出 10 筆；(2) 平台沒有回應；(3) 網路中斷</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按「送出」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>都不顯示成功畫面，截圖與勾選保留</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S69 | 關閉或重新整理後保留截圖 | <mark>表單附了一張截圖並勾選同意，之後分兩種：(1) 按 `Esc` 關閉視窗；(2) 重新整理頁面</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按「回報問題」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖與勾選都還在</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S70 | 登出後捨棄截圖 | <mark>表單附了一張截圖，還沒送出就登出，再登入</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>打開「新回報」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>沒有附截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S71 | 查看自己的截圖 | <mark>「我的回報」裡有一筆附了兩張截圖，已打開這一筆</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點其中一張縮圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>在回報視窗裡放大顯示這一張</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S72 | 截圖過期或被刪除 | <mark>「我的回報」裡有一筆附了截圖，分兩種：(1) 已超過 90 天；(2) 系統管理員已刪除</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點這一筆</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>沒有縮圖；(1) 顯示「截圖已超過保存期限」；(2) 顯示「截圖已刪除」；其他內容照常顯示</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S73 | 別人看不到截圖 | <mark>專案負責人送出一筆回報，截圖拍到某個任務的標準答案；同一個任務有一位標記員</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>標記員切到「我的回報」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>沒有這一筆，看不到截圖；他的通知裡也沒有</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S74 | 錄製裡的截圖是灰色區塊 | <mark>表單附了一張截圖，錄製中又打開過回報視窗，之後按了「停止」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>在表單按「回放」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖的位置是灰色區塊</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 
 ## 待釐清
 
-**目前沒有待釐清的項目。** Q21 由維護者審閱畫面草稿後定案，Q22、Q23 由維護者在修改 PRD 時一併裁定，Q24 在 PR 審查時裁定（2026-12-14）。
+### Q27. 勾選同意之後又加入截圖，勾選要不要保留？
+
+- [ ] 保留勾選
+- [ ] 取消勾選，要再勾一次
+- [ ] 其他（請說明）
+
+> 建議：取消勾選，要再勾一次。勾選的字是「這些截圖」，之後加入的那一張不在他同意時看到的範圍裡；代價是多按一下。移除截圖不影響勾選。
+> 需要決定的人：維護者
+> 來源：[Issue #1160](https://github.com/label-suite/label-suite/issues/1160)
 
 ## 已確認決議
 
@@ -551,10 +615,20 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 > 理由：摘要是回報者自由填寫的文字，頁面名稱也可能帶到任務名稱；議題追蹤可能公開，任何人都讀得到標題。處理的人從回報連結登入平台再看內容。
 > 來源：[PR #1074 審查](https://github.com/label-suite/label-suite/pull/1074)
 
+### Q26. 回報可以附截圖嗎？拍到任務資料或標準答案怎麼辦？（已定案，維護者裁定 2026-12-22）
+
+- [x] **可以，經回報者同意即可：有截圖時必須勾選「我同意提供這些截圖，供系統管理員處理這筆回報」，沒勾不能送出；圖片只有回報者本人與系統管理員看得到，不送到議題追蹤，保存與刪除和操作錄製同一套規則**
+- [x] **貼上、選檔、拖放三種都可以；PNG、JPEG、WebP；每張不超過 5 MB，一筆回報最多 5 張；送出前可以預覽與移除**
+- [ ] 只放一句提醒，不必勾選同意
+
+> 理由：截圖沒辦法像錄製那樣自動遮掉資料內容，所以由回報者決定要不要提供。截圖可能含其他人的資料，回報者無法代為同意，所以不送到議題追蹤。Q8「一律不錄」只管錄製，不變。
+> 來源：[Issue #1160](https://github.com/label-suite/label-suite/issues/1160)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-22 | §目標、§使用角色、§業務流程、§規格（新增「附上截圖」，改寫「送出回報」「查看我的回報」「資料欄位」）、§卡控機制、§邊界情況、§驗收標準（改寫 S36、S51，新增 S57–S74）、§待釐清、§已確認決議 | 回報只能附一段操作錄製 | 也可以附截圖：三種加入方式、格式與大小、最多 5 張、要勾選同意、不送到議題追蹤，保存與刪除同錄製 | Q26；Q27 待釐清 |
 | [#1080](https://github.com/label-suite/label-suite/issues/1080) | 2026-12-16 | §規格 開頭、頁首「參考畫面」 | 頁首寫「參考畫面：無」，§規格 沒有嵌入原型 | 嵌入 `PrototypeFrame`（儀表板，回報視窗由側欄「回報問題」打開），頁首改指向原型的回報視窗程式。只加嵌入與導覽，規則一條未改 | 無新決議 |
 | 初版 | 2026-12-14 | 全部 | — | — | Q1–Q25 |
 
