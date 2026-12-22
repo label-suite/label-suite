@@ -1,0 +1,180 @@
+---
+title: 專案看板
+description: Label Suite 看板怎麼看、怎麼用：五個狀態、開單與 Epic 設定、三個視圖、每週 Sprint、milestone 與甘特圖，以及重建視圖時要用的設定值。
+category: '開發說明'
+tags: [project-board, sprint, milestone, roadmap]
+---
+
+# 專案看板
+
+[Label Suite 看板](https://github.com/orgs/label-suite/projects/1)的每張卡是一個 GitHub issue，做到哪裡只看 `Status` 欄。
+本頁說明看板怎麼看、欄位代表什麼、設定在哪裡；誰能移卡、什麼能進 Ready 這些規則在 [`AGENTS.md` 的 Project Board and Dispatch](../../../AGENTS.md#project-board-and-dispatch)，兩邊說法不同時以 `AGENTS.md` 為準。
+產品工作的先後與理由見 [產品路線圖](../../product/roadmap.mdx)；為什麼用 GitHub Projects 見 [ADR-002 的 D5](../adr/002-development-workflow.mdx#d5-狀態只記在組織層專案板)。
+
+## 狀態
+
+卡片由左往右走五欄，做事的人自己移卡。
+
+| Status | 意思 |
+| :--- | :--- |
+| Todo | 已開單、還沒開始；可能被別的單擋著，或在等規格、等決定 |
+| Ready | 可以開工：擋它的單都關了，需求也確認了 |
+| In Progress | 有人或 agent 認領，issue 留言寫著誰在做、用哪個分支 |
+| In Review | PR 已開，等審查或合併 |
+| Done | PR 已合併、issue 的工作項目都打勾、issue 已關閉 |
+
+進 Ready 之前要過三關：擋它的單全部關閉、在 Epic 本文的清單上（清單外的由維護者決定）、會改畫面的先和原型比對；產品程式碼單太大時還要先拆。完整條件見 `AGENTS.md` 的 Ready gate 與 Size gate。
+
+### 卡片上的記號
+
+| 記號 | 意思 |
+| :--- | :--- |
+| 綠色圓圈 | issue 開著 |
+| 綠色圓圈加紅色減號 | issue 開著，但還有沒關閉的 Blocked by |
+| 紫色勾勾 | issue 已完成並關閉 |
+| PR 圖示加 `#編號` | 已連結的 PR |
+| 進度條與 `完成數 / 總數` | Epic 的子單進度（Sub-issues progress） |
+
+想知道一張卡做到哪裡，打開 issue 看本文的工作項目，再看最後一則「issue-dispatch 檢查點」留言。
+
+## 開單
+
+每張單開的時候就要進看板、帶好 Issue Type；標題與類型的對照見 [`AGENTS.md` 的 Issue types and titles](../../../AGENTS.md#issue-types-and-titles)。
+
+| 從哪裡開 | 怎麼進看板 |
+| :--- | :--- |
+| 網頁表單 | 表單已設好類型、標籤與看板；只有對看板有寫入權限的人開單才會自動加入，其他人開的要另外加進看板 |
+| `gh` 指令 | 從 [`.github/issue-templates.md`](../../../.github/issue-templates.md) 複製，指令已帶 `--type` 與 `--project`；子單再加 `--parent <Epic 編號>` |
+
+剛加入的卡如果 `Status` 是空的，開單的人把它設成 Todo。Sprint 與 milestone 留空，不用填。
+
+## Epic
+
+Epic 是一組要一起交付的工作，本身不寫程式，只收子單、看進度。
+
+| 項目 | 設定 |
+| :--- | :--- |
+| Issue Type | `Epic`；子單是 `Feature`、`Bug` 或 `Task` |
+| 標題 | 照一般格式，例如 `[Feature] E4: 任務管理`，不加「父單」或 parent |
+| 層數 | 只有兩層；子單太大要拆時，拆出來的單直接掛在同一個 Epic 下，標題加序號，例如 `03-03（四之一）` |
+| 先後順序 | 子單之間用 GitHub 的 Blocked by 記（issue 右側 **Relationships**），不只寫在本文 |
+
+子單要掛兩個地方，缺一不可：
+
+1. **GitHub sub-issue**：開單時加 `--parent <Epic 編號>`，或在 Epic 頁面的 **Sub-issues** 加入。看板的進度與分組讀這裡。
+2. **Epic 本文的清單**：在「子 issue」段落加一行 `- [ ] #編號 標題`，子單完成時打勾。這份清單是 Epic 核准的範圍。
+
+:::note{title="Epic 本文的段落" collapsible}
+```md
+## 一句話
+這組工作要讓誰做到什麼。
+服務 PRD 目標：G2、G3。
+
+## 子 issue
+- [x] #730 03-01: 任務列表
+- [ ] #1146 03-03（四之一）: 試標回合、修訂紀錄與資料隔離
+
+子單之間的先後以 blocked-by 串接。
+
+## 維護者裁定（日期）
+- 與這個 Epic 相關的決定
+```
+:::
+
+### Epic 的狀態
+
+Epic 跟著子單走，沒有自己的 PR，所以不進 In Review。
+
+| 時機 | Status |
+| :--- | :--- |
+| 剛開好 | Todo |
+| 維護者核准這組工作 | Ready，只有維護者能移 |
+| 第一張子單開工 | In Progress |
+| 最後一張子單完成 | Done，並關閉 Epic |
+
+## 三個視圖
+
+看板上方的分頁各回答一個問題。
+
+| 視圖 | 版面 | 回答什麼 |
+| :--- | :--- | :--- |
+| 看板 | Board，依 Status 分欄 | 每張卡現在在哪個狀態、排在哪個 Sprint |
+| Roadmap | Roadmap（甘特圖），依 Epic 分組 | 接下來每週排了什麼、離 milestone 還有多遠 |
+| Epic 總覽 | Table，一列一個開著的 Epic | 每個 Epic 完成多少；要從這裡展開子單，先在 **View** 選單打開 **Show hierarchy** |
+
+## Sprint
+
+一個 Sprint 是一週，週一開始、週日結束；S1 是 2026-10-19 那一週，之後依序往後數。
+
+| 卡片 | 排在哪個 Sprint |
+| :--- | :--- |
+| Done | 實際關單的那一週 |
+| Ready、In Progress、In Review | 本週 |
+| Epic 底下還在 Todo 的子單 | 依 Blocked by 的順序往後排，主線約每週 4 張 |
+| 沒有掛 Epic 的 Todo | 不填，還沒排進計畫 |
+| Epic | 不填，期間由子單撐起 |
+
+Sprint 不用手動改：維護者的巡檢每 3 小時依實際進度重排一次，提早或延後完成時，後面的卡會跟著移，所以新卡的 Sprint 可能要等下一次巡檢才出現。開單、關單當下就填的 Action 由 [#1174](https://github.com/label-suite/label-suite/issues/1174) 追蹤。
+
+### 查看與調整
+
+- 看一張卡的 Sprint：打開卡片，看右側的 **Sprint** 欄位。
+- 只看某一週：在視圖的篩選框輸入 `sprint:@current`（本週）、`sprint:@next`（下週）或 `sprint:"S12"`。
+- 找還沒排的卡：`no:sprint is:open -type:Epic`。
+- 加期數或改日期：看板右上 **⋯** → **Settings** → **Fields** → **Sprint**，按 **Add iteration**，再按 **Save changes**。已經建到第幾期也在這裡看；期數用完，後面的卡就沒有 Sprint 可排。
+
+## Milestone
+
+milestone 是交付節點，只算交付給使用者的工作；哪些標題要掛、哪些不掛，見 `AGENTS.md` 的 Sprint and milestone 一條。
+工具、流程與文件算進來，會讓完成比例與截止日的推估失真。
+
+- 內容：R1「可以登入」與 R2「完整流程」各包含什麼，見 [產品路線圖](../../product/roadmap.mdx)。
+- 截止日與完成比例：只看 [GitHub 的 milestone 頁](https://github.com/label-suite/label-suite/milestones)，本頁不另抄一份。
+- 掛哪一個：開著的 milestone 裡截止日最近的那個，和有沒有 Epic 無關；Epic 掛它所屬的 milestone。
+- 誰維護：維護者與維護者的自動化；截止日要不要改由維護者決定。
+
+## 甘特圖
+
+Roadmap 視圖一列是一張子單，一條 bar 是它所在的 Sprint，寬度是一週。
+
+| 看到什麼 | 意思 |
+| :--- | :--- |
+| 分組標題列 | 所屬 Epic 與它的完成比例 |
+| 紅色直線 | 今天 |
+| 上方的 `S10`、`S11`… | 每個 Sprint 的分界 |
+| `R2` 標記線 | milestone 的截止日 |
+| 列尾的 ← 或 → | bar 在畫面外，點一下跳過去 |
+| 有列、沒有 bar | 這張卡還沒有 Sprint |
+
+| 想做什麼 | 操作 |
+| :--- | :--- |
+| 回到本週 | 右上 **Today** |
+| 看更長的期間 | 右上 **Month** 改成 **Quarter** 或 **Year** |
+| 只看一個 Epic | 篩選框加上 `parent-issue:label-suite/label-suite#715`（換成那個 Epic 的編號） |
+| 連已完成的也看 | 篩選框拿掉 `-is:closed` |
+
+:::note{title="視圖設定值（重建視圖時用）" collapsible}
+視圖只能在網頁上設定。改完要儲存視圖，否則只有自己這次看得到。
+
+| 視圖 | 設定 | 值 |
+| :--- | :--- | :--- |
+| 看板 | Column by | Status |
+| 看板 | Sort | Created 降冪，再 Updated 升冪 |
+| 看板 | Fields | Title、Assignees、Status、Linked pull requests、Sub-issues progress、Sprint |
+| Roadmap | Filter | `-is:closed -type:Epic` |
+| Roadmap | Group by | Parent issue |
+| Roadmap | Sort | Sprint 升冪；開啟時沒有套用，就在 **View** 選單的 **Sort** 選 |
+| Roadmap | Date fields | Start date 用 Sprint start，Target date 用 Sprint end |
+| Roadmap | Markers | Milestone、Sprint |
+| Roadmap | Zoom | Month |
+| Epic 總覽 | Filter | `type:Epic is:open` |
+| Epic 總覽 | Fields | Title、Status、Labels、Milestone、Sub-issues progress |
+
+Date fields、Markers 與 Zoom 從 GitHub API 讀不到，要核對就打開 Roadmap 視圖，看右上的三個選單。
+:::
+
+## 決策紀錄
+
+| 日期 | 決策 | 取代了什麼 | 來源 |
+| :--- | :--- | :--- | :--- |
+| 2026-12-22 | milestone 只掛交付給使用者的單，工具、流程、文件與原型同步單不掛（[§Milestone](#milestone)） | 子單一律沿用所屬 Epic 的 milestone | [#1175 的留言](https://github.com/label-suite/label-suite/issues/1175#issuecomment-7940894640) |

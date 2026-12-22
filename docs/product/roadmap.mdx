@@ -137,6 +137,7 @@ import RoadmapBenefitComplexity from '@notes/components/roadmap-benefit-complexi
 | 一個 Epic 完成 | 從 `roadmap-data.ts` 把下一段的 Epic 往前移，並對照規格確認它的 Feature 還是最新的 |
 | 規格或 PRD 改了模組範圍或依賴 | 改對應 Epic 的範圍、一句話與排序依據 |
 | Epic 或規格頁的先後有變 | 更新 [§排序依據](#排序依據) 與決策紀錄；規則見 [AGENTS.md §Project Board and Dispatch](../../AGENTS.md#project-board-and-dispatch) 的 Dependencies |
+| R1 或 R2 的截止日改了 | 同時改 [GitHub milestone](https://github.com/label-suite/label-suite/milestones) 的 due；甘特圖的標記線讀那裡，見 [專案看板](../development/workflow/project-board.mdx#milestone) |
 | 試用回饋指出新的需求 | 先走規格流程，再決定排進哪個時段 |
 
 一句話、時段、象限都只改 `roadmap-data.ts`；元件與本文不另寫一份。
