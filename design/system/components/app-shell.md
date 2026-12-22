@@ -13,23 +13,23 @@
 | 部分 | 必填 | 依據 |
 | :--- | :--- | :--- |
 | 側欄本體（品牌、導覽項、收合鈕） | 必填 | `pages/shared/sidebar.css`、`sidebar.js` |
-| 系統管理次選單（兩個連結） | 條件式 | `sidebar.js:590`–`:592`：**只有**系統管理員、桌機、且側欄未收合三者同時成立才展開 |
-| 通知鈴 ＋ `#notificationDropdown`（含 `#notifMarkAllBtn`「全部標為已讀」） | 選用 | `sidebar.css:745`（`.notif-bell-wrap`）、`:770`（`.notif-dropdown`）；`sidebar.js:2555`、`:2569` |
-| 語言切換 `#langToggle`／行動版 `#mobileLangToggle` | 必填 | `sidebar.js:2220`／`:2224` |
-| 主題切換 `#sidebarThemeToggleBtn`／`#mobileThemeToggleBtn` | 必填 | `sidebar.js:2266`／`:2228` |
-| 使用者區：`#userAvatar`、`#userName`、`#roleIndicator` | 必填 | `sidebar.js:2283`、`:2285` |
-| 登出 `#logoutBtn`／`#mobileLogoutBtn` | 必填 | `sidebar.js:2289`／`:2244` |
-| `#shortcutHelpModal` 快捷鍵說明 | 選用；外觀見下「快捷鍵總覽的外觀」 | `sidebar.js:2294`（開關在 `:2504`） |
-| `.workspace-tab-bar` 工作頁籤列 | 條件式，開過兩頁以上才出現 | `sidebar.css:1063`、`sidebar.js:1685` |
+| 系統管理次選單（兩個連結） | 條件式 | `sidebar.js:606`–`:608`：**只有**系統管理員、桌機、且側欄未收合三者同時成立才展開 |
+| 通知鈴 ＋ `#notificationDropdown`（含 `#notifMarkAllBtn`「全部標為已讀」） | 選用 | `sidebar.css:745`（`.notif-bell-wrap`）、`:770`（`.notif-dropdown`）；`sidebar.js:2587`、`:2601` |
+| 語言切換 `#langToggle`／行動版 `#mobileLangToggle` | 必填 | `sidebar.js:2236`／`:2240` |
+| 主題切換 `#sidebarThemeToggleBtn`／`#mobileThemeToggleBtn` | 必填 | `sidebar.js:2282`／`:2244` |
+| 使用者區：`#userAvatar`、`#userName`、`#roleIndicator` | 必填 | `sidebar.js:2299`、`:2301` |
+| 登出 `#logoutBtn`／`#mobileLogoutBtn` | 必填 | `sidebar.js:2305`／`:2260` |
+| `#shortcutHelpModal` 快捷鍵說明 | 選用；外觀見下「快捷鍵總覽的外觀」 | `sidebar.js:2310`（開關在 `:2536`） |
+| `.workspace-tab-bar` 工作頁籤列 | 條件式，開過兩頁以上才出現 | `sidebar.css:1063`、`sidebar.js:1701` |
 
-`#userAvatar` 標了 `aria-hidden="true"`（`sidebar.js:2283`），所以頭像不朗讀，身分靠 `#userName` 與 `#roleIndicator` 的文字。
+`#userAvatar` 標了 `aria-hidden="true"`（`sidebar.js:2299`），所以頭像不朗讀，身分靠 `#userName` 與 `#roleIndicator` 的文字。
 
 ## 變體
 
 | 變體 | 觸發 | 依據 |
 | :--- | :--- | :--- |
 | 桌機展開 | 預設 | — |
-| 桌機收合 | 點收合鈕，`body` 加 `sidebar-collapsed` | `sidebar.js:620`（`matchMedia('(min-width: 768px)')`）、`:631` |
+| 桌機收合 | 點收合鈕，`body` 加 `sidebar-collapsed` | `sidebar.js:636`（`matchMedia('(min-width: 768px)')`）、`:647` |
 | 行動版 | 視窗 ≤ 767px：側欄變**固定底部列**、品牌區變**固定頂部列** | `sidebar.css:935` 起的 `@media (max-width: 767px)` |
 | 深色 | 點主題切換 | `sidebar.css:731` 起的 dark overrides，以及檔尾通知下拉與分頁總覽選單的深色陰影（`:1347`–`:1349`，#458） |
 
@@ -49,7 +49,7 @@
 | `state-active-task-type` | 改 `labelsuite.activeTaskType`（`sidebar.js:7`） |
 | `state-workspace-tabs` | 開過兩個以上工作頁 |
 | `state-logout` | 點登出，handler 一次清掉 7 個 storage 鍵 |
-| `param-ap-stage` | 在任務詳情的網址加 `?ap_stage=r1`／`official`（`sidebar.js:848` 只在 `pageKind === 'task-detail'` 時生效） |
+| `param-ap-stage` | 在任務詳情的網址加 `?ap_stage=r1`／`official`（`sidebar.js:864` 只在 `pageKind === 'task-detail'` 時生效） |
 | `modal-notification` | 點通知鈴 |
 | `modal-shortcut` | 開快捷鍵說明 |
 
@@ -63,7 +63,7 @@ hover／focus／disabled 等元件層狀態**未逐項盤點**——外殼不是
 
 ## 鍵盤與焦點
 
-`#shortcutHelpModal` 的存在表示有一套鍵盤快捷鍵，但**它不用 `modal-focus.js`**：整個 modal 由 `sidebar.js:2294` 自己注入與開關（`:2504`），`sidebar.js` 全檔沒有引用 `LabelSuiteModalFocus`。`#notificationDropdown` 同樣是 `sidebar.js:2555` 自建。
+`#shortcutHelpModal` 的存在表示有一套鍵盤快捷鍵，但**它不用 `modal-focus.js`**：整個 modal 由 `sidebar.js:2310` 自己注入與開關（`:2536`），`sidebar.js` 全檔沒有引用 `LabelSuiteModalFocus`。`#notificationDropdown` 同樣是 `sidebar.js:2587` 自建。
 
 所以 prototype 有**兩套覆蓋層焦點處理**：[Modal](modal.md) 的共用模組，與 app-shell 自己的。→ `../design-gaps.md` G-23
 
@@ -75,9 +75,9 @@ hover／focus／disabled 等元件層狀態**未逐項盤點**——外殼不是
 
 ## 樣式出處
 
-`design/prototype/pages/shared/sidebar.css:1`–`:1316`、`design/prototype/pages/shared/sidebar.js:1`–`:2829`。
+`design/prototype/pages/shared/sidebar.css:1`–`:1316`、`design/prototype/pages/shared/sidebar.js:1`–`:2880`。
 
-`sidebar.css:1073` 與 `sidebar.js:843` 都引用「`MASTER.md` 的 terminology note」來解釋頁籤與 Content Tabs 的命名分工——**那一節在本 repo 還不存在**，見 [content-tabs](content-tabs.md) 與 `../design-gaps.md` G-25。
+`sidebar.css:1073` 與 `sidebar.js:859` 都引用「`MASTER.md` 的 terminology note」來解釋頁籤與 Content Tabs 的命名分工——**那一節在本 repo 還不存在**，見 [content-tabs](content-tabs.md) 與 `../design-gaps.md` G-25。
 
 ## 可重現樣本
 
