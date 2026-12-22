@@ -85,9 +85,9 @@
 
 - [x] 6.1 新增 `TK/round_agreement.py`。先寫失敗的 `BT/unit/task/test_round_agreement.py`：spec「每一種輸出類型各自的結果」「剛好等於門檻就是達標」、規格 S370、S371、S376 的每一種組合、`probe_output`。驗證：該檔通過（sd §讀取 的表） [@backend-developer]
 - [x] 6.2 補完 `TK/service/overview.py` 與 `TK/repository/rounds.py`。先寫失敗的 `BT/integration/task/test_task_overview_progress.py`（spec「概覽給出目前這一次執行的條件與剩餘數」四個 Scenario、審核員的 `progress` 是 `null`；「還沒有人送出時審核與爭議不算完成」三個 Scenario，先看到紅燈：4.1 的條件會把這兩列算成成立、0。這一段寫在概覽的讀取，不改 `TK/run_progress.py`，`test_run_progress.py` 的數法不變）與 `test_task_overview_agreement.py`（「概覽給出每一輪怎麼結束」兩個、「改門檻不影響舊回合」「沒算完的回合沒有結果」、兩種語言的名稱、平台名單已經沒有的類型、「從試標完成到算完」由概覽讀到結果的那一半）；發布時留存的指標與門檻少了某一種輸出類型是資料壞掉，要明確失敗，不得當成沒有門檻，加一則測試。`BT/support/trial_rounds.py` 改成寫真的輸出類型的鍵、指標與門檻，不再寫 `target_agreement_overrides={}` 與 `output-0`；`test_iaa_isolation.py` 加「專案負責人與審核員看得到結果而看不到計算的細節」；每個狀態讀資料表的 SQL 句數固定，不隨回合數增加（快照自己的句子不算）。新的讀取都放進 `TaskOverviewService._read` 的快照裡；擴充 `test_task_overview_snapshot.py`：讀到一半時有人完成試標、讀到一半時有人退回草稿，得到的都是之前完整的一份。驗證：以上、`test_task_overview.py` 與 `test_task_overview_snapshot.py` 兩輪通過 [@backend-developer]
-- [ ] 6.3 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」。驗證：`pnpm check:specs`；`grep -n '規劃' ` 三份檔案，剩下的都不是本單 [@backend-developer]
+- [x] 6.3 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」。驗證：`pnpm check:specs`；`grep -n '規劃' ` 三份檔案，剩下的都不是本單 [@backend-developer]
 - [ ] 6.4 重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致。驗證：`pnpm api:sync` 後 `git status --porcelain -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 沒有輸出；「後端檢查」通過；`cd backend && uv run pytest tests/integration/task tests/unit/task` 兩輪通過 [@backend-developer]
-- [ ] 6.5 `docs/development/workflow/local-development.mdx` §環境變數 的 `DATASET_SOURCE_STAND_IN_ENABLED` 那一列：把「往下走要等 #1147」改成要等標記員能提交、審核能定稿。#1199 已先拿掉這一列時不必改。驗證：`pnpm check:specs` [@technical-writer]
+- [x] 6.5 `docs/development/workflow/local-development.mdx` §環境變數 的 `DATASET_SOURCE_STAND_IN_ENABLED` 那一列：把「往下走要等 #1147」改成要等標記員能提交、審核能定稿。#1199 已先拿掉這一列時不必改。驗證：`pnpm check:specs`。**結果：不改。** 2026-12-23 查過 `origin/feat/dataset-import`（`3f0882ce`），#1199 已拿掉這一列，兩邊都改只會衝突；併入時以它的版本為準 [@technical-writer]
 
 ## 7. 前端：條件、IAA 的寫法與回合表（可和 4 到 6 平行）
 
