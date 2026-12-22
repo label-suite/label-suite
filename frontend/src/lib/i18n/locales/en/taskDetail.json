@@ -290,6 +290,7 @@
       "taskType": "Categories: {{categories}}; Input type: {{inputType}}; Output types: {{outputTypes}}",
       "nameSeparator": ", ",
       "deletedUser": "Deleted user #{{code}}",
+      "datasetTotal": "{{n}} items",
       "datasetNote": "The dataset's file list, adding files and removing files will be available once dataset import opens.",
       "fieldRolesNote": "The dataset isn't on the platform, so only column names and roles are listed.",
       "fieldColumn": "Column",

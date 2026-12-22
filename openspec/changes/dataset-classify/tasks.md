@@ -135,7 +135,8 @@
 
 ## 8. 任務詳情換檔
 
-- [ ] 8.1 `TD/settings/basic-info/basic-info-view.tsx` 顯示合計筆數，取自既有的 `totalItemCount`，沒有資料集時是 `—`。先改 `basic-info-view.test.tsx`：`[03-03-S93]`。驗證：該檔與「前端檢查」通過 [@frontend-developer]
+- [x] 8.1 `TD/settings/basic-info/basic-info-view.tsx` 顯示合計筆數，取自既有的 `totalItemCount`，沒有資料集時是 `—`。先改 `basic-info-view.test.tsx`：`[03-03-S93]`。驗證：該檔與「前端檢查」通過 [@frontend-developer]
+  - 證據：`basic-info-view.test.tsx` 7 則通過（`[03-03-S93]` 1,698 筆、英文、沒有資料集是 `—`）；「前端檢查」全過
 - [ ] 8.2 `TD/settings/use-task-settings.ts` 加 `getTaskDataset` 的讀取：只在編輯時、離開就從快取移除。先改 `use-task-settings.test.tsx`：spec「離開編輯就丟掉」、檢視狀態沒有呼叫。驗證：該檔通過 [@frontend-developer]
 - [ ] 8.3 `TN/field-preview/` 改成由外面給資料與動作，兩頁共用；新增 `TD/settings/basic-info/dataset-edit-field.tsx`、`imported-file-row.tsx`，刪掉 `dataset-summary-field.tsx` 與它的測試；`basic-info-form.ts`、`settings-edit-store.ts` 放檔案清單、分類與審查。先改 `field-preview.test.tsx`、`dialogue-detect.test.ts`、`basic-info-editor.test.tsx`、`settings-edit-store.test.ts`，新增兩個元件的測試：`[03-03-S96]`、`[03-03-S99]`、`[03-03-S340]`、`[03-03-S369]`、`[03-03-S380]`、`[03-03-S381]`、欄位預覽、自動清單標題、移除與取消的還原、讀取中與讀取失敗。上限從 `getTaskSettingsOptions` 讀。`task-settings.spec.ts`、`task-settings-edit.spec.ts` 裡舊畫面的斷言（沒有檔案列、沒有上傳區、清單標題改成輸出就擋）在這裡一起改。驗證：以上與 `TN` 的 `dataset-field.test.tsx` 通過；`pnpm --filter e2e exec playwright test task-management/task-settings task-management/task-new` 通過 [@frontend-developer]
 - [ ] 8.4 `basic-info-editor.tsx` 接上 `DatasetClassification`；舊草稿、缺少權限的說明。先在 `basic-info-section.test.tsx` 寫失敗的：`[03-03-S95]`、`[03-03-S367]`、`[03-03-S368]` 的畫面那一半、「存過的用途保留新檔案有的」「已匯入的檔案不用重做」、spec「沒有匯入或檢視的權限時說明原因」三個 Scenario、任務詳情的用途衝突。驗證：該檔通過 [@frontend-developer]
