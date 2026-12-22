@@ -70,18 +70,20 @@
 - **WHEN** 分別渲染 variant 為 `ghost-error` 與 `neutral-outline-error` 的 Button，讀取計算樣式，再把滑鼠移上去
 - **THEN** 靜態時 `ghost-error` 透明底、字色 `--color-ink-muted`、框線透明；`neutral-outline-error` 的底、框、字色與 `neutral-outline` 相同
 - **AND** 滑鼠移上去時兩者的底色都是 `--color-error-bg`、字色都是 `--color-error`；`neutral-outline-error` 的框線色也是 `--color-error`，`ghost-error` 的框線仍透明
+- **AND** 以 `disabled` 或 `aria-disabled` 停用時，滑鼠移上去不變色
 
 #### Scenario: primary-solid 與 step 的呈現
 
 - **WHEN** 渲染 variant 為 `primary-solid`、尺寸為 `step` 的 Button，分別讀取可按、滑鼠移上去與停用時的計算樣式
 - **THEN** 可按時底色與框線色都是 `--color-primary`、字色 `--color-on-cta`；滑鼠移上去時底色與框線色都是 `--color-primary-strong`
-- **AND** 停用時透明底、框線色 `--color-border`、字色 `--color-ink-muted`、不透明度 0.6
+- **AND** 停用時透明底、框線色 `--color-border`、字色 `--color-ink-muted`、不透明度 0.6；以 `disabled` 或 `aria-disabled` 停用都一樣，滑鼠移上去時這些值不變
+- **AND** 淺色主題可按時的字色對底色是 4.47:1，低於 AA 的 4.5，是 `design/system/brand.md` 明文接受的一組；滑鼠移上去時與深色主題都至少 4.5:1
 - **AND** 高度 34px，內距上下 4px、左右 12px，13px、600，圓角等於 `--radius-md`；框線寬 1.5px 只在裝置像素比 2 驗得到
 
 #### Scenario: primary-outline 的呈現
 
 - **WHEN** 渲染 variant 為 `primary-outline`、尺寸為 `2xs` 的 Button，再把滑鼠移上去
-- **THEN** 靜態時透明底、框線色 `--color-primary`、字色 `--color-primary-strong`、高度 27px；滑鼠移上去時底色是 `--color-primary-soft-bg`，框線色與字色不變
+- **THEN** 靜態時透明底、框線色 `--color-primary`、字色 `--color-primary-strong`、高度 27px；滑鼠移上去時底色是 `--color-primary-soft-bg`，框線色與字色不變；以 `disabled` 或 `aria-disabled` 停用時不變色
 
 ### Requirement: 展示頁列出每個宣告的項目
 

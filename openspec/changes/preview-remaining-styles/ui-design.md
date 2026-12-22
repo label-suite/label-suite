@@ -79,7 +79,7 @@ DatasetFileRow           設計系統無：沿用 task-new/dataset/dataset-file-
 | 步驟鈕 hover                                           | 6.29 | 8.02 |
 | 已填欄位、關係徽章：`accent-foreground` 在 `accent` 上 | 5.62 | 8.02 |
 
-淺色的 4.47 低於 AA 的 4.5，是 `design/system/brand.md` §對比與無障礙明文接受的一組，也是原型的樣子，滑過去就到 6.29。停用的鈕不受 WCAG 對比限制。
+淺色的 4.47 低於 AA 的 4.5，是 `design/system/brand.md` §對比與無障礙明文接受的一組（E5），也是原型的樣子，滑過去就到 6.29。停用的鈕不受 WCAG 對比限制。
 
 ## 資料來源
 
@@ -250,6 +250,7 @@ F6 指 [frontend-agent-rules F6](../../../docs/development/rules/frontend-agent-
 | E2   | 步驟鈕（可按）、步驟鈕（停用）、沒有三元組的提示、退回鈕（可按）、類型鈕、步驟鈕（關係識別）、作答框                                                                                                                                                 | 步驟鈕 13px、圓角 8px（原型 12.8px、6px）；提示 13px（12.8px）；「類型」12px（11.2px）；作答框 14px（14.4px）                                                | F6                                                                                                                                |
 | E3   | E1 欄位（目前）、Rel 欄位（空的）、步驟鈕（停用）、關係說明、沒有三元組的提示、Rel 欄位（目前）、滑桿的下限、字數                                                                                                                                    | 深色主題的字色用 `--color-ink-muted`，原型用已棄用的 `--color-text-soft`；淺色同值                                                                           | F6                                                                                                                                |
 | E4   | 移除鈕（類型）、移除鈕（維度）                                                                                                                                                                                                                       | 大小、內距、透明的 1px 框與圖示 16px 沿用共用按鈕，不隨原型縮小。原型 24×24px（附件與資料集檔案 20×20px）、無框、圖示 14px。鈕裡沒有字，字級與字重看不出差別 | [#1164 的裁定](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949)第 4 題：共用按鈕的框與大小接受現狀 |
+| E5   | 步驟鈕（可按）、退回鈕（可按）、步驟鈕（關係識別）                                                                                                                                                                                                   | 顏色與原型相同，登記的是對比：淺色主題的 `--color-on-cta` 在 `--color-primary` 上是 4.47:1，低於 AA 的 4.5；深色 5.36，滑過後 6.29                           | `design/system/brand.md` §對比與無障礙（明文接受的取捨）、`design/system/tokens/tokens.css:21` 的註解                             |
 
 長文字單行加刪節號、清單最高 160px，照 #1164 第 2 題保留。#1162 的 E1 到 E9、#1098 的 E1 到 E15 都仍成立，沒有一筆作廢；項目對兩塊原文的名稱照 #1098 的 E5、E6，不改。作廢的是 `button.md` 的近似說明，見「後續要改的文件」。
 
