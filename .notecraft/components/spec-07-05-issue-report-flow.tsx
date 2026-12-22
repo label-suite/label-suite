@@ -623,7 +623,7 @@ const FLOWS: Flow[] = [
     nodes: [
       { id: "s", lane: 0, col: 0, kind: "start", label: [] },
       { id: "n1", lane: 0, col: 0, kind: "action", label: ["按「送出」"] },
-      { id: "n2", lane: 1, col: 1, kind: "decision", label: ["必填", "都有？"] },
+      { id: "n2", lane: 1, col: 1, kind: "decision", label: ["必填", "與同意？"] },
       { id: "n3", lane: 1, col: 2, kind: "decision", label: ["次數", "未超過？"] },
       { id: "n8", lane: 0, col: 2, kind: "system", exception: true, end: true, label: ["回報太頻繁", "內容保留"] },
       { id: "n4", lane: 1, col: 3, kind: "system", label: ["已收到回報", "等待送出"] },
@@ -709,7 +709,7 @@ const FLOWS: Flow[] = [
       { id: "n4", lane: 1, col: 2, kind: "decision", label: ["追蹤", "有回應？"] },
       { id: "n8", lane: 1, col: 3, kind: "system", exception: true, label: ["上次狀態", "暫時無法更新"] },
       { id: "n5", lane: 1, col: 4, kind: "system", label: ["列出回報", "與狀態"] },
-      { id: "n6", lane: 0, col: 5, kind: "action", end: true, label: ["點一筆", "看內容回放"] },
+      { id: "n6", lane: 0, col: 5, kind: "action", end: true, label: ["點一筆看", "截圖與回放"] },
     ],
     edges: [
       { id: "a0", from: "s", to: "n1" },
