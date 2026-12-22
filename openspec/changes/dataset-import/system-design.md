@@ -587,7 +587,7 @@ sequenceDiagram
 
 ## 常駐文件異動
 
-- 常駐文件：`docs/diagrams/architecture/backend-modules.mdx`、`docs/development/architecture.mdx`
+- 常駐文件：`docs/diagrams/architecture/backend-modules.mdx`
 
 | 節                                               | 異動 | 摘要                                                                      |
 | :----------------------------------------------- | :--- | :------------------------------------------------------------------------ |
@@ -596,7 +596,7 @@ sequenceDiagram
 | §03-02 新增任務、§03-03 發布試標與正式標記       | 修改 | 帶資料集的建立；來源換成真實資料                                          |
 | §`core/` 各模組、§設定、§log 安全規則、§每日排程 | 修改 | 新的密鑰、共用的密鑰檔、整批清理、WAL 與 busy timeout、一支每日工作       |
 | §決策紀錄                                        | 新增 | 一列，標為規劃                                                            |
-| `architecture.mdx` §資料庫雙層                   | 修改 | Lite 層用 WAL、等另一個寫入者最多 60 秒（`architecture.mdx`）             |
+| §資料庫雙層                                      | 修改 | Lite 層用 WAL、等另一個寫入者最多 60 秒（`backend-modules.mdx`）          |
 
 `error-codes.mdx` 與 `endpoint-authorization.mdx` 寫在 `api-contract.md`。`data-field-inventory.mdx` 已凍結，不改；規格 03-02 §資料欄位 指名由本單補的四列落在字典。
 
