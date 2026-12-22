@@ -30,8 +30,8 @@
 
 ## 1. 共用 `Button` 的新變體與尺寸，與元件展示頁（可獨立提交）【共用層】
 
-- [ ] 1.1 先寫失敗的測試，再新增 `error-outline` 變體與 `2xs` 尺寸（D1、D2）。誰證明什麼：元件測試只證明 class（宣告陣列尾端多這兩個值、`error-outline` 的透明底與 `--color-error` 框與字與 hover 的 `--color-error-bg` class、`2xs` 的高度與內距與圓角 class、`border-[1.5px]`、`error-soft` 的 class 不變），jsdom 沒有版面，不量盒高；顏色、高度與 hover 的計算後值由第 5 組的 E2E 證明；框寬 1.5px 由 7.2 在裝置像素比 2 證明。目標值見 ui-design §`Button` 新增的變體與尺寸；`button.tsx` 的 `border-[1.5px]` 與 `tokens-usage.test.ts` 的 `PX_EXCEPTIONS` 登記（檔案、字面值、理由）同時提交；更新 `button.tsx` 說明 `xs` 是最小尺寸的註解。路徑：`frontend/src/components/ui/button.tsx`、`frontend/src/components/ui/button.test.tsx`、`frontend/src/components/ui/tokens-usage.test.ts` [@frontend-developer]
-- [ ] 1.2 先改 `completeness.test.tsx` 的計數斷言使其紅燈，再在展示頁目錄補上新值：`frontend/src/pages/dev-gallery/variant-catalog.ts`（`variant` 與 `size` 加在最後）、`frontend/src/pages/dev-gallery/completeness.test.tsx`；確認展示頁的 Button 區塊出現 `error-outline` 與 `2xs` 各一次（spec `component-gallery` 的兩條 requirement） [@frontend-developer]
+- [x] 1.1 先寫失敗的測試，再新增 `error-outline` 變體與 `2xs` 尺寸（D1、D2）。誰證明什麼：元件測試只證明 class（宣告陣列尾端多這兩個值、`error-outline` 的透明底與 `--color-error` 框與字與 hover 的 `--color-error-bg` class、`2xs` 的高度與內距與圓角 class、`border-[1.5px]`、`error-soft` 的 class 不變），jsdom 沒有版面，不量盒高；顏色、高度與 hover 的計算後值由第 5 組的 E2E 證明；框寬 1.5px 由 7.2 在裝置像素比 2 證明。目標值見 ui-design §`Button` 新增的變體與尺寸；`button.tsx` 的 `border-[1.5px]` 與 `tokens-usage.test.ts` 的 `PX_EXCEPTIONS` 登記（檔案、字面值、理由）同時提交；更新 `button.tsx` 說明 `xs` 是最小尺寸的註解。路徑：`frontend/src/components/ui/button.tsx`、`frontend/src/components/ui/button.test.tsx`、`frontend/src/components/ui/tokens-usage.test.ts` [@frontend-developer]
+- [x] 1.2 先改 `completeness.test.tsx` 的計數斷言使其紅燈，再在展示頁目錄補上新值：`frontend/src/pages/dev-gallery/variant-catalog.ts`（`variant` 與 `size` 加在最後）、`frontend/src/pages/dev-gallery/completeness.test.tsx`；確認展示頁的 Button 區塊出現 `error-outline` 與 `2xs` 各一次（spec `component-gallery` 的兩條 requirement） [@frontend-developer]
 
 ## 2. 作答 chip（三種形態）
 

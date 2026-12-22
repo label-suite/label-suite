@@ -8,7 +8,7 @@ import { attachUtilityCss } from "@/test/utility-css";
 import { Button, buttonSizeValues, buttonVariantValues } from "./button";
 
 describe("Button declarations", () => {
-  it("declares the six variants of the approved screen and the five row-action tints, without link", () => {
+  it("declares the six variants of the approved screen, the five row-action tints and the outlined delete, without link", () => {
     expect([...buttonVariantValues]).toEqual([
       "default",
       "cta",
@@ -21,12 +21,13 @@ describe("Button declarations", () => {
       "info-soft",
       "neutral-outline",
       "warning-soft",
+      "error-outline",
     ]);
     expect(buttonVariantValues).not.toContain("link");
   });
 
-  it("declares exactly the xs, sm, md and lg sizes", () => {
-    expect([...buttonSizeValues]).toEqual(["xs", "sm", "md", "lg"]);
+  it("declares exactly the xs, sm, md, lg and 2xs sizes", () => {
+    expect([...buttonSizeValues]).toEqual(["xs", "sm", "md", "lg", "2xs"]);
   });
 
   it("draws the xs size 30px high, the table-row button of button.css .mini-btn", () => {
@@ -237,6 +238,64 @@ describe("Button warning-soft", () => {
     );
     expect(tint.filter((name) => !name.includes("warning") && !name.startsWith("text-("))).toEqual(
       [],
+    );
+  });
+});
+
+describe("Button error-outline and 2xs", () => {
+  /** The classes of `button` without a variant prefix matching `pattern`. */
+  function plain(button: HTMLElement, pattern: RegExp): string[] {
+    return [...button.classList].filter((name) => !/^[a-z-]+:/.test(name) && pattern.test(name));
+  }
+
+  it("draws error-outline with no fill and a 1.5px border and text in the error colour", () => {
+    render(<Button variant="error-outline">Delete</Button>);
+    const button = screen.getByRole("button", { name: "Delete" });
+
+    // Only the class: jsdom, like a browser at device pixel ratio 1, computes 1.5px as 1px.
+    expect(plain(button, /^border/)).toEqual(["border-[1.5px]", "border-error"]);
+    expect(plain(button, /^bg-/)).toEqual(["bg-transparent"]);
+    expect(button).toHaveClass("text-error");
+  });
+
+  it("fills error-outline with error-bg on hover and leaves its border and text alone", () => {
+    render(<Button variant="error-outline">Delete</Button>);
+    const button = screen.getByRole("button", { name: "Delete" });
+
+    expect([...button.classList].filter((name) => name.startsWith("hover:"))).toEqual([
+      "hover:bg-error-bg",
+    ]);
+  });
+
+  it("draws 2xs 27px high, 2px 6px inside, 4px round, bold label text on the body line height", () => {
+    render(<Button size="2xs">Delete</Button>);
+    const button = screen.getByRole("button", { name: "Delete" });
+
+    expect(plain(button, /^h-/)).toEqual(["h-6.75"]);
+    expect(plain(button, /^p[xy]?-/).sort()).toEqual(["px-1.5", "py-0.5"]);
+    expect(plain(button, /^rounded/)).toEqual(["rounded-(--radius-sm)"]);
+    expect(plain(button, /^text-\(length:/)).toEqual(["text-(length:--text-label)"]);
+    expect(plain(button, /^font-/)).toEqual(["font-bold"]);
+    expect(plain(button, /^leading-/)).toEqual(["leading-(--leading-body-zh)"]);
+  });
+
+  it("leaves error-soft as it was", () => {
+    render(
+      <Button variant="error-soft" size="xs">
+        Delete
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Delete" });
+
+    expect(plain(button, /^bg-/)).toEqual(["bg-error-bg"]);
+    expect(button).toHaveClass(
+      "border",
+      "border-error-border",
+      "text-error",
+      "hover:border-error",
+      "h-7.5",
+      "px-2.5",
+      "font-semibold",
     );
   });
 });
