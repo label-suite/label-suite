@@ -1375,26 +1375,26 @@
     {
       "id": "03-03-S155",
       "status": "partial",
-      "issue": 770,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies a save stores only the three choices and no single task type; the results and the export reading those choices stay for #770."
+      "issue": 1258,
+      "note": "The task-settings-edit change (#764) only covers part: task-settings-access.spec.ts verifies a save stores only the three choices and no single task type; the results reading those choices stay for #1258, and the export reading them stays for #1260."
     },
     {
       "id": "03-03-S28",
       "status": "partial",
-      "issue": 770,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies switching tabs keeps every other tab's parameters in the address; that the results filters are unaffected by the progress sort stays for #770, which builds those tabs."
+      "issue": 1258,
+      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies switching tabs keeps every other tab's parameters in the address; that the results filters are unaffected by the progress sort stays for #1258, which builds those tabs."
     },
     {
       "id": "03-03-S72",
       "status": "partial",
-      "issue": 770,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the address across the six tabs holds only task_id and tab, with no Email or name; the tabs' own filters stay for #770."
+      "issue": 1258,
+      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the address across the six tabs holds only task_id and tab, with no Email or name; the tabs' own filters stay for #1258."
     },
     {
       "id": "03-03-S335",
       "status": "partial",
-      "issue": 770,
-      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the chip reads 「正式」 with ap_stage=official in the address and 「詳情」 without it; choosing the stage on annotation progress stays for #770, which builds it."
+      "issue": 1258,
+      "note": "The task-detail-overview change (#763) only covers part: task-detail.spec.ts verifies the chip reads 「正式」 with ap_stage=official in the address and 「詳情」 without it; choosing the stage on annotation progress stays for #1258, which builds it."
     },
     {
       "id": "03-03-S25",
@@ -1436,8 +1436,8 @@
       "id": "03-03-S179",
       "owner": "integration",
       "status": "partial",
-      "issue": 770,
-      "note": "#772 verified the data side in test_annotator_work_release.py (submitted slot kept, unsubmitted slots released, drafts abandoned), and task-members.spec.ts verifies the disabled row; the Then's statistics clause (still counted in statistics) and assignable-list clause (no longer assignable) need #770's screens, so #770 verifies them."
+      "issue": 1258,
+      "note": "#772 verified the data side in test_annotator_work_release.py (submitted slot kept, unsubmitted slots released, drafts abandoned), and task-members.spec.ts verifies the disabled row; the Then's statistics clause (still counted in statistics) and assignable-list clause (no longer assignable) need the screens of #1258, so #1258 verifies them."
     },
     {
       "id": "03-03-S181",
@@ -3129,8 +3129,8 @@
     {
       "id": "03-03-S385",
       "status": "moved",
-      "issue": 770,
-      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+      "issue": 1259,
+      "note": "Added by a spec change (#1236); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "04-02-S354",
@@ -3165,14 +3165,14 @@
     {
       "id": "03-03-S386",
       "status": "moved",
-      "issue": 770,
-      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+      "issue": 1259,
+      "note": "Added by a spec change (#1236); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "03-03-S387",
       "status": "moved",
-      "issue": 770,
-      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+      "issue": 1259,
+      "note": "Added by a spec change (#1236); no test yet. #1259 builds the settlement by the project leader."
     },
     {
       "id": "05-02-S203",
@@ -3208,19 +3208,31 @@
       "id": "03-03-S261",
       "status": "moved",
       "issue": 785,
-      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+      "note": "Split from #770: the export of #1260 carries derived sequence tags, and the shared derivation is built by #785."
     },
     {
       "id": "03-03-S265",
       "status": "moved",
       "issue": 785,
-      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+      "note": "Split from #770: the export of #1260 carries derived sequence tags, and the shared derivation is built by #785."
     },
     {
       "id": "03-03-S285",
       "status": "moved",
       "issue": 785,
-      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+      "note": "Split from #770: the export of #1260 carries derived sequence tags, and the shared derivation is built by #785."
+    },
+    {
+      "id": "03-03-S247",
+      "status": "moved",
+      "issue": 785,
+      "note": "Split from #770: the export of #1260 carries derived sequence tags, and the shared derivation is built by #785."
+    },
+    {
+      "id": "03-03-S284",
+      "status": "moved",
+      "issue": 785,
+      "note": "Split from #770: the export of #1260 carries derived sequence tags, and the shared derivation is built by #785."
     }
   ]
 }
