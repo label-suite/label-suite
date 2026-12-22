@@ -5,7 +5,8 @@
  * action that succeeds invalidates the member overview, the task-role summary
  * and the task read (the front end cannot tell whether the row was the
  * caller's own); adding, disabling, enabling and removing a membership also
- * invalidate the review roster and the settings (whose `revision` moved), and
+ * invalidate the review roster, the settings (whose `revision` moved) and the
+ * task overview (its publishing conditions count active members), and
  * adding invalidates the search. A refusal is sorted by code alone
  * ({@link memberErrorOutcome}); one that says the list changed reads it again.
  */
@@ -14,6 +15,7 @@ import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import {
   getGetTaskMemberOverviewQueryKey,
   getGetTaskMemberSearchQueryKey,
+  getGetTaskOverviewQueryKey,
   getGetTaskQueryKey,
   getGetTaskReviewRosterQueryKey,
   getGetTaskRoleSummaryQueryKey,
@@ -59,7 +61,7 @@ export interface MemberActions {
 }
 
 /** Which reads an action invalidates once it succeeded. */
-type Touched = "overview" | "search" | "roster" | "settings";
+type Touched = "overview" | "search" | "roster" | "settings" | "conditions";
 
 /** The member actions of `taskId`. */
 export function useMemberActions(taskId: string): MemberActions {
@@ -76,6 +78,7 @@ export function useMemberActions(taskId: string): MemberActions {
     search: { queryKey: getGetTaskMemberSearchQueryKey(pathId), exact: false },
     roster: { queryKey: getGetTaskReviewRosterQueryKey(pathId), exact: true },
     settings: { queryKey: getGetTaskSettingsDetailQueryKey(pathId), exact: true },
+    conditions: { queryKey: getGetTaskOverviewQueryKey(pathId), exact: true },
   };
   const invalidate = (touched: readonly Touched[]) => {
     for (const each of touched) void queryClient.invalidateQueries(keys[each]);
@@ -102,10 +105,10 @@ export function useMemberActions(taskId: string): MemberActions {
     }
   };
 
-  const membership: readonly Touched[] = ["overview", "roster", "settings"];
+  const membership: readonly Touched[] = ["overview", "roster", "settings", "conditions"];
   return {
     add: (userId, taskRole) =>
-      run("add", ["overview", "search", "roster", "settings"], () =>
+      run("add", ["overview", "search", "roster", "settings", "conditions"], () =>
         create.mutateAsync({ taskId: pathId, data: { userId, taskRole } }),
       ),
     invite: (email, taskRole) =>

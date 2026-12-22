@@ -93,6 +93,32 @@ describe("SamplingView", () => {
     );
   });
 
+  it("已建立的回合顯示實際筆數: the latest round's 20, not the stored 30", () => {
+    renderView({ samplingValue: 30, latestRoundItemCount: 20 });
+
+    expect(screen.getByText("每回合 20 筆")).toBeInTheDocument();
+    expect(screen.queryByText("每回合 30 筆")).toBeNull();
+  });
+
+  it("回到草稿後顯示存著的值", () => {
+    renderView({ samplingValue: 30, latestRoundItemCount: null });
+
+    expect(screen.getByText("每回合 30 筆")).toBeInTheDocument();
+  });
+
+  it("bases the small-sample advice on the count it shows", () => {
+    renderView({ samplingValue: 30, latestRoundItemCount: 3 });
+
+    expect(screen.getByText("每回合 3 筆")).toBeInTheDocument();
+    expect(screen.getByTestId("sampling-small-sample-note")).toBeInTheDocument();
+  });
+
+  it("gives no advice when only the stored value is small", () => {
+    renderView({ samplingValue: 3, latestRoundItemCount: 20 });
+
+    expect(screen.queryByTestId("sampling-small-sample-note")).not.toBeInTheDocument();
+  });
+
   it("has no advice at 5", () => {
     renderView({ samplingValue: 5 });
 

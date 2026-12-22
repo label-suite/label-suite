@@ -1,43 +1,128 @@
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
+import type { TaskDetailData, TaskOverviewData } from "@/api/generated/label-suite.schemas";
+import type { ToastNotice } from "@/components/ui/toast";
 
+import { TabLoadError } from "../tab-load-error";
 import { DecisionBox } from "./decision-box";
 import { NextStepCard } from "./next-step-card";
+import { nextStepConditions, type Translate } from "./next-step-conditions";
 import { overviewModel } from "./overview-model";
 import { OverviewMetrics } from "./overview-metrics";
 import { OverviewSection } from "./overview-section";
+import { OverviewSkeleton } from "./overview-skeleton";
+import { PublishConfirmDialog } from "./publish-confirm-dialog";
+import { RevisionNotesDialog } from "./revision-notes-dialog";
 import { SamplePoolSplit } from "./sample-pool-split";
 import { StageStepper } from "./stage-stepper";
 import { TrialRoundTable } from "./trial-round-table";
+import { usePublishFlow, type PublishFlow } from "./use-publish-flow";
+import { useTaskOverview } from "./use-task-overview";
 
 /** Props of {@link OverviewTab}. */
 export interface OverviewTabProps {
-  /** The task read by the page; only its status and the caller's own permissions are used. */
+  /** The task read by the page; only its id is used, everything drawn comes from the overview. */
   task: TaskDetailData;
+  /** Reads the whole page again, from the error card. */
+  onRetry: () => void;
+  /** Where an unfinished publication is kept (`settingsEditKey`). */
+  editKey: string;
+  /** The read found the permission gone. */
+  onAccessLoss: () => void;
+  /** Raises the shell's notice. */
+  notify: (notice: ToastNotice) => void;
 }
 
-/**
- * The overview tab (spec task-overview; ui-design §元件樹 OverviewTab): one
- * card titled 「任務狀態與執行控制」 holding, top to bottom, the four-step
- * indicator, the decision box, the four figures, the sample pool split, the
- * next-step card and the trial round history. It shows aggregates only.
- */
-export function OverviewTab({ task }: OverviewTabProps) {
+/** Props of {@link OverviewContent}. */
+interface OverviewContentProps {
+  /** The overview, once read. */
+  overview: TaskOverviewData;
+  /** The publishing flow its buttons start. */
+  flow: PublishFlow;
+}
+
+/** The overview's skeleton, with one 「載入中」 for screen readers. */
+function OverviewLoading() {
   const { t } = useTranslation("taskDetail");
-  const model = overviewModel(task.status, task.viewer);
+  return (
+    <div aria-busy="true">
+      <p role="status" className="sr-only">
+        {t("loading")}
+      </p>
+      <OverviewSkeleton />
+    </div>
+  );
+}
+
+/** The overview's six blocks in their card. */
+function OverviewContent({ overview, flow }: OverviewContentProps) {
+  const { t } = useTranslation("taskDetail");
+  const translate: Translate = (key, options) => t(key, options ?? {});
+  const model = overviewModel(overview);
 
   return (
     <OverviewSection title={t("overview.title")}>
       <StageStepper step={model.step} />
-      <DecisionBox
-        titleKey={model.decision.titleKey}
-        descriptionKey={model.decision.descriptionKey}
-      />
+      <DecisionBox title={model.decision.title} description={model.decision.description} />
       <OverviewMetrics metrics={model.metrics} />
-      <SamplePoolSplit summaryKey={model.samplePool.summaryKey} />
-      <NextStepCard nextStep={model.nextStep} />
-      <TrialRoundTable emptyKey={model.roundsEmptyKey} />
+      <SamplePoolSplit summary={model.samplePool.summary} segments={model.samplePool.segments} />
+      <NextStepCard
+        nextStep={model.nextStep}
+        conditions={nextStepConditions(overview, translate)}
+        publishing={flow.publishing}
+        onPublish={(option) => {
+          flow.start(option);
+        }}
+      />
+      <TrialRoundTable rounds={overview.rounds} emptyKey={model.roundsEmptyKey} />
     </OverviewSection>
+  );
+}
+
+/**
+ * The overview tab (spec task-overview; ui-design §元件樹 OverviewTab): its
+ * own read's skeleton, its own load error with the page's Retry, the page's
+ * lost-permission handling (the skeleton stays while the page reads the task
+ * again), and once read, one card titled 「任務狀態與執行控制」 holding, top to
+ * bottom, the four-step indicator, the decision box, the four figures, the
+ * sample pool split, the next-step card and the trial round history, with the
+ * two dialogs publishing may need. It shows aggregates only.
+ */
+export function OverviewTab({ task, editKey, onRetry, onAccessLoss, notify }: OverviewTabProps) {
+  const read = useTaskOverview(task.id);
+  const flow = usePublishFlow(editKey, task.id, read.overview, notify);
+  const lost = read.status === "accessLoss";
+
+  useEffect(() => {
+    if (lost) onAccessLoss();
+  }, [lost, onAccessLoss]);
+
+  const { overview } = read;
+  // Someone who can no longer publish has no dialog; while the overview is unread, one stays.
+  const mayPublish = overview?.publications !== null;
+  return (
+    <>
+      {read.status === "failed" ? <TabLoadError onRetry={onRetry} /> : null}
+      {read.status === "loading" || lost ? <OverviewLoading /> : null}
+      {overview === null ? null : <OverviewContent overview={overview} flow={flow} />}
+      <PublishConfirmDialog
+        publication={mayPublish ? flow.confirming : null}
+        submitting={flow.publishing !== null}
+        onCancel={flow.cancel}
+        onConfirm={flow.confirm}
+        onClosed={flow.closed}
+      />
+      <RevisionNotesDialog
+        roundNo={mayPublish ? flow.notesRoundNo : null}
+        submitting={flow.publishing !== null}
+        onCancel={flow.cancel}
+        draft={flow.notes}
+        onChange={flow.changeNotes}
+        onSubmit={flow.submitNotes}
+        onClosed={flow.closed}
+        notify={notify}
+      />
+    </>
   );
 }

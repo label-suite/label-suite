@@ -25,7 +25,10 @@ export function OverviewMetrics({ metrics }: OverviewMetricsProps) {
     >
       {metrics.map((metric) => (
         <div key={metric.labelKey} data-testid="overview-metric">
-          <Metric label={t(metric.labelKey)} value={t(metric.valueKey)} />
+          <Metric
+            label={t(metric.labelKey)}
+            value={typeof metric.value === "string" ? metric.value : t(metric.value.key)}
+          />
         </div>
       ))}
     </div>

@@ -446,3 +446,14 @@ Lite 層的 `worker` SHALL 掛載後端存放資料庫檔的同一個具名 volu
 - **WHEN** 讀取 `.env.example` 的 `DAILY_JOBS_UTC_TIME`
 - **THEN** 該項的註解寫出以 UTC 計、`HH:MM` 格式、預設 `18:00` 與台灣時間 02:00 的換算、只有 `scheduler` 讀它
 - **AND** 該項的值為空或 `18:00`，以範例檔複製出的 `.env` 起 Lite 層時 `scheduler` 變為 healthy
+
+### Requirement: 設定範例檔說明資料集替身的開關
+
+`.env.example` SHALL 列出 `DATASET_SOURCE_STAND_IN_ENABLED`、值為 `false`，註解說明它讓每個任務有一份只有筆數的假資料集、只供本機開發與 Lite 層、只由後端讀取，沒打開時草稿不能發布，設了 `DATABASE_URL` 時為 `true` 會拒絕啟動。
+
+來源：backend-agent-rules B10；本規格「設定範例檔列出所有設定且不含 secret」；#1146 本文「資料集項目來源」。
+
+#### Scenario: 範例檔說明資料集替身的開關
+
+- **WHEN** 讀取 `.env.example` 的 `DATASET_SOURCE_STAND_IN_ENABLED`
+- **THEN** 該項未註解、值為 `false`，註解包含上述各點，並寫明它不是真的資料

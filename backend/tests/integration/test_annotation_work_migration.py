@@ -2,7 +2,8 @@
 
 The revision only creates the nine annotation work tables and their indexes on top of the
 task-member revision. These tests check that it sits right after that revision, with only
-the reviewer dataset-cell data fix and the trial IAA result table, the head, above it, and
+the reviewer dataset-cell data fix, the trial IAA result table and the two later ``task``
+columns above it, and
 cover the spec ``database-migration`` scenario "九張表在兩種資料庫都能升級也能還原": with one row
 in each of the nine tables, stepping down drops exactly those tables, and the IAA result
 table that a later revision hangs on them, and keeps the
@@ -34,6 +35,7 @@ ANNOTATION_WORK_REVISION = "4ae0a68be1b3"
 REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
+CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
 TRIAL_IAA_TABLE = "task_trial_iaa_result"
 
 
@@ -43,7 +45,7 @@ def test_the_annotation_work_revision_sits_after_the_task_member_revision_under_
     data_fix = script.get_revision(REVIEWER_DATASET_REVISION)
     head = script.get_revision(TRIAL_IAA_REVISION)
 
-    assert script.get_heads() == [TARGET_AGREEMENT_REVISION]
+    assert script.get_heads() == [CURRENT_CYCLE_REVISION]
     assert revision is not None
     assert revision.down_revision == TASK_MEMBER_REVISION
     assert data_fix is not None

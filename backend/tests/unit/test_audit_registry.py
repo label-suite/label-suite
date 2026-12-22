@@ -30,6 +30,7 @@ from app.core.audit_registry import (
     AuditRegistry,
     is_forbidden_field_name,
 )
+from app.modules.task.statuses import TASK_STATUSES
 
 STATUS = AuditFieldSpec("status", pii=False)
 
@@ -86,6 +87,7 @@ def test_the_shipped_registry_holds_the_user_matrix_and_task_actions() -> None:
         *USER_ACTIONS,
         "role_permission.updated",
         "task.isolation_changed",
+        "task.status_changed",
     ]
 
 
@@ -138,6 +140,18 @@ def test_an_isolation_change_without_a_task_is_refused() -> None:
 
     with pytest.raises(AuditEntryError):
         AuditRecorder().record(Session(), entry)
+
+
+def test_the_status_change_registers_only_fixed_values() -> None:
+    """The five statuses are written out in ``core``, which may not import the task module."""
+    spec = AUDIT_REGISTRY.get("task.status_changed")
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == ("task", "change", "required")
+    assert {field.name: (field.pii, field.allowed_values) for field in spec.fields} == {
+        "status": (False, frozenset(TASK_STATUSES)),
+        "reason_code": (False, frozenset({"dry_run_published", "official_run_published"})),
+    }
 
 
 def test_the_matrix_update_registers_its_kind_target_and_fields() -> None:

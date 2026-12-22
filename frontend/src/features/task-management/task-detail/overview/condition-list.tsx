@@ -8,6 +8,8 @@ export type ConditionStatus = "met" | "unmet" | "reminder";
 
 /** One condition row; its texts come translated from the caller. */
 export interface ConditionItem {
+  /** The row's id in the page, for the `aria-describedby` of a button it disables. */
+  id: string;
   /** Where it stands. */
   status: ConditionStatus;
   /** What is required. */
@@ -42,8 +44,9 @@ const TONES: Record<ConditionStatus, string> = {
 /**
  * The next-step card's conditions (ui-design §元件樹 ConditionList; spec 03-03
  * §概覽 第 15–17 條): each row has an icon hidden from assistive technology,
- * the visible status word, the condition and its current value. Data comes
- * from the task's round state once it has a source.
+ * the visible status word, the condition and its current value. Each row has
+ * an id, so a disabled button can name the rows that are not met. The rows
+ * come from `nextStepConditions`.
  */
 export function ConditionList({ groups }: ConditionListProps) {
   const { t } = useTranslation("taskDetail");
@@ -52,22 +55,36 @@ export function ConditionList({ groups }: ConditionListProps) {
     <div className="flex flex-col gap-2.5 text-(length:--text-meta) tabular-nums">
       {groups.map((group) => (
         <div key={group.title}>
-          <p className="mb-(--space-xs) font-semibold text-foreground">{group.title}</p>
+          <p
+            data-testid="condition-group-title"
+            className="mb-(--space-xs) font-semibold text-foreground"
+          >
+            {group.title}
+          </p>
           <ul className="flex flex-col gap-(--space-xs)">
             {group.items.map((item) => {
               const Icon = ICONS[item.status];
               return (
                 <li
-                  key={item.label}
+                  key={item.id}
+                  id={item.id}
                   data-status={item.status}
-                  className="flex flex-wrap items-center gap-1.5 text-muted-foreground"
+                  className="text-muted-foreground"
                 >
-                  <Icon aria-hidden="true" className={cn("size-3.5", TONES[item.status])} />
-                  <span className={cn("font-semibold", TONES[item.status])}>
+                  <Icon
+                    aria-hidden="true"
+                    className={cn("inline size-3.5 align-[-2px]", TONES[item.status])}
+                  />{" "}
+                  <span
+                    data-testid="condition-status"
+                    className={cn("font-semibold", TONES[item.status])}
+                  >
                     {t(`overview.conditions.status.${item.status}`)}
-                  </span>
-                  <span className="text-foreground">{item.label}</span>
-                  <span>{item.value}</span>
+                  </span>{" "}
+                  <span data-testid="condition-label" className="text-foreground">
+                    {item.label}
+                  </span>{" "}
+                  <span data-testid="condition-value">{item.value}</span>
                 </li>
               );
             })}

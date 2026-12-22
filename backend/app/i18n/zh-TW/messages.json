@@ -60,5 +60,8 @@
   "task.member_account_unavailable": "這個帳號目前無法加入任務。",
   "task.last_leader": "最後一位專案負責人不能停用或移除。",
   "task.member_invitation_unavailable": "這個平台沒有設定寄信服務，無法寄送邀請。",
-  "task.member_invitation_not_sent": "邀請沒有寄出，請稍後再試。"
+  "task.member_invitation_not_sent": "邀請沒有寄出，請稍後再試。",
+  "task.publication_invalid": "發布沒有通過檢查，任務沒有變動。",
+  "task.publication_state_changed": "這個任務剛剛有變動，這次沒有發布。請重新載入後再試一次。",
+  "task.publication_conflict": "這次送出的內容和先前的不同，沒有再發布一次。請重新載入後確認。"
 }

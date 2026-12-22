@@ -8,9 +8,9 @@ task-member revision ``5fc62f3609c4`` (task-members-settings), and checks that t
 and the migrations do not drift, the nine annotation work tables of revision
 ``4ae0a68be1b3`` (submission-tables) included, with their partial index predicates, and
 the IAA result table of revision ``45b142204bb3`` and the ``task`` column of revision
-``8d09a515c4bb``. The revision chain and the task-creation round trip are checked in
-``tests/integration/test_migrations.py``; the annotation work tables' constraints in
-``test_annotation_work_schema.py``.
+``8d09a515c4bb`` and that of revision ``e2c94b7d10a6``. The revision chain and the
+task-creation round trip are checked in ``tests/integration/test_migrations.py``; the
+annotation work tables' constraints in ``test_annotation_work_schema.py``.
 
 PostgreSQL runs share one database: every test starts from base and leaves an empty head.
 """
@@ -84,6 +84,8 @@ PARTIAL_INDEXES = {
 """Every partial unique index of the task module and its predicate, as the models write it."""
 DEFERRED_FK = "fk_task_id_task_config_version"
 GUIDELINE_FK = "fk_task_id_task_guideline_version"
+CYCLE_FK = "fk_task_current_run_cycle_id_task_run_cycle"
+DEFERRED_FKS = (DEFERRED_FK, GUIDELINE_FK, CYCLE_FK)
 NOT_REMOVED_INDEX = "ix_task_membership_task_user_role_not_removed"
 TASK_COLUMNS = {
     "id",
@@ -102,14 +104,14 @@ TASK_COLUMNS = {
     "min_annotators",
     "reset_setting_keys",
     "target_agreement_overrides",
+    "current_run_cycle_id",
 }
 CONSTRAINT_NAMES = {
     "task": {
         "pk_task",
         "fk_task_created_by_user_id_users",
         "fk_task_archived_by_user_id_users",
-        DEFERRED_FK,
-        GUIDELINE_FK,
+        *DEFERRED_FKS,
         "ck_task_status_allowed",
         "ck_task_sampling_value_positive",
         "ck_task_min_annotators_minimum",
@@ -239,7 +241,7 @@ def _drift(connection: Connection) -> list[Any]:
 
 
 def _deferred_and_predicate(connection: Connection) -> dict[str, Any]:
-    """Read what reflection cannot: the deferral of the composite FKs and the index predicates.
+    """Read what reflection cannot: the deferral of the ``task`` FKs and the index predicates.
 
     SQLite reflection does not report ``DEFERRABLE`` (design R1), so SQLite is read from the
     ``CREATE`` statements stored in ``sqlite_master`` and PostgreSQL from ``pg_constraint``
@@ -252,7 +254,7 @@ def _deferred_and_predicate(connection: Connection) -> dict[str, Any]:
                 text("SELECT condeferrable, condeferred FROM pg_constraint WHERE conname = :name"),
                 {"name": name},
             ).one()
-            for name in (DEFERRED_FK, GUIDELINE_FK)
+            for name in DEFERRED_FKS
         }
         predicates = {
             name: connection.execute(
@@ -272,7 +274,7 @@ def _deferred_and_predicate(connection: Connection) -> dict[str, Any]:
         text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'task'")
     ).scalar_one()
     stored: dict[str, Any] = {}
-    for name in (DEFERRED_FK, GUIDELINE_FK):
+    for name in DEFERRED_FKS:
         clause = task_ddl.split(f"CONSTRAINT {name}", 1)[1].split("CONSTRAINT", 1)[0]
         stored[name] = ("DEFERRABLE" in clause, "INITIALLY DEFERRED" in clause)
     stored["predicates"] = {
@@ -304,11 +306,8 @@ async def test_the_task_models_and_the_migration_do_not_drift(task_engine: Async
         drift = await conn.run_sync(_drift)
         stored = await conn.run_sync(_deferred_and_predicate)
 
-    fks = {
-        fk.name: fk
-        for fk in Base.metadata.tables["task"].foreign_key_constraints
-        if fk.name in (DEFERRED_FK, GUIDELINE_FK)
-    }
+    task_table = Base.metadata.tables["task"]
+    fks = {fk.name: fk for fk in task_table.foreign_key_constraints if fk.name in DEFERRED_FKS}
     indexes = {
         str(ix.name): ix
         for table in Base.metadata.tables.values()
@@ -317,7 +316,7 @@ async def test_the_task_models_and_the_migration_do_not_drift(task_engine: Async
         or ix.dialect_options["sqlite"]["where"] is not None
     }
     assert drift == []
-    assert set(fks) == {DEFERRED_FK, GUIDELINE_FK}
+    assert set(fks) == set(DEFERRED_FKS)
     for fk in fks.values():
         assert fk.use_alter
         assert (fk.deferrable, fk.initially) == (True, "DEFERRED")
@@ -326,8 +325,7 @@ async def test_the_task_models_and_the_migration_do_not_drift(task_engine: Async
         for dialect in ("postgresql", "sqlite"):
             assert str(indexes[name].dialect_options[dialect]["where"]) == predicate
     assert stored == {
-        DEFERRED_FK: (True, True),
-        GUIDELINE_FK: (True, True),
+        **dict.fromkeys(DEFERRED_FKS, (True, True)),
         "predicates": PARTIAL_INDEXES,
     }
 

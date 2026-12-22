@@ -22,6 +22,8 @@ import { classifyRejection } from "@/api/api-error";
 import { getGetTaskQueryKey, useGetTask } from "@/api/generated/label-suite";
 import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
 
+import { readTask } from "./overview/read-together";
+
 /** What the task detail page draws. */
 export type TaskDetailModel =
   | { kind: "loading" }
@@ -71,7 +73,12 @@ export function useTaskDetail({ taskId, checkKey }: TaskDetailOptions): TaskDeta
   const pathId = taskId === null ? "" : pathIdOf(taskId);
   const kept = denial !== null && denial.taskId === taskId ? denial.kind : null;
 
-  const read = useGetTask(pathId, { query: { enabled: taskId !== null && kept === null } });
+  const read = useGetTask(pathId, {
+    query: {
+      enabled: taskId !== null && kept === null,
+      queryFn: (context) => readTask(pathId, context),
+    },
+  });
   const rejection = read.isError ? classifyRejection(read.error) : null;
   const fresh = rejection === "denied" || rejection === "notFound" ? rejection : null;
   const refusal = kept ?? fresh;

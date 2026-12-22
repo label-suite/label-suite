@@ -1,0 +1,210 @@
+/**
+ * What stops a publication and how the screen says it, in a real browser
+ * against the real backend (trial-rounds tasks 10.8; design D9). A pool that
+ * leaves nothing for the official run is written by shared/task_db.py, because
+ * neither the settings nor publishing can produce one. Waits are web-first
+ * assertions; there is no fixed sleep.
+ */
+import type { Locator, Page } from "@playwright/test";
+
+import { expect, test } from "../shared/fixtures/index.ts";
+import { signIn } from "../shared/fixtures/roles.ts";
+import { nextStep, openDetail } from "../shared/task-detail-page.ts";
+import { DESKTOP, member, toast } from "../shared/task-list-page.ts";
+import { SINGLE_OUTPUT, createConfiguredTask } from "../shared/task-settings.ts";
+import { setTaskMember, type TestTask } from "../shared/tasks.ts";
+import {
+  addTeam,
+  createReadyTask,
+  finishRound,
+  publishRound,
+  readOverview,
+  setPool,
+  setSampling,
+} from "../shared/trial-rounds.ts";
+
+const POOL_EMPTY = "正式標記池剩餘 0 筆，無法開始正式標記";
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, member("擋下發布旅程"));
+});
+
+/** A task waiting for the IAA confirmation after an R1 of 10 of 100 records. */
+async function waitingTask(page: Page): Promise<TestTask> {
+  const task = await createReadyTask(page, 10);
+  await publishRound(page, task.id);
+  finishRound(task.id);
+  return task;
+}
+
+/** A button of the next-step card. */
+function action(page: Page, name: string): Locator {
+  return nextStep(page).getByRole("button", { name });
+}
+
+/** The revision notes of R2, opened from the card. */
+async function openNotes(page: Page): Promise<Locator> {
+  await action(page, "新增試標回合 R2").click();
+  const dialog = page.getByRole("dialog", { name: "新增試標回合 R2：本輪修訂紀錄" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Checks that the task still waits after its one round. */
+async function expectStillWaiting(page: Page, task: TestTask): Promise<void> {
+  expect(await readOverview(page, task.id)).toMatchObject({
+    status: "waiting_iaa_confirmation",
+    currentRoundNo: 1,
+  });
+}
+
+test("[03-03-S211] 第二回合起要填修訂紀錄: every missing field says so, and nothing is created", async ({
+  page,
+}) => {
+  const task = await waitingTask(page);
+  await openDetail(page, task.id, task.name);
+  const dialog = await openNotes(page);
+
+  await dialog.getByRole("button", { name: "建立 R2" }).click();
+
+  await expect(dialog.getByTestId("prior-round-findings-error")).toHaveText(
+    "請填寫前一輪發現摘要。",
+  );
+  await expect(dialog.getByTestId("guideline-change-summary-error")).toHaveText(
+    "請填寫指引異動摘要，或勾選「本輪未變更指引」並說明理由。",
+  );
+  await expect(dialog.getByRole("textbox", { name: /前一輪發現摘要/ })).toBeFocused();
+  await expectStillWaiting(page, task);
+});
+
+test("[03-03-S213] 勾未變更仍要填理由", async ({ page }) => {
+  const task = await waitingTask(page);
+  await openDetail(page, task.id, task.name);
+  const dialog = await openNotes(page);
+  await dialog.getByRole("textbox", { name: /前一輪發現摘要/ }).fill("測試用的前一輪發現");
+  await dialog.getByRole("checkbox", { name: "本輪未變更指引" }).check();
+
+  await dialog.getByRole("button", { name: "建立 R2" }).click();
+
+  await expect(dialog.getByTestId("no-change-reason-error")).toHaveText(
+    "勾選「本輪未變更指引」時，請填寫未變更理由。",
+  );
+  await expect(dialog.getByTestId("prior-round-findings-error")).toHaveCount(0);
+  await expectStillWaiting(page, task);
+});
+
+test("[03-03-S217] 試標不得吃光正式標記池: the button is off and says what is left", async ({
+  page,
+}) => {
+  const task = await createReadyTask(page, 1, { datasetRecordCount: 2 });
+  await publishRound(page, task.id);
+  finishRound(task.id);
+
+  await openDetail(page, task.id, task.name);
+
+  await expect(action(page, "新增試標回合 R2")).toBeDisabled();
+  await expect(action(page, "新增試標回合 R2")).toHaveAccessibleDescription(
+    /每回合抽樣 1 筆，超過目前可用的 0 筆，至少要留 1 筆給正式標記。要再試標，請先退回草稿。$/,
+  );
+  await expect(action(page, "開始正式標記")).toBeEnabled();
+  await expectStillWaiting(page, task);
+});
+
+test("[03-03-S218] 正式池為 0 擋下發布", async ({ page }) => {
+  const task = await waitingTask(page);
+  setPool(task.id, { recordCount: 10 });
+
+  await openDetail(page, task.id, task.name);
+
+  await expect(action(page, "開始正式標記")).toBeDisabled();
+  await expect(action(page, "開始正式標記")).toHaveAccessibleDescription(new RegExp(POOL_EMPTY));
+  await expectStillWaiting(page, task);
+});
+
+test("[03-03-S219] 資料池不足與 IAA 分開講", async ({ page }) => {
+  const task = await createReadyTask(page, 10);
+  await publishRound(page, task.id);
+  finishRound(task.id, "computed");
+  setPool(task.id, { recordCount: 10 });
+
+  await openDetail(page, task.id, task.name);
+
+  await expect(nextStep(page).getByTestId("condition-value").first()).toHaveText(POOL_EMPTY);
+  await expect(nextStep(page)).not.toContainText(/未達標|計算中/);
+  expect((await readOverview(page, task.id)).rounds[0]?.iaaStatus).toBe("computed");
+});
+
+test("[03-03-S220] 草稿就提前揭露池不足", async ({ page }) => {
+  const task = await createReadyTask(page, 10);
+  setPool(task.id, { samplingValue: 100 });
+
+  await openDetail(page, task.id, task.name);
+
+  await expect(action(page, "新增試標回合 R1")).toBeDisabled();
+  await expect(action(page, "新增試標回合 R1")).toHaveAccessibleDescription(
+    /依目前抽樣數，發布後正式標記池將剩 0 筆，請調降抽樣數$/,
+  );
+  await expect(nextStep(page).getByTestId("condition-status")).toHaveText([
+    "未滿足",
+    "已滿足",
+    "已滿足",
+    "提醒",
+  ]);
+});
+
+test("[03-03-S311] 標記員人數不足擋下發布: in the draft's row, and by the backend while waiting", async ({
+  page,
+}) => {
+  const draft = await createReadyTask(page, 10);
+  await setSampling(page, draft.id, { samplingValue: 10, minAnnotators: 3 });
+  await openDetail(page, draft.id, draft.name);
+  await expect(action(page, "新增試標回合 R1")).toBeDisabled();
+  await expect(action(page, "新增試標回合 R1")).toHaveAccessibleDescription(/標記員還差 1 位$/);
+
+  const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, samplingValue: 10 });
+  const { annotators } = await addTeam(page, task.id);
+  await publishRound(page, task.id);
+  finishRound(task.id);
+  const [away] = annotators;
+  if (away === undefined) throw new Error("the team has no annotator");
+  setTaskMember(task.id, away, { role: "annotator", status: "disabled" });
+  await openDetail(page, task.id, task.name);
+  await action(page, "開始正式標記").click();
+
+  await expect(toast(page)).toContainText("啟用中成員人數不足，無法發布：標記員還差 1 位");
+  await expectStillWaiting(page, task);
+});
+
+test("[03-03-S312] 審核員不足一位擋下發布", async ({ page }) => {
+  const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, samplingValue: 10 });
+  const { reviewer } = await addTeam(page, task.id, { arbiter: false });
+  setTaskMember(task.id, reviewer, { role: "reviewer", status: "disabled" });
+
+  await openDetail(page, task.id, task.name);
+
+  await expect(action(page, "新增試標回合 R1")).toBeDisabled();
+  await expect(action(page, "新增試標回合 R1")).toHaveAccessibleDescription(/審核員還差 1 位$/);
+  expect((await readOverview(page, task.id)).rounds).toEqual([]);
+});
+
+test("[03-03-S314] 仲裁者留空不擋發布但要警示", async ({ page }) => {
+  const task = await createReadyTask(page, 10, {}, { arbiter: false });
+  await openDetail(page, task.id, task.name);
+
+  await action(page, "新增試標回合 R1").click();
+
+  const dialog = page.getByRole("alertdialog", { name: "發布試標回合 R1？" });
+  await expect(dialog).toContainText(
+    "這個任務沒有指定仲裁者，之後的爭議由專案負責人在「標記進度」分頁逐項裁定。",
+  );
+  await expect(dialog).not.toContainText("任務將無法結案");
+  await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+  expect((await readOverview(page, task.id)).rounds).toEqual([]);
+
+  await dialog.getByRole("button", { name: "發布" }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(toast(page)).toContainText("已建立試標回合");
+  expect((await readOverview(page, task.id)).currentRoundNo).toBe(1);
+});

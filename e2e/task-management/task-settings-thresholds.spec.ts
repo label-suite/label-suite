@@ -192,7 +192,9 @@ test("[03-03-S91] 一次儲存是全有或全無: a valid sample count with a ta
   expect(after.sampling).toEqual(before.sampling);
 });
 
-test("填的值照存：檢視取兩位小數，再編輯看到完整的值，清空就回到預設門檻", async ({ page }) => {
+test("[03-03-S359] 填的值照存：檢視取兩位小數，再編輯看到完整的值，清空就回到預設門檻", async ({
+  page,
+}) => {
   const task = await leaderOn(page, "entity_recognition", "relation_identification");
   await startEdit(page, "抽樣設定");
   await threshold(page, "實體辨識").fill("0.755");
@@ -214,7 +216,7 @@ test("填的值照存：檢視取兩位小數，再編輯看到完整的值，�
   expect((await targetsOf(page, task.id)).entity_recognition).toBeNull();
 });
 
-test("桌面一行兩組並與第一列切齊，手機一行一組，都不能左右捲", async ({ page }) => {
+test("[03-03-S353] 桌面一行兩組並與第一列切齊，手機一行一組，都不能左右捲", async ({ page }) => {
   await leaderOn(page, "entity_recognition", "relation_identification", "multi_dimension");
   expect((await rowsOf(sectionCard(page))).map((row) => row.label.replace("*必填", ""))).toEqual([
     "每回合抽樣筆數",
@@ -307,7 +309,7 @@ async function addFreeText(page: Page): Promise<void> {
   await cardButton(page, "儲存").click();
 }
 
-test("改任務類型後門檻清回預設：先列在影響確認，再標「已重設為預設值」到下一次儲存抽樣設定", async ({
+test("[03-03-S358] 改任務類型後門檻清回預設：先列在影響確認，再標「已重設為預設值」到下一次儲存抽樣設定", async ({
   page,
 }) => {
   const task = await leaderOn(page, "entity_recognition", "relation_identification");
@@ -411,14 +413,24 @@ test("改任務類型後門檻清回預設：先列在影響確認，再標「�
   await expect(page.getByTestId("sampling-reset-tag")).toHaveCount(0);
 });
 
-test("等於預設的門檻被清掉時不列出也不標示", async ({ page }) => {
-  const task = await leaderOn(page, "entity_recognition", "relation_identification");
+test("[03-03-S357] 等於預設或剛取消勾選的門檻被清掉時不列出也不標示", async ({ page }) => {
+  const task = await leaderOn(
+    page,
+    "entity_recognition",
+    "relation_identification",
+    "multi_dimension",
+  );
   await startEdit(page, "抽樣設定");
   await threshold(page, "實體辨識").fill("0.8");
   await threshold(page, "關係識別").fill("0.6");
+  await threshold(page, "多維度").fill("0.5");
   await save(page);
 
-  await addFreeText(page);
+  await chooseSection(page, "基本資料");
+  await startEdit(page, "基本資料");
+  // Its output type goes with the category: 回歸 offers a choice of one.
+  await sectionCard(page).getByRole("checkbox", { name: "回歸", exact: true }).click();
+  await cardButton(page, "儲存").click();
   const dialog = impactDialog(page, "儲存會重設抽樣設定");
   await expect(dialog.getByRole("row").filter({ hasText: "目標門檻" })).toHaveText([
     "關係識別 目標門檻0.600.75",
@@ -430,4 +442,75 @@ test("等於預設的門檻被清掉時不列出也不標示", async ({ page }) 
   await chooseSection(page, "抽樣設定");
   await expect(metricOf(page, "實體辨識")).toHaveText(`${ENTITY_METRIC}（目標門檻 0.80）`);
   await expect(metricOf(page, "關係識別")).toContainText(RESET_TAG);
+});
+
+/** The three choices of the task type, each changed alone in the basics editor. */
+const TYPE_CHANGES: {
+  name: string;
+  samplingValue: number;
+  change: (page: Page) => Promise<void>;
+}[] = [
+  {
+    name: "只改大分類",
+    // 生成 suggests 18% of the 100 records, more than 序列's 15%.
+    samplingValue: 18,
+    change: async (page) => {
+      await sectionCard(page).getByRole("checkbox", { name: "生成", exact: true }).click();
+    },
+  },
+  {
+    name: "只改輸入類型",
+    samplingValue: 15,
+    change: async (page) => {
+      await sectionCard(page).getByRole("radio", { name: "項目對", exact: true }).click();
+      // An item pair needs two input columns.
+      await sectionCard(page)
+        .getByRole("combobox", { name: "角色：channel" })
+        .selectOption("input");
+    },
+  },
+  {
+    name: "只改輸出類型",
+    samplingValue: 15,
+    change: async (page) => {
+      await sectionCard(page).getByRole("checkbox", { name: "序列標註", exact: true }).click();
+    },
+  },
+];
+
+test("[03-03-S356] 改任務類型的任何一組都會重設抽樣筆數與目標門檻", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, member("目標門檻旅程"));
+  for (const { name, samplingValue, change } of TYPE_CHANGES) {
+    await test.step(name, async () => {
+      const task = await createConfiguredTask(
+        page,
+        taskWithOutputs("entity_recognition", "relation_identification"),
+      );
+      await openSettings(page, task, "抽樣設定");
+      await startEdit(page, "抽樣設定");
+      await page.getByRole("textbox", { name: "每回合抽樣筆數" }).fill("40");
+      await threshold(page, "實體辨識").fill("0.9");
+      await threshold(page, "關係識別").fill("0.6");
+      await save(page);
+
+      await chooseSection(page, "基本資料");
+      await startEdit(page, "基本資料");
+      await change(page);
+      await cardButton(page, "儲存").click();
+      await impactDialog(page, "儲存會重設抽樣設定")
+        .getByRole("button", { name: "儲存並重設" })
+        .click();
+      await expect(toast(page).filter({ hasText: "基本資料已更新" })).toHaveCount(1);
+
+      const { sampling } = (await readSettings(page, task.id)) as {
+        sampling: { samplingValue: number };
+      };
+      expect(sampling.samplingValue).toBe(samplingValue);
+      expect(await targetsOf(page, task.id)).toMatchObject({
+        entity_recognition: null,
+        relation_identification: null,
+      });
+    });
+  }
 });

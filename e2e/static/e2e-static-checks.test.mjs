@@ -472,6 +472,27 @@ describe("the IAA stand-in setting in the resolved config", () => {
   });
 });
 
+describe("the dataset stand-in setting in the resolved config", () => {
+  const backendEnv = (/** @type {ReturnType<typeof resolveConfig>} */ config) =>
+    config.webServer?.find((server) => server.name === "backend")?.env;
+
+  it("e2e 自起的後端打開資料集替身: on, whatever the surrounding environment says", () => {
+    const unset = resolveConfig({}, ["E2E_TARGET", "DATASET_SOURCE_STAND_IN_ENABLED"]);
+    assert.equal(backendEnv(unset)?.DATASET_SOURCE_STAND_IN_ENABLED, "true");
+    const off = resolveConfig({ DATASET_SOURCE_STAND_IN_ENABLED: "false" }, ["E2E_TARGET"]);
+    assert.equal(backendEnv(off)?.DATASET_SOURCE_STAND_IN_ENABLED, "true");
+  });
+
+  it("對準容器入口時不帶資料集替身的設定", () => {
+    const config = resolveConfig({
+      E2E_TARGET: "compose",
+      E2E_BASE_URL: "http://example.test",
+    });
+    assert.equal(config.webServer, undefined);
+    assert.ok(!JSON.stringify(config).includes("DATASET_SOURCE_STAND_IN_ENABLED"));
+  });
+});
+
 describe("the Redis setting in the resolved config", () => {
   // Built from pieces: this file is scanned for hosts and ports outside the config.
   const CLOSED_PORT_REDIS = `redis://${LOOPBACK}${[":", "1"].join("")}`;

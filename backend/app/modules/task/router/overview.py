@@ -1,0 +1,47 @@
+"""The task overview route (spec 03-03 §概覽): ``getTaskOverview``.
+
+It uses the task-layer ``task.detail.view`` cell, like the task detail. What only a project
+leader gets is left out by the service from the grant's roles, never by the frontend.
+"""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response
+
+from app.core.envelope import ok
+from app.core.schemas import ApiResponse
+from app.modules.task.router.common import (
+    ERROR,
+    NO_STORE_HEADER,
+    DetailGrant,
+    TaskId,
+    headers,
+    no_store,
+)
+from app.modules.task.schemas import TaskOverviewData
+from app.modules.task.service import TaskOverviewService, get_task_overview_service
+
+__all__ = ["router"]
+
+router = APIRouter()
+
+Overview = Annotated[TaskOverviewService, Depends(get_task_overview_service)]
+
+
+@router.get(
+    "/tasks/{taskId}/task-overview",
+    responses={**headers(**{"Cache-Control": NO_STORE_HEADER}), 404: ERROR},
+)
+async def get_task_overview(
+    request: Request, response: Response, _task_id: TaskId, grant: DetailGrant, service: Overview
+) -> ApiResponse[TaskOverviewData]:
+    """Return a task's dry-run rounds, its item counts and what can be published next.
+
+    Only callers who may view the task's details get it, in any task status. What can be
+    published, with every condition and whether it is met, is returned to the task's
+    project leaders only. A task that does not exist, is archived or that the caller holds
+    no role in is reported as not found.
+    """
+    data = await service.get(grant)
+    no_store(response, by_language=False)
+    return ok(data, request)
