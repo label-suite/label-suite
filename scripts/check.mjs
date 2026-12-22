@@ -56,7 +56,8 @@ const REDIS_SKIP_MESSAGE = "Redis 那一輪已跳過：未設 TEST_REDIS_URL";
 /**
  * The fourteen default steps, in order. A step either runs `commands` (one after
  * another in `cwd`, stopping at the first non-zero exit) or is a `kind`
- * implemented below. Steps 12 to 14 use CI's exact pytest arguments.
+ * implemented below. Steps 12 to 14 use CI's exact pytest arguments; CI adds only the
+ * test files of one part to the two database rounds (issue #1168).
  */
 export const STEPS = [
   { id: "probe", name: "Leftover boundary probe", kind: "probe" },
