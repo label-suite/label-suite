@@ -1725,6 +1725,30 @@
       "status": "moved",
       "issue": 737,
       "note": "Added by a spec change (#1169); no test yet. A dataset cannot be replaced until #737 builds the import."
+    },
+    {
+      "id": "03-02-S226",
+      "status": "moved",
+      "issue": 1159,
+      "note": "Added by a spec change (#1158); no test yet. #1159 builds the upper limit of the dimension step."
+    },
+    {
+      "id": "03-02-S227",
+      "status": "moved",
+      "issue": 1159,
+      "note": "Added by a spec change (#1158); no test yet. #1159 builds the error below the field next to the summary in the panel."
+    },
+    {
+      "id": "03-02-S228",
+      "status": "moved",
+      "issue": 1159,
+      "note": "Added by a spec change (#1158); no test yet. #1159 builds the upper limit of the dimension step, which a step that does not divide the range must pass."
+    },
+    {
+      "id": "03-02-S229",
+      "status": "moved",
+      "issue": 1159,
+      "note": "Added by a spec change (#1158); no test yet. #1159 builds the upper limit of the dimension step, which a step equal to the range must pass."
     }
   ]
 }
