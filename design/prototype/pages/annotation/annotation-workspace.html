@@ -529,8 +529,8 @@
     .rv-review-note .tooltip-bubble::after { display: none; }
 
     /* issue singyichen/label-suite#880: finalized cards summarize the answer, not the audit trail.
-       A complex route adds original/final/basis rows; direct approval keeps
-       only the final row. The two-column layout collapses naturally because
+       A complex route adds original/final/basis rows and one chain per conflict;
+       direct approval keeps only the final row. The two-column layout collapses naturally because
        the value column owns the remaining width and may wrap independently. */
     .rv-finalized-summary {
       display: grid;
@@ -544,6 +544,11 @@
     .rv-finalized-summary-values { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .rv-finalized-summary-value { white-space: pre-line; overflow-wrap: anywhere; }
     .rv-finalized-basis { color: var(--color-ink); }
+    /* 微型衝突歷程：一列一條責任鏈，停留或聚焦時展開帳號與時間 */
+    .rv-trace-row { position: relative; border-radius: var(--radius-sm); color: var(--color-ink); overflow-wrap: anywhere; }
+    .rv-trace-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+    .rv-trace-detail { display: none; position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--color-ink); color: var(--color-white); white-space: pre-line; }
+    .rv-trace-row:hover .rv-trace-detail, .rv-trace-row:focus .rv-trace-detail { display: block; }
     .rv-bulk-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
     .rv-annotator-list { display: flex; flex-direction: column; gap: 8px; }

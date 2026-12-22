@@ -645,6 +645,7 @@
 
   window.LabelSuiteWorkspaceSpans = {
     itemPairNames: itemPairNames,
+    sourceTexts: sourceTexts,
     missingPairFields: missingPairFields,
     missingPairAlert: missingPairAlert,
     alertBox: alertBox,

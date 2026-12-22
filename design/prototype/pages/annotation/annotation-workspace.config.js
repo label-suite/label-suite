@@ -46,6 +46,7 @@
       wsHistoryEmpty: '此筆樣本尚無歷程紀錄',
       wsHistoryRoleAnnotator: '標記員',
       wsHistoryRoleReviewer: '審核員',
+      wsHistoryRoleArbiter: '仲裁者',
       wsHistoryReasonLabel: '理由：',
       wsHistoryLeadTimeLabel: '耗時：',
       wsHistoryDiffAdded: '新增',
@@ -152,6 +153,12 @@
       finalizedOriginalLabel: '標記員原答案',
       finalizedResultLabel: '最終結果',
       finalizedBasisLabel: '定稿依據',
+      conflictTraceLabel: '衝突歷程',
+      traceAnnotator: '標記 A',
+      traceReviewer: '審核 B（{decision}）',
+      traceArbiter: '仲裁 {choice}',
+      traceLeader: '負責人裁定 {choice}',
+      traceException: '例外收尾（{action}）',
       finalizedBasisArbitrationAnnotator: '仲裁採用標記員答案',
       finalizedBasisArbitrationReviewer: '仲裁採用審核員答案',
       finalizedBasisExceptionAnnotator: '例外池採用標記員答案',
@@ -240,6 +247,7 @@
       wsHistoryEmpty: 'No history for this sample yet',
       wsHistoryRoleAnnotator: 'Annotator',
       wsHistoryRoleReviewer: 'Reviewer',
+      wsHistoryRoleArbiter: 'Arbiter',
       wsHistoryReasonLabel: 'Reason: ',
       wsHistoryLeadTimeLabel: 'Time spent: ',
       wsHistoryDiffAdded: 'Added',
@@ -346,6 +354,12 @@
       finalizedOriginalLabel: 'Annotator original',
       finalizedResultLabel: 'Final result',
       finalizedBasisLabel: 'Finalization basis',
+      conflictTraceLabel: 'Conflict history',
+      traceAnnotator: 'Annotated A',
+      traceReviewer: 'Reviewed B ({decision})',
+      traceArbiter: 'Arbitrated {choice}',
+      traceLeader: 'Leader ruled {choice}',
+      traceException: 'Exception settled ({action})',
       finalizedBasisArbitrationAnnotator: 'Arbitration adopted the annotator answer',
       finalizedBasisArbitrationReviewer: 'Arbitration adopted the reviewer answer',
       finalizedBasisExceptionAnnotator: 'Exception pool adopted the annotator answer',
@@ -3698,19 +3712,21 @@
   function placeCompactEntities(entities) {
     var turns = getObjectArrayInput();
     if (turns) return placeCompactEntitiesInTurns(entities, turns);
-    var text = getDatasetPreviewText() || '';
     var placed = [];
     entities.forEach(function (entity) {
-      var out = { text: entity.text, type: entity.type };
-      for (var from = 0; text && entity.text; ) {
-        var start = text.indexOf(entity.text, from);
-        if (start < 0) break;
-        var end = start + entity.text.length;
-        var taken = placed.some(function (p) { return p.start != null && start < p.end && end > p.start; });
-        if (!taken) { out.start = start; out.end = end; break; }
-        from = start + 1;
-      }
-      placed.push(out);
+      if (entity.start != null) { placed.push(entity); return; }
+      /* 項目對的兩段各找一次，兩段都找到就各建一個；都找不到就維持沒有位置
+         （規格 04-02 §項目對任務的位置 第 13 條，04-02-S308、S309、S311）。 */
+      var found = window.LabelSuiteWorkspaceSpans.sourceTexts().map(function (source) {
+        for (var start = entity.text ? source.text.indexOf(entity.text) : -1; start >= 0; start = source.text.indexOf(entity.text, start + 1)) {
+          var slot = { text: entity.text, type: entity.type, start: start, end: start + entity.text.length };
+          if (source.segment !== null) slot.segment = source.segment;
+          var taken = placed.some(function (p) { return p.start != null && sameUttId(p, slot) && slot.start < p.end && slot.end > p.start; });
+          if (!taken) return slot;
+        }
+        return null;
+      }).filter(Boolean);
+      placed = placed.concat(found.length ? found : [{ text: entity.text, type: entity.type }]);
     });
     return placed;
   }
@@ -4022,6 +4038,8 @@
       if (isTypingTarget(e.target)) return;
       var key = String(e.key).toLowerCase();
       if (key !== 'a' && key !== 'b') return;
+      /* 六個分支任一成立時畫面上沒有決策可選，草稿也不得寫入（Q41，04-02-S205、S337）。 */
+      if (!isReviewCardInteractive()) return;
       e.preventDefault();
       setReviewUnitDecision(key === 'a' ? 'approve' : 'bypass');
     });
@@ -4084,8 +4102,8 @@
      gold answer nobody submitted (Constitution: Data Fairness). */
   function scaffoldingEntities() {
     if (state.selectedOutputTypes.indexOf('entity_recognition') >= 0) return [];
-    var raw = state.datasetRawFirstRow || {};
-    return Array.isArray(raw.entities) ? deepClone(raw.entities) : [];
+    var declared = getPrefillColumnValue('entities');
+    return Array.isArray(declared) ? placeCompactEntities(deepClone(declared)) : [];
   }
 
   function seedReviewState(outKey, value, isCompactAnswer) {
@@ -4564,6 +4582,12 @@
     return null;
   }
 
+  /* 畫面上是不是可互動的審核卡；當事審核員按了「修改我的審核」之後也算。 */
+  function isReviewCardInteractive() {
+    var reason = reviewUnitBlockReason(currentReviewUnitStatus());
+    return reason === null || (reason === REVIEW_UNIT_BLOCK.SUBMITTED_DISPUTED && reviewSubmittedEditMode);
+  }
+
   /* issue singyichen/label-suite#921 (FR-093): is the CURRENT review unit assigned to the current
      reviewer? Feeds getAssignedReviewUnits() the full, unfiltered unit
      universe from enumerateReviewUnits() -- NOT buildUnits(), which (since
@@ -4736,7 +4760,14 @@
      the outKey ("single_label · single_label"); only append the key when
      it actually adds information beyond the outKey. */
   function disputeItemLabel(item) {
-    return item.key === item.outKey ? item.outKey : item.outKey + ' · ' + item.key;
+    if (item.key === item.outKey) return outputLabel(item.outKey);
+    return outputLabel(item.outKey) + ' · ' + String(item.key).split('::').join(' / ');
+  }
+
+  /* 輸出類型在畫面上的名稱，不顯示內部的鍵名。 */
+  function outputLabel(outKey) {
+    var outReg = window.OUTPUT_TYPE_REGISTRY && window.OUTPUT_TYPE_REGISTRY[outKey];
+    return (outReg && outReg[state.lang]) || outKey;
   }
 
   function buildArbitrationChoiceButton(testid, text, onSelect) {
@@ -4877,11 +4908,7 @@
     return row;
   }
 
-  /* issue singyichen/label-suite#880: the finalized card no longer repeats the activity log as a
-   * compact actor chain. It answers only two questions: what the final
-   * result is, and (for a complex route) what source supplied that result.
-   * Actor ids, timestamps and reasons stay exclusively in the right-side
-   * activity log; route geometry stays exclusively in the flow drawer. */
+  /* What source supplied a finalized answer, named on the finalized card. */
   var ARBITRATION_BASIS_I18N_KEYS = {
     adopt_a: 'finalizedBasisArbitrationAnnotator',
     adopt_b: 'finalizedBasisArbitrationReviewer',
@@ -4999,7 +5026,7 @@
     state.selectedOutputTypes.forEach(function (outKey) {
       var line = document.createElement('span');
       line.className = 'rv-finalized-summary-value';
-      line.textContent = outKey + '：' + (describeCompactAnswer(outKey, answers[outKey]) || t('reviewNoAnswer'));
+      line.textContent = outputLabel(outKey) + '：' + (describeCompactAnswer(outKey, answers[outKey]) || t('reviewNoAnswer'));
       values.appendChild(line);
     });
     section.appendChild(values);
@@ -5041,6 +5068,78 @@
     label.textContent = t('finalizedBasisLabel') + '：';
     section.appendChild(label);
     section.appendChild(document.createTextNode(labels.join('；')));
+    return section;
+  }
+
+  /* 微型衝突歷程（規格 04-02 §定稿結果卡 第 4～6 條）：每個曾衝突的項目一列責任鏈，
+     停留或聚焦時展開完整帳號與時間。時間與帳號讀自送出紀錄、仲裁票、收尾紀錄與歷程事件，不另存一份。 */
+  function conflictTraceSteps(item, arbState, exceptionPool) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var steps = [{
+      text: t('traceAnnotator'), role: 'wsHistoryRoleAnnotator', actor: currentAnnotatorId(),
+      at: data.getSampleSubmittedAt(currentProfile.id, 'annotator', currentRunType, currentSampleId, currentIdentity),
+    }];
+    var review = resolveStickyReviewerSubmission(currentProfile.id, currentRunType, currentSampleId, currentIdentity);
+    if (review) {
+      var decision = (review.answers.decisions || {})[item.outKey];
+      steps.push({
+        text: t('traceReviewer').replace('{decision}', t(REVIEW_DECISION_LABEL_KEYS[decision] || 'reviewModifyLabel')),
+        role: 'wsHistoryRoleReviewer', actor: review.reviewerId,
+        at: data.getSampleSubmittedAt(currentProfile.id, 'reviewer', currentRunType, currentSampleId,
+          { annotatorId: currentAnnotatorId(), reviewerId: review.reviewerId }),
+      });
+    }
+    var vote = ((arbState[disputeItemId(item)] || {}).votes || []).slice(-1)[0];
+    if (vote) {
+      var choice = { adopt_a: 'A', adopt_b: 'B' }[vote.choice] || t('arbitrationChoiceReject');
+      steps.push({
+        text: t(vote.source === 'leader' ? 'traceLeader' : 'traceArbiter').replace('{choice}', choice),
+        role: vote.source === 'leader' ? 'wsHistoryRoleProjectLeader' : 'wsHistoryRoleArbiter',
+        actor: vote.arbiter_id, at: vote.voted_at,
+      });
+    }
+    var settled = data.exceptionPoolRecordFor(exceptionPool, item);
+    if (settled) {
+      steps.push({
+        text: t('traceException').replace('{action}', t(EXCEPTION_ACTION_I18N_KEYS[settled.action])),
+        role: 'wsHistoryRoleProjectLeader', actor: settled.resolver_id, at: settled.resolved_at,
+      });
+    }
+    return steps;
+  }
+
+  function buildConflictTrace(items, arbState, exceptionPool) {
+    var section = document.createElement('div');
+    section.className = 'rv-finalized-summary';
+    section.setAttribute('data-testid', 'ws-finalized-trace');
+    var label = document.createElement('span');
+    label.className = 'rv-finalized-summary-label';
+    label.textContent = t('conflictTraceLabel') + '：';
+    section.appendChild(label);
+    var rows = document.createElement('div');
+    rows.className = 'rv-finalized-summary-values';
+    items.forEach(function (item, i) {
+      var steps = conflictTraceSteps(item, arbState, exceptionPool);
+      var row = document.createElement('div');
+      row.className = 'rv-trace-row';
+      row.tabIndex = 0;
+      row.setAttribute('role', 'group');
+      row.setAttribute('data-testid', 'ws-finalized-trace-row');
+      row.setAttribute('aria-describedby', 'wsTraceDetail' + i);
+      var line = document.createElement('span');
+      line.textContent = disputeItemLabel(item) + '：' + steps.map(function (step) { return step.text; }).join(' ➔ ');
+      row.appendChild(line);
+      var detail = document.createElement('span');
+      detail.className = 'rv-trace-detail';
+      detail.id = 'wsTraceDetail' + i;
+      detail.setAttribute('role', 'tooltip');
+      detail.textContent = steps.map(function (step) {
+        return t(step.role) + ' · ' + step.actor + (step.at ? ' · ' + formatHistoryTime(step.at) : '');
+      }).join('\n');
+      row.appendChild(detail);
+      rows.appendChild(row);
+    });
+    section.appendChild(rows);
     return section;
   }
 
@@ -5503,8 +5602,8 @@
      read-only results card instead of the interactive review card -- no
      ✕/✓ rows, no correction controls, no submit path. issue singyichen/label-suite#880 keeps the
      direct-approval path focused on the final result; a differing path also
-     shows the annotator's original answer and a data-derived finalization
-     basis. Full actors/times/reasons remain in the activity log. The FR-016A
+     shows the annotator's original answer, a data-derived finalization
+     basis and one responsibility chain per conflicting item. The FR-016A
      reopen-with-audit-reason flow is deferred to the backend phase, so the
      notice deliberately offers no way out of the lock. `submission` is
      never null here: getReviewUnitStatus() cannot return FINALIZED without
@@ -5555,6 +5654,7 @@
 
     var basis = finalizedBasisLabels(arbState, exceptionPool);
     if (lane === 'differing' && basis.length) card.appendChild(buildFinalizedBasis(basis));
+    if (disputeItems.length) card.appendChild(buildConflictTrace(disputeItems, arbState, exceptionPool));
 
     preview.appendChild(card);
   }

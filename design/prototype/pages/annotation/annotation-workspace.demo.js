@@ -94,7 +94,71 @@
   }
 
   /* 沒列在這裡的只對標記員視角有作用。 */
-  var SIM_ROLES = {};
+  var SIM_ROLES = {
+    pair: ['annotator', 'reviewer'],
+    finalized_mixed: ['reviewer'],
+  };
+
+  function pause() {
+    var from = Date.now();
+    while (Date.now() - from < 2) { /* 下一筆紀錄的時間要比較晚，操作紀錄才排得出先後 */ }
+  }
+
+  /* 替同時有實體辨識與關係識別的任務準備第一筆的一個審核單位：標記員送出三個實體與兩筆
+     三元組，審核員改掉一個實體的類型、刪掉一個。回傳爭議項。 */
+  function seedReviewedUnit(profile, context, reviewerId, relationDecision) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var types = (outputConfig(profile, 'entity_recognition').entities || []).map(function (entity) { return entity.name; });
+    if (!types.length || !outputConfig(profile, 'relation_identification').relation_types) return null;
+    var record = profile.datasetRecords[0];
+    var sampleId = data.getRecordId(record, 0);
+    var lists = Object.keys(record).map(function (col) { return record[col]; }).filter(isPositionedList);
+    function halfOpen(slot) { return { text: slot.text, start: slot.start, end: slot.start + slot.text.length }; }
+    function named(slot) { return slot.text + ' (' + slot.start + ',' + slot.end + ')'; }
+    var entities = lists.filter(function (list) { return !list[0].entity1; })[0].slice(0, 3).map(function (entity) {
+      return Object.assign(halfOpen(entity), { type: entity.type });
+    });
+    var triples = lists.filter(function (list) { return list[0].entity1; })[0].slice(0, 2).map(function (triple) {
+      var e1 = halfOpen(triple.entity1), e2 = halfOpen(triple.entity2);
+      return {
+        subj: named(e1), rel: named(halfOpen(triple.relation)), obj: named(e2), relType: triple.relation_type,
+        subjStart: e1.start, subjEnd: e1.end, objStart: e2.start, objEnd: e2.end,
+      };
+    });
+    var annotator = { annotatorId: context.identity.annotatorId };
+    var reviewer = { annotatorId: context.identity.annotatorId, reviewerId: reviewerId };
+    var retyped = Object.assign({}, entities[1], { type: types.filter(function (type) { return type !== entities[1].type; })[0] });
+    data.markSampleSubmitted(profile.id, 'annotator', context.runType, sampleId, {
+      previewState: {}, previewEntities: entities, previewTriples: triples,
+    }, '', annotator);
+    pause();
+    data.markSampleSubmitted(profile.id, 'reviewer', context.runType, sampleId, {
+      previewState: {}, previewEntities: [entities[0], retyped], previewTriples: triples,
+      decisions: { entity_recognition: 'modify', relation_identification: relationDecision },
+      reasons: { entity_recognition: '第二個實體的類型標錯，第三個不是實體。', relation_identification: '' },
+    }, '', reviewer);
+    pause();
+    return {
+      sampleId: sampleId,
+      identity: annotator,
+      items: data.getDisputeItems(profile.id, context.runType, sampleId, annotator, profile.outputs.map(function (output) { return output.type; })),
+    };
+  }
+
+  /* 仲裁者對每個爭議項投一票；choose 回傳 { choice, reason }。 */
+  function voteOnUnit(profile, context, unit, choose) {
+    window.LabelSuiteAnnotationWorkspaceData.submitArbitration(
+      profile.id, context.runType, unit.sampleId, { annotatorId: unit.identity.annotatorId, reviewerId: 'reviewer_chen' },
+      unit.items.map(function (item, i) {
+        var vote = choose(item, i);
+        var reviewerValue = item.reviewerValues[Object.keys(item.reviewerValues)[0]];
+        return {
+          itemId: item.outKey + '::' + item.key, choice: vote.choice, reason: vote.reason || '',
+          value: vote.choice === 'adopt_a' ? item.annotatorValue : vote.choice === 'adopt_b' ? reviewerValue : null,
+        };
+      }));
+    pause();
+  }
 
   var SIM_STATES = {
     /* 任務設定沒有任何輸出類型。 */
@@ -109,7 +173,7 @@
     guideline_gate: function (profile) { profile.forceShowGuideline = true; },
 
     /* 單筆改成項目對：每一筆文字從中間切成兩段，預標記改記它在哪一段。 */
-    pair: function (profile) {
+    pair: function (profile, context) {
       if (profile.taskInputTypes[0] === 'item_pair') return;
       var column = inputColumn(profile);
       if (typeof profile.datasetRecords[0][column] !== 'string') return;
@@ -140,13 +204,20 @@
             return Object.assign({}, item, { entity1: place(item.entity1), relation: place(item.relation), entity2: place(item.entity2) });
           });
         });
+        if (context.role === 'reviewer') {
+          /* 審核員的修正區要從兩段的文字去找位置，所以拿掉支架實體的位置。 */
+          Object.keys(out).forEach(function (key) {
+            if (!isPositionedList(out[key]) || out[key][0].entity1) return;
+            out[key] = out[key].map(function (slot) { return { text: slot.text, type: slot.type }; });
+          });
+        }
         return out;
       });
     },
 
     /* 項目對的第一筆缺了第二段的內容。 */
     pair_incomplete: function (profile) {
-      SIM_STATES.pair(profile);
+      SIM_STATES.pair(profile, context);
       var second = Object.keys(profile.fieldRoleMap).filter(function (col) { return profile.fieldRoleMap[col] === 'input'; })[1];
       if (second) profile.datasetRecords[0][second] = '';
     },
@@ -226,6 +297,12 @@
       record.seed_links = [{ e1: record.seed_marks[0], rel: '', e2: record.seed_marks[1] }, { e1: record.seed_marks[0], rel: '', e2: record.seed_marks[2] }];
       Object.assign(profile.fieldRoleMap, { seed_marks: 'unused', seed_links: 'unused' });
       profile.prefillFields = { entities: 'seed_marks', triples: 'seed_links' };
+    },
+
+    /* 已定稿的單位：實體辨識有三項曾經衝突、各自經仲裁採 B 或採 A，關係識別沒有衝突。 */
+    finalized_mixed: function (profile, context) {
+      var unit = seedReviewedUnit(profile, context, 'reviewer_wang', 'approve');
+      if (unit) voteOnUnit(profile, context, unit, function (item, i) { return { choice: i === 1 ? 'adopt_a' : 'adopt_b' }; });
     },
 
     /* 自由文本的字數上限剛好等於預填的字數。 */

@@ -168,10 +168,16 @@
      changed label is a delete plus an add. Pairing on the label too is
      deliberate: collapsing a relabel into a boundary change would hide the
      error the reviewer actually corrected. */
+  /* 位置落在哪一段或哪一則發言；起訖相同、來源不同的是兩筆（規格 04-02 §差異比對 第 8 條）。 */
+  function sourceOf(segment, utteranceId) {
+    if (segment != null) return 'segment ' + segment;
+    return utteranceId != null ? 'utterance ' + utteranceId : '';
+  }
+
   var SPAN_EXTRACTORS = {
     entity_recognition: function (snapshot) {
       return (snapshot.previewEntities || []).map(function (entity) {
-        return { start: entity.start, end: entity.end, label: entity.type, text: entity.text };
+        return { start: entity.start, end: entity.end, label: entity.type, text: entity.text, source: sourceOf(entity.segment, entity.utt_id) };
       });
     },
     /* issue singyichen/label-suite#581 change 2 (PR singyichen/label-suite#657) moved this output type off the token
@@ -183,7 +189,7 @@
     sequence_tagging: function (snapshot) {
       var spans = ((snapshot.previewState || {}).sequence_tagging || {}).spans;
       return (Array.isArray(spans) ? spans : []).map(function (span) {
-        return { start: span.start, end: span.end, label: span.label };
+        return { start: span.start, end: span.end, label: span.label, segment: span.segment, source: sourceOf(span.segment, span.utt_id) };
       });
     },
     /* FR-098 §5 (issue singyichen/label-suite#590): exactly two entities per triple -- subject and
@@ -206,12 +212,14 @@
           end: triple.subjEnd != null ? triple.subjEnd : null,
           label: 'subj@' + relationKey,
           text: triple.subj,
+          source: sourceOf(triple.subjSegment, triple.subjUttId),
         });
         spans.push({
           start: triple.objStart != null ? triple.objStart : null,
           end: triple.objEnd != null ? triple.objEnd : null,
           label: 'obj@' + relationKey,
           text: triple.obj,
+          source: sourceOf(triple.objSegment, triple.objUttId),
         });
         return spans;
       }, []);
@@ -224,7 +232,7 @@
 
   function indexSpans(snapshot, outKey) {
     return SPAN_EXTRACTORS[outKey](snapshot || {}).reduce(function (byKey, span) {
-      byKey[span.start + '\u0000' + span.label] = span;
+      byKey[span.source + '\u0000' + span.start + '\u0000' + span.label] = span;
       return byKey;
     }, {});
   }
