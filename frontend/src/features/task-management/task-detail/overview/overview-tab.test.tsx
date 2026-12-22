@@ -173,6 +173,30 @@ describe("OverviewTab", () => {
   });
 });
 
+describe("OverviewTab when the task read and the overview disagree", () => {
+  it("is read-only for a leader in the task read whom the overview gives no publications", async () => {
+    await renderOverview(waitingOverview({ publications: null }), ["project_leader"]);
+
+    const card = within(screen.getByTestId("next-step-card"));
+    expect(card.getAllByRole("button").map((each) => each.textContent)).toEqual([
+      "開始正式標記（唯讀）",
+      "新增試標回合 R2（唯讀）",
+      "退回草稿（唯讀）",
+    ]);
+    expect(card.getByText("只有專案負責人能操作")).toBeInTheDocument();
+    expect(card.queryByRole("list")).toBeNull();
+  });
+
+  it("publishes for a reviewer in the task read whom the overview gives publications", async () => {
+    await renderOverview(waitingOverview(), ["reviewer"]);
+
+    const card = within(screen.getByTestId("next-step-card"));
+    expect(card.getByRole("button", { name: "開始正式標記" })).toBeEnabled();
+    expect(card.getAllByRole("listitem")).toHaveLength(2);
+    expect(card.queryByText(/（唯讀）|只有專案負責人能操作/)).toBeNull();
+  });
+});
+
 describe("OverviewTab reading", () => {
   it("第一次載入的骨架: skeletons and one 載入中 until the overview is read", async () => {
     server.use(overviewHandler(draftOverview()).handler);

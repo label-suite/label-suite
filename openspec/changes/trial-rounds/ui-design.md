@@ -95,14 +95,14 @@ SamplingView                       設計系統無；沿用 TD/settings/sampling
 
 ## 資料來源
 
-| 區塊                         | operationId                               | 快取鍵／失效時機                                                   |
-| :--------------------------- | :---------------------------------------- | :----------------------------------------------------------------- |
-| 標頭的階段與回合數           | `getTask`                                 | 生成的 `getGetTaskQueryKey`；既有的重讀時機                        |
-| 概覽六塊                     | `getTaskOverview`                         | 生成的查詢鍵；進概覽、切回頁籤時重讀，視窗回焦與計算中都不自動輪詢 |
-| 按鈕是不是唯讀               | `getTask` 的 `viewer`                     | 同標頭                                                             |
-| 條件清單、按鈕能不能按       | `getTaskOverview`，只給專案負責人的那一段 | 同概覽                                                             |
-| 新增試標回合、開始正式標記   | `createTaskPublication`                   | 見下方「發布之後」                                                 |
-| 設定分頁的「每回合抽樣筆數」 | `getTaskSettingsDetail`                   | 既有的查詢鍵；發布後失效                                           |
+| 區塊                         | operationId                                                                 | 快取鍵／失效時機                                                   |
+| :--------------------------- | :-------------------------------------------------------------------------- | :----------------------------------------------------------------- |
+| 標頭的階段與回合數           | `getTask`                                                                   | 生成的 `getGetTaskQueryKey`；既有的重讀時機                        |
+| 概覽六塊                     | `getTaskOverview`                                                           | 生成的查詢鍵；進概覽、切回頁籤時重讀，視窗回焦與計算中都不自動輪詢 |
+| 按鈕是不是唯讀               | `getTaskOverview` 的 `publications`（`null` 是唯讀），不看 `getTask` 的角色 | 同概覽                                                             |
+| 條件清單、按鈕能不能按       | `getTaskOverview`，只給專案負責人的那一段                                   | 同概覽                                                             |
+| 新增試標回合、開始正式標記   | `createTaskPublication`                                                     | 見下方「發布之後」                                                 |
+| 設定分頁的「每回合抽樣筆數」 | `getTaskSettingsDetail`                                                     | 既有的查詢鍵；發布後失效                                           |
 
 **發布之後**（成功、被拒絕、狀態已變動都一樣）：讓 `getTask`、`getTaskOverview`、`getTaskSettingsDetail`、成員清單與 `listTasks` 的快取失效。成員、名冊或抽樣設定改變後，也讓 `getTaskOverview` 失效。等 `getTask` 與 `getTaskOverview` 都讀回來，才解除送出中，標頭與概覽就不會一前一後說不同的回合。
 

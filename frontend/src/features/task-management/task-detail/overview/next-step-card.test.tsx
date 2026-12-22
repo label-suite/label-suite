@@ -10,10 +10,8 @@ import { describe, expect, it, vi } from "vitest";
 import type {
   TaskOverviewData,
   TaskPublicationOptionData,
-  TaskViewerDataRolesItem,
 } from "@/api/generated/label-suite.schemas";
 
-import { taskData } from "../task-detail-fixtures.test-helper";
 import { DecisionBox } from "./decision-box";
 import { NextStepCard, type NextStepCardProps } from "./next-step-card";
 import { nextStepConditions } from "./next-step-conditions";
@@ -31,12 +29,8 @@ import {
 import { overviewModel } from "./overview-model";
 
 /** Draws the card under the decision box, which says some of the reasons. */
-function renderCard(
-  overview: TaskOverviewData,
-  roles: TaskViewerDataRolesItem[] = ["project_leader"],
-  props: Partial<NextStepCardProps> = {},
-) {
-  const model = overviewModel(overview, taskData({ roles }).viewer);
+function renderCard(overview: TaskOverviewData, props: Partial<NextStepCardProps> = {}) {
+  const model = overviewModel(overview);
   const onPublish = vi.fn<(option: TaskPublicationOptionData) => void>();
   render(
     <>
@@ -231,7 +225,7 @@ describe("NextStepCard for a project leader", () => {
   });
 
   it("while sending, the pressed button is busy and the others cannot be pressed", async () => {
-    const onPublish = renderCard(waitingOverview(), ["project_leader"], {
+    const onPublish = renderCard(waitingOverview(), {
       publishing: "official_run",
     });
 
@@ -245,14 +239,14 @@ describe("NextStepCard for a project leader", () => {
 
 describe("NextStepCard for a reviewer", () => {
   it("審核員的概覽是唯讀", () => {
-    renderCard(asReviewer(draftOverview()), ["reviewer"]);
+    renderCard(asReviewer(draftOverview()));
 
     expect(button("新增試標回合 R1（唯讀）")).toBeDisabled();
     expect(button("新增試標回合 R1（唯讀）")).toHaveAccessibleDescription("只有專案負責人能操作");
   });
 
   it("審核員的下一步卡片沒有條件清單", () => {
-    renderCard(asReviewer(waitingOverview()), ["reviewer"]);
+    renderCard(asReviewer(waitingOverview()));
 
     expect(buttonNames()).toEqual([
       "開始正式標記（唯讀）",
@@ -269,7 +263,7 @@ describe("NextStepCard for a reviewer", () => {
   });
 
   it("leaves the round number out only when there is none to name", () => {
-    renderCard(asReviewer(runningOverview({ nextRoundNo: null })), ["reviewer"]);
+    renderCard(asReviewer(runningOverview({ nextRoundNo: null })));
 
     expect(buttonNames()).toEqual(["新增試標回合（唯讀）"]);
   });

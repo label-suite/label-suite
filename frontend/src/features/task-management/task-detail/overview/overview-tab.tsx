@@ -22,7 +22,7 @@ import { useTaskOverview } from "./use-task-overview";
 
 /** Props of {@link OverviewTab}. */
 export interface OverviewTabProps {
-  /** The task read by the page; only its id and the caller's own permissions are used. */
+  /** The task read by the page; only its id is used, everything drawn comes from the overview. */
   task: TaskDetailData;
   /** Reads the whole page again, from the error card. */
   onRetry: () => void;
@@ -65,7 +65,7 @@ export function OverviewTab({ task, onRetry, onAccessLoss, notify }: OverviewTab
 
   const { overview } = read;
   const translate: Translate = (key, options) => t(key, options ?? {});
-  const model = overviewModel(overview, task.viewer);
+  const model = overviewModel(overview);
 
   return (
     <OverviewSection title={t("overview.title")}>
@@ -83,14 +83,14 @@ export function OverviewTab({ task, onRetry, onAccessLoss, notify }: OverviewTab
       />
       <TrialRoundTable rounds={overview.rounds} emptyKey={model.roundsEmptyKey} />
       <PublishConfirmDialog
-        publication={flow.confirming}
+        publication={overview.publications === null ? null : flow.confirming}
         submitting={flow.publishing !== null}
         onCancel={flow.cancel}
         onConfirm={flow.confirm}
         onClosed={flow.closed}
       />
       <RevisionNotesDialog
-        roundNo={flow.notesRoundNo}
+        roundNo={overview.publications === null ? null : flow.notesRoundNo}
         submitting={flow.publishing !== null}
         onCancel={flow.cancel}
         onSubmit={flow.submitNotes}
