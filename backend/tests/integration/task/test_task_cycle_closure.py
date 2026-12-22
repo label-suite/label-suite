@@ -8,7 +8,6 @@ replacing ``REVIEW_PROGRESS``, the way #1229 will, because no review can be reco
 
 import json
 import uuid
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +16,6 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import Task, TaskMembership
 from app.modules.task.run_progress import ReviewCounts
 from app.modules.task.service import run_progress_reader
@@ -30,7 +28,6 @@ from tests.support.closing import (
     exclude,
     submit,
 )
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.iaa import (
     RoundCase,
     add_job,
@@ -124,10 +121,8 @@ async def test_going_back_to_draft_deletes_and_rewrites_nothing(
 async def test_the_rounds_start_again_from_one_after_going_back(
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
-    serve_source: Callable[[DatasetItemSource], None],
 ) -> None:
     """[03-03-S327] 退回草稿後重新從 R1 算."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
     task = await _waiting(audit_client, audit_db, unassigned=1)
     await exclude(audit_db, task, 0)
     await add_trial_round(audit_db, task.id, ended=True, iaa_status="done")

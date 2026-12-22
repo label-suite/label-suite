@@ -6,7 +6,7 @@ what publishing freezes is what the overview judges by.
 """
 
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +16,6 @@ from fastapi import FastAPI
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import TaskAnnotationAssignment, TaskRun, TaskSampleSnapshot
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from tests.conftest import make_test_database_settings
@@ -24,7 +23,6 @@ from tests.support.agreement import store_thresholds
 from tests.support.annotation_work import WorkRun
 from tests.support.browser import Browser
 from tests.support.closing import Closer, RunningTask, add_running_task, exclude
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.iaa import RoundCase, round_state, run_task, use_calculator, value, worker_app
 from tests.support.lifecycle import closure, send_closure
 from tests.support.mail import PublishSpy
@@ -265,11 +263,8 @@ async def test_a_type_the_publication_did_not_freeze_fails_the_reading(
     assert "entity_recognition" not in response.text
 
 
-async def _published_round(
-    client: httpx.AsyncClient, db: AsyncSession, serve: Callable[[DatasetItemSource], None]
-) -> RunningTask:
+async def _published_round(client: httpx.AsyncClient, db: AsyncSession) -> RunningTask:
     """Publish R1 of one item through its endpoint; one slot is left, the others are excluded."""
-    serve(ScriptedDatasetSource(item_ids(100)))
     ready = await add_ready_task(client, db, sampling_value=1, overrides={"single_label": 0.82})
     await published(ready)
     (stored,) = await stored_runs(db, ready.id)
@@ -292,14 +287,13 @@ async def test_from_the_end_of_a_round_to_its_agreement(
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
     migrated_engine: AsyncEngine,
-    serve_source: Callable[[DatasetItemSource], None],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Scenario: 從試標完成到算完, as the overview tells it; R1 is published for real."""
     PublishSpy().install(monkeypatch)
     use_calculator(monkeypatch, value(0.8231))
-    task = await _published_round(audit_client, audit_db, serve_source)
+    task = await _published_round(audit_client, audit_db)
     leader = task.ready.leader
     assert (await _overview(leader, task.id))["rounds"][0]["iaaStatus"] is None
 

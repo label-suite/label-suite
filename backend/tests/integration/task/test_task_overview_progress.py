@@ -6,7 +6,6 @@ test needs more than "every submission awaits its review", it replaces ``REVIEW_
 way #1229 will.
 """
 
-from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
@@ -15,7 +14,6 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import Task
 from app.modules.task.service import run_progress_reader
 from tests.support.annotation_work import WorkRun
@@ -28,7 +26,6 @@ from tests.support.closing import (
     run_state,
     submit,
 )
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.lifecycle import closure, send_closure
 from tests.support.publications import add_ready_task, end_round, overview_path, published
 from tests.support.task_list import Role, sign_in
@@ -206,10 +203,8 @@ async def test_reading_never_moves_the_task_on(
 async def test_a_round_nobody_submitted_to_has_no_review_data_yet(
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
-    serve_source: Callable[[DatasetItemSource], None],
 ) -> None:
     """Scenario: 剛發布還沒有人送出, the dry run, published for real."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
     ready = await add_ready_task(audit_client, audit_db)
     await published(ready)
 

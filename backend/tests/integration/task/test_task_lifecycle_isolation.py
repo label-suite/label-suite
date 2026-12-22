@@ -8,7 +8,7 @@ project leaders and reviewers.
 import json
 import logging
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
@@ -16,12 +16,10 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import TaskRunItem
 from tests.support.annotation_work import add_record
 from tests.support.browser import Browser
 from tests.support.closing import add_running_task
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.lifecycle import closure, cycle_state, send_closure
 from tests.support.publications import end_round, overview_path, published, status_records
 from tests.support.task_list import Role, set_task_cell, sign_in
@@ -63,10 +61,8 @@ async def test_an_annotator_finds_neither_the_reason_nor_what_is_left(
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
     matrix_db: AsyncEngine,
-    serve_source: Callable[[DatasetItemSource], None],
 ) -> None:
     """Scenario: 標記員讀得到的地方沒有退回原因."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
     task = await add_running_task(audit_client, audit_db, held=1)
     await end_round(audit_db, task.id)
     annotator = await sign_in(audit_client, audit_db, "n@example.com", Role(task.id, "annotator"))

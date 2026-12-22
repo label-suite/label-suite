@@ -6,7 +6,6 @@ every action a project leader can send. Real login and the real routes.
 """
 
 import uuid
-from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -14,11 +13,9 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import TaskMembership
 from app.modules.task.statuses import TASK_STATUSES
 from tests.support.closing import RunningTask, add_running_task, exclude
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.lifecycle import closure, cycle_state, kept_rows, send_closure
 from tests.support.publications import (
     FIRST_ROUND,
@@ -37,12 +34,6 @@ pytestmark = pytest.mark.integration
 
 CHANGED = "TASK_LIFECYCLE_STATE_CHANGED"
 COMPLETE = closure("completed")
-
-
-@pytest.fixture(autouse=True)
-def _source(serve_source: Callable[[DatasetItemSource], None]) -> None:
-    """Serve a dataset of 100 items."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
 
 
 async def _leader_id(db: AsyncSession, task: ReadyTask) -> uuid.UUID | None:

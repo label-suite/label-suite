@@ -7,7 +7,7 @@ task locked, and only goes on once ``start_waiting`` has seen the second one at 
 """
 
 import asyncio
-from collections.abc import Callable, Coroutine, Iterator
+from collections.abc import Coroutine, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +17,6 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.celery_app import LabelSuiteCelery
-from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.errors import TaskLifecycleStateChangedError
 from app.modules.task.models import Submission, TaskMembership
 from app.modules.task.repository import (
@@ -27,7 +26,6 @@ from app.modules.task.repository import (
 )
 from tests.conftest import make_test_database_settings
 from tests.support.closing import Closer, RunningTask, add_running_task, exclude
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.iaa import worker_app
 from tests.support.lifecycle import ACTIONS, Send, closure, cycle_state, send_closure, send_retry
 from tests.support.mail import PublishSpy
@@ -46,12 +44,6 @@ pytestmark = pytest.mark.integration
 
 CHANGED = "TASK_LIFECYCLE_STATE_CHANGED"
 COMPLETE = closure("completed")
-
-
-@pytest.fixture(autouse=True)
-def _source(serve_source: Callable[[DatasetItemSource], None]) -> None:
-    """Serve a dataset of 100 items."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
 
 
 @pytest.fixture

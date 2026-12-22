@@ -7,18 +7,14 @@ lock: PostgreSQL re-reads the task's row after a wait, but judges a condition on
 by the snapshot from before it.
 """
 
-from collections.abc import Callable
-
 import httpx
 import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import AnnotationRecord, TaskAnnotationAssignment, TaskMembership
 from tests.factories.tasks import add_task
 from tests.support.annotation_work import WorkRun, add_record
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.publications import (
     add_ready_task,
     end_round,
@@ -92,10 +88,8 @@ async def test_a_task_published_while_the_archive_waits_is_not_archived(
 async def test_a_draft_that_ran_a_round_is_archived_with_everything_it_holds(
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
-    serve_source: Callable[[DatasetItemSource], None],
 ) -> None:
     """Scenario: 封存有回合資料的草稿."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
     task = await add_ready_task(audit_client, audit_db)
     await published(task)
     (run,) = await stored_runs(audit_db, task.id)

@@ -77,7 +77,7 @@ async def test_the_table_carries_the_same_constraint_names_on_both_tiers(
 
 async def test_the_table_rejects_invalid_values(work_engine: AsyncEngine) -> None:
     """排除紀錄表擋下不合法的值: each direct write is rejected by its own constraint."""
-    chain = await write_chain(work_engine, "exclusion-rejects@example.test")
+    chain = await write_chain(work_engine, "exclusion-rejects@example.test", dataset=True)
 
     with pytest.raises(IntegrityError, match="reason_not_empty"):
         await _write(work_engine, exclusion_row(chain, reason=""))
@@ -100,7 +100,7 @@ async def test_the_table_rejects_invalid_values(work_engine: AsyncEngine) -> Non
 
 async def test_a_slot_with_an_exclusion_cannot_be_deleted(work_engine: AsyncEngine) -> None:
     """The foreign key to the slot restricts deleting it, so the evidence cannot be orphaned."""
-    chain = await write_chain(work_engine, "exclusion-restrict@example.test")
+    chain = await write_chain(work_engine, "exclusion-restrict@example.test", dataset=True)
     await _write(work_engine, exclusion_row(chain))
 
     with pytest.raises(IntegrityError, match=r"(?i)foreign key"):
