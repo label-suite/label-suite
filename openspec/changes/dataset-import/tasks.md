@@ -49,7 +49,7 @@
 
 ## 2. 第一段：共用的儲存與連線（可平行）
 
-- [ ] 2.1 新增 `backend/app/core/stored_secret.py`，`auth_secret.py` 改成呼叫它，行為與訊息不變。先寫失敗的 `tests/unit/test_stored_secret.py`：有值就用、太短拒絕、Lite 層產生並以 `0600` 存下、第二次重用、兩個行程同時產生只有一把、訊息沒有值。驗證：該檔與未改動的 `tests/unit/test_auth_secret.py`、`tests/integration/test_auth_secret_startup.py` 通過（sd §給使用者的介面說明） [@backend-developer]
+- [x] 2.1 新增 `backend/app/core/stored_secret.py`，`auth_secret.py` 改成呼叫它，行為與訊息不變。先寫失敗的 `tests/unit/test_stored_secret.py`：有值就用、太短拒絕、Lite 層產生並以 `0600` 存下、第二次重用、兩個行程同時產生只有一把、訊息沒有值。驗證：該檔與未改動的 `tests/unit/test_auth_secret.py`、`tests/integration/test_auth_secret_startup.py` 通過（sd §給使用者的介面說明） [@backend-developer]
 - [ ] 2.2 `backend/app/core/upload_listing.py` 加 `list_stale_batches`、`upload_storage.py` 加 `delete_batch`。先寫失敗的 `tests/unit/test_upload_stale_batches.py`：spec upload-storage 的四個 Scenario，加上目錄項預算用完時從走過的位置接續。驗證：該檔、`test_upload_listing.py`、`test_upload_storage.py` 通過 [@backend-developer]
 - [ ] 2.3 `backend/app/core/db.py` 與 `worker_db.py` 的等鎖時間改成同一個 30 秒的常數。先改 `tests/integration/test_worker_db.py`、`tests/unit/test_db.py`：spec worker-database 的三個 Scenario；測試以參數給短的值，不真的等 30 秒。校正 `backend-modules.mdx` §每日工作與登入那幾處寫的 5 秒。驗證：以上檔案兩輪通過 [@backend-developer]
 
