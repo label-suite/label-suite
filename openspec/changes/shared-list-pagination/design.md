@@ -90,6 +90,8 @@ export function usePageParams(options?: PageParamsOptions): PageParamsControl;
 
 `isTidy` 在渲染當下算出，不放進 state。整理的 effect 只在 `!isTidy` 時寫一次。
 
+本決策與 spec 所稱「目前的網址」，指最新一次渲染的網址（React Router 7.18.7 `useSearchParams`），取代 system-analysis D8 與 clarification 的「寫入當下的網址」。
+
 為什麼是這個形狀：
 
 - **函式，不是參數名稱清單**：自家參數可能是拿掉、改值或依名單判斷，只有頁面知道。使用者列表的 `offset` 就在它的改寫函式裡拿掉，共用層不必多一個選項。
@@ -165,7 +167,7 @@ export interface ListPaginationProps {
 ```
 
 - 呼叫端直接組文字，不留包裝元件；語言檔不動。語言檔的插值名稱是 `pages`，`formatInfo` 給的是 `pageCount`，呼叫端要對上：`t("pagination.info", { total, page, pages: pageCount })`。
-- 導覽區的名稱三處**不同**：使用者與任務列表是「分頁」，成員清單是「成員清單分頁」（`taskDetail` 的 `members.pagination.label`）。ui-design 寫三處都是「分頁」與程式不符，以程式為準，因為無障礙名稱不得改變。
+- 導覽區的名稱三處**不同**：使用者與任務列表是「分頁」，成員清單是「成員清單分頁」（`taskDetail` 的 `members.pagination.label`）。以程式為準，因為無障礙名稱不得改變。
 - 成員清單的頁數 `Math.max(1, Math.ceil(total / limit))` 移到 `MemberListPanel` 算。
 
 替代方案：擴充 `components/ui/pagination.tsx`，已在 ui-design「已定事項」3 否決。
@@ -175,7 +177,7 @@ export interface ListPaginationProps {
 對應 clarification「交給後續產出」第 6、7 點、ui-design §畫面狀態與驗證。
 
 - `member-list-pagination.test.tsx` 直接渲染被移除的元件，刪除；兩個案例搬到 `frontend/src/components/list-pagination.test.tsx`。只有呼叫端才驗得到的「成員清單分頁」名稱與頁數計算，補進 `member-list-panel.test.tsx`。
-- `task-list-pagination.test.tsx` **留在原位、不改**。它渲染整個任務列表，沒有 import 被移除的元件，而且擁有 `[03-01-S15]`、`S24`–`S27`。ui-design 說要併入共用元件的測試，但那會丟掉畫面層的案例，也違反「只允許刪掉被移除元件的測試」。
+- `task-list-pagination.test.tsx` **留在原位、不改**。它渲染整個任務列表，沒有 import 被移除的元件，而且擁有 `[03-01-S15]`、`S24`–`S27`。併入共用元件的測試會丟掉畫面層的案例，也違反「只允許刪掉被移除元件的測試」。
 
 ### 決策 5 D1–D16 怎麼保留
 
