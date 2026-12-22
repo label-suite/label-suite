@@ -34,6 +34,21 @@ tags: [adr, backend, api, database, celery, i18n]
 
 前後端放在同一個 repo，分在 `frontend/` 與 `backend/` 兩個頂層目錄，不引入 Nx 或 Turborepo；目錄結構見 [architecture.mdx 的 §技術選型](../architecture.mdx#技術選型)。
 
+CI 的 E2E 分成五份平行跑：一般旅程（`chromium` 專案）四份，會改權限矩陣的專案另成一份，因為它們要依順序、在自己的資料庫上跑。
+
+:::note{title="分份的依據" collapsible}
+
+不分份時，815 個測試在單一 job 跑 3104 秒，逼近 60 分鐘上限；決定不分片的前一次評估，規模是 462 個測試、18.6 分鐘。下表以那次 3104 秒執行裡各測試的時間推算，不含安裝與啟動。
+
+| 分法 | 一般旅程各份 | 矩陣專案 | 最慢一份（含安裝） |
+| :--- | :--- | :--- | :--- |
+| 四份加矩陣一份（採用） | 596、600、671、695 秒 | 509 秒 | 約 13 分鐘 |
+| 三份加矩陣一份 | 833、781、949 秒 | 509 秒 | 約 17 分鐘 |
+
+第一次分份實跑（823 個測試）各 job 含安裝為 496、476、593、693 秒，矩陣 491 秒，最慢約 12 分鐘。
+
+:::
+
 ### 後果
 
 **變容易**
@@ -714,7 +729,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-22 | CI 的 E2E 分份平行跑：`chromium` 分四份，會改權限矩陣的專案另成第五份（[D1](#d1-前後端放在同一個-repo)）。旅程已有 815 個、單一 job 跑 3104 秒，逼近 60 分鐘上限。以那次執行的各測試時間推算，四份各約 596、600、671、695 秒，矩陣專案 509 秒，最慢的一份連同安裝約 13 分鐘；若總數壓在四份、`chromium` 只分三份，最慢的一份約 949 秒，連同安裝約 17 分鐘 | 維護者 2026-12-12 在 #1039 裁定 e2e 不分片，當時是 462 個測試、18.6 分鐘 | [#1165](https://github.com/label-suite/label-suite/issues/1165)、[#1039](https://github.com/label-suite/label-suite/issues/1039) |
+| 2026-12-22 | CI 的 E2E 分份平行跑：`chromium` 分四份，會改權限矩陣的專案另成一份（[D1](#d1-前後端放在同一個-repo)） | 維護者 2026-12-12 在 #1039 裁定 e2e 不分片 | [#1165](https://github.com/label-suite/label-suite/issues/1165)、[#1039](https://github.com/label-suite/label-suite/issues/1039) |
 | 2026-12-12 | 後端 job 的輸入雜湊（合併後內容、workflow、工具與服務版本）已有通過紀錄時略過測試、重用覆蓋率檔並回報成功，另一個緩解 CI 時間的做法；e2e 不套用（[D1](#d1-前後端放在同一個-repo)） | 內容已在全綠的 CI 測過，後端測試仍每次重跑 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
 | 2026-12-12 | `ci.yml` 設 `concurrency`，群組以 workflow 加 PR 編號為鍵，只有 `pull_request` 事件的執行會被取消；非 PR 的執行以 `run_id` 各自成組，不互相取消或排擠（[D1](#d1-前後端放在同一個-repo)） | D1 寫以 cancel-in-progress 緩解 CI 時間，但 `ci.yml` 並未設定 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
 | 2026-12-08 | 跨模組呼叫的回傳型別放被呼叫端 service 層的公開介面，由 `service/__init__.py` 匯出，呼叫端不 import 對方的 `schemas`（[D12](#d12-跨模組呼叫只走-service-對-service-的公開函式)）；型別跟著提供者走 | 原待決第 2 列：型別放對方的 `schemas` 會讓放行右邊超出 `service` | [#729](https://github.com/label-suite/label-suite/issues/729)；role-settings clarification Q11 |

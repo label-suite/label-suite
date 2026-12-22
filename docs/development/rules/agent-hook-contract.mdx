@@ -152,14 +152,15 @@ updatedAt: '2026-11-28'
 
 | 情況 | `e2e` 的結果 |
 | :--- | :--- |
-| `changes` 成功且說不需要 e2e | 略過，必要檢查算通過 |
-| `changes` 失敗或被取消 | 各份照跑，`e2e` 照樣判定 |
+| `changes` 成功且說不需要 e2e | 略過，GitHub 把略過的檢查當成通過 |
+| `changes` 失敗 | 各份照跑，`e2e` 照樣判定 |
+| `changes` 被取消 | 失敗：各份與 `e2e-checks` 的條件是 `!cancelled()`，會略過，只有 `e2e` 執行 |
 | 任一份或 `e2e-checks` 失敗、逾時、被取消或沒有跑 | 失敗 |
 | 整次執行被取消 | 失敗（條件用 `always()`，因為略過會被當成通過） |
-| 全部成功，但有測試沒有任何一份跑到、被標 skip、同時在兩份跑（`setup` 除外），或跑了清單以外的測試 | 失敗，列出測試名稱 |
+| 全部成功，但有測試沒有任何一份跑到、被標 skip、同時在兩份跑（`setup` 除外），跑了清單以外的測試，或某一份沒有跑 `setup` | 失敗，列出測試名稱 |
 
 - `--shard` 只切指令點名的專案，它依賴的專案每一份都會整個跑，所以四份都只點名 `chromium`
-- `e2e (matrix)` 點名最後一個專案 `matrix-corrupt`，前兩個由相依順序帶出；`E2E_WITHOUT_CHROMIUM=true` 讓它們接在 `setup` 之後，不必先跑 `chromium`。這個變數只有這一份設，本機不設時仍是一次跑完全部、順序不變
+- `e2e (matrix)` 點名最後一個專案 `matrix-corrupt`，前兩個由相依順序帶出；`E2E_WITHOUT_CHROMIUM=true` 讓它們接在 `setup` 之後，不必先跑 `chromium`。這個變數只有這一份設，本機不設時仍是一次跑完全部、順序不變，兩種順序由 `e2e/static/playwright-projects.test.mjs` 檢查
 - 新增專案時，要讓某一份跑到它，否則 `e2e` 會因為清單對不上而失敗
 
 :::
