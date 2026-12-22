@@ -2913,49 +2913,49 @@
       "note": "Handed over by the sidebar change (#720); the review shortcuts are listed only once review can be submitted."
     },
     {
-      "id": "04-02-S340",
+      "id": "04-02-S359",
       "status": "moved",
       "issue": 781,
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
-      "id": "04-02-S341",
+      "id": "04-02-S360",
       "status": "moved",
       "issue": 781,
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
-      "id": "04-02-S342",
+      "id": "04-02-S361",
       "status": "moved",
       "issue": 781,
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
-      "id": "04-02-S343",
+      "id": "04-02-S362",
       "status": "moved",
       "issue": 781,
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
-      "id": "04-02-S344",
+      "id": "04-02-S363",
       "status": "moved",
       "issue": 781,
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
-      "id": "04-02-S345",
+      "id": "04-02-S364",
       "status": "moved",
       "issue": 781,
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
-      "id": "04-02-S346",
+      "id": "04-02-S365",
       "status": "moved",
       "issue": 781,
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
-      "id": "04-02-S347",
+      "id": "04-02-S366",
       "status": "moved",
       "issue": 778,
       "note": "Added by a spec change (#1236); no test yet. #778 builds the answer controls and their prefill."
@@ -2973,19 +2973,19 @@
       "note": "Added by a spec change (#1236); no test yet. #736 builds the annotator and reviewer dashboard."
     },
     {
-      "id": "04-02-S348",
+      "id": "04-02-S367",
       "status": "moved",
       "issue": 1229,
       "note": "Added by a spec change (#1236); no test yet. #1229 hands pending reviews back and reassigns them."
     },
     {
-      "id": "04-02-S349",
+      "id": "04-02-S368",
       "status": "moved",
       "issue": 781,
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
-      "id": "04-02-S350",
+      "id": "04-02-S369",
       "status": "moved",
       "issue": 781,
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
