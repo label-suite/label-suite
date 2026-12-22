@@ -39,6 +39,7 @@
 └─ features/dashboard、features/account-profile、features/admin/role-settings、features/task-management/task-detail
 
 用 Dialog 的 13 個檔案：只拿掉自己寫的寬度、內距、按鈕列樣式，改傳 size 或 divided（見「對話框對照」）
+開發者頁 frontend/src/pages/dev-tab-fixtures/fixture-unsaved.tsx：也用 Dialog，預設尺寸，不改
 用 Sheet 的 2 個檔案：不改
 ```
 

@@ -102,7 +102,7 @@ token 正本 SHALL 以 `--color-overlay` 定義遮罩色，值是黑色 50%，�
 
 ### Requirement: 元件展示頁列舉的 token 不變
 
-prototype 元件展示頁 `components-showcase.html` 的 token 圖庫 SHALL 列出正本宣告的 token，搬移前就有的 token，名稱與先後順序 MUST 與搬移前相同，每個色票在淺色與深色主題的計算值也 MUST 相同；搬移之後新增的 token MUST 排在它們後面。除了新增的 token，頁面上的文字 MUST NOT 改變。
+prototype 元件展示頁 `components-showcase.html` 的 token 圖庫 SHALL 列出正本宣告的 token，搬移前就有的 token，名稱的集合與順序 MUST 與搬移前相同，每個色票在淺色與深色主題的計算值也 MUST 相同；搬移之後新增的 token MUST 排在它們後面。除了新增的 token，頁面上的文字 MUST NOT 改變。
 
 來源：issue #967「規劃中的決定（2026-12-08）」（元件展示頁必須與搬移前完全相同）；issue #967「設計階段的維護者裁定（2026-12-08）」（圖庫改為讀 `@import` 進來的 `tokens.css`，名稱與順序不變）；issue #1185（新增遮罩色票）。
 
@@ -124,4 +124,4 @@ prototype 元件展示頁 `components-showcase.html` 的 token 圖庫 SHALL 列�
 #### Scenario: 搬移後新增的 token 排在最後
 
 - **WHEN** 開啟 `components-showcase.html`，讀取 token 圖庫色彩那一區依序列出的名稱
-- **THEN** `--color-overlay` 恰好出現一次，而且是最後一個；其他名稱與先後順序和新增它之前相同
+- **THEN** `--color-overlay` 恰好出現一次，而且是最後一個；其他名稱的集合與順序和新增它之前相同

@@ -44,13 +44,13 @@
 依據：`ui-design.md` §`Dialog` 的改動。`dialogSizeValues` 是 `sm`、`default`、`lg`、`xl`，都用 Tailwind 刻度寫成寬度上限（`max-w-100`、`max-w-130`、`max-w-190`、`max-w-320`），前三個的寬度是視窗減 `--space-xl`，`xl` 是 `92vw`。這樣沒有 `[Npx]` 任意值，不必登記 `PX_EXCEPTIONS`。
 
 - 替代方案「使用處繼續傳 `className`」否決：這正是寬度各自不同的原因。
-- `divided` 畫線，並補足線上下各 `--space-lg`。使用者管理三個對話框的標題區另加 `mb-(--space-md)`，讓標題到內容是 32px；外距是版面，不算重寫外觀。
+- `divided` 畫線，並補足線上下各 `--space-lg`。使用者管理三個對話框的標題區寫 `mb-(--space-md)`，加上面板的 16px 間隔，標題到內容是 32px；使用者表單原本的 `mb-(--space-lg)` 要換掉，留著會變成 40px。外距是版面，不算重寫外觀。
 - 有沒有關閉鈕由 `DialogContent` 標在自己身上（`data-closable`），`DialogHeader` 用 CSS 的群組選擇器決定右內距，不加 context，也不必由使用處告知。
 - 快捷鍵總覽用 `lg` 與共用外觀（W1）；資料集預覽用 `xl`，高度 88vh 與直向排列留在原檔。
 
 ### D4. 重寫由靜態測試擋
 
-依據：#1185「各頁面不各自覆寫」。新增 `frontend/src/styles/shared-look.test.ts`，照 `token-aliases.test.ts` 的做法讀原始檔文字：`--font-serif-display` 只准出現在對照層與兩個品牌字標；使用共用對話框的檔案不准對面板、按鈕列、標題寫外觀類別。測試先用假的違規字串證明規則認得出來。
+依據：#1185「各頁面不各自覆寫」。新增 `frontend/src/styles/shared-look.test.ts`，照 `token-aliases.test.ts` 的做法讀原始檔文字：`--font-serif-display` 只准出現在對照層與兩個品牌字標；使用共用對話框的檔案不准在 `DialogContent`、`DialogHeader`、`DialogFooter`、`DialogTitle` 四個元素自己的 `className` 寫外觀類別。對話框裡的其他元素不查：快捷鍵總覽、資料集預覽與刪除使用者的內容本來就有圓角、粗體或內距。測試先用假的字串證明兩面：四個元素上的違規認得出來，裡層元素的 `rounded-md` 不回報。
 
 ### D5. 三層驗證各管什麼
 
@@ -64,6 +64,7 @@
 - **390 寬的內容少 16px** → 儲存影響的三欄表格最可能放不下；`task-settings-thresholds.spec.ts` 已斷言不橫向捲動，第 3 組就要重跑。
 - **英文按鈕並排時放不下** → 按鈕列可換行，不截斷；E2E 以英文介面看過每一個對話框。
 - **`backdrop-filter` 截圖左右鏡像** → 只發生在 `--force-device-scale-factor=2` 的無頭 Chromium，截圖不要加這個參數（`ui-design.md` §selector 對照）。
+- **開發者頁的 `fixture-unsaved.tsx` 也用共用對話框** → 它用預設尺寸、沒有自己的外觀，不改檔案；它的關閉確認在 `workspace-tabs.spec.ts`，第 3 組一起重跑。
 - **與 #1146 改同一批畫面** → 本變更先合併。概覽只改 `overview-section.tsx`；`next-step-card.tsx` 與 `trial-round-table.tsx` 的標題在原型是無襯線，不改，由 E2E 斷言維持原樣。
 - **W1 到 W4 之後可能被改判** → 每一項都只在共用元件或一個使用處，改判時不必動其他頁。
 

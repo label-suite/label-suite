@@ -8,11 +8,19 @@
 - **前端檢查**（每組提交前）：`pnpm --filter frontend lint`、`typecheck`、`test`、`build`；動到 `e2e/` 時加 `pnpm --filter e2e test:static`。
 - **E2E**：`E2E_BASE_URL=http://localhost:5760 E2E_API_URL=http://localhost:8760 pnpm --filter e2e exec playwright test <檔案>`。先以 `lsof` 確認兩個埠空著，被占用就換；不得連或占用 `5432`、`6379`、`4331`、`5173`、`8000`。
 - **範圍**：不改 `backend/`、`docs/`、`design/prototype/`、`openspec/specs/`、Q3 列的設計系統文件，以及 `frontend/src/features/task-management/task-new/label-config/preview/`（#1177）。文案、按鈕順序與變體、焦點與關閉的規則不變。
-- **提交**：一組一個 commit，每組單獨都要能 build、測試全綠。不得用 `git stash`、`--amend`、`git reset --hard`。
+- **提交**：第 1、2、3、5、6 組各一個 commit（沒有檔案變更就不提交），每個 commit 都要能 build、測試全綠。第 3 組做完 3.4 才提交，因為 3.1 到 3.4 之間 E2E 是紅的；第 4 組依模組分四個 commit，一個 task 一個。不得用 `git stash`、`--amend`、`git reset --hard`。
 
 ## 1. 遮罩色票、對照層與產生檔【共用層】
 
-- [ ] 1.1 新增 `--color-overlay` 並接上對照層（D1）。先改 `frontend/src/styles/theme.test.ts`：對照清單加 `--overlay`，`KNOWN_COLLISIONS` 加 `--color-overlay`，並斷言深色區塊不重新宣告；再改 `design/system/tokens/tokens.css`（只在第 264 行之後加）與 `frontend/src/styles/theme.css`。基準檔 `frontend/build/fixtures/virtual-design-tokens.css` 由取出函式的輸出重寫；`design/system/artifact/project/tokens.json` 由 `node scripts/build-design-artifact-tokens.mjs` 產生。驗證：`pnpm --filter frontend exec vitest run src/styles build`；`node scripts/build-design-artifact-tokens.mjs --check`；`git diff --stat -- design/` 只有兩個檔，`tokens.css` 沒有刪除的行 [@frontend-developer]
+- [ ] 1.1 新增 `--color-overlay` 並接上對照層（D1）。先改 `frontend/src/styles/theme.test.ts`：對照清單加 `--overlay`，`KNOWN_COLLISIONS` 加 `--color-overlay`，並斷言深色區塊不重新宣告；再改 `design/system/tokens/tokens.css`（只在第 264 行之後加）與 `frontend/src/styles/theme.css`。基準檔 `frontend/build/fixtures/virtual-design-tokens.css` 由下方的指令重寫；`design/system/artifact/project/tokens.json` 由 `node scripts/build-design-artifact-tokens.mjs` 產生。驗證：`pnpm --filter frontend exec vitest run src/styles build`；`node scripts/build-design-artifact-tokens.mjs --check`；`git diff --stat -- design/` 只有兩個檔，`tokens.css` 沒有刪除的行；`node scripts/check-citations.mjs --strict` 通過；prototype 的 token 圖庫照下方比對 [@frontend-developer]
+
+  重寫基準檔（在 worktree 根目錄執行，之後 `git diff` 只多 `--color-overlay` 的區塊）：
+
+  ```bash
+  (cd frontend && node --experimental-strip-types --input-type=module -e 'import { writeFile } from "node:fs/promises"; import * as t from "./build/extract-tokens.ts"; await writeFile("build/fixtures/virtual-design-tokens.css", await t.renderDesignTokens(t.DEFAULT_TOKENS_PATH, t.DEFAULT_DATA_PALETTE_PATH));')
+  ```
+
+  比對 token 圖庫：改 `tokens.css` 之前與之後各以 `PROTOTYPE_PORT=4390 pnpm prototype` 開 `http://127.0.0.1:4390/components-showcase.html`，用 Playwright 讀每個 `[data-token-group]` 裡依序的 `.token-name` 與 `.token-value`，淺色與深色各一次。去掉 `--color-overlay` 後，兩次的名稱集合、順序與值逐項相同；`--color-overlay` 只出現一次，是色彩那一區的最後一個。回報兩次的數量與差異，腳本不提交
 
 ## 2. 標題
 
@@ -25,19 +33,20 @@
 - [ ] 3.1 `frontend/src/components/ui/dialog.tsx` 照 §`Dialog` 的改動：`dialogSizeValues` 與 `size`、`DialogFooter` 的 `divided`、遮罩、面板、標題、說明、關閉鈕、沒有關閉鈕時不留空位（D3）；檔頭與 `DialogFooter` 的註解一併更新。先在 `dialog.test.tsx` 寫失敗的測試：尺寸集合與預設、每個尺寸的寬度 class、有無關閉鈕的標題區、有無 `divided` 的按鈕列、按鈕列沒有反向排列。既有五則行為測試不改而通過。同時更新會失敗的 `frontend/src/features/admin/role-settings/role-settings-edit.test.tsx`（`[06-02-S16]`，`sm:justify-end` 改 `justify-end`）。驗證：`pnpm --filter frontend exec vitest run src/components/ui src/features/admin/role-settings` [@frontend-developer]
 - [ ] 3.2 `frontend/src/components/ui/sheet.tsx` 照 §`Sheet` 的改動：遮罩、標題行高、關閉鈕，檔頭註解一併更新。先改 `sheet.test.tsx`：斷言 `bg-background/80` 的那則改成 `bg-overlay/60` 而且沒有模糊，另加標題與關閉鈕的 class。驗證：`pnpm --filter frontend exec vitest run src/components/ui/sheet.test.tsx src/features/admin` [@frontend-developer]
 - [ ] 3.3 元件展示頁列出 Dialog 的四個尺寸與有線的按鈕列。先改 `frontend/src/pages/dev-gallery/completeness.test.tsx`：`dialog:size:*` 取自 `dialogSizeValues`，`dialog:sample` 由 `basic` 改成 `divided`；開啟範例那一則改成逐一開啟五個按鈕、`Esc` 後焦點回來；標頭含「size × 4」。再改 `variant-catalog.ts`、`primitive-sections.tsx` 與 `frontend/src/lib/i18n/locales/{zh-TW,en}/devGallery.json`。驗證：`pnpm --filter frontend exec vitest run src/pages/dev-gallery` [@frontend-developer]
-- [ ] 3.4 更新斷言舊外觀的既有 E2E（P2）：`e2e/admin/account-deletion.spec.ts` 的 `[06-01-S86]`（「刪除」在「取消」上方 → 並排、取消在左）；`e2e/admin/account-deletion-acceptance.spec.ts` 的「768 與 390」一則（390 上下疊、等寬、整寬 → 並排靠右，左右各留 16px）；`e2e/admin/role-settings-acceptance.spec.ts` 確認視窗右緣的 `32` 改 `33`（內距加 1px 框）。驗證：這三檔加 `task-management/task-list-layout.spec.ts`、`task-management/task-new.spec.ts`、`task-management/task-settings-thresholds.spec.ts` 通過 [@frontend-developer]
+- [ ] 3.4 更新斷言舊外觀的既有 E2E（P2）：`e2e/admin/account-deletion.spec.ts` 的 `[06-01-S86]`（「刪除」在「取消」上方 → 並排、取消在左）；`e2e/admin/account-deletion-acceptance.spec.ts` 的「768 與 390」一則（390 上下疊、等寬、整寬 → 並排靠右，左右各留 16px）；`e2e/admin/role-settings-acceptance.spec.ts` 只改約第 512 行放棄變更確認視窗右緣的 `32` 為 `33`（內距加 1px 框），第 257 與 425 行量的不是對話框，不改。驗證：這三檔加 `task-management/task-list-layout.spec.ts`、`task-management/task-new.spec.ts`、`task-management/task-settings-thresholds.spec.ts`、`app-shell/workspace-tabs.spec.ts`（關閉頁籤的確認視窗）通過 [@frontend-developer]
 
 ## 4. 使用對話框的 13 個檔案
 
-- [ ] 4.1 拿掉各自的外觀，改傳選項，目標照 §對話框對照。先在 `frontend/src/styles/shared-look.test.ts` 加失敗的測試：使用共用對話框的檔案不得對面板寫寬度上限、內距、圓角、陰影，對按鈕列寫上框線或排列方向，對標題寫字體、字級、字重（D4）。再改（除第一個外都在 `frontend/src/features/` 之下）： [@frontend-developer]
-  - `frontend/src/components/app-shell/shortcut-overview.tsx`：`lg`
+拿掉各自的外觀，改傳選項，目標照 §對話框對照。開發者頁的 `frontend/src/pages/dev-tab-fixtures/fixture-unsaved.tsx` 也用共用對話框，預設尺寸，不改。路徑除另外寫明的，都在 `frontend/src/features/` 之下。每個 task 先把自己的目錄加進 `frontend/src/styles/shared-look.test.ts` 的掃描範圍並確認紅燈，再改檔案。
+
+- [ ] 4.1 外殼。先在 `shared-look.test.ts` 加規則（D4）：只看 `DialogContent`、`DialogHeader`、`DialogFooter`、`DialogTitle` 自己的 `className`，面板不得寫寬度、內距、圓角、陰影，標題區不得寫內距，按鈕列不得寫上框線、內距、排列方向，標題不得寫字體、字級、字重。用假的字串證明：四個元素各一個違規會回報檔案與類別；裡層元素的 `rounded-md` 不回報；標題區的 `mb-(--space-md)` 與標題的 `text-error` 不回報。掃描 `frontend/src/components/app-shell/`，再改 `frontend/src/components/app-shell/shortcut-overview.tsx`：`lg`。驗證：`pnpm --filter frontend exec vitest run src/styles src/components/app-shell`；E2E `app-shell/sidebar.spec.ts` [@frontend-developer]
+- [ ] 4.2 系統管理。掃描加 `features/admin/`；先在 `admin/user-management/user-writes.test.tsx`、`user-delete.test.tsx` 斷言標題區是 `mb-(--space-md)`、按鈕列有分隔線而沒有自己的外距。再改： [@frontend-developer]
   - `admin/role-settings/discard-changes-dialog.tsx`：`sm`，拿掉 `pr-0`，文字維持置中
-  - `admin/user-management/` 的 `delete-user-dialog.tsx`、`disable-user-dialog.tsx`：`sm`、`divided`，標題到內容 32px，標題維持 `text-error`
-  - `admin/user-management/user-form-dialog.tsx`：`default`、`divided`，拿掉 `gap-0`，標題到第一個欄位 32px
-  - `task-management/task-list/delete-task-dialog.tsx`、`task-management/task-new/label-config/settings/taxonomy-delete-dialog.tsx`（拿掉 `pr-0`）：`default`
-  - `task-management/task-new/dataset/dataset-preview-dialog.tsx`：`xl`，88vh 與直向排列留著，說明字級改 `--text-label`
-  - `task-management/task-new/leave-confirm-dialog.tsx`、`task-management/task-detail/members/member-action-dialog.tsx`、`task-management/task-detail/settings/` 的 `settings-leave-dialog.tsx`、`save-impact-dialog.tsx`、`sampling/isolation-off-dialog.tsx`：用預設尺寸，確認沒有自己的外觀，不需要改就不改
-  - 驗證：`pnpm --filter frontend exec vitest run src/styles src/features src/components/app-shell`；3.4 列的六個 E2E 檔再跑一次
+  - `admin/user-management/delete-user-dialog.tsx`、`disable-user-dialog.tsx`：`sm`、`divided`；`DialogHeader` 加 `mb-(--space-md)`；標題維持 `text-error`
+  - `admin/user-management/user-form-dialog.tsx`：`default`、`divided`；拿掉 `gap-0`；`DialogHeader` 的 `mb-(--space-lg)` 改 `mb-(--space-md)`；`DialogFooter` 拿掉 `mt-(--space-sm)`、線與內距
+  - 驗證：`pnpm --filter frontend exec vitest run src/styles src/features/admin`；E2E 的 `admin/` 三檔（3.4 列的）
+- [ ] 4.3 任務列表與新增任務。掃描加 `features/task-management/task-list/`、`task-new/`。再改 `task-list/delete-task-dialog.tsx`、`task-new/label-config/settings/taxonomy-delete-dialog.tsx`（拿掉 `pr-0`）：`default`；`task-new/dataset/dataset-preview-dialog.tsx`：`xl`，88vh 與直向排列留著，說明字級改 `--text-label`；`task-new/leave-confirm-dialog.tsx`：預設尺寸，沒有自己的外觀就不改。驗證：`pnpm --filter frontend exec vitest run src/styles src/features/task-management/task-list src/features/task-management/task-new`；E2E `task-management/task-list-layout.spec.ts`、`task-new.spec.ts` [@frontend-developer]
+- [ ] 4.4 任務詳情。掃描範圍改成整個 `frontend/src`（不含測試與 `components/ui/`）。確認 `task-detail/members/member-action-dialog.tsx`、`task-detail/settings/` 的 `settings-leave-dialog.tsx`、`save-impact-dialog.tsx`、`sampling/isolation-off-dialog.tsx` 用預設尺寸、沒有自己的外觀，不需要改就不改（這時掃描一開始就是綠的，在回報寫明）。驗證：`pnpm --filter frontend exec vitest run src/styles src/features/task-management/task-detail`；E2E `task-management/task-settings-thresholds.spec.ts`、`task-members.spec.ts` [@frontend-developer]
 
 ## 5. 計算樣式的 E2E 與原型比對
 
@@ -48,7 +57,7 @@
 
 ## 6. 收尾檢查
 
-- [ ] 6.1 「前端檢查」四項全綠；`pnpm --filter e2e test:static` 與整套 E2E 通過；`node scripts/build-design-artifact-tokens.mjs --check` 與 `pnpm format:check` 通過；`git diff origin/main...HEAD -- backend/ docs/ frontend/src/api/generated/ frontend/src/features/task-management/task-new/label-config/preview/` 無輸出；`git diff --name-only origin/main...HEAD -- design/` 只有 `tokens.css` 與 `tokens.json`。回報每一項的指令與結果 [@frontend-developer]
+- [ ] 6.1 「前端檢查」四項全綠；`pnpm --filter e2e test:static` 與整套 E2E 通過；`node scripts/build-design-artifact-tokens.mjs --check`、`node scripts/check-citations.mjs --strict` 與 `pnpm format:check` 通過；`git diff origin/main...HEAD -- backend/ docs/ frontend/src/api/generated/ frontend/src/features/task-management/task-new/label-config/preview/` 無輸出；`git diff --name-only origin/main...HEAD -- design/` 只有 `tokens.css` 與 `tokens.json`。回報每一項的指令與結果 [@frontend-developer]
 
 ## Workflow follow-up
 
