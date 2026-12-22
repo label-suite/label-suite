@@ -519,7 +519,20 @@ sequenceDiagram
 | 生命週期與邊界 | 整個行程不變；只有 API 讀，worker、scheduler 與 Alembic 不讀 | 登錄表唯讀；紀錄活在呼叫端的交易裡                                                                           |
 | 下一個呼叫者   | #1145 換成真實來源時刪掉它                                   | #1147：`StatusChangeWriter.move(...)` 加原因碼（退回、試標完成、結案），系統自動轉換用 `AuditActor.system()` |
 
-`audit_registry.py` 不能 import `task` 的狀態常數（`core` 不依賴模組），五個值在那裡寫一次，由測試比對兩邊相同。編排檔 `docker-compose.yml` 只把替身的設定傳給 `backend`；`docker-compose.prod.yml` 不傳。
+`audit_registry.py` 不能 import `task` 的狀態常數（`core` 不依賴模組），五個值在那裡寫一次，由測試比對兩邊相同。
+
+`DATASET_SOURCE_STAND_IN_ENABLED` 要動的檔案，做法和 `IAA_STAND_IN_ENABLED`（#767）相同；差別是只有 API 讀它，所以只傳給 `backend`：
+
+| 檔案                                              | 改什麼                                                                                                                               |
+| :------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------- |
+| `backend/app/core/config.py`                      | `Settings` 的欄位，以及和 `DATABASE_URL` 同時打開時拒絕啟動                                                                          |
+| `backend/tests/`                                  | 設定的單元測試；既有測試清掉環境變數的名單（`test_config.py`、`uvicorn_process.py`）加上它                                           |
+| `.env.example`                                    | 列出，值是 `false`；註解寫明用途、只傳給 `backend`、不可和 `DATABASE_URL` 同時打開                                                   |
+| `docker-compose.yml`                              | 只有 `backend`：`${DATASET_SOURCE_STAND_IN_ENABLED:-false}`。`docker-compose.prod.yml` 不改，任何服務都不傳                          |
+| `.github/workflows/ci.yml`                        | 編排檢查：Lite 層恰好 `backend` 拿到 `"false"`，值為空時再展開一次也一樣；正式層沒有任何服務拿到                                     |
+| `scripts/tests/ci-workflow.test.mjs`              | 鎖住上一列的三個判斷                                                                                                                 |
+| `e2e/playwright.config.ts`                        | 自起的後端帶 `"true"`，寫死在設定檔、不讀環境；`E2E_TARGET=compose` 時不傳。`e2e/static/e2e-static-checks.test.mjs` 加同樣的三個測試 |
+| `docs/development/workflow/local-development.mdx` | 環境變數表加一列；寫明沒打開時草稿不能發布，以及設了 `DATABASE_URL` 時不可打開                                                       |
 
 ## 權限檢查點
 

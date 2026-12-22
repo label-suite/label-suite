@@ -43,17 +43,18 @@
 
 ### Request
 
-| 位置   | 欄位                                   | 型別                            | 必填 | 驗證                                                                                             |
-| :----- | :------------------------------------- | :------------------------------ | :--- | :----------------------------------------------------------------------------------------------- |
-| path   | `taskId`                               | string（UUID）                  | 是   | 格式不對回 `404`                                                                                 |
-| header | `Idempotency-Key`                      | string（UUID）                  | 是   | 缺少或格式不對回 `422`。**開啟發布確認時產生一個，這一次的每次重試都用同一個**；改了內容就換新的 |
-| body   | `kind`                                 | `"dry_run"` \| `"official_run"` | 是   | 其他值 `422`                                                                                     |
-| body   | `latestRoundNo`                        | integer，nullable               | 是   | 畫面上的 `currentRoundNo` 原樣送回；草稿是 `null`。不等於目前的最新回合時 `409`                  |
-| body   | `revisionNotes`                        | object，nullable                | 是   | 第二回合起要有，`null` 是 `400`；第一回合與正式標記一定是 `null`，否則 `400` `note_not_allowed`  |
-| body   | `revisionNotes.priorRoundFindings`     | string                          | 是   | 前一輪發現摘要。去掉前後空白後不得為空；至多 10,000 字                                           |
-| body   | `revisionNotes.guidelineChangeSummary` | string，nullable                | 是   | 指引異動摘要，規則同上。勾了「本輪未變更指引」時送 `null`                                        |
-| body   | `revisionNotes.noChangeReason`         | string，nullable                | 是   | 未變更的理由，規則同上。**不是 `null` 就代表勾了**；沒勾送 `null`                                |
+| 位置   | 欄位                                   | 型別                            | 必填 | 驗證                                                                                                                                      |
+| :----- | :------------------------------------- | :------------------------------ | :--- | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| path   | `taskId`                               | string（UUID）                  | 是   | 格式不對回 `404`                                                                                                                          |
+| header | `Idempotency-Key`                      | string（UUID）                  | 是   | 缺少或格式不對回 `422`。沿用既有的 `IDEMPOTENCY_KEY_HEADER`（`createTask` 用的同一個常數，CORS 已放行），不另定義。什麼時候產生與更換見下 |
+| body   | `kind`                                 | `"dry_run"` \| `"official_run"` | 是   | 其他值 `422`                                                                                                                              |
+| body   | `latestRoundNo`                        | integer，nullable               | 是   | 畫面上的 `currentRoundNo` 原樣送回；草稿是 `null`。不等於目前的最新回合時 `409`                                                           |
+| body   | `revisionNotes`                        | object，nullable                | 是   | 第二回合起要有，`null` 是 `400`；第一回合與正式標記一定是 `null`，否則 `400` `note_not_allowed`                                           |
+| body   | `revisionNotes.priorRoundFindings`     | string                          | 是   | 前一輪發現摘要。去掉前後空白後不得為空；至多 10,000 字                                                                                    |
+| body   | `revisionNotes.guidelineChangeSummary` | string，nullable                | 是   | 指引異動摘要，規則同上。勾了「本輪未變更指引」時送 `null`                                                                                 |
+| body   | `revisionNotes.noChangeReason`         | string，nullable                | 是   | 未變更的理由，規則同上。**不是 `null` 就代表勾了**；沒勾送 `null`                                                                         |
 
+- **重送鍵**：第一次送出時產生（有仲裁者的第一回合沒有發布確認，按下按鈕就送出）。沒有得到明確回應（斷線、`500`）而且內容沒改時，再送用同一個；得到成功、`400`、`409`，或改了內容，就換新的（`ui-design.md` §狀態管理）。
 - 後兩欄恰好一個不是 `null`：兩個都有時 `noChangeReason` 是 `note_not_allowed`；兩個都是 `null` 時 `guidelineChangeSummary` 是 `note_required`。
 - 字數以 Unicode 碼位計（畫面用 `[...text].length`）。含 NUL 字元是 `invalid_characters`。
 - 送來的文字照存，**不從任何回應給出**。
@@ -135,7 +136,7 @@
 | `""`                                              | `iaa_not_computed`            | 最新回合還沒算完或算失敗                       |
 
 - `revisionNotes` 在第二回合起是 `null` 時，`priorRoundFindings` 與 `guidelineChangeSummary` 各一項 `note_required`。
-- 人數與筆數不在 `errors` 裡。收到條件類的 `400` 或任何 `409` 時**重讀 `getTaskOverview`**，用它的條件清單顯示「還差 N 位」。
+- 人數與筆數不在 `errors` 裡。收到條件類的 `400` 或任何 `409` 時照 §前端要重讀什麼 重讀，用 `getTaskOverview` 的條件清單顯示「還差 N 位」。
 - `500` 或斷線時結果不明：用**同一個鍵**再送一次。
 
 ## getTaskOverview
@@ -187,14 +188,16 @@
 
 `TaskPublicationOptionData`：
 
-| 欄位                    | 型別                             | nullable | 說明                                                              |
-| :---------------------- | :------------------------------- | :------- | :---------------------------------------------------------------- |
-| `kind`                  | `"dry_run"` \| `"official_run"`  | 否       | 原樣送給 `createTaskPublication`                                  |
-| `itemCount`             | integer                          | 是       | 會建立幾筆：試標是抽樣筆數，正式標記是剩餘的池（不知道時 `null`） |
-| `revisionNotesRequired` | boolean                          | 否       | 第二回合起是 `true`                                               |
-| `arbiterMissing`        | boolean                          | 否       | 沒有啟用中的仲裁者：發布確認要警示，**不擋發布**                  |
-| `canPublish`            | boolean                          | 否       | 全部條件都成立；按鈕依它停用                                      |
-| `conditions`            | `TaskPublicationConditionData[]` | 否       | 固定順序，成立的也列                                              |
+| 欄位                    | 型別                             | nullable | 說明                                                                            |
+| :---------------------- | :------------------------------- | :------- | :------------------------------------------------------------------------------ |
+| `kind`                  | `"dry_run"` \| `"official_run"`  | 否       | 原樣送給 `createTaskPublication`                                                |
+| `itemCount`             | integer                          | 是       | 會建立幾筆：試標是抽樣筆數，正式標記是剩餘的池（不知道時 `null`）               |
+| `revisionNotesRequired` | boolean                          | 否       | 第二回合起是 `true`                                                             |
+| `arbiterMissing`        | boolean                          | 否       | 沒有啟用中的仲裁者：發布確認要警示，**不擋發布**                                |
+| `canPublish`            | boolean                          | 否       | 全部條件都成立。**草稿**的按鈕依它停用；**等待 IAA 確認**的按鈕不直接看它，見下 |
+| `conditions`            | `TaskPublicationConditionData[]` | 否       | 固定順序，成立的也列                                                            |
+
+等待 IAA 確認時，按鈕只看這一種發布的資料池（`officialPool` 或 `officialPoolAfterSampling`）、`iaaComputed` 與 `datasetReady`（沒有這一項就是成立）。人數不足時按鈕仍可按，由後端回 `400`，畫面再說缺幾位：人數列等 #1147 才有，先停用會看不出原因（`ui-design.md` §「下一步」卡片（專案負責人））。
 
 `TaskPublicationConditionData`：`key`（下表的字串之一）、`met`（boolean）、`required`（integer，nullable）、`actual`（integer，nullable）。
 
@@ -321,8 +324,9 @@
 
 ## 前端要重讀什麼
 
-| 什麼時候                 | 重讀                                                                      |
-| :----------------------- | :------------------------------------------------------------------------ |
-| 發布成功（201 或 200）   | `getTask`、`getTaskOverview`、`getTaskSettingsDetail`、成員清單、任務列表 |
-| 條件類的 400、任何 409   | `getTask`、`getTaskOverview`                                              |
-| 成員、名冊或抽樣設定改變 | `getTaskOverview`（條件清單會變）                                         |
+| 什麼時候                                                    | 重讀                                                                         |
+| :---------------------------------------------------------- | :--------------------------------------------------------------------------- |
+| 發布之後：成功（201 或 200）、條件類的 400、任何 409 都一樣 | `getTask`、`getTaskOverview`、`getTaskSettingsDetail`、成員清單、`listTasks` |
+| 成員、名冊或抽樣設定改變                                    | `getTaskOverview`（條件清單會變）                                            |
+
+被拒絕代表別人改過這個任務，成員與設定也可能變了，所以和成功時重讀同樣的資料（`ui-design.md` §資料來源「發布之後」）。
