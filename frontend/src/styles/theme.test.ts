@@ -116,6 +116,8 @@ const EXPECTED_LIGHT_MAPPING: Record<string, string> = {
   "--code-foreground": "var(--color-code-fg)",
   // Text on ink fills, the nav-hint bubble (sidebar-task-role-disable clarification D4): only a token name.
   "--on-ink": "var(--color-on-ink)",
+  // The mask behind Dialog and Sheet (prototype-headings-dialog design D1): only a token name.
+  "--overlay": "var(--color-overlay)",
 };
 
 /**
@@ -137,6 +139,8 @@ const KNOWN_COLLISIONS = [
   "--color-info-border",
   // text-on-ink must be a utility; tokens.css's own --color-on-ink still wins (sidebar-task-role-disable D4).
   "--color-on-ink",
+  // bg-overlay must be a utility; it compiles to var(--overlay) (prototype-headings-dialog D1).
+  "--color-overlay",
   "--color-primary",
   "--color-primary-border",
   "--color-secondary",
@@ -167,6 +171,13 @@ describe("theme.css, the semantic mapping layer", () => {
     for (const name of ["--official-run", "--official-run-bg", "--official-run-border"]) {
       expect(dark.has(name), `${name} is re-declared in the dark block`).toBe(false);
     }
+  });
+
+  it("maps the overlay to one token that both themes share", () => {
+    expect(light.get("--overlay")).toBe("var(--color-overlay)");
+    expect(dark.has("--overlay")).toBe(false);
+    expect(Array.from(stripComments(tokensCss).matchAll(/--color-overlay\s*:/g))).toHaveLength(1);
+    expect(declarationsOf(tokensCss, ":root").get("--color-overlay")).toBe("rgba(0, 0, 0, 0.5)");
   });
 
   it("maps every semantic variable listed in ui-design.md, and nothing else", () => {
@@ -261,6 +272,7 @@ describe("index.css, the Tailwind entry", () => {
       "bg-official-run-bg",
       "border-official-run-border",
       "text-on-ink",
+      "bg-overlay",
     ]);
 
     expect(css).toContain(".bg-primary");
@@ -288,6 +300,8 @@ describe("index.css, the Tailwind entry", () => {
     expect(css).toContain("var(--official-run-border)");
     expect(css).toContain(".text-on-ink");
     expect(css).toContain("var(--on-ink)");
+    expect(css).toContain(".bg-overlay");
+    expect(css).toContain("var(--overlay)");
   });
 
   it("imports Tailwind and the mapping layer", () => {

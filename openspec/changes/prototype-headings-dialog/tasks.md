@@ -12,7 +12,7 @@
 
 ## 1. 遮罩色票、對照層與產生檔【共用層】
 
-- [ ] 1.1 新增 `--color-overlay` 並接上對照層（D1）。先改 `frontend/src/styles/theme.test.ts`：對照清單加 `--overlay`，`KNOWN_COLLISIONS` 加 `--color-overlay`，並斷言深色區塊不重新宣告；再改 `design/system/tokens/tokens.css`（只在第 264 行之後加）與 `frontend/src/styles/theme.css`。基準檔 `frontend/build/fixtures/virtual-design-tokens.css` 由下方的指令重寫；`design/system/artifact/project/tokens.json` 由 `node scripts/build-design-artifact-tokens.mjs` 產生。驗證：`pnpm --filter frontend exec vitest run src/styles build`；`node scripts/build-design-artifact-tokens.mjs --check`；`git diff --stat -- design/` 只有兩個檔，`tokens.css` 沒有刪除的行；`node scripts/check-citations.mjs --strict` 通過；prototype 的 token 圖庫照下方比對 [@frontend-developer]
+- [x] 1.1 新增 `--color-overlay` 並接上對照層（D1）。先改 `frontend/src/styles/theme.test.ts`：對照清單加 `--overlay`，`KNOWN_COLLISIONS` 加 `--color-overlay`，並斷言深色區塊不重新宣告；再改 `design/system/tokens/tokens.css`（只在第 264 行之後加）與 `frontend/src/styles/theme.css`。基準檔 `frontend/build/fixtures/virtual-design-tokens.css` 由下方的指令重寫；`design/system/artifact/project/tokens.json` 由 `node scripts/build-design-artifact-tokens.mjs` 產生。驗證：`pnpm --filter frontend exec vitest run src/styles build`；`node scripts/build-design-artifact-tokens.mjs --check`；`git diff --stat -- design/` 只有兩個檔，`tokens.css` 沒有刪除的行；`node scripts/check-citations.mjs --strict` 通過；prototype 的 token 圖庫照下方比對 [@frontend-developer]
 
   重寫基準檔（在 worktree 根目錄執行，之後 `git diff` 只多 `--color-overlay` 的區塊）：
 
