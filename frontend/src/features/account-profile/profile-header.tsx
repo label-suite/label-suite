@@ -21,7 +21,7 @@ export function ProfileHeader({ headingRef }: ProfileHeaderProps) {
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="mb-(--space-xs) font-(family-name:--font-serif-display) text-(length:--text-h2) leading-(--leading-snug) font-bold text-foreground outline-none"
+        className="mb-(--space-xs) font-heading text-(length:--text-h2) leading-(--leading-snug) font-bold text-foreground outline-none"
       >
         {t("title")}
       </h1>

@@ -21,7 +21,7 @@ export function OverviewSection({ title, children }: OverviewSectionProps) {
   return (
     <section aria-labelledby={headingId}>
       <Card className="gap-(--space-md) px-(--space-lg)">
-        <h2 id={headingId} className="text-(length:--text-body) font-bold text-foreground">
+        <h2 id={headingId} className="heading-card text-foreground">
           {title}
         </h2>
         {children}

@@ -36,6 +36,7 @@
   },
   "count": {
     "variants": "variant × {{n}}",
+    "sizes": "size × {{n}}",
     "states": "state × {{n}}",
     "samples": "samples × {{n}}",
     "selection": "selection × {{n}}"
@@ -90,7 +91,6 @@
   },
   "dialog": {
     "meta": "Focus stays inside; Esc closes it and returns focus to the opening button",
-    "open": "Open dialog",
     "title": "Dialog title",
     "description": "Description",
     "body": "Content area",

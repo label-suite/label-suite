@@ -300,8 +300,8 @@ describe("cancelling (06-02 §取消要先確認)", () => {
     const dialog = screen.getByRole("alertdialog", { name: "有未儲存的變更" });
     const footer = within(dialog).getByRole("button", { name: "放棄變更" }).parentElement;
     expect(footer).toHaveAttribute("data-slot", "dialog-footer");
-    expect(footer?.className).toContain("sm:justify-end");
-    expect(footer?.className).not.toContain("sm:justify-center");
+    expect(footer).toHaveClass("justify-end");
+    expect(footer).not.toHaveClass("justify-center");
   });
 
   it("[06-02-S17] keeps the change and the banner on 繼續編輯, focus back on 取消", async () => {
