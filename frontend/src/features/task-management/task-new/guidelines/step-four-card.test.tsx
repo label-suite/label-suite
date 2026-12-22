@@ -210,7 +210,7 @@ describe("第四步的兩組說明與附件", () => {
 });
 
 describe("說明字數上限", () => {
-  it("說明超過上限時擋下建立: kept whole, said below the field and in the banner, and Create task blocked", async () => {
+  it("[03-02-S225] 說明超過上限時擋下建立: kept whole, said below the field and in the banner, and Create task blocked", async () => {
     const user = await reachStepFour();
     const field = screen.getByRole("textbox", { name: "審核說明內容" });
     field.focus();
@@ -266,7 +266,7 @@ describe("附件逐檔檢查", () => {
     expect(notices[0]?.message).toMatch(/^「empty\.md」不是支援的格式，沒有加入。/);
   });
 
-  it("超過大小與數量上限的檔案被擋下: one notice, one line per file", async () => {
+  it("[03-02-S224] 超過大小與數量上限的檔案被擋下: one notice, one line per file", async () => {
     const user = await reachStepFour();
     act(() => {
       addGuidelineFiles(

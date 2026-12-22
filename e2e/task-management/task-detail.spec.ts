@@ -98,8 +98,9 @@ async function signedInWith(
   return { account, task };
 }
 
-/** The four figure tiles' values, in order. */
+/** The four figure tiles' values, in order, once the overview was read. */
 async function metricValues(page: Page): Promise<string[]> {
+  await expect(metrics(page)).toHaveCount(4);
   return metrics(page).evaluateAll((all) =>
     all.map((each) => each.querySelector("strong")?.textContent ?? ""),
   );
@@ -523,7 +524,7 @@ test.describe("the overview", () => {
     const card = nextStep(page);
 
     const buttons = card.getByRole("button");
-    expect(await buttons.allInnerTexts()).toEqual([
+    await expect(buttons).toHaveText([
       "開始正式標記（唯讀）",
       "新增試標回合（唯讀）",
       "退回草稿（唯讀）",
