@@ -2,7 +2,7 @@
  "$schema": "https://raw.githubusercontent.com/SteveLin100132/notecraft/main/plugins/er-diagram-renderer/schema.json",
  "meta": {
   "title": "Label Suite 候選資料表 ER 圖（48 張）",
-  "description": "**十七張仍是規劃結構。** 已落地業務表：**31**——`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`）與稽核紀錄 `audit_events`（Alembic revision `bf7c320e6b58`），以及 `task` 組的 `task`（第一至四批十六欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），以及 `run` 組的 `task_trial_iaa_result`（Alembic revision `45b142204bb3`），其餘 17 張沒有 revision 也沒有 ORM model。要查「實際落地了什麼」，唯一的辦法是讀 Alembic revision 與資料庫 metadata，不是讀這張圖。\\n\\n本圖顯示 **48 張候選表、407 欄、48 個單欄 FK**。每一欄的中文意義、可空性與**規格來源**都來自[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)；哪些資料要存則來自[資料欄位盤點總帳](/notes/diagrams/architecture/data-field-inventory)。\\n\\n**這張圖畫不出來的東西有兩類，都在字典裡**：**複合 FK**（例如「父版本不得跨資料集」要 `(dataset_id, parent_version_id)` 兩欄一起比），以及**只能在應用層擋的限制**（例如版本來源不得形成循環、名冊的子集合關係）。逐條內容在字典各組的「組的關聯與限制」小節，以及幾張表自己的限制表裡。**圖上沒有線不代表沒有限制。**應用層的限制字典數得出來（**32 條落在 DB、24 條只能在應用層擋**，數法寫在字典的附錄）；**複合 FK 刻意不寫條數**，理由同樣在字典的附錄。\\n\\n**分析統計沒有表**：05-02 的逐型 IAA 讀 `task_trial_iaa_result`，其餘統計即時計算、不建分析表（盤點總帳 D4），不是漏畫。",
+  "description": "**十七張仍是規劃結構。** 已落地業務表：**31**——`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`）與稽核紀錄 `audit_events`（Alembic revision `bf7c320e6b58`），以及 `task` 組的 `task`（第一至四批十六欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），以及 `run` 組的 `task_trial_iaa_result`（Alembic revision `45b142204bb3`），其餘 17 張沒有 revision 也沒有 ORM model。要查「實際落地了什麼」，唯一的辦法是讀 Alembic revision 與資料庫 metadata，不是讀這張圖。\\n\\n本圖顯示 **48 張候選表、416 欄、49 個單欄 FK**。每一欄的中文意義、可空性與**規格來源**都來自[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)；哪些資料要存則來自[資料欄位盤點總帳](/notes/diagrams/architecture/data-field-inventory)。\\n\\n**這張圖畫不出來的東西有兩類，都在字典裡**：**複合 FK**（例如「父版本不得跨資料集」要 `(dataset_id, parent_version_id)` 兩欄一起比），以及**只能在應用層擋的限制**（例如版本來源不得形成循環、名冊的子集合關係）。逐條內容在字典各組的「組的關聯與限制」小節，以及幾張表自己的限制表裡。**圖上沒有線不代表沒有限制。**應用層的限制字典數得出來（**37 條落在 DB、25 條只能在應用層擋**，數法寫在字典的附錄）；**複合 FK 刻意不寫條數**，理由同樣在字典的附錄。\\n\\n**分析統計沒有表**：05-02 的逐型 IAA 讀 `task_trial_iaa_result`，其餘統計即時計算、不建分析表（盤點總帳 D4），不是漏畫。",
   "source": "/notes/diagrams/architecture/data-table-dictionary",
   "backTo": "/notes/diagrams/architecture/data-field-inventory"
  },
@@ -962,19 +962,13 @@
      "fk": "users"
     },
     {
-     "name": "name",
-     "type": "varchar",
-     "required": "required",
-     "note": "名稱；不加唯一——名稱不是身分。來源：03-02 上傳時給"
-    },
-    {
      "name": "created_at",
      "type": "timestamptz",
      "required": "system",
      "note": "建立時間。來源：UTC"
     }
    ],
-   "description": "**項目數不存。** [03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 的「資料集」檢視只顯示合計筆數——那是推導值，從 `dataset_item` 數出來。\n\n**規格來源**：[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)"
+   "description": "一個任務一個資料集；換檔案是同一個資料集的後繼版本。\n\n**沒有名稱欄**，總筆數從各批次的 `item_count` 加總。五張表由同一個 revision 落地（規劃中）。\n\n**規格來源**：[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)"
   },
   {
    "name": "dataset_version",
@@ -992,7 +986,7 @@
      "name": "dataset_id",
      "type": "uuid",
      "required": "required",
-     "note": "所屬資料集；FK → dataset.id，RESTRICT；(dataset_id, id) 另供複合 FK 父鍵。來源：05-03",
+     "note": "所屬資料集；FK → dataset.id，RESTRICT；(dataset_id, id) 另供複合 FK 父鍵；部分唯一 (dataset_id) WHERE state = 'draft'（ix_dataset_version_dataset_id_draft）。來源：05-03；05-03 Q13：同一時間最多一個草稿",
      "fk": "dataset"
     },
     {
@@ -1014,10 +1008,10 @@
      "note": "版本狀態；CHECK 限 draft／sealed。來源：05-03：只能草稿 → 已定版，不得回頭"
     },
     {
-     "name": "manifest_sha256",
+     "name": "content_digest",
      "type": "char(64)",
      "required": "nullable",
-     "note": "版本摘要；CHECK state='sealed' → manifest_sha256 IS NOT NULL。來源：05-03：已定版時必填，完整快照的摘要"
+     "note": "版本摘要；CHECK 已定版時不得為空。來源：05-03：已定版時必填，完整快照的摘要。以平台保管的密鑰計算（HMAC-SHA-256），輸入是各批次的摘要與分類，推不出答案"
     },
     {
      "name": "created_at",
@@ -1029,22 +1023,22 @@
      "name": "sealed_at",
      "type": "timestamptz",
      "required": "nullable",
-     "note": "定版時間；CHECK state='sealed' → sealed_at IS NOT NULL。來源：05-03：一律以 UTC 表示"
+     "note": "定版時間；CHECK 已定版時不得為空，草稿時必為空。來源：05-03：一律以 UTC 表示"
     },
     {
      "name": "withdrawn_at",
      "type": "timestamptz",
      "required": "nullable",
-     "note": "撤回時間；空值＝未撤回；CHECK withdrawn_at IS NULL OR state='sealed'（提案）。來源：ADR-008 D7：只標記撤回、不刪除；CHECK 為提案"
+     "note": "撤回時間；空值＝未撤回；CHECK withdrawn_at IS NULL OR state='sealed'（提案）。來源：ADR-008 D7：只標記撤回、不刪除；CHECK 為提案；之後的批次"
     },
     {
      "name": "withdrawal_reason",
      "type": "text",
      "required": "nullable",
-     "note": "撤回原因；CHECK withdrawn_at IS NOT NULL OR withdrawal_reason IS NULL（提案）。來源：ADR-008 D7：記錄撤回原因；是否必填未定"
+     "note": "撤回原因；CHECK withdrawn_at IS NOT NULL OR withdrawal_reason IS NULL（提案）。來源：ADR-008 D7：記錄撤回原因；是否必填見§待決第 3 列；之後的批次"
     }
    ],
-   "description": "**三條版本來源限制，只有兩條能由資料庫擋下——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**規格來源**：[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)"
+   "description": "三條版本來源限制，只有兩條能由資料庫擋下——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**規格來源**：[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)\n\n**定版後整列不可變**，由資料庫的觸發器擋；撤回兩欄是之後的批次。版本摘要以平台保管的密鑰計算。"
   },
   {
    "name": "dataset_import_batch",
@@ -1078,16 +1072,22 @@
      "note": "來源名稱。來源：05-03：來源檔的名稱。03-02：只收 JSON、單檔 200 MB、UTF-8"
     },
     {
-     "name": "source_sha256",
+     "name": "source_byte_size",
+     "type": "integer",
+     "required": "required",
+     "note": "來源檔大小；CHECK >= 0。來源：03-03：檢視時顯示檔案大小"
+    },
+    {
+     "name": "source_digest",
      "type": "char(64)",
      "required": "required",
-     "note": "來源摘要碼。來源：05-03：匯入當時取得，定版時要驗憑證"
+     "note": "來源摘要碼。來源：05-03：匯入當時取得，定版時要驗憑證。以平台保管的密鑰計算，不是檔案的一般 SHA-256"
     },
     {
      "name": "source_ref",
      "type": "text",
      "required": "required",
-     "note": "受限來源參照。來源：05-03：受限且不可變；不在標記員拿得到的任何地方"
+     "note": "受限來源參照。來源：05-03：受限且不可變；不在標記員拿得到的任何地方。值是上傳儲存的物件編號，後繼版本保留舊批次時指向同一個檔案"
     },
     {
      "name": "record_path",
@@ -1099,7 +1099,13 @@
      "name": "preprocessing_version",
      "type": "varchar",
      "required": "required",
-     "note": "前處理版本。來源：05-03：不得從項目內容反推"
+     "note": "前處理版本。來源：05-03：不得從項目內容反推。平台填的讀檔規則版本，讀檔、缺值或切分寫法改變時才加一"
+    },
+    {
+     "name": "item_count",
+     "type": "integer",
+     "required": "required",
+     "note": "收下的筆數；CHECK >= 0。來源：05-03 Q12：零筆仍成一批。定版時和 dataset_item 的列數核對，之後不變，所以總筆數不必每次數"
     },
     {
      "name": "classification_manifest",
@@ -1108,13 +1114,62 @@
      "note": "欄位分類清單。來源：05-03：逐檔保存、受限、不含答案值；兩類互斥；留下版本、寫入前驗證過；定版後不可改"
     },
     {
+     "name": "content_digests",
+     "type": "json",
+     "required": "required",
+     "note": "內容摘要。來源：05-03 §定版：驗快照完整而不重讀答案。結構見下"
+    },
+    {
+     "name": "review_outcome",
+     "type": "varchar(32)",
+     "required": "required",
+     "note": "審查結果；CHECK 限 no_sensitive_content／sensitive_fields_protected／deidentified_before_upload。來源：03-02 §個資審查：三選一"
+    },
+    {
+     "name": "review_basis",
+     "type": "varchar(500)",
+     "required": "required",
+     "note": "審查依據；CHECK 長度 1 到 500。來源：03-02 §個資審查：去掉前後空白後 1 到 500 字"
+    },
+    {
+     "name": "review_evidence",
+     "type": "json",
+     "required": "nullable",
+     "note": "證明文件；空值＝沒有附。來源：03-02 §個資審查：選填，最多一份。鍵同指引附件：object_key、filename、media_type、byte_size"
+    },
+    {
+     "name": "reviewed_by_user_id",
+     "type": "uuid",
+     "required": "required",
+     "note": "送出審查的人；FK → users.id，RESTRICT。來源：05-03 §個資審查由建立者聲明：系統填，不能改",
+     "fk": "users"
+    },
+    {
+     "name": "reviewed_at",
+     "type": "timestamptz",
+     "required": "required",
+     "note": "送出審查的時間。來源：同上，UTC"
+    },
+    {
+     "name": "missing_answer_count",
+     "type": "integer",
+     "required": "required",
+     "note": "測試集缺答案的筆數；CHECK >= 0。來源：05-03 §受保護紀錄 第 6 條：匯入時算好，發布時只問結論、不讀答案"
+    },
+    {
+     "name": "missing_answer_rows",
+     "type": "json",
+     "required": "required",
+     "note": "缺答案的行序。來源：同上「指出是哪幾筆」：來源行序的清單，每批最多前 50 個"
+    },
+    {
      "name": "created_at",
      "type": "timestamptz",
      "required": "system",
      "note": "建立時間。來源：UTC"
     }
    ],
-   "description": "一列是一個已接受的來源檔。[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位) 的七個批次欄位全在這裡。\n\n**`classification_manifest` 的 JSON 結構要記下來，不能只寫「JSON」**——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**「兩類互斥」在 DB 擋不住**，JSON 內的集合關係要在寫入前驗證——規格也明寫「**寫入前驗證過**」。\n\n**規格來源**：[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)"
+   "description": "一列是一個已接受的來源檔。[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位) 的八個批次欄位全在這裡，包含逐檔的個資審查。\n\n**`classification_manifest` 的 JSON 結構要記下來，不能只寫「JSON」**——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**「兩類互斥」在 DB 擋不住**，JSON 內的集合關係要在寫入前驗證——規格也明寫「**寫入前驗證過**」。\n\n**規格來源**：[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)"
   },
   {
    "name": "dataset_item",
@@ -1139,7 +1194,7 @@
      "name": "source_row_no",
      "type": "integer",
      "required": "required",
-     "note": "來源行序；唯一 (dataset_import_batch_id, source_row_no)；CHECK >= 1。來源：05-03：自 1 起算；在同一批次內唯一"
+     "note": "來源行序；唯一 (dataset_import_batch_id, source_row_no)；CHECK >= 1。來源：05-03：自 1 起算；在同一批次內唯一。照來源的原位置算，略過不是物件的紀錄時不遞補"
     },
     {
      "name": "public_payload",
@@ -1165,27 +1220,27 @@
      "name": "dataset_item_id",
      "type": "uuid",
      "required": "required",
-     "note": "對應的項目；PK（與 dataset_item 一對一）；FK → dataset_item.id，CASCADE",
+     "note": "對應的項目；PK（與 dataset_item 一對一）；FK → dataset_item.id，RESTRICT。來源：05-03 §保存與刪除的四級規則：依序刪除，不隨項目自動消失",
      "pk": true,
      "fk": "dataset_item"
     },
     {
      "name": "declared_split",
-     "type": "varchar",
+     "type": "varchar(16)",
      "required": "nullable",
-     "note": "來源宣告的切分。來源：05-03：只是來源自己說的，不是回合的抽樣結果"
+     "note": "來源宣告的切分；CHECK 限 train／validation／test。來源：05-03：訓練、驗證、測試三個值；只是來源自己說的，不是回合的抽樣結果。空值＝來源沒有宣告"
     },
     {
      "name": "hidden_answer",
      "type": "json",
      "required": "nullable",
-     "note": "隱藏的答案。來源：05-03：就是標準答案；儲存後只有經授權的計分程序讀得到"
+     "note": "隱藏的答案。來源：05-03：就是標準答案；儲存後只有經授權的計分程序讀得到。空值＝全部的答案欄都缺值或沒有答案欄"
     },
     {
      "name": "protected_payload",
      "type": "json",
      "required": "nullable",
-     "note": "受保護但非答案的值。來源：05-03：鍵名一律取自分類清單；不得存答案。讀取角色與答案同級（僅計分程序）"
+     "note": "受保護但非答案的值。來源：05-03：鍵名一律取自分類清單；不得存答案。只有經授權的計分程序，而且和答案分開授權"
     },
     {
      "name": "created_at",
@@ -1194,7 +1249,7 @@
      "note": "建立時間"
     }
    ],
-   "description": "**這張表是 `AGENTS.md` 硬性規則 6 在資料層的落點。** 本專案規格從三個保護層級獨立得到「公開與隱藏分表」的結論，與原始規劃一致，**可以沿用**。\n\n把答案放進另一張表**不會自動**讓標記員看不到。真正的隔離要靠：查詢層**永遠不 JOIN 這張表**到標記員的任何回應、API 的回應模型**不含這些欄位**、以及 [04-02](/notes/specs/04-annotation/02-annotation-workspace#預填兩道方向相反的守門) 的兩道預填守門。\n\n**本字典只定結構，擋不住外洩。** 卡控的實作歸 [security-agent-rules.mdx](/notes/development/rules/security-agent-rules) S5 與 [testing-agent-rules.mdx](/notes/development/rules/testing-agent-rules) T10 的關鍵路徑覆蓋。\n\n**規格來源**：[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)"
+   "description": "**這張表是 `AGENTS.md` 硬性規則 6 在資料層的落點。** 本專案規格從三個保護層級獨立得到「公開與隱藏分表」的結論，與原始規劃一致，**可以沿用**。\n\n把答案放進另一張表**不會自動**讓標記員看不到。真正的隔離要靠：查詢層**永遠不 JOIN 這張表**到標記員的任何回應、API 的回應模型**不含這些欄位**、以及 [04-02](/notes/specs/04-annotation/02-annotation-workspace#預填兩道方向相反的守門) 的兩道預填守門。\n\n**本字典只定結構，擋不住外洩。** 卡控的實作歸 [security-agent-rules.mdx](/notes/development/rules/security-agent-rules) S5 與 [testing-agent-rules.mdx](/notes/development/rules/testing-agent-rules) T10 的關鍵路徑覆蓋。\n\n**規格來源**：[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)\n\n**兩個授權**：切分與答案一個，其他受保護的值另一個；都只有經授權的計分程序。"
   },
   {
    "name": "task",
@@ -1219,8 +1274,9 @@
      "name": "dataset_version_id",
      "type": "uuid",
      "required": "nullable",
-     "note": "當前綁定的已定版快照；FK → dataset_version.id，RESTRICT。來源：03-03：資料集至少一個；草稿可重綁。建立任務不交出資料集，所以草稿在綁定資料集之前為空；草稿怎麼補上資料集由資料集匯入的 change 決定；發布前必須有，由應用層擋",
-     "fk": "dataset_version"
+     "note": "當前綁定的已定版快照；FK → dataset_version.id，RESTRICT；唯一索引 uq_task_dataset_version_id（規劃中）。來源：03-03：資料集至少一個；草稿可重綁同一個資料集的後繼版本。建立任務時一起匯入並綁定；沒有帶資料集建立的草稿為空，發布前必須有，由應用層擋",
+     "fk": "dataset_version",
+     "unique": true
     },
     {
      "name": "current_config_version_id",
