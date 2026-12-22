@@ -75,9 +75,10 @@
 | `admin/role-settings#toast-saved` | 本頁的 `.toast*`（#423 起改右下角，與規格一致），`TOAST_DURATIONS` 依類型（`role-settings.html:2074`），符合 UXC-07 → `../design-gaps.md` G-39 |
 | `admin/user-management#toast-action` | 本頁的 `.toast*`（上方置中），`TOAST_DURATIONS` 依類型（`user-management.html:1470`），符合 UXC-07 |
 | `task-management/task-list`（`#param-unauthorized`、`#sim-delete-error`） | 本頁的 `.toast*`（右下角）；#423 起 `TOAST_DURATIONS`（`task-list.html:796`）依類型，error 不自動消失、有關閉鈕，符合 UXC-07 → `../design-gaps.md` G-39 |
+| `dashboard/dashboard`（`#param-scenario-super-admin-data`、`#param-scenario-project-leader`；點看不了詳情的任務列） | 本頁的 `.toast*`（右下角，767px 以下在下方主導覽之上，`dashboard.components.css:407`–`:490`）；`TOAST_DURATIONS`（`dashboard.js:62`）：提示 5 秒、錯誤不自動消失、有關閉鈕，符合 UXC-07 → `../design-gaps.md` G-39 |
 | `task-management/task-new`（交付包未列） | 同上，`TOAST_DURATIONS`（`task-new.html:882`）→ G-39 |
-| `task-management/task-detail`（交付包未列） | 同上，`TOAST_DURATIONS`（`task-detail.html:13937`）→ G-39 |
+| `task-management/task-detail`（交付包未列） | 同上，`TOAST_DURATIONS`（`task-detail.html:14000`）→ G-39 |
 | `annotation/annotation-workspace`（`#state-submitted-next`；其他操作交付包未列） | 本頁的 `.toast*`（`annotation-workspace.html:1018`–`:1062`，`.toast-container` 帶 `aria-live="polite"`，`:1362`；`#toast` 在 `:1364`）；`TOAST_DURATIONS`（`annotation-workspace.config.js:464`–`:482`）依類型 3000／5000／8000／不自動關，符合 UXC-07 |
 | `dataset/dataset-analysis-list#param-invalid-task`（另有點列時的 info，交付包未列） | 本頁的 `.toast*`（`dataset-analysis-list.html:154`–`:198`，`aria-live="polite"`，`:332`）；`TOAST_DURATIONS`（`dataset-analysis-list.js:25`）照 UXC-07 |
 
-`profile.html` 用的是它自己 `<style>` 裡的 toast，不是載入正典——全 prototype 沒有 `shared/toast.css`。另有 7 個頁面各自有 `id="toast"`（b2 五個、b3 一個、b4 一個），七個都已核對（見上表）→ `../design-gaps.md` G-10。b4 的 `dataset-analysis-detail` 原本也有 `.toast*` 樣式與 `#toast`，但沒有任何程式顯示它；#423 已刪掉 → G-55。
+`profile.html` 用的是它自己 `<style>` 裡的 toast，不是載入正典——全 prototype 沒有 `shared/toast.css`。另有 8 個頁面各自有 `id="toast"`（b2 六個、b3 一個、b4 一個），八個都已核對（見上表）→ `../design-gaps.md` G-10。b4 的 `dataset-analysis-detail` 原本也有 `.toast*` 樣式與 `#toast`，但沒有任何程式顯示它；#423 已刪掉 → G-55。

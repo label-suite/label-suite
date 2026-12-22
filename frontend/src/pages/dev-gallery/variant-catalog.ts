@@ -139,8 +139,15 @@ export const variantCatalog = {
       "neutral-outline": {},
       "warning-soft": {},
       "error-outline": {},
+      "ghost-error": {},
+      "neutral-outline-error": {},
+      "primary-outline": {},
+      "primary-solid": {},
     } satisfies Record<ButtonVariant, Demo>,
-    size: { xs: {}, sm: {}, md: {}, lg: {}, "2xs": {} } satisfies Record<ButtonSize, Demo>,
+    size: { xs: {}, sm: {}, md: {}, lg: {}, "2xs": {}, step: {} } satisfies Record<
+      ButtonSize,
+      Demo
+    >,
     state: { disabled: {}, loading: {} } satisfies Record<ButtonState, Demo>,
   },
   input: {
