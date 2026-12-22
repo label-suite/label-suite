@@ -13,7 +13,7 @@ tags: [project-board, sprint, milestone, roadmap]
 
 ## 狀態
 
-卡片由左往右走五欄，做事的人自己移卡。
+卡片由左往右走五欄。進 Ready 由維護者或經維護者授權的巡檢移（Epic 只有維護者能移），認領之後的各欄由做事的人移；以 `AGENTS.md` 的 Ready gate 與 Card moves 為準。
 
 | Status | 意思 |
 | :--- | :--- |
@@ -99,7 +99,7 @@ Epic 跟著子單走，沒有自己的 PR，所以不進 In Review。
 | 視圖 | 版面 | 回答什麼 |
 | :--- | :--- | :--- |
 | 看板 | Board，依 Status 分欄 | 每張卡現在在哪個狀態、排在哪個 Sprint |
-| Roadmap | Roadmap（甘特圖），依 Epic 分組 | 接下來每週排了什麼、離 milestone 還有多遠 |
+| Product Roadmap | Roadmap（甘特圖），依 Epic 分組 | 接下來每週排了什麼、離 milestone 還有多遠 |
 | Epic 總覽 | Table，一列一個開著的 Epic | 每個 Epic 完成多少；要從這裡展開子單，先在 **View** 選單打開 **Show hierarchy** |
 
 ## Sprint
@@ -135,7 +135,7 @@ milestone 是交付節點，只算交付給使用者的工作；哪些標題要�
 
 ## 甘特圖
 
-Roadmap 視圖一列是一張子單，一條 bar 是它所在的 Sprint，寬度是一週。
+Product Roadmap 視圖一列是一張子單，一條 bar 是它所在的 Sprint，寬度是一週。
 
 | 看到什麼 | 意思 |
 | :--- | :--- |
@@ -161,16 +161,16 @@ Roadmap 視圖一列是一張子單，一條 bar 是它所在的 Sprint，寬度
 | 看板 | Column by | Status |
 | 看板 | Sort | Created 降冪，再 Updated 升冪 |
 | 看板 | Fields | Title、Assignees、Status、Linked pull requests、Sub-issues progress、Sprint |
-| Roadmap | Filter | `-is:closed -type:Epic` |
-| Roadmap | Group by | Parent issue |
-| Roadmap | Sort | Sprint 升冪；開啟時沒有套用，就在 **View** 選單的 **Sort** 選 |
-| Roadmap | Date fields | Start date 用 Sprint start，Target date 用 Sprint end |
-| Roadmap | Markers | Milestone、Sprint |
-| Roadmap | Zoom | Month |
+| Product Roadmap | Filter | `-is:closed -type:Epic` |
+| Product Roadmap | Group by | Parent issue |
+| Product Roadmap | Sort | Sprint 升冪；開啟時沒有套用，就在 **View** 選單的 **Sort** 選 |
+| Product Roadmap | Date fields | Start date 用 Sprint start，Target date 用 Sprint end |
+| Product Roadmap | Markers | Milestone、Sprint |
+| Product Roadmap | Zoom | Month |
 | Epic 總覽 | Filter | `type:Epic is:open` |
 | Epic 總覽 | Fields | Title、Status、Labels、Milestone、Sub-issues progress |
 
-Date fields、Markers 與 Zoom 從 GitHub API 讀不到，要核對就打開 Roadmap 視圖，看右上的三個選單。
+Date fields、Markers 與 Zoom 從 GitHub API 讀不到，要核對就打開 Product Roadmap 視圖，看右上的三個選單。
 :::
 
 ## 決策紀錄

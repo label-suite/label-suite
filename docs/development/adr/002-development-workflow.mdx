@@ -197,6 +197,7 @@ tags: [adr, workflow, sdd, openspec, project-board]
 | 多個 session 平行處理不同的 issue，本機檔案會互相覆蓋、另一台電腦也讀不到 | 狀態不能放本機 |
 | 本 repo 沒有 `specs/STATUS.md` | 規格階段不需要另一份狀態檔 |
 | 一個 issue 能不能開工，要維護者核准 | 狀態要有「已核准」這一格 |
+| 甘特圖要有每張卡的期間；新開的單不會自動帶 Sprint，關單後 Sprint 也停在原本排定的那週 | 只靠人工填，甘特圖會漏卡或失真，要選一個自動填的方式 |
 
 ### 考慮過的選項
 
@@ -210,9 +211,20 @@ tags: [adr, workflow, sdd, openspec, project-board]
 | E Notion Database | 免費版可用 | 手動同步，沒有原生的 issue 同步 | 不採用 |
 | F 純 `STATUS.md` | 免費、在 git 裡 | 手動維護，只管規格階段、沒有時程 | 不採用 |
 
+開單、關單時由誰填 Sprint，另外比較：
+
+| 選項 | 好處 | 代價 | 結論 |
+| :--- | :--- | :--- | :--- |
+| 看板內建的 workflow | 來源沒有記錄 | 只能改 `Status`，不能設 Iteration 欄位 | 不採用 |
+| repo 的 GitHub Action | 在開單、關單的當下處理 | 要維護者另建 token；依 blocked-by 重排需要整條依賴鏈，仍要靠巡檢 | 採用 |
+
+每期一週、甘特圖視圖與兩個 milestone 各自比較過哪些選項，來源沒有記錄。
+
 ### 決定
 
 用選項 A，而且是組織層的專案 Label Suite，讓 `label-suite` 組織下的 repo 共用一個看板：`Status` 欄（Todo、Ready、In Progress、In Review、Done）是 issue 狀態唯一的紀錄；Ready 是維護者的核准關卡，格數再少就分不清核准與否、完成與否，In Review 涵蓋 PR 階段，不用標籤追蹤狀態，也不另設 `STATUS.md`；相依用 GitHub 的 blocked-by 記，不只寫在內文。卡片進 Ready 要維護者核准。規則本體見 `AGENTS.md` 的 Project Board and Dispatch。
+
+時程也放在同一個看板：每週一期的 Sprint、依 Epic 分組的甘特圖視圖，以及 R1、R2 兩個 milestone。開單、關單時填 Sprint 用 repo 的 GitHub Action（建置由 [#1174](https://github.com/label-suite/label-suite/issues/1174) 追蹤），依 blocked-by 重排與補漏交給巡檢；怎麼看、怎麼設定見 [project-board.mdx](../workflow/project-board.mdx)。
 
 ### 後果
 
@@ -220,17 +232,21 @@ tags: [adr, workflow, sdd, openspec, project-board]
 
 - agent 與維護者看同一個欄位；`scripts/dispatch-scan.sh` 可以從 Ready 欄與 blocked-by 找出可以開工的 issue
 - 看板上的狀態就是 issue 的狀態，沒有第二份要對照
+- 甘特圖看得到接下來每週排了什麼、R2 什麼時候到
 
 **變困難**
 
 - 用 `gh` 移動卡片，token 要有 `project` scope
 - 檢視的設定只能在網頁介面調，不能寫成腳本
 - 做事的 agent 要自己記得移卡片：認領時移 In Progress、開 PR 時移 In Review、合併後移 Done
+- Sprint 的期數要有人先在看板設定裡加，用完就沒有下一期可填
 
 ### 什麼情況要重新討論
 
 - GitHub 提供檢視的 API 之後，檢視的設定可以腳本化
 - 看板上的卡片與 issue 的實際狀態反覆對不起來
+
+時程這一部分，來源沒有記錄重新討論的條件。
 
 ## D6 後端用 uv、前端用 pnpm
 
@@ -346,7 +362,7 @@ Label Suite 要以開源方式開發，而個人倉庫已經累積了論文、�
 | D2 | [openspec-fullstack-sdd.mdx 的 §決議](../workflow/openspec-fullstack-sdd.mdx#決議)、§三處要特別處理的地方第 2、3 項與 §scaffold 的六道關卡；選項 C 的代價出自 [#47](https://github.com/label-suite/label-suite/issues/47) 的決議留言 |
 | D3 | [openspec-fullstack-sdd.mdx 的 §三處要特別處理的地方](../workflow/openspec-fullstack-sdd.mdx#三處要特別處理的地方)第 1 項、`.claude/commands/sdd.md` 的開頭說明、`AGENTS.md` 的 What `/sdd` authorizes |
 | D4 | 個人 repo ADR-017（Context 的三種失敗、Option A、B、C 與 Consequences）；它在本 repo 已被取代，見 [architecture.mdx 的 §附錄：個人 repo ADR 的對照](../architecture.mdx#附錄個人-repo-adr-的對照)；本 repo 的角色表在 `AGENTS.md` 的 SDD Workflow；「審查者不是寫的人」見 `AGENTS.md` 的 Dispatch 一條 |
-| D5 | 個人 repo ADR-027（Context 的散落來源、Alternatives Considered、Consequences）；它在本 repo 已被取代，見 [architecture.mdx 的 §附錄：個人 repo ADR 的對照](../architecture.mdx#附錄個人-repo-adr-的對照)；不用標籤追蹤狀態與 Ready、blocked-by 的規則在 `AGENTS.md` 的 Project Board and Dispatch；狀態不放本機檔案來自 `.claude/skills/issue-dispatch/SKILL.md`；token 缺 `project` scope 見 [#47](https://github.com/label-suite/label-suite/issues/47) 的留言 |
+| D5 | 個人 repo ADR-027（Context 的散落來源、Alternatives Considered、Consequences）；它在本 repo 已被取代，見 [architecture.mdx 的 §附錄：個人 repo ADR 的對照](../architecture.mdx#附錄個人-repo-adr-的對照)；不用標籤追蹤狀態與 Ready、blocked-by 的規則在 `AGENTS.md` 的 Project Board and Dispatch；狀態不放本機檔案來自 `.claude/skills/issue-dispatch/SKILL.md`；token 缺 `project` scope 見 [#47](https://github.com/label-suite/label-suite/issues/47) 的留言；Sprint、甘特圖與 milestone 出自 [#1174](https://github.com/label-suite/label-suite/issues/1174)、[#1175](https://github.com/label-suite/label-suite/issues/1175) 與維護者的看板說明 |
 | D6 | 個人 repo ADR-002（Context 的兩組 Key requirements、兩張候選比較表、Decision、Consequences 的 Easier 與 Harder）。它在本 repo **沿用**，見 [architecture.mdx 的 §附錄：個人 repo ADR 的對照](../architecture.mdx#附錄個人-repo-adr-的對照)；規則本體在 `AGENTS.md` 的 Hard Rule 3。**來源沒有「什麼情況要重新討論」這一節**，該節的兩條是推論 |
 | D7 | 個人 repo ADR-036（Context 的五項實測事實與四個參考專案、Options Evaluated 的三個選項、Decision 的倉庫角色表與 day-one 檔案、Consequences）。它在本 repo **部分採用**：倉庫拆分照收，而「規格正典留在個人倉庫」那一半**沒有照收**，見 [architecture.mdx 的 §附錄：個人 repo ADR 的對照](../architecture.mdx#附錄個人-repo-adr-的對照)。§後果 「變困難」的第 2 條（兩邊規格分歧沒有機械檢查）**是推論**，來源最接近的那一條（`openspec/specs/` 變成第二份規格副本）已判為不適用。來源 Consequences 的另兩條（`openspec/specs/` 變成第二份規格副本、paired PR 的版本落差）**不適用**，因為那兩條的前提都是正典留在個人倉庫；來源的 `scripts/check-sdd.sh` 與 `scripts/ci-jobs.tsv` 不存在於本 repo。**來源沒有「什麼情況要重新討論」這一節**，該節第 1 條取自來源 Decision §2（根層只有在有東西要獨立發佈時才加套件目錄），**第 2 條是推論** |
 | — | 個人 repo ADR-033 的其餘決定（`openspec/specs/` 當衍生檢視、寫回規格的硬關卡、Spec Kit 的分工）不採用，本 repo 的 `openspec/specs/` 是可測契約，方向相反，見 [architecture.mdx 的 §附錄：個人 repo ADR 的對照](../architecture.mdx#附錄個人-repo-adr-的對照) |
@@ -355,7 +371,7 @@ Label Suite 要以開源方式開發，而個人倉庫已經累積了論文、�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-22 | 看板加上每週一期的 Sprint、甘特圖（Roadmap 視圖）與 milestone R1、R2，讓每週排了什麼、離交付還有多遠看得到；開單、關單時填 Sprint 選 repo 的 GitHub Action，不用看板內建的 workflow，因為內建的只能改 `Status`（[project-board.mdx](../workflow/project-board.mdx#sprint)） | — | [#1174](https://github.com/label-suite/label-suite/issues/1174)、[#1175](https://github.com/label-suite/label-suite/issues/1175) |
+| 2026-12-22 | 看板加上每週一期的 Sprint、甘特圖視圖與 milestone R1、R2；開單、關單時填 Sprint 用 repo 的 GitHub Action，不用看板內建的 workflow（[D5](#d5-狀態只記在組織層專案板)） | — | [#1174](https://github.com/label-suite/label-suite/issues/1174)、[#1175](https://github.com/label-suite/label-suite/issues/1175) |
 | 2026-11-20 | 後端用 uv、前端用 pnpm 的理由寫進本 repo 的 ADR（[D6](#d6-後端用-uv前端用-pnpm)） | —（原本只有 `AGENTS.md` 的 Hard Rule 3 與 `architecture.mdx` 效力表的一句「沿用」，理由沒有落點） | [#512](https://github.com/label-suite/label-suite/issues/512) |
 | 2026-11-20 | 開源開發放在組織的新倉庫，規格正典留在本 repo（[D7](#d7-開源開發放在組織的新倉庫)） | 個人 repo ADR-036 的「規格正典留在個人倉庫」那一半 | [#512](https://github.com/label-suite/label-suite/issues/512) |
 | 2026-11-19 | 採用九份產物的 `label-suite-sdd` schema，不分階段導入；文件、工具類的小 change 保留 `spec-driven` 逃生門（[D1](#d1-完整九份產物流程一次導入)） | 本專案原用的 `spec-driven`；個人 repo ADR-033 不做每個 change 的 SA、SD、UI-UX 文件 | [#448](https://github.com/label-suite/label-suite/issues/448) |
