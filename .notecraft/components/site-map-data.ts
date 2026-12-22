@@ -144,8 +144,9 @@ export const SITE_MAP_PAGES: SiteMapPage[] = [
     path: "03-task-management/02-task-new",
     standalone: true,
     features: [
-      { title: "四個步驟", anchor: "四個步驟" },
+      { title: "五個步驟", anchor: "五個步驟" },
       { title: "填基本資料", anchor: "填基本資料" },
+      { title: "分類欄位", anchor: "分類欄位" },
       { title: "設定標記方式", anchor: "設定標記方式" },
       { title: "啟動設定", anchor: "啟動設定" },
       { title: "標記說明", anchor: "標記說明" },

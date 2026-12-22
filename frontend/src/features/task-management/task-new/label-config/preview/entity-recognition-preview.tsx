@@ -4,9 +4,17 @@ import { MarkedSpanList } from "./marked-span-list";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans } from "./prefill-values";
-import { colorFor, labelsOf, snapUnitOf, sourceText, spanFieldKeys } from "./preview-source";
-import { OmittedSource, TypeChips } from "./span-parts";
-import { SpanText } from "./span-text";
+import {
+  colorFor,
+  labelsOf,
+  nameOf,
+  snapUnitOf,
+  sourceItems,
+  spanFieldKeys,
+  textAt,
+} from "./preview-source";
+import { TypeChips } from "./span-parts";
+import { SpanSources } from "./span-sources";
 import { useEntityMarks } from "./use-entity-marks";
 
 /**
@@ -14,15 +22,15 @@ import { useEntityMarks } from "./use-entity-marks";
  * orders work. With a type active, a drag adds an entity at once (S87) and the
  * type stays active (S90). Without one, the drag stays highlighted, with no
  * nudging text (S88), until a type is pressed; a new drag replaces it (S89).
- * Pressing the active type again turns it off.
+ * Pressing the active type again turns it off. An item pair has two texts over
+ * one row of types and one list.
  */
 export function EntityRecognitionPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
   const labels = labelsOf(props.type.settings[spanFieldKeys(props).labels]);
-  const source = sourceText(props.record, t("labelConfig.preview.sequenceSample"));
-  const text = source.kind === "text" ? source.text : "";
+  const items = sourceItems(props, t("labelConfig.preview.sequenceSample"), t);
   const marks = useEntityMarks(
-    text,
+    items,
     snapUnitOf(props),
     props.locale,
     prefilledSpans(props.prefill?.value),
@@ -30,21 +38,20 @@ export function EntityRecognitionPreview(props: OutputPreviewProps) {
 
   return (
     <div className="flex flex-col gap-(--space-sm)">
-      {source.kind === "omitted" ? (
-        <OmittedSource />
-      ) : (
-        <SpanText
-          text={text}
-          marks={marks.entities.map((entity) => ({
-            ...entity,
-            color: colorFor(labels, entity.label),
-          }))}
-          highlight={marks.pending === null ? null : { ...marks.pending, tone: "pending" }}
-          onSelect={marks.onSelect}
-          testId="sequence-source-text"
-        />
-      )}
-      <PrefillErrorList rejected={props.prefill?.rejected ?? []} />
+      <SpanSources
+        items={items}
+        marks={marks.entities.map((entity) => ({
+          ...entity,
+          color: colorFor(labels, entity.label),
+        }))}
+        highlight={marks.pending === null ? null : { ...marks.pending, tone: "pending" }}
+        onSelect={marks.onSelect}
+        testId="sequence-source-text"
+      />
+      <PrefillErrorList
+        rejected={props.prefill?.rejected ?? []}
+        itemNames={items.map((item) => item.name)}
+      />
       <TypeChips
         title={t("labelConfig.preview.entityTypes")}
         labels={labels}
@@ -55,7 +62,8 @@ export function EntityRecognitionPreview(props: OutputPreviewProps) {
         title={t("labelConfig.preview.entityList")}
         spans={marks.entities.map((entity) => ({
           ...entity,
-          text: text.slice(entity.start, entity.end),
+          text: textAt(items, entity),
+          itemName: nameOf(items, entity.segment),
           color: colorFor(labels, entity.label),
         }))}
         onDelete={marks.onDelete}

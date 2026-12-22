@@ -4,18 +4,23 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { i18n } from "@/lib/i18n";
+
 import {
   CONFIRMED_DIALOGUE,
   chosenOf,
   defaultValues,
   previewRecord,
 } from "../label-config.test-helper";
+import type { PreviewRecord } from "../preview-text";
 import {
   colorFor,
   labelOptions,
   labelsOf,
+  previewItems,
   snapUnitOf,
-  sourceText,
+  sourceItems,
+  type SourceText,
   spanFieldKeys,
 } from "./preview-source";
 
@@ -27,10 +32,17 @@ function props(key: string, settings?: Record<string, unknown>) {
   );
   const [type] = chosen;
   if (type === undefined) throw new Error(`no ${key}`);
-  return { type, chosen, record: null, locale: "zh-TW" };
+  return { type, chosen, record: null, inputFieldCount: 1, itemNames: [], locale: "zh-TW" };
 }
 
-describe("sourceText", () => {
+const T = i18n.getFixedT("zh-TW", "taskNew");
+
+/** The one text a single item's preview marks up. */
+function sourceText(record: PreviewRecord | null, sample: string): SourceText | undefined {
+  return sourceItems({ record, inputFieldCount: 1, itemNames: [] }, sample, T)[0]?.source;
+}
+
+describe("sourceItems: a single item", () => {
   it("is the sample before any dataset and the first input value after", () => {
     expect(sourceText(null, "範例")).toEqual({ kind: "text", text: "範例" });
     expect(sourceText(previewRecord({ text: "原文" }, { text: "input" }), "範例")).toEqual({
@@ -68,6 +80,89 @@ describe("sourceText", () => {
     ).toEqual({
       kind: "omitted",
     });
+  });
+});
+
+const PAIR = previewRecord(
+  { hypothesis: "小明今天住在台北", premise: "王小明睡著了" },
+  { premise: "input", hypothesis: "input" },
+);
+
+describe("previewItems", () => {
+  const namesOf = (itemNames: string[], record: typeof PAIR | null = PAIR) =>
+    previewItems({ record, inputFieldCount: 2, itemNames }, T).map((item) => item.name);
+
+  it("is one text without a name or a segment for a single item", () => {
+    const record = previewRecord({ text: "原文" }, { text: "input" });
+
+    expect(previewItems({ record, inputFieldCount: 1, itemNames: ["名稱"] }, T)).toEqual([
+      { segment: null, name: null, content: { kind: "text", text: "原文", truncated: false } },
+    ]);
+  });
+
+  it("is two texts in column order for an item pair, each with its segment", () => {
+    const items = previewItems({ record: PAIR, inputFieldCount: 2, itemNames: [] }, T);
+
+    expect(items).toEqual([
+      {
+        segment: 0,
+        name: "premise",
+        content: { kind: "text", text: "王小明睡著了", truncated: false },
+      },
+      {
+        segment: 1,
+        name: "hypothesis",
+        content: { kind: "text", text: "小明今天住在台北", truncated: false },
+      },
+    ]);
+  });
+
+  it("names a text as typed, else by its column, else 句子 A and 句子 B; blanks count as none", () => {
+    expect(namesOf(["前提", "假設"])).toEqual(["前提", "假設"]);
+    expect(namesOf(["  ", "假設"])).toEqual(["premise", "假設"]);
+    expect(namesOf(["", " "], null)).toEqual(["句子 A", "句子 B"]);
+    expect(namesOf(["問句"], null)).toEqual(["問句", "句子 B"]);
+  });
+});
+
+describe("sourceItems: an item pair", () => {
+  const itemsOf = (record: typeof PAIR | null) =>
+    sourceItems({ record, inputFieldCount: 2, itemNames: [] }, "範例", T);
+
+  it("沒有資料集時也是兩塊: both texts are the sample", () => {
+    expect(itemsOf(null)).toEqual([
+      { segment: 0, name: "句子 A", source: { kind: "text", text: "範例" } },
+      { segment: 1, name: "句子 B", source: { kind: "text", text: "範例" } },
+    ]);
+  });
+
+  it("其中一段放不下: only that text is omitted", () => {
+    const record = {
+      ...PAIR,
+      firstRecord: {
+        ...PAIR.firstRecord,
+        view: {
+          cells: [{ kind: "omitted" as const }, ...(PAIR.firstRecord.view?.cells.slice(1) ?? [])],
+        },
+      },
+    };
+
+    expect(itemsOf(record).map((item) => item.source)).toEqual([
+      { kind: "omitted" },
+      { kind: "text", text: "小明今天住在台北" },
+    ]);
+  });
+
+  it("其中一段是空的: that text is empty, never the sample", () => {
+    const record = previewRecord(
+      { premise: "", hypothesis: "小明" },
+      { premise: "input", hypothesis: "input" },
+    );
+
+    expect(itemsOf(record).map((item) => item.source)).toEqual([
+      { kind: "text", text: "" },
+      { kind: "text", text: "小明" },
+    ]);
   });
 });
 

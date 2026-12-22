@@ -6,10 +6,21 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { chosenOf, defaultValues, previewRecord } from "../label-config.test-helper";
+import {
+  chosenOf,
+  defaultValues,
+  previewPrefillOf,
+  previewRecord,
+} from "../label-config.test-helper";
 import type { PreviewRecord } from "../preview-text";
-import { LabelPreviewPanel } from "./label-preview-panel";
-import { dragSelect } from "./span-previews.test-helper";
+import { LabelPreviewPanel, type LabelPreviewPanelProps } from "./label-preview-panel";
+import {
+  dragAcross,
+  dragSelect,
+  itemTitles,
+  PAIR_RECORD,
+  pairText,
+} from "./span-previews.test-helper";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -146,5 +157,172 @@ describe("SequenceTaggingPreview", () => {
     expect(screen.queryByTestId("sequence-source-text")).toBeNull();
     expect(screen.getByText("這一欄內容太大，無法預覽")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "PER" })).toBeInTheDocument();
+  });
+});
+
+describe("SequenceTaggingPreview: an item pair", () => {
+  function pair(itemNames: string[] = [], props: Partial<LabelPreviewPanelProps> = {}) {
+    return (
+      <LabelPreviewPanel
+        chosen={chosenOf(["sequence_tagging"])}
+        record={PAIR_RECORD}
+        inputFieldCount={2}
+        locale="zh-TW"
+        itemNames={itemNames}
+        {...props}
+      />
+    );
+  }
+  async function markIn(index: number, start: number, end: number, label: string) {
+    dragSelect(pairText(index), start, end);
+    await userEvent.setup().click(screen.getByRole("button", { name: label }));
+  }
+  const spansIn = (index: number) =>
+    within(pairText(index))
+      .queryAllByTestId("sequence-span")
+      .map((node) => [node.dataset.label, node.textContent]);
+
+  it("[03-02-S221] stacks the two texts under one 原始文本, each titled, with no segment number", () => {
+    render(pair());
+
+    expect(screen.getAllByText("原始文本")).toHaveLength(1);
+    expect(itemTitles()).toEqual(["premise", "hypothesis"]);
+    expect([pairText(0).textContent, pairText(1).textContent]).toEqual([
+      "王小明睡著了",
+      "小明今天住在台北",
+    ]);
+    const [first, second] = screen.getAllByRole("group");
+    expect(first).toHaveAccessibleName("premise");
+    expect(second).toHaveAccessibleName("hypothesis");
+    expect(screen.queryByText(/段落|segment|#?[01]$/i)).toBeNull();
+  });
+
+  it("[03-02-S215] marks a range in the second text, from that text's start", async () => {
+    render(pair());
+
+    await markIn(1, 6, 8, "LOC");
+
+    expect(spansIn(0)).toEqual([]);
+    expect(spansIn(1)).toEqual([["LOC", "台北"]]);
+    expect(rows()).toHaveLength(1);
+    expect(rows()).toEqual(["LOC台北hypothesis(6, 8)刪除"]);
+  });
+
+  it("[03-02-S222] adds nothing and says nothing for a drag across the texts, then marks as usual", async () => {
+    render(pair());
+    await markIn(0, 0, 3, "PER");
+
+    dragAcross(pairText(0), 4, pairText(1), 2);
+
+    expect(rows()).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByTestId("sequence-span-pending")).toBeNull();
+    expect(window.getSelection()?.rangeCount).toBe(0);
+    await markIn(1, 0, 2, "PER");
+    expect(rows()).toHaveLength(2);
+  });
+
+  it("項目對的兩段同起訖不算相交: each text has its own marks, one text still refuses an overlap", async () => {
+    render(pair());
+    await markIn(0, 0, 2, "PER");
+
+    await markIn(1, 0, 2, "PER");
+
+    expect(rows()).toHaveLength(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+    dragSelect(pairText(1), 1, 4);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "新圈選範圍與既有標記重疊：PER「小明」，請重新選取。",
+    );
+    expect(within(pairText(0)).queryByTestId("sequence-span-selection-error")).toBeNull();
+  });
+
+  it("兩段同起訖的兩列: deleting one keeps the other, with no duplicate key", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(pair());
+    await markIn(0, 0, 2, "PER");
+    await markIn(1, 0, 2, "PER");
+
+    const [, second] = screen.getAllByRole("button", { name: "刪除" });
+    if (second === undefined) throw new Error("expected two rows");
+    await userEvent.setup().click(second);
+
+    expect(spansIn(0)).toEqual([["PER", "王小"]]);
+    expect(spansIn(1)).toEqual([]);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("改項目對名稱時小標跟著變且標記留著", async () => {
+    const { rerender } = render(pair(["premise", "hypothesis"]));
+    await markIn(1, 6, 8, "LOC");
+
+    rerender(pair(["premise", "假設"]));
+    expect(itemTitles()).toEqual(["premise", "假設"]);
+    rerender(pair(["premise", " "]));
+
+    expect(itemTitles()).toEqual(["premise", "hypothesis"]);
+    expect(spansIn(1)).toEqual([["LOC", "台北"]]);
+    expect(rows()).toEqual(["LOC台北hypothesis(6, 8)刪除"]);
+  });
+
+  it("沒有資料集時也是兩塊: the sample in both, 句子 A and 句子 B, both selectable", async () => {
+    render(pair([], { record: null }));
+
+    expect(itemTitles()).toEqual(["句子 A", "句子 B"]);
+    expect(pairText(0).textContent).toBe("台積電董事長魏哲家今天出席台北產業論壇");
+    expect(pairText(1).textContent).toBe("台積電董事長魏哲家今天出席台北產業論壇");
+    await markIn(0, 0, 3, "ORG");
+    await markIn(1, 0, 3, "ORG");
+    expect(rows()).toHaveLength(2);
+  });
+
+  it("其中一段是空的: an empty text keeps its title, the other takes a drag", async () => {
+    const record = previewRecord(
+      { premise: "", hypothesis: "小明今天住在台北" },
+      { premise: "input", hypothesis: "input" },
+    );
+    render(pair([], { record }));
+
+    expect(itemTitles()).toEqual(["premise", "hypothesis"]);
+    expect(pairText(0).textContent).toBe("");
+    await markIn(1, 0, 2, "PER");
+    expect(rows()).toHaveLength(1);
+  });
+
+  it("其中一段放不下: a mark in the omitted text is only listed, the other text still works", async () => {
+    const record = {
+      ...PAIR_RECORD,
+      firstRecord: {
+        ...PAIR_RECORD.firstRecord,
+        view: {
+          cells: [
+            { kind: "omitted" as const },
+            ...(PAIR_RECORD.firstRecord.view?.cells.slice(1) ?? []),
+          ],
+        },
+      },
+    };
+    const value = {
+      shape: "spans" as const,
+      value: [{ segment: 0, start: 0, end: 2, label: "PER" }],
+    };
+    render(pair([], { record, prefill: previewPrefillOf({ sequence_tagging: { value } }) }));
+
+    expect(pairText(0)).toHaveTextContent("這一欄內容太大，無法預覽");
+    expect(rows()).toEqual(["PERpremise(0, 2)刪除"]);
+    await markIn(1, 0, 2, "PER");
+    expect(rows()).toHaveLength(2);
+  });
+
+  it("names the text of a pre-annotation past its end", () => {
+    const rejected = [
+      { column: "spans", segment: 0, start: 6, end: 8, reason: "outOfRange" as const },
+    ];
+    render(pair(["前提", ""], { prefill: previewPrefillOf({ sequence_tagging: { rejected } }) }));
+
+    expect(screen.getByTestId("sequence-span-prefill-error")).toHaveTextContent(
+      "「前提」的預標記 offset (6, 8) 超出文本範圍，已略過該筆。",
+    );
   });
 });

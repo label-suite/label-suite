@@ -20,21 +20,27 @@ import { signIn } from "../shared/fixtures/roles.ts";
 import { datasetUpload } from "../shared/fixtures/task-new-datasets.ts";
 import {
   checkMarkedRowContrast,
+  checkPairFrame,
   checkNarrowSequencePreview,
   checkSequencePreview,
   checkSingleLabelPreview,
   checkUnframedSource,
   checkUnifiedPreview,
+  dragSelect,
+  isCut,
   mark,
   markedRows,
   measureSequencePreview,
+  pairPartsOf,
 } from "../shared/label-preview-styles.ts";
 import { breadcrumb, detailUrl, title } from "../shared/task-detail-page.ts";
 import {
   DESKTOP,
   PHONE,
   activeIndex,
+  boxOf,
   closeTabAt,
+  expectNoSideScroll,
   listUrl,
   mainNav,
   member,
@@ -50,6 +56,7 @@ import {
   FORMAT_LOCKED,
   ITEM_PAIR,
   OUTPUT_COLUMN,
+  PAIR_UNIFIED_PREVIEW,
   PREVIEW_TYPE_NAMES,
   RELATION_PREVIEW,
   SAMPLE_TEXT,
@@ -759,6 +766,117 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
     await markedRows(page).getByRole("button", { name: "刪除", exact: true }).click();
     await expect(markedRows(page)).toHaveCount(0);
     await expect(listTitle).toHaveCount(0);
+  });
+
+  /** Marks characters [start, end) of the pair's text at `index` as `type`, which stays off. */
+  async function markPair(page: Page, index: number, start: number, end: number, type: string) {
+    await dragSelect(page.getByTestId("sequence-source-text").nth(index), start, end);
+    const chip = page.locator("[data-preview]").getByRole("button", { name: type, exact: true });
+    await chip.click();
+    await chip.click();
+  }
+
+  /** Names both items with 100 letters and no space. */
+  async function longNames(page: Page): Promise<string> {
+    const long = "n".repeat(100);
+    for (const index of [1, 2])
+      await page.getByTestId(`item-pair-label-input-${String(index)}`).fill(long);
+    await expect(page.getByTestId("preview-item-name")).toHaveText([long, long]);
+    return long;
+  }
+
+  test("項目對任務的預覽畫兩塊: both sample texts in the white frame, light and dark", async ({
+    page,
+  }) => {
+    await editPreview(page, PAIR_UNIFIED_PREVIEW);
+
+    await expect(page.getByTestId("preview-item-name")).toHaveText(["問句", "答句"]);
+    await expect(page.getByTestId("sequence-source-text")).toHaveText([
+      SPAN_SAMPLE_TEXT,
+      SPAN_SAMPLE_TEXT,
+    ]);
+    await checkPairFrame(page);
+    await page.getByRole("banner").getByRole("button", { name: "切換為深色模式" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await checkPairFrame(page);
+
+    await markPair(page, 1, 0, 3, "ORG");
+    await expect(markedRows(page)).toHaveText(["ORG台積電答句(0, 3)刪除"]);
+  });
+
+  test("長名稱在桌面的清單列: one line, the name at most 96px with an ellipsis", async ({
+    page,
+  }) => {
+    await editPreview(page, PAIR_UNIFIED_PREVIEW);
+    await longNames(page);
+    await markPair(page, 0, 0, 19, "PRODUCT");
+
+    const row = markedRows(page).first();
+    const { badge, text, name, position, remove } = pairPartsOf(row);
+    const rowBox = await boxOf(row);
+    expect(rowBox.height).toBeCloseTo(35, 0);
+    let right = rowBox.x;
+    for (const part of [badge, text, name, position, remove]) {
+      const box = await boxOf(part);
+      expect(box.x).toBeGreaterThanOrEqual(right);
+      right = box.x + box.width;
+    }
+    expect(right).toBeCloseTo(rowBox.x + rowBox.width - 10, 0);
+    expect((await boxOf(name)).width).toBeLessThanOrEqual(96);
+    expect(await isCut(name)).toBe(true);
+    await expect(position).toHaveText("(0, 19)");
+    expect(await position.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false);
+  });
+
+  test("手機的清單列是兩行, 手機的三元組列折行: at 390 with 100-letter names, nothing scrolls sideways", async ({
+    page,
+  }) => {
+    await editPreview(page, PAIR_UNIFIED_PREVIEW);
+    const long = await longNames(page);
+    await page.setViewportSize(PHONE);
+    await markPair(page, 1, 0, 19, "PRODUCT");
+
+    const row = markedRows(page).first();
+    const { badge, text, name, position, remove } = pairPartsOf(row);
+    const middle = async (part: typeof row) => {
+      const box = await boxOf(part);
+      return box.y + box.height / 2;
+    };
+    for (const part of [text, remove])
+      expect(Math.abs((await middle(part)) - (await middle(badge)))).toBeLessThan(2);
+    const [badgeBox, nameBox, positionBox, removeBox, rowBox] = await Promise.all(
+      [badge, name, position, remove, row].map(boxOf),
+    );
+    if (!badgeBox || !nameBox || !positionBox || !removeBox || !rowBox) throw new Error("no box");
+    expect(nameBox.y).toBeGreaterThanOrEqual(removeBox.y + removeBox.height - 1);
+    expect(nameBox.x).toBeCloseTo(badgeBox.x, 0);
+    expect(nameBox.width).toBeGreaterThan(96);
+    expect(await isCut(name)).toBe(true);
+    expect(positionBox.x + positionBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+    expect(removeBox.x + removeBox.width).toBeCloseTo(rowBox.x + rowBox.width - 10, 0);
+
+    const preview = page.locator("[data-preview]");
+    for (const step of ["E1/Arg1", "Relation", "E2/Arg2"]) {
+      await dragSelect(page.getByTestId("sequence-source-text").nth(1), 0, 19);
+      await preview.getByRole("button", { name: step, exact: true }).click();
+    }
+    await preview.getByRole("button", { name: "新增", exact: true }).click();
+    const triple = page.getByTestId("relation-triple-row");
+    await expect(triple.getByTestId("relation-triple-end")).toHaveText(
+      Array.from({ length: 3 }, () => `${SPAN_SAMPLE_TEXT} ${long} (0,19)`),
+    );
+    for (const place of await triple.getByText("(0,19)", { exact: true }).all())
+      expect(await place.evaluate((node) => node.getClientRects().length)).toBe(1);
+    for (const each of await triple.getByText(long, { exact: true }).all())
+      expect((await boxOf(each)).width).toBeLessThanOrEqual(96);
+    const tripleBox = await boxOf(triple);
+    const last = await boxOf(triple.getByRole("button", { name: "刪除", exact: true }));
+    expect(last.x + last.width).toBeCloseTo(tripleBox.x + tripleBox.width - 9, 0);
+    for (const end of await triple.getByTestId("relation-triple-end").all()) {
+      const box = await boxOf(end);
+      expect(box.x + box.width).toBeLessThanOrEqual(tripleBox.x + tripleBox.width - 8);
+    }
+    await expectNoSideScroll(page);
   });
 
   test("樣式修正不改行為: without a triple the unified preview says so and has no 刪除", async ({

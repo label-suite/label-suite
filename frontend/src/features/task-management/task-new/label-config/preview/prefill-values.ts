@@ -3,22 +3,28 @@
  * spec task-label-config 「從資料集帶入預設值」), read by shape only (Hard
  * Rule 5). A value of another shape, or none, starts the preview empty.
  */
-import type { PrefillValue } from "../../dataset/prefill-scan";
+import type { PrefillPosition, PrefillValue } from "../../dataset/prefill-scan";
+import type { SpanRange } from "../span-rules";
 
 /** One prefilled span: a range and its label. */
-export interface PrefilledSpan {
-  /** Where it starts. */
-  start: number;
-  /** Where it ends, exclusive. */
-  end: number;
+export interface PrefilledSpan extends SpanRange {
   /** Its label. */
   label: string;
+}
+
+/**
+ * A checked position as the previews keep it: its text is a number or none.
+ * The position check leaves no `invalid` one, so reading it as none only
+ * narrows the type.
+ */
+export function prefilledRange({ segment, start, end }: PrefillPosition): SpanRange {
+  return { segment: typeof segment === "number" ? segment : null, start, end };
 }
 
 /** The spans of a `spans` value, positions already checked (design D7). */
 export function prefilledSpans(value: PrefillValue | null | undefined): PrefilledSpan[] {
   return value?.shape === "spans"
-    ? value.value.map(({ start, end, label }) => ({ start, end, label }))
+    ? value.value.map((span) => ({ ...prefilledRange(span), label: span.label }))
     : [];
 }
 

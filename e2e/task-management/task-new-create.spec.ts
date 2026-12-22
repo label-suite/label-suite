@@ -305,7 +305,7 @@ test.describe("建立任務", () => {
 
     await expect(nameField(page)).toHaveValue("");
     await expect(fileRows(page)).toHaveCount(0);
-    expect(await savedRecords(page)).toBe(0);
+    await expect.poll(() => savedRecords(page)).toBe(0);
     expect(await page.evaluate((key) => window.sessionStorage.getItem(key), TAB_ID_KEY)).toBeNull();
   });
 

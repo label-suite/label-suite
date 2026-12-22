@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import { cssVar } from "./css-vars";
+import { ItemName } from "./item-name";
 
 /** One listed mark. */
 export interface MarkedSpan {
@@ -16,6 +18,8 @@ export interface MarkedSpan {
   end: number;
   /** The type's colour to paint. */
   color: string;
+  /** The name of the item pair's text it is in; null (or absent) for a single item. */
+  itemName?: string | null;
 }
 
 /** Props of {@link MarkedSpanList}. */
@@ -28,23 +32,56 @@ export interface MarkedSpanListProps {
   onDelete: (index: number) => void;
 }
 
+/** `(start, end)`, after the text's name when it is one of an item pair's. */
+function Position({ span }: { span: MarkedSpan }) {
+  const name = span.itemName ?? null;
+  const offsets = (
+    <span
+      className={cn(
+        "font-mono text-(length:--text-label) text-muted-foreground",
+        name !== null && "shrink-0 whitespace-nowrap",
+      )}
+    >{`(${String(span.start)}, ${String(span.end)})`}</span>
+  );
+  if (name === null) return offsets;
+  return (
+    <span className="col-span-full row-start-2 flex min-w-0 items-center gap-(--space-xs) @sm:shrink-0">
+      <ItemName name={name} place="list" />
+      {offsets}
+    </span>
+  );
+}
+
 /**
  * The marked list under a span preview (ui-design §八種預覽互動): each row is
  * the type badge in its colour, the text, `(start, end)` in the monospace font
  * and 「刪除」, on a subtle fill without a border; at most 160px high, scrolling
- * beyond. Drawn only when there is a mark.
+ * beyond. Drawn only when there is a mark. An item pair's row also names the
+ * text before the position; where the list itself is narrower than 384px, the
+ * name and position take a second line.
  */
 export function MarkedSpanList({ title, spans, onDelete }: MarkedSpanListProps) {
   const { t } = useTranslation("taskNew");
   if (spans.length === 0) return null;
+  const named = spans.some((span) => (span.itemName ?? null) !== null);
   return (
     <div className="flex flex-col gap-(--space-xs)">
       <h5 className="text-(length:--text-label) font-semibold text-muted-foreground">{title}</h5>
-      <ul className="flex max-h-40 flex-col gap-(--space-xs) overflow-y-auto">
+      <ul
+        className={cn(
+          "flex max-h-40 flex-col gap-(--space-xs) overflow-y-auto",
+          named && "@container",
+        )}
+      >
         {spans.map((span, index) => (
           <li
-            key={`${String(span.start)}-${String(span.end)}`}
-            className="flex items-center gap-(--space-sm) rounded-(--radius-md) bg-surface-subtle px-2.5 py-1 text-(length:--text-caption) leading-(--leading-body-zh)"
+            key={`${String(index)}-${String(span.start)}-${String(span.end)}`}
+            className={cn(
+              named
+                ? "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-(--space-sm) @sm:flex"
+                : "flex items-center gap-(--space-sm)",
+              "rounded-(--radius-md) bg-surface-subtle px-2.5 py-1 text-(length:--text-caption) leading-(--leading-body-zh)",
+            )}
           >
             <span
               style={cssVar("--badge-color", span.color)}
@@ -53,7 +90,7 @@ export function MarkedSpanList({ title, spans, onDelete }: MarkedSpanListProps) 
               {span.label}
             </span>
             <span className="min-w-0 flex-1 truncate text-foreground">{span.text}</span>
-            <span className="font-mono text-(length:--text-label) text-muted-foreground">{`(${String(span.start)}, ${String(span.end)})`}</span>
+            <Position span={span} />
             <Button
               type="button"
               variant="error-outline"

@@ -36,6 +36,10 @@ export interface OutputPreviewProps {
   chosen: readonly ChosenOutputType[];
   /** The dataset's first record; null before any dataset. */
   record: PreviewRecord | null;
+  /** The chosen input type's field count; more than one draws one text per input column. */
+  inputFieldCount: number;
+  /** The item-name card's names as typed, for the texts' small titles. */
+  itemNames: readonly string[];
   /** The interface language, for word snapping. */
   locale: string;
   /**

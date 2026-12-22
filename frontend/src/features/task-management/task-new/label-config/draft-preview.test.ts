@@ -124,8 +124,8 @@ describe("previewPrefillFrom", () => {
     const checked: CheckedPrefill = {
       accepted: { values: [["Output", { shape: "label", value: "joy" }]] },
       rejected: [
-        { column: "Output", start: 1, end: 2 },
-        { column: "Other", start: 3, end: 4 },
+        { column: "Output", segment: null, start: 1, end: 2, reason: "outOfRange" },
+        { column: "Other", segment: null, start: 3, end: 4, reason: "missingSegment" },
       ],
     };
     const found = plan({
