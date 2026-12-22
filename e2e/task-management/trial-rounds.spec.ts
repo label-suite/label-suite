@@ -28,7 +28,7 @@ import {
 } from "../shared/task-list-page.ts";
 import { rowButton } from "../shared/task-members.ts";
 import { SINGLE_OUTPUT, createConfiguredTask } from "../shared/task-settings.ts";
-import { setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { addDataset, setTaskMember, type TestTask } from "../shared/tasks.ts";
 import {
   addTeam,
   createReadyTask,
@@ -135,6 +135,7 @@ test("成員改變後回到概覽: enabling the missing annotator makes R1 possi
   await page.setViewportSize(DESKTOP);
   await signIn(page, member("試標回合旅程"));
   const task = await createConfiguredTask(page, SINGLE_OUTPUT);
+  addDataset(task.id, 100);
   const { annotators } = await addTeam(page, task.id);
   const [away] = annotators;
   if (away === undefined) throw new Error("the team has no annotator");
