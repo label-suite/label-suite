@@ -26,7 +26,7 @@
 | 設定       | `output_types.json`、`output_types.py`                                                       | 修改 | 每種輸出類型加 `presentation` 與 `answer_rules`；沒有寫或不認得時服務起不來                                                                          |
 | 純函式     | `answer_values.py`                                                                           | 新增 | 五種形狀的檢查與讀法，見 §作答的形狀；#774 先做時由它建                                                                                              |
 | 純函式     | `answer_statistics.py`                                                                       | 新增 | 一筆樣本的分布、每個維度的平均與上下界、每一個分數在界內或界外                                                                                       |
-| 純函式     | `item_summary.py`                                                                            | 新增 | 樣本編號 `sample_label` 與文字摘要（規格 04-01 §文本摘要怎麼來），#773、#775、#778 共用                                                              |
+| 純函式     | `item_summary.py`                                                                            | 新增 | `RunItem`、樣本編號 `sample_label` 與文字摘要（規格 04-01 §文本摘要怎麼來），#773、#775、#778 共用                                                   |
 | 純函式     | `run_progress.py`（#1147）                                                                   | 修改 | `RunProgress`、`ReviewCounts` 加 `arbitration_items`；`RunProgress` 另加 `excluded`                                                                  |
 | Service    | `service/answer_access.py`                                                                   | 新增 | `AnswerViewer`、`AnswerPolicy`、`AnswerReader`、接點 `ANSWER_POLICY`                                                                                 |
 | Service    | `service/own_submission_first.py`                                                            | 新增 | `OwnSubmissionFirst`，和它自己的那一句 SQL 放在 `repository/own_submissions.py`；見 §自己還沒提交的那一筆                                            |
@@ -105,6 +105,11 @@ classDiagram
     <<service>>
     +labels(config StoredSettings, version_id UUID, items Sequence~RunItem~) Mapping~UUID, str~
     +read(config StoredSettings, version_id UUID, items Sequence~RunItem~, locale str) Mapping~UUID, ItemText~
+  }
+  class RunItem {
+    <<frozen dataclass>>
+    +item_id UUID
+    +position int
   }
   class AnswerReader {
     <<service>>
@@ -195,6 +200,7 @@ classDiagram
   TaskAnnotationResultsService --> ItemTextReader
   TaskSlotActionService --> ClosingActionRunner
   TaskSlotActionService --> SlotWriteRepository
+  ItemTextReader ..> RunItem
   AnswerReader --> AnswerPolicy
   AnswerPolicy <|.. OwnSubmissionFirst
   AnswerReader --> AnnotationAnswerRepository
@@ -345,6 +351,7 @@ class AnswerBatch:
   | 這個版本**每一個檔案**的 `id` 都列為可公開、用途不是輸出，而且**每一筆紀錄**都有不是空的值 | 資料的 `id`，最多 200 個碼位，超過加「…」 |
   | 有任何一個檔案或一筆紀錄不符合                                                             | 每一筆在清單裡的位置（04-01 第 31 條）    |
   - 版本取自這一輪凍結的那一個，由 `StageRunReader` 帶出來
+  - `ItemTextReader` 收的一筆是 `RunItem`：放在 `item_summary.py` 的 frozen dataclass，只有 `item_id: UUID`（`dataset_item.id`）與 `position: int`（在這次執行的清單裡排第幾筆，從 1 起算，即 `task_run_item.list_position`）
   - 回應不說用的是哪一種、也不說原因。`dataset_item.id` 只當鍵
   - 規則只有一個函式：`item_summary.py` 的 `sample_label`，由 `ItemTextReader.labels` 與 `read` 呼叫。#773 的標記清單用 `labels`，不另寫
   - **由本單建**；順序改成 #773 先做時，由它照同樣的路徑與簽章建，本單沿用
