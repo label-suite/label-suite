@@ -47,7 +47,8 @@ export function DiscardChangesDialog({
     >
       <DialogContent
         role="alertdialog"
-        className="text-center sm:max-w-100"
+        size="sm"
+        className="text-center"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           discardRef.current?.focus();
@@ -66,7 +67,7 @@ export function DiscardChangesDialog({
         <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-warning-bg text-warning">
           <TriangleAlert aria-hidden="true" className="size-6" />
         </span>
-        <DialogHeader className="pr-0">
+        <DialogHeader>
           <DialogTitle>{t("roleSettings.discard.title")}</DialogTitle>
           <DialogDescription>{t("roleSettings.discard.description")}</DialogDescription>
         </DialogHeader>

@@ -50,7 +50,7 @@ describe("the heading typeface is chosen in one place", () => {
  * Where dialogs are checked so far; components/ui/ is where the look is
  * written.
  */
-const DIALOG_USERS = ["/src/components/app-shell/"];
+const DIALOG_USERS = ["/src/components/app-shell/", "/src/features/admin/"];
 const DIALOG_SOURCE = "/src/components/ui/";
 
 /** The shared parts, and what a caller must not write on each: the shared look, not its place or colour. */
