@@ -1,7 +1,7 @@
 """The keyed digests of a dataset (system-design §摘要的密鑰).
 
-Everything here is an HMAC-SHA-256 under the platform's own key, because a plain digest of a
-file whose answers take three values is as good as the answers. The two digests a project
+Every digest of content is an HMAC-SHA-256 under the platform's own key, because a plain one of
+a file whose answers take three values is as good as the answers. The two digests a project
 leader can read, of a source file and of a version, take a random salt as well: any member can
 create a dataset, so without it the platform itself would compute the digest of a guess.
 
@@ -166,15 +166,15 @@ def version_digest(key: SecretStr, salt: str, batches: Sequence[BatchFacts]) -> 
     return keyed.hexdigest()
 
 
-def columns_digest(key: SecretStr, names: Collection[str]) -> str:
+def columns_digest(names: Collection[str]) -> str:
     """Return the digest of a file's column names, whatever kind each is.
 
     Sealing compares it with the stored classification, so that a column cannot go missing
-    from the classification without anyone reading the protected content.
+    from the classification without anyone reading the protected content. It takes no key:
+    the names themselves are in the same row, and a batch kept in a later version must still
+    seal after the platform's key was replaced.
     """
-    keyed = _keyed(key, "columns")
-    _add(keyed, _canonical(sorted(names)))
-    return keyed.hexdigest()
+    return hashlib.sha256(_canonical(sorted(names))).hexdigest()
 
 
 def request_digest(key: SecretStr, account_id: uuid.UUID, request_key: str, content: object) -> str:

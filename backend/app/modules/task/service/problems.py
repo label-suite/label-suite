@@ -14,10 +14,12 @@ configuration keeps the messages it had before: those two read as ``CONFIG_MESSA
 from collections.abc import Sequence
 
 from app.core.schemas import ErrorDetail
+from app.modules.task.schemas import DATASET_FILES
 from app.modules.task.task_create_rules import CreateProblem
 
 __all__ = [
     "CONFIG_MESSAGE",
+    "DATASET_PROBLEM_MESSAGES",
     "PROBLEM_MESSAGES",
     "PUBLICATION_PROBLEM_MESSAGES",
     "SECTION_PROBLEM_MESSAGES",
@@ -58,6 +60,38 @@ SECTION_PROBLEM_MESSAGES: dict[str, str] = {
 """The fixed English message of each rule code of the settings sections and members; used
 only outside a task configuration."""
 
+DATASET_PROBLEM_MESSAGES: dict[str, str] = {
+    "incomplete_dataset": "Send the classification and the source files together, one for each",
+    "evidence_mismatch": "Each supporting document belongs to exactly one review",
+    "review_contradicts_classification": "No column is classified as protected",
+    "several_split_columns": "At most one column can be the data split",
+    "unclassified_column": "The file has a column that is not classified",
+    "role_not_public": "A column with a role must be public",
+    "list_title_not_public": "The list-title column must be public",
+    "thread_field_not_public": "The thread column must be public",
+    "total_too_large": "The source files are larger than allowed together",
+    "too_many_records": "The dataset has too many records",
+    "not_utf8": "The file is not UTF-8 text",
+    "invalid_json": "Is not JSON",
+    "record_source_missing": "The file has no list of records at rowSource",
+    "columns_differ": "The columns differ from those of the first file",
+    "too_many_columns": "The file has more columns than allowed",
+    "column_name_too_long": "The file has a column name that is longer than allowed",
+    "duplicate_field": "An object has two fields of the same name",
+    "record_too_large": "The record is larger than allowed",
+    "too_deep": "The record nests deeper than allowed",
+    "unsupported_number": "A number cannot be stored",
+    "unknown_split": "The data split is not one of the accepted spellings",
+    "missing_value": "A column used as input or evidence has no value",
+}
+"""The fixed English message of each rule code only a dataset reports."""
+
+_SOURCE_FILE_MESSAGES: dict[str, str] = {
+    "unsupported_format": "Source files must be JSON",
+    "too_large": "The source file is larger than allowed",
+}
+"""What two shared codes say about a source file instead of an attachment."""
+
 PUBLICATION_PROBLEM_MESSAGES: dict[str, str] = {
     "note_required": "This revision note is required",
     "note_not_allowed": "This publication does not take this revision note",
@@ -96,11 +130,17 @@ def problem_detail(problem: CreateProblem) -> ErrorDetail:
 
 def _message(problem: CreateProblem) -> str:
     """Return the fixed message of ``problem``'s code, by where the problem sits."""
+    if problem.path[:1] == (DATASET_FILES,) and problem.code in _SOURCE_FILE_MESSAGES:
+        return _SOURCE_FILE_MESSAGES[problem.code]
     if problem.code in PROBLEM_MESSAGES:
         return PROBLEM_MESSAGES[problem.code]
     if _CONFIG_STEP in problem.path[:2]:
         return CONFIG_MESSAGE
-    own = {**SECTION_PROBLEM_MESSAGES, **PUBLICATION_PROBLEM_MESSAGES}
+    own = {
+        **SECTION_PROBLEM_MESSAGES,
+        **PUBLICATION_PROBLEM_MESSAGES,
+        **DATASET_PROBLEM_MESSAGES,
+    }
     return own.get(problem.code, CONFIG_MESSAGE)
 
 

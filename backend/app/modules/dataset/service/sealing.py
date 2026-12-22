@@ -187,7 +187,7 @@ class DatasetSealingService:
             return "digests"
         # The digest of all the names was taken from the file, so a column that went missing
         # from the classification shows without a look at the protected rows.
-        if digests["columns"] != columns_digest(self._key, stored.columns.names()):
+        if digests["columns"] != columns_digest(stored.columns.names()):
             return "classification"
         if batch.review_outcome not in REVIEW_OUTCOMES:
             return "review"

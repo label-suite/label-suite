@@ -11,6 +11,8 @@ from app.modules.dataset.classification import (
     DatasetProblemCode,
     FileClassification,
     FileReview,
+    NamedColumn,
+    NestedFields,
 )
 from app.modules.dataset.errors import (
     DatasetDraftError,
@@ -21,14 +23,18 @@ from app.modules.dataset.import_plan import FilePlan, ImportPlan, UploadedFile
 from app.modules.dataset.prepared_import import PreparedImport
 from app.modules.dataset.service.drafts import DatasetDraftService, DiscardedFiles
 from app.modules.dataset.service.importing import DatasetImportService, ImportContext
+from app.modules.dataset.service.lineage import VersionLineage, version_lineage
 from app.modules.dataset.service.sealing import (
     DatasetSealingService,
     SealContext,
     SealedVersion,
 )
+from app.modules.dataset.service.source import sealed_version, version_item_count
 from app.modules.dataset.stored_files import StoredFiles
 
 __all__ = [
+    "VersionLineage",
+    "version_lineage",
     "ColumnNeeds",
     "DatasetDraftError",
     "DatasetDraftService",
@@ -44,9 +50,13 @@ __all__ = [
     "FileReview",
     "ImportContext",
     "ImportPlan",
+    "NamedColumn",
+    "NestedFields",
     "PreparedImport",
     "SealContext",
     "SealedVersion",
     "StoredFiles",
     "UploadedFile",
+    "sealed_version",
+    "version_item_count",
 ]

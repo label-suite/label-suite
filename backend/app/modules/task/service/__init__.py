@@ -14,6 +14,10 @@ from app.modules.task.service.conditions import (
     TaskStatusCondition,
 )
 from app.modules.task.service.creation import TaskCreationService, get_task_creation_service
+from app.modules.task.service.dataset_lineage import (
+    TaskDatasetLineageService,
+    get_task_dataset_lineage_service,
+)
 from app.modules.task.service.detail import TaskDetailService, get_task_detail_service
 from app.modules.task.service.guideline_update import (
     GuidelineAttachmentFile,
@@ -65,6 +69,8 @@ from app.modules.task.service.task_create import (
 )
 
 __all__ = [
+    "TaskDatasetLineageService",
+    "get_task_dataset_lineage_service",
     "MAX_TASK_IDS",
     "TASK_DRAFT_ONLY",
     "TASK_GUIDELINE_WRITABLE",

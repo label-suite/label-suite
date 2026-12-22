@@ -15,10 +15,12 @@ import pytest
 from tests.unit.import_tree import (
     ACCOUNT_GATE,
     ACCOUNT_GATE_EXEMPTION,
+    DATASET_LINEAGE_EXEMPTION,
     INDEPENDENCE,
     MEMBER_DIRECTORY_EXEMPTION,
     OPERATION_LOG_EXEMPTION,
     PYPROJECT,
+    TASK_CREATE_EXEMPTION,
     TASK_SETTINGS_EXEMPTION,
     append,
     build_tree,
@@ -179,6 +181,8 @@ def test_real_configuration_has_only_the_listed_exemptions() -> None:
             OPERATION_LOG_EXEMPTION,
             TASK_SETTINGS_EXEMPTION,
             MEMBER_DIRECTORY_EXEMPTION,
+            TASK_CREATE_EXEMPTION,
+            DATASET_LINEAGE_EXEMPTION,
         ],
         ACCOUNT_GATE: [ACCOUNT_GATE_EXEMPTION],
     }
@@ -192,6 +196,10 @@ def test_real_configuration_has_only_the_listed_exemptions() -> None:
     members_entry = next(i for i, line in enumerate(lines) if MEMBER_DIRECTORY_EXEMPTION in line)
     assert "#766" in lines[members_entry - 1]
     assert "D12" in lines[members_entry - 1]
+    for exemption in (TASK_CREATE_EXEMPTION, DATASET_LINEAGE_EXEMPTION):
+        entry = next(i for i, line in enumerate(lines) if exemption in line)
+        assert "#1199" in lines[entry - 1]
+        assert "D12" in lines[entry - 1]
     gate_entry = next(i for i, line in enumerate(lines) if ACCOUNT_GATE_EXEMPTION in line)
     assert "#1017" in lines[gate_entry - 1]
     assert find_bad_exemptions(PYPROJECT) == []

@@ -25,6 +25,8 @@ __all__ = [
     "FileClassification",
     "FileReview",
     "ItemParts",
+    "NamedColumn",
+    "NestedFields",
     "PublicNeedCode",
     "RecordSplitter",
     "check_columns",
@@ -116,14 +118,44 @@ class FileReview:
 
 
 @dataclass(frozen=True)
+class NamedColumn:
+    """One place that names a column which must exist.
+
+    Attributes:
+        path: Where; the caller's own path, reported back as it is.
+        name: The column, or a field inside a column.
+    """
+
+    path: tuple[str | int, ...]
+    name: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class NestedFields:
+    """Fields that some object in the lists of one column must have.
+
+    Attributes:
+        column: The column that holds a list of objects.
+        fields: The fields; each must occur at least once in the whole import.
+    """
+
+    column: str = field(repr=False)
+    fields: tuple[NamedColumn, ...]
+
+
+@dataclass(frozen=True)
 class ColumnNeeds:
     """What the task needs of the columns, whatever kind of task it is.
 
     Attributes:
+        existing: The columns that must be in the files that have records.
+        nested: The fields that must occur inside one column, or ``None``.
         public: For each code, the columns that must be public in every file with records.
         filled: The columns that must have a value in every record.
     """
 
+    existing: tuple[NamedColumn, ...] = ()
+    nested: NestedFields | None = None
     public: Mapping[PublicNeedCode, Collection[str]] = field(default_factory=dict, repr=False)
     filled: Collection[str] = field(default=frozenset(), repr=False)
 

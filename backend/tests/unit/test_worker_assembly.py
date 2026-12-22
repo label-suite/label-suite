@@ -32,18 +32,21 @@ DAILY_NAMES = (
     "reclaim_avatar_files",
     "purge_audit_personal_data",
     "fail_overdue_iaa_jobs",
+    "sweep_orphan_dataset_files",
 )
-"""The heartbeat, the five account purges, avatar reclaim, the audit personal-data purge and
-the clean-up of overdue IAA jobs."""
+"""The heartbeat, the five account purges, avatar reclaim, the audit personal-data purge,
+the clean-up of overdue IAA jobs and the sweep of unused dataset files."""
 DAILY_TASKS = (
     "app.scheduler.tasks.daily_heartbeat",
-    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-2]),
+    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-3]),
     "app.scheduler.tasks.purge_audit_personal_data",
     "app.modules.task.tasks.fail_overdue_iaa_jobs",
+    "app.modules.dataset.tasks.sweep_orphan_dataset_files",
 )
 _SCRUBBED = (
     "CORS_ALLOWED_ORIGINS",
     "AUTH_SECRET",
+    "DATASET_DIGEST_KEY",
     "DATABASE_URL",
     "SQLITE_PATH",
     "LOG_LEVEL",
@@ -94,7 +97,8 @@ def test_the_worker_loads_without_api_only_settings(
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [
-        "['app.mail.tasks', 'app.modules.account.tasks', 'app.modules.task.tasks', "
+        "['app.mail.tasks', 'app.modules.account.tasks', 'app.modules.dataset.tasks', "
+        "'app.modules.task.tasks', "
         "'app.scheduler.tasks']",
         "redis://redis:6379/0",
         "True",

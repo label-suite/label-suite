@@ -23,11 +23,14 @@ class DatasetImportRefusedError(Exception):
 
     Attributes:
         problems: Every problem found, in the order they are to be reported.
+        item_count: How many records the files hold, or ``None`` when they could not all be
+            counted.
     """
 
-    def __init__(self, problems: Sequence[DatasetProblem]) -> None:
+    def __init__(self, problems: Sequence[DatasetProblem], item_count: int | None = None) -> None:
         super().__init__("the dataset import was refused")
         self.problems = tuple(problems)
+        self.item_count = item_count
 
 
 type NotSealableReason = Literal[

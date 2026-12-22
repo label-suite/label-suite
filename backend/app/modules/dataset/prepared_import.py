@@ -14,6 +14,7 @@ from typing import Self
 from pydantic import SecretStr
 
 from app.modules.dataset.classification import (
+    ColumnNeeds,
     DatasetProblem,
     ItemParts,
     RecordSplitter,
@@ -28,6 +29,7 @@ from app.modules.dataset.record_reader import (
     ReadLimits,
     RecordBudget,
     RecordProblem,
+    SourceRecord,
     iter_records,
 )
 from app.modules.dataset.row_spool import RowSpool
@@ -116,7 +118,7 @@ def _rank(problem: DatasetProblem) -> tuple[int, int, int]:
     if problem.code in _SHARED:
         return 0, 0, 0
     if first != "sources":
-        return 1, 0, 0
+        return 1, 0 if first == "payload" else 1, 0
     file_no = rest[0] if rest and isinstance(rest[0], int) else 0
     if len(rest) < 3:
         return 2, file_no, 0
@@ -156,6 +158,8 @@ class _FileReading:
         self.columns: dict[str, None] = {}
         self.problems: list[DatasetProblem] = []
         self.item_count = 0
+        self.nested_found: set[str] = set()
+        """The names of ``needs.nested`` that some object of this file has."""
         self.incomplete = False
         """Some of the file could not be read, so its columns are not all known."""
 
@@ -171,6 +175,7 @@ class _FileReading:
                     path = ("sources", self._file_no, "records", record.row_no)
                     self._add(DatasetProblem(path, record.code))
                     continue
+                self._look_inside(record)
                 parts = splitter.split(record)
                 if isinstance(parts, DatasetProblem):
                     self._add(parts)
@@ -179,6 +184,18 @@ class _FileReading:
         except DatasetFileError as error:
             self.incomplete = True
             self._add(self._file_problem(error))
+
+    def _look_inside(self, record: SourceRecord) -> None:
+        """Note which of the needed fields the objects in the record's list have."""
+        nested = self._whole.needs.nested
+        if nested is None or len(self.nested_found) == len(nested.fields):
+            return
+        if nested.column not in record.names:
+            return
+        items = record.values[record.names.index(nested.column)]
+        for item in items if isinstance(items, list) else ():
+            if isinstance(item, dict):
+                self.nested_found.update(f.name for f in nested.fields if f.name in item)
 
     def _file_problem(self, error: DatasetFileError) -> DatasetProblem:
         if error.code == "too_many_records":
@@ -210,6 +227,9 @@ class _FileReading:
         """
         if self.incomplete or not self.item_count:
             return
+        if not set(self._whole.needs.filled) <= set(self.columns):
+            # A needed column that is nowhere in the file is one problem, not one per record.
+            self.problems = [p for p in self.problems if p.code != "missing_value"]
         self.problems.extend(
             check_columns(self._plan.classification, self.columns, self._whole.needs, self._file_no)
         )
@@ -225,7 +245,7 @@ class _FileReading:
             item_count=self.item_count,
             content_digests={
                 **self._digester.digests(),
-                "columns": columns_digest(self._key, names),
+                "columns": columns_digest(names),
             },
             missing_answer_count=self._missing,
             missing_answer_rows=tuple(self._missing_rows),
@@ -233,7 +253,24 @@ class _FileReading:
         )
 
 
-def _read_all(readings: Sequence[_FileReading]) -> list[DatasetProblem]:
+def _absent(
+    readings: Sequence[_FileReading], needs: ColumnNeeds, columns: set[str] | None
+) -> list[DatasetProblem]:
+    """Return ``not_a_column`` for each needed column, or field inside one, that is nowhere."""
+    if columns is None:
+        return []
+    absent = [need.path for need in needs.existing if need.name not in columns]
+    if (
+        needs.nested is not None
+        and needs.nested.column in columns
+        and not any(reading.incomplete for reading in readings)
+    ):
+        found = set().union(*(reading.nested_found for reading in readings))
+        absent.extend(need.path for need in needs.nested.fields if need.name not in found)
+    return [DatasetProblem(path, "not_a_column") for path in absent]
+
+
+def _read_all(readings: Sequence[_FileReading], needs: ColumnNeeds) -> list[DatasetProblem]:
     limits = ReadLimits(RecordBudget(MAX_RECORDS))
     expected: set[str] | None = None
     problems: list[DatasetProblem] = []
@@ -249,7 +286,7 @@ def _read_all(readings: Sequence[_FileReading]) -> list[DatasetProblem]:
         reading.incomplete for reading in readings
     ):
         problems.append(DatasetProblem(("sources",), "too_few_records"))
-    return problems
+    return problems + _absent(readings, needs, expected)
 
 
 def prepare_import(
@@ -276,9 +313,11 @@ def prepare_import(
     try:
         for file_no, (upload, declared) in enumerate(zip(files, plan.files, strict=True)):
             readings.append(_FileReading(file_no, upload, declared, plan, key))
-        problems = _read_all(readings)
+        problems = _read_all(readings, plan.needs)
         if problems:
-            raise DatasetImportRefusedError(ordered_problems(problems))
+            unread = any(reading.incomplete for reading in readings)
+            count = None if unread else sum(reading.item_count for reading in readings)
+            raise DatasetImportRefusedError(ordered_problems(problems), count)
     except BaseException:
         for reading in readings:
             reading.spool.close()

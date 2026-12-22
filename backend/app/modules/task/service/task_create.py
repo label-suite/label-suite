@@ -13,60 +13,85 @@ rolled back and the files are kept, as a reference to them may exist (the
 
 Two sends of one creation that both find no record race to the unique key of
 ``(user_id, idempotency_key)``: the loser's write fails, it undoes its own batch and reads
-the winner's record. No audit event is written (system-design decision 7).
+the winner's record. Creating a task writes no audit event; sealing its dataset does.
+
+With source files, ``create`` reads and checks them after the replay check, with no
+transaction open, then writes, seals and binds the dataset in the task's own transaction.
 """
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Annotated
 
 from anyio import to_thread
 from fastapi import Depends, Request
-from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import AuditActor
 from app.core.auth import Principal
 from app.core.clock import Clock, utc_now
 from app.core.config import Settings
 from app.core.db import get_db
 from app.core.upload_storage import (
     StoredUpload,
-    UploadBatch,
     UploadStorage,
-    UploadStorageError,
-    UploadValidationError,
+)
+from app.modules.dataset.service import (
+    ColumnNeeds,
+    DatasetImportRefusedError,
+    DatasetImportService,
+    DatasetProblem,
+    FileClassification,
+    FilePlan,
+    FileReview,
+    ImportContext,
+    ImportPlan,
+    NamedColumn,
+    NestedFields,
+    PreparedImport,
+    StoredFiles,
+    UploadedFile,
+    sealed_version,
+    version_item_count,
 )
 from app.modules.task.creation_options import CREATE_REPLAY_WINDOW, TASK_CREATION_OPTIONS
 from app.modules.task.errors import TaskCreateConflictError, TaskCreateInvalidError
 from app.modules.task.guideline_attachments import (
-    GUIDELINE_ATTACHMENT_POLICY,
     guideline_scope,
-    upload_problem_code,
 )
-from app.modules.task.models import (
-    Task,
-    TaskConfigVersion,
-    TaskCreationRequest,
-    TaskGuidelineVersion,
-    TaskMembership,
-)
+from app.modules.task.models import TaskCreationRequest
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.repository import TaskCreationRepository
-from app.modules.task.schemas import ATTACHMENT_GROUPS, TaskCreateAttachment, TaskCreateFields
-from app.modules.task.service.problems import problem_details
-from app.modules.task.service.task_create_payload import (
-    config_payload_of,
-    content_digest,
-    guideline_assets_of,
-    request_digest,
+from app.modules.task.schemas import (
+    ATTACHMENT_GROUPS,
+    TaskCreateAttachment,
+    TaskCreateDatasetFile,
+    TaskCreateFields,
 )
+from app.modules.task.service.problems import problem_details
+from app.modules.task.service.task_create_files import (
+    CreationFiles,
+    RequestFiles,
+    TaskCreateOutcome,
+    commit_outcome_unknown,
+    discard_batch,
+    stage_attachments,
+)
+from app.modules.task.service.task_create_payload import request_content, request_digest
+from app.modules.task.service.task_create_rows import NewTask, task_rows
 from app.modules.task.task_create_rules import (
     CreateProblem,
     TaskCreateRules,
     check_task_create,
+)
+from app.modules.task.task_dataset_rules import (
+    check_dataset_parts,
+    is_dataset_sent,
+    request_path,
+    used_columns,
 )
 
 __all__ = [
@@ -78,49 +103,53 @@ __all__ = [
 ]
 
 
-@dataclass(frozen=True)
-class TaskCreateOutcome:
-    """The result of a create request that succeeded.
-
-    Attributes:
-        task_id: The created task, or on a replay the task the first send created.
-        replayed: Whether this was a replay that wrote nothing.
-    """
-
-    task_id: uuid.UUID
-    replayed: bool
-
-
 def _invalid(problems: Sequence[CreateProblem]) -> TaskCreateInvalidError:
     return TaskCreateInvalidError(errors=problem_details(problems))
 
 
-def commit_outcome_unknown(exc: BaseException) -> bool:
-    """Whether a failed commit may still have been applied by the database.
-
-    Only a connection lost during the commit (or the operation being cancelled
-    mid-commit) leaves the result unknown; any other error, a write conflict, a
-    refused constraint or a statement timeout on a live connection, certainly did not
-    commit.
-    """
-    if isinstance(exc, DBAPIError):
-        return exc.connection_invalidated
-    return not isinstance(exc, Exception)
+def _uploads(files: Sequence[TaskCreateDatasetFile]) -> list[UploadedFile]:
+    return [UploadedFile(f.filename, f.stream, f.byte_size, f.sha256) for f in files]
 
 
-def discard_batch(batch: UploadBatch) -> None:
-    """Roll a batch back, trying once more when the first cleanup fails."""
-    try:
-        batch.rollback()
-    except UploadStorageError:
-        batch.rollback()
+def _plan(fields: TaskCreateFields) -> ImportPlan:
+    """Turn what the request declares into an import, without a word about the task's kind."""
+    assert fields.dataset is not None  # noqa: S101 - check_dataset_parts has passed
+    used = used_columns(fields)
+    needs = ColumnNeeds(
+        existing=tuple(NamedColumn(use.path, use.name) for use in used.columns),
+        nested=None
+        if used.thread is None
+        else NestedFields(
+            used.thread, tuple(NamedColumn(use.path, use.name) for use in used.thread_fields)
+        ),
+        public=used.public,
+        filled=used.filled,
+    )
+    files = tuple(
+        FilePlan(
+            FileClassification(
+                public=tuple(file.classification.public),
+                answer=tuple(file.classification.answer),
+                split=tuple(file.classification.split),
+                other=tuple(file.classification.other),
+            ),
+            FileReview(file.review.outcome, file.review.basis),
+            file.review.evidence_index,
+        )
+        for file in fields.dataset.files
+    )
+    return ImportPlan(tuple(fields.row_source), files, needs)
 
 
-@dataclass(frozen=True)
-class _Ids:
-    task: uuid.UUID
-    config: uuid.UUID
-    guideline: uuid.UUID
+def _dataset_problems(
+    problems: Sequence[DatasetProblem], fields: TaskCreateFields, item_count: int | None = None
+) -> list[CreateProblem]:
+    """Return an import's problems at their places in the request, with the sample's."""
+    found = [CreateProblem(request_path(problem.path), problem.code) for problem in problems]
+    if item_count is not None and fields.sampling_value >= item_count:
+        whole = sum(1 for problem in found if len(problem.path) == 1)
+        found.insert(whole, CreateProblem(("payload", "samplingValue"), "out_of_range"))
+    return found
 
 
 class TaskCreateService:
@@ -131,6 +160,7 @@ class TaskCreateService:
         storage: The private upload storage the attachments go to.
         rules: The creation options and declarations a new request is checked against.
         requests: The data access; a repository over ``db`` when omitted.
+        datasets: Takes in the dataset a request may hold; without it such a request fails.
         replay_window: How long a creation's ``Idempotency-Key`` replays it.
         clock: Where the current time comes from; read once per creation.
     """
@@ -142,6 +172,7 @@ class TaskCreateService:
         storage: UploadStorage,
         rules: TaskCreateRules,
         requests: TaskCreationRepository | None = None,
+        datasets: DatasetImportService | None = None,
         replay_window: timedelta = CREATE_REPLAY_WINDOW,
         clock: Clock = utc_now,
     ) -> None:
@@ -149,6 +180,7 @@ class TaskCreateService:
         self._storage = storage
         self._rules = rules
         self._requests = requests if requests is not None else TaskCreationRepository(db)
+        self._datasets = datasets
         self._replay_window = replay_window
         self._clock = clock
 
@@ -158,50 +190,56 @@ class TaskCreateService:
         key: uuid.UUID,
         fields: TaskCreateFields,
         attachments: Sequence[TaskCreateAttachment],
+        *,
+        dataset_files: Sequence[TaskCreateDatasetFile] = (),
+        review_evidence: Sequence[TaskCreateDatasetFile] = (),
     ) -> TaskCreateOutcome:
         """Create a draft task led by the caller, or replay the creation ``key`` made.
 
         The caller was authorized for this request, replays included. Side effects on a
         new creation: five rows committed (task, configuration and guideline version 1,
         the caller's active project-leader membership, the replay record) and the
-        attachments kept in the upload storage under the task's guideline scope.
+        attachments kept in the upload storage under the task's guideline scope. With a
+        dataset, its rows, a sealed first version bound to the task, one audit record and
+        its files are part of the same creation: all of it holds, or none.
 
         Args:
             principal: The caller; becomes the creator and project leader.
             key: The ``Idempotency-Key`` shared by every send of one creation.
             fields: The validated ``payload``.
             attachments: Both groups' attachments, each stream at position 0.
+            dataset_files: The source files in source order.
+            review_evidence: The supporting documents in the order sent.
 
         Returns:
             The new task with ``replayed=False``, or the first send's task with
             ``replayed=True`` when the same content comes again within the window.
 
         Raises:
-            TaskCreateConflictError: The window holds a creation with this key and other
-                content; nothing is written.
-            TaskCreateInvalidError: A new request breaks a rule or an attachment's content
-                does not match its type; nothing is written.
-            UploadStorageError: An attachment could not be stored; nothing is kept.
-            sqlalchemy.exc.SQLAlchemyError: Writing or committing failed; nothing is kept,
-                except the files when the commit's result is unknown.
+            TaskCreateConflictError: This key made a task of other content within the window.
+            TaskCreateInvalidError: A new request breaks a rule or a file cannot be used.
+            UploadStorageError, sqlalchemy.exc.SQLAlchemyError: Storing, writing or committing
+                failed; nothing is kept, except the files when the result is unknown.
         """
         now = self._clock()
-        digest = request_digest(fields, attachments)
+        parts = RequestFiles(attachments, dataset_files, review_evidence)
+        has_dataset = is_dataset_sent(fields, dataset_files, review_evidence)
+        digest = self._digest(principal.user_id, key, fields, parts, has_dataset)
         try:
             record = await self._requests.find_request(principal.user_id, key)
-            replay = self._replay(record, digest, now)
-            if replay is not None:
-                await self._db.rollback()
-                return replay
-            problems = check_task_create(fields, attachments, self._rules)
-            if problems:
-                raise _invalid(problems)
-        except BaseException:
+            replaced = record.id if record is not None else None
+            replay = await self._replay(record, digest, now)
+        finally:
+            # Releases the connection too: reading the source files can take a minute.
             await self._db.rollback()
-            raise
-        expired = record.id if record is not None else None
+        if replay is not None:
+            return replay
+        plan = self._check(fields, parts, has_dataset)
+        prepared = await self._prepare(fields, parts, plan) if plan is not None else None
+        count = None if prepared is None else prepared.item_count
+        new = NewTask(principal, key, digest, fields, count, now)
         try:
-            return await self._write(principal, key, digest, fields, attachments, now, expired)
+            return await self._write(new, parts, prepared, replaced)
         except IntegrityError as exc:
             if exc.connection_invalidated:
                 raise
@@ -209,15 +247,86 @@ class TaskCreateService:
             if replay is None:
                 raise
             return replay
+        finally:
+            if prepared is not None:
+                prepared.close()
 
-    def _replay(
+    def _imports(self) -> DatasetImportService:
+        if self._datasets is None:
+            raise RuntimeError("dataset_import_service_missing")
+        return self._datasets
+
+    def _digest(
+        self,
+        user_id: uuid.UUID,
+        key: uuid.UUID,
+        fields: TaskCreateFields,
+        parts: RequestFiles,
+        has_dataset: bool,
+    ) -> str:
+        """Return the digest that recognises this request; keyed when it covers a dataset."""
+        if not has_dataset:
+            return request_digest(fields, parts.attachments)
+        content = request_content(fields, parts.attachments, parts.sources, parts.evidence)
+        return self._imports().request_digest(user_id, str(key), content)
+
+    def _check(
+        self, fields: TaskCreateFields, parts: RequestFiles, has_dataset: bool
+    ) -> ImportPlan | None:
+        """Check all that needs no file content; return the import to do, if any.
+
+        Raises:
+            TaskCreateInvalidError: With every problem found.
+        """
+        problems = check_task_create(
+            fields, parts.attachments, self._rules, has_dataset=has_dataset
+        )
+        if not has_dataset:
+            if problems:
+                raise _invalid(problems)
+            return None
+        dataset = check_dataset_parts(fields, parts.sources, parts.evidence)
+        plan = None
+        if not any(problem.code == "incomplete_dataset" for problem in dataset):
+            plan = _plan(fields)
+            found = self._imports().check(_uploads(parts.sources), _uploads(parts.evidence), plan)
+            dataset += _dataset_problems(found, fields)
+        if problems or dataset:
+            raise _invalid([*problems, *dataset])
+        return plan
+
+    async def _prepare(
+        self, fields: TaskCreateFields, parts: RequestFiles, plan: ImportPlan
+    ) -> PreparedImport:
+        """Read and check the source files; the caller closes the result.
+
+        Raises:
+            TaskCreateInvalidError: A file cannot be used, or the sample is not below the
+                platform's own count.
+        """
+        problems: list[CreateProblem] = []
+        try:
+            prepared = await self._imports().prepare(_uploads(parts.sources), plan)
+        except DatasetImportRefusedError as error:
+            problems = _dataset_problems(error.problems, fields, error.item_count)
+        if problems:
+            raise _invalid(problems)
+        problems = _dataset_problems([], fields, prepared.item_count)
+        if problems:
+            prepared.close()
+            raise _invalid(problems)
+        return prepared
+
+    async def _replay(
         self, record: TaskCreationRequest | None, digest: str, now: datetime
     ) -> TaskCreateOutcome | None:
         if record is None or record.expires_at <= now:
             return None
         if record.request_digest != digest:
             raise TaskCreateConflictError
-        return TaskCreateOutcome(task_id=record.task_id, replayed=True)
+        version_id = await self._requests.dataset_version_of(record.task_id)
+        count = None if version_id is None else await version_item_count(self._db, version_id)
+        return TaskCreateOutcome(record.task_id, replayed=True, dataset_record_count=count)
 
     async def _after_lost_race(
         self, user_id: uuid.UUID, key: uuid.UUID, digest: str, now: datetime
@@ -225,138 +334,91 @@ class TaskCreateService:
         """Read the record another send committed meanwhile; ``None`` when there is none."""
         try:
             record = await self._requests.find_request(user_id, key)
-            return self._replay(record, digest, now)
+            return await self._replay(record, digest, now)
         finally:
             await self._db.rollback()
 
-    async def _stage(
-        self, batch: UploadBatch, attachments: Sequence[TaskCreateAttachment]
-    ) -> dict[str, list[StoredUpload]]:
-        """Stage every attachment; collect the content problems instead of stopping."""
-        stored: dict[str, list[StoredUpload]] = {group: [] for group in ATTACHMENT_GROUPS}
+    async def _store(
+        self,
+        new: NewTask,
+        parts: RequestFiles,
+        prepared: PreparedImport | None,
+        files: CreationFiles[StoredFiles],
+    ) -> tuple[dict[str, list[StoredUpload]], uuid.UUID]:
+        """Put every file into the storage, noting each batch in ``files`` as soon as it is."""
+        dataset_id = uuid.uuid4()
         problems: list[CreateProblem] = []
-        for file in attachments:
+        stored: dict[str, list[StoredUpload]] = {group: [] for group in ATTACHMENT_GROUPS}
+        if parts.attachments:
+            batch = await to_thread.run_sync(self._storage.begin, guideline_scope(new.ids.task))
+            files.attachments = batch
+            stored, problems = await stage_attachments(batch, parts.attachments)
+            if problems:
+                raise _invalid(problems)
+            await to_thread.run_sync(batch.publish)
+        if prepared is not None:
+            problems = []
             try:
-                saved = await to_thread.run_sync(
-                    batch.stage, file.stream, file.filename, GUIDELINE_ATTACHMENT_POLICY
+                files.dataset = await self._imports().store(
+                    prepared, _uploads(parts.evidence), dataset_id
                 )
-            except UploadValidationError as error:
-                problems.append(CreateProblem((file.group, file.index), upload_problem_code(error)))
-                continue
-            stored[file.group].append(saved)
-        if problems:
-            raise _invalid(problems)
-        return stored
+            except DatasetImportRefusedError as error:
+                problems = _dataset_problems(error.problems, new.fields)
+            if problems:
+                raise _invalid(problems)
+        return stored, dataset_id
 
     async def _write(
         self,
-        principal: Principal,
-        key: uuid.UUID,
-        digest: str,
-        fields: TaskCreateFields,
-        attachments: Sequence[TaskCreateAttachment],
-        now: datetime,
-        expired: uuid.UUID | None,
+        new: NewTask,
+        parts: RequestFiles,
+        prepared: PreparedImport | None,
+        replaced: uuid.UUID | None,
     ) -> TaskCreateOutcome:
-        ids = _Ids(uuid.uuid4(), uuid.uuid4(), uuid.uuid4())
-        batch: UploadBatch | None = None
+        files = CreationFiles[StoredFiles]()
         committing = False
         try:
-            stored: dict[str, list[StoredUpload]] = {group: [] for group in ATTACHMENT_GROUPS}
-            if attachments:
-                batch = await to_thread.run_sync(self._storage.begin, guideline_scope(ids.task))
-                stored = await self._stage(batch, attachments)
-                await to_thread.run_sync(batch.publish)
-            if expired is not None:
-                await self._requests.delete_request(expired)
-            await self._requests.add_task(
-                *self._rows(principal, key, digest, fields, stored, now, ids)
-            )
+            stored, dataset_id = await self._store(new, parts, prepared, files)
+            if replaced is not None:
+                await self._requests.delete_request(replaced)
+            # The replay record comes before the dataset: a second send of the same creation
+            # learns that it lost before it writes every item.
+            await self._requests.add_task(*task_rows(new, stored, self._replay_window))
+            if prepared is not None and files.dataset is not None:
+                await self._bind_dataset(new, prepared, files.dataset, dataset_id)
             committing = True
             await self._db.commit()
         except BaseException as exc:
             if committing and commit_outcome_unknown(exc):
                 await self._db.rollback()
             else:
-                await self._undo(batch)
+                await self._undo(files)
             raise
-        if batch is not None:
-            await to_thread.run_sync(batch.retain)
-        return TaskCreateOutcome(task_id=ids.task, replayed=False)
+        await to_thread.run_sync(files.retain)
+        return TaskCreateOutcome(
+            new.ids.task, replayed=False, dataset_record_count=new.record_count
+        )
 
-    async def _undo(self, batch: UploadBatch | None) -> None:
+    async def _bind_dataset(
+        self,
+        new: NewTask,
+        prepared: PreparedImport,
+        stored: StoredFiles,
+        dataset_id: uuid.UUID,
+    ) -> None:
+        """Write and seal the dataset, then bind the sealed version to the task."""
+        actor = AuditActor.user(new.principal.user_id, new.principal.role)
+        context = ImportContext(new.principal.user_id, actor, new.ids.task, new.now)
+        version = await self._imports().write(self._db, prepared, stored, dataset_id, context)
+        condition = sealed_version(version.version_id)
+        if not await self._requests.bind_dataset(new.ids.task, version.version_id, condition):
+            raise RuntimeError("dataset_version_not_sealed")
+
+    async def _undo(self, files: CreationFiles[StoredFiles]) -> None:
         try:
             await self._db.rollback()
         finally:
-            if batch is not None:
-                await to_thread.run_sync(discard_batch, batch)
-
-    def _rows(
-        self,
-        principal: Principal,
-        key: uuid.UUID,
-        digest: str,
-        fields: TaskCreateFields,
-        stored: dict[str, list[StoredUpload]],
-        now: datetime,
-        ids: _Ids,
-    ) -> tuple[Task, TaskConfigVersion, TaskGuidelineVersion, TaskMembership, TaskCreationRequest]:
-        payload = config_payload_of(fields)
-        guideline = {
-            "annotator_guideline_text": fields.annotator_guideline_text,
-            "annotator_guideline_assets": guideline_assets_of(stored["annotatorAttachments"]),
-            "reviewer_guideline_text": fields.reviewer_guideline_text,
-            "reviewer_guideline_assets": guideline_assets_of(stored["reviewerAttachments"]),
-        }
-        return (
-            Task(
-                id=ids.task,
-                created_by_user_id=principal.user_id,
-                current_config_version_id=ids.config,
-                current_guideline_version_id=ids.guideline,
-                sampling_value=fields.sampling_value,
-                isolation_enabled=fields.isolation_enabled,
-                force_guideline=fields.force_guideline,
-                name=fields.name,
-                status="draft",
-                created_at=now,
-                updated_at=now,
-            ),
-            TaskConfigVersion(
-                id=ids.config,
-                task_id=ids.task,
-                version_no=1,
-                config_payload=payload,
-                content_digest=content_digest(payload),
-                created_at=now,
-            ),
-            TaskGuidelineVersion(
-                id=ids.guideline,
-                task_id=ids.task,
-                version_no=1,
-                content_digest=content_digest(guideline),
-                created_at=now,
-                **guideline,
-            ),
-            TaskMembership(
-                id=uuid.uuid4(),
-                task_id=ids.task,
-                user_id=principal.user_id,
-                task_role="project_leader",
-                membership_status="active",
-                created_at=now,
-                updated_at=now,
-            ),
-            TaskCreationRequest(
-                id=uuid.uuid4(),
-                user_id=principal.user_id,
-                idempotency_key=key,
-                request_digest=digest,
-                task_id=ids.task,
-                created_at=now,
-                expires_at=now + self._replay_window,
-            ),
-        )
+            await to_thread.run_sync(files.discard)
 
 
 _SHIPPED_RULES = TaskCreateRules.from_configuration(
@@ -378,4 +440,5 @@ def get_task_create_service(
         db,
         storage=UploadStorage(settings.upload_storage_root),
         rules=_SHIPPED_RULES,
+        datasets=request.app.state.dataset_import_service,
     )

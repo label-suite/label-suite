@@ -21,12 +21,12 @@ from app.core.paths import API_V1_PREFIX
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse
 from app.modules.task.creation_form import (
-    TaskCreateRequestLimits,
     get_task_create_request_limits,
     task_create_form,
     task_create_multipart_schema,
 )
 from app.modules.task.errors import TaskCreateAccountMismatchError
+from app.modules.task.multipart_form import FormLimits
 from app.modules.task.router.common import (
     ERROR,
     NO_STORE_HEADER,
@@ -57,7 +57,7 @@ REQUIRE_CREATE = require_permission(PermissionKey.TASK_CREATE)
 CreateGrant = Annotated[AccessGrant, Depends(REQUIRE_CREATE)]
 Creation = Annotated[TaskCreationService, Depends(get_task_creation_service)]
 Creating = Annotated[TaskCreateService, Depends(get_task_create_service)]
-RequestLimits = Annotated[TaskCreateRequestLimits, Depends(get_task_create_request_limits)]
+RequestLimits = Annotated[FormLimits, Depends(get_task_create_request_limits)]
 
 EXPECTED_ACCOUNT_HEADER = "X-Expected-Account-Id"
 ExpectedAccountId = Annotated[
@@ -142,6 +142,11 @@ async def create_task(
 ) -> ApiResponse[TaskCreatedData]:
     """Create a draft task from the four New Task steps, with its guideline attachments.
 
+    When ``payload.dataset`` and ``datasetFiles`` are sent, the task gets that dataset: the
+    platform reads and classifies the files, seals the version and binds it, all or nothing
+    with the task. The response then holds the platform's own record count and nothing else
+    about the dataset.
+
     The caller becomes the task's project leader. Sending the same creation again within
     24 hours returns the task it created without writing anything; sending other content
     under the same key is a conflict. The task's configuration, guideline and settings
@@ -149,9 +154,19 @@ async def create_task(
     """
     key = idempotency_key(request)
     async with task_create_form(request, limits=limits) as form:
-        outcome = await service.create(grant.principal, key, form.fields, form.attachments)
+        outcome = await service.create(
+            grant.principal,
+            key,
+            form.fields,
+            form.attachments,
+            dataset_files=form.dataset_files,
+            review_evidence=form.review_evidence,
+        )
     if outcome.replayed:
         response.status_code = 200
     else:
         response.headers["Location"] = f"{API_V1_PREFIX}/tasks/{outcome.task_id}"
-    return ok(TaskCreatedData(task_id=outcome.task_id), request)
+    data = TaskCreatedData(
+        task_id=outcome.task_id, dataset_record_count=outcome.dataset_record_count
+    )
+    return ok(data, request)

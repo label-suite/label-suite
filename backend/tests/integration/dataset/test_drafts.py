@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
@@ -16,6 +17,7 @@ from app.modules.dataset.manifest import read_manifest
 from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
 from app.modules.dataset.service.drafts import DatasetDraftService
 from app.modules.dataset.service.scoring_access import SCORING_READ_GRANTS
+from app.modules.dataset.service.sealing import DatasetSealingService
 from tests.factories.datasets import (
     Imported,
     import_dataset,
@@ -105,6 +107,19 @@ async def test_kept_batches_take_the_order_they_are_given(
         (2, "a2"),
     ]
     await seal_draft(db, version_id, base)
+
+
+async def test_a_kept_batch_still_seals_after_the_key_was_replaced(
+    db: AsyncSession, base: Imported, root: Path
+) -> None:
+    """A lost key costs the comparison of old digests, never the data (system-design)."""
+    version_id = await open_successor(db, root, base, [1, 2])
+
+    sealed = await DatasetSealingService(SecretStr("another key" * 4)).seal(
+        db, version_id, base.context.for_sealing()
+    )
+
+    assert sealed.item_count == 4
 
 
 async def test_copying_reads_no_protected_value(

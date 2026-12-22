@@ -12,12 +12,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.dataset.models import DatasetImportBatch, DatasetItem, DatasetVersion
 
-__all__ = ["DatasetVersionRepository", "SealingBatchRow", "VersionRow"]
+__all__ = ["DatasetVersionRepository", "SealingBatchRow", "VersionRow", "is_sealed"]
 
 
 @dataclass(frozen=True)
@@ -47,6 +47,11 @@ class SealingBatchRow:
     content_digests: Mapping[str, Any] = field(repr=False)
     review_outcome: str = field(repr=False)
     review_basis: str = field(repr=False)
+
+
+def is_sealed(version_id: uuid.UUID) -> ColumnElement[bool]:
+    """Return a condition that holds while ``version_id`` is a sealed version."""
+    return exists().where(DatasetVersion.id == version_id, DatasetVersion.state == "sealed")
 
 
 class DatasetVersionRepository:

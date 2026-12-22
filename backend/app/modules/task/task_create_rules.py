@@ -55,6 +55,7 @@ __all__ = [
     "COLUMN_NAME_MAX_LENGTH",
     "CreateProblem",
     "CreateProblemCode",
+    "DatasetCreateProblemCode",
     "PublicationProblemCode",
     "SectionProblemCode",
     "TaskCreateRules",
@@ -97,6 +98,32 @@ SectionProblemCode = Literal[
 ]
 """The rule codes only the settings sections and the member requests report."""
 
+DatasetCreateProblemCode = Literal[
+    "incomplete_dataset",
+    "evidence_mismatch",
+    "review_contradicts_classification",
+    "several_split_columns",
+    "unclassified_column",
+    "role_not_public",
+    "list_title_not_public",
+    "thread_field_not_public",
+    "total_too_large",
+    "too_many_records",
+    "not_utf8",
+    "invalid_json",
+    "record_source_missing",
+    "columns_differ",
+    "too_many_columns",
+    "column_name_too_long",
+    "duplicate_field",
+    "record_too_large",
+    "too_deep",
+    "unsupported_number",
+    "unknown_split",
+    "missing_value",
+]
+"""The rule codes only a dataset sent with a create request reports."""
+
 PublicationProblemCode = Literal[
     "note_required",
     "note_not_allowed",
@@ -125,14 +152,15 @@ class CreateProblem:
         path: From the form part, e.g. ``("payload", "samplingValue")``,
             ``("payload", "config", "outputs", 0, "config")`` or
             ``("annotatorAttachments", 1)``.
-        code: A ``CreateProblemCode``, ``SectionProblemCode`` or
-            ``PublicationProblemCode``, or the configuration check's own code under
+        code: A ``CreateProblemCode``, ``DatasetCreateProblemCode``, ``SectionProblemCode``
+            or ``PublicationProblemCode``, or the configuration check's own code under
             ``("payload", "config")``.
     """
 
     path: Path
     code: (
         CreateProblemCode
+        | DatasetCreateProblemCode
         | SectionProblemCode
         | PublicationProblemCode
         | ConfigProblemCode
@@ -326,12 +354,12 @@ def check_columns(
     return problems
 
 
-def _settings(fields: TaskCreateFields) -> list[CreateProblem]:
+def _settings(fields: TaskCreateFields, has_dataset: bool) -> list[CreateProblem]:
     problems: list[CreateProblem] = []
     count = fields.dataset_record_count
-    if count < DATASET_MIN_RECORDS:
+    if count < DATASET_MIN_RECORDS and not has_dataset:
         problems.append(CreateProblem(_payload("datasetRecordCount"), "too_few_records"))
-    if not 1 <= fields.sampling_value < count:
+    if fields.sampling_value < 1 or (fields.sampling_value >= count and not has_dataset):
         problems.append(CreateProblem(_payload("samplingValue"), "out_of_range"))
     for alias, text in (
         ("annotatorGuidelineText", fields.annotator_guideline_text),
@@ -361,6 +389,8 @@ def check_task_create(
     fields: TaskCreateFields,
     attachments: Sequence[TaskCreateAttachment],
     rules: TaskCreateRules,
+    *,
+    has_dataset: bool = False,
 ) -> list[CreateProblem]:
     """Check a create request against the configuration; a pure function.
 
@@ -371,6 +401,8 @@ def check_task_create(
         fields: The validated ``payload``.
         attachments: The attachments of both groups.
         rules: The creation options and declarations to check against.
+        has_dataset: Source files were sent, so the declared record count says nothing: the
+            sample is compared with the platform's own count once the files are read.
 
     Returns:
         Every problem: the name, the first step's choice, the whole configuration, the
@@ -394,6 +426,6 @@ def check_task_create(
             prefix,
         )
     )
-    problems.extend(_settings(fields))
+    problems.extend(_settings(fields, has_dataset))
     problems.extend(_attachments(attachments))
     return problems

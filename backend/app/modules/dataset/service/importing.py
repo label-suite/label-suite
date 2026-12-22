@@ -26,7 +26,7 @@ from app.modules.dataset.classification import (
     FileReview,
     ItemParts,
 )
-from app.modules.dataset.digests import new_salt, source_digest
+from app.modules.dataset.digests import new_salt, request_digest, source_digest
 from app.modules.dataset.import_plan import ImportPlan, UploadedFile, check_plan
 from app.modules.dataset.manifest import StoredClassification, write_manifest
 from app.modules.dataset.prepared_import import (
@@ -127,6 +127,19 @@ class DatasetImportService:
     ) -> list[DatasetProblem]:
         """Return the problems that need no file content, in reporting order."""
         return ordered_problems(check_plan(files, len(evidence), plan))
+
+    def request_digest(self, account_id: uuid.UUID, request_key: str, content: object) -> str:
+        """Return the keyed digest that recognises a repeated request with a dataset.
+
+        ``content`` holds the plain SHA-256 of every source file, so an unkeyed digest of it
+        would let whoever sees the database try out answers.
+
+        Args:
+            account_id: The account that sent the request.
+            request_key: Its ``Idempotency-Key``.
+            content: The request as JSON-compatible data.
+        """
+        return request_digest(self._key, account_id, request_key, content)
 
     async def prepare(self, files: Sequence[UploadedFile], plan: ImportPlan) -> PreparedImport:
         """Read and check every file; at most ``MAX_CONCURRENT_READS`` imports at a time.

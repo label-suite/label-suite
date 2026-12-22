@@ -18,8 +18,8 @@ from app.core.authz import AccessGrant, require_permission
 from app.core.i18n import MessageCatalog
 from app.core.permissions import PermissionKey
 from app.core.schemas import ErrorResponse, RequestModel
-from app.modules.task.creation_form import bounded_chunks, declared_size
 from app.modules.task.errors import TaskSettingsRequestTooLargeError
+from app.modules.task.multipart_form import bounded_chunks, declared_size
 from app.modules.task.request_paths import declared_loc
 from app.modules.task.schemas import TASK_SETTINGS_REQUEST_MAX_BYTES
 

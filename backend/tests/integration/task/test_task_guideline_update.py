@@ -23,8 +23,12 @@ from app.core.authz import AccessGrant
 from app.core.config import Settings
 from app.core.db import get_db
 from app.core.upload_storage import UploadStorage
-from app.modules.task.creation_form import TaskCreateRequestLimits, get_task_create_request_limits
 from app.modules.task.models import TaskGuidelineVersion
+from app.modules.task.multipart_form import (
+    FormLimits,
+    attachment_groups,
+    get_guideline_form_limits,
+)
 from app.modules.task.schemas import TaskSettingsDetailData
 from app.modules.task.service import (
     TaskGuidelineUpdateService,
@@ -260,7 +264,7 @@ async def test_a_refused_check_stores_nothing_and_names_no_file(
     assert _uploads(tmp_path) == stored
 
 
-SMALL = TaskCreateRequestLimits(payload_max_bytes=512, attachment_max_bytes=64)
+SMALL = FormLimits((attachment_groups(64),), payload_max_bytes=512)
 
 
 @pytest.fixture
@@ -269,11 +273,11 @@ def small_limits(app: FastAPI) -> Iterator[Callable[[], None]]:
 
     def install() -> None:
         # nosemgrep: label-suite-test-dependency-overrides -- T6 the size limits are configuration
-        app.dependency_overrides[get_task_create_request_limits] = lambda: SMALL
+        app.dependency_overrides[get_guideline_form_limits] = lambda: SMALL
 
     yield install
     # nosemgrep: label-suite-test-dependency-overrides -- T6 the size limits are configuration
-    app.dependency_overrides.pop(get_task_create_request_limits, None)
+    app.dependency_overrides.pop(get_guideline_form_limits, None)
 
 
 async def test_a_request_over_its_limits_is_too_large(

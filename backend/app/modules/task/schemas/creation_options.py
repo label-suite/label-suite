@@ -398,7 +398,14 @@ class TaskCreationLimits(ResponseModel):
         guideline_text_max_length: The most code points of each guideline text.
         guideline_attachments_max_count: The most attachments each guideline group may
             have.
-        guideline_attachment_max_bytes: The largest guideline attachment, in bytes.
+        guideline_attachment_max_bytes: The largest guideline attachment, in bytes; also
+            the largest supporting document of a review.
+        dataset_files_max_count: The most source files of one dataset.
+        dataset_total_max_bytes: The most bytes of all source files together.
+        dataset_max_records: The most records of all source files together.
+        dataset_record_max_bytes: The most bytes one record takes in its file.
+        dataset_max_columns: The most first-level columns of one source file.
+        review_basis_max_length: The most code points of a review's reasons.
     """
 
     task_name_max_length: int
@@ -410,6 +417,12 @@ class TaskCreationLimits(ResponseModel):
     guideline_text_max_length: int
     guideline_attachments_max_count: int
     guideline_attachment_max_bytes: int
+    dataset_files_max_count: int
+    dataset_total_max_bytes: int
+    dataset_max_records: int
+    dataset_record_max_bytes: int
+    dataset_max_columns: int
+    review_basis_max_length: int
 
 
 class TaskCreationOptionsData(ResponseModel):

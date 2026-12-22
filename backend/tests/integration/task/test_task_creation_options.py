@@ -73,6 +73,12 @@ LIMITS = {
     "guidelineTextMaxLength": 10000,
     "guidelineAttachmentsMaxCount": 10,
     "guidelineAttachmentMaxBytes": 20971520,
+    "datasetFilesMaxCount": 10,
+    "datasetTotalMaxBytes": 419_430_400,
+    "datasetMaxRecords": 200_000,
+    "datasetRecordMaxBytes": 1_048_576,
+    "datasetMaxColumns": 1_000,
+    "reviewBasisMaxLength": 500,
 }
 
 

@@ -31,13 +31,13 @@ from app.core.envelope import ok
 from app.core.errors import NotFoundError
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, RequestModel
-from app.modules.task.creation_form import (
-    TaskCreateRequestLimits,
-    get_task_create_request_limits,
-    guideline_form,
-)
 from app.modules.task.creation_options import GUIDELINE_ATTACHMENTS_MAX_COUNT
 from app.modules.task.errors import TaskSettingsRequestTooLargeError
+from app.modules.task.multipart_form import (
+    FormLimits,
+    get_guideline_form_limits,
+    guideline_form,
+)
 from app.modules.task.router.common import (
     ERROR,
     NO_STORE_HEADER,
@@ -86,7 +86,7 @@ REQUIRE_ROSTER = require_permission(
 )
 RosterGrant = Annotated[AccessGrant, Depends(REQUIRE_ROSTER)]
 Guidelines = Annotated[TaskGuidelineUpdateService, Depends(get_task_guideline_update_service)]
-RequestLimits = Annotated[TaskCreateRequestLimits, Depends(get_task_create_request_limits)]
+RequestLimits = Annotated[FormLimits, Depends(get_guideline_form_limits)]
 
 REQUEST_MODELS: tuple[type[RequestModel], ...] = (
     TaskGuidelineFields,

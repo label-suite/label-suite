@@ -17,6 +17,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 _SCRUBBED = (
     "CORS_ALLOWED_ORIGINS",
     "AUTH_SECRET",
+    "DATASET_DIGEST_KEY",
     "DATABASE_URL",
     "SQLITE_PATH",
     "LOG_LEVEL",
@@ -109,6 +110,7 @@ DAILY_NAMES = (
     "reclaim_avatar_files",
     "purge_audit_personal_data",
     "fail_overdue_iaa_jobs",
+    "sweep_orphan_dataset_files",
 )
 
 
@@ -127,6 +129,7 @@ def test_in_process_the_command_runs_every_daily_job_itself(tmp_path: Path) -> N
     assert "dailyJob=daily_heartbeat outcome=alive" in messages(result)
     for name in DAILY_NAMES:
         assert any(m.startswith(f"dailyJob={name} outcome=succeeded") for m in messages(result))
+    assert "datasetFileSweep seen=0 deleted=0 failed=0 complete=true" in messages(result)
     assert (
         "accountRetention=login_sessions removed=0 scrubbed=0 batches=0 complete=true"
         in messages(result)

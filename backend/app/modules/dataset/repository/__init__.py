@@ -12,13 +12,24 @@ from app.modules.dataset.repository.drafts import (
 )
 from app.modules.dataset.repository.imports import DatasetImportRepository, ItemRow
 from app.modules.dataset.repository.json_text import JsonText
+from app.modules.dataset.repository.lineage import (
+    DatasetLineageRepository,
+    SourceLineage,
+    VersionLineage,
+)
+from app.modules.dataset.repository.stored_references import StoredReferenceRepository
 from app.modules.dataset.repository.versions import (
     DatasetVersionRepository,
     SealingBatchRow,
     VersionRow,
+    is_sealed,
 )
 
 __all__ = [
+    "DatasetLineageRepository",
+    "SourceLineage",
+    "StoredReferenceRepository",
+    "VersionLineage",
     "DatasetDraftRepository",
     "DatasetImportRepository",
     "DatasetVersionRepository",
@@ -29,4 +40,5 @@ __all__ = [
     "PublicUpdate",
     "SealingBatchRow",
     "VersionRow",
+    "is_sealed",
 ]

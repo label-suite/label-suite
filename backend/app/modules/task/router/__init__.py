@@ -21,6 +21,7 @@ from app.core.schemas import RequestModel
 from app.modules.task.router.common import IDEMPOTENCY_KEY_HEADER
 from app.modules.task.router.creation import EXPECTED_ACCOUNT_HEADER
 from app.modules.task.router.creation import router as creation_router
+from app.modules.task.router.dataset_lineage import router as dataset_lineage_router
 from app.modules.task.router.detail import router as detail_router
 from app.modules.task.router.listing import router as listing_router
 from app.modules.task.router.members import REQUEST_MODELS as MEMBER_REQUEST_MODELS
@@ -34,7 +35,14 @@ from app.modules.task.router.settings import REQUEST_MODELS as SETTINGS_REQUEST_
 from app.modules.task.router.settings import router as settings_router
 from app.modules.task.router.settings_sections import REQUEST_MODELS as SECTION_REQUEST_MODELS
 from app.modules.task.router.settings_sections import router as sections_router
-from app.modules.task.schemas import TaskCreateFields, TaskThreadFields
+from app.modules.task.schemas import (
+    TaskCreateDataset,
+    TaskCreateDatasetFileFields,
+    TaskCreateFields,
+    TaskDatasetClassification,
+    TaskDatasetReview,
+    TaskThreadFields,
+)
 
 __all__ = [
     "EXPECTED_ACCOUNT_HEADER",
@@ -48,6 +56,7 @@ router.include_router(listing_router)
 router.include_router(creation_router)
 router.include_router(detail_router)
 router.include_router(overview_router)
+router.include_router(dataset_lineage_router)
 router.include_router(publications_router)
 router.include_router(settings_router)
 router.include_router(sections_router)
@@ -57,6 +66,10 @@ router.include_router(self_service_router)
 OPENAPI_COMPONENT_MODELS: tuple[type[RequestModel], ...] = (
     TaskCreateFields,
     TaskThreadFields,
+    TaskCreateDataset,
+    TaskCreateDatasetFileFields,
+    TaskDatasetClassification,
+    TaskDatasetReview,
     *SETTINGS_REQUEST_MODELS,
     *SECTION_REQUEST_MODELS,
     *PUBLICATION_REQUEST_MODELS,

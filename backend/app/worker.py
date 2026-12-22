@@ -4,8 +4,8 @@ Run the worker with ``celery -A app.worker worker -Q default,scoring`` and the d
 scheduler with ``celery -A app.worker beat --schedule <state file>``. Importing this module
 reads ``WorkerSettings`` from the environment (``load_settings``), so both need the
 database, queue, mail, ``LOG_LEVEL`` and ``DAILY_JOBS_UTC_TIME`` settings only, never
-``CORS_ALLOWED_ORIGINS`` or ``AUTH_SECRET``; an invalid environment stops them with a
-``ConfigError`` that names the variable. Task modules are listed in ``include`` as
+``CORS_ALLOWED_ORIGINS``, ``AUTH_SECRET`` or ``DATASET_DIGEST_KEY``; an invalid environment
+stops them with a ``ConfigError`` that names the variable. Task modules are listed in ``include`` as
 strings, so ``app.core`` never imports a task. Like ``app.main`` it is checked by every
 entry contract, so it never imports an entry's third-party package itself.
 
@@ -29,6 +29,7 @@ TASK_MODULES = [
     "app.scheduler.tasks",
     "app.modules.account.tasks",
     "app.modules.task.tasks",
+    "app.modules.dataset.tasks",
 ]
 """Modules whose tasks this worker runs; a new task module is registered here."""
 
@@ -57,6 +58,10 @@ DAILY_JOBS: tuple[DailyJob, ...] = (
         task="app.scheduler.tasks.purge_audit_personal_data",
     ),
     DailyJob(name="fail_overdue_iaa_jobs", task="app.modules.task.tasks.fail_overdue_iaa_jobs"),
+    DailyJob(
+        name="sweep_orphan_dataset_files",
+        task="app.modules.dataset.tasks.sweep_orphan_dataset_files",
+    ),
 )
 """The daily jobs beat triggers at ``DAILY_JOBS_UTC_TIME``, in registration order."""
 
