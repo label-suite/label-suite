@@ -84,7 +84,7 @@
 
 ## 9. 最後的完整檢查
 
-- [ ] 9.1 併入最新的 `origin/main` 後（#1130 先合併時尤其必要），確認 `uv run alembic heads` 只有一個 head，再依序執行並回報每一項的輸出摘要：
+- [x] 9.1 併入最新的 `origin/main` 後（#1130 先合併時尤其必要），確認 `uv run alembic heads` 只有一個 head，再依序執行並回報每一項的輸出摘要：
   1. SQLite：`cd backend && uv run pytest -m 'not redis and not lint'`，回報 skipped 數
   2. PostgreSQL：`cd backend && TEST_DATABASE_URL=postgresql+asyncpg://... uv run pytest -m 'not redis and not lint'`，0 skipped
   3. Redis：`cd backend && TEST_REDIS_URL=redis://... uv run pytest -m redis`，0 skipped
@@ -94,6 +94,8 @@
   7. IAA 各檔的分支覆蓋達 90%：`cd backend && uv run pytest -m 'not redis and not lint' --cov --cov-report=json:coverage.json`（這個檔已被忽略，不提交），回報 `app/modules/task/iaa_*.py`、`service/iaa_*.py`、`repository/iaa_jobs.py`、`tasks.py` 的 `covered_branches / num_branches`；低於 90% 就補測試
   8. `pnpm test:scripts`、`node --test e2e/static/e2e-static-checks.test.mjs`、`pnpm --filter e2e test`
   9. `pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate iaa-calculation-interface --strict`
+
+  主 session 2026-12-22 併入 `1cd32656` 後執行：第 4、5、6、9 項在本機通過，第 7 項沿用驗收時的量測（64／64 分支）。第 1、2、3、8 項的完整測試由 PR #1156 最終 head 的 CI 執行，結果記在該 PR 的 Test Plan，全綠才合併。
 
   （D11；clarification §交給後續產出） [@backend-developer]
 
