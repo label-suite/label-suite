@@ -233,6 +233,25 @@
         "noChangeReason": "Enter a reason when \"Guideline unchanged this round\" is checked.",
         "tooLong": "Up to 10,000 characters. This one has {{count}}. Shorten it before creating the round.",
         "invalidCharacters": "This field has characters that can't be saved. Type it again."
+      },
+      "cancel": "Cancel",
+      "confirm": {
+        "roundTitle": "Publish trial round R{{n}}?",
+        "officialTitle": "Start official annotation?",
+        "description": "No arbiter is set for this task. The project leader will rule on each dispute in the Annotation Progress tab.",
+        "submit": "Publish"
+      },
+      "notes": {
+        "title": "Add trial round R{{n}}: revision note",
+        "description": "Before creating the next trial round, record what the previous round found and how the guideline changed. If the guideline is unchanged, check the box and give a reason.",
+        "fields": {
+          "priorRoundFindings": "Previous round findings",
+          "guidelineChangeSummary": "Guideline change summary",
+          "noChangeReason": "Reason for no change"
+        },
+        "unchanged": "Guideline unchanged this round",
+        "submit": "Create R{{n}}",
+        "incomplete": "Revision note incomplete, cannot add trial round R{{n}}: {{fields}}"
       }
     }
   },

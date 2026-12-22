@@ -233,6 +233,25 @@
         "noChangeReason": "勾選「本輪未變更指引」時，請填寫未變更理由。",
         "tooLong": "最多 10,000 字，目前 {{count}} 字，請刪減後再建立。",
         "invalidCharacters": "內容有無法儲存的字元，請重新輸入這一欄。"
+      },
+      "cancel": "取消",
+      "confirm": {
+        "roundTitle": "發布試標回合 R{{n}}？",
+        "officialTitle": "開始正式標記？",
+        "description": "這個任務沒有指定仲裁者，之後的爭議由專案負責人在「標記進度」分頁逐項裁定。",
+        "submit": "發布"
+      },
+      "notes": {
+        "title": "新增試標回合 R{{n}}：本輪修訂紀錄",
+        "description": "建立下一個試標回合前，請記錄前一輪的發現與本輪的指引調整；若本輪未變更指引，請勾選並說明理由。",
+        "fields": {
+          "priorRoundFindings": "前一輪發現摘要",
+          "guidelineChangeSummary": "指引異動摘要",
+          "noChangeReason": "未變更理由"
+        },
+        "unchanged": "本輪未變更指引",
+        "submit": "建立 R{{n}}",
+        "incomplete": "修訂紀錄未完成，無法新增試標回合 R{{n}}：{{fields}}"
       }
     }
   },
