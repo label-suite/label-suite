@@ -19,6 +19,7 @@ Where to start:
 
 - [`docs/specs/`](docs/specs/): business specifications, starting from the [PRD](docs/specs/00-prd.mdx).
 - [`docs/development/architecture.mdx`](docs/development/architecture.mdx): technical baselines and layering.
+- [`docs/development/workflow/project-board.mdx`](docs/development/workflow/project-board.mdx): how to read the project board, its sprints, milestones and Gantt view.
 - [`AGENTS.md`](AGENTS.md): the rules every contributor and coding agent follows.
 
 ## Repository layout
