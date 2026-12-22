@@ -247,7 +247,8 @@
           <h3 class="guideline-role-heading" id="editAnnotatorGuidelineTitle">提供給標記員</h3>
           <div class="field-group">
             <label class="field-label" id="editAnnotatorGuidelineLabel" for="editAnnotatorGuidelineTextInput">標記說明內容</label>
-            <textarea class="input-textarea" id="editAnnotatorGuidelineTextInput" rows="6" placeholder="輸入提供給標記員的任務說明、判斷準則與注意事項"></textarea>
+            <textarea class="input-textarea" id="editAnnotatorGuidelineTextInput" rows="6" aria-describedby="annotatorGuidelineTextError" placeholder="輸入提供給標記員的任務說明、判斷準則與注意事項"></textarea>
+            <p class="inline-error" id="annotatorGuidelineTextError" role="alert"></p>
           </div>
           <div class="field-group">
             <label class="field-label" id="editAnnotatorGuidelineFilesLabel" for="editAnnotatorGuidelineFileInput">上傳檔案</label>
@@ -257,8 +258,9 @@
               </svg>
               <div class="upload-multi-zone-label" id="annotatorGuidelineUploadLabel">上傳檔案</div>
               <div class="upload-multi-zone-hint" id="annotatorGuidelineUploadHint">PDF · PNG / JPG / JPEG / WEBP · Markdown</div>
-              <input class="hidden" type="file" id="editAnnotatorGuidelineFileInput" accept=".pdf,.png,.jpg,.jpeg,.webp,.md" multiple aria-hidden="true" oninput="window.handleGuidelineFileInputChange && window.handleGuidelineFileInputChange('annotator', this)" onchange="window.handleGuidelineFileInputChange && window.handleGuidelineFileInputChange('annotator', this)" />
+              <input class="hidden" type="file" id="editAnnotatorGuidelineFileInput" accept=".pdf,.png,.jpg,.jpeg,.webp,.md,.markdown" multiple aria-hidden="true" oninput="window.handleGuidelineFileInputChange && window.handleGuidelineFileInputChange('annotator', this)" onchange="window.handleGuidelineFileInputChange && window.handleGuidelineFileInputChange('annotator', this)" />
             </div>
+            <div id="annotatorGuidelineRejected" role="alert"></div>
             <div class="guideline-list" id="editAnnotatorGuidelineFileList"></div>
           </div>
         </section>
@@ -267,7 +269,8 @@
           <h3 class="guideline-role-heading" id="editReviewerGuidelineTitle">提供給審核員</h3>
           <div class="field-group">
             <label class="field-label" id="editReviewerGuidelineLabel" for="editReviewerGuidelineTextInput">審核說明內容</label>
-            <textarea class="input-textarea" id="editReviewerGuidelineTextInput" rows="6" placeholder="輸入通過、修正、無法裁決的判定原則、理由要求與注意事項。"></textarea>
+            <textarea class="input-textarea" id="editReviewerGuidelineTextInput" rows="6" aria-describedby="reviewerGuidelineTextError" placeholder="輸入通過、修正、無法裁決的判定原則、理由要求與注意事項。"></textarea>
+            <p class="inline-error" id="reviewerGuidelineTextError" role="alert"></p>
           </div>
           <div class="field-group">
             <label class="field-label" id="editReviewerGuidelineFilesLabel" for="editReviewerGuidelineFileInput">上傳檔案</label>
@@ -277,8 +280,9 @@
               </svg>
               <div class="upload-multi-zone-label" id="reviewerGuidelineUploadLabel">上傳檔案</div>
               <div class="upload-multi-zone-hint" id="reviewerGuidelineUploadHint">PDF · PNG / JPG / JPEG / WEBP · Markdown</div>
-              <input class="hidden" type="file" id="editReviewerGuidelineFileInput" accept=".pdf,.png,.jpg,.jpeg,.webp,.md" multiple aria-hidden="true" oninput="window.handleGuidelineFileInputChange && window.handleGuidelineFileInputChange('reviewer', this)" onchange="window.handleGuidelineFileInputChange && window.handleGuidelineFileInputChange('reviewer', this)" />
+              <input class="hidden" type="file" id="editReviewerGuidelineFileInput" accept=".pdf,.png,.jpg,.jpeg,.webp,.md,.markdown" multiple aria-hidden="true" oninput="window.handleGuidelineFileInputChange && window.handleGuidelineFileInputChange('reviewer', this)" onchange="window.handleGuidelineFileInputChange && window.handleGuidelineFileInputChange('reviewer', this)" />
             </div>
+            <div id="reviewerGuidelineRejected" role="alert"></div>
             <div class="guideline-list" id="editReviewerGuidelineFileList"></div>
           </div>
         </section>

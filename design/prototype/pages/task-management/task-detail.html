@@ -2165,7 +2165,7 @@
     <p id="memberActionModalBody">請確認是否要對成員執行危險操作。</p>
     <div class="modal-actions">
       <button class="btn btn-secondary" type="button" id="memberActionCancelBtn">取消</button>
-      <button class="btn btn-primary" type="button" id="memberActionConfirmBtn">確認</button>
+      <button class="btn btn-danger" type="button" id="memberActionConfirmBtn">確認</button>
     </div>
   </div>
 </div>
@@ -2278,7 +2278,10 @@
       editForceGuidelineDesc: '啟用後，標記員進入作業前必須先閱讀說明',
       forceGuidelineDraftOnlyNote: '只能在草稿狀態修改：標記開始之後再改，會改變已經在作答的人看到說明的前提。',
       guidelineSaveSuccess: '標記說明已更新',
-      guidelineFileTypeInvalid: '「{name}」的格式不支援，僅支援 PDF / PNG / JPG / JPEG / WEBP / Markdown',
+      guidelineRejectedFormat: '「{name}」不是支援的格式，沒有加入。附件只接受 PDF、圖片（PNG、JPG、JPEG、WebP）或 Markdown。',
+      guidelineRejectedSize: '「{name}」超過 {max} MB，沒有加入。每個附件最多 {max} MB。',
+      guidelineRejectedCount: '「{name}」沒有加入，這一組的附件已達 {max} 個。',
+      guidelineTooLong: '說明最多 {max} 字，目前 {count} 字，請刪減後再儲存。',
       overviewEditTitle: '基本資料',
       overviewEditBtn: '編輯',
       overviewSaveBtn: '儲存',
@@ -2488,6 +2491,8 @@
       isolationOn: '已隔離',
       isolationOff: '未隔離',
       isolationAuditTpl: '最後異動：{actor} · {time}',
+      isolationAuditValuesTpl: '{before} → {after}',
+      isolationAuditNone: '尚無異動',
       toastRoleDenied: 'annotator 無權限檢視任務詳情，已導回任務列表。',
       toastPublishedDry: '已建立試標回合',
       toastPublishedOfficial: '已啟動正式標記',
@@ -2601,7 +2606,7 @@
       memberPrevPageAria: '上一頁',
       memberNextPageAria: '下一頁',
       errMemberInviteEmail: '請輸入有效的電子郵件',
-      errMemberDuplicate: '此成員已在任務中或已寄出邀請',
+      errMemberDuplicateTpl: '這個電子郵件已經以{role}受邀或加入，不能重複邀請。',
       errPermissionDenied: '你沒有執行此操作的權限',
       reviewLoadTpl: '{assigned} 筆 · {pending} 待審',
       reviewAssignmentTitle: '審核指派',
@@ -2611,6 +2616,7 @@
       thAssignAssigned: '已指派',
       thAssignPending: '待審',
       thAssignDone: '已完成',
+      reviewAssignmentEmpty: '還沒有啟用中的審核員。',
       arbiterTagLabel: '仲裁',
       disputePoolTpl: '爭議池 {count} 項待仲裁',
       exceptionPoolTpl: '最終例外池 {count} 項待處置',
@@ -2793,6 +2799,7 @@
       memberActionRemoveAnnotatorAfter: '其他任務角色不受影響。',
       memberActionRemoveReviewerKept: '已完成的審核會保留。',
       memberActionRemoveReviewerPendingTpl: '{n} 筆待審會退回，由系統重新分派，並移出審核設定的名單。',
+      memberActionRemoveReviewerOffRoster: '他會移出審核設定的名單。',
       memberActionRemoveReviewerAfter: '其他任務角色不受影響。',
       memberActionRemoveReviewerNoneLeft: '移除後沒有人能收新的審核工作，之後發布會被擋下。',
       arFilterTitle: '篩選列',
@@ -2966,7 +2973,10 @@
       editReviewerGuidelineLabel: 'Review guideline content',
       editReviewerGuidelineFilesLabel: 'Upload files',
       guidelineSaveSuccess: 'Guideline updated',
-      guidelineFileTypeInvalid: '"{name}" is not a supported format. Only PDF / PNG / JPG / JPEG / WEBP / Markdown are supported',
+      guidelineRejectedFormat: '"{name}" wasn\'t added because its format isn\'t supported. Attachments must be PDF, images (PNG, JPG, JPEG, WebP), or Markdown.',
+      guidelineRejectedSize: '"{name}" wasn\'t added because it\'s larger than {max} MB. Each attachment can be up to {max} MB.',
+      guidelineRejectedCount: '"{name}" wasn\'t added because this group already has {max} attachments.',
+      guidelineTooLong: 'Guidelines can be up to {max} characters. This one has {count}. Shorten it before saving.',
       overviewEditTitle: 'Task basics',
       overviewEditBtn: 'Edit basics',
       overviewSaveBtn: 'Save',
@@ -3057,7 +3067,7 @@
       splitSummaryUsedTpl: 'Trial used {count} items',
       splitSummaryOfficialTpl: 'Available for official {count} items',
       labelIsolationControl: 'Data isolation status',
-      labelIsolationAuditControl: 'Isolation changed at',
+      labelIsolationAuditControl: 'Isolation changes',
       samplingValueLabel: 'Per-round sample count',
       samplingValueHint: 'Count must be >= 1 and < total dataset size',
       iaaMetricInputLabel: 'IAA metric (auto-selected)',
@@ -3169,9 +3179,11 @@
         official_run_in_progress: 'badge-official',
         completed: 'badge-completed'
       },
-      isolationOn: 'isolated',
-      isolationOff: 'non-isolated',
+      isolationOn: 'Isolated',
+      isolationOff: 'Not isolated',
       isolationAuditTpl: 'Last changed by {actor} · {time}',
+      isolationAuditValuesTpl: '{before} → {after}',
+      isolationAuditNone: 'No changes yet',
       toastRoleDenied: 'Annotator is not allowed to access task detail. Redirected to task list.',
       toastPublishedDry: 'Trial round created',
       toastPublishedOfficial: 'Official run started',
@@ -3284,7 +3296,7 @@
       memberPrevPageAria: 'Previous page',
       memberNextPageAria: 'Next page',
       errMemberInviteEmail: 'Please enter a valid email',
-      errMemberDuplicate: 'This member is already in the task or already invited',
+      errMemberDuplicateTpl: 'This email is already invited or added as {role}.',
       errPermissionDenied: 'You do not have permission to perform this action',
       reviewLoadTpl: '{assigned} items · {pending} pending',
       reviewAssignmentTitle: 'Review Assignment',
@@ -3294,6 +3306,7 @@
       thAssignAssigned: 'Assigned',
       thAssignPending: 'Pending',
       thAssignDone: 'Completed',
+      reviewAssignmentEmpty: 'No active reviewers yet.',
       arbiterTagLabel: 'Arbiter',
       disputePoolTpl: 'Dispute pool · {count} awaiting arbitration',
       exceptionPoolTpl: 'Final exception pool · {count} awaiting resolution',
@@ -3464,6 +3477,7 @@
       memberActionRemoveAnnotatorAfter: 'Their other task roles are not affected.',
       memberActionRemoveReviewerKept: 'Completed reviews are kept. ',
       memberActionRemoveReviewerPendingTpl: '{n} pending reviews go back, are reassigned by the system, and they are taken off the review settings lists. ',
+      memberActionRemoveReviewerOffRoster: 'They are taken off the review settings lists. ',
       memberActionRemoveReviewerAfter: 'Their other task roles are not affected.',
       memberActionRemoveReviewerNoneLeft: ' After this, no one can receive new review work, and publishing will be blocked.',
       arFilterTitle: 'Filters',
@@ -5212,6 +5226,12 @@ function interpolate(template, payload) {
        before this existed and stays on cycle 1. */
     if (profile && profile.trialCycle) TASK_DATA.trialCycle = profile.trialCycle;
     if (profile && profile.closedCycles) TASK_DATA.closedCycles = cloneData(profile.closedCycles);
+    /* W11：原型以 `?sim_isolation_no_change=1` 重現「隔離從沒變過」；之後改了並儲存，
+       寫進去的紀錄照常顯示。 */
+    if (new URLSearchParams(window.location.search).get('sim_isolation_no_change') === '1') {
+      TASK_DATA.isolationLastActor = '';
+      TASK_DATA.isolationLastUpdated = '';
+    }
     if (!TASK_NOT_FOUND) restorePersistedTaskEdits(resolvedId);
   }
 
@@ -6781,6 +6801,33 @@ function interpolate(template, payload) {
     });
   }
 
+  /* W11（#766 clarification Q8）：有紀錄時分兩行寫操作者與時間、前後值；從沒變過寫
+     「尚無異動」。隔離只有開與關，值真的變了才寫一筆，所以前值就是現在這個值的反面。 */
+  function renderIsolationAuditValue() {
+    var cell = document.getElementById('valueIsolationAuditControl');
+    if (!cell) return;
+    if (!TASK_DATA.isolationLastUpdated) {
+      cell.textContent = t('isolationAuditNone');
+      return;
+    }
+    cell.textContent = '';
+    [
+      interpolate(t('isolationAuditTpl'), {
+        actor: TASK_DATA.isolationLastActor,
+        time: TASK_DATA.isolationLastUpdated,
+      }),
+      interpolate(t('isolationAuditValuesTpl'), {
+        before: t(TASK_DATA.isolationEnabled ? 'isolationOff' : 'isolationOn'),
+        after: t(TASK_DATA.isolationEnabled ? 'isolationOn' : 'isolationOff'),
+      })
+    ].forEach(function(line) {
+      var span = document.createElement('span');
+      span.style.display = 'block';
+      span.textContent = line;
+      cell.appendChild(span);
+    });
+  }
+
   function renderSamplingSummaryState() {
     var usedTrialCount = getUsedTrialSampleCount();
     var reserveCount = getOfficialPoolCount();
@@ -6809,13 +6856,7 @@ function interpolate(template, payload) {
     renderSamplingIaaSummaryList();
     setText('valueMinAnnotatorsControl', String(TASK_DATA.minAnnotators));
     setText('valueIsolationControl', TASK_DATA.isolationEnabled ? t('isolationOn') : t('isolationOff'));
-    setText(
-      'valueIsolationAuditControl',
-      interpolate(t('isolationAuditTpl'), {
-        actor: TASK_DATA.isolationLastActor,
-        time: TASK_DATA.isolationLastUpdated,
-      })
-    );
+    renderIsolationAuditValue();
 
     /* 依 #763 ui-design 已核可例外 E2、規格 03-03 S56：沒有回合時顯示「—」。 */
     setText('trialRoundValue', currentRound ? 'R' + currentRound.round : '—');
@@ -8455,11 +8496,55 @@ function interpolate(template, payload) {
     errorNode.classList.remove('show');
   }
 
+  /* E2（#766 ui-design，§設定分頁 第 21 條）：字面與上限和新增任務的同一個欄位一致；
+     上限取後端 creation_options.py 的說明字數、單檔大小與每組附件數。 */
+  var GUIDELINE_LIMITS = { textLength: 10000, fileMb: 20, fileCount: 10 };
+  var GUIDELINE_FIELD_IDS = {
+    annotator: { text: 'editAnnotatorGuidelineTextInput', textError: 'annotatorGuidelineTextError', rejected: 'annotatorGuidelineRejected' },
+    reviewer: { text: 'editReviewerGuidelineTextInput', textError: 'reviewerGuidelineTextError', rejected: 'reviewerGuidelineRejected' }
+  };
+
+  function setGuidelineTextError(role, message) {
+    var ids = GUIDELINE_FIELD_IDS[role];
+    showSamplingFieldError(ids.text, ids.textError, message);
+    var input = document.getElementById(ids.text);
+    if (input) input.setAttribute('aria-invalid', message ? 'true' : 'false');
+  }
+
+  /* 沒加入的檔案在那一組的上傳區下方逐檔一行，各寫各的原因。 */
+  function renderGuidelineRejected(role, messages) {
+    var box = document.getElementById(GUIDELINE_FIELD_IDS[role].rejected);
+    if (!box) return;
+    box.textContent = '';
+    messages.forEach(function(message) {
+      var line = document.createElement('p');
+      line.className = 'inline-error show';
+      line.textContent = message;
+      box.appendChild(line);
+    });
+  }
+
+  /* 兩組說明各自檢查字數（以字元計），錯誤寫在自己的欄位下，焦點移到第一個。 */
+  function validateGuidelineTexts() {
+    var firstInvalid = null;
+    ['annotator', 'reviewer'].forEach(function(role) {
+      var count = Array.from(state.guidelineDraft[role + 'GuidelineText'] || '').length;
+      var tooLong = count > GUIDELINE_LIMITS.textLength;
+      setGuidelineTextError(role, tooLong
+        ? interpolate(t('guidelineTooLong'), { max: GUIDELINE_LIMITS.textLength, count: count })
+        : '');
+      if (tooLong && !firstInvalid) firstInvalid = document.getElementById(GUIDELINE_FIELD_IDS[role].text);
+    });
+    if (firstInvalid) firstInvalid.focus();
+    return !firstInvalid;
+  }
+
   function getGuidelineFileType(fileName) {
     var parts = (fileName || '').toLowerCase().split('.');
     var ext = parts.length > 1 ? parts[parts.length - 1] : '';
     if (!ext) return 'file';
     if (ext === 'jpeg') return 'jpg';
+    if (ext === 'markdown') return 'md';
     return ext;
   }
 
@@ -8545,6 +8630,10 @@ function interpolate(template, payload) {
       lockedNote.classList.toggle('hidden', isForceGuidelineEditable());
     }
     setGuidelineEditError('');
+    ['annotator', 'reviewer'].forEach(function(role) {
+      setGuidelineTextError(role, '');
+      renderGuidelineRejected(role, []);
+    });
     renderGuidelineFileList('annotator');
     renderGuidelineFileList('reviewer');
   }
@@ -8596,9 +8685,17 @@ function interpolate(template, payload) {
     var rejected = [];
     Array.prototype.forEach.call(fileList, function(file) {
       var type = getGuidelineFileType(file.name);
-      /* §標記說明 第 7 條（#766 A3）：格式不符就擋下，並說出是哪個檔。 */
-      if (allow.indexOf(type) === -1) {
-        rejected.push(file.name);
+      /* §標記說明 第 7 條（#766 A3、E2）：格式、大小、數量不合就擋下，並說出是哪個檔。
+         空檔當成格式不支援，和新增任務相同。 */
+      var reason = '';
+      if (allow.indexOf(type) === -1 || file.size === 0) reason = 'Format';
+      else if (file.size > GUIDELINE_LIMITS.fileMb * 1024 * 1024) reason = 'Size';
+      else if (state.guidelineDraft[filesKey].length >= GUIDELINE_LIMITS.fileCount) reason = 'Count';
+      if (reason) {
+        rejected.push(interpolate(t('guidelineRejected' + reason), {
+          name: file.name,
+          max: reason === 'Size' ? GUIDELINE_LIMITS.fileMb : GUIDELINE_LIMITS.fileCount,
+        }));
         return;
       }
       var url = null;
@@ -8607,12 +8704,12 @@ function interpolate(template, payload) {
       var entry = { name: file.name, type: type, url: url, blobKey: blobKey };
       if (url) GUIDELINE_BLOB_URLS[blobKey] = url;
       state.guidelineDraft[filesKey].push(entry);
-      /* #766 A2：blob: 網址只活在這一頁。檔案本身另存進 IndexedDB（以 blobKey 為鍵），
-         不設大小上限；儲存會等這些寫入完成，重新整理後再由它重建網址。 */
+      /* #766 A2：blob: 網址只活在這一頁。檔案本身另存進 IndexedDB（以 blobKey 為鍵）；
+         儲存會等這些寫入完成，重新整理後再由它重建網址。 */
       state.guidelinePendingWrites = (state.guidelinePendingWrites || []).concat([putGuidelineBlob(blobKey, file)]);
       markGuidelineDirty();
     });
-    if (rejected.length) setGuidelineEditError(interpolate(t('guidelineFileTypeInvalid'), { name: rejected.join('、') }));
+    renderGuidelineRejected(role, rejected);
     renderGuidelineFileList(role);
   }
 
@@ -8661,6 +8758,7 @@ function interpolate(template, payload) {
 
   function saveGuidelineEdit() {
     if (!isGuidelineEditable() || !state.guidelineDraft) return;
+    if (!validateGuidelineTexts()) return;
     /* 附件還在寫進 IndexedDB 時先等它們完成，再寫中繼資料；寫不進去（瀏覽器不給
        IndexedDB）的附件照舊只在這一次開得起來，不會擋下儲存。 */
     if (state.guidelineAwaitingWrites) return;
@@ -8760,6 +8858,7 @@ function interpolate(template, payload) {
         textInput.addEventListener('input', function(event) {
           if (!state.guidelineDraft) return;
           state.guidelineDraft[config.textKey] = event.target.value;
+          setGuidelineTextError(config.role, '');
           markGuidelineDirty();
         });
         textInput.dataset.guidelineBound = 'true';
@@ -9386,7 +9485,8 @@ function interpolate(template, payload) {
       tdStatus.appendChild(statusBadge);
       tr.appendChild(tdStatus);
       tr.appendChild(tdWithClass(member.joinedAt));
-      tr.appendChild(tdWithClass(member.lastActive));
+      /* W10（#766 clarification Q11）：沒有值寫「—」；舊的瀏覽器儲存可能還留著 `-`。 */
+      tr.appendChild(tdWithClass(member.lastActive && member.lastActive !== '-' ? member.lastActive : '—'));
 
       var tdActions = document.createElement('td');
       var wrap = document.createElement('div');
@@ -9556,7 +9656,7 @@ function interpolate(template, payload) {
       taskRole: role,
       status: 'active',
       joinedAt: '2026-04-21 10:25',
-      lastActive: '-',
+      lastActive: '',
     });
     syncPlatformTaskCount(user.email, wasActive);
     persistTaskMembers();
@@ -9565,11 +9665,11 @@ function interpolate(template, payload) {
     renderMemberManagement();
   }
 
-  function appendMemberSearchMessageRow(tbody, message, withRetry) {
+  function appendMemberSearchMessageRow(tbody, message, withRetry, colSpan) {
     var tr = document.createElement('tr');
     tr.className = 'empty-state-row';
     var td = document.createElement('td');
-    td.colSpan = 5;
+    td.colSpan = colSpan || 5;
     td.className = 'empty-state-td';
     var box = document.createElement('div');
     box.className = 'empty-state empty-state-cell';
@@ -9707,21 +9807,21 @@ function interpolate(template, payload) {
     if (!input || !roleSelect) return;
     if (isMailServiceOff()) return;
     var email = String(input.value || '').trim().toLowerCase();
-    setInviteError('');
+    clearInviteError();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      showToast(t('errMemberInviteEmail'), true);
+      setInviteError('errMemberInviteEmail', roleSelect.value);
       return;
     }
     /* §成員管理 第 10 條（#766 D2）：同一個 Email、同一個角色才算重複；他已經有別的
        角色不算。 */
     if (memberHoldsRole(email, roleSelect.value)) {
-      showToast(t('errMemberDuplicate'), true);
+      setInviteError('errMemberDuplicateTpl', roleSelect.value);
       return;
     }
     /* 畫面 8：寄送失敗「邀請沒有寄出，請稍後再試。」並保留已填內容（原型以
        `?sim_invite_error=1` 重現）。 */
     if (new URLSearchParams(window.location.search).get('sim_invite_error') === '1') {
-      setInviteError(t('memberInviteFailed'));
+      setInviteError('memberInviteFailed', roleSelect.value);
       return;
     }
     /* This invited-member path is currently unreachable: invited status
@@ -9738,7 +9838,7 @@ function interpolate(template, payload) {
       taskRole: roleSelect.value,
       status: 'invited',
       joinedAt: '2026-04-21 10:30',
-      lastActive: '-',
+      lastActive: '',
     });
     input.value = '';
     persistTaskMembers();
@@ -9747,11 +9847,26 @@ function interpolate(template, payload) {
     renderMemberManagement();
   }
 
-  function setInviteError(message) {
-    var error = document.getElementById('memberInviteError');
-    if (!error) return;
-    error.textContent = message;
-    error.classList.toggle('show', Boolean(message));
+  /* W6（#766 clarification Q11，UXC-04、UXC-05）：格式、重複、寄送失敗共用輸入框下方這
+     一行，焦點回到輸入框；改了電子郵件或角色就清掉。存的是字串鍵，切換語言會跟著換。 */
+  function setInviteError(key, role) {
+    state.memberInviteError = { key: key, role: role };
+    renderInviteError();
+    var input = document.getElementById('memberInviteEmailInput');
+    if (input) input.focus();
+  }
+
+  function clearInviteError() {
+    state.memberInviteError = null;
+    renderInviteError();
+  }
+
+  function renderInviteError() {
+    var current = state.memberInviteError;
+    showSamplingFieldError('memberInviteEmailInput', 'memberInviteError',
+      current ? interpolate(t(current.key), { role: getTaskRoleLabel(current.role) }) : '');
+    var input = document.getElementById('memberInviteEmailInput');
+    if (input) input.setAttribute('aria-invalid', current ? 'true' : 'false');
   }
 
   /* §成員管理 第 30 條（Q77）：這個部署沒有設定寄信服務，沿用帳號頁的 `sim_no_mail=1`。 */
@@ -9788,6 +9903,8 @@ function interpolate(template, payload) {
     var who = isReviewer ? 'Reviewer' : 'Annotator';
     var parts = [t('memberAction' + verb + who + 'Kept')];
     if (pending > 0) parts.push(interpolate(t('memberAction' + verb + who + 'PendingTpl'), { n: pending }));
+    /* W7（#766 clarification Q5，§審核設定 第 16 條）：沒有待審時，名單後果另起一句。 */
+    else if (type === 'remove' && isReviewer) parts.push(t('memberActionRemoveReviewerOffRoster'));
     parts.push(t('memberAction' + verb + who + 'After'));
     if (type === 'disable' && member.status === 'active' && !isReviewer && member.taskRole === 'annotator' &&
         getActiveAnnotatorMembers().length - 1 < Number(TASK_DATA.minAnnotators)) {
@@ -9961,7 +10078,10 @@ function interpolate(template, payload) {
     setText('exceptionPoolText', interpolate(t('exceptionPoolTpl'), { count: REVIEW_POOLS_DERIVED.pendingExceptions.length }));
 
     while (body.firstChild) body.removeChild(body.firstChild);
-    getActiveReviewerMembers().forEach(function(member) {
+    var activeReviewers = getActiveReviewerMembers();
+    /* W8（#766 clarification Q11）：沒有啟用中的審核員時寫一列說明，不留空白表身。 */
+    if (!activeReviewers.length) appendMemberSearchMessageRow(body, t('reviewAssignmentEmpty'), false, 4);
+    activeReviewers.forEach(function(member) {
       var load = getReviewWorkload(member.id);
       var tr = document.createElement('tr');
 
@@ -10004,6 +10124,7 @@ function interpolate(template, payload) {
       noMailNote.textContent = t('memberInviteNoMail');
       noMailNote.classList.toggle('hidden', !mailOff);
     }
+    renderInviteError();
     syncUrlToViewState();
   }
 
@@ -13784,10 +13905,12 @@ function interpolate(template, payload) {
       }
     });
 
-    on('riskModal', 'click', function(e) {
-      if (e.target.id === 'riskModal') {
-        closeRiskModal();
-      }
+    /* W5（#766 clarification Q11，UXC-10）：關掉隔離與成員確認兩個視窗點遮罩不關。
+       只擋下遮罩的 mousedown，焦點才會留在視窗裡，`Esc` 照樣等同「取消」。 */
+    ['riskModal', 'memberActionModal'].forEach(function(id) {
+      on(id, 'mousedown', function(e) {
+        if (e.target.id === id) e.preventDefault();
+      });
     });
 
     on('noChangeCheckbox', 'change', syncNoChangeFields);
@@ -13828,12 +13951,6 @@ function interpolate(template, payload) {
       executeMemberAction();
     });
 
-    on('memberActionModal', 'click', function(e) {
-      if (e.target.id === 'memberActionModal') {
-        closeMemberActionModal();
-      }
-    });
-
     var memberSearchInput = document.getElementById('memberSearchInput');
     if (memberSearchInput) {
       memberSearchInput.addEventListener('input', function() {
@@ -13857,6 +13974,7 @@ function interpolate(template, payload) {
 
     var memberInviteEmailInput = document.getElementById('memberInviteEmailInput');
     if (memberInviteEmailInput) {
+      memberInviteEmailInput.addEventListener('input', clearInviteError);
       memberInviteEmailInput.addEventListener('keydown', function(e) {
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -13864,6 +13982,8 @@ function interpolate(template, payload) {
         }
       });
     }
+
+    on('memberInviteRoleSelect', 'change', clearInviteError);
 
     var memberPrevPageBtn = document.getElementById('memberPrevPageBtn');
     if (memberPrevPageBtn) {
