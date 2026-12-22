@@ -1,5 +1,7 @@
 # Clarification
 
+> **狀態更正（2026-12-22）**：D1–D8 依維護者 2026-12-09 的授權成立，都已實作；D1、D2 由 #1012 完成，D7 的兩個抽屜現在對 Esc 的處理相同。沒有逐題確認。
+
 ## 檢查範圍
 
 - **模式**：關卡模式，檢查 `system-analysis.md`、`system-design.md`、`ui-design.md`、`api-contract.md`、`proposal.md`（分支 `refactor/admin-review-refactors`，`108827b3`）。specs、design、tasks 尚未產生，相關檢查項標「後續產物」。

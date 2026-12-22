@@ -1,5 +1,7 @@
 # UI Design
 
+> **狀態更正（2026-12-22）**：本文寫「待維護者確認」的項目已經裁定，結果與依據見下方「已核可例外」一節。文案表標「待維護者確認」的字面由[維護者 2026-12-22 的裁定](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949)第 6 題核可照用。
+
 規格 03-03 任務詳情的第一張子卡：進入任務詳情、共用任務標頭、六個分頁的外殼、概覽、網址與畫面狀態同步、載入中／載入失敗／找不到／無權限，以及 375、768、1440 三種寬度。設定、成員管理、標記進度、標記結果、工時紀錄五個分頁的內容不在本次，內容區暫時只放一句說明（clarification Q3）。
 
 畫面長相以 `design/prototype/pages/task-management/task-detail.html`（#1093 同步後，交付包 `a5804ff2`）與 `task-detail.panels/overview.html` 為準；元件與狀態以 `design/system/` 為準。這一頁**不是凍結頁**，與原型不同、又沒有有效依據的地方列在「待決問題」，裁定後要改原型的列在「原型同步備註」，不列成已核可例外。
@@ -236,9 +238,12 @@ TaskDetailPage                       pages/task-management-task-detail/task-deta
 | E1   | 找不到、無權限   | 原型的 `#taskNotFound`、`#taskForbidden` 帶 `role="alert"`；前端不加，改成到達時焦點移到卡片標題（h2），容器同原型的 Card | `design/system/design-gaps.md` G-67（#721 clarification Q7，2026-11-27 已裁定）。註：G-67 本身是主 session 依維護者 2026-11-27 的授權採建議所做的決定，維護者可覆核 |
 | E2   | 概覽「目前回合」 | 沒有回合時原型寫 `-`（`task-detail.html:6720`），前端寫 `—`                                                               | 規格 03-03 §邊界情況「任務還是草稿、一個試標回合都還沒有」與 S56「目前回合與最新 IAA 顯示 `—`」                                                                     |
 
-### 待維護者確認
+以下原由主 session 依維護者 2026-12-16 晚間「全部依照建議處理」的概括授權，在 `clarification.md`（`2042d976`）裁定，現在的依據：
 
-以下都由主 session 依維護者 2026-12-16 晚間「全部依照建議處理」的概括授權，在 `clarification.md`（`2042d976`）裁定；不擋合併，PR 本文與 issue 留言列出，維護者事後確認。
+- W1–W4：暫時的差異，做完即消失。W1 的設定與成員管理已由 #764、#766 完成，其餘屬 #770、#771；W2、W3 屬 [#1146](https://github.com/label-suite/label-suite/issues/1146)、[#1147](https://github.com/label-suite/label-suite/issues/1147)，W4 屬 [#1146](https://github.com/label-suite/label-suite/issues/1146)、[#1145](https://github.com/label-suite/label-suite/issues/1145)
+- W5：維護者 2026-12-17 在 [#1111](https://github.com/label-suite/label-suite/issues/1111) 確認；W5–W7 的原型已由 #1111 同步，兩邊一致
+- W8、W10：`docs/development/rules/frontend-agent-rules.mdx` F6 的取值通則
+- W9：[維護者 2026-12-22 的裁定](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949)第 4 題，接受現狀
 
 | 編號 | 區塊                                         | 與原型的差異                                                                                                                                                         | 偏離原型的理由                                                                                                                                            | 裁定者與日期                              |
 | :--- | :------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------- |
