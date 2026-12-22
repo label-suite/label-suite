@@ -39,8 +39,8 @@
 
 ## 3. 已標記清單的列與兩處「刪除」鈕
 
-- [ ] 3.1 先寫失敗的元件測試，再改 `MarkedSpanList`（D5）：列的底色、無框、內距、字級與行高；類型徽章的圓角、字重、內距；位置用等寬字（`font-mono`）；「刪除」鈕改為 `variant="error-outline" size="2xs"`；一次只刪一筆、名稱「刪除」、沒有標記時不畫清單與標題、長文字單行加刪節號、清單最高 160px 不變；高度（列高 35px、「刪除」鈕 27px）jsdom 量不到，由第 5 組的 E2E 證明，這裡只斷言 class。目標值見 ui-design §差異總表的清單各列。路徑：`frontend/src/features/task-management/task-new/label-config/preview/marked-span-list.tsx`、新增 `frontend/src/features/task-management/task-new/label-config/preview/marked-span-list.test.tsx` [@frontend-developer]
-- [ ] 3.2 先寫失敗的元件測試，再改 `RelationBuilder` 的三元組列（D7）：「刪除」鈕改為 `error-outline` 加 `2xs`，與清單的變體尺寸相同；該列容器加垂直置中對齊，使「刪除」鈕與「類型」鈕同列置中；除此之外的 class 與 DOM 不變，沒有三元組時仍顯示「（尚無三元組，請從上方新增）」且沒有「刪除」鈕。路徑：`frontend/src/features/task-management/task-new/label-config/preview/relation-builder.tsx`、`frontend/src/features/task-management/task-new/label-config/preview/relation-preview.test.tsx`（既有，補斷言） [@frontend-developer]
+- [x] 3.1 先寫失敗的元件測試，再改 `MarkedSpanList`（D5）：列的底色、無框、內距、字級與行高；類型徽章的圓角、字重、內距；位置用等寬字（`font-mono`）；「刪除」鈕改為 `variant="error-outline" size="2xs"`；一次只刪一筆、名稱「刪除」、沒有標記時不畫清單與標題、長文字單行加刪節號、清單最高 160px 不變；高度（列高 35px、「刪除」鈕 27px）jsdom 量不到，由第 5 組的 E2E 證明，這裡只斷言 class。目標值見 ui-design §差異總表的清單各列。路徑：`frontend/src/features/task-management/task-new/label-config/preview/marked-span-list.tsx`、新增 `frontend/src/features/task-management/task-new/label-config/preview/marked-span-list.test.tsx` [@frontend-developer]
+- [x] 3.2 先寫失敗的元件測試，再改 `RelationBuilder` 的三元組列（D7）：「刪除」鈕改為 `error-outline` 加 `2xs`，與清單的變體尺寸相同；該列容器加垂直置中對齊，使「刪除」鈕與「類型」鈕同列置中；除此之外的 class 與 DOM 不變，沒有三元組時仍顯示「（尚無三元組，請從上方新增）」且沒有「刪除」鈕。路徑：`frontend/src/features/task-management/task-new/label-config/preview/relation-builder.tsx`、`frontend/src/features/task-management/task-new/label-config/preview/relation-preview.test.tsx`（既有，補斷言） [@frontend-developer]
 
 ## 4. 原文塊與整合預覽的白底內框
 
