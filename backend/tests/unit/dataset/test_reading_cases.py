@@ -90,7 +90,7 @@ def _paths() -> Iterator[tuple[list[str | int], str]]:
 
 @pytest.mark.parametrize(("source", "expected"), list(_paths()))
 def test_the_record_path_is_an_rfc_6901_pointer(source: list[str | int], expected: str) -> None:
-    """[05-03-S66] The path of a nested source is written the RFC 6901 way."""
+    """The path of a nested source is written the RFC 6901 way."""
     assert record_path(source) == expected
 
 
