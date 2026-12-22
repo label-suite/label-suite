@@ -64,7 +64,7 @@ B：`--radius-md`、`--radius-full`，漸層用 `--color-border` 與 `--color-bo
 | `components-showcase#state-default` | 兩個 variant |
 | `account/profile`（`state-default`） | `profile.html` 共 49 處 |
 | `dashboard/dashboard#param-view-skeleton` | shimmer 變體（`dashboard.components.css:336`–`:346`），與正典逐字相同；#420 起兩份都改用 token，暗色那組漸層已刪 |
-| `dataset/dataset-analysis-detail`（`?s_state=loading`、`?q_state=loading`） | pulse 變體（`dataset-analysis-detail.html:219`–`:227`），多一個與共用指標同高的 `.tile`；容器帶 `role="status"`、`aria-busy` 與 `aria-label`「載入中」 |
+| `dataset/dataset-analysis-detail`（`?s_state=loading`、`?q_state=loading`） | pulse 變體（`dataset-analysis-detail.html:227`–`:235`），多一個與共用指標同高的 `.tile`；容器帶 `role="status"`、`aria-busy` 與 `aria-label`「載入中」 |
 | `dataset/dataset-analysis-list`（`?view=skeleton`） | shimmer 變體（`dataset-analysis-list.html:151`–`:161`），表頭下五列 `.skeleton-row`，灰條高度等於各欄真實內容；`#tableContainer` 帶 `aria-busy`，`#loadingStatus`（`role="status"`）讀出「載入中」 |
 | `task-management/task-detail`（載入中，交付包未列） | pulse 變體（`task-detail.html:90`–`:112`），與正典（`components-showcase.html:438` 起）逐字相同 |
 
