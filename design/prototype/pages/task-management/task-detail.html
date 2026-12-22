@@ -374,6 +374,9 @@
       padding: 2px;
       background: var(--color-white);
       gap: 2px;
+      /* D25（#1258）：回合很多時換行，不超出卡片。 */
+      flex-wrap: wrap;
+      max-width: 100%;
     }
     .ar-history-arrow { display: inline-flex; vertical-align: -1px; margin: 0 4px; }
     .stage-btn {
@@ -673,6 +676,15 @@
     html[data-theme="dark"] .page-size-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); }
     .member-table tbody tr:last-child td { border-bottom: none; }
     .member-name { font-weight: 700; }
+    .member-name .badge { margin-left: 6px; }
+    #progressEmptyState { margin-bottom: var(--space-md); }
+    /* 樣本編號不逐字斷行：表格在自己的框內左右捲。 */
+    #unassignedAnnotationBody td:nth-child(2) { min-width: 120px; }
+    #unassignedAnnotationBody td:nth-child(1),
+    #unassignedAnnotationBody td:nth-child(3),
+    #unassignedAnnotationBody td:nth-child(4) { white-space: nowrap; }
+    .assign-unavailable { min-width: 200px; font-size: 13px; color: var(--color-ink-muted); }
+    #excludeAssignmentTarget { font-weight: 600; color: var(--color-ink); overflow-wrap: anywhere; }
     .member-email { color: var(--color-text-soft); }
     .member-entry-grid {
       display: grid;
@@ -869,7 +881,9 @@
     .ar-expand-btn.expanded svg { transform: rotate(90deg); }
     .ar-id-cell { font-family: var(--font-mono); font-size: 12px; font-weight: 700; white-space: nowrap; }
     .ar-completed-cell { font-size: 12px; color: var(--color-text-soft); white-space: nowrap; }
-    .ar-summary-row .ar-summary-cell { vertical-align: top; }
+    .ar-summary-row td.ar-id-cell,
+    .ar-summary-row td.ar-completed-cell { white-space: nowrap; }
+    .ar-summary-row .ar-summary-cell { width: 40%; vertical-align: top; }
     .ar-summary-text {
       display: block;
       min-width: 260px;
@@ -881,6 +895,12 @@
       color: var(--color-ink);
       line-height: 1.7;
       margin: 0;
+      /* 一行截斷（D6）：文字不撐寬欄位，把表格推出捲動框。 */
+      width: 0;
+      min-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .ar-stage-cell {
       white-space: nowrap;
@@ -898,7 +918,12 @@
     }
     .annotator-detail-row { background: var(--color-slate-50); }
     .annotator-detail-row td { padding: 0 !important; border-bottom: 1px solid var(--color-border) !important; }
+    /* D12（#1258）：展開列貼著捲動框、寬度等於看得見的寬度，左右捲表格時不跟著跑。 */
+    #arTableSection .table-scroll { container-type: inline-size; }
     .annotator-detail-inner {
+      position: sticky;
+      left: 0;
+      width: 100cqi;
       padding: 8px 48px 8px 52px;
       border-top: 1px solid var(--color-border);
     }
@@ -922,6 +947,9 @@
     .result-tag-green { color: var(--color-success) !important; background: var(--color-success-bg) !important; border-color: var(--color-success-border) !important; }
     .result-tag-blue  { color: var(--color-info) !important; background: var(--color-info-bg) !important; border-color: var(--color-info-border) !important; }
     .result-tag-red   { color: var(--color-error) !important; background: var(--color-error-bg) !important; border-color: var(--color-error-border) !important; }
+    /* D15：「無法判定」不是一種答案，用中性色。 */
+    .result-tag-undetermined { color: var(--color-ink-muted); background: var(--color-slate-50); border-color: var(--color-border); font-family: inherit; }
+    .result-band-icon { display: inline-block; width: 12px; height: 12px; margin-left: 4px; vertical-align: -1px; }
     .annotator-meta {
       display: flex;
       align-items: center;
@@ -999,7 +1027,7 @@
     .leader-adjudication-answers dd { margin: 0; color: var(--color-ink); font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
     .leader-adjudication-choices { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
     .md-id-cell { font-family: var(--font-mono); font-size: 12px; font-weight: 700; white-space: nowrap; }
-    .md-text-cell { font-size: 13px; max-width: 280px; }
+    .member-table .md-text-cell { font-size: 13px; min-width: 200px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .md-chips { display: flex; flex-wrap: wrap; gap: 4px; }
     .md-chip { display: inline-block; padding: 2px 10px; border-radius: 9999px; font-size: 12px; background: var(--color-accent-bg); color: var(--color-accent); border: 1px solid var(--color-accent-border); white-space: nowrap; }
     .md-time-cell { font-size: 12px; color: var(--color-text-soft); white-space: nowrap; font-family: var(--font-mono); }
@@ -1049,6 +1077,7 @@
       .annotator-submitted-at {
         text-align: left;
       }
+      .ar-history-line { flex-wrap: wrap; padding-left: 0; }
       .toast-container { right: 12px; left: 12px; bottom: 96px; }
       .toast { width: 100%; }
     }
@@ -2223,10 +2252,11 @@
 </div>
 
 <!-- §未指派的標記作業 第 4–7 條（#770 G2，#1149）：排除無法撤回，先確認並填原因。 -->
-<div class="modal-overlay" id="excludeAssignmentModal" aria-hidden="true" role="alertdialog" aria-modal="true" aria-labelledby="excludeAssignmentTitle" aria-describedby="excludeAssignmentBody">
+<div class="modal-overlay" id="excludeAssignmentModal" aria-hidden="true" role="alertdialog" aria-modal="true" aria-labelledby="excludeAssignmentTitle" aria-describedby="excludeAssignmentBody excludeAssignmentTarget">
   <div class="modal">
     <h2 id="excludeAssignmentTitle"></h2>
     <p id="excludeAssignmentBody"></p>
+    <p id="excludeAssignmentTarget"></p>
     <div class="settings-edit-form">
       <div class="field-group">
         <label class="field-label" for="excludeAssignmentReasonInput"><span id="excludeAssignmentReasonLabel"></span><span class="required">*</span></label>
@@ -2734,8 +2764,10 @@
       reviewDisputedTpl: '爭議中 {count}{subject}',
       reviewPendingArbitrationTpl: '待仲裁 {count}{subject}',
       reviewExceptionTpl: '最終例外待處置 {count}{subject}',
-      reviewUnitCountSubject: ' · 審核單位數',
-      reviewOutputItemCountSubject: ' · 輸出項數',
+      reviewUnitCountSubject: ' 個審核單位',
+      reviewOutputItemCountSubject: ' 項',
+      reviewProgressNoData: '尚無審核資料',
+      progressRoundGroupAria: '選擇回合',
       finalExceptionPoolTpl: '最終例外池 · {count} 項待處置',
       finalExceptionPoolSubtitle: '仲裁裁定為「兩者皆非」且尚未收尾的爭議項，逐筆進入處置畫面決定最終結果，例外池清空前任務無法標記完成。',
       finalExceptionPoolEmptyText: '最終例外池已清空',
@@ -2793,7 +2825,6 @@
       thUnassignedReason: '原因',
       thUnassignedAssignTo: '指派給',
       thUnassignedActions: '操作',
-      unassignedSamplesTpl: '{count} 筆 · {sampleIds}',
       unassignedFromRemovedMember: '成員已移除',
       unassignedFromDisabledMember: '成員已停用',
       unassignedStageTrialTpl: '試標 R{round}',
@@ -2801,6 +2832,15 @@
       unassignedAssignBtn: '重新指派',
       unassignedExcludeBtn: '排除',
       unassignedNoActiveAnnotator: '沒有可指派的啟用中標記員',
+      unassignedAllHaveSample: '啟用中的標記員都已經有這筆樣本，可以改為排除。',
+      unassignedAssignToAriaTpl: '把 {item} 指派給',
+      unassignedAssignAriaTpl: '重新指派 {item}',
+      unassignedExcludeAriaTpl: '排除 {item}',
+      toastAssignmentReassignedTpl: '已把 {item} 重新指派給 {name}。',
+      toastAssignmentExcludedTpl: '已排除 {item}。',
+      toastAssignmentExcludedRoundEndTpl: '已排除 {item}，這一回合已結束，任務進入等待 IAA 確認。',
+      progressMemberDisabled: '已停用',
+      progressMemberRemoved: '已移除',
       unassignedRateSuffixTpl: '（未指派 {unassigned} 筆，已排除 {excluded} 筆）',
       excludeAssignmentTitle: '確定要排除這筆作業？',
       excludeAssignmentBody: '排除後這筆作業不計入完成率與標記分布統計，試標也不計入 IAA。排除無法撤回。',
@@ -2823,6 +2863,8 @@
       thProgressQuality: '品質旗標',
       thProgressDetails: '操作',
       memberDetailViewBtn: '查看細項',
+      memberDetailViewAriaTpl: '查看 {name} 的細項',
+      memberDetailCloseAria: '關閉標記細項',
       thDetailSampleId: '樣本 ID',
       thDetailTextPreview: '文本摘要',
       thDetailLabelResult: '標記結果',
@@ -2884,7 +2926,7 @@
       qualityInsufficient: '資料不足',
       progressSpeedUnit: '筆/小時',
       progressEtaNone: '-',
-      progressStageMetaTpl: '{completed}/{total}（{rate}%）',
+      progressStageMetaTpl: '{completed}/{total}（{rate}）',
       reviewerTabBlocked: '審核員無權限檢視成員管理，已導回概覽。',
       reviewerExceptionPoolBlocked: '審核員無權限檢視最終例外池，已導回概覽。',
       toastMemberUpdated: '成員設定已更新',
@@ -3010,6 +3052,14 @@
       arSeqExportBlockedTokenizerVersion: '所選切詞引擎缺少版本資訊，無法以詞為單位匯出，請改選其他引擎或改用字元單位。',
       arEmptyTitle: '尚無標記結果',
       arEmptyHint: '標記員送出標記後，結果將顯示於此。',
+      arFilteredEmptyTitle: '沒有符合篩選條件的樣本',
+      arFilteredEmptyHint: '請調整上方的篩選條件。',
+      arUndetermined: '無法判定',
+      arBandAbove: '高於範圍',
+      arBandBelow: '低於範圍',
+      arBandWithin: '在範圍內',
+      arExpandAriaTpl: '展開 {item}',
+      arCollapseAriaTpl: '收合 {item}',
     },
     en: {
       docTitle: 'Task Detail — Label Suite (Prototype)',
@@ -3295,7 +3345,7 @@
       statusLabel: {
         draft: 'Draft',
         dry_run_in_progress: 'Dry run in progress',
-        waiting_iaa_confirmation: 'Waiting for IAA confirmation',
+        waiting_iaa_confirmation: 'Awaiting IAA Confirmation',
         official_run_in_progress: 'Official run in progress',
         completed: 'Completed'
       },
@@ -3344,11 +3394,11 @@
       roundHistoryHint: 'Each round uses a fresh sample slice. An IAA below target does not block progress: you can start official work or run another trial round.',
       roundDecisionTitlePassedTpl: 'R{round} passed and official work can start',
       roundDecisionTitleFailedTpl: 'R{round} did not pass. Start official work or add another round',
-      roundDecisionTitleRoundActiveTpl: 'R{round} is in progress. It moves to Waiting for IAA confirmation once annotation, review, arbitration and exceptions are complete',
-      roundDecisionTitleRoundActiveNoNumber: 'The trial round is in progress. It moves to Waiting for IAA confirmation once annotation, review, arbitration and exceptions are complete',
+      roundDecisionTitleRoundActiveTpl: 'R{round} is in progress. It moves to Awaiting IAA Confirmation once annotation, review, arbitration and exceptions are complete',
+      roundDecisionTitleRoundActiveNoNumber: 'The trial round is in progress. It moves to Awaiting IAA Confirmation once annotation, review, arbitration and exceptions are complete',
       roundDecisionDescPassedTpl: 'The system will build the official pool from the remaining {count} unused items to avoid mixing with previous rounds.',
       roundDecisionDescFailedTpl: 'Only {used} items have been consumed by trials so far. The IAA result is advisory only -- you can start official work directly, or add trial round R{next} to draw a new sample.',
-      roundDecisionDescRoundActive: 'Annotation, review, arbitration and exceptions for this round aren\'t all complete yet, so adding the next round is unavailable. Once they are, the task moves to Waiting for IAA confirmation and you can decide the next step.',
+      roundDecisionDescRoundActive: 'Annotation, review, arbitration and exceptions for this round aren\'t all complete yet, so adding the next round is unavailable. Once they are, the task moves to Awaiting IAA Confirmation and you can decide the next step.',
       roundDecisionTitleUndeterminedTpl: 'R{round} outcome not yet determined',
       roundDecisionDescUncomputable: 'This round doesn\'t have enough annotations to compute agreement. You can start the official run directly, or add another trial round.',
       roundDecisionDescNoTarget: 'None of this task\'s output types has a target, so there is no pass or fail. You can start the official run directly, or add another trial round.',
@@ -3462,8 +3512,10 @@
       reviewDisputedTpl: 'Disputed {count}{subject}',
       reviewPendingArbitrationTpl: 'Pending arbitration {count}{subject}',
       reviewExceptionTpl: 'Final exceptions pending {count}{subject}',
-      reviewUnitCountSubject: ' · review unit count',
-      reviewOutputItemCountSubject: ' · output item count',
+      reviewUnitCountSubject: ' review units',
+      reviewOutputItemCountSubject: ' items',
+      reviewProgressNoData: 'No review data yet',
+      progressRoundGroupAria: 'Choose a round',
       finalExceptionPoolTpl: 'Final exception pool · {count} pending',
       finalExceptionPoolSubtitle: 'Items an arbiter voted "neither side" on, still unresolved. Resolve each one to reach a final value; the task cannot be marked complete until the pool is empty.',
       finalExceptionPoolEmptyText: 'Final exception pool is empty',
@@ -3502,14 +3554,13 @@
       trialBlockerDisputedTpl: '{count} review unit(s) are still disputed and need arbitration',
       trialBlockerDisputedNoData: 'No review data yet; every dispute must be arbitrated before this round can finish',
       unassignedAnnotationTitle: 'Unassigned annotation assignments',
-      unassignedAnnotationSubtitle: 'Unassigned trial work blocks Waiting for IAA confirmation; unassigned official work affects completion rate. Reassign it to an active annotator, or exclude it with an audit reason.',
+      unassignedAnnotationSubtitle: 'Unassigned trial work blocks Awaiting IAA Confirmation; unassigned official work affects completion rate. Reassign it to an active annotator, or exclude it with an audit reason.',
       thUnassignedStage: 'Stage / round',
       thUnassignedSamples: 'Samples',
       thUnassignedSource: 'Source member',
       thUnassignedReason: 'Reason',
       thUnassignedAssignTo: 'Assign to',
       thUnassignedActions: 'Actions',
-      unassignedSamplesTpl: '{count} items · {sampleIds}',
       unassignedFromRemovedMember: 'Member removed',
       unassignedFromDisabledMember: 'Member disabled',
       unassignedStageTrialTpl: 'Trial R{round}',
@@ -3517,6 +3568,15 @@
       unassignedAssignBtn: 'Reassign',
       unassignedExcludeBtn: 'Exclude',
       unassignedNoActiveAnnotator: 'No active annotator available',
+      unassignedAllHaveSample: 'Every active annotator already has this sample. You can exclude it instead.',
+      unassignedAssignToAriaTpl: 'Assign {item} to',
+      unassignedAssignAriaTpl: 'Reassign {item}',
+      unassignedExcludeAriaTpl: 'Exclude {item}',
+      toastAssignmentReassignedTpl: '{item} was reassigned to {name}.',
+      toastAssignmentExcludedTpl: '{item} was excluded.',
+      toastAssignmentExcludedRoundEndTpl: '{item} was excluded. The round has ended and the task is now Awaiting IAA Confirmation.',
+      progressMemberDisabled: 'Disabled',
+      progressMemberRemoved: 'Removed',
       unassignedRateSuffixTpl: ' (unassigned {unassigned}, excluded {excluded})',
       excludeAssignmentTitle: 'Exclude this assignment?',
       excludeAssignmentBody: 'An excluded assignment no longer counts toward the completion rate or the annotation distribution; a trial assignment does not count toward IAA either. Exclusion cannot be undone.',
@@ -3539,6 +3599,8 @@
       thProgressQuality: 'Quality flag',
       thProgressDetails: 'Actions',
       memberDetailViewBtn: 'View details',
+      memberDetailViewAriaTpl: "View {name}'s details",
+      memberDetailCloseAria: 'Close annotation details',
       thDetailSampleId: 'Sample ID',
       thDetailTextPreview: 'Text preview',
       thDetailLabelResult: 'Label result',
@@ -3600,7 +3662,7 @@
       qualityInsufficient: 'Insufficient Data',
       progressSpeedUnit: 'items/hour',
       progressEtaNone: '-',
-      progressStageMetaTpl: '{completed}/{total} ({rate}%)',
+      progressStageMetaTpl: '{completed}/{total} ({rate})',
       reviewerTabBlocked: 'Reviewers cannot access member management. Redirected to overview.',
       reviewerExceptionPoolBlocked: 'Reviewers cannot access the final exception pool. Redirected to overview.',
       toastMemberUpdated: 'Member setting updated',
@@ -3726,6 +3788,14 @@
       arSeqExportBlockedTokenizerVersion: 'The selected tokenizer engine is missing version information, so a word-level export cannot be produced. Choose a different engine or switch to character-level export.',
       arEmptyTitle: 'No annotation results yet',
       arEmptyHint: 'Results will appear here once annotators submit.',
+      arFilteredEmptyTitle: 'No samples match these filters',
+      arFilteredEmptyHint: 'Adjust the filters above.',
+      arUndetermined: 'Unable to determine',
+      arBandAbove: 'Above the range',
+      arBandBelow: 'Below the range',
+      arBandWithin: 'Within the range',
+      arExpandAriaTpl: 'Expand {item}',
+      arCollapseAriaTpl: 'Collapse {item}',
     }
   };
   /* Merge the shared task-config engine's Step 1/Step 2 i18n keys (chip labels,
@@ -3905,6 +3975,8 @@
         members: [
           { name: 'Alex Wang', role: 'annotator', completed: 14, pending: 0, avgSpeed: 20.1, lastSubmitted: '2026-05-01 14:22', quality: 'watch' },
           { name: 'Olivia Lin', role: 'annotator', completed: 13, pending: 0, avgSpeed: 18.8, lastSubmitted: '2026-05-01 13:45', quality: 'watch' },
+          /* D11（#1258）：Jason 已停用，但送出過，所以仍列著；標記員各列加起來等於已完成數。 */
+          { name: 'Jason Huang', role: 'annotator', completed: 13, pending: 0, avgSpeed: 19.2, lastSubmitted: '2026-05-01 12:58', quality: 'good' },
           { name: 'Iris Tsai', role: 'reviewer', completed: 13, pending: 0, avgSpeed: 19.5, lastSubmitted: '2026-05-01 14:10', quality: 'watch' },
         ],
       },
@@ -3919,15 +3991,18 @@
         remainingEta: '1天 8小時',
         remainingEtaEn: '1d 8h',
         members: [
-          { name: 'Alex Wang', role: 'annotator', completed: 30, pending: 10, avgSpeed: 24.2, lastSubmitted: '2026-04-21 09:45', quality: 'good' },
-          { name: 'Olivia Lin', role: 'annotator', completed: 28, pending: 12, avgSpeed: 21.7, lastSubmitted: '2026-04-21 09:36', quality: 'watch' },
+          { name: 'Alex Wang', role: 'annotator', completed: 30, pending: 17, avgSpeed: 24.2, lastSubmitted: '2026-04-21 09:45', quality: 'good' },
+          { name: 'Olivia Lin', role: 'annotator', completed: 28, pending: 19, avgSpeed: 21.7, lastSubmitted: '2026-04-21 09:36', quality: 'watch' },
+          { name: 'Jason Huang', role: 'annotator', completed: 26, pending: 0, avgSpeed: 20.9, lastSubmitted: '2026-04-20 16:08', quality: 'good' },
           { name: 'Iris Tsai', role: 'reviewer', completed: 26, pending: 14, avgSpeed: 20.8, lastSubmitted: '2026-04-21 09:20', quality: 'good' },
         ],
       },
     ],
+    /* `active`: these shared figures stand for an official run that has begun, so a
+       draft demo task still shows its unassigned official work (D13). */
     official: {
       id: 'official',
-      status: 'pending',
+      status: 'active',
       iaa: null,
       totalSamples: 1160,
       completedSamples: 0,
@@ -4023,6 +4098,8 @@
       roundId: 'r2',
       roundNum: 2,
       sampleIds: ['ASP-041', 'ASP-042', 'ASP-043', 'ASP-044'],
+      /* D3: active annotators who already hold another assignment of the sample. */
+      unavailableBySample: { 'ASP-042': ['user_olivia'], 'ASP-044': ['user_alex', 'user_olivia', 'user_derek'] },
       sourceMemberName: 'Jason Huang',
       sourceMemberEmail: 'jason.h@labelsuite.io',
       /* Jason is still on the roster as a disabled member. */
@@ -4047,7 +4124,23 @@
      entries (whose roundId: 'official' would otherwise leak a removed member's
      phantom ASP-1201~1203 rows into every official_run task). */
   var UNASSIGNED_ANNOTATION_ASSIGNMENTS_BY_TASK = { T014: [], T015: [], T016: [] };
-  var UNASSIGNED_ANNOTATION_ASSIGNMENTS = cloneData(DEFAULT_UNASSIGNED_ANNOTATION_ASSIGNMENTS);
+  /* D2 (#1258): one row is one assignment, i.e. one sample. Seeds and records
+     saved before this was so may still name several samples at once. */
+  function splitAssignmentsBySample(records) {
+    return cloneData(records).reduce(function(rows, record) {
+      if (record.sampleIds.length < 2) return rows.concat(record);
+      return rows.concat(record.sampleIds.map(function(sampleId) {
+        var row = Object.assign({}, record, {
+          assignmentId: record.assignmentId + '-' + sampleId.toLowerCase(),
+          sampleIds: [sampleId],
+          unavailableMemberIds: (record.unavailableBySample || {})[sampleId] || []
+        });
+        delete row.unavailableBySample;
+        return row;
+      }));
+    }, []);
+  }
+  var UNASSIGNED_ANNOTATION_ASSIGNMENTS = splitAssignmentsBySample(DEFAULT_UNASSIGNED_ANNOTATION_ASSIGNMENTS);
 
   var EXCLUDED_ANNOTATION_ASSIGNMENTS = [];
 
@@ -4144,6 +4237,8 @@
     mdPageSize: 20,
     mdRows: [],
     mdMember: null,
+    slotPage: 1,
+    slotPageSize: 20,
     wlPage: 1,
     wlPageSize: 20,
     /* ── Shared task-config engine (Step 1/Step 2 parity) state ──────
@@ -4322,11 +4417,11 @@
         sampleId: 'CLS-002', stage: 'official',
         textZh: '知名球星參與公益演唱會，體育與娛樂圈聯手募款關注兒童教育。',
         textEn: 'Famous athletes join charity concert, sports and entertainment sectors team up for children’s education.',
-        status: 'draft', completedAt: '2026-04-23',
+        status: 'draft', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { labels: ['體育', '娛樂'] }, submittedAt: '2026-04-23 09:00', reviewStatus: 'pending' },
           { annotator: '113450022', value: { labels: ['娛樂', '社會'] }, submittedAt: '2026-04-23 09:30', reviewStatus: 'disputed', reviews: [{ reviewer: 'dahua_lee', decision: 'modified', result: { labels: ['娛樂'] }, reviewedAt: '2026-04-23 11:12' }] },
-          { annotator: 'tony0950127', value: { labels: ['體育', '社會'] }, submittedAt: '2026-04-23 10:00', reviewStatus: 'pending' }
+          { annotator: 'tony0950127', value: { labels: ['體育', '社會'] }, submittedAt: '', reviewStatus: 'pending' }
         ]
       },
       {
@@ -4370,7 +4465,7 @@
         annotations: [
           { annotator: 'kioleemg12', value: { labels: ['科技', '健康'] }, submittedAt: '2026-05-01 09:10', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-05-01 10:05' }] },
           { annotator: '113450022', value: { labels: ['科技', '財經'] }, submittedAt: '2026-05-01 09:26', reviewStatus: 'disputed', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-05-01 10:12' }, { reviewer: 'dahua_lee', decision: 'modified', result: { labels: ['科技'] }, reviewedAt: '2026-05-01 10:40' }] },
-          { annotator: 'tony0950127', value: { labels: ['健康'] }, submittedAt: '2026-05-01 09:44', reviewStatus: 'pending' }
+          { annotator: 'tony0950127', value: { undetermined: true }, submittedAt: '2026-05-01 09:44', reviewStatus: 'pending' }
         ]
       }
   ];
@@ -4405,11 +4500,11 @@
         sampleId: 'VA-003', stage: 'official',
         textZh: '這款手機真的超出我的預期，螢幕效果非常清晰，電池也撐得久。',
         textEn: 'This phone exceeded my expectations with a clear display and long battery life.',
-        status: 'draft', completedAt: '2026-04-23',
+        status: 'draft', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { valence: 7, arousal: 4 }, submittedAt: '2026-04-23 14:00', reviewStatus: 'pending' },
           { annotator: '113450022', value: { valence: 8, arousal: 5 }, submittedAt: '2026-04-23 14:20', reviewStatus: 'pending' },
-          { annotator: 'tony0950127', value: { valence: 6.5, arousal: 3 }, submittedAt: '2026-04-23 14:40', reviewStatus: 'pending' }
+          { annotator: 'tony0950127', value: { valence: 6.5, arousal: 3 }, submittedAt: '', reviewStatus: 'pending' }
         ]
       },
       {
@@ -4442,7 +4537,7 @@
         annotations: [
           { annotator: 'kioleemg12', value: { valence: 2, arousal: 7 }, submittedAt: '2026-05-02 11:08', reviewStatus: 'pending' },
           { annotator: '113450022', value: { valence: 3, arousal: 6 }, submittedAt: '2026-05-02 11:22', reviewStatus: 'finalized', reviews: [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: '2026-05-02 17:30' }] },
-          { annotator: 'tony0950127', value: { valence: 2, arousal: 7.5 }, submittedAt: '2026-05-02 11:37', reviewStatus: 'disputed', reviews: [{ reviewer: 'dahua_lee', decision: 'modified', result: { valence: 2, arousal: 7 }, reviewedAt: '2026-05-02 13:15' }] }
+          { annotator: 'tony0950127', value: { undetermined: true }, submittedAt: '2026-05-02 11:37', reviewStatus: 'disputed', reviews: [{ reviewer: 'dahua_lee', decision: 'modified', result: { valence: 2, arousal: 7 }, reviewedAt: '2026-05-02 13:15' }] }
         ]
       }
   ];
@@ -4474,11 +4569,11 @@
         sampleId: 'ASP-003', stage: 'official',
         textZh: '鍵盤手感紮實，觸控板也夠大，但散熱風扇聲音明顯。',
         textEn: 'The keyboard feels solid and the touchpad is spacious, though the fan is loud.',
-        status: 'draft', completedAt: '2026-04-27',
+        status: 'draft', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { aspects: ['鍵盤', '觸控板', '散熱'] }, submittedAt: '2026-04-27 15:00', reviewStatus: 'pending' },
           { annotator: '113450022', value: { aspects: ['觸控板', '散熱'] }, submittedAt: '2026-04-27 15:16', reviewStatus: 'disputed', reviews: [{ reviewer: 'dahua_lee', decision: 'modified', result: { aspects: ['觸控板'] }, reviewedAt: '2026-04-27 16:20' }] },
-          { annotator: 'tony0950127', value: { aspects: ['鍵盤', '散熱'] }, submittedAt: '2026-04-27 15:34', reviewStatus: 'pending' }
+          { annotator: 'tony0950127', value: { aspects: ['鍵盤', '散熱'] }, submittedAt: '', reviewStatus: 'pending' }
         ]
       },
       {
@@ -4543,11 +4638,11 @@
         sampleId: 'RE-003', stage: 'official',
         textZh: '流感疫苗降低重症風險，但高燒患者仍需追蹤。',
         textEn: 'Flu vaccines reduce severe risk, but high-fever patients still need follow-up.',
-        status: 'draft', completedAt: '2026-04-29',
+        status: 'draft', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { resultText: '(DRUG:流感疫苗)→reduces→(RISK:重症風險)' }, submittedAt: '2026-04-29 16:02', reviewStatus: 'pending' },
           { annotator: '113450022', value: { resultText: '(DRUG:流感疫苗)→reduces→(RISK:重症風險)' }, submittedAt: '2026-04-29 16:18', reviewStatus: 'pending' },
-          { annotator: 'tony0950127', value: { resultText: '(SYMP:高燒)→indicates→(ACTION:追蹤)' }, submittedAt: '2026-04-29 16:36', reviewStatus: 'pending' }
+          { annotator: 'tony0950127', value: { resultText: '(SYMP:高燒)→indicates→(ACTION:追蹤)' }, submittedAt: '', reviewStatus: 'pending' }
         ]
       },
       {
@@ -4612,10 +4707,10 @@
         sampleId: 'SP-003', stage: 'official',
         textZh: '句子 A：新政策預計明年上路。句子 B：政策細節仍待行政院公布。',
         textEn: 'Sentence A: The new policy is expected to launch next year. Sentence B: Details are still pending cabinet release.',
-        status: 'draft', completedAt: '2026-04-26',
+        status: 'draft', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { label: '中立' }, submittedAt: '2026-04-26 11:00', reviewStatus: 'pending' },
-          { annotator: '113450022', value: { label: '中立' }, submittedAt: '2026-04-26 11:14', reviewStatus: 'pending' },
+          { annotator: '113450022', value: { label: '中立' }, submittedAt: '', reviewStatus: 'pending' },
           { annotator: 'tony0950127', value: { label: '蘊含' }, submittedAt: '2026-04-26 11:28', reviewStatus: 'disputed', reviews: [{ reviewer: 'dahua_lee', decision: 'modified', result: { label: '中立' }, reviewedAt: '2026-04-26 13:00' }] }
         ]
       },
@@ -4681,11 +4776,11 @@
         sampleId: 'NER-003', stage: 'official',
         textZh: '衛生福利部長薛瑞元出席世界衛生大會，代表台灣宣導健康政策。',
         textEn: 'Minister Hsueh Jui-yuan attended the World Health Assembly on behalf of Taiwan.',
-        status: 'draft', completedAt: '2026-04-28',
+        status: 'draft', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: '衛生福利部' }, { type: 'PER', text: '薛瑞元' }] }, submittedAt: '2026-04-28 13:04', reviewStatus: 'pending' },
           { annotator: '113450022', value: { entities: [{ type: 'ORG', text: '世界衛生大會' }, { type: 'LOC', text: '台灣' }] }, submittedAt: '2026-04-28 13:18', reviewStatus: 'disputed', reviews: [{ reviewer: 'dahua_lee', decision: 'modified', result: { entities: [{ type: 'ORG', text: '世界衛生大會' }] }, reviewedAt: '2026-04-28 14:30' }] },
-          { annotator: 'tony0950127', value: { entities: [{ type: 'PER', text: '薛瑞元' }, { type: 'ORG', text: '衛生福利部' }] }, submittedAt: '2026-04-28 13:34', reviewStatus: 'pending' }
+          { annotator: 'tony0950127', value: { entities: [{ type: 'PER', text: '薛瑞元' }, { type: 'ORG', text: '衛生福利部' }] }, submittedAt: '', reviewStatus: 'pending' }
         ]
       },
       {
@@ -4759,11 +4854,11 @@
         sampleId: 'NER-003', stage: 'official',
         textZh: '衛生福利部長薛瑞元出席世界衛生大會，代表台灣宣導健康政策。',
         textEn: 'Minister Hsueh Jui-yuan attended the World Health Assembly on behalf of Taiwan.',
-        status: 'draft', completedAt: '2026-04-28',
+        status: 'draft', completedAt: '',
         annotations: [
           { annotator: 'kioleemg12', value: { entities: [{ type: 'ORG', text: '衛生福利部' }, { type: 'PER', text: '薛瑞元' }], spans: [{ start: 0, end: 5, label: 'ORG' }, { start: 6, end: 9, label: 'PER' }] }, submittedAt: '2026-04-28 13:04', reviewStatus: 'pending' },
           { annotator: '113450022', value: { entities: [{ type: 'ORG', text: '世界衛生大會' }, { type: 'LOC', text: '台灣' }], spans: [{ start: 11, end: 17, label: 'ORG' }, { start: 20, end: 22, label: 'LOC' }] }, submittedAt: '2026-04-28 13:18', reviewStatus: 'disputed', reviews: [{ reviewer: 'dahua_lee', decision: 'modified', result: { spans: [{ start: 11, end: 17, label: 'ORG' }] }, reviewedAt: '2026-04-28 14:30' }] },
-          { annotator: 'tony0950127', value: { entities: [{ type: 'PER', text: '薛瑞元' }, { type: 'ORG', text: '衛生福利部' }], spans: [{ start: 6, end: 9, label: 'PER' }, { start: 0, end: 5, label: 'ORG' }] }, submittedAt: '2026-04-28 13:34', reviewStatus: 'pending' }
+          { annotator: 'tony0950127', value: { entities: [{ type: 'PER', text: '薛瑞元' }, { type: 'ORG', text: '衛生福利部' }], spans: [{ start: 6, end: 9, label: 'PER' }, { start: 0, end: 5, label: 'ORG' }] }, submittedAt: '', reviewStatus: 'pending' }
         ]
       },
       {
@@ -4854,7 +4949,8 @@
     return cloneData(samples).map(function(sample) {
       sample.annotations.forEach(function(annotation, index) {
         var original = annotation.value;
-        annotation.value = original ? map(original, null, sample, index) : null;
+        /* D15 (#1258): "unable to determine" carries no answer to re-shape. */
+        annotation.value = original && !original.undetermined ? map(original, null, sample, index) : original;
         (annotation.reviews || []).forEach(function(review) {
           if (review.result) review.result = map(review.result, original, sample, index);
         });
@@ -4957,10 +5053,10 @@
     return answers;
   }
 
-  function buildReviewFlowResultValue(outputTypes, answers) {
+  function buildReviewFlowResultValue(outputTypes, answers, bypass) {
     return {
       outputAnswers: outputTypes.map(function(outKey) {
-        return { outKey: outKey, answer: answers[outKey] };
+        return { outKey: outKey, answer: answers[outKey], undetermined: Boolean(bypass && bypass[outKey]) };
       })
     };
   }
@@ -5008,7 +5104,7 @@
     })[0] || reviewerSubmissions[0];
     var annotation = {
       annotator: unit.annotatorId,
-      value: buildReviewFlowResultValue(outputTypes, annotatorAnswers),
+      value: buildReviewFlowResultValue(outputTypes, annotatorAnswers, (annotatorSubmission || {}).previewBypass),
       submittedAt: data.getSampleSubmittedAt(taskId, 'annotator', runType, unit.sampleId, identity) || '',
       reviewStatus: unit.status || 'pending',
       reviews: []
@@ -5092,19 +5188,19 @@
   });
 
   var MEMBER_ANNOTATOR_MAP = {
-    T001: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Iris Tsai': 'tony0950127' },
+    T001: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
     T002: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Derek Yeh': 'tony0950127' },
-    T003: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Iris Tsai': 'tony0950127' },
-    T004: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Iris Tsai': 'tony0950127' },
+    T003: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
+    T004: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
     /* #1149 G5: the other output types, so the detail of each can be opened. */
-    T005: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022' },
-    T006: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022' },
-    T007: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022' },
-    T008: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022' },
-    T009: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022' },
-    T010: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022' },
-    T011: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022' },
-    T012: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022' },
+    T005: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
+    T006: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
+    T007: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
+    T008: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
+    T009: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
+    T010: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
+    T011: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
+    T012: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
     T014: { 'Alex Wang': 'kioleemg12' },
     T015: { 'Alex Wang': 'kioleemg12' },
     T016: { 'Alex Wang': 'kioleemg12' }
@@ -5396,7 +5492,7 @@ function interpolate(template, payload) {
        checked before that shared fallback so a profile opting in (T013,
        T018) gets its own real scope instead of another task's data. */
     ANNOTATION_PROGRESS = cloneData(ANNOTATION_PROGRESS_BY_TASK[resolvedId] || (profile && profile.annotationProgress) || DEFAULT_ANNOTATION_PROGRESS);
-    UNASSIGNED_ANNOTATION_ASSIGNMENTS = cloneData(UNASSIGNED_ANNOTATION_ASSIGNMENTS_BY_TASK[resolvedId] || (profile && profile.unassignedAssignments) || DEFAULT_UNASSIGNED_ANNOTATION_ASSIGNMENTS);
+    UNASSIGNED_ANNOTATION_ASSIGNMENTS = splitAssignmentsBySample(UNASSIGNED_ANNOTATION_ASSIGNMENTS_BY_TASK[resolvedId] || (profile && profile.unassignedAssignments) || DEFAULT_UNASSIGNED_ANNOTATION_ASSIGNMENTS);
     WORK_LOG_ENTRIES = cloneData(WORK_LOG_ENTRIES_BY_TASK[resolvedId] || (profile && profile.workLogEntries) || DEFAULT_WORK_LOG_ENTRIES);
     if (!TASK_NOT_FOUND) restorePersistedTaskMembers(resolvedId);
     if (listEntry) {
@@ -5589,7 +5685,8 @@ function interpolate(template, payload) {
      guard -- not the URL -- decides the rendered tab (FR-019 (5)).
 
      Deliberately absent (FR-019 (1), last clause): the overview run-control
-     sub-tab, the export-history dialog page and the member drill-down page. */
+     sub-tab and the export-history dialog page. The member drill-down and the
+     unassigned list are in the address since #1258 (D17). */
   function collectViewStateValues(records, key) {
     var seen = {};
     var values = ['all'];
@@ -5642,6 +5739,13 @@ function interpolate(template, payload) {
     { param: 'ap_sort', field: 'progressSort', type: 'enum',
       values: function() { return Object.keys(PROGRESS_SORT_COMPARATORS); },
       def: function() { return DEFAULT_PROGRESS_SORT; } },
+    /* D17（#1258）：打開的細項與未指派清單的頁碼。人只放識別碼，不放姓名（第 9 條）。
+       排在 ap_stage 後面：認不認得這個人，看的是選中的回合。 */
+    { param: 'ap_member', field: 'mdMember', type: 'enum', values: getProgressDetailMemberIds, def: constantDefault(null) },
+    { param: 'ap_member_page', field: 'mdPage', type: 'page', values: null, def: constantDefault(1) },
+    { param: 'ap_member_limit', field: 'mdPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
+    { param: 'ap_slot_page', field: 'slotPage', type: 'page', values: null, def: constantDefault(1) },
+    { param: 'ap_slot_limit', field: 'slotPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
     { param: 'ar_stage', field: 'arStage', type: 'enum',
       values: function() { return collectViewStateValues(getAnnotationResultsData(), 'stage'); },
       def: constantDefault('all') },
@@ -5679,9 +5783,10 @@ function interpolate(template, payload) {
     if (entry.type === 'date') return isRealDate(raw) ? raw : null;
     if (entry.type === 'limit') return /^[1-9][0-9]*$/.test(raw) && entry.values().indexOf(parseInt(raw, 10)) >= 0 ? parseInt(raw, 10) : null;
     if (entry.type === 'list') {
-      /* Annotator ids joined by commas; one unknown id makes the whole value invalid. */
-      var items = raw.split(',').filter(function(item, index, all) { return all.indexOf(item) === index; });
-      return items.every(function(item) { return entry.values().indexOf(item) >= 0; }) ? items : null;
+      /* Annotator ids joined by commas; an unknown id is dropped, the others stay (D16, #1258). */
+      return raw.split(',').filter(function(item, index, all) {
+        return all.indexOf(item) === index && entry.values().indexOf(item) >= 0;
+      });
     }
     return entry.values().indexOf(raw) >= 0 ? raw : null;
   }
@@ -5724,6 +5829,7 @@ function interpolate(template, payload) {
         if (entry.chosenField) state[entry.chosenField] = true;
       }
     });
+    if (!state.mdMember) closeMemberAnnotationDetail();
     /* 第 6 條：日期區間顛倒也是無效組合，兩端一起退回預設。 */
     if (state.workLogDateFrom && state.workLogDateTo && state.workLogDateFrom > state.workLogDateTo) {
       state.workLogDateFrom = '';
@@ -5980,8 +6086,8 @@ function interpolate(template, payload) {
     if (!TASK_MEMBERS.some(function(member) { return member.taskRole === 'project_leader'; })) {
       TASK_MEMBERS.unshift(cloneData(DEFAULT_PROJECT_LEADER_MEMBER));
     }
-    if (Array.isArray(members.unassignedAssignments)) UNASSIGNED_ANNOTATION_ASSIGNMENTS = cloneData(members.unassignedAssignments);
-    if (Array.isArray(members.excludedAssignments)) EXCLUDED_ANNOTATION_ASSIGNMENTS = cloneData(members.excludedAssignments);
+    if (Array.isArray(members.unassignedAssignments)) UNASSIGNED_ANNOTATION_ASSIGNMENTS = splitAssignmentsBySample(members.unassignedAssignments);
+    if (Array.isArray(members.excludedAssignments)) EXCLUDED_ANNOTATION_ASSIGNMENTS = splitAssignmentsBySample(members.excludedAssignments);
     if (members.annotationProgress && Array.isArray(members.annotationProgress.rounds)) {
       ANNOTATION_PROGRESS = cloneData(members.annotationProgress);
     }
@@ -6282,6 +6388,10 @@ function interpolate(template, payload) {
       }
     });
     setText('progressSummaryTitle', t('progressSummaryTitle'));
+    setText('reviewProgressNoData', t('reviewProgressNoData'));
+    setText('unassignedReadonlyNote', t('reviewerHint'));
+    document.getElementById('progressRoundPills').setAttribute('aria-label', t('progressRoundGroupAria'));
+    document.getElementById('memberDetailCloseBtn').setAttribute('aria-label', t('memberDetailCloseAria'));
 
     setText('progressMetricTotalLabel', t('progressMetricTotalLabel'));
     setText('progressMetricCompletedLabel', t('progressMetricCompletedLabel'));
@@ -6365,8 +6475,6 @@ function interpolate(template, payload) {
     setText('arExportCancelBtn', t('arExportCancelBtn'));
     setText('arExportConfirmBtn', t('arExportConfirmBtn'));
     renderArSeqExportOptions();
-    setText('arEmptyTitle', t('arEmptyTitle'));
-    setText('arEmptyHint', t('arEmptyHint'));
     renderAnnotationResults();
     setText('workLogFilterTitle', t('workLogFilterTitle'));
     setText('workLogDateRangeLabel', t('workLogDateRangeLabel'));
@@ -10680,6 +10788,25 @@ function interpolate(template, payload) {
       : 'official';
   }
 
+  /* D13、D14（#1258）：沒有開始就沒有數字。草稿任務看的是示範數字自己的狀態：
+     共用的示範數字屬於已經跑起來的任務，任務列表卻把它記成草稿。 */
+  function isOfficialProgressStarted() {
+    if (TASK_DATA.status === 'draft') {
+      return !(TASK_DATA.closedCycles || []).length && ANNOTATION_PROGRESS.official.status !== 'pending';
+    }
+    return TASK_DATA.status === 'official_run_in_progress' || TASK_DATA.status === 'completed';
+  }
+
+  /* 退回草稿之後、還沒再發布之前，目前這一輪沒有任何回合；舊的回合在概覽看。 */
+  function hasCurrentProgressCycle() {
+    if ((TASK_DATA.closedCycles || []).length) return getTrialRounds().length > 0;
+    return ANNOTATION_PROGRESS.rounds.length > 0 || isOfficialProgressStarted();
+  }
+
+  function isProgressStageStarted() {
+    return hasCurrentProgressCycle() && (state.progressStage !== 'official' || isOfficialProgressStarted());
+  }
+
   function getActiveAnnotatorMembers() {
     return TASK_MEMBERS.filter(function(member) {
       return member.taskRole === 'annotator' && member.status === 'active';
@@ -10751,6 +10878,8 @@ function interpolate(template, payload) {
   function createUnassignedAssignmentsForMember(target, reasonKey) {
     ANNOTATION_PROGRESS.rounds.forEach(function(round) {
       var progressMember = getProgressMemberByName(round, target.name);
+      /* A removed member leaves the roster; the address still names them by id. */
+      if (progressMember) progressMember.memberId = target.id;
       if (!progressMember || progressMember.pending <= 0) return;
       var sampleIds = [];
       for (var i = 1; i <= progressMember.pending; i++) {
@@ -10770,6 +10899,7 @@ function interpolate(template, payload) {
       progressMember.pending = 0;
     });
     var officialMember = getProgressMemberByName(ANNOTATION_PROGRESS.official, target.name);
+    if (officialMember) officialMember.memberId = target.id;
     if (officialMember && officialMember.pending > 0) {
       var officialSampleIds = [];
       for (var j = 1; j <= officialMember.pending; j++) {
@@ -10788,6 +10918,45 @@ function interpolate(template, payload) {
       });
       officialMember.pending = 0;
     }
+    UNASSIGNED_ANNOTATION_ASSIGNMENTS = splitAssignmentsBySample(UNASSIGNED_ANNOTATION_ASSIGNMENTS);
+  }
+
+  /* D11 (#1258): `disabled` or `removed` for an annotator who can no longer work
+     on this task, `active` for everyone else. */
+  function getProgressRosterMember(member) {
+    return TASK_MEMBERS.filter(function(item) {
+      return item.name === member.name && item.taskRole === member.role;
+    })[0];
+  }
+
+  function getProgressMemberStatus(member) {
+    var rostered = getProgressRosterMember(member);
+    if (member.role !== 'annotator') return 'active';
+    if (!rostered) return 'removed';
+    return rostered.status === 'disabled' ? 'disabled' : 'active';
+  }
+
+  function getProgressMemberId(member) {
+    var rostered = getProgressRosterMember(member);
+    return rostered ? rostered.id : member.memberId;
+  }
+
+  /* An annotator who left stays on the table only with something submitted. */
+  function getVisibleProgressMembers() {
+    if (!isProgressStageStarted()) return [];
+    return (getProgressStageData().members || []).filter(function(member) {
+      return getProgressMemberStatus(member) === 'active' || member.completed > 0;
+    });
+  }
+
+  function getProgressDetailMember(memberId) {
+    return getVisibleProgressMembers().filter(function(member) {
+      return member.role === 'annotator' && getProgressMemberId(member) === memberId;
+    })[0] || null;
+  }
+
+  function getProgressDetailMemberIds() {
+    return getVisibleProgressMembers().filter(function(member) { return member.role === 'annotator'; }).map(getProgressMemberId);
   }
 
   function getExcludedExportMetadata(roundId) {
@@ -10808,8 +10977,15 @@ function interpolate(template, payload) {
 
   function getProgressRate(completed, total) {
     if (!total) return 0;
-    return Math.max(0, Math.min(100, Math.round((completed / total) * 100)));
+    var rate = Math.max(0, Math.round((completed / total) * 1000) / 10);
+    /* 還有沒送出的，最多 99.9%；四捨五入不得把它說成做完了。 */
+    return Math.min(rate, completed < total ? 99.9 : 100);
   }
+
+  /* 標記進度與標記結果的數字格式（brand.md §設計決策，維護者 2026-11-18）：
+     筆數用逗號分千分位，百分比小數一位。 */
+  function formatCount(count) { return Number(count).toLocaleString('en-US'); }
+  function formatRate(rate) { return rate.toFixed(1) + '%'; }
 
   /* 「資料不足」是獨立旗標，不是第四個等級值（維護者 2026-11-07 裁定：
      來源禁止的是把它放進資料值域，畫面那一格要顯示什麼是另一件事）。
@@ -10850,13 +11026,29 @@ function interpolate(template, payload) {
   var PROGRESS_SORT_COMPARATORS = {
     completed_desc: function(a, b) { return b.completed - a.completed; },
     speed_desc: function(a, b) { return b.avgSpeed - a.avgSpeed; },
-    submitted_desc: function(a, b) { return Date.parse(b.lastSubmitted) - Date.parse(a.lastSubmitted); }
+    submitted_desc: function(a, b) { return (Date.parse(b.lastSubmitted) || 0) - (Date.parse(a.lastSubmitted) || 0); }
   };
 
+  /* Rows without the figure sorted by go last: every reviewer (D10), and whoever
+     has not submitted yet. */
   function getSortedProgressMembers(members) {
+    var compare = PROGRESS_SORT_COMPARATORS[state.progressSort] || PROGRESS_SORT_COMPARATORS[DEFAULT_PROGRESS_SORT];
     var cloned = members.slice();
-    cloned.sort(PROGRESS_SORT_COMPARATORS[state.progressSort] || PROGRESS_SORT_COMPARATORS[DEFAULT_PROGRESS_SORT]);
+    cloned.sort(function(a, b) {
+      return (a.role === 'reviewer') - (b.role === 'reviewer') || compare(a, b);
+    });
     return cloned;
+  }
+
+  /* Another round is other data: both lists go back to page 1, and the open
+     detail stays only if that annotator is in the new round too. */
+  function selectProgressStage(stageId) {
+    state.progressStage = stageId;
+    state.progressStageChosen = true;
+    state.slotPage = 1;
+    state.mdPage = 1;
+    renderAnnotationProgress();
+    document.querySelector('#progressRoundPills .stage-btn.active').focus();
   }
 
   function renderProgressRoundPills() {
@@ -10868,24 +11060,18 @@ function interpolate(template, payload) {
       var btn = document.createElement('button');
       btn.className = 'stage-btn' + (state.progressStage === round.id ? ' active' : '');
       btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(state.progressStage === round.id));
       btn.textContent = getProgressRoundLabel(round);
-      btn.addEventListener('click', function() {
-        state.progressStage = round.id;
-        state.progressStageChosen = true;
-        renderAnnotationProgress();
-      });
+      btn.addEventListener('click', function() { selectProgressStage(round.id); });
       container.appendChild(btn);
     });
 
     var officialBtn = document.createElement('button');
     officialBtn.className = 'stage-btn' + (state.progressStage === 'official' ? ' active' : '');
     officialBtn.type = 'button';
+    officialBtn.setAttribute('aria-pressed', String(state.progressStage === 'official'));
     officialBtn.textContent = t('stageOfficialTitle');
-    officialBtn.addEventListener('click', function() {
-      state.progressStage = 'official';
-      state.progressStageChosen = true;
-      renderAnnotationProgress();
-    });
+    officialBtn.addEventListener('click', function() { selectProgressStage('official'); });
     container.appendChild(officialBtn);
   }
 
@@ -10908,15 +11094,16 @@ function interpolate(template, payload) {
     var excludedCount = getAssignmentCount(getExcludedForStage(state.progressStage));
     var effectiveTotal = Math.max(0, stageData.totalSamples - excludedCount);
     var rate = getProgressRate(stageData.completedSamples, effectiveTotal);
-    var rateText = stageData.completedSamples + ' / ' + effectiveTotal + ' · ' + rate + '%';
+    var rateText = formatCount(stageData.completedSamples) + ' / ' + formatCount(effectiveTotal) + ' · ' + formatRate(rate);
 
-    setText('progressMetricTotalValue', String(effectiveTotal));
-    setText('progressMetricCompletedValue', String(stageData.completedSamples));
+    /* D5（#1258，第 6 條）：總樣本數不扣排除的；排除只影響送出進度的分母。 */
+    setText('progressMetricTotalValue', formatCount(stageData.totalSamples));
+    setText('progressMetricCompletedValue', formatCount(stageData.completedSamples));
     setText('progressMetricRateValue', rateText);
     if (unassignedCount || excludedCount) {
       var rateSuffix = document.createElement('span');
       rateSuffix.className = 'progress-rate-suffix';
-      rateSuffix.textContent = interpolate(t('unassignedRateSuffixTpl'), { unassigned: unassignedCount, excluded: excludedCount });
+      rateSuffix.textContent = interpolate(t('unassignedRateSuffixTpl'), { unassigned: formatCount(unassignedCount), excluded: formatCount(excludedCount) });
       document.getElementById('progressMetricRateValue').appendChild(rateSuffix);
     }
     setText('progressMetricSpeedValue', formatProgressSpeed(stageData.avgSpeed));
@@ -10935,35 +11122,40 @@ function interpolate(template, payload) {
     var reviewPools = workspaceData && workspaceData.listReviewPoolItems
       ? workspaceData.listReviewPoolItems(TASK_DATA.taskId, getSelectedRunType())
       : null;
-    var showReviewCountSubjects = (TASK_DATA.outputs || []).length > 1;
-    var reviewUnitSubject = showReviewCountSubjects ? t('reviewUnitCountSubject') : '';
-    var reviewOutputItemSubject = showReviewCountSubjects ? t('reviewOutputItemCountSubject') : '';
+    /* D4（#1258）：一筆都沒送出就沒有審核資料，寫 0 會被看成都審完了。 */
+    var hasReviewData = stageData.completedSamples > 0 && Boolean(reviewSummary);
+    document.getElementById('reviewProgressNoData').classList.toggle('hidden', hasReviewData);
+    ['reviewFinalizedCount', 'reviewDisputedCount', 'reviewPendingArbitrationCount', 'reviewExceptionCount'].forEach(function(id) {
+      document.getElementById(id).classList.toggle('hidden', !hasReviewData);
+    });
+    /* D21（第 24 條）：審核單位和爭議項是兩種單位，四項一律寫出來。 */
+    var reviewUnitSubject = t('reviewUnitCountSubject');
+    var reviewOutputItemSubject = t('reviewOutputItemCountSubject');
     setText('reviewFinalizedCount', reviewSummary
       ? interpolate(t('reviewFinalizedTpl'), {
-          count: reviewSummary.finalized,
-          total: reviewSummary.total,
+          count: formatCount(reviewSummary.finalized),
+          total: formatCount(reviewSummary.total),
           subject: reviewUnitSubject,
         })
       : '-');
     setText('reviewDisputedCount', reviewSummary
-      ? interpolate(t('reviewDisputedTpl'), { count: reviewSummary.disputed, subject: reviewUnitSubject })
+      ? interpolate(t('reviewDisputedTpl'), { count: formatCount(reviewSummary.disputed), subject: reviewUnitSubject })
       : '-');
     setText('reviewPendingArbitrationCount', reviewPools
       ? interpolate(t('reviewPendingArbitrationTpl'), {
-          count: reviewPools.awaitingArbitration.length,
+          count: formatCount(reviewPools.awaitingArbitration.length),
           subject: reviewOutputItemSubject,
         })
       : '-');
     setText('reviewExceptionCount', reviewPools
       ? interpolate(t('reviewExceptionTpl'), {
-          count: reviewPools.pendingExceptions.length,
+          count: formatCount(reviewPools.pendingExceptions.length),
           subject: reviewOutputItemSubject,
         })
       : '-');
   }
 
   function renderMemberProgressTable() {
-    var stageData = getProgressStageData();
     var sortSelect = document.getElementById('memberProgressSort');
     /* FR-019 (3): a restored ?ap_sort= must show up in the control, not just
        in the row order -- this select was the only filter control the page
@@ -10972,7 +11164,7 @@ function interpolate(template, payload) {
     var tbody = document.getElementById('memberProgressTableBody');
     while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
 
-    getSortedProgressMembers(stageData.members).forEach(function(member) {
+    getSortedProgressMembers(getVisibleProgressMembers()).forEach(function(member) {
       var tr = document.createElement('tr');
       var role = member.role === 'reviewer' ? 'reviewer' : 'annotator';
       var total = member.completed + member.pending;
@@ -10985,7 +11177,15 @@ function interpolate(template, payload) {
         return td;
       }
 
-      tr.appendChild(tdWithText(member.name, 'member-name'));
+      var tdName = tdWithText(member.name, 'member-name');
+      var memberStatus = getProgressMemberStatus(member);
+      if (memberStatus !== 'active') {
+        var leftBadge = document.createElement('span');
+        leftBadge.className = 'badge badge-draft';
+        leftBadge.textContent = t(memberStatus === 'disabled' ? 'progressMemberDisabled' : 'progressMemberRemoved');
+        tdName.appendChild(leftBadge);
+      }
+      tr.appendChild(tdName);
 
       var tdRole = document.createElement('td');
       var roleBadge = document.createElement('span');
@@ -10994,9 +11194,16 @@ function interpolate(template, payload) {
       tdRole.appendChild(roleBadge);
       tr.appendChild(tdRole);
 
-      tr.appendChild(tdWithText(String(member.completed)));
-      tr.appendChild(tdWithText(String(member.pending)));
-      tr.appendChild(tdWithText(String(total)));
+      /* D10（#1258）：審核員的數字等 #1229，先每一格寫「—」，也沒有細項可看。 */
+      if (role === 'reviewer') {
+        for (var i = 0; i < 8; i++) tr.appendChild(tdWithText('—'));
+        tbody.appendChild(tr);
+        return;
+      }
+
+      tr.appendChild(tdWithText(formatCount(member.completed)));
+      tr.appendChild(tdWithText(formatCount(member.pending)));
+      tr.appendChild(tdWithText(formatCount(total)));
       tr.appendChild(tdWithText(formatProgressSpeed(member.avgSpeed)));
 
       var tdBar = document.createElement('td');
@@ -11009,7 +11216,7 @@ function interpolate(template, payload) {
       tdBar.appendChild(barTrack);
       tr.appendChild(tdBar);
 
-      tr.appendChild(tdWithText(member.lastSubmitted));
+      tr.appendChild(tdWithText(Date.parse(member.lastSubmitted) ? member.lastSubmitted : '—'));
 
       var tdQuality = document.createElement('td');
       var qualityFlag = document.createElement('span');
@@ -11022,8 +11229,10 @@ function interpolate(template, payload) {
       var viewBtn = document.createElement('button');
       viewBtn.className = 'btn-view-detail';
       viewBtn.textContent = t('memberDetailViewBtn');
-      viewBtn.setAttribute('aria-label', t('memberDetailViewBtn') + ': ' + member.name);
-      viewBtn.addEventListener('click', function() { renderMemberAnnotationDetail(member.name); });
+      viewBtn.type = 'button';
+      viewBtn.setAttribute('data-member-id', getProgressMemberId(member));
+      viewBtn.setAttribute('aria-label', interpolate(t('memberDetailViewAriaTpl'), { name: member.name }));
+      viewBtn.addEventListener('click', function() { renderMemberAnnotationDetail(getProgressMemberId(member)); });
       tdDetails.appendChild(viewBtn);
       tr.appendChild(tdDetails);
 
@@ -11031,18 +11240,35 @@ function interpolate(template, payload) {
     });
   }
 
+  /* D3（#1258）：派給已經有同一筆樣本的人，他會標到同一筆兩次。 */
+  function getAssignableAnnotators(item) {
+    return getActiveAnnotatorMembers().filter(function(member) {
+      return (item.unavailableMemberIds || []).indexOf(member.id) === -1;
+    });
+  }
+
+  function getAssignmentStageLabel(item) {
+    return item.stage === 'official' ? t('unassignedStageOfficial') : interpolate(t('unassignedStageTrialTpl'), { round: item.roundNum });
+  }
+
   function renderUnassignedAnnotationAssignments() {
     var section = document.getElementById('unassignedAnnotationSection');
     var tbody = document.getElementById('unassignedAnnotationBody');
     if (!section || !tbody) return;
-    var assignments = getUnassignedForStage(state.progressStage);
+    var assignments = isProgressStageStarted() ? getUnassignedForStage(state.progressStage) : [];
+    var isLeader = state.taskRole === 'project_leader';
     section.classList.toggle('hidden', !assignments.length);
+    document.getElementById('unassignedReadonlyNote').classList.toggle('hidden', isLeader);
     while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+    if (state.slotPage > Math.ceil(assignments.length / state.slotPageSize)) state.slotPage = 1;
+    renderProgressPagination('slot', assignments.length, renderAnnotationProgress);
     if (!assignments.length) return;
 
-    var activeAnnotators = getActiveAnnotatorMembers();
-    assignments.forEach(function(item) {
+    var firstRow = (state.slotPage - 1) * state.slotPageSize;
+    assignments.slice(firstRow, firstRow + state.slotPageSize).forEach(function(item, index) {
       var tr = document.createElement('tr');
+      var sampleId = item.sampleIds[0];
+      var assignable = isLeader ? getAssignableAnnotators(item) : [];
 
       function td(text) {
         var cell = document.createElement('td');
@@ -11050,31 +11276,32 @@ function interpolate(template, payload) {
         return cell;
       }
 
-      tr.appendChild(td(item.stage === 'official' ? t('unassignedStageOfficial') : interpolate(t('unassignedStageTrialTpl'), { round: item.roundNum })));
-      tr.appendChild(td(interpolate(t('unassignedSamplesTpl'), {
-        count: item.sampleIds.length,
-        sampleIds: item.sampleIds.join(', ')
-      })));
+      tr.appendChild(td(getAssignmentStageLabel(item)));
+      tr.appendChild(td(sampleId));
       tr.appendChild(td(item.sourceMemberName || '-'));
       tr.appendChild(td(t(item.reasonKey || 'unassignedFromRemovedMember')));
 
-      var assignTd = document.createElement('td');
-      var select = document.createElement('select');
-      select.className = 'sort-select';
-      select.disabled = state.taskRole !== 'project_leader' || !activeAnnotators.length;
-      activeAnnotators.forEach(function(member) {
-        var option = document.createElement('option');
-        option.value = member.email;
-        option.textContent = member.name;
-        select.appendChild(option);
-      });
-      if (!activeAnnotators.length) {
-        var emptyOption = document.createElement('option');
-        emptyOption.value = '';
-        emptyOption.textContent = t('unassignedNoActiveAnnotator');
-        select.appendChild(emptyOption);
+      var assignTd = td(isLeader ? '' : '—');
+      var select = null;
+      var reason = null;
+      if (assignable.length) {
+        select = document.createElement('select');
+        select.className = 'sort-select';
+        select.setAttribute('aria-label', interpolate(t('unassignedAssignToAriaTpl'), { item: sampleId }));
+        assignable.forEach(function(member) {
+          var option = document.createElement('option');
+          option.value = member.email;
+          option.textContent = member.name;
+          select.appendChild(option);
+        });
+        assignTd.appendChild(select);
+      } else if (isLeader) {
+        reason = document.createElement('p');
+        reason.className = 'assign-unavailable';
+        reason.id = 'unassignedReason' + index;
+        reason.textContent = t(getActiveAnnotatorMembers().length ? 'unassignedAllHaveSample' : 'unassignedNoActiveAnnotator');
+        assignTd.appendChild(reason);
       }
-      assignTd.appendChild(select);
       tr.appendChild(assignTd);
 
       var actionsTd = document.createElement('td');
@@ -11085,9 +11312,17 @@ function interpolate(template, payload) {
       assignBtn.type = 'button';
       assignBtn.className = 'mini-btn mini-btn-primary';
       assignBtn.textContent = t('unassignedAssignBtn');
-      assignBtn.disabled = state.taskRole !== 'project_leader' || !activeAnnotators.length;
+      assignBtn.setAttribute('aria-label', interpolate(t('unassignedAssignAriaTpl'), { item: sampleId }));
+      assignBtn.disabled = !isLeader;
+      if (reason) {
+        /* 停用但仍可聚焦，讀得到為什麼不能按。 */
+        assignBtn.setAttribute('aria-disabled', 'true');
+        assignBtn.setAttribute('aria-describedby', reason.id);
+      }
       assignBtn.addEventListener('click', function() {
+        if (!select) return;
         reassignAnnotationAssignment(item.assignmentId, select.value);
+        focusUnassignedRow(index, '.mini-btn-primary');
       });
       actions.appendChild(assignBtn);
 
@@ -11095,9 +11330,10 @@ function interpolate(template, payload) {
       excludeBtn.type = 'button';
       excludeBtn.className = 'mini-btn mini-btn-warning';
       excludeBtn.textContent = t('unassignedExcludeBtn');
-      excludeBtn.disabled = state.taskRole !== 'project_leader';
+      excludeBtn.setAttribute('aria-label', interpolate(t('unassignedExcludeAriaTpl'), { item: sampleId }));
+      excludeBtn.disabled = !isLeader;
       excludeBtn.addEventListener('click', function() {
-        openExcludeAssignmentModal(item.assignmentId, excludeBtn);
+        openExcludeAssignmentModal(item.assignmentId, excludeBtn, index);
       });
       actions.appendChild(excludeBtn);
 
@@ -11105,6 +11341,19 @@ function interpolate(template, payload) {
       tr.appendChild(actionsTd);
       tbody.appendChild(tr);
     });
+  }
+
+  /* The row acted on is gone: the focus moves to the same button of the row now
+     in its place, else of the row above, else to the summary title. */
+  function focusUnassignedRow(index, buttonSelector) {
+    var rows = document.querySelectorAll('#unassignedAnnotationBody tr');
+    var row = rows[Math.min(index, rows.length - 1)];
+    var next = row && row.querySelector(buttonSelector);
+    if (!next) {
+      next = document.getElementById('progressSummaryTitle');
+      next.setAttribute('tabindex', '-1');
+    }
+    next.focus();
   }
 
   function removeUnassignedAssignment(assignmentId) {
@@ -11122,6 +11371,12 @@ function interpolate(template, payload) {
   function reassignAnnotationAssignment(assignmentId, memberEmail) {
     var item = removeUnassignedAssignment(assignmentId);
     if (!item) return;
+    var assignee = TASK_MEMBERS.filter(function(member) { return member.email === memberEmail && member.taskRole === 'annotator'; })[0];
+    UNASSIGNED_ANNOTATION_ASSIGNMENTS.forEach(function(other) {
+      if (assignee && other.roundId === item.roundId && other.sampleIds[0] === item.sampleIds[0]) {
+        other.unavailableMemberIds = (other.unavailableMemberIds || []).concat(assignee.id);
+      }
+    });
     var stageData = item.stage === 'official'
       ? ANNOTATION_PROGRESS.official
       : ANNOTATION_PROGRESS.rounds.filter(function(round) { return round.id === item.roundId; })[0];
@@ -11151,7 +11406,7 @@ function interpolate(template, payload) {
     }
     persistTaskMembers();
     syncStatusAfterCompletionChange();
-    showToast(t('toastMemberUpdated'));
+    showToast(interpolate(t('toastAssignmentReassignedTpl'), { item: item.sampleIds[0], name: assignee ? assignee.name : '' }));
     renderAnnotationProgress();
   }
 
@@ -11163,8 +11418,10 @@ function interpolate(template, payload) {
     item.reason = reason;
     EXCLUDED_ANNOTATION_ASSIGNMENTS.push(item);
     persistTaskMembers();
+    var previousStatus = TASK_DATA.status;
     syncStatusAfterCompletionChange();
-    showToast(t('toastMemberUpdated'));
+    var roundEnded = previousStatus !== TASK_DATA.status && TASK_DATA.status === 'waiting_iaa_confirmation';
+    showToast(interpolate(t(roundEnded ? 'toastAssignmentExcludedRoundEndTpl' : 'toastAssignmentExcludedTpl'), { item: item.sampleIds[0] }));
     renderAnnotationProgress();
   }
 
@@ -11179,12 +11436,17 @@ function interpolate(template, payload) {
     error.classList.toggle('show', Boolean(message));
   }
 
-  function openExcludeAssignmentModal(assignmentId, triggerEl) {
+  function openExcludeAssignmentModal(assignmentId, triggerEl, rowIndex) {
     if (state.taskRole !== 'project_leader') return;
     var modal = document.getElementById('excludeAssignmentModal');
+    var item = UNASSIGNED_ANNOTATION_ASSIGNMENTS.filter(function(record) { return record.assignmentId === assignmentId; })[0];
+    if (!item) return;
     state.pendingExcludeAssignmentId = assignmentId;
+    state.pendingExcludeRowIndex = rowIndex;
     setText('excludeAssignmentTitle', t('excludeAssignmentTitle'));
     setText('excludeAssignmentBody', t('excludeAssignmentBody'));
+    /* D23（#1258）：排除無法撤回，要看得出按的是哪一筆。 */
+    setText('excludeAssignmentTarget', getAssignmentStageLabel(item) + ' · ' + item.sampleIds[0]);
     setText('excludeAssignmentReasonLabel', t('excludeAssignmentReasonLabel'));
     setText('excludeAssignmentCancelBtn', t('excludeAssignmentCancelBtn'));
     setText('excludeAssignmentConfirmBtn', t('unassignedExcludeBtn'));
@@ -11217,14 +11479,7 @@ function interpolate(template, payload) {
     }
     closeExcludeAssignmentModal();
     excludeAnnotationAssignment(assignmentId, reason);
-    /* The row that opened the dialog is gone: keep the focus in this block, or
-       on the summary once the block is empty and hidden. */
-    var next = document.querySelector('#unassignedAnnotationBody button:not([disabled])');
-    if (!next) {
-      next = document.getElementById('progressSummaryTitle');
-      next.setAttribute('tabindex', '-1');
-    }
-    next.focus();
+    focusUnassignedRow(state.pendingExcludeRowIndex, '.mini-btn-warning');
   }
 
   function collectMemberDetailRows(memberName) {
@@ -11233,30 +11488,43 @@ function interpolate(template, payload) {
     if (!annotatorId) return rows;
     getAnnotationResultsData().forEach(function(sample) {
       (sample.annotations || []).forEach(function(ann) {
-        if (ann.annotator === annotatorId) rows.push({ sample: sample, ann: ann });
+        /* 只列已送出的，由新到舊；還沒送出的沒有審核狀態可寫（D7）。 */
+        if (ann.annotator === annotatorId && ann.submittedAt) rows.push({ sample: sample, ann: ann });
       });
     });
-    return rows;
+    return rows.sort(function(a, b) { return String(b.ann.submittedAt).localeCompare(String(a.ann.submittedAt)); });
   }
 
   /* Also run by renderAnnotationProgress(), so an open detail follows a ruling
-     and a language switch without losing its page. */
+     and a language switch without losing its page, and a detail named in the
+     address opens without moving the focus or the scroll position. */
   function refreshMemberAnnotationDetail() {
     var titleEl = document.getElementById('memberDetailTitle');
-    if (!titleEl || !state.mdMember) return;
-    titleEl.textContent = state.mdMember + (state.lang === 'zh' ? ' 的標記細項' : "'s annotation details");
-    state.mdRows = collectMemberDetailRows(state.mdMember);
+    if (!titleEl) return;
+    var member = state.mdMember && getProgressDetailMember(state.mdMember);
+    if (!member) closeMemberAnnotationDetail();
+    document.getElementById('memberDetailSection').classList.toggle('hidden', !member);
+    if (!member) return;
+    titleEl.textContent = member.name + (state.lang === 'zh' ? ' 的標記細項' : "'s annotation details");
+    state.mdRows = collectMemberDetailRows(member.name);
     renderMdDetailPage();
   }
 
-  function renderMemberAnnotationDetail(memberName) {
-    var section = document.getElementById('memberDetailSection');
-    if (!section) return;
-    state.mdMember = memberName;
+  function closeMemberAnnotationDetail() {
+    state.mdMember = null;
     state.mdPage = 1;
+    state.mdPageSize = 20;
+  }
+
+  function renderMemberAnnotationDetail(memberId) {
+    if (state.mdMember !== memberId) state.mdPage = 1;
+    state.mdMember = memberId;
     refreshMemberAnnotationDetail();
-    section.classList.remove('hidden');
-    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    syncUrlToViewState();
+    var titleEl = document.getElementById('memberDetailTitle');
+    titleEl.setAttribute('tabindex', '-1');
+    titleEl.focus({ preventScroll: true });
+    document.getElementById('memberDetailSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function renderMdDetailPage() {
@@ -11268,7 +11536,7 @@ function interpolate(template, payload) {
 
     var total = state.mdRows.length;
     var totalPages = Math.max(1, Math.ceil(total / state.mdPageSize));
-    if (state.mdPage > totalPages) state.mdPage = totalPages;
+    if (state.mdPage > totalPages) state.mdPage = 1;
     var pageRows = state.mdRows.slice((state.mdPage - 1) * state.mdPageSize, state.mdPage * state.mdPageSize);
 
     emptyEl.classList.toggle('hidden', total > 0);
@@ -11286,7 +11554,8 @@ function interpolate(template, payload) {
 
       var tdText = document.createElement('td');
       tdText.className = 'md-text-cell';
-      tdText.textContent = state.lang === 'zh' ? sample.textZh : (sample.textEn || sample.textZh);
+      tdText.textContent = getSampleText(sample);
+      tdText.title = tdText.textContent;
       tr.appendChild(tdText);
 
       var tdResult = document.createElement('td');
@@ -11295,7 +11564,7 @@ function interpolate(template, payload) {
 
       var tdTime = document.createElement('td');
       tdTime.className = 'md-time-cell';
-      tdTime.textContent = ann.submittedAt || '-';
+      tdTime.textContent = ann.submittedAt;
       tr.appendChild(tdTime);
 
       var tdStatus = document.createElement('td');
@@ -11313,51 +11582,44 @@ function interpolate(template, payload) {
   }
 
   function renderMdPagination(total) {
-    var bar = document.getElementById('mdPaginationBar');
+    renderProgressPagination('md', total, function() {
+      renderMdDetailPage();
+      syncUrlToViewState();
+    });
+  }
+
+  /* The pagination bar of the two lists of this tab: `key` prefixes both the
+     element ids and the state fields (md: member detail, slot: unassigned). */
+  function renderProgressPagination(key, total, onPage) {
+    var bar = document.getElementById(key + 'PaginationBar');
     if (!bar) return;
 
-    var totalPages = Math.max(1, Math.ceil(total / state.mdPageSize));
-    if (state.mdPage > totalPages) state.mdPage = totalPages;
-
+    var page = state[key + 'Page'];
+    var totalPages = Math.max(1, Math.ceil(total / state[key + 'PageSize']));
     bar.classList.toggle('hidden', total === 0);
+    setText(key + 'PaginationInfo', interpolate(t('mdPaginationTpl'), { total: formatCount(total), page: formatCount(page), totalPages: formatCount(totalPages) }));
 
-    var info = document.getElementById('mdPaginationInfo');
-    if (info) {
-      info.textContent = interpolate(t('mdPaginationTpl'), {
-        total: total,
-        page: state.mdPage,
-        totalPages: totalPages
-      });
-    }
+    var pageSizeSelect = document.getElementById(key + 'PageSizeSelect');
+    pageSizeSelect.value = String(state[key + 'PageSize']);
+    pageSizeSelect.setAttribute('aria-label', t('wlPageSizeLabelText'));
+    Array.prototype.forEach.call(pageSizeSelect.options, function(opt) {
+      opt.textContent = opt.value + t('mdPageSizeLabel');
+    });
 
-    var pageSizeSelect = document.getElementById('mdPageSizeSelect');
-    if (pageSizeSelect) {
-      pageSizeSelect.value = String(state.mdPageSize);
-      Array.prototype.forEach.call(pageSizeSelect.options, function(opt) {
-        opt.textContent = opt.value + t('mdPageSizeLabel');
-      });
-    }
+    var prevBtn = document.getElementById(key + 'PrevPageBtn');
+    var nextBtn = document.getElementById(key + 'NextPageBtn');
+    prevBtn.disabled = page <= 1;
+    prevBtn.setAttribute('aria-label', t('mdPrevPageAria'));
+    nextBtn.disabled = page >= totalPages;
+    nextBtn.setAttribute('aria-label', t('mdNextPageAria'));
 
-    var prevBtn = document.getElementById('mdPrevPageBtn');
-    var nextBtn = document.getElementById('mdNextPageBtn');
-    if (prevBtn) {
-      prevBtn.disabled = state.mdPage <= 1;
-      prevBtn.setAttribute('aria-label', t('mdPrevPageAria'));
-    }
-    if (nextBtn) {
-      nextBtn.disabled = state.mdPage >= totalPages;
-      nextBtn.setAttribute('aria-label', t('mdNextPageAria'));
-    }
-
-    var controls = document.getElementById('mdPaginationControls');
-    if (!controls || !nextBtn) return;
-
+    var controls = document.getElementById(key + 'PaginationControls');
     Array.prototype.forEach.call(controls.querySelectorAll('[data-page]'), function(btn) {
       btn.remove();
     });
 
     var maxVisible = 5;
-    var startPage = Math.max(1, state.mdPage - 2);
+    var startPage = Math.max(1, page - 2);
     var endPage = Math.min(totalPages, startPage + maxVisible - 1);
     if (endPage - startPage < maxVisible - 1) {
       startPage = Math.max(1, endPage - maxVisible + 1);
@@ -11366,13 +11628,15 @@ function interpolate(template, payload) {
     for (var pageNum = startPage; pageNum <= endPage; pageNum++) {
       (function(pg) {
         var btn = document.createElement('button');
-        btn.className = 'page-btn' + (pg === state.mdPage ? ' active' : '');
+        btn.className = 'page-btn' + (pg === page ? ' active' : '');
         btn.dataset.page = String(pg);
         btn.type = 'button';
         btn.textContent = String(pg);
+        if (pg === page) btn.setAttribute('aria-current', 'page');
         btn.addEventListener('click', function() {
-          state.mdPage = pg;
-          renderMdDetailPage();
+          state[key + 'Page'] = pg;
+          onPage();
+          controls.querySelector('.page-btn.active').focus();
         });
         nextBtn.insertAdjacentElement('beforebegin', btn);
       }(pageNum));
@@ -11444,7 +11708,7 @@ function interpolate(template, payload) {
         statusTagText = (I18N[state.lang].statusLabel || I18N.zh.statusLabel).completed;
         itemClass = '';
       } else {
-        var officialActive = TASK_DATA.status === 'official_run_in_progress';
+        var officialActive = isOfficialProgressStarted();
         statusTagClass = officialActive ? 'phase-status-tag--active' : 'phase-status-tag--pending';
         statusTagText = officialActive ? t('phaseStatusActive') : t('phaseStatusPending');
         itemClass = officialActive ? 'phase-item--active' : 'phase-item--pending';
@@ -11461,13 +11725,22 @@ function interpolate(template, payload) {
       itemClass = verdict === 'running' ? 'phase-item--active' : '';
     }
 
-    var meta = interpolate(t('progressStageMetaTpl'), { completed: stageData.completedSamples, total: roundEffectiveTotal, rate: rate });
-    container.appendChild(makePhaseItem(roundLabel, statusTagClass, statusTagText, fillClass, rate, null, meta, itemClass));
+    var meta = interpolate(t('progressStageMetaTpl'), { completed: formatCount(stageData.completedSamples), total: formatCount(roundEffectiveTotal), rate: formatRate(rate) });
+    var phaseItem = makePhaseItem(roundLabel, statusTagClass, statusTagText, fillClass, rate, null, meta, itemClass);
+    if (!isProgressStageStarted()) {
+      phaseItem.querySelector('.stage-split-track').remove();
+      phaseItem.querySelector('.phase-meta').remove();
+    }
+    container.appendChild(phaseItem);
   }
 
   function renderProgressEmptyState() {
     var stageData = getProgressStageData();
-    var empty = !stageData.totalSamples || !stageData.members.length;
+    var started = isProgressStageStarted();
+    var empty = !started || !stageData.totalSamples || !getVisibleProgressMembers().length;
+    /* D14：沒有目前這一輪時連回合切換都沒有；D13：還沒開始的正式標記留著切換與「未開始」。 */
+    document.getElementById('progressSummarySection').classList.toggle('hidden', !hasCurrentProgressCycle());
+    document.getElementById('progressMetricGrid').classList.toggle('hidden', !started);
     document.getElementById('progressEmptyState').classList.toggle('hidden', !empty);
     document.getElementById('memberProgressSection').classList.toggle('hidden', empty);
   }
@@ -11533,7 +11806,7 @@ function interpolate(template, payload) {
       ? detailData.getFinalExceptionPoolItems(TASK_DATA.taskId, getSelectedRunType())
       : [];
 
-    setText('finalExceptionPoolTitle', interpolate(t('finalExceptionPoolTpl'), { count: items.length }));
+    setText('finalExceptionPoolTitle', interpolate(t('finalExceptionPoolTpl'), { count: formatCount(items.length) }));
 
     while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
     emptyEl.classList.toggle('hidden', items.length > 0);
@@ -11636,7 +11909,7 @@ function interpolate(template, payload) {
     if (!active) return;
 
     var items = wsData.listReviewPoolItems(TASK_DATA.taskId, getSelectedRunType()).awaitingArbitration;
-    setText('leaderAdjudicationTitle', interpolate(t('leaderAdjudicationTitleTpl'), { count: items.length }));
+    setText('leaderAdjudicationTitle', interpolate(t('leaderAdjudicationTitleTpl'), { count: formatCount(items.length) }));
     setText('leaderAdjudicationSubtitle', t('leaderAdjudicationSubtitle'));
     /* Full-page re-renders (e.g. the post-skeleton one) must not wipe a
        half-filled row: rebuild only when the listed items or language change. */
@@ -12252,7 +12525,7 @@ function interpolate(template, payload) {
       if (!counts[item]) { counts[item] = 0; order.push(item); }
       counts[item] += 1;
     });
-    return order.map(function(item) { return item + ' ×' + counts[item]; });
+    return order.map(function(item) { return item + ' ×' + formatCount(counts[item]); });
   }
 
   function flattenAnswers(answers) {
@@ -12357,6 +12630,7 @@ function interpolate(template, payload) {
   var OUTPUT_HANDLERS = {
     single_label: {
       asChips: true,
+      oneLineStats: true,
       fromValue: function(value) { return value.label !== undefined ? value.label : (value.labels || [])[0]; },
       lines: function(answer, output, lang) { return [localizeResultLabel(answer, lang)]; },
       stats: function(answers, output, lang) {
@@ -12366,6 +12640,7 @@ function interpolate(template, payload) {
     },
     multi_label: {
       asChips: true,
+      oneLineStats: true,
       fromValue: function(value) { return value.labels || (value.label !== undefined ? [value.label] : undefined); },
       lines: function(answer, output, lang) {
         return answer.length ? [answer.map(function(label) { return localizeResultLabel(label, lang); }).join(', ')] : [];
@@ -12401,6 +12676,7 @@ function interpolate(template, payload) {
       }
     },
     entity_recognition: {
+      oneLineStats: true,
       fromValue: function(value) {
         return value.entities || (value.aspects && value.aspects.map(function(aspect) { return { type: 'aspect', text: aspect }; }));
       },
@@ -12445,6 +12721,7 @@ function interpolate(template, payload) {
       }
     },
     sequence_tagging: {
+      oneLineStats: true,
       fromValue: function(value, output, sample) {
         return value.spans && value.spans.map(function(span) {
           return { text: sample.textZh.slice(span.start, span.end), label: span.label, start: span.start, end: span.end };
@@ -12486,6 +12763,29 @@ function interpolate(template, payload) {
      or exported (§邊界情況「某樣本所有標記員都還沒提交」). */
   function getSubmittedValue(annotation) { return annotation.submittedAt ? annotation.value : null; }
 
+  /* D15（#1258）：標記畫面允許交「無法判定」；它不是答案，也不是沒交。 */
+  function isOutputUndetermined(output, value) {
+    if (!value) return false;
+    if (value.undetermined) return true;
+    return (value.outputAnswers || []).some(function(item) { return item.outKey === output.type && item.undetermined; });
+  }
+
+  function countUndetermined(sample, output) {
+    return sample.annotations.filter(function(annotation) {
+      return isOutputUndetermined(output, getSubmittedValue(annotation));
+    }).length;
+  }
+
+  function getSampleText(sample) {
+    return state.lang === 'zh' ? sample.textZh : (sample.textEn || sample.textZh);
+  }
+
+  /* D24：最後一位送出的時間，和同一張表的送出時間同一種寫法；還沒全部送出是「—」。 */
+  function getSampleCompletedAt(sample) {
+    var times = sample.annotations.map(function(annotation) { return annotation.submittedAt; });
+    return times.every(Boolean) ? times.sort().pop() : '—';
+  }
+
   function getSampleAnswers(sample, output) {
     return sample.annotations.map(function(annotation) {
       return getOutputAnswer(output, getSubmittedValue(annotation), sample);
@@ -12501,10 +12801,17 @@ function interpolate(template, payload) {
     var outputs = TASK_DATA.outputs || [];
     return outputs.map(function(output) {
       var answers = getSampleAnswers(sample, output);
-      var lines = answers.length ? getOutputHandler(output).stats(answers, output, state.lang).filter(Boolean) : [];
-      if (outputs.length < 2) return lines.join('\n') || '-';
-      return getOutputTypeDisplayLabel(output.type) + (lines.length ? '\n' + lines.join('\n') : ' -');
-    }).join('\n') || '-';
+      var handler = getOutputHandler(output);
+      var lines = answers.length ? handler.stats(answers, output, state.lang).filter(Boolean) : [];
+      var undetermined = countUndetermined(sample, output);
+      if (undetermined) {
+        var undeterminedText = t('arUndetermined') + ' ×' + formatCount(undetermined);
+        if (handler.oneLineStats && lines.length) lines = [lines[0] + ' · ' + undeterminedText];
+        else lines.push(undeterminedText);
+      }
+      if (outputs.length < 2) return lines.join('\n') || '—';
+      return getOutputTypeDisplayLabel(output.type) + (lines.length ? '\n' + lines.join('\n') : ' —');
+    }).join('\n') || '—';
   }
 
   /* One line of a reviewer's correction; a review names its output type when the
@@ -12538,9 +12845,13 @@ function interpolate(template, payload) {
         item.appendChild(label);
       }
       var node;
-      if (compact && !text) {
+      if (isOutputUndetermined(output, getSubmittedValue(annotation))) {
         node = document.createElement('span');
-        node.textContent = '-';
+        node.className = compact ? 'result-tag-undetermined' : 'annotator-result-tag result-tag-undetermined';
+        node.textContent = t('arUndetermined');
+      } else if (compact && !text) {
+        node = document.createElement('span');
+        node.textContent = '—';
       } else if (compact && handler.asChips) {
         node = document.createElement('div');
         node.className = 'md-chips';
@@ -12556,15 +12867,37 @@ function interpolate(template, payload) {
         node.textContent = text;
       } else {
         node = document.createElement('span');
-        node.className = 'annotator-result-tag' + (handler.isScore && text
-          ? ' ' + getScoreColorClass(output, answer, getSampleAnswers(sample, output)) : '');
-        node.textContent = text || '-';
+        node.className = 'annotator-result-tag';
+        node.textContent = text || '—';
+        if (handler.isScore && text) {
+          var colorClass = getScoreColorClass(output, answer, getSampleAnswers(sample, output));
+          node.classList.add(colorClass);
+          appendScoreBand(node, colorClass);
+        }
       }
       item.appendChild(node);
       list.appendChild(item);
     });
-    if (!outputs.length) list.textContent = '-';
+    if (!outputs.length) list.textContent = '—';
     container.appendChild(list);
+  }
+
+  /* D22（#1258）：超出範圍不能只靠顏色分辨。箭頭是 Lucide 的 arrow-up、arrow-down。 */
+  var SCORE_BANDS = {
+    'result-tag-red': { labelKey: 'arBandAbove', icon: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>' },
+    'result-tag-blue': { labelKey: 'arBandBelow', icon: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>' },
+    'result-tag-green': { labelKey: 'arBandWithin', icon: '' }
+  };
+
+  function appendScoreBand(node, colorClass) {
+    var band = SCORE_BANDS[colorClass];
+    if (band.icon) {
+      node.insertAdjacentHTML('beforeend', '<svg class="result-band-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + band.icon + '</svg>');
+    }
+    var label = document.createElement('span');
+    label.className = 'sr-only';
+    label.textContent = ' ' + t(band.labelKey);
+    node.appendChild(label);
   }
 
   function renderArDistCell(td, sample) {
@@ -12625,7 +12958,10 @@ function interpolate(template, payload) {
         if (!hasReviewer) return false;
       }
       if (c.reviewStatusScope !== 'all') {
-        var hasReviewStatus = sample.annotations.some(function(a) { return (a.reviewStatus || 'pending') === c.reviewStatusScope; });
+        /* D7 (#1258): a review unit exists only once the annotation is submitted. */
+        var hasReviewStatus = sample.annotations.some(function(a) {
+          return a.submittedAt && (a.reviewStatus || 'pending') === c.reviewStatusScope;
+        });
         if (!hasReviewStatus) return false;
       }
       return true;
@@ -12825,6 +13161,12 @@ function interpolate(template, payload) {
     return { cls: map[status] || 'badge-ar-pending', label: t(labelKey[status] || 'arStatusBadgePending') };
   }
 
+  /* D7：送出之後才有審核單位；還沒送出的寫「草稿」或「待處理」，不寫「待審」。 */
+  function getAnnotationBadge(annotation, sample) {
+    if (annotation.submittedAt) return getArReviewBadge(annotation.reviewStatus);
+    return getArStatusBadge(annotation.value && sample.status !== 'pending' ? 'draft' : 'pending');
+  }
+
   function renderArResultTable(samples) {
     var tbody = document.getElementById('arResultTableBody');
     if (!tbody) return;
@@ -12832,8 +13174,7 @@ function interpolate(template, payload) {
 
     samples.forEach(function(sample) {
       var expanded = !!state.arExpandedRows[sample.sampleId];
-      var text = state.lang === 'en' ? sample.textEn : sample.textZh;
-      var textPreview = text.length > 48 ? text.slice(0, 48) + '…' : text;
+      var text = getSampleText(sample);
       var statusBadge = getArStatusBadge(sample.status);
 
       var tr = document.createElement('tr');
@@ -12843,7 +13184,7 @@ function interpolate(template, payload) {
       var expandBtn = document.createElement('button');
       expandBtn.className = 'ar-expand-btn' + (expanded ? ' expanded' : '');
       expandBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-      expandBtn.setAttribute('aria-label', expanded ? '收合' : '展開');
+      expandBtn.setAttribute('aria-label', interpolate(t(expanded ? 'arCollapseAriaTpl' : 'arExpandAriaTpl'), { item: sample.sampleId }));
       expandBtn.type = 'button';
       var chevronSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       chevronSvg.setAttribute('viewBox', '0 0 24 24');
@@ -12861,6 +13202,8 @@ function interpolate(template, payload) {
         e.stopPropagation();
         state.arExpandedRows[sample.sampleId] = !state.arExpandedRows[sample.sampleId];
         renderArResultTable(samples);
+        /* The table is rebuilt: give the focus back to the same button. */
+        document.querySelectorAll('#arResultTableBody .ar-expand-btn')[samples.indexOf(sample)].focus();
       });
       tdExpand.appendChild(expandBtn);
       tr.appendChild(tdExpand);
@@ -12879,7 +13222,7 @@ function interpolate(template, payload) {
 
       var tdCompleted = document.createElement('td');
       tdCompleted.className = 'ar-completed-cell';
-      tdCompleted.textContent = sample.completedAt || '-';
+      tdCompleted.textContent = getSampleCompletedAt(sample);
       tr.appendChild(tdCompleted);
 
       var tdStage = document.createElement('td');
@@ -12897,7 +13240,7 @@ function interpolate(template, payload) {
       textWrap.className = 'ar-summary-text';
       var textTitle = document.createElement('div');
       textTitle.className = 'ar-summary-title';
-      textTitle.textContent = textPreview;
+      textTitle.textContent = text;
       textWrap.appendChild(textTitle);
       tdText.appendChild(textWrap);
       tr.appendChild(tdText);
@@ -12931,12 +13274,12 @@ function interpolate(template, payload) {
 
           var submittedAt = document.createElement('span');
           submittedAt.className = 'annotator-submitted-at';
-          submittedAt.textContent = annotation.submittedAt || '-';
+          submittedAt.textContent = annotation.submittedAt || '—';
 
           var metaWrap = document.createElement('div');
           metaWrap.className = 'annotator-meta';
 
-          var reviewBadge = getArReviewBadge(annotation.reviewStatus);
+          var reviewBadge = getAnnotationBadge(annotation, sample);
           var reviewWrap = document.createElement('span');
           reviewWrap.className = 'ar-review-badge';
           var reviewSpan = document.createElement('span');
@@ -13776,7 +14119,7 @@ function interpolate(template, payload) {
       var typeLabel = record.exportType === 'filtered' ? t('arExportTypeFiltered') : t('arExportTypeFull');
       var stageLabel = getArExportStageLabel(record.stage);
       var scopeText = t(record.annotators.length ? 'arExportScopeAnnotators' : 'arExportScopeAll');
-      [record.exportedAt, typeLabel, stageLabel, record.count.toLocaleString(), scopeText, record.exportedBy].forEach(function(text, i) {
+      [record.exportedAt, typeLabel, stageLabel, formatCount(record.count), scopeText, record.exportedBy].forEach(function(text, i) {
         var td = document.createElement('td');
         td.textContent = text;
         if (i === 3) td.style.textAlign = 'right';
@@ -13827,9 +14170,9 @@ function interpolate(template, payload) {
     var info = document.getElementById('arExportPaginationInfo');
     if (info) {
       info.textContent = t('arPaginationTpl')
-        .replace('{total}', total)
-        .replace('{page}', state.arExportPage)
-        .replace('{totalPages}', totalPages);
+        .replace('{total}', formatCount(total))
+        .replace('{page}', formatCount(state.arExportPage))
+        .replace('{totalPages}', formatCount(totalPages));
     }
 
     var pageSizeSelect = document.getElementById('arExportPageSizeSelect');
@@ -13893,9 +14236,9 @@ function interpolate(template, payload) {
     var info = document.getElementById('arPaginationInfo');
     if (info) {
       info.textContent = t('arPaginationTpl')
-        .replace('{total}', total)
-        .replace('{page}', state.arPage)
-        .replace('{totalPages}', totalPages);
+        .replace('{total}', formatCount(total))
+        .replace('{page}', formatCount(state.arPage))
+        .replace('{totalPages}', formatCount(totalPages));
     }
 
     var pageSizeSelect = document.getElementById('arPageSizeSelect');
@@ -13981,7 +14324,14 @@ function interpolate(template, payload) {
     var totalPages = Math.max(1, Math.ceil(samples.length / state.arPageSize));
     if (state.arPage > totalPages) state.arPage = 1;
 
-    if (samples.length === 0) {
+    /* D8（#1258）：還沒有任何送出，和有送出但篩選後沒有，是兩種空的。 */
+    var hasSubmissions = getAnnotationResultsData().some(function(sample) {
+      return sample.annotations.some(function(annotation) { return annotation.submittedAt; });
+    });
+    setText('arEmptyTitle', t(hasSubmissions ? 'arFilteredEmptyTitle' : 'arEmptyTitle'));
+    setText('arEmptyHint', t(hasSubmissions ? 'arFilteredEmptyHint' : 'arEmptyHint'));
+
+    if (samples.length === 0 || !hasSubmissions) {
       if (tableSection) tableSection.classList.add('hidden');
       if (emptyState) emptyState.classList.remove('hidden');
     } else {
@@ -14990,23 +15340,24 @@ on('memberProgressSort', 'change', function(e) {
     });
 
     on('memberDetailCloseBtn', 'click', function() {
-      document.getElementById('memberDetailSection').classList.add('hidden');
-      state.mdMember = null;
+      var viewBtn = document.querySelector('#memberProgressTableBody [data-member-id="' + state.mdMember + '"]');
+      closeMemberAnnotationDetail();
+      refreshMemberAnnotationDetail();
+      syncUrlToViewState();
+      if (viewBtn) viewBtn.focus();
     });
 
-    on('mdPrevPageBtn', 'click', function() {
-      if (state.mdPage > 1) { state.mdPage--; renderMdDetailPage(); }
-    });
-
-    on('mdNextPageBtn', 'click', function() {
-      var totalPages = Math.max(1, Math.ceil(state.mdRows.length / state.mdPageSize));
-      if (state.mdPage < totalPages) { state.mdPage++; renderMdDetailPage(); }
-    });
-
-    on('mdPageSizeSelect', 'change', function(e) {
-      state.mdPageSize = parseInt(e.target.value, 10) || 20;
-      state.mdPage = 1;
-      renderMdDetailPage();
+    /* 標記進度的兩份清單：成員標記細項（md）與未指派標記作業（slot）。 */
+    [['md', function() { renderMdDetailPage(); syncUrlToViewState(); }], ['slot', renderAnnotationProgress]].forEach(function(list) {
+      var key = list[0];
+      var render = list[1];
+      on(key + 'PrevPageBtn', 'click', function() { state[key + 'Page']--; render(); });
+      on(key + 'NextPageBtn', 'click', function() { state[key + 'Page']++; render(); });
+      on(key + 'PageSizeSelect', 'change', function(e) {
+        state[key + 'PageSize'] = parseInt(e.target.value, 10) || 20;
+        state[key + 'Page'] = 1;
+        render();
+      });
     });
 
     on('progressBackToOverviewBtn', 'click', function() {
