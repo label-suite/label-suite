@@ -14,18 +14,19 @@
 | `/tasks`                               | 任務列表                | 03-01 §排序與分頁 第 2、3、4、7 條            | 依 03-01，不變 | `design/prototype/pages/task-management/task-list.html`（視圖 `task-management/task-list#state-default`，`.page-size-label` 在 `:373`）                                     |
 | `/tasks/:taskId?tab=member-management` | 任務詳情 › 成員管理分頁 | 03-03 §成員管理 第 20 條、§網址與畫面狀態同步 | 依 03-03，不變 | `design/prototype/pages/task-management/task-detail.panels/member-management.html`（視圖 `task-management/task-detail#tab-member-management`，`.page-size-label` 在 `:81`） |
 
-路徑以 `docs/diagrams/architecture/frontend-routes.mdx` §路由 為準；本次不碰。進入方式與離開依各頁規格的 §導向其他頁面，分頁列本身不導向其他頁，只改網址的 `page`／`limit`（成員列表為 `mm_page`／`mm_limit`）。
+路徑以 `docs/diagrams/architecture/frontend-routes.mdx` §路由 為準；本次不改路由。進入方式與離開依各頁規格的 §導向其他頁面，分頁列本身不導向其他頁，只改網址的 `page`／`limit`（成員列表為 `mm_page`／`mm_limit`）。
 
 ## 常駐文件異動
 
 - 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx`
 
-| 節                                                                                          | 異動                     | 摘要                                                                                                                                                                                                                                                                                                                                                                   |
-| :------------------------------------------------------------------------------------------ | :----------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| §頁面與功能元件（任務列表那一列 `TaskTableCard`、任務詳情成員列表那一列、使用者管理那一列） | **待改（見待決問題 1）** | 三個 feature 內的 `TaskListPagination`、`MemberListPagination`、`UserListPagination` 不再存在，改由 `TaskTableCard`、`MemberListPanel`、`UserManagementView` 直接用 `components/list-pagination`（`ListPagination`）；三列裡「`components/ui/pagination`（與 `NativeSelect`）」的括號註記一併改成 `components/list-pagination`。路由、規格編號與 Logic Flow 節點都不變 |
-| §前端骨架                                                                                   | 無異動                   | 單一 HTTP 邊界、生成的 hooks 與 MSW mock、元件展示頁都沒動                                                                                                                                                                                                                                                                                                             |
+| 節                                                                             | 異動     | 摘要                                                                                                                                                                                                         |
+| :----------------------------------------------------------------------------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| §頁面與功能元件（`TaskListPage`、`TaskDetailPage`、`UserManagementPage` 三列） | 已改     | 三個 feature 內的 `TaskListPagination`、`MemberListPagination`、`UserListPagination` 改為 `components/list-pagination` 的 `ListPagination`，並註明兩種每頁筆數選單版型；路由、規格編號與 Logic Flow 節點不變 |
+| §決策紀錄                                                                      | 已加一列 | 2026-12-22，規劃列表分頁列共用                                                                                                                                                                               |
+| §前端骨架                                                                      | 無異動   | 單一 HTTP 邊界、生成的 hooks 與 MSW mock、元件展示頁都沒動                                                                                                                                                   |
 
-這份規劃只被允許提交 `ui-design.md`，所以常駐文件這次沒有在規劃階段先改，改動留給 tasks 的一項（實作校正時一併做）；這是對「規劃時先改常駐文件」的偏離，列在待決問題 1。
+實作後若檔名或呼叫端與此不同，由 `frontend-developer` 依程式校正本文。
 
 ## 元件樹
 
@@ -55,9 +56,9 @@ MemberListPanel    ┘   ├─ Pagination          pagination.md：沿用 front
 ```
 
 - 刪除 `user-list-pagination.tsx`、`task-list-pagination.tsx`、`member-list-pagination.tsx` 三個檔案；它們的測試（現有 `task-list-pagination.test.tsx`、`member-list-pagination.test.tsx`，使用者列表沒有單元測試）併入 `frontend/src/components/list-pagination.test.tsx`，涵蓋兩種版型（見 §畫面狀態與驗證）。
-- **位置**：`frontend/src/components/list-pagination.tsx`，不放 `components/ui/`。理由：它由 `components/ui/` 的三個零件組成、屬於 F1 說的「由共用元件組成的共用元件」，而 `components/ui/` 放的是沒有業務的原語；同時它被三個以上畫面用到，依 F5 只能放 `components/`。這種組合目前在 `components/ui/` 尚未出現，`frontend-agent-rules` F1 的拆 `primitives/`／`composites/` 門檻不因此觸發（本元件由三個零件組成，是否算「3 個以上共用元件組成的共用元件」要請 sd 確認，列為待決問題 2）。
+- **位置**：`frontend/src/components/list-pagination.tsx`，不放 `components/ui/`。理由：它由 `components/ui/` 的三個零件組成、屬於 F1 說的「由共用元件組成的共用元件」，而 `components/ui/` 放的是沒有業務的原語；同時它被三個以上畫面用到，依 F5 只能放 `components/`。這種組合目前在 `components/ui/` 尚未出現，`frontend-agent-rules` F1 的拆 `primitives/`／`composites/` 門檻不因此觸發（本元件由三個零件組成，是否算「3 個以上共用元件組成的共用元件」要請 sd 確認，結論見「已定事項」2）。
 - 元件沒有業務與 i18n 知識：不 import `react-i18next`、不 import 任何 `features/`、不認得「任務」「帳號」「成員」；所有可見與無障礙文字由 props 傳入。允許 import 的只有 `components/ui/*`、`lib/use-page-params` 的 `PAGE_SIZES` 與 `PageSize`（它是純常數與型別，沒有業務）、`lucide-react` 與 `react`。
-- **沿用 `components/ui/pagination.tsx` 的部分**：`Pagination`、`PaginationInfo`、`PaginationControls` 三個元件與 `pageItems` 頁碼計算，全部**原樣沿用、不改一行**，包含「最多五顆頁碼加省略號」「目前頁帶 `aria-current="page"`」「第一頁停用上一頁、最後一頁停用下一頁」「不對目前頁呼叫 `onPageChange`」「`pageCount` 小於 1 當 1」。**不在 `ui/pagination.tsx` 裡擴充**（issue 備註寫「擴充 `components/ui/pagination.tsx`」，這裡改放 `components/`，理由是擴充會讓 `ui/` 的原語反向依賴 `NativeSelect` 與 `lib/use-page-params`，列為待決問題 3 供確認）。`pages/dev-gallery` 直接用零件，保持不動。
+- **沿用 `components/ui/pagination.tsx` 的部分**：`Pagination`、`PaginationInfo`、`PaginationControls` 三個元件與 `pageItems` 頁碼計算，全部**原樣沿用、不改一行**，包含「最多五顆頁碼加省略號」「目前頁帶 `aria-current="page"`」「第一頁停用上一頁、最後一頁停用下一頁」「不對目前頁呼叫 `onPageChange`」「`pageCount` 小於 1 當 1」。**不在 `ui/pagination.tsx` 裡擴充**（issue 備註寫「擴充 `components/ui/pagination.tsx`」，這裡改放 `components/`，理由是擴充會讓 `ui/` 的原語反向依賴 `NativeSelect` 與 `lib/use-page-params`，結論見「已定事項」3）。`pages/dev-gallery` 直接用零件，保持不動。
 - 沿用 `list-toolbar.tsx` 的 `NativeSelect` 與 `size="sm"`，三處現況一致。
 
 ### 共用元件的 props
@@ -206,13 +207,13 @@ MemberListPanel    ┘   ├─ Pagination          pagination.md：沿用 front
 
 - 單元測試：`frontend/src/components/list-pagination.test.tsx` 要涵蓋兩種版型：（1）預設版型：沒有看得見的「每頁顯示」文字、`getByRole("combobox", { name })` 取得；（2）`showPageSizeLabel` 版型：有看得見的文字、同樣用角色與名稱取得，且 `aria-label` 沒有同時出現；兩者都要驗證 `page` 大於 `pageCount` 時顯示的頁次是 `pageCount`、選到不在 `PAGE_SIZES` 內的值不回呼、單頁時上一頁與下一頁停用、`formatInfo` 與 `formatPageSizeOption` 的結果真的被渲染。使用者列表現況沒有分頁列單元測試，這是補上。
 - 既有測試（`use-user-list-params.test.tsx`、`use-task-list-params.test.tsx`、`use-member-list-params.test.tsx` 與各頁測試、E2E）不改文案斷言，用來證明畫面沒變。
-- 元件展示頁（`pages/dev-gallery`）：本次不新增展示，避免與 system-design 範圍重疊；若維護者要把 `ListPagination` 的兩種版型放進展示頁，另列 tasks 一項（見待決問題 4）。
+- 元件展示頁（`pages/dev-gallery`）：本次不新增展示，避免與 system-design 範圍重疊；若維護者要把 `ListPagination` 的兩種版型放進展示頁，另列 tasks 一項（結論見「已定事項」4）。
 
-## 待決問題
+## 已定事項
 
-| #   | 問題                                                                                                             | 影響                                                   | 建議答案                                                                                                                                                                                         |
-| :-- | :--------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `frontend-routes.mdx` 三列的元件名稱要改，但這份規劃只被允許提交 `ui-design.md`，所以沒有在規劃階段先改。        | 偏離「規劃時先改常駐文件」；審閱者核對時會對不上       | 由主 session 在同一個分支補一個只改 `frontend-routes.mdx` 的提交（我沒有改，因為被要求只提交 `ui-design.md`），或明列進 tasks 讓 `frontend-developer` 實作時校正（常駐文件的規則允許實作後校正） |
-| 2   | `components/` 裡出現「由三個以上共用元件組成的共用元件」，是否觸發 F1 的 `primitives/`／`composites/` 拆分門檻？ | 若觸發要動 `eslint.config.js` 與目錄                   | 不觸發：F1 的拆分門檻寫在 `components/ui/` 內部；本元件放 `components/` 外層，不屬 `ui/`。請 sd 在 `system-design.md` 確認                                                                       |
-| 3   | issue 寫「擴充 `components/ui/pagination.tsx`」，這裡改成新建 `components/list-pagination.tsx` 並沿用原檔零件。  | 與 issue 文字不同；位置也和 sd 的 system-design 要一致 | 同意放 `components/`：`ui/` 的原語不應依賴 `NativeSelect`（`list-toolbar`）與 `lib/use-page-params`；原零件與其測試完全不動                                                                      |
-| 4   | 元件展示頁要不要加 `ListPagination` 的兩種版型？                                                                 | tasks 多一項；展示頁與其完整性測試也要更新             | 不加：它只是現有零件的組合、畫面與既有展示的「分頁」相同；若要加由 sd 決定                                                                                                                       |
+維護者（經主 session 轉達）已接受下列四點，不再是待決問題：
+
+1. 常駐文件 `frontend-routes.mdx` 已在規劃階段先改（見「常駐文件異動」）。
+2. 共用元件的位置是 `frontend/src/components/list-pagination.tsx`，不拆 `primitives/`／`composites/`：F1 的拆分門檻針對 `components/ui/` 內部，本元件放在 `ui/` 之外，不觸發，也不動 `eslint.config.js`。
+3. 不擴充 `components/ui/pagination.tsx`：新元件在 `components/` 組合它的零件，`ui/pagination.tsx` 與其測試原樣不動。
+4. 不加進 `pages/dev-gallery`：元件展示頁維持不動。
