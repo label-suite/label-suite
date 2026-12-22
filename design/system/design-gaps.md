@@ -764,6 +764,8 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1364`），�
 
 **狀態（#420）**：已修正。`task-config.css` 新增 `.chip` 一族（`.chip`、`.is-active`、`.chip--lg`、`.chip--bypass`、`.chip-mark`），引擎改設這些 class，不再用 inline `cssText` 組外觀。每個標籤自己的顏色是任務資料，經 `--chip-color` 傳入；後備值改取 `ENTITY_COLORS`，選中時的白字改 `--color-on-cta`。上色前一律經 `entityPaintColor()`（`task-config.data.js`）：預設色盤的顏色換成 `var(--data-entity-N)`，深色主題才換得到 `data-palette.css` 的深色組；標註底色原本是色碼接 `'33'`，改成 `entityWashColor()` 的 `color-mix(… 20%, transparent)`，透明度相同。引擎全檔已沒有 hex。這組 `.chip` 只在 `task-config.css`，[Chip](components/chip.md) 的正典 `.task-type-chip` 沒有改；兩者要不要合併仍待決。上文的行號指的是修正前。
 
+**前端現況**：`.chip` 在前端對應 `AnswerChip`（`frontend/src/features/task-management/task-new/label-config/preview/answer-chip.tsx`），三種形態（一般、較大、無法判定）由 `plain`、`large`、`bypass` 三組 class 區分，每個標籤的顏色經 `--chip-color` 傳入。一般 chip 的圓角原型是 6px，沒有 6px 的 token，取 `--radius-md`（8px），為已核可例外。它是 `features/task-management/task-new/label-config/preview/` 內的元件，沒有併入 `components/ui/chip.tsx`；與 `.task-type-chip` 要不要合併仍待決。
+
 ### G-55 `dataset-analysis-detail` 的 toast 沒有任何程式會顯示它
 
 > b4 新增。延伸 G-10。
