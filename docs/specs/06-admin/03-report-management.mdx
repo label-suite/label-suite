@@ -4,7 +4,7 @@ description: '系統管理員查看全平台的問題回報，回放錄製、看
 category: '規格書'
 tags: [規格書, 系統管理, 已定案]
 createdAt: '2026-12-14'
-updatedAt: '2026-12-22'
+updatedAt: '2026-12-23'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
@@ -192,6 +192,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 - 格式、張數與回報者的同意見[規格 07-05 §附上截圖](../07-shared/05-issue-report.mdx#附上截圖)；保存與刪除的規則同[§回放錄製](#回放錄製)、[§刪除錄製](#刪除錄製)
 - 截圖沒有遮掉資料內容，可能拍到任務資料或標準答案；系統管理員在那個任務沒有任務角色時也看得到，因為回報者已經同意提供給系統管理員
+- <mark>系統管理員同時是那個任務的標註員時，看其他人的截圖和其他系統管理員一樣，不另外限制；這個例外已被接受（[§已確認決議](#已確認決議) Q17）</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
 - 錄製與截圖各自刪除，刪一種不影響另一種
 - 一筆回報有好幾張截圖時，「刪除截圖」一次刪除這筆的全部截圖，處理紀錄只有一筆；不能只刪其中一張（[§已確認決議](#已確認決議) Q16）
 
@@ -331,7 +332,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 | 06-03-S50 | 郵件不含回報內容 | A 的電子郵件通知開著 | 平台成員送出摘要「匯出沒反應」的 R-0045 | A 收到的郵件有「有新的問題回報」、R-0045 與回報管理的連結，沒有「匯出沒反應」與回報者姓名 |
 | 06-03-S51 | 重送時單已存在 | 議題追蹤已為 R-0043 開好單，但平台沒有收到結果，R-0043 仍是等待送出 | 點「重送」 | 顯示「已送到議題追蹤」，R-0043 變成已送出，議題追蹤上只有一張單 |
 | 06-03-S52 | 查看截圖 | <mark>R-0042 附了兩張截圖，詳情已打開</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點其中一張縮圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>在面板裡放大顯示這一張，有「關閉」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
-| 06-03-S53 | 看截圖不需要任務角色 | <mark>系統管理員在 R-0042 回報時所在的任務沒有任務角色，R-0042 附了一張截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>打開詳情</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>看得到這張截圖的縮圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 06-03-S53 | 看截圖不需要任務角色 | <mark>系統管理員在 R-0042 回報時所在的任務沒有任務角色，R-0042 附了一張截圖；或系統管理員同時是那個任務的標註員，R-0042 是別人回報的</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>打開詳情</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>看得到這張截圖的縮圖，兩種情況都一樣，不因為他在那個任務是標註員而被擋</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 | 06-03-S54 | 截圖超過保存期限 | <mark>R-0021 的截圖已超過 90 天</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>打開詳情</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖區塊顯示「截圖已超過保存期限」，沒有縮圖與「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 | 06-03-S55 | 沒有附截圖 | <mark>R-0044 回報時沒有附截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>打開詳情</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖區塊顯示「沒有附上截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 | 06-03-S56 | 刪除截圖要確認 | <mark>R-0042 有一張截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>顯示「刪除這筆回報的截圖？」與「取消」「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
@@ -343,7 +344,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 ## 待釐清
 
-**目前沒有待釐清的項目。** 每一題都已結案，見[§已確認決議](#已確認決議)；Q15 由維護者 2026-12-22 裁定，Q16 由主 session 依授權裁定。
+**目前沒有待釐清的項目。** 每一題都已結案，見[§已確認決議](#已確認決議)；Q15 由維護者 2026-12-22 裁定，Q16 由主 session 依授權裁定，Q17 由維護者 2026-12-23 裁定。
 
 ## 已確認決議
 
@@ -472,10 +473,19 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 > 依據：主 session 2026-12-22，依維護者授權；維護者可覆核
 > 來源：[Issue #1160](https://github.com/label-suite/label-suite/issues/1160)
 
+### Q17. 系統管理員同時是某個任務的標註員時，看得到別人回報的截圖嗎？（已定案，維護者裁定 2026-12-23）
+
+- [x] **看得到，和其他系統管理員一樣；規則維持「只有回報者本人與系統管理員看得到」，這個例外已被接受**
+- [ ] 他在那個任務是標註員時，看不到那個任務的截圖
+
+> 理由：截圖可能拍到標準答案，這位系統管理員因此可能在標註員身分之外看到答案；維護者權衡後接受，因為系統管理員本來就有權處理回報，且回報者已同意提供給系統管理員。
+> 來源：[Issue #1160](https://github.com/label-suite/label-suite/issues/1160)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-23 | §查看與刪除截圖、§驗收標準（改寫 S53）、§已確認決議 | 未寫系統管理員同時是標註員時的截圖 | 看得到，和其他系統管理員一樣 | Q17 |
 | [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-22 | §目標、§使用角色、§業務流程、§規格（新增「查看與刪除截圖」，改寫「存取與分頁切換」「處理紀錄」「資料欄位」）、§卡控機制、§邊界情況、§驗收標準（新增 S52–S61）、§待釐清、§已確認決議 | 只能回放與刪除操作錄製 | 也可以看截圖與刪除截圖，保存與刪除同錄製；處理紀錄多一種「刪除截圖」 | Q15、Q16 |
 | [#1080](https://github.com/label-suite/label-suite/issues/1080) | 2026-12-16 | §規格 開頭、頁首「參考畫面」 | 頁首寫「參考畫面：無」，§規格 沒有嵌入原型 | 嵌入 `PrototypeFrame`（`admin/report-management`），頁首改指向該原型頁。只加嵌入與導覽，規則一條未改 | 無新決議 |
 | 初版 | 2026-12-14 | 全部 | — | — | Q1–Q14 |
