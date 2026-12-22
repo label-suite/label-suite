@@ -81,7 +81,17 @@
 - **已回修**：`ui-design.md`，W2 改列已核可例外（見 P7）；規則文件由 #1164 補
 - **日期**：2026-12-22（維護者，[#1115 的留言](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7938831220)第 5 點）
 
-六條裁定都留在 #1162：[第一次](https://github.com/label-suite/label-suite/issues/1162#issuecomment-7936229902)（Q1、Q2）、同一天的第二次（Q3～Q5）與第三次（Q6）。
+### Q8. 清單的長文字與高度，照原型還是保留前端？
+
+- **來源**：`ui-design.md` W7、W8；#1164 盤點的第 2 題
+- **決議**：兩處都保留前端。標記的長文字維持一行加刪節號（原型折行）；整合預覽的清單最高維持 160px（原型 200px）
+- **理由**：長文字折行時，一筆就會把清單塞滿
+- **已回修**：`ui-design.md`，W7、W8 改列已核可例外 E7、E8；`specs/task-label-config` 與 `design.md` 同步
+- **日期**：2026-12-22（維護者，[#1164 的裁定](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949)第 2 題）
+
+預覽剩下的外觀（小標題、間距、`E1`／`Rel`／`E2` 等）同一題裁定照原型，由 #1177 處理，不在本次範圍。
+
+Q1 至 Q6 的裁定都留在 #1162：[第一次](https://github.com/label-suite/label-suite/issues/1162#issuecomment-7936229902)（Q1、Q2）、同一天的第二次（Q3～Q5）與第三次（Q6）。
 
 ## 已修正（P）
 
