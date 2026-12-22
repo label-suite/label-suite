@@ -2071,6 +2071,102 @@
       "status": "moved",
       "issue": 1199,
       "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "03-02-S263",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-02-S264",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "03-02-S265",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "03-02-S266",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-02-S267",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "03-02-S268",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-02-S269",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-02-S270",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "05-03-S60",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S61",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S62",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S63",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S64",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S65",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S66",
+      "status": "moved",
+      "issue": 1199,
+      "note": "Added by a spec change (#1205); no test yet. #1199 builds dataset import, classification and sealing."
+    },
+    {
+      "id": "05-03-S67",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
     }
   ]
 }
