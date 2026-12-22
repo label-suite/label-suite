@@ -173,7 +173,7 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 | 程式碼區 | `--color-code-bg`、`--color-code-fg` | 程式碼編輯區的底與字（#420） | `design/system/tokens/tokens.css:86`–`:87`、`:246`–`:247` |
 | 資料色 | `--data-entity-*`、`--data-task-type-*` 等，在 `design/system/tokens/data-palette.css` | 實體類型、任務類型、角色卡這類**指派給資料**的顏色，不是語意色；不放進 `tokens.css`，有淺色與深色兩套（#420 Q4） | `design/system/tokens/data-palette.css`；`task-config.data.js` 的 `ENTITY_COLORS` 與 `--data-entity-*` 同值 |
 
-`--color-text-soft` 已棄用、暫時保留：淺色與 `--color-ink-muted` 同值，深色（`#A1A1AA`）與 `--color-ink-muted`（`#9CA3AF`）不同，待維護者裁定；新元件用 `--color-ink-muted`（`design/system/tokens/tokens.css:29`、skill）。
+`--color-text-soft` 已棄用、暫時保留：淺色與 `--color-ink-muted` 同值，深色（`#A1A1AA`）與 `--color-ink-muted`（`#9CA3AF`）不同；一律改用 `--color-ink-muted`（[F6](../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)、`design/system/tokens/tokens.css:29`、skill），只剩這個 token 要不要刪除還沒決定。
 
 **淺色與深色是同一組 token 名、不同的值。**深色的 `--color-white` 其實是「抬高一階的卡片底」，不是白色（`tokens.css` 深色區塊 `--color-white` 註解）；所以**不要把 `--color-white` 當成字面上的白色用在文字**，需要固定白色字時用 `--color-on-cta`／`--color-on-ink`（G-12 正是這個問題）。
 
@@ -280,7 +280,7 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 
 ### 來源與規則
 
-- **圖示來源是 [Lucide](https://lucide.dev/)，授權 ISC。**維護者裁定（2026-11-18）。repo 內的依據：`sidebar.js:823` 的註解引用 `https://lucide.dev/icons/chevron-down`；`docs/development/rules/frontend-agent-rules.mdx:324` 寫「ADR-030（Lucide 是唯一圖示來源）」；原件 `MASTER.md:2893` 寫「the project's single icon library」。
+- **圖示來源是 [Lucide](https://lucide.dev/)，授權 ISC。**維護者裁定（2026-11-18）。repo 內的依據：`sidebar.js:823` 的註解引用 `https://lucide.dev/icons/chevron-down`；前端規則 [F7](../../docs/development/rules/frontend-agent-rules.mdx#f7-圖示與-svg) 要求一律用 `lucide-react`；原件 `MASTER.md:2893` 寫「the project's single icon library」。
 - **版本：未知。**`assets/icons/` 的 28 個 SVG 與 `assets/logo/icon.svg` 都沒有版本註解，prototype 內也沒有 `lucide` 套件或版號；原件 `MASTER.md` 同樣沒寫。要寫入版本需要維護者提供當初取用的版本，或之後改以套件鎖版（那是 `frontend/` 的事，現在不存在）。
 - **線寬統一為 2。**`assets/icons/` 28 個全部是 `stroke-width="2"`，`24×24`、`fill="none"`、`stroke="currentColor"`、圓角端點與轉角、`aria-hidden="true"`（抽查 `check.svg`、`tag.svg`）。內嵌圖示不是 2 的行列在落差表。
 - **一律 SVG。不用 emoji，也不用 `✕`、`←`、`→`、`✓`、`▾` 等字元。**關閉用 Lucide 的 `x`，返回用 `arrow-left`／`chevron-left`，勾選用 `check`，下拉箭頭用 `chevron-down`。這是鐵律 12。

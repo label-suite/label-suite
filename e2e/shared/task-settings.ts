@@ -44,6 +44,8 @@ export const UNAPPLIED_NOTICE = "設定內容改過還沒套用，請先按「�
 export const APPLIED_NOTICE = "已套用至 Visual，請按儲存送出";
 export const FORMAT_LOCKED = "設定內容改過還沒套用，先按「套用」才能切換寫法。";
 export const SAMPLE_TEXT = "這是一段範例文本，請依目前設定完成標記。";
+/** The sample the previews that mark spans use instead. */
+export const SPAN_SAMPLE_TEXT = "台積電董事長魏哲家今天出席台北產業論壇";
 export const SAVED_BASIC = "基本資料已更新";
 export const SAVED_LABELING = "標記設定已更新";
 export const CONFLICT_LINE =
@@ -243,6 +245,67 @@ export const ITEM_PAIR: TaskPayload = {
   },
   fieldRoles: { question: "input", answer: "input" },
 };
+
+/** The settings a preview configuration below shares: one type of `outputs`, 無法判定 allowed. */
+function previewPayload(
+  name: string,
+  outputs: { type: string; config: Record<string, unknown> }[],
+): TaskPayload {
+  return {
+    ...BASE,
+    name,
+    categories: ["sequence"],
+    inputType: "single_item",
+    outputTypes: outputs.map((output) => output.type),
+    config: {
+      input_type: "single_item",
+      outputs: outputs.map(({ type, config }) => ({
+        type,
+        config: { ...config, allow_bypass: true },
+      })),
+    },
+    fieldRoles: { message: "input", [OUTPUT_COLUMN]: "output" },
+  };
+}
+
+/** The palette's first colours, so a type's data colour is `var(--data-entity-N)`. */
+const PREVIEW_TYPES = [
+  { name: "PER", color: "#6366F1" },
+  { name: "ORG", color: "#10B981" },
+  { name: "PRODUCT", color: "#F59E0B" },
+  { name: "LOCATION", color: "#EC4899" },
+  { name: "EVENT", color: "#8B5CF6" },
+  { name: "MONEY", color: "#0EA5E9" },
+];
+/** The type names of the preview configurations, in order. */
+export const PREVIEW_TYPE_NAMES = PREVIEW_TYPES.map((type) => type.name);
+
+const ENTITY_OUTPUT = {
+  type: "entity_recognition",
+  config: { entities: PREVIEW_TYPES, allow_overlapping: false, snap_unit: "character" },
+};
+
+/** 序列標註 alone, with enough types to wrap on a phone. */
+export const SEQUENCE_PREVIEW = previewPayload("序列標註預覽", [
+  { type: "sequence_tagging", config: { entities: PREVIEW_TYPES, snap_unit: "character" } },
+]);
+
+/** 實體辨識 alone. */
+export const ENTITY_PREVIEW = previewPayload("實體辨識預覽", [ENTITY_OUTPUT]);
+
+/** 關係識別 alone. */
+export const RELATION_PREVIEW = previewPayload("關係識別預覽", [
+  { type: "relation_identification", config: { relation_types: ["causes"] } },
+]);
+
+/** 實體辨識 and 關係識別 together, which draw the unified preview. */
+export const UNIFIED_PREVIEW = previewPayload("整合預覽", [
+  ENTITY_OUTPUT,
+  {
+    type: "relation_identification",
+    config: { relation_types: ["causes"], source_output: "entity_recognition" },
+  },
+]);
 
 /** Where the API answers, learned from the page's own requests. */
 const origins = new WeakMap<Page, string>();
