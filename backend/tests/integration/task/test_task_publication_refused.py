@@ -277,9 +277,9 @@ async def test_notes_team_and_pool_are_listed_at_once(
 async def test_a_dataset_that_is_not_ready_never_says_why(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession, source: ScriptedDatasetSource
 ) -> None:
-    """Scenario: 資料集還沒準備好."""
+    """Scenario: 資料集還沒準備好; a missing answer is in test_task_publication_answer_gaps."""
     task = await add_ready_task(audit_client, audit_db)
-    reasons: tuple[DatasetBlockReason, ...] = ("not_sealed", "withdrawn", "incomplete_records")
+    reasons: tuple[DatasetBlockReason, ...] = ("not_sealed", "withdrawn")
     bodies = []
     for reason in reasons:
         source.block_reason = reason
@@ -288,7 +288,7 @@ async def test_a_dataset_that_is_not_ready_never_says_why(
         bodies.append({k: v for k, v in body.items() if k not in {"traceId", "timestamp"}})
         assert reason not in str(body)
 
-    assert bodies[0] == bodies[1] == bodies[2]
+    assert bodies[0] == bodies[1]
 
 
 @pytest.mark.parametrize("fault", ["a repeated item", "one item short"])

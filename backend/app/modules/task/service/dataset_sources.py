@@ -2,8 +2,9 @@
 
 It reads through the dataset module's service and hands on a version, a count, identifiers
 and whether it can be published: the dataset module says whether an answer is missing as yes
-or no, never where. A task without a dataset has none here either; the count declared when it
-was created is never used in its place.
+or no, never where. ``answer_gap_problems`` is the one exception, for a refused publication.
+A task without a dataset has none here either; the count declared when it was created is never
+used in its place.
 """
 
 import uuid
@@ -11,11 +12,17 @@ from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.dataset.service import VersionFacts, version_facts, version_item_ids
+from app.modules.dataset.service import (
+    VersionFacts,
+    answer_gaps,
+    version_facts,
+    version_item_ids,
+)
 from app.modules.task.dataset_items import DatasetBinding, DatasetBlockReason, DatasetItemSource
 from app.modules.task.repository import TaskCreationRepository
+from app.modules.task.task_create_rules import CreateProblem
 
-__all__ = ["BoundDatasetSource", "get_dataset_item_source"]
+__all__ = ["BoundDatasetSource", "answer_gap_problems", "get_dataset_item_source"]
 
 
 def _block_reason(facts: VersionFacts) -> DatasetBlockReason | None:
@@ -49,6 +56,37 @@ class BoundDatasetSource:
         if not found:
             raise LookupError("the task has no dataset of this version")
         return found
+
+
+async def answer_gap_problems(
+    db: AsyncSession, version_id: uuid.UUID, *, with_positions: bool
+) -> list[CreateProblem]:
+    """Return what a refused publication may say of the missing answers of a version.
+
+    This tells which records are test data (spec 05-03 Q21), so it is called only for a
+    project leader whose publication was refused with ``incomplete_records``, and its result
+    goes into that response and nowhere else.
+
+    Args:
+        db: The caller's session; only read.
+        version_id: The version the publication would use.
+        with_positions: Whether the leader may be told where: not when they also annotate.
+
+    Returns:
+        The total, whose path ends with the number, then the first 50 positions by source
+        file and row; empty when no answer is missing.
+    """
+    gaps = await answer_gaps(db, version_id, with_positions=with_positions)
+    if gaps.total == 0:
+        return []
+    total = CreateProblem(("dataset", "missingAnswerTotal", gaps.total), "missing_answer_total")
+    return [
+        total,
+        *(
+            CreateProblem(("dataset", "files", ordinal, "records", row), "missing_answer")
+            for ordinal, row in gaps.positions
+        ),
+    ]
 
 
 def get_dataset_item_source() -> DatasetItemSource:

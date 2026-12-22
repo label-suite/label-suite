@@ -6,7 +6,8 @@ first step; no submitted value, column, key or file name is ever part of an item
 
 The settings sections and the member requests add their own rule codes
 (``SECTION_PROBLEM_MESSAGES``), and so does publishing (``PUBLICATION_PROBLEM_MESSAGES``),
-whose conditions have an empty path and never say how many are missing. ``required`` and
+whose conditions have an empty path and never say how many are missing; only the missing
+answers of a test set have their number and rows in the path. ``required`` and
 ``below_minimum`` are also codes of a task configuration's own checks, so a problem inside a
 configuration keeps the messages it had before: those two read as ``CONFIG_MESSAGE`` there.
 """
@@ -101,6 +102,8 @@ PUBLICATION_PROBLEM_MESSAGES: dict[str, str] = {
     "official_pool_short": "Too few items are left for the official run",
     "dataset_missing": "The task has no dataset yet",
     "dataset_not_ready": "The dataset cannot be published now",
+    "missing_answer_total": "Test records have no answer; the path ends with how many",
+    "missing_answer": "This test record has no answer",
     "iaa_not_computed": "The agreement of the latest round is not computed yet",
 }
 """The fixed English message of each rule code only publishing reports."""
