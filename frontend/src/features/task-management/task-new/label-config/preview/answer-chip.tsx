@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -16,7 +17,7 @@ export interface AnswerChipProps {
   radio?: boolean;
   /** Larger chip, as the single label preview's. */
   large?: boolean;
-  /** The 「無法判定」 form: a dashed muted pill with a square mark (`.chip--bypass`). */
+  /** The 「無法判定」 form: a dashed muted chip with a square mark (`.chip--bypass`). */
   bypass?: boolean;
   /** The id of the area the chip disables. */
   controls?: string;
@@ -26,12 +27,24 @@ export interface AnswerChipProps {
   testId?: string;
 }
 
+/** What the three forms differ in; everything else is shared. */
+const FORM_CLASSES = {
+  plain: "gap-(--space-xs) px-2.5 py-1 text-(length:--text-label) font-bold",
+  large: "gap-1.5 px-(--space-md) py-(--space-sm) text-(length:--text-caption) font-semibold",
+  bypass: "gap-1.5 border-dashed px-3.5 py-1.5 text-(length:--text-meta) font-semibold",
+};
+
+/** The 14px mark before the text; its border takes the chip's text colour. */
+const MARK_CLASSES =
+  "inline-flex size-3.5 shrink-0 items-center justify-center border-2 border-current";
+
 /**
  * An answer chip of the previews (ui-design §元件與 design token「作答 chip」;
  * the prototype's `.chip`, design-gaps G-50, not merged into Chip): a
- * transparent pill with a 2px border and text in the type's colour; filled
- * with that colour and `--on-cta` text when active. The state is
- * `aria-pressed`, never colour alone.
+ * transparent chip, 8px round, with a 2px border and text in the type's
+ * colour; filled with that colour and `--on-cta` text when active. The 8px is
+ * an approved exception: the prototype's plain chip is 6px, which has no
+ * token. The state is `aria-pressed`, never colour alone.
  */
 export function AnswerChip({
   children,
@@ -44,6 +57,7 @@ export function AnswerChip({
   onClick,
   testId,
 }: AnswerChipProps) {
+  const form = bypass ? "bypass" : large ? "large" : "plain";
   return (
     <button
       type="button"
@@ -53,28 +67,21 @@ export function AnswerChip({
       style={cssVar("--chip-color", color)}
       onClick={onClick}
       className={cn(
-        "inline-flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-(--chip-color) font-semibold transition-colors duration-(--dur-fast) outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid motion-reduce:transition-none",
-        large ? "px-4 py-1.5 text-(length:--text-caption)" : "px-3 py-1 text-(length:--text-label)",
-        bypass ? "border-dashed" : null,
+        "inline-flex cursor-pointer items-center rounded-(--radius-md) border-2 border-(--chip-color) leading-(--leading-body-zh) transition-colors duration-(--dur-fast) outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid motion-reduce:transition-none",
+        FORM_CLASSES[form],
         pressed
           ? "bg-(--chip-color) text-primary-foreground"
           : "bg-transparent text-(--chip-color)",
       )}
     >
       {radio ? (
-        <span
-          aria-hidden="true"
-          className="inline-flex size-3 items-center justify-center rounded-full border-2 border-current"
-        >
+        <span aria-hidden="true" className={cn(MARK_CLASSES, "rounded-full")}>
           {pressed ? <span className="size-1.5 rounded-full bg-current" /> : null}
         </span>
       ) : null}
       {bypass ? (
-        <span
-          aria-hidden="true"
-          className="inline-flex size-3 items-center justify-center rounded-[2px] border-2 border-current"
-        >
-          {pressed ? <span className="size-1.5 bg-current" /> : null}
+        <span aria-hidden="true" className={cn(MARK_CLASSES, "rounded-(--radius-sm)")}>
+          {pressed ? <Check className="size-2.5" /> : null}
         </span>
       ) : null}
       {children}

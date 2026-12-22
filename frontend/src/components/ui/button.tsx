@@ -9,8 +9,10 @@ import { cn } from "@/lib/utils";
  * The variants the approved screen uses (ui-design.md §/dev/gallery, Q10),
  * then the tinted row actions of button.css `.mini-btn-*` (user-management
  * §元件樹 RowActions; task members W4): success, error, info and warning soft
- * fills and a neutral outline. shadcn's `link` is removed on purpose; the
- * gallery's completeness test reads this array, so a new variant is shown there.
+ * fills and a neutral outline; and `error-outline`, the 「刪除」 of a label
+ * preview's marked list and triples, unfilled in the prototype. shadcn's
+ * `link` is removed on purpose; the gallery's completeness test reads this
+ * array, so a new variant is shown there.
  */
 export const buttonVariantValues = [
   "default",
@@ -24,13 +26,17 @@ export const buttonVariantValues = [
   "info-soft",
   "neutral-outline",
   "warning-soft",
+  "error-outline",
 ] as const;
 
 /**
- * Heights 30, 36, 44 and 52px (ui-design.md §用途 → token); `xs` is the
- * table-row button of button.css `.mini-btn` (30px, 12px semibold text).
+ * Heights 30, 36, 44, 52 and 27px (ui-design.md §用途 → token); `xs` is the
+ * table-row button of button.css `.mini-btn` (30px, 12px semibold text), and
+ * `2xs`, the smallest, the 「刪除」 inside a row of a label preview (27px, 12px
+ * bold text, 2px 6px inside). It sets its padding as well as its height:
+ * with the padding alone a 1.5px border and the line height give 28.6px.
  */
-export const buttonSizeValues = ["xs", "sm", "md", "lg"] as const;
+export const buttonSizeValues = ["xs", "sm", "md", "lg", "2xs"] as const;
 
 export type ButtonVariant = (typeof buttonVariantValues)[number];
 export type ButtonSize = (typeof buttonSizeValues)[number];
@@ -48,6 +54,7 @@ const variantClasses = {
   "info-soft": "border-info-border bg-info-bg text-info hover:border-info",
   "neutral-outline": "border-border bg-card text-foreground hover:border-ring hover:text-primary",
   "warning-soft": "border-warning-border bg-warning-bg text-warning hover:border-warning",
+  "error-outline": "border-[1.5px] border-error bg-transparent text-error hover:bg-error-bg",
 } satisfies Record<ButtonVariant, string>;
 
 const sizeClasses = {
@@ -55,6 +62,8 @@ const sizeClasses = {
   sm: "h-9 gap-1.5 px-3 has-[>svg]:px-2.5",
   md: "h-11 px-4 has-[>svg]:px-3",
   lg: "h-13 px-6 has-[>svg]:px-4",
+  "2xs":
+    "h-6.75 gap-(--space-xs) rounded-(--radius-sm) px-1.5 py-0.5 text-(length:--text-label) leading-(--leading-body-zh) font-bold",
 } satisfies Record<ButtonSize, string>;
 
 /** Builds a cva variant map from a declared value array, so the array stays the source. */

@@ -30,8 +30,9 @@ export interface MarkedSpanListProps {
 
 /**
  * The marked list under a span preview (ui-design §八種預覽互動): each row is
- * the type badge in its colour, the text, `(start, end)` and 「刪除」; at most
- * 160px high, scrolling beyond. Drawn only when there is a mark.
+ * the type badge in its colour, the text, `(start, end)` in the monospace font
+ * and 「刪除」, on a subtle fill without a border; at most 160px high, scrolling
+ * beyond. Drawn only when there is a mark.
  */
 export function MarkedSpanList({ title, spans, onDelete }: MarkedSpanListProps) {
   const { t } = useTranslation("taskNew");
@@ -43,20 +44,20 @@ export function MarkedSpanList({ title, spans, onDelete }: MarkedSpanListProps) 
         {spans.map((span, index) => (
           <li
             key={`${String(span.start)}-${String(span.end)}`}
-            className="flex items-center gap-(--space-sm) rounded-(--radius-md) border border-border bg-card px-(--space-sm) py-1 text-(length:--text-label)"
+            className="flex items-center gap-(--space-sm) rounded-(--radius-md) bg-surface-subtle px-2.5 py-1 text-(length:--text-caption) leading-(--leading-body-zh)"
           >
             <span
               style={cssVar("--badge-color", span.color)}
-              className="rounded-full bg-(--badge-color) px-2 py-0.5 font-semibold text-primary-foreground"
+              className="rounded-(--radius-sm) bg-(--badge-color) px-1.5 py-px text-(length:--text-label) font-bold text-primary-foreground"
             >
               {span.label}
             </span>
             <span className="min-w-0 flex-1 truncate text-foreground">{span.text}</span>
-            <span className="text-muted-foreground">{`(${String(span.start)}, ${String(span.end)})`}</span>
+            <span className="font-mono text-(length:--text-label) text-muted-foreground">{`(${String(span.start)}, ${String(span.end)})`}</span>
             <Button
               type="button"
-              variant="error-soft"
-              size="xs"
+              variant="error-outline"
+              size="2xs"
               onClick={() => {
                 onDelete(index);
               }}
