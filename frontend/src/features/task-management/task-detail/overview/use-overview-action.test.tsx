@@ -17,6 +17,7 @@ import {
   getListTasksQueryKey,
 } from "@/api/generated/label-suite";
 import { createQueryClient } from "@/app/query-client";
+import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
 
 import { settingsEditKey } from "../settings/settings-edit-store";
@@ -273,7 +274,6 @@ describe("a 401", () => {
 });
 
 describe("a session that ends while an action is out", () => {
-  const sessionKey = getGetCurrentSessionQueryKey();
   const ended = { ok: false, failure: { kind: "accessLoss" }, overview: null };
 
   it.each([
@@ -282,13 +282,12 @@ describe("a session that ends while an action is out", () => {
     ["lost", lost],
   ])("its answer (%s) reads nothing and claims nothing", async (_, answer) => {
     const view = await setup(waitingOverview());
-    view.client.setQueryData(sessionKey, { kind: "signedIn", user: { id: "a" } });
 
     const result = await act(() =>
       view.result.current.action.run(
         "completed",
         () => {
-          view.client.setQueryData(sessionKey, { kind: "signedIn", user: { id: "b" } });
+          endSession(view.client);
           return answer();
         },
         { checkNoResult: true },
@@ -303,7 +302,6 @@ describe("a session that ends while an action is out", () => {
 
   it("while its reads are out: the action ends without claiming success", async () => {
     const view = await setup(waitingOverview());
-    view.client.setQueryData(sessionKey, { kind: "signedIn", user: { id: "a" } });
     server.use(
       route.get(`${taskUrl()}/task-overview`, () => new Promise<Response>(() => undefined)),
     );
@@ -316,7 +314,7 @@ describe("a session that ends while an action is out", () => {
     });
 
     act(() => {
-      view.client.setQueryData(sessionKey, { kind: "signedOut" });
+      endSession(view.client);
     });
 
     expect(await act(() => done)).toEqual(ended);

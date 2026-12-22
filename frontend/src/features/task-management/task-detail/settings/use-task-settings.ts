@@ -42,9 +42,9 @@ import type {
   TaskLabelConfigUpdate,
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
+import { sessionSignal } from "@/lib/session-signal";
 
 import { recheckSession } from "../overview/read-together";
-import { sessionSignal } from "../session-signal";
 import type { SaveOutcome } from "./settings-edit-store";
 
 /** A settings save's answer as the client hands it over. */

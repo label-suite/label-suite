@@ -26,6 +26,7 @@ import {
   getGetTaskRoleSummaryQueryKey,
 } from "@/api/generated/label-suite";
 import { PROFILE_HREF } from "@/lib/route-paths";
+import { endSession } from "@/lib/session-signal";
 
 import { noticeState, type LoginNotice } from "./notice";
 import { LANDING_PATH, LOGIN_PATH } from "./paths";
@@ -189,6 +190,7 @@ async function completeLink(
     void exit.navigate(PROFILE_HREF, { replace: true, state: flag });
     return;
   }
+  endSession(exit.queryClient);
   exit.queryClient.clear();
   void exit.navigate(LOGIN_PATH, { replace: true });
 }

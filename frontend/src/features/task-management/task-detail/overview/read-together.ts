@@ -30,9 +30,8 @@ import {
 } from "@/api/generated/label-suite";
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 import { getCurrentLanguage } from "@/lib/i18n";
+import { sessionSignal } from "@/lib/session-signal";
 import { isRecord } from "@/lib/type-guards";
-
-import { sessionSignal } from "../session-signal";
 
 type TaskAnswer = Awaited<ReturnType<typeof getTask>>;
 type OverviewAnswer = Awaited<ReturnType<typeof getTaskOverview>>;

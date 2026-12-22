@@ -16,6 +16,7 @@ import {
   getGetTaskSettingsDetailQueryKey,
 } from "@/api/generated/label-suite";
 import { createQueryClient } from "@/app/query-client";
+import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
 import {
   SESSION_REFRESH_URL,
@@ -321,15 +322,13 @@ describe("useSaveTaskSettings", () => {
     const save = basicInfoHandler(answer);
     server.use(save.handler);
     const client = createQueryClient();
-    const sessionKey = getGetCurrentSessionQueryKey();
-    client.setQueryData(sessionKey, { kind: "signedIn", user: { id: "a" } });
     const invalidate = vi.spyOn(client, "invalidateQueries");
     const { result } = renderHook(() => useSaveTaskSettings(TASK_ID), {
       wrapper: wrapper(client),
     });
 
     const saving = result.current.saveBasicInfo(BASIC_BODY);
-    client.setQueryData(sessionKey, { kind: "signedOut" });
+    endSession(client);
 
     expect(await saving).toEqual({ ok: false, failure: { kind: "signedOut", errors: [] } });
     expect(client.getQueryData(getGetTaskSettingsDetailQueryKey(TASK_ID))).toBeUndefined();

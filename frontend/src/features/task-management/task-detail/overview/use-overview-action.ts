@@ -25,8 +25,8 @@ import {
   getListTasksQueryKey,
 } from "@/api/generated/label-suite";
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
+import { sessionSignal } from "@/lib/session-signal";
 
-import { sessionSignal } from "../session-signal";
 import { classifyActionFailure, type ActionFailure } from "./action-failure";
 import {
   getPublishWork,

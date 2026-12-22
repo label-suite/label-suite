@@ -17,6 +17,7 @@ import {
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
 import {
   SAMPLE_ADMIN,
@@ -314,9 +315,15 @@ describe("the session the reading was started in is over", () => {
     return made;
   }
 
-  /** Drops what was read for the account, then says who is there now, as the session query does. */
-  function change(cache: QueryClient, session: unknown): void {
+  /** Ends the session and drops what was read for its account, as the auth feature does. */
+  function drop(cache: QueryClient): void {
+    endSession(cache);
     cache.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== sessionKey[0] });
+  }
+
+  /** Drops it, then says who is there now. */
+  function change(cache: QueryClient, session: unknown): void {
+    drop(cache);
     cache.setQueryData(sessionKey, session);
   }
 
@@ -345,7 +352,7 @@ describe("the session the reading was started in is over", () => {
         await new Promise<void>((resolve) => {
           end = resolve;
         });
-        cache.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== sessionKey[0] });
+        drop(cache);
         return { kind: "signedOut" };
       },
     }).subscribe(() => undefined);
@@ -392,6 +399,21 @@ describe("the session the reading was started in is over", () => {
     await settle();
     expect(kept(cache)).toEqual([sessionKey]);
     expect(waiting).toHaveLength(1);
+  });
+
+  it("an answer between the drop and the change of the cached session is not kept", async () => {
+    const waiting = holdOverviews();
+    const cache = memberClient();
+    const reading = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 1);
+
+    drop(cache);
+    answer(waiting, 0, overviewResponse(runningOverview()));
+    await settle();
+
+    expect(cache.getQueryData(sessionKey)).toEqual(member);
+    expect(kept(cache)).toEqual([sessionKey]);
+    expect(await reading).toBeNull();
   });
 
   it("a late failure is not shown to the next account", async () => {
