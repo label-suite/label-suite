@@ -2013,8 +2013,8 @@
     {
       "id": "05-03-S56",
       "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+      "issue": 1260,
+      "note": "Moved out of the dataset-import change (#1199), clarification Q15: there is no export yet. #1260 builds it; #770, named there, was split and closed."
     },
     {
       "id": "03-02-S256",
@@ -2060,15 +2060,15 @@
     },
     {
       "id": "05-03-S57",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+      "status": "partial",
+      "issue": 1200,
+      "note": "The dataset-import change (#1199) verifies the platform half: the logs, the trace records, the server's temporary files and the test data. What the browser keeps and screenshots wait for #1200, which puts protected columns on a screen."
     },
     {
       "id": "05-03-S58",
-      "status": "moved",
-      "issue": 1199,
-      "note": "Added by a spec change (#1144); no test yet. #1199 builds dataset import, classification and sealing."
+      "status": "partial",
+      "issue": 1200,
+      "note": "The dataset-import change (#1199) verifies the platform half: the source digest, the record path, the preprocessing version and the restricted reference. The source name can only be read while editing a draft (05-03-S68), which #1200 builds."
     },
     {
       "id": "05-03-S59",
@@ -3347,6 +3347,18 @@
       "status": "moved",
       "issue": 784,
       "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its auxiliary metrics."
+    },
+    {
+      "id": "05-03-S22",
+      "status": "partial",
+      "issue": 777,
+      "note": "The dataset-import change (#1199) verifies the platform half: the task, the lists, the settings, the source and the status hold no answer for an annotator. Assignments and items wait for #777; the answer to a submission waits for #779."
+    },
+    {
+      "id": "05-03-S23",
+      "status": "partial",
+      "issue": 1200,
+      "note": "The dataset-import change (#1199) verifies the platform half: the logs, the trace records, the server's temporary files and the test data. What the browser keeps and screenshots wait for #1200."
     }
   ]
 }
