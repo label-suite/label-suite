@@ -548,8 +548,8 @@ async function main(argv) {
     rmSync(dir, { recursive: true, force: true });
     process.exit(3);
   };
-  process.once("SIGINT", interrupted);
-  process.once("SIGTERM", interrupted);
+  process.on("SIGINT", interrupted);
+  process.on("SIGTERM", interrupted);
   console.log(`${tier}: ${values.compose}, backend with 2 CPUs and 1 GB, on ${cpus().length} CPUs`);
   console.log(
     "| case | status | MB | records | read s | store s | write s | backend s | request s | memory MB |",

@@ -253,3 +253,10 @@ test("the stopwatch starts at the first part of a request, not at every one", ()
   );
   assert.match(app, /if message\["type"\] == "http\.request" and "received" not in marks:/);
 });
+
+test("a second stop signal does not kill the script while it takes its stack down", () => {
+  // With `once` the handler is gone after the first signal, and the second one leaves the stack up.
+  const source = readFileSync(SCRIPT, "utf8");
+  for (const signal of ["SIGINT", "SIGTERM"])
+    assert.ok(source.includes(`process.on("${signal}", interrupted)`), signal);
+});
