@@ -121,7 +121,7 @@ async def test_fixed_cells_are_marked_and_hold_their_fixed_values(
     assert system[("super_admin", "admin.role_settings.manage")] is True
     assert system[("user", "admin.role_settings.view")] is False
     assert system[("user", "dashboard.view")] is True
-    assert len(task) == 23
+    assert len(task) == 26
     assert set(task.values()) == {False}
 
 

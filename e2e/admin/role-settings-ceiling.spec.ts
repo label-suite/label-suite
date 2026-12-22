@@ -1,7 +1,8 @@
 /**
- * The 23 task cells outside the PRD ceiling on the real role settings page
- * (spec role-settings 「固定格有鎖頭且改不動」, 「待啟用的鍵仍有適用列」, 「手機版分段呈現」;
- * role-ceiling-fixed-cells tasks 4.3; ui-design §版面與控制項對照). The cells are
+ * The 26 task cells outside the PRD ceiling on the real role settings page
+ * (spec role-settings 「固定格有鎖頭且改不動，共 38 格」, 「審核員的資料集三格固定關閉」,
+ * 「待啟用的鍵仍有適用列」, 「手機版分段呈現」; role-ceiling-fixed-cells tasks 4.3;
+ * sidebar-task-role-disable tasks 6.1; ui-design §版面與控制項對照). The cells are
  * fixed because the backend answers `fixed: true` for them; the page only draws
  * what it is sent.
  *
@@ -25,7 +26,7 @@ const PHONE = { width: 390, height: 844 };
 const FIXED_OFF = "固定關閉，不能修改";
 const LEADER_REVIEW = "專案負責人 × 以 reviewer 模式執行審核";
 
-/** Three of the 23 cells, as 「角色 × 說明」 (06-02-S78). */
+/** Three of the 26 cells, as 「角色 × 說明」 (06-02-S78). */
 const OUTSIDE_CEILING = [
   "標記員 × 檢視任務詳情",
   "審核員 × 刪除 draft 任務",
@@ -40,7 +41,13 @@ const PENDING_TASK_KEYS = [
   "arbiter_ids 為空時由專案負責人裁定爭議",
 ] as const;
 
-/** The reviewer's nine fixed rows on the phone, top to bottom. */
+/** The reviewer's three dataset cells, fixed off (06-02-S85), by description. */
+const REVIEWER_DATASET_ROWS = ["檢視資料集統計", "檢視資料品質頁", "看資料匯入與版本"] as const;
+
+/** The number of task-role cells outside the ceiling (06-02 §固定格不能改 第 6 條). */
+const FIXED_TASK_CELLS = 26;
+
+/** The reviewer's twelve fixed rows on the phone, top to bottom. */
 const REVIEWER_LOCKED_ROWS = [
   "編輯任務設定",
   "管理任務成員與任務角色，含審核名冊",
@@ -49,7 +56,10 @@ const REVIEWER_LOCKED_ROWS = [
   "以 annotator 模式執行標記",
   "最終例外池四種處置",
   "arbiter_ids 為空時由專案負責人裁定爭議",
+  "檢視資料集統計",
+  "檢視資料品質頁",
   "下載/匯出資料結果",
+  "看資料匯入與版本",
   "匯入資料並建立版本",
 ];
 
@@ -205,13 +215,60 @@ test.describe("task cells outside the ceiling (06-02 §固定格不能改 第 6 
   });
 });
 
-test.describe("layout and controls (ui-design §版面與控制項對照)", () => {
-  test("1470 edit mode: 23 locked task cells on the fixed-cell tint; the leader's review cell has no lock and marks the page unsaved", async ({
+test.describe("the reviewer's dataset cells (06-02 §固定格不能改 第 6 條, Q43)", () => {
+  test("[06-02-S85] 審核員的資料集三格固定關閉 at 1470: locked in edit and view mode, a click changes nothing; the leader's three stay editable", async ({
     page,
   }) => {
     await editing(page, WIDE);
 
-    await expect(lockedTaskCells(page)).toHaveCount(23);
+    for (const description of REVIEWER_DATASET_ROWS) {
+      const name = `審核員 × ${description}`;
+      await expectLockedCell(page, name);
+      await cell(page, name).click({ force: true });
+      await expect(cell(page, name)).not.toBeChecked();
+      await expect(cell(page, `專案負責人 × ${description}`)).toBeEnabled();
+      await expect(
+        tableCell(page, `專案負責人 × ${description}`).getByRole("img", ANY_LOCK),
+      ).toHaveCount(0);
+    }
+    await expect(page.getByText("有未儲存的變更")).toHaveCount(0);
+
+    // Nothing changed, so 取消 leaves edit mode without asking.
+    await page.getByRole("button", { name: "取消" }).click();
+    await expect(page.getByRole("button", { name: "編輯" })).toBeVisible();
+    for (const description of REVIEWER_DATASET_ROWS) {
+      await expect(
+        tableCell(page, `審核員 × ${description}`).getByRole("img", { name: FIXED_OFF }),
+      ).toBeVisible();
+    }
+  });
+
+  test("[06-02-S85] 審核員的資料集三格固定關閉 at 390: the three switches under 審核員 are locked", async ({
+    page,
+  }) => {
+    await editing(page, PHONE);
+    await page.getByRole("button", { name: "任務角色" }).click();
+    await page.getByRole("button", { name: "審核員" }).click();
+
+    for (const description of REVIEWER_DATASET_ROWS) {
+      await expectLockedRow(page, description);
+      await page.getByRole("switch", { name: description, exact: true }).click({ force: true });
+    }
+    await expect(page.getByText("有未儲存的變更")).toHaveCount(0);
+    await page.getByRole("button", { name: "專案負責人" }).click();
+    for (const description of REVIEWER_DATASET_ROWS) {
+      await expect(page.getByRole("switch", { name: description, exact: true })).toBeEnabled();
+    }
+  });
+});
+
+test.describe("layout and controls (ui-design §版面與控制項對照)", () => {
+  test("1470 edit mode: 26 locked task cells on the fixed-cell tint; the leader's review cell has no lock and marks the page unsaved", async ({
+    page,
+  }) => {
+    await editing(page, WIDE);
+
+    await expect(lockedTaskCells(page)).toHaveCount(FIXED_TASK_CELLS);
     for (const name of OUTSIDE_CEILING) await expectLockedCell(page, name);
     const locked = await tableCell(page, "標記員 × 檢視任務詳情").evaluate(
       (node) => getComputedStyle(node).backgroundColor,
@@ -235,7 +292,7 @@ test.describe("layout and controls (ui-design §版面與控制項對照)", () =
     await editing(page, COMPACT);
 
     await expectNoSideScroll(page);
-    await expect(lockedTaskCells(page)).toHaveCount(23);
+    await expect(lockedTaskCells(page)).toHaveCount(FIXED_TASK_CELLS);
     for (const name of OUTSIDE_CEILING) {
       await expectLockedCell(page, name);
       const box = await cell(page, name).boundingBox();
@@ -250,7 +307,7 @@ test.describe("layout and controls (ui-design §版面與控制項對照)", () =
     await expect(cell(page, LEADER_REVIEW)).toBeEnabled();
   });
 
-  test("1470 view mode: every checkbox disabled, the same 23 task locks, and （唯讀） still under the reviewer's 檢視任務詳情", async ({
+  test("1470 view mode: every checkbox disabled, the same 26 task locks, and （唯讀） still under the reviewer's 檢視任務詳情", async ({
     page,
   }) => {
     await page.setViewportSize(WIDE);
@@ -264,14 +321,14 @@ test.describe("layout and controls (ui-design §版面與控制項對照)", () =
         .getByRole("cell")
         .filter({ has: page.getByRole("checkbox", { name: TASK_CELL_NAME }) })
         .getByRole("img", ANY_LOCK),
-    ).toHaveCount(23);
+    ).toHaveCount(FIXED_TASK_CELLS);
     for (const name of OUTSIDE_CEILING) {
       await expect(tableCell(page, name).getByRole("img", { name: FIXED_OFF })).toBeVisible();
     }
     await expect(tableCell(page, "審核員 × 檢視任務詳情")).toContainText("（唯讀）");
   });
 
-  test("390 edit mode, 審核員: nine locked rows, the in-ceiling rows switchable; 專案負責人: only 以 annotator 模式執行標記 locked", async ({
+  test("390 edit mode, 審核員: twelve locked rows, the in-ceiling rows switchable; 專案負責人: only 以 annotator 模式執行標記 locked", async ({
     page,
   }) => {
     await editing(page, PHONE);
@@ -280,7 +337,7 @@ test.describe("layout and controls (ui-design §版面與控制項對照)", () =
     await page.getByRole("button", { name: "審核員" }).click();
     await expectLockedRows(page, REVIEWER_LOCKED_ROWS);
     // Under 審核員 these switches are the reviewer's cells, inside the ceiling;
-    // expectLockedRows has shown no lock beyond the nine locked rows.
+    // expectLockedRows has shown no lock beyond the twelve locked rows.
     for (const description of ["以 reviewer 模式執行審核", "檢視任務詳情"]) {
       await expect(page.getByRole("switch", { name: description, exact: true })).toBeEnabled();
     }

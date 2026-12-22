@@ -44,6 +44,19 @@ export interface ShellNavItem {
   current: boolean;
   /** The submenu entries; only System Administration has them. */
   children?: readonly ShellSubNavItem[];
+  /** A click on it is being checked before navigating; drawn as `aria-busy`. */
+  busy?: boolean;
+  /**
+   * Set when the item is drawn disabled: shown in place but not a link, with
+   * a hint on how to get in (07-01 §導覽項目與可見性 7–11); null or absent otherwise.
+   */
+  disabled?: ShellNavDisabled | null;
+}
+
+/** Why an item is drawn disabled. */
+export interface ShellNavDisabled {
+  /** appShell key of the hint sentence. */
+  hintKey: string;
 }
 
 /** Called on every click of a sidebar link, before the router follows it. */

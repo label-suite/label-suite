@@ -999,3 +999,98 @@ describe("the shell's notice (error-trace-id design D4)", () => {
     expect(screen.queryByRole("button", { name: "複製追蹤碼" })).toBeNull();
   });
 });
+
+describe("disabled items in the shell (sidebar-task-role-disable task 3.2)", () => {
+  const DISABLED_ITEMS: readonly ShellNavItem[] = [
+    DASHBOARD,
+    TASK_MANAGEMENT,
+    { ...ANNOTATION, disabled: { hintKey: "navHint.annotation" } },
+    { ...DATASET, disabled: { hintKey: "navHint.datasetAnalysis" } },
+    SYSTEM_ADMIN,
+    PROFILE,
+  ];
+
+  /** The disabled items: links in role only, with no href. */
+  function disabledItems(): HTMLElement[] {
+    return Array.from(mainNav().querySelectorAll<HTMLElement>('[aria-disabled="true"]'));
+  }
+
+  it("[07-01-S95] keeps both disabled items in place among six, as links without an href, and reports no click", async () => {
+    const user = userEvent.setup();
+    const onNavClick = vi.fn<NonNullable<AppShellProps["onNavClick"]>>();
+    render(<ShellHarness navItems={DISABLED_ITEMS} onNavClick={onNavClick} />);
+
+    const names = Array.from(
+      mainNav().querySelectorAll<HTMLElement>(":scope > a, :scope > [role='link'], :scope > div"),
+    ).map((element) => element.getAttribute("aria-label") ?? element.textContent);
+    expect(names).toEqual(["儀表板", "任務管理", "標記作業", "資料集分析", "系統管理", "個人設定"]);
+    expect(disabledItems().map((element) => element.getAttribute("aria-label"))).toEqual([
+      "標記作業",
+      "資料集分析",
+    ]);
+    for (const element of disabledItems()) {
+      expect(element).toHaveAttribute("role", "link");
+      expect(element).not.toHaveAttribute("href");
+    }
+    expect(screen.getByRole("button", { name: "系統管理" })).toBeEnabled();
+
+    await user.click(screen.getByRole("link", { name: "標記作業" }));
+
+    expect(onNavClick).not.toHaveBeenCalled();
+  });
+
+  it("a click on a disabled item does not collapse the sidebar", async () => {
+    const user = userEvent.setup();
+    const onToggleCollapsed = vi.fn();
+    render(<ShellHarness navItems={DISABLED_ITEMS} onToggleCollapsed={onToggleCollapsed} />);
+
+    await user.click(screen.getByRole("link", { name: "資料集分析" }));
+
+    expect(onToggleCollapsed).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "收合側欄" })).toBeInTheDocument();
+  });
+
+  it("[07-01-S98] reaches each disabled item by Tab, describing it once", async () => {
+    const user = userEvent.setup();
+    render(<ShellHarness navItems={DISABLED_ITEMS} />);
+    const annotation = screen.getByRole("link", { name: "標記作業" });
+
+    for (let presses = 0; presses < 30 && document.activeElement !== annotation; presses += 1) {
+      await user.tab();
+    }
+
+    expect(annotation).toHaveFocus();
+    expect(annotation).toHaveAccessibleDescription(
+      "你還沒有參與任何任務。被加入任務擔任標記員、審核員或專案負責人之後，就能使用標記作業。",
+    );
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("側欄收合時停用項仍有名稱與說明", async () => {
+    const user = userEvent.setup();
+    render(<ShellHarness navItems={DISABLED_ITEMS} initiallyCollapsed />);
+    const dataset = screen.getByRole("link", { name: "資料集分析" });
+
+    await user.hover(dataset);
+
+    expect(dataset).toHaveAccessibleDescription(
+      "資料集分析只開放給專案負責人。你成為任一個任務的專案負責人之後，就能使用。",
+    );
+    expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
+      "資料集分析只開放給專案負責人。你成為任一個任務的專案負責人之後，就能使用。",
+    );
+  });
+
+  it("[07-01-S103] shows the hint on a tap in the phone's bottom navigation", async () => {
+    const user = userEvent.setup();
+    render(<ShellHarness viewport="mobile" navItems={DISABLED_ITEMS} />);
+
+    await user.click(screen.getByRole("link", { name: "資料集分析" }));
+
+    const bubble = document.querySelector('[data-slot="tooltip-content"]');
+    expect(bubble).toHaveTextContent(
+      "資料集分析只開放給專案負責人。你成為任一個任務的專案負責人之後，就能使用。",
+    );
+    expect(bubble).toHaveAttribute("data-side", "top");
+  });
+});

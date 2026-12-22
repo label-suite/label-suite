@@ -106,9 +106,13 @@ function SidebarFooter(props: SidebarFooterProps) {
   );
 }
 
-/** Controls a click on the sidebar's empty space must not collapse it through (prototype sidebar.js:528). */
+/**
+ * Controls a click on the sidebar's empty space must not collapse it through
+ * (prototype sidebar.js:528); a disabled nav item is `role="link"` without an
+ * href, and stays a control (sidebar-task-role-disable D5).
+ */
 const INTERACTIVE =
-  'a, button, input, select, textarea, label, [contenteditable="true"], [role="button"]';
+  'a, button, input, select, textarea, label, [contenteditable="true"], [role="button"], [role="link"]';
 
 function noop(): void {
   // No notice host listener: nothing to do.

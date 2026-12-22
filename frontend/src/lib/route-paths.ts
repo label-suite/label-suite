@@ -3,8 +3,6 @@
  * share moves down to lib/). Paths and the shape of their query strings only;
  * no business rule decides here who may follow them.
  */
-import type { TaskRole } from "./task-roles";
-
 /** The dashboard, the signed-in landing page (07-shared X1). */
 export const DASHBOARD_HREF = "/dashboard/dashboard";
 
@@ -45,30 +43,12 @@ export const PROFILE_HREF = "/account/profile";
 export const ANNOTATION_LIST_PATH = "/annotation/annotation-list";
 
 /**
- * The task roles an entry into the annotation list may name. A project leader
- * handles exceptions from the task list instead (07-01 Q15, Q18). `satisfies`
- * makes dropping a role from TASK_ROLES fail to compile here.
- */
-export const ANNOTATION_ENTRY_ROLES = [
-  "annotator",
-  "reviewer",
-] as const satisfies readonly TaskRole[];
-
-/** The task role an entry into the annotation list may name. */
-export type AnnotationEntryRole = (typeof ANNOTATION_ENTRY_ROLES)[number];
-
-/**
  * The link into the annotation list (spec 04-01 §路由上下文與回退): the entry
- * mark, plus the role when the caller names one. It never names a task, a
- * task type or an output type (Hard Rule 5).
+ * mark only. It never names a task, a task type or an output type (Hard Rule 5).
  *
- * @param role The task role the entry is for; omitted for a plain entry.
- * @returns `/annotation/annotation-list?entry=nav`, with `&role=<role>` when given.
+ * @returns `/annotation/annotation-list?entry=nav`.
  */
-export function annotationEntryHref(role?: AnnotationEntryRole): string {
+export function annotationEntryHref(): string {
   const query = new URLSearchParams({ entry: "nav" });
-  if (role !== undefined) {
-    query.set("role", role);
-  }
   return `${ANNOTATION_LIST_PATH}?${query.toString()}`;
 }

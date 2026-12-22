@@ -5,7 +5,8 @@ ceiling stays off even after the matrix stores it as on, and the refusal is the 
 response as a closed cell. Members are written to the test database and read by the real
 ``TaskRoleReader``; the matrix is the migrated one, changed through ``matrix_db`` and
 restored afterwards. Covers spec ``permission-authorization`` "存檔被改壞時授權仍把上限外的
-格當關", "聯集不因上限外的格而放行" and "專案負責人的以審核員身分審核打開就生效".
+格當關", "聯集不因上限外的格而放行" and "專案負責人的以審核員身分審核打開就生效", and the
+reviewer's three dataset keys, which are outside the ceiling too.
 """
 
 from typing import Any
@@ -28,6 +29,8 @@ from tests.support.task_authz import (
 )
 
 pytestmark = pytest.mark.integration
+
+REVIEWER_DATASET_KEYS = ("dataset.stats.view", "dataset.quality.view", "dataset.ingestion.view")
 
 
 @pytest.fixture
@@ -100,3 +103,23 @@ async def test_the_leader_reviewing_as_reviewer_works_once_turned_on(
     await _store(matrix_db, "project_leader", "annotation.review", True)
 
     assert_granted(await get(leader, review))
+
+
+@pytest.mark.parametrize("key", REVIEWER_DATASET_KEYS)
+async def test_a_reviewer_dataset_cell_stored_as_on_is_still_closed(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    matrix_db: AsyncEngine,
+    tasks: Tasks,
+    key: str,
+) -> None:
+    """The reviewer's dataset cells are outside the ceiling; the leader's are inside it."""
+    t = tasks.t
+    reviewer = await sign_in_member(client, account_db, "reviewer@example.com", t, "reviewer")
+    leader = await sign_in_member(client, account_db, "leader@example.com", t, "project_leader")
+
+    await _store(matrix_db, "reviewer", key, True)
+    response = await get(reviewer, task_path(key, t))
+
+    assert_no_answer(assert_status(response, 403, "PERMISSION_DENIED"), t)
+    assert_granted(await get(leader, task_path(key, t)))

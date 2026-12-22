@@ -1,8 +1,9 @@
 """Integration tests for the annotation work revision ``4ae0a68be1b3`` (submission-tables D3).
 
 The revision only creates the nine annotation work tables and their indexes on top of the
-task-member revision. These tests check that it is the one head right after that revision,
-and cover the spec ``database-migration`` scenario "九張表在兩種資料庫都能升級也能還原": with
+task-member revision. These tests check that it sits right after that revision, with only
+the reviewer dataset-cell data fix above it as the head, and cover the spec
+``database-migration`` scenario "九張表在兩種資料庫都能升級也能還原": with
 one row in each of the nine tables, stepping down drops exactly those tables and keeps the
 task, its versions, the membership and the account, and stepping up again brings the nine
 back empty. The structure at head and the constraints are checked in
@@ -29,15 +30,19 @@ pytestmark = pytest.mark.integration
 
 TASK_MEMBER_REVISION = "5fc62f3609c4"
 ANNOTATION_WORK_REVISION = "4ae0a68be1b3"
+REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 
 
-def test_the_annotation_work_revision_is_the_one_head_after_the_task_member_revision() -> None:
+def test_the_annotation_work_revision_sits_after_the_task_member_revision_under_the_head() -> None:
     script = ScriptDirectory.from_config(alembic_config())
     revision = script.get_revision(ANNOTATION_WORK_REVISION)
+    head = script.get_revision(REVIEWER_DATASET_REVISION)
 
-    assert script.get_heads() == [ANNOTATION_WORK_REVISION]
+    assert script.get_heads() == [REVIEWER_DATASET_REVISION]
     assert revision is not None
     assert revision.down_revision == TASK_MEMBER_REVISION
+    assert head is not None
+    assert head.down_revision == ANNOTATION_WORK_REVISION
 
 
 @pytest.fixture

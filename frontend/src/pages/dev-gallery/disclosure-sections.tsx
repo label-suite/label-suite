@@ -18,10 +18,10 @@ import {
 import { ColorDot } from "@/components/ui/color-dot";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipAnchor, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { GallerySection } from "./gallery-section";
-import { catalogEntries, galleryItem, variantCatalog } from "./variant-catalog";
+import { catalogEntries, galleryItem, type TooltipSample, variantCatalog } from "./variant-catalog";
 
 const NAMESPACE = "devGallery";
 
@@ -96,25 +96,78 @@ export function AccordionSection() {
   );
 }
 
-/** The Tooltip section: a field label with the round help button beside it. */
+/** The "?" help sample: a field label with the round help button beside it. */
+function TooltipHelpSample() {
+  const { t } = useTranslation(NAMESPACE);
+
+  return (
+    <>
+      <span>{t("tooltip.field")}</span>
+      <Tooltip>
+        <TooltipTrigger aria-label={t("tooltip.trigger")}>?</TooltipTrigger>
+        <TooltipContent>{t("tooltip.body")}</TooltipContent>
+      </Tooltip>
+    </>
+  );
+}
+
+/**
+ * The nav-hint sample: a disabled navigation item wrapped in the unstyled
+ * anchor. It describes itself through a visually hidden sentence, and the
+ * bubble to its right repeats that sentence hidden from assistive technology.
+ */
+function TooltipNavHintSample() {
+  const { t } = useTranslation(NAMESPACE);
+  const hintId = useId();
+
+  return (
+    <Tooltip>
+      <TooltipAnchor describedByBubble={false}>
+        <span
+          role="link"
+          aria-disabled="true"
+          tabIndex={0}
+          aria-label={t("tooltip.navItem")}
+          aria-describedby={hintId}
+          className="cursor-not-allowed rounded-(--radius-md) px-(--space-sm) py-(--space-xs) text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <span className="opacity-40">{t("tooltip.navItem")}</span>
+          <span id={hintId} className="sr-only">
+            {t("tooltip.navHint")}
+          </span>
+        </span>
+      </TooltipAnchor>
+      <TooltipContent variant="navHint" side="right">
+        {t("tooltip.navHint")}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Each Tooltip sample, by its catalog value. */
+const TOOLTIP_SAMPLES = {
+  help: TooltipHelpSample,
+  navHint: TooltipNavHintSample,
+} satisfies Record<TooltipSample, () => React.JSX.Element>;
+
+/** The Tooltip section: the "?" help sample, then the nav-hint sample. */
 export function TooltipSection() {
   const { t } = useTranslation(NAMESPACE);
 
   return (
     <GallerySection id="tooltip" title={t("sections.tooltip")} meta={t("tooltip.meta")}>
-      {catalogEntries(variantCatalog.tooltip.sample).map(([sample]) => (
-        <div
-          key={sample}
-          data-gallery-item={galleryItem("tooltip", "sample", sample)}
-          className="flex items-center gap-(--space-xs) pt-(--space-xl) text-(length:--text-caption) font-medium"
-        >
-          <span>{t("tooltip.field")}</span>
-          <Tooltip>
-            <TooltipTrigger aria-label={t("tooltip.trigger")}>?</TooltipTrigger>
-            <TooltipContent>{t("tooltip.body")}</TooltipContent>
-          </Tooltip>
-        </div>
-      ))}
+      {catalogEntries(variantCatalog.tooltip.sample).map(([sample]) => {
+        const Sample = TOOLTIP_SAMPLES[sample];
+        return (
+          <div
+            key={sample}
+            data-gallery-item={galleryItem("tooltip", "sample", sample)}
+            className="flex items-center gap-(--space-xs) pt-(--space-xl) text-(length:--text-caption) font-medium"
+          >
+            <Sample />
+          </div>
+        );
+      })}
     </GallerySection>
   );
 }

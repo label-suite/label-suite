@@ -8,13 +8,11 @@ import type { Locator, Page, Request } from "@playwright/test";
 
 import { createAccount, setRole, type TestAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
-import { taskRolesAnswered } from "../shared/fixtures/roles.ts";
 import { expectSentenceWithTraceId } from "../shared/trace-id.ts";
 
 const LOGIN_PATH = "/account/login";
 const LANDING_PATH = "/dashboard/dashboard";
 const CURRENT = "/api/v1/current-session";
-const BLOCKED_ANNOTATION = "你目前在任何任務都沒有標記或審核角色，所以還不能進入標記作業。";
 const MEMBER_ITEMS = ["儀表板", "任務管理", "標記作業", "資料集分析", "個人設定"];
 const ADMIN_ITEMS = ["儀表板", "任務管理", "標記作業", "資料集分析", "系統管理", "個人設定"];
 const DESKTOP = { width: 1280, height: 800 };
@@ -42,13 +40,50 @@ function mainNav(page: Page, name = "主導覽"): Locator {
   return page.getByRole("navigation", { name });
 }
 
-/** The sidebar's top-level items (links and the System Administration button). */
+/**
+ * The sidebar's top-level items: links, the System Administration button, and
+ * the items drawn disabled for want of a task role (sidebar-task-role-disable).
+ */
 function navItems(page: Page, name = "主導覽"): Locator {
-  return mainNav(page, name).locator(":scope > a, :scope > div > button, :scope > div > a");
+  return mainNav(page, name).locator(
+    ":scope > a, :scope > div > button, :scope > div > a, :scope > [data-nav-disabled]",
+  );
+}
+
+/**
+ * Each item's own words, in order. A disabled item also holds its hint as
+ * visually hidden text (its description), which is not part of its name.
+ */
+async function itemTexts(page: Page, name = "主導覽"): Promise<string[]> {
+  return navItems(page, name).evaluateAll((items) =>
+    items.map((item) => {
+      const copy = item.cloneNode(true) as Element;
+      for (const id of (item.getAttribute("aria-describedby") ?? "").split(/\s+/)) {
+        if (id !== "") copy.querySelector(`[id="${id}"]`)?.remove();
+      }
+      return (copy.textContent ?? "").replace(/\s+/g, " ").trim();
+    }),
+  );
 }
 
 async function expectItems(page: Page, names: string[], navName = "主導覽"): Promise<void> {
-  await expect(navItems(page, navName)).toHaveText(names);
+  await expect.poll(() => itemTexts(page, navName)).toEqual(names);
+}
+
+/**
+ * Without any task role 標記作業 and 資料集分析 are drawn disabled (07-01-S95,
+ * S96, S102); every other item can be followed.
+ */
+async function expectNoRoleItemsDisabled(page: Page, navName = "主導覽"): Promise<void> {
+  const nav = mainNav(page, navName);
+  const disabled = nav.locator('[aria-disabled="true"]');
+  await expect(disabled).toHaveCount(2);
+  await expect(disabled.nth(0)).toHaveAttribute("data-nav-disabled", "annotation");
+  await expect(disabled.nth(1)).toHaveAttribute("data-nav-disabled", "datasetAnalysis");
+  for (const item of await navItems(page, navName).all()) {
+    await expect(item).toBeVisible();
+    if ((await item.getAttribute("aria-disabled")) === null) await expect(item).toBeEnabled();
+  }
 }
 
 function sidebar(page: Page): Locator {
@@ -171,10 +206,7 @@ test.describe("every width has the full navigation", () => {
     const barBox = await boxOf(bar);
     expect(barBox.x).toBe(0);
     await expectItems(page, MEMBER_ITEMS);
-    for (const item of await navItems(page).all()) {
-      await expect(item).toBeVisible();
-      await expect(item).toBeEnabled();
-    }
+    await expectNoRoleItemsDisabled(page);
     await expect(bar.getByRole("button", { name: "快捷鍵" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "切換為深色模式" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "登出" })).toBeVisible();
@@ -209,10 +241,7 @@ test.describe("every width has the full navigation", () => {
     const navBox = await boxOf(mainNav(page));
     expect(navBox.y + navBox.height).toBe(PHONE.height);
     await expectItems(page, MEMBER_ITEMS);
-    for (const item of await navItems(page).all()) {
-      await expect(item).toBeVisible();
-      await expect(item).toBeEnabled();
-    }
+    await expectNoRoleItemsDisabled(page);
     await expectNoSideScroll(page);
   });
 
@@ -289,7 +318,7 @@ test.describe("items by role", () => {
     const profile = profileLink(page);
     await expect(profile).toContainText("王小明");
     await expect(profile.getByTestId("role-indicator")).toHaveText("一般使用者");
-    await expect(navItems(page).nth(2)).toHaveText("標記作業");
+    await expect.poll(async () => (await itemTexts(page))[2]).toBe("標記作業");
     await expect(profile).not.toContainText("平台成員");
   });
 
@@ -300,7 +329,7 @@ test.describe("items by role", () => {
 
     const profile = profileLink(page, "Go to Profile");
     await expect(profile.getByTestId("role-indicator")).toHaveText("General user");
-    await expect(navItems(page, "Main navigation").nth(2)).toHaveText("Annotation");
+    await expect.poll(async () => (await itemTexts(page, "Main navigation"))[2]).toBe("Annotation");
     expect(await mainNav(page, "Main navigation").innerText()).not.toMatch(HAN);
     // The user's name, and the avatar's initial taken from it, are the only exceptions.
     expect((await profile.innerText()).replace("王小明", "").replace("王", "")).not.toMatch(HAN);
@@ -321,32 +350,6 @@ test.describe("current location and blocking", () => {
     await expect(current).toHaveCount(1);
     await expect(current).toHaveAccessibleName("儀表板");
     await expect(current).toBeVisible();
-  });
-
-  test("[07-01-S13] 沒有任務角色時點擊標記作業", async ({ page }) => {
-    const answered = taskRolesAnswered(page);
-    await signIn(page, createAccount());
-    await answered;
-    const link = page.getByRole("link", { name: "標記作業" });
-    await expect(link).toHaveAttribute("href", "/annotation/annotation-list?entry=nav");
-    expect(await link.getAttribute("href")).not.toMatch(/task_type|task_id|taskId/);
-
-    await link.click();
-
-    await expect(page).toHaveURL(pathIs(LANDING_PATH));
-    expect(new URL(page.url()).search).toBe("");
-    const alert = page.getByRole("alert");
-    await expect(alert).toHaveText(BLOCKED_ANNOTATION);
-    // After the header (title and subtitle), before the layout (dashboard-shell Q4).
-    const header = await boxOf(page.getByRole("region", { name: "儀表板", exact: true }));
-    const layout = await boxOf(page.getByRole("region", { name: "開始你的第一個工作流程" }));
-    const notice = await boxOf(alert);
-    expect(notice.y).toBeGreaterThanOrEqual(header.y + header.height);
-    expect(notice.y + notice.height).toBeLessThanOrEqual(layout.y);
-
-    await page.reload();
-    await expect(page.getByRole("region", { name: "開始你的第一個工作流程" })).toBeVisible();
-    await expect(page.getByText(BLOCKED_ANNOTATION)).toHaveCount(0);
   });
 
   test("[07-01-S69] 錯誤訊息不出現系統內部資訊", async ({ page }) => {
@@ -798,7 +801,7 @@ test.describe("collapsing", () => {
     await expect(page.getByRole("link", { name: "Label Suite 首頁" })).toBeVisible();
     for (const item of await navItems(page).all()) {
       await expect(item).toBeVisible();
-      await expect(item.locator("span")).toBeVisible();
+      await expect(item.locator("span").first()).toBeVisible();
     }
     await expectItems(page, MEMBER_ITEMS);
     expect(

@@ -135,15 +135,24 @@ async def _allowed(engine: AsyncEngine, role_type: str, role: str, key: str) -> 
 # --- spec database-migration -------------------------------------------------
 
 
-async def test_head_has_both_matrix_tables_with_62_cells_and_version_1(
-    migrated_engine: AsyncEngine,
+async def test_head_rebuilt_from_the_account_revision_has_62_cells_and_version_2(
+    matrix_db: AsyncEngine,
 ) -> None:
-    async with migrated_engine.connect() as conn:
+    """升到最新後有兩張矩陣表與初始矩陣.
+
+    The database is rebuilt from the account revision inside the test, so a PostgreSQL run
+    sharing one database never reads a matrix left by an earlier test. The admin-group seed
+    writes version 1 and the reviewer dataset-cell data fix bumps it to 2, because it turns
+    the reviewer's three seeded-on dataset cells off.
+    """
+    await run_alembic(matrix_db, "downgrade", ACCOUNT_REVISION)
+    await run_alembic(matrix_db, "upgrade", "head")
+    async with matrix_db.connect() as conn:
         tables = await conn.run_sync(_tables)
 
     assert MATRIX_TABLES <= tables
-    assert len(await _cells(migrated_engine)) == 62
-    assert await _versions(migrated_engine) == [1]
+    assert len(await _cells(matrix_db)) == 62
+    assert await _versions(matrix_db) == [2]
 
 
 async def test_constraint_and_index_names_match_the_shared_set(
@@ -210,6 +219,11 @@ async def test_downgrade_to_account_revision_drops_only_the_matrix_tables(
 async def test_upgrade_after_downgrade_rebuilds_the_same_initial_matrix(
     matrix_db: AsyncEngine,
 ) -> None:
+    """降回後再升級得到同一份初始矩陣.
+
+    The cells equal the ones ``matrix_db`` resets to (the reviewer's three dataset cells
+    off); the version is 2 because the reviewer dataset-cell data fix bumps the seeded 1.
+    """
     initial = await _cells(matrix_db)
 
     await run_alembic(matrix_db, "downgrade", ACCOUNT_REVISION)
@@ -217,7 +231,7 @@ async def test_upgrade_after_downgrade_rebuilds_the_same_initial_matrix(
 
     assert len(initial) == 62
     assert await _cells(matrix_db) == initial
-    assert await _versions(matrix_db) == [1]
+    assert await _versions(matrix_db) == [2]
 
 
 # --- spec role-permission-matrix: structure ----------------------------------

@@ -111,6 +111,7 @@ export {
 export {
   buildSidebarNav,
   type SidebarNavBlock,
+  type SidebarNavDisabled,
   type SidebarNavEntry,
   type SidebarNavInput,
   type SidebarNavModel,
@@ -119,6 +120,7 @@ export {
 export {
   NO_TASK_ROLE,
   TaskRoleSourceProvider,
+  fetchLatestHeldRoles,
   reportCurrentTaskRoles,
   useTaskRoleSource,
   type TaskRoleAnswer,

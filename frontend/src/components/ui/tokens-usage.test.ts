@@ -326,6 +326,12 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
     reason:
       "The container width is the toast.md literal min(384px, viewport - 32px); no size token equals 384px.",
   },
+  {
+    file: "tooltip.tsx",
+    literal: "max-w-[min(280px,calc(100vw-32px))]",
+    reason:
+      "The nav-hint bubble is at most min(280px, viewport - 32px) wide (prototype .nav-disabled-bubble, tooltip.md 導覽項說明); no size token equals 280px.",
+  },
 ];
 
 /** Turns a glob key (`./name.tsx`) into the basename used by the exception list. */

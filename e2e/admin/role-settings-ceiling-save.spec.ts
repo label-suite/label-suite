@@ -1,8 +1,9 @@
 /**
  * Saving around the PRD ceiling on the real role settings page (spec
- * role-settings 「上限外的格送成開被拒絕」, 「專案負責人的以審核員身分審核打得開」,
- * 「專案負責人的以審核員身分審核存得下」; role-ceiling-fixed-cells tasks 4.3,
- * design decision 7).
+ * role-settings 「上限外的格送成開被拒絕」, 「審核員的資料集格送成開被拒絕」,
+ * 「專案負責人的以審核員身分審核打得開」, 「專案負責人的以審核員身分審核存得下」;
+ * role-ceiling-fixed-cells tasks 4.3, design decision 7; sidebar-task-role-disable
+ * tasks 6.1).
  *
  * These journeys save the whole matrix, so they run in their own Playwright
  * project (matrix-ceiling, playwright.config.ts) after every journey that reads
@@ -103,44 +104,57 @@ test.afterEach(async ({ page }) => {
   apiOrigin = "";
 });
 
-test("[06-02-S79] 上限外的格送成開被拒絕: the notice names 審核員 × 編輯任務設定, editing goes on, nothing is stored", async ({
-  page,
-}) => {
-  await openPage(page);
-  const before = await readMatrix(page);
-  // Rewrite the body the page sends: the screen cannot switch a fixed cell on.
-  await page.route(`**${MATRIX_API}`, async (route) => {
-    if (route.request().method() !== "PUT") {
-      await route.continue();
-      return;
-    }
-    const body = route.request().postDataJSON() as { version: number; cells: Cell[] };
-    const cells = body.cells.map((cell) =>
-      cell.roleKey === "reviewer" && cell.permissionKey === "task.detail.edit"
-        ? { ...cell, allowed: true }
-        : cell,
-    );
-    await route.continue({ postData: JSON.stringify({ ...body, cells }) });
-  });
-  await page.getByRole("button", { name: "編輯" }).click();
-  await page.getByRole("checkbox", { name: LEADER_REVIEW }).check();
+/** Cells outside the ceiling the journeys send switched on, as the page and the API name them. */
+const REFUSED_CELLS = [
+  { roleKey: "reviewer", permissionKey: "task.detail.edit", name: "審核員 × 編輯任務設定" },
+  // The reviewer's dataset cells joined the fixed cells (06-02 Q43).
+  {
+    roleKey: "reviewer",
+    permissionKey: "dataset.ingestion.view",
+    name: "審核員 × 看資料匯入與版本",
+  },
+] as const;
 
-  await page.getByRole("button", { name: "儲存" }).click();
+for (const refused of REFUSED_CELLS) {
+  test(`[06-02-S79] 上限外的格送成開被拒絕: the notice names ${refused.name}, editing goes on, nothing is stored`, async ({
+    page,
+  }) => {
+    await openPage(page);
+    const before = await readMatrix(page);
+    // Rewrite the body the page sends: the screen cannot switch a fixed cell on.
+    await page.route(`**${MATRIX_API}`, async (route) => {
+      if (route.request().method() !== "PUT") {
+        await route.continue();
+        return;
+      }
+      const body = route.request().postDataJSON() as { version: number; cells: Cell[] };
+      const cells = body.cells.map((cell) =>
+        cell.roleKey === refused.roleKey && cell.permissionKey === refused.permissionKey
+          ? { ...cell, allowed: true }
+          : cell,
+      );
+      await route.continue({ postData: JSON.stringify({ ...body, cells }) });
+    });
+    await page.getByRole("button", { name: "編輯" }).click();
+    await page.getByRole("checkbox", { name: LEADER_REVIEW }).check();
 
-  await expect(
-    toast(page, "無法儲存：「審核員 × 編輯任務設定」的設定不合法，你的修改仍保留。"),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "儲存" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "編輯" })).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: LEADER_REVIEW })).toBeChecked();
-  const after = await readMatrix(page);
-  expect(cellOf(after, "reviewer", "task.detail.edit")).toMatchObject({
-    allowed: false,
-    fixed: true,
+    await page.getByRole("button", { name: "儲存" }).click();
+
+    await expect(
+      toast(page, `無法儲存：「${refused.name}」的設定不合法，你的修改仍保留。`),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "儲存" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "編輯" })).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: LEADER_REVIEW })).toBeChecked();
+    const after = await readMatrix(page);
+    expect(cellOf(after, refused.roleKey, refused.permissionKey)).toMatchObject({
+      allowed: false,
+      fixed: true,
+    });
+    expect(after.version).toBe(before.version);
+    expect(after.cells).toEqual(before.cells);
   });
-  expect(after.version).toBe(before.version);
-  expect(after.cells).toEqual(before.cells);
-});
+}
 
 test("[06-02-S82] 專案負責人的以審核員身分審核打得開: no lock, switches on, the unsaved banner shows", async ({
   page,

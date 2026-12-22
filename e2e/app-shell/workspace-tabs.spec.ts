@@ -1126,7 +1126,14 @@ test.describe("answers never reach the stored tabs", () => {
         ? Reflect.get(workspace, "unsaved")
         : null,
     ).toBe(true);
-    expect(requests.filter((request) => request !== "GET /api/v1/current-session")).toEqual([]);
+    // The shell's own reads: the session, and the task-role summary it reads again on every page
+    // change (app-shell-sidebar 「停用狀態從下一次操作起才更新」); neither carries a draft.
+    expect(
+      requests.filter(
+        (request) =>
+          request !== "GET /api/v1/current-session" && request !== "GET /api/v1/task-role-summary",
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -1190,12 +1197,15 @@ test.describe("acceptance additions (workspace-tabs acceptance.md)", () => {
     await expectActive(page, "儀表板");
 
     // Opening, switching, closing and reopening tabs ask the backend nothing. The only calls are
-    // the shell's session read and the dashboard page's own two entry cells, read when its tab
-    // is shown again (Alt+1), which the tab layer does not send.
+    // the shell's session read, the shell's task-role summary, read again on every page change
+    // (app-shell-sidebar 「停用狀態從下一次操作起才更新」), and the dashboard page's own two entry
+    // cells, read when its tab is shown again (Alt+1); the tab layer sends none of them.
     expect(
       api.filter(
         (entry) =>
-          entry !== "GET /api/v1/current-session" && entry !== "GET /api/v1/dashboard-entry-access",
+          entry !== "GET /api/v1/current-session" &&
+          entry !== "GET /api/v1/task-role-summary" &&
+          entry !== "GET /api/v1/dashboard-entry-access",
       ),
     ).toEqual([]);
     expect(failed).toEqual([]);

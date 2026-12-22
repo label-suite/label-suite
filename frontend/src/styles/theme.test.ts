@@ -114,6 +114,8 @@ const EXPECTED_LIGHT_MAPPING: Record<string, string> = {
   // The New Task settings editor's ground and text (task-new-preview-advanced, F6): only token names.
   "--code": "var(--color-code-bg)",
   "--code-foreground": "var(--color-code-fg)",
+  // Text on ink fills, the nav-hint bubble (sidebar-task-role-disable clarification D4): only a token name.
+  "--on-ink": "var(--color-on-ink)",
 };
 
 /**
@@ -133,6 +135,8 @@ const KNOWN_COLLISIONS = [
   "--color-info",
   "--color-info-bg",
   "--color-info-border",
+  // text-on-ink must be a utility; tokens.css's own --color-on-ink still wins (sidebar-task-role-disable D4).
+  "--color-on-ink",
   "--color-primary",
   "--color-primary-border",
   "--color-secondary",
@@ -256,6 +260,7 @@ describe("index.css, the Tailwind entry", () => {
       "text-official-run",
       "bg-official-run-bg",
       "border-official-run-border",
+      "text-on-ink",
     ]);
 
     expect(css).toContain(".bg-primary");
@@ -281,6 +286,8 @@ describe("index.css, the Tailwind entry", () => {
     expect(css).toContain("var(--official-run-bg)");
     expect(css).toContain(".border-official-run-border");
     expect(css).toContain("var(--official-run-border)");
+    expect(css).toContain(".text-on-ink");
+    expect(css).toContain("var(--on-ink)");
   });
 
   it("imports Tailwind and the mapping layer", () => {

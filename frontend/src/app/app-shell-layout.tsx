@@ -1,67 +1,24 @@
-import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Outlet, useLocation, useMatches, useNavigate } from "react-router";
+import { Outlet, useMatches } from "react-router";
 
 import { AppShell } from "@/components/app-shell/app-shell";
-import type { ShellNavClickHandler } from "@/components/app-shell/types";
 import {
-  NO_TASK_ROLE,
-  blockedNoticeState,
   dismissToast,
-  buildSidebarNav,
-  readRouteDeclaration,
   shortcutGroupsFor,
   useShellViewport,
   useShortcutOverviewKey,
   useSidebarCollapsed,
-  useTaskRoleSource,
   useToast,
-  type SidebarNavModel,
 } from "@/features/app-shell";
 import { useSessionState, useSignOut } from "@/features/auth";
 import { avatarOwnerKey, useSavedAvatar } from "@/features/account-profile";
 import { DASHBOARD_HREF, PROFILE_HREF } from "@/lib/route-paths";
 
 import { useSessionCheckOnArrival } from "./session-check";
+import { useSidebarNav } from "./use-sidebar-nav";
 import { useTabCacheRelease } from "./workspace-tabs/use-tab-cache-release";
-import { noteSidebarLink, useWorkspaceTabs } from "./workspace-tabs/use-workspace-tabs";
-
-/** A plain left click: modified and middle clicks are the browser's (new tab, new window). */
-function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
-  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-}
-
-/**
- * Turns a plain click on a blocked item into a trip to its landing page with
- * the explanation in router state (design D5); replaces the entry when the
- * page is already the landing page, so history does not pile up. Every plain
- * click also tells the tab layer a sidebar link is being followed, so it
- * opens or switches by the identity rule even on the active tab's path.
- */
-function useBlockedClick(model: SidebarNavModel): ShellNavClickHandler {
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-
-  return useCallback(
-    (item, event) => {
-      const block = model.items.find((entry) => entry.key === item.key)?.blocked ?? null;
-      if (!isPlainClick(event)) {
-        return;
-      }
-      if (block === null) {
-        noteSidebarLink(item.href);
-        return;
-      }
-      event.preventDefault();
-      noteSidebarLink(block.landing);
-      void navigate(block.landing, {
-        state: blockedNoticeState(block.kind),
-        replace: pathname === block.landing,
-      });
-    },
-    [model, navigate, pathname],
-  );
-}
+import { useWorkspaceTabs } from "./workspace-tabs/use-workspace-tabs";
 
 /**
  * The signed-in shell's composition layer (sidebar-nav design D1): the only
@@ -76,7 +33,6 @@ export function AppShellLayout() {
   const session = useSessionState();
   const { refetch } = session;
   const { signOut, signingOut } = useSignOut();
-  const taskRoleSource = useTaskRoleSource();
   const viewport = useShellViewport();
   const { collapsed, toggle } = useSidebarCollapsed(viewport);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -112,15 +68,7 @@ export function AppShellLayout() {
   );
   const tabs = useWorkspaceTabs(signedInUser?.id ?? null, viewport, closeShortcuts);
   useTabCacheRelease();
-  const model = buildSidebarNav({
-    systemRole: signedInUser?.role ?? "user",
-    // Until the source has answered, the sidebar reads as holding no task role (dashboard-shell D2).
-    taskRoles: taskRoleSource.status === "ready" ? taskRoleSource.answer : NO_TASK_ROLE,
-    // ... but a click made before it answers is not refused on that guess (07-01-S14).
-    taskRolesLoading: taskRoleSource.status === "loading",
-    route: readRouteDeclaration(handles),
-  });
-  const onNavClick = useBlockedClick(model);
+  const { model, onNavClick } = useSidebarNav(signedInUser?.role ?? "user", handles);
 
   if (signedInUser === null) {
     // The guard above redirects a signed-out session on this same render.

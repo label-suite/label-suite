@@ -16,7 +16,8 @@ export const VIEW_NOTICE = "無權限檢視任務列表";
 export const BLOCKED_TITLE = "無法開啟任務列表";
 export const BLOCKED_DESCRIPTION =
   "目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。";
-export const DATASET_NOTICE = "資料集分析需要你在這個任務擔任專案負責人或審核員。";
+/** What the task list says when the sidebar's 資料集分析 was blocked (07-01 Q32). */
+export const DATASET_NOTICE = "資料集分析只開放給專案負責人，你目前不是任何任務的專案負責人。";
 
 /** A platform member for one journey. */
 export function member(name = "任務列表旅程"): TestAccount {

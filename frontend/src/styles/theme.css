@@ -103,6 +103,15 @@
   /* The New Task settings editor's ground and text (task-new-preview-advanced): only token names. */
   --code: var(--color-code-bg);
   --code-foreground: var(--color-code-fg);
+
+  /*
+   * Text on ink fills: the navigation item's hint bubble
+   * (sidebar-task-role-disable clarification D4, tooltip.md 導覽項說明). It
+   * only points at tokens.css's existing --color-on-ink, which tokens.css
+   * gives a separate dark value; no new token. Its @theme key shares the
+   * token's name, which is harmless for the reason given at @theme inline.
+   */
+  --on-ink: var(--color-on-ink);
 }
 
 /*
@@ -172,5 +181,6 @@ html[data-theme="dark"] {
   --color-official-run-border: var(--official-run-border);
   --color-code: var(--code);
   --color-code-foreground: var(--code-foreground);
+  --color-on-ink: var(--on-ink);
   --shadow-card: var(--card-shadow);
 }

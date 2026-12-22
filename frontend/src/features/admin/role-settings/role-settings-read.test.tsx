@@ -180,10 +180,10 @@ describe("the loaded matrix", () => {
       ["以 reviewer 模式執行審核", false, true, false],
       ["最終例外池四種處置", true, false, false],
       ["arbiter_ids 為空時由專案負責人裁定爭議", true, false, false],
-      ["檢視資料集統計", true, true, false],
-      ["檢視資料品質頁", true, true, false],
+      ["檢視資料集統計", true, false, false],
+      ["檢視資料品質頁", true, false, false],
       ["下載/匯出資料結果", true, false, false],
-      ["看資料匯入與版本", true, true, false],
+      ["看資料匯入與版本", true, false, false],
       ["匯入資料並建立版本", true, false, false],
     ];
     const actual = expected.map(([description]) => [
@@ -336,7 +336,8 @@ describe("fixed cells (06-02 §固定格不能改)", () => {
       "固定開啟，不能修改",
     );
     expect(checkbox("系統管理員", "編輯並儲存角色權限矩陣")).toBeDisabled();
-    expect(table.querySelectorAll("[data-fixed-lock]")).toHaveLength(35);
+    // 12 platform cells and 26 task cells (06-02-S85 adds the reviewer's three dataset cells).
+    expect(table.querySelectorAll("[data-fixed-lock]")).toHaveLength(38);
 
     await act(async () => {
       await i18n.changeLanguage("en");
@@ -754,13 +755,13 @@ describe("defaultMatrix (the fixture)", () => {
     expect(matrix.keys).toHaveLength(24);
   });
 
-  it("has exactly 23 fixed task cells (15 on enabled keys, 8 on pending keys), all off, and leaves the leader's review cell editable", () => {
+  it("[06-02-S85] has exactly 26 fixed task cells (18 on enabled keys, 8 on pending keys), all off, and leaves the leader's review cell editable", () => {
     const matrix = defaultMatrix();
     const enabled = new Map(matrix.keys.map((key) => [key.key, key.enabled]));
     const taskRoles = new Set(["project_leader", "reviewer", "annotator"]);
     const fixedTask = matrix.cells.filter((cell) => taskRoles.has(cell.roleKey) && cell.fixed);
-    expect(fixedTask).toHaveLength(23);
-    expect(fixedTask.filter((cell) => enabled.get(cell.permissionKey) === true)).toHaveLength(15);
+    expect(fixedTask).toHaveLength(26);
+    expect(fixedTask.filter((cell) => enabled.get(cell.permissionKey) === true)).toHaveLength(18);
     expect(fixedTask.filter((cell) => enabled.get(cell.permissionKey) === false)).toHaveLength(8);
     expect(fixedTask.every((cell) => !cell.allowed)).toBe(true);
     expect(

@@ -58,12 +58,15 @@ function lockOf(box: HTMLElement): HTMLElement | null {
   return cell.querySelector<HTMLElement>("[data-fixed-lock]");
 }
 
-/** Three of the 23 task cells outside the ceiling (06-02-S78). */
+/** Three of the 26 task cells outside the ceiling (06-02-S78). */
 const OUTSIDE_CEILING = [
   ["標記員", "檢視任務詳情"],
   ["審核員", "刪除 draft 任務"],
   ["審核員", "最終例外池四種處置"],
 ] as const;
+
+/** The reviewer's three dataset cells, outside the ceiling (06-02-S85). */
+const REVIEWER_DATASET = ["檢視資料集統計", "檢視資料品質頁", "看資料匯入與版本"] as const;
 
 /** The task role columns. */
 const TASK_ROLES = ["專案負責人", "審核員", "標記員"];
@@ -94,9 +97,10 @@ describe("edit mode", () => {
     ] as const) {
       expect(checkbox(role, description)).toBeDisabled();
     }
+    // 62 cells less 12 platform and 26 task fixed cells (06-02-S85).
     expect(
       screen.getAllByRole("checkbox").filter((box) => !box.hasAttribute("disabled")),
-    ).toHaveLength(27);
+    ).toHaveLength(24);
   });
 
   it("[06-02-S40] lets the leader's four pending task cells be changed and locks the reviewer's and annotator's 8, with no pending mark", async () => {
@@ -176,7 +180,7 @@ describe("task cells outside the ceiling (06-02 §固定格不能改 第 6、7 �
     }
   });
 
-  it("任務角色欄恰有 23 個固定格: in edit mode exactly 23 task cells are disabled, each off with a 固定關閉 lock", async () => {
+  it("任務角色欄恰有 26 個固定格: in edit mode exactly 26 task cells are disabled, each off with a 固定關閉 lock", async () => {
     await editing();
 
     const locked = screen
@@ -185,10 +189,38 @@ describe("task cells outside the ceiling (06-02 §固定格不能改 第 6、7 �
         TASK_ROLES.some((role) => box.getAttribute("aria-label")?.startsWith(`${role} × `)),
       )
       .filter((box) => box.hasAttribute("disabled"));
-    expect(locked).toHaveLength(23);
+    expect(locked).toHaveLength(26);
     for (const box of locked) {
       expect(box).not.toBeChecked();
       expect(lockOf(box)).toHaveAccessibleName("固定關閉，不能修改");
+    }
+  });
+
+  it("[06-02-S85] 審核員的資料集三格固定關閉: in edit mode each is disabled, unticked and locked 固定關閉，不能修改, while the leader's same cells can be changed", async () => {
+    const { user } = await editing();
+
+    for (const description of REVIEWER_DATASET) {
+      const box = checkbox("審核員", description);
+      expect(box).toBeDisabled();
+      expect(box).not.toBeChecked();
+      expect(lockOf(box)).toHaveAccessibleName("固定關閉，不能修改");
+      await user.click(box);
+      expect(box).not.toBeChecked();
+
+      const leader = checkbox("專案負責人", description);
+      expect(leader).toBeEnabled();
+      expect(lockOf(leader)).toBeNull();
+    }
+    expect(screen.queryByText("有未儲存的變更")).toBeNull();
+  });
+
+  it("[06-02-S85] draws the reviewer's dataset locks in view mode too", async () => {
+    renderRoleSettings();
+    await screen.findByRole("table", { name: "角色權限矩陣" });
+
+    for (const description of REVIEWER_DATASET) {
+      expect(checkbox("審核員", description)).not.toBeChecked();
+      expect(lockOf(checkbox("審核員", description))).toHaveAccessibleName("固定關閉，不能修改");
     }
   });
 

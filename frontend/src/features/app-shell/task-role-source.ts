@@ -7,23 +7,39 @@
  *
  * Its state is a discriminated union, so a caller cannot read roles while the
  * source is loading or has failed. Without a provider the hook reads the
- * generated task-role summary once per session (never on window focus): role
- * names only, never task IDs. The current task's role is what the task detail
- * page reports through {@link reportCurrentTaskRoles}, a small store in this
- * module. Tests inject other states with TaskRoleSourceProvider.
+ * generated task-role summary on mount and again on every in-app page change
+ * (sidebar-task-role-disable design D4, clarification Q5): never on window
+ * focus, never on a timer, so the sidebar's disabled items do not change
+ * while the person stays on a page. While it reads again it keeps the last
+ * answer and stays ready, so the sidebar changes only when the new answer
+ * arrives. Role names only, never task IDs. The current task's role is what
+ * the task detail page reports through {@link reportCurrentTaskRoles}, a
+ * small store in this module. Tests inject other states with
+ * TaskRoleSourceProvider.
+ *
+ * {@link fetchLatestHeldRoles} reads the newest summary for a sidebar click,
+ * whatever the cache holds, and answers null when the read fails, so a failed
+ * read never blocks the person (clarification Q7).
  */
+import type { QueryClient } from "@tanstack/react-query";
 import {
   createContext,
   createElement,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { useLocation } from "react-router";
 
 import { traceIdOf } from "@/api/api-error";
-import { useGetTaskRoleSummary } from "@/api/generated/label-suite";
+import {
+  getGetTaskRoleSummaryQueryOptions,
+  useGetTaskRoleSummary,
+} from "@/api/generated/label-suite";
 import { TASK_ROLES, type TaskRole } from "@/lib/task-roles";
 
 /** What the source answers about the signed-in person. */
@@ -92,14 +108,54 @@ export function reportCurrentTaskRoles(roles: readonly TaskRole[] | null): void 
   for (const listener of listeners) listener();
 }
 
+/** The frontend's task roles among `roles`, in {@link TASK_ROLES} order; unknown names are dropped. */
+function toHeldRoles(roles: readonly string[]): ReadonlySet<TaskRole> {
+  return new Set(TASK_ROLES.filter((role) => roles.some((held) => held === role)));
+}
+
+/**
+ * Reads the signed-in person's task-role summary now (`queryClient.query`
+ * with `staleTime: 0`), even when the cached answer is fresh, and writes it
+ * to the cache so every source shows it.
+ *
+ * @param client The app's query client.
+ * @returns The held roles in {@link TASK_ROLES} order, or null when the read
+ *   failed (an error response or a dropped connection), meaning "do not block".
+ */
+export async function fetchLatestHeldRoles(
+  client: QueryClient,
+): Promise<ReadonlySet<TaskRole> | null> {
+  try {
+    // A read already under way (the page change's) is joined; it is just as new.
+    const body = await client.query({ ...getGetTaskRoleSummaryQueryOptions(), staleTime: 0 });
+    return toHeldRoles(body.data.heldRoles);
+  } catch {
+    return null;
+  }
+}
+
 /** Reads the summary unless a provider answers instead (`enabled` false). */
 function useSummaryState(enabled: boolean): TaskRoleSourceState {
   const query = useGetTaskRoleSummary({
-    query: { enabled, staleTime: Infinity, refetchOnWindowFocus: false },
+    query: { enabled, staleTime: 0, refetchOnWindowFocus: false },
   });
   const currentTaskRole = useSyncExternalStore(subscribe, readCurrentTaskRole);
   const { refetch } = query;
   const retry = useCallback(() => refetch(), [refetch]);
+
+  // Read again after an in-app page change, not on the first render (the
+  // mount reads already). `cancelRefetch: false` joins a read already under
+  // way, so the sidebar and a page reading the source send one request.
+  // `location.key` changes on every navigation, so a change of query string
+  // alone (task detail's `?task_id=`) reads again too; a pathname key would not.
+  const { key } = useLocation();
+  const readForKey = useRef(key);
+  useEffect(() => {
+    if (!enabled || readForKey.current === key) return;
+    readForKey.current = key;
+    void refetch({ cancelRefetch: false });
+  }, [enabled, key, refetch]);
+
   const roles = query.data?.data.heldRoles;
   // A retry after a failure keeps the error while it reads; it counts as loading.
   const status = query.status === "error" && query.isFetching ? "pending" : query.status;
@@ -108,8 +164,7 @@ function useSummaryState(enabled: boolean): TaskRoleSourceState {
   return useMemo((): TaskRoleSourceState => {
     if (status === "pending") return { status: "loading" };
     if (status === "error" || roles === undefined) return { status: "error", retry, traceId };
-    const heldRoles = new Set(TASK_ROLES.filter((role) => roles.some((held) => held === role)));
-    return { status: "ready", answer: { heldRoles, currentTaskRole } };
+    return { status: "ready", answer: { heldRoles: toHeldRoles(roles), currentTaskRole } };
   }, [status, roles, retry, traceId, currentTaskRole]);
 }
 
@@ -130,7 +185,10 @@ export function TaskRoleSourceProvider({ value, children }: TaskRoleSourceProvid
   return createElement(TaskRoleSourceContext.Provider, { value }, children);
 }
 
-/** The task-role source's state for the signed-in person. */
+/**
+ * The task-role source's state for the signed-in person. Call it inside the
+ * router: it reads again when the path changes.
+ */
 export function useTaskRoleSource(): TaskRoleSourceState {
   const injected = useContext(TaskRoleSourceContext);
   const read = useSummaryState(injected === null);

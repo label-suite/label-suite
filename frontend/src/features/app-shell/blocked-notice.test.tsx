@@ -21,7 +21,7 @@ const ANNOTATION_EN =
   "You don't have an annotation or review role in any task yet, so you can't open Annotation.";
 const PROFILE_VIEW_ZH = "無權限檢視個人設定";
 const PROFILE_VIEW_EN = "No permission to view profile settings";
-const DATASET_ZH = "資料集分析需要你在這個任務擔任專案負責人或審核員。";
+const DATASET_ZH = "資料集分析只開放給專案負責人，你目前不是任何任務的專案負責人。";
 const TASK_LIST_VIEW_ZH = "無權限檢視任務列表";
 const TASK_LIST_VIEW_EN = "No permission to view the task list";
 const TASK_CREATE_ZH = "無權限建立任務";
@@ -87,6 +87,33 @@ describe("BlockedNotice", () => {
     await arriveBlocked(blockedNoticeState("datasetAnalysis"));
 
     expect(screen.getByRole("alert")).toHaveTextContent(DATASET_ZH);
+  });
+
+  it("[07-01-S19] shows the project-lead explanation once as an info alert, then clears the router state", async () => {
+    const current = await arriveBlocked(blockedNoticeState("datasetAnalysis"));
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(DATASET_ZH);
+    expect(alert).toHaveAttribute("data-variant", "info");
+    await waitFor(() => {
+      expect(current.state.location.state).toBeNull();
+    });
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("shows the project-lead explanation in English", async () => {
+    await act(async () => {
+      await changeInterfaceLanguage("en");
+    });
+
+    await arriveBlocked(blockedNoticeState("datasetAnalysis"));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Dataset analysis is only for project leads, and you don't lead any task right now.",
+    );
+    await act(async () => {
+      await changeInterfaceLanguage("zh-TW");
+    });
   });
 
   it("shows the profile-settings explanation once, then clears the router state", async () => {

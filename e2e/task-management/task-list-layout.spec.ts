@@ -10,7 +10,8 @@ import type { Page, Route } from "@playwright/test";
 
 import { fulfillError } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
-import { signIn, taskRolesAnswered } from "../shared/fixtures/roles.ts";
+import { signIn } from "../shared/fixtures/roles.ts";
+import { signInDrawnClickable } from "../shared/sidebar-roles.ts";
 import {
   DATASET_NOTICE,
   DESKTOP,
@@ -221,9 +222,8 @@ test.describe("工具列", () => {
     page,
   }) => {
     await page.setViewportSize(PHONE);
-    const answered = taskRolesAnswered(page);
-    await signIn(page, member());
-    await answered;
+    // 資料集分析 is drawn clickable for a project lead, who is no longer one by the click.
+    await signInDrawnClickable(page, "project_leader");
 
     await page
       .getByRole("navigation", { name: "主導覽" })

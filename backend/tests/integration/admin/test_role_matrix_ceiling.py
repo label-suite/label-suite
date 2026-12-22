@@ -1,4 +1,4 @@
-"""Integration tests for the 23 task-layer cells outside the PRD ceiling (role-ceiling-fixed-cells).
+"""Integration tests for the 26 task-layer cells outside the PRD ceiling (role-ceiling-fixed-cells).
 
 Real routes, real authentication and the real permission matrix on the test database. A
 task-layer cell outside the ceiling is a fixed cell: ``GET /api/v1/role-matrix`` marks it
@@ -37,7 +37,7 @@ pytestmark = pytest.mark.integration
 
 TASK_ROLES = ("project_leader", "reviewer", "annotator")
 
-# api-contract §23 格 (spec 06-02 §固定格不能改 第 6 條), in display order.
+# The 26 cells (spec 06-02 §固定格不能改 第 6 條), in display order.
 OUTSIDE_CEILING: list[tuple[str, str]] = [
     ("annotator", "task.detail.view"),
     ("reviewer", "task.detail.edit"),
@@ -55,10 +55,13 @@ OUTSIDE_CEILING: list[tuple[str, str]] = [
     ("annotator", "annotation.exception.resolve"),
     ("reviewer", "annotation.dispute.adjudicate"),
     ("annotator", "annotation.dispute.adjudicate"),
+    ("reviewer", "dataset.stats.view"),
     ("annotator", "dataset.stats.view"),
+    ("reviewer", "dataset.quality.view"),
     ("annotator", "dataset.quality.view"),
     ("reviewer", "dataset.export"),
     ("annotator", "dataset.export"),
+    ("reviewer", "dataset.ingestion.view"),
     ("annotator", "dataset.ingestion.view"),
     ("reviewer", "dataset.ingestion.create"),
     ("annotator", "dataset.ingestion.create"),
@@ -136,10 +139,10 @@ async def test_the_cells_outside_the_ceiling_read_back_fixed_off(
         assert cells[cell] == {"allowed": False, "fixed": True}, cell
 
 
-async def test_the_task_role_columns_hold_exactly_23_fixed_cells(
+async def test_the_task_role_columns_hold_exactly_26_fixed_cells(
     role_client: httpx.AsyncClient, role_db: AsyncSession
 ) -> None:
-    """任務角色欄恰有 23 個固定格 (the API half)."""
+    """任務角色欄恰有 26 個固定格 (the API half)."""
     browser, _ = await admin(role_client, role_db)
 
     data = await _matrix(browser)

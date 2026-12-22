@@ -13,9 +13,8 @@ import type { Page } from "@playwright/test";
 
 import type { TestAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
-import { pathIs, signIn, taskRolesAnswered } from "../shared/fixtures/roles.ts";
+import { pathIs, signIn } from "../shared/fixtures/roles.ts";
 import {
-  DATASET_NOTICE,
   DESKTOP,
   LIST_PATH,
   PHONE,
@@ -292,31 +291,6 @@ test.describe("tags, notices and phones", () => {
 });
 
 test.describe("handed over from the shell and the dashboard", () => {
-  test("[07-01-S19] 沒有任務角色時點擊資料集分析", async ({ page }) => {
-    await page.setViewportSize(DESKTOP);
-    const answered = taskRolesAnswered(page);
-    await signIn(page, member());
-    await answered;
-
-    await page
-      .getByRole("navigation", { name: "主導覽" })
-      .getByRole("link", { name: "資料集分析" })
-      .click();
-
-    await expect(page).toHaveURL(listUrl());
-    const notice = page.getByRole("alert").filter({ hasText: DATASET_NOTICE });
-    await expect(notice).toHaveCount(1);
-    const heading = await boxOf(listHeading(page));
-    const box = await boxOf(notice);
-    const toolbar = await boxOf(page.getByRole("search", { name: "任務搜尋與篩選" }));
-    expect(box.y).toBeGreaterThan(heading.y + heading.height);
-    expect(box.y + box.height).toBeLessThanOrEqual(toolbar.y);
-
-    await page.reload();
-    await expect(listHeading(page)).toBeVisible();
-    await expect(page.getByText(DATASET_NOTICE)).toHaveCount(0);
-  });
-
   test("[07-01-S28] 換頁後語言保持", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await signIn(page, member());
