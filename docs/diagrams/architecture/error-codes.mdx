@@ -163,6 +163,7 @@ updatedAt: '2026-12-22'
 
 | `code` | 多了什麼 | 位置（`field`） |
 | :--- | :--- | :--- |
+| `TASK_CREATE_INVALID` | 欄位不在檔案裡：`not_a_column` | `payload.fieldRoles.<序號>`、`payload.listTitle`、`payload.threadFields.<固定的欄位名>` |
 | `TASK_CREATE_INVALID` | 整體：`incomplete_dataset`、`too_many_files`、`total_too_large`、`too_many_records`、`too_few_records` | `payload.dataset` 或 `datasetFiles` |
 | `TASK_CREATE_INVALID` | 檔案：`unsupported_format`、`too_large`、`not_utf8`、`invalid_json`、`record_source_missing`、`columns_differ`、`too_many_columns`、`column_name_too_long`、`duplicate_field` | `datasetFiles.<檔案序號>` |
 | `TASK_CREATE_INVALID` | 紀錄：`invalid_json`、`duplicate_field`、`record_too_large`、`too_deep`、`unsupported_number`、`unknown_split`、`missing_value` | `datasetFiles.<檔案序號>.records.<行序>` |

@@ -70,8 +70,8 @@
 | `files[].review.evidenceIndex`  | integer，nullable | 是   | `reviewEvidence` 的序號；沒有附是 `null`                                                                                                               |
 
 - 未宣告的鍵一律 `422`。用四個清單而不是「欄位對分類」的物件，因為物件的重複鍵會被 JSON 解析悄悄蓋掉。
-- 四個清單合起來要**恰好**是那個檔案的全部第一層欄位，各出現一次。零筆的檔案四個都可以是空的，審查仍要有。
-- 用途是輸入、背景或輸出的欄位、清單標題與對話串欄位，在**每一個**檔案都要是 `public`。
+- 四個清單合起來要**恰好**是那個檔案的全部第一層欄位，各出現一次。零筆的檔案沒有欄位可以核對，四個都可以是空的，審查仍要有。
+- 用途是輸入、背景或輸出的欄位、清單標題與 `threadFields.column` 都要在檔案裡，而且在每一個**有紀錄的**檔案都要是 `public`。`threadFields` 的其他四個是 `column` 裡面的子欄位。
 - 資料列來源沿用 `payload.rowSource`，所有檔案共用。
 - 切分的值只收 `訓練`、`驗證`、`測試`、`train`、`validation`、`test`，逐字比對；缺值照收。
 - 帶資料集時，`datasetRecordCount` 只要是整數，**不檢查、不採用**；`samplingValue` 要小於平台數出來的筆數，存下來的也是那個數。
@@ -141,30 +141,32 @@ HTTP 與錯誤碼都是既有的：
 
 `errors[]`，依序：整體 → 分類與審查 → 每個檔案 → 紀錄。不必讀檔就看得出來的問題（`payload`、附件、分類重複或衝突、審查）先回，那時不讀檔；分類有沒有恰好涵蓋檔案的欄位，讀完才知道。每檔每種代碼至多 20 筆，總共至多 200 項。`<n>` 是檔案序號（0 起），`<r>` 是行序（1 起），`<i>` 是清單序號（0 起）。
 
-| `field`                                                                | `code`                                                                | 意思                                                     |
-| :--------------------------------------------------------------------- | :-------------------------------------------------------------------- | :------------------------------------------------------- |
-| `payload.dataset`                                                      | `incomplete_dataset`                                                  | 分類、檔案只給了一部分，或個數不同                       |
-| `datasetFiles`                                                         | `total_too_large`                                                     | 合計超過 400 MB                                          |
-| `datasetFiles`                                                         | `too_many_records`、`too_few_records`                                 | 總筆數超過 200,000，或少於 2                             |
-| `payload.samplingValue`                                                | `out_of_range`                                                        | 不小於真實的總筆數                                       |
-| `datasetFiles.<n>`                                                     | `unsupported_format`、`too_large`                                     | 不是 `.json`；超過 200 MB                                |
-| `datasetFiles.<n>`                                                     | `not_utf8`、`invalid_json`                                            | 編碼不對；整份不是 JSON，也不是一行一筆                  |
-| `datasetFiles.<n>`                                                     | `record_source_missing`                                               | 這個檔案在 `rowSource` 的位置沒有陣列                    |
-| `datasetFiles.<n>`                                                     | `columns_differ`                                                      | 欄位集合和第一個有紀錄的檔案不同                         |
-| `datasetFiles.<n>`                                                     | `too_many_columns`、`column_name_too_long`、`duplicate_field`         | 超過 1,000 欄；名稱超過 1,000 字；資料列來源經過的鍵重複 |
-| `datasetFiles.<n>.records.<r>`                                         | `invalid_json`                                                        | 這一筆不是 JSON，後面沒有再讀                            |
-| `datasetFiles.<n>.records.<r>`                                         | `duplicate_field`                                                     | 同一個物件裡有同名的欄位，巢狀的也算                     |
-| `datasetFiles.<n>.records.<r>`                                         | `record_too_large`、`too_deep`、`unsupported_number`                  | 超過 1 MB；超過 100 層；數字存不下                       |
-| `datasetFiles.<n>.records.<r>`                                         | `unknown_split`                                                       | 切分不是六個寫法之一                                     |
-| `datasetFiles.<n>.records.<r>`                                         | `missing_value`                                                       | 用途是輸入或背景的某一欄缺值                             |
-| `payload.dataset.files.<n>.classification`                             | `unclassified_column`                                                 | 檔案裡有欄位沒有分類；不說哪一欄，一個檔案一項           |
-| `payload.dataset.files.<n>.classification.<類別>.<i>`                  | `not_a_column`、`duplicate`                                           | 檔案裡沒有這一欄；出現兩次或分成兩類                     |
-| `payload.dataset.files.<n>.classification.<類別>.<i>`                  | `role_not_public`、`list_title_not_public`、`thread_field_not_public` | 有用途、是清單標題或對話串欄位，卻標成受保護             |
-| `payload.dataset.files.<n>.classification.split`                       | `several_split_columns`                                               | 超過一欄                                                 |
-| `payload.dataset.files.<n>.review.basis`                               | `blank`、`too_long`、`invalid_characters`                             | 沒填、超過 500 字、含 NUL                                |
-| `payload.dataset.files.<n>.review.outcome`                             | `review_contradicts_classification`                                   | 說已標成受保護，但沒有任何一欄受保護                     |
-| `payload.dataset.files.<n>.review.evidenceIndex`、`reviewEvidence.<i>` | `evidence_mismatch`                                                   | 指到不存在的檔案，或有檔案沒被指到、被指到兩次           |
-| `reviewEvidence.<i>`                                                   | `unsupported_format`、`too_large`                                     | 同說明附件                                               |
+| `field`                                                                              | `code`                                                                | 意思                                                                                              |
+| :----------------------------------------------------------------------------------- | :-------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| `payload.dataset`                                                                    | `incomplete_dataset`                                                  | 分類、檔案只給了一部分，或個數不同                                                                |
+| `datasetFiles`                                                                       | `total_too_large`                                                     | 合計超過 400 MB                                                                                   |
+| `datasetFiles`                                                                       | `too_many_records`、`too_few_records`                                 | 總筆數超過 200,000，或少於 2；只數物件                                                            |
+| `payload.samplingValue`                                                              | `out_of_range`                                                        | 不小於真實的總筆數                                                                                |
+| `payload.fieldRoles.<i>`                                                             | `not_a_column`                                                        | 有用途的欄位不在檔案裡；`<i>` 是送來的物件裡第幾個鍵（0 起）                                      |
+| `payload.listTitle`、`payload.threadFields.<column、text、speaker、turnId、replyTo>` | `not_a_column`                                                        | 不在檔案裡；後四個是任何一則發言都沒有這個子欄位                                                  |
+| `datasetFiles.<n>`                                                                   | `unsupported_format`、`too_large`                                     | 不是 `.json`；超過 200 MB                                                                         |
+| `datasetFiles.<n>`                                                                   | `not_utf8`、`invalid_json`                                            | 編碼不對；整份不是 JSON，也不是一行一筆                                                           |
+| `datasetFiles.<n>`                                                                   | `record_source_missing`                                               | 這個檔案在 `rowSource` 的位置沒有陣列                                                             |
+| `datasetFiles.<n>`                                                                   | `columns_differ`                                                      | 欄位集合和第一個有紀錄的檔案不同                                                                  |
+| `datasetFiles.<n>`                                                                   | `too_many_columns`、`column_name_too_long`、`duplicate_field`         | 超過 1,000 欄；名稱超過 1,000 字；`rowSource` 經過的鍵重複（沒有第幾筆，規格 03-02 另有一句文字） |
+| `datasetFiles.<n>.records.<r>`                                                       | `invalid_json`                                                        | 這一筆不是 JSON，後面沒有再讀                                                                     |
+| `datasetFiles.<n>.records.<r>`                                                       | `duplicate_field`                                                     | 同一個物件裡有同名的欄位，巢狀的也算                                                              |
+| `datasetFiles.<n>.records.<r>`                                                       | `record_too_large`、`too_deep`、`unsupported_number`                  | 超過 1 MB；超過 100 層；數字存不下                                                                |
+| `datasetFiles.<n>.records.<r>`                                                       | `unknown_split`                                                       | 切分不是六個寫法之一                                                                              |
+| `datasetFiles.<n>.records.<r>`                                                       | `missing_value`                                                       | 用途是輸入或背景的某一欄缺值                                                                      |
+| `payload.dataset.files.<n>.classification`                                           | `unclassified_column`                                                 | 檔案裡有欄位沒有分類；不說哪一欄，一個檔案一項                                                    |
+| `payload.dataset.files.<n>.classification.<類別>.<i>`                                | `not_a_column`、`duplicate`                                           | 檔案裡沒有這一欄；出現兩次或分成兩類                                                              |
+| `payload.dataset.files.<n>.classification.<類別>.<i>`                                | `role_not_public`、`list_title_not_public`、`thread_field_not_public` | 有用途、是清單標題或對話串欄位，卻標成受保護                                                      |
+| `payload.dataset.files.<n>.classification.split`                                     | `several_split_columns`                                               | 超過一欄                                                                                          |
+| `payload.dataset.files.<n>.review.basis`                                             | `blank`、`too_long`、`invalid_characters`                             | 沒填、超過 500 字、含 NUL                                                                         |
+| `payload.dataset.files.<n>.review.outcome`                                           | `review_contradicts_classification`                                   | 說已標成受保護，但沒有任何一欄受保護                                                              |
+| `payload.dataset.files.<n>.review.evidenceIndex`、`reviewEvidence.<i>`               | `evidence_mismatch`                                                   | 指到不存在的檔案，或有檔案沒被指到、被指到兩次                                                    |
+| `reviewEvidence.<i>`                                                                 | `unsupported_format`、`too_large`                                     | 同說明附件                                                                                        |
 
 其他既有的代碼（名稱、設定、附件）不變。
 
@@ -184,23 +186,23 @@ HTTP 與錯誤碼都是既有的：
 
 ### Response
 
-| 欄位                                     | 型別                     | nullable | 說明                                                            |
-| :--------------------------------------- | :----------------------- | :------- | :-------------------------------------------------------------- |
-| `version`                                | object                   | 是       | 沒有資料集是 `null`                                             |
-| `version.datasetId`、`version.versionId` | string（UUID）           | 否       | —                                                               |
-| `version.versionNo`                      | integer                  | 否       | 從 1 起                                                         |
-| `version.parentVersionNo`                | integer                  | 是       | 第一版是 `null`                                                 |
-| `version.state`                          | `"sealed"`               | 否       | 任務只能綁已定版的                                              |
-| `version.digest`                         | string                   | 否       | 64 個十六進位字元。以平台密鑰計算，只能拿來比對兩個版本是否相同 |
-| `version.createdAt`、`version.sealedAt`  | string（date-time，UTC） | 否       | —                                                               |
-| `version.itemCount`                      | integer                  | 否       | 總筆數                                                          |
-| `version.sources`                        | object[]                 | 否       | 依來源順序，至多 10 個，不分頁                                  |
-| `sources[].ordinal`                      | integer                  | 否       | 來源順序，從 1 起                                               |
-| `sources[].name`                         | string                   | 否       | 來源檔的名稱                                                    |
-| `sources[].digest`                       | string                   | 否       | 以平台密鑰計算，**不是檔案的 SHA-256**，不能拿自己的檔案來核對  |
-| `sources[].recordPath`                   | string                   | 否       | `$` 或 RFC 6901，例 `/data/items`                               |
-| `sources[].preprocessingVersion`         | string                   | 否       | 平台讀檔規則的版本                                              |
-| `sources[].itemCount`                    | integer                  | 否       | 收下幾筆；可以是 0                                              |
+| 欄位                                     | 型別                     | nullable | 說明                                                                              |
+| :--------------------------------------- | :----------------------- | :------- | :-------------------------------------------------------------------------------- |
+| `version`                                | object                   | 是       | 沒有資料集是 `null`                                                               |
+| `version.datasetId`、`version.versionId` | string（UUID）           | 否       | —                                                                                 |
+| `version.versionNo`                      | integer                  | 否       | 從 1 起                                                                           |
+| `version.parentVersionNo`                | integer                  | 是       | 第一版是 `null`                                                                   |
+| `version.state`                          | `"sealed"`               | 否       | 任務只能綁已定版的                                                                |
+| `version.digest`                         | string                   | 否       | 64 個十六進位字元。以平台密鑰與隨機值計算；內容相同的兩個版本也不同，不能拿來比對 |
+| `version.createdAt`、`version.sealedAt`  | string（date-time，UTC） | 否       | —                                                                                 |
+| `version.itemCount`                      | integer                  | 否       | 總筆數                                                                            |
+| `version.sources`                        | object[]                 | 否       | 依來源順序，至多 10 個，不分頁                                                    |
+| `sources[].ordinal`                      | integer                  | 否       | 來源順序，從 1 起                                                                 |
+| `sources[].name`                         | string                   | 否       | 來源檔的名稱                                                                      |
+| `sources[].digest`                       | string                   | 否       | 以平台密鑰與隨機值計算，**不是檔案的 SHA-256**；同一個檔案送兩次也不同            |
+| `sources[].recordPath`                   | string                   | 否       | `$` 或 RFC 6901，例 `/data/items`                                                 |
+| `sources[].preprocessingVersion`         | string                   | 否       | 平台讀檔規則的版本                                                                |
+| `sources[].itemCount`                    | integer                  | 否       | 收下幾筆；可以是 0                                                                |
 
 ```json
 {
@@ -234,6 +236,7 @@ HTTP 與錯誤碼都是既有的：
 | :--------------------------------------------------------------------- | :------- | :--------------------- |
 | 受限來源參照                                                           | 所有人   | 沒有這個欄位           |
 | 分類清單、受保護欄位的名稱與欄數、審查結果、審查依據、證明文件有沒有附 | 所有人   | 沒有這個欄位           |
+| 兩種摘要的隨機值                                                       | 所有人   | 沒有這個欄位           |
 | 舊版本的來源與摘要                                                     | 所有人   | 只有 `parentVersionNo` |
 | 來源檔的大小                                                           | 所有人   | 沒有這個欄位           |
 
