@@ -984,6 +984,7 @@
     .leader-adjudication-answers { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--space-sm); margin: 6px 0 8px; font-size: 13px; }
     .leader-adjudication-answers dt { color: var(--color-text-soft); }
     .leader-adjudication-answers dd { margin: 0; color: var(--color-ink); font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+    .leader-adjudication-choices { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
     .md-id-cell { font-family: var(--font-mono); font-size: 12px; font-weight: 700; white-space: nowrap; }
     .md-text-cell { font-size: 13px; max-width: 280px; }
     .md-chips { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -11447,6 +11448,8 @@ function interpolate(template, payload) {
 
       var choice = '';
       var buttons = [];
+      var choices = document.createElement('div');
+      choices.className = 'leader-adjudication-choices';
       var reason = document.createElement('textarea');
       var confirm = document.createElement('button');
       /* Q45 (label-suite/label-suite#170): 第 7 條 -- a missing reason must not
@@ -11469,12 +11472,14 @@ function interpolate(template, payload) {
             syncConfirm();
           });
           buttons.push(btn);
-          row.appendChild(btn);
+          choices.appendChild(btn);
         });
+      row.appendChild(choices);
 
       reason.setAttribute('data-leader-adjudication-reason', '');
+      reason.className = 'input-textarea';
       reason.rows = 2;
-      reason.style.cssText = 'display:block;width:100%;margin:6px 0;font:inherit;';
+      reason.style.cssText = 'display:block;margin:6px 0;font-family:inherit;';
       reason.placeholder = t('leaderAdjudicationReasonPlaceholder');
       reason.setAttribute('aria-label', t('leaderAdjudicationReasonPlaceholder'));
       /* No input listener: syncConfirm() no longer reads the reason, so
