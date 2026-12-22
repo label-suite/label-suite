@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.modules.task.models import (
     AnnotationRecord,
     TaskRunCycle,
+    TaskRunItem,
 )
 from tests.conftest import run_alembic
 from tests.integration.annotation_work_rows import (
@@ -52,6 +53,7 @@ CONSTRAINT_NAMES: dict[str, set[str]] = {
         "ix_task_run_cycle_task_id_open",
         "fk_task_run_cycle_task_id_task",
         "fk_task_run_cycle_config_version",
+        "fk_task_run_cycle_dataset_version_id_dataset_version",
         "ck_task_run_cycle_cycle_no_positive",
         "ck_task_run_cycle_closed_pair",
         "ck_task_run_cycle_close_reason_allowed",
@@ -99,6 +101,7 @@ CONSTRAINT_NAMES: dict[str, set[str]] = {
         "uq_task_run_item_run_id_list_position",
         "fk_task_run_item_task_run_id_task_run",
         "fk_task_run_item_task_run_cycle",
+        "fk_task_run_item_dataset_item_id_dataset_item",
         "ck_task_run_item_list_position_positive",
     },
     "task_annotation_assignment": {
@@ -258,7 +261,7 @@ async def test_a_slot_holds_at_most_one_record_that_is_not_abandoned(
     work_engine: AsyncEngine,
 ) -> None:
     """一個指派名額至多一份沒有作廢的標記紀錄."""
-    chain = await write_chain(work_engine, "one-live-record@example.test")
+    chain = await write_chain(work_engine, "one-live-record@example.test", dataset=True)
     scope, run_id, slot = chain.scope, chain.run_id, chain.assignment_id
 
     with pytest.raises(IntegrityError):
@@ -289,7 +292,7 @@ async def test_a_slot_holds_at_most_one_record_that_is_not_abandoned(
 
 async def test_a_task_has_at_most_one_open_cycle(work_engine: AsyncEngine) -> None:
     """一個任務至多一個未關閉的發布週期."""
-    scope = await write_scope(work_engine, "one-open-cycle@example.test")
+    scope = await write_scope(work_engine, "one-open-cycle@example.test", dataset=True)
     first = cycle_row(scope)
     async with work_engine.begin() as conn:
         await conn.execute(insert(TaskRunCycle), [first])
@@ -315,3 +318,48 @@ async def test_a_task_has_at_most_one_open_cycle(work_engine: AsyncEngine) -> No
         ).scalar_one()
 
     assert open_cycles == 1
+
+
+async def test_a_run_points_at_a_real_version_and_real_items(work_engine: AsyncEngine) -> None:
+    """回合指向真實的版本與項目: the foreign keys to the dataset tables, both ways."""
+    chain = await write_chain(work_engine, "real-dataset@example.test", dataset=True)
+    scope = chain.scope
+    foreign_key = r"(?i)foreign key"
+    unknown = {
+        "task_run_id": chain.run_id,
+        "dataset_item_id": uuid.uuid4(),
+        "task_run_cycle_id": chain.cycle_id,
+        "list_position": 2,
+    }
+    closed = {"cycle_no": 2, "closed_at": WHEN, "close_reason": "rejected"}
+
+    with pytest.raises(IntegrityError, match=foreign_key):
+        async with work_engine.begin() as conn:
+            row = cycle_row(scope, dataset_version_id=uuid.uuid4(), **closed)
+            await conn.execute(insert(TaskRunCycle), [row])
+    with pytest.raises(IntegrityError, match=foreign_key):
+        async with work_engine.begin() as conn:
+            await conn.execute(insert(TaskRunItem), [unknown])
+
+    async with work_engine.connect() as conn:
+        rules = await conn.run_sync(_dataset_delete_rules)
+    assert rules == {
+        ("task_run_cycle", "dataset_version_id", "dataset_version", "id", "RESTRICT"),
+        ("task_run_item", "dataset_item_id", "dataset_item", "id", "RESTRICT"),
+    }
+
+
+def _dataset_delete_rules(connection: Connection) -> set[tuple[str, ...]]:
+    inspector = inspect(connection)
+    return {
+        (
+            table,
+            *fk["constrained_columns"],
+            fk["referred_table"],
+            *fk["referred_columns"],
+            str(fk["options"].get("ondelete")),
+        )
+        for table in ("task_run_cycle", "task_run_item")
+        for fk in inspector.get_foreign_keys(table)
+        if fk["referred_table"].startswith("dataset")
+    }

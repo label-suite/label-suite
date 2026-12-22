@@ -556,7 +556,7 @@ import PluginView from '@/components/PluginView.astro';
 
 **權威頁是 [05-03 匯入與版本來源](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)**——它沒有畫面，是全專案最接近資料層的一頁，幾乎全是持久欄位，而且三個保護層級寫得最細。誰讀得到每一欄，唯一出處是[05-03 §誰讀得到什麼](../../specs/05-dataset/03-ingestion-lineage.mdx#誰讀得到什麼)。
 
-**五張表由同一個 revision `a7c3e5190b42` 落地**，同一個 revision 加上觸發器與 `task.dataset_version_id`。`task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 的 FK 也由它補上，但還沒寫進去（**規劃中**）。有任何資料集時不能降級：已定版的資料不能刪。`dataset_version` 的 `withdrawn_at`、`withdrawal_reason` 不在這一批：還沒有人能撤回版本，由做撤回的 change 補上。
+**五張表由同一個 revision `a7c3e5190b42` 落地**，同一個 revision 加上觸發器與 `task.dataset_version_id`，並補上 `task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 的 FK。有任何資料集時不能降級：已定版的資料不能刪。`dataset_version` 的 `withdrawn_at`、`withdrawal_reason` 不在這一批：還沒有人能撤回版本，由做撤回的 change 補上。
 
 ### `dataset` — 資料集
 
@@ -975,7 +975,7 @@ import PluginView from '@/components/PluginView.astro';
 
 **這組的複合 FK 最多，而理由只有一個**：避免合法 ID 被錯接到另一個上下文。單欄 FK 只保證「那個 ID 存在」，擋不住「它屬於另一個任務／另一個週期」。
 
-**這一組比 `dataset` 組先落地。** `task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 指向 `dataset` 組的表，那兩張表當時還沒有，兩欄先以不帶 FK 的 `NOT NULL` 欄位落地，下面欄位表寫的 FK 由 `dataset` 組的 migration 補上（**規劃中**；SQLite 要重建這兩張表，所以只在它們沒有列時執行）；在那之前「這個資料集版本、這個項目存在」由寫入者經 `dataset` 的 service 確認（**應用層**）。`task.current_run_cycle_id` 不隨這一組落地，由後來的 revision `e2c94b7d10a6` 補上。
+**這一組比 `dataset` 組先落地。** `task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 指向 `dataset` 組的表，那兩張表當時還沒有，兩欄先以不帶 FK 的 `NOT NULL` 欄位落地，下面欄位表寫的 FK 由 `dataset` 組的 revision `a7c3e5190b42` 補上。SQLite 要重建這兩張表才加得了，所以它們得沒有列：Lite 層先刪掉替身資料集發布的每一輪與底下的資料、把任務改回草稿，並在紀錄寫出刪了幾輪；有一輪認不出來，或 PostgreSQL 有任何一輪，就停止升級、什麼都不改。`task.current_run_cycle_id` 不隨這一組落地，由後來的 revision `e2c94b7d10a6` 補上。
 
 ### `task_run_cycle` — 一輪發布週期
 
@@ -1665,6 +1665,7 @@ import PluginView from '@/components/PluginView.astro';
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-23 | `annotation_record.answer_payload` 的三元組寫明關係觸發詞也記文字與位置，所屬發言有沒有位置都記，配對任務的段落跟著位置記；ER 的說明同步；表、欄、索引與限制都不變 | 只寫主體與客體各自記所屬發言，沒有提關係觸發詞與段落 | [#1231](https://github.com/label-suite/label-suite/issues/1231) |
+| 2026-12-23 | `run` 組兩個指向 `dataset` 組的 FK 已落地：寫在同一個 revision `a7c3e5190b42`，都是 RESTRICT；補上之前先清掉 Lite 層替身發布的回合，認不出來就停；表、欄與單欄 FK 的數目都不變 | 兩個 FK 的規劃標記；項目存在只由應用層確認 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | `dataset` 組五張表與 `task` 第六批 `dataset_version_id` 已落地並依實作校正：Alembic revision `a7c3e5190b42`（接在 `e2c94b7d10a6` 之後），兩種資料庫都不重建 `task`；版本的狀態、摘要與定版時間合成一條 CHECK，草稿也不得有摘要；四張表的識別碼與父列一律不能改，比「定版後不能搬」更嚴，草稿的項目換批次也擋，因為沒有流程要搬、而且這樣才沒有並行搬移的縫隙；SQLite 另擋以 `rowid` 取代；表、欄、單欄 FK 與限制的數目都不變 | `dataset` 組與 `dataset_version_id` 的規劃標記；`run` 組兩個 FK 仍是規劃 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 資料集匯入（規劃，待 Alembic 落地後校正）：`dataset` 組五張表照規格 05-03 改寫並一起落地，撤回兩欄留給之後的批次；`dataset` 拿掉 `name`；`dataset_import_batch` 加個資審查五欄、`source_byte_size`、`item_count`、`content_digests` 與缺答案兩欄；版本摘要與來源摘要碼改成以平台密鑰計算、各加一個隨機值，並改名 `content_digest`、`source_digest`；`declared_split` 加三值 CHECK；`dataset_item_private` 的 FK 改 RESTRICT；同一個資料集最多一個草稿、定版後不可變、一個版本最多綁一個任務都由 DB 擋；審核員不再讀得到版本；`task.dataset_version_id` 是第六批，`run` 組兩個 FK 由同一個 revision 補上 | 欄 407 → 418、單欄 FK 48 → 49、本專案新增欄位 9 → 21；限制 32 條 DB、24 條應用層 → 37 條、25 條；`manifest_sha256`、`source_sha256`；受保護紀錄隨項目 CASCADE；定版後不可變只在應用層；`dataset_version` 審核員可讀 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 任務的目前發布週期已落地並依實作校正：`task` 第五批 `current_run_cycle_id` 以 Alembic revision `e2c94b7d10a6`（接在 `8d09a515c4bb` 之後）只做一句 `ADD COLUMN`，可空、單欄延後 FK，既有任務依週期補值，降版只做 `DROP COLUMN`、值由週期推得回來，兩種資料庫都不重建 `task`；寫明 FK 的 SQL 註解為什麼要在；表、欄與單欄 FK 的數目都不變 | `current_run_cycle_id` 的規劃標記 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |

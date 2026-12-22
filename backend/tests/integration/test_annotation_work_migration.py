@@ -6,7 +6,7 @@ the reviewer dataset-cell data fix, the trial IAA result table, the later ``task
 and the dataset tables above it, and
 cover the spec ``database-migration`` scenario "九張表在兩種資料庫都能升級也能還原": with one row
 in each of the nine tables, stepping down drops exactly those tables, and the IAA result
-and dataset tables of later revisions, and keeps the
+table of a later revision, and keeps the
 task, its versions, the membership and the account, and stepping up again brings the nine
 back empty. The structure at head and the constraints are checked in
 ``tests/integration/task/test_annotation_work_schema.py``.
@@ -36,6 +36,7 @@ ANNOTATION_WORK_REVISION = "4ae0a68be1b3"
 REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
+CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
 TRIAL_IAA_TABLE = "task_trial_iaa_result"
 
 
@@ -82,7 +83,12 @@ async def _counts(engine: AsyncEngine, names: frozenset[str]) -> dict[str, int]:
 async def test_stepping_down_with_rows_drops_only_the_nine_tables_and_up_restores_them(
     work_engine: AsyncEngine,
 ) -> None:
-    """九張表在兩種資料庫都能升級也能還原."""
+    """九張表在兩種資料庫都能升級也能還原.
+
+    The rows are written one revision below the dataset tables, which do not step down while a
+    dataset exists.
+    """
+    await run_alembic(work_engine, "downgrade", CURRENT_CYCLE_REVISION)
     chain = await write_chain(work_engine, "annotation-work-migration@example.test")
     async with work_engine.connect() as conn:
         before = await conn.run_sync(_table_names)
@@ -127,7 +133,7 @@ async def test_stepping_down_with_rows_drops_only_the_nine_tables_and_up_restore
     counts_again = await _counts(work_engine, ANNOTATION_WORK_TABLES)
 
     assert ANNOTATION_WORK_TABLES <= before
-    assert downgraded == before - ANNOTATION_WORK_TABLES - {TRIAL_IAA_TABLE} - DATASET_TABLES
+    assert downgraded == before - ANNOTATION_WORK_TABLES - {TRIAL_IAA_TABLE}
     assert kept == (1, 1, 1, 1, 1)
-    assert again == before
+    assert again == before | DATASET_TABLES
     assert counts_again == dict.fromkeys(ANNOTATION_WORK_TABLES, 0)

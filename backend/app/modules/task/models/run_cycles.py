@@ -33,8 +33,8 @@ class TaskRunCycle(Base):
     ``ix_task_run_cycle_task_id_open``). Going back to draft closes it as ``rejected`` and the
     next publication opens a new one; finishing the official run closes it as ``completed``.
     After opening, only the three closing columns change, and a cycle is never deleted.
-    ``dataset_version_id`` has no foreign key until the dataset tables land; until then the
-    publisher checks it through the dataset service. ``(task_id, id)`` is unique so the
+    A version that a cycle publishes cannot be deleted; its foreign key uses ``use_alter`` for
+    the reason given at ``Task.dataset_version_id``. ``(task_id, id)`` is unique so the
     rounds, snapshots and runs can point at a cycle of their own task.
     """
 
@@ -84,10 +84,13 @@ class TaskRunCycle(Base):
     )
     dataset_version_id: Mapped[uuid.UUID] = mapped_column(
         Uuid,
-        comment=(
-            "Frozen dataset version the cycle publishes; no foreign key until the dataset "
-            "tables land."
+        ForeignKey(
+            "dataset_version.id",
+            ondelete="RESTRICT",
+            name="fk_task_run_cycle_dataset_version_id_dataset_version",
+            use_alter=True,
         ),
+        comment="Frozen dataset version the cycle publishes.",
     )
     config_version_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, comment="Configuration version frozen for the cycle; a version of the same task."

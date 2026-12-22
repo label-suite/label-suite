@@ -2,9 +2,11 @@
 
 Publishing (#768) and submitting (#779) have no entry point yet, so the hand-off and
 workload tests write cycles, rounds, snapshots, runs, items, slots and records here, the
-way those entry points will. Every write goes through the ORM, is committed, and passes
-every database constraint. ``slot`` and ``record`` read a slot's assignee and a record's
-state back after a fresh ``rollback``, so they see what other connections committed.
+way those entry points will. A cycle publishes the task's own dataset, or an imported one
+that no task is bound to when it has none. Every write goes through the ORM, is
+committed, and passes every database constraint. ``slot`` and ``record`` read a slot's
+assignee and a record's state back after a fresh ``rollback``, so they see what other
+connections committed.
 
 The answers are made up and hold no ground-truth answer (Hard Rule 6). The schema tests
 write invalid rows with ``tests/integration/annotation_work_rows.py`` instead.
@@ -29,6 +31,8 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from app.modules.task.work_states import AnnotationRecordStatus
+from tests.factories.datasets import stored_items
+from tests.support.bound_dataset import write_dataset
 
 __all__ = [
     "WHEN",
@@ -43,6 +47,9 @@ __all__ = [
 
 WHEN = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
 """When the written work was published and saved; earlier than any test's own clock."""
+
+ITEMS = 8
+"""How many items an imported dataset has; a run cannot get more slots than that."""
 
 _DIGEST = "0" * 64
 
@@ -101,11 +108,14 @@ async def add_run(db: AsyncSession, task_id: uuid.UUID, *, closed: bool = False)
         )
         or 0
     ) + 1
+    version_id = task.dataset_version_id
+    if version_id is None:
+        version_id = (await write_dataset(db, task.created_by_user_id, rows=ITEMS)).version_id
     cycle = TaskRunCycle(
         id=uuid.uuid4(),
         task_id=task_id,
         cycle_no=cycle_no,
-        dataset_version_id=uuid.uuid4(),
+        dataset_version_id=version_id,
         config_version_id=task.current_config_version_id,
         selection_seed="seed",
         selection_algorithm_version="v1",
@@ -157,8 +167,12 @@ async def add_run(db: AsyncSession, task_id: uuid.UUID, *, closed: bool = False)
     return WorkRun(task_id=task_id, cycle_id=cycle.id, run_id=run.id)
 
 
+async def _version_of(db: AsyncSession, cycle_id: uuid.UUID) -> uuid.UUID:
+    return (await db.get_one(TaskRunCycle, cycle_id)).dataset_version_id
+
+
 async def add_slot(db: AsyncSession, run: WorkRun, assignee: uuid.UUID | None) -> uuid.UUID:
-    """Write and commit a new item of ``run`` with one slot assigned to ``assignee``.
+    """Write and commit the next item of ``run``'s dataset with one slot assigned to ``assignee``.
 
     Args:
         db: The test session; committed.
@@ -169,21 +183,22 @@ async def add_slot(db: AsyncSession, run: WorkRun, assignee: uuid.UUID | None) -
     Returns:
         The slot's id.
     """
-    position = (
+    listed = (
         await db.scalar(
             select(func.count())
             .select_from(TaskRunItem)
             .where(TaskRunItem.task_run_id == run.run_id)
         )
         or 0
-    ) + 1
-    item_id = uuid.uuid4()
+    )
+    items = await stored_items(db, await _version_of(db, run.cycle_id))
+    item_id = items[listed].item_id
     db.add(
         TaskRunItem(
             task_run_id=run.run_id,
             dataset_item_id=item_id,
             task_run_cycle_id=run.cycle_id,
-            list_position=position,
+            list_position=listed + 1,
         )
     )
     await db.flush()

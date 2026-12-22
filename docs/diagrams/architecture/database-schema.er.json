@@ -1772,7 +1772,7 @@
      "note": "退回原因；伺服器預設空字串。來源：03-03：選填，允許空白；隨那一輪的關閉一起寫入，不得省略欄位。空值以空字串表示，與 annotation_review_decision.reason 同一條原則。和 close_reason 是兩件事：那一欄是列舉，這一欄是負責人填的那段文字，completed 關閉時留空"
     }
    ],
-   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**這張表記的是「輪」**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 的「回合編號」規則欄寫「同一輪裡唯一，**退回草稿後新一輪從 1 重新算**」——「輪」就是週期。同一頁的「資料欄位」有「試標輪」與「退回原因」，[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位) 也有「試標輪」，所以序號與退回原因都有條文可指；畫面上試標回合表與 04-01 的回饋面板都標著「第 N 輪」。\n\n**規格來源**：[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)（`:1070` 的「試標輪」與 `:1071` 的「退回原因」）\n\n**`dataset_version_id` 的 FK 由 `dataset` 組的 migration 補上**：這一組比 `dataset` 組先落地，在那之前這一欄是不帶 FK 的 `NOT NULL` 欄位。"
+   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**這張表記的是「輪」**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 的「回合編號」規則欄寫「同一輪裡唯一，**退回草稿後新一輪從 1 重新算**」——「輪」就是週期。同一頁的「資料欄位」有「試標輪」與「退回原因」，[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位) 也有「試標輪」，所以序號與退回原因都有條文可指；畫面上試標回合表與 04-01 的回饋面板都標著「第 N 輪」。\n\n**規格來源**：[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)（`:1070` 的「試標輪」與 `:1071` 的「退回原因」）\n\n**`dataset_version_id` 的 FK 由 `dataset` 組的 revision `a7c3e5190b42` 補上**：這一組比 `dataset` 組先落地。"
   },
   {
    "name": "task_trial_round",
@@ -2103,7 +2103,7 @@
      "note": "執行內排序；唯一 (task_run_id, list_position)；CHECK >= 1。來源：抽樣的排列順序，不是來源檔的順序"
     }
    ],
-   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**`task_run_cycle_id` 在這張表是刻意的反正規化。** 它可以從 `task_run` JOIN 出來，但那樣就**無法用一個唯一限制表達「同週期不重選」**——跨表的唯一性 DB 做不到。這是為了把一條規則落進 DB 而付的代價，寫在這裡免得後人誤刪。\n\n**這張表沒有自己的條文，而那是對的**：整節沒有指回 `docs/specs/` 的連結，欄位的「規格來源」欄寫的是設計理由而不是規格引用——因為它的結構是從別頁的規則推出來的。它和不持有業務資料的那三頁規格同類，不另找依據也不硬補一條（[盤點總帳 D11](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。\n\n**`dataset_item_id` 的 FK 由 `dataset` 組的 migration 補上**：這一組比 `dataset` 組先落地，在那之前這一欄是不帶 FK 的 `NOT NULL` 欄位。"
+   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**`task_run_cycle_id` 在這張表是刻意的反正規化。** 它可以從 `task_run` JOIN 出來，但那樣就**無法用一個唯一限制表達「同週期不重選」**——跨表的唯一性 DB 做不到。這是為了把一條規則落進 DB 而付的代價，寫在這裡免得後人誤刪。\n\n**這張表沒有自己的條文，而那是對的**：整節沒有指回 `docs/specs/` 的連結，欄位的「規格來源」欄寫的是設計理由而不是規格引用——因為它的結構是從別頁的規則推出來的。它和不持有業務資料的那三頁規格同類，不另找依據也不硬補一條（[盤點總帳 D11](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。\n\n**`dataset_item_id` 的 FK 由 `dataset` 組的 revision `a7c3e5190b42` 補上**：這一組比 `dataset` 組先落地。"
   },
   {
    "name": "task_annotation_assignment",

@@ -7,23 +7,28 @@ each annotation work table on top of them. Each ``*_row`` function returns a com
 valid row that a test overrides key by key to make it invalid.
 
 These rows only exercise the schema; the service-level helper that the handover tests use
-is ``tests/support/annotation_work.py``. The file has no ``test_`` prefix, so pytest does
-not collect it.
+is ``tests/support/annotation_work.py``. The writers also work one or more revisions below
+head, where the migration tests start: a cycle then names the version the stand-in dataset
+made up for its task, as the application did before datasets could be imported.
+The file has no ``test_`` prefix, so pytest does not collect it.
 """
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import insert
+from sqlalchemy import column, insert, table
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, async_sessionmaker
 
 from app.modules.task.models import (
     AnnotationHistoryEvent,
     AnnotationRecord,
     Submission,
+    Task,
     TaskAnnotationAssignment,
+    TaskConfigVersion,
+    TaskGuidelineVersion,
     TaskRun,
     TaskRunCycle,
     TaskRunItem,
@@ -31,7 +36,8 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from tests.factories.accounts import add_user
-from tests.factories.tasks import add_membership, add_task
+from tests.factories.tasks import EMPTY_GUIDELINE, add_membership
+from tests.support.bound_dataset import write_dataset
 
 WHEN = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
 DIGEST = "0" * 64
@@ -61,6 +67,8 @@ class TaskScope:
     config_version_id: uuid.UUID
     guideline_version_id: uuid.UUID
     membership_id: uuid.UUID
+    dataset_version_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    dataset_item_id: uuid.UUID = field(default_factory=uuid.uuid4)
 
 
 @dataclass(frozen=True)
@@ -77,21 +85,96 @@ class WorkChain:
     record_id: uuid.UUID
 
 
-async def write_scope(engine: AsyncEngine, email: str) -> TaskScope:
-    """Write and commit one account, one task and one active annotator membership."""
-    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
-        user = await add_user(db, email=email, plain=None)
-        task = await add_task(db, created_by=user.id)
-        membership = await add_membership(
-            db, task_id=task.id, user_id=user.id, task_role="annotator"
+STAND_IN_NAMESPACE = uuid.UUID("9d0c6d7e-5b0e-4f3b-8a51-0f6f1c7f1146")
+
+
+def stand_in_version(task_id: uuid.UUID) -> uuid.UUID:
+    """Return the version the stand-in dataset made up for a task (#1146)."""
+    return uuid.uuid5(STAND_IN_NAMESPACE, str(task_id))
+
+
+_TASKS = table(
+    "task",
+    *(
+        column(name, Task.__table__.c[name].type)
+        for name in (
+            "id",
+            "created_by_user_id",
+            "current_config_version_id",
+            "current_guideline_version_id",
+            "sampling_value",
+            "name",
+            "status",
+            "created_at",
+            "updated_at",
         )
-    assert task.current_guideline_version_id is not None
+    ),
+)
+"""The columns every revision since task creation has; the model also has later ones."""
+
+
+async def write_scope(
+    engine: AsyncEngine, email: str, *, status: str = "draft", dataset: bool = False
+) -> TaskScope:
+    """Write and commit one account, one task and one active annotator membership.
+
+    Args:
+        engine: The test database.
+        email: The account's address.
+        status: The task's status.
+        dataset: Import a real dataset for the cycles of the scope; needs the head revision.
+            Without it the scope names the stand-in's version, which nothing stores.
+    """
+    task_id, config_id, guideline_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    version_id, item_id = stand_in_version(task_id), uuid.uuid4()
+    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+        user_id = (await add_user(db, email=email, plain=None)).id
+        await db.execute(
+            insert(_TASKS).values(
+                id=task_id,
+                created_by_user_id=user_id,
+                current_config_version_id=config_id,
+                current_guideline_version_id=guideline_id,
+                sampling_value=1,
+                name="Made-up task",
+                status=status,
+                created_at=WHEN,
+                updated_at=WHEN,
+            )
+        )
+        db.add_all(
+            [
+                TaskConfigVersion(
+                    id=config_id,
+                    task_id=task_id,
+                    version_no=1,
+                    config_payload={"outputs": ["single_label"]},
+                    content_digest=DIGEST,
+                ),
+                TaskGuidelineVersion(
+                    id=guideline_id,
+                    task_id=task_id,
+                    version_no=1,
+                    content_digest=DIGEST,
+                    **EMPTY_GUIDELINE,
+                ),
+            ]
+        )
+        await db.commit()
+        membership = await add_membership(
+            db, task_id=task_id, user_id=user_id, task_role="annotator"
+        )
+        if dataset:
+            written = await write_dataset(db, user_id, rows=2)
+            version_id, item_id = written.version_id, written.items[0]
     return TaskScope(
-        user_id=user.id,
-        task_id=task.id,
-        config_version_id=task.current_config_version_id,
-        guideline_version_id=task.current_guideline_version_id,
+        user_id=user_id,
+        task_id=task_id,
+        config_version_id=config_id,
+        guideline_version_id=guideline_id,
         membership_id=membership.id,
+        dataset_version_id=version_id,
+        dataset_item_id=item_id,
     )
 
 
@@ -101,7 +184,7 @@ def cycle_row(scope: TaskScope, **overrides: Any) -> dict[str, Any]:
         "id": uuid.uuid4(),
         "task_id": scope.task_id,
         "cycle_no": 1,
-        "dataset_version_id": uuid.uuid4(),
+        "dataset_version_id": scope.dataset_version_id,
         "config_version_id": scope.config_version_id,
         "selection_seed": "seed",
         "selection_algorithm_version": "v1",
@@ -234,7 +317,7 @@ async def write_run(conn: AsyncConnection, scope: TaskScope) -> WorkChain:
     trial_round = trial_round_row(scope, cycle["id"])
     snapshot = snapshot_row(scope, cycle["id"])
     run = run_row(scope, cycle["id"], trial_round["id"], snapshot["id"])
-    item_id = uuid.uuid4()
+    item_id = scope.dataset_item_id
     assignment = assignment_row(scope, run["id"], item_id)
     record = record_row(scope, run["id"], assignment["id"])
     await conn.execute(insert(TaskRunCycle), [cycle])
@@ -266,9 +349,12 @@ async def write_run(conn: AsyncConnection, scope: TaskScope) -> WorkChain:
     )
 
 
-async def write_chain(engine: AsyncEngine, email: str) -> WorkChain:
-    """Write a task scope and one row of each of the nine annotation work tables."""
-    scope = await write_scope(engine, email)
+async def write_chain(engine: AsyncEngine, email: str, *, dataset: bool = False) -> WorkChain:
+    """Write a task scope and one row of each of the nine annotation work tables.
+
+    ``dataset`` is ``write_scope``'s: needed at head, impossible below the dataset revision.
+    """
+    scope = await write_scope(engine, email, dataset=dataset)
     async with engine.begin() as conn:
         chain = await write_run(conn, scope)
         await conn.execute(
