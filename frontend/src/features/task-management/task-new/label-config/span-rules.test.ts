@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { blockingSpans, rangesIntersect } from "./span-rules";
+import { blockingSpans, rangesIntersect, sameRange } from "./span-rules";
 
 const ORG = { segment: null, start: 0, end: 3, label: "ORG" };
 const PER = { segment: null, start: 6, end: 9, label: "PER" };
@@ -47,5 +47,17 @@ describe("rangesIntersect", () => {
     expect(rangesIntersect(range(1, 0, 2), range(1, 1, 3))).toBe(true);
     expect(rangesIntersect(range(null, 0, 2), range(null, 1, 3))).toBe(true);
     expect(rangesIntersect(range(null, 0, 2), range(null, 2, 3))).toBe(false);
+  });
+});
+
+describe("sameRange", () => {
+  it("is true only for the same text, start and end", () => {
+    const range = { segment: 1, start: 0, end: 2 };
+
+    expect(sameRange(range, { ...range })).toBe(true);
+    expect(sameRange({ ...range, segment: null }, { ...range, segment: null })).toBe(true);
+    expect(sameRange(range, { ...range, segment: 0 })).toBe(false);
+    expect(sameRange(range, { ...range, start: 1 })).toBe(false);
+    expect(sameRange(range, { ...range, end: 3 })).toBe(false);
   });
 });

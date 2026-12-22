@@ -13,6 +13,7 @@ import { prefilledSpans } from "./prefill-values";
 import {
   colorFor,
   labelsOf,
+  nameOf,
   snapUnitOf,
   sourceItems,
   spanFieldKeys,
@@ -53,6 +54,7 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
   const { t } = useTranslation("taskNew");
   const labels = labelsOf(entity.type.settings[spanFieldKeys(entity).labels]);
   const items = sourceItems(entity, t("labelConfig.preview.sequenceSample"), t);
+  const itemNames = items.map((item) => item.name);
   const marks = useEntityMarks(
     items,
     snapUnitOf(entity),
@@ -76,7 +78,7 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
       />
       <PrefillErrorList
         rejected={[...(entity.prefill?.rejected ?? []), ...(relation.prefill?.rejected ?? [])]}
-        itemNames={items.map((item) => item.name)}
+        itemNames={itemNames}
       />
       <TypeChips
         title={t("labelConfig.preview.entityTypes")}
@@ -89,6 +91,7 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
         spans={marks.entities.map((item) => ({
           ...item,
           text: textAt(items, item),
+          itemName: nameOf(items, item.segment),
           color: colorFor(labels, item.label),
         }))}
         onDelete={marks.onDelete}
@@ -99,6 +102,7 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
           name={relation.type.name}
           types={relationTypesOf(relation)}
           initialTriples={prefilledTriples(relationPrefill?.value)}
+          itemNames={itemNames}
           selection={selection}
           resolve={(selected) =>
             entityAt(

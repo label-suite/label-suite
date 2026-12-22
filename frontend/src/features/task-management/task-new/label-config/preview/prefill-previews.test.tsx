@@ -257,6 +257,47 @@ describe("an item pair's prefill", () => {
   });
 });
 
+describe("a prefill holding the same entity twice", () => {
+  const listed = () =>
+    screen
+      .getAllByRole("button", { name: "刪除" })
+      .map((button) => button.closest("li")?.textContent ?? "");
+
+  it("帶入的重複實體只留第一筆", () => {
+    renderPrefilled({
+      records: [
+        {
+          text: "王小明在台北",
+          spans: [span(0, 2, "PER"), span(3, 5, "LOC"), span(0, 2, "PER")],
+        },
+        { text: "其他", spans: [] },
+      ],
+      roles: SPAN_ROLES,
+      keys: ["entity_recognition"],
+    });
+
+    expect(listed()).toEqual(["PER王小(0, 2)刪除", "LOC在台(3, 5)刪除"]);
+    expect(rejections()).toEqual([]);
+  });
+
+  it("keeps the same offsets in the two texts of an item pair", () => {
+    const per = (segment: number) => ({ segment, ...span(0, 2, "PER") });
+    renderPrefilled({
+      records: [
+        { premise: "王小明", hypothesis: "小明", spans: [per(0), per(1), per(1)] },
+        { premise: "a", hypothesis: "b", spans: [] },
+      ],
+      roles: { premise: "input", hypothesis: "input", spans: "output" },
+      keys: ["entity_recognition"],
+      inputType: "item_pair",
+    });
+
+    expect(listed()).toHaveLength(2);
+    expect(within(pairText(0)).getAllByTestId("sequence-span")).toHaveLength(1);
+    expect(within(pairText(1)).getAllByTestId("sequence-span")).toHaveLength(1);
+  });
+});
+
 describe("a single item's prefill", () => {
   it("單一項目忽略段落: the sentence says nothing about texts", () => {
     renderPrefilled({
@@ -360,7 +401,9 @@ describe("relation identification from the prefill", () => {
 
     const block = preview("整合預覽");
     expect(within(block).getAllByTestId("sequence-span")).toHaveLength(1);
-    expect(within(block).getByTestId("relation-triple-row")).toHaveTextContent("吸菸導致肺癌");
+    expect(within(block).getByTestId("relation-triple-row")).toHaveTextContent(
+      "吸菸 (0,2)導致肺癌 (4,6)",
+    );
   });
 });
 

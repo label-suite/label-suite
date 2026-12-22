@@ -21,7 +21,13 @@ import {
 import { StepTwoHost } from "../step-two-card-host.test-helper";
 import { LabelPreviewPanel } from "./label-preview-panel";
 import { RelationPreview } from "./relation-preview";
-import { dragSelect, itemTitles, PAIR_RECORD, pairText } from "./span-previews.test-helper";
+import {
+  dragSelect,
+  itemTitles,
+  PAIR_RECORD,
+  pairText,
+  tripleEnds,
+} from "./span-previews.test-helper";
 
 const TEXT = "吸菸導致肺癌";
 const RECORD = previewRecord({ text: TEXT }, { text: "input" });
@@ -115,7 +121,7 @@ describe("RelationPreview", () => {
     dragSelect(sourceText(SERVICE), 5, 7);
     await userEvent.setup().click(screen.getByRole("button", { name: "E1/Arg1" }));
 
-    expect(screen.getByText("E1：服務")).toBeInTheDocument();
+    expect(screen.getByText("E1：服務 (5,7)")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -125,7 +131,7 @@ describe("RelationPreview", () => {
     );
 
     const row = screen.getByTestId("relation-triple-row");
-    expect(row).toHaveTextContent("服務is很好");
+    expect(row).toHaveTextContent("服務 (5,7)is很好 (7,9)");
     expect(row).toHaveAttribute("data-e1", "5,7");
     expect(row).toHaveAttribute("data-e2", "7,9");
   });
@@ -134,7 +140,7 @@ describe("RelationPreview", () => {
     render(relation([]));
 
     const row = screen.getByTestId("relation-triple-row");
-    expect(row).toHaveTextContent("吸菸導致肺癌");
+    expect(row).toHaveTextContent("吸菸 (0,2)導致肺癌 (4,6)");
     expect(within(row).queryByRole("button", { name: "類型" })).toBeNull();
     expect(within(row).queryByText(/類型：/)).toBeNull();
   });
@@ -208,7 +214,7 @@ describe("RelationPreview", () => {
     await user.click(screen.getByRole("button", { name: "Relation" }));
     await user.click(screen.getByRole("button", { name: "退回" }));
 
-    expect(screen.getByText("E1：吸菸")).toBeInTheDocument();
+    expect(screen.getByText("E1：吸菸 (0,2)")).toBeInTheDocument();
     expect(screen.getByText("Rel：—")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "新增" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Relation" })).toBeEnabled();
@@ -365,6 +371,41 @@ describe("RelationPreview: an item pair", () => {
     expect(within(pairText(1)).getByTestId("sequence-span")).toHaveTextContent("小明");
   });
 
+  it("uses the equal range of either text as an argument, each with its own name", async () => {
+    const user = userEvent.setup();
+    renderPair({ value: triples(pairTriple) });
+
+    dragSelect(pairText(1), 0, 2);
+    await user.click(screen.getByRole("button", { name: "E1/Arg1" }));
+    dragSelect(pairText(1), 4, 6);
+    await user.click(screen.getByRole("button", { name: "Relation" }));
+    dragSelect(pairText(0), 0, 2);
+    await user.click(screen.getByRole("button", { name: "E2/Arg2" }));
+
+    expect(screen.getByText("E1：小明 hypothesis (0,2)")).toBeInTheDocument();
+    expect(screen.getByText("Rel：住在 hypothesis (4,6)")).toBeInTheDocument();
+    expect(screen.getByText("E2：王小 premise (0,2)")).toBeInTheDocument();
+    expect(screen.getByText("目前選取：王小 premise (0,2)")).toBeInTheDocument();
+  });
+
+  it("單獨使用關係識別時不拿另一段的同名實體", async () => {
+    renderPair({
+      value: triples({
+        ...pairTriple,
+        e1: { segment: 0, start: 1, end: 3, text: "小明" },
+        e2: { segment: 0, start: 3, end: 5, text: "睡著" },
+      }),
+    });
+
+    dragSelect(pairText(1), 0, 2);
+    await userEvent.setup().click(screen.getByRole("button", { name: "E1/Arg1" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "該選取不是資料中的既有實體，請選取已高亮的實體",
+    );
+    expect(screen.getByText("E1：—")).toBeInTheDocument();
+  });
+
   it("沒有資料集時兩塊用關係識別自己的範例句", () => {
     render(
       <LabelPreviewPanel
@@ -387,5 +428,82 @@ describe("RelationPreview: an item pair", () => {
     expect(screen.getByTestId("sequence-span-prefill-error")).toHaveTextContent(
       "「premise」的預標記 offset (6, 8) 超出文本範圍，已略過該筆。",
     );
+  });
+});
+
+describe("RelationPreview: where each element is", () => {
+  it("單一項目的三元組列與三格顯示位置, without a name", async () => {
+    const user = userEvent.setup();
+    render(relation([]));
+    for (const [start, end, step] of [
+      [0, 2, "E1/Arg1"],
+      [2, 4, "Relation"],
+      [4, 6, "E2/Arg2"],
+    ] as const) {
+      dragSelect(sourceText(TEXT), start, end);
+      await user.click(screen.getByRole("button", { name: step }));
+    }
+
+    for (const slot of [
+      "E1：吸菸 (0,2)",
+      "Rel：導致 (2,4)",
+      "E2：肺癌 (4,6)",
+      "目前選取：肺癌 (4,6)",
+    ])
+      expect(screen.getByText(slot)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "新增" }));
+    expect(tripleEnds(1)).toEqual(["吸菸 (0,2)", "導致 (2,4)", "肺癌 (4,6)"]);
+  });
+
+  it("還沒選取時三格沒有位置", () => {
+    render(relation([]));
+
+    for (const slot of ["E1：—", "Rel：—", "E2：—", "目前選取：（無）"])
+      expect(screen.getByText(slot)).toBeInTheDocument();
+  });
+
+  it("關係沒有位置時只顯示文字: no empty brackets", () => {
+    render(relation([]));
+
+    expect(tripleEnds()).toEqual(["吸菸 (0,2)", "導致", "肺癌 (4,6)"]);
+  });
+
+  it("關係帶位置時顯示位置", () => {
+    const position = { segment: null, start: 2, end: 4 };
+    render(relation([], triples({ ...TRIPLE, rel: { text: "導致", position } })));
+
+    expect(tripleEnds()).toEqual(["吸菸 (0,2)", "導致 (2,4)", "肺癌 (4,6)"]);
+  });
+
+  it("wraps a long text, keeps a position whole and cuts a name at 96px", () => {
+    const long = "n".repeat(100);
+    const position = { segment: 1, start: 4, end: 6 };
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["relation_identification"])}
+        record={PAIR_RECORD}
+        inputFieldCount={2}
+        locale="zh-TW"
+        itemNames={[long, long]}
+        prefill={previewPrefillOf({
+          relation_identification: {
+            value: triples({
+              ...TRIPLE,
+              e1: { ...TRIPLE.e1, segment: 0 },
+              rel: { text: "住在", position },
+              e2: { ...TRIPLE.e2, segment: 1 },
+            }),
+          },
+        })}
+      />,
+    );
+    const row = screen.getByTestId("relation-triple-row");
+
+    expect(row).toHaveClass("flex-wrap");
+    for (const end of within(row).getAllByTestId("relation-triple-end"))
+      expect(end).toHaveClass("min-w-0", "[overflow-wrap:anywhere]", "font-semibold");
+    for (const name of within(row).getAllByText(long))
+      expect(name).toHaveClass("truncate", "max-w-24", "font-normal");
+    expect(within(row).getByText("(0,2)")).toHaveClass("whitespace-nowrap");
   });
 });

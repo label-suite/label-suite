@@ -7,6 +7,7 @@ import { prefilledSpans } from "./prefill-values";
 import {
   colorFor,
   labelsOf,
+  nameOf,
   snapUnitOf,
   sourceItems,
   spanFieldKeys,
@@ -62,6 +63,7 @@ export function EntityRecognitionPreview(props: OutputPreviewProps) {
         spans={marks.entities.map((entity) => ({
           ...entity,
           text: textAt(items, entity),
+          itemName: nameOf(items, entity.segment),
           color: colorFor(labels, entity.label),
         }))}
         onDelete={marks.onDelete}

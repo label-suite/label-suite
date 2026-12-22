@@ -11,6 +11,7 @@ import { prefilledSpans } from "./prefill-values";
 import {
   colorFor,
   labelsOf,
+  nameOf,
   snapUnitOf,
   sourceItems,
   type SourceItem,
@@ -157,6 +158,7 @@ export function SequenceTaggingPreview(props: OutputPreviewProps) {
         spans={marks.map((mark) => ({
           ...mark,
           text: textAt(items, mark),
+          itemName: nameOf(items, mark.segment),
           color: colorFor(labels, mark.label),
         }))}
         onDelete={onDelete}

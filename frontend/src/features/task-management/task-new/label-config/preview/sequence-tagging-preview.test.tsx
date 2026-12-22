@@ -205,7 +205,7 @@ describe("SequenceTaggingPreview: an item pair", () => {
     expect(spansIn(0)).toEqual([]);
     expect(spansIn(1)).toEqual([["LOC", "台北"]]);
     expect(rows()).toHaveLength(1);
-    expect(rows()[0]).toMatch(/^LOC台北.*\(6, 8\)刪除$/);
+    expect(rows()).toEqual(["LOC台北hypothesis(6, 8)刪除"]);
   });
 
   it("[03-02-S222] adds nothing and says nothing for a drag across the texts, then marks as usual", async () => {
@@ -263,6 +263,7 @@ describe("SequenceTaggingPreview: an item pair", () => {
 
     expect(itemTitles()).toEqual(["premise", "hypothesis"]);
     expect(spansIn(1)).toEqual([["LOC", "台北"]]);
+    expect(rows()).toEqual(["LOC台北hypothesis(6, 8)刪除"]);
   });
 
   it("沒有資料集時也是兩塊: the sample in both, 句子 A and 句子 B, both selectable", async () => {
@@ -309,7 +310,7 @@ describe("SequenceTaggingPreview: an item pair", () => {
     render(pair([], { record, prefill: previewPrefillOf({ sequence_tagging: { value } }) }));
 
     expect(pairText(0)).toHaveTextContent("這一欄內容太大，無法預覽");
-    expect(rows()[0]).toContain("(0, 2)");
+    expect(rows()).toEqual(["PERpremise(0, 2)刪除"]);
     await markIn(1, 0, 2, "PER");
     expect(rows()).toHaveLength(2);
   });

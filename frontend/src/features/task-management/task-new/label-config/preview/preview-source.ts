@@ -112,6 +112,11 @@ export function textAt(items: readonly SourceItem[], range: SpanRange): string {
   return textOf(items, range.segment).slice(range.start, range.end);
 }
 
+/** The name of `segment`'s text; null for a single item. */
+export function nameOf(items: readonly PreviewItemName[], segment: number | null): string | null {
+  return items.find((item) => item.segment === segment)?.name ?? null;
+}
+
 /** The whole text of `segment`; empty when it was omitted. */
 export function textOf(items: readonly SourceItem[], segment: number | null): string {
   const source = items.find((item) => item.segment === segment)?.source;

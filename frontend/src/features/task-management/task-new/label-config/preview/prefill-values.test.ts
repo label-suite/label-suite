@@ -35,7 +35,7 @@ describe("prefilledSpans", () => {
 });
 
 describe("prefilledTriples", () => {
-  it("keeps the segment of both ends", () => {
+  it("keeps the segment of both ends and of the relation when it has a place", () => {
     const [triple] = prefilledTriples({
       shape: "triples",
       value: [
@@ -50,8 +50,24 @@ describe("prefilledTriples", () => {
 
     expect(triple?.e1).toEqual({ segment: 1, start: 0, end: 2, text: "小明" });
     expect(triple?.e2).toEqual({ segment: 0, start: 0, end: 3, text: "王小明" });
-    expect(triple?.rel.text).toBe("住在");
+    expect(triple?.rel).toEqual({ text: "住在", position: null });
     expect(triple?.type).toBe("lives");
+  });
+
+  it("keeps the relation's position", () => {
+    const [triple] = prefilledTriples({
+      shape: "triples",
+      value: [
+        {
+          e1: { ...position(null, 0, 2), text: "吸菸" },
+          rel: { text: "導致", position: position(1, 2, 4) },
+          e2: { ...position(null, 4, 6), text: "肺癌" },
+          relationType: null,
+        },
+      ],
+    });
+
+    expect(triple?.rel).toEqual({ text: "導致", position: { segment: 1, start: 2, end: 4 } });
   });
 
   it("is empty for another shape", () => {

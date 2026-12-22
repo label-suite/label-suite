@@ -39,6 +39,7 @@ function entitiesOf(triples: readonly Triple[]): TextSlot[] {
 export function RelationPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
   const items = sourceItems(props, t("labelConfig.preview.sample"), t);
+  const itemNames = items.map((item) => item.name);
   const [initial] = useState(() => prefilledTriples(props.prefill?.value));
   const entities = entitiesOf(initial);
   const [selection, setSelection] = useState<TextSlot | null>(null);
@@ -60,15 +61,13 @@ export function RelationPreview(props: OutputPreviewProps) {
           setSelection({ ...range, text: textAt(items, range) });
         }}
       />
-      <PrefillErrorList
-        rejected={props.prefill?.rejected ?? []}
-        itemNames={items.map((item) => item.name)}
-      />
+      <PrefillErrorList rejected={props.prefill?.rejected ?? []} itemNames={itemNames} />
       <Separator />
       <RelationBuilder
         name={props.type.name}
         types={relationTypesOf(props)}
         initialTriples={initial}
+        itemNames={itemNames}
         selection={selection}
         resolve={(selected) => entityAt(entities, selected)}
         refusal={t("labelConfig.preview.notEntity")}

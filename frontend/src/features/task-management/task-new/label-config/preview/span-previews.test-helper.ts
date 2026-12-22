@@ -2,7 +2,7 @@
  * What the span previews' tests share: drags over a text, which select
  * characters [start, end) and release the mouse, and an item pair's record.
  */
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 
 import { previewRecord } from "../label-config.test-helper";
 
@@ -17,6 +17,15 @@ export function pairText(index: number): HTMLElement {
   const text = screen.getAllByTestId("preview-segment")[index]?.querySelector("p");
   if (text === null || text === undefined) throw new Error(`no text ${String(index)}`);
   return text;
+}
+
+/** The three elements of the triple at `index`, each with its place. */
+export function tripleEnds(index = 0): string[] {
+  const row = screen.getAllByTestId("relation-triple-row")[index];
+  if (row === undefined) throw new Error(`no triple ${String(index)}`);
+  return within(row)
+    .getAllByTestId("relation-triple-end")
+    .map((end) => end.textContent);
 }
 
 /** The small titles above the texts, in order. */

@@ -23,6 +23,11 @@ export function rangesIntersect(a: SpanRange, b: SpanRange): boolean {
   return a.segment === b.segment && a.start < b.end && b.start < a.end;
 }
 
+/** True for the same start and end in the same text. */
+export function sameRange(a: SpanRange, b: SpanRange): boolean {
+  return a.segment === b.segment && a.start === b.start && a.end === b.end;
+}
+
 /** The indexes of the existing spans a new selection would overlap; empty when it may be added. */
 export function blockingSpans(spans: readonly SpanRange[], selection: SpanRange): number[] {
   return spans.flatMap((span, index) => (rangesIntersect(span, selection) ? [index] : []));

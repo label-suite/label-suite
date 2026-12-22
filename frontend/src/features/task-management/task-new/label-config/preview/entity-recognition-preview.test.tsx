@@ -119,8 +119,7 @@ describe("EntityRecognitionPreview: an item pair", () => {
     dragSelect(pairText(1), 0, 2);
     await user.click(screen.getByRole("button", { name: "target" }));
 
-    expect(rows()).toHaveLength(1);
-    expect(rows()[0]).toMatch(/^target小明.*\(0, 2\)刪除$/);
+    expect(rows()).toEqual(["target小明hypothesis(0, 2)刪除"]);
     expect(within(pairText(1)).getByTestId("sequence-span")).toHaveTextContent("小明");
     expect(within(pairText(0)).queryByTestId("sequence-span")).toBeNull();
   });
@@ -177,5 +176,70 @@ describe("EntityRecognitionPreview: an item pair", () => {
     expect(screen.getByTestId("sequence-span-prefill-error")).toHaveTextContent(
       "「hypothesis」的預標記 offset (6, 20) 超出文本範圍，已略過該筆。",
     );
+  });
+});
+
+describe("EntityRecognitionPreview: the same entity twice", () => {
+  const pressed = (name: string) => screen.getByRole("button", { name }).ariaPressed;
+
+  it("完全相同的實體再圈一次不新增: no second row, no error, the type stays active", async () => {
+    const { user, text } = renderEntity();
+    await user.click(screen.getByRole("button", { name: "aspect" }));
+
+    dragSelect(text(), 0, 2);
+    dragSelect(text(), 0, 2);
+
+    expect(rows()).toEqual(["aspect服務(0, 2)刪除"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pressed("aspect")).toBe("true");
+  });
+
+  it("先圈再選類型時重複的實體不新增: the highlight goes and the type becomes active", async () => {
+    const { user, text } = renderEntity();
+    const aspect = screen.getByRole("button", { name: "aspect" });
+    await user.click(aspect);
+    dragSelect(text(), 0, 2);
+    await user.click(aspect);
+
+    dragSelect(text(), 0, 2);
+    await user.click(aspect);
+
+    expect(rows()).toEqual(["aspect服務(0, 2)刪除"]);
+    expect(screen.queryByTestId("sequence-span-pending")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pressed("aspect")).toBe("true");
+  });
+
+  it("不同類型或部分重疊的實體照舊新增", async () => {
+    const { user, text } = renderEntity();
+    await user.click(screen.getByRole("button", { name: "aspect" }));
+    dragSelect(text(), 0, 2);
+    await user.click(screen.getByRole("button", { name: "target" }));
+    dragSelect(text(), 0, 2);
+    await user.click(screen.getByRole("button", { name: "aspect" }));
+
+    dragSelect(text(), 1, 3);
+
+    expect(rows()).toEqual([
+      "aspect服務(0, 2)刪除",
+      "target服務(0, 2)刪除",
+      "aspect務很(1, 3)刪除",
+    ]);
+  });
+
+  it("adds the same offsets once in each text of an item pair", async () => {
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["entity_recognition"])}
+        record={PAIR_RECORD}
+        inputFieldCount={2}
+        locale="zh-TW"
+      />,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "aspect" }));
+
+    for (const index of [0, 1, 0, 1]) dragSelect(pairText(index), 0, 2);
+
+    expect(rows()).toEqual(["aspect王小premise(0, 2)刪除", "aspect小明hypothesis(0, 2)刪除"]);
   });
 });
