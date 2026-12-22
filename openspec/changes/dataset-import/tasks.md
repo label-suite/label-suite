@@ -93,7 +93,7 @@
 
 ## 7. 第四段：部署設定（等 #1146 合併）
 
-- [ ] 7.1 併入 #1146 合併後的 `origin/main`，契約與 client 重新產生。驗證：`uv run alembic heads` 只有一個；#1146 的測試與本單到群組 6 的測試兩輪通過 [@backend-developer]
+- [ ] 7.1 併入 #1146 封存後的 `origin/feat/trial-rounds`（`2a7a0022`，含當時的 `origin/main`），契約與 client 重新產生。驗證：`uv run alembic heads` 只有一個；#1146 的測試與本單到群組 6 的測試兩輪通過 [@backend-developer]
 - [ ] 7.2 `docker-compose.yml`、`docker-compose.prod.yml`、`.env.example`、`frontend/nginx.conf`：密鑰只給 `backend`、正式層必填、`db` 的兩個紀錄設定、建立任務的路徑 1010m。`.github/workflows/ci.yml` 的編排驗證補比對，並給正式層一個當次產生的密鑰。先在 `scripts/tests/ci-workflow.test.mjs` 寫失敗的判斷：spec ci-quality-gates 兩個 Scenario、container-runtime「範例檔說明摘要密鑰」「其他路徑的上限沒有放寬」、runtime-config「只有後端拿到摘要密鑰」。驗證：`node --test scripts/tests/ci-workflow.test.mjs`；以 `docker compose -f docker-compose.prod.yml config` 對缺值、空值與有值各跑一次並回報輸出 [@backend-developer]
 - [ ] 7.3 新增 `scripts/check-dataset-db-log.sh`：在起好的正式層的 `backend` 容器裡，以程式用的驅動與**綁定參數**寫入兩列會失敗、帶記號的受保護紀錄；不用 `psql -c`，因為值寫在 SQL 裡時 `STATEMENT` 那一行一定會印出來。再確認 `docker compose logs db` 有錯誤而沒有記號，並查兩個設定的值；CI 的編排驗證呼叫它。先在 `scripts/tests/check-dataset-db-log.test.mjs` 以假的輸出寫失敗的測試（有記號、沒有錯誤列、設定不符各失敗一次）。涵蓋 dataset-protected-content「寫入失敗時資料庫紀錄沒有內容」與 container-runtime「資料庫以精簡的紀錄設定啟動」。驗證：該檔通過；本機起正式層跑一次結束碼 0，拿掉設定再跑一次結束碼 1 [@backend-developer]
 - [ ] 7.4 `docs/development/workflow/local-development.mdx`：環境變數表加 `DATASET_DIGEST_KEY`、拿掉替身那一列；新增「備份與升級」一節，寫 design §Migration Plan 的五步、只有還原備份一種的回滾、密鑰遺失的後果、兩個 volume 各放什麼。`CHANGELOG.md` 寫升級前必做的事、替身的回合會清掉、#1200 之前從畫面建立的任務不能發布。驗證：`pnpm check:specs`；照文件的指令實際做一次正式層：以升級前的映像起服務並備份、升級、建立一個帶資料集的任務、還原備份、用舊映像啟動並通過健康檢查；另備份與還原一次升級後的正式層，同一個識別的重送仍回原本的任務。把指令與輸出貼進 PR [@technical-writer]

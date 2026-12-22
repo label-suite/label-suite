@@ -8,22 +8,23 @@
  *   twice. The content sent is what is compared, not whether a dialog closed.
  * - After an answer, a refusal included, everything a publication or someone
  *   else's change can have moved is read again. It counts as sending until
- *   the task and the overview are both back, so the header and the overview
- *   never name different rounds.
+ *   the task and the overview are both back, and they are shown together
+ *   ({@link readTaskAndOverview}).
+ * - All of it is kept in the publish store, so leaving the page and coming
+ *   back finds a send still out, or the key to send again with.
+ * - A `401` asks for the session again, from here and not from the page, which
+ *   may have been left by then.
  * - Without an answer nothing is read again: a failing read would replace the
  *   page, and with it the notes still to be sent.
  */
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { useRef, useState } from "react";
 
+import { isAuthError } from "@/api/api-error";
 import {
   getGetTaskMemberOverviewQueryKey,
-  getGetTaskOverviewQueryKey,
-  getGetTaskQueryKey,
   getGetTaskSettingsDetailQueryKey,
   getListTasksQueryKey,
   useCreateTaskPublication,
-  type getTaskOverview,
 } from "@/api/generated/label-suite";
 import type {
   TaskOverviewData,
@@ -31,7 +32,15 @@ import type {
   TaskPublicationData,
 } from "@/api/generated/label-suite.schemas";
 
+import { sameValue } from "../settings/settings-edit-store";
 import { classifyPublicationError, type PublicationFailure } from "./publication-errors";
+import {
+  getPublishWork,
+  updatePublishWork,
+  usePublishWork,
+  type PublishAttempt,
+} from "./publish-store";
+import { readTaskAndOverview, recheckSession } from "./read-together";
 
 /** What is published: the kind, the latest round on screen and the revision notes. */
 export type PublishRequest = TaskPublicationCreate;
@@ -42,7 +51,7 @@ export type PublishResult =
   | {
       ok: false;
       failure: PublicationFailure;
-      /** The overview after the reads that followed; null when none was ever read. */
+      /** The overview read again after the answer; null without an answer or when that read failed. */
       overview: TaskOverviewData | null;
     };
 
@@ -54,74 +63,66 @@ export interface PublishTask {
   publish: (request: PublishRequest) => Promise<PublishResult | null>;
 }
 
-/** A send nobody knows the result of. */
-interface OpenAttempt {
-  /** Its `Idempotency-Key`. */
-  key: string;
-  /** What it sent. */
-  content: string;
-}
-
-/** The publishing action for `taskId`. */
-export function usePublishTask(taskId: string): PublishTask {
+/** The publishing action for `taskId`, whose state is the work under `key`. */
+export function usePublishTask(key: string, taskId: string): PublishTask {
   const queryClient = useQueryClient();
-  const { mutateAsync } = useCreateTaskPublication();
-  const [publishing, setPublishing] = useState<PublishTask["publishing"]>(null);
-  // A ref, set synchronously: a second press lands before React renders again.
-  const locked = useRef(false);
-  const open = useRef<OpenAttempt | null>(null);
+  // Not kept once the page is gone: the request holds the revision notes (Hard Rule 6).
+  const { mutateAsync } = useCreateTaskPublication({ mutation: { gcTime: 0 } });
+  const { sending } = usePublishWork(key);
   const pathId = encodeURIComponent(taskId);
 
-  const readAgain = async () => {
+  const readAgain = () => {
     const invalidate = (queryKey: QueryKey, exact: boolean) =>
       queryClient.invalidateQueries({ queryKey, exact });
     void invalidate(getGetTaskSettingsDetailQueryKey(pathId), true);
     void invalidate(getGetTaskMemberOverviewQueryKey(pathId), false);
     void invalidate(getListTasksQueryKey(), false);
-    await Promise.all([
-      invalidate(getGetTaskQueryKey(pathId), true),
-      invalidate(getGetTaskOverviewQueryKey(pathId), true),
-    ]);
+    return readTaskAndOverview(queryClient, pathId);
   };
 
-  const lastOverview = (): TaskOverviewData | null =>
-    queryClient.getQueryData<Awaited<ReturnType<typeof getTaskOverview>>>(
-      getGetTaskOverviewQueryKey(pathId),
-    )?.data ?? null;
-
-  const send = async (request: PublishRequest): Promise<PublishResult> => {
-    const content = JSON.stringify(request);
-    const attempt =
-      open.current?.content === content ? open.current : { key: crypto.randomUUID(), content };
-    open.current = attempt;
+  const send = async ({ key: attemptKey, request }: PublishAttempt): Promise<PublishResult> => {
     try {
       const answer = await mutateAsync({
         taskId: pathId,
         data: request,
-        headers: { "Idempotency-Key": attempt.key },
+        headers: { "Idempotency-Key": attemptKey },
       });
-      open.current = null;
       await readAgain();
       return { ok: true, publication: answer.data };
     } catch (error) {
       const failure = classifyPublicationError(error);
-      if (failure.kind !== "unknown") {
-        open.current = null;
-        await readAgain();
+      if (isAuthError(error) && !(await recheckSession(queryClient))) {
+        return { ok: false, failure, overview: null };
       }
-      return { ok: false, failure, overview: lastOverview() };
+      const overview = failure.kind === "unknown" ? null : await readAgain();
+      return { ok: false, failure, overview };
     }
   };
 
   const publish = async (request: PublishRequest): Promise<PublishResult | null> => {
-    if (locked.current) return null;
-    locked.current = true;
-    setPublishing(request.kind);
-    const result = await send(request);
-    locked.current = false;
-    setPublishing(null);
+    // Read from the store, not from a render: a second press lands before React renders again.
+    const work = getPublishWork(key);
+    if (work.sending !== null) return null;
+    const attempt =
+      work.attempt !== null && sameValue(work.attempt.request, request)
+        ? work.attempt
+        : { key: crypto.randomUUID(), request };
+    updatePublishWork(key, (current) => ({
+      ...current,
+      sending: request.kind,
+      attempt,
+      unanswered: false,
+    }));
+    const result = await send(attempt);
+    const unanswered = !result.ok && result.failure.kind === "unknown";
+    // Discarded meanwhile, or replaced: the work under the key is not this one's any more.
+    updatePublishWork(key, (current) =>
+      current.attempt === attempt
+        ? { ...current, sending: null, attempt: unanswered ? attempt : null, unanswered }
+        : current,
+    );
     return result;
   };
 
-  return { publishing, publish };
+  return { publishing: sending, publish };
 }

@@ -21,6 +21,19 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
+ * The title of a card or a section (prototype-headings-dialog design D2, the
+ * prototype's serif heading rule), on any tag: face, size, line height and
+ * weight, no colour. Tailwind sorts a utility of several properties before the
+ * single-property ones, so `font-semibold` or a size beside it wins.
+ */
+@utility heading-card {
+  font-family: var(--heading-font);
+  font-size: var(--text-body);
+  line-height: var(--leading-normal);
+  font-weight: 700;
+}
+
+/*
  * Skeleton B, shimmer (design D7, design/system Skeleton §變體 B): a highlight
  * of the mapped --muted swept across the mapped --border, a fixed 1.5s that is
  * a literal in the canonical Skeleton, not a token.

@@ -48,7 +48,7 @@ export function SamplePoolSplit({ summary, segments }: SamplePoolSplitProps) {
             key={segment.id}
             data-testid="sample-pool-segment"
             style={{ width: `${String(segment.share)}%`, backgroundColor: segment.color }}
-            className="min-w-0 shadow-[inset_-1px_0_0_var(--card)] transition-[width] duration-(--dur-normal) ease-(--ease-standard) motion-reduce:transition-none"
+            className="min-w-0 shadow-[inset_-1px_0_0_var(--card)] transition-[width] duration-(--dur-normal) ease-(--ease-standard) first:rounded-l-md last:rounded-r-md motion-reduce:transition-none"
           />
         ))}
       </div>

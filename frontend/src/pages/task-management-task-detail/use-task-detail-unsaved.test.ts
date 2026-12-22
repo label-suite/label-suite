@@ -40,9 +40,9 @@ const store = vi.hoisted(() => {
 
 vi.mock("@/features/task-management", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  isSettingsDirty: () => store.isDirty(),
-  subscribeSettingsEdits: store.subscribe,
-  pruneSettingsEdits: store.prune,
+  hasUnsavedWork: () => store.isDirty(),
+  subscribeUnsavedWork: store.subscribe,
+  pruneUnsavedWork: store.prune,
 }));
 
 function tab(id: string): WorkspaceTab {

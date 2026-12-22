@@ -104,10 +104,10 @@ banner 與 social preview 上的產品副標是「NLP Annotation Portal」（`de
 
 ### 按鈕用語
 
-- **「送出」＋受詞，不用「提交」。**維護者裁定（2026-11-18）：標記員「送出標記」、審核員「送出審核」（`annotation-workspace.config.js:62` 已是這個寫法）、仲裁「送出仲裁」（`:86`）；狀態詞「已提交」改「已送出」，「提交時間」改「送出時間」。現況與這條不符的行數列在 [§與 prototype 的落差](#與-prototype-的落差)。規格書（`docs/specs/`）把這個動作寫成「提交」時是業務用詞；畫面文案仍一律寫「送出」，實作照本條，不照規格書的字面。
+- **「送出」＋受詞，不用「提交」。**維護者裁定（2026-11-18）：標記員「送出標記」、審核員「送出審核」（`annotation-workspace.config.js:79` 已是這個寫法）、仲裁「送出仲裁」（`:103`）；狀態詞「已提交」改「已送出」，「提交時間」改「送出時間」。現況與這條不符的行數列在 [§與 prototype 的落差](#與-prototype-的落差)。規格書（`docs/specs/`）把這個動作寫成「提交」時是業務用詞；畫面文案仍一律寫「送出」，實作照本條，不照規格書的字面。
 - **帳號流程用「動詞＋受詞」說出結果，不寫「確定」這種空動詞。**登入、建立帳號、寄送重設連結、更新密碼、重新寄送驗證信、前往登入（`register.html:572`、`forgot-password.html:441`、`reset-password.html:605`、`profile.html:1224`）。英文對應：Sign In、Create Account、Send Reset Link、Update Password（Title Case，無句點）。
 - **表單通用鈕是「儲存」與「取消」**（`user-management.html:678`–`:687`、`task-new.html:640`–`:641`）。標記員另有「儲存草稿」（`annotation-workspace.config.js:22`）。
-- **送出鈕旁說明後果。**審核送出旁會寫「送出後進入爭議池，待仲裁定案」或「送出後即定稿，成為最終答案」（`annotation-workspace.config.js:73`–`:74`，顯示在 `#wsReviewSubmitConsequence`，`annotation-workspace.html:1276`）。
+- **送出鈕旁說明後果。**審核送出旁會寫「送出後進入爭議池，待仲裁定案」或「送出後即定稿，成為最終答案」（`annotation-workspace.config.js:90`–`:91`，顯示在 `#wsReviewSubmitConsequence`，`annotation-workspace.html:1310`）。
 - **載入中的按鈕文字**：進行式加刪節號，「建立中…」（`components-showcase.html:1045`）；登入頁的送出鈕改以 spinner 取代文字並帶 `aria-label="載入中"`（UXC-06）。
 - **破壞性動作要先確認，確認句型**：「確定要停用 …」（`user-management.html:806`）、未儲存離開：「你有尚未儲存的變更，離開將會遺失所有已填寫的內容。」（`task-new.html:647`）。UXC-10、UXC-03 在 b2／b3 才寫完。
 - **返回類連結**：「返回登入」「返回個人設定」「前往登入」（`register.html:527`、`profile.html:1234`、`reset-password.html:557`）；**不帶箭頭字元**（見鐵律 12）；現況的 `← 返回登入` 列在落差表。
@@ -119,7 +119,7 @@ banner 與 social preview 上的產品副標是「NLP Annotation Portal」（`de
 - **登入失敗不指出是帳號還是密碼**：「帳號或密碼錯誤，請再試一次」（`login.html:526`）；英文 `Invalid email or password`（`:550`）。
 - **說出原因與下一步。**「瀏覽器的儲存空間放不下這張圖，請換一張小一點的；其他欄位已經存好了」（`profile.html:1239`）——先說發生什麼，再說怎麼辦，並交代沒壞的部分。
 - **一次性連結失效**：「連結無法使用，請重新申請」；英文 `This link can no longer be used. Please request a new one.`（`sidebar.js:332`–`:333`）。
-- **標記員被擋下時說明條件**：句型是「請完成所有標記項目後再送出」（`annotation-workspace.config.js:59`）；審核員失去資格時說明還能做什麼：「…可檢視自己審核過的內容與歷程，但無法再送出審核決策。」（`:114`）。
+- **標記員被擋下時說明條件**：句型是「請完成所有標記項目後再送出」（`annotation-workspace.config.js:59`）；審核員失去資格時說明還能做什麼：「…可檢視自己審核過的內容與歷程，但無法再送出審核決策。」（`:131`）。
 - **無障礙名稱（aria-label）和可見文字一樣要兩種語言**（`ssoAriaLabel`、`navAriaLabel` 等，`login.html:530`–`:535`、`:554`–`:559`）。
 
 ### 標點與格式
@@ -161,6 +161,7 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 | 頁面與卡片 | `--color-surface`（頁底）、`--color-white`（卡片）、`--color-slate-50`（交錯列） | 版面底色層次 | skill §色票；`tokens.css` 語意別名 `--bg-page`／`--bg-surface` |
 | 文字 | `--color-ink`（內文標題）、`--color-ink-muted`（次要）、`--color-on-ink` | | `tokens.css` §Semantic aliases |
 | 分隔 | `--color-border`、`--color-border-muted` | 卡片、表格、分隔線，只做裝飾（鐵律 13） | skill §色票 |
+| 遮罩 | `--color-overlay` | 對話框後面的遮罩：黑 50% 加模糊 4px；側欄用它的 60%（黑 30%）、不模糊。兩個主題同值，深色也是變暗；只當遮罩，不當表面色或文字色 | `design/system/tokens/tokens.css:271`；[Modal](components/modal.md)、[Sheet](components/sheet.md) |
 | 控制項外框 | `--color-border-control` | 輸入框、下拉選單、文字區塊、搜尋框、勾選框，以及長得像欄位的觸發鈕（日期區間、分類選擇）（鐵律 13） | `design/system/tokens/tokens.css:26`、`:195` |
 | 四個語意 | `--color-success`／`warning`／`error`／`info`，各配 `-bg`、`-border` | 狀態、banner、toast、badge | `tokens.css` §Semantic State Colors |
 | 非語意強調 | `--color-file-markdown` | 只用來區分檔案類型圖示，不是狀態 | `tokens.css`（檔案類型圖示強調）註解 |
@@ -182,11 +183,12 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 | token | 用途 | 依據 |
 | :--- | :--- | :--- |
 | `--font-sans` | 介面預設字體 | `tokens.css` §Type Families；`body` 規則 |
-| `--font-serif-display` | `h1`、`h2`、`.display`、**wordmark**「Label Suite」 | `tokens.css` §Semantic type rules；`sidebar.css:68`–`:75` |
+| `--font-serif-display` | `h1`、`h2`、`.display`、**wordmark**「Label Suite」；原型量到是襯線的卡片、區塊、對話框與側欄標題 | `tokens.css` §Semantic type rules；`sidebar.css:68`–`:75`；`modal.css:35`、`audit-drawer.css:28` |
 | `--font-sans-reading` | 標註員閱讀的長文本 | skill §字體 |
 | `--font-mono` | 代碼、ID | skill §字體 |
 
 - 大標用襯線、其餘用無襯線，是 `tokens.css` 的規則；`h3` 起回到無襯線。
+- **卡片標題看原型量到的字體，不看標籤**：掛在 `<h2>` 的卡片與區塊標題是襯線（16px／600 或 700），寫成 `<p>`、`<div>`、`<strong>` 的（步驟卡片、載入失敗與無權限面板、動作卡片）是無襯線，不因為它長得像標題就改。前端用共用的 `heading-card` 與 `font-heading`，見 [Card](components/card.md#標題的字體)。
 - 字級：display 48、h1 36、h2 24、h3 18、body 16、caption 14、label 12（`tokens.css` §Type Scale）。圖內文字用 12–14（skill）。
 - **現況落差**：帳號頁的 wordmark 直接寫字面字體名 `'Crimson Pro', serif`（`login.html:62`），沒走 `--font-serif-display`；側欄的版本才用 token（`sidebar.css:69`）。
 - 字體由 `design/prototype/assets/tokens.css:8` 以 Google Fonts 的 `@import` 載入。
@@ -234,7 +236,7 @@ token 名與值以 `tokens.css` 為準；本節只寫**怎麼用**。
 | 小螢幕 | `max-width: 420px` |
 | 登入後內容最大寬度 | 1280px |
 | 帳號頁單卡最大寬度 | 480px |
-| Modal 與抽屜寬度 | 小 400、中 520、大 720；860（`pdf-modal`）與 1280（`modal-xl`）是個案例外 |
+| Modal 與抽屜寬度 | 小 400、中 520、大 720；860（`pdf-modal`）與 1280（`modal-xl`）是個案例外；760 是快捷鍵總覽（[App Shell](components/app-shell.md#快捷鍵總覽的外觀)）。前端 `Dialog` 取 400／520／760／1280 四種（[Modal](components/modal.md#變體)），側欄 480 |
 | 頁面自己的斷點 | 480（`task-new`）、640（`task-detail`）、1100（`task-new`）不列入共用規則 |
 
   依據是現況盤點（見下，「盤點」小節）：767 有 16 條、768 有 8 條；1280 在 10／10 個登入後頁面一致；480 在 5／5 個帳號頁一致。網格欄數沒有任何共用規則。

@@ -5,11 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type {
-  TaskDetailDataStatus,
-  TaskOverviewData,
-  TaskViewerData,
-} from "@/api/generated/label-suite.schemas";
+import type { TaskDetailDataStatus, TaskOverviewData } from "@/api/generated/label-suite.schemas";
 
 import { stageOf } from "../stage-label";
 import {
@@ -20,19 +16,6 @@ import {
   waitingOverview,
 } from "./overview-fixtures.test-helper";
 import { overviewModel } from "./overview-model";
-
-const LEADER: TaskViewerData = {
-  roles: ["project_leader"],
-  canEditSettings: true,
-  canManageMembers: true,
-  canManageLifecycle: true,
-};
-const REVIEWER: TaskViewerData = {
-  roles: ["reviewer"],
-  canEditSettings: false,
-  canManageMembers: false,
-  canManageLifecycle: false,
-};
 
 const CASES = [
   {
@@ -99,11 +82,11 @@ const HINTS: Record<TaskDetailDataStatus, string | null> = {
 
 describe.each(CASES)("overviewModel for $status without round or dataset", (expected) => {
   it.each([
-    ["a project leader", LEADER],
-    ["a reviewer", REVIEWER],
-  ] as const)("for %s", (_who, viewer) => {
-    const model = overviewModel(emptyOverview(expected.status), viewer);
-    const leader = viewer === LEADER;
+    ["someone who can publish", true],
+    ["someone who only reads, whose publications are null", false],
+  ])("for %s", (_who, leader) => {
+    const overview = emptyOverview(expected.status);
+    const model = overviewModel(leader ? overview : { ...overview, publications: null });
 
     expect(model.step).toBe(expected.step);
     expect(model.step).toBe(stageOf(expected.status));
@@ -152,22 +135,10 @@ describe.each(CASES)("overviewModel for $status without round or dataset", (expe
 
 describe("overviewModel details", () => {
   it("names R1 on the draft's button", () => {
-    const model = overviewModel(draftOverview(), LEADER);
+    const model = overviewModel(draftOverview());
     const [first] = model.nextStep.kind === "actions" ? model.nextStep.actions : [];
 
     expect(first?.labelValues).toEqual({ n: "1" });
-  });
-
-  it("treats a project leader who is also a reviewer as the project leader", () => {
-    const model = overviewModel(waitingOverview(), {
-      ...LEADER,
-      roles: ["project_leader", "reviewer"],
-    });
-
-    expect(model.nextStep).toMatchObject({
-      readOnly: false,
-      hintKey: "overview.nextStep.backToDraftHint",
-    });
   });
 });
 
@@ -203,7 +174,7 @@ describe("overviewModel's decision with rounds", () => {
       "completed",
     ],
   ])("判定框依最新回合說明現況: %s", (_name, overview, title, values, description) => {
-    expect(overviewModel(overview, LEADER).decision).toEqual({
+    expect(overviewModel(overview).decision).toEqual({
       title: { key: `overview.decision.${title}.title`, ...(values && { values }) },
       description: { key: `overview.decision.${description}.description` },
     });
@@ -212,7 +183,7 @@ describe("overviewModel's decision with rounds", () => {
 
 /** The four tiles' values. */
 function values(overview: TaskOverviewData) {
-  return overviewModel(overview, LEADER).metrics.map((metric) => metric.value);
+  return overviewModel(overview).metrics.map((metric) => metric.value);
 }
 
 const EMPTY = { key: "overview.metrics.empty" };
@@ -249,7 +220,7 @@ describe("overviewModel's figures", () => {
 
 /** The segments as id, count, share and colour. */
 function segments(overview: TaskOverviewData) {
-  return overviewModel(overview, LEADER).samplePool.segments.map((segment) => [
+  return overviewModel(overview).samplePool.segments.map((segment) => [
     segment.id,
     segment.count,
     segment.share,
@@ -269,7 +240,7 @@ describe("overviewModel's sample pool", () => {
       ["round-2", 10, 10, "var(--data-round-2)"],
       ["official", 80, 80, "var(--data-split-official)"],
     ]);
-    expect(overviewModel(two, LEADER).samplePool.summary).toEqual([
+    expect(overviewModel(two).samplePool.summary).toEqual([
       { key: "overview.samplePool.summaryTotal", values: { count: 100 } },
       { key: "overview.samplePool.summaryUsed", values: { count: 20 } },
       { key: "overview.samplePool.summaryOfficial", values: { count: 80 } },
@@ -280,7 +251,7 @@ describe("overviewModel's sample pool", () => {
     const again = draftOverview({ rounds: [roundData()] });
 
     expect(segments(again)).toEqual([["total", 100, 100, "var(--data-split-total)"]]);
-    expect(overviewModel(again, LEADER).samplePool.summary).toEqual([
+    expect(overviewModel(again).samplePool.summary).toEqual([
       { key: "overview.samplePool.summaryTotal", values: { count: 100 } },
     ]);
   });
@@ -293,7 +264,7 @@ describe("overviewModel's sample pool", () => {
     });
 
     expect(segments(used).map(([id]) => id)).toEqual(["round-1"]);
-    expect(overviewModel(used, LEADER).samplePool.summary[2]).toEqual({
+    expect(overviewModel(used).samplePool.summary[2]).toEqual({
       key: "overview.samplePool.summaryOfficial",
       values: { count: 0 },
     });

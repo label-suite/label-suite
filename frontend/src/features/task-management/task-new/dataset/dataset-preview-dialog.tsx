@@ -36,7 +36,9 @@ export interface DatasetPreviewDialogProps {
  * from a Worker (a skeleton until the first): scrolling near the end loads
  * the next page, and 「載入更多」 does the same from the keyboard, so every
  * character can be reached. Read-only; the close button, Esc and a click
- * outside close it and give focus back to what opened it.
+ * outside close it and give focus back to what opened it. The description
+ * names its line height beside its size, because `cn` drops the shared one
+ * when a size follows it.
  */
 export function DatasetPreviewDialog({
   pages,
@@ -77,7 +79,8 @@ export function DatasetPreviewDialog({
     >
       <DialogContent
         closeLabel={t("dataset.previewDialog.close")}
-        className="flex max-h-[88vh] w-[min(1280px,92vw)] max-w-none flex-col sm:max-w-none"
+        size="xl"
+        className="flex max-h-[88vh] flex-col"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           returnFocus?.focus();
@@ -85,7 +88,9 @@ export function DatasetPreviewDialog({
       >
         <DialogHeader>
           <DialogTitle>{t("dataset.previewDialog.title")}</DialogTitle>
-          <DialogDescription>{t("dataset.previewDialog.subtitle")}</DialogDescription>
+          <DialogDescription className="text-(length:--text-label) leading-(--leading-body-zh)">
+            {t("dataset.previewDialog.subtitle")}
+          </DialogDescription>
         </DialogHeader>
         {waiting ? (
           <Skeleton data-testid="dataset-preview-loading" className="h-40 w-full" />

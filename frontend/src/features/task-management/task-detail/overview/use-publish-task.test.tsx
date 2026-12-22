@@ -8,12 +8,10 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   getGetTaskMemberOverviewQueryKey,
-  getGetTaskOverviewQueryKey,
-  getGetTaskQueryKey,
   getGetTaskSettingsDetailQueryKey,
   getListTasksQueryKey,
   useGetTask,
@@ -21,6 +19,7 @@ import {
 import { createQueryClient } from "@/app/query-client";
 import { server } from "@/test/msw-server";
 
+import { settingsEditKey } from "../settings/settings-edit-store";
 import {
   TASK_ID,
   getTaskHandler,
@@ -38,9 +37,11 @@ import {
   runningOverview,
   waitingOverview,
 } from "./overview-fixtures.test-helper";
+import { prunePublishWork } from "./publish-store";
 import { usePublishTask, type PublishRequest } from "./use-publish-task";
 import { useTaskOverview } from "./use-task-overview";
 
+const KEY = settingsEditKey("tab-1", TASK_ID);
 const R1: PublishRequest = { kind: "dry_run", latestRoundNo: null, revisionNotes: null };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -57,8 +58,15 @@ function r2(priorRoundFindings: string): PublishRequest {
   };
 }
 
+type PublicationAnswer = Parameters<typeof publicationHandler>[number];
+
+/** Told the status of each reading on every render. */
+type OnRender = (task: string | undefined, overview: string | undefined) => void;
+
 /** The hook beside the two reads the page holds, once both were read. */
-async function setup(...answers: Parameters<typeof publicationHandler>) {
+async function setup(...given: (PublicationAnswer | OnRender)[]) {
+  const answers = given.filter((each): each is PublicationAnswer => typeof each !== "function");
+  const onRender = given.find((each): each is OnRender => typeof each === "function");
   const publication = publicationHandler(...answers);
   server.use(publication.handler);
   const client = createQueryClient();
@@ -67,11 +75,12 @@ async function setup(...answers: Parameters<typeof publicationHandler>) {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const view = renderHook(
-    () => ({
-      task: useGetTask(TASK_ID),
-      overview: useTaskOverview(TASK_ID),
-      publish: usePublishTask(TASK_ID),
-    }),
+    () => {
+      const task = useGetTask(TASK_ID);
+      const overview = useTaskOverview(TASK_ID);
+      onRender?.(task.data?.data.status, overview.overview?.status);
+      return { task, overview, publish: usePublishTask(KEY, TASK_ID) };
+    },
     { wrapper },
   );
   await waitFor(() => {
@@ -93,15 +102,18 @@ function answerReads(...overviews: Parameters<typeof overviewHandler>) {
   return { task: task.requests, overview: overview.requests };
 }
 
-const FIVE = [
-  getGetTaskQueryKey(TASK_ID),
-  getGetTaskOverviewQueryKey(TASK_ID),
+/** What is only marked stale; the task and the overview are read at once instead. */
+const STALE = [
   getGetTaskSettingsDetailQueryKey(TASK_ID),
   getGetTaskMemberOverviewQueryKey(TASK_ID),
   getListTasksQueryKey(),
 ]
   .map(([address]) => address)
   .sort();
+
+afterEach(() => {
+  prunePublishWork([]);
+});
 
 describe("usePublishTask", () => {
   it("sends the publication with a new UUID key and returns what it created", async () => {
@@ -135,7 +147,7 @@ describe("usePublishTask", () => {
     expect(view.result.current.publish.publishing).toBeNull();
   });
 
-  it("成功後五份資料都重讀, and it stays sending until the task and the overview are back", async () => {
+  it("成功後五份資料都重讀, and nothing new is shown until the task and the overview are both back", async () => {
     const reads = answerReads(draftOverview(), runningOverview());
     const view = await setup(publicationData());
     let release: () => void = () => undefined;
@@ -154,9 +166,11 @@ describe("usePublishTask", () => {
       done = view.result.current.publish.publish(R1);
     });
     await waitFor(() => {
-      expect(view.result.current.overview.overview?.currentRoundNo).toBe(1);
+      expect(reads.overview()).toBe(2);
     });
     await delay(20);
+    expect(view.result.current.overview.overview).toEqual(draftOverview());
+    expect(view.result.current.task.data?.data.status).toBe("draft");
     expect(view.result.current.publish.publishing).toBe("dry_run");
 
     await act(async () => {
@@ -166,8 +180,8 @@ describe("usePublishTask", () => {
 
     expect(view.result.current.publish.publishing).toBeNull();
     expect(view.result.current.task.data?.data.status).toBe("dry_run_in_progress");
-    expect(view.invalidated()).toEqual(FIVE);
-    expect(reads.overview()).toBe(2);
+    expect(view.result.current.overview.overview).toEqual(runningOverview());
+    expect(view.invalidated()).toEqual(STALE);
   });
 
   it.each([
@@ -182,8 +196,57 @@ describe("usePublishTask", () => {
 
     expect(result).toMatchObject({ ok: false, failure: { kind }, overview: runningOverview() });
     expect(JSON.stringify(result)).not.toContain("CANARY");
-    expect(view.invalidated()).toEqual(FIVE);
+    expect(view.invalidated()).toEqual(STALE);
   });
+
+  it("shows both new readings in the same render, never one of them alone", async () => {
+    answerReads(draftOverview(), runningOverview());
+    server.use(
+      getTaskHandler([taskData(), taskData({ status: "dry_run_in_progress", currentRoundNo: 1 })])
+        .handler,
+    );
+    const shown: string[] = [];
+    const view = await setup(publicationData(), (task, overview) => {
+      shown.push(`${task ?? "-"} ${overview ?? "-"}`);
+    });
+
+    await view.send(R1);
+
+    const after = shown.slice(shown.lastIndexOf("draft draft"));
+    expect(new Set(after)).toEqual(
+      new Set(["draft draft", "dry_run_in_progress dry_run_in_progress"]),
+    );
+  });
+
+  it.each([
+    ["the overview", taskData({ status: "dry_run_in_progress" }), "failing"],
+    ["the task", "INTERNAL_ERROR", "answering"],
+  ] as const)(
+    "when %s cannot be read again, neither is shown as new and the overview says it failed",
+    async (_name, secondTask, overviewIs) => {
+      for (const answer of [
+        publicationData(),
+        overviewError(409, "TASK_PUBLICATION_STATE_CHANGED"),
+      ]) {
+        server.use(
+          getTaskHandler([taskData(), secondTask]).handler,
+          overviewHandler(
+            draftOverview(),
+            overviewIs === "failing" ? overviewError(500, "INTERNAL_ERROR") : runningOverview(),
+          ).handler,
+        );
+        const view = await setup(answer);
+
+        const result = await view.send(R1);
+
+        expect(result?.ok === false ? result.overview : null).toBeNull();
+        expect(view.result.current.task.data?.data.status).toBe("draft");
+        expect(view.result.current.overview).toEqual({ status: "failed", overview: null });
+        view.unmount();
+        prunePublishWork([]);
+      }
+    },
+  );
 
   it("沒有收到發布的結果: the same content keeps its key, and nothing is read again", async () => {
     answerReads(waitingOverview());

@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 
-import { taskData } from "../task-detail-fixtures.test-helper";
 import {
   draftOverview,
   emptyOverview,
@@ -16,7 +15,7 @@ import { overviewModel } from "./overview-model";
 import { SamplePoolSplit } from "./sample-pool-split";
 
 function renderPool(overview: TaskOverviewData) {
-  const { samplePool } = overviewModel(overview, taskData().viewer);
+  const { samplePool } = overviewModel(overview);
   return render(<SamplePoolSplit {...samplePool} />);
 }
 
@@ -134,6 +133,14 @@ describe("SamplePoolSplit", () => {
 
     expect(screen.getByTestId("overview-split-summary")).toHaveTextContent("已用試標 10 筆");
     expect(legend()).toEqual(["R1 10 筆", "正式 90 筆"]);
+  });
+
+  it("rounds the bar's two ends on the segments themselves, as the prototype does", () => {
+    renderPool(TWO_ROUNDS);
+
+    for (const segment of screen.getAllByTestId("sample-pool-segment")) {
+      expect(segment).toHaveClass("first:rounded-l-md", "last:rounded-r-md");
+    }
   });
 
   it("has no width transition for people who ask for less motion", () => {
