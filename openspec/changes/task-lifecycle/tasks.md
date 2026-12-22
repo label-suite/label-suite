@@ -108,7 +108,7 @@
 
 ## 9. 前端：E2E
 
-- [ ] 9.1 `e2e/shared/task_db.py` 啟動時拒絕 `DATABASE_URL` 與 `e2e/test-results/` 以外的檔案。先在 `e2e/static/e2e-static-checks.test.mjs` 寫失敗的測試：spec e2e-testing 的兩個 Scenario。驗證：`pnpm --filter e2e test:static`（等 1.1） [@frontend-developer]
+- [x] 9.1 `e2e/shared/task_db.py` 啟動時拒絕 `DATABASE_URL` 與 `e2e/test-results/` 以外的檔案。先在 `e2e/static/e2e-static-checks.test.mjs` 寫失敗的測試：spec e2e-testing 的兩個 Scenario。驗證：`pnpm --filter e2e test:static`（等 1.1） [@frontend-developer]
 - [ ] 9.2 `task_db.py` 加 `submit-work --count` 與 `exclude-work`，`finish-round` 接受每種輸出類型的數值；包裝放 `e2e/shared/trial-rounds.ts`。兩個新指令只寫目前這一次執行的名額。驗證：每個指令各跑一次並以 `getTaskOverview` 讀回，回報輸出（等 2.2；讀回剩餘數要等 6.2；sd §測試資料） [@frontend-developer]
 - [ ] 9.3 拿掉 `close-cycle` 指令，`closeCycle` 改成呼叫真的退回草稿。先改用到它的 `task-settings-sections.spec.ts`（`[03-03-S123]`）等檔案，並更新 `task_db.py`、`trial-rounds.ts` 的說明。驗證：`pnpm --filter e2e exec playwright test task-management/trial-rounds.spec.ts task-management/trial-rounds-access.spec.ts task-management/task-settings-sections.spec.ts`（等 5.1） [@frontend-developer]
 - [ ] 9.4 新增 `e2e/task-management/task-lifecycle.spec.ts`。一條主要旅程：由畫面發布 R1 → 結束回合（計算失敗）→ 重試 → 退回草稿 → 發布新的 R1 → 結束回合 → 開始正式標記 → 排除全部作業 → 標記完成。另外是 `[03-03-S62]`、`[03-03-S190]`、`[03-03-S191]`、`[03-03-S192]`、`[03-03-S194]`、`[03-03-S198]`（一筆已提交、其餘排除）、`[03-03-S235]`、`[03-03-S237]`、`[03-03-S238]`、`[03-03-S239]`、`[03-03-S240]`、`[03-03-S241]`、`[03-03-S315]`、`[03-03-S321]`、`[03-03-S370]`、`[03-03-S373]`；390 寬走一次退回與長原因，英文走一次標記完成。驗證：`pnpm --filter e2e exec playwright test task-management/task-lifecycle.spec.ts --repeat-each=3` 沒有偶發失敗（等 6、8） [@frontend-developer]
