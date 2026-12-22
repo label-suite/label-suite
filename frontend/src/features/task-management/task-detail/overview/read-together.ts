@@ -8,9 +8,11 @@
  *
  * The page's own two reads go through {@link readTask} and
  * {@link readOverview}: a page opened again while both are being read waits
- * for them instead of overwriting one of the two alone. When a second reading
- * starts before the first is back, only the newer one is shown, whichever
- * arrives last, and everyone who waited gets its answers.
+ * for them instead of overwriting one of the two alone.
+ *
+ * All who wait for one task wait for the same promise. Only the newest reading
+ * keeps it, whoever started it: an older one still out is ignored whenever it
+ * answers, so it holds nobody back and shows nothing.
  */
 import { notifyManager, type QueryClient } from "@tanstack/react-query";
 
@@ -29,23 +31,27 @@ import { isRecord } from "@/lib/type-guards";
 type TaskAnswer = Awaited<ReturnType<typeof getTask>>;
 type OverviewAnswer = Awaited<ReturnType<typeof getTaskOverview>>;
 
-/** Both answers, already in the cache, or why the reads failed. */
-type Pair =
-  | { ok: true; task: TaskAnswer; overview: OverviewAnswer }
-  | { ok: false; reasons: readonly unknown[] };
+/** Both answers, already in the cache, or that there are none. */
+type Pair = { ok: true; task: TaskAnswer; overview: OverviewAnswer } | { ok: false };
 
-/** One reading of both. */
-interface Reading {
-  /** Its answers, once they are in the cache or were given up for a newer reading's. */
-  pair: Promise<Pair>;
-  /** Whether a failure keeps the last overview; false once any reading it replaced wanted the error. */
+/** The readings of one task as long as anybody waits for them. */
+interface Shared {
+  /** The number of the newest reading; an older one's answers are ignored. */
+  newest: number;
+  /** The language the newest reading asks in. */
+  language: string;
+  /** Whether a failure keeps the last overview; false once anybody wanted the error. */
   keepScreen: boolean;
-  /** The reading that started while this one was out, and so knows more; only the newest is shown. */
-  newer: Reading | null;
+  /** What everybody waits for: the newest reading's answers, already in the cache. */
+  pair: Promise<Pair>;
+  /** Ends the wait. */
+  finish: (pair: Pair) => void;
+  /** Done once a failure is on screen. */
+  shown: Promise<void>;
 }
 
-/** The newest reading under way, by path id, for each page load's cache. */
-const underWay = new WeakMap<QueryClient, Map<string, Reading>>();
+/** The open readings, by path id, for each page load's cache. */
+const underWay = new WeakMap<QueryClient, Map<string, Shared>>();
 
 /** What a query function is given. */
 interface ReadContext {
@@ -55,22 +61,14 @@ interface ReadContext {
   signal: AbortSignal;
 }
 
-/** The answers of `reading`, or of the newest one that replaced it. */
-async function newestPair(reading: Reading): Promise<Pair> {
-  let last = reading;
-  let pair = await last.pair;
-  while (last.newer !== null) {
-    last = last.newer;
-    pair = await last.pair;
-  }
-  return pair;
-}
-
 /** The answers of the reading under way, or null when there is none or it failed. */
 async function sharedPair(client: QueryClient, pathId: string) {
-  const reading = underWay.get(client)?.get(pathId);
-  const pair = reading === undefined ? null : await newestPair(reading);
-  return pair?.ok === true ? pair : null;
+  const shared = underWay.get(client)?.get(pathId);
+  if (shared === undefined) return null;
+  // The backend words part of the overview: an answer in the old language is of no use.
+  if (shared.language !== getCurrentLanguage()) void readBoth(client, pathId, shared);
+  const pair = await shared.pair;
+  return pair.ok ? pair : null;
 }
 
 /** The page's read of the task: the one of a reading of both under way, else its own. */
@@ -119,67 +117,73 @@ export async function readTaskAndOverview(
   pathId: string,
   { keepScreen = false }: ReadTogetherOptions = {},
 ): Promise<TaskOverviewData | null> {
-  const readings = underWay.get(client) ?? new Map<string, Reading>();
+  const readings = underWay.get(client) ?? new Map<string, Shared>();
   underWay.set(client, readings);
-  const replaced = readings.get(pathId);
-  const reading: Reading = {
-    pair: Promise.resolve({ ok: false, reasons: [] }),
-    keepScreen: keepScreen && (replaced?.keepScreen ?? true),
-    newer: null,
-  };
-  reading.pair = readBoth(client, pathId, reading);
-  if (replaced !== undefined) replaced.newer = reading;
-  readings.set(pathId, reading);
-  const pair = await newestPair(reading);
-  // Before anything below reads again: the page's reads wait for whatever is under way.
-  if (readings.get(pathId) === reading) readings.delete(pathId);
+  let shared = readings.get(pathId);
+  if (shared === undefined) {
+    shared = openShared();
+    readings.set(pathId, shared);
+    // An older read of the page still out must not land on top; later ones join this one.
+    void client.cancelQueries({ queryKey: getGetTaskQueryKey(pathId), exact: true });
+    void client.cancelQueries({ queryKey: getGetTaskOverviewQueryKey(pathId), exact: true });
+  }
+  shared.keepScreen &&= keepScreen;
+  void readBoth(client, pathId, shared);
+  const pair = await shared.pair;
   if (pair.ok) return pair.overview.data;
-  if (!isReplaced(reading)) await showFailure(client, pathId, pair.reasons, reading.keepScreen);
+  await shared.shown;
   return null;
 }
 
-/** Whether a newer reading started meanwhile. */
-function isReplaced(reading: Reading): boolean {
-  return reading.newer !== null;
+function openShared(): Shared {
+  let finish: Shared["finish"] = () => undefined;
+  const pair = new Promise<Pair>((resolve) => {
+    finish = resolve;
+  });
+  return {
+    newest: 0,
+    language: getCurrentLanguage(),
+    keepScreen: true,
+    pair,
+    finish,
+    shown: Promise.resolve(),
+  };
 }
 
 /**
- * Reads both, and puts them in the cache together once both arrived, unless a
- * newer reading started. The backend words part of the overview, so answers in
- * a language that was changed meanwhile are read again before they are shown.
+ * Starts the newest reading of `shared`. If it is still the newest when it is
+ * back, it puts both answers in the cache together, or shows why there are
+ * none, and ends everybody's wait.
  */
-async function readBoth(client: QueryClient, pathId: string, reading: Reading): Promise<Pair> {
-  const taskKey = getGetTaskQueryKey(pathId);
-  const overviewKey = getGetTaskOverviewQueryKey(pathId);
-  // An older read still out must not land on top of these.
-  await Promise.all([
-    client.cancelQueries({ queryKey: taskKey, exact: true }),
-    client.cancelQueries({ queryKey: overviewKey, exact: true }),
-  ]);
-  let language = getCurrentLanguage();
-  let [task, overview] = await requestBoth(pathId);
-  while (language !== getCurrentLanguage() && !isReplaced(reading)) {
-    language = getCurrentLanguage();
-    [task, overview] = await requestBoth(pathId);
+async function readBoth(client: QueryClient, pathId: string, shared: Shared): Promise<void> {
+  shared.newest += 1;
+  shared.language = getCurrentLanguage();
+  const { newest: mine, language } = shared;
+  const [task, overview] = await Promise.allSettled([getTask(pathId), getTaskOverview(pathId)]);
+  if (mine !== shared.newest) return;
+  const reasons = [reasonOf(task), reasonOf(overview)];
+  const signedOut = reasons.some(isAuthError) && !(await recheckSession(client));
+  // Another one can have started while the session was asked for.
+  if (mine !== shared.newest) return;
+  if (!signedOut && language !== getCurrentLanguage()) {
+    void readBoth(client, pathId, shared);
+    return;
   }
+  // Closed before anything below reads again: the page's reads wait for whatever is open.
+  underWay.get(client)?.delete(pathId);
   if (task.status === "fulfilled" && overview.status === "fulfilled") {
-    const pair: Pair = { ok: true, task: task.value, overview: overview.value };
-    if (!isReplaced(reading)) {
-      notifyManager.batch(() => {
-        client.setQueryData(taskKey, pair.task);
-        client.setQueryData(overviewKey, pair.overview);
-      });
-    }
-    return pair;
+    notifyManager.batch(() => {
+      client.setQueryData(getGetTaskQueryKey(pathId), task.value);
+      client.setQueryData(getGetTaskOverviewQueryKey(pathId), overview.value);
+    });
+    shared.finish({ ok: true, task: task.value, overview: overview.value });
+    return;
   }
-  return { ok: false, reasons: [reasonOf(task), reasonOf(overview)] };
+  shared.finish({ ok: false });
+  if (!signedOut) shared.shown = showFailure(client, pathId, reasons, shared.keepScreen);
 }
 
-function requestBoth(pathId: string) {
-  return Promise.allSettled([getTask(pathId), getTaskOverview(pathId)]);
-}
-
-/** Hands a failed reading to the session guards, to the page, or to the overview's load error. */
+/** Hands a failed reading to the page, or to the overview's load error. */
 async function showFailure(
   client: QueryClient,
   pathId: string,
@@ -188,7 +192,6 @@ async function showFailure(
 ): Promise<void> {
   const taskKey = getGetTaskQueryKey(pathId);
   const overviewKey = getGetTaskOverviewQueryKey(pathId);
-  if (reasons.some(isAuthError) && !(await recheckSession(client))) return;
   // A 401 with a session that is still valid says nothing about access to this task.
   const others = reasons.filter((each) => !isAuthError(each));
   if (others.some((each) => isAccessLoss(each) || classifyRejection(each) === "notFound")) {

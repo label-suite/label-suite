@@ -135,6 +135,60 @@ describe("two readings of one task", () => {
     expect(shown(cache)).toEqual({ status: "success", overview: runningOverview() });
   });
 
+  it("an older one that never answers holds nobody back", async () => {
+    const waiting = holdOverviews();
+    const cache = client();
+    const older = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 1);
+    const newer = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 2);
+
+    answer(waiting, 1, overviewResponse(runningOverview()));
+
+    expect(await Promise.all([older, newer])).toEqual([runningOverview(), runningOverview()]);
+  });
+
+  it("three that cross: everyone waiting follows the third, whatever arrives before it", async () => {
+    const waiting = holdOverviews();
+    const cache = client();
+    const readings = [];
+    for (const count of [1, 2, 3]) {
+      readings.push(readTaskAndOverview(cache, TASK_ID));
+      await arrived(waiting, count);
+    }
+
+    answer(waiting, 1, overviewResponse(draftOverview()));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(shown(cache).overview).toEqual(waitingOverview());
+    answer(waiting, 2, overviewResponse(runningOverview()));
+
+    expect(await Promise.all(readings)).toEqual(Array(3).fill(runningOverview()));
+    answer(waiting, 0, failure());
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(shown(cache)).toEqual({ status: "success", overview: runningOverview() });
+  });
+
+  it("a third that starts once the second is done is not disturbed by the first", async () => {
+    const waiting = holdOverviews();
+    const cache = client();
+    const first = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 1);
+    const second = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 2);
+    answer(waiting, 1, overviewResponse(draftOverview()));
+    expect(await Promise.all([first, second])).toEqual([draftOverview(), draftOverview()]);
+
+    const third = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 3);
+    answer(waiting, 0, overviewResponse(waitingOverview()));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(shown(cache).overview).toEqual(draftOverview());
+    answer(waiting, 2, overviewResponse(runningOverview()));
+
+    expect(await third).toEqual(runningOverview());
+    expect(shown(cache).overview).toEqual(runningOverview());
+  });
+
   it("a page's read that joined the older one gets the newer", async () => {
     const waiting = holdOverviews();
     const cache = client();
@@ -171,6 +225,36 @@ describe("two readings of one task", () => {
 describe("a change of language while both are read", () => {
   const named = (name: string) =>
     waitingOverview({ rounds: [computedRound([outputData({ name })])] });
+
+  it("does not wait for the answer in the old one once the page asks in the new", async () => {
+    const waiting = holdOverviews();
+    const cache = client();
+    const reading = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 1);
+    await changeInterfaceLanguage("en");
+
+    const joined = readOverview(TASK_ID, { client: cache, signal: new AbortController().signal });
+    await arrived(waiting, 2);
+    answer(waiting, 1, overviewResponse(named("Single label")));
+
+    expect((await joined).data).toEqual(named("Single label"));
+    expect(await reading).toEqual(named("Single label"));
+  });
+
+  it("asks again by itself when nobody else does", async () => {
+    const waiting = holdOverviews();
+    const cache = client();
+    const reading = readTaskAndOverview(cache, TASK_ID);
+    await arrived(waiting, 1);
+    await changeInterfaceLanguage("en");
+
+    answer(waiting, 0, overviewResponse(named("單一標籤")));
+    await arrived(waiting, 2);
+    answer(waiting, 1, overviewResponse(named("Single label")));
+
+    expect(await reading).toEqual(named("Single label"));
+    expect(waiting.map(({ language }) => language)).toEqual(["zh-TW", "en"]);
+  });
 
   it("reads again in the new one before anything is shown, for the page's read too", async () => {
     const waiting = holdOverviews();
