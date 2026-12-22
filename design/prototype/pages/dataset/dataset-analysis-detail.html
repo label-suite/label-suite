@@ -451,7 +451,7 @@ var I18N = {
     panelErrorRetry: '重新載入',
     panelLoading: '載入中',
     tabDeniedTitle: '無法檢視此分頁',
-    tabDeniedDesc: '你沒有檢視此分頁資料的權限；另一個分頁仍可查看。',
+    tabDeniedDesc: '你沒有檢視此分頁資料的權限；另一個分頁仍可查看。', tabDeniedDescOnly: '你沒有檢視此分頁資料的權限。',
     /* issue label-suite/label-suite#155 (Q24, maintainer 2026-11-08): the 錯誤 state covers two
        different causes (spec 05-02 §畫面狀態). Saying "could not be loaded"
        when the data arrived and only the IAA could not be computed is a false
@@ -866,7 +866,7 @@ var I18N = {
     panelErrorRetry: 'Reload',
     panelLoading: 'Loading',
     tabDeniedTitle: 'You can\'t view this tab',
-    tabDeniedDesc: 'You don\'t have permission to view this tab\'s data. The other tab is still available.',
+    tabDeniedDesc: 'You don\'t have permission to view this tab\'s data. The other tab is still available.', tabDeniedDescOnly: 'You don\'t have permission to view this tab\'s data.',
     calcErrorTitle: 'IAA calculation failed',
     calcErrorDesc: 'This dry run\u2019s data was read, but the IAA could not be computed. Contact the maintainer if recomputing fails again.',
     calcErrorRetry: 'Recompute',
@@ -2851,6 +2851,12 @@ function applyRouteTask(taskId) {
   if (['empty', 'loading', 'denied'].indexOf(sState) !== -1) S.sState = sState;
   var qState = params.get('q_state');
   if (QUALITY_WAITING_STATES.concat(['report_failed', 'loading', 'denied']).indexOf(qState) !== -1) S.qState = qState;
+  /* 另一個分頁也讀不到時，說明只留第一句（05-02-S208）。 */
+  if (S.sState === 'denied' && S.qState === 'denied') {
+    document.querySelectorAll('[data-i18n="tabDeniedDesc"]').forEach(function(desc) {
+      desc.setAttribute('data-i18n', 'tabDeniedDescOnly');
+    });
+  }
   applyRouteTask(routeTaskId);
   document.getElementById('detailLayout').classList.remove('hidden');
 

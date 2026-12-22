@@ -1,6 +1,6 @@
 # `dataset/dataset-analysis-detail`
 
-> 批次 `b4-dataset-sweep` ｜規格 [`docs/specs/05-dataset/02-analysis-detail.mdx`](../../../docs/specs/05-dataset/02-analysis-detail.mdx) ｜檔案 `design/prototype/pages/dataset/dataset-analysis-detail.html`（2882 行）、`dataset-analysis-detail.stats.js`（多標籤與多維度的統計圖）＋ `dataset-analysis-detail.partials/` 十六個 partial（`quality-*` 八個、`stats-*` 八個）｜交付包 commit `b16b294`（第十三次重跑後重驗，#608）；第十四次重跑後重驗（交付包 `503bafa`，#854）
+> 批次 `b4-dataset-sweep` ｜規格 [`docs/specs/05-dataset/02-analysis-detail.mdx`](../../../docs/specs/05-dataset/02-analysis-detail.mdx) ｜檔案 `design/prototype/pages/dataset/dataset-analysis-detail.html`（2888 行）、`dataset-analysis-detail.stats.js`（多標籤與多維度的統計圖）＋ `dataset-analysis-detail.partials/` 十六個 partial（`quality-*` 八個、`stats-*` 八個）｜交付包 commit `b16b294`（第十三次重跑後重驗，#608）；第十四次重跑後重驗（交付包 `503bafa`，#854）
 
 ## 入口
 
@@ -24,6 +24,7 @@
 | `#state-stats-empty` | `?s_state=empty`（`applyStatsState`，`:1800`） | [Empty State](../components/empty-state.md)（`#statsEmpty`，`empty-state-panel`，`:340`）、[Button](../components/button.md)（`.btn.btn-secondary.btn-sm` 連到任務詳情）；共用指標仍顯示，三塊需要提交的指標換成破折號（#155 Q6，維護者 2026-11-08） |
 | 載入中（交付包未列） | `?s_state=loading`；`?tab=quality&q_state=loading` | [Skeleton](../components/skeleton.md)（`#statsLoading`，`:292`；`#qualityLoading`，`:358`） |
 | 單一分頁被拒（交付包未列） | `?s_state=denied`；`?tab=quality&q_state=denied` | [Empty State](../components/empty-state.md)（`#statsDenied`，`:312`；`#qualityDenied`，`:374`）；另一個分頁照常可看 |
+| 兩個分頁都被拒（交付包未列） | `?s_state=denied&q_state=denied` | 同上；說明只留第一句，不寫「另一個分頁仍可查看。」（05-02-S208） |
 | `#state-quality-single-label`、`#state-quality-multi-label`、`#state-quality-single-dim`、`#state-quality-multi-dim`、`#state-quality-entity-recognition`、`#state-quality-relation-identification`、`#state-quality-sequence-tagging`、`#state-quality-free-text` | 帶該輸出類型的 `task_id` 並加 `?tab=quality`，載入 `quality-<型別>.html` | [Card](../components/card.md)、[Badge](../components/badge.md)（`.badge-pass`／`-fail`／`-warn`／`-neutral`，`:58`–`:62`；`.risk-level-badge`，`:150`–`:154`）、[Progress Bar](../components/progress-bar.md)（本頁 `.iaa-bar-wrap`／`.iaa-bar-fill`，`:84`–`:89`）、[Color Dot](../components/color-dot.md)（本頁 `.t-dot`，`:92`–`:96`）、[Accordion](../components/accordion.md)（替代指標的 `.alt-toggle-btn`／`.alt-metrics-body`，`:112`–`:117`；`wireAltToggle`，`:2259`）、[Chip](../components/chip.md)（`.cause-chip`，`:156`）、[Data Table](../components/data-table.md)（`.annotator-table`）、[Button](../components/button.md)（`.risk-action-btn.btn.btn-secondary.btn-sm`）；`single_label`、`multi_label`、`single_dim`、`relation_identification` 另有 [Empty State](../components/empty-state.md)（`empty-state-panel empty-state-compact`）；`free_text` 只有一段不適用說明（`quality-free_text.html`，9 行） |
 | `#state-seq-match-strict` | 見下方「交付包的重現方式與畫面不符」 | 本頁的切換鈕 `.match-toggle`／`.match-btn`（`:106`–`:109`；`syncSequenceUi`，`:2287`）、IAA 報告標題列的主要指標星號 `.iaa-primary-star`（`:68`–`:69`）、[Card](../components/card.md) |
 | `#state-seq-match-partial` | 同上，點 `#matchPartial`；星號收起、後綴改「— 參考顯示」，見下方「Partial overlap 時標題列跟著換」 | 同上 |
