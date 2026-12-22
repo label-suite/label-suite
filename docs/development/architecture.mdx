@@ -274,6 +274,14 @@ Lite 層的資料放在持久化的具名 volume `label-suite-data`（掛在 `/a
 2. Celery worker 把 `submission.status` 轉 `running`，依序跑 `parse_submission` → `load_answers` → `compute_metrics` → `write_results`；`write_results` 寫的是 `task_trial_iaa_result`，與 `submission.status` 轉 `done` 同一個交易，失敗時轉 `failed` 並寫 `failure_code`
 3. `GET /api/v1/submissions/{id}/status` 回 `status`、`failure_code`、時間與結果指標，不回任何答案相關內容
 
+試標 IAA 用同一張 `submission` 與同一個佇列，但有三處不同：
+
+- 由系統在試標完成的交易裡建立工作，commit 之後才排入，沒有使用者呼叫的端點
+- 只比對標記員自己的作答，**不載入標準答案**
+- 排不進佇列，或一小時後還沒結束時，由系統記為算失敗
+
+細節見 [backend-modules §試標 IAA 計算](../diagrams/architecture/backend-modules.mdx#試標-iaa-計算)。
+
 :::note{title="Redis 分區與 Celery 參數" collapsible}
 Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開：broker `/0`、result `/1`、cache 與登入失敗計數 `/2`。整個實例不設 `maxmemory`、不淘汰，快取範圍只靠每個 key 的 TTL 管；Redis 重啟或資料被清時，登入失敗計數會歸零，這是接受的風險。
 

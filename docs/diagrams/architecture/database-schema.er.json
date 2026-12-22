@@ -2,7 +2,7 @@
  "$schema": "https://raw.githubusercontent.com/SteveLin100132/notecraft/main/plugins/er-diagram-renderer/schema.json",
  "meta": {
   "title": "Label Suite 候選資料表 ER 圖（48 張）",
-  "description": "**十八張仍是規劃結構。** 已落地業務表：**30**——`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`）與稽核紀錄 `audit_events`（Alembic revision `bf7c320e6b58`），以及 `task` 組的 `task`（第一、二、三批十五欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），其餘 18 張沒有 revision 也沒有 ORM model。要查「實際落地了什麼」，唯一的辦法是讀 Alembic revision 與資料庫 metadata，不是讀這張圖。\\n\\n本圖顯示 **48 張候選表、407 欄、47 個單欄 FK**。每一欄的中文意義、可空性與**規格來源**都來自[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)；哪些資料要存則來自[資料欄位盤點總帳](/notes/diagrams/architecture/data-field-inventory)。\\n\\n**這張圖畫不出來的東西有兩類，都在字典裡**：**複合 FK**（例如「父版本不得跨資料集」要 `(dataset_id, parent_version_id)` 兩欄一起比），以及**只能在應用層擋的限制**（例如版本來源不得形成循環、名冊的子集合關係）。逐條內容在字典各組的「組的關聯與限制」小節，以及幾張表自己的限制表裡。**圖上沒有線不代表沒有限制。**應用層的限制字典數得出來（**32 條落在 DB、24 條只能在應用層擋**，數法寫在字典的附錄）；**複合 FK 刻意不寫條數**，理由同樣在字典的附錄。\\n\\n**分析報告沒有表**：05-02 的 64 個欄位列全部即時計算，不建分析表（盤點總帳 D4），不是漏畫。",
+  "description": "**十八張仍是規劃結構。** 已落地業務表：**30**——`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`）與稽核紀錄 `audit_events`（Alembic revision `bf7c320e6b58`），以及 `task` 組的 `task`（第一、二、三批十五欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），其餘 18 張沒有 revision 也沒有 ORM model。要查「實際落地了什麼」，唯一的辦法是讀 Alembic revision 與資料庫 metadata，不是讀這張圖。\\n\\n本圖顯示 **48 張候選表、407 欄、47 個單欄 FK**。每一欄的中文意義、可空性與**規格來源**都來自[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)；哪些資料要存則來自[資料欄位盤點總帳](/notes/diagrams/architecture/data-field-inventory)。\\n\\n**這張圖畫不出來的東西有兩類，都在字典裡**：**複合 FK**（例如「父版本不得跨資料集」要 `(dataset_id, parent_version_id)` 兩欄一起比），以及**只能在應用層擋的限制**（例如版本來源不得形成循環、名冊的子集合關係）。逐條內容在字典各組的「組的關聯與限制」小節，以及幾張表自己的限制表裡。**圖上沒有線不代表沒有限制。**應用層的限制字典數得出來（**32 條落在 DB、24 條只能在應用層擋**，數法寫在字典的附錄）；**複合 FK 刻意不寫條數**，理由同樣在字典的附錄。\\n\\n**分析統計沒有表**：05-02 的逐型 IAA 讀 `task_trial_iaa_result`，其餘統計即時計算、不建分析表（盤點總帳 D4），不是漏畫。",
   "source": "/notes/diagrams/architecture/data-table-dictionary",
   "backTo": "/notes/diagrams/architecture/data-field-inventory"
  },
@@ -1816,7 +1816,7 @@
      "name": "algorithm_version",
      "type": "varchar",
      "required": "required",
-     "note": "演算法版本。來源：讓計算可重現"
+     "note": "演算法版本；各輸出類型的識別去重排序後以逗號連接，替身固定是 stand-in/1。來源：讓計算可重現"
     },
     {
      "name": "input_digest",
@@ -1826,9 +1826,9 @@
     },
     {
      "name": "result_payload",
-     "type": "json",
+     "type": "jsonb",
      "required": "required",
-     "note": "逐輸出的指標。來源：05-02：主指標數值算不出來時是「無法計算」狀態，不得回退成 0.00"
+     "note": "逐輸出的指標；Lite 層（SQLite）是 JSON 文字；不存 JSON 的 null。來源：05-02：主指標數值算不出來時是「無法計算」狀態，不得回退成 0.00"
     },
     {
      "name": "computed_at",
@@ -1837,7 +1837,7 @@
      "note": "計算完成時間"
     }
    ],
-   "description": "**這張表是試標閘門的證據，不是分析報告。** 兩者的關係見[字典 §IAA 的兩套東西，不可混用](/notes/diagrams/architecture/data-table-dictionary#iaa-的兩套東西不可混用)。\n\n**`result_payload` 的結構要記下來——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**「結果與回合 `done` 狀態同交易」是應用層的事。** DB 可以保證外鍵存在，但無法保證「寫結果的同時把 `iaa_computation_status` 改成 `done`」——那要在同一個交易裡做。\n\n**規格來源**：[05-02](/notes/specs/05-dataset/02-analysis-detail#資料欄位)"
+   "description": "**一個試標回合的 IAA 只算一次、保存一份**：03-03 的「最新 IAA」與 05-02 的逐型 IAA 都讀這一份，05-02 的其餘統計即時計算。分界見[字典 §IAA 的兩套東西，不可混用](/notes/diagrams/architecture/data-table-dictionary#iaa-的兩套東西不可混用)。\n\n`result_payload` 的結構明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**「結果與回合 `done` 狀態同交易」是應用層的事。** DB 可以保證外鍵存在，但無法保證「寫結果的同時把 `iaa_computation_status` 改成 `done`」——那要在同一個交易裡做。\n\n**規格來源**：[05-02](/notes/specs/05-dataset/02-analysis-detail#資料欄位)"
   },
   {
    "name": "task_sample_snapshot",
@@ -2187,7 +2187,7 @@
      "name": "celery_task_id",
      "type": "varchar",
      "required": "nullable",
-     "note": "佇列的 task_id；入列前為空。來源：端點回 task_id；不叫 task_id，因為那個名字已是任務作用域"
+     "note": "佇列的 task_id；試標 IAA 的值等於本列 id，worker 取走時寫入，還沒被取走時為空。來源：端點回 task_id；不叫 task_id，因為那個名字已是任務作用域"
     },
     {
      "name": "failure_code",
@@ -2214,7 +2214,7 @@
      "note": "結束時間；CHECK status IN ('done','failed') → finished_at IS NOT NULL。來源：未完成不冒稱已結束"
     }
    ],
-   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**一列代表一次背景評分工作**，記的是 [§非同步任務](/notes/development/architecture#非同步任務) 的 `parse_submission` → `load_answers` → `compute_metrics` → `write_results` 跑到哪、成不成功；它不存結果，也不存答案。\n\n**寫入者**：系統在最後一個審核單位定稿的同一個交易建立（`pending`，[ADR-003 D14](/notes/development/adr/003-backend-architecture#d14-後端業務模組的切分)）；觸發成員記誰、有沒有人工重送的端點見字典的§待決。\n\n**和另外兩張的關係**：多對一指向 `task_run`（複合 FK，同任務才接得上）；**不指向 `task_trial_iaa_result`**——那張的 PK 就是 `trial_round_id`，`write_results` 寫的是那一列，[ADR-003 D10](/notes/development/adr/003-backend-architecture#d10-背景計算的結果寫入做成冪等) 的結果寫入冪等落在它的 PK；本表的唯一鍵管的是「同一次送出別重複建工作」，是另一層。\n\n**這張表沒有規格條文可指**：依據見字典的決策紀錄，結構由 [§非同步任務](/notes/development/architecture#非同步任務) 的流程與 ADR-003 D10 的冪等要求推出來，不是任何一頁規格的資料欄位。"
+   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**一列代表一次背景評分工作**，記的是 [§非同步任務](/notes/development/architecture#非同步任務) 的 `parse_submission` → `load_answers` → `compute_metrics` → `write_results` 跑到哪、成不成功；它不存結果，也不存答案。\n\n**寫入者**：試標完成時，系統在任務轉「等待 IAA 確認」的同一個交易建立（`pending`，[ADR-003 D14](/notes/development/adr/003-backend-architecture#d14-後端業務模組的切分)）；計算失敗後重試時另建一列。觸發成員與人工重送待維護者確認，見字典的§待決。\n\n**和另外兩張的關係**：多對一指向 `task_run`（複合 FK，同任務才接得上）；**不指向 `task_trial_iaa_result`**——那張的 PK 就是 `trial_round_id`，`write_results` 寫的是那一列，[ADR-003 D10](/notes/development/adr/003-backend-architecture#d10-背景計算的結果寫入做成冪等) 的結果寫入冪等落在它的 PK；本表的唯一鍵管的是「同一次送出別重複建工作」，是另一層。\n\n**這張表沒有規格條文可指**：依據見字典的決策紀錄，結構由 [§非同步任務](/notes/development/architecture#非同步任務) 的流程與 ADR-003 D10 的冪等要求推出來，不是任何一頁規格的資料欄位。"
   },
   {
    "name": "annotation_record",

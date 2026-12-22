@@ -3577,6 +3577,136 @@ classDiagram
 
 其餘七個 model 的欄位見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七，表與表的 FK 見[候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)。
 
+### 試標 IAA 計算
+
+**本節是規劃，還沒有程式。** 試標完成後，把那一個回合的 IAA 排進 `scoring` 佇列計算。結果存進 `task_trial_iaa_result`，回合的 `iaa_computation_status` 說算完沒。本節沒有端點；呼叫排入、重試與派送的是推進任務狀態的功能。
+
+- **介面**：`IaaCalculator.calculate(db, request)` 一次算一個回合的一種輸出類型，回一個有限數值，或「無法計算」加原因代碼；算不成時丟 `TransientIaaError` 或 `PermanentIaaError`。指標名稱、門檻與達標判定不在介面裡，標準答案也不在。
+- **選實作**：由 `output_types.json` 每一項的選填欄 `iaa_calculator` 指名，程式不依輸出類型分支；目前沒有任何一種指名。`IAA_STAND_IN_ENABLED` 為 `true` 時全部改用替身。都沒有時是永久性失敗 `calculator_unavailable`。
+- **替身**：一律回「無法計算」、原因 `stand_in`、`algorithm_version` 是 `stand-in/1`，不產生數值。
+- **狀態一起推進**：結果 upsert、`submission.status` 轉 `done` 與回合轉 `done` 在同一個交易；轉 `failed` 時兩者也在同一個交易，不寫結果。每一步都是條件式 `UPDATE`，改不到列就是過期的嘗試，整筆 rollback。
+- **派送**：`request`、`retry` 不 commit；`dispatch` 在呼叫端 commit 之後呼叫，送不進佇列時把工作與回合記為算失敗，不丟例外。訊息只帶 `submission_id`。
+- **重試**：暫時性失敗依 60、180、540 秒最多重試三次，期間工作是 `running`、回合是 `pending`；單次軟上限 270 秒、硬上限 300 秒。算失敗之後的人工重試另建一份工作，只收任務最新一個已結束的回合。
+- **收尾**：每日工作 `fail_overdue_iaa_jobs` 把建立滿一小時還沒結束的工作記為 `overdue`，每份一個交易、一次最多 500 份。
+- **失敗代碼**：`queue_unavailable`、`calculator_unavailable`、`round_unavailable`、`retries_exhausted`、`overdue`、`internal_error`，以及實作給的代碼（`^[a-z][a-z0-9_]{0,63}$`）。
+- **答案隔離**：標記員能到達的端點都不讀這裡的狀態與結果；佇列訊息、失敗代碼與 log 不含作答。
+
+| 回合狀態 | 最新一份工作 | 意思 |
+| :--- | :--- | :--- |
+| `pending` | 沒有 | 回合還沒結束，不能說成計算中 |
+| `pending` | `pending` | 已排入 |
+| `pending` | `running` | 正在算，含等待自動重試 |
+| `done` | `done` | 算完，一定有結果列 |
+| `failed` | `failed` | 算失敗，沒有結果列 |
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| 計算介面 | `iaa_calculation.py` | `IaaCalculator`（Protocol）、`IaaRequest`、`IaaOutcome`、兩個沒有文字的錯誤、失敗代碼與 task 名稱 |
+| 計算介面 | `iaa_calculators.py`、`iaa_stand_in.py` | `IaaCalculatorSelector.for_output(output_key)`；`StandInIaaCalculator` |
+| Service | `service/iaa_schedule.py` | `IaaScheduleService`（API 端，非同步 session）：`request`、`retry`、`dispatch` |
+| Service | `service/iaa_computation.py` | `IaaComputationService`（worker 端，同步 session）：`run`、`fail` |
+| Service | `service/iaa_overdue.py` | `IaaOverdueService.run()` |
+| Task | `tasks.py` | `compute_round_iaa(submission_id)` 走 `scoring`；`fail_overdue_iaa_jobs()` 走 `default` |
+| Repository | `repository/iaa_jobs.py` | `AsyncIaaJobRepository`、`IaaJobRepository`，共用同一組 SQL 建構函式 |
+| Models | `models/trial_iaa_results.py` | `TaskTrialIaaResult` |
+
+```mermaid
+classDiagram
+  direction LR
+  class IaaScheduleService {
+    <<service iaa_schedule.py>>
+    +request(task_id UUID, round_id UUID, membership_id UUID) IaaTicket
+    +retry(task_id UUID, membership_id UUID) IaaTicket | None
+    +dispatch(ticket IaaTicket) IaaDispatchStatus
+  }
+  class compute_round_iaa {
+    <<celery task tasks.py>>
+    +compute_round_iaa(self Task, submission_id str) None
+  }
+  class IaaComputationService {
+    <<service iaa_computation.py>>
+    +run(submission_id UUID, celery_task_id str | None) IaaRunOutcome
+    +fail(submission_id UUID, code str) bool
+  }
+  class fail_overdue_iaa_jobs {
+    <<celery task tasks.py>>
+    +fail_overdue_iaa_jobs(self Task) None
+  }
+  class IaaOverdueService {
+    <<service iaa_overdue.py>>
+    +run() IaaOverdueOutcome
+  }
+  class IaaCalculatorSelector {
+    <<iaa_calculators.py>>
+    +for_output(output_key str) IaaCalculator
+  }
+  class IaaCalculator {
+    <<Protocol iaa_calculation.py>>
+    +algorithm_version str
+    +calculate(db Session, request IaaRequest) IaaOutcome
+  }
+  class StandInIaaCalculator {
+    <<iaa_stand_in.py>>
+  }
+  class AsyncIaaJobRepository {
+    <<repository iaa_jobs.py>>
+  }
+  class IaaJobRepository {
+    <<repository iaa_jobs.py>>
+  }
+  class TaskTrialIaaResult {
+    <<model trial_iaa_results.py>>
+    +trial_round_id UUID
+    +result_schema_version int
+    +algorithm_version str
+    +input_digest str
+    +result_payload dict
+    +computed_at datetime
+  }
+  IaaScheduleService --> AsyncIaaJobRepository
+  IaaScheduleService ..> compute_round_iaa : apply_async(queue=scoring)
+  compute_round_iaa --> IaaComputationService
+  IaaComputationService --> IaaCalculatorSelector
+  IaaComputationService --> IaaJobRepository
+  fail_overdue_iaa_jobs --> IaaOverdueService
+  IaaOverdueService --> IaaJobRepository
+  IaaCalculatorSelector ..> IaaCalculator
+  StandInIaaCalculator ..|> IaaCalculator
+  IaaJobRepository ..> TaskTrialIaaResult
+```
+
+#### 試標完成時排入計算，結果與算完同時生效
+
+```mermaid
+sequenceDiagram
+  participant C as 呼叫端 service
+  participant S as IaaScheduleService
+  participant DB
+  participant Q as 佇列 scoring
+  participant T as compute_round_iaa
+  participant W as IaaComputationService
+  C->>S: request（在任務狀態轉換的交易裡）
+  S->>DB: INSERT submission（iaa:1，重複時不建第二份）
+  C->>DB: COMMIT
+  C->>S: dispatch
+  S->>Q: apply_async(submission_id)
+  alt 送不進佇列
+    S->>DB: 工作與回合 → failed，COMMIT
+  else 已排入
+    Q->>T: submission_id
+    T->>W: run
+    W->>DB: 工作 → running，COMMIT
+    W->>W: 逐輸出類型計算
+    alt 每一種都有確定結果
+      W->>DB: 工作 done、回合 done、結果 upsert，COMMIT
+    else 暫時性失敗，還能重試
+      T->>Q: retry（60、180、540 秒）
+    else 永久性失敗或重試用盡
+      W->>DB: 工作與回合 → failed，COMMIT
+    end
+  end
+```
+
 ## 後端基礎建設
 
 `app/core/` 放換一個業務也照樣需要的東西，業務邏輯一律在 `app/modules/<module>/`；理由見 [ADR-003 的 D3](../../development/adr/003-backend-architecture.mdx#d3-後端採模組內分層)。
@@ -4085,6 +4215,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | `RESEND_API_BASE_URL` | worker | 否 | 寄信服務的位址覆寫，供本機與 e2e 的收信替身使用：`http(s)://host[:port]`，不得帶路徑、查詢字串、fragment、帳密或空白，結尾的 `/` 去掉；沒設或空字串時欄位為 `None`，`resend_base_url()` 回正式位址 `https://api.resend.com`；`ResendTransport` 以 `resend_base_url()` 組出 `{位址}/emails`。只在非正式層可覆寫：有設 `DATABASE_URL` 時有值（包括正式位址本身）就 `ConfigError`；兩層編排檔都不傳它 |
 | `REDIS_URL` | worker | 否 | `redis://` 或 `rediss://` 加主機，可帶埠、帳密與查詢字串，路徑只能是空的或 `/`（不得帶資料庫編號），預設 `redis://localhost:6379`；佇列用 `/0`、工作結果用 `/1`（`broker_url()`、`result_backend_url()` 推導，保留查詢字串），`/2` 給登入失敗計數與現有密碼嘗試次數（`Settings.lockout_redis_url()` 推導，只有 API 用；兩種計數的鍵前綴不同）。不出現在 `repr` |
 | `CELERY_TASK_ALWAYS_EAGER` | worker | 否 | 布林，預設 `false`；`true` 時背景工作在呼叫的行程內同步執行、不經佇列。有設 `DATABASE_URL` 時為 `true` 就 `ConfigError`，所以只有 Lite 層能開；兩層編排檔都不傳它 |
+| `IAA_STAND_IN_ENABLED`（規劃） | worker | 否 | 布林，預設 `false`；`true` 時試標 IAA 一律用替身，結果都是「無法計算」。有設 `DATABASE_URL` 時為 `true` 就 `ConfigError`，所以只有 Lite 層能開；兩層編排檔都不傳它。沒開而輸出類型又沒有可用的算法時，回合記為算失敗，見 [§試標 IAA 計算](#試標-iaa-計算) |
 | `DAILY_JOBS_UTC_TIME` | worker | 否 | 每日觸發時刻，以 UTC 計、恰好 `HH:MM`（`00:00`～`23:59`，不接受秒、時區後綴、單位數小時、前後空白或換行），預設 `18:00`（台灣時間 02:00），所有每日工作共用；不合法時 `ConfigError`「`DAILY_JOBS_UTC_TIME: must be HH:MM in UTC (00:00-23:59)`」，不回顯值。只有 `scheduler` 的值有作用，兩層編排檔只傳給 `scheduler`；其他行程沒帶時用預設、照樣驗證 |
 
 變數名沒有前綴；`AUTH_SECRET`、三個 `GOOGLE_*`、`RESEND_API_KEY`、`MAIL_FROM`、`PUBLIC_BASE_URL` 與 `RESEND_API_BASE_URL` 的空字串等同沒設，`REDIS_URL` 與 `DAILY_JOBS_UTC_TIME` 的空字串套用預設值（Compose 以 `${VAR:-}` 傳入沒設的變數）。驗證失敗時 `ConfigError` 一行列一個「變數名：原因」，不含設定值。
@@ -4407,6 +4538,7 @@ flowchart TD
 | 觀測 | `app/scheduler/observability.py` | `install_daily_job_log(jobs)` 接 `task_prerun`、`task_success`、`task_retry`、`task_failure` 四個 signal，只對登記的 task 寫 `dailyJob=` 行；在 `celery.app.trace` 與 `celery.beat` 掛 logging filter，見 [§log 安全規則](#log-安全規則)。重複呼叫以最後一次的清單為準 |
 | 共用基礎建設的每日工作 | `app/scheduler/tasks.py` | 兩支，都是 `ignore_result=True`、`max_retries=0`、不收參數。`daily_heartbeat` 不開資料庫，寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，證明「beat 送出、worker 執行」每天通過一次。`purge_audit_personal_data`（`bind=True`）以 `worker_session(self.app)` 開同步 Session、呼叫 `core.audit_retention.AuditPersonalDataPurge(db).run()`，寫一行只有計數的 `INFO` `auditRetention=personal_data cleared=<n> batches=<n> complete=<布林>`（`complete` 為 `true` 或 `false`）；時間上限用預設 270／300 秒，見 [§稽核紀錄](#稽核紀錄)。兩支都只 import `app.core`，契約 `Scheduler entry does not import modules` 照擋 |
 | 業務的每日工作 | `app/modules/account/tasks.py` | `account` 的六支維護工作：既有五支 `purge_*` 加 `reclaim_avatar_files`，以 `app.modules.account.tasks.<名稱>` 登記，時間上限用預設 270／300 秒；見 [§account](#account) |
+| 業務的每日工作（規劃） | `app/modules/task/tasks.py` | `task` 的 `fail_overdue_iaa_jobs`：把滿一小時沒結束的 IAA 計算記為算失敗，時間上限用預設 270／300 秒；見 [§試標 IAA 計算](#試標-iaa-計算) |
 | 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
 | 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
 
@@ -4592,6 +4724,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 本機開發（`pnpm run dev`）與 e2e 沒有 Redis | 登入失敗鎖定、現有密碼嘗試次數與換 Email 次數在那裡永遠放行，每次經過都寫一行 `loginLockout=unavailable`、`reauthLimit=unavailable` 或 `emailChangeLimit=unavailable` 的 `WARNING`；三種計數只由後端整合測試（假 store）與 CI 的 `backend-redis`（真 Redis）驗 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數) |
 | 引用登入狀態的判定只有預設實作 | `NoSessionReferences` 一律回「沒有引用」。指向 `account_session` 的兩張表裡，`annotation_history_event` 隨 [§標記作業資料](#標記作業資料) 落地但還沒有寫入者，`task_work_interval` 還沒落地，所以目前沒有任何列引用登入狀態，13 個月的清除照常整筆刪掉到期的登入狀態。兩張表的 FK 都是 `RESTRICT`：第一筆歷程事件寫入之後若 checker 還沒接上，刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | 第一個寫歷程事件的 change（標記工作區）在寫入之前實作 `SessionReferenceChecker` 並接線 |
 | 標記作業的鎖順序只靠約定 | PostgreSQL 上，碰到標記作業資料的寫入交易都要照同一個順序拿列鎖：`task` → `task_membership` → `task_annotation_assignment`（一次多列時依 `id` 遞增）→ `annotation_record`，可以跳過某一層、不可以倒過來。成員停用與移除的交接（[§標記作業資料](#標記作業資料)）照這個順序；之後的存草稿與提交要先更新受派者的 `task_membership.last_activity_at`，再 `SELECT … FOR UPDATE` 名額（同時確認受派者仍是自己，不是就拒絕），最後寫紀錄。倒過來會與交接互相等待而死結；沒有工具檢查這個順序。SQLite 是整個檔案的寫入鎖，不會死結 | 標記工作區的存草稿與提交各自的 change 照做；程式審查核對 |
+| 試標 IAA 還沒有真正的算法，寫入順序只靠約定 | 沒開替身的部署，試標回合都會落在算失敗，只能退回草稿。鎖的順序接在上一列之後：`submission` → `task_trial_round` → `task_trial_iaa_result`；人工重試先改回合再新增工作，不等既有的工作列。遺失的工作最久約一天才顯示為失敗，因為每日工作一天只跑一次（[§試標 IAA 計算](#試標-iaa-計算)） | 05-02 逐型 IAA 的 change 補上算法；程式審查核對順序 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
 | 授權第 4 步的其餘業務條件（任務歸屬、狀態轉換本身的條件、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `task` 的 `TaskStatusCondition`（`TASK_DRAFT_ONLY` 掛在設定分頁只限草稿的寫入端點，`TASK_GUIDELINE_WRITABLE` 掛在標記說明的儲存），其餘種類只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點是 `task` 的 `getTask`、設定分頁的十個端點與成員管理的八個。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
@@ -4616,6 +4749,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 試標 IAA 計算（規劃，待實作後依程式校正）：`task` 加 [§試標 IAA 計算](#試標-iaa-計算)：計算介面、依設定選實作、替身、排入／重試／派送與背景計算，結果落在 `task_trial_iaa_result`；新設定 `IAA_STAND_IN_ENABLED` 只有 Lite 層能開；每日工作加 `fail_overdue_iaa_jobs`；`core/celery_app.py` 公開 `QUEUE_ERRORS`（由 `app/mail/service.py` 移來）、`core/db.py` 公開 `dialect_insert`（由 `account` 的 repository 移來）；沒有新端點、沒有新的跨模組呼叫；[§已知限制](#已知限制) 加一列 | — | [#767](https://github.com/label-suite/label-suite/issues/767) |
 | 2026-12-21 | 審核員的三個資料集格移出 PRD 上限已落地並依實作校正：`permissions.py` 三個鍵的審核員欄改為上限外、初始值為關，上限外的任務層格 26 格；資料修正 revision 為 `cb38db9c3dd0`，§admin 固定格段補上兩個 revision 編號；`admin`、`authz.py`、`task` 與 `dashboard` 的程式沒有改，分層表、Class 圖與 Sequence 圖和規劃相同（[§admin](#admin)） | 同日規劃列的「待實作後依程式校正」 | [ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-21 | 審核員的三個資料集格移出 PRD 上限（規劃，待實作後依程式校正）：`permissions.py` 的 `ceiling` 把審核員的 `dataset.stats.view`、`dataset.quality.view`、`dataset.ingestion.view` 改為上限外、初始值改為關，上限外的任務層格共 26 格；`admin` 與 `authz.py` 不改程式；加第二個資料修正 revision 只處理這三格，不動 `62c090bfe99d`；沒有新端點，`task` 的任務角色摘要與 `dashboard` 的入口格都不改（[§admin](#admin)） | 本節同日前的「23 格」 | [ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
 | 2026-12-18 | 標記作業資料已落地並依實作校正：九張表以 revision `4ae0a68be1b3` 落地；`AnnotatorWorkRelease` 登錄進 `MEMBERSHIP_LAPSE_HANDLERS`、`RecordedWorkload` 是 `TASK_WORKLOAD`、`current_record` 是標記員讀自己作答的出口；「未關閉週期」以 `task_run_id IN` 子查詢表示；`abandon_drafts` 只轉 `saved` 的紀錄，`release_unsubmitted` 同時寫名額的 `updated_at`；`AnnotationRecordRow.status` 是 `AnnotationRecordStatus`；§預定模組與資料表歸屬、§task 的 Models 列、§03-03 成員管理 的交接點、數字來源、分層表、Class 圖與 Sequence 圖、§標記作業資料、§測試輔助（加 `support/annotation_work.py`）與 §已知限制 改成現況（[§標記作業資料](#標記作業資料)、[§03-03 成員管理](#03-03-成員管理)、[§已知限制](#已知限制)） | 同日規劃列的「待實作後依程式校正」與各處「規劃中」；§已知限制「交接處理器目前是空的、`TASK_WORKLOAD` 一律回零」 | [#772](https://github.com/label-suite/label-suite/issues/772) |
