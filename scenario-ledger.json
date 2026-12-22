@@ -1715,12 +1715,6 @@
       "note": "Added by a spec change (#1151); no test yet. The work log tab does not exist and #771 builds it."
     },
     {
-      "id": "03-03-S353",
-      "status": "moved",
-      "issue": 1115,
-      "note": "Added by a spec change (#1169); no test yet. #1115 builds the target threshold fields."
-    },
-    {
       "id": "05-02-S191",
       "status": "moved",
       "issue": 784,
