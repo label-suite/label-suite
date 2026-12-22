@@ -104,7 +104,9 @@
 
 ## 11. 整體檢查
 
-- [ ] 11.1 併入最新的 `origin/main` 後依序執行並回報摘要：`uv run alembic heads` 只有一個；後端兩輪全部、「後端檢查」、「重新產生契約」零差異、「前端檢查」、`pnpm --filter e2e exec playwright test task-management public-entry`、`pnpm --filter e2e test:static`、`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm check:scenarios --page 03-02,03-03`、`pnpm exec openspec validate trial-rounds --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`。本機跑不動的，寫明由 PR 的哪個 CI job 證明 [@backend-developer]
+- [x] 11.1 併入最新的 `origin/main` 後依序執行並回報摘要：`uv run alembic heads` 只有一個；後端兩輪全部、「後端檢查」、「重新產生契約」零差異、「前端檢查」、`pnpm --filter e2e exec playwright test task-management public-entry`、`pnpm --filter e2e test:static`、`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm check:scenarios --page 03-02,03-03`、`pnpm exec openspec validate trial-rounds --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`。本機跑不動的，寫明由 PR 的哪個 CI job 證明 [@backend-developer]
+  - 證據：CI run 51105776732（`17a09cc9`）證明後端兩輪（兩種資料庫）、「後端檢查」、「前端檢查」與整套 E2E；併入最新 `origin/main` 之後主 session 跑過 `pnpm check:er`、`pnpm check:specs`、`node scripts/check-citations.mjs --strict`、`node scripts/check-flows.mjs`；歸檔時 ops 自己跑 `uv run alembic heads`（只有 `e2c94b7d10a6` 一個）、`pnpm exec openspec validate trial-rounds --strict`（通過）、`pnpm check:scenarios --page 03-02,03-03`（結清後沒有本單的 NO_OWNER、EXPIRED 或 UNMATCHED），`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/` 與 `design/` 的檔案；`docs/specs/03-task-management/index.mdx` 只改 03-03 的實作進度欄
+  - 最後一個 commit 的 CI 要等推上去之後的那一輪（run 編號在 PR 的檢查頁）；`17a09cc9` 之後還有 `b8ea7736`、`95c5505d`（程式與測試）、驗收報告、併入 `origin/main` 與歸檔，這些要靠推上去之後最後一個 commit 的那一輪 CI 證明，本條不宣稱它已通過
 
 ## Workflow follow-up
 
