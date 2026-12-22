@@ -47,7 +47,7 @@ partial 讀取失敗的面板（`renderPanelLoadError(mount,'load')`，`:1790`�
 
 **Partial overlap 時標題列跟著換**（#435）：實體辨識的品質監控切到 `Partial overlap`，IAA 報告標題列的主要指標星號 `.iaa-primary-star` 收起（加 `.hidden`），指標名稱換成 partial overlap 那一個，後綴由「— 主要指標」改成「— 參考顯示」（英文「— Primary metric」→「— Reference only」，鍵 `iaaMethodSuffix`／`iaaMethodSuffixRef`，`:525`、`:906`）；切回 `Strict match` 全部還原。只對 `entity_recognition` 生效（`syncMatchMode`，`dataset-analysis-detail.iaa.js:410`–`:425`），複合任務裡排在後面的實體辨識也一樣可以切 → `../design-gaps.md` G-57。
 
-**換語言**（#435，#1255 改寫）：換語言走 `applyLang`（`:1900`）→ `applyTypeContent` 重新載入兩個分頁的 partial，IAA 報告整份以新語言重畫，「通過／未達」由結果決定，不從畫面上的字反推。`S.seqMode` 不重設，重畫後由 `syncMatchMode` 套回，所以停在 `Partial overlap` 時換語言，星號仍收起、後綴是新語言的「參考顯示」；展開過的輔助指標會收起。`iaaReport` 的 `tooFewAnnotators`、`tooFewSamples`、`excludedLabels` 三句還沒有英文定稿，英文介面先顯示中文（`:924`）。
+**換語言**（#435，#1255 改寫）：換語言走 `applyLang`（`:1900`）→ `applyTypeContent` 重新載入兩個分頁的 partial，IAA 報告整份以新語言重畫，「通過／未達」由結果決定，不從畫面上的字反推。`S.seqMode` 不重設，重畫後由 `syncMatchMode` 套回，所以停在 `Partial overlap` 時換語言，星號仍收起、後綴是新語言的「參考顯示」；展開過的輔助指標會收起。
 
 **英文模式與 aria 鍵**（#435）：七個 `quality-*` partial 的表格 `aria-label` 都加了 `data-i18n-aria-label`，鍵在 `qualityListRank.aria*`，共 20 條（`ariaDev*` 六條、`ariaRank*` 七條、`ariaSample*` 七條；中文 `:681`–`:700`，英文 `:1047`–`:1066`），由 `applyDataI18n`（`:1672`–`:1675`）在每次載入時套上。另加的文案鍵：`qualityRisk.seqSpeedWarn`（序列標記速度欄，`:661`／`:1027`），以及偏離分析表頭的 `qualityRisk.headerAnnotator`。序列標記與單一標籤的異常偵測區塊原本沒有 `id`，換語言換不到；現在補上（`quality-sequence_tagging.html:91`–`:107` 的 `anomSeqSpeedTitle`、`anomStSpd1*`、`anomSeqOutlierTitle`、`anomStOut1*`，`quality-single_label.html:68`–`:71` 的 `anomClsSpeedTitle`、`anomClsSpeedEmpty`、`anomClsOutlierTitle`、`anomSdOutlierEmpty`；`SIMPLE_IDS` 收在 `dataset-analysis-detail.html:1895`–`:1896`）。沒有新增或移除任何元素，元件結構不變。
 
