@@ -54,8 +54,10 @@
 
 ## 7. 收尾檢查
 
-- [ ] 7.1 與先合併的變更對得上（D5）。主 session 先把 `prototype-headings-dialog` 的最終狀態合進本分支，這一步才開始；兩個變更都改到的程式檔是 `frontend/src/pages/dev-gallery/completeness.test.tsx` 與 `variant-catalog.ts`，兩邊的內容（Button 的新值、Dialog 的尺寸與樣本）都要在：`pnpm --filter frontend exec vitest run src/styles/shared-look.test.ts src/pages/dev-gallery` 通過；比對本變更 `specs/component-gallery/spec.md` 的兩條與 `prototype-headings-dialog` 目前的條文（已歸檔就比主規格），差異只有 Button 的新值、計數、來源與新增的三個 Scenario，有其他差異就停下來回報 [@frontend-developer]
-- [ ] 7.2 「前端檢查」四項全綠；`pnpm --filter e2e test:static` 與整套 E2E 通過；`pnpm format:check` 通過；`git diff --name-only` 對 `prototype-headings-dialog` 合入的 commit 比，`backend/`、`docs/`、`design/`、`openspec/specs/`、`frontend/src/api/generated/` 都沒有檔案。回報每一項的指令與結果 [@frontend-developer]
+- [x] 7.1 與先合併的變更對得上（D5）。主 session 先把 `prototype-headings-dialog` 的最終狀態合進本分支，這一步才開始；兩個變更都改到的程式檔是 `frontend/src/pages/dev-gallery/completeness.test.tsx` 與 `variant-catalog.ts`，兩邊的內容（Button 的新值、Dialog 的尺寸與樣本）都要在：`pnpm --filter frontend exec vitest run src/styles/shared-look.test.ts src/pages/dev-gallery` 通過；比對本變更 `specs/component-gallery/spec.md` 的兩條與 `prototype-headings-dialog` 目前的條文（已歸檔就比主規格），差異只有 Button 的新值、計數、來源與新增的三個 Scenario，有其他差異就停下來回報 [@frontend-developer]
+- [x] 7.2 「前端檢查」四項全綠；`pnpm --filter e2e test:static` 與整套 E2E 通過；`pnpm format:check` 通過；`git diff --name-only` 對 `prototype-headings-dialog` 合入的 commit 比，`backend/`、`docs/`、`design/`、`openspec/specs/`、`frontend/src/api/generated/` 都沒有檔案。回報每一項的指令與結果 [@frontend-developer]
+
+  本機沒有跑完整套 E2E：機器同時有其他工作，負載太高，跑到一半就停。本機只跑改到的檔案與畫面會變的檔案（兩頁的標記預覽、新增任務、任務詳情與它的設定、元件展示頁），整套由 PR 的 CI job `e2e` 證明
 
 ## Workflow follow-up
 

@@ -162,21 +162,25 @@ test("標記說明的附件：移除鈕滑過變紅，手機仍在該列最右�
   await checkRemoveButton(row.getByRole("button", { name: /移除/ }), FILE_REMOVE, row);
 });
 
-test("同一份設定在兩頁的標題、欄位、步驟鈕與滑桿相同", async ({ page }) => {
-  await editPreview(page, UNIFIED_PREVIEW);
-  const relation = await measureLook(relationParts(page));
-  await cardButton(page, "取消").click();
-  await reopenPreview(page, DIMENSION_PREVIEW);
-  const slider = await measureLook(sliderParts(page));
-  await cardButton(page, "取消").click();
+// One visit to New Task per journey: a second one may find the first one's draft.
+for (const [name, payload, chips, parts] of [
+  [
+    "標題、欄位與步驟鈕",
+    UNIFIED_PREVIEW,
+    ["序列", "checkbox", "實體辨識", "關係識別"],
+    relationParts,
+  ],
+  ["滑桿", DIMENSION_PREVIEW, ["回歸", "radio", "單維度"], sliderParts],
+] as const) {
+  test(`同一份設定在兩頁的${name}相同`, async ({ page }) => {
+    await editPreview(page, payload);
+    const detail = await measureLook(parts(page));
+    await cardButton(page, "取消").click();
 
-  await openNew(page);
-  await reachStepTwo(page, [["序列", "checkbox", "實體辨識", "關係識別"]], datasetUpload("array"));
-  await applyConfig(page, UNIFIED_PREVIEW.config);
-  expect(await measureLook(relationParts(page))).toEqual(relation);
+    await openNew(page);
+    await reachStepTwo(page, [[...chips]], datasetUpload("array"));
+    await applyConfig(page, payload.config);
 
-  await openNew(page);
-  await reachStepTwo(page, [["回歸", "radio", "單維度"]], datasetUpload("array"));
-  await applyConfig(page, DIMENSION_PREVIEW.config);
-  expect(await measureLook(sliderParts(page))).toEqual(slider);
-});
+    expect(await measureLook(parts(page))).toEqual(detail);
+  });
+}

@@ -923,7 +923,7 @@ function slots(page: Page): Locator[] {
   return [/^E1：/, /^Rel：/, /^E2：/].map((name) => block(page).getByText(name));
 }
 
-/** Moves the pointer onto `locator`, enabled or not, without Playwright's own checks. */
+/** Moves the pointer onto a disabled `locator`, which gets no pointer events, so `hover()` would wait forever. */
 async function pointAt(locator: Locator): Promise<void> {
   await locator.scrollIntoViewIfNeeded();
   const box = await boxOf(locator);
@@ -977,7 +977,8 @@ async function checkSlotsAndSteps(
       await expect(button).toBeEnabled({ enabled: on });
       await expectStyles(button, on ? STEP_ON : STEP_OFF);
       await expectHeight(button, STEP_HEIGHT);
-      await pointAt(button);
+      if (on) await button.hover();
+      else await pointAt(button);
       await expectStyles(button, on ? STEP_HOVER : STEP_OFF);
       await page.mouse.move(0, 0);
       await expectStyles(button, on ? STEP_ON : STEP_OFF);
@@ -1075,7 +1076,7 @@ export async function checkTripleRow(page: Page): Promise<void> {
     await expectStyles(type, TYPE_BUTTON);
     await expectHeight(type, DELETE_HEIGHT);
     await expectStyles(remove, DELETE);
-    await pointAt(type);
+    await type.hover();
     await expectStyles(type, {
       ...TYPE_BUTTON,
       "background-color": "var(--color-primary-soft-bg)",
