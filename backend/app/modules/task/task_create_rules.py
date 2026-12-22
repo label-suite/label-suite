@@ -52,6 +52,7 @@ from app.modules.task.task_config_rules import (
 )
 
 __all__ = [
+    "ClosureProblemCode",
     "COLUMN_NAME_MAX_LENGTH",
     "CreateProblem",
     "CreateProblemCode",
@@ -111,6 +112,17 @@ PublicationProblemCode = Literal[
 """The rule codes only publishing reports: the revision notes, then the conditions, whose path
 is empty."""
 
+ClosureProblemCode = Literal[
+    "reason_not_allowed",
+    "work_not_submitted",
+    "reviews_not_final",
+    "disputes_open",
+    "exceptions_open",
+    "quality_not_ready",
+]
+"""The rule codes only closing a task's cycle reports: the reason, then the conditions, whose
+path is empty."""
+
 COLUMN_NAME_MAX_LENGTH = 1_000
 """The most code points of a column name in ``fieldRoles``."""
 
@@ -125,8 +137,8 @@ class CreateProblem:
         path: From the form part, e.g. ``("payload", "samplingValue")``,
             ``("payload", "config", "outputs", 0, "config")`` or
             ``("annotatorAttachments", 1)``.
-        code: A ``CreateProblemCode``, ``SectionProblemCode`` or
-            ``PublicationProblemCode``, or the configuration check's own code under
+        code: A ``CreateProblemCode``, ``SectionProblemCode``, ``PublicationProblemCode``
+            or ``ClosureProblemCode``, or the configuration check's own code under
             ``("payload", "config")``.
     """
 
@@ -135,6 +147,7 @@ class CreateProblem:
         CreateProblemCode
         | SectionProblemCode
         | PublicationProblemCode
+        | ClosureProblemCode
         | ConfigProblemCode
         | ProblemCode
     )

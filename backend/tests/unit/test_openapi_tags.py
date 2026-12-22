@@ -170,6 +170,8 @@ EXPECTED_OPERATION_TAGS = {
     ("DELETE", "/api/v1/tasks/{taskId}"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-overview"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-publications"): ["task"],
+    ("POST", "/api/v1/tasks/{taskId}/task-cycle-closures"): ["task"],
+    ("POST", "/api/v1/tasks/{taskId}/task-iaa-retries"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-settings-detail"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-settings-options"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-basic-info-impacts"): ["task"],

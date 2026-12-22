@@ -63,5 +63,7 @@
   "task.member_invitation_not_sent": "The invitation wasn't sent. Try again later.",
   "task.publication_invalid": "Some checks didn't pass, so nothing was published.",
   "task.publication_state_changed": "This task just changed, so nothing was published. Reload and try again.",
-  "task.publication_conflict": "This request doesn't match the one sent earlier, so nothing was published again. Reload to check."
+  "task.publication_conflict": "This request doesn't match the one sent earlier, so nothing was published again. Reload to check.",
+  "task.closure_invalid": "Some checks didn't pass, so the task wasn't changed.",
+  "task.lifecycle_state_changed": "This task just changed, so nothing was done. Reload and try again."
 }

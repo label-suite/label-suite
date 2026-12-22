@@ -8,6 +8,7 @@ name. The task list and the New Task page show their own text for each code and 
 from app.core.errors import AppError
 
 __all__ = [
+    "TaskClosureInvalidError",
     "TaskCreateAccountMismatchError",
     "TaskCreateConflictError",
     "TaskCreateInvalidError",
@@ -16,6 +17,7 @@ __all__ = [
     "TaskGuidelineLockedError",
     "TaskIsolationOffUnconfirmedError",
     "TaskLastLeaderError",
+    "TaskLifecycleStateChangedError",
     "TaskMemberAccountUnavailableError",
     "TaskMemberDuplicateError",
     "TaskMemberInvalidError",
@@ -216,3 +218,22 @@ class TaskPublicationConflictError(AppError):
     status_code = 409
     code = "TASK_PUBLICATION_CONFLICT"
     message_key = "task.publication_conflict"
+
+
+class TaskClosureInvalidError(AppError):
+    """``400``: the reason breaks a rule, or a condition of completing the task is not met.
+
+    ``errors`` names every one at once; none carries a count, an item, a name or the reason sent.
+    """
+
+    status_code = 400
+    code = "TASK_CLOSURE_INVALID"
+    message_key = "task.closure_invalid"
+
+
+class TaskLifecycleStateChangedError(AppError):
+    """``409``: the task is no longer in the cycle, the round or the status the caller saw."""
+
+    status_code = 409
+    code = "TASK_LIFECYCLE_STATE_CHANGED"
+    message_key = "task.lifecycle_state_changed"

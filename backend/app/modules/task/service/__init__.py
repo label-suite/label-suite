@@ -24,6 +24,10 @@ from app.modules.task.service.guideline_update import (
 from app.modules.task.service.iaa_computation import IaaComputationService, IaaRunOutcome
 from app.modules.task.service.iaa_overdue import IaaOverdueOutcome, IaaOverdueService
 from app.modules.task.service.iaa_schedule import IaaDispatchStatus, IaaScheduleService
+from app.modules.task.service.lifecycle import (
+    TaskLifecycleService,
+    get_task_lifecycle_service,
+)
 from app.modules.task.service.listing import TaskListService, get_task_list_service
 from app.modules.task.service.member_invitations import (
     TaskMemberInvitationService,
@@ -85,6 +89,7 @@ __all__ = [
     "TaskDetailService",
     "TaskGuidelineUpdateService",
     "TaskLeaderCondition",
+    "TaskLifecycleService",
     "TaskListService",
     "TaskMemberInvitationService",
     "TaskMemberService",
@@ -111,6 +116,7 @@ __all__ = [
     "get_task_publication_service",
     "get_task_role_summary_service",
     "get_task_section_update_service",
+    "get_task_lifecycle_service",
     "get_task_list_service",
     "get_task_member_invitation_service",
     "get_task_member_service",

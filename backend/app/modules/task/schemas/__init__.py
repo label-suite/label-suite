@@ -40,6 +40,13 @@ from app.modules.task.schemas.creation_options import (
     TextField,
 )
 from app.modules.task.schemas.detail import TaskDetailData, TaskViewerData
+from app.modules.task.schemas.lifecycle import (
+    CycleCloseReason,
+    TaskCycleClosureCreate,
+    TaskCycleClosureData,
+    TaskIaaRetryCreate,
+    TaskIaaRetryData,
+)
 from app.modules.task.schemas.listing import (
     MAX_TASK_LIST_LIMIT,
     OutputTypeOption,
@@ -133,6 +140,11 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "CycleCloseReason",
+    "TaskCycleClosureCreate",
+    "TaskCycleClosureData",
+    "TaskIaaRetryCreate",
+    "TaskIaaRetryData",
     "PublicationConditionKey",
     "RoundIaaStatus",
     "TaskOverviewData",

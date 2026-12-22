@@ -63,5 +63,7 @@
   "task.member_invitation_not_sent": "邀請沒有寄出，請稍後再試。",
   "task.publication_invalid": "發布沒有通過檢查，任務沒有變動。",
   "task.publication_state_changed": "這個任務剛剛有變動，這次沒有發布。請重新載入後再試一次。",
-  "task.publication_conflict": "這次送出的內容和先前的不同，沒有再發布一次。請重新載入後確認。"
+  "task.publication_conflict": "這次送出的內容和先前的不同，沒有再發布一次。請重新載入後確認。",
+  "task.closure_invalid": "檢查沒有通過，任務沒有變動。",
+  "task.lifecycle_state_changed": "這個任務剛剛有變動，這次沒有執行。請重新載入後再試一次。"
 }
