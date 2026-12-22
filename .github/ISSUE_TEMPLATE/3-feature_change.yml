@@ -3,6 +3,7 @@ description: "提出既有功能的調整需求"
 title: "[Enhancement] "
 labels: ["enhancement"]
 type: Feature
+projects: ["label-suite/1"]
 
 body:
   - type: markdown

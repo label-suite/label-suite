@@ -13,39 +13,40 @@ import {
   prefillUploads,
   type UploadPayload,
 } from "../shared/fixtures/task-new-datasets.ts";
+import {
+  checkSequencePreview,
+  checkSingleLabelPreview,
+  checkUnframedSource,
+  checkUnifiedPreview,
+  dragSelect,
+} from "../shared/label-preview-styles.ts";
 import { DESKTOP, PHONE, boxOf, mainNav, member, openList } from "../shared/task-list-page.ts";
 import {
   action,
   apiRequests,
+  applyConfig,
   nameField,
   newTaskTab,
   openNew,
+  reachStepTwo,
   roleOf,
   upload,
+  type Chips,
 } from "../shared/task-new-page.ts";
+import {
+  ENTITY_PREVIEW,
+  RELATION_PREVIEW,
+  SEQUENCE_PREVIEW,
+  SINGLE_OUTPUT,
+  UNIFIED_PREVIEW,
+} from "../shared/task-settings.ts";
 
 test.describe.configure({ timeout: 120_000 });
-
-/** The output type chips to tick, by category. */
-type Chips = [category: string, kind: "radio" | "checkbox", ...types: string[]][];
 
 const SENTIMENT_AND_SEQUENCE: Chips = [
   ["分類", "radio", "單一標籤"],
   ["序列", "checkbox", "序列標註"],
 ];
-
-/** Fills step one with `files` and `chips` (single item) and enters step two. */
-async function reachStepTwo(page: Page, chips: Chips, ...files: Parameters<typeof upload>[1][]) {
-  await nameField(page).fill("第二步旅程");
-  await upload(page, ...files);
-  for (const [category, kind, ...types] of chips) {
-    await page.getByRole("checkbox", { name: category, exact: true }).click();
-    for (const type of types) await page.getByRole(kind, { name: type, exact: true }).click();
-  }
-  await page.getByRole("radio", { name: "單一項目" }).click();
-  await action(page, "下一步").click();
-  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
-}
 
 async function arrive(page: Page, viewport = DESKTOP): Promise<void> {
   await page.setViewportSize(viewport);
@@ -56,33 +57,6 @@ async function arrive(page: Page, viewport = DESKTOP): Promise<void> {
 /** The sequence tagging preview's selectable text. */
 function sourceText(page: Page): Locator {
   return page.getByTestId("sequence-source-text");
-}
-
-/** Drags over characters [start, end) of the selectable text. */
-async function dragSelect(page: Page, start: number, end: number): Promise<void> {
-  await sourceText(page).evaluate(
-    (container, { from, to }) => {
-      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-      const at = (offset: number): [Node, number] => {
-        let left = offset;
-        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-          const length = node.textContent?.length ?? 0;
-          if (left <= length) return [node, left];
-          left -= length;
-        }
-        return [container, container.childNodes.length];
-      };
-      const range = document.createRange();
-      range.setStart(...at(from));
-      walker.currentNode = container;
-      range.setEnd(...at(to));
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-      container.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    },
-    { from: start, to: end },
-  );
 }
 
 test.describe("第二步的主要旅程", () => {
@@ -126,7 +100,7 @@ test.describe("第二步的主要旅程", () => {
 
     const per = page.getByRole("textbox", { name: "標籤類型 1" });
     await per.fill("PERSON");
-    await dragSelect(page, 0, 2);
+    await dragSelect(sourceText(page), 0, 2);
     await page.getByRole("button", { name: "PERSON", exact: true }).click();
     await expect(page.getByRole("heading", { name: "已標記清單" })).toBeVisible();
     await expect(page.getByText("(0, 2)")).toBeVisible();
@@ -152,7 +126,7 @@ test.describe("第二步的主要旅程", () => {
     const before = sent.length;
 
     await page.getByRole("textbox", { name: "標籤類型 1" }).fill("機密標籤");
-    await dragSelect(page, 0, 2);
+    await dragSelect(sourceText(page), 0, 2);
     await page.getByRole("button", { name: "機密標籤", exact: true }).click();
     await page.getByRole("button", { name: "positive", exact: true }).click();
     await action(page, "下一步").click();
@@ -221,6 +195,57 @@ test.describe("第二步的版面", () => {
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
   });
+});
+
+test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照原型呈現", () => {
+  /** The first record's text, which every preview but the single label's marks. */
+  const TEXT = "句子 1";
+  const PER = { text: TEXT, type: "PER", color: "var(--data-entity-1)" };
+
+  test("一般作答 chip 是小圓角矩形, 已標記清單的列、徽章與位置, 清單的「刪除」鈕是透明底紅框: the sequence preview", async ({
+    page,
+  }) => {
+    await arrive(page);
+    await reachStepTwo(page, [["序列", "checkbox", "序列標註"]], datasetUpload("array"));
+    await applyConfig(page, SEQUENCE_PREVIEW.config);
+
+    await checkSequencePreview(page, PER);
+  });
+
+  test("較大 chip 與「無法判定」 chip: the single label preview", async ({ page }) => {
+    await arrive(page);
+    await reachStepTwo(page, [["分類", "radio", "單一標籤"]], datasetUpload("array"));
+    await applyConfig(page, SINGLE_OUTPUT.config);
+
+    await checkSingleLabelPreview(page, { label: "退款", color: "var(--data-entity-2)" });
+  });
+
+  test("整合預覽有白底內框, 三元組的「刪除」鈕與清單的相同: the unified preview", async ({
+    page,
+  }) => {
+    await arrive(page);
+    await reachStepTwo(
+      page,
+      [["序列", "checkbox", "實體辨識", "關係識別"]],
+      datasetUpload("array"),
+    );
+    await applyConfig(page, UNIFIED_PREVIEW.config);
+
+    await checkUnifiedPreview(page, PER);
+  });
+
+  for (const [name, payload] of [
+    ["實體辨識", ENTITY_PREVIEW],
+    ["關係識別", RELATION_PREVIEW],
+  ] as const) {
+    test(`四種預覽的原文塊都是淺灰底, 其他預覽沒有白底內框: ${name} alone`, async ({ page }) => {
+      await arrive(page);
+      await reachStepTwo(page, [["序列", "checkbox", name]], datasetUpload("array"));
+      await applyConfig(page, payload.config);
+
+      await checkUnframedSource(page, TEXT);
+    });
+  }
 });
 
 /** Every value of sessionStorage, localStorage and every IndexedDB store, as one text. */

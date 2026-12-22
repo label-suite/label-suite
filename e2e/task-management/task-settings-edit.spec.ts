@@ -17,9 +17,22 @@ import type { Dialog, Page } from "@playwright/test";
 
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
+import { datasetUpload } from "../shared/fixtures/task-new-datasets.ts";
+import {
+  checkMarkedRowContrast,
+  checkNarrowSequencePreview,
+  checkSequencePreview,
+  checkSingleLabelPreview,
+  checkUnframedSource,
+  checkUnifiedPreview,
+  mark,
+  markedRows,
+  measureSequencePreview,
+} from "../shared/label-preview-styles.ts";
 import { breadcrumb, detailUrl, title } from "../shared/task-detail-page.ts";
 import {
   DESKTOP,
+  PHONE,
   activeIndex,
   closeTabAt,
   listUrl,
@@ -29,18 +42,25 @@ import {
   tabs,
   toast,
 } from "../shared/task-list-page.ts";
+import { applyConfig, openNew, reachStepTwo } from "../shared/task-new-page.ts";
 import {
   APPLIED_NOTICE,
   DIALOGUE,
+  ENTITY_PREVIEW,
   FORMAT_LOCKED,
   ITEM_PAIR,
   OUTPUT_COLUMN,
+  PREVIEW_TYPE_NAMES,
+  RELATION_PREVIEW,
   SAMPLE_TEXT,
   SAVED_BASIC,
   SAVED_LABELING,
+  SEQUENCE_PREVIEW,
   SINGLE_OUTPUT,
+  SPAN_SAMPLE_TEXT,
   TWO_OUTPUTS,
   UNAPPLIED_NOTICE,
+  UNIFIED_PREVIEW,
   apiOrigin,
   applyButton,
   cardButton,
@@ -634,6 +654,122 @@ test.describe("the label settings editor", () => {
     await expect(preview).toContainText(SAMPLE_TEXT);
     await expect(preview).toContainText("資料集內容不在平台上，預覽使用範例文本。");
     await expect(preview).not.toContainText(OUTPUT_COLUMN);
+  });
+});
+
+test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照原型呈現", () => {
+  const PER = { text: SPAN_SAMPLE_TEXT, type: "PER", color: "var(--data-entity-1)" };
+
+  /** The label settings editor of a new task made from `payload`, its preview drawn. */
+  async function editPreview(page: Page, payload: TaskPayload): Promise<void> {
+    const task = await leaderWith(page, payload);
+    await openSettings(page, task, "標記設定");
+    await startEdit(page, "標記設定");
+    await expect(page.locator("[data-preview]")).toHaveCount(1);
+  }
+
+  test("一般作答 chip 是小圓角矩形, 已標記清單的列、徽章與位置, 清單的「刪除」鈕是透明底紅框: the sequence preview", async ({
+    page,
+  }) => {
+    await editPreview(page, SEQUENCE_PREVIEW);
+
+    await checkSequencePreview(page, PER);
+  });
+
+  test("較大 chip 與「無法判定」 chip: the single label preview", async ({ page }) => {
+    await editPreview(page, SINGLE_OUTPUT);
+
+    await checkSingleLabelPreview(page, { label: "退款", color: "var(--data-entity-2)" });
+  });
+
+  test("整合預覽有白底內框, 三元組的「刪除」鈕與清單的相同: the unified preview", async ({
+    page,
+  }) => {
+    await editPreview(page, UNIFIED_PREVIEW);
+
+    await checkUnifiedPreview(page, PER);
+  });
+
+  for (const [name, payload, text] of [
+    ["實體辨識", ENTITY_PREVIEW, SPAN_SAMPLE_TEXT],
+    ["關係識別", RELATION_PREVIEW, SAMPLE_TEXT],
+  ] as const) {
+    test(`四種預覽的原文塊都是淺灰底, 其他預覽沒有白底內框: ${name} alone`, async ({ page }) => {
+      await editPreview(page, payload);
+
+      await checkUnframedSource(page, text);
+    });
+  }
+
+  test("新增任務與任務詳情的樣式相同: one configuration computes to the same values on both pages", async ({
+    page,
+  }) => {
+    await editPreview(page, SEQUENCE_PREVIEW);
+    await mark(page, 0, 2, "PER");
+    const detail = await measureSequencePreview(page, "PER");
+    await cardButton(page, "取消").click();
+
+    await openNew(page);
+    await reachStepTwo(page, [["序列", "checkbox", "序列標註"]], datasetUpload("array"));
+    await applyConfig(page, SEQUENCE_PREVIEW.config);
+    await mark(page, 0, 2, "PER");
+
+    expect(await measureSequencePreview(page, "PER")).toEqual(detail);
+  });
+
+  test("深色主題沿用同一組樣式: the same shapes, the dark tokens, and AA contrast on the row", async ({
+    page,
+  }) => {
+    await editPreview(page, SEQUENCE_PREVIEW);
+    await page.getByRole("banner").getByRole("button", { name: "切換為深色模式" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+    await checkSequencePreview(page, PER);
+    await checkMarkedRowContrast(page);
+  });
+
+  test("窄螢幕不破版: at 390 the chips wrap whole and a long mark stays on one line", async ({
+    page,
+  }) => {
+    await editPreview(page, SEQUENCE_PREVIEW);
+    await page.setViewportSize(PHONE);
+
+    await mark(page, 0, 14, "PRODUCT");
+    for (let at = 14; at < 19; at += 1) await mark(page, at, at + 1, "PER");
+
+    await expect(markedRows(page)).toHaveCount(6);
+    await checkNarrowSequencePreview(page, PREVIEW_TYPE_NAMES);
+  });
+
+  test("樣式修正不改行為: 刪除 removes its own mark only, and neither list nor title is drawn without one", async ({
+    page,
+  }) => {
+    await editPreview(page, SEQUENCE_PREVIEW);
+    const listTitle = page.getByRole("heading", { name: "已標記清單" });
+    await expect(listTitle).toHaveCount(0);
+    await mark(page, 0, 2, "PER");
+    await mark(page, 4, 6, "ORG");
+    await expect(markedRows(page)).toHaveCount(2);
+
+    await markedRows(page).first().getByRole("button", { name: "刪除", exact: true }).click();
+
+    await expect(markedRows(page)).toHaveCount(1);
+    await expect(markedRows(page)).toContainText("ORG");
+    await expect(markedRows(page)).toContainText("(4, 6)");
+    await markedRows(page).getByRole("button", { name: "刪除", exact: true }).click();
+    await expect(markedRows(page)).toHaveCount(0);
+    await expect(listTitle).toHaveCount(0);
+  });
+
+  test("樣式修正不改行為: without a triple the unified preview says so and has no 刪除", async ({
+    page,
+  }) => {
+    await editPreview(page, UNIFIED_PREVIEW);
+
+    await expect(page.getByText("（尚無三元組，請從上方新增）")).toBeVisible();
+    await expect(
+      page.locator("[data-preview]").getByRole("button", { name: "刪除", exact: true }),
+    ).toHaveCount(0);
   });
 });
 

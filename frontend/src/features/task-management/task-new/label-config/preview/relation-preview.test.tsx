@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { i18n } from "@/lib/i18n";
+import { plainClasses } from "@/test/plain-classes";
 
 import type { PrefillTriple, PrefillValue } from "../../dataset/prefill-scan";
 import { OPTIONS_EN } from "../../task-new-fixtures.test-helper";
@@ -150,6 +151,40 @@ describe("RelationPreview", () => {
     expect(screen.getByTestId("relation-triple-row")).toHaveTextContent("類型：causes");
   });
 
+  it("三元組的「刪除」鈕與清單的相同: error-outline in 2xs, last in the row and centred beside 類型", () => {
+    render(relation(["causes"]));
+    const row = within(screen.getByTestId("relation-triple-row"));
+    const remove = row.getByRole("button", { name: "刪除" });
+
+    expect(remove).toHaveAttribute("data-variant", "error-outline");
+    expect(remove).toHaveAttribute("data-size", "2xs");
+    const actions = remove.parentElement;
+    if (actions === null) throw new Error("expected the actions' container");
+    expect(within(actions).getAllByRole("button")).toEqual([
+      row.getByRole("button", { name: "類型" }),
+      remove,
+    ]);
+    expect(plainClasses(actions, /^items-/)).toEqual(["items-center"]);
+    expect(actions).toHaveClass("ml-auto", "flex", "gap-(--space-xs)");
+  });
+
+  it("樣式修正不改行為: 類型 and the row look as before", () => {
+    render(relation(["causes"]));
+    const row = screen.getByTestId("relation-triple-row");
+    const type = within(row).getByRole("button", { name: "類型" });
+
+    expect(type).toHaveAttribute("data-variant", "outline");
+    expect(type).toHaveAttribute("data-size", "xs");
+    expect(plainClasses(row, /^(?:bg|border|rounded|p[xy]?)(?:-|$)/)).toEqual([
+      "bg-card",
+      "border",
+      "border-border",
+      "px-(--space-sm)",
+      "py-1",
+      "rounded-(--radius-md)",
+    ]);
+  });
+
   it("shows the prefilled semantic type as the triple's badge", () => {
     render(relation(["causes"], triples({ ...TRIPLE, relationType: "causes" })));
 
@@ -211,6 +246,7 @@ describe("RelationPreview", () => {
 
     expect(screen.queryByTestId("sequence-span")).toBeNull();
     expect(screen.getByText("（尚無三元組，請從上方新增）")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "刪除" })).toBeNull();
     expect(screen.getByRole("button", { name: "E1/Arg1" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Relation" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "E2/Arg2" })).toBeDisabled();

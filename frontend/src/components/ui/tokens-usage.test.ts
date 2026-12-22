@@ -247,6 +247,12 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
     reason: FOCUS_RING_REASON,
   },
   {
+    file: "button.tsx",
+    literal: "border-[1.5px]",
+    reason:
+      "The prototype's delete button of the marked list has a 1.5px border (#1162); there is no border width token.",
+  },
+  {
     file: "breadcrumb.tsx",
     literal: "ring-[3px]",
     reason: FOCUS_RING_REASON,

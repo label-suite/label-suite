@@ -118,7 +118,9 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
  * entity list, a rule, the relation part, then one row with each type's
  * prefixed 「無法判定」 tick (S127). The entity tick clears and disables the
  * whole block, relation part included (S128); the relation tick only the
- * relation part (S129).
+ * relation part (S129). The block has a card frame of its own, the prototype's
+ * `.preview-unified`, which no other preview has; a tick fades what is in the
+ * frame, never the frame.
  */
 export function EntityRelationPreview({ entity, relation }: EntityRelationPreviewProps) {
   const { t } = useTranslation("taskNew");
@@ -138,7 +140,7 @@ export function EntityRelationPreview({ entity, relation }: EntityRelationPrevie
     <section
       aria-label={title}
       data-preview="entity_relation"
-      className="flex flex-col gap-(--space-sm)"
+      className="flex flex-col gap-(--space-sm) rounded-(--radius-md) border border-border bg-card p-(--space-md)"
     >
       <h4 className="text-(length:--text-caption) font-bold text-foreground">{title}</h4>
       <BypassRegion tick={entityTick}>
