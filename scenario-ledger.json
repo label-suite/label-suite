@@ -838,7 +838,7 @@
     {
       "id": "06-01-S77",
       "status": "moved",
-      "issue": 780,
+      "issue": 1229,
       "note": "Annotations, reviews and task membership do not exist yet; moved out of the account-deletion change (#942) to 04-02 review, where all three records exist (maintainer ruling 2026-12-06)."
     },
     {
@@ -895,7 +895,7 @@
     {
       "id": "06-02-S45",
       "status": "moved",
-      "issue": 780,
+      "issue": 1229,
       "note": "Judging writes by the active role needs real workspace review writes; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
     },
     {
@@ -1467,8 +1467,8 @@
     {
       "id": "03-03-S174",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the review load field and the assigned = pending + completed shape with figures 0; the real figures wait for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the review load field and the assigned = pending + completed shape with figures 0; the real figures wait for #1229."
     },
     {
       "id": "03-03-S179",
@@ -1485,20 +1485,20 @@
     {
       "id": "03-03-S184",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the card is read-only with its three columns and position, figures 0; the real figures wait for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the card is read-only with its three columns and position, figures 0; the real figures wait for #1229."
     },
     {
       "id": "03-03-S186",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies both places list the same reviewers from one source, figures 0; matching real figures waits for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies both places list the same reviewers from one source, figures 0; matching real figures waits for #1229."
     },
     {
       "id": "03-03-S187",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-settings-sections.spec.ts verifies the arbiter label in review assignment follows a saved roster at once; the change in load distribution waits for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-settings-sections.spec.ts verifies the arbiter label in review assignment follows a saved roster at once; the change in load distribution waits for #1229."
     },
     {
       "id": "03-03-S188",
@@ -1509,20 +1509,20 @@
     {
       "id": "03-03-S326",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies a removed reviewer leaves the roster; handing back pending reviews and reassigning them wait for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies a removed reviewer leaves the roster; handing back pending reviews and reassigning them wait for #1229."
     },
     {
       "id": "03-03-S344",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the warning and that the disabled reviewer leaves the roster; handing back pending reviews waits for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the warning and that the disabled reviewer leaves the roster; handing back pending reviews waits for #1229."
     },
     {
       "id": "03-03-S345",
       "status": "partial",
-      "issue": 780,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once and restores the roster and arbiter ticks; that returned reviews do not come back waits for #780."
+      "issue": 1229,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once and restores the roster and arbiter ticks; that returned reviews do not come back waits for #1229."
     },
     {
       "id": "03-03-S339",
@@ -2239,6 +2239,114 @@
       "status": "moved",
       "issue": 778,
       "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S324",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S325",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S326",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S327",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S328",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S329",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S330",
+      "status": "moved",
+      "issue": 779,
+      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+    },
+    {
+      "id": "04-02-S331",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S332",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S333",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S334",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S335",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S336",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S337",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S338",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1231); no test yet. #1229 builds submitting a review and the finalized card."
+    },
+    {
+      "id": "04-02-S339",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1231); no test yet. #1229 builds submitting a review and the finalized card."
+    },
+    {
+      "id": "07-01-S50",
+      "status": "moved",
+      "issue": 777,
+      "note": "Handed over by the sidebar change (#720); the previous and next shortcuts exist only once #777 builds the workspace."
+    },
+    {
+      "id": "07-01-S51",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Handed over by the sidebar change (#720); the review shortcuts are listed only once review can be submitted."
     }
   ]
 }
