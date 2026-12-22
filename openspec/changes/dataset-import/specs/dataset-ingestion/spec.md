@@ -80,7 +80,7 @@
 
 ### Requirement: 讀不了的檔案或紀錄整次拒絕
 
-編碼、格式、資料列來源、欄位集合或任一筆紀錄不合規則時，建立 SHALL 回 `400 TASK_CREATE_INVALID`，什麼都不留下。錯誤 SHALL 指出第幾個檔案，和紀錄有關時再指出行序與代碼；MUST NOT 帶檔名、欄位名稱或值。每檔每種代碼至多 20 項，整個回應至多 200 項。
+編碼、格式、資料列來源、欄位集合或任一筆紀錄不合規則時，建立 SHALL 回 `400 TASK_CREATE_INVALID`，什麼都不留下。錯誤 SHALL 指出第幾個檔案，和紀錄有關時再指出行序與代碼；MUST NOT 帶檔名、欄位名稱或值。每檔每種代碼至多 20 項，整個回應至多 200 項。同一個欄位名稱重複出現，SHALL 在來源檔的每一層都拒絕，包含資料列來源以外、包在紀錄外面的物件；那一處沒有紀錄行序，`field` 只指到檔案。
 
 來源：規格 03-02 §上傳資料集 第 10、11 條、§卡控機制、Q6、Q45；api-contract §createTask 錯誤；03-02-S265。
 
@@ -88,6 +88,12 @@
 
 - **WHEN** 第二個檔案的第 7 筆分別是：巢狀物件裡有兩個同名欄位 `CANARY-COL`、數字是 `1e400`、有 101 層
 - **THEN** 三次都回 `400`，`errors` 有 `field` 為 `datasetFiles.1.records.7`、`code` 依序為 `duplicate_field`、`unsupported_number`、`too_deep` 的一項；回應找不到 `CANARY-COL` 與檔名
+- **AND** 沒有任務、資料集、版本、來源檔或附件留下
+
+#### Scenario: 紀錄外面的物件有同名欄位
+
+- **WHEN** 第二個檔案是 `{"CANARY-DUP":1,"CANARY-DUP":2,"data":[{"text":"b"}]}`，資料列來源是 `data`
+- **THEN** 回 `400`，`errors` 有 `field` 為 `datasetFiles.1`、`code` 為 `duplicate_field` 的一項，沒有行序；回應找不到 `CANARY-DUP` 與檔名
 - **AND** 沒有任務、資料集、版本、來源檔或附件留下
 
 #### Scenario: 檔案本身讀不了

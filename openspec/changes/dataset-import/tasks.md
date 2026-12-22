@@ -107,7 +107,7 @@
 - [x] 8.2 在 3.2 的同一個 revision 加上兩個外鍵與替身回合的清理；`TK/models/run_cycles.py`、`run_items.py` 跟著改（D1、D2）。先寫失敗的測試：`tests/integration/test_dataset_migration.py` 加 spec「升級時清掉替身產生的回合」三個 Scenario；`test_annotation_work_schema.py` 加兩個外鍵；直接插入回合的 `tests/support/annotation_work.py`、`tests/integration/annotation_work_rows.py` 先用工廠建一個版本；`test_annotation_work_migration.py`、`test_trial_iaa_result_migration.py`、`test_task_current_cycle_migration.py` 的終點釘在 spec database-migration 寫的那一版；`test_drafts.py` 補 `[05-03-S44]`。校正字典與 ER。驗證：以上兩輪通過、`pnpm check:er`；提交訊息寫明本機升級過的資料庫要重建 [@dba]
 - [x] 8.3 新增 `DS/service/answer_gaps.py`，`TK/service/publication.py` 只在缺答案時加位置與總數。先寫失敗的 `tests/integration/task/test_task_publication_answer_gaps.py`：`[05-03-S20]`、`[05-03-S60]`、`[05-03-S61]`、`[05-03-S62]`、「審核員與標記員拿不到位置」「資料集還沒準備好」；成功的發布與概覽都沒有查詢取到缺答案的筆數與行序。驗證：兩輪通過 [@backend-developer]
 - [x] 8.4 `TK/service/detail.py`、`settings.py` 與它們的 schema 加 `totalItemCount`。先改 `test_task_detail.py`、`test_task_settings_sections_read.py`：spec task-detail「沒有資料集時總筆數是空值」、task-settings 新增的兩個 Scenario、五個儲存端點的回應。`tests/integration/task/test_task_publication_isolation.py` 的 `[03-03-S274]`、`[03-03-S275]` 改用真的受保護紀錄。驗證：兩輪通過 [@backend-developer]
-- [ ] 8.5 「重新產生契約」並補前端測試資料；依實作校正 `backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」。驗證：同 6.10；`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪通過 [@backend-developer]
+- [x] 8.5 「重新產生契約」並補前端測試資料；依實作校正 `backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」。驗證：同 6.10；`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪通過 [@backend-developer]
 
 ## 9. 第四段：E2E 與範例工具
 
@@ -126,8 +126,9 @@
 ## Workflow follow-up
 
 - `acceptance-verifier` 覆蓋 74 條：05-03 的 S01 到 S66、03-02 的 S264、S265、S267、03-03 的 S18、S56、S68、S274、S275。05-03-S22、S23、S57、S58 標「部分驗證」，05-03-S56 標移交，其餘 69 條完整驗。S58 在本單驗摘要碼、紀錄路徑與前處理版本，來源名稱那一段是 05-03-S68，由 #1200 驗。
-- `ops` 移交：05-03-S56 → #770；05-03-S22 的指派與項目 → #777、提交 → #779；05-03-S23、S57 的瀏覽器暫存與截圖、S58 的來源名稱（05-03-S68）→ #1200。03-03-S56 在本單結清，不要和 05-03-S56 弄混。
+- `ops` 移交：05-03-S56 → #1260；05-03-S22 的指派與項目 → #1279、提交 → #779；05-03-S23、S57 的瀏覽器暫存與截圖、S58 的來源名稱（05-03-S68）→ #1200。03-03-S56 在本單結清，不要和 05-03-S56 弄混。
 - `ops` 歸檔前確認 `trial-rounds` 已經歸檔，否則 `dataset-item-source`、`task-publication`、`task-detail` 與 `database-migration` 的 delta 套不上。歸檔後把主規格 `dataset-item-source` 的 Purpose 裡「也包含真實匯入接上之前的替身」那一句拿掉，因為 delta 改不到 Purpose。
 - `ops` 更新 `docs/specs/05-dataset/index.mdx` 與 `docs/specs/03-task-management/index.mdx` 的實作進度。
 - #1200 另外要知道：資料庫只擋同一個版本綁兩個任務，不擋同一個資料集的不同版本；換檔的端點要自己確認。
 - 本單改到 `scripts/tests/` 與 `.github/`，合併前要等 `hooks (macos-latest)`。
+- [ ] `[@backend-developer]` 修補紀錄外面的物件同名欄位（03-02-S265 案例 4）：回 `400`、`field` 為 `datasetFiles.<n>`、`code` 為 `duplicate_field`；測試放共用案例與一個整合測試。
