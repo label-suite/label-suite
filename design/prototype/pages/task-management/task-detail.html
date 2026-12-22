@@ -1887,6 +1887,12 @@
          otherwise refuse to shrink below its child table's min-width:640px
          and force `main` to overflow horizontally (issue singyichen/label-suite#406). */
       .member-entry-card { min-width: 0; }
+      /* E2：抽樣筆數的說明變長，窄螢幕改靠標籤列左緣展開，才不會被畫面右緣切掉。
+         只限本頁；氣泡本體的樣式在 task-config.css，與 task-new 共用。 */
+      #samplingEditForm .field-label-row { position: relative; }
+      #samplingEditForm .tooltip-wrap { position: static; }
+      #samplingEditForm .tooltip-bubble { left: 0; }
+      #samplingEditForm .tooltip-bubble::after { display: none; }
       /* §成員管理 第 21 條（#766 D12）：窄螢幕表格的基準寬度抓在手機附近，一般文字的
          格子可以換行，不靠整列不換行把表格撐到 640px 以上。 */
       .member-table { min-width: 360px; }
@@ -2378,7 +2384,7 @@
       labelIsolationControl: '資料隔離狀態',
       labelIsolationAuditControl: '隔離異動',
       samplingValueLabel: '每回合抽樣筆數',
-      samplingValueHint: '筆數需 >= 1 且 < 資料集總筆數',
+      samplingValueHint: '每回合抽樣筆數要是 1 以上、小於資料集總筆數的整數。試標只抽資料集的一部分。',
       iaaMetricInputLabel: 'IAA 指標（自動選定）',
       iaaNotApplicable: '不適用',
       iaaNotComputableShort: '無法計算',
@@ -2552,7 +2558,8 @@
       riskModalBody: '關掉後，試標與正式標記的資料與結果可能混用，這個影響無法復原。操作者、時間與設定值會寫進異動紀錄。',
       riskCancelBtn: '取消',
       riskConfirmBtn: '關掉隔離',
-      samplingErrorCount: '筆數需 >= 1 且 < 資料集總筆數。',
+      samplingErrorInvalid: '每回合抽樣筆數要是 1 以上的整數。',
+      samplingErrorOutOfRange: '每回合抽樣筆數超出可抽樣的範圍，請調低後再儲存。',
       samplingErrorAgreement: '目標 IAA 需介於 0..1。',
       samplingErrorAgreementTpl: '{type}：目標 IAA 需介於 0..1。',
       samplingResetTag: '已重設為預設值',
@@ -3069,7 +3076,7 @@
       labelIsolationControl: 'Data isolation status',
       labelIsolationAuditControl: 'Isolation changes',
       samplingValueLabel: 'Per-round sample count',
-      samplingValueHint: 'Count must be >= 1 and < total dataset size',
+      samplingValueHint: 'Enter a whole number that is at least 1 and less than the dataset total. A dry run samples only part of the dataset.',
       iaaMetricInputLabel: 'IAA metric (auto-selected)',
       iaaNotApplicable: 'Not applicable',
       iaaNotComputableShort: 'Not computable',
@@ -3242,7 +3249,8 @@
       riskModalBody: 'Once it is off, trial and official data and results may be mixed, and this cannot be undone. The operator, the time and the setting are written to the audit log.',
       riskCancelBtn: 'Cancel',
       riskConfirmBtn: 'Turn off isolation',
-      samplingErrorCount: 'Count must be >= 1 and less than total dataset size.',
+      samplingErrorInvalid: 'Enter a whole number of 1 or more.',
+      samplingErrorOutOfRange: 'The per-round sample count is out of the allowed range. Lower it and save again.',
       samplingErrorAgreement: 'Target IAA must be between 0 and 1.',
       samplingErrorAgreementTpl: '{type}: target IAA must be between 0 and 1.',
       samplingResetTag: 'Reset to default',
@@ -6701,8 +6709,12 @@ function interpolate(template, payload) {
      （outputType）。B5：清空抽樣筆數是 NaN，原本 `NaN < 1` 為 false 而存得進去。 */
   function validateSamplingData(data) {
     var count = Number(data.samplingValue);
-    if (!Number.isInteger(count) || count < 1 || count >= TASK_DATA.datasetTotal) {
-      return { valid: false, field: 'samplingValue', message: t('samplingErrorCount') };
+    /* E2（維護者 2026-12-22）：小於 1、空白與達到總筆數各用一句，和前端語言檔同字面。 */
+    if (!Number.isInteger(count) || count < 1) {
+      return { valid: false, field: 'samplingValue', message: t('samplingErrorInvalid') };
+    }
+    if (count >= TASK_DATA.datasetTotal) {
+      return { valid: false, field: 'samplingValue', message: t('samplingErrorOutOfRange') };
     }
 
     var minAnnotators = Number(data.minAnnotators);

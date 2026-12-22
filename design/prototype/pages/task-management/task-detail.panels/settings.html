@@ -349,7 +349,7 @@
             <label class="field-label" id="samplingValueLabel" for="samplingValue">每回合抽樣筆數</label>
             <span class="tooltip-wrap">
               <button class="field-help-tooltip" id="samplingValueHelp" type="button" aria-label="抽樣筆數規則" aria-describedby="samplingValueHint">?</button>
-              <p class="tooltip-bubble" id="samplingValueHint" role="tooltip">筆數需 >= 1 且 &lt; 資料集總筆數</p>
+              <p class="tooltip-bubble" id="samplingValueHint" role="tooltip">每回合抽樣筆數要是 1 以上、小於資料集總筆數的整數。試標只抽資料集的一部分。</p>
             </span>
           </div>
           <input class="input-number" id="samplingValue" type="text" inputmode="numeric" pattern="[0-9]*" value="10" aria-describedby="samplingError" />
