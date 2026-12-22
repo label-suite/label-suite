@@ -3341,6 +3341,84 @@
       "status": "moved",
       "issue": 773,
       "note": "Added by a spec change (#1257); no test yet. #773 builds the shell of the annotation list and its paging row."
+    },
+    {
+      "id": "04-01-S209",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S210",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S211",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S212",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S213",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S214",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S215",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "04-01-S216",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+    },
+    {
+      "id": "07-01-S104",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1267); no test yet. #773 builds the annotation list the sidebar returns to."
+    },
+    {
+      "id": "02-01-S111",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1267); no test yet. #736 builds the annotator layout of the dashboard."
+    },
+    {
+      "id": "02-01-S112",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1267); no test yet. #736 builds the annotator layout of the dashboard."
+    },
+    {
+      "id": "04-02-S373",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1267); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "03-02-S272",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1267); no test yet. #778 makes the preview count positions by code point, as the workspace does."
     }
   ]
 }

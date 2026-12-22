@@ -651,7 +651,7 @@ const FLOWS: Flow[] = [
     nodes: [
       { id: "s", lane: 0, col: 0, kind: "start", label: [] },
       { id: "n1", lane: 0, col: 0, kind: "action", label: ["按快速", "繼續"] },
-      { id: "n2", lane: 1, col: 1, kind: "system", label: ["找沒提交", "的那一筆"] },
+      { id: "n2", lane: 1, col: 1, kind: "system", label: ["找最新未", "完成那筆"] },
       { id: "n3", lane: 1, col: 2, kind: "decision", label: ["找到", "了？"] },
       { id: "n4", lane: 1, col: 3, kind: "system", end: true, label: ["進標記", "工作區"] },
       { id: "n5", lane: 1, col: 4, kind: "system", exception: true, end: true, label: ["到這個任", "務的清單"] },
@@ -675,8 +675,8 @@ const FLOWS: Flow[] = [
         highlight: ["s", "a0", "n1", "a1", "n2"],
       },
       {
-        title: "系統找這個任務第一筆還沒提交的資料",
-        body: "可能是已儲存的草稿，也可能是還沒開始的那一筆。",
+        title: "系統在他自己那一份裡找最新未完成的那一筆",
+        body: "先找最後一筆待處理，沒有就找最後一筆已儲存，全部已提交就是最後一筆；優先序和標記清單上的快速繼續相同。只看指派給他的資料。",
         scenarios: [],
         ref: "主流程 2",
         highlight: ["a2", "n3"],
@@ -684,14 +684,14 @@ const FLOWS: Flow[] = [
       {
         title: "找到了就帶他進標記工作區",
         body: "帶的是這一個任務、那一筆資料與他的標記員身分。帶給下一頁的清單樣式資訊不由輸出類型推導。流程結束。",
-        scenarios: ["快速繼續開第一筆沒提交的資料", "清單樣式資訊不由輸出類型推導"],
+        scenarios: ["快速繼續開最新未完成的那一筆", "全部已提交時快速繼續開最後一筆", "清單樣式資訊不由輸出類型推導"],
         ref: "主流程 3",
         highlight: ["a3", "n4"],
       },
       {
-        title: "替代：這個任務的資料全部都已提交",
+        title: "替代：這個任務裡沒有任何指派給他的資料",
         body: "改帶他到這個任務的標記清單，不指定某一筆；「快速繼續」照樣可見可按。流程結束。",
-        scenarios: ["全部已提交時快速繼續到清單"],
+        scenarios: ["沒有資料可開時快速繼續到清單"],
         ref: "A1",
         highlight: ["n3", "e1", "n5"],
       },
@@ -704,7 +704,7 @@ const FLOWS: Flow[] = [
       },
       {
         title: "結果：回到的是他按的那一個任務",
-        body: "不是任意一個任務，也不是這個任務的第一筆（除非那一筆正好是第一筆沒提交的）。流程結束。",
+        body: "不是任意一個任務，也不會開到指派給別人的資料。流程結束。",
         scenarios: ["兩個任務輸出類型相同仍各自獨立"],
         ref: "結果",
         highlight: ["n4", "n5"],
