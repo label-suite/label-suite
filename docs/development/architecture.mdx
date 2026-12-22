@@ -376,7 +376,7 @@ Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開�
 
 ## 前端
 
-目錄分 `pages/` 加 `features/`，元件用 shadcn/ui，語意色只來自 `tokens.css`、資料色另來自 `data-palette.css`；權限一律由後端擋。為什麼是單頁應用、為什麼這樣分層、為什麼用 shadcn/ui、為什麼 token 寫一層對照、為什麼只用 Lucide，見 [ADR-005](adr/005-frontend-architecture.mdx)。
+目錄分 `pages/` 加 `features/`，元件用 shadcn/ui，語意色只來自 `tokens.css`、資料色另來自 `data-palette.css`；權限一律由後端擋。為什麼是單頁應用、為什麼這樣分層、為什麼用 shadcn/ui、為什麼 token 寫一層對照、為什麼只用 Lucide、為什麼路由更新不用 React transitions，見 [ADR-005](adr/005-frontend-architecture.mdx)。
 
 | 面向 | 做法 |
 | :--- | :--- |
@@ -546,6 +546,7 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 評估後不採用 React Router 的 transitions，維持 `useTransitions={false}`（主 session 依維護者當天的授權決定；理由見 [ADR-005 D7](adr/005-frontend-architecture.mdx#d7-路由更新不用-react-transitions)） | 2026-12-11 先關閉、是否採用另行評估的暫時做法 | [#1042](https://github.com/label-suite/label-suite/issues/1042) |
 | 2026-12-16 | 公開入口的 Nginx 對建立任務放寬請求大小到 410 MiB 且不暫存請求，部署文件記下上限與邊緣代理的配合（[§部署與維運](#部署與維運)） | Nginx 對 `/api/v1/` 沿用預設 1 MiB，帶大附件的建立在部署環境被擋下 | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-16 | 項目對輸入的 span 與三元組帶位置的兩端另帶段落編號 `segment`（[§任務設定](#任務設定input_type-加-outputs)） | 項目對的 span 位置一律算在第一個輸入欄位的暫時做法 | [#1079](https://github.com/label-suite/label-suite/issues/1079) |
 | 2026-12-15 | 任務設定的片段表：關係識別補回 `source_output`（只在實體辨識與關係識別同時選時由平台寫入）；`multi_label` 寫明階層樹的三個上限（[§任務設定](#任務設定input_type-加-outputs)） | 2026-12-12 的校正拿掉了關係識別的 `source_output`，第二步的實體來源宣告要用它 | [#761](https://github.com/label-suite/label-suite/issues/761) |
