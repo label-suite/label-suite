@@ -1695,8 +1695,11 @@
    * Conditions 1-4 are live. A missing signal is NEVER read as satisfied
    * ("missing data is not completion"): a condition is satisfied only when
    * its signal is explicitly `true` (1, 2, 3) or exactly `0` (4).
-   * Counts (reviewUnfinalizedCount, disputedUnitCount) are passthrough
+   * Counts (unsubmittedCount, reviewUnfinalizedCount, disputedUnitCount) are passthrough
    * display data for the caller's messages.
+   *
+   * `unassignedCount` (trial only, §試標完成條件 第 1 條) blocks when the caller
+   * passes a count above 0; the official run has no such condition.
    *
    * Condition 5 (issue singyichen/label-suite#1141): quality metrics ready only blocks when the
    * caller passes `qualityMetricsReady === false`; task-detail.html derives it
@@ -1704,7 +1707,10 @@
   function getTaskCompletionBlockers(context) {
     context = context || {};
     var blockers = [];
-    if (context.submissionComplete !== true) blockers.push({ code: 'submission_incomplete' });
+    if (context.unassignedCount > 0) blockers.push({ code: 'unassigned_assignments', count: context.unassignedCount });
+    if (context.submissionComplete !== true) {
+      blockers.push({ code: 'submission_incomplete', count: context.unsubmittedCount });
+    }
     if (context.reviewFinalized !== true) {
       blockers.push({ code: 'review_pending', count: context.reviewUnfinalizedCount });
     }
