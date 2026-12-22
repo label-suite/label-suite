@@ -300,6 +300,18 @@
       display: none;
     }
     .inline-error.show { display: block; }
+    /* 引擎欄位與 #errSchema 等處用的錯誤樣式；值同 task-new.html。這一頁原本漏了這兩條，
+       錯誤不是紅字，收起時舊字還留在畫面上。 */
+    .field-error-msg { font-size: 12px; color: var(--color-error); margin-top: 4px; display: none; overflow-wrap: anywhere; }
+    .field-error-msg.show { display: block; }
+    /* 彙總：每個原因一行。 */
+    #errSchema { white-space: pre-line; }
+    #schemaFields .entity-name-input.error,
+    #schemaFields .tag-input-wrap.error,
+    #schemaFields .taxonomy-tree.error,
+    #schemaFields .add-row-btn.error { border-color: var(--color-error); }
+    /* 階層標籤的原因改由欄位下方那一行寫，樹裡引擎自己的同一句收起來。 */
+    #schemaFields .taxonomy-tree.error .field-error { display: none; }
 
     .summary-box {
       border: 1px solid var(--color-border);
@@ -2359,6 +2371,11 @@
       errEvidenceFieldMissing: 'Evidence 欄位「{col}」有 {n} 筆缺值，請更換欄位或修正資料後重新上傳',
       errSchemaRequired: '請完成所有必填欄位',
       errTextMaxLength: '「{field}」不可超過 {max} 字',
+      errDimensionMinMax: '「{name}」的最小值要小於最大值',
+      errDimensionStepPositive: '「{name}」的間距要大於 0',
+      errDimensionStepTooLarge: '「{name}」的間距不能大於最大值與最小值的差（{range}）',
+      errDimensionListEmpty: '{name}至少要有一個維度',
+      unnamedDimension: '未命名維度',
       settingsEditBtn: '編輯',
       settingsSaveBtn: '儲存',
       settingsCancelBtn: '取消',
@@ -3080,6 +3097,11 @@
       errEvidenceFieldMissing: 'Evidence field "{col}" has {n} empty rows. Choose another field or fix the dataset and re-upload',
       errSchemaRequired: 'Please complete all required fields',
       errTextMaxLength: '"{field}" cannot exceed {max} characters',
+      errDimensionMinMax: 'The minimum of "{name}" must be less than its maximum.',
+      errDimensionStepPositive: 'The step of "{name}" must be greater than 0.',
+      errDimensionStepTooLarge: 'The step of "{name}" cannot be greater than the difference between its maximum and minimum ({range}).',
+      errDimensionListEmpty: '{name} needs at least one dimension.',
+      unnamedDimension: 'Unnamed dimension',
       settingsEditBtn: 'Edit label settings',
       settingsSaveBtn: 'Save',
       settingsCancelBtn: 'Cancel',
@@ -6364,6 +6386,7 @@ function interpolate(template, payload) {
     if (state.settingsEditMode) {
       renderTemplateBtns();
       renderSchemaFields();
+      validateLabelingEdit();
     }
     if (state.overviewEditMode) {
       initTaskTypeChips();
@@ -9198,6 +9221,7 @@ function interpolate(template, payload) {
         ensureTaskConfigSeeded();
         renderTemplateBtns();
         renderSchemaFields();
+        validateLabelingEdit();
       }
       return;
     }
@@ -9235,48 +9259,172 @@ function interpolate(template, payload) {
 
   /* §設定分頁 第 21 條（#764 第 9 條）：標記設定的檢查和新增任務第二步相同——每個輸出
      類型的必填欄位都要填（標籤清空不能存），文字欄位不超過上限，階層標籤合法且
-     預選數不超過上限。條件與訊息照抄 task-new.html 的 validateStep2()。 */
-  function validateLabelingEdit() {
-    var ok = true;
-    var schemaErrMsg = '';
+     預選數不超過上限，維度的最小值小於最大值、間距大於 0 且不大於兩者的差（規格 03-02
+     Q33，#1159）。凍結頁 task-new.html 沒有維度的檢查，規則只寫在這一頁，不放進共用引擎。
+     每一項是 { outKey, fieldKey, message }；維度另帶 index 與 part，清單另帶 items（出錯的列）。 */
+  function collectDimensionProblems(outKey, settings, cfg) {
+    var isMultiple = settings.mode === 'multiple';
+    var problems = [];
+    var dimensions = isMultiple ? cfg[settings.collectionKey] : [{
+      name: cfg[settings.nameKey], min: cfg[settings.minKey], max: cfg[settings.maxKey], step: cfg[settings.stepKey]
+    }];
+    if (!Array.isArray(dimensions) || !dimensions.length) {
+      return [{ outKey: outKey, isDimension: true, message: interpolate(t('errDimensionListEmpty'), { name: getOutputTypeDisplayLabel(outKey) }) }];
+    }
+    dimensions.forEach(function(dimension, index) {
+      var add = function(part, key, params) {
+        problems.push({ outKey: outKey, isDimension: true, index: index, part: part, message: interpolate(t(key), params) });
+      };
+      var isNumber = function(part) { return typeof dimension[part] === 'number' && Number.isFinite(dimension[part]); };
+      var hasName = typeof dimension.name === 'string' && Boolean(dimension.name.trim());
+      var name = hasName ? dimension.name : t('unnamedDimension');
+      if (!hasName) add('name', 'errSchemaRequired');
+      ['min', 'max', 'step'].forEach(function(part) { if (!isNumber(part)) add(part, 'errSchemaRequired'); });
+      var hasRange = isNumber('min') && isNumber('max');
+      if (hasRange && dimension.min >= dimension.max) add('min', 'errDimensionMinMax', { name: name });
+      if (!isNumber('step')) return;
+      /* 小數相減有尾差（0.3 − 0.1），先收掉再比，免得剛好等於範圍的間距被擋。 */
+      var range = hasRange ? Number((dimension.max - dimension.min).toPrecision(12)) : 0;
+      if (dimension.step <= 0) add('step', 'errDimensionStepPositive', { name: name });
+      else if (range > 0 && dimension.step > range) add('step', 'errDimensionStepTooLarge', { name: name, range: range });
+    });
+    return problems;
+  }
+
+  function collectLabelingProblems() {
+    var problems = [];
     state.selectedOutputTypes.forEach(function(outKey) {
       var outReg = OUTPUT_TYPE_REGISTRY[outKey];
       if (!outReg) return;
       var cfg = state.outputConfigs[outKey] || {};
+      var dimensionKeys = getDimensionFieldKeys(outReg);
+      if (outReg.dimensionSettings) problems = problems.concat(collectDimensionProblems(outKey, outReg.dimensionSettings, cfg));
       outReg.fields.forEach(function(f) {
-        if (!f.required) return;
+        if (!f.required || dimensionKeys.indexOf(f.key) >= 0) return;
         var val = getOutputConfigFieldValue(cfg, f);
-        if (f.type === 'tag-list') { if (!val || val.length === 0) ok = false; }
-        else if (f.type === 'entity-list') { if (!val || val.length === 0 || val.some(function(e) { return !e.name.trim(); })) ok = false; }
+        var add = function(fieldKey, message, items) {
+          problems.push({ outKey: outKey, fieldKey: fieldKey, message: message, items: items });
+        };
+        if (f.type === 'tag-list') { if (!val || val.length === 0) add(f.key, t('errSchemaRequired')); }
+        else if (f.type === 'entity-list') {
+          var blank = [];
+          (val || []).forEach(function(e, i) { if (!e.name.trim()) blank.push(i); });
+          if (!val || !val.length || blank.length) add(f.key, t('errSchemaRequired'), blank);
+        }
         else if (f.type === 'taxonomy-tree') {
           var check = validateTaxonomyNodes(val);
-          if (!check.valid) { ok = false; return; }
+          /* 引擎畫預覽時會把清空的名稱用 ID 補回設定值，所以空白要看樹裡的輸入框。 */
+          var hasBlankNode = Array.prototype.some.call(
+            document.querySelectorAll('#schemaFields .output-accordion[data-output-key="' + outKey + '"] .taxonomy-node-input'),
+            function(input) { return !input.value.trim(); });
+          if (check.valid && hasBlankNode) check = validateTaxonomyNodes([{ id: '', name: '' }]);
+          if (!check.valid) { add(f.key, check.error); return; }
           var maxSel = Number(cfg.max_selections) || 0;
           if (maxSel > 0) {
             var dataPaths = readTaxonomyDataPaths(outKey, check.entries);
             if (dataPaths.paths.length > maxSel) {
-              ok = false;
               var fieldName = getOutputFieldName(outKey) || 'output';
-              schemaErrMsg = state.lang === 'en'
+              add('max_selections', state.lang === 'en'
                 ? 'Row 1 field "' + fieldName + '" preselects ' + dataPaths.paths.length + ' labels, exceeding max selections (' + maxSel + '). Adjust the data or the limit.'
-                : '資料列 1 的欄位「' + fieldName + '」預選 ' + dataPaths.paths.length + ' 個標籤，超過最多可選數量（' + maxSel + '），請調整資料或上限。';
+                : '資料列 1 的欄位「' + fieldName + '」預選 ' + dataPaths.paths.length + ' 個標籤，超過最多可選數量（' + maxSel + '），請調整資料或上限。');
             }
           }
         }
         else if (f.type === 'text') {
-          if (typeof val !== 'string' || !val.trim()) {
-            ok = false;
-          } else if (f.maxLength != null && val.trim().length > f.maxLength) {
-            ok = false;
-            if (!schemaErrMsg) {
-              schemaErrMsg = t('errTextMaxLength').replace('{field}', f[state.lang] || f.zh || f.key).replace('{max}', f.maxLength);
-            }
+          if (typeof val !== 'string' || !val.trim()) add(f.key, t('errSchemaRequired'));
+          else if (f.maxLength != null && val.trim().length > f.maxLength) {
+            add(f.key, t('errTextMaxLength').replace('{field}', f[state.lang] || f.zh || f.key).replace('{max}', f.maxLength));
           }
         }
       });
     });
-    showFieldError('errSchema', !ok, schemaErrMsg || t('errSchemaRequired'));
-    return ok;
+    return problems;
+  }
+
+  /* 引擎把這幾個欄位畫成維度卡片，不是一般欄位。 */
+  function getDimensionFieldKeys(outReg) {
+    var settings = outReg.dimensionSettings;
+    if (!settings) return [];
+    return settings.mode === 'multiple'
+      ? [settings.collectionKey]
+      : [settings.nameKey, settings.minKey, settings.maxKey, settings.stepKey];
+  }
+
+  /* 出錯的欄位在引擎畫好的面板裡的位置：host 是錯誤寫在它最後的容器，controls 是要標示
+     錯誤的控制項。直接從畫好的面板找，不必改共用引擎。 */
+  function findLabelingProblemTarget(problem) {
+    var body = document.querySelector('#schemaFields .output-accordion[data-output-key="' + problem.outKey + '"] .output-accordion-body');
+    if (!body) return null;
+    var toList = function(nodes) { return Array.prototype.slice.call(nodes); };
+    if (problem.isDimension) {
+      if (problem.part) {
+        var card = body.querySelectorAll('.regression-dimension-settings-card')[problem.index];
+        var input = card && card.querySelector('[data-testid="regression-dimension-' + problem.part + '-input"]');
+        return input ? { host: input.closest('.form-field'), controls: [input] } : null;
+      }
+      var list = body.querySelector('.regression-dimension-settings-list');
+      return list ? { host: list, controls: toList(list.querySelectorAll('.add-row-btn')) } : null;
+    }
+    var outReg = OUTPUT_TYPE_REGISTRY[problem.outKey];
+    var dimensionKeys = getDimensionFieldKeys(outReg);
+    var position = outReg.fields.filter(function(f) { return dimensionKeys.indexOf(f.key) < 0; })
+      .findIndex(function(f) { return f.key === problem.fieldKey; });
+    var host = toList(body.children).filter(function(node) { return node.classList.contains('form-field'); })[position];
+    if (!host) return null;
+    var rows = host.querySelectorAll('.entity-row .entity-name-input');
+    if (problem.items && problem.items.length) return { host: host, controls: problem.items.map(function(i) { return rows[i]; }) };
+    return { host: host, controls: toList(host.querySelectorAll('.taxonomy-tree, .tag-new-input, .entity-name-input, .add-row-btn:not(.taxonomy-add-root)')).slice(0, 1) };
+  }
+
+  var LABELING_FIELD_ERROR_ID = 'labelingFieldError';
+
+  function clearLabelingFieldErrors() {
+    document.querySelectorAll('#schemaFields [data-labeling-error]').forEach(function(control) {
+      (control.closest('.tag-input-wrap') || control).classList.remove('error');
+      control.removeAttribute('aria-invalid');
+      control.removeAttribute('data-labeling-error');
+      var kept = (control.getAttribute('aria-describedby') || '').split(' ').filter(function(id) {
+        return id && id.indexOf(LABELING_FIELD_ERROR_ID) !== 0;
+      });
+      if (kept.length) control.setAttribute('aria-describedby', kept.join(' '));
+      else control.removeAttribute('aria-describedby');
+    });
+    document.querySelectorAll('#schemaFields [data-testid="labeling-field-error"]').forEach(function(node) { node.remove(); });
+  }
+
+  /* 規格 03-02 Q34（#1159）：每一個原因寫兩處——出錯的欄位下方，和面板最下方的彙總
+     （相同的原因在彙總只寫一次）。改設定時由 revalidateCurrentStep() 即時重跑。 */
+  function validateLabelingEdit() {
+    var problems = collectLabelingProblems();
+    clearLabelingFieldErrors();
+    /* 樹裡引擎自己的那一句只在重畫時更新，改好之後會留著舊字；資料集帶進來的錯誤（_taxonomyError）不動。 */
+    document.querySelectorAll('#schemaFields .taxonomy-tree .field-error').forEach(function(node) {
+      var outKey = node.closest('.output-accordion').getAttribute('data-output-key');
+      if (!(state.outputConfigs[outKey] || {})._taxonomyError) node.remove();
+    });
+    problems.forEach(function(problem, i) {
+      var target = findLabelingProblemTarget(problem);
+      if (!target) return;
+      var error = document.createElement('div');
+      error.className = 'field-error-msg show';
+      error.id = LABELING_FIELD_ERROR_ID + '-' + i;
+      error.setAttribute('data-testid', 'labeling-field-error');
+      error.textContent = problem.message;
+      target.host.appendChild(error);
+      target.controls.forEach(function(control) {
+        (control.closest('.tag-input-wrap') || control).classList.add('error');
+        control.setAttribute('data-labeling-error', '');
+        /* 清單是空的時候標在「新增」按鈕上；按鈕沒有 aria-invalid 這個狀態。 */
+        if (control.tagName !== 'BUTTON') control.setAttribute('aria-invalid', 'true');
+        var described = control.getAttribute('aria-describedby');
+        control.setAttribute('aria-describedby', (described ? described + ' ' : '') + error.id);
+      });
+    });
+    var messages = problems.map(function(problem) { return problem.message; });
+    showFieldError('errSchema', messages.length > 0, messages.filter(function(message, i) {
+      return messages.indexOf(message) === i;
+    }).join('\n'));
+    return !problems.length;
   }
 
   function saveSettingsEdit() {
