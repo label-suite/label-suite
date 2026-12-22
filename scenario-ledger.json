@@ -3419,6 +3419,12 @@
       "status": "moved",
       "issue": 778,
       "note": "Added by a spec change (#1267); no test yet. #778 makes the preview count positions by code point, as the workspace does."
+    },
+    {
+      "id": "05-02-S214",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its auxiliary metrics."
     }
   ]
 }
