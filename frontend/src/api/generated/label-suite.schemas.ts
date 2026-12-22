@@ -1881,7 +1881,8 @@ export const TaskViewerDataRolesItem = {
  *         reviewer, annotator), without repeats; never empty.
  *     can_edit_settings: Whether the caller may edit the task's settings.
  *     can_manage_members: Whether the caller may manage the task's members and roles.
- *     can_manage_lifecycle: Whether the caller may move the task to its next stage.
+ *     can_manage_lifecycle: Whether the caller leads the task, so may move it to its next
+ *         stage; whether that is possible now is part of the task's overview.
  */
 export interface TaskViewerData {
   canEditSettings: boolean;
@@ -1899,10 +1900,13 @@ export interface TaskViewerData {
  *     status: The task status.
  *     annotation_stage: The annotation stage derived from the status; ``None`` for a
  *         draft.
+ *     current_round_no: The latest dry-run round of the current publication cycle, or
+ *         ``None`` when there is none.
  *     viewer: The caller's own roles and permissions in the task.
  */
 export interface TaskDetailData {
   annotationStage: TaskDetailDataAnnotationStage;
+  currentRoundNo: number | null;
   id: string;
   name: string;
   status: TaskDetailDataStatus;
@@ -2451,6 +2455,226 @@ export interface TaskOutputTypeCatalogDataResponse {
   traceId: string;
 }
 
+export type TaskOverviewDataStatus = typeof TaskOverviewDataStatus[keyof typeof TaskOverviewDataStatus];
+
+
+export const TaskOverviewDataStatus = {
+  draft: 'draft',
+  dry_run_in_progress: 'dry_run_in_progress',
+  waiting_iaa_confirmation: 'waiting_iaa_confirmation',
+  official_run_in_progress: 'official_run_in_progress',
+  completed: 'completed',
+} as const;
+
+export type TaskPublicationConditionDataKey = typeof TaskPublicationConditionDataKey[keyof typeof TaskPublicationConditionDataKey];
+
+
+export const TaskPublicationConditionDataKey = {
+  annotators: 'annotators',
+  reviewers: 'reviewers',
+  nonArbiterReviewers: 'nonArbiterReviewers',
+  officialPoolAfterSampling: 'officialPoolAfterSampling',
+  officialPool: 'officialPool',
+  iaaComputed: 'iaaComputed',
+  datasetReady: 'datasetReady',
+} as const;
+
+/**
+ * One condition of a publication, met or not.
+ *
+ * Attributes:
+ *     key: Which condition it is.
+ *     met: Whether it holds now.
+ *     required: The number needed, or ``None`` when the condition has none.
+ *     actual: The number there is now, or ``None`` when there is none or it is unknown.
+ */
+export interface TaskPublicationConditionData {
+  actual: number | null;
+  key: TaskPublicationConditionDataKey;
+  met: boolean;
+  required: number | null;
+}
+
+export type TaskPublicationOptionDataKind = typeof TaskPublicationOptionDataKind[keyof typeof TaskPublicationOptionDataKind];
+
+
+export const TaskPublicationOptionDataKind = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+/**
+ * A publication the task's status allows now, with every condition it needs.
+ *
+ * Attributes:
+ *     kind: The next dry-run round, or the official run.
+ *     item_count: How many items it would hold; ``None`` when that is not known.
+ *     revision_notes_required: Whether it needs revision notes.
+ *     arbiter_missing: Whether the review roster has no active arbiter; a warning that
+ *         never prevents publishing.
+ *     can_publish: Whether every condition is met.
+ *     conditions: Every condition in a fixed order, the met ones included.
+ */
+export interface TaskPublicationOptionData {
+  arbiterMissing: boolean;
+  canPublish: boolean;
+  conditions: TaskPublicationConditionData[];
+  itemCount: number | null;
+  kind: TaskPublicationOptionDataKind;
+  revisionNotesRequired: boolean;
+}
+
+export type TaskTrialRoundDataIaaStatus = typeof TaskTrialRoundDataIaaStatus[keyof typeof TaskTrialRoundDataIaaStatus] | null;
+
+
+export const TaskTrialRoundDataIaaStatus = {
+  pending: 'pending',
+  failed: 'failed',
+  computed: 'computed',
+  uncomputable: 'uncomputable',
+} as const;
+
+/**
+ * One dry-run round of any of the task's publication cycles.
+ *
+ * Attributes:
+ *     cycle_no: The publication cycle it belongs to, from 1.
+ *     round_no: Its number within the cycle, from 1.
+ *     item_count: How many items it drew.
+ *     annotators_per_item: How many annotators each item was assigned to.
+ *     completed_at: When it ended (UTC); ``None`` while it is still being annotated.
+ *     iaa_status: How far its agreement is; ``None`` until the round ends. It says
+ *         neither the value nor whether a threshold was met.
+ */
+export interface TaskTrialRoundData {
+  annotatorsPerItem: number;
+  completedAt: string | null;
+  cycleNo: number;
+  iaaStatus: TaskTrialRoundDataIaaStatus;
+  itemCount: number;
+  roundNo: number;
+}
+
+/**
+ * A task's rounds, its item counts and what can be published next.
+ *
+ * Attributes:
+ *     status: The task status.
+ *     current_cycle_no: The current publication cycle; ``None`` for a draft and the last
+ *         one for a completed task.
+ *     current_round_no: The latest round of the current cycle, or ``None``.
+ *     next_round_no: The number the next dry-run round would get; ``None`` once no
+ *         further round can follow.
+ *     total_item_count: How many items the dataset holds; ``None`` without a dataset.
+ *     used_trial_item_count: How many items the current cycle's rounds drew; ``None``
+ *         for a draft.
+ *     official_pool_item_count: How many items the rounds left for the official run;
+ *         ``None`` for a draft or without a dataset.
+ *     rounds: Every round, earlier cycles included, by cycle and round number.
+ *     publications: What can be published now, for a caller who leads the task; ``None``
+ *         for everyone else. A draft has one entry, a task awaiting confirmation has the
+ *         official run and then the next round, and any other status has none.
+ */
+export interface TaskOverviewData {
+  currentCycleNo: number | null;
+  currentRoundNo: number | null;
+  nextRoundNo: number | null;
+  officialPoolItemCount: number | null;
+  publications: TaskPublicationOptionData[] | null;
+  rounds: TaskTrialRoundData[];
+  status: TaskOverviewDataStatus;
+  totalItemCount: number | null;
+  usedTrialItemCount: number | null;
+}
+
+export interface TaskOverviewDataResponse {
+  code: string;
+  data: TaskOverviewData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type TaskPublicationCreateKind = typeof TaskPublicationCreateKind[keyof typeof TaskPublicationCreateKind];
+
+
+export const TaskPublicationCreateKind = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+/**
+ * What changed since the previous round; stored as sent and returned by no response.
+ *
+ * Attributes:
+ *     prior_round_findings: What the previous round showed.
+ *     guideline_change_summary: What changed in the guideline, or ``None`` when nothing
+ *         did.
+ *     no_change_reason: Why the guideline did not change; any value but ``None`` says it
+ *         did not.
+ */
+export interface TaskRevisionNotes {
+  guidelineChangeSummary: string | null;
+  noChangeReason: string | null;
+  priorRoundFindings: string;
+}
+
+/**
+ * One publication; every field is required.
+ *
+ * Attributes:
+ *     kind: Publish the next dry-run round, or start the official run.
+ *     latest_round_no: The task's latest round as the caller last read it, or ``None``
+ *         for a draft.
+ *     revision_notes: The notes a second or later round needs; ``None`` for the first
+ *         round and the official run.
+ */
+export interface TaskPublicationCreate {
+  kind: TaskPublicationCreateKind;
+  latestRoundNo: number | null;
+  revisionNotes: TaskRevisionNotes | null;
+}
+
+export type TaskPublicationDataKind = typeof TaskPublicationDataKind[keyof typeof TaskPublicationDataKind];
+
+
+export const TaskPublicationDataKind = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+/**
+ * What one publication created; a repeat of the same request returns the same.
+ *
+ * Attributes:
+ *     kind: Which of the two was published.
+ *     cycle_no: The task's publication cycle, from 1; a new one starts after the task
+ *         goes back to draft.
+ *     round_no: The round within the cycle, from 1; ``None`` for the official run.
+ *     item_count: How many items it holds.
+ *     annotators_per_item: How many annotators each item was assigned to; 1 for the
+ *         official run.
+ *     published_at: When it was published (UTC).
+ */
+export interface TaskPublicationData {
+  annotatorsPerItem: number;
+  cycleNo: number;
+  itemCount: number;
+  kind: TaskPublicationDataKind;
+  publishedAt: string;
+  roundNo: number | null;
+}
+
+export interface TaskPublicationDataResponse {
+  code: string;
+  data: TaskPublicationData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
 /**
  * One active reviewer who can be put on the roster; never an Email.
  *
@@ -2565,6 +2789,8 @@ export interface TaskRoleSummaryDataResponse {
  *
  * Attributes:
  *     sampling_value: Records sampled per round.
+ *     latest_round_item_count: How many items the latest round of the current publication
+ *         cycle drew; ``None`` for a draft.
  *     min_annotators: The fewest annotators per record, at least 2.
  *     isolation_enabled: Whether data isolation is on.
  *     isolation_last_change: The last change of isolation, or ``None`` when it never
@@ -2575,6 +2801,7 @@ export interface TaskSamplingData {
   agreementThresholds: TaskAgreementThresholdData[];
   isolationEnabled: boolean;
   isolationLastChange: TaskIsolationChangeData | null;
+  latestRoundItemCount: number | null;
   minAnnotators: number;
   samplingValue: number;
 }
@@ -2915,6 +3142,11 @@ export const GetTaskMemberSearchTaskRole = {
   reviewer: 'reviewer',
   annotator: 'annotator',
 } as const;
+
+export type CreateTaskPublicationHeaders = {
+  /** The same UUID for every send of one publication. */
+  'Idempotency-Key': string;
+};
 
 export type ListUsersParams = {
   /** Part of the name or the Email. */

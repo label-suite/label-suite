@@ -62,6 +62,7 @@ export function taskData({
     name,
     status,
     annotationStage: STAGES[status],
+    currentRoundNo: null,
     viewer: {
       roles,
       canEditSettings: leader,

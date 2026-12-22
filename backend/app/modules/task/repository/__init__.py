@@ -44,6 +44,7 @@ from app.modules.task.repository.rosters import (
     RosterEntry,
     RosterRow,
 )
+from app.modules.task.repository.rounds import CurrentCycle, LatestRound, TrialRoundRepository
 from app.modules.task.repository.sections import (
     ISOLATION_CHANGED,
     GuidelineRow,
@@ -61,6 +62,7 @@ __all__ = [
     "AnnotationRecordRow",
     "AnnotationWorkRepository",
     "AsyncIaaJobRepository",
+    "CurrentCycle",
     "ISOLATION_CHANGED",
     "IaaJobContext",
     "IaaJobRepository",
@@ -68,6 +70,7 @@ __all__ = [
     "IaaResultValues",
     "IaaRunRow",
     "LIKE_ESCAPE",
+    "LatestRound",
     "MemberPage",
     "MemberRow",
     "GuidelineRow",
@@ -92,6 +95,7 @@ __all__ = [
     "TaskScope",
     "TaskSettingsRepository",
     "TaskSettingsRow",
+    "TrialRoundRepository",
     "active_membership",
     "leads_task",
 ]

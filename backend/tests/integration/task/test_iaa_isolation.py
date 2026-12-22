@@ -1,11 +1,12 @@
 """An annotator reaches nothing about the IAA computation (design D10; Hard Rule 6).
 
-Spec ``iaa-calculation`` "標記員取不到計算狀態與結果". The computation adds no endpoint, so what
-is guarded is that the existing ones gain nothing: the same annotator reads every task and
-dashboard endpoint before and after the rounds exist, and the exported document is searched
-by name. Only names are searched, never the whole text: the status value
-``waiting_iaa_confirmation`` was there before and stays. Each search is also run on a sample
-that holds ``iaaStatus``, to show that it can fail.
+Spec ``iaa-calculation`` "計算狀態只給專案負責人與審核員". The one place that carries a round's
+computation status is the overview, which an annotator and a non-member are refused. The
+other endpoints gain nothing: the same annotator reads every task and dashboard endpoint
+before and after the rounds exist, and the exported document is searched by name. Only
+names are searched, never the whole text: the status value ``waiting_iaa_confirmation`` is
+no leak. Each search is also run on a sample that holds ``iaaStatus``, to show that it can
+fail.
 """
 
 import json
@@ -22,7 +23,7 @@ from app.core.celery_app import LabelSuiteCelery, worker_session
 from app.modules.task.iaa_calculation import PermanentIaaError
 from app.modules.task.iaa_calculators import IaaCalculatorSelector
 from app.modules.task.service import IaaComputationService
-from app.scripts.export_openapi import DEFAULT_OUTPUT, main
+from app.scripts.export_openapi import main
 from tests.conftest import make_test_database_settings
 from tests.support.browser import Browser
 from tests.support.iaa import (
@@ -36,6 +37,7 @@ from tests.support.iaa import (
     value,
     worker_app,
 )
+from tests.support.publications import overview_path
 from tests.support.task_list import Role, set_task_cell, sign_in
 
 pytestmark = pytest.mark.integration
@@ -109,6 +111,7 @@ async def test_an_annotator_reads_the_same_fields_with_and_without_computed_roun
         *(Role(task_id, role) for task_id in task_ids for role in ("annotator", "reviewer")),
     )
     before = [await _read_all(reader, task_ids) for reader in (annotator, both)]
+    outsider = await sign_in(client, account_db, "o@example.com")
     details = [f"/api/v1/tasks/{task_id}" for task_id in task_ids]
     assert [before[0][path][0] for path in (*SHARED_READS, *details)] == [200] * 4 + [403] * 3
     assert {status for status, _ in before[1].values()} == {200}
@@ -129,6 +132,19 @@ async def test_an_annotator_reads_the_same_fields_with_and_without_computed_roun
     assert "0.8231" in json.dumps(states[0].result.payload if states[0].result else None)
 
     assert [await _read_all(reader, task_ids) for reader in (annotator, both)] == before
+    for task_id in task_ids:
+        await _refused_overview(annotator, task_id, 403)
+        await _refused_overview(outsider, task_id, 404)
+
+
+async def _refused_overview(reader: Browser, task_id: uuid.UUID, status: int) -> None:
+    """Assert the overview answers ``reader`` with ``status`` and nothing about the rounds."""
+    response = await reader.request("GET", overview_path(task_id))
+    assert response.status_code == status, response.text
+    assert response.json()["data"] is None
+    for text in FORBIDDEN_TEXT:
+        assert text not in response.text
+    assert _names_iaa(_field_paths(response.json())) == []
 
 
 async def _computed(
@@ -176,25 +192,19 @@ def _document_names(document: dict[str, Any]) -> list[str]:
     return names
 
 
-def _operations(document: dict[str, Any]) -> set[tuple[str, str]]:
-    return {(path, method) for path, item in document["paths"].items() for method in item}
-
-
-def test_the_exported_document_gains_no_path_and_names_no_iaa(tmp_path: Path) -> None:
-    """Scenario: 介面描述沒有新增路徑也沒有 iaa 欄位.
-
-    The committed document is the version from before this ability: the change leaves it
-    byte for byte as it was, which its contract check compares with git.
-    """
+def test_the_exported_document_names_the_status_of_a_round_and_nothing_else(
+    tmp_path: Path,
+) -> None:
+    """Scenario: 介面描述裡只有回合列帶計算狀態."""
     output = tmp_path / "openapi.json"
     assert main(["--output", str(output)]) == 0
     exported: dict[str, Any] = json.loads(output.read_text(encoding="utf-8"))
-    committed: dict[str, Any] = json.loads(DEFAULT_OUTPUT.read_text(encoding="utf-8"))
 
-    assert _operations(exported) == _operations(committed)
     names = _document_names(exported)
+
     assert {"/api/v1/tasks", "listTasks", "taskId", "TaskDetailData"} <= set(names)
-    assert _names_iaa(names) == []
+    assert _names_iaa(names) == ["iaaStatus"]
+    assert "iaaStatus" in exported["components"]["schemas"]["TaskTrialRoundData"]["properties"]
 
 
 def test_both_searches_find_an_iaa_status() -> None:

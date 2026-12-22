@@ -13,7 +13,6 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Request, Response
-from fastapi.exceptions import RequestValidationError
 from pydantic import WithJsonSchema
 
 from app.core.authz import AccessGrant, require_permission
@@ -33,6 +32,7 @@ from app.modules.task.router.common import (
     NO_STORE_HEADER,
     VARY_HEADER,
     headers,
+    idempotency_key,
     locale_of,
     no_store,
 )
@@ -46,7 +46,6 @@ from app.modules.task.service import (
 
 __all__ = [
     "EXPECTED_ACCOUNT_HEADER",
-    "IDEMPOTENCY_KEY_HEADER",
     "Creation",
     "require_expected_account",
     "router",
@@ -61,7 +60,6 @@ Creating = Annotated[TaskCreateService, Depends(get_task_create_service)]
 RequestLimits = Annotated[TaskCreateRequestLimits, Depends(get_task_create_request_limits)]
 
 EXPECTED_ACCOUNT_HEADER = "X-Expected-Account-Id"
-IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 ExpectedAccountId = Annotated[
     uuid.UUID | None,
     WithJsonSchema({"type": "string", "format": "uuid"}),
@@ -110,25 +108,6 @@ async def require_expected_account(
 CreatingGrant = Annotated[AccessGrant, Depends(require_expected_account)]
 
 
-def _idempotency_key(request: Request) -> uuid.UUID:
-    """Return the ``Idempotency-Key`` header as a UUID; missing or malformed is ``422``."""
-    value = request.headers.get(IDEMPOTENCY_KEY_HEADER)
-    if value is not None:
-        try:
-            return uuid.UUID(value)
-        except ValueError:
-            pass
-    raise RequestValidationError(
-        [
-            {
-                "type": "missing" if value is None else "uuid_parsing",
-                "loc": ("header", IDEMPOTENCY_KEY_HEADER),
-                "msg": "Field required" if value is None else "Input should be a valid UUID",
-            }
-        ]
-    )
-
-
 _CREATED: dict[str, object] = {
     "description": "The task was created as a draft led by the caller.",
     "headers": {
@@ -168,7 +147,7 @@ async def create_task(
     under the same key is a conflict. The task's configuration, guideline and settings
     are checked again here, the same way the page checks them.
     """
-    key = _idempotency_key(request)
+    key = idempotency_key(request)
     async with task_create_form(request, limits=limits) as form:
         outcome = await service.create(grant.principal, key, form.fields, form.attachments)
     if outcome.replayed:
