@@ -1037,9 +1037,9 @@ import PluginView from '@/components/PluginView.astro';
 | `selection_seed` | 該次使用的種子 | `varchar` | NOT NULL | — | 週期固定了種子，快照記下該次實際用的 |
 | `selection_algorithm_version` | 該次演算法版本 | `varchar` | NOT NULL | — | — |
 | `requested_sampling_value` | 試標要求筆數 | `integer` | **可空** | CHECK `>= 1`；試標時非空、正式標記時為空是**應用層**：標記階段在 `task_run.run_type`，這一列的 CHECK 看不到 | **正式標記沒有抽樣筆數**——它取的是剩餘的池 |
-| `target_agreement_overrides` | 發布時的指標與生效門檻 | `jsonb` | NOT NULL | 預設 `{}`；Lite 層（SQLite）是 JSON 文字；不存 JSON 的 `null` | 發布後改任務的門檻或登錄表**不影響已發出的**。每個輸出類型一個鍵，值是 `metric`（兩種語言的名稱，沒有指標時 `null`）與 `threshold`（生效門檻，沒有時 `null`）；欄名帶 `overrides`，內容是生效值（**規劃中**，由發布寫入） |
+| `target_agreement_overrides` | 發布時的指標與生效門檻 | `jsonb` | NOT NULL | 預設 `{}`；Lite 層（SQLite）是 JSON 文字；不存 JSON 的 `null` | 發布後改任務的門檻或登錄表**不影響已發出的**。每個輸出類型一個鍵，值是 `metric`（兩種語言的名稱，沒有指標時 `null`）與 `threshold`（生效門檻，沒有時 `null`）；欄名帶 `overrides`，內容是生效值，由發布寫入 |
 | `min_annotators` | 發布時的最少標記者數 | `integer` | NOT NULL | CHECK `>= 2` | 同上。試標的每一筆恰好指派給這麼多位；正式標記一筆一位，與它無關 |
-| `selection_manifest_ref` | 清單憑證的位置 | `text` | NOT NULL | — | **私有、不可覆寫、以內容定址**：`run-items:sha256:<清單的摘要>`，指向同一次執行的 `task_run_item`，不另存檔案（**規劃中**）。清單只含公開項目的 UUID，**不含答案** |
+| `selection_manifest_ref` | 清單憑證的位置 | `text` | NOT NULL | — | **私有、不可覆寫、以內容定址**：`run-items:sha256:<清單的摘要>`，指向同一次執行的 `task_run_item`，不另存檔案。清單只含公開項目的 UUID，**不含答案** |
 | `selected_item_digest` | 清單的摘要 | `char(64)` | NOT NULL | — | 有序公開 UUID 清單的 SHA-256 |
 | `locked_at` | 鎖定時間 | `timestamptz` | NOT NULL | — | — |
 | `locked_by_user_id` | 執行發布者 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT** | — |

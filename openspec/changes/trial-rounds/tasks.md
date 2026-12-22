@@ -63,7 +63,7 @@
 - [x] 6.5 故障注入：`backend/tests/integration/task/test_task_publication_rollback.py`，`[03-03-S222]`。先數一次成功發布的寫入句數，再讓每一句與 commit 各失敗一次，R1、R2 與正式標記都跑；失敗後同一個鍵能發布成功。驗證：兩輪通過（D9） [@backend-developer]
 - [x] 6.6 並行：`backend/tests/integration/task/test_task_publication_races.py`：spec「兩位負責人同時發布」「同一個請求同時送達兩次」「停用標記員和發布同時發生」「儲存抽樣設定和發布同時發生」「發布途中失去專案負責人角色」，以及等不到鎖時的 `409`。驗證：兩輪通過，連跑 10 次沒有偶發失敗（sd §並行） [@backend-developer]
 - [x] 6.7 規模：`backend/tests/integration/task/test_task_publication_volume.py` 鎖住 sd §抽樣與指派 前兩種規模的 SQL 句數。驗證：兩輪通過 [@backend-developer]
-- [ ] 6.8 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」。驗證：`pnpm check:specs`；「重新產生契約」零差異；`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪與「後端檢查」通過；`grep -rn NotImplementedError backend/app/modules/task` 沒有本單留下的 [@backend-developer]
+- [x] 6.8 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」。驗證：`pnpm check:specs`；「重新產生契約」零差異；`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪與「後端檢查」通過；`grep -rn NotImplementedError backend/app/modules/task` 沒有本單留下的 [@backend-developer]
 
 ## 7. 前端：概覽的資料與沒有標題的元件（可和 4 到 6 平行）
 
