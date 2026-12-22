@@ -70,13 +70,17 @@
 
 ## 1. 併入與核對
 
-- [ ] 1.1 確認 #1146、#1199 都已合併並封存，把 `origin/main` 併入本分支。驗證：`git merge-base --is-ancestor origin/main HEAD`；`ls openspec/changes/archive` 有 `trial-rounds` 與 `dataset-import`；`cd backend && uv run alembic heads` 只有一個；「後端檢查」「前端檢查」通過 [@backend-developer]
-- [ ] 1.2 核對規格 delta。跑 `pnpm exec openspec validate dataset-classify --strict`，輸出不得有 `Archive would refuse`；再逐一確認 `specs/*/spec.md` 每個 MODIFIED、REMOVED 與 RENAMED 的 FROM 標題，都在 `openspec/specs/` 對應的檔案裡，而且 #1199 最後交付的原文沒有比本單改寫時多出內容。不同就停下來回報，由 `planner` 修好再寫程式。驗證：貼出指令輸出與「找不到的標題：0」 [@backend-developer]
-- [ ] 1.3 確認 #1199 交付的名稱沒有再變。`sd` 已在 2026-12-23 對著 `5dc0da219` 逐項核對（sd §#1199 交付了什麼），這裡只看那之後的差異。有改名或改簽章就回報，由 `sd`、`planner` 改規劃文件。驗證：貼出 `git diff --stat 5dc0da219 origin/main -- backend/app/modules/task backend/app/modules/dataset backend/tests/support backend/tests/factories e2e/shared scripts/measure-dataset-import.mjs` 與判斷 [@backend-developer]
+- [x] 1.1 確認 #1146、#1199 都已合併並封存，把 `origin/main` 併入本分支。驗證：`git merge-base --is-ancestor origin/main HEAD`；`ls openspec/changes/archive` 有 `trial-rounds` 與 `dataset-import`；`cd backend && uv run alembic heads` 只有一個；「後端檢查」「前端檢查」通過 [@backend-developer]
+  - 證據：`origin/main` 是祖先；封存有 `2026-12-23-trial-rounds`、`2026-12-23-dataset-import`；`alembic heads` 只有 `a7c3e5190b42`；「後端檢查」通過，「前端檢查」見 8.1 的提交
+- [x] 1.2 核對規格 delta。跑 `pnpm exec openspec validate dataset-classify --strict`，輸出不得有 `Archive would refuse`；再逐一確認 `specs/*/spec.md` 每個 MODIFIED、REMOVED 與 RENAMED 的 FROM 標題，都在 `openspec/specs/` 對應的檔案裡，而且 #1199 最後交付的原文沒有比本單改寫時多出內容。不同就停下來回報，由 `planner` 修好再寫程式。驗證：貼出指令輸出與「找不到的標題：0」 [@backend-developer]
+  - 證據：`Change is valid`，沒有 `Archive would refuse`；逐一比對後找不到的標題：0（五個改名的由 `RENAMED` 對上）；#1199 也改過的 Requirement 只有本單改寫的行不同
+- [x] 1.3 確認 #1199 交付的名稱沒有再變。`sd` 已在 2026-12-23 對著 `5dc0da219` 逐項核對（sd §#1199 交付了什麼），這裡只看那之後的差異。有改名或改簽章就回報，由 `sd`、`planner` 改規劃文件。驗證：貼出 `git diff --stat 5dc0da219 origin/main -- backend/app/modules/task backend/app/modules/dataset backend/tests/support backend/tests/factories e2e/shared scripts/measure-dataset-import.mjs` 與判斷 [@backend-developer]
+  - 證據：只有 `scripts/measure-dataset-import.mjs` 不同（多 `--concurrent-mb`），沒有改名或改簽章
 
 ## 2. 契約先行
 
-- [ ] 2.1 新增 `TK/schemas/dataset.py`、`TK/router/dataset.py`、`TK/service/dataset_reading.py` 與 `TK/service/dataset_update.py` 的介面：四個端點的請求與回應模型、授權（換檔與試算三格；兩個讀取依序是 `task.detail.edit`、`dataset.ingestion.view`）、草稿的判斷與 `X-Expected-Revision`；服務還沒寫的部分回 `500`（D12）。`app/main.py` 的 CORS 加這個標頭。先寫失敗的 `BT/integration/task/test_task_dataset_authz.py`：spec task-dataset-replacement「只有專案負責人能替草稿換檔」與 dataset-editing-preview「只有專案負責人在草稿讀得到已匯入的內容」裡的 `401`、`403`、`404`、`409`、`422` 每一格，含「只關掉編輯任務設定那一格」四個端點都是 `403` 而且沒有檔名、大小與紀錄，以及拒絕時一段內容都沒讀。接著「重新產生契約」，在 `BT/support/leak_calls.py` 的 `CALLS` 登記四個端點，寫入的兩個排在 `createTaskPublication` 之前；掃描讀 `openapi.json`，有沒登記的就失敗。`LEADER_DOES` 要求呼叫成功，所以不在這裡加，由寫完那個端點的 3.2、3.3、4.3、4.4 各自加。還沒寫完的端點不讀也不回任何內容，這時掃描不需要例外。驗證：新的測試檔與 `BT/integration/test_dataset_leak_scan.py` 兩輪通過 [@backend-developer]
+- [x] 2.1 新增 `TK/schemas/dataset.py`、`TK/router/dataset.py`、`TK/service/dataset_reading.py` 與 `TK/service/dataset_update.py` 的介面：四個端點的請求與回應模型、授權（換檔與試算三格；兩個讀取依序是 `task.detail.edit`、`dataset.ingestion.view`）、草稿的判斷與 `X-Expected-Revision`；服務還沒寫的部分回 `500`（D12）。`app/main.py` 的 CORS 加這個標頭。先寫失敗的 `BT/integration/task/test_task_dataset_authz.py`：spec task-dataset-replacement「只有專案負責人能替草稿換檔」與 dataset-editing-preview「只有專案負責人在草稿讀得到已匯入的內容」裡的 `401`、`403`、`404`、`409`、`422` 每一格，含「只關掉編輯任務設定那一格」四個端點都是 `403` 而且沒有檔名、大小與紀錄，以及拒絕時一段內容都沒讀。接著「重新產生契約」，在 `BT/support/leak_calls.py` 的 `CALLS` 登記四個端點，寫入的兩個排在 `createTaskPublication` 之前；掃描讀 `openapi.json`，有沒登記的就失敗。`LEADER_DOES` 要求呼叫成功，所以不在這裡加，由寫完那個端點的 3.2、3.3、4.3、4.4 各自加。還沒寫完的端點不讀也不回任何內容，這時掃描不需要例外。驗證：新的測試檔與 `BT/integration/test_dataset_leak_scan.py` 兩輪通過 [@backend-developer]
+  - 證據：`test_task_dataset_authz.py`（15 則）先紅後綠；它與 `test_dataset_leak_scan.py`、CORS、契約檔兩輪都是 222 則通過、0 skipped；契約只多四個端點，沒有改到既有的
 - [ ] 2.2 `TK/schemas/detail.py`、`TK/service/detail.py`：`viewer` 多 `canViewDataset`、`canReplaceDataset`。先改 `BT/integration/task/test_task_detail.py`：spec task-detail「資料集的兩個布林」與既有情境的新形狀。驗證：該檔與 `test_task_detail_isolation.py` 兩輪通過 [@backend-developer]
 - [ ] 2.3 清單標題與欄位的順序（D16，sd §沒有動到檔案的儲存、§欄位的順序）。 [@backend-developer]
   - `TK/service/settings_update.py`、`TK/schemas/settings.py`：`listTitle` 變成必填並一起存；清單標題三條路改用同一個函式（建立任務也是）

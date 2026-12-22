@@ -30,6 +30,7 @@ import {
   getCreateSessionRefreshResponseMock,
   getCreateSessionResponseMock,
   getCreateTaskBasicInfoImpactResponseMock,
+  getCreateTaskDatasetImpactResponseMock,
   getCreateTaskInvitationAcceptanceResponseMock,
   getCreateTaskMemberInvitationResponseMock,
   getCreateTaskMembershipResponseMock,
@@ -47,7 +48,9 @@ import {
   getGetRoleMatrixResponseMock,
   getGetTaskCreationOptionsResponseMock,
   getGetTaskDatasetLineageResponseMock,
+  getGetTaskDatasetResponseMock,
   getGetTaskGuidelineAttachmentResponseMock,
+  getGetTaskLabelPreviewResponseMock,
   getGetTaskListAccessResponseMock,
   getGetTaskMemberOverviewResponseMock,
   getGetTaskMemberSearchResponseMock,
@@ -70,6 +73,7 @@ import {
   getUpdateNotificationPreferencesResponseMock,
   getUpdateRoleMatrixResponseMock,
   getUpdateTaskBasicInfoResponseMock,
+  getUpdateTaskDatasetResponseMock,
   getUpdateTaskGuidelineResponseMock,
   getUpdateTaskLabelConfigResponseMock,
   getUpdateTaskMembershipStatusResponseMock,
@@ -126,11 +130,14 @@ import type {
   TaskBasicInfoUpdate,
   TaskCreatedDataResponse,
   TaskCreationOptionsDataResponse,
+  TaskDatasetDataResponse,
+  TaskDatasetImpactDraft,
   TaskDatasetLineageDataResponse,
   TaskDetailDataResponse,
   TaskInvitationAcceptanceCreate,
   TaskInvitationAcceptanceDataResponse,
   TaskLabelConfigUpdate,
+  TaskLabelPreviewDataResponse,
   TaskListAccessDataResponse,
   TaskListItemPageResponse,
   TaskMemberDataResponse,
@@ -150,13 +157,14 @@ import type {
   TaskSamplingUpdate,
   TaskSettingsDetailDataResponse,
   UpdateCurrentProfileAvatarBody,
+  UpdateTaskDatasetBody,
   UpdateTaskGuidelineBody,
   UpdatedUserDataResponse,
   UserCreateRequest,
   UserUpdateRequest
 } from './label-suite.schemas';
 
-export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getGetDashboardEntryAccessResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getGetRoleMatrixResponseMock, getUpdateRoleMatrixResponseMock, getListRoleMatrixChangesResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getGetTaskCreationOptionsResponseMock, getCreateTaskInvitationAcceptanceResponseMock, getGetTaskListAccessResponseMock, getGetTaskOutputTypeCatalogResponseMock, getGetTaskRoleSummaryResponseMock, getListTasksResponseMock, getCreateTaskResponseMock, getGetTaskResponseMock, getUpdateTaskBasicInfoResponseMock, getCreateTaskBasicInfoImpactResponseMock, getGetTaskDatasetLineageResponseMock, getUpdateTaskGuidelineResponseMock, getGetTaskGuidelineAttachmentResponseMock, getUpdateTaskLabelConfigResponseMock, getCreateTaskMemberInvitationResponseMock, getGetTaskMemberOverviewResponseMock, getGetTaskMemberSearchResponseMock, getGetTaskMembershipImpactResponseMock, getUpdateTaskMembershipStatusResponseMock, getCreateTaskMembershipResponseMock, getGetTaskOverviewResponseMock, getCreateTaskPublicationResponseMock, getGetTaskReviewRosterResponseMock, getUpdateTaskReviewRosterResponseMock, getUpdateTaskSamplingResponseMock, getGetTaskSettingsDetailResponseMock, getGetTaskSettingsOptionsResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
+export { getGetAuthOptionsResponseMock, getGetCurrentProfileResponseMock, getUpdateCurrentProfileResponseMock, getGetCurrentProfileAvatarResponseMock, getUpdateCurrentProfileAvatarResponseMock, getGetCurrentSessionResponseMock, getGetDashboardEntryAccessResponseMock, getCreateEmailChangeResendResponseMock, getCreateEmailChangeResponseMock, getGetGoogleAuthorizationResponseMock, getCreateGoogleLinkAuthorizationResponseMock, getCreateGoogleLinkChangeAuthorizationResponseMock, getCreateGoogleSessionResponseMock, getGetHealthResponseMock, getGetNotificationPreferencesResponseMock, getUpdateNotificationPreferencesResponseMock, getCreatePasswordLinkCheckResponseMock, getCreatePasswordLinkRedemptionResponseMock, getCreatePasswordResetRequestResponseMock, getCreateRegistrationVerificationResponseMock, getCreateRegistrationResponseMock, getGetRoleMatrixResponseMock, getUpdateRoleMatrixResponseMock, getListRoleMatrixChangesResponseMock, getCreateSessionRefreshResponseMock, getCreateSessionResponseMock, getGetTaskCreationOptionsResponseMock, getCreateTaskInvitationAcceptanceResponseMock, getGetTaskListAccessResponseMock, getGetTaskOutputTypeCatalogResponseMock, getGetTaskRoleSummaryResponseMock, getListTasksResponseMock, getCreateTaskResponseMock, getGetTaskResponseMock, getUpdateTaskBasicInfoResponseMock, getCreateTaskBasicInfoImpactResponseMock, getGetTaskDatasetResponseMock, getUpdateTaskDatasetResponseMock, getCreateTaskDatasetImpactResponseMock, getGetTaskDatasetLineageResponseMock, getUpdateTaskGuidelineResponseMock, getGetTaskGuidelineAttachmentResponseMock, getUpdateTaskLabelConfigResponseMock, getGetTaskLabelPreviewResponseMock, getCreateTaskMemberInvitationResponseMock, getGetTaskMemberOverviewResponseMock, getGetTaskMemberSearchResponseMock, getGetTaskMembershipImpactResponseMock, getUpdateTaskMembershipStatusResponseMock, getCreateTaskMembershipResponseMock, getGetTaskOverviewResponseMock, getCreateTaskPublicationResponseMock, getGetTaskReviewRosterResponseMock, getUpdateTaskReviewRosterResponseMock, getUpdateTaskSamplingResponseMock, getGetTaskSettingsDetailResponseMock, getGetTaskSettingsOptionsResponseMock, getListUsersResponseMock, getCreateUserResponseMock, getGetUserResponseMock, getUpdateUserResponseMock, getListAccountChangesResponseMock, getUpdateAccountStatusResponseMock, getCreatePasswordSetupMailResponseMock } from './label-suite.faker.ts';
 
 
 export const getGetAuthOptionsMockHandler = (overrideResponse?: LoginOptionsDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginOptionsDataResponse> | LoginOptionsDataResponse), options?: RequestHandlerOptions) => {
@@ -652,6 +660,42 @@ export const getCreateTaskBasicInfoImpactMockHandler = (overrideResponse?: TaskB
   }, options)
 }
 
+export const getGetTaskDatasetMockHandler = (overrideResponse?: TaskDatasetDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string }>>[0]) => Promise<TaskDatasetDataResponse> | TaskDatasetDataResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ taskId: string }>('*/api/v1/tasks/:taskId/task-dataset', async (info: Parameters<HttpResponseResolver<{ taskId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetTaskDatasetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateTaskDatasetMockHandler = (overrideResponse?: TaskSettingsDetailDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string }, UpdateTaskDatasetBody>>[0]) => Promise<TaskSettingsDetailDataResponse> | TaskSettingsDetailDataResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ taskId: string }, UpdateTaskDatasetBody>('*/api/v1/tasks/:taskId/task-dataset', async (info: Parameters<HttpResponseResolver<{ taskId: string }, UpdateTaskDatasetBody>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateTaskDatasetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateTaskDatasetImpactMockHandler = (overrideResponse?: TaskBasicInfoImpactDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string }, TaskDatasetImpactDraft>>[0]) => Promise<TaskBasicInfoImpactDataResponse> | TaskBasicInfoImpactDataResponse), options?: RequestHandlerOptions) => {
+  return http.post<{ taskId: string }, TaskDatasetImpactDraft>('*/api/v1/tasks/:taskId/task-dataset-impacts', async (info: Parameters<HttpResponseResolver<{ taskId: string }, TaskDatasetImpactDraft>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateTaskDatasetImpactResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getGetTaskDatasetLineageMockHandler = (overrideResponse?: TaskDatasetLineageDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string }>>[0]) => Promise<TaskDatasetLineageDataResponse> | TaskDatasetLineageDataResponse), options?: RequestHandlerOptions) => {
   return http.get<{ taskId: string }>('*/api/v1/tasks/:taskId/task-dataset-lineage', async (info: Parameters<HttpResponseResolver<{ taskId: string }>>[0]) => {
 
@@ -696,6 +740,18 @@ export const getUpdateTaskLabelConfigMockHandler = (overrideResponse?: TaskSetti
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getUpdateTaskLabelConfigResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetTaskLabelPreviewMockHandler = (overrideResponse?: TaskLabelPreviewDataResponse | ((info: Parameters<HttpResponseResolver<{ taskId: string }>>[0]) => Promise<TaskLabelPreviewDataResponse> | TaskLabelPreviewDataResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ taskId: string }>('*/api/v1/tasks/:taskId/task-label-preview', async (info: Parameters<HttpResponseResolver<{ taskId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetTaskLabelPreviewResponseMock(),
       { status: 200
       })
   }, options)
@@ -1013,10 +1069,14 @@ export const getLabelSuiteAPIMock = () => [
   getGetTaskMockHandler(),
   getUpdateTaskBasicInfoMockHandler(),
   getCreateTaskBasicInfoImpactMockHandler(),
+  getGetTaskDatasetMockHandler(),
+  getUpdateTaskDatasetMockHandler(),
+  getCreateTaskDatasetImpactMockHandler(),
   getGetTaskDatasetLineageMockHandler(),
   getUpdateTaskGuidelineMockHandler(),
   getGetTaskGuidelineAttachmentMockHandler(),
   getUpdateTaskLabelConfigMockHandler(),
+  getGetTaskLabelPreviewMockHandler(),
   getCreateTaskMemberInvitationMockHandler(),
   getDeleteTaskMemberInvitationMockHandler(),
   getGetTaskMemberOverviewMockHandler(),

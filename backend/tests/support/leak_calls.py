@@ -132,6 +132,7 @@ def _query(**params: str | int) -> Build:
     return build
 
 
+_CHOICES = ("name", "categories", "inputType", "outputTypes")
 _KEPT = ("revision", "name", "categories", "inputType", "outputTypes", "fieldRoles", "threadFields")
 
 
@@ -144,6 +145,34 @@ async def _basic_info(target: Target) -> Request:
 async def _basic_info_impact(target: Target) -> Request:
     stored = await target.settings()
     return {"json": {key: stored[key] for key in _KEPT}}
+
+
+async def _dataset(target: Target) -> Request:
+    """Replace the dataset by a marked file, with the basic info as stored."""
+    stored = await target.settings()
+    files, roles = canary_request()
+    kept = {key: stored[key] for key in _CHOICES}
+    fields = {
+        **kept,
+        "fieldRoles": roles,
+        "listTitle": None,
+        "threadFields": None,
+        "rowSource": [],
+        "dataset": {"keptSources": [], **dataset_fields(files)},
+        "acknowledgeResets": True,
+    }
+    return {
+        "files": form_parts(fields, dataset_parts(files)),
+        "headers": {"X-Expected-Revision": stored["revision"]},
+    }
+
+
+async def _dataset_impact(target: Target) -> Request:
+    stored = await target.settings()
+    kept = {key: stored[key] for key in (*_CHOICES, "revision", "fieldRoles")}
+    change = {"keptSources": [], "newFileCount": 1, "newRecordCount": 3, "newByteSize": 4096}
+    rest: Request = {"listTitle": None, "threadFields": None, "rowSource": [], "dataset": change}
+    return {"json": {**kept, **rest}}
 
 
 async def _label_config(target: Target) -> Request:
@@ -216,6 +245,8 @@ CALLS: Mapping[str, Build] = {
     "getTask": nothing,
     "getTaskOverview": nothing,
     "getTaskDatasetLineage": nothing,
+    "getTaskDataset": nothing,
+    "getTaskLabelPreview": nothing,
     "getTaskSettingsDetail": nothing,
     "getTaskSettingsOptions": nothing,
     "getTaskGuidelineAttachment": nothing,
@@ -233,6 +264,8 @@ CALLS: Mapping[str, Build] = {
     "createTaskBasicInfoImpact": _basic_info_impact,
     "updateTaskBasicInfo": _basic_info,
     "updateTaskLabelConfig": _label_config,
+    "createTaskDatasetImpact": _dataset_impact,
+    "updateTaskDataset": _dataset,
     "updateTaskSampling": _sampling,
     "updateTaskGuideline": _guideline,
     "updateTaskReviewRoster": _roster,

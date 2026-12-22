@@ -56,7 +56,11 @@ from app.modules.health.router import router as health_router
 # through the task object, because a publish by name ignores in-process execution.
 from app.modules.task import tasks as _task_tasks  # noqa: F401
 from app.modules.task.guideline_attachments import GUIDELINE_ATTACHMENT_POLICY
-from app.modules.task.router import IDEMPOTENCY_KEY_HEADER, OPENAPI_COMPONENT_MODELS
+from app.modules.task.router import (
+    EXPECTED_REVISION_HEADER,
+    IDEMPOTENCY_KEY_HEADER,
+    OPENAPI_COMPONENT_MODELS,
+)
 from app.modules.task.router import router as task_router
 from app.modules.task.service import TaskRoleReader
 
@@ -108,6 +112,7 @@ CORS_ALLOWED_HEADERS = [
     CORRELATION_ID_HEADER,
     CSRF_HEADER,
     EXPECTED_ACCOUNT_HEADER,
+    EXPECTED_REVISION_HEADER,
     IDEMPOTENCY_KEY_HEADER,
 ]
 CORS_EXPOSED_HEADERS = [CORRELATION_ID_HEADER]

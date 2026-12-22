@@ -39,6 +39,24 @@ from app.modules.task.schemas.creation_options import (
     TaskSettingField,
     TextField,
 )
+from app.modules.task.schemas.dataset import (
+    ColumnValueType,
+    TaskDatasetChange,
+    TaskDatasetColumnData,
+    TaskDatasetContentData,
+    TaskDatasetData,
+    TaskDatasetFileData,
+    TaskDatasetImpactChange,
+    TaskDatasetImpactDraft,
+    TaskDatasetMissingRecordData,
+    TaskDatasetRecordData,
+    TaskDatasetThreadColumnData,
+    TaskDatasetThreadFieldData,
+    TaskDatasetThreadShapeData,
+    TaskDatasetUpdateFields,
+    TaskLabelPreviewData,
+    TaskLabelPreviewRecordData,
+)
 from app.modules.task.schemas.dataset_lineage import (
     TaskDatasetLineageData,
     TaskDatasetSourceData,
@@ -146,6 +164,22 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "ColumnValueType",
+    "TaskDatasetChange",
+    "TaskDatasetColumnData",
+    "TaskDatasetContentData",
+    "TaskDatasetData",
+    "TaskDatasetFileData",
+    "TaskDatasetImpactChange",
+    "TaskDatasetImpactDraft",
+    "TaskDatasetMissingRecordData",
+    "TaskDatasetRecordData",
+    "TaskDatasetThreadColumnData",
+    "TaskDatasetThreadFieldData",
+    "TaskDatasetThreadShapeData",
+    "TaskDatasetUpdateFields",
+    "TaskLabelPreviewData",
+    "TaskLabelPreviewRecordData",
     "TaskDatasetLineageData",
     "TaskDatasetSourceData",
     "TaskDatasetVersionData",
