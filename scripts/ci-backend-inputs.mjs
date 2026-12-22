@@ -32,8 +32,11 @@ import { fileURLToPath } from "node:url";
 
 import { BACKEND_RECORD_INPUTS } from "./ci-changed-paths.mjs";
 
-/** Bumped when the hash layout changes, so an old record can never match a new layout. */
-export const HASH_VERSION = "backend-pass-v1";
+/**
+ * Bumped when the hash layout or the files saved with a record change, so an old record can never
+ * satisfy a new job. v2: the database jobs run in parts and save their JUnit report too (#1168).
+ */
+export const HASH_VERSION = "backend-pass-v2";
 
 /**
  * Whether a repository path is an input of the backend jobs.
