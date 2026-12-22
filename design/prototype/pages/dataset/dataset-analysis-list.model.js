@@ -117,6 +117,7 @@
     iaaStatus: '',
     limit: 20,
     offset: 0,
+    pageFromUrl: false,
     loadFailed: !dataReady,
     loading: false,
     demoView: '',
@@ -209,11 +210,14 @@
     var requestedLimit = /^[0-9]+$/.test(rawLimit)
       ? Number.parseInt(rawLimit, 10)
       : NaN;
-    /* 位移是非負整數，不合法時回退成 0；超出結果範圍由 render() 收到最後一頁（規格 05-01 §查詢條件保留在網址 第 7 條）。 */
-    var rawOffset = params.get('offset') || '';
-    var requestedOffset = /^[0-9]+$/.test(rawOffset)
-      ? Number.parseInt(rawOffset, 10)
-      : 0;
+    /* 頁次從 1 起算（frontend-agent-rules F4）；無效的值回第 1 頁，超出最後一頁的由 render() 也回第 1 頁
+       （與 03-01-S20 相同）。 */
+    var rawPage = params.get('page') || '';
+    var requestedPage = /^[0-9]+$/.test(rawPage)
+      && Number.isSafeInteger(Number(rawPage))
+      && Number(rawPage) >= 1
+      ? Number(rawPage)
+      : 1;
 
     state.keyword = params.get('keyword') || '';
     /* PROTOTYPE-ONLY: view=empty 是一個可分析的任務都沒有；view=skeleton 停在載入中，方便檢視骨架列
@@ -235,8 +239,8 @@
     state.limit = VALID_LIMITS.indexOf(requestedLimit) !== -1
       ? requestedLimit
       : 20;
-    /* 分頁按鈕只走每頁筆數的倍數；落在一頁中間的位移收到那一頁的開頭，頁碼才與畫面上的列一致。 */
-    state.offset = Math.floor(requestedOffset / state.limit) * state.limit;
+    state.offset = (requestedPage - 1) * state.limit;
+    state.pageFromUrl = true;
   }
 
   global.LabelSuiteDatasetAnalysisModel = {

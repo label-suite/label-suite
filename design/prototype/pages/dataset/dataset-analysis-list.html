@@ -167,7 +167,7 @@
     /* ── Empty state ─────────────────────────────────────────── */
     .error-title { font-size: 20px; font-weight: 700; color: var(--color-ink); margin: 0 0 8px; }
     .error-desc { font-size: 14px; color: var(--color-text-soft); margin: 0 0 16px; }
-    .empty-state-row .empty-state-desc { margin-bottom: 0; }
+    #tableMessage .empty-state-desc { margin-bottom: 0; }
 
     /* ── Toast (top-center, UXC-07 / MASTER §Toast) ─────────── */
     .toast-container {
@@ -324,6 +324,7 @@
             <tbody id="taskTableBody"></tbody>
           </table>
         </div>
+        <div class="empty-state-td empty-state-dense hidden" id="tableMessage"></div>
         <div class="pagination" id="paginationBar">
           <div class="pagination-left">
             <span class="pagination-info" id="paginationInfo"></span>

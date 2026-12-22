@@ -154,12 +154,9 @@
       return row;
     }
 
-    function createEmptyRow(noResults) {
-      var row = document.createElement('tr');
-      row.className = 'empty-state-row';
-      var cell = document.createElement('td');
-      cell.className = 'empty-state-td empty-state-dense';
-      cell.colSpan = 4;
+    /* 空狀態與錯誤放在橫向捲動的表格外面（與 annotation-list 的 #emptyState 同一種做法），
+       窄螢幕不必左右捲就看得到說明與「重試」；表頭照留。 */
+    function createEmptyMessage(noResults) {
       var wrap = document.createElement('div');
       wrap.className = 'empty-state empty-state-cell';
       var title = document.createElement('p');
@@ -175,17 +172,10 @@
 
       wrap.appendChild(title);
       wrap.appendChild(description);
-      cell.appendChild(wrap);
-      row.appendChild(cell);
-      return row;
+      return wrap;
     }
 
-    function createErrorRow() {
-      var row = document.createElement('tr');
-      row.className = 'error-row';
-      var cell = document.createElement('td');
-      cell.className = 'empty-state-td empty-state-dense';
-      cell.colSpan = 4;
+    function createErrorMessage() {
       var wrap = document.createElement('div');
       wrap.className = 'empty-state empty-state-cell';
       var title = document.createElement('p');
@@ -205,9 +195,7 @@
       wrap.appendChild(title);
       wrap.appendChild(description);
       wrap.appendChild(retryButton);
-      cell.appendChild(wrap);
-      row.appendChild(cell);
-      return row;
+      return wrap;
     }
 
     function updatePagination(total, currentPage, totalPages) {
@@ -278,18 +266,24 @@
       var total = filtered.length;
       var totalPages = Math.max(1, Math.ceil(total / state.limit));
       var lastPageOffset = Math.max(0, (totalPages - 1) * state.limit);
-      /* 載入中與載入失敗時還不知道結果有幾筆，位移照留，重試或重新整理後回到同一頁。 */
-      if (!state.loading && !state.loadFailed && state.offset >= total) {
-        state.offset = lastPageOffset;
+      /* 載入中與載入失敗時還不知道結果有幾筆，頁次照留，重試後回到同一頁。
+         網址帶進來的頁次超出範圍 → 第 1 頁；原本有效、換語言後結果變少 → 最後一頁（同 task-list）。 */
+      if (!state.loading && !state.loadFailed) {
+        if (state.offset >= total) {
+          state.offset = state.pageFromUrl ? 0 : lastPageOffset;
+        }
+        state.pageFromUrl = false;
       }
       var currentPage = Math.floor(state.offset / state.limit) + 1;
 
       var tableWrap = document.getElementById('tableWrap');
       var paginationBar = document.getElementById('paginationBar');
       var tableBody = document.getElementById('taskTableBody');
-      if (!tableWrap || !paginationBar || !tableBody) return;
+      var tableMessage = document.getElementById('tableMessage');
+      if (!tableWrap || !paginationBar || !tableBody || !tableMessage) return;
 
       while (tableBody.firstChild) tableBody.removeChild(tableBody.firstChild);
+      tableMessage.textContent = '';
       tableWrap.classList.remove('hidden');
       var hasFilter = !!(
         state.keyword.trim()
@@ -311,12 +305,12 @@
         }
       } else if (state.loadFailed) {
         paginationBar.classList.add('hidden');
-        tableBody.appendChild(createErrorRow());
+        tableMessage.appendChild(createErrorMessage());
       } else if (total === 0) {
         paginationBar.classList.add('hidden');
         /* 一個可分析的任務都沒有時，不論帶什麼篩選都是「尚無可分析的任務」，
            不叫他清除篩選（規格 05-01 §四種互斥的頁面狀態 第 2、3 條）。 */
-        tableBody.appendChild(createEmptyRow(model.getListedTasks().length > 0));
+        tableMessage.appendChild(createEmptyMessage(model.getListedTasks().length > 0));
       } else {
         paginationBar.classList.remove('hidden');
         filtered
@@ -326,6 +320,7 @@
           });
       }
 
+      tableMessage.classList.toggle('hidden', !tableMessage.firstChild);
       updatePagination(total, currentPage, totalPages);
       var clearFiltersButton = document.getElementById('clearFiltersBtn');
       if (clearFiltersButton) {
