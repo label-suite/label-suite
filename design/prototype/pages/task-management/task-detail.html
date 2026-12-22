@@ -872,7 +872,7 @@
     .ar-summary-row td { vertical-align: middle; }
     .ar-expand-btn {
       display: inline-flex; align-items: center; justify-content: center;
-      width: 20px; height: 20px; border: none; background: none;
+      width: 24px; height: 24px; border: none; background: none;
       color: var(--color-ink-muted); cursor: pointer; padding: 0;
       border-radius: 4px; transition: color var(--dur-fast);
     }
@@ -2768,6 +2768,7 @@
       reviewOutputItemCountSubject: ' 項',
       reviewProgressNoData: '尚無審核資料',
       progressRoundGroupAria: '選擇回合',
+      progressBarAriaTpl: '{name} 的送出進度',
       finalExceptionPoolTpl: '最終例外池 · {count} 項待處置',
       finalExceptionPoolSubtitle: '仲裁裁定為「兩者皆非」且尚未收尾的爭議項，逐筆進入處置畫面決定最終結果，例外池清空前任務無法標記完成。',
       finalExceptionPoolEmptyText: '最終例外池已清空',
@@ -3516,6 +3517,7 @@
       reviewOutputItemCountSubject: ' items',
       reviewProgressNoData: 'No review data yet',
       progressRoundGroupAria: 'Choose a round',
+      progressBarAriaTpl: '{name} submission progress',
       finalExceptionPoolTpl: 'Final exception pool · {count} pending',
       finalExceptionPoolSubtitle: 'Items an arbiter voted "neither side" on, still unresolved. Resolve each one to reach a final value; the task cannot be marked complete until the pool is empty.',
       finalExceptionPoolEmptyText: 'Final exception pool is empty',
@@ -3930,7 +3932,7 @@
     /* issue singyichen/label-suite#505: 4th active annotator so the default seed has 3 *active*
        annotators (Alex, Olivia, Derek) against DEFAULT_TASK_DATA.minAnnotators=3
        -- the FR-010t publish gate (getMembershipGapMessages()) counts active
-       members. Jason Huang stays disabled: DEFAULT_UNASSIGNED_ANNOTATION_ASSIGNMENTS
+       members. Jason Huang stays disabled: SHARED_UNASSIGNED_ASSIGNMENTS
        seeds a "member removed mid-run" backstory attributed to him, and the
        member table keeps one disabled-status demo row. */
     { id: 'user_derek', name: 'Derek Yeh', email: 'derek.yeh@labelsuite.io', taskRole: 'annotator', status: 'active', joinedAt: '2026-04-20 10:19', lastActive: '2026-04-21 09:05' },
@@ -3955,61 +3957,64 @@
     reviewer: 'iris@labelsuite.io',
   };
 
-  /* DEFAULT_ANNOTATION_PROGRESS is the legacy shared figure kept for every
-     task without its own entry in ANNOTATION_PROGRESS_BY_TASK (issue singyichen/label-suite#397);
-     member-removal handling mutates the working ANNOTATION_PROGRESS copy in
-     place, so resetTaskData() re-clones it per task the same way TASK_DATA
-     re-clones DEFAULT_TASK_DATA. */
-  var DEFAULT_ANNOTATION_PROGRESS = {
-    rounds: [
-      {
-        id: 'r1',
-        roundNum: 1,
-        status: 'completed',
-        iaa: 0.68,
-        totalSamples: 40,
-        completedSamples: 40,
-        avgSpeed: 19.5,
-        remainingEta: '-',
-        remainingEtaEn: '-',
-        members: [
-          { name: 'Alex Wang', role: 'annotator', completed: 14, pending: 0, avgSpeed: 20.1, lastSubmitted: '2026-05-01 14:22', quality: 'watch' },
-          { name: 'Olivia Lin', role: 'annotator', completed: 13, pending: 0, avgSpeed: 18.8, lastSubmitted: '2026-05-01 13:45', quality: 'watch' },
-          /* D11（#1258）：Jason 已停用，但送出過，所以仍列著；標記員各列加起來等於已完成數。 */
-          { name: 'Jason Huang', role: 'annotator', completed: 13, pending: 0, avgSpeed: 19.2, lastSubmitted: '2026-05-01 12:58', quality: 'good' },
-          { name: 'Iris Tsai', role: 'reviewer', completed: 13, pending: 0, avgSpeed: 19.5, lastSubmitted: '2026-05-01 14:10', quality: 'watch' },
-        ],
-      },
-      {
-        id: 'r2',
-        roundNum: 2,
-        status: 'active',
-        iaa: 0.81,
-        totalSamples: 124,
-        completedSamples: 84,
-        avgSpeed: 22.4,
-        remainingEta: '1天 8小時',
-        remainingEtaEn: '1d 8h',
-        members: [
-          { name: 'Alex Wang', role: 'annotator', completed: 30, pending: 17, avgSpeed: 24.2, lastSubmitted: '2026-04-21 09:45', quality: 'good' },
-          { name: 'Olivia Lin', role: 'annotator', completed: 28, pending: 19, avgSpeed: 21.7, lastSubmitted: '2026-04-21 09:36', quality: 'watch' },
-          { name: 'Jason Huang', role: 'annotator', completed: 26, pending: 0, avgSpeed: 20.9, lastSubmitted: '2026-04-20 16:08', quality: 'good' },
-          { name: 'Iris Tsai', role: 'reviewer', completed: 26, pending: 14, avgSpeed: 20.8, lastSubmitted: '2026-04-21 09:20', quality: 'good' },
-        ],
-      },
-    ],
-    /* `active`: these shared figures stand for an official run that has begun, so a
-       draft demo task still shows its unassigned official work (D13). */
-    official: {
-      id: 'official',
-      status: 'active',
-      iaa: null,
-      totalSamples: 1160,
-      completedSamples: 0,
-      avgSpeed: 0,
+  /* The shared figures of every task without its own entry in
+     ANNOTATION_PROGRESS_BY_TASK or its profile (issue singyichen/label-suite#397). Which of them
+     a task shows follows its status, see buildSharedProgress() (D13, D14, #1258):
+     a draft has no figures at all. */
+  var SHARED_PROGRESS = {
+    runningRound: {
+      totalSamples: 124,
+      completedSamples: 84,
+      avgSpeed: 22.4,
+      remainingEta: '1天 8小時',
+      remainingEtaEn: '1d 8h',
+      members: [
+        { name: 'Alex Wang', role: 'annotator', completed: 30, pending: 17, avgSpeed: 24.2, lastSubmitted: '2026-04-21 09:45', quality: 'good' },
+        { name: 'Olivia Lin', role: 'annotator', completed: 28, pending: 19, avgSpeed: 21.7, lastSubmitted: '2026-04-21 09:36', quality: 'watch' },
+        /* D11（#1258）：Jason 已停用，但送出過，所以仍列著；標記員各列加起來等於已完成數。 */
+        { name: 'Jason Huang', role: 'annotator', completed: 26, pending: 0, avgSpeed: 20.9, lastSubmitted: '2026-04-20 16:08', quality: 'good' },
+        { name: 'Iris Tsai', role: 'reviewer', completed: 26, pending: 14, avgSpeed: 20.8, lastSubmitted: '2026-04-21 09:20', quality: 'good' },
+      ],
+    },
+    finishedRound: {
+      totalSamples: 40,
+      completedSamples: 40,
+      avgSpeed: 19.5,
       remainingEta: '-',
       remainingEtaEn: '-',
-      members: [],
+      members: [
+        { name: 'Alex Wang', role: 'annotator', completed: 14, pending: 0, avgSpeed: 20.1, lastSubmitted: '2026-05-01 14:22', quality: 'watch' },
+        { name: 'Olivia Lin', role: 'annotator', completed: 13, pending: 0, avgSpeed: 18.8, lastSubmitted: '2026-05-01 13:45', quality: 'watch' },
+        { name: 'Jason Huang', role: 'annotator', completed: 13, pending: 0, avgSpeed: 19.2, lastSubmitted: '2026-05-01 12:58', quality: 'good' },
+        { name: 'Iris Tsai', role: 'reviewer', completed: 13, pending: 0, avgSpeed: 19.5, lastSubmitted: '2026-05-01 14:10', quality: 'watch' },
+      ],
+    },
+    notStarted: { totalSamples: 0, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] },
+    runningOfficial: {
+      totalSamples: 1160,
+      completedSamples: 412,
+      avgSpeed: 21.4,
+      remainingEta: '4天 6小時',
+      remainingEtaEn: '4d 6h',
+      members: [
+        { name: 'Alex Wang', role: 'annotator', completed: 215, pending: 250, avgSpeed: 22.3, lastSubmitted: '2026-05-12 11:20', quality: 'good' },
+        { name: 'Olivia Lin', role: 'annotator', completed: 197, pending: 245, avgSpeed: 20.5, lastSubmitted: '2026-05-12 10:48', quality: 'watch' },
+        { name: 'Derek Yeh', role: 'annotator', completed: 0, pending: 250, avgSpeed: 0, lastSubmitted: '-', quality: '', qualityInsufficient: true },
+        { name: 'Iris Tsai', role: 'reviewer', completed: 120, pending: 80, avgSpeed: 19.8, lastSubmitted: '2026-05-12 11:02', quality: 'good' },
+      ],
+    },
+    finishedOfficial: {
+      totalSamples: 1160,
+      completedSamples: 1160,
+      avgSpeed: 21.8,
+      remainingEta: '-',
+      remainingEtaEn: '-',
+      members: [
+        { name: 'Alex Wang', role: 'annotator', completed: 420, pending: 0, avgSpeed: 22.6, lastSubmitted: '2026-05-28 16:10', quality: 'good' },
+        { name: 'Olivia Lin', role: 'annotator', completed: 390, pending: 0, avgSpeed: 21.1, lastSubmitted: '2026-05-28 15:42', quality: 'watch' },
+        { name: 'Derek Yeh', role: 'annotator', completed: 350, pending: 0, avgSpeed: 21.6, lastSubmitted: '2026-05-28 15:57', quality: 'good' },
+        { name: 'Iris Tsai', role: 'reviewer', completed: 1160, pending: 0, avgSpeed: 24.0, lastSubmitted: '2026-05-29 10:15', quality: 'good' },
+      ],
     },
   };
 
@@ -4089,14 +4094,40 @@
       },
     },
   };
-  var ANNOTATION_PROGRESS = cloneData(DEFAULT_ANNOTATION_PROGRESS);
+  function buildSharedOfficial(status) {
+    var figures = { official_run_in_progress: 'runningOfficial', completed: 'finishedOfficial' }[status] || 'notStarted';
+    return Object.assign({ id: 'official' }, cloneData(SHARED_PROGRESS[figures]));
+  }
 
-  var DEFAULT_UNASSIGNED_ANNOTATION_ASSIGNMENTS = [
+  /* A round recorded on the task itself (published on this page) has figures of
+     its own, see syncProgressRounds(); the shared round is only for a task put
+     past the draft by its seed or by `&status=`. */
+  function buildSharedProgress(status, withRound) {
+    var figures = status === 'dry_run_in_progress' ? 'runningRound' : 'finishedRound';
+    return {
+      rounds: status !== 'draft' && withRound ? [Object.assign({ id: 'r1', roundNum: 1 }, cloneData(SHARED_PROGRESS[figures]))] : [],
+      official: buildSharedOfficial(status)
+    };
+  }
+
+  /* The figures a task keeps for itself. An entry without any round (T013) says
+     that nothing was ever published, which is what the shared figures say too. */
+  function getOwnProgress(taskId) {
+    var profile = ((window.LabelSuiteTaskDetailData || {}).profiles || {})[taskId];
+    var own = ANNOTATION_PROGRESS_BY_TASK[taskId] || (profile && profile.annotationProgress);
+    return own && own.rounds.length ? own : null;
+  }
+
+  var ANNOTATION_PROGRESS = buildSharedProgress('draft', false);
+
+  /* Unassigned work only exists in the run that is open, so each shared list goes
+     with the status of that run. */
+  var SHARED_UNASSIGNED_ASSIGNMENTS = [
     {
-      assignmentId: 'unassigned-r2-asp-041-044',
+      assignmentId: 'unassigned-r1-asp-041-044',
       stage: 'dry',
-      roundId: 'r2',
-      roundNum: 2,
+      roundId: 'r1',
+      roundNum: 1,
       sampleIds: ['ASP-041', 'ASP-042', 'ASP-043', 'ASP-044'],
       /* D3: active annotators who already hold another assignment of the sample. */
       unavailableBySample: { 'ASP-042': ['user_olivia'], 'ASP-044': ['user_alex', 'user_olivia', 'user_derek'] },
@@ -4119,11 +4150,6 @@
       createdAt: '2026-05-22 10:18'
     }
   ];
-  /* T014-T016 have no "member removed mid-run" backstory, so they start
-     with an empty unassigned pool instead of inheriting T001's demo
-     entries (whose roundId: 'official' would otherwise leak a removed member's
-     phantom ASP-1201~1203 rows into every official_run task). */
-  var UNASSIGNED_ANNOTATION_ASSIGNMENTS_BY_TASK = { T014: [], T015: [], T016: [] };
   /* D2 (#1258): one row is one assignment, i.e. one sample. Seeds and records
      saved before this was so may still name several samples at once. */
   function splitAssignmentsBySample(records) {
@@ -4140,7 +4166,7 @@
       }));
     }, []);
   }
-  var UNASSIGNED_ANNOTATION_ASSIGNMENTS = splitAssignmentsBySample(DEFAULT_UNASSIGNED_ANNOTATION_ASSIGNMENTS);
+  var UNASSIGNED_ANNOTATION_ASSIGNMENTS = [];
 
   var EXCLUDED_ANNOTATION_ASSIGNMENTS = [];
 
@@ -5010,6 +5036,31 @@
     return mapped;
   });
 
+  /* T018 and T019 wait after a finished trial round: every annotation is in and
+     every review is finalized. */
+  function asFinishedTrial(samples, prefix) {
+    return cloneData(samples).map(function(sample, index) {
+      sample.sampleId = prefix + String(index + 1).padStart(2, '0');
+      sample.stage = 'dry';
+      sample.round = 1;
+      sample.status = 'submitted';
+      sample.annotations = sample.annotations.slice(0, 3);
+      sample.annotations.forEach(function(annotation, order) {
+        annotation.submittedAt = '2026-08-22 ' + String(9 + index) + ':' + String(10 + order * 12);
+        annotation.submittedAt = annotation.submittedAt.replace(' 9:', ' 09:');
+        annotation.reviewStatus = 'finalized';
+        annotation.reviews = [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: annotation.submittedAt.replace('2026-08-22', '2026-08-23') }];
+        delete annotation.arbitration;
+      });
+      return sample;
+    });
+  }
+  var AR_SAMPLES_SEVERAL_TYPES = mapSampleValues(AR_SAMPLES_SEQ_TAGGING, function(value, original, sample, index) {
+    return { label: '中立', entities: value.entities, spans: value.spans, relations: index === 0 ? (NER_RELATIONS[sample.sampleId] || []) : [] };
+  }).concat(mapSampleValues(AR_SAMPLES_SINGLE_LABEL.slice(0, 4), function(value) {
+    return { label: value.label, entities: [], spans: [], relations: [] };
+  }));
+
   /* The mock result set of each task matches the output types the task stores,
      not its domain text. */
   var ANNOTATION_RESULTS_BY_TASK = {
@@ -5025,7 +5076,9 @@
     T010: AR_SAMPLES_NER_RELATION,
     T011: AR_SAMPLES_PAIRS,
     T012: AR_SAMPLES_FREE_TEXT,
-    T013: AR_SAMPLES_ENTITY_RELATION_VA
+    T013: AR_SAMPLES_ENTITY_RELATION_VA,
+    T018: asFinishedTrial(AR_SAMPLES_SINGLE_LABEL.slice(0, 5), 'oif-'),
+    T019: asFinishedTrial(AR_SAMPLES_SEVERAL_TYPES, 'moi-')
   };
 
   /* Review identities remain opaque ids until the rendering boundary. The
@@ -5203,7 +5256,9 @@
     T012: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Jason Huang': 'tony0950127' },
     T014: { 'Alex Wang': 'kioleemg12' },
     T015: { 'Alex Wang': 'kioleemg12' },
-    T016: { 'Alex Wang': 'kioleemg12' }
+    T016: { 'Alex Wang': 'kioleemg12' },
+    T018: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Derek Yeh': 'tony0950127' },
+    T019: { 'Alex Wang': 'kioleemg12', 'Olivia Lin': '113450022', 'Derek Yeh': 'tony0950127' }
   };
 
   var TAB_PANEL_PATHS = {
@@ -5487,12 +5542,13 @@ function interpolate(template, payload) {
        'r2' default's intent of always landing on a real bucket.
        issue singyichen/label-suite#1120 (design.md D5): the *_BY_TASK tables above only ever
        covered T014-T016; any other task fell straight through to the
-       shared DEFAULT_* fixtures below. A profile's own annotationProgress/
-       workLogEntries/unassignedAssignments (task-detail.data.js) is now
-       checked before that shared fallback so a profile opting in (T013,
-       T018) gets its own real scope instead of another task's data. */
-    ANNOTATION_PROGRESS = cloneData(ANNOTATION_PROGRESS_BY_TASK[resolvedId] || (profile && profile.annotationProgress) || DEFAULT_ANNOTATION_PROGRESS);
-    UNASSIGNED_ANNOTATION_ASSIGNMENTS = splitAssignmentsBySample(UNASSIGNED_ANNOTATION_ASSIGNMENTS_BY_TASK[resolvedId] || (profile && profile.unassignedAssignments) || DEFAULT_UNASSIGNED_ANNOTATION_ASSIGNMENTS);
+       shared fixtures below. A profile's own annotationProgress/
+       workLogEntries (task-detail.data.js) is now checked before that shared
+       fallback so a profile opting in (T018) gets its own real scope instead
+       of another task's data. The shared progress figures depend on the
+       status, so parseRole() fills them in once that is known. */
+    ANNOTATION_PROGRESS = cloneData(getOwnProgress(resolvedId) || buildSharedProgress('draft', false));
+    UNASSIGNED_ANNOTATION_ASSIGNMENTS = [];
     WORK_LOG_ENTRIES = cloneData(WORK_LOG_ENTRIES_BY_TASK[resolvedId] || (profile && profile.workLogEntries) || DEFAULT_WORK_LOG_ENTRIES);
     if (!TASK_NOT_FOUND) restorePersistedTaskMembers(resolvedId);
     if (listEntry) {
@@ -5503,7 +5559,6 @@ function interpolate(template, payload) {
       TASK_DATA.datasetSourceZh = listEntry.sourceFile;
       TASK_DATA.datasetSourceEn = listEntry.sourceFile;
     }
-    state.progressStage = getDefaultProgressStage();
     if (profile) {
       TASK_DATA.taskCategories = (profile.taskCategories || []).slice();
       TASK_DATA.taskInputTypes = (profile.taskInputTypes || []).slice();
@@ -5559,8 +5614,6 @@ function interpolate(template, payload) {
        before this existed and stays on cycle 1. */
     if (profile && profile.trialCycle) TASK_DATA.trialCycle = profile.trialCycle;
     if (profile && profile.closedCycles) TASK_DATA.closedCycles = cloneData(profile.closedCycles);
-    syncProgressRounds();
-    state.progressStage = getDefaultProgressStage();
     /* W11：原型以 `?sim_isolation_no_change=1` 重現「隔離從沒變過」；之後改了並儲存，
        寫進去的紀錄照常顯示。 */
     if (new URLSearchParams(window.location.search).get('sim_isolation_no_change') === '1') {
@@ -5747,10 +5800,10 @@ function interpolate(template, payload) {
     { param: 'ap_slot_page', field: 'slotPage', type: 'page', values: null, def: constantDefault(1) },
     { param: 'ap_slot_limit', field: 'slotPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
     { param: 'ar_stage', field: 'arStage', type: 'enum',
-      values: function() { return collectViewStateValues(getAnnotationResultsData(), 'stage'); },
+      values: constantDefault(['all', 'dry', 'official']),
       def: constantDefault('all') },
     { param: 'ar_status', field: 'arStatus', type: 'enum',
-      values: function() { return collectViewStateValues(getAnnotationResultsData(), 'status'); },
+      values: constantDefault(['all', 'submitted', 'draft', 'pending']),
       def: constantDefault('all') },
     { param: 'ar_annotator', field: 'arAnnotator', type: 'list',
       values: getArAnnotators, def: function() { return []; } },
@@ -5924,6 +5977,9 @@ function interpolate(template, payload) {
     applyIaaCase(params.get('sim_iaa'));
     if (urlStatus && STATUS_ORDER.indexOf(urlStatus) >= 0) TASK_DATA.status = urlStatus;
     normalizeTaskRunState();
+    applySharedProgress();
+    syncProgressRounds();
+    state.progressStage = getDefaultProgressStage();
 
     if (state.taskRole === 'annotator') {
       if (window.LabelSuiteAnalytics) {
@@ -6071,9 +6127,25 @@ function interpolate(template, payload) {
         roster: cloneData(TASK_MEMBERS),
         unassignedAssignments: cloneData(UNASSIGNED_ANNOTATION_ASSIGNMENTS),
         excludedAssignments: cloneData(EXCLUDED_ANNOTATION_ASSIGNMENTS),
-        annotationProgress: cloneData(ANNOTATION_PROGRESS)
+        annotationProgress: cloneData(ANNOTATION_PROGRESS),
+        progressStatus: TASK_DATA.status
       }
     });
+  }
+
+  /* D13、D14（#1258）：共用的示範數字依任務現在的狀態決定，草稿什麼都沒有。
+     成員異動存下來的那一份，只在狀態沒變時才沿用。 */
+  function applySharedProgress() {
+    if (getOwnProgress(TASK_DATA.taskId)) return;
+    var saved = readPersistedTaskRecord(TASK_DATA.taskId).members;
+    if (saved && saved.progressStatus === TASK_DATA.status) return;
+    var recordedRounds = (TASK_DATA.trialRounds || []).length > 0;
+    ANNOTATION_PROGRESS = buildSharedProgress(TASK_DATA.status, !recordedRounds && getTrialRounds().length > 0);
+    var openStage = { dry_run_in_progress: 'dry', official_run_in_progress: 'official' }[TASK_DATA.status];
+    UNASSIGNED_ANNOTATION_ASSIGNMENTS = splitAssignmentsBySample(SHARED_UNASSIGNED_ASSIGNMENTS.filter(function(item) {
+      return item.stage === openStage && !(openStage === 'dry' && recordedRounds);
+    }));
+    EXCLUDED_ANNOTATION_ASSIGNMENTS = [];
   }
 
   /* label-suite/label-suite#698: read side of persistTaskMembers(); called
@@ -7126,6 +7198,8 @@ function interpolate(template, payload) {
     TASK_DATA.status = 'draft';
     /* the current-cycle indicator, not the rounds */
     TASK_DATA.trialRound = 0;
+    ANNOTATION_PROGRESS.rounds = [];
+    state.progressStage = getDefaultProgressStage();
     /* Every other status transition on this page persists; without this the
        send-back lives only in this page session and a reload puts the task
        back in 「等待 IAA 確認」. */
@@ -10727,33 +10801,25 @@ function interpolate(template, payload) {
       var number = Number(round.round);
       if (ANNOTATION_PROGRESS.rounds.some(function(item) { return Number(item.roundNum) === number; })) return;
       ANNOTATION_PROGRESS.rounds.push({
-        id: 'r' + number, roundNum: number, status: 'active', iaa: null,
-        totalSamples: Number(round.sampleCount) || 0, completedSamples: 0, avgSpeed: 0,
+        id: 'r' + number, roundNum: number,
+        /* 已經結束的回合一定全部送出了（§試標完成條件）。 */
+        totalSamples: Number(round.sampleCount) || 0, completedSamples: isRunningRound(round) ? 0 : Number(round.sampleCount) || 0, avgSpeed: 0,
         remainingEta: '-', remainingEtaEn: '-', members: []
       });
     });
     ANNOTATION_PROGRESS.rounds.sort(function(a, b) { return a.roundNum - b.roundNum; });
   }
 
-  /* #770 G1: the round record behind one pill. The overview table reads
-     TASK_DATA.trialRounds, so a round found there gives the same verdict on both
-     tabs; a task without its own round history falls back to its progress figures.
-     The latest cycle wins when a sent-back task reuses a round number. */
+  /* #770 G1: the round record behind one pill, the same one the overview table
+     reads, so a round gives the same verdict on both tabs. */
   function getProgressRoundRecord(round) {
-    var recorded = (TASK_DATA.trialRounds || []).filter(function(item) {
+    return getTrialRounds().filter(function(item) {
       return Number(item.round) === Number(round.roundNum);
-    }).pop();
-    return recorded || { round: round.roundNum, agreement: round.iaa, seeded: true };
+    })[0] || { round: round.roundNum };
   }
 
   function getProgressRoundVerdict(round) {
-    var record = getProgressRoundRecord(round);
-    if (!record.seeded) return getRoundVerdict(record);
-    /* The shared figures leave their last round unfinished: it reads as running
-       until the task itself is past the trial stage. */
-    if (round.status === 'active' && !(TASK_DATA.trialRounds || []).length &&
-      ['draft', 'dry_run_in_progress'].indexOf(TASK_DATA.status) !== -1) return 'running';
-    return getRoundAgreement(record).verdict;
+    return getRoundVerdict(getProgressRoundRecord(round));
   }
 
   /* #770 G1 fixes 「通過」 here; the overview table keeps its own 「已通過」. */
@@ -10765,6 +10831,11 @@ function interpolate(template, payload) {
     return interpolate(t('progressRoundStatusTpl'), {
       round: round.roundNum, status: t(PROGRESS_VERDICT_KEYS[getProgressRoundVerdict(round)])
     });
+  }
+
+  /* A run published on this page is the work at hand, unless a stage was chosen. */
+  function followOpenRun() {
+    if (!state.progressStageChosen) state.progressStage = getDefaultProgressStage();
   }
 
   /* The stage pills this panel offers are exactly the freshly-cloned task's
@@ -10781,26 +10852,22 @@ function interpolate(template, payload) {
      value the page starts on can never diverge. */
   function getDefaultProgressStage() {
     /* issue singyichen/label-suite#1120: while the official run is in progress that run is the
-       work at hand; history rounds stay one pill click away. */
-    if (TASK_DATA.status === 'official_run_in_progress') return 'official';
+       work at hand; history rounds stay one pill click away. A completed task
+       stays on the run it ended with. */
+    if (isOfficialProgressStarted()) return 'official';
     return ANNOTATION_PROGRESS.rounds.length
       ? ANNOTATION_PROGRESS.rounds[ANNOTATION_PROGRESS.rounds.length - 1].id
       : 'official';
   }
 
-  /* D13、D14（#1258）：沒有開始就沒有數字。草稿任務看的是示範數字自己的狀態：
-     共用的示範數字屬於已經跑起來的任務，任務列表卻把它記成草稿。 */
+  /* D13、D14（#1258）：沒有開始就沒有數字，只看任務現在的狀態。草稿是還沒發布，
+     或退回草稿之後還沒再發布：目前這一輪沒有任何回合，舊的回合在概覽看。 */
   function isOfficialProgressStarted() {
-    if (TASK_DATA.status === 'draft') {
-      return !(TASK_DATA.closedCycles || []).length && ANNOTATION_PROGRESS.official.status !== 'pending';
-    }
     return TASK_DATA.status === 'official_run_in_progress' || TASK_DATA.status === 'completed';
   }
 
-  /* 退回草稿之後、還沒再發布之前，目前這一輪沒有任何回合；舊的回合在概覽看。 */
   function hasCurrentProgressCycle() {
-    if ((TASK_DATA.closedCycles || []).length) return getTrialRounds().length > 0;
-    return ANNOTATION_PROGRESS.rounds.length > 0 || isOfficialProgressStarted();
+    return TASK_DATA.status !== 'draft';
   }
 
   function isProgressStageStarted() {
@@ -11051,6 +11118,14 @@ function interpolate(template, payload) {
     document.querySelector('#progressRoundPills .stage-btn.active').focus();
   }
 
+  function setProgressBarAria(track, name, rate) {
+    track.setAttribute('role', 'progressbar');
+    track.setAttribute('aria-label', interpolate(t('progressBarAriaTpl'), { name: name }));
+    track.setAttribute('aria-valuemin', '0');
+    track.setAttribute('aria-valuemax', '100');
+    track.setAttribute('aria-valuenow', String(rate));
+  }
+
   function renderProgressRoundPills() {
     var container = document.getElementById('progressRoundPills');
     if (!container) return;
@@ -11123,7 +11198,7 @@ function interpolate(template, payload) {
       ? workspaceData.listReviewPoolItems(TASK_DATA.taskId, getSelectedRunType())
       : null;
     /* D4（#1258）：一筆都沒送出就沒有審核資料，寫 0 會被看成都審完了。 */
-    var hasReviewData = stageData.completedSamples > 0 && Boolean(reviewSummary);
+    var hasReviewData = stageData.completedSamples > 0 && Boolean(reviewSummary && reviewSummary.total);
     document.getElementById('reviewProgressNoData').classList.toggle('hidden', hasReviewData);
     ['reviewFinalizedCount', 'reviewDisputedCount', 'reviewPendingArbitrationCount', 'reviewExceptionCount'].forEach(function(id) {
       document.getElementById(id).classList.toggle('hidden', !hasReviewData);
@@ -11209,6 +11284,7 @@ function interpolate(template, payload) {
       var tdBar = document.createElement('td');
       var barTrack = document.createElement('div');
       barTrack.className = 'progress-inline-track';
+      setProgressBarAria(barTrack, member.name, rate);
       var barFill = document.createElement('div');
       barFill.className = 'progress-inline-fill';
       barFill.style.width = rate + '%';
@@ -11677,7 +11753,7 @@ function interpolate(template, payload) {
 
       var track = document.createElement('div');
       track.className = 'stage-split-track';
-      track.setAttribute('aria-hidden', 'true');
+      setProgressBarAria(track, isOfficial ? t('stageOfficialTitle') : 'R' + stageData.roundNum, fillWidth);
       var fill = document.createElement('div');
       fill.className = 'stage-split-fill ' + fillClass;
       fill.style.width = fillWidth + '%';
@@ -12460,8 +12536,39 @@ function interpolate(template, payload) {
      T001's seed results here and in export. Return an empty set instead so
      renderAnnotationResults() shows the existing arEmptyState empty state
      (spec 014 Tab D 空狀態) rather than another task's data. */
+  /* 結果和標記進度看同一個狀態（D13、D14）：還沒開始、或一筆都沒送出的階段沒有結果；
+     已經結束的階段每一筆都送出而且定稿了。 */
   function getAnnotationResultsData() {
-    return ANNOTATION_RESULTS_BY_TASK[TASK_DATA.taskId] || [];
+    if (!hasCurrentProgressCycle()) return [];
+    var rounds = ANNOTATION_PROGRESS.rounds;
+    var hasTrialResults = rounds.some(function(round) { return round.completedSamples > 0; });
+    var hasOfficialResults = isOfficialProgressStarted() && ANNOTATION_PROGRESS.official.completedSamples > 0;
+    var ownProgress = getOwnProgress(TASK_DATA.taskId);
+    return (ANNOTATION_RESULTS_BY_TASK[TASK_DATA.taskId] || []).filter(function(sample) {
+      if (sample.stage === 'official') return hasOfficialResults;
+      return hasTrialResults && !(ownProgress && (sample.round || 1) > rounds.length);
+    }).map(function(sample) {
+      var open = sample.stage === 'official' ? TASK_DATA.status === 'official_run_in_progress' : TASK_DATA.status === 'dry_run_in_progress';
+      /* T014–T016 read the real review units; the fixtures of the others are written as running work. */
+      return open || ANNOTATION_PROGRESS_BY_TASK[TASK_DATA.taskId] ? sample : settleSample(sample);
+    }).filter(Boolean);
+  }
+
+  /* A fixture sample the way it stands once its run has ended; null when it was
+     never fully submitted, which an ended run cannot contain. */
+  function settleSample(sample) {
+    if (!sample.annotations.every(function(annotation) { return annotation.submittedAt; })) return null;
+    var settled = cloneData(sample);
+    settled.annotations.forEach(function(annotation) {
+      if (annotation.reviewStatus === 'finalized') return;
+      if (!(annotation.reviews || []).length) {
+        annotation.reviews = [{ reviewer: 'wangxm88', decision: 'approved', reviewedAt: annotation.submittedAt }];
+      } else if (annotation.reviewStatus === 'disputed') {
+        annotation.arbitration = { arbiter: 'meiling.c', pick: 'B', decidedAt: annotation.reviews[annotation.reviews.length - 1].reviewedAt };
+      }
+      annotation.reviewStatus = 'finalized';
+    });
+    return settled;
   }
 
   function localizeResultLabel(label, lang) {
@@ -14570,6 +14677,7 @@ function interpolate(template, payload) {
        not immediately read as THIS round being done too. */
     clearDryRunProgressForTask(TASK_DATA.taskId);
     syncProgressRounds();
+    followOpenRun();
     persistTrialRunState();
     showToast(t('toastPublishedDry'));
     trackEvent('prototype_publish_success', { target_status: TASK_DATA.status });
@@ -14583,6 +14691,9 @@ function interpolate(template, payload) {
     setTimeout(function() { state.publishingOfficialRun = false; }, 200);
     TASK_DATA.status = 'official_run_in_progress';
     TASK_DATA.updatedAt = '2026-05-04 11:20';
+    if (!getOwnProgress(TASK_DATA.taskId)) ANNOTATION_PROGRESS.official = buildSharedOfficial(TASK_DATA.status);
+    else if (!ANNOTATION_PROGRESS.official.totalSamples) ANNOTATION_PROGRESS.official.totalSamples = getOfficialPoolCount();
+    followOpenRun();
     persistTrialRunState();
     showToast(t('toastPublishedOfficial'));
     trackEvent('prototype_publish_success', { target_status: 'official_run_in_progress' });
@@ -14774,6 +14885,7 @@ function interpolate(template, payload) {
     }
     TASK_DATA.status = 'completed';
     TASK_DATA.updatedAt = '2026-05-06 18:20';
+    if (!getOwnProgress(TASK_DATA.taskId)) ANNOTATION_PROGRESS.official = buildSharedOfficial(TASK_DATA.status);
     /* issue singyichen/label-suite#850 regression B: persist like publishDryRun/publishOfficialRun so completion survives reload. */
     persistTrialRunState();
     showToast(t('toastPublishedComplete'));

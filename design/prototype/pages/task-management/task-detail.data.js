@@ -1396,7 +1396,7 @@
          round, "Jason Huang" unassigned rows). */
       annotationProgress: {
         rounds: [
-          { id: 'r1', roundNum: 1, status: 'completed', iaa: null, totalSamples: 5, completedSamples: 5, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
+          { id: 'r1', roundNum: 1, status: 'completed', iaa: null, totalSamples: 5, completedSamples: 5, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [{ name: 'Alex Wang', role: 'annotator', completed: 5, pending: 0, avgSpeed: 0, lastSubmitted: '2026-08-22 13:10', quality: '', qualityInsufficient: true }, { name: 'Olivia Lin', role: 'annotator', completed: 5, pending: 0, avgSpeed: 0, lastSubmitted: '2026-08-22 13:22', quality: '', qualityInsufficient: true }, { name: 'Derek Yeh', role: 'annotator', completed: 5, pending: 0, avgSpeed: 0, lastSubmitted: '2026-08-22 13:34', quality: '', qualityInsufficient: true }] }
         ],
         official: { id: 'official', status: 'pending', iaa: null, totalSamples: 0, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
       },
@@ -1482,7 +1482,7 @@
       ],
       annotationProgress: {
         rounds: [
-          { id: 'r1', roundNum: 1, status: 'completed', iaa: null, totalSamples: 10, completedSamples: 10, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
+          { id: 'r1', roundNum: 1, status: 'completed', iaa: null, totalSamples: 10, completedSamples: 10, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [{ name: 'Alex Wang', role: 'annotator', completed: 10, pending: 0, avgSpeed: 0, lastSubmitted: '2026-08-22 18:10', quality: '', qualityInsufficient: true }, { name: 'Olivia Lin', role: 'annotator', completed: 10, pending: 0, avgSpeed: 0, lastSubmitted: '2026-08-22 18:22', quality: '', qualityInsufficient: true }, { name: 'Derek Yeh', role: 'annotator', completed: 10, pending: 0, avgSpeed: 0, lastSubmitted: '2026-08-22 18:34', quality: '', qualityInsufficient: true }] }
         ],
         official: { id: 'official', status: 'pending', iaa: null, totalSamples: 30, completedSamples: 0, avgSpeed: 0, remainingEta: '-', remainingEtaEn: '-', members: [] }
       },
