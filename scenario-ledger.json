@@ -2731,6 +2731,78 @@
       "status": "moved",
       "issue": 773,
       "note": "Handed over by the sidebar-nav change (#720); no test yet. #773 builds the annotation list the sidebar opens."
+    },
+    {
+      "id": "04-01-S195",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1221); no test yet. #773 builds opening the list and its role in use."
+    },
+    {
+      "id": "04-02-S313",
+      "status": "moved",
+      "issue": 777,
+      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+    },
+    {
+      "id": "04-02-S314",
+      "status": "moved",
+      "issue": 777,
+      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+    },
+    {
+      "id": "04-02-S315",
+      "status": "moved",
+      "issue": 777,
+      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+    },
+    {
+      "id": "04-02-S316",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S317",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S318",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S319",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S320",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S321",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S322",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S323",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
     }
   ]
 }
