@@ -849,6 +849,8 @@
      `item` is one entry of listRunItems(). No usable text and no usable `id` -> the
      row number, i.e. the item's place in this round's list, never its place in the
      source file (規格 04-01 §文本摘要怎麼來 第 31 條, Q35).
+     `displayId` is what the ID column shows and a search compares, under the same
+     rule; the internal key stays the item's sampleId.
      `text` is what the row shows; `summarySearchText` is the same summary without
      the shown colon; a search compares it and the text of every input field (第 17、21 條). */
   function describeItem(item, profile) {
@@ -857,6 +859,8 @@
       profile.dialogueFields, profile.protectedFields];
     var rowNumber = String(item.position);
     return {
+      position: item.position,
+      displayId: data.getRecordDisplayId(item.record, profile.fieldRoleMap, profile.protectedFields) || rowNumber,
       text: data.getRecordSummaryText.apply(null, args) || rowNumber,
       summarySearchText: data.getRecordSummarySearchText.apply(null, args) || rowNumber,
       searchText: data.getRecordSearchText(
@@ -1078,7 +1082,8 @@
     /* renderRows() 剛重畫過時原本的焦點元素已經不在，改還給那一列。 */
     var trigger = document.activeElement;
     if (!trigger || trigger === document.body) {
-      trigger = document.querySelector('#sampleRows tr[data-sample-id="' + CSS.escape(sampleId) + '"]');
+      var position = listRunItems(context).filter(function (item) { return item.sampleId === sampleId; })[0].position;
+      trigger = document.querySelector('#sampleRows tr[data-position="' + position + '"]');
     }
     modal.classList.add('show');
     modal.setAttribute('aria-hidden', 'false');
@@ -1117,7 +1122,7 @@
       ];
       seed.materializedRuns = { dry_run: { round: 2, total: size } };
     }
-    /* `id` 受保護，而且用途是輸入的欄位都是空的：摘要只剩列號。 */
+    /* `id` 受保護，而且用途是輸入的欄位都是空的：ID 欄與摘要都只剩列號。 */
     if (context.demo.rowNumber) {
       seed.protected_fields = ['id'];
       seed.datasetRecords = records.map(function (record) {
@@ -1370,7 +1375,7 @@
 
       var query = FILTER_STATE.query.toLowerCase();
       return (
-        item.recordId.toLowerCase().indexOf(query) !== -1 ||
+        item.displayId.toLowerCase().indexOf(query) !== -1 ||
         item.statusLabel.toLowerCase().indexOf(query) !== -1 ||
         (item.annotator || '').toLowerCase().indexOf(query) !== -1 ||
         item.completedAt.toLowerCase().indexOf(query) !== -1 ||
@@ -1494,13 +1499,12 @@
   }
 
   function buildReviewStatsText(profile, mockRows) {
-    if (mockRows.length === 0) return '-';
     var multi = profile.outputTypes.length > 1;
     return profile.outputTypes.map(function (outKey) {
       var stats = window.LabelSuiteAnnotationWorkspaceData.computeReviewStats(
-        outKey, buildOutKeyRows(outKey, mockRows));
+        outKey, buildOutKeyRows(outKey, mockRows), CURRENT_LANG);
       if (stats === null) stats = t('reviewFreeTextStats');
-      if (stats === '') stats = '-';
+      if (stats === '') stats = t('reviewNoAnswer');
       return multi ? getOutputTypeLabel(outKey) + '：' + stats : stats;
     }).join('\n');
   }
@@ -1567,7 +1571,7 @@
       tr.style.cursor = 'pointer';
       tr.setAttribute('tabindex', '0');
       tr.setAttribute('role', 'button');
-      tr.setAttribute('aria-label', t('openSampleAriaTpl', { id: item.recordId }));
+      tr.setAttribute('aria-label', t('openSampleAriaTpl', { id: item.displayId }));
       tr.setAttribute('data-testid', 'ws-sample-item');
 
       /* Visual grouping (issue singyichen/label-suite#407, RV-08): a sample with N annotators
@@ -1622,7 +1626,7 @@
 
       var textTd = buildTextCell(item.text);
 
-      var idTd = makeTd(item.recordId);
+      var idTd = makeTd(item.displayId);
       idTd.setAttribute('data-testid', 'list-review-id');
       if (!isGroupStart) {
         idTd.classList.add('list-review-id-muted');
@@ -1928,9 +1932,9 @@
       tr.setAttribute('tabindex', '0');
       tr.setAttribute('role', 'button');
       var locked = !!LOCKED_SAMPLES[item.recordId];
-      tr.setAttribute('aria-label', t(locked ? 'lockedRowAriaTpl' : 'openSampleAriaTpl', { id: item.recordId }));
+      tr.setAttribute('aria-label', t(locked ? 'lockedRowAriaTpl' : 'openSampleAriaTpl', { id: item.displayId }));
       tr.setAttribute('data-testid', 'ws-sample-item');
-      tr.setAttribute('data-sample-id', item.recordId);
+      tr.setAttribute('data-position', String(item.position));
 
       function openWorkspace() { openSampleAsAnnotator(context, item.recordId); }
 
@@ -1948,7 +1952,7 @@
 
       var textTd = buildTextCell(item.text);
 
-      tr.appendChild(makeTd(item.recordId));
+      tr.appendChild(makeTd(item.displayId));
       tr.appendChild(statusTd);
       tr.appendChild(makeTd(item.completedAt));
       tr.appendChild(textTd);
@@ -2070,30 +2074,29 @@
     buildAllReviewUnitRows(context).forEach(function (unit) {
       recordIdsWithUnits[unit.recordId] = true;
     });
-    var notSubmittedIds = listRunItems(context)
-      .map(function (runItem) { return runItem.sampleId; })
-      .filter(function (recordId) { return !recordIdsWithUnits[recordId]; });
+    var notSubmittedItems = listRunItems(context)
+      .filter(function (runItem) { return !recordIdsWithUnits[runItem.sampleId]; });
 
-    if (notSubmittedIds.length === 0) {
+    if (notSubmittedItems.length === 0) {
       noteEl.classList.add('hidden');
       return;
     }
 
     noteEl.classList.remove('hidden');
     var textSpan = document.createElement('span');
-    textSpan.textContent = t('notSubmittedNoteTpl', { count: notSubmittedIds.length });
+    textSpan.textContent = t('notSubmittedNoteTpl', { count: notSubmittedItems.length });
     noteEl.appendChild(textSpan);
 
-    notSubmittedIds.forEach(function (recordId) {
+    notSubmittedItems.forEach(function (runItem) {
       var entryBtn = document.createElement('button');
       entryBtn.type = 'button';
       entryBtn.className = 'mini-btn';
       entryBtn.setAttribute('data-testid', 'list-not-submitted-entry');
-      entryBtn.textContent = t('notSubmittedEntryLabel', { id: recordId });
+      entryBtn.textContent = t('notSubmittedEntryLabel', { id: describeItem(runItem, profile).displayId });
       /* 沒有任何標記員可以指定，所以網址原本帶著 annotator_id 也不轉發（規格 04-01 第 37 條）。 */
       entryBtn.addEventListener('click', function () {
         window.location.href = buildWorkspaceUrl(
-          profile.id, recordId, withIdentityParams(context, { annotator_id: null }));
+          profile.id, runItem.sampleId, withIdentityParams(context, { annotator_id: null }));
       });
       noteEl.appendChild(entryBtn);
     });

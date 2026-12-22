@@ -99,15 +99,26 @@
    * article_id / ...). Resolve generically instead of assuming `record.id`
    * (mirrors annotation-list.html's own getRecordId).
    */
-  function getRecordId(record, index) {
-    if (!record) return String(index);
-    if (record.id !== undefined && record.id !== null) return String(record.id);
-    if (record.ID !== undefined && record.ID !== null) return String(record.ID);
-    var idKey = Object.keys(record).filter(function (key) {
+  function recordIdField(record) {
+    return ['id', 'ID'].concat(Object.keys(record || {}).filter(function (key) {
       return /_id$/i.test(key);
+    })).filter(function (key) {
+      return record && record[key] !== undefined && record[key] !== null;
     })[0];
-    if (idKey) return String(record[idKey]);
-    return String(index);
+  }
+
+  function getRecordId(record, index) {
+    var key = recordIdField(record);
+    return key ? String(record[key]) : String(index);
+  }
+
+  /* The id as a person may read it: '' when the record has none, or when that
+     field is an answer or protected (規格 05-03 §誰讀得到什麼). getRecordId()
+     stays the internal key; its index fallback is a source-file position. */
+  function getRecordDisplayId(record, fieldRoleMap, protectedFields) {
+    var key = recordIdField(record);
+    if (!key || (fieldRoleMap || {})[key] === 'output' || isProtectedField(key, protectedFields)) return '';
+    return String(record[key]);
   }
 
   /* FR-106 (issue singyichen/label-suite#1339): the single sample-summary helper shared by the
@@ -1792,14 +1803,31 @@
     }
   }
 
+  /* Mean, SD (2 decimals) and the ±1.5 SD bounds (3 decimals) of one dimension;
+   * '' when nobody scored it. A single-dimension task passes no name. */
+  function dimensionStatsLine(name, answers, lang) {
+    var values = answers.filter(function (answer) {
+      return answer !== null && answer !== undefined && answer !== '' && !isNaN(Number(answer));
+    }).map(Number);
+    if (values.length === 0) return '';
+    var stats = meanStd(values);
+    var half = 1.5 * stats.std;
+    var range = (stats.mean - half).toFixed(3) + '~' + (stats.mean + half).toFixed(3);
+    if (lang === 'en') {
+      return (name ? name + ': ' : '') + 'mean ' + fmt2(stats.mean) + ', SD ' + fmt2(stats.std) + ', ±1.5 SD range ' + range;
+    }
+    return (name ? name + '：' : '') + '平均 ' + fmt2(stats.mean) + '、標準差 ' + fmt2(stats.std) + '，±1.5 標準差範圍 ' + range;
+  }
+
   /* FR-014F: label-distribution stats summary shared by the workspace
    * aggregate review card AND the annotation list's reviewer stats column
    * -- one algorithm per output-type category (not per task_id), one
    * implementation for both consumers so their numbers can never drift.
    * Rows are {answer, bypass} views; bypassed rows are excluded from every
-   * computation. free_text has no numeric stats: returns null so each
-   * caller renders its own localized placeholder. */
-  function computeReviewStats(outKey, rows) {
+   * computation. free_text has no numeric stats: returns null, and no
+   * countable answer returns '', so each caller renders its own localized
+   * placeholder. `lang` only picks the wording of the dimension stats. */
+  function computeReviewStats(outKey, rows, lang) {
     var effectiveRows = rows.filter(function (row) { return !row.bypass; });
     switch (outKey) {
       case 'single_label':
@@ -1818,42 +1846,21 @@
         order.sort(function (a, b) { return counts[b] - counts[a]; });
         return order.map(function (key) { return key + '×' + counts[key]; }).join(' · ');
       }
-      case 'single_dim': {
-        var values = effectiveRows
-          .map(function (row) { return Number(row.answer); })
-          .filter(function (v) { return !isNaN(v); });
-        if (values.length === 0) return '';
-        var stats = meanStd(values);
-        return 'mean : ' + fmt2(stats.mean) + ' , std : ' + fmt2(stats.std);
-      }
+      case 'single_dim':
+        return dimensionStatsLine('', effectiveRows.map(function (row) { return row.answer; }), lang);
       case 'multi_dim': {
-        /* Legacy multi-line block: `mean [..]` / `std [..]` across dims in
-         * first-seen order, then one `±1.5std {dim} : lo~hi` line per dim
-         * (bounds at 3 decimals). Dim labels are the config dimension
-         * names -- never a hardcoded per-task abbreviation. */
+        /* One line per dimension in first-seen order (規格 04-01 §審核員的處理
+         * 狀況與逐列統計 第 72 條). Labels are the config dimension names --
+         * never a hardcoded per-task abbreviation. */
         var dimOrder = [];
-        var dimSeen = {};
         effectiveRows.forEach(function (row) {
           Object.keys(row.answer || {}).forEach(function (name) {
-            if (!dimSeen[name]) { dimSeen[name] = true; dimOrder.push(name); }
+            if (dimOrder.indexOf(name) === -1) dimOrder.push(name);
           });
         });
-        if (dimOrder.length === 0) return '';
-        var perDim = dimOrder.map(function (name) {
-          var dimValues = effectiveRows
-            .map(function (row) { return Number((row.answer || {})[name]); })
-            .filter(function (v) { return !isNaN(v); });
-          return { name: name, stats: meanStd(dimValues) };
-        });
-        var lines = [
-          'mean [' + perDim.map(function (d) { return fmt2(d.stats.mean); }).join(', ') + ']',
-          'std [' + perDim.map(function (d) { return fmt2(d.stats.std); }).join(', ') + ']'
-        ];
-        perDim.forEach(function (d) {
-          var half = 1.5 * d.stats.std;
-          lines.push('±1.5std ' + d.name + ' : ' + (d.stats.mean - half).toFixed(3) + '~' + (d.stats.mean + half).toFixed(3));
-        });
-        return lines.join('\n');
+        return dimOrder.map(function (name) {
+          return dimensionStatsLine(name, effectiveRows.map(function (row) { return (row.answer || {})[name]; }), lang);
+        }).filter(Boolean).join('\n');
       }
       case 'free_text':
         return null;
@@ -4307,6 +4314,7 @@
     resolveTaskProfile: resolveTaskProfile,
     sanitizeRecordForAnnotator: sanitizeRecordForAnnotator,
     getRecordId: getRecordId,
+    getRecordDisplayId: getRecordDisplayId,
     getRecordSummaryText: getRecordSummaryText,
     getRecordSummarySearchText: getRecordSummarySearchText,
     getRecordSummaryTags: getRecordSummaryTags,
