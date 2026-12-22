@@ -809,13 +809,14 @@ test("768 與 390：確認視窗的寬度與按鈕排法、已刪除帳號的面
   dialogBox = await box(confirm);
   const left = dialogBox.x;
   const right = PHONE.width - (dialogBox.x + dialogBox.width);
-  expect(left).toBeGreaterThan(0);
-  expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+  expect(left).toBeCloseTo(16, 0);
+  expect(right).toBeCloseTo(16, 0);
   submitBox = await box(confirm.getByRole("button", { name: "刪除", exact: true }));
   cancelBox = await box(confirm.getByRole("button", { name: "取消", exact: true }));
-  expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(cancelBox.y);
-  expect(Math.abs(submitBox.width - cancelBox.width)).toBeLessThanOrEqual(1);
-  expect(submitBox.width).toBeGreaterThan(dialogBox.width - 64);
+  // Side by side on the right, 「取消」 on the left; 32px of padding and the 1px border.
+  expect(Math.abs(submitBox.y - cancelBox.y)).toBeLessThanOrEqual(1);
+  expect(cancelBox.x + cancelBox.width).toBeLessThan(submitBox.x);
+  expect(dialogBox.x + dialogBox.width - (submitBox.x + submitBox.width)).toBeCloseTo(33, 0);
   await page.keyboard.press("Escape");
 
   // The status filter keeps its four options and stacks full width.

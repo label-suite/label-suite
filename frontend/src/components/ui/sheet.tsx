@@ -9,10 +9,12 @@ import { cn } from "@/lib/utils";
  * (design/system sheet.md): a side panel over the page. Radix gives it
  * `role="dialog"`, `aria-modal`, `aria-labelledby` and `aria-describedby`, the
  * focus trap, Esc, a click on the mask to close, and focus back on the
- * trigger. The mask uses the Dialog base's semantic `bg-background/80`, not
- * the prototype's rgba (sheet.md §token). The panel slides in on --dur-normal
- * with --ease-standard only under motion-safe. The prototype switches sides at
- * its breakpoint; here the caller passes `side` for the viewport.
+ * trigger. The mask is 60% of the dialogs' overlay token, the prototype
+ * drawer's black 30%, and does not blur; the close button is the dialogs' own
+ * look (prototype-headings-dialog ui-design §Sheet 的改動). The panel slides in
+ * on --dur-normal with --ease-standard only under motion-safe. The prototype
+ * switches sides at its breakpoint; here the caller passes `side` for the
+ * viewport.
  */
 
 /** Where the panel comes from: the right edge (≥768px) or the bottom (≤767px). */
@@ -49,7 +51,7 @@ function SheetOverlay({
   return (
     <DialogPrimitive.Overlay
       data-slot="sheet-overlay"
-      className={cn("fixed inset-0 z-(--z-modal) bg-background/80", className)}
+      className={cn("fixed inset-0 z-(--z-modal) bg-overlay/60", className)}
       {...props}
     />
   );
@@ -87,7 +89,7 @@ function SheetContent({
         <DialogPrimitive.Close
           aria-label={closeLabel}
           title={closeLabel}
-          className="absolute top-(--space-lg) right-(--space-lg) inline-flex size-8.5 cursor-pointer items-center justify-center rounded-(--radius-md) border border-border bg-card text-muted-foreground outline-none hover:border-ring hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="absolute top-(--space-lg) right-(--space-lg) inline-flex size-8 cursor-pointer items-center justify-center rounded-(--radius-md) border border-border bg-transparent text-muted-foreground outline-none hover:bg-surface-subtle hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <X aria-hidden="true" className="size-4" />
         </DialogPrimitive.Close>
@@ -116,7 +118,10 @@ function SheetTitle({ className, ...props }: React.ComponentProps<typeof DialogP
   return (
     <DialogPrimitive.Title
       data-slot="sheet-title"
-      className={cn("font-heading text-xl leading-tight font-bold text-foreground", className)}
+      className={cn(
+        "font-heading text-xl leading-(--leading-normal) font-bold text-foreground",
+        className,
+      )}
       {...props}
     />
   );

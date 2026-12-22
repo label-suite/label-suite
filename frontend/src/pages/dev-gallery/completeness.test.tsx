@@ -16,6 +16,7 @@ import { alertVariantValues } from "@/components/ui/alert";
 import { badgeVariantValues } from "@/components/ui/badge";
 import { buttonSizeValues, buttonVariantValues } from "@/components/ui/button";
 import { chipSelectionValues } from "@/components/ui/chip";
+import { dialogSizeValues } from "@/components/ui/dialog";
 import { separatorOrientationValues } from "@/components/ui/separator";
 import { sheetSideValues } from "@/components/ui/sheet";
 import { skeletonAnimationValues } from "@/components/ui/skeleton";
@@ -122,6 +123,7 @@ const DECLARED: Declared[] = [
   { component: "metric", axis: "sample", values: metricSampleValues },
   { component: "separator", axis: "orientation", values: separatorOrientationValues },
   { component: "accordion", axis: "sample", values: accordionSampleValues },
+  { component: "dialog", axis: "size", values: dialogSizeValues },
   { component: "dialog", axis: "sample", values: dialogSampleValues },
   { component: "popover", axis: "sample", values: popoverSampleValues },
   { component: "toast", axis: "variant", values: toastVariantValues },
@@ -188,6 +190,7 @@ describe("variant catalog (layer 1)", () => {
     ["metric sample", variantCatalog.metric.sample, metricSampleValues],
     ["separator orientation", variantCatalog.separator.orientation, separatorOrientationValues],
     ["accordion sample", variantCatalog.accordion.sample, accordionSampleValues],
+    ["dialog size", variantCatalog.dialog.size, dialogSizeValues],
     ["dialog sample", variantCatalog.dialog.sample, dialogSampleValues],
     ["popover sample", variantCatalog.popover.sample, popoverSampleValues],
     ["toast variant", variantCatalog.toast.variant, toastVariantValues],
@@ -215,11 +218,13 @@ describe("DevGalleryPage completeness (layer 2)", () => {
         assertEveryValueShown(page, declared);
       }).not.toThrow();
     }
+    // The Dialog samples are buttons named by their value too, so look in the Button section.
+    const buttons = screen.getByRole("region", { name: "Button" });
     for (const declared of DECLARED.filter(({ component }) => component === "button")) {
       for (const value of declared.values) {
         const item = page.querySelector(itemSelector("button", declared.axis, value));
         expect(item).toHaveTextContent(new RegExp(`^${value}$`));
-        expect(screen.getByRole("button", { name: value })).toBe(item);
+        expect(within(buttons).getByRole("button", { name: value })).toBe(item);
       }
     }
     for (const value of badgeVariantValues) {
@@ -455,18 +460,34 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     expect(screen.queryByText(/示意/)).not.toBeInTheDocument();
   });
 
-  it("opens a sample dialog from the Dialog section, and Esc gives focus back", async () => {
+  it("opens a sample dialog for each size and the divided actions row, and Esc gives focus back", async () => {
     const user = userEvent.setup();
     renderGallery();
     const section = screen.getByRole("region", { name: "Dialog" });
-    const open = within(section).getByRole("button", { name: "開啟對話框" });
+    expect(section).toHaveTextContent("size × 4");
+    const samples = [
+      ...dialogSizeValues.map((value) => ({ axis: "size", value, size: value })),
+      ...dialogSampleValues.map((value) => ({ axis: "sample", value, size: "default" })),
+    ];
+    expect(samples.map(({ value }) => value)).toEqual(["sm", "default", "lg", "xl", "divided"]);
+    expect(
+      Array.from(section.querySelectorAll("[data-gallery-item]")).map((item) =>
+        item.getAttribute("data-gallery-item"),
+      ),
+    ).toEqual(samples.map(({ axis, value }) => `dialog:${axis}:${value}`));
 
-    await user.click(open);
-    expect(screen.getByRole("dialog", { name: "對話框標題" })).toBeInTheDocument();
-    await user.keyboard("{Escape}");
+    for (const { value, size } of samples) {
+      const open = within(section).getByRole("button", { name: value });
+      await user.click(open);
+      const dialog = screen.getByRole("dialog", { name: "對話框標題" });
+      expect(dialog).toHaveAttribute("data-size", size);
+      const footer = dialog.querySelector('[data-slot="dialog-footer"]');
+      expect(footer?.classList.contains("border-t")).toBe(value === "divided");
+      await user.keyboard("{Escape}");
 
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(open).toHaveFocus();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(open).toHaveFocus();
+    }
   });
 
   it("shows the Switch off, on, disabled and with its focus outline, each named", () => {
