@@ -376,7 +376,7 @@ Redis 7 同時當 broker、result backend 與應用快取，用 DB 編號隔開�
 
 ## 前端
 
-目錄分 `pages/` 加 `features/`，元件用 shadcn/ui，語意色只來自 `tokens.css`、資料色另來自 `data-palette.css`；權限一律由後端擋。為什麼是單頁應用、為什麼這樣分層、為什麼用 shadcn/ui、為什麼 token 寫一層對照、為什麼只用 Lucide，見 [ADR-005](adr/005-frontend-architecture.mdx)。
+目錄分 `pages/` 加 `features/`，元件用 shadcn/ui，語意色只來自 `tokens.css`、資料色另來自 `data-palette.css`；權限一律由後端擋。為什麼是單頁應用、為什麼這樣分層、為什麼用 shadcn/ui、為什麼 token 寫一層對照、為什麼只用 Lucide、為什麼路由更新不用 React transitions，見 [ADR-005](adr/005-frontend-architecture.mdx)。
 
 | 面向 | 做法 |
 | :--- | :--- |
