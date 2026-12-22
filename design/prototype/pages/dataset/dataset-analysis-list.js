@@ -48,7 +48,7 @@
   function getTrackingContext() {
     return {
       lang: state.lang,
-      task_count: state.loadFailed ? 0 : model.getFilteredTasks(tNested).length,
+      task_count: state.loading || state.loadFailed ? 0 : model.getFilteredTasks(tNested).length,
       keyword: state.keyword,
       output_type: state.outputType,
       iaa_status: state.iaaStatus,
@@ -75,6 +75,7 @@
     if (state.iaaStatus) params.set('iaa_status', state.iaaStatus);
     if (state.limit !== 20) params.set('limit', String(state.limit));
     if (state.offset > 0) params.set('page', String(Math.floor(state.offset / state.limit) + 1));
+    if (state.demoView) params.set('view', state.demoView); /* PROTOTYPE-ONLY */
 
     var nextUrl = global.location.pathname;
     if (params.toString()) nextUrl += '?' + params.toString();
@@ -297,7 +298,6 @@
       model: model,
       t: t,
       tNested: tNested,
-      showToast: showToast,
       trackAnalytics: trackAnalytics,
       syncUrl: syncUrl,
     });
