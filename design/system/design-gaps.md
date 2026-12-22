@@ -689,7 +689,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1391`），�
 
 ### G-23 覆蓋層有兩套焦點處理
 
-[Modal](components/modal.md) 用共用的 `shared/modal-focus.js`（`:1`–`:88`）；[App Shell](components/app-shell.md) 的 `#shortcutHelpModal`（`sidebar.js:2310`）與 `#notificationDropdown`（`:2587`）整套自建，`sidebar.js` 全檔 `LabelSuiteModalFocus` 出現 **0 次**。另外 `modal.css`／`modal-focus.js` 都不保證 `role="dialog"`／`aria-modal`／`aria-labelledby`，也沒有點遮罩關閉。
+[Modal](components/modal.md) 用共用的 `shared/modal-focus.js`（`:1`–`:88`）；[App Shell](components/app-shell.md) 的 `#shortcutHelpModal`（`sidebar.js:2322`）與 `#notificationDropdown`（`:2599`）整套自建，`sidebar.js` 全檔 `LabelSuiteModalFocus` 出現 **0 次**。另外 `modal.css`／`modal-focus.js` 都不保證 `role="dialog"`／`aria-modal`／`aria-labelledby`，也沒有點遮罩關閉。
 
 **b3 核對**：`annotation-workspace` 的五個 overlay 全部接 `modal-focus.js`（`annotation-workspace.config.js:6999`、`:7023`、`:7188`、`:6358`、`:7540`），也都帶 `role="dialog"`、`aria-modal`；這一頁不受本條影響。但共用模組把 Esc 一律接到 `onClose`，造成 G-46。
 
@@ -705,7 +705,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1391`），�
 
 ### G-25 `MASTER.md` 的 terminology note 還不存在
 
-`sidebar.css:1073` 與 `sidebar.js:859` 都引用 `MASTER.md` 的 terminology note 來區分「工作頁籤」與「Content Tabs」。本批次建立 `MASTER.md` 時已在 §命名約定 寫入該節，但**內容是從這兩處註解反推的**，不是原件。
+`sidebar.css:1073` 與 `sidebar.js:871` 都引用 `MASTER.md` 的 terminology note 來區分「工作頁籤」與「Content Tabs」。本批次建立 `MASTER.md` 時已在 §命名約定 寫入該節，但**內容是從這兩處註解反推的**，不是原件。
 
 ### G-27 Data Table 沒有排序指示，橫捲容器鍵盤到不了
 

@@ -433,6 +433,17 @@
     if (el) el.textContent = text;
   }
 
+  /* 圖示型控制項的說明文字跟著語言切換（規格 07-01 §語言切換 第 4 條）。 */
+  function updateNotificationBellLanguage(lang) {
+    var label = notificationI18n[normalizeLang(lang)].bellAriaLabel;
+    ['notificationBellBtn', 'mobileNotificationBellBtn'].forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (!btn) return;
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+    });
+  }
+
   function updateShortcutHelpLanguage(lang) {
     var t = shortcutI18n[normalizeLang(lang)];
     ['shortcutHelpBtn'].forEach(function (id) {
@@ -572,6 +583,7 @@
     updateAdminSubmenuLanguage(normalizedLang);
     updateIssueReportEntryLanguage(normalizedLang);
     updateL0NavLanguage(normalizedLang);
+    updateNotificationBellLanguage(normalizedLang);
     updateRoleIndicatorLanguage(normalizedLang);
 
     /* 這一段放在 updateRoleIndicatorLanguage 之後：顯式覆寫入口的優先序不變。 */

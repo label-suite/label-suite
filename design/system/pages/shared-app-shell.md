@@ -17,18 +17,18 @@
 | 視圖 | 怎麼走到 |
 | :--- | :--- |
 | `#role-super-admin` | `localStorage` 的 `labelsuite.systemRole`（`sidebar.js:5`）設成 `super_admin` |
-| `#state-admin-submenu-open` | 系統管理員 ＋ 桌機 ＋ 側欄未收合，點「系統管理」（`System Administration` 子選單，`sidebar.js:662`–`:664`） |
-| `#state-sidebar-collapsed` | 桌機（`shouldEnableDesktopSidebarCollapse`，`sidebar.js:634`–`:636`）點收合鈕（`sidebar-collapsed`，`:647`） |
+| `#state-admin-submenu-open` | 系統管理員 ＋ 桌機 ＋ 側欄未收合，點「系統管理」（`System Administration` 子選單，`sidebar.js:674`–`:676`） |
+| `#state-sidebar-collapsed` | 桌機（`shouldEnableDesktopSidebarCollapse`，`sidebar.js:646`–`:648`）點收合鈕（`sidebar-collapsed`，`:659`） |
 | `#state-mobile` | 視窗 ≤ 767px（`max-width: 767px`，`sidebar.css:935`） |
-| `#state-theme-dark` | 點 `#sidebarThemeToggleBtn`（`sidebar.js:2282`）或 `#mobileThemeToggleBtn`（`:2244`） |
-| `#state-lang-en` | 點 `#langToggle`（`:2236`）或 `#mobileLangToggle`（`:2240`） |
-| `#state-user-chip` | `#userAvatar`（`:2299`）、`#userName`、`#roleIndicator`（`:2302`） |
-| `#state-active-task-type` | 改 `labelsuite.activeTaskType`（`:7`）。「標記作業」那一項的連結另帶 `entry=nav`（`:2146`–`:2148`，#610），標記清單據此分辨站內點進來與深連結，見 `annotation/annotation-list#param-entry-nav`；在標記清單或工作區點它，沿用當下的網址回到同一個任務，任務讀不到時只帶 `entry=nav`（`bindAnnotationNavContext`，`:2434`，規格 07-01 Q34）；視覺沒有變 |
-| `#state-workspace-tabs` | 開過兩個以上工作頁（`workspaceTabBar`，`:1700`） |
-| `#state-logout` | 點 `#logoutBtn`（`:2305`）或 `#mobileLogoutBtn`（`:2260`）：一次清掉 7 個 storage 鍵 |
-| `#param-ap-stage` | 任務詳情的網址加 `?ap_stage=r1`／`official`（`:864`，只在 `pageKind === 'task-detail'` 生效） |
-| `#modal-notification` | 點通知鈴 `notificationBellBtn` 開 `notificationDropdown`（`:2591`、`:2616`）。每一則是連結，三行：事件名稱、哪一筆、是誰做的與多久以前（`renderNotif`，`:2778`），規格 07-04；點了就算讀過（`markNotifsRead`）。`?sim_notifications=empty`／`error` 叫出空的與載入失敗（`:429`） |
-| `#modal-shortcut` | 開快捷鍵說明 `shortcutHelpModal`（`:2310`、`:2536`） |
+| `#state-theme-dark` | 點 `#sidebarThemeToggleBtn`（`sidebar.js:2294`）或 `#mobileThemeToggleBtn`（`:2256`） |
+| `#state-lang-en` | 點 `#langToggle`（`:2248`）或 `#mobileLangToggle`（`:2252`） |
+| `#state-user-chip` | `#userAvatar`（`:2311`）、`#userName`、`#roleIndicator`（`:2314`） |
+| `#state-active-task-type` | 改 `labelsuite.activeTaskType`（`:7`）。「標記作業」那一項的連結另帶 `entry=nav`（`:2158`–`:2160`，#610），標記清單據此分辨站內點進來與深連結，見 `annotation/annotation-list#param-entry-nav`；在標記清單或工作區點它，沿用當下的網址回到同一個任務，任務讀不到時只帶 `entry=nav`（`bindAnnotationNavContext`，`:2446`，規格 07-01 Q34）；視覺沒有變 |
+| `#state-workspace-tabs` | 開過兩個以上工作頁（`workspaceTabBar`，`:1712`） |
+| `#state-logout` | 點 `#logoutBtn`（`:2317`）或 `#mobileLogoutBtn`（`:2272`）：一次清掉 7 個 storage 鍵 |
+| `#param-ap-stage` | 任務詳情的網址加 `?ap_stage=r1`／`official`（`:876`，只在 `pageKind === 'task-detail'` 生效） |
+| `#modal-notification` | 點通知鈴 `notificationBellBtn` 開 `notificationDropdown`（`:2603`、`:2628`）。每一則是連結，三行：事件名稱、哪一筆、是誰做的與多久以前（`renderNotif`，`:2790`），規格 07-04；點了就算讀過（`markNotifsRead`）。`?sim_notifications=empty`／`error` 叫出空的與載入失敗（`:429`） |
+| `#modal-shortcut` | 開快捷鍵說明 `shortcutHelpModal`（`:2322`、`:2548`） |
 
 ## 這一頁專屬的
 
@@ -44,7 +44,7 @@
 
 連回規格 [`07-shared/01-sidebar.mdx`](../../../docs/specs/07-shared/01-sidebar.mdx)。
 
-`sidebar.css:1073` 與 `sidebar.js:859` 都引用「`MASTER.md` 的 terminology note」來區分「工作頁籤」與「Content Tabs」的命名——**本批次建立 `MASTER.md` 時要寫進那一節**，否則這兩處註解指向不存在的東西（G-25）。
+`sidebar.css:1073` 與 `sidebar.js:871` 都引用「`MASTER.md` 的 terminology note」來區分「工作頁籤」與「Content Tabs」的命名——**本批次建立 `MASTER.md` 時要寫進那一節**，否則這兩處註解指向不存在的東西（G-25）。
 
 ## 散佈範圍
 
