@@ -6,7 +6,7 @@
 
 - **路徑**：`TABS/` 是 `frontend/src/features/app-shell/workspace-tabs/`，`WIRE/` 是 `frontend/src/app/workspace-tabs/`，`FIX/` 是 `frontend/src/pages/dev-tab-fixtures/`，`APP/` 是 `frontend/src/app/`
 - **TDD**：先寫失敗的測試，確認紅燈是因為行為還沒做，再實作；測試與實作在同一個 task 交付
-- **既有測試不改斷言**，例外只有 3.1 與 3.2 列出的。其他既有斷言變紅代表行為被改壞，停下回報
+- **既有測試不改斷言**，例外只有 1.3、3.1 與 3.2 列出的。其他既有斷言變紅代表行為被改壞，停下回報
 - **跑指定的測試**：`cd frontend && pnpm exec vitest run <檔案>`
 - **前端檢查**：`pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend test && pnpm --filter frontend build`。每一組提交前都要過，一組一個 commit
 - **E2E 用自己的埠**：`E2E_BASE_URL=http://localhost:5287 E2E_API_URL=http://localhost:8287 pnpm --filter e2e exec playwright test <檔案>`，先確認這兩個埠沒有人用；別的 worktree 正在跑 E2E 時等它結束
@@ -17,18 +17,18 @@
 
 - [ ] 1.1 併入 `origin/main`，確認 #1281 的規格在裡面、沒有另一張開著的 PR 動到 `frontend/src/app/` 或 `frontend/src/features/app-shell/`；有就停下回報。接著改 `docs/diagrams/architecture/frontend-routes.mdx`，取 `system-design.md` §前端常駐文件待更新 與 ui §常駐文件異動 的聯集：§路由 的 `/dev/tabs/tasks/:taskId/workspace` 列與兩條新夾具路由；§路由 handle 的宣告 的 `identity`；「工作頁籤」段；`freshIds` 的說明；§已知限制 的工作頁籤列；§決策紀錄 加一列，註明是規劃、待實作後校正。驗證：`pnpm check:specs` [@frontend-developer]
 - [ ] 1.2 同一性的合法值與預設：`TABS/declaration.ts` 的 `IdentityParam` 與 `readIdentity`、`TABS/identity.ts` 的 `identityKey` 與 `isSameParamsTab`、`frontend/src/features/app-shell/index.ts` 匯出（D1、D2）。先寫失敗的 U1（`declaration.test.ts`）、U2、U3（`identity.test.ts`）、U10（`store.test.ts`）；U2 加任務代碼缺值。`serialization.ts` 不改，版本仍是 2。驗證：`cd frontend && pnpm exec vitest run src/features/app-shell/workspace-tabs` [@frontend-developer]
-- [ ] 1.3 到達的規則：`TABS/open-tab.ts` 的 `arriveAt` 與 `switchTo`、`TABS/reconcile-location.ts` 的 `staysOnPage` 與第一次判斷時的記號（D3、D4、D5）。先寫失敗的 U4–U6（`open-tab.test.ts`）、U7、U8（`reconcile-location.test.ts`），再補鎖住現況的 U9（`close-all-reopen.test.ts`）。U7 加：連結到已開著的另一種模式時換成剛到的網址、沒有通知；U8 加：不是第一次判斷而切到已開著的參數頁面時不標。驗證：同 1.2 [@frontend-developer]
+- [ ] 1.3 到達的規則：`TABS/open-tab.ts` 的 `arriveAt` 與 `switchTo`、`TABS/reconcile-location.ts` 的 `staysOnPage` 與第一次判斷時的記號（D3、D4、D5）。先寫失敗的 U4–U6（`open-tab.test.ts`）、U7、U8（`reconcile-location.test.ts`），再補鎖住現況的 U9（`close-all-reopen.test.ts`）。U7 加：連結到已開著的另一種模式時換成剛到的網址、沒有通知；U8 加：不是第一次判斷而切到已開著的參數頁面時不標。`open-tab.test.ts` 既有的一個測試每次呼叫都新建 `context()`，兩個頁籤的 id 都是 `new-1`，`arriveAt` 會同時改到兩個；改成整個測試共用一個 `context`，斷言不改。驗證：同 1.2 [@frontend-developer]
 
 ## 2. 外殼
 
-- [ ] 2.1 只換內容時頁面留著，並保住關閉的保護：`WIRE/use-workspace-tabs.ts` 的 `showPage`、`WIRE/use-tab-actions.ts` 的 `url` 與取消（D1、D6）。先在 `APP/app-shell-layout.tabs.test.tsx` 加一條參數頁面的測試路由（任務在查詢參數），寫失敗的 C1、C2、C6；`showPage` 改完後 C3 會先變紅，再加取消。同檔既有的「still closes after a same-path POP redrew the page…」不改也要綠。驗證：`cd frontend && pnpm exec vitest run src/app/app-shell-layout.tabs.test.tsx src/app/app-root.tabs.test.tsx` [@frontend-developer]
+- [ ] 2.1 只換內容時頁面留著，並保住關閉的保護：`WIRE/use-workspace-tabs.ts` 的 `showPage`、`APP/app-shell-layout.tsx` 的 `<Outlet>`（參數頁面的 `key` 加作用中頁籤的 id，其他頁面不變）、`WIRE/use-tab-actions.ts` 的 `url` 與取消（D1、D6）。先在 `APP/app-shell-layout.tabs.test.tsx` 加一條參數頁面的測試路由（任務在查詢參數），寫失敗的 C1、C2、C6；C2 兩個任務互切要點頁籤一次、點連結一次，並驗沒送出的那個任務從另一個任務按關閉仍會問、選捨棄後關得掉；`showPage` 改完後 C3 會先變紅，再加取消。同檔既有的「still closes after a same-path POP redrew the page…」不改也要綠。驗證：`cd frontend && pnpm exec vitest run src/app/app-shell-layout.tabs.test.tsx src/app/app-root.tabs.test.tsx` [@frontend-developer]
 - [ ] 2.2 切走就清掉「剛開啟」：`TABS/tab-flags.ts` 的 `clearFresh`，`TABS/store.ts` 的 `consumeFresh` 改用它，`WIRE/tab-effects.ts` 的 `commit` 對離開的頁籤呼叫，`features/app-shell/index.ts` 匯出（D5）。先寫失敗的 C4（`APP/app-shell-layout.tabs.test.tsx`）與 C9（`APP/profile-page.blocked.test.tsx`、`APP/task-list-page.blocked.test.tsx`、`APP/task-new-page.blocked.test.tsx` 各一個：讀取還沒回來就切走、權限收回、切回後留在原地）；C5 驗 1.3 的記號接到外殼之後仍對。既有的三個 `*.redirect.test.tsx` 與「treats a tab restored after a reload as not fresh…」不改也要綠。驗證：`cd frontend && pnpm exec vitest run src/app src/features/app-shell` [@frontend-developer]
 
 ## 3. 夾具與端對端
 
-- [ ] 3.1 換筆清單與換筆工作區，照 ui §元件樹 與 §夾具要有的東西（D7）：新增 `FIX/fixture-item-list.tsx`、`FIX/fixture-item-workspace.tsx`、`FIX/fixture-section.tsx`（從 `fixture-view-controls.tsx` 抽出）；改 `FIX/fixture-kind.ts`、`fixture-routes.tsx`、`fixture-store.ts`（停住與放行讀取）、`fixture-unsaved.tsx`（抽出 `FixtureConfirm`，以 `sample_id` 當 `key`）、`dev-tab-fixture-page.tsx`、`dev-tab-catalog.tsx`，以及 `frontend/src/lib/i18n/locales/{zh-TW,en}/devTabFixtures.json`。先寫失敗的測試：停住、放行與 `resetFixtureTasks()` 一併放行（`FIX/fixture-store.test.tsx`）；`APP/dev-tab-fixtures.test.tsx` 的 C7，並驗頁籤依序是「儀表板」「任務列表」、停在「儀表板」時開 `T-9999`，結果依序是「儀表板」「任務列表」「換筆清單」；同檔另驗載入過的工作區失去權限後從清單點另一筆，頁籤留著、顯示找不到。`APP/router.test.tsx` 的夾具路由數由 22 改成 24，正式建置的測試補兩條新路徑。驗證：`cd frontend && pnpm exec vitest run src/pages/dev-tab-fixtures src/app/dev-tab-fixtures.test.tsx src/app/router.test.tsx src/lib/i18n` [@frontend-developer]
+- [ ] 3.1 換筆清單與換筆工作區，照 ui §元件樹 與 §夾具要有的東西（D7）：新增 `FIX/fixture-item-list.tsx`、`FIX/fixture-item-workspace.tsx`、`FIX/fixture-section.tsx`（從 `fixture-view-controls.tsx` 抽出）；改 `FIX/fixture-kind.ts`、`fixture-routes.tsx`、`fixture-store.ts`（停住與放行讀取）、`fixture-unsaved.tsx`（抽出 `FixtureConfirm`，以 `sample_id` 當 `key`）、`dev-tab-fixture-page.tsx`、`dev-tab-catalog.tsx`，以及 `frontend/src/lib/i18n/locales/{zh-TW,en}/devTabFixtures.json`。先寫失敗的測試：停住、放行與 `resetFixtureTasks()` 一併放行（`FIX/fixture-store.test.tsx`）；`APP/dev-tab-fixtures.test.tsx` 的 C7，並驗頁籤依序是「頁籤夾具」「示範頁面 A」、停在「頁籤夾具」時重新載入並開 `T-9999`，結果依序是「頁籤夾具」「示範頁面 A」「換筆清單」（這個測試檔沒有儀表板的路由）；同檔另驗載入過的工作區失去權限後從清單點另一筆，頁籤留著、顯示找不到。`APP/router.test.tsx` 的夾具路由數由 22 改成 24，正式建置的測試補兩條新路徑。驗證：`cd frontend && pnpm exec vitest run src/pages/dev-tab-fixtures src/app/dev-tab-fixtures.test.tsx src/app/router.test.tsx src/lib/i18n` [@frontend-developer]
 - [ ] 3.2 既有夾具工作區：`FIX/fixture-routes.tsx` 的 `mode` 加合法值（`annotate`、`review`、`exception`）與預設 `annotate`；`FIX/dev-tab-fixture-page.tsx` 在 `denied` 時對工作區畫找不到，任務詳情與分析仍是無權限（Q9）。先改 C8：`APP/dev-tab-fixtures.test.tsx` 的「切回已載入過的頁籤時發現失去權限…」等「找不到這個任務」，未儲存標示還在、直接關得掉。再改 `e2e/app-shell/workspace-tabs.spec.ts` 的兩個：「有未儲存變更的頁籤失去權限後仍關得掉」「換成攔阻畫面的未儲存頁籤不被全部關閉與淘汰」，只換等待的標題。驗證：`cd frontend && pnpm exec vitest run src/app/dev-tab-fixtures.test.tsx`；`app-shell/workspace-tabs.spec.ts` 以自己的埠全部通過（等 3.1） [@frontend-developer]
-- [ ] 3.3 端對端：把兩個檔都用得到的步驟從 `e2e/app-shell/workspace-tabs.spec.ts` 搬到 `e2e/shared/workspace-tabs.ts`（D8），既有測試的斷言不改；新增 `e2e/app-shell/workspace-tab-content.spec.ts` 的 E1–E8，照 Q1 把「從清單點另一筆」（E1）與「在頁面裡換筆」（E2）分成兩個測試。比 ui 多驗的：E1 再點網址相同的一筆時還原捲動位置，並用網址列開第 5 筆；E2 換筆後切走再點頁籤，仍是換到的那一筆；E3 從標記點已開著、停在第 3 筆的審核，顯示審核第 1 筆、沒有提示，標記的網址不變；E5 另驗停在清單時用網址列開讀不到的一筆，也回到清單；E6 改成照 07-02-S86 的次序，在清單重新整理之後才收回權限，再切回，不重新整理的一種也驗。驗證：`app-shell/workspace-tab-content.spec.ts` 加 `--repeat-each=3`、`app-shell/workspace-tabs.spec.ts`，都以自己的埠通過；`pnpm --filter e2e test:static`（等 3.2） [@frontend-developer]
+- [ ] 3.3 端對端：把兩個檔都用得到的步驟從 `e2e/app-shell/workspace-tabs.spec.ts` 搬到 `e2e/shared/workspace-tabs.ts`（D8），既有測試的斷言不改；新增 `e2e/app-shell/workspace-tab-content.spec.ts` 的 E1–E8，照 Q1 把「從清單點另一筆」（E1）與「在頁面裡換筆」（E2）分成兩個測試。比 ui 多驗的：E1 再點網址相同的一筆時還原捲動位置，並用網址列開第 5 筆；E2 換筆後切走再點頁籤，仍是換到的那一筆；E3 從標記點已開著、停在第 3 筆的審核，顯示審核第 1 筆、沒有提示，標記的網址不變；E5 前半做完時工作區頁籤已經不在，所以後半先從清單重新開一個讀得到的工作區、回到清單、確認它的頁籤還在，再用網址列開讀不到的一筆，結果回到清單、工作區頁籤不見；E6 改成照 07-02-S86 的次序，在清單重新整理之後才收回權限，再切回，不重新整理的一種也驗。驗證：`app-shell/workspace-tab-content.spec.ts` 加 `--repeat-each=3`、`app-shell/workspace-tabs.spec.ts`，都以自己的埠通過；`pnpm --filter e2e test:static`（等 3.2） [@frontend-developer]
 - [ ] 3.4 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx` 在 1.1 改過的各處，§決策紀錄 加一列「已落地並依實作校正」。驗證：`pnpm check:specs`；逐處和 `FIX/fixture-routes.tsx`、`TABS/declaration.ts` 對照（等 3.3） [@frontend-developer]
 
 ## 4. 整體檢查
@@ -52,6 +52,7 @@
 | 上一頁回到前一筆                           | C1、E3       |
 | 在工作區裡點別的任務                       | U7、C2、E3   |
 | 點已開著的另一種模式                       | U7、E3       |
+| 點頁籤在兩個任務之間切換                   | C2           |
 | 上一頁不換成別的任務                       | U7、E3       |
 | 網址沒帶模式                               | U2、E1       |
 | 沒帶任務代碼不算任何任務                   | U2           |

@@ -19,7 +19,7 @@
 | 是不是同一頁   | 種類、路徑與宣告的參數（任務、模式）都相同，也就是 `identityKey` 相同      | 頁內換條件時只看路徑；開啟頁籤時看完整檢視狀態 |
 | 是不是同一內容 | 網址（路徑加查詢字串）逐字相同。不在宣告裡的參數，任何一個變了都算換了內容 | 同左                                           |
 
-- **掛載用的 key 不變**：`app-shell-layout.tsx` 的 `<Outlet key={signedInUser.id} />`。頁面要不要卸載仍由 `showPage` 決定，不另外把頁籤 id 放進 key
+- **掛載用的 key 只有參數頁面多一段**：`app-shell-layout.tsx` 的 `<Outlet>`，參數頁面用使用者 id 加作用中頁籤的 id，其他頁面仍只用使用者 id。換到別的頁籤一定重新掛載，同一個頁籤裡換內容 key 不變；`showPage` 照樣決定畫不畫
 - **狀態放的地方不變**：頁籤與「剛開啟」記號（`freshIds`）在 `TABS/store.ts`，記號只在記憶體；不加全域 store、不加套件
 
 ## 要改的模組與函式
@@ -37,6 +37,7 @@
 | `WIRE/tab-effects.ts`         | `commit` 在作用中頁籤改變時，記下離開的那個頁籤的捲動位置       | 同一個地方再對離開的頁籤 `clearFresh`（決定 3）。所有切換都經過這裡，不必逐一改                                                                                                                                                                      |
 | `WIRE/use-workspace-tabs.ts`  | `showPage` 要 `active.url === url`                              | 作用中頁籤存在，而且 `active.url === url` **或** `isSameParamsTab(active, declaration, url)`                                                                                                                                                         |
 | `WIRE/use-tab-actions.ts`     | 頁面離開畫面（`inStep` 變 `false`）時取消正在問的關閉           | `TabActionsOptions` 加 `url: string`；`useCloseFlow` 多一個 effect，`url` 一變就呼叫 `cancelAsk.current?.()`，寫在「等頁面來問」那個 effect 之前（決定 6）                                                                                           |
+| `app/app-shell-layout.tsx`    | `<Outlet key={signedInUser.id} />`                              | 目前路由是參數頁面時，key 是使用者 id 加作用中頁籤的 id；其他頁面的 key 不變。是不是參數頁面與頁籤 id 由 `useWorkspaceTabs` 一起回傳，這裡不自己讀宣告                                                                                               |
 | `TABS/serialization.ts`       | `FORMAT_VERSION = 2`                                            | 程式不用改，版本**不加**；見[§存進瀏覽器的資料](#存進瀏覽器的資料)                                                                                                                                                                                   |
 | `features/app-shell/index.ts` | —                                                               | 多匯出 `isSameParamsTab`、`clearFresh`                                                                                                                                                                                                               |
 
@@ -44,12 +45,12 @@
 
 ### 為什麼換任務時仍會卸載
 
-`showPage` 是 `false` 的那一次會先畫出來，頁面就卸載了：
+兩種到達靠不同的東西卸載：
 
-- **點連結**：網址先變，作用中頁籤還是舊的，兩邊的 `identityKey` 不同，先拿掉頁面；判斷完才畫新的
-- **點頁籤**：頁籤先變，網址還是舊的，結果相同。這一點現在的任務詳情就在用
+- **點連結**：網址先變，作用中頁籤還是舊的，兩邊的 `identityKey` 不同，`showPage` 有一次是 `false`，先拿掉頁面；判斷完才畫新的
+- **點頁籤、總覽選單、快捷鍵**：`app.tsx` 用 `useTransitions={false}`，頁籤與網址在同一次畫面更新裡一起變，`showPage` 一直是 `true`。兩個任務又共用同一條路由，所以要靠 `<Outlet>` 的 key 帶頁籤 id 才會卸載。不帶的話，任務 B 的 state 會留在任務 A 的畫面上，有未儲存變更的頁籤也關不掉，因為確認對話是掛載時才註冊的
 
-只換內容時，兩邊的 `identityKey` 一直相同，所以從頭到尾沒有拿掉過。
+只換內容時，`identityKey` 與作用中頁籤都沒變，所以從頭到尾沒有拿掉過。
 
 ## 每一種到達的結果
 
@@ -173,7 +174,7 @@ useEffect(() => {
 沒有新的共用元件，也沒有改外殼元件的外觀。新檔都是夾具專用。
 
 ```text
-AppShellLayout                    app-shell.md：沿用 frontend/src/app/app-shell-layout.tsx（不改）
+AppShellLayout                    app-shell.md：沿用 frontend/src/app/app-shell-layout.tsx，只改 Outlet 的 key
 └─ ShellMain → Outlet             app-shell.md：沿用 frontend/src/components/app-shell/shell-main.tsx（不改）
    ├─ DevTabCatalog               設計系統無：沿用 FIX/dev-tab-catalog.tsx，加「換筆清單」連結
    ├─ FixtureItemList             設計系統無：新建，放 FIX/fixture-item-list.tsx
@@ -310,17 +311,17 @@ AppShellLayout                    app-shell.md：沿用 frontend/src/app/app-she
 
 ### 元件（Testing Library，在 `frontend/src/app/`）
 
-| #   | 檔案                                                                | 驗什麼                                                                                            | 做錯時                         |
-| :-- | :------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------ | :----------------------------- |
-| C1  | `app-shell-layout.tabs.test.tsx`                                    | StrictMode 下換內容：同一個 DOM 節點、掛載次數不變、焦點與元件 state 還在；先推入再按上一頁也一樣 | 仍然重新掛載                   |
-| C2  | 同上                                                                | 同一條路由的兩個任務互切：元件 state 回到預設                                                     | 別的任務看到前一個任務的 state |
-| C3  | 同上                                                                | 確認對話開著時換內容，之後就算頁面才回答「捨棄」，頁籤也沒有關；再關一次會重新問                  | 用上一筆的答案關掉這一筆       |
-| C4  | 同上                                                                | 新開、還沒 `consumeFresh` 就切走再切回：記號不在。關閉、總覽選單切走也一樣                        | 切回來被導走                   |
-| C5  | 同上                                                                | 重新整理（從 `sessionStorage` 重載）停在 W：記號在；停在別的頁籤：W 沒有                          | 剛進來與切回來分不出           |
-| C6  | 同上                                                                | 用 `scrollTo` 的替身：點另一筆得到 0，點同一筆得到記住的位置，頁內換筆不呼叫                      | 捲動位置錯                     |
-| C7  | `dev-tab-fixtures.test.tsx`                                         | 沒有清單頁籤時直接開 `T-9999`：只剩清單頁籤，網址是清單，「最近關閉」是空的                       | 留下打不開的頁籤               |
-| C8  | 同上                                                                | 既有夾具工作區失去權限顯示找不到，未儲存標示還在、直接關得掉；任務詳情仍是無權限                  | 決定 9 沒做，或改到別的夾具    |
-| C9  | `profile-page`、`task-list-page`、`task-new-page` 的 `blocked` 測試 | 三頁各一個：讀取還沒回來就切走，權限收回，切回後留在原地顯示無權限、頁籤還在                      | 決定 3 只套到參數頁面          |
+| #   | 檔案                                                                | 驗什麼                                                                                                                                        | 做錯時                                               |
+| :-- | :------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------- |
+| C1  | `app-shell-layout.tabs.test.tsx`                                    | StrictMode 下換內容：同一個 DOM 節點、掛載次數不變、焦點與元件 state 還在；先推入再按上一頁也一樣                                             | 仍然重新掛載                                         |
+| C2  | 同上                                                                | 同一條路由的兩個任務互切，**點頁籤**與**點連結**各一次：元件 state 都回到預設；點頁籤切回有未儲存變更的那一個，按關閉仍會問，答「捨棄」就關掉 | 別的任務看到前一個任務的 state，或未儲存的頁籤關不掉 |
+| C3  | 同上                                                                | 確認對話開著時換內容，之後就算頁面才回答「捨棄」，頁籤也沒有關；再關一次會重新問                                                              | 用上一筆的答案關掉這一筆                             |
+| C4  | 同上                                                                | 新開、還沒 `consumeFresh` 就切走再切回：記號不在。關閉、總覽選單切走也一樣                                                                    | 切回來被導走                                         |
+| C5  | 同上                                                                | 重新整理（從 `sessionStorage` 重載）停在 W：記號在；停在別的頁籤：W 沒有                                                                      | 剛進來與切回來分不出                                 |
+| C6  | 同上                                                                | 用 `scrollTo` 的替身：點另一筆得到 0，點同一筆得到記住的位置，頁內換筆不呼叫                                                                  | 捲動位置錯                                           |
+| C7  | `dev-tab-fixtures.test.tsx`                                         | 沒有清單頁籤時直接開 `T-9999`：只剩清單頁籤，網址是清單，「最近關閉」是空的                                                                   | 留下打不開的頁籤                                     |
+| C8  | 同上                                                                | 既有夾具工作區失去權限顯示找不到，未儲存標示還在、直接關得掉；任務詳情仍是無權限                                                              | 決定 9 沒做，或改到別的夾具                          |
+| C9  | `profile-page`、`task-list-page`、`task-new-page` 的 `blocked` 測試 | 三頁各一個：讀取還沒回來就切走，權限收回，切回後留在原地顯示無權限、頁籤還在                                                                  | 決定 3 只套到參數頁面                                |
 
 ### 端對端（Playwright，新檔 `e2e/app-shell/workspace-tab-content.spec.ts`，用夾具）
 
