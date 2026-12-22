@@ -65,7 +65,7 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
   const relationPrefill = prefillWhile(relation.prefill, relationTick.on);
 
   return (
-    <div className="flex flex-col gap-(--space-sm)">
+    <div className="flex flex-col gap-3">
       <SpanSources
         items={items}
         marks={marks.entities.map((item) => ({ ...item, color: colorFor(labels, item.label) }))}
@@ -147,29 +147,33 @@ export function EntityRelationPreview({ entity, relation }: EntityRelationPrevie
     <section
       aria-label={title}
       data-preview="entity_relation"
-      className="flex flex-col gap-(--space-sm) rounded-(--radius-md) border border-border bg-card p-(--space-md)"
+      className="flex flex-col gap-2.5 rounded-(--radius-md) border border-border bg-card p-(--space-md)"
     >
-      <h4 className="text-(length:--text-caption) font-bold text-foreground">{title}</h4>
-      <BypassRegion tick={entityTick}>
-        <UnifiedBody
-          entity={prefillOff(entity, entityTick.on)}
-          relation={prefillOff(relation, entityTick.on)}
-          relationTick={relationTick}
-        />
-      </BypassRegion>
-      {ticks.length > 0 ? (
-        <BypassRow>
-          {ticks.map(({ name, tick }) => (
-            <BypassChip
-              key={tick.id}
-              label={t("labelConfig.bypass.prefixed", { name })}
-              pressed={tick.on}
-              controls={tick.id}
-              onToggle={tick.onToggle}
-            />
-          ))}
-        </BypassRow>
-      ) : null}
+      <h4 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
+        {title}
+      </h4>
+      <div className="flex flex-col gap-3">
+        <BypassRegion tick={entityTick}>
+          <UnifiedBody
+            entity={prefillOff(entity, entityTick.on)}
+            relation={prefillOff(relation, entityTick.on)}
+            relationTick={relationTick}
+          />
+        </BypassRegion>
+        {ticks.length > 0 ? (
+          <BypassRow>
+            {ticks.map(({ name, tick }) => (
+              <BypassChip
+                key={tick.id}
+                label={t("labelConfig.bypass.prefixed", { name })}
+                pressed={tick.on}
+                controls={tick.id}
+                onToggle={tick.onToggle}
+              />
+            ))}
+          </BypassRow>
+        ) : null}
+      </div>
     </section>
   );
 }

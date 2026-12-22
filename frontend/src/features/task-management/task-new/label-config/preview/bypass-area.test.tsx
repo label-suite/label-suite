@@ -14,6 +14,7 @@ import {
 } from "../label-config.test-helper";
 import type { OutputSettingsValue } from "../output-config";
 import { LabelPreviewPanel } from "./label-preview-panel";
+import { gapAround } from "./span-previews.test-helper";
 
 const RECORD = previewRecord({ text: "原文內容" }, { text: "input" });
 
@@ -172,5 +173,15 @@ describe("BypassArea", () => {
     await user.click(screen.getByRole("button", { name: "無法判定 (Bypass)" }));
 
     expect(values).toEqual(before);
+  });
+
+  it("puts the tick's row 12px under the preview, the tick 10px under its dashed rule", () => {
+    render(panel(["single_label", "multi_label"]));
+
+    for (const tick of screen.getAllByTestId("bypass-toggle")) {
+      const row = tick.parentElement;
+      expect(gapAround(row)).toEqual(["gap-3"]);
+      expect(row).toHaveClass("border-t", "border-dashed", "pt-2.5", "gap-(--space-sm)");
+    }
   });
 });

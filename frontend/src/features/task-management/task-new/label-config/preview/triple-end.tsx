@@ -25,8 +25,10 @@ export function TripleEnd({ value, itemNames, relation = false }: TripleEndProps
     <span
       data-testid="relation-triple-end"
       className={cn(
-        "min-w-0 font-semibold [overflow-wrap:anywhere]",
-        relation ? "rounded-full bg-accent px-2 py-0.5 text-accent-foreground" : "text-foreground",
+        "min-w-0 [overflow-wrap:anywhere]",
+        relation
+          ? "rounded-full border border-ring/30 bg-accent px-1.75 py-px leading-(--leading-body-zh) font-bold text-accent-foreground"
+          : "font-semibold text-foreground",
       )}
     >
       {value.text}

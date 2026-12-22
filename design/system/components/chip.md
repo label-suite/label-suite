@@ -10,10 +10,10 @@
 
 | 類 | 結構 | 依據 |
 | :--- | :--- | :--- |
-| 選取 chip | `.task-type-chip-grid` > `<button class="task-type-chip">` > `.task-type-chip-check` ＋ 文字 | `components-showcase.html:475`–`:538` |
-| 顯示 chip（唯讀） | 單一 `<span>` | `components-showcase.html:540`–`:585` |
+| 選取 chip | `.task-type-chip-grid` > `<button class="task-type-chip">` > `.task-type-chip-check` ＋ 文字 | `components-showcase.html:476`–`:539` |
+| 顯示 chip（唯讀） | 單一 `<span>` | `components-showcase.html:541`–`:586` |
 
-`.task-type-chip-check` 的勾是 `::after` 的兩條 2px `--color-on-cta` 邊旋轉 −45°（`:520`–`:527`）；radio 模式下改成 6×6 的 `--color-on-cta` 實心圓（`:528`–`:538`）。
+`.task-type-chip-check` 的勾是 `::after` 的兩條 2px `--color-on-cta` 邊旋轉 −45°（`:521`–`:528`）；radio 模式下改成 6×6 的 `--color-on-cta` 實心圓（`:529`–`:539`）。
 
 ## 變體
 
@@ -26,16 +26,16 @@
 | `.round-metric-chip` | 顯示，指標 | token |
 | `.cause-chip` | 顯示，原因標籤 | token |
 
-依據：`components-showcase.html:480`、`:528`、`:541`、`:551`、`:563`、`:575`。
+依據：`components-showcase.html:481`、`:529`、`:542`、`:552`、`:564`、`:576`。
 
 ## 適用狀態
 
 | 狀態 | 有沒有 | 依據 |
 | :--- | :--- | :--- |
-| 預設 | 有 | `components-showcase.html:480` |
-| hover | 有（僅選取 chip）：邊框與文字換 primary、底色 `--color-primary-soft-bg` | `components-showcase.html:495` |
-| 選中 | 有：`.selected` 同 hover 的色，字重升到 600，勾選框填滿 | `components-showcase.html:500`、`:516` |
-| focus | **未觀察到**。`.task-type-chip` 是 `<button>`，但沒有 `:focus` 或 `:focus-visible` 規則 | 以 `:focus` 掃 `:474`–`:585`，0 命中 → `../design-gaps.md` G-05 |
+| 預設 | 有 | `components-showcase.html:481` |
+| hover | 有（僅選取 chip）：邊框與文字換 primary、底色 `--color-primary-soft-bg` | `components-showcase.html:496` |
+| 選中 | 有：`.selected` 同 hover 的色，字重升到 600，勾選框填滿 | `components-showcase.html:501`、`:517` |
+| focus | **未觀察到**。`.task-type-chip` 是 `<button>`，但沒有 `:focus` 或 `:focus-visible` 規則 | 以 `:focus` 掃 `:475`–`:586`，0 命中 → `../design-gaps.md` G-05 |
 | disabled | **未觀察到** | 同上，無 `:disabled` |
 | 載入中／錯誤／空 | 不適用 | — |
 
@@ -43,24 +43,24 @@
 
 `--color-border`、`--color-primary`、`--color-primary-strong`、`--color-primary-soft-bg`、`--color-primary-border`、`--color-ink`、`--color-white`、`--color-text-soft`、`--radius-full`、`--dur-fast`、`--font-mono`。
 
-顯示 chip 原本寫死 9 個色值，#420 起全部改用 token（`components-showcase.html:541`–`:562`），原值見 `../design-gaps.md` G-02。作答區另有一組 `.chip`（`task-config.css`，#420 為 G-50 新增），每個標籤的顏色是任務資料，經 `--chip-color` 傳入（預設色盤裡的顏色由 `entityPaintColor()` 換成 `--data-entity-N`，深色主題跟著換）；前端實作是 `frontend/src/features/task-management/task-new/label-config/preview/answer-chip.tsx` 的 `AnswerChip`（不在 `components/ui/chip.tsx`）；它和本元件的 `.task-type-chip` 還沒合併 → `../design-gaps.md` G-50。
-另有三處圓角寫 `9999px`／`999px` 字面值而不是 `--radius-full`（`:544`、`:555`、`:568`），同一個章節內三種寫法並存。
+顯示 chip 原本寫死 9 個色值，#420 起全部改用 token（`components-showcase.html:542`–`:563`），原值見 `../design-gaps.md` G-02。作答區另有一組 `.chip`（`task-config.css`，#420 為 G-50 新增），每個標籤的顏色是任務資料，經 `--chip-color` 傳入（預設色盤裡的顏色由 `entityPaintColor()` 換成 `--data-entity-N`，深色主題跟著換）；前端實作是 `frontend/src/features/task-management/task-new/label-config/preview/answer-chip.tsx` 的 `AnswerChip`（不在 `components/ui/chip.tsx`）；它和本元件的 `.task-type-chip` 還沒合併 → `../design-gaps.md` G-50。
+另有三處圓角寫 `9999px`／`999px` 字面值而不是 `--radius-full`（`:545`、`:556`、`:569`），同一個章節內三種寫法並存。
 
 ## 鍵盤與焦點
 
-選取 chip 是原生 `<button>`，Tab 可達、Enter／Space 原生觸發 `click`，並帶 `role="checkbox"`／`role="radio"` 與 `aria-checked`（`components-showcase.html:1160`、`:1167`）。容器帶 `role="group"`／`role="radiogroup"` 與 `aria-label`（`:1159`、`:1166`）。
+選取 chip 是原生 `<button>`，Tab 可達、Enter／Space 原生觸發 `click`，並帶 `role="checkbox"`／`role="radio"` 與 `aria-checked`（`components-showcase.html:1187`、`:1194`）。容器帶 `role="group"`／`role="radiogroup"` 與 `aria-label`（`:1186`、`:1193`）。
 
-行為由腳本維持：`components-showcase.html:1561`–`:1578`，註解自稱「§Chip accessibility contract: aria-checked toggled on click」。checkbox 各自切換（`:1566`–`:1568`），radio 則把同組其他的設回 false（`:1575`）。
+行為由腳本維持：`components-showcase.html:1588`–`:1605`，註解自稱「§Chip accessibility contract: aria-checked toggled on click」。checkbox 各自切換（`:1593`–`:1595`），radio 則把同組其他的設回 false（`:1602`）。
 
-兩個缺口：**沒有焦點樣式**（見上）；`role="radiogroup"` 只綁 `click`（`:1574`），**沒有方向鍵巡覽**，而 radio group 的鍵盤契約是左右鍵切換、整組只佔一個 Tab 位。
+兩個缺口：**沒有焦點樣式**（見上）；`role="radiogroup"` 只綁 `click`（`:1601`），**沒有方向鍵巡覽**，而 radio group 的鍵盤契約是左右鍵切換、整組只佔一個 Tab 位。
 
 ## 樣式出處
 
-`design/prototype/components-showcase.html:474`–`:585`。shipped 的那一份在 `pages/task-management/task-config.css`（b2）。
+`design/prototype/components-showcase.html:475`–`:586`。shipped 的那一份在 `pages/task-management/task-config.css`（b2）。
 
 ## 可重現樣本
 
-`components-showcase#state-default` → `#comp-chips`（`components-showcase.html:1155`）：三組 demo——多選（`:1159`）、單選（`:1166`）、五種唯讀顯示 chip（`:1172`–`:1176`）。
+`components-showcase#state-default` → `#comp-chips`（`components-showcase.html:1182`）：三組 demo——多選（`:1186`）、單選（`:1193`）、五種唯讀顯示 chip（`:1199`–`:1203`）。
 
 ## shadcn 對照
 

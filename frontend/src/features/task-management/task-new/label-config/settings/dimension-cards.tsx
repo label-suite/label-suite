@@ -67,10 +67,10 @@ function DimensionCard({ id, values, keys, path, onPart, onRemove, blocker }: Di
       {onRemove === undefined ? null : (
         <Button
           type="button"
-          variant="ghost"
+          variant="ghost-error"
           size="sm"
           data-testid="regression-dimension-remove-btn"
-          className="absolute top-(--space-xs) right-(--space-xs) size-8 p-0 text-muted-foreground"
+          className="absolute top-(--space-xs) right-(--space-xs) size-8 p-0"
           aria-label={t("labelConfig.dimension.remove")}
           onClick={onRemove}
         >
