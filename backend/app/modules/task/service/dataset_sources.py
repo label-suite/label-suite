@@ -22,7 +22,12 @@ from app.modules.task.dataset_items import DatasetBinding, DatasetBlockReason, D
 from app.modules.task.repository import TaskCreationRepository
 from app.modules.task.task_create_rules import CreateProblem
 
-__all__ = ["BoundDatasetSource", "answer_gap_problems", "get_dataset_item_source"]
+__all__ = [
+    "BoundDatasetSource",
+    "answer_gap_problems",
+    "get_dataset_item_source",
+    "total_item_count",
+]
 
 
 def _block_reason(facts: VersionFacts) -> DatasetBlockReason | None:
@@ -56,6 +61,14 @@ class BoundDatasetSource:
         if not found:
             raise LookupError("the task has no dataset of this version")
         return found
+
+
+async def total_item_count(
+    db: AsyncSession, source: DatasetItemSource, task_id: uuid.UUID
+) -> int | None:
+    """Return how many items the version a task is bound to has; ``None`` without a dataset."""
+    found = await source.binding(db, task_id)
+    return None if found is None else found.item_count
 
 
 async def answer_gap_problems(

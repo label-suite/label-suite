@@ -129,8 +129,9 @@ DETAIL_KEYS = {
     "sampling",
     "review",
     "resetSettings",
+    "totalItemCount",
 }
-"""The seventeen keys of ``getTaskSettingsDetail``'s ``data``."""
+"""The eighteen keys of ``getTaskSettingsDetail``'s ``data``."""
 
 
 def detail_path(task_id: uuid.UUID | str) -> str:

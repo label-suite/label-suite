@@ -2053,6 +2053,8 @@ export interface TaskViewerData {
  *         draft.
  *     current_round_no: The latest dry-run round of the current publication cycle, or
  *         ``None`` when there is none.
+ *     total_item_count: How many records the task's dataset has, or ``None`` without one;
+ *         never the count declared when the task was created.
  *     viewer: The caller's own roles and permissions in the task.
  */
 export interface TaskDetailData {
@@ -2061,6 +2063,7 @@ export interface TaskDetailData {
   id: string;
   name: string;
   status: TaskDetailDataStatus;
+  totalItemCount: number | null;
   viewer: TaskViewerData;
 }
 
@@ -3019,6 +3022,8 @@ export type TaskSettingsDetailDataFieldRoles = {[key: string]: 'evidence' | 'inp
  *     sampling: The sampling section.
  *     review: The counts of the review roster.
  *     reset_settings: The settings a basic-info save reset that were not saved again.
+ *     total_item_count: How many records the task's dataset has, or ``None`` without one;
+ *         never the count declared when the task was created.
  */
 export interface TaskSettingsDetailData {
   categories: string[];
@@ -3037,6 +3042,7 @@ export interface TaskSettingsDetailData {
   revision: string;
   sampling: TaskSamplingData;
   threadFields: TaskThreadFields | null;
+  totalItemCount: number | null;
   updatedAt: string;
 }
 

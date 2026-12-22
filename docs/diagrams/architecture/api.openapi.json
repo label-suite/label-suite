@@ -4076,7 +4076,7 @@
       },
       "TaskDetailData": {
         "additionalProperties": false,
-        "description": "One task as its detail page's header, tabs and overview read it.\n\nAttributes:\n    id: The task ID.\n    name: The task name, at most 100 characters; names may repeat.\n    status: The task status.\n    annotation_stage: The annotation stage derived from the status; ``None`` for a\n        draft.\n    current_round_no: The latest dry-run round of the current publication cycle, or\n        ``None`` when there is none.\n    viewer: The caller's own roles and permissions in the task.",
+        "description": "One task as its detail page's header, tabs and overview read it.\n\nAttributes:\n    id: The task ID.\n    name: The task name, at most 100 characters; names may repeat.\n    status: The task status.\n    annotation_stage: The annotation stage derived from the status; ``None`` for a\n        draft.\n    current_round_no: The latest dry-run round of the current publication cycle, or\n        ``None`` when there is none.\n    total_item_count: How many records the task's dataset has, or ``None`` without one;\n        never the count declared when the task was created.\n    viewer: The caller's own roles and permissions in the task.",
         "properties": {
           "annotationStage": {
             "anyOf": [
@@ -4124,6 +4124,17 @@
             "title": "Status",
             "type": "string"
           },
+          "totalItemCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totalitemcount"
+          },
           "viewer": {
             "$ref": "#/components/schemas/TaskViewerData"
           }
@@ -4134,6 +4145,7 @@
           "status",
           "annotationStage",
           "currentRoundNo",
+          "totalItemCount",
           "viewer"
         ],
         "title": "TaskDetailData",
@@ -6557,7 +6569,7 @@
       },
       "TaskSettingsDetailData": {
         "additionalProperties": false,
-        "description": "A task's basic info and label settings as stored, with their ``revision``.\n\nAttributes:\n    name: The task name.\n    categories: The chosen category keys, in order.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each used column and its role; only names, never data.\n    list_title: The list-title column, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None``.\n    config: The whole configuration (snake_case keys, as ``createTask`` sends it).\n    config_file_name: The uploaded configuration file's name, or ``None``.\n    created_by: The creator as named now.\n    created_at: When the task was created (UTC).\n    updated_at: When the task last changed (UTC).\n    revision: The opaque version a save sends back.\n    guideline: The current guideline.\n    sampling: The sampling section.\n    review: The counts of the review roster.\n    reset_settings: The settings a basic-info save reset that were not saved again.",
+        "description": "A task's basic info and label settings as stored, with their ``revision``.\n\nAttributes:\n    name: The task name.\n    categories: The chosen category keys, in order.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each used column and its role; only names, never data.\n    list_title: The list-title column, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None``.\n    config: The whole configuration (snake_case keys, as ``createTask`` sends it).\n    config_file_name: The uploaded configuration file's name, or ``None``.\n    created_by: The creator as named now.\n    created_at: When the task was created (UTC).\n    updated_at: When the task last changed (UTC).\n    revision: The opaque version a save sends back.\n    guideline: The current guideline.\n    sampling: The sampling section.\n    review: The counts of the review roster.\n    reset_settings: The settings a basic-info save reset that were not saved again.\n    total_item_count: How many records the task's dataset has, or ``None`` without one;\n        never the count declared when the task was created.",
         "properties": {
           "categories": {
             "items": {
@@ -6659,6 +6671,17 @@
               }
             ]
           },
+          "totalItemCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totalitemcount"
+          },
           "updatedAt": {
             "format": "date-time",
             "title": "Updatedat",
@@ -6682,7 +6705,8 @@
           "guideline",
           "sampling",
           "review",
-          "resetSettings"
+          "resetSettings",
+          "totalItemCount"
         ],
         "title": "TaskSettingsDetailData",
         "type": "object"
