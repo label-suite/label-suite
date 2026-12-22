@@ -159,6 +159,24 @@ test("fonts are compared as whole lists, without case and quotes", () => {
   assert.deepEqual(differing(font(mono), font("ui-monospace, monospace")), ["font-family"]);
 });
 
+test("a short prototype font list matches the token list that continues it, not the reverse", () => {
+  const font = (value) => raw({ styles: { "font-family": value } });
+  const same = (a, b) => assert.deepEqual(differing(font(a), font(b)), []);
+  const differ = (a, b) => assert.deepEqual(differing(font(a), font(b)), ["font-family"]);
+  const sans = 'Inter, "Noto Sans TC", "PingFang TC", -apple-system, sans-serif';
+  const serif = '"Crimson Pro", "Noto Serif TC", "Source Han Serif TC", Georgia, serif';
+  same("Inter, sans-serif", sans);
+  same('"Crimson Pro", serif', serif);
+  differ(sans, "Inter, sans-serif");
+  differ(serif, '"Crimson Pro", serif');
+  differ("Inter, sans-serif", "Inter, monospace");
+  differ("Inter, sans-serif", 'Inter, "JetBrains Mono", monospace');
+  // The named families have to come first and in order, and both lists need a kind.
+  differ('"Noto Sans TC", sans-serif', sans);
+  differ('Inter, "PingFang TC", sans-serif', sans);
+  differ("Inter", 'Inter, "Noto Sans TC"');
+});
+
 test("colours differ by what is painted: rounding and a fully transparent colour do not count", () => {
   const bg = (value) => raw({ colors: { "background-color": value } });
   assert.deepEqual(differing(bg([1, 0.5, 0, 1]), bg([0.9999, 0.5012, 0, 1])), []);

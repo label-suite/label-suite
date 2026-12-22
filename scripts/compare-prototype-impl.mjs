@@ -39,8 +39,14 @@
 //
 // With COMPARE_EMAIL and COMPARE_PASSWORD set, the frontend is opened signed in
 // as that account; both origins must be on this machine, and the browser reaches
-// nothing else: other requests are refused and listed. --prototype-only measures the prototype alone and prints the
-// values ui-design.md records. The prototype is served from this checkout.
+// nothing else: other requests are refused and listed. --prototype-only measures
+// the prototype alone and prints the values ui-design.md records. The prototype
+// is served from this checkout.
+//
+// Font lists are compared whole, with one allowance: the prototype's list may be
+// a shorter start of the frontend's when both end in the same generic kind. The
+// lists of tokens.css are the canonical ones; the account pages of the prototype
+// still write short ones by hand ("Inter, sans-serif"), and the rule is for them.
 //
 //   no unregistered difference                               exit 0
 //   any unregistered difference                              exit 1, listed
@@ -269,12 +275,16 @@ function families(value) {
   return value.split(",").map((f) => f.trim().replace(/^["']|["']$/g, ""));
 }
 
-// True when both lists name the same families in the same order, or, when the
-// prototype only names generic families, when both lists end in the same kind.
+// True when the lists are the same, or when the prototype's named families are
+// the beginning of the frontend's and both lists end in the same generic kind.
+// A prototype that names only generic families so takes any font of that kind.
 function sameFont(prototype, frontend) {
   const [a, b] = [prototype, frontend].map((v) => families(v).map((f) => f.toLowerCase()));
   if (a.join() === b.join()) return true;
-  return a.every((f) => f in GENERIC) && GENERIC[a.at(-1)] === GENERIC[b.at(-1)];
+  const kind = GENERIC[a.at(-1)];
+  if (kind === undefined || kind !== GENERIC[b.at(-1)]) return false;
+  const [named, others] = [a, b].map((list) => list.filter((f) => !(f in GENERIC)));
+  return named.every((f, i) => f === others[i]);
 }
 
 // The four corners as { value, used }: the written value, one radius or
