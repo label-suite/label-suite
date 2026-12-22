@@ -44,6 +44,7 @@ h.setLang('en'); h.setValue({ from: null, to: null }); h.destroy();
 | 今天 | 有，`.is-today` 以 `--color-primary` 畫框（`--color-primary-border` 只有 1.49:1，不能是唯一的提示） | `:34` |
 | 區間內 | 有，`.is-in-range` 柔底、**圓角拉平**成連續色帶 | `:35` |
 | 區間端點 | 有，`.is-range-start`／`.is-range-end` 實心 primary | `:36` |
+| 選取中的預覽 | 有。只選了起點時，起點到焦點日或滑過的日子（以最後移動的為準）之間即時套用上面兩種區間樣式；往回選也一樣。滑鼠離開日期格就回到焦點日，關閉或清除後消失（#1150） | `date-range-picker.js:91`–`:94`、`:220`–`:235` |
 | disabled／載入中／錯誤／空 | 未觀察到 | 全檔無 `:disabled` |
 
 ## token
@@ -58,17 +59,17 @@ h.setLang('en'); h.setValue({ from: null, to: null }); h.destroy();
 
 | 行為 | 依據 |
 | :--- | :--- |
-| Escape 關閉並把焦點還回 trigger | `date-range-picker.js:190` |
-| ←／→ 移動一天，↑／↓ 移動一週 | `date-range-picker.js:191`–`:194` |
-| roving tabindex：只有聚焦中的那一天 `tabindex="0"`，其餘 `-1` | `date-range-picker.js:119` |
-| 移動後把焦點帶過去 | `focusCurrentDay()`，`date-range-picker.js:131` |
-| Enter 與 Space 都靠原生 `<button>` 的 click | `date-range-picker.js:195`–`:197` 的註解 |
+| Escape 關閉並把焦點還回 trigger | `date-range-picker.js:212` |
+| ←／→ 移動一天，↑／↓ 移動一週 | `date-range-picker.js:213`–`:216` |
+| roving tabindex：只有聚焦中的那一天 `tabindex="0"`，其餘 `-1` | `date-range-picker.js:115` |
+| 移動後把焦點帶過去 | `focusCurrentDay()`，`date-range-picker.js:151` |
+| Enter 與 Space 都靠原生 `<button>` 的 click | `date-range-picker.js:217`–`:219` 的註解 |
 
-ARIA：popover 是 `role="dialog"` ＋ `aria-modal="false"`（`date-range-picker.js:48`–`:49`），trigger 帶 `aria-haspopup="dialog"`、`aria-controls`、`aria-expanded`（`:59`–`:61`，開關時同步於 `:170`／`:178`），格子是 `role="row"`（`:108`）＋ `role="gridcell"`（`:120`），端點帶 `aria-selected="true"`（`:121`）。上下月鈕與對話框的 `aria-label` 隨語言換（`applyStrings()`，`:70`–`:74`）。
+ARIA：popover 是 `role="dialog"` ＋ `aria-modal="false"`（`date-range-picker.js:52`–`:53`），trigger 帶 `aria-haspopup="dialog"`、`aria-controls`、`aria-expanded`（`:63`–`:65`，開關時同步於 `:191`／`:200`），格子是 `role="row"`（`:131`）＋ `role="gridcell"`（`:140`），端點帶 `aria-selected="true"`（`:116`）；只選了起點（`tentativeStart`）時只有起點帶，預覽中的另一端還沒選，不帶（`:112`）。上下月鈕與對話框的 `aria-label` 隨語言換（`applyStrings()`，`:74`–`:78`）。
 
 ## 樣式出處
 
-`design/prototype/pages/shared/date-range-picker.css:1`–`:43`、`design/prototype/pages/shared/date-range-picker.js:1`–`:221`。
+`design/prototype/pages/shared/date-range-picker.css:1`–`:43`、`design/prototype/pages/shared/date-range-picker.js:1`–`:258`。
 
 ## 可重現樣本
 

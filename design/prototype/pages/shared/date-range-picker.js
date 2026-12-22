@@ -37,6 +37,10 @@
     var committedFrom = (opts.value && opts.value.from) || null;
     var committedTo = (opts.value && opts.value.to) || null;
     var tentativeStart = null;
+    /* The other end of the range while only the start is picked: the focused day,
+     * or the day under the pointer, whichever moved last. */
+    var previewDate = null;
+    var pointerX = null, pointerY = null;
     var anchorParts = parseIso(committedFrom || committedTo || todayIso());
     var viewYear = anchorParts.year, viewMonth = anchorParts.month;
     var focusedDate = committedFrom || committedTo || todayIso();
@@ -82,8 +86,12 @@
     function updateTriggerText() { if (triggerText) triggerText.textContent = rangeDisplayText(); }
     function classifyDate(iso) {
       var classes = [];
-      var startBound = tentativeStart || committedFrom;
-      var endBound = tentativeStart ? null : committedTo;
+      var startBound = committedFrom;
+      var endBound = committedTo;
+      if (tentativeStart) {
+        startBound = previewDate < tentativeStart ? previewDate : tentativeStart;
+        endBound = previewDate < tentativeStart ? tentativeStart : previewDate;
+      }
       if (startBound && endBound) {
         if (iso === startBound) classes.push('is-range-start');
         if (iso === endBound) classes.push('is-range-end');
@@ -93,6 +101,21 @@
       }
       if (iso === todayIso()) classes.push('is-today');
       return classes;
+    }
+    /* Repaints the days in place, so moving the pointer never replaces the button
+     * that holds focus or is being clicked. */
+    function paintDays() {
+      Array.prototype.forEach.call(gridBody.querySelectorAll('.date-range-day'), function (btn) {
+        var iso = btn.getAttribute('data-date');
+        var cls = classifyDate(iso);
+        /* The previewed end is not selected until it is picked. */
+        var selected = tentativeStart ? iso === tentativeStart
+          : cls.indexOf('is-range-start') !== -1 || cls.indexOf('is-range-end') !== -1;
+        btn.className = ['date-range-day'].concat(cls).join(' ');
+        btn.setAttribute('tabindex', iso === focusedDate ? '0' : '-1');
+        if (selected) btn.setAttribute('aria-selected', 'true');
+        else btn.removeAttribute('aria-selected');
+      });
     }
     function renderGrid() {
       monthLabel.textContent = lang === 'zh' ? viewYear + '年' + viewMonth + '月' : viewYear + '-' + pad2(viewMonth);
@@ -110,15 +133,11 @@
           var td = document.createElement('td');
           var dayNum = cells[row * 7 + col];
           if (dayNum !== null) {
-            var iso = isoOf(viewYear, viewMonth, dayNum);
-            var cls = classifyDate(iso);
             var btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = ['date-range-day'].concat(cls).join(' ');
-            btn.setAttribute('data-date', iso);
-            btn.setAttribute('tabindex', iso === focusedDate ? '0' : '-1');
+            btn.className = 'date-range-day';
+            btn.setAttribute('data-date', isoOf(viewYear, viewMonth, dayNum));
             btn.setAttribute('role', 'gridcell');
-            if (cls.indexOf('is-range-start') !== -1 || cls.indexOf('is-range-end') !== -1) btn.setAttribute('aria-selected', 'true');
             btn.textContent = String(dayNum);
             btn.addEventListener('click', function () { selectDate(this.getAttribute('data-date')); });
             td.appendChild(btn);
@@ -127,6 +146,7 @@
         }
         gridBody.appendChild(tr);
       }
+      paintDays();
     }
     function focusCurrentDay() {
       var el = popover.querySelector('.date-range-day[data-date="' + focusedDate + '"]');
@@ -134,9 +154,10 @@
     }
     function setFocusedDate(iso) {
       focusedDate = iso;
+      previewDate = iso;
       var p = parseIso(iso);
-      if (p.year !== viewYear || p.month !== viewMonth) { viewYear = p.year; viewMonth = p.month; }
-      renderGrid();
+      if (p.year !== viewYear || p.month !== viewMonth) { viewYear = p.year; viewMonth = p.month; renderGrid(); }
+      else paintDays();
       focusCurrentDay();
     }
     function selectDate(iso) {
@@ -174,6 +195,7 @@
     }
     function close() {
       tentativeStart = null;
+      paintDays();
       popover.hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
       document.removeEventListener('mousedown', onDocumentMouseDown, true);
@@ -195,6 +217,21 @@
       /* Enter/Space are not handled here: a focused native <button> already
        * fires 'click' for both (Enter on keydown, Space on keyup), handled
        * by each day button's own click listener above via selectDate(). */
+    });
+    gridBody.addEventListener('mousemove', function (event) {
+      /* A month change under a resting pointer is not a move: the keyboard keeps
+       * the preview. */
+      if (event.clientX === pointerX && event.clientY === pointerY) return;
+      pointerX = event.clientX; pointerY = event.clientY;
+      var day = event.target.closest('.date-range-day');
+      if (!tentativeStart || !day || day.getAttribute('data-date') === previewDate) return;
+      previewDate = day.getAttribute('data-date');
+      paintDays();
+    });
+    gridBody.addEventListener('mouseleave', function () {
+      if (!tentativeStart || previewDate === focusedDate) return;
+      previewDate = focusedDate;
+      paintDays();
     });
     navPrev.addEventListener('click', function () { viewMonth -= 1; if (viewMonth < 1) { viewMonth = 12; viewYear -= 1; } renderGrid(); });
     navNext.addEventListener('click', function () { viewMonth += 1; if (viewMonth > 12) { viewMonth = 1; viewYear += 1; } renderGrid(); });
