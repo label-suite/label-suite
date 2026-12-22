@@ -116,10 +116,7 @@ function SheetTitle({ className, ...props }: React.ComponentProps<typeof DialogP
   return (
     <DialogPrimitive.Title
       data-slot="sheet-title"
-      className={cn(
-        "font-(family-name:--font-serif-display) text-xl leading-tight font-bold text-foreground",
-        className,
-      )}
+      className={cn("font-heading text-xl leading-tight font-bold text-foreground", className)}
       {...props}
     />
   );

@@ -15,5 +15,9 @@ describe("OverviewSection", () => {
     const region = screen.getByRole("region", { name: "任務狀態與執行控制" });
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("任務狀態與執行控制");
     expect(region).toHaveTextContent("內容");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveClass(
+      "heading-card",
+      "text-foreground",
+    );
   });
 });

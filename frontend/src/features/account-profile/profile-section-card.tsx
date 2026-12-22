@@ -26,7 +26,7 @@ export function ProfileSectionCard({ id, title, description, children }: Profile
     <section id={id} aria-labelledby={titleId} className="scroll-mt-(--space-lg)">
       <Card className="gap-(--space-lg) rounded-(--radius-lg) px-(--space-md) py-(--space-lg) md:px-(--space-xl)">
         <div className="flex flex-col gap-(--space-xs)">
-          <h2 id={titleId} className="text-(length:--text-h3) font-semibold text-foreground">
+          <h2 id={titleId} className="heading-card font-semibold text-foreground">
             {title}
           </h2>
           {description === undefined ? null : (

@@ -118,6 +118,8 @@ const EXPECTED_LIGHT_MAPPING: Record<string, string> = {
   "--on-ink": "var(--color-on-ink)",
   // The mask behind Dialog and Sheet (prototype-headings-dialog design D1): only a token name.
   "--overlay": "var(--color-overlay)",
+  // The heading typeface of `font-heading` and `heading-card` (prototype-headings-dialog D2).
+  "--heading-font": "var(--font-serif-display)",
 };
 
 /**
@@ -302,6 +304,36 @@ describe("index.css, the Tailwind entry", () => {
     expect(css).toContain("var(--on-ink)");
     expect(css).toContain(".bg-overlay");
     expect(css).toContain("var(--overlay)");
+  });
+
+  it("sets font-heading in the heading typeface alone", async () => {
+    const css = await buildUtilities(["font-heading"]);
+
+    expect(css).toMatch(/\.font-heading\s*\{\s*font-family:\s*var\(--heading-font\);\s*\}/);
+  });
+
+  it("gives heading-card its face, size, line height and weight, no colour, and lets a later weight or size win", async () => {
+    const css = await buildUtilities([
+      "font-semibold",
+      "text-(length:--text-h3)",
+      "heading-card",
+      "text-foreground",
+    ]);
+
+    const rule = /\.heading-card\s*\{([^}]*)\}/.exec(css);
+    const declarations = (rule?.[1] ?? "")
+      .split(";")
+      .map((line) => line.replace(/\s+/g, " ").trim())
+      .filter((line) => line !== "");
+    expect(declarations).toEqual([
+      "font-family: var(--heading-font)",
+      "font-size: var(--text-body)",
+      "line-height: var(--leading-normal)",
+      "font-weight: 700",
+    ]);
+    const heading = css.indexOf(".heading-card");
+    expect(css.indexOf(".font-semibold")).toBeGreaterThan(heading);
+    expect(css.indexOf(".text-\\(length\\:--text-h3\\)")).toBeGreaterThan(heading);
   });
 
   it("imports Tailwind and the mapping layer", () => {
