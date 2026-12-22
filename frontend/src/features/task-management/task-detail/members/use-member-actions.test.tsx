@@ -28,6 +28,7 @@ const SEARCH = `/api/v1/tasks/${TASK_ID}/task-member-search`;
 const ROSTER = `/api/v1/tasks/${TASK_ID}/task-review-roster`;
 const SETTINGS = `/api/v1/tasks/${TASK_ID}/task-settings-detail`;
 const ROLES = "/api/v1/task-role-summary";
+const PUBLISHING = `/api/v1/tasks/${TASK_ID}/task-overview`;
 const TASK = `/api/v1/tasks/${TASK_ID}`;
 
 function setup() {
@@ -47,12 +48,14 @@ function setup() {
 const OK = () => HttpResponse.json(envelope(memberRow()), { status: 201 });
 
 describe("useMemberActions", () => {
-  it("add invalidates the list, the search, the roster, the settings, the roles and the task", async () => {
+  it("add invalidates the list, the search, the roster, the settings, the overview, the roles and the task", async () => {
     server.use(http.post(memberUrl("task-memberships"), OK));
     const { actions, invalidated } = setup();
 
     expect(await actions.add("u1", "annotator")).toEqual({ ok: true });
-    expect(invalidated().sort()).toEqual([OVERVIEW, SEARCH, ROSTER, SETTINGS, ROLES, TASK].sort());
+    expect(invalidated().sort()).toEqual(
+      [OVERVIEW, SEARCH, ROSTER, SETTINGS, PUBLISHING, ROLES, TASK].sort(),
+    );
   });
 
   it("invite invalidates the list, the roles and the task", async () => {
@@ -63,7 +66,7 @@ describe("useMemberActions", () => {
     expect(invalidated().sort()).toEqual([OVERVIEW, ROLES, TASK].sort());
   });
 
-  it("a status change invalidates the list, the roster, the settings, the roles and the task", async () => {
+  it("a status change invalidates the list, the roster, the settings, the overview, the roles and the task", async () => {
     server.use(
       http.put(memberUrl(`task-membership-statuses/${ID}`), () =>
         HttpResponse.json(envelope(memberRow())),
@@ -72,7 +75,9 @@ describe("useMemberActions", () => {
     const { actions, invalidated } = setup();
 
     expect(await actions.setStatus(ID, "disabled")).toEqual({ ok: true });
-    expect(invalidated().sort()).toEqual([OVERVIEW, ROSTER, SETTINGS, ROLES, TASK].sort());
+    expect(invalidated().sort()).toEqual(
+      [OVERVIEW, ROSTER, SETTINGS, PUBLISHING, ROLES, TASK].sort(),
+    );
   });
 
   it("removing a membership invalidates like a status change", async () => {
@@ -85,7 +90,9 @@ describe("useMemberActions", () => {
     const { actions, invalidated } = setup();
 
     expect(await actions.remove({ kind: "membership", id: ID })).toEqual({ ok: true });
-    expect(invalidated().sort()).toEqual([OVERVIEW, ROSTER, SETTINGS, ROLES, TASK].sort());
+    expect(invalidated().sort()).toEqual(
+      [OVERVIEW, ROSTER, SETTINGS, PUBLISHING, ROLES, TASK].sort(),
+    );
   });
 
   it("withdrawing an invitation uses its own endpoint and only the list, roles and task", async () => {

@@ -77,9 +77,9 @@
 
 ## 8. 前端：發布的 hook（可和 4 到 6 平行）
 
-- [ ] 8.1 新增 `overview/publication-errors.ts`：錯誤碼與條件對到語言檔的鍵與畫面反應。先寫失敗的 `publication-errors.test.ts`：ui-design §發布被拒絕 的每一列、資料池與人數之間的「；」；`400 TASK_PUBLICATION_INVALID` 永遠不當成結果不明：不認得的代碼略過、認得的照樣說明，一個都不認得時用「任務剛剛有變動」；其他狀態碼的不認得錯誤碼才當成結果不明。驗證：該檔通過 [@frontend-developer]
-- [ ] 8.2 新增 `overview/use-publish-task.ts`。先寫失敗的 `use-publish-task.test.tsx`：連按只送一次；重送鍵在斷線、`500` 而且內容沒改時沿用，得到 `400`、`409`、成功或改了內容就換新；成功與被拒絕都重讀五份資料；任務與概覽都讀回來才解除送出中。驗證：該檔通過（D7） [@frontend-developer]
-- [ ] 8.3 成員異動、審核名冊與抽樣設定儲存後讓概覽重讀：`members/use-member-actions.ts`、`settings/use-task-settings.ts`、`settings/review/use-review-save.ts`。先改各自的測試。驗證：「前端檢查」通過 [@frontend-developer]
+- [x] 8.1 新增 `overview/publication-errors.ts`：錯誤碼與條件對到語言檔的鍵與畫面反應。先寫失敗的 `publication-errors.test.ts`：ui-design §發布被拒絕 的每一列、資料池與人數之間的「；」；`400 TASK_PUBLICATION_INVALID` 永遠不當成結果不明：不認得的代碼略過、認得的照樣說明，一個都不認得時用「任務剛剛有變動」；其他狀態碼的不認得錯誤碼才當成結果不明。驗證：該檔通過 [@frontend-developer]
+- [x] 8.2 新增 `overview/use-publish-task.ts`。先寫失敗的 `use-publish-task.test.tsx`：連按只送一次；重送鍵在斷線、`500` 而且內容沒改時沿用，得到 `400`、`409`、成功或改了內容就換新；成功與被拒絕都重讀五份資料；任務與概覽都讀回來才解除送出中。驗證：該檔通過（D7） [@frontend-developer]
+- [x] 8.3 成員異動、審核名冊與抽樣設定儲存後讓概覽重讀：`members/use-member-actions.ts`、`settings/use-task-settings.ts`、`settings/review/use-review-save.ts`。先改各自的測試。驗證：「前端檢查」通過 [@frontend-developer]
 
 ## 9. 前端：E2E 的準備與既有測試補標
 
