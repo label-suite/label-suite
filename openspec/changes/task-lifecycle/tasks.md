@@ -76,7 +76,7 @@
 
 ## 5. 後端：退回草稿、標記完成與重試
 
-- [ ] 5.1 補完 `TK/service/lifecycle.py` 的關閉。先寫失敗的 `BT/integration/task/test_task_cycle_closure.py`：`[03-03-S236]`（比對每一張表的列）、`[03-03-S327]`、`[03-03-S202]`、`[03-03-S204]`、`[03-03-S205]`，spec「退回的理由是選填」「退回原因超過 500 字時退不回去」「原因的其他錯誤」「計算沒有結束也能退回」「正在算的計算照常算完」「試標的例外不算進結案」「品質指標還在算就擋下結案」「未指派的正式標記作業也算沒送出」「沒有任何作業不等於完成」。`BT/support/trial_rounds.py` 的 `close_current_cycle` 改走真的動作。驗證：兩輪通過（sd §三個動作） [@backend-developer]
+- [x] 5.1 補完 `TK/service/lifecycle.py` 的關閉。先寫失敗的 `BT/integration/task/test_task_cycle_closure.py`：`[03-03-S236]`（比對每一張表的列）、`[03-03-S327]`、`[03-03-S202]`、`[03-03-S204]`、`[03-03-S205]`，spec「退回的理由是選填」「退回原因超過 500 字時退不回去」「原因的其他錯誤」「計算沒有結束也能退回」「正在算的計算照常算完」「試標的例外不算進結案」「品質指標還在算就擋下結案」「未指派的正式標記作業也算沒送出」「沒有任何作業不等於完成」。`BT/support/trial_rounds.py` 的 `close_current_cycle` 改走真的動作。驗證：兩輪通過（sd §三個動作） [@backend-developer]
 - [ ] 5.2 補完重試。先寫失敗的 `BT/integration/task/test_task_iaa_retry.py`：`[03-03-S317]`、spec「計算服務連不上」「不能重試的回合」「退回草稿後仍可重試」。驗證：該檔與未改動的 `test_iaa_retry.py` 兩輪通過 [@backend-developer]
 - [ ] 5.3 六個轉換與紀錄：先寫失敗的 `BT/integration/task/test_task_lifecycle_transitions.py`：`[03-03-S189]`、`[03-03-S193]`、`[03-03-S195]`、`[03-03-S196]`、`[03-03-S322]`、`[03-03-S323]`、「其餘的起點與動作都被拒絕」（逐格）。發布那幾條的行為已經有，只在這裡驗。驗證：兩輪通過 [@backend-developer]
 - [ ] 5.4 併發與隔離：先寫失敗的 `BT/integration/task/test_task_lifecycle_races.py`（spec「過時的畫面不能推進任務」四個、「兩個人同時重試」「等待期間失去專案負責人角色」）與 `test_task_lifecycle_isolation.py`（「退回原因與剩餘數不外露」兩個 Scenario）。驗證：兩輪通過，併發連跑 10 次；「後端檢查」通過；`grep -rn NotImplementedError backend/app/modules/task` 沒有本單留下的；`pnpm api:sync` 後契約零差異 [@backend-developer]

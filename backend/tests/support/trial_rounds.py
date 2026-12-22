@@ -14,13 +14,16 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.task.agreement_targets import effective_targets
 from app.modules.task.models import (
     Task,
     TaskAnnotationAssignment,
+    TaskConfigVersion,
     TaskRun,
     TaskRunCycle,
     TaskRunItem,
@@ -28,6 +31,8 @@ from app.modules.task.models import (
     TaskTrialIaaResult,
     TaskTrialRound,
 )
+from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
+from app.modules.task.repository import PublicationRepository, RunProgressRepository
 
 __all__ = [
     "ENDED",
@@ -118,16 +123,37 @@ async def _add_slots(
     return tuple(slots)
 
 
-def _snapshot(
-    task: Task, cycle_id: uuid.UUID, requested: int | None, per_item: int
+async def _outputs(db: AsyncSession, cycle_id: uuid.UUID) -> list[str]:
+    """Return the output types the cycle froze, in the settings' order."""
+    payload = await db.scalar(
+        select(TaskConfigVersion.config_payload)
+        .join(TaskRunCycle, TaskRunCycle.config_version_id == TaskConfigVersion.id)
+        .where(TaskRunCycle.id == cycle_id)
+    )
+    assert payload is not None
+    return list(payload["outputs"])
+
+
+async def _snapshot(
+    db: AsyncSession, task: Task, cycle_id: uuid.UUID, requested: int | None, per_item: int
 ) -> TaskSampleSnapshot:
+    """Freeze the metric and the threshold in force of every output type, as publishing does."""
+    targets: dict[str, Any] = {
+        target.output_type: {
+            "metric": None if target.metric is None else dict(target.metric.names),
+            "threshold": target.threshold,
+        }
+        for target in effective_targets(
+            OUTPUT_TYPE_CATALOG, await _outputs(db, cycle_id), task.target_agreement_overrides
+        )
+    }
     return TaskSampleSnapshot(
         id=uuid.uuid4(),
         task_run_cycle_id=cycle_id,
         selection_seed=SEED,
         selection_algorithm_version="v1",
         requested_sampling_value=requested,
-        target_agreement_overrides={},
+        target_agreement_overrides=targets,
         min_annotators=per_item,
         selection_manifest_ref="manifest/example",
         selected_item_digest=_DIGEST,
@@ -186,7 +212,7 @@ async def add_trial_round(
         created_at=PUBLISHED,
         completed_at=ENDED if ended else None,
     )
-    snapshot = _snapshot(task, cycle_id, item_count, per_item)
+    snapshot = await _snapshot(db, task, cycle_id, item_count, per_item)
     run = TaskRun(
         id=uuid.uuid4(),
         task_id=task_id,
@@ -230,7 +256,7 @@ async def add_official_run(
     await db.commit()
     task = await db.get_one(Task, task_id, populate_existing=True)
     assert task.current_run_cycle_id is not None
-    snapshot = _snapshot(task, task.current_run_cycle_id, None, 2)
+    snapshot = await _snapshot(db, task, task.current_run_cycle_id, None, 2)
     run = TaskRun(
         id=uuid.uuid4(),
         task_id=task_id,
@@ -254,16 +280,26 @@ async def add_official_run(
 
 
 async def add_result(db: AsyncSession, round_id: uuid.UUID, *values: float | None) -> None:
-    """Store the result of a computed round, one output per value; ``None`` has no value."""
+    """Store the result of a computed round; ``None`` could not be computed.
+
+    Args:
+        db: The test session; committed.
+        round_id: The round.
+        values: One per output type its cycle froze, in the settings' order.
+    """
+    cycle_id = await db.scalar(
+        select(TaskTrialRound.task_run_cycle_id).where(TaskTrialRound.id == round_id)
+    )
+    assert cycle_id is not None
     entries = [
         {
-            "output_key": f"output-{position}",
+            "output_key": output,
             "status": "uncomputable" if value is None else "computed",
             "value": value,
             "uncomputable_reason": "stand_in" if value is None else None,
             "algorithm_version": "stand-in/1",
         }
-        for position, value in enumerate(values)
+        for output, value in zip(await _outputs(db, cycle_id), values, strict=True)
     ]
     db.add(
         TaskTrialIaaResult(
@@ -279,14 +315,21 @@ async def add_result(db: AsyncSession, round_id: uuid.UUID, *values: float | Non
 
 
 async def close_current_cycle(db: AsyncSession, task_id: uuid.UUID) -> None:
-    """Close the task's current cycle as going back to draft does, and commit."""
+    """Close the task's current cycle as going back to draft does, and commit.
+
+    It does the two writes of ``TaskLifecycleService.close`` through the same repositories, from
+    whatever status the task is in and without the audit record: that one names an account, and
+    the tests that only need an earlier cycle delete theirs. ``createTaskCycleClosure`` itself is
+    tested in ``test_task_cycle_closure.py``.
+    """
     await db.commit()
     task = await db.get_one(Task, task_id, populate_existing=True)
-    await db.execute(
-        update(TaskRunCycle)
-        .where(TaskRunCycle.id == task.current_run_cycle_id)
-        .values(closed_at=ENDED, close_reason="rejected")
+    assert task.current_run_cycle_id is not None
+    assert await RunProgressRepository(db).close_cycle(
+        task.current_run_cycle_id, "rejected", "", ENDED
     )
-    task.current_run_cycle_id = None
-    task.status = "draft"
+    assert await PublicationRepository(db).move_status(
+        task_id, before=task.status, after="draft", cycle_id=None, now=ENDED
+    )
     await db.commit()
+    await db.refresh(task)
