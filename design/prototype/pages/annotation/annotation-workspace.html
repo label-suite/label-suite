@@ -705,7 +705,9 @@
     .autosave-dot.dirty { background: var(--color-warning); }
     .autosave-dot.saved { background: var(--color-cta); }
     /* issue singyichen/label-suite#1247: finalized lock swaps the dot for a lock icon. */
-    .autosave-lock { width: 14px; height: 14px; flex-shrink: 0; color: var(--color-warning); }
+    /* 已定稿是終態，用資訊色；審核中才用提醒色（規格 04-02 §作答被鎖住的兩種情況 第 2 條）。 */
+    .autosave-lock { width: 14px; height: 14px; flex-shrink: 0; color: var(--color-info); }
+    .autosave-status[data-lock-reason="under_review"] .autosave-lock { color: var(--color-warning); }
     /* issue singyichen/label-suite#563: margin-left:auto keeps the buttons on the right even when
        renderAutosaveStatus() hides .autosave-status for reviewers -- with a
        single flex child, space-between alone would pin them to the left. */
@@ -1085,7 +1087,9 @@
        belongs to (task-config.engine.js:2502's "consumers dock their own
        trailing controls onto this row" contract). */
     .ws-bypass-reason-group { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 200px; }
+    .ws-bypass-reason-label { font-size: 12px; font-weight: 600; color: var(--color-text-soft); }
     .ws-bypass-reason-error { font-size: 12px; color: var(--color-error); }
+    .ws-bypass-linked { margin-bottom: var(--space-sm); font-size: 13px; color: var(--color-info); }
     .ws-bypass-reason-helper { font-size: 12px; color: var(--color-text-soft); }
 
     /* ── 送出被擋時的未完成區塊（#423, design-gaps G-47）── */

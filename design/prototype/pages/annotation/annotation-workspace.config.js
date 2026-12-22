@@ -25,6 +25,10 @@
          required reason field, replacing the retired skip control's. */
       bypassReasonRequired: '請填寫無法判定的理由',
       bypassReasonHelper: '理由會隨標記送出寫入歷程，審核員可見',
+      bypassReasonLabel: '無法判定的理由',
+      bypassLinked: '關係識別一併記為無法判定，共用實體辨識的理由。',
+      bypassLinkedCleared: '關係識別一併記為無法判定，共用實體辨識的理由；已建立的 {n} 筆三元組已清除。',
+      wsVersionConflict: '這一筆在其他分頁已有較新的儲存，這次沒有存入。請重新載入，比對後再手動合併你的修改。',
       toastBypassReasonRequired: '請填寫以下輸出類型「無法判定」的理由：{list}',
       arbitrationReasonPlaceholder: '裁定理由（選填）',
       wsPrevBtnLabel: '上一筆',
@@ -63,6 +67,8 @@
       wsScoreUnscored: '尚未評分',
       wsScorePrefillInvalid: '預填的分數 {v} 不在 {min}–{max} 內，請重新評分',
       wsSpanOutOfText: '第 {i} 筆〈{label}〉的位置超出原始文本，請刪除後重標',
+      wsSpanOutOfSegment: '第 {i} 筆〈{label}〉的位置超出〈{segment}〉的文字範圍，請刪除後重標',
+      wsSpanUnknownSegment: '第 {i} 筆〈{label}〉記的段落不存在，請刪除後重標',
       wsSpanOverlap: '新圈選的範圍與既有標記相交：{list}，請重新圈選',
       wsPrefillOutOfText: '預標記（{s}–{e}）超出原始文本範圍，未帶入',
       wsPrefillOverlap: '預標記（{s}–{e}）與前面的預標記相交，未帶入',
@@ -213,6 +219,10 @@
       wsSaveSuccess: 'Saved',
       bypassReasonRequired: 'Give a reason for marking this undecidable',
       bypassReasonHelper: 'This reason is written into the history on submit, visible to the reviewer.',
+      bypassReasonLabel: 'Reason for marking this undecidable',
+      bypassLinked: 'Relation identification is marked undecidable too and shares the reason given for entity recognition.',
+      bypassLinkedCleared: 'Relation identification is marked undecidable too and shares the reason given for entity recognition. The {n} triples you built were cleared.',
+      wsVersionConflict: 'This item has a newer save from another tab, so nothing was saved this time. Reload, compare, and merge your changes by hand.',
       toastBypassReasonRequired: 'Please give a reason for marking the following output types undecidable: {list}',
       arbitrationReasonPlaceholder: 'Reason for this decision (optional)',
       wsPrevBtnLabel: 'Previous',
@@ -251,6 +261,8 @@
       wsScoreUnscored: 'Not scored yet',
       wsScorePrefillInvalid: 'The prefilled score {v} is not within {min}–{max}. Score it again.',
       wsSpanOutOfText: 'Item {i} “{label}” falls outside the text. Delete it and mark it again.',
+      wsSpanOutOfSegment: 'Item {i} “{label}” falls outside the text of “{segment}”. Delete it and mark it again.',
+      wsSpanUnknownSegment: 'Item {i} “{label}” refers to a text that does not exist. Delete it and mark it again.',
       wsSpanOverlap: 'The new selection overlaps existing marks: {list}. Select again.',
       wsPrefillOutOfText: 'Pre-annotation ({s}–{e}) falls outside the text and was not loaded.',
       wsPrefillOverlap: 'Pre-annotation ({s}–{e}) overlaps an earlier one and was not loaded.',
@@ -418,6 +430,8 @@
        is never touched by this change, so the reason text must not live
        inside that object. */
     bypassReasons: {},
+    /* 勾選實體辨識的「無法判定」時一併清掉的三元組筆數，只供說明那一行使用。 */
+    linkedClearedTriples: 0,
     relDraft: { e1: null, rel: null, e2: null },
     activeEntityType: null,
     previewInited: false,
@@ -740,34 +754,40 @@
     var group = document.createElement('div');
     group.className = 'ws-bypass-reason-group';
 
+    var label = document.createElement('label');
+    label.className = 'ws-bypass-reason-label';
+    label.textContent = t('bypassReasonLabel');
+    label.setAttribute('for', 'wsBypassReason-' + outKey);
+
     var input = document.createElement('input');
     input.type = 'text';
+    input.id = 'wsBypassReason-' + outKey;
     input.className = 'input';
     input.setAttribute('data-testid', 'ws-bypass-reason-' + outKey);
+    input.setAttribute('aria-describedby', input.id + '-helper ' + input.id + '-error');
     input.value = state.bypassReasons[outKey] || '';
 
     var error = document.createElement('div');
     error.className = 'ws-bypass-reason-error hidden';
+    error.id = input.id + '-error';
     error.setAttribute('data-testid', 'ws-bypass-reason-error-' + outKey);
     error.textContent = t('bypassReasonRequired');
 
     var helper = document.createElement('div');
-    helper.className = 'ws-bypass-reason-helper hidden';
+    helper.className = 'ws-bypass-reason-helper';
+    helper.id = input.id + '-helper';
     helper.setAttribute('data-testid', 'ws-bypass-reason-helper-' + outKey);
     helper.textContent = t('bypassReasonHelper');
 
     /* UXC-04/UXC-05: no validation on check (nothing submitted yet); typing
-       clears a blocked-submit error immediately and reveals the helper
-       once there is something to describe. */
+       clears a blocked-submit error immediately. */
     function syncOnInput() {
       state.bypassReasons[outKey] = input.value;
-      var hasValue = !!input.value.trim();
-      helper.classList.toggle('hidden', !hasValue);
-      if (hasValue) error.classList.add('hidden');
+      if (input.value.trim()) error.classList.add('hidden');
     }
     input.addEventListener('input', syncOnInput);
-    helper.classList.toggle('hidden', !input.value.trim());
 
+    group.appendChild(label);
     group.appendChild(input);
     group.appendChild(error);
     group.appendChild(helper);
@@ -1157,8 +1177,26 @@
      and for the same reason (top-level script global closure). */
   var originalRenderAbsaUnifiedPreview = renderAbsaUnifiedPreview;
   function patchedRenderAbsaUnifiedPreview(container) {
+    /* 連帶期間關係識別自己的勾選不另外記：它跟著實體辨識一起成立、一起取消。 */
+    if (isBypassLinked()) {
+      delete state.previewBypass.relation_identification;
+      delete state.bypassReasons.relation_identification;
+    } else {
+      state.linkedClearedTriples = 0;
+    }
     originalRenderAbsaUnifiedPreview(container);
     patchAbsaUnifiedPreview(container);
+  }
+
+  /* 整合模式勾了實體辨識的「無法判定」：關係識別一併記為無法判定、共用同一段理由
+     （規格 04-02 §「無法判定」第 11～14 條）。 */
+  function isBypassLinked() {
+    return !!state.previewBypass.entity_recognition
+      && state.selectedOutputTypes.indexOf('entity_recognition') >= 0
+      && state.selectedOutputTypes.indexOf('relation_identification') >= 0;
+  }
+  function isOutputBypassed(outKey) {
+    return !!state.previewBypass[outKey] || (outKey === 'relation_identification' && isBypassLinked());
   }
   renderAbsaUnifiedPreview = patchedRenderAbsaUnifiedPreview;
 
@@ -1286,16 +1324,37 @@
     });
     if (!isBypassWrap) return;
     var order = [];
-    if (hasSpanOut) order.push('entity_recognition');
-    if (hasRelOut) order.push('relation_identification');
+    if (hasSpanOut && isBypassAllowed('entity_recognition')) order.push('entity_recognition');
+    if (hasRelOut && isBypassAllowed('relation_identification')) order.push('relation_identification');
     Array.prototype.forEach.call(buttons, function (btn, i) {
       var outKey = order[i];
       if (!outKey) return;
       btn.setAttribute('data-testid', 'ws-bypass-' + outKey);
       btn.setAttribute('role', 'checkbox');
+      if (outKey === 'relation_identification' && isBypassLinked()) {
+        btn.setAttribute('aria-pressed', 'true');
+        btn.classList.add('is-active');
+        btn.querySelector('.chip-mark').innerHTML = taxonomyIcon(LUCIDE_CHECK, 10); /* static markup */
+        btn.disabled = true;
+      }
       btn.setAttribute('aria-checked', btn.getAttribute('aria-pressed') === 'true' ? 'true' : 'false');
+      if (outKey === 'entity_recognition' && hasRelOut && !isBypassLinked()) {
+        /* 引擎的處理常式會清空三元組，所以先數。 */
+        btn.addEventListener('click', function () { state.linkedClearedTriples = state.previewTriples.length; }, true);
+      }
       patchBypassReasonGroup(btn, outKey);
     });
+  }
+
+  function appendLinkedBypassNote(container, relSection) {
+    var note = document.createElement('p');
+    note.className = 'ws-bypass-linked';
+    note.setAttribute('role', 'status');
+    note.setAttribute('data-testid', 'ws-bypass-linked');
+    note.textContent = state.linkedClearedTriples
+      ? t('bypassLinkedCleared').replace('{n}', state.linkedClearedTriples)
+      : t('bypassLinked');
+    container.insertBefore(note, relSection);
   }
 
   function patchAbsaUnifiedPreview(container) {
@@ -1341,6 +1400,7 @@
     if (relSection && hasRelOut) patchRelationSection(relSection);
 
     patchAbsaBypassChips(container, entityWrap, relSection, hasSpanOut, hasRelOut);
+    if (relSection && isBypassLinked()) appendLinkedBypassNote(container, relSection);
   }
 
   /* Rename the evidence-card / generic input-content wraps that
@@ -1554,6 +1614,7 @@
       prefillErrors: deepClone(state.prefillErrors),
       previewBypass: deepClone(state.previewBypass),
       bypassReasons: deepClone(state.bypassReasons),
+      linkedClearedTriples: state.linkedClearedTriples,
       relDraft: deepClone(state.relDraft),
       activeEntityType: state.activeEntityType,
       previewInited: state.previewInited,
@@ -1600,6 +1661,7 @@
       state.prefillErrors = deepClone(snap.prefillErrors || {});
       state.previewBypass = deepClone(snap.previewBypass);
       state.bypassReasons = deepClone(snap.bypassReasons || {});
+      state.linkedClearedTriples = snap.linkedClearedTriples || 0;
       state.relDraft = deepClone(snap.relDraft);
       state.activeEntityType = snap.activeEntityType;
       state.previewInited = snap.previewInited;
@@ -1610,6 +1672,7 @@
       state.prefillErrors = {};
       state.previewBypass = {};
       state.bypassReasons = {};
+      state.linkedClearedTriples = 0;
       state.relDraft = { e1: null, rel: null, e2: null };
       state.activeEntityType = null;
       state.previewInited = false;
@@ -2183,6 +2246,7 @@
     if (isCurrentSampleAnnotatorLocked()) {
       dot.className = 'autosave-dot hidden';
       dot.insertAdjacentHTML('afterend', LOCK_SVG.replace(/\{size\}/g, '14').replace('class="ws-lock-icon"', 'class="autosave-lock"'));
+      statusEl.setAttribute('data-lock-reason', getCurrentSampleLockReason());
       setText('wsAutosaveLabel', t(getCurrentSampleLockReason() === 'under_review' ? 'wsAutosaveUnderReview' : 'wsAutosaveFinalized'));
       return;
     }
@@ -2624,6 +2688,7 @@
        output column whenever a task maps several, mis-seeding prefill on
        multi-output tasks. */
     rebuildColumnOutputTypeMap();
+    loadedVersion = storedVersion();
     restoreSample(currentSampleId);
     syncUrlToUnit();
     renderWorkspace();
@@ -3056,7 +3121,7 @@
      every type: seedScores() and the engine's own seeding put it in
      previewState / previewEntities / previewTriples. */
   function isOutputAnswered(outKey) {
-    if (state.previewBypass[outKey]) return true;
+    if (isOutputBypassed(outKey)) return true;
     var ps = state.previewState[outKey];
     switch (outKey) {
       case 'single_label':
@@ -3094,10 +3159,8 @@
 
   /* 各輸出類型自己的驗證錯誤（§作答完整性與提交阻擋 第 4 條）；沒有就回傳空字串。 */
   function outputProblem(outKey) {
-    var invalidSpan = window.LabelSuiteWorkspaceSpans.firstInvalidSpan(outKey);
-    if (invalidSpan) {
-      return t('wsSpanOutOfText').replace('{i}', invalidSpan.index).replace('{label}', invalidSpan.label);
-    }
+    var invalidSpan = window.LabelSuiteWorkspaceSpans.invalidSpanText(outKey);
+    if (invalidSpan) return invalidSpan;
     var scoreError = document.querySelector('[data-testid="ws-output-panel-' + outKey + '"] [data-testid="ws-score-prefill-error"]');
     if (scoreError) return scoreError.textContent;
     if (outKey === 'free_text') {
@@ -3153,17 +3216,23 @@
       previewState.sequence_tagging.snap_unit =
         (state.outputConfigs.sequence_tagging || {}).snap_unit === 'word' ? 'word' : 'character';
     }
+    var previewBypass = deepClone(state.previewBypass);
+    var bypassReasons = deepClone(state.bypassReasons);
+    if (isBypassLinked()) {
+      previewBypass.relation_identification = true;
+      bypassReasons.relation_identification = bypassReasons.entity_recognition || '';
+    }
     return {
       previewState: previewState,
       previewEntities: deepClone(state.previewEntities),
       previewTriples: deepClone(state.previewTriples),
-      previewBypass: deepClone(state.previewBypass),
+      previewBypass: previewBypass,
       /* issue singyichen/label-suite#1082 (AC-3.66): the annotator's own Bypass reason text, kept
          alongside previewBypass rather than merged into it so legacy
          (pre-v10.0.0) stored answers -- previewBypass set, no reason field
          at all -- read back as "no reason" (bypassReasons undefined/empty),
          never a rendered-but-empty string. */
-      bypassReasons: deepClone(state.bypassReasons),
+      bypassReasons: bypassReasons,
       /* FR-088: how long this answer took, travelling with the answer it
          describes. The data layer lifts it onto the history event; the
          result snapshot's whitelist deliberately does not pick it up. */
@@ -3192,10 +3261,26 @@
     return !!el && el.getAttribute('aria-disabled') === 'true';
   }
 
+  /* 版本檢查（§版本衝突，04-02-S169）：開啟這一筆之後，別的分頁又寫過一次，就不覆寫。
+     版本用儲存與送出的時間認；自己寫入之後重新記一次。 */
+  var loadedVersion = null;
+  function storedVersion() {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    return [data.getSampleSavedAt, data.getSampleSubmittedAt].map(function (read) {
+      return read(currentProfile.id, currentRole, currentRunType, currentSampleId, currentIdentity) || '';
+    }).join('|');
+  }
+  function hasNewerStoredVersion() {
+    if (currentRole !== 'annotator' || storedVersion() === loadedVersion) return false;
+    showToast(function () { return t('wsVersionConflict'); }, 'error');
+    return true;
+  }
+
   function handleSave() {
     /* issue singyichen/label-suite#1247: a click that reaches this handler while the lock owns the
        button (aria-disabled) stays silent; only the shortcut explains it. */
     if (isButtonLockDisabled('wsSaveBtn')) return;
+    if (hasNewerStoredVersion()) return;
     var saved = window.LabelSuiteAnnotationWorkspaceData.markSampleSaved(
       currentProfile.id,
       currentRole,
@@ -3209,6 +3294,7 @@
       showToast(t(getCurrentSampleLockReason() === 'under_review' ? 'annotatorUnderReviewToast' : 'annotatorFinalizedToast'), 'warning');
       return;
     }
+    loadedVersion = storedVersion();
     clearUnsaved();
     renderAutosaveStatus();
     renderSampleList();
@@ -3241,6 +3327,7 @@
     /* issue singyichen/label-suite#1247: a click that reaches this handler while the lock owns the
        button (aria-disabled) stays silent; only the shortcut explains it. */
     if (isButtonLockDisabled('wsSubmitBtn')) return;
+    if (hasNewerStoredVersion()) return;
     /* 標記員自己補不了的問題（任務設定不完整、項目對缺一邊）：原因已經寫在作業區，帶他過去。 */
     var blocker = document.querySelector('[data-testid="ws-task-incomplete"], [data-testid="ws-pair-missing"]');
     if (blocker) {
@@ -3265,7 +3352,7 @@
     var firstIncompletePanel = null;
     var firstProblem = '';
     state.selectedOutputTypes.forEach(function (outKey) {
-      var problem = state.previewBypass[outKey] ? '' : outputProblem(outKey);
+      var problem = isOutputBypassed(outKey) ? '' : outputProblem(outKey);
       if (problem || !isOutputAnswered(outKey)) {
         allAnswered = false;
         if (!firstProblem) firstProblem = problem;
@@ -7279,6 +7366,7 @@
 
     seedEngineState(currentProfile);
     selectSample(sampleId);
+    if (currentProfile.afterLoad) currentProfile.afterLoad(currentSampleId);
     renderGuidelinePanel();
     setupGuidelineImageModal();
     setupGuidelinePdfModal();

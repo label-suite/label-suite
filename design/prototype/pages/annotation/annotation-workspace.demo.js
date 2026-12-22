@@ -79,7 +79,7 @@
   }
 
   /* ── sim_state：平常走不到的畫面狀態 ──────────────────────────────
-     可以用逗號疊加，例如 `sim_state=pair,prefill_skipped`；只對標記員視角有作用。
+     可以用逗號疊加，例如 `sim_state=pair,prefill_skipped`；每一種只對 SIM_ROLES 寫的角色有作用。
      不帶這個參數時，這一段什麼都不做。 */
   function inputColumn(profile) {
     return Object.keys(profile.fieldRoleMap).filter(function (col) { return profile.fieldRoleMap[col] === 'input'; })[0];
@@ -92,6 +92,9 @@
   function outputConfig(profile, type) {
     return (profile.outputs.filter(function (output) { return output.type === type; })[0] || {}).config || {};
   }
+
+  /* 沒列在這裡的只對標記員視角有作用。 */
+  var SIM_ROLES = {};
 
   var SIM_STATES = {
     /* 任務設定沒有任何輸出類型。 */
@@ -201,6 +204,30 @@
       }, '', context.identity);
     },
 
+    /* 開著這一筆的時候，另一個分頁又存了一次。 */
+    version_conflict: function (profile, context) {
+      profile.afterLoad = function (sampleId) {
+        window.LabelSuiteAnnotationWorkspaceData.markSampleSaved(
+          profile.id, 'annotator', context.runType, sampleId, { previewState: {} }, '', context.identity);
+      };
+    },
+
+    /* 對話串任務宣告了預填欄位：實體與三元組都帶著所屬發言。 */
+    dialogue_prefill: function (profile) {
+      if (!profile.dialogueFields) return;
+      var record = profile.datasetRecords[0];
+      var types = (outputConfig(profile, 'entity_recognition').entities || []).map(function (entity) { return entity.name; });
+      var turns = record[inputColumn(profile)];
+      function mark(turn, text, type) {
+        var start = turns[turn][profile.dialogueFields.text].indexOf(text);
+        return { text: text, type: type, utt_id: turns[turn][profile.dialogueFields.utt_id], start: start, end: start + text.length };
+      }
+      record.seed_marks = [mark(0, 'Note 10 plus', types[0]), mark(0, '過熱問題', types[1]), mark(1, '沒有這個問題', types[2])];
+      record.seed_links = [{ e1: record.seed_marks[0], rel: '', e2: record.seed_marks[1] }, { e1: record.seed_marks[0], rel: '', e2: record.seed_marks[2] }];
+      Object.assign(profile.fieldRoleMap, { seed_marks: 'unused', seed_links: 'unused' });
+      profile.prefillFields = { entities: 'seed_marks', triples: 'seed_links' };
+    },
+
     /* 自由文本的字數上限剛好等於預填的字數。 */
     text_limit: function (profile) {
       var column = Object.keys(profile.fieldRoleMap).filter(function (col) { return profile.fieldRoleMap[col] === 'output'; })[0];
@@ -234,27 +261,43 @@
     },
   };
 
-  /* 模擬狀態裡存的草稿與送出只留在這一頁的記憶體，不寫進瀏覽器，免得影響平常的畫面。 */
-  function keepAnswersInMemory() {
-    var memory = {};
-    var realGet = Storage.prototype.getItem;
-    var realSet = Storage.prototype.setItem;
-    function isAnswerKey(key) { return /^labelsuite\.(wsSubmissions|prototypeDryRunProgress|guidelineModalSeen)/.test(key); }
-    Storage.prototype.getItem = function (key) {
-      if (!isAnswerKey(key)) return realGet.call(this, key);
-      return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null;
-    };
-    Storage.prototype.setItem = function (key, value) {
-      if (isAnswerKey(key)) memory[key] = String(value);
-      else realSet.call(this, key, value);
-    };
+  /* 模擬狀態裡存的草稿、送出、審核與仲裁只留在這一頁的記憶體，不寫進瀏覽器，免得影響平常的畫面。
+     這個任務原有的作答不帶進來，每次載入都從模擬的樣子開始；語言、主題這類設定照常寫入。 */
+  function keepAnswersInMemory(taskId) {
+    var real = window.localStorage;
+    var data = new Map();
+    function isAnswerKey(key) {
+      return /^labelsuite\.(wsSubmissions|wsReviewDecisionDrafts|wsArbitration|wsExceptionPool|prototypeDryRunProgress|guidelineModalSeen)/.test(key);
+    }
+    for (var i = 0; i < real.length; i += 1) {
+      var key = real.key(i);
+      if (!isAnswerKey(key) || key.indexOf(taskId) < 0) data.set(key, real.getItem(key));
+    }
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: {
+        get length() { return data.size; },
+        key: function (index) { return Array.from(data.keys())[index] || null; },
+        getItem: function (key) { return data.has(key) ? data.get(key) : null; },
+        setItem: function (key, value) {
+          data.set(key, String(value));
+          if (!isAnswerKey(key)) real.setItem(key, value);
+        },
+        removeItem: function (key) {
+          data.delete(key);
+          if (!isAnswerKey(key)) real.removeItem(key);
+        },
+      },
+    });
   }
 
   function applySimState(profile, context) {
     var requested = (new URLSearchParams(window.location.search).get('sim_state') || '').split(',');
-    var names = Object.keys(SIM_STATES).filter(function (name) { return requested.indexOf(name) >= 0; });
-    if (!names.length || context.role !== 'annotator') return profile;
-    keepAnswersInMemory();
+    var names = Object.keys(SIM_STATES).filter(function (name) {
+      return requested.indexOf(name) >= 0 && (SIM_ROLES[name] || ['annotator']).indexOf(context.role) >= 0;
+    });
+    if (!names.length) return profile;
+    keepAnswersInMemory(profile.id);
     var copy = JSON.parse(JSON.stringify(profile));
     names.forEach(function (name) { SIM_STATES[name](copy, context); });
     return copy;
