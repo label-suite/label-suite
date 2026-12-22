@@ -75,7 +75,7 @@ hover／focus／disabled 等元件層狀態**未逐項盤點**——外殼不是
 
 ## 樣式出處
 
-`design/prototype/pages/shared/sidebar.css:1`–`:1318`、`design/prototype/pages/shared/sidebar.js:1`–`:2918`。
+`design/prototype/pages/shared/sidebar.css:1`–`:1352`、`design/prototype/pages/shared/sidebar.js:1`–`:3092`。
 
 `sidebar.css:1075` 與 `sidebar.js:865` 都引用「`MASTER.md` 的 terminology note」來解釋頁籤與 Content Tabs 的命名分工——**那一節在本 repo 還不存在**，見 [content-tabs](content-tabs.md) 與 `../design-gaps.md` G-25。
 

@@ -1,49 +1,7 @@
-<!-- issue label-suite/label-suite#155 (Q13): these two values carry <strong> markup, so
-     they need data-i18n-html; under plain data-i18n applyDataI18n wrote them
-     with textContent and the tags showed up as literal text. The recommended
-     tier carries the (達標判定) mark because single-dimension scoring judges
-     on it, the opposite of multi-dimension. -->
+<!-- IAA 報告的內容由 dataset-analysis-detail.iaa.js 依這一型的結果畫出 -->
 <section class="panel" aria-labelledby="iaaTitle">
   <div class="panel-head-row">
     <h2 class="panel-title" id="iaaTitle">IAA 報告</h2>
-  </div>
-  <div class="iaa-method-row">
-    <span class="iaa-primary-star" aria-label="主要指標" data-i18n-aria-label="iaaPrimaryAria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
-    <span class="iaa-method-name" id="iaaMethodName" data-i18n="singleDimQuality.methodName">ICC（2,1）（Intraclass Correlation Coefficient）</span>
-    <span id="iaaMethodSuffix" data-i18n="singleDimQuality.methodSuffix">— 主要指標</span>
-  </div>
-  <div class="iaa-score-grid iaa-score-grid-1">
-    <div class="iaa-score-card">
-      <div class="iaa-card-label" id="lblSingleDimMetric" data-i18n="singleDimQuality.metricLabel">ICC（2,1）</div>
-      <div class="iaa-card-value pass">0.79</div>
-      <div class="iaa-card-calc" id="lblSingleDimCalc" data-i18n="singleDimQuality.calcDesc">單一評分維度</div>
-      <div class="iaa-bar-wrap"><div class="iaa-bar-fill pass" style="width:79%"></div></div>
-      <div class="iaa-threshold-row">
-        <span class="iaa-threshold-item">
-          <span class="t-dot t-dot-pass"></span>
-          <span id="lblSingleDimThrRec" data-i18n-html="singleDimQuality.thresholdRecommended">建議門檻 0.75（達標判定）— <strong class="t-pass">通過</strong></span>
-        </span>
-        <span class="iaa-threshold-item">
-          <span class="t-dot t-dot-fail"></span>
-          <span id="lblSingleDimThrStrict" data-i18n-html="singleDimQuality.thresholdStrict">嚴格門檻 0.80 — <strong class="t-fail">未達</strong></span>
-        </span>
-      </div>
-    </div>
-  </div>
-  <button class="alt-toggle-btn" id="altBtnSingleDim" type="button" aria-expanded="false" aria-controls="altBodySingleDim">
-    <svg class="alt-toggle-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-    <span id="altLblSingleDim" data-i18n="singleDimQuality.altToggle">輔助指標</span>
-  </button>
-  <div class="alt-metrics-body" id="altBodySingleDim" aria-hidden="true">
-    <div class="table-scroll">
-      <table class="alt-table">
-        <thead><tr><th id="altHSingleDimMetric" data-i18n="singleDimQuality.altHeaderMetric">指標</th><th id="altHSingleDimVal" data-i18n="singleDimQuality.altHeaderVal">數值</th></tr></thead>
-        <tbody>
-          <tr><td><span class="alt-metric-name">Krippendorff's Alpha</span> <span class="alt-metric-note">（interval）</span></td><td>0.76</td></tr>
-          <tr><td><span class="alt-metric-name">Pearson Correlation</span></td><td>0.84</td></tr>
-        </tbody>
-      </table>
-    </div>
   </div>
 </section>
 

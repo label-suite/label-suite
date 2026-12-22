@@ -76,7 +76,7 @@
       sourceFile: 'multi-label.json',
       outputTypes: ['multi_label'],
       completionRate: 42,
-      iaaStatus: 'pending',
+      iaaStatus: 'fail',
       membershipRole: ['project_leader']
     },
     {
