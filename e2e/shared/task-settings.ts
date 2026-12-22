@@ -401,6 +401,51 @@ export async function createConfiguredTask(
   return { id: String(data.taskId), name };
 }
 
+/**
+ * Creates a draft task whose dataset travels with the create request, as the
+ * dataset-import change defines it: one source file of `records`, every column
+ * public, reviewed as holding nothing sensitive. The platform counts the
+ * records; the payload's `datasetRecordCount` is not used. Returns the task's
+ * id and full name.
+ */
+export async function createDatasetTask(
+  page: Page,
+  payload: TaskPayload,
+  records: readonly Record<string, unknown>[],
+): Promise<TestTask> {
+  const origin = await apiOrigin(page);
+  const name = `${payload.name} ${journeyTag()}`;
+  const columns = [...new Set(records.flatMap((record) => Object.keys(record)))];
+  const dataset = {
+    files: [
+      {
+        classification: { public: columns, answer: [], split: [], other: [] },
+        review: {
+          outcome: "no_sensitive_content",
+          basis: "The records are made up.",
+          evidenceIndex: null,
+        },
+      },
+    ],
+  };
+  const response = await page.context().request.post(`${origin}${TASKS_API}`, {
+    headers: { "X-CSRF-Token": await csrfOf(page), "Idempotency-Key": randomUUID() },
+    multipart: {
+      payload: JSON.stringify({ ...payload, name, dataset }),
+      datasetFiles: {
+        name: "made-up.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(records)),
+      },
+    },
+  });
+  const data = await dataOf(response, 201);
+  if (typeof data !== "object" || data === null || !("taskId" in data)) {
+    throw new Error("The create response is missing its task ID.");
+  }
+  return { id: String(data.taskId), name };
+}
+
 /** The path of one of the five settings endpoints of `taskId`. */
 export function settingsApi(
   taskId: string,

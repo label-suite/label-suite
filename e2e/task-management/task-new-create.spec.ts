@@ -289,6 +289,31 @@ test.describe("建立任務", () => {
     await expect(fileRows(page)).toHaveCount(0);
   });
 
+  test("舊表單照常建立: the task is created and its overview has no total and cannot publish", async ({
+    page,
+  }) => {
+    await arrive(page, "舊表單建立旅程");
+    await reachStepThree(page, recordsUpload(10), false, "舊表單任務");
+    await reachStepFour(page, "1");
+
+    await action(page, "建立任務").click();
+
+    await expect(toast(page)).toContainText(CREATED);
+    await expect(page).toHaveURL(/\/task-management\/task-detail\?task_id=[0-9a-f-]{36}$/);
+    await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 —");
+    await expect(page.getByTestId("overview-metrics").locator("strong")).toHaveText([
+      "—",
+      "—",
+      "—",
+      "—",
+    ]);
+    const publish = page.getByTestId("next-step-card").getByRole("button", {
+      name: "新增試標回合 R1",
+    });
+    await expect(publish).toBeDisabled();
+    await expect(publish).toHaveAccessibleDescription(/這個任務還沒有資料集/);
+  });
+
   test("[03-02-S210] 建立成功後暫存清掉: New Task again is blank and the browser tab holds no save", async ({
     page,
   }) => {
