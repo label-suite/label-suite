@@ -115,7 +115,7 @@
   - 證據：先寫失敗的「設定檔沒有替身」（2 條不通過），拿掉設定後 `pnpm --filter e2e test:static` 62 通過；`add-dataset` 用應用程式自己的匯入與定版，`set-pool --use-up` 把剩下的項目補進最新一輪的清單並把該輪的抽樣數加上去（池的已用數是各輪抽樣數的和）；`trial-rounds` 25 條全過（一條登入偶發逾時，單獨連跑 2 次通過）。8.2 的外鍵與清理未併入前跑的，最後一輪等那個提交。
 - [x] 9.2 新增 `e2e/task-management/task-dataset-totals.spec.ts`：`[03-03-S18]`、`[03-03-S56]`、`[03-03-S68]`，資料以 API 送帶資料集的建立請求；`task-new-create.spec.ts` 加 spec「舊表單照常建立」的畫面那一半；`task-detail.spec.ts` 裡原本標這三個編號的測試拿掉編號或刪掉重複的斷言。驗證：以上連跑 3 次沒有偶發失敗；`pnpm check:scenarios --page 03-03` 沒有重複的編號 [@frontend-developer]
   - 證據：`task-dataset-totals.spec.ts` 連跑 3 次通過（9 次全過）；`task-new-create.spec.ts` 的「舊表單照常建立」通過；`task-detail.spec.ts` 三條改名、去掉三個編號；`pnpm check:scenarios --page 03-03` 沒有重複編號。`task-new-create-acceptance.spec.ts` 的回應鍵跟著契約多了 `datasetRecordCount`（舊表單為 `null`）。
-- [ ] 9.3 `scripts/sample-tasks/seed.mjs`、`transform.mjs` 改成送帶資料集、分類與審查的建立請求；`docs/product/example-data/` 的答案欄標成標準答案，檔案內容不改。先改 `scripts/tests/sample-tasks.test.mjs`：每個範例檔的分類完整、`gold_…` 與答案欄都是標準答案。驗證：該檔通過；對本機 Lite 層跑 `pnpm sample-tasks`，每個任務的概覽都有總筆數，並發布其中一個 [@backend-developer]
+- [x] 9.3 `scripts/sample-tasks/seed.mjs`、`transform.mjs` 改成送帶資料集、分類與審查的建立請求；`docs/product/example-data/` 的答案欄標成標準答案，檔案內容不改。先改 `scripts/tests/sample-tasks.test.mjs`：每個範例檔的分類完整、`gold_…` 與答案欄都是標準答案。驗證：該檔通過；對本機 Lite 層跑 `pnpm sample-tasks`，每個任務的概覽都有總筆數，並發布其中一個 [@backend-developer]
 
 ## 10. 第四段：洩漏掃描、量測與整體檢查
 

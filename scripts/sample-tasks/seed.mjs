@@ -1,24 +1,26 @@
 #!/usr/bin/env node
-// seed.mjs — `pnpm run sample-tasks`: creates the 16 sample tasks through the real New Task page (#1104).
+// seed.mjs — `pnpm run sample-tasks`: creates the 16 sample tasks with their datasets (#1104, #1199).
 //
 // 1. Transforms docs/product/task-configs/ and example-data/ (transform.mjs) and writes the results,
 //    with a manifest, to the gitignored scripts/sample-tasks/out/. The snapshots are never changed.
 // 2. Checks every positioned span of the transformed data against its record's text, and every
 //    configuration with the backend's check_first_step and validate_task_config (validate_configs.py).
-// 3. Signs in and, for each sample, walks New Task with Playwright: upload the dataset, set the
-//    column roles, upload the configuration, check the preview, the startup settings, the guideline,
-//    then 建立任務. A sample whose task name already exists is skipped; nothing is ever deleted.
+// 3. Signs in through the real page and sends one `createTask` request per sample from it: the
+//    payload, the source file, and the file's classification and review. New Task has no screen for
+//    those two yet (#1200). A sample whose task name already exists is skipped; nothing is ever
+//    deleted.
 //
 // Only a local stack is accepted. local-guard.mjs keeps the browser on loopback hosts from before
 // the first page loads: anything else, including a redirect or an API on another host, is refused
-// before credentials are typed or sent. The credentials come from SAMPLE_TASKS_EMAIL and
-// SAMPLE_TASKS_PASSWORD.
+// before credentials are typed or sent, and the create requests leave from inside that browser.
+// The credentials come from SAMPLE_TASKS_EMAIL and SAMPLE_TASKS_PASSWORD.
 //
-// Hard Rule 6: the example data carries answers. Creating a task sends only the record count and
-// the column roles (#762 clarification Q1), and no answer column is given the output role, but the
-// data must still never become a test set. Playwright is resolved from the e2e workspace, so this
+// Hard Rule 6: the example data carries answers. Every answer column is sent as protected ground
+// truth and gets no role, so no annotator reads it, but the files are public in this repository:
+// the data must never become a test set. Playwright is resolved from the e2e workspace, so this
 // script adds no dependency.
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -37,18 +39,43 @@ import { ROOT, buildSampleTasks, checkPositions } from "./transform.mjs";
 
 export const OUT_DIR = join(ROOT, "scripts/sample-tasks/out");
 const DEFAULT_BASE_URL = "http://localhost:5173";
-const NEW_PATH = "/task-management/task-new";
+const CSRF_COOKIE = "__Host-ls_csrf";
 const SIGN_IN_PATH = "/account/login";
 const STEP_TIMEOUT_MS = 30_000;
 const GUIDELINE = "範例測試任務，由 scripts/sample-tasks 建立；資料帶標準答案，不可當成測試集。";
+const REVIEW_BASIS = "自撰的公開示範資料，沒有個資";
 
-/** Every column of `records`, in first-seen order. */
-export function columnsOf(records) {
-  const columns = [];
-  for (const record of records) {
-    for (const key of Object.keys(record)) if (!columns.includes(key)) columns.push(key);
-  }
-  return columns;
+/** The `payload` part of one sample's `createTask` request. */
+export function payloadOf(sample) {
+  return {
+    name: sample.taskName,
+    categories: sample.selection.categories.map((category) => category.key),
+    inputType: sample.selection.inputType.key,
+    outputTypes: sample.config.outputs.map((output) => output.type),
+    config: sample.config,
+    fieldRoles: sample.roles,
+    listTitle: null,
+    threadFields: null,
+    rowSource: [],
+    datasetRecordCount: sample.records.length,
+    samplingValue: 1,
+    isolationEnabled: true,
+    annotatorGuidelineText: GUIDELINE,
+    reviewerGuidelineText: "",
+    forceGuideline: false,
+    dataset: {
+      files: [
+        {
+          classification: sample.classification,
+          review: {
+            outcome: "no_sensitive_content",
+            basis: REVIEW_BASIS,
+            evidenceIndex: null,
+          },
+        },
+      ],
+    },
+  };
 }
 
 /**
@@ -74,6 +101,7 @@ export function writeOutput(samples, outDir = OUT_DIR) {
       inputType: sample.selection.inputType.key,
       outputTypes: sample.config.outputs.map((output) => output.type),
       roles: sample.roles,
+      classification: sample.classification,
     };
   });
   writeFileSync(join(outDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -175,74 +203,52 @@ async function taskExists(page, apiOrigin, name) {
   return found.names.includes(name);
 }
 
-/** Walks New Task for one sample, from a blank step one to the created task's detail page. */
-async function createTask(session, page, sample) {
-  const timeout = session.timeoutMs;
-  const onStep = (title) =>
-    page.getByRole("heading", { level: 2, name: title }).waitFor({ timeout });
-  const press = async (name) => {
-    const button = page.getByRole("button", { name, exact: true });
-    await button.and(page.locator(":enabled")).waitFor({ timeout });
-    await button.click();
-  };
-
-  await session.open(page, NEW_PATH);
-  const name = page.getByRole("textbox", { name: "任務名稱" });
-  await name.waitFor({ timeout });
-
-  // Step one: name, dataset, column roles, categories, output types, input type.
-  await name.fill(sample.taskName);
-  await page
-    .locator('input[type="file"]')
-    .first()
-    .setInputFiles({
-      name: `${sample.name}.json`,
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(sample.records, null, 2)),
-    });
-  await page
-    .getByTestId("dataset-file-row")
-    .and(page.locator("[data-status='ready']"))
-    .first()
-    .waitFor({ timeout });
-  for (const column of columnsOf(sample.records)) {
-    const role = page.getByRole("combobox", { name: `角色：${column}`, exact: true });
-    await role.selectOption(sample.roles[column] ?? "unused");
+/**
+ * Sends one sample's `createTask` request from the signed-in page and returns the task's id.
+ *
+ * @throws {Error} when the request is refused, naming the status and the problem codes, or when
+ *   the platform counted other than the file's records
+ */
+async function createTask(session, page, apiOrigin, sample) {
+  const cookies = await page.context().cookies(apiOrigin);
+  const csrf = cookies.find((cookie) => cookie.name === CSRF_COOKIE)?.value;
+  if (csrf === undefined) throw new Error("the session issued no CSRF cookie");
+  const answer = await page.evaluate(
+    async ({ origin, headers, payload, fileName, content, timeoutMs }) => {
+      const form = new FormData();
+      form.append("payload", payload);
+      form.append("datasetFiles", new File([content], fileName, { type: "application/json" }));
+      const response = await fetch(new URL("/api/v1/tasks", origin), {
+        method: "POST",
+        credentials: "include",
+        headers,
+        body: form,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      return { status: response.status, body: await response.json() };
+    },
+    {
+      origin: apiOrigin,
+      headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() },
+      payload: JSON.stringify(payloadOf(sample)),
+      fileName: `${sample.name}.json`,
+      content: JSON.stringify(sample.records, null, 2),
+      timeoutMs: session.timeoutMs,
+    },
+  );
+  if (answer.status !== 201) {
+    const problems = (answer.body.errors ?? []).map(({ field, code }) => `${field} ${code}`);
+    throw new Error(
+      [`HTTP ${String(answer.status)} ${String(answer.body.code)}`, ...problems].join("; "),
+    );
   }
-  for (const category of sample.selection.categories) {
-    await page.getByRole("checkbox", { name: category.name, exact: true }).click();
-    for (const output of category.outputs) {
-      await page.getByRole(category.control, { name: output.name, exact: true }).click();
-    }
+  const { taskId, datasetRecordCount } = answer.body.data;
+  if (datasetRecordCount !== sample.records.length) {
+    throw new Error(
+      `the platform counted ${String(datasetRecordCount)} of ${String(sample.records.length)} records`,
+    );
   }
-  await page.getByRole("radio", { name: sample.selection.inputType.name, exact: true }).click();
-  await press("下一步");
-
-  // Step two: upload the configuration, apply it, and let the preview render it.
-  await onStep("標記設定檔");
-  await page.locator('input[type="file"][accept*=".yaml"]').setInputFiles({
-    name: `${sample.name}.config.json`,
-    mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(sample.config, null, 2)),
-  });
-  await page.getByText("設定檔已載入，請按「儲存」套用", { exact: true }).waitFor({ timeout });
-  await page.getByRole("button", { name: "儲存", exact: true }).click();
-  await page.getByRole("heading", { name: "標記預覽", exact: true }).waitFor({ timeout });
-  await press("下一步");
-
-  // Step three: the startup settings; the prefilled sample count is kept when it is valid.
-  await onStep("啟動設定");
-  if (await page.getByRole("button", { name: "下一步", exact: true }).isDisabled()) {
-    await page.getByRole("spinbutton", { name: "每回合抽樣筆數" }).fill("1");
-  }
-  await press("下一步");
-
-  // Step four: the guideline, then create.
-  await onStep("標記說明");
-  await page.getByRole("textbox", { name: "標記說明內容" }).fill(GUIDELINE);
-  await press("建立任務");
-  await session.reach(page, "/task-management/task-detail");
-  return new URL(page.url()).searchParams.get("task_id");
+  return taskId;
 }
 
 /**
@@ -256,7 +262,7 @@ async function createTask(session, page, sample) {
  * @param {object} options.chromium Playwright's chromium
  * @param {boolean} [options.headed]
  * @param {string[]} [options.launchArgs] extra Chromium switches (tests map host names with them)
- * @param {number} [options.timeoutMs] how long one step may take
+ * @param {number} [options.timeoutMs] how long signing in or one request may take
  * @param {(line: string) => void} [options.log]
  * @returns {Promise<{ created: number, skipped: number, failed: number }>}
  */
@@ -292,21 +298,17 @@ export async function seedTasks({
         log(`SKIP: ${sample.taskName} already exists`);
         continue;
       }
-      // A new page is a new browser tab, so New Task starts blank instead of restoring a draft.
-      const page = await context.newPage();
       try {
-        const id = await createTask(session, page, sample);
+        const id = await createTask(session, home, apiOrigin, sample);
         tally.created += 1;
         log(`CREATED: ${sample.taskName} (${String(id)})`);
       } catch (error) {
         if (error instanceof GuardError || refused.length > 0) {
-          assertStillLocal(page, session.origin, refused);
+          assertStillLocal(home, session.origin, refused);
           throw error;
         }
         tally.failed += 1;
         log(`FAIL: ${sample.taskName}: ${error instanceof Error ? error.message : String(error)}`);
-      } finally {
-        await page.close({ runBeforeUnload: false });
       }
     }
   } finally {
