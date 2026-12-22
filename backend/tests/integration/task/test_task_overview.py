@@ -34,7 +34,7 @@ async def _read(browser: Browser, task_id: uuid.UUID) -> dict[str, Any]:
     response = await browser.request("GET", overview_path(task_id))
     assert response.status_code == 200, response.text
     assert response.headers["Cache-Control"] == "private, no-store"
-    assert "Accept-Language" not in response.headers.get("Vary", "")
+    assert "Accept-Language" in response.headers["Vary"]
     data: dict[str, Any] = response.json()["data"]
     return data
 
@@ -55,7 +55,7 @@ async def _round(
     return row.round_id
 
 
-async def test_a_reviewer_reads_everything_but_the_publications(
+async def test_a_reviewer_reads_everything_but_what_only_a_leader_acts_on(
     client: httpx.AsyncClient, account_db: AsyncSession, source: ScriptedDatasetSource
 ) -> None:
     """Scenario: 審核員讀概覽沒有發布條件."""
@@ -67,6 +67,12 @@ async def test_a_reviewer_reads_everything_but_the_publications(
     data = await _read(reviewer, task.id)
     leader = await _read(task.leader, task.id)
 
+    assert {**leader, "progress": None, "publications": None} == data
+    assert [option["kind"] for option in leader["publications"]] == ["official_run", "dry_run"]
+    assert isinstance(data.pop("cycles"), list)
+    (trial,) = data["rounds"]
+    assert "agreement" in trial
+    del trial["agreement"]
     assert data == {
         "status": WAITING,
         "currentCycleNo": 1,
@@ -85,10 +91,9 @@ async def test_a_reviewer_reads_everything_but_the_publications(
                 "iaaStatus": "uncomputable",
             }
         ],
+        "progress": None,
         "publications": None,
     }
-    assert {**leader, "publications": None} == data
-    assert [option["kind"] for option in leader["publications"]] == ["official_run", "dry_run"]
 
 
 async def test_a_draft_lists_what_its_first_round_needs(
@@ -107,7 +112,9 @@ async def test_a_draft_lists_what_its_first_round_needs(
         "totalItemCount": 100,
         "usedTrialItemCount": None,
         "officialPoolItemCount": None,
+        "cycles": [],
         "rounds": [],
+        "progress": None,
         "publications": [
             {
                 "kind": "dry_run",

@@ -77,11 +77,19 @@ from app.modules.task.schemas.members import (
     TaskReviewLoadData,
 )
 from app.modules.task.schemas.overview import (
+    AgreementResult,
+    OutputAgreementStatus,
+    ProgressConditionKey,
     PublicationConditionKey,
     RoundIaaStatus,
+    TaskOutputAgreementData,
     TaskOverviewData,
+    TaskProgressConditionData,
     TaskPublicationConditionData,
     TaskPublicationOptionData,
+    TaskRoundAgreementData,
+    TaskRunCycleData,
+    TaskRunProgressData,
     TaskTrialRoundData,
 )
 from app.modules.task.schemas.publications import (
@@ -140,6 +148,14 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "AgreementResult",
+    "OutputAgreementStatus",
+    "ProgressConditionKey",
+    "TaskOutputAgreementData",
+    "TaskProgressConditionData",
+    "TaskRoundAgreementData",
+    "TaskRunCycleData",
+    "TaskRunProgressData",
     "CycleCloseReason",
     "TaskCycleClosureCreate",
     "TaskCycleClosureData",

@@ -57,6 +57,7 @@ def _round(row: TrialRoundRow) -> TaskTrialRoundData:
         annotators_per_item=row.annotators_per_item,
         completed_at=row.completed_at,
         iaa_status=_iaa_status(row),
+        agreement=None,
     )
 
 
@@ -152,7 +153,9 @@ class TaskOverviewService:
             official_pool_item_count=(
                 None if total is None or used is None else max(total - used, 0)
             ),
+            cycles=[],
             rounds=[_round(row) for row in await self._rounds.rounds(task.id)],
+            progress=None,
             publications=options if leads else None,
         )
 
