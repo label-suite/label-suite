@@ -178,7 +178,7 @@ docker compose -f docker-compose.prod.yml up --build -d --wait --wait-timeout 30
    curl http://localhost:8080/api/v1/health
    ```
 
-Lite 層回滾時還原兩個 volume，其他步驟相同。
+Lite 層回滾時還原兩個 volume，其他步驟相同。換一台機器還原（例如原機器壞了）同樣照這幾步，只是不必刪 volume：在新機器放好 `.env`，先只起 `db`（`up -d --wait db`）還原資料庫，還原上傳檔案，再起其餘服務。備份裡有 `DATASET_DIGEST_KEY`，所以同一個識別的重送仍會回到原本的任務。
 
 不提供兩種做法：舊映像配新資料庫，因為兩份編排檔都先跑 `migrate`，舊映像不認得新的 revision，整套起不來；降版，因為有資料集時遷移會停下，定版的資料不能刪。
 
