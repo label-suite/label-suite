@@ -426,9 +426,10 @@
 
   /* 規格 02-01 §瀏覽與排序任務列 第 22、23 條，換頁前的提示與看不了詳情的處理照規格 03-01
      §點任務進入任務詳情 第 1、3 條。沒有任務詳情權限的列留在儀表板、不換頁。詳情頁沒帶 tab，
-     停在概覽分頁。 */
+     停在概覽分頁。帶的是這個人在這個任務裡的角色（entry.taskRole），只有專案負責人與審核員看得了詳情，
+     沒有角色或只是標記員就不換頁。 */
   function openTaskDetail(role, entry) {
-    var allowed = Boolean(entry.canViewDetail);
+    var allowed = entry.taskRole === 'project_leader' || entry.taskRole === 'reviewer';
     global.LabelSuiteAnalytics.track('prototype_cta_clicked', {
       cta: role === 'super_admin'
         ? 'admin_task_detail_open'
@@ -446,7 +447,7 @@
     global.setTimeout(function () {
       global.location.href = '../task-management/task-detail.html?task_id='
         + encodeURIComponent(entry.exampleTaskId)
-        + '&task_role=project_leader';
+        + '&task_role=' + encodeURIComponent(entry.taskRole);
     }, NAVIGATE_DELAY_MS);
   }
 

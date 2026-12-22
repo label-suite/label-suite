@@ -210,8 +210,9 @@
    * most five) is decided by renderTaskList, not by the order written here.
    * The seeds deliberately include a draft and a completed task that must
    * never show, more running tasks than the list can hold, and a row the
-   * viewer cannot open (`canViewDetail: false`: an admin with no role in the
-   * task, a project leader who is only an annotator in it).
+   * viewer cannot open (`taskRole`: the role the signed-in person holds in the
+   * task; only a project leader or a reviewer may open its detail, so an
+   * admin with no role or a project leader who is only an annotator cannot).
    */
   var roleLists = {
     admin: [
@@ -223,7 +224,7 @@
         progress: 0,
         runType: 'official_run',
         status: 'draft',
-        canViewDetail: true,
+        taskRole: 'project_leader',
       },
       {
         exampleTaskId: 'T011',
@@ -233,7 +234,7 @@
         progress: 100,
         runType: 'dry_run',
         status: 'completed',
-        canViewDetail: true,
+        taskRole: 'project_leader',
       },
       {
         exampleTaskId: 'T002',
@@ -243,7 +244,7 @@
         progress: 89,
         runType: 'dry_run',
         status: 'waiting_iaa_confirmation',
-        canViewDetail: true,
+        taskRole: 'reviewer',
       },
       {
         exampleTaskId: 'T005',
@@ -255,7 +256,7 @@
         status: 'official_run_in_progress',
         /* The signed-in admin holds no task role here: the row stays, and
            opening it answers 「無權限檢視任務詳情」 (S104). */
-        canViewDetail: false,
+        taskRole: null,
       },
       {
         exampleTaskId: 'T010',
@@ -265,7 +266,7 @@
         progress: 53.3,
         runType: 'official_run',
         status: 'official_run_in_progress',
-        canViewDetail: true,
+        taskRole: 'project_leader',
       },
       {
         exampleTaskId: 'T003',
@@ -275,7 +276,7 @@
         progress: 18,
         runType: 'official_run',
         status: 'official_run_in_progress',
-        canViewDetail: true,
+        taskRole: 'project_leader',
       },
       {
         exampleTaskId: 'T007',
@@ -285,7 +286,7 @@
         progress: 64,
         runType: 'official_run',
         status: 'official_run_in_progress',
-        canViewDetail: true,
+        taskRole: 'reviewer',
       },
       /* The two oldest running tasks fall outside the five-row cap (S101). */
       {
@@ -296,7 +297,7 @@
         progress: 45,
         runType: 'official_run',
         status: 'official_run_in_progress',
-        canViewDetail: true,
+        taskRole: 'annotator',
       },
       {
         exampleTaskId: 'T009',
@@ -306,7 +307,7 @@
         progress: 37,
         runType: 'dry_run',
         status: 'dry_run_in_progress',
-        canViewDetail: true,
+        taskRole: 'annotator',
       },
     ],
     /* The signed-in project leader's own tasks only (S100), so no leader
@@ -319,7 +320,7 @@
         progress: 0,
         runType: 'official_run',
         status: 'draft',
-        canViewDetail: true,
+        taskRole: 'project_leader',
       },
       {
         exampleTaskId: 'T013',
@@ -328,7 +329,7 @@
         progress: 100,
         runType: 'dry_run',
         status: 'completed',
-        canViewDetail: true,
+        taskRole: 'project_leader',
       },
       {
         exampleTaskId: 'T003',
@@ -341,7 +342,7 @@
            /task-detail.html's official_run_in_progress status (issue singyichen/label-suite#194). */
         runType: 'official_run',
         status: 'official_run_in_progress',
-        canViewDetail: true,
+        taskRole: 'project_leader',
       },
       {
         exampleTaskId: 'T009',
@@ -352,7 +353,7 @@
         status: 'dry_run_in_progress',
         /* Only an annotator in this task: the row stays, and opening it
            answers 「無權限檢視任務詳情」 (S106). */
-        canViewDetail: false,
+        taskRole: 'annotator',
       },
       {
         exampleTaskId: 'T007',
@@ -361,7 +362,7 @@
         progress: 64,
         runType: 'official_run',
         status: 'official_run_in_progress',
-        canViewDetail: true,
+        taskRole: 'project_leader',
       },
       {
         exampleTaskId: 'T010',
@@ -370,7 +371,7 @@
         progress: 53.3,
         runType: 'official_run',
         status: 'official_run_in_progress',
-        canViewDetail: true,
+        taskRole: 'project_leader',
       },
       {
         exampleTaskId: 'T002',
@@ -379,7 +380,7 @@
         progress: 89,
         runType: 'dry_run',
         status: 'waiting_iaa_confirmation',
-        canViewDetail: true,
+        taskRole: 'project_leader',
       },
       {
         exampleTaskId: 'T008',
@@ -388,7 +389,7 @@
         progress: 45,
         runType: 'official_run',
         status: 'official_run_in_progress',
-        canViewDetail: true,
+        taskRole: 'project_leader',
       },
     ],
   };

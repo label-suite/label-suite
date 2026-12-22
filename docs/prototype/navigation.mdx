@@ -311,11 +311,13 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Outgoing | 登出 | `/account/login` |
 | Outgoing | PL 空狀態 CTA「建立第一個任務」 | `/task-management/task-new` |
 | Outgoing | 行動入口卡 A「開始建立任務」 | `/task-management/task-list`（規格 02-01 §還沒有任務角色的人看到什麼 第 7 條） |
-| Outgoing | 任務 / 待辦 / 快捷入口 | `/task-management/task-list`、`/annotation/annotation-list` 或 `/dataset/dataset-analysis-list` |
-| Outgoing | 系統管理員、專案負責人點任務列 | `/task-management/task-detail`（概覽分頁；換頁前先顯示「前往任務詳情…」，規格 02-01 §瀏覽與排序任務列 第 22 條） |
+| Outgoing | 標記員版面「快速繼續」 | `/annotation/annotation-workspace`，帶任務與第一筆還沒送出的資料；這個任務全部都已送出時改去 `/annotation/annotation-list`，不指定某一筆（規格 02-01 第 6、7 條） |
+| Outgoing | 審核員版面「快速審核」 | `/annotation/annotation-workspace`，帶任務、樣本、標記員身分、審核員身分與標記階段；沒有可處理的審核單位時改去 `/annotation/annotation-list` 並顯示空狀態說明 |
+| Outgoing | 標記員、審核員版面點任務列（按鈕以外） | `/annotation/annotation-list`，帶那一列的任務、角色與標記階段，不進工作區 |
+| Outgoing | 系統管理員、專案負責人點任務列 | `/task-management/task-detail`（概覽分頁，帶這個人在該任務裡的角色；換頁前先顯示「前往任務詳情…」，規格 02-01 §瀏覽與排序任務列 第 22 條） |
 | Inline | 切換角色視角 / 通知選單 / 快捷鍵說明 | 停留，切換 dashboard state 或顯示 dropdown/modal |
 | Inline | 行動入口卡 B、卡 C | 停留：沒有按鈕，原本按鈕的位置是一句說明，點卡片不換頁（規格 02-01 Q23、Q24） |
-| Inline | 系統管理員、專案負責人點自己看不了詳情的任務列 | 停留，右下角顯示「無權限檢視任務詳情」，不換頁（規格 02-01 §瀏覽與排序任務列 第 23 條） |
+| Inline | 系統管理員、專案負責人點自己看不了詳情的任務列（在那個任務沒有角色，或只是標記員） | 停留，右下角顯示「無權限檢視任務詳情」，不換頁（規格 02-01 §瀏覽與排序任務列 第 23 條） |
 | Inline | 示範開關「任務列表為空」 | 停留，四種有任務列表的版面都改成空列表，同步 `tasks=empty` |
 | Inline | 示範開關「卡 A 隱藏」 | 停留，切換只剩卡 B、卡 C 的狀態與兩張卡的副標，同步 `card_a=off` |
 
