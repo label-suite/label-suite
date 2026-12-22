@@ -700,6 +700,9 @@
       pageSizeTpl: '{size} / 頁',
       roleLabelAnnotator: '標記員',
       roleLabelReviewer: '審核員',
+      workStatsTpl: '完成率 {pct}% · 今日完成 {today} 筆',
+      avgSpeedTpl: '平均速度 {speed} 分/筆',
+      avgSpeedUnknown: '平均速度 未知',
       sampleCountTpl: '共 {total} 筆資料',
       trialCycleRoundTpl: '第 {cycle} 輪 · 試標回合 R{round}',
       trialCycleOpenTpl: '第 {cycle} 輪試標（進行中）',
@@ -785,6 +788,9 @@
       pageSizeTpl: '{size} / page',
       roleLabelAnnotator: 'Annotator',
       roleLabelReviewer: 'Reviewer',
+      workStatsTpl: 'Completion {pct}% · {today} done today',
+      avgSpeedTpl: 'Avg speed {speed} min/item',
+      avgSpeedUnknown: 'Avg speed Unknown',
       sampleCountTpl: '{total} samples total',
       trialCycleRoundTpl: 'Cycle {cycle} · trial round R{round}',
       trialCycleOpenTpl: 'Trial cycle {cycle} (in progress)',
@@ -952,18 +958,34 @@
     return listProfileRunItems(context.profile, context.runType);
   }
 
-  /* 標記員的完成率與摘要，任務資訊卡和可挑的任務卡共用。全數送出由每一筆的狀態推導，徽章、進度條與
-     完成率一起變（規格 04-01 §任務資訊卡 第 11、18 條）；一筆都沒有時沒有完成率，也不算全數送出（第 20 條）。 */
+  /* 標記員的完成率與摘要，任務資訊卡和可挑的任務卡共用。摘要、進度條與徽章讀同一個由每一筆狀態算出的
+     百分比：送出的筆數除以全部，還有沒送出的就最多 99.9%（規格 04-01 §任務資訊卡 第 10、11、18 條）；
+     一筆都沒有時沒有完成率，也不算全數送出（第 20 條）。今日完成也由送出的時間算，以台北時間為準（第 19 條）；
+     只有平均速度讀指派種子，一筆都沒送出就算不出來。 */
   function annotatorProgress(profile, runType, identity, work) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
     var items = listProfileRunItems(profile, runType);
-    var allSubmitted = items.length > 0 && items.every(function (item) {
-      return window.LabelSuiteAnnotationWorkspaceData.getSampleStatus(
-        profile.id, 'annotator', runType, item.sampleId, identity) === 'submitted';
+    if (!items.length) return { allSubmitted: false, pct: 0, text: '' };
+
+    function taipeiDate(value) {
+      return new Date(value).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
+    }
+    var submitted = items.filter(function (item) {
+      return data.getSampleStatus(profile.id, 'annotator', runType, item.sampleId, identity) === 'submitted';
     });
-    var detail = items.length && work && work.detail ? work.detail[CURRENT_LANG === 'en' ? 'en' : 'zh'] : '';
-    if (allSubmitted) detail = detail.replace(/\d+(\.\d+)?%/, '100.0%');
-    var pct = items.length && work && typeof work.progress === 'number' ? work.progress : 0;
-    return { allSubmitted: allSubmitted, pct: allSubmitted ? 100 : pct, text: detail };
+    var today = submitted.filter(function (item) {
+      var at = data.getSampleSubmittedAt(profile.id, 'annotator', runType, item.sampleId, identity);
+      return at && taipeiDate(at) === taipeiDate(Date.now());
+    }).length;
+    var allSubmitted = submitted.length === items.length;
+    var pct = allSubmitted ? 100 : Math.min(99.9, Math.round(submitted.length / items.length * 1000) / 10);
+    var speed = submitted.length && work && work.detail ? /([\d.]+) 分\/筆/.exec(work.detail.zh) : null;
+    return {
+      allSubmitted: allSubmitted,
+      pct: pct,
+      text: t('workStatsTpl', { pct: pct.toFixed(1), today: today }) + ' · ' +
+        (speed ? t('avgSpeedTpl', { speed: speed[1] }) : t('avgSpeedUnknown'))
+    };
   }
 
   /* 退回草稿之後，舊一輪的審核單位不得算進目前的摘要（規格 04-01 §審核員的任務摘要 第 44 條）。 */
@@ -1447,6 +1469,9 @@
     paginationControls.querySelectorAll('[data-page]').forEach(function (btn) { btn.remove(); });
     updatePageSizeLabels();
 
+    /* 超過最後一頁就回第 1 頁，0 筆也一樣；網址由 syncUrlToListState() 一起整理（規格 04-01 S208）。 */
+    if (PAGINATION_STATE.page > totalPages) PAGINATION_STATE.page = 1;
+
     if (totalCount === 0) {
       paginationBar.classList.add('hidden');
       paginationInfo.textContent = '';
@@ -1454,9 +1479,6 @@
       nextPageBtn.disabled = true;
       return totalPages;
     }
-
-    /* 超過最後一頁就回第 1 頁，網址由 syncUrlToListState() 一起整理（規格 04-01 S208）。 */
-    if (PAGINATION_STATE.page > totalPages) PAGINATION_STATE.page = 1;
 
     paginationBar.classList.remove('hidden');
     paginationInfo.textContent = t('paginationTpl', { total: totalCount, page: PAGINATION_STATE.page, totalPages: totalPages });
@@ -1476,6 +1498,7 @@
         btn.textContent = String(pageNumber);
         btn.addEventListener('click', function () {
           PAGINATION_STATE.page = pageNumber;
+          clearNotice(context);
           renderRows(context);
         });
         nextPageBtn.insertAdjacentElement('beforebegin', btn);
@@ -2019,14 +2042,16 @@
     loadingEl.textContent = t('loadingLabel');
     loadingEl.setAttribute('aria-label', t('loadingLabel'));
     loadingEl.classList.toggle('hidden', !context.demoLoading);
+    var noticeInCard = renderNoActionableNotice(context);
     if (context.demoLoading) {
       emptyEl.classList.add('hidden');
       document.getElementById('paginationBar').classList.add('hidden');
+      /* 清單還在讀就按了「快速審核」：說明直接換掉骨架。 */
+      if (noticeInCard) return;
       for (var s = 0; s < 5; s++) tbodyEl.appendChild(buildSkeletonRow(context));
       return;
     }
 
-    var noticeInCard = renderNoActionableNotice(context);
     var listErrorEl = document.getElementById('listLoadError');
     listErrorEl.innerHTML = '';
     listErrorEl.classList.toggle('hidden', context.demoFailure !== 'list_error');
@@ -2107,6 +2132,7 @@
         var nextPageSize = parseInt(event.target.value, 10);
         PAGINATION_STATE.pageSize = Number.isFinite(nextPageSize) ? nextPageSize : 20;
         resetPaginationToFirstPage();
+        clearNotice(context);
         renderRows(context);
       });
     }
@@ -2115,6 +2141,7 @@
       prevPageBtn.addEventListener('click', function () {
         if (PAGINATION_STATE.page <= 1) return;
         PAGINATION_STATE.page -= 1;
+        clearNotice(context);
         renderRows(context);
       });
     }
@@ -2122,6 +2149,7 @@
     if (nextPageBtn) {
       nextPageBtn.addEventListener('click', function () {
         PAGINATION_STATE.page += 1;
+        clearNotice(context);
         renderRows(context);
       });
     }
@@ -2389,6 +2417,17 @@
     window.history.replaceState(null, '', window.location.pathname + '?' + params.toString());
     renderRows(context);
     announceNoActionable();
+  }
+
+  /* 換頁與改每頁筆數之後說明就消失，網址也拿掉 notice；重新整理不算，說明還在。
+     換任務、角色或標記階段是另一個網址，本來就不帶它。 */
+  function clearNotice(context) {
+    context.notice = '';
+    document.getElementById('noActionableStatus').textContent = '';
+    var params = new URLSearchParams(window.location.search);
+    if (!params.has('notice')) return;
+    params.delete('notice');
+    window.history.replaceState(null, '', window.location.pathname + '?' + params.toString());
   }
 
   /* 焦點留在「快速審核」，由讀螢幕說出標題與說明；再按一次再說一次，所以先清空、下一拍才填字。 */
@@ -2859,7 +2898,7 @@
   /* Issue singyichen/label-suite#449: the reviewer quick-review CTA sends `notice` instead of
      opening an arbitrary read-only unit when it finds nothing actionable.
      Rendered from renderRows(), because where it goes depends on the list
-     (#1273): an empty list shows it inside its own card instead of
+     (#1273): an empty (or still loading) list shows it inside its own card instead of
      「目前尚無資料。」, a list with rows (or one that failed to load) keeps it
      above. Returns whether it took the empty state's place. */
   function renderNoActionableNotice(context) {
@@ -2868,7 +2907,8 @@
       el.classList.add('hidden');
       return false;
     }
-    var inCard = context.demoFailure !== 'list_error' && buildReviewUnitRows(context).length === 0;
+    var inCard = context.demoLoading ||
+      (context.demoFailure !== 'list_error' && buildReviewUnitRows(context).length === 0);
     el.className = 'empty-state ' + (inCard ? 'empty-state-page' : 'empty-state-panel');
     if (inCard) document.getElementById('emptyState').before(el);
     else document.getElementById('listToolbar').before(el);
@@ -2976,6 +3016,8 @@
     applyDemoSeeds(context);
     context.profile = resolveTaskProfile(context.taskId);
     applyListStateFromUrl();
+    /* notice 只認這一個值，而且只對審核員有作用；其他情況從網址拿掉。 */
+    if (context.notice !== 'no_actionable_review' || context.role !== 'reviewer') clearNotice(context);
     if (context.profile && context.demo.lock === '1') LOCKED_SAMPLES[demoLockedSampleId(context)] = true;
 
     renderPage(context);
