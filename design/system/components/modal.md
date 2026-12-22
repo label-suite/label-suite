@@ -28,7 +28,7 @@
 | :--- | :--- | :--- | :--- |
 | 400px | `sm` | `role-settings.html:357`（`.modal-center`）、`user-management.html:582`（`#disableModal`） | 放棄變更、停用帳號、刪除使用者 |
 | 520px | `default`（沒傳時） | `modal.css:18`（`.modal`） | 其餘九個：新增與編輯使用者、刪除任務、刪除分類分支、離開新增任務、關閉資料隔離、離開設定、儲存影響、成員操作 |
-| 760px | `lg` | `sidebar.css:495`（`.shortcut-help-dialog`） | 快捷鍵總覽 |
+| 760px | `lg` | `sidebar.css:496`（`.shortcut-help-dialog`） | 快捷鍵總覽 |
 | 1280px 或視窗的 92% | `xl` | `task-new.html:78`（`.modal-xl`，高 88vh） | 資料集預覽 |
 
 前三種寬度在視窗窄時兩側各留 `--space-md`（`w-[calc(100%-var(--space-xl))]`，390 寬時面板 358px）；`xl` 是 `92vw`、上限 1280px（390 寬時 358.8px）。
