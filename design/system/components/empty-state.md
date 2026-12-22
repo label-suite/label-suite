@@ -93,6 +93,6 @@
 | `annotation/annotation-list#param-view-empty` | `empty-state-panel`（`#taskPickerEmpty`，`role="status"`，`annotation-list.html:526`）：標題、說明、「回儀表板」三件，由 `renderTaskPicker`（`:2622`）填 |
 | `annotation/annotation-workspace#tab-history` | 沒有操作紀錄時 `empty-state-compact`（`annotation-workspace.config.js:2449`） |
 | `dataset/dataset-analysis-list`（`#state-filtered-empty`、`#param-view-empty`、`#param-error`） | 表格內一列的 `empty-state empty-state-cell`（`createEmptyRow`，`dataset-analysis-list.view.js:118`），依參數換文案；清除鈕在工具列。`#param-error` 是同一個容器的錯誤列（`createErrorRow`，`:144`），`.error-title` 加一顆 `.clear-btn` 重試 |
-| `dataset/dataset-analysis-detail`（`#state-stats-empty`、`#param-q-state-dry-run-in-progress`、`#param-q-state-report-pending`、`#param-q-state-report-generating`、`#state-quality-single-label`、`#state-quality-multi-label`、`#state-quality-single-dim`、`#state-quality-relation-identification`） | `empty-state-panel`：統計 `#statsEmpty`（`dataset-analysis-detail.html:281`）、品質 `#qualityEmpty`（`:300`）；四個 quality partial 另有 `empty-state-panel empty-state-compact` |
+| `dataset/dataset-analysis-detail`（`#state-stats-empty`、`#param-q-state-dry-run-in-progress`、`#param-q-state-report-pending`、`#param-q-state-report-generating`、`#state-quality-single-label`、`#state-quality-multi-label`、`#state-quality-single-dim`、`#state-quality-relation-identification`） | `empty-state-panel`：統計 `#statsEmpty`（`dataset-analysis-detail.html:340`）、品質 `#qualityEmpty`（`:385`）；四個 quality partial 另有 `empty-state-panel empty-state-compact` |
 
 b2 已補上（見上表），G-21 的「沒有樣本」對這個元件不再成立。b3 已補上（見上表）。b4 已補上（見上表）。
