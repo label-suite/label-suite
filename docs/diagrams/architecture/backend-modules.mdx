@@ -2777,7 +2777,7 @@ sequenceDiagram
 - **可做操作的三個布林**：`canEditSettings`、`canManageMembers` 是任務層 `task.detail.edit`、`task.members.manage` 對呼叫者生效角色的判定，以 `Authorizer.task_cells(key)` 各讀一次格、再以 `TaskCells.allows(生效角色)` 算出，規則與授權第 3 步相同（含 PRD 上限與聯集），只回布林、不拒絕；讀格失敗原樣往上傳，以 `500 INTERNAL_ERROR` 失敗，不當成否。`canManageLifecycle` 是呼叫者的生效角色含不含專案負責人，不讀格，因為 `task.lifecycle.manage` 尚未啟用；它不代表現在就能發布，那看 `getTaskOverview` 的 `publications`。
 - **總筆數**：`totalItemCount` 是任務綁定的資料集版本的筆數，沒有資料集時是空值，不拿建立時宣告的筆數代替；和回合在同一個 `read_snapshot` 裡讀。設定的 `totalItemCount` 用同一個函式，五個儲存端點的回應也帶。
 - **目前的回合**：`currentRoundNo` 是目前這一輪的最新回合，沒有時是空值；由 `TrialRoundRepository.current_cycle` 讀，和任務狀態在同一個 `read_snapshot` 裡，讀到一半有人發布也不會配錯；概覽與抽樣設定的 `latestRoundItemCount` 用同一個函式，不會各說各的。
-- **不回的東西**：建立者、成員名單、封存資訊、設定內容、指引、抽樣筆數、資料隔離與任何標記內容都不回；任務模組沒有答案欄位，本端點也不讀資料集或標記結果。試標輪、回合列表、IAA 的計算狀態與資料集總筆數由 `getTaskOverview` 給；退回原因還沒有資料來源，由產生它的功能以新增欄位加入。
+- **不回的東西**：建立者、成員名單、封存資訊、設定內容、指引、抽樣筆數、資料隔離與任何標記內容都不回；任務模組沒有答案欄位；資料集只讀總筆數與能不能發布，不讀內容，也不讀標記結果。試標輪、回合列表與 IAA 的計算狀態由 `getTaskOverview` 給；退回原因還沒有資料來源，由產生它的功能以新增欄位加入。
 - **依賴**：只用本模組的 `Task` 與 `app/core/authz.py` 的 `require_permission`、`get_authorizer`、`TaskCells`；不呼叫別的業務模組，沒有新增的 `ignore_imports`。
 
 | 層 | 檔案 | 做什麼 |
@@ -5042,6 +5042,9 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | `factories/accounts.py` | `add_user` 以 ORM 加真正的 argon2id 雜湊建立並 commit 一個帳號（`plain=None` 時沒有本地密碼），與 Seeder 指令寫入的方式相同；`sessions_of`、`tokens_of`、`reload_user` 重新讀回資料庫的狀態；`PLAIN` 是測試帳號的預設密碼 |
 | `factories/tasks.py` | `add_task` 以 ORM 在同一個交易裡寫一個任務與它的第一份設定版本並 commit（先預配置設定版本的 UUID，延後的 FK 在提交時才檢查），可指定名稱、狀態、第一份設定的內容、輸出類型（`outputs`，預設 `single_label`）、`updated_at` 與封存；`add_membership` 寫一筆任務成員資格，可指定角色與狀態。只有測試用，不放進 `app/`，也不隨 migration 寫入正式資料 |
 | `support/annotation_work.py` | 標記作業資料的整合測試共用：發布與提交還沒有入口，`add_run` 以 ORM 寫一個週期（可指定已關閉）與它的一個回合、快照與試標執行，`add_slot` 寫一筆執行項目與指派給指定成員資格（或未指派）的名額，`add_record` 寫一份草稿、已提交或已放棄的紀錄，每次都 commit；`slot`、`record` 結束目前的交易後讀回名額的受派者與紀錄的狀態。寫入無效列的結構測試另用 `tests/integration/annotation_work_rows.py` 的 Core `insert` |
+| `support/bound_dataset.py` | `bind_dataset` 經真的匯入替一個任務建好並綁定資料集，`write_dataset` 只建不綁；定版以一句 `UPDATE` 寫，不留稽核 |
+| `support/leak_calls.py` | 洩漏掃描的呼叫方式：`CALLS` 登記 `openapi.json` 的每一個操作怎麼呼叫，少登記一個，`tests/integration/test_dataset_leak_scan.py` 就失敗並指名它；新增端點時的登記步驟寫在檔頭 |
+| `support/leak_scan.py` | 洩漏掃描找什麼：受保護內容的記號、存放編號與隨機值（`secrets_of`、`found_in`），以及請求不得送出的查詢（`forbidden_statement`）；另收集送給背景工作的訊息 |
 | `support/iaa.py` | 試標 IAA 的測試共用：`add_iaa_task`、`add_round`（已結束或未結束的回合）、`add_job` 寫資料，`round_state` 讀回已提交的回合、工作與結果；`ScriptedCalculator` 依序回數值、原因或例外，`scripted_selector`、`use_calculator` 把它接上；`worker_app` 建指向測試資料庫的 Celery app，`run_task` 在行程內跑一則訊息，`unreachable_database` 給真的連不上的資料庫設定，`lite_engine` 給固定用 SQLite 檔案的測試 |
 | `support/browser.py` | `Browser` 代表一台裝置：自己保存 cookie、以 `Cookie` 標頭送出（`__Host-` 加 `Secure` 的 cookie 不會被一般 cookie jar 送回 `http://testserver`），`csrf=True` 時像前端一樣把 CSRF cookie 複製到 `X-CSRF-Token`；另有 `set_cookies`、`cleared` 解析 `Set-Cookie` |
 | `support/authz.py` | 授權的測試替身，各自實作 `app.core.authz` 的 Protocol，直接交給 `Authorizer` 或放進 `app.state`：`FakePermissionMatrixProvider`（從 62 個初始格與版本 `1` 開始的記憶體內矩陣，可改格、刪列、拿掉版本）、`FakeTaskMembershipReader`（依 `task_id` 與 `user_id` 回固定的生效任務角色，沒登記的回空集合）、`RefusingCondition`（任一種 `ConditionKind`，一律丟指定的錯）與 `PassingCondition`（一律通過）；兩個條件替身都記下每次收到的 `AccessContext`。`Authorizer` 的單元測試用它們；任務範圍授權的整合測試改用 `factories/tasks.py` 寫進資料庫的成員資格，走 `create_app` 接上的 `TaskRoleReader`，第 4 步的業務條件仍靠條件替身 |
