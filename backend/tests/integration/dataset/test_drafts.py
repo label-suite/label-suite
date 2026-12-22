@@ -46,8 +46,8 @@ pytestmark = pytest.mark.integration
 async def test_a_successor_has_its_own_complete_rows(
     audited_engine: AsyncEngine, db: AsyncSession, base: Imported, root: Path
 ) -> None:
-    """[05-03-S38] Scenario: 改內容要建後繼版本; [05-03-S07] Scenario: 父版本只記錄版本來源;
-    [05-03-S40] Scenario: 既有版本不因後繼版本改變."""
+    """[05-03-S38][05-03-S07][05-03-S40] Scenarios: 改內容要建後繼版本; 父版本只記錄版本來源;
+    既有版本不因後繼版本改變."""
     before = await stored_items(db, base.version_id)
     rows_before = await read_rows(audited_engine)
 

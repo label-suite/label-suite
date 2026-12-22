@@ -334,7 +334,7 @@ def _shape(value: Any) -> Any:
 async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
     http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
 ) -> None:
-    """[05-03-S22] [05-03-S48] Scenarios: 標記員讀不到答案; 不得因部署方式降低保護 (the rounds on
+    """[05-03-S22][05-03-S48] Scenarios: 標記員讀不到答案; 不得因部署方式降低保護 (the rounds on
     SQLite and PostgreSQL expect the same codes and keys)."""
     plain = await send_dataset(
         scene.owner, [source_file(b'[{"text":"a"},{"text":"b"}]', public=["text"])]
@@ -414,7 +414,7 @@ def _leave_an_orphan(root: Path) -> None:
 async def test_no_record_of_any_outcome_holds_protected_content(
     app: FastAPI, scene: Scene, watch: Watch
 ) -> None:
-    """[05-03-S23] [05-03-S55] [05-03-S57] Scenarios: 答案也不得留在標記員看不到的地方; 個資審查不寫
+    """[05-03-S23][05-03-S55][05-03-S57] Scenarios: 答案也不得留在標記員看不到的地方; 個資審查不寫
     進系統紀錄檔; 紀錄與副本不含受保護的內容與名稱; 清理的紀錄不含檔案資訊."""
     owner, settings = scene.owner, app.state.settings
     secrets = await secrets_of(watch.db)

@@ -44,8 +44,7 @@ pytestmark = pytest.mark.integration
 async def test_discarding_a_draft_leaves_the_other_version_and_its_files(
     db: AsyncSession, base: Imported, root: Path
 ) -> None:
-    """[05-03-S43] Scenario: 未定版草稿可以整批刪除;
-    [05-03-S46] Scenario: 已刪除的資料不得被回傳."""
+    """[05-03-S43][05-03-S46] Scenarios: 未定版草稿可以整批刪除; 已刪除的資料不得被回傳."""
     before = await stored_items(db, base.version_id)
     files_before = set(stored_files(root))
     version_id = await open_successor(db, root, base, [1], [draft_file("c")])
