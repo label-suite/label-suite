@@ -18,7 +18,7 @@
 
 ## 標題的字體
 
-卡片與區塊的標題**看原型量到的字體，不看標籤**。掛在 `<h2>` 的 `.panel-title`（與 `profile` 的 `.section-card` 標題）吃到 `h2` 的襯線規則，在瀏覽器量到 Crimson Pro；`.form-card-title`、`task-detail` 的找不到任務、載入失敗與無權限面板（`<p class="panel-title">`，`task-detail.html:2054`、`:2063`、`:2069`）、動作卡片的 `strong` 與搜尋成員的標題都是 `div`、`p`、`strong`，量到 Inter。
+卡片與區塊的標題**看原型量到的字體，不看標籤**。掛在 `<h2>` 的 `.panel-title`（與 `profile` 的 `.section-card` 標題）吃到 `h2` 的襯線規則，在瀏覽器量到 Crimson Pro；`.form-card-title`、`task-detail` 的找不到任務、載入失敗與無權限面板（`<p class="panel-title">`，`task-detail.html:2064`、`:2073`、`:2079`）、動作卡片的 `strong` 與搜尋成員的標題都是 `div`、`p`、`strong`，量到 Inter。
 
 | 標題（原型視圖） | 量到的值 |
 | :--- | :--- |
@@ -47,7 +47,7 @@
 | :--- | :--- | :--- |
 | 預設 | 有 | 同上 |
 | hover／focus | 未觀察到（卡片本身不可互動） | 三處定義都沒有 `:hover`／`:focus` |
-| 載入中 | 有，由 [Skeleton](skeleton.md) 放進卡片裡 | `dashboard.html:73`–`:85`；`task-detail.html:2038`–`:2048` 的 `.skeleton-card` 沿用同一組容器規則（`:94`–`:99`） |
+| 載入中 | 有，由 [Skeleton](skeleton.md) 放進卡片裡 | `dashboard.html:73`–`:85`；`task-detail.html:2048`–`:2058` 的 `.skeleton-card` 沿用同一組容器規則（`:94`–`:99`） |
 | 錯誤 | 頁面自理：`dashboard` 換成 `.dashboard-error-state`（同一組容器規則，`dashboard.components.css` 的 Error state 區塊） | `dashboard.html:104` |
 | 空 | 由 [Empty State](empty-state.md) 放進卡片裡 | `dashboard.js:565` |
 
