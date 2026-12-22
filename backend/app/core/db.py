@@ -74,12 +74,12 @@ POSTGRES_CONNECT_TIMEOUT_SECONDS = 5
 The health check also bounds its whole query by it (``HealthService.check``).
 """
 
-SQLITE_BUSY_TIMEOUT_SECONDS = 5
-"""Seconds a sync SQLite connection waits for another process's write lock before failing.
+SQLITE_BUSY_TIMEOUT_SECONDS = 30
+"""Seconds any SQLite connection, async or sync, waits for another writer before failing.
 
-It equals the ``sqlite3`` default and is set explicitly so the bound does not rest on it. The
-journal mode is left as the file was created (no WAL), so on the Lite tier a worker write and
-an API write to the same file wait for each other up to this long.
+A large dataset import holds the write lock for about 13 seconds, and readers wait for it
+too. The journal mode is left as the file was created (no WAL), so on the Lite tier the
+worker and the API wait for each other up to this long.
 """
 
 
@@ -201,11 +201,14 @@ def _enable_sqlite_foreign_keys(dbapi_connection: Any, _connection_record: Any) 
         cursor.close()
 
 
-def create_engine(settings: DatabaseSettings) -> AsyncEngine:
+def create_engine(
+    settings: DatabaseSettings, *, busy_timeout_seconds: float = SQLITE_BUSY_TIMEOUT_SECONDS
+) -> AsyncEngine:
     """Create the async engine for the tier that ``settings`` selects.
 
-    Lite tier: creates the parent directory of ``SQLITE_PATH`` and enables
-    ``PRAGMA foreign_keys`` on every connection. Production tier: bounds the
+    Lite tier: creates the parent directory of ``SQLITE_PATH``, waits up to
+    ``busy_timeout_seconds`` for another writer and enables ``PRAGMA foreign_keys`` on
+    every connection. Production tier: bounds the
     connection attempt with ``POSTGRES_CONNECT_TIMEOUT_SECONDS`` and pings pooled
     connections before use so a restarted database does not fail the first request.
     Both tiers set ``hide_parameters`` so bound values never appear in a
@@ -213,6 +216,8 @@ def create_engine(settings: DatabaseSettings) -> AsyncEngine:
 
     Args:
         settings: The validated database settings.
+        busy_timeout_seconds: Lite tier only: how long a connection waits for a writer's
+            lock; ``SQLITE_BUSY_TIMEOUT_SECONDS`` unless a test bounds it.
 
     Returns:
         A new engine; the caller owns it and must ``dispose()`` it.
@@ -220,7 +225,9 @@ def create_engine(settings: DatabaseSettings) -> AsyncEngine:
     url = settings.async_database_url()
     if settings.is_lite():
         settings.sqlite_path.parent.mkdir(parents=True, exist_ok=True)
-        engine = create_async_engine(url, hide_parameters=True)
+        engine = create_async_engine(
+            url, connect_args={"timeout": busy_timeout_seconds}, hide_parameters=True
+        )
         event.listen(engine.sync_engine, "connect", _enable_sqlite_foreign_keys)
         return engine
     return create_async_engine(

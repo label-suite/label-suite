@@ -25,7 +25,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from app.core.config import DatabaseSettings
-from app.core.db import create_sync_engine
+from app.core.db import SQLITE_BUSY_TIMEOUT_SECONDS, create_sync_engine
 
 __all__ = ["WorkerDatabase"]
 
@@ -36,10 +36,19 @@ class WorkerDatabase:
     Args:
         settings: The database settings the engine is built from.
         pid: Returns the current process id; replaced in tests to simulate a fork.
+        busy_timeout_seconds: Lite tier only: how long a connection waits for a writer's
+            lock; the API's own ``SQLITE_BUSY_TIMEOUT_SECONDS`` unless a test bounds it.
     """
 
-    def __init__(self, settings: DatabaseSettings, *, pid: Callable[[], int] = os.getpid) -> None:
+    def __init__(
+        self,
+        settings: DatabaseSettings,
+        *,
+        pid: Callable[[], int] = os.getpid,
+        busy_timeout_seconds: float = SQLITE_BUSY_TIMEOUT_SECONDS,
+    ) -> None:
         self._settings = settings
+        self._busy_timeout_seconds = busy_timeout_seconds
         self._pid = pid
         self._lock = threading.Lock()
         self._engine: Engine | None = None
@@ -97,6 +106,8 @@ class WorkerDatabase:
                 self._engine.dispose(close=False)
                 self._engine = None
             if self._engine is None:
-                self._engine = create_sync_engine(self._settings)
+                self._engine = create_sync_engine(
+                    self._settings, busy_timeout_seconds=self._busy_timeout_seconds
+                )
                 self._owner_pid = current_pid
             return self._engine

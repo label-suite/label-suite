@@ -9,7 +9,7 @@ from typing import Any, Literal
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from sqlalchemy import MetaData
+from sqlalchemy import MetaData, text
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
 from sqlalchemy.dialects.sqlite.dml import Insert as SQLiteInsert
@@ -316,3 +316,20 @@ def test_dialect_insert_rejects_an_unsupported_dialect() -> None:
 
     with pytest.raises(RuntimeError, match="unsupported_database"):
         dialect_insert(session, _InsertTarget)
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"), [({}, 30_000), ({"busy_timeout_seconds": 1}, 1_000)]
+)
+async def test_a_lite_async_connection_waits_as_long_as_the_sync_one(
+    tmp_path: Path, given: dict[str, float], expected: int
+) -> None:
+    """Scenario: 非同步連線用同樣的等鎖時間."""
+    engine = create_engine(
+        DatabaseSettings(database_url=None, sqlite_path=tmp_path / "x.db"), **given
+    )
+    try:
+        async with engine.connect() as conn:
+            assert await conn.scalar(text("PRAGMA busy_timeout")) == expected
+    finally:
+        await engine.dispose()

@@ -1671,7 +1671,7 @@ sequenceDiagram
   R-->>C: 200 成功外層；對方下一個請求在 AccountPrincipalLoader 被擋成 401
 ```
 
-兩位系統管理員同時停用對方時，後到的請求在入口鎖管理員集合時等前一個 commit：PostgreSQL 等列鎖，SQLite 等資料庫寫鎖（driver 預設的 busy timeout 5 秒）。前一個 commit 後重新計數只剩自己，回 `409 ACCOUNT_LAST_ADMIN`；只有在 SQLite 上等超過 busy timeout 時才是 `409 ACCOUNT_UPDATE_CONFLICT`。兩種都只有一個成功。
+兩位系統管理員同時停用對方時，後到的請求在入口鎖管理員集合時等前一個 commit：PostgreSQL 等列鎖，SQLite 等資料庫寫鎖（`SQLITE_BUSY_TIMEOUT_SECONDS`，30 秒）。前一個 commit 後重新計數只剩自己，回 `409 ACCOUNT_LAST_ADMIN`；只有在 SQLite 上等超過 busy timeout 時才是 `409 ACCOUNT_UPDATE_CONFLICT`。兩種都只有一個成功。
 
 #### 刪除已停用的帳號
 
@@ -4061,7 +4061,7 @@ backend/
 | `config.py` | 唯一的設定入口，三層見 [§設定](#設定) | `DatabaseSettings`（含 `async_database_url()`、`sync_database_url()`）、`WorkerSettings`（含 `upload_storage_root`、`daily_jobs_utc_time`、`mail_configured()`、`resend_base_url()`、`broker_url()`、`result_backend_url()`）、`Settings`（含 `google_configured()`、登入失敗計數用的 `lockout_redis_url()`）、`load_settings`、`ConfigError`、`DEFAULT_RESEND_API_BASE_URL`、`DEFAULT_DAILY_JOBS_UTC_TIME`（`18:00`） |
 | `config_shapes.py` | 設定值的格式判斷，只回真假或改寫已驗過的值，不丟例外、不碰設定值的訊息；`config.py` 的 validator 把假轉成點名變數的 `ConfigError` | `is_plain_origin`、`is_plain_base_url`（`allow_path` 決定可否帶路徑前綴）、`is_plain_redis_url`、`is_plain_utc_time`（恰好 `HH:MM`，`00:00`～`23:59`）、`with_redis_database`、`is_trusted_proxy_entry` |
 | `celery_app.py` | 建 Celery app：佇列、序列化、逾時、eager 開關與 log 接線；時區固定 UTC（`timezone="UTC"`、`enable_utc=True`），beat 至少每 60 秒醒一次（`beat_max_loop_interval=60`）；不 import 任何 task，也不帶 `beat_schedule`（由組裝點帶入）；worker 行程結束時釋放本行程的資料庫連線 | `create_celery_app(settings)`、`LabelSuiteCelery`（記著建它的設定）、`settings_of(app)`、`worker_database`（`LabelSuiteCelery` 的屬性，延遲建立的 `WorkerDatabase`）、`database_of(app)`、`worker_session(app)`（讀寫資料庫的 task 取同步 session 的公開入口，見 [§背景工作與寄信](#背景工作與寄信)）、`QUEUE_DEFAULT`（`default`）、`QUEUE_SCORING`（`scoring`）、`QUEUE_ERRORS`（送出訊息時代表佇列連不上的例外型別，`MailService` 與 `IaaScheduleService` 都接這一組） |
-| `db.py` | 非同步與同步兩種 engine、request session、declarative base、driver 寫入衝突辨識、判斷 session 是不是 core 交出的那一種、依 dialect 選原生 `INSERT`；時間欄位一律存 UTC | `create_engine`、`create_sync_engine`、`create_sessionmaker`、`get_db`、`is_core_session`（core 的 session 契約：`get_db` 交出確切的 `AsyncSession`、`WorkerDatabase.session()` 交出確切的 `Session`，`kind` 為 `"request"`／`"worker"`，以確切型別判定，代理與子類別判為否，不丟例外、不碰 I/O）、`is_write_conflict`、`dialect_insert(session, model)`（回 SQLite 或 PostgreSQL 的 `Insert`，可接 `ON CONFLICT`；其他 dialect 丟 `RuntimeError("unsupported_database")`）、`SQLITE_BUSY_TIMEOUT_SECONDS`（5）、`Base`、`NAMING_CONVENTION`、`UtcDateTime`（SQLite 讀回的時間沒有時區，這個型別在讀寫時補成 UTC）。**規劃中**：兩種 engine 在 Lite 層都用 `SQLITE_BUSY_TIMEOUT_SECONDS`，由 5 秒改成 30 秒，讓匯入期間的其他請求等得到，而不是失敗 |
+| `db.py` | 非同步與同步兩種 engine、request session、declarative base、driver 寫入衝突辨識、判斷 session 是不是 core 交出的那一種、依 dialect 選原生 `INSERT`；時間欄位一律存 UTC | `create_engine`、`create_sync_engine`、`create_sessionmaker`、`get_db`、`is_core_session`（core 的 session 契約：`get_db` 交出確切的 `AsyncSession`、`WorkerDatabase.session()` 交出確切的 `Session`，`kind` 為 `"request"`／`"worker"`，以確切型別判定，代理與子類別判為否，不丟例外、不碰 I/O）、`is_write_conflict`、`dialect_insert(session, model)`（回 SQLite 或 PostgreSQL 的 `Insert`，可接 `ON CONFLICT`；其他 dialect 丟 `RuntimeError("unsupported_database")`）、`SQLITE_BUSY_TIMEOUT_SECONDS`（30）、`Base`、`NAMING_CONVENTION`、`UtcDateTime`（SQLite 讀回的時間沒有時區，這個型別在讀寫時補成 UTC）。**規劃中**：兩種 engine 在 Lite 層都用 `SQLITE_BUSY_TIMEOUT_SECONDS`，由 5 秒改成 30 秒，讓匯入期間的其他請求等得到，而不是失敗 |
 | `worker_db.py` | worker 行程的同步資料庫；session 行為見 [§資料庫雙層](#資料庫雙層) | `WorkerDatabase`、`session()`、`dispose()`、`engine` |
 | `schemas.py` | 共用 schema 基底、外層、分頁 | `RequestModel`、`ResponseModel`、`ApiResponse`、`ErrorResponse`、`ErrorDetail`、`PaginatedResponse`、`PaginationParams` |
 | `envelope.py` | 組成功與錯誤外層；correlation id 的 contextvar | `ok`、`success`、`error_response`、`current_trace_id` |
@@ -4538,7 +4538,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | migration | `render_as_batch` 一律開啟，一份 migration 兩種資料庫都能跑；目前有空的基準 revision `0dfb129ee036` 與建立 `account` 三張表的 `7bf0f909ce8f` |
 
 :::note{title="兩層 engine 的差異" collapsible}
-- Lite（SQLite）：URL 是 `sqlite+aiosqlite:///<絕對路徑>`，worker 的同步 URL 是 `sqlite:///<絕對路徑>`；建 engine 時先建好上層目錄，每條新連線都執行 `PRAGMA foreign_keys=ON`。同步連線的 busy timeout 是 `SQLITE_BUSY_TIMEOUT_SECONDS`（5 秒），不開 WAL；Lite 層 worker 與 API 同時寫入時，後到的一方最多等 5 秒，逾時則該次寫入失敗
+- Lite（SQLite）：URL 是 `sqlite+aiosqlite:///<絕對路徑>`，worker 的同步 URL 是 `sqlite:///<絕對路徑>`；建 engine 時先建好上層目錄，每條新連線都執行 `PRAGMA foreign_keys=ON`。非同步與同步連線的 busy timeout 都是 `SQLITE_BUSY_TIMEOUT_SECONDS`（30 秒），不開 WAL；Lite 層有人在寫入時，其他請求與 worker 連讀取都要等，最多等 30 秒，逾時則該次操作失敗。上限取 30 秒，因為一次大的資料集匯入會持有寫鎖約 13 秒
 - 正式（PostgreSQL）：API 的 URL 是 `postgresql+asyncpg://`、worker 的同步 URL 是 `postgresql+psycopg2://`（`sync_database_url()` 只換前綴，查詢字串原樣帶過去），所以 `DATABASE_URL` 的查詢參數要兩個驅動都認得（例如 asyncpg 的 `ssl` 與 psycopg2 的 `sslmode` 不通用）；連線逾時 `POSTGRES_CONNECT_TIMEOUT_SECONDS`（5 秒）、`pool_pre_ping=True`，資料庫重啟後第一個請求不會拿到失效連線（出處見已歸檔的 [backend-skeleton `design.md`](https://github.com/label-suite/label-suite/blob/main/openspec/changes/archive/2026-11-20-backend-skeleton/design.md) D8）
 - 兩層都 `hide_parameters=True`
 - sessionmaker 設 `expire_on_commit=False`：service commit 之後，組回應時物件還讀得到
