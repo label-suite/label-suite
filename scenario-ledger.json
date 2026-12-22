@@ -3183,6 +3183,12 @@
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
+      "id": "04-02-S372",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
       "id": "03-03-S261",
       "status": "moved",
       "issue": 785,
