@@ -807,16 +807,14 @@ jobs:
   # Runs when backend/, frontend/ or e2e/ changed, against the development servers
   # and a SQLite file; CI=true (set by Actions) makes Playwright start fresh
   # servers and retry once. The report is uploaded only when a journey fails.
-  e2e:
-    name: e2e
+  # The e2e work is three jobs (#1165): the checks that run once, the journeys
+  # split over parallel parts, and `e2e`, which judges both.
+  e2e-checks:
+    name: e2e-checks
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-latest
-    # The full suite plus the serial matrix-exclusive project exceeds 20 min,
-    # and by #760 it took about 27 min with a few minutes of runner variance.
-    # The suite has since grown to about 792 tests and runner speed varies
-    # 1.09-1.83x, so the limit is 60 min (#1122).
-    timeout-minutes: 60
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -827,13 +825,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Install the backend dependencies
-        run: cd backend && uv sync --locked
 
       - name: Check the static e2e constraints
         run: pnpm --filter e2e test:static
@@ -852,16 +845,135 @@ jobs:
       - name: Sample task browser tests
         run: node --test scripts/tests/sample-tasks-browser.test.mjs
 
-      - name: Run the e2e journeys
-        run: pnpm --filter e2e test
+      # Every test of every project; the e2e job checks that the parts ran them all.
+      - name: List every e2e test
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-list.json
+        run: pnpm --filter e2e exec playwright test --list --reporter=json
+
+      - name: Upload the list
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-list
+          path: ${{ runner.temp }}/e2e-list.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # Each part is its own machine, so it has its own backend and SQLite file. The
+  # shards name the chromium project alone, because --shard splits only the
+  # projects named on the command line and runs their dependencies in full. The
+  # matrix projects change the global permission matrix and run one after
+  # another: they are a part of their own, which starts at the last of them and
+  # so runs the earlier ones first. One part's failure does not cancel the others.
+  e2e-parts:
+    name: e2e (${{ matrix.part }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
+    runs-on: ubuntu-latest
+    # The slowest part takes about 13 min on a slow runner, and runner speed
+    # varies up to 1.83x (#1122).
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            select: --project=chromium --shard=1/4
+          - part: 2
+            select: --project=chromium --shard=2/4
+          - part: 3
+            select: --project=chromium --shard=3/4
+          - part: 4
+            select: --project=chromium --shard=4/4
+          - part: matrix
+            select: --project=matrix-corrupt
+            without_chromium: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the backend dependencies
+        run: cd backend && uv sync --locked
+
+      - name: Install Chromium
+        run: pnpm --filter e2e exec playwright install --with-deps chromium
+
+      - name: Run this part's e2e journeys
+        env:
+          E2E_WITHOUT_CHROMIUM: ${{ matrix.without_chromium }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-ran-${{ matrix.part }}.json
+        run: pnpm --filter e2e test ${{ matrix.select }} --reporter=list,html,json
 
       - name: Upload the Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: e2e/playwright-report
           if-no-files-found: error
+
+      - name: Upload the results of this part
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-ran-${{ matrix.part }}
+          path: ${{ runner.temp }}/e2e-ran-${{ matrix.part }}.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # The one check to watch: green only when the checks and every part succeeded
+  # and no test was lost. A skipped check counts as passing, so this job is
+  # skipped only when `changes` succeeded and said e2e is not needed. `always()`
+  # rather than `!cancelled()`: a cancelled part or run must end red, not skipped.
+  e2e:
+    name: e2e
+    needs: [changes, e2e-checks, e2e-parts]
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the checks and every part to have succeeded
+        env:
+          CHECKS: ${{ needs.e2e-checks.result }}
+          PARTS: ${{ needs.e2e-parts.result }}
+        run: |
+          if [ "$CHECKS" != success ] || [ "$PARTS" != success ]; then
+            echo "::error::e2e-checks=$CHECKS e2e-parts=$PARTS; open the jobs named e2e-checks and e2e (...)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Download the full list
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-list
+          path: e2e-results
+
+      - name: Download the results of every part
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-ran-*
+          path: e2e-results/parts
+          merge-multiple: true
+
+      - name: Check that the parts ran every test
+        run: node scripts/check-e2e-parts.mjs e2e-results/e2e-list.json e2e-results/parts
 
   # Catches an API change that was not exported, and an exported change that was
   # not regenerated into the frontend client (or a hand-edited generated file).
@@ -1916,6 +2028,7 @@ jobs:
           node --test \
             scripts/tests/check-coverage.test.mjs \
             scripts/tests/check-critical-coverage.test.mjs \
+            scripts/tests/check-e2e-parts.test.mjs \
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \
             scripts/tests/ci-changed-paths.test.mjs \
@@ -1956,6 +2069,7 @@ jobs:
           node --test \
             scripts/tests/check-coverage.test.mjs \
             scripts/tests/check-critical-coverage.test.mjs \
+            scripts/tests/check-e2e-parts.test.mjs \
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \
             scripts/tests/ci-changed-paths.test.mjs \
