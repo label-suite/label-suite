@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.dataset.prepared_import import MAX_MISSING_ANSWER_ROWS
 from app.modules.dataset.repository import AnswerGapRepository
 
-__all__ = ["AnswerGaps", "answer_gaps"]
+__all__ = ["AnswerGaps", "version_answer_gaps"]
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ class AnswerGaps:
     positions: tuple[tuple[int, int], ...] = field(repr=False)
 
 
-async def answer_gaps(
+async def version_answer_gaps(
     db: AsyncSession, version_id: uuid.UUID, *, with_positions: bool
 ) -> AnswerGaps:
     """Return the missing answers of a version.

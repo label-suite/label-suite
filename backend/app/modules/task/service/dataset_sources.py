@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.dataset.service import (
     VersionFacts,
-    answer_gaps,
+    version_answer_gaps,
     version_facts,
     version_item_ids,
 )
@@ -76,7 +76,7 @@ async def answer_gap_problems(
         The total, whose path ends with the number, then the first 50 positions by source
         file and row; empty when no answer is missing.
     """
-    gaps = await answer_gaps(db, version_id, with_positions=with_positions)
+    gaps = await version_answer_gaps(db, version_id, with_positions=with_positions)
     if gaps.total == 0:
         return []
     total = CreateProblem(("dataset", "missingAnswerTotal", gaps.total), "missing_answer_total")
