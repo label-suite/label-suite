@@ -127,7 +127,7 @@ export const BACKEND_RECORD_INPUTS = {
  */
 const CODE_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
 const CODE_PREFIXES = ["backend/", "frontend/"];
-/** The token source, read by the frontend's token extraction and by the dashboard e2e journey. */
+/** The token source, read by the frontend's token extraction, the dashboard e2e journey and the scripts tests. */
 const DESIGN_TOKENS = "design/system/tokens/";
 /** The style comparisons and the prototype server they use; the e2e-checks job runs their browser tests. */
 const STYLE_COMPARISON = [
@@ -176,7 +176,8 @@ const TABLE = {
       "backend/app/modules/task/creation_options.json",
       "backend/app/modules/task/output_types.json",
     ],
-    prefixes: ["scripts/", ...SAMPLE_SNAPSHOTS],
+    // compare-prototype-styles.test.mjs scans the whole prototype for the tokens it uses.
+    prefixes: ["scripts/", "design/prototype/", DESIGN_TOKENS, ...SAMPLE_SNAPSHOTS],
   },
   hooks: {
     exact: ["AGENTS.md", "CLAUDE.md"],
