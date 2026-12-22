@@ -8,14 +8,14 @@
 
 | 部分 | 必填 | 依據 |
 | :--- | :--- | :--- |
-| `#toast` 固定容器（**整頁唯一**，id 不是 class） | 必填 | CSS `components-showcase.html:402`；容器在 `:1384`，帶 `aria-live="polite" aria-atomic="true"` |
-| `.toast-card` ＋ 一個語意 class | 必填，由腳本建立 | `components-showcase.html:1524`–`:1525` |
-| `.toast-msg` 訊息 | 必填 | `components-showcase.html:1526`–`:1528` |
-| `.toast-close` 關閉鈕（`aria-label="關閉通知"`、Lucide `x` 圖示（`assets/icons/x.svg`）） | 必填，**四種 variant 都會建** | `components-showcase.html:1529`–`:1546` |
+| `#toast` 固定容器（**整頁唯一**，id 不是 class） | 必填 | CSS `components-showcase.html:403`；容器在 `:1411`，帶 `aria-live="polite" aria-atomic="true"` |
+| `.toast-card` ＋ 一個語意 class | 必填，由腳本建立 | `components-showcase.html:1551`–`:1552` |
+| `.toast-msg` 訊息 | 必填 | `components-showcase.html:1553`–`:1555` |
+| `.toast-close` 關閉鈕（`aria-label="關閉通知"`、Lucide `x` 圖示（`assets/icons/x.svg`）） | 必填，**四種 variant 都會建** | `components-showcase.html:1556`–`:1573` |
 
 前端 `Toast` 另有選用的說明列（`data-slot="toast-description"`），在訊息下方；說明文字裡的換行照樣分行（`whitespace-pre-line`），一則通知可逐行列出多個項目。
 
-`#toast` 的內容每次以 `replaceChildren()` 整個換掉（`:1549`），這就是「單一實例」的實作方式——不是佇列，是覆蓋。
+`#toast` 的內容每次以 `replaceChildren()` 整個換掉（`:1576`），這就是「單一實例」的實作方式——不是佇列，是覆蓋。
 
 ## 變體
 
@@ -26,37 +26,37 @@
 | `.warning` | `--color-warning` 系列 | 8000ms |
 | `.error` | `--color-error` 系列 | **0 ＝ 不自動消失，只能手動關** |
 
-色：`components-showcase.html:429`–`:432`。秒數：`components-showcase.html:1508`（`TOAST_DURATIONS`）；`:1552` 的 `if (duration)` 讓 `0` 落到「不設計時器」。
+色：`components-showcase.html:430`–`:433`。秒數：`components-showcase.html:1535`（`TOAST_DURATIONS`）；`:1579` 的 `if (duration)` 讓 `0` 落到「不設計時器」。
 
 ## 適用狀態
 
 | 狀態 | 有沒有 | 依據 |
 | :--- | :--- | :--- |
-| 隱藏（預設） | 有。`opacity: 0; visibility: hidden`，且 `visibility` 的 transition 延遲到淡出結束 | `components-showcase.html:410`–`:412` |
-| 顯示 | 有。`.visible` | `components-showcase.html:414` |
-| hover | **未觀察到**。滑鼠移上去**不會**暫停計時器 | `:1552` 只有 `setTimeout`，沒有 `mouseenter` → `../design-gaps.md` G-09 |
-| focus | 關閉鈕可聚焦；但 toast 出現時**焦點不會移過去** | `:1522`–`:1553` 沒有任何 `focus()` |
+| 隱藏（預設） | 有。`opacity: 0; visibility: hidden`，且 `visibility` 的 transition 延遲到淡出結束 | `components-showcase.html:411`–`:413` |
+| 顯示 | 有。`.visible` | `components-showcase.html:415` |
+| hover | **未觀察到**。滑鼠移上去**不會**暫停計時器 | `:1579` 只有 `setTimeout`，沒有 `mouseenter` → `../design-gaps.md` G-09 |
+| focus | 關閉鈕可聚焦；但 toast 出現時**焦點不會移過去** | `:1549`–`:1580` 沒有任何 `focus()` |
 | 載入中／空 | 不適用 | — |
 
 ## token
 
-`--z-toast`、`--dur-fast`、`--radius-md`、`--shadow-md`（註解標為「approved flat-design exception」，`:427`）、四組 `--color-<語意>` ／ `-bg` ／ `-border`。寬度 `min(384px, calc(100vw - 32px))` 是字面值。
+`--z-toast`、`--dur-fast`、`--radius-md`、`--shadow-md`（註解標為「approved flat-design exception」，`:428`）、四組 `--color-<語意>` ／ `-bg` ／ `-border`。寬度 `min(384px, calc(100vw - 32px))` 是字面值。
 
 ## 鍵盤與焦點
 
 - 關閉鈕在 Tab 順序裡，Enter／Space 可關。
-- 容器本身是 live region：`#toast` 帶 `aria-live="polite" aria-atomic="true"`（`:1384`），而內容是整塊 `replaceChildren()` 換掉的（`:1549`），所以 `aria-atomic` 會讓整則訊息被重讀一次。
+- 容器本身是 live region：`#toast` 帶 `aria-live="polite" aria-atomic="true"`（`:1411`），而內容是整塊 `replaceChildren()` 換掉的（`:1576`），所以 `aria-atomic` 會讓整則訊息被重讀一次。
 - Escape 不會關閉。
 - 焦點不會被移進 toast，也不會被困住。
-- **error 這一種有疑慮**：它不自動消失、又不搶焦點，鍵盤使用者要一路 Tab 到頁尾才碰得到關閉鈕（`#toast` 在 `:1384`，是 `<body>` 的最後一個元素）→ `../design-gaps.md` G-08。
+- **error 這一種有疑慮**：它不自動消失、又不搶焦點，鍵盤使用者要一路 Tab 到頁尾才碰得到關閉鈕（`#toast` 在 `:1411`，是 `<body>` 的最後一個元素）→ `../design-gaps.md` G-08。
 
 ## 樣式出處
 
-`design/prototype/components-showcase.html:402`–`:435`（CSS）、`:1507`–`:1559`（行為）。
+`design/prototype/components-showcase.html:403`–`:436`（CSS）、`:1534`–`:1586`（行為）。
 
 ## 可重現樣本
 
-`components-showcase#state-default` → `#comp-toast`（`components-showcase.html:1122`）。四顆按鈕各觸發一種 variant 的**真實行為**（`:1555`–`:1559`），不是靜態樣本：按 Error 那顆之後 toast 會一直留著，要自己按 ✕。
+`components-showcase#state-default` → `#comp-toast`（`components-showcase.html:1149`）。四顆按鈕各觸發一種 variant 的**真實行為**（`:1582`–`:1586`），不是靜態樣本：按 Error 那顆之後 toast 會一直留著，要自己按 ✕。
 
 ## shadcn 對照
 
