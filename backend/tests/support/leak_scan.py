@@ -4,17 +4,21 @@ dataset-protected-content).
 ``secrets_of`` collects every string that must stay inside: the canaries of the files and what
 the database keeps from everyone, such as the stored object keys and the salts. ``found_in``
 names what a text holds of them. ``forbidden_statement`` tells a query that selects more of a
-dataset than a request may.
+dataset than a request may. ``Scan`` checks the responses and queries of one caller, ``Watch``
+everything else the application writes.
 """
 
+import io
 import json
 import re
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any
 
 import httpx
+import pytest
 from celery.signals import before_task_publish, task_prerun
 from sqlalchemy import Engine, event, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,9 +26,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.audit import AuditEvent
 from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
 from tests.factories.datasets import CANARIES, SourceFile, canary_file
+from tests.support.browser import Browser
+from tests.support.leak_calls import Operation, Target
 
 __all__ = [
     "FILE_NAME",
+    "Scan",
+    "Watch",
     "audit_text",
     "forbidden_statement",
     "found_in",
@@ -143,3 +151,74 @@ def worker_messages() -> Iterator[list[str]]:
     finally:
         before_task_publish.disconnect(published)
         task_prerun.disconnect(started)
+
+
+@dataclass
+class Scan:
+    """Calls operations as one person and keeps what each response and query gave away.
+
+    Attributes:
+        leaks: What was given away, by operation.
+        statuses: The lowest status each operation answered, so whether it ever succeeded.
+    """
+
+    caller: Browser
+    secrets: dict[str, str]
+    engine: Engine
+    leaks: list[str] = field(default_factory=list)
+    statuses: dict[str, int] = field(default_factory=dict)
+
+    async def call(self, operation: Operation, target: Target, request: dict[str, Any]) -> str:
+        """Send one request, check it, and return the response's body."""
+        with sent_statements(self.engine) as sent:
+            response = await self.caller.request(
+                operation.method,
+                operation.url(target),
+                csrf=operation.method != "GET",
+                **request,
+            )
+        best = self.statuses.get(operation.id, response.status_code)
+        self.statuses[operation.id] = min(best, response.status_code)
+        self._note(operation.id, response, sent)
+        return response.text
+
+    def _note(self, name: str, response: httpx.Response, sent: list[str]) -> None:
+        refused = name == "createTaskPublication" and "missing_answer_total" in response.text
+        self.leaks += [
+            f"{name}: {secret}"
+            for secret in found_in(said(response), self.secrets, hints=not refused)
+        ]
+        # Creating a task writes the protected half itself, and the refused publication is the
+        # one request that may ask which answers are missing (spec 05-03 Q21).
+        if name != "createTask" and not refused:
+            self.leaks += [f"{name}: {each[:80]}" for each in sent if forbidden_statement(each)]
+
+
+@dataclass
+class Watch:
+    """Everything the application wrote while a test ran, apart from its responses."""
+
+    engine: Engine
+    db: AsyncSession
+    spool: Path
+    log: io.StringIO
+    records: pytest.LogCaptureFixture
+    messages: list[str]
+
+    async def leaks(self) -> list[str]:
+        """Return what leaked, each with the place it leaked to."""
+        secrets = await secrets_of(self.db)
+        lines = [f"{record.getMessage()} {record.__dict__}" for record in self.records.records]
+        places = {
+            "log": self.log.getvalue() + "\n".join(lines),
+            "audit": await audit_text(self.db),
+            "worker": "\n".join(self.messages),
+            "temporary directory": "\n".join(str(path) for path in self.spool.rglob("*")),
+        }
+        # Statements are logged with their column names, so the log is not read for hints.
+        found = [
+            f"{place}: {name}"
+            for place, text in places.items()
+            for name in found_in(text, secrets, hints=place in {"audit", "worker"})
+        ]
+        return found + [f"left behind: {path.name}" for path in self.spool.iterdir()]

@@ -17,7 +17,7 @@ import os
 import tempfile
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -45,19 +45,18 @@ from tests.support.browser import Browser
 from tests.support.leak_calls import (
     CALLS,
     LEADER_DOES,
-    Operation,
     Target,
     operations,
     unregistered,
 )
 from tests.support.leak_scan import (
-    audit_text,
+    Scan,
+    Watch,
     forbidden_statement,
     found_in,
     marked_file,
     said,
     secrets_of,
-    sent_statements,
     worker_messages,
 )
 from tests.support.publications import ReadyTask, add_team, published, send_publication
@@ -103,36 +102,6 @@ def spool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     directory.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(directory))
     return directory
-
-
-@dataclass
-class Watch:
-    """Everything the application wrote while a test ran, apart from its responses."""
-
-    engine: Engine
-    db: AsyncSession
-    spool: Path
-    log: io.StringIO
-    records: pytest.LogCaptureFixture
-    messages: list[str]
-
-    async def leaks(self) -> list[str]:
-        """Return what leaked, each with the place it leaked to."""
-        secrets = await secrets_of(self.db)
-        lines = [f"{record.getMessage()} {record.__dict__}" for record in self.records.records]
-        places = {
-            "log": self.log.getvalue() + "\n".join(lines),
-            "audit": await audit_text(self.db),
-            "worker": "\n".join(self.messages),
-            "temporary directory": "\n".join(str(path) for path in self.spool.rglob("*")),
-        }
-        # Statements are logged with their column names, so the log is not read for hints.
-        found = [
-            f"{place}: {name}"
-            for place, text in places.items()
-            for name in found_in(text, secrets, hints=place in {"audit", "worker"})
-        ]
-        return found + [f"left behind: {path.name}" for path in self.spool.iterdir()]
 
 
 @pytest.fixture
@@ -197,47 +166,6 @@ PEOPLE = {
     "nobody": Person(),
     "super admin": Person(system="super_admin"),
 }
-
-
-@dataclass
-class Scan:
-    """Calls operations as one person and keeps what each response and query gave away.
-
-    Attributes:
-        leaks: What was given away, by operation.
-        statuses: The lowest status each operation answered, so whether it ever succeeded.
-    """
-
-    caller: Browser
-    secrets: dict[str, str]
-    engine: Engine
-    leaks: list[str] = field(default_factory=list)
-    statuses: dict[str, int] = field(default_factory=dict)
-
-    async def call(self, operation: Operation, target: Target, request: dict[str, Any]) -> str:
-        """Send one request, check it, and return the response's body."""
-        with sent_statements(self.engine) as sent:
-            response = await self.caller.request(
-                operation.method,
-                operation.url(target),
-                csrf=operation.method != "GET",
-                **request,
-            )
-        best = self.statuses.get(operation.id, response.status_code)
-        self.statuses[operation.id] = min(best, response.status_code)
-        self._note(operation.id, response, sent)
-        return response.text
-
-    def _note(self, name: str, response: httpx.Response, sent: list[str]) -> None:
-        refused = name == "createTaskPublication" and "missing_answer_total" in response.text
-        self.leaks += [
-            f"{name}: {secret}"
-            for secret in found_in(said(response), self.secrets, hints=not refused)
-        ]
-        # Creating a task writes the protected half itself, and the refused publication is the
-        # one request that may ask which answers are missing (spec 05-03 Q21).
-        if name != "createTask" and not refused:
-            self.leaks += [f"{name}: {each[:80]}" for each in sent if forbidden_statement(each)]
 
 
 async def _target(db: AsyncSession, task: ReadyTask, caller_email: str) -> Target:
