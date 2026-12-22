@@ -6,7 +6,7 @@
 
 ## 編號為什麼從 03 開始
 
-`UXC-NN` 這套編號**不是本批次發明的**，是 prototype 的註解裡已經在用的。全 prototype 共 **41 行、42 處**引用（`annotation-workspace.config.js:666` 一行同時寫了 UXC-04 與 UXC-05），分布在 UXC-03 到 UXC-11：UXC-07 ×20、UXC-10 ×6、UXC-03 ×4、UXC-11 ×4、UXC-06 ×3、UXC-04 ×2、UXC-05／08／09 各 ×1。
+`UXC-NN` 這套編號**不是本批次發明的**，是 prototype 的註解裡已經在用的。全 prototype 共 **41 行、42 處**引用（`annotation-workspace.config.js:759` 一行同時寫了 UXC-04 與 UXC-05），分布在 UXC-03 到 UXC-11：UXC-07 ×20、UXC-10 ×6、UXC-03 ×4、UXC-11 ×4、UXC-06 ×3、UXC-04 ×2、UXC-05／08／09 各 ×1。
 
 維護者 2026-11-17 裁定：**沿用 03–11，01／02 留空**。重編會把那 20 處註解全部打成懸空引用，而本 repo 的第八條鐵律正是「不要把別處的斷言打成假的」。UXC-01 與 UXC-02 的內容本 repo 無從得知，記在 [`design-gaps.md`](design-gaps.md) G-34。
 
@@ -56,7 +56,7 @@
 
 **b2 核對**：`admin/role-settings`（`role-settings.html:2077`）與 `admin/user-management`（`user-management.html:1470`）照抄 `TOAST_DURATIONS`，遵守；`task-management/task-list`（3000 ms）、`task-new`（3500 ms）、`task-detail`（2400 ms）原本一律固定秒數、錯誤也會自己消失，**不遵守** → [`design-gaps.md`](design-gaps.md) G-39；#423 起三頁都改用 `TOAST_DURATIONS`，error 只能手動關，已遵守。App Shell 的通知是 `sidebar.js` 的下拉選單，不是 toast，不適用。
 
-**b3 核對**：`annotation/annotation-workspace` 照抄 `TOAST_DURATIONS`（`annotation-workspace.config.js:426`–`:443`），遵守。`annotation-list` 沒有 toast。
+**b3 核對**：`annotation/annotation-workspace` 照抄 `TOAST_DURATIONS`（`annotation-workspace.config.js:462`–`:482`），遵守。`annotation-list` 沒有 toast。
 
 **b4 核對**：`dataset/dataset-analysis-list` 照抄 `TOAST_DURATIONS`（`design/prototype/pages/dataset/dataset-analysis-list.js:25`），遵守。`dataset/dataset-analysis-detail` 原本有 toast 的 markup 與關閉鈕，卻沒有任何程式顯示它；#423 已刪掉，本頁不用 toast，不適用 → [`design-gaps.md`](design-gaps.md) G-55。
 
@@ -102,7 +102,7 @@
 
 瀏覽器層：`role-settings.html:1859`–`:1863`、`task-new.html:1711`。**`task-detail` 沒有 `beforeunload`**——它只擋頁內切換（`task-detail.html` 全檔 `beforeunload` 0 次）。
 
-**b3 核對**：`annotation/annotation-workspace` 兩層都有，但頁內那一層**不是確認視窗**。瀏覽器層是 `beforeunload`（`design/prototype/pages/annotation/annotation-workspace.config.js:2064`–`:2068`）；頁內則是中欄任何 `input`／`change`／`click` 都把旗標設起來（`markUnsaved`，`:2047`；三個 capture 監聽，`:2060`–`:2062`），同時把自動儲存狀態改成「尚未儲存」（`renderAutosaveStatus`，`:2052`）——用狀態列說出來，而不是擋住切換。`:1989` 那段註解說的就是這兩者分工。
+**b3 核對**：`annotation/annotation-workspace` 兩層都有，但頁內那一層**不是確認視窗**。瀏覽器層是 `beforeunload`（`design/prototype/pages/annotation/annotation-workspace.config.js:2233`–`:2237`）；頁內則是中欄任何 `input`／`change`／`click` 都把旗標設起來（`markUnsaved`，`:2216`；三個 capture 監聽，`:2229`–`:2231`），同時把自動儲存狀態改成「尚未儲存」（`renderAutosaveStatus`，`:2221`）——用狀態列說出來，而不是擋住切換。`:2158` 那段註解說的就是這兩者分工。
 
 ## UXC-09：首次使用的「空」與篩不到的「空」是兩種
 
@@ -136,10 +136,10 @@
 
 遵守它的元件：
 
-- [Input](components/input.md)：`annotation/annotation-workspace` 勾了「無法判定」之後出現的理由輸入框（`.input`，`design/prototype/pages/annotation/annotation-workspace.config.js:649`–`:681`），勾的當下錯誤訊息 `ws-bypass-reason-error` 是隱藏的（`:657`，註解 `:666`–`:668` 引 `UXC-04`）；按提交才逐一判斷哪幾個輸出類型缺理由，各自打開錯誤（`:3097`–`:3109`）
-- [Toast](components/toast.md)：同一次提交只發**一則** warning 通知，把缺理由的輸出類型名稱用「、」串起來（`annotation-workspace.config.js:3111`–`:3116`）
+- [Input](components/input.md)：`annotation/annotation-workspace` 勾了「無法判定」之後出現的理由輸入框（`.input`，`design/prototype/pages/annotation/annotation-workspace.config.js:742`–`:774`），勾的當下錯誤訊息 `ws-bypass-reason-error` 是隱藏的（`:750`，註解 `:759`–`:761` 引 `UXC-04`）；按提交才逐一判斷哪幾個輸出類型缺理由，各自打開錯誤（`:3288`–`:3300`）
+- [Toast](components/toast.md)：同一次提交只發**一則** warning 通知，把缺理由的輸出類型名稱用「、」串起來（`annotation-workspace.config.js:3302`–`:3307`）
 
-依據的規格：[`04-annotation/02-annotation-workspace.mdx` §作答完整性與提交阻擋](../../docs/specs/04-annotation/02-annotation-workspace.mdx) 第 5 條。同一段第 2 條要「提示對應的那個區塊」：#423 起未完成的區塊框線換 `--color-error`、區塊內一行錯誤文字以 `aria-describedby` 綁定，焦點捲到第一個未完成區塊（`markPanelError`，`annotation-workspace.config.js:2939`；`firstIncompletePanel`，`:3090`）；作答時引擎重繪區塊，錯誤隨之清掉，合本約定 → [`design-gaps.md`](design-gaps.md) G-47。
+依據的規格：[`04-annotation/02-annotation-workspace.mdx` §作答完整性與提交阻擋](../../docs/specs/04-annotation/02-annotation-workspace.mdx) 第 5 條。同一段第 2 條要「提示對應的那個區塊」：#423 起未完成的區塊框線換 `--color-error`、區塊內一行錯誤文字以 `aria-describedby` 綁定，焦點捲到第一個未完成區塊（`markPanelError`，`annotation-workspace.config.js:3111`；`firstIncompletePanel`，`:3281`）；作答時引擎重繪區塊，錯誤隨之清掉，合本約定 → [`design-gaps.md`](design-gaps.md) G-47。
 
 ## UXC-05：輸入就清掉上一次的錯誤
 
@@ -147,7 +147,7 @@
 
 遵守它的元件：
 
-- [Input](components/input.md)：`annotation/annotation-workspace` 的理由輸入框，`input` 事件一有非空白的值就隱藏錯誤（`syncOnInput`，`design/prototype/pages/annotation/annotation-workspace.config.js:668`–`:674`）；帳號頁的 `.field-error` 同樣在 `input` 事件清掉（`account/login.html:666`–`:675`、`account/register.html:784`–`:790`、`account/reset-password.html:818`–`:823`）
+- [Input](components/input.md)：`annotation/annotation-workspace` 的理由輸入框，`input` 事件一有非空白的值就隱藏錯誤（`syncOnInput`，`design/prototype/pages/annotation/annotation-workspace.config.js:761`–`:767`）；帳號頁的 `.field-error` 同樣在 `input` 事件清掉（`account/login.html:666`–`:675`、`account/register.html:784`–`:790`、`account/reset-password.html:818`–`:823`）
 - [Alert Banner](components/alert-banner.md)：`account/register` 一開始打字就把表單層級的錯誤橫幅收起來（`register.html:792`）
 
 只清**錯誤**，不清值，也不在輸入當下重新驗證——那會變成檢查就驗證，違反 UXC-04。
