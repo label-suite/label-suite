@@ -15,7 +15,7 @@
 
 ### 位置的形狀
 
-照 [ADR-006 D3](../../../docs/development/adr/006-task-config-and-answer-isolation.mdx#d3-序列標記用半開字元-offset-span)，資料集裡項目對的預標記是：
+照 [ADR-006 D3](../../../../docs/development/adr/006-task-config-and-answer-isolation.mdx#d3-序列標記用半開字元-offset-span)，資料集裡項目對的預標記是：
 
 | 標記             | 資料的形狀                                                                                     |
 | :--------------- | :--------------------------------------------------------------------------------------------- |

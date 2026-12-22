@@ -241,10 +241,10 @@ E1 到 E15 的依據都核對過，都是規格條文、維護者的留言或 cl
 
 **控制項的變體**：「刪除」是 `error-outline` 加 `2xs`，和 `button.md` 相同；`button.tsx` 沒有改。
 
-`COMPARE_EMAIL=… COMPARE_PASSWORD=… node scripts/compare-prototype-impl.mjs openspec/changes/pair-segment-positions/style-map.json --frontend http://localhost:5798`，離開碼 0：
+`COMPARE_EMAIL=… COMPARE_PASSWORD=… node scripts/compare-prototype-impl.mjs openspec/changes/archive/2026-12-22-pair-segment-positions/style-map.json --frontend http://localhost:5798`，離開碼 0：
 
 ```text
-compare-prototype-impl: openspec/changes/pair-segment-positions/style-map.json, design/prototype -> http://localhost:5798
+compare-prototype-impl: openspec/changes/archive/2026-12-22-pair-segment-positions/style-map.json, design/prototype -> http://localhost:5798
 DATA 任務詳情 整合預覽 › 作答 chip [light] border-color: rgb(99 102 241) -> rgb(74 144 217)
 DATA 任務詳情 整合預覽 › 作答 chip [light] color: rgb(99 102 241) -> rgb(74 144 217)
 DATA 任務詳情 整合預覽 › 作答 chip [dark] border-color: rgb(129 140 248) -> rgb(74 144 217)
