@@ -37,7 +37,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | [health](#health) | `app/modules/health/` | `getHealth`（`GET /api/v1/health`） | `openspec/specs/health-check/` |
 | [account](#account) | `app/modules/account/` | `getAuthOptions`、`createSession`、`getCurrentSession`、`createSessionRefresh`、`deleteCurrentSession`、`getGoogleAuthorization`、`createGoogleSession`、`createRegistration`、`createRegistrationVerification`、`createPasswordResetRequest`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`、`createEmailChangeVerification`；個人設定的 `getCurrentProfile`、`updateCurrentProfile`、`getCurrentProfileAvatar`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`getNotificationPreferences`、`updateNotificationPreferences`、`createGoogleLinkAuthorization`、`createGoogleLink`、`createGoogleLinkChangeAuthorization`、`createGoogleLinkChange`、`createEmailChange`、`createEmailChangeResend`；使用者管理的 `listUsers`、`getUser`、`createUser`、`updateUser`、`updateAccountStatus`、`deleteUser`、`createPasswordSetupMail`、`listAccountChanges`（路徑以 `backend/openapi.json` 為準） | `openspec/specs/` 的 `account-login`、`login-session`、`auth-guard`、`csrf-protection`、`password-reset`（01-03）、`login-lockout`、`account-retention`、承接 01-02 與 01-04 的 capability；使用者管理與 Seeder 指令是 `user-management` |
 | [dashboard](#dashboard) | `app/modules/dashboard/` | `getDashboardEntryAccess`（`GET /api/v1/dashboard-entry-access`） | `openspec/specs/dashboard/` |
-| [task](#task) | `app/modules/task/` | 任務列表的 `listTasks`、`getTaskListAccess`、`getTaskOutputTypeCatalog`、`deleteTask`；新增任務的 `getTaskCreationOptions`、`createTask`（見 [§03-02 新增任務](#03-02-新增任務)）；任務詳情的 `getTask`；設定分頁的 `getTaskSettingsDetail`、`getTaskSettingsOptions`、`createTaskBasicInfoImpact`、`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline`、`getTaskGuidelineAttachment`、`updateTaskSampling`、`getTaskReviewRoster`、`updateTaskReviewRoster`（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)）；成員管理的 `getTaskMemberOverview`、`getTaskMemberSearch`、`createTaskMembership`、`updateTaskMembershipStatus`、`deleteTaskMembership`、`getTaskMembershipImpact`、`createTaskMemberInvitation`、`deleteTaskMemberInvitation`，以及不帶任務的 `createTaskInvitationAcceptance`、`getTaskRoleSummary`（見 [§03-03 成員管理](#03-03-成員管理)）（路徑以 `backend/openapi.json` 為準）；另提供任務成員身分給授權依賴 | 任務列表是 `task-list`；成員身分怎麼用見 `permission-authorization`；三張表的遷移見 `database-migration` |
+| [task](#task) | `app/modules/task/` | 任務列表的 `listTasks`、`getTaskListAccess`、`getTaskOutputTypeCatalog`、`deleteTask`；新增任務的 `getTaskCreationOptions`、`createTask`（見 [§03-02 新增任務](#03-02-新增任務)）；任務詳情的 `getTask`；設定分頁的 `getTaskSettingsDetail`、`getTaskSettingsOptions`、`createTaskBasicInfoImpact`、`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline`、`getTaskGuidelineAttachment`、`updateTaskSampling`、`getTaskReviewRoster`、`updateTaskReviewRoster`（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)）；成員管理的 `getTaskMemberOverview`、`getTaskMemberSearch`、`createTaskMembership`、`updateTaskMembershipStatus`、`deleteTaskMembership`、`getTaskMembershipImpact`、`createTaskMemberInvitation`、`deleteTaskMemberInvitation`，以及不帶任務的 `createTaskInvitationAcceptance`、`getTaskRoleSummary`（見 [§03-03 成員管理](#03-03-成員管理)）；發布與概覽的 `createTaskPublication`、`getTaskOverview`（**規劃中**，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記規劃中)）（路徑以 `backend/openapi.json` 為準）；另提供任務成員身分給授權依賴 | 任務列表是 `task-list`；成員身分怎麼用見 `permission-authorization`；三張表的遷移見 `database-migration` |
 | [admin](#admin) | `app/modules/admin/` | 角色設定的 `getRoleMatrix`、`updateRoleMatrix`、`listRoleMatrixChanges`（路徑以 `backend/openapi.json` 為準）；另提供權限矩陣給授權依賴 | `openspec/specs/` 的 `role-permission-matrix` 與承接 06-02 的 capability；授權怎麼用矩陣見 `permission-authorization` |
 
 還沒有程式的模組與每張資料表歸哪個模組，見 [§預定模組與資料表歸屬](#預定模組與資料表歸屬)。
@@ -136,7 +136,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | # | 呼叫端 → 被呼叫端 | 用途 |
 | ---: | :--- | :--- |
 | 1 | `task` → `account` | 顯示使用者姓名與頭像（`task` 側指向 `users` 的 FK、標記歷程的真實操作者）；03-03 成員管理的搜尋平台成員、成員清單的姓名與 Email、以 Email 判斷邀請是否重複與受邀者是否用受邀的 Email 登入（`account` 的 `search_member_accounts`、`member_accounts`、`member_account_by_email`，見 [§03-03 成員管理](#03-03-成員管理)）；寄「你被分配標記／審核清單」前讀通知開關（[07-04](../../specs/07-shared/04-notification-events.mdx) 事件 5、6） |
-| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀公開項目；03-02 建任務時上傳資料集；評分 worker 讀 `dataset_item_private`；04-01 工作區與清單顯示公開項目 |
+| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀項目的識別碼與筆數（經 `task` 的 `DatasetItemSource`，不讀內容，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記規劃中)）；03-02 建任務時上傳資料集；評分 worker 讀 `dataset_item_private`；04-01 工作區與清單顯示公開項目 |
 | 3 | `dataset` → `task` | 05-01 列出可分析的任務；05-02 驗成員資格、讀試標 IAA 結果、用指派與排除算統計、即時計算標記與審核結果 |
 | 4 | `dataset` → `account` | 05-03 顯示資料集的建立者 |
 | 5 | `dashboard` → `task` | 02-01 的任務角色摘要、任務列欄位、「快速繼續」與「快速審核」、審核覆蓋率與審核單位計數 |
@@ -2770,7 +2770,7 @@ sequenceDiagram
 
 - **進得來的人**：授權第 2 步讀不到生效角色（不是成員、邀請中、已停用、已移除、任務已封存或不存在，含沒有任務角色的系統管理員）回 `404 NOT_FOUND`；`taskId` 不是 UUID 時 `require_permission` 在轉換路徑參數時就回同一個 `404`，所以格式錯的編號與不存在的任務是同一個回應。有生效角色但第 3 步不通過（只有標記員的角色，或角色那一格被關掉、在 PRD 上限外）回 `403 PERMISSION_DENIED`，不帶任務名稱或角色。多個角色時第 3 步取聯集。
 - **授權之後才讀任務**：`TaskDetailService.get` 以 `TaskRepository.find_detail` 讀未封存的任務（`id`、`name`、`status`）；授權與讀取之間任務被封存而讀不到時丟 `NotFoundError`，與第 2 步的 `404` 相同。生效角色直接取 `AccessGrant.task_roles`，不再讀一次成員身分。
-- **可做操作的三個布林**：`canEditSettings`、`canManageMembers`、`canManageLifecycle` 分別是任務層 `task.detail.edit`、`task.members.manage`、`task.lifecycle.manage` 對呼叫者生效角色的判定，以 `Authorizer.task_cells(key)` 各讀一次格、再以 `TaskCells.allows(生效角色)` 算出，規則與授權第 3 步相同（含 PRD 上限與聯集），只回布林、不拒絕。尚未啟用的鍵（目前是 `task.lifecycle.manage`）一律為否。讀格失敗原樣往上傳，以 `500 INTERNAL_ERROR` 失敗，不當成否。
+- **可做操作的三個布林**：`canEditSettings`、`canManageMembers`、`canManageLifecycle` 分別是任務層 `task.detail.edit`、`task.members.manage`、`task.lifecycle.manage` 對呼叫者生效角色的判定，以 `Authorizer.task_cells(key)` 各讀一次格、再以 `TaskCells.allows(生效角色)` 算出，規則與授權第 3 步相同（含 PRD 上限與聯集），只回布林、不拒絕。尚未啟用的鍵（目前是 `task.lifecycle.manage`）一律為否。**規劃中**：`canManageLifecycle` 改成呼叫者是不是這個任務的專案負責人，`task.lifecycle.manage` 仍不啟用；回應另加 `currentRoundNo`（目前這一輪的最新回合）。讀格失敗原樣往上傳，以 `500 INTERNAL_ERROR` 失敗，不當成否。
 - **不回的東西**：建立者、成員名單、封存資訊、設定內容、指引、抽樣筆數、資料隔離與任何標記內容都不回；任務模組沒有答案欄位，本端點也不讀資料集或標記結果。試標回合、試標輪、退回原因、IAA 與資料集總筆數還沒有資料來源，回應不帶這些欄位，由產生它們的功能以新增欄位加入。
 - **依賴**：只用本模組的 `Task` 與 `app/core/authz.py` 的 `require_permission`、`get_authorizer`、`TaskCells`；不呼叫別的業務模組，沒有新增的 `ignore_imports`。
 
@@ -3539,6 +3539,111 @@ sequenceDiagram
   end
 ```
 
+### 03-03 發布試標與正式標記（規劃中）
+
+**本節還沒有程式**，實作後依程式校正。專案負責人發布試標回合或開始正式標記，以及概覽讀回合與條件清單。兩個端點：`createTaskPublication`（`POST /tasks/{taskId}/task-publications`）與 `getTaskOverview`（`GET /tasks/{taskId}/task-overview`）。
+
+- **一次成立或都不成立**：一個請求一個交易，第一個寫入是成員異動用的 `lock_task`；鎖住之後先查重送，再看狀態與 `latestRoundNo`，再一次列完修訂紀錄與條件的缺項，最後寫入一輪、抽樣快照、回合、執行、清單項目、指派名額、任務狀態與一筆 `task.status_changed`。交易裡沒有網路呼叫、寄信或寫檔。
+- **重送**：以任務與 `Idempotency-Key` 找發布過的執行；內容相同回原結果，不同是衝突。沒有期限。
+- **條件清單**：`publication_checks.py` 的純函式；發布與概覽用同一份，兩種發布都在後端檢查全部條件。
+- **抽樣**：依 `SHA-256(種子 ‖ 項目識別碼)` 排序，取前 n 筆這一輪還沒用過的；湊不到就不發布。清單位置就是這個排列的位置，與來源檔的順序無關。種子每一輪一顆，不進回應與 log。
+- **指派**：試標每筆恰好「最少標記者數」位，依序挑目前筆數最少、和這一筆已選的人最少一起做過、成員清單順序在前的標記員，讓一致性不只量到固定的幾組；正式標記每筆一位，依成員清單順序輪流。同一次發布裡每個人最多差 1。
+- **資料集項目來源**：`dataset_items.py` 的 `DatasetItemSource` 只給版本、筆數、能不能發布與識別碼，型別上沒有答案、切分、受保護的值或公開內容。預設是 `NoDatasetSource`（不能發布）；`DATASET_SOURCE_STAND_IN_ENABLED` 打開時用替身，它的識別碼是 UUID 第 5 版，認得出來。
+- **留存**：回合釘住指引版本與實際筆數；抽樣快照存每筆幾位、每個輸出類型的指標與生效門檻（`effective_targets`）。
+- **發布後**：commit 之後呼叫 `publication_events.py` 的 `after_run_published`，通知在這裡接上；重送不呼叫。
+- **誰能做**：兩個端點都掛 `task.detail.view`；發布另掛第 4 步的 `TASK_LEADER_ONLY`。條件清單只回給專案負責人。
+- **答案隔離**：發布與概覽的回應、`400` 的 `errors`、稽核與 log 都沒有項目識別碼、種子、修訂紀錄或測試集的提示。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/publications.py`、`router/overview.py` | 兩個端點；授權之後才讀 `Idempotency-Key` 與 body |
+| Service | `service/publication.py` | `TaskPublicationService`，擁有發布的交易 |
+| Service | `service/publication_facts.py`、`service/overview.py` | 條件需要的事實；概覽的讀取 |
+| Service | `service/status_changes.py`、`service/publication_events.py` | 轉換狀態並寫一筆紀錄；發布後的接點 |
+| Service | `service/dataset_sources.py` | 沒有資料集的來源、替身，以及依設定選一個 |
+| Repository | `repository/publications.py`、`repository/rounds.py` | 發布的寫入；目前這一輪與回合的讀取。不 commit |
+| 純函式 | `run_selection.py`、`publication_checks.py` | 抽樣與指派；條件清單、修訂紀錄的檢查與請求摘要 |
+| 介面 | `dataset_items.py` | `DatasetItemSource`、`DatasetBinding` |
+| Schemas | `schemas/publications.py`、`schemas/overview.py` | 請求與回應 |
+
+```mermaid
+classDiagram
+  direction LR
+  class create_task_publication {
+    <<router>>
+  }
+  class get_task_overview {
+    <<router>>
+  }
+  class TaskPublicationService {
+    <<service>>
+    +publish(grant AccessGrant, key UUID, request TaskPublicationCreate) PublicationOutcome
+  }
+  class TaskOverviewService {
+    <<service>>
+    +get(grant AccessGrant) TaskOverviewData
+  }
+  class PublicationFactsReader {
+    <<service>>
+    +read(task TaskSettingsRow, cycle CurrentCycle | None) PublicationFacts
+  }
+  class StatusChangeWriter {
+    <<service>>
+    +move(task_id UUID, change StatusChange, actor AuditActor, now datetime) None
+  }
+  class DatasetItemSource {
+    <<Protocol>>
+    +binding(db AsyncSession, task_id UUID, version_id UUID | None) DatasetBinding | None
+    +item_ids(db AsyncSession, task_id UUID, version_id UUID) Sequence~UUID~
+  }
+  class PublicationRepository {
+    <<repository>>
+  }
+  class TrialRoundRepository {
+    <<repository>>
+    +current_cycle(task_id UUID) CurrentCycle | None
+    +rounds(task_id UUID) list~TrialRoundRow~
+  }
+  create_task_publication --> TaskPublicationService
+  get_task_overview --> TaskOverviewService
+  TaskPublicationService --> PublicationFactsReader
+  TaskPublicationService --> DatasetItemSource
+  TaskPublicationService --> PublicationRepository
+  TaskPublicationService --> StatusChangeWriter
+  TaskOverviewService --> PublicationFactsReader
+  TaskOverviewService --> TrialRoundRepository
+  PublicationFactsReader --> DatasetItemSource
+```
+
+#### 新增回合才建立清單
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Router as create_task_publication
+  participant S as TaskPublicationService
+  participant Src as DatasetItemSource
+  participant DB as 資料庫
+  Client->>Router: POST /api/v1/tasks/{taskId}/task-publications（Idempotency-Key）
+  Router->>S: publish(grant, key, request)
+  S->>DB: 鎖住任務（條件式 UPDATE，確認仍是專案負責人）
+  S->>DB: 以任務與重送鍵找執行
+  alt 找到
+    S-->>Client: 200 原結果，或 409 TASK_PUBLICATION_CONFLICT
+  else 狀態或最新回合不符
+    S-->>Client: 409 TASK_PUBLICATION_STATE_CHANGED
+  else 修訂紀錄或條件有缺
+    S-->>Client: 400 TASK_PUBLICATION_INVALID（一次列完）
+  else 通過
+    S->>Src: item_ids(task, version)
+    S->>S: 取樣、指派
+    S->>DB: 一輪、快照、回合、執行、項目、名額、狀態、紀錄
+    S->>DB: COMMIT
+    S->>S: after_run_published
+    S-->>Client: 201（回合與筆數，沒有項目）
+  end
+```
+
 ### 標記作業資料
 
 03-03 的推進試標與正式標記、未指派的標記作業，04-01 標記清單與 04-02 標記工作區共用的九張表，以 Alembic revision `4ae0a68be1b3` 落地：`run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`，與 `annotation` 組的 `annotation_record`、`annotation_history_event`；欄位與限制見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七。本節沒有端點：發布、作答與審核的寫入由各自的功能接上；目前用到這些表的是成員管理的兩個接縫，以及寫 `submission` 與回合計算狀態的 [§試標 IAA 計算](#試標-iaa-計算)。
@@ -3846,7 +3951,7 @@ backend/
 | `notification_events.py` | 通知事件的設定登錄：每個事件的鍵、畫面上的順序，以及使用者能不能在個人設定開關它；登錄表唯讀。個人設定的通知偏好只認這裡列為可設定的事件，之後送達通知的一方也從這裡讀 | `NotificationEventKey`（`StrEnum`）、`NotificationEventSpec`、`NOTIFICATION_EVENTS`、`configurable_events` |
 | `audit.py` | 共用稽核紀錄：`audit_events` 的 model、寫入，以及摘要的讀法（把另存的個資值合回來、標出已清除的值）；只新增，唯一放行的更新是清除個資，見 [§稽核紀錄](#稽核紀錄)。讀法的型別與實作在 `audit_summary.py`，由本檔重新匯出，呼叫端一律從 `app.core.audit` import。只 import `core` 的 `db`、`clock`、`envelope`、`permissions`、`audit_registry` 與 `audit_summary` | `AuditEvent`（model）、`AuditRecorder`（`record`；建構子只收 keyword 的 `registry`、`clock`）、`AuditEntry`、`AuditActor`（`user`、`system`）、`AuditValue`、`AuditEntryError`（`reason`、`action`、`field`）、`AuditEntryReason`（八個固定代碼）、`summary_view`（`AuditEvent` → `AuditSummaryView`，純函式）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`（`value`、`removed`）、`AuditSummaryError`（`reason`；`pii` 標記與 `pii_values` 對不起來，資料損毀，伺服器故障）、`AuditSummaryReason`（四個固定代碼）、`SYSTEM_ACTOR_ROLE`（`system`）、`MAX_PAYLOAD_BYTES`（16384）、`MAX_TARGET_ID_LENGTH`（64） |
 | `audit_summary.py` | 稽核摘要裡個資的儲存形狀與它唯一的讀法：寫入時把標 `pii` 的非空值搬出 `payload_summary`、原位留 `null` 並加 `pii` 標記；讀取時依標記把 `pii_values` 合回來，已清除的格回「已清除」。純 Python、只用標準庫，不碰 session；公開名稱由 `audit.py` 重新匯出，其他檔案不直接 import 本檔 | `split_personal_data(summary, pii_fields)`（回 `(summary, pii_values)`，沒有個資值時 `pii_values` 為 `None`）、`read_summary(summary, pii_values)`（回 `AuditSummaryView`）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`、`AuditSummaryError`、`AuditSummaryReason` |
-| `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的七個 `user.*` 動作，第一次連結與更換 Google 帳號的 `user.google_linked`、`user.google_changed`，角色設定的 `role_permission.updated`，以及抽樣設定讓資料隔離真的變動時的 `task.isolation_changed`：對象種類 `task`、一定帶任務、變更前後是 `isolation_enabled`、`details` 的 `reason_code` 只接受 `sampling_settings`，兩欄都不是個資）、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
+| `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的七個 `user.*` 動作，第一次連結與更換 Google 帳號的 `user.google_linked`、`user.google_changed`，角色設定的 `role_permission.updated`，以及抽樣設定讓資料隔離真的變動時的 `task.isolation_changed`：對象種類 `task`、一定帶任務、變更前後是 `isolation_enabled`、`details` 的 `reason_code` 只接受 `sampling_settings`，兩欄都不是個資）；**規劃中**：`task.status_changed`，對象種類 `task`、一定帶任務，變更前後是 `status`（只接受五個狀態鍵），`details` 的 `reason_code` 只接受 `dry_run_published`、`official_run_published`，兩欄都不是個資、沒有自由文字、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
 | `audit_retention.py` | 稽核個資的保留期清除：每天把寫下已滿 13 個月、還留著個資的紀錄清掉個資，一批一筆交易、時間預算用完就停、隔天接著做；「清除一組紀錄的個資」與「找出某個對象還留著個資的紀錄」都是只產生 SQL 敘述、不做 I/O 的函式，帳號刪除以它們當下清掉這個帳號的個資。只 import `core` 的 `audit` 與 `clock`，見 [§稽核紀錄](#稽核紀錄) | `AuditRetentionPolicy`（`retention_months` 13、`batch_size` 500、`time_budget` 240 秒；`cutoff(now)`；建構時 `retention_months` 小於 1、`batch_size` 不在 1～1000、`time_budget` 不為正就丟 `ValueError`）、`AuditPersonalDataPurge`（`run`，同步 `Session`；13 個月的界線取注入的 `clock`（預設 `utc_now`），時間預算以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，牆上時間跳動不會提早結束或拖長一次執行；每批 commit 後才檢查預算，例外不接住）、`AuditRetentionOutcome`（`cleared`、`batches`、`complete`）、`due_personal_data(cutoff, limit)`（`Select`；`cutoff` 不帶時區或 `limit` 不在 1～1000 丟 `ValueError`）、`personal_data_of_target(target_type, target_id, limit)`（`Select`；某個對象還留著個資的紀錄 ID，依 `occurred_at`、`id` 由舊到新；`target_type` 或 `target_id` 不是 1～64 字元、`limit` 不在 1～1000 丟 `ValueError`）、`clear_personal_data(event_ids)`（`Update`；空集合、超過 1000 個或含非正整數丟 `ValueError`）、`MAX_BATCH_SIZE`（1000） |
 | `authz.py` | 第 3 步、`allows_system_role` 與 `TaskCells.allows` 呼叫同一個判格函式：版本列在、每個生效角色的格都在，而且至少一格「矩陣存的值為開，同時在 `PermissionSpec.ceiling`（PRD 上限）內」才算通過；上限外的格不論存的值都當關，所以角色設定把它打開也不生效。`Authorizer.allows_system_role(key, role, db)` 以第 3 步同一套規則回布林，不丟 `PermissionDeniedError`，資料庫故障原樣往上傳。`Authorizer.task_cells(key, db)` 讀一個任務層鍵在三個任務角色的格，回唯讀的 `TaskCells`（存的格與這個鍵的上限）；呼叫端再以這個請求已讀到的生效任務角色呼叫 `TaskCells.allows(roles, acting_role=None)` 得到布林，規則與第 3 步相同（沒有生效角色、作用角色不在其中、版本列不在、任一生效角色缺列，或取交集後全部為關都是否），一頁多個任務只讀一次矩陣；鍵不在白名單、待啟用或不是任務層時不讀矩陣、一律為否，讀矩陣失敗原樣往上傳。`TaskCells` 只在讀它的那個請求裡用，不跨請求保存、不放進回應。`get_authorizer` 從 `app.state` 組出 `Authorizer`，`require_permission` 也用它。授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在，而且至少一格在上限內為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝（矩陣是 `admin` 的 `AdminPermissionMatrixProvider`，任務成員身分是 `task` 的 `TaskRoleReader`），`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`、`allows_system_role`、`task_cells`）、`TaskCells`（`allows`）、`GroundTruthBarrier`、`PermissionDeniedError`、`get_authorizer`；另 re-export `authz_types.py` 的七個名稱，呼叫端一律從這裡 import |
 | `authz_types.py` | 授權跨 Protocol 共用的型別：持有資料的模組要實作的三個 Protocol，以及在 Protocol 與 `Authorizer` 之間傳遞的值。獨立成檔只為讓 `authz.py` 守 400 行（B11）；呼叫端不直接 import 它 | `PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup` |
@@ -4281,6 +4386,7 @@ log 只記型別、位置與 `traceId`，不記任何可能帶著請求或資料
 | `REDIS_URL` | worker | 否 | `redis://` 或 `rediss://` 加主機，可帶埠、帳密與查詢字串，路徑只能是空的或 `/`（不得帶資料庫編號），預設 `redis://localhost:6379`；佇列用 `/0`、工作結果用 `/1`（`broker_url()`、`result_backend_url()` 推導，保留查詢字串），`/2` 給登入失敗計數與現有密碼嘗試次數（`Settings.lockout_redis_url()` 推導，只有 API 用；兩種計數的鍵前綴不同）。不出現在 `repr` |
 | `CELERY_TASK_ALWAYS_EAGER` | worker | 否 | 布林，預設 `false`；`true` 時背景工作在呼叫的行程內同步執行、不經佇列。有設 `DATABASE_URL` 時為 `true` 就 `ConfigError`，所以只有 Lite 層能開；兩層編排檔都不傳它 |
 | `IAA_STAND_IN_ENABLED` | worker | 否 | 布林，預設 `false`；`true` 時試標 IAA 一律用替身，結果都是「無法計算」。有設 `DATABASE_URL` 時為 `true` 就 `ConfigError`，所以只有 Lite 層能開；`docker-compose.yml` 以 `${IAA_STAND_IN_ENABLED:-false}` 傳給 `backend` 與 `worker`（不傳 `scheduler`），`docker-compose.prod.yml` 不傳它，主機環境裡的值在那裡被忽略。沒開而輸出類型又沒有可用的算法時，回合記為算失敗，不自動重試，見 [§試標 IAA 計算](#試標-iaa-計算) |
+| `DATASET_SOURCE_STAND_IN_ENABLED`（**規劃中**） | API | 否 | 布林，預設 `false`；`true` 時發布用替身的資料集項目。有設 `DATABASE_URL` 時為 `true` 就 `ConfigError`，所以只有 Lite 層能開；`docker-compose.yml` 只傳給 `backend`，`docker-compose.prod.yml` 不傳。沒開而任務又沒有資料集時不能發布，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記規劃中) |
 | `DAILY_JOBS_UTC_TIME` | worker | 否 | 每日觸發時刻，以 UTC 計、恰好 `HH:MM`（`00:00`～`23:59`，不接受秒、時區後綴、單位數小時、前後空白或換行），預設 `18:00`（台灣時間 02:00），所有每日工作共用；不合法時 `ConfigError`「`DAILY_JOBS_UTC_TIME: must be HH:MM in UTC (00:00-23:59)`」，不回顯值。只有 `scheduler` 的值有作用，兩層編排檔只傳給 `scheduler`；其他行程沒帶時用預設、照樣驗證 |
 
 變數名沒有前綴；`AUTH_SECRET`、三個 `GOOGLE_*`、`RESEND_API_KEY`、`MAIL_FROM`、`PUBLIC_BASE_URL` 與 `RESEND_API_BASE_URL` 的空字串等同沒設，`REDIS_URL` 與 `DAILY_JOBS_UTC_TIME` 的空字串套用預設值（Compose 以 `${VAR:-}` 傳入沒設的變數）。驗證失敗時 `ConfigError` 一行列一個「變數名：原因」，不含設定值。
@@ -4816,6 +4922,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 發布試標與正式標記、任務概覽（規劃，待實作後依程式校正）：`task` 加一節，兩種發布共用一個交易與一份條件清單，沿用成員異動的鎖；資料集項目經只給識別碼的來源介面，替身只在 Lite 層；稽核登錄加 `task.status_changed`、設定加 `DATASET_SOURCE_STAND_IN_ENABLED`；`canManageLifecycle` 改看是不是專案負責人；沒有新的跨模組呼叫（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記規劃中)） | `canManageLifecycle` 恆為否 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 一致性指標與預設門檻的登錄、目標門檻已落地並依實作校正：登錄、生效門檻、抽樣設定的讀寫、選項與重設都和規劃相同；`plan_resets` 與 `suggested_sampling` 移到 `task_settings_resets.py`，回傳的 `ResetPlan` 也帶重設標記，`StoredSettings` 因此也帶重設標記；三組選擇只換順序不算改變；達標判定、發布時的留存與「下一步」卡片還沒有（[§03-03 調整任務設定](#03-03-調整任務設定)、[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)） | 同日規劃列的「待實作後依程式校正」；`plan_resets` 放在 `task_settings_rules.py` | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
 | 2026-12-22 | 一致性指標與預設門檻的登錄、目標門檻（規劃，待實作後依程式校正）：`output_types.json` 每一項加必填的 `iaa_metric`；`agreement_targets.py` 是算生效門檻的唯一一處；抽樣設定的讀寫加目標門檻，設定選項加指標名稱與預設門檻；改任務類型清空全部目標門檻，重設清單改成以 `setting` 區分的兩種項目；沒有新端點、沒有新的跨模組呼叫（[§03-01 任務列表](#03-01-任務列表)、[§03-02 新增任務](#03-02-新增任務)、[§03-03 調整任務設定](#03-03-調整任務設定)、[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)） | 設定驅動那一條的「由指標與預設門檻登錄表的 change 加在抽樣設定上」；重設清單只有抽樣筆數 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
 | 2026-12-22 | 試標 IAA 計算已落地並依實作校正：`task` 加 [§試標 IAA 計算](#試標-iaa-計算)，計算介面、依設定選實作、替身、排入／重試／派送、背景計算與每日收尾照設計實作，結果落在 `task_trial_iaa_result`；`request_digest` 由 service 算好交給 repository，log 的共用名稱與例外型別的寫法放在 `iaa_calculation.py`，失敗寫不進資料庫時 `reason` 是 `not_recorded`；新設定 `IAA_STAND_IN_ENABLED` 只有 Lite 層能開，Lite 層編排檔傳入、預設 `false`，正式層編排檔不傳；每日工作加 `fail_overdue_iaa_jobs`；`core/celery_app.py` 公開 `QUEUE_ERRORS`、`core/db.py` 公開 `dialect_insert`；沒有新端點、沒有新的跨模組呼叫；[§已知限制](#已知限制) 加一列 | `QUEUE_ERRORS` 是 `app/mail/service.py` 的私有常數；`dialect_insert` 在 `account` 的 repository | [#767](https://github.com/label-suite/label-suite/issues/767) |
