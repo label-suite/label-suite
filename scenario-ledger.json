@@ -1725,6 +1725,12 @@
       "note": "Added by a spec change (#1169); no test yet. The work log tab does not exist and #771 builds it."
     },
     {
+      "id": "03-03-S365",
+      "status": "moved",
+      "issue": 737,
+      "note": "Added by a spec change (#1169); no test yet. A dataset cannot be replaced until #737 builds the import."
+    },
+    {
       "id": "03-02-S226",
       "status": "moved",
       "issue": 1159,
