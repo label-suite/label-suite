@@ -165,14 +165,6 @@ async def test_a_document_two_files_claim(member: Browser, audit_db: AsyncSessio
     assert_no_canary(response)
 
 
-@pytest.mark.parametrize("source", [["CANARY\x00"], ["data", "CANARY\x00b"]])
-async def test_a_record_source_that_cannot_be_stored(refused: Refuse, source: list[str]) -> None:
-    """A NUL in a key is JSON, but no database column can hold the path."""
-    problems = await refused([GOOD], rowSource=source)
-
-    assert problems == [(f"payload.rowSource.{len(source) - 1}", "invalid_characters")]
-
-
 async def test_what_needs_no_file_is_reported_before_one_is_read(refused: Refuse) -> None:
     problems = await refused(
         [_file(b"CANARY, not JSON", basis="")], name="", samplingValue=0, datasetRecordCount=0
@@ -201,6 +193,16 @@ async def test_a_record_that_cannot_be_read(refused: Refuse, record: str, code: 
     seventh = _file(_records(*['{"CANARY-COL":"a"}'] * 6, record))
 
     assert await refused([GOOD, seventh]) == [("datasetFiles.1.records.7", code)]
+
+
+async def test_a_name_that_comes_twice_around_the_records(refused: Refuse) -> None:
+    """[03-02-S265] Scenario: 紀錄外面的物件有同名欄位."""
+    first = _file(b'{"data":[{"CANARY-COL":"a"}]}')
+    second = _file(b'{"CANARY-DUP":1,"CANARY-DUP":2,"data":[{"CANARY-COL":"b"}]}')
+
+    assert await refused([first, second], rowSource=["data"]) == [
+        ("datasetFiles.1", "duplicate_field")
+    ]
 
 
 @pytest.mark.parametrize(

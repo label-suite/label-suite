@@ -20,7 +20,6 @@ __all__ = [
     "nesting",
     "read_flat_object",
     "read_object",
-    "read_string",
 ]
 
 type RefusedObjectCode = Literal["duplicate_field", "unsupported_number"]
@@ -174,14 +173,6 @@ def read_flat_object(text: str, pos: int) -> tuple[ObjectMembers, int] | None:
     if len(members) != len(values):
         return None
     return (list(fields), values, members), end
-
-
-def read_string(text: str, pos: int) -> str | None:
-    """Return the string whose opening quote is at ``pos``; ``None`` when it is not whole."""
-    try:
-        return _scan_name(text, pos + 1, True)[0]
-    except ValueError:
-        return None
 
 
 def nesting(text: str) -> int:

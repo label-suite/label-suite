@@ -603,8 +603,8 @@
     },
     {
       "name": "skippedSiblings",
-      "note": "Outside the records only the grammar is checked.",
-      "text": "{\"meta\":{\"a\":[1,{\"b\":[]}],\"a\":\"twice\",\"n\":1e400},\"data\":[{\"x\":1}],\"rest\":[[],[[]],{\"y\":\"]}\"}]}",
+      "note": "Outside the records only the grammar and repeated names are checked.",
+      "text": "{\"meta\":{\"a\":[1,{\"b\":[]}],\"c\":\"twice\",\"n\":1e400},\"data\":[{\"x\":1}],\"rest\":[[],[[]],{\"y\":\"]}\"}]}",
       "rowSource": ["data"],
       "expected": {
         "count": 1,
@@ -884,6 +884,102 @@
       "name": "duplicateSourceKey",
       "text": "{\"data\":[{\"a\":1}],\"data\":[{\"a\":2}]}",
       "rowSource": ["data"],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": null
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "duplicateBeforeRecords",
+      "text": "{\"x\":1,\"x\":2,\"data\":[{\"text\":\"b\"}]}",
+      "rowSource": ["data"],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": null
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "duplicateAfterRecords",
+      "text": "{\"data\":[{\"text\":\"b\"}],\"x\":1,\"\\u0078\":2}",
+      "rowSource": ["data"],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": null
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "duplicateAroundRecords",
+      "text": "{\"x\":1,\"data\":[{\"text\":\"b\"}],\"x\":2}",
+      "rowSource": ["data"],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": null
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "duplicateInOuterObject",
+      "text": "{\"y\":1,\"a\":{\"data\":[{\"text\":\"b\"}]},\"y\":2}",
+      "rowSource": ["a", "data"],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": null
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "duplicateInInnerObject",
+      "text": "[0,{\"y\":1,\"y\":2,\"data\":[{\"text\":\"b\"}]}]",
+      "rowSource": [1, "data"],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": null
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "duplicateBesideRecords",
+      "text": "{\"meta\":[{\"x\":{\"y\":1,\"y\":2}}],\"data\":[{\"text\":\"b\"}]}",
+      "rowSource": ["data"],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": null
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "duplicateInSkippedItem",
+      "text": "[[{\"y\":1,\"y\":2}],{\"text\":\"b\"}]",
+      "rowSource": [],
+      "expected": {
+        "error": {
+          "code": "duplicate_field",
+          "row": null
+        }
+      },
+      "browser": "reads"
+    },
+    {
+      "name": "duplicateInSkippedLine",
+      "text": "{\"text\":\"b\"}\n[{\"y\":1,\"y\":2}]\n",
+      "rowSource": [],
       "expected": {
         "error": {
           "code": "duplicate_field",

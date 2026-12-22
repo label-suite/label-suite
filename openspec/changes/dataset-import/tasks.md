@@ -131,4 +131,4 @@
 - `ops` 更新 `docs/specs/05-dataset/index.mdx` 與 `docs/specs/03-task-management/index.mdx` 的實作進度。
 - #1200 另外要知道：資料庫只擋同一個版本綁兩個任務，不擋同一個資料集的不同版本；換檔的端點要自己確認。
 - 本單改到 `scripts/tests/` 與 `.github/`，合併前要等 `hooks (macos-latest)`。
-- [ ] `[@backend-developer]` 修補紀錄外面的物件同名欄位（03-02-S265 案例 4）：回 `400`、`field` 為 `datasetFiles.<n>`、`code` 為 `duplicate_field`；測試放共用案例與一個整合測試。
+- [x] `[@backend-developer]` 修補紀錄外面的物件同名欄位（03-02-S265 案例 4）：回 `400`、`field` 為 `datasetFiles.<n>`、`code` 為 `duplicate_field`；測試放共用案例與一個整合測試。

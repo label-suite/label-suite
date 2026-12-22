@@ -16,18 +16,19 @@ from dataclasses import dataclass, field
 from typing import BinaryIO, Literal
 
 from app.modules.dataset.file_form import is_read_by_line, open_text
+from app.modules.dataset.json_names import OpenNames, TooManyNamesError
 from app.modules.dataset.json_object import (
     RefusedObjectError,
     nesting,
     read_flat_object,
     read_object,
-    read_string,
 )
 from app.modules.dataset.json_window import (
     JsonSyntaxError,
     NotUtf8Error,
     TextWindow,
     match_end,
+    skip_name,
     skip_value,
 )
 from app.modules.dataset.reading_rules import (
@@ -161,6 +162,7 @@ class _FileReader:
         self._flat = True
         """The record before had no array and no object in it, so the next may have none."""
         self._line = 0
+        self._outside = OpenNames(limits.max_record_bytes)
 
     def read(
         self, source: Sequence[str | int], by_line: bool
@@ -180,6 +182,10 @@ class _FileReader:
             code = "invalid_json"
         except NotUtf8Error:
             code = "not_utf8"
+        except TooManyNamesError:
+            code = "too_many_columns"
+        if code is None and self._outside.repeated:
+            code = "duplicate_field"
         if code is not None:
             row_no = self._line if code == "invalid_json" and not source else 0
             raise DatasetFileError(code, row_no or None)
@@ -234,7 +240,8 @@ class _FileReader:
                 return window.char() in ("\n", "")
 
     def _skip(self) -> None:
-        skip_value(self._window)
+        """Move past a value outside the records."""
+        skip_value(self._window, self._outside)
 
     def _document(self, source: Sequence[str | int]) -> Iterator[SourceRecord | RecordProblem]:
         """Read the records at ``source`` in the value at the window, then the rest of it."""
@@ -245,11 +252,8 @@ class _FileReader:
             self._skip()
             raise DatasetFileError("record_source_missing")
         yield from self._records()
-        repeated = False
         for step in reversed(source):
-            repeated = self._leave(step) or repeated
-        if repeated:
-            raise DatasetFileError("duplicate_field")
+            self._leave(step)
 
     def _enter(self, position: int) -> bool:
         """Move to the value at ``position`` of the array; return whether there is one."""
@@ -276,37 +280,25 @@ class _FileReader:
         window.pos += 1
         if window.peek() == "}":
             return False
-        while not self._is_key(key):
+        self._outside.enter()
+        while skip_name(window, self._outside) != key:
             self._skip()
             if window.peek() == "}":
                 return False
             window.expect(",")
         return True
 
-    def _is_key(self, key: str) -> bool:
-        """Move past the key at the window and its colon; return whether it is ``key``."""
+    def _leave(self, step: str | int) -> None:
+        """Move past the rest of an entered container."""
         window = self._window
-        if window.peek() != '"':
-            raise JsonSyntaxError
-        longest = 12 * len(key) + 2  # two escapes for one character, and the quotes
-        while len(window.text) - window.pos < longest and window.more():
-            pass
-        name = read_string(window.text, window.pos)
-        window.skip_string()
-        window.expect(":")
-        return name is not None and name == key
-
-    def _leave(self, step: str | int) -> bool:
-        """Move past the rest of an entered container; return whether ``step`` came again."""
-        window = self._window
-        repeated = False
         while window.peek() == ",":
             window.pos += 1
             if isinstance(step, str):
-                repeated = self._is_key(step) or repeated
+                skip_name(window, self._outside)
             self._skip()
         window.expect("}" if isinstance(step, str) else "]")
-        return repeated
+        if isinstance(step, str):
+            self._outside.leave()
 
     def _records(self) -> Iterator[SourceRecord | RecordProblem]:
         """Read the array at the window, one item at a time."""

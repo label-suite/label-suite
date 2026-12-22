@@ -3,15 +3,27 @@
 ``TextWindow`` decodes a byte stream piece by piece and keeps only the text from its current
 position on, so a file of any size is read in constant memory. ``skip_value`` moves past one
 JSON value of any size without building it: the reader uses it for everything outside the
-records and for a record it has to refuse. Neither ever puts file content in an exception.
+records and for a record it has to refuse. Outside the records it also notices a repeated
+name (``json_names``). Neither ever puts file content in an exception.
 """
 
 import json
 import re
 from codecs import getincrementaldecoder
-from typing import BinaryIO
+from collections.abc import Callable
+from contextlib import suppress
+from typing import BinaryIO, cast
 
-__all__ = ["JsonSyntaxError", "NotUtf8Error", "TextWindow", "match_end", "skip_value"]
+from app.modules.dataset.json_names import OpenNames
+
+__all__ = [
+    "JsonSyntaxError",
+    "NotUtf8Error",
+    "TextWindow",
+    "match_end",
+    "skip_name",
+    "skip_value",
+]
 
 _MAX_SKIPPED_NESTING = 1_000_000
 """How deep skipped content may nest. A record within its size limit cannot reach it."""
@@ -45,7 +57,19 @@ def _refuse(_constant: str) -> object:
     raise ValueError
 
 
+class _RepeatedNameError(Exception):
+    """An object in the scanned value has the same name twice."""
+
+
+def _unique(pairs: list[tuple[str, object]]) -> None:
+    if len({name for name, _ in pairs}) != len(pairs):
+        raise _RepeatedNameError
+
+
 _scan = json.JSONDecoder(parse_constant=_refuse).raw_decode
+_scan_unique = json.JSONDecoder(parse_constant=_refuse, object_pairs_hook=_unique).raw_decode
+# Part of the standard library that is missing from its type stubs.
+_scan_name = cast(Callable[[str, int, bool], tuple[str, int]], vars(json.decoder)["scanstring"])
 
 
 def match_end(pattern: re.Pattern[str], text: str, pos: int) -> int:
@@ -144,7 +168,7 @@ class TextWindow:
         self.pos = match_end(self._run, self.text, self.pos)
         return self.text.count(",", start, self.pos)
 
-    def skip_container(self) -> bool:
+    def skip_container(self, names: OpenNames | None) -> bool:
         """Move past an array or object that is whole in the window; return whether it was.
 
         A failed attempt is not repeated before the text held now is used up, so the file
@@ -152,10 +176,14 @@ class TextWindow:
         """
         if self._dropped + self.pos < self._scan_from:
             return False
-        try:
-            _, end = _scan(self.text, self.pos)
-        except (ValueError, RecursionError):
-            end = -1
+        end = -1
+        with suppress(ValueError, RecursionError):
+            try:
+                _, end = (_scan if names is None else _scan_unique)(self.text, self.pos)
+            except _RepeatedNameError:
+                _, end = _scan(self.text, self.pos)
+                if names is not None:
+                    names.repeated = True
         if end < 0 or (self._space is _LINE[0] and "\n" in self.text[self.pos : end]):
             self._scan_from = self._dropped + len(self.text)
             return False
@@ -226,11 +254,38 @@ def _skip_number(window: TextWindow, constants: bool) -> None:
         window.skip_digits()
 
 
-def _skip_key(window: TextWindow) -> None:
+def skip_name(window: TextWindow, names: OpenNames | None) -> str | None:
+    """Move past the name of a member and its colon.
+
+    Args:
+        window: Positioned before the name.
+        names: Where to note it; ``None`` does not decode it.
+
+    Returns:
+        The name, or ``None`` without ``names``.
+
+    Raises:
+        JsonSyntaxError: There is no name, or no colon after it.
+        TooManyNamesError: The names of the open objects are over their limit.
+    """
     if window.peek() != '"':
         raise JsonSyntaxError
+    name = None if names is None else _whole_string(window, names.limit)
     window.skip_string()
     window.expect(":")
+    if names is not None:
+        names.add(name)
+    return name
+
+
+def _whole_string(window: TextWindow, limit: int) -> str | None:
+    """Decode the string at the window; ``None`` when it is broken or longer than ``limit``."""
+    while True:
+        # The error is the ``json`` module's and holds the text, so it ends here.
+        with suppress(ValueError):
+            return _scan_name(window.text, window.pos + 1, True)[0]
+        if len(window.text) - window.pos > _LONGEST_ESCAPE * limit or not window.more():
+            return None
 
 
 def _skip_scalar(window: TextWindow, first: str, constants: bool) -> None:
@@ -242,35 +297,40 @@ def _skip_scalar(window: TextWindow, first: str, constants: bool) -> None:
         window.skip_word(("true", "false", "null", *(("NaN", "Infinity") if constants else ())))
 
 
-def _close(window: TextWindow, stack: bytearray) -> bool:
+def _close(window: TextWindow, stack: bytearray, names: OpenNames | None) -> bool:
     """Move past closing brackets up to the next value; return whether one follows."""
     while stack:
         following = window.peek()
         if following == ",":
             window.pos += 1
             if stack[-1]:
-                _skip_key(window)
+                skip_name(window, names)
             else:
                 window.skip_run()
             return True
         if following != ("}" if stack[-1] else "]"):
             raise JsonSyntaxError
         window.pos += 1
-        stack.pop()
+        if stack.pop() and names is not None:
+            names.leave()
     return False
 
 
-def skip_value(window: TextWindow, *, constants: bool = False) -> None:
+def skip_value(
+    window: TextWindow, names: OpenNames | None = None, *, constants: bool = False
+) -> None:
     """Move past one JSON value, checking only its grammar.
 
     Args:
         window: Positioned before the value; ends right after it.
+        names: Notes a name that an object inside the value repeats; ``None`` does not look.
         constants: Accept ``NaN``, ``Infinity`` and ``-Infinity``, for a value that is refused
             under a code of its own.
 
     Raises:
         JsonSyntaxError: The value is not JSON, or nests deeper than anything readable.
         NotUtf8Error: The bytes are not UTF-8.
+        TooManyNamesError: The names of the open objects are over their limit.
     """
     stack = bytearray()  # one byte per open container: 1 for an object, 0 for an array
     following = True
@@ -278,7 +338,7 @@ def skip_value(window: TextWindow, *, constants: bool = False) -> None:
         first = window.peek()
         if first not in ("[", "{"):
             _skip_scalar(window, first, constants)
-        elif not window.skip_container():
+        elif not window.skip_container(names):
             window.pos += 1
             is_object = first == "{"
             if window.peek() == ("}" if is_object else "]"):
@@ -288,6 +348,8 @@ def skip_value(window: TextWindow, *, constants: bool = False) -> None:
                     raise JsonSyntaxError
                 stack.append(is_object)
                 if is_object:
-                    _skip_key(window)
+                    if names is not None:
+                        names.enter()
+                    skip_name(window, names)
                 continue
-        following = _close(window, stack)
+        following = _close(window, stack, names)
