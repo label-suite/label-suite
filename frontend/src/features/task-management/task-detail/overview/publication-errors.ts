@@ -22,7 +22,7 @@ import {
   reviewerGap,
   type Translate,
 } from "./next-step-conditions";
-import { latestRound, type OverviewText } from "./overview-model";
+import { isAtRound, latestRound, type OverviewText, type SeenRound } from "./overview-model";
 
 /** One of the three revision note fields. */
 export type NoteField = keyof TaskRevisionNotes;
@@ -206,15 +206,15 @@ export function noteErrorText(error: NoteError, length: number, t: Translate): s
  * yes, unless access is gone or the task is known to have moved on from the
  * round they are for.
  *
- * @param round The latest round the publication was sent with.
+ * @param seen The cycle and the latest round the publication was sent with.
  * @param overview The overview read again after the failure; null when that read failed.
  */
 export function keepsRevisionNotes(
   failure: PublicationFailure,
-  round: number | null,
+  seen: SeenRound,
   overview: TaskOverviewData | null,
 ): boolean {
   if (failure.kind === "accessLoss") return false;
   if (failure.kind !== "changed" || overview === null) return true;
-  return overview.status === "waiting_iaa_confirmation" && overview.currentRoundNo === round;
+  return overview.status === "waiting_iaa_confirmation" && isAtRound(overview, seen);
 }

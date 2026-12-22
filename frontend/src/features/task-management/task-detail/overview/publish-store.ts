@@ -24,6 +24,8 @@ export interface PublishSteps extends ConfirmedPublication {
   step: "confirm" | "notes";
   /** Whether it needs revision notes. */
   notesRequired: boolean;
+  /** The cycle when the button was pressed; null for a draft. */
+  cycleNo: number | null;
   /** The latest round when the button was pressed. */
   latestRoundNo: number | null;
 }

@@ -42,7 +42,7 @@ import {
 } from "./publish-store";
 import { readTaskAndOverview, recheckSession } from "./read-together";
 
-/** What is published: the kind, the latest round on screen and the revision notes. */
+/** What is published: the kind, the cycle and the latest round on screen and the revision notes. */
 export type PublishRequest = TaskPublicationCreate;
 
 /** How one send ended. */

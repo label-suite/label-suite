@@ -83,7 +83,11 @@ import type {
   TaskBasicInfoUpdate,
   TaskCreatedDataResponse,
   TaskCreationOptionsDataResponse,
+  TaskCycleClosureCreate,
+  TaskCycleClosureDataResponse,
   TaskDetailDataResponse,
+  TaskIaaRetryCreate,
+  TaskIaaRetryDataResponse,
   TaskInvitationAcceptanceCreate,
   TaskInvitationAcceptanceDataResponse,
   TaskLabelConfigUpdate,
@@ -3915,6 +3919,89 @@ export const useCreateTaskBasicInfoImpact = <TError = ErrorType<ErrorResponse>,
     }
 
 /**
+ * Send a task back to draft, or mark it completed.
+ *
+ * Only the task's project leaders may do either. A task awaiting confirmation goes back to
+ * draft whatever its agreement is; nothing that was published or annotated is deleted. A
+ * task in its official run is completed when every condition is met; the ones that are not
+ * are reported at once. A cycle, a round or a status that is no longer the task's current
+ * one is a conflict, and so is the same request sent twice.
+ * @summary Create Task Cycle Closure
+ */
+export const createTaskCycleClosure = (
+    taskId: string,
+    taskCycleClosureCreate: BodyType<TaskCycleClosureCreate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskCycleClosureDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-cycle-closures`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: taskCycleClosureCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskCycleClosureMutationKey = () => ['createTaskCycleClosure'] as const;
+
+export const getCreateTaskCycleClosureMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskCycleClosure>>, TError,CreateTaskCycleClosureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskCycleClosure>>, TError,CreateTaskCycleClosureMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskCycleClosureMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskCycleClosure>>, CreateTaskCycleClosureMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  createTaskCycleClosure(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskCycleClosureMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskCycleClosure>>>
+    export type CreateTaskCycleClosureMutationBody = BodyType<TaskCycleClosureCreate>
+    export type CreateTaskCycleClosureMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskCycleClosureMutationVariables = {taskId: string;data: BodyType<TaskCycleClosureCreate>}
+
+    /**
+ * Send a task back to draft, or mark it completed.
+ *
+ * Only the task's project leaders may do either. A task awaiting confirmation goes back to
+ * draft whatever its agreement is; nothing that was published or annotated is deleted. A
+ * task in its official run is completed when every condition is met; the ones that are not
+ * are reported at once. A cycle, a round or a status that is no longer the task's current
+ * one is a conflict, and so is the same request sent twice.
+ * @summary Create Task Cycle Closure
+ */
+export const useCreateTaskCycleClosure = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskCycleClosure>>, TError,CreateTaskCycleClosureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskCycleClosure>>,
+        TError,
+        CreateTaskCycleClosureMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskCycleClosureMutationOptions(options), queryClient);
+    }
+
+/**
  * Save a task's guideline: both groups' text and attachments, and whether it is shown.
  *
  * Only callers who may edit the task's settings may save, while the task is a draft or
@@ -4154,6 +4241,87 @@ export function useGetTaskGuidelineAttachment<TData = Awaited<ReturnType<typeof 
 
 
 
+
+/**
+ * Compute the agreement of a task's last ended round again.
+ *
+ * Only the task's project leaders may retry, and only a round whose computation failed.
+ * The task's status does not change. Another round, or one that has not failed, is a
+ * conflict. When the computing service cannot be reached the request still succeeds, says
+ * that nothing was queued, and the round has failed again.
+ * @summary Create Task Iaa Retry
+ */
+export const createTaskIaaRetry = (
+    taskId: string,
+    taskIaaRetryCreate: BodyType<TaskIaaRetryCreate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskIaaRetryDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-iaa-retries`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: taskIaaRetryCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskIaaRetryMutationKey = () => ['createTaskIaaRetry'] as const;
+
+export const getCreateTaskIaaRetryMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskIaaRetry>>, TError,CreateTaskIaaRetryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskIaaRetry>>, TError,CreateTaskIaaRetryMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskIaaRetryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskIaaRetry>>, CreateTaskIaaRetryMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  createTaskIaaRetry(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskIaaRetryMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskIaaRetry>>>
+    export type CreateTaskIaaRetryMutationBody = BodyType<TaskIaaRetryCreate>
+    export type CreateTaskIaaRetryMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskIaaRetryMutationVariables = {taskId: string;data: BodyType<TaskIaaRetryCreate>}
+
+    /**
+ * Compute the agreement of a task's last ended round again.
+ *
+ * Only the task's project leaders may retry, and only a round whose computation failed.
+ * The task's status does not change. Another round, or one that has not failed, is a
+ * conflict. When the computing service cannot be reached the request still succeeds, says
+ * that nothing was queued, and the round has failed again.
+ * @summary Create Task Iaa Retry
+ */
+export const useCreateTaskIaaRetry = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskIaaRetry>>, TError,CreateTaskIaaRetryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskIaaRetry>>,
+        TError,
+        CreateTaskIaaRetryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskIaaRetryMutationOptions(options), queryClient);
+    }
 
 /**
  * Save a draft task's label settings: the whole configuration and its file name.
@@ -5030,12 +5198,13 @@ export const useDeleteTaskMembership = <TError = ErrorType<ErrorResponse>,
     }
 
 /**
- * Return a task's dry-run rounds, its item counts and what can be published next.
+ * Return a task's cycles and dry-run rounds, its item counts and what comes next.
  *
- * Only callers who may view the task's details get it, in any task status. What can be
- * published, with every condition and whether it is met, is returned to the task's
- * project leaders only. A task that does not exist, is archived or that the caller holds
- * no role in is reported as not found.
+ * Only callers who may view the task's details get it, in any task status. What is left of
+ * the work in progress and what can be published, with every condition and whether it is
+ * met, are returned to the task's project leaders only. Reading never moves the task on.
+ * The names of the output types follow the request's language. A task that does
+ * not exist, is archived or that the caller holds no role in is reported as not found.
  * @summary Get Task Overview
  */
 export const getTaskOverview = (
@@ -5083,12 +5252,13 @@ export type GetTaskOverviewQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * Return a task's dry-run rounds, its item counts and what can be published next.
+ * Return a task's cycles and dry-run rounds, its item counts and what comes next.
  *
- * Only callers who may view the task's details get it, in any task status. What can be
- * published, with every condition and whether it is met, is returned to the task's
- * project leaders only. A task that does not exist, is archived or that the caller holds
- * no role in is reported as not found.
+ * Only callers who may view the task's details get it, in any task status. What is left of
+ * the work in progress and what can be published, with every condition and whether it is
+ * met, are returned to the task's project leaders only. Reading never moves the task on.
+ * The names of the output types follow the request's language. A task that does
+ * not exist, is archived or that the caller holds no role in is reported as not found.
  * @summary Get Task Overview
  */
 export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -5102,12 +5272,13 @@ export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOver
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return a task's dry-run rounds, its item counts and what can be published next.
+ * Return a task's cycles and dry-run rounds, its item counts and what comes next.
  *
- * Only callers who may view the task's details get it, in any task status. What can be
- * published, with every condition and whether it is met, is returned to the task's
- * project leaders only. A task that does not exist, is archived or that the caller holds
- * no role in is reported as not found.
+ * Only callers who may view the task's details get it, in any task status. What is left of
+ * the work in progress and what can be published, with every condition and whether it is
+ * met, are returned to the task's project leaders only. Reading never moves the task on.
+ * The names of the output types follow the request's language. A task that does
+ * not exist, is archived or that the caller holds no role in is reported as not found.
  * @summary Get Task Overview
  */
 export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -5121,12 +5292,13 @@ export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOver
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return a task's dry-run rounds, its item counts and what can be published next.
+ * Return a task's cycles and dry-run rounds, its item counts and what comes next.
  *
- * Only callers who may view the task's details get it, in any task status. What can be
- * published, with every condition and whether it is met, is returned to the task's
- * project leaders only. A task that does not exist, is archived or that the caller holds
- * no role in is reported as not found.
+ * Only callers who may view the task's details get it, in any task status. What is left of
+ * the work in progress and what can be published, with every condition and whether it is
+ * met, are returned to the task's project leaders only. Reading never moves the task on.
+ * The names of the output types follow the request's language. A task that does
+ * not exist, is archived or that the caller holds no role in is reported as not found.
  * @summary Get Task Overview
  */
 export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -5134,12 +5306,13 @@ export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOver
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return a task's dry-run rounds, its item counts and what can be published next.
+ * Return a task's cycles and dry-run rounds, its item counts and what comes next.
  *
- * Only callers who may view the task's details get it, in any task status. What can be
- * published, with every condition and whether it is met, is returned to the task's
- * project leaders only. A task that does not exist, is archived or that the caller holds
- * no role in is reported as not found.
+ * Only callers who may view the task's details get it, in any task status. What is left of
+ * the work in progress and what can be published, with every condition and whether it is
+ * met, are returned to the task's project leaders only. Reading never moves the task on.
+ * The names of the output types follow the request's language. A task that does
+ * not exist, is archived or that the caller holds no role in is reported as not found.
  * @summary Get Task Overview
  */
 export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -5167,7 +5340,7 @@ export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOver
  * the drawn items, their assignments and the task's new status. Every condition that is
  * not met is reported at once. Sending the same request again under the same key returns
  * what it published without writing anything; other content under the same key is a
- * conflict, and so is a latest round that is no longer the task's latest.
+ * conflict, and so is a cycle or a latest round that is no longer the task's current one.
  * @summary Create Task Publication
  */
 export const createTaskPublication = (
@@ -5230,7 +5403,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * the drawn items, their assignments and the task's new status. Every condition that is
  * not met is reported at once. Sending the same request again under the same key returns
  * what it published without writing anything; other content under the same key is a
- * conflict, and so is a latest round that is no longer the task's latest.
+ * conflict, and so is a cycle or a latest round that is no longer the task's current one.
  * @summary Create Task Publication
  */
 export const useCreateTaskPublication = <TError = ErrorType<ErrorResponse>,

@@ -321,8 +321,9 @@ describe("noteErrorText", () => {
 });
 
 describe("keepsRevisionNotes", () => {
+  const R1_SEEN = { cycleNo: 1, latestRoundNo: 1 };
   const kept = (error: unknown, overview: TaskOverviewData) =>
-    keepsRevisionNotes(classifyPublicationError(error), 1, overview);
+    keepsRevisionNotes(classifyPublicationError(error), R1_SEEN, overview);
   const CONFLICT = http(409, "TASK_PUBLICATION_CONFLICT");
 
   it("keeps the dialog after a refusal and after no result", () => {
@@ -336,8 +337,14 @@ describe("keepsRevisionNotes", () => {
     expect(kept(CONFLICT, waitingOverview({ currentRoundNo: 2 }))).toBe(false);
   });
 
+  it("停在前一輪的畫面不能發布: the notes for R1 of cycle 1 are not for R1 of cycle 2", () => {
+    const next = roundData({ cycleNo: 2 });
+    const overview = waitingOverview({ currentCycleNo: 2, rounds: [roundData(), next] });
+    expect(kept(CONFLICT, overview)).toBe(false);
+  });
+
   it("keeps it when nobody could read whether the task moved on", () => {
-    expect(keepsRevisionNotes(classifyPublicationError(CONFLICT), 1, null)).toBe(true);
+    expect(keepsRevisionNotes(classifyPublicationError(CONFLICT), R1_SEEN, null)).toBe(true);
   });
 
   it("closes it when access is lost", () => {

@@ -104,7 +104,11 @@ async def test_the_same_key_with_other_content_is_a_conflict(
     await published(task, next_round(1), key=key)
     before = await _state(audit_db, task.id)
 
-    for body in (next_round(1, notes("CANARY-note")), official(1)):
+    for body in (
+        next_round(1, notes("CANARY-note")),
+        next_round(1, cycle=2),
+        official(1),
+    ):
         response = await send_publication(task.leader, task.id, body, key=key)
         assert assert_status(response, 409, "TASK_PUBLICATION_CONFLICT")["errors"] is None
         assert "CANARY-note" not in response.text
@@ -148,7 +152,7 @@ async def test_the_status_must_allow_the_publication(
         await add_trial_round(audit_db, task.id, ended=True, iaa_status="done")
         latest = 1
     before = await _state(audit_db, task.id)
-    body = {"kind": kind, "latestRoundNo": latest, "revisionNotes": None}
+    body = {"kind": kind, "cycleNo": latest, "latestRoundNo": latest, "revisionNotes": None}
 
     response = await send_publication(task.leader, task.id, body)
 
@@ -173,6 +177,45 @@ async def test_a_page_that_shows_another_round_does_not_publish(
         assert_status(response, 409, "TASK_PUBLICATION_STATE_CHANGED")
 
     assert await _state(audit_db, task.id) == before
+
+
+async def test_a_page_of_an_earlier_cycle_does_not_publish(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """Scenario: 停在前一輪的畫面不能發布: both cycles have an R1, so the cycle has to tell."""
+    task = await add_ready_task(audit_client, audit_db)
+    await published(task)
+    await end_round(audit_db, task.id)
+    await close_current_cycle(audit_db, task.id)
+    await published(task)
+    await end_round(audit_db, task.id)
+    before = await _state(audit_db, task.id)
+
+    for cycle in (1, 3, None):
+        for body in (next_round(1), official(1)):
+            response = await send_publication(task.leader, task.id, {**body, "cycleNo": cycle})
+            assert_status(response, 409, "TASK_PUBLICATION_STATE_CHANGED")
+
+    assert await _state(audit_db, task.id) == before
+    assert (await published(task, next_round(1, cycle=2)))["cycleNo"] == 2
+
+
+async def test_a_task_back_in_draft_publishes_the_first_round_of_a_new_cycle(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """Scenario: 退回過的草稿發布第一個回合."""
+    task = await add_ready_task(audit_client, audit_db)
+    await published(task)
+    await end_round(audit_db, task.id)
+    await close_current_cycle(audit_db, task.id)
+    before = await _state(audit_db, task.id)
+
+    stale = await send_publication(task.leader, task.id, {**FIRST_ROUND, "cycleNo": 1})
+
+    assert_status(stale, 409, "TASK_PUBLICATION_STATE_CHANGED")
+    assert await _state(audit_db, task.id) == before
+    data = await published(task)
+    assert (data["cycleNo"], data["roundNo"]) == (2, 1)
 
 
 async def test_a_draft_has_no_latest_round(

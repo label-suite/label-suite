@@ -1845,6 +1845,75 @@ export interface TaskCreatorData {
   name: string | null;
 }
 
+export type TaskCycleClosureCreateKind = typeof TaskCycleClosureCreateKind[keyof typeof TaskCycleClosureCreateKind];
+
+
+export const TaskCycleClosureCreateKind = {
+  returned_to_draft: 'returned_to_draft',
+  completed: 'completed',
+} as const;
+
+/**
+ * Closing the task's current cycle; every field is required.
+ *
+ * Attributes:
+ *     kind: Send the task back to draft, or mark it completed.
+ *     cycle_no: The task's current cycle as the caller last read it.
+ *     round_no: The latest round of that cycle as the caller last read it.
+ *     reason: Why the task goes back to draft; an empty text when none is given, and
+ *         always when completing.
+ */
+export interface TaskCycleClosureCreate {
+  cycleNo: number;
+  kind: TaskCycleClosureCreateKind;
+  reason: string;
+  roundNo: number;
+}
+
+export type TaskCycleClosureDataKind = typeof TaskCycleClosureDataKind[keyof typeof TaskCycleClosureDataKind];
+
+
+export const TaskCycleClosureDataKind = {
+  returned_to_draft: 'returned_to_draft',
+  completed: 'completed',
+} as const;
+
+export type TaskCycleClosureDataStatus = typeof TaskCycleClosureDataStatus[keyof typeof TaskCycleClosureDataStatus];
+
+
+export const TaskCycleClosureDataStatus = {
+  draft: 'draft',
+  dry_run_in_progress: 'dry_run_in_progress',
+  waiting_iaa_confirmation: 'waiting_iaa_confirmation',
+  official_run_in_progress: 'official_run_in_progress',
+  completed: 'completed',
+} as const;
+
+/**
+ * What closing a cycle did.
+ *
+ * Attributes:
+ *     kind: Which of the two was done.
+ *     cycle_no: The cycle that was closed.
+ *     status: The task's new status.
+ *     closed_at: When the cycle was closed (UTC).
+ */
+export interface TaskCycleClosureData {
+  closedAt: string;
+  cycleNo: number;
+  kind: TaskCycleClosureDataKind;
+  status: TaskCycleClosureDataStatus;
+}
+
+export interface TaskCycleClosureDataResponse {
+  code: string;
+  data: TaskCycleClosureData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
 export type TaskDetailDataAnnotationStage = typeof TaskDetailDataAnnotationStage[keyof typeof TaskDetailDataAnnotationStage] | null;
 
 
@@ -1989,6 +2058,42 @@ export interface TaskGuidelineFields {
      * @maxLength 64
      */
   revision: string;
+}
+
+/**
+ * Computing a round's agreement again; every field is required.
+ *
+ * Attributes:
+ *     cycle_no: The cycle of the round.
+ *     round_no: The round, which must be the last one that ended.
+ */
+export interface TaskIaaRetryCreate {
+  cycleNo: number;
+  roundNo: number;
+}
+
+/**
+ * What a retry did.
+ *
+ * Attributes:
+ *     cycle_no: The cycle of the round.
+ *     round_no: The round.
+ *     queued: Whether the computation was handed over; ``False`` when the computing
+ *         service could not be reached and the round has failed again.
+ */
+export interface TaskIaaRetryData {
+  cycleNo: number;
+  queued: boolean;
+  roundNo: number;
+}
+
+export interface TaskIaaRetryDataResponse {
+  code: string;
+  data: TaskIaaRetryData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
 }
 
 /**
@@ -2436,6 +2541,40 @@ export interface TaskMembershipStatusUpdate {
   status: TaskMembershipStatusUpdateStatus;
 }
 
+export type TaskOutputAgreementDataStatus = typeof TaskOutputAgreementDataStatus[keyof typeof TaskOutputAgreementDataStatus];
+
+
+export const TaskOutputAgreementDataStatus = {
+  computed: 'computed',
+  uncomputable: 'uncomputable',
+  not_measured: 'not_measured',
+} as const;
+
+/**
+ * One output type's agreement in one round.
+ *
+ * Attributes:
+ *     output_type: The output type's key.
+ *     name: Its name in the request's language; its key once the platform no longer
+ *         lists the type.
+ *     status: Whether there is a value, and why not.
+ *     value: The value as computed, not rounded; ``None`` unless ``status`` is
+ *         ``computed``.
+ *     std: The standard deviation of the agreement between pairs of annotators, or
+ *         ``None`` when there is none.
+ *     threshold: The target threshold when the round was published; ``None`` without one.
+ *     met: Whether the value reaches the threshold; ``None`` unless there are both.
+ */
+export interface TaskOutputAgreementData {
+  met: boolean | null;
+  name: string;
+  outputType: string;
+  status: TaskOutputAgreementDataStatus;
+  std: number | null;
+  threshold: number | null;
+  value: number | null;
+}
+
 /**
  * The platform's output-type catalog in the request's language; no task data.
  *
@@ -2465,6 +2604,71 @@ export const TaskOverviewDataStatus = {
   official_run_in_progress: 'official_run_in_progress',
   completed: 'completed',
 } as const;
+
+export type TaskRunCycleDataCloseReason = typeof TaskRunCycleDataCloseReason[keyof typeof TaskRunCycleDataCloseReason] | null;
+
+
+export const TaskRunCycleDataCloseReason = {
+  returned_to_draft: 'returned_to_draft',
+  completed: 'completed',
+} as const;
+
+/**
+ * One publication cycle and how it ended.
+ *
+ * Attributes:
+ *     cycle_no: Its number within the task, from 1.
+ *     closed_at: When it was closed (UTC); ``None`` while it is open.
+ *     close_reason: How it was closed; ``None`` while it is open.
+ *     rejection_reason: Why the task went back to draft, as the project leader wrote it;
+ *         empty when no reason was given, ``None`` when it did not go back to draft.
+ */
+export interface TaskRunCycleData {
+  closeReason: TaskRunCycleDataCloseReason;
+  closedAt: string | null;
+  cycleNo: number;
+  rejectionReason: string | null;
+}
+
+export type TaskProgressConditionDataKey = typeof TaskProgressConditionDataKey[keyof typeof TaskProgressConditionDataKey];
+
+
+export const TaskProgressConditionDataKey = {
+  assignedWork: 'assignedWork',
+  submittedWork: 'submittedWork',
+  reviewsFinalized: 'reviewsFinalized',
+  disputesResolved: 'disputesResolved',
+  exceptionsResolved: 'exceptionsResolved',
+  qualityReady: 'qualityReady',
+} as const;
+
+/**
+ * One condition of ending what is running now, met or not.
+ *
+ * Attributes:
+ *     key: Which condition it is.
+ *     met: Whether it holds now.
+ *     actual: How much is left; ``None`` when that is unknown, when there is nothing to
+ *         review yet, and always for ``qualityReady``.
+ */
+export interface TaskProgressConditionData {
+  actual: number | null;
+  key: TaskProgressConditionDataKey;
+  met: boolean;
+}
+
+/**
+ * What is left of the running dry-run round or of the official run.
+ *
+ * Attributes:
+ *     can_complete: Whether every condition is met. A dry-run round ends by itself; an
+ *         official run ends when a project leader completes the task.
+ *     conditions: Every condition in a fixed order, the met ones included.
+ */
+export interface TaskRunProgressData {
+  canComplete: boolean;
+  conditions: TaskProgressConditionData[];
+}
 
 export type TaskPublicationConditionDataKey = typeof TaskPublicationConditionDataKey[keyof typeof TaskPublicationConditionDataKey];
 
@@ -2524,6 +2728,32 @@ export interface TaskPublicationOptionData {
   revisionNotesRequired: boolean;
 }
 
+export type TaskRoundAgreementDataResult = typeof TaskRoundAgreementDataResult[keyof typeof TaskRoundAgreementDataResult];
+
+
+export const TaskRoundAgreementDataResult = {
+  passed: 'passed',
+  failed: 'failed',
+  undetermined: 'undetermined',
+} as const;
+
+/**
+ * What the agreement of a computed round says.
+ *
+ * Attributes:
+ *     result: Passed, failed, or not determined.
+ *     met_count: How many output types reach their threshold.
+ *     threshold_count: How many output types have a threshold, the ones without a value
+ *         included.
+ *     outputs: Every output type the round's cycle froze, in the settings' order.
+ */
+export interface TaskRoundAgreementData {
+  metCount: number;
+  outputs: TaskOutputAgreementData[];
+  result: TaskRoundAgreementDataResult;
+  thresholdCount: number;
+}
+
 export type TaskTrialRoundDataIaaStatus = typeof TaskTrialRoundDataIaaStatus[keyof typeof TaskTrialRoundDataIaaStatus] | null;
 
 
@@ -2543,10 +2773,12 @@ export const TaskTrialRoundDataIaaStatus = {
  *     item_count: How many items it drew.
  *     annotators_per_item: How many annotators each item was assigned to.
  *     completed_at: When it ended (UTC); ``None`` while it is still being annotated.
- *     iaa_status: How far its agreement is; ``None`` until the round ends. It says
- *         neither the value nor whether a threshold was met.
+ *     iaa_status: How far its agreement is; ``None`` until the round ends.
+ *     agreement: The agreement of each output type and whether the round passed; ``None``
+ *         until it was computed, with or without a value.
  */
 export interface TaskTrialRoundData {
+  agreement: TaskRoundAgreementData | null;
   annotatorsPerItem: number;
   completedAt: string | null;
   cycleNo: number;
@@ -2556,7 +2788,7 @@ export interface TaskTrialRoundData {
 }
 
 /**
- * A task's rounds, its item counts and what can be published next.
+ * A task's cycles and rounds, its item counts and what comes next.
  *
  * Attributes:
  *     status: The task status.
@@ -2570,7 +2802,11 @@ export interface TaskTrialRoundData {
  *         for a draft.
  *     official_pool_item_count: How many items the rounds left for the official run;
  *         ``None`` for a draft or without a dataset.
+ *     cycles: Every publication cycle, the oldest first; empty before the first
+ *         publication.
  *     rounds: Every round, earlier cycles included, by cycle and round number.
+ *     progress: What is left of the dry-run round or the official run in progress, for a
+ *         caller who leads the task; ``None`` for everyone else and in any other status.
  *     publications: What can be published now, for a caller who leads the task; ``None``
  *         for everyone else. A draft has one entry, a task awaiting confirmation has the
  *         official run and then the next round, and any other status has none.
@@ -2578,8 +2814,10 @@ export interface TaskTrialRoundData {
 export interface TaskOverviewData {
   currentCycleNo: number | null;
   currentRoundNo: number | null;
+  cycles: TaskRunCycleData[];
   nextRoundNo: number | null;
   officialPoolItemCount: number | null;
+  progress: TaskRunProgressData | null;
   publications: TaskPublicationOptionData[] | null;
   rounds: TaskTrialRoundData[];
   status: TaskOverviewDataStatus;
@@ -2625,12 +2863,16 @@ export interface TaskRevisionNotes {
  *
  * Attributes:
  *     kind: Publish the next dry-run round, or start the official run.
- *     latest_round_no: The task's latest round as the caller last read it, or ``None``
- *         for a draft.
+ *     cycle_no: The task's current cycle as the caller last read it, or ``None`` for a
+ *         draft, even one that had cycles before. Every cycle starts from round 1, so
+ *         the round alone would not tell a stale page.
+ *     latest_round_no: The latest round of that cycle as the caller last read it, or
+ *         ``None`` for a draft.
  *     revision_notes: The notes a second or later round needs; ``None`` for the first
  *         round and the official run.
  */
 export interface TaskPublicationCreate {
+  cycleNo: number | null;
   kind: TaskPublicationCreateKind;
   latestRoundNo: number | null;
   revisionNotes: TaskRevisionNotes | null;

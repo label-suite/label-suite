@@ -38,6 +38,7 @@ export function roundData(overrides: Partial<TaskTrialRoundData> = {}): TaskTria
     annotatorsPerItem: 3,
     completedAt: "2026-12-20T08:00:00.000Z",
     iaaStatus: "uncomputable",
+    agreement: null,
     ...overrides,
   };
 }
@@ -151,7 +152,9 @@ export function draftOverview(overrides: Partial<TaskOverviewData> = {}): TaskOv
     totalItemCount: 100,
     usedTrialItemCount: null,
     officialPoolItemCount: null,
+    cycles: [],
     rounds: [],
+    progress: null,
     publications: [draftOption()],
     ...overrides,
   };
@@ -167,7 +170,9 @@ export function waitingOverview(overrides: Partial<TaskOverviewData> = {}): Task
     totalItemCount: 100,
     usedTrialItemCount: 20,
     officialPoolItemCount: 80,
+    cycles: [{ cycleNo: 1, closedAt: null, closeReason: null, rejectionReason: null }],
     rounds: [roundData()],
+    progress: null,
     publications: [officialOption(), nextRoundOption()],
     ...overrides,
   };

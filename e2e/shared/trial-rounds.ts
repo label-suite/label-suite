@@ -148,13 +148,14 @@ async function publish(
   kind: "dry_run" | "official_run",
   findings = NOTES.priorRoundFindings,
 ): Promise<void> {
-  const { currentRoundNo } = await readOverview(page, taskId);
+  const { currentCycleNo, currentRoundNo } = await readOverview(page, taskId);
   await write(
     page,
     "POST",
     `/api/v1/tasks/${taskId}/task-publications`,
     {
       kind,
+      cycleNo: currentCycleNo,
       latestRoundNo: currentRoundNo,
       revisionNotes:
         kind === "dry_run" && currentRoundNo !== null

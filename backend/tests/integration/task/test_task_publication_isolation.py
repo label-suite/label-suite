@@ -284,7 +284,9 @@ async def test_a_refusal_and_a_repeat_write_no_record(
     repeated = await send_publication(task.leader, task.id, key=key)
     await end_round(audit_db, task.id)
     invalid = await send_publication(
-        task.leader, task.id, {"kind": "dry_run", "latestRoundNo": 1, "revisionNotes": None}
+        task.leader,
+        task.id,
+        {"kind": "dry_run", "cycleNo": 1, "latestRoundNo": 1, "revisionNotes": None},
     )
 
     assert [r.status_code for r in (refused, repeated, invalid)] == [409, 200, 400]

@@ -126,7 +126,7 @@ async function callBoth(page: Page, taskId: string): Promise<[number, string][]>
     await request.get(`${base}/task-overview`),
     await request.post(`${base}/task-publications`, {
       headers: { "X-CSRF-Token": await csrfOf(page), "Idempotency-Key": randomUUID() },
-      data: { kind: "official_run", latestRoundNo: 2, revisionNotes: null },
+      data: { kind: "official_run", cycleNo: 1, latestRoundNo: 2, revisionNotes: null },
     }),
   ];
   return Promise.all(

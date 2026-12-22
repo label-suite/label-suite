@@ -91,7 +91,7 @@ async def create_task_publication(
     the drawn items, their assignments and the task's new status. Every condition that is
     not met is reported at once. Sending the same request again under the same key returns
     what it published without writing anything; other content under the same key is a
-    conflict, and so is a latest round that is no longer the task's latest.
+    conflict, and so is a cycle or a latest round that is no longer the task's current one.
     """
     key = idempotency_key(request)
     body = await read_json_body(request, TaskPublicationCreate)

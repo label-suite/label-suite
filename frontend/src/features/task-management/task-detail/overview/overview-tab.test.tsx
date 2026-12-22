@@ -3,7 +3,7 @@
  * 「概覽自己載入並在資料改變後更新」, 「概覽只呈現彙總資料」). MSW answers.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -32,6 +32,7 @@ import {
   publicationData,
   publicationHandler,
   refusal,
+  roundData,
   runningOverview,
   waitingOverview,
 } from "./overview-fixtures.test-helper";
@@ -297,7 +298,7 @@ describe("OverviewTab publishing", () => {
     });
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(sent().map((request) => request.body)).toEqual([
-      { kind: "dry_run", latestRoundNo: null, revisionNotes: null },
+      { kind: "dry_run", cycleNo: null, latestRoundNo: null, revisionNotes: null },
     ]);
     expect(screen.getAllByTestId("overview-metric")[0]).toHaveTextContent("R1");
     expect(screen.getAllByTestId("trial-round-row")).toHaveLength(1);
@@ -363,6 +364,7 @@ describe("OverviewTab publishing", () => {
     expect(sent().map((request) => request.body)).toEqual([
       {
         kind: "dry_run",
+        cycleNo: 1,
         latestRoundNo: 1,
         revisionNotes: {
           priorRoundFindings: FINDINGS,
@@ -528,6 +530,26 @@ describe("OverviewTab refused publications", () => {
     const [first, second, third] = sent();
     expect(second).toEqual(first);
     expect(third?.key).not.toBe(first?.key);
+  });
+
+  it.each([
+    ["is over once the task waits in R1 of the next cycle", 2, false],
+    ["is still unfinished while the same R1 waits", 1, true],
+  ])("a publication without a result %s", async (_name, cycleNo, unfinished) => {
+    await renderPublishing([waitingOverview()], HttpResponse.error());
+    await press("開始正式標記");
+    await waitFor(() => {
+      expect(lastNotice()?.message).toBe(NO_RESULT);
+    });
+    const key = settingsEditKey("tab-1", TASK_ID);
+    expect(isPublishUnfinished(key)).toBe(true);
+
+    cleanup();
+    await renderOverview(
+      waitingOverview({ currentCycleNo: cycleNo, rounds: [roundData({ cycleNo })] }),
+    );
+
+    expect(isPublishUnfinished(key)).toBe(unfinished);
   });
 
   it("發布後讀不回來: the success, then the tab's own error with Retry in place of old figures", async () => {

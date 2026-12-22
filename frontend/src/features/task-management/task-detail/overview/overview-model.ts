@@ -8,6 +8,7 @@
 import type {
   TaskDetailDataStatus,
   TaskOverviewData,
+  TaskPublicationCreate,
   TaskPublicationOptionData,
   TaskTrialRoundData,
 } from "@/api/generated/label-suite.schemas";
@@ -114,6 +115,22 @@ const STATE_KEY = {
 /** The current cycle's latest round, or null before its first. */
 export function latestRound(overview: TaskOverviewData): TaskTrialRoundData | null {
   return currentRounds(overview).find((round) => round.roundNo === overview.currentRoundNo) ?? null;
+}
+
+/** The round a request was made from, as the overview showed it. */
+export type SeenRound = Pick<TaskPublicationCreate, "cycleNo" | "latestRoundNo">;
+
+/** The round the overview shows now, to send with a request. */
+export function seenRound(overview: TaskOverviewData): SeenRound {
+  return { cycleNo: overview.currentCycleNo, latestRoundNo: overview.currentRoundNo };
+}
+
+/**
+ * Whether the task is still in the round `seen` names. Every cycle starts from
+ * R1 again, so the round number alone would take R1 of the next cycle for it.
+ */
+export function isAtRound(overview: TaskOverviewData, seen: SeenRound): boolean {
+  return overview.currentCycleNo === seen.cycleNo && overview.currentRoundNo === seen.latestRoundNo;
 }
 
 /** The waiting decision's group for the latest round's IAA; none has a verdict (ui-design W6). */

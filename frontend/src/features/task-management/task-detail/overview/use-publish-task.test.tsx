@@ -42,13 +42,19 @@ import { usePublishTask, type PublishRequest } from "./use-publish-task";
 import { useTaskOverview } from "./use-task-overview";
 
 const KEY = settingsEditKey("tab-1", TASK_ID);
-const R1: PublishRequest = { kind: "dry_run", latestRoundNo: null, revisionNotes: null };
+const R1: PublishRequest = {
+  kind: "dry_run",
+  cycleNo: null,
+  latestRoundNo: null,
+  revisionNotes: null,
+};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** R2 with `priorRoundFindings`. */
 function r2(priorRoundFindings: string): PublishRequest {
   return {
     kind: "dry_run",
+    cycleNo: 1,
     latestRoundNo: 1,
     revisionNotes: {
       priorRoundFindings,

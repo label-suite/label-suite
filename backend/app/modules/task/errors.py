@@ -202,7 +202,7 @@ class TaskPublicationInvalidError(AppError):
 
 
 class TaskPublicationStateChangedError(AppError):
-    """``409``: the task's status or latest round is no longer the one the caller saw."""
+    """``409``: the task's status, cycle or latest round is no longer what the caller saw."""
 
     status_code = 409
     code = "TASK_PUBLICATION_STATE_CHANGED"

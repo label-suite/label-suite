@@ -58,10 +58,11 @@ __all__ = [
 
 FIRST_ROUND: Mapping[str, Any] = {
     "kind": "dry_run",
+    "cycleNo": None,
     "latestRoundNo": None,
     "revisionNotes": None,
 }
-"""The body that publishes R1 of a draft."""
+"""The body that publishes R1 of a draft, whichever cycle that opens."""
 
 
 def publication_path(task_id: uuid.UUID | str) -> str:
@@ -239,18 +240,26 @@ def notes(
     }
 
 
-def next_round(latest: int, revision: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Return the body that publishes the round after ``latest``."""
+def next_round(
+    latest: int, revision: Mapping[str, Any] | None = None, *, cycle: int = 1
+) -> dict[str, Any]:
+    """Return the body that publishes the round after ``latest`` of ``cycle``."""
     return {
         "kind": "dry_run",
+        "cycleNo": cycle,
         "latestRoundNo": latest,
         "revisionNotes": notes() if revision is None else dict(revision),
     }
 
 
-def official(latest: int) -> dict[str, Any]:
-    """Return the body that starts the official run after round ``latest``."""
-    return {"kind": "official_run", "latestRoundNo": latest, "revisionNotes": None}
+def official(latest: int, *, cycle: int = 1) -> dict[str, Any]:
+    """Return the body that starts the official run after round ``latest`` of ``cycle``."""
+    return {
+        "kind": "official_run",
+        "cycleNo": cycle,
+        "latestRoundNo": latest,
+        "revisionNotes": None,
+    }
 
 
 async def published(

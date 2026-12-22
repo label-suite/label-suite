@@ -189,8 +189,8 @@ class TaskPublicationService:
             PermissionDeniedError: The caller no longer leads the task.
             TaskPublicationConflictError: ``key`` already published other content.
             TaskPublicationStateChangedError: The status does not allow ``request.kind``, the
-                latest round is not ``request.latest_round_no``, or the database gave up on a
-                concurrent write.
+                current cycle is not ``request.cycle_no``, its latest round is not
+                ``request.latest_round_no``, or the database gave up on a concurrent write.
             TaskPublicationInvalidError: The notes or conditions are not met; ``errors`` lists
                 every one.
             Exception: Anything else, after a rollback, unchanged: a server fault. When the
@@ -316,10 +316,12 @@ class TaskPublicationService:
         Raises:
             TaskPublicationStateChangedError: The task is not where the caller saw it.
         """
+        cycle_no = None if cycle is None else cycle.cycle_no
         latest = None if cycle is None or cycle.latest_round is None else cycle.latest_round
         latest_no = None if latest is None else latest.round_no
         allowed = request.kind in publication_kinds(as_task_status(task.status))
-        if not allowed or request.latest_round_no != latest_no:
+        seen = (request.cycle_no, request.latest_round_no)
+        if not allowed or seen != (cycle_no, latest_no):
             raise TaskPublicationStateChangedError
         return None if request.kind == "official_run" else (latest_no or 0) + 1
 

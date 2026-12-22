@@ -3736,6 +3736,121 @@
         "title": "TaskCreatorData",
         "type": "object"
       },
+      "TaskCycleClosureCreate": {
+        "additionalProperties": false,
+        "description": "Closing the task's current cycle; every field is required.\n\nAttributes:\n    kind: Send the task back to draft, or mark it completed.\n    cycle_no: The task's current cycle as the caller last read it.\n    round_no: The latest round of that cycle as the caller last read it.\n    reason: Why the task goes back to draft; an empty text when none is given, and\n        always when completing.",
+        "properties": {
+          "cycleNo": {
+            "title": "Cycleno",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "returned_to_draft",
+              "completed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "roundNo": {
+            "title": "Roundno",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "cycleNo",
+          "roundNo",
+          "reason"
+        ],
+        "title": "TaskCycleClosureCreate",
+        "type": "object"
+      },
+      "TaskCycleClosureData": {
+        "additionalProperties": false,
+        "description": "What closing a cycle did.\n\nAttributes:\n    kind: Which of the two was done.\n    cycle_no: The cycle that was closed.\n    status: The task's new status.\n    closed_at: When the cycle was closed (UTC).",
+        "properties": {
+          "closedAt": {
+            "format": "date-time",
+            "title": "Closedat",
+            "type": "string"
+          },
+          "cycleNo": {
+            "title": "Cycleno",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "returned_to_draft",
+              "completed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "dry_run_in_progress",
+              "waiting_iaa_confirmation",
+              "official_run_in_progress",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "cycleNo",
+          "status",
+          "closedAt"
+        ],
+        "title": "TaskCycleClosureData",
+        "type": "object"
+      },
+      "TaskCycleClosureDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskCycleClosureData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskCycleClosureDataResponse",
+        "type": "object"
+      },
       "TaskDetailData": {
         "additionalProperties": false,
         "description": "One task as its detail page's header, tabs and overview read it.\n\nAttributes:\n    id: The task ID.\n    name: The task name, at most 100 characters; names may repeat.\n    status: The task status.\n    annotation_stage: The annotation stage derived from the status; ``None`` for a\n        draft.\n    current_round_no: The latest dry-run round of the current publication cycle, or\n        ``None`` when there is none.\n    viewer: The caller's own roles and permissions in the task.",
@@ -4047,6 +4162,90 @@
           "attachments"
         ],
         "title": "TaskGuidelineGroupData",
+        "type": "object"
+      },
+      "TaskIaaRetryCreate": {
+        "additionalProperties": false,
+        "description": "Computing a round's agreement again; every field is required.\n\nAttributes:\n    cycle_no: The cycle of the round.\n    round_no: The round, which must be the last one that ended.",
+        "properties": {
+          "cycleNo": {
+            "title": "Cycleno",
+            "type": "integer"
+          },
+          "roundNo": {
+            "title": "Roundno",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cycleNo",
+          "roundNo"
+        ],
+        "title": "TaskIaaRetryCreate",
+        "type": "object"
+      },
+      "TaskIaaRetryData": {
+        "additionalProperties": false,
+        "description": "What a retry did.\n\nAttributes:\n    cycle_no: The cycle of the round.\n    round_no: The round.\n    queued: Whether the computation was handed over; ``False`` when the computing\n        service could not be reached and the round has failed again.",
+        "properties": {
+          "cycleNo": {
+            "title": "Cycleno",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          },
+          "roundNo": {
+            "title": "Roundno",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cycleNo",
+          "roundNo",
+          "queued"
+        ],
+        "title": "TaskIaaRetryData",
+        "type": "object"
+      },
+      "TaskIaaRetryDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskIaaRetryData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskIaaRetryDataResponse",
         "type": "object"
       },
       "TaskInputTypeOption": {
@@ -5006,6 +5205,84 @@
         "title": "TaskMembershipStatusUpdate",
         "type": "object"
       },
+      "TaskOutputAgreementData": {
+        "additionalProperties": false,
+        "description": "One output type's agreement in one round.\n\nAttributes:\n    output_type: The output type's key.\n    name: Its name in the request's language; its key once the platform no longer\n        lists the type.\n    status: Whether there is a value, and why not.\n    value: The value as computed, not rounded; ``None`` unless ``status`` is\n        ``computed``.\n    std: The standard deviation of the agreement between pairs of annotators, or\n        ``None`` when there is none.\n    threshold: The target threshold when the round was published; ``None`` without one.\n    met: Whether the value reaches the threshold; ``None`` unless there are both.",
+        "properties": {
+          "met": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Met"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "computed",
+              "uncomputable",
+              "not_measured"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "std": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Std"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "outputType",
+          "name",
+          "status",
+          "value",
+          "std",
+          "threshold",
+          "met"
+        ],
+        "title": "TaskOutputAgreementData",
+        "type": "object"
+      },
       "TaskOutputSettings": {
         "additionalProperties": false,
         "description": "One output type's settings declaration in the request's language.\n\nAttributes:\n    preview: The preview interaction; the frontend picks the component by it.\n    renders_input: Whether its preview shows the input itself.\n    renders_evidence: Whether its preview shows the background reference on top.\n    shows_preview_title: Whether its preview card has the output type's name.\n    preview_order: Its place among the previews, smaller first; never tied.\n    fields: The panel fields in order; the shared ``allow_bypass`` comes last.\n    rejected_keys: Keys a fragment carrying them is wrong for.\n    retired_keys: Old keys removed when settings are read in; never a field key.\n    template: Its default template, a whole settings fragment whose ``text`` values\n        are in the request's language; ``None`` when its defaults are the template.\n    prefill: What it takes from a dataset, or ``None`` when it takes nothing.\n    entity_source: Where its entities can come from, or ``None``.",
@@ -5211,7 +5488,7 @@
       },
       "TaskOverviewData": {
         "additionalProperties": false,
-        "description": "A task's rounds, its item counts and what can be published next.\n\nAttributes:\n    status: The task status.\n    current_cycle_no: The current publication cycle; ``None`` for a draft and the last\n        one for a completed task.\n    current_round_no: The latest round of the current cycle, or ``None``.\n    next_round_no: The number the next dry-run round would get; ``None`` once no\n        further round can follow.\n    total_item_count: How many items the dataset holds; ``None`` without a dataset.\n    used_trial_item_count: How many items the current cycle's rounds drew; ``None``\n        for a draft.\n    official_pool_item_count: How many items the rounds left for the official run;\n        ``None`` for a draft or without a dataset.\n    rounds: Every round, earlier cycles included, by cycle and round number.\n    publications: What can be published now, for a caller who leads the task; ``None``\n        for everyone else. A draft has one entry, a task awaiting confirmation has the\n        official run and then the next round, and any other status has none.",
+        "description": "A task's cycles and rounds, its item counts and what comes next.\n\nAttributes:\n    status: The task status.\n    current_cycle_no: The current publication cycle; ``None`` for a draft and the last\n        one for a completed task.\n    current_round_no: The latest round of the current cycle, or ``None``.\n    next_round_no: The number the next dry-run round would get; ``None`` once no\n        further round can follow.\n    total_item_count: How many items the dataset holds; ``None`` without a dataset.\n    used_trial_item_count: How many items the current cycle's rounds drew; ``None``\n        for a draft.\n    official_pool_item_count: How many items the rounds left for the official run;\n        ``None`` for a draft or without a dataset.\n    cycles: Every publication cycle, the oldest first; empty before the first\n        publication.\n    rounds: Every round, earlier cycles included, by cycle and round number.\n    progress: What is left of the dry-run round or the official run in progress, for a\n        caller who leads the task; ``None`` for everyone else and in any other status.\n    publications: What can be published now, for a caller who leads the task; ``None``\n        for everyone else. A draft has one entry, a task awaiting confirmation has the\n        official run and then the next round, and any other status has none.",
         "properties": {
           "currentCycleNo": {
             "anyOf": [
@@ -5235,6 +5512,13 @@
             ],
             "title": "Currentroundno"
           },
+          "cycles": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRunCycleData"
+            },
+            "title": "Cycles",
+            "type": "array"
+          },
           "nextRoundNo": {
             "anyOf": [
               {
@@ -5256,6 +5540,16 @@
               }
             ],
             "title": "Officialpoolitemcount"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskRunProgressData"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "publications": {
             "anyOf": [
@@ -5320,7 +5614,9 @@
           "totalItemCount",
           "usedTrialItemCount",
           "officialPoolItemCount",
+          "cycles",
           "rounds",
+          "progress",
           "publications"
         ],
         "title": "TaskOverviewData",
@@ -5407,6 +5703,46 @@
         "title": "TaskPrefillDeclaration",
         "type": "object"
       },
+      "TaskProgressConditionData": {
+        "additionalProperties": false,
+        "description": "One condition of ending what is running now, met or not.\n\nAttributes:\n    key: Which condition it is.\n    met: Whether it holds now.\n    actual: How much is left; ``None`` when that is unknown, when there is nothing to\n        review yet, and always for ``qualityReady``.",
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "key": {
+            "enum": [
+              "assignedWork",
+              "submittedWork",
+              "reviewsFinalized",
+              "disputesResolved",
+              "exceptionsResolved",
+              "qualityReady"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "met": {
+            "title": "Met",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "met",
+          "actual"
+        ],
+        "title": "TaskProgressConditionData",
+        "type": "object"
+      },
       "TaskPublicationConditionData": {
         "additionalProperties": false,
         "description": "One condition of a publication, met or not.\n\nAttributes:\n    key: Which condition it is.\n    met: Whether it holds now.\n    required: The number needed, or ``None`` when the condition has none.\n    actual: The number there is now, or ``None`` when there is none or it is unknown.",
@@ -5462,8 +5798,19 @@
       },
       "TaskPublicationCreate": {
         "additionalProperties": false,
-        "description": "One publication; every field is required.\n\nAttributes:\n    kind: Publish the next dry-run round, or start the official run.\n    latest_round_no: The task's latest round as the caller last read it, or ``None``\n        for a draft.\n    revision_notes: The notes a second or later round needs; ``None`` for the first\n        round and the official run.",
+        "description": "One publication; every field is required.\n\nAttributes:\n    kind: Publish the next dry-run round, or start the official run.\n    cycle_no: The task's current cycle as the caller last read it, or ``None`` for a\n        draft, even one that had cycles before. Every cycle starts from round 1, so\n        the round alone would not tell a stale page.\n    latest_round_no: The latest round of that cycle as the caller last read it, or\n        ``None`` for a draft.\n    revision_notes: The notes a second or later round needs; ``None`` for the first\n        round and the official run.",
         "properties": {
+          "cycleNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycleno"
+          },
           "kind": {
             "enum": [
               "dry_run",
@@ -5496,6 +5843,7 @@
         },
         "required": [
           "kind",
+          "cycleNo",
           "latestRoundNo",
           "revisionNotes"
         ],
@@ -6065,6 +6413,123 @@
         "title": "TaskRoleSummaryDataResponse",
         "type": "object"
       },
+      "TaskRoundAgreementData": {
+        "additionalProperties": false,
+        "description": "What the agreement of a computed round says.\n\nAttributes:\n    result: Passed, failed, or not determined.\n    met_count: How many output types reach their threshold.\n    threshold_count: How many output types have a threshold, the ones without a value\n        included.\n    outputs: Every output type the round's cycle froze, in the settings' order.",
+        "properties": {
+          "metCount": {
+            "title": "Metcount",
+            "type": "integer"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOutputAgreementData"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "result": {
+            "enum": [
+              "passed",
+              "failed",
+              "undetermined"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "thresholdCount": {
+            "title": "Thresholdcount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "result",
+          "metCount",
+          "thresholdCount",
+          "outputs"
+        ],
+        "title": "TaskRoundAgreementData",
+        "type": "object"
+      },
+      "TaskRunCycleData": {
+        "additionalProperties": false,
+        "description": "One publication cycle and how it ended.\n\nAttributes:\n    cycle_no: Its number within the task, from 1.\n    closed_at: When it was closed (UTC); ``None`` while it is open.\n    close_reason: How it was closed; ``None`` while it is open.\n    rejection_reason: Why the task went back to draft, as the project leader wrote it;\n        empty when no reason was given, ``None`` when it did not go back to draft.",
+        "properties": {
+          "closeReason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "returned_to_draft",
+                  "completed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closereason"
+          },
+          "closedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closedat"
+          },
+          "cycleNo": {
+            "title": "Cycleno",
+            "type": "integer"
+          },
+          "rejectionReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejectionreason"
+          }
+        },
+        "required": [
+          "cycleNo",
+          "closedAt",
+          "closeReason",
+          "rejectionReason"
+        ],
+        "title": "TaskRunCycleData",
+        "type": "object"
+      },
+      "TaskRunProgressData": {
+        "additionalProperties": false,
+        "description": "What is left of the running dry-run round or of the official run.\n\nAttributes:\n    can_complete: Whether every condition is met. A dry-run round ends by itself; an\n        official run ends when a project leader completes the task.\n    conditions: Every condition in a fixed order, the met ones included.",
+        "properties": {
+          "canComplete": {
+            "title": "Cancomplete",
+            "type": "boolean"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/TaskProgressConditionData"
+            },
+            "title": "Conditions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "canComplete",
+          "conditions"
+        ],
+        "title": "TaskRunProgressData",
+        "type": "object"
+      },
       "TaskSamplingData": {
         "additionalProperties": false,
         "description": "The sampling section as stored.\n\nAttributes:\n    sampling_value: Records sampled per round.\n    latest_round_item_count: How many items the latest round of the current publication\n        cycle drew; ``None`` for a draft.\n    min_annotators: The fewest annotators per record, at least 2.\n    isolation_enabled: Whether data isolation is on.\n    isolation_last_change: The last change of isolation, or ``None`` when it never\n        changed.\n    agreement_thresholds: Exactly one item per output type, in the task's order.",
@@ -6446,8 +6911,18 @@
       },
       "TaskTrialRoundData": {
         "additionalProperties": false,
-        "description": "One dry-run round of any of the task's publication cycles.\n\nAttributes:\n    cycle_no: The publication cycle it belongs to, from 1.\n    round_no: Its number within the cycle, from 1.\n    item_count: How many items it drew.\n    annotators_per_item: How many annotators each item was assigned to.\n    completed_at: When it ended (UTC); ``None`` while it is still being annotated.\n    iaa_status: How far its agreement is; ``None`` until the round ends. It says\n        neither the value nor whether a threshold was met.",
+        "description": "One dry-run round of any of the task's publication cycles.\n\nAttributes:\n    cycle_no: The publication cycle it belongs to, from 1.\n    round_no: Its number within the cycle, from 1.\n    item_count: How many items it drew.\n    annotators_per_item: How many annotators each item was assigned to.\n    completed_at: When it ended (UTC); ``None`` while it is still being annotated.\n    iaa_status: How far its agreement is; ``None`` until the round ends.\n    agreement: The agreement of each output type and whether the round passed; ``None``\n        until it was computed, with or without a value.",
         "properties": {
+          "agreement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskRoundAgreementData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "annotatorsPerItem": {
             "title": "Annotatorsperitem",
             "type": "integer"
@@ -6500,7 +6975,8 @@
           "itemCount",
           "annotatorsPerItem",
           "completedAt",
-          "iaaStatus"
+          "iaaStatus",
+          "agreement"
         ],
         "title": "TaskTrialRoundData",
         "type": "object"
@@ -11429,6 +11905,166 @@
         ]
       }
     },
+    "/api/v1/tasks/{taskId}/task-cycle-closures": {
+      "post": {
+        "description": "Send a task back to draft, or mark it completed.\n\nOnly the task's project leaders may do either. A task awaiting confirmation goes back to\ndraft whatever its agreement is; nothing that was published or annotated is deleted. A\ntask in its official run is completed when every condition is met; the ones that are not\nare reported at once. A cycle, a round or a status that is no longer the task's current\none is a conflict, and so is the same request sent twice.",
+        "operationId": "createTaskCycleClosure",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskCycleClosureCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCycleClosureDataResponse"
+                }
+              }
+            },
+            "description": "The task's cycle was closed.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "Where the task's cycles and rounds are read: its overview.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Task Cycle Closure",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/tasks/{taskId}/task-guideline": {
       "put": {
         "description": "Save a task's guideline: both groups' text and attachments, and whether it is shown.\n\nOnly callers who may edit the task's settings may save, while the task is a draft or\nwaits for IAA confirmation; whether the guideline is shown before annotating starts\nchanges only in a draft. Attachments to keep are named by their index in the current\nversion; new attachments follow them. A change of a text or an attachment makes a new\nguideline version; the previous ones stay downloadable. The revision last read must be\nsent back. Nothing is saved when any check fails.",
@@ -11774,6 +12410,156 @@
           }
         },
         "summary": "Get Task Guideline Attachment",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-iaa-retries": {
+      "post": {
+        "description": "Compute the agreement of a task's last ended round again.\n\nOnly the task's project leaders may retry, and only a round whose computation failed.\nThe task's status does not change. Another round, or one that has not failed, is a\nconflict. When the computing service cannot be reached the request still succeeds, says\nthat nothing was queued, and the round has failed again.",
+        "operationId": "createTaskIaaRetry",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskIaaRetryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskIaaRetryDataResponse"
+                }
+              }
+            },
+            "description": "The round's agreement is to be computed again.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "Where the task's cycles and rounds are read: its overview.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Task Iaa Retry",
         "tags": [
           "task"
         ]
@@ -13083,7 +13869,7 @@
     },
     "/api/v1/tasks/{taskId}/task-overview": {
       "get": {
-        "description": "Return a task's dry-run rounds, its item counts and what can be published next.\n\nOnly callers who may view the task's details get it, in any task status. What can be\npublished, with every condition and whether it is met, is returned to the task's\nproject leaders only. A task that does not exist, is archived or that the caller holds\nno role in is reported as not found.",
+        "description": "Return a task's cycles and dry-run rounds, its item counts and what comes next.\n\nOnly callers who may view the task's details get it, in any task status. What is left of\nthe work in progress and what can be published, with every condition and whether it is\nmet, are returned to the task's project leaders only. Reading never moves the task on.\nThe names of the output types follow the request's language. A task that does\nnot exist, is archived or that the caller holds no role in is reported as not found.",
         "operationId": "getTaskOverview",
         "parameters": [
           {
@@ -13112,6 +13898,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
                 "schema": {
                   "type": "string"
                 }
@@ -13197,7 +13989,7 @@
     },
     "/api/v1/tasks/{taskId}/task-publications": {
       "post": {
-        "description": "Publish a task's next dry-run round, or start its official run.\n\nOnly the task's project leaders may publish. Everything is published or nothing is:\nthe drawn items, their assignments and the task's new status. Every condition that is\nnot met is reported at once. Sending the same request again under the same key returns\nwhat it published without writing anything; other content under the same key is a\nconflict, and so is a latest round that is no longer the task's latest.",
+        "description": "Publish a task's next dry-run round, or start its official run.\n\nOnly the task's project leaders may publish. Everything is published or nothing is:\nthe drawn items, their assignments and the task's new status. Every condition that is\nnot met is reported at once. Sending the same request again under the same key returns\nwhat it published without writing anything; other content under the same key is a\nconflict, and so is a cycle or a latest round that is no longer the task's current one.",
         "operationId": "createTaskPublication",
         "parameters": [
           {

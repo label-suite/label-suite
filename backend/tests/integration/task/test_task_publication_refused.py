@@ -225,7 +225,7 @@ async def test_a_second_round_needs_its_notes(
     """Scenarios: 第二回合起要填修訂紀錄; 勾未變更仍要填理由; 修訂紀錄的其他錯誤 (the API halves
     of 03-03-S211 and S213)."""
     task = await _waiting(audit_client, audit_db)
-    missing = {"kind": "dry_run", "latestRoundNo": 1, "revisionNotes": None}
+    missing = {"kind": "dry_run", "cycleNo": 1, "latestRoundNo": 1, "revisionNotes": None}
 
     assert await _refused(audit_db, task, missing) == [
         (FINDINGS, "note_required"),
@@ -263,7 +263,7 @@ async def test_notes_team_and_pool_are_listed_at_once(
     task = await _waiting(audit_client, audit_db)
     await _disable(audit_db, task.annotators[0])
     source.item_count = 40
-    body = {"kind": "dry_run", "latestRoundNo": 1, "revisionNotes": None}
+    body = {"kind": "dry_run", "cycleNo": 1, "latestRoundNo": 1, "revisionNotes": None}
 
     assert await _refused(audit_db, task, body) == [
         (FINDINGS, "note_required"),
