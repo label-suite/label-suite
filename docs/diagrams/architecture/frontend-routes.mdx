@@ -182,11 +182,11 @@ frontend/
    ├─ pages/<page>/         頁面：組合功能元件與原語
    ├─ features/<feature>/   功能根 index.ts 公開入口及跨流程共用程式
    │  └─ <flow>/            同一流程的功能元件、hooks、測試與專用 helper
-   ├─ components/           跨 feature 共用的元件（品牌標誌、語言切換、外觀切換、密碼欄、無權限與找不到的整頁畫面、app-shell/ 側欄外殼與工作頁籤列）
+   ├─ components/           跨 feature 共用的元件（品牌標誌、語言切換、外觀切換、密碼欄、無權限與找不到的整頁畫面、列表分頁列、app-shell/ 側欄外殼與工作頁籤列）
    │  └─ ui/                shadcn/ui 原語，匯出 variant 陣列
    ├─ api/                  mutator.ts（唯一出口）、session-refresh.ts、ApiError、外層判定、錯誤分類、config
    │  └─ generated/         Orval 產物，禁止手改
-   ├─ lib/                  i18n、theme（外觀偏好）、date（day.js 唯一入口）、abort、utils、route-paths（全站共用的路由位址）、use-page-params（頁碼式表格網址上的頁次與每頁筆數：讀、整理、寫回與換算成 API 的 `offset`）、task-roles（任務角色）、type-guards（物件型別守衛）、use-focus-on-mount（掛載時取焦）、use-locked-submit（對話框送出中鎖住）、password-policy（密碼組成規則）、email-policy（Email 的形狀與長度）、external-navigation（整頁前往外部網址）
+   ├─ lib/                  i18n、theme（外觀偏好）、date（day.js 唯一入口）、abort、utils、route-paths（全站共用的路由位址）、use-page-params（頁碼式表格網址上的頁次與每頁筆數：讀、整理、寫回與換算成 API 的 `offset`；列表自己的參數由列表提供改寫規則，在同一次寫入裡一起改）、task-roles（任務角色）、type-guards（物件型別守衛）、use-focus-on-mount（掛載時取焦）、use-locked-submit（對話框送出中鎖住）、password-policy（密碼組成規則）、email-policy（Email 的形狀與長度）、external-navigation（整頁前往外部網址）
    ├─ styles/               theme.css：shadcn 變數對到 tokens.css 的變數名
    └─ test/                 Vitest setup、MSW server、外層 fixture
 ```
@@ -321,6 +321,7 @@ frontend/
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 已落地並依實作校正：`components/` 加列表分頁列 `ListPagination`，任務列表、成員列表與使用者管理都改用它；三個列表整理網址與寫回網址都經 `lib/use-page-params`，自己只留篩選、關鍵字與退役參數的改寫規則（[§目錄](#目錄)、[§頁面與功能元件](#頁面與功能元件)）；理由是同一套整理與寫入各寫一份，改一處會漏掉另外兩處 | 三個 feature 各自拼一份分頁列、各自整理網址 | [#1130](https://github.com/label-suite/label-suite/issues/1130)、`openspec/changes/shared-list-pagination/` |
 | 2026-12-22 | 規劃列表分頁列共用：任務列表、成員列表與使用者管理三處的分頁列改用 `components/list-pagination` 的 `ListPagination`，三個 feature 內各自的分頁列元件拿掉（[§頁面與功能元件](#頁面與功能元件)）；理由是三份分頁列只差文字與每頁筆數選單的標示，依 F5 收成一個不認得業務與語言的共用元件 | 三個 feature 各自拼一份分頁列 | [#1130](https://github.com/label-suite/label-suite/issues/1130)、`openspec/changes/shared-list-pagination/` |
 | 2026-12-22 | 已落地並依實作校正：儀表板卡 B、卡 C 改為說明卡，`ActionEntryCard` 的底部是按鈕或說明句二選一；`lib/route-paths` 的標記入口連結拿掉選用角色與兩值的入口角色清單（只剩儀表板用過）（[§頁面與功能元件](#頁面與功能元件)、[§目錄](#目錄)）；理由是沒有任務角色的人點卡 B、卡 C 只會被擋回來 | 三張卡都帶按鈕，卡 B、卡 C 連到帶角色的標記入口 | [#1028](https://github.com/label-suite/label-suite/issues/1028)、`openspec/changes/sidebar-task-role-disable/` |
 | 2026-12-22 | 已落地並依實作校正：停用導覽項 `DisabledNavItem`（`components/app-shell/disabled-nav-item.tsx`）落地，`SidebarNav` 對帶停用欄位的項目改畫它（[§頁面與功能元件](#頁面與功能元件)）；理由是缺角色的兩項要顯示在原位但不能點，並說明怎樣才能用 | 停用項只在規劃中 | [#1028](https://github.com/label-suite/label-suite/issues/1028)、`openspec/changes/sidebar-task-role-disable/` |
