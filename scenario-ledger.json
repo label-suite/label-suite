@@ -139,14 +139,14 @@
     {
       "id": "07-02-S36",
       "status": "moved",
-      "issue": 777,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
+      "issue": 1279,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. Taken over by #1279, the first part of #777."
     },
     {
       "id": "07-02-S64",
       "status": "moved",
-      "issue": 777,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. Taken over by whichever of #777, #763, #782 lands last; recorded against #777."
+      "issue": 782,
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. #1279 verifies the annotate label; the rest is settled by whichever of #781 and #782 lands last, recorded against #782."
     },
     {
       "id": "07-02-S61",
@@ -901,8 +901,8 @@
     {
       "id": "06-02-S46",
       "status": "moved",
-      "issue": 777,
-      "note": "URL parameters granting no identity needs the real annotation workspace; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
+      "issue": 1279,
+      "note": "URL parameters granting no identity needs the real annotation workspace; moved out of the role-settings change (#729), maintainer ruling 2026-12-08. Taken over by #1279, the first part of #777."
     },
     {
       "id": "06-02-S14",
@@ -1531,8 +1531,8 @@
     {
       "id": "07-01-S03",
       "status": "partial",
-      "issue": 777,
-      "note": "The task-members-settings change (#766) only covers part: sidebar-task-roles.spec.ts verifies the third item reads 審核作業 when the current task's role is reviewer; matching the annotation workspace's first breadcrumb level waits for #777, which builds the workspace."
+      "issue": 1228,
+      "note": "The task-members-settings change (#766) only covers part: sidebar-task-roles.spec.ts verifies the third item reads 審核作業 when the current task's role is reviewer; matching the annotation workspace's first breadcrumb level waits for #1228, the first change that opens a review unit."
     },
     {
       "id": "02-01-S15",
@@ -2703,20 +2703,20 @@
     {
       "id": "04-02-S313",
       "status": "moved",
-      "issue": 777,
-      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+      "issue": 1279,
+      "note": "Added by a spec change (#1221); no test yet. #1279 builds opening the workspace and picking an item."
     },
     {
       "id": "04-02-S314",
       "status": "moved",
-      "issue": 777,
-      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+      "issue": 1280,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
     },
     {
       "id": "04-02-S315",
       "status": "moved",
-      "issue": 777,
-      "note": "Added by a spec change (#1221); no test yet. #777 builds opening the workspace and its guidelines."
+      "issue": 779,
+      "note": "From the split of #777 (#1281); no test yet. #1280 verifies the message and that the rest of the page keeps working; answering waits for #779."
     },
     {
       "id": "04-02-S316",
@@ -2865,8 +2865,8 @@
     {
       "id": "07-01-S50",
       "status": "moved",
-      "issue": 777,
-      "note": "Handed over by the sidebar change (#720); the previous and next shortcuts exist only once #777 builds the workspace."
+      "issue": 1279,
+      "note": "Handed over by the sidebar change (#720); the previous and next shortcuts exist only once #1279 (first part of #777) builds the workspace."
     },
     {
       "id": "07-01-S51",
@@ -3393,8 +3393,8 @@
     {
       "id": "07-01-S104",
       "status": "moved",
-      "issue": 773,
-      "note": "Added by a spec change (#1267); no test yet. #773 builds the annotation list the sidebar returns to."
+      "issue": 1228,
+      "note": "From the split of #777 (#1281); no test yet. #773 verifies (1), (3) and (5), #1279 verifies (2); the reviewer in the workspace (4) waits for #1228."
     },
     {
       "id": "02-01-S111",
@@ -3425,6 +3425,426 @@
       "status": "moved",
       "issue": 784,
       "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its auxiliary metrics."
+    },
+    {
+      "id": "05-02-S215",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S216",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S217",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S218",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S219",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "05-02-S220",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the shared derivation of the sequence export."
+    },
+    {
+      "id": "07-04-S15",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S16",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S17",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S18",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S19",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S20",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S21",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S22",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-01-S105",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 builds the notification list in the sidebar."
+    },
+    {
+      "id": "07-01-S93",
+      "status": "moved",
+      "issue": 740,
+      "note": "Assigned by #1264; no test yet. The same case as 07-04-S13; #740 builds the notification list in the sidebar."
+    },
+    {
+      "id": "07-04-S23",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S24",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. #740 sends the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "01-04-S209",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1264); no test yet. The delivered profile page still shows the old name and sentence; #740 changes them together with the notice."
+    },
+    {
+      "id": "05-02-S221",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
+    },
+    {
+      "id": "02-01-S113",
+      "status": "moved",
+      "issue": 741,
+      "note": "Added by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S114",
+      "status": "moved",
+      "issue": 741,
+      "note": "Added by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S115",
+      "status": "moved",
+      "issue": 741,
+      "note": "Added by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S24",
+      "status": "moved",
+      "issue": 741,
+      "note": "Rewritten by a spec change (#1268); no test yet. #741 builds the alerts block of the platform dashboard."
+    },
+    {
+      "id": "02-01-S30",
+      "status": "moved",
+      "issue": 741,
+      "note": "Rewritten by a spec change (#1268); no test yet. #741 builds the live count of tasks awaiting IAA confirmation."
+    },
+    {
+      "id": "03-03-S224",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1258 builds the table of unassigned annotation work."
+    },
+    {
+      "id": "03-03-S233",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1258 builds the progress figures of a round."
+    },
+    {
+      "id": "04-01-S78",
+      "status": "moved",
+      "issue": 775,
+      "note": "Rewritten by a spec change (#1268); no test yet. #775 builds the annotator's list and its text summary."
+    },
+    {
+      "id": "04-01-S79",
+      "status": "moved",
+      "issue": 775,
+      "note": "Rewritten by a spec change (#1268); no test yet. #775 builds the annotator's list and its text summary."
+    },
+    {
+      "id": "04-02-S15",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1228 builds the reviewer's breadcrumb."
+    },
+    {
+      "id": "04-02-S239",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1228 builds the grouped left column of the reviewer."
+    },
+    {
+      "id": "04-02-S08",
+      "status": "moved",
+      "issue": 1279,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+    },
+    {
+      "id": "04-02-S11",
+      "status": "moved",
+      "issue": 1279,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+    },
+    {
+      "id": "04-02-S16",
+      "status": "moved",
+      "issue": 1279,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+    },
+    {
+      "id": "04-02-S27",
+      "status": "moved",
+      "issue": 1279,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+    },
+    {
+      "id": "04-02-S39",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S67",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S68",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S69",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S374",
+      "status": "moved",
+      "issue": 1279,
+      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+    },
+    {
+      "id": "04-02-S375",
+      "status": "moved",
+      "issue": 1279,
+      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+    },
+    {
+      "id": "04-02-S376",
+      "status": "moved",
+      "issue": 1279,
+      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+    },
+    {
+      "id": "04-02-S377",
+      "status": "moved",
+      "issue": 1279,
+      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+    },
+    {
+      "id": "04-02-S378",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1281); no test yet. #1279 shows the text of the guidelines and #1280 their files; #1280 settles the row."
+    },
+    {
+      "id": "04-02-S380",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S382",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S383",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S384",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S379",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1281); no test yet. #1228 is the first change that opens a review unit."
+    },
+    {
+      "id": "04-02-S381",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1281); no test yet. #1228 is the first change that opens a review unit."
+    },
+    {
+      "id": "07-02-S86",
+      "status": "moved",
+      "issue": 1279,
+      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+    },
+    {
+      "id": "04-02-S10",
+      "status": "moved",
+      "issue": 779,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #779 builds saving a draft."
+    },
+    {
+      "id": "04-02-S33",
+      "status": "moved",
+      "issue": 779,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #779 builds saving a draft."
+    },
+    {
+      "id": "04-02-S12",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1228 is the first change that opens a review unit."
+    },
+    {
+      "id": "04-02-S14",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1228 is the first change that opens a review unit."
+    },
+    {
+      "id": "04-02-S19",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1228 is the first change that opens a review unit."
+    },
+    {
+      "id": "04-02-S25",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1228 is the first change that opens a review unit."
+    },
+    {
+      "id": "04-02-S26",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1228 is the first change that opens a review unit."
+    },
+    {
+      "id": "04-02-S31",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1228 is the first change that opens a review unit."
+    },
+    {
+      "id": "04-02-S32",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1229 builds submitting a review."
+    },
+    {
+      "id": "04-02-S17",
+      "status": "moved",
+      "issue": 781,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #781 builds the screen that settles exceptions."
+    },
+    {
+      "id": "04-02-S18",
+      "status": "moved",
+      "issue": 781,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #781 builds the screen that settles exceptions."
+    },
+    {
+      "id": "04-02-S05",
+      "status": "moved",
+      "issue": 779,
+      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the message and that no default control appears; the blocked submission waits for #779."
+    },
+    {
+      "id": "04-02-S29",
+      "status": "moved",
+      "issue": 779,
+      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the previous and next shortcuts; saving and submitting wait for #779."
+    },
+    {
+      "id": "04-02-S45",
+      "status": "moved",
+      "issue": 1228,
+      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the annotator; the reviewer waits for #1228."
+    },
+    {
+      "id": "05-03-S22",
+      "status": "moved",
+      "issue": 779,
+      "note": "From the split of #777 (#1281); no test yet. #1279 verifies assignments and items; submissions wait for #779."
+    },
+    {
+      "id": "07-03-S02",
+      "status": "moved",
+      "issue": 782,
+      "note": "Rewritten by a spec change (#1281); no test yet. #782 builds the first page after it that shows both screens to a user whose permission was withdrawn."
+    },
+    {
+      "id": "07-03-S04",
+      "status": "moved",
+      "issue": 782,
+      "note": "Rewritten by a spec change (#1281); no test yet. #782 builds the first page after it that shows both screens to a user whose permission was withdrawn."
+    },
+    {
+      "id": "04-01-S22",
+      "status": "moved",
+      "issue": 1279,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+    },
+    {
+      "id": "04-02-S119",
+      "status": "moved",
+      "issue": 779,
+      "note": "Rewritten by a spec change (#1281); no test yet. #779 builds the threaded view. #1279 shows the same turns read-only before it and leaves out the same sub-fields."
     }
   ]
 }

@@ -1,64 +1,7 @@
+<!-- IAA 報告的內容由 dataset-analysis-detail.iaa.js 依這一型的結果畫出 -->
 <section class="panel" aria-labelledby="iaaTitle">
   <div class="panel-head-row">
     <h2 class="panel-title" id="iaaTitle">IAA 報告</h2>
-  </div>
-  <div class="iaa-method-row">
-    <span class="iaa-primary-star" aria-label="主要指標"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
-    <span class="iaa-method-name" id="iaaMethodName">Pairwise Entity-level F1（strict）</span>
-    <span id="iaaMethodSuffix">— 主要指標</span>
-  </div>
-  <div class="match-toggle" role="group" aria-label="Match mode">
-    <button class="match-btn active" id="matchStrict" type="button" aria-pressed="true">Strict match</button>
-    <button class="match-btn" id="matchPartial" type="button" aria-pressed="false">Partial overlap</button>
-  </div>
-  <div id="seqStrictCard">
-    <div class="iaa-score-grid iaa-score-grid-1">
-      <div class="iaa-score-card">
-        <div class="iaa-card-label" id="lblSeqStrictMetric">Pairwise Entity-level F1（strict）</div>
-        <div class="iaa-card-value fail">0.72</div>
-        <div class="iaa-card-calc" data-i18n="entityRecognitionListRank.pairwiseAvg">Pairwise 平均</div>
-        <div class="iaa-bar-wrap"><div class="iaa-bar-fill fail" style="width:72%"></div></div>
-        <div class="iaa-threshold-row">
-          <span class="iaa-threshold-item">
-            <span class="t-dot t-dot-fail"></span>
-            <span id="lblSeqStrThr">Strict 門檻 0.80 — <strong class="t-fail">未達</strong></span>
-          </span>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div id="seqPartialCard" class="hidden">
-    <div class="iaa-score-grid iaa-score-grid-1">
-      <div class="iaa-score-card">
-        <div class="iaa-card-label" id="lblSeqPartialMetric">Pairwise Entity-level F1（partial overlap）</div>
-        <!-- 部分重疊只能切換顯示、不判定達標（規格 05-02 §八種輸出類型各自的主指標與門檻 第 11 條；#423, design-gaps G-53）：
-             不叫「門檻」、不寫通過／未達，數值、長條與圓點都用中性色。 -->
-        <div class="iaa-card-value">0.78</div>
-        <div class="iaa-card-calc" data-i18n="entityRecognitionListRank.pairwiseAvg">Pairwise 平均</div>
-        <div class="iaa-bar-wrap"><div class="iaa-bar-fill neutral" style="width:78%"></div></div>
-        <div class="iaa-threshold-row">
-          <span class="iaa-threshold-item">
-            <span class="t-dot t-dot-neutral"></span>
-            <span id="lblSeqPartThr">Relaxed 參考線 0.70</span>
-          </span>
-        </div>
-      </div>
-    </div>
-  </div>
-  <button class="alt-toggle-btn" id="altBtnSeq" type="button" aria-expanded="false" aria-controls="altBodySeq">
-    <svg class="alt-toggle-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-    <span id="altLblSeq">兩種計算模式比較</span>
-  </button>
-  <div class="alt-metrics-body" id="altBodySeq" aria-hidden="true">
-    <div class="table-scroll">
-      <table class="alt-table">
-        <thead><tr><th id="altHSeqMode">計算模式</th><th id="altHSeqVal">數值</th><th id="altHSeqThr">門檻／參考線</th><th id="altHSeqResult">結果</th></tr></thead>
-        <tbody>
-          <tr><td>Strict match</td><td>0.72</td><td>0.80</td><td><span class="badge badge-fail" id="altSeqStrictResult">未達</span></td></tr>
-          <tr><td>Partial overlap</td><td>0.78</td><td>0.70</td><td><span class="badge badge-neutral" id="altSeqPartialResult">不判定</span></td></tr>
-        </tbody>
-      </table>
-    </div>
   </div>
 </section>
 

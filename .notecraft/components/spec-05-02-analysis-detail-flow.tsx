@@ -522,12 +522,12 @@ const FLOWS: Flow[] = [
   {
     id: "enter",
     label: "進入某個任務的分析詳情",
-    trigger: "使用者從規格 05-01 分析列表點任務列，或從儀表板的「IAA 待確認」提醒點進來",
+    trigger: "使用者從規格 05-01 分析列表點任務列，或從側欄的「IAA 待確認」通知點進來",
     result: "使用者停在某一個任務的某一個分頁上，網址同時說明了這兩件事",
     lanes: ["專案負責人", "系統"],
     nodes: [
       { id: "s", lane: 0, col: 0, kind: "start", label: [] },
-      { id: "n1", lane: 0, col: 0, kind: "action", label: ["點任務列", "或提醒"] },
+      { id: "n1", lane: 0, col: 0, kind: "action", label: ["點任務列", "或通知"] },
       { id: "n2", lane: 1, col: 1, kind: "decision", label: ["代號與", "資格過？"] },
       { id: "n3", lane: 1, col: 2, kind: "decision", label: ["輸出類型", "取得到？"] },
       { id: "n4", lane: 1, col: 3, kind: "system", label: ["依參數定分頁", "網址正規化"] },
@@ -546,9 +546,9 @@ const FLOWS: Flow[] = [
     ],
     steps: [
       {
-        title: "從分析列表或儀表板的提醒進來",
-        body: "從列表點任務列會落在統計總覽；從儀表板的「IAA 待確認」提醒進來會落在品質監控。",
-        scenarios: ["從儀表板提醒進來落在品質監控"],
+        title: "從分析列表或側欄的通知進來",
+        body: "從列表點任務列會落在統計總覽；從側欄的「IAA 待確認」通知進來會落在品質監控。",
+        scenarios: ["從側欄的通知進來落在品質監控"],
         ref: "主流程 1",
         highlight: ["s", "a0", "n1"],
       },

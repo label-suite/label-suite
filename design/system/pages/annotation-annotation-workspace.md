@@ -10,7 +10,7 @@
 
 網址沒帶 `sample_id` 就不載入作業區：標記員與審核員導回標記清單，專案負責人導回任務詳情的最終例外池（`sampleId`，`annotation-workspace.config.js:7686`；`buildExceptionPoolUrl`，`:1815`）。專案負責人的麵包屑第 2 層連到同一處。
 
-本頁**沒有定義** `--navbar-mobile-height`／`--navbar-mobile-top-height`，而 `sidebar.css:935`–`:944` 在窄螢幕用到它們且沒有後備值 → `../design-gaps.md` G-24。
+本頁**沒有定義** `--navbar-mobile-height`／`--navbar-mobile-top-height`，而 `sidebar.css:937`–`:946` 在窄螢幕用到它們且沒有後備值 → `../design-gaps.md` G-24。
 
 ## 視圖與元件
 
