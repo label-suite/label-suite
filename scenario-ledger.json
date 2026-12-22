@@ -2971,6 +2971,30 @@
       "status": "moved",
       "issue": 736,
       "note": "Added by a spec change (#1236); no test yet. #736 builds the annotator and reviewer dashboard."
+    },
+    {
+      "id": "04-02-S348",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1236); no test yet. #1229 hands pending reviews back and reassigns them."
+    },
+    {
+      "id": "04-02-S349",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S350",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "03-03-S377",
+      "status": "moved",
+      "issue": 770,
+      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
     }
   ]
 }
