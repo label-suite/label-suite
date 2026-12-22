@@ -2175,12 +2175,6 @@
       "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
     },
     {
-      "id": "02-01-S97",
-      "status": "moved",
-      "issue": 733,
-      "note": "Added by a spec change (#1212); no test yet. #733 builds the task lists of the administrator and project leader layouts."
-    },
-    {
       "id": "02-01-S98",
       "status": "moved",
       "issue": 733,
