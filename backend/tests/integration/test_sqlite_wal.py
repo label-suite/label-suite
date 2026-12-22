@@ -146,20 +146,19 @@ def test_many_first_connections_at_once_all_work(
 
 
 def test_the_wal_file_shrinks_after_a_large_write(
-    path: Path, connect: Callable[[], Engine], monkeypatch: pytest.MonkeyPatch
+    path: Path, connect: Callable[[], Engine]
 ) -> None:
-    """The first write after it cuts the file down; a small limit stands for the real one."""
-    monkeypatch.setattr("app.core.db.SQLITE_WAL_SIZE_LIMIT_BYTES", 100_000)
+    """The first write after it cuts the file down."""
     _old_file(path)
     wal = path.with_name(f"{path.name}-wal")
     with connect().connect() as conn:
-        conn.execute(text("INSERT INTO note (body) VALUES (:body)"), [{"body": ROW}] * 2_000)
+        conn.execute(text("INSERT INTO note (body) VALUES (:body)"), [{"body": ROW * 200}] * 100)
         conn.commit()
-        assert wal.stat().st_size > 5_000_000
+        assert wal.stat().st_size > SQLITE_WAL_SIZE_LIMIT_BYTES
 
         conn.execute(text("INSERT INTO note (body) VALUES ('small')"))
         conn.commit()
-        assert wal.stat().st_size <= 100_000
+        assert wal.stat().st_size <= SQLITE_WAL_SIZE_LIMIT_BYTES
 
 
 def test_a_write_after_a_read_that_went_stale_is_a_write_conflict(
