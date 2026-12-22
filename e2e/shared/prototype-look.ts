@@ -172,12 +172,18 @@ async function expectCentred(page: Page, width: number): Promise<void> {
   expect(Math.abs(box.y + box.height / 2 - window.height / 2)).toBeLessThanOrEqual(1);
 }
 
-/** Every action is whole, inside the panel, on a panel without a sideways scrollbar. */
+/**
+ * Every button of the panel (the actions, the close button and any button in
+ * the body, such as 「Load more」) is whole and inside the panel, on a panel
+ * without a sideways scrollbar. A panel with no button at all fails.
+ */
 async function expectWholeButtons(page: Page): Promise<void> {
-  const { panel, buttons } = openDialog(page);
+  const { panel } = openDialog(page);
   const frame = await boxOf(panel);
   expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
-  for (const button of await buttons.all()) {
+  const every = await panel.getByRole("button").all();
+  expect(every.length, "the panel has no button to measure").toBeGreaterThan(0);
+  for (const button of every) {
     expect(await button.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
     const box = await boxOf(button);
     expect(box.x).toBeGreaterThanOrEqual(frame.x + 32);

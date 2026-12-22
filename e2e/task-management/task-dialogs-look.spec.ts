@@ -49,6 +49,13 @@ import {
 } from "../shared/task-settings.ts";
 import { setTaskMember, type TestTask } from "../shared/tasks.ts";
 
+/**
+ * The characters of one preview page, copied from PREVIEW_PAGE_CHARACTERS in
+ * frontend/src/features/task-management/task-new/dataset/analyze-dataset.ts
+ * (e2e does not import frontend code).
+ */
+const PREVIEW_PAGE_CHARACTERS = 1_000_000;
+
 /** A project leader signed in at 1470 pixels, with a new draft task from `payload`. */
 async function leaderWith(
   page: Page,
@@ -134,10 +141,12 @@ test("刪除標籤分支：520px；焦點在刪除，點遮罩不關，Esc 關�
 
 test("資料集預覽：1280px、最高 88vh，只有 JSON 在捲，標題與關閉鈕不動", async ({ page }) => {
   await arriveNew(page);
-  await upload(page, recordsUpload(1, { note: "很長的內容 ".repeat(4000) }));
+  // One record longer than a preview page, so 「載入更多」 is on screen.
+  await upload(page, recordsUpload(1, { note: "長".repeat(PREVIEW_PAGE_CHARACTERS + 1000) }));
   await page.getByRole("button", { name: "預覽資料集" }).click();
   const { panel, title, description, close } = openDialog(page);
   await expect(panel).toHaveAccessibleName("資料集預覽");
+  await expect(panel.getByRole("button", { name: "載入更多" })).toBeVisible();
   const json = page.getByTestId("dataset-preview-json");
   await expect(json).toBeVisible();
 
