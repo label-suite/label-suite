@@ -20,13 +20,13 @@
 
 #### Scenario: Lite 層自動產生並重用
 
-- **WHEN** Lite 層不設它啟動兩次，各匯入一次相同的檔案
-- **THEN** SQLite 檔的目錄有 `dataset_digest_key`，權限 `0600`；兩次的來源摘要碼相同；日誌沒有它的內容
+- **WHEN** Lite 層不設它，啟動後建立一個帶資料集的任務；重新啟動後以同一個 `Idempotency-Key` 與相同內容重送
+- **THEN** SQLite 檔的目錄有 `dataset_digest_key`，權限 `0600`，重新啟動前後內容不變；重送回 `200` 與原本的任務；日誌沒有它的內容
 
 #### Scenario: 換登入的祕密不影響摘要
 
-- **WHEN** 換掉 `AUTH_SECRET` 後重啟，再匯入相同的檔案
-- **THEN** 來源摘要碼和之前相同
+- **WHEN** 建立一個帶資料集的任務後換掉 `AUTH_SECRET` 並重啟，同一個人重新登入，以同一個 `Idempotency-Key` 與相同內容重送
+- **THEN** 回 `200` 與原本的任務，不是 `409`
 
 ### Requirement: 摘要密鑰只傳給後端
 

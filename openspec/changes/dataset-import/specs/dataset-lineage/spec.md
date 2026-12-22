@@ -30,7 +30,7 @@
 
 ### Requirement: 回應只有版本與來源的識別資訊
 
-成功的回應 SHALL 帶 `Cache-Control: private, no-store`，`data` 恰有 `version`。`version` 恰有 `datasetId`、`versionId`、`versionNo`、`parentVersionNo`、`state`、`digest`、`createdAt`、`sealedAt`、`itemCount`、`sources`；`sources` 依來源順序，每項恰有 `ordinal`、`name`、`digest`、`recordPath`、`preprocessingVersion`、`itemCount`。
+成功的回應 SHALL 帶 `Cache-Control: private, no-store`，`data` 恰有 `version`。`version` 恰有 `datasetId`、`versionId`、`versionNo`、`parentVersionNo`、`state`、`digest`、`createdAt`、`sealedAt`、`itemCount`、`sources`；`sources` 依來源順序，每項恰有 `ordinal`、`name`、`digest`、`recordPath`、`preprocessingVersion`、`itemCount`。兩種 `digest` 只認得這一個版本，MUST NOT 能用來判斷兩個任務的內容是否相同。
 
 來源：規格 05-03 §資料欄位、§誰讀得到什麼；api-contract §getTaskDatasetLineage。
 
@@ -44,6 +44,11 @@
 
 - **WHEN** 專案負責人讀取由舊表單建立的任務
 - **THEN** 回 `200`，`data` 是 `{"version": null}`
+
+#### Scenario: 相同檔案的兩個任務
+
+- **WHEN** 同一位專案負責人以相同的檔案建立兩個任務，各讀取兩次
+- **THEN** 同一個任務兩次的 `digest` 相同，兩個任務之間都不同
 
 ### Requirement: 只回現在綁定的版本
 
