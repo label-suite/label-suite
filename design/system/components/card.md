@@ -10,11 +10,25 @@
 | :--- | :--- | :--- |
 | 容器：`1px solid --color-border`、`--radius-lg`、`--color-white` 底、`--space-lg` 內距 | 必填 | `pages/shared/card.css`（#423 起唯一一份）；`.panel` 是正典 class，`.form-card`、`.section-card`、`.content-card` 是同一個容器的別名 |
 | `.panel-header`（標題與動作分置兩端） | 選用，只在 `dashboard` | `dashboard.layout.css:200` |
-| `.panel-title`（1.05rem／600） | 選用，只在 `dashboard`；`task-detail` 另有一份 16px 的同名規則（`task-detail.html:126`） | `dashboard.layout.css:207` |
+| `.panel-title`（`dashboard` 1.05rem／600；`task-detail` 16px／700，`task-detail.html:126`） | 選用；掛在 `<h2>` 上，字體不是它自己設的，是 `h2` 的襯線規則（`assets/tokens.css:31`，`--font-serif-display`）給的 → 見下「標題的字體」 | `dashboard.layout.css:207` |
 | `.panel-subtitle`（`--color-ink-muted`、0.875rem） | 選用，只在 `dashboard` | `dashboard.layout.css:214` |
 | `.form-card-title`（16px／600，下緣一條 `--color-border` 分隔線） | 選用，只在 `.form-card` | `task-new.html:57` |
 
 **共用檔**：容器四條規則原本在六個頁面各寫一份（`dashboard` 與 `task-detail` 的 `.panel`、`task-new` 的 `.form-card`、`account/profile` 的 `.section-card`、`annotation-workspace` 的 `.content-card`、`dataset-analysis-detail` 的 `.panel`）。#423 依維護者 2026-11-18 裁定抽成 `pages/shared/card.css`、以 `.panel` 為準；舊的 class 名保留為別名，頁面只留自己的變體規則 → `../design-gaps.md` G-41。
+
+## 標題的字體
+
+卡片與區塊的標題**看原型量到的字體，不看標籤**。掛在 `<h2>` 的 `.panel-title`（與 `profile` 的 `.section-card` 標題）吃到 `h2` 的襯線規則，在瀏覽器量到 Crimson Pro；`.form-card-title`、`task-detail` 的載入失敗與無權限面板（`<p class="panel-title">`，`task-detail.html:2054`）、動作卡片的 `strong` 與搜尋成員的標題都是 `div`、`p`、`strong`，量到 Inter。
+
+| 標題（原型視圖） | 量到的值 |
+| :--- | :--- |
+| 儀表板區塊（`dashboard/dashboard#param-scenario-super-admin-data`，`h2.panel-title`） | Crimson Pro、16.8px、600、行高 23.52px |
+| 個人設定的卡片（`account/profile#state-default`，`.section-card h2`） | Crimson Pro、16px、600、22.4px |
+| 任務詳情的區塊（`task-management/task-detail`，`.panel h2`） | Crimson Pro、16px、700、22.4px |
+
+前端把襯線標題收成**一個共用樣式**，各處不自己寫字體：`heading-card`（`frontend/src/styles/index.css:29`，`@utility`）= `font-family: --heading-font`（對照到 `--font-serif-display`，`theme.css:128`）、`--text-body`（16px）、行高 `--leading-normal`（1.4）、700，不含文字色。原型寫 600 的標題在後面加 `font-semibold`；字級不同的加 `--text-h3` 之類的字級類（角色權限矩陣的 18px／600）。`CardTitle`（`card.tsx`）本身就是 `heading-card`。`font-heading`（`--font-heading`）是同一個字體的 Tailwind 名稱，給對話框與側欄的標題用。`shared-look.test.ts` 擋掉各頁自己寫這個字體。
+
+前端對原型登記的差異：儀表板兩個區塊標題、寄出驗證信的標題與各頁頁首的字級，原型 16.8px／22px／28px，前端取最近的刻度（16px／24px／24px），已核可（例外 E1，#1176，`openspec/changes/archive/2026-12-22-prototype-headings-dialog/ui-design.md` §標題對照）。
 
 ## 變體
 
