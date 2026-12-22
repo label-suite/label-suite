@@ -53,14 +53,20 @@ describe("readUserListParams", () => {
   });
 });
 
-/** Renders the hook at `url` and reports the location after each change. */
+/** Renders the hook at `url` and reports the location after each change, and every navigation in order. */
 function renderAt(url: string) {
   let location = "";
   let navigation = "";
+  let lastKey = "";
+  const visits: string[] = [];
   function Probe({ children }: { children: ReactNode }) {
     const current = useLocation();
     location = `${current.pathname}${current.search}`;
     navigation = useNavigationType();
+    if (current.key !== lastKey) {
+      lastKey = current.key;
+      visits.push(`${navigation} ${current.search}`);
+    }
     return children;
   }
   const result = renderHook(() => useUserListParams(), {
@@ -70,7 +76,7 @@ function renderAt(url: string) {
       </MemoryRouter>
     ),
   });
-  return { ...result, location: () => location, navigation: () => navigation };
+  return { ...result, location: () => location, navigation: () => navigation, visits };
 }
 
 describe("useUserListParams", () => {
@@ -160,6 +166,33 @@ describe("useUserListParams", () => {
     expect(view.location()).toBe("/admin/user-management?from=mail&q=lin");
     expect(view.navigation()).toBe("REPLACE");
     expect(view.result.current.params.page).toBe(1);
+  });
+
+  it("tidies an invalid filter and an invalid page in one write", () => {
+    const view = renderAt("/admin/user-management?from=mail&role=nobody&page=abc&limit=30");
+
+    expect(view.visits).toEqual([
+      "POP ?from=mail&role=nobody&page=abc&limit=30",
+      "REPLACE ?from=mail",
+    ]);
+  });
+
+  it("leaves no old offset behind when the page or the page size changes", () => {
+    const view = renderAt("/admin/user-management?q=lin&offset=20&page=abc");
+
+    act(() => {
+      view.result.current.setPage(2);
+    });
+    act(() => {
+      view.result.current.setLimit(50);
+    });
+
+    expect(view.visits).toEqual([
+      "POP ?q=lin&offset=20&page=abc",
+      "REPLACE ?q=lin",
+      "REPLACE ?q=lin&page=2",
+      "REPLACE ?q=lin&limit=50",
+    ]);
   });
 
   it("tidies a leading-zero page to its number", () => {

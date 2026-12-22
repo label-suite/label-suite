@@ -2,12 +2,13 @@
  * The account list's parameters live in the URL (user-management ui-design
  * §URL 狀態; UXC-11): the keyword `q`, `role`, `status` (the API's own values,
  * clarification UI-12), and the page size `limit` and the page `page`, which
- * `@/lib/use-page-params` reads, writes and converts. Values outside the
- * allowed set count as not set; defaults are left out of the URL; every
- * change replaces the history entry, as the prototype's `syncUrlToListState`
- * does. Parameters this hook does not know stay as they are, and the retired
- * `offset` is dropped. This parameter set is the workspace tab's view state
- * (07-02).
+ * `@/lib/use-page-params` reads, writes and converts. That shared hook also
+ * tidies the URL and makes every write, replacing the history entry as the
+ * prototype's `syncUrlToListState` does; this hook only gives it the rules for
+ * the keyword and the two filters. Values outside the allowed set count as not
+ * set; defaults are left out of the URL. Parameters this hook does not know
+ * stay as they are, and the retired `offset` is dropped. This parameter set is
+ * the workspace tab's view state (07-02).
  *
  * The search box's text is the current keyword (#952): it is held here, so
  * every other change (role, status, page size, page, clearing the filters)
@@ -20,9 +21,11 @@ import { useSearchParams } from "react-router";
 import { ManagedUserDataRole, ManagedUserDataStatus } from "@/api/generated/label-suite.schemas";
 import {
   readPageParams,
-  writePageParams,
+  usePageParams,
   type PageParams,
+  type PageParamsControl,
   type PageSize,
+  type RewriteOwnParams,
 } from "@/lib/use-page-params";
 
 /** How long typed text waits after the last keystroke before it is applied. */
@@ -37,6 +40,9 @@ export interface UserListParams extends PageParams {
   /** The status filter, or null for every status. */
   status: ManagedUserDataStatus | null;
 }
+
+/** The list's own parameters: the keyword and the two filters, without the page. */
+type UserListFilters = Omit<UserListParams, keyof PageParams>;
 
 const ROLES: readonly string[] = Object.values(ManagedUserDataRole);
 const STATUSES: readonly string[] = Object.values(ManagedUserDataStatus);
@@ -62,26 +68,32 @@ export function readUserListParams(search: URLSearchParams): UserListParams {
 }
 
 /**
- * Writes the parameters over `base`, leaving every default out. Parameters
- * the list does not know keep their place; the retired `offset` is removed.
+ * Writes the keyword and the filters over `base`, leaving every default out.
+ * Parameters the list does not know keep their place; the retired `offset` is
+ * removed.
  */
-export function writeUserListParams(
-  base: URLSearchParams,
-  params: UserListParams,
-): URLSearchParams {
+function writeUserListFilters(base: URLSearchParams, filters: UserListFilters): URLSearchParams {
   const search = new URLSearchParams(base);
   const entries: [string, string | null][] = [
-    ["q", params.q === "" ? null : params.q],
-    ["role", params.role],
-    ["status", params.status],
+    ["q", filters.q === "" ? null : filters.q],
+    ["role", filters.role],
+    ["status", filters.status],
   ];
   for (const [key, value] of entries) {
     if (value === null) search.delete(key);
     else if (search.get(key) !== value || search.getAll(key).length > 1) search.set(key, value);
   }
   search.delete("offset");
-  return writePageParams(search, params);
+  return search;
 }
+
+/** The rule that writes `change` over the filters the URL holds, tidying them. */
+function changeFilters(change: Partial<UserListFilters>): RewriteOwnParams {
+  return (search) => writeUserListFilters(search, { ...readUserListParams(search), ...change });
+}
+
+/** The rule that only tidies: the keyword and the filters as the URL holds them. */
+const tidyFilters = changeFilters({});
 
 /** The parameters, the current page and the ways to change them. */
 export interface UserListParamsControl {
@@ -107,55 +119,33 @@ export interface UserListParamsControl {
   clearFilters: () => void;
 }
 
-/** The setters of {@link useUserListParams}: each writes one change through `update`. */
-type ParamSetters = Pick<
-  UserListParamsControl,
-  "setRole" | "setStatus" | "setLimit" | "setPage" | "clearFilters"
->;
+/** The setters that change the list's own parameters. */
+type FilterSetters = Pick<UserListParamsControl, "setRole" | "setStatus" | "clearFilters">;
 
-function useParamSetters(
-  update: (change: Partial<UserListParams>) => void,
+/** The filter setters: each writes the box's `keyword` with its change, from the first page. */
+function useFilterSetters(
+  update: PageParamsControl["update"],
+  keyword: string,
   setText: (text: string) => void,
-): ParamSetters {
+): FilterSetters {
   return {
     setRole: useCallback(
       (role) => {
-        update({ role, page: 1 });
+        update(changeFilters({ q: keyword, role }), { page: 1 });
       },
-      [update],
+      [update, keyword],
     ),
     setStatus: useCallback(
       (status) => {
-        update({ status, page: 1 });
+        update(changeFilters({ q: keyword, status }), { page: 1 });
       },
-      [update],
-    ),
-    setLimit: useCallback(
-      (limit) => {
-        update({ limit, page: 1 });
-      },
-      [update],
-    ),
-    setPage: useCallback(
-      (page) => {
-        update({ page: Math.max(1, page) });
-      },
-      [update],
+      [update, keyword],
     ),
     clearFilters: useCallback(() => {
       setText("");
-      update({ q: "", role: null, status: null, page: 1 });
+      update(changeFilters({ q: "", role: null, status: null }), { page: 1 });
     }, [update, setText]),
   };
-}
-
-/** Replaces the URL with its tidy form once, on entry and whenever it is not tidy. */
-function useTidyUrl(search: URLSearchParams, setSearch: ReturnType<typeof useSearchParams>[1]) {
-  const tidy = useMemo(() => writeUserListParams(search, readUserListParams(search)), [search]);
-  const isTidy = tidy.toString() === search.toString();
-  useEffect(() => {
-    if (!isTidy) setSearch(tidy, { replace: true });
-  }, [isTidy, tidy, setSearch]);
 }
 
 /** Holds the search box's text; trimmed, it is the current keyword. */
@@ -201,30 +191,16 @@ function useApplyKeywordAfterPause(
  * search box's text that the keyword is applied from.
  */
 export function useUserListParams(): UserListParamsControl {
-  const [search, setSearch] = useSearchParams();
+  // Read only: the shared hook makes every write.
+  const [search] = useSearchParams();
   const params = useMemo(() => readUserListParams(search), [search]);
   const box = useKeywordText(params.q);
-  useTidyUrl(search, setSearch);
-
-  /** Writes one change, with the box's text as the keyword unless the change sets one. */
-  const update = useCallback(
-    (change: Partial<UserListParams>) => {
-      setSearch(
-        (previous) =>
-          writeUserListParams(previous, {
-            ...readUserListParams(previous),
-            q: box.keyword,
-            ...change,
-          }),
-        { replace: true },
-      );
-    },
-    [setSearch, box.keyword],
-  );
+  const writeOwn = useMemo(() => changeFilters({ q: box.keyword }), [box.keyword]);
+  const { setPage, setLimit, update } = usePageParams({ tidyOwn: tidyFilters, writeOwn });
   useApplyKeywordAfterPause(box.keyword, params.q, (applied) => {
-    update({ q: applied, page: 1 });
+    update(changeFilters({ q: applied }), { page: 1 });
   });
-  const setters = useParamSetters(update, box.setText);
+  const setters = useFilterSetters(update, box.keyword, box.setText);
 
   return {
     params,
@@ -232,6 +208,8 @@ export function useUserListParams(): UserListParamsControl {
     hasFilters: params.q !== "" || params.role !== null || params.status !== null,
     text: box.text,
     setText: box.setText,
+    setPage,
+    setLimit,
     ...setters,
   };
 }

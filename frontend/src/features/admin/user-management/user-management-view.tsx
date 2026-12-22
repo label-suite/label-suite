@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { getListUsersQueryKey } from "@/api/generated/label-suite";
 import type { ManagedUserData } from "@/api/generated/label-suite.schemas";
+import { ListPagination } from "@/components/list-pagination";
 import type { SheetSide } from "@/components/ui/sheet";
 
 import { AuditLogSheet } from "../audit-log/audit-log-sheet";
@@ -17,7 +18,6 @@ import { useUserListParams, type UserListParamsControl } from "./use-user-list-p
 import { UserFormDialog } from "./user-form-dialog";
 import { UserListFilteredEmpty } from "./user-list-filtered-empty";
 import { UserListLoadError } from "./user-list-load-error";
-import { UserListPagination } from "./user-list-pagination";
 import { UserListToolbar } from "./user-list-toolbar";
 import type { RowHandlers } from "./user-row-actions";
 import { UserTable } from "./user-table";
@@ -182,13 +182,23 @@ function UserListArea({ list, control, actions, handlers }: UserListAreaProps) {
         {t("table.count", { total: list.total })}
       </p>
       <UserTable users={list.users} busy={list.busy} pending={actions.pending} {...handlers} />
-      <UserListPagination
+      <ListPagination
         total={list.total}
         page={control.page}
         pageCount={list.pageCount}
         limit={control.params.limit}
         onPageChange={control.setPage}
         onLimitChange={control.setLimit}
+        labels={{
+          navigation: t("pagination.label"),
+          previous: t("pagination.previous"),
+          next: t("pagination.next"),
+          pageSize: t("pagination.pageSize"),
+        }}
+        formatInfo={({ total, page, pageCount }) =>
+          t("pagination.info", { total, page, pages: pageCount })
+        }
+        formatPageSizeOption={(size) => t("pagination.pageSizeOption", { size })}
       />
     </div>
   );
