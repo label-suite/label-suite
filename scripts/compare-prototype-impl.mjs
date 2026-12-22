@@ -13,7 +13,8 @@
 //       "width": 1470,                                       optional viewport width
 //       "prototype": { "url": "pages/x.html?id=T010",        below design/prototype/
 //                      "steps": [{ "click": ".tab" }] },     optional
-//       "frontend":  { "url": "/x", "steps": [...] },        below --frontend
+//       "frontend":  { "url": "/x", "steps": [...],          below --frontend
+//                      "path": "/y" },                       where the steps end
 //       "elements": [{
 //         "name": "answer chip",
 //         "prototype": ".chip >> nth=0", "frontend": "[data-testid=chip] >> nth=0",
@@ -24,23 +25,28 @@
 // Selectors are Playwright's and must match exactly one visible element. A step
 // is { "click": selector } or { "dblclick": selector } (a double click selects a
 // word); the pointer is moved away before measuring, so no hover style is read.
-// dataColors takes colour properties only. An exception must be a row of one of
-// the two exception tables of the ui-design.md beside the mapping. Neither
-// fails the run and both are printed.
+// Each side has to end on the path of its "url"; when the steps navigate, "path"
+// names the page they end on, so that a sign-in page is never measured instead.
+// dataColors takes colour properties only, and refuses one the frontend paints
+// with a design token (one that is no --data-* colour as well). An exception
+// must be a row of one of the two exception tables of the ui-design.md beside
+// the mapping, whose 區塊 column holds the element's "name" (several are joined
+// with 、). Neither fails the run and both are printed.
 //
 // With COMPARE_EMAIL and COMPARE_PASSWORD set, the frontend is opened signed in
 // as that account; both origins must be on this machine, and the browser reaches
-// nothing else. --prototype-only measures the prototype alone and prints the
+// nothing else: other requests are refused and listed. --prototype-only measures the prototype alone and prints the
 // values ui-design.md records. The prototype is served from this checkout.
 //
 //   no unregistered difference                               exit 0
 //   any unregistered difference                              exit 1, listed
 //   bad arguments or mapping, a selector without exactly     exit 2
-//   one visible match, tokens not loaded, setup error
+//   one visible match, a wrong page, tokens not loaded,
+//   a design token declared as data, setup error
 //
 // ::before, ::after and artifacts outside design/prototype/ are out of reach.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -128,9 +134,12 @@ function properties(value, known, at) {
   return value;
 }
 
-function parseSide(side, at, urlPattern, urlHint) {
-  onlyKeys(side, ["url", "steps"], at);
-  if (!urlPattern.test(text(side.url, `${at}.url`))) throw new Error(`${at}.url ${urlHint}`);
+function parseSide(side, at, pattern, hint) {
+  onlyKeys(side, ["url", "steps", "path"], at);
+  const path = side.path ?? text(side.url, `${at}.url`).replace(/[?#].*$/, "");
+  for (const [key, value] of Object.entries({ url: side.url, path }))
+    if (!pattern.test(text(value, `${at}.${key}`))) throw new Error(`${at}.${key} ${hint}`);
+  if (/[?#]/.test(path)) throw new Error(`${at}.path takes no query`);
   const steps = list(side.steps ?? [], `${at}.steps`).map((step, i) => {
     const where = `${at}.steps[${i}]`;
     onlyKeys(step, ["click", "dblclick"], `${where} (a step)`);
@@ -138,7 +147,7 @@ function parseSide(side, at, urlPattern, urlHint) {
     if (entries.length !== 1) throw new Error(`${where}: a step is one click or one dblclick`);
     return { action: entries[0][0], selector: text(entries[0][1], where) };
   });
-  return { url: side.url, steps };
+  return { url: side.url, path, steps };
 }
 
 // Checks the mapping and fills its defaults. Throws, naming the place, on
@@ -198,29 +207,33 @@ export function parseMapping(source) {
   return { views };
 }
 
-// The IDs in the first column of ui-design.md's two exception tables.
-export function registeredIds(markdown) {
-  const ids = new Set();
+// The rows of ui-design.md's two exception tables: ID -> the names in 區塊.
+export function registeredElements(markdown) {
+  const rows = new Map();
   let inside = false;
   for (const line of markdown.split("\n")) {
     const heading = /^#+\s+(.*?)\s*$/.exec(line);
     if (heading) inside = ["已核可例外", "待維護者確認"].includes(heading[1]);
-    const cell = inside && /^\|\s*`?([^|`]+?)`?\s*\|/.exec(line)?.[1];
-    if (cell && cell !== "編號" && !/^:?-+:?$/.test(cell)) ids.add(cell);
+    if (!inside || !line.startsWith("|")) continue;
+    const [, id, block = ""] = line.split("|").map((cell) => cell.replaceAll("`", "").trim());
+    if (id === "" || id === "編號" || /^:?-+:?$/.test(id)) continue;
+    rows.set(id, [...(rows.get(id) ?? []), ...block.split("、").map((name) => name.trim())]);
   }
-  return ids;
+  return rows;
 }
 
 function checkExceptions(views, mappingPath) {
-  const used = new Set(
-    views.flatMap((v) => v.elements.flatMap((e) => e.exceptions.map((x) => x.id))),
-  );
-  if (used.size === 0) return;
+  const elements = views.flatMap((v) => v.elements).filter((e) => e.exceptions.length > 0);
+  if (elements.length === 0) return;
   const path = join(dirname(mappingPath), "ui-design.md");
-  const known = registeredIds(readFileSync(path, "utf8"));
-  const missing = [...used].filter((id) => !known.has(id));
-  if (missing.length > 0)
-    throw new Error(`not in the exception tables of ${path}: ${missing.join(", ")}`);
+  const rows = registeredElements(readFileSync(path, "utf8"));
+  for (const { name, exceptions } of elements) {
+    for (const { id } of exceptions) {
+      if (!rows.has(id)) throw new Error(`${id} is in no exception table of ${path}`);
+      if (!rows.get(id).includes(name))
+        throw new Error(`${id} in ${path}: the 區塊 column does not name "${name}"`);
+    }
+  }
 }
 
 const GENERIC = {
@@ -237,23 +250,50 @@ function families(value) {
   return value.split(",").map((f) => f.trim().replace(/^["']|["']$/g, ""));
 }
 
-// True when the frontend's font list shows the prototype's font: the same first
-// family, or, when the prototype only names generic families, any list that
-// ends in the same kind. The fallbacks behind the first family do not count.
+// True when both lists name the same families in the same order, or, when the
+// prototype only names generic families, when both lists end in the same kind.
 function sameFont(prototype, frontend) {
   const [a, b] = [prototype, frontend].map((v) => families(v).map((f) => f.toLowerCase()));
-  if (a[0] === b[0]) return true;
+  if (a.join() === b.join()) return true;
   return a.every((f) => f in GENERIC) && GENERIC[a.at(-1)] === GENERIC[b.at(-1)];
 }
 
-// A corner as the shape it draws: "full" once the radius reaches half of the
-// shorter side (9999px, calc(infinity * 1px), 50% of a square), else its value.
-function corner(value, [width, height]) {
-  const n = parseFloat(value);
+// The four corners as { value, used }: the written value, one radius or
+// "horizontal vertical", and the two radii in px the browser draws after it
+// scales all corners down to fit the box (CSS Backgrounds §4.5). A corner that
+// draws the end of a pill (9999px, calc(infinity * 1px), 50% of a square) has
+// the value "full", because its size follows the box and not the style.
+function corners({ styles, box }) {
+  const [width, height] = box;
+  const px = (value, side) =>
+    (parseFloat(value) / (value.endsWith("%") ? 100 : 1)) * (value.endsWith("%") ? side : 1);
+  const written = RADII.map((p) => {
+    const [h, v = h] = styles[p].split(" ");
+    return { value: h === v ? h : `${h} ${v}`, used: [px(h, width), px(v, height)] };
+  });
+  const [tl, tr, br, bl] = written.map((c) => c.used);
+  const fit = Math.min(
+    1,
+    ...[
+      [width, tl[0] + tr[0]],
+      [height, tr[1] + br[1]],
+      [width, br[0] + bl[0]],
+      [height, bl[1] + tl[1]],
+    ].map(([side, sum]) => (sum > 0 ? side / sum : 1)),
+  );
   const half = Math.min(width, height) / 2;
-  const square = Math.abs(width - height) < 0.5;
-  if (value.includes("%")) return square && n >= 50 ? "full" : value;
-  return n > 0 && half > 0 && n >= half - 0.05 ? "full" : value;
+  return written.map(({ value, used }) => {
+    const drawn = used.map((n) => n * fit);
+    const full = half > 0 && drawn.every((n) => Math.abs(n - half) < 0.05);
+    return { value: full ? "full" : value, written: value, used: drawn };
+  });
+}
+
+// The same shape: written alike, or drawn alike on their own boxes.
+function sameCorner(a, b) {
+  if (a.written === b.written || a.value === b.value) return true;
+  if (a.value === "full" || b.value === "full") return false;
+  return a.used.every((n, i) => Math.abs(n - b.used[i]) < 0.05);
 }
 
 // Lengths equal within a rounding error; anything else has to be the same text.
@@ -282,15 +322,14 @@ function showColor([r, g, b, alpha]) {
 }
 
 const hasBorder = (raw, i) => parseFloat(raw.styles[WIDTHS[i]]) > 0;
-const radii = (raw) => RADII.map((p) => corner(raw.styles[p], raw.box));
 
 // The printable value of every property of one measured element.
 export function describeStyles(raw) {
   const { styles, colors } = raw;
   const sides = (value) => shorthand(SIDES.map((_, i) => (hasBorder(raw, i) ? value(i) : "none")));
   return {
-    "border-radius": shorthand(radii(raw)),
-    "font-family": families(styles["font-family"])[0],
+    "border-radius": shorthand(corners(raw).map((c) => c.value)),
+    "font-family": families(styles["font-family"]).join(", "),
     "font-size": styles["font-size"],
     "font-weight": styles["font-weight"],
     "border-width": shorthand(WIDTHS.map((p) => styles[p])),
@@ -308,9 +347,10 @@ export function compareStyles(prototype, frontend) {
   const [a, b] = [prototype, frontend];
   const lengths = (names) => names.every((p) => sameLength(a.styles[p], b.styles[p]));
   const drawn = [0, 1, 2, 3].filter((i) => hasBorder(a, i) && hasBorder(b, i));
-  const corners = [radii(a), radii(b)];
+  const [from, to] = [describeStyles(a), describeStyles(b)];
+  const others = corners(b);
   const same = {
-    "border-radius": corners[0].every((value, i) => sameLength(value, corners[1][i])),
+    "border-radius": corners(a).every((corner, i) => sameCorner(corner, others[i])),
     "font-family": sameFont(a.styles["font-family"], b.styles["font-family"]),
     "font-size": lengths(["font-size"]),
     "font-weight": a.styles["font-weight"] === b.styles["font-weight"],
@@ -321,12 +361,32 @@ export function compareStyles(prototype, frontend) {
     "background-color": sameColor(a.colors["background-color"], b.colors["background-color"]),
     color: sameColor(a.colors.color, b.colors.color),
   };
-  const [from, to] = [describeStyles(a), describeStyles(b)];
   return PROPERTIES.filter((p) => !same[p]).map((property) => ({
     property,
     prototype: from[property],
     frontend: to[property],
   }));
+}
+
+// The declared data colours of one element that are no data: painted in both
+// themes with one design token, and not with one --data-* colour as well.
+// `sides` holds the frontend's { raw, tokens: { name: colour } } of each theme;
+// a task's own colour can meet a token's value in one theme, never in both.
+export function notData(dataColors, sides) {
+  const painted = ({ raw, tokens }, property) => {
+    const names =
+      property === "border-color" ? COLORS.filter((_, i) => hasBorder(raw, i)) : [property];
+    if (names.length === 0) return [];
+    return Object.keys(tokens).filter((t) =>
+      names.every((name) => sameColor(raw.colors[name], tokens[t])),
+    );
+  };
+  return dataColors.flatMap((property) => {
+    const [first, ...rest] = sides.map((side) => painted(side, property));
+    const names = first.filter((name) => rest.every((other) => other.includes(name)));
+    if (names.length === 0 || names.some((name) => name.startsWith("--data-"))) return [];
+    return [`${property} is the design token ${names.join(", ")}`];
+  });
 }
 
 // `entries` of { at, theme, line } as "at [themes] line", one per distinct
@@ -352,9 +412,16 @@ function judge({ diffs, dataColors, exceptions }) {
   return diffs.filter((d) => !dataColors.includes(d.property) && !excepted.has(d.property));
 }
 
+// One line with the origins the browser was kept from, if any.
+function formatRefused(refused) {
+  const origins = refused.map((url) => /^https?:\/\/[^/?#]+/.exec(url)?.[0] ?? url);
+  if (origins.length === 0) return [];
+  return [`refused, not on this machine: ${[...new Set(origins)].join(", ")}`];
+}
+
 // The report, prototype value -> frontend value. Data colours and exceptions
 // are listed with what was measured, so a reader sees what was not compared.
-export function formatReport({ results, errors }) {
+export function formatReport({ results, errors, refused = [] }) {
   const line = (r, property) => {
     const found = r.diffs.find((d) => d.property === property);
     return found ? shown(found) : `${property}: no difference`;
@@ -381,6 +448,7 @@ export function formatReport({ results, errors }) {
     ...failing,
     ...data,
     ...exceptions,
+    ...formatRefused(refused),
     "not compared: text content, DATA (colours that come with the task), EXCEPTION (rows of ui-design.md)",
     `TOTAL: ${elements} element(s), ${failing.length} difference(s), ${data.length} data colour(s), ${exceptions.length} exception(s), ${errors.length} error(s)`,
   ].join("\n");
@@ -427,7 +495,13 @@ function readElement(element, { names, colorNames }) {
     return {
       box: [width, height],
       styles: Object.fromEntries(names.map((n) => [n, computed.getPropertyValue(n)])),
-      colors: Object.fromEntries(colorNames.map((n) => [n, convert(computed.getPropertyValue(n))])),
+      colors: Object.fromEntries(
+        colorNames
+          .map((n) => [n, computed.getPropertyValue(n).trim()])
+          // A custom property can hold anything, or be missing from the page.
+          .filter(([n, value]) => !n.startsWith("--") || CSS.supports("color", value))
+          .map(([n, value]) => [n, convert(value)]),
+      ),
     };
   } finally {
     probe.remove();
@@ -457,12 +531,19 @@ async function whyNoMatch(page, selector, error) {
   return `${what} (page: ${new URL(page.url()).pathname})`;
 }
 
-// Measures one side of a view in one theme. Resolves to one raw measurement per
-// element, or null where `errors` got the reason. Throws when the page itself
-// cannot be used.
-async function measureSide(context, { origin, prefix, view, side, theme, errors }) {
+// Measures one side of a view in one theme. Resolves to the page's token colours
+// and one raw measurement per element, null where `errors` got the reason; to
+// null when the page itself could not be used.
+async function measureSide(context, { origin, prefix, view, side, theme, errors, tokenNames }) {
   const page = await context.newPage();
-  const { url, steps } = view[side];
+  const { url, steps, path } = view[side];
+  const target = new URL(`${origin}${prefix}${path}`);
+  const arrived = (now) => now.origin === origin && now.pathname === target.pathname;
+  const wrongPage = () => {
+    const now = new URL(page.url());
+    const where = now.origin === origin ? now.pathname : now.origin;
+    return `ended on ${where} instead of ${target.pathname} (when the steps navigate, "path" names the page)`;
+  };
   const at = `${view.name} [${theme}] ${side}`;
   const fail = (what) => errors.push(`${at}: ${what}`);
   try {
@@ -478,6 +559,12 @@ async function measureSide(context, { origin, prefix, view, side, theme, errors 
         fail(`step ${action} "${selector}" ${await whyNoMatch(page, selector, error)}`);
         return null;
       }
+    }
+    try {
+      await page.waitForURL(arrived);
+    } catch {
+      fail(wrongPage());
+      return null;
     }
     await page.mouse.move(-1, -1);
 
@@ -510,8 +597,14 @@ async function measureSide(context, { origin, prefix, view, side, theme, errors 
     }));
     if (state.token === "") fail("the design tokens did not load (--color-surface is empty)");
     if (state.theme !== theme) fail(`the page went back to the ${state.theme} theme`);
-    if (new URL(page.url()).origin !== origin) fail(`the page left ${origin}`);
-    return last;
+    const { colors: tokens } = await page
+      .locator("html")
+      .evaluate(readElement, { names: [], colorNames: tokenNames });
+    if (!arrived(new URL(page.url()))) {
+      fail(wrongPage());
+      return null;
+    }
+    return { elements: last, tokens };
   } catch (error) {
     fail(firstLine(error));
     return null;
@@ -531,6 +624,7 @@ export async function compareMapping(
     frontend = null,
     credentials = null,
     timeoutMs = TIMEOUT_MS,
+    launchArgs = [],
     track,
   },
 ) {
@@ -543,7 +637,7 @@ export async function compareMapping(
     ...guardedLaunchOptions(proxy.url),
     // Borders snap to device pixels: at 1x a 1.5px border computes to 1px. The
     // context's deviceScaleFactor does not change that, only this switch does.
-    args: ["--force-device-scale-factor=2"],
+    args: ["--force-device-scale-factor=2", ...launchArgs],
   });
   track(() => browser.close());
   const open = async (options) => {
@@ -562,21 +656,39 @@ export async function compareMapping(
   if (frontend !== null && credentials !== null) {
     const context = await open({});
     const page = await context.newPage();
-    await signIn(new Session(new URL(frontend), refused, timeoutMs), page, credentials);
+    try {
+      // Its own empty list: a refused request, a web font say, stops a Session.
+      await signIn(new Session(new URL(frontend), [], timeoutMs), page, credentials);
+    } catch (error) {
+      throw new Error(`sign-in failed: ${firstLine(error)}`);
+    }
     storageState = await context.storageState();
     await context.close();
   }
 
+  const tokenNames = ["tokens.css", "data-palette.css"]
+    .map((file) => join(designRoot, "system/tokens", file))
+    .filter((path) => existsSync(path))
+    .flatMap((path) => readFileSync(path, "utf8").match(/--[\w-]+(?=\s*:)/g) ?? []);
   const results = [];
   const measured = [];
   const errors = [];
   for (const view of views) {
+    const frontends = [];
     for (const theme of THEMES) {
       const viewport = { width: view.width, height: 900 };
       const measure = async (origin, prefix, side, options) => {
         const context = await open({ viewport, colorScheme: theme, ...options });
         try {
-          return await measureSide(context, { origin, prefix, view, side, theme, errors });
+          return await measureSide(context, {
+            origin,
+            prefix,
+            view,
+            side,
+            theme,
+            errors,
+            tokenNames,
+          });
         } finally {
           await context.close();
         }
@@ -586,18 +698,38 @@ export async function compareMapping(
         frontend === null ? null : await measure(frontend, "", "frontend", { storageState });
       view.elements.forEach((element, i) => {
         const at = { view: view.name, element: element.name, theme };
-        if (a?.[i]) measured.push({ ...at, values: describeStyles(a[i]) });
-        if (a?.[i] && b?.[i]) {
+        const [from, to] = [a?.elements[i], b?.elements[i]];
+        if (from) measured.push({ ...at, values: describeStyles(from) });
+        if (from && to) {
           const { dataColors, exceptions } = element;
-          results.push({ ...at, dataColors, exceptions, diffs: compareStyles(a[i], b[i]) });
+          results.push({ ...at, dataColors, exceptions, diffs: compareStyles(from, to) });
         }
       });
+      if (b) frontends.push(b);
     }
+    if (frontends.length < THEMES.length) continue;
+    view.elements.forEach((element, i) => {
+      const sides = frontends.map((f) => ({ raw: f.elements[i], tokens: f.tokens }));
+      if (sides.some((side) => !side.raw)) return;
+      for (const why of notData(element.dataColors, sides))
+        errors.push(`${view.name} › ${element.name}: dataColors: ${why}`);
+    });
   }
-  return { results, measured, errors };
+  return { results, measured, errors, refused };
 }
 
-export async function main(argv, env = process.env) {
+// The command. `options` reach compareMapping; the tests set them.
+export async function main(argv, env = process.env, options = {}) {
+  const { COMPARE_EMAIL: email, COMPARE_PASSWORD: password } = env;
+  // Everything printed passes here: a page can put what was typed into it in its
+  // address or in an error, and the output is pasted into acceptance reports.
+  const redact = (line) =>
+    [password, email]
+      .filter(Boolean)
+      .flatMap((secret) => [secret, encodeURIComponent(secret)])
+      .reduce((out, secret) => out.replaceAll(secret, "[redacted]"), line);
+  const say = (line) => console.log(redact(line));
+  const complain = (line) => console.error(redact(`compare-prototype-impl: ${line}`));
   const cleanup = createCleanup();
   const interrupt = (code) => () => void cleanup().then(() => process.exit(code));
   const [sigint, sigterm] = [interrupt(130), interrupt(143)];
@@ -607,7 +739,6 @@ export async function main(argv, env = process.env) {
     const args = parseArgs(argv);
     const mapping = parseMapping(readFileSync(args.mapping, "utf8"));
     checkExceptions(mapping.views, args.mapping);
-    const { COMPARE_EMAIL: email, COMPARE_PASSWORD: password } = env;
     if (Boolean(email) !== Boolean(password))
       throw new Error("set both COMPARE_EMAIL and COMPARE_PASSWORD, or neither");
     const outcome = await compareMapping(mapping, {
@@ -615,21 +746,21 @@ export async function main(argv, env = process.env) {
       frontend: args.prototypeOnly ? null : args.frontend,
       credentials: email ? { email, password } : null,
       track: cleanup.add,
+      ...options,
     });
     if (args.prototypeOnly) {
-      for (const error of outcome.errors) console.log(`ERROR ${error}`);
-      console.log(formatValues(outcome.measured));
+      for (const error of outcome.errors) say(`ERROR ${error}`);
+      say([formatValues(outcome.measured), ...formatRefused(outcome.refused)].join("\n"));
       return outcome.errors.length > 0 ? 2 : 0;
     }
-    console.log(`compare-prototype-impl: ${args.mapping}, design/prototype -> ${args.frontend}`);
-    console.log(formatReport(outcome));
+    say(`compare-prototype-impl: ${args.mapping}, design/prototype -> ${args.frontend}`);
+    say(formatReport(outcome));
     return exitCode(outcome);
   } catch (error) {
-    console.error(`compare-prototype-impl: ${error.message}`);
+    complain(error.message);
     return 2;
   } finally {
-    for (const error of await cleanup())
-      console.error(`compare-prototype-impl: cleanup: ${error.message}`);
+    for (const error of await cleanup()) complain(`cleanup: ${error.message}`);
     process.off("SIGINT", sigint);
     process.off("SIGTERM", sigterm);
   }

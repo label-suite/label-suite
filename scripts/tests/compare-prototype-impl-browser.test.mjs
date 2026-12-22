@@ -13,9 +13,11 @@ import {
   compareMapping,
   exitCode,
   formatReport,
+  main,
   parseMapping,
 } from "../compare-prototype-impl.mjs";
 import { createCleanup, listen, loadChromium } from "../compare-prototype-styles.mjs";
+import { startObserver } from "./fixtures/sample-tasks/fake-app.mjs";
 
 const fixtures = mkdtempSync(join(tmpdir(), "compare-impl-test-"));
 let chromium = null;
@@ -60,7 +62,7 @@ const page = (body, tokens = TOKENS) => html(`<style>${tokens}</style>`, body);
 /** Compares `elements` of a prototype body and a frontend body; the frontend may be a handler. */
 async function run(
   t,
-  { prototype, frontend, elements, steps, options = {}, tokens = {}, url = "/" },
+  { prototype, frontend, elements, steps, options = {}, tokens = {}, url = "/", path },
 ) {
   if (skip) return t.skip(skip);
   const release = createCleanup();
@@ -80,7 +82,7 @@ async function run(
         {
           name: "v",
           prototype: { url: "pages/p.html", steps },
-          frontend: { url, steps },
+          frontend: { url, steps, path },
           elements: elements ?? [{ name: "x", prototype: "#x", frontend: "#x" }],
         },
       ],
@@ -151,7 +153,7 @@ test("the four differences of the entity preview are found in both themes, and o
   assert.deepEqual(lines, [
     "DIFF v › chip [light, dark] border-radius: 6px -> full",
     "DIFF v › badge [light, dark] border-radius: 4px -> full",
-    "DIFF v › position [light, dark] font-family: monospace -> Inter",
+    "DIFF v › position [light, dark] font-family: monospace -> Inter, sans-serif",
     "DIFF v › delete [light] background-color: transparent -> rgb(254 242 242)",
     "DIFF v › delete [dark] background-color: transparent -> rgb(42 20 20)",
   ]);
@@ -295,20 +297,58 @@ test("a selector without exactly one visible match, a failed step and a missing 
   assert.equal(exitCode(stuck), 2);
 });
 
-test("a protected page is measured signed in, and says where it ended up without that", async (t) => {
+test("a radius with two axes is not the pill its first value looks like", async (t) => {
+  const box = (radius) =>
+    `<div id="x" style="width:80px;height:26px;border-radius:${radius}">x</div>`;
+  const outcome = await run(t, { prototype: box("40px / 4px"), frontend: box("9999px") });
+  if (!outcome) return;
+  assert.deepEqual(found(outcome), ["x border-radius: 40px 4px -> full"]);
+});
+
+test("a fixed token colour cannot be declared as data, a task colour can", async (t) => {
+  const box = (n, css) => `<p id="${n}" style="${css}">x</p>`;
+  const element = (n, property) => ({
+    name: n,
+    prototype: `#${n}`,
+    frontend: `#${n}`,
+    dataColors: [property],
+  });
+  const outcome = await run(t, {
+    prototype: box("delete", "") + box("chip", "color:#6366f1"),
+    frontend: box("delete", "background:var(--color-error-bg)") + box("chip", "color:#e74c3c"),
+    elements: [element("delete", "background-color"), element("chip", "color")],
+  });
+  if (!outcome) return;
+  assert.deepEqual(outcome.errors, [
+    "v › delete: dataColors: background-color is the design token --color-error-bg",
+  ]);
+  assert.equal(exitCode(outcome), 2);
+});
+
+const send = (response, body, headers = {}) =>
+  response.writeHead(200, { "content-type": "text/html", ...headers }).end(page(body));
+
+/** Answers the sign-in page and its API; false when the request is for another page. */
+function signInPage(request, response) {
+  if (request.url.startsWith("/api/")) {
+    response.writeHead(204, { "set-cookie": "session=1; HttpOnly; Path=/" }).end();
+  } else if (request.url === "/account/login") {
+    send(
+      response,
+      `<p id="x">x</p><label>電子郵件<input></label><label>密碼<input type="password"></label>
+       <button onclick="fetch('/api/v1/session', { method: 'POST' }).then(() => { location.href = '/dashboard/dashboard'; })">登入</button>`,
+    );
+  } else {
+    return false;
+  }
+  return true;
+}
+
+test("a protected page is measured signed in, and the sign-in page never instead", async (t) => {
   const app = (request, response) => {
-    const send = (body, headers = {}) =>
-      response.writeHead(200, { "content-type": "text/html", ...headers }).end(page(body));
-    if (request.url.startsWith("/api/")) {
-      response.writeHead(204, { "set-cookie": "session=1; HttpOnly; Path=/" }).end();
-    } else if (request.url === "/account/login") {
-      send(`<label>電子郵件<input></label><label>密碼<input type="password"></label>
-        <button onclick="fetch('/api/v1/session', { method: 'POST' }).then(() => { location.href = '/dashboard/dashboard'; })">登入</button>`);
-    } else if (/session=1/.test(request.headers.cookie ?? "")) {
-      send('<p id="x">x</p>');
-    } else {
-      response.writeHead(302, { location: "/account/login" }).end();
-    }
+    if (signInPage(request, response)) return;
+    if (/session=1/.test(request.headers.cookie ?? "")) send(response, '<p id="x">x</p>');
+    else response.writeHead(302, { location: "/account/login" }).end();
   };
   const given = { prototype: '<p id="x">x</p>', frontend: app, url: "/private" };
   const credentials = { email: "a@example.com", password: "Aa1-not-a-real-secret" };
@@ -316,6 +356,113 @@ test("a protected page is measured signed in, and says where it ended up without
   if (!outcome) return;
   same(outcome);
 
+  // The sign-in page has an #x too, so only the path tells the two apart.
   const outside = await run(t, { ...given, options: { timeoutMs: 600 } });
-  assert.match(outside.errors[0], /"#x" matches nothing \(page: \/account\/login\)/);
+  assert.deepEqual(outside.results, []);
+  assert.equal(outside.errors.length, 2);
+  assert.match(outside.errors[0], /ended on \/account\/login instead of \/private/);
+  assert.equal(exitCode(outside), 2);
+});
+
+test("steps that navigate need the path they end on, and leaving it later is an error", async (t) => {
+  const pages = {
+    "/": '<a id="x" href="/next">x</a>',
+    "/next": '<p id="x">x</p>',
+    "/late":
+      '<p id="x">x</p><script>onload = () => setTimeout(() => history.pushState(null, "", "/away"), 700)</script>',
+  };
+  const given = {
+    prototype: '<p id="x">x</p>',
+    frontend: (request, response) => send(response, pages[request.url]),
+    options: { timeoutMs: 1500 },
+  };
+  const elements = [{ name: "x", prototype: "#x", frontend: "p#x" }];
+  const named = await run(t, { ...given, elements, steps: CLICK, path: "/next" });
+  if (!named) return;
+  same(named);
+  const unnamed = await run(t, { ...given, elements, steps: CLICK });
+  assert.match(unnamed.errors[0], /ended on \/next instead of \/ .*"path"/);
+  assert.equal(exitCode(unnamed), 2);
+  const late = await run(t, { ...given, elements, url: "/late" });
+  assert.match(late.errors[0], /ended on \/away instead of \/late/);
+  assert.deepEqual(late.results, []);
+});
+
+test("a page reaches no other host, directly or by a redirect, and is still compared", async (t) => {
+  if (skip) return t.skip(skip);
+  const observer = await startObserver();
+  t.after(() => observer.close());
+  const direct = `http://direct.test:${observer.port}`;
+  const hop = `http://hop.test:${observer.port}`;
+  const outcome = await run(t, {
+    prototype: `<p id="x">x</p><img src="${direct}/prototype">`,
+    frontend: (request, response) => {
+      if (request.url === "/hop") response.writeHead(302, { location: `${hop}/secret` }).end();
+      else send(response, `<p id="x">x</p><img src="${direct}/frontend"><img src="/hop">`);
+    },
+    // Without the guard these names lead to the observer, which records every hit.
+    options: { launchArgs: ["--host-resolver-rules=MAP *.test 127.0.0.1"] },
+  });
+  same(outcome);
+  assert.deepEqual(observer.hits, []);
+  // The context's guard records a bare origin, the proxy behind it a whole URL.
+  assert.ok(outcome.refused.includes(direct), "the context guard saw the direct request");
+  assert.ok(outcome.refused.includes(`${hop}/secret`), "the proxy saw the redirect");
+  assert.match(formatReport(outcome), /^refused, not on this machine: .*direct\.test/m);
+});
+
+test("the command never prints the credentials, whether it works or fails", async (t) => {
+  if (skip) return t.skip(skip);
+  const [email, password] = ["who@example.com", "Aa1-not-a-real-secret"];
+  const printed = [];
+  t.mock.method(console, "log", (line) => printed.push(line));
+  t.mock.method(console, "error", (line) => printed.push(line));
+  const mapping = join(fixtures, "style-map.json");
+  const view = {
+    name: "v",
+    prototype: { url: "pages/p.html" },
+    frontend: { url: "/private" },
+    elements: [{ name: "x", prototype: "#x", frontend: "#x" }],
+  };
+  writeFileSync(mapping, JSON.stringify({ views: [view] }));
+  const designRoot = design("credentials", '<p id="x">x</p>');
+  /** Runs the command against `handler`; resolves to its exit code and all it printed. */
+  const command = async (handler) => {
+    const app = await listen(handler);
+    try {
+      const code = await main(
+        [mapping, "--frontend", `http://localhost:${app.port}`],
+        { COMPARE_EMAIL: email, COMPARE_PASSWORD: password },
+        { designRoot, timeoutMs: 600 },
+      );
+      const output = printed.splice(0).join("\n");
+      for (const secret of [email, encodeURIComponent(email), password])
+        assert.ok(!output.includes(secret), `it printed ${secret}`);
+      return { code, output };
+    } finally {
+      await app.close();
+    }
+  };
+
+  const works = await command(
+    (request, response) => signInPage(request, response) || send(response, '<p id="x">x</p>'),
+  );
+  assert.equal(works.code, 0);
+  assert.match(works.output, /0 difference/);
+
+  const stuck = await command((request, response) =>
+    send(response, "<label>電子郵件<input></label><label>密碼<input disabled></label>"),
+  );
+  assert.equal(stuck.code, 2);
+  assert.match(stuck.output, /sign-in failed/);
+
+  // The error names the address, and this page put what was typed into it.
+  const leaky = await command((request, response) => {
+    if (signInPage(request, response)) return;
+    const location = `/of/${encodeURIComponent(email)}/${email}/${password}`;
+    if (request.url === "/private") response.writeHead(302, { location }).end();
+    else send(response, "");
+  });
+  assert.equal(leaky.code, 2);
+  assert.match(leaky.output, /ended on \/of\/\[redacted\]/);
 });

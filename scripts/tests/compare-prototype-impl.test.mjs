@@ -15,9 +15,10 @@ import {
   formatValues,
   main,
   parseArgs,
+  notData,
   parseMapping,
   PROPERTIES,
-  registeredIds,
+  registeredElements,
 } from "../compare-prototype-impl.mjs";
 
 const SIDES = ["top", "right", "bottom", "left"];
@@ -119,10 +120,37 @@ test("every way to write a pill is one shape, and a smaller radius is not that s
   assert.deepEqual(differing(raw({ radius: "50%" }), pill), ["border-radius"]);
 });
 
-test("fonts are compared by the first family, not by the fallbacks behind it", () => {
+test("both axes of a corner count, in pixels and in percentages", () => {
+  const pill = raw({ radius: "9999px" });
+  assert.deepEqual(compareStyles(raw({ radius: "40px 4px" }), pill), [
+    { property: "border-radius", prototype: "40px 4px", frontend: "full" },
+  ]);
+  const both = (a, b) => differing(raw({ radius: a }), raw({ radius: b }));
+  assert.deepEqual(both("4px 40px", "40px 4px"), ["border-radius"]);
+  assert.deepEqual(both("8px 4px", "8px"), ["border-radius"]);
+  assert.deepEqual(both("8px 8px", "8px"), []);
+  // On the 80x26 box 10% is 8px by 2.6px, and 50% is the ellipse 40px by 13px.
+  assert.deepEqual(both("10%", "8px 2.6px"), []);
+  assert.deepEqual(both("10%", "8px"), ["border-radius"]);
+  assert.deepEqual(both("50%", "40px 13px"), []);
+  assert.deepEqual(both("50% 13px", "50%"), []);
+  assert.deepEqual(both("50% 4px", "9999px"), ["border-radius"]);
+  // Two rounded corners of a tab draw half a pill; the same written value on
+  // boxes of another size stays the same value.
+  const tab = (value) => [value, "0px", "0px", value];
+  assert.deepEqual(both(tab("9999px"), tab("13px")), []);
+  assert.deepEqual(differing(raw({ radius: "8px" }), raw({ radius: "8px", box: [40, 16] })), []);
+  assert.deepEqual(differing(raw({ radius: "50%" }), raw({ radius: "50%", box: [40, 16] })), []);
+});
+
+test("fonts are compared as whole lists, without case and quotes", () => {
   const font = (value) => raw({ styles: { "font-family": value } });
-  assert.deepEqual(differing(font('"Inter", system-ui'), font("inter, Arial, sans-serif")), []);
-  assert.deepEqual(differing(font("Inter, sans-serif"), font("Lora, sans-serif")), ["font-family"]);
+  assert.deepEqual(differing(font('"Inter", "Noto Sans TC"'), font("inter,noto sans tc")), []);
+  assert.deepEqual(compareStyles(font("Inter, sans-serif"), font("Inter, monospace")), [
+    { property: "font-family", prototype: "Inter, sans-serif", frontend: "Inter, monospace" },
+  ]);
+  const cjk = font('Inter, "Noto Sans TC", sans-serif');
+  assert.deepEqual(differing(cjk, font("Inter, sans-serif")), ["font-family"]);
   // A prototype that only asks for a generic family takes any font of that kind ...
   const mono = '"JetBrains Mono", ui-monospace, Menlo, monospace';
   assert.deepEqual(differing(font("monospace"), font(mono)), []);
@@ -165,7 +193,7 @@ test("describeStyles gives every property a value for the ui-design table", () =
   assert.deepEqual(Object.keys(values), PROPERTIES);
   assert.equal(values["border-radius"], "6px");
   assert.equal(values["border-color"], "rgb(0 0 0)");
-  assert.equal(values["font-family"], "Inter");
+  assert.equal(values["font-family"], "Inter, sans-serif");
   assert.equal(describeStyles(raw())["border-color"], "none");
 });
 
@@ -197,6 +225,39 @@ test("parseMapping refuses what it cannot compare instead of skipping it", () =>
   );
 });
 
+test("path names the page the steps end on, without a query", () => {
+  const side = (over) => mapping({}, { frontend: { url: "/list", ...over } });
+  assert.equal(parseMapping(side({})).views[0].frontend.path, "/list");
+  assert.equal(parseMapping(side({ url: "/list?q=1#a" })).views[0].frontend.path, "/list");
+  assert.equal(parseMapping(side({ path: "/detail" })).views[0].frontend.path, "/detail");
+  assert.throws(() => parseMapping(side({ path: "/detail?id=1" })), /path/);
+  assert.throws(() => parseMapping(side({ path: "//example.com" })), /path/);
+  const prototype = { url: "pages/p.html?a=1", path: "pages/q.html" };
+  assert.equal(parseMapping(mapping({}, { prototype })).views[0].prototype.path, "pages/q.html");
+});
+
+test("notData names what a fixed token painted in both themes", () => {
+  const RED = [1, 0, 0, 1];
+  const BLUE = [0, 0, 1, 1];
+  const side = (color, tokens) => ({ raw: raw({ colors: { color } }), tokens });
+  const light = { "--color-error": RED, "--color-ink": BLACK };
+  const dark = { "--color-error": BLUE, "--color-ink": RED };
+  const judged = (a, b, more = [{}, {}]) =>
+    notData(["color"], [side(a, { ...light, ...more[0] }), side(b, { ...dark, ...more[1] })]);
+  assert.deepEqual(judged(RED, BLUE), ["color is the design token --color-error"]);
+  // A task colour that meets one token in light and another in dark is still data.
+  assert.deepEqual(judged(RED, RED), []);
+  assert.deepEqual(judged([0, 1, 0, 1], [0, 1, 0, 1]), []);
+  // The default palette shares values with some tokens; the data token decides.
+  assert.deepEqual(
+    judged(RED, BLUE, [{ "--data-entity-1": RED }, { "--data-entity-1": BLUE }]),
+    [],
+  );
+  assert.deepEqual(judged(RED, BLUE, [{ "--data-entity-1": RED }, { "--data-entity-1": RED }]), [
+    "color is the design token --color-error",
+  ]);
+});
+
 test("only a colour can be data, and an exception names its row and known properties", () => {
   const refuses = (extra, pattern) => assert.throws(() => parseMapping(mapping(extra)), pattern);
   refuses({ dataColors: ["border-radius"] }, /dataColors/);
@@ -205,19 +266,25 @@ test("only a colour can be data, and an exception names its row and known proper
   refuses({ exceptions: [{ id: "E-1", properties: ["radius"] }] }, /radius/);
 });
 
-test("registeredIds reads the rows of the two exception tables only", () => {
+test("registeredElements reads the 區塊 of the rows of the two exception tables only", () => {
   const markdown = [
     "| X-1 | a |",
     "### 已核可例外",
-    "| 編號 | 區塊 |",
-    "| :--- | :--- |",
-    "| E-1 | a |",
+    "| 編號 | 區塊 | 差異 |",
+    "| :--- | :--- | :--- |",
+    "| E-1 | chip、`list badge` | radius |",
     "### 待維護者確認",
-    "| `M5` | b |",
+    "| `M5` | delete | x |",
     "## 元件與 design token",
     "| X-2 | c |",
   ].join("\n");
-  assert.deepEqual([...registeredIds(markdown)], ["E-1", "M5"]);
+  assert.deepEqual(
+    [...registeredElements(markdown)],
+    [
+      ["E-1", ["chip", "list badge"]],
+      ["M5", ["delete"]],
+    ],
+  );
 });
 
 test("parseArgs reads the mapping and the frontend origin, on this machine only", () => {
@@ -281,6 +348,19 @@ test("an error outweighs everything, and nothing compared is an error too", () =
   assert.match(formatReport({ results: [], errors }), /ERROR preview › chip: matches nothing/);
 });
 
+test("refused requests are listed once per origin and do not fail the run", () => {
+  const outcome = {
+    results: [result("light"), result("dark")],
+    errors: [],
+    refused: ["https://fonts.example", "http://a.test:1/x?q=1", "http://a.test:1/y", "b.test:443"],
+  };
+  assert.equal(
+    formatReport(outcome).match(/^refused.*$/m)[0],
+    "refused, not on this machine: https://fonts.example, http://a.test:1, b.test:443",
+  );
+  assert.equal(exitCode(outcome), 0);
+});
+
 test("formatValues prints one row per element, and a second one where dark differs", () => {
   const light = Object.fromEntries(PROPERTIES.map((p) => [p, "1px"]));
   const text = formatValues([
@@ -305,6 +385,7 @@ test("the command exits 2, with the reason, before it opens a browser", async (t
     return said.pop();
   };
   assert.equal(await main([], {}), 2);
+  assert.match(said.pop(), /usage/);
   assert.equal(await main([join(dir, "missing.json")], {}), 2);
   assert.match(said.pop(), /missing\.json/);
   assert.match(await run("[]"), /must be an object/);
@@ -312,6 +393,11 @@ test("the command exits 2, with the reason, before it opens a browser", async (t
 
   const excepted = mapping({ exceptions: [{ id: "E-9", properties: ["padding"] }] });
   assert.match(await run(excepted), /ui-design\.md/);
-  writeFileSync(join(dir, "ui-design.md"), "### 已核可例外\n| E-1 | a |\n");
-  assert.match(await run(excepted), /not in the exception tables .*: E-9/);
+  const table = (row) =>
+    writeFileSync(join(dir, "ui-design.md"), `### 已核可例外\n| 編號 | 區塊 |\n${row}\n`);
+  table("| E-1 | chip |");
+  assert.match(await run(excepted), /E-9 is in no exception table/);
+  // The row exists, but it is about something else than this element.
+  table("| E-9 | delete、bypass chip |");
+  assert.match(await run(excepted), /E-9 .*區塊.* does not name "chip"/);
 });
