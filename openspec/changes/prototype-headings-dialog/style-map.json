@@ -1,0 +1,692 @@
+{
+  "views": [
+    {
+      "name": "個人設定",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/account/profile.html"
+      },
+      "frontend": {
+        "url": "/account/profile"
+      },
+      "elements": [
+        {
+          "name": "個人設定標題：個人資料",
+          "prototype": "#profileSectionTitle",
+          "frontend": "main >> role=heading[name='個人資料']"
+        },
+        {
+          "name": "個人設定標題：偏好設定",
+          "prototype": "#prefSectionTitle",
+          "frontend": "main >> role=heading[name='偏好設定']"
+        },
+        {
+          "name": "個人設定標題：密碼設定",
+          "prototype": "#pwSectionTitle",
+          "frontend": "main >> role=heading[name='密碼設定']"
+        },
+        {
+          "name": "個人設定標題：通知設定",
+          "prototype": "#notifSectionTitle",
+          "frontend": "main >> role=heading[name='通知設定']"
+        }
+      ]
+    },
+    {
+      "name": "儀表板（系統管理員）",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/dashboard/dashboard.html",
+        "steps": [
+          {
+            "click": "css=.scenario-pill >> text='系統管理員'"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/dashboard/dashboard"
+      },
+      "elements": [
+        {
+          "name": "儀表板標題：平台使用者統計",
+          "prototype": "#adminPlatformTitle",
+          "frontend": "main >> role=heading[name='平台使用者統計']",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "font-size": "16px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "新增任務",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-new.html"
+      },
+      "frontend": {
+        "url": "/task-management/task-new"
+      },
+      "elements": [
+        {
+          "name": "新增任務頁首",
+          "prototype": "#pageTitle",
+          "frontend": "main >> role=heading[name='新增任務']",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "font-size": "24px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "新增任務卡片標題",
+          "prototype": "#s1CardTitle",
+          "frontend": "main >> role=heading[name='基本資料']"
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 概覽",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T001&task_role=project_leader&tab=overview"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "概覽標題",
+          "prototype": "#executionTitle",
+          "frontend": "main >> role=heading[name='任務狀態與執行控制']"
+        },
+        {
+          "name": "概覽小標（維持無襯線）",
+          "prototype": "#roundHistoryTitle",
+          "frontend": "main >> role=heading[name='試標回合歷程']"
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 成員管理",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T001&task_role=project_leader&tab=member-management"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "main >> role=tab[name='成員管理']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "成員管理標題：加入成員",
+          "prototype": "#memberAddTitle",
+          "frontend": "main >> role=heading[name='加入成員']"
+        },
+        {
+          "name": "成員管理標題：目前成員清單",
+          "prototype": "#memberListTitle",
+          "frontend": "main >> role=heading[name='目前成員清單']"
+        },
+        {
+          "name": "成員管理標題：審核指派",
+          "prototype": "#reviewAssignmentTitle",
+          "frontend": "main >> role=heading[name='審核指派']"
+        },
+        {
+          "name": "成員管理小標（維持無襯線）",
+          "prototype": "#memberSearchTitle",
+          "frontend": "main >> role=heading[name='搜尋平台成員']"
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 設定 基本資料",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T001&task_role=project_leader&tab=settings"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "main >> role=tab[name='設定']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "設定標題：基本資料",
+          "prototype": "#basicInfoTitle",
+          "frontend": "[data-slot=card] >> role=heading[name='基本資料']"
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 設定 標記設定",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T001&task_role=project_leader&tab=settings&section=labeling"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "main >> role=tab[name='設定']"
+          },
+          {
+            "click": "main >> role=tab[name='標記設定']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "設定標題：標記設定",
+          "prototype": "#settingsSummaryTitle",
+          "frontend": "[data-slot=card] >> role=heading[name='標記設定']"
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 設定 標記說明",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T001&task_role=project_leader&tab=settings&section=guideline"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "main >> role=tab[name='設定']"
+          },
+          {
+            "click": "main >> role=tab[name='標記說明']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "設定標題：標記說明",
+          "prototype": "#guidelineSectionTitle",
+          "frontend": "[data-slot=card] >> role=heading[name='標記說明']"
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 設定 抽樣設定",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T001&task_role=project_leader&tab=settings&section=sampling"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "main >> role=tab[name='設定']"
+          },
+          {
+            "click": "main >> role=tab[name='抽樣設定']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "設定標題：抽樣設定",
+          "prototype": "#samplingTitle",
+          "frontend": "[data-slot=card] >> role=heading[name='抽樣設定']"
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 設定 審核設定",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T001&task_role=project_leader&tab=settings&section=review"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "main >> role=tab[name='設定']"
+          },
+          {
+            "click": "main >> role=tab[name='審核設定']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "設定標題：審核設定",
+          "prototype": "#reviewSettingsTitle",
+          "frontend": "[data-slot=card] >> role=heading[name='審核設定']"
+        }
+      ]
+    },
+    {
+      "name": "角色設定",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/admin/role-settings.html"
+      },
+      "frontend": {
+        "url": "/admin/role-settings"
+      },
+      "elements": [
+        {
+          "name": "角色設定區塊標題",
+          "prototype": "#matrixSectionTitle",
+          "frontend": "main >> role=heading[name='角色權限矩陣']"
+        }
+      ]
+    },
+    {
+      "name": "操作紀錄側欄",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/admin/role-settings.html",
+        "steps": [
+          {
+            "click": "#auditLogBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/admin/role-settings",
+        "steps": [
+          {
+            "click": "main >> role=button[name=/操作紀錄/]"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "操作紀錄側欄：面板",
+          "prototype": "#auditDrawer",
+          "frontend": "[data-slot=sheet-content]"
+        },
+        {
+          "name": "操作紀錄側欄：標頭",
+          "prototype": "#auditDrawer >> .audit-drawer-header",
+          "frontend": "[data-slot=sheet-header]",
+          "exceptions": [
+            {
+              "id": "W2",
+              "properties": {
+                "padding": "24px 64px 24px 24px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "操作紀錄側欄：標題",
+          "prototype": "#auditDrawerTitle",
+          "frontend": "[data-slot=sheet-title]"
+        },
+        {
+          "name": "操作紀錄側欄：關閉鈕",
+          "prototype": "#auditDrawerCloseBtn",
+          "frontend": "[data-slot=sheet-content] >> css=button[aria-label^='關閉']"
+        }
+      ]
+    },
+    {
+      "name": "異動紀錄側欄",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/admin/user-management.html",
+        "steps": [
+          {
+            "click": "css=button.mini-btn-log:visible >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/admin/user-management",
+        "steps": [
+          {
+            "click": "css=button[aria-label*='異動紀錄']:visible >> nth=0"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "異動紀錄側欄：面板",
+          "prototype": "#auditDrawer",
+          "frontend": "[data-slot=sheet-content]"
+        },
+        {
+          "name": "異動紀錄側欄：標頭",
+          "prototype": "#auditDrawer >> .audit-drawer-header",
+          "frontend": "[data-slot=sheet-header]",
+          "exceptions": [
+            {
+              "id": "W2",
+              "properties": {
+                "padding": "24px 64px 24px 24px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "異動紀錄側欄：標題",
+          "prototype": "#auditDrawerTitle",
+          "frontend": "[data-slot=sheet-title]"
+        },
+        {
+          "name": "異動紀錄側欄：關閉鈕",
+          "prototype": "#auditDrawerCloseBtn",
+          "frontend": "[data-slot=sheet-content] >> css=button[aria-label^='關閉']"
+        }
+      ]
+    },
+    {
+      "name": "新增使用者",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/admin/user-management.html",
+        "steps": [
+          {
+            "click": "#addUserBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/admin/user-management",
+        "steps": [
+          {
+            "click": "role=button[name='新增使用者']"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "新增使用者：面板",
+          "prototype": "#addModal >> .modal",
+          "frontend": "[data-slot=dialog-content]"
+        },
+        {
+          "name": "新增使用者：標題",
+          "prototype": "#addModal >> css=h2, .modal-title >> visible=true",
+          "frontend": "[data-slot=dialog-title]"
+        },
+        {
+          "name": "新增使用者：按鈕列",
+          "prototype": "#addModal >> css=.modal-footer, .modal-actions",
+          "frontend": "[data-slot=dialog-footer]"
+        },
+        {
+          "name": "新增使用者：關閉鈕",
+          "prototype": "#addModal >> .modal-close",
+          "frontend": "[data-slot=dialog-content] >> role=button[name='關閉']"
+        }
+      ]
+    },
+    {
+      "name": "停用使用者",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/admin/user-management.html",
+        "steps": [
+          {
+            "click": "css=button.mini-btn-danger:visible >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/admin/user-management",
+        "steps": [
+          {
+            "click": "main >> css=button:has-text('停用'):not([aria-disabled=true]):visible >> nth=0"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "停用使用者：面板",
+          "prototype": "#disableModal >> .modal",
+          "frontend": "[data-slot=dialog-content]"
+        },
+        {
+          "name": "停用使用者：標題",
+          "prototype": "#disableModal >> css=h2, .modal-title >> visible=true",
+          "frontend": "[data-slot=dialog-title]"
+        },
+        {
+          "name": "停用使用者：按鈕列",
+          "prototype": "#disableModal >> css=.modal-footer, .modal-actions",
+          "frontend": "[data-slot=dialog-footer]"
+        },
+        {
+          "name": "停用使用者：關閉鈕",
+          "prototype": "#disableModal >> .modal-close",
+          "frontend": "[data-slot=dialog-content] >> role=button[name='關閉']"
+        }
+      ]
+    },
+    {
+      "name": "刪除任務",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-list.html?task_role=project_leader",
+        "steps": [
+          {
+            "click": "css=button:visible:text-is('刪除') >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> css=button:visible:text-is('刪除') >> nth=0"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "刪除任務：面板",
+          "prototype": "#deleteTaskModal >> .modal",
+          "frontend": "[data-slot=dialog-content]"
+        },
+        {
+          "name": "刪除任務：標題",
+          "prototype": "#deleteTaskModal >> css=h2, .modal-title >> visible=true",
+          "frontend": "[data-slot=dialog-title]"
+        },
+        {
+          "name": "刪除任務：說明",
+          "prototype": "#deleteTaskModal >> css=p >> nth=0",
+          "frontend": "[data-slot=dialog-description]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "刪除任務：按鈕列",
+          "prototype": "#deleteTaskModal >> css=.modal-footer, .modal-actions",
+          "frontend": "[data-slot=dialog-footer]"
+        }
+      ]
+    },
+    {
+      "name": "關閉資料隔離",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T001&task_role=project_leader&tab=settings&section=sampling",
+        "steps": [
+          {
+            "click": "#samplingEditBtn"
+          },
+          {
+            "click": "label[for=isolationToggle]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "main >> role=tab[name='設定']"
+          },
+          {
+            "click": "main >> role=tab[name='抽樣設定']"
+          },
+          {
+            "click": "role=button[name='編輯抽樣設定']"
+          },
+          {
+            "click": "main >> role=switch"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "關閉資料隔離：面板",
+          "prototype": "#riskModal >> .modal",
+          "frontend": "[data-slot=dialog-content]"
+        },
+        {
+          "name": "關閉資料隔離：標題",
+          "prototype": "#riskModal >> css=h2, .modal-title >> visible=true",
+          "frontend": "[data-slot=dialog-title]"
+        },
+        {
+          "name": "關閉資料隔離：說明",
+          "prototype": "#riskModal >> css=p >> nth=0",
+          "frontend": "[data-slot=dialog-description]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "關閉資料隔離：按鈕列",
+          "prototype": "#riskModal >> css=.modal-footer, .modal-actions",
+          "frontend": "[data-slot=dialog-footer]"
+        }
+      ]
+    },
+    {
+      "name": "快捷鍵總覽",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/dashboard/dashboard.html",
+        "steps": [
+          {
+            "click": "css=button[aria-label*='快捷鍵']:visible >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/dashboard/dashboard",
+        "steps": [
+          {
+            "click": "css=button[aria-label='快捷鍵']:visible >> nth=0"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "快捷鍵總覽：面板",
+          "prototype": "css=.shortcut-help-dialog",
+          "frontend": "[data-slot=dialog-content]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "border-radius": "16px",
+                "padding": "32px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "快捷鍵總覽：標題",
+          "prototype": "#shortcutHelpTitle",
+          "frontend": "[data-slot=dialog-title]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "20px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "快捷鍵總覽：關閉鈕",
+          "prototype": "#shortcutHelpCloseBtn",
+          "frontend": "[data-slot=dialog-content] >> css=button[aria-label^='關閉']",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "background-color": "transparent"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
