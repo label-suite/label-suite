@@ -35,6 +35,7 @@ pytestmark = pytest.mark.integration
 
 REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 TRIAL_IAA_REVISION = "45b142204bb3"
+TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
 TABLE = "task_trial_iaa_result"
 COLUMNS = [
     "trial_round_id",
@@ -51,11 +52,12 @@ CONSTRAINT_NAMES = {
 }
 
 
-def test_the_revision_is_the_only_head_on_top_of_the_reviewer_dataset_fix() -> None:
+def test_the_revision_sits_on_the_reviewer_dataset_fix_under_the_head() -> None:
     script = ScriptDirectory.from_config(alembic_config())
     revision = script.get_revision(TRIAL_IAA_REVISION)
 
-    assert script.get_heads() == [TRIAL_IAA_REVISION]
+    assert script.get_revision(TARGET_AGREEMENT_REVISION) is not None
+    assert script.get_heads() == [TARGET_AGREEMENT_REVISION]
     assert revision is not None
     assert revision.down_revision == REVIEWER_DATASET_REVISION
 
@@ -155,7 +157,7 @@ async def test_head_adds_the_empty_table_with_six_required_columns(
     await run_alembic(iaa_engine, "downgrade", REVIEWER_DATASET_REVISION)
     async with iaa_engine.connect() as conn:
         before = await conn.run_sync(_shapes)
-    await run_alembic(iaa_engine, "upgrade", "head")
+    await run_alembic(iaa_engine, "upgrade", TRIAL_IAA_REVISION)
     async with iaa_engine.connect() as conn:
         after = await conn.run_sync(_shapes)
         rows = (
@@ -203,14 +205,22 @@ async def test_stepping_down_with_a_result_drops_only_the_table_and_up_restores_
             )
         ).scalar_one()
 
-    await run_alembic(iaa_engine, "upgrade", "head")
+    await run_alembic(iaa_engine, "upgrade", TRIAL_IAA_REVISION)
     async with iaa_engine.connect() as conn:
         again = await conn.run_sync(_shapes)
 
     assert written == {chain.trial_round_id}
-    assert downgraded == {table: shape for table, shape in before.items() if table != TABLE}
+    # The column of the later revision is not part of this revision's round trip.
+    task_columns, task_names = before["task"]
+    without_column = before | {
+        "task": (
+            [column for column in task_columns if column[0] != "target_agreement_overrides"],
+            task_names,
+        )
+    }
+    assert downgraded == {t: shape for t, shape in without_column.items() if t != TABLE}
     assert status == "done"
-    assert again == before
+    assert again == without_column
     assert await _result_rounds(iaa_engine) == set()
 
 

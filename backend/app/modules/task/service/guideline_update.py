@@ -49,6 +49,11 @@ from app.modules.task.guideline_attachments import (
     guideline_scope,
     upload_problem_code,
 )
+from app.modules.task.output_types import (
+    OUTPUT_TYPE_CATALOG,
+    OutputTypeCatalog,
+    get_output_type_catalog,
+)
 from app.modules.task.repository import (
     TaskRepository,
     TaskSectionRepository,
@@ -361,7 +366,11 @@ class TaskGuidelineUpdateService:
 
 
 def build_task_guideline_update_service(
-    db: AsyncSession, *, storage: UploadStorage, reader: TaskSettingsService | None = None
+    db: AsyncSession,
+    *,
+    storage: UploadStorage,
+    reader: TaskSettingsService | None = None,
+    catalog: OutputTypeCatalog = OUTPUT_TYPE_CATALOG,
 ) -> TaskGuidelineUpdateService:
     """Return the service over ``db`` and ``storage``.
 
@@ -370,17 +379,24 @@ def build_task_guideline_update_service(
         storage: The upload storage.
         reader: A stand-in settings reader, for fault injection in tests; built over
             ``db`` when omitted.
+        catalog: The registered metrics and default thresholds; the shipped ones when
+            omitted.
     """
     return TaskGuidelineUpdateService(
-        db, storage=storage, roles=TaskRoleReader(), reader=reader or TaskSettingsService(db)
+        db,
+        storage=storage,
+        roles=TaskRoleReader(),
+        reader=reader or TaskSettingsService(db, catalog=catalog),
     )
 
 
 def get_task_guideline_update_service(
-    request: Request, db: Annotated[AsyncSession, Depends(get_db)]
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    catalog: Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)],
 ) -> TaskGuidelineUpdateService:
     """FastAPI dependency: the service over the request's session and the upload storage."""
     settings: Settings = request.app.state.settings
     return build_task_guideline_update_service(
-        db, storage=UploadStorage(settings.upload_storage_root)
+        db, storage=UploadStorage(settings.upload_storage_root), catalog=catalog
     )

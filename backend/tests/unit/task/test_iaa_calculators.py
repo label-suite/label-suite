@@ -45,7 +45,13 @@ FIXED = _Fixed()
 
 
 def _entry(key: str, **extra: Any) -> dict[str, Any]:
-    return {"key": key, "group": "single", "name": {"zh-TW": "名稱", "en": "Name"}, **extra}
+    return {
+        "key": key,
+        "group": "single",
+        "name": {"zh-TW": "名稱", "en": "Name"},
+        "iaa_metric": None,
+        **extra,
+    }
 
 
 CATALOG = OutputTypeCatalog.from_entries([_entry("alpha", iaa_calculator="fixed"), _entry("beta")])
@@ -84,7 +90,7 @@ def test_a_shipped_name_without_an_implementation_fails_at_import() -> None:
     probe = (
         "from app.modules.task import output_types\n"
         "entry = {'key': 'alpha', 'group': 'single', 'iaa_calculator': 'missing',\n"
-        "         'name': {'zh-TW': 'a', 'en': 'a'}}\n"
+        "         'name': {'zh-TW': 'a', 'en': 'a'}, 'iaa_metric': None}\n"
         "output_types.OUTPUT_TYPE_CATALOG = output_types.OutputTypeCatalog.from_entries([entry])\n"
         "print('patched')\n"
         "import app.modules.task.iaa_calculators\n"

@@ -168,6 +168,7 @@ async def test_a_member_change_moves_the_settings_revision_on(
             "samplingValue": 20,
             "minAnnotators": 2,
             "isolationEnabled": True,
+            "agreementThresholds": [],
         },
     )
 

@@ -8,10 +8,11 @@ app on top of it and stops before the reset on exit. ``mail_client`` serves the
 production app with mail configured, also on top of ``audit_db``, where ``resend``
 answers the provider's API at the network boundary; ``mail_app`` lets a test reach the
 app it serves. ``work_engine`` is the test database at an empty head, for the annotation
-work schema tests that write rows directly.
+work schema tests that write rows directly. ``serve_defaults`` serves the harness app with other
+default agreement thresholds registered.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from pathlib import Path
 
 import httpx
@@ -39,8 +40,10 @@ from app.modules.task.models import (
     TaskSampleSnapshot,
     TaskTrialRound,
 )
+from app.modules.task.output_types import get_output_type_catalog
 from tests.conftest import run_alembic
 from tests.integration.conftest import clear_accounts, reset_audit_schema
+from tests.support.agreement import catalog_with
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.registration import mail_settings, serve
 from tests.support.resend import FakeResend
@@ -132,3 +135,17 @@ async def work_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
         await clear_accounts(db_engine)
         await run_alembic(db_engine, "downgrade", "base")
         await run_alembic(db_engine, "upgrade", "head")
+
+
+@pytest.fixture
+def serve_defaults(app: FastAPI) -> Iterator[Callable[[Mapping[str, float | None]], None]]:
+    """Yield a function that registers other default thresholds, as an edited catalog would."""
+
+    def serve(defaults: Mapping[str, float | None]) -> None:
+        catalog = catalog_with(defaults)
+        # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped here
+        app.dependency_overrides[get_output_type_catalog] = lambda: catalog
+
+    yield serve
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped here
+    app.dependency_overrides.pop(get_output_type_catalog, None)

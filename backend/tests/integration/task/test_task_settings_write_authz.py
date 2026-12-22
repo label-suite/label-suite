@@ -77,6 +77,7 @@ def _sampling(detail: dict[str, Any]) -> dict[str, Any]:
         "samplingValue": 20,
         "minAnnotators": 3,
         "isolationEnabled": True,
+        "agreementThresholds": [],
     }
 
 
