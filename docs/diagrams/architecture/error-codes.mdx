@@ -151,11 +151,27 @@ updatedAt: '2026-12-22'
 
 | `code` | HTTP | 訊息鍵 | 在哪裡產生 | 會回這個碼的端點 |
 | :--- | :--- | :--- | :--- | :--- |
-| `TASK_PUBLICATION_INVALID` | `400` | `task.publication_invalid` | `TaskPublicationService.publish` 鎖住任務並確認狀態之後，修訂紀錄或發布的條件有缺；`errors` 一次列完：修訂紀錄的 `field` 是 `revisionNotes.<欄位>`、代碼 `note_required`、`note_not_allowed`、`too_long`、`invalid_characters`；條件的 `field` 是空字串、代碼 `annotators_short`、`reviewers_short`、`non_arbiter_reviewers_short`、`official_pool_short`、`dataset_missing`、`dataset_not_ready`、`iaa_not_computed`。訊息固定英文，不帶人數、筆數或項目 | `createTaskPublication`；訊息 zh-TW 為「發布沒有通過檢查，任務沒有變動。」，英文為 `Some checks didn't pass, so nothing was published.` |
+| `TASK_PUBLICATION_INVALID` | `400` | `task.publication_invalid` | `TaskPublicationService.publish` 鎖住任務並確認狀態之後，修訂紀錄或發布的條件有缺；`errors` 一次列完：修訂紀錄的 `field` 是 `revisionNotes.<欄位>`、代碼 `note_required`、`note_not_allowed`、`too_long`、`invalid_characters`；條件的 `field` 是空字串、代碼 `annotators_short`、`reviewers_short`、`non_arbiter_reviewers_short`、`official_pool_short`、`dataset_missing`、`dataset_not_ready`、`iaa_not_computed`。訊息固定英文，不帶人數、筆數或項目；資料集缺答案時多的位置見 [§帶資料集的建立](#帶資料集的建立規劃中) | `createTaskPublication`；訊息 zh-TW 為「發布沒有通過檢查，任務沒有變動。」，英文為 `Some checks didn't pass, so nothing was published.` |
 | `TASK_PUBLICATION_STATE_CHANGED` | `409` | `task.publication_state_changed` | 任務的狀態不允許這種發布（含第二次正式標記），或 `latestRoundNo` 不是目前的最新回合；或寫入時資料庫回報並行衝突（`is_write_conflict`） | `createTaskPublication`；訊息 zh-TW 為「這個任務剛剛有變動，這次沒有發布。請重新載入後再試一次。」，英文為 `This task just changed, so nothing was published. Reload and try again.` |
 | `TASK_PUBLICATION_CONFLICT` | `409` | `task.publication_conflict` | 同一個任務、同一個 `Idempotency-Key` 已經發布過，而這次的內容不同 | `createTaskPublication`；不帶原本那一次的結果。訊息 zh-TW 為「這次送出的內容和先前的不同，沒有再發布一次。請重新載入後確認。」，英文為 `This request doesn't match the one sent earlier, so nothing was published again. Reload to check.` |
 
 兩個新端點也會回既有的碼：`createTaskPublication` 回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`（含不是專案負責人）、`NOT_FOUND`、`VALIDATION_FAILED`（`Idempotency-Key` 或 body 的形狀）、`TASK_SETTINGS_REQUEST_TOO_LARGE`（body 超過 2 MiB）；`getTaskOverview` 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
+
+### 帶資料集的建立（規劃中）
+
+**本節還沒有程式**，實作後併入上面的 task 表。沒有新的錯誤碼：帶資料集的 `createTask` 沿用 `TASK_CREATE_INVALID`、`TASK_CREATE_CONFLICT`、`TASK_CREATE_REQUEST_TOO_LARGE` 與 `VALIDATION_FAILED`，發布沿用 `TASK_PUBLICATION_INVALID`，只多規則代碼。`errors` 只有位置與代碼，**不寫檔名、欄位名稱或任何值**。
+
+| `code` | 多了什麼 | 位置（`field`） |
+| :--- | :--- | :--- |
+| `TASK_CREATE_INVALID` | 整體：`incomplete_dataset`、`too_many_files`、`total_too_large`、`too_many_records`、`too_few_records` | `payload.dataset` 或 `datasetFiles` |
+| `TASK_CREATE_INVALID` | 檔案：`unsupported_format`、`too_large`、`not_utf8`、`invalid_json`、`record_source_missing`、`columns_differ`、`too_many_columns`、`column_name_too_long`、`duplicate_field` | `datasetFiles.<檔案序號>` |
+| `TASK_CREATE_INVALID` | 紀錄：`invalid_json`、`duplicate_field`、`record_too_large`、`too_deep`、`unsupported_number`、`unknown_split`、`missing_value` | `datasetFiles.<檔案序號>.records.<行序>` |
+| `TASK_CREATE_INVALID` | 分類與審查：`unclassified_column`、`not_a_column`、`duplicate`、`several_split_columns`、`role_not_public`、`list_title_not_public`、`thread_field_not_public`、`blank`、`too_long`、`invalid_characters`、`review_contradicts_classification`、`evidence_mismatch` | `payload.dataset.files.<檔案序號>` 底下的欄位；清單裡的項目只有序號 |
+| `TASK_PUBLICATION_INVALID` | `missing_answer`（每一筆一項，最多 50 項）、`missing_answer_total`；前面固定有一項 `dataset_not_ready`。兼任標記員的專案負責人只拿得到總數 | `dataset.files.<來源順序>.records.<行序>`；`dataset.missingAnswerTotal.<筆數>` |
+
+- 檔案序號從 0 起，和附件相同；行序與來源順序從 1 起，和規格相同。
+- 每一個檔案的每一種代碼最多列前 20 筆，整個回應最多 200 項。
+- `getTaskDatasetLineage` 回既有的 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
 
 ## 已知限制
 
@@ -170,6 +186,7 @@ updatedAt: '2026-12-22'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 帶資料集的建立與發布被擋的位置（規劃，待實作後依程式校正）：不新增錯誤碼，`TASK_CREATE_INVALID` 與 `TASK_PUBLICATION_INVALID` 多規則代碼；位置只有檔案序號、行序與清單序號；缺答案的位置只給按下發布的專案負責人（[§帶資料集的建立](#帶資料集的建立規劃中)） | `dataset_not_ready` 不說是哪一筆 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 發布試標與正式標記（規劃，待實作後依程式校正）：新增 `TASK_PUBLICATION_INVALID`、`TASK_PUBLICATION_STATE_CHANGED`、`TASK_PUBLICATION_CONFLICT`；人數、資料池與計算未完成用 `400` 並逐項列出，`409` 只留給狀態已經變動與重送內容不同（[§task 的發布](#task-的發布規劃中)） | 已知限制「狀態轉換的 `409`」 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 目標門檻的檢查已落地並依實作校正：`TASK_SETTINGS_INVALID` 的兩個規則代碼與 `TASK_SETTINGS_RESET_UNCONFIRMED` 的範圍都和規劃相同；只有不列出的目標門檻被清掉時不要求確認（[§task](#task)） | 同日規劃列的「待實作後依程式校正」 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
 | 2026-12-22 | 目標門檻的檢查（規劃，待實作後依程式校正）：`TASK_SETTINGS_INVALID` 的 `updateTaskSampling` 多兩個規則代碼 `threshold_not_allowed`、`threshold_out_of_range`，並沿用 `duplicate`；`TASK_SETTINGS_RESET_UNCONFIRMED` 也涵蓋目標門檻；沒有新的錯誤碼、訊息鍵或 HTTP 狀態（[§task](#task)） | 無 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
