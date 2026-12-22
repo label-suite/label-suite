@@ -11,6 +11,14 @@ from app.modules.task.repository.annotation_work import (
     AnnotationWorkRepository,
 )
 from app.modules.task.repository.creation import TaskCreationRepository
+from app.modules.task.repository.iaa_jobs import (
+    AsyncIaaJobRepository,
+    IaaJobContext,
+    IaaJobRepository,
+    IaaJobValues,
+    IaaResultValues,
+    IaaRunRow,
+)
 from app.modules.task.repository.invitations import TaskInvitationRepository
 from app.modules.task.repository.listing import (
     LIKE_ESCAPE,
@@ -52,7 +60,13 @@ from app.modules.task.repository.settings import (
 __all__ = [
     "AnnotationRecordRow",
     "AnnotationWorkRepository",
+    "AsyncIaaJobRepository",
     "ISOLATION_CHANGED",
+    "IaaJobContext",
+    "IaaJobRepository",
+    "IaaJobValues",
+    "IaaResultValues",
+    "IaaRunRow",
     "LIKE_ESCAPE",
     "MemberPage",
     "MemberRow",

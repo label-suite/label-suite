@@ -32,6 +32,7 @@ def worker_settings(
     *,
     configured: bool = True,
     eager: bool = False,
+    iaa_stand_in_enabled: bool = False,
     redis_url: str = CLOSED_PORT_REDIS_URL,
 ) -> WorkerSettings:
     """Return worker settings with every field explicit (no environment leaks in)."""
@@ -43,6 +44,7 @@ def worker_settings(
         mail_from=SENDER if configured else None,
         resend_api_base_url=None,
         celery_task_always_eager=eager,
+        iaa_stand_in_enabled=iaa_stand_in_enabled,
         log_level="DEBUG",
     )
 

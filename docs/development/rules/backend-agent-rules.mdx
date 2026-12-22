@@ -85,7 +85,7 @@ API 一個請求一個 session、worker 一個 task 一個同步 session，用�
 | **禁止** | Repository 自行 `commit`；在 DB 交易裡做外部網路呼叫；**在交易尚未 commit 前呼叫 `.delay()`／`.apply_async()`**；把「寄完信再 commit」當成預設做法 |
 | **正例** | **交易由 service 擁有**：多步寫入在同一個交易內，業務資料與必要稽核一起 commit；外部呼叫（寄信、第三方 API）**與 task 派送**都放在 commit 之後，失敗走補償路徑 |
 | **例外** | 稽核事件若規格要求「即使業務失敗也要留痕」，那一筆走獨立交易，而且要在程式註解寫明為什麼分開。06-01 的新增帳號與重發設定密碼信採「先寄後寫」：service 先做唯讀檢查並結束交易，在交易外同步寄一次（10 秒逾時、不重試）；寄送失敗就什麼都不寫，寄出成功或這個部署沒有設定寄信服務，才開交易寫入並 commit。理由是稽核紀錄只能新增、無法補償刪除，先寫後補償做不到規格要求的「寄不出就不建立帳號、也不留異動紀錄」 |
-| **失敗補償要寫明** | commit 之後的每一個外部動作（寄信、派送 task）都要有**明確的補償路徑**：**沒有設定寄信服務**才把連結印在伺服器 log（[寄信降級的做法](../architecture.mdx#部署與維運)），設定了但寄不出就回報給呼叫端，不印連結；**派送失敗**則由該筆資料的狀態欄留在「待派送」，由排程補送或人工重送——不得靜默吞掉 |
+| **失敗補償要寫明** | commit 之後的每一個外部動作（寄信、派送 task）都要有**明確的補償路徑**：**沒有設定寄信服務**才把連結印在伺服器 log（[寄信降級的做法](../architecture.mdx#部署與維運)），設定了但寄不出就回報給呼叫端，不印連結；**派送失敗**則由該筆資料的狀態欄留在「待派送」，由排程補送或人工重送——不得靜默吞掉。試標 IAA 的派送失敗不走「待派送」：送不進佇列就立即記為算失敗，由人工重試；滿一小時沒結束的，由每日工作記為算失敗 |
 
 理由：「寄完信再 commit」的順序會讓寄信失敗吃掉已成立的業務結果。
 
@@ -173,7 +173,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 | :--- | :--- |
 | **適用路徑** | Celery task 定義（業務 task 落在 `app/modules/<module>/`，共用基礎建設的 task 落在它自己的頂層套件：入口套件如 `app/mail/tasks.py`，或列在每條入口契約 `source_modules` 裡的非入口套件如 `app/scheduler/tasks.py`）與所有 `.delay()`／`.apply_async()` 的呼叫點 |
 | **禁止** | 把 HTTP 物件（request、response、`UploadFile`）或 DB session 塞進 task 參數；無界重試；task 的結果與失敗狀態不落地 |
-| **正例** | 只傳可序列化的識別資訊（`task_id`、`submission_id`）；task 在自己的行程裡**重新查權限與資料版本**；重試有上限、task 冪等（重跑同一個 task 不會產生第二筆結果）；結果與失敗狀態寫進資料庫 |
+| **正例** | 只傳可序列化的識別資訊（`task_id`、`submission_id`）；task 在自己的行程裡**重新查權限與資料版本**；重試有上限、task 冪等（重跑同一個 task 不會產生第二筆結果）；結果與失敗狀態寫進資料庫。試標 IAA 的 task 重查工作狀態、回合、執行與設定版本，不重查觸發者的角色，因為計算是系統對回合做的事，結果不回給觸發者 |
 | **例外：寄信 task** | `app/mail/tasks.py` 的 `send_mail` 對三件事例外：失敗狀態不寫進資料庫，最終失敗只留一行不含信件內容的 `ERROR` log；參數是信件本身（`mail_id` 與組好的內容），不是識別資訊；不重查權限與資料版本。重試上限、冪等（以 `mail_id` 當寄信服務的冪等鍵）與結果不落地照 B9 的其他規定。理由：信件不是需要事後查詢的業務資料，task 不開資料庫連線也不 import 業務模組，到不了業務資料與測試集答案 |
 | **例外：每日工作** | 由每日排程觸發的工作（登記在 `app/worker.py` 的 `DAILY_JOBS`）觸發與結果只留固定欄位的 log、不寫進資料庫：log 行只有工作名稱、結果、耗時、次數與例外型別，不含 task 參數、結果、設定值與例外內容。其餘照 B9 的規定，冪等尤其不能省。理由：每次執行另建紀錄表或讓健康檢查反映成敗，等於開始做本期不做的監控（[ADR-008 的 D11](../adr/008-deployment-and-operations.mdx#d11-每日排程用獨立的-scheduler-容器)） |
 | **既定界線** | Celery 只用於**長時間工作**（評分、IAA 計算、匯出）走 `scoring` 佇列；雜務（含寄信）走 `default`（`architecture.mdx`）。**定時觸發的維護工作走 `default`、單支硬上限 300 秒、每天一次、必須冪等**（大表分批，做不完留給隔天）。「重試有界」的數字也已定：**最多重試三次、退避 60／180／540 秒、單一評分工作硬上限 300 秒、結果在 result backend 留 24 小時**，不要另訂 |
@@ -411,6 +411,7 @@ Celery task 只收可序列化的識別資訊，在自己的行程裡重新查�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 試標 IAA 的補償與重查：送不進佇列就立即記為算失敗，滿一小時沒結束的由每日工作記為算失敗；task 重查工作狀態、回合、執行與設定版本，不重查觸發者的角色（[B4](#b4-交易的擁有層)、[B9](#b9-celery-的界線)） | —（B4 的補償只寫了狀態欄留在「待派送」；B9 的重新查權限沒有說明系統對回合做的計算） | [#767](https://github.com/label-suite/label-suite/issues/767)；iaa-calculation-interface clarification Q3、SD-2 |
 | 2026-12-14 | B2 的型別檢查範圍加 `tests/support`；B6、B7 的測試指令改為 `-m "not redis and not lint"`；B16 的架構檢查移到 `backend/tests/lint/` 並只在 `backend-sqlite` 的架構 lint 步驟執行，列鎖的 session 判準來自 `is_core_session`，G6 依作用域擋任何在類別作用域綁定或從類別外設定撤銷方法的寫法，豁免只限 `session.py` 的模組頂層類別（[B16](#b16-帳號寫入先經入口)） | 型別檢查只涵蓋 `app`；兩個資料庫輪都跑架構檢查，檢查放在 `backend/tests/unit/` | [#1049](https://github.com/label-suite/label-suite/issues/1049) |
 | 2026-12-11 | B16 的 G1 與 G2 補上 SQLAlchemy 子模組別名（`from sqlalchemy import sql as sa`）與 service、router、`tasks.py` 的 `self._session.add`／`add_all`／`delete`／`merge`；G3 寫明可信來源只依方法名稱比對，同名方法分不出來，由執行時的 `ensure_held` 與 seal 拒絕（[B16](#b16-帳號寫入先經入口)） | G2 只涵蓋直接呼叫 `update`／`delete`／`insert`，G3 沒有說明名稱比對的限制 | [#1017](https://github.com/label-suite/label-suite/issues/1017)（Codex 第八次審查） |
 | 2026-12-11 | B16 的 G6 涵蓋解構目標（tuple、list、starred、`for`、`with … as`、推導式、`del`）；字面 `type.__setattr__`／`type.__delattr__` 只在名稱是 `"_gate"`／`"_lock"` 時報，替換或刪除其他類別方法或屬性不論名稱是否字面都只靠審查（[B16](#b16-帳號寫入先經入口)） | 前一列寫成所有字面 `type.__setattr__` 都在 G6 涵蓋內 | [#1017](https://github.com/label-suite/label-suite/issues/1017)（Codex 第七次審查） |

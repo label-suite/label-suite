@@ -22,6 +22,8 @@ The configuration:
   itself is handed in by ``app.worker``, like ``include``;
 - Celery never installs its own log handlers: the ``setup_logging`` signal runs
   ``configure_logging``, so worker records use the same one-line format as the API;
+- ``QUEUE_ERRORS`` lists the exception types a publish raises when the broker is down, so
+  callers catch one tuple instead of knowing kombu and redis;
 - the app holds a ``WorkerDatabase`` that builds nothing until a task first calls
   ``worker_session(self.app)``, and the ``worker_process_shutdown`` and ``worker_shutdown``
   signals release it, so the API and the scheduler, which only build the app, never connect.
@@ -31,8 +33,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
+import redis.exceptions
 from celery import Celery, signals
 from kombu import Queue
+from kombu.exceptions import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.config import WorkerSettings
@@ -41,6 +45,7 @@ from app.core.worker_db import WorkerDatabase
 
 __all__ = [
     "QUEUE_DEFAULT",
+    "QUEUE_ERRORS",
     "QUEUE_SCORING",
     "LabelSuiteCelery",
     "create_celery_app",
@@ -54,6 +59,9 @@ QUEUE_DEFAULT = "default"
 
 QUEUE_SCORING = "scoring"
 """The queue for scoring work (architecture.mdx §非同步任務)."""
+
+QUEUE_ERRORS = (OperationalError, redis.exceptions.RedisError, OSError)
+"""The exception types that mean the broker is unreachable when a message is published."""
 
 _APP_NAME = "label_suite"
 _RESULT_EXPIRES_SECONDS = 86400

@@ -26,6 +26,9 @@
  *   (CELERY_TASK_ALWAYS_EAGER=true), so no Redis or worker is needed (REDIS_URL
  *   points at a closed port so no counter reaches a real Redis); compose
  *   mode starts no backend and passes no such value (email-celery-worker D12).
+ * - The backend computes trial-round IAA with the stand-in
+ *   (IAA_STAND_IN_ENABLED=true), so a trial round can finish computing; compose
+ *   mode passes no such value (iaa-calculation-interface design D4).
  * - The backend runs on a SQLite file under the Playwright output directory,
  *   which Playwright clears before it starts the web servers, so every run
  *   migrates a fresh database.
@@ -260,6 +263,8 @@ function devServerConfig(): Config {
           // Background work runs in the backend process: no Redis, no worker.
           // Fixed here, never read from the root .env (e2e-testing spec).
           CELERY_TASK_ALWAYS_EAGER: "true",
+          // No real IAA algorithm exists yet: the stand-in lets a trial round finish.
+          IAA_STAND_IN_ENABLED: "true",
           // Without this the backend falls back to redis://localhost:6379, this
           // machine's real Redis, and reuseExistingServer makes that certain
           // locally. A closed port sends the login lockout, current-password and

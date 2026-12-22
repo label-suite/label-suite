@@ -10,9 +10,10 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, and_, select, update
 from sqlalchemy.orm import Session
 
+from app.core.db import dialect_insert
 from app.core.upload_listing import UploadListCursor
 from app.modules.account.models.avatar_reclaims import AccountAvatarOrphanScanCursor
-from app.modules.account.repository.avatar_reclaims import candidate_insert, dialect_insert
+from app.modules.account.repository.avatar_reclaims import candidate_insert
 from app.modules.account.repository.locked_account import LockedAccount, ensure_held
 from app.modules.account.repository.results import rowcount
 

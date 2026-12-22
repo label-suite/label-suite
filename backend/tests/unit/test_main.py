@@ -1,5 +1,8 @@
 """Unit tests for ``create_app`` construction (design D2, D3)."""
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import httpx
@@ -236,6 +239,30 @@ def test_queued_tasks_log_no_scheduler_disabled_line(
     create_app(_lite_settings(tmp_path, eager=False))
 
     assert "scheduler=disabled" not in capsys.readouterr().err
+
+
+def test_the_api_celery_app_knows_the_iaa_task(tmp_path: Path) -> None:
+    """In a fresh process: only ``app.main`` may have imported the task module."""
+    probe = (
+        "from pathlib import Path\n"
+        "from app.core.config import Settings\n"
+        "from app.main import create_app\n"
+        "app = create_app(Settings(cors_allowed_origins=['http://localhost:5173'],"
+        " database_url=None, sqlite_path=Path('app.db')))\n"
+        "print('app.modules.task.tasks.compute_round_iaa' in app.state.celery_app.tasks)\n"
+    )
+    backend = Path(__file__).resolve().parents[2]
+    result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-c", probe],
+        cwd=tmp_path,
+        env={"PATH": os.environ["PATH"], "PYTHONPATH": str(backend)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1] == "True"
 
 
 class _RecordingStore:
