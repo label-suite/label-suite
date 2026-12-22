@@ -336,6 +336,21 @@ describe("index.css, the Tailwind entry", () => {
     expect(css.indexOf(".text-\\(length\\:--text-h3\\)")).toBeGreaterThan(heading);
   });
 
+  it("writes aria-disabled colours after hover ones, so a disabled button keeps its colours under the pointer", async () => {
+    const hover = ["hover:bg-error-bg", "hover:border-error", "hover:text-error"];
+    const disabled = [
+      "aria-disabled:bg-control-disabled",
+      "aria-disabled:bg-transparent",
+      "aria-disabled:border-border",
+      "aria-disabled:text-muted-foreground",
+    ];
+    const css = await buildUtilities([...disabled, ...hover]);
+    const at = (name: string) => css.indexOf(`.${name.replace(":", "\\:")}`);
+
+    for (const name of [...hover, ...disabled]) expect(at(name), name).toBeGreaterThan(-1);
+    expect(Math.min(...disabled.map(at))).toBeGreaterThan(Math.max(...hover.map(at)));
+  });
+
   it("imports Tailwind and the mapping layer", () => {
     expect(indexCss).toMatch(/@import\s+["']tailwindcss["'];/);
     expect(indexCss).toMatch(/@import\s+["']\.\/theme\.css["'];/);

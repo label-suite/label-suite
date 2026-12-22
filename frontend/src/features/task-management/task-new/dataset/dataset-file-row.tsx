@@ -170,6 +170,7 @@ export function DatasetFileRow({ file, onPreview, onRemove }: DatasetFileRowProp
         type="button"
         variant="ghost"
         size="sm"
+        className="text-muted-foreground"
         aria-label={t("dataset.preview")}
         title={t("dataset.preview")}
         disabled={!ready}
@@ -181,7 +182,7 @@ export function DatasetFileRow({ file, onPreview, onRemove }: DatasetFileRowProp
       </Button>
       <Button
         type="button"
-        variant="ghost"
+        variant="ghost-error"
         size="sm"
         aria-label={t("dataset.remove")}
         title={t("dataset.remove")}

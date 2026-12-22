@@ -30,6 +30,7 @@ title: Prototype 導航地圖
 | 003b | 驗證信連結落地頁 | `account/verify-email` | account | ★☆☆☆☆ | ✅ 完成 |
 | 004a | 忘記密碼 | `account/forgot-password` | account | ★☆☆☆☆ | ✅ 完成 |
 | 004b | 重設密碼 | `account/reset-password` | account | ★★☆☆☆ | ✅ 完成 |
+| 004c | 隱私政策與使用條款的同意 | `account/policy-consent` | account | ★★☆☆☆ | 🟡 HTML 完成，測試待補 |
 | 005 | 個人資料設定 | `account/profile` | account | ★★☆☆☆ | ✅ 完成 |
 | 006 | 使用者管理 | `admin/user-management` | admin | ★★★☆☆ | ✅ 完成 |
 | 007 | 角色設定 | `admin/role-settings` | admin | ★★☆☆☆ | ✅ 完成 |
@@ -65,6 +66,7 @@ flowchart LR
     forgot["/account/forgot-password ✅"]
     reset["/account/reset-password ✅"]
     verify["/account/verify-email ✅"]
+    consent["/account/policy-consent 🟡"]
     profile["/account/profile ✅"]
   end
 
@@ -109,6 +111,9 @@ flowchart LR
   register   -->|"已登入直接前往（規格 01-01 Q3）"| dashboard
   forgot     -->|"已登入直接前往（規格 01-01 Q3）"| dashboard
   reset      -->|"已登入直接前往（規格 01-01 Q3）"| dashboard
+  login      -->|"登入成功、還沒同意目前的政策（規格 07-06）"| consent
+  consent    -->|"同意並繼續"| dashboard
+  consent    -->|"不同意並登出"| login
   profile    -->|"返回 / Logo"| dashboard
 
   %% Shared sidebar and dashboard dispatch
@@ -158,7 +163,7 @@ flowchart LR
 
 ### `/components-showcase.html`（Design System Showcase）
 
-Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/tokens.css` 全部 token，並以 MASTER.md 正典 CSS 呈現元件卡（Buttons / Inputs / Toggle / Badges / Banner / Toast / Skeleton / Chip / Pagination / Breadcrumb / Review Status Track / Color Dot / Divider / Accordion / Progress / KPI / State Panel / Avatar）。開發與設計參考頁，不在產品導航流程內，無 Incoming / Outgoing 連結。
+Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/tokens.css` 全部 token，並以 MASTER.md 正典 CSS 呈現元件卡（Buttons / Inputs / Checkbox / Toggle / Badges / Banner / Toast / Skeleton / Chip / Pagination / Breadcrumb / Review Status Track / Color Dot / Divider / Accordion / Progress / KPI / State Panel / Avatar）。開發與設計參考頁，不在產品導航流程內，無 Incoming / Outgoing 連結。
 
 ---
 
@@ -177,7 +182,11 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Outgoing | 已登入的人開本頁（規格 01-01 Q3） | `/dashboard/dashboard` |
 | Outgoing | 點擊「前往註冊」 | `/account/register` |
 | Outgoing | 點擊「忘記密碼」 | `/account/forgot-password` |
+| Incoming | `/account/policy-consent` 點擊「不同意並登出」 | 本頁 |
+| Outgoing | 登入成功、還沒同意目前的政策（`sim_consent`） | `/account/policy-consent` |
+| Outgoing | 點擊頁尾的「隱私政策」「使用條款」 | 部署單位的網站，開新分頁 |
 | Inline | 表單驗證失敗 | 停留，顯示欄位錯誤 |
+| Inline | 平台沒有回應（`sim_no_response`） | 停留，顯示錯誤橫幅，已填的內容保留 |
 
 ### `/account/register` ✅
 
@@ -187,7 +196,9 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Incoming | `/account/verify-email` 連結無法使用後點擊「重新註冊」 | 本頁 |
 | Outgoing | 點擊「返回登入」 | `/account/login` |
 | Outgoing | 已登入的人開本頁（規格 01-01 Q3） | `/dashboard/dashboard` |
-| Inline | 送出成功 | 停留，顯示「驗證信已寄出」，四個欄位停用；帳號還沒有建立 |
+| Outgoing | 點擊頁尾或勾選框文字裡的「隱私政策」「使用條款」 | 部署單位的網站，開新分頁；勾選框不變 |
+| Inline | 送出成功 | 停留，顯示「驗證信已寄出」，四個欄位與勾選框停用；帳號還沒有建立 |
+| Inline | 沒有勾選同意就送出 | 停留，勾選框下方顯示提示（規格 07-06） |
 | Inline | 表單驗證錯誤 | 停留，顯示錯誤訊息 |
 
 ### `/account/forgot-password` ✅
@@ -205,6 +216,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | 方向 | 觸發條件 | 目標 |
 |------|---------|------|
 | Incoming | 使用者信箱中的重設連結（`?token=<UUID>`） | 本頁 |
+| Incoming | 受邀者信箱中的設定密碼連結（`sim_set_password`） | 本頁，卡片換成「設定密碼」，多一個同意勾選框 |
 | Outgoing | 重設成功後點擊「前往登入」 | `/account/login` |
 | Outgoing | 連結無法使用時點擊「重新申請」 | `/account/forgot-password` |
 | Outgoing | 點擊「返回登入」 | `/account/login` |
@@ -223,6 +235,21 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Outgoing | 連結無法使用時點擊「重新註冊」 | `/account/register` |
 | Inline | 連結無法使用（過期、已用過或已被作廢） | 停留，三種原因顯示同一句，與 `/account/reset-password` 同一份文案 |
 
+### `/account/policy-consent` 🟡
+
+登入成功、但還沒同意目前這一版政策的人，進儀表板之前先停在這一頁（規格 07-06 §登入後的同意畫面）。頁首和登入頁相同；沒有側欄、沒有關閉鈕，按 `Esc` 也不會離開。
+
+| 方向 | 觸發條件 | 目標 |
+|------|---------|------|
+| Incoming | `/account/login` 登入成功、還沒同意目前的政策 | 本頁 |
+| Outgoing | 勾選後點擊「同意並繼續」 | `/dashboard/dashboard` |
+| Outgoing | 點擊「不同意並登出」 | `/account/login` |
+| Outgoing | 兩份文件都沒有設定時開本頁（`sim_policy=off`） | `/dashboard/dashboard` |
+| Outgoing | 點擊「隱私政策」「使用條款」 | 部署單位的網站，開新分頁 |
+| Inline | 沒有勾選就按「同意並繼續」 | 停留，勾選框下方顯示提示 |
+| Inline | 送出前剛好改版 | 停留，換成新的版本，勾選框變回沒有勾 |
+| Inline | 平台沒有回應 | 停留，顯示錯誤橫幅，勾選保留 |
+
 ### `/account/profile` ✅
 
 | 方向 | 觸發條件 | 目標 |
@@ -237,6 +264,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Inline | 儲存個人資料 / 通知設定 | 停留，顯示 Toast 或即時更新狀態 |
 | Inline | 選圖或點「移除頭像」 | 停留，只改預覽；要按「儲存」才生效（規格 01-04 §頭像）|
 | Inline | 點「連結 Google 帳號」 | 停留，第五個區塊切成已連結狀態（規格 01-04 §連結 Google 帳號）|
+| Outgoing | 點擊最後一個區塊的「隱私政策」「使用條款」 | 部署單位的網站，開新分頁 |
 
 ---
 
@@ -524,19 +552,26 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `sim_state` | `/annotation/annotation-workspace` | 只對標記員視角有作用；可以用逗號疊加，例如 `pair,prefill_skipped`；作答只留在這一頁的記憶體，不寫進瀏覽器（`applySimState()`，`annotation-workspace.demo.js:253`）。改到資料的狀態都改在第一筆。`task_incomplete` 任務沒有輸出類型；`guideline_broken` 說明檔案清單的 PDF 打不開；`guideline_gate` 進場先讀說明（`T014`～`T016` 有兩份 Markdown）；`pair` 單筆改成項目對（`T006`、`T007`、`T008`、`T010`）；`pair_incomplete` 項目對缺第二段的內容（上面四個與 `T011`）；`score_out_of_range` 預填分數超出範圍（`T004`、`T005`）；`prefill_skipped` 多幾筆帶不進來的預標記（`T006`、`T007`、`T008`、`T010`）；`draft_invalid` 草稿裡有位置不合法的範圍，按「送出標記」看得到錯誤（`T006`）；`text_limit` 字數上限等於預填的字數（`T009`、`T012`）；`overlap_allowed` 實體可以重疊（`T007`、`T010`）；`relation_untyped` 關係類型清單是空的、預填沒有寫關係（`T008`）；`mixed_outputs` 清單前面多自由文本與評分（`T006`、`T007`、`T010`） |
 | `sim_delete_error` | `/task-management/task-list` | 刪除任務時模擬失敗 |
 | `sim_hold` | `/account/verify-email` | 擋住驗證成功後的那一次導向，讓成功面板留在畫面上 |
-| `sim_logged_in` ／ `sim_logged_out` | `/account/login`、`/account/register`、`/account/forgot-password`、`/account/reset-password` | 見上。**只有這四頁呼叫 `redirectIfLoggedIn()`**；其餘 15 頁帶這兩個參數沒有作用 |
-| `sim_no_mail` | `/account/login`、`/account/register`、`/account/profile`、`/task-management/task-detail` | 只認 `1`：模擬這個部署沒有設定寄信服務。任務詳情的成員管理停用「電子郵件邀請」的輸入框與按鈕並說明原因（`task-detail.html:10350`）。登入頁隱藏「還沒有帳號？ 前往註冊」整列（`login.html:569`）；註冊頁不顯示表單，改顯示說明卡（`register.html:656`），說明卡的「回到登入」帶著同一個參數；個人設定的「變更」Email 不可點並多一行說明（`profile.html:1640`） |
-| `sim_google_no_account` | `/account/login` | 只認 `1`：模擬用 Google 登入卻沒有對應帳號，進頁即顯示錯誤橫幅與那一句說明（`login.html:578`）；送出或換語言時收起 |
+| `sim_logged_in` ／ `sim_logged_out` | `/account/login`、`/account/register`、`/account/forgot-password`、`/account/reset-password` | 見上。**只有這四頁呼叫 `redirectIfLoggedIn()`**；其餘 16 頁帶這兩個參數沒有作用 |
+| `sim_no_mail` | `/account/login`、`/account/register`、`/account/profile`、`/task-management/task-detail` | 只認 `1`：模擬這個部署沒有設定寄信服務。任務詳情的成員管理停用「電子郵件邀請」的輸入框與按鈕並說明原因（`task-detail.html:10350`）。登入頁隱藏「還沒有帳號？ 前往註冊」整列（`login.html:576`）；註冊頁不顯示表單，改顯示說明卡（`register.html:668`），說明卡的「回到登入」帶著同一個參數；個人設定的「變更」Email 不可點並多一行說明（`profile.html:1683`） |
+| `sim_google_no_account` | `/account/login` | 只認 `1`：模擬用 Google 登入卻沒有對應帳號，進頁即顯示錯誤橫幅與那一句說明（`login.html:585`）；送出或換語言時收起 |
+| `sim_policy` | `/account/login`、`/account/register`、`/account/reset-password`（要和 `sim_set_password=1` 一起帶）、`/account/policy-consent`、`/account/profile` | 部署單位設定了哪幾份文件：`off` 兩個網址都沒有設定，連結、勾選框與個人設定的區塊都不出現，同意畫面直接進儀表板；`privacy`、`terms` 只設定那一份，文字只提那一份；不帶或其他值 = 兩份都有（`policy-consent.js:20`） |
+| `sim_consent` | `/account/login`、`/account/policy-consent`、`/account/profile` | 這個人的同意紀錄（`policy-consent.js:26`）：`first` 沒有同意過、`updated` 同意過 `v1` 而目前是 `v2`。登入頁帶了就在登入成功後先到同意畫面，不帶直接進儀表板；同意畫面只差說明那一句，不帶等同 `first`；個人設定換狀態句，不帶 = 同意過目前的版本 |
+| `sim_consent_submit` | `/account/policy-consent`、`/account/register`、`/account/reset-password`（要和 `sim_set_password=1` 一起帶） | 勾選並送出之後的結果（`policy-consent.js:194`）：`changed` 送出前剛好改版，勾選框變回沒有勾並顯示提示；另外兩個值只有同意畫面有作用：`loading` 停在送出中、`error` 平台沒有回應。`changed` 與 `error` 只發生一次，再送一次就成功 |
+| `sim_set_password` | `/account/reset-password` | 只認 `1`：連結來自受邀者的設定密碼信，標題、副標、按鈕與成功面板換成「設定密碼」的字面，多一個同意勾選框（`reset-password.html:660`） |
+| `sim_no_response` | `/account/login` | 只認 `1`：第一次登入時平台沒有回應，留在登入頁顯示「平台暫時沒有回應，請稍後再試。」，已填的內容保留；再按一次就成功（`login.html:589`） |
 
 ### 各頁專屬
 
-沒有列出的**六個**頁面不讀任何自己的參數：`/index.html`、`/components-showcase.html`、`/account/forgot-password`、`/account/reset-password`、`/admin/role-settings`、`/task-management/task-new`。
+沒有列出的**五個**頁面不讀任何自己的參數：`/index.html`、`/components-showcase.html`、`/account/forgot-password`、`/admin/role-settings`、`/task-management/task-new`。
 
 | 頁面 | 參數 |
 |------|------|
-| `/account/login` | `sim_no_mail`、`sim_google_no_account` |
-| `/account/register` | `sim_no_mail` |
-| `/account/profile` | `sim_no_mail` |
+| `/account/login` | `sim_no_mail`、`sim_google_no_account`、`sim_no_response`、`sim_policy`、`sim_consent` |
+| `/account/register` | `sim_no_mail`、`sim_policy`、`sim_consent_submit`（只認 `changed`） |
+| `/account/reset-password` | `sim_set_password`、`sim_policy`、`sim_consent_submit`（只認 `changed`） |
+| `/account/policy-consent` | `sim_policy`、`sim_consent`、`sim_consent_submit` |
+| `/account/profile` | `sim_no_mail`、`sim_policy`、`sim_consent` |
 | `/account/verify-email` | `sim_hold` |
 | `/admin/report-management` | `report`（回報編號，例如 `R-0043`）：打開那一筆的詳情；讀完就從網址拿掉，不記進工作頁籤 |
 | `/admin/user-management` | `role`（`user` \| `super_admin`，`user-management.html:961` 的 `VALID_URL_ROLES`；不在清單內的值忽略）、`q`、`status`、`limit`、`page`（從 1 起算，不記 `offset`） |
@@ -611,6 +646,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | Version | Date | Change Summary |
 |---------|------|----------------|
+| 1.7.0 | 2026-12-23 | 新增 `/account/policy-consent`（規格 07-06、[Issue #1243](https://github.com/label-suite/label-suite/issues/1243)）：建置狀態總覽、流程圖，以及登入、註冊、重設密碼、個人設定四頁的 Incoming / Outgoing / Inline；§網址參數 補上 `sim_policy`、`sim_consent`、`sim_consent_submit`、`sim_set_password`、`sim_no_response`，並把 `/account/reset-password` 移出「不讀任何自己的參數」。 |
 | 1.6.4 | 2026-12-23 | `/task-management/task-detail` 照 #1147 的裁定更新（[Issue #1226](https://github.com/label-suite/label-suite/issues/1226)）：新增 `sim_iaa` 與示範任務 `T019`（四種輸出類型、等待 IAA 確認）；退回草稿的原因最多 500 字，對話框點遮罩不關。 |
 | 1.6.3 | 2026-12-23 | `/annotation/annotation-workspace` 照 #777、#778 的裁定更新（[Issue #1220](https://github.com/label-suite/label-suite/issues/1220)）：新增 `sim_state`；`sample_id` 改為必填；專案負責人的麵包屑第 2 層連到最終例外池。 |
 | 1.6.2 | 2026-12-22 | `/task-management/task-detail` 照 #770 的裁定更新（[Issue #1149](https://github.com/label-suite/label-suite/issues/1149)）：新增 `sim_export_denied`、`sim_export_background` 與區塊錨點 `#final-exception-pool`；`ar_annotator` 改為可多選；匯出記錄表的示範紀錄只在 `status=completed` 出現；排除作業與每次匯出都先開對話框。 |

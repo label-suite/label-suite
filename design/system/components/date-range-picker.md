@@ -72,7 +72,7 @@ ARIA：popover 是 `role="dialog"` ＋ `aria-modal="false"`（`date-range-picker
 
 ## 可重現樣本
 
-`components-showcase#state-default` → `#comp-date-range-picker`（`components-showcase.html:1067`），trigger 在 `:1071`。**這是 showcase 唯一 `<link>` 進來的共用 CSS**（`components-showcase.html:11`），其餘元件都是把 CSS 抄進 `<style>`；demo 的掛載在 `:1387`–`:1396`。
+`components-showcase#state-default` → `#comp-date-range-picker`（`components-showcase.html:1094`），trigger 在 `:1098`。它的 CSS 是 `<link>` 進來的（`components-showcase.html:13`），`checkbox.css` 也是（`:14`），其餘元件都是把 CSS 抄進 `<style>`；demo 的掛載在 `:1414`–`:1423`。
 
 ## shadcn 對照
 
