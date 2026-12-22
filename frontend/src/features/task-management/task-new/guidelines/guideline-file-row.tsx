@@ -82,9 +82,9 @@ export function GuidelineFileRow({
       <Button
         ref={removeRef}
         type="button"
-        variant="ghost"
+        variant="ghost-error"
         size="sm"
-        className="shrink-0 text-muted-foreground"
+        className="shrink-0"
         aria-label={t("guidelines.remove", { name })}
         title={t("guidelines.remove", { name })}
         disabled={disabled}

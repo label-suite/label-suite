@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 
+import { cn } from "@/lib/utils";
+
 import { PreviewContentView } from "./preview-content";
 import { previewItems, type PreviewItemsInput } from "./preview-source";
 import { SegmentBlock } from "./segment-block";
@@ -19,11 +21,15 @@ export function GenericInputBlock(props: GenericInputBlockProps) {
     <section
       aria-labelledby="preview-input-title"
       data-testid="generation-input-preview"
-      className="flex flex-col gap-(--space-sm)"
+      className={cn(
+        "flex flex-col",
+        // The names of an item pair's texts are part of the block, so they sit closer.
+        props.inputFieldCount > 1 ? "gap-(--space-sm)" : "gap-(--space-md)",
+      )}
     >
       <h4
         id="preview-input-title"
-        className="text-(length:--text-caption) font-bold text-foreground"
+        className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
       >
         {t("labelConfig.preview.text")}
       </h4>

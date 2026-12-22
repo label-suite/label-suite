@@ -2046,7 +2046,7 @@
       "id": "04-01-S194",
       "status": "moved",
       "issue": 775,
-      "note": "Added by a spec change (#1144); no test yet. #775 builds the annotation list, whose summary has to leave out a protected id."
+      "note": "Added by a spec change (#1144); no test yet. #775 builds the annotation list, whose summary has to fall back to the row number when id is protected (#1214)."
     },
     {
       "id": "05-03-S56",
@@ -2959,6 +2959,306 @@
       "status": "moved",
       "issue": 784,
       "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
+    },
+    {
+      "id": "05-03-S68",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "05-03-S69",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "05-03-S70",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "05-03-S71",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-03-S380",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-03-S381",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-03-S382",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-03-S383",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-03-S384",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "04-01-S196",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S197",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S198",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S199",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S200",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S201",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S202",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S203",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S204",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "03-02-S271",
+      "status": "moved",
+      "issue": 775,
+      "note": "Added by a spec change (#1214); no test yet. #775 adds the speaker prefix to the title preview (maintainer ruling M6 of 2026-12-13)."
+    },
+    {
+      "id": "04-01-S205",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1214); no test yet. #773 builds the task info card."
+    },
+    {
+      "id": "04-01-S206",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-02-S359",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S360",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S361",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S362",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S363",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S364",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S365",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S366",
+      "status": "moved",
+      "issue": 778,
+      "note": "Added by a spec change (#1236); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "02-01-S108",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1236); no test yet. #736 builds the annotator and reviewer dashboard."
+    },
+    {
+      "id": "02-01-S109",
+      "status": "moved",
+      "issue": 736,
+      "note": "Added by a spec change (#1236); no test yet. #736 builds the annotator and reviewer dashboard."
+    },
+    {
+      "id": "04-02-S367",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1236); no test yet. #1229 hands pending reviews back and reassigns them."
+    },
+    {
+      "id": "04-02-S368",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S369",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "03-03-S385",
+      "status": "moved",
+      "issue": 770,
+      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+    },
+    {
+      "id": "04-02-S354",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S355",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1236); no test yet. #1228 builds the review unit and its assignment."
+    },
+    {
+      "id": "04-02-S356",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S357",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S358",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "03-03-S386",
+      "status": "moved",
+      "issue": 770,
+      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+    },
+    {
+      "id": "03-03-S387",
+      "status": "moved",
+      "issue": 770,
+      "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
+    },
+    {
+      "id": "05-02-S203",
+      "status": "moved",
+      "issue": 785,
+      "note": "Added by a spec change (#1236); no test yet. #785 builds the quality figures of each annotator."
+    },
+    {
+      "id": "04-01-S207",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1236); no test yet. #776 builds the review list and its task summary."
+    },
+    {
+      "id": "04-02-S370",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S371",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S372",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "03-03-S261",
+      "status": "moved",
+      "issue": 785,
+      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+    },
+    {
+      "id": "03-03-S265",
+      "status": "moved",
+      "issue": 785,
+      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+    },
+    {
+      "id": "03-03-S285",
+      "status": "moved",
+      "issue": 785,
+      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
     }
   ]
 }
