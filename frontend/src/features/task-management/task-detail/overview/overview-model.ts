@@ -14,12 +14,16 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 
 import { stageOf, type StageStep } from "../stage-label";
+import { latestIaaText, roundResult, type FigureText, type RoundResult } from "./agreement-text";
 import { annotatorGap, poolGap, publicationOption, reviewerGap } from "./next-step-conditions";
 import { NEXT_STEP_DESCRIPTION_ID, NEXT_STEP_HINT_ID, conditionRowId } from "./next-step-ids";
 import { latestRound, poolCounts, samplePoolOf, type SamplePool } from "./sample-pool";
 
 /** The decision box's sentence, why a button is off while the IAA is not done. */
 export const DECISION_TITLE_ID = "overview-decision-title";
+
+/** A number that belongs in a sentence and is not known; never a zero. */
+const NO_FIGURE = "—";
 
 /** One text: its `taskDetail` key and the values it takes. */
 export interface OverviewText {
@@ -68,8 +72,8 @@ export type OverviewNextStep =
 export interface OverviewMetric {
   /** The label's key. */
   labelKey: string;
-  /** The figure as shown in every language, or the words for having none. */
-  value: string | OverviewText;
+  /** The figure, or the words for having none. */
+  value: FigureText;
 }
 
 /** Everything the overview draws. */
@@ -113,34 +117,72 @@ export function isAtRound(overview: TaskOverviewData, seen: SeenRound): boolean 
   return overview.currentCycleNo === seen.cycleNo && overview.currentRoundNo === seen.latestRoundNo;
 }
 
-/** The waiting decision's group for the latest round's IAA; none has a verdict (ui-design W6). */
-const WAITING_DECISION = {
-  pending: "iaaComputing",
-  failed: "iaaFailed",
-  uncomputable: "undetermined",
-  computed: "waitingIaa",
-} as const satisfies Record<NonNullable<TaskTrialRoundData["iaaStatus"]>, string>;
+/** The decision's key group for each result a finished round can have; the round table says the same. */
+const RESULT_DECISION = {
+  computing: "iaaComputing",
+  computationFailed: "iaaFailed",
+  passed: "passed",
+  failed: "belowTarget",
+  undetermined: "undetermined",
+} as const satisfies Record<Exclude<RoundResult, "inProgress">, string>;
+
+/** The results whose sentence names the round. */
+const VERDICTS: readonly RoundResult[] = ["passed", "failed", "undetermined"];
+
+function decisionText(
+  group: string,
+  part: "title" | "description",
+  values?: OverviewText["values"],
+): OverviewText {
+  return {
+    key: `overview.decision.${group}.${part}`,
+    ...(values === undefined ? {} : { values }),
+  };
+}
+
+/** What the latest round's IAA says about going on. */
+function waitingDecision(
+  overview: TaskOverviewData,
+  latest: TaskTrialRoundData,
+  result: Exclude<RoundResult, "inProgress">,
+): OverviewModel["decision"] {
+  const group = RESULT_DECISION[result];
+  const { officialPoolItemCount, usedTrialItemCount, nextRoundNo } = overview;
+  const title = decisionText(
+    group,
+    "title",
+    VERDICTS.includes(result) ? { round: latest.roundNo } : undefined,
+  );
+  if (result === "passed") {
+    const values = { count: officialPoolItemCount ?? NO_FIGURE };
+    return { title, description: decisionText(group, "description", values) };
+  }
+  if (result === "failed") {
+    const values = { used: usedTrialItemCount ?? NO_FIGURE, next: nextRoundNo ?? NO_FIGURE };
+    return { title, description: decisionText(group, "description", values) };
+  }
+  const noTarget = result === "undetermined" && latest.agreement?.thresholdCount === 0;
+  return { title, description: decisionText(noTarget ? "noTarget" : group, "description") };
+}
 
 function decisionOf(overview: TaskOverviewData): OverviewModel["decision"] {
   const latest = latestRound(overview);
-  const text = (group: string, part: string, values?: OverviewText["values"]): OverviewText => ({
-    key: `overview.decision.${group}.${part}`,
-    ...(values === undefined ? {} : { values }),
-  });
   const { status, officialPoolItemCount: count } = overview;
   const state = STATE_KEY[status];
-  const plain = { title: text(state, "title"), description: text(state, "description") };
+  const plain = {
+    title: decisionText(state, "title"),
+    description: decisionText(state, "description"),
+  };
 
   if (status === "dry_run_in_progress" && latest !== null) {
-    return { ...plain, title: text("dryRunRound", "title", { round: latest.roundNo }) };
+    return { ...plain, title: decisionText("dryRunRound", "title", { round: latest.roundNo }) };
   }
-  if (status === "waiting_iaa_confirmation" && latest !== null && latest.iaaStatus !== null) {
-    const group = WAITING_DECISION[latest.iaaStatus];
-    const values = group === "undetermined" ? { round: latest.roundNo } : undefined;
-    return { title: text(group, "title", values), description: text(group, "description") };
+  if (status === "waiting_iaa_confirmation" && latest !== null) {
+    const result = roundResult(latest);
+    return result === "inProgress" ? plain : waitingDecision(overview, latest, result);
   }
   if ((status === "official_run_in_progress" || status === "completed") && count !== null) {
-    return { ...plain, title: text(`${state}Count`, "title", { count }) };
+    return { ...plain, title: decisionText(`${state}Count`, "title", { count }) };
   }
   return plain;
 }
@@ -156,8 +198,7 @@ function metricsOf(overview: TaskOverviewData): OverviewMetric[] {
     },
     {
       labelKey: "overview.metrics.latestIaa",
-      value:
-        latest?.iaaStatus === "uncomputable" ? { key: "overview.metrics.notComputable" } : empty,
+      value: latestIaaText(latest),
     },
     {
       labelKey: "overview.metrics.trialUsed",

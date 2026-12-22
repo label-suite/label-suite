@@ -4,7 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 
-import { emptyOverview, runningOverview, waitingOverview } from "./overview-fixtures.test-helper";
+import {
+  OUTPUTS,
+  computedRound,
+  emptyOverview,
+  outputData,
+  runningOverview,
+  waitingOverview,
+} from "./overview-fixtures.test-helper";
 import { overviewModel } from "./overview-model";
 import { OverviewMetrics } from "./overview-metrics";
 
@@ -37,5 +44,17 @@ describe("OverviewMetrics", () => {
 
   it("最新 IAA 沒有數值時的寫法: 無法計算", () => {
     expect(renderTiles(waitingOverview())[1]).toBe("最新 IAA無法計算");
+  });
+
+  it.each([
+    ["one output type", [outputData()], "最新 IAA0.81"],
+    [
+      "several",
+      [OUTPUTS.passed, OUTPUTS.below, OUTPUTS.uncomputable, OUTPUTS.noTarget],
+      "最新 IAA1/3 達標",
+    ],
+    ["no target", [OUTPUTS.notMeasured], "最新 IAA不適用"],
+  ])("最新 IAA of %s", (_name, outputs, tile) => {
+    expect(renderTiles(waitingOverview({ rounds: [computedRound(outputs)] }))[1]).toBe(tile);
   });
 });

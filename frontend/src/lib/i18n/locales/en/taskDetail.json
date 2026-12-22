@@ -55,11 +55,11 @@
         "description": "Create the first trial round to validate agreement before deciding whether to start official work."
       },
       "dryRun": {
-        "title": "Trial round in progress. It moves to Waiting for IAA confirmation once everyone submits",
-        "description": "This round has not been fully submitted yet, so adding the next round is unavailable. Once everyone submits, the task moves to Waiting for IAA confirmation and you can decide the next step."
+        "title": "The trial round is in progress. It moves to Waiting for IAA confirmation once annotation, review, arbitration and exceptions are complete",
+        "description": "Annotation, review, arbitration and exceptions for this round aren't all complete yet, so adding the next round is unavailable. Once they are, the task moves to Waiting for IAA confirmation and you can decide the next step."
       },
       "dryRunRound": {
-        "title": "R{{round}} is in progress. It moves to Waiting for IAA confirmation once everyone submits"
+        "title": "R{{round}} is in progress. It moves to Waiting for IAA confirmation once annotation, review, arbitration and exceptions are complete"
       },
       "waitingIaa": {
         "title": "The trial round has ended. Decide the next step",
@@ -83,7 +83,7 @@
       },
       "undetermined": {
         "title": "R{{round}} outcome not yet determined",
-        "description": "There is not enough marked data yet to compute agreement. The outcome will be clear once annotators finish."
+        "description": "This round doesn't have enough annotations to compute agreement. You can start the official run directly, or add another trial round."
       },
       "official": {
         "title": "Official run in progress",
@@ -98,6 +98,9 @@
       },
       "completedCount": {
         "title": "Official run completed with {{count}} items"
+      },
+      "noTarget": {
+        "description": "None of this task's output types has a target, so there is no pass or fail. You can start the official run directly, or add another trial round."
       }
     },
     "metrics": {
