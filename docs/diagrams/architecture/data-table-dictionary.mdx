@@ -760,7 +760,7 @@ import PluginView from '@/components/PluginView.astro';
 | `outputs[]` | 輸出類型，**有順序**；每一項是輸出類型清單登錄的 key（字串，只含小寫字母與底線，例如 `entity_recognition`），名單與順序由後端的輸出類型設定提供，不寫在程式裡 | 同上：至少一個；**分類與回歸同組單選**，序列與生成多選。順序要保留（[02-01](../../specs/02-dashboard/01-dashboard.mdx#資料欄位) 明寫「依原始順序，不得只取第一種」） |
 | `output_configs{}` | **每一種輸出類型的設定片段**，key 是 `outputs[]` 的每一項，結構隨型別而變；片段裡含共通的 `allow_bypass`（允許無法判定，**預設開啟**），不另存一份 | 同上。**這是不建硬編表的理由**——八種型別各有不同欄位 |
 | `field_role_map{}` | 已指定用途的欄位與它的用途（背景／輸入／輸出）；用途是不使用的欄位不寫 | 同上：預設不使用；**只帶已指定的欄位** |
-| `field_order[]` | **規劃中**。有用途的欄位名稱，照宣告的順序；和 `field_role_map{}` 的鍵恰好相同。PostgreSQL 的 `jsonb` 不保留物件的鍵順序，所以順序另外存。沒有這個鍵的舊版本照物件的順序讀 | [04-01](../../specs/04-annotation/01-annotation-list.mdx#文本摘要怎麼來) 的「欄位用途的宣告順序」；[03-02](../../specs/03-task-management/02-task-new.mdx#項目對名稱) 的項目對名稱照輸入欄位的順序 |
+| `field_order[]` | **規劃中**。有用途的欄位名稱，照宣告的順序；和 `field_role_map{}` 的鍵恰好相同。由請求以清單送來：物件的鍵順序在瀏覽器與 PostgreSQL 的 `jsonb` 都不保證，所以順序另外送、另外存。沒有這個鍵的舊版本照物件的順序讀 | [04-01](../../specs/04-annotation/01-annotation-list.mdx#文本摘要怎麼來) 的「欄位用途的宣告順序」；[03-02](../../specs/03-task-management/02-task-new.mdx#項目對名稱) 的項目對名稱照輸入欄位的順序 |
 | `list_title` | 清單標題：自動時為 `null`，否則是一個欄位名 | 同上：**選項不含用途是輸出的欄位** |
 | `thread_field_map` | 對話串：沒有時為 `null`，否則是 `column`、`text`、`speaker`、`turn_id`、`reply_to` 五個鍵（後三個可為 `null`） | 同上；[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：非對話串任務**存成「沒有」** |
 | `item_names[]` | 項目對名稱，個數等於輸入欄位數；空字串表示用退回名稱 | 同上：**只在輸入類型有退回名稱時存在** |
@@ -1634,7 +1634,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-23 | `task_config_version.config_payload` 加 `field_order[]`（規劃，待實作後校正），記欄位用途的宣告順序；表、欄、索引與限制都不變，不需要 migration | 順序靠 `field_role_map{}` 的鍵順序，PostgreSQL 不保留 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
+| 2026-12-23 | `task_config_version.config_payload` 加 `field_order[]`（規劃，待實作後校正），記欄位用途的宣告順序；表、欄、索引與限制都不變，不需要 migration | 順序靠 `field_role_map{}` 的鍵順序，瀏覽器與 PostgreSQL 都不保證 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
 | 2026-12-23 | 例外池收尾（規劃，待 #781 以 Alembic 落地後校正）：`annotation_exception_resolution` 改成只新增的紀錄，加 `version_no`（唯一 `(run_id, assignment_id, output_key, item_key, version_no)`，擋兩個視窗對同一個狀態各收尾一次）、`resolution_batch_id` 與 `resolution_batch_digest`（按一次確認是一批，唯一 `(resolution_batch_id, run_id, assignment_id, output_key, item_key)`，重送找得到原本那一批）；`arbitration_vote_id` 不再唯一，三種裁定的票都可以；CHECK 改成只有排除沒有定案值；排除之後不得再收尾由應用層擋；ER 同步 | 一個子項最多收尾一次、一張「兩者皆非」票最多一筆收尾；欄 407 → 410、本專案新增欄位 9 → 12、單欄 FK 不變 47；落在 DB 的限制不變 32、應用層 24 → 26 | [#1236](https://github.com/label-suite/label-suite/issues/1236) |
 | 2026-12-23 | `annotation_record.answer_payload` 的三元組寫明關係觸發詞也記文字與位置，所屬發言有沒有位置都記，配對任務的段落跟著位置記；ER 的說明同步；表、欄、索引與限制都不變 | 只寫主體與客體各自記所屬發言，沒有提關係觸發詞與段落 | [#1231](https://github.com/label-suite/label-suite/issues/1231) |
 | 2026-12-22 | 任務的目前發布週期已落地並依實作校正：`task` 第五批 `current_run_cycle_id` 以 Alembic revision `e2c94b7d10a6`（接在 `8d09a515c4bb` 之後）只做一句 `ADD COLUMN`，可空、單欄延後 FK，既有任務依週期補值，降版只做 `DROP COLUMN`、值由週期推得回來，兩種資料庫都不重建 `task`；寫明 FK 的 SQL 註解為什麼要在；表、欄與單欄 FK 的數目都不變 | `current_run_cycle_id` 的規劃標記 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
