@@ -50,7 +50,7 @@
 ## 2. 第一段：共用的儲存與連線（可平行）
 
 - [x] 2.1 新增 `backend/app/core/stored_secret.py`，`auth_secret.py` 改成呼叫它，行為與訊息不變。先寫失敗的 `tests/unit/test_stored_secret.py`：有值就用、太短拒絕、Lite 層產生並以 `0600` 存下、第二次重用、兩個行程同時產生只有一把、訊息沒有值。驗證：該檔與未改動的 `tests/unit/test_auth_secret.py`、`tests/integration/test_auth_secret_startup.py` 通過（sd §給使用者的介面說明） [@backend-developer]
-- [ ] 2.2 `backend/app/core/upload_listing.py` 加 `list_stale_batches`、`upload_storage.py` 加 `delete_batch`。先寫失敗的 `tests/unit/test_upload_stale_batches.py`：spec upload-storage 的四個 Scenario，加上目錄項預算用完時從走過的位置接續。驗證：該檔、`test_upload_listing.py`、`test_upload_storage.py` 通過 [@backend-developer]
+- [x] 2.2 `backend/app/core/upload_listing.py` 加 `list_stale_batches`、`upload_storage.py` 加 `delete_batch`。先寫失敗的 `tests/unit/test_upload_stale_batches.py`：spec upload-storage 的四個 Scenario，加上目錄項預算用完時從走過的位置接續。驗證：該檔、`test_upload_listing.py`、`test_upload_storage.py` 通過 [@backend-developer]
 - [ ] 2.3 `backend/app/core/db.py` 與 `worker_db.py` 的等鎖時間改成同一個 30 秒的常數。先改 `tests/integration/test_worker_db.py`、`tests/unit/test_db.py`：spec worker-database 的三個 Scenario；測試以參數給短的值，不真的等 30 秒。校正 `backend-modules.mdx` §每日工作與登入那幾處寫的 5 秒。驗證：以上檔案兩輪通過 [@backend-developer]
 
 - [x] 2.4 修既有的錯（clarification P9）：`TK/task_create_rules.py` 的 `check_columns` 把對話串的四個子欄位當成第一層欄位，畫面送的對話串任務建立不起來，設定分頁用同一個函式也存不了。改成只查 `column`。先讓測試重現：`tests/unit/task/test_task_create_rules.py`（改掉寫著舊規則的 `test_thread_fields_must_be_columns` 與第 372 行附近那一則）、`test_task_settings_rules.py`（第 123 行附近），`tests/integration/task/test_task_create.py` 與 `test_task_basic_info_update.py` 加 spec task-creation「對話串指到沒有的欄位」與 task-settings「儲存基本資料時對話串只查欄位本身」兩個 Scenario，用畫面真的會送的內容（用途裡只有 `turns`）。驗證：以上兩輪通過 [@backend-developer]
