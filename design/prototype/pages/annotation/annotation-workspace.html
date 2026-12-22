@@ -265,7 +265,7 @@
        preview chrome reads as doubled lines here (spec 015 v2.4.0):
        input inner box, section dividers, and the bypass row's dashed
        top rule (inline-styled by the engine, hence !important). */
-    #annotationPreview .annotation-preview-sample { border: none; padding: 0; background: transparent; }
+    #annotationPreview .annotation-preview-sample { border: none; padding: 0; background: transparent; overflow-wrap: anywhere; }
     #annotationPreview .annotation-preview-divider { display: none; }
     #annotationPreview div[style*="dashed"] { border-top: none !important; padding-top: 0 !important; }
     /* Same doubled-frame rule for the integrated ER+RI wrapper (v2.7.1). */
@@ -846,6 +846,8 @@
       gap: 6px;
     }
     .guideline-summary-text { font-size: 13px; line-height: 1.7; color: var(--color-ink); }
+    .guideline-brief-title { margin-top: var(--space-sm); font-family: inherit; font-size: 12px; font-weight: 700; color: var(--color-text-soft); }
+    .guideline-brief-mobile { margin-bottom: var(--space-md); }
     /* issue singyichen/label-suite#988: read-only review-gate callout (OFF_ROSTER/NOT_ASSIGNED/
        EMPTY) -- reuses .guideline-summary's soft-blue/ⓘ token so it reads
        as system copy, not as sample content sharing the .content-card's
@@ -926,6 +928,9 @@
     .guideline-md-preview th, .guideline-md-preview td { border: 1px solid var(--color-border); padding: 4px 8px; text-align: left; vertical-align: top; }
     .guideline-md-preview th { font-weight: 600; background: var(--color-border-muted); }
     .guideline-md-preview img { max-width: 100%; height: auto; display: block; margin: 0 0 var(--space-sm); border-radius: var(--radius-sm); }
+    /* 說明很長（好幾份接起來）時只捲內容，標題與兩顆按鈕一直看得到 */
+    #wsGuidelineModalBody { max-height: 55vh; overflow: auto; }
+    .guideline-md-file-name { margin: var(--space-md) 0 var(--space-sm); padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-border); font-size: 12px; font-weight: 700; color: var(--color-text-soft); }
     .md-modal { max-width: 720px; width: 92vw; }
     .md-modal .guideline-md-preview { max-height: 70vh; overflow: auto; }
     .image-modal { max-width: 720px; }
@@ -1097,6 +1102,35 @@
       font-size: var(--text-label);
       color: var(--color-error);
     }
+
+    /* ── 作答控制項的錯誤與提示（樣式同正典的 Alert Banner）── */
+    .ws-alert {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      margin-bottom: var(--space-sm);
+      padding: 10px 12px;
+      border: 1px solid var(--color-error-border);
+      border-radius: var(--radius-md);
+      background: var(--color-error-bg);
+      color: var(--color-error);
+      font-size: 13px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .regression-slider-control > .ws-alert { margin-top: var(--space-sm); }
+    /* 還沒評分：掛在數值標籤右邊，不影響標籤對準滑塊 */
+    .ws-unscored { position: absolute; top: 50%; left: calc(100% + 6px); transform: translateY(-50%); font-size: 12px; font-weight: 500; color: var(--color-text-soft); white-space: nowrap; text-transform: none; }
+
+    /* ── 原文的圈選區：一塊，或項目對的上下兩塊 ── */
+    .ws-span-area { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: 12px; }
+    .ws-span-area .absa-preview-text { margin-bottom: 0; }
+    .ws-span-area .item-pair-label { margin-bottom: var(--space-xs); font-size: 12px; font-weight: 600; color: var(--color-text-soft); overflow-wrap: anywhere; }
+    .ws-span-text { cursor: text; user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .ws-span-text .absa-span-highlight { white-space: inherit; }
+    .ws-span-text .ws-span-blocking { outline: 2px dashed var(--color-error); outline-offset: 2px; }
+    .ws-span-refused { border-bottom: 2px solid var(--color-error); border-radius: 2px; background: var(--color-error-bg); color: var(--color-error); }
+    .ws-segment-name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; font-size: 12px; color: var(--color-text-soft); }
   </style>
 </head>
 <body>
@@ -1132,7 +1166,7 @@
 <div class="modal-overlay" id="wsGuidelineModal" role="dialog" aria-modal="true" aria-labelledby="wsGuidelineModalTitleText" data-testid="ws-guideline-modal">
   <div class="modal">
     <h2 class="modal-title" id="wsGuidelineModalTitleText"></h2>
-    <div class="guideline-md-preview" id="wsGuidelineModalBody" data-testid="ws-guideline-modal-body"></div>
+    <div class="guideline-md-preview" id="wsGuidelineModalBody" role="region" aria-labelledby="wsGuidelineModalTitleText" tabindex="0" data-testid="ws-guideline-modal-body"></div>
     <div class="modal-actions">
       <button class="btn btn-secondary" type="button" id="wsGuidelineModalBack" data-testid="ws-guideline-modal-back"></button>
       <button class="btn btn-cta" type="button" id="wsGuidelineModalConfirm" data-testid="ws-guideline-modal-confirm"></button>
@@ -1299,6 +1333,7 @@
             <span id="guidelineSummaryTitle"></span>
           </div>
           <p class="guideline-summary-text" id="guidelineSummaryText"></p>
+          <div id="wsTaskBrief" data-testid="ws-task-brief"></div>
         </div>
         <div class="guideline-file-list" id="wsGuidelineFileList"></div>
       </div>
@@ -1318,6 +1353,7 @@
     </button>
     <div class="mobile-drawer-content">
       <p class="guideline-summary-text" id="wsMobileGuidelineSummaryText"></p>
+      <div class="guideline-brief-mobile" id="wsMobileTaskBrief"></div>
       <div class="guideline-file-list" id="wsGuidelineFileListMobile"></div>
     </div>
   </div>
@@ -1340,6 +1376,8 @@
 <script src="../task-management/task-config.dataset.js"></script>
 <script src="../task-management/task-config.engine.js"></script>
 <script src="annotation-workspace.data.js"></script>
+<script src="annotation-workspace.demo.js"></script>
+<script src="annotation-workspace.spans.js"></script>
 <script src="annotation-workspace.config.js"></script>
 <!-- Mirrors the already-rendered, already role-aware breadcrumb (singyichen/label-suite#934) into
      the sr-only <h1> above, so the heading always names the current task/

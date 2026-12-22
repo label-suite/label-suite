@@ -359,4 +359,21 @@ export const SITE_MAP_PAGES: SiteMapPage[] = [
       { title: "查看我的回報", anchor: "查看我的回報" },
     ],
   },
+  {
+    spec: "07-06",
+    label: "隱私政策與使用條款的同意",
+    path: "07-shared/06-policy-consent",
+    standalone: false,
+    features: [
+      { title: "開關與設定", anchor: "開關與設定" },
+      { title: "常駐連結", anchor: "常駐連結" },
+      { title: "註冊與設定密碼時勾選", anchor: "註冊與設定密碼時勾選" },
+      { title: "登入後的同意畫面", anchor: "登入後的同意畫面" },
+      { title: "還沒同意之前能做什麼", anchor: "還沒同意之前能做什麼" },
+      { title: "同意紀錄與稽核", anchor: "同意紀錄與稽核" },
+      { title: "個人設定的同意狀態", anchor: "個人設定的同意狀態" },
+      { title: "畫面文字", anchor: "畫面文字" },
+      { title: "鍵盤與螢幕閱讀器", anchor: "鍵盤與螢幕閱讀器" },
+    ],
+  },
 ];

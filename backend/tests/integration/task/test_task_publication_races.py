@@ -2,10 +2,8 @@
 task-publication "任務已經變動時不發布", "重送得到原本的結果", "只有專案負責人能發布").
 
 Two connections really overlap. ``PausingSource`` stops the first publication right after it
-has locked the task, and ``held_task`` keeps another transaction's change of the task open; in both
-cases the second request is only released once it waits. On PostgreSQL that wait is seen in
-``pg_stat_activity`` (a row lock); SQLite has one write lock for the whole file and no way to
-look at who waits, so the test gives the second request time to reach it.
+has locked the task, and ``held_task`` keeps another transaction's change of the task open; in
+both cases the second request is only released once ``start_waiting`` has seen it at the lock.
 """
 
 import asyncio
@@ -35,7 +33,7 @@ from tests.support.publications import (
 )
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, sign_in, stored_task
-from tests.support.task_lock import WAIT_SECONDS, held_task, touch, until_one_waits
+from tests.support.task_lock import WAIT_SECONDS, held_task, start_waiting, touch
 from tests.support.task_members import status_path
 from tests.support.task_settings import create_task, read_detail, sampling_path, send
 
@@ -80,12 +78,11 @@ async def _second_during_first(
     leading = asyncio.create_task(first)
     try:
         await asyncio.wait_for(source.reached.wait(), WAIT_SECONDS)
-        following = asyncio.create_task(second)
-        await until_one_waits(engine)
-        assert not following.done()
+        following = await start_waiting(engine, second)
     finally:
-        # A failed wait must not leave the first request holding the lock.
+        # Whatever the wait ends in, the first request lets go of the lock and finishes.
         source.go_on.set()
+        await asyncio.wait({leading}, timeout=WAIT_SECONDS)
     return await leading, await following
 
 
@@ -179,9 +176,9 @@ async def test_an_annotator_disabled_first_gets_no_work(
             .values(membership_status="disabled")
         )
         async with held_task(migrated_engine, touch(task.id), disabling):
-            publishing = asyncio.create_task(send_publication(task.leader, task.id))
-            await until_one_waits(migrated_engine)
-            assert not publishing.done()
+            publishing = await start_waiting(
+                migrated_engine, send_publication(task.leader, task.id)
+            )
         responses.append(await publishing)
 
     errors = assert_status(responses[0], 400, "TASK_PUBLICATION_INVALID")["errors"]
@@ -227,9 +224,7 @@ async def test_a_sampling_save_that_comes_first_is_the_one_published(
     task = await add_ready_task(audit_client, audit_db)
 
     async with held_task(migrated_engine, touch(task.id, sampling_value=30)):
-        publishing = asyncio.create_task(send_publication(task.leader, task.id))
-        await until_one_waits(migrated_engine)
-        assert not publishing.done()
+        publishing = await start_waiting(migrated_engine, send_publication(task.leader, task.id))
     response = await publishing
 
     assert response.status_code == 201, response.text
@@ -277,9 +272,7 @@ async def test_a_leader_removed_while_the_publication_waits_publishes_nothing(
     )
 
     async with held_task(migrated_engine, touch(task.id), leaving):
-        publishing = asyncio.create_task(send_publication(task.leader, task.id))
-        await until_one_waits(migrated_engine)
-        assert not publishing.done()
+        publishing = await start_waiting(migrated_engine, send_publication(task.leader, task.id))
     response = await publishing
 
     assert_status(response, 404, "NOT_FOUND")

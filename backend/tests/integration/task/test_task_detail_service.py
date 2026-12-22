@@ -88,9 +88,10 @@ async def _grant(db: AsyncSession, user: User, task_id: uuid.UUID) -> AccessGran
 
 async def _detail(db: AsyncSession, user: User, task_id: uuid.UUID) -> TaskDetailData:
     grant = await _grant(db, user, task_id)
-    return await TaskDetailService(db, authorizer=_authorizer(AdminPermissionMatrixProvider())).get(
-        grant
-    )
+    # A request has a session of its own; the snapshot would expire this test's objects.
+    async with AsyncSession(db.bind) as session:
+        authorizer = _authorizer(AdminPermissionMatrixProvider())
+        return await TaskDetailService(session, authorizer=authorizer).get(grant)
 
 
 def _viewer(data: TaskDetailData) -> Mapping[str, object]:

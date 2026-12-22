@@ -346,7 +346,11 @@ async def _task(db: AsyncSession, task_id: str) -> Task:
 
 
 async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
-    """End the current cycle's latest round and leave the task waiting for confirmation."""
+    """End the current cycle's latest round and leave the task waiting for confirmation.
+
+    A round that already ended gets the new IAA status instead, so one journey can go
+    through every status without a task for each.
+    """
     task = await _task(db, args.task)
     latest = await db.scalar(
         select(TaskTrialRound)
@@ -354,11 +358,14 @@ async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
         .order_by(TaskTrialRound.round_no.desc())
         .limit(1)
     )
-    if latest is None or latest.completed_at is not None:
-        raise SystemExit(f"no running round in task: {args.task}")
+    if latest is None:
+        raise SystemExit(f"no round in task: {args.task}")
     now = datetime.now(UTC)
     computed = args.iaa in ("computed", "uncomputable")
-    latest.completed_at = now
+    latest.completed_at = latest.completed_at or now
+    await db.execute(
+        delete(TaskTrialIaaResult).where(TaskTrialIaaResult.trial_round_id == latest.id)
+    )
     latest.iaa_computation_status = "done" if computed else args.iaa
     if computed:
         has_value = args.iaa == "computed"

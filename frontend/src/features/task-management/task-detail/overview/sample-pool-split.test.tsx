@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 
-import { taskData } from "../task-detail-fixtures.test-helper";
 import {
   draftOverview,
   emptyOverview,
@@ -16,7 +15,7 @@ import { overviewModel } from "./overview-model";
 import { SamplePoolSplit } from "./sample-pool-split";
 
 function renderPool(overview: TaskOverviewData) {
-  const { samplePool } = overviewModel(overview, taskData().viewer);
+  const { samplePool } = overviewModel(overview);
   return render(<SamplePoolSplit {...samplePool} />);
 }
 

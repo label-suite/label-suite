@@ -138,11 +138,29 @@ function joined(reasons: readonly string[], t: Translate): string {
 }
 
 /**
+ * The notice when the task could not be read again after a refusal: nothing
+ * was published, and nothing on screen is up to date, so neither numbers nor
+ * an update are claimed. The overview shows its load error with Retry.
+ */
+function unreadNotice(
+  failure: Extract<PublicationFailure, { kind: "refused" | "changed" }>,
+  t: Translate,
+): ToastNotice {
+  const atFields = failure.kind === "refused" && failure.notes.length > 0;
+  return {
+    variant: "error",
+    message: atFields ? t("tabError.title") : t("overview.publish.notPublished"),
+    description: atFields ? t("tabError.description") : t("tabError.title"),
+    placement: "bottom-end",
+  };
+}
+
+/**
  * The notice a failed publication raises, or null when the fields or the
  * page say it instead.
  *
  * @param kind What was being published.
- * @param overview The overview read again after the failure; null when there is none.
+ * @param overview The overview read again after the failure; null when that read failed.
  */
 export function publicationNotice(
   failure: PublicationFailure,
@@ -161,12 +179,10 @@ export function publicationNotice(
       placement,
     };
   }
+  if (overview === null) return unreadNotice(failure, t);
   if (failure.kind === "refused") {
-    const option = overview === null ? null : publicationOption(overview, kind);
-    const reasons =
-      overview === null || option === null
-        ? []
-        : reasonsOf(failure.conditions, option, overview, t);
+    const option = publicationOption(overview, kind);
+    const reasons = option === null ? [] : reasonsOf(failure.conditions, option, overview, t);
     if (reasons.length > 0) return { variant: "error", message: joined(reasons, t), placement };
     if (failure.notes.length > 0) return null;
   }
@@ -187,10 +203,11 @@ export function noteErrorText(error: NoteError, length: number, t: Translate): s
 
 /**
  * Whether the revision notes stay open, with their text, after a failure:
- * yes, unless access is gone or the task moved on from the round they are for.
+ * yes, unless access is gone or the task is known to have moved on from the
+ * round they are for.
  *
  * @param round The latest round the publication was sent with.
- * @param overview The overview read again after the failure; null when there is none.
+ * @param overview The overview read again after the failure; null when that read failed.
  */
 export function keepsRevisionNotes(
   failure: PublicationFailure,
@@ -198,6 +215,6 @@ export function keepsRevisionNotes(
   overview: TaskOverviewData | null,
 ): boolean {
   if (failure.kind === "accessLoss") return false;
-  if (failure.kind !== "changed") return true;
-  return overview?.status === "waiting_iaa_confirmation" && overview.currentRoundNo === round;
+  if (failure.kind !== "changed" || overview === null) return true;
+  return overview.status === "waiting_iaa_confirmation" && overview.currentRoundNo === round;
 }

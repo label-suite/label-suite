@@ -18,7 +18,7 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authz import AccessGrant, Authorizer, get_authorizer
-from app.core.db import get_db
+from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
 from app.core.permissions import TASK_ROLES, PermissionKey
 from app.modules.task.repository import TaskRepository, TrialRoundRepository
@@ -69,11 +69,13 @@ class TaskDetailService:
         """
         if grant.task_id is None:
             raise ValueError("the task detail needs a task-scoped grant")
-        row = await self._tasks.find_detail(grant.task_id)
+        # One state for the status and the round: a publication may commit between the two.
+        async with read_snapshot(self._db):
+            row = await self._tasks.find_detail(grant.task_id)
+            cycle = await self._rounds.current_cycle(grant.task_id)
         if row is None:
             raise NotFoundError
         status = as_task_status(row.status)
-        cycle = await self._rounds.current_cycle(row.id)
         latest = None if cycle is None else cycle.latest_round
         return TaskDetailData(
             id=row.id,

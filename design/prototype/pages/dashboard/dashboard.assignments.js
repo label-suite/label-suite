@@ -98,8 +98,8 @@
       annotationTaskType: 'single_sentence_classification',
       annotator: workItem(
         'sent-001',
-        '已完成 34% · 今日 21 筆 · 平均速度 3.1',
-        '34% Completed · 21 Today · Avg Speed 3.1',
+        '完成率 34.0% · 今日完成 21 筆 · 平均速度 3.1 分/筆',
+        'Completion 34.0% · 21 done today · Avg speed 3.1 min/item',
         34,
         'official_run',
         'official_run_in_progress'
@@ -111,8 +111,8 @@
       annotationTaskType: 'single_sentence_classification',
       annotator: workItem(
         'emo-001',
-        '已完成 48% · 今日 17 筆 · 平均速度 3.6',
-        '48% Completed · 17 Today · Avg Speed 3.6',
+        '完成率 48.0% · 今日完成 17 筆 · 平均速度 3.6 分/筆',
+        'Completion 48.0% · 17 done today · Avg speed 3.6 min/item',
         48,
         'dry_run',
         'dry_run_in_progress'
@@ -124,8 +124,8 @@
       annotationTaskType: 'single_sentence_classification',
       annotator: workItem(
         'taxonomy-001',
-        '已完成 18% · 今日 53 筆 · 平均速度 3.0',
-        '18% Completed · 53 Today · Avg Speed 3.0',
+        '完成率 18.0% · 今日完成 53 筆 · 平均速度 3.0 分/筆',
+        'Completion 18.0% · 53 done today · Avg speed 3.0 min/item',
         18,
         'official_run',
         'official_run_in_progress'
@@ -137,8 +137,8 @@
       annotationTaskType: 'single_sentence_va_scoring',
       annotator: workItem(
         'read-001',
-        '已完成 61% · 今日 29 筆 · 平均速度 2.9',
-        '61% Completed · 29 Today · Avg Speed 2.9',
+        '完成率 61.0% · 今日完成 29 筆 · 平均速度 2.9 分/筆',
+        'Completion 61.0% · 29 done today · Avg speed 2.9 min/item',
         61,
         'dry_run',
         'dry_run_in_progress'
@@ -150,8 +150,8 @@
       annotationTaskType: 'single_sentence_va_scoring',
       annotator: workItem(
         'mt-001',
-        '已完成 76% · 今日 18 筆 · 平均速度 4.2',
-        '76% Completed · 18 Today · Avg Speed 4.2',
+        '完成率 76.0% · 今日完成 18 筆 · 平均速度 4.2 分/筆',
+        'Completion 76.0% · 18 done today · Avg speed 4.2 min/item',
         76,
         'dry_run',
         'dry_run_in_progress'
@@ -163,8 +163,8 @@
       annotationTaskType: 'sequence_labeling',
       annotator: workItem(
         'sequence-tagging-001',
-        '已完成 71% · 今日 12 筆 · 平均速度 2.5',
-        '71% Completed · 12 Today · Avg Speed 2.5',
+        '完成率 71.0% · 今日完成 12 筆 · 平均速度 2.5 分/筆',
+        'Completion 71.0% · 12 done today · Avg speed 2.5 min/item',
         71,
         'official_run',
         'official_run_in_progress'
@@ -176,8 +176,8 @@
       annotationTaskType: 'sequence_labeling',
       annotator: workItem(
         'entity-recognition-001',
-        '已完成 64% · 今日 31 筆 · 平均速度 2.8',
-        '64% Completed · 31 Today · Avg Speed 2.8',
+        '完成率 64.0% · 今日完成 31 筆 · 平均速度 2.8 分/筆',
+        'Completion 64.0% · 31 done today · Avg speed 2.8 min/item',
         64,
         'official_run',
         'official_run_in_progress'
@@ -189,8 +189,8 @@
       annotationTaskType: 'relation_extraction',
       annotator: workItem(
         'rel-001',
-        '已完成 45% · 今日 16 筆 · 平均速度 4.8',
-        '45% Completed · 16 Today · Avg Speed 4.8',
+        '完成率 45.0% · 今日完成 16 筆 · 平均速度 4.8 分/筆',
+        'Completion 45.0% · 16 done today · Avg speed 4.8 min/item',
         45,
         'official_run',
         'official_run_in_progress'
@@ -202,8 +202,8 @@
       annotationTaskType: 'single_sentence_classification',
       annotator: workItem(
         'sum-001',
-        '已完成 37% · 今日 9 筆 · 平均速度 5.4',
-        '37% Completed · 9 Today · Avg Speed 5.4',
+        '完成率 37.0% · 今日完成 9 筆 · 平均速度 5.4 分/筆',
+        'Completion 37.0% · 9 done today · Avg speed 5.4 min/item',
         37,
         'dry_run',
         'dry_run_in_progress'
@@ -215,8 +215,8 @@
       annotationTaskType: 'relation_extraction',
       annotator: workItem(
         'med-001',
-        '已完成 53% · 今日 14 筆 · 平均速度 5.1',
-        '53% Completed · 14 Today · Avg Speed 5.1',
+        '完成率 53.0% · 今日完成 14 筆 · 平均速度 5.1 分/筆',
+        'Completion 53.0% · 14 done today · Avg speed 5.1 min/item',
         53,
         'official_run',
         'official_run_in_progress'
@@ -228,8 +228,8 @@
       annotationTaskType: 'sentence_pairs',
       annotator: workItem(
         '00183',
-        '已完成 82% · 今日 25 筆 · 平均速度 3.4',
-        '82% Completed · 25 Today · Avg Speed 3.4',
+        '完成率 82.0% · 今日完成 25 筆 · 平均速度 3.4 分/筆',
+        'Completion 82.0% · 25 done today · Avg speed 3.4 min/item',
         82,
         'dry_run',
         'dry_run_in_progress'
@@ -241,8 +241,8 @@
       annotationTaskType: 'sentence_pairs',
       annotator: workItem(
         'eac8d013',
-        '已完成 29% · 今日 8 筆 · 平均速度 5.8',
-        '29% Completed · 8 Today · Avg Speed 5.8',
+        '完成率 29.0% · 今日完成 8 筆 · 平均速度 5.8 分/筆',
+        'Completion 29.0% · 8 done today · Avg speed 5.8 min/item',
         29,
         'official_run',
         'official_run_in_progress'
@@ -254,8 +254,8 @@
       annotationTaskType: 'relation_extraction',
       annotator: workItem(
         'absa-001',
-        '已完成 58% · 今日 13 筆 · 平均速度 5.0',
-        '58% Completed · 13 Today · Avg Speed 5.0',
+        '完成率 58.0% · 今日完成 13 筆 · 平均速度 5.0 分/筆',
+        'Completion 58.0% · 13 done today · Avg speed 5.0 min/item',
         58,
         'official_run',
         'official_run_in_progress'
@@ -289,8 +289,8 @@
       annotationTaskType: 'single_sentence_classification',
       annotator: workItem(
         'dry-01-all-agree',
-        '已完成 100% · 今日 15 筆 · 平均速度 2.4',
-        '100% Completed · 15 Today · Avg Speed 2.4',
+        '完成率 100.0% · 今日完成 15 筆 · 平均速度 2.4 分/筆',
+        'Completion 100.0% · 15 done today · Avg speed 2.4 min/item',
         100,
         'dry_run',
         'dry_run_in_progress'
@@ -302,8 +302,8 @@
       annotationTaskType: 'single_sentence_classification',
       annotator: workItem(
         'ofs-05-not-submitted',
-        '已完成 80% · 今日 4 筆 · 平均速度 2.7',
-        '80% Completed · 4 Today · Avg Speed 2.7',
+        '完成率 80.0% · 今日完成 4 筆 · 平均速度 2.7 分/筆',
+        'Completion 80.0% · 4 done today · Avg speed 2.7 min/item',
         80,
         'official_run',
         'official_run_in_progress'
@@ -317,8 +317,8 @@
       annotationTaskType: 'single_sentence_classification',
       annotator: workItem(
         'ofm-01-reviewer-corrects-b',
-        '已完成 100% · 今日 15 筆 · 平均速度 2.9',
-        '100% Completed · 15 Today · Avg Speed 2.9',
+        '完成率 100.0% · 今日完成 15 筆 · 平均速度 2.9 分/筆',
+        'Completion 100.0% · 15 done today · Avg speed 2.9 min/item',
         100,
         'official_run',
         'official_run_in_progress'

@@ -6,19 +6,21 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 
+import { settingsEditKey } from "../settings/settings-edit-store";
 import {
   TASK_ID,
   getTaskHandler,
   taskData,
   type TaskDataOptions,
 } from "../task-detail-fixtures.test-helper";
+import { TASK_DETAIL_PANEL_ID } from "../visible-tabs";
 import {
   draftOption,
   draftOverview,
@@ -33,11 +35,16 @@ import {
   runningOverview,
   waitingOverview,
 } from "./overview-fixtures.test-helper";
+import { isPublishUnfinished, prunePublishWork } from "./publish-store";
 import { OverviewTab } from "./overview-tab";
 
 const onRetry = vi.fn();
 const onAccessLoss = vi.fn();
 const notify = vi.fn();
+
+afterEach(() => {
+  prunePublishWork([]);
+});
 
 /** Draws the overview without waiting for its read. */
 function drawOverview(task: TaskDataOptions = {}) {
@@ -46,12 +53,15 @@ function drawOverview(task: TaskDataOptions = {}) {
   notify.mockClear();
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <OverviewTab
-        task={taskData(task)}
-        onRetry={onRetry}
-        onAccessLoss={onAccessLoss}
-        notify={notify}
-      />
+      <div id={TASK_DETAIL_PANEL_ID}>
+        <OverviewTab
+          task={taskData(task)}
+          editKey={settingsEditKey("tab-1", TASK_ID)}
+          onRetry={onRetry}
+          onAccessLoss={onAccessLoss}
+          notify={notify}
+        />
+      </div>
     </QueryClientProvider>,
   );
 }
@@ -173,6 +183,30 @@ describe("OverviewTab", () => {
   });
 });
 
+describe("OverviewTab when the task read and the overview disagree", () => {
+  it("is read-only for a leader in the task read whom the overview gives no publications", async () => {
+    await renderOverview(waitingOverview({ publications: null }), ["project_leader"]);
+
+    const card = within(screen.getByTestId("next-step-card"));
+    expect(card.getAllByRole("button").map((each) => each.textContent)).toEqual([
+      "開始正式標記（唯讀）",
+      "新增試標回合 R2（唯讀）",
+      "退回草稿（唯讀）",
+    ]);
+    expect(card.getByText("只有專案負責人能操作")).toBeInTheDocument();
+    expect(card.queryByRole("list")).toBeNull();
+  });
+
+  it("publishes for a reviewer in the task read whom the overview gives publications", async () => {
+    await renderOverview(waitingOverview(), ["reviewer"]);
+
+    const card = within(screen.getByTestId("next-step-card"));
+    expect(card.getByRole("button", { name: "開始正式標記" })).toBeEnabled();
+    expect(card.getAllByRole("listitem")).toHaveLength(2);
+    expect(card.queryByText(/（唯讀）|只有專案負責人能操作/)).toBeNull();
+  });
+});
+
 describe("OverviewTab reading", () => {
   it("第一次載入的骨架: skeletons and one 載入中 until the overview is read", async () => {
     server.use(overviewHandler(draftOverview()).handler);
@@ -224,7 +258,7 @@ const lastNotice = () => (notify.mock.lastCall as [{ message: string }] | undefi
 
 /** Draws the overview, answering its reads and the publications in turn. */
 async function renderPublishing(
-  overviews: [TaskOverviewData, ...TaskOverviewData[]],
+  overviews: [TaskOverviewData, ...(TaskOverviewData | Response)[]],
   ...answers: Parameters<typeof publicationHandler>
 ) {
   const publication = publicationHandler(...answers);
@@ -337,6 +371,37 @@ describe("OverviewTab publishing", () => {
         },
       },
     ]);
+  });
+});
+
+describe("OverviewTab revision notes", () => {
+  it("關掉對話框就清空", async () => {
+    await renderPublishing([waitingOverview()]);
+    const user = userEvent.setup();
+    await press(R2_NAME);
+    await user.type(screen.getByRole("textbox", { name: /前一輪發現摘要/ }), FINDINGS);
+    await press("取消");
+    await waitFor(() => {
+      expect(findings()).toBeNull();
+    });
+
+    await press(R2_NAME);
+
+    expect(findings()).toHaveValue("");
+  });
+
+  it("closes them, and forgets them, once the overview offers this person no publication", async () => {
+    await renderPublishing(
+      [waitingOverview(), waitingOverview({ publications: null })],
+      overviewError(409, "TASK_PUBLICATION_STATE_CHANGED"),
+    );
+
+    await sendNotes();
+
+    await waitFor(() => {
+      expect(findings()).toBeNull();
+    });
+    expect(isPublishUnfinished(settingsEditKey("tab-1", TASK_ID))).toBe(false);
   });
 });
 
@@ -463,6 +528,45 @@ describe("OverviewTab refused publications", () => {
     const [first, second, third] = sent();
     expect(second).toEqual(first);
     expect(third?.key).not.toBe(first?.key);
+  });
+
+  it("發布後讀不回來: the success, then the tab's own error with Retry in place of old figures", async () => {
+    await renderPublishing(
+      [draftOverview(), overviewError(500, "INTERNAL_ERROR")],
+      publicationData(),
+    );
+
+    await press(R1_NAME);
+
+    expect(await screen.findByText("這個分頁載入失敗")).toBeInTheDocument();
+    expect(lastNotice()?.message).toBe("已建立試標回合");
+    expect(screen.queryByTestId("overview-metrics")).toBeNull();
+    const retry = screen.getByRole("button", { name: "重試" });
+    await waitFor(() => {
+      expect(retry).toHaveFocus();
+    });
+    await press("重試");
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("409 而且讀不回來: the notes stay over the error and nothing claims an update", async () => {
+    await renderPublishing(
+      [waitingOverview(), overviewError(500, "INTERNAL_ERROR")],
+      overviewError(409, "TASK_PUBLICATION_STATE_CHANGED"),
+    );
+
+    await sendNotes();
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith({
+        variant: "error",
+        message: "任務剛剛有變動，這次沒有發布。",
+        description: "這個分頁載入失敗",
+        placement: "bottom-end",
+      });
+    });
+    expect(findings()).toHaveValue(FINDINGS);
+    expect(screen.getByText("這個分頁載入失敗")).toBeInTheDocument();
   });
 
   it("never shows the backend's message or the notes in a notice", async () => {

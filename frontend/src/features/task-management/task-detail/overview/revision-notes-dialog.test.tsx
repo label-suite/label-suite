@@ -2,13 +2,15 @@
  * The revision notes of the second round and later (spec task-publication
  * 「修訂紀錄對話框逐欄說明缺什麼」; ui-design §發布的步驟, §測試集答案不外露).
  */
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TaskRevisionNotes } from "@/api/generated/label-suite.schemas";
 
 import type { NoteError } from "./publication-errors";
+import { EMPTY_REVISION } from "./revision-notes";
 import { RevisionNotesDialog, type RevisionNotesDialogProps } from "./revision-notes-dialog";
 
 const FINDINGS = "測試用的前一輪發現";
@@ -16,6 +18,12 @@ const CHANGES = "測試用的指引異動";
 const NEEDS_FINDINGS = "請填寫前一輪發現摘要。";
 const NEEDS_CHANGES = "請填寫指引異動摘要，或勾選「本輪未變更指引」並說明理由。";
 const NEEDS_REASON = "勾選「本輪未變更指引」時，請填寫未變更理由。";
+
+/** Holds what is typed, as the overview does. */
+function Harness(props: Omit<RevisionNotesDialogProps, "draft" | "onChange" | "roundNo">) {
+  const [draft, setDraft] = useState(EMPTY_REVISION);
+  return <RevisionNotesDialog roundNo={2} draft={draft} onChange={setDraft} {...props} />;
+}
 
 function renderDialog(props: Partial<RevisionNotesDialogProps> = {}) {
   const calls = {
@@ -27,7 +35,7 @@ function renderDialog(props: Partial<RevisionNotesDialogProps> = {}) {
     ),
   };
   const element = (extra: Partial<RevisionNotesDialogProps>) => (
-    <RevisionNotesDialog roundNo={2} submitting={false} {...calls} {...props} {...extra} />
+    <Harness submitting={false} {...calls} {...props} {...extra} />
   );
   const view = render(element({}));
   return {
@@ -187,22 +195,5 @@ describe("RevisionNotesDialog", () => {
     expect(onCancel).not.toHaveBeenCalled();
     await user.keyboard("{Escape}");
     expect(onCancel).toHaveBeenCalled();
-  });
-
-  it("關掉對話框就清空, and nothing typed reaches the address or the browser's storage", async () => {
-    const { user, update } = renderDialog();
-    await user.type(field(/前一輪發現摘要/), FINDINGS);
-
-    act(() => {
-      update({ roundNo: null });
-    });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    act(() => {
-      update({ roundNo: 2 });
-    });
-
-    expect(field(/前一輪發現摘要/)).toHaveValue("");
-    const stored = JSON.stringify([window.localStorage, window.sessionStorage]);
-    expect(window.location.href + stored).not.toContain(FINDINGS);
   });
 });
