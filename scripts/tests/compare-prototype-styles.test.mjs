@@ -344,7 +344,23 @@ function readTree(dir) {
   return files;
 }
 
-// Properties a token is fed into, as { property: first file }. Sources:
+// The names design/system/tokens/ defines.
+const TOKENS = new Set(
+  Object.values(
+    readTree(resolve(fileURLToPath(new URL("../../design/system/tokens", import.meta.url)))),
+  ).flatMap((text) =>
+    [...text.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:^|[;{\s])(--[\w-]+)\s*:/g)].map(
+      (m) => m[1],
+    ),
+  ),
+);
+
+// Properties a token is fed into, as { property: first file }. A var(--…) counts
+// when it names a token, or a custom property that some prototype file gives a
+// value holding one, over any number of steps. A variable the page computes
+// itself (a measured height, an angle) is not a design token and does not count.
+// A name completed at runtime ('var(--data-round-' + n + ')') counts when a
+// counted name starts with the written part. Sources:
 //   CSS        declarations in .css files, <style> blocks, style="" attributes
 //              and cssText strings
 //   attributes any other HTML or SVG attribute whose value holds var(--…), its
@@ -355,17 +371,20 @@ function readTree(dir) {
 //              whose right-hand side holds var(--…)
 // Not detectable: a property or value built at runtime (style[name] = …, a
 // variable that holds the var(--…) string, Object.assign(el.style, …), a
-// cssText piece held in a variable). design-handoff.mdx notes the same gap.
+// cssText piece held in a variable, a custom property a script sets from a
+// function call). design-handoff.mdx notes the same gap.
 function tokenDeclarations(files) {
-  const found = {};
-  const add = (prop, file) => {
-    found[prop.toLowerCase()] ??= file;
+  const uses = [];
+  const add = (prop, value, file) => {
+    // Custom property names are case-sensitive; other property names are not.
+    const name = prop.startsWith("--") ? prop : prop.toLowerCase();
+    uses.push({ name, file, vars: [...value.matchAll(/var\((--[\w-]*)/g)].map((m) => m[1]) });
   };
   const css = (text, file) => {
     for (const m of text
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .matchAll(/(?:^|[;{\s])(-{0,2}[a-zA-Z][\w-]*)\s*:\s*([^;{}]*var\(--[^;{}]*)/g)) {
-      add(m[1], file);
+      add(m[1], m[2], file);
     }
   };
   // The text of the string literals in a JavaScript expression, joined.
@@ -381,17 +400,17 @@ function tokenDeclarations(files) {
         const value = m[2] ?? m[3];
         if (name === "style") css(`;${value}`, file);
         else if (name.startsWith("on")) script(value, file);
-        else if (value.includes("var(--")) add(name, file);
+        else if (value.includes("var(--")) add(name, value, file);
       }
     }
   };
   const script = (text, file) => {
     for (const m of text.matchAll(/\.style\.(\w+)\s*\+?=\s*([^\n]*)/g)) {
       if (m[1] === "cssText") css(`;${strings(m[2])}`, file);
-      else if (m[2].includes("var(--")) add(kebab(m[1]), file);
+      else if (m[2].includes("var(--")) add(kebab(m[1]), m[2], file);
     }
     for (const m of text.matchAll(/\.style\.setProperty\(\s*['"]([\w-]+)['"]\s*,([^\n]*)/g)) {
-      if (m[2].includes("var(--")) add(m[1], file);
+      if (m[2].includes("var(--")) add(m[1], m[2], file);
     }
     markup(text, file);
   };
@@ -404,6 +423,17 @@ function tokenDeclarations(files) {
       markup(text.replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, ""), f);
     }
   }
+  const counted = new Set(TOKENS);
+  const counts = (name) =>
+    counted.has(name) || (name.endsWith("-") && [...counted].some((c) => c.startsWith(name)));
+  for (let size = 0; size !== counted.size;) {
+    size = counted.size;
+    for (const { name, vars } of uses) {
+      if (name.startsWith("--") && vars.some(counts)) counted.add(name);
+    }
+  }
+  const found = {};
+  for (const { name, file, vars } of uses) if (vars.some(counts)) found[name] ??= file;
   return found;
 }
 
@@ -455,7 +485,7 @@ test("a property a script sets to a token fails the guard when it is not compare
 
 test("an SVG presentation attribute set to a token fails the guard when it is not compared", () => {
   const files = {
-    "e.html": '<svg><rect fill="var(--color-primary)" paint-order="var(--x)"/></svg>',
+    "e.html": '<svg><rect fill="var(--color-primary)" paint-order="var(--space-md)"/></svg>',
     "f.js": "host.innerHTML = '<svg><circle stop-color=\"var(--color-primary)\"/></svg>';",
   };
   const found = tokenDeclarations(files);
@@ -466,6 +496,43 @@ test("an SVG presentation attribute set to a token fails the guard when it is no
       .sort(),
     ["paint-order", "stop-color"],
   );
+});
+
+test("a variable the page computes itself does not count", () => {
+  const files = {
+    "g.css": ":root { --handle: 52px; --twice: calc(2 * var(--handle)); }",
+    "h.html": '<p style="flex: 0 0 var(--drawer, 50vh); transform: translateY(var(--twice))"></p>',
+    "i.js": "root.style.setProperty('--drawer', drawer.offsetHeight + 'px');",
+  };
+  assert.deepEqual(tokenDeclarations(files), {});
+});
+
+test("a page variable whose value holds a token counts, however it is set", () => {
+  const cases = {
+    "a <style> rule": { "j.html": "<style>:root { --x: calc(2 * var(--space-md)); }</style>" },
+    "several steps, the last one first": {
+      "k.css": ".a { --x: var(--y); } .b { --y: var(--z); } .c { --z: var(--space-md); }",
+    },
+    setProperty: { "l.js": "el.style.setProperty('--x', 'var(--space-md)');" },
+    "a style attribute": { "m.html": '<div style="--x: var(--space-md)"></div>' },
+  };
+  for (const [label, files] of Object.entries(cases)) {
+    const found = tokenDeclarations({ "use.css": ".u { scroll-margin-top: var(--x); }", ...files });
+    assert.equal(found["scroll-margin-top"], "use.css", label);
+    assert.ok(
+      uncovered(found).includes("scroll-margin-top (from scroll-margin-top, use.css)"),
+      label,
+    );
+  }
+});
+
+test("a token in a fallback, or one whose name is completed at runtime, counts", () => {
+  const found = tokenDeclarations({
+    "n.css": ".n { mask-position: var(--own, var(--space-md)) 0; }",
+    "o.js": "el.style.scrollMarginTop = 'var(--space-' + size + ')';",
+    "p.js": "el.style.scrollPaddingTop = 'var(--own-' + size + ')';",
+  });
+  assert.deepEqual(Object.keys(found).sort(), ["mask-position", "scroll-margin-top"]);
 });
 
 test("every longhand of a mapped shorthand is compared, whether or not a token uses it today", () => {
