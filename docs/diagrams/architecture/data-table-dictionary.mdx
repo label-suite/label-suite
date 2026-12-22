@@ -952,7 +952,7 @@ import PluginView from '@/components/PluginView.astro';
 | `rejection_reason` | 退回原因 | `text` | **NOT NULL，允許空字串** | 伺服器預設 `''` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：「**選填**，允許空白；隨那一輪的關閉一起寫入，**不得省略欄位**」 |
 
 :::note{title="欄位的實作細節" collapsible}
-- `rejection_reason`：空值以空字串表示，與 `annotation_review_decision.reason` 同一條原則。**和 `close_reason` 是兩件事**：那一欄是列舉，這一欄是負責人填的那段文字，`completed` 關閉時留空
+- `rejection_reason`：空值以空字串表示，與 `annotation_review_decision.reason` 同一條原則。**和 `close_reason` 是兩件事**：那一欄是列舉，這一欄是負責人填的那段文字，`completed` 關閉時留空。去掉前後空白後至多 500 字，由**應用層**擋
 :::
 
 | | |
@@ -1014,9 +1014,10 @@ import PluginView from '@/components/PluginView.astro';
 | `per_output[].uncomputable_reason` | 算不出來的原因代碼；`uncomputable` 時必有，`computed` 時是 `null` | 同上：**「無法計算」不計入達標型別數，但仍進分母**。替身的原因固定是 `stand_in` |
 | `per_output[].algorithm_version` | 算這一種輸出類型的演算法識別 | 讓計算可重現 |
 | `per_output[].small_sample` | 小樣本旗標 | 同上：完成標記員數少於 5 時為真 |
+| `per_output[].std` | 標記員兩兩之間一致性的標準差；只有一組（兩位標記員）時是 `null` | [03-03](../../specs/03-task-management/03-task-detail.mdx#概覽) 試標回合表的 `Std` |
 | `per_output[].method_note` | 計算方法說明 | 同上：**每一份報告的必要元素之一** |
 
-`small_sample`、`method_note` 兩個鍵由算出真正數值的功能寫入，屆時把 `result_schema_version` 加一。**指標名稱與門檻不存在這裡**：同一回合的 `task_sample_snapshot.target_agreement_overrides` 已經留存，要用時從那裡讀，不得改讀當下的登錄表。
+`small_sample`、`std`、`method_note` 三個鍵由算出真正數值的功能寫入，讀的人遇到沒有鍵就當成沒有值，屆時把 `result_schema_version` 加一。**指標名稱與門檻不存在這裡**：同一回合的 `task_sample_snapshot.target_agreement_overrides` 已經留存，要用時從那裡讀，不得改讀當下的登錄表。
 
 | | |
 | :--- | :--- |
@@ -1118,13 +1119,18 @@ import PluginView from '@/components/PluginView.astro';
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 排除證據主鍵 | `uuid` | NOT NULL | **PK** | — |
-| `assignment_id` | 被排除的指派名額 | `uuid` | NOT NULL | **FK → `task_annotation_assignment.id`，RESTRICT**；**唯一** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**一個指派名額最多一筆**——唯一限制能由資料庫擋下 |
+| `assignment_id` | 被排除的指派名額 | `uuid` | NOT NULL | **FK → `task_annotation_assignment.id`，RESTRICT**；**唯一**（`uq_task_annotation_exclusion_assignment_id`） | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**一個指派名額最多一筆**——唯一限制能由資料庫擋下 |
 | `excluded_by_user_id` | 執行排除的人 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT** | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：排除紀錄含排除者 |
 | `excluded_at` | 排除時間 | `timestamptz` | NOT NULL | — | 同上 |
-| `reason` | 原因 | `text` | NOT NULL | CHECK 非空字串 | 同上：**排除時必填**。這與其他「理由選填」的欄位相反 |
+| `reason` | 原因 | `text` | NOT NULL | CHECK 非空字串（`ck_task_annotation_exclusion_reason_not_empty`） | 同上：**排除時必填**。這與其他「理由選填」的欄位相反。只有空白也算沒填，由應用層擋 |
+
+階段、回合、樣本與名額序號不在這裡另存：名額的識別碼與這幾欄都不可變，由 `assignment_id` 推得。
 
 | | |
 | :--- | :--- |
+| **寫入者** | 專案負責人明確排除一筆作業時，在持有任務鎖的交易裡新增一列 |
+| **讀取者** | 試標完成條件、結案條件與成員的未完成作業數：有排除紀錄的名額一律不計，而且先於「已提交」「未指派」判斷 |
+| **讀取權限** | **標記員讀不到**；目前沒有任何端點帶出排除者與原因，誰能看由顯示它的功能決定 |
 | **不可變** | **整列不可變。** [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫排除是「**不可刪除也不可撤回**」 |
 | **保留** | 永不刪除 |
 
@@ -1618,6 +1624,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 任務狀態、完成條件與結案（規劃，待 Alembic 落地後校正）：`task_annotation_exclusion` 五欄照原規劃單獨落地，接在 `e2c94b7d10a6` 之後，只建一張空表，本次只讀不寫；補上限制的名稱、寫入者、讀取者與「階段、回合、樣本由名額推得、不另存」；`task_run_cycle.rejection_reason` 至多 500 字由應用層擋；`task_trial_iaa_result.result_payload` 規劃多一個 `per_output[].std`；表、欄與單欄 FK 的數目都不變 | 排除紀錄隨排除的動作一起落地 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-22 | 任務的目前發布週期已落地並依實作校正：`task` 第五批 `current_run_cycle_id` 以 Alembic revision `e2c94b7d10a6`（接在 `8d09a515c4bb` 之後）只做一句 `ADD COLUMN`，可空、單欄延後 FK，既有任務依週期補值，降版只做 `DROP COLUMN`、值由週期推得回來，兩種資料庫都不重建 `task`；寫明 FK 的 SQL 註解為什麼要在；表、欄與單欄 FK 的數目都不變 | `current_run_cycle_id` 的規劃標記 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記（規劃，待 Alembic 落地後校正）：`task` 第五批 `current_run_cycle_id` 改成單欄延後 FK，因為 `task` 已有列又被 RESTRICT 指向，SQLite 加不了複合 FK 也重建不了；`task_sample_snapshot.target_agreement_overrides` 存每個輸出類型的指標與生效門檻，`task_trial_iaa_result` 不再存 `metric_name`、`threshold`；`selection_manifest_ref` 指向 `task_run_item`、不另存檔；`list_position` 寫明是抽樣的排列順序；`isolation_enabled` 改成關掉開關的當下確認（規格 03-03 Q72）；表與欄數不變 | 單欄 FK 47 → 48；`current_run_cycle_id` 的延後複合 FK；`result_payload` 的 `metric_name`、`threshold`；清單憑證是外部參照；資料隔離在發布前再確認 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 任務的目標門檻已落地並依實作校正：`task` 第四批 `target_agreement_overrides` 以 Alembic revision `8d09a515c4bb`（接在 `45b142204bb3` 之後）只做一句 `ADD COLUMN`，型別 `jsonb`（SQLite 為 JSON 文字）、NOT NULL、伺服器預設 `{}`，既有任務得到 `{}`，降版只做 `DROP COLUMN` 而已填的門檻會遺失，兩種資料庫都不重建 `task`、不加 CHECK；寫明物件形狀、沒填不放鍵、0 到 1 由應用層守住與精度；`reset_setting_keys` 多 `target_agreement_overrides.<輸出類型>` 這種鍵；表、欄與單欄 FK 的數目都不變 | `target_agreement_overrides` 型別是 `json`；`reset_setting_keys` 目前只有 `sampling_value` | [#1115](https://github.com/label-suite/label-suite/issues/1115) |

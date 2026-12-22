@@ -2110,7 +2110,7 @@
      "name": "assignment_id",
      "type": "uuid",
      "required": "required",
-     "note": "被排除的指派名額；FK → task_annotation_assignment.id，RESTRICT；唯一。來源：03-03：一個指派名額最多一筆——唯一限制能由資料庫擋下",
+     "note": "被排除的指派名額；FK → task_annotation_assignment.id，RESTRICT；唯一（`uq_task_annotation_exclusion_assignment_id`）。來源：03-03：一個指派名額最多一筆——唯一限制能由資料庫擋下",
      "fk": "task_annotation_assignment",
      "unique": true
     },
@@ -2131,10 +2131,10 @@
      "name": "reason",
      "type": "text",
      "required": "required",
-     "note": "原因；CHECK 非空字串。來源：同上：排除時必填。這與其他「理由選填」的欄位相反"
+     "note": "原因；CHECK 非空字串（`ck_task_annotation_exclusion_reason_not_empty`）。來源：同上：排除時必填。這與其他「理由選填」的欄位相反。只有空白也算沒填，由應用層擋"
     }
    ],
-   "description": "**與指派名額分表，是為了避免「`assignee_membership_id` 是空的」被誤判成已排除。**\n\n**「不可撤回」在 DB 擋不住 DELETE。** 唯一限制保證不會有第二筆，但不保證沒人刪掉第一筆——要靠應用層不提供刪除路徑，或加一個拒絕 DELETE 的觸發器。\n\n**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
+   "description": "**與指派名額分表，是為了避免「`assignee_membership_id` 是空的」被誤判成已排除。**\n\n階段、回合、樣本與名額序號不在這裡另存，由 `assignment_id` 推得。\n\n**「不可撤回」在 DB 擋不住 DELETE。** 唯一限制保證不會有第二筆，但不保證沒人刪掉第一筆——要靠應用層不提供刪除路徑，或加一個拒絕 DELETE 的觸發器。\n\n**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
   },
   {
    "name": "submission",
