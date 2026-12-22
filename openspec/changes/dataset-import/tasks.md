@@ -54,7 +54,8 @@
 - [x] 2.3 `backend/app/core/db.py` 與 `worker_db.py` 的等鎖時間改成同一個 30 秒的常數。先改 `tests/integration/test_worker_db.py`、`tests/unit/test_db.py`：spec worker-database 的三個 Scenario；測試以參數給短的值，不真的等 30 秒。校正 `backend-modules.mdx` §每日工作與登入那幾處寫的 5 秒。驗證：以上檔案兩輪通過 [@backend-developer]
 
 - [x] 2.4 修既有的錯（clarification P9）：`TK/task_create_rules.py` 的 `check_columns` 把對話串的四個子欄位當成第一層欄位，畫面送的對話串任務建立不起來，設定分頁用同一個函式也存不了。改成只查 `column`。先讓測試重現：`tests/unit/task/test_task_create_rules.py`（改掉寫著舊規則的 `test_thread_fields_must_be_columns` 與第 372 行附近那一則）、`test_task_settings_rules.py`（第 123 行附近），`tests/integration/task/test_task_create.py` 與 `test_task_basic_info_update.py` 加 spec task-creation「對話串指到沒有的欄位」與 task-settings「儲存基本資料時對話串只查欄位本身」兩個 Scenario，用畫面真的會送的內容（用途裡只有 `turns`）。驗證：以上兩輪通過 [@backend-developer]
-- [ ] 2.5 新增 `e2e/task-management/task-new-dialogue.spec.ts`：spec「對話串任務建立得起來」，從畫面上傳 `datasetUpload("dialogue")`、走完步驟、建立成功，再以設定的讀取確認對應；接著在基本資料只改名稱並儲存成功。先在 2.4 之前的程式上跑一次，確認是因為 `not_a_column` 失敗。驗證：該檔連跑 3 次通過；`pnpm --filter e2e test:static`（等 2.4） [@frontend-developer]
+- [x] 2.5 新增 `e2e/task-management/task-new-dialogue.spec.ts`：spec「對話串任務建立得起來」，從畫面上傳 `datasetUpload("dialogue")`、走完步驟、建立成功，再以設定的讀取確認對應；接著在基本資料只改名稱並儲存成功。先在 2.4 之前的程式上跑一次，確認是因為 `not_a_column` 失敗。驗證：該檔連跑 3 次通過；`pnpm --filter e2e test:static`（等 2.4） [@frontend-developer]
+  - 證據：2.4 之前（`b7ed45c6^`，暫時的獨立 worktree，已移除）跑一次失敗，建立請求回 `400 TASK_CREATE_INVALID`，`errors` 為 `payload.threadFields.text/speaker/turnId` 的 `not_a_column`；現在的程式連跑 3 次通過；`pnpm --filter e2e test:static` 62 通過、e2e `tsc` 無錯誤。
 
 ## 3. 第一段：資料表
 
