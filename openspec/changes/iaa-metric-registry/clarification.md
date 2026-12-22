@@ -69,7 +69,23 @@
 - **已回修**：`ui-design.md` §已核可例外
 - **日期**：2026-12-22（維護者）
 
-裁定原文：[第一次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7937234299)（Q1～Q3）、[第二次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7938831220)（Q4、Q5）、[第三次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7944359475)（Q6）。
+### Q7. 規格沒有逐字定的畫面文字，要不要逐張確認？
+
+- **來源**：`ui-design.md` §文案、§八個指標名稱；`acceptance.md` §待維護者確認
+- **決議**：不逐張問。原型有的直接照用；原型也沒有、由實作補寫的也照用，合併後列給維護者看。本單的 8 句與 7 個英文指標名稱都取自原型，一起適用
+- **理由**：字面日後要改很便宜，逐張等待反而拖慢每一張單
+- **已回修**：`ui-design.md` §文案
+- **日期**：2026-12-22（維護者）
+
+### Q8. 共用輸入框的提示文字與聚焦外圈，要不要照原型？
+
+- **來源**：`acceptance.md` 缺陷 1
+- **決議**：維持全站現狀。提示文字用 `--color-ink-muted`（原型是瀏覽器預設灰），聚焦外圈 50%（原型 12%）
+- **理由**：兩處都比原型容易看清楚
+- **已回修**：`ui-design.md` §已核可例外
+- **日期**：2026-12-22（維護者）
+
+裁定原文：[第一次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7937234299)（Q1～Q3）、[第二次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7938831220)（Q4、Q5）、[第三次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7944359475)（Q6）、[第四次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7945816366)（Q7、Q8）。
 
 ## 由主 session 依證據決定
 
