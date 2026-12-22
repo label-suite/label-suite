@@ -96,7 +96,7 @@ describe("AgreementThresholdFields", () => {
     expect(document.body).toHaveFocus();
   });
 
-  it("[03-03-S128] 某型別校準後自動多出門檻: only the options changed", () => {
+  it("[03-03-S128] 校準之後輸入框自動出現: only the options changed", () => {
     const { unmount } = render(<Fields rows={rowsOf(["sequence_tagging"])} />);
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     unmount();
