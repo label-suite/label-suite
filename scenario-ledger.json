@@ -2911,6 +2911,42 @@
       "status": "moved",
       "issue": 1229,
       "note": "Handed over by the sidebar change (#720); the review shortcuts are listed only once review can be submitted."
+    },
+    {
+      "id": "04-02-S351",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S352",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "05-02-S198",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
+    },
+    {
+      "id": "05-02-S199",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
+    },
+    {
+      "id": "05-02-S200",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
+    },
+    {
+      "id": "05-02-S201",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
     }
   ]
 }
