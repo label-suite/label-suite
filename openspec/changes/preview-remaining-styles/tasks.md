@@ -46,11 +46,11 @@
 
 ## 6. 計算樣式的 E2E 與原型比對
 
-- [ ] 6.1 在 `e2e/shared/label-preview-styles.ts` 加目標值與檢查函式：標題、間距、兩個面板標題、「無法判定」列、欄位、步驟鈕（可按、停用、滑過，停用時滑過不變色）、三元組列、說明與提示、內容框、維度與滑桿（最小、中間、最大時數值與圓鈕的中心）、作答框與字數、移除鈕（靜態、滑過、移開、聚焦）。1.5px 的框在像素比 1 量不到，不斷言。既有的檢查函式與目標值不改。缺的設定資料加在 `e2e/shared/task-settings.ts`（多標籤、單維度、多維度、自由文字、階層標籤），既有的匯出不改。驗證：`pnpm --filter e2e test:static` 與 `pnpm --filter e2e exec tsc --noEmit`；兩頁的 E2E 由 6.2、6.3 證明 [@frontend-developer]
-- [ ] 6.2 新增任務：新增 `e2e/task-management/task-new-preview-look.spec.ts`，涵蓋 `task-label-config` 新增的四條與 `task-creation` 新增的一條。每一種有那個部分的輸出類型都量：序列標註、實體辨識、關係識別、整合預覽、單一標籤、多標籤、單維度、多維度、自由文字；項目對量項目名稱沒有變；背景參考與「預覽資料集」只在這一頁量。1470 與 390、淺色與深色各一次。驗證：該檔通過 [@frontend-developer]
-- [ ] 6.3 任務詳情：新增 `e2e/task-management/task-settings-preview-look.spec.ts`，同一組輸出類型、寬度與主題，加上標記說明的附件移除鈕；並以同一份設定比對兩頁的標題、欄位、步驟鈕與滑桿，值相同。驗證：該檔，加既有的 `task-new-step-two.spec.ts`、`task-new-pair-segments.spec.ts`、`task-settings-edit.spec.ts` 通過 [@frontend-developer]
-- [ ] 6.4 證明新斷言會失敗：以 `git worktree add` 另開一個 worktree 到第 1 組之前的 commit，複製 6.1 到 6.3 的檔案各跑一次，回報因目標值不符而失敗的輸出，之後 `git worktree remove`。不提交任何東西 [@frontend-developer]
-- [ ] 6.5 以 `pnpm run sample-tasks` 的範例任務與 Seeder 管理員跑 `node scripts/compare-prototype-impl.mjs openspec/changes/preview-remaining-styles/style-map.json --frontend http://localhost:5770`（帶 `COMPARE_EMAIL`、`COMPARE_PASSWORD`；腳本自己用像素比 2，欄位、步驟鈕、「類型」鈕與作答框的 1.5px 框由它證明）。驗證：淺色與深色都沒有未登記的差異，結束碼 0，回報輸出。有差異時改程式，不改例外 [@frontend-developer]
+- [x] 6.1 在 `e2e/shared/label-preview-styles.ts` 加目標值與檢查函式：標題、間距、兩個面板標題、「無法判定」列、欄位、步驟鈕（可按、停用、滑過，停用時滑過不變色）、三元組列、說明與提示、內容框、維度與滑桿（最小、中間、最大時數值與圓鈕的中心）、作答框與字數、移除鈕（靜態、滑過、移開、聚焦）。1.5px 的框在像素比 1 量不到，不斷言。既有的檢查函式與目標值不改。缺的設定資料加在 `e2e/shared/task-settings.ts`（多標籤、單維度、多維度、自由文字、階層標籤），既有的匯出不改。驗證：`pnpm --filter e2e test:static` 與 `pnpm --filter e2e exec tsc --noEmit`；兩頁的 E2E 由 6.2、6.3 證明 [@frontend-developer]
+- [x] 6.2 新增任務：新增 `e2e/task-management/task-new-preview-look.spec.ts`，涵蓋 `task-label-config` 新增的四條與 `task-creation` 新增的一條。每一種有那個部分的輸出類型都量：序列標註、實體辨識、關係識別、整合預覽、單一標籤、多標籤、單維度、多維度、自由文字；項目對量項目名稱沒有變；背景參考與「預覽資料集」只在這一頁量。1470 與 390、淺色與深色各一次。驗證：該檔通過 [@frontend-developer]
+- [x] 6.3 任務詳情：新增 `e2e/task-management/task-settings-preview-look.spec.ts`，同一組輸出類型、寬度與主題，加上標記說明的附件移除鈕；並以同一份設定比對兩頁的標題、欄位、步驟鈕與滑桿，值相同。驗證：該檔，加既有的 `task-new-step-two.spec.ts`、`task-new-pair-segments.spec.ts`、`task-settings-edit.spec.ts` 通過 [@frontend-developer]
+- [x] 6.4 證明新斷言會失敗：以 `git worktree add` 另開一個 worktree 到第 1 組之前的 commit，複製 6.1 到 6.3 的檔案各跑一次，回報因目標值不符而失敗的輸出，之後 `git worktree remove`。不提交任何東西 [@frontend-developer]
+- [x] 6.5 以 `pnpm run sample-tasks` 的範例任務與 Seeder 管理員跑 `node scripts/compare-prototype-impl.mjs openspec/changes/preview-remaining-styles/style-map.json --frontend http://localhost:5770`（帶 `COMPARE_EMAIL`、`COMPARE_PASSWORD`；腳本自己用像素比 2，欄位、步驟鈕、「類型」鈕與作答框的 1.5px 框由它證明）。驗證：淺色與深色都沒有未登記的差異，結束碼 0，回報輸出。有差異時改程式，不改例外 [@frontend-developer]
 
 ## 7. 收尾檢查
 
