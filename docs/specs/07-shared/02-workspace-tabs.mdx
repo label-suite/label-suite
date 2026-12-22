@@ -462,7 +462,7 @@ import Spec0702WorkspaceTabsFlow from '@notes/components/spec-07-02-workspace-ta
 | 07-02-S83 | 淘汰判定只看觸發那一刻 | 候選頁籤在觸發開啟之後才產生未儲存變更 | 開第 9 個頁籤 | 該頁籤仍被淘汰，系統不回頭重新判斷 |
 | 07-02-S84 | 沒寫進網址的狀態還原不回來 | 某頁有一項檢視狀態沒有寫進網址 | 切出去再切回那個頁籤 | 那一項回到預設值，其餘寫進網址的狀態都還原 |
 | 07-02-S85 | 任務詳情的設定編輯算未儲存 | 專案負責人在任務詳情的設定分頁改過內容、還沒儲存 | 點那個頁籤的關閉按鈕 | 出現任務詳情原有的確認對話，取消就不關閉 |
-| 07-02-S86 | 標記工作區失去網址上的角色顯示找不到 | <mark>使用者在某任務同時是標記員與審核員；標記工作區的頁籤以標記員身分載入過，他切到別的頁籤之後，標記員角色被移除，審核員角色還在</mark><sup>[#1281](https://github.com/label-suite/label-suite/issues/1281)</sup> | <mark>切回標記工作區的頁籤</mark><sup>[#1281](https://github.com/label-suite/label-suite/issues/1281)</sup> | <mark>重新檢查之後，上次的內容換成「找不到這個任務」；沒有顯示無權限，沒有換成審核的畫面，頁籤沒有自動關閉</mark><sup>[#1281](https://github.com/label-suite/label-suite/issues/1281)</sup> |
+| 07-02-S86 | 標記工作區失去網址上的角色顯示找不到 | <mark>使用者在某任務同時是標記員與審核員；標記工作區的頁籤以標記員身分載入過，他切到別的頁籤。分兩種：(1) 沒有重新整理瀏覽器；(2) 在別的頁籤上重新整理過，還沒切回標記工作區。之後他的標記員角色被移除，審核員角色還在</mark><sup>[#1281](https://github.com/label-suite/label-suite/issues/1281)</sup> | <mark>切回標記工作區的頁籤</mark><sup>[#1281](https://github.com/label-suite/label-suite/issues/1281)</sup> | <mark>兩種都在重新檢查之後顯示「找不到這個任務」，沒有上次的內容；沒有導回標記清單，沒有顯示無權限，沒有換成審核的畫面，頁籤沒有自動關閉</mark><sup>[#1281](https://github.com/label-suite/label-suite/issues/1281)</sup> |
 
 ## 待釐清
 
