@@ -61,7 +61,15 @@
 - **已回修**：`ui-design.md` §已核可例外（見 P1）；規則文件由 #1164 補
 - **日期**：2026-12-22（維護者）
 
-裁定原文：[第一次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7937234299)（Q1～Q3）、[第二次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7938831220)（Q4、Q5）。
+### Q6. 目標門檻和原型的五處差異，接受還是照原型？
+
+- **來源**：`ui-design.md` P3、P5、P8 到 P12
+- **決議**：都接受，不改程式。幾個門檻填錯時一次全部標出（P8）；影響確認寫完整的值（P9）；打錯的字原樣保留、儲存時擋下（P10）；重設標示只有文字寬（P11）；輸入框高度與英文字距（P3、P12）。重設標示的藥丸形（P5）由 [#1164 的裁定](https://github.com/label-suite/label-suite/issues/1164#issuecomment-7940685949)第 3 題決定，原型已在 #1178 跟著改，兩邊現在相同
+- **理由**：前三處比原型安全，不會悄悄改掉使用者打的值；其餘和已上線的元件一致
+- **已回修**：`ui-design.md` §已核可例外
+- **日期**：2026-12-22（維護者）
+
+裁定原文：[第一次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7937234299)（Q1～Q3）、[第二次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7938831220)（Q4、Q5）、[第三次](https://github.com/label-suite/label-suite/issues/1115#issuecomment-7944359475)（Q6）。
 
 ## 由主 session 依證據決定
 
