@@ -1103,7 +1103,7 @@ import PluginView from '@/components/PluginView.astro';
 | `created_at` | 建立時間 | `timestamptz` | NOT NULL | — | — |
 | `updated_at` | 最後改動 | `timestamptz` | NOT NULL | — | — |
 
-**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:674`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1081`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:690`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1081`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **沒有 `status` 欄，這是刻意的。** [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。
 
@@ -1219,7 +1219,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ## 七、`annotation` 與 `review` 標記與審核（8 張）
 
-**權威頁是 [04-02 標記工作區](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)**（43 列分四張子表，全專案對資料設計約束最多的一頁）。
+**權威頁是 [04-02 標記工作區](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)**（44 列分四張子表，全專案對資料設計約束最多的一頁）。
 
 這一章收兩個分組，§一的分組表把它們分開列：
 
@@ -1291,7 +1291,7 @@ import PluginView from '@/components/PluginView.astro';
 | 規則 | 標記員提交，與它的快照 | 草稿、仲裁定案、例外收尾，與其他動作的快照 | 規格 |
 | :--- | :--- | :--- | :--- |
 | 勾了「無法判定」時，理由是不是必填 | 必填，不得是空的 | 可以是空字串 | [04-02 §「無法判定」](../../specs/04-annotation/02-annotation-workspace.mdx#無法判定) 第 6 條 |
-| 清單（`paths`、`spans`、`triples`）可不可以是空的 | 不可以：沒勾「無法判定」的每一種輸出類型至少一筆 | 可以：逐項裁定之後可能一筆都不留 | [04-02 §序列標記](../../specs/04-annotation/02-annotation-workspace.mdx#序列標記) 第 15 條、[§作答完整性與提交阻擋](../../specs/04-annotation/02-annotation-workspace.mdx#作答完整性與提交阻擋) 第 1 條 |
+| 清單（`paths`、`spans`、`triples`）可不可以是空的 | 不可以：沒勾「無法判定」的每一種輸出類型至少一筆 | 可以：逐項裁定之後可能一筆都不留 | [04-02 §序列標註](../../specs/04-annotation/02-annotation-workspace.mdx#序列標註) 第 15 條、[§作答完整性與提交阻擋](../../specs/04-annotation/02-annotation-workspace.mdx#作答完整性與提交阻擋) 第 1 條 |
 
 兩條各是檢查函式的一個參數，互不相干。以後要放寬「提交至少一筆」，只改提交時傳的那一個參數，形狀與存著的資料都不變。其餘規則不看誰寫入：四個鍵都要有、每一筆的鍵與位置、合併鍵不重複。
 

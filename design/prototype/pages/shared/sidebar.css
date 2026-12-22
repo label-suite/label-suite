@@ -150,6 +150,7 @@
 }
 
 /* 視覺隱藏的說明（aria-describedby 指向它）；看得到的是下方的 .nav-disabled-bubble。 */
+.notif-sr-text,
 .nav-link .nav-disabled-hint-text,
 body.sidebar-collapsed .nav-link .nav-disabled-hint-text {
   position: absolute;
@@ -827,7 +828,8 @@ html[data-theme="dark"] .shortcut-help-dialog {
   transition: background var(--dur-fast, 150ms);
 }
 
-.notif-item:last-child { border-bottom: none; }
+.notif-list ul { list-style: none; margin: 0; padding: 0; }
+.notif-list li:last-child .notif-item { border-bottom: none; }
 .notif-item.is-read { background: var(--color-white); }
 
 .notif-item-icon {

@@ -73,26 +73,22 @@
     .iaa-score-grid-1{grid-template-columns:1fr;max-width:320px}
     .iaa-score-card{border:1px solid var(--color-border);border-radius:var(--radius-md);padding:14px 16px;background:var(--color-slate-50)}
     .iaa-score-card.card-pass{border-color:var(--color-success-border);background:var(--color-success-bg)}
-    .iaa-score-card.card-warn{border-color:var(--color-warning-border);background:var(--color-warning-bg)}
     .iaa-score-card.card-fail{border-color:var(--color-error-border);background:var(--color-error-bg)}
     .iaa-card-label{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--color-ink-muted);margin-bottom:6px}
     .iaa-card-value{font-size:32px;font-weight:700;line-height:1.1;font-family:var(--font-mono);margin-bottom:2px}
     .iaa-card-value.pass{color:var(--color-success)}
-    .iaa-card-value.warn{color:var(--color-warning)}
     .iaa-card-value.fail{color:var(--color-error)}
+    .iaa-card-value.is-text{font-size:18px;line-height:1.4;font-family:inherit;color:var(--color-ink)}
     .iaa-card-calc{font-size:11px;color:var(--color-ink-muted);margin-bottom:10px}
     .iaa-bar-wrap{height:8px;background:var(--color-border);border-radius:var(--radius-full);overflow:hidden;margin-bottom:8px}
     .iaa-bar-fill{height:100%;border-radius:var(--radius-full);background:var(--color-ink-muted);transition:width .5s var(--ease-standard)}
     .iaa-bar-fill.pass{background:var(--color-success)}
-    .iaa-bar-fill.warn{background:var(--color-warning)}
     .iaa-bar-fill.fail{background:var(--color-error)}
-    .iaa-bar-fill.neutral{background:var(--color-ink-muted)}
     .iaa-threshold-row{display:flex;flex-wrap:wrap;gap:8px;font-size:11px}
     .iaa-threshold-item{display:flex;align-items:center;gap:4px}
     .t-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
     .t-dot-pass{background:var(--color-success)}
     .t-dot-fail{background:var(--color-error)}
-    .t-dot-warn{background:var(--color-warning)}
     .t-dot-neutral{background:var(--color-ink-muted)}
     /* issue label-suite/label-suite#155 (Q18): the output-type cell and the per-item type
        tag in 異常偵測. Muted on purpose -- it identifies a row, it is not data. */
@@ -100,7 +96,12 @@
     .anomaly-type{display:inline-block;margin-left:8px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:600;color:var(--color-text-soft);background:var(--color-border)}
     .t-pass{color:var(--color-success);font-weight:600}
     .t-fail{color:var(--color-error);font-weight:600}
-    .t-warn{color:var(--color-warning);font-weight:600}
+
+    /* 多標籤排除在巨集平均外的稀有標籤 */
+    .iaa-excluded{font-size:13px;color:var(--color-text-soft);margin-bottom:var(--space-sm)}
+    .iaa-excluded-title{font-weight:600;color:var(--color-ink)}
+    .iaa-excluded ul{padding-left:20px}
+    .iaa-excluded li{overflow-wrap:anywhere}
 
     /* Match toggle (sequence labeling) */
     .match-toggle{display:inline-flex;border:1px solid var(--color-border);border-radius:var(--radius-md);padding:2px;background:var(--color-slate-50);gap:2px;margin-bottom:var(--space-sm)}
@@ -141,8 +142,6 @@
     .annotator-table td{padding:12px 14px;border-bottom:1px solid var(--color-border-muted);font-size:13px;color:var(--color-ink);vertical-align:middle;white-space:nowrap}
     .annotator-table tbody tr:last-child td{border-bottom:none}
     .annotator-name{font-weight:700}
-    .delta-pos{color:var(--color-success);font-weight:600}
-    .delta-neg{color:var(--color-error);font-weight:600}
     .speed-flag{display:inline-flex;color:var(--color-warning);margin-left:4px;vertical-align:middle}
     .speed-flag svg{width:13px;height:13px}
     .speed-warn{color:var(--color-warning)}
@@ -158,9 +157,19 @@
     .cause-line{font-size:12px;color:var(--color-ink)}
     .cause-line strong{color:var(--color-ink-muted);font-weight:700}
     .cause-muted{font-size:12px;color:var(--color-text-soft);white-space:normal}
-    .action-stack{display:grid;gap:8px;min-width:140px}
-    .risk-action-btn[disabled]{opacity:.5;cursor:not-allowed;transform:none}
-    .risk-readonly-note{font-size:11px;color:var(--color-text-soft);line-height:1.5;white-space:normal}
+    .group-average-row td{background:var(--color-slate-50)}
+    /* 逐型的清單、排名與邊界分析 */
+    .section-lead{margin:0 0 var(--space-md)}
+    .list-scroll{max-height:460px;overflow:auto}
+    .list-scroll thead th{position:sticky;top:0;background:var(--color-slate-50)}
+    .annotator-table .sample-text{white-space:normal;min-width:200px;font-size:12px}
+    .sample-id{font-family:var(--font-mono);color:var(--color-primary-strong)}
+    .boundary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px}
+    .boundary-card{border:1px solid var(--color-border);border-radius:var(--radius-md);padding:14px 16px;background:var(--color-slate-50)}
+    .boundary-kind{font-size:11px;font-weight:700;color:var(--color-ink-muted);letter-spacing:.05em;margin-bottom:6px}
+    .boundary-count{font-size:28px;font-weight:700;line-height:1.2;font-family:var(--font-mono);color:var(--color-ink)}
+    .boundary-example-title{margin-top:var(--space-md);font-size:13px;font-weight:700;color:var(--color-ink)}
+    .boundary-example{border:1px solid var(--color-border);border-radius:var(--radius-md);padding:12px 14px;margin-top:8px;font-size:12px;color:var(--color-text-soft);overflow-wrap:anywhere}
 
     /* Stats placeholder */
     .stats-placeholder{border:1px dashed var(--color-border);border-radius:var(--radius-lg);background:var(--color-white);padding:48px var(--space-lg);text-align:center;color:var(--color-text-soft);font-size:14px}
@@ -402,13 +411,46 @@
       </div>
       <div id="qualityPanelMount" aria-live="polite"></div>
 
+      <!-- 整頁各一份、順序固定：異常偵測 → 標記員風險評估 → 標記一致性偏離分析（規格 05-02 §共用品質監控區）。
+           內容由 dataset-analysis-detail.quality-view.js 畫出；只有自由文字的任務沒有這三個區塊。 -->
+      <div id="qualityShared">
+        <section class="panel" id="anomalySection" aria-labelledby="anomalyTitle">
+          <h2 class="panel-title" id="anomalyTitle">異常偵測</h2>
+          <p class="panel-subtitle section-lead" id="anomalySubtitle">自動標記標記速度異常與離群標記值</p>
+          <h3 class="anomaly-group-title" data-i18n="quality.speedGroup">標記速度異常</h3>
+          <div data-anomaly="speed"></div>
+          <h3 class="anomaly-group-title" data-i18n="quality.divergenceGroup">高分歧樣本</h3>
+          <div data-anomaly="divergence"></div>
+        </section>
+        <section class="panel" id="riskSection" aria-labelledby="annotatorTitle">
+          <h2 class="panel-title" id="annotatorTitle">標記員風險評估</h2>
+          <p class="panel-subtitle section-lead" id="annotatorSubtitle">風險等級與異常原因獨立於高分歧樣本旗標顯示</p>
+          <div class="table-wrap"><div class="table-scroll">
+            <table class="annotator-table" aria-label="標記員風險評估" data-i18n-aria-label="annotatorTitle">
+              <thead><tr><th data-i18n="quality.annotator">標記員</th><th data-i18n="quality.outputType">輸出類型</th><th data-i18n="quality.averageSpeed">平均速度</th><th data-i18n="quality.primaryMetric">主要一致性指標</th><th data-i18n="quality.riskLevel">風險等級</th><th data-i18n="quality.causes">異常原因</th><th data-i18n="quality.sampleCount">樣本數</th><th data-i18n="quality.action">建議行動</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div></div>
+        </section>
+        <section class="panel" id="consistencySection" aria-labelledby="consistencyTitle">
+          <h2 class="panel-title" id="consistencyTitle">標記一致性偏離分析</h2>
+          <p class="panel-subtitle section-lead" id="consistencySubtitle">顯示每位標記員在可比較單位中的離群值筆數與比例，作為觀測訊號，不直接覆寫風險等級。</p>
+          <div class="table-wrap"><div class="table-scroll">
+            <table class="annotator-table" aria-label="標記一致性偏離分析" data-i18n-aria-label="consistencyTitle">
+              <thead><tr><th data-i18n="quality.annotator">標記員</th><th data-i18n="quality.outputType">輸出類型</th><th data-i18n="quality.comparableUnits">可比較單位數</th><th data-i18n="consistencyOutlier15CountCol">離群值(1.5xSTD)筆數</th><th data-i18n="consistencyOutlier15RateCol">離群值(1.5xSTD)比例</th><th data-i18n="consistencyOutlier2CountCol">離群值(2xSTD)筆數</th><th data-i18n="consistencyOutlier2RateCol">離群值(2xSTD)比例</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div></div>
+        </section>
+      </div>
+
       <!-- Block A-5 (FR-040, spec.md:477-486): task-level table, placed
            outside the per-output-type partial loop (spec.md:315, :331 —
            must never merge with the A-3 ranking block above). Rendered by
            applyAnnotatorModificationRates(). -->
       <section class="panel" id="annotatorModRateSection" aria-labelledby="annotatorModRateTitle">
         <h2 class="panel-title" id="annotatorModRateTitle" data-i18n="annotatorModRate.title">標記員被修改率</h2>
-        <p class="panel-subtitle" style="margin-top:0;margin-bottom:var(--space-md)" id="annotatorModRateSubtitle" data-i18n="annotatorModRate.subtitle">依標記員彙總 Reviewer 實際變更答案的比例；分母為至少一位 Reviewer 已送出審核決定的審核單位（不含待審）</p>
+        <p class="panel-subtitle" style="margin-top:0;margin-bottom:var(--space-md)" id="annotatorModRateSubtitle" data-i18n="annotatorModRate.subtitle">依標記員彙總 Reviewer 實際變更答案的比例；分母為 Reviewer 已送出審核決定的審核單位（不含待審）</p>
         <div class="table-wrap">
           <div class="table-scroll">
             <table class="annotator-table" id="annotatorModRateTable" aria-label="標記員被修改率" data-i18n-aria-label="annotatorModRate.title">
@@ -438,6 +480,10 @@
 <script src="../task-management/task-config.data.js"></script>
 <script src="../annotation/annotation-workspace.data.js"></script>
 <script src="./dataset-analysis-detail.stats.js"></script>
+<script src="./dataset-analysis-detail.iaa.js"></script>
+<script src="./dataset-analysis-detail.quality-calc.js"></script>
+<script src="./dataset-analysis-detail.quality-data.js"></script>
+<script src="./dataset-analysis-detail.quality-view.js"></script>
 <script>
 /* ── i18n ──────────────────────────────────────────────────────────── */
 var I18N = {
@@ -528,7 +574,7 @@ var I18N = {
     consistencyOutlier15RateCol: '離群值(1.5xSTD)比例',
     consistencyOutlier2CountCol: '離群值(2xSTD)筆數',
     consistencyOutlier2RateCol: '離群值(2xSTD)比例',
-    annotatorTitle: '標記員風險評估', annotatorSubtitle: '風險等級與異常原因獨立於 high_divergence 樣本旗標顯示',
+    annotatorTitle: '標記員風險評估', annotatorSubtitle: '風險等級與異常原因獨立於高分歧樣本旗標顯示',
     emptyTitle: 'IAA 報告將在 Dry Run 完成後產生',
     emptyDesc: '請先完成 Dry Run，系統將自動計算 IAA 並產生品質報告。',
     emptyBtn: '前往任務詳情',
@@ -538,259 +584,91 @@ var I18N = {
     iaaSmallSampleBadge: '小樣本估計', iaaNotComputable: '無法計算',
     modRateNoReview: '尚無審核資料',
     compositeBadgeTitle: 'IAA 綜合結果',
-    iaaMethodName: {
-      multi_dim: 'ICC（Intraclass Correlation Coefficient）',
-      multi_label: "Krippendorff's Alpha（nominal）",
-      entity_recognition_strict: 'Pairwise Entity-level F1（strict）',
-      entity_recognition_partial: 'Pairwise Entity-level F1（partial overlap）',
-      relation_identification: 'Pairwise Triple-level F1',
+    iaaReport: {
+      threshold: '門檻 {threshold}', recommended: '建議門檻 {threshold}', strict: '嚴格門檻 {threshold}',
+      strictMatch: 'Strict 門檻 {threshold}', relaxed: 'Relaxed 參考線 {threshold}', highQuality: '高品質參考線 {threshold}',
+      decides: '（達標判定）',
+      tooFewAnnotators: '無法計算—有效標記員不足 2 位', tooFewSamples: '無法計算—有效樣本不足 2 筆',
+      excludedLabels: '已排除的稀有標籤（正例少於 5 次）',
+      auxiliary: '輔助指標', metric: '指標', value: '數值', noteFmt: '（{note}）',
+      matchComparison: '兩種計算模式比較', matchMode: '計算模式', matchThreshold: '判定門檻／參考線', matchResult: '結果', notJudged: '不判定',
+      dimensionFmt: '{name}（{short}）', overall: 'Overall IAA', macroFmt: '（{names}）/ {count}',
+      method: {
+        single_label: "Krippendorff's Alpha（nominal）", multi_label: "Krippendorff's Alpha（nominal）",
+        single_dim: 'ICC（2,1）（Intraclass Correlation Coefficient）', multi_dim: 'ICC（Intraclass Correlation Coefficient）',
+        entity_recognition: 'Pairwise Entity-level F1（strict）', relation_identification: 'Pairwise Triple-level F1',
+        sequence_tagging: 'Krippendorff 單位化 u-α',
+      },
+      label: {
+        single_label: "Krippendorff's Alpha（nominal）", multi_label: "Krippendorff's Alpha（nominal）", single_dim: 'ICC（2,1）',
+        entity_recognition: 'Pairwise Entity-level F1（strict）', entity_recognition_partial: 'Pairwise Entity-level F1（partial overlap）',
+        relation_identification: 'Pairwise Triple-level F1', sequence_tagging: 'u-α',
+      },
+      calc: {
+        single_label: '整體 alpha（單選標籤）', multi_label: '整體 alpha（多標籤 macro average）', single_dim: '單一評分維度',
+        entity_recognition: 'Pairwise 平均', relation_identification: 'subject + relation + object 完全一致',
+        sequence_tagging: '以 span 為比較單位；u-α 以連續體長度加權處理未標記區段',
+      },
     },
-    altLblVA:'輔助指標', altLblCls:'替代指標', altLblSeq:'兩種計算模式比較',
-    altLblRel:'輔助指標',
-    altHVAMetric:'指標', altHVAV:'Valence（V）', altHVAA:'Arousal（A）',
-    altHClsMetric:'指標', altHClsVal:'數值',
-    altHSeqMode:'計算模式', altHSeqVal:'數值', altHSeqThr:'門檻／參考線', altHSeqResult:'結果',
-    altHRelMetric:'指標', altHRelVal:'數值',
-    altSeqStrictResult:'未達', altSeqPartialResult:'不判定',
-    lblV:'Valence（V）', lblA:'Arousal（A）', lblOverall:'Overall IAA', lblOverallCalc:'（V + A）/ 2',
-    /* issue label-suite/label-suite#155 (Q13, maintainer 2026-11-08): multi-dimension
-       scoring deliberately judges on the STRICT tier while single-dimension
-       judges on the recommended one. Both tiers and both verdicts are on
-       screen, so without this mark the reader has no way to tell which
-       verdict is the task's. */
-    lblVrec:'建議門檻 0.75 — ', lblVstr:'嚴格門檻 0.80（達標判定）— ',
-    lblArec:'建議門檻 0.75 — ', lblAstr:'嚴格門檻 0.80（達標判定）— ',
-    lblOrec:'建議門檻 0.75 — ', lblOstr:'嚴格門檻 0.80（達標判定）— ',
     tPass:'通過', tFail:'未達',
-    lblClsThr:'門檻 0.80 — ',
-    lblSeqStrThr:'Strict 門檻 0.80 — ', lblSeqPartThr:'Relaxed 參考線 0.70',
-    lblRelThr1:'門檻 0.75 — ', lblRelThr2:'高品質參考線 0.80',
-    thVAName:'標記員', thVASpeed:'平均速度', thVAIaaV:'IAA_V', thVAIaaA:'IAA_A', thVADeltaV:'Δ V vs 群體', thVADeltaA:'Δ A vs 群體', thVAStatus:'狀態',
-    thClsName:'標記員', thClsSpeed:'平均速度', thClsIaa:'Alpha', thClsDelta:'Δ vs 群體', thClsStatus:'狀態',
-    thSeqName:'標記員', thSeqSpeed:'平均速度', thSeqIaa:'F1（strict）', thSeqDelta:'Δ vs 群體', thSeqStatus:'狀態',
-    thRelName:'標記員', thRelSpeed:'平均速度', thRelIaa:'Triple F1', thRelDelta:'Δ vs 群體', thRelStatus:'狀態',
-    thSpName:'標記員', thSpSpeed:'平均速度', thSpIaa:'Alpha', thSpDelta:'Δ vs 群體', thSpStatus:'狀態',
-    vaGroupAvg:'群體平均 — IAA_V: 0.78 ／ IAA_A: 0.82 ／ 平均速度: 32.7s／句',
-    clsGroupAvg:'群體平均 — Alpha: 0.83 ／ 平均速度: 31.3s／句',
-    seqGroupAvg:'群體平均 — F1（strict）: 0.72 ／ 平均速度: 44.7s／句',
-    relGroupAvg:'群體平均 — Triple F1: 0.76 ／ 平均速度: 54.0s／句',
-    vaStatus1:'正常', vaStatus2:'注意', vaStatus3:'異常',
-    clsStatus1:'正常', clsStatus2:'正常', clsStatus3:'注意',
-    seqStatus1:'正常', seqStatus2:'注意', seqStatus3:'異常',
-    relStatus1:'正常', relStatus2:'正常', relStatus3:'異常',
-    spStatus1:'正常', spStatus2:'正常', spStatus3:'正常',
-    anomalySpeedTitleVA:'標記速度異常', anomalyOutlierTitleVA:'高分歧樣本',
-    anomVASpd1Title:'Jordan Wu — 標記速度過快', anomVASpd1Detail:'平均 18s／句（門檻：≥ 20s），共 42 筆送出紀錄',
-    anomVAOut1Title:'樣本 #47 — high_divergence 評分旗標', anomVAOut1Detail:'Iris Tsai 在此樣本的 V / A 與群體中位數距離超過 2σ，且其餘標記員 pairwise ICC > 0.75。',
-    anomVAOut2Title:'樣本 #112 — high_divergence 評分旗標', anomVAOut2Detail:'Jordan Wu 在此樣本的 A 分數偏離顯著；此旗標不直接拉高其 annotator risk。',
-    anomClsSpeedTitle:'標記速度異常', anomClsSpeedEmpty:'無速度異常',
-    anomClsOutlierTitle:'高分歧樣本',
-    anomSdOutlierEmpty:'無高分歧樣本旗標',
-    anomClsOut1Title:'樣本 #23 — high_divergence 樣本旗標', anomClsOut1Detail:'Jordan Wu 選擇「中立」，其餘標記員集中於「正向」；樣本獨立標示，不直接提升其個人風險。',
-    classificationRiskTableLabel: '標記員分析（分類）',
-    classificationRiskHeaderAnnotator: '標記員',
-    classificationRiskHeaderSpeed: '平均速度',
-    classificationRiskHeaderLevel: '風險等級',
-    classificationRiskHeaderCause: '異常原因',
-    classificationRiskHeaderSamples: '樣本數',
-    classificationRiskHeaderAction: '建議行動',
-    classificationRiskSpeed1: '28s / 句',
-    classificationRiskSpeed2: '35s / 句',
-    classificationRiskSpeed3: '31s / 句',
-    classificationCauseNone: '無異常原因',
-    classificationCauseInsufficient: '8 / 10，暫不評估',
-    classificationCauseSystematic: '系統性偏差',
-    classificationActionAdjust: '調整參與狀態',
-    classificationLeaderOnly: '僅 Project Leader 可執行',
-    anomSeqSpeedTitle:'標記速度異常', anomSeqOutlierTitle:'高分歧樣本',
-    anomSeqSpd1Title:'Jordan Wu — 標記速度過快', anomSeqSpd1Detail:'平均 22s／句（門檻：≥ 30s），共 38 筆送出紀錄',
-    anomSeqOut1Title:'樣本 #89 — 實體邊界 high_divergence 旗標', anomSeqOut1Detail:'Jordan Wu 的 span 邊界與群體中位跨度相差 3 個 token 以上；此旗標與個人風險等級分開處理。',
-    anomStSpd1Title:'Jordan Wu — 標記速度過快', anomStSpd1Detail:'平均 20s／句（門檻：≥ 30s），共 40 筆送出紀錄',
-    anomStOut1Title:'樣本 #312 — token 標記 high_divergence 旗標', anomStOut1Detail:'3 位標記員的 span 邊界差異超過 4 個 token；此旗標為 sample-level，與個人風險等級分開處理。',
-    anomRelSpeedTitle:'標記速度異常', anomRelOutlierTitle:'高分歧樣本', anomRelOutlierEmpty:'暫無 high_divergence 樣本',
-    anomRelSpd1Title:'Jordan Wu — 標記速度過快', anomRelSpd1Detail:'平均 25s／句（門檻：≥ 45s），關係抽取任務複雜度較高',
-    /* issue label-suite/label-suite#155 (Q18, maintainer 2026-11-06/2026-11-10): the unit
-       column header is now FIXED, and the per-type unit noun moves into each
-       cell so one table can hold every output type. consistencyUnitHeader is
-       left in place only so updateConsistencyDeviationTexts keeps working on a
-       freshly mounted partial; once aggregateSharedBlocks has run, the header
-       it writes is replaced and its id removed, so the key no longer reaches
-       the screen. The prose note underneath comes from consistencyNotes. */
-    /* issue label-suite/label-suite#155: single_label's unit follows spec 05-02 §標記一致性
-       偏離分析 clause 3, which groups it with multi_label and multi_dim as
-       可比較句數. consistencyUnitHeader used to say 可比較樣本數 for it and won
-       at runtime, so the screen and that settled clause disagreed on one row
-       -- the clause's own justification was checked against the partials'
-       static markup, which says 可比較句數, not against what rendered. Both
-       keys now match the clause. The discrepancy is reported on #137. */
-    outputTypeCol: '輸出類型',
-    riskMetricCol: '主要一致性指標',
-    consistencyUnitColFixed: '可比較單位數',
-    consistencyUnitName: { multi_dim:'句', multi_label:'句', entity_recognition:'span', sequence_tagging:'span', relation_identification:'標記 5 次的三元組', single_label:'句', single_dim:'樣本' },
-    consistencyUnitHeader: { multi_dim:'可比較句數', multi_label:'可比較句數', entity_recognition:'可比較 span 數', sequence_tagging:'可比較 span 數', relation_identification:'標記 5 次的三元組數', single_label:'可比較句數', single_dim:'可比較樣本數' },
-    consistencyNotes: {
-      multi_dim:'以同一樣本之群體中位數為基準彙總；1.5xSTD 為觀測閾值，2xSTD 為較高偏離訊號。',
-      multi_label:'分類任務以每句送出結果作為可比較單位；此區塊描述偏離現象，不直接代表標記正確性。',
-      entity_recognition:'序列標記以可對齊的 span 作為比較母體；邊界 high_divergence 樣本仍維持獨立旗標呈現。',
-      sequence_tagging:'序列標記以可對齊的 span 作為比較母體；邊界 high_divergence 樣本仍維持獨立旗標呈現。',
-      relation_identification:'關係抽取以重複標記達比較門檻的三元組為母體；此區塊呈現群體偏離程度，不直接等於風險決策。',
-      single_label:'單選標籤任務以每筆送出結果作為可比較單位；此區塊描述偏離現象，不直接代表標記正確性。',
-      single_dim:'單維度評分任務以每筆送出評分作為可比較單位；此區塊描述偏離現象，不直接代表標記正確性。',
-    },
-    qualityRisk: {
-      vaTableLabel: '標記員分析（VA 評分）',
-      sequenceTableLabel: '標記員分析（序列標記）',
-      relationTableLabel: '標記員分析（關係抽取）',
-      headerAnnotator: '標記員',
-      headerSpeed: '平均速度',
-      headerF1Strict: 'F1（strict）',
-      headerUAlpha: 'u-α',
-      headerLevel: '風險等級',
-      headerCause: '異常原因',
-      headerSamples: '樣本數',
-      headerAction: '建議行動',
-      speedFlagLabel: '速度異常',
-      vaSpeed1: '38s / 句',
-      vaSpeed2: '42s / 句',
-      vaSpeed3: '18s / 句',
-      seqSpeed1: '52s / 句',
-      seqSpeed2: '60s / 句',
-      seqSpeed3: '22s / 句',
-      seqSpeedWarn: '20s / 句',
-      relSpeed1: '65s / 句',
-      relSpeed2: '72s / 句',
-      relSpeed3: '25s / 句',
-      spSpeed1: '33s / 句',
-      spSpeed2: '38s / 句',
-      spSpeed3: '41s / 句',
-      causeNone: '無異常原因',
-      causeSystematic: '系統性偏差',
-      causeTooFast: '標記過快',
-      causeTooSlow: '標記過慢',
-      causeInsufficient7: '7 / 10，暫不評估',
-      vaCauseVHigh: '<strong>V</strong> 系統性偏高',
-      vaCauseASlow: '<strong>A</strong> 標記過慢',
-      vaCauseVLow: '<strong>V</strong> 系統性偏低',
-      vaCauseAFast: '<strong>A</strong> 標記過快',
-      actionAdjust: '調整參與狀態',
-      leaderOnly: '僅 Project Leader 可執行',
-    },
-    qualityListRank: {
-      ariaAltMetrics: '輔助指標',
-      ariaDevCls: '標記一致性偏離分析（分類）',
-      ariaDevRel: '標記一致性偏離分析（關係抽取）',
-      ariaDevSeq: '標記一致性偏離分析（序列標記）',
-      ariaDevSingleDim: '標記一致性偏離分析（單維度評分）',
-      ariaDevSingleLabel: '標記一致性偏離分析（單選分類）',
-      ariaDevVa: '標記一致性偏離分析（VA 評分）',
-      ariaRankMultiLabel: '標記員品質排名（多標籤分類）',
-      ariaRankNer: '標記員品質排名（命名實體辨識）',
-      ariaRankRel: '標記員品質排名（關係抽取）',
-      ariaRankSeq: '標記員品質排名（序列標記）',
-      ariaRankSingleDim: '標記員品質排名（單維度評分）',
-      ariaRankSingleLabel: '標記員品質排名（單選分類）',
-      ariaRankVa: '標記員品質排名（VA 評分）',
-      ariaSampleMultiLabel: '一致性最低樣本清單（多標籤分類）',
-      ariaSampleNer: '一致性最低樣本清單（命名實體辨識）',
-      ariaSampleRel: '一致性最低樣本清單（關係抽取）',
-      ariaSampleSeq: '一致性最低樣本清單（序列標記）',
-      ariaSampleSingleDim: '一致性最低樣本清單（單維度評分）',
-      ariaSampleSingleLabel: '一致性最低樣本清單（單選分類）',
-      ariaSampleVa: '一致性最低樣本清單（VA 評分）',
-      lowConsistencyTitle: '一致性最低樣本清單',
-      lowConsistencySubtitle: '依分歧度由高到低排序，可作為 Reviewer 仲裁優先順序參考（與 dry_run 仲裁 divergent 概念同源）',
-      lowConsistencyCountFmt: '{count} 筆',
-      headerSample: '樣本',
-      headerScore: '分歧分數',
-      headerDetail: '分歧描述',
+    quality: {
+      lowTitleFmt: '{type} — 一致性最低樣本清單',
+      lowSubtitle: '依分歧度由高到低排序，供專案負責人判讀優先順序；分歧度由本頁獨立計算，不依賴也不影響審核流程的仲裁結果。',
+      countFmt: '{count} 筆', sample: '樣本', score: '分歧分數', detail: '分歧描述',
       rankingTitle: '標記員品質排名',
       rankingSubtitle: '依型別對應一致率計算方式排序；完成樣本數不足門檻者標示小樣本估計警示，但不剔除排名',
-      rankHeaderRank: '名次',
-      rankHeaderAnnotator: '標記員',
-      rankHeaderMetric: '一致率指標',
-      rankHeaderValue: '數值',
-      rankSmallSample: '小樣本估計',
+      rank: '名次', annotator: '標記員', rankMetric: '一致率指標', value: '數值', smallSample: '小樣本估計',
+      tableNameFmt: '{title}（{type}）', listSeparator: '、',
+      rankingMetric: {
+        single_label: '與多數決一致率', multi_label: '與多數決一致率',
+        single_dim: '與平均值的平均絕對偏差', multi_dim: '與平均值的平均絕對偏差',
+        entity_recognition: '與合併聚合參考值 F1', relation_identification: '與合併聚合參考值 Triple F1', sequence_tagging: '與合併聚合參考值 F1',
+      },
       boundaryTitle: '邊界分歧分析',
       boundarySubtitle: '統計部分重疊但邊界不一致的案例（span_too_long / span_too_short / wrong_boundary）',
-      boundaryHeaderType: '錯誤類型',
-      boundaryHeaderCount: '案例數',
       boundaryExampleTitle: '代表範例',
+      boundaryExampleFmt: '參考值: 「{reference}」｜Annotator: 「{marked}」（{note}）',
+      boundaryNote: { span_too_long: '多標 {count} 字元，span_too_long', span_too_short: '少標 {count} 字元，span_too_short', wrong_boundary: 'wrong_boundary' },
+      speedGroup: '標記速度異常', divergenceGroup: '高分歧樣本',
+      noSpeed: '無速度異常', noDivergence: '無高分歧樣本旗標', notEnoughSamples: '樣本不足',
+      speedTitle: { fast: '{name} — 標記速度過快', slow: '{name} — 標記速度過慢' },
+      speedDetailFmt: '平均 {seconds}s／句（群體平均 {average}s 的 {ratio} 倍），共 {count} 筆送出紀錄',
+      divergenceTitleFmt: '樣本 {sample} — {names}',
+      divergenceScoreFmt: '分歧分數 {score}，界線 {limit}',
+      divergenceValueFmt: '{value}（群體平均 {average}）',
+      outputType: '輸出類型', averageSpeed: '平均速度', primaryMetric: '主要一致性指標', riskLevel: '風險等級',
+      causes: '異常原因', sampleCount: '樣本數', action: '建議行動', adjust: '調整參與狀態', groupAverage: '群體平均', speedFlag: '速度異常',
+      secondsFmt: '{seconds}s／句', insufficientFmt: '{count} / 10，暫不評估',
+      level: { normal: '正常', watch: '觀察', high: '高風險', insufficient: '資料不足' },
+      cause: { none: '無異常原因', systematic: '系統性偏差', biasHigh: '系統性偏高', biasLow: '系統性偏低', fast: '標記過快', slow: '標記過慢' },
+      metric: {
+        single_label: 'Alpha', multi_label: 'Alpha', single_dim: 'ICC（2,1）',
+        entity_recognition: 'F1（strict）', relation_identification: 'Triple F1', sequence_tagging: 'u-α',
+      },
+      comparableUnits: '可比較單位數',
+      unit: {
+        single_label: '句', multi_label: '句', single_dim: '樣本', multi_dim: '句',
+        entity_recognition: 'span', relation_identification: '標記 5 次的三元組', sequence_tagging: 'span',
+      },
     },
     annotatorModRate: {
       title: '標記員被修改率',
-      subtitle: '依標記員彙總 Reviewer 實際變更答案的比例；分母為至少一位 Reviewer 已送出審核決定的審核單位（不含待審）',
+      subtitle: '依標記員彙總 Reviewer 實際變更答案的比例；分母為 Reviewer 已送出審核決定的審核單位（不含待審）',
       headerAnnotator: '標記員',
       headerTotal: '總計',
       smallSampleBadge: '小樣本估計',
-    },
-    multiLabelListRank: {
-      sample1Detail: '樣本 #101：3 位標記員分別選擇「劇情」「演技」「配樂」等不同主標籤組合，標籤重疊率低',
-      sample2Detail: '樣本 #087：正向／中立標籤各半，對「敘事節奏」是否列入負面訊號意見分歧',
-      rankMetricName: '與多數決一致率',
-    },
-    sequenceTaggingListRank: {
-      sample1Detail: '「散熱表現優異」span 邊界標記在 3 位標記員間出現分歧，pairwise F1（strict）為 0.71',
-      sample2Detail: '「退換貨流程」與「繁瑣」是否合併為單一 span 意見分歧，pairwise F1（strict）為 0.58',
-      rankMetricName: '與合併聚合參考值 F1',
-      boundaryExampleDetail: '參考值: 「散熱表現優異」｜Annotator: 「散熱表現優異，長時間高負載運作」（多標 6 tokens，span_too_long）',
-    },
-    entityRecognitionListRank: {
-      pairwiseAvg: 'Pairwise 平均',
-      sample1Detail: '「台大醫院」實體邊界標記不一致（ORG vs LOC 類型分歧）',
-      sample2Detail: '「神經內科」span 起訖位置在 2 位標記員間相差 2 個字元',
-      rankMetricName: '與合併聚合參考值 F1',
-      boundaryExampleDetail: '參考值: 「台大醫院」｜Annotator: 「台大」（少標 2 字元，span_too_short）',
-    },
-    singleLabelListRank: {
-      sample1Detail: '樣本 #212：3 位標記員對「服務態度不佳但問題已解決」句子分別標為「負向」「中立」「正向」，情緒判斷分歧',
-      sample2Detail: '樣本 #178：對「退款流程」描述句是否屬於「負向」意見不一致',
-      rankMetricName: '與多數決一致率',
-    },
-    singleDimListRank: {
-      sample1Detail: '樣本 #05：3 位標記員對品質評分為 2、3、5，分歧達 3 分',
-      sample2Detail: '樣本 #02：對是否達到「可接受品質」門檻（3 分）意見不一致',
-      rankMetricName: '與群體平均評分差距（越小越一致）',
-    },
-    multiDimListRank: {
-      sample1Detail: '樣本 #47：Valence 評分在標記員間相差達 2.1 分（V: 1.2 vs 3.3）',
-      sample2Detail: '樣本 #112：Arousal 評分呈兩極化分布，標準差偏高',
-      rankMetricName: '與群體平均 V/A 差距（ICC 加權）',
-    },
-    relationIdentificationListRank: {
-      sample1Detail: '樣本 #33：「阿斯匹靈」與「胃出血」關係類型標記為「causes」與「associated_with」不一致',
-      sample2Detail: '樣本 #19：三元組邊界（subject span）在 2 位標記員間相差 3 個字元',
-      rankMetricName: '與合併聚合參考值 Triple F1',
     },
     emptyStateMsgs: {
       dry_run_in_progress: ['Dry Run 進行中', 'Dry Run 仍在執行中，等待所有標記員完成送出。'],
       report_pending:      ['報告待產生',     'Dry Run 已完成，IAA 報告已排入計算佇列。'],
       report_generating:   ['報告產生中',     'IAA 正在計算中，請稍候。這可能需要幾分鐘。'],
     },
-    lblClsMetric:"Krippendorff's Alpha（nominal）", lblClsCalc:'整體 alpha（多標籤 macro average）',
-    lblRelCalc:'subject + relation + object 完全一致',
     matchStrict:'Strict match', matchPartial:'Partial overlap',
-    lblSeqStrictMetric:'Pairwise Entity-level F1（strict）',
-    lblSeqPartialMetric:'Pairwise Entity-level F1（partial overlap）',
-    lblRelMetric:'Pairwise Triple-level F1',
     singleLabelStats: {
       distTitle: '標籤分佈',
       distDesc: '各標籤在已送出標記中的次數與比例（每筆樣本僅能選擇一個標籤）',
       labels: { positive: '正向', neutral: '中立', negative: '負向', mixed: '混合' },
       distNote: '單標籤任務：每筆標記恰包含 1 個標籤，比例合計 100%',
-    },
-    singleLabelQuality: {
-      methodName: "Krippendorff's Alpha（nominal）",
-      methodSuffix: '— 主要指標',
-      metricLabel: "Krippendorff's Alpha（nominal）",
-      calcDesc: '整體 alpha（單選標籤）',
-      threshold: '門檻 0.80 — <strong class="t-pass">通過</strong>',
-      thresholdFmt: '門檻 {threshold} — {result}',
-      passLabel: '通過',
-      failLabel: '未達',
-      altToggle: '替代指標',
-      altHeaderMetric: '指標',
-      altHeaderVal: '數值',
-      groupAvg: '群體平均 — Alpha: 0.85 ／ 平均速度: 31.3s／句',
     },
     singleDimStats: {
       histTitle: '評分分佈直方圖',
@@ -801,22 +679,6 @@ var I18N = {
       median: 'Median',
       min: 'Min',
       max: 'Max',
-    },
-    singleDimQuality: {
-      methodName: 'ICC（2,1）（Intraclass Correlation Coefficient）',
-      methodSuffix: '— 主要指標',
-      metricLabel: 'ICC（2,1）',
-      calcDesc: '單一評分維度',
-      thresholdRecommended: '建議門檻 0.75（達標判定）— <strong class="t-pass">通過</strong>',
-      thresholdStrict: '嚴格門檻 0.80 — <strong class="t-fail">未達</strong>',
-      altToggle: '輔助指標',
-      altHeaderMetric: '指標',
-      altHeaderVal: '數值',
-      riskTableLabel: '標記員分析（單維度評分）',
-      speed1: '29s / 句',
-      speed2: '33s / 句',
-      speed3: '31s / 句',
-      groupAvg: '群體平均 — ICC(2,1): 0.79 ／ 平均速度: 31.0s／句',
     },
     sequenceTaggingStats: {
       distTitle: '標籤類型分佈',
@@ -831,12 +693,8 @@ var I18N = {
       spanLenBuckets: { one: '1 字元', two: '2 字元', three: '3 字元', fourPlus: '4+ 字元' },
     },
     sequenceTaggingQuality: {
-      methodName: 'Krippendorff 單位化 u-α',
       methodSuffix: '— 主要指標（span 為計算單位）',
-      metricLabel: 'u-α',
-      calcDesc: '以 span 為比較單位；u-α 以連續體長度加權處理未標記區段',
       calibrationNote: 'u-α 待實證校準：目前僅顯示點估計值與排序，尚未訂定達標門檻。',
-      groupAvg: '群體平均 — u-α: 0.78 ／ 平均速度: 44.0s／句',
     },
     freeTextStats: {
       lenTitle: '回覆長度分佈',
@@ -949,240 +807,90 @@ var I18N = {
     iaaSmallSampleBadge: 'Small-sample estimate', iaaNotComputable: 'Cannot compute',
     modRateNoReview: 'No review data yet',
     compositeBadgeTitle: 'IAA Composite Result',
-    iaaMethodName: {
-      multi_dim: 'ICC (Intraclass Correlation Coefficient)',
-      multi_label: "Krippendorff's Alpha (nominal)",
-      entity_recognition_strict: 'Pairwise Entity-level F1 (strict)',
-      entity_recognition_partial: 'Pairwise Entity-level F1 (partial overlap)',
-      relation_identification: 'Pairwise Triple-level F1',
+    iaaReport: {
+      threshold: 'Threshold {threshold}', recommended: 'Recommended threshold {threshold}', strict: 'Strict threshold {threshold}',
+      strictMatch: 'Strict threshold {threshold}', relaxed: 'Relaxed reference line {threshold}', highQuality: 'High-quality reference line {threshold}',
+      decides: ' (decides)',
+      tooFewAnnotators: 'Cannot compute — fewer than 2 valid annotators', tooFewSamples: 'Cannot compute — fewer than 2 valid samples', excludedLabels: 'Excluded rare labels (fewer than 5 positive examples)',
+      auxiliary: 'Auxiliary metrics', metric: 'Metric', value: 'Value', noteFmt: '({note})',
+      matchComparison: 'Match mode comparison', matchMode: 'Match mode', matchThreshold: 'Threshold / reference line', matchResult: 'Result', notJudged: 'Not judged',
+      dimensionFmt: '{name} ({short})', overall: 'Overall IAA', macroFmt: '({names}) / {count}',
+      method: {
+        single_label: "Krippendorff's Alpha (nominal)", multi_label: "Krippendorff's Alpha (nominal)",
+        single_dim: 'ICC(2,1) (Intraclass Correlation Coefficient)', multi_dim: 'ICC (Intraclass Correlation Coefficient)',
+        entity_recognition: 'Pairwise Entity-level F1 (strict)', relation_identification: 'Pairwise Triple-level F1',
+        sequence_tagging: "Krippendorff's Unitizing u-α",
+      },
+      label: {
+        single_label: "Krippendorff's Alpha (nominal)", multi_label: "Krippendorff's Alpha (nominal)", single_dim: 'ICC(2,1)',
+        entity_recognition: 'Pairwise Entity-level F1 (strict)', entity_recognition_partial: 'Pairwise Entity-level F1 (partial overlap)',
+        relation_identification: 'Pairwise Triple-level F1', sequence_tagging: 'u-α',
+      },
+      calc: {
+        single_label: 'Overall alpha (single-select label)', multi_label: 'Overall alpha (multi-label macro average)', single_dim: 'Single scoring dimension',
+        entity_recognition: 'Pairwise average', relation_identification: 'subject + relation + object must fully match',
+        sequence_tagging: 'Span-level comparison unit; u-α weights unmarked spans by continuum length',
+      },
     },
-    altLblVA:'Auxiliary metrics', altLblCls:'Alternative metrics', altLblSeq:'Match mode comparison',
-    altLblRel:'Auxiliary metrics',
-    altHVAMetric:'Metric', altHVAV:'Valence (V)', altHVAA:'Arousal (A)',
-    altHClsMetric:'Metric', altHClsVal:'Value',
-    altHSeqMode:'Match mode', altHSeqVal:'Value', altHSeqThr:'Threshold / reference line', altHSeqResult:'Result',
-    altHRelMetric:'Metric', altHRelVal:'Value',
-    altSeqStrictResult:'Fail', altSeqPartialResult:'Not judged',
-    lblV:'Valence (V)', lblA:'Arousal (A)', lblOverall:'Overall IAA', lblOverallCalc:'(V + A) / 2',
-    lblVrec:'Recommended 0.75 — ', lblVstr:'Strict 0.80 (decides) — ',
-    lblArec:'Recommended 0.75 — ', lblAstr:'Strict 0.80 (decides) — ',
-    lblOrec:'Recommended 0.75 — ', lblOstr:'Strict 0.80 (decides) — ',
     tPass:'Pass', tFail:'Fail',
-    lblClsThr:'Threshold 0.80 — ',
-    lblSeqStrThr:'Strict threshold 0.80 — ', lblSeqPartThr:'Relaxed reference line 0.70',
-    lblRelThr1:'Threshold 0.75 — ', lblRelThr2:'High-quality reference line 0.80',
-    thVAName:'Annotator', thVASpeed:'Avg Speed', thVAIaaV:'IAA_V', thVAIaaA:'IAA_A', thVADeltaV:'Δ V vs Group', thVADeltaA:'Δ A vs Group', thVAStatus:'Status',
-    thClsName:'Annotator', thClsSpeed:'Avg Speed', thClsIaa:'Alpha', thClsDelta:'Δ vs Group', thClsStatus:'Status',
-    thSeqName:'Annotator', thSeqSpeed:'Avg Speed', thSeqIaa:'F1 (strict)', thSeqDelta:'Δ vs Group', thSeqStatus:'Status',
-    thRelName:'Annotator', thRelSpeed:'Avg Speed', thRelIaa:'Triple F1', thRelDelta:'Δ vs Group', thRelStatus:'Status',
-    thSpName:'Annotator', thSpSpeed:'Avg Speed', thSpIaa:'Alpha', thSpDelta:'Δ vs Group', thSpStatus:'Status',
-    vaGroupAvg:'Group avg — IAA_V: 0.78 / IAA_A: 0.82 / Avg speed: 32.7s/sent',
-    clsGroupAvg:"Group avg — Alpha: 0.83 / Avg speed: 31.3s/sent",
-    seqGroupAvg:'Group avg — F1 (strict): 0.72 / Avg speed: 44.7s/sent',
-    relGroupAvg:'Group avg — Triple F1: 0.76 / Avg speed: 54.0s/sent',
-    vaStatus1:'Normal', vaStatus2:'Watch', vaStatus3:'Anomaly',
-    clsStatus1:'Normal', clsStatus2:'Normal', clsStatus3:'Watch',
-    seqStatus1:'Normal', seqStatus2:'Watch', seqStatus3:'Anomaly',
-    relStatus1:'Normal', relStatus2:'Normal', relStatus3:'Anomaly',
-    spStatus1:'Normal', spStatus2:'Normal', spStatus3:'Normal',
-    anomalySpeedTitleVA:'Speed Anomalies', anomalyOutlierTitleVA:'High-divergence Samples',
-    anomVASpd1Title:'Jordan Wu — Annotation speed too fast', anomVASpd1Detail:'Avg 18s/sent (threshold: ≥ 20s), 42 submissions',
-    anomVAOut1Title:'Sample #47 — high-divergence score flag', anomVAOut1Detail:'Iris Tsai deviates from the group median by > 2σ on V/A, while the other annotators remain aligned.',
-    anomVAOut2Title:'Sample #112 — high-divergence score flag', anomVAOut2Detail:'Jordan Wu deviates sharply on A for this sample; the flag does not directly increase personal risk.',
-    anomClsSpeedTitle:'Speed Anomalies', anomClsSpeedEmpty:'No speed anomalies',
-    anomClsOutlierTitle:'High-divergence Samples',
-    anomSdOutlierEmpty:'No high-divergence sample flags',
-    anomClsOut1Title:'Sample #23 — high-divergence sample flag', anomClsOut1Detail:'Jordan Wu chose "Neutral" while the remaining annotators converged on "Positive"; this sample is separated from annotator risk.',
-    classificationRiskTableLabel: 'Classification annotator risk assessment',
-    classificationRiskHeaderAnnotator: 'Annotator',
-    classificationRiskHeaderSpeed: 'Avg Speed',
-    classificationRiskHeaderLevel: 'Risk Level',
-    classificationRiskHeaderCause: 'Cause',
-    classificationRiskHeaderSamples: 'Sample Count',
-    classificationRiskHeaderAction: 'Recommended Action',
-    classificationRiskSpeed1: '28s / sent',
-    classificationRiskSpeed2: '35s / sent',
-    classificationRiskSpeed3: '31s / sent',
-    classificationCauseNone: 'No anomaly cause',
-    classificationCauseInsufficient: '8 / 10, not evaluated yet',
-    classificationCauseSystematic: 'Systematic bias',
-    classificationActionAdjust: 'Adjust participation',
-    classificationLeaderOnly: 'Project Leader only',
-    anomSeqSpeedTitle:'Speed Anomalies', anomSeqOutlierTitle:'High-divergence Samples',
-    anomSeqSpd1Title:'Jordan Wu — Annotation speed too fast', anomSeqSpd1Detail:'Avg 22s/sent (threshold: ≥ 30s), 38 submissions',
-    anomSeqOut1Title:'Sample #89 — high-divergence entity boundary flag', anomSeqOut1Detail:"Jordan Wu's span boundary differs from the group median by > 3 tokens; the flag stays sample-level only.",
-    anomStSpd1Title:'Jordan Wu — Annotation speed too fast', anomStSpd1Detail:'Avg 20s/sent (threshold: ≥ 30s), 40 submissions',
-    anomStOut1Title:'Sample #312 — token high_divergence flag', anomStOut1Detail:"Span boundaries of 3 annotators differ by more than 4 tokens; the flag is sample-level and handled separately from individual risk levels.",
-    anomRelSpeedTitle:'Speed Anomalies', anomRelOutlierTitle:'High-divergence Samples', anomRelOutlierEmpty:'No high-divergence samples',
-    anomRelSpd1Title:'Jordan Wu — Annotation speed too fast', anomRelSpd1Detail:'Avg 25s/sent (threshold: ≥ 45s); relation extraction is inherently complex',
-    outputTypeCol: 'Output Type',
-    riskMetricCol: 'Primary Agreement Metric',
-    consistencyUnitColFixed: 'Comparable Units',
-    consistencyUnitName: { multi_dim:'sentences', multi_label:'sentences', entity_recognition:'spans', sequence_tagging:'spans', relation_identification:'triples annotated 5 times', single_label:'sentences', single_dim:'samples' },
-    consistencyUnitHeader: { multi_dim:'Comparable Sentences', multi_label:'Comparable Sentences', entity_recognition:'Comparable Spans', sequence_tagging:'Comparable Spans', relation_identification:'Triples Annotated 5 Times', single_label:'Comparable Sentences', single_dim:'Comparable Samples' },
-    consistencyNotes: {
-      multi_dim:'Aggregated against the group median for the same sample. 1.5xSTD is an observation threshold and 2xSTD signals stronger deviation.',
-      multi_label:'For classification tasks, each submitted sentence is treated as one comparable unit. This block describes deviation, not ground-truth correctness.',
-      entity_recognition:'For sequence labeling, aligned spans form the comparison pool. Boundary-level high_divergence samples remain separate flags.',
-      sequence_tagging:'For sequence tagging, aligned spans form the comparison pool. Boundary-level high_divergence samples remain separate flags.',
-      relation_identification:'For relation extraction, only triples with enough repeated annotations enter the comparison pool. This block shows group deviation, not final risk decisions.',
-      single_label:'For single-label tasks, each submitted sample is treated as one comparable unit. This block describes deviation, not ground-truth correctness.',
-      single_dim:'For single-dimension scoring tasks, each submitted score is treated as one comparable unit. This block describes deviation, not ground-truth correctness.',
-    },
-    qualityRisk: {
-      vaTableLabel: 'Annotator analysis (VA scoring)',
-      sequenceTableLabel: 'Annotator analysis (sequence labeling)',
-      relationTableLabel: 'Annotator analysis (relation extraction)',
-      headerAnnotator: 'Annotator',
-      headerSpeed: 'Avg Speed',
-      headerF1Strict: 'F1 (strict)',
-      headerUAlpha: 'u-α',
-      headerLevel: 'Risk Level',
-      headerCause: 'Cause',
-      headerSamples: 'Sample Count',
-      headerAction: 'Recommended Action',
-      speedFlagLabel: 'Speed anomaly',
-      vaSpeed1: '38s / sent',
-      vaSpeed2: '42s / sent',
-      vaSpeed3: '18s / sent',
-      seqSpeed1: '52s / sent',
-      seqSpeed2: '60s / sent',
-      seqSpeed3: '22s / sent',
-      seqSpeedWarn: '20s / sent',
-      relSpeed1: '65s / sent',
-      relSpeed2: '72s / sent',
-      relSpeed3: '25s / sent',
-      spSpeed1: '33s / sent',
-      spSpeed2: '38s / sent',
-      spSpeed3: '41s / sent',
-      causeNone: 'No anomaly cause',
-      causeSystematic: 'Systematic bias',
-      causeTooFast: 'Too fast',
-      causeTooSlow: 'Too slow',
-      causeInsufficient7: '7 / 10, not evaluated yet',
-      vaCauseVHigh: '<strong>V</strong> Systematically high',
-      vaCauseASlow: '<strong>A</strong> Too slow',
-      vaCauseVLow: '<strong>V</strong> Systematically low',
-      vaCauseAFast: '<strong>A</strong> Too fast',
-      actionAdjust: 'Adjust participation',
-      leaderOnly: 'Project Leader only',
-    },
-    qualityListRank: {
-      ariaAltMetrics: 'Supporting metrics',
-      ariaDevCls: 'Annotation consistency deviation analysis (classification)',
-      ariaDevRel: 'Annotation consistency deviation analysis (relation extraction)',
-      ariaDevSeq: 'Annotation consistency deviation analysis (sequence tagging)',
-      ariaDevSingleDim: 'Annotation consistency deviation analysis (single-dimension rating)',
-      ariaDevSingleLabel: 'Annotation consistency deviation analysis (single-label)',
-      ariaDevVa: 'Annotation consistency deviation analysis (VA rating)',
-      ariaRankMultiLabel: 'Annotator quality ranking (multi-label)',
-      ariaRankNer: 'Annotator quality ranking (named entity recognition)',
-      ariaRankRel: 'Annotator quality ranking (relation extraction)',
-      ariaRankSeq: 'Annotator quality ranking (sequence tagging)',
-      ariaRankSingleDim: 'Annotator quality ranking (single-dimension rating)',
-      ariaRankSingleLabel: 'Annotator quality ranking (single-label)',
-      ariaRankVa: 'Annotator quality ranking (VA rating)',
-      ariaSampleMultiLabel: 'Lowest-agreement sample list (multi-label)',
-      ariaSampleNer: 'Lowest-agreement sample list (named entity recognition)',
-      ariaSampleRel: 'Lowest-agreement sample list (relation extraction)',
-      ariaSampleSeq: 'Lowest-agreement sample list (sequence tagging)',
-      ariaSampleSingleDim: 'Lowest-agreement sample list (single-dimension rating)',
-      ariaSampleSingleLabel: 'Lowest-agreement sample list (single-label)',
-      ariaSampleVa: 'Lowest-agreement sample list (VA rating)',
-      lowConsistencyTitle: 'Low-consistency Sample List',
-      lowConsistencySubtitle: 'Sorted by disagreement score, highest first; usable as a reviewer arbitration priority reference (same concept as dry_run "divergent" arbitration)',
-      lowConsistencyCountFmt: '{count} items',
-      headerSample: 'Sample',
-      headerScore: 'Disagreement Score',
-      headerDetail: 'Disagreement Detail',
+    quality: {
+      lowTitleFmt: '{type} — Low-consistency Sample List',
+      lowSubtitle: 'Sorted by disagreement score, highest first, so the project leader can decide what to look at first. Scores are calculated on this page only; they neither depend on nor affect arbitration in the review workflow.',
+      countFmt: '{count} items', sample: 'Sample', score: 'Disagreement Score', detail: 'Disagreement Detail',
       rankingTitle: 'Annotator Quality Ranking',
       rankingSubtitle: 'Sorted by the agreement metric appropriate to this output type; annotators below the small-sample threshold are flagged but not excluded from ranking',
-      rankHeaderRank: 'Rank',
-      rankHeaderAnnotator: 'Annotator',
-      rankHeaderMetric: 'Agreement Metric',
-      rankHeaderValue: 'Value',
-      rankSmallSample: 'Small sample estimate',
+      rank: 'Rank', annotator: 'Annotator', rankMetric: 'Agreement Metric', value: 'Value', smallSample: 'Small-sample estimate',
+      tableNameFmt: '{title} ({type})', listSeparator: ', ',
+      rankingMetric: {
+        single_label: 'Majority agreement rate', multi_label: 'Majority agreement rate',
+        single_dim: 'Mean absolute deviation from the average', multi_dim: 'Mean absolute deviation from the average',
+        entity_recognition: 'F1 vs. merged aggregate reference', relation_identification: 'Triple F1 vs. merged aggregate reference', sequence_tagging: 'F1 vs. merged aggregate reference',
+      },
       boundaryTitle: 'Boundary Disagreement Analysis',
       boundarySubtitle: 'Cases with partial span overlap but inconsistent boundaries (span_too_long / span_too_short / wrong_boundary)',
-      boundaryHeaderType: 'Error Type',
-      boundaryHeaderCount: 'Case Count',
       boundaryExampleTitle: 'Representative Example',
+      boundaryExampleFmt: 'Reference: "{reference}" | Annotator: "{marked}" ({note})',
+      boundaryNote: { span_too_long: '{count} extra characters, span_too_long', span_too_short: '{count} characters short, span_too_short', wrong_boundary: 'wrong_boundary' },
+      speedGroup: 'Speed Anomalies', divergenceGroup: 'High-divergence Samples',
+      noSpeed: 'No speed anomalies', noDivergence: 'No high-divergence sample flags', notEnoughSamples: 'Not enough samples',
+      speedTitle: { fast: '{name} — Annotation speed too fast', slow: '{name} — Annotation speed too slow' },
+      speedDetailFmt: 'Avg {seconds}s/sent ({ratio}× the group average of {average}s), {count} submissions',
+      divergenceTitleFmt: 'Sample {sample} — {names}',
+      divergenceScoreFmt: 'Disagreement score {score}, limit {limit}',
+      divergenceValueFmt: '{value} (group average {average})',
+      outputType: 'Output Type', averageSpeed: 'Avg Speed', primaryMetric: 'Primary Agreement Metric', riskLevel: 'Risk Level',
+      causes: 'Cause', sampleCount: 'Sample Count', action: 'Recommended Action', adjust: 'Adjust participation', groupAverage: 'Group average', speedFlag: 'Speed anomaly',
+      secondsFmt: '{seconds}s/sent', insufficientFmt: '{count} / 10, not evaluated yet',
+      level: { normal: 'Normal', watch: 'Watch', high: 'High Risk', insufficient: 'Insufficient Data' },
+      cause: { none: 'No anomaly cause', systematic: 'Systematic bias', biasHigh: 'systematically high', biasLow: 'systematically low', fast: 'Too fast', slow: 'Too slow' },
+      metric: {
+        single_label: 'Alpha', multi_label: 'Alpha', single_dim: 'ICC(2,1)',
+        entity_recognition: 'F1 (strict)', relation_identification: 'Triple F1', sequence_tagging: 'u-α',
+      },
+      comparableUnits: 'Comparable Units',
+      unit: {
+        single_label: 'sentences', multi_label: 'sentences', single_dim: 'samples', multi_dim: 'sentences',
+        entity_recognition: 'spans', relation_identification: 'triples annotated 5 times', sequence_tagging: 'spans',
+      },
     },
     annotatorModRate: {
       title: 'Annotator Modification Rate',
-      subtitle: 'Per-annotator share of reviewed answers a reviewer actually changed; the denominator is review units with at least one reviewer decision submitted (pending excluded)',
+      subtitle: 'Per-annotator share of reviewed answers a reviewer actually changed; the denominator is review units with a reviewer decision submitted (pending excluded)',
       headerAnnotator: 'Annotator',
       headerTotal: 'Total',
       smallSampleBadge: 'Small sample estimate',
-    },
-    multiLabelListRank: {
-      sample1Detail: 'Sample #101: 3 annotators chose different label combinations ("plot", "acting", "score"); low label overlap',
-      sample2Detail: 'Sample #087: split evenly between positive/neutral; disagreement on whether "pacing" counts as a negative signal',
-      rankMetricName: 'Majority agreement rate',
-    },
-    sequenceTaggingListRank: {
-      sample1Detail: 'The "thermal performance is excellent" span boundary diverges across 3 annotators; pairwise F1 (strict) = 0.71',
-      sample2Detail: 'Disagreement on whether "return process" and "tedious" should be merged into a single span; pairwise F1 (strict) = 0.58',
-      rankMetricName: 'F1 vs. merged aggregate reference',
-      boundaryExampleDetail: 'Reference: "thermal performance is excellent" | Annotator: "thermal performance is excellent and stays cool under sustained heavy load" (6 extra tokens, span_too_long)',
-    },
-    entityRecognitionListRank: {
-      pairwiseAvg: 'Pairwise average',
-      sample1Detail: 'Inconsistent entity boundary for "NTU Hospital" (ORG vs LOC type disagreement)',
-      sample2Detail: 'The "Neurology" span start/end offsets differ by 2 characters between 2 annotators',
-      rankMetricName: 'F1 vs. merged aggregate reference',
-      boundaryExampleDetail: 'Reference: "NTU Hospital" | Annotator: "NTU" (2 characters short, span_too_short)',
-    },
-    singleLabelListRank: {
-      sample1Detail: 'Sample #212: 3 annotators labeled the sentence "service attitude was poor but the issue was resolved" as negative/neutral/positive — sentiment judgment disagreement',
-      sample2Detail: 'Sample #178: disagreement on whether the "refund process" description counts as negative',
-      rankMetricName: 'Majority agreement rate',
-    },
-    singleDimListRank: {
-      sample1Detail: 'Sample #05: 3 annotators scored quality as 2, 3, and 5 — a 3-point spread',
-      sample2Detail: 'Sample #02: disagreement on whether the sample meets the "acceptable quality" threshold (score 3)',
-      rankMetricName: 'Gap from group-average score (smaller is more consistent)',
-    },
-    multiDimListRank: {
-      sample1Detail: 'Sample #47: Valence scores differ by 2.1 points across annotators (V: 1.2 vs 3.3)',
-      sample2Detail: 'Sample #112: Arousal scores are bimodal with a high standard deviation',
-      rankMetricName: 'Gap from group-average V/A (ICC-weighted)',
-    },
-    relationIdentificationListRank: {
-      sample1Detail: 'Sample #33: relation type for "Aspirin" and "gastric bleeding" tagged as "causes" vs "associated_with" — inconsistent',
-      sample2Detail: 'Sample #19: the triple subject span boundary differs by 3 characters between 2 annotators',
-      rankMetricName: 'Triple F1 vs. merged aggregate reference',
     },
     emptyStateMsgs: {
       dry_run_in_progress: ['Dry Run in progress', 'Waiting for all annotators to submit.'],
       report_pending:      ['Report pending',       'Dry Run completed. IAA report is queued.'],
       report_generating:   ['Generating report',    'IAA is being calculated. This may take a few minutes.'],
     },
-    lblClsMetric:"Krippendorff's Alpha (nominal)", lblClsCalc:'Overall alpha (multi-label macro average)',
-    lblRelCalc:'subject + relation + object must fully match',
     matchStrict:'Strict match', matchPartial:'Partial overlap',
-    lblSeqStrictMetric:'Pairwise Entity-level F1 (strict)',
-    lblSeqPartialMetric:'Pairwise Entity-level F1 (partial overlap)',
-    lblRelMetric:'Pairwise Triple-level F1',
     singleLabelStats: {
       distTitle: 'Label Distribution',
       distDesc: 'Count and share of each label in submitted labels (single-select: exactly one label per sample)',
       labels: { positive: 'Positive', neutral: 'Neutral', negative: 'Negative', mixed: 'Mixed' },
       distNote: 'Single-label task: each submission has exactly 1 label; shares sum to 100%',
-    },
-    singleLabelQuality: {
-      methodName: "Krippendorff's Alpha (nominal)",
-      methodSuffix: '— Primary metric',
-      metricLabel: "Krippendorff's Alpha (nominal)",
-      calcDesc: 'Overall alpha (single-select label)',
-      threshold: 'Threshold 0.80 — <strong class="t-pass">Pass</strong>',
-      thresholdFmt: 'Threshold {threshold} — {result}',
-      passLabel: 'Pass',
-      failLabel: 'Fail',
-      altToggle: 'Alternative metrics',
-      altHeaderMetric: 'Metric',
-      altHeaderVal: 'Value',
-      groupAvg: 'Group avg — Alpha: 0.85 / Avg speed: 31.3s/sent',
     },
     singleDimStats: {
       histTitle: 'Score Distribution Histogram',
@@ -1193,22 +901,6 @@ var I18N = {
       median: 'Median',
       min: 'Min',
       max: 'Max',
-    },
-    singleDimQuality: {
-      methodName: 'ICC(2,1) (Intraclass Correlation Coefficient)',
-      methodSuffix: '— Primary metric',
-      metricLabel: 'ICC(2,1)',
-      calcDesc: 'Single scoring dimension',
-      thresholdRecommended: 'Recommended threshold 0.75 (decides) — <strong class="t-pass">Pass</strong>',
-      thresholdStrict: 'Strict threshold 0.80 — <strong class="t-fail">Fail</strong>',
-      altToggle: 'Auxiliary metrics',
-      altHeaderMetric: 'Metric',
-      altHeaderVal: 'Value',
-      riskTableLabel: 'Annotator analysis (single-dimension scoring)',
-      speed1: '29s / sent',
-      speed2: '33s / sent',
-      speed3: '31s / sent',
-      groupAvg: 'Group avg — ICC(2,1): 0.79 / Avg speed: 31.0s/sent',
     },
     sequenceTaggingStats: {
       distTitle: 'Label Type Distribution',
@@ -1223,12 +915,8 @@ var I18N = {
       spanLenBuckets: { one: '1 character', two: '2 characters', three: '3 characters', fourPlus: '4+ characters' },
     },
     sequenceTaggingQuality: {
-      methodName: "Krippendorff's Unitizing u-α",
       methodSuffix: '— Primary metric (span-level)',
-      metricLabel: 'u-α',
-      calcDesc: 'Span-level comparison unit; u-α weights unmarked spans by continuum length',
       calibrationNote: 'u-α pending empirical calibration — showing the point estimate and ranking only; no pass/fail threshold has been set yet.',
-      groupAvg: 'Group avg — u-α: 0.78 / Avg speed: 44.0s/sent',
     },
     freeTextStats: {
       lenTitle: 'Response Length Distribution',
@@ -1268,13 +956,7 @@ var QUALITY_PANEL_PATHS = {
   sequence_tagging: './dataset-analysis-detail.partials/quality-sequence_tagging.html',
   free_text: './dataset-analysis-detail.partials/quality-free_text.html',
 };
-/* FR-035/FR-036 registry-driven constants (spec 017 v2.0.0) */
-var IAA_GATE_EXCLUDED_TYPES = ['free_text'];
-/* FR-013/FR-024A: types with no calibrated threshold yet — excluded from
- * x/y for a different reason than IAA_GATE_EXCLUDED_TYPES (no IAA gate at
- * all), so kept as a separate list, never merged into it. */
-var IAA_UNCALIBRATED_TYPES = ['sequence_tagging'];
-var IAA_SMALL_SAMPLE_THRESHOLD = 5;
+var MOD_RATE_SMALL_SAMPLE_THRESHOLD = 5;
 /* 輸出類型的名稱與任務列表同一份（task-list.data.js），這一頁不另寫一套。 */
 var OUTPUT_TYPE_LABELS = { zh: {}, en: {} };
 ((window.LabelSuiteTaskListData && window.LabelSuiteTaskListData.outputTypes) || []).forEach(function(item) {
@@ -1314,176 +996,146 @@ function scoreDimensions(names, max) {
   return { multi_dim: { dimensions: names.map(function(name) { return { name: name, min: 1, max: max, step: 1 }; }) } };
 }
 /* T001–T013 mirror the 13-task registry in dataset-analysis-list.data.js
- * (same titles, outputs, roles; iaaData is consistent with each row's
+ * (same titles, outputs, roles; the marks in quality-data.js give each row's
  * iaaStatus) so navigating from the list never contradicts the list row.
- * T101–T117 are spec-scenario fixtures (FR-024A/B/C composite badge,
+ * T101–T122 are spec-scenario fixtures (FR-024A/B/C composite badge,
  * small-sample flags, archived task, unreadable output types, 1/3/4
  * dimensions, item pair, all eight types, …) that have no host among the 13 registry tasks;
  * they are reachable only by direct URL and are exercised by tests.
  * T014–T016 are the review-flow demo tasks (task-list.data.js, issue singyichen/label-suite#302);
- * like T101–T117 they have no host row in the list's 13-task registry and
+ * like T101–T122 they have no host row in the list's 13-task registry and
  * are reachable only by direct task_id URL (issue singyichen/label-suite#490). */
 /* 只有專案負責人進得來（規格 05-02 §進來先驗兩件事、Q30）；審核員、標記員、缺少或認不得的角色都導回列表。 */
 var TASK_ROLES_ALLOWED = ['project_leader'];
 var TASK_META = {
   T001: {
     outputs: ['single_label'],
-    iaaData: { single_label: { pass: true, n: 18 } },
     title: { zh: '醫療文本情感分類', en: 'Medical Text Sentiment Classification' },
     membershipRole: 'project_leader',
   },
   T002: {
     outputs: ['multi_label'],
-    iaaData: {},
     title: { zh: '癌症歷程情緒多標籤分類', en: 'Cancer Journey Emotion Multi-label Classification' },
-    membershipRole: 'reviewer',
+    membershipRole: 'project_leader',
   },
   T003: {
     outputs: ['multi_label'],
     labelGroups: HIERARCHICAL_LABEL_GROUPS,
-    iaaData: {},
     title: { zh: '病患情緒與照護情境階層分類', en: 'Patient Emotion and Care Context Hierarchical Classification' },
     membershipRole: 'project_leader',
   },
   T004: {
     outputs: ['single_dim'],
-    iaaData: {},
     title: { zh: '醫療文本可讀性評分', en: 'Medical Text Readability Scoring' },
     membershipRole: 'reviewer',
   },
   T005: {
     outputs: ['multi_dim'],
-    iaaData: { multi_dim: { pass: true, n: 14 } },
     title: { zh: '醫療翻譯品質多維度評分', en: 'Medical Translation Quality Scoring' },
     membershipRole: 'reviewer',
   },
   T006: {
     outputs: ['sequence_tagging'],
-    iaaData: { sequence_tagging: { pass: true, n: 18 } },
     title: { zh: '新聞命名實體序列標註', en: 'News NER Sequence Tagging' },
     membershipRole: 'reviewer',
   },
   T007: {
     outputs: ['entity_recognition'],
-    iaaData: { entity_recognition: { pass: true, n: 15 } },
     title: { zh: '產品評論觀點實體辨識', en: 'Product Review Opinion Entity Recognition' },
     membershipRole: 'project_leader',
   },
   T008: {
     outputs: ['relation_identification'],
-    iaaData: { relation_identification: { pass: false, n: 16 } },
     title: { zh: '醫療文本關係辨識', en: 'Medical Relation Identification' },
     membershipRole: 'project_leader',
   },
   T009: {
     outputs: ['free_text'],
-    iaaData: {},
     title: { zh: '醫療文本摘要', en: 'Medical Text Summarization' },
     membershipRole: 'reviewer',
   },
   T010: {
     outputs: ['entity_recognition', 'relation_identification'],
-    iaaData: { entity_recognition: { pass: true, n: 12 } },
     title: { zh: '醫療實體與關係辨識', en: 'Medical Entity and Relation Recognition' },
     membershipRole: 'project_leader',
   },
   T011: {
     outputs: ['single_label'],
-    iaaData: { single_label: { pass: true, n: 20 } },
     title: { zh: '醫療自然語言推斷', en: 'Medical NLI' },
     membershipRole: 'reviewer',
   },
   T012: {
     outputs: ['free_text'],
-    iaaData: {},
     title: { zh: '醫療閱讀理解問答', en: 'Medical QA' },
     membershipRole: 'reviewer',
   },
   T013: {
     outputs: ['entity_recognition', 'relation_identification', 'multi_dim'],
-    iaaData: {
-      entity_recognition: { pass: true, n: 16 },
-      relation_identification: { pass: false, n: 12 },
-      multi_dim: { pass: true, n: 14 },
-    },
     title: { zh: 'ABSA + 情緒回歸（YouTube 留言）', en: 'ABSA + Emotion Regression (YouTube Comments)' },
     membershipRole: 'project_leader',
   },
   T014: {
     outputs: ['single_label'],
-    iaaData: { single_label: { pass: false, n: 15 } },
     membershipRole: 'project_leader',
   },
   T015: {
     outputs: ['single_label'],
-    iaaData: {},
     membershipRole: 'project_leader',
   },
   T016: {
     outputs: ['single_label'],
-    iaaData: {},
     membershipRole: 'project_leader',
   },
   T101: {
     outputs: ['multi_label'],
     labelGroups: FLAT_LABEL_GROUPS,
-    iaaData: { multi_label: { pass: true, n: 15 } },
     title: { zh: '新聞標題多標籤分類', en: 'News Headline Multi-label Classification' },
     membershipRole: 'project_leader',
   },
   T102: {
     outputs: ['multi_dim'],
     configs: scoreDimensions(['Valence', 'Arousal'], 7),
-    iaaData: { multi_dim: { pass: true, n: 14 } },
     title: { zh: '情感 VA 雙維度評分', en: 'Sentiment VA Dual-axis Scoring' },
     membershipRole: 'project_leader',
   },
   T103: {
     outputs: ['sequence_tagging'],
-    iaaData: { sequence_tagging: { pass: true, n: 18 } },
     title: { zh: '產品評論序列標記', en: 'Product Review Sequence Tagging' },
     membershipRole: 'project_leader',
   },
   T104: {
     outputs: ['relation_identification'],
-    iaaData: { relation_identification: { pass: true, n: 16 } },
     title: { zh: '醫療關係抽取（Entity / Triple）', en: 'Medical Relation Extraction (Entity / Triple)' },
     membershipRole: 'project_leader',
   },
   T105: {
     outputs: ['single_label'],
-    iaaData: { single_label: { pass: true, n: 20 } },
     title: { zh: '客服對話情感單選分類', en: 'Customer Service Sentiment Single-label Classification' },
     membershipRole: 'project_leader',
   },
   T106: {
     outputs: ['entity_recognition'],
-    iaaData: { entity_recognition: { pass: false, n: 12 } },
     title: { zh: 'NER 命名實體辨識', en: 'NER Named Entity Recognition' },
     membershipRole: 'project_leader',
   },
   T107: {
     outputs: ['entity_recognition', 'single_label', 'free_text'],
-    iaaData: { entity_recognition: { pass: false, n: 12 }, single_label: { pass: true, n: 4 } },
     title: { zh: '客服工單複合式標記（NER + 情感 + 補充說明）', en: 'Support Ticket Composite Labeling (NER + Sentiment + Notes)' },
     membershipRole: 'project_leader',
   },
   T108: {
     outputs: ['single_dim'],
-    iaaData: { single_dim: { pass: true, n: 3 } },
     title: { zh: '早期試辦品質評分（小樣本）', en: 'Pilot Quality Scoring (Small Sample)' },
     membershipRole: 'project_leader',
   },
   T109: {
     outputs: ['free_text'],
-    iaaData: {},
     title: { zh: '開放式意見回饋收集', en: 'Open-ended Feedback Collection' },
     membershipRole: 'project_leader',
   },
   /* 已封存：直接打網址也進不來，導回列表（05-02-S129）。 */
   T110: {
     outputs: ['single_label'],
-    iaaData: { single_label: { pass: true, n: 18 } },
     title: { zh: '已封存的新聞立場分類', en: 'Archived News Stance Classification' },
     membershipRole: 'project_leader',
     deletedAt: '2026-11-30',
@@ -1491,13 +1143,11 @@ var TASK_META = {
   /* 輸出類型含認不得的鍵、是空的：兩個分頁都顯示可重試的錯誤（05-02-S32、S33）。 */
   T111: {
     outputs: ['single_label', 'unknown_output_type'],
-    iaaData: {},
     title: { zh: '輸出類型認不得的任務', en: 'Task with an Unknown Output Type' },
     membershipRole: 'project_leader',
   },
   T112: {
     outputs: [],
-    iaaData: {},
     title: { zh: '沒有輸出類型的任務', en: 'Task without Output Types' },
     membershipRole: 'project_leader',
   },
@@ -1505,21 +1155,18 @@ var TASK_META = {
   T113: {
     outputs: ['multi_dim'],
     configs: scoreDimensions(['Fluency'], 5),
-    iaaData: {},
     title: { zh: '只有一個維度的翻譯評分', en: 'Translation Scoring with One Dimension' },
     membershipRole: 'project_leader',
   },
   T114: {
     outputs: ['multi_dim'],
     configs: scoreDimensions(['Fluency', 'Adequacy', 'Coherence'], 5),
-    iaaData: {},
     title: { zh: '三個維度的翻譯評分', en: 'Translation Scoring with Three Dimensions' },
     membershipRole: 'project_leader',
   },
   T115: {
     outputs: ['multi_dim'],
     configs: scoreDimensions(['Fluency', 'Adequacy', 'Coherence', 'Style'], 5),
-    iaaData: {},
     title: { zh: '四個維度的翻譯評分', en: 'Translation Scoring with Four Dimensions' },
     membershipRole: 'project_leader',
   },
@@ -1527,7 +1174,6 @@ var TASK_META = {
   T116: {
     outputs: ['single_label'],
     itemPairLabels: ['前提', '假設'],
-    iaaData: {},
     title: { zh: '醫療前提與假設推論', en: 'Medical Premise and Hypothesis Inference' },
     membershipRole: 'project_leader',
   },
@@ -1536,8 +1182,46 @@ var TASK_META = {
     outputs: ['single_label', 'multi_label', 'single_dim', 'multi_dim', 'sequence_tagging', 'entity_recognition', 'relation_identification', 'free_text'],
     labelGroups: FLAT_LABEL_GROUPS,
     configs: scoreDimensions(['Valence', 'Arousal'], 7),
-    iaaData: {},
     title: { zh: '八種輸出類型的複合任務', en: 'Composite Task with All Eight Output Types' },
+    membershipRole: 'project_leader',
+  },
+  /* 階層標籤的稀有標籤：完整路徑的正例少於 5 次就排除並列出，子孫的次數不算進祖先（05-02-S93、S94）。 */
+  T118: {
+    outputs: ['multi_label'],
+    configs: { multi_label: { label_options: [
+      { id: 'quality', name: '品質', children: [{ id: 'cooling', name: '散熱' }, { id: 'sound', name: '音質' }] },
+      { id: 'service', name: '服務', children: [{ id: 'refund', name: '退換貨' }, { id: 'attitude', name: '態度' }] },
+    ] } },
+    title: { zh: '產品評論階層標籤分類', en: 'Product Review Hierarchical Label Classification' },
+    membershipRole: 'project_leader',
+  },
+  /* 負責人填了目標門檻：判定與門檻列都用填的值，參考線與只顯示的那一階不變（05-02-S191、S193、S196、S197、S211）。 */
+  T119: {
+    outputs: ['single_label', 'single_dim', 'multi_dim', 'relation_identification'],
+    targetThresholds: { single_label: 0.7, single_dim: 0.7, multi_dim: 0.75, relation_identification: 0.6 },
+    configs: scoreDimensions(['Valence', 'Arousal'], 7),
+    title: { zh: '填了目標門檻的複合任務', en: 'Composite Task with Target Thresholds' },
+    membershipRole: 'project_leader',
+  },
+  /* 單維度的目標門檻填到嚴格階以上：嚴格階那一列不顯示（05-02-S213）。 */
+  T120: {
+    outputs: ['single_dim'],
+    targetThresholds: { single_dim: 0.85 },
+    title: { zh: '目標門檻高於嚴格階的評分', en: 'Scoring with a Target Above the Strict Tier' },
+    membershipRole: 'project_leader',
+  },
+  /* 無法計算的兩種原因；多維度缺一個維度時以其餘的平均（05-02-S95、S105、S127、S212）。 */
+  T121: {
+    outputs: ['single_label', 'sequence_tagging', 'multi_dim'],
+    configs: scoreDimensions(['Fluency', 'Adequacy', 'Coherence'], 5),
+    title: { zh: '標記員或樣本不足的任務', en: 'Task with Too Few Annotators or Samples' },
+    membershipRole: 'project_leader',
+  },
+  /* 規格的算例：三人各標 10 筆，只有第 10 筆的第三人不同（05-02-S215、S216、S221）。 */
+  T122: {
+    outputs: ['single_label', 'multi_label', 'entity_recognition'],
+    configs: { multi_label: { label_options: [{ name: '政治' }, { name: '經濟' }, { name: '體育' }] } },
+    title: { zh: '高分歧樣本的算例', en: 'Worked Example of High-divergence Samples' },
     membershipRole: 'project_leader',
   },
 };
@@ -1591,65 +1275,82 @@ function itemPairNames() {
   return [0, 1].map(function(i) { return (labels[i] || '').trim() || columns[i] || ''; });
 }
 
-/* Shared single_label IAA derivation (singyichen/label-suite#1451): the card and the header badge both read this,
- * so they cannot disagree. Returns null when the shared data module is absent (callers fall
- * back to the static iaaData). */
-function getSingleLabelIaaState() {
-  if (!window.LabelSuiteAnnotationWorkspaceData) return null;
-  var listTask = findListTask(S_ROUTE.taskId);
-  var runType = (listTask && listTask.runType === 'official_run') ? 'official_run' : 'dry_run';
-  var result = window.LabelSuiteAnnotationWorkspaceData.computeIaaAlpha(S_ROUTE.taskId, runType, 'single_label');
-  var threshold = OUTPUT_TYPE_IAA_REGISTRY.single_label.defaultThreshold;
+/* 品質監控的全部數字只從標記資料算一次（quality-calc.js）；分數卡、徽章、清單、排名、風險與偏離分析都讀這一份。
+   資料與語言無關，只有標籤名稱會跟著語言換，所以依語言各留一份。 */
+var QUALITY_CACHE = {};
+
+function qualityLabels() {
+  return window.LabelSuiteDatasetDetailStats.labelPaths(
+    currentTaskMeta().labelGroups || [], outputConfig('multi_label').label_options, t('classificationLabels'));
+}
+
+function qualityDataContext(type) {
+  var config = outputConfig(type);
+  if (type === 'multi_label') {
+    var labels = qualityLabels();
+    return { labels: labels, choices: labels.map(function(label) { return label.key; }) };
+  }
+  if (type === 'multi_dim') {
+    var dimensions = config.dimensions || [];
+    return { dimensions: dimensions.map(function(dimension) { return dimension.name; }), scale: { min: dimensions[0].min, max: dimensions[0].max } };
+  }
+  if (type === 'single_dim') return { scale: { min: 1, max: 5 } };
+  return { choices: ['positive', 'neutral', 'negative'] };
+}
+
+function qualityModel() {
+  var cacheKey = S_ROUTE.taskId + ':' + S.lang;
+  if (QUALITY_CACHE[cacheKey]) return QUALITY_CACHE[cacheKey];
+  var data = window.LabelSuiteDatasetQualityData;
+  var targets = currentTaskMeta().targetThresholds || {};
+  var model = { datasets: {}, analyses: {} };
+  currentTaskMeta().outputs.forEach(function(type) {
+    var dataset = data.forTask(S_ROUTE.taskId, type, qualityDataContext(type));
+    if (!dataset) return;
+    model.datasets[type] = dataset;
+    if (type === 'free_text') return;
+    model.analyses[type] = window.LabelSuiteDatasetQualityCalc.analyse(dataset, {
+      threshold: window.LabelSuiteDatasetDetailIaa.effectiveThreshold(type, targets, OUTPUT_TYPE_IAA_REGISTRY),
+    });
+  });
+  QUALITY_CACHE[cacheKey] = model;
+  return model;
+}
+
+/* 統計總覽的多標籤分佈：T118 直接用品質監控那一份標記，兩個分頁的次數才不會不同。 */
+function labelGroups() {
+  var meta = currentTaskMeta();
+  if (meta.labelGroups) return meta.labelGroups;
+  var dataset = qualityModel().datasets.multi_label;
+  return dataset ? window.LabelSuiteDatasetDetailStats.groupsFromMarks(dataset.marks) : [];
+}
+
+function iaaContext() {
+  return { meta: currentTaskMeta(), analyses: qualityModel().analyses, registry: OUTPUT_TYPE_IAA_REGISTRY, t: tPath, fmt: fmt };
+}
+
+function qualityViewContext() {
   return {
-    computable: !!result.computable,
-    alpha: result.alpha,
-    threshold: threshold,
-    pass: !!result.computable && result.alpha >= threshold
+    t: tPath, fmt: fmt, typeLabel: qualityTypeLabel, shortNames: window.LabelSuiteDatasetDetailIaa.shortNames,
+    isComposite: currentTaskMeta().outputs.length > 1,
   };
 }
 
-/* Set card-<state> on every .iaa-score-card from its own .iaa-card-value state class (singyichen/label-suite#1451). */
-function syncIaaCardStates(scope) {
-  Array.prototype.forEach.call(scope.querySelectorAll('.iaa-score-card'), function(card) {
-    var valueEl = card.querySelector('.iaa-card-value');
-    var match = valueEl && /\b(pass|warn|fail)\b/.exec(valueEl.className);
-    card.classList.remove('card-pass', 'card-warn', 'card-fail');
-    if (match) card.classList.add('card-' + match[1]);
-  });
+function iaaResults() {
+  return window.LabelSuiteDatasetDetailIaa.resolveAll(currentTaskMeta().outputs, iaaContext());
 }
 
-/* ── Composite IAA badge (FR-024A/B/C, SC-021/022/023) ────────────── */
-function computeCompositeBadge(taskMeta) {
-  var outputs = (taskMeta && taskMeta.outputs) || [];
-  var iaaData = (taskMeta && taskMeta.iaaData) || {};
-  var counted = outputs.filter(function(type) {
-    return IAA_GATE_EXCLUDED_TYPES.indexOf(type) === -1 && IAA_UNCALIBRATED_TYPES.indexOf(type) === -1;
-  });
-  var excludedCount = outputs.length - counted.length;
-  var y = counted.length;
-  if (y === 0) return { state: 'not_applicable', x: 0, y: 0, excludedCount: excludedCount };
-  var x = 0, hasPending = false;
-  counted.forEach(function(type) {
-    var d = iaaData[type];
-    if (!d) { hasPending = true; return; }
-    if (d.pass) x += 1;
-  });
-  if (hasPending) return { state: 'pending', x: null, y: y, excludedCount: excludedCount };
-  return { state: x === y ? 'pass' : 'fail', x: x, y: y, excludedCount: excludedCount };
+function applyIaaBadge(badge, results) {
+  var summary = window.LabelSuiteDatasetDetailIaa.summaryBadge(currentTaskMeta().outputs, results, iaaContext());
+  badge.className = 'badge iaa-summary-badge badge-' + summary.tone;
+  badge.textContent = summary.text;
 }
+
 function fmt(template, vars) {
   return String(template).replace(/\{(\w+)\}/g, function(_, key) {
     return vars[key] !== undefined ? vars[key] : '';
   });
 }
-function compositeBadgeText(result) {
-  if (result.state === 'not_applicable') return t('iaaNotApplicableBadge');
-  if (result.state === 'pending') return fmt(t('iaaPendingBadgeFmt'), { y: result.y });
-  var text = fmt(t('iaaCompositeBadgeFmt'), { x: result.x, y: result.y });
-  if (result.excludedCount > 0) text += fmt(t('iaaExcludedSuffixFmt'), { N: result.excludedCount });
-  return text;
-}
-
 function t(key) {
   var dict = I18N[S.lang] || I18N.zh;
   return dict[key] !== undefined ? dict[key] : (I18N.zh[key] !== undefined ? I18N.zh[key] : key);
@@ -1669,31 +1370,9 @@ function tPath(path) {
   var fallback = read(I18N.zh);
   return fallback !== undefined ? fallback : path;
 }
-/* Writes the i18n string into one element. A threshold line such as
-   "門檻 0.75 — <strong class="t-pass">通過</strong>" keeps its <strong> verdict
-   (spec 05-02 第 3 條: 通過／未達): only the text before it is replaced, and the
-   verdict itself is re-localised from tPass / tFail (issue #435). */
 function setElText(el, key) {
   var v = t(key);
-  if (typeof v !== 'string') return;
-  var verdict = el.querySelector('strong.t-pass, strong.t-fail');
-  if (!verdict) {
-    el.textContent = v;
-    /* The multi_dim threshold lines put the verdict in a SIBLING <strong>
-       after the labelled <span>, so localise that one too. */
-    var sib = el.nextElementSibling;
-    if (sib && sib.matches('strong.t-pass, strong.t-fail')) {
-      var sibLabel = t(sib.classList.contains('t-pass') ? 'tPass' : 'tFail');
-      if (typeof sibLabel === 'string') sib.textContent = sibLabel;
-    }
-    return;
-  }
-  Array.prototype.slice.call(el.childNodes).forEach(function(node) {
-    if (node !== verdict) el.removeChild(node);
-  });
-  el.insertBefore(document.createTextNode(v), verdict);
-  var label = t(verdict.classList.contains('t-pass') ? 'tPass' : 'tFail');
-  if (typeof label === 'string') verdict.textContent = label;
+  if (typeof v === 'string') el.textContent = v;
 }
 function setText(id, key) {
   var el = document.getElementById(id);
@@ -1747,7 +1426,7 @@ function buildStatsBlock(html, type, isComposite) {
   applySimpleIds(block);
   applyDataI18n(block);
   window.LabelSuiteDatasetDetailStats.render(type, block, {
-    meta: currentTaskMeta(), config: outputConfig(type), t: t, fmt: fmt,
+    meta: { labelGroups: type === 'multi_label' ? labelGroups() : [] }, config: outputConfig(type), t: t, fmt: fmt,
   });
   if (!isComposite) return block;
   Array.prototype.forEach.call(block.querySelectorAll('h2'), function(heading) {
@@ -1875,31 +1554,11 @@ function taskDetailUrl(extra) {
     + '&task_role=' + encodeURIComponent(currentMembershipRole()) + (extra || '');
 }
 
-function syncRoleUi() {
-  var role = currentMembershipRole();
-  Array.prototype.forEach.call(document.querySelectorAll('[data-risk-level]'), function(el) {
-    var labels = S.lang === 'en'
-      ? { normal: 'Normal', watch: 'Watch', high: 'High Risk', insufficient: 'Insufficient Data' }
-      : { normal: '正常', watch: '觀察', high: '高風險', insufficient: '資料不足' };
-    el.textContent = labels[el.getAttribute('data-risk-level')] || labels.normal;
-  });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-role-action]'), function(el) {
-    var disabled = role !== 'project_leader';
-    el.disabled = disabled;
-    el.setAttribute('aria-disabled', disabled ? 'true' : 'false');
-  });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-role-note]'), function(el) {
-    el.classList.toggle('hidden', role === 'project_leader');
-  });
-}
-
-/* Risk-table action buttons live inside quality-*.html partials injected at
- * runtime, so a delegated listener is the single binding point for all of
- * them. 規格 05-02 §建議行動只有專案負責人能執行（Q28）：每一列只剩一種行動
+/* 風險表的按鈕每次重畫，所以綁在 document 上。規格 05-02 §建議行動只有專案負責人能執行（Q28）：每一列只剩一種行動
  * 「調整參與狀態」，一律導到該任務詳情的成員管理分頁。 */
 document.addEventListener('click', function(e) {
   var btn = e.target.closest ? e.target.closest('.risk-action-btn') : null;
-  if (!btn || btn.disabled) return;
+  if (!btn) return;
   window.location.href = taskDetailUrl('&tab=member-management');
 });
 
@@ -1924,37 +1583,9 @@ var SIMPLE_IDS = [
   'statsRelTotalTripleLabel','statsRelTotalTripleDesc','statsRelUniqueTripleLabel','statsRelUniqueTripleDesc',
   'statsRelAvgTripleLabel','statsRelAvgTripleDesc','statsRelAnnotated5xLabel','statsRelAnnotated5xDesc',
   'statsRelAvgAnnotatorsLabel','statsRelAvgAnnotatorsDesc','statsRelMaxTripleLabel','statsRelMaxTripleDesc',
-  'iaaTitle','iaaMethodSuffix','compositeBadgeTitle',
-  'anomalyTitle','anomalySubtitle','consistencyTitle','consistencySubtitle','consistencyOutlier15CountCol','consistencyOutlier15RateCol','consistencyOutlier2CountCol','consistencyOutlier2RateCol','annotatorTitle','annotatorSubtitle',
+  'iaaTitle','compositeBadgeTitle',
+  'anomalyTitle','anomalySubtitle','consistencyTitle','consistencySubtitle','annotatorTitle','annotatorSubtitle',
   'emptyTitle','emptyDesc','emptyBtn',
-  'lblV','lblA','lblOverall','lblOverallCalc',
-  'lblClsMetric','lblClsCalc','lblRelCalc',
-  'lblSeqStrictMetric','lblSeqPartialMetric','lblRelMetric',
-  'matchStrict','matchPartial',
-  'altLblVA','altLblCls','altLblSeq','altLblRel',
-  'altHVAMetric','altHVAV','altHVAA',
-  'altHClsMetric','altHClsVal',
-  'altHSeqMode','altHSeqVal','altHSeqThr','altHSeqResult',
-  'altHRelMetric','altHRelVal',
-  'altSeqStrictResult','altSeqPartialResult',
-  'thVAName','thVASpeed','thVAIaaV','thVAIaaA','thVADeltaV','thVADeltaA','thVAStatus',
-  'thClsName','thClsSpeed','thClsIaa','thClsDelta','thClsStatus',
-  'thSeqName','thSeqSpeed','thSeqIaa','thSeqDelta','thSeqStatus',
-  'thRelName','thRelSpeed','thRelIaa','thRelDelta','thRelStatus',
-  'thSpName','thSpSpeed','thSpIaa','thSpDelta','thSpStatus',
-  'vaGroupAvg','clsGroupAvg','seqGroupAvg','relGroupAvg',
-  'vaStatus1','vaStatus2','vaStatus3',
-  'clsStatus1','clsStatus2','clsStatus3',
-  'seqStatus1','seqStatus2','seqStatus3',
-  'relStatus1','relStatus2','relStatus3',
-  'spStatus1','spStatus2','spStatus3',
-  'anomalySpeedTitleVA','anomalyOutlierTitleVA',
-  'anomVASpd1Title','anomVASpd1Detail','anomVAOut1Title','anomVAOut1Detail','anomVAOut2Title','anomVAOut2Detail',
-  'anomClsSpeedTitle','anomClsSpeedEmpty','anomClsOutlierTitle','anomClsOut1Title','anomClsOut1Detail','anomSdOutlierEmpty',
-  'anomSeqSpeedTitle','anomSeqOutlierTitle','anomSeqSpd1Title','anomSeqSpd1Detail','anomSeqOut1Title','anomSeqOut1Detail','anomStSpd1Title','anomStSpd1Detail','anomStOut1Title','anomStOut1Detail',
-  'anomRelSpeedTitle','anomRelOutlierTitle','anomRelOutlierEmpty','anomRelSpd1Title','anomRelSpd1Detail',
-  'lblVrec','lblVstr','lblArec','lblAstr','lblOrec','lblOstr','lblClsThr',
-  'lblSeqStrThr','lblSeqPartThr','lblRelThr1','lblRelThr2',
 ];
 
 function applyLang(l) {
@@ -1983,112 +1614,6 @@ function applyLang(l) {
   }
 }
 
-function updateConsistencyDeviationTexts() {
-  var unitHeader = document.getElementById('consistencyUnitCol');
-  var note = document.getElementById('consistencyNote');
-  var headers = t('consistencyUnitHeader');
-  var notes = t('consistencyNotes');
-  if (unitHeader && headers && typeof headers === 'object') {
-    unitHeader.textContent = headers[S.type] || headers.multi_dim;
-  }
-  if (note && notes && typeof notes === 'object') {
-    note.textContent = notes[S.type] || notes.multi_dim;
-  }
-}
-
-/* ── Summary badge (task-level composite, shown once — FR-024A) ──── */
-function updateSummaryBadge() {
-  var badge = document.getElementById('iaaSummaryBadge');
-  if (!badge) return;
-  var taskMeta = currentTaskMeta();
-  // SC-006B: entity_recognition's partial-overlap F1 display toggle (S.seqMode) is
-  // display-only and must never change the composite gate state — strict Span F1 is
-  // the only metric that gates pass/fail (iaaData.pass is fixed regardless of S.seqMode).
-  // singyichen/label-suite#1451: computeCompositeBadge stays pure; the page feeds it the card's computed single_label
-  // state (uncomputable => not in x, still in y) so the badge and the card share one computation.
-  var effective = Object.assign({}, taskMeta);
-  var computed = getSingleLabelIaaState();
-  if (computed && taskMeta.iaaData && taskMeta.iaaData.single_label) {
-    effective.iaaData = Object.assign({}, taskMeta.iaaData, {
-      single_label: Object.assign({}, taskMeta.iaaData.single_label, { pass: computed.pass })
-    });
-  }
-  var result = computeCompositeBadge(effective);
-  var cssState = (result.state === 'pending' || result.state === 'not_applicable') ? 'neutral' : result.state;
-  badge.className = 'badge iaa-summary-badge badge-' + cssState;
-  badge.textContent = compositeBadgeText(result);
-}
-
-/* ── Small-sample badge (FR: n < IAA_SMALL_SAMPLE_THRESHOLD) ──────── */
-/* n is a per-output-type flag, so every entry in outputs[] must be evaluated
-   independently (not just the primary outputs[0]) — a composite task's
-   secondary type can be small-sample even when the primary is not. */
-function applySmallSampleBadge() {
-  var mount = document.getElementById('qualityPanelMount');
-  if (!mount) return;
-  Array.prototype.forEach.call(mount.querySelectorAll('.small-sample-badge'), function(el) { el.remove(); });
-  var taskMeta = currentTaskMeta();
-  var outputs = taskMeta.outputs;
-  var iaaData = (taskMeta && taskMeta.iaaData) || {};
-  outputs.forEach(function(type, index) {
-    var data = iaaData[type];
-    if (!data || data.n === undefined || data.n >= IAA_SMALL_SAMPLE_THRESHOLD) return;
-    // Primary type is mounted in full under the un-namespaced iaaTitle section; secondary
-    // types are the buildSecondaryIaaBlock() wrappers tagged with data-output-type.
-    var scope = index === 0
-      ? mount.querySelector('section[aria-labelledby="iaaTitle"]')
-      : mount.querySelector('section[data-output-type="' + type + '"]');
-    var thresholdRow = scope && scope.querySelector('.iaa-threshold-row');
-    if (!thresholdRow) return;
-    var badge = document.createElement('span');
-    badge.className = 'badge badge-neutral small-sample-badge';
-    badge.setAttribute('data-output-type', type);
-    badge.textContent = t('iaaSmallSampleBadge');
-    thresholdRow.appendChild(badge);
-  });
-}
-
-/* ── single_label IAA score card (issue singyichen/label-suite#490) ─────────────────────
- * The single_label partial's score card used to hardcode 0.85/pass; this
- * derives the real value from computeIaaAlpha() (annotation-workspace.data.js
- * — the sole source of truth for the alpha formula, see IAA_NOMINAL_OUTPUT_TYPES)
- * and OUTPUT_TYPE_IAA_REGISTRY (task-config.data.js — the sole source of truth
- * for the pass threshold). IAA is advisory only: when not computable this
- * renders "not computable", never 0.00/undefined/NaN, and nothing here gates
- * any workflow. */
-function applySingleLabelIaaCard() {
-  var mount = document.getElementById('qualityPanelMount');
-  if (!mount || !window.LabelSuiteAnnotationWorkspaceData) return;
-  var taskMeta = currentTaskMeta();
-  var outputs = taskMeta.outputs;
-  var index = outputs.indexOf('single_label');
-  if (index === -1) return;
-  var scope = index === 0
-    ? mount.querySelector('section[aria-labelledby="iaaTitle"]')
-    : mount.querySelector('section[data-output-type="single_label"]');
-  if (!scope) return;
-  var valueEl = scope.querySelector('.iaa-card-value');
-  var barEl = scope.querySelector('.iaa-bar-fill');
-  var dotEl = scope.querySelector('.t-dot');
-  var thrTextEl = scope.querySelector('.iaa-threshold-item span:last-child');
-  if (!valueEl || !barEl || !dotEl || !thrTextEl) return;
-
-  var result = getSingleLabelIaaState();
-  var threshold = result.threshold;
-
-  var state = !result.computable ? 'warn' : (result.pass ? 'pass' : 'fail');
-  valueEl.className = 'iaa-card-value ' + state;
-  valueEl.textContent = result.computable ? result.alpha.toFixed(2) : t('iaaNotComputable');
-  barEl.className = 'iaa-bar-fill ' + state;
-  barEl.style.width = (result.computable ? Math.max(0, Math.min(1, result.alpha)) * 100 : 0) + '%';
-  dotEl.className = 't-dot t-dot-' + state;
-  var resultText = result.computable
-    ? tPath('singleLabelQuality.' + (state === 'pass' ? 'passLabel' : 'failLabel'))
-    : t('iaaNotComputable');
-  thrTextEl.innerHTML = fmt(tPath('singleLabelQuality.thresholdFmt'), { threshold: threshold.toFixed(2) })
-    + ' — <strong class="t-' + state + '">' + resultText + '</strong>';
-}
-
 /* ── Block A-5: annotator modification rate (FR-040, spec.md:477-486) ──
  * Task-level table, rows = annotators, columns = each configured output
  * type's modification_rate + a total. Lives outside #qualityPanelMount
@@ -2099,36 +1624,23 @@ function applySingleLabelIaaCard() {
  * actually differs from the annotator's answer for that output_type,
  * per the FR-052 diff (compareOutputAnswer) — NOT REVIEW_UNIT_STATUS,
  * which would systematically undercount units that reached quorum.
- * Denominator (spec.md:479): review units with >=1 reviewer submission
- * (status disputed/finalized); pending and never-submitted-annotator
- * units (status null) are excluded, which also removes annotators with
- * zero reviewed units from the table entirely (a 0/0 rate is undefined).
- * The two documented prototype gaps (bypass exclusion, spec.md:480;
- * excluded-assignment exclusion, spec.md:481) are intentionally NOT
- * implemented here, per spec.
- *
- * run_type is hardcoded to 'dry_run' (spec.md:484 — the quality tab is
- * entirely dry_run-bound already), unlike applySingleLabelIaaCard()
- * which derives run_type dynamically for IAA.
- *
- * Design decision (not spec-mandated): the "total" column sums
- * modified/reviewed units across the task's configured output types.
- * Since a review unit's denominator (spec.md:479) is the same physical
- * set of reviewed units for every output type of that annotator, this
- * sum over-counts the denominator once per extra output type for
- * multi-type tasks — a known scope limitation, not exercised by the
- * single-output-type T001 fixture this feature's Red test uses.
+ * 分母是審核員已送出決定的審核單位；全部還沒審的人留在表上，寫「尚無審核資料」（05-02-S135）。
+ * 小樣本看完成的樣本數，不看審了幾筆（§標記員被修改率 第 17 條）。跳過與被排除的作業還沒有資料可以扣（第 14 條）。
+ * 標記作業區沒有這個任務的標記時，用 quality-data.js 的示範審核紀錄。
  */
 function computeAnnotatorModificationRates(taskId, outputs) {
+  if (window.LabelSuiteDatasetQualityData.hasPlan(taskId)) return demoModificationRates(taskId, outputs);
   var api = window.LabelSuiteAnnotationWorkspaceData;
   if (!api) return [];
   var runType = 'dry_run';
   var units = api.listReviewUnits(taskId, runType);
   var byAnnotator = {};
+  var completed = {};
   units.forEach(function(unit) {
-    if (unit.status !== 'disputed' && unit.status !== 'finalized') return;
+    if (!unit.status) return; /* 標記員還沒送出，不成立審核單位 */
     if (!byAnnotator[unit.annotatorId]) byAnnotator[unit.annotatorId] = [];
-    byAnnotator[unit.annotatorId].push(unit.sampleId);
+    completed[unit.annotatorId] = (completed[unit.annotatorId] || 0) + 1;
+    if (unit.status === 'disputed' || unit.status === 'finalized') byAnnotator[unit.annotatorId].push(unit.sampleId);
   });
   return Object.keys(byAnnotator).sort().map(function(annotatorId) {
     var identity = { annotatorId: annotatorId };
@@ -2161,7 +1673,18 @@ function computeAnnotatorModificationRates(taskId, outputs) {
       annotatorId: annotatorId,
       perType: perType,
       total: { modified: Object.keys(totalModifiedSampleIds).length, reviewed: reviewedUnits },
-      smallSample: reviewedUnits < IAA_SMALL_SAMPLE_THRESHOLD,
+      smallSample: completed[annotatorId] < MOD_RATE_SMALL_SAMPLE_THRESHOLD,
+    };
+  });
+}
+
+function demoModificationRates(taskId, outputs) {
+  return window.LabelSuiteDatasetQualityData.reviewsFor(taskId, qualityModel().datasets).map(function(person) {
+    var perType = {};
+    outputs.forEach(function(type) { perType[type] = person.types[type] || { modified: 0, reviewed: 0 }; });
+    return {
+      annotatorId: person.id, perType: perType, total: { modified: person.total, reviewed: person.reviewed },
+      smallSample: person.completed < MOD_RATE_SMALL_SAMPLE_THRESHOLD,
     };
   });
 }
@@ -2172,7 +1695,7 @@ function computeAnnotatorModificationRates(taskId, outputs) {
  * A real 0% still prints its own numbers. */
 function modRateCellText(modified, reviewed) {
   if (!(reviewed > 0)) return t('modRateNoReview');
-  var pct = Math.round((modified / reviewed) * 100);
+  var pct = (modified / reviewed * 100).toFixed(1);
   return modified + ' / ' + reviewed + ' (' + pct + '%)';
 }
 
@@ -2229,116 +1752,18 @@ function applyAnnotatorModificationRates() {
   });
 }
 
-/* ── IAA method name (primary output type only) ───────────────────── */
-function updateMethodName() {
-  var methodTarget = document.getElementById('iaaMethodName');
-  if (!methodTarget) return;
-  var methodMap = t('iaaMethodName');
-  var key = S.type;
-  if (S.type === 'entity_recognition') key = 'entity_recognition_' + S.seqMode;
-  if (typeof methodMap === 'object' && methodMap[key]) {
-    methodTarget.textContent = methodMap[key];
-  }
-  /* 實體辨識切到 Partial overlap 時，這一張只是參考顯示，不是判定用的主指標：
-     星號收起（連 aria-label 也拿掉），後綴改「— 參考顯示」；切回 Strict 還原。
-     依據 規格 05-02 §八種輸出類型各自的主指標與門檻 第 11 條、
-     維護者裁定 2026-11-19 (#435)。 */
-  if (S.type !== 'entity_recognition') return;
-  var isPartial = S.seqMode === 'partial';
-  var star = document.querySelector('section[aria-labelledby="iaaTitle"] .iaa-primary-star');
-  var suffix = document.getElementById('iaaMethodSuffix');
-  if (star) {
-    star.classList.toggle('hidden', isPartial);
-    if (isPartial) star.removeAttribute('aria-label');
-    else star.setAttribute('aria-label', t('iaaPrimaryAria'));
-  }
-  if (suffix) suffix.textContent = t(isPartial ? 'iaaMethodSuffixRef' : 'iaaMethodSuffix');
-}
+/* IAA 報告的收合鈕與比對模式切換；報告會整份重畫，所以綁在 document 上。 */
+document.addEventListener('click', function(e) {
+  var toggle = e.target.closest('.alt-toggle-btn');
+  if (toggle) window.LabelSuiteDatasetDetailIaa.toggleCollapsible(toggle);
+  var match = e.target.closest('.match-btn');
+  if (!match) return;
+  S.seqMode = match.getAttribute('data-match-mode');
+  syncMatchMode();
+});
 
-
-function wireAltToggle(btnId, bodyId) {
-  var btn = document.getElementById(btnId);
-  var body = document.getElementById(bodyId);
-  if (!btn || !body) return;
-  btn.addEventListener('click', function() {
-    var open = body.classList.toggle('open');
-    btn.classList.toggle('open', open);
-    btn.setAttribute('aria-expanded', open);
-    body.setAttribute('aria-hidden', !open);
-  });
-}
-
-function closeAllAltToggles() {
-  ['altBtnVA','altBtnCls','altBtnSeq','altBtnRel','altBtnSingleLabel','altBtnSingleDim'].forEach(function(id) {
-    var btn = document.getElementById(id);
-    var bodyId = id.replace('altBtn', 'altBody');
-    var body = document.getElementById(bodyId);
-    if (btn) {
-      btn.classList.remove('open');
-      btn.setAttribute('aria-expanded', 'false');
-    }
-    if (body) {
-      body.classList.remove('open');
-      body.setAttribute('aria-hidden', 'true');
-    }
-  });
-}
-
-function syncSequenceUi() {
-  var strictBtn = document.getElementById('matchStrict');
-  var partialBtn = document.getElementById('matchPartial');
-  var strictCard = document.getElementById('seqStrictCard');
-  var partialCard = document.getElementById('seqPartialCard');
-  if (!strictBtn || !partialBtn || !strictCard || !partialCard) return;
-  var isStrict = S.seqMode !== 'partial';
-  strictBtn.classList.toggle('active', isStrict);
-  partialBtn.classList.toggle('active', !isStrict);
-  /* G-56: the selected option is exposed to assistive tech, not only by .active */
-  strictBtn.setAttribute('aria-pressed', String(isStrict));
-  partialBtn.setAttribute('aria-pressed', String(!isStrict));
-  strictCard.classList.toggle('hidden', !isStrict);
-  partialCard.classList.toggle('hidden', isStrict);
-}
-
-function wireSequenceToggle() {
-  var strictBtn = document.getElementById('matchStrict');
-  var partialBtn = document.getElementById('matchPartial');
-  if (!strictBtn || !partialBtn) return;
-  strictBtn.addEventListener('click', function() {
-    S.seqMode = 'strict';
-    syncSequenceUi();
-    updateMethodName();
-    updateSummaryBadge();
-  });
-  partialBtn.addEventListener('click', function() {
-    S.seqMode = 'partial';
-    syncSequenceUi();
-    updateMethodName();
-    updateSummaryBadge();
-  });
-}
-
-/* The low-consistency count badge is derived from the mounted table's row
-   count so the seven quality partials don't each carry a hardcoded copy. */
-function updateLowConsistencyCountBadge() {
-  var mount = document.getElementById('qualityPanelMount');
-  if (!mount) return;
-  var section = mount.querySelector('section[aria-labelledby="lowConsistencyTitle"]');
-  if (!section) return;
-  var badge = section.querySelector('.panel-head-row .badge-neutral');
-  var rows = section.querySelectorAll('tbody tr').length;
-  if (!badge || !rows) return;
-  badge.textContent = fmt(tPath('qualityListRank.lowConsistencyCountFmt'), { count: rows });
-}
-
-function wireQualityPanelInteractions() {
-  wireAltToggle('altBtnVA', 'altBodyVA');
-  wireAltToggle('altBtnCls', 'altBodyCls');
-  wireAltToggle('altBtnSeq', 'altBodySeq');
-  wireAltToggle('altBtnRel', 'altBodyRel');
-  wireAltToggle('altBtnSingleLabel', 'altBodySingleLabel');
-  wireAltToggle('altBtnSingleDim', 'altBodySingleDim');
-  wireSequenceToggle();
+function syncMatchMode() {
+  window.LabelSuiteDatasetDetailIaa.syncMatchMode(document.getElementById('qualityPanelMount'), S.seqMode, iaaContext());
 }
 
 /* ── outputs[] composition helpers (ADR-029 / spec 017 v2.0.0) ────── */
@@ -2358,283 +1783,39 @@ function namespaceIds(root, suffix) {
   });
 }
 
-/* ── Q18: shared blocks cover every output type ──────────────────── */
-/* issue label-suite/label-suite#155 (Q18, maintainer 2026-11-06, shape ruled 2026-11-10).
- *
- * The three shared blocks (異常偵測 / 標記員風險評估 / 標記一致性偏離分析)
- * already render ONCE per task -- they come from the primary type's partial
- * and secondaries contribute IAA cards only (buildSecondaryIaaBlock). What was
- * missing is that a composite task's non-primary types produced no rows at
- * all: on T013 the 關係抽取 and 多維度評分 annotators were simply absent.
- *
- * So each row now carries its own 輸出類型, and rows from every type in
- * outputs[] are merged into the one table. free_text contributes nothing --
- * it has none of these three sections (quality-free_text.html).
- */
 function qualityTypeLabel(type) {
   var map = OUTPUT_TYPE_LABELS[S.lang] || OUTPUT_TYPE_LABELS.zh;
   return map[type] || type;
 }
 
-function unitNameFor(type) {
-  var map = t('consistencyUnitName') || I18N.zh.consistencyUnitName;
-  return map[type] || '';
-}
-
-function typeCell(type) {
-  var td = document.createElement('td');
-  td.className = 'row-output-type';
-  td.textContent = qualityTypeLabel(type);
-  return td;
-}
-
-/* The unit noun moves into the cell, so one column serves every type.
-   Format ruled 2026-11-10: the number, then the unit in muted text. */
-function rewriteUnitCell(cell, type) {
-  if (!cell) return;
-  var value = (cell.textContent || '').trim();
-  var unit = unitNameFor(type);
-  cell.textContent = '';
-  var strong = document.createElement('strong');
-  strong.textContent = value;
-  cell.appendChild(strong);
-  if (unit) {
-    var span = document.createElement('span');
-    span.className = 'row-output-type';
-    span.textContent = ' ' + unit;
-    cell.appendChild(span);
+/* 一型的品質區塊：partial 只有標題與表頭，其餘照結果填。第二型起的 id 加上型別，避免重複。 */
+function buildQualityBlock(html, type, index, results, analyses) {
+  var block = document.createElement('div');
+  block.innerHTML = html.trim();
+  applySimpleIds(block);
+  applyDataI18n(block);
+  if (index > 0) namespaceIds(block, type);
+  fillIaaReport(block.querySelector('section'), type, results);
+  if (analyses[type]) {
+    window.LabelSuiteDatasetQualityView.fillTypeSections({
+      lowConsistency: block.querySelector('[data-quality="lowConsistency"]'),
+      ranking: block.querySelector('[data-quality="ranking"]'),
+      boundary: block.querySelector('[data-quality="boundary"]'),
+    }, analyses[type], qualityViewContext());
   }
+  return block;
 }
 
-/* The risk table cannot be merged as it stands: the metric column means a
- * different thing per type (Alpha / ICC（2,1） / u-α / F1（strict） / Triple F1),
- * and multi_dim splits it into TWO columns (IAA_V + IAA_A), so that type's
- * rows carry one cell more than every other type's. Merging raw rows put each
- * value under the wrong header and pushed multi_dim's action button into a
- * ninth, header-less column.
- *
- * So the column is normalised first, exactly the way Q18 handles the unit
- * column: one fixed header, and the metric's own name inside each cell
- * (maintainer ruling 2026-11-10). After this every type has seven columns. */
-/* Reads the metric column's own name off a thead, without touching it. */
-function riskMetricInfo(table) {
-  var headRow = table.querySelector('thead tr');
-  if (!headRow) return null;
-  var ths = headRow.children;
-  var extra = ths.length - 7; /* 1 for multi_dim's second metric column, else 0 */
-  if (extra < 0) return null;
-  var parts = [ths[2].textContent.trim()];
-  if (extra > 0) parts.push(ths[3].textContent.trim());
-  return { name: parts.join(' / '), extra: extra };
-}
-
-/* Collapses a row's metric cells into one, with the metric's own name inside
-   it. Always called on a row that already lives in this document. */
-function normaliseRiskRow(tr, info) {
-  var cells = tr.children;
-  if (!info || cells.length < 3) return;
-  var values = [cells[2].textContent.trim()];
-  for (var k = 0; k < info.extra && cells.length > 3; k += 1) {
-    values.push(cells[3].textContent.trim());
-    tr.removeChild(cells[3]);
+/* 複合任務在標題旁寫出是哪一型。 */
+function fillIaaReport(section, type, results) {
+  section.setAttribute('data-iaa-report', type);
+  if (currentTaskMeta().outputs.length > 1) {
+    var label = document.createElement('p');
+    label.className = 'panel-subtitle iaa-type-label';
+    label.textContent = qualityTypeLabel(type);
+    section.querySelector('h2').insertAdjacentElement('afterend', label);
   }
-  var cell = cells[2];
-  cell.textContent = '';
-  cell.removeAttribute('id');
-  var strong = document.createElement('strong');
-  strong.textContent = values.join(' / ');
-  cell.appendChild(strong);
-  var label = document.createElement('span');
-  label.className = 'row-output-type';
-  label.textContent = ' ' + info.name;
-  cell.appendChild(label);
-}
-
-function normaliseRiskHead(table, info) {
-  var headRow = table.querySelector('thead tr');
-  if (!headRow || !info) return;
-  headRow.children[2].textContent = t('riskMetricCol');
-  headRow.children[2].removeAttribute('id');
-  while (headRow.children.length > 7) headRow.removeChild(headRow.children[3]);
-}
-
-function sectionOf(root, titleId) {
-  return root.querySelector('section[aria-labelledby="' + titleId + '"]');
-}
-
-function parsePartial(html) {
-  return new DOMParser().parseFromString(html, 'text/html');
-}
-
-/* Adds the 輸出類型 header once, then tags every existing row with
-   `primary` and appends each secondary type's rows after them. */
-function mergeTableRows(mount, titleId, outputs, htmlList, mode) {
-  var isDeviation = mode === 'deviation';
-  var isRisk = mode === 'risk';
-  var section = sectionOf(mount, titleId);
-  if (!section) return;
-  var table = section.querySelector('table');
-  if (!table) return;
-  var headRow = table.querySelector('thead tr');
-  var body = table.querySelector('tbody');
-  if (!headRow || !body) return;
-
-  var primaryRisk = isRisk ? riskMetricInfo(table) : null;
-  if (isRisk) {
-    normaliseRiskHead(table, primaryRisk);
-    Array.prototype.forEach.call(body.querySelectorAll('tr'), function(tr) {
-      normaliseRiskRow(tr, primaryRisk);
-    });
-  }
-  if (isDeviation) {
-    var unitTh = headRow.children[1];
-    if (unitTh) {
-      unitTh.textContent = t('consistencyUnitColFixed');
-      unitTh.removeAttribute('id'); /* so updateConsistencyDeviationTexts cannot put the per-type name back */
-    }
-  }
-
-  var th = document.createElement('th');
-  th.textContent = t('outputTypeCol');
-  headRow.insertBefore(th, headRow.children[1] || null);
-
-  var primary = outputs[0];
-  Array.prototype.forEach.call(body.querySelectorAll('tr'), function(tr) {
-    if (isDeviation) rewriteUnitCell(tr.children[1], primary);
-    tr.insertBefore(typeCell(primary), tr.children[1] || null);
-  });
-
-  for (var i = 1; i < outputs.length; i += 1) {
-    var type = outputs[i];
-    if (type === 'free_text') continue;
-    var doc = parsePartial(htmlList[i] || '');
-    var src = sectionOf(doc, titleId);
-    if (!src) continue;
-    var srcTable = src.querySelector('table');
-    if (!srcTable) continue;
-    var srcRisk = isRisk ? riskMetricInfo(srcTable) : null;
-    var srcBody = srcTable.querySelector('tbody');
-    if (!srcBody) continue;
-    Array.prototype.forEach.call(srcBody.querySelectorAll('tr'), function(tr) {
-      /* importNode, not cloneNode: the parsed partial is a separate Document,
-         and these rows then get nodes created by THIS document appended into
-         them (the type cell, the metric label). */
-      var row = document.importNode(tr, true);
-      /* Localise with the SOURCE type's own keys before namespacing, then
-         namespace the ids so applySimpleIds cannot overwrite these cells with
-         the primary type's values and no id ends up duplicated. */
-      applyDataI18n(row);
-      namespaceIds(row, type);
-      if (isRisk) normaliseRiskRow(row, srcRisk);
-      if (isDeviation) rewriteUnitCell(row.children[1], type);
-      row.insertBefore(typeCell(type), row.children[1] || null);
-      body.appendChild(row);
-    });
-  }
-}
-
-/* 異常偵測 is a pair of lists, not a table, so each ITEM carries the tag. */
-function mergeAnomalyGroups(mount, outputs, htmlList) {
-  var section = sectionOf(mount, 'anomalyTitle');
-  if (!section) return;
-  var titles = section.querySelectorAll('.anomaly-group-title');
-  if (!titles.length) return;
-
-  function tag(item, type) {
-    var body = item.querySelector('.anomaly-title') || item;
-    var badge = document.createElement('span');
-    badge.className = 'anomaly-type';
-    badge.textContent = qualityTypeLabel(type);
-    body.appendChild(badge);
-  }
-  function listAfter(title) {
-    var el = title.nextElementSibling;
-    return (el && el.classList.contains('anomaly-list')) ? el : null;
-  }
-
-  Array.prototype.forEach.call(titles, function(title) {
-    var list = listAfter(title);
-    if (!list) return;
-    Array.prototype.forEach.call(list.querySelectorAll('.anomaly-item'), function(item) {
-      tag(item, outputs[0]);
-    });
-  });
-
-  for (var i = 1; i < outputs.length; i += 1) {
-    var type = outputs[i];
-    if (type === 'free_text') continue;
-    var doc = parsePartial(htmlList[i] || '');
-    var src = sectionOf(doc, 'anomalyTitle');
-    if (!src) continue;
-    var srcTitles = src.querySelectorAll('.anomaly-group-title');
-    Array.prototype.forEach.call(titles, function(title, idx) {
-      var srcTitle = srcTitles[idx];
-      if (!srcTitle) return;
-      var srcList = srcTitle.nextElementSibling;
-      if (!srcList || !srcList.classList || !srcList.classList.contains('anomaly-list')) return;
-      var target = listAfter(title);
-      if (!target) {
-        /* The primary type had no entries in this group, so it rendered an
-           empty state. A secondary type with entries replaces it. */
-        target = document.createElement('ul');
-        target.className = 'anomaly-list';
-        var placeholder = title.nextElementSibling;
-        if (placeholder && placeholder.classList && placeholder.classList.contains('empty-state')) {
-          title.parentNode.replaceChild(target, placeholder);
-        } else {
-          title.parentNode.insertBefore(target, title.nextSibling);
-        }
-      }
-      Array.prototype.forEach.call(srcList.querySelectorAll('.anomaly-item'), function(item) {
-        var clone = document.importNode(item, true); /* see mergeTableRows */
-        applyDataI18n(clone);
-        /* The anomaly items carry no data-i18n -- their text is keyed by id
-           through SIMPLE_IDS, and applySimpleIds has already run by now and
-           matches un-suffixed ids only. So translate by id BEFORE namespacing,
-           or these merged rows stay in Chinese when the page is in English. */
-        Array.prototype.forEach.call(clone.querySelectorAll('[id]'), function(el) {
-          if (SIMPLE_IDS.indexOf(el.id) === -1) return;
-          var value = t(el.id);
-          if (typeof value === 'string') el.textContent = value;
-        });
-        namespaceIds(clone, type);
-        tag(clone, type);
-        target.appendChild(clone);
-      });
-    });
-  }
-}
-
-function aggregateSharedBlocks(mount, outputs, htmlList) {
-  mergeTableRows(mount, 'annotatorTitle', outputs, htmlList, 'risk');
-  mergeTableRows(mount, 'consistencyTitle', outputs, htmlList, 'deviation');
-  mergeAnomalyGroups(mount, outputs, htmlList);
-}
-
-function buildSecondaryIaaBlock(html, type) {
-  var doc = new DOMParser().parseFromString(html, 'text/html');
-  var section = doc.querySelector('section[aria-labelledby="iaaTitle"]');
-  if (!section) return null;
-  var body = section.querySelector('.iaa-score-grid') || section.querySelector('.iaa-not-applicable-note');
-  if (!body) return null;
-  var clone = body.cloneNode(true);
-  /* Localise BEFORE namespacing: setText / applySimpleIds look elements up by
-     their original id, so once the ids carry the `__type` suffix a secondary
-     card would stay in the partial's Chinese (issue #435). */
-  SIMPLE_IDS.forEach(function(id) {
-    var el = clone.querySelector('#' + id);
-    if (el) setElText(el, id);
-  });
-  namespaceIds(clone, type);
-  var wrap = document.createElement('section');
-  wrap.className = 'panel';
-  wrap.setAttribute('data-output-type', type);
-  var subtitle = document.createElement('p');
-  subtitle.className = 'panel-subtitle iaa-type-label';
-  subtitle.textContent = (OUTPUT_TYPE_LABELS[S.lang] || OUTPUT_TYPE_LABELS.zh)[type] || type;
-  wrap.appendChild(subtitle);
-  wrap.appendChild(clone);
-  return wrap;
+  if (results[type]) window.LabelSuiteDatasetDetailIaa.fillReport(section, results[type], iaaContext());
 }
 
 function loadQualityPanel() {
@@ -2648,71 +1829,29 @@ function loadQualityPanel() {
     return Promise.resolve();
   }
   applyQualityState(mount.hasChildNodes() ? 'ready' : 'loading');
-  var taskMeta = currentTaskMeta();
-  var outputs = taskMeta.outputs;
-  var finish = function(htmlList) {
-    applySimpleIds(mount);
-    applyDataI18n(mount);
-    updateLowConsistencyCountBadge();
-    updateConsistencyDeviationTexts();
-    closeAllAltToggles();
-    syncSequenceUi();
-    updateMethodName();
-    updateSummaryBadge();
-    applySmallSampleBadge();
-    applySingleLabelIaaCard();
-    syncIaaCardStates(mount);
-    applyAnnotatorModificationRates();
-    /* issue label-suite/label-suite#155 (Q18): after the calls above have localised the
-       primary type's rows, but BEFORE syncRoleUi and wireQualityPanelInteractions
-       -- the merged-in rows carry their own role-gated buttons, so they have to
-       exist before those two run or they keep the partial's default state and
-       stay unwired. */
-    aggregateSharedBlocks(mount, outputs, htmlList || []);
-    syncRoleUi();
-    wireQualityPanelInteractions();
-    applyQualityState('ready');
-  };
-  var fail = function() {
-    renderPanelLoadError();
-    applyQualityState('error');
-  };
-  if (outputs.length <= 1) {
-    var path = QUALITY_PANEL_PATHS[outputs[0]];
-    return fetch(path, { cache: 'no-store' })
-      .then(function(response) {
-        if (!response.ok) throw new Error('Failed to load panel partial: ' + path);
-        return response.text();
-      })
-      .then(function(html) { mount.innerHTML = html.trim(); finish([html]); })
-      .catch(fail);
-  }
-  /* Composite task: 區塊A per-type IAA cards (outputs[] order, primary mounted in
-     full then secondaries appended as IAA-only cards) followed by 區塊B — the
-     shared anomaly/risk/consistency sections, which stay singular per task
-     (spec.md:293-322) but, since issue label-suite/label-suite#155 (Q18), carry rows for EVERY
-     type in outputs[] with an 輸出類型 column. They used to show the primary
-     type's rows only, so a composite task's other annotators were absent. */
+  var outputs = currentTaskMeta().outputs;
+  var results = iaaResults();
+  /* 每一型依序是 IAA 報告、一致性最低樣本清單、排名、邊界分析（規格 05-02 §逐型 IAA 報告的版面 第 8 條）；
+     異常偵測、風險評估與偏離分析整個任務各一份，放在後面（Q18）。 */
   return Promise.all(outputs.map(function(type) {
     return fetch(QUALITY_PANEL_PATHS[type], { cache: 'no-store' })
       .then(function(r) { if (!r.ok) throw new Error('Failed to load panel partial: ' + type); return r.text(); });
   })).then(function(htmlList) {
-    mount.innerHTML = htmlList[0].trim();
-    var iaaSection = mount.querySelector('section[aria-labelledby="iaaTitle"]');
-    var insertAfter = iaaSection;
-    for (var i = 1; i < outputs.length; i += 1) {
-      var block = buildSecondaryIaaBlock(htmlList[i], outputs[i]);
-      if (!block) continue;
-      if (insertAfter && insertAfter.parentNode === mount) {
-        mount.insertBefore(block, insertAfter.nextSibling);
-        insertAfter = block;
-      } else {
-        mount.appendChild(block);
-        insertAfter = block;
-      }
-    }
-    finish(htmlList);
-  }).catch(fail);
+    var analyses = qualityModel().analyses;
+    mount.replaceChildren.apply(mount, htmlList.map(function(html, i) { return buildQualityBlock(html, outputs[i], i, results, analyses); }));
+    syncMatchMode();
+    applyIaaBadge(document.getElementById('iaaSummaryBadge'), results);
+    var shown = outputs.filter(function(type) { return analyses[type]; }).map(function(type) { return analyses[type]; });
+    var shared = document.getElementById('qualityShared');
+    shared.classList.toggle('hidden', !shown.length);
+    applyDataI18n(shared);
+    if (shown.length) window.LabelSuiteDatasetQualityView.fillShared(shared, shown, qualityViewContext());
+    applyAnnotatorModificationRates();
+    applyQualityState('ready');
+  }).catch(function() {
+    renderPanelLoadError();
+    applyQualityState('error');
+  });
 }
 
 /* ── Header texts per type ──────────────────────────────────────── */
@@ -2726,7 +1865,6 @@ function applyTypeContent() {
 
   document.getElementById('bcCurrent').textContent = catalogTitle || fallbackTitle;
   updateTaskDetailHref();
-  syncRoleUi();
   return Promise.all([loadStatsPanel(), loadQualityPanel()]);
 }
 
@@ -2738,7 +1876,9 @@ function qualityView() {
   if (S.qState === 'denied' || S.qState === 'loading') return S.qState;
   /* issue label-suite/label-suite#155 (Q24): report_failed is the 錯誤 state, not an empty one. */
   if (DEMO_LOAD_ERROR || !outputTypesReadable() || S.qState === 'report_failed') return 'error';
-  return QUALITY_WAITING_STATES.indexOf(S.qState) !== -1 ? 'empty' : 'ready';
+  /* 要判定的型別還沒有試標資料，就是試標還沒完成，用空狀態的預設文案。 */
+  return QUALITY_WAITING_STATES.indexOf(S.qState) !== -1
+    || window.LabelSuiteDatasetDetailIaa.isPending(currentTaskMeta().outputs, iaaResults()) ? 'empty' : 'ready';
 }
 
 function applyQualityState(view) {
@@ -2750,19 +1890,15 @@ function applyQualityState(view) {
   /* 錯誤時內容區只剩錯誤面板，不留空的綜合結果與空表格。 */
   document.getElementById('compositeBadgeRow').classList.toggle('hidden', view === 'error');
   document.getElementById('annotatorModRateSection').classList.toggle('hidden', view === 'error');
+  if (view === 'error') document.getElementById('qualityShared').classList.add('hidden');
   if (isEmpty) {
     var msgs = (t('emptyStateMsgs') || I18N.zh.emptyStateMsgs)[S.qState];
     if (msgs) {
       document.getElementById('emptyTitle').textContent = msgs[0];
       document.getElementById('emptyDesc').textContent  = msgs[1];
     }
-    var taskMeta = currentTaskMeta();
-    var outputs = (taskMeta && taskMeta.outputs) || [];
-    var counted = outputs.filter(function(type) {
-      return IAA_GATE_EXCLUDED_TYPES.indexOf(type) === -1 && IAA_UNCALIBRATED_TYPES.indexOf(type) === -1;
-    });
-    var pendingBadge = document.getElementById('qualityPendingBadge');
-    if (pendingBadge) pendingBadge.textContent = fmt(t('iaaPendingBadgeFmt'), { y: counted.length });
+    /* 不看試標資料：分母大於 0 顯示待完成，分母是 0 直接是不適用（第 5、8 條）。 */
+    applyIaaBadge(document.getElementById('qualityPendingBadge'), {});
   }
 }
 

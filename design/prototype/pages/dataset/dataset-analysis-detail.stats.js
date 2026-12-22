@@ -363,6 +363,35 @@
     }
   }
 
+  /* 這個任務有哪些標籤：設定裡的每個節點各是一條路徑，再加上資料裡出現過的路徑。 */
+  function labelPaths(groups, options, fallbackNames) {
+    var labels = [];
+    function add(path) {
+      var key = path.join(KEY_SEPARATOR);
+      if (labels.some(function (label) { return label.key === key; })) return;
+      labels.push({ key: key, name: pathText(path, options, fallbackNames) });
+    }
+    function walk(level, parents) {
+      (level || []).forEach(function (option) {
+        var path = parents.concat(option.id || option.name);
+        add(path);
+        walk(option.children, path);
+      });
+    }
+    walk(options, []);
+    groups.forEach(function (group) { group.paths.forEach(add); });
+    return labels;
+  }
+
+  /* 一份標記資料裡，每一個人的每一筆各是一組選到的路徑。 */
+  function groupsFromMarks(marks) {
+    return [].concat.apply([], Object.keys(marks).map(function (person) {
+      return Object.keys(marks[person]).map(function (index) {
+        return { count: 1, paths: marks[person][index].map(function (key) { return key.split(KEY_SEPARATOR); }) };
+      });
+    }));
+  }
+
   var RENDERERS = { multi_label: renderMultiLabel, multi_dim: renderMultiDim };
 
   global.LabelSuiteDatasetDetailStats = {
@@ -370,5 +399,7 @@
     render: function (type, root, context) {
       if (RENDERERS[type]) RENDERERS[type](root, context);
     },
+    labelPaths: labelPaths,
+    groupsFromMarks: groupsFromMarks,
   };
 }(window));
