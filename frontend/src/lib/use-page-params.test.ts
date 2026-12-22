@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { createElement, type ReactNode } from "react";
+import { createElement, useEffect, useEffectEvent, type ReactNode } from "react";
 import { MemoryRouter, useLocation, useNavigationType } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -7,9 +7,12 @@ import {
   DEFAULT_PAGE_SIZE,
   PAGE_SIZES,
   readPageParams,
+  tidyPageSearch,
   toApiRange,
   usePageParams,
   writePageParams,
+  type PageParamsOptions,
+  type RewriteOwnParams,
 } from "./use-page-params";
 
 function read(query: string) {
@@ -217,5 +220,162 @@ describe("prefixed page parameters", () => {
     const { result } = setup("/x?mm_page=3&mm_limit=50");
     expect(result.current.control.range).toEqual(toApiRange({ page: 3, limit: 50 }));
     expect(result.current.control.range).toEqual({ limit: 50, offset: 100 });
+  });
+});
+
+/** A list's own rule for these tests: `q=bad` is an invalid `q`, and `offset` is retired. */
+const tidyQuery: RewriteOwnParams = (search) => {
+  const own = new URLSearchParams(search);
+  if (own.get("q") === "bad") own.delete("q");
+  own.delete("offset");
+  return own;
+};
+
+/** A rule that sets `q` to `value`, keeping its place. */
+function setQuery(value: string): RewriteOwnParams {
+  return (search) => {
+    const own = new URLSearchParams(search);
+    own.set("q", value);
+    return own;
+  };
+}
+
+describe("tidyPageSearch", () => {
+  it("tidies the page alone when the list has no parameters of its own", () => {
+    const search = new URLSearchParams("q=bad&offset=20&page=abc&limit=30");
+    expect(tidyPageSearch(search).toString()).toBe("q=bad&offset=20");
+  });
+
+  it("tidies the list's own parameters and the prefixed page together", () => {
+    const search = new URLSearchParams("q=bad&page=3&offset=20&mm_page=007");
+    expect(tidyPageSearch(search, { prefix: "mm_", tidyOwn: tidyQuery }).toString()).toBe(
+      "page=3&mm_page=7",
+    );
+    expect(search.toString()).toBe("q=bad&page=3&offset=20&mm_page=007");
+  });
+});
+
+describe("usePageParams with the list's own parameters", () => {
+  /**
+   * Renders the hook at `/x?query`, recording each navigation and each
+   * render's `isTidy`; `entryPage` is gone to in an effect of the first render.
+   */
+  function setup(
+    query: string,
+    options: () => PageParamsOptions = () => ({}),
+    entryPage: number | null = null,
+  ) {
+    const visits: string[] = [];
+    const tidiness: boolean[] = [];
+    let lastKey = "";
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(MemoryRouter, { initialEntries: [`/x${query}`] }, children);
+    const view = renderHook(
+      () => {
+        const control = usePageParams(options());
+        const location = useLocation();
+        const navigation = useNavigationType();
+        if (location.key !== lastKey) {
+          lastKey = location.key;
+          visits.push(`${navigation} ${location.search}`);
+        }
+        tidiness.push(control.isTidy);
+        const goTo = useEffectEvent(control.setPage);
+        useEffect(() => {
+          if (entryPage !== null) goTo(entryPage);
+        }, []);
+        return { control, location };
+      },
+      { wrapper },
+    );
+    return { ...view, visits, tidiness };
+  }
+
+  it("tidies its own parameters and the page in one replacing write on entry", () => {
+    const view = setup("?from=mail&q=bad&offset=20&page=abc&limit=30", () => ({
+      tidyOwn: tidyQuery,
+    }));
+    expect(view.visits).toEqual([
+      "POP ?from=mail&q=bad&offset=20&page=abc&limit=30",
+      "REPLACE ?from=mail",
+    ]);
+    expect(view.tidiness[0]).toBe(false);
+    expect(view.result.current.control.isTidy).toBe(true);
+  });
+
+  it("does not navigate when the URL is tidy", () => {
+    const view = setup("?q=ok&limit=50&page=2", () => ({ tidyOwn: tidyQuery }));
+    expect(view.visits).toEqual(["POP ?q=ok&limit=50&page=2"]);
+    expect(view.tidiness).not.toContain(false);
+  });
+
+  it("writes once even when tidyOwn is a new function on every render", () => {
+    const view = setup("?q=bad&page=abc", () => ({ tidyOwn: (search) => tidyQuery(search) }));
+    view.rerender();
+    view.rerender();
+    expect(view.visits).toEqual(["POP ?q=bad&page=abc", "REPLACE "]);
+  });
+
+  it("keeps offset and every other parameter when there is no tidyOwn", () => {
+    const view = setup("?offset=20&q=bad&page=abc");
+    expect(view.visits).toEqual(["POP ?offset=20&q=bad&page=abc", "REPLACE ?offset=20&q=bad"]);
+  });
+
+  it("tidies prefixed parameters and leaves page and limit alone", () => {
+    const view = setup("?page=abc&mm_page=abc&mm_limit=30", () => ({ prefix: "mm_" }));
+    expect(view.visits).toEqual(["POP ?page=abc&mm_page=abc&mm_limit=30", "REPLACE ?page=abc"]);
+  });
+
+  it("applies writeOwn when the page or the page size changes", () => {
+    const options = () => ({ tidyOwn: tidyQuery, writeOwn: setQuery("typed") });
+    const view = setup("?q=ok&from=mail", options);
+    act(() => {
+      view.result.current.control.setPage(3);
+    });
+    expect(view.result.current.location.search).toBe("?q=typed&from=mail&page=3");
+
+    const other = setup("?q=ok&page=3", options);
+    act(() => {
+      other.result.current.control.setLimit(50);
+    });
+    expect(other.visits).toEqual(["POP ?q=ok&page=3", "REPLACE ?q=typed&limit=50"]);
+  });
+
+  it("applies tidyOwn on those writes when there is no writeOwn", () => {
+    // The list corrects its page in the same round as the entry tidying, so
+    // the page write still starts from the untidied URL.
+    const view = setup("?q=bad&from=mail&page=9", () => ({ tidyOwn: tidyQuery }), 2);
+    expect(view.result.current.location.search).toBe("?from=mail&page=2");
+    expect(view.visits.slice(1).join()).not.toContain("q=bad");
+    expect(view.tidiness.slice(1)).not.toContain(false);
+  });
+
+  it("update uses the given rule instead of writeOwn, with the page, in one write", () => {
+    const view = setup("?q=ok&from=mail&limit=50&page=3", () => ({
+      tidyOwn: tidyQuery,
+      writeOwn: setQuery("typed"),
+    }));
+    act(() => {
+      view.result.current.control.update((search) => search, { page: 2 });
+    });
+    act(() => {
+      view.result.current.control.update(setQuery("ok"), { page: 1 });
+    });
+    expect(view.visits).toEqual([
+      "POP ?q=ok&from=mail&limit=50&page=3",
+      "REPLACE ?q=ok&from=mail&limit=50&page=2",
+      "REPLACE ?q=ok&from=mail&limit=50",
+    ]);
+  });
+
+  it("keeps both of two updates made one render after the other", () => {
+    const { result } = setup("");
+    act(() => {
+      result.current.control.update(setQuery("ok"), { page: 1 });
+    });
+    act(() => {
+      result.current.control.setPage(2);
+    });
+    expect(result.current.location.search).toBe("?q=ok&page=2");
   });
 });

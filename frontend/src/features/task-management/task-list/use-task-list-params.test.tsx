@@ -122,11 +122,15 @@ describe("tidyTaskListSearch and toListTasksParams", () => {
   });
 });
 
-/** Renders the hook at `url` and reports the location and the last navigation type. */
+/**
+ * Renders the hook at `url` and reports the location, the last navigation type
+ * and, for every render, the query it saw and whether the list was ready.
+ */
 function renderAt(url: string, keys: readonly string[] | null = KEYS) {
   let location = "";
   let navigation = "";
   const entries: string[] = [];
+  const renders: { search: string; known: boolean; ready: boolean }[] = [];
   function Probe({ children }: { children: ReactNode }) {
     const current = useLocation();
     location = `${current.pathname}${current.search}`;
@@ -135,8 +139,12 @@ function renderAt(url: string, keys: readonly string[] | null = KEYS) {
     return children;
   }
   const result = renderHook(
-    ({ outputTypeKeys }: { outputTypeKeys: readonly string[] | null }) =>
-      useTaskListParams({ outputTypeKeys }),
+    ({ outputTypeKeys }: { outputTypeKeys: readonly string[] | null }) => {
+      const control = useTaskListParams({ outputTypeKeys });
+      const { search } = useLocation();
+      renders.push({ search, known: outputTypeKeys !== null, ready: control.ready });
+      return control;
+    },
     {
       initialProps: { outputTypeKeys: keys },
       wrapper: ({ children }) => (
@@ -146,7 +154,7 @@ function renderAt(url: string, keys: readonly string[] | null = KEYS) {
       ),
     },
   );
-  return { ...result, location: () => location, navigation: () => navigation };
+  return { ...result, location: () => location, navigation: () => navigation, entries, renders };
 }
 
 describe("useTaskListParams", () => {
@@ -341,5 +349,92 @@ describe("useTaskListParams", () => {
     expect(view.location()).toBe(LIST);
     expect(view.result.current.params.outputType).toBeNull();
     expect(view.result.current.ready).toBe(true);
+  });
+
+  it("is not ready in the render where the catalog arrives and the URL is still untidy", () => {
+    const view = renderAt(`${LIST}?output_type=mystery`, null);
+
+    view.rerender({ outputTypeKeys: KEYS });
+
+    const untidy = view.renders.filter((each) => each.known && each.search !== "");
+    expect(untidy.length).toBeGreaterThan(0);
+    expect(untidy.map((each) => each.ready)).not.toContain(true);
+    expect(view.result.current.ready).toBe(true);
+  });
+
+  it("tidies an invalid page and keeps offset, which it does not know", () => {
+    const view = renderAt(`${LIST}?status=draft&offset=20&page=abc`);
+
+    expect(view.entries).toEqual([
+      `${LIST}?status=draft&offset=20&page=abc`,
+      `${LIST}?status=draft&offset=20`,
+    ]);
+  });
+});
+
+describe("useTaskListParams while typed text waits for the pause", () => {
+  /** Renders at `query` with the pause held, and types `text` without letting it run out. */
+  function typedAt(query: string, text: string) {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const view = renderAt(`${LIST}${query}`);
+    act(() => {
+      view.result.current.setText(text);
+    });
+    return view;
+  }
+
+  it("writes the waiting text with a page change, in one write", () => {
+    const view = typedAt("?keyword=old", " new ");
+
+    act(() => {
+      view.result.current.setPage(2);
+    });
+
+    expect(view.entries).toEqual([`${LIST}?keyword=old`, `${LIST}?keyword=new&page=2`]);
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    });
+    expect(view.location()).toBe(`${LIST}?keyword=new&page=2`);
+  });
+
+  it("writes the waiting text with a page-size change, back on the first page", () => {
+    const view = typedAt("?keyword=old&page=3", "new");
+
+    act(() => {
+      view.result.current.setLimit(50);
+    });
+
+    expect(view.location()).toBe(`${LIST}?keyword=new&limit=50`);
+  });
+
+  it("writes the waiting text with a filter change, back on the first page", () => {
+    const view = typedAt("?keyword=old&page=3", "new");
+
+    act(() => {
+      view.result.current.setStatus("draft");
+    });
+
+    expect(view.location()).toBe(`${LIST}?keyword=new&status=draft`);
+  });
+
+  it("writes at most 200 characters of the waiting text", () => {
+    const view = typedAt("", "a".repeat(250));
+
+    act(() => {
+      view.result.current.setPage(2);
+    });
+
+    expect(view.location()).toBe(`${LIST}?keyword=${"a".repeat(200)}&page=2`);
+  });
+
+  it("corrects an overflow with the applied keyword, in its place, not the waiting text", () => {
+    const view = typedAt("?keyword=old&status=draft&page=9", "new");
+
+    act(() => {
+      view.result.current.correctOverflow(2);
+    });
+
+    expect(view.location()).toBe(`${LIST}?keyword=old&status=draft`);
+    expect(view.result.current.text).toBe("new");
   });
 });

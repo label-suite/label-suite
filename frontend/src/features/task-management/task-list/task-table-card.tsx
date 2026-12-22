@@ -2,11 +2,11 @@ import { useMemo, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { OutputTypeOption, TaskListItem } from "@/api/generated/label-suite.schemas";
+import { ListPagination, type ListPaginationProps } from "@/components/list-pagination";
 import { Card } from "@/components/ui/card";
 
 import { TaskListEmpty } from "./task-list-empty";
 import { TaskListLoadError } from "./task-list-load-error";
-import { TaskListPagination } from "./task-list-pagination";
 import { TaskRow } from "./task-row";
 import { TaskTable, TaskTableMessageRow } from "./task-table";
 import { TaskTableSkeleton } from "./task-table-skeleton";
@@ -31,6 +31,25 @@ export interface TaskTableCardProps {
   cardRef: RefObject<HTMLDivElement | null>;
 }
 
+/** The pagination's words from the task list's language file. */
+function usePaginationWords(): Pick<
+  ListPaginationProps,
+  "labels" | "formatInfo" | "formatPageSizeOption"
+> {
+  const { t } = useTranslation("taskList");
+  return {
+    labels: {
+      navigation: t("pagination.label"),
+      previous: t("pagination.previous"),
+      next: t("pagination.next"),
+      pageSize: t("pagination.pageSize"),
+    },
+    formatInfo: ({ total, page, pageCount }) =>
+      t("pagination.info", { total, page, pages: pageCount }),
+    formatPageSizeOption: (size) => t("pagination.pageSizeOption", { size }),
+  };
+}
+
 /**
  * The card holding the table and the pagination (task-list ui-design §元件樹
  * TaskTableCard): the six headers always; under them skeleton rows (with a
@@ -47,6 +66,7 @@ export function TaskTableCard({
   cardRef,
 }: TaskTableCardProps) {
   const { t } = useTranslation("taskList");
+  const paginationWords = usePaginationWords();
   const byKey = useMemo(
     () => new Map((catalog ?? []).map((option) => [option.key, option])),
     [catalog],
@@ -90,13 +110,15 @@ export function TaskTableCard({
         </TaskTable>
       </div>
       {area.kind === "rows" ? (
-        <TaskListPagination
+        <ListPagination
           total={area.total}
           page={area.page}
-          totalPages={area.totalPages}
+          pageCount={area.totalPages}
           limit={params.params.limit}
           onPageChange={params.setPage}
           onLimitChange={params.setLimit}
+          showPageSizeLabel
+          {...paginationWords}
         />
       ) : null}
     </Card>

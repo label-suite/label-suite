@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { getGetTaskSettingsDetailQueryOptions } from "@/api/generated/label-suite";
 import type { TaskMemberData, TaskMemberPageData } from "@/api/generated/label-suite.schemas";
+import { ListPagination } from "@/components/list-pagination";
 import { Card } from "@/components/ui/card";
 import type { ToastNotice } from "@/components/ui/toast";
 
@@ -13,7 +14,6 @@ import {
   type MemberActionCopy,
   type MemberDialogAction,
 } from "./member-action-copy";
-import { MemberListPagination } from "./member-list-pagination";
 import { MemberListTable } from "./member-list-table";
 import { memberDisplayName, memberRowIds } from "./member-row-access";
 import type { MemberActionResult, MemberActions } from "./use-member-actions";
@@ -255,12 +255,24 @@ export function MemberListPanel(props: MemberListPanelProps) {
           onRemove={flow.onRemove}
           onToggle={flow.onToggle}
         />
-        <MemberListPagination
+        <ListPagination
           total={members.total}
           page={pages.params.page}
+          pageCount={Math.max(1, Math.ceil(members.total / pages.params.limit))}
           limit={pages.params.limit}
           onPageChange={pages.setPage}
           onLimitChange={pages.setLimit}
+          labels={{
+            navigation: t("members.pagination.label"),
+            previous: t("members.pagination.previous"),
+            next: t("members.pagination.next"),
+            pageSize: t("members.pagination.pageSize"),
+          }}
+          showPageSizeLabel
+          formatInfo={({ total, page, pageCount }) =>
+            t("members.pagination.info", { total, page, pages: pageCount })
+          }
+          formatPageSizeOption={(size) => t("members.pagination.pageSizeOption", { size })}
         />
       </div>
       <MemberActionDialog

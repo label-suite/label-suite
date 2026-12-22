@@ -238,6 +238,14 @@ describe("MemberListPanel", () => {
 
     expect(await screen.findByText("共 25 筆 · 第 2 / 2 頁")).toBeInTheDocument();
   });
+
+  it("names the pagination 成員清單分頁, shows 每頁顯示 and counts one page when nobody is listed", () => {
+    setup([]);
+
+    const bar = screen.getByRole("navigation", { name: "成員清單分頁" });
+    expect(within(bar).getByText("每頁顯示")).toBeVisible();
+    expect(within(bar).getByText("共 0 筆 · 第 1 / 1 頁")).toBeVisible();
+  });
 });
 
 function PagedPanel() {

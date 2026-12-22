@@ -173,7 +173,7 @@ body.sidebar-collapsed .nav-link .nav-disabled-hint-text {
   z-index: var(--z-tooltip);
   max-width: min(280px, calc(100vw - 32px));
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--color-ink);
   color: var(--color-on-ink);
   font-size: 12px;
