@@ -1260,9 +1260,9 @@
     },
     {
      "name": "target_agreement_overrides",
-     "type": "json",
+     "type": "jsonb",
      "required": "required",
-     "note": "目標一致性門檻；預設 {}。來源：03-03：每個輸出類型各一個，範圍 0 到 1；只有登錄過預設門檻的輸出類型可填"
+     "note": "目標一致性門檻；伺服器預設 {}；Lite 層（SQLite）是 JSON 文字；不存 JSON 的 null；範圍與可填的輸出類型是應用層。來源：03-03：每個輸出類型各一個，範圍 0 到 1；只有登錄過預設門檻的輸出類型可填。物件的鍵是輸出類型、值是專案負責人填的門檻；沒填的不放鍵，也不補存預設門檻"
     },
     {
      "name": "min_annotators",
@@ -1286,7 +1286,7 @@
      "name": "reset_setting_keys",
      "type": "jsonb",
      "required": "required",
-     "note": "被重設而還沒再存過的設定；預設 []；Lite 層（SQLite）是 JSON 文字。來源：03-03：影響確認之後被重設的值要在畫面上標明，專案負責人下一次儲存那一區之後消失。值是設定鍵的清單，目前只有 sampling_value"
+     "note": "被重設而還沒再存過的設定；預設 []；Lite 層（SQLite）是 JSON 文字。來源：03-03：影響確認之後被重設的值要在畫面上標明，專案負責人下一次儲存那一區之後消失。值是設定鍵的清單：sampling_value，以及每個被重設的門檻一個 target_agreement_overrides.<輸出類型>"
     },
     {
      "name": "archived_at",
