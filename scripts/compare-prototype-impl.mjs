@@ -30,7 +30,7 @@
 // Each side has to end on the path of its "url"; when the steps navigate, "path"
 // names the page they end on, so that a sign-in page is never measured instead.
 // dataColors takes colour properties only, and refuses one the frontend paints
-// with a design token (one that is no --data-* colour as well). An exception
+// with a design token, even one a --data-* colour equals. An exception
 // must be a row of one of the two exception tables of the ui-design.md beside
 // the mapping, whose 區塊 column holds the element's "name" (several are joined
 // with 、). It states the approved frontend value of each property the way this
@@ -398,7 +398,8 @@ export function compareStyles(prototype, frontend) {
 }
 
 // The declared data colours of one element that are no data: painted in both
-// themes with one design token, and not with one --data-* colour as well.
+// themes with one design token. A --data-* colour of the same value does not help,
+// because nothing tells the two apart.
 // `sides` holds the frontend's { raw, tokens: { name: colour } } of each theme;
 // a task's own colour can meet a token's value in one theme, never in both.
 export function notData(dataColors, sides) {
@@ -412,9 +413,13 @@ export function notData(dataColors, sides) {
   };
   return dataColors.flatMap((property) => {
     const [first, ...rest] = sides.map((side) => painted(side, property));
-    const names = first.filter((name) => rest.every((other) => other.includes(name)));
-    if (names.length === 0 || names.some((name) => name.startsWith("--data-"))) return [];
-    return [`${property} is the design token ${names.join(", ")}`];
+    const names = first
+      .filter((name) => !name.startsWith("--data-"))
+      .filter((name) => rest.every((other) => other.includes(name)));
+    if (names.length === 0) return [];
+    return [
+      `${property} is the design token ${names.join(", ")}; use a task whose colours are no design tokens, or register an exception with the approved value`,
+    ];
   });
 }
 

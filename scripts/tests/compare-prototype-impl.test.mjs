@@ -255,6 +255,8 @@ test("path names the page the steps end on, without a query", () => {
 });
 
 test("notData names what a fixed token painted in both themes", () => {
+  const refusal =
+    "color is the design token --color-error; use a task whose colours are no design tokens, or register an exception with the approved value";
   const RED = [1, 0, 0, 1];
   const BLUE = [0, 0, 1, 1];
   const side = (color, tokens) => ({ raw: raw({ colors: { color } }), tokens });
@@ -262,18 +264,17 @@ test("notData names what a fixed token painted in both themes", () => {
   const dark = { "--color-error": BLUE, "--color-ink": RED };
   const judged = (a, b, more = [{}, {}]) =>
     notData(["color"], [side(a, { ...light, ...more[0] }), side(b, { ...dark, ...more[1] })]);
-  assert.deepEqual(judged(RED, BLUE), ["color is the design token --color-error"]);
+  assert.deepEqual(judged(RED, BLUE), [refusal]);
   // A task colour that meets one token in light and another in dark is still data.
   assert.deepEqual(judged(RED, RED), []);
   assert.deepEqual(judged([0, 1, 0, 1], [0, 1, 0, 1]), []);
-  // The default palette shares values with some tokens; the data token decides.
-  assert.deepEqual(
-    judged(RED, BLUE, [{ "--data-entity-1": RED }, { "--data-entity-1": BLUE }]),
-    [],
-  );
-  assert.deepEqual(judged(RED, BLUE, [{ "--data-entity-1": RED }, { "--data-entity-1": RED }]), [
-    "color is the design token --color-error",
-  ]);
+  // The default palette shares values with some tokens (--data-entity-1 is
+  // --color-primary): nothing tells the two apart, so that is refused as well.
+  const shared = [{ "--data-entity-1": RED }, { "--data-entity-1": BLUE }];
+  assert.deepEqual(judged(RED, BLUE, shared), [refusal]);
+  // A palette colour that is no other token is data.
+  const own = [{ "--data-entity-2": [0, 1, 0, 1] }, { "--data-entity-2": [0, 1, 1, 1] }];
+  assert.deepEqual(judged([0, 1, 0, 1], [0, 1, 1, 1], own), []);
 });
 
 test("only a colour can be data, and an exception names its row and the approved values", () => {

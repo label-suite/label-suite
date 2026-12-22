@@ -363,7 +363,7 @@ test("a fixed token colour cannot be declared as data, a task colour can", async
   });
   if (!outcome) return;
   assert.deepEqual(outcome.errors, [
-    "v › delete: dataColors: background-color is the design token --color-error-bg",
+    "v › delete: dataColors: background-color is the design token --color-error-bg; use a task whose colours are no design tokens, or register an exception with the approved value",
   ]);
   assert.equal(exitCode(outcome), 2);
 });
