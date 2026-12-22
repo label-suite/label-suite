@@ -184,7 +184,7 @@ import Spec0502AnalysisDetailFlow from '@notes/components/spec-05-02-analysis-de
 
 6. 匯出檔的下載另有一道「**匯出資料**」權限，種子設定只開給專案負責人；但匯出入口不在這一頁，在[規格 03-03](../03-task-management/03-task-detail.mdx)
 7. 「看任務統計」與「看品質分析」兩項是 PRD §權限矩陣「**05 資料集分析**」那一格的**細化、不放寬**；「匯出資料」對應的是**另一格**——「**03 匯出標記結果**」（專案負責人 `C`），由[規格 03-03](../03-task-management/03-task-detail.mdx)承接，不在這一頁的那一格之內
-8. <mark>某個分頁的資料讀取被拒絕時，那個分頁的內容區只顯示標題 `無法檢視此分頁`（英文 `You can't view this tab`）與說明 `你沒有檢視此分頁資料的權限；另一個分頁仍可查看。`（英文 `You don't have permission to view this tab's data. The other tab is still available.`），**不得**顯示空狀態、載入失敗或任何統計數字；頁首、麵包屑與分頁列都還在</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup>
+8. <mark>某個分頁的資料讀取被拒絕時，那個分頁的內容區只顯示標題 `無法檢視此分頁`（英文 `You can't view this tab`）與說明 `你沒有檢視此分頁資料的權限；另一個分頁仍可查看。`（英文 `You don't have permission to view this tab's data. The other tab is still available.`），**不得**顯示空狀態、載入失敗或任何統計數字；頁首、麵包屑與分頁列都還在。說明的第二句（`另一個分頁仍可查看。`／`The other tab is still available.`）**只在另一個分頁真的讀得到時才顯示**；兩道權限都不成立時，兩個分頁都只顯示標題與第一句，寫成 `你沒有檢視此分頁資料的權限。`（英文 `You don't have permission to view this tab's data.`）。這不改變誰進得來這一頁</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup>
 
 ### 切換統計總覽與品質監控
 
@@ -322,6 +322,7 @@ import Spec0502AnalysisDetailFlow from '@notes/components/spec-05-02-analysis-de
 4. 不論任務的輸出類型是哪一種組合，這五項**都要看得到**，空狀態下也一樣，只把逐型圖表換成空狀態（見[§已確認決議](#已確認決議) Q6）。<mark>空狀態下 `句子數量` 與 `Token 數量` 照常顯示數字；`完成率`、`已送出樣本`、`平均標記時間` 顯示 `—`，這三項的說明文字不顯示（見[§已確認決議](#已確認決議) Q35）</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup>
 5. 來源把第一項寫成 `Sentence 數量`，但**畫面寫「句子數量」**；中文以畫面為準
 6. 完成率的那一份數值**全站只有一份**：與[規格 04-01 §任務資訊卡](../04-annotation/01-annotation-list.mdx#任務資訊卡)的工作統計、[規格 02-01 儀表板](../02-dashboard/01-dashboard.mdx)的任務列**同一個來源**，這一頁只讀來顯示、不自己算。見[§已確認決議](#已確認決議) Q9
+   - <mark>還沒有人送出時，這一頁寫 `—`，[規格 05-01](./01-analysis-list.mdx#任務列表的欄位)與規格 02-01 的任務列照寫 `0.0%`。`—` 是這一頁空狀態的寫法，不是另一個數字，所以不算數值不一致（見[§已確認決議](#已確認決議) Q35）</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup>
 
 #### 逐型區塊依任務的輸出類型長出來
 
@@ -1060,6 +1061,7 @@ import Spec0502AnalysisDetailFlow from '@notes/components/spec-05-02-analysis-de
 - 「看任務統計」不成立 → **拒絕統計總覽的資料讀取**<mark>，那個分頁顯示 `無法檢視此分頁`</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup>；不得改成顯示空統計
 - 「看品質分析」不成立 → **拒絕品質監控的資料讀取**<mark>，那個分頁顯示 `無法檢視此分頁`</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup>；不得改成顯示空報告
 - 任一分頁的權限不成立 → 只拒絕那一個分頁，**不得**整頁擋掉
+- <mark>兩個分頁的權限都不成立 → 人照樣進得來，兩個分頁都顯示被拒的標題與說明的第一句；**不得**顯示 `另一個分頁仍可查看。`</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup>
 - 網址上的分頁參數不是那兩個合法值之一 → **回退成統計總覽**
 - 沒帶分頁參數 → 落在統計總覽
 - 網址試圖指定任務的輸出類型 → **忽略並移除**，輸出類型只由任務資料決定
@@ -1476,6 +1478,7 @@ import Spec0502AnalysisDetailFlow from '@notes/components/spec-05-02-analysis-de
 | 05-02-S205 | 英文介面的被拒分頁 | <mark>介面是英文，使用者在該任務是專案負責人；分兩種：(1) 沒有「看任務統計」、有「看品質分析」；(2) 沒有「看品質分析」、有「看任務統計」</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> | <mark>開啟沒有權限的那個分頁</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> | <mark>標題是 `You can't view this tab`，說明是 `You don't have permission to view this tab's data. The other tab is still available.`</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> |
 | 05-02-S206 | 瀏覽器分頁標題固定 | <mark>使用者在該任務是專案負責人；介面分兩種：(1) 中文；(2) 英文</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> | <mark>進入分析詳情</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> | <mark>瀏覽器分頁標題是：(1) `任務分析詳情 — Label Suite`；(2) `Task Analysis Detail — Label Suite`；都沒有任務名稱</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> |
 | 05-02-S207 | 實體片段長度不顯示字元數 | <mark>任務含實體辨識</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> | <mark>查看 `Entity Span 長度分佈`</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> | <mark>只有以 token 數分桶的長度，沒有任何字元長度</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> |
+| 05-02-S208 | 兩個分頁都被拒時不提另一個分頁 | <mark>平台把專案負責人的「看任務統計」與「看品質分析」都關掉，使用者在該任務是專案負責人；介面分兩種：(1) 中文；(2) 英文</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> | <mark>進入分析詳情，兩個分頁各看一次</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> | <mark>進得來；兩個分頁都只有標題與一句說明：(1) `無法檢視此分頁`、`你沒有檢視此分頁資料的權限。`；(2) `You can't view this tab`、`You don't have permission to view this tab's data.`；都沒有提到另一個分頁</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup> |
 
 ## 待釐清
 
@@ -1815,7 +1818,8 @@ Q12 依本頁來源的已拍板條文（`spec-migration.mdx` 通則步驟 4 的*
 - [ ] 五項都照常顯示既有值
 
 > 理由：句子與 Token 的數量不必等人送出就算得出來，另外三項要有人送出才算得出來；在「尚無標記資料」旁邊寫一個完成率，畫面會自相矛盾。這一條照維護者 2026-11-10 的裁定，紀錄在原型的 commit `8e3cf43d`（`design/prototype/pages/dataset/dataset-analysis-detail.html` 的註解）；當時沒有回寫這一頁。取代 Q6 裡這三項的部分。
-> 落地位置：[§共用五指標](#共用五指標)第 4 條、[§統計總覽的空狀態](#統計總覽的空狀態)第 6 條、05-02-S120。
+> **完成率在別頁不改**：[規格 05-01](./01-analysis-list.mdx#任務列表的欄位)與[規格 02-01](../02-dashboard/01-dashboard.mdx)把那一欄定成 0 到 100 的百分比，同一時刻顯示 `0.0%`。`—` 是這一頁空狀態的寫法，不是另一個數字，所以不是[規格 05-01 §已確認決議](./01-analysis-list.mdx#已確認決議) Q2 所說的不一致。
+> 落地位置：[§共用五指標](#共用五指標)第 4、6 條、[§統計總覽的空狀態](#統計總覽的空狀態)第 6 條、05-02-S120。
 > 依據：主 session 2026-12-23，依維護者 2026-12-22 的授權裁定，維護者可覆核
 > 來源：[Issue #1251](https://github.com/label-suite/label-suite/issues/1251)
 
@@ -1833,7 +1837,7 @@ Q12 依本頁來源的已拍板條文（`spec-migration.mdx` 通則步驟 4 的*
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1251](https://github.com/label-suite/label-suite/issues/1251) | 2026-12-23 | 頁首、§規格（兩個分頁各有一道自己的權限 新增第 8 條、頁首與麵包屑 新增第 7 條、兩個分頁各有一組自己的狀態 第 7 條、共用五指標、單一標籤／多標籤／實體辨識／自由文字的統計、統計總覽的空狀態、品質監控要先有試標才有東西看）、§資料欄位、§卡控機制、§驗收標準（改寫 S38、S52、S70、S120、S123；`05-02-S56` 的名稱由「實體的片段長度以 Token 為主」改成「實體的片段長度以 Token 分桶」，`05-02-S52` 的名稱由「自由文字兩個數字都看得到」改成「自由文字的四列都看得到」；新增 S204–S207）、§待釐清、§已確認決議（Q6、Q7、Q10 補註）、§Q&A 兩題；清掉上一輪（#1236）的變更標示 | 還沒有人送出時五個共用指標都照常顯示既有值；實體片段長度以字元長度為輔；畫面文字用「提交」；共現矩陣副標寫「單獨出現的樣本數」，和對角線的定義相反；自由文字只列三列；沒有寫單一分頁被拒時的畫面與瀏覽器分頁標題；載入中的畫面歸在已經不做的 #187 | 完成率、已送出樣本與平均標記時間改顯示 `—`；字元長度不上畫面；畫面文字改用「送出」；副標改成「各標籤出現的總次數」；自由文字列出四列；補上被拒分頁的標題與說明、瀏覽器分頁標題（字面採用 #782 與 #783 對照原型時定的，主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）；載入中的畫面改歸 #1250 | **新增 Q35、Q36**（主 session 依授權裁定 2026-12-23） |
+| [#1251](https://github.com/label-suite/label-suite/issues/1251) | 2026-12-23 | 頁首、§規格（兩個分頁各有一道自己的權限 新增第 8 條、頁首與麵包屑 新增第 7 條、兩個分頁各有一組自己的狀態 第 7 條、共用五指標、單一標籤／多標籤／實體辨識／自由文字的統計、統計總覽的空狀態、品質監控要先有試標才有東西看）、§資料欄位、§卡控機制、§驗收標準（改寫 S38、S52、S70、S120、S123；`05-02-S56` 的名稱由「實體的片段長度以 Token 為主」改成「實體的片段長度以 Token 分桶」，`05-02-S52` 的名稱由「自由文字兩個數字都看得到」改成「自由文字的四列都看得到」；新增 S204–S208）、§待釐清、§已確認決議（Q6、Q7、Q10 補註）、§Q&A 兩題；清掉上一輪（#1236）的變更標示 | 還沒有人送出時五個共用指標都照常顯示既有值；實體片段長度以字元長度為輔；畫面文字用「提交」；共現矩陣副標寫「單獨出現的樣本數」，和對角線的定義相反；自由文字只列三列；沒有寫單一分頁被拒時的畫面與瀏覽器分頁標題；載入中的畫面歸在已經不做的 #187 | 完成率、已送出樣本與平均標記時間改顯示 `—`；字元長度不上畫面；畫面文字改用「送出」；副標改成「各標籤出現的總次數」；自由文字列出四列；補上被拒分頁的標題與說明（另一個分頁也讀不到時不寫第二句）、瀏覽器分頁標題（字面採用 #782 與 #783 對照原型時定的，主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）；載入中的畫面改歸 #1250；寫明還沒有人送出時 05-01 與 02-01 的完成率照寫 `0.0%` | **新增 Q35、Q36**（主 session 依授權裁定 2026-12-23） |
 | [#1236](https://github.com/label-suite/label-suite/issues/1236) | 2026-12-23 | 頁首、§規格 › 標記員被修改率（第 1、8、9 條）、§卡控機制、§驗收標準（新增 S203）、§Q&A 一題；清掉上一輪（#1231）的變更標示 | 副標、分子與分母的說明假設一個審核單位有好幾位審核員、要達到法定人數 | 一個單位恰有一位審核員：他改過答案就計入分子，不論現在的狀態；分母是他已送出決策的單位 | 依[規格 04-02 §已確認決議](../04-annotation/02-annotation-workspace.mdx#已確認決議) Q43；本頁無新決議 |
 | [#1231](https://github.com/label-suite/label-suite/issues/1231) | 2026-12-23 | 頁首、§規格 › 八種輸出類型各自的主指標與門檻（第 13 條，新增第 17、18 條）、§驗收標準（新增 S198–S202）、§待釐清、§已確認決議；清掉上一輪（#1169）的變更標示 | 「全同」只寫起點、終點、型別，與主體、關係、客體；項目對寫成不影響算法，沒有寫不同段、不同則、關係觸發詞與沒有位置時怎麼算 | 算不算同一筆一律照規格 04-02 的合併鍵；重疊只在同一段、同一則之內比 | **新增 Q34**（主 session 依授權裁定 2026-12-23） |
 | [#1169](https://github.com/label-suite/label-suite/issues/1169) | 2026-12-22 | 頁首、§規格 › 八種輸出類型各自的主指標與門檻（兩張表的表頭，新增第 14–16 條）、§規格 › 標記員風險評估（第 3、4 條）、§資料欄位（門檻）、§卡控機制、§驗收標準（改寫 S78–S81、S85 的 Given，新增 S191–S197）、§待釐清、§已確認決議；清掉上一輪（#1026）的變更標示 | 達標與高風險只寫「該型別的門檻」，沒有寫負責人填過目標門檻時用哪一個，門檻列只寫固定的數字；風險評估的四個數字可以在任務設定覆寫 | 達標與高風險都用生效門檻（有填用填的，沒填用預設），門檻列也顯示這個值，參考線不受影響；四個風險數字是平台固定值，任務設定只能改目標門檻 | **新增 Q31–Q33**（維護者裁定 2026-12-22） |
@@ -1923,7 +1927,7 @@ Q12 依本頁來源的已拍板條文（`spec-migration.mdx` 通則步驟 4 的*
 :::
 
 :::tip{title="兩個分頁各一道權限，那沒有「看品質分析」的人進來會看到什麼？" collapsible}
-他進得來，統計總覽照常可讀，切到品質監控時**那一個分頁的資料讀取被拒絕**<mark>，畫面寫 `無法檢視此分頁`</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup>。擋的是分頁的資料，不是整頁——因為能不能進這一頁是任務角色決定的，而兩道分頁權限是那一格之內的細化。上線初期種子設定把兩道權限都開給專案負責人，所以實際上不會有人只拿到一半。
+他進得來，統計總覽照常可讀，切到品質監控時**那一個分頁的資料讀取被拒絕**<mark>，畫面寫 `無法檢視此分頁`</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup>。擋的是分頁的資料，不是整頁——因為能不能進這一頁是任務角色決定的，而兩道分頁權限是那一格之內的細化。上線初期種子設定把兩道權限都開給專案負責人，所以實際上不會有人只拿到一半。<mark>平台把兩道都關掉時，他還是進得來，但兩個分頁都讀不到，畫面也就不寫「另一個分頁仍可查看」。</mark><sup>[#1251](https://github.com/label-suite/label-suite/issues/1251)</sup>
 :::
 
 ## 附錄：舊編號對照
