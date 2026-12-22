@@ -371,7 +371,7 @@ CI SHALL 在 `changes` 的 `e2e` 輸出為 `true`，或 `changes` 沒有成功�
 
 ### Requirement: e2e 分份平行執行且不漏測試
 
-CI SHALL 把 e2e 旅程分成多份平行執行，每一份 MUST 有自己的後端與 SQLite 資料庫；會改全域權限矩陣的專案 MUST 自成一份，依設定檔的相依順序執行。靜態檢查、樣式比對與範例任務的瀏覽器測試 SHALL 只執行一次。名為 `e2e` 的檢查 SHALL 只在上述工作全部成功、且各份實際執行的測試合起來等於全部測試清單時通過；`setup` 以外的測試 MUST 剛好由一份執行。只有 `changes` 成功且 `e2e` 輸出為 `false` 時，這個檢查才 SHALL 被略過。一份失敗 MUST NOT 取消其他份，失敗的每一份 SHALL 以各自的名稱上傳報告。
+CI SHALL 把 e2e 旅程分成多份平行執行，每一份 MUST 有自己的後端與 SQLite 資料庫；會改全域權限矩陣的專案 MUST 自成一份，依設定檔的相依順序執行。靜態檢查、樣式比對與範例任務的瀏覽器測試 SHALL 只執行一次。名為 `e2e` 的檢查 SHALL 只在上述工作全部成功、且各份實際執行的測試合起來等於全部測試清單時通過；`setup` MUST 在每一份都執行，其他測試 MUST 剛好由一份執行。只有 `changes` 成功且 `e2e` 輸出為 `false` 時，這個檢查才 SHALL 被略過。一份失敗 MUST NOT 取消其他份，失敗的每一份 SHALL 以各自的名稱上傳報告。
 
 來源：Issue #1165；ADR-003 D1；testing-agent-rules T8；agent-hook-contract §H7。
 
@@ -389,6 +389,11 @@ CI SHALL 把 e2e 旅程分成多份平行執行，每一份 MUST 有自己的後
 
 - **WHEN** `setup` 以外的一個測試在兩份都有結果
 - **THEN** `e2e` 檢查失敗，輸出列出那個測試與份數
+
+#### Scenario: 有一份沒有執行 setup 時 e2e 檢查失敗
+
+- **WHEN** 各份都成功，但其中一份的結果裡沒有執行 `setup`
+- **THEN** `e2e` 檢查失敗，輸出指出是哪一份
 
 #### Scenario: 多份同時失敗時報告不互相覆蓋
 

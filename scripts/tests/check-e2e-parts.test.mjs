@@ -92,6 +92,18 @@ test("fails when a test other than setup ran in two parts", () => {
   assert.match(output, /run by 2 parts: .*one/);
 });
 
+test("fails when a part did not run setup, even though the other parts did", () => {
+  for (const setup of [{}, { "setup/seed": ["skipped"] }]) {
+    const { status, output } = check({
+      1: PART_1,
+      2: { ...setup, "chromium/two": ["passed"] },
+      matrix: PART_3,
+    });
+    assert.equal(status, 1);
+    assert.match(output, /setup not run by 2\.json: \[setup\] .*seed/);
+  }
+});
+
 test("fails when a part ran a test that is not on the list", () => {
   const { status, output } = check({
     1: PART_1,

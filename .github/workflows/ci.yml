@@ -2018,6 +2018,7 @@ jobs:
           node --test \
             scripts/tests/check-coverage.test.mjs \
             scripts/tests/check-critical-coverage.test.mjs \
+            scripts/tests/check-e2e-parts.test.mjs \
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \
             scripts/tests/ci-changed-paths.test.mjs \
@@ -2058,6 +2059,7 @@ jobs:
           node --test \
             scripts/tests/check-coverage.test.mjs \
             scripts/tests/check-critical-coverage.test.mjs \
+            scripts/tests/check-e2e-parts.test.mjs \
             scripts/tests/check-junit-skips.test.mjs \
             scripts/tests/check-security-headers.test.mjs \
             scripts/tests/ci-changed-paths.test.mjs \

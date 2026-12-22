@@ -7,7 +7,7 @@
 // Both sides are Playwright JSON reports: <list.json> comes from
 // `playwright test --list`, and the directory holds one report per part. A test
 // ran when it has a result other than "skipped", so a test nobody ran, or one
-// that skipped itself, fails the check. The setup project runs once in every
+// that skipped itself, fails the check. The setup project must run in every
 // part, because each part has its own database; no other test may run twice.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,15 +34,19 @@ if (!listPath || !partsDirectory) {
 }
 
 const listed = new Map(testsOf(listPath).map((test) => [test.name, test]));
+const setupNames = [...listed.values()].filter((test) => test.setup).map((test) => test.name);
 const timesRun = new Map();
+const problems = [];
 for (const file of readdirSync(partsDirectory).sort()) {
   const ran = testsOf(join(partsDirectory, file)).filter((test) => test.ran);
   console.log(`${file}: ${ran.length} ran`);
   for (const { name } of ran) timesRun.set(name, (timesRun.get(name) ?? 0) + 1);
+  for (const name of setupNames) {
+    if (!ran.some((test) => test.name === name)) problems.push(`setup not run by ${file}: ${name}`);
+  }
 }
 console.log(`All parts: ${listed.size} listed, ${timesRun.size} ran`);
 
-const problems = [];
 if (listed.size === 0) problems.push("the list has no test");
 for (const { name, setup } of listed.values()) {
   const times = timesRun.get(name) ?? 0;
