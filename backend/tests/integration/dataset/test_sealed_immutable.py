@@ -1,11 +1,11 @@
 """Integration tests that a sealed dataset version can never change (dataset-import D5).
 
 Covers 05-03-S37 and S39: every row of the system design's trigger table on both tiers, with
-raw statements that go around the application. The cases differ by tier (only SQLite replaces
-rows, only PostgreSQL truncates), so they are chosen when the tests are collected and nothing
-is skipped. Each refusal is matched by the triggers' own message: a foreign key or a CHECK
-that happens to refuse the same statement would not prove the protection. The PostgreSQL
-races are in ``test_sealed_races.py``.
+raw statements that go around the application. Only SQLite replaces rows, so those cases are
+chosen when the tests are collected and nothing is skipped. Each refusal is matched by the
+triggers' own message: a foreign key or a CHECK that happens to refuse the same statement
+would not prove the protection. PostgreSQL's ``TRUNCATE`` is in ``test_sealed_truncate.py``
+and its races are in ``test_sealed_races.py``.
 """
 
 import uuid
@@ -22,7 +22,6 @@ from sqlalchemy import (
     literal_column,
     select,
     table,
-    text,
     update,
 )
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
@@ -266,18 +265,7 @@ SQLITE_WRITES: dict[str, Case] = {
         insert(DatasetItem).prefix_with("OR REPLACE").values(item_row(sealed.batch_id))
     ),
 }
-POSTGRES_WRITES: dict[str, Case] = {
-    f"truncate {names}": lambda _sealed, _draft, names=names: text(f"TRUNCATE {names}")
-    for names in (
-        "dataset_item_private",
-        "dataset_item, dataset_item_private",
-        "dataset_item CASCADE",
-        "dataset_import_batch CASCADE",
-        "dataset_version CASCADE",
-        "dataset CASCADE",
-    )
-}
-TIER_WRITES = WRITES | (SQLITE_WRITES if ON_SQLITE else POSTGRES_WRITES)
+TIER_WRITES = WRITES | (SQLITE_WRITES if ON_SQLITE else {})
 
 
 async def _sealed_and_draft(engine: AsyncEngine) -> tuple[DatasetRows, DatasetRows]:
@@ -291,9 +279,8 @@ async def test_a_sealed_version_refuses_the_write(dataset_engine: AsyncEngine, n
     """[05-03-S37] 已定版不得原地改, one statement per case; nothing is left changed."""
     sealed, draft = await _sealed_and_draft(dataset_engine)
     before = await read_rows(dataset_engine)
-    match = "dataset tables cannot be truncated" if name.startswith("truncate") else REFUSED
 
-    with pytest.raises(IntegrityError, match=match):
+    with pytest.raises(IntegrityError, match=REFUSED):
         async with dataset_engine.begin() as conn:
             await conn.execute(TIER_WRITES[name](sealed, draft))
 
