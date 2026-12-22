@@ -52,6 +52,7 @@ _SCRUBBED = (
     "PUBLIC_BASE_URL",
     "RESEND_API_BASE_URL",
     "DAILY_JOBS_UTC_TIME",
+    "IAA_STAND_IN_ENABLED",
 )
 _PROBE = """
 from app import worker

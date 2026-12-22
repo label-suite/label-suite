@@ -1102,6 +1102,26 @@ describe("C7: changes and compose", () => {
     );
   });
 
+  test("the static assertions pass IAA_STAND_IN_ENABLED to the Lite backend and worker only, off", () => {
+    // iaa-calculation-interface design D4; spec ci-quality-gates "IAA 替身的設定傳錯時 CI 失敗".
+    const run = stepsOf()[indexes(STATIC)[0]].run;
+    const lines = run.split("\n").filter((line) => line.includes("IAA_STAND_IN_ENABLED"));
+    const forTier = (/** @type {string} */ tier) =>
+      lines.filter((line) => line.includes(`"$RUNNER_TEMP/${tier}.json"`));
+    assert.equal(forTier("lite").length, 1);
+    assert.match(
+      forTier("lite")[0],
+      /select\(\.value\.environment \/\/ \{\} \| has\("IAA_STAND_IN_ENABLED"\)\).*== \{"backend": "false", "worker": "false"\}/,
+    );
+    assert.match(forTier("lite")[0], /::error::lite: [^"]*IAA_STAND_IN_ENABLED[^"]*"; exit 1; \}/);
+    assert.equal(forTier("prod").length, 1);
+    assert.match(
+      forTier("prod")[0],
+      /\[\.services\[\] \| \(\.environment \/\/ \{\}\) \| has\("IAA_STAND_IN_ENABLED"\)\] \| any \| not/,
+    );
+    assert.match(forTier("prod")[0], /::error::prod: [^"]*IAA_STAND_IN_ENABLED[^"]*"; exit 1; \}/);
+  });
+
   test("each tier pings its worker once, after its health check and before its headers", () => {
     const [liteHealth, prodHealth] = indexes(HEALTH);
     for (const [ping, health, headers, down] of [
