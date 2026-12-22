@@ -139,6 +139,9 @@ describe("the three ways to write a threshold", () => {
     [0.8, "0.80"],
     [0.798, "0.798"],
     [1e-7, "0.0000001"],
+    [1e-101, `0.${"0".repeat(100)}1`],
+    [1, "1.00"],
+    [0, "0.00"],
   ])("writes %d whole with at least two decimals in the impact question: %s", (value, text) => {
     expect(formatFullThreshold(value)).toBe(text);
   });
@@ -149,7 +152,12 @@ describe("the three ways to write a threshold", () => {
     [1, "1"],
     [0.755, "0.755"],
     [1e-7, "0.0000001"],
+    [0.798, "0.798"],
+    [0.1, "0.1"],
     [1e-22, "0.0000000000000000000001"],
+    [1.25e-7, "0.000000125"],
+    [1e-101, `0.${"0".repeat(100)}1`],
+    [Number.MIN_VALUE, `0.${"0".repeat(323)}5`],
   ])("writes %d as a plain decimal for the field: %s", (value, text) => {
     expect(thresholdText(value)).toBe(text);
     expect(Number(thresholdText(value))).toBe(value);

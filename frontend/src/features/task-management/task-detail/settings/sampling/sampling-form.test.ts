@@ -140,14 +140,18 @@ describe("samplingPayload", () => {
     ).toEqual([{ outputType: "entity_recognition", targetThreshold: 0.5 }]);
   });
 
-  it("does not send an old threshold of an output type without a default", () => {
+  it("sends a stored target of an output type without a field back as it was, whatever the draft holds", () => {
     const detail = withTargets({ sequence_tagging: 0.7 });
     const base = samplingValuesOf(detail);
 
     expect(
-      samplingPayload(base, base, "r1", fillableTypes(agreementRows(detail, OPTIONS_ZH)))
-        .agreementThresholds,
-    ).toEqual([]);
+      samplingPayload(
+        base,
+        { ...base, thresholds: { sequence_tagging: "x" } },
+        "r1",
+        fillableTypes(agreementRows(detail, OPTIONS_ZH)),
+      ).agreementThresholds,
+    ).toEqual([{ outputType: "sequence_tagging", targetThreshold: 0.7 }]);
   });
 });
 

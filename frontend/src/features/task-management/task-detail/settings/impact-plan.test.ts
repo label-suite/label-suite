@@ -123,6 +123,17 @@ describe("impactRows", () => {
     ]);
   });
 
+  it("never writes a very small target threshold as 0", () => {
+    expect(
+      impactRows(
+        [{ setting: "agreementThreshold", outputType: "a", current: 1e-101, after: 0.8 }],
+        translator("zh-TW"),
+        "zh-TW",
+        nameOf,
+      ),
+    ).toMatchObject([{ current: `0.${"0".repeat(100)}1`, after: "0.80" }]);
+  });
+
   it("names a target threshold in English", () => {
     expect(
       impactRows(

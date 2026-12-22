@@ -108,6 +108,75 @@ describe("useSamplingSave", () => {
     });
   });
 
+  it.each([1e-101, Number.MIN_VALUE, 0.1, 0.798, 1, 0])(
+    "sends an untouched target of %d back as the same number",
+    async (target) => {
+      const sent = samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
+      const { user } = renderSection(
+        <SamplingSection />,
+        withTypes({ entity_recognition: target }),
+      );
+      await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+      expect(threshold("實體辨識")).not.toHaveDisplayValue(/e/);
+
+      await user.click(screen.getByRole("button", { name: "儲存" }));
+
+      await waitFor(() => {
+        expect(sent).toMatchObject([
+          { agreementThresholds: [{ outputType: "entity_recognition", targetThreshold: target }] },
+        ]);
+      });
+    },
+  );
+
+  describe("a stored target of an output type the options know no default for", () => {
+    /** 序列標註 has a target in the settings and no default in the shipped options. */
+    const STORED = withTypes({ sequence_tagging: 0.7, relation_identification: 0.6 });
+
+    it("goes back unchanged when only the sample count changes", async () => {
+      const sent = samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
+      const { user } = renderSection(<SamplingSection />, STORED);
+      await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+      const count = screen.getByLabelText("每回合抽樣筆數");
+      await user.clear(count);
+      await user.type(count, "20");
+
+      await user.click(screen.getByRole("button", { name: "儲存" }));
+
+      await waitFor(() => {
+        expect(sent).toMatchObject([
+          {
+            samplingValue: 20,
+            agreementThresholds: [
+              { outputType: "sequence_tagging", targetThreshold: 0.7 },
+              { outputType: "relation_identification", targetThreshold: 0.6 },
+            ],
+          },
+        ]);
+      });
+    });
+
+    it("shows the failure when the platform no longer takes it, instead of dropping it", async () => {
+      samplingHandler(() =>
+        settingsError(400, "TASK_SETTINGS_INVALID", "CANARY-type", [
+          {
+            field: "agreementThresholds.0.outputType",
+            code: "threshold_not_allowed",
+            location: "body",
+            message: "CANARY-0",
+          },
+        ]),
+      );
+      const { user } = renderSection(<SamplingSection />, STORED);
+      await user.click(screen.getByRole("button", { name: "編輯抽樣設定" }));
+
+      await user.click(screen.getByRole("button", { name: "儲存" }));
+
+      expect(await screen.findByText(/^儲存失敗，變更都沒有生效。/)).toBeInTheDocument();
+      expect(threshold("關係識別")).toHaveValue("0.6");
+    });
+  });
+
   it("shows every wrong field at once with focus on the first and sends nothing", async () => {
     const sent = samplingHandler(() => HttpResponse.json(settingsBody(SAVED)));
     const { user } = renderSection(<SamplingSection />, withTypes());

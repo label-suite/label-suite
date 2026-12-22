@@ -126,8 +126,12 @@ export function hasSamplingErrors(errors: SamplingErrors): boolean {
 /**
  * The save's body; turning isolation off carries the confirmation the screen
  * asked for (spec task-settings 「在抽樣設定關掉資料隔離先在畫面上確認」). The
- * thresholds replace the whole stored set, so every filled one of `fillable` is
- * listed, in that order; an unfilled output type is left out, never `null`.
+ * thresholds replace the whole stored set, so the list starts from every target
+ * stored when the edit began and only a field of `fillable` can change one.
+ * `fillable` comes from the options, which may be older than the settings: a
+ * target without a field goes back as it was, and the platform's refusal, if
+ * any, is shown instead of the target being dropped. An unfilled output type is
+ * left out, never `null`.
  */
 export function samplingPayload(
   base: SamplingValues,
@@ -141,10 +145,13 @@ export function samplingPayload(
     minAnnotators: Number(draft.minAnnotators.trim()),
     isolationEnabled: draft.isolationEnabled,
     confirmIsolationOff: base.isolationEnabled && !draft.isolationEnabled,
-    agreementThresholds: fillable.flatMap((outputType) => {
-      const text = (draft.thresholds[outputType] ?? "").trim();
-      return text === "" ? [] : [{ outputType, targetThreshold: Number(text) }];
-    }),
+    agreementThresholds: Object.keys({ ...base.thresholds, ...draft.thresholds }).flatMap(
+      (outputType) => {
+        const { thresholds } = fillable.includes(outputType) ? draft : base;
+        const text = (thresholds[outputType] ?? "").trim();
+        return text === "" ? [] : [{ outputType, targetThreshold: Number(text) }];
+      },
+    ),
   };
 }
 

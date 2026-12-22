@@ -56,25 +56,10 @@ export function fillableTypes(rows: readonly AgreementRow[]): string[] {
   return rows.filter((row) => row.defaultThreshold !== null).map((row) => row.outputType);
 }
 
-/**
- * The most decimals `Intl.NumberFormat` takes. Fewer would write a very small
- * threshold as 0 (design D4).
- */
-const ALL_DECIMALS = 100;
-
-// Thresholds are plain decimals in both languages. `toFixed(2)` is not an
-// option: it writes 0.745 as 0.74 (design D4).
+// `toFixed(2)` is not an option: it writes 0.745 as 0.74 (design D4).
 const TWO_DECIMALS = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
-});
-const AT_LEAST_TWO_DECIMALS = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: ALL_DECIMALS,
-});
-const AS_STORED = new Intl.NumberFormat("en-US", {
-  useGrouping: false,
-  maximumFractionDigits: ALL_DECIMALS,
 });
 
 /** A threshold in the view and in a field's placeholder: two decimals, rounded. */
@@ -82,12 +67,20 @@ export function formatThreshold(value: number): string {
   return TWO_DECIMALS.format(value);
 }
 
-/** A threshold in the impact question: whole, with at least two decimals. */
-export function formatFullThreshold(value: number): string {
-  return AT_LEAST_TWO_DECIMALS.format(value);
+/**
+ * A stored threshold, from 0 to 1, as a field's text: whole, never in
+ * scientific notation. It writes out the exponent of the number's shortest
+ * text, so the text reads back as the same number; `Intl.NumberFormat` stops at
+ * 100 decimals and would write 1e-101 as 0.
+ */
+export function thresholdText(value: number): string {
+  const [mantissa = "", exponent] = String(value).split("e-");
+  if (exponent === undefined) return mantissa;
+  return `0.${"0".repeat(Number(exponent) - 1)}${mantissa.replace(".", "")}`;
 }
 
-/** A stored threshold as a field's text: whole, never in scientific notation. */
-export function thresholdText(value: number): string {
-  return AS_STORED.format(value);
+/** A threshold in the impact question: whole, with at least two decimals. */
+export function formatFullThreshold(value: number): string {
+  const [whole = "", decimals = ""] = thresholdText(value).split(".");
+  return `${whole}.${decimals.padEnd(2, "0")}`;
 }
