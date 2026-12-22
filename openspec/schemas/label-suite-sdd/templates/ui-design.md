@@ -66,7 +66,8 @@ PageName
 ### selector 對照
 
 <!-- 本體是同目錄的 style-map.json，格式見 scripts/compare-prototype-impl.mjs 檔頭；元素、資料色與例外編號只寫在那裡，這裡不重抄。
-     前端還沒有的元素先寫預定的 data-testid 或 role，實作後由 frontend-developer 校正前端的網址、步驟與 selector。
+     前端還沒有的元素先寫預定的 data-testid 或 role，實作後由 frontend-developer 校正前端的網址、步驟、path 與 selector。
+     樣式差異登記在下面兩張例外表時，「區塊」欄寫該元素在 style-map.json 的 name，一字不差，多個以「、」分隔；對不到名稱的例外，腳本不承認。
      對照表沒有受影響的元素（只比版面）時寫「無」。 -->
 
 - 對照檔：`style-map.json`
