@@ -79,6 +79,6 @@
 | `task-management/task-new`（交付包未列） | 同上，`TOAST_DURATIONS`（`task-new.html:882`）→ G-39 |
 | `task-management/task-detail`（交付包未列） | 同上，`TOAST_DURATIONS`（`task-detail.html:14000`）→ G-39 |
 | `annotation/annotation-workspace`（`#state-submitted-next`；其他操作交付包未列） | 本頁的 `.toast*`（`annotation-workspace.html:1018`–`:1062`，`.toast-container` 帶 `aria-live="polite"`，`:1362`；`#toast` 在 `:1364`）；`TOAST_DURATIONS`（`annotation-workspace.config.js:464`–`:482`）依類型 3000／5000／8000／不自動關，符合 UXC-07 |
-| `dataset/dataset-analysis-list#param-invalid-task`（另有點列時的 info，交付包未列） | 本頁的 `.toast*`（`dataset-analysis-list.html:154`–`:198`，`aria-live="polite"`，`:332`）；`TOAST_DURATIONS`（`dataset-analysis-list.js:25`）照 UXC-07 |
+| `dataset/dataset-analysis-list#param-invalid-task` | 本頁的 `.toast*`（`dataset-analysis-list.html:173`–`:217`，`aria-live="polite"`，`:353`）；`TOAST_DURATIONS`（`dataset-analysis-list.js:25`）照 UXC-07 |
 
 `profile.html` 用的是它自己 `<style>` 裡的 toast，不是載入正典——全 prototype 沒有 `shared/toast.css`。另有 8 個頁面各自有 `id="toast"`（b2 六個、b3 一個、b4 一個），八個都已核對（見上表）→ `../design-gaps.md` G-10。b4 的 `dataset-analysis-detail` 原本也有 `.toast*` 樣式與 `#toast`，但沒有任何程式顯示它；#423 已刪掉 → G-55。
