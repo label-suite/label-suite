@@ -258,27 +258,18 @@ class TaskRepository:
         )
         return TaskPage(rows=rows, total=total or 0)
 
-    async def archive_draft(
-        self,
-        task_id: uuid.UUID,
-        actor_id: uuid.UUID,
-        now: datetime,
-        *,
-        leader_user_id: uuid.UUID | None,
-    ) -> bool:
+    async def archive_draft(self, task_id: uuid.UUID, actor_id: uuid.UUID, now: datetime) -> bool:
         """Archive the task in one conditional ``UPDATE`` when it is an open draft.
 
-        The decision and the write are one statement, so a task pushed on or a leader
-        removed in between is never archived. ``archived_at`` and ``updated_at`` become
-        ``now`` and ``archived_by_user_id`` becomes ``actor_id``.
+        The status and the write are one statement, so a task pushed on in between is never
+        archived. Who may archive it is not asked here: the caller locked the task for them
+        first (``lock_task``). ``archived_at`` and ``updated_at`` become ``now`` and
+        ``archived_by_user_id`` becomes ``actor_id``.
 
         Args:
             task_id: The task.
             actor_id: The account recorded as archiving it.
             now: The archive time.
-            leader_user_id: When given, the task must also have this account as an
-                effective project leader (``active_membership``); ``None`` for a system
-                administrator, who is decided by the system role alone.
 
         Returns:
             Whether one row was archived.
@@ -286,18 +277,9 @@ class TaskRepository:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
         """
-        conditions = [Task.id == task_id, Task.status == "draft", Task.archived_at.is_(None)]
-        if leader_user_id is not None:
-            conditions.append(
-                exists().where(
-                    TaskMembership.task_id == Task.id,
-                    TaskMembership.task_role == "project_leader",
-                    active_membership(leader_user_id),
-                )
-            )
         result = await self._session.execute(
             update(Task)
-            .where(*conditions)
+            .where(Task.id == task_id, Task.status == "draft", Task.archived_at.is_(None))
             .values(archived_at=now, archived_by_user_id=actor_id, updated_at=now)
             .execution_options(synchronize_session=False)
         )
