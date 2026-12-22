@@ -9,6 +9,7 @@ from typing import Any, Literal
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from sqlalchemy import MetaData
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
 from sqlalchemy.dialects.sqlite.dml import Insert as SQLiteInsert
@@ -284,8 +285,13 @@ def test_is_core_session_sends_no_statement() -> None:
 
 
 class _InsertTarget(Base):
-    """A throwaway mapped class for the ``dialect_insert`` tests."""
+    """A throwaway mapped class for the ``dialect_insert`` tests.
 
+    Its own ``MetaData`` keeps the table out of the shared one, which the schema drift and
+    comment tests compare with the migrations in the same process.
+    """
+
+    metadata = MetaData()
     __tablename__ = "dialect_insert_target"
 
     id: Mapped[int] = mapped_column(primary_key=True)
