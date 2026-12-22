@@ -178,7 +178,7 @@ test.describe("who sees which tabs", () => {
     expect(await tabNames(page)).toEqual([...ALL_TABS]);
     const card = nextStep(page);
     await expect(card.getByRole("button", { name: "新增試標回合 R1", exact: true })).toBeVisible();
-    await expect(card.getByText("推進操作尚未開放")).toBeVisible();
+    await expect(card.getByText("這個動作需要", { exact: true })).toBeVisible();
     await expect(card.getByText("只有專案負責人能操作")).toHaveCount(0);
     await selectTab(page, "成員管理");
     await expect(
@@ -547,12 +547,27 @@ test.describe("the overview", () => {
     expect(dots).toEqual(colors);
   });
 
-  test("[03-03-S21] 概覽顯示下一步該做什麼 (the card half: the conditions wait for #768)", async ({
+  test("[03-03-S21] 概覽顯示下一步該做什麼 (the draft's conditions and the pools while waiting; people, IAA, reminders and the other statuses wait for #1147)", async ({
     page,
   }) => {
-    const { task } = await signedInWith(page, ["project_leader"], "waiting_iaa_confirmation");
+    const task = await leaderOfReadyTask(page, 20);
     await openDetail(page, task.id, task.name);
     const card = nextStep(page);
+
+    await expect(card.getByRole("button")).toHaveText(["新增試標回合 R1"]);
+    await expect(card.getByRole("button")).toBeEnabled();
+    await expect(card.getByTestId("condition-group-title")).toHaveText(["這個動作需要", "提醒"]);
+    await expect(card.getByRole("listitem")).toHaveText([
+      "已滿足 正式標記池有剩餘 剩餘 80 筆",
+      "已滿足 啟用中標記者 ≥ 2 目前 2 位",
+      "已滿足 啟用中審核員 ≥ 1 目前 2 位",
+      "提醒 IAA 提醒 第一回合結束後才會計算，不阻擋發布",
+    ]);
+    await expect(card.getByText(/尚未開放/)).toHaveCount(0);
+
+    await publishRound(page, task.id);
+    finishRound(task.id);
+    await page.reload();
 
     const heading = card.getByRole("heading", {
       level: 3,
@@ -563,16 +578,18 @@ test.describe("the overview", () => {
       card.getByText("依最新回合的結果，選擇開始正式標記，或再新增一個試標回合。"),
     ).toBeVisible();
     const buttons = card.getByRole("button");
-    expect(await buttons.allInnerTexts()).toEqual(["開始正式標記", "新增試標回合", "退回草稿"]);
+    await expect(buttons).toHaveText(["開始正式標記", "新增試標回合 R2", "退回草稿"]);
     await expect(buttons.nth(0)).toHaveAttribute("data-variant", "cta");
     await expect(buttons.nth(2)).not.toHaveAttribute("data-variant", "cta");
-    for (const button of await buttons.all()) {
-      await expect(button).toBeDisabled();
-      await expect(button).toHaveAccessibleDescription("推進操作尚未開放");
-    }
-    const left = await boxOf(heading);
-    expect((await boxOf(buttons.nth(0))).x).toBeGreaterThan(left.x);
-    await expect(card.getByText("這個動作需要的條件尚未開放。")).toBeVisible();
+    await expect(buttons.nth(0)).toBeEnabled();
+    await expect(buttons.nth(1)).toBeEnabled();
+    await expect(buttons.nth(2)).toBeDisabled();
+    await expect(buttons.nth(2)).toHaveAccessibleDescription("退回草稿尚未開放");
+    expect((await boxOf(buttons.nth(0))).x).toBeGreaterThan((await boxOf(heading)).x);
+    await expect(card.getByRole("listitem")).toHaveText([
+      "已滿足 正式標記池有剩餘 剩餘 80 筆",
+      "已滿足 抽樣後正式標記池仍有剩餘 剩餘 60 筆",
+    ]);
   });
 
   test("[03-03-S57] 已完成任務的下一步卡片", async ({ page }) => {
@@ -604,7 +621,7 @@ test.describe("the overview", () => {
     const buttons = card.getByRole("button");
     await expect(buttons).toHaveText([
       "開始正式標記（唯讀）",
-      "新增試標回合（唯讀）",
+      "新增試標回合 R1（唯讀）",
       "退回草稿（唯讀）",
     ]);
     for (const button of await buttons.all()) {
@@ -782,7 +799,7 @@ test.describe("loading and widths", () => {
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeVisible();
       await expect(button).toBeDisabled();
-      await expect(nextStep(page).getByText("推進操作尚未開放")).toBeVisible();
+      await expect(button).toHaveAccessibleDescription(/這個任務還沒有資料集/);
       await expectNoSideScroll(page);
       await expectNoOverlap([title(page), breadcrumb(page), tabRow(page)]);
       expect(page.url()).toContain(DETAIL_PATH);
