@@ -1,0 +1,608 @@
+{
+  "views": [
+    {
+      "name": "任務詳情 整合預覽",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T010&task_role=project_leader&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "button:visible:text-is('編輯')"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "button:text-is('標記設定')"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          },
+          {
+            "dblclick": "[data-testid=sequence-source-text]"
+          },
+          {
+            "click": "button[aria-pressed]:text-is('DISE')"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "整合預覽白底框",
+          "prototype": ".preview-unified",
+          "frontend": "[data-preview=entity_relation]"
+        },
+        {
+          "name": "整合預覽原文塊",
+          "prototype": ".preview-unified >> .absa-preview-text",
+          "frontend": "[data-preview=entity_relation] >> [data-testid=sequence-source-text]"
+        },
+        {
+          "name": "作答 chip",
+          "prototype": ".chip:text-is('BODY')",
+          "frontend": "button[aria-pressed]:text-is('BODY')",
+          "dataColors": ["border-color", "color"],
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "border-radius": "8px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "清單列",
+          "prototype": "[data-testid=entity-list-row] >> nth=0",
+          "frontend": "li:has([style*='--badge-color']) >> nth=0",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "border-radius": "8px"
+              }
+            },
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "清單類型徽章",
+          "prototype": "[data-testid=entity-list-row] >> nth=0 >> span >> nth=0",
+          "frontend": "li:has([style*='--badge-color']) >> nth=0 >> span >> nth=0",
+          "dataColors": ["background-color"],
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "清單文字",
+          "prototype": "[data-testid=entity-list-row] >> nth=0 >> span >> nth=1",
+          "frontend": "li:has([style*='--badge-color']) >> nth=0 >> span >> nth=1",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "清單位置",
+          "prototype": "[data-testid=entity-list-row] >> nth=0 >> span >> nth=2",
+          "frontend": "li:has([style*='--badge-color']) >> nth=0 >> span >> nth=2",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "清單刪除鈕",
+          "prototype": "[data-testid=entity-list-row] >> nth=0 >> button",
+          "frontend": "li:has([style*='--badge-color']) >> nth=0 >> button",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 整合預覽（手機）",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T010&task_role=project_leader&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "button:visible:text-is('編輯')"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "button:text-is('標記設定')"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          },
+          {
+            "dblclick": "[data-testid=sequence-source-text]"
+          },
+          {
+            "click": "button[aria-pressed]:text-is('DISE')"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "整合預覽白底框",
+          "prototype": ".preview-unified",
+          "frontend": "[data-preview=entity_relation]"
+        },
+        {
+          "name": "整合預覽原文塊",
+          "prototype": ".preview-unified >> .absa-preview-text",
+          "frontend": "[data-preview=entity_relation] >> [data-testid=sequence-source-text]"
+        },
+        {
+          "name": "清單列",
+          "prototype": "[data-testid=entity-list-row] >> nth=0",
+          "frontend": "li:has([style*='--badge-color']) >> nth=0",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "border-radius": "8px"
+              }
+            },
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "清單刪除鈕",
+          "prototype": "[data-testid=entity-list-row] >> nth=0 >> button",
+          "frontend": "li:has([style*='--badge-color']) >> nth=0 >> button",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 序列標註",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T006&task_role=project_leader&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "button:visible:text-is('編輯')"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] sequence-tagging']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "button:text-is('標記設定')"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          },
+          {
+            "dblclick": "[data-testid=sequence-source-text]"
+          },
+          {
+            "click": "[data-testid=sequence-label-option] >> nth=0"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "序列標註原文塊",
+          "prototype": "[data-testid=sequence-source-text]",
+          "frontend": "[data-testid=sequence-source-text]"
+        },
+        {
+          "name": "作答 chip（序列標註）",
+          "prototype": "[data-testid=sequence-label-option] >> nth=0",
+          "frontend": "[data-testid=sequence-label-option] >> nth=0",
+          "dataColors": ["border-color", "color"],
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "border-radius": "8px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "清單刪除鈕（序列標註）",
+          "prototype": "[data-testid=sequence-span-item] >> nth=0 >> button",
+          "frontend": "li:has([style*='--badge-color']) >> nth=0 >> button",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 實體辨識",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T007&task_role=project_leader&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "button:visible:text-is('編輯')"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] entity-recognition']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "button:text-is('標記設定')"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "實體辨識原文塊",
+          "prototype": ".absa-preview-text",
+          "frontend": "[data-testid=sequence-source-text]"
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 關係識別",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T008&task_role=project_leader&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "button:visible:text-is('編輯')"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] relation-identification']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "button:text-is('標記設定')"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "關係識別原文塊",
+          "prototype": ".absa-preview-text",
+          "frontend": "[data-preview] p.leading-loose"
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 整合預覽（三元組）",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T010&task_role=project_leader&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "button:visible:text-is('編輯')"
+          },
+          {
+            "dblclick": ".absa-span-highlight >> nth=5"
+          },
+          {
+            "click": "button:visible:text-is('E1/Arg1')"
+          },
+          {
+            "dblclick": ".absa-span-highlight >> nth=5"
+          },
+          {
+            "click": "button:visible:text-is('Relation')"
+          },
+          {
+            "dblclick": ".absa-span-highlight >> nth=5"
+          },
+          {
+            "click": "button:visible:text-is('E2/Arg2')"
+          },
+          {
+            "click": "button:visible:text-is('E2/Arg2') >> xpath=../button[last()]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] medical-ner-re']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "button:text-is('標記設定')"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          },
+          {
+            "dblclick": "[data-testid=sequence-source-text]"
+          },
+          {
+            "click": "button[aria-pressed]:text-is('DISE')"
+          },
+          {
+            "dblclick": "[data-testid=sequence-source-text]"
+          },
+          {
+            "click": "button:visible:text-is('E1/Arg1')"
+          },
+          {
+            "dblclick": "[data-testid=sequence-source-text]"
+          },
+          {
+            "click": "button:visible:text-is('Relation')"
+          },
+          {
+            "dblclick": "[data-testid=sequence-source-text]"
+          },
+          {
+            "click": "button:visible:text-is('E2/Arg2')"
+          },
+          {
+            "click": "button:visible:text-is('E2/Arg2') >> xpath=../button[last()]"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "三元組列",
+          "prototype": "[data-testid=relation-triple-row] >> nth=0",
+          "frontend": "[data-testid=relation-triple-row] >> nth=0"
+        },
+        {
+          "name": "三元組第一個對象",
+          "prototype": "[data-testid=relation-triple-row] >> nth=0 >> span >> nth=1",
+          "frontend": "[data-testid=relation-triple-row] >> nth=0 >> [data-testid=relation-triple-end] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "三元組刪除鈕",
+          "prototype": "[data-testid=relation-triple-row] >> nth=0 >> button:text-is('刪除')",
+          "frontend": "[data-testid=relation-triple-row] >> nth=0 >> button:text-is('刪除')",
+          "exceptions": [
+            {
+              "id": "E3",
+              "properties": {
+                "font-size": "12px"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 項目對小標",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T011&task_role=project_leader&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "button:visible:text-is('編輯')"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] nli']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "button:text-is('標記設定')"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "第一塊小標",
+          "prototype": ".annotation-preview-pair-label >> nth=0",
+          "frontend": "[data-testid=preview-item-name] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E5",
+              "properties": {
+                "font-size": "12px",
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "第二塊小標",
+          "prototype": ".annotation-preview-pair-label >> nth=1",
+          "frontend": "[data-testid=preview-item-name] >> nth=1",
+          "exceptions": [
+            {
+              "id": "E5",
+              "properties": {
+                "font-size": "12px",
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "任務詳情 項目對小標（手機）",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T011&task_role=project_leader&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "button:visible:text-is('編輯')"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] nli']"
+          },
+          {
+            "click": "role=tab[name=/設定/]"
+          },
+          {
+            "click": "button:text-is('標記設定')"
+          },
+          {
+            "click": "button:text-is('編輯')"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "第一塊小標",
+          "prototype": ".annotation-preview-pair-label >> nth=0",
+          "frontend": "[data-testid=preview-item-name] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E5",
+              "properties": {
+                "font-size": "12px",
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "第二塊小標",
+          "prototype": ".annotation-preview-pair-label >> nth=1",
+          "frontend": "[data-testid=preview-item-name] >> nth=1",
+          "exceptions": [
+            {
+              "id": "E5",
+              "properties": {
+                "font-size": "12px",
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

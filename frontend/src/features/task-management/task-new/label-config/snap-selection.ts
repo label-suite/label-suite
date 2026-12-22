@@ -25,7 +25,7 @@ function wordSegments(text: string, locale: string): { index: number; length: nu
   }
 }
 
-/** Where a drag over `text` lands under `unit`; the input is not changed. */
+/** Where a drag over `text` lands under `unit`, in the same text; the input is not changed. */
 export function snapSelection(
   text: string,
   selection: SpanRange,
@@ -41,5 +41,5 @@ export function snapSelection(
     if (segment.index < selection.start && segmentEnd > selection.start) start = segment.index;
     if (segment.index < selection.end && segmentEnd > selection.end) end = segmentEnd;
   }
-  return { start, end };
+  return { ...selection, start, end };
 }

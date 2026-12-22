@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { PrefillFileSummary } from "./dataset/prefill-scan";
 import { prefillLimits } from "./draft-jobs";
 import { prefillProgress, receivePrefill, resetPrefill, startPrefill } from "./draft-prefill";
+import { fileOf } from "./label-config/prefill/prefill.test-helper";
 import { getTaskNewDraft, resetTaskNewDraft } from "./task-new-draft-store";
 import { OPTIONS_ZH } from "./task-new-fixtures.test-helper";
 
@@ -82,6 +83,42 @@ describe("receivePrefill", () => {
     expect(done.prefill).toMatchObject({ progress: 100, jobIds: [], version: 1 });
     expect(done.prefill.plan).not.toBeNull();
     expect(["done", "failed"]).toContain(done.prefill.status);
+  });
+});
+
+describe("receivePrefill: the texts of the chosen input type", () => {
+  const spans = [
+    { segment: 1, start: 0, end: 2, label: "LOC" },
+    { start: 0, end: 2, label: "PER" },
+  ];
+  /** The answer to one record of `spans` under an input type. */
+  function answer(inputTypeKey: string) {
+    const started = startPrefill(
+      { ...getTaskNewDraft(), inputTypeKey, outputTypeKeys: ["sequence_tagging"] },
+      "basis",
+      ["a"],
+      [1],
+    );
+    const summary = fileOf([{ spans }], ["spans"]);
+    return receivePrefill(started, "a", summary, OPTIONS_ZH).prefill.checked;
+  }
+
+  it("checks an item pair's positions by the text they name", () => {
+    const checked = answer("item_pair");
+
+    expect(checked?.accepted?.values).toEqual([["spans", { shape: "spans", value: [spans[0]] }]]);
+    expect(checked?.rejected).toEqual([
+      { column: "spans", segment: null, start: 0, end: 2, reason: "missingSegment" },
+    ]);
+  });
+
+  it("ignores the texts named for a single item", () => {
+    const checked = answer("single_item");
+
+    expect(checked?.rejected).toEqual([]);
+    expect(checked?.accepted?.values).toEqual([
+      ["spans", { shape: "spans", value: spans.map((span) => ({ ...span, segment: null })) }],
+    ]);
   });
 });
 

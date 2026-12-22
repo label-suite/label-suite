@@ -3,13 +3,18 @@
  * 對照「標記設定（編輯）」; spec task-settings 「標記設定的編輯與新增任務第二步同構
  * 且只有一個送出入口」「標記預覽只用範例文本且不取輸出欄位」).
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TaskSettingsDetailData } from "@/api/generated/label-suite.schemas";
 
+import {
+  dragSelect,
+  itemTitles,
+  pairText,
+} from "../../../task-new/label-config/preview/span-previews.test-helper";
 import { taskConfigCatalog } from "../../../task-new/label-config/validate-task-config";
 import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
 import { settingsData } from "../settings-fixtures.test-helper";
@@ -183,5 +188,81 @@ describe("LabelSettingsEditor", () => {
     expect(row).toHaveClass("flex-wrap");
     expect(name?.parentElement).toHaveClass("min-w-28");
     expect(id?.parentElement).not.toBe(row);
+  });
+});
+
+describe("LabelSettingsEditor: an item pair's span previews", () => {
+  const SAMPLE = "台積電董事長魏哲家今天出席台北產業論壇";
+  const ENTITY = {
+    type: "entity_recognition",
+    config: {
+      entities: [{ name: "ORG", color: "#10B981" }],
+      snap_unit: "character",
+      allow_bypass: true,
+    },
+  };
+  const RELATIONS = {
+    type: "relation_identification",
+    config: { relation_types: [], allow_bypass: true },
+  };
+  /** A stored task of `outputs`; an item pair named 問句 and 答句 unless said otherwise. */
+  function taskOf(outputs: { type: string; config: object }[], inputType = "item_pair") {
+    const pair = inputType === "item_pair";
+    return settingsData({
+      categories: ["sequence"],
+      inputType,
+      outputTypes: outputs.map((output) => output.type),
+      fieldRoles: pair ? { question: "input", reply: "input" } : { text: "input" },
+      config: {
+        input_type: inputType,
+        ...(pair ? { item_names: ["問句", "答句"] } : {}),
+        outputs,
+      },
+    });
+  }
+  const unified = () => screen.getByRole("region", { name: "整合預覽" });
+
+  it("項目對任務的預覽畫兩塊: the sample in both, under the stored names, with no error list", () => {
+    renderEditor(taskOf([ENTITY, RELATIONS]));
+
+    expect(within(unified()).getAllByTestId("preview-segment")).toHaveLength(2);
+    expect(itemTitles()).toEqual(["問句", "答句"]);
+    expect([pairText(0).textContent, pairText(1).textContent]).toEqual([SAMPLE, SAMPLE]);
+    expect(screen.queryByTestId("prefill-error-list")).toBeNull();
+  });
+
+  it("marks the second text, listed with its name and position, which a rename follows", async () => {
+    const { user } = renderEditor(taskOf([ENTITY, RELATIONS]));
+    const rows = () =>
+      within(unified())
+        .getAllByRole("listitem")
+        .map((row) => row.textContent);
+
+    dragSelect(pairText(1), 0, 3);
+    await user.click(within(unified()).getByRole("button", { name: "ORG" }));
+    expect(rows()).toEqual(["ORG台積電答句(0, 3)刪除"]);
+    expect(within(pairText(0)).queryByTestId("sequence-span")).toBeNull();
+
+    const name = screen.getByTestId("item-pair-label-input-2");
+    await user.clear(name);
+    await user.type(name, "回答");
+
+    expect(itemTitles()).toEqual(["問句", "回答"]);
+    expect(rows()).toEqual(["ORG台積電回答(0, 3)刪除"]);
+  });
+
+  it("uses relation identification's own sample in both texts when it is used alone", () => {
+    renderEditor(taskOf([RELATIONS]));
+
+    for (const index of [0, 1])
+      expect(pairText(index).textContent).toBe("這是一段範例文本，請依目前設定完成標記。");
+  });
+
+  it("單一項目仍是一塊, without a small title", () => {
+    renderEditor(taskOf([ENTITY, RELATIONS], "single_item"));
+
+    expect(within(unified()).getAllByText(SAMPLE)).toHaveLength(1);
+    expect(screen.queryByTestId("preview-segment")).toBeNull();
+    expect(itemTitles()).toEqual([]);
   });
 });

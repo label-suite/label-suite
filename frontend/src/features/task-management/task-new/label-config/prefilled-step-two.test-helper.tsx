@@ -14,7 +14,7 @@ import { toConfigDocument } from "./config-document";
 import { dataProblemsOf, previewPrefillFrom } from "./draft-preview";
 import { defaultValues, previewRecord } from "./label-config.test-helper";
 import type { OutputSettingsValue } from "./output-config";
-import { checkPrefillPositions, firstInputCell } from "./prefill/check-prefill-positions";
+import { checkPrefillPositions, inputCells } from "./prefill/check-prefill-positions";
 import { mergePrefillSummaries } from "./prefill/merge-prefill";
 import { planPrefill } from "./prefill/plan-prefill";
 import { fileOf, PREFILL_LIMITS } from "./prefill/prefill.test-helper";
@@ -37,6 +37,13 @@ export interface PrefilledStepTwoProps {
   inputType?: string;
 }
 
+/** The input type of a case, as the options describe it. */
+function inputTypeOf(key: string) {
+  const type = OPTIONS_ZH.inputTypes.find((entry) => entry.key === key);
+  if (type === undefined) throw new Error(`no input type ${key}`);
+  return type;
+}
+
 /** The plan and the previews' prefill of a case. */
 function prefillOf({ records, roles, keys, inputType = "single_item" }: PrefilledStepTwoProps) {
   const outputs = Object.keys(roles).filter((column) => roles[column] === "output");
@@ -50,7 +57,11 @@ function prefillOf({ records, roles, keys, inputType = "single_item" }: Prefille
   };
   const plan = planPrefill(merged, draft, CATALOG);
   const record = previewRecord(records[0] ?? {}, roles);
-  const checked = checkPrefillPositions(merged.firstRecord, firstInputCell(record));
+  const checked = checkPrefillPositions(
+    merged.firstRecord,
+    inputTypeOf(inputType).inputFieldCount,
+    inputCells(record),
+  );
   return { plan, record, checked, settings: plan.outputSettings ?? defaults };
 }
 
@@ -58,6 +69,12 @@ function prefillOf({ records, roles, keys, inputType = "single_item" }: Prefille
 export function PrefilledStepTwo(props: PrefilledStepTwoProps) {
   const { keys, inputType = "single_item" } = props;
   const [start] = useState(() => prefillOf(props));
+  const type = inputTypeOf(inputType);
+  // As the page starts them: each input column's name, else the input type's own.
+  const [names, setNames] = useState<string[]>(() => {
+    const inputs = Object.keys(props.roles).filter((column) => props.roles[column] === "input");
+    return (type.itemNameFallbacks ?? []).map((fallback, i) => inputs[i] ?? fallback);
+  });
   const [values, setValues] = useState<Record<string, OutputSettingsValue>>(start.settings);
   const prefill = { plan: start.plan, checked: start.checked, version: 1 };
   const problems = dataProblemsOf({ outputSettings: values, prefill }, CATALOG.declarations);
@@ -65,7 +82,7 @@ export function PrefilledStepTwo(props: PrefilledStepTwoProps) {
     inputTypeKey: inputType,
     outputTypeKeys: keys,
     outputSettings: values,
-    itemNames: [],
+    itemNames: names,
   };
   const conditions = stepTwoConditions({
     prefillReading: false,
@@ -83,7 +100,17 @@ export function PrefilledStepTwo(props: PrefilledStepTwoProps) {
         chosen={chosenOutputTypes(keys, OPTIONS_ZH, values)}
         conditions={conditions}
         record={start.record}
-        inputFieldCount={1}
+        inputFieldCount={type.inputFieldCount}
+        itemNames={
+          type.itemNameFallbacks === null
+            ? null
+            : {
+                names,
+                onChange: (index, name) => {
+                  setNames((current) => current.map((each, i) => (i === index ? name : each)));
+                },
+              }
+        }
         previewPrefill={previewPrefillFrom(prefill, problems)}
         onChange={(outputType, key, value) => {
           setValues((current) => ({

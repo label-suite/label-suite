@@ -83,6 +83,16 @@ describe("MarkedSpanList", () => {
     expect(onDelete.mock.calls).toEqual([[0]]);
   });
 
+  it("兩段同起訖有兩列: rows with the same offsets are both listed, with no duplicate key", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const same = { label: "PER", text: "小明", start: 0, end: 2, color: "var(--data-entity-2)" };
+    render(<MarkedSpanList title="已標記清單" spans={[same, same]} onDelete={vi.fn()} />);
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it("draws neither the list nor its title without a mark", () => {
     const { container } = render(
       <MarkedSpanList title="已標記清單" spans={[]} onDelete={vi.fn()} />,
@@ -103,5 +113,61 @@ describe("MarkedSpanList", () => {
 
     expect(screen.getByText(text)).toHaveClass("truncate", "min-w-0", "flex-1");
     expect(screen.getByRole("list")).toHaveClass("max-h-40", "overflow-y-auto");
+  });
+});
+
+describe("MarkedSpanList: an item pair", () => {
+  const LONG = "n".repeat(100);
+  const same = { label: "PER", text: "小明", start: 0, end: 2, color: "var(--data-entity-2)" };
+  function renderPair(names = ["前提", "假設"]) {
+    const spans = names.map((itemName) => ({ ...same, itemName }));
+    render(<MarkedSpanList title="已標記清單" spans={spans} onDelete={vi.fn()} />);
+  }
+
+  it("兩段同字同起訖時分得出來: the badge, the text, the name, the position and 刪除 in order", () => {
+    renderPair();
+
+    expect(
+      screen
+        .getAllByRole("listitem")
+        .map((row) =>
+          Array.from(row.querySelectorAll("*:not(:has(*))"), (node) => node.textContent),
+        ),
+    ).toEqual([
+      ["PER", "小明", "前提", "(0, 2)", "刪除"],
+      ["PER", "小明", "假設", "(0, 2)", "刪除"],
+    ]);
+  });
+
+  it("writes the name once, whole in the DOM, muted in the label size", () => {
+    renderPair([LONG]);
+
+    const name = screen.getByText(LONG);
+    expect(name).toHaveClass("truncate", "text-(length:--text-label)", "text-muted-foreground");
+    expect(plainClasses(name, /^font-/)).toEqual([]);
+  });
+
+  it("puts the name and position on a second line below 384px, the name at most 96px above", () => {
+    renderPair([LONG]);
+    const name = screen.getByText(LONG);
+
+    expect(screen.getByRole("list")).toHaveClass("@container", "max-h-40", "overflow-y-auto");
+    expect(firstRow()).toHaveClass("grid", "@sm:flex");
+    expect(name.parentElement).toHaveClass("col-span-full", "row-start-2");
+    expect(name).toHaveClass("@sm:max-w-24");
+    expect(plainClasses(name, /^max-w-/)).toEqual([]);
+    expect(screen.getByText("(0, 2)")).toHaveClass("shrink-0", "whitespace-nowrap");
+  });
+
+  it("單一項目的列沒有名稱: the row's elements and classes stay as they were", () => {
+    render(<MarkedSpanList title="已標記清單" spans={SPANS} onDelete={vi.fn()} />);
+
+    expect(screen.getByRole("list").className).toBe(
+      "flex max-h-40 flex-col gap-(--space-xs) overflow-y-auto",
+    );
+    expect(firstRow().className).toBe(
+      "flex items-center gap-(--space-sm) rounded-(--radius-md) bg-surface-subtle px-2.5 py-1 text-(length:--text-caption) leading-(--leading-body-zh)",
+    );
+    expect(firstRow().children).toHaveLength(4);
   });
 });

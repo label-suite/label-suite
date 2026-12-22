@@ -12,7 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
-import type { ResolveEntity, TextSlot, Triple } from "./relation-triples";
+import {
+  placed,
+  type ResolveEntity,
+  slotLabel,
+  type TextSlot,
+  type Triple,
+} from "./relation-triples";
+import { TripleEnd } from "./triple-end";
 
 const SLOTS = ["e1", "rel", "e2"] as const;
 type SlotName = (typeof SLOTS)[number];
@@ -60,7 +67,7 @@ function useRelationBuilder(
     add: () => {
       const { e1, rel, e2 } = draft;
       if (e1 === null || rel === null || e2 === null) return;
-      setTriples([...triples, { e1, rel, e2, type: null }]);
+      setTriples([...triples, { e1, rel: placed(rel), e2, type: null }]);
       setDraft(EMPTY);
     },
     setType: (index: number, type: string) => {
@@ -80,6 +87,8 @@ interface TripleRowProps {
   triple: Triple;
   /** The current semantic types; none hides the type badge and button (S101). */
   types: readonly string[];
+  /** The input texts' names in segment order; null for a single item's. */
+  itemNames: readonly (string | null)[];
   /** Chose a type. */
   onType: (type: string) => void;
   /** Delete the triple. */
@@ -87,7 +96,7 @@ interface TripleRowProps {
 }
 
 /** The 「類型」 menu of a triple: exactly the current semantic types (S102). */
-function TypeMenu({ triple, types, onType }: Omit<TripleRowProps, "onDelete">) {
+function TypeMenu({ triple, types, onType }: Omit<TripleRowProps, "onDelete" | "itemNames">) {
   const { t } = useTranslation("taskNew");
   return (
     <Popover>
@@ -120,7 +129,7 @@ function TypeMenu({ triple, types, onType }: Omit<TripleRowProps, "onDelete">) {
   );
 }
 
-function TripleRow({ triple, types, onType, onDelete }: TripleRowProps) {
+function TripleRow({ triple, types, itemNames, onType, onDelete }: TripleRowProps) {
   const { t } = useTranslation("taskNew");
   return (
     <li
@@ -129,13 +138,11 @@ function TripleRow({ triple, types, onType, onDelete }: TripleRowProps) {
       data-e2={`${String(triple.e2.start)},${String(triple.e2.end)}`}
       className="flex flex-wrap items-center gap-(--space-xs) rounded-(--radius-md) border border-border bg-card px-(--space-sm) py-1 text-(length:--text-label)"
     >
-      <span className="font-semibold text-foreground">{triple.e1.text}</span>
+      <TripleEnd value={placed(triple.e1)} itemNames={itemNames} />
       <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />
-      <span className="rounded-full bg-accent px-2 py-0.5 font-semibold text-accent-foreground">
-        {triple.rel.text}
-      </span>
+      <TripleEnd value={triple.rel} itemNames={itemNames} relation />
       <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />
-      <span className="font-semibold text-foreground">{triple.e2.text}</span>
+      <TripleEnd value={placed(triple.e2)} itemNames={itemNames} />
       {types.length > 0 && triple.type !== null ? (
         <span className="rounded-full bg-success-bg px-2 py-0.5 font-semibold text-success">
           {t("labelConfig.preview.typeBadge", { type: triple.type })}
@@ -151,9 +158,19 @@ function TripleRow({ triple, types, onType, onDelete }: TripleRowProps) {
   );
 }
 
+/** Props of {@link RelationSteps}. */
+interface RelationStepsProps {
+  /** The builder's state. */
+  builder: RelationBuilderState;
+  /** The input texts' names in segment order; null for a single item's. */
+  itemNames: readonly (string | null)[];
+}
+
 /** The three slots, the current selection and the step buttons. */
-function RelationSteps({ builder }: { builder: RelationBuilderState }) {
+function RelationSteps({ builder, itemNames }: RelationStepsProps) {
   const { t } = useTranslation("taskNew");
+  const label = (slot: TextSlot | null, none: string) =>
+    slot === null ? none : slotLabel(slot, itemNames);
   return (
     <>
       <div className="flex flex-wrap items-center gap-(--space-xs) text-(length:--text-label)">
@@ -162,18 +179,18 @@ function RelationSteps({ builder }: { builder: RelationBuilderState }) {
             key={slot}
             data-current={builder.next === slot ? "true" : undefined}
             className={cn(
-              "rounded-(--radius-sm) border bg-card px-2 py-0.5",
+              "min-w-0 rounded-(--radius-sm) border bg-card px-2 py-0.5 [overflow-wrap:anywhere]",
               builder.next === slot ? "border-ring" : "border-border",
             )}
           >
             {t(`labelConfig.preview.slot${SLOT_KEY[slot]}`, {
-              value: builder.draft[slot]?.text ?? t("labelConfig.preview.empty"),
+              value: label(builder.draft[slot], t("labelConfig.preview.empty")),
             })}
           </span>
         ))}
-        <span className="ml-auto text-muted-foreground">
+        <span className="ml-auto min-w-0 [overflow-wrap:anywhere] text-muted-foreground">
           {t("labelConfig.preview.selection", {
-            value: builder.selection?.text ?? t("labelConfig.preview.none"),
+            value: label(builder.selection, t("labelConfig.preview.none")),
           })}
         </span>
       </div>
@@ -216,6 +233,8 @@ export interface RelationBuilderProps {
   types: readonly string[];
   /** The triples to start with: the prefilled ones. */
   initialTriples: readonly Triple[];
+  /** The input texts' names in segment order; null for a single item's. */
+  itemNames: readonly (string | null)[];
   /** The selection on the text above; null before any drag. */
   selection: TextSlot | null;
   /** How E1 and E2 take the selection; the relation slot takes any text. */
@@ -235,6 +254,7 @@ export function RelationBuilder({
   name,
   types,
   initialTriples,
+  itemNames,
   selection,
   resolve,
   refusal,
@@ -249,7 +269,7 @@ export function RelationBuilder({
       <p className="text-(length:--text-meta) text-muted-foreground">
         {t("labelConfig.preview.relationHelp")}
       </p>
-      <RelationSteps builder={builder} />
+      <RelationSteps builder={builder} itemNames={itemNames} />
       {builder.error === null ? null : (
         <p role="alert" className="text-(length:--text-label) text-error">
           {builder.error}
@@ -269,6 +289,7 @@ export function RelationBuilder({
               key={index}
               triple={triple}
               types={types}
+              itemNames={itemNames}
               onType={(type) => {
                 builder.setType(index, type);
               }}

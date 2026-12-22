@@ -307,6 +307,15 @@ export const UNIFIED_PREVIEW = previewPayload("整合預覽", [
   },
 ]);
 
+/** The unified preview of an item pair whose two items are named 問句 and 答句. */
+export const PAIR_UNIFIED_PREVIEW: TaskPayload = {
+  ...UNIFIED_PREVIEW,
+  name: "項目對整合預覽",
+  inputType: "item_pair",
+  config: { ...UNIFIED_PREVIEW.config, input_type: "item_pair", item_names: ["問句", "答句"] },
+  fieldRoles: { question: "input", answer: "input" },
+};
+
 /** Where the API answers, learned from the page's own requests. */
 const origins = new WeakMap<Page, string>();
 

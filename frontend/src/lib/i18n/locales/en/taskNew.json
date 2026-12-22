@@ -204,7 +204,10 @@
       "notEntity": "Selection is not an existing entity — select a highlighted entity",
       "notMarked": "That selection isn't a marked entity. Mark the entity above first.",
       "entityNotice": "{{name}} needs entities already in the dataset. To mark entities yourself, go back to Step 1 and also select {{source}}.",
-      "prefillRejected": "Pre-annotation offset ({{start}}, {{end}}) falls outside the text and was skipped."
+      "prefillRejected": "Pre-annotation offset ({{start}}, {{end}}) falls outside the text and was skipped.",
+      "prefillRejectedInItem": "Pre-annotation offset ({{start}}, {{end}}) in \"{{name}}\" falls outside the text and was skipped.",
+      "prefillRejectedNoSegment": "Pre-annotation offset ({{start}}, {{end}}) does not say which text it belongs to and was skipped.",
+      "prefillRejectedNoSuchSegment": "Pre-annotation offset ({{start}}, {{end}}) refers to a text that does not exist and was skipped."
     },
     "blocker": {
       "required": "Please complete all required fields",
