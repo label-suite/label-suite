@@ -44,7 +44,7 @@ export function SettingsSectionCard({
       className="min-w-0 gap-(--space-md) p-(--space-lg) shadow-none"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-(--space-md) gap-y-(--space-sm)">
-        <h2 className="text-(length:--text-body) font-bold text-foreground">
+        <h2 className="heading-card font-semibold text-foreground">
           {t(`settings.sections.${section}`)}
         </h2>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-(--space-sm)">

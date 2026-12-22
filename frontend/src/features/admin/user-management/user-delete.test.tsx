@@ -142,6 +142,20 @@ describe("the delete confirmation", () => {
     expect(within(dialog).getByRole("button", { name: "關閉" })).toBeInTheDocument();
   });
 
+  it("keeps the shared dialog look at 400px, as the disable confirmation (#1185)", async () => {
+    const user = userEvent.setup();
+    renderUserManagement();
+
+    const dialog = await openDelete(user);
+
+    expect(dialog).toHaveAttribute("data-size", "sm");
+    const header = dialog.querySelector('[data-slot="dialog-header"]');
+    expect(header).toHaveClass("mb-(--space-md)");
+    // The shared line above the actions, with no margin of its own.
+    const footer = dialog.querySelector('[data-slot="dialog-footer"]');
+    expect(footer).toHaveClass("mt-(--space-sm)", "border-t", "pt-(--space-lg)");
+  });
+
   it("reads the same in the English interface", async () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();

@@ -14,6 +14,7 @@
     "color-on-cta": "放在 {color-cta}、{color-primary}、{color-error} 實心底上的文字。淺色主題白字壓 {color-primary} 為 4.47:1，是已裁定接受的例外（brand.md 唯一的對比豁免）。",
     "color-on-ink": "放在 {color-ink} 實心底（`.toast`）上的文字。",
     "color-border": "裝飾用的邊框與分隔線：卡片、表格標頭底線、分隔線、按鈕外框。不用於表單控制項的外框（改用 {color-border-control}）。",
+    "color-overlay": "彈窗（Dialog）後面蓋住整頁的遮罩：黑 50%，並把頁面模糊 4px。側欄（Sheet）用它的 60%（等於黑 30%），不模糊。兩個主題同值，因為遮罩在深色主題也要把頁面壓暗。只當遮罩，不當文字色或表面色。",
     "color-border-control": "表單控制項的外框：輸入框、下拉選單、文字區塊、搜尋框、勾選框，以及長得像欄位的觸發鈕（日期區間、分類選擇），對白底至少 3:1（WCAG 1.4.11）。焦點與錯誤狀態仍用各自的 token。",
     "color-border-muted": "較淡的分隔線（表格列之間）與分頁 hover 底。",
     "color-border-hover": "次要按鈕（`.btn-oauth`、`.btn-icon`、`.btn-language`）hover 時的外框，比 {color-border-control} 淡，只作裝飾；靜止時的外框用 {color-border-control}。",

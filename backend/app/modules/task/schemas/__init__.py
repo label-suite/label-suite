@@ -39,7 +39,19 @@ from app.modules.task.schemas.creation_options import (
     TaskSettingField,
     TextField,
 )
+from app.modules.task.schemas.dataset_lineage import (
+    TaskDatasetLineageData,
+    TaskDatasetSourceData,
+    TaskDatasetVersionData,
+)
 from app.modules.task.schemas.detail import TaskDetailData, TaskViewerData
+from app.modules.task.schemas.lifecycle import (
+    CycleCloseReason,
+    TaskCycleClosureCreate,
+    TaskCycleClosureData,
+    TaskIaaRetryCreate,
+    TaskIaaRetryData,
+)
 from app.modules.task.schemas.listing import (
     MAX_TASK_LIST_LIMIT,
     OutputTypeOption,
@@ -68,6 +80,27 @@ from app.modules.task.schemas.members import (
     TaskReviewAssignmentsData,
     TaskReviewerAssignmentData,
     TaskReviewLoadData,
+)
+from app.modules.task.schemas.overview import (
+    AgreementResult,
+    OutputAgreementStatus,
+    ProgressConditionKey,
+    PublicationConditionKey,
+    RoundIaaStatus,
+    TaskOutputAgreementData,
+    TaskOverviewData,
+    TaskProgressConditionData,
+    TaskPublicationConditionData,
+    TaskPublicationOptionData,
+    TaskRoundAgreementData,
+    TaskRunCycleData,
+    TaskRunProgressData,
+    TaskTrialRoundData,
+)
+from app.modules.task.schemas.publications import (
+    TaskPublicationCreate,
+    TaskPublicationData,
+    TaskRevisionNotes,
 )
 from app.modules.task.schemas.self_service import (
     TaskInvitationAcceptanceCreate,
@@ -108,18 +141,59 @@ from app.modules.task.schemas.settings_sections import (
 )
 from app.modules.task.schemas.task_create import (
     ATTACHMENT_GROUPS,
+    DATASET_FILES,
     FIELD_ROLES_MAX_KEYS,
+    REVIEW_EVIDENCE,
     ROW_SOURCE_MAX_DEPTH,
     AttachmentGroup,
     FieldRole,
+    ReviewOutcome,
     TaskCreateAttachment,
+    TaskCreateDataset,
+    TaskCreateDatasetFile,
+    TaskCreateDatasetFileFields,
     TaskCreatedData,
     TaskCreateFields,
     TaskCreateForm,
+    TaskDatasetClassification,
+    TaskDatasetReview,
     TaskThreadFields,
 )
 
 __all__ = [
+    "AgreementResult",
+    "OutputAgreementStatus",
+    "ProgressConditionKey",
+    "TaskOutputAgreementData",
+    "TaskProgressConditionData",
+    "TaskRoundAgreementData",
+    "TaskRunCycleData",
+    "TaskRunProgressData",
+    "CycleCloseReason",
+    "TaskCycleClosureCreate",
+    "TaskCycleClosureData",
+    "TaskIaaRetryCreate",
+    "TaskIaaRetryData",
+    "TaskDatasetLineageData",
+    "TaskDatasetSourceData",
+    "TaskDatasetVersionData",
+    "DATASET_FILES",
+    "REVIEW_EVIDENCE",
+    "ReviewOutcome",
+    "TaskCreateDataset",
+    "TaskCreateDatasetFile",
+    "TaskCreateDatasetFileFields",
+    "TaskDatasetClassification",
+    "TaskDatasetReview",
+    "PublicationConditionKey",
+    "RoundIaaStatus",
+    "TaskOverviewData",
+    "TaskPublicationConditionData",
+    "TaskPublicationCreate",
+    "TaskPublicationData",
+    "TaskPublicationOptionData",
+    "TaskRevisionNotes",
+    "TaskTrialRoundData",
     "AGREEMENT_THRESHOLDS_MAX_ENTRIES",
     "TaskInvitationAcceptanceCreate",
     "TaskInvitationAcceptanceData",

@@ -40,7 +40,7 @@ export function AuthCard({ label, title, subtitle, titleRef, children }: AuthCar
         <h1
           ref={titleRef}
           tabIndex={titleRef === undefined ? undefined : -1}
-          className="rounded-(--radius-sm) font-(family-name:--font-serif-display) text-(length:--text-h2) leading-tight font-bold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="rounded-(--radius-sm) font-heading text-(length:--text-h2) leading-tight font-bold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           {title}
         </h1>

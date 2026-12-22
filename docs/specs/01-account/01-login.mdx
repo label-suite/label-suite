@@ -4,14 +4,14 @@ description: '所有人用 Email 與密碼登入平台；登入頁同時提供�
 category: '規格書'
 tags: [規格書, 帳號, 已定案]
 createdAt: '2026-11-05'
-updatedAt: '2026-12-07'
+updatedAt: '2026-12-22'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 01-01 登入
 
-:badge[已定案]{variant="success"} :badge[變更 #953]{variant="warning" href="https://github.com/label-suite/label-suite/issues/953"} :badge[帳號]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #960]{variant="warning" href="https://github.com/label-suite/label-suite/issues/960"} :badge[帳號]{variant="neutral"}
 
 > 來源：舊 repo `specs/account/001-login-email-password/spec.md`（43 條，前綴 `email-password`）與 `specs/account/002-login-google-sso/spec.md`（12 條，前綴 `google-sso`），釘在 `singyichen/label-suite@faf83356`，見 `docs/specs/legacy/01-01-login.ids` 的首行
 > 參考畫面：`design/prototype/pages/account/login.html`
@@ -126,6 +126,7 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 9. **已經登入的人直接開登入頁 → 直接前往儀表板，不顯示登入頁**
 10. 這個部署沒有設定寄信服務 → 卡片底部「還沒有帳號？ 前往註冊」整列不顯示，其餘不變（[規格 01-02 §已確認決議](./02-register.mdx#已確認決議) Q10）
 11. 這個部署沒有設定 Google 登入 → 卡片上不顯示「使用 Google 帳號繼續」，也不顯示「或」分隔線，Email 欄成為卡片的第一個控制項，其餘不變（[§已確認決議](#已確認決議) Q10）
+12. <mark>這個部署有設定政策連結時，頁面底部有隱私政策與使用條款的連結；還沒同意目前版本的人登入成功後，或已登入再開這一頁時，先看到同意畫面，不是儀表板。規則都在[規格 07-06](../07-shared/06-policy-consent.mdx#登入後的同意畫面)，本頁寫「進入儀表板」「前往儀表板」的地方都以不需要先同意為前提</mark><sup>[#960](https://github.com/label-suite/label-suite/issues/960)</sup>
 
 - 三個去處都與 PRD §Site Map 一致
 - 「這個部署有沒有設定寄信服務」由部署決定，登入頁、註冊頁與註冊的送出共用同一個判斷；Google 登入不受影響
@@ -241,8 +242,8 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 | 快速連點「使用 Google 帳號繼續」 | 不出現錯誤畫面 |
 | 用 Google 登入，對應的帳號已停用，或原本連結的帳號已被刪除 | 和「沒有對應帳號」是同一句說明，不透露帳號是停用還是已刪除 |
 | 用 Google 登入，平台上已有 Email 相同的既有帳號、Google 回報已驗證 | 自動連結並進入儀表板，不另外顯示通知 |
-| 剛在個人設定把連結更換掉的舊 Google 帳號，它的 Email 與<mark>原本那個帳號的</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup>相同、Google 回報已驗證，用它登入 | 不會自動連結回去；和「沒有對應帳號」是同一句說明，帳號仍連結新的 Google 帳號 |
-| <mark>剛在個人設定把連結更換掉的舊 Google 帳號，它的 Email 與平台上另一個還沒連結 Google 帳號的帳號相同、Google 回報已驗證，用它登入</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | 照第 5 條自動連結到那個帳號並進入平台；原本的帳號仍連結新的 Google 帳號（[規格 01-04 §已確認決議](./04-profile.mdx#已確認決議) Q60） |
+| 剛在個人設定把連結更換掉的舊 Google 帳號，它的 Email 與原本那個帳號的相同、Google 回報已驗證，用它登入 | 不會自動連結回去；和「沒有對應帳號」是同一句說明，帳號仍連結新的 Google 帳號 |
+| 剛在個人設定把連結更換掉的舊 Google 帳號，它的 Email 與平台上另一個還沒連結 Google 帳號的帳號相同、Google 回報已驗證，用它登入 | 照第 5 條自動連結到那個帳號並進入平台；原本的帳號仍連結新的 Google 帳號（[規格 01-04 §已確認決議](./04-profile.mdx#已確認決議) Q60） |
 | 這個部署沒有設定 Google 登入時開啟登入頁 | 沒有 Google 按鈕與「或」分隔線，Email 欄是卡片的第一個控制項；卡片排版不留空洞 |
 | 這個部署沒有設定寄信服務、關閉自行註冊時，用沒有對應帳號的 Google 帳號登入（定義見 [規格 01-05](./05-login-state.mdx#已確認決議) Q18） | 和有設定寄信服務時是同一句說明，不提註冊 |
 | 已連結 Google 的帳號，Google 的 Email 與平台上的 Email 不同 | 照常用 Google 登入進入儀表板；「沒有對應帳號」只看有沒有帳號連結這個 Google 帳號、有沒有 Email 相同的既有帳號 |
@@ -309,7 +310,7 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 | 01-01-S53 | 沒有註冊的 Email 被擋住也是同一句 | 有人用一個沒有註冊的 Email 連續失敗十次 | 第十一次送出 | 錯誤橫幅顯示「登入嘗試次數過多，請 30 分鐘後再試」，和已註冊的 Email 被擋住時一字不差 |
 | 01-01-S54 | 已連結另一個 Google 帳號時不自動連結 | 帳號已連結 Google 帳號乙；Google 帳號甲的 Email 與這個帳號的 Email 相同，Google 回報已驗證，甲沒有連結任何帳號 | 使用者用 Google 帳號甲登入 | 沒有進入平台，顯示「無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。」；帳號仍連結乙，本地密碼與登入狀態都沒有變 |
 | 01-01-S55 | Google 登入自動連結寫稽核紀錄 | 平台上有 Email 相同的既有帳號，Google 回報這個 Email 已驗證，這個帳號還沒連結過 Google | 使用者用這個 Google 帳號登入 | 留下一筆稽核紀錄：操作者是這個帳號、時間、動作是連結、之前的 Google 帳號 Email 是空的、之後是這個 Google 帳號的 Email |
-| 01-01-S56 | 換掉的舊 Google 帳號自動連結到另一個帳號 | <mark>帳號 A 在個人設定把 Google 帳號甲換成乙；帳號 B 的 Email 與甲相同、還沒連結 Google 帳號，Google 回報甲的 Email 已驗證</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>使用者用 Google 帳號甲登入</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> | <mark>甲自動連結到帳號 B，以 B 進入儀表板；帳號 A 仍連結乙</mark><sup>[#953](https://github.com/label-suite/label-suite/issues/953)</sup> |
+| 01-01-S56 | 換掉的舊 Google 帳號自動連結到另一個帳號 | 帳號 A 在個人設定把 Google 帳號甲換成乙；帳號 B 的 Email 與甲相同、還沒連結 Google 帳號，Google 回報甲的 Email 已驗證 | 使用者用 Google 帳號甲登入 | 甲自動連結到帳號 B，以 B 進入儀表板；帳號 A 仍連結乙 |
 
 ## 待釐清
 
@@ -476,6 +477,7 @@ import Spec0101LoginFlow from '@notes/components/spec-01-01-login-flow'
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#960](https://github.com/label-suite/label-suite/issues/960) | 2026-12-22 | 頁首、§規格 › 登入頁（新增第 12 條）；清掉上一輪（#953）的變更標示，內容不變 | 登入成功與已登入的人一律進入儀表板；底部沒有政策連結 | 有設定政策連結時底部有連結；還沒同意的人先看到同意畫面。只加引用，規則在規格 07-06 | 無本頁新決議；依[規格 07-06 §已確認決議](../07-shared/06-policy-consent.mdx#已確認決議) Q6、Q12 |
 | [#953](https://github.com/label-suite/label-suite/issues/953) | 2026-12-07 | 頁首、§業務流程（用 Google 帳號登入 A1、E2，流程圖同步）、§規格 › 用 Google 帳號登入（第 4、5 條）、§卡控機制（改 2 列）、§邊界情況（新增 1 列）、§驗收標準（新增 `01-01-S54`、`01-01-S55`）、§待釐清（題數改為十八題）、§已確認決議（新增 Q18）；清掉上一輪（#942）的變更標示，內容不變。**第二輪（實作規劃中的裁定）**：§邊界情況（改 1 列、新增 1 列）、§驗收標準（新增 `01-01-S56`）；清掉第一輪的變更標示，內容不變 | Email 相同、Google 回報已驗證就自動連結，沒有看那個帳號是否已連結另一個 Google 帳號；自動連結沒有稽核紀錄。**第二輪**：換掉的舊 Google 帳號那一列只寫「Email 與平台上的相同」，沒分是原本的帳號還是另一個帳號 | 自動連結只發生在還沒連結任何 Google 帳號的帳號上；已連結另一個時落在「沒有對應帳號」同一句，所以在個人設定換掉的舊 Google 帳號不能再登入；自動連結寫一筆稽核紀錄，內容依規格 01-04。**第二輪**：與原本帳號相同時不能登入；與另一個還沒連結 Google 的帳號相同、Google 回報已驗證時照第 5 條自動連結到那個帳號 | Q18（維護者裁定 2026-12-07）；稽核紀錄依 [規格 01-04](./04-profile.mdx#已確認決議) Q57；第二輪依 [規格 01-04](./04-profile.mdx#已確認決議) Q60 |
 | [#942](https://github.com/label-suite/label-suite/issues/942) | 2026-12-06 | 頁首、§業務流程（用 Google 帳號登入 E2）、§規格（用 Google 帳號登入 第 4 條）、§卡控機制、§邊界情況、§驗收標準（S28 的 Given）、§已確認決議 Q12 標題；清掉上一輪（#868）的變更標示，內容不變 | 用 Google 登入時「對應的帳號已匿名化」是一條分支；已匿名化的帳號仍連著這個 Google 帳號 | 帳號刪除時一併解除 Google 連結（[規格 06-01](../06-admin/01-user-management.mdx#已確認決議) Q19），被刪除的帳號落在「沒有對應帳號」，那條分支拿掉；說明句與結果不變 | 無新決議（依規格 06-01 Q19） |
 | [#942](https://github.com/label-suite/label-suite/issues/942) | 2026-12-06 | §已確認決議（停用者登入那一題的背景句） | 背景句寫規格 06-01 定了帳號只能停用不能刪除 | PRD 已加入帳號刪除，背景句改成只講停用，刪除連到規格 06-01 Q14 | **無新決議，規則一條未改** |

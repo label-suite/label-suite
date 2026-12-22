@@ -9,7 +9,8 @@ production app with mail configured, also on top of ``audit_db``, where ``resend
 answers the provider's API at the network boundary; ``mail_app`` lets a test reach the
 app it serves. ``work_engine`` is the test database at an empty head, for the annotation
 work schema tests that write rows directly. ``serve_defaults`` serves the harness app with other
-default agreement thresholds registered.
+default agreement thresholds registered; ``serve_source`` serves it with another dataset item
+source, for the faults an imported dataset never has.
 """
 
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping
@@ -22,12 +23,14 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.main import create_app
+from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import (
     AnnotationHistoryEvent,
     AnnotationRecord,
     Submission,
     Task,
     TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskCreationRequest,
     TaskGuidelineVersion,
@@ -41,6 +44,7 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from app.modules.task.output_types import get_output_type_catalog
+from app.modules.task.service.dataset_sources import get_dataset_item_source
 from tests.conftest import run_alembic
 from tests.integration.conftest import clear_accounts, reset_audit_schema
 from tests.support.agreement import catalog_with
@@ -49,6 +53,7 @@ from tests.support.registration import mail_settings, serve
 from tests.support.resend import FakeResend
 
 TASK_TABLES = (
+    TaskAnnotationExclusion,
     AnnotationHistoryEvent,
     AnnotationRecord,
     Submission,
@@ -149,3 +154,16 @@ def serve_defaults(app: FastAPI) -> Iterator[Callable[[Mapping[str, float | None
     yield serve
     # nosemgrep: label-suite-test-dependency-overrides -- T4 catalog is config, swapped here
     app.dependency_overrides.pop(get_output_type_catalog, None)
+
+
+@pytest.fixture
+def serve_source(app: FastAPI) -> Iterator[Callable[[DatasetItemSource], None]]:
+    """Yield a function that serves the app with another dataset item source."""
+
+    def serve(source: DatasetItemSource) -> None:
+        # nosemgrep: label-suite-test-dependency-overrides -- T4 a fault no real dataset has
+        app.dependency_overrides[get_dataset_item_source] = lambda: source
+
+    yield serve
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 a fault no real dataset has
+    app.dependency_overrides.pop(get_dataset_item_source, None)

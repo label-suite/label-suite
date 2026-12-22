@@ -19,7 +19,7 @@ export function OmittedSource({ testId }: OmittedSourceProps) {
     <p
       data-testid={testId}
       data-omitted="true"
-      className="rounded-(--radius-md) border border-border bg-card px-3 py-2 text-(length:--text-caption) text-muted-foreground"
+      className="rounded-(--radius-md) border border-border bg-card px-4 py-3.5 text-(length:--text-caption) text-muted-foreground"
     >
       {t("labelConfig.preview.omitted")}
     </p>
@@ -43,8 +43,10 @@ export interface TypeChipsProps {
 /** A span preview's heading and its row of type chips. */
 export function TypeChips({ title, labels, pressed, onPress, testId }: TypeChipsProps) {
   return (
-    <>
-      <h5 className="text-(length:--text-label) font-semibold text-muted-foreground">{title}</h5>
+    <div className="flex flex-col gap-1.5">
+      <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
+        {title}
+      </h5>
       <div className="flex flex-wrap gap-(--space-sm)">
         {labels.map((label) => (
           <AnswerChip
@@ -60,6 +62,6 @@ export function TypeChips({ title, labels, pressed, onPress, testId }: TypeChips
           </AnswerChip>
         ))}
       </div>
-    </>
+    </div>
   );
 }

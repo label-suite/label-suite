@@ -40,6 +40,13 @@ describe("samplingValuesOf", () => {
     });
   });
 
+  it("starts from the stored sample count, not the latest round's", () => {
+    const base = settingsData();
+    const detail = { ...base, sampling: { ...base.sampling, latestRoundItemCount: 20 } };
+
+    expect(samplingValuesOf(detail).samplingValue).toBe("12");
+  });
+
   it("leaves out a stored target that has no threshold in force", () => {
     expect(
       samplingValuesOf(withTargets({ sequence_tagging: 0.7 })).thresholds.sequence_tagging,

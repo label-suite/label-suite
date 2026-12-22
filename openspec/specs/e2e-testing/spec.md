@@ -359,3 +359,35 @@ e2e 預設跑法自起的後端 SHALL 帶 `IAA_STAND_IN_ENABLED=true`，讓試�
 
 - **WHEN** 以 `E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080` 讀取 e2e 設定檔
 - **THEN** 設定中沒有任何自起的伺服器，也沒有任何地方帶 `IAA_STAND_IN_ENABLED`
+
+### Requirement: e2e 的任務帶真的資料集
+
+需要發布試標的 e2e 旅程 SHALL 用經過同一套匯入與定版寫入的資料集，內容都是編造的；MUST NOT 直接插入資料集的資料列，也 MUST NOT 依賴任何假的資料來源設定。
+
+來源：testing-agent-rules T8；規格 05-03 Q20；ADR-007 D4。
+
+#### Scenario: 準備好的任務可以發布
+
+- **WHEN** 測試準備一個 100 筆、抽樣 20 筆、人數足夠的草稿任務，由畫面發布 R1
+- **THEN** 發布成功，概覽是 `20 / 100`
+
+#### Scenario: 設定檔沒有替身
+
+- **WHEN** 不設與設成 `E2E_TARGET=compose` 各讀一次 e2e 設定檔解析後的環境
+- **THEN** 都沒有 `DATASET_SOURCE_STAND_IN_ENABLED`
+
+### Requirement: 準備任務資料的指令只寫 e2e 自己的資料庫
+
+直接寫入資料庫來準備任務資料的 e2e 指令 SHALL 只接受 e2e 執行目錄底下的 SQLite 檔；環境有 `DATABASE_URL`，或檔案在別處時 SHALL 以錯誤結束、什麼都不寫。這些指令 MUST NOT 是產品的一部分，也 MUST NOT 有對應的端點或環境變數開關。
+
+來源：testing-agent-rules T8；`AGENTS.md` Hard Rule 6。
+
+#### Scenario: 指到別的資料庫時拒絕
+
+- **WHEN** 環境有 `DATABASE_URL`，另一次 SQLite 檔在執行目錄以外，各執行一個準備資料的指令
+- **THEN** 兩次都以非零結束碼與說明結束，指定的資料庫沒有改變
+
+#### Scenario: 產品程式沒有準備資料的指令
+
+- **WHEN** 檢查後端的產品程式與介面描述
+- **THEN** 沒有引用這些指令，也沒有寫入回合完成、提交或排除的測試專用路徑

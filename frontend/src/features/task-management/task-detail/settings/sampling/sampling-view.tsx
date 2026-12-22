@@ -42,13 +42,15 @@ export interface SamplingViewProps {
 
 /**
  * The sampling section's view (ui-design §元件樹 SamplingView; spec
- * task-settings 「抽樣設定的檢視」): the sample count with its small-sample
+ * task-settings 「抽樣設定的檢視」): the sample count (the latest round's once there is one) with its small-sample
  * advice and reset tag, one row per output type with its metric and threshold,
  * the minimum annotators, isolation, and its last change or 「尚無異動」 (W11).
  */
 export function SamplingView({ detail, options }: SamplingViewProps) {
   const { t } = useTranslation("taskDetail");
   const { sampling } = detail;
+  // Once a round exists, what it drew; a draft has no such count and shows the stored value.
+  const sampleCount = sampling.latestRoundItemCount ?? sampling.samplingValue;
   const isolation = (on: boolean) =>
     t(on ? "settings.sampling.isolated" : "settings.sampling.notIsolated");
   const change = sampling.isolationLastChange;
@@ -62,10 +64,10 @@ export function SamplingView({ detail, options }: SamplingViewProps) {
     <SettingsRows>
       <SettingsRow label={t("settings.sampling.rows.samplingValue")} required>
         <span className="inline-flex flex-wrap items-center gap-(--space-sm)">
-          {t("settings.sampling.samplingValue", { n: sampling.samplingValue })}
+          {t("settings.sampling.samplingValue", { n: sampleCount })}
           <SamplingResetTag shown={samplingWasReset(detail)} />
         </span>
-        {sampling.samplingValue < SMALL_SAMPLE ? (
+        {sampleCount < SMALL_SAMPLE ? (
           <span
             data-testid="sampling-small-sample-note"
             className="mt-(--space-xs) block text-(length:--text-label) text-muted-foreground"

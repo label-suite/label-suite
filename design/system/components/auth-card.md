@@ -10,7 +10,7 @@
 
 | 部分 | 必填 | 依據（以 `login.html` 為代表） |
 | :--- | :--- | :--- |
-| `.card`（白底、`--radius-lg`、`--shadow-card`、`padding: 40px 40px 36px`、`max-width: 480px`） | 必填 | `pages/account/login.html:100` |
+| `.card`（白底、`--radius-lg`、`--shadow-card`、`padding: 40px 40px 36px`、`max-width: 480px`） | 必填 | `pages/account/login.html:101` |
 | `.card-header` | 必填 | 五頁皆有 |
 | `.card-logo` | 必填 | 同上 |
 | `.card-title` | 必填 | 同上 |
@@ -49,7 +49,7 @@
 
 ## 樣式出處
 
-五頁各自的 `<style>`，沒有共用檔。代表定義：`design/prototype/pages/account/login.html:98`。
+五頁各自的 `<style>`，沒有共用檔。代表定義：`design/prototype/pages/account/login.html:99`。
 
 ## 可重現樣本
 
@@ -57,7 +57,7 @@
 | :--- | :--- |
 | `account/login#state-default` | 開 `pages/account/login.html` |
 | `account/register#state-default`、`account/forgot-password#state-default`、`account/reset-password#proto-valid`、`account/verify-email#proto-valid` | 同理 |
-| `account/register#sim-no-mail` | 開 `pages/account/register.html?sim_no_mail=1`：卡片照舊，內容換成 [State Panel](state-panel.md) 的說明卡變體（本頁的 `.closed-notice`，`register.html:533`） |
+| `account/register#sim-no-mail` | 開 `pages/account/register.html?sim_no_mail=1`：卡片照舊，內容換成 [State Panel](state-panel.md) 的說明卡變體（本頁的 `.closed-notice`，`register.html:539`） |
 
 ## shadcn 對照
 

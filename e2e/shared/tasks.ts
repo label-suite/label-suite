@@ -38,7 +38,7 @@ const HELPER_ENV: NodeJS.ProcessEnv = Object.fromEntries(
 );
 
 /** Runs one helper command and reads its JSON answer. */
-function runHelper(args: string[]): unknown {
+export function runHelper(args: string[]): unknown {
   const output = execFileSync("uv", ["run", "python", HELPER, ...args], {
     cwd: BACKEND_DIR,
     env: HELPER_ENV,
@@ -237,6 +237,21 @@ export function setTaskStatus(taskId: string, status: TaskStatus): void {
   runHelper(["set-status", "--task", taskId, "--status", status]);
 }
 
+/** One stored change of a task's data isolation. */
+export interface IsolationRecord {
+  /** Isolation before the change. */
+  before: boolean;
+  /** Isolation after it. */
+  after: boolean;
+  /** The fixed reason code. */
+  reason: string;
+}
+
+/** Reads the isolation change records of `taskId`, oldest first; the screen shows only the last. */
+export function isolationRecords(taskId: string): IsolationRecord[] {
+  return runHelper(["isolation-records", "--task", taskId]) as IsolationRecord[];
+}
+
 /** A pending invitation the helper wrote, with its link code. */
 export interface WrittenInvitation {
   /** The invitation's id. */
@@ -289,4 +304,12 @@ export function addInvitation(
   const [written] = addInvitations(taskId, [email], role);
   if (written === undefined) throw new Error("task_db.py wrote no invitation.");
   return written;
+}
+
+/**
+ * Gives `taskId` a sealed dataset of `rows` made-up records, through the application's
+ * own import (shared/task_db.py `add-dataset`), and binds it to the task.
+ */
+export function addDataset(taskId: string, rows: number): void {
+  runHelper(["add-dataset", "--task", taskId, "--rows", String(rows)]);
 }

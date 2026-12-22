@@ -10,6 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../assets/tokens.css" />
+  <link rel="stylesheet" href="../shared/checkbox.css" />
+  <link rel="stylesheet" href="../shared/policy-consent.css" />
   <style>
     /* ── Reset ─────────────────────────────────────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -170,6 +172,7 @@
     .form { display: flex; flex-direction: column; gap: 16px; }
 
     .field { display: flex; flex-direction: column; gap: 6px; }
+    .field[hidden] { display: none; }
 
     label {
       font-size: 14px;
@@ -516,6 +519,9 @@
           <span class="field-error" id="confirmPasswordError" data-testid="confirm-password-error" role="alert"></span>
         </div>
 
+        <!-- 同意勾選框（規格 07-06 §註冊與設定密碼時勾選），內容由 policy-consent.js 產生 -->
+        <div class="field" id="policyField"></div>
+
         <!-- Submit Button -->
         <button type="submit" class="submit-btn" id="submitBtn" data-testid="submit-btn">
           <span id="submitBtnText">建立帳號</span>
@@ -538,6 +544,9 @@
     </div>
   </main>
 
+  <!-- 政策連結（規格 07-06 §常駐連結）：不開放註冊的說明卡也有 -->
+  <footer class="policy-footer" id="policyFooter" data-testid="policy-footer"></footer>
+
   <script src="../shared/sidebar.js"></script>
   <script>
     /* label-suite/label-suite#195（規格 01-01 Q3）：已登入的人直接開這一頁 →
@@ -548,6 +557,7 @@
        就決定，避免閃一下本頁再跳走。 */
     window.LabelSuiteSharedSidebar.redirectIfLoggedIn('../dashboard/dashboard.html');
   </script>
+  <script src="../shared/policy-consent.js"></script>
   <script src="../../assets/analytics.js"></script>
   <script>
     window.LabelSuiteAnalytics.init({
@@ -641,6 +651,8 @@
 
     let lang = window.LabelSuiteSharedSidebar.getStoredLang();
     const getTrackingContext = () => ({ lang });
+    const policyConsent = window.LabelSuitePolicyConsent;
+    const policyAgree = policyConsent.mountCheckbox(document.getElementById('policyField'));
 
     /* label-suite/label-suite#195: the address the verification email went to,
        or null while the form is still editable. Spec 01-02 §驗證信已寄出 clause 3
@@ -704,6 +716,9 @@
       document.getElementById('loginText').textContent            = t.loginText;
       document.getElementById('loginLink').textContent            = t.loginLink;
 
+      policyAgree.paint(nextLang);
+      policyConsent.paintFooter(document.getElementById('policyFooter'), nextLang);
+
       document.querySelector('.navbar-brand').setAttribute('aria-label', t.navAriaLabel);
       document.querySelector('[role="region"]').setAttribute('aria-label', t.cardRegion);
 
@@ -763,6 +778,7 @@
     function clearAllErrors() {
       [['name','nameError'],['email','emailError'],['password','passwordError'],['confirmPassword','confirmPasswordError']]
         .forEach(([i,e]) => clearFieldError(i, e));
+      policyAgree.clearError();
       document.getElementById('errorBanner').classList.remove('visible');
       document.getElementById('successBanner').classList.remove('visible');
     }
@@ -822,7 +838,14 @@
         hasError = true;
       }
 
+      if (policyAgree.isMissing()) {
+        policyAgree.showError(lang, 'notChecked');
+        hasError = true;
+      }
+
       if (hasError) {
+        /* 規格 07-06 §鍵盤與螢幕閱讀器 第 3 條：焦點到第一個有錯的欄位，勾選框排最後。 */
+        document.querySelector('#registerForm input.error').focus();
         window.LabelSuiteAnalytics.track('prototype_register_failed_validation', {
           ...getTrackingContext(),
         });
@@ -844,6 +867,16 @@
       btn.appendChild(spinner);
 
       await new Promise(r => setTimeout(r, 1500));
+
+      /* 規格 07-06 S24：表單開著的時候改版 → 不送出，勾選框變回沒有勾，其餘內容保留。 */
+      if (policyConsent.docs.length && policyConsent.takeSubmitOutcome() === 'changed') {
+        btn.innerHTML = `<span id="submitBtnText">${i18n[lang].submitBtnText}</span>`;
+        btn.disabled = false;
+        policyAgree.box.checked = false;
+        policyAgree.showError(lang, 'justChanged');
+        policyAgree.box.focus();
+        return;
+      }
 
       /* ── The verification email was sent ─────────────────────
          label-suite/label-suite#195 (spec 01-02 Q1, maintainer 2026-11-09):
@@ -867,6 +900,7 @@
       ['name','email','password','confirmPassword'].forEach(id => {
         document.getElementById(id).disabled = true;
       });
+      policyAgree.box.disabled = true;
 
       /* Not `prototype_register_succeeded`: the account does not exist yet.
          That event now belongs to verify-email.html, where it is created. */

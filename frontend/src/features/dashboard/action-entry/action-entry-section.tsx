@@ -170,7 +170,7 @@ export function ActionEntrySection({
           id={titleId}
           ref={titleRef}
           tabIndex={-1}
-          className="text-(length:--text-body) leading-(--leading-normal) font-semibold text-foreground"
+          className="heading-card font-semibold text-foreground"
         >
           {t("entry.title")}
         </h2>

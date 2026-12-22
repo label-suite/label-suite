@@ -37,6 +37,12 @@ describe("PlatformUserStats", () => {
     ]);
   });
 
+  it("sets the title in the shared card heading at 600 (#1176)", () => {
+    render(<PlatformUserStats />);
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveClass("heading-card", "font-semibold");
+  });
+
   it("puts the demo note as plain visible text in the same block, below the four metrics", () => {
     render(<PlatformUserStats />);
 

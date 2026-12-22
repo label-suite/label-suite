@@ -10,8 +10,12 @@ import { cn } from "@/lib/utils";
  * then the tinted row actions of button.css `.mini-btn-*` (user-management
  * §元件樹 RowActions; task members W4): success, error, info and warning soft
  * fills and a neutral outline; and `error-outline`, the 「刪除」 of a label
- * preview's marked list and triples, unfilled in the prototype. shadcn's
- * `link` is removed on purpose; the gallery's completeness test reads this
+ * preview's marked list and triples, unfilled in the prototype; then the four
+ * of the label settings and preview (issue 1177): `ghost-error` and
+ * `neutral-outline-error`, icon buttons that remove something and turn red
+ * under the pointer, `primary-outline`, a triple's 「類型」, and
+ * `primary-solid`, the relation steps, in the lighter primary of the
+ * prototype and clear when disabled. shadcn's `link` is removed on purpose; the gallery's completeness test reads this
  * array, so a new variant is shown there.
  */
 export const buttonVariantValues = [
@@ -27,16 +31,21 @@ export const buttonVariantValues = [
   "neutral-outline",
   "warning-soft",
   "error-outline",
+  "ghost-error",
+  "neutral-outline-error",
+  "primary-outline",
+  "primary-solid",
 ] as const;
 
 /**
- * Heights 30, 36, 44, 52 and 27px (ui-design.md §用途 → token); `xs` is the
+ * Heights 30, 36, 44, 52, 27 and 34px (ui-design.md §用途 → token); `xs` is the
  * table-row button of button.css `.mini-btn` (30px, 12px semibold text), and
  * `2xs`, the smallest, the 「刪除」 inside a row of a label preview (27px, 12px
  * bold text, 2px 6px inside). It sets its padding as well as its height:
  * with the padding alone a 1.5px border and the line height give 28.6px.
+ * `step` is the relation steps' (34px, 13px semibold text, 4px 12px inside).
  */
-export const buttonSizeValues = ["xs", "sm", "md", "lg", "2xs"] as const;
+export const buttonSizeValues = ["xs", "sm", "md", "lg", "2xs", "step"] as const;
 
 export type ButtonVariant = (typeof buttonVariantValues)[number];
 export type ButtonSize = (typeof buttonSizeValues)[number];
@@ -55,6 +64,12 @@ const variantClasses = {
   "neutral-outline": "border-border bg-card text-foreground hover:border-ring hover:text-primary",
   "warning-soft": "border-warning-border bg-warning-bg text-warning hover:border-warning",
   "error-outline": "border-[1.5px] border-error bg-transparent text-error hover:bg-error-bg",
+  "ghost-error": "text-muted-foreground hover:bg-error-bg hover:text-error",
+  "neutral-outline-error":
+    "border-border bg-card text-foreground hover:border-error hover:bg-error-bg hover:text-error",
+  "primary-outline": "border-[1.5px] border-ring bg-transparent text-primary hover:bg-accent",
+  "primary-solid":
+    "border-[1.5px] border-ring bg-ring text-primary-foreground hover:border-primary hover:bg-primary disabled:bg-transparent disabled:opacity-60 aria-disabled:bg-transparent aria-disabled:opacity-60",
 } satisfies Record<ButtonVariant, string>;
 
 const sizeClasses = {
@@ -64,6 +79,7 @@ const sizeClasses = {
   lg: "h-13 px-6 has-[>svg]:px-4",
   "2xs":
     "h-6.75 gap-(--space-xs) rounded-(--radius-sm) px-1.5 py-0.5 text-(length:--text-label) leading-(--leading-body-zh) font-bold",
+  step: "h-8.5 px-3 py-1 text-(length:--text-meta) leading-(--leading-body-zh) font-semibold",
 } satisfies Record<ButtonSize, string>;
 
 /** Builds a cva variant map from a declared value array, so the array stays the source. */

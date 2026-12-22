@@ -46,7 +46,7 @@ export function ReviewAssignmentPanel({ assignments }: ReviewAssignmentPanelProp
     >
       <div className="flex flex-col gap-(--space-sm) md:flex-row md:items-start md:justify-between md:gap-(--space-md)">
         <div className="flex min-w-0 flex-col gap-(--space-xs)">
-          <h2 id={titleId} className="text-(length:--text-body) font-bold text-foreground">
+          <h2 id={titleId} className="heading-card text-foreground">
             {t("members.review.title")}
           </h2>
           <p className={META}>{t("members.review.note")}</p>

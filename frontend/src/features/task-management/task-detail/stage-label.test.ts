@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { i18n } from "@/lib/i18n";
 
-import { STAGE_STEPS, stageLabelKey, stageOf } from "./stage-label";
+import { STAGE_STEPS, stageLabelKey, stageOf, stageRoundNo } from "./stage-label";
 
 describe("stageOf", () => {
   it.each([
@@ -32,5 +32,21 @@ describe("stageOf", () => {
 
     expect(words).toEqual(["草稿", "試標階段", "試標階段", "正式標記中", "已完成"]);
     expect(STAGE_STEPS).toEqual(["draft", "trial", "official", "completed"]);
+  });
+});
+
+describe("stageRoundNo", () => {
+  it.each([
+    ["draft", null],
+    ["dry_run_in_progress", 2],
+    ["waiting_iaa_confirmation", 2],
+    ["official_run_in_progress", null],
+    ["completed", null],
+  ] as const)("標頭的階段與概覽同源: with a latest R2, %s names %s", (status, expected) => {
+    expect(stageRoundNo(status, 2)).toBe(expected);
+  });
+
+  it("names none before the first round", () => {
+    expect(stageRoundNo("dry_run_in_progress", null)).toBeNull();
   });
 });

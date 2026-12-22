@@ -47,7 +47,7 @@ export function PlatformUserStats({ focusOnMount = false }: PlatformUserStatsPro
             id={titleId}
             ref={titleRef}
             tabIndex={-1}
-            className="text-(length:--text-body) leading-(--leading-normal) font-semibold text-foreground"
+            className="heading-card font-semibold text-foreground"
           >
             {t("stats.title")}
           </h2>

@@ -212,6 +212,7 @@ def _lite_settings(tmp_path: Path, *, eager: bool) -> Settings:
         database_url=None,
         sqlite_path=tmp_path / "app.db",
         auth_secret=SecretStr("s" * 40),
+        dataset_digest_key=SecretStr("d" * 40),
         celery_task_always_eager=eager,
     )
 

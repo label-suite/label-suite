@@ -1,12 +1,12 @@
 ---
 title: ADR-005 前端架構
-description: 前端架構的決定：React 加 Vite 的單頁應用、pages 加 features 的目錄分層、shadcn/ui 當元件庫、design token 寫一層對照、圖示只用 Lucide、onboarding 只做空狀態與情境提示。
+description: 前端架構的決定：React 加 Vite 的單頁應用、pages 加 features 的目錄分層、shadcn/ui 當元件庫、design token 寫一層對照、圖示只用 Lucide、onboarding 只做空狀態與情境提示、路由更新不用 React transitions。
 tags: [adr, frontend, react, shadcn, design-token]
 ---
 
 # ADR-005 前端架構
 
-這份 ADR 管前端用什麼框架、原始碼怎麼分層、元件庫與視覺基準怎麼接、圖示從哪來。型別安全、Hooks、狀態、四種畫面狀態等寫程式的規範不在這裡，見 [frontend-agent-rules.mdx](../rules/frontend-agent-rules.mdx)；API client 與測試位置分別在 [ADR-003 的 D6](003-backend-architecture.mdx#d6-前端-client-用-orval-產生) 與 [ADR-007](007-testing-strategy.mdx)。
+這份 ADR 管前端用什麼框架、原始碼怎麼分層、元件庫與視覺基準怎麼接、圖示從哪來、路由更新用什麼時序。型別安全、Hooks、狀態、四種畫面狀態等寫程式的規範不在這裡，見 [frontend-agent-rules.mdx](../rules/frontend-agent-rules.mdx)；API client 與測試位置分別在 [ADR-003 的 D6](003-backend-architecture.mdx#d6-前端-client-用-orval-產生) 與 [ADR-007](007-testing-strategy.mdx)。
 規則本體在 `AGENTS.md` 與 [frontend-agent-rules.mdx](../rules/frontend-agent-rules.mdx)，落地的做法在 [architecture.mdx 的 §前端](../architecture.mdx#前端)，本文只寫為什麼；衝突時的優先序見 [ADR 索引](index.mdx#衝突時以誰為準)。
 
 ## D1 前端是 React 加 Vite 的單頁應用
@@ -270,6 +270,51 @@ tags: [adr, frontend, react, shadcn, design-token]
 - 要把導覽、步驟式指引或依角色分段的漸進揭露納入範圍
 - `frontend/` 的第一個模組合併之後，使用者在空狀態與情境提示之外反覆需要引導
 
+## D7 路由更新不用 React transitions
+
+### 背景
+
+要決定換頁與改網址參數時，React Router 的狀態更新要不要包進 `React.startTransition`；v7 預設會包，`RouterProvider` 的 `useTransitions` 可以改。
+
+| 限制 | 對選擇的影響 |
+| :--- | :--- |
+| 路由沒有 loader，畫面沒有用 `Suspense`；資料由 TanStack Query 在頁面掛載後才讀 | transitions 主要的好處「換頁時不閃出 Suspense 的替代畫面」用不到；少數延後載入的路由由 router 等模組載入完才換頁，和這個設定無關 |
+| 工作頁籤、任務設定草稿等狀態放在外部 store，用 `useSyncExternalStore` 讀，這種更新一律同步、不能變成 transition | store 先變、網址後變，兩邊會有一段不一致 |
+| 殼層在頁籤與網址不一致時不畫頁面 | transition 進行中看到的是空白內容區，不是舊畫面 |
+| 列表的篩選與頁碼放在網址，一次性標記放在元件狀態 | 標記先清掉、網址還沒變時，effect 會用錯的條件再跑一次 |
+
+### 考慮過的選項
+
+| 選項 | 好處 | 代價 | 結論 |
+| :--- | :--- | :--- | :--- |
+| A 關閉（`useTransitions={false}`） | 網址與元件狀態同一次更新完成，現有頁面的行為不變 | 換頁的渲染不能被中斷；偏離 React Router 的預設，升大版本時要再確認一次 | 採用 |
+| B 用 v7 預設（不設） | 換頁的渲染可以被較急的輸入中斷 | 任務列表切換語言後，超出範圍的頁碼跳回第 1 頁，而不是停在最後一頁，違反規格 03-01-S66；換工作頁籤時內容區先變空白（開發版、CPU 降速 4 倍的試做裡約佔兩成畫格，關閉時沒有）；依賴網址的 effect 都要重新檢查 | 不採用 |
+| C 開啟（`useTransitions`） | B 的好處，加上 `Link` 整段導覽都在 transition 裡，並用 `useOptimistic` 露出導覽中的狀態 | 狀態更新同樣包進 transition，所以 B 的代價都在；導覽中的狀態（`useNavigation`、fetcher）沒有任何畫面在用 | 不採用 |
+
+### 決定
+
+路由更新不包進 `React.startTransition`：正式的 `RouterProvider` 與測試建立的 router 都要設 `useTransitions={false}`。測試要跟正式環境同一個時序，否則測不出網址與狀態不一致的問題。
+
+### 後果
+
+**變容易**
+
+- 改網址參數的同一次更新裡，元件狀態與網址一起生效，effect 不必防備「狀態已變、網址未變」的中間狀態
+- 切換工作頁籤時，頁籤列與頁面一起換
+
+**變困難**
+
+- 頁面首次渲染若很慢，換頁期間畫面會停住，不能先回應其他輸入
+- 每個測試自己建 router 時都要記得加這個設定，目前沒有檢查會抓漏加
+- React Router 官方文件寫明打算在 v8 把 `useTransitions` 的行為改成預設、但多半會保留關閉的選項，升級時要重新確認這個選項還在
+
+### 什麼情況要重新討論
+
+- 要升級到 React Router v8，或 `useTransitions={false}` 被標為棄用
+- 有路由開始用 loader、`Suspense` 或 `use` 讀資料
+- 殼層改成換頁期間保留舊頁面，不再先清空內容區
+- 量測到某一頁換頁時的渲染讓輸入停住超過 200 毫秒，而且拆小元件或減少首次渲染的量解決不了
+
 ## 附錄：來源對照
 
 比對的版本：個人 repo（`singyichen/label-suite`）ADR-004、011、016、030 的現行內容。
@@ -282,12 +327,14 @@ tags: [adr, frontend, react, shadcn, design-token]
 | D4 | [#109 的裁定紀錄](https://github.com/label-suite/label-suite/issues/109#issuecomment-6764207805)（問題、三個選項、裁定、映射前要確認的三件事）；選項 B、C 沒有記錄好處與代價（B 的代價只有「要改寫 shadcn 元件」，出自選項描述）；Artifact 單向出自 [設計交接的 §流程](../workflow/design-handoff.mdx#流程)；本節的重新討論條件是推論，來源沒有記錄；**選項 A 的好處原文是「shadcn 元件一行都不改」，已改寫成相對選項 B 才成立的說法**，見 [§決策紀錄](#決策紀錄) |
 | D5 | 個人 repo ADR-030（Context、Candidates Evaluated 的四個選項、Decision、Consequences、Alternatives Rejected）；例外的範圍見 [frontend-agent-rules.mdx 的 F7](../rules/frontend-agent-rules.mdx#f7-圖示與-svg)；本節的重新討論條件是推論，來源沒有記錄 |
 | D6 | 個人 repo ADR-015（Context 的角色對照與關鍵路徑、Decision 的核心規則與 Initial UX Pattern Set、Consequences、Alternatives Rejected 的四個選項）；範圍的裁定見 [#105 的留言](https://github.com/label-suite/label-suite/issues/105#issuecomment-6755062393)第 5 列：空狀態與情境提示算在範圍內，導覽、步驟式指引與角色導向漸進揭露不做，只記錄結果，沒有記錄理由；「空狀態文案已寫在 18 頁裡的 11 頁」出自同一列；選項 A 是來源的完整策略，好處與代價出自來源的 Consequences；選項 B 至 E 只有被拒絕的理由，好處來源沒有記錄；來源的 Initial UX Pattern Set 的歡迎面板、清單，以及可重開的說明入口、狀態保存、事件追蹤，[#514 的留言](https://github.com/label-suite/label-suite/issues/514#issuecomment-7090015171)（維護者 2026-11-23 裁定）判為本期全部不做，只記錄結果，沒有記錄理由；本節的重新討論條件是推論，來源沒有記錄 |
+| D7 | [#1042](https://github.com/label-suite/label-suite/issues/1042) 的盤點與試做；React Router 的行為出自它安裝版本 7.18.7 的型別說明與 [React Transitions](https://reactrouter.com/explanation/react-transitions)（v8 的打算、`useSyncExternalStore` 的限制也出自這一頁）；`useSyncExternalStore` 在 transition 中的行為見 [React 文件](https://react.dev/reference/react/useSyncExternalStore#caveats)；200 毫秒取自 [INP](https://web.dev/articles/inp) 的「良好」上限；本節的重新討論條件是推論 |
 | — | 個人 repo ADR-011 的其他內容（元件、hook 與服務的檔案樹、狀態管理三層與 Zustand、Dashboard 依角色分派、路由與程式碼分割、i18n 命名空間、barrel file 規則（見下）、任務類型元件的註冊表、Playwright 目錄），不是這份 ADR 的決定：狀態與 barrel 的做法見 [frontend-agent-rules.mdx](../rules/frontend-agent-rules.mdx)，i18n 見 [ADR-003 的 D11](003-backend-architecture.mdx#d11-i18n-分前端與後端兩層)，E2E 位置見 [ADR-007 的 D4](007-testing-strategy.mdx#d4-正式-e2e-放根目錄)；其餘本 repo 沒有採用或決定的部分，不在這裡收；其中 ADR-011（Barrel File Policy）禁止 feature 對外提供 barrel `index.ts`，本 repo 不採用這條，改由 F1 以 `features/<feature>/index.ts` 作為公開邊界，見 [frontend-agent-rules.mdx 的 F1](../rules/frontend-agent-rules.mdx#f1-分層與允許的-import) |
 
 ## 決策紀錄
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-22 | 評估後不採用 transitions，維持 `useTransitions={false}`，並寫明重新討論的條件（[D7](#d7-路由更新不用-react-transitions)）；維護者委託當晚的決定照建議走，由主 session 決定 | 2026-12-11 先關閉 transitions、是否採用另行評估的暫時做法 | [#1042](https://github.com/label-suite/label-suite/issues/1042) |
 | 2026-12-11 | 路由用 React Router v7，沿用資料路由（data mode），路由更新不包進 `React.startTransition`（[D1](#d1-前端是-react-加-vite-的單頁應用)） | D1 的 React Router v6 | [#881](https://github.com/label-suite/label-suite/issues/881) |
 | 2026-11-28 | 語意色（shadcn 對照層）只來自 `tokens.css`；資料色（`--data-*`，角色色、圖表色）另外來自 `data-palette.css`，不進對照層，原語不讀（[D4](#d4-design-token-寫一層對照)） | D4 的「`tokens.css` 是唯一色值來源」字面 | [#722](https://github.com/label-suite/label-suite/issues/722) 的 clarification Q8 補充決議 |
 | 2026-11-23 | onboarding 選項 A 的其餘五個元件（歡迎面板、onboarding 清單、可重開的說明入口、引導狀態保存、事件追蹤）本期全部不做（[D6](#d6-onboarding-只做空狀態與情境提示)） | 原待決第 1 列：這五個元件算「情境提示」還是「導覽、漸進揭露」，裁定沒有逐項對到來源的元件 | [#514 的留言](https://github.com/label-suite/label-suite/issues/514#issuecomment-7090015171) |

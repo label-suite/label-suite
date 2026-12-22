@@ -235,11 +235,7 @@ export function MemberListPanel(props: MemberListPanelProps) {
       className="min-w-0 gap-(--space-md) px-(--space-lg)"
     >
       <div className="flex flex-col gap-(--space-xs)">
-        <h2
-          id={titleId}
-          tabIndex={-1}
-          className="text-(length:--text-body) font-bold text-foreground outline-none"
-        >
+        <h2 id={titleId} tabIndex={-1} className="heading-card text-foreground outline-none">
           {t("members.list.title")}
         </h2>
         <p className="text-(length:--text-meta) text-muted-foreground">

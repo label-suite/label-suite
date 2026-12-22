@@ -23,6 +23,8 @@ import { LabelPreviewPanel } from "./label-preview-panel";
 import { RelationPreview } from "./relation-preview";
 import {
   dragSelect,
+  expectPreviewTitle,
+  gapAround,
   itemTitles,
   PAIR_RECORD,
   pairText,
@@ -178,16 +180,16 @@ describe("RelationPreview", () => {
       remove,
     ]);
     expect(plainClasses(actions, /^items-/)).toEqual(["items-center"]);
-    expect(actions).toHaveClass("ml-auto", "flex", "gap-(--space-xs)");
+    expect(actions).toHaveClass("ml-auto", "flex", "gap-2.5");
   });
 
-  it("樣式修正不改行為: 類型 and the row look as before", () => {
+  it("樣式修正不改行為: 類型 is outlined in the primary colour, as tall as 刪除, in the same row box", () => {
     render(relation(["causes"]));
     const row = screen.getByTestId("relation-triple-row");
     const type = within(row).getByRole("button", { name: "類型" });
 
-    expect(type).toHaveAttribute("data-variant", "outline");
-    expect(type).toHaveAttribute("data-size", "xs");
+    expect(type).toHaveAttribute("data-variant", "primary-outline");
+    expect(type).toHaveAttribute("data-size", "2xs");
     expect(plainClasses(row, /^(?:bg|border|rounded|p[xy]?)(?:-|$)/)).toEqual([
       "bg-card",
       "border",
@@ -500,10 +502,135 @@ describe("RelationPreview: where each element is", () => {
     const row = screen.getByTestId("relation-triple-row");
 
     expect(row).toHaveClass("flex-wrap");
-    for (const end of within(row).getAllByTestId("relation-triple-end"))
-      expect(end).toHaveClass("min-w-0", "[overflow-wrap:anywhere]", "font-semibold");
+    const ends = within(row).getAllByTestId("relation-triple-end");
+    for (const end of ends) expect(end).toHaveClass("min-w-0", "[overflow-wrap:anywhere]");
+    // The relation in the middle is a badge, bolder than the two texts.
+    expect(ends.map((end) => plainClasses(end, /^font-/))).toEqual([
+      ["font-semibold"],
+      ["font-bold"],
+      ["font-semibold"],
+    ]);
     for (const name of within(row).getAllByText(long))
       expect(name).toHaveClass("truncate", "max-w-24", "font-normal");
     expect(within(row).getByText("(0,2)")).toHaveClass("whitespace-nowrap");
+  });
+
+  it("titles the relation part in dark bold text, its help 6px below, the parts of the preview 12px apart", () => {
+    render(relation([]));
+
+    const title = screen.getByRole("heading", { level: 5, name: "關係類型" });
+    expectPreviewTitle(title);
+    expect(gapAround(title)).toEqual(["gap-1.5"]);
+    expect(title.nextElementSibling?.tagName).toBe("P");
+    expectPreviewTitle(screen.getByRole("heading", { level: 5, name: /已建立的三元組/ }));
+    expect(gapAround(document.querySelector("[data-slot='separator']"))).toEqual(["gap-3"]);
+  });
+
+  it("draws the three slots as pills: the filled one tinted, the empty ones clear, the next one's border primary", async () => {
+    render(
+      relation([], triples(SERVICE_TRIPLE), previewRecord({ text: SERVICE }, { text: "input" })),
+    );
+    const slots = () => [/^E1：/, /^Rel：/, /^E2：/].map((name) => screen.getByText(name));
+    const look = (slot: HTMLElement) => ({
+      border: plainClasses(slot, /^border-(?!\[)/),
+      background: plainClasses(slot, /^bg-/),
+      text: plainClasses(slot, /^text-/),
+    });
+    const EMPTY = { background: [], text: ["text-muted-foreground"] };
+
+    expect(slots().map(look)).toEqual([
+      { ...EMPTY, border: ["border-ring"] },
+      { ...EMPTY, border: ["border-border"] },
+      { ...EMPTY, border: ["border-border"] },
+    ]);
+
+    dragSelect(sourceText(SERVICE), 5, 7);
+    await userEvent.setup().click(screen.getByRole("button", { name: "E1/Arg1" }));
+
+    expect(slots().map(look)).toEqual([
+      { background: ["bg-accent"], text: ["text-accent-foreground"], border: ["border-border"] },
+      { ...EMPTY, border: ["border-ring"] },
+      { ...EMPTY, border: ["border-border"] },
+    ]);
+    for (const slot of slots()) {
+      expect(slot).toHaveClass(
+        "rounded-full",
+        "border-[1.5px]",
+        "px-2",
+        "py-0.5",
+        "font-semibold",
+        "leading-(--leading-body-zh)",
+      );
+    }
+    const row = slots()[0]?.parentElement;
+    expect(row).toHaveClass("flex-wrap", "gap-1.5", "text-(length:--text-label)");
+  });
+
+  it("gives the five step buttons one look, 退回 included, and disables them as before", async () => {
+    render(
+      relation([], triples(SERVICE_TRIPLE), previewRecord({ text: SERVICE }, { text: "input" })),
+    );
+    const steps = () =>
+      ["E1/Arg1", "Relation", "E2/Arg2", "退回", "新增"].map((name) =>
+        screen.getByRole<HTMLButtonElement>("button", { name }),
+      );
+    const enabled = () =>
+      steps()
+        .filter((step) => !step.disabled)
+        .map((step) => step.textContent);
+
+    expect(enabled()).toEqual(["E1/Arg1"]);
+    dragSelect(sourceText(SERVICE), 5, 7);
+    await userEvent.setup().click(screen.getByRole("button", { name: "E1/Arg1" }));
+    expect(enabled()).toEqual(["Relation", "退回"]);
+
+    for (const step of steps()) {
+      expect(step).toHaveAttribute("data-variant", "primary-solid");
+      expect(step).toHaveAttribute("data-size", "step");
+    }
+    expect(steps()[0]?.parentElement).toHaveClass("flex-wrap", "gap-(--space-sm)");
+  });
+
+  it("draws the relation as a bordered pill and the type as a small green badge, rows 6px apart", () => {
+    render(relation(["causes"], triples({ ...TRIPLE, relationType: "causes" })));
+    const row = screen.getByTestId("relation-triple-row");
+    const [, badge] = within(row).getAllByTestId("relation-triple-end");
+    if (badge === undefined) throw new Error("no relation");
+
+    expect(badge).toHaveClass("bg-accent", "text-accent-foreground", "leading-(--leading-body-zh)");
+    expect(plainClasses(badge, /^(?:border|rounded|p[xy]?)(?:-|$)/)).toEqual([
+      "border",
+      "border-ring/30",
+      "px-1.75",
+      "py-px",
+      "rounded-full",
+    ]);
+    const type = within(row).getByText("類型：causes");
+    expect(type).toHaveClass("bg-success-bg", "text-success", "font-bold", "ml-(--space-xs)");
+    expect(plainClasses(type, /^(?:border|rounded|p[xy]?)(?:-|$)/)).toEqual([
+      "border",
+      "border-success-border",
+      "px-1.75",
+      "py-px",
+      "rounded-(--radius-sm)",
+    ]);
+    expect(gapAround(row)).toEqual(["gap-1.5"]);
+  });
+
+  it("writes the help in label text and the empty list's line in meta text, 8px inside", () => {
+    render(relation([], null));
+
+    const help = screen.getByText(/^在上方文字中反白選取後/);
+    expect(help).toHaveClass("leading-(--leading-body-zh)");
+    expect(plainClasses(help, /^text-/)).toEqual([
+      "text-(length:--text-label)",
+      "text-muted-foreground",
+    ]);
+    const none = screen.getByText("（尚無三元組，請從上方新增）");
+    expect(plainClasses(none, /^p[xy]?-/)).toEqual(["p-(--space-sm)"]);
+    expect(plainClasses(none, /^text-/)).toEqual([
+      "text-(length:--text-meta)",
+      "text-muted-foreground",
+    ]);
   });
 });

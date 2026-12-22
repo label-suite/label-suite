@@ -70,9 +70,9 @@
 | `task-management/task-list`（`#state-default`、`#role-task-role`） | `.task-table`，本頁 `<style>` 又定義一次（`task-list.html:80`–`:82`） |
 | `admin/user-management#state-default` | 本頁的表格（`user-management.html:326`–`:429`） |
 | `admin/role-settings#state-default` | `.matrix-table`（`role-settings.html:88`），sticky 首欄與表頭（`:111`、`:140`），外層 `role="region" tabindex="0"`——**鍵盤可捲**，與 G-27 相反 |
-| `task-management/task-detail`（`#tab-member-management`、`#tab-annotation-progress`、`#tab-annotation-results`、`#tab-work-log`） | `.member-table`（`member-management.html:19`；`annotation-progress.html:32`；`annotation-results.html:51`；`work-log.html:38`） |
-| `annotation/annotation-list`（`#state-default`、`#role-*`） | `.task-table`（`annotation-list.html:513`）。標記員的列是 `tr role="button" tabindex="0"`，Enter／Space 進工作區（`:1880`）；空狀態**不放進表格**，另用 [Empty State](empty-state.md) |
-| `dataset/dataset-analysis-list`（`#state-default`、`#state-filtered-empty`、`#param-view-empty`） | `.task-table`（`dataset-analysis-list.html:294`），一列 `tr role="button" tabindex="0"`（`dataset-analysis-list.view.js:18`–`:19`）；焦點環原本寫死 rgba，#438 起改 `color-mix`（`dataset-analysis-list.html:88`–`:90`）→ `../design-gaps.md` G-02 |
-| `dataset/dataset-analysis-detail`（`#tab-quality`、`#state-quality-*`） | 本頁 `.annotator-table`（`dataset-analysis-detail.html:138`–`:142`、markup `:324`–`:340`）；各 `quality-*` partial 的表格 `aria-label` 帶 `data-i18n-aria-label`（`qualityListRank.aria*`），換語言跟著換（#435）→ G-10 |
+| `task-management/task-detail`（`#tab-member-management`、`#tab-annotation-progress`、`#tab-annotation-results`、`#tab-work-log`） | `.member-table`（`member-management.html:19`；`annotation-progress.html:34`；`annotation-results.html:51`；`work-log.html:38`） |
+| `annotation/annotation-list`（`#state-default`、`#role-*`） | `.task-table`（`annotation-list.html:604`）。兩種角色的列都只給滑鼠點（`bindRowOpen`，`:1588`），不進 Tab 順序；鍵盤用那一列的「編輯」「仲裁」連結（`buildRowLink`，`:1576`，#1273）；空狀態**不放進表格**，另用 [Empty State](empty-state.md) |
+| `dataset/dataset-analysis-list`（`#state-default`、`#state-filtered-empty`、`#param-view-empty`） | `.task-table`（`dataset-analysis-list.html:315`），一列 `tr role="button" tabindex="0"`（`dataset-analysis-list.view.js:20`–`:21`）；焦點環原本寫死 rgba，#438 起改 `color-mix`（`dataset-analysis-list.html:88`–`:90`）→ `../design-gaps.md` G-02 |
+| `dataset/dataset-analysis-detail`（`#tab-quality`、`#state-quality-*`） | 本頁 `.annotator-table`（`dataset-analysis-detail.html:139`–`:143`、markup `:451`–`:467`）；各 `quality-*` partial 的清單與排名表，`aria-label` 由區塊標題加型別名稱組成，填資料時寫入（`fillLowConsistency`，`dataset-analysis-detail.quality-view.js:37`；`fillRanking`，`dataset-analysis-detail.quality-view.js:60`），換語言跟著換（#435，#1262 改寫）；主檔的三個共用表帶 `data-i18n-aria-label`→ G-10 |
 
 b2 已補上（見上表）。b3 已補上（見上表）。b4 已補上（見上表）。

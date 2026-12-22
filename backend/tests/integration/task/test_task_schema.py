@@ -1,16 +1,11 @@
 """Integration tests for the task-group revisions' structure (task-layer-authz design D6, D7).
 
 Covers the ``database-migration`` scenarios "升到最新後有三張任務表且沒有資料", "三張任務表的
-約束名稱在兩種資料庫相同" and "三張表在兩種資料庫都能升級也能還原", extended to the two tables
-and four ``task`` columns of the task-creation revision ``be8c6af4c475`` (task-new-create
-design D10) and to the two tables, two ``task`` columns and membership parent key of the
-task-member revision ``5fc62f3609c4`` (task-members-settings), and checks that the models
-and the migrations do not drift, the nine annotation work tables of revision
-``4ae0a68be1b3`` (submission-tables) included, with their partial index predicates, and
-the IAA result table of revision ``45b142204bb3`` and the ``task`` column of revision
-``8d09a515c4bb``. The revision chain and the task-creation round trip are checked in
-``tests/integration/test_migrations.py``; the annotation work tables' constraints in
-``test_annotation_work_schema.py``.
+約束名稱在兩種資料庫相同" and "三張表在兩種資料庫都能升級也能還原", extended to the tables and
+``task`` columns the later task-group revisions add, up to ``a7c3e5190b42``, and checks that
+the models and the migrations do not drift, partial index predicates included. The revision
+chain and the task-creation round trip are checked in ``test_migrations.py``, the annotation
+work tables' constraints in ``test_annotation_work_schema.py``.
 
 PostgreSQL runs share one database: every test starts from base and leaves an empty head.
 """
@@ -51,8 +46,9 @@ from app.modules.task.models import (
 )
 from tests.conftest import run_alembic
 from tests.factories.accounts import add_user
-from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES
+from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES, LATER_WORK_TABLES
 from tests.integration.conftest import clear_accounts
+from tests.integration.dataset_rows import DATASET_TABLES
 
 pytestmark = pytest.mark.integration
 
@@ -84,6 +80,8 @@ PARTIAL_INDEXES = {
 """Every partial unique index of the task module and its predicate, as the models write it."""
 DEFERRED_FK = "fk_task_id_task_config_version"
 GUIDELINE_FK = "fk_task_id_task_guideline_version"
+CYCLE_FK = "fk_task_current_run_cycle_id_task_run_cycle"
+DEFERRED_FKS = (DEFERRED_FK, GUIDELINE_FK, CYCLE_FK)
 NOT_REMOVED_INDEX = "ix_task_membership_task_user_role_not_removed"
 TASK_COLUMNS = {
     "id",
@@ -102,20 +100,23 @@ TASK_COLUMNS = {
     "min_annotators",
     "reset_setting_keys",
     "target_agreement_overrides",
+    "current_run_cycle_id",
+    "dataset_version_id",
 }
 CONSTRAINT_NAMES = {
     "task": {
         "pk_task",
         "fk_task_created_by_user_id_users",
         "fk_task_archived_by_user_id_users",
-        DEFERRED_FK,
-        GUIDELINE_FK,
+        *DEFERRED_FKS,
+        "fk_task_dataset_version_id_dataset_version",
         "ck_task_status_allowed",
         "ck_task_sampling_value_positive",
         "ck_task_min_annotators_minimum",
         "ck_task_name_length",
         "ck_task_archived_pair",
         "ix_task_updated_at_id",
+        "uq_task_dataset_version_id",
     },
     "task_config_version": {
         "pk_task_config_version",
@@ -239,7 +240,7 @@ def _drift(connection: Connection) -> list[Any]:
 
 
 def _deferred_and_predicate(connection: Connection) -> dict[str, Any]:
-    """Read what reflection cannot: the deferral of the composite FKs and the index predicates.
+    """Read what reflection cannot: the deferral of the ``task`` FKs and the index predicates.
 
     SQLite reflection does not report ``DEFERRABLE`` (design R1), so SQLite is read from the
     ``CREATE`` statements stored in ``sqlite_master`` and PostgreSQL from ``pg_constraint``
@@ -252,7 +253,7 @@ def _deferred_and_predicate(connection: Connection) -> dict[str, Any]:
                 text("SELECT condeferrable, condeferred FROM pg_constraint WHERE conname = :name"),
                 {"name": name},
             ).one()
-            for name in (DEFERRED_FK, GUIDELINE_FK)
+            for name in DEFERRED_FKS
         }
         predicates = {
             name: connection.execute(
@@ -272,7 +273,7 @@ def _deferred_and_predicate(connection: Connection) -> dict[str, Any]:
         text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'task'")
     ).scalar_one()
     stored: dict[str, Any] = {}
-    for name in (DEFERRED_FK, GUIDELINE_FK):
+    for name in DEFERRED_FKS:
         clause = task_ddl.split(f"CONSTRAINT {name}", 1)[1].split("CONSTRAINT", 1)[0]
         stored[name] = ("DEFERRABLE" in clause, "INITIALLY DEFERRED" in clause)
     stored["predicates"] = {
@@ -304,11 +305,8 @@ async def test_the_task_models_and_the_migration_do_not_drift(task_engine: Async
         drift = await conn.run_sync(_drift)
         stored = await conn.run_sync(_deferred_and_predicate)
 
-    fks = {
-        fk.name: fk
-        for fk in Base.metadata.tables["task"].foreign_key_constraints
-        if fk.name in (DEFERRED_FK, GUIDELINE_FK)
-    }
+    task_table = Base.metadata.tables["task"]
+    fks = {fk.name: fk for fk in task_table.foreign_key_constraints if fk.name in DEFERRED_FKS}
     indexes = {
         str(ix.name): ix
         for table in Base.metadata.tables.values()
@@ -317,7 +315,7 @@ async def test_the_task_models_and_the_migration_do_not_drift(task_engine: Async
         or ix.dialect_options["sqlite"]["where"] is not None
     }
     assert drift == []
-    assert set(fks) == {DEFERRED_FK, GUIDELINE_FK}
+    assert set(fks) == set(DEFERRED_FKS)
     for fk in fks.values():
         assert fk.use_alter
         assert (fk.deferrable, fk.initially) == (True, "DEFERRED")
@@ -326,8 +324,7 @@ async def test_the_task_models_and_the_migration_do_not_drift(task_engine: Async
         for dialect in ("postgresql", "sqlite"):
             assert str(indexes[name].dialect_options[dialect]["where"]) == predicate
     assert stored == {
-        DEFERRED_FK: (True, True),
-        GUIDELINE_FK: (True, True),
+        **dict.fromkeys(DEFERRED_FKS, (True, True)),
         "predicates": PARTIAL_INDEXES,
     }
 
@@ -440,5 +437,6 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
 
     assert downgraded == before - FIRST_TASK_TABLES
     assert kept == [(user.id,)]
-    assert again == before | TASK_TABLES | ANNOTATION_WORK_TABLES | {"task_trial_iaa_result"}
+    later_tables = ANNOTATION_WORK_TABLES | LATER_WORK_TABLES | DATASET_TABLES
+    assert again == before | TASK_TABLES | later_tables
     assert counts_again == dict.fromkeys(TASK_TABLES, 0)

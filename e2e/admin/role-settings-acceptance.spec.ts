@@ -509,7 +509,8 @@ test("版面 1470：S55、S56 的通知在右下角，取消確認視窗的按�
   // Prototype shared/modal.css `.modal-actions`: justify-content flex-end.
   expect(discard.x).toBeGreaterThan(keep.x);
   expect(Math.abs(keep.y - discard.y)).toBeLessThanOrEqual(1);
-  expect(frame.x + frame.width - (discard.x + discard.width)).toBeLessThanOrEqual(32);
+  // 32px of padding and the 1px border.
+  expect(frame.x + frame.width - (discard.x + discard.width)).toBeLessThanOrEqual(33);
   expect(keep.x).toBeGreaterThan(frame.x + frame.width / 2 - keep.width);
   await dialog.getByRole("button", { name: "放棄變更" }).click();
 });

@@ -99,15 +99,26 @@
    * article_id / ...). Resolve generically instead of assuming `record.id`
    * (mirrors annotation-list.html's own getRecordId).
    */
-  function getRecordId(record, index) {
-    if (!record) return String(index);
-    if (record.id !== undefined && record.id !== null) return String(record.id);
-    if (record.ID !== undefined && record.ID !== null) return String(record.ID);
-    var idKey = Object.keys(record).filter(function (key) {
+  function recordIdField(record) {
+    return ['id', 'ID'].concat(Object.keys(record || {}).filter(function (key) {
       return /_id$/i.test(key);
+    })).filter(function (key) {
+      return record && record[key] !== undefined && record[key] !== null;
     })[0];
-    if (idKey) return String(record[idKey]);
-    return String(index);
+  }
+
+  function getRecordId(record, index) {
+    var key = recordIdField(record);
+    return key ? String(record[key]) : String(index);
+  }
+
+  /* The id as a person may read it: '' when the record has none, or when that
+     field is an answer or protected (規格 05-03 §誰讀得到什麼). getRecordId()
+     stays the internal key; its index fallback is a source-file position. */
+  function getRecordDisplayId(record, fieldRoleMap, protectedFields) {
+    var key = recordIdField(record);
+    if (!key || (fieldRoleMap || {})[key] === 'output' || isProtectedField(key, protectedFields)) return '';
+    return String(record[key]);
   }
 
   /* FR-106 (issue singyichen/label-suite#1339): the single sample-summary helper shared by the
@@ -144,11 +155,15 @@
     });
   }
 
+  function isProtectedField(field, protectedFields) {
+    return Array.isArray(protectedFields) && protectedFields.indexOf(field) !== -1;
+  }
+
   /* The one field-selection pass behind both the summary text and its tags:
      returns the chosen input-side field value and its summary text. */
-  function pickSummarySource(record, fieldRoleMap, listTitleField, lang, dialogueFields) {
+  function pickSummarySource(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields) {
     var roles = fieldRoleMap || {};
-    var explicitOk = listTitleField != null && (
+    var explicitOk = listTitleField != null && !isProtectedField(listTitleField, protectedFields) && (
       roles[listTitleField] === 'input' || roles[listTitleField] === 'evidence' ||
       (listTitleField === 'id' && roles.id !== 'output')
     );
@@ -156,7 +171,7 @@
     var text = explicitOk ? valueToSummaryText(value, lang, dialogueFields) : '';
     if (!text) {
       Object.keys(roles).some(function (key) {
-        if (roles[key] !== 'input') return false;
+        if (roles[key] !== 'input' || isProtectedField(key, protectedFields)) return false;
         value = record[key];
         text = valueToSummaryText(value, lang, dialogueFields);
         return !!text;
@@ -171,15 +186,28 @@
     return key && el && typeof el[key] === 'string' ? el[key] : '';
   }
 
-  function getRecordSummaryText(record, fieldRoleMap, listTitleField, lang, dialogueFields) {
+  /* '' means no usable text and no usable `id`; the caller then shows the row
+     number, because only it knows the list the item is in. */
+  function buildSummaryText(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields, separator) {
     if (!record) return '';
-    var picked = pickSummarySource(record, fieldRoleMap, listTitleField, lang, dialogueFields);
+    var picked = pickSummarySource(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields);
     if (picked.text) {
       var first = isDialogueThread(picked.value, dialogueFields) ? speakerOf(picked.value[0], dialogueFields) : '';
-      return first ? first + (lang === 'en' ? ': ' : '：') + picked.text : picked.text;
+      return first ? first + separator + picked.text : picked.text;
     }
-    var roles = fieldRoleMap || {};
-    return roles.id !== 'output' && record.id != null ? String(record.id) : '';
+    var idUsable = (fieldRoleMap || {}).id !== 'output' && !isProtectedField('id', protectedFields);
+    return idUsable && record.id != null ? String(record.id) : '';
+  }
+
+  function getRecordSummaryText(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields) {
+    return buildSummaryText(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields,
+      lang === 'en' ? ': ' : '：');
+  }
+
+  /* The same summary as a search compares it: speaker and text joined directly,
+     without the colon that is only shown (規格 04-01 §篩選與搜尋 第 21 條). */
+  function getRecordSummarySearchText(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields) {
+    return buildSummaryText(record, fieldRoleMap, listTitleField, lang, dialogueFields, protectedFields, '');
   }
 
   function getRecordSummaryTags(record, fieldRoleMap, listTitleField, lang, dialogueFields) {
@@ -198,20 +226,21 @@
     return tags;
   }
 
-  /* List search string: the text of EVERY input-role field (never output or
-     evidence — Data Fairness), reusing valueToSummaryText's rules but joining
-     all elements of an object array instead of only the first. */
-  function getRecordSearchText(record, fieldRoleMap, lang, dialogueFields) {
+  /* List search string: the text of EVERY input-role field (never output,
+     evidence or protected — Data Fairness), reusing valueToSummaryText's rules but joining
+     all elements of an object array instead of only the first. A dialogue turn
+     is its speaker name directly followed by its text (規格 04-01 §篩選與搜尋 第 21 條, Q25). */
+  function getRecordSearchText(record, fieldRoleMap, lang, dialogueFields, protectedFields) {
     if (!record) return '';
     var roles = fieldRoleMap || {};
     return Object.keys(roles).filter(function (key) {
-      return roles[key] === 'input';
+      return roles[key] === 'input' && !isProtectedField(key, protectedFields);
     }).map(function (key) {
       var value = record[key];
-      if (Array.isArray(value) && value.length > 0 && value.every(function (el) {
-        return objectTextField(el, dialogueFields) !== undefined;
-      })) {
-        return value.map(function (el) { return objectTextField(el, dialogueFields); }).join(' ');
+      if (isDialogueThread(value, dialogueFields)) {
+        return value.map(function (el) {
+          return speakerOf(el, dialogueFields) + objectTextField(el, dialogueFields);
+        }).join(' ');
       }
       return valueToSummaryText(value, lang, dialogueFields);
     }).filter(Boolean).join(' ');
@@ -465,8 +494,8 @@
         lastForOutKey.role === role &&
         lastForOutKey.actorId === normalizedActorId &&
         (lastForOutKey.reason || null) === (extra.reason || null) &&
-        JSON.stringify(outKeyDecisionValue(extra.outKey, lastForOutKey.result_snapshot)) ===
-          JSON.stringify(outKeyDecisionValue(extra.outKey, extra.result_snapshot))
+        answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, lastForOutKey.result_snapshot)) ===
+          answerToken(extra.outKey, outKeyDecisionValue(extra.outKey, extra.result_snapshot))
       ) {
         return false;
       }
@@ -1774,14 +1803,31 @@
     }
   }
 
+  /* Mean, SD (2 decimals) and the ±1.5 SD bounds (3 decimals) of one dimension;
+   * '' when nobody scored it. A single-dimension task passes no name. */
+  function dimensionStatsLine(name, answers, lang) {
+    var values = answers.filter(function (answer) {
+      return answer !== null && answer !== undefined && answer !== '' && !isNaN(Number(answer));
+    }).map(Number);
+    if (values.length === 0) return '';
+    var stats = meanStd(values);
+    var half = 1.5 * stats.std;
+    var range = (stats.mean - half).toFixed(3) + '~' + (stats.mean + half).toFixed(3);
+    if (lang === 'en') {
+      return (name ? name + ': ' : '') + 'mean ' + fmt2(stats.mean) + ', SD ' + fmt2(stats.std) + ', ±1.5 SD range ' + range;
+    }
+    return (name ? name + '：' : '') + '平均 ' + fmt2(stats.mean) + '、標準差 ' + fmt2(stats.std) + '，±1.5 標準差範圍 ' + range;
+  }
+
   /* FR-014F: label-distribution stats summary shared by the workspace
    * aggregate review card AND the annotation list's reviewer stats column
    * -- one algorithm per output-type category (not per task_id), one
    * implementation for both consumers so their numbers can never drift.
    * Rows are {answer, bypass} views; bypassed rows are excluded from every
-   * computation. free_text has no numeric stats: returns null so each
-   * caller renders its own localized placeholder. */
-  function computeReviewStats(outKey, rows) {
+   * computation. free_text has no numeric stats: returns null, and no
+   * countable answer returns '', so each caller renders its own localized
+   * placeholder. `lang` only picks the wording of the dimension stats. */
+  function computeReviewStats(outKey, rows, lang) {
     var effectiveRows = rows.filter(function (row) { return !row.bypass; });
     switch (outKey) {
       case 'single_label':
@@ -1800,42 +1846,21 @@
         order.sort(function (a, b) { return counts[b] - counts[a]; });
         return order.map(function (key) { return key + '×' + counts[key]; }).join(' · ');
       }
-      case 'single_dim': {
-        var values = effectiveRows
-          .map(function (row) { return Number(row.answer); })
-          .filter(function (v) { return !isNaN(v); });
-        if (values.length === 0) return '';
-        var stats = meanStd(values);
-        return 'mean : ' + fmt2(stats.mean) + ' , std : ' + fmt2(stats.std);
-      }
+      case 'single_dim':
+        return dimensionStatsLine('', effectiveRows.map(function (row) { return row.answer; }), lang);
       case 'multi_dim': {
-        /* Legacy multi-line block: `mean [..]` / `std [..]` across dims in
-         * first-seen order, then one `±1.5std {dim} : lo~hi` line per dim
-         * (bounds at 3 decimals). Dim labels are the config dimension
-         * names -- never a hardcoded per-task abbreviation. */
+        /* One line per dimension in first-seen order (規格 04-01 §審核員的處理
+         * 狀況與逐列統計 第 72 條). Labels are the config dimension names --
+         * never a hardcoded per-task abbreviation. */
         var dimOrder = [];
-        var dimSeen = {};
         effectiveRows.forEach(function (row) {
           Object.keys(row.answer || {}).forEach(function (name) {
-            if (!dimSeen[name]) { dimSeen[name] = true; dimOrder.push(name); }
+            if (dimOrder.indexOf(name) === -1) dimOrder.push(name);
           });
         });
-        if (dimOrder.length === 0) return '';
-        var perDim = dimOrder.map(function (name) {
-          var dimValues = effectiveRows
-            .map(function (row) { return Number((row.answer || {})[name]); })
-            .filter(function (v) { return !isNaN(v); });
-          return { name: name, stats: meanStd(dimValues) };
-        });
-        var lines = [
-          'mean [' + perDim.map(function (d) { return fmt2(d.stats.mean); }).join(', ') + ']',
-          'std [' + perDim.map(function (d) { return fmt2(d.stats.std); }).join(', ') + ']'
-        ];
-        perDim.forEach(function (d) {
-          var half = 1.5 * d.stats.std;
-          lines.push('±1.5std ' + d.name + ' : ' + (d.stats.mean - half).toFixed(3) + '~' + (d.stats.mean + half).toFixed(3));
-        });
-        return lines.join('\n');
+        return dimOrder.map(function (name) {
+          return dimensionStatsLine(name, effectiveRows.map(function (row) { return (row.answer || {})[name]; }), lang);
+        }).filter(Boolean).join('\n');
       }
       case 'free_text':
         return null;
@@ -1945,6 +1970,9 @@
    * signed-in-annotator row and the official_run list's single
    * real-annotator row (FR-047; the row was keyed 'current' before v3.8.0). */
   function convertSubmissionAnswer(outKey, submission) {
+    /* A bypassed output has no answer; whatever its control still shows, such
+       as the midpoint of a score, is not one. */
+    if (submission.previewBypass && submission.previewBypass[outKey]) submission = {};
     var ps = (submission.previewState && submission.previewState[outKey]) || {};
     switch (outKey) {
       case 'single_label':
@@ -1968,24 +1996,30 @@
       case 'sequence_tagging': {
         var sourceText = typeof ps.textKey === 'string' ? ps.textKey : '';
         return (Array.isArray(ps.spans) ? ps.spans : []).map(function (span) {
-          return {
-            text: sourceText.substring(span.start, span.end),
+          /* A pair's offsets count inside one of its two texts, so the span
+             brings its own text and `textKey` cannot be sliced. */
+          var out = {
+            text: span.text != null ? span.text : sourceText.substring(span.start, span.end),
             label: span.label,
             start: span.start,
             end: span.end,
           };
+          if (span.segment != null) out.segment = span.segment;
+          if (span.utt_id != null) out.utt_id = span.utt_id;
+          return out;
         });
       }
       case 'entity_recognition':
-        /* FR-107 (2): dialogue-shape entities keep utt_id/start/end; the flat
-         * shape stays exactly {text,type}. */
+        /* Whatever the entity recorded about its place travels with it: the
+         * merge key needs it. An entity without a place stays {text,type}. */
         return (submission.previewEntities || []).map(function (e) {
           var out = { text: e.text, type: e.type };
-          if (e.utt_id != null) {
-            out.utt_id = e.utt_id;
-            out.start = e.start != null ? e.start : null;
-            out.end = e.end != null ? e.end : null;
+          if (e.start != null && e.end != null) {
+            out.start = e.start;
+            out.end = e.end;
           }
+          if (e.segment != null) out.segment = e.segment;
+          if (e.utt_id != null) out.utt_id = e.utt_id;
           return out;
         });
       case 'relation_identification':
@@ -2011,6 +2045,9 @@
             out.subjUttId = tr.subjUttId != null ? tr.subjUttId : null;
             out.objUttId = tr.objUttId != null ? tr.objUttId : null;
           }
+          ['subjSegment', 'objSegment', 'relStart', 'relEnd', 'relSegment', 'relUttId'].forEach(function (field) {
+            if (tr[field] != null) out[field] = tr[field];
+          });
           return out;
         });
       case 'free_text':
@@ -2020,9 +2057,30 @@
     }
   }
 
-  function entityMergeKey(ent) { return (ent && ent.text) + '::' + (ent && ent.type); }
-  function relationMergeKey(tr) { return (tr && tr.subj) + '::' + (tr && tr.rel) + '::' + (tr && tr.obj); }
-  function spanMergeKey(sp) { return (sp && sp.start) + '::' + (sp && sp.end) + '::' + (sp && sp.label); }
+  /* Where one mark is: its offsets, or its text when it has none, behind the
+   * segment or utterance whenever that is recorded. */
+  function placeKey(text, start, end, segment, uttId) {
+    var source = segment != null ? segment : uttId;
+    var place = start != null && end != null ? start + '::' + end : String(text);
+    return source != null ? source + '::' + place : place;
+  }
+
+  /* The one definition of "the same item" (spec 04-02, difference comparison,
+   * points 7 to 9), shared by the difference list, the dispute items and the
+   * finalized answer. */
+  function itemMergeKey(outKey, item) {
+    if (outKey === 'multi_label' || !item) return String(item);
+    if (outKey === 'relation_identification') {
+      return [
+        placeKey(item.subj, item.subjStart, item.subjEnd, item.subjSegment, item.subjUttId),
+        placeKey(item.rel, item.relStart, item.relEnd, item.relSegment, item.relUttId),
+        item.relType || '',
+        placeKey(item.obj, item.objStart, item.objEnd, item.objSegment, item.objUttId),
+      ].join('::');
+    }
+    return placeKey(item.text, item.start, item.end, item.segment, item.utt_id) + '::' +
+      (outKey === 'sequence_tagging' ? item.label : item.type);
+  }
 
   /* ---- Review unit (spec 015 v5.0.0, issue singyichen/label-suite#596 design.md D1) ------------
    * A review unit is `sample_id x annotator_id x run_type`: the same sample
@@ -2044,10 +2102,8 @@
    *     dispute item(s) not fully resolved              -> disputed
    *   every dispute item resolved via arbitration
    *     (adopt_a/adopt_b) or the exception pool
-   *     (adopt_annotator/adopt_reviewer/custom_answer)  -> finalized (terminal)
-   *   any outKey resolved via the exception pool's
-   *     `exclude_from_dataset`                          -> stays disputed
-   *     (排除記號；MUST NOT read as finalized, FR-063 -- no gold value)
+   *     (adopt_annotator/adopt_reviewer/custom_answer/
+   *     exclude_from_dataset, which has no gold value)  -> finalized (terminal)
    */
   var REVIEW_UNIT_STATUS = {
     PENDING: 'pending',
@@ -2066,87 +2122,61 @@
   var EXCEPTION_POOL_ACTIONS = ['adopt_annotator', 'adopt_reviewer', 'custom_answer', 'exclude_from_dataset'];
   var REVIEW_ASSIGNMENT_GRANULARITY = { dry_run: 'per_sample', official_run: 'per_unit' };
 
-  function normalizeScalar(value) {
-    return value === undefined ? null : value;
-  }
+  var ITEM_OUTPUT_TYPES = ['multi_label', 'sequence_tagging', 'entity_recognition', 'relation_identification'];
 
-  /* Set-shaped types (multi_label / entity_recognition /
-   * relation_identification) are order-independent: a diff is an item present
-   * on exactly one side, keyed by entityMergeKey/relationMergeKey.
-   * `identify` maps an item to its key. */
-  function diffItemSets(annotatorItems, reviewerItems, identify) {
-    var byKey = {};
-    var order = [];
-    function collect(items, side) {
-      (Array.isArray(items) ? items : []).forEach(function (item) {
-        var key = identify(item);
-        if (!byKey[key]) {
-          byKey[key] = { key: key, annotator: null, reviewer: null };
-          order.push(key);
-        }
-        byKey[key][side] = item;
+  /* The canonical form of one answer in the CompactAnswer shape, and the only
+   * thing answers are compared by: its parts as [{ key, value, token }]. Two
+   * parts are the same when key and token are.
+   *   - item types: one part per merge key, so neither the order nor a repeat
+   *     carries meaning, and a retag is another part;
+   *   - multi_dim: one part per scored dimension;
+   *   - every other type: at most one part, the value itself.
+   * An absent value has no part. Scores keep STRICT equality on purpose: a
+   * 0.1 nudge is still an edit. */
+  function canonicalAnswer(outKey, answer) {
+    if (ITEM_OUTPUT_TYPES.indexOf(outKey) >= 0) {
+      var seen = {};
+      return (Array.isArray(answer) ? answer : []).map(function (item) {
+        var key = itemMergeKey(outKey, item);
+        return { key: key, value: item, token: key };
+      }).filter(function (part) {
+        if (seen['key ' + part.key]) return false;
+        seen['key ' + part.key] = true;
+        return true;
       });
     }
-    collect(annotatorItems, 'annotator');
-    collect(reviewerItems, 'reviewer');
-    return order
-      .map(function (key) { return byKey[key]; })
-      .filter(function (entry) { return entry.annotator === null || entry.reviewer === null; });
+    var values = outKey === 'multi_dim' ? answer || {} : {};
+    if (outKey !== 'multi_dim') values[outKey] = answer;
+    return Object.keys(values).filter(function (key) {
+      return values[key] !== null && values[key] !== undefined;
+    }).map(function (key) {
+      return { key: key, value: values[key], token: values[key] };
+    });
   }
 
-  /* "Did the reviewer change the annotator's answer", per output type, over
-   * the CompactAnswer shape convertSubmissionAnswer() produces.
-   *
-   * single_dim / multi_dim compare with STRICT equality on purpose:
-   * DIM_CONSENSUS_TOLERANCE answers "are two annotators close enough to
-   * count as agreeing", a different question from "was this value edited".
-   * A 0.1 nudge is still an edit. */
+  /* The canonical form as one string, for a caller that keeps an answer to
+   * compare it later. */
+  function answerToken(outKey, answer) {
+    return JSON.stringify(canonicalAnswer(outKey, answer).map(function (part) {
+      return JSON.stringify([part.key, part.token]);
+    }).sort());
+  }
+
+  /* "Did the reviewer change the annotator's answer": every part that only one
+   * side has, or that has another value there (spec 04-02, difference
+   * comparison). `annotator` / `reviewer` is null where a side has none. */
   function compareOutputAnswer(outKey, annotatorAnswer, reviewerAnswer) {
-    var diffs;
-    switch (outKey) {
-      case 'multi_label':
-        diffs = diffItemSets(annotatorAnswer, reviewerAnswer, function (label) { return String(label); });
-        break;
-      case 'entity_recognition':
-        diffs = diffItemSets(annotatorAnswer, reviewerAnswer, entityMergeKey);
-        break;
-      case 'relation_identification':
-        diffs = diffItemSets(annotatorAnswer, reviewerAnswer, relationMergeKey);
-        break;
-      case 'multi_dim': {
-        var annotatorDims = annotatorAnswer || {};
-        var reviewerDims = reviewerAnswer || {};
-        var names = Object.keys(annotatorDims);
-        Object.keys(reviewerDims).forEach(function (name) {
-          if (names.indexOf(name) < 0) names.push(name);
-        });
-        diffs = names
-          .map(function (name) {
-            return {
-              key: name,
-              annotator: normalizeScalar(annotatorDims[name]),
-              reviewer: normalizeScalar(reviewerDims[name]),
-            };
-          })
-          .filter(function (entry) { return entry.annotator !== entry.reviewer; });
-        break;
-      }
-      /* FR-052: spans are a set keyed by `(start, end, label)`, so array
-         order carries no meaning and a retag reads as one removal plus one
-         addition -- 2 items whatever the span's length, where the retired
-         positional walk over per-token pairs produced one per character. */
-      case 'sequence_tagging':
-        diffs = diffItemSets(annotatorAnswer, reviewerAnswer, spanMergeKey);
-        break;
-      default: {
-        var annotatorValue = normalizeScalar(annotatorAnswer);
-        var reviewerValue = normalizeScalar(reviewerAnswer);
-        diffs =
-          annotatorValue === reviewerValue
-            ? []
-            : [{ key: outKey, annotator: annotatorValue, reviewer: reviewerValue }];
-      }
+    var annotatorParts = canonicalAnswer(outKey, annotatorAnswer);
+    var reviewerParts = canonicalAnswer(outKey, reviewerAnswer);
+    function partOf(parts, key) {
+      return parts.filter(function (part) { return part.key === key; })[0] || { value: null, token: null };
     }
+    var keys = annotatorParts.concat(reviewerParts).map(function (part) { return part.key; });
+    var diffs = keys.filter(function (key, index) {
+      return keys.indexOf(key) === index && partOf(annotatorParts, key).token !== partOf(reviewerParts, key).token;
+    }).map(function (key) {
+      return { key: key, annotator: partOf(annotatorParts, key).value, reviewer: partOf(reviewerParts, key).value };
+    });
     return { equal: diffs.length === 0, diffs: diffs };
   }
 
@@ -2493,11 +2523,8 @@
    * unit) -- a submitted reviewer decision is immediately decisive:
    * unchanged on every outKey -> finalized; changed on any outKey
    * (`modify`/`bypass`) -> disputed until every dispute item resolves via
-   * arbitration or the final exception pool. An `exclude_from_dataset`
-   * exception-pool marker on ANY outKey blocks finalization outright
-   * (checked first, independent of whether that outKey's values ever
-   * differed) -- FR-063 forbids a gold value for an excluded item, so the
-   * unit MUST NOT read as finalized while one is pending.
+   * arbitration or the final exception pool. An excluded item has no gold
+   * value and still counts as resolved (spec 04-02 Q54).
    *
    * The former resolveDisputeConvergence() majority-of-N convergence check
    * is gone entirely (issue singyichen/label-suite#903) -- it had no reviewer-count input left to
@@ -2525,12 +2552,6 @@
 
     var keys = Array.isArray(outKeys) ? outKeys : [];
     var exceptionPool = getExceptionPool(taskId, runType, sampleId, identity);
-    var hasExclusion = keys.some(function (outKey) {
-      return exceptionPoolEntries(exceptionPool, outKey).some(function (entry) {
-        return entry.record.action === 'exclude_from_dataset';
-      });
-    });
-    if (hasExclusion) return REVIEW_UNIT_STATUS.DISPUTED;
 
     if (!anyReviewerChanged(annotatorSubmission, reviewerSubmissions, keys)) {
       return REVIEW_UNIT_STATUS.FINALIZED;
@@ -2539,11 +2560,7 @@
     var items = getDisputeItems(taskId, runType, sampleId, identity, keys);
     var arbState = getArbitrationState(taskId, runType, sampleId, identity);
     var allResolved = items.length > 0 && items.every(function (item) {
-      var stored = arbState[item.outKey + '::' + item.key];
-      if (stored && stored.finalized_by && hasLegitimateFinalizedValue(stored)) return true;
-      var poolRecord = exceptionPoolRecordFor(exceptionPool, item);
-      return !!poolRecord && poolRecord.action !== 'exclude_from_dataset' &&
-        hasLegitimateFinalizedValue(poolRecord);
+      return itemResolved(arbState[item.outKey + '::' + item.key], exceptionPoolRecordFor(exceptionPool, item));
     });
     return allResolved ? REVIEW_UNIT_STATUS.FINALIZED : REVIEW_UNIT_STATUS.DISPUTED;
   }
@@ -3044,18 +3061,18 @@
   }
 
   /* ---- Final exception pool (design.md D2, issue singyichen/label-suite#596) -------------------
-   * Read-only awareness for getReviewUnitStatus(): an outKey resolved via
-   * `exclude_from_dataset` must count as "handled" for the dispute pool but
-   * MUST NOT let the unit read as finalized (FR-063 -- an excluded item
-   * produces no gold value). The write path (FR-095's project-leader
+   * Read-only awareness for getReviewUnitStatus(): an item resolved via
+   * `exclude_from_dataset` counts as settled there although it produces no
+   * gold value (FR-063). The write path (FR-095's project-leader
    * resolution screen) lands in group 6; this only reads whatever is
    * already stored, addressed the same `task_id x run_type x annotator_id x
    * sample_id` way every other review-unit bucket is (matching
    * arbitrationBucketKey()), as ONE blob per unit keyed by itemId
    * `outKey::key` (composite outputs) or bare outKey (scalar outputs,
    * legacy records, whole-output custom_answer):
-   * `{ [key]: { resolver_id, action, finalized_value?, reason,
-   * resolved_at } }`. */
+   * `{ [key]: [{ resolver_id, action, finalized_value?, reason,
+   * resolved_at }] }`, oldest first: a later disposition of the same item is
+   * appended and the newest one counts. */
   var EXCEPTION_POOL_KEY_PREFIX = 'labelsuite.wsExceptionPool.';
 
   function exceptionPoolKey(taskId, runType, sampleId, identity) {
@@ -3063,12 +3080,21 @@
   }
 
   function getExceptionPool(taskId, runType, sampleId, identity) {
+    var versions = getExceptionPoolVersions(taskId, runType, sampleId, identity);
+    var pool = {};
+    Object.keys(versions).forEach(function (key) { pool[key] = versions[key][versions[key].length - 1]; });
+    return pool;
+  }
+
+  function getExceptionPoolVersions(taskId, runType, sampleId, identity) {
     try {
       var raw = global.localStorage.getItem(
         EXCEPTION_POOL_KEY_PREFIX + exceptionPoolKey(taskId, runType, sampleId, identity)
       );
-      var parsed = raw ? JSON.parse(raw) : null;
-      return parsed && typeof parsed === 'object' ? parsed : {};
+      var parsed = (raw && JSON.parse(raw)) || {};
+      /* A browser may still hold the former single record per key. */
+      Object.keys(parsed).forEach(function (key) { parsed[key] = [].concat(parsed[key]); });
+      return parsed;
     } catch (e) {
       return {};
     }
@@ -3081,6 +3107,11 @@
    * lookup every per-item consumer goes through. */
   function exceptionPoolRecordFor(pool, item) {
     return pool[exceptionPoolKeyFor(item)] || pool[item.outKey] || null;
+  }
+
+  /* Every disposition of one item, oldest first. */
+  function exceptionPoolVersionsFor(versions, item) {
+    return versions[exceptionPoolKeyFor(item)] || versions[item.outKey] || [];
   }
 
   /* The key a disposition for `item` is written under. An output with no
@@ -3135,7 +3166,7 @@
    * removed the one issue singyichen/label-suite#920 had put there. This layer
    * writes what it is given, unchanged. */
   function resolveExceptionPoolItem(taskId, runType, sampleId, identity, key, action, value, reason) {
-    var pool = getExceptionPool(taskId, runType, sampleId, identity);
+    var versions = getExceptionPoolVersions(taskId, runType, sampleId, identity);
     var record = {
       resolver_id: DEFAULT_PROJECT_LEADER_ID,
       action: action,
@@ -3143,11 +3174,11 @@
       resolved_at: new Date().toISOString(),
     };
     if (action !== 'exclude_from_dataset') record.finalized_value = value;
-    pool[key] = record;
+    versions[key] = (versions[key] || []).concat(record);
     try {
       global.localStorage.setItem(
         EXCEPTION_POOL_KEY_PREFIX + exceptionPoolKey(taskId, runType, sampleId, identity),
-        JSON.stringify(pool)
+        JSON.stringify(versions)
       );
     } catch (e) {
       /* storage unavailable: same silent-tolerant stance as writeArbitrationItem */
@@ -3379,6 +3410,42 @@
     });
   }
 
+  /* 規格 04-01 §標記員視圖的清單 第 8–10 條：某個標記階段自己的那一份清單。
+     試標是目前這一輪、目前這一回合抽到的樣本，順序照那一回合的清單；正式標記是資料集
+     扣掉全部已建立的試標回合。回合的樣本寫在 trialRounds[].sampleIds。
+     示範種子的回合多半沒有記 sampleIds（只有筆數），那時照舊列出全部種子資料。
+     `position` 是在這一份清單裡排第幾筆（從 1 起算），也就是第 31 條的列號。 */
+  function listRunItems(taskId, runType) {
+    var detail = findTaskDetailProfile(taskId);
+    var items = ((detail && detail.datasetRecords) || []).map(function (record, index) {
+      return { record: record, sampleId: getRecordId(record, index) };
+    });
+    var rounds = ((detail && detail.trialRounds) || []).filter(function (entry) {
+      return Array.isArray(entry.sampleIds);
+    });
+    if (runType === 'official_run') {
+      items = items.filter(function (item) {
+        return !rounds.some(function (entry) { return entry.sampleIds.indexOf(item.sampleId) !== -1; });
+      });
+    } else {
+      var cycle = currentTrialCycle(taskId);
+      var round = currentTrialRound(taskId);
+      var current = rounds.filter(function (entry) {
+        return (Number(entry.cycle) || 1) === cycle && Number(entry.round) === round;
+      })[0];
+      if (current) {
+        items = items.filter(function (item) {
+          return current.sampleIds.indexOf(item.sampleId) !== -1;
+        }).sort(function (a, b) {
+          return current.sampleIds.indexOf(a.sampleId) - current.sampleIds.indexOf(b.sampleId);
+        });
+      }
+    }
+    return items.map(function (item, index) {
+      return { record: item.record, sampleId: item.sampleId, position: index + 1 };
+    });
+  }
+
   /* ---- Reviewer task summary (spec 015 v4.27.0 FR-072, issue singyichen/label-suite#450) ------
    * SINGLE SOURCE OF TRUTH for the reviewer counters shown on the dashboard
    * task card and the annotation-list task info card. Both used to print a
@@ -3396,12 +3463,11 @@
    * `|| PENDING` fallback. */
   function listReviewUnits(taskId, runType) {
     var listEntry = findTaskListEntry(taskId);
-    var detail = findTaskDetailProfile(taskId);
-    if (!listEntry || !detail) return [];
+    if (!listEntry || !findTaskDetailProfile(taskId)) return [];
     var outKeys = listEntry.outputTypes || [];
     var units = [];
-    (detail.datasetRecords || []).forEach(function (record, index) {
-      var sampleId = getRecordId(record, index);
+    listRunItems(taskId, runType).forEach(function (item) {
+      var sampleId = item.sampleId;
       getReviewUnitRows(taskId, runType, sampleId, outKeys).forEach(function (row) {
         units.push({
           sampleId: sampleId,
@@ -4254,7 +4320,9 @@
     resolveTaskProfile: resolveTaskProfile,
     sanitizeRecordForAnnotator: sanitizeRecordForAnnotator,
     getRecordId: getRecordId,
+    getRecordDisplayId: getRecordDisplayId,
     getRecordSummaryText: getRecordSummaryText,
+    getRecordSummarySearchText: getRecordSummarySearchText,
     getRecordSummaryTags: getRecordSummaryTags,
     getRecordSearchText: getRecordSearchText,
     isSampleSubmitted: isSampleSubmitted,
@@ -4306,12 +4374,16 @@
     computeReviewSummary: computeReviewSummary,
     computeReviewWorkload: computeReviewWorkload,
     formatReviewSummary: formatReviewSummary,
+    listRunItems: listRunItems,
     listReviewUnits: listReviewUnits,
     listReviewPoolItems: listReviewPoolItems,
     listActionableReviewUnits: listActionableReviewUnits,
     findNextActionableReviewUnit: findNextActionableReviewUnit,
     NO_ACTIONABLE_REVIEW_LABELS: NO_ACTIONABLE_REVIEW_LABELS,
     getDisputeItems: getDisputeItems,
+    itemMergeKey: itemMergeKey,
+    placeKey: placeKey,
+    answerToken: answerToken,
     isArbiterCandidate: isArbiterCandidate,
     readReviewerSubmissions: readReviewerSubmissions,
     getReworkReasons: getReworkReasons,
@@ -4324,6 +4396,8 @@
     maxRoundOfCycle: maxRoundOfCycle,
     getArbitrationState: getArbitrationState,
     getExceptionPool: getExceptionPool,
+    getExceptionPoolVersions: getExceptionPoolVersions,
+    exceptionPoolVersionsFor: exceptionPoolVersionsFor,
     exceptionPoolRecordFor: exceptionPoolRecordFor,
     exceptionPoolKeyFor: exceptionPoolKeyFor,
     exceptionPoolEntries: exceptionPoolEntries,

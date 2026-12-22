@@ -13,6 +13,7 @@ import type { AlertVariant } from "@/components/ui/alert";
 import type { BadgeVariant } from "@/components/ui/badge";
 import type { ButtonSize, ButtonVariant } from "@/components/ui/button";
 import type { ChipSelection } from "@/components/ui/chip";
+import type { DialogSize } from "@/components/ui/dialog";
 import type { SeparatorOrientation } from "@/components/ui/separator";
 import type { SheetSide } from "@/components/ui/sheet";
 import type { SkeletonAnimation } from "@/components/ui/skeleton";
@@ -44,8 +45,8 @@ export const cardPartValues = ["header", "content", "footer"] as const;
 export const metricSampleValues = ["tile"] as const;
 /** The Accordion sample: two panels that open independently (task-new-output-settings D7). */
 export const accordionSampleValues = ["panels"] as const;
-/** The Dialog sample: one button that opens a sample dialog. */
-export const dialogSampleValues = ["basic"] as const;
+/** The Dialog sample besides the sizes: the line above the actions row (`divided`). */
+export const dialogSampleValues = ["divided"] as const;
 /** The Popover sample: one button that opens a sample popover (workspace-tabs D11). */
 export const popoverSampleValues = ["basic"] as const;
 /**
@@ -138,8 +139,15 @@ export const variantCatalog = {
       "neutral-outline": {},
       "warning-soft": {},
       "error-outline": {},
+      "ghost-error": {},
+      "neutral-outline-error": {},
+      "primary-outline": {},
+      "primary-solid": {},
     } satisfies Record<ButtonVariant, Demo>,
-    size: { xs: {}, sm: {}, md: {}, lg: {}, "2xs": {} } satisfies Record<ButtonSize, Demo>,
+    size: { xs: {}, sm: {}, md: {}, lg: {}, "2xs": {}, step: {} } satisfies Record<
+      ButtonSize,
+      Demo
+    >,
     state: { disabled: {}, loading: {} } satisfies Record<ButtonState, Demo>,
   },
   input: {
@@ -201,7 +209,8 @@ export const variantCatalog = {
     sample: { panels: {} } satisfies Record<AccordionSample, Demo>,
   },
   dialog: {
-    sample: { basic: {} } satisfies Record<DialogSample, Demo>,
+    size: { sm: {}, default: {}, lg: {}, xl: {} } satisfies Record<DialogSize, Demo>,
+    sample: { divided: {} } satisfies Record<DialogSample, Demo>,
   },
   popover: {
     sample: { basic: {} } satisfies Record<PopoverSample, Demo>,

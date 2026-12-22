@@ -19,6 +19,7 @@ from app.core.upload_storage import StoredUpload
 from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
     TaskCreateAttachment,
+    TaskCreateDatasetFile,
     TaskCreateFields,
     TaskThreadFields,
 )
@@ -28,6 +29,7 @@ __all__ = [
     "config_payload_of",
     "content_digest",
     "guideline_assets_of",
+    "request_content",
     "request_digest",
     "thread_field_map_of",
 ]
@@ -116,12 +118,14 @@ def build_config_payload(
     return copy.deepcopy(stored)
 
 
-def config_payload_of(fields: TaskCreateFields) -> dict[str, Any]:
+def config_payload_of(fields: TaskCreateFields, record_count: int | None = None) -> dict[str, Any]:
     """Return the first configuration version of a request that passed the checks.
 
     Args:
         fields: The request; ``config`` already passed ``validate_task_config``, so it has
             an ``outputs`` list of ``{"type", "config"}`` objects.
+        record_count: The platform's own count of the dataset's records, or ``None`` to
+            store the declared one.
 
     Returns:
         What ``build_config_payload`` returns for the request, without a configuration
@@ -135,7 +139,9 @@ def config_payload_of(fields: TaskCreateFields) -> dict[str, Any]:
         list_title=fields.list_title,
         thread_field_map=thread_field_map_of(fields.thread_fields),
         row_source=fields.row_source,
-        dataset_record_count=fields.dataset_record_count,
+        dataset_record_count=(
+            fields.dataset_record_count if record_count is None else record_count
+        ),
     )
 
 
@@ -160,6 +166,36 @@ def guideline_assets_of(uploads: Sequence[StoredUpload]) -> list[dict[str, Any]]
     ]
 
 
+def request_content(
+    fields: TaskCreateFields,
+    attachments: Sequence[TaskCreateAttachment],
+    files: Sequence[TaskCreateDatasetFile] = (),
+    evidence: Sequence[TaskCreateDatasetFile] = (),
+) -> dict[str, Any]:
+    """Return everything that tells two create requests apart, as JSON-compatible data.
+
+    The whole ``payload`` and, per file, its place, name, size and the SHA-256 of its bytes.
+    A request without a dataset has the content it had before datasets could be sent, so a
+    replay is recognised across that upgrade.
+
+    Args:
+        fields: The validated ``payload``.
+        attachments: The attachments of both groups.
+        files: The source files in source order.
+        evidence: The supporting documents in the order sent.
+    """
+    ordered = sorted(attachments, key=lambda a: (ATTACHMENT_GROUPS.index(a.group), a.index))
+    left_out = {"dataset"} if fields.dataset is None else set()
+    content: dict[str, Any] = {
+        "payload": fields.model_dump(mode="json", by_alias=True, exclude=left_out),
+        "attachments": [[a.group, a.index, a.filename, a.byte_size, a.sha256] for a in ordered],
+    }
+    for name, sent in (("datasetFiles", files), ("reviewEvidence", evidence)):
+        if sent:
+            content[name] = [[f.index, f.filename, f.byte_size, f.sha256] for f in sent]
+    return content
+
+
 def request_digest(fields: TaskCreateFields, attachments: Sequence[TaskCreateAttachment]) -> str:
     """Return the digest that tells a replay of a create request from a different request.
 
@@ -174,10 +210,4 @@ def request_digest(fields: TaskCreateFields, attachments: Sequence[TaskCreateAtt
     Returns:
         64 lower-case hex digits.
     """
-    ordered = sorted(attachments, key=lambda a: (ATTACHMENT_GROUPS.index(a.group), a.index))
-    return content_digest(
-        {
-            "payload": fields.model_dump(mode="json", by_alias=True),
-            "attachments": [[a.group, a.index, a.filename, a.byte_size, a.sha256] for a in ordered],
-        }
-    )
+    return content_digest(request_content(fields, attachments))

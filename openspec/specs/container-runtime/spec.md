@@ -107,7 +107,7 @@
 
 #### Scenario: 正式層編排以 PostgreSQL 起服務並通過健康檢查
 
-- **WHEN** `.env` 填入 `POSTGRES_PASSWORD`，執行 `docker compose -f docker-compose.prod.yml up --build --wait --wait-timeout 300`
+- **WHEN** `.env` 填入 `POSTGRES_PASSWORD`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY`，執行 `docker compose -f docker-compose.prod.yml up --build --wait --wait-timeout 300`
 - **THEN** 指令以結束碼 0 結束，資料庫、後端、前端、Redis 與 worker 都是 healthy
 - **AND** 對 `http://localhost:${FRONTEND_PORT}/api/v1/health` 的回應為 200，`data.database` 為 `ok`
 
@@ -119,13 +119,13 @@
 
 #### Scenario: 正式層編排缺資料庫密碼時拒絕啟動
 
-- **WHEN** `.env` 的 `POSTGRES_PASSWORD` 為空或不存在，執行 `docker compose -f docker-compose.prod.yml up --wait --wait-timeout 300`
+- **WHEN** `.env` 填好 `AUTH_SECRET` 與 `DATASET_DIGEST_KEY`，`POSTGRES_PASSWORD` 為空或不存在，執行 `docker compose -f docker-compose.prod.yml up --wait --wait-timeout 300`
 - **THEN** 指令以非 0 結束，輸出含 `POSTGRES_PASSWORD`
 - **AND** `docker compose -f docker-compose.prod.yml ps -a` 不列出任何容器
 
 #### Scenario: 缺資料庫密碼時正式層編排檔無法解析
 
-- **WHEN** 以 `.env.example` 複製出 `.env` 後，以空字串的 `POSTGRES_PASSWORD` 環境變數執行 `docker compose -f docker-compose.prod.yml config --quiet`
+- **WHEN** 以 `.env.example` 複製出 `.env`、填好 `AUTH_SECRET` 與 `DATASET_DIGEST_KEY` 後，以空字串的 `POSTGRES_PASSWORD` 環境變數執行 `docker compose -f docker-compose.prod.yml config --quiet`
 - **THEN** 指令以非 0 結束，輸出含 `POSTGRES_PASSWORD`
 
 ### Requirement: 容器健康檢查
@@ -245,7 +245,7 @@ Lite 層的資料庫檔 SHALL 存放在具名 volume；以不移除 volume 的�
 
 #### Scenario: 兩層宣告同一組子網段與前端位址
 
-- **WHEN** 對 `docker-compose.yml` 與 `docker-compose.prod.yml` 各執行 `docker compose config --format json`（正式層另以環境提供 `POSTGRES_PASSWORD`）
+- **WHEN** 對 `docker-compose.yml` 與 `docker-compose.prod.yml` 各執行 `docker compose config --format json`（正式層另以環境提供 `POSTGRES_PASSWORD`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY`）
 - **THEN** 兩份輸出的預設網路都有 `ipam` 的 `subnet` 與 `ip_range`，兩者的值各自相同
 - **AND** 兩份輸出的 `frontend` 服務都有 `ipv4_address`，值相同且落在 `subnet` 內、不在 `ip_range` 內
 
@@ -279,7 +279,7 @@ Lite 層的資料庫檔 SHALL 存放在具名 volume；以不移除 volume 的�
 
 #### Scenario: 正式層編排缺 AUTH_SECRET 時拒絕啟動
 
-- **WHEN** 以 `.env.example` 複製出 `.env`、填好 `POSTGRES_PASSWORD`、`AUTH_SECRET` 留空，執行 `docker compose -f docker-compose.prod.yml config --quiet`
+- **WHEN** 以 `.env.example` 複製出 `.env`、填好 `POSTGRES_PASSWORD` 與 `DATASET_DIGEST_KEY`、`AUTH_SECRET` 留空，執行 `docker compose -f docker-compose.prod.yml config --quiet`
 - **THEN** 指令以非 0 結束，輸出含 `AUTH_SECRET`
 
 ### Requirement: Lite 層的 AUTH_SECRET 存在資料 volume 並跨重啟沿用
@@ -333,7 +333,7 @@ Lite 層的 `worker` SHALL 掛載後端存放資料庫檔的同一個具名 volu
 
 #### Scenario: 正式層的 worker 不掛 Lite 的 volume
 
-- **WHEN** 以環境提供 `POSTGRES_PASSWORD` 與 `AUTH_SECRET`，對 `docker-compose.prod.yml` 執行 `docker compose config --format json`
+- **WHEN** 以環境提供 `POSTGRES_PASSWORD`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY`，對 `docker-compose.prod.yml` 執行 `docker compose config --format json`
 - **THEN** `worker` 沒有掛載任何具名 volume
 
 ### Requirement: 容器內不同步執行背景工作
@@ -426,7 +426,7 @@ Lite 層的 `worker` SHALL 掛載後端存放資料庫檔的同一個具名 volu
 
 #### Scenario: 兩層的 scheduler 掛專用 volume
 
-- **WHEN** 對兩份編排檔各執行 `docker compose config --format json`（正式層另以環境提供 `POSTGRES_PASSWORD` 與 `AUTH_SECRET`）
+- **WHEN** 對兩份編排檔各執行 `docker compose config --format json`（正式層另以環境提供 `POSTGRES_PASSWORD`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY`）
 - **THEN** Lite 層 `scheduler` 的 volumes 有一項 `source` 為 `label-suite-beat`、`target` 為 `/app/beat`；正式層有一項 `source` 為 `beat-state`、`target` 為 `/app/beat`
 - **AND** 其他服務都沒有掛這兩個 volume，`scheduler` 沒有掛 `label-suite-data`
 
@@ -446,3 +446,57 @@ Lite 層的 `worker` SHALL 掛載後端存放資料庫檔的同一個具名 volu
 - **WHEN** 讀取 `.env.example` 的 `DAILY_JOBS_UTC_TIME`
 - **THEN** 該項的註解寫出以 UTC 計、`HH:MM` 格式、預設 `18:00` 與台灣時間 02:00 的換算、只有 `scheduler` 讀它
 - **AND** 該項的值為空或 `18:00`，以範例檔複製出的 `.env` 起 Lite 層時 `scheduler` 變為 healthy
+
+### Requirement: 正式層缺摘要密鑰時拒絕啟動
+
+正式層編排在 `DATASET_DIGEST_KEY` 沒設或為空時 MUST 在建立任何容器前就以非 0 結束，訊息指出變數名。Lite 層 SHALL 不必設就能啟動。
+
+來源：`AGENTS.md` Hard Rule 8；backend-agent-rules B10；system-design §摘要的密鑰。
+
+#### Scenario: 正式層編排缺摘要密鑰時拒絕啟動
+
+- **WHEN** 以 `.env.example` 複製出 `.env`、填好 `POSTGRES_PASSWORD` 與 `AUTH_SECRET`、`DATASET_DIGEST_KEY` 留空，展開 `docker-compose.prod.yml`
+- **THEN** 以非 0 結束，輸出含 `DATASET_DIGEST_KEY`
+
+#### Scenario: Lite 層的摘要密鑰跟著資料 volume
+
+- **WHEN** Lite 層不設它，建立一個帶資料集的任務，重建 `backend` 容器後以同一個識別重送
+- **THEN** 得到 `200` 與原本的任務；密鑰不在任何容器的環境變數裡
+
+### Requirement: 設定範例檔說明摘要密鑰
+
+`.env.example` SHALL 列出 `DATASET_DIGEST_KEY`、值為空，註解說明：Lite 層可不設、正式層必填至少 32 字元、設定後不要更換、遺失後舊版本的摘要再也核對不了、要和資料庫及上傳的檔案一起備份。
+
+來源：backend-agent-rules B10；`AGENTS.md` Hard Rule 8；api-contract §相容。
+
+#### Scenario: 範例檔說明摘要密鑰
+
+- **WHEN** 讀取 `.env.example`
+- **THEN** 有 `DATASET_DIGEST_KEY`，值為空，註解包含上述各點；沒有 `DATASET_SOURCE_STAND_IN_ENABLED`
+
+### Requirement: 建立任務的入口收得下上限內的資料集
+
+前端服務對 `POST /api/v1/tasks` SHALL 收下至多 1,010 MB 的請求內容，更大的由它回 `413`；其他路徑的上限不變。
+
+來源：規格 03-02 Q44；system-design §定下來的上限；ADR-008 D1。
+
+#### Scenario: 接近上限的建立請求通過入口
+
+- **WHEN** 兩種部署各從公開入口送出一次來源檔合計 400 MB 的建立請求
+- **THEN** 都得到 `201`，不是入口的 `413` 或逾時
+
+#### Scenario: 其他路徑的上限沒有放寬
+
+- **WHEN** 對儲存標記說明與任意一個只收 JSON 的端點，各送出比它原本的入口上限大 1 MB 的內容
+- **THEN** 入口照原本的方式回 `413`
+
+### Requirement: 正式層的資料庫不把資料列寫進紀錄
+
+正式層編排的 `db` 服務 SHALL 以不寫出資料列內容與參數的紀錄設定啟動。
+
+來源：規格 05-03 §標記員碰不到答案 第 3 條；ADR-008 D11；system-design §其他會留下痕跡的地方。
+
+#### Scenario: 資料庫以精簡的紀錄設定啟動
+
+- **WHEN** 正式層起來後查詢 `db` 的 `log_error_verbosity` 與 `log_parameter_max_length`
+- **THEN** 依序是 `terse` 與 `0`

@@ -66,7 +66,17 @@ function TabContent({
   notify,
   openMembers,
 }: TabContentProps) {
-  if (tab === "overview") return <OverviewTab task={task} />;
+  if (tab === "overview") {
+    return (
+      <OverviewTab
+        task={task}
+        editKey={settingsKey}
+        onRetry={retryAll}
+        onAccessLoss={onAccessLoss}
+        notify={notify}
+      />
+    );
+  }
   if (tab === "settings") {
     return (
       <SettingsTab
@@ -139,7 +149,12 @@ export function TaskDetailView({
   return (
     <>
       <TaskDetailHeader
-        state={{ kind: "ready", name: task.name, status: task.status }}
+        state={{
+          kind: "ready",
+          name: task.name,
+          status: task.status,
+          currentRoundNo: task.currentRoundNo,
+        }}
         guardLeave={guardLeave}
       />
       <TaskDetailTabs
