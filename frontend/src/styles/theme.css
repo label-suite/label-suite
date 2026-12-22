@@ -112,6 +112,20 @@
    * token's name, which is harmless for the reason given at @theme inline.
    */
   --on-ink: var(--color-on-ink);
+
+  /*
+   * The mask behind Dialog, and at 60% behind Sheet (prototype-headings-dialog
+   * design D1). tokens.css declares it once for both themes. Its @theme key
+   * shares the token's name, harmless for the reason given at @theme inline.
+   */
+  --overlay: var(--color-overlay);
+
+  /*
+   * The typeface of headings the prototype draws in serif
+   * (prototype-headings-dialog design D2): `font-heading`, and `heading-card`
+   * in index.css. Only this file names the token, besides the two brand marks.
+   */
+  --heading-font: var(--font-serif-display);
 }
 
 /*
@@ -182,5 +196,7 @@ html[data-theme="dark"] {
   --color-code: var(--code);
   --color-code-foreground: var(--code-foreground);
   --color-on-ink: var(--on-ink);
+  --color-overlay: var(--overlay);
   --shadow-card: var(--card-shadow);
+  --font-heading: var(--heading-font);
 }

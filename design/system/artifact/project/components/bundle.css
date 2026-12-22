@@ -59,16 +59,16 @@ code, kbd, pre, .mono {
   font-size: 0.95em;
 }
 
-/* ═══ Source: design/prototype/components-showcase.html:17 — box-sizing / margin reset ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:18 — box-sizing / margin reset ═══ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-/* ═══ Source: design/prototype/components-showcase.html:131-134 — element-level button / input resets ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:132-135 — element-level button / input resets ═══ */
 /* Element-level resets: lower specificity than the canonical .btn-* /
    .input class rules below, so every canonical declaration wins. */
 button { font-family: inherit; font-size: 14px; border: none; background: transparent; }
 input { font-family: inherit; }
 
-/* ═══ Source: design/prototype/components-showcase.html:213-290 — Buttons: loading, disabled, oauth, icon, language (primary / secondary / ghost come from button.css; the outline .btn-danger at :179-195 is left out per G-01) ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:214-291 — Buttons: loading, disabled, oauth, icon, language (primary / secondary / ghost come from button.css; the outline .btn-danger at :180-196 is left out per G-01) ═══ */
 /* Loading state — applies to any button variant */
 .btn-loading {
   opacity: 0.7;
@@ -340,7 +340,7 @@ button[disabled] {
   min-height: 100px;
 }
 
-/* ═══ Source: design/prototype/components-showcase.html:308-334 — Inputs: error, readonly, field-hint, field-error (the base .input comes from input.css) ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:309-335 — Inputs: error, readonly, field-hint, field-error (the base .input comes from input.css) ═══ */
 .input.error {
   border-color: var(--color-error);
 }
@@ -369,7 +369,7 @@ button[disabled] {
   color: var(--color-error);
 }
 
-/* ═══ Source: design/prototype/components-showcase.html:336-341 — Toggle Switch ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:337-342 — Toggle Switch ═══ */
 .toggle-switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
 .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
 .toggle-slider { position: absolute; inset: 0; background: var(--color-border-control); border-radius: var(--radius-full); cursor: pointer; transition: background var(--dur-fast); }
@@ -377,7 +377,7 @@ button[disabled] {
 .toggle-switch input:checked + .toggle-slider { background: var(--color-primary); }
 .toggle-switch input:checked + .toggle-slider::before { background: var(--color-on-cta); transform: translateX(18px); }
 
-/* ═══ Source: design/prototype/components-showcase.html:343-585 — Badge, Status Pill, Alert Banner, Toast, Skeleton, Chip ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:344-586 — Badge, Status Pill, Alert Banner, Toast, Skeleton, Chip ═══ */
 /* §Semantic State Colors — base badge CSS (verbatim) */
 .badge {
   display: inline-flex;
@@ -758,7 +758,7 @@ html[data-theme="dark"] {
 .badge-task-type-scoring  { color: var(--data-task-type-scoring-fg); background: var(--data-task-type-scoring-bg); border-color: var(--data-task-type-scoring-border); }
 .badge-task-type-default  { color: var(--color-ink-muted); background: var(--color-slate-50); border-color: var(--color-border); }
 
-/* ═══ Source: design/prototype/components-showcase.html:638-812 — Breadcrumb, Review Status Track, Color Dot, Accordion, Progress Bar ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:639-813 — Breadcrumb, Review Status Track, Color Dot, Accordion, Progress Bar ═══ */
 /* §Breadcrumb (verbatim) */
 .breadcrumb {
   display: flex;
@@ -974,7 +974,7 @@ html[data-theme="dark"] .annotation-preview-color { border-color: color-mix(in s
   font-size: 2.5rem;
 }
 
-/* ═══ Source: design/prototype/components-showcase.html:835-961 — Divider, State Panel, Avatar ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:836-962 — Divider, State Panel, Avatar ═══ */
 /* §Divider — token-rendered (no canonical CSS block in MASTER §Divider;
    its Tailwind-only samples are mapped to tokens here, per the
    Banner/Toast precedent) */
@@ -2716,7 +2716,7 @@ html[data-theme="dark"] .workspace-tab-overview-menu {
 .step-connector { flex: 1; height: 2px; background: var(--color-border); margin: 0 8px; margin-bottom: 18px; transition: background var(--dur-fast); }
 .step-connector.done { background: var(--color-cta); }
 
-/* ═══ Source: design/prototype/pages/account/login.html:28-88 — Auth Navbar, Lang Toggle; scoped under .auth-page because .navbar, .lang-toggle, .card, .divider and label collide with shared rules; the login / SSO buttons are left out because G-03 maps them to the canonical button variants ═══ */
+/* ═══ Source: design/prototype/pages/account/login.html:29-89 — Auth Navbar, Lang Toggle; scoped under .auth-page because .navbar, .lang-toggle, .card, .divider and label collide with shared rules; the login / SSO buttons are left out because G-03 maps them to the canonical button variants ═══ */
 /* ── Navbar ─────────────────────────────────────────────────── */
 .auth-page .navbar {
   height: 64px;
@@ -2781,7 +2781,7 @@ html[data-theme="dark"] .workspace-tab-overview-menu {
 /* artifact adapter, not in the prototype: undo the App Shell's sidebar .navbar geometry inside .auth-page */
 .auth-page .navbar { width: auto; flex-direction: row; border-right: none; overflow: visible; }
 
-/* ═══ Source: design/prototype/pages/account/login.html:99-142 — Auth Card (scoped under .auth-page) ═══ */
+/* ═══ Source: design/prototype/pages/account/login.html:100-143 — Auth Card (scoped under .auth-page) ═══ */
 /* ── Card ───────────────────────────────────────────────────── */
 .auth-page .card {
   background: var(--color-white);
@@ -2827,7 +2827,7 @@ html[data-theme="dark"] .workspace-tab-overview-menu {
   line-height: 1.5;
 }
 
-/* ═══ Source: design/prototype/pages/account/login.html:184-198 — Auth Card divider (scoped under .auth-page) ═══ */
+/* ═══ Source: design/prototype/pages/account/login.html:185-199 — Auth Card divider (scoped under .auth-page) ═══ */
 /* ── Divider ────────────────────────────────────────────────── */
 .auth-page .divider {
   display: flex;
@@ -2844,7 +2844,7 @@ html[data-theme="dark"] .workspace-tab-overview-menu {
   background: var(--color-border);
 }
 
-/* ═══ Source: design/prototype/pages/account/login.html:200-281 — Auth Card form fields, Password Eye Toggle (scoped under .auth-page) ═══ */
+/* ═══ Source: design/prototype/pages/account/login.html:201-282 — Auth Card form fields, Password Eye Toggle (scoped under .auth-page) ═══ */
 /* ── Form ───────────────────────────────────────────────────── */
 .auth-page .form { display: flex; flex-direction: column; gap: 16px; }
 
@@ -2930,7 +2930,7 @@ html[data-theme="dark"] .workspace-tab-overview-menu {
 /* artifact adapter, not in the prototype: undo the Tooltip label row's fit-content width so the forgot-password link sits right */
 .auth-page .field-label-row { width: auto; }
 
-/* ═══ Source: design/prototype/pages/account/login.html:307-316 — Spinner (scoped under .auth-page) ═══ */
+/* ═══ Source: design/prototype/pages/account/login.html:308-317 — Spinner (scoped under .auth-page) ═══ */
 /* Spinner */
 .auth-page .spinner {
   width: 18px;
@@ -2942,7 +2942,7 @@ html[data-theme="dark"] .workspace-tab-overview-menu {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ═══ Source: design/prototype/pages/account/reset-password.html:357-390 — Proto Toggle Bar (prototype scaffolding, not a product component) ═══ */
+/* ═══ Source: design/prototype/pages/account/reset-password.html:360-393 — Proto Toggle Bar (prototype scaffolding, not a product component) ═══ */
 /* ── Prototype State Toggle ─────────────────────────────────── */
 .proto-toggle-bar {
   position: fixed;
@@ -2978,7 +2978,7 @@ html[data-theme="dark"] .workspace-tab-overview-menu {
 .proto-btn.inactive { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.7); }
 .proto-btn.inactive:hover { background: rgba(255,255,255,0.2); }
 
-/* ═══ Source: design/prototype/components-showcase.html:979-981 — reduced motion ═══ */
+/* ═══ Source: design/prototype/components-showcase.html:980-982 — reduced motion ═══ */
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }

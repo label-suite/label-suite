@@ -1,0 +1,222 @@
+/**
+ * What happens between a publishing button and its result (ui-design §發布的
+ * 步驟, §發布被拒絕; spec task-publication): confirm without an arbiter, then
+ * ask for revision notes, then send; the notice; which dialog stays; and
+ * where focus goes. {@link usePublishTask} does the sending itself.
+ *
+ * The cycle and the latest round are taken when the button is pressed and kept while a
+ * dialog is open, so pressing again after no result sends the same request
+ * and so the same `Idempotency-Key`. The open dialog and the typed notes are
+ * in the publish store, so they are still there after leaving the page.
+ */
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import type {
+  TaskOverviewData,
+  TaskPublicationOptionData,
+  TaskRevisionNotes,
+} from "@/api/generated/label-suite.schemas";
+import type { ToastNotice } from "@/components/ui/toast";
+
+import { currentTranslate, type Translate } from "./condition-rows";
+import { publicationOption } from "./next-step-conditions";
+import { focusCard, type FocusTarget } from "./overview-focus";
+import { isAtRound, seenRound } from "./overview-model";
+import { keepsRevisionNotes, publicationNotice, type NoteError } from "./publication-errors";
+import type { ConfirmedPublication } from "./publish-confirm-dialog";
+import {
+  discardPublishWork,
+  getPublishWork,
+  updatePublishWork,
+  usePublishWork,
+  type PublishAttempt,
+  type PublishSteps,
+  type PublishWork,
+} from "./publish-store";
+import { EMPTY_REVISION, type RevisionDraft } from "./revision-notes";
+import { usePublishTask, type PublishResult } from "./use-publish-task";
+
+/** Whether the overview still offers what `attempt` was to publish, from the same round of the same cycle. */
+function stillOffered(attempt: PublishAttempt | null, overview: TaskOverviewData): boolean {
+  return (
+    attempt !== null &&
+    publicationOption(overview, attempt.request.kind) !== null &&
+    isAtRound(overview, attempt.request)
+  );
+}
+
+/**
+ * Forgets the work the overview has answered for: publishing is no longer
+ * this person's, or a direct publication without a result can be seen to be over.
+ */
+function useSettledPublication(
+  key: string,
+  overview: TaskOverviewData | null,
+  { steps, sending, unanswered, attempt }: PublishWork,
+): void {
+  const over =
+    overview !== null &&
+    sending === null &&
+    (overview.publications === null
+      ? steps !== null || unanswered
+      : steps === null && unanswered && !stillOffered(attempt, overview));
+  useEffect(() => {
+    if (over) discardPublishWork(key);
+  }, [over, key]);
+}
+
+/** What a send's result does to the screen. */
+interface Outcome {
+  /** The notice to raise, or null. */
+  notice: ToastNotice | null;
+  /** Whether an open dialog closes. */
+  closes: boolean;
+  /** The errors to show at the notes' fields. */
+  errors: readonly NoteError[];
+}
+
+function outcomeOf(
+  result: PublishResult,
+  { kind, cycleNo, latestRoundNo, notesRequired }: Omit<PublishSteps, "step" | "roundNo">,
+  t: Translate,
+): Outcome {
+  if (result.ok) {
+    const message = t(`overview.publish.succeeded.${kind}`);
+    return {
+      notice: { variant: "success", message, placement: "bottom-end" },
+      closes: true,
+      errors: [],
+    };
+  }
+  const { failure, overview } = result;
+  // The confirmation holds nothing to lose, so it stays only to send the same again.
+  const stays = notesRequired
+    ? keepsRevisionNotes(failure, { cycleNo, latestRoundNo }, overview)
+    : failure.kind === "unknown";
+  return {
+    notice: publicationNotice(failure, kind, overview, t),
+    closes: !stays,
+    errors: failure.kind === "refused" ? failure.notes : [],
+  };
+}
+
+/** The publishing flow of the overview. */
+export interface PublishFlow {
+  /** What is being sent, or null. */
+  publishing: ConfirmedPublication["kind"] | null;
+  /** What the confirmation asks about, or null while it is closed. */
+  confirming: ConfirmedPublication | null;
+  /** The round the revision notes are for, or null while they are closed. */
+  notesRoundNo: number | null;
+  /** The revision notes as typed. */
+  notes: RevisionDraft;
+  /** The notes were changed. */
+  changeNotes: (change: (notes: RevisionDraft) => RevisionDraft) => void;
+  /** A publishing button was pressed. */
+  start: (option: TaskPublicationOptionData) => void;
+  /** The confirmation was accepted. */
+  confirm: () => void;
+  /** The notes were filled in; resolves with the errors to show at the fields. */
+  submitNotes: (notes: TaskRevisionNotes) => Promise<readonly NoteError[]>;
+  /** 「取消」 or Esc in either dialog. */
+  cancel: () => void;
+  /** A dialog closed. */
+  closed: () => void;
+}
+
+/**
+ * The publishing flow of `taskId`.
+ *
+ * @param key Where its unfinished work is kept (`settingsEditKey`).
+ * @param overview The overview on screen, or null while it is unread.
+ * @param notify Raises the shell's notice.
+ */
+export function usePublishFlow(
+  key: string,
+  taskId: string,
+  overview: TaskOverviewData | null,
+  notify: (notice: ToastNotice) => void,
+): PublishFlow {
+  const { i18n } = useTranslation("taskDetail");
+  const { publishing, publish } = usePublishTask(key, taskId);
+  const work = usePublishWork(key);
+  const { steps } = work;
+  const [settled, setSettled] = useState<FocusTarget | null>(null);
+  const target = useRef<FocusTarget | null>(null);
+
+  // Without a dialog nothing closes, so focus moves once the result is drawn.
+  useEffect(() => {
+    if (settled !== null) focusCard(settled);
+  }, [settled]);
+
+  useSettledPublication(key, overview, work);
+
+  const setSteps = (next: PublishSteps) => {
+    updatePublishWork(key, (current) => ({ ...current, steps: next }));
+  };
+  /** Closes the dialogs and clears the notes, unless another publication took their place. */
+  const close = (of: PublishSteps) => {
+    updatePublishWork(key, (current) =>
+      current.steps === of
+        ? { ...current, steps: null, notes: EMPTY_REVISION, unanswered: false }
+        : current,
+    );
+  };
+
+  const send = async (
+    of: Omit<PublishSteps, "step">,
+    revisionNotes: TaskRevisionNotes | null,
+  ): Promise<Pick<Outcome, "closes" | "errors">> => {
+    const { kind, cycleNo, latestRoundNo } = of;
+    const result = await publish({ kind, cycleNo, latestRoundNo, revisionNotes });
+    if (result === null) return { closes: false, errors: [] };
+    if (result.ok) target.current = { action: kind, done: true };
+    const outcome = outcomeOf(result, of, currentTranslate(i18n));
+    if (outcome.notice !== null) notify(outcome.notice);
+    return outcome;
+  };
+
+  const sendFrom = async (from: PublishSteps, notes: TaskRevisionNotes | null) => {
+    const { closes, errors } = await send(from, notes);
+    if (closes) close(from);
+    return errors;
+  };
+
+  return {
+    publishing,
+    confirming: steps?.step === "confirm" ? steps : null,
+    notesRoundNo: steps?.step === "notes" ? steps.roundNo : null,
+    notes: work.notes,
+    changeNotes: (change) => {
+      updatePublishWork(key, (current) => ({ ...current, notes: change(current.notes) }));
+    },
+    start: (option) => {
+      if (getPublishWork(key).sending !== null || overview === null) return;
+      const { kind, arbiterMissing, revisionNotesRequired: notesRequired } = option;
+      target.current = { action: kind, done: false };
+      const roundNo = kind === "dry_run" ? overview.nextRoundNo : null;
+      const next = { kind, roundNo, notesRequired, ...seenRound(overview) };
+      if (arbiterMissing) setSteps({ ...next, step: "confirm" });
+      else if (notesRequired) setSteps({ ...next, step: "notes" });
+      else {
+        void send(next, null).then(() => {
+          setSettled(target.current === null ? null : { ...target.current });
+        });
+      }
+    },
+    confirm: () => {
+      if (steps === null) return;
+      if (steps.notesRequired) setSteps({ ...steps, step: "notes" });
+      else void sendFrom(steps, null);
+    },
+    submitNotes: async (notes) => (steps === null ? [] : sendFrom(steps, notes)),
+    cancel: () => {
+      if (publishing === null && steps !== null) close(steps);
+    },
+    closed: () => {
+      // The confirmation also closes when the notes take its place; focus is theirs then.
+      if (getPublishWork(key).steps === null && target.current !== null) focusCard(target.current);
+    },
+  };
+}

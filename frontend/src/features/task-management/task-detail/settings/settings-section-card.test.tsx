@@ -21,7 +21,10 @@ describe("SettingsSectionCard", () => {
     );
 
     const panel = screen.getByRole("tabpanel", { name: "標記設定" });
-    expect(panel).toContainElement(screen.getByRole("heading", { level: 2, name: "標記設定" }));
+    const title = screen.getByRole("heading", { level: 2, name: "標記設定" });
+    expect(panel).toContainElement(title);
+    expect(title).toHaveClass("heading-card", "font-semibold", "text-foreground");
+    expect(title).not.toHaveClass("font-bold");
     expect(panel).toContainElement(screen.getByRole("button", { name: "動作" }));
     expect(panel.textContent).toBe("標記設定動作內容底部");
   });

@@ -47,54 +47,61 @@ export function FreeTextPreview(props: OutputPreviewProps) {
   const characters = Array.from(answer).length;
 
   return (
-    <div className="flex flex-col gap-(--space-sm)">
-      <h5
-        data-testid="free-text-input-instruction"
-        className="min-h-5 text-(length:--text-caption) font-semibold text-foreground"
-      >
-        {input}
-      </h5>
-      {withEntities ? null : (
-        <div data-testid="free-text-input-content" className="flex flex-col gap-(--space-xs)">
-          {inputBlocks(props.record).map((block, index) => (
-            <PreviewContentView
-              key={index}
-              content={block.content}
-              sample={t("labelConfig.preview.freeTextSample", { name: props.type.name })}
-            />
-          ))}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <h5
+          data-testid="free-text-input-instruction"
+          className="min-h-5 text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
+        >
+          {input}
+        </h5>
+        {withEntities ? null : (
+          <div data-testid="free-text-input-content" className="flex flex-col gap-(--space-xs)">
+            {inputBlocks(props.record).map((block, index) => (
+              <PreviewContentView
+                key={index}
+                content={block.content}
+                sample={t("labelConfig.preview.freeTextSample", { name: props.type.name })}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <h5
+          id={`${id}-output`}
+          data-testid="free-text-output-instruction"
+          className="min-h-5 text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
+        >
+          {output}
+        </h5>
+        {omitted ? (
+          <p className="text-(length:--text-meta) text-muted-foreground">
+            {t("labelConfig.preview.omitted")}
+          </p>
+        ) : null}
+        <div data-testid="free-text-response-area" className="flex flex-col gap-3.25">
+          <Textarea
+            className="border-[1.5px] px-3 py-2.5"
+            data-testid="generation-answer-input"
+            aria-labelledby={`${id}-output`}
+            placeholder={t("labelConfig.preview.answerPlaceholder")}
+            value={props.bypassed === true ? "" : answer}
+            disabled={props.bypassed === true}
+            onChange={(event) => {
+              // The limit counts characters (code points), as the checker does, not UTF-16 units.
+              const typed = Array.from(event.target.value);
+              setAnswer(
+                maxLength === null ? event.target.value : typed.slice(0, maxLength).join(""),
+              );
+            }}
+          />
+          <span className="self-end text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground">
+            {maxLength === null
+              ? String(characters)
+              : t("labelConfig.preview.count", { count: characters, max: maxLength })}
+          </span>
         </div>
-      )}
-      <h5
-        id={`${id}-output`}
-        data-testid="free-text-output-instruction"
-        className="min-h-5 text-(length:--text-caption) font-semibold text-foreground"
-      >
-        {output}
-      </h5>
-      {omitted ? (
-        <p className="text-(length:--text-meta) text-muted-foreground">
-          {t("labelConfig.preview.omitted")}
-        </p>
-      ) : null}
-      <div data-testid="free-text-response-area" className="flex flex-col gap-(--space-xs)">
-        <Textarea
-          data-testid="generation-answer-input"
-          aria-labelledby={`${id}-output`}
-          placeholder={t("labelConfig.preview.answerPlaceholder")}
-          value={props.bypassed === true ? "" : answer}
-          disabled={props.bypassed === true}
-          onChange={(event) => {
-            // The limit counts characters (code points), as the checker does, not UTF-16 units.
-            const typed = Array.from(event.target.value);
-            setAnswer(maxLength === null ? event.target.value : typed.slice(0, maxLength).join(""));
-          }}
-        />
-        <span className="self-end text-(length:--text-label) text-muted-foreground">
-          {maxLength === null
-            ? String(characters)
-            : t("labelConfig.preview.count", { count: characters, max: maxLength })}
-        </span>
       </div>
     </div>
   );

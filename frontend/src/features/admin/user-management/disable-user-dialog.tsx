@@ -59,14 +59,14 @@ export function DisableUserDialog({
         role="alertdialog"
         aria-describedby={warningId}
         closeLabel={t("disable.close")}
-        className="sm:max-w-100"
+        size="sm"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           submitRef.current?.focus();
         }}
         {...closeEvents({ submitting, onClose, returnFocus, maskCloses: false })}
       >
-        <DialogHeader>
+        <DialogHeader className="mb-(--space-md)">
           <DialogTitle className="text-error">{t("disable.title")}</DialogTitle>
         </DialogHeader>
         <Alert variant="warning" id={warningId}>
@@ -81,7 +81,7 @@ export function DisableUserDialog({
             components={{ strong: <strong className="font-semibold" /> }}
           />
         </p>
-        <DialogFooter className="border-t border-border pt-(--space-lg)">
+        <DialogFooter divided>
           <Button type="button" variant="ghost" disabled={submitting} onClick={onClose}>
             {t("disable.cancel")}
           </Button>

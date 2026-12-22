@@ -1,0 +1,39 @@
+/* 隱私政策與使用條款（規格 07-06、label-suite/label-suite#1243）。
+ * 內容由 policy-consent.js 產生；勾選框本身的樣式在 checkbox.css。 */
+.policy-link {
+  color: var(--color-primary-strong);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.policy-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* 給螢幕閱讀器的「（在新分頁開啟）」。 */
+.policy-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 登入頁、註冊頁的頁尾：卡片外、整頁底部置中。 */
+.policy-footer {
+  padding: 0 16px 24px;
+  text-align: center;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--color-ink-muted);
+}
+
+.policy-footer .policy-link { text-decoration: none; }
+.policy-footer .policy-link:hover { text-decoration: underline; }

@@ -69,6 +69,7 @@ async def test_a_valid_save_stores_all_three_values(
     assert response.status_code == 200, response.text
     data = response.json()["data"]
     assert data["sampling"] == {
+        "latestRoundItemCount": None,
         "samplingValue": 99,
         "minAnnotators": 3,
         "isolationEnabled": True,

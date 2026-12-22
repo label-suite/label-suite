@@ -5,6 +5,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { plainClasses } from "@/test/plain-classes";
+
 import type { SpanRange } from "../span-rules";
 import type { SourceItem } from "./preview-source";
 import { dragAcross, dragSelect } from "./span-previews.test-helper";
@@ -156,6 +158,9 @@ describe("SpanSources: a single item", () => {
     renderSources([{ ...SINGLE, source: { kind: "omitted" } }]);
 
     expect(screen.queryByTestId("text")).toBeNull();
-    expect(screen.getByText("這一欄內容太大，無法預覽")).toBeInTheDocument();
+    // Framed as the other previews' content, 14px 16px inside (#1177).
+    const notice = screen.getByText("這一欄內容太大，無法預覽");
+    expect(plainClasses(notice, /^p[xy]?-/)).toEqual(["px-4", "py-3.5"]);
+    expect(notice).toHaveClass("border", "border-border", "bg-card", "rounded-(--radius-md)");
   });
 });

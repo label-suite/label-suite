@@ -5,10 +5,31 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { plainClasses } from "@/test/plain-classes";
+
 import { renderSettings } from "../label-config.test-helper";
 import type { OutputSettingsValue } from "../output-config";
 
+/** The remove buttons use `ghost-error` and leave its colours alone (#1177). */
+function expectRemoveButton(button: HTMLElement | undefined): void {
+  if (button === undefined) throw new Error("no remove button");
+  expect(button).toHaveAttribute("data-variant", "ghost-error");
+  expect(button).toHaveClass("size-8", "p-0");
+  // The one text colour is the variant's.
+  expect(plainClasses(button, /^text-(?!\()/)).toEqual(["text-muted-foreground"]);
+  expect(button).toHaveClass("hover:text-error", "hover:bg-error-bg");
+}
+
 describe("label list", () => {
+  it.each(["single_label", "sequence_tagging", "entity_recognition"])(
+    "draws the remove button of %s red under the pointer",
+    (key) => {
+      renderSettings({ keys: [key] });
+
+      expectRemoveButton(screen.getAllByRole("button", { name: "移除" })[0]);
+    },
+  );
+
   it("adds an unnamed row in the next palette colour and removes a row", async () => {
     const user = userEvent.setup();
     let latest: Record<string, OutputSettingsValue> = {};
@@ -87,6 +108,14 @@ describe("tag list (語意類型標籤列)", () => {
 });
 
 describe("dimensions", () => {
+  it("draws a dimension card's remove button red under the pointer", () => {
+    renderSettings({ keys: ["multi_dimension"] });
+
+    const [remove] = screen.getAllByRole("button", { name: "移除維度" });
+    expectRemoveButton(remove);
+    expect(remove).toHaveClass("absolute");
+  });
+
   it("removes and adds dimension cards", async () => {
     const user = userEvent.setup();
     renderSettings({ keys: ["multi_dimension"] });

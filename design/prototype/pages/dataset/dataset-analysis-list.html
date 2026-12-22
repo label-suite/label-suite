@@ -145,10 +145,29 @@
     .badge-iaa-not-started { color: var(--color-text-soft);    background: var(--color-slate-50);        border-color: var(--color-border);          }
     .badge-iaa-not-applicable { color: var(--color-text-soft); background: var(--color-slate-50);        border-color: var(--color-border);          border-style: dashed; }
 
+    /* ── Skeleton rows（規格 05-01 §四種互斥的頁面狀態 第 1、4 條）──────
+       沿用 skeleton.md 的 shimmer 變體；灰條高度加上下留白等於那一格真實內容的高度（UXC-08）。 */
+    .task-table tbody .skeleton-row, .task-table tbody .skeleton-row:hover { background: transparent; cursor: default; }
+    .skeleton {
+      display: block;
+      background: linear-gradient(90deg, var(--color-border) 25%, var(--color-border-muted) 50%, var(--color-border) 75%);
+      background-size: 200% 100%;
+      animation: dataset-analysis-list-skeleton-shimmer 1.5s infinite;
+      border-radius: var(--radius-md);
+    }
+    @keyframes dataset-analysis-list-skeleton-shimmer {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .skel-line { height: 15px; margin: 4px 0; }
+    .skel-badge { height: 23px; width: 64px; border-radius: var(--radius-sm); }
+    .skel-track { height: 6px; border-radius: var(--radius-full); }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
     /* ── Empty state ─────────────────────────────────────────── */
     .error-title { font-size: 20px; font-weight: 700; color: var(--color-ink); margin: 0 0 8px; }
     .error-desc { font-size: 14px; color: var(--color-text-soft); margin: 0 0 16px; }
-    .empty-state-row .empty-state-desc { margin-bottom: 0; }
+    #tableMessage .empty-state-desc { margin-bottom: 0; }
 
     /* ── Toast (top-center, UXC-07 / MASTER §Toast) ─────────── */
     .toast-container {
@@ -207,7 +226,7 @@
       .filter-select { width: 100%; min-width: 0; }
       .clear-btn.hide-clear { display: none; }
     }
-    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } .skeleton { animation: none; } }
   </style>
   <link rel="stylesheet" href="../shared/task-type-badge.css" />
 </head>
@@ -290,7 +309,8 @@
         </div>
       </div>
 
-      <div class="table-container">
+      <div class="table-container" id="tableContainer" aria-busy="false">
+        <span class="sr-only" id="loadingStatus" role="status"></span>
         <div class="task-table-wrap" id="tableWrap">
           <table class="task-table" aria-label="資料集分析任務列表" id="taskTable">
             <thead>
@@ -304,6 +324,7 @@
             <tbody id="taskTableBody"></tbody>
           </table>
         </div>
+        <div class="empty-state-td empty-state-dense hidden" id="tableMessage"></div>
         <div class="pagination" id="paginationBar">
           <div class="pagination-left">
             <span class="pagination-info" id="paginationInfo"></span>

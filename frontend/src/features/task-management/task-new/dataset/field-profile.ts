@@ -180,7 +180,8 @@ export function summarizeRecords(
     if (firstRefs.length < MISSING_REFS_CAP)
       firstRefs.push(recordRef(record, index + 1, hasIdColumn));
     for (const [column, tally] of tallies) {
-      const value = record[column];
+      // Own keys only: `record["constructor"]` would read the built-in of a record without it.
+      const value = Object.hasOwn(record, column) ? record[column] : undefined;
       if (isMissingValue(value)) {
         tally.summary.missing += 1;
         if (tally.summary.missingRefs.length < MISSING_REFS_CAP) {

@@ -1,10 +1,10 @@
 """Task-detail schemas of the task module (schemas layer; api-contract.md §getTask).
 
 The response is an explicit allowlist (security-agent-rules S4): the task's ID, name,
-status and annotation stage, and the caller's own roles and three booleans. Project
-leaders and reviewers get the same fields. No creator, member, archive, configuration,
-guideline, sampling, isolation or dataset field is part of it, and no answer of any kind
-(Hard Rule 6).
+status, annotation stage, current round number and item total, and the caller's own roles and
+three booleans. Project leaders and reviewers get the same fields. No creator, member,
+archive, configuration, guideline, sampling or isolation field is part of it, nothing else of
+the dataset, and no answer of any kind (Hard Rule 6).
 """
 
 import uuid
@@ -24,7 +24,8 @@ class TaskViewerData(ResponseModel):
             reviewer, annotator), without repeats; never empty.
         can_edit_settings: Whether the caller may edit the task's settings.
         can_manage_members: Whether the caller may manage the task's members and roles.
-        can_manage_lifecycle: Whether the caller may move the task to its next stage.
+        can_manage_lifecycle: Whether the caller leads the task, so may move it to its next
+            stage; whether that is possible now is part of the task's overview.
     """
 
     roles: list[TaskRole]
@@ -42,6 +43,10 @@ class TaskDetailData(ResponseModel):
         status: The task status.
         annotation_stage: The annotation stage derived from the status; ``None`` for a
             draft.
+        current_round_no: The latest dry-run round of the current publication cycle, or
+            ``None`` when there is none.
+        total_item_count: How many records the task's dataset has, or ``None`` without one;
+            never the count declared when the task was created.
         viewer: The caller's own roles and permissions in the task.
     """
 
@@ -49,4 +54,6 @@ class TaskDetailData(ResponseModel):
     name: str
     status: TaskStatus
     annotation_stage: AnnotationStage | None
+    current_round_no: int | None
+    total_item_count: int | None
     viewer: TaskViewerData

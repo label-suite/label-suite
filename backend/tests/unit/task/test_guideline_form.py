@@ -19,8 +19,13 @@ from fastapi.exceptions import RequestValidationError
 
 from app.core.errors import AppError
 from app.core.schemas import RequestModel
-from app.modules.task.creation_form import TaskCreateRequestLimits, guideline_form
 from app.modules.task.errors import TaskSettingsRequestTooLargeError
+from app.modules.task.multipart_form import (
+    FormLimits,
+    attachment_groups,
+    get_guideline_form_limits,
+    guideline_form,
+)
 
 CANARY = "canary-7f3e"
 
@@ -84,12 +89,12 @@ async def _read(
     parts: Sequence[Part],
     *,
     too_large: type[AppError] = TaskSettingsRequestTooLargeError,
-    limits: TaskCreateRequestLimits | None = None,
+    limits: FormLimits | None = None,
 ) -> tuple[Note, list[tuple[str, int, str, bytes, str]]]:
     async with guideline_form(
         _request(payload, parts),
         Note,
-        limits=limits or TaskCreateRequestLimits(),
+        limits=limits or get_guideline_form_limits(),
         too_large=too_large,
     ) as form:
         return form.fields, [
@@ -175,7 +180,7 @@ async def test_a_payload_that_does_not_match_the_model_names_only_declared_paths
 
 
 async def test_content_over_the_total_raises_the_callers_too_large_error() -> None:
-    limits = TaskCreateRequestLimits(payload_max_bytes=64, attachment_max_bytes=8)
+    limits = FormLimits((attachment_groups(8),), payload_max_bytes=64)
 
     with pytest.raises(TaskSettingsRequestTooLargeError):
         await _read([json.dumps({"note": ""})], [_pdf("a.pdf", content=b"x" * 400)], limits=limits)

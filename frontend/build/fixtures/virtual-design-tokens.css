@@ -150,6 +150,10 @@ html[data-theme="dark"] {
 }
 
 :root {
+  --color-overlay:          rgba(0, 0, 0, 0.5);
+}
+
+:root {
   --data-entity-1: #6366F1;
   --data-entity-2: #10B981;
   --data-entity-3: #F59E0B;

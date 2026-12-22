@@ -957,3 +957,19 @@ CI 的 `backend-sqlite` 與 `backend-postgres` 的每一份 SHALL 以多個行�
 
 - **WHEN** 比對 `pnpm run check` 的後端架構 lint 那一步與 `backend-sqlite` 的同名步驟
 - **THEN** 兩邊的指令與參數逐字相同
+
+### Requirement: 容器編排驗證比對資料集的部署設定
+
+容器編排驗證 SHALL 在起任何服務之前確認：正式層缺 `DATASET_DIGEST_KEY` 時編排工具拒絕解析；兩層都只有 `backend` 拿得到它；兩層都沒有任何服務帶 `DATASET_SOURCE_STAND_IN_ENABLED`；正式層的 `db` 以精簡的紀錄設定啟動。不符時 MUST 失敗並指出是哪一層、哪一項。
+
+來源：ADR-008 D11；主規格 `container-runtime`、`runtime-config`。
+
+#### Scenario: 資料集的部署設定錯誤時 CI 失敗
+
+- **WHEN** PR 分別替正式層的 `DATASET_DIGEST_KEY` 加上預設值、把它傳給 `worker`、拿掉 `db` 的 `log_error_verbosity=terse`
+- **THEN** 三次的容器編排驗證都在起任何服務之前失敗，輸出指出是哪一項
+
+#### Scenario: 展開正式層時提供摘要密鑰
+
+- **WHEN** CI 以 `.env.example` 起正式層
+- **THEN** 使用當次產生的測試值，紀錄裡沒有它；repo 裡沒有可用的值

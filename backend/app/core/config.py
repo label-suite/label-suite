@@ -1,9 +1,8 @@
 """Environment-only settings (backend-agent-rules B10, Hard Rule 8).
 
-Alembic reads DatabaseSettings for database paths and URLs. The worker, beat and
-daily-job runner read WorkerSettings for the database, queue, mail, eager execution, IAA
-stand-in, logging and daily schedule. The API reads Settings for those values plus CORS, API
-docs, proxy, sign-in, public mail-link addresses and upload storage.
+Alembic reads DatabaseSettings for database paths and URLs. The worker, beat and daily-job
+runner read WorkerSettings; the API reads Settings, which adds what only a web server or a
+publication needs.
 
 Optional secrets, mail and queue settings treat empty Compose strings as unset.
 Build settings through load_settings to report variable names and reasons without
@@ -44,8 +43,8 @@ LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 _ASYNC_POSTGRES_SCHEME = "postgresql+asyncpg"
 _SYNC_POSTGRES_SCHEME = "postgresql+psycopg2"
 _ACCEPTED_POSTGRES_SCHEMES = frozenset({"postgresql", "postgresql+asyncpg", "postgres"})
-AUTH_SECRET_MIN_LENGTH = 32
-"""The shortest accepted ``AUTH_SECRET``, in characters (login-auth-guard system-design)."""
+SECRET_MIN_LENGTH = 32
+"""The shortest accepted ``AUTH_SECRET`` and ``DATASET_DIGEST_KEY``, in characters."""
 _GOOGLE_FIELDS = ("google_client_id", "google_client_secret", "google_redirect_uri")
 DEFAULT_REDIS_URL = "redis://localhost:6379"
 """The queue address used when ``REDIS_URL`` is unset or empty (runtime-config)."""
@@ -137,17 +136,16 @@ class WorkerSettings(DatabaseSettings):
     """Settings shared by the API and Celery worker.
 
     The worker builds this class (``load_settings(WorkerSettings)``), so it never needs
-    ``CORS_ALLOWED_ORIGINS`` or ``AUTH_SECRET`` (runtime-config "worker 只需要自己的設定").
+    ``CORS_ALLOWED_ORIGINS`` or a secret of the API (runtime-config "worker 只需要自己的設定").
     ``Settings`` extends it, so the API applies exactly the same checks.
 
     Attributes:
         upload_storage_root: Private storage root from ``UPLOAD_STORAGE_ROOT``. Loading
             settings validates the value but does not create the directory.
         redis_url: ``REDIS_URL``, ``redis://`` or ``rediss://`` plus a host, with an optional port,
-            credentials and query string, and an empty path or ``/`` (no database number);
-            ``redis://localhost:6379`` when unset or empty. Use ``broker_url`` and
-            ``result_backend_url`` instead of reading it. Left out of ``repr``, because it may hold
-            credentials.
+            credentials and query string, and no database number; ``redis://localhost:6379`` when
+            unset or empty. Use ``broker_url`` and ``result_backend_url`` instead of reading it.
+            Left out of ``repr``, because it may hold credentials.
         resend_api_key: ``RESEND_API_KEY``; ``None`` when unset or empty.
         mail_from: ``MAIL_FROM``, the sender of every mail; ``None`` when unset or empty. It must
             not contain CR or LF (sender-header injection, Hard Rule 9). ``RESEND_API_KEY`` and
@@ -298,25 +296,17 @@ class Settings(WorkerSettings):
         api_docs_enabled: Whether the built-in ``/docs``, ``/docs/oauth2-redirect``, ``/redoc`` and
             ``/openapi.json`` routes are served; the production compose file pins it to false.
         forwarded_allow_ips: The proxy addresses uvicorn trusts for ``X-Forwarded-For`` and
-            ``X-Forwarded-Proto``, from ``FORWARDED_ALLOW_IPS``: a comma-separated list of single IP
-            addresses or CIDR networks, trimmed, ``["127.0.0.1", "::1"]`` by default. The backend
-            only validates it; uvicorn reads the same variable and does the matching. ``*``, a
-            zero-length prefix, host bits, hostnames, empty items and an empty list are rejected
-            because uvicorn would trust everyone or drop them silently.
-        auth_secret: ``AUTH_SECRET``, at least 32 characters; ``None`` when unset or empty.
-            ``create_app`` replaces ``None`` with the value ``resolve_auth_secret`` returns
-            (generated on the Lite tier, required on the production tier), so after start-up it is
-            always set.
+            ``X-Forwarded-Proto``, from ``FORWARDED_ALLOW_IPS``: comma-separated IP addresses or
+            CIDR networks. Validated here, read by uvicorn; what it would trust blindly is refused.
+        auth_secret: ``AUTH_SECRET``, at least 32 characters; ``None`` when unset or empty until
+            ``create_app`` sets it (generated on the Lite tier, required on production).
+        dataset_digest_key: ``DATASET_DIGEST_KEY``, the key of every dataset digest; same rules.
         google_client_id: ``GOOGLE_CLIENT_ID``; ``None`` when unset or empty.
         google_client_secret: ``GOOGLE_CLIENT_SECRET``; ``None`` when unset or empty.
-        google_redirect_uri: ``GOOGLE_REDIRECT_URI``; ``None`` when unset or empty. The three Google
-            settings are set together or not at all; a partial set is rejected, naming each missing
-            variable.
+        google_redirect_uri: ``GOOGLE_REDIRECT_URI``, like the other two; all three or none is set.
         public_base_url: ``PUBLIC_BASE_URL``, the public address the links in mail point to, without
-            a trailing ``/``: ``http://`` or ``https://`` plus a host, with an optional port and
-            path prefix, and no query string, fragment, credentials, CR or LF. ``None`` when unset
-            or empty; required when ``mail_configured()`` is true (self-register design D6). The
-            worker does not read it: links are composed in the API.
+            a trailing ``/`` (``is_plain_base_url``, path prefix allowed). ``None`` when unset or
+            empty; required when ``mail_configured()`` is true (self-register design D6).
     """
 
     cors_allowed_origins: Annotated[list[str], NoDecode]
@@ -324,6 +314,7 @@ class Settings(WorkerSettings):
     api_docs_enabled: bool = True
     forwarded_allow_ips: Annotated[list[str], NoDecode] = ["127.0.0.1", "::1"]  # noqa: RUF012
     auth_secret: SecretStr | None = None
+    dataset_digest_key: SecretStr | None = None
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = None
@@ -331,6 +322,7 @@ class Settings(WorkerSettings):
 
     @field_validator(
         "auth_secret",
+        "dataset_digest_key",
         "google_client_id",
         "google_client_secret",
         "google_redirect_uri",
@@ -341,11 +333,11 @@ class Settings(WorkerSettings):
     def _empty_login_setting_is_unset(cls, value: Any) -> Any:
         return _empty_is_none(value)
 
-    @field_validator("auth_secret", mode="after")
+    @field_validator("auth_secret", "dataset_digest_key", mode="after")
     @classmethod
-    def _long_enough_auth_secret(cls, value: SecretStr | None) -> SecretStr | None:
-        if value is not None and len(value.get_secret_value()) < AUTH_SECRET_MIN_LENGTH:
-            raise ValueError(f"must be at least {AUTH_SECRET_MIN_LENGTH} characters")
+    def _long_enough_secret(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and len(value.get_secret_value()) < SECRET_MIN_LENGTH:
+            raise ValueError(f"must be at least {SECRET_MIN_LENGTH} characters")
         return value
 
     @field_validator("public_base_url", mode="after")

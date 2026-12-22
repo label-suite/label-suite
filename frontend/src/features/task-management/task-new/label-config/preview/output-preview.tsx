@@ -20,10 +20,12 @@ export function OutputPreview(props: OutputPreviewProps) {
     <section
       aria-label={type.name}
       data-preview={type.declaration.preview}
-      className="flex flex-col gap-(--space-sm)"
+      className="flex flex-col gap-4.5"
     >
       {type.declaration.showsPreviewTitle ? (
-        <h4 className="text-(length:--text-caption) font-bold text-foreground">{type.name}</h4>
+        <h4 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
+          {type.name}
+        </h4>
       ) : null}
       <BypassArea
         enabled={type.settings[BYPASS_KEY] === true}

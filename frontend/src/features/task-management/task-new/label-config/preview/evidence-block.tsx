@@ -23,7 +23,7 @@ export function EvidenceBlock({ blocks }: EvidenceBlockProps) {
     >
       <h4
         id="preview-evidence-title"
-        className="text-(length:--text-caption) font-bold text-foreground"
+        className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
       >
         {t("labelConfig.preview.evidence")}
       </h4>

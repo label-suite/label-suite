@@ -64,7 +64,7 @@ export function MatrixToolbar(props: MatrixToolbarProps) {
       <div className="min-w-0 md:flex-1">
         <h2
           id={props.titleId}
-          className="font-(family-name:--font-serif-display) text-(length:--text-h3) font-semibold text-foreground"
+          className="heading-card text-(length:--text-h3) font-semibold text-foreground"
         >
           {t("roleSettings.matrix.title")}
         </h2>

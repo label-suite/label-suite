@@ -1,12 +1,9 @@
 // A stand-in for the Label Suite frontend and API, for scripts/tests/sample-tasks-browser.test.mjs.
 //
-// It serves just enough of the sign-in page, the dashboard, New Task's four steps, the task
-// detail page and the task API for seed.mjs to walk them with the same roles, labels and test ids
-// as the real page. Every request is recorded, with every create body, so a test can assert what
-// was sent, that nothing was deleted, and how many tasks exist.
+// It serves just enough of the sign-in page, the dashboard and the task API for seed.mjs to sign in
+// and send its create requests. Every request is recorded, and every created task with its file,
+// so a test can assert what was sent, that nothing was deleted, and how many tasks exist.
 import { createServer } from "node:http";
-
-import { loadCatalogs } from "../../../sample-tasks/transform.mjs";
 
 const escape = (text) =>
   String(text).replace(
@@ -17,87 +14,6 @@ const escape = (text) =>
 function page(title, body, script = "") {
   return `<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><title>${escape(title)}</title></head><body>${body}<script>${script}</script></body></html>`;
 }
-
-/** The choices of step one, as the real page names them, from the backend catalogs. */
-function choices() {
-  const { options, outputTypes } = loadCatalogs();
-  const names = Object.fromEntries(outputTypes.map((type) => [type.key, type.name["zh-TW"]]));
-  const categories = options.categories
-    .map((category) => {
-      const control = category.selection === "single" ? "radio" : "checkbox";
-      const outputs = category.outputTypes
-        .map(
-          (key) =>
-            `<label><input type="${control}" name="out-${category.key}" value="${key}">${escape(names[key])}</label>`,
-        )
-        .join("");
-      return `<label><input type="checkbox" value="${category.key}">${escape(category.name["zh-TW"])}</label>${outputs}`;
-    })
-    .join("");
-  const inputs = options.inputTypes
-    .map(
-      (type) =>
-        `<label><input type="radio" name="input-type" value="${type.key}">${escape(type.name["zh-TW"])}</label>`,
-    )
-    .join("");
-  return categories + inputs;
-}
-
-const WIZARD = `
-<section data-step="1"><h2>基本資訊</h2>
-  <label>任務名稱<input type="text" id="name"></label>
-  <input type="file" id="dataset" accept=".json">
-  <ul id="rows"></ul><div id="roles"></div>
-  ${"{{choices}}"}
-</section>
-<section data-step="2" hidden><h2>標記設定檔</h2>
-  <input type="file" id="config" accept=".yaml,.yml,.json">
-  <p id="loaded" hidden>設定檔已載入，請按「儲存」套用</p>
-  <button type="button" id="save">儲存</button>
-  <h3 id="preview" hidden>標記預覽</h3>
-</section>
-<section data-step="3" hidden><h2>啟動設定</h2>
-  <label>每回合抽樣筆數<input type="number" id="count" value=""></label>
-</section>
-<section data-step="4" hidden><h2>標記說明</h2>
-  <label>標記說明內容<textarea id="guideline"></textarea></label>
-</section>
-<button type="button" id="next" disabled>下一步</button>
-<button type="button" id="create" hidden>建立任務</button>`;
-
-const WIZARD_SCRIPT = `
-const api = {{api}};
-let step = 1, records = [], saved = false;
-const $ = (id) => document.getElementById(id);
-const show = () => {
-  for (const s of document.querySelectorAll("section")) s.hidden = Number(s.dataset.step) !== step;
-  $("next").hidden = step === 4; $("create").hidden = step !== 4;
-  $("next").disabled = (step === 1 && records.length === 0) || (step === 2 && !saved) ||
-    (step === 3 && !(Number($("count").value) >= 1));
-};
-$("dataset").addEventListener("change", async (event) => {
-  records = JSON.parse(await event.target.files[0].text());
-  const columns = [...new Set(records.flatMap((r) => Object.keys(r)))];
-  $("rows").innerHTML = '<li data-testid="dataset-file-row" data-status="ready">' + event.target.files[0].name + "</li>";
-  $("roles").innerHTML = columns.map((c) => '<select aria-label="角色：' + c + '" data-column="' + c + '">' +
-    ["unused", "evidence", "input", "output"].map((r) => '<option value="' + r + '">' + r + "</option>").join("") +
-    "</select>").join("");
-  show();
-});
-$("count").addEventListener("input", show);
-$("config").addEventListener("change", () => { $("loaded").hidden = false; });
-$("save").addEventListener("click", () => { saved = true; $("preview").hidden = false; show(); });
-$("next").addEventListener("click", () => { step += 1; show(); });
-$("create").addEventListener("click", async () => {
-  const roles = Object.fromEntries([...document.querySelectorAll("select[data-column]")]
-    .map((s) => [s.dataset.column, s.value]).filter(([, r]) => r !== "unused"));
-  const response = await fetch(api + "/api/v1/tasks", { method: "POST", credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: $("name").value, datasetRecordCount: records.length, fieldRoles: roles }) });
-  const body = await response.json();
-  location.href = "/task-management/task-detail?task_id=" + body.data.id;
-});
-show();`;
 
 const SIGN_IN = `
 <label>電子郵件<input type="email" id="email"></label>
@@ -125,16 +41,21 @@ document.getElementById("submit").addEventListener("click", async () => {
  * @param {string} [options.signInRedirect] answer the sign-in page with a 302 to this address
  * @param {boolean} [options.probeOnLoad] the sign-in page calls the API as soon as it loads
  * @param {string[]} [options.existing] task names that already exist
+ * @param {string[]} [options.refused] task names whose creation is a 400
+ * @param {number} [options.countOffset] how far the answered record count is off
  */
 export async function startFakeApp(options = {}) {
   const requests = [];
   const created = [];
+  const files = [];
   const tasks = [...(options.existing ?? [])];
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, "http://fake");
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    requests.push({ method: request.method, path: url.pathname, body });
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const bytes = Buffer.concat(chunks);
+    const body = bytes.toString("utf8");
+    requests.push({ method: request.method, path: url.pathname, headers: request.headers, body });
     const api = JSON.stringify(options.apiOrigin ?? "");
     const html = (text) => response.writeHead(200, { "content-type": "text/html" }).end(text);
     const json = (status, data) =>
@@ -158,17 +79,8 @@ export async function startFakeApp(options = {}) {
       );
     } else if (url.pathname === "/dashboard/dashboard") {
       html(page("儀表板", "<h1>儀表板</h1>"));
-    } else if (url.pathname === "/task-management/task-new") {
-      html(
-        page(
-          "新增任務",
-          WIZARD.replace("{{choices}}", choices()),
-          WIZARD_SCRIPT.replace("{{api}}", api),
-        ),
-      );
-    } else if (url.pathname === "/task-management/task-detail") {
-      html(page("任務詳情", "<h1>任務詳情</h1>"));
     } else if (url.pathname === "/api/v1/auth/login" || url.pathname === "/api/v1/session") {
+      response.setHeader("set-cookie", "__Host-ls_csrf=fake-csrf; Path=/; Secure; SameSite=Lax");
       json(200, {});
     } else if (url.pathname === "/api/v1/tasks" && request.method === "GET") {
       const keyword = url.searchParams.get("keyword") ?? "";
@@ -176,10 +88,26 @@ export async function startFakeApp(options = {}) {
         items: tasks.filter((name) => name.includes(keyword)).map((name) => ({ name })),
       });
     } else if (url.pathname === "/api/v1/tasks" && request.method === "POST") {
-      const sent = JSON.parse(body);
+      const form = await new Response(bytes, { headers: request.headers }).formData();
+      const sent = JSON.parse(form.get("payload"));
+      if (options.refused?.includes(sent.name)) {
+        response.writeHead(400, { "content-type": "application/json" }).end(
+          JSON.stringify({
+            code: "TASK_CREATE_INVALID",
+            errors: [{ field: "datasetFiles.0", code: "columns_differ" }],
+          }),
+        );
+        return;
+      }
+      const file = form.get("datasetFiles");
+      const records = JSON.parse(await file.text());
+      files.push({ name: file.name, records });
       tasks.push(sent.name);
       created.push(sent);
-      json(201, { id: `task-${String(tasks.length)}` });
+      json(201, {
+        taskId: `task-${String(tasks.length)}`,
+        datasetRecordCount: records.length + (options.countOffset ?? 0),
+      });
     } else {
       response.writeHead(404).end();
     }
@@ -191,6 +119,7 @@ export async function startFakeApp(options = {}) {
     port,
     requests,
     created,
+    files,
     tasks,
     close: () =>
       new Promise((resolve) => {

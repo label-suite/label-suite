@@ -104,6 +104,7 @@ export function settingsData(
     },
     sampling: {
       samplingValue: 12,
+      latestRoundItemCount: null,
       minAnnotators: 2,
       isolationEnabled: true,
       isolationLastChange: null,
@@ -111,6 +112,7 @@ export function settingsData(
     },
     review: { reviewerCount: 0, arbiterCount: 0 },
     resetSettings: [],
+    totalItemCount: null,
     ...overrides,
   };
 }

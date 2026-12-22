@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { plainClasses } from "@/test/plain-classes";
 
 import { MarkedSpanList, type MarkedSpan } from "./marked-span-list";
+import { expectPreviewTitle, gapAround } from "./span-previews.test-helper";
 
 const SPANS: MarkedSpan[] = [
   { label: "ORG", text: "台積電", start: 0, end: 3, color: "var(--data-entity-1)" },
@@ -169,5 +170,22 @@ describe("MarkedSpanList: an item pair", () => {
       "flex items-center gap-(--space-sm) rounded-(--radius-md) bg-surface-subtle px-2.5 py-1 text-(length:--text-caption) leading-(--leading-body-zh)",
     );
     expect(firstRow().children).toHaveLength(4);
+  });
+
+  it("titles the list in dark bold caption text, 6px above its rows, which stay 4px apart", () => {
+    render(<MarkedSpanList title="已標記清單" spans={SPANS} onDelete={vi.fn()} />);
+    const title = screen.getByRole("heading", { level: 5, name: "已標記清單" });
+
+    expectPreviewTitle(title);
+    expect(gapAround(title)).toEqual(["gap-1.5"]);
+    expect(plainClasses(screen.getByRole("list"), /^gap-/)).toEqual(["gap-(--space-xs)"]);
+  });
+
+  it("leaves nothing behind without a mark, so no gap is left either", () => {
+    const { container } = render(
+      <MarkedSpanList title="已標記清單" spans={[]} onDelete={vi.fn()} />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
   });
 });
