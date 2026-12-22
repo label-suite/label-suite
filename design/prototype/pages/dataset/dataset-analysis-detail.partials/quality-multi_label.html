@@ -1,40 +1,7 @@
+<!-- IAA 報告的內容由 dataset-analysis-detail.iaa.js 依這一型的結果畫出 -->
 <section class="panel" aria-labelledby="iaaTitle">
   <div class="panel-head-row">
     <h2 class="panel-title" id="iaaTitle">IAA 報告</h2>
-  </div>
-  <div class="iaa-method-row">
-    <span class="iaa-primary-star" aria-label="主要指標" data-i18n-aria-label="iaaPrimaryAria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
-    <span class="iaa-method-name" id="iaaMethodName">Krippendorff's Alpha（nominal）</span>
-    <span id="iaaMethodSuffix">— 主要指標</span>
-  </div>
-  <div class="iaa-score-grid iaa-score-grid-1">
-    <div class="iaa-score-card">
-      <div class="iaa-card-label" id="lblClsMetric">Krippendorff's Alpha（nominal）</div>
-      <div class="iaa-card-value pass">0.83</div>
-      <div class="iaa-card-calc" id="lblClsCalc">整體 alpha（多標籤 macro average）</div>
-      <div class="iaa-bar-wrap"><div class="iaa-bar-fill pass" style="width:83%"></div></div>
-      <div class="iaa-threshold-row">
-        <span class="iaa-threshold-item">
-          <span class="t-dot t-dot-pass"></span>
-          <span id="lblClsThr">門檻 0.80 — <strong class="t-pass">通過</strong></span>
-        </span>
-      </div>
-    </div>
-  </div>
-  <button class="alt-toggle-btn" id="altBtnCls" type="button" aria-expanded="false" aria-controls="altBodyCls">
-    <svg class="alt-toggle-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-    <span id="altLblCls">替代指標</span>
-  </button>
-  <div class="alt-metrics-body" id="altBodyCls" aria-hidden="true">
-    <div class="table-scroll">
-      <table class="alt-table">
-        <thead><tr><th id="altHClsMetric">指標</th><th id="altHClsVal">數值</th></tr></thead>
-        <tbody>
-          <tr><td><span class="alt-metric-name">Cohen's Kappa</span></td><td>0.81</td></tr>
-          <tr><td><span class="alt-metric-name">Fleiss' Kappa</span></td><td>0.79</td></tr>
-        </tbody>
-      </table>
-    </div>
   </div>
 </section>
 

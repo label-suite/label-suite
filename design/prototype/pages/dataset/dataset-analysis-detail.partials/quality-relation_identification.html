@@ -1,45 +1,7 @@
+<!-- IAA 報告的內容由 dataset-analysis-detail.iaa.js 依這一型的結果畫出 -->
 <section class="panel" aria-labelledby="iaaTitle">
   <div class="panel-head-row">
     <h2 class="panel-title" id="iaaTitle">IAA 報告</h2>
-  </div>
-  <div class="iaa-method-row">
-    <span class="iaa-primary-star" aria-label="主要指標" data-i18n-aria-label="iaaPrimaryAria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
-    <span class="iaa-method-name" id="iaaMethodName">Pairwise Triple-level F1</span>
-    <span id="iaaMethodSuffix">— 主要指標</span>
-  </div>
-  <div class="iaa-score-grid iaa-score-grid-1">
-    <div class="iaa-score-card">
-      <div class="iaa-card-label" id="lblRelMetric">Pairwise Triple-level F1</div>
-      <div class="iaa-card-value warn">0.76</div>
-      <div class="iaa-card-calc" id="lblRelCalc">subject + relation + object 完全一致</div>
-      <div class="iaa-bar-wrap"><div class="iaa-bar-fill warn" style="width:76%"></div></div>
-      <div class="iaa-threshold-row">
-        <span class="iaa-threshold-item">
-          <span class="t-dot t-dot-pass"></span>
-          <span id="lblRelThr1">門檻 0.75 — <strong class="t-pass">通過</strong></span>
-        </span>
-        <span class="iaa-threshold-item">
-          <!-- 0.80 不是第二道門檻：改叫參考線、不判定（規格 05-02 §八種輸出類型各自的主指標與門檻 第 11 條；用詞依 #434 Q27，#423 當時定的是「參考值」、design-gaps G-53）。 -->
-          <span class="t-dot t-dot-neutral"></span>
-          <span id="lblRelThr2">高品質參考線 0.80</span>
-        </span>
-      </div>
-    </div>
-  </div>
-  <button class="alt-toggle-btn" id="altBtnRel" type="button" aria-expanded="false" aria-controls="altBodyRel">
-    <svg class="alt-toggle-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-    <span id="altLblRel">輔助指標</span>
-  </button>
-  <div class="alt-metrics-body" id="altBodyRel" aria-hidden="true">
-    <div class="table-scroll">
-      <table class="alt-table">
-        <thead><tr><th id="altHRelMetric">指標</th><th id="altHRelVal">數值</th></tr></thead>
-        <tbody>
-          <tr><td><span class="alt-metric-name">Entity-level F1</span></td><td>0.82</td></tr>
-          <tr><td><span class="alt-metric-name">Relation-only agreement</span></td><td>0.79</td></tr>
-        </tbody>
-      </table>
-    </div>
   </div>
 </section>
 
