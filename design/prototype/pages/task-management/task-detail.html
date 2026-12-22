@@ -6937,30 +6937,30 @@ function interpolate(template, payload) {
      （outputType）。B5：清空抽樣筆數是 NaN，原本 `NaN < 1` 為 false 而存得進去。 */
   function validateSamplingData(data) {
     var count = Number(data.samplingValue);
+    var errors = { samplingValue: '', minAnnotators: '', target: {} }; /* P8：整區的錯一次收齊 */
     /* E2（維護者 2026-12-22）：小於 1、空白與達到總筆數各用一句，和前端語言檔同字面。 */
-    if (!Number.isInteger(count) || count < 1) {
-      return { valid: false, field: 'samplingValue', message: t('samplingErrorInvalid') };
-    }
-    if (count >= TASK_DATA.datasetTotal) {
-      return { valid: false, field: 'samplingValue', message: t('samplingErrorOutOfRange') };
-    }
-
+    if (!Number.isInteger(count) || count < 1) errors.samplingValue = t('samplingErrorInvalid');
+    else if (count >= TASK_DATA.datasetTotal) errors.samplingValue = t('samplingErrorOutOfRange');
     var minAnnotators = Number(data.minAnnotators);
-    if (!Number.isInteger(minAnnotators) || minAnnotators < 2) {
-      return { valid: false, field: 'minAnnotators', message: t('samplingErrorAnnotators') };
-    }
-
+    if (!Number.isInteger(minAnnotators) || minAnnotators < 2) errors.minAnnotators = t('samplingErrorAnnotators');
     var overrides = data.targetAgreementOverrides || {};
-    var badTypes = {}; /* P8：每個錯的門檻都標出來，outputType 是第一個錯的，其餘在 targetErrors。 */
     for (var outputType in overrides) {
       if (!Object.prototype.hasOwnProperty.call(overrides, outputType)) continue;
       var overrideVal = Number(overrides[outputType]);
-      if (!Number.isFinite(overrideVal) || overrideVal < 0 || overrideVal > 1) badTypes[outputType] = interpolate(t('samplingErrorAgreementTpl'), { type: getOutputTypeDisplayLabel(outputType) });
+      if (!Number.isFinite(overrideVal) || overrideVal < 0 || overrideVal > 1) errors.target[outputType] = interpolate(t('samplingErrorAgreementTpl'), { type: getOutputTypeDisplayLabel(outputType) });
     }
-    var firstBad = (TASK_DATA.outputs || []).map(function(o) { return o.type; }).filter(function(k) { return badTypes[k]; })[0] || Object.keys(badTypes)[0];
-    if (firstBad) return { valid: false, field: 'target', outputType: firstBad, targetErrors: badTypes, message: badTypes[firstBad] };
+    /* 畫面順序：筆數、最少標記者、各門檻（依輸出類型的順序）；field 是第一個錯的，焦點照它走。 */
+    var order = ['samplingValue', 'minAnnotators'].concat((TASK_DATA.outputs || []).map(function(o) { return 'target:' + o.type; }), Object.keys(errors.target).map(function(k) { return 'target:' + k; }));
+    var first = order.filter(function(key) { return key.indexOf('target:') === 0 ? errors.target[key.slice(7)] : errors[key]; })[0];
+    if (!first) return { valid: true, message: '' };
+    var isTarget = first.indexOf('target:') === 0, firstType = isTarget ? first.slice(7) : '';
+    return { valid: false, field: isTarget ? 'target' : first, outputType: firstType, errors: errors, targetErrors: errors.target,
+      message: isTarget ? errors.target[firstType] : errors[first] };
+  }
 
-    return { valid: true, message: '' };
+  function clearSamplingFieldError(key, inputId, errorId) { /* 改過的欄位只清自己的錯，打字不產生新的錯；儲存才重新檢查 */
+    if (state.samplingErrorKeys) delete state.samplingErrorKeys[key];
+    showSamplingFieldError(inputId, errorId, '');
   }
 
   function validateSampling() {
@@ -7262,11 +7262,11 @@ function interpolate(template, payload) {
     /* Errors only show after a save attempt (state.samplingShowErrors), each
        under its own field. */
     var result = state.samplingShowErrors ? validateSamplingData(data) : { valid: true };
-    showSamplingFieldError('samplingValue', 'samplingError', !result.valid && result.field === 'samplingValue' ? result.message : '');
-    showSamplingFieldError('minAnnotatorsInput', 'minAnnotatorsError', !result.valid && result.field === 'minAnnotators' ? result.message : '');
+    var shown = function(key, message) { return !result.valid && (state.samplingErrorKeys || {})[key] && message ? message : ''; }; /* 改過的欄位只清自己的錯 */ showSamplingFieldError('samplingValue', 'samplingError', shown('samplingValue', result.errors && result.errors.samplingValue));
+    showSamplingFieldError('minAnnotatorsInput', 'minAnnotatorsError', shown('minAnnotators', result.errors && result.errors.minAnnotators));
     document.querySelectorAll('#samplingIaaEditRows .iaa-override-input').forEach(function(input) {
       var type = input.getAttribute('data-output-type');
-      var message = !result.valid && result.field === 'target' && result.targetErrors[type] ? result.targetErrors[type] : '';
+      var message = shown('target:' + type, result.targetErrors && result.targetErrors[type]);
       input.classList.toggle('error', Boolean(message));
       var err = document.getElementById('samplingTargetError-' + type);
       if (err) { err.textContent = message; err.classList.toggle('show', Boolean(message)); }
@@ -7901,7 +7901,7 @@ function interpolate(template, payload) {
         before: interpolate(t('samplingValueCountTpl'), { value: TASK_DATA.samplingValue }),
         after: interpolate(t('samplingValueCountTpl'), { value: nextSampling }) });
     }
-    var overrides = TASK_DATA.targetAgreementOverrides || {}; /* P9：完整的值，不進位，不足兩位小數補到兩位 */ var full = function(n) { return String(n).replace(/^\d+(\.\d)?$/, function(m, d) { return d ? m + '0' : m + '.00'; }); };
+    var overrides = TASK_DATA.targetAgreementOverrides || {}; /* P9：完整的值，不進位，不足兩位小數補到兩位 */ var full = function(n) { var s = String(n), m = s.match(/e-(\d+)$/); /* 指數寫法展開成完整小數 */ if (m) s = Number(n).toFixed(Math.min(100, Number(m[1]) + (s.split('e')[0].split('.')[1] || '').length)); return /\.\d\d/.test(s) ? s : Number(s).toFixed(2); };
     newOutputTypes.forEach(function(outType) {
       var entry = getIaaEntry(outType);
       if (!entry || entry.notApplicable || !Number.isFinite(entry.defaultThreshold)) return;
@@ -8224,8 +8224,8 @@ function interpolate(template, payload) {
     if (!isSamplingEditable() || !state.samplingDraft) return;
     var result = validateSamplingData(state.samplingDraft);
     if (!result.valid) {
-      state.samplingShowErrors = true;
-      renderSamplingState(); var firstBadInput /* P8：焦點到第一個錯的門檻欄位 */ = result.field === 'target' ? document.getElementById('samplingTargetInput-' + result.outputType) : null; if (firstBadInput) firstBadInput.focus();
+      state.samplingShowErrors = true; state.samplingErrorKeys = { samplingValue: true, minAnnotators: true }; Object.keys(result.targetErrors).forEach(function(k) { state.samplingErrorKeys['target:' + k] = true; });
+      renderSamplingState(); var firstBadInput /* P8：焦點到第一個錯的欄位 */ = document.getElementById(result.field === 'target' ? 'samplingTargetInput-' + result.outputType : result.field === 'minAnnotators' ? 'minAnnotatorsInput' : 'samplingValue'); if (firstBadInput) firstBadInput.focus();
       return;
     }
     state.samplingShowErrors = false;
@@ -14538,7 +14538,7 @@ function interpolate(template, payload) {
         var digits = String(e.target.value || '').replace(/[^\d]/g, '');
         e.target.value = digits;
         state.samplingDraft.samplingValue = digits === '' ? NaN : Number(digits);
-        markSamplingDirty();
+        clearSamplingFieldError('samplingValue', 'samplingValue', 'samplingError'); markSamplingDirty();
       });
     }
 
@@ -14561,7 +14561,7 @@ function interpolate(template, payload) {
            提示值，不是填進去的值，所以清空不會被擋。 */
         if (normalized === '') delete state.samplingDraft.targetAgreementOverrides[outputType];
         else state.samplingDraft.targetAgreementOverrides[outputType] = /^(\d+\.?\d*|\.\d+)$/.test(normalized) ? Number(normalized) : NaN;
-        markSamplingDirty();
+        clearSamplingFieldError('target:' + outputType, 'samplingTargetInput-' + outputType, 'samplingTargetError-' + outputType); markSamplingDirty();
       });
     }
 
@@ -14572,7 +14572,7 @@ function interpolate(template, payload) {
         e.target.value = digits;
         /* #766 B4：填 1 要擋下並顯示錯誤，不得悄悄改成 2。 */
         state.samplingDraft.minAnnotators = digits === '' ? NaN : Math.floor(Number(digits));
-        markSamplingDirty();
+        clearSamplingFieldError('minAnnotators', 'minAnnotatorsInput', 'minAnnotatorsError'); markSamplingDirty();
       });
     }
 
