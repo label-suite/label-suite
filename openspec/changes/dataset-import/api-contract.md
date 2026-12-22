@@ -197,7 +197,6 @@ HTTP 與錯誤碼都是既有的：
 | `version.sources`                        | object[]                 | 否       | 依來源順序，至多 10 個，不分頁                                  |
 | `sources[].ordinal`                      | integer                  | 否       | 來源順序，從 1 起                                               |
 | `sources[].name`                         | string                   | 否       | 來源檔的名稱                                                    |
-| `sources[].byteSize`                     | integer                  | 否       | 檔案大小                                                        |
 | `sources[].digest`                       | string                   | 否       | 以平台密鑰計算，**不是檔案的 SHA-256**，不能拿自己的檔案來核對  |
 | `sources[].recordPath`                   | string                   | 否       | `$` 或 RFC 6901，例 `/data/items`                               |
 | `sources[].preprocessingVersion`         | string                   | 否       | 平台讀檔規則的版本                                              |
@@ -219,7 +218,6 @@ HTTP 與錯誤碼都是既有的：
       {
         "ordinal": 1,
         "name": "complaints.json",
-        "byteSize": 482113,
         "digest": "0c2e4a6880a2c4e60c2e4a6880a2c4e60c2e4a6880a2c4e60c2e4a6880a2c4e6",
         "recordPath": "$",
         "preprocessingVersion": "dataset-reader/1",
@@ -237,6 +235,7 @@ HTTP 與錯誤碼都是既有的：
 | 受限來源參照                                                           | 所有人   | 沒有這個欄位           |
 | 分類清單、受保護欄位的名稱與欄數、審查結果、審查依據、證明文件有沒有附 | 所有人   | 沒有這個欄位           |
 | 舊版本的來源與摘要                                                     | 所有人   | 只有 `parentVersionNo` |
+| 來源檔的大小                                                           | 所有人   | 沒有這個欄位           |
 
 測試集答案隔離：標記員與審核員拿不到 `200`。兼任標記員的專案負責人看到的也只有檔案層級的資訊，沒有測試集或缺答案的筆數。
 
