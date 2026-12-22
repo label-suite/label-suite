@@ -258,7 +258,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 4. :ref[任務]{id="term.task"} 的五個狀態對上四個節點時，**「試標中」與「等待 IAA 確認」共用「試標階段」這一個節點**，而且標頭那一行在這兩個狀態才追加「· 第 N 回合」
 5. 概覽**不得出現第二個階段標示**：沒有另一個「目前任務階段」的標題或說明，也沒有獨立的「正式標記判定」卡
 6. 執行控制那一區**不放任何狀態徽章或階段附註**（例如「草稿」、「已隔離」、「已用 N 個回合」、「正式池 N 筆」那一類）
-7. 判定框用一句話說現在的判定（例如「R2 已達標，可啟動正式標記」）與一行說明。<mark>回合還在進行時，那句話是「R`{n}` 進行中，標註、審核與仲裁都完成後進入等待 IAA 確認」（英文 `R{n} is in progress. It moves to Waiting for IAA confirmation once annotation, review and arbitration are complete`）；說明那一行也不得寫成標記員全部送出就會進入，條件是[§試標完成條件](#試標完成條件)那五條</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup>（[§已確認決議](#已確認決議) Q94）
+7. 判定框用一句話說現在的判定（例如「R2 已達標，可啟動正式標記」）與一行說明。<mark>回合還在進行時，那句話是「R`{n}` 進行中，標註、審核與仲裁都完成後進入等待 IAA 確認」（英文 `R{n} is in progress. It moves to Waiting for IAA confirmation once annotation, review and arbitration are complete`）；說明那一行是「本回合的標註、審核與仲裁還沒有全部完成，暫不提供新增下一回合；都完成後任務會進入等待 IAA 確認，再決定下一步。」（英文 `Annotation, review and arbitration for this round aren't all complete yet, so adding the next round is unavailable. Once they are, the task moves to Waiting for IAA confirmation and you can decide the next step.`）。條件是[§試標完成條件](#試標完成條件)那五條</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup>（[§已確認決議](#已確認決議) Q94）
 8. 四張數字卡是：**目前回合、最新 IAA、已用試標、正式標記池**；<mark>最新 IAA 寫什麼，見[§每一種輸出類型的 IAA 怎麼寫](#每一種輸出類型的-iaa-怎麼寫)</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup>
 9. 「已用試標」顯示的是**已用筆數 / 資料總筆數**（例如 `20 / 100`）
 10. 樣本池分配顯示**總筆數 / 已用試標 / 可進正式**三段摘要，並**和當前的回合歷程即時同步**
@@ -285,7 +285,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 31. 概覽**不含設定**——那五個區塊在設定分頁
 32. 概覽**不另設達標條件的區塊或欄位**（一致性指標的門檻、最少標記者那幾個），那些在[§抽樣設定](#抽樣設定)；「下一步」卡片的條件清單**可以寫出需要的數字**，例如最少標記者數與目標門檻（[§已確認決議](#已確認決議) Q57）；<mark>試標回合表的 `Std` 欄是**那一回合裡，標記員兩兩之間一致性的標準差**，見[§每一種輸出類型的 IAA 怎麼寫](#每一種輸出類型的-iaa-怎麼寫) 第 7 條</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup>，不是達標條件
 33. 已經結束、但沒有通過或未通過判定的回合，結果欄寫「**計算中**」「**計算失敗**」或「**無法判定**」，不得寫成「進行中」（[§已確認決議](#已確認決議) Q58）
-34. 還沒有值的 IAA 與標準差顯示 `—`，不顯示 `0.00`；<mark>算完但算不出數值時，IAA 才寫「**無法計算**」，標準差仍然寫 `—`</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup>（[§已確認決議](#已確認決議) Q58 與 Q92）
+34. 還沒有值的 IAA 與標準差顯示 `—`，不顯示 `0.00`；算完但算不出數值時才寫「**無法計算**」（[§已確認決議](#已確認決議) Q58）
 35. 審核員在「等待 IAA 確認」看到的是三顆按鈕：兩顆執行按鈕與「退回草稿」，全部停用
 
 - 那幾張數字卡裡**沒有**「已完成試標回合」這張卡：那個資訊由標頭的階段文字與試標回合表承擔
@@ -307,7 +307,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
    - 其餘，包含沒有任何一種有門檻 → 「無法判定」
 5. **判定框**跟著結果走，不另外判斷
 6. **提醒列**逐一寫出未達標的類型、數值與目標。算不出數值的、沒有門檻的類型**不得**列為未達標
-7. **`Std`** 是標記員兩兩之間一致性的標準差，和 IAA 一樣每一種輸出類型各一個。那一回合只有兩位標記員時只有一組，沒有標準差，寫 `—`；IAA 沒有數值時也寫 `—`。怎麼算由 [Issue #784](https://github.com/label-suite/label-suite/issues/784) 定，在那之前一律寫 `—`（[§已確認決議](#已確認決議) Q92）
+7. **`Std`** 是標記員兩兩之間一致性的標準差，和 IAA 一樣每一種輸出類型各一個。那一回合只有兩位標記員時只有一組，沒有標準差，寫 `—`；IAA 算完但算不出數值時，`Std` 也寫「無法計算」；自由文字沒有 IAA，寫 `—`。怎麼算由 [Issue #784](https://github.com/label-suite/label-suite/issues/784) 定（[§已確認決議](#已確認決議) Q58 與 Q92）
 
 各種情況合起來是下面這張表，數字是舉例：
 
@@ -588,7 +588,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 3. **「試標中 → 草稿」刻意不在上表**。設定寫錯時的復原路徑是**先把這一回合跑完、進到等待 IAA 確認、再退回草稿**——所以「等待 IAA 確認 → 草稿」是唯一的回頭路，它的畫面入口是必要的（[§已確認決議](#已確認決議) Q32 與 Q29）
 4. 「等待 IAA 確認 → 草稿」與「等待 IAA 確認 → 試標中」是**回頭的轉換**，來源明寫它們**不算跳階**
-5. 退回草稿的效果：關掉目前這一輪、記下退回原因、清掉「目前這一輪」的指標；**已經發布的回合、樣本清單、指派與排除證據一律不刪、不改寫**（[§已確認決議](#已確認決議) Q29）。<mark>退回原因最多 500 字，超過就不退回：確認視窗留著、打的內容也留著，欄位下方說明上限與目前的字數。專案負責人與審核員在試標回合表看得到退回原因，標記員在任何地方都看不到</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup>（[§已確認決議](#已確認決議) Q93）
+5. 退回草稿的效果：關掉目前這一輪、記下退回原因、清掉「目前這一輪」的指標；**已經發布的回合、樣本清單、指派與排除證據一律不刪、不改寫**（[§已確認決議](#已確認決議) Q29）。<mark>退回原因最多 500 字，超過就不退回：確認視窗留著、打的內容也留著，欄位下方寫「最多 500 字，目前 `{count}` 字，請刪減後再退回。」（英文 `Up to 500 characters. This one has {count}. Shorten it before sending the task back.`），`{count}` 是目前的字數。專案負責人與審核員在試標回合表看得到退回原因，標記員在任何地方都看不到</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup>（[§已確認決議](#已確認決議) Q93）
 6. 退回之後下一次試標發布會開**新的一輪並從 R1 重新算**；同一個任務同時最多只有一輪沒關掉
 7. 「等待 IAA 確認」狀態的操作列**必須有「退回草稿」的入口**。按下它會關閉目前這一輪、記錄退回的原因、清掉「目前這一輪」的指標，但**不刪除任何已經產生的回合、執行、快照、作業指派或排除證據**
 8. 每一個狀態下**有哪些執行按鈕是固定的**：
@@ -1655,7 +1655,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S369 | 還沒匯入的檔案可以預覽 | 草稿任務的專案負責人在「基本資料」編輯狀態，剛選了一個新檔案、還沒儲存 | 點那個檔案的預覽 | 顯示那個檔案第一筆紀錄的原始內容，唯讀 |
 | 03-03-S370 | 好幾種輸出類型有一種低於門檻 | <mark>任務有四種輸出類型，最新回合已算完：三種有門檻，分別是達標、低於門檻、算不出數值；一種沒有門檻但算得出數值</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>專案負責人查看概覽</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>數字卡是 `1/3 達標`；回合表那一回合每一種輸出類型各一行，算不出的寫「無法計算」；結果是「未通過」；提醒列只寫低於門檻那一種的名稱、數值與目標</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> |
 | 03-03-S371 | 沒有一種低於門檻時的結果 | <mark>任務有兩種輸出類型，最新回合已算完，分三種：(1) 兩種都有門檻、都達標；(2) 兩種都有門檻，一種達標、一種算不出數值；(3) 兩種都沒有門檻</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>專案負責人查看概覽</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>數字卡依序是 `2/2 達標`、`1/2 達標`、`不適用`；結果依序是「已通過」「無法判定」「無法判定」；三種都沒有把任何一種輸出類型寫成未達標</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> |
-| 03-03-S372 | 只有兩位標記員時沒有標準差 | <mark>試標回合已算完、IAA 有數值，分兩種：(1) 那一回合有兩位標記員；(2) 有三位標記員</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>查看試標回合表的 `Std`</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>(1) 是 `—`，不是 `0.00`；(2) 是三組兩兩一致性的標準差</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> |
+| 03-03-S372 | 只有兩位標記員時沒有標準差 | <mark>試標回合已算完，分三種：(1) 那一回合有兩位標記員，IAA 有數值；(2) 有三位標記員，IAA 有數值；(3) IAA 算不出數值</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>查看試標回合表的 `Std`</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>(1) 是 `—`，不是 `0.00`；(2) 是三組兩兩一致性的標準差；(3) 是「無法計算」</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> |
 | 03-03-S373 | 退回原因超過 500 字時退不回去 | <mark>「退回草稿」的確認視窗已開啟，退回原因填了 501 字</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>按視窗裡的「退回草稿」</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>沒有退回，任務仍是等待 IAA 確認；視窗留著、打的內容也留著，欄位下方說明上限與目前的字數</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> |
 | 03-03-S374 | 退回原因給審核員看、不給標記員看 | <mark>任務退回草稿時填了退回原因，之後又發了新的第一個回合</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>審核員查看試標回合表；只有標記員角色的人使用他看得到的頁面</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>審核員在已關閉那一輪的分隔列看到退回原因；標記員在任何地方都看不到</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> |
 | 03-03-S375 | 試標中的判定框寫出三件事都要完成 | <mark>任務在試標中，標記員已全部送出，還有審核沒做完</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>查看判定框</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> | <mark>寫的是標註、審核與仲裁都完成後進入等待 IAA 確認，沒有說全員送出就會進入</mark><sup>[#1147](https://github.com/label-suite/label-suite/issues/1147)</sup> |
@@ -2188,9 +2188,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 > 理由：看不到需要幾個人，專案負責人就不知道按鈕為什麼不能按。
 > 來源：[Issue #1092](https://github.com/label-suite/label-suite/issues/1092)
 
-### Q58. 回合結束但沒有通過或未通過時，結果欄寫什麼？（已定案，維護者裁定 2026-12-16；標準差的寫法已由 Q92 修正）
-
-> 算完但算不出數值時，標準差怎麼寫，已由 [Q92](#已確認決議) 修正（2026-12-22）；其餘不變。以下保留當時的裁定。
+### Q58. 回合結束但沒有通過或未通過時，結果欄寫什麼？（已定案，維護者裁定 2026-12-16）
 
 - [x] 寫「計算中」「計算失敗」「無法判定」；沒有值的 IAA 與標準差顯示 `—`，算不出來才寫「無法計算」
 - [ ] 結果欄留空，狀態只寫在判定框
@@ -2467,11 +2465,11 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 ### Q92. `Std` 是什麼的標準差？（已定案，主 session 依授權裁定 2026-12-22）
 
-- [x] 標記員兩兩之間一致性的標準差；沒有標準差可算時一律寫 `—`
-- [ ] 算不出來時和 IAA 一樣寫「無法計算」
+- [x] 標記員兩兩之間一致性的標準差，每一種輸出類型各一個；只有兩位標記員時寫 `—`
+- [ ] 只有兩位標記員時寫 `0.00`
 
-> 理由：只有兩位標記員時只有一組，本來就沒有標準差，不是計算出了問題。IAA 那一欄已經寫出「無法計算」，不必再寫一次。修正 Q58 裡標準差的寫法。
-> 怎麼算由 [Issue #784](https://github.com/label-suite/label-suite/issues/784) 定，在那之前一律寫 `—`。
+> 理由：只有兩位標記員時只有一組，本來就沒有標準差，寫 `0.00` 會像是完全一致。IAA 本身算不出數值時，依 Q58 寫「無法計算」。
+> 怎麼算由 [Issue #784](https://github.com/label-suite/label-suite/issues/784) 定。
 > 依據：主 session 2026-12-22，依維護者授權；維護者可覆核
 > 來源：[Issue #1147 的決定留言](https://github.com/label-suite/label-suite/issues/1147#issuecomment-7955601520)第 1 題
 
@@ -2497,7 +2495,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1147](https://github.com/label-suite/label-suite/issues/1147) | 2026-12-22 | 頁首、§規格 › 概覽（第 7、8、32、34 條，新增「每一種輸出類型的 IAA 怎麼寫」一節）、§規格 › 任務的五個狀態與轉換（第 5 條）、§資料欄位（最新 IAA、退回原因）、§卡控機制、§邊界情況、§驗收標準（新增 S370–S375）、§待釐清、§已確認決議；清掉上一輪（#1144）的變更標示 | 最新 IAA 只寫成一個數值，好幾種輸出類型怎麼寫、怎樣算通過沒有寫；`Std` 沒有說是什麼的標準差，算不出來時寫「無法計算」；退回原因沒有字數上限，也沒有寫誰看得到；試標中的判定框寫什麼沒有定 | 好幾種輸出類型時，數字卡寫達標數與分母、回合表一種一行，結果依有門檻的類型判斷；`Std` 是標記員兩兩之間一致性的標準差，沒有就寫 `—`；退回原因最多 500 字，專案負責人與審核員看得到、標記員看不到；判定框寫標註、審核與仲裁都完成後才進入等待 IAA 確認 | **新增 Q91–Q94**（Q92 修正 Q58）（主 session 依授權裁定 2026-12-22，維護者可覆核） |
+| [#1147](https://github.com/label-suite/label-suite/issues/1147) | 2026-12-22 | 頁首、§規格 › 概覽（第 7、8、32 條，新增「每一種輸出類型的 IAA 怎麼寫」一節）、§規格 › 任務的五個狀態與轉換（第 5 條）、§資料欄位（最新 IAA、退回原因）、§卡控機制、§邊界情況、§驗收標準（新增 S370–S375）、§待釐清、§已確認決議；清掉上一輪（#1144）的變更標示 | 最新 IAA 只寫成一個數值，好幾種輸出類型怎麼寫、怎樣算通過沒有寫；`Std` 沒有說是什麼的標準差；退回原因沒有字數上限，也沒有寫誰看得到；試標中的判定框寫什麼沒有定 | 好幾種輸出類型時，數字卡寫達標數與分母、回合表一種一行，結果依有門檻的類型判斷；`Std` 是標記員兩兩之間一致性的標準差，只有兩位標記員時寫 `—`；退回原因最多 500 字，專案負責人與審核員看得到、標記員看不到；判定框寫標註、審核與仲裁都完成後才進入等待 IAA 確認；判定框的說明與超過 500 字的訊息定下中英文字面 | **新增 Q91–Q94**（主 session 依授權裁定 2026-12-22，維護者可覆核） |
 | [#1202](https://github.com/label-suite/label-suite/issues/1202) | 2026-12-22 | §業務流程（流程圖）、§使用角色 | 流程圖只有進入任務詳情、審核員看到的任務詳情、看自己的工時三段 | 流程圖補上推進試標、調整任務設定、管理成員、退回停用或移除成員的作業四段，和正文的七段一一對應；流程的文字一字未改；角色表補上流程裡已經有的受邀者，讓流程圖的泳道對得上，規則不變 | 流程圖依既有條文繪製，**無新決議** |
 | [#1144](https://github.com/label-suite/label-suite/issues/1144) | 2026-12-22 | 頁首、§業務流程 › 調整任務設定（A1）、§規格 › 基本資料（第 7 條，新增第 14–16 條）、§資料欄位（資料集）、§卡控機制、§邊界情況、§驗收標準（改寫 S96，新增 S367–S369）、§待釐清、§已確認決議；清掉上一輪（#1169）的變更標示。標記設定 第 14 條的「第二步」跟著[規格 03-02](./02-task-new.mdx) 改寫成步驟名稱，規則不變 | 已上傳的檔案都有預覽；換資料集時沒有欄位分類；沒有資料集的草稿任務怎麼補沒有寫 | 已經匯入的檔案沒有預覽；換上的檔案要走同一套欄位分類與個資審查才能儲存；沒有資料集的草稿任務在基本資料補上 | **新增 Q88、Q90**（維護者裁定 2026-12-22）；重新上傳依[規格 05-03](../05-dataset/03-ingestion-lineage.mdx#已確認決議) §已確認決議 Q15 |
 | [#1169](https://github.com/label-suite/label-suite/issues/1169) | 2026-12-22 | 頁首、§業務流程（新增四段）、§規格 › 標記說明（第 5、7 條）、§規格 › 抽樣設定（第 8 條，新增第 19 條）、§規格 › 設定分頁的區塊導覽與編輯（第 20 條的補充說明）、§資料欄位（資料規劃入口、標記員說明文字／附件、目標一致性門檻）、§規格 › 工時紀錄（第 8 條）、§規格 › 成員管理（第 10、29 條）、§卡控機制、§驗收標準（改寫 S167 的 Given 與 When，新增 S353–S361、S365、S366）、§待釐清、§已確認決議；清掉上一輪（#1151）的變更標示 | §業務流程 只有進入任務詳情、審核員看到的任務詳情、看自己的工時三段；目標門檻一列一個輸出類型；說明字數與附件的上限沒有寫；換了資料集或輸出類型，抽樣筆數與目標門檻都重設；門檻能填幾位小數沒有寫；速度卡片遇到工作時長不可信的列怎麼算沒有寫；重複邀請只寫同一個 Email；第 29 條只寫用受邀的 Email 登入，沒有提到要點連結；資料規劃入口列 13 張表 | 補上推進試標、調整任務設定、管理成員、退回停用或移除成員的作業四段，只把既有條文串成流程，沒有新規則，這四段的流程圖由 #1202 補上；目標門檻桌面一行兩個、手機一行一個；說明最多 10,000 字，附件每個 20 MB、每一區 10 個；任務類型任何一組改了，抽樣筆數與全部目標門檻回到預設，只改資料集就只重設抽樣筆數；門檻的小數位數不限、檢視顯示兩位；速度不計入工作時長不可信的列，總標記筆數照計；重複邀請寫明帳號已經持有這個角色也算；第 29 條指回第 11 條，要點了連結才算接受（條文補齊，規則沒有變）；資料規劃入口補上 `task_member_invitation`，共 14 張 | **新增 Q83–Q87、Q89**（Q89 修正 Q20）（維護者裁定 2026-12-22） |
