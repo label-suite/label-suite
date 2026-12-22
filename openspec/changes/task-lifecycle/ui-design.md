@@ -1,6 +1,6 @@
 # UI Design
 
-change `task-lifecycle`（issue #1147）的畫面設計：任務詳情「概覽」裡還沒做完的部分。接在 #1146（change `trial-rounds`）後面，只寫新增與改變的地方；沒提到的照 `trial-rounds/ui-design.md` 與已寫好的程式。
+change `task-lifecycle`（issue #1147）的畫面設計：任務詳情「概覽」裡還沒做完的部分。接在 #1146（change `trial-rounds`）後面，只寫新增與改變的地方；沒提到的照 `openspec/changes/archive/2026-12-23-trial-rounds/ui-design.md` 與已寫好的程式。
 
 依據：
 
@@ -349,7 +349,7 @@ OverviewTab                  設計系統無；沿用 TD/overview/overview-tab.t
 | 「取消」             | `.btn-secondary` | `outline`     | 同上                                               |
 | 「退回草稿」（視窗） | `.btn-danger`    | `destructive` | `--color-error`                                    |
 
-「開始正式標記」「新增試標回合 R`{n}`」不變，見 `trial-rounds/ui-design.md`。
+「開始正式標記」「新增試標回合 R`{n}`」不變，見 `openspec/changes/archive/2026-12-23-trial-rounds/ui-design.md`。
 
 ### selector 對照
 

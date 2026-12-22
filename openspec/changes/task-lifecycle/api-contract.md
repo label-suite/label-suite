@@ -371,7 +371,7 @@ operationId 由路由函式名算出：`create_task_cycle_closure`、`create_tas
 - **模組（tag）**：`task`
 - **角色**：不變（專案負責人）
 
-只寫改變的地方，其餘照 `openspec/changes/trial-rounds/api-contract.md`。
+只寫改變的地方，其餘照 `openspec/changes/archive/2026-12-23-trial-rounds/api-contract.md`。
 
 ### Request
 

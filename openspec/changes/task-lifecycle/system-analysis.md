@@ -383,7 +383,7 @@ flowchart TD
 ## 參考檔案
 
 - 規格：`docs/specs/00-prd.mdx`、`docs/specs/glossary.mdx`、`docs/specs/03-task-management/01-task-list.mdx`、`docs/specs/03-task-management/03-task-detail.mdx`、`docs/specs/04-annotation/01-annotation-list.mdx`、`docs/specs/04-annotation/02-annotation-workspace.mdx`、`docs/specs/05-dataset/02-analysis-detail.mdx`、`docs/specs/06-admin/02-role-settings.mdx`、`docs/specs/07-shared/04-notification-events.mdx`
-- 契約與 change：`openspec/specs/iaa-calculation/spec.md`、`openspec/changes/trial-rounds/`、`openspec/changes/archive/2026-12-22-iaa-calculation-interface/`、`openspec/changes/archive/2026-12-18-submission-tables/`、`openspec/changes/archive/2026-12-17-task-members-settings/`
+- 契約與 change：`openspec/specs/iaa-calculation/spec.md`、`openspec/changes/archive/2026-12-23-trial-rounds/`、`openspec/changes/archive/2026-12-22-iaa-calculation-interface/`、`openspec/changes/archive/2026-12-18-submission-tables/`、`openspec/changes/archive/2026-12-17-task-members-settings/`
 - 架構：`docs/diagrams/architecture/data-table-dictionary.mdx` §六、§七
 - 程式：`backend/app/modules/task/`（狀態紀錄、發布、概覽、計算排程、封存、作業交接）、`backend/app/core/audit_registry.py`、`frontend/src/features/task-management/task-detail/overview/`、`e2e/shared/trial-rounds.ts`、`e2e/shared/task_db.py`
 - 原型：`design/prototype/pages/task-management/task-detail.html`（條件清單、退回草稿視窗、重試、標記完成）
