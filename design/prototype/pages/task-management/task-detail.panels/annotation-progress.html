@@ -1,11 +1,11 @@
 <div id="annotationProgressPanel" class="hidden">
-  <section class="panel" aria-labelledby="progressSummaryTitle">
+  <section class="panel" aria-labelledby="progressSummaryTitle" id="progressSummarySection">
     <div class="stage-filter-row">
       <h2 class="panel-title" id="progressSummaryTitle" style="margin-bottom: 0;">整體進度摘要</h2>
-      <div class="stage-toggle" id="progressRoundPills" role="tablist" aria-label="Round selector"></div>
+      <div class="stage-toggle" id="progressRoundPills" role="group" aria-label="選擇回合"></div>
     </div>
     <div class="phase-flow" id="roundProgressList"></div>
-    <div class="progress-metric-grid">
+    <div class="progress-metric-grid" id="progressMetricGrid">
       <article class="metric"><span id="progressMetricTotalLabel">總樣本數</span><strong id="progressMetricTotalValue">-</strong></article>
       <article class="metric"><span id="progressMetricCompletedLabel">已完成數</span><strong id="progressMetricCompletedValue">-</strong></article>
       <article class="metric" data-testid="annotation-submission-progress"><span id="progressMetricRateLabel">標記送出進度</span><strong id="progressMetricRateValue">-</strong></article>
@@ -19,6 +19,7 @@
           <span class="review-progress-value" id="reviewDisputedCount" data-testid="review-disputed-count">-</span>
           <span class="review-progress-value" id="reviewPendingArbitrationCount" data-testid="review-pending-arbitration-count">-</span>
           <span class="review-progress-value" id="reviewExceptionCount" data-testid="review-exception-count">-</span>
+          <span class="review-progress-value hidden" id="reviewProgressNoData" data-testid="review-no-data">尚無審核資料</span>
         </div>
       </article>
     </div>
@@ -27,9 +28,10 @@
   <section class="panel hidden" aria-labelledby="unassignedAnnotationTitle" id="unassignedAnnotationSection">
     <h2 class="panel-title" id="unassignedAnnotationTitle">未指派標記作業</h2>
     <p class="panel-subtitle" id="unassignedAnnotationSubtitle">未指派試標作業會阻擋進入等待 IAA 確認；正式標記未指派作業會影響完成率。請重新指派給啟用中的標記員，或排除並保留原因。</p>
+    <p class="panel-subtitle hidden" id="unassignedReadonlyNote">只有專案負責人能操作</p>
     <div class="table-wrap">
       <div class="table-scroll">
-        <table class="member-table" role="table" aria-label="Unassigned dry run assignments table">
+        <table class="member-table" role="table" aria-labelledby="unassignedAnnotationTitle">
           <thead>
             <tr>
               <th id="thUnassignedStage">階段 / 回合</th>
@@ -42,6 +44,24 @@
           </thead>
           <tbody id="unassignedAnnotationBody"></tbody>
         </table>
+      </div>
+      <div class="pagination hidden" id="slotPaginationBar">
+        <div class="pagination-left">
+          <span class="pagination-info" id="slotPaginationInfo"></span>
+          <select class="page-size-select" id="slotPageSizeSelect" aria-label="每頁筆數">
+            <option value="20" selected>20 筆/頁</option>
+            <option value="50">50 筆/頁</option>
+            <option value="100">100 筆/頁</option>
+          </select>
+        </div>
+        <div class="pagination-controls" id="slotPaginationControls">
+          <button class="page-btn" type="button" id="slotPrevPageBtn" aria-label="上一頁" disabled>
+            <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button class="page-btn" type="button" id="slotNextPageBtn" aria-label="下一頁">
+            <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
       </div>
     </div>
   </section>
@@ -76,6 +96,13 @@
           <tbody id="memberProgressTableBody"></tbody>
         </table>
       </div>
+    </div>
+  </section>
+
+  <section class="hidden" aria-labelledby="progressEmptyTitle" id="progressEmptyState">
+    <div class="empty-state empty-state-panel">
+      <p class="empty-state-title" id="progressEmptyTitle">尚無成員進度資料</p>
+      <button class="btn btn-secondary empty-state-action" type="button" id="progressBackToOverviewBtn">回到概覽</button>
     </div>
   </section>
 
@@ -151,12 +178,5 @@
       </div>
     </div>
     <p class="empty-state empty-state-compact hidden" id="memberDetailEmpty"></p>
-  </section>
-
-  <section class="hidden" aria-labelledby="progressEmptyTitle" id="progressEmptyState">
-    <div class="empty-state empty-state-panel">
-      <p class="empty-state-title" id="progressEmptyTitle">尚無成員進度資料</p>
-      <button class="btn btn-secondary empty-state-action" type="button" id="progressBackToOverviewBtn">回到概覽</button>
-    </div>
   </section>
 </div>

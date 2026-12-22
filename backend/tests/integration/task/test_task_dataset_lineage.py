@@ -277,7 +277,7 @@ async def test_only_the_version_in_use_can_be_read(
 async def test_the_platform_cannot_be_used_to_try_out_an_answer(
     audit_client: httpx.AsyncClient, leader: Browser, audit_db: AsyncSession
 ) -> None:
-    """Scenario: 經由平台也試不出答案 (dataset-protected-content).
+    """[05-03-S63] Scenario: 經由平台也試不出答案 (dataset-protected-content).
 
     Another member knows the public content, the file name and both digests of the target.
     """
