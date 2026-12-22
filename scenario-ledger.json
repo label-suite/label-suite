@@ -2277,6 +2277,12 @@
       "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
     },
     {
+      "id": "07-05-S75",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
       "id": "06-03-S52",
       "status": "moved",
       "issue": 1071,

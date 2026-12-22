@@ -2,7 +2,7 @@
 title: '問題回報'
 description: '登入的使用者在任何一頁回報系統問題，可以附上一段操作錄製與截圖；系統把回報轉成議題追蹤上的一張單，回報者在「我的回報」看處理狀態。'
 category: '規格書'
-tags: [規格書, 共用介面, 草稿]
+tags: [規格書, 共用介面, 已定案]
 createdAt: '2026-12-14'
 updatedAt: '2026-12-22'
 ---
@@ -11,9 +11,9 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 07-05 問題回報
 
-:badge[草稿]{variant="warning"} :badge[變更 #1160]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1160"} :badge[共用介面]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #1160]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1160"} :badge[共用介面]{variant="neutral"}
 
-> 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)，維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q25）；截圖的規則來自 [#1160](https://github.com/label-suite/label-suite/issues/1160)，維護者 2026-12-22 裁定（Q26）。**沒有舊來源**，不走搬移流程，所以沒有「附錄：舊編號對照」。
+> 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)，維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q25）；截圖的規則來自 [#1160](https://github.com/label-suite/label-suite/issues/1160)，維護者 2026-12-22 裁定（Q26），Q27 由主 session 依授權裁定。**沒有舊來源**，不走搬移流程，所以沒有「附錄：舊編號對照」。
 > 參考畫面：回報視窗沒有獨立頁面，畫面以 `design/prototype/pages/shared/issue-report.js` 與 `issue-report.css` 為準，原型由 [#1073](https://github.com/label-suite/label-suite/issues/1073) 補上（[§已確認決議](#已確認決議) Q21）；§規格 開頭嵌入的是儀表板，按側欄的「回報問題」即可打開。
 > 相關規格：[規格 07-01 側欄導覽](./01-sidebar.mdx)（入口與追蹤碼那一行）、[規格 07-02 工作頁籤](./02-workspace-tabs.mdx)、[規格 06-03 回報管理](../06-admin/03-report-management.mdx)（系統管理員查看、回放、重送、刪除錄製與截圖）
 
@@ -191,7 +191,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 - 截圖的保存期限與刪除同[操作錄製](#資料欄位)：保存 90 天後自動刪除，系統管理員可以提早刪除（[規格 06-03 §查看與刪除截圖](../06-admin/03-report-management.mdx#查看與刪除截圖)）
 - 錄製中畫面上出現的截圖，不論縮圖或放大，在錄製裡都是灰色區塊
 - 已加入的截圖與勾選算「已填的內容」：關閉視窗或重新整理都保留；還沒送出就登出或登入狀態失效時捨棄
-- 勾選之後又加入截圖時，勾選要不要保留，見[§待釐清](#待釐清) Q27
+- 勾選之後又加入截圖 → 勾選取消，要再勾一次才能送出；移除截圖不影響勾選（[§已確認決議](#已確認決議) Q27）
 
 ### 送出回報
 
@@ -308,6 +308,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
   - 已經有 4 張，又一次選了 3 張 → 只加入第 1 張，顯示「最多 5 張截圖」
   - 圖片剛好 5 MB → 照常加入
   - 貼上時剪貼簿裡沒有圖片，焦點也不在文字欄位 → 不加入，截圖區塊下方顯示「剪貼簿裡沒有圖片」
+  - 勾選同意之後又加入一張截圖 → 勾選取消；沒有再勾一次就按「送出」時，同沒有勾選同意，不送出
   - 同時附了錄製與截圖 → 兩者都送出；移除其中一種不影響另一種
   - 還沒送出就登出或登入狀態失效 → 截圖捨棄；下次登入打開回報視窗時，表單沒有附截圖
 - **送出回報**
@@ -402,18 +403,11 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 | 07-05-S72 | 截圖過期或被刪除 | <mark>「我的回報」裡有一筆附了截圖，分兩種：(1) 已超過 90 天；(2) 系統管理員已刪除</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點這一筆</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>沒有縮圖；(1) 顯示「截圖已超過保存期限」；(2) 顯示「截圖已刪除」；其他內容照常顯示</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 | 07-05-S73 | 別人看不到截圖 | <mark>專案負責人送出一筆回報，截圖拍到某個任務的標準答案；同一個任務有一位標記員</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>標記員切到「我的回報」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>沒有這一筆，看不到截圖；他的通知裡也沒有</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 | 07-05-S74 | 錄製裡的截圖是灰色區塊 | <mark>表單附了一張截圖，錄製中又打開過回報視窗，之後按了「停止」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>在表單按「回放」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖的位置是灰色區塊</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 07-05-S75 | 同意後再加截圖要重新勾選 | <mark>必填都已填，附了一張截圖並勾選同意，之後又加入一張截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>按「送出」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>不送出，同意的勾選框沒有勾選，下方顯示「請先同意提供截圖，或移除截圖」，兩張截圖都還在；再勾選之後才能送出</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 
 ## 待釐清
 
-### Q27. 勾選同意之後又加入截圖，勾選要不要保留？
-
-- [ ] 保留勾選
-- [ ] 取消勾選，要再勾一次
-- [ ] 其他（請說明）
-
-> 建議：取消勾選，要再勾一次。勾選的字是「這些截圖」，之後加入的那一張不在他同意時看到的範圍裡；代價是多按一下。移除截圖不影響勾選。
-> 需要決定的人：維護者
-> 來源：[Issue #1160](https://github.com/label-suite/label-suite/issues/1160)
+**目前沒有待釐清的項目。** 每一題都已結案，見[§已確認決議](#已確認決議)；Q26 由維護者 2026-12-22 裁定，Q27 由主 session 依授權裁定。
 
 ## 已確認決議
 
@@ -624,11 +618,20 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 > 理由：截圖沒辦法像錄製那樣自動遮掉資料內容，所以由回報者決定要不要提供。截圖可能含其他人的資料，回報者無法代為同意，所以不送到議題追蹤。Q8「一律不錄」只管錄製，不變。
 > 來源：[Issue #1160](https://github.com/label-suite/label-suite/issues/1160)
 
+### Q27. 勾選同意之後又加入截圖，勾選要不要保留？（已定案，主 session 依授權裁定 2026-12-22）
+
+- [ ] 保留勾選
+- [x] 取消勾選，要再勾一次；移除截圖不影響勾選
+
+> 理由：勾選的字是「這些截圖」，之後加入的那一張不在他同意時看到的範圍裡；代價是多按一下。
+> 依據：主 session 2026-12-22，依維護者授權；維護者可覆核
+> 來源：[Issue #1160](https://github.com/label-suite/label-suite/issues/1160)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-22 | §目標、§使用角色、§業務流程、§規格（新增「附上截圖」，改寫「送出回報」「查看我的回報」「資料欄位」）、§卡控機制、§邊界情況、§驗收標準（改寫 S36、S51，新增 S57–S74）、§待釐清、§已確認決議 | 回報只能附一段操作錄製 | 也可以附截圖：三種加入方式、格式與大小、最多 5 張、要勾選同意、不送到議題追蹤，保存與刪除同錄製 | Q26；Q27 待釐清 |
+| [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-22 | §目標、§使用角色、§業務流程、§規格（新增「附上截圖」，改寫「送出回報」「查看我的回報」「資料欄位」）、§卡控機制、§邊界情況、§驗收標準（改寫 S36、S51，新增 S57–S75）、§待釐清、§已確認決議 | 回報只能附一段操作錄製 | 也可以附截圖：三種加入方式、格式與大小、最多 5 張、要勾選同意、不送到議題追蹤，保存與刪除同錄製 | Q26、Q27 |
 | [#1080](https://github.com/label-suite/label-suite/issues/1080) | 2026-12-16 | §規格 開頭、頁首「參考畫面」 | 頁首寫「參考畫面：無」，§規格 沒有嵌入原型 | 嵌入 `PrototypeFrame`（儀表板，回報視窗由側欄「回報問題」打開），頁首改指向原型的回報視窗程式。只加嵌入與導覽，規則一條未改 | 無新決議 |
 | 初版 | 2026-12-14 | 全部 | — | — | Q1–Q25 |
 

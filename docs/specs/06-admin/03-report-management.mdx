@@ -2,7 +2,7 @@
 title: '回報管理'
 description: '系統管理員查看全平台的問題回報，回放錄製、看截圖、手動重送還沒送到議題追蹤的回報、提早刪除錄製與截圖，並收到新回報的通知。'
 category: '規格書'
-tags: [規格書, 系統管理, 草稿]
+tags: [規格書, 系統管理, 已定案]
 createdAt: '2026-12-14'
 updatedAt: '2026-12-22'
 ---
@@ -11,9 +11,9 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 06-03 回報管理
 
-:badge[草稿]{variant="warning"} :badge[變更 #1160]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1160"} :badge[系統管理]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #1160]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1160"} :badge[系統管理]{variant="neutral"}
 
-> 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)；[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q18 裁定把系統管理員的畫面拆成這一頁，本頁的題目由維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q14）；截圖的規則來自 [#1160](https://github.com/label-suite/label-suite/issues/1160)，維護者 2026-12-22 裁定（Q15）。**沒有舊來源**，所以沒有「附錄：舊編號對照」。
+> 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)；[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q18 裁定把系統管理員的畫面拆成這一頁，本頁的題目由維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q14）；截圖的規則來自 [#1160](https://github.com/label-suite/label-suite/issues/1160)，維護者 2026-12-22 裁定（Q15），Q16 由主 session 依授權裁定。**沒有舊來源**，所以沒有「附錄：舊編號對照」。
 > 參考畫面：`design/prototype/pages/admin/report-management.html`，原型由 [#1073](https://github.com/label-suite/label-suite/issues/1073) 補上（[§已確認決議](#已確認決議) Q11）。
 > 相關規格：[規格 07-05 問題回報](../07-shared/05-issue-report.mdx)、[規格 06-01 使用者管理](./01-user-management.mdx)、[規格 06-02 角色設定](./02-role-settings.mdx)、[規格 07-04 通知事件](../07-shared/04-notification-events.mdx)
 
@@ -184,8 +184,8 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 1. 這筆有截圖時，截圖區塊顯示每一張的縮圖與「刪除截圖」
 2. 點擊一張縮圖 → 在面板裡放大顯示；按「關閉」或 `Esc` 回到詳情
-3. 點擊「刪除截圖」 → 顯示確認對話框：標題「刪除這筆回報的截圖？」，內容「刪除後無法復原，回報者也看不到刪除的截圖。回報的其他內容會保留。」，按鈕「取消」「刪除截圖」
-4. 點擊「刪除截圖」 → 截圖刪除，截圖區塊顯示「截圖已刪除」，顯示「已刪除截圖」，幾秒後自動消失
+3. 點擊「刪除截圖」 → 顯示確認對話框：標題「刪除這筆回報的截圖？」，內容「刪除後無法復原，回報者也看不到這些截圖。回報的其他內容會保留。」，按鈕「取消」「刪除截圖」
+4. 點擊「刪除截圖」 → 這筆的全部截圖刪除，截圖區塊顯示「截圖已刪除」，顯示「已刪除截圖」，幾秒後自動消失
 5. 點擊「取消」或按 `Esc` → 關閉對話框，截圖保留
 6. 截圖超過 90 天被自動刪除 → 截圖區塊顯示「截圖已超過保存期限」
 7. 回報時沒有附截圖 → 截圖區塊顯示「沒有附上截圖」
@@ -193,7 +193,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 - 格式、張數與回報者的同意見[規格 07-05 §附上截圖](../07-shared/05-issue-report.mdx#附上截圖)；保存與刪除的規則同[§回放錄製](#回放錄製)、[§刪除錄製](#刪除錄製)
 - 截圖沒有遮掉資料內容，可能拍到任務資料或標準答案；系統管理員在那個任務沒有任務角色時也看得到，因為回報者已經同意提供給系統管理員
 - 錄製與截圖各自刪除，刪一種不影響另一種
-- 一筆回報有好幾張截圖時，一次全部刪除還是一張一張刪除，見[§待釐清](#待釐清) Q16
+- 一筆回報有好幾張截圖時，「刪除截圖」一次刪除這筆的全部截圖，處理紀錄只有一筆；不能只刪其中一張（[§已確認決議](#已確認決議) Q16）
 
 ### 處理紀錄
 
@@ -335,7 +335,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 | 06-03-S54 | 截圖超過保存期限 | <mark>R-0021 的截圖已超過 90 天</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>打開詳情</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖區塊顯示「截圖已超過保存期限」，沒有縮圖與「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 | 06-03-S55 | 沒有附截圖 | <mark>R-0044 回報時沒有附截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>打開詳情</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖區塊顯示「沒有附上截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 | 06-03-S56 | 刪除截圖要確認 | <mark>R-0042 有一張截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>顯示「刪除這筆回報的截圖？」與「取消」「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
-| 06-03-S57 | 刪除截圖 | <mark>R-0042 有一段錄製與一張截圖，刪除截圖的確認對話框已打開</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖區塊顯示「截圖已刪除」，顯示「已刪除截圖」，處理紀錄多一筆「刪除截圖」與操作者；錄製仍可回放</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 06-03-S57 | 刪除截圖 | <mark>R-0042 有一段錄製與兩張截圖，刪除截圖的確認對話框已打開</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>兩張縮圖都消失，截圖區塊顯示「截圖已刪除」，顯示「已刪除截圖」，處理紀錄只多一筆「刪除截圖」與操作者；錄製仍可回放</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 | 06-03-S58 | 取消刪除截圖 | <mark>刪除截圖的確認對話框已打開</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點「取消」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>對話框關閉，縮圖仍在</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 | 06-03-S59 | 刪除錄製時截圖保留 | <mark>R-0042 有一段錄製與一張截圖，刪除錄製的確認對話框已打開</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點「刪除錄製」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>錄製區塊顯示「錄製已刪除」，截圖的縮圖仍在</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
 | 06-03-S60 | 兩人同時刪除截圖 | <mark>R-0042 有一張截圖，兩位系統管理員都開著刪除截圖的確認對話框</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>兩人先後點「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>後按的人看到「截圖已刪除」，處理紀錄只有一筆「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
@@ -343,15 +343,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 ## 待釐清
 
-### Q16. 一筆回報有好幾張截圖時，怎麼刪除？
-
-- [ ] 一次刪除這筆的全部截圖
-- [ ] 一張一張刪除
-- [ ] 其他（請說明）
-
-> 建議：一次刪除這筆的全部截圖。和錄製一樣一筆回報只有一個刪除按鈕、一筆處理紀錄，回報者看到的也只有「截圖已刪除」一種結果；代價是只有一張有問題時，其他張也一起刪掉。
-> 需要決定的人：維護者
-> 來源：[Issue #1160](https://github.com/label-suite/label-suite/issues/1160)
+**目前沒有待釐清的項目。** 每一題都已結案，見[§已確認決議](#已確認決議)；Q15 由維護者 2026-12-22 裁定，Q16 由主 session 依授權裁定。
 
 ## 已確認決議
 
@@ -471,11 +463,20 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 > 理由：與[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q26 同一次裁定；回報者同意的是提供給系統管理員處理這筆回報。
 > 來源：[Issue #1160](https://github.com/label-suite/label-suite/issues/1160)
 
+### Q16. 一筆回報有好幾張截圖時，怎麼刪除？（已定案，主 session 依授權裁定 2026-12-22）
+
+- [x] 一次刪除這筆的全部截圖，處理紀錄只有一筆
+- [ ] 一張一張刪除
+
+> 理由：和錄製一樣，一筆回報只有一個刪除按鈕，回報者看到的也只有「截圖已刪除」一種結果；代價是只有一張有問題時，其他張也一起刪掉。
+> 依據：主 session 2026-12-22，依維護者授權；維護者可覆核
+> 來源：[Issue #1160](https://github.com/label-suite/label-suite/issues/1160)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-22 | §目標、§使用角色、§業務流程、§規格（新增「查看與刪除截圖」，改寫「存取與分頁切換」「處理紀錄」「資料欄位」）、§卡控機制、§邊界情況、§驗收標準（新增 S52–S61）、§待釐清、§已確認決議 | 只能回放與刪除操作錄製 | 也可以看截圖與刪除截圖，保存與刪除同錄製；處理紀錄多一種「刪除截圖」 | Q15；Q16 待釐清 |
+| [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-22 | §目標、§使用角色、§業務流程、§規格（新增「查看與刪除截圖」，改寫「存取與分頁切換」「處理紀錄」「資料欄位」）、§卡控機制、§邊界情況、§驗收標準（新增 S52–S61）、§待釐清、§已確認決議 | 只能回放與刪除操作錄製 | 也可以看截圖與刪除截圖，保存與刪除同錄製；處理紀錄多一種「刪除截圖」 | Q15、Q16 |
 | [#1080](https://github.com/label-suite/label-suite/issues/1080) | 2026-12-16 | §規格 開頭、頁首「參考畫面」 | 頁首寫「參考畫面：無」，§規格 沒有嵌入原型 | 嵌入 `PrototypeFrame`（`admin/report-management`），頁首改指向該原型頁。只加嵌入與導覽，規則一條未改 | 無新決議 |
 | 初版 | 2026-12-14 | 全部 | — | — | Q1–Q14 |
 
