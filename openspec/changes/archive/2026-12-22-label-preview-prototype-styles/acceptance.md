@@ -129,7 +129,7 @@ spec 沒有描述但實作出現的額外行為：沒有發現。
 
 ```bash
 COMPARE_EMAIL=<帳號> COMPARE_PASSWORD=<密碼> node scripts/compare-prototype-impl.mjs \
-  openspec/changes/label-preview-prototype-styles/style-map.json --frontend http://localhost:5781
+  openspec/changes/archive/2026-12-22-label-preview-prototype-styles/style-map.json --frontend http://localhost:5781
 ```
 
 ```text

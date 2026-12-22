@@ -254,7 +254,7 @@ E2E 斷言（新增任務與任務詳情各一則）：一般 chip 的圓角、�
 | `design/system/components/button.md` | 「清單與三元組的『刪除』鈕」列：前端改為 `variant="error-outline"` 加 `size="2xs"`，拿掉「待維護者確認」的變體註記；一致程度維持「近似」，差異改寫為字級 12px 對 11.2px、hover（原型沒有）。`button.tsx` 加了兩個值，表裡其他列的 `button.tsx` 行號一併校正 |
 | `design/system/design-gaps.md` G-50  | 補一段前端現況：`.chip` 對應 `AnswerChip`（`preview/answer-chip.tsx`），一般 chip 圓角因沒有 6px token 取 `--radius-md`。與 `.task-type-chip` 要不要合併仍待決，不動                                                                                        |
 | `design/system/components/chip.md`   | §token 講 `.chip` 的那一句補上前端實作的位置；「程式實作」維持 `components/ui/chip.tsx`，它只對應 `.task-type-chip`                                                                                                                                         |
-| `badge.md`、`MASTER.md`、畫面規格    | 不改：清單徽章不是 [Badge](../../../design/system/components/badge.md) 的變體，也沒有新增元件                                                                                                                                                               |
+| `badge.md`、`MASTER.md`、畫面規格    | 不改：清單徽章不是 [Badge](../../../../design/system/components/badge.md) 的變體，也沒有新增元件                                                                                                                                                            |
 | 已歸檔的 #760 ui-design              | 不改；M5 的「刪除」鈕已由維護者裁定，寫在 PR 說明                                                                                                                                                                                                           |
 
 程式註解也要跟著改：`answer-chip.tsx` 的「transparent pill」「dashed muted pill」，`button.tsx` 說明 `xs` 是最小尺寸的那段。
