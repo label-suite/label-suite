@@ -1,6 +1,6 @@
 # API Contract
 
-一個新的唯讀端點，`createTask` 可以帶資料集，另外四個既有端點多欄位或多代碼。設計見 `system-design.md`。
+一個新的唯讀端點，`createTask` 可以帶資料集，另外五個既有端點多欄位，四個設定寫入端點多一個 `422` 代碼。設計見 `system-design.md`。
 
 **沒有 BREAKING**：舊表單送的內容與得到的結果都不變，見 §相容。部署的人升級正式環境前必須先設 `DATASET_DIGEST_KEY`。
 
@@ -11,17 +11,34 @@
 - **錯誤的位置**：`errors[]` 的 `location` 都是 `body`。只有檔案序號、行序、清單序號與代碼，**不寫檔名、欄位名稱或任何值**。
 - **兩種編號**：陣列的序號從 0 起（`datasetFiles.1` 是第二個檔案）；來源順序與行序從 1 起。
 - **測試集答案隔離**：每個端點各寫一行。
+- **含 `U+0000` 的文字**：PostgreSQL 的 `jsonb`、`text` 存不下它，SQLite 存得下，所以兩種資料庫都在寫入前拒絕，回 `422 VALIDATION_FAILED`、`errors[].code` 為 `invalid_characters`，位置只到宣告的欄位，不帶送來的值。**完整清單**（`createTask` 的 `payload` 與設定分頁的 JSON 相同，後者沒有 `payload.` 這一層）：
+
+  | 文字                                 | 位置（`createTask`）                                              | 也適用於                                                            |
+  | :----------------------------------- | :---------------------------------------------------------------- | :------------------------------------------------------------------ |
+  | 任務名稱                             | `payload.name`                                                    | `createTaskBasicInfoImpact`、`updateTaskBasicInfo`：`name`          |
+  | 有用途的欄位名稱（輸入、背景、輸出） | `payload.fieldRoles.<i>`（`<i>` 是送來的物件裡第幾個鍵，0 起）    | 同上：`fieldRoles.<i>`                                              |
+  | 清單標題、對話串欄位                 | `payload.listTitle`、`payload.threadFields.<子欄位>`              | 同上：`threadFields.<子欄位>`；`updateTaskLabelConfig`：`listTitle` |
+  | 資料列來源                           | `payload.rowSource.<i>`                                           | 只有建立                                                            |
+  | 整份設定（標籤、選項、輸出名稱等）   | `payload.config`（只到這一層，因為裡面的鍵可能是送件人自己的字）  | `updateTaskLabelConfig`：`config`                                   |
+  | 標記員、審核員說明文字               | `payload.annotatorGuidelineText`、`payload.reviewerGuidelineText` | `updateTaskGuideline`：同名欄位                                     |
+  - 沒有用途（`unused`）的欄位不存進任務，名稱可以含這種字元，照常匯入；檔案本身與紀錄的內容不受影響。
+  - 未配對的代理字元到不了這裡，JSON 剖析就拒絕：`422 json_invalid`。
+  - 其他文字各有自己的規則，不屬這一條：審查依據（`400 invalid_characters`，見建立的下表）、修訂說明（`400`，`revisionNotes.<欄位>`）、設定檔檔名（`400`，`configFileName`）。分類 `categories` 的值不在平台清單裡，是既有的 `400`。
 
 ## 端點總覽
 
-| Method | Path                                          | operationId              | 模組（tag） | 角色                 | 異動                             |
-| :----- | :-------------------------------------------- | :----------------------- | :---------- | :------------------- | :------------------------------- |
-| POST   | `/api/v1/tasks`                               | `createTask`             | `task`      | 平台成員、系統管理員 | 可以帶資料集；回應多總筆數       |
-| GET    | `/api/v1/tasks/{taskId}/task-dataset-lineage` | `getTaskDatasetLineage`  | `task`      | 專案負責人           | 新增                             |
-| GET    | `/api/v1/task-creation-options`               | `getTaskCreationOptions` | `task`      | 平台成員、系統管理員 | `limits` 多六個上限              |
-| GET    | `/api/v1/tasks/{taskId}`                      | `getTask`                | `task`      | 專案負責人、審核員   | 多總筆數                         |
-| GET    | `/api/v1/tasks/{taskId}/task-settings-detail` | `getTaskSettingsDetail`  | `task`      | 專案負責人、審核員   | 多總筆數；五個儲存端點的回應相同 |
-| POST   | `/api/v1/tasks/{taskId}/task-publications`    | `createTaskPublication`  | `task`      | 專案負責人           | 測試集缺答案時多位置與總數       |
+| Method | Path                                             | operationId                 | 模組（tag） | 角色                 | 異動                                                    |
+| :----- | :----------------------------------------------- | :-------------------------- | :---------- | :------------------- | :------------------------------------------------------ |
+| POST   | `/api/v1/tasks`                                  | `createTask`                | `task`      | 平台成員、系統管理員 | 可以帶資料集；回應多總筆數                              |
+| GET    | `/api/v1/tasks/{taskId}/task-dataset-lineage`    | `getTaskDatasetLineage`     | `task`      | 專案負責人           | 新增                                                    |
+| GET    | `/api/v1/task-creation-options`                  | `getTaskCreationOptions`    | `task`      | 平台成員、系統管理員 | `limits` 多六個上限                                     |
+| GET    | `/api/v1/tasks/{taskId}`                         | `getTask`                   | `task`      | 專案負責人、審核員   | 多總筆數                                                |
+| GET    | `/api/v1/tasks/{taskId}/task-settings-detail`    | `getTaskSettingsDetail`     | `task`      | 專案負責人、審核員   | 多總筆數；五個儲存端點的回應相同                        |
+| POST   | `/api/v1/tasks/{taskId}/task-publications`       | `createTaskPublication`     | `task`      | 專案負責人           | 測試集缺答案時多位置與總數                              |
+| POST   | `/api/v1/tasks/{taskId}/task-basic-info-impacts` | `createTaskBasicInfoImpact` | `task`      | 專案負責人           | 多 `422 invalid_characters`                             |
+| PUT    | `/api/v1/tasks/{taskId}/task-basic-info`         | `updateTaskBasicInfo`       | `task`      | 專案負責人           | 多 `422 invalid_characters`；回應多總筆數               |
+| PUT    | `/api/v1/tasks/{taskId}/task-label-config`       | `updateTaskLabelConfig`     | `task`      | 專案負責人           | 多 `422 invalid_characters`；回應多總筆數               |
+| PUT    | `/api/v1/tasks/{taskId}/task-guideline`          | `updateTaskGuideline`       | `task`      | 專案負責人           | 多 `422 invalid_characters`；收檔時擋大小；回應多總筆數 |
 
 新的 operationId 依專案的產生規則（最後一段路徑）算出，沒有和既有的重複。`getTaskOverview` 的形狀不變，只是總筆數來自真的資料集。
 
@@ -309,6 +326,16 @@ Request 與成功的回應不變。資料集不能發布時，`400 TASK_PUBLICAT
 - 位置不寫進 log、稽核，也不在 `getTaskOverview`；要再看就再按一次發布。
 
 欄位遮蔽：兼任標記員時沒有 `missing_answer`。測試集答案隔離：**這是規格的例外**，說出位置等於說出那幾筆屬於測試集；不寫欄位、值與檔名。
+
+## 設定分頁的四個寫入端點
+
+`createTaskBasicInfoImpact`、`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline`（都在 `task` 模組，角色與其他錯誤不變）。這次只多兩件事，Request 與其他錯誤不變：
+
+- **`422 VALIDATION_FAILED`、`invalid_characters`**：位置見 §共用契約的清單，body 的欄位名不帶 `payload.`（`updateTaskGuideline` 是 multipart，位置是 `payload.annotatorGuidelineText`、`payload.reviewerGuidelineText`）。檢查在規則檢查之前，所以什麼都沒寫入。
+- **回應多 `totalItemCount`**：`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline` 與 `getTaskSettingsDetail` 同一個 schema（`TaskSettingsDetailData`），見該節。
+- `updateTaskGuideline`：單一附件超過上限或附件合計超過上限時，讀到那一刻就停，回 `400 TASK_SETTINGS_INVALID`（`too_large`，位置 `annotatorAttachments.<i>`、`reviewerAttachments.<i>`）；`413` 只在整份 `Content-Length` 或串流超過上限時回。
+
+欄位遮蔽：無（回應與 `getTaskSettingsDetail` 相同）。測試集答案隔離：無風險，請求只有任務的設定與說明文字，回應沒有資料集內容。
 
 ## 相容
 
