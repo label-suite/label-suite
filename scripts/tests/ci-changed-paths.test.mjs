@@ -147,6 +147,8 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     ["backend", "scripts/check-coverage.mjs", "scripts/check-specs.mjs"],
     ["backend", "scripts/check-critical-coverage.mjs", "scripts/tests/check-coverage.test.mjs"],
     ["backend", "scripts/check-junit-skips.mjs", "scripts/dev.mjs"],
+    // Splits the backend tests into parts and checks that every test ran (issue #1168).
+    ["backend", "scripts/backend-test-parts.mjs", "scripts/tests/backend-test-parts.test.mjs"],
     ["frontend", "scripts/check-coverage.mjs", "scripts/check-specs.mjs"],
     ["docs_site", "docs/index.mdx", "backend/app/main.py"],
     ["docs_site", ".notecraft/components/x.tsx", "scripts/check-specs.mjs"],

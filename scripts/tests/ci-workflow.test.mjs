@@ -36,13 +36,15 @@ const ALWAYS_RUN_JOBS = [
 
 /**
  * Jobs that run only when `changes` says their paths changed, and the output each
- * reads (issue #823). The three backend jobs read `backend` (issue #1039); coverage reads
+ * reads (issue #823). The backend jobs read `backend` (issue #1039); coverage reads
  * `frontend`, whose paths include every path of `backend`, plus the backend jobs' results.
  */
 const CONDITIONAL_JOBS = {
   hooks: "hooks",
   "docs-site": "docs_site",
+  "backend-sqlite-parts": "backend",
   "backend-sqlite": "backend",
+  "backend-postgres-parts": "backend",
   "backend-postgres": "backend",
   "backend-redis": "backend",
   frontend: "frontend",
@@ -62,6 +64,9 @@ const CONDITIONAL_JOBS = {
  */
 const changesCondition = (output) =>
   `\${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.${output} == 'true') }}`;
+
+/** Jobs that judge other jobs' results; their own tests check their job-level `if`. */
+const JUDGING_JOBS = ["coverage", "e2e", "backend-sqlite", "backend-postgres"];
 
 function job(name) {
   const found = workflow.jobs?.[name];
@@ -147,8 +152,7 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
       const found = job(name);
       const needs = [].concat(found.needs ?? []);
       assert.ok(needs.includes("changes"), `${name} must need changes`);
-      // coverage and e2e judge other jobs' results; their own tests check their conditions.
-      if (name !== "coverage" && name !== "e2e") {
+      if (!JUDGING_JOBS.includes(name)) {
         assert.equal(
           found.if,
           changesCondition(output),
@@ -190,8 +194,8 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
     assert.doesNotMatch(String(job("coverage").if), /always\(\)/);
   });
 
-  test("the three backend jobs share the backend condition (issue #1039)", () => {
-    for (const name of ["backend-sqlite", "backend-postgres", "backend-redis"]) {
+  test("every job that runs backend tests shares the backend condition (issue #1039)", () => {
+    for (const name of ["backend-sqlite-parts", "backend-postgres-parts", "backend-redis"]) {
       assert.equal(job(name).if, changesCondition("backend"), name);
     }
   });
@@ -207,22 +211,22 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
   });
 });
 
-describe("C4: backend-sqlite", () => {
+describe("C4: the backend-sqlite parts", () => {
   const pytest =
-    /pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results\/junit-sqlite\.xml/;
+    /pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results\/junit-sqlite\.xml @test-results\/part-files\.txt$/;
 
   const archLint = /^uv run pytest -m lint -p no:xdist tests\/lint$/;
 
   test("steps run in the order ruff check, ruff format, mypy, lint-imports, architecture lint, pytest, skip summary", () => {
     const order = [
-      requireStep("backend-sqlite", /\buv sync --locked\b/),
-      requireStep("backend-sqlite", /\bruff check\b/),
-      requireStep("backend-sqlite", /\bruff format --check\b/),
-      requireStep("backend-sqlite", /^uv run mypy --strict app tests\/support$/),
-      requireStep("backend-sqlite", /\blint-imports\b/),
-      requireStep("backend-sqlite", archLint),
-      requireStep("backend-sqlite", pytest),
-      requireStep("backend-sqlite", /check-junit-skips\.mjs --summary\b/),
+      requireStep("backend-sqlite-parts", /\buv sync --locked\b/),
+      requireStep("backend-sqlite-parts", /\bruff check\b/),
+      requireStep("backend-sqlite-parts", /\bruff format --check\b/),
+      requireStep("backend-sqlite-parts", /^uv run mypy --strict app tests\/support$/),
+      requireStep("backend-sqlite-parts", /\blint-imports\b/),
+      requireStep("backend-sqlite-parts", archLint),
+      requireStep("backend-sqlite-parts", pytest),
+      requireStep("backend-sqlite-parts", /check-junit-skips\.mjs --summary\b/),
     ];
     assert.deepEqual(
       order,
@@ -232,60 +236,61 @@ describe("C4: backend-sqlite", () => {
   });
 
   test("the architecture lint step is named, follows the pass record and takes no coverage", () => {
-    const steps = job("backend-sqlite").steps;
-    const lintIndex = requireStep("backend-sqlite", archLint);
+    const steps = job("backend-sqlite-parts").steps;
+    const lintIndex = requireStep("backend-sqlite-parts", archLint);
     const step = steps[lintIndex];
     assert.equal(step.name, "Check the architecture lint");
-    assert.equal(step.if, "steps.record.outputs.cache-hit != 'true'");
+    assert.equal(step.if, "matrix.part == 1 && steps.record.outputs.cache-hit != 'true'");
     assert.doesNotMatch(step.run, /--cov|--junitxml|(^|\s)-n\s/);
-    assert.equal(lintIndex, requireStep("backend-sqlite", /\blint-imports\b/) + 1);
+    assert.equal(lintIndex, requireStep("backend-sqlite-parts", /\blint-imports\b/) + 1);
   });
 
   test("the skipped count goes to the job summary and reads the SQLite report", () => {
-    const steps = job("backend-sqlite").steps;
-    const run = steps[requireStep("backend-sqlite", /check-junit-skips\.mjs --summary\b/)].run;
+    const steps = job("backend-sqlite-parts").steps;
+    const run =
+      steps[requireStep("backend-sqlite-parts", /check-junit-skips\.mjs --summary\b/)].run;
     assert.match(run, /test-results\/junit-sqlite\.xml/);
     assert.match(run, /\$GITHUB_STEP_SUMMARY/);
   });
 
-  test("the pytest step writes coverage to .coverage.sqlite and runs without TEST_DATABASE_URL", () => {
-    const step = job("backend-sqlite").steps[requireStep("backend-sqlite", pytest)];
-    assert.equal(step.env?.COVERAGE_FILE, ".coverage.sqlite");
+  test("the pytest step writes this part's coverage file and runs without TEST_DATABASE_URL", () => {
+    const step = job("backend-sqlite-parts").steps[requireStep("backend-sqlite-parts", pytest)];
+    assert.equal(step.env?.COVERAGE_FILE, ".coverage.sqlite.${{ matrix.part }}");
     assert.equal(step.env?.PYTEST_ADDOPTS, "--durations=30");
     assert.equal("TEST_DATABASE_URL" in (step.env ?? {}), false);
-    assert.equal("TEST_DATABASE_URL" in (job("backend-sqlite").env ?? {}), false);
+    assert.equal("TEST_DATABASE_URL" in (job("backend-sqlite-parts").env ?? {}), false);
   });
 
   test("the coverage upload keeps hidden files and fails when the file is missing", () => {
-    const uploads = uploadSteps("backend-sqlite").filter((step) =>
+    const uploads = uploadSteps("backend-sqlite-parts").filter((step) =>
       step.with.name.startsWith("coverage-"),
     );
     assert.equal(uploads.length, 1);
-    assert.equal(uploads[0].with.name, "coverage-backend-sqlite");
-    assert.match(uploads[0].with.path, /\.coverage\.sqlite$/);
+    assert.equal(uploads[0].with.name, "coverage-backend-sqlite-${{ matrix.part }}");
+    assert.equal(uploads[0].with.path, "backend/.coverage.sqlite.${{ matrix.part }}");
     assert.equal(uploads[0].with["include-hidden-files"], true);
     assert.equal(uploads[0].with["if-no-files-found"], "error");
   });
 
   test("the JUnit report is uploaded even when the tests fail", () => {
-    const junit = uploadSteps("backend-sqlite").filter((step) =>
+    const junit = uploadSteps("backend-sqlite-parts").filter((step) =>
       step.with.name.startsWith("junit-"),
     );
     assert.equal(junit.length, 1);
-    assert.equal(junit[0].with.name, "junit-backend-sqlite");
+    assert.equal(junit[0].with.name, "junit-backend-sqlite-${{ matrix.part }}");
     assert.equal(junit[0].with.path, "backend/test-results/junit-sqlite.xml");
-    // A pass-record hit ran no tests and has no report (issue #1039).
-    assert.equal(junit[0].if, "always() && steps.record.outputs.cache-hit != 'true'");
+    // Also after a pass-record hit, with the restored report: the judging job counts it.
+    assert.equal(junit[0].if, "always()");
     assert.equal(junit[0].with["if-no-files-found"], "warn");
   });
 });
 
-describe("C4: backend-postgres", () => {
+describe("C4: the backend-postgres parts", () => {
   const pytest =
-    /pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results\/junit-postgres\.xml/;
+    /pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results\/junit-postgres\.xml @test-results\/part-files\.txt$/;
 
   test("uses a postgres:16 service container", () => {
-    const services = Object.values(job("backend-postgres").services ?? {});
+    const services = Object.values(job("backend-postgres-parts").services ?? {});
     assert.ok(
       services.some((service) => service.image === "postgres:16"),
       "backend-postgres needs a postgres:16 service container",
@@ -294,60 +299,60 @@ describe("C4: backend-postgres", () => {
 
   test("steps run in the order uv sync, pytest, skip check without --summary", () => {
     const order = [
-      requireStep("backend-postgres", /\buv sync --locked\b/),
-      requireStep("backend-postgres", pytest),
-      requireStep("backend-postgres", /check-junit-skips\.mjs\b/),
+      requireStep("backend-postgres-parts", /\buv sync --locked\b/),
+      requireStep("backend-postgres-parts", pytest),
+      requireStep("backend-postgres-parts", /check-junit-skips\.mjs\b/),
     ];
     assert.deepEqual(
       order,
       [...order].sort((a, b) => a - b),
     );
-    const run = job("backend-postgres").steps[order[2]].run;
+    const run = job("backend-postgres-parts").steps[order[2]].run;
     assert.doesNotMatch(run, /--summary/);
     assert.match(run, /test-results\/junit-postgres\.xml/);
   });
 
-  test("the pytest step points TEST_DATABASE_URL at the service and writes .coverage.postgres", () => {
-    const step = job("backend-postgres").steps[requireStep("backend-postgres", pytest)];
-    assert.equal(step.env?.COVERAGE_FILE, ".coverage.postgres");
+  test("the pytest step points TEST_DATABASE_URL at the service and writes this part's coverage file", () => {
+    const step = job("backend-postgres-parts").steps[requireStep("backend-postgres-parts", pytest)];
+    assert.equal(step.env?.COVERAGE_FILE, ".coverage.postgres.${{ matrix.part }}");
     assert.equal(step.env?.PYTEST_ADDOPTS, "--durations=30");
     const url = step.env?.TEST_DATABASE_URL ?? "";
     assert.match(url, /^postgresql\+asyncpg:\/\/postgres:[^@]+@localhost:5432\//);
     // The password is derived from the run, never a literal (AGENTS.md hard rule 8).
     assert.match(url, /\$\{\{ github\.run_id \}\}/);
-    const service = Object.values(job("backend-postgres").services).find(
+    const service = Object.values(job("backend-postgres-parts").services).find(
       (candidate) => candidate.image === "postgres:16",
     );
     assert.match(service.env?.POSTGRES_PASSWORD ?? "", /\$\{\{ github\.run_id \}\}/);
   });
 
   test("the coverage upload keeps hidden files and fails when the file is missing", () => {
-    const uploads = uploadSteps("backend-postgres").filter((step) =>
+    const uploads = uploadSteps("backend-postgres-parts").filter((step) =>
       step.with.name.startsWith("coverage-"),
     );
     assert.equal(uploads.length, 1);
-    assert.equal(uploads[0].with.name, "coverage-backend-postgres");
-    assert.match(uploads[0].with.path, /\.coverage\.postgres$/);
+    assert.equal(uploads[0].with.name, "coverage-backend-postgres-${{ matrix.part }}");
+    assert.equal(uploads[0].with.path, "backend/.coverage.postgres.${{ matrix.part }}");
     assert.equal(uploads[0].with["include-hidden-files"], true);
     assert.equal(uploads[0].with["if-no-files-found"], "error");
   });
 
   test("the JUnit report is uploaded even when the tests fail", () => {
-    const junit = uploadSteps("backend-postgres").filter((step) =>
+    const junit = uploadSteps("backend-postgres-parts").filter((step) =>
       step.with.name.startsWith("junit-"),
     );
     assert.equal(junit.length, 1);
-    assert.equal(junit[0].with.name, "junit-backend-postgres");
+    assert.equal(junit[0].with.name, "junit-backend-postgres-${{ matrix.part }}");
     assert.equal(junit[0].with.path, "backend/test-results/junit-postgres.xml");
-    // A pass-record hit ran no tests and has no report (issue #1039).
-    assert.equal(junit[0].if, "always() && steps.record.outputs.cache-hit != 'true'");
+    // Also after a pass-record hit, with the restored report: the judging job counts it.
+    assert.equal(junit[0].if, "always()");
     assert.equal(junit[0].with["if-no-files-found"], "warn");
   });
 });
 
-describe("C4: the architecture lint runs only in backend-sqlite", () => {
-  test("backend-postgres and backend-redis have no step selecting the lint marker", () => {
-    for (const name of ["backend-postgres", "backend-redis"]) {
+describe("C4: the architecture lint runs only in the SQLite parts", () => {
+  test("the PostgreSQL parts and backend-redis have no step selecting the lint marker", () => {
+    for (const name of ["backend-postgres-parts", "backend-redis"]) {
       for (const step of job(name).steps) {
         assert.doesNotMatch(String(step.run ?? ""), /-m lint\b/, name);
       }
@@ -429,7 +434,7 @@ describe("C4: backend-redis", () => {
 describe("C4: the three backend jobs do not collide", () => {
   const coverageFile = (name) =>
     job(name).steps.find((s) => s.env?.COVERAGE_FILE).env.COVERAGE_FILE;
-  const names = ["backend-sqlite", "backend-postgres", "backend-redis"];
+  const names = ["backend-sqlite-parts", "backend-postgres-parts", "backend-redis"];
 
   test("COVERAGE_FILE values and artifact names differ", () => {
     assert.equal(new Set(names.map(coverageFile)).size, 3);
@@ -437,7 +442,7 @@ describe("C4: the three backend jobs do not collide", () => {
   });
 
   test("the SQLite and PostgreSQL jobs leave the redis- and lint-marked tests to their own steps", () => {
-    for (const name of ["backend-sqlite", "backend-postgres"]) {
+    for (const name of ["backend-sqlite-parts", "backend-postgres-parts"]) {
       const runs = job(name).steps.map((step) => String(step.run ?? ""));
       const pytest = runs.filter((run) => /\bpytest\b/.test(run) && !/-m lint\b/.test(run));
       assert.equal(pytest.length, 1, name);
@@ -446,34 +451,153 @@ describe("C4: the three backend jobs do not collide", () => {
   });
 });
 
+describe("C4: the parts of the database rounds (issue #1168)", () => {
+  const SELECT =
+    /^mkdir -p test-results && node \.\.\/scripts\/backend-test-parts\.mjs select \$\{\{ matrix\.part \}\} (\d+) test-results\/part-files\.txt$/;
+
+  for (const round of ["backend-sqlite", "backend-postgres"]) {
+    const name = `${round}-parts`;
+
+    test(`${name}: three parts under their own names, and a failing one cancels no other`, () => {
+      const found = job(name);
+      assert.equal(found.name, `${round} (\${{ matrix.part }})`);
+      assert.deepEqual(found.strategy, { "fail-fast": false, matrix: { part: [1, 2, 3] } });
+      assert.equal(found["timeout-minutes"], 30);
+      assert.equal("continue-on-error" in found, false);
+    });
+
+    test(`${name}: selects its files out of as many parts as the matrix has, right before the tests`, () => {
+      const { steps, strategy } = job(name);
+      const select = requireStep(name, SELECT);
+      assert.equal(Number(SELECT.exec(steps[select].run)[1]), strategy.matrix.part.length);
+      assert.equal(steps[select].if, "steps.record.outputs.cache-hit != 'true'");
+      assert.equal(requireStep(name, /\bpytest -n auto\b/), select + 1);
+    });
+  }
+
+  test("the checks without a database run in part 1 of the SQLite round only, and nothing else does", () => {
+    const MISS = "steps.record.outputs.cache-hit != 'true'";
+    const once = job("backend-sqlite-parts").steps.filter((step) => /matrix\.part/.test(step.if));
+    assert.deepEqual(
+      once.map((step) => step.run),
+      [
+        "uv run ruff check .",
+        "uv run ruff format --check .",
+        "uv run mypy --strict app tests/support",
+        "uv run lint-imports",
+        "uv run pytest -m lint -p no:xdist tests/lint",
+      ],
+    );
+    for (const step of once) assert.equal(step.if, `matrix.part == 1 && ${MISS}`, step.run);
+    for (const step of job("backend-postgres-parts").steps)
+      assert.doesNotMatch(String(step.if), /matrix\.part/);
+  });
+});
+
+for (const [round, url] of [
+  ["backend-sqlite", undefined],
+  ["backend-postgres", "postgresql+asyncpg://collect@localhost:5432/postgres"],
+]) {
+  describe(`C4: the ${round} check (issue #1168)`, () => {
+    test("keeps the required name and waits for changes and every part", () => {
+      assert.equal(job(round).name, round);
+      assert.equal("strategy" in job(round), false);
+      assert.deepEqual(job(round).needs, ["changes", `${round}-parts`]);
+    });
+
+    // A skipped check passes, so always() keeps the job from being skipped after a failed or
+    // cancelled part; it is skipped only when changes said the backend tests are not needed.
+    test("is skipped only when changes succeeded and the backend group did not change", () => {
+      assert.equal(job(round).if, changesCondition("backend").replace("!cancelled()", "always()"));
+    });
+
+    test("its first step fails unless the parts succeeded", () => {
+      const step = job(round).steps[0];
+      assert.deepEqual(step.env, { PARTS: `\${{ needs.${round}-parts.result }}` });
+      for (const [PARTS, expected] of [
+        ["success", 0],
+        ["failure", 1],
+        ["cancelled", 1],
+        ["skipped", 1],
+        ["", 1],
+      ]) {
+        const { status } = spawnSync("bash", ["-e", "-c", step.run], {
+          env: { PATH: process.env.PATH, PARTS },
+        });
+        assert.equal(status, expected, `parts=${PARTS}`);
+      }
+    });
+
+    test("then collects the round's tests without the split and compares them with the reports", () => {
+      const { steps } = job(round);
+      const collect = requireStep(
+        round,
+        /^uv run pytest --collect-only -q -m "not redis and not lint" > "\$RUNNER_TEMP\/collected\.txt"$/,
+      );
+      assert.equal(steps[collect].env?.TEST_DATABASE_URL, url);
+      const downloads = steps.filter((step) => step.uses?.startsWith("actions/download-artifact@"));
+      // Not merged: the reports of the parts have the same file name.
+      assert.deepEqual(
+        downloads.map((step) => step.with),
+        [{ pattern: `junit-${round}-*`, path: "backend/test-results/parts" }],
+      );
+      const check = requireStep(
+        round,
+        /^node \.\.\/scripts\/backend-test-parts\.mjs check "\$RUNNER_TEMP\/collected\.txt" test-results\/parts$/,
+      );
+      assert.ok(collect < check && steps.indexOf(downloads[0]) < check);
+      assert.equal(check, steps.length - 1);
+    });
+
+    test("no step is conditional or allowed to fail", () => {
+      for (const step of job(round).steps) {
+        assert.equal("if" in step, false, JSON.stringify(step));
+        assert.equal("continue-on-error" in step, false, JSON.stringify(step));
+      }
+    });
+  });
+}
+
 describe("the backend pass record (issue #1039)", () => {
   const MISS = "steps.record.outputs.cache-hit != 'true'";
+  const ONCE = `matrix.part == 1 && ${MISS}`;
   const HIT = "steps.record.outputs.cache-hit == 'true'";
   const SAME_REPO = "github.event.pull_request.head.repo.full_name == github.repository";
   const SAVE_IF = `success() && ${MISS} && ${SAME_REPO}`;
   const RECORD = "backend/.ci-pass-record.json";
-  /** Each job, its coverage file, the service its identity names, and the commands it checks with. */
+  /**
+   * Each job, the name its record carries, the files saved with the record, the service its
+   * identity names, and the commands it checks with. `once` commands run in part 1 only.
+   */
   const JOBS = {
-    "backend-sqlite": {
-      coverage: "backend/.coverage.sqlite",
+    "backend-sqlite-parts": {
+      record: "backend-sqlite-${{ matrix.part }}",
+      coverage: "backend/.coverage.sqlite.${{ matrix.part }}",
+      report: "backend/test-results/junit-sqlite.xml",
       service: null,
-      checks: [
+      once: [
         /\bruff check\b/,
         /\bruff format --check\b/,
         /\bmypy --strict app\b/,
         /\blint-imports\b/,
-        /\bpytest\b/,
-        /check-junit-skips\.mjs --summary\b/,
+        /\bpytest -m lint\b/,
       ],
+      checks: [/\bpytest -n auto\b/, /check-junit-skips\.mjs --summary\b/],
     },
-    "backend-postgres": {
-      coverage: "backend/.coverage.postgres",
+    "backend-postgres-parts": {
+      record: "backend-postgres-${{ matrix.part }}",
+      coverage: "backend/.coverage.postgres.${{ matrix.part }}",
+      report: "backend/test-results/junit-postgres.xml",
       service: "postgres",
+      once: [],
       checks: [/\bpytest\b/, /check-junit-skips\.mjs test-results\/junit-postgres\.xml/],
     },
     "backend-redis": {
+      record: "backend-redis",
       coverage: "backend/.coverage.redis",
+      report: null,
       service: "redis",
+      once: [],
       checks: [/\bpytest\b/, /check-junit-skips\.mjs test-results\/junit-redis\.xml/],
     },
   };
@@ -484,11 +608,11 @@ describe("the backend pass record (issue #1039)", () => {
   const pathsOf = (step) => String(step.with.path).trim().split("\n").sort();
 
   /**
-   * The steps that run, given whether the record was hit, whether the pull request comes from a
+   * The steps that run in one part (part 1 unless given), given whether the record was hit, whether the pull request comes from a
    * branch of this repository, and that every step so far passed. Only the condition forms the
    * jobs use are understood; any other condition fails the test, so a new form is reviewed here.
    */
-  function plan(name, { hit, sameRepo }) {
+  function plan(name, { hit, sameRepo, part = 1 }) {
     const restored = hit && sameRepo;
     const runs = (condition) => {
       switch (condition) {
@@ -496,14 +620,16 @@ describe("the backend pass record (issue #1039)", () => {
           return true;
         case MISS:
           return !restored;
+        case ONCE:
+          return !restored && part === 1;
+        case "always()":
+          return true;
         case HIT:
           return restored;
         case SAME_REPO:
           return sameRepo;
         case SAVE_IF:
           return !restored && sameRepo;
-        case `always() && ${MISS}`:
-          return !restored;
         default:
           throw new Error(`${name}: unexpected step condition ${condition}`);
       }
@@ -515,14 +641,16 @@ describe("the backend pass record (issue #1039)", () => {
   const usesAction = (steps, action) =>
     steps.some((step) => typeof step.uses === "string" && step.uses.startsWith(`${action}@`));
 
-  for (const [name, { coverage, service, checks }] of Object.entries(JOBS)) {
+  for (const [name, { record, coverage, report, service, once, checks }] of Object.entries(JOBS)) {
+    const allChecks = [...once, ...checks];
+    const saved = [coverage, RECORD, ...(report ? [report] : [])].sort();
     describe(name, () => {
       test("hashes its inputs after uv sync, naming the job, the Python version and its service", () => {
         const hash = requireStep(name, /ci-backend-inputs\.mjs hash\b/);
         const step = job(name).steps[hash];
         assert.equal(step.id, "inputs");
         assert.ok(hash > requireStep(name, /\buv sync --locked\b/), "hash after uv sync");
-        assert.match(step.run, new RegExp(`--job ${name}(\\s|$)`));
+        assert.ok(step.run.includes(`--job ${record} --identity `));
         assert.match(step.run, /--identity "python=\$\(uv run --locked python -VV\)"/);
         // The resolved uv version is part of the identity, and uv is pinned so that it (and the
         // uv-managed Python build it picks) cannot change between two pushes of the same content.
@@ -576,30 +704,29 @@ describe("the backend pass record (issue #1039)", () => {
         const step = job(name).steps[index];
         assert.equal(step.id, "record");
         assert.equal(step.if, SAME_REPO);
-        assert.equal(step.with.key, `backend-pass-${name}-\${{ steps.inputs.outputs.hash }}`);
+        assert.equal(step.with.key, `backend-pass-${record}-\${{ steps.inputs.outputs.hash }}`);
         assert.equal("restore-keys" in step.with, false, "a partial key match is never a pass");
         assert.equal(step["continue-on-error"], undefined);
-        assert.deepEqual(pathsOf(step), [coverage, RECORD].sort());
+        assert.deepEqual(pathsOf(step), saved);
       });
 
       test("a hit is checked against the record before anything is skipped", () => {
         const check = requireStep(name, /ci-backend-inputs\.mjs check-record\b/);
         const step = job(name).steps[check];
         assert.equal(step.if, HIT);
-        assert.match(
-          step.run,
-          new RegExp(`--job ${name} --hash "\\$HASH" --record \\.ci-pass-record\\.json`),
+        assert.ok(
+          step.run.includes(`--job ${record} --hash "$HASH" --record .ci-pass-record.json`),
         );
         assert.equal(step.env?.HASH, "${{ steps.inputs.outputs.hash }}");
         assert.ok(check > usesIndex(name, "actions/cache/restore"));
-        for (const pattern of checks)
+        for (const pattern of allChecks)
           assert.ok(check < requireStep(name, pattern), String(pattern));
       });
 
       test("every check step runs exactly when the record was not hit", () => {
-        for (const pattern of checks) {
+        for (const pattern of allChecks) {
           const step = job(name).steps[requireStep(name, pattern)];
-          assert.equal(step.if, MISS, String(pattern));
+          assert.equal(step.if, once.includes(pattern) ? ONCE : MISS, String(pattern));
           assert.equal(step["continue-on-error"], undefined, String(pattern));
         }
       });
@@ -618,14 +745,14 @@ describe("the backend pass record (issue #1039)", () => {
         // write-record recomputes the hash, so it gets the same identities and environment.
         const hashStep = steps[requireStep(name, /ci-backend-inputs\.mjs hash\b/)];
         const after = (run, marker) => run.slice(run.indexOf(marker) + marker.length);
-        const hashIdentities = after(hashStep.run, `--job ${name} `);
+        const hashIdentities = after(hashStep.run, `--job ${record} `);
         assert.match(hashIdentities, /^--identity /);
         assert.equal(after(steps[write].run, "--out .ci-pass-record.json "), hashIdentities);
         for (const [key, value] of Object.entries(hashStep.env ?? {})) {
           assert.equal(steps[write].env?.[key], value, key);
         }
         assert.ok(save > write, "the record file exists before it is saved");
-        for (const pattern of checks)
+        for (const pattern of allChecks)
           assert.ok(write > requireStep(name, pattern), String(pattern));
         const restore = steps[usesIndex(name, "actions/cache/restore")];
         assert.equal(steps[save].with.key, restore.with.key);
@@ -635,7 +762,7 @@ describe("the backend pass record (issue #1039)", () => {
 
       test("a miss runs every check, writes and saves the record, and uploads fresh coverage", () => {
         const steps = plan(name, { hit: false, sameRepo: true });
-        for (const pattern of checks) assert.ok(runsCommand(steps, pattern), String(pattern));
+        for (const pattern of allChecks) assert.ok(runsCommand(steps, pattern), String(pattern));
         assert.ok(runsCommand(steps, /ci-backend-inputs\.mjs write-record\b/));
         assert.ok(usesAction(steps, "actions/cache/save"));
         assert.equal(runsCommand(steps, /check-record\b/), false);
@@ -643,7 +770,7 @@ describe("the backend pass record (issue #1039)", () => {
 
       test("a hit runs no check, saves nothing, and uploads the restored coverage data", () => {
         const steps = plan(name, { hit: true, sameRepo: true });
-        for (const pattern of checks)
+        for (const pattern of allChecks)
           assert.equal(runsCommand(steps, pattern), false, String(pattern));
         assert.ok(runsCommand(steps, /ci-backend-inputs\.mjs check-record\b/));
         assert.equal(usesAction(steps, "actions/cache/save"), false);
@@ -656,6 +783,12 @@ describe("the backend pass record (issue #1039)", () => {
         assert.equal(uploads[0].with.path, coverage);
         assert.equal(uploads[0].with["if-no-files-found"], "error");
         const restore = job(name).steps[usesIndex(name, "actions/cache/restore")];
+        // The judging job counts the tests of the saved report.
+        const reports = steps.filter((step) => String(step.with?.name).startsWith("junit-"));
+        assert.deepEqual(
+          reports.map((step) => step.with.path),
+          report ? [report] : [],
+        );
         assert.ok(
           pathsOf(restore).includes(uploads[0].with.path),
           "the upload reads a restored file",
@@ -667,20 +800,20 @@ describe("the backend pass record (issue #1039)", () => {
         assert.equal(usesAction(steps, "actions/cache/restore"), false);
         assert.equal(usesAction(steps, "actions/cache/save"), false);
         assert.equal(runsCommand(steps, /write-record\b/), false);
-        for (const pattern of checks) assert.ok(runsCommand(steps, pattern), String(pattern));
+        for (const pattern of allChecks) assert.ok(runsCommand(steps, pattern), String(pattern));
       });
     });
   }
 
-  test("the three backend jobs pin the same uv version", () => {
-    const versions = Object.keys(JOBS).map(
+  test("every backend job pins the same uv version, the judging jobs included", () => {
+    const versions = [...Object.keys(JOBS), "backend-sqlite", "backend-postgres"].map(
       (name) => job(name).steps[usesIndex(name, "astral-sh/setup-uv")].with?.version,
     );
     assert.equal(new Set(versions).size, 1, versions.join(", "));
   });
 
   test("the PostgreSQL skip check still fails the job on a miss, before the record is written", () => {
-    const steps = plan("backend-postgres", { hit: false, sameRepo: true });
+    const steps = plan("backend-postgres-parts", { hit: false, sameRepo: true });
     const check = steps.findIndex(
       (step) => typeof step.run === "string" && /check-junit-skips\.mjs\b/.test(step.run),
     );
@@ -688,6 +821,15 @@ describe("the backend pass record (issue #1039)", () => {
     assert.doesNotMatch(steps[check].run, /--summary/);
     const write = steps.findIndex((step) => /write-record\b/.test(String(step.run ?? "")));
     assert.ok(check < write);
+  });
+
+  test("the other SQLite parts run their tests on a miss, without the checks of part 1", () => {
+    const { once, checks } = JOBS["backend-sqlite-parts"];
+    for (const part of [2, 3]) {
+      const steps = plan("backend-sqlite-parts", { hit: false, sameRepo: true, part });
+      for (const pattern of once) assert.equal(runsCommand(steps, pattern), false);
+      for (const pattern of checks) assert.ok(runsCommand(steps, pattern), String(pattern));
+    }
   });
 
   test("no other job reads or writes a backend pass record", () => {
@@ -1284,7 +1426,7 @@ describe("C7: changes and compose", () => {
 
   test("the backend test jobs start no Redis and no worker", () => {
     // Spec ci-quality-gates "後端測試不需要佇列服務".
-    for (const name of ["backend-sqlite", "backend-postgres"]) {
+    for (const name of ["backend-sqlite-parts", "backend-postgres-parts"]) {
       const found = job(name);
       const services = JSON.stringify(found.services ?? {});
       assert.doesNotMatch(services, /redis/i, name);
@@ -1580,9 +1722,11 @@ describe("C2: the workflow reruns when a label is added or removed", () => {
 });
 
 describe("C3: coverage", () => {
-  const combine = /\bcoverage combine \.coverage\.sqlite \.coverage\.postgres \.coverage\.redis$/m;
+  // Seven named files: coverage combine fails when one of them is missing.
+  const combine =
+    /^uv run coverage combine \.coverage\.sqlite\.1 \.coverage\.sqlite\.2 \.coverage\.sqlite\.3 \.coverage\.postgres\.1 \.coverage\.postgres\.2 \.coverage\.postgres\.3 \.coverage\.redis$/;
 
-  test("needs exactly changes and the four test jobs", () => {
+  test("needs exactly changes and the four checks it judges", () => {
     assert.deepEqual([...job("coverage").needs].sort(), [
       "backend-postgres",
       "backend-redis",
@@ -1608,28 +1752,35 @@ describe("C3: coverage", () => {
     assert.match(JSON.stringify(run), /github\.base_ref/);
   });
 
-  test("the four artifacts are downloaded before the data is combined", () => {
+  test("every coverage artifact is downloaded before the data is combined", () => {
     const steps = job("coverage").steps;
-    const downloaded = steps
-      .filter(
-        (step) =>
-          typeof step.uses === "string" && step.uses.startsWith("actions/download-artifact@"),
-      )
-      .map((step) => step.with?.name);
-    for (const name of [
-      "coverage-backend-sqlite",
-      "coverage-backend-postgres",
-      "coverage-backend-redis",
-      "coverage-frontend",
-    ]) {
-      assert.ok(downloaded.includes(name), `coverage does not download ${name}`);
-    }
+    assert.deepEqual(
+      steps
+        .filter((step) => String(step.uses).startsWith("actions/download-artifact@"))
+        .map((step) => step.with),
+      [
+        { pattern: "coverage-backend-*", path: "backend", "merge-multiple": true },
+        { name: "coverage-frontend", path: "frontend/coverage" },
+      ],
+    );
     const lastDownload = Math.max(
       ...steps.map((step, i) =>
         String(step.uses).startsWith("actions/download-artifact@") ? i : -1,
       ),
     );
     assert.ok(requireStep("coverage", combine) > lastDownload);
+  });
+
+  test("combines one file per part of each database round", () => {
+    const run = job("coverage").steps[requireStep("coverage", combine)].run;
+    for (const round of ["sqlite", "postgres"]) {
+      const parts = job(`backend-${round}-parts`).strategy.matrix.part;
+      const files = run.split(" ").filter((word) => word.startsWith(`.coverage.${round}.`));
+      assert.deepEqual(
+        files,
+        parts.map((part) => `.coverage.${round}.${part}`),
+      );
+    }
   });
 
   test("the data is combined, and only then exported to JSON", () => {
@@ -1816,12 +1967,12 @@ describe("C3: coverage", () => {
       ...steps.filter(
         (step) =>
           String(step.uses).startsWith("actions/download-artifact@") &&
-          String(step.with?.name).startsWith("coverage-backend-"),
+          step.with?.pattern === "coverage-backend-*",
       ),
       steps[requireStep("coverage", combine)],
       steps[requireStep("coverage", /\bcoverage json\b/)],
     ];
-    assert.equal(backendOnly.length, 7);
+    assert.equal(backendOnly.length, 5);
     for (const step of backendOnly) assert.equal(step?.if, MEASURED, JSON.stringify(step));
   });
 
@@ -1861,6 +2012,7 @@ describe("C3: coverage", () => {
 
 describe("C9: scripts-tests", () => {
   const SCRIPT_TESTS = [
+    "backend-test-parts",
     "check-coverage",
     "check-critical-coverage",
     "check-junit-skips",

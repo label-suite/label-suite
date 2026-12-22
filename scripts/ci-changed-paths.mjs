@@ -60,10 +60,12 @@ const COMPOSE_BASENAMES = new Set(["Dockerfile", ".dockerignore"]);
 const COMPOSE_PREFIXES = ["backend/", "frontend/", "e2e/public-entry/", "e2e/shared/"];
 
 /**
- * The three coverage and skip gates. Every job in the backend and frontend groups runs one of
+ * The coverage and skip gates, and the script that splits the backend tests into parts and checks
+ * that the parts ran them all (issue #1168). Every job in the backend and frontend groups runs one of
  * them, so a change to one runs the real gate, not only its unit tests.
  */
 const GATE_SCRIPTS = [
+  "scripts/backend-test-parts.mjs",
   "scripts/check-coverage.mjs",
   "scripts/check-critical-coverage.mjs",
   "scripts/check-junit-skips.mjs",

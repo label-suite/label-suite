@@ -29,7 +29,7 @@ function decodeXml(text) {
 }
 
 /** Return the decoded value of one attribute in a tag's attribute text, or "". */
-function attribute(attrs, name) {
+export function attribute(attrs, name) {
   const match = new RegExp(`\\b${name}="([^"]*)"`).exec(attrs);
   return match ? decodeXml(match[1]) : "";
 }
