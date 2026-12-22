@@ -3275,6 +3275,78 @@
       "status": "moved",
       "issue": 733,
       "note": "Added by a spec change (#1251); no test yet. #733 builds the task lists of the platform and leader layouts."
+    },
+    {
+      "id": "05-02-S209",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1257); no test yet. #784 builds the agreement calculation of each output type."
+    },
+    {
+      "id": "05-02-S210",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its auxiliary metrics."
+    },
+    {
+      "id": "05-02-S211",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its threshold row."
+    },
+    {
+      "id": "05-02-S212",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its reasons for a missing value."
+    },
+    {
+      "id": "05-01-S48",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1257); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S49",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1257); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "03-03-S388",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1257); no test yet. #784 is the first issue that shows both tiers, so it adds the lower limit to the existing input."
+    },
+    {
+      "id": "03-03-S389",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1257); no test yet. #784 is the first issue that shows both tiers, so it adds the lower limit to the existing input."
+    },
+    {
+      "id": "03-03-S390",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1257); no test yet. #784 adds the lower limit of the target threshold, which publishing checks too."
+    },
+    {
+      "id": "05-02-S213",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its threshold row."
+    },
+    {
+      "id": "04-01-S208",
+      "status": "moved",
+      "issue": 773,
+      "note": "Added by a spec change (#1257); no test yet. #773 builds the shell of the annotation list and its paging row."
+    },
+    {
+      "id": "05-02-S214",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its auxiliary metrics."
     }
   ]
 }
