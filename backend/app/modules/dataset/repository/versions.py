@@ -3,7 +3,8 @@
 The batches hold what tells the test set apart: the rows without an answer, the kinds of the
 columns, the review and the restricted references. ``sealing_batches`` is the one query that
 selects the classification, the review and the digests, for sealing and for changing a draft;
-nothing here selects ``missing_answer_rows`` or a protected value (Hard Rule 6).
+nothing here selects ``missing_answer_rows`` or a protected value, and ``missing_answer_count``
+is only ever compared with zero (Hard Rule 6).
 """
 
 import uuid
@@ -17,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.dataset.models import DatasetImportBatch, DatasetItem, DatasetVersion
 
-__all__ = ["DatasetVersionRepository", "SealingBatchRow", "VersionRow", "is_sealed"]
+__all__ = ["DatasetVersionRepository", "SealingBatchRow", "VersionFacts", "VersionRow", "is_sealed"]
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,21 @@ class SealingBatchRow:
     content_digests: Mapping[str, Any] = field(repr=False)
     review_outcome: str = field(repr=False)
     review_basis: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class VersionFacts:
+    """What decides whether a version can be published.
+
+    Attributes:
+        sealed: Whether it is sealed.
+        item_count: How many items its batches state.
+        has_missing_answers: Whether any test record has no answer; not how many or which.
+    """
+
+    sealed: bool
+    item_count: int
+    has_missing_answers: bool
 
 
 def is_sealed(version_id: uuid.UUID) -> ColumnElement[bool]:
@@ -134,6 +150,30 @@ class DatasetVersionRepository:
             )
         )
         return int(total or 0)
+
+    async def facts(self, version_id: uuid.UUID) -> VersionFacts | None:
+        """Return what publishing needs of a version in one statement, or ``None``."""
+        of_version = DatasetImportBatch.dataset_version_id == version_id
+        total = select(func.coalesce(func.sum(DatasetImportBatch.item_count), 0)).where(of_version)
+        missing = exists().where(of_version, DatasetImportBatch.missing_answer_count > 0)
+        row = (
+            await self._db.execute(
+                select(DatasetVersion.state, total.scalar_subquery(), missing).where(
+                    DatasetVersion.id == version_id
+                )
+            )
+        ).one_or_none()
+        return None if row is None else VersionFacts(row[0] == "sealed", int(row[1]), bool(row[2]))
+
+    async def item_ids(self, version_id: uuid.UUID) -> list[uuid.UUID]:
+        """Return the identifiers of a version's items, by source file and row."""
+        found = await self._db.scalars(
+            select(DatasetItem.id)
+            .join(DatasetImportBatch, DatasetImportBatch.id == DatasetItem.dataset_import_batch_id)
+            .where(DatasetImportBatch.dataset_version_id == version_id)
+            .order_by(DatasetImportBatch.source_ordinal, DatasetItem.source_row_no)
+        )
+        return list(found)
 
     async def seal(self, version_id: uuid.UUID, content_digest: str, now: datetime) -> None:
         """Turn a locked draft into a sealed version; nothing below it can change afterwards."""

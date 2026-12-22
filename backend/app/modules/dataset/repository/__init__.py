@@ -21,6 +21,7 @@ from app.modules.dataset.repository.stored_references import StoredReferenceRepo
 from app.modules.dataset.repository.versions import (
     DatasetVersionRepository,
     SealingBatchRow,
+    VersionFacts,
     VersionRow,
     is_sealed,
 )
@@ -39,6 +40,7 @@ __all__ = [
     "PublicRow",
     "PublicUpdate",
     "SealingBatchRow",
+    "VersionFacts",
     "VersionRow",
     "is_sealed",
 ]

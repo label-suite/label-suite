@@ -18,9 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.dataset_items import DatasetBlockReason, DatasetItemSource
 from app.modules.task.models import Task, TaskMembership, TaskTrialRound
-from app.modules.task.service.dataset_sources import StandInDatasetSource
 from tests.support.browser import Browser
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
+from tests.support.dataset_source import ScriptedDatasetSource
 from tests.support.publications import (
     FIRST_ROUND,
     LeftBehind,
@@ -51,8 +50,8 @@ REASON = "revisionNotes.noChangeReason"
 
 @pytest.fixture
 def source(serve_source: Serve) -> ScriptedDatasetSource:
-    """Serve a dataset of 100 items."""
-    scripted = ScriptedDatasetSource(item_ids(100))
+    """Serve every task its own dataset, with the faults a test sets."""
+    scripted = ScriptedDatasetSource()
     serve_source(scripted)
     return scripted
 
@@ -113,10 +112,9 @@ async def _disable(db: AsyncSession, membership_id: uuid.UUID) -> None:
 
 
 async def test_a_dry_run_may_not_eat_up_the_official_pool(
-    audit_client: httpx.AsyncClient, audit_db: AsyncSession, serve_source: Serve
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
     """Scenario: 試標不得吃光正式標記池 (the API half of 03-03-S217)."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
     task = await _waiting(audit_client, audit_db, sampling_value=99)
     await audit_db.execute(update(Task).where(Task.id == task.id).values(sampling_value=1))
     await audit_db.commit()
@@ -276,28 +274,6 @@ async def test_notes_team_and_pool_are_listed_at_once(
 # --- 資料集 -----------------------------------------------------------------------------
 
 
-async def test_without_a_source_a_declared_count_is_not_a_dataset(
-    audit_client: httpx.AsyncClient, audit_db: AsyncSession
-) -> None:
-    """Scenario: 沒有來源時不能發布 (no source is served: the shipped default)."""
-    task = await add_ready_task(audit_client, audit_db, declared=100)
-
-    assert await _refused(audit_db, task, FIRST_ROUND) == [("", "dataset_missing")]
-
-
-async def test_the_stand_in_needs_a_declared_count(
-    audit_client: httpx.AsyncClient, audit_db: AsyncSession, serve_source: Serve
-) -> None:
-    """Scenario: 沒有宣告筆數的任務沒有替身資料集."""
-    serve_source(StandInDatasetSource())
-    task = await add_ready_task(audit_client, audit_db, declared=None)
-
-    overview = (await task.leader.request("GET", overview_path(task.id))).json()["data"]
-
-    assert overview["totalItemCount"] is None
-    assert await _refused(audit_db, task, FIRST_ROUND) == [("", "dataset_missing")]
-
-
 async def test_a_dataset_that_is_not_ready_never_says_why(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession, source: ScriptedDatasetSource
 ) -> None:
@@ -323,10 +299,9 @@ async def test_items_that_do_not_match_the_count_are_a_server_fault(
     fault: str,
 ) -> None:
     """Scenario: 識別碼重複或少一筆."""
-    items = list(source.items)
-    source.items = [*items[:99], items[0]] if fault == "a repeated item" else items[:99]
-    source.item_count = 100
     task = await add_ready_task(audit_client, audit_db)
+    items = list(task.items)
+    source.items = [*items[:99], items[0]] if fault == "a repeated item" else items[:99]
     before = await _state(audit_db, task.id)
 
     response = await send_publication(task.leader, task.id)
@@ -393,7 +368,7 @@ async def _not_ready(db: AsyncSession, task: ReadyTask, source: ScriptedDatasetS
 
 
 async def _no_dataset(db: AsyncSession, task: ReadyTask, source: ScriptedDatasetSource) -> None:
-    source.version_id = uuid.uuid4()
+    source.missing = True
 
 
 async def _not_computed(db: AsyncSession, task: ReadyTask, source: ScriptedDatasetSource) -> None:

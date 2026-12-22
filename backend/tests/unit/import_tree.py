@@ -12,8 +12,8 @@ same reason ``account`` keeps its ``service`` and ``repository`` as packages, wi
 import the account write gate contract lets through, ``ACCOUNT_GATE_EXEMPTION``) and
 ``tasks.py``, all of which that contract names; and ``dataset`` holds the two modules whose
 importers are limited, the protected model with its repository and the scoring reads, while
-``task.service.task_create`` and ``dataset_lineage`` import its service
-(``TASK_CREATE_EXEMPTION`` and ``DATASET_LINEAGE_EXEMPTION``).
+``task.service.task_create``, ``dataset_lineage`` and ``dataset_sources`` import its service
+(``TASK_CREATE_EXEMPTION``, ``DATASET_LINEAGE_EXEMPTION`` and ``DATASET_SOURCES_EXEMPTION``).
 """
 
 import os
@@ -58,6 +58,11 @@ TASK_CREATE_EXEMPTION = "app.modules.task.service.task_create -> app.modules.dat
 
 DATASET_LINEAGE_EXEMPTION = (
     "app.modules.task.service.dataset_lineage -> app.modules.dataset.service"
+)
+"""A cross-module import ``pyproject.toml`` lets through (#1199, ADR-003 D12)."""
+
+DATASET_SOURCES_EXEMPTION = (
+    "app.modules.task.service.dataset_sources -> app.modules.dataset.service"
 )
 """A cross-module import ``pyproject.toml`` lets through (#1199, ADR-003 D12)."""
 
@@ -184,8 +189,8 @@ def write_dataset_boundary(root: Path) -> None:
 
     ``repository/private_items.py`` is the one importer of ``models/private_items.py``, and
     ``service/scoring_access.py``, which nobody may import yet, reads through it. The task's
-    ``service/task_create.py`` and ``service/dataset_lineage.py`` import the public service,
-    as the contract lets them.
+    ``service/task_create.py``, ``dataset_lineage.py`` and ``dataset_sources.py`` import the
+    public service, as the contract lets them.
     """
     for relative, content in {
         "__init__.py": "",
@@ -202,7 +207,7 @@ def write_dataset_boundary(root: Path) -> None:
         ),
     }.items():
         write(root, f"app/modules/dataset/{relative}", content)
-    for submodule in ("task_create", "dataset_lineage"):
+    for submodule in ("task_create", "dataset_lineage", "dataset_sources"):
         write(
             root,
             f"app/modules/task/service/{submodule}.py",

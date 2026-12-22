@@ -1372,46 +1372,24 @@ describe("C7: changes and compose", () => {
     assert.match(forTier("prod")[0], /::error::prod: [^"]*IAA_STAND_IN_ENABLED[^"]*"; exit 1; \}/);
   });
 
-  test("the static assertions pass DATASET_SOURCE_STAND_IN_ENABLED to the Lite backend only, off", () => {
-    // trial-rounds system-design; spec ci-quality-gates "資料集替身的設定傳錯時 CI 失敗".
+  test("the static assertions refuse DATASET_SOURCE_STAND_IN_ENABLED in both tiers", () => {
+    // dataset-import; spec ci-quality-gates: no service of either tier may get it.
     const run = stepsOf()[indexes(STATIC)[0]].run;
-    const checks = (/** @type {string} */ file) =>
-      run
-        .split("\n")
-        .filter(
-          (line) =>
-            line.includes("DATASET_SOURCE_STAND_IN_ENABLED") &&
-            line.includes("jq") &&
-            line.includes(`"$RUNNER_TEMP/${file}.json"`),
-        );
-    const onlyBackend =
-      /select\(\.value\.environment \/\/ \{\} \| has\("DATASET_SOURCE_STAND_IN_ENABLED"\)\).*\| add == \{"backend": "false"\}/;
-    assert.equal(checks("lite").length, 1);
-    assert.match(checks("lite")[0], onlyBackend);
+    const lines = run
+      .split("\n")
+      .filter((line) => line.includes("DATASET_SOURCE_STAND_IN_ENABLED"));
+    assert.equal(lines.length, 1);
     assert.match(
-      checks("lite")[0],
-      /::error::lite: [^"]*DATASET_SOURCE_STAND_IN_ENABLED[^"]*"; exit 1; \}/,
-    );
-    // As for the IAA stand-in: only an empty value reaches the ":-" default of the Lite file.
-    assert.match(
-      run,
-      /\n\s*DATASET_SOURCE_STAND_IN_ENABLED= docker compose config --format json > "\$RUNNER_TEMP\/lite-dataset-empty\.json"/,
-    );
-    assert.equal(checks("lite-dataset-empty").length, 1);
-    assert.match(checks("lite-dataset-empty")[0], onlyBackend);
-    assert.match(
-      checks("lite-dataset-empty")[0],
-      /::error::lite: [^"]*empty[^"]*DATASET_SOURCE_STAND_IN_ENABLED[^"]*"; exit 1; \}/,
-    );
-    assert.equal(checks("prod").length, 1);
-    assert.match(
-      checks("prod")[0],
+      lines[0],
       /\[\.services\[\] \| \(\.environment \/\/ \{\}\) \| has\("DATASET_SOURCE_STAND_IN_ENABLED"\)\] \| any \| not/,
     );
+    assert.match(lines[0], /"\$RUNNER_TEMP\/\$file\.json"/);
     assert.match(
-      checks("prod")[0],
-      /::error::prod: [^"]*DATASET_SOURCE_STAND_IN_ENABLED[^"]*"; exit 1; \}/,
+      lines[0],
+      /::error::\$file: [^"]*DATASET_SOURCE_STAND_IN_ENABLED[^"]*"; exit 1; \}/,
     );
+    const loop = run.slice(run.indexOf("for file in lite prod; do"));
+    assert.ok(loop.slice(0, loop.indexOf("\ndone")).includes(lines[0]));
   });
 
   test("a missing DATASET_DIGEST_KEY is rejected before anything starts, and the rejection names it", () => {

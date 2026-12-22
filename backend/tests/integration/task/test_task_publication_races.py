@@ -21,7 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import Task, TaskMembership
 from tests.support.agreement import sampling_body
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
+from tests.support.bound_dataset import bind_dataset
+from tests.support.dataset_source import ScriptedDatasetSource
 from tests.support.publications import (
     NOTHING,
     add_ready_task,
@@ -45,8 +46,8 @@ Serve = Callable[[DatasetItemSource], None]
 class PausingSource(ScriptedDatasetSource):
     """Stops the first publication inside its transaction, with the task locked."""
 
-    def __init__(self, items: Sequence[uuid.UUID]) -> None:
-        super().__init__(items)
+    def __init__(self) -> None:
+        super().__init__()
         self.reached = asyncio.Event()
         self.go_on = asyncio.Event()
 
@@ -62,8 +63,8 @@ class PausingSource(ScriptedDatasetSource):
 
 @pytest.fixture
 def source(serve_source: Serve) -> PausingSource:
-    """Serve 100 items through a source that stops the first publication."""
-    pausing = PausingSource(item_ids(100))
+    """Serve every task its own dataset through a source that stops the first publication."""
+    pausing = PausingSource()
     serve_source(pausing)
     return pausing
 
@@ -239,6 +240,7 @@ async def test_a_sampling_save_that_comes_second_is_refused(
 ) -> None:
     """Scenario: 儲存抽樣設定和發布同時發生 (the publication comes first)."""
     leader, task_id = await create_task(audit_client, audit_db)
+    await bind_dataset(audit_db, task_id)
     await add_team(audit_db, task_id, annotators=2, reviewers=1, arbiters=1)
     body = sampling_body(await read_detail(leader, task_id), samplingValue=30)
 

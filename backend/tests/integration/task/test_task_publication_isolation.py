@@ -2,26 +2,23 @@
 "發布的回應與日誌不透露樣本與修訂紀錄", "每次發布寫恰好一筆狀態紀錄"; dataset-item-source "來源
 只給版本、筆數、識別碼與能不能發布"; task-overview "讀取概覽只給專案負責人與審核員").
 
-The source holds made-up protected values starting with ``CANARY-GOLD-`` next to its items,
-and every revision note holds ``CANARY-note``. Each scan looks for the exact strings the
-publication stored, so it is also shown that the strings are there to be found.
+The dataset has an answer, a split and a personal column whose names and values start with
+``CANARY-GOLD-``, and every revision note holds ``CANARY-note``. Each scan looks for the exact
+strings the publication stored, so it is also shown that the strings are there to be found.
 """
 
 import json
 import logging
 import uuid
-from collections.abc import Callable, Iterator
-from typing import Annotated, Any
+from collections.abc import Iterator
+from typing import Any
 
 import httpx
 import pytest
-from fastapi import Depends, FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.audit import AuditEvent
-from app.core.db import get_db
-from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import (
     TaskAnnotationAssignment,
     TaskMembership,
@@ -31,12 +28,10 @@ from app.modules.task.models import (
     TaskSampleSnapshot,
     TaskTrialRound,
 )
-from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.run_selection import draw
-from app.modules.task.service import TaskPublicationService, get_task_publication_service
+from tests.factories.datasets import SourceFile, source_file, stored_items
 from tests.support.agreement import sampling_body
 from tests.support.browser import Browser
-from tests.support.dataset_source import GOLD, ScriptedDatasetSource, item_ids
 from tests.support.publications import (
     FIRST_ROUND,
     ReadyTask,
@@ -57,27 +52,43 @@ from tests.support.task_settings import create_task, detail_path, read_detail, s
 
 pytestmark = pytest.mark.integration
 
-Serve = Callable[[DatasetItemSource], None]
+GOLD = "CANARY-GOLD-"
 NOTE = "CANARY-note"
 NOTES = notes(findings=f"{NOTE} findings", reason=f"{NOTE} reason")
 
 
-@pytest.fixture
-def source(serve_source: Serve) -> ScriptedDatasetSource:
-    """Serve 100 items, 10 of them marked as made-up test data."""
-    items = item_ids(100)
-    scripted = ScriptedDatasetSource(items, test_items=frozenset(items[:10]))
-    serve_source(scripted)
-    return scripted
+def _file() -> SourceFile:
+    """Return 100 records, 10 of them test data, with made-up protected values."""
+    return source_file(
+        [
+            {
+                "text": f"text {row}",
+                f"{GOLD}label": f"{GOLD}answer-{row}",
+                f"{GOLD}split": "test" if row <= 10 else "train",
+                f"{GOLD}person": f"{GOLD}name-{row}",
+            }
+            for row in range(1, 101)
+        ],
+        public=["text"],
+        answer=[f"{GOLD}label"],
+        split=[f"{GOLD}split"],
+        other=[f"{GOLD}person"],
+        outcome="sensitive_fields_protected",
+    )
 
 
-def _secrets(runs: list[StoredRun], source: ScriptedDatasetSource) -> set[str]:
+async def _ready(client: httpx.AsyncClient, db: AsyncSession, **values: Any) -> ReadyTask:
+    """Return a task that can be published, bound to ``_file``."""
+    return await add_ready_task(client, db, files=[_file()], **values)
+
+
+def _secrets(runs: list[StoredRun], task: ReadyTask) -> set[str]:
     """Return every string no response, record or log may carry."""
     found = {NOTE, GOLD}
     for run in runs:
         found |= {run.cycle.selection_seed, run.snapshot.selected_item_digest}
         found |= {str(run.snapshot.id), run.run.publication_request_digest}
-    for item in source.items:
+    for item in task.items:
         found |= {str(item), item.hex}
     return found
 
@@ -94,12 +105,11 @@ def _said(response: httpx.Response) -> str:
 async def test_no_kind_of_answer_carries_an_item_or_a_note(
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
-    source: ScriptedDatasetSource,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Scenario: 每一種發布回應都找不到樣本與修訂紀錄."""
     caplog.set_level(logging.DEBUG)
-    task = await add_ready_task(audit_client, audit_db)
+    task = await _ready(audit_client, audit_db)
     leader_membership = await audit_db.scalar(
         select(TaskMembership.user_id).where(
             TaskMembership.task_id == task.id, TaskMembership.task_role == "project_leader"
@@ -132,7 +142,7 @@ async def test_no_kind_of_answer_carries_an_item_or_a_note(
     responses = [invalid, created, replayed, changed, conflict]
     assert [r.status_code for r in responses] == [400, 201, 200, 409, 409]
     runs = await stored_runs(audit_db, task.id)
-    secrets = _secrets(runs, source)
+    secrets = _secrets(runs, task)
     assert runs[1].round is not None
     assert runs[1].round.prior_round_findings == NOTES["priorRoundFindings"]
     members = {str(member) for run in runs for member in run.assignees}
@@ -151,10 +161,9 @@ async def test_the_overview_carries_no_item_and_no_seed(
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
     matrix_db: AsyncEngine,
-    source: ScriptedDatasetSource,
 ) -> None:
     """Scenario: 概覽的回應找不到樣本與種子."""
-    task = await add_ready_task(audit_client, audit_db)
+    task = await _ready(audit_client, audit_db)
     await published(task)
     await end_round(audit_db, task.id)
     await published(task, next_round(1, NOTES))
@@ -168,7 +177,7 @@ async def test_the_overview_carries_no_item_and_no_seed(
         response = await reader.request("GET", overview_path(task.id))
         assert response.status_code == 200, response.text
         assert len(response.json()["data"]["rounds"]) == 2
-        _assert_clean(_said(response), _secrets(runs, source) | people)
+        _assert_clean(_said(response), _secrets(runs, task) | people)
 
 
 def _paths(body: Any, prefix: str = "") -> Iterator[str]:
@@ -203,10 +212,9 @@ async def test_an_assigned_annotator_finds_nothing_of_the_publication(
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
     matrix_db: AsyncEngine,
-    source: ScriptedDatasetSource,
 ) -> None:
     """Scenario: 標記員讀得到的地方沒有發布的內容."""
-    task = await add_ready_task(audit_client, audit_db, annotators=2)
+    task = await _ready(audit_client, audit_db, annotators=2)
     annotator = await sign_in(audit_client, audit_db, "n@example.com", Role(task.id, "annotator"))
     before, _ = await _open_reads(annotator)
 
@@ -215,7 +223,7 @@ async def test_an_assigned_annotator_finds_nothing_of_the_publication(
     await published(task, next_round(1, NOTES))
 
     runs = await stored_runs(audit_db, task.id)
-    secrets = _secrets(runs, source)
+    secrets = _secrets(runs, task)
     after, text = await _open_reads(annotator)
     assert after == before
     _assert_clean(text, secrets)
@@ -229,10 +237,10 @@ async def test_an_assigned_annotator_finds_nothing_of_the_publication(
 
 
 async def test_the_status_record_holds_no_text_item_or_count(
-    audit_client: httpx.AsyncClient, audit_db: AsyncSession, source: ScriptedDatasetSource
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
     """[03-03-S260] Scenario: 紀錄不含答案."""
-    task = await add_ready_task(audit_client, audit_db)
+    task = await _ready(audit_client, audit_db)
     turned_off = await _turn_isolation_off(audit_client, audit_db)
     await published(task)
     await end_round(audit_db, task.id)
@@ -258,7 +266,7 @@ async def test_the_status_record_holds_no_text_item_or_count(
         assert record.pii_values is None
         text = json.dumps(record.payload_summary)
         assert "20" not in text
-        _assert_clean(text, _secrets(runs, source) | {"password", "token"})
+        _assert_clean(text, _secrets(runs, task) | {"password", "token"})
 
 
 async def _turn_isolation_off(client: httpx.AsyncClient, db: AsyncSession) -> uuid.UUID:
@@ -273,10 +281,10 @@ async def _turn_isolation_off(client: httpx.AsyncClient, db: AsyncSession) -> uu
 
 
 async def test_a_refusal_and_a_repeat_write_no_record(
-    audit_client: httpx.AsyncClient, audit_db: AsyncSession, source: ScriptedDatasetSource
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
     """Scenario: 被拒絕與重送不寫紀錄."""
-    task = await add_ready_task(audit_client, audit_db)
+    task = await _ready(audit_client, audit_db)
     key = uuid.uuid4()
     await published(task, key=key)
 
@@ -316,19 +324,20 @@ async def _everything_stored(db: AsyncSession) -> str:
 async def test_nothing_protected_reaches_a_publication(
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
-    source: ScriptedDatasetSource,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """[03-03-S274] Scenario: 抽樣讀不到答案."""
     caplog.set_level(logging.DEBUG)
-    task = await add_ready_task(audit_client, audit_db)
+    task = await _ready(audit_client, audit_db)
 
     response = await send_publication(task.leader, task.id)
 
     assert response.status_code == 201, response.text
     (run,) = await stored_runs(audit_db, task.id)
-    assert draw(source.items, frozenset(), run.cycle.selection_seed, 20) == run.items
-    assert all(GOLD in text for text in source.protected[run.items[0]].values())
+    assert draw(task.items, frozenset(), run.cycle.selection_seed, 20) == run.items
+    assert task.dataset is not None
+    held = await stored_items(audit_db, task.dataset.version_id)
+    assert all(GOLD in str(item.answer) and GOLD in str(item.other) for item in held)
     stored = await _everything_stored(audit_db)
     assert str(run.items[0]) in stored
     logged = "\n".join(f"{record.getMessage()} {record.__dict__}" for record in caplog.records)
@@ -336,37 +345,19 @@ async def test_nothing_protected_reaches_a_publication(
         assert GOLD not in text
 
 
-@pytest.fixture
-def same_seed(app: FastAPI, source: ScriptedDatasetSource) -> Iterator[None]:
-    """Open every cycle with the same seed."""
-
-    def service(db: Annotated[AsyncSession, Depends(get_db)]) -> TaskPublicationService:
-        return TaskPublicationService(
-            db, source=source, catalog=OUTPUT_TYPE_CATALOG, seeds=lambda: "5" * 32
-        )
-
-    # nosemgrep: label-suite-test-dependency-overrides -- T4 a fixed seed to compare two draws
-    app.dependency_overrides[get_task_publication_service] = service
-    yield
-    # nosemgrep: label-suite-test-dependency-overrides -- T4 a fixed seed to compare two draws
-    app.dependency_overrides.pop(get_task_publication_service, None)
-
-
-async def test_marking_items_as_test_data_changes_nothing(
-    audit_client: httpx.AsyncClient,
-    audit_db: AsyncSession,
-    source: ScriptedDatasetSource,
-    same_seed: None,
+async def test_the_list_follows_from_the_identifiers_and_the_seed_alone(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
     """[03-03-S275] Scenario: 清單不帶測試集標記."""
-    lists = []
-    for marked in (frozenset(source.items[:10]), frozenset[uuid.UUID]()):
-        source.test_items = marked
-        task: ReadyTask = await add_ready_task(audit_client, audit_db)
-        await published(task, FIRST_ROUND)
-        lists.append((await stored_runs(audit_db, task.id))[0].items)
+    task = await _ready(audit_client, audit_db)
+    assert task.dataset is not None
+    held = await stored_items(audit_db, task.dataset.version_id)
+    assert [item.split for item in held].count("test") == 10
 
-    assert lists[0] == lists[1]
+    await published(task, FIRST_ROUND)
+
+    (run,) = await stored_runs(audit_db, task.id)
+    assert draw(sorted(task.items), frozenset(), run.cycle.selection_seed, 20) == run.items
     assert {column.name for column in TaskRunItem.__table__.columns} == {
         "task_run_id",
         "dataset_item_id",

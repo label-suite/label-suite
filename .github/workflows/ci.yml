@@ -1431,9 +1431,8 @@ jobs:
       # in docker-compose.yml is never read by the first resolution; Lite is resolved
       # a second time with the value empty (the shell wins over .env, and ":-" treats
       # empty as unset) and the same assertion must hold, so a default of "true" fails.
-      # DATASET_SOURCE_STAND_IN_ENABLED is checked the same way, on its own resolution
-      # with the value empty, except that on Lite exactly the backend gets it
-      # (trial-rounds system-design).
+      # No service of either tier gets the setting of the removed dataset stand-in
+      # (dataset-import system-design).
       # In both tiers exactly the backend gets DATASET_DIGEST_KEY, and the production db
       # starts with the two settings that keep row content out of its log
       # (dataset-import system-design).
@@ -1450,7 +1449,6 @@ jobs:
           docker compose config --format json > "$RUNNER_TEMP/lite.json"
           DATASET_DIGEST_KEY="$GENERATED_DATASET_DIGEST_KEY" AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod.json"
           IAA_STAND_IN_ENABLED= docker compose config --format json > "$RUNNER_TEMP/lite-empty.json"
-          DATASET_SOURCE_STAND_IN_ENABLED= docker compose config --format json > "$RUNNER_TEMP/lite-dataset-empty.json"
           docker compose -p avatar-reclaim-lite config --format json > "$RUNNER_TEMP/lite-isolated.json"
           DATASET_DIGEST_KEY="$GENERATED_DATASET_DIGEST_KEY" AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -p avatar-reclaim-prod -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod-isolated.json"
           jq -e '.name == "avatar-reclaim-lite" and .volumes["label-suite-uploads"].name == "avatar-reclaim-lite_label-suite-uploads"' "$RUNNER_TEMP/lite-isolated.json" > /dev/null || { echo "::error::lite: resolved project or upload volume name is not isolated"; exit 1; }
@@ -1472,6 +1470,7 @@ jobs:
             jq -e '(.services.backend.environment | has("PUBLIC_BASE_URL")) and (.services.worker.environment | has("PUBLIC_BASE_URL") | not)' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: backend must get PUBLIC_BASE_URL and worker must not"; exit 1; }
             jq -e '[.services | to_entries[] | select(.value.environment // {} | has("DATASET_DIGEST_KEY")) | .key] == ["backend"]' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: exactly backend must get DATASET_DIGEST_KEY"; exit 1; }
             jq -e '[.services[] | (.environment // {}) | has("RESEND_API_BASE_URL")] | any | not' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: no container may get RESEND_API_BASE_URL"; exit 1; }
+            jq -e '[.services[] | (.environment // {}) | has("DATASET_SOURCE_STAND_IN_ENABLED")] | any | not' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: no container may get DATASET_SOURCE_STAND_IN_ENABLED"; exit 1; }
             jq -e '([.services | to_entries[] | select(any(.value.volumes[]?; .source == "label-suite-uploads")) | .key] | sort) == ["backend", "worker"] and ([.services | to_entries[] | select(any(.value.volumes[]?; .target == "/app/uploads")) | .key] | sort) == ["backend", "worker"] and ([.services.backend, .services.worker] | all(.environment.UPLOAD_STORAGE_ROOT == "/app/uploads" and ([.volumes[]? | select(.type == "volume" and .source == "label-suite-uploads" and .target == "/app/uploads")] | length) == 1))' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: only backend and worker may mount label-suite-uploads at /app/uploads, with the same UPLOAD_STORAGE_ROOT"; exit 1; }
             jq -e '.services.frontend.depends_on.backend.condition == "service_healthy"' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: frontend must wait for a healthy backend"; exit 1; }
             jq -e '.services.backend.healthcheck.interval == "30s" and (.services.backend.healthcheck.test | join(" ") | contains("/api/v1/health"))' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: backend health check must poll /api/v1/health every 30s"; exit 1; }
@@ -1487,9 +1486,6 @@ jobs:
           jq -e '[.services | to_entries[] | select(.value.environment // {} | has("IAA_STAND_IN_ENABLED")) | {(.key): .value.environment.IAA_STAND_IN_ENABLED}] | add == {"backend": "false", "worker": "false"}' "$RUNNER_TEMP/lite.json" > /dev/null || { echo "::error::lite: exactly backend and worker must get IAA_STAND_IN_ENABLED, false by default"; exit 1; }
           jq -e '[.services | to_entries[] | select(.value.environment // {} | has("IAA_STAND_IN_ENABLED")) | {(.key): .value.environment.IAA_STAND_IN_ENABLED}] | add == {"backend": "false", "worker": "false"}' "$RUNNER_TEMP/lite-empty.json" > /dev/null || { echo "::error::lite: when the value is empty (the docker-compose.yml default), IAA_STAND_IN_ENABLED must still go to exactly backend and worker, false"; exit 1; }
           jq -e '[.services[] | (.environment // {}) | has("IAA_STAND_IN_ENABLED")] | any | not' "$RUNNER_TEMP/prod.json" > /dev/null || { echo "::error::prod: no container may get IAA_STAND_IN_ENABLED"; exit 1; }
-          jq -e '[.services | to_entries[] | select(.value.environment // {} | has("DATASET_SOURCE_STAND_IN_ENABLED")) | {(.key): .value.environment.DATASET_SOURCE_STAND_IN_ENABLED}] | add == {"backend": "false"}' "$RUNNER_TEMP/lite.json" > /dev/null || { echo "::error::lite: exactly backend must get DATASET_SOURCE_STAND_IN_ENABLED, false by default"; exit 1; }
-          jq -e '[.services | to_entries[] | select(.value.environment // {} | has("DATASET_SOURCE_STAND_IN_ENABLED")) | {(.key): .value.environment.DATASET_SOURCE_STAND_IN_ENABLED}] | add == {"backend": "false"}' "$RUNNER_TEMP/lite-dataset-empty.json" > /dev/null || { echo "::error::lite: when the value is empty (the docker-compose.yml default), DATASET_SOURCE_STAND_IN_ENABLED must still go to exactly backend, false"; exit 1; }
-          jq -e '[.services[] | (.environment // {}) | has("DATASET_SOURCE_STAND_IN_ENABLED")] | any | not' "$RUNNER_TEMP/prod.json" > /dev/null || { echo "::error::prod: no container may get DATASET_SOURCE_STAND_IN_ENABLED"; exit 1; }
           jq -e '(.services.db.command // []) | index("log_error_verbosity=terse") as $at | $at != null and .[$at - 1] == "-c"' "$RUNNER_TEMP/prod.json" > /dev/null || { echo "::error::prod: db must start with -c log_error_verbosity=terse"; exit 1; }
           jq -e '(.services.db.command // []) | index("log_parameter_max_length=0") as $at | $at != null and .[$at - 1] == "-c"' "$RUNNER_TEMP/prod.json" > /dev/null || { echo "::error::prod: db must start with -c log_parameter_max_length=0"; exit 1; }
           for pair in lite:label-suite-beat prod:beat-state; do

@@ -29,11 +29,20 @@ from app.modules.dataset.service.sealing import (
     SealContext,
     SealedVersion,
 )
-from app.modules.dataset.service.source import sealed_version, version_item_count
+from app.modules.dataset.service.source import (
+    VersionFacts,
+    sealed_version,
+    version_facts,
+    version_item_count,
+    version_item_ids,
+)
 from app.modules.dataset.stored_files import StoredFiles
 
 __all__ = [
+    "VersionFacts",
     "VersionLineage",
+    "version_facts",
+    "version_item_ids",
     "version_lineage",
     "ColumnNeeds",
     "DatasetDraftError",

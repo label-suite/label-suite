@@ -7,7 +7,7 @@ of the items and of the team shows that.
 """
 
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -17,8 +17,6 @@ from fastapi import FastAPI
 from sqlalchemy import Engine, event
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.dataset_items import DatasetItemSource
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
 from tests.support.publications import (
     FIRST_ROUND,
     ReadyTask,
@@ -31,11 +29,10 @@ from tests.support.publications import (
 
 pytestmark = pytest.mark.integration
 
-Serve = Callable[[DatasetItemSource], None]
 SLOTS = "task_annotation_assignment"
 ITEMS = "task_run_item"
 
-FIXED = [18, 18, 17]
+FIXED = [21, 21, 19]
 """Every other statement of the request, reading the session and authorizing it included: a
 first round, the same with a larger team, and the official run."""
 
@@ -72,11 +69,13 @@ async def test_the_statements_follow_the_batches_and_not_the_team(
     app: FastAPI,
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
-    serve_source: Serve,
 ) -> None:
-    serve_source(ScriptedDatasetSource(item_ids(12_000)))
-    small = await add_ready_task(audit_client, audit_db, sampling_value=200, annotators=10)
-    large = await add_ready_task(audit_client, audit_db, sampling_value=2_000, annotators=100)
+    small = await add_ready_task(
+        audit_client, audit_db, rows=12_000, sampling_value=200, annotators=10
+    )
+    large = await add_ready_task(
+        audit_client, audit_db, rows=12_000, sampling_value=2_000, annotators=100
+    )
 
     few = await _publish(app, small, dict(FIRST_ROUND))
     many = await _publish(app, large, dict(FIRST_ROUND))
