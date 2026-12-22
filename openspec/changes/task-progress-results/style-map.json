@@ -4,7 +4,7 @@
       "name": "標記進度 試標進行中 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=r2"
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=dry_run_in_progress&tab=annotation-progress&ap_stage=r1"
       },
       "frontend": {
         "url": "/task-management/task-list",
@@ -280,7 +280,7 @@
       "name": "標記進度 剛被指派的成員 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=official",
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T003&tab=annotation-progress&ap_stage=official",
         "steps": [
           {
             "click": "#unassignedAnnotationBody >> tr >> nth=0 >> .mini-btn-primary"
@@ -322,7 +322,7 @@
       "name": "標記進度 未通過的回合 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=r1"
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T016&tab=annotation-progress&ap_stage=r1"
       },
       "frontend": {
         "url": "/task-management/task-list",
@@ -348,7 +348,7 @@
       "name": "成員標記細項 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=r2",
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=dry_run_in_progress&tab=annotation-progress&ap_stage=r1",
         "steps": [
           {
             "click": "#memberProgressTableBody >> .btn-view-detail >> nth=0"
@@ -407,7 +407,7 @@
       "name": "排除作業視窗 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=r2",
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=dry_run_in_progress&tab=annotation-progress&ap_stage=r1",
         "steps": [
           {
             "click": "#unassignedAnnotationBody >> .mini-btn-warning >> nth=0"
@@ -532,7 +532,7 @@
       "name": "標記結果 單一標籤 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-results",
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=official_run_in_progress&tab=annotation-results",
         "steps": [
           {
             "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
@@ -650,7 +650,7 @@
       "name": "標記結果 評分 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T005&tab=annotation-results",
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T005&status=official_run_in_progress&tab=annotation-results",
         "steps": [
           {
             "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
@@ -689,7 +689,7 @@
       "name": "標記結果 關係識別 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T008&tab=annotation-results",
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T008&status=official_run_in_progress&tab=annotation-results",
         "steps": [
           {
             "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
@@ -723,7 +723,7 @@
       "name": "標記結果 多種輸出類型 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T013&tab=annotation-results",
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T013&status=official_run_in_progress&tab=annotation-results",
         "steps": [
           {
             "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
@@ -767,7 +767,7 @@
       "name": "標記結果 待審 1470",
       "width": 1470,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-results&ar_review_status=pending",
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=official_run_in_progress&tab=annotation-results&ar_review_status=pending",
         "steps": [
           {
             "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
@@ -876,7 +876,7 @@
       "name": "標記進度 390",
       "width": 390,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-progress&ap_stage=r2"
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=dry_run_in_progress&tab=annotation-progress&ap_stage=r1"
       },
       "frontend": {
         "url": "/task-management/task-list",
@@ -920,7 +920,7 @@
       "name": "標記結果 390",
       "width": 390,
       "prototype": {
-        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&tab=annotation-results",
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=official_run_in_progress&tab=annotation-results",
         "steps": [
           {
             "click": "#arResultTableBody >> .ar-expand-btn >> nth=0"
