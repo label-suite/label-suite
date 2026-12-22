@@ -31,7 +31,7 @@ from app.core.audit import AuditEvent
 from app.core.db import Base, create_engine
 from app.modules.account.models import User
 from tests.conftest import TEST_DATABASE_URL, make_test_database_settings, run_alembic
-from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES
+from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES, LATER_WORK_TABLES
 from tests.integration.conftest import AUDIT_PRIOR_REVISION, reset_audit_schema
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="module")]
@@ -286,8 +286,7 @@ async def test_downgrade_drops_only_the_audit_table_and_its_triggers(
         "task_reviewer_roster_member",
         "task_member_invitation",
         *ANNOTATION_WORK_TABLES,
-        "task_trial_iaa_result",
-        "task_annotation_exclusion",
+        *LATER_WORK_TABLES,
     }
     assert down_triggers == set()
     assert down_functions == 0
