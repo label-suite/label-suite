@@ -106,7 +106,9 @@
       "trialUsed": "Trial used",
       "officialPool": "Official pool",
       "empty": "—",
-      "notComputable": "Not computable"
+      "notComputable": "Not computable",
+      "notApplicable": "Not applicable",
+      "passedCount": "{{passed}}/{{total}} Passed"
     },
     "samplePool": {
       "title": "Sample pool split",
@@ -169,12 +171,17 @@
         "poolAfterSampling": "Official pool still has items left after sampling",
         "annotators": "Active annotators ≥ {{count}}",
         "reviewers": "Active reviewers ≥ 1",
-        "iaaReminder": "IAA reminder"
+        "iaaReminder": "IAA reminder",
+        "iaaBelowTarget": "IAA below target",
+        "iaaUndetermined": "IAA cannot be determined"
       },
       "values": {
         "itemsLeft": "{{count}} left",
         "members": "{{count}} now",
-        "iaaReminder": "Computed after the first round ends; does not block publishing"
+        "iaaReminder": "Computed after the first round ends; does not block publishing",
+        "iaaBelowTarget": "IAA {{alpha}} is below the target {{target}}; reminder only, nothing is blocked",
+        "iaaBelowTargetNamed": "{{type}}: IAA {{alpha}} is below the target {{target}}; reminder only, nothing is blocked",
+        "iaaUndetermined": "R{{round}} IAA cannot determine whether the target is met. You can start the official run directly, or add another trial round"
       },
       "gaps": {
         "noDataset": "This task has no dataset yet",
@@ -215,7 +222,8 @@
         "sentBackPlain": "Trial cycle {{n}} (sent back)"
       },
       "emptyDraft": "No trial rounds yet. Create R1 first to start tracking agreement.",
-      "empty": "No trial rounds were created."
+      "empty": "No trial rounds were created.",
+      "notMeasured": "Not applicable — assessed by reviewer"
     },
     "publish": {
       "succeeded": {

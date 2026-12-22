@@ -106,7 +106,9 @@
       "trialUsed": "已用試標",
       "officialPool": "正式標記池",
       "empty": "—",
-      "notComputable": "無法計算"
+      "notComputable": "無法計算",
+      "notApplicable": "不適用",
+      "passedCount": "{{passed}}/{{total}} 達標"
     },
     "samplePool": {
       "title": "樣本池分配",
@@ -169,12 +171,17 @@
         "poolAfterSampling": "抽樣後正式標記池仍有剩餘",
         "annotators": "啟用中標記者 ≥ {{count}}",
         "reviewers": "啟用中審核員 ≥ 1",
-        "iaaReminder": "IAA 提醒"
+        "iaaReminder": "IAA 提醒",
+        "iaaBelowTarget": "IAA 未達目標",
+        "iaaUndetermined": "IAA 無法判定"
       },
       "values": {
         "itemsLeft": "剩餘 {{count}} 筆",
         "members": "目前 {{count}} 位",
-        "iaaReminder": "第一回合結束後才會計算，不阻擋發布"
+        "iaaReminder": "第一回合結束後才會計算，不阻擋發布",
+        "iaaBelowTarget": "IAA {{alpha}}，低於目標 {{target}}；只是提醒，不阻擋任何動作",
+        "iaaBelowTargetNamed": "{{type}}：IAA {{alpha}}，低於目標 {{target}}；只是提醒，不阻擋任何動作",
+        "iaaUndetermined": "R{{round}} 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合"
       },
       "gaps": {
         "noDataset": "這個任務還沒有資料集",
@@ -215,7 +222,8 @@
         "sentBackPlain": "第 {{n}} 輪試標（已退回）"
       },
       "emptyDraft": "尚未建立任何試標回合。先建立 R1 再開始追蹤一致性。",
-      "empty": "尚未建立任何試標回合。"
+      "empty": "尚未建立任何試標回合。",
+      "notMeasured": "不適用—由審核員評估"
     },
     "publish": {
       "succeeded": {

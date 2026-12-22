@@ -57,14 +57,22 @@ export function fillableTypes(rows: readonly AgreementRow[]): string[] {
 }
 
 // `toFixed(2)` is not an option: it writes 0.745 as 0.74 (design D4).
-const TWO_DECIMALS = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+function fixedDecimals(decimals: number): Intl.NumberFormat {
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
 
-/** A threshold in the view and in a field's placeholder: two decimals, rounded. */
-export function formatThreshold(value: number): string {
-  return TWO_DECIMALS.format(value);
+const TWO_DECIMALS = fixedDecimals(2);
+
+/**
+ * A threshold in the view and in a field's placeholder: two decimals, rounded.
+ *
+ * @param decimals More of them, where two numbers would look the same.
+ */
+export function formatThreshold(value: number, decimals = 2): string {
+  return (decimals === 2 ? TWO_DECIMALS : fixedDecimals(decimals)).format(value);
 }
 
 /**

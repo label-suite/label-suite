@@ -10,6 +10,7 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 import type {
   ErrorDetail,
   ErrorResponse,
+  TaskOutputAgreementData,
   TaskOverviewData,
   TaskOverviewDataResponse,
   TaskPublicationConditionData,
@@ -17,6 +18,7 @@ import type {
   TaskPublicationData,
   TaskPublicationDataResponse,
   TaskPublicationOptionData,
+  TaskRoundAgreementData,
   TaskTrialRoundData,
 } from "@/api/generated/label-suite.schemas";
 
@@ -29,16 +31,99 @@ import type { Translate } from "./next-step-conditions";
 export const zhText: Translate = (key, options) =>
   i18n.t(key, { ...options, ns: "taskDetail", lng: "zh-TW" });
 
+/** One output type's agreement, computed and at its target of 0.8 by default. */
+export function outputData(
+  overrides: Partial<TaskOutputAgreementData> = {},
+): TaskOutputAgreementData {
+  return {
+    outputType: "sample_type_1",
+    name: "單一標籤",
+    status: "computed",
+    value: 0.81,
+    std: null,
+    threshold: 0.8,
+    met: true,
+    ...overrides,
+  };
+}
+
+/** The four kinds of outcome an output type can have, by what happened to it. */
+export const OUTPUTS = {
+  passed: outputData({ value: 0.84 }),
+  below: outputData({
+    outputType: "sample_type_2",
+    name: "實體辨識",
+    value: 0.71,
+    met: false,
+  }),
+  uncomputable: outputData({
+    outputType: "sample_type_3",
+    name: "關係識別",
+    status: "uncomputable",
+    value: null,
+    met: null,
+  }),
+  noTarget: outputData({
+    outputType: "sample_type_4",
+    name: "序列標註",
+    value: 0.66,
+    threshold: null,
+    met: null,
+  }),
+  notMeasured: outputData({
+    outputType: "sample_type_5",
+    name: "自由文字",
+    status: "not_measured",
+    value: null,
+    threshold: null,
+    met: null,
+  }),
+} as const;
+
+/** A computed round's agreement over `outputs`, its result as the backend decides it. */
+export function agreementData(...outputs: TaskOutputAgreementData[]): TaskRoundAgreementData {
+  const withTarget = outputs.filter((each) => each.threshold !== null);
+  const metCount = outputs.filter((each) => each.met === true).length;
+  const failed = outputs.some((each) => each.met === false);
+  const passed = withTarget.length > 0 && metCount === withTarget.length;
+  return {
+    result: failed ? "failed" : passed ? "passed" : "undetermined",
+    metCount,
+    thresholdCount: withTarget.length,
+    outputs,
+  };
+}
+
+/** A finished round whose IAA is `outputs`. */
+export function computedRound(
+  outputs: TaskOutputAgreementData[],
+  overrides: Partial<TaskTrialRoundData> = {},
+): TaskTrialRoundData {
+  const any = outputs.some((each) => each.value !== null);
+  return roundData({
+    iaaStatus: any ? "computed" : "uncomputable",
+    agreement: agreementData(...outputs),
+    ...overrides,
+  });
+}
+
+/** What a round of each IAA status carries: only a finished computation has an agreement. */
+function agreementOf(iaaStatus: TaskTrialRoundData["iaaStatus"]): TaskRoundAgreementData | null {
+  if (iaaStatus === "uncomputable") return agreementData(OUTPUTS.uncomputable);
+  return iaaStatus === "computed" ? agreementData(outputData()) : null;
+}
+
 /** One round, the first cycle's finished R1 of 20 items by default. */
 export function roundData(overrides: Partial<TaskTrialRoundData> = {}): TaskTrialRoundData {
+  const { iaaStatus = "uncomputable" } = overrides;
   return {
     cycleNo: 1,
     roundNo: 1,
     itemCount: 20,
     annotatorsPerItem: 3,
     completedAt: "2026-12-20T08:00:00.000Z",
-    iaaStatus: "uncomputable",
-    agreement: null,
+    iaaStatus,
+    agreement: agreementOf(iaaStatus),
     ...overrides,
   };
 }
