@@ -2,11 +2,11 @@ import { useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
-import type { SpanRange } from "../span-rules";
+import type { TextRange } from "../span-rules";
 import { cssVar } from "./css-vars";
 
 /** One marked range, painted in its type's colour. */
-export interface TextMark extends SpanRange {
+export interface TextMark extends TextRange {
   /** The colour to paint (a palette variable or a stored colour). */
   color: string;
   /** Draw a dashed outline: this mark blocked the current selection. */
@@ -16,7 +16,7 @@ export interface TextMark extends SpanRange {
 }
 
 /** The current selection drawn over the text. */
-export interface TextHighlight extends SpanRange {
+export interface TextHighlight extends TextRange {
   /** `pending` waits for a type; `error` was refused (M4, `--color-error*`). */
   tone: "pending" | "error";
 }
@@ -30,7 +30,9 @@ export interface SpanTextProps {
   /** The selection to show, if any. */
   highlight: TextHighlight | null;
   /** A drag ended on a non-empty range of the text; absent for a read-only text. */
-  onSelect?: (range: SpanRange) => void;
+  onSelect?: (range: TextRange) => void;
+  /** Which text of an item pair this is, for the tests and the drag across texts; never shown. */
+  segment?: number | null;
   /** The text's data-testid. */
   testId?: string;
 }
@@ -57,7 +59,7 @@ function cuts(
   return [...points].sort((a, b) => a - b);
 }
 
-function within(range: SpanRange | null, start: number): boolean {
+function within(range: TextRange | null, start: number): boolean {
   return range !== null && range.start <= start && start < range.end;
 }
 
@@ -69,7 +71,7 @@ function within(range: SpanRange | null, start: number): boolean {
  * fill without a border in every preview, as in the prototype. Releasing a drag reports the
  * selected half-open range in characters.
  */
-export function SpanText({ text, marks, highlight, onSelect, testId }: SpanTextProps) {
+export function SpanText({ text, marks, highlight, onSelect, segment, testId }: SpanTextProps) {
   const ref = useRef<HTMLParagraphElement>(null);
   const points = cuts(text.length, marks, highlight);
 
@@ -91,6 +93,7 @@ export function SpanText({ text, marks, highlight, onSelect, testId }: SpanTextP
     <p
       ref={ref}
       data-testid={testId}
+      data-segment={segment ?? undefined}
       onMouseUp={onMouseUp}
       className="rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground"
     >

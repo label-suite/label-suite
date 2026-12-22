@@ -403,6 +403,60 @@ export async function checkUnifiedPreview(
   await expectStyles(frame, FRAME);
 }
 
+/**
+ * The two texts of an item pair, whichever span preview draws them: each name
+ * right above its own text, the first input column on top, equally wide on one
+ * left edge, 8px between a name and its text and between the two, and both
+ * texts in the one source block look.
+ */
+export async function checkPairStack(page: Page): Promise<void> {
+  const names = page.getByTestId("preview-item-name");
+  const texts = page.getByTestId("sequence-source-text");
+  await expect(names).toHaveCount(2);
+  await expect(texts).toHaveCount(2);
+  for (const text of await texts.all()) await expectStyles(text, SOURCE);
+
+  const [firstName, first, secondName, second] = await Promise.all(
+    [names.nth(0), texts.nth(0), names.nth(1), texts.nth(1)].map(boxOf),
+  );
+  if (!firstName || !first || !secondName || !second) throw new Error("no box");
+  expect(first.y - (firstName.y + firstName.height)).toBeCloseTo(8, 0);
+  expect(secondName.y - (first.y + first.height)).toBeCloseTo(8, 0);
+  expect(second.y - (secondName.y + secondName.height)).toBeCloseTo(8, 0);
+  for (const box of [firstName, secondName, second]) expect(box.x).toBeCloseTo(first.x, 0);
+  expect(second.width).toBeCloseTo(first.width, 0);
+}
+
+/** An item pair's unified preview: both texts inside the white frame, 16px from its edge. */
+export async function checkPairFrame(page: Page): Promise<void> {
+  await expectStyles(block(page), FRAME);
+  await checkPairStack(page);
+  const frame = await boxOf(block(page));
+  for (const segment of await page.getByTestId("preview-segment").all()) {
+    const box = await boxOf(segment);
+    // The 1px border and the 16px inside.
+    expect(box.x - frame.x).toBeCloseTo(17, 0);
+    expect(frame.x + frame.width - (box.x + box.width)).toBeCloseTo(17, 0);
+  }
+}
+
+/** The parts of a marked row of an item pair, in the order they are read. */
+export function pairPartsOf(row: Locator) {
+  return {
+    badge: row.locator("> span").nth(0),
+    text: row.locator("> span").nth(1),
+    name: row.locator("> span").nth(2).locator("> span").nth(0),
+    position: row.locator("> span").nth(2).locator("> span").nth(1),
+    remove: row.getByRole("button", { name: "刪除", exact: true }),
+  };
+}
+
+/** Whether `locator`'s text is cut with an ellipsis. */
+export async function isCut(locator: Locator): Promise<boolean> {
+  await expect(locator).toHaveCSS("text-overflow", "ellipsis");
+  return locator.evaluate((element) => element.scrollWidth > element.clientWidth);
+}
+
 /** The styles that must not differ between the two pages, of a type chip and a marked row. */
 const COMPARED = [
   "border-radius",

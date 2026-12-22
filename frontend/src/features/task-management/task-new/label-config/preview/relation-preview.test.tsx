@@ -12,25 +12,36 @@ import { plainClasses } from "@/test/plain-classes";
 
 import type { PrefillTriple, PrefillValue } from "../../dataset/prefill-scan";
 import { OPTIONS_EN } from "../../task-new-fixtures.test-helper";
-import { chosenOf, defaultValues, previewRecord } from "../label-config.test-helper";
+import {
+  chosenOf,
+  defaultValues,
+  previewPrefillOf,
+  previewRecord,
+} from "../label-config.test-helper";
 import { StepTwoHost } from "../step-two-card-host.test-helper";
 import { LabelPreviewPanel } from "./label-preview-panel";
 import { RelationPreview } from "./relation-preview";
-import { dragSelect } from "./span-previews.test-helper";
+import {
+  dragSelect,
+  itemTitles,
+  PAIR_RECORD,
+  pairText,
+  tripleEnds,
+} from "./span-previews.test-helper";
 
 const TEXT = "吸菸導致肺癌";
 const RECORD = previewRecord({ text: TEXT }, { text: "input" });
 const TRIPLE: PrefillTriple = {
-  e1: { start: 0, end: 2, text: "吸菸" },
-  rel: "導致",
-  e2: { start: 4, end: 6, text: "肺癌" },
+  e1: { segment: null, start: 0, end: 2, text: "吸菸" },
+  rel: { text: "導致", position: null },
+  e2: { segment: null, start: 4, end: 6, text: "肺癌" },
   relationType: null,
 };
 const SERVICE = "這家餐廳的服務很好";
 const SERVICE_TRIPLE: PrefillTriple = {
-  e1: { start: 5, end: 7, text: "服務" },
-  rel: "is",
-  e2: { start: 7, end: 9, text: "很好" },
+  e1: { segment: null, start: 5, end: 7, text: "服務" },
+  rel: { text: "is", position: null },
+  e2: { segment: null, start: 7, end: 9, text: "很好" },
   relationType: null,
 };
 
@@ -52,6 +63,8 @@ function relation(types: string[], value: PrefillValue | null = triples(TRIPLE),
       type={type}
       chosen={chosen}
       record={record}
+      inputFieldCount={1}
+      itemNames={[]}
       locale="zh-TW"
       prefill={{ value, rejected: [], problems: [], column: null }}
     />
@@ -108,7 +121,7 @@ describe("RelationPreview", () => {
     dragSelect(sourceText(SERVICE), 5, 7);
     await userEvent.setup().click(screen.getByRole("button", { name: "E1/Arg1" }));
 
-    expect(screen.getByText("E1：服務")).toBeInTheDocument();
+    expect(screen.getByText("E1：服務 (5,7)")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -118,7 +131,7 @@ describe("RelationPreview", () => {
     );
 
     const row = screen.getByTestId("relation-triple-row");
-    expect(row).toHaveTextContent("服務is很好");
+    expect(row).toHaveTextContent("服務 (5,7)is很好 (7,9)");
     expect(row).toHaveAttribute("data-e1", "5,7");
     expect(row).toHaveAttribute("data-e2", "7,9");
   });
@@ -127,7 +140,7 @@ describe("RelationPreview", () => {
     render(relation([]));
 
     const row = screen.getByTestId("relation-triple-row");
-    expect(row).toHaveTextContent("吸菸導致肺癌");
+    expect(row).toHaveTextContent("吸菸 (0,2)導致肺癌 (4,6)");
     expect(within(row).queryByRole("button", { name: "類型" })).toBeNull();
     expect(within(row).queryByText(/類型：/)).toBeNull();
   });
@@ -201,7 +214,7 @@ describe("RelationPreview", () => {
     await user.click(screen.getByRole("button", { name: "Relation" }));
     await user.click(screen.getByRole("button", { name: "退回" }));
 
-    expect(screen.getByText("E1：吸菸")).toBeInTheDocument();
+    expect(screen.getByText("E1：吸菸 (0,2)")).toBeInTheDocument();
     expect(screen.getByText("Rel：—")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "新增" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Relation" })).toBeEnabled();
@@ -272,7 +285,16 @@ describe("RelationPreview", () => {
     );
     const [type] = chosen;
     if (type === undefined) throw new Error("expected relation identification");
-    render(<RelationPreview type={type} chosen={chosen} record={RECORD} locale="en" />);
+    render(
+      <RelationPreview
+        type={type}
+        chosen={chosen}
+        record={RECORD}
+        inputFieldCount={1}
+        itemNames={[]}
+        locale="en"
+      />,
+    );
 
     expect(screen.getByRole("note")).toHaveTextContent(
       "Relation Identification needs entities already in the dataset. To mark entities yourself, go back to Step 1 and also select Entity Recognition.",
@@ -319,5 +341,169 @@ describe("RelationPreview", () => {
 
     expect(screen.getByText("這一欄內容太大，無法預覽")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "E1/Arg1" })).toBeEnabled();
+  });
+});
+
+describe("RelationPreview: an item pair", () => {
+  const pairTriple: PrefillTriple = {
+    e1: { segment: 0, start: 0, end: 2, text: "王小" },
+    rel: { text: "is", position: null },
+    e2: { segment: 1, start: 0, end: 2, text: "小明" },
+    relationType: null,
+  };
+  function renderPair(entry: Parameters<typeof previewPrefillOf>[0][string]) {
+    return render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["relation_identification"])}
+        record={PAIR_RECORD}
+        inputFieldCount={2}
+        locale="zh-TW"
+        prefill={previewPrefillOf({ relation_identification: entry })}
+      />,
+    );
+  }
+
+  it("兩段同起訖的既有實體都有高亮: one in each text", () => {
+    renderPair({ value: triples(pairTriple) });
+
+    expect(itemTitles()).toEqual(["premise", "hypothesis"]);
+    expect(within(pairText(0)).getByTestId("sequence-span")).toHaveTextContent("王小");
+    expect(within(pairText(1)).getByTestId("sequence-span")).toHaveTextContent("小明");
+  });
+
+  it("uses the equal range of either text as an argument, each with its own name", async () => {
+    const user = userEvent.setup();
+    renderPair({ value: triples(pairTriple) });
+
+    dragSelect(pairText(1), 0, 2);
+    await user.click(screen.getByRole("button", { name: "E1/Arg1" }));
+    dragSelect(pairText(1), 4, 6);
+    await user.click(screen.getByRole("button", { name: "Relation" }));
+    dragSelect(pairText(0), 0, 2);
+    await user.click(screen.getByRole("button", { name: "E2/Arg2" }));
+
+    expect(screen.getByText("E1：小明 hypothesis (0,2)")).toBeInTheDocument();
+    expect(screen.getByText("Rel：住在 hypothesis (4,6)")).toBeInTheDocument();
+    expect(screen.getByText("E2：王小 premise (0,2)")).toBeInTheDocument();
+    expect(screen.getByText("目前選取：王小 premise (0,2)")).toBeInTheDocument();
+  });
+
+  it("單獨使用關係識別時不拿另一段的同名實體", async () => {
+    renderPair({
+      value: triples({
+        ...pairTriple,
+        e1: { segment: 0, start: 1, end: 3, text: "小明" },
+        e2: { segment: 0, start: 3, end: 5, text: "睡著" },
+      }),
+    });
+
+    dragSelect(pairText(1), 0, 2);
+    await userEvent.setup().click(screen.getByRole("button", { name: "E1/Arg1" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "該選取不是資料中的既有實體，請選取已高亮的實體",
+    );
+    expect(screen.getByText("E1：—")).toBeInTheDocument();
+  });
+
+  it("沒有資料集時兩塊用關係識別自己的範例句", () => {
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["relation_identification"])}
+        record={null}
+        inputFieldCount={2}
+        locale="zh-TW"
+      />,
+    );
+
+    for (const index of [0, 1])
+      expect(pairText(index).textContent).toBe("這是一段範例文本，請依目前設定完成標記。");
+  });
+
+  it("names the text of a pre-annotation past its end", () => {
+    renderPair({
+      rejected: [{ column: "relations", segment: 0, start: 6, end: 8, reason: "outOfRange" }],
+    });
+
+    expect(screen.getByTestId("sequence-span-prefill-error")).toHaveTextContent(
+      "「premise」的預標記 offset (6, 8) 超出文本範圍，已略過該筆。",
+    );
+  });
+});
+
+describe("RelationPreview: where each element is", () => {
+  it("單一項目的三元組列與三格顯示位置, without a name", async () => {
+    const user = userEvent.setup();
+    render(relation([]));
+    for (const [start, end, step] of [
+      [0, 2, "E1/Arg1"],
+      [2, 4, "Relation"],
+      [4, 6, "E2/Arg2"],
+    ] as const) {
+      dragSelect(sourceText(TEXT), start, end);
+      await user.click(screen.getByRole("button", { name: step }));
+    }
+
+    for (const slot of [
+      "E1：吸菸 (0,2)",
+      "Rel：導致 (2,4)",
+      "E2：肺癌 (4,6)",
+      "目前選取：肺癌 (4,6)",
+    ])
+      expect(screen.getByText(slot)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "新增" }));
+    expect(tripleEnds(1)).toEqual(["吸菸 (0,2)", "導致 (2,4)", "肺癌 (4,6)"]);
+  });
+
+  it("還沒選取時三格沒有位置", () => {
+    render(relation([]));
+
+    for (const slot of ["E1：—", "Rel：—", "E2：—", "目前選取：（無）"])
+      expect(screen.getByText(slot)).toBeInTheDocument();
+  });
+
+  it("關係沒有位置時只顯示文字: no empty brackets", () => {
+    render(relation([]));
+
+    expect(tripleEnds()).toEqual(["吸菸 (0,2)", "導致", "肺癌 (4,6)"]);
+  });
+
+  it("關係帶位置時顯示位置", () => {
+    const position = { segment: null, start: 2, end: 4 };
+    render(relation([], triples({ ...TRIPLE, rel: { text: "導致", position } })));
+
+    expect(tripleEnds()).toEqual(["吸菸 (0,2)", "導致 (2,4)", "肺癌 (4,6)"]);
+  });
+
+  it("wraps a long text, keeps a position whole and cuts a name at 96px", () => {
+    const long = "n".repeat(100);
+    const position = { segment: 1, start: 4, end: 6 };
+    render(
+      <LabelPreviewPanel
+        chosen={chosenOf(["relation_identification"])}
+        record={PAIR_RECORD}
+        inputFieldCount={2}
+        locale="zh-TW"
+        itemNames={[long, long]}
+        prefill={previewPrefillOf({
+          relation_identification: {
+            value: triples({
+              ...TRIPLE,
+              e1: { ...TRIPLE.e1, segment: 0 },
+              rel: { text: "住在", position },
+              e2: { ...TRIPLE.e2, segment: 1 },
+            }),
+          },
+        })}
+      />,
+    );
+    const row = screen.getByTestId("relation-triple-row");
+
+    expect(row).toHaveClass("flex-wrap");
+    for (const end of within(row).getAllByTestId("relation-triple-end"))
+      expect(end).toHaveClass("min-w-0", "[overflow-wrap:anywhere]", "font-semibold");
+    for (const name of within(row).getAllByText(long))
+      expect(name).toHaveClass("truncate", "max-w-24", "font-normal");
+    expect(within(row).getByText("(0,2)")).toHaveClass("whitespace-nowrap");
   });
 });

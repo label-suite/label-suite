@@ -327,7 +327,12 @@ describe("readWorkerMessage: the prefill answer", () => {
         prefill({
           ...summary,
           firstRecord: {
-            values: [["spans", { shape: "spans", value: [{ start: "0", end: 3, label: "A" }] }]],
+            values: [
+              [
+                "spans",
+                { shape: "spans", value: [{ segment: null, start: "0", end: 3, label: "A" }] },
+              ],
+            ],
           },
         }),
       ),
@@ -338,7 +343,13 @@ describe("readWorkerMessage: the prefill answer", () => {
           ...summary,
           firstRecord: {
             values: [
-              ["spans", { shape: "spans", value: [{ start: Infinity, end: 3, label: "A" }] }],
+              [
+                "spans",
+                {
+                  shape: "spans",
+                  value: [{ segment: null, start: Infinity, end: 3, label: "A" }],
+                },
+              ],
             ],
           },
         }),
@@ -351,16 +362,19 @@ describe("readWorkerMessage: the prefill answer", () => {
       ...prefillSummary(),
       firstRecord: {
         values: [
-          ["spans", { shape: "spans", value: [{ start: 1.5, end: -2, label: "A" }] }],
+          [
+            "spans",
+            { shape: "spans", value: [{ segment: null, start: 1.5, end: -2, label: "A" }] },
+          ],
           [
             "relations",
             {
               shape: "triples",
               value: [
                 {
-                  e1: { start: 5, end: 5, text: "a" },
-                  rel: "is",
-                  e2: { start: 0.5, end: 9, text: "b" },
+                  e1: { segment: null, start: 5, end: 5, text: "a" },
+                  rel: { text: "is", position: { segment: 0, start: 7.5, end: 2 } },
+                  e2: { segment: null, start: 0.5, end: 9, text: "b" },
                   relationType: null,
                 },
               ],
@@ -371,6 +385,57 @@ describe("readWorkerMessage: the prefill answer", () => {
     };
 
     expect(readWorkerMessage(prefill(summary))).not.toBeNull();
+  });
+
+  it("accepts what the Worker reads of every segment and relation shape", () => {
+    const end = (segment: unknown) => ({ segment, start: 0, end: 1, text: "a" });
+    const records = [
+      {
+        spans: [undefined, null, 0, 1, -1, 0.5, "0", true, {}].map((segment) => ({
+          ...(segment === undefined ? {} : { segment }),
+          start: 0,
+          end: 1,
+          label: "A",
+        })),
+        relations: ["is", { text: "is" }, { segment: "1", start: 0, end: 1, text: "is" }].map(
+          (rel) => ({ e1: end(0), rel, e2: end({}) }),
+        ),
+      },
+    ];
+    const summary = scanPrefill(records, {
+      sourcePath: [],
+      outputColumns: ["spans", "relations"],
+      limits: LIMITS,
+    });
+
+    expect(summary.columns.map(([, found]) => found.shape)).toEqual(["spans", "triples"]);
+    expect(readWorkerMessage(prefill(summary))).toEqual({
+      type: "prefill",
+      requestId: REQUEST,
+      summary,
+    });
+  });
+
+  it("refuses a span or a relation with a key beyond the schema or a wrong segment", () => {
+    const span = { segment: null, start: 0, end: 1, label: "A" };
+    const position = { segment: null, start: 0, end: 1 };
+    const end = { ...position, text: "a" };
+    const withFirst = (value: unknown) =>
+      readWorkerMessage(
+        prefill({ ...prefillSummary(), firstRecord: { values: [["out", value]] } }),
+      );
+    const withSpan = (value: unknown) => withFirst({ shape: "spans", value: [value] });
+    const withRel = (rel: unknown) =>
+      withFirst({ shape: "triples", value: [{ e1: end, rel, e2: end, relationType: null }] });
+
+    expect(withSpan(span)).not.toBeNull();
+    expect(withSpan({ ...span, extra: 1 })).toBeNull();
+    expect(withSpan({ ...span, segment: "0" })).toBeNull();
+    expect(withSpan({ start: 0, end: 1, label: "A" })).toBeNull();
+    expect(withRel({ text: "is", position })).not.toBeNull();
+    expect(withRel({ text: "is", position: { ...position, text: "is" } })).toBeNull();
+    expect(withRel({ text: "is", position: null, extra: 1 })).toBeNull();
+    expect(withRel("is")).toBeNull();
   });
 
   it("refuses a prefill summary over the budget", () => {

@@ -13,6 +13,8 @@ import {
   scanPrefillText,
   type PrefillColumnSummary,
   type PrefillLimits,
+  type PrefillSegment,
+  type PrefillValue,
 } from "./prefill-scan";
 
 const LIMITS: PrefillLimits = {
@@ -36,6 +38,110 @@ function column(values: unknown[], limits: PrefillLimits = LIMITS): PrefillColum
 
 const span = (start: number, end: number, label: string) => ({ start, end, label });
 const end = (start: number, finish: number, text: string) => ({ start, end: finish, text });
+
+/** A span as the Worker reports it. */
+const readSpan = (segment: PrefillSegment, start: number, finish: number, label: string) => ({
+  segment,
+  start,
+  end: finish,
+  label,
+});
+
+/** The first record's value of a one-column dataset. */
+function firstValueOf(value: unknown): PrefillValue | null | undefined {
+  const summary = scanPrefill([{ out: value }], {
+    sourcePath: [],
+    outputColumns: ["out"],
+    limits: LIMITS,
+  });
+  return summary.firstRecord?.values[0]?.[1];
+}
+
+describe("scanPrefill: which text a position is in", () => {
+  it("reads a missing or null segment as null and a number as it is", () => {
+    const found = firstValueOf([
+      span(0, 1, "A"),
+      { segment: null, ...span(0, 1, "A") },
+      { segment: 1, ...span(0, 1, "A") },
+      { segment: -1, ...span(0, 1, "A") },
+      { segment: 0.5, ...span(0, 1, "A") },
+    ]);
+
+    expect(found).toEqual({
+      shape: "spans",
+      value: [null, null, 1, -1, 0.5].map((segment) => readSpan(segment, 0, 1, "A")),
+    });
+  });
+
+  it("段落寫錯不讓整欄認不出來: any other segment is invalid, the column still spans", () => {
+    const found = firstValueOf([
+      { segment: 0, ...span(0, 1, "A") },
+      { segment: "0", ...span(0, 1, "A") },
+      { segment: true, ...span(0, 1, "A") },
+      { segment: {}, ...span(0, 1, "A") },
+    ]);
+
+    expect(found).toEqual({
+      shape: "spans",
+      value: ([0, "invalid", "invalid", "invalid"] as const).map((segment) =>
+        readSpan(segment, 0, 1, "A"),
+      ),
+    });
+  });
+
+  it("reads the segment of a triple's two ends", () => {
+    const found = firstValueOf([
+      {
+        e1: { segment: 0, ...end(0, 1, "a") },
+        rel: "is",
+        e2: { segment: "1", ...end(2, 3, "b") },
+      },
+    ]);
+
+    expect(found).toMatchObject({
+      shape: "triples",
+      value: [{ e1: { segment: 0 }, e2: { segment: "invalid" } }],
+    });
+  });
+});
+
+describe("scanPrefill: a triple's relation", () => {
+  const withRel = (rel: unknown) => [{ e1: end(0, 1, "a"), rel, e2: end(2, 3, "b") }];
+  const relOf = (rel: unknown) => {
+    const found = firstValueOf(withRel(rel));
+    return found?.shape === "triples" ? found.value[0]?.rel : found;
+  };
+
+  it("takes a string, an object with only its text, and one with its position", () => {
+    expect(relOf("is")).toEqual({ text: "is", position: null });
+    expect(relOf({ text: "is" })).toEqual({ text: "is", position: null });
+    expect(relOf({ text: "is", start: 6, end: 8 })).toEqual({
+      text: "is",
+      position: { segment: null, start: 6, end: 8 },
+    });
+    expect(relOf({ segment: 1, text: "is", start: 6, end: 8 })).toEqual({
+      text: "is",
+      position: { segment: 1, start: 6, end: 8 },
+    });
+  });
+
+  it("reads a null start and end as not written, as an export writes empty values", () => {
+    const textOnly = { text: "is", position: null };
+
+    expect(relOf({ text: "is", start: null, end: null })).toEqual(textOnly);
+    expect(relOf({ text: "is", start: null })).toEqual(textOnly);
+    expect(relOf({ segment: null, text: "is", start: null, end: null })).toEqual(textOnly);
+    expect(column([withRel({ text: "is", start: 6, end: null })]).shape).toBe("unknown");
+    expect(column([withRel({ text: "is", start: null, end: 8 })]).shape).toBe("unknown");
+  });
+
+  it("關係只寫起點時認不出來: half a position, or no text, is unknown", () => {
+    expect(column([withRel({ text: "is", start: 6 })]).shape).toBe("unknown");
+    expect(column([withRel({ text: "is", end: 8 })]).shape).toBe("unknown");
+    expect(column([withRel({ start: 6, end: 8 })]).shape).toBe("unknown");
+    expect(column([withRel({ text: "is", start: "6", end: 8 })]).shape).toBe("unknown");
+  });
+});
 
 describe("scanPrefill: one shape per D6 row", () => {
   it("label: strings give their distinct values in first-seen order with rows", () => {
@@ -284,12 +390,22 @@ describe("scanPrefill: the first record", () => {
     expect(summary.recordCount).toBe(2);
     expect(summary.firstRecord).toEqual({
       values: [
-        ["spans", { shape: "spans", value: [span(0, 3, "PER"), span(4, 60, "LOC")] }],
+        [
+          "spans",
+          { shape: "spans", value: [readSpan(null, 0, 3, "PER"), readSpan(null, 4, 60, "LOC")] },
+        ],
         [
           "relations",
           {
             shape: "triples",
-            value: [{ e1: end(0, 2, "a"), rel: "is", e2: end(3, 5, "b"), relationType: null }],
+            value: [
+              {
+                e1: { segment: null, ...end(0, 2, "a") },
+                rel: { text: "is", position: null },
+                e2: { segment: null, ...end(3, 5, "b") },
+                relationType: null,
+              },
+            ],
           },
         ],
         ["labels", null],
