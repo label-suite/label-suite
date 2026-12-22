@@ -21,7 +21,7 @@
 | 變體 | 差別 | 依據 |
 | :--- | :--- | :--- |
 | 欄位說明 | 觸發鈕放在欄位標籤同一行的 `.field-label-row` 裡 | `task-config.engine.js:1152`–`:1182`（`attachFieldHintTooltip`） |
-| 審核說明 | 觸發鈕放在審核單位脈絡橫幅裡，泡泡有固定 id `wsReviewNoteBubble` 供 `aria-describedby` 指向；同一組 class，沒有 `.field-label-row` | `annotation-workspace.config.js:4142`–`:4187`（`appendReviewNoteTooltip`，b3 核對） |
+| 審核說明 | 觸發鈕放在審核單位脈絡橫幅裡，泡泡有固定 id `wsReviewNoteBubble` 供 `aria-describedby` 指向；同一組 class，沒有 `.field-label-row` | `annotation-workspace.config.js:4307`–`:4352`（`appendReviewNoteTooltip`，b3 核對） |
 | 導覽項說明 | 觸發器是一般元素（停用的導覽項），不是「?」鈕，程式以無樣式的 `TooltipAnchor` 包住它；泡泡最寬 `min(280px, 100vw − 32px)`、行高 1.6、底色 `--color-ink`、字色 `--color-on-ink`，與視窗邊緣留 16px，不接收指標事件；較寬的螢幕在項目右側、較窄的螢幕在項目上方。泡泡對輔助技術隱藏，說明由導覽項自己的 `aria-describedby` 指向一段視覺隱藏的同一句，只朗讀一次 | `design/prototype/pages/shared/sidebar.css:152`–`:209`（`.nav-disabled-hint-text`、`.nav-disabled-bubble`） |
 
 ## 適用狀態
@@ -67,4 +67,4 @@
 | :--- | :--- |
 | `task-management/task-new#state-step3` | 啟動設定的欄位說明 |
 | `task-management/task-detail#tab-settings`（及五個 `#param-section-*`） | 設定分頁的欄位說明 |
-| `annotation/annotation-workspace#role-reviewer` | 審核單位脈絡橫幅的審核說明（`appendReviewNoteTooltip`，`annotation-workspace.config.js:4142`–`:4187`），沿用 `task-config.css` 的同一組 class |
+| `annotation/annotation-workspace#role-reviewer` | 審核單位脈絡橫幅的審核說明（`appendReviewNoteTooltip`，`annotation-workspace.config.js:4307`–`:4352`），沿用 `task-config.css` 的同一組 class |

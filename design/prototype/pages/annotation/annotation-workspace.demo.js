@@ -72,6 +72,10 @@
       goal: { zh: '判斷每一則餐廳評論的態度，選出一個標籤。', en: 'Judge the attitude of each restaurant review and choose one label.' },
       instructions: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
     },
+    T019: {
+      goal: { zh: '判斷每一則餐廳評論的態度，再標出它談到的面向、意見、地點與時間。', en: 'Judge the attitude of each restaurant review, then mark the aspects, opinions, places and times it mentions.' },
+      instructions: { zh: '先選整體態度，再標面向與意見並連成三元組，最後標地點與時間。同一個詞在兩個區塊都要標時，兩邊各標一次。', en: 'Choose the overall attitude, mark aspects and opinions and link them, then mark places and times. When both parts need the same words, mark them in each.' },
+    },
   };
 
   function withTaskBrief(profile) {
