@@ -105,7 +105,7 @@ export async function loadChromium() {
 }
 
 /** One run's browser session: the page origin, the refused targets and the step timeout. */
-class Session {
+export class Session {
   constructor(base, refused, timeoutMs) {
     this.origin = base.origin;
     this.base = base;
@@ -138,7 +138,7 @@ class Session {
 }
 
 /** Signs in and returns the API origin the page talks to. */
-async function signIn(session, page, credentials) {
+export async function signIn(session, page, credentials) {
   let apiOrigin = null;
   page.on("request", (request) => {
     const url = new URL(request.url());

@@ -308,12 +308,8 @@ function readPages(root) {
   return files;
 }
 
-// Serves one tree's prototype the way scripts/serve-prototype.mjs does, on a
-// free port from the OS. Resolves to { port, close }.
-function serve(root) {
-  const handler = createHandler(join(root, "design/prototype"), [
-    { prefix: "/system/tokens/", dir: join(root, "design/system/tokens") },
-  ]);
+// Serves `handler` on a free loopback port from the OS. Resolves to { port, close }.
+export function listen(handler) {
   return new Promise((resolvePromise, reject) => {
     const server = createServer(handler);
     server.on("error", reject);
@@ -334,6 +330,15 @@ function serve(root) {
   });
 }
 
+// Serves one tree's prototype the way scripts/serve-prototype.mjs does.
+function serve(root) {
+  return listen(
+    createHandler(join(root, "design/prototype"), [
+      { prefix: "/system/tokens/", dir: join(root, "design/system/tokens") },
+    ]),
+  );
+}
+
 function git(args) {
   return execFileSync("git", ["-C", REPO, ...args], {
     encoding: "utf8",
@@ -349,37 +354,44 @@ export function loadChromium() {
   }
 }
 
-// Runs in the page: settles the theme, then reads custom properties and the
-// computed styles of every element and its ::before and ::after.
-async function snapshot(page, theme) {
-  return page.evaluate(
-    async ({ theme, props, typedProps }) => {
-      document.documentElement.setAttribute("data-theme", theme);
-      const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
-      await frame();
-      await frame();
-      // Let theme transitions run out: finish every finite animation and
-      // transition, and park infinite ones (spinners, shimmer) at their start,
-      // so both trees are read in the same frame of every animation.
-      for (let round = 0; round < 10; round++) {
-        const running = document.getAnimations();
-        if (running.every((a) => a.playState === "finished" || a.playState === "paused")) break;
-        for (const a of running) {
-          const iterations = a.effect?.getComputedTiming().iterations;
-          if (iterations === Infinity) {
+// Switches the page to `theme` and lets its transitions run out: finishes every
+// finite animation and transition, and parks infinite ones (spinners, shimmer)
+// at their start, so two pages are read in the same frame of every animation.
+export async function settleTheme(page, theme) {
+  await page.evaluate(async (value) => {
+    document.documentElement.setAttribute("data-theme", value);
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    await frame();
+    await frame();
+    for (let round = 0; round < 10; round++) {
+      const running = document.getAnimations();
+      if (running.every((a) => a.playState === "finished" || a.playState === "paused")) break;
+      for (const a of running) {
+        const iterations = a.effect?.getComputedTiming().iterations;
+        if (iterations === Infinity) {
+          a.pause();
+          a.currentTime = 0;
+        } else {
+          try {
+            a.finish();
+          } catch {
             a.pause();
             a.currentTime = 0;
-          } else {
-            try {
-              a.finish();
-            } catch {
-              a.pause();
-              a.currentTime = 0;
-            }
           }
         }
-        await frame();
       }
+      await frame();
+    }
+  }, theme);
+}
+
+// Settles the theme, then reads in the page the custom properties and the
+// computed styles of every element and its ::before and ::after.
+async function snapshot(page, theme) {
+  await settleTheme(page, theme);
+  return page.evaluate(
+    async ({ props, typedProps }) => {
+      const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
       // Web fonts arrive at their own pace; load every face so both trees lay
       // out the same glyphs.
       await Promise.all([...document.fonts].map((f) => f.load().catch(() => {})));
@@ -437,7 +449,7 @@ async function snapshot(page, theme) {
       });
       return { vars, elements };
     },
-    { theme, props: PROPS, typedProps: [...TYPED_PROPS] },
+    { props: PROPS, typedProps: [...TYPED_PROPS] },
   );
 }
 
