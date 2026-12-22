@@ -1,6 +1,6 @@
 # Tasks
 
-依據：行為看 [spec](./specs/workspace-tabs/spec.md)，做法看 [design.md](./design.md)（D1–D8）與 [ui-design.md](./ui-design.md)（下稱 ui），決定看 [clarification.md](./clarification.md)（Q1–Q11）。測試編號 U、C、E 的內容在 ui §測試，這裡只寫多出來的部分。
+依據：行為看 [spec](./specs/workspace-tabs/spec.md)，做法看 [design.md](./design.md)（D1–D8）與 [ui-design.md](./ui-design.md)（下稱 ui），決定看 [clarification.md](./clarification.md)（Q1–Q12）。測試編號 U、C、E 的內容在 ui §測試，這裡只寫多出來的部分。
 
 共同約定：
 
@@ -21,7 +21,7 @@
 
 ## 2. 外殼
 
-- [ ] 2.1 只換內容時頁面留著，並保住關閉的保護：`WIRE/use-workspace-tabs.ts` 的 `showPage`、`APP/app-shell-layout.tsx` 的 `<Outlet>`（參數頁面的 `key` 加作用中頁籤的 id，其他頁面不變）、`WIRE/use-tab-actions.ts` 的 `url` 與取消（D1、D6）。先在 `APP/app-shell-layout.tabs.test.tsx` 加一條參數頁面的測試路由（任務在查詢參數），寫失敗的 C1、C2、C6；C2 兩個任務互切要點頁籤一次、點連結一次，並驗沒送出的那個任務從另一個任務按關閉仍會問、選捨棄後關得掉；`showPage` 改完後 C3 會先變紅，再加取消。同檔既有的「still closes after a same-path POP redrew the page…」不改也要綠。驗證：`cd frontend && pnpm exec vitest run src/app/app-shell-layout.tabs.test.tsx src/app/app-root.tabs.test.tsx` [@frontend-developer]
+- [ ] 2.1 只換內容時頁面留著，並保住關閉的保護：`WIRE/use-workspace-tabs.ts` 的 `showPage`、`APP/app-shell-layout.tsx` 的 `<Outlet>`（所有頁面的 `key` 都加作用中頁籤的 id，不分條件，Q12）、`WIRE/use-tab-actions.ts` 的 `url` 與取消（D1、D6）。先在 `APP/task-detail-page.tabs.test.tsx` 寫兩個在現在的程式上就會失敗的測試（下稱 T1、T2）：兩個任務詳情都開著、點頁籤切換，T1 打好的邀請 Email 不帶過去，T2 開著的移除成員對話不帶過去（對話蓋住頁籤列，用 `Alt` 加數字切換），都驗沒有對另一個任務送出請求；同檔另補鎖住現況的 T3：設定分頁沒儲存的內容切走再切回還在，另一個任務不在編輯狀態，關閉時仍會問。再在 `APP/app-shell-layout.tabs.test.tsx` 加一條參數頁面的測試路由（任務在查詢參數），寫失敗的 C1、C2、C6、C12（窄螢幕從總覽選單切換時狀態回到預設；瀏覽器不讓記東西時，只換內容頁面留著、換到別的任務回到預設）；C2 兩個任務互切要點頁籤一次、點連結一次，並驗沒送出的那個任務從另一個任務按關閉仍會問、選捨棄後關得掉；`showPage` 改完後 C3 會先變紅，再加取消。同檔既有的「still closes after a same-path POP redrew the page…」不改也要綠。驗證：`cd frontend && pnpm exec vitest run src/app`，既有頁面（儀表板、個人設定、任務列表、新增任務、任務詳情、使用者管理、角色設定）的測試斷言都沒改 [@frontend-developer]
 - [ ] 2.2 切走就清掉「剛開啟」：`TABS/tab-flags.ts` 的 `clearFresh`，`TABS/store.ts` 的 `consumeFresh` 改用它，`WIRE/tab-effects.ts` 的 `commit` 對離開的頁籤呼叫，`features/app-shell/index.ts` 匯出（D5）。先寫失敗的 C4（`APP/app-shell-layout.tabs.test.tsx`）與 C9（`APP/profile-page.blocked.test.tsx`、`APP/task-list-page.blocked.test.tsx`、`APP/task-new-page.blocked.test.tsx` 各一個：讀取還沒回來就切走、權限收回、切回後留在原地）；C5 驗 1.3 的記號接到外殼之後仍對。既有的三個 `*.redirect.test.tsx` 與「treats a tab restored after a reload as not fresh…」不改也要綠。驗證：`cd frontend && pnpm exec vitest run src/app src/features/app-shell` [@frontend-developer]
 
 ## 3. 夾具與端對端
@@ -33,7 +33,7 @@
 
 ## 4. 整體檢查
 
-- [ ] 4.1 既有的列沒有變差：以自己的埠跑 `task-management/task-list-tabs.spec.ts`（07-02-S03、S19、S21、S33）、`task-management/task-detail-tabs.spec.ts`（S25）、`task-management/task-new-tabs.spec.ts`、`app-shell/`（S84 的「沒寫進網址的狀態還原不回來」），斷言都沒改。再併入最新的 `origin/main`，跑「前端檢查」、`pnpm check:specs`、`pnpm check:scenarios --page 04-01,04-02,07-02`、`pnpm exec openspec validate workspace-tab-content --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`、`backend/`、`scenario-ledger.json` [@frontend-developer]
+- [ ] 4.1 既有的列沒有變差：以自己的埠跑 `task-management/task-list-tabs.spec.ts`（07-02-S03、S19、S21、S33）、`task-management/task-detail-tabs.spec.ts`（S25）、`task-management/task-new-tabs.spec.ts`、`task-management/task-members.spec.ts`、`task-management/task-settings-edit.spec.ts`、`app-shell/`（S84 的「沒寫進網址的狀態還原不回來」），斷言都沒改。再併入最新的 `origin/main`，跑「前端檢查」、`pnpm check:specs`、`pnpm check:scenarios --page 04-01,04-02,07-02`、`pnpm exec openspec validate workspace-tab-content --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`、`backend/`、`scenario-ledger.json` [@frontend-developer]
 - [ ] 4.2 推上 PR，CI 每個 job 都是 `success`；偶發失敗要查出原因，不靠重跑過關。驗證：回報各 job 的結果 [@frontend-developer]
 
 ## Scenario 由哪個測試證明
@@ -48,16 +48,19 @@
 | 開滿未儲存的頁籤時仍點得到另一筆           | U4、U6       |
 | 點頁籤停在目前那一筆                       | E2           |
 | 重開時同一個頁籤已開著就停在目前那一筆     | U9           |
-| 在頁面裡換一筆                             | C1、E2       |
+| 在頁面裡換一筆                             | C1、C12、E2  |
 | 上一頁回到前一筆                           | C1、E3       |
 | 在工作區裡點別的任務                       | U7、C2、E3   |
 | 點已開著的另一種模式                       | U7、E3       |
-| 點頁籤在兩個任務之間切換                   | C2           |
+| 點頁籤在兩個任務之間切換                   | C2、C12      |
 | 上一頁不換成別的任務                       | U7、E3       |
 | 網址沒帶模式                               | U2、E1       |
 | 沒帶任務代碼不算任何任務                   | U2           |
 | 預設不在合法值裡時測試失敗                 | U1           |
 | 確認對話開著時按上一頁                     | C3、E8       |
+| 打好的邀請 Email 不帶到另一個任務          | T1           |
+| 移除成員的對話不帶到另一個任務             | T2           |
+| 沒儲存的設定留在自己的任務                 | T3           |
 | 新增任務只能開一個                         | 既有的同名   |
 | 標記工作區失去網址上的角色顯示找不到       | C8、E6       |
 | 有未儲存變更的頁籤失去權限後仍關得掉       | C8、既有 E2E |

@@ -10,7 +10,7 @@
 
 ## 做法總覽
 
-只有宣告 `identity: { params: [...] }` 的頁面換新規則，下面叫**參數頁面**。現在只有夾具這樣宣告；`viewState` 與 `single` 的頁面只多決定 3 那一項。
+只有宣告 `identity: { params: [...] }` 的頁面換新規則，下面叫**參數頁面**。現在只有夾具這樣宣告；`viewState` 與 `single` 的頁面只多決定 3 與決定 12（[`clarification.md`](./clarification.md) Q12）兩項。
 
 兩個問題要分開問，不能都用「網址相等」回答：
 
@@ -19,7 +19,10 @@
 | 是不是同一頁   | 種類、路徑與宣告的參數（任務、模式）都相同，也就是 `identityKey` 相同      | 頁內換條件時只看路徑；開啟頁籤時看完整檢視狀態 |
 | 是不是同一內容 | 網址（路徑加查詢字串）逐字相同。不在宣告裡的參數，任何一個變了都算換了內容 | 同左                                           |
 
-- **掛載用的 key 只有參數頁面多一段**：`app-shell-layout.tsx` 的 `<Outlet>`，參數頁面用使用者 id 加作用中頁籤的 id，其他頁面仍只用使用者 id。換到別的頁籤一定重新掛載，同一個頁籤裡換內容 key 不變；`showPage` 照樣決定畫不畫
+- **掛載用的 key 加上作用中頁籤的 id，所有頁面都一樣**（決定 12）：`app-shell-layout.tsx` 的 `<Outlet>`，key 是使用者 id 加作用中頁籤的 id。換到別的頁籤一定重新掛載，同一個頁籤裡換內容 key 不變；`showPage` 照樣決定畫不畫
+  - 窄螢幕只是不畫頁籤列，頁籤與作用中的 id 都還在，從總覽選單切換也一樣重新掛載
+  - 瀏覽器不讓記東西時只有一個頁籤：換到別的頁面會換成新的頁籤，id 跟著變，重新掛載；只換內容時 id 不變，頁面留著
+  - 一個頁籤都沒有時不畫頁面，畫空狀態，和現在相同
 - **狀態放的地方不變**：頁籤與「剛開啟」記號（`freshIds`）在 `TABS/store.ts`，記號只在記憶體；不加全域 store、不加套件
 
 ## 要改的模組與函式
@@ -37,7 +40,7 @@
 | `WIRE/tab-effects.ts`         | `commit` 在作用中頁籤改變時，記下離開的那個頁籤的捲動位置       | 同一個地方再對離開的頁籤 `clearFresh`（決定 3）。所有切換都經過這裡，不必逐一改                                                                                                                                                                      |
 | `WIRE/use-workspace-tabs.ts`  | `showPage` 要 `active.url === url`                              | 作用中頁籤存在，而且 `active.url === url` **或** `isSameParamsTab(active, declaration, url)`                                                                                                                                                         |
 | `WIRE/use-tab-actions.ts`     | 頁面離開畫面（`inStep` 變 `false`）時取消正在問的關閉           | `TabActionsOptions` 加 `url: string`；`useCloseFlow` 多一個 effect，`url` 一變就呼叫 `cancelAsk.current?.()`，寫在「等頁面來問」那個 effect 之前（決定 6）                                                                                           |
-| `app/app-shell-layout.tsx`    | `<Outlet key={signedInUser.id} />`                              | 目前路由是參數頁面時，key 是使用者 id 加作用中頁籤的 id；其他頁面的 key 不變。是不是參數頁面與頁籤 id 由 `useWorkspaceTabs` 一起回傳，這裡不自己讀宣告                                                                                               |
+| `app/app-shell-layout.tsx`    | `<Outlet key={signedInUser.id} />`                              | key 是 `signedInUser.id` 加 `tabs.view.activeId`，不分頁面種類（決定 12）。`useWorkspaceTabs` 已經回傳這個 id，不必多傳東西                                                                                                                          |
 | `TABS/serialization.ts`       | `FORMAT_VERSION = 2`                                            | 程式不用改，版本**不加**；見[§存進瀏覽器的資料](#存進瀏覽器的資料)                                                                                                                                                                                   |
 | `features/app-shell/index.ts` | —                                                               | 多匯出 `isSameParamsTab`、`clearFresh`                                                                                                                                                                                                               |
 
@@ -48,7 +51,7 @@
 兩種到達靠不同的東西卸載：
 
 - **點連結**：網址先變，作用中頁籤還是舊的，兩邊的 `identityKey` 不同，`showPage` 有一次是 `false`，先拿掉頁面；判斷完才畫新的
-- **點頁籤、總覽選單、快捷鍵**：`app.tsx` 用 `useTransitions={false}`，頁籤與網址在同一次畫面更新裡一起變，`showPage` 一直是 `true`。兩個任務又共用同一條路由，所以要靠 `<Outlet>` 的 key 帶頁籤 id 才會卸載。不帶的話，任務 B 的 state 會留在任務 A 的畫面上，有未儲存變更的頁籤也關不掉，因為確認對話是掛載時才註冊的
+- **點頁籤、總覽選單、快捷鍵**：`app.tsx` 用 `useTransitions={false}`，頁籤與網址在同一次畫面更新裡一起變，`showPage` 一直是 `true`。兩個任務又共用同一條路由，所以要靠 `<Outlet>` 的 key 帶頁籤 id 才會卸載。不帶的話，任務 B 的 state 會留在任務 A 的畫面上，有未儲存變更的頁籤也關不掉，因為確認對話是掛載時才註冊的。任務詳情現在就有這個錯：打好的邀請 Email 與開著的「移除成員」對話會跟到另一個任務，按下去就對錯的任務送出
 
 只換內容時，`identityKey` 與作用中頁籤都沒變，所以從頭到尾沒有拿掉過。
 
@@ -141,7 +144,10 @@ useEffect(() => {
 
 ### 3. 沒有宣告參數的頁面
 
-不必改任何東西。唯一的差別是決定 3：個人設定、任務列表、新增任務還沒讀完就切走、切回才發現沒有權限時，由導走變成留在原地顯示無權限。任務詳情不看這個記號，不受影響。
+頁面不必改任何東西，行為有兩個差別：
+
+- **決定 3**：個人設定、任務列表、新增任務還沒讀完就切走、切回才發現沒有權限時，由導走變成留在原地顯示無權限。任務詳情不看這個記號，這一項不影響它
+- **決定 12**：點頁籤在同一種頁面的兩個頁籤之間切換時，改成一定重新掛載，頁面元件的 state 回到預設。看得到差別的是任務詳情：打到一半的邀請 Email、開著的「移除成員」對話不再跟到另一個任務，切回來也是空的、關著的（07-02-S84 本來就這樣定）。設定分頁的草稿依「頁籤加任務」另外保存，切回來還在，關頁籤仍會問
 
 ## 頁面與路由
 
@@ -322,6 +328,10 @@ AppShellLayout                    app-shell.md：沿用 frontend/src/app/app-she
 | C7  | `dev-tab-fixtures.test.tsx`                                         | 沒有清單頁籤時直接開 `T-9999`：只剩清單頁籤，網址是清單，「最近關閉」是空的                                                                   | 留下打不開的頁籤                                     |
 | C8  | 同上                                                                | 既有夾具工作區失去權限顯示找不到，未儲存標示還在、直接關得掉；任務詳情仍是無權限                                                              | 決定 9 沒做，或改到別的夾具                          |
 | C9  | `profile-page`、`task-list-page`、`task-new-page` 的 `blocked` 測試 | 三頁各一個：讀取還沒回來就切走，權限收回，切回後留在原地顯示無權限、頁籤還在                                                                  | 決定 3 只套到參數頁面                                |
+| T1  | `task-detail-page.tabs.test.tsx`                                    | 兩個任務詳情都停在成員管理，點頁籤互切：A 打好的邀請 Email 不出現在 B，沒有對 B 送出請求                                                      | 對錯的任務送出邀請                                   |
+| T2  | 同上                                                                | A 開著「移除成員」對話時切到 B（對話蓋住頁籤列，用 `Alt` 加數字）：B 沒有對話，沒有對 B 送出移除的請求                                        | 移除錯的任務的成員                                   |
+| T3  | 同上                                                                | 兩個任務詳情，A 的設定改過沒儲存，點頁籤到 B 再切回：A 的內容還在、B 沒有這些內容；關 A 仍會問，取消就不關，放棄變更就關掉                    | 草稿不見、跟到別的任務，或頁籤關不掉                 |
+| C12 | `app-shell-layout.tabs.test.tsx`                                    | 窄螢幕從總覽選單在同一種頁面的兩個頁籤間切換：state 回到預設。瀏覽器不讓記東西時：同一頁換內容 state 還在，換到別的任務回到預設               | 沒有頁籤列時留著上一個任務的 state                   |
 
 ### 端對端（Playwright，新檔 `e2e/app-shell/workspace-tab-content.spec.ts`，用夾具）
 
