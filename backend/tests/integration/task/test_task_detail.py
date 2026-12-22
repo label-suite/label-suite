@@ -20,8 +20,8 @@ from tests.factories.tasks import add_task
 from tests.support.bound_dataset import bind_dataset
 from tests.support.browser import Browser
 from tests.support.task_authz import assert_status
-from tests.support.task_list import Role, add_creator, sign_in
-from tests.support.task_settings import create_task
+from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
+from tests.support.task_settings import create_task, set_status
 from tests.support.trial_rounds import add_trial_round
 
 pytestmark = pytest.mark.integration
@@ -36,7 +36,14 @@ DATA_FIELDS = {
     "totalItemCount",
     "viewer",
 }
-VIEWER_FIELDS = {"roles", "canEditSettings", "canManageMembers", "canManageLifecycle"}
+VIEWER_FIELDS = {
+    "roles",
+    "canEditSettings",
+    "canManageMembers",
+    "canManageLifecycle",
+    "canViewDataset",
+    "canReplaceDataset",
+}
 
 
 def detail_path(task_id: uuid.UUID | str) -> str:
@@ -81,6 +88,8 @@ async def test_a_project_leader_reads_a_draft(
             "canEditSettings": True,
             "canManageMembers": True,
             "canManageLifecycle": True,
+            "canViewDataset": True,
+            "canReplaceDataset": True,
         },
     }
     body = response.json()
@@ -119,6 +128,8 @@ async def test_a_reviewer_gets_the_same_fields_and_no_action(
         "canEditSettings": False,
         "canManageMembers": False,
         "canManageLifecycle": False,
+        "canViewDataset": False,
+        "canReplaceDataset": False,
     }
 
 
@@ -141,6 +152,35 @@ async def test_a_leader_who_also_reviews_gets_the_union(
     assert data["viewer"]["roles"] == ["project_leader", "reviewer"]
     assert (data["viewer"]["canEditSettings"], data["viewer"]["canManageMembers"]) == (True, True)
     assert data["viewer"]["canManageLifecycle"] is True
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("dataset.ingestion.create", (True, False)),
+        ("dataset.ingestion.view", (False, False)),
+        ("task.detail.edit", (False, False)),
+    ],
+)
+async def test_what_the_caller_may_do_with_the_dataset(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    matrix_db: AsyncEngine,
+    cell: str,
+    expected: tuple[bool, bool],
+) -> None:
+    """Scenario: 資料集的兩個布林."""
+    task_id = await _task(account_db)
+    leader = await sign_in(client, account_db, "a@example.com", Role(task_id, "project_leader"))
+    reviewer = await sign_in(client, account_db, "r@example.com", Role(task_id, "reviewer"))
+    await set_task_cell(matrix_db, "project_leader", cell, False)
+
+    statuses: tuple[TaskStatus, ...] = ("draft", "dry_run_in_progress")
+    for status in statuses:
+        await set_status(account_db, task_id, status)
+        for browser, allowed in ((leader, expected), (reviewer, (False, False))):
+            viewer = _data(await _read(browser, task_id))["viewer"]
+            assert (viewer["canViewDataset"], viewer["canReplaceDataset"]) == allowed
 
 
 async def test_undeclared_query_parameters_are_ignored(
