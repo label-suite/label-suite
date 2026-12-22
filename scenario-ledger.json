@@ -1947,19 +1947,19 @@
       "note": "Added by a spec change (#1144); no test yet. #1145 builds dataset import, classification and sealing."
     },
     {
-      "id": "03-03-S362",
+      "id": "03-03-S367",
       "status": "moved",
       "issue": 1145,
       "note": "Added by a spec change (#1144); no test yet. #1145 connects classification to the dataset fields of the task settings."
     },
     {
-      "id": "03-03-S363",
+      "id": "03-03-S368",
       "status": "moved",
       "issue": 1145,
       "note": "Added by a spec change (#1144); no test yet. #1145 connects classification to the dataset fields of the task settings."
     },
     {
-      "id": "03-03-S364",
+      "id": "03-03-S369",
       "status": "moved",
       "issue": 1145,
       "note": "Added by a spec change (#1144); no test yet. #1145 connects classification to the dataset fields of the task settings."
