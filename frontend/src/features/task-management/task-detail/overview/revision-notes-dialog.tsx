@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { TaskRevisionNotes } from "@/api/generated/label-suite.schemas";
-import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,11 +11,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import type { ToastNotice } from "@/components/ui/toast";
 import { closeEvents } from "@/lib/use-locked-submit";
 
+import { DialogTextField, type DialogTextFieldProps } from "./dialog-text-field";
 import { noteErrorText, type NoteError, type NoteField } from "./publication-errors";
 import {
   checkRevision,
@@ -44,52 +42,30 @@ function focusFirst(errors: readonly NoteError[]): void {
 }
 
 /** Props of {@link NoteTextField}. */
-interface NoteTextFieldProps {
+interface NoteTextFieldProps extends Pick<DialogTextFieldProps, "value" | "readOnly" | "onChange"> {
   /** Which field. */
   field: NoteField;
-  /** Its text. */
-  value: string;
   /** Its error, or undefined. */
   error: NoteError | undefined;
-  /** While the notes are being sent. */
-  readOnly: boolean;
-  /** Its text changed. */
-  onChange: (value: string) => void;
 }
 
-/** One required multi-line field: its name, its text and its own message. */
-function NoteTextField({ field, value, error, readOnly, onChange }: NoteTextFieldProps) {
+/** One required note. */
+function NoteTextField({ field, value, error, ...props }: NoteTextFieldProps) {
   const { t } = useTranslation("taskDetail");
-  const id = fieldId(field);
-  const errorId = `${id}-error`;
   return (
-    <div className="flex flex-col gap-(--space-xs)">
-      <Label
-        htmlFor={id}
-        className="gap-0.5 text-(length:--text-label) leading-normal font-semibold tracking-wide text-muted-foreground uppercase"
-      >
-        {t(`overview.publish.notes.fields.${field}`)}
-        <span aria-hidden="true" className="text-error">
-          *
-        </span>
-      </Label>
-      <Textarea
-        id={id}
-        value={value}
-        readOnly={readOnly}
-        aria-required="true"
-        aria-invalid={error === undefined ? undefined : true}
-        aria-describedby={error === undefined ? undefined : errorId}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-      <FieldError id={errorId} testId={`${SLUGS[field]}-error`} show={error !== undefined}>
-        {error === undefined
-          ? ""
-          : noteErrorText(error, noteLength(value), (key, options) => t(key, options ?? {}))}
-      </FieldError>
-    </div>
+    <DialogTextField
+      id={fieldId(field)}
+      label={t(`overview.publish.notes.fields.${field}`)}
+      value={value}
+      required
+      error={
+        error === undefined
+          ? null
+          : noteErrorText(error, noteLength(value), (key, options) => t(key, options ?? {}))
+      }
+      errorTestId={`${SLUGS[field]}-error`}
+      {...props}
+    />
   );
 }
 

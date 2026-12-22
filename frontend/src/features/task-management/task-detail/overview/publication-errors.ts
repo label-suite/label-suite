@@ -6,7 +6,6 @@
  * code this version does not know is skipped, never read as "no result".
  * Numbers come from the overview read again after the refusal.
  */
-import { classifyRejection, isAccessLoss, isApiError, traceIdOf } from "@/api/api-error";
 import type {
   ErrorDetail,
   TaskOverviewData,
@@ -15,6 +14,12 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
+import {
+  classifyActionFailure,
+  noResultNotice,
+  unreadNotice,
+  type ActionFailure,
+} from "./action-failure";
 import type { Translate } from "./condition-rows";
 import { annotatorGap, poolGap, publicationOption, reviewerGap } from "./next-step-conditions";
 import { isAtRound, type OverviewText, type SeenRound } from "./overview-model";
@@ -52,12 +57,8 @@ export type ConditionCode = (typeof CONDITION_CODES)[number];
 export type PublicationFailure =
   /** Refused for its notes or its conditions; both empty when no code was known. */
   | { kind: "refused"; notes: NoteError[]; conditions: ConditionCode[] }
-  /** The task moved on, or the key was used with other content. */
-  | { kind: "changed" }
-  /** The caller can no longer publish here, or no longer see the task. */
-  | { kind: "accessLoss" }
-  /** Nobody knows whether it was published; sending the same again is safe. */
-  | { kind: "unknown"; traceId: string | null };
+  /** Anything else; `changed` also when the key was used with other content. */
+  | Exclude<ActionFailure, { kind: "refused" }>;
 
 const NOTE_FIELDS: ReadonlyMap<string, NoteField> = new Map([
   ["revisionNotes.priorRoundFindings", "priorRoundFindings"],
@@ -81,14 +82,14 @@ function refusedBy(errors: readonly ErrorDetail[]): PublicationFailure {
   return { kind: "refused", notes, conditions };
 }
 
+/** What an action's failure means for a publication. */
+export function publicationFailure(failure: ActionFailure): PublicationFailure {
+  return failure.kind === "refused" ? refusedBy(failure.errors) : failure;
+}
+
 /** Sorts a failed publication. */
 export function classifyPublicationError(error: unknown): PublicationFailure {
-  if (isAccessLoss(error) || classifyRejection(error) === "notFound") return { kind: "accessLoss" };
-  if (isApiError(error) && error.kind === "http") {
-    if (error.status === 400) return refusedBy(error.fieldErrors ?? []);
-    if (error.status === 409) return { kind: "changed" };
-  }
-  return { kind: "unknown", traceId: traceIdOf(error) };
+  return publicationFailure(classifyActionFailure(error));
 }
 
 /** Why the latest round's IAA stops the publication, or null once it is computed. */
@@ -138,15 +139,15 @@ function joined(reasons: readonly string[], t: Translate): string {
  * was published, and nothing on screen is up to date, so neither numbers nor
  * an update are claimed. The overview shows its load error with Retry.
  */
-function unreadNotice(
+function unreadAfter(
   failure: Extract<PublicationFailure, { kind: "refused" | "changed" }>,
   t: Translate,
 ): ToastNotice {
-  const atFields = failure.kind === "refused" && failure.notes.length > 0;
+  if (failure.kind === "refused" && failure.notes.length > 0) return unreadNotice(t);
   return {
     variant: "error",
-    message: atFields ? t("tabError.title") : t("overview.publish.notPublished"),
-    description: atFields ? t("tabError.description") : t("tabError.title"),
+    message: t("overview.publish.notPublished"),
+    description: t("tabError.title"),
     placement: "bottom-end",
   };
 }
@@ -167,15 +168,9 @@ export function publicationNotice(
   const placement = "bottom-end";
   if (failure.kind === "accessLoss") return null;
   if (failure.kind === "unknown") {
-    const { traceId } = failure;
-    return {
-      variant: "error",
-      message: t("overview.publish.noResult"),
-      ...(traceId === null ? {} : { traceId }),
-      placement,
-    };
+    return noResultNotice(t("overview.publish.noResult"), failure.traceId);
   }
-  if (overview === null) return unreadNotice(failure, t);
+  if (overview === null) return unreadAfter(failure, t);
   if (failure.kind === "refused") {
     const option = publicationOption(overview, kind);
     const reasons = option === null ? [] : reasonsOf(failure.conditions, option, overview, t);

@@ -1,5 +1,5 @@
 /**
- * The publications not finished yet, kept outside the component tree
+ * The next-step card's actions not finished yet, kept outside the component tree
  * (ui-design §狀態管理; spec task-publication 「離開前先問還沒完成的發布」). The
  * shell unmounts the page on a sidebar click or another workspace tab, so the
  * open dialog, the typed notes, a send still out and the key of one without a
@@ -51,8 +51,11 @@ export interface PublishWork {
   steps: PublishSteps | null;
   /** The revision notes as typed. */
   notes: RevisionDraft;
-  /** What is being sent, until its reads are back; null when nothing is. */
-  sending: TaskPublicationOptionData["kind"] | null;
+  /**
+   * The one action being sent, until its reads are back; null when nothing is.
+   * This is the lock of all of them: each send opens only the one it closed.
+   */
+  sending: { readonly action: OverviewSend } | null;
   /** The request out now, or the last one without a result; its key is used again for the same content. */
   attempt: PublishAttempt | null;
   /** True while nobody knows whether `attempt` was published. */

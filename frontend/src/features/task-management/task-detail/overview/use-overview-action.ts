@@ -1,0 +1,117 @@
+/**
+ * Sending any of the next-step card's actions (task-lifecycle design D9;
+ * ui-design §資料來源 「送出之後」): publishing, sending back to draft, marking
+ * complete and the retry.
+ *
+ * - One at a time: the lock is the publish store's `sending`, read from the
+ *   store and not from a render, because a second press lands before React
+ *   renders again. It holds until the reads are back and outlives the page.
+ * - After an answer, a refusal included, everything the action or someone
+ *   else's change can have moved is read again. The task and the overview are
+ *   shown together ({@link readTaskAndOverview}); the rest is marked stale.
+ * - A `401` asks for the session again, from here and not from the page, which
+ *   may have been left by then. Nothing is read for a session that is over.
+ * - Nothing is ever sent again by itself.
+ */
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
+
+import { isAuthError } from "@/api/api-error";
+import {
+  getGetTaskMemberOverviewQueryKey,
+  getGetTaskSettingsDetailQueryKey,
+  getListTasksQueryKey,
+} from "@/api/generated/label-suite";
+import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
+
+import { classifyActionFailure, type ActionFailure } from "./action-failure";
+import {
+  getPublishWork,
+  updatePublishWork,
+  usePublishWork,
+  type OverviewSend,
+  type PublishWork,
+} from "./publish-store";
+import { readTaskAndOverview, recheckSession } from "./read-together";
+
+/** How one send ended, with the overview read again after it. */
+export type ActionResult<T> =
+  /** Done; the overview is null when it could not be read again. */
+  | { ok: true; data: T; overview: TaskOverviewData | null }
+  /** Not done, or nobody knows; the overview is null when it was not or could not be read again. */
+  | { ok: false; failure: ActionFailure; overview: TaskOverviewData | null };
+
+/** What one kind of action does differently. */
+export interface ActionOptions<T> {
+  /**
+   * Reads both again without an answer too, to see what became of it, and
+   * keeps the screen when they cannot be read. Left out, nothing is read then.
+   */
+  checkNoResult?: boolean;
+  /** Changes the rest of the work as the lock opens. */
+  settle?: (work: PublishWork, result: ActionResult<T>) => PublishWork;
+}
+
+/** The one way to send an action. */
+export interface OverviewActionRunner {
+  /** What is being sent, until its reads are back; null when nothing is. */
+  sending: OverviewSend | null;
+  /** Sends one action to the task's path id; null, with nothing sent, while another is out. */
+  run: <T>(
+    action: OverviewSend,
+    send: (pathId: string) => Promise<T>,
+    options?: ActionOptions<T>,
+  ) => Promise<ActionResult<T> | null>;
+}
+
+/** The actions of `taskId`, whose lock is in the work under `key`. */
+export function useOverviewAction(key: string, taskId: string): OverviewActionRunner {
+  const queryClient = useQueryClient();
+  const { sending } = usePublishWork(key);
+  const pathId = encodeURIComponent(taskId);
+
+  const readAgain = (keepScreen: boolean) => {
+    const invalidate = (queryKey: QueryKey, exact: boolean) =>
+      queryClient.invalidateQueries({ queryKey, exact });
+    void invalidate(getGetTaskSettingsDetailQueryKey(pathId), true);
+    void invalidate(getGetTaskMemberOverviewQueryKey(pathId), false);
+    void invalidate(getListTasksQueryKey(), false);
+    return readTaskAndOverview(queryClient, pathId, { keepScreen });
+  };
+
+  const settled = async <T>(
+    send: (pathId: string) => Promise<T>,
+    checkNoResult: boolean,
+  ): Promise<ActionResult<T>> => {
+    let data: T;
+    try {
+      data = await send(pathId);
+    } catch (error) {
+      const failure = classifyActionFailure(error);
+      if (isAuthError(error) && !(await recheckSession(queryClient))) {
+        return { ok: false, failure, overview: null };
+      }
+      const unknown = failure.kind === "unknown";
+      const overview = unknown && !checkNoResult ? null : await readAgain(unknown);
+      return { ok: false, failure, overview };
+    }
+    return { ok: true, data, overview: await readAgain(false) };
+  };
+
+  const run = async <T>(
+    action: OverviewSend,
+    send: (pathId: string) => Promise<T>,
+    { checkNoResult = false, settle }: ActionOptions<T> = {},
+  ): Promise<ActionResult<T> | null> => {
+    if (getPublishWork(key).sending !== null) return null;
+    const lock = { action };
+    updatePublishWork(key, (work) => ({ ...work, sending: lock }));
+    const result = await settled(send, checkNoResult);
+    // Discarded meanwhile, or taken again: the lock under the key is not this one's any more.
+    updatePublishWork(key, (work) =>
+      work.sending === lock ? { ...(settle?.(work, result) ?? work), sending: null } : work,
+    );
+    return result;
+  };
+
+  return { sending: sending?.action ?? null, run };
+}

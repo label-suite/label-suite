@@ -1,5 +1,5 @@
 /**
- * Reading the task and its overview after a publication, as one (ui-design
+ * Reading the task and its overview after an action, as one (ui-design
  * §資料來源 「發布之後」). Both are read before either is put in the cache, so
  * the header and the overview change in the same render and never name
  * different rounds. When one cannot be read, neither is shown as new: the
@@ -72,6 +72,12 @@ function reasonOf(read: PromiseSettledResult<unknown>): unknown {
   return read.status === "rejected" ? read.reason : undefined;
 }
 
+/** Options of {@link readTaskAndOverview}. */
+export interface ReadTogetherOptions {
+  /** Keeps the last overview when the reads fail, instead of its load error; lost access still shows. */
+  keepScreen?: boolean;
+}
+
 /**
  * Reads both for the task's path id.
  *
@@ -80,6 +86,7 @@ function reasonOf(read: PromiseSettledResult<unknown>): unknown {
 export async function readTaskAndOverview(
   client: QueryClient,
   pathId: string,
+  { keepScreen = false }: ReadTogetherOptions = {},
 ): Promise<TaskOverviewData | null> {
   const mine = underWay.get(client) ?? new Map<string, Promise<Pair>>();
   underWay.set(client, mine);
@@ -89,7 +96,7 @@ export async function readTaskAndOverview(
   // Before anything below reads again: the page's reads wait for whatever is under way.
   if (mine.get(pathId) === reading) mine.delete(pathId);
   if (pair.ok) return pair.overview.data;
-  await showFailure(client, pathId, pair.reasons);
+  await showFailure(client, pathId, pair.reasons, keepScreen);
   return null;
 }
 
@@ -119,6 +126,7 @@ async function showFailure(
   client: QueryClient,
   pathId: string,
   reasons: readonly unknown[],
+  keepScreen: boolean,
 ): Promise<void> {
   const taskKey = getGetTaskQueryKey(pathId);
   const overviewKey = getGetTaskOverviewQueryKey(pathId);
@@ -134,6 +142,7 @@ async function showFailure(
     ]);
     return;
   }
+  if (keepScreen) return;
   const error = reasons.find((each) => each instanceof Error) ?? new Error("The read failed.");
   client.getQueryCache().find({ queryKey: overviewKey, exact: true })?.setState({
     data: undefined,

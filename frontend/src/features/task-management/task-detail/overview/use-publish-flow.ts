@@ -19,10 +19,9 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
-import { TASK_DETAIL_PANEL_ID } from "../visible-tabs";
 import type { Translate } from "./condition-rows";
 import { publicationOption } from "./next-step-conditions";
-import { NEXT_STEP_TITLE_ID, actionButtonId } from "./next-step-ids";
+import { focusCard, type FocusTarget } from "./overview-focus";
 import { isAtRound, seenRound } from "./overview-model";
 import { keepsRevisionNotes, publicationNotice, type NoteError } from "./publication-errors";
 import type { ConfirmedPublication } from "./publish-confirm-dialog";
@@ -37,26 +36,6 @@ import {
 } from "./publish-store";
 import { EMPTY_REVISION, type RevisionDraft } from "./revision-notes";
 import { usePublishTask, type PublishResult } from "./use-publish-task";
-
-/** Where focus goes once a publication is over or given up. */
-interface FocusTarget {
-  /** The button it was started from. */
-  kind: ConfirmedPublication["kind"];
-  /** True after a success, which leaves that button behind. */
-  published: boolean;
-}
-
-/**
- * Back to the button, or to the card's title when it is gone or disabled, or
- * to the load error's Retry when the card itself is gone.
- */
-function focusCard({ kind, published }: FocusTarget): void {
-  const button = document.getElementById(actionButtonId(kind));
-  const usable = button instanceof HTMLButtonElement && !button.disabled && !published;
-  const title = document.getElementById(NEXT_STEP_TITLE_ID);
-  const retry = document.getElementById(TASK_DETAIL_PANEL_ID)?.querySelector("button");
-  (usable ? button : (title ?? retry))?.focus();
-}
 
 /** Whether the overview still offers what `attempt` was to publish, from the same round of the same cycle. */
 function stillOffered(attempt: PublishAttempt | null, overview: TaskOverviewData): boolean {
@@ -192,7 +171,7 @@ export function usePublishFlow(
     const { kind, cycleNo, latestRoundNo } = of;
     const result = await publish({ kind, cycleNo, latestRoundNo, revisionNotes });
     if (result === null) return { closes: false, errors: [] };
-    if (result.ok) target.current = { kind, published: true };
+    if (result.ok) target.current = { action: kind, done: true };
     const outcome = outcomeOf(result, of, (name, options) => t(name, options ?? {}));
     if (outcome.notice !== null) notify(outcome.notice);
     return outcome;
@@ -213,9 +192,9 @@ export function usePublishFlow(
       updatePublishWork(key, (current) => ({ ...current, notes: change(current.notes) }));
     },
     start: (option) => {
-      if (publishing !== null || overview === null) return;
+      if (getPublishWork(key).sending !== null || overview === null) return;
       const { kind, arbiterMissing, revisionNotesRequired: notesRequired } = option;
-      target.current = { kind, published: false };
+      target.current = { action: kind, done: false };
       const roundNo = kind === "dry_run" ? overview.nextRoundNo : null;
       const next = { kind, roundNo, notesRequired, ...seenRound(overview) };
       if (arbiterMissing) setSteps({ ...next, step: "confirm" });
