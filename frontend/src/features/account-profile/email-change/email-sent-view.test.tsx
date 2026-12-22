@@ -109,6 +109,14 @@ describe("驗證信已寄送", () => {
     const card = await sentCard();
     const title = within(card).getByRole("heading", { name: "驗證信已寄送" });
     expect(title).toHaveFocus();
+    // The prototype's sent card title: serif, the h2 size, 700, 1.8, 8px below (#1176).
+    expect(title).toHaveClass(
+      "font-heading",
+      "text-(length:--text-h2)",
+      "leading-(--leading-body-zh)",
+      "font-bold",
+      "mb-(--space-sm)",
+    );
     expect(card).toHaveTextContent("已寄送驗證信至");
     expect(within(card).getByText("new@example.com").tagName).toBe("STRONG");
     expect(card).toHaveTextContent("請前往信箱完成驗證");

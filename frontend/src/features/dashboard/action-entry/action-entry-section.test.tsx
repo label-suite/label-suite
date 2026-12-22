@@ -158,6 +158,16 @@ describe("ActionEntrySection", () => {
     expectCards(ZH);
   });
 
+  it("sets the section title in the shared card heading at 600, the cards' titles not (#1176)", () => {
+    renderSection();
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveClass("heading-card", "font-semibold");
+    for (const title of screen.getAllByRole("heading", { level: 3 })) {
+      expect(title).not.toHaveClass("heading-card");
+      expect(title).not.toHaveClass("font-heading");
+    }
+  });
+
   it("uses 送出 for card B's description, step 3 name and step 3 description", () => {
     renderSection();
 

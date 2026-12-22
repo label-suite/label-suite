@@ -48,9 +48,13 @@ describe("NextStepCard", () => {
   it("概覽顯示下一步該做什麼: the sentence, the line and three buttons, 退回草稿 secondary", () => {
     renderCard("waiting_iaa_confirmation", ["project_leader"]);
 
-    expect(
-      screen.getByRole("heading", { level: 3, name: "下一步：開始正式標記，或再試標一回合" }),
-    ).toBeInTheDocument();
+    const title = screen.getByRole("heading", {
+      level: 3,
+      name: "下一步：開始正式標記，或再試標一回合",
+    });
+    // Sans-serif in the prototype (`h3.next-step-title`), so neither shared heading class (#1176).
+    expect(title).not.toHaveClass("heading-card");
+    expect(title).not.toHaveClass("font-heading");
     expect(
       screen.getByText("依最新回合的結果，選擇開始正式標記，或再新增一個試標回合。"),
     ).toBeInTheDocument();

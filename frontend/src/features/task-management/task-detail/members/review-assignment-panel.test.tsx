@@ -43,6 +43,15 @@ describe("ReviewAssignmentPanel", () => {
     );
   });
 
+  it("sets its title in the shared card heading (#1176)", () => {
+    const panel = renderPanel([]);
+
+    expect(within(panel).getByRole("heading", { level: 2, name: "審核指派" })).toHaveClass(
+      "heading-card",
+      "text-foreground",
+    );
+  });
+
   it("ends with the dispute pool and the final exception pool, in that order", () => {
     const panel = renderPanel([]);
     const text = panel.textContent;
