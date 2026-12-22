@@ -224,17 +224,17 @@ class DatasetItemSource(Protocol):
 | `binding`  | 不帶版本時是任務現在綁的那一份；帶版本時是這一輪凍結的那一份。`None` 是沒有資料集                                    |
 | `item_ids` | 那個版本的全部項目。發布檢查每一個都是 `uuid.UUID`、沒有重複、個數等於 `item_count`；不符是程式錯誤，不發布          |
 | 給不出的   | 答案、切分、受保護的值、來源參照、公開內容、逐筆的任何標記。單元測試鎖住兩個方法與三個欄位的名稱與型別，多一個就失敗 |
-| 擋下的原因 | `incomplete_records` 只說「有紀錄不完整」，不說哪一筆、不說測試集。要不要讓負責人看到是哪幾筆由 #1145 決定           |
+| 擋下的原因 | `incomplete_records` 只說「有紀錄不完整」，不說哪一筆、不說測試集。要不要讓負責人看到是哪幾筆由 #1199 決定           |
 
 | 來源                   | 什麼時候用                                      | 行為                                                                                                                                                                            |
 | :--------------------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NoDatasetSource`      | 預設（正式環境在 #1145 之前都是它）             | `binding` 一律 `None`：不能發布，**不會退回用宣告的筆數**                                                                                                                       |
+| `NoDatasetSource`      | 預設（正式環境在 #1199 之前都是它）             | `binding` 一律 `None`：不能發布，**不會退回用宣告的筆數**                                                                                                                       |
 | `StandInDatasetSource` | `DATASET_SOURCE_STAND_IN_ENABLED=true`，限 Lite | 筆數是設定裡宣告的 `dataset_record_count`，**沒有宣告時 `binding` 回 `None`**，和沒有資料集相同；版本是 `uuid5(固定命名空間, 任務)`，第 n 筆是 `uuid5(版本, n)`。不產生任何內容 |
 
 - **啟動檢查**：有設 `DATABASE_URL` 又打開替身時，`Settings` 載入失敗，服務起不來（和 `IAA_STAND_IN_ENABLED` 同一處、同一種寫法）。打開時啟動記一行 WARNING。
 - **沒有宣告筆數**：`StoredSettings.dataset_record_count` 在缺鍵時丟 `KeyError`，而 `e2e/shared/task_db.py add` 與 `backend/tests/factories/tasks.py` 建的任務沒有這個鍵。替身自己先看鍵在不在，不讓概覽變成 `500`；有單元測試。
 - **認得出來**：`is_stand_in_version(task_id, version_id)` 重算比對；真的識別碼是第 4 版，不會相同。
-- **#1145 怎麼換掉**：
+- **#1199 怎麼換掉**：
   1. 新增 `DatasetServiceSource`，呼叫 `dataset` service 的公開函式（`ignore_imports` 加一條 `app.modules.task.service.dataset_sources -> app.modules.dataset.service`），`get_dataset_item_source` 改回它。發布、抽樣與概覽都不改。
   2. 替 `dataset_version_id`、`dataset_item_id` 補 FK 之前，先清掉替身產生的輪；它們只會在 Lite 層，用 `is_stand_in_version` 找。
   3. 刪掉替身與它的設定，或改成寫入假的資料集。
@@ -518,7 +518,7 @@ sequenceDiagram
 | 同步或 async   | 啟動時同步讀一次                                             | `AuditRecorder.record` 同步、不做 I/O，只把一列加進 session                                                  |
 | 失敗後誰負責   | 部署的人改設定後重啟                                         | 呼叫端 rollback；不重試                                                                                      |
 | 生命週期與邊界 | 整個行程不變；只有 API 讀，worker、scheduler 與 Alembic 不讀 | 登錄表唯讀；紀錄活在呼叫端的交易裡                                                                           |
-| 下一個呼叫者   | #1145 換成真實來源時刪掉它                                   | #1147：`StatusChangeWriter.move(...)` 加原因碼（退回、試標完成、結案），系統自動轉換用 `AuditActor.system()` |
+| 下一個呼叫者   | #1199 換成真實來源時刪掉它                                   | #1147：`StatusChangeWriter.move(...)` 加原因碼（退回、試標完成、結案），系統自動轉換用 `AuditActor.system()` |
 
 `audit_registry.py` 不能 import `task` 的狀態常數（`core` 不依賴模組），五個值在那裡寫一次，由測試比對兩邊相同。
 

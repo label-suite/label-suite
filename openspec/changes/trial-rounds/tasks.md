@@ -4,11 +4,11 @@
 
 ## 怎麼分工
 
-| 線   | 群組   | 只改這些                                                                                                                                                  | 什麼時候開始                                         |
-| :--- | :----- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------- |
-| 後端 | 2 到 6 | `backend/`、編排檔、`.env.example`、`.github/`、`scripts/tests/`、`frontend/src/api/generated/`、`docs/`（`frontend-routes.mdx` 除外）                    | 群組 1 之後，依序                                    |
-| 前端 | 7 到 9 | `frontend/src/`（`api/generated/` 除外）、`e2e/`、`docs/diagrams/architecture/frontend-routes.mdx`、本 change 的 `ui-design.md` 例外表與 `style-map.json` | 群組 3 之後，和 4 到 6 平行；9.4 等群組 6            |
-|      | 10     | 同上                                                                                                                                                      | `prototype-headings-dialog` 合併、群組 6 到 9 完成後 |
+| 線   | 群組   | 只改這些                                                                                                                                                                                                                                                   | 什麼時候開始                                                 |
+| :--- | :----- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------- |
+| 後端 | 2 到 6 | `backend/`、編排檔、`.env.example`、`.github/`、`scripts/tests/`、`frontend/src/api/generated/`、`docs/`（`frontend-routes.mdx` 除外）；3.4 另外在前端的 `task-detail-fixtures.test-helper.ts` 與 `settings/settings-fixtures.test-helper.ts` 各補一個欄位 | 群組 1 之後，依序                                            |
+| 前端 | 7 到 9 | `frontend/src/`（`api/generated/` 除外；左列兩個測試資料檔在 3.4 提交之後歸前端）、`e2e/`、`docs/diagrams/architecture/frontend-routes.mdx`、本 change 的 `ui-design.md` 例外表與 `style-map.json`                                                         | 群組 3 之後，和 4 到 6 平行；9.1 等 4.1，9.2 與 9.4 等群組 6 |
+|      | 10     | 同上                                                                                                                                                                                                                                                       | `prototype-headings-dialog` 合併、群組 6 到 9 完成後         |
 
 兩條線在同一個 worktree：各自以路徑 `git add`，不同時提交。
 
@@ -38,12 +38,12 @@
 - [ ] 3.1 `service/conditions.py` 加 `TASK_LEADER_ONLY`，`errors.py` 與 `service/problems.py` 加三個錯誤碼與規則代碼的訊息（兩種語言，字面照 `error-codes.mdx`）。先寫失敗的 `backend/tests/integration/task/test_task_leader_condition.py` 與改 `backend/tests/unit/task/test_task_settings_errors.py`。驗證：以上兩輪通過（sd §權限檢查點） [@backend-developer]
 - [ ] 3.2 新增 `schemas/publications.py`、`schemas/overview.py`、`router/publications.py`、`router/overview.py`，以及 `service/publication.py`、`service/overview.py` 的介面；兩個方法先丟 `NotImplementedError`（D1）。先寫失敗的 `backend/tests/integration/task/test_task_publication_authz.py`（spec「只有專案負責人能發布」的前四個 Scenario、「請求的形狀不對」）與 `test_task_overview_authz.py`（「標記員與非成員讀不到概覽」）。驗證：以上兩輪通過，`tests/unit/test_openapi*.py` 通過 [@backend-developer]
 - [ ] 3.3 新增 `repository/rounds.py`；`getTask` 加 `currentRoundNo`、`canManageLifecycle` 改看角色；`getTaskSettingsDetail` 加 `latestRoundItemCount`。先改 `test_task_detail.py`、`test_task_detail_service.py`、`test_task_settings_sections_read.py`：spec task-detail「讀取任務詳情只回……」的七個 Scenario、task-settings「讀取設定帶最新回合的實際筆數」。驗證：以上與 `test_task_detail_isolation.py`、`test_task_settings_isolation.py` 兩輪通過 [@backend-developer]
-- [ ] 3.4 `test_iaa_isolation.py` 改成「介面描述裡恰好一個 `iaaStatus`」，不是「可以有」；`SHARED_READS` 之外加讀概覽，標記員 403、非成員 404（spec iaa-calculation 的前兩個 Scenario）。「重新產生契約」。驗證：該檔、`tests/integration/test_exported_document.py`、「後端檢查」、`pnpm --filter frontend typecheck` 通過；**提交後通知前端可以開始** [@backend-developer]
+- [ ] 3.4 `test_iaa_isolation.py` 改成「介面描述裡恰好一個 `iaaStatus`」，不是「可以有」；`SHARED_READS` 之外加讀概覽，標記員 403、非成員 404（spec iaa-calculation 的前兩個 Scenario）。「重新產生契約」；兩個新欄位在產生的型別是必填，同一個 commit 在 `frontend/src/features/task-management/task-detail/task-detail-fixtures.test-helper.ts` 的 `taskData()` 補 `currentRoundNo: null`、`settings/settings-fixtures.test-helper.ts` 的 `settingsData()` 補 `sampling.latestRoundItemCount: null`。驗證：該檔、`tests/integration/test_exported_document.py`、「後端檢查」、`pnpm --filter frontend typecheck` 通過；**提交後通知前端可以開始** [@backend-developer]
 
 ## 4. 後端：資料集項目來源與替身
 
-- [ ] 4.1 `backend/app/core/config.py` 的 `Settings` 加 `dataset_source_stand_in_enabled` 與「有 `DATABASE_URL` 就拒絕」的檢查；超過行數上限時濃縮既有說明，不拆檔。先寫失敗的 `backend/tests/unit/test_dataset_stand_in_setting.py`（spec runtime-config「資料集替身只在非正式層可開啟」三個 Scenario，含 worker 不讀它）；`test_config.py` 與 `tests/integration/uvicorn_process.py` 清環境變數的名單加上它。驗證：以上檔案與 `test_size_limits.py` 通過 [@backend-developer]
-- [ ] 4.2 新增 `dataset_items.py`、`service/dataset_sources.py`，在 `app/main.py` 啟動時寫一行警告。先寫失敗的 `backend/tests/unit/task/test_dataset_sources.py`：介面只有兩個方法、三個欄位；spec「替身的資料認得出來是假的」的後兩個 Scenario；同一個任務每次得到相同的識別碼、第 n 筆不隨總筆數改變。測試用的來源放 `backend/tests/support/dataset_source.py`：可設筆數、順序、原因，內部另放 `CANARY-GOLD-` 的假字串（D5）。驗證：該檔與「後端檢查」通過 [@backend-developer]
+- [ ] 4.1 `backend/app/core/config.py` 的 `Settings` 加 `dataset_source_stand_in_enabled` 與「有 `DATABASE_URL` 就拒絕」的檢查；超過行數上限時濃縮既有說明，不拆檔。先寫失敗的 `backend/tests/unit/test_dataset_stand_in_setting.py`（spec runtime-config「資料集替身只在非正式層可開啟」三個 Scenario，含 worker 不讀它）；清環境變數的名單加上它：`backend/tests/unit/` 的 `test_config.py`、`test_worker_assembly.py`、`test_run_daily_jobs.py`，與 `backend/tests/integration/uvicorn_process.py`。驗證：以上檔案與 `test_size_limits.py` 通過 [@backend-developer]
+- [ ] 4.2 新增 `dataset_items.py`、`service/dataset_sources.py`，在 `app/main.py` 啟動時寫一行警告。先寫失敗的 `backend/tests/unit/task/test_dataset_sources.py`：介面只有兩個方法、三個欄位；任務沒有宣告筆數時，替身的 `binding` 回 `None`；spec「替身的資料認得出來是假的」的後兩個 Scenario；同一個任務每次得到相同的識別碼、第 n 筆不隨總筆數改變。測試用的來源放 `backend/tests/support/dataset_source.py`：可設筆數、順序、原因，內部另放 `CANARY-GOLD-` 的假字串（D5）。驗證：該檔與「後端檢查」通過 [@backend-developer]
 - [ ] 4.3 `docker-compose.yml`、`.env.example`、`.github/workflows/ci.yml` 照 sd §給使用者的介面說明 的表改，`docker-compose.prod.yml` 不改。先在 `scripts/tests/ci-workflow.test.mjs` 寫失敗的三個判斷。驗證：`node --test scripts/tests/ci-workflow.test.mjs`；`docker compose config --format json` 對 spec runtime-config「只有 Lite 層編排……」三個 Scenario 各執行一次並回報輸出 [@backend-developer]
 - [ ] 4.4 `docs/development/workflow/local-development.mdx` §環境變數 加一列：用途、預設、誰讀、設了 `DATABASE_URL` 時不可打開；寫明沒打開時草稿不能發布，打開後發布的任務在 #1147 之前停在試標中。驗證：`pnpm check:specs` [@technical-writer]
 
@@ -84,9 +84,9 @@
 ## 9. 前端：E2E 的準備與既有測試補標
 
 - [ ] 9.1 `e2e/playwright.config.ts` 自起的後端加 `DATASET_SOURCE_STAND_IN_ENABLED: "true"`。先在 `e2e/static/e2e-static-checks.test.mjs` 寫失敗的測試：spec e2e-testing 的兩個 Scenario。驗證：`pnpm --filter e2e test:static`（等 4.1） [@frontend-developer]
-- [ ] 9.2 `e2e/shared/task_db.py` 加兩個指令，不改既有的：`finish-round`（結束最新回合，`--iaa pending|failed|computed|uncomputable`，任務變成等待 IAA 確認；`computed` 的數值是固定的假值）與 `close-cycle`（關閉目前這一輪，任務回到草稿）。包裝放新檔 `e2e/shared/trial-rounds.ts`，含以 API 發布 R1 與設定抽樣筆數的函式；不改 `e2e/shared/task-settings.ts`。驗證：每個指令各跑一次並以 `getTaskOverview` 讀回，回報輸出；`pnpm --filter e2e test:static`（等群組 6；D9） [@frontend-developer]
+- [ ] 9.2 `e2e/shared/task_db.py` 的 `add` 加一個選填參數 `--record-count`（宣告的筆數，沒帶時和現在一樣不寫；沒有它替身就沒有資料集），`e2e/shared/tasks.ts` 的 `NewTask` 跟著加 `recordCount`。另加三個指令：`finish-round`（結束最新回合，`--iaa pending|failed|computed|uncomputable`，任務變成等待 IAA 確認；`computed` 的數值是固定的假值）、`close-cycle`（關閉目前這一輪，任務回到草稿）與 `set-pool`（直接寫抽樣筆數與宣告的筆數；儲存與發布都至少留 1 筆，池是 0 的狀態從 API 做不出來）。包裝放新檔 `e2e/shared/trial-rounds.ts`，含以 API 發布 R1 與設定抽樣筆數的函式；不改 `e2e/shared/task-settings.ts`。驗證：每個指令各跑一次並以 `getTaskOverview` 讀回，回報輸出；`pnpm --filter e2e test:static`（等群組 6；D9） [@frontend-developer]
 - [ ] 9.3 既有測試補標編號：先找出已經驗到的那一則，只加編號，不改斷言。`[03-02-S224]`、`[03-02-S225]`（`task-new/` 第四步）、`[03-03-S353]`、`[03-03-S355]`、`[03-03-S357]`、`[03-03-S358]`、`[03-03-S359]`（`task-settings-thresholds.spec.ts` 與標記說明的測試）。補一種情況：`task-invitations.spec.ts` 的 `[03-03-S167]` 加「那個帳號已經是審核員」、同檔加 `[03-03-S366]`；`settings/guideline/guideline-editor.test.tsx` 加 `[03-03-S354]` 的超過大小與超過個數；`task-settings-thresholds.spec.ts` 加 `[03-03-S356]`，三種改法各一次，含只改大分類。驗證：以上檔案通過；`pnpm check:scenarios --page 03-02,03-03 --expand` 不再把它們列為 `UNMATCHED`（可在 1.1 之後任何時候做） [@frontend-developer]
-- [ ] 9.4 `e2e/task-management/task-detail.spec.ts`、`task-detail-access.spec.ts` 裡跟著替身改變的斷言先更新：草稿的總筆數、已用試標與正式標記池；標題寫「this change's half」的 S12、S15、S18、S20、S66、S68 拿掉那句限制，補上回合數、分數、色段與三段摘要，S18、S68 註明真實總筆數等 #1145；`[03-03-S123]` 加在 `task-settings-sections.spec.ts`。驗證：以上檔案通過（等 7.5、9.2） [@frontend-developer]
+- [ ] 9.4 `e2e/task-management/task-detail.spec.ts` 標題寫「this change's half」的 `[03-03-S12]`、`[03-03-S15]`、`[03-03-S18]`、`[03-03-S20]`、`[03-03-S66]`、`[03-03-S68]` 拿掉那句限制，以 9.2 準備的任務補上回合數、分數、色段與三段摘要，S18、S68 註明真實總筆數等 #1199；`[03-03-S123]` 加在 `task-settings-sections.spec.ts`。按鈕與「尚未開放」的斷言留到 10.9。驗證：只跑這七個編號，`pnpm --filter e2e exec playwright test task-management/task-detail.spec.ts task-management/task-settings-sections.spec.ts -g "S12\]|S15\]|S18\]|S20\]|S66\]|S68\]|S123\]"` 通過（等 7.5、9.2） [@frontend-developer]
 
 ## 10. 前端：對話框、標題與旅程（等 `prototype-headings-dialog` 合併）
 
@@ -96,9 +96,11 @@
 - [ ] 10.4 新增 `overview/publish-confirm-dialog.tsx`。先寫失敗的 `publish-confirm-dialog.test.tsx`：spec「沒有啟用中的仲裁者時先確認再發布」三個 Scenario、兩種發布各自的標題與按鈕。驗證：該檔通過 [@frontend-developer]
 - [ ] 10.5 新增 `overview/revision-notes-dialog.tsx`。先寫失敗的 `revision-notes-dialog.test.tsx`：spec「修訂紀錄對話框逐欄說明缺什麼」四個 Scenario、改動某一欄就清掉它的錯誤、點遮罩不關、送出中欄位唯讀、字數以碼位計。驗證：該檔通過 [@frontend-developer]
 - [ ] 10.6 在 `overview/overview-tab.tsx` 接起來：先確認、再填、再送出；通知與焦點。先改 `overview-tab.test.tsx`：spec「送出中只送一次並說明結果」與「發布被擋下時說明原因並更新畫面」的六個 Scenario。驗證：該檔與「前端檢查」通過 [@frontend-developer]
-- [ ] 10.7 新增 `e2e/task-management/trial-rounds.spec.ts`：由畫面發布 R1、結束回合、填修訂紀錄發布 R2、結束、開始正式標記的一條旅程；`[03-03-S24]`、`[03-03-S58]`、`[03-03-S59]`、`[03-03-S331]`、`[03-03-S211]`、`[03-03-S213]`、`[03-03-S217]`、`[03-03-S218]`、`[03-03-S219]`、`[03-03-S220]`、`[03-03-S311]`、`[03-03-S312]`、`[03-03-S314]`、`[03-03-S257]`、`[03-03-S258]`、`[03-03-S259]`；spec「成員改變後回到概覽」；`task-detail.spec.ts` 的 `[03-03-S21]` 補草稿的條件清單，其餘註明等 #1147，斷言「試標回合資料尚未開放。」與「推進操作尚未開放」的舊測試照新的 spec 改。S257 到 S259 的行為已經做好，只補驗。390 寬與英文各走一次 R1。驗證：以上檔案通過，連跑 3 次沒有偶發失敗 [@frontend-developer]
-- [ ] 10.8 新增 `e2e/task-management/trial-rounds-access.spec.ts`：審核員的唯讀卡片與沒有條件清單；標記員與沒有角色的人直接打開、直接呼叫兩個端點；含 `CANARY-note` 的修訂紀錄在審核員與標記員到得了的頁面、網址與瀏覽器儲存都找不到。驗證：該檔通過（Hard Rule 6） [@frontend-developer]
-- [ ] 10.9 依 ui-design §selector 對照 校正 `style-map.json` 的 selector 並比對：`node scripts/compare-prototype-impl.mjs openspec/changes/trial-rounds/style-map.json --frontend <網址>`，沒有登記的差異改到相符。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：結束碼 0，回報輸出；`pnpm check:specs` 通過 [@frontend-developer]
+- [ ] 10.7 新增 `e2e/task-management/trial-rounds.spec.ts`：由畫面發布 R1、結束回合、填修訂紀錄發布 R2、結束、開始正式標記的一條旅程，與回合表的 `[03-03-S24]`、`[03-03-S58]`、`[03-03-S59]`、`[03-03-S331]`；spec「成員改變後回到概覽」；390 寬與英文各走一次 R1。驗證：該檔通過，連跑 3 次沒有偶發失敗 [@frontend-developer]
+- [ ] 10.8 新增 `e2e/task-management/trial-rounds-refused.spec.ts`：`[03-03-S211]`、`[03-03-S213]`、`[03-03-S217]`、`[03-03-S218]`、`[03-03-S219]`、`[03-03-S220]`、`[03-03-S311]`、`[03-03-S312]`、`[03-03-S314]`。資料池的準備：S217 是 2 筆、每回合 1 筆，發布 R1 後結束；S218、S219 在 R1 結束後以 `set-pool` 把宣告的筆數改成已用的筆數，S219 的 R1 用 `computed`；S220 以 `set-pool` 把抽樣筆數設成總筆數。驗證：該檔通過，連跑 3 次沒有偶發失敗 [@frontend-developer]
+- [ ] 10.9 舊斷言與資料隔離：`task-detail.spec.ts` 裡「推進操作尚未開放」「試標回合資料尚未開放。」「這個動作需要的條件尚未開放。」與沒有 R{n} 的按鈕名稱照新的 spec 改，`[03-03-S21]` 補草稿的條件清單、其餘註明等 #1147；`task-detail-access.spec.ts` 同樣核對。`task-settings-sections.spec.ts` 加 `[03-03-S257]`、`[03-03-S258]`、`[03-03-S259]`，行為已經做好，只補驗。驗證：三個檔全部通過 [@frontend-developer]
+- [ ] 10.10 新增 `e2e/task-management/trial-rounds-access.spec.ts`：審核員的唯讀卡片與沒有條件清單；標記員與沒有角色的人直接打開、直接呼叫兩個端點；含 `CANARY-note` 的修訂紀錄在審核員與標記員到得了的頁面、網址與瀏覽器儲存都找不到。驗證：該檔通過（Hard Rule 6） [@frontend-developer]
+- [ ] 10.11 依 ui-design §selector 對照 校正 `style-map.json` 的 selector 並比對：`node scripts/compare-prototype-impl.mjs openspec/changes/trial-rounds/style-map.json --frontend <網址>`，沒有登記的差異改到相符。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：結束碼 0，回報輸出；`pnpm check:specs` 通過 [@frontend-developer]
 
 ## 11. 整體檢查
 
@@ -106,9 +108,9 @@
 
 ## Workflow follow-up
 
-- `acceptance-verifier` 覆蓋 37 條，以及 S12、S15、S18、S20、S21、S66、S68 接手的那一半；S274、S275、S18、S68 標「部分驗證 → #1145」，S21 標「部分驗證 → #1147」。
-- `ops` 結清 `scenario-ledger.json`：S24、S58、S59、S120、S123、S331 與 S12、S15、S20、S66 結清；S18、S68 改指 #1145，S21 改指 #1147；S255 指 #770，S274、S275 指 #1145；原指 #768 的 S60、S61、S62、S240、S241 改指 #1147。#1145 已拆單時改用接手的那一張。
+- `acceptance-verifier` 覆蓋 37 條，以及 S12、S15、S18、S20、S21、S66、S68 接手的那一半；S274、S275、S18、S68 標「部分驗證 → #1199」，S21 標「部分驗證 → #1147」。
+- `ops` 結清 `scenario-ledger.json`：S24、S58、S59、S120、S123、S331 與 S12、S15、S20、S66 結清；S18、S68 改指 #1199，S21 改指 #1147；S255 指 #770，S274、S275 指 #1199；原指 #768 的 S60、S61、S62、S240、S241 改指 #1147。
 - `ops` 更新 `docs/specs/03-task-management/index.mdx` 的 03-02 與 03-03 實作進度。
-- `ops` 移交：#740 在 `after_run_published` 送出「你被分配標記清單」；#1145 補外鍵之前先清掉替身的輪（D4），並驗真實受保護紀錄；#1147 接條件清單的其餘列、輪次分隔列、數值的寫法，並把 E2E 的 `finish-round`、`close-cycle` 換成真的動作。
+- `ops` 移交：#740 在 `after_run_published` 送出「你被分配標記清單」；#1199 補外鍵之前先清掉替身的輪（D4），並驗真實受保護紀錄；#1147 接條件清單的其餘列、輪次分隔列、數值的寫法，並把 E2E 的 `finish-round`、`close-cycle` 換成真的動作（`set-pool` 留著）。
 - PR 本文列出 ui-design 的 W1 到 W11、N1 到 N7，以及 clarification Q1 的挑人規則。
 - 本單改到 `scripts/tests/` 與 `.github/`，合併前要等 `hooks (macos-latest)`。

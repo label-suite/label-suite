@@ -209,7 +209,7 @@
 | `officialPoolAfterSampling` | 試標                  | 抽樣筆數 n   | 這一次最多能抽幾筆：剩餘的池減 1，最少 0；沒有資料集時 `null` | 成立：剩餘 `actual + 1 − required` 筆。不成立：{n}、{max} 就是這兩個數。`actual` 是 `null`：「這個任務還沒有資料集」 |
 | `officialPool`              | 正式標記              | 1            | 剩餘的池；不知道時 `null`                                     | 不成立時說資料池筆數，不提 IAA                                                                                       |
 | `iaaComputed`               | 等待 IAA 確認時的兩種 | `null`       | `null`                                                        | 只看 `met`；原因從最新回合的 `iaaStatus` 判斷                                                                        |
-| `datasetReady`              | 資料集現在不能發布時  | `null`       | `null`                                                        | 只在不成立時出現。#1145 之前沒有來源會產生它，文字由 #1145 定                                                        |
+| `datasetReady`              | 資料集現在不能發布時  | `null`       | `null`                                                        | 只在不成立時出現。#1199 之前沒有來源會產生它，文字由 #1199 定                                                        |
 
 審核員讀到的 `data`：
 

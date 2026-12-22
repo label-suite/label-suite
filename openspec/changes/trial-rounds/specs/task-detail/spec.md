@@ -4,7 +4,7 @@
 
 ### Requirement: 讀取任務詳情只回任務的識別、狀態、回合與呼叫者自己的權限
 
-`GET /api/v1/tasks/{taskId}` 成功時 SHALL 回 `200`，帶 `Cache-Control: private, no-store`，`data` 恰有 `id`、`name`、`status`、`annotationStage`、`currentRoundNo`、`viewer`；`currentRoundNo` 是目前這一輪的最新回合編號，沒有時是 `null`；`viewer` 恰有呼叫者在這個任務的生效角色 `roles`（固定順序、不重複）與 `canEditSettings`、`canManageMembers`、`canManageLifecycle` 三個布林；前兩個依那一格對生效角色取聯集、在 PRD 上限內，最後一個是生效角色是否含專案負責人。
+`GET /api/v1/tasks/{taskId}` 成功時 SHALL 回 `200`，帶 `Cache-Control: private, no-store`，`data` 恰有 `id`、`name`、`status`、`annotationStage`、`currentRoundNo`、`viewer`；`currentRoundNo` 是目前這一輪的最新回合編號，沒有時是 `null`；`viewer` 恰有呼叫者在這個任務的生效角色 `roles`（依專案負責人、審核員、標記員的順序、不重複）與 `canEditSettings`、`canManageMembers`、`canManageLifecycle` 三個布林；前兩個依那一格對生效角色取聯集、在 PRD 上限內，最後一個是生效角色是否含專案負責人。
 
 來源：規格 03-03 §誰進得來 第 5、6 條、§資料欄位；規格 06-02 Scenario 06-02-S44；規格 06-02 §五個已登錄、待啟用的鍵 第 4 條；#1146 裁定。
 

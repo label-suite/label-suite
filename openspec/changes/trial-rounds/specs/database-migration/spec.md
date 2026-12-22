@@ -36,6 +36,7 @@
 - **WHEN** 對空的 SQLite 與 PostgreSQL 測試資料庫各升到最新
 - **THEN** 兩者都有 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`、`annotation_record`、`annotation_history_event`，九張表都沒有任何列
 - **AND** `task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 都是不可空、沒有外鍵
+- **AND** 只從前一版升到建立九張表的那一版時，既有表的欄位與約束和升級前相同
 
 #### Scenario: 九張表的約束名稱在兩種資料庫相同
 
