@@ -2436,14 +2436,14 @@
   }
 
   /* 規格 07-01 §進入模組的條件（Q34、07-01-S104）：在標記清單或工作區點「標記作業」，沿用點下去那一刻的網址，
-     回到同一個任務的清單；任務讀不到（沒有帶任務、找不到這個任務）時只帶入口標記，進到挑任務的畫面。 */
+     回到同一個任務的清單；任務讀不到（沒有帶任務、找不到這個任務、讀取失敗、無權限）時只帶入口標記，進到挑任務的畫面。 */
   function bindAnnotationNavContext(root) {
     var link = root.querySelector('a[href*="annotation-list.html"].active');
     if (!link) return;
     link.addEventListener('click', function () {
       var params = new URLSearchParams(window.location.search);
-      var notFound = document.getElementById('taskNotFound');
-      var readable = params.get('task_id') && (!notFound || notFound.classList.contains('hidden'));
+      var unreadable = document.querySelector('#taskNotFound:not(.hidden), #loadError:not(.hidden), #deniedScreen:not(.hidden)');
+      var readable = params.get('task_id') && !unreadable;
       if (!readable) params = new URLSearchParams();
       params.set('entry', 'nav');
       link.href = '../annotation/annotation-list.html?' + params.toString();
