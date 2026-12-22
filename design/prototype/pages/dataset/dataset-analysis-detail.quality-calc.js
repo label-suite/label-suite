@@ -609,25 +609,39 @@
 
   /* ── 邊界分歧（只有實體辨識與序列標註）──────────────────────────── */
 
-  /* 和合併聚合參考值有重疊、但起訖不完全一致的片段。 */
+  /*
+   * 任兩位標記員同標籤、有重疊、但起訖不完全一致的片段，一對算一筆（規格 05-02 §邊界分歧分析 第 4 條）。
+   * 規格沒有寫一對裡誰是參考值：取同一筆裡較多人標的那個範圍；一樣多就取較長的，
+   * 和第 7 條的範例一致（參考值「台大醫院」、標記員「台大」是少標）。
+   */
   function boundaryCases(dataset, annotators) {
     var cases = [];
     sampleIndexes(dataset, annotators, 2).forEach(function (index) {
-      var reference = mergedReference(dataset, index, annotators);
-      markedBy(dataset, index, annotators).forEach(function (annotator) {
-        answerOf(dataset, annotator, index).forEach(function (span) {
-          reference.forEach(function (target) {
-            if (!overlaps(span, target) || (span.start === target.start && span.end === target.end)) return;
-            var kind = 'wrong_boundary';
-            if (span.start <= target.start && span.end >= target.end) kind = 'span_too_long';
-            else if (span.start >= target.start && span.end <= target.end) kind = 'span_too_short';
-            var text = dataset.samples[index].text;
-            cases.push({
-              kind: kind, sample: dataset.samples[index], annotator: annotator,
-              reference: text.slice(target.start, target.end), marked: text.slice(span.start, span.end),
-              difference: Math.abs((span.end - span.start) - (target.end - target.start)),
-            });
-          });
+      var sample = dataset.samples[index];
+      var here = markedBy(dataset, index, annotators);
+      function length(span) { return span.end - span.start; }
+      function support(span) {
+        return here.filter(function (annotator) {
+          return answerOf(dataset, annotator, index).some(function (item) { return exact(span, item); });
+        }).length;
+      }
+      function compare(left, right) {
+        if (!partly(left, right) || exact(left, right)) return;
+        var isRightReference = (support(right) - support(left) || length(right) - length(left)) > 0;
+        var target = isRightReference ? right : left;
+        var span = isRightReference ? left : right;
+        var kind = 'wrong_boundary';
+        if (span.start <= target.start && span.end >= target.end) kind = 'span_too_long';
+        else if (span.start >= target.start && span.end <= target.end) kind = 'span_too_short';
+        cases.push({
+          kind: kind, sample: sample,
+          reference: sample.text.slice(target.start, target.end), marked: sample.text.slice(span.start, span.end),
+          difference: Math.abs(length(span) - length(target)),
+        });
+      }
+      pairsOf(here).forEach(function (pair) {
+        answerOf(dataset, pair[0], index).forEach(function (left) {
+          answerOf(dataset, pair[1], index).forEach(function (right) { compare(left, right); });
         });
       });
     });
