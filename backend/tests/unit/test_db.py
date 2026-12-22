@@ -10,15 +10,19 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.dialects.postgresql.dml import Insert as PostgreSQLInsert
+from sqlalchemy.dialects.sqlite.dml import Insert as SQLiteInsert
 from sqlalchemy.engine import Dialect
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.core.config import DatabaseSettings
 from app.core.db import (
+    Base,
     UtcDateTime,
     create_engine,
+    dialect_insert,
     get_db,
     is_core_session,
     is_write_conflict,
@@ -277,3 +281,32 @@ def test_is_core_session_sends_no_statement() -> None:
 
     assert is_core_session(session, "worker") is True
     assert bind.mock_calls == []
+
+
+class _InsertTarget(Base):
+    """A throwaway mapped class for the ``dialect_insert`` tests."""
+
+    __tablename__ = "dialect_insert_target"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+
+@pytest.mark.parametrize(
+    ("dialect_name", "expected"),
+    [("sqlite", SQLiteInsert), ("postgresql", PostgreSQLInsert)],
+)
+def test_dialect_insert_returns_the_bound_dialects_insert(
+    dialect_name: str, expected: type
+) -> None:
+    session = MagicMock()
+    session.get_bind.return_value.dialect.name = dialect_name
+
+    assert type(dialect_insert(session, _InsertTarget)) is expected
+
+
+def test_dialect_insert_rejects_an_unsupported_dialect() -> None:
+    session = MagicMock()
+    session.get_bind.return_value.dialect.name = "mysql"
+
+    with pytest.raises(RuntimeError, match="unsupported_database"):
+        dialect_insert(session, _InsertTarget)
