@@ -46,8 +46,8 @@
 
 | 參數 | 讀它的程式 | 契約現況 |
 | :--- | :--- | :--- |
-| `sim_no_mail` | `login.html:569`、`register.html:656`、`profile.html:1640`（#683、#704） | `navigation.mdx` §網址參數 的 `sim_*` 表與各頁專屬表都沒有 |
-| `sim_google_no_account` | `login.html:578`（#705） | 同上 |
+| `sim_no_mail` | `login.html:576`、`register.html:668`、`profile.html:1683`（#683、#704） | `navigation.mdx` §網址參數 的 `sim_*` 表與各頁專屬表都沒有 |
+| `sim_google_no_account` | `login.html:585`（#705） | 同上 |
 
 兩個都是 `sim_` 模擬旗標，規格 01-01 §用 Google 帳號登入 也點名了 `?sim_google_no_account=1`，但契約沒有跟上。維護者 2026-11-30 裁定在同一張 PR 補進 `navigation.mdx`（1.3.2：§模擬旗標 `sim_*` 表與 §各頁專屬 的三列帳號頁），交付包因此釘在補完的那個 commit，**兩個方向各 0 筆**。四個視圖已收為 `#sim-no-mail`（login、register、profile）與 `account/login#sim-google-no-account`。
 
@@ -77,7 +77,7 @@
 
 第十三次重跑時的結果是兩個方向各 0 筆。
 
-第七次重跑時（第八版）多了一筆：[Issue #422](https://github.com/label-suite/label-suite/issues/422) 在 `dataset-analysis-list.model.js:215` 與 `dataset-analysis-detail.html:1507` 新增 `error`（只認 `1`），**程式有、契約沒有**。建議把它補進 `navigation.mdx` §網址參數 的兩列資料集分析頁（本 skill 不改那份文件）。兩個視圖已收為 `#param-error`。
+第七次重跑時（第八版）多了一筆：[Issue #422](https://github.com/label-suite/label-suite/issues/422) 在 `dataset-analysis-list.model.js:232` 與 `dataset-analysis-detail.html:1732` 新增 `error`（只認 `1`），**程式有、契約沒有**。建議把它補進 `navigation.mdx` §網址參數 的兩列資料集分析頁（本 skill 不改那份文件）。兩個視圖已收為 `#param-error`。
 
 第八次重跑時（第九版）這一筆已關閉：`navigation.mdx` 的兩列資料集分析頁補上了 `error`，兩個方向又是各 0 筆。
 
@@ -85,9 +85,9 @@
 
 | 位置 | 名字從哪來 | 宣告新參數 |
 | :--- | :--- | ---: |
-| `task-detail.html:5711` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
-| `annotation-workspace.config.js:1705` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
-| `dataset-analysis-detail.html:2520` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
+| `task-detail.html:5715` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
+| `annotation-workspace.config.js:1801` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
+| `dataset-analysis-detail.html:2795` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
 | `sidebar.js:817` | 列舉既有鍵 | 0 |
 
 兩輪的修法：[PR #400](https://github.com/label-suite/label-suite/pull/400) 把那 22 個名字補進 `navigation.mdx` 的契約，本版把掃描法改成兩步，所以 `params` 欄現在才是真的全集——`task-management/task-detail` 從 11 個變 **25** 個、`annotation/annotation-workspace` 從 9 個變 **13** 個。
@@ -327,7 +327,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | 檔 | 改了什麼 | 單 |
 | :--- | :--- | :--- |
 | `admin/user-management.html` | 讀 `page`（`^[1-9]\d*$`，不合的值忽略）、寫 `page`（大於 1 才寫）；`:960` 註解改 `limit / page` | #1089 |
-| `annotation/annotation-list.html` | 同上；`:1114` 註解改 `limit/page`。第 1098 行之後的行號下移 2 行；`writeListStateParams()` 另加一行 `params.delete('offset')`，網址上殘留的舊 `offset` 不會留著 | #1089 |
+| `annotation/annotation-list.html` | 同上；`:1263` 註解改 `limit/page`。第 1098 行之後的行號下移 2 行；`writeListStateParams()` 另加一行 `params.delete('offset')`，網址上殘留的舊 `offset` 不會留著 | #1089 |
 | `annotation/annotation-workspace.config.js` | `LIST_VIEW_STATE_KEYS` 的 `offset` 換成 `page`（行號不變） | #1089 |
 | `dataset/dataset-analysis-list.model.js`、`.js` | 讀 `page` 換算內部的 `state.offset`、寫 `page`（行號不變） | #1089 |
 | `components-showcase.html` | 分頁註記改 `limit/page`（行號不變） | #1089 |
@@ -627,7 +627,7 @@ token 宣告的差異 194 筆全部是「`report-management` 這一頁新增」�
 | :--- | ---: | :--- |
 | 新增 | 0 | 沒有新增視圖：Partial overlap 的星號收起是既有 `#state-seq-match-partial` 的內容 |
 | 移除 | 0 | |
-| 改寫 | 3 | `#state-seq-match-partial` 的重現步驟補上星號與後綴的變化；`#param-error`（`DEMO_LOAD_ERROR` 判斷，改指 `dataset-analysis-detail.html:1514`、`:2383`）與 `#state-seq-match-strict`（`syncSequenceUi`，改指 `dataset-analysis-detail.html:2022`）只換行號。ID 不變 |
+| 改寫 | 3 | `#state-seq-match-partial` 的重現步驟補上星號與後綴的變化；`#param-error`（`DEMO_LOAD_ERROR` 判斷，改指 `dataset-analysis-detail.html:1731`、`:2645`）與 `#state-seq-match-strict`（`syncSequenceUi`，改指 `dataset-analysis-detail.html:2287`）只換行號。ID 不變 |
 | `loads` 欄 | 0 | 沒有新增或移除載入的檔 |
 | 參數 | 0 | 沒有改讀網址參數的程式；兩步掃描的兩個方向仍各 0 筆 |
 | 受影響（prototype） | 27 | 全是 `dataset/dataset-analysis-detail` 的視圖（`b4-dataset-sweep`）；同批的 `dataset-analysis-list`（5 個視圖）沒有變 |

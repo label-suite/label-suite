@@ -250,7 +250,7 @@ export const PX_EXCEPTIONS: ReadonlyArray<PxException> = [
     file: "button.tsx",
     literal: "border-[1.5px]",
     reason:
-      "The prototype's delete button of the marked list has a 1.5px border (#1162); there is no border width token.",
+      "The prototype's delete button of the marked list (#1162), and the step and type buttons of the relation preview (`primary-solid`, `primary-outline`, #1177), have a 1.5px border; there is no border width token.",
   },
   {
     file: "breadcrumb.tsx",

@@ -351,7 +351,7 @@
       tabsClose: '關閉作用中頁籤',
       tabsReopen: '重開剛關閉的頁籤',
       reviewTitle: '審核',
-      reviewApprove: '通過目前結果',
+      reviewApprove: '通過',
       /* issue singyichen/label-suite#596 (design.md 已確認決策 #1): 審核「退回」流程與 `R` 快捷鍵已
        * 廢除，`B`（無法判定）取而代之
        * （annotation-workspace.config.js setupReviewShortcuts()）。 */
@@ -376,7 +376,7 @@
       tabsClose: 'Close the active tab',
       tabsReopen: 'Reopen the most recently closed tab',
       reviewTitle: 'Review',
-      reviewApprove: 'Approve current result',
+      reviewApprove: 'Approve',
       reviewBypass: BYPASS_WORDING.en.decision,
       switchToDark: 'Switch to dark mode',
       switchToLight: 'Switch to light mode'
@@ -1266,7 +1266,7 @@
     en: {
       dashboard: 'Dashboard', 'task-list': 'Task Management', 'task-new': 'New Task',
       'task-detail': 'Task Detail', 'annotation-list': 'Annotation List',
-      'dataset-analysis-list': 'Dataset Analytics', 'dataset-analysis-detail': 'Dataset Analytics',
+      'dataset-analysis-list': 'Dataset Analysis List', 'dataset-analysis-detail': 'Dataset Analysis Detail',
       'user-management': 'User Management', 'role-settings': 'Role Settings', 'report-management': 'Report Management', profile: 'Profile'
     }
   };
@@ -2337,7 +2337,7 @@
                 '<h3 id="shortcutReviewTitle">審核</h3>' +
               '</div>' +
               '<dl class="shortcut-help-list">' +
-                '<div class="shortcut-help-row"><dt><strong id="shortcutReviewApprove">通過目前結果</strong></dt>' + keyGroup(['A']) + '</div>' +
+                '<div class="shortcut-help-row"><dt><strong id="shortcutReviewApprove">通過</strong></dt>' + keyGroup(['A']) + '</div>' +
                 '<div class="shortcut-help-row"><dt><strong id="shortcutReviewBypass">' + BYPASS_WORDING.zh.decision + '</strong></dt>' + keyGroup(['B']) + '</div>' +
               '</dl>' +
             '</div>' +

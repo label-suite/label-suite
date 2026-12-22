@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../assets/tokens.css" />
+  <link rel="stylesheet" href="../shared/policy-consent.css" />
   <style>
     /* ── Reset ─────────────────────────────────────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -492,6 +493,9 @@
     </div>
   </main>
 
+  <!-- 政策連結（規格 07-06 §常駐連結）：卡片外、整頁底部置中 -->
+  <footer class="policy-footer" id="policyFooter" data-testid="policy-footer"></footer>
+
   <script src="../shared/sidebar.js"></script>
   <script>
     /* label-suite/label-suite#195（規格 01-01 Q3）：已登入的人直接開這一頁 →
@@ -502,6 +506,7 @@
        就決定，避免閃一下本頁再跳走。 */
     window.LabelSuiteSharedSidebar.redirectIfLoggedIn('../dashboard/dashboard.html');
   </script>
+  <script src="../shared/policy-consent.js"></script>
   <script src="../../assets/analytics.js"></script>
   <script>
     window.LabelSuiteAnalytics.init({
@@ -525,6 +530,7 @@
         registerLink: ' 前往註冊',
         errorMsg:     '帳號或密碼錯誤，請再試一次',
         googleNoAccountMsg: '無法用這個 Google 帳號登入。需要帳號的話，請聯絡系統管理員邀請你。',
+        noResponseMsg: '平台暫時沒有回應，請稍後再試。',
         emailRequired:    '請輸入電子郵件',
         passwordRequired: '請輸入密碼',
         cardRegion:   '登入',
@@ -549,6 +555,7 @@
         registerLink: ' Register',
         errorMsg:     'Invalid email or password',
         googleNoAccountMsg: 'You can\'t sign in with this Google account. If you need an account, ask an administrator to invite you.',
+        noResponseMsg: 'The platform is not responding. Please try again later.',
         emailRequired:    'Email is required',
         passwordRequired: 'Password is required',
         cardRegion:   'Sign in',
@@ -576,6 +583,10 @@
        = 與以前完全相同。英文文案只是 prototype 字串，規格不把它當作規範。 */
     let simGoogleNoAccount =
       new URLSearchParams(window.location.search).get('sim_google_no_account') === '1';
+    /* 規格 01-01 §用 Email 與密碼登入 第 16 條、07-06 S46：平台沒有回應，或判斷不出
+       這個帳號同意過政策沒有 → 不放行，留在登入頁顯示可以重試的那一句，已填的內容
+       保留。prototype 用 `?sim_no_response=1` 模擬第一次登入，再按一次就成功。 */
+    let simNoResponse = new URLSearchParams(window.location.search).get('sim_no_response') === '1';
     const getTrackingContext = () => ({ lang });
 
     function applyLang(l) {
@@ -594,6 +605,7 @@
       document.getElementById('email').placeholder       = t.emailPlaceholder;
       document.getElementById('passwordLabel').textContent = t.passwordLabel;
       document.getElementById('forgotLink').textContent  = t.forgotLink;
+      window.LabelSuitePolicyConsent.paintFooter(document.getElementById('policyFooter'), nextLang);
       const loginBtnTextEl = document.getElementById('loginBtnText');
       if (loginBtnTextEl) loginBtnTextEl.textContent = t.loginBtnText;
       document.getElementById('registerText').textContent = t.registerText;
@@ -708,11 +720,27 @@
       // Simulate async login
       await new Promise(r => setTimeout(r, 800));
 
+      if (simNoResponse) {
+        simNoResponse = false;
+        btn.disabled = false;
+        btn.innerHTML = `<span id="loginBtnText">${i18n[lang].loginBtnText}</span>`;
+        document.getElementById('errorMsg').textContent = i18n[lang].noResponseMsg;
+        document.getElementById('errorBanner').classList.add('visible');
+        return;
+      }
+
       // Prototype: login always succeeds — navigate to dashboard
       window.LabelSuiteAnalytics.track('prototype_login_succeeded', {
         ...getTrackingContext(),
         method: 'email_password',
       });
+      /* 規格 07-06 §登入後的同意畫面：還沒同意目前版本的人先到同意畫面。登入旗標
+         等他同意了才寫，因為同意之前還不能進平台。 */
+      const consent = window.LabelSuitePolicyConsent;
+      if (consent.consentState && consent.docs.length) {
+        window.location.href = consent.pageUrl('./policy-consent.html', consent.consentState);
+        return;
+      }
       /* label-suite/label-suite#195: remember it, so spec 01-01 Q3's "an
          already-signed-in visitor goes straight to the dashboard" has something
          to read. The sidebar owns the flag because its logout clears it. */

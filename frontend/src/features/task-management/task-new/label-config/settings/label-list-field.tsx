@@ -63,9 +63,9 @@ function LabelListRow({ row, name, invalid, onRename, onRemove }: LabelListRowPr
       />
       <Button
         type="button"
-        variant="ghost"
+        variant="ghost-error"
         size="sm"
-        className="size-8 p-0 text-muted-foreground"
+        className="size-8 p-0"
         aria-label={t("labelConfig.remove")}
         onClick={onRemove}
       >

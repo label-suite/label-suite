@@ -246,6 +246,13 @@ export const ITEM_PAIR: TaskPayload = {
   fieldRoles: { question: "input", answer: "input" },
 };
 
+/** The output `type` of `payload`'s configuration, as a list of one. */
+function outputsOf(payload: TaskPayload, type: string): unknown[] {
+  const { outputs } = payload.config;
+  if (!Array.isArray(outputs)) throw new Error("the payload has no outputs");
+  return outputs.filter((output: { type?: unknown }) => output.type === type);
+}
+
 /** The settings a preview configuration below shares: one type of `outputs`, 無法判定 allowed. */
 function previewPayload(
   name: string,
@@ -306,6 +313,48 @@ export const UNIFIED_PREVIEW = previewPayload("整合預覽", [
     config: { relation_types: ["causes"], source_output: "entity_recognition" },
   },
 ]);
+
+/** 多標籤 alone, with the three-level tree of {@link TWO_OUTPUTS}. */
+export const TREE_PREVIEW: TaskPayload = {
+  ...TWO_OUTPUTS,
+  name: "階層標籤預覽",
+  categories: ["classification"],
+  outputTypes: ["multi_label"],
+  config: { input_type: "single_item", outputs: outputsOf(TWO_OUTPUTS, "multi_label") },
+};
+
+/** 自由文字 alone. */
+export const FREE_TEXT_PREVIEW: TaskPayload = {
+  ...TWO_OUTPUTS,
+  name: "自由文字預覽",
+  categories: ["generation"],
+  outputTypes: ["free_text"],
+  config: { input_type: "single_item", outputs: outputsOf(TWO_OUTPUTS, "free_text") },
+};
+
+/** 單維度 alone, from 1 to 9. */
+export const DIMENSION_PREVIEW: TaskPayload = {
+  ...previewPayload("單維度預覽", [
+    { type: "single_dimension", config: { dimension_name: "score", min: 1, max: 9, step: 1 } },
+  ]),
+  categories: ["regression"],
+};
+
+/** 多維度 alone, two dimensions from 1 to 9. */
+export const DIMENSIONS_PREVIEW: TaskPayload = {
+  ...previewPayload("多維度預覽", [
+    {
+      type: "multi_dimension",
+      config: {
+        dimensions: [
+          { name: "valence", min: 1, max: 9, step: 1 },
+          { name: "arousal", min: 1, max: 9, step: 1 },
+        ],
+      },
+    },
+  ]),
+  categories: ["regression"],
+};
 
 /** The unified preview of an item pair whose two items are named 問句 and 答句. */
 export const PAIR_UNIFIED_PREVIEW: TaskPayload = {
