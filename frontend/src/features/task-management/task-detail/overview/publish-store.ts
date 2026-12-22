@@ -37,6 +37,16 @@ export interface PublishSteps extends ConfirmedPublication {
   latestRoundNo: number | null;
 }
 
+/** The open question before a return to draft. */
+export interface BackToDraftSteps {
+  /** The cycle when the button was pressed. */
+  cycleNo: number;
+  /** The round when the button was pressed. */
+  roundNo: number;
+  /** The reason as typed. */
+  reason: string;
+}
+
 /** One request and the key it is sent with. */
 export interface PublishAttempt {
   /** Its `Idempotency-Key`. */
@@ -51,6 +61,8 @@ export interface PublishWork {
   steps: PublishSteps | null;
   /** The revision notes as typed. */
   notes: RevisionDraft;
+  /** The return to draft being asked about, or null while its dialog is closed. */
+  backToDraft: BackToDraftSteps | null;
   /**
    * The one action being sent, until its reads are back; null when nothing is.
    * This is the lock of all of them: each send opens only the one it closed.
@@ -65,6 +77,7 @@ export interface PublishWork {
 const NOTHING: PublishWork = {
   steps: null,
   notes: EMPTY_REVISION,
+  backToDraft: null,
   sending: null,
   attempt: null,
   unanswered: false,

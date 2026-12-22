@@ -5,9 +5,10 @@ import type { TaskDetailData, TaskOverviewData } from "@/api/generated/label-sui
 import type { ToastNotice } from "@/components/ui/toast";
 
 import { TabLoadError } from "../tab-load-error";
+import { BackToDraftDialog } from "./back-to-draft-dialog";
 import type { Translate } from "./condition-rows";
 import { DecisionBox } from "./decision-box";
-import { NextStepCard } from "./next-step-card";
+import { NextStepCard, type NextStepCardProps } from "./next-step-card";
 import { nextStepConditions } from "./next-step-conditions";
 import { overviewModel } from "./overview-model";
 import { OverviewMetrics } from "./overview-metrics";
@@ -18,7 +19,9 @@ import { RevisionNotesDialog } from "./revision-notes-dialog";
 import { SamplePoolSplit } from "./sample-pool-split";
 import { StageStepper } from "./stage-stepper";
 import { TrialRoundTable } from "./trial-round-table";
-import { usePublishFlow, type PublishFlow } from "./use-publish-flow";
+import { usePublishWork } from "./publish-store";
+import { useLifecycleFlow } from "./use-lifecycle-flow";
+import { usePublishFlow } from "./use-publish-flow";
 import { useTaskOverview } from "./use-task-overview";
 
 /** Props of {@link OverviewTab}. */
@@ -36,11 +39,12 @@ export interface OverviewTabProps {
 }
 
 /** Props of {@link OverviewContent}. */
-interface OverviewContentProps {
+interface OverviewContentProps extends Pick<
+  NextStepCardProps,
+  "sending" | "onPublish" | "onLifecycle"
+> {
   /** The overview, once read. */
   overview: TaskOverviewData;
-  /** The publishing flow its buttons start. */
-  flow: PublishFlow;
 }
 
 /** The overview's skeleton, with one 「載入中」 for screen readers. */
@@ -57,7 +61,7 @@ function OverviewLoading() {
 }
 
 /** The overview's six blocks in their card. */
-function OverviewContent({ overview, flow }: OverviewContentProps) {
+function OverviewContent({ overview, ...card }: OverviewContentProps) {
   const { t } = useTranslation("taskDetail");
   const translate: Translate = (key, options) => t(key, options ?? {});
   const model = overviewModel(overview);
@@ -71,11 +75,7 @@ function OverviewContent({ overview, flow }: OverviewContentProps) {
       <NextStepCard
         nextStep={model.nextStep}
         conditions={nextStepConditions(overview, translate)}
-        sending={flow.publishing}
-        onPublish={(option) => {
-          flow.start(option);
-        }}
-        onLifecycle={() => undefined}
+        {...card}
       />
       <TrialRoundTable
         rounds={overview.rounds}
@@ -94,11 +94,13 @@ function OverviewContent({ overview, flow }: OverviewContentProps) {
  * again), and once read, one card titled 「任務狀態與執行控制」 holding, top to
  * bottom, the four-step indicator, the decision box, the four figures, the
  * sample pool split, the next-step card and the trial round history, with the
- * two dialogs publishing may need. It shows aggregates only.
+ * three dialogs its actions may need. It shows aggregates only.
  */
 export function OverviewTab({ task, editKey, onRetry, onAccessLoss, notify }: OverviewTabProps) {
   const read = useTaskOverview(task.id);
   const flow = usePublishFlow(editKey, task.id, read.overview, notify);
+  const lifecycle = useLifecycleFlow(editKey, task.id, read.overview, notify);
+  const sending = usePublishWork(editKey).sending?.action ?? null;
   const lost = read.status === "accessLoss";
 
   useEffect(() => {
@@ -106,22 +108,29 @@ export function OverviewTab({ task, editKey, onRetry, onAccessLoss, notify }: Ov
   }, [lost, onAccessLoss]);
 
   const { overview } = read;
-  // Someone who can no longer publish has no dialog; while the overview is unread, one stays.
-  const mayPublish = overview?.publications !== null;
+  // Someone who may not act any more has no dialog; while the overview is unread, one stays.
+  const mayAct = overview?.publications !== null;
   return (
     <>
       {read.status === "failed" ? <TabLoadError onRetry={onRetry} /> : null}
       {read.status === "loading" || lost ? <OverviewLoading /> : null}
-      {overview === null ? null : <OverviewContent overview={overview} flow={flow} />}
+      {overview === null ? null : (
+        <OverviewContent
+          overview={overview}
+          sending={sending}
+          onPublish={flow.start}
+          onLifecycle={lifecycle.start}
+        />
+      )}
       <PublishConfirmDialog
-        publication={mayPublish ? flow.confirming : null}
+        publication={mayAct ? flow.confirming : null}
         submitting={flow.publishing !== null}
         onCancel={flow.cancel}
         onConfirm={flow.confirm}
         onClosed={flow.closed}
       />
       <RevisionNotesDialog
-        roundNo={mayPublish ? flow.notesRoundNo : null}
+        roundNo={mayAct ? flow.notesRoundNo : null}
         submitting={flow.publishing !== null}
         onCancel={flow.cancel}
         draft={flow.notes}
@@ -129,6 +138,15 @@ export function OverviewTab({ task, editKey, onRetry, onAccessLoss, notify }: Ov
         onSubmit={flow.submitNotes}
         onClosed={flow.closed}
         notify={notify}
+      />
+      <BackToDraftDialog
+        open={mayAct && lifecycle.reason !== null}
+        reason={lifecycle.reason ?? ""}
+        submitting={sending === "returned_to_draft"}
+        onChange={lifecycle.changeReason}
+        onCancel={lifecycle.cancel}
+        onSubmit={lifecycle.submitReason}
+        onClosed={lifecycle.closed}
       />
     </>
   );

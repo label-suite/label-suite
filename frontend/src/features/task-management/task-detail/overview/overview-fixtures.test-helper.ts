@@ -10,6 +10,10 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 import type {
   ErrorDetail,
   ErrorResponse,
+  TaskCycleClosureData,
+  TaskCycleClosureDataResponse,
+  TaskIaaRetryData,
+  TaskIaaRetryDataResponse,
   TaskOutputAgreementData,
   TaskOverviewData,
   TaskOverviewDataResponse,
@@ -458,4 +462,51 @@ export function publicationHandler(...answers: Answer<TaskPublicationData>[]): {
     return next();
   });
   return { handler, sent: () => sent };
+}
+
+/** A task sent back to draft from its first cycle. */
+export function closureData(overrides: Partial<TaskCycleClosureData> = {}): TaskCycleClosureData {
+  return {
+    kind: "returned_to_draft",
+    cycleNo: 1,
+    status: "draft",
+    closedAt: "2026-12-23T02:10:00.000Z",
+    ...overrides,
+  };
+}
+
+/** A retry of R1 that was queued. */
+export function retryData(overrides: Partial<TaskIaaRetryData> = {}): TaskIaaRetryData {
+  return { cycleNo: 1, roundNo: 1, queued: true, ...overrides };
+}
+
+/** A handler of a `POST` under the task that answers in turn and keeps the bodies it got. */
+function postHandler<T>(
+  path: string,
+  answers: readonly Answer<T>[],
+  wrap: (data: T) => Response,
+): { handler: HttpHandler; sent: () => readonly unknown[] } {
+  const next = inTurn(answers, wrap);
+  const sent: unknown[] = [];
+  const handler = http.post(`${taskUrl(TASK_ID)}/${path}`, async ({ request }) => {
+    sent.push(await request.json());
+    return next();
+  });
+  return { handler, sent: () => sent };
+}
+
+/** A `createTaskCycleClosure` handler. */
+export function closureHandler(...answers: Answer<TaskCycleClosureData>[]) {
+  return postHandler("task-cycle-closures", answers, (data) =>
+    HttpResponse.json({ ...ENVELOPE, data } satisfies TaskCycleClosureDataResponse, {
+      status: 201,
+    }),
+  );
+}
+
+/** A `createTaskIaaRetry` handler. */
+export function retryHandler(...answers: Answer<TaskIaaRetryData>[]) {
+  return postHandler("task-iaa-retries", answers, (data) =>
+    HttpResponse.json({ ...ENVELOPE, data } satisfies TaskIaaRetryDataResponse, { status: 201 }),
+  );
 }

@@ -24,19 +24,27 @@ import { TASK_DETAIL_PANEL_ID } from "../visible-tabs";
 import {
   OUTPUTS,
   computedRound,
+  closureData,
+  closureHandler,
+  cycleData,
   draftOption,
   draftOverview,
   emptyOverview,
   nextRoundOption,
   officialOption,
+  officialOverview,
+  officialProgress,
   outputData,
   overviewError,
   overviewHandler,
   publicationData,
   publicationHandler,
   refusal,
+  retryData,
+  retryHandler,
   roundData,
   runningOverview,
+  sentBackCycle,
   waitingOverview,
 } from "./overview-fixtures.test-helper";
 import { isPublishUnfinished, prunePublishWork } from "./publish-store";
@@ -770,6 +778,273 @@ describe("OverviewTab refused publications", () => {
     });
 
     expect(JSON.stringify(notify.mock.calls)).not.toMatch(new RegExp(`CANARY|${FINDINGS}`));
+    expect(document.body.textContent).not.toMatch(/CANARY/);
+  });
+});
+
+const BACK = "退回草稿";
+const COMPLETE = "標記完成";
+const RETRY = "重試計算";
+const REASON = "測試用的退回原因";
+const IAA_OPEN = { iaaComputed: { met: false } };
+
+/** A waiting task whose R1 has `iaaStatus` and so can neither start nor add a round. */
+function unfinishedR1(iaaStatus: "pending" | "failed") {
+  return waitingOverview({
+    rounds: [roundData({ iaaStatus })],
+    publications: [officialOption(IAA_OPEN), nextRoundOption(IAA_OPEN)],
+  });
+}
+
+const sentBackFor = (reason: string) =>
+  draftOverview({ cycles: [sentBackCycle(reason)], rounds: [roundData()] });
+const COMPLETED = officialOverview({
+  status: "completed",
+  progress: null,
+  cycles: [cycleData({ closeReason: "completed" })],
+});
+
+/** Draws the overview; the actions and the readings after them answer in turn. */
+async function renderActing(
+  [first, ...later]: [TaskOverviewData, ...(TaskOverviewData | Response)[]],
+  ...answers: (Response | ReturnType<typeof closureData> | ReturnType<typeof retryData>)[]
+) {
+  await renderOverview(first);
+  const closure = closureHandler(
+    ...answers.filter((each) => each instanceof Response || "closedAt" in each),
+  );
+  const retry = retryHandler(
+    ...answers.filter((each) => each instanceof Response || "queued" in each),
+  );
+  server.use(
+    closure.handler,
+    retry.handler,
+    overviewHandler(...(later.length === 0 ? [first] : later)).handler,
+    getTaskHandler(taskData()).handler,
+  );
+  return () => [...closure.sent(), ...retry.sent()];
+}
+
+const reasonField = () => screen.queryByRole("textbox", { name: "退回原因（選填）" });
+const dialogButton = (name: string) =>
+  within(screen.getByRole("dialog")).getByRole("button", { name });
+
+/** Opens the dialog, types the reason and confirms. */
+async function sendBack(reason = REASON) {
+  const user = userEvent.setup();
+  await press(BACK);
+  if (reason !== "") await user.type(screen.getByRole("textbox"), reason);
+  await user.click(dialogButton(BACK));
+}
+
+/** Each action on the overview it starts from, and how a person sends it. */
+const ACTING = {
+  returned_to_draft: { on: waitingOverview(), send: () => sendBack() },
+  completed: { on: officialOverview(), send: () => press(COMPLETE) },
+  iaa_retry: { on: unfinishedR1("failed"), send: () => press(RETRY) },
+} as const;
+
+describe("OverviewTab lifecycle actions", () => {
+  it("退回成功後的畫面: the notice, the draft's card with R1 and focus on its title", async () => {
+    await renderActing([waitingOverview(), sentBackFor(REASON)], closureData());
+
+    await sendBack();
+
+    await waitFor(() => {
+      expect(reasonField()).toBeNull();
+    });
+    expect(notify).toHaveBeenCalledExactlyOnceWith({
+      variant: "success",
+      message: "任務已退回草稿",
+      placement: "bottom-end",
+    });
+    expect(screen.getAllByTestId("overview-metric")[0]).toHaveTextContent("目前回合—");
+    expect(screen.getByRole("button", { name: R1_NAME })).toBeEnabled();
+    expect(screen.getAllByTestId("trial-round-row")).toHaveLength(1);
+    expect(document.body).not.toHaveTextContent(REASON);
+    await waitFor(() => {
+      expect(nextStepTitle()).toHaveFocus();
+    });
+  });
+
+  it("標記完成後的畫面: no question, the notice and the one sentence, with focus", async () => {
+    await renderActing(
+      [officialOverview(), COMPLETED],
+      closureData({ kind: "completed", status: "completed" }),
+    );
+
+    await press(COMPLETE);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => {
+      expect(lastNotice()?.message).toBe("任務已標記完成");
+    });
+    expect(screen.getByTestId("next-step-card")).toHaveTextContent(/^任務已完成，無待執行動作$/);
+    expect(nextStepTitle()).toHaveFocus();
+  });
+
+  it("重試後畫面是計算中: no notice, no retry, and focus on the title", async () => {
+    await renderActing([unfinishedR1("failed"), unfinishedR1("pending")], retryData());
+
+    await press(RETRY);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: RETRY })).toBeNull();
+    });
+    expect(screen.getByTestId("overview-decision")).toHaveTextContent("IAA 計算中");
+    expect(screen.getByTestId("trial-round-result")).toHaveTextContent("計算中");
+    expect(notify).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(nextStepTitle()).toHaveFocus();
+    });
+  });
+
+  it.each([
+    ["標記完成", COMPLETE, officialOverview()],
+    ["重試計算", RETRY, unfinishedR1("failed")],
+  ])("連按兩次只送一次: %s is busy and the others are off", async (_name, name, on) => {
+    const sent = await renderActing([on]);
+    server.use(
+      http.post(
+        `${TEST_API_BASE_URL}/api/v1/tasks/:id/*`,
+        () => new Promise<never>(() => undefined),
+      ),
+    );
+
+    await userEvent.setup().dblClick(screen.getByRole("button", { name }));
+
+    const card = within(screen.getByTestId("next-step-card"));
+    expect(card.getByRole("button", { name })).toHaveAttribute("aria-busy", "true");
+    for (const other of card.getAllByRole("button").filter((each) => each.textContent !== name)) {
+      expect(other).toBeDisabled();
+    }
+    expect(sent()).toEqual([]);
+  });
+
+  it("取消退回 gives focus back to the button", async () => {
+    const sent = await renderActing([waitingOverview()]);
+    await press(BACK);
+    expect(reasonField()).toHaveFocus();
+
+    await userEvent.setup().click(dialogButton("取消"));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: BACK })).toHaveFocus();
+    });
+    expect(sent()).toEqual([]);
+  });
+});
+
+describe("OverviewTab lifecycle actions without a success", () => {
+  it("標記完成被擋下時列出全部原因: one lasting notice, the new list and the button off", async () => {
+    const blocked = officialOverview({
+      progress: officialProgress({ disputesResolved: 2, exceptionsResolved: 1 }),
+    });
+    await renderActing(
+      [officialOverview(), blocked],
+      overviewError(400, "TASK_CLOSURE_INVALID", [
+        refusal("disputes_open"),
+        refusal("exceptions_open"),
+      ]),
+    );
+
+    await press(COMPLETE);
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledExactlyOnceWith({
+        variant: "error",
+        message:
+          "結案前置條件尚未滿足，無法標記完成：尚有 2 個審核單位處於爭議中、最終例外池尚有 1 項待處置",
+        placement: "bottom-end",
+      });
+    });
+    expect(screen.getByRole("button", { name: COMPLETE })).toBeDisabled();
+    expect(
+      within(screen.getByTestId("next-step-card")).getByText("尚有 2 個審核單位處於爭議中"),
+    ).toBeVisible();
+    expect(nextStepTitle()).toHaveFocus();
+  });
+
+  it.each([
+    ["returned_to_draft", "這次沒有退回草稿"],
+    ["completed", "這次沒有標記完成"],
+    ["iaa_retry", "這次沒有重試計算"],
+  ] as const)("別人剛改過任務: %s", async (action, words) => {
+    const { on, send } = ACTING[action];
+    await renderActing([on], overviewError(409, "TASK_LIFECYCLE_STATE_CHANGED"));
+
+    await send();
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledExactlyOnceWith({
+        variant: "warning",
+        message: `任務剛剛有變動，${words}。畫面已更新，請確認後再試一次。`,
+        placement: "bottom-end",
+      });
+    });
+  });
+
+  it.each([
+    ["returned_to_draft", "沒有收到退回草稿的結果。請再按一次，不會重複退回。"],
+    ["completed", "沒有收到標記完成的結果。請再按一次，不會重複處理。"],
+    ["iaa_retry", "沒有收到重試計算的結果。請再按一次，不會同時算兩次。"],
+  ] as const)("沒有收到結果: %s, with the page as it was", async (action, message) => {
+    const { on, send } = ACTING[action];
+    await renderActing([on, overviewError(500, "INTERNAL_ERROR")], HttpResponse.error());
+
+    await send();
+
+    await waitFor(() => {
+      expect(lastNotice()?.message).toBe(message);
+    });
+    expect(screen.getByTestId("overview-metrics")).toBeInTheDocument();
+    if (action === "returned_to_draft") expect(reasonField()).toHaveValue(REASON);
+  });
+
+  it("計算服務無法使用: the retry stays, with focus on it", async () => {
+    await renderActing([unfinishedR1("failed")], retryData({ queued: false }));
+
+    await press(RETRY);
+
+    await waitFor(() => {
+      expect(lastNotice()?.message).toBe("計算服務目前無法使用，這次沒有開始計算。請稍後再重試。");
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: RETRY })).toHaveFocus();
+    });
+  });
+
+  it.each(
+    (["returned_to_draft", "completed", "iaa_retry"] as const).flatMap((action) => [
+      [action, 403, "PERMISSION_DENIED"] as const,
+      [action, 404, "NOT_FOUND"] as const,
+    ]),
+  )("動作途中失去權限: %s with %i %s goes to the page", async (action, status, code) => {
+    const { on, send } = ACTING[action];
+    await renderActing([on], overviewError(status, code));
+    server.use(
+      overviewHandler(overviewError(status, code)).handler,
+      http.get(`${TEST_API_BASE_URL}/api/v1/tasks/${TASK_ID}`, () => overviewError(status, code)),
+    );
+
+    await send();
+
+    await waitFor(() => {
+      expect(onAccessLoss).toHaveBeenCalled();
+    });
+    expect(reasonField()).toBeNull();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("puts neither the backend's message nor the reason in a notice", async () => {
+    await renderActing([waitingOverview()], overviewError(500, "INTERNAL_ERROR"));
+
+    await sendBack();
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalled();
+    });
+
+    expect(JSON.stringify(notify.mock.calls)).not.toMatch(new RegExp(`CANARY|${REASON}`));
     expect(document.body.textContent).not.toMatch(/CANARY/);
   });
 });
