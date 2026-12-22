@@ -2961,6 +2961,60 @@
       "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
     },
     {
+      "id": "05-03-S68",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "05-03-S69",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "05-03-S70",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "05-03-S71",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-03-S380",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-03-S381",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-03-S382",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-03-S383",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
+      "id": "03-03-S384",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
+    },
+    {
       "id": "04-01-S196",
       "status": "moved",
       "issue": 776,
@@ -3111,7 +3165,7 @@
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
-      "id": "03-03-S377",
+      "id": "03-03-S385",
       "status": "moved",
       "issue": 770,
       "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
@@ -3147,13 +3201,13 @@
       "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
-      "id": "03-03-S378",
+      "id": "03-03-S386",
       "status": "moved",
       "issue": 770,
       "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
     },
     {
-      "id": "03-03-S379",
+      "id": "03-03-S387",
       "status": "moved",
       "issue": 770,
       "note": "Added by a spec change (#1236); no test yet. #770 builds the settlement by the project leader."
