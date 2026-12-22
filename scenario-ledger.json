@@ -3097,6 +3097,36 @@
       "status": "moved",
       "issue": 776,
       "note": "Added by a spec change (#1236); no test yet. #776 builds the review list and its task summary."
+    },
+    {
+      "id": "04-02-S370",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S371",
+      "status": "moved",
+      "issue": 781,
+      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "03-03-S261",
+      "status": "moved",
+      "issue": 785,
+      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+    },
+    {
+      "id": "03-03-S265",
+      "status": "moved",
+      "issue": 785,
+      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
+    },
+    {
+      "id": "03-03-S285",
+      "status": "moved",
+      "issue": 785,
+      "note": "Handed over by #770: the export of derived sequence tags needs the shared derivation, which #785 builds."
     }
   ]
 }
