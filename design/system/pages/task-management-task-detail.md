@@ -32,7 +32,7 @@
 | `#state-task-not-found` | `?task_id=` 給一個不存在的代碼（例：`NOPE`） | [Card](../components/card.md)（`taskNotFound` 是 `.panel`，`:2092`，`role="alert"`）、[Button](../components/button.md)（`.mini-btn.mini-btn-primary` 回任務清單，`:2095`） |
 | `#state-panel-load-failed` | 讓某一個 partial 請求失敗：只有那個分頁留佔位與重試，其他照常（`:5107`–`:5169`） | `.panel` ＋ [Button](../components/button.md)（`.mini-btn`） |
 
-`#state-loading` 與 `#state-task-not-found` 原本交付包沒有列（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。操作結果的通知（`showToast`，`:14352`）也沒有對應視圖 → [Toast](../components/toast.md)。
+`#state-loading` 與 `#state-task-not-found` 原本交付包沒有列（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。操作結果的通知（`showToast`，`:14364`）也沒有對應視圖 → [Toast](../components/toast.md)。
 
 ## 這一頁專屬的
 
@@ -42,13 +42,15 @@
 | `.panel`（`:124`） | 容器在 `pages/shared/card.css`，和 `dashboard` 共用；本頁只加 `margin-bottom`（#423）→ [Card](../components/card.md)、G-41 |
 | `.toggle-switch` | 用 `task-config.css` 的正典版（40×22、開啟色 `--color-primary`）；本頁的重新定義（42×24、`--color-cta`）已於 #423 刪除 → G-42 |
 | `.skeleton-*`（`:90`–`:112`） | [Skeleton](../components/skeleton.md)：與 showcase 的 pulse 變體逐字相同（`components-showcase.html:438` 起）；其後的 `.admin-tabs-skeleton`（`task-detail.html:113`–`:122`）是本頁專用的分頁列骨架（#763 W5），不屬逐字複製 |
-| `.toast*` | [Toast](../components/toast.md)：#423 起 `showToast` 依 `TOAST_DURATIONS`（`:14346`）分級，error 只能手動關 → G-39 |
+| `.toast*` | [Toast](../components/toast.md)：#423 起 `showToast` 依 `TOAST_DURATIONS`（`:14358`）分級，error 只能手動關 → G-39 |
 | `.breadcrumb`（`:50`–`:52`） | 本頁一行式的版本 |
 
-十一個 modal 都接了 `modal-focus.js`：`backToDraft`（`:6854`）、`settingsLeave`（`:9683`）、`publishConfirm`（`:7339`）、`saveImpact`（`:7926`）、`memberAction`（`:10319`）、`excludeAssignment`（`:11454`）、`arExport`（`:14014`）、`risk`（`:14394`）、`trialRoundRevision`（`:14447`），`taxonomyDelete` 與 `datasetPreview` 由 `task-config.engine.js:6216`、`:6143` 接上 → G-43。
+十一個 modal 都接了 `modal-focus.js`：`backToDraft`（`:6854`）、`settingsLeave`（`:9683`）、`publishConfirm`（`:7339`）、`saveImpact`（`:7926`）、`memberAction`（`:10319`）、`excludeAssignment`（`:11466`）、`arExport`（`:14026`）、`risk`（`:14406`）、`trialRoundRevision`（`:14459`），`taxonomyDelete` 與 `datasetPreview` 由 `task-config.engine.js:6216`、`:6143` 接上 → G-43。
 
 ## 業務行為
 
 連回規格 [`03-task-management/03-task-detail.mdx`](../../../docs/specs/03-task-management/03-task-detail.mdx)。
+
+標記進度與標記結果的數字都從 `loadTaskRuns()` 算。原型只能操作一位標記員，所以他在標記工作區交了一筆，這兩個分頁就當作每一位標記員都交了那一筆（`buildRun()`），流程才走得到回合結束與 IAA：**這是示範的簡化，不是規則**，實作要逐人計算。
 
 #698 讓設定各區段的儲存與成員異動寫進 `localStorage`，重新整理後還在：共用紀錄 `labelsuite.trialRunState`（`persistTaskState()`，`:5813`）、審核員說明另存 `labelsuite.taskReviewerGuidelineEdits`（`REVIEWER_ONLY_EDITS_KEY`，`:5934`）。**沒有新增或改動任何畫面元素**，19 個視圖與它們用到的元件都不變；但看過某個視圖之後若儲存過設定，再開同一個任務會看到儲存後的值，要重現交付包的預設內容得先清掉那兩個鍵。

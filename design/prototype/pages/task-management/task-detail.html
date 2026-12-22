@@ -10590,6 +10590,8 @@ function interpolate(template, payload) {
     return Number(flag.submittedSamples) >= Number(flag.totalSamples) ? total : Number(flag.submittedSamples);
   }
 
+  /* 原型只能操作一位標記員，所以他交了一筆，就當作每一位都交了那一筆，流程才走得到
+     回合結束與 IAA；這是示範的簡化，不是規則。 */
   function buildRun(run, indexes, open, startedHere, annotatorCount) {
     var samples = indexes.map(getBankSample);
     var assigned = assignSamples(samples, run.stage, startedHere, annotatorCount);
@@ -10644,6 +10646,7 @@ function interpolate(template, payload) {
   function releaseAssignment(annotation, reasonKey) {
     var member = getAnnotatorMember(annotation.annotator);
     annotation.unassigned = { name: getAnnotatorName(annotation.annotator), email: member ? member.email : '', reasonKey: reasonKey };
+    annotation.releasedFrom = annotation.releasedFrom || annotation.annotator;
     annotation.annotator = '';
     annotation.value = null;
     annotation.draft = false;
@@ -10683,10 +10686,8 @@ function interpolate(template, payload) {
     function load(run, indexes, open, startedHere, annotatorCount) {
       var before = known.filter(function(item) { return item.id === run.id && item.samples.length === indexes.length; })[0];
       var real = reviewFlow === (run.stage === 'official' ? 'official_run' : 'dry_run') && !startedHere;
-      var flag = run.stage === 'dry' && open && getDryRunRoundProgress();
-      if (before && !flag && !real) run = before;
-      else if (real) run = mergeRunChanges(buildReviewFlowRun(run, indexes.length), before);
-      else run = mergeRunChanges(buildRun(run, indexes, open, startedHere, annotatorCount), before);
+      if (real) run = mergeRunChanges(buildReviewFlowRun(run, indexes.length), before);
+      else run = applyHandedIn(before || buildRun(run, indexes, open, startedHere, annotatorCount), open);
       return open ? run : closeRun(run);
     }
 
@@ -10705,22 +10706,34 @@ function interpolate(template, payload) {
     TASK_RUNS.cycle = cycle;
   }
 
-  /* A run rebuilt because work was handed in elsewhere keeps the reassignments
-     and exclusions made on this page. */
-  function mergeRunChanges(run, before) {
-    if (!before) return run;
-    run.samples.forEach(function(sample) {
-      var old = before.samples.filter(function(item) { return item.sampleId === sample.sampleId; })[0];
-      if (!old) return;
-      old.annotations.forEach(function(annotation, slot) {
-        if (annotation.excluded || annotation.unassigned || annotation.reassigned) sample.annotations[slot] = annotation;
-      });
-    });
-    run.samples.slice(0, getHandedInCount(run, run.samples.length, true)).forEach(function(sample) {
+  /* Work handed in on the workspace page since the run was loaded. */
+  function applyHandedIn(run, open) {
+    run.samples.slice(0, getHandedInCount(run, run.samples.length, open)).forEach(function(sample) {
       sample.annotations.forEach(function(annotation) {
         if (!isAssignmentPending(annotation)) return;
+        annotation.value = annotation.value || (sample.annotations.filter(function(item) { return item.value; })[0] || {}).value || null;
         annotation.submittedAt = '2026-05-02 16:20';
         annotation.reviewStatus = 'pending';
+        annotation.draft = false;
+      });
+    });
+    return run;
+  }
+
+  /* The review units are read again on every load. What was done on this page is
+     put back per sample and annotator, never by position: handed-in work stays
+     with its person, member or not, and only what they had not handed in is
+     unassigned, reassigned or excluded. */
+  function mergeRunChanges(run, before) {
+    function ownerOf(annotation) { return annotation.releasedFrom || annotation.annotator; }
+    ((before && before.samples) || []).forEach(function(old) {
+      var sample = run.samples.filter(function(item) { return item.sampleId === old.sampleId; })[0];
+      if (!sample) return;
+      old.annotations.forEach(function(annotation) {
+        if (!annotation.excluded && !annotation.releasedFrom) return;
+        var at = sample.annotations.map(ownerOf).indexOf(ownerOf(annotation));
+        if (at === -1) sample.annotations.push(annotation);
+        else if (annotation.excluded || !sample.annotations[at].submittedAt) sample.annotations[at] = annotation;
       });
     });
     return run;
@@ -11393,7 +11406,6 @@ function interpolate(template, payload) {
     if (!item || !item.annotation.unassigned || !assignee) return;
     delete item.annotation.unassigned;
     item.annotation.annotator = getMemberAnnotatorId(assignee);
-    item.annotation.reassigned = true;
     persistTaskMembers();
     syncStatusAfterCompletionChange();
     showToast(interpolate(t('toastAssignmentReassignedTpl'), { item: item.sample.sampleId, name: assignee.name }));
