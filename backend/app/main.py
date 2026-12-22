@@ -94,6 +94,9 @@ chapter's position and is mounted with ``include_router(tags=["<module>"])``.
 SCHEDULER_DISABLED_LINE = "scheduler=disabled reason=in_process_tasks hint=run_daily_jobs"
 """The start-up ``WARNING`` when background tasks run in-process: nothing triggers daily jobs."""
 
+DATASET_STAND_IN_LINE = "datasetSource=stand_in reason=made_up_items hint=lite_tier_only"
+"""The start-up ``WARNING`` when tasks get a made-up dataset instead of an imported one."""
+
 _log = logging.getLogger(__name__)
 
 CORS_ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
@@ -187,6 +190,12 @@ def _flag_missing_scheduler(settings: Settings) -> None:
         _log.warning(SCHEDULER_DISABLED_LINE)
 
 
+def _flag_dataset_stand_in(settings: Settings) -> None:
+    """Write the ``datasetSource=stand_in`` ``WARNING`` when tasks get a made-up dataset."""
+    if settings.dataset_source_stand_in_enabled:
+        _log.warning(DATASET_STAND_IN_LINE)
+
+
 def _mount_modules(app: FastAPI) -> None:
     """Mount every module router under ``/api/v1`` with its module tag.
 
@@ -217,6 +226,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         no queue and no beat), writes one ``WARNING``
         ``scheduler=disabled reason=in_process_tasks hint=run_daily_jobs``: daily jobs
         are not triggered there and run only through ``app.scripts.run_daily_jobs``.
+        When ``DATASET_SOURCE_STAND_IN_ENABLED`` is true, writes one ``WARNING``
+        ``datasetSource=stand_in reason=made_up_items hint=lite_tier_only``.
         Resolves ``AUTH_SECRET`` (``resolve_auth_secret``): on the Lite tier
         without it, reads or creates ``auth_secret`` next to the SQLite file.
         Derives the purpose keys from it into ``app.state.token_keys`` and puts the
@@ -256,6 +267,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     loaded = settings if settings is not None else load_settings(Settings)
     configure_logging(loaded)
     _flag_missing_scheduler(loaded)
+    _flag_dataset_stand_in(loaded)
     # Before any component is built, so every later reader sees the final secret.
     auth_secret = resolve_auth_secret(loaded)
     resolved = loaded.model_copy(update={"auth_secret": auth_secret})

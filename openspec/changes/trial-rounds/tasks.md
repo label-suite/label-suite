@@ -42,10 +42,10 @@
 
 ## 4. 後端：資料集項目來源與替身
 
-- [ ] 4.1 `backend/app/core/config.py` 的 `Settings` 加 `dataset_source_stand_in_enabled` 與「有 `DATABASE_URL` 就拒絕」的檢查；超過行數上限時濃縮既有說明，不拆檔。先寫失敗的 `backend/tests/unit/test_dataset_stand_in_setting.py`（spec runtime-config「資料集替身只在非正式層可開啟」三個 Scenario，含 worker 不讀它）；清環境變數的名單加上它：`backend/tests/unit/` 的 `test_config.py`、`test_worker_assembly.py`、`test_run_daily_jobs.py`，與 `backend/tests/integration/uvicorn_process.py`。驗證：以上檔案與 `test_size_limits.py` 通過 [@backend-developer]
-- [ ] 4.2 新增 `dataset_items.py`、`service/dataset_sources.py`，在 `app/main.py` 啟動時寫一行警告。先寫失敗的 `backend/tests/unit/task/test_dataset_sources.py`：介面只有兩個方法、三個欄位；任務沒有宣告筆數時，替身的 `binding` 回 `None`；spec「替身的資料認得出來是假的」的後兩個 Scenario；同一個任務每次得到相同的識別碼、第 n 筆不隨總筆數改變。測試用的來源放 `backend/tests/support/dataset_source.py`：可設筆數、順序、原因，內部另放 `CANARY-GOLD-` 的假字串（D5）。驗證：該檔與「後端檢查」通過 [@backend-developer]
-- [ ] 4.3 `docker-compose.yml`、`.env.example`、`.github/workflows/ci.yml` 照 sd §給使用者的介面說明 的表改，`docker-compose.prod.yml` 不改。先在 `scripts/tests/ci-workflow.test.mjs` 寫失敗的三個判斷。驗證：`node --test scripts/tests/ci-workflow.test.mjs`；`docker compose config --format json` 對 spec runtime-config「只有 Lite 層編排……」三個 Scenario 各執行一次並回報輸出 [@backend-developer]
-- [ ] 4.4 `docs/development/workflow/local-development.mdx` §環境變數 加一列：用途、預設、誰讀、設了 `DATABASE_URL` 時不可打開；寫明沒打開時草稿不能發布，打開後發布的任務在 #1147 之前停在試標中。驗證：`pnpm check:specs` [@technical-writer]
+- [x] 4.1 `backend/app/core/config.py` 的 `Settings` 加 `dataset_source_stand_in_enabled` 與「有 `DATABASE_URL` 就拒絕」的檢查；超過行數上限時濃縮既有說明，不拆檔。先寫失敗的 `backend/tests/unit/test_dataset_stand_in_setting.py`（spec runtime-config「資料集替身只在非正式層可開啟」三個 Scenario，含 worker 不讀它）；清環境變數的名單加上它：`backend/tests/unit/` 的 `test_config.py`、`test_worker_assembly.py`、`test_run_daily_jobs.py`，與 `backend/tests/integration/uvicorn_process.py`。驗證：以上檔案與 `test_size_limits.py` 通過 [@backend-developer]
+- [x] 4.2 新增 `dataset_items.py`、`service/dataset_sources.py`，在 `app/main.py` 啟動時寫一行警告。先寫失敗的 `backend/tests/unit/task/test_dataset_sources.py`：介面只有兩個方法、三個欄位；任務沒有宣告筆數時，替身的 `binding` 回 `None`；spec「替身的資料認得出來是假的」的後兩個 Scenario；同一個任務每次得到相同的識別碼、第 n 筆不隨總筆數改變。測試用的來源放 `backend/tests/support/dataset_source.py`：可設筆數、順序、原因，內部另放 `CANARY-GOLD-` 的假字串（D5）。驗證：該檔與「後端檢查」通過 [@backend-developer]
+- [x] 4.3 `docker-compose.yml`、`.env.example`、`.github/workflows/ci.yml` 照 sd §給使用者的介面說明 的表改，`docker-compose.prod.yml` 不改。先在 `scripts/tests/ci-workflow.test.mjs` 寫失敗的三個判斷。驗證：`node --test scripts/tests/ci-workflow.test.mjs`；`docker compose config --format json` 對 spec runtime-config「只有 Lite 層編排……」三個 Scenario 各執行一次並回報輸出 [@backend-developer]
+- [x] 4.4 `docs/development/workflow/local-development.mdx` §環境變數 加一列：用途、預設、誰讀、設了 `DATABASE_URL` 時不可打開；寫明沒打開時草稿不能發布，打開後發布的任務在 #1147 之前停在試標中。驗證：`pnpm check:specs` [@technical-writer]
 
 ## 5. 後端：抽樣、條件與概覽
 
