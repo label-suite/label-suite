@@ -3,6 +3,7 @@ description: "追蹤線上事故、重大異常或服務退化"
 title: "[Incident] "
 labels: ["incident"]
 type: Bug
+projects: ["label-suite/1"]
 body:
   - type: markdown
     attributes:
