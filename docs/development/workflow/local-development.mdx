@@ -180,7 +180,7 @@ cd backend && uv run --env-file ../.env python -m app.scripts.run_daily_jobs --j
 3. 另開一個終端機起 worker：`cd backend && uv run celery -A app.worker worker`
 4. 照常 `pnpm run dev`
 
-macOS 與 Windows 的 worker 都要加 `--pool=solo`（這兩個系統的子行程不能 fork，預設的多行程池起不來，worker 會報 `WorkerLostError`）：`cd backend && uv run celery -A app.worker worker --pool=solo`。
+macOS 與 Windows 的 worker 都要加 `--pool=solo`（這兩個系統的子行程以 spawn 重新啟動，預設的多行程池起不來，worker 會報 `WorkerLostError`）：`cd backend && uv run celery -A app.worker worker --pool=solo`。
 worker 只讀自己終端機的環境變數，不讀 `.env`；`REDIS_URL` 沒設時兩邊都用 `redis://localhost:6379`，要換位址、帶寄信設定（`RESEND_API_KEY` 與 `MAIL_FROM`，以及要改寄到收信替身時的 `RESEND_API_BASE_URL`）、`DATABASE_URL`、`UPLOAD_STORAGE_ROOT` 或 `IAA_STAND_IN_ENABLED` 時，後端與 worker 要設成同一組值（worker 漏設 `IAA_STAND_IN_ENABLED` 時，真佇列裡的試標 IAA 會全部算失敗）；`PUBLIC_BASE_URL` 只有後端讀，worker 不需要。
 起好之後 `cd backend && uv run celery -A app.worker inspect ping` 回 `pong` 就是 worker 連上了。
 要試每日排程時，再另開一個終端機起 beat：`cd backend && uv run celery -A app.worker beat --schedule <可寫路徑>`（例 `/tmp/label-suite-celerybeat-schedule`）。beat 一樣只讀自己終端機的環境變數，觸發時刻由 `DAILY_JOBS_UTC_TIME` 決定；一次只起一個 beat，起兩個同一天就會觸發兩次。
