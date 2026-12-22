@@ -51,7 +51,7 @@
 
 ## 7. `[03-02-S210]` 的偶發失敗
 
-- [ ] 7.1 只改最後一次讀取的等待方式：`await expect.poll(() => savedRecords(page)).toBe(0)`，和同檔 `S69` 相同，產品程式不改。路徑：`e2e/task-management/task-new-create.spec.ts`。驗證：該則加 `--grep "03-02-S210" --repeat-each=20 --retries=0` 全部通過，單獨提交 [@frontend-developer]
+- [x] 7.1 只改最後一次讀取的等待方式：`await expect.poll(() => savedRecords(page)).toBe(0)`，和同檔 `S69` 相同，產品程式不改。路徑：`e2e/task-management/task-new-create.spec.ts`。驗證：該則加 `--grep "03-02-S210" --repeat-each=20 --retries=0` 全部通過，單獨提交 [@frontend-developer]
 
 ## 8. 收尾檢查
 
