@@ -7,21 +7,20 @@ is therefore covered without touching this test. The failure is raised where the
 raise it, under the real service, session and database.
 """
 
-import re
 import uuid
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import Engine, event, select
+from sqlalchemy import Engine, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.dataset_items import DatasetItemSource
 from app.modules.task.models import Task
 from tests.support.dataset_source import ScriptedDatasetSource, item_ids
+from tests.support.failing_writes import failing_commit, writes_of
 from tests.support.publications import (
     FIRST_ROUND,
     ReadyTask,
@@ -38,42 +37,6 @@ from tests.support.publications import (
 from tests.support.task_authz import assert_status
 
 pytestmark = pytest.mark.integration
-
-_WRITE = re.compile(r"\s*(INSERT|UPDATE|DELETE)\b", re.IGNORECASE)
-_TABLE = re.compile(r"\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+\"?(\w+)", re.IGNORECASE)
-
-
-@contextmanager
-def _writes(engine: Engine, *, fail_at: int | None = None) -> Iterator[list[str]]:
-    """Collect the table of every write the app sends; raise instead of the ``fail_at``-th."""
-    seen: list[str] = []
-
-    def before(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
-        if _WRITE.match(statement) is None:
-            return
-        found = _TABLE.match(statement)
-        assert found is not None
-        seen.append(found.group(1))
-        if len(seen) == fail_at:
-            raise RuntimeError("CANARY-lost the connection")
-
-    event.listen(engine, "before_cursor_execute", before)
-    try:
-        yield seen
-    finally:
-        event.remove(engine, "before_cursor_execute", before)
-
-
-@contextmanager
-def _failing_commit(engine: Engine) -> Iterator[None]:
-    def commit(_conn: Any) -> None:
-        raise RuntimeError("CANARY-lost the connection")
-
-    event.listen(engine, "commit", commit)
-    try:
-        yield
-    finally:
-        event.remove(engine, "commit", commit)
 
 
 async def _state(db: AsyncSession, task: ReadyTask) -> tuple[Any, ...]:
@@ -149,7 +112,7 @@ async def test_a_failure_at_any_write_or_at_the_commit_leaves_nothing(
     engine: Engine = app.state.engine.sync_engine
     body = BODIES[step]
     counted = await _prepared(audit_client, audit_db, step)
-    with _writes(engine) as writes:
+    with writes_of(engine) as writes:
         await published(counted, body)
     assert writes == WRITTEN[step]
 
@@ -157,14 +120,14 @@ async def test_a_failure_at_any_write_or_at_the_commit_leaves_nothing(
     before = await _state(audit_db, task)
     key = uuid.uuid4()
     for position in range(1, len(writes) + 1):
-        with _writes(engine, fail_at=position) as reached:
+        with writes_of(engine, fail_at=position) as reached:
             response = await send_publication(task.leader, task.id, body, key=key)
         assert reached == writes[:position]
         assert_status(response, 500, "INTERNAL_ERROR")
         assert "CANARY" not in response.text
         assert await _state(audit_db, task) == before, f"write {position}: {writes[position - 1]}"
 
-    with _writes(engine) as reached, _failing_commit(engine):
+    with writes_of(engine) as reached, failing_commit(engine):
         response = await send_publication(task.leader, task.id, body, key=key)
     assert reached == writes
     assert_status(response, 500, "INTERNAL_ERROR")
