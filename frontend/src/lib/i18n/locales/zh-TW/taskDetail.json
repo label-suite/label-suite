@@ -244,7 +244,8 @@
       "cycles": {
         "inProgress": "第 {{n}} 輪試標（進行中）",
         "sentBack": "第 {{n}} 輪試標（已退回：{{reason}}）",
-        "sentBackPlain": "第 {{n}} 輪試標（已退回）"
+        "sentBackPlain": "第 {{n}} 輪試標（已退回）",
+        "ended": "第 {{n}} 輪試標"
       },
       "emptyDraft": "尚未建立任何試標回合。先建立 R1 再開始追蹤一致性。",
       "empty": "尚未建立任何試標回合。",

@@ -76,7 +76,12 @@ function OverviewContent({ overview, flow }: OverviewContentProps) {
           flow.start(option);
         }}
       />
-      <TrialRoundTable rounds={overview.rounds} emptyKey={model.roundsEmptyKey} />
+      <TrialRoundTable
+        rounds={overview.rounds}
+        cycles={overview.cycles}
+        status={overview.status}
+        emptyKey={model.roundsEmptyKey}
+      />
     </OverviewSection>
   );
 }

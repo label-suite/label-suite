@@ -21,6 +21,7 @@ import type {
   TaskProgressConditionData,
   TaskProgressConditionDataKey,
   TaskRoundAgreementData,
+  TaskRunCycleData,
   TaskRunProgressData,
   TaskTrialRoundData,
 } from "@/api/generated/label-suite.schemas";
@@ -129,6 +130,24 @@ export function roundData(overrides: Partial<TaskTrialRoundData> = {}): TaskTria
     agreement: agreementOf(iaaStatus),
     ...overrides,
   };
+}
+
+/** One cycle, the first and still open by default. */
+export function cycleData(overrides: Partial<TaskRunCycleData> = {}): TaskRunCycleData {
+  return { cycleNo: 1, closedAt: null, closeReason: null, rejectionReason: null, ...overrides };
+}
+
+/** The first cycle, sent back to draft for `rejectionReason`. */
+export function sentBackCycle(
+  rejectionReason: string,
+  overrides: Partial<TaskRunCycleData> = {},
+): TaskRunCycleData {
+  return cycleData({
+    closedAt: "2026-12-23T02:10:00.000Z",
+    closeReason: "returned_to_draft",
+    rejectionReason,
+    ...overrides,
+  });
 }
 
 /** Overrides of one condition: whether it holds and its two numbers. */
@@ -258,7 +277,7 @@ export function waitingOverview(overrides: Partial<TaskOverviewData> = {}): Task
     totalItemCount: 100,
     usedTrialItemCount: 20,
     officialPoolItemCount: 80,
-    cycles: [{ cycleNo: 1, closedAt: null, closeReason: null, rejectionReason: null }],
+    cycles: [cycleData()],
     rounds: [roundData()],
     progress: null,
     publications: [officialOption(), nextRoundOption()],

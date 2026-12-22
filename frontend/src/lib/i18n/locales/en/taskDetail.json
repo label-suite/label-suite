@@ -244,7 +244,8 @@
       "cycles": {
         "inProgress": "Trial cycle {{n}} (in progress)",
         "sentBack": "Trial cycle {{n}} (sent back: {{reason}})",
-        "sentBackPlain": "Trial cycle {{n}} (sent back)"
+        "sentBackPlain": "Trial cycle {{n}} (sent back)",
+        "ended": "Trial cycle {{n}}"
       },
       "emptyDraft": "No trial rounds yet. Create R1 first to start tracking agreement.",
       "empty": "No trial rounds were created.",
