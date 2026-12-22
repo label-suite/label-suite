@@ -49,6 +49,7 @@ __all__ = [
     "SQLITE_WAL_SIZE_LIMIT_BYTES",
     "Base",
     "UtcDateTime",
+    "bulk_write",
     "create_engine",
     "create_sessionmaker",
     "create_sync_engine",
@@ -325,17 +326,28 @@ async def _has_written(session: AsyncSession) -> bool:
     return await session.scalar(text("SELECT pg_current_xact_id_if_assigned()::text")) is not None
 
 
-@asynccontextmanager
-async def _sqlite_read_only(connection: AsyncConnection) -> AsyncIterator[None]:
-    """Refuse every write on the connection inside the block.
+_READ_ONLY = (("PRAGMA query_only = ON", "PRAGMA query_only = OFF"),)
+_BULK_WRITE = (
+    ("PRAGMA temp_store = MEMORY", "PRAGMA temp_store = DEFAULT"),
+    ("PRAGMA cache_size = -16000", "PRAGMA cache_size = -2000"),
+)
+"""16 MB of cache instead of SQLite's own default of 2 MB."""
 
-    ``PRAGMA query_only`` outlives a rollback, so the connection only goes back to the pool
-    once it was turned off again. When turning it on or off fails or is cancelled, whether
-    the driver ran it is unknown, and the connection is thrown away instead.
+
+@asynccontextmanager
+async def _sqlite_settings(
+    connection: AsyncConnection, settings: tuple[tuple[str, str], ...]
+) -> AsyncIterator[None]:
+    """Hold settings of a SQLite connection inside the block; each comes with its opposite.
+
+    They outlive a rollback, so the connection only goes back to the pool once they were
+    turned off again. When turning one on or off fails or is cancelled, whether the driver
+    ran it is unknown, and the connection is thrown away instead.
     """
     opened = False
     try:
-        await connection.exec_driver_sql("PRAGMA query_only = ON")
+        for turn_on, _ in settings:
+            await connection.exec_driver_sql(turn_on)
         opened = True
         yield
     finally:
@@ -343,7 +355,8 @@ async def _sqlite_read_only(connection: AsyncConnection) -> AsyncIterator[None]:
         try:
             # SQLAlchemy has already thrown it away when a statement was cancelled.
             if opened and not connection.invalidated:
-                await connection.exec_driver_sql("PRAGMA query_only = OFF")
+                for _, turn_off in settings:
+                    await connection.exec_driver_sql(turn_off)
                 restored = True
         finally:
             if not restored and not connection.invalidated:
@@ -384,7 +397,7 @@ async def read_snapshot(session: AsyncSession) -> AsyncIterator[None]:
     try:
         if session.get_bind().dialect.name == "sqlite":
             connection = await session.connection()
-            async with _sqlite_read_only(connection):
+            async with _sqlite_settings(connection, _READ_ONLY):
                 await connection.exec_driver_sql("BEGIN")
                 yield
                 await session.flush()
@@ -399,6 +412,32 @@ async def read_snapshot(session: AsyncSession) -> AsyncIterator[None]:
             await session.flush()
     finally:
         await session.rollback()
+
+
+@asynccontextmanager
+async def bulk_write(session: AsyncSession) -> AsyncIterator[None]:
+    """Write very many rows with less work for the disk; opens and ends no transaction.
+
+    Enter it before the first write of the transaction and leave it before the commit. The
+    tables of a sealed dataset have triggers, so SQLite keeps an undo journal per row and
+    writes it to a temporary file; here it stays in memory, as big as one statement's changes
+    to existing pages. Statements must therefore write a row each: one that copies or changes
+    a whole dataset would need memory for all of it. PostgreSQL needs nothing of this.
+
+    Args:
+        session: The session that writes; it must not have written in this transaction yet.
+
+    Yields:
+        Nothing; write through ``session`` inside the block.
+
+    Raises:
+        sqlalchemy.exc.DBAPIError: The database refused a setting.
+    """
+    if session.get_bind().dialect.name != "sqlite":
+        yield
+        return
+    async with _sqlite_settings(await session.connection(), _BULK_WRITE):
+        yield
 
 
 async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
