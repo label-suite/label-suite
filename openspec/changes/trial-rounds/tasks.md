@@ -26,12 +26,12 @@
 
 ## 1. 併入 main
 
-- [ ] 1.1 併入 `origin/main`（規格 PR #1192 已在裡面；#1193 與 #1144 合併了也一起帶進來），解掉字典、ER 與 `scenario-ledger.json` 的衝突。驗證：`cd backend && uv run alembic heads` 只有一個；`pnpm check:er`、`pnpm check:specs`、`pnpm exec openspec validate trial-rounds --strict` 通過；`docs/specs/03-task-management/03-task-detail.mdx` 有 §業務流程「推進試標」 [@backend-developer]
+- [x] 1.1 併入 `origin/main`（規格 PR #1192 已在裡面；#1193 與 #1144 合併了也一起帶進來），解掉字典、ER 與 `scenario-ledger.json` 的衝突。驗證：`cd backend && uv run alembic heads` 只有一個；`pnpm check:er`、`pnpm check:specs`、`pnpm exec openspec validate trial-rounds --strict` 通過；`docs/specs/03-task-management/03-task-detail.mdx` 有 §業務流程「推進試標」 [@backend-developer]
 
 ## 2. 後端：資料表
 
-- [ ] 2.1 `backend/app/modules/task/models/tasks.py` 加 `current_run_cycle_id`，新增一個 revision（接在當時的 head 之後）。先寫失敗的 `backend/tests/integration/test_task_current_cycle_migration.py`：spec database-migration「任務指向目前的發布週期的欄位可升可降」的三個 Scenario。改既有的：`test_annotation_work_schema.py` 拿掉「`task` 沒有這一欄」、`test_annotation_work_migration.py` 與 `test_task_target_agreement_migration.py` 釘住的 head、`backend/tests/integration/conftest.py` 的清理順序。驗證：以上檔案、`tests/integration/test_migrations.py` 與 `tests/unit/test_db_comments.py` 兩輪通過（D6） [@dba]
-- [ ] 2.2 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：這一欄標已落地與 revision；`target_agreement_overrides`、`min_annotators`、`selection_manifest_ref`、`result_payload` 四處和 sd §資料模型異動 相同。驗證：`pnpm check:er && pnpm check:specs` [@dba]
+- [x] 2.1 `backend/app/modules/task/models/tasks.py` 加 `current_run_cycle_id`，新增一個 revision（接在當時的 head 之後）。先寫失敗的 `backend/tests/integration/test_task_current_cycle_migration.py`：spec database-migration「任務指向目前的發布週期的欄位可升可降」的三個 Scenario。改既有的：`test_annotation_work_schema.py` 拿掉「`task` 沒有這一欄」、`test_annotation_work_migration.py` 與 `test_task_target_agreement_migration.py` 釘住的 head、`backend/tests/integration/conftest.py` 的清理順序。驗證：以上檔案、`tests/integration/test_migrations.py` 與 `tests/unit/test_db_comments.py` 兩輪通過（D6） [@dba]
+- [x] 2.2 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：這一欄標已落地與 revision；`target_agreement_overrides`、`min_annotators`、`selection_manifest_ref`、`result_payload` 四處和 sd §資料模型異動 相同。驗證：`pnpm check:er && pnpm check:specs` [@dba]
 
 ## 3. 後端：先交契約（完成後前端就能開始）
 
