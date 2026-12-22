@@ -8,7 +8,7 @@
 
 | #   | 決定                                                                                                               | 理由                                                                                             |
 | :-- | :----------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
-| L1  | 收尾動作不呼叫「檢查」，而是把自己的寫入**交給** `ClosingActionRunner.run`；鎖、寫入、檢查、commit、送出都在它裡面 | 順序寫死在一個地方，呼叫端排不錯；也漏不掉檢查                                                   |
+| L1  | 收尾動作不呼叫「檢查」，而是把自己的寫入**交給** `ClosingActionRunner.run`；鎖、寫入、檢查、commit、送出都在它裡面 | 順序寫死在一個地方；經過 `run` 的動作排不錯，也漏不掉檢查。有沒有經過 `run` 由並行測試與審查守   |
 | L2  | 五種數字只由 `RunProgressReader` 讀，條件清單、完成檢查與結案共用                                                  | 同一個數字有兩份算法，遲早一邊說做完、一邊說沒有                                                 |
 | L3  | 審核那三個數字只有一個接點 `REVIEW_PROGRESS`；現在的答案是「待審核＝已提交、爭議 0、例外 0」                       | 審核紀錄還不存在，所以每一筆已提交的都還在等審核，也不可能有爭議。這是事實，不是暫代值           |
 | L4  | 本單建 `task_annotation_exclusion`，照字典的五欄；只讀不寫                                                         | #770 直接寫入，不必再改同一張表                                                                  |
@@ -24,7 +24,7 @@
 
 | 層          | 檔案                                                                                | 狀態 | 做什麼                                                                                                                                        |
 | :---------- | :---------------------------------------------------------------------------------- | :--- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| 值型別      | `closing.py`                                                                        | 新增 | `ClosingAction`、`LockedRun`、`ClosingWrite`                                                                                                  |
+| 值型別      | `closing.py`                                                                        | 新增 | `ClosingAction`、`LockedRun`、`Replayed`                                                                                                      |
 | 純函式      | `run_progress.py`                                                                   | 新增 | `RunProgress`、`ReviewCounts`，以及試標完成與結案兩份條件清單                                                                                 |
 | 純函式      | `round_agreement.py`                                                                | 新增 | 一個回合每種輸出類型達不達標、整個回合的結果                                                                                                  |
 | Service     | `service/closing_actions.py`                                                        | 新增 | `ClosingActionRunner`，擁有收尾動作的交易                                                                                                     |
@@ -42,7 +42,8 @@
 | Model       | `models/exclusions.py`                                                              | 新增 | `TaskAnnotationExclusion`                                                                                                                     |
 | Schemas     | `schemas/lifecycle.py`（新增）、`schemas/overview.py`（修改）                       | —    | 見 `api-contract.md`                                                                                                                          |
 | Router      | `router/lifecycle.py`                                                               | 新增 | 兩個端點                                                                                                                                      |
-| 錯誤        | `errors.py`、`service/problems.py`                                                  | 修改 | 兩個錯誤碼與條件的固定訊息                                                                                                                    |
+| 錯誤        | `errors.py`、`service/problems.py`、`task_create_rules.py`                          | 修改 | 兩個錯誤碼與條件的固定訊息；`CreateProblem.code` 是 `Literal`，新的規則代碼要加一組 `ClosureProblemCode` 進去，否則 `mypy` 不過               |
+| 訊息        | `backend/app/i18n/zh-TW/messages.json`、`backend/app/i18n/en/messages.json`         | 修改 | 兩個錯誤碼的訊息，兩種語言的鍵要一致                                                                                                          |
 | core        | `core/audit_registry.py`                                                            | 修改 | 三個原因碼                                                                                                                                    |
 | 沿用        | `lock_task`、`StatusChangeWriter`、`IaaScheduleService`、`TASK_LEADER_ONLY`         | 不改 | 鎖、轉換加一筆紀錄、排入／重試／送出、第 4 步條件                                                                                             |
 | 沿用 `core` | `require_permission`、`AuditRecorder`、`is_write_conflict`、`Clock`、`QUEUE_ERRORS` | 不改 | 已搜過 `app/core/` 與 `app/modules/task/`：沒有名額的合計、達標判定或收尾動作可以沿用；`workload.py` 數的是一位成員的工作，不是一次執行的進度 |
@@ -63,7 +64,7 @@ classDiagram
   }
   class ClosingActionRunner {
     <<service>>
-    +run(action ClosingAction, write Callable) T
+    +run(action ClosingAction, write Callable, replay Callable | None) T
   }
   class RoundCompletion {
     <<service>>
@@ -150,32 +151,37 @@ class LockedRun:               # 只有 ClosingActionRunner 會建立
     now: datetime
 
 @dataclass(frozen=True, slots=True)
-class ClosingWrite[T]:
+class Replayed[T]:             # 這個動作先前已經成立
     value: T
-    changed: bool = True       # False：重送，什麼都沒寫
 
 class ClosingActionRunner:
     async def run[T](
-        self, action: ClosingAction,
-        write: Callable[[LockedRun], Awaitable[ClosingWrite[T]]],
+        self,
+        action: ClosingAction,
+        write: Callable[[LockedRun], Awaitable[T]],
+        *,
+        replay: Callable[[uuid.UUID], Awaitable[Replayed[T] | None]] | None = None,
     ) -> T: ...
 ```
 
 `run` 擁有交易。每一步都是新的一句 SQL，所以等鎖期間別人確認的寫入都看得到。
 
-| 順序 | 做什麼                                                                                                    | 不成立時                                                                   |
-| ---: | :-------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
-|    1 | `lock_task(task_id, None, now)`                                                                           | `404`                                                                      |
-|    2 | 讀這個人在 `task_role` 的有效成員資格                                                                     | `explain_refusal(role=…)`：`404` 或 `403`                                  |
-|    3 | 讀任務狀態與目前這一輪；`run_id` 必須是**正在進行**的那一次執行（試標中的最新回合，或正式標記中的那一次） | 丟 `action.stale`                                                          |
-|    4 | `await write(locked)`：呼叫端寫自己的結果                                                                 | 例外 → 整筆 rollback、原樣往上；`changed=False` → rollback、直接回 `value` |
-|    5 | 試標才做：`RoundCompletion.complete_if_ready(locked)`                                                     | 讀不到數字 → 例外，收尾動作也不成立                                        |
-|    6 | commit                                                                                                    | `is_write_conflict` → `action.stale`；其他原樣往上                         |
-|    7 | 有完成時：`dispatch(ticket)`，再呼叫 `after_round_completed`                                              | 只記 log，不影響已經成立的結果                                             |
+| 順序 | 做什麼                                                                                                    | 不成立時                                                                                                              |
+| ---: | :-------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+|    1 | `lock_task(task_id, None, now)`                                                                           | `404`                                                                                                                 |
+|    2 | 讀這個人在 `task_role` 的有效成員資格                                                                     | `explain_refusal(role=…)`：`404` 或 `403`                                                                             |
+|    3 | 有給 `replay` 才做：`await replay(membership_id)`，查這個動作是不是已經成立過                             | 查到 → rollback、直接回原結果，**不寫、不檢查、不送出**；同一個識別而內容不同 → 呼叫端丟自己的衝突錯誤；查不到 → 往下 |
+|    4 | 讀任務狀態與目前這一輪；`run_id` 必須是**正在進行**的那一次執行（試標中的最新回合，或正式標記中的那一次） | 丟 `action.stale`                                                                                                     |
+|    5 | `await write(locked)`：呼叫端寫自己的結果                                                                 | 例外 → 整筆 rollback、原樣往上                                                                                        |
+|    6 | 試標才做：`RoundCompletion.complete_if_ready(locked)`                                                     | 讀不到數字 → 例外，收尾動作也不成立                                                                                   |
+|    7 | commit                                                                                                    | `is_write_conflict` → `action.stale`；其他原樣往上                                                                    |
+|    8 | 有完成時：`dispatch(ticket)`，再呼叫 `after_round_completed`                                              | 只記 log，不影響已經成立的結果                                                                                        |
 
-第 3 步同時擋下「結案之後才排除」「回合結束之後才送審」這一類遲到的動作，呼叫端不必各寫一次。
+`replay` 一定要在第 4 步之前：讓回合結束的那一個動作，做完之後那次執行就不再是進行中，回應弄丟而重送時，先比對狀態只會得到 `stale`，拿不到 04-02 §跨回合、凍結與併發 第 7、8 條要的原結果。`replay` 只讀；確認過成員資格之後才查，所以失去資格的人拿不到。有「同內容回原結果」規則的動作（仲裁、例外收尾）**必須**給它。
 
-`complete_if_ready` 在第 5 步做的事，全部在同一個交易：
+第 4 步擋下「結案之後才排除」「回合結束之後才送審」這一類**新的、遲到的**動作，呼叫端不必各寫一次。
+
+`complete_if_ready` 在第 6 步做的事，全部在同一個交易：
 
 1. `RunProgressReader.read` → `trial_conditions`；有一列不成立就回 `None`
 2. `UPDATE task_trial_round SET completed_at = :now WHERE id = :round AND completed_at IS NULL`，影響 0 列是資料不一致，丟例外
@@ -184,38 +190,46 @@ class ClosingActionRunner:
 
 **觸發者**是第 2 步讀到的成員資格：審核員送出記他的審核員那一列，仲裁者也是審核員那一列，專案負責人裁定、收尾或排除記他的專案負責人那一列。同一個人有兩個角色時，記動手的那一個。
 
-### 呼叫端排錯順序時，什麼會失敗
+### 順序由什麼守住
 
-| 錯法                         | 擋在哪裡                                                                                                        |
-| :--------------------------- | :-------------------------------------------------------------------------------------------------------------- |
-| 沒鎖就寫                     | 寫收尾結果的 repository 方法第一個參數一律是 `LockedRun`；拿不出來，`mypy --strict` 就不過                      |
-| 自己造一個 `LockedRun`       | `tests/lint/test_closing_actions.py`：`LockedRun(` 只能出現在 `service/closing_actions.py`；附一個會失敗的反例  |
-| 寫了卻忘記檢查，或先檢查再寫 | 做不到：檢查不公開，只有 `run` 會呼叫，而且在 `write` 之後                                                      |
-| 在 `write` 裡自己 commit     | `run` 在 `write` 前後比對 session 的交易是同一個，不同就丟例外；有單元測試                                      |
-| 新的收尾動作沒有驗真的並行   | `tests/support/closing.py` 的 `assert_two_last_actions_complete_once(first, second)`，#770、#780、#781 各跑一次 |
+| 錯法                                                       | 誰擋得住                                                                                                                         |
+| :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
+| 經過 `run`，卻先檢查再寫、忘記檢查、先送出再 commit        | **做不到**：順序在 `run` 裡，檢查不公開                                                                                          |
+| 自己造一個 `LockedRun`                                     | **靜態檢查**：`tests/lint/test_closing_actions.py` 規定 `LockedRun(` 只能出現在 `service/closing_actions.py`，附一個會失敗的反例 |
+| 呼叫照規矩寫的 repository 方法，卻沒有鎖                   | **型別**：那個方法的第一個參數是 `LockedRun`，拿不出來 `mypy --strict` 就不過                                                    |
+| 在 `write` 裡自己 commit                                   | **執行時**：`run` 在 `write` 前後比對 session 的交易是同一個，不同就丟例外；有單元測試                                           |
+| 新的 repository 方法**沒有**收 `LockedRun`，整個繞過 `run` | 型別與靜態檢查都看不到。只有共用的並行測試與審查                                                                                 |
+| 該給 `replay` 而沒給，或 `replay` 裡寫了東西               | 同上                                                                                                                             |
+
+所以 `tests/support/closing.py` 的 `assert_two_last_actions_complete_once(first, second)` 是 #770、#780、#781 三張單**必跑**的測試，寫進它們的移交：每一種新的收尾動作，以真的端點跑「兩個人同時做完最後兩筆，恰好轉換一次、恰好一份工作」；有 `replay` 的再跑 `assert_last_action_replays(action)`：做完最後一筆、同樣內容再送一次，得到原結果，狀態紀錄與工作都沒有多。審查另外核對新的寫入有沒有收 `LockedRun`。
 
 本單用測試裡的收尾動作（寫入排除）驗整條路；另有一個對照測試在 PostgreSQL 上故意先寫再鎖，證明任務真的會停在試標中，上面的規則不是多餘的。
 
 ```python
 # #780 之後的樣子
-async def write(locked: LockedRun) -> ClosingWrite[ReviewData]:
-    return ClosingWrite(await self._reviews.submit(locked, assignment_id, decisions))
+async def replay(membership_id: uuid.UUID) -> Replayed[ReviewData] | None:
+    return await self._reviews.find_same(run_id, assignment_id, membership_id, digest)
+
+async def write(locked: LockedRun) -> ReviewData:
+    return await self._reviews.submit(locked, assignment_id, decisions)
 
 data = await runner.run(
-    ClosingAction(task_id, run_id, principal, "reviewer", ReviewStateChangedError), write
+    ClosingAction(task_id, run_id, principal, "reviewer", ReviewStateChangedError),
+    write,
+    replay=replay,
 )
 ```
 
 ### 送出失敗，或行程中斷
 
-| 什麼時候                        | 留下什麼                                | 之後                                                                                       |
-| :------------------------------ | :-------------------------------------- | :----------------------------------------------------------------------------------------- |
-| commit 之前任何地方中斷         | 什麼都沒有                              | 那個人再做一次                                                                             |
-| commit 時斷線                   | 不知道有沒有成立                        | `500`；重新讀取就知道。再做一次時，已經成立的會因為第 3 步或呼叫端自己的重送規則而不重複   |
-| commit 之後、送出之前行程被關掉 | 等待 IAA 確認、回合待算、工作 `pending` | 沒有人會送。每日收尾把滿一小時的工作記為算失敗，負責人再重試；最久約一天。期間仍可退回草稿 |
-| 佇列連不上                      | `dispatch` 立刻把工作與回合記為算失敗   | 負責人按重試                                                                               |
-| 佇列與資料庫都連不上            | 工作 `pending`，一行 `ERROR`            | 同第三列                                                                                   |
-| 送出時丟沒預期的例外            | `run` 接住、只記型別                    | 同第三列。收尾動作已經成立，不得回錯誤                                                     |
+| 什麼時候                        | 留下什麼                                | 之後                                                                                                                      |
+| :------------------------------ | :-------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| commit 之前任何地方中斷         | 什麼都沒有                              | 那個人再做一次                                                                                                            |
+| commit 時斷線                   | 不知道有沒有成立                        | `500`；重新讀取就知道。再做一次時，已經成立的由 `replay` 回原結果；沒有給 `replay` 的動作得到 `stale`，兩種都不會寫第二次 |
+| commit 之後、送出之前行程被關掉 | 等待 IAA 確認、回合待算、工作 `pending` | 沒有人會送。每日收尾把滿一小時的工作記為算失敗，負責人再重試；最久約一天。期間仍可退回草稿                                |
+| 佇列連不上                      | `dispatch` 立刻把工作與回合記為算失敗   | 負責人按重試                                                                                                              |
+| 佇列與資料庫都連不上            | 工作 `pending`，一行 `ERROR`            | 同第三列                                                                                                                  |
+| 送出時丟沒預期的例外            | `run` 接住、只記型別                    | 同第三列。收尾動作已經成立，不得回錯誤                                                                                    |
 
 不加「補送」的排程：#767 已選定「算失敗加人工重試」，補送會多一條路要防重複。
 
@@ -237,7 +251,7 @@ class RunProgress:
 ```
 
 - **名額**由 `slot_counts` 一句 SQL 數完：名額 `LEFT JOIN` 排除、`LEFT JOIN` 已提交的紀錄，以 `CASE` 依 03-03 §未指派的標記作業 第 11 條的順序分類（已排除 → 已提交 → 未指派 → 還沒送出）。兩個 `JOIN` 都有唯一限制，一個名額只會有一列。
-- **審核**由 `REVIEW_PROGRESS.counts(db, task_id, run_id, submitted)` 回三個數。
+- **審核**由 `REVIEW_PROGRESS.counts(db, task_id, run_id, submitted)` 回三個數，**一定在 `slot_counts` 之後讀**。兩句之間可能有人提交：先數名額，那一筆已經算在「還沒送出」，不會轉換；倒過來會變成「沒有待審核、也全部送出」，提早轉換。有測試固定這個順序。
 - **範圍**是一次執行，所以 R2 不看 R1，試標與正式標記的例外也不會相加。
 - **讀不到不是 0**：一次執行一定有名額。沒有目前的執行，或一個名額都沒有時，`read` 回 `None`；條件清單把那幾列標成沒滿足、數字是 `null`，完成檢查則丟例外。資料庫錯誤原樣往上。
 
@@ -256,9 +270,19 @@ class RunProgress:
 
 ### #780、#781 怎麼接
 
-`REVIEW_PROGRESS: ReviewProgressReader` 是 `service/run_progress_reader.py` 的模組層常數，寫法同 `TASK_WORKLOAD`。#780 建了審核表就換成自己的實作並回真的待審核個數；#781 補上爭議與例外。條件、概覽、完成檢查與結案都不必改。實作要守三件事，由共用的契約測試檢查：
+`REVIEW_PROGRESS: ReviewProgressReader` 是 `service/run_progress_reader.py` 的模組層常數，寫法同 `TASK_WORKLOAD`。條件、概覽、完成檢查與結案都不必改。
 
-- `pending_review + disputed ≤ submitted`；兩個都是 0 代表每一個單位都已定稿
+| 單   | 在同一張 PR 裡要回報的                                                                                                                                                          |
+| :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| #780 | **每一個還沒定稿的單位**：沒有審核提交的算 `pending_review`；審核提交裡有修正、無法裁決，或通過但改過答案的，算 `disputed`。`exceptions` 仍是 0，因為還沒有人能裁定「兩者皆非」 |
+| #781 | 仲裁與例外收尾之後的變化：爭議項全部解決的單位離開 `disputed`；裁定「兩者皆非」、還沒收尾的項目算 `exceptions`，它的單位仍在 `disputed`                                         |
+
+#780 不能只回報待審核、把爭議留給 #781：那樣有爭議的單位兩邊都不算，試標會帶著沒解決的爭議提早結束。中間那段時間有爭議的試標會停在試標中，直到 #781，這是對的結果。
+
+實作要守的事，由共用的契約測試檢查：
+
+- 有一個還沒解決的爭議時，`pending_review + disputed` **永遠不是 0**；兩個都是 0 代表每一個單位都已定稿
+- 沒有人同時提交時，`pending_review + disputed ≤ submitted`
 - 不數已排除的名額，也不數草稿
 - 只讀、只有個數，不回傳是誰或哪一筆
 
@@ -319,23 +343,36 @@ stateDiagram-v2
 
 全部由 `lock_task` 的 `UPDATE task SET updated_at … WHERE id AND archived_at IS NULL …` 決定誰先。PostgreSQL 等的是那一列的鎖，等到之後的每一句 SQL 都看得到前一個人確認的結果（READ COMMITTED）；SQLite 等的是整個檔案的寫入鎖，最多 5 秒。等不到、死結與序列化失敗由 `is_write_conflict` 轉成 `409`。
 
-| 同時發生                 | 後到的那一個在哪一句發現                                                      | 結果                                                                                                           |
-| :----------------------- | :---------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------- |
-| 兩位審核員做完最後兩筆   | 鎖住之後、自己寫完之後的 `slot_counts` 與 `counts`                            | 先到的看到還差一筆，不轉換；後到的看到全部做完，轉換一次、一份工作                                             |
-| 完成檢查與停用、移除成員 | 停用在先：第 2 步讀成員資格，或第 5 步數到未指派的名額                        | 被停用的人收尾不成立；多出來的未指派擋住轉換                                                                   |
-|                          | 完成在先：`release_unsubmitted` 的條件                                        | 每個名額都已提交或排除，沒有東西可退                                                                           |
-| 標記員提交與完成檢查     | 提交照 #772 的順序也先鎖任務                                                  | 提交在先就多一個待審核；完成在先代表沒有未提交的名額                                                           |
-| 退回草稿與發布           | 發布在先：退回讀到的狀態與回合                                                | `409`                                                                                                          |
-|                          | 退回在先：發布讀到的狀態是草稿、沒有目前這一輪                                | `409`。跨輪的舊分頁由發布的 `cycleNo` 擋下                                                                     |
-| 重試與重試               | `latest_ended_round`，再由 `UPDATE … WHERE iaa_computation_status = 'failed'` | 只有一個改到 1 列；另一個 `409`                                                                                |
-| 重試與背景計算、每日收尾 | 同上一句的條件                                                                | 只有算失敗的回合能重試；過期的工作改不到新的狀態。沿用 #767 的鎖順序：重試先改回合、再新增工作，不等舊的工作列 |
-| 重試與退回               | 兩個都先鎖任務                                                                | 先後都成立；工作照常算完，結果留在舊的那一輪                                                                   |
-| 標記完成與排除           | 完成在先：`run` 的第 3 步                                                     | 排除被擋下，不會改到已經結案的分母                                                                             |
-|                          | 排除在先：完成讀到的 `slot_counts`                                            | 用排除之後的數字判斷                                                                                           |
-| 兩次退回、兩次完成       | 鎖住後的狀態                                                                  | 後到的 `409`                                                                                                   |
+| 同時發生                 | 後到的那一個在哪一句發現                                                                    | 結果                                                                                                           |
+| :----------------------- | :------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------- |
+| 兩位審核員做完最後兩筆   | 鎖住之後、自己寫完之後的 `slot_counts` 與 `counts`                                          | 先到的看到還差一筆，不轉換；後到的看到全部做完，轉換一次、一份工作                                             |
+| 完成檢查與停用、移除成員 | 停用在先：第 2 步讀成員資格，或第 6 步數到未指派的名額                                      | 被停用的人收尾不成立；多出來的未指派擋住轉換                                                                   |
+|                          | 完成在先：`release_unsubmitted` 的條件                                                      | 每個名額都已提交或排除，沒有東西可退                                                                           |
+| 標記員提交與完成檢查     | 不在鎖上相遇：提交**不鎖任務**，依序是自己的 `task_membership`、名額、作答紀錄（#772 SD-2） | 見下方「提交不鎖任務為什麼安全」                                                                               |
+| 退回草稿與發布           | 發布在先：退回讀到的狀態與回合                                                              | `409`                                                                                                          |
+|                          | 退回在先：發布讀到的狀態是草稿、沒有目前這一輪                                              | `409`。跨輪的舊分頁由發布的 `cycleNo` 擋下                                                                     |
+| 重試與重試               | `latest_ended_round`，再由 `UPDATE … WHERE iaa_computation_status = 'failed'`               | 只有一個改到 1 列；另一個 `409`                                                                                |
+| 重試與背景計算、每日收尾 | 同上一句的條件                                                                              | 只有算失敗的回合能重試；過期的工作改不到新的狀態。沿用 #767 的鎖順序：重試先改回合、再新增工作，不等舊的工作列 |
+| 重試與退回               | 兩個都先鎖任務                                                                              | 先後都成立；工作照常算完，結果留在舊的那一輪                                                                   |
+| 標記完成與排除           | 完成在先：`run` 的第 4 步                                                                   | 排除被擋下，不會改到已經結案的分母                                                                             |
+|                          | 排除在先：完成讀到的 `slot_counts`                                                          | 用排除之後的數字判斷                                                                                           |
+| 兩次退回、兩次完成       | 鎖住後的狀態                                                                                | 後到的 `409`                                                                                                   |
 
 - `task_run_cycle` 的 `UPDATE … WHERE closed_at IS NULL` 與回合的 `WHERE completed_at IS NULL` 是第二道：持有鎖時不會改到 0 列，改到就是有人繞過，丟例外。
 - 鎖的順序接在既有的後面：`task` → `task_membership` → 名額 → 作答與審核 → `task_run_cycle`／`task_trial_round` → `submission`（只新增）。背景計算是 `submission` → 回合，只碰已經存在的工作，和這裡新增的那一份不會互相等待。
+
+**提交不鎖任務為什麼安全**：還沒 commit 的提交在完成檢查眼裡就是「還沒送出」，所以那一次不會轉換。提交一定讓「還沒送出」少一筆、「待審核」多一筆，不會讓五條由不滿足變成滿足，因此提交之後也不必檢查。
+
+| 時間 | 標記員提交最後一筆                        | 審核員做完手上最後一個單位                               |
+| ---: | :---------------------------------------- | :------------------------------------------------------- |
+|    1 | 鎖自己的成員列與名額，寫紀錄，還沒 commit |                                                          |
+|    2 |                                           | 鎖任務、寫審核、數名額：還有 1 筆沒送出 → 不轉換，commit |
+|    3 | commit → 多一個待審核                     |                                                          |
+|    4 |                                           | 審完那一個單位時再檢查一次，這時才轉換                   |
+
+- 第 3 步發生在第 2 步數名額與數審核之間時，名額那一句已經看到 1 筆沒送出，一樣不轉換（順序見 §一處讀、三處用）。
+- 反過來，回合已經完成時沒有未送出的名額，也就沒有東西可以提交。排除是唯一可能搶同一個名額的：#770 寫排除之前要先 `SELECT … FOR UPDATE` 那個名額、確認它仍未指派；提交只收受派者是自己的名額，兩個不會都成立。
+- 不會死結：完成檢查只**讀**名額與作答，不拿它們的列鎖；停用成員照 `task` → 成員列 → 名額，和提交的順序一致。SQLite 只有一個寫入者，提交與收尾整筆先後執行。
 
 ### 封存草稿
 
@@ -360,13 +397,14 @@ stateDiagram-v2
 - 退回原因每次都給；「表上有兩輪以上才顯示」是畫面的規則，兩種角色本來就都讀得到。
 - **達標**：`round_agreement(output_types, result, targets)`，輸出類型依那一輪凍結的設定排序，門檻取自回合的快照。
 
-| 項目                   | 規則                                                                                                                                   |
-| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------- |
-| 一種輸出類型           | 有數值也有門檻才有達不達標：`value >= threshold`，比原始數值、不先四捨五入                                                             |
-| `status`               | 發布時留存的指標是空的（沒有自動指標）：`not_measured`；有指標、有數值：`computed`；有指標、沒有數值或結果裡沒有這一種：`uncomputable` |
-| 達標數／有門檻的型別數 | 無法計算的不算達標、仍算在分母；沒有門檻的都不算                                                                                       |
-| 回合的結果             | 分母大於 0 而且全部達標：`passed`；任一種有數值而低於門檻：`failed`；其餘 `undetermined`                                               |
-| 標準差                 | 結果裡有 `std` 就照給，沒有就 `null`；由 #784 寫入                                                                                     |
+| 項目                   | 規則                                                                                                                                                                                                                 |
+| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 一種輸出類型           | 有數值也有門檻才有達不達標：`value >= threshold`，比原始數值、不先四捨五入                                                                                                                                           |
+| `status`               | 發布時留存的指標是空的（沒有自動指標）：`not_measured`；有指標、有數值：`computed`；有指標、沒有數值或結果裡沒有這一種：`uncomputable`                                                                               |
+| 達標數／有門檻的型別數 | 無法計算的不算達標、仍算在分母；沒有門檻的都不算                                                                                                                                                                     |
+| 回合的結果             | 分母大於 0 而且全部達標：`passed`；任一種有數值而低於門檻：`failed`；其餘 `undetermined`                                                                                                                             |
+| 標準差                 | 結果裡有 `std` 就照給，沒有就 `null`；由 #784 寫入                                                                                                                                                                   |
+| 快照裡沒有這種輸出類型 | **丟例外**（`LookupError`，讀取是 `500`）。發布一定替每一種寫一筆，沒有就是資料壞了；不得當成沒有門檻、寫成「無法判定」。鍵在、值是空的才是「沒有指標」或「沒有門檻」。測試與 e2e 的準備方式因此要寫真的輸出類型的鍵 |
 
 05-02 之後要的徽章、逐型門檻與結果都呼叫這個函式。它不讀資料庫，跨模組的公開函式等 05-02 的單需要時再加。
 
@@ -407,11 +445,16 @@ sequenceDiagram
   participant P as RoundCompletion
   participant DB
   participant Q as 佇列 scoring
-  C->>R: run(action, write)
-  R->>DB: 鎖住任務；讀成員資格、狀態、目前這一輪
+  C->>R: run(action, write, replay)
+  R->>DB: 鎖住任務；讀成員資格
+  opt 呼叫端給了 replay，而且查到已經成立
+    R->>DB: ROLLBACK
+    R-->>C: 原結果（不寫、不檢查、不送出）
+  end
+  R->>DB: 讀狀態、目前這一輪；不符就丟 stale
   R->>C: write(locked)
   C->>DB: 寫自己的結果
-  C-->>R: ClosingWrite(value)
+  C-->>R: value
   R->>P: complete_if_ready(locked)
   P->>DB: slot_counts、counts
   alt 還有一條沒滿足
@@ -543,7 +586,7 @@ sequenceDiagram
 | `set-pool`、`add-members` 等其餘指令 | 不動                                                                                                      |
 | 新增 `submit-work --count`           | 把目前這一次執行的前幾個名額寫成已提交，用來看剩餘數與待審核                                              |
 | 新增 `exclude-work`                  | 把還沒提交的名額寫成已排除。全部排除的正式標記，五條都由**真的資料**成立，瀏覽器才按得到「標記完成」      |
-| 後端 `tests/support/trial_rounds.py` | `add_trial_round` 補寫名額；`close_current_cycle` 改走 service                                            |
+| 後端 `tests/support/trial_rounds.py` | `add_trial_round` 補寫名額與快照裡每一種輸出類型的鍵；`close_current_cycle` 改走 service                  |
 | 審核、爭議、例外的個數               | 後端測試以建構子傳入固定數字的 `ReviewProgressReader`。**不加環境變數開關**，正式程式沒有任何路徑換得掉它 |
 
 **準備指令不能在測試以外執行**，三道：
@@ -594,13 +637,13 @@ sequenceDiagram
 
 `ClosingActionRunner` 不在 `core`，但 #770、#780、#781 都會用，同樣寫明：
 
-| 項目           | `ClosingActionRunner.run`                                                                                                                                                         |
-| :------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 例外歸哪一類   | `404`、`403` 與 `action.stale` 是使用者可以修正的拒絕。`write` 丟的例外原樣往上，歸哪一類由呼叫端的錯誤型別決定。讀不到數字、改到 0 列、`write` 裡自己 commit 都是程式錯誤，`500` |
-| 同步或 async   | async，會等任務的鎖。`write` 不得做網路呼叫。行程內執行背景工作時（本機、e2e），最後一步會等到算完                                                                                |
-| 失敗後誰負責   | commit 之前由 `run` rollback，呼叫端不必清理。commit 之後的失敗由 #767 的收尾與人工重試處理                                                                                       |
-| 生命週期與邊界 | 一個請求一個 runner，用請求的 session；`LockedRun` 只在 `write` 執行期間有效，不得保存或傳到別的 session。worker 不能用                                                           |
-| 下一個呼叫者   | #780 送出審核；之後 #781 仲裁與例外收尾、#770 排除與負責人裁定                                                                                                                    |
+| 項目           | `ClosingActionRunner.run`                                                                                                                                                                     |
+| :------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 例外歸哪一類   | `404`、`403` 與 `action.stale` 是使用者可以修正的拒絕。`write` 與 `replay` 丟的例外原樣往上，歸哪一類由呼叫端的錯誤型別決定。讀不到數字、改到 0 列、`write` 裡自己 commit 都是程式錯誤，`500` |
+| 同步或 async   | async，會等任務的鎖。`write` 與 `replay` 不得做網路呼叫，`replay` 不得寫入。行程內執行背景工作時（本機、e2e），最後一步會等到算完                                                             |
+| 失敗後誰負責   | commit 之前由 `run` rollback，呼叫端不必清理。commit 之後的失敗由 #767 的收尾與人工重試處理                                                                                                   |
+| 生命週期與邊界 | 一個請求一個 runner，用請求的 session；`LockedRun` 只在 `write` 執行期間有效，不得保存或傳到別的 session。worker 不能用                                                                       |
+| 下一個呼叫者   | #780 送出審核；之後 #781 仲裁與例外收尾、#770 排除與負責人裁定                                                                                                                                |
 
 ## 權限檢查點
 

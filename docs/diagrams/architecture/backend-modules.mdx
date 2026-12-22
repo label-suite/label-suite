@@ -3668,13 +3668,14 @@ sequenceDiagram
 
 本節是規劃，實作後依程式校正。試標做完時系統自動把任務轉成「等待 IAA 確認」，專案負責人退回草稿、重試計算與標記完成。兩個端點：`createTaskCycleClosure`（`POST /tasks/{taskId}/task-cycle-closures`，以 `kind` 區分退回草稿與標記完成）與 `createTaskIaaRetry`（`POST /tasks/{taskId}/task-iaa-retries`）；條件清單與回合的 IAA 加在既有的 `getTaskOverview`。
 
-- **收尾動作的入口**：審核送出、仲裁、例外收尾、排除與負責人裁定，都把自己的寫入交給 `ClosingActionRunner.run(action, write)`，不自己上鎖、不自己檢查。`run` 擁有交易，順序固定：鎖住任務 → 確認動手的角色仍有效 → 確認 `run_id` 是正在進行的那一次執行 → 呼叫 `write` → 檢查完成條件 → commit → 送出計算。先鎖再寫、寫完才檢查，兩個人同時做完最後兩筆時才看得到對方的結果。
-- **順序錯不了**：寫收尾結果的 repository 方法第一個參數是 `LockedRun`，只有 `run` 建得出來（`tests/lint` 檢查）；完成檢查不公開。
+- **收尾動作的入口**：審核送出、仲裁、例外收尾、排除與負責人裁定，都把自己的寫入交給 `ClosingActionRunner.run(action, write, replay=None)`，不自己上鎖、不自己檢查。`run` 擁有交易，順序固定：鎖住任務 → 確認動手的角色仍有效 → 有給 `replay` 時查這個動作是不是已經成立過，是就 rollback 並回原結果 → 確認 `run_id` 是正在進行的那一次執行 → 呼叫 `write` → 檢查完成條件 → commit → 送出計算。先鎖再寫、寫完才檢查，兩個人同時做完最後兩筆時才看得到對方的結果。
+- **順序由什麼守住**：經過 `run` 的動作排不錯，完成檢查也不公開；寫收尾結果的 repository 方法第一個參數是 `LockedRun`，`tests/lint` 規定只有 `run` 所在的檔案能建立它。新的寫入整個繞過 `run` 時型別與靜態檢查看不到，只有共用的並行測試（`tests/support/closing.py`，每一種收尾動作必跑）與審查擋得住。
 - **自動轉換**：五條都滿足時，回合的完成時間、狀態、一筆操作者是系統的紀錄與一份計算工作，和收尾動作在同一個交易成立。計算工作的觸發成員是動手的那一列成員資格。送出在 commit 之後，送不出去照 [§試標 IAA 計算](#試標-iaa-計算) 記為算失敗；行程在送出之前中斷時由每日收尾記為算失敗，再由專案負責人重試。
 - **五種數字只有一處**：`RunProgressReader.read` 讀未指派、未送出、待審核、爭議中與例外，概覽、完成檢查與標記完成共用；範圍是一次執行。名額以一句 SQL 數完，依「已排除、已提交、未指派、未送出」的順序分類。讀不到時回 `None`，不當成 0。
-- **審核的接點**：待審核、爭議中與例外由模組層常數 `REVIEW_PROGRESS` 提供。審核紀錄還不存在時，已提交的都是待審核、爭議與例外是 0；審核與仲裁的功能換掉這一個常數，其餘不改。
+- **審核的接點**：待審核、爭議中與例外由模組層常數 `REVIEW_PROGRESS` 提供。審核紀錄還不存在時，已提交的都是待審核、爭議與例外是 0；審核的功能換掉這一個常數時，要在同一個 change 回報**每一個**還沒定稿的單位，包含爭議中的；仲裁的功能再補上裁定與例外收尾之後的變化。審核的個數一定在名額之後讀，中間有人提交時才不會提早轉換。
+- **提交不鎖任務**：標記員提交照 [§已知限制](#已知限制) 的順序鎖成員列與名額。還沒 commit 的提交算「還沒送出」，所以完成檢查不會因此提早轉換；提交之後也不必檢查。
 - **三個動作**：都用發布的那一把鎖，都帶畫面上看到的輪與回合，對不上回 `409`，沒有重送鍵。退回草稿只看狀態；標記完成一次列出全部沒滿足的條件；重試只收最新一個已結束而且算失敗的回合，不改任務狀態、不寫狀態紀錄。
-- **達標**：`round_agreement` 是純函式，門檻取自回合發布時的快照，不看輸出類型的名稱；分析詳情沿用同一個。
+- **達標**：`round_agreement` 是純函式，門檻取自回合發布時的快照，不看輸出類型的名稱；快照裡沒有這種輸出類型是資料壞了，丟例外；分析詳情沿用同一個。
 - **發布多比對一個編號**：`createTaskPublication` 加必填、可空的 `cycleNo`，和 `latestRoundNo` 一起比對，停在前一輪的舊畫面不會發布到新的一輪。
 - **答案隔離**：完成檢查與結案只讀有沒有提交、有沒有定稿與個數，不讀作答；`progress` 只給專案負責人，IAA 與退回原因只給專案負責人與審核員；標記員在讀 body 與條件之前就被拒絕。
 
@@ -3686,7 +3687,7 @@ sequenceDiagram
 | Service | `service/lifecycle.py` | `TaskLifecycleService`：退回草稿、標記完成、重試，擁有各自的交易 |
 | Service | `service/run_progress_reader.py` | `RunProgressReader`、`ReviewProgressReader`（Protocol）與 `REVIEW_PROGRESS` |
 | 純函式 | `run_progress.py`、`round_agreement.py` | 試標完成與結案的條件清單；達標判定 |
-| 值型別 | `closing.py` | `ClosingAction`、`LockedRun`、`ClosingWrite` |
+| 值型別 | `closing.py` | `ClosingAction`、`LockedRun`、`Replayed` |
 | Repository | `repository/run_progress.py` | `slot_counts`、`end_round`、`close_cycle`（條件式 `UPDATE`）；不 commit |
 | Models | `models/exclusions.py` | `TaskAnnotationExclusion`；目前只讀 |
 
@@ -3700,7 +3701,7 @@ classDiagram
   }
   class ClosingActionRunner {
     <<service>>
-    +run(action ClosingAction, write Callable) T
+    +run(action ClosingAction, write Callable, replay Callable | None) T
   }
   class RoundCompletion {
     <<service>>
@@ -3744,8 +3745,12 @@ sequenceDiagram
   participant P as RoundCompletion
   participant DB as 資料庫
   participant Q as 佇列 scoring
-  C->>R: run(action, write)
-  R->>DB: 鎖住任務；讀成員資格、狀態、目前這一輪
+  C->>R: run(action, write, replay)
+  R->>DB: 鎖住任務；讀成員資格
+  opt replay 查到已經成立
+    R-->>C: 原結果（rollback，不寫、不檢查、不送出）
+  end
+  R->>DB: 讀狀態、目前這一輪；不符就拒絕
   R->>C: write(locked)
   C->>DB: 寫自己的結果
   R->>P: complete_if_ready(locked)
