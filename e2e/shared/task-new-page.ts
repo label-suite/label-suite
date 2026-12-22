@@ -80,6 +80,38 @@ export async function fillStepOne(
   await expect(action(page, "下一步")).toBeEnabled();
 }
 
+/** The output type chips to tick, by category. */
+export type Chips = [category: string, kind: "radio" | "checkbox", ...types: string[]][];
+
+/** Fills step one with `files` and `chips` (single item) and enters step two. */
+export async function reachStepTwo(
+  page: Page,
+  chips: Chips,
+  ...files: UploadPayload[]
+): Promise<void> {
+  await nameField(page).fill("第二步旅程");
+  await upload(page, ...files);
+  for (const [category, kind, ...types] of chips) {
+    await page.getByRole("checkbox", { name: category, exact: true }).click();
+    for (const type of types) await page.getByRole(kind, { name: type, exact: true }).click();
+  }
+  await page.getByRole("radio", { name: "單一項目" }).click();
+  await action(page, "下一步").click();
+  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
+}
+
+/** On step two, uploads `config` as the settings file and applies it with 「儲存」. */
+export async function applyConfig(page: Page, config: Record<string, unknown>): Promise<void> {
+  await page.locator('input[type="file"][accept*=".yaml"]').setInputFiles({
+    name: "config.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(config, null, 2)),
+  });
+  await expect(page.getByText("設定檔已載入，請按「儲存」套用", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "儲存" }).click();
+  await expect(page.getByRole("button", { name: "儲存" })).toBeDisabled();
+}
+
 /** The role select of `column`. */
 export function roleOf(page: Page, column: string): Locator {
   return page.getByRole("combobox", { name: `角色：${column}` });

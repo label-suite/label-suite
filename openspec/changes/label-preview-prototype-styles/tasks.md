@@ -51,10 +51,10 @@
 
 Scenario 名稱照 `specs/task-label-config/spec.md` 一字不差。盒高（chip、列、「刪除」鈕）與 hover 只有 E2E 量得到。E2E 的裝置像素比是 1，**不斷言框寬**（1.5px 會算成 1px），框寬歸 7.2。
 
-- [ ] 5.1 共用的目標值與量測輔助（先做，5.2、5.3 共用，不各寫一份）：新增 `e2e/shared/label-preview-styles.ts`，放 ui-design 差異總表目標值的常數（一般 chip 圓角 8px、列高 35px、刪除鈕 27px 等）、讀計算後樣式與盒高的函式、算兩個顏色對比的函式；並在 `e2e/shared/task-settings.ts` 補現有 payload 沒有的：序列標註（含一筆預標記）、實體辨識、關係識別，以及整合預覽（同時選實體辨識與關係識別，帶一個實體與一個三元組）。單一標籤的 `SINGLE_OUTPUT` 已有（較大 chip 與「無法判定」）。路徑：`e2e/shared/label-preview-styles.ts`、`e2e/shared/task-settings.ts` [@frontend-developer]
-- [ ] 5.2 新增任務第二步：新增一則斷言，涵蓋 Scenario「一般作答 chip 是小圓角矩形」「較大 chip 與「無法判定」chip」「已標記清單的列、徽章與位置」「清單的「刪除」鈕是透明底紅框」（含 hover 的底色，不含框寬）「三元組的「刪除」鈕與清單的相同」「四種預覽的原文塊都是淺灰底」「整合預覽有白底內框，其他預覽沒有」。路徑：`e2e/task-management/task-new-step-two.spec.ts` [@frontend-developer]
-- [ ] 5.3 任務詳情標記設定（按「編輯」後的預覽）：同一組斷言，並加 Scenario「新增任務與任務詳情的樣式相同」「深色主題沿用同一組樣式」（切到深色，量「刪除」鈕靜態與 hover 的字色對底色、位置文字對列底色，對比至少 4.5:1）「窄螢幕不破版」（390px）「樣式修正不改行為」。路徑：`e2e/task-management/task-settings-edit.spec.ts` [@frontend-developer]
-- [ ] 5.4 E2E 在實作之後不會自己變紅，所以要證明新斷言真的會失敗：在**另一個 worktree**（`git worktree add`，不用 `git stash`）檢出第 1 組之前的 commit，把 5.1 到 5.3 的檔案複製進去，各跑一次新增的斷言，並在回報裡貼失敗輸出（要是因目標值不符而失敗，不是因找不到元素）；之後 `git worktree remove` 該 worktree。不提交任何東西 [@frontend-developer]
+- [x] 5.1 共用的目標值與量測輔助（先做，5.2、5.3 共用，不各寫一份）：新增 `e2e/shared/label-preview-styles.ts`，放 ui-design 差異總表目標值的常數（一般 chip 圓角 8px、列高 35px、刪除鈕 27px 等）、讀計算後樣式與盒高的函式、算兩個顏色對比的函式；並在 `e2e/shared/task-settings.ts` 補現有 payload 沒有的：序列標註（含一筆預標記）、實體辨識、關係識別，以及整合預覽（同時選實體辨識與關係識別，帶一個實體與一個三元組）。單一標籤的 `SINGLE_OUTPUT` 已有（較大 chip 與「無法判定」）。路徑：`e2e/shared/label-preview-styles.ts`、`e2e/shared/task-settings.ts` [@frontend-developer]
+- [x] 5.2 新增任務第二步：新增一則斷言，涵蓋 Scenario「一般作答 chip 是小圓角矩形」「較大 chip 與「無法判定」chip」「已標記清單的列、徽章與位置」「清單的「刪除」鈕是透明底紅框」（含 hover 的底色，不含框寬）「三元組的「刪除」鈕與清單的相同」「四種預覽的原文塊都是淺灰底」「整合預覽有白底內框，其他預覽沒有」。路徑：`e2e/task-management/task-new-step-two.spec.ts` [@frontend-developer]
+- [x] 5.3 任務詳情標記設定（按「編輯」後的預覽）：同一組斷言，並加 Scenario「新增任務與任務詳情的樣式相同」「深色主題沿用同一組樣式」（切到深色，量「刪除」鈕靜態與 hover 的字色對底色、位置文字對列底色，對比至少 4.5:1）「窄螢幕不破版」（390px）「樣式修正不改行為」。路徑：`e2e/task-management/task-settings-edit.spec.ts` [@frontend-developer]
+- [x] 5.4 E2E 在實作之後不會自己變紅，所以要證明新斷言真的會失敗：在**另一個 worktree**（`git worktree add`，不用 `git stash`）檢出第 1 組之前的 commit，把 5.1 到 5.3 的檔案複製進去，各跑一次新增的斷言，並在回報裡貼失敗輸出（要是因目標值不符而失敗，不是因找不到元素）；之後 `git worktree remove` 該 worktree。不提交任何東西 [@frontend-developer]
 
 ## 6. 設計系統文件
 
