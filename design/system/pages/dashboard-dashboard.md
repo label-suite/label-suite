@@ -1,6 +1,6 @@
 # `dashboard/dashboard`
 
-> 批次 `b2-admin-dashboard-task` ｜規格 [`docs/specs/02-dashboard/01-dashboard.mdx`](../../../docs/specs/02-dashboard/01-dashboard.mdx) ｜檔案 `design/prototype/pages/dashboard/dashboard.html`（502 行）＋ `dashboard.js`、`dashboard.layout.css`、`dashboard.components.css` ｜交付包 commit `eb9a884`；第十四次重跑後重驗（交付包 `503bafa`，#854）
+> 批次 `b2-admin-dashboard-task` ｜規格 [`docs/specs/02-dashboard/01-dashboard.mdx`](../../../docs/specs/02-dashboard/01-dashboard.mdx) ｜檔案 `design/prototype/pages/dashboard/dashboard.html`（520 行）＋ `dashboard.js`、`dashboard.layout.css`、`dashboard.components.css` ｜交付包 commit `eb9a884`；第十四次重跑後重驗（交付包 `503bafa`，#854）
 
 ## 入口
 
@@ -29,7 +29,7 @@
 | :--- | :--- |
 | `.btn` 與 `.btn-secondary.slim`（`dashboard.layout.css:228`–`:258`） | 本頁的 `.btn` 外框，`:where(.btn)` 零特異性，variant 用正典 `button.css`；焦點環 `outline: 2px solid var(--color-primary)`（`:252`–`:255`）。原本的 `.btn-emerald`／`.btn-violet`／`.btn-indigo` 已於 #423 刪除 → G-37 |
 | `.badge`／`.badge-error`／`.badge-draft`（`dashboard.layout.css:258`、`:289`、`:298`） | 本頁的 badge；#420 起中性徽章改用中性 token，任務型別配色另從 `task-type-badge.css`（取自 `data-palette.css`）來 → G-02 |
-| `.progress`（`dashboard.components.css:223`–`:256`） | 與正典 [Progress Bar](../components/progress-bar.md) **同名同構**；`role="progressbar"` 只在審核覆蓋率那一條有（`dashboard.js:219`），一般進度條沒有（`:227`） |
+| `.progress`（`dashboard.components.css:221`–`:256`） | 與正典 [Progress Bar](../components/progress-bar.md) **同名同構**；`role="progressbar"` 只在審核覆蓋率那一條有（`dashboard.js:219`），一般進度條沒有（`:227`） |
 | `.skeleton`（`dashboard.components.css:336`–`:346`） | 正典的 shimmer 變體，逐字相同；#420 起漸層改用 token，暗色那組寫死的漸層已刪 → G-02、G-10 |
 | `.dashboard-error-state` | 本頁的錯誤狀態卡，和 State Panel 不同一份（`components/state-panel.md`） → G-10 |
 | `.filter-select`（`dashboard.components.css:385`–`:393`） | 本頁的下拉，和 `task-list` 的同名 class 不同一份 |
