@@ -6,7 +6,6 @@
  * `400 out_of_range`. Pure functions: the section and the save hook call them.
  */
 import type {
-  TaskCreationOptionsData,
   TaskSamplingUpdate,
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
@@ -65,21 +64,6 @@ export function samplingValuesOf(detail: TaskSettingsDetailData): SamplingValues
       ]),
     ),
   };
-}
-
-/**
- * The task's output types that take a target threshold, in the task's order:
- * those whose options carry a registered default (Hard Rule 5).
- */
-export function fillableTypes(
-  detail: TaskSettingsDetailData,
-  options: TaskCreationOptionsData,
-): string[] {
-  const types = options.categories.flatMap((category) => category.outputTypes);
-  return detail.outputTypes.filter((key) => {
-    const metric = types.find((type) => type.key === key)?.agreementMetric ?? null;
-    return metric !== null && metric.defaultThreshold !== null;
-  });
 }
 
 function minAnnotatorsWrong(raw: string): boolean {

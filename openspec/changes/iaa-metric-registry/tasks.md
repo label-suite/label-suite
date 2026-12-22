@@ -45,10 +45,10 @@
 
 ## 5. 檢視的指標清單與說明氣泡
 
-- [ ] 5.1 在 `frontend/src/features/task-management/task-detail/settings/sampling/` 新增 `agreement-rows.ts`：併出每個輸出類型的呈現資料，以及 D4 的三種格式。先寫失敗的 `agreement-rows.test.ts`：三種狀態、順序、`0.745` → `0.75`、`0.285` → `0.29`、`0.9` → `0.90`、`0.798` 不進位、`1e-7` 與 `1e-22` 寫成完整的小數、名單外的類型也照資料呈現；另加一則標明是 lint 的守門測試：`settings/sampling/` 底下的非測試檔都找不到八種輸出類型的識別。驗證：該檔通過（D4；Hard Rule 5） [@frontend-developer]
-- [ ] 5.2 新增 `agreement-metric-rows.tsx`，`sampling-view.tsx` 在抽樣筆數與最少標記者數之間畫出來，重設標示以屬性傳入。文案加進 `frontend/src/lib/i18n/locales/zh-TW/taskDetail.json` 與 `en/taskDetail.json`，指標名稱不放語言檔。先寫失敗的 `agreement-metric-rows.test.tsx` 並改 `sampling-view.test.tsx`：spec「抽樣設定逐輸出類型列出指標與生效門檻」的兩個 Scenario、「重設之後標在各自的輸出類型」的檢視那一半、平台回「測試指標甲」時照樣顯示；`frontend/src/lib/i18n/locales.test.ts` 加「語言檔找不到指標名稱」。驗證：以上檔案通過（D6） [@frontend-developer]
-- [ ] 5.3 把兩份語言檔的 `samplingHelpText` 換成 spec「抽樣筆數的規則放在說明氣泡」的句子，並讓氣泡在 390px 寬時留在畫面內。先改 `sampling-editor.test.tsx` 的字面；E2E 改 `task-settings-sections.spec.ts` 的 `SAMPLING_RULE`，加一則 390px 寬、中英文各一次、量氣泡左右緣，並以 `getComputedStyle` 斷言 ui-design「抽樣筆數的說明氣泡」的樣式（兩個主題）。要改到共用的 `components/ui/tooltip.tsx` 才做得到時停下回報。驗證：以上檔案通過（#1119） [@frontend-developer]
-- [ ] 5.4 `task-settings-sections.spec.ts` 的 `[03-03-S121]` 改驗完整的順序，標題與檔頭拿掉「waits for #1115」；校正 `docs/diagrams/architecture/frontend-routes.mdx` 的檢視部分。驗證：該 E2E 檔、「前端檢查」與 `pnpm check:specs` 通過（D10） [@frontend-developer]
+- [x] 5.1 在 `frontend/src/features/task-management/task-detail/settings/sampling/` 新增 `agreement-rows.ts`：併出每個輸出類型的呈現資料，以及 D4 的三種格式。先寫失敗的 `agreement-rows.test.ts`：三種狀態、順序、`0.745` → `0.75`、`0.285` → `0.29`、`0.9` → `0.90`、`0.798` 不進位、`1e-7` 與 `1e-22` 寫成完整的小數、名單外的類型也照資料呈現；另加一則標明是 lint 的守門測試：`settings/sampling/` 底下的非測試檔都找不到八種輸出類型的識別。驗證：該檔通過（D4；Hard Rule 5） [@frontend-developer]
+- [x] 5.2 新增 `agreement-metric-rows.tsx`，`sampling-view.tsx` 在抽樣筆數與最少標記者數之間畫出來，重設標示以屬性傳入。文案加進 `frontend/src/lib/i18n/locales/zh-TW/taskDetail.json` 與 `en/taskDetail.json`，指標名稱不放語言檔。先寫失敗的 `agreement-metric-rows.test.tsx` 並改 `sampling-view.test.tsx`：spec「抽樣設定逐輸出類型列出指標與生效門檻」的兩個 Scenario、「重設之後標在各自的輸出類型」的檢視那一半、平台回「測試指標甲」時照樣顯示；`frontend/src/lib/i18n/locales.test.ts` 加「語言檔找不到指標名稱」。驗證：以上檔案通過（D6） [@frontend-developer]
+- [x] 5.3 把兩份語言檔的 `samplingHelpText` 換成 spec「抽樣筆數的規則放在說明氣泡」的句子，並讓氣泡在 390px 寬時留在畫面內。先改 `sampling-editor.test.tsx` 的字面；E2E 改 `task-settings-sections.spec.ts` 的 `SAMPLING_RULE`，加一則 390px 寬、中英文各一次、量氣泡左右緣，並以 `getComputedStyle` 斷言 ui-design「抽樣筆數的說明氣泡」的樣式（兩個主題）。要改到共用的 `components/ui/tooltip.tsx` 才做得到時停下回報。驗證：以上檔案通過（#1119） [@frontend-developer]
+- [x] 5.4 `task-settings-sections.spec.ts` 的 `[03-03-S121]` 改驗完整的順序，標題與檔頭拿掉「waits for #1115」；校正 `docs/diagrams/architecture/frontend-routes.mdx` 的檢視部分。驗證：該 E2E 檔、「前端檢查」與 `pnpm check:specs` 通過（D10） [@frontend-developer]
 
 ## 6. 編輯、錯誤與重設標示
 

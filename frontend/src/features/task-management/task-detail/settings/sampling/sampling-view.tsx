@@ -1,10 +1,15 @@
 import { useTranslation } from "react-i18next";
 
-import type { TaskSettingsDetailData } from "@/api/generated/label-suite.schemas";
+import type {
+  TaskCreationOptionsData,
+  TaskSettingsDetailData,
+} from "@/api/generated/label-suite.schemas";
 import { Badge } from "@/components/ui/badge";
 import { formatLocalDateTime } from "@/lib/date";
 
 import { SettingsRow, SettingsRows } from "../basic-info/basic-info-view";
+import { AgreementMetricRows } from "./agreement-metric-rows";
+import { agreementRows } from "./agreement-rows";
 import { samplingWasReset } from "./sampling-form";
 
 /** Below this many records per round the IAA is only descriptive (spec 03-03 §抽樣設定 第 6 條). */
@@ -12,11 +17,11 @@ const SMALL_SAMPLE = 5;
 
 /** Props of {@link SamplingResetTag}. */
 export interface SamplingResetTagProps {
-  /** True while a basics save reset the sample count and no sampling save followed. */
+  /** True while a basics save reset the value and no sampling save followed. */
   shown: boolean;
 }
 
-/** 「已重設為預設值」 beside the sample count (approved screen 5; ui-design W9). */
+/** 「已重設為預設值」 beside the value a basics save reset (approved screen 5; ui-design W9). */
 export function SamplingResetTag({ shown }: SamplingResetTagProps) {
   const { t } = useTranslation("taskDetail");
   if (!shown) return null;
@@ -31,15 +36,17 @@ export function SamplingResetTag({ shown }: SamplingResetTagProps) {
 export interface SamplingViewProps {
   /** The stored settings. */
   detail: TaskSettingsDetailData;
+  /** The settings options, for the output types' names and metrics. */
+  options: TaskCreationOptionsData;
 }
 
 /**
  * The sampling section's view (ui-design §元件樹 SamplingView; spec
- * task-settings 「抽樣設定的檢視」): four rows — the sample count with its
- * small-sample advice and reset tag, the minimum annotators, isolation, and
- * its last change or 「尚無異動」 (W11). No metric list or threshold (E1).
+ * task-settings 「抽樣設定的檢視」): the sample count with its small-sample
+ * advice and reset tag, one row per output type with its metric and threshold,
+ * the minimum annotators, isolation, and its last change or 「尚無異動」 (W11).
  */
-export function SamplingView({ detail }: SamplingViewProps) {
+export function SamplingView({ detail, options }: SamplingViewProps) {
   const { t } = useTranslation("taskDetail");
   const { sampling } = detail;
   const isolation = (on: boolean) =>
@@ -67,6 +74,10 @@ export function SamplingView({ detail }: SamplingViewProps) {
           </span>
         ) : null}
       </SettingsRow>
+      <AgreementMetricRows
+        rows={agreementRows(detail, options)}
+        resetTag={(shown) => <SamplingResetTag shown={shown} />}
+      />
       <SettingsRow label={t("settings.sampling.rows.minAnnotators")}>
         {sampling.minAnnotators}
       </SettingsRow>

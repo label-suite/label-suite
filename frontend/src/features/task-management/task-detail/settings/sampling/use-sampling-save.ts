@@ -16,11 +16,11 @@ import { useSettingsContext } from "../settings-context";
 import { updateSettingsEdit, type SettingsEdit } from "../settings-edit-store";
 import { useSectionSave } from "../use-section-save";
 import { useSettingsWriter } from "../use-task-settings";
+import { agreementRows, fillableTypes } from "./agreement-rows";
 import {
   NO_SAMPLING_ERRORS,
   SAMPLING_FIELD_IDS,
   checkSamplingValues,
-  fillableTypes,
   hasSamplingErrors,
   samplingErrorsFromServer,
   samplingPayload,
@@ -73,7 +73,8 @@ export function useSamplingSave(): SamplingSave {
 
   const send = async ({ revision, base, draft }: SamplingSaveSource) => {
     setSaving(true);
-    const data = samplingPayload(base, draft, revision, fillableTypes(detail, options));
+    const fillable = fillableTypes(agreementRows(detail, options));
+    const data = samplingPayload(base, draft, revision, fillable);
     const result = await write((taskId) => mutateAsync({ taskId, data }));
     setSaving(false);
     const left = apply(result);

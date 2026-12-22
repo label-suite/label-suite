@@ -321,7 +321,7 @@ frontend/
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-22 | 規劃抽樣設定的指標與目標門檻：檢視與編輯依輸出類型逐一呈現，影響確認與「已重設為預設值」涵蓋多個門檻（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§已知限制](#已知限制)）；理由是三種呈現只由登錄資料決定，新增輸出類型或補登門檻不改前端程式 | 抽樣設定沒有逐輸出類型的指標與目標門檻 | [#1115](https://github.com/label-suite/label-suite/issues/1115)、`openspec/changes/iaa-metric-registry/` |
+| 2026-12-22 | 抽樣設定的檢視依輸出類型逐一列出指標與生效的目標門檻，已依實作校正；編輯與影響確認涵蓋多個門檻仍是規劃（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§已知限制](#已知限制)）；理由是三種呈現只由登錄資料決定，新增輸出類型或補登門檻不改前端程式 | 抽樣設定沒有逐輸出類型的指標與目標門檻 | [#1115](https://github.com/label-suite/label-suite/issues/1115)、`openspec/changes/iaa-metric-registry/` |
 | 2026-12-22 | 已落地並依實作校正：`components/` 加列表分頁列 `ListPagination`，任務列表、成員列表與使用者管理都改用它；三個列表整理網址與寫回網址都經 `lib/use-page-params`，自己只留篩選、關鍵字與退役參數的改寫規則（[§目錄](#目錄)、[§頁面與功能元件](#頁面與功能元件)）；理由是同一套整理與寫入各寫一份，改一處會漏掉另外兩處 | 三個 feature 各自拼一份分頁列、各自整理網址 | [#1130](https://github.com/label-suite/label-suite/issues/1130)、`openspec/changes/archive/2026-12-22-shared-list-pagination/` |
 | 2026-12-22 | 規劃列表分頁列共用：任務列表、成員列表與使用者管理三處的分頁列改用 `components/list-pagination` 的 `ListPagination`，三個 feature 內各自的分頁列元件拿掉（[§頁面與功能元件](#頁面與功能元件)）；理由是三份分頁列只差文字與每頁筆數選單的標示，依 F5 收成一個不認得業務與語言的共用元件 | 三個 feature 各自拼一份分頁列 | [#1130](https://github.com/label-suite/label-suite/issues/1130)、`openspec/changes/archive/2026-12-22-shared-list-pagination/` |
 | 2026-12-22 | 已落地並依實作校正：儀表板卡 B、卡 C 改為說明卡，`ActionEntryCard` 的底部是按鈕或說明句二選一；`lib/route-paths` 的標記入口連結拿掉選用角色與兩值的入口角色清單（只剩儀表板用過）（[§頁面與功能元件](#頁面與功能元件)、[§目錄](#目錄)）；理由是沒有任務角色的人點卡 B、卡 C 只會被擋回來 | 三張卡都帶按鈕，卡 B、卡 C 連到帶角色的標記入口 | [#1028](https://github.com/label-suite/label-suite/issues/1028)、`openspec/changes/sidebar-task-role-disable/` |

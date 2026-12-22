@@ -64,14 +64,14 @@ describe("SamplingEditor", () => {
     expect(screen.queryByRole("textbox", { name: /門檻/ })).not.toBeInTheDocument();
   });
 
-  it("keeps the count's rule behind the 「?」 bubble, without any number in it", async () => {
+  it("keeps the count's rule behind the 「?」 bubble, naming the upper bound in words", async () => {
     const user = userEvent.setup();
     render(<Editor />);
 
     await user.hover(screen.getByRole("button", { name: "抽樣筆數規則" }));
 
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "每回合抽樣筆數要是 1 以上的整數；上限由平台在儲存時檢查，超過會顯示提示。試標只抽資料集的一部分。",
+      "每回合抽樣筆數要是 1 以上、小於資料集總筆數的整數。試標只抽資料集的一部分。",
     );
   });
 

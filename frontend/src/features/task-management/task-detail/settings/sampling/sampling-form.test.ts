@@ -7,10 +7,10 @@ import { describe, expect, it } from "vitest";
 
 import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
 import { settingsData, thresholdsData } from "../settings-fixtures.test-helper";
+import { agreementRows, fillableTypes } from "./agreement-rows";
 import {
   NO_SAMPLING_ERRORS,
   checkSamplingValues,
-  fillableTypes,
   samplingErrorsFromServer,
   samplingPayload,
   samplingValuesOf,
@@ -46,15 +46,6 @@ describe("samplingValuesOf", () => {
       sequence_tagging: "",
       relation_identification: "",
     });
-  });
-});
-
-describe("fillableTypes", () => {
-  it("lists the task's output types with a registered default, in the task's order", () => {
-    expect(fillableTypes(withTargets({}), OPTIONS_ZH)).toEqual([
-      "entity_recognition",
-      "relation_identification",
-    ]);
   });
 });
 
@@ -113,7 +104,7 @@ describe("samplingPayload", () => {
   it("sends the stored thresholds back unchanged and in order, leaving blank types out", () => {
     const detail = withTargets({ relation_identification: 0.0000001, entity_recognition: 0 });
     const base = samplingValuesOf(detail);
-    const fillable = fillableTypes(detail, OPTIONS_ZH);
+    const fillable = fillableTypes(agreementRows(detail, OPTIONS_ZH));
 
     expect(
       samplingPayload(base, { ...base, samplingValue: "20" }, "r1", fillable).agreementThresholds,
@@ -132,7 +123,8 @@ describe("samplingPayload", () => {
     const base = samplingValuesOf(detail);
 
     expect(
-      samplingPayload(base, base, "r1", fillableTypes(detail, OPTIONS_ZH)).agreementThresholds,
+      samplingPayload(base, base, "r1", fillableTypes(agreementRows(detail, OPTIONS_ZH)))
+        .agreementThresholds,
     ).toEqual([]);
   });
 });
