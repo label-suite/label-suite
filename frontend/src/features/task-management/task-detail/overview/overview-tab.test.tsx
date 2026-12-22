@@ -1,20 +1,51 @@
 /**
  * The whole overview (spec task-overview 「概覽依序顯示六塊且不另設階段標示」,
- * 「四張數字卡沒有資料時顯示破折號」, 「概覽只呈現彙總資料」).
+ * 「概覽自己載入並在資料改變後更新」, 「概覽只呈現彙總資料」). MSW answers.
  */
-import { render, screen, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import type { TaskDetailDataStatus } from "@/api/generated/label-suite.schemas";
+import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
+import { createQueryClient } from "@/app/query-client";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 
-import { taskData } from "../task-detail-fixtures.test-helper";
+import { TASK_ID, taskData, type TaskDataOptions } from "../task-detail-fixtures.test-helper";
+import {
+  draftOverview,
+  emptyOverview,
+  overviewError,
+  overviewHandler,
+  waitingOverview,
+} from "./overview-fixtures.test-helper";
 import { OverviewTab } from "./overview-tab";
 
-function renderOverview(status: TaskDetailDataStatus = "draft") {
-  return render(<OverviewTab task={taskData({ status })} />);
+const onRetry = vi.fn();
+const onAccessLoss = vi.fn();
+
+/** Draws the overview without waiting for its read. */
+function drawOverview(task: TaskDataOptions = {}) {
+  onRetry.mockClear();
+  onAccessLoss.mockClear();
+  return render(
+    <QueryClientProvider client={createQueryClient()}>
+      <OverviewTab task={taskData(task)} onRetry={onRetry} onAccessLoss={onAccessLoss} />
+    </QueryClientProvider>,
+  );
+}
+
+/** Draws the overview once it was read. */
+async function renderOverview(
+  overview: TaskOverviewData = draftOverview(),
+  roles?: TaskDataOptions["roles"],
+) {
+  server.use(overviewHandler(overview).handler);
+  const view = drawOverview({ status: overview.status, roles });
+  await screen.findByRole("region", { name: "任務狀態與執行控制" });
+  return view;
 }
 
 /** The order the six blocks appear in, by a mark each block carries. */
@@ -36,8 +67,8 @@ function blockOrder(container: HTMLElement): string[] {
 }
 
 describe("OverviewTab", () => {
-  it("概覽依序顯示六塊 under 任務狀態與執行控制", () => {
-    const { container } = renderOverview();
+  it("概覽依序顯示六塊 under 任務狀態與執行控制", async () => {
+    const { container } = await renderOverview();
 
     expect(screen.getByRole("region", { name: "任務狀態與執行控制" })).toBeInTheDocument();
     expect(blockOrder(container)).toEqual([
@@ -50,17 +81,31 @@ describe("OverviewTab", () => {
     ]);
   });
 
-  it("草稿任務的概覽: dashes, 總筆數 —, the draft sentence and no round row", () => {
-    renderOverview("draft");
+  it("草稿任務的概覽: no round, 0 / 100, the whole pool, only the total and no round row", async () => {
+    await renderOverview();
 
     const tiles = screen.getAllByTestId("overview-metric");
-    expect(tiles.map((tile) => tile.textContent.endsWith("—"))).toEqual([true, true, true, true]);
-    expect(screen.getByTestId("overview-split-summary")).toHaveTextContent("總筆數 —");
+    expect(tiles.map((tile) => tile.textContent)).toEqual([
+      "目前回合—",
+      "最新 IAA—",
+      "已用試標0 / 100",
+      "正式標記池100",
+    ]);
+    expect(screen.getByTestId("overview-split-summary")).toHaveTextContent(/^總筆數 100 筆$/);
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("概覽沒有已完成試標回合那張卡, 執行控制區沒有狀態徽章 and no notes", () => {
-    const { container } = renderOverview();
+  it("沒有資料集的草稿概覽: four dashes and an empty track", async () => {
+    await renderOverview(emptyOverview("draft"));
+
+    const tiles = screen.getAllByTestId("overview-metric");
+    expect(tiles.map((tile) => tile.textContent.endsWith("—"))).toEqual([true, true, true, true]);
+    expect(screen.getByTestId("overview-split-summary")).toHaveTextContent(/^總筆數 —$/);
+    expect(screen.queryAllByTestId("sample-pool-segment")).toEqual([]);
+  });
+
+  it("概覽沒有已完成試標回合那張卡, 執行控制區沒有狀態徽章 and no notes", async () => {
+    const { container } = await renderOverview();
 
     expect(screen.getAllByTestId("overview-metric")).toHaveLength(4);
     expect(screen.queryByText(/已完成試標回合/)).toBeNull();
@@ -68,8 +113,8 @@ describe("OverviewTab", () => {
     expect(screen.queryByText(/已隔離|isolated|已用 \d+ 個回合|正式池 \d+ 筆/)).toBeNull();
   });
 
-  it("概覽不含設定區塊, 概覽不顯示達標條件, 階段進度指示不是權威的標示", () => {
-    const { container } = renderOverview("waiting_iaa_confirmation");
+  it("概覽不含設定區塊, 概覽不顯示達標條件, 階段進度指示不是權威的標示", async () => {
+    const { container } = await renderOverview(waitingOverview());
 
     for (const text of [
       /基本資料|標記設定|審核設定|抽樣設定|標記說明/,
@@ -84,11 +129,11 @@ describe("OverviewTab", () => {
     );
   });
 
-  it("兼任標記員的審核員在概覽看不到答案: no other read, and no canary in the overview", async () => {
+  it("兼任標記員的審核員在概覽看不到答案: reads the overview only, and no canary is drawn", async () => {
     const canary = ["GOLD", "CANARY", "6610"].join("-");
     const requests: string[] = [];
     server.events.on("request:start", ({ request }) => {
-      requests.push(request.url);
+      requests.push(new URL(request.url).pathname);
     });
     server.use(
       http.get(`${TEST_API_BASE_URL}/api/v1/*`, () =>
@@ -96,16 +141,54 @@ describe("OverviewTab", () => {
       ),
     );
 
-    const { container } = render(
-      <OverviewTab
-        task={taskData({ status: "waiting_iaa_confirmation", roles: ["reviewer", "annotator"] })}
-      />,
-    );
+    const { container } = await renderOverview(waitingOverview({ publications: null }), [
+      "reviewer",
+      "annotator",
+    ]);
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(container.textContent).not.toContain(canary);
-    expect(requests).toEqual([]);
+    expect(requests).toEqual([`/api/v1/tasks/${TASK_ID}/task-overview`]);
     expect(within(container).getByText("只有專案負責人能操作")).toBeInTheDocument();
     server.events.removeAllListeners();
+  });
+});
+
+describe("OverviewTab reading", () => {
+  it("第一次載入的骨架: skeletons and one 載入中 until the overview is read", async () => {
+    server.use(overviewHandler(draftOverview()).handler);
+    const { container } = drawOverview();
+
+    expect(screen.getByRole("status")).toHaveTextContent("載入中");
+    expect(container.querySelectorAll("[data-slot='skeleton']").length).toBeGreaterThan(2);
+    expect(screen.queryByTestId("overview-metrics")).toBeNull();
+    expect(await screen.findByTestId("overview-metrics")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("概覽讀取失敗不影響其他分頁: this tab's error with the page's Retry", async () => {
+    server.use(overviewHandler(overviewError(500, "INTERNAL_ERROR")).handler);
+    drawOverview();
+
+    expect(await screen.findByText("這個分頁載入失敗")).toBeInTheDocument();
+    expect(screen.queryByText(/CANARY/)).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "重試" }));
+
+    expect(onRetry).toHaveBeenCalledOnce();
+    expect(onAccessLoss).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [403, "PERMISSION_DENIED"],
+    [404, "NOT_FOUND"],
+  ])("hands %i %s to the page, with no error card and no Retry", async (status, code) => {
+    server.use(overviewHandler(overviewError(status, code)).handler);
+    drawOverview();
+
+    await waitFor(() => {
+      expect(onAccessLoss).toHaveBeenCalledOnce();
+    });
+    expect(screen.queryByText("這個分頁載入失敗")).toBeNull();
+    expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
   });
 });

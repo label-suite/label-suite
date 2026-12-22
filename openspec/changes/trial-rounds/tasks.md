@@ -69,11 +69,11 @@
 
 路徑省略 `frontend/src/features/task-management/task-detail/`；語言檔是 `frontend/src/lib/i18n/locales/{zh-TW,en}/taskDetail.json`，字面照 ui-design §文案。
 
-- [ ] 7.1 新增 `overview/use-task-overview.ts`，`overview/overview-tab.tsx` 改成自己讀；測試資料放 `overview/overview-fixtures.test-helper.ts`。先寫失敗的 `use-task-overview.test.tsx` 並改 `overview-tab.test.tsx`：第一次載入的骨架、失敗只影響這個分頁、重讀失敗保留舊畫面、403 與 404 交給頁面。驗證：以上檔案通過（D7） [@frontend-developer]
-- [ ] 7.2 `overview/overview-model.ts` 的判定框與數字卡改讀概覽，`decision-box.tsx`、`overview-metrics.tsx` 可帶值；「下一步」與回合表的部分先不動（D8）。先改 `overview-model.test.ts`、`decision-box.test.tsx`、`overview-metrics.test.tsx`：spec「判定框依任務狀態說明現況」三個 Scenario 與「四張數字卡……」六個 Scenario。驗證：以上檔案通過 [@frontend-developer]
-- [ ] 7.3 `overview/sample-pool-split.tsx` 加色段與圖例。先改 `sample-pool-split.test.tsx`：spec「樣本池分配……」六個 Scenario；減少動態效果時沒有動畫。驗證：該檔通過 [@frontend-developer]
-- [ ] 7.4 新增 `overview/next-step-conditions.ts`，`overview/condition-list.tsx` 加每列的 `id` 與 `data-testid`。先寫失敗的 `next-step-conditions.test.ts` 並改 `condition-list.test.tsx`：spec「草稿的條件清單……」四個與「等待 IAA 確認時兩個動作……」兩個 Scenario、兩個審核員條件合成一列、兩個都不成立時先寫差幾位、不認得而沒成立的條件讓測試失敗。函式依狀態分開、回傳有順序的群組，頭尾留給 #1147。驗證：以上檔案通過（ui-design §元件樹） [@frontend-developer]
-- [ ] 7.5 `task-detail-header.tsx` 與 `stage-label.ts` 加回合數；`settings/sampling/sampling-view.tsx` 顯示實際筆數，編輯的初值不變。先改 `task-detail-header.test.tsx`、`stage-label.test.ts`、`sampling-view.test.tsx`、`sampling-form.test.ts`：spec「標頭的階段與概覽同源」「已建立的回合顯示實際筆數」「回到草稿後顯示存著的值」、實際 3 筆時的小樣本忠告。驗證：以上檔案與「前端檢查」通過 [@frontend-developer]
+- [x] 7.1 新增 `overview/use-task-overview.ts`，`overview/overview-tab.tsx` 改成自己讀；測試資料放 `overview/overview-fixtures.test-helper.ts`。先寫失敗的 `use-task-overview.test.tsx` 並改 `overview-tab.test.tsx`：第一次載入的骨架、失敗只影響這個分頁、重讀失敗保留舊畫面、403 與 404 交給頁面。驗證：以上檔案通過（D7） [@frontend-developer]
+- [x] 7.2 `overview/overview-model.ts` 的判定框與數字卡改讀概覽，`decision-box.tsx`、`overview-metrics.tsx` 可帶值；「下一步」與回合表的部分先不動（D8）。先改 `overview-model.test.ts`、`decision-box.test.tsx`、`overview-metrics.test.tsx`：spec「判定框依任務狀態說明現況」三個 Scenario 與「四張數字卡……」六個 Scenario。驗證：以上檔案通過 [@frontend-developer]
+- [x] 7.3 `overview/sample-pool-split.tsx` 加色段與圖例。先改 `sample-pool-split.test.tsx`：spec「樣本池分配……」六個 Scenario；減少動態效果時沒有動畫。驗證：該檔通過 [@frontend-developer]
+- [x] 7.4 新增 `overview/next-step-conditions.ts`，`overview/condition-list.tsx` 加每列的 `id` 與 `data-testid`。先寫失敗的 `next-step-conditions.test.ts` 並改 `condition-list.test.tsx`：spec「草稿的條件清單……」四個與「等待 IAA 確認時兩個動作……」兩個 Scenario、兩個審核員條件合成一列、兩個都不成立時先寫差幾位、不認得而沒成立的條件讓測試失敗。函式依狀態分開、回傳有順序的群組，頭尾留給 #1147。驗證：以上檔案通過（ui-design §元件樹） [@frontend-developer]
+- [x] 7.5 `task-detail-header.tsx` 與 `stage-label.ts` 加回合數；`settings/sampling/sampling-view.tsx` 顯示實際筆數，編輯的初值不變。先改 `task-detail-header.test.tsx`、`stage-label.test.ts`、`sampling-view.test.tsx`、`sampling-form.test.ts`：spec「標頭的階段與概覽同源」「已建立的回合顯示實際筆數」「回到草稿後顯示存著的值」、實際 3 筆時的小樣本忠告。驗證：以上檔案與「前端檢查」通過 [@frontend-developer]
 
 ## 8. 前端：發布的 hook（可和 4 到 6 平行）
 

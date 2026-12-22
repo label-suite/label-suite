@@ -16,10 +16,32 @@ function header(): HTMLElement {
 }
 
 describe("TaskDetailHeader", () => {
+  it.each([
+    ["dry_run_in_progress", "試標階段 · 第 2 回合"],
+    ["waiting_iaa_confirmation", "試標階段 · 第 2 回合"],
+    ["draft", "草稿"],
+    ["official_run_in_progress", "正式標記中"],
+    ["completed", "已完成"],
+  ] as const)("標頭的階段與概覽同源: %s after an R2 reads %s", (status, text) => {
+    renderInRouter(
+      <TaskDetailHeader state={{ kind: "ready", name: TASK_NAME, status, currentRoundNo: 2 }} />,
+    );
+
+    const stage = screen.getByText(text);
+    expect(stage).toHaveTextContent(new RegExp(`^${text}$`));
+    expect(stage.closest("[data-slot='badge']")).toBeNull();
+    expect(header().textContent.includes("第 2 回合")).toBe(text.includes("第 2 回合"));
+  });
+
   it("標頭顯示任務名稱與階段: the name as the only h1, the stage as plain text beside it", () => {
     renderInRouter(
       <TaskDetailHeader
-        state={{ kind: "ready", name: TASK_NAME, status: "dry_run_in_progress" }}
+        state={{
+          kind: "ready",
+          name: TASK_NAME,
+          status: "dry_run_in_progress",
+          currentRoundNo: null,
+        }}
       />,
     );
 
@@ -33,7 +55,9 @@ describe("TaskDetailHeader", () => {
 
   it("[03-03-S12] 麵包屑顯示任務名稱: 任務管理 / name, the last part is plain text with the same name as the h1", () => {
     renderInRouter(
-      <TaskDetailHeader state={{ kind: "ready", name: TASK_NAME, status: "draft" }} />,
+      <TaskDetailHeader
+        state={{ kind: "ready", name: TASK_NAME, status: "draft", currentRoundNo: null }}
+      />,
     );
 
     const nav = screen.getByRole("navigation", { name: "頁面路徑" });
@@ -52,7 +76,11 @@ describe("TaskDetailHeader", () => {
 
   it("[03-03-S334] 長名稱: the breadcrumb text and hover title are the full name", () => {
     const longName = "很長的任務名稱".repeat(30);
-    renderInRouter(<TaskDetailHeader state={{ kind: "ready", name: longName, status: "draft" }} />);
+    renderInRouter(
+      <TaskDetailHeader
+        state={{ kind: "ready", name: longName, status: "draft", currentRoundNo: null }}
+      />,
+    );
 
     const nav = screen.getByRole("navigation", { name: "頁面路徑" });
     const current = within(nav).getByText(longName);
@@ -62,7 +90,9 @@ describe("TaskDetailHeader", () => {
 
   it("[03-03-S350] 切換語言時任務名稱不變: only 任務管理 and the nav label follow the language", async () => {
     renderInRouter(
-      <TaskDetailHeader state={{ kind: "ready", name: TASK_NAME, status: "draft" }} />,
+      <TaskDetailHeader
+        state={{ kind: "ready", name: TASK_NAME, status: "draft", currentRoundNo: null }}
+      />,
     );
     expect(
       within(screen.getByRole("navigation", { name: "頁面路徑" })).getByText(TASK_NAME),
@@ -80,7 +110,9 @@ describe("TaskDetailHeader", () => {
 
   it("標頭不放主要操作: no button anywhere in the header", () => {
     renderInRouter(
-      <TaskDetailHeader state={{ kind: "ready", name: TASK_NAME, status: "draft" }} />,
+      <TaskDetailHeader
+        state={{ kind: "ready", name: TASK_NAME, status: "draft", currentRoundNo: null }}
+      />,
     );
 
     expect(within(header()).queryAllByRole("button")).toEqual([]);

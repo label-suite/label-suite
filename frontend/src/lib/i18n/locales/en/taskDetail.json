@@ -114,10 +114,11 @@
       "summaryTotal": "Total {{count}} items",
       "summaryUsed": "Trial used {{count}} items",
       "summaryOfficial": "Available for official {{count}} items",
+      "summarySeparator": " · ",
       "ratioLabel": "Sample pool split ratio",
-      "legendRound": "R{{n}} {{count}} items",
-      "legendOfficial": "Official {{count}} items",
-      "legendTotal": "Total {{count}} items"
+      "legendRound": "<label>R{{n}}</label> <count>{{count}} items</count>",
+      "legendOfficial": "<label>Official</label> <count>{{count}} items</count>",
+      "legendTotal": "<label>Total</label> <count>{{count}} items</count>"
     },
     "nextStep": {
       "draft": {
@@ -154,12 +155,37 @@
         "thisAction": "This action needs",
         "both": "Needed for both actions",
         "startOfficial": "\"Start official run\" needs",
+        "addRound": "\"Add trial round R{{n}}\" needs",
         "reminder": "Reminder"
       },
       "status": {
         "met": "Met",
         "unmet": "Not met",
         "reminder": "Reminder"
+      },
+      "labels": {
+        "officialPool": "Official pool has items left",
+        "poolAfterSampling": "Official pool still has items left after sampling",
+        "annotators": "Active annotators ≥ {{count}}",
+        "reviewers": "Active reviewers ≥ 1",
+        "iaaReminder": "IAA reminder"
+      },
+      "values": {
+        "itemsLeft": "{{count}} left",
+        "members": "{{count}} now",
+        "iaaReminder": "Computed after the first round ends; does not block publishing"
+      },
+      "gaps": {
+        "noDataset": "This task has no dataset yet",
+        "datasetNotReady": "The dataset isn't ready, so nothing can be published yet",
+        "draftPool": "With the current sampling value the official pool would have 0 items left; lower the sampling value",
+        "trialPool": "The per-round sample count of {{n}} exceeds the {{max}} currently available; at least 1 item must stay for the official run. To run another trial, send the task back to draft first.",
+        "officialPool": "The official pool has 0 items remaining, so the official run cannot start",
+        "annotators": "annotators need {{count}} more",
+        "reviewers": "reviewers need {{count}} more",
+        "nonArbiterReviewers": "at least 1 active reviewer must not be designated as an arbiter",
+        "iaaPending": "IAA computation is in progress; you can continue once it finishes",
+        "iaaFailed": "IAA computation failed. Please retry the computation"
       }
     },
     "rounds": {
@@ -189,6 +215,20 @@
       },
       "emptyDraft": "No trial rounds yet. Create R1 first to start tracking agreement.",
       "unavailable": "Trial round data isn't available yet."
+    },
+    "publish": {
+      "membersShort": "Not enough active members to publish: {{gaps}}",
+      "reasonJoiner": "; ",
+      "memberGapJoiner": "; ",
+      "changed": "The task just changed, so nothing was published. The page is up to date now; check it and try again.",
+      "noResult": "We didn't get the result. Press the button again; it won't publish twice.",
+      "noteErrors": {
+        "priorRoundFindings": "Enter the previous round findings.",
+        "guidelineChangeSummary": "Enter a guideline change summary, or check \"Guideline unchanged this round\" and give a reason.",
+        "noChangeReason": "Enter a reason when \"Guideline unchanged this round\" is checked.",
+        "tooLong": "Up to 10,000 characters. This one has {{count}}. Shorten it before creating the round.",
+        "invalidCharacters": "This field has characters that can't be saved. Type it again."
+      }
     }
   },
   "settings": {

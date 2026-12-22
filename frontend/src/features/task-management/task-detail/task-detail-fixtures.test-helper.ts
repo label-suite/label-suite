@@ -47,6 +47,8 @@ export interface TaskDataOptions {
   status?: TaskDetailDataStatus;
   /** The caller's roles. */
   roles?: TaskViewerDataRolesItem[];
+  /** The current cycle's latest round. */
+  currentRoundNo?: number | null;
 }
 
 /** One task's `data`, a project leader's draft by default. */
@@ -55,6 +57,7 @@ export function taskData({
   name = TASK_NAME,
   status = "draft",
   roles = ["project_leader"],
+  currentRoundNo = null,
 }: TaskDataOptions = {}): TaskDetailData {
   const leader = roles.includes("project_leader");
   return {
@@ -62,12 +65,12 @@ export function taskData({
     name,
     status,
     annotationStage: STAGES[status],
-    currentRoundNo: null,
+    currentRoundNo,
     viewer: {
       roles,
       canEditSettings: leader,
       canManageMembers: leader,
-      canManageLifecycle: false,
+      canManageLifecycle: leader,
     },
   };
 }

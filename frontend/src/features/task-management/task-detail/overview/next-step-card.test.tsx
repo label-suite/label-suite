@@ -1,6 +1,6 @@
 /**
  * The next-step card (spec task-overview 「下一步卡片依狀態給出狀態句與按鈕」,
- * 「推進權限沒有開放時專案負責人的按鈕在原位停用」, 「審核員的下一步卡片唯讀且
+ * 「專案負責人的推進按鈕依條件可用，不能用時在原位停用」, 「審核員的下一步卡片唯讀且
  * 沒有條件清單」).
  */
 import { render, screen, within } from "@testing-library/react";
@@ -14,15 +14,16 @@ import type {
 import { server } from "@/test/msw-server";
 
 import { NextStepCard } from "./next-step-card";
+import { emptyOverview } from "./overview-fixtures.test-helper";
 import { overviewModel } from "./overview-model";
 
 function renderCard(status: TaskDetailDataStatus, roles: TaskViewerDataRolesItem[]) {
   const leader = roles.includes("project_leader");
-  const { nextStep } = overviewModel(status, {
+  const { nextStep } = overviewModel(emptyOverview(status), {
     roles,
     canEditSettings: leader,
     canManageMembers: leader,
-    canManageLifecycle: false,
+    canManageLifecycle: leader,
   });
   return render(<NextStepCard nextStep={nextStep} />);
 }
