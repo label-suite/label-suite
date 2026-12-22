@@ -1,0 +1,228 @@
+/**
+ * Tasks with trial rounds (trial-rounds design D9). A round is always really
+ * published, through the API with the project leader's session; the backend
+ * runs with the stand-in dataset. Only what nothing can do yet is written into
+ * the database by shared/task_db.py: ending a round with its IAA status and
+ * going back to draft (both until #1147), and a pool the settings API would
+ * refuse to leave empty. The revision notes are made up on purpose and hold no
+ * ground-truth answer (Hard Rule 6).
+ */
+import { randomUUID } from "node:crypto";
+
+import type { Page } from "@playwright/test";
+
+import { createAccount, type TestAccount } from "./accounts.ts";
+import { test } from "./fixtures/index.ts";
+import {
+  SINGLE_OUTPUT,
+  apiOrigin,
+  createConfiguredTask,
+  csrfOf,
+  dataOf,
+  readSettings,
+  settingsApi,
+  type TaskPayload,
+} from "./task-settings.ts";
+import { runHelper, type TestTask } from "./tasks.ts";
+
+/** How far a finished round's IAA is; the value of `computed` is a fixed made-up one. */
+export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
+
+/** The overview's fields the journeys read. */
+export interface StoredOverview {
+  /** The task's status. */
+  status: string;
+  /** The current cycle. */
+  currentCycleNo: number | null;
+  /** The current cycle's latest round. */
+  currentRoundNo: number | null;
+  /** The dataset's size. */
+  totalItemCount: number | null;
+  /** The items the current cycle's rounds used. */
+  usedTrialItemCount: number | null;
+  /** The items left for the official run. */
+  officialPoolItemCount: number | null;
+  /** Every round, earlier cycles included. */
+  rounds: { cycleNo: number; roundNo: number; itemCount: number; iaaStatus: string | null }[];
+}
+
+/** Who a task gets, besides its project leader. */
+export interface TeamOptions {
+  /** How many active annotators; 2 by default, the fewest a new task needs. */
+  annotators?: number;
+  /** Whether the roster has an arbiter beside its one plain reviewer; it does by default. */
+  arbiter?: boolean;
+}
+
+/** The people {@link addTeam} added. */
+export interface Team {
+  /** The active annotators. */
+  annotators: TestAccount[];
+  /** The plain reviewer. */
+  reviewer: TestAccount;
+  /** The arbiter, or null. */
+  arbiter: TestAccount | null;
+}
+
+/** The revision notes the second round and later need. */
+const NOTES = {
+  priorRoundFindings: "測試用的前一輪發現",
+  guidelineChangeSummary: null,
+  noChangeReason: "測試用的理由",
+};
+
+/** Sends a write as `page`'s person and reads its `data`. */
+async function write(
+  page: Page,
+  method: "POST" | "PUT",
+  path: string,
+  data: unknown,
+  status: number,
+  headers: Record<string, string> = {},
+): Promise<unknown> {
+  const response = await page.context().request.fetch(`${await apiOrigin(page)}${path}`, {
+    method,
+    headers: { "X-CSRF-Token": await csrfOf(page), ...headers },
+    data,
+  });
+  return dataOf(response, status);
+}
+
+/** The overview of `taskId`, as `getTaskOverview` answers `page`'s person. */
+export async function readOverview(page: Page, taskId: string): Promise<StoredOverview> {
+  const response = await page
+    .context()
+    .request.get(`${await apiOrigin(page)}/api/v1/tasks/${taskId}/task-overview`);
+  return (await dataOf(response)) as StoredOverview;
+}
+
+/**
+ * Adds annotators and a review roster, so the task has everyone a publication
+ * needs. Each account is one run of a helper script, so the journey gets more time.
+ */
+export async function addTeam(
+  page: Page,
+  taskId: string,
+  { annotators = 2, arbiter = true }: TeamOptions = {},
+): Promise<Team> {
+  test.slow();
+  const team: Team = {
+    annotators: Array.from({ length: annotators }, (_, index) =>
+      createAccount({ name: `測試標記員 ${String(index + 1)}` }),
+    ),
+    reviewer: createAccount({ name: "測試審核員" }),
+    arbiter: arbiter ? createAccount({ name: "測試仲裁者" }) : null,
+  };
+  const reviewing = team.arbiter === null ? [team.reviewer] : [team.reviewer, team.arbiter];
+  const members = [
+    ...team.annotators.map((each) => `${each.email}:annotator`),
+    ...reviewing.map((each) => `${each.email}:reviewer`),
+  ];
+  runHelper(["add-members", "--task", taskId, ...members.flatMap((each) => ["--member", each])]);
+  const path = settingsApi(taskId, "task-review-roster");
+  const read = await page.context().request.get(`${await apiOrigin(page)}${path}`);
+  const roster = (await dataOf(read)) as {
+    revision: string;
+    eligibleReviewers: { membershipId: string; name: string }[];
+  };
+  const reviewers = roster.eligibleReviewers.map(({ membershipId, name }) => ({
+    membershipId,
+    arbiter: name === team.arbiter?.name,
+  }));
+  await write(page, "PUT", path, { revision: roster.revision, reviewers }, 200);
+  return team;
+}
+
+/** Stores the sample count of a draft, and the minimum annotators when given, through the real settings API. */
+export async function setSampling(
+  page: Page,
+  taskId: string,
+  change: { samplingValue: number; minAnnotators?: number },
+): Promise<void> {
+  const { revision, sampling: stored } = (await readSettings(page, taskId)) as {
+    revision: string;
+    sampling: { minAnnotators: number; isolationEnabled: boolean };
+  };
+  const sampling = {
+    minAnnotators: stored.minAnnotators,
+    isolationEnabled: stored.isolationEnabled,
+  };
+  await write(
+    page,
+    "PUT",
+    settingsApi(taskId, "task-sampling"),
+    { revision, ...sampling, ...change, agreementThresholds: [] },
+    200,
+  );
+}
+
+/** Publishes `kind` through the API from the round the task is on now. */
+async function publish(
+  page: Page,
+  taskId: string,
+  kind: "dry_run" | "official_run",
+  findings = NOTES.priorRoundFindings,
+): Promise<void> {
+  const { currentRoundNo } = await readOverview(page, taskId);
+  await write(
+    page,
+    "POST",
+    `/api/v1/tasks/${taskId}/task-publications`,
+    {
+      kind,
+      latestRoundNo: currentRoundNo,
+      revisionNotes:
+        kind === "dry_run" && currentRoundNo !== null
+          ? { ...NOTES, priorRoundFindings: findings }
+          : null,
+    },
+    201,
+    { "Idempotency-Key": randomUUID() },
+  );
+}
+
+/** Publishes the next trial round; from the second on with made-up revision notes, or `findings` in them. */
+export async function publishRound(page: Page, taskId: string, findings?: string): Promise<void> {
+  await publish(page, taskId, "dry_run", findings);
+}
+
+/** Starts the official run. */
+export async function startOfficialRun(page: Page, taskId: string): Promise<void> {
+  await publish(page, taskId, "official_run");
+}
+
+/** Ends the running round; the task then waits for the IAA confirmation. */
+export function finishRound(taskId: string, iaa: RoundIaa = "uncomputable"): void {
+  runHelper(["finish-round", "--task", taskId, "--iaa", iaa]);
+}
+
+/** Closes the current cycle; the task is a draft again and keeps its rounds. */
+export function closeCycle(taskId: string): void {
+  runHelper(["close-cycle", "--task", taskId]);
+}
+
+/** Stores the sample count or the record count, even one that leaves no official pool. */
+export function setPool(
+  taskId: string,
+  { samplingValue, recordCount }: { samplingValue?: number; recordCount?: number },
+): void {
+  const args = ["set-pool", "--task", taskId];
+  if (samplingValue !== undefined) args.push("--sampling-value", String(samplingValue));
+  if (recordCount !== undefined) args.push("--record-count", String(recordCount));
+  runHelper(args);
+}
+
+/**
+ * Creates a draft of 100 records, `samplingValue` a round, that the project
+ * leader signed in on `page` can publish at once.
+ */
+export async function createReadyTask(
+  page: Page,
+  samplingValue: number,
+  payload: Partial<TaskPayload> = {},
+  team: TeamOptions = {},
+): Promise<TestTask> {
+  const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, ...payload, samplingValue });
+  await addTeam(page, task.id, team);
+  return task;
+}

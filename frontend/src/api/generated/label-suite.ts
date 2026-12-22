@@ -29,6 +29,7 @@ import type {
   AccountStatusUpdateRequest,
   CreateTaskBody,
   CreateTaskHeaders,
+  CreateTaskPublicationHeaders,
   CreatedUserDataResponse,
   DashboardEntryAccessDataResponse,
   EmailChangeRequest,
@@ -96,6 +97,9 @@ import type {
   TaskMembershipImpactDataResponse,
   TaskMembershipStatusUpdate,
   TaskOutputTypeCatalogDataResponse,
+  TaskOverviewDataResponse,
+  TaskPublicationCreate,
+  TaskPublicationDataResponse,
   TaskReviewRosterDataResponse,
   TaskReviewRosterUpdate,
   TaskRoleSummaryDataResponse,
@@ -5023,6 +5027,221 @@ export const useDeleteTaskMembership = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getDeleteTaskMembershipMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return a task's dry-run rounds, its item counts and what can be published next.
+ *
+ * Only callers who may view the task's details get it, in any task status. What can be
+ * published, with every condition and whether it is met, is returned to the task's
+ * project leaders only. A task that does not exist, is archived or that the caller holds
+ * no role in is reported as not found.
+ * @summary Get Task Overview
+ */
+export const getTaskOverview = (
+    taskId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskOverviewDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-overview`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskOverviewQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-overview`
+    ] as const;
+    }
+
+
+export const getGetTaskOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskOverviewQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskOverview>>> = ({ signal }) => getTaskOverview(taskId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskOverview>>>
+export type GetTaskOverviewQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return a task's dry-run rounds, its item counts and what can be published next.
+ *
+ * Only callers who may view the task's details get it, in any task status. What can be
+ * published, with every condition and whether it is met, is returned to the task's
+ * project leaders only. A task that does not exist, is archived or that the caller holds
+ * no role in is reported as not found.
+ * @summary Get Task Overview
+ */
+export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's dry-run rounds, its item counts and what can be published next.
+ *
+ * Only callers who may view the task's details get it, in any task status. What can be
+ * published, with every condition and whether it is met, is returned to the task's
+ * project leaders only. A task that does not exist, is archived or that the caller holds
+ * no role in is reported as not found.
+ * @summary Get Task Overview
+ */
+export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's dry-run rounds, its item counts and what can be published next.
+ *
+ * Only callers who may view the task's details get it, in any task status. What can be
+ * published, with every condition and whether it is met, is returned to the task's
+ * project leaders only. A task that does not exist, is archived or that the caller holds
+ * no role in is reported as not found.
+ * @summary Get Task Overview
+ */
+export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task's dry-run rounds, its item counts and what can be published next.
+ *
+ * Only callers who may view the task's details get it, in any task status. What can be
+ * published, with every condition and whether it is met, is returned to the task's
+ * project leaders only. A task that does not exist, is archived or that the caller holds
+ * no role in is reported as not found.
+ * @summary Get Task Overview
+ */
+export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskOverviewQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Publish a task's next dry-run round, or start its official run.
+ *
+ * Only the task's project leaders may publish. Everything is published or nothing is:
+ * the drawn items, their assignments and the task's new status. Every condition that is
+ * not met is reported at once. Sending the same request again under the same key returns
+ * what it published without writing anything; other content under the same key is a
+ * conflict, and so is a latest round that is no longer the task's latest.
+ * @summary Create Task Publication
+ */
+export const createTaskPublication = (
+    taskId: string,
+    taskPublicationCreate: BodyType<TaskPublicationCreate>,
+    headers: CreateTaskPublicationHeaders,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskPublicationDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-publications`, method: 'POST',
+      headers: {'Content-Type': 'application/json', ...headers},
+      data: taskPublicationCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskPublicationMutationKey = () => ['createTaskPublication'] as const;
+
+export const getCreateTaskPublicationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskPublication>>, TError,CreateTaskPublicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskPublication>>, TError,CreateTaskPublicationMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskPublicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskPublication>>, CreateTaskPublicationMutationVariables> = (props) => {
+          const {taskId,data,headers} = props ?? {};
+
+          return  createTaskPublication(taskId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskPublicationMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskPublication>>>
+    export type CreateTaskPublicationMutationBody = BodyType<TaskPublicationCreate>
+    export type CreateTaskPublicationMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskPublicationMutationVariables = {taskId: string;data: BodyType<TaskPublicationCreate>;headers: CreateTaskPublicationHeaders}
+
+    /**
+ * Publish a task's next dry-run round, or start its official run.
+ *
+ * Only the task's project leaders may publish. Everything is published or nothing is:
+ * the drawn items, their assignments and the task's new status. Every condition that is
+ * not met is reported at once. Sending the same request again under the same key returns
+ * what it published without writing anything; other content under the same key is a
+ * conflict, and so is a latest round that is no longer the task's latest.
+ * @summary Create Task Publication
+ */
+export const useCreateTaskPublication = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskPublication>>, TError,CreateTaskPublicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskPublication>>,
+        TError,
+        CreateTaskPublicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskPublicationMutationOptions(options), queryClient);
     }
 
 /**

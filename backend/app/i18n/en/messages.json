@@ -60,5 +60,8 @@
   "task.member_account_unavailable": "This account can't be added to the task right now.",
   "task.last_leader": "The last project leader can't be disabled or removed.",
   "task.member_invitation_unavailable": "This platform has no mail service set up, so invitations can't be sent.",
-  "task.member_invitation_not_sent": "The invitation wasn't sent. Try again later."
+  "task.member_invitation_not_sent": "The invitation wasn't sent. Try again later.",
+  "task.publication_invalid": "Some checks didn't pass, so nothing was published.",
+  "task.publication_state_changed": "This task just changed, so nothing was published. Reload and try again.",
+  "task.publication_conflict": "This request doesn't match the one sent earlier, so nothing was published again. Reload to check."
 }

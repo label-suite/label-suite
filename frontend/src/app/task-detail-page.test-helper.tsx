@@ -1,7 +1,7 @@
 /**
  * Shared set-up for the task detail page tests that go through the real
  * router, guards and signed-in shell (task-detail-overview task 4.5). MSW
- * answers `getTask` and the task list's endpoints and only drives the screen
+ * answers `getTask`, the overview and the task list's endpoints and only drives the screen
  * states; whether a cell is really closed is the backend integration tests'
  * business (testing-agent-rules T1).
  */
@@ -10,6 +10,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach } from "vitest";
 
 import { clearWorkspaceTabs, dismissToast, getWorkspaceTabsSnapshot } from "@/features/app-shell";
+import { overviewHandler } from "@/features/task-management/task-detail/overview/overview-fixtures.test-helper";
 import {
   TASK_ID,
   getTaskHandler,
@@ -103,6 +104,7 @@ beforeEach(() => {
     catalogHandler(),
     accessHandler(true),
     pageHandler({ items: [] }),
+    overviewHandler().handler,
   );
 });
 

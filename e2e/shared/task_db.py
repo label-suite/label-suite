@@ -27,6 +27,13 @@ status. ``add-invitation`` writes pending invitations and prints their link code
 opens the link, or one that needs many rows in the member list, so no mail has to be sent
 for them. Like the backend, it stores only each code's hash.
 
+``--record-count`` declares how many records the dataset has, which is what gives a task
+the stand-in dataset; without it a task has none, as before. Trial rounds are published
+through the real API; ``finish-round``, ``close-cycle`` and ``set-pool`` write only what
+nothing can do yet (trial-rounds design D9): ending the latest round with its IAA status,
+going back to draft (both until #1147), and a pool the settings API refuses to leave empty.
+The IAA value ``finish-round`` stores is a fixed made-up number.
+
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` (or ``DATABASE_URL``) in the environment, as account_db.py is. Output is
 one JSON document on standard output.
@@ -40,9 +47,10 @@ import sys
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, delete, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.audit import AuditEvent
 from app.core.config import DatabaseSettings, load_settings
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
@@ -56,6 +64,9 @@ from app.modules.task.models import (
     TaskGuidelineVersion,
     TaskMemberInvitation,
     TaskMembership,
+    TaskRunCycle,
+    TaskTrialIaaResult,
+    TaskTrialRound,
 )
 
 _STATUSES = [
@@ -69,6 +80,8 @@ _TASK_ROLES = ["project_leader", "reviewer", "annotator"]
 # The database CHECK's values (backend/app/modules/task/models/memberships.py).
 _MEMBERSHIP_STATUSES = ["active", "invited", "disabled", "removed"]
 _TASK_KEYS = sorted(key for key, spec in PERMISSION_REGISTRY.items() if spec.layer == "task")
+_IAA_STATUSES = ["pending", "failed", "computed", "uncomputable"]
+_MADE_UP_IAA = 0.8231
 _EMPTY_GUIDELINE: dict[str, object] = {
     "annotator_guideline_text": "",
     "annotator_guideline_assets": [],
@@ -101,6 +114,8 @@ async def _add_one(db: AsyncSession, args: argparse.Namespace, name: str) -> uui
     """Add one task with its first configuration and guideline versions and its members."""
     creator = await _user_id(db, args.creator)
     payload: dict[str, object] = {"input_type": "single", "outputs": args.outputs.split(",")}
+    if args.record_count is not None:
+        payload["dataset_record_count"] = args.record_count
     task_id = uuid.uuid4()
     version_id = uuid.uuid4()
     guideline_id = uuid.uuid4()
@@ -272,6 +287,44 @@ async def _set_member(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"member": args.email, "role": args.role, "status": args.status}
 
 
+async def _add_members(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Add every ``--member`` to the task in one run, for a journey that needs a whole team."""
+    task = await _task(db, args.task)
+    for spec in args.member:
+        email, role, status = _member(spec)
+        db.add(
+            TaskMembership(
+                id=uuid.uuid4(),
+                task_id=task.id,
+                user_id=await _user_id(db, email),
+                task_role=role,
+                membership_status=status,
+            )
+        )
+    await db.commit()
+    return {"id": args.task, "members": len(args.member)}
+
+
+async def _isolation_records(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Read the task's isolation change records, oldest first."""
+    rows = await db.scalars(
+        select(AuditEvent)
+        .where(
+            AuditEvent.task_id == uuid.UUID(args.task),
+            AuditEvent.action == "task.isolation_changed",
+        )
+        .order_by(AuditEvent.id)
+    )
+    return [
+        {
+            "before": row.payload_summary["changes"]["isolation_enabled"]["from"],
+            "after": row.payload_summary["changes"]["isolation_enabled"]["to"],
+            "reason": row.payload_summary["details"]["reason_code"],
+        }
+        for row in rows
+    ]
+
+
 async def _set_status(db: AsyncSession, args: argparse.Namespace) -> object:
     """Store ``--status`` on the task, touching only ``status`` and ``updated_at``."""
     result = await db.execute(
@@ -283,6 +336,98 @@ async def _set_status(db: AsyncSession, args: argparse.Namespace) -> object:
         raise SystemExit(f"no task with that id: {args.task}")
     await db.commit()
     return {"id": args.task, "status": args.status}
+
+
+async def _task(db: AsyncSession, task_id: str) -> Task:
+    task = await db.get(Task, uuid.UUID(task_id))
+    if task is None:
+        raise SystemExit(f"no task with that id: {task_id}")
+    return task
+
+
+async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
+    """End the current cycle's latest round and leave the task waiting for confirmation."""
+    task = await _task(db, args.task)
+    latest = await db.scalar(
+        select(TaskTrialRound)
+        .where(TaskTrialRound.task_run_cycle_id == task.current_run_cycle_id)
+        .order_by(TaskTrialRound.round_no.desc())
+        .limit(1)
+    )
+    if latest is None or latest.completed_at is not None:
+        raise SystemExit(f"no running round in task: {args.task}")
+    now = datetime.now(UTC)
+    computed = args.iaa in ("computed", "uncomputable")
+    latest.completed_at = now
+    latest.iaa_computation_status = "done" if computed else args.iaa
+    if computed:
+        has_value = args.iaa == "computed"
+        entry = {
+            "output_key": "output-0",
+            "status": args.iaa,
+            "value": _MADE_UP_IAA if has_value else None,
+            "uncomputable_reason": None if has_value else "stand_in",
+            "algorithm_version": "stand-in/1",
+        }
+        db.add(
+            TaskTrialIaaResult(
+                trial_round_id=latest.id,
+                result_schema_version=1,
+                algorithm_version="stand-in/1",
+                input_digest="0" * 64,
+                result_payload={"per_output": [entry]},
+                computed_at=now,
+            )
+        )
+    task.status = "waiting_iaa_confirmation"
+    task.updated_at = now
+    await db.commit()
+    return {"id": args.task, "round": latest.round_no, "iaa": args.iaa}
+
+
+async def _close_cycle(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Close the current cycle; the task points at none and is a draft again."""
+    task = await _task(db, args.task)
+    if task.current_run_cycle_id is None:
+        raise SystemExit(f"no open cycle in task: {args.task}")
+    now = datetime.now(UTC)
+    await db.execute(
+        update(TaskRunCycle)
+        .where(TaskRunCycle.id == task.current_run_cycle_id)
+        .values(closed_at=now, close_reason="rejected")
+    )
+    task.current_run_cycle_id = None
+    task.status = "draft"
+    task.updated_at = now
+    await db.commit()
+    closed = await db.scalar(
+        select(func.count())
+        .select_from(TaskRunCycle)
+        .where(TaskRunCycle.task_id == task.id, TaskRunCycle.closed_at.is_not(None))
+    )
+    return {"id": args.task, "closedCycles": closed}
+
+
+async def _set_pool(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Store the sample count, the declared record count, or both, bypassing the save rules."""
+    if args.sampling_value is None and args.record_count is None:
+        raise SystemExit("set-pool needs --sampling-value or --record-count")
+    task = await _task(db, args.task)
+    if args.sampling_value is not None:
+        task.sampling_value = args.sampling_value
+    if args.record_count is not None:
+        version = await db.get_one(TaskConfigVersion, task.current_config_version_id)
+        version.config_payload = {
+            **version.config_payload,
+            "dataset_record_count": args.record_count,
+        }
+        version.content_digest = _digest(version.config_payload)
+    await db.commit()
+    return {
+        "id": args.task,
+        "samplingValue": args.sampling_value,
+        "recordCount": args.record_count,
+    }
 
 
 async def _add_invitation(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -343,6 +488,30 @@ def _add_set_status(commands: "argparse._SubParsersAction[argparse.ArgumentParse
     status.set_defaults(run=_set_status)
 
 
+def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    members = commands.add_parser("add-members", help="add several members to a task at once")
+    members.add_argument("--task", required=True, help="the task's id")
+    members.add_argument("--member", action="append", required=True, help="email:role[:removed]")
+    members.set_defaults(run=_add_members)
+    records = commands.add_parser("isolation-records", help="read the isolation change records")
+    records.add_argument("--task", required=True, help="the task's id")
+    records.set_defaults(run=_isolation_records)
+    finish = commands.add_parser(
+        "finish-round", help="end the latest round; the task waits for the IAA confirmation"
+    )
+    finish.add_argument("--task", required=True, help="the task's id")
+    finish.add_argument("--iaa", choices=_IAA_STATUSES, required=True)
+    finish.set_defaults(run=_finish_round)
+    close = commands.add_parser("close-cycle", help="close the current cycle, back to draft")
+    close.add_argument("--task", required=True, help="the task's id")
+    close.set_defaults(run=_close_cycle)
+    pool = commands.add_parser("set-pool", help="store the sample count and the record count")
+    pool.add_argument("--task", required=True, help="the task's id")
+    pool.add_argument("--sampling-value", type=int)
+    pool.add_argument("--record-count", type=int)
+    pool.set_defaults(run=_set_pool)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -358,6 +527,9 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("--count", type=int, default=1, help="how many tasks, numbered")
     add.add_argument(
         "--reviewer-guideline", default="", help="the reviewers' guideline text of version 1"
+    )
+    add.add_argument(
+        "--record-count", type=int, help="the declared record count; no dataset when left out"
     )
     add.set_defaults(run=_add)
 
@@ -382,6 +554,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_set_member(commands)
     _add_set_status(commands)
     _add_add_invitation(commands)
+    _add_trial_rounds(commands)
     return parser
 
 

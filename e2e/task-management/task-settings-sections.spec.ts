@@ -50,7 +50,8 @@ import {
   startEdit,
   type TaskPayload,
 } from "../shared/task-settings.ts";
-import { setTaskMember, setTaskStatus, type TestTask } from "../shared/tasks.ts";
+import { isolationRecords, setTaskMember, setTaskStatus, type TestTask } from "../shared/tasks.ts";
+import { closeCycle, createReadyTask, publishRound, setPool } from "../shared/trial-rounds.ts";
 
 const SAVED_GUIDELINE = "標記說明已更新";
 const SAVED_SAMPLING = "抽樣設定已更新";
@@ -343,6 +344,29 @@ test.describe("抽樣設定", () => {
     }
   });
 
+  test("[03-03-S123] 已建立的回合顯示實際筆數: 20 as drawn, then the stored value back in draft", async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, member("設定三區塊旅程"));
+    const task = await createReadyTask(page, 20);
+    await publishRound(page, task.id);
+    // Nothing on screen can change the stored value once the task left its draft.
+    setPool(task.id, { samplingValue: 30 });
+
+    await openSettings(page, task, "抽樣設定");
+
+    const count = rowOf(sectionCard(page), "每回合抽樣筆數").getByTestId("settings-row-value");
+    await expect(count).toHaveText("每回合 20 筆");
+
+    closeCycle(task.id);
+    await page.reload();
+
+    await expect(count).toHaveText("每回合 30 筆");
+    await startEdit(page, "抽樣設定");
+    await expect(page.getByRole("textbox", { name: "每回合抽樣筆數" })).toHaveValue("30");
+  });
+
   test("[03-03-S124] 小樣本忠告不擋操作", async ({ page }) => {
     const task = await leaderWith(page, { ...SINGLE_OUTPUT, samplingValue: 3 });
     await openSettings(page, task, "抽樣設定");
@@ -502,6 +526,39 @@ test.describe("抽樣設定", () => {
     await expect(dialog).toHaveCount(0);
     await expect(isolationSwitch(page)).toBeChecked();
     expect((await samplingOf(page, task.id)).isolationEnabled).toBe(true);
+  });
+
+  test("[03-03-S257][03-03-S258][03-03-S259] 關隔離要高風險確認, 開啟不需, and each change leaves its record", async ({
+    page,
+  }) => {
+    const task = await leaderWith(page);
+    await openSettings(page, task, "抽樣設定");
+    const change = rowOf(sectionCard(page), "隔離異動").getByTestId("settings-row-value");
+    const dialog = page.getByRole("alertdialog", { name: "關掉資料隔離？" });
+    await expect(change).toHaveText("尚無異動");
+
+    await startEdit(page, "抽樣設定");
+    await isolationSwitch(page).click();
+    await dialog.getByRole("button", { name: "關掉隔離" }).click();
+    await cardButton(page, "儲存").click();
+
+    await expect(toast(page).filter({ hasText: SAVED_SAMPLING })).toHaveCount(1);
+    await expect(change).toHaveText(
+      /^最後異動：設定三區塊旅程 · \d{4}-\d{2}-\d{2} \d{2}:\d{2}已隔離 → 未隔離$/,
+    );
+
+    await startEdit(page, "抽樣設定");
+    await isolationSwitch(page).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(isolationSwitch(page)).toBeChecked();
+    await cardButton(page, "儲存").click();
+
+    await expect(change).toContainText("未隔離 → 已隔離");
+    expect((await samplingOf(page, task.id)).isolationEnabled).toBe(true);
+    expect(isolationRecords(task.id)).toEqual([
+      { before: true, after: false, reason: "sampling_settings" },
+      { before: false, after: true, reason: "sampling_settings" },
+    ]);
   });
 
   test("[03-03-S158] 抽樣筆數只有固定筆數一種模式", async ({ page }) => {

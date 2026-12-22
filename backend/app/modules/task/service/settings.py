@@ -3,12 +3,12 @@
 ``TaskSettingsService.detail`` runs after ``require_permission(task.detail.view)`` has
 granted the request. It reads the open task and its current configuration and guideline
 versions once more, because the task may have been archived since the grant, the last
-isolation change and the counts of the review roster, and names the creator and the
-person who last changed isolation through ``account``'s public ``actor_names`` (ADR-003
-D12): the current name, or the deletion code of a deleted account, never an Email or
-account ID. The response lists its fields explicitly; attachments are named by group and
-index, never by storage key. The service only reads and never commits; a failed read is a
-server fault and is passed on.
+isolation change, the latest round and the counts of the review roster, and names the
+creator and the person who last changed isolation through ``account``'s public
+``actor_names`` (ADR-003 D12): the current name, or the deletion code of a deleted account,
+never an Email or account ID. The response lists its fields explicitly; attachments are
+named by group and index, never by storage key. The service only reads and never commits; a
+failed read is a server fault and is passed on.
 
 Each output type's threshold in force comes from ``effective_targets`` over the output-type
 catalog. A save answers with this service's read, so whoever builds one for a save passes
@@ -39,6 +39,7 @@ from app.modules.task.repository import (
     TaskSectionRepository,
     TaskSettingsRepository,
     TaskSettingsRow,
+    TrialRoundRepository,
 )
 from app.modules.task.schemas import (
     ResetSetting,
@@ -168,6 +169,7 @@ class TaskSettingsService:
         self._tasks = tasks or TaskSettingsRepository(db)
         self._sections = TaskSectionRepository(db)
         self._rosters = ReviewRosterRepository(db)
+        self._rounds = TrialRoundRepository(db)
 
     async def detail(self, grant: AccessGrant) -> TaskSettingsDetailData:
         """Return the granted task's basic info and label settings with their revision.
@@ -217,6 +219,7 @@ class TaskSettingsService:
             guideline=_guideline(row),
             sampling=TaskSamplingData(
                 sampling_value=row.sampling_value,
+                latest_round_item_count=await self._latest_item_count(row.id),
                 min_annotators=row.min_annotators,
                 isolation_enabled=row.isolation_enabled,
                 isolation_last_change=_isolation_change(change, names),
@@ -243,6 +246,12 @@ class TaskSettingsService:
             )
             for target in effective_targets(self._catalog, output_types, row.agreement_overrides)
         ]
+
+    async def _latest_item_count(self, task_id: uuid.UUID) -> int | None:
+        cycle = await self._rounds.current_cycle(task_id)
+        if cycle is None or cycle.latest_round is None:
+            return None
+        return cycle.latest_round.item_count
 
     async def _review(self, task_id: uuid.UUID) -> TaskReviewSummaryData:
         counts = await self._rosters.counts(task_id)

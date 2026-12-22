@@ -45,7 +45,7 @@
 
 ## 1. 併入 #1146 的分支
 
-- [ ] 1.1 併入 `feat/trial-rounds`，拿到遷移 `e2c94b7d10a6`；解掉字典、ER 的衝突。驗證：`cd backend && uv run alembic heads` 只有 `e2c94b7d10a6`；`pnpm check:er && pnpm check:specs`；`uv run pytest tests/integration/test_task_current_cycle_migration.py` 兩輪通過 [@backend-developer]
+- [x] 1.1 併入 `feat/trial-rounds`，拿到遷移 `e2c94b7d10a6`；解掉字典、ER 的衝突。驗證：`cd backend && uv run alembic heads` 只有 `e2c94b7d10a6`；`pnpm check:er && pnpm check:specs`；`uv run pytest tests/integration/test_task_current_cycle_migration.py` 兩輪通過 [@backend-developer]
 
 ## 2. 第一段：共用的儲存與連線（可平行）
 

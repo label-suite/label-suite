@@ -1,0 +1,232 @@
+/**
+ * Sending a publication (trial-rounds design D7; ui-design §狀態管理, §資料來源
+ * 「發布之後」; spec task-publication 「送出中只送一次並說明結果」, 「發布被擋下時
+ * 說明原因並更新畫面」): one send at a time, when the `Idempotency-Key` is kept,
+ * and what is read again. MSW answers.
+ */
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { delay, http, HttpResponse } from "msw";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  getGetTaskMemberOverviewQueryKey,
+  getGetTaskOverviewQueryKey,
+  getGetTaskQueryKey,
+  getGetTaskSettingsDetailQueryKey,
+  getListTasksQueryKey,
+  useGetTask,
+} from "@/api/generated/label-suite";
+import { createQueryClient } from "@/app/query-client";
+import { server } from "@/test/msw-server";
+
+import {
+  TASK_ID,
+  getTaskHandler,
+  taskBody,
+  taskData,
+  taskUrl,
+} from "../task-detail-fixtures.test-helper";
+import {
+  draftOverview,
+  overviewError,
+  overviewHandler,
+  publicationData,
+  publicationHandler,
+  refusal,
+  runningOverview,
+  waitingOverview,
+} from "./overview-fixtures.test-helper";
+import { usePublishTask, type PublishRequest } from "./use-publish-task";
+import { useTaskOverview } from "./use-task-overview";
+
+const R1: PublishRequest = { kind: "dry_run", latestRoundNo: null, revisionNotes: null };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** R2 with `priorRoundFindings`. */
+function r2(priorRoundFindings: string): PublishRequest {
+  return {
+    kind: "dry_run",
+    latestRoundNo: 1,
+    revisionNotes: {
+      priorRoundFindings,
+      guidelineChangeSummary: "測試用的指引異動",
+      noChangeReason: null,
+    },
+  };
+}
+
+/** The hook beside the two reads the page holds, once both were read. */
+async function setup(...answers: Parameters<typeof publicationHandler>) {
+  const publication = publicationHandler(...answers);
+  server.use(publication.handler);
+  const client = createQueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const view = renderHook(
+    () => ({
+      task: useGetTask(TASK_ID),
+      overview: useTaskOverview(TASK_ID),
+      publish: usePublishTask(TASK_ID),
+    }),
+    { wrapper },
+  );
+  await waitFor(() => {
+    expect(view.result.current.task.data).toBeDefined();
+    expect(view.result.current.overview.status).toBe("ready");
+  });
+  const send = (request: PublishRequest) =>
+    act(async () => view.result.current.publish.publish(request));
+  const invalidated = () =>
+    invalidate.mock.calls.map(([filters]) => String(filters?.queryKey?.[0])).sort();
+  return { ...view, sent: publication.sent, send, invalidated };
+}
+
+/** Answers both of the page's reads. */
+function answerReads(...overviews: Parameters<typeof overviewHandler>) {
+  const task = getTaskHandler(taskData());
+  const overview = overviewHandler(...overviews);
+  server.use(task.handler, overview.handler);
+  return { task: task.requests, overview: overview.requests };
+}
+
+const FIVE = [
+  getGetTaskQueryKey(TASK_ID),
+  getGetTaskOverviewQueryKey(TASK_ID),
+  getGetTaskSettingsDetailQueryKey(TASK_ID),
+  getGetTaskMemberOverviewQueryKey(TASK_ID),
+  getListTasksQueryKey(),
+]
+  .map(([address]) => address)
+  .sort();
+
+describe("usePublishTask", () => {
+  it("sends the publication with a new UUID key and returns what it created", async () => {
+    answerReads(draftOverview(), runningOverview());
+    const view = await setup(publicationData());
+
+    const result = await view.send(R1);
+
+    expect(result).toEqual({ ok: true, publication: publicationData() });
+    expect(view.sent()).toEqual([{ key: expect.stringMatching(UUID) as string, body: R1 }]);
+  });
+
+  it("連按兩次只送一次: a second press while the first is out does nothing", async () => {
+    answerReads(draftOverview());
+    const view = await setup(publicationData());
+
+    let first: Promise<unknown> = Promise.resolve();
+    let second: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      first = view.result.current.publish.publish(R1);
+      second = view.result.current.publish.publish(R1);
+      await second;
+    });
+
+    expect(view.result.current.publish.publishing).toBe("dry_run");
+    expect(await second).toBeNull();
+    await act(async () => {
+      await first;
+    });
+    expect(view.sent()).toHaveLength(1);
+    expect(view.result.current.publish.publishing).toBeNull();
+  });
+
+  it("成功後五份資料都重讀, and it stays sending until the task and the overview are back", async () => {
+    const reads = answerReads(draftOverview(), runningOverview());
+    const view = await setup(publicationData());
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get(taskUrl(), async () => {
+        await held;
+        return HttpResponse.json(taskBody(taskData({ status: "dry_run_in_progress" })));
+      }),
+    );
+
+    let done: Promise<unknown> = Promise.resolve();
+    act(() => {
+      done = view.result.current.publish.publish(R1);
+    });
+    await waitFor(() => {
+      expect(view.result.current.overview.overview?.currentRoundNo).toBe(1);
+    });
+    await delay(20);
+    expect(view.result.current.publish.publishing).toBe("dry_run");
+
+    await act(async () => {
+      release();
+      await done;
+    });
+
+    expect(view.result.current.publish.publishing).toBeNull();
+    expect(view.result.current.task.data?.data.status).toBe("dry_run_in_progress");
+    expect(view.invalidated()).toEqual(FIVE);
+    expect(reads.overview()).toBe(2);
+  });
+
+  it.each([
+    [400, "TASK_PUBLICATION_INVALID", "refused"],
+    [409, "TASK_PUBLICATION_STATE_CHANGED", "changed"],
+    [403, "PERMISSION_DENIED", "accessLoss"],
+  ])("被拒絕也重讀: %i %s, returned with the overview read again", async (status, code, kind) => {
+    answerReads(waitingOverview(), runningOverview());
+    const view = await setup(overviewError(status, code, [refusal("annotators_short")]));
+
+    const result = await view.send(r2("測試用的前一輪發現"));
+
+    expect(result).toMatchObject({ ok: false, failure: { kind }, overview: runningOverview() });
+    expect(JSON.stringify(result)).not.toContain("CANARY");
+    expect(view.invalidated()).toEqual(FIVE);
+  });
+
+  it("沒有收到發布的結果: the same content keeps its key, and nothing is read again", async () => {
+    answerReads(waitingOverview());
+    const view = await setup(
+      HttpResponse.error(),
+      overviewError(500, "INTERNAL_ERROR"),
+      publicationData({ roundNo: 2 }),
+    );
+
+    const lost = await view.send(r2("測試用的前一輪發現"));
+    expect(lost).toMatchObject({ ok: false, failure: { kind: "unknown" } });
+    expect(view.invalidated()).toEqual([]);
+    await view.send(r2("測試用的前一輪發現"));
+    await view.send(r2("測試用的前一輪發現"));
+
+    const keys = view.sent().map((request) => request.key);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it("changed content gets a new key, even after no result", async () => {
+    answerReads(waitingOverview());
+    const view = await setup(overviewError(500, "INTERNAL_ERROR"));
+
+    await view.send(r2("測試用的前一輪發現"));
+    await view.send(r2("改過的測試內容"));
+
+    const [first, second] = view.sent().map((request) => request.key);
+    expect(second).not.toBe(first);
+  });
+
+  it.each([
+    ["a success", publicationData()],
+    ["a 400", overviewError(400, "TASK_PUBLICATION_INVALID", [refusal("annotators_short")])],
+    ["a 409", overviewError(409, "TASK_PUBLICATION_CONFLICT")],
+  ])("%s ends the key: the same content next gets a new one", async (_name, answer) => {
+    answerReads(waitingOverview());
+    const view = await setup(answer);
+
+    await view.send(r2("測試用的前一輪發現"));
+    await view.send(r2("測試用的前一輪發現"));
+
+    const [first, second] = view.sent().map((request) => request.key);
+    expect(second).not.toBe(first);
+  });
+});

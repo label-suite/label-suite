@@ -11,8 +11,8 @@ The list is data only, in the same shape as ``permissions.py`` and
 ``AUDIT_ACTIONS`` and never a change to ``app.core.audit`` (Hard Rule 5). Each caller's
 change registers its own; user management (spec 06-01) registered seven ``user.*``
 actions, the account's Google link and change registered two more, role settings
-(spec 06-02) registered ``role_permission.updated``, and the task settings (spec 03-03)
-registered ``task.isolation_changed``.
+(spec 06-02) registered ``role_permission.updated``, the task settings (spec 03-03)
+registered ``task.isolation_changed`` and publishing (spec 03-03) ``task.status_changed``.
 
 ``AuditRegistry`` validates its entries when it is built, so a bad entry fails at import
 time: an empty or over-long ``action`` or ``target_type`` (both are ``varchar(64)``, and
@@ -208,6 +208,27 @@ _ISOLATION_REASON = AuditFieldSpec(
 )
 """Where the isolation change was made; a fixed code, never the caller's own text."""
 
+_TASK_STATUS = AuditFieldSpec(
+    "status",
+    pii=False,
+    allowed_values=frozenset(
+        {
+            "draft",
+            "dry_run_in_progress",
+            "waiting_iaa_confirmation",
+            "official_run_in_progress",
+            "completed",
+        }
+    ),
+)
+"""The task statuses; ``core`` may not import the task module, so a test compares the two."""
+_STATUS_REASON = AuditFieldSpec(
+    "reason_code",
+    pii=False,
+    allowed_values=frozenset({"dry_run_published", "official_run_published"}),
+)
+"""What moved the task; a fixed code, never the caller's own text."""
+
 AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec(
         "user.created",
@@ -238,6 +259,9 @@ AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
         "required",
         (_ISOLATION_ENABLED, _ISOLATION_REASON),
     ),
+    AuditActionSpec(
+        "task.status_changed", "task", "change", "required", (_TASK_STATUS, _STATUS_REASON)
+    ),
 )
 """Every registered action; each caller's change adds its own entries.
 
@@ -256,6 +280,11 @@ when a save changes at least one cell: the matrix version goes in ``before`` and
 when a save turns a task's data isolation off or on: ``isolation_enabled`` goes in
 ``before`` and ``after`` and the fixed ``reason_code`` in ``details``; the entry always
 names its task, and neither field is personal data.
+
+``task.status_changed`` is written by the task module whenever a task moves to its next
+status, once per move: ``status`` goes in ``before`` and ``after`` and the fixed
+``reason_code`` in ``details``. Neither is personal data, and no count, item or text the
+caller typed is part of it.
 """
 
 AUDIT_REGISTRY = AuditRegistry(AUDIT_ACTIONS)

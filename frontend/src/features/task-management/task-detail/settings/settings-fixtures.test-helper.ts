@@ -104,6 +104,7 @@ export function settingsData(
     },
     sampling: {
       samplingValue: 12,
+      latestRoundItemCount: null,
       minAnnotators: 2,
       isolationEnabled: true,
       isolationLastChange: null,

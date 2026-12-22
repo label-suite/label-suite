@@ -1411,6 +1411,9 @@ jobs:
       # in docker-compose.yml is never read by the first resolution; Lite is resolved
       # a second time with the value empty (the shell wins over .env, and ":-" treats
       # empty as unset) and the same assertion must hold, so a default of "true" fails.
+      # DATASET_SOURCE_STAND_IN_ENABLED is checked the same way, on its own resolution
+      # with the value empty, except that on Lite exactly the backend gets it
+      # (trial-rounds system-design).
       # In both tiers only backend and worker mount label-suite-uploads at /app/uploads,
       # with the same UPLOAD_STORAGE_ROOT. Both tiers run one scheduler
       # (daily-scheduler design D1, D2, D10): the backend image running beat, waiting
@@ -1424,6 +1427,7 @@ jobs:
           docker compose config --format json > "$RUNNER_TEMP/lite.json"
           AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod.json"
           IAA_STAND_IN_ENABLED= docker compose config --format json > "$RUNNER_TEMP/lite-empty.json"
+          DATASET_SOURCE_STAND_IN_ENABLED= docker compose config --format json > "$RUNNER_TEMP/lite-dataset-empty.json"
           docker compose -p avatar-reclaim-lite config --format json > "$RUNNER_TEMP/lite-isolated.json"
           AUTH_SECRET="$GENERATED_AUTH_SECRET" POSTGRES_PASSWORD="$GENERATED_POSTGRES_PASSWORD" docker compose -p avatar-reclaim-prod -f docker-compose.prod.yml config --format json > "$RUNNER_TEMP/prod-isolated.json"
           jq -e '.name == "avatar-reclaim-lite" and .volumes["label-suite-uploads"].name == "avatar-reclaim-lite_label-suite-uploads"' "$RUNNER_TEMP/lite-isolated.json" > /dev/null || { echo "::error::lite: resolved project or upload volume name is not isolated"; exit 1; }
@@ -1459,6 +1463,9 @@ jobs:
           jq -e '[.services | to_entries[] | select(.value.environment // {} | has("IAA_STAND_IN_ENABLED")) | {(.key): .value.environment.IAA_STAND_IN_ENABLED}] | add == {"backend": "false", "worker": "false"}' "$RUNNER_TEMP/lite.json" > /dev/null || { echo "::error::lite: exactly backend and worker must get IAA_STAND_IN_ENABLED, false by default"; exit 1; }
           jq -e '[.services | to_entries[] | select(.value.environment // {} | has("IAA_STAND_IN_ENABLED")) | {(.key): .value.environment.IAA_STAND_IN_ENABLED}] | add == {"backend": "false", "worker": "false"}' "$RUNNER_TEMP/lite-empty.json" > /dev/null || { echo "::error::lite: when the value is empty (the docker-compose.yml default), IAA_STAND_IN_ENABLED must still go to exactly backend and worker, false"; exit 1; }
           jq -e '[.services[] | (.environment // {}) | has("IAA_STAND_IN_ENABLED")] | any | not' "$RUNNER_TEMP/prod.json" > /dev/null || { echo "::error::prod: no container may get IAA_STAND_IN_ENABLED"; exit 1; }
+          jq -e '[.services | to_entries[] | select(.value.environment // {} | has("DATASET_SOURCE_STAND_IN_ENABLED")) | {(.key): .value.environment.DATASET_SOURCE_STAND_IN_ENABLED}] | add == {"backend": "false"}' "$RUNNER_TEMP/lite.json" > /dev/null || { echo "::error::lite: exactly backend must get DATASET_SOURCE_STAND_IN_ENABLED, false by default"; exit 1; }
+          jq -e '[.services | to_entries[] | select(.value.environment // {} | has("DATASET_SOURCE_STAND_IN_ENABLED")) | {(.key): .value.environment.DATASET_SOURCE_STAND_IN_ENABLED}] | add == {"backend": "false"}' "$RUNNER_TEMP/lite-dataset-empty.json" > /dev/null || { echo "::error::lite: when the value is empty (the docker-compose.yml default), DATASET_SOURCE_STAND_IN_ENABLED must still go to exactly backend, false"; exit 1; }
+          jq -e '[.services[] | (.environment // {}) | has("DATASET_SOURCE_STAND_IN_ENABLED")] | any | not' "$RUNNER_TEMP/prod.json" > /dev/null || { echo "::error::prod: no container may get DATASET_SOURCE_STAND_IN_ENABLED"; exit 1; }
           for pair in lite:label-suite-beat prod:beat-state; do
             file=${pair%%:*} volume=${pair#*:}
             jq -e --arg v "$volume" '[.services.scheduler.volumes[]? | select(.type == "volume")] == [.services.scheduler.volumes[]? | select(.type == "volume" and .source == $v and .target == "/app/beat")] and ([.services.scheduler.volumes[]? | select(.source == $v)] | length == 1) and ([.services | to_entries[] | select(.key != "scheduler") | .value.volumes[]? | select(.source == $v)] | length == 0)' "$RUNNER_TEMP/$file.json" > /dev/null || { echo "::error::$file: scheduler alone must mount $volume at /app/beat, and no other named volume"; exit 1; }

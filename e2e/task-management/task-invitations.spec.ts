@@ -20,7 +20,7 @@ import { createAccount, type TestAccount } from "../shared/accounts.ts";
 import { okEnvelope } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { LANDING_PATH, pathIs, signIn } from "../shared/fixtures/roles.ts";
-import { DESKTOP, toast } from "../shared/task-list-page.ts";
+import { DESKTOP, openList, toast } from "../shared/task-list-page.ts";
 import {
   INVITED,
   INVITE_INVALID,
@@ -113,6 +113,35 @@ test("[03-03-S167] 重複邀請同角色擋下", async ({ page, mailbox }) => {
   await expect(inviteError(page)).toHaveText("這個電子郵件已經以審核員受邀或加入，不能重複邀請。");
   await expect(memberRows(page).filter({ hasText: email })).toHaveCount(1);
   expect(await mailbox.messagesTo(email)).toHaveLength(1);
+
+  // The account that already is a reviewer here.
+  const reviewer = createAccount({ name: "已是審核員的人" });
+  setTaskMember(task.id, reviewer, { role: "reviewer", status: "active" });
+  await sendInvitation(page, reviewer.email, "審核員");
+
+  await expect(inviteError(page)).toHaveText("這個電子郵件已經以審核員受邀或加入，不能重複邀請。");
+  await expect(inviteField(page)).toHaveValue(reviewer.email);
+  expect(await mailbox.messagesTo(reviewer.email)).toEqual([]);
+});
+
+test("[03-03-S366] 沒點連結只登入不算接受邀請", async ({ page, browser, mailbox }) => {
+  const { task } = await leaderWith(page);
+  const invitee = createAccount({ name: "沒點連結的受邀者" });
+  await openMembers(page, task);
+  await sendInvitation(page, invitee.email, "標記員");
+  await latestInvitation(mailbox, invitee.email);
+
+  const context = await browser.newContext({ locale: "zh-TW", viewport: DESKTOP });
+  const other = await context.newPage();
+  await signIn(other, invitee);
+  await openList(other);
+  await expect(other.getByText(task.name)).toHaveCount(0);
+
+  await page.reload();
+  const row = memberRow(page, invitee.email, "標記員");
+  await expect(cellsOf(row).nth(4)).toHaveText("邀請中");
+  await expect(memberRow(page, invitee.name, "標記員")).toHaveCount(0);
+  await context.close();
 });
 
 test("[03-03-S168] 邀請成功顯示邀請中", async ({ page, mailbox }) => {

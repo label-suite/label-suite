@@ -29,6 +29,7 @@ _SCRUBBED = (
     "RESEND_API_BASE_URL",
     "DAILY_JOBS_UTC_TIME",
     "IAA_STAND_IN_ENABLED",
+    "DATASET_SOURCE_STAND_IN_ENABLED",
 )
 _RUN = """
 import json, sys

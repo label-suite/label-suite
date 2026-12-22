@@ -26,7 +26,10 @@ from tests.support.task_settings import (
     create_task,
     read_detail,
     send,
+    set_sampling,
+    set_status,
 )
+from tests.support.trial_rounds import add_trial_round, close_current_cycle
 
 pytestmark = pytest.mark.integration
 
@@ -94,6 +97,7 @@ async def test_the_guideline_and_sampling_are_read_as_stored(
     }
     assert data["sampling"] == {
         "samplingValue": 12,
+        "latestRoundItemCount": None,
         "minAnnotators": 2,
         "isolationEnabled": True,
         "isolationLastChange": None,
@@ -108,6 +112,26 @@ async def test_the_guideline_and_sampling_are_read_as_stored(
     }
     assert data["review"] == {"reviewerCount": 0, "arbiterCount": 0}
     assert data["resetSettings"] == []
+
+
+async def test_the_sampling_says_how_many_items_the_latest_round_drew(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 讀取設定帶最新回合的實際筆數."""
+    leader, task_id = await create_task(client, account_db)
+    reviewer = await sign_in(client, account_db, "r@example.com", Role(task_id, "reviewer"))
+    await set_sampling(account_db, task_id, 30)
+    for item_count in (7, 20):
+        await add_trial_round(account_db, task_id, item_count=item_count, ended=True)
+    await set_status(account_db, task_id, "waiting_iaa_confirmation")
+
+    async def read() -> list[tuple[int, int | None]]:
+        samplings = [(await read_detail(b, task_id))["sampling"] for b in (leader, reviewer)]
+        return [(s["samplingValue"], s["latestRoundItemCount"]) for s in samplings]
+
+    assert await read() == [(30, 20), (30, 20)]
+    await close_current_cycle(account_db, task_id)
+    assert await read() == [(30, None), (30, None)]
 
 
 async def _reviewer(

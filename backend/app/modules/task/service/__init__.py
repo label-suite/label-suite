@@ -9,6 +9,8 @@ from app.modules.task.service.archiving import TaskArchiveService, get_task_arch
 from app.modules.task.service.conditions import (
     TASK_DRAFT_ONLY,
     TASK_GUIDELINE_WRITABLE,
+    TASK_LEADER_ONLY,
+    TaskLeaderCondition,
     TaskStatusCondition,
 )
 from app.modules.task.service.creation import TaskCreationService, get_task_creation_service
@@ -34,6 +36,12 @@ from app.modules.task.service.members import (
     get_task_member_service,
 )
 from app.modules.task.service.memberships import MAX_TASK_IDS, TaskRoleReader
+from app.modules.task.service.overview import TaskOverviewService, get_task_overview_service
+from app.modules.task.service.publication import (
+    PublicationOutcome,
+    TaskPublicationService,
+    get_task_publication_service,
+)
 from app.modules.task.service.role_summary import (
     TaskRoleSummaryService,
     get_task_role_summary_service,
@@ -60,6 +68,7 @@ __all__ = [
     "MAX_TASK_IDS",
     "TASK_DRAFT_ONLY",
     "TASK_GUIDELINE_WRITABLE",
+    "TASK_LEADER_ONLY",
     "GuidelineAttachmentFile",
     "IaaComputationService",
     "IaaDispatchStatus",
@@ -68,15 +77,19 @@ __all__ = [
     "IaaRunOutcome",
     "IaaScheduleService",
     "KeywordMatch",
+    "PublicationOutcome",
     "TaskArchiveService",
     "TaskCreateOutcome",
     "TaskCreateService",
     "TaskCreationService",
     "TaskDetailService",
     "TaskGuidelineUpdateService",
+    "TaskLeaderCondition",
     "TaskListService",
     "TaskMemberInvitationService",
     "TaskMemberService",
+    "TaskOverviewService",
+    "TaskPublicationService",
     "TaskRoleReader",
     "TaskRoleSummaryService",
     "TaskSectionUpdateService",
@@ -94,6 +107,8 @@ __all__ = [
     "get_task_creation_service",
     "get_task_detail_service",
     "get_task_guideline_update_service",
+    "get_task_overview_service",
+    "get_task_publication_service",
     "get_task_role_summary_service",
     "get_task_section_update_service",
     "get_task_list_service",

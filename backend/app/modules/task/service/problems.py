@@ -5,9 +5,10 @@ fixed English message of each code live here once. The path is joined with dots 
 first step; no submitted value, column, key or file name is ever part of an item.
 
 The settings sections and the member requests add their own rule codes
-(``SECTION_PROBLEM_MESSAGES``). ``required`` and ``below_minimum`` are also codes of a task
-configuration's own checks, so a problem inside a configuration keeps the messages it had
-before: those two read as ``CONFIG_MESSAGE`` there.
+(``SECTION_PROBLEM_MESSAGES``), and so does publishing (``PUBLICATION_PROBLEM_MESSAGES``),
+whose conditions have an empty path and never say how many are missing. ``required`` and
+``below_minimum`` are also codes of a task configuration's own checks, so a problem inside a
+configuration keeps the messages it had before: those two read as ``CONFIG_MESSAGE`` there.
 """
 
 from collections.abc import Sequence
@@ -18,6 +19,7 @@ from app.modules.task.task_create_rules import CreateProblem
 __all__ = [
     "CONFIG_MESSAGE",
     "PROBLEM_MESSAGES",
+    "PUBLICATION_PROBLEM_MESSAGES",
     "SECTION_PROBLEM_MESSAGES",
     "problem_detail",
     "problem_details",
@@ -56,6 +58,19 @@ SECTION_PROBLEM_MESSAGES: dict[str, str] = {
 """The fixed English message of each rule code of the settings sections and members; used
 only outside a task configuration."""
 
+PUBLICATION_PROBLEM_MESSAGES: dict[str, str] = {
+    "note_required": "This revision note is required",
+    "note_not_allowed": "This publication does not take this revision note",
+    "annotators_short": "The task has too few active annotators",
+    "reviewers_short": "The review roster has no active reviewer",
+    "non_arbiter_reviewers_short": "Every active reviewer on the roster is an arbiter",
+    "official_pool_short": "Too few items are left for the official run",
+    "dataset_missing": "The task has no dataset yet",
+    "dataset_not_ready": "The dataset cannot be published now",
+    "iaa_not_computed": "The agreement of the latest round is not computed yet",
+}
+"""The fixed English message of each rule code only publishing reports."""
+
 CONFIG_MESSAGE = "The task configuration does not pass the checks"
 """The message of a configuration problem whose code has no message of its own."""
 
@@ -85,7 +100,8 @@ def _message(problem: CreateProblem) -> str:
         return PROBLEM_MESSAGES[problem.code]
     if _CONFIG_STEP in problem.path[:2]:
         return CONFIG_MESSAGE
-    return SECTION_PROBLEM_MESSAGES.get(problem.code, CONFIG_MESSAGE)
+    own = {**SECTION_PROBLEM_MESSAGES, **PUBLICATION_PROBLEM_MESSAGES}
+    return own.get(problem.code, CONFIG_MESSAGE)
 
 
 def problem_details(problems: Sequence[CreateProblem]) -> list[ErrorDetail]:
