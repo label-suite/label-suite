@@ -1743,6 +1743,30 @@
       "status": "moved",
       "issue": 785,
       "note": "Added by a spec change (#1169); no test yet. #785 reads the fixed risk numbers, so it verifies that task settings offer no field for them."
+    },
+    {
+      "id": "05-02-S196",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1169); no test yet. #784 builds the per-type IAA report and its threshold row."
+    },
+    {
+      "id": "05-02-S197",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1169); no test yet. #784 builds the per-type IAA report and its threshold row."
+    },
+    {
+      "id": "03-03-S360",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1169); no test yet. The work log tab does not exist and #771 builds it."
+    },
+    {
+      "id": "03-03-S361",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1169); no test yet. The work log tab does not exist and #771 builds it."
     }
   ]
 }
