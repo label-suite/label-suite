@@ -59,6 +59,9 @@
   ];
 
   /*
+   * `updatedAt` is the task's own last update, so every list that shows the
+   * task orders it the same way (only the tasks the admin and project-leader
+   * lists use carry one).
    * These records are safe list summaries derived from
    * docs/product/example-data. They are illustrative data, not a
    * task whitelist or an output-composition limit.
@@ -66,6 +69,7 @@
   var tasks = [
     {
       id: 'T001',
+      updatedAt: '2026-12-22T18:40:00',
       nameZh: '醫療文本情感分類',
       nameEn: 'Medical Text Sentiment Classification',
       sourceFile: 'single-label.json',
@@ -73,6 +77,7 @@
     },
     {
       id: 'T002',
+      updatedAt: '2026-12-22T16:20:00',
       nameZh: '癌症歷程情緒多標籤分類',
       nameEn: 'Cancer Journey Emotion Multi-label Classification',
       sourceFile: 'multi-label.json',
@@ -80,6 +85,7 @@
     },
     {
       id: 'T003',
+      updatedAt: '2026-12-20T11:00:00',
       nameZh: '病患情緒與照護情境階層分類',
       nameEn: 'Patient Emotion and Care Context Hierarchical Classification',
       sourceFile: 'multi-label-hierarchical.json',
@@ -87,6 +93,7 @@
     },
     {
       id: 'T004',
+      updatedAt: '2026-12-22T19:00:00',
       nameZh: '醫療文本可讀性評分',
       nameEn: 'Medical Text Readability Scoring',
       sourceFile: 'single-dim.json',
@@ -94,6 +101,7 @@
     },
     {
       id: 'T005',
+      updatedAt: '2026-12-22T09:05:00',
       nameZh: '醫療翻譯品質多維度評分',
       nameEn: 'Medical Translation Quality Scoring',
       sourceFile: 'multi-dim.json',
@@ -108,6 +116,7 @@
     },
     {
       id: 'T007',
+      updatedAt: '2026-12-19T14:45:00',
       nameZh: '產品評論觀點實體辨識',
       nameEn: 'Product Review Opinion Entity Recognition',
       sourceFile: 'entity-recognition.json',
@@ -115,6 +124,7 @@
     },
     {
       id: 'T008',
+      updatedAt: '2026-12-18T10:20:00',
       nameZh: '醫療文本關係辨識',
       nameEn: 'Medical Relation Identification',
       sourceFile: 'relation-identification.json',
@@ -122,6 +132,7 @@
     },
     {
       id: 'T009',
+      updatedAt: '2026-12-21T17:00:00',
       nameZh: '醫療文本摘要',
       nameEn: 'Medical Text Summarization',
       sourceFile: 'free-text.json',
@@ -129,6 +140,7 @@
     },
     {
       id: 'T010',
+      updatedAt: '2026-12-21T15:30:00',
       nameZh: '醫療實體與關係辨識',
       nameEn: 'Medical Entity and Relation Recognition',
       sourceFile: 'medical-ner-re.json',
@@ -136,6 +148,7 @@
     },
     {
       id: 'T011',
+      updatedAt: '2026-12-22T17:10:00',
       nameZh: '醫療自然語言推斷',
       nameEn: 'Medical NLI',
       sourceFile: 'nli.json',
@@ -150,6 +163,7 @@
     },
     {
       id: 'T013',
+      updatedAt: '2026-12-22T15:00:00',
       nameZh: 'ABSA + 情緒回歸（YouTube 留言）',
       nameEn: 'ABSA + Emotion Regression (YouTube Comments)',
       sourceFile: 'absa-va.json',
@@ -192,7 +206,7 @@
    * Admin and project-leader rows (spec 02-01 §瀏覽與排序任務列 items 19-23).
    * Each seed declares only what the page cannot derive: the summary line is
    * built from leader / reviewers / annotators / progress at render time, and
-   * which rows appear (running states only, newest `updatedAt` first, at
+   * which rows appear (running states only, newest task `updatedAt` first, at
    * most five) is decided by renderTaskList, not by the order written here.
    * The seeds deliberately include a draft and a completed task that must
    * never show, more running tasks than the list can hold, and a row the
@@ -203,7 +217,6 @@
     admin: [
       {
         exampleTaskId: 'T001',
-        updatedAt: '2026-12-22T18:40:00',
         leader: text('王小明', 'Wang Xiaoming'),
         reviewers: 2,
         annotators: 8,
@@ -214,7 +227,6 @@
       },
       {
         exampleTaskId: 'T011',
-        updatedAt: '2026-12-22T17:10:00',
         leader: text('李安琪', 'Li Anqi'),
         reviewers: 3,
         annotators: 12,
@@ -225,7 +237,6 @@
       },
       {
         exampleTaskId: 'T002',
-        updatedAt: '2026-12-22T16:20:00',
         leader: text('王小明', 'Wang Xiaoming'),
         reviewers: 2,
         annotators: 8,
@@ -236,7 +247,6 @@
       },
       {
         exampleTaskId: 'T005',
-        updatedAt: '2026-12-22T09:05:00',
         leader: text('林雅婷', 'Lin Yating'),
         reviewers: 3,
         annotators: 6,
@@ -249,7 +259,6 @@
       },
       {
         exampleTaskId: 'T010',
-        updatedAt: '2026-12-21T15:30:00',
         leader: text('陳志豪', 'Chen Zhihao'),
         reviewers: 2,
         annotators: 5,
@@ -260,7 +269,6 @@
       },
       {
         exampleTaskId: 'T003',
-        updatedAt: '2026-12-20T11:00:00',
         leader: text('黃建宏', 'Huang Jianhong'),
         reviewers: 2,
         annotators: 8,
@@ -271,7 +279,6 @@
       },
       {
         exampleTaskId: 'T007',
-        updatedAt: '2026-12-19T14:45:00',
         leader: text('林雅婷', 'Lin Yating'),
         reviewers: 2,
         annotators: 6,
@@ -283,7 +290,6 @@
       /* The two oldest running tasks fall outside the five-row cap (S101). */
       {
         exampleTaskId: 'T008',
-        updatedAt: '2026-12-18T10:20:00',
         leader: text('李安琪', 'Li Anqi'),
         reviewers: 2,
         annotators: 4,
@@ -294,7 +300,6 @@
       },
       {
         exampleTaskId: 'T009',
-        updatedAt: '2026-12-17T08:00:00',
         leader: text('陳志豪', 'Chen Zhihao'),
         reviewers: 2,
         annotators: 3,
@@ -309,7 +314,6 @@
     projectLeader: [
       {
         exampleTaskId: 'T004',
-        updatedAt: '2026-12-22T19:00:00',
         reviewers: 2,
         annotators: 5,
         progress: 0,
@@ -319,7 +323,6 @@
       },
       {
         exampleTaskId: 'T013',
-        updatedAt: '2026-12-22T15:00:00',
         reviewers: 2,
         annotators: 6,
         progress: 100,
@@ -329,7 +332,6 @@
       },
       {
         exampleTaskId: 'T003',
-        updatedAt: '2026-12-22T12:30:00',
         reviewers: 2,
         annotators: 8,
         progress: 18,
@@ -343,7 +345,6 @@
       },
       {
         exampleTaskId: 'T009',
-        updatedAt: '2026-12-22T10:15:00',
         reviewers: 2,
         annotators: 3,
         progress: 37,
@@ -355,7 +356,6 @@
       },
       {
         exampleTaskId: 'T007',
-        updatedAt: '2026-12-21T16:40:00',
         reviewers: 2,
         annotators: 6,
         progress: 64,
@@ -365,7 +365,6 @@
       },
       {
         exampleTaskId: 'T010',
-        updatedAt: '2026-12-20T09:50:00',
         reviewers: 2,
         annotators: 5,
         progress: 53.3,
@@ -375,7 +374,6 @@
       },
       {
         exampleTaskId: 'T002',
-        updatedAt: '2026-12-19T13:10:00',
         reviewers: 2,
         annotators: 8,
         progress: 89,
@@ -385,7 +383,6 @@
       },
       {
         exampleTaskId: 'T008',
-        updatedAt: '2026-12-18T10:20:00',
         reviewers: 2,
         annotators: 4,
         progress: 45,

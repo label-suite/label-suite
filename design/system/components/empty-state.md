@@ -87,7 +87,7 @@
 | `task-management/task-list`（`#state-filtered-empty`、`#param-view-empty`） | **表格內一列**（`createEmptyRow`，`task-list.html:1060`–`:1087`），不是 `.empty-state` class；兩種文案、只有篩選無結果才有清除鈕 → `../ux-conventions.md` UXC-09 |
 | `task-management/task-detail`（`#tab-annotation-progress`、`#tab-annotation-results`、`#tab-work-log`） | `empty-state-panel`（`annotation-progress.html:157`、`annotation-results.html:170`、`work-log.html:88`） |
 | `task-management/task-new#state-step2` | `empty-state-compact`（`task-config.engine.js:1890`） |
-| `dashboard/dashboard#param-scenario-reviewer`；系統管理員、專案負責人、標記員版面要加 `?tasks=empty` 才看得到（#1210、#1234、#1235） | `empty-state-compact`（`dashboard.js:561`） |
+| `dashboard/dashboard#param-scenario-reviewer`；系統管理員、專案負責人、標記員版面要加 `?tasks=empty` 才看得到（#1210、#1234、#1235） | `empty-state-compact`（`dashboard.js:564`） |
 | `annotation/annotation-list`（`#state-empty`、`#state-filtered-empty`） | `empty-state-page`（`annotation-list.html:550`）；兩種空換文案，只有篩不到才給清除篩選（`renderEmptyState`，`:2035`–`:2052`）→ UXC-09 |
 | `annotation/annotation-list`（`#state-no-task`、`#state-task-not-found`、`#param-notice-no-actionable-review`） | `empty-state-panel`（`#taskNotFound`，`annotation-list.html:502`；`#noActionableNotice`，`role="status"`，`:512`）。沒帶任務時標題是「尚未選擇任務」，與「找不到這個任務」分開（#423）→ `../design-gaps.md` G-48 |
 | `annotation/annotation-list#param-view-empty` | `empty-state-panel`（`#taskPickerEmpty`，`role="status"`，`annotation-list.html:508`）：標題、說明、「回儀表板」三件，由 `renderTaskPicker`（`:2589`）填 |

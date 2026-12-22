@@ -81,12 +81,15 @@
   /* The admin / project-leader list: running states only, newest update first,
      at most five. Selection is data-driven, so a draft or completed task in
      the seeds can never reach the screen however recent it is. */
-  function selectAdminEntries(entries) {
+  function selectAdminEntries(entries, taskMap) {
+    function updatedTime(entry) {
+      return new Date(taskMap[entry.exampleTaskId].updatedAt).getTime();
+    }
     return entries
-      .filter(function (entry) { return ADMIN_LIST_STATUSES[entry.status]; })
-      .sort(function (a, b) {
-        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      .filter(function (entry) {
+        return ADMIN_LIST_STATUSES[entry.status] && taskMap[entry.exampleTaskId];
       })
+      .sort(function (a, b) { return updatedTime(b) - updatedTime(a); })
       .slice(0, ADMIN_LIST_LIMIT);
   }
 
@@ -546,7 +549,7 @@
     if (role === 'reviewer') sourceEntries = sourceEntries.map(deriveReviewerEntry);
     var isManagement = role === 'super_admin' || role === 'project_leader';
     var entries = isManagement
-      ? selectAdminEntries(sourceEntries)
+      ? selectAdminEntries(sourceEntries, taskMap)
       : sortEntries(sourceEntries, sortKey);
     var markup = entries.map(function (entry, index) {
       var task = taskMap[entry.exampleTaskId];
