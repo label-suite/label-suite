@@ -10,9 +10,9 @@
 
 | 部分 | 必填 | 依據 |
 | :--- | :--- | :--- |
-| 方塊（`.navbar-logo`／`.card-logo`） | 必填 | 帳號頁 `login.html:47`、`:117`；外殼 `pages/shared/sidebar.css:52`–`:61` |
-| 標籤線稿（24 單位畫布、線寬 2） | 必填 | `login.html:356`–`:363`；`pages/shared/sidebar.js:2130`–`:2135` |
-| wordmark「Label Suite」 | **不屬於本元件**：由使用它的品牌連結自己排在旁邊 | `sidebar.js:2218`、`login.html:364` |
+| 方塊（`.navbar-logo`／`.card-logo`） | 必填 | 帳號頁 `login.html:48`、`:118`；外殼 `pages/shared/sidebar.css:52`–`:61` |
+| 標籤線稿（24 單位畫布、線寬 2） | 必填 | `login.html:357`–`:364`；`pages/shared/sidebar.js:2130`–`:2135` |
+| wordmark「Label Suite」 | **不屬於本元件**：由使用它的品牌連結自己排在旁邊 | `sidebar.js:2218`、`login.html:365` |
 
 prototype 的線稿是內嵌 SVG；實作用 Lucide `tag`（[`brand.md`](../brand.md) §圖示：唯一圖示來源是 Lucide，logo 的形狀本來就取自它），不另畫 SVG。
 
@@ -22,8 +22,8 @@ prototype 的線稿是內嵌 SVG；實作用 Lucide `tag`（[`brand.md`](../bran
 
 | 尺寸 | 用在 | 依據 |
 | :--- | :--- | :--- |
-| 帳號頁頁首 | [Auth Navbar](auth-navbar.md) 的品牌區 | `login.html:47`（32px）、`:336`（窄螢幕 28px） |
-| 帳號頁卡片 | [Auth Card](auth-card.md) 的 `.card-logo` | `login.html:117`；窄螢幕 `:340`（52px）；`.card-logo` 已分裂成兩份 → `../design-gaps.md` G-28 |
+| 帳號頁頁首 | [Auth Navbar](auth-navbar.md) 的品牌區 | `login.html:48`（32px）、`:337`（窄螢幕 28px） |
+| 帳號頁卡片 | [Auth Card](auth-card.md) 的 `.card-logo` | `login.html:118`；窄螢幕 `:341`（52px）；`.card-logo` 已分裂成兩份 → `../design-gaps.md` G-28 |
 | 側欄品牌區 | [App Shell](app-shell.md) 的品牌區，桌機在側欄最上、手機在上方品牌列 | `.navbar-logo`（`sidebar.css:52`，36px） |
 
 尺寸由呼叫端以 class 傳入，元件本身不定尺寸。
@@ -48,7 +48,7 @@ prototype 的線稿是內嵌 SVG；實作用 Lucide `tag`（[`brand.md`](../bran
 
 ## 樣式出處
 
-帳號頁各自的 `<style>`（代表定義 `design/prototype/pages/account/login.html:47`、`:117`）。外殼的 `.navbar-logo` 在 `design/prototype/pages/shared/sidebar.css:52`–`:66`。兩處**沒有共用任何程式碼**。
+帳號頁各自的 `<style>`（代表定義 `design/prototype/pages/account/login.html:48`、`:118`）。外殼的 `.navbar-logo` 在 `design/prototype/pages/shared/sidebar.css:52`–`:66`。兩處**沒有共用任何程式碼**。
 
 ## 可重現樣本
 
