@@ -208,6 +208,10 @@
     T001: { theme: 'medical', types: {
       single_label: { seed: 39, slip: 0.04, seconds: [31, 35, 12, 33, 30, 36], short: { 5: 8 } },
     } },
+    /* 試標 R1 已完成、但只有 1 筆，IAA 無法判定（和 task-detail.data.js 一致） */
+    T002: { theme: 'medical', types: {
+      multi_label: { seed: 1, slip: 0, samples: 1, people: 3 },
+    } },
     /* 第五位只標了 9 筆 */
     T007: { theme: 'review', types: {
       entity_recognition: { seed: 14, slip: 0.1, short: { 4: 9 } },

@@ -28,7 +28,7 @@
 | :--- | :--- | :--- | :--- |
 | 400px | `sm` | `role-settings.html:357`（`.modal-center`）、`user-management.html:582`（`#disableModal`） | 放棄變更、停用帳號、刪除使用者 |
 | 520px | `default`（沒傳時） | `modal.css:18`（`.modal`） | 其餘九個：新增與編輯使用者、刪除任務、刪除分類分支、離開新增任務、關閉資料隔離、離開設定、儲存影響、成員操作 |
-| 760px | `lg` | `sidebar.css:495`（`.shortcut-help-dialog`） | 快捷鍵總覽 |
+| 760px | `lg` | `sidebar.css:496`（`.shortcut-help-dialog`） | 快捷鍵總覽 |
 | 1280px 或視窗的 92% | `xl` | `task-new.html:78`（`.modal-xl`，高 88vh） | 資料集預覽 |
 
 前三種寬度在視窗窄時兩側各留 `--space-md`（`w-[calc(100%-var(--space-xl))]`，390 寬時面板 358px）；`xl` 是 `92vw`、上限 1280px（390 寬時 358.8px）。
@@ -110,7 +110,7 @@
 | `task-management/task-detail`（`#tab-*`、`#param-status`、`#param-section-labeling`） | 十一個 modal（`task-detail.html:2087`–`:2244`、`annotation-results.html:138`），全部接了 `modal-focus.js` → `../design-gaps.md` G-43 |
 | `admin/user-management`（`#modal-invite`、`#toast-action`） | `addModal`（`user-management.html:478`）、`editModal`（`:531`）、`disableModal`（`:582`），帶 `role="dialog"`／`aria-modal`；**沒有接** `modal-focus.js` |
 | `admin/role-settings`（離開確認，交付包未列） | `#dirtyModal`（`role-settings.html:1117`）；**沒有接** `modal-focus.js` |
-| `annotation/annotation-list`（`sim_lock`，交付包未列） | `#lockModal`（`annotation-list.html:591`）：點被別人鎖住的列時擋下寫入；**有接** `modal-focus.js`（`openLockDialog`，`:1061`），焦點先落在「稍後再試」，Esc 與點遮罩都等於「稍後再試」（#1213） |
+| `annotation/annotation-list`（`sim_lock`，交付包未列） | `#lockModal`（`annotation-list.html:642`）：點被別人鎖住的列時擋下寫入；**有接** `modal-focus.js`（`openLockDialog`，`:1161`），焦點先落在「稍後再試」，Esc 與點遮罩都等於「稍後再試」（#1213） |
 | `annotation/annotation-workspace`（`#modal-guideline-gate`、`#modal-guideline-image`、`#modal-guideline-pdf`、`#modal-guideline-md`） | 五個 overlay 全部接 `modal-focus.js`（`annotation-workspace.config.js:7001`、`:7025`、`:7190`、`:6360`、`:7540`–`:7542`）。指引閘門自 #423 起把 `onClose` 設成空函式（`:7542`），**Esc 不關**，只能按確認或「返回標記清單」離開 → `../design-gaps.md` G-46；審核流程抽屜（`wsReviewFlowDrawer`，`annotation-workspace.html:1247`）的關閉鈕有 `aria-label`（G-49，#422 已修正） |
 
 b2 已補上並核對（見上表）：五頁裡只有 `task-list` 全部接上 → G-43。b3 已補上（見上表）：`annotation-workspace` 全部接上，`annotation-list` 的一個也接上（#1213）。
