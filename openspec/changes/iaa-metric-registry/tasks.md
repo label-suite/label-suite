@@ -30,9 +30,9 @@
 
 ## 3. 選項帶指標與預設門檻
 
-- [ ] 3.1 `backend/app/modules/task/schemas/creation_options.py` 加 `TaskAgreementMetricOption` 與 `agreementMetric`，`service/creation.py` 依語言填入。先寫失敗的測試：`backend/tests/integration/task/test_task_creation_options.py`（中英文八種、`{"key", "name", "settings"}` 的三鍵斷言改成四鍵）、`test_task_creation_options_isolation.py`（`probe_output` 的指標；標記員讀建立選項找不到任務資料）；`test_exported_document.py` 新增斷言：`agreementMetric` 只出現在兩個選項端點的回應，沒有任何請求帶它，也就是沒有修改登錄表的操作。後者既有的斷言受影響時一併更新。驗證：以上檔案兩輪通過（spec iaa-metric-registry、task-creation） [@backend-developer]
-- [ ] 3.2 校正 `backend-modules.mdx` §03-02 與 `docs/diagrams/architecture/endpoint-authorization.mdx` 的兩個選項端點；「重新產生契約」並確認與 api-contract 一致；跑「後端檢查」與 `pnpm check:specs`（D10） [@backend-developer]
-- [ ] 3.3 替前端的假資料補 `agreementMetric`，讓型別檢查通過：`frontend/src/features/task-management/task-new/task-new-fixtures.test-helper.ts`（中英文八種，與登錄表相同）、`task-new-draft-store.test.ts`。畫面不變。驗證：「前端檢查」通過（D8） [@frontend-developer]
+- [x] 3.1 `backend/app/modules/task/schemas/creation_options.py` 加 `TaskAgreementMetricOption` 與 `agreementMetric`，`service/creation.py` 依語言填入。先寫失敗的測試：`backend/tests/integration/task/test_task_creation_options.py`（中英文八種、`{"key", "name", "settings"}` 的三鍵斷言改成四鍵）、`test_task_creation_options_isolation.py`（`probe_output` 的指標；標記員讀建立選項找不到任務資料）；`test_exported_document.py` 新增斷言：`agreementMetric` 只出現在兩個選項端點的回應，沒有任何請求帶它，也就是沒有修改登錄表的操作。後者既有的斷言受影響時一併更新。驗證：以上檔案兩輪通過（spec iaa-metric-registry、task-creation） [@backend-developer]
+- [x] 3.2 校正 `backend-modules.mdx` §03-02 與 `docs/diagrams/architecture/endpoint-authorization.mdx` 的兩個選項端點；「重新產生契約」並確認與 api-contract 一致；跑「後端檢查」與 `pnpm check:specs`（D10） [@backend-developer]
+- [x] 3.3 替前端的假資料補 `agreementMetric`，讓型別檢查通過：`frontend/src/features/task-management/task-new/task-new-fixtures.test-helper.ts`（中英文八種，與登錄表相同）、`task-new-draft-store.test.ts`。畫面不變。驗證：「前端檢查」通過（D8） [@frontend-developer]
 
 ## 4. 設定的讀取與抽樣設定的儲存
 

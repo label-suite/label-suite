@@ -5,8 +5,9 @@
  * backend integration tests. The category, input type and output type names
  * live here, in test code, because the app takes them only from the backend
  * (Hard Rule 5). The settings declarations copy
- * `backend/app/modules/task/output_settings.json` in each language. No dataset
- * or answer data (Hard Rule 6).
+ * `backend/app/modules/task/output_settings.json` in each language, and the
+ * agreement metrics copy `output_types.json` next to it. No dataset or answer
+ * data (Hard Rule 6).
  */
 import { http, HttpResponse, type HttpHandler } from "msw";
 
@@ -425,11 +426,50 @@ const SETTINGS: Record<Locale, Record<string, TaskOutputSettings>> = {
   en: outputSettings("en"),
 };
 
-/** One output type with its name and its shipped settings declaration in `locale`. */
+/** Every output type's agreement metric; `null` when it never has an automatic one. */
+const METRICS: Record<string, { name: Words; defaultThreshold: number | null } | null> = {
+  single_label: {
+    name: ["Krippendorff's Alpha（nominal）", "Krippendorff's Alpha (nominal)"],
+    defaultThreshold: 0.8,
+  },
+  multi_label: {
+    name: ["Krippendorff's Alpha（nominal）", "Krippendorff's Alpha (nominal)"],
+    defaultThreshold: 0.8,
+  },
+  single_dimension: {
+    name: [
+      "ICC（2,1）（Intraclass Correlation Coefficient）",
+      "ICC(2,1) (Intraclass Correlation Coefficient)",
+    ],
+    defaultThreshold: 0.75,
+  },
+  multi_dimension: {
+    name: ["ICC（Intraclass Correlation Coefficient）", "ICC (Intraclass Correlation Coefficient)"],
+    defaultThreshold: 0.8,
+  },
+  sequence_tagging: {
+    name: ["Krippendorff 單位化 u-α", "Krippendorff's Unitizing u-α"],
+    defaultThreshold: null,
+  },
+  entity_recognition: {
+    name: ["Pairwise Entity-level F1（strict）", "Pairwise Entity-level F1 (strict)"],
+    defaultThreshold: 0.8,
+  },
+  relation_identification: {
+    name: ["Pairwise Triple-level F1", "Pairwise Triple-level F1"],
+    defaultThreshold: 0.75,
+  },
+  free_text: null,
+};
+
+/** One output type with its name, shipped settings declaration and metric in `locale`. */
 function outputType(key: string, name: string, locale: Locale): TaskCreationOutputType {
   const settings = SETTINGS[locale][key];
   if (settings === undefined) throw new Error(`no stand-in settings for ${key}`);
-  return { key, name, settings };
+  const metric = METRICS[key];
+  if (metric === undefined) throw new Error(`no stand-in agreement metric for ${key}`);
+  const agreementMetric = metric && { ...metric, name: word(metric.name, locale) };
+  return { key, name, settings, agreementMetric };
 }
 
 /** The options in Traditional Chinese, in the backend's configuration order. */

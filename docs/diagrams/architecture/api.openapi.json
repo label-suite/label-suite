@@ -2956,6 +2956,33 @@
         "title": "TagListField",
         "type": "object"
       },
+      "TaskAgreementMetricOption": {
+        "additionalProperties": false,
+        "description": "The agreement metric registered for an output type; the same on the whole platform.\n\nAttributes:\n    name: The metric's name in the request's language.\n    default_threshold: The default threshold, 0 to 1; ``None`` when there is none yet.",
+        "properties": {
+          "defaultThreshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defaultthreshold"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "defaultThreshold"
+        ],
+        "title": "TaskAgreementMetricOption",
+        "type": "object"
+      },
       "TaskAutoInputGuess": {
         "additionalProperties": false,
         "description": "The rule for guessing input fields from column names; nothing else is guessed.\n\nAttributes:\n    cues: Lower-case words; a column whose name contains one, ignoring case, matches.\n    limit_without_input_type: How many input fields are guessed before an input type\n        is chosen; afterwards the input type's ``input_field_count`` is the limit.",
@@ -3533,8 +3560,18 @@
       },
       "TaskCreationOutputType": {
         "additionalProperties": false,
-        "description": "One output type offered under a New Task category, named in one language.\n\nIt carries no tag ``group``: that belongs to the task list, not to the categories.\n\nAttributes:\n    key: The output-type catalog key.\n    name: The catalog name of the key in the request's language.\n    settings: Its settings declaration.",
+        "description": "One output type offered under a New Task category, named in one language.\n\nIt carries no tag ``group``: that belongs to the task list, not to the categories.\n\nAttributes:\n    key: The output-type catalog key.\n    name: The catalog name of the key in the request's language.\n    settings: Its settings declaration.\n    agreement_metric: Its agreement metric, or ``None`` when it never has an\n        automatic one.",
         "properties": {
+          "agreementMetric": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAgreementMetricOption"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -3550,7 +3587,8 @@
         "required": [
           "key",
           "name",
-          "settings"
+          "settings",
+          "agreementMetric"
         ],
         "title": "TaskCreationOutputType",
         "type": "object"

@@ -1376,6 +1376,18 @@ export interface TagListField {
 }
 
 /**
+ * The agreement metric registered for an output type; the same on the whole platform.
+ *
+ * Attributes:
+ *     name: The metric's name in the request's language.
+ *     default_threshold: The default threshold, 0 to 1; ``None`` when there is none yet.
+ */
+export interface TaskAgreementMetricOption {
+  defaultThreshold: number | null;
+  name: string;
+}
+
+/**
  * The rule for guessing input fields from column names; nothing else is guessed.
  *
  * Attributes:
@@ -1604,8 +1616,11 @@ export interface TaskOutputSettings {
  *     key: The output-type catalog key.
  *     name: The catalog name of the key in the request's language.
  *     settings: Its settings declaration.
+ *     agreement_metric: Its agreement metric, or ``None`` when it never has an
+ *         automatic one.
  */
 export interface TaskCreationOutputType {
+  agreementMetric: TaskAgreementMetricOption | null;
   key: string;
   name: string;
   settings: TaskOutputSettings;

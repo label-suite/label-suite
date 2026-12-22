@@ -208,7 +208,7 @@ async def test_the_creation_options_carry_no_list_group(
 
     output_types = [o for c in response.json()["data"]["categories"] for o in c["outputTypes"]]
     assert output_types
-    assert all(set(o) == {"key", "name", "settings"} for o in output_types)
+    assert all(set(o) == {"key", "name", "settings", "agreementMetric"} for o in output_types)
 
 
 @pytest.mark.parametrize("locale", ["zh-TW", "en"])
@@ -427,3 +427,56 @@ async def test_the_options_carry_the_step_two_advanced_declarations(
         f for value in settings.values() for f in value["fields"] if f["kind"] != "label_tree"
     ]
     assert not any("maxDepth" in field for field in others)
+
+
+METRICS_ZH: dict[str, dict[str, Any] | None] = {
+    "single_label": {"name": "Krippendorff's Alpha（nominal）", "defaultThreshold": 0.8},
+    "multi_label": {"name": "Krippendorff's Alpha（nominal）", "defaultThreshold": 0.8},
+    "single_dimension": {
+        "name": "ICC（2,1）（Intraclass Correlation Coefficient）",
+        "defaultThreshold": 0.75,
+    },
+    "multi_dimension": {
+        "name": "ICC（Intraclass Correlation Coefficient）",
+        "defaultThreshold": 0.8,
+    },
+    "sequence_tagging": {"name": "Krippendorff 單位化 u-α", "defaultThreshold": None},
+    "entity_recognition": {"name": "Pairwise Entity-level F1（strict）", "defaultThreshold": 0.8},
+    "relation_identification": {"name": "Pairwise Triple-level F1", "defaultThreshold": 0.75},
+    "free_text": None,
+}
+METRIC_NAMES_EN = {
+    "single_label": "Krippendorff's Alpha (nominal)",
+    "multi_label": "Krippendorff's Alpha (nominal)",
+    "single_dimension": "ICC(2,1) (Intraclass Correlation Coefficient)",
+    "multi_dimension": "ICC (Intraclass Correlation Coefficient)",
+    "sequence_tagging": "Krippendorff's Unitizing u-α",
+    "entity_recognition": "Pairwise Entity-level F1 (strict)",
+    "relation_identification": "Pairwise Triple-level F1",
+}
+
+
+async def _metrics(
+    client: httpx.AsyncClient, db: AsyncSession, locale: str
+) -> dict[str, dict[str, Any] | None]:
+    data = (await _options(client, db, locale)).json()["data"]
+    return {o["key"]: o["agreementMetric"] for c in data["categories"] for o in c["outputTypes"]}
+
+
+async def test_the_metric_and_default_threshold_of_every_output_type(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenarios: 八種輸出類型的指標與預設門檻; 還沒有門檻與沒有自動指標是兩種狀態."""
+    assert await _metrics(client, account_db, "zh-TW") == METRICS_ZH
+
+
+async def test_the_metric_names_follow_the_language(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 指標名稱隨語言; the thresholds do not follow it."""
+    expected = {
+        key: None if metric is None else {**metric, "name": METRIC_NAMES_EN[key]}
+        for key, metric in METRICS_ZH.items()
+    }
+
+    assert await _metrics(client, account_db, "en") == expected

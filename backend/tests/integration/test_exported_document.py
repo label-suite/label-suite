@@ -5,6 +5,7 @@ except the drift test, which compares a fresh export with the committed file.
 """
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -227,3 +228,34 @@ def test_the_create_task_payload_models_are_components(exported: dict[str, Any])
     assert {"$ref": "#/components/schemas/TaskThreadFields"} in fields["properties"][
         "threadFields"
     ]["anyOf"]
+
+
+def _reached(schemas: dict[str, Any], start: object) -> set[str]:
+    """Return the names of every component ``start`` refers to, directly or not."""
+    found: set[str] = set()
+    todo = [start]
+    while todo:
+        text = json.dumps(todo.pop())
+        for name in set(re.findall(rf'"{COMPONENT_REF}([^"]+)"', text)) - found:
+            found.add(name)
+            todo.append(schemas[name])
+    return found
+
+
+def test_the_metric_registry_is_only_read_through_the_two_options_operations(
+    exported: dict[str, Any],
+) -> None:
+    """Scenario: 介面描述沒有修改登錄表的操作 (spec ``iaa-metric-registry``)."""
+    schemas = exported["components"]["schemas"]
+    holders = {n for n, s in schemas.items() if "agreementMetric" in s.get("properties", {})}
+    reads: set[str] = set()
+    for item in exported["paths"].values():
+        for operation in item.values():
+            sent = [operation.get("requestBody", {}), operation.get("parameters", [])]
+            assert "agreementMetric" not in json.dumps(sent)
+            assert not holders & _reached(schemas, sent), operation["operationId"]
+            if holders & _reached(schemas, operation["responses"]):
+                reads.add(operation["operationId"])
+
+    assert holders == {"TaskCreationOutputType"}
+    assert reads == {"getTaskCreationOptions", "getTaskSettingsOptions"}
