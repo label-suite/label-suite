@@ -2599,6 +2599,24 @@
       "status": "moved",
       "issue": 962,
       "note": "Added by a new spec page (#960); no test yet. #962 builds the consent to the privacy policy and terms of use."
+    },
+    {
+      "id": "07-06-S73",
+      "status": "moved",
+      "issue": 962,
+      "note": "Added by a new spec page (#960); no test yet. #962 builds the consent to the privacy policy and terms of use."
+    },
+    {
+      "id": "07-06-S74",
+      "status": "moved",
+      "issue": 962,
+      "note": "Added by a new spec page (#960); no test yet. #962 builds the consent to the privacy policy and terms of use."
+    },
+    {
+      "id": "07-06-S75",
+      "status": "moved",
+      "issue": 962,
+      "note": "Added by a new spec page (#960); no test yet. #962 builds the consent to the privacy policy and terms of use."
     }
   ]
 }
