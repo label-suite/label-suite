@@ -29,12 +29,12 @@
 | `#state-arbitration` | 審核單位處於爭議待裁決（`renderArbitrationCard`，`annotation-workspace.config.js:4960`；呼叫點 `:6058`） | [Card](../components/card.md)、[Button](../components/button.md)（`.mini-btn`） |
 | `#state-exception-pool` | `?role=project_leader`：選處置後按「確認處置」（`renderExceptionPoolScreen`，`annotation-workspace.config.js:5325`；`renderWorkspace` 的分支 `:1903`） | [Card](../components/card.md)、本頁 inline 樣式的理由輸入框 `reasonInput`（`:5210`–`:5218`）→ G-04 |
 | `#state-submitted-next` | 還有未完成的樣本時按「送出標記」：通知成功（`annotation-workspace.config.js:3337`），留在本頁跳到下一筆（`findNextPendingUnit`，`:3348`）；沒有下一筆才回清單（`buildListReturnUrl`，`:3352`） | [Toast](../components/toast.md) |
-| `#modal-review-flow` | 先以標記員身分送出一筆，再以 `?role=reviewer` 開同一筆，點審核單位橫幅的「流程與目前狀態」（`wsReviewFlowDrawer`，`:1231`，`annotation-workspace.config.js:5890` 起） | [Modal](../components/modal.md)（`.modal-overlay.rv-flow-overlay`，`role="dialog"`／`aria-modal`；關閉鈕沒有名稱 → `../design-gaps.md` G-49）、[Review Status Track](../components/review-status-track.md)（`buildReviewStatusTrack`，`annotation-workspace.config.js:5966`） |
+| `#modal-review-flow` | 先以標記員身分送出一筆，再以 `?role=reviewer` 開同一筆，點審核單位橫幅的「流程與目前狀態」（`wsReviewFlowDrawer`，`:1231`，`annotation-workspace.config.js:5890` 起） | [Modal](../components/modal.md)（`.modal-overlay.rv-flow-overlay`，`role="dialog"`／`aria-modal`；關閉鈕的名稱是「關閉流程與目前狀態」）、[Review Status Track](../components/review-status-track.md)（`buildReviewStatusTrack`，`annotation-workspace.config.js:5966`） |
 | `#toast-saved` | 以標記員身分作答後按「儲存草稿」（`#wsSaveBtn`） | [Toast](../components/toast.md)（`showToast`，分級存續時間 `annotation-workspace.config.js:464`–`:482`） |
 
-右欄「任務說明」依序是任務名稱、「任務目標」、「操作指引」（`renderTaskBrief`，`annotation-workspace.config.js:6861`）。交付包仍把 `#state-task-goal-and-instruction` 列為無法重現，下次重跑時收為可重現的視圖。
+右欄「任務說明」依序是任務名稱、「任務目標」、「操作指引」，後兩段是任務自己帶的內容，沒有設就只顯示名稱（`T018`）（`renderTaskBrief`，`annotation-workspace.config.js:6861`）。交付包仍把 `#state-task-goal-and-instruction` 列為無法重現，下次重跑時收為可重現的視圖。
 
-下面幾個狀態平常走不到，由網址的 `sim_state` 帶出（`SIM_STATES`，`annotation-workspace.demo.js:65`；值域見 [`navigation.mdx`](../../../docs/prototype/navigation.mdx) §模擬旗標），交付包還沒有列：
+下面幾個狀態平常走不到，由網址的 `sim_state` 帶出（`SIM_STATES`，`annotation-workspace.demo.js:96`；值域見 [`navigation.mdx`](../../../docs/prototype/navigation.mdx) §模擬旗標），交付包還沒有列：
 
 | 狀態 | 畫面 |
 | :--- | :--- |
@@ -43,7 +43,7 @@
 | 項目對缺一段內容 | 題目的位置改成錯誤訊息，按「送出標記」不會送出 |
 | 預填分數超出範圍 | 滑桿停在中點、標「尚未評分」，下方寫明原本的分數（`seedScores`，`annotation-workspace.config.js:801`） |
 | 預標記沒有帶入 | 原文下方一則錯誤，一筆一句，不擋送出（`takePrefilledSpans`，`annotation-workspace.spans.js:149`） |
-| 草稿的位置不合法 | 按「送出標記」後，區塊下方寫明是第幾筆（`firstInvalidSpan`，`annotation-workspace.spans.js:594`） |
+| 草稿的位置不合法 | 按「送出標記」後，區塊下方寫明是第幾筆（`firstInvalidSpan`，`annotation-workspace.spans.js:592`） |
 
 `#modal-review-flow` 與 `#toast-saved` 原本交付包沒有列（`../design-gaps.md` G-51）（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。
 
@@ -57,16 +57,16 @@
 | `.progress-track`／`.progress-fill`（`:305`–`:316`） | 與 Progress Bar 同尺寸同 token，只換了 class 名 |
 | `.toast*`（`:1018`–`:1062`） | [Toast](../components/toast.md)：分級存續時間照 UXC-07（`TOAST_DURATIONS`，`annotation-workspace.config.js:464`–`:482`） |
 | 作答控制項 | `task-config.engine.js` 的 `renderOutputPreview`（`task-config.engine.js:3685`）畫按鈕（例如 `renderSingleLabelPreview`）。#420 之前用 inline 樣式並寫死三個色值（原文見 G-50）；#420 起改套 `task-config.css` 的 `.chip` 一族，標籤自己的顏色經 `--chip-color` 傳入，引擎已沒有 hex。它仍不屬正典的 [Chip](../components/chip.md) → G-50 |
-| 原文的圈選區 `.ws-span-area`（`:1126`） | 序列標記、實體辨識、關係識別共用（`buildSourceArea`，`annotation-workspace.spans.js:338`）。單筆一塊；項目對上下兩塊，各帶項目對名稱，拖曳跨到另一塊不建立範圍。凍結的「新增任務」用引擎原本的版本，所以工作區的規則不寫在引擎裡 |
+| 原文的圈選區 `.ws-span-area`（`:1126`） | 序列標記、實體辨識、關係識別共用（`buildSourceArea`，`annotation-workspace.spans.js:336`）。單筆一塊；項目對上下兩塊，各帶項目對名稱，拖曳跨到另一塊不建立範圍。凍結的「新增任務」用引擎原本的版本，所以工作區的規則不寫在引擎裡 |
 | `.ws-alert`（`:1107`） | 作答控制項的錯誤，token 同 [Alert Banner](../components/alert-banner.md) |
 | `.ws-unscored`（`:1123`） | 還沒評分的滑桿，數值標籤右邊的「尚未評分」小標；動過滑桿或數字輸入框就消失 |
 | 標記區塊的順序 | 照任務設定的輸出類型清單排，整合區塊沒有例外（`orderOutputBlocks`，`annotation-workspace.config.js:610`） |
 | 結果標籤（`:598`–`:600`）、`.sample-item.active` 與它的半透明主色框線（`:123`、`:833`、`:856`，原本寫死 rgba，原文見 G-10） | 結果標籤 #420 起改用 success／info／error 族（Q3），與 `annotation-list` 仍各寫一份；rgba 不在 #420 範圍，#442 起改成 `color-mix(in srgb, var(--color-primary) 20%, transparent)` → G-02、G-10 |
 
-六個 overlay 全部接了 `modal-focus.js`：圖片（`annotation-workspace.config.js:6553`）、PDF（`:6577`）、Markdown（`:6742`）、審核流程抽屜（`:5910`）、指引閘門（`:7094`），右欄抽屜由原生按鈕與 `aria-expanded` 控制 → G-23、G-43 在本頁不成立。但：
+五個對話框全部接了 `modal-focus.js`：圖片（`annotation-workspace.config.js:6553`）、PDF（`:6577`）、Markdown（`:6742`）、審核流程抽屜（`:5910`）、指引閘門（`:7094`），右欄抽屜由原生按鈕與 `aria-expanded` 控制 → G-23、G-43 在本頁不成立。但：
 
 - 指引閘門原本把 `onClose` 設成 `hideGuidelineModal`，按 Esc 就能不確認直接開始；#423 改成空函式（`annotation-workspace.config.js:7096`），Esc 不關，另加「返回標記清單」鈕（`:7121`，走 `buildListReturnUrl`、不寫確認紀錄）；開啟時初始焦點在確認鈕 `confirmBtn`（`:7100`）→ G-46
-- 審核流程抽屜的關閉鈕（`:1235`）靜態 markup 只有圖示；已於 #422 補上 `aria-label`（執行期本來就會設定）→ G-49
+- 審核流程抽屜的關閉鈕（`:1235`）有 `aria-label`「關閉流程與目前狀態」，跟著語言切換（`flowDrawerCloseAria`）；G-49 在本頁已修正（#422）
 - 分頁按鈕沒有 `tablist`／`tab`／`aria-selected`，只能點（`setupGuidelineTabs`，`annotation-workspace.config.js:6932`–`:6950`）→ G-22
 
 送出被擋時，未完成的輸出區塊加上 `data-error="true"`、一行錯誤文字「這一項還沒作答，完成後才能送出／Answer this item before submitting」（`.ws-output-error`，以 `aria-describedby` 綁到區塊），焦點捲到第一個未完成區塊（`markPanelError`，`annotation-workspace.config.js:3111`；`handleSubmit`，`:3281`）。框線是 `annotation-workspace.html:1094` 的 2px `--color-error` outline；輸出類型自己的錯誤（範圍超出原文、字數超過上限、預填分數不合法）改寫成各自的句子（`outputProblem`，`annotation-workspace.config.js:3096`）。區塊重繪時錯誤態一併清掉（`patchedRenderOutputPreview`）→ G-47（#423 修正）。

@@ -6859,7 +6859,7 @@
   }
   /* 任務目標與操作指引，各帶小標；任務沒有設的那一段不顯示。 */
   function renderTaskBrief() {
-    var brief = window.LabelSuiteWorkspaceDemo.taskBrief(currentProfile);
+    var brief = currentProfile.brief;
     ['wsTaskBrief', 'wsMobileTaskBrief'].forEach(function (id) {
       var host = document.getElementById(id);
       host.textContent = '';
@@ -7241,7 +7241,7 @@
       window.location.href = currentRole === 'project_leader' ? buildExceptionPoolUrl(taskId) : buildListReturnUrl();
       return;
     }
-    currentProfile = window.LabelSuiteWorkspaceDemo.applySimState(currentProfile, {
+    currentProfile = window.LabelSuiteWorkspaceDemo.applySimState(window.LabelSuiteWorkspaceDemo.withTaskBrief(currentProfile), {
       role: currentRole, runType: currentRunType, identity: currentIdentity,
     });
 

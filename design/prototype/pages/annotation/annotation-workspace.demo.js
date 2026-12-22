@@ -5,46 +5,77 @@
 (function () {
   'use strict';
 
-  /* 右欄「任務說明」的內容（規格 04-02 §右欄：說明與檔案、操作紀錄 第 6 條）。 */
-  var BRIEF_BY_OUTPUT_TYPE = {
-    single_label: {
-      goal: { zh: '替每一筆文本選出最符合的一個標籤。', en: 'Give each text the one label that fits it best.' },
-      instructions: { zh: '先讀完全文再選。只看文本寫到的內容，不要用自己的經驗推測。', en: 'Read the whole text before choosing. Judge only what the text says, not your own experience.' },
+  /* 每個示範任務自己的任務目標與操作指引（規格 04-02 §右欄：說明與檔案、操作紀錄 第 6 條）。
+     這裡只是資料：頁面讀任務帶著的內容，不看輸出類型。T018 刻意沒有設，右欄只顯示任務名稱。 */
+  var TASK_BRIEFS = {
+    T001: {
+      goal: { zh: '判斷每一則就醫回饋對醫療服務的態度，選出一個標籤。', en: 'Judge how each piece of patient feedback feels about the care, and choose one label.' },
+      instructions: { zh: '先讀完全文再選。好壞都提到時，看整體比較偏哪一邊；兩邊差不多就選 neutral。', en: 'Read the whole text before choosing. When it is mixed, go with the side it leans to; choose neutral when neither side is stronger.' },
     },
-    multi_label: {
-      goal: { zh: '替每一筆文本找出所有符合的標籤。', en: 'Find every label that fits each text.' },
-      instructions: { zh: '同時符合好幾個標籤時都要選。拿不準的標籤不要選。', en: 'Choose all the labels that fit. Leave out any label you are unsure about.' },
+    T002: {
+      goal: { zh: '找出病友在癌症歷程裡表達的情緒，最多選三個。', en: 'Find the emotions a patient expresses during cancer care. Choose up to three.' },
+      instructions: { zh: '只選文字看得出來的情緒，不要猜他沒說的。超過三個時，留下最強烈的三個。', en: 'Choose only the emotions the text shows; do not guess at others. If there are more than three, keep the strongest ones.' },
     },
-    single_dim: {
-      goal: { zh: '替每一筆文本評一個分數。', en: 'Give each text one score.' },
-      instructions: { zh: '分數越高代表程度越高。同一批資料請用同一把尺。', en: 'A higher score means a higher degree. Use the same scale for the whole batch.' },
+    T003: {
+      goal: { zh: '從標籤樹選出病人的情緒，以及這段文字發生的照護情境。', en: 'From the label tree, choose the patient’s emotions and the care situation the text describes.' },
+      instructions: { zh: '盡量選到最下面一層。情緒和照護情境都有提到時，兩邊都要選。', en: 'Go down to the lowest level you can. When the text mentions both an emotion and a care situation, choose from both.' },
     },
-    multi_dim: {
-      goal: { zh: '替每一筆文本的每個維度各評一個分數。', en: 'Score each text on every dimension.' },
-      instructions: { zh: '每個維度分開判斷，一個維度的分數不影響另一個。', en: 'Judge each dimension on its own. One score does not affect another.' },
+    T004: {
+      goal: { zh: '評估一般民眾讀這段衛教文字有多容易懂。', en: 'Rate how easy this health text is for the general public to read.' },
+      instructions: { zh: '1 分是很難懂，5 分是一讀就懂。專有名詞多、句子長，分數就低。', en: '1 is very hard to understand and 5 is clear at first reading. Many technical terms and long sentences lower the score.' },
     },
-    sequence_tagging: {
-      goal: { zh: '標出文本裡的每一個名稱，並選出它的類型。', en: 'Mark every name in the text and choose its type.' },
-      instructions: { zh: '圈選完整的名稱，不要包含前後的標點。同一個名稱出現幾次就標幾次。', en: 'Select the full name without the punctuation around it. Mark a name every time it appears.' },
+    T005: {
+      goal: { zh: '比對原文和譯文，分別評流暢度、忠實度與連貫性。', en: 'Compare the translation with its source and score fluency, adequacy and coherence.' },
+      instructions: { zh: '三個分數分開評，不要互相影響。先只看譯文評流暢度，再對照原文評另外兩個。', en: 'Score the three separately. Rate fluency from the translation alone, then check the source for the other two.' },
     },
-    entity_recognition: {
-      goal: { zh: '標出文本裡的每一個實體，並選出它的類型。', en: 'Mark every entity in the text and choose its type.' },
-      instructions: { zh: '圈選完整的實體，不要包含前後的標點。同一個實體出現幾次就標幾次。', en: 'Select the full entity without the punctuation around it. Mark an entity every time it appears.' },
+    T006: {
+      goal: { zh: '標出新聞句子裡的人名、組織、地點與時間。', en: 'Mark the people, organisations, places and times in each news sentence.' },
+      instructions: { zh: '圈選完整的名稱，不要包含職稱與標點。同一個名稱出現幾次就標幾次。', en: 'Select the full name without titles or punctuation. Mark a name every time it appears.' },
     },
-    relation_identification: {
-      goal: { zh: '找出實體之間的關係，建立三元組。', en: 'Find how the entities are related and build triples.' },
-      instructions: { zh: '只標文本明白寫出的關係。沒有寫出來的關係不要補。', en: 'Mark only the relations the text states. Do not add relations it does not state.' },
+    T007: {
+      goal: { zh: '標出評論談的產品、它的哪一個面向，以及評論者的看法。', en: 'Mark the product a review talks about, the aspect it mentions, and the opinion.' },
+      instructions: { zh: '產品標 target，面向標 aspect，看法標 opinion。看法只圈評價的字，不要連面向一起圈。', en: 'Use target for the product, aspect for the feature and opinion for the view. Select only the words of judgement as the opinion.' },
     },
-    free_text: {
-      goal: { zh: '依題目內容寫出一段回答。', en: 'Write an answer based on the content.' },
-      instructions: { zh: '用完整的句子回答。只寫題目與背景參考裡有的內容。', en: 'Answer in full sentences. Use only what the content and the background reference say.' },
+    T008: {
+      goal: { zh: '從已標好的醫療實體裡找出關係，例如哪個疾病導致哪個症狀。', en: 'Find the relations between the medical entities already marked, such as which disease causes which symptom.' },
+      instructions: { zh: '只標文本明白寫出的關係。先選起因的一端，再選關係的字，最後選結果的一端。', en: 'Mark only the relations the text states. Select the source entity first, then the relation words, then the other entity.' },
+    },
+    T009: {
+      goal: { zh: '把醫療新聞寫成一段摘要。', en: 'Write a short summary of each medical news text.' },
+      instructions: { zh: '寫出主要的事實與數字，不要加自己的評論。背景參考只用來確認內容，不要照抄。', en: 'Keep the main facts and figures and leave out your own comments. Use the background reference to check facts, not to copy from.' },
+    },
+    T010: {
+      goal: { zh: '標出醫療文本裡的實體，再把有關係的兩個實體連成三元組。', en: 'Mark the entities in each medical text, then link the related ones into triples.' },
+      instructions: { zh: '先標完所有實體，再建立關係。同一個實體出現幾次就標幾次；只連文本明白寫出的關係。', en: 'Mark all the entities before you build relations. Mark an entity every time it appears, and link only the relations the text states.' },
+    },
+    T011: {
+      goal: { zh: '判斷第一段能不能推論出第二段。', en: 'Judge whether the second text follows from the first.' },
+      instructions: { zh: '能推論選 entailment，互相矛盾選 contradiction，看不出來選 neutral。只根據這兩段判斷。', en: 'Choose entailment if it follows, contradiction if they conflict, and neutral if you cannot tell. Use only these two texts.' },
+    },
+    T012: {
+      goal: { zh: '根據背景參考，回答病友的問題。', en: 'Answer the patient’s question from the background reference.' },
+      instructions: { zh: '只寫背景參考裡有的內容。找不到答案時，直接寫資料沒有提到。', en: 'Use only what the background reference says. If the answer is not there, say that the material does not mention it.' },
+    },
+    T013: {
+      goal: { zh: '在留言串裡標出評論對象、面向與意見，連成三元組，再評整串的情緒分數。', en: 'In each comment thread, mark the target, aspect and opinion, link them into triples, then score the emotion of the whole thread.' },
+      instructions: { zh: '先標實體，再連關係，最後評 valence（正負）與 arousal（激動程度）。一次圈選不要跨兩則留言。', en: 'Mark the entities, link the relations, then score valence (negative to positive) and arousal (calm to excited). Keep each selection within one comment.' },
+    },
+    T014: {
+      goal: { zh: '判斷每一則餐廳評論的態度，選出一個標籤。', en: 'Judge the attitude of each restaurant review and choose one label.' },
+      instructions: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
+    },
+    T015: {
+      goal: { zh: '判斷每一則餐廳評論的態度，選出一個標籤。', en: 'Judge the attitude of each restaurant review and choose one label.' },
+      instructions: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
+    },
+    T016: {
+      goal: { zh: '判斷每一則餐廳評論的態度，選出一個標籤。', en: 'Judge the attitude of each restaurant review and choose one label.' },
+      instructions: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
     },
   };
 
-  function taskBrief(profile) {
-    var keys = (profile.outputs || []).map(function (output) { return output.type; });
-    /* 有好幾種輸出類型時，取最後一種：它是前面幾種的結果。 */
-    return BRIEF_BY_OUTPUT_TYPE[keys[keys.length - 1]] || null;
+  function withTaskBrief(profile) {
+    return Object.assign({}, profile, { brief: TASK_BRIEFS[profile.id] || null });
   }
 
   /* ── sim_state：平常走不到的畫面狀態 ──────────────────────────────
@@ -142,7 +173,7 @@
           return Object.assign({}, first, first.entity1 ? { entity2: slot } : slot);
         }
         var segment = pair ? 0 : null;
-        var rows = [broken(length - 2, length + 5, segment), broken(5, 3, segment)];
+        var rows = [broken(length - 2, length + (first.entity1 ? 9 : 5), segment), broken(5, 3, segment)];
         if (!first.entity1) rows.push(broken(first.start + 1, first.start + 5, first.segment));
         if (pair) rows.push(broken(0, 2, null), broken(0, 2, 2));
         record[column] = record[column].concat(rows);
@@ -182,7 +213,6 @@
     /* 關係類型清單是空的，預填是沒有寫關係的扁平觀點列。 */
     relation_untyped: function (profile) {
       outputConfig(profile, 'relation_identification').relation_types = [];
-      delete profile.fieldRoleMap.relation_types;
       profile.datasetRecords.forEach(function (record) {
         record.triples = (record.triples || []).filter(function (triple) { return triple.entity1; }).map(function (triple) {
           return { target_text: triple.entity1.text, aspect_text: triple.entity2.text };
@@ -230,5 +260,5 @@
     return copy;
   }
 
-  window.LabelSuiteWorkspaceDemo = { taskBrief: taskBrief, applySimState: applySimState };
+  window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState };
 })();

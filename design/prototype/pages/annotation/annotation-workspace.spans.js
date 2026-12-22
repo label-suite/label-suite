@@ -171,20 +171,18 @@
     return t(key).replace('{name}', named || '').replace('{s}', error.start).replace('{e}', error.end);
   }
 
-  function parsedOutputValue(outKey) {
-    var value = getOutputFieldValue(outKey);
-    if (!value) return [];
-    try {
-      var parsed = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (e) {
-      return [];
-    }
+  /* 某個輸出類型自己的「輸出」欄位；一筆資料可以有好幾個輸出欄位，依內容的形狀認
+     （引擎的 rebuildColumnOutputTypeMap）。沒有形狀相符的就是沒有預填，不拿別的欄位頂替。 */
+  function outputRows(outKey) {
+    var column = getFieldsByRole('output').filter(function (col) {
+      return (state.columnOutputTypeMap[col] || []).indexOf(outKey) >= 0;
+    })[0];
+    return column ? state.datasetRawFirstRow[column] : [];
   }
 
   function prefilledEntities() {
     var declared = getPrefillColumnValue('entities');
-    var source = Array.isArray(declared) && declared.length ? declared : parsedOutputValue();
+    var source = Array.isArray(declared) && declared.length ? declared : outputRows('entity_recognition');
     if (!source[0] || !source[0].text) return [];
     return source.map(function (entity) {
       return Object.assign(spanSlot(entity), { type: entity.type });
@@ -195,7 +193,7 @@
      不補寫死的類型，也不依設定的順序猜（§關係識別 第 11、15 條）。 */
   function prefilledTriples() {
     var declared = getPrefillColumnValue('triples');
-    var source = Array.isArray(declared) && declared.length ? declared : parsedOutputValue();
+    var source = Array.isArray(declared) && declared.length ? declared : outputRows('relation_identification');
     var triples = [];
     source.forEach(function (item) {
       if (!item || typeof item !== 'object') return;
@@ -393,7 +391,7 @@
     if (ps._seeded || state.previewBypass[outKey]) return ps;
     ps._seeded = true;
     ps.prefillErrors = [];
-    ps.spans = takePrefilledSpans(parsedOutputValue(outKey).filter(function (raw) {
+    ps.spans = takePrefilledSpans(outputRows(outKey).filter(function (raw) {
       return raw && typeof raw === 'object';
     }).map(function (raw) {
       var span = { start: Number(raw.start), end: Number(raw.end), label: String(raw.label == null ? '' : raw.label) };
