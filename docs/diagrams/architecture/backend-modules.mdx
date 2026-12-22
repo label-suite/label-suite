@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-22'
+updatedAt: '2026-12-23'
 ---
 
 # 後端模組與基礎建設
@@ -3896,6 +3896,111 @@ sequenceDiagram
   end
 ```
 
+### 匯出檔的保存與下載（規劃中）
+
+**本節還沒有程式。** 任務詳情的匯出怎麼存成一個不再改變的檔案、每次下載怎麼重新檢查、到期怎麼清掉。一個端點 `getTaskExportFile`；開始匯出、產生內容與記錄表由使用它的功能提供，本節不解讀檔案內容，也不看輸出類型。
+
+- **三段**：先記「處理中」並 commit，再寫檔案、邊寫邊算 SHA-256 與大小，最後在一個交易裡標成可下載並寫稽核。寫檔時沒有開著的交易。單檔最多 1 GB。
+- **停在任何一步**：滿一小時還在處理中就算失敗，讀的時候就判斷；沒有記錄指到的檔案滿 24 小時由每日清理刪掉。存檔失敗時立刻記成失敗 `store_failed`；連這一句都寫不進去才靠一小時的規則。
+- **重送**：任務、請求人與重試鍵相同就是同一筆；內容不同是衝突。
+- **下載**：登入 → 任務角色 → 「匯出資料」的格 → 記錄屬於這個任務 → 撤銷、來源刪除、到期、是否做好 → 核對整個檔案 → 鎖住記錄，把登入、角色、權限與狀態全部再判斷一次並寫稽核 → 從同一個開著的檔案交付。整個 API 行程同時最多核對兩個檔案（`app.state.export_verification_limiter`），排隊中離開的請求不核對，排隊中失去權限的不交付。儲存不能用是 `500`，儲存正常而檔案不在是檔案驗證未通過。交付時不占資料庫連線；已經開始的下載不會被到期、撤銷或清理中斷。
+- **每日清理**：逾時的處理中 → 到期或被撤銷的檔案（先刪檔、再清 `artifact_ref`）→ 滿一年且檔案已清掉的記錄 → 沒人指到的整批。共用 240 秒，做不完隔天繼續，重跑結果相同；上限只算成功的，刪不掉的不擋後面。
+- **一年的界線**只寫在 `export_is_visible(now)`，下載、清理與記錄表共用；2 月 29 日當天不倒退。
+- **存檔的行為人**要是當初請求匯出的人，不同就拒絕。逾時而還沒清理的記錄，每個入口都當成失敗。
+- **不外流**：物件鍵、摘要、條件快照與請求摘要不進任何回應、應用程式的 log 與稽核；worker 收尾的 SQL 出錯時，PostgreSQL 自己的 log 會有物件鍵、摘要與檔名，寫稽核那一句出錯時會有行為人的帳號代號，這是接受的例外，前提是正式層的 `log_error_verbosity=terse` 與 `log_parameter_max_length=0`；稽核只有格式、筆數與撤銷原因。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/exports.py`、`router/file_response.py` | 下載的端點；`PrivateFileResponse` 串流一個開著的檔案並一定關掉它，附件下載共用 |
+| Service | `service/exports.py` | `TaskExportService`（API 端，非同步 session）：`begin`、`store`、`fail`、`revoke` |
+| Service | `service/export_worker.py` | `TaskExportWorkerService`（worker 端，同步 session）：`load`、`store`、`fail` |
+| Service | `service/export_download.py` | `TaskExportDownloadService.open`：下載的全部檢查 |
+| Service | `service/export_cleanup.py` | `TaskExportCleanupService.run`：每日清理 |
+| 純函式 | `export_rules.py` | `export_state`、期限、請求摘要、檔名規則 |
+| 檔案 | `export_files.py` | `ExportFileStore`：命名空間 `task-export`，擁有者是任務；不碰資料庫 |
+| Task | `tasks.py` | `clean_up_task_exports()` 走 `default` |
+| Repository | `repository/exports.py` | `AsyncTaskExportRepository`、`TaskExportRepository`，共用同一組 SQL 建構函式；可見條件 `export_is_visible(now)` |
+| Models | `models/exports.py` | `TaskExport`、`TaskExportRun` |
+
+```mermaid
+classDiagram
+  direction LR
+  class get_task_export_file {
+    <<router exports.py>>
+  }
+  class TaskExportService {
+    <<service exports.py>>
+    +begin(grant AccessGrant, request ExportRequest) ExportTicket
+    +store(export_id UUID, content ExportContent, actor AuditActor) ExportResult
+    +fail(export_id UUID, code str) bool
+    +revoke(task_id UUID, export_id UUID, code RevocationCode, actor AuditActor) bool
+  }
+  class TaskExportWorkerService {
+    <<service export_worker.py>>
+    +load(export_id UUID) PendingExport | None
+    +store(export_id UUID, content ExportContent, actor AuditActor) ExportResult
+    +fail(export_id UUID, code str) bool
+  }
+  class TaskExportDownloadService {
+    <<service export_download.py>>
+    +open(grant AccessGrant, export_id str, still_wanted StillWanted, authorize_again AuthorizeAgain) ExportDownload | None
+  }
+  class TaskExportCleanupService {
+    <<service export_cleanup.py>>
+    +run() ExportCleanupOutcome
+  }
+  class ExportFileStore {
+    <<export_files.py>>
+    +write(task_id UUID, file_name str, chunks Iterable~bytes~) WrittenExport
+    +open_verified(task_id UUID, ref str, sha256 str, size int) BinaryIO
+    +delete(task_id UUID, ref str) None
+  }
+  class StaleBatchSweeper {
+    <<core upload_sweep.py>>
+    +sweep(namespaces Sequence~str~, references ReferenceReader) SweepOutcome
+  }
+  class AsyncTaskExportRepository {
+    <<repository exports.py>>
+  }
+  class TaskExportRepository {
+    <<repository exports.py>>
+  }
+  get_task_export_file --> TaskExportDownloadService
+  TaskExportDownloadService --> AsyncTaskExportRepository
+  TaskExportDownloadService --> ExportFileStore
+  TaskExportService --> AsyncTaskExportRepository
+  TaskExportService --> ExportFileStore
+  TaskExportWorkerService --> TaskExportRepository
+  TaskExportWorkerService --> ExportFileStore
+  TaskExportCleanupService --> TaskExportRepository
+  TaskExportCleanupService --> ExportFileStore
+  TaskExportCleanupService --> StaleBatchSweeper
+```
+
+#### 重新下載給的是原檔
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant A as 授權依賴
+  participant S as TaskExportDownloadService
+  participant F as ExportFileStore
+  participant DB
+  Client->>A: GET /api/v1/tasks/{taskId}/task-export-files/{exportId}
+  A->>DB: 帳號、任務角色、「匯出資料」的格
+  A->>S: open(grant, exportId)
+  S->>DB: 讀記錄、判斷狀態，rollback
+  S->>F: 排隊，打開並核對大小與 SHA-256
+  S->>DB: 鎖住、重做授權、再判斷一次、寫稽核，COMMIT
+  alt 這段時間失去權限
+    S-->>Client: 401、404 或 403
+  else 到期、被撤銷、來源已刪除、沒做好或檔案不符
+    S-->>Client: 409
+  else 全部通過
+    S-->>Client: 200，從同一個開著的檔案串流
+  end
+```
+
 ## 後端基礎建設
 
 `app/core/` 放換一個業務也照樣需要的東西，業務邏輯一律在 `app/modules/<module>/`；理由見 [ADR-003 的 D3](../../development/adr/003-backend-architecture.mdx#d3-後端採模組內分層)。
@@ -3965,6 +4070,8 @@ backend/
 | `upload_storage.py` | 共用私有上傳儲存。依用途檢查檔名、位元組數及內容類型；每批有獨立範圍，業務交易失敗時回復該批新寫入的檔案；回收端能以 `object_key` 精確刪除一個物件。不 import `upload_listing.py` | `UploadStorage`（`begin`、`open`、`delete`）、`UploadPolicy`、`UploadScope`、`UploadBatch`、`StoredUpload`、`UploadDeleteOutcome`、`UploadValidationError`、`UploadNotFoundError`、`UploadStorageError` |
 | `upload_listing.py` | 私有命名空間已定稿物件的有界唯讀列舉，見 [§共用上傳儲存](#共用上傳儲存)；只 import `upload_paths.py` 與 `upload_storage.py` 的例外 | `UploadListing`（`list_page`）、`UploadNamespace`、`UploadListCursor`（含 `batch_end`、`owner_end`）、`StoredUploadObject`、`UploadListPage`、`ScanDirectory`、`MAX_LIST_LIMIT`（1000）、`MAX_ENTRY_BUDGET`（200000） |
 | `upload_paths.py` | 私有上傳儲存共用的安全路徑操作與正規名稱規則：逐層確認目錄、拒絕符號連結與非私有權限、核對一般檔案身分，並以不跟隨連結的 descriptor 開檔；`upload_storage.py` 與 `upload_listing.py` 共用的 segment、裝置名稱、物件鍵、`.staged` 與 `objects` 常數 | `UnsafeUploadPath`、`check_upload_directories`、`upload_file_identity`、`open_upload_file`、`SEGMENT`、`DEVICE_NAME`、`OBJECT_KEY`、`STAGED_DIRECTORY`、`PUBLISHED_DIRECTORY` |
+| `upload_sweep.py`（規劃中） | 刪掉太舊而沒有人指到的整批檔案：逐頁列出，問呼叫端目前指到哪些物件鍵，刪掉其餘的；有最短 24 小時、批數與時間的界線，每刪一批之前都看時間。呼叫端查引用時丟的例外原樣往上，那一頁一批都不刪 | `StaleBatchSweeper`（`sweep(namespaces, references)`）、`SweepPolicy`、`SweepOutcome` |
+| `upload_health.py`（規劃中） | 確認儲存根目錄在而且安全，讓呼叫端分得出「儲存不能用」與「檔案不見」；不能用時丟 `UploadStorageError` | `check_available(root, scope)` |
 | `clock.py` | 唯一的「現在的 UTC 時間」入口，純 Python、只用標準庫；回傳帶時區的 UTC `datetime`。後端程式取得現在時間一律經這裡，不直接呼叫 `datetime.now` 或 `time.time`（量經過時間的 `time.perf_counter` 不算）；model 的 `default=`、`onupdate=` 直接指向 `utc_now`（零參數的可呼叫物件）。需要在測試控制時間的類別以建構子參數接 `Clock`，預設 `utc_now`，不替換全域；以經過時間算預算的類別另接 `MonotonicClock`，預設 `time.monotonic`。日曆月的回推也放這裡，帳號紀錄與稽核個資兩套 13 個月共用同一個算法 | `utc_now`、`Clock`（`Callable[[], datetime]` 的別名）、`MonotonicClock`（`Callable[[], float]` 的別名，只用兩次讀數的差）、`months_before(moment, months)`（往回推日曆月、保留時刻；目標月沒有那一天時取該月最後一天） |
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
 | `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格、初始值，以及 PRD 權限矩陣的上限（`ceiling`：每個適用格在不在上限內），登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出，上限只寫在這裡。上限逐鍵明寫，不由初始值或固定格推出：初始值可以比上限窄（專案負責人的「以審核員身分審核」在上限內、初始為關）。任務層的固定格由上限推出：上限外的格就是固定關的格，`_task` 沒有 `fixed` 參數、只收 `ceiling`，兩者不會分岔；平台層的固定格逐鍵寫，上限外的也都是固定關 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`（含 `initial`、`fixed`、`ceiling`）、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
@@ -4731,6 +4838,7 @@ flowchart TD
 | 共用基礎建設的每日工作 | `app/scheduler/tasks.py` | 兩支，都是 `ignore_result=True`、`max_retries=0`、不收參數。`daily_heartbeat` 不開資料庫，寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，證明「beat 送出、worker 執行」每天通過一次。`purge_audit_personal_data`（`bind=True`）以 `worker_session(self.app)` 開同步 Session、呼叫 `core.audit_retention.AuditPersonalDataPurge(db).run()`，寫一行只有計數的 `INFO` `auditRetention=personal_data cleared=<n> batches=<n> complete=<布林>`（`complete` 為 `true` 或 `false`）；時間上限用預設 270／300 秒，見 [§稽核紀錄](#稽核紀錄)。兩支都只 import `app.core`，契約 `Scheduler entry does not import modules` 照擋 |
 | 業務的每日工作 | `app/modules/account/tasks.py` | `account` 的六支維護工作：既有五支 `purge_*` 加 `reclaim_avatar_files`，以 `app.modules.account.tasks.<名稱>` 登記，時間上限用預設 270／300 秒；見 [§account](#account) |
 | 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `fail_overdue_iaa_jobs`，`DAILY_JOBS` 的最後一列：把滿一小時沒結束的 IAA 計算記為算失敗，時間上限用預設 270／300 秒；見 [§試標 IAA 計算](#試標-iaa-計算) |
+| 業務的每日工作（規劃中） | `app/modules/task/tasks.py` | `task` 的 `clean_up_task_exports`：清掉到期的匯出檔與滿一年的記錄，時間上限用預設 270／300 秒；見 [§匯出檔的保存與下載](#匯出檔的保存與下載規劃中) |
 | 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
 | 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
 
@@ -4942,6 +5050,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 匯出檔的保存與下載（規劃，待實作後依程式校正）：`task` 加一節，先記處理中、再存檔、最後標成可下載；每次下載重新檢查權限、期限、撤銷與完整性；每日工作加 `clean_up_task_exports`；`core` 加 `upload_sweep.py`，`dataset` 清掉沒人用的檔案改成呼叫它；沒有新的跨模組呼叫（[§匯出檔的保存與下載](#匯出檔的保存與下載規劃中)、[§`core/` 各模組](#core-各模組)、[§每日排程](#每日排程)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽已落地並依實作校正：分層、交易順序、來源介面、抽樣與指派都和規劃相同；`lock_task` 鎖到之後再確認一次專案負責人，成員異動也受惠；概覽的讀取包在 `core/db.py` 新增的 `read_snapshot`；抽樣與指派用專案既有的 `asyncio.to_thread`；`Idempotency-Key` 的讀取搬到 `router/common.py` 共用（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 同日規劃列的「待實作後依程式校正」；`lock_task` 只靠 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記、任務概覽（規劃，待實作後依程式校正）：`task` 加一節，兩種發布共用一個交易與一份條件清單，沿用成員異動的鎖；資料集項目經只給識別碼的來源介面，替身只在 Lite 層；稽核登錄加 `task.status_changed`、設定加 `DATASET_SOURCE_STAND_IN_ENABLED`；`canManageLifecycle` 改看是不是專案負責人；沒有新的跨模組呼叫（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | `canManageLifecycle` 恆為否 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 一致性指標與預設門檻的登錄、目標門檻已落地並依實作校正：登錄、生效門檻、抽樣設定的讀寫、選項與重設都和規劃相同；`plan_resets` 與 `suggested_sampling` 移到 `task_settings_resets.py`，回傳的 `ResetPlan` 也帶重設標記，`StoredSettings` 因此也帶重設標記；三組選擇只換順序不算改變；達標判定、發布時的留存與「下一步」卡片還沒有（[§03-03 調整任務設定](#03-03-調整任務設定)、[§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)） | 同日規劃列的「待實作後依程式校正」；`plan_resets` 放在 `task_settings_rules.py` | [#1115](https://github.com/label-suite/label-suite/issues/1115) |

@@ -1,10 +1,10 @@
 ---
 title: '候選資料表字典與關聯限制'
-description: '48 張候選資料表、407 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 11 張、系統管理組的權限矩陣 2 張、稽核紀錄 1 張、任務組的 7 張、發布與執行組的 8 張與標記組的 2 張已落地，其餘仍是規劃結構。'
+description: '48 張候選資料表、408 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 11 張、系統管理組的權限矩陣 2 張、稽核紀錄 1 張、任務組的 7 張、發布與執行組的 8 張與標記組的 2 張已落地，其餘仍是規劃結構。'
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
-updatedAt: '2026-12-22'
+updatedAt: '2026-12-23'
 ---
 
 import PluginView from '@/components/PluginView.astro';
@@ -36,12 +36,12 @@ import PluginView from '@/components/PluginView.astro';
 
 ### 規模
 
-字典收 **48 張候選表、407 欄、48 個單欄 FK**；其中 31 張已落地，其餘是規劃結構。
+字典收 **48 張候選表、408 欄、48 個單欄 FK**；其中 31 張已落地，其餘是規劃結構。
 
 | 項目 | 數 | 說明 |
 | :--- | ---: | :--- |
 | 候選表 | **48 張** | 分成九個領域，見[§九個領域分組](#九個領域分組) |
-| 欄位 | **407 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
+| 欄位 | **408 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
 | 單欄 FK | **48** | 畫在 ER 圖上 |
 | 複合 FK | 不寫條數 | 逐條在各組的§關聯與限制；為什麼不寫條數見[附錄](#附錄統計與驗收對照)的「計數方式」 |
 | 已落地 | **31 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`user_deletion_request`、`admin_role_permission`、`admin_role_permission_version`、`audit_events`、`task`（第一至四批十六欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_creation_request`、`task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`、`annotation_record`、`annotation_history_event`、`task_trial_iaa_result`；落地的標法見開頭的警示框 |
@@ -1464,44 +1464,48 @@ import PluginView from '@/components/PluginView.astro';
 
 **[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫請求與執行是兩個時間點**：「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」。所以 `requested_at` 與 `exported_at` 兩欄都要有，不能合併。
 
+**一列是一次匯出，連同它的條件快照；檔案在私有儲存，不在資料庫。** 檔案先存好，才把 `status` 改成 `ready`。
+
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 匯出請求主鍵 | `uuid` | NOT NULL | **PK**；`(task_id, id)` 另供複合 FK 父鍵 | — |
 | `task_id` | 所屬任務 | `uuid` | NOT NULL | **FK → `task.id`，RESTRICT** | — |
 | `requested_by_user_id` | 原始請求人 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT** | **下載仍需重新授權**——請求過不代表以後都能下載 |
-| `requested_at` | 請求被接受的時間 | `timestamptz` | NOT NULL | 索引（歷史排序） | — |
-| `exported_at` | **實際讀取結果的時間** | `timestamptz` | **可空** | **CHECK** `status='ready' → exported_at IS NOT NULL` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**記錄列與檔名用的是這一個**。未完成時**不冒稱已匯出** |
-| `completed_at` | 產物驗證完成、可下載的時間 | `timestamptz` | **可空** | — | — |
-| `status` | 狀態 | `varchar(16)` | NOT NULL | CHECK 限 `pending`／`processing`／`ready`／`failed` | — |
+| `requested_at` | 請求被接受的時間 | `timestamptz` | NOT NULL | — | 滿一小時還是 `processing` 就算失敗；失敗的記錄從這裡起算一年 |
+| `exported_at` | **實際讀取結果的時間** | `timestamptz` | **可空** | **CHECK** 只在 `ready` 時有值，而且必有值；和 `row_count`、`original_filename`、`artifact_sha256`、`artifact_size_bytes`、`expires_at` 同一條 | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**記錄列與檔名用的是這一個**。30 日與一年都從這裡起算 |
+| `completed_at` | 收尾的時間，成功或失敗 | `timestamptz` | **可空** | **CHECK** `processing` 時必為空，其他狀態必有值 | — |
+| `status` | 狀態 | `varchar(16)` | NOT NULL | CHECK 限 `processing`／`ready`／`failed` | 到期、撤銷與檔案已清掉都不是狀態，由別的欄位看出來 |
 | `export_format` | 匯出格式 | `varchar(16)` | NOT NULL | CHECK 限 `json`／`json-min` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**只有這兩種**（Q41） |
 | `export_format_version` | 檔案格式版本 | `integer` | NOT NULL | CHECK `>= 1` | — |
 | `conditions_version` | 條件快照的驗證規格版本 | `integer` | NOT NULL | CHECK `>= 1` | — |
-| `conditions_snapshot` | 條件快照 | `json` | NOT NULL | — | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**經驗證且不可變**；供審計與重製驗證，**不是重新下載的資料來源**。**不含較晚的 `exported_at`** |
-| `scope_label` | 匯出範圍的顯示文案 | `varchar(120)` | NOT NULL | — | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：全任務／指定標記員。**另外存，不放進條件快照** |
-| `export_type` | 全部或篩選匯出 | `varchar(24)` | NOT NULL | — | 同上，歷史列顯示用 |
-| `request_idempotency_key` | 匯出重試鍵 | `varchar(120)` | NOT NULL | **唯一 `(task_id, requested_by_user_id, request_idempotency_key)`** | 避免重複匯出 |
-| `request_digest` | 請求內容摘要 | `char(64)` | NOT NULL | — | 同一個 key 但內容不同時要擋下 |
-| `row_count` | 實際輸出列數 | `integer` | **可空** | CHECK `>= 0` | **零列仍須保存清單**——零不等於失敗 |
-| `original_filename` | 首次下載所用檔名 | `varchar(255)` | **可空** | — | **之後不改**。檔名用的是 `exported_at` |
-| `artifact_ref` | 受限儲存的內部物件鍵 | `varchar(1024)` | **可空** | — | **不是下載網址**。這一欄不得外流 |
-| `artifact_sha256` | 原始檔案的摘要 | `char(64)` | **可空** | — | 重新下載要讀相同 bytes，靠它核對 |
-| `artifact_size_bytes` | 原始檔案大小 | `bigint` | **可空** | CHECK `>= 0` | — |
-| `expires_at` | 原檔下載期限 | `timestamptz` | **可空** | — | **待決**：期限幾天規格沒有定，見下 |
-| `revoked_at` | 停止下載的時間 | `timestamptz` | **可空** | — | 來源刪除或政策撤銷後 |
-| `failure_code` | 安全失敗代碼 | `varchar(64)` | **可空** | **CHECK** `status='failed' → failure_code IS NOT NULL` | **不存內部路徑或答案**（`AGENTS.md` 硬性規則 8） |
+| `conditions_snapshot` | 條件快照 | `json` | NOT NULL | 不存 JSON 的 `null`；Lite 層（SQLite）是 JSON 文字 | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**經驗證且不可變**；供審計與重製驗證，**不是重新下載的資料來源**。**不含較晚的 `exported_at`**，也不含姓名、Email 與受保護的內容 |
+| `scope_type` | 匯出範圍 | `varchar(16)` | NOT NULL | CHECK 限 `task`／`annotators` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：全任務／指定標記員。**另外存，不放進條件快照**；存代碼，文字由畫面的語言檔決定 |
+| `export_type` | 全部或篩選匯出 | `varchar(16)` | NOT NULL | CHECK 限 `all`／`filtered` | 同上，歷史列顯示用 |
+| `request_idempotency_key` | 匯出重試鍵 | `uuid` | NOT NULL | **唯一 `(task_id, requested_by_user_id, request_idempotency_key)`** | 避免重複匯出 |
+| `request_digest` | 請求內容摘要 | `char(64)` | NOT NULL | — | 同一個 key 但內容不同時要擋下；只用來比對重送，不是檔案的完整性驗證。**不進任何回應與 log** |
+| `row_count` | 實際輸出列數 | `integer` | **可空** | CHECK `>= 0` | **零列仍須保存檔案**——零不等於失敗 |
+| `original_filename` | 首次下載所用檔名 | `varchar(255)` | **可空** | — | **之後不改**。檔名用的是 `exported_at`；只收英數字、`.`、`_`、`-`，結尾是 `.json`（**應用層**） |
+| `artifact_ref` | 受限儲存的內部物件鍵 | `varchar(65)` | **可空** | **CHECK** 不是 `ready` 時必為空 | **不是下載網址**。這一欄不得外流。`ready` 而這一欄是空的，表示檔案已經清掉 |
+| `artifact_sha256` | 原始檔案的摘要 | `char(64)` | **可空** | — | 重新下載要讀相同 bytes，靠它核對。檔案清掉後仍留著 |
+| `artifact_size_bytes` | 原始檔案大小 | `bigint` | **可空** | CHECK `>= 0` | 單檔最多 1 GB（1,073,741,824 位元組，**應用層**） |
+| `expires_at` | 原檔下載期限 | `timestamptz` | **可空** | CHECK `> exported_at` | [03-03](../../specs/03-task-management/03-task-detail.mdx#匯出) §匯出 第 18 條：原始檔案保存 30 日；是 `exported_at` 加 30 個 24 小時 |
+| `revoked_at` | 停止下載的時間 | `timestamptz` | **可空** | — | [03-03](../../specs/03-task-management/03-task-detail.mdx#匯出) §匯出 第 14、15、18 條。寫一次，不能復原 |
+| `revocation_code` | 停止下載的原因 | `varchar(16)` | **可空** | **CHECK** 和 `revoked_at` 同時有值或同時為空，值限 `revoked`／`source_deleted` | 同上：「被撤銷」與「來源被刪除」要給不同的原因 |
+| `failure_code` | 安全失敗代碼 | `varchar(64)` | **可空** | **CHECK** 只在 `failed` 時有值，而且必有值 | **不存內部路徑或答案**（`AGENTS.md` 硬性規則 6） |
 
-:::note{title="`expires_at` 與保留期限：原始規劃有數字，本專案規格沒有"}
-原始字典寫「**30 日後不提供檔案，歷史資訊保留一年**」。但那個數字出現在**原始規劃的實體字典**裡，**不在本專案任何一頁規格**——[03-03](../../specs/03-task-management/03-task-detail.mdx) 的匯出那一段只定了格式、範圍、條件快照與時間語意，沒有定期限。
-
-依本 repo 的鐵律「**依據和事實是兩件事**」：數字查得到不等於可以結案，來源不對就是依據不足。所以這一欄**留著但期限不填**，數字當**建議**記在這裡，歸[待決 D3](./data-field-inventory.mdx#五裁定紀錄與待裁決)（保留政策那一題）。
-:::
+| | |
+| :--- | :--- |
+| **寫入者** | 系統寫入。使用者只能觸發匯出 |
+| **讀取權限** | 這個任務目前有「匯出資料」權限的專案負責人，不限當初匯出的人。`request_digest`、`artifact_ref`、`artifact_sha256` 不進任何回應 |
+| **不可變** | 請求的各欄從建立起不變；檔案的各欄在轉成 `ready` 時寫一次。之後只有兩種改動：寫一次撤銷的兩欄，以及清掉檔案後把 `artifact_ref` 改成空值（**應用層**） |
+| **保留** | 檔案 30 日，到期或被撤銷就停止下載；整列連同條件快照一年後刪除，`task_export_run` 跟著刪（[03-03](../../specs/03-task-management/03-task-detail.mdx#匯出) §匯出 第 18 條）。一年從 `exported_at` 起算，沒有時從 `requested_at`。檔案確定刪掉之後才刪列 |
 
 ### `task_export_run` — 匯出納入的執行與順序
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `export_id` | 所屬匯出 | `uuid` | NOT NULL | **複合 PK 之一**；**複合 FK `(task_id, export_id)` → `task_export(task_id, id)`** | — |
-| `run_id` | 納入的執行 | `uuid` | NOT NULL | **複合 PK 之一**；**複合 FK `(task_id, run_id)` → `task_run(task_id, id)`** | — |
+| `export_id` | 所屬匯出 | `uuid` | NOT NULL | **複合 PK 之一**；**複合 FK `(task_id, export_id)` → `task_export(task_id, id)`，CASCADE** | — |
+| `run_id` | 納入的執行 | `uuid` | NOT NULL | **複合 PK 之一**；**複合 FK `(task_id, run_id)` → `task_run(task_id, id)`，RESTRICT** | — |
 | `task_id` | 同任務作用域 | `uuid` | NOT NULL | 見上**兩組**複合 FK | **刻意的反正規化**：它讓「匯出與執行必須屬同一任務」用兩個複合 FK 就擋得住 |
 | `position` | 清單中的順序 | `integer` | NOT NULL | **唯一 `(export_id, position)`**；CHECK `>= 1` | 從 1 開始。順序寫進產物的有序清單 |
 
@@ -1572,9 +1576,9 @@ import PluginView from '@/components/PluginView.astro';
 | 項目 | 數 |
 | :--- | ---: |
 | 候選表 | **48 張**（原始 40 張，扣掉不收的 3 張，加 `submission`、ADR-008 的 3 張、`account_refresh_token`、`account_registration_request`、`account_password_reset_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`task_creation_request` 與 `task_member_invitation`） |
-| 欄位 | **407 欄** |
-| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **7 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） ＋ **3 欄**（`account_password_reset_request`） − **3 欄**（`account_email_change_request` 改成以帳號為主鍵、只留目前那一列，拿掉 `id`、`verified_at`、`created_at`） ＋ **4 欄**（`account_avatar_reclaim_candidate`） ＋ **6 欄**（`account_avatar_orphan_scan_cursor`） ＋ **1 欄**（`audit_events.pii_values`） ＋ **1 欄**（`users.anonymized_code`） ＋ **7 欄**（`task_creation_request`） ＋ **1 欄**（`task.reset_setting_keys`） ＋ **7 欄**（`task_member_invitation`） = **407** |
-| 本專案新增的欄位 | **9**：`task.reset_setting_keys`（03-03 被重設的值要標明到下一次儲存，原始沒有）、`users.google_email`（01-04 要顯示連結的是哪一個 Google 帳號，原始沒有）、`users.anonymized_code`（06-01 的「已刪除的使用者 #短碼」，原始沒有）、`account_session.last_seen_at`（閒置限制的起點，原始沒有）、`account_session.source_info`（01-05 的「登入來源資訊」，個資，原始沒有）、`task.archived_at` 與 `task.archived_by_user_id`（原始 `task` 沒有任何封存欄）、`task_membership.last_activity_at`（存成欄位，見 `task_membership`）、`task_run_cycle.rejection_reason`（03-03 的「退回原因」，原始沒有） |
+| 欄位 | **408 欄** |
+| 算式 | 原始 37 張共 **330 欄** − **6 欄**（不收的原始欄位） ＋ **7 欄**（本專案新增） ＋ **12 欄**（`submission` 整張） ＋ **18 欄**（ADR-008：3 張新表 15 欄、既有表加 3 欄） ＋ **3 欄**（收回的 `users` 三欄） ＋ **7 欄**（`account_refresh_token`） ＋ **9 欄**（`account_registration_request`） ＋ **3 欄**（`account_password_reset_request`） − **3 欄**（`account_email_change_request` 改成以帳號為主鍵、只留目前那一列，拿掉 `id`、`verified_at`、`created_at`） ＋ **4 欄**（`account_avatar_reclaim_candidate`） ＋ **6 欄**（`account_avatar_orphan_scan_cursor`） ＋ **1 欄**（`audit_events.pii_values`） ＋ **1 欄**（`users.anonymized_code`） ＋ **7 欄**（`task_creation_request`） ＋ **1 欄**（`task.reset_setting_keys`） ＋ **7 欄**（`task_member_invitation`） ＋ **1 欄**（`task_export.revocation_code`） = **408** |
+| 本專案新增的欄位 | **10**：`task_export.revocation_code`（03-03 要分得出「被撤銷」與「來源被刪除」，原始只有停止下載的時間）、`task.reset_setting_keys`（03-03 被重設的值要標明到下一次儲存，原始沒有）、`users.google_email`（01-04 要顯示連結的是哪一個 Google 帳號，原始沒有）、`users.anonymized_code`（06-01 的「已刪除的使用者 #短碼」，原始沒有）、`account_session.last_seen_at`（閒置限制的起點，原始沒有）、`account_session.source_info`（01-05 的「登入來源資訊」，個資，原始沒有）、`task.archived_at` 與 `task.archived_by_user_id`（原始 `task` 沒有任何封存欄）、`task_membership.last_activity_at`（存成欄位，見 `task_membership`）、`task_run_cycle.rejection_reason`（03-03 的「退回原因」，原始沒有） |
 | 本專案不收的原始欄位 | **3**：`task_config_version` 的 `schema_version_no`／`schema_digest`／`schema_registry_version`（[§收錄原則](#收錄原則)）。`users` 的 `google_subject`／`is_seeder`／`credential_version` 收回的經過見[決策紀錄](#決策紀錄) |
 | 單欄 FK | **48** |
 | **複合 FK** | 圖上畫不出來，**逐條內容**在各組的§關聯與限制。**這裡刻意不寫條數**，理由見下一列 |
@@ -1618,6 +1622,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 匯出檔的保存與下載（規劃，待 Alembic 落地後校正）：`task_export` 寫明檔案 30 日、記錄一年，依據是規格 03-03 §匯出 第 18 條，都從 `exported_at` 起算；`status` 拿掉 `pending`；`scope_label` 改成代碼 `scope_type`；重試鍵改 `uuid`；`artifact_ref` 改 `varchar(65)`，清掉檔案後是空值；加 `revocation_code`；`requested_at` 不加索引；`completed_at` 是成功或失敗的收尾時間；`ready`、失敗與撤銷的欄位以 CHECK 綁在一起；`task_export_run` 跟著匯出刪除 | 2026-11-11 列的「匯出期限 30 日、歷史保留一年只當建議」；期限待決 D3；欄 407 → 408、本專案新增欄位 9 → 10 | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-22 | 任務的目前發布週期已落地並依實作校正：`task` 第五批 `current_run_cycle_id` 以 Alembic revision `e2c94b7d10a6`（接在 `8d09a515c4bb` 之後）只做一句 `ADD COLUMN`，可空、單欄延後 FK，既有任務依週期補值，降版只做 `DROP COLUMN`、值由週期推得回來，兩種資料庫都不重建 `task`；寫明 FK 的 SQL 註解為什麼要在；表、欄與單欄 FK 的數目都不變 | `current_run_cycle_id` 的規劃標記 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記（規劃，待 Alembic 落地後校正）：`task` 第五批 `current_run_cycle_id` 改成單欄延後 FK，因為 `task` 已有列又被 RESTRICT 指向，SQLite 加不了複合 FK 也重建不了；`task_sample_snapshot.target_agreement_overrides` 存每個輸出類型的指標與生效門檻，`task_trial_iaa_result` 不再存 `metric_name`、`threshold`；`selection_manifest_ref` 指向 `task_run_item`、不另存檔；`list_position` 寫明是抽樣的排列順序；`isolation_enabled` 改成關掉開關的當下確認（規格 03-03 Q72）；表與欄數不變 | 單欄 FK 47 → 48；`current_run_cycle_id` 的延後複合 FK；`result_payload` 的 `metric_name`、`threshold`；清單憑證是外部參照；資料隔離在發布前再確認 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 任務的目標門檻已落地並依實作校正：`task` 第四批 `target_agreement_overrides` 以 Alembic revision `8d09a515c4bb`（接在 `45b142204bb3` 之後）只做一句 `ADD COLUMN`，型別 `jsonb`（SQLite 為 JSON 文字）、NOT NULL、伺服器預設 `{}`，既有任務得到 `{}`，降版只做 `DROP COLUMN` 而已填的門檻會遺失，兩種資料庫都不重建 `task`、不加 CHECK；寫明物件形狀、沒填不放鍵、0 到 1 由應用層守住與精度；`reset_setting_keys` 多 `target_agreement_overrides.<輸出類型>` 這種鍵；表、欄與單欄 FK 的數目都不變 | `target_agreement_overrides` 型別是 `json`；`reset_setting_keys` 目前只有 `sampling_value` | [#1115](https://github.com/label-suite/label-suite/issues/1115) |

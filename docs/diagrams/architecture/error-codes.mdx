@@ -4,7 +4,7 @@ description: 'main 上後端會回的每一個錯誤碼：HTTP 狀態、i18n 訊
 category: '架構'
 tags: [架構, 後端, API, 錯誤碼]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-22'
+updatedAt: '2026-12-23'
 ---
 
 # 錯誤碼
@@ -150,6 +150,22 @@ updatedAt: '2026-12-22'
 
 三個 `TASK_PUBLICATION_*` 都什麼都沒寫入，不帶任務識別碼、項目、送來的文字或例外內容；前端依碼顯示自己語言檔的文字。`TASK_PUBLICATION_INVALID` 是使用者可修正的拒絕，人數與筆數由概覽重讀後顯示；另外兩個要重新載入。發布與概覽也會回既有的碼：[`createTaskPublication`](/view/diagrams/architecture/api.openapi#op/createTaskPublication) 回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`（含不是專案負責人）、`NOT_FOUND`、`VALIDATION_FAILED`（`Idempotency-Key` 或 body 的形狀）、`TASK_SETTINGS_REQUEST_TOO_LARGE`（body 超過 2 MiB），資料集給的項目和它說的筆數不符時回 `INTERNAL_ERROR`；[`getTaskOverview`](/view/diagrams/architecture/api.openapi#op/getTaskOverview) 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
 
+### 匯出檔的下載（規劃中）
+
+**本節還沒有程式**，實作後併入 [§task](#task)。同時符合好幾種時，依序回撤銷、來源已刪除、到期、處理中、失敗；檔案驗證未通過最後才判斷。都不帶匯出識別碼、檔名、儲存位置、摘要或條件。
+
+| `code` | HTTP | 訊息鍵 | 在哪裡產生 | 會回這個碼的端點 |
+| :--- | :--- | :--- | :--- | :--- |
+| `TASK_EXPORT_NOT_READY` | `409` | `task.export_not_ready` | `TaskExportDownloadService.open`：還在處理中，而且沒有滿一小時 | `getTaskExportFile`；訊息 zh-TW 為「檔案還在處理中，目前無法下載」，英文為 `This file is still being prepared and can't be downloaded yet.` |
+| `TASK_EXPORT_FAILED` | `409` | `task.export_failed` | `TaskExportDownloadService.open`：沒有做成，或處理滿一小時沒有收尾 | `getTaskExportFile`；訊息 zh-TW 為「這筆匯出沒有完成，無法下載，請重新匯出」，英文為 `This export didn't finish, so there's no file to download. Export again.` |
+| `TASK_EXPORT_EXPIRED` | `409` | `task.export_expired` | `TaskExportDownloadService.open`：匯出時間起滿 30 個 24 小時 | `getTaskExportFile`；訊息 zh-TW 為「檔案已超過 30 日保存期限，無法下載，請重新匯出」，英文為 `This file is past its 30-day limit and can't be downloaded. Export again.` |
+| `TASK_EXPORT_REVOKED` | `409` | `task.export_revoked` | `TaskExportDownloadService.open`：被停止下載，原因是撤銷 | `getTaskExportFile`；訊息 zh-TW 為「這筆匯出已被撤銷，無法下載」，英文為 `This export was revoked and can't be downloaded.` |
+| `TASK_EXPORT_SOURCE_DELETED` | `409` | `task.export_source_deleted` | `TaskExportDownloadService.open`：被停止下載，原因是來源已刪除 | `getTaskExportFile`；訊息 zh-TW 為「這筆匯出的來源資料已刪除，無法下載」，英文為 `The source data of this export was deleted, so it can't be downloaded.` |
+| `TASK_EXPORT_DAMAGED` | `409` | `task.export_damaged` | `TaskExportDownloadService.open`：儲存正常，但檔案不見了，或大小、SHA-256 和存檔時不同；不說是哪一種 | `getTaskExportFile`；訊息 zh-TW 為「檔案驗證未通過，無法下載，請重新匯出」，英文為 `This file didn't pass verification and can't be downloaded. Export again.` |
+| `TASK_EXPORT_CONFLICT` | `409` | `task.export_conflict` | `TaskExportService.begin`：同一個任務、同一個人、同一個重試鍵已經匯出過，而這次的內容不同 | 還沒有端點會回；由開始匯出的端點使用。訊息 zh-TW 為「這次送出的內容和先前的不同，沒有再匯出一次。請重新載入後確認。」，英文為 `This request doesn't match the one sent earlier, so nothing was exported again. Reload to check.` |
+
+`getTaskExportFile` 也會回既有的碼：`AUTH_REQUIRED`、`PERMISSION_DENIED`（「匯出資料」的格沒有開）、`NOT_FOUND`（沒有任務角色、沒有這筆匯出、屬於別的任務、滿一年或識別碼格式不對）、`INTERNAL_ERROR`（儲存根目錄不能用、讀取錯誤，或稽核寫不進去；什麼都沒交付，記錄不變）。
+
 ## 已知限制
 
 | 還沒有 | 風險 | 追蹤 |
@@ -163,6 +179,7 @@ updatedAt: '2026-12-22'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 匯出檔的下載（規劃，待實作後依程式校正）：新增七個 `TASK_EXPORT_*`，都是 `409`；檔案不見與被改過是同一個碼（[§匯出檔的下載](#匯出檔的下載規劃中)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-22 | 發布試標與正式標記已落地並依實作校正：三個碼、HTTP 狀態、訊息鍵、兩種語言的訊息與會回它的端點都和規劃相同，併入 task 表（[§task](#task)） | 同日規劃列的「待實作後依程式校正」與另立的一節 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 發布試標與正式標記（規劃，待實作後依程式校正）：新增 `TASK_PUBLICATION_INVALID`、`TASK_PUBLICATION_STATE_CHANGED`、`TASK_PUBLICATION_CONFLICT`；人數、資料池與計算未完成用 `400` 並逐項列出，`409` 只留給狀態已經變動與重送內容不同（[§task](#task)） | 已知限制「狀態轉換的 `409`」 | [#1146](https://github.com/label-suite/label-suite/issues/1146) |
 | 2026-12-22 | 目標門檻的檢查已落地並依實作校正：`TASK_SETTINGS_INVALID` 的兩個規則代碼與 `TASK_SETTINGS_RESET_UNCONFIRMED` 的範圍都和規劃相同；只有不列出的目標門檻被清掉時不要求確認（[§task](#task)） | 同日規劃列的「待實作後依程式校正」 | [#1115](https://github.com/label-suite/label-suite/issues/1115) |
