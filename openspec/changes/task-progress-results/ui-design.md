@@ -38,19 +38,19 @@ change `task-progress-results`（issue #1258）的畫面設計：任務詳情的
 
 ### 網址狀態
 
-| 參數                                | 內容                                             | 預設（不寫）                                                                                    | 不認得的值                                         |
-| :---------------------------------- | :----------------------------------------------- | :---------------------------------------------------------------------------------------------- | :------------------------------------------------- |
-| `ap_stage`                          | `r{n}` 或 `official`                             | 正式標記中是 `official`，其他是最新的試標回合。**使用者選過就寫進去，即使剛好等於預設**（S335） | 這一輪沒有那個回合時拿掉                           |
-| `ap_sort`                           | `completed_desc`、`speed_desc`、`submitted_desc` | `completed_desc`                                                                                | 拿掉                                               |
-| `ap_member`                         | 細項看哪一位，成員識別碼                         | 沒有打開細項                                                                                    | 名單上沒有、是審核員時，三個 `ap_member*` 一起拿掉 |
-| `ap_member_page`、`ap_member_limit` | 細項的頁碼、每頁筆數                             | 1、20                                                                                           | 拿掉；超過總頁數回到第 1 頁                        |
-| `ap_slot_page`、`ap_slot_limit`     | 未指派清單的頁碼、每頁筆數                       | 1、20                                                                                           | 同上                                               |
-| `ar_stage`                          | `dry`、`official`                                | 全部                                                                                            | 拿掉                                               |
-| `ar_status`                         | `submitted`、`draft`、`pending`                  | 全部                                                                                            | 拿掉                                               |
-| `ar_annotator`                      | 成員識別碼，多個以逗號分隔                       | 全部                                                                                            | **只拿掉不認得的那一個**，其餘保留（本份決定）     |
-| `ar_reviewer`                       | 成員識別碼                                       | 全部                                                                                            | 拿掉。#1259 之前沒有人可選，任何值都會拿掉         |
-| `ar_review_status`                  | `pending`、`disputed`、`finalized`               | 全部                                                                                            | 拿掉                                               |
-| `ar_page`、`ar_limit`               | 結果表的頁碼、每頁筆數                           | 1、20                                                                                           | 拿掉；超過總頁數回到第 1 頁                        |
+| 參數                                | 內容                                             | 預設（不寫）                                                                                            | 不認得的值                                         |
+| :---------------------------------- | :----------------------------------------------- | :------------------------------------------------------------------------------------------------------ | :------------------------------------------------- |
+| `ap_stage`                          | `r{n}` 或 `official`                             | 正式標記中與已完成是 `official`，其他是最新的試標回合。**使用者選過就寫進去，即使剛好等於預設**（S335） | 這一輪沒有那個回合時拿掉                           |
+| `ap_sort`                           | `completed_desc`、`speed_desc`、`submitted_desc` | `completed_desc`                                                                                        | 拿掉                                               |
+| `ap_member`                         | 細項看哪一位，成員識別碼                         | 沒有打開細項                                                                                            | 名單上沒有、是審核員時，三個 `ap_member*` 一起拿掉 |
+| `ap_member_page`、`ap_member_limit` | 細項的頁碼、每頁筆數                             | 1、20                                                                                                   | 拿掉；超過總頁數回到第 1 頁                        |
+| `ap_slot_page`、`ap_slot_limit`     | 未指派清單的頁碼、每頁筆數                       | 1、20                                                                                                   | 同上                                               |
+| `ar_stage`                          | `dry`、`official`                                | 全部                                                                                                    | 拿掉                                               |
+| `ar_status`                         | `submitted`、`draft`、`pending`                  | 全部                                                                                                    | 拿掉                                               |
+| `ar_annotator`                      | 成員識別碼，多個以逗號分隔                       | 全部                                                                                                    | **只拿掉不認得的那一個**，其餘保留（本份決定）     |
+| `ar_reviewer`                       | 成員識別碼                                       | 全部                                                                                                    | 拿掉。#1259 之前沒有人可選，任何值都會拿掉         |
+| `ar_review_status`                  | `pending`、`disputed`、`finalized`               | 全部                                                                                                    | 拿掉                                               |
+| `ar_page`、`ar_limit`               | 結果表的頁碼、每頁筆數                           | 1、20                                                                                                   | 拿掉；超過總頁數回到第 1 頁                        |
 
 - 全部用取代的方式寫，不留瀏覽歷史；切換六個分頁才留。人只放識別碼，不放姓名、Email、樣本文字或答案（S72）
 - **換分頁**：兩組參數都留著，只有自己的分頁會整理自己的參數，所以切走再回來是同一個畫面（S28、S250）
@@ -203,7 +203,9 @@ TaskDetailView                 沿用 TD/task-detail-view.tsx，接上兩個分�
 | `sourceMember`、`releaseReason` 是 `null`                                            | 兩格都是「未知」                                                                                   |
 | 未指派清單的階段                                                                     | 每一筆都是回應的 `stage`，契約不逐筆給                                                             |
 | 細項的 `member` 是 `null`                                                            | 不是這個任務的標記員：關掉細項，拿掉三個 `ap_member*`                                              |
-| `summary`（文字）、`completedAt`、`statistics`、`answers` 是 `null`                  | `—`                                                                                                |
+| `summary`（文字）、`completedAt` 是 `null`                                           | `—`                                                                                                |
+| `answersWithheld` 是 `true`（結果表與成員細項都有，每筆樣本一個）                    | 見 §自己還沒提交的那一筆；先看它，再看下一列                                                       |
+| `answersWithheld` 是 `false` 而 `statistics` 或 `answers` 是 `null`                  | `—`：還沒有人提交，或那一份還沒提交                                                                |
 | `reviewState` 是 `null`                                                              | 還沒提交：徽章寫 `status` 的「草稿」或「待處理」                                                   |
 | `hasSubmissions`                                                                     | `false`「尚無標記結果」；`true` 而 `total` 是 0 是 N7、N8                                          |
 | `slots` 是空的                                                                       | 這筆樣本的作業都還沒有人：展開寫 N22                                                               |
@@ -246,6 +248,7 @@ TaskDetailView                 沿用 TD/task-detail-view.tsx，接上兩個分�
 - **回合切換**：每個試標回合一顆「R{n} · 狀態」（G1），最後一顆「正式標記」一直在、不帶狀態。一次只選一個。整組是有名稱的群組，每顆有 `aria-pressed`；Tab 逐顆走，Enter 或空白鍵選取。回合很多時換行，不超出卡片
 - **進度條**：上面是狀態標籤。試標寫「R{n} · 狀態」；正式標記先寫「正式標記」，再接「進行中」「已完成」或「未開始」。下面是「84/124（68%）」。試標填 `--color-primary`，正式標記填 `--color-cta`
 - **六個數字**，順序固定：總樣本數、已完成數、標記提交進度、平均速度、剩餘估計時間、IAA。有未指派或已排除時，標記提交進度下面多一行後綴（G4）。分母是 0 時寫「0 / 0 · 0%」
+- **百分比**四捨五入到整數；沒有全部提交時最多寫 99%（199 / 200 是 99%）。進度條的寬度、個人進度條與給讀螢幕的數值用同一個函式
 - 平均速度與剩餘估計時間現在都是「未知」。IAA 的寫法和概覽同一個函式（#1147 的 `agreement-text.ts`）；回合裡有未指派的作業時也是 `—`
 - **審核定稿狀態**：已定稿「N / 總數」、爭議中、待仲裁、最終例外待處置，一項一段，不相加
   - 審核單位與爭議項單位不同，四項**一律**帶單位（「個審核單位」「項」）；原型只有好幾種輸出類型時才帶
@@ -260,6 +263,7 @@ TaskDetailView                 沿用 TD/task-detail-view.tsx，接上兩個分�
 - **一個人都沒有**：不畫選單，那一格直接寫原因；「重新指派」停用，用 `aria-describedby` 指到那句原因，仍可聚焦。「排除」照樣能按
 - **審核員**：說明下面多一句既有的「只有專案負責人能操作」；「指派給」寫 `—`，兩顆按鈕在原位、停用
 - 按鈕的名稱帶樣本編號（「重新指派 ASP-041」），讀螢幕才分得出是哪一筆
+- 樣本編號由後端決定，整個資料集版本用同一種（資料的 `id` 或列號），最多 200 個字元加「…」；兩個分頁都照給的畫，太長時在格子裡斷行，不把表格撐開
 
 **重新指派**：按下就送出，沒有確認視窗，同原型。那顆按鈕轉圈，同一張表的其他按鈕暫時不能按。
 
@@ -288,7 +292,7 @@ TaskDetailView                 沿用 TD/task-detail-view.tsx，接上兩個分�
 沒有收到回應時結果不明，先重讀未指派清單與進度：
 
 1. 那一筆還在：沒有成立。錯誤通知 N13，視窗與原因留著，可以再按
-2. 那一筆不在了：自動再送**一次**同樣的請求。`200` 或 `201` 是自己那一次成立了，和成功一樣；`409` 照上表；還是沒有回應用 N14，視窗關掉
+2. 那一筆不在了：自動再送**一次**同樣的請求。`200` 或 `201` 和成功一樣；`409` 照上表；還是沒有回應時，重新指派用 N14、排除用 N24，視窗關掉。**這一筆已經在選的那個人名下就是成功**，就算他在這段時間已經提交了，後端也回 `200`，不說「被處理過」
 3. 連重讀都失敗：保留舊畫面，用 N20，視窗與原因留著
 
 「那一筆還在」以作業識別碼在重讀的這一頁找。清單可能剛換過頁，找不到不代表真的處理掉了；這時走第 2 步仍然正確：還沒處理就照使用者的意思處理，已經成立的不會重複寫入。
@@ -306,7 +310,7 @@ TaskDetailView                 沿用 TD/task-detail-view.tsx，接上兩個分�
 
 - 在成員進度表下方；之後裁定與例外池會插在兩者之間。標題「{姓名} 的標記細項」，右上角關閉
 - 按「查看細項」：打開並捲到這一塊，焦點到標題；**用網址直接打開時不搶焦點，也不捲動**。關閉後焦點回那一列的「查看細項」
-- 欄位：樣本 ID、文本摘要（單行截斷）、標記結果、提交時間、審核狀態。只列已提交的，由新到舊；他還有草稿時不在這裡出現
+- 欄位：樣本 ID、文本摘要（一行，`title` 的內容同結果表）、標記結果、提交時間、審核狀態。只列已提交的，由新到舊；他還有草稿時不在這裡出現
 - 分頁列一直在表格下方，每頁 20／50／100
 - 一筆都沒有：「此成員尚無標記資料」（S330），沒有表格與分頁列
 
@@ -326,7 +330,11 @@ TaskDetailView                 沿用 TD/task-detail-view.tsx，接上兩個分�
 ### 結果表
 
 - 兩層。父列：展開鈕、樣本 ID、完成狀態、完成時間、標記階段、文本摘要、標記分布統計。點整列也能展開，正式的控制項是展開鈕（`aria-expanded`、`aria-controls`，名稱帶樣本編號）；正在選取文字時點列不展開
-- **文本摘要**：一行，放不下用省略號，`title` 給完整的文字；格子靠上（規格 第 11、13 條）。摘要取不到是 `—`，不拿別的欄位頂替
+- **文本摘要**：結果表與成員細項的端點都最多給 1,000 個字元，超過時最後是「…」（`clarification.md` Q4）。摘要取不到是 `—`，不拿別的欄位頂替
+  - 父列：一行，放不下由畫面加省略號；格子靠上（規格 第 11、13 條）
+  - 展開的列：不重複摘要，同原型
+  - 滑過父列的摘要：`title` 顯示端點給的全部，最多 1,000 個字元加「…」。讀螢幕也讀到這一份
+  - 更長的原文在這一頁看不到，也不放「看全文」的連結。答案不截斷
 - 完成時間寫到分鐘；還沒全部提交是 `—`
 - 展開後，每一份作業一列：左邊標記員與標記值，右邊提交時間與審核狀態。未指派與已排除的不列；作業全部被排除的樣本整筆不列；都還沒有人的樣本展開後寫 N22
 - **還沒提交的那一份**：標記值與時間是 `—`，右邊的徽章寫它的狀態「草稿」或「待處理」，**不寫「待審」**（本份決定）。看不到草稿的內容
@@ -348,9 +356,32 @@ TaskDetailView                 沿用 TD/task-detail-view.tsx，接上兩個分�
 - **「無法判定」**（本份決定）：標記值寫「無法判定」，中性色；分布統計多一項「無法判定 ×N」，評分的平均與標準差不算它。理由不在這兩個分頁出現
 - 一個任務有好幾種輸出類型時，依設定的順序一種一塊，前面寫類型名稱；只有一種時不寫名稱（G5）
 - 某一種類型沒有內容時那一塊是 `—`
-- 評分的顏色：任一維度高於上界是紅、任一低於下界是藍、都在範圍內是綠；由後端的 `band` 給，成員細項的 `band` 一律是空的，所以不上色。**紅與藍另外加 `ArrowUp`、`ArrowDown` 圖示**，三種都有給讀螢幕的字（N15–N17），不只靠顏色（F9）。少於四位標記員時算不出超界，全是綠色
+- 評分的顏色：先看有沒有任一維度高於上界，有就是紅；沒有才看任一低於下界，是藍；都在範圍內是綠。一個維度偏高、另一個偏低時是紅，箭頭與給讀螢幕的字也只有「高於範圍」，同原型。由後端的 `band` 給，成員細項的 `band` 一律是空的，所以不上色。**紅與藍另外加 `ArrowUp`、`ArrowDown` 圖示**，三種都有給讀螢幕的字（N15–N17），不只靠顏色（F9）。少於四位標記員時算不出超界，全是綠色
 - 很長的答案換行，不截斷，也不把右邊的狀態擠掉。標籤保持內容的寬度，不拉成整列（規格 第 29 條）
 - 所有答案都當純文字畫，不解析 HTML
+
+### 自己還沒提交的那一筆
+
+**等維護者確認**（`clarification.md` Q1）。要放寬時整條拿掉：這一節、「待維護者確認」的 W19、§欄位怎麼變成畫面 裡 `answersWithheld` 是 `true` 的那一列（下一列留著，只去掉這個條件），與 §待決問題 指到這一節的那一句。
+
+同一次執行裡，看的人自己也是標記員、而且這一筆樣本他還沒提交時，後端不給那一筆的答案與統計，那一筆的 `answersWithheld` 是 `true`：結果表的 `statistics` 與每一份的 `answers`、成員細項的 `answers` 都是 `null`。畫面只看 `answersWithheld`，不自己判斷角色。
+
+| 地方                                                       | `answersWithheld` 是 `true`           |
+| :--------------------------------------------------------- | :------------------------------------ |
+| 結果表的標記分布統計                                       | N25                                   |
+| 展開後，每一份**已提交**的標記值                           | N25                                   |
+| 展開後，還沒提交的（包含他自己的）                         | 照舊：`—`，徽章寫「草稿」或「待處理」 |
+| 成員標記細項的標記結果                                     | N25                                   |
+| 其他欄位（樣本、摘要、狀態、時間、階段、標記員、審核狀態） | 照舊                                  |
+
+| 編號 | 中文                       | English                             |
+| :--- | :------------------------- | :---------------------------------- |
+| N25  | 你提交這一筆之後才會顯示。 | Shown after you submit this sample. |
+
+- 用一般的說明文字（`--text-meta`、`--color-ink-muted`），不用標籤、顏色或圖示，也不當成錯誤；一格一句，可以換行
+- 有好幾種輸出類型時整格只有一句，不逐類型重複
+- `answersWithheld` 是 `false` 而答案或統計是 `null` 時仍是 `—`，兩種不混用
+- 他提交之後，下一次讀取就看得到，不必做別的事
 
 ## 畫面狀態
 
@@ -366,15 +397,15 @@ TaskDetailView                 沿用 TD/task-detail-view.tsx，接上兩個分�
 
 ### 各種回合
 
-| 情況                 | 標記進度                                           | 標記結果                                 |
-| :------------------- | :------------------------------------------------- | :--------------------------------------- |
-| 進行中、還沒有人提交 | 成員都在，已完成 0；審核四項是「尚無審核資料」     | 「尚無標記結果」                         |
-| 進行中               | 可以重新指派與排除                                 | 有提交的看得到答案，其他寫狀態           |
-| 已結束的回合         | 選得到，數字照舊；沒有未指派的作業，所以沒有那一塊 | 同一張表，標出階段                       |
-| 正式標記中           | 停在正式標記；試標回合仍可選，數字不合計（S254）   | 試標與正式的樣本同一張表，用標記階段篩選 |
-| 已完成               | 看最後那一輪；正式標記的狀態是「已完成」           | 同左                                     |
-| 較早一輪的回合       | 不出現，在概覽的回合表（決定 5）                   | 不出現                                   |
-| 退回草稿、還沒再發布 | 空狀態                                             | 空狀態                                   |
+| 情況                 | 標記進度                                                     | 標記結果                                 |
+| :------------------- | :----------------------------------------------------------- | :--------------------------------------- |
+| 進行中、還沒有人提交 | 成員都在，已完成 0；審核四項是「尚無審核資料」               | 「尚無標記結果」                         |
+| 進行中               | 可以重新指派與排除                                           | 有提交的看得到答案，其他寫狀態           |
+| 已結束的回合         | 選得到，數字照舊；沒有未指派的作業，所以沒有那一塊           | 同一張表，標出階段                       |
+| 正式標記中           | 停在正式標記；試標回合仍可選，數字不合計（S254）             | 試標與正式的樣本同一張表，用標記階段篩選 |
+| 已完成               | 看最後那一輪，停在正式標記，狀態是「已完成」；試標回合仍可選 | 同左                                     |
+| 較早一輪的回合       | 不出現，在概覽的回合表（決定 5）                             | 不出現                                   |
+| 退回草稿、還沒再發布 | 空狀態                                                       | 空狀態                                   |
 
 別人的動作不會自己更新到畫面：沒有輪詢，視窗回到前景也不重讀。切換分頁、切回工作頁籤、自己做完動作時重讀。
 
@@ -421,33 +452,34 @@ namespace 是 `taskDetail`。數字不加千分位。
 
 照 [F6](../../../docs/development/rules/frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射) 的畫面文字通則補寫，合併後列給維護者看。
 
-| 編號 | 用途                                 | 中文                                                                                                                 | English                                                                                                                                            |
-| :--- | :----------------------------------- | :------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
-| N1   | 本單上線前退回的作業，來源成員與原因 | 未知                                                                                                                 | Unknown                                                                                                                                            |
-| N2   | 啟用中的標記員都已經有這筆樣本       | 啟用中的標記員都已經有這筆樣本，可以改為排除。                                                                       | Every active annotator already has this sample. You can exclude it instead.                                                                        |
-| N3   | 答案是「無法判定」；統計             | 無法判定；無法判定 ×{n}                                                                                              | Unable to determine；Unable to determine ×{n}                                                                                                      |
-| N4   | 成員狀態徽章                         | 已停用／已移除                                                                                                       | Disabled／Removed                                                                                                                                  |
-| N5   | 審核四項的單位                       | 個審核單位／項                                                                                                       | review units／items                                                                                                                                |
-| N6   | 一筆都還沒提交時的審核四項           | 尚無審核資料                                                                                                         | No review data yet                                                                                                                                 |
-| N7   | 篩選後沒有，標題                     | 沒有符合篩選條件的樣本                                                                                               | No samples match these filters                                                                                                                     |
-| N8   | 篩選後沒有，說明                     | 請調整上方的篩選條件。                                                                                               | Adjust the filters above.                                                                                                                          |
-| N9   | 通知：成功                           | 已把 {item} 重新指派給 {name}。／已排除 {item}。／已排除 {item}，這一回合已結束，任務進入等待 IAA 確認。             | {item} was reassigned to {name}.／{item} was excluded.／{item} was excluded. The round has ended and the task is now waiting for IAA confirmation. |
-| N10  | 通知：這一筆已經被處理               | 這筆作業剛被處理過，這次沒有執行，清單已更新。                                                                       | This assignment was just handled, so nothing was done. The list has been refreshed.                                                                |
-| N11  | 通知：那個人不能再被指派             | {name} 現在不能接這筆作業，請改選其他人。                                                                            | {name} can no longer take this assignment. Choose someone else.                                                                                    |
-| N12  | 通知：回合或任務的狀態變了           | 這一回合已經不能重新指派或排除，畫面已更新。                                                                         | Assignments in this round can no longer be changed. The page has been refreshed.                                                                   |
-| N13  | 通知：沒有收到回應，那一筆還在       | 沒有收到回應，這筆作業沒有變更，請再試一次。                                                                         | No response was received and the assignment has not changed. Please try again.                                                                     |
-| N14  | 通知：沒有收到回應，那一筆已不在清單 | 沒有收到回應，但這筆作業已不在未指派清單，請從成員進度表確認結果。                                                   | No response was received, but the assignment is no longer unassigned. Check the member progress table for the result.                              |
-| N15  | 評分，給讀螢幕                       | 高於範圍                                                                                                             | Above the range                                                                                                                                    |
-| N16  | 同上                                 | 低於範圍                                                                                                             | Below the range                                                                                                                                    |
-| N17  | 同上                                 | 在範圍內                                                                                                             | Within the range                                                                                                                                   |
-| N18  | 各種可存取名稱                       | 選擇回合／把 {item} 指派給／重新指派 {item}／排除 {item}／查看 {name} 的細項／關閉標記細項／展開 {item}／收合 {item} | Choose a round／Assign {item} to／Reassign {item}／Exclude {item}／View {name}'s details／Close annotation details／Expand {item}／Collapse {item} |
-| N19  | 排除視窗寫出是哪一筆                 | {stage} · {item}                                                                                                     | {stage} · {item}                                                                                                                                   |
-| N20  | 重讀也失敗，不知道結果               | 沒有收到回應，也無法確認結果，請稍後重新整理再看。                                                                   | No response was received and the result could not be checked. Refresh later to see it.                                                             |
-| N21  | 排除原因太長                         | 最多 500 字，目前 {count} 字，請刪減後再排除。                                                                       | Up to 500 characters; you have {count}. Shorten it before excluding.                                                                               |
-| N22  | 展開的樣本，作業都還沒有人           | 這筆樣本的作業還沒有指派給任何人。                                                                                   | No one is assigned to this sample yet.                                                                                                             |
-| N23  | 通知：剛好有別的動作同時進行         | 剛剛有其他變更同時進行，這次沒有執行，請再試一次。                                                                   | Another change happened at the same time, so nothing was done. Please try again.                                                                   |
+| 編號 | 用途                                         | 中文                                                                                                                 | English                                                                                                                                            |
+| :--- | :------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N1   | 本單上線前退回的作業，來源成員與原因         | 未知                                                                                                                 | Unknown                                                                                                                                            |
+| N2   | 啟用中的標記員都已經有這筆樣本               | 啟用中的標記員都已經有這筆樣本，可以改為排除。                                                                       | Every active annotator already has this sample. You can exclude it instead.                                                                        |
+| N3   | 答案是「無法判定」；統計                     | 無法判定；無法判定 ×{n}                                                                                              | Unable to determine；Unable to determine ×{n}                                                                                                      |
+| N4   | 成員狀態徽章                                 | 已停用／已移除                                                                                                       | Disabled／Removed                                                                                                                                  |
+| N5   | 審核四項的單位                               | 個審核單位／項                                                                                                       | review units／items                                                                                                                                |
+| N6   | 一筆都還沒提交時的審核四項                   | 尚無審核資料                                                                                                         | No review data yet                                                                                                                                 |
+| N7   | 篩選後沒有，標題                             | 沒有符合篩選條件的樣本                                                                                               | No samples match these filters                                                                                                                     |
+| N8   | 篩選後沒有，說明                             | 請調整上方的篩選條件。                                                                                               | Adjust the filters above.                                                                                                                          |
+| N9   | 通知：成功                                   | 已把 {item} 重新指派給 {name}。／已排除 {item}。／已排除 {item}，這一回合已結束，任務進入等待 IAA 確認。             | {item} was reassigned to {name}.／{item} was excluded.／{item} was excluded. The round has ended and the task is now waiting for IAA confirmation. |
+| N10  | 通知：這一筆已經被處理                       | 這筆作業剛被處理過，這次沒有執行，清單已更新。                                                                       | This assignment was just handled, so nothing was done. The list has been refreshed.                                                                |
+| N11  | 通知：那個人不能再被指派                     | {name} 現在不能接這筆作業，請改選其他人。                                                                            | {name} can no longer take this assignment. Choose someone else.                                                                                    |
+| N12  | 通知：回合或任務的狀態變了                   | 這一回合已經不能重新指派或排除，畫面已更新。                                                                         | Assignments in this round can no longer be changed. The page has been refreshed.                                                                   |
+| N13  | 通知：沒有收到回應，那一筆還在               | 沒有收到回應，這筆作業沒有變更，請再試一次。                                                                         | No response was received and the assignment has not changed. Please try again.                                                                     |
+| N14  | 通知：重新指派沒有收到回應，那一筆已不在清單 | 沒有收到回應，但這筆作業已不在未指派清單，請從成員進度表確認結果。                                                   | No response was received, but the assignment is no longer unassigned. Check the member progress table for the result.                              |
+| N15  | 評分，給讀螢幕                               | 高於範圍                                                                                                             | Above the range                                                                                                                                    |
+| N16  | 同上                                         | 低於範圍                                                                                                             | Below the range                                                                                                                                    |
+| N17  | 同上                                         | 在範圍內                                                                                                             | Within the range                                                                                                                                   |
+| N18  | 各種可存取名稱                               | 選擇回合／把 {item} 指派給／重新指派 {item}／排除 {item}／查看 {name} 的細項／關閉標記細項／展開 {item}／收合 {item} | Choose a round／Assign {item} to／Reassign {item}／Exclude {item}／View {name}'s details／Close annotation details／Expand {item}／Collapse {item} |
+| N19  | 排除視窗寫出是哪一筆                         | {stage} · {item}                                                                                                     | {stage} · {item}                                                                                                                                   |
+| N20  | 重讀也失敗，不知道結果                       | 沒有收到回應，也無法確認結果，請稍後重新整理再看。                                                                   | No response was received and the result could not be checked. Refresh later to see it.                                                             |
+| N21  | 排除原因太長                                 | 最多 500 字，目前 {count} 字，請刪減後再排除。                                                                       | Up to 500 characters; you have {count}. Shorten it before excluding.                                                                               |
+| N22  | 展開的樣本，作業都還沒有人                   | 這筆樣本的作業還沒有指派給任何人。                                                                                   | No one is assigned to this sample yet.                                                                                                             |
+| N23  | 通知：剛好有別的動作同時進行                 | 剛剛有其他變更同時進行，這次沒有執行，請再試一次。                                                                   | Another change happened at the same time, so nothing was done. Please try again.                                                                   |
+| N24  | 通知：排除沒有收到回應，那一筆已不在清單     | 沒有收到回應，但這筆作業已不在未指派清單，請看整體進度摘要的「已排除」筆數確認結果。                                 | No response was received, but the assignment is no longer unassigned. Check the excluded count in the progress summary for the result.             |
 
-「沒有收到回應」分三種：那一筆還在用 N13；不在了、再送一次仍沒有回應用 N14；連重讀都失敗用 N20，不說「沒有變更」。
+「沒有收到回應」分三種：那一筆還在用 N13；不在了、再送一次仍沒有回應用 N14（重新指派）或 N24（排除）；連重讀都失敗用 N20，不說「沒有變更」。
 
 ## 版面與控制項對照
 
@@ -514,18 +546,33 @@ namespace 是 `taskDetail`。數字不加千分位。
 
 ### 待維護者確認
 
-都由主 session 依維護者 2026-12-22 的授權決定，等維護者覆核。
+都由主 session 依維護者 2026-12-22 的授權決定，等維護者覆核。W5 之後是版面與行為，不影響 `style-map.json`。
 
-| 編號 | 區塊                           | 與原型的差異                                      | 偏離原型的理由                                           | 裁定者與日期                                                                                                     |
-| :--- | :----------------------------- | :------------------------------------------------ | :------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
-| W1   | 排除視窗 取消、排除視窗 排除   | 字重前端 500，原型 600                            | 全站按鈕都是 500，只改這兩顆會讓同一頁有兩種粗細         | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
-| W2   | 排除原因輸入框（錯誤）         | 內距前端 12px、最小高 100px，原型 8px 10px、88px  | 任務詳情其他視窗的文字框都用這個尺寸，只改這一個會不一致 | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
-| W3   | 指派給選單、排序選單           | 右邊內距前端 32px，原型 10px 並用瀏覽器自己的箭頭 | 前端選單的箭頭是自己畫的，10px 會讓長姓名壓到箭頭        | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
-| W4   | 結果空狀態標題、結果空狀態說明 | 標題字重前端 600、說明 14px，原型 700、13px       | 全站的空狀態都是這個寫法，只改這裡會和其他分頁不同       | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| 編號 | 區塊                           | 與原型的差異                                                                                 | 偏離原型的理由                                                               | 裁定者與日期                                                                                                     |
+| :--- | :----------------------------- | :------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
+| W1   | 排除視窗 取消、排除視窗 排除   | 字重前端 500，原型 600                                                                       | 全站按鈕都是 500，只改這兩顆會讓同一頁有兩種粗細                             | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W2   | 排除原因輸入框（錯誤）         | 內距前端 12px、最小高 100px，原型 8px 10px、88px                                             | 任務詳情其他視窗的文字框都用這個尺寸，只改這一個會不一致                     | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W3   | 指派給選單、排序選單           | 右邊內距前端 32px，原型 10px 並用瀏覽器自己的箭頭                                            | 前端選單的箭頭是自己畫的，10px 會讓長姓名壓到箭頭                            | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W4   | 結果空狀態標題、結果空狀態說明 | 標題字重前端 600、說明 14px，原型 700、13px                                                  | 全站的空狀態都是這個寫法，只改這裡會和其他分頁不同                           | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W5   | 未指派標記作業（D3）           | 「指派給」不列已經有同一筆樣本的人；一個都沒有時寫出是哪一種原因。原型列出所有啟用中的標記員 | 派給已經有同一筆的人，他會標到同一筆兩次，一致性會失真                       | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W6   | 審核定稿狀態（D4）             | 一筆都沒提交時寫「尚無審核資料」，原型寫 0                                                   | 寫 0 會被看成都審完了；和 #1147 的概覽說法相同                               | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W7   | 未指派標記作業（D9）           | 審核員多看到「只有專案負責人能操作」，選單換成 `—`；原型只停用、不說明                       | 停用要說明原因；審核員不能指派，不需要那份名單                               | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W8   | 成員進度表（D10）              | 審核員每一格都是 `—`，沒有「查看細項」；原型有數字                                           | 審核的資料還沒有（#1229），寫 0 是錯的數字；規格的欄位有「角色」，所以仍要列 | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W9   | 成員進度表（D11）              | 已停用、已移除的標記員有提交過才列，加「已停用」「已移除」                                   | 不列的話，各列加起來不等於已完成數；不標的話看不出為什麼不能再派給他         | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W10  | 整體進度摘要（D13）            | 還沒開始的正式標記只有「未開始」與空狀態；原型照樣有進度條與數字                             | 沒有開始就沒有數字，寫 0 像是開始了卻沒人做                                  | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W11  | 標記進度（D14）                | 沒有目前這一輪時只有空狀態；原型仍有回合切換與摘要                                           | 沒有回合可以切換；舊的回合在概覽看                                           | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W12  | 標記值、標記分布統計（D15）    | 「無法判定」的答案寫「無法判定」，統計寫「×N」；原型沒有這種資料                             | 標記畫面允許這樣交；寫 `—` 會被看成沒有交                                    | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W13  | 標記員篩選的網址（D16）        | 只拿掉不認得的那一個人；原型整個值作廢                                                       | 有一個人離開任務時，別人存下來的網址不該整個失效                             | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W14  | 標記員多選（D18）              | 關閉選單才套用；原型勾一個就套用                                                             | 每次改網址頁面都會重新掛載，逐個套用會把選單關掉                             | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W15  | 結果表展開的列（D19）          | 改篩選或換頁後收合；原型仍展開                                                               | 同上；換了一批樣本之後，展開的也不是原本那幾筆                               | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W16  | 成功的通知（D20）              | 說出做了什麼；原型寫「成員設定已更新」                                                       | 這兩個動作改的是作業，不是成員設定                                           | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W17  | 評分的標記值（D22）            | 紅與藍加箭頭圖示與給讀螢幕的字；原型只有顏色                                                 | 不能只靠顏色分辨（前端規範 F9）                                              | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W18  | 排除視窗、結果表（D23、D24）   | 視窗多一行階段與樣本；完成時間寫到分鐘，原型只有日期                                         | 排除不能撤回，要看得出按的是哪一筆；完成時間和同一張表的提交時間同一種寫法   | 主 session，2026-12-23（[決定](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)） |
+| W19  | 標記值、標記分布統計           | 自己還沒提交的那一筆，答案與統計換成一句話；原型沒有這條規則                                 | 見 §自己還沒提交的那一筆                                                     | 主 session，2026-12-23（`clarification.md` Q1），**由維護者確認**                                                |
 
 ## 和原型的差異
 
-原型同步單是 [#1265](https://github.com/label-suite/label-suite/issues/1265)，清單就是這一張表。D18、D19、D26、D27 在那裡列為「不做」，其餘都請原型跟著改。
+原型同步單是 [#1265](https://github.com/label-suite/label-suite/issues/1265)，清單就是這一張表。D18、D19、D26、D27 在那裡列為「不做」，其餘都請原型跟著改。標「自訂」的另外列在「待維護者確認」。
 
 | 編號 | 地方                         | 原型                                                                                                 | 前端                                                   | 判斷與理由                                                 |
 | :--- | :--------------------------- | :--------------------------------------------------------------------------------------------------- | :----------------------------------------------------- | :--------------------------------------------------------- |
@@ -589,6 +636,6 @@ namespace 是 `taskDetail`。數字不加千分位。
 
 ## 待決問題
 
-沒有未決的題目。D1–D27、N1–N20 與四處樣式差異都已決定（[紀錄](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)），維護者可覆核。對齊契約時改了 N10（同一個人開兩個視窗也會遇到，不能說「被別人」），補了 N21–N23。
+沒有未決的題目。D1–D27、N1–N20 與四處樣式差異都已決定（[紀錄](https://github.com/label-suite/label-suite/issues/1258#issuecomment-7962044822)），維護者可覆核。對齊契約時改了 N10（同一個人開兩個視窗也會遇到，不能說「被別人」），補了 N21–N23；規劃檢查之後補了 N24、N25。Q1 等維護者確認，見 §自己還沒提交的那一筆。
 
 其他限制，不必裁定：兩個人同名時分不出來（不顯示 Email）；#1229 之前審核狀態一律是「待審」；#771 之前依速度排序沒有作用。

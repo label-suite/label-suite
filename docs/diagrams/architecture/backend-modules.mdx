@@ -3668,21 +3668,21 @@ sequenceDiagram
 
 專案負責人與審核員看每一個階段的進度與每一份提交，專案負責人另外處理未指派的名額。六個端點都掛 `task.detail.view`，兩個動作另掛第 4 步的 `TASK_LEADER_ONLY`。本節是規劃，還沒有程式。
 
-- **答案的唯一出口**：這兩個分頁只有 `service/answer_access.py` 的 `AnswerReader` 讀得到作答內容。它在快照裡再確認一次角色，問 `ANSWER_POLICY` 這一頁的哪幾份可以看，才依識別碼讀已提交的內容；其他查詢只給狀態與識別碼。規則改嚴時只換 `ANSWER_POLICY`。草稿只說有，內容、筆數與統計都不帶出；一筆樣本裡有任何一份不給看，那一筆就沒有統計。標記員的清單與工作區不使用這裡的端點。
-- **數字**：每個端點的讀取都在一個 `read_snapshot` 裡；摘要與成員進度表是同一個回應，用同一份名額狀態（已排除、已提交、未指派、草稿中、已指派待處理）。只看任務目前指向的那一輪。
-- **重新指派與排除**：經收尾動作共用的 `ClosingActionRunner`，順序是鎖任務、認重送、確認那次執行仍在進行、確認對象、鎖名額、寫入、完成檢查、commit。能派的人是啟用中的標記員，而且同一個帳號在同一次執行沒有這一筆樣本的其他名額。排除不能撤回，沒有刪除的路徑。
+- **答案的唯一出口**：這兩個分頁只有 `service/answer_access.py` 的 `AnswerReader` 讀得到作答內容。它在快照裡再確認一次角色，問 `ANSWER_POLICY` 這一頁的哪幾筆樣本先不顯示，才依識別碼讀其餘已提交的內容；其他查詢只給狀態與識別碼。現在的規則是 `OwnSubmissionFirst`：同一次執行裡，看的人自己還有這一筆樣本的名額沒提交時，這一筆的答案與統計不回傳，回應以 `answersWithheld` 說明。換規則只換 `ANSWER_POLICY`。草稿只說有，內容、筆數與統計都不帶出。`app/` 不准整列讀取 `AnnotationRecord`。標記員的清單與工作區不使用這裡的端點。
+- **數字**：每個端點的讀取都在一個 `read_snapshot` 裡；摘要與成員進度表是同一個回應，用同一份名額狀態（已排除、已提交、未指派、草稿中、已指派待處理）。只看任務目前指向的那一輪；沒有指名階段時，正式標記中與已完成的任務看正式標記，其他看最新的試標回合。已排除的個數和其他合計出自同一句查詢。
+- **重新指派與排除**：經收尾動作共用的 `ClosingActionRunner`，順序是鎖任務、認重送、確認那次執行仍在進行、確認對象、鎖名額、寫入、完成檢查、commit。能派的人是啟用中的標記員，而且同一次執行裡，這一筆樣本沒有別的名額在同一個帳號名下（已排除的不算）。排除不能撤回，沒有刪除的路徑。
 - **來源成員與原因**：停用或移除時，和受派者改成空值同一句寫進名額，只留最後一次。
 - **審核單位的狀態**：和審核的合計在同一個接點 `REVIEW_PROGRESS`；審核的表落地之前，已提交的都是待審。
-- **任務設定驅動**：`output_types.json` 替每種輸出類型登錄一種呈現方式（標籤、評分、範圍、關係、文字），讀法與統計只認呈現方式，不認輸出類型的名稱。
-- **樣本的文字**：經 `dataset` 的 `public_values` 只讀點名的公開欄位；編號與摘要的規則放在 `item_summary.py`，和標記清單共用。
+- **任務設定驅動**：`output_types.json` 替每種輸出類型登錄一種呈現方式（標籤、評分、範圍、關係、文字），讀法與統計只認呈現方式，不認輸出類型的名稱。評分型應有的維度由呼叫端從凍結的設定交給 `answer_values.py`，它自己不讀設定。
+- **樣本的文字**：經 `dataset` 的 `public_values` 只讀點名的公開欄位；編號與摘要的規則放在 `item_summary.py`，和標記清單共用。編號對整個資料集版本只決定一次：每個檔案的 `id` 都可公開、每一筆都有不是空的值（`dataset` 的 `is_public_in_every_record`，只回布林），而且用途不是輸出，才用 `id`，否則每一筆都用清單裡的位置，同一張清單不混用。已定版的版本不會變，所以答案記在行程裡，每個版本只查一次、最多記 1,024 個；草稿不記。最多 200 個碼位加「…」。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
 | Router | `router/annotation_progress.py`、`router/annotation_results.py`、`router/slot_actions.py` | 六個端點 |
 | Service | `service/annotation_progress.py`、`service/annotation_slots.py`、`service/annotation_results.py` | 摘要與成員進度表；未指派清單與成員標記細項；標記結果表 |
 | Service | `service/slot_actions.py` | 重新指派與排除 |
-| Service | `service/answer_access.py`、`service/stage_runs.py`、`service/item_texts.py` | 誰看得到答案；選的是哪個階段；樣本的編號與摘要 |
-| Repository | `repository/annotation_progress.py`、`repository/annotation_results.py`、`repository/annotation_answers.py`、`repository/slot_writes.py`、`repository/slot_states.py` | 合計與清單；結果表；答案；動作的寫入；名額狀態的運算式 |
+| Service | `service/answer_access.py`、`service/own_submission_first.py`、`service/stage_runs.py`、`service/item_texts.py` | 答案的出口；先不顯示哪幾筆；選的是哪個階段；樣本的編號與摘要 |
+| Repository | `repository/annotation_progress.py`、`repository/annotation_results.py`、`repository/annotation_answers.py`、`repository/own_submissions.py`、`repository/slot_writes.py`、`repository/slot_states.py` | 合計與清單；結果表；答案；自己還沒提交的樣本；動作的寫入；名額狀態的運算式 |
 | 純函式 | `answer_values.py`、`answer_statistics.py`、`item_summary.py` | 答案的形狀；分布與上下界；編號與摘要 |
 
 ```mermaid
@@ -3709,11 +3709,11 @@ classDiagram
   class AnswerReader {
     <<service>>
     +open(grant AccessGrant) AnswerViewer
-    +read(viewer AnswerViewer, units Sequence~AnswerUnit~) Mapping~UUID, StoredAnswer~
+    +read(viewer AnswerViewer, config StoredSettings, units Sequence~AnswerUnit~) AnswerBatch
   }
   class AnswerPolicy {
     <<Protocol>>
-    +visible(db AsyncSession, viewer AnswerViewer, units Sequence~AnswerUnit~) frozenset~UUID~
+    +withheld(db AsyncSession, viewer AnswerViewer, samples Collection~SampleKey~) frozenset~SampleKey~
   }
   class AnnotationAnswerRepository {
     <<repository>>
@@ -3747,8 +3747,9 @@ sequenceDiagram
   S->>DB: read_snapshot 開始
   S->>A: open(grant)（再確認角色）
   S->>DB: 一頁樣本、總筆數、子列的狀態（沒有內容）
-  S->>A: read(viewer, 已提交的單位)
-  A->>DB: 只讀看得到而且已提交的
+  S->>A: read(viewer, 這一輪凍結的設定, 已提交的單位)
+  A->>DB: 看的人自己還沒提交的是哪幾筆樣本
+  A->>DB: 讀其餘已提交的
   S->>DB: 這一頁樣本點名的公開欄位
   S-->>Client: 200
 ```

@@ -20,7 +20,11 @@
 
 ### 階段
 
-`stage` 是 `official` 或 `r{n}`（`n` 從 1 起，不補零）。三個端點收它：不帶，或這一輪沒有那個回合時，用預設：正式標記中是 `official`，其他是最新的試標回合。**回應的 `stage` 是實際用的那一個**，和送出的不同就把網址的參數拿掉。形狀不對才是 `422`。`cycleNo` 是第幾輪：退回草稿後的 R1 是新的 R1，兩個值一起看才認得出來。任務沒有目前這一輪時，兩個都是 `null`。
+`stage` 是 `official` 或 `r{n}`（`n` 從 1 起，不補零）。三個端點收它：不帶，或這一輪沒有那個回合時，用預設：正式標記中與已完成是 `official`，其他是最新的試標回合。**回應的 `stage` 是實際用的那一個**，和送出的不同就把網址的參數拿掉。形狀不對才是 `422`。`cycleNo` 是第幾輪：退回草稿後的 R1 是新的 R1，兩個值一起看才認得出來。任務沒有目前這一輪時，兩個都是 `null`。
+
+### 範例的任務
+
+下面的範例都是同一個任務的同一刻：R2 抽了 50 筆、每筆 2 位標記員，共 100 個名額，其中 1 個已排除、3 個未指派。王小明與張雅婷啟用中，林怡君已停用，她沒交的 3 筆就是那 3 個未指派。清單只示範一筆，所以 `limit` 是 1。
 
 ### 共用的型別
 
@@ -48,6 +52,24 @@
 
 - `band` 只在標記結果有值：高於、在、低於這一筆樣本全部已提交分數的平均 ± 1.5 倍母體標準差。成員標記細項一律 `null`。
 - 使用者打的字與資料集的文字都當純文字顯示。
+
+### 樣本編號
+
+三個清單的 `sampleId` 是同一條規則，對整個資料集版本只決定一次：每一個檔案的 `id` 都可公開、用途不是輸出，而且每一筆紀錄都有不是空的值時，全部是資料的 `id`；有一個檔案或一筆紀錄不符合，全部都是它在清單裡的位置（從 1 起算的數字，以字串回傳）。
+
+- 最多 200 個字元（Unicode 碼位），超過時截斷並在後面加「…」
+- 同一張清單不混用兩種。`id` 是數字或布林時，回它的字串值
+- 回應不說用的是哪一種。它只供顯示，不當鍵
+
+### 先不顯示的作答
+
+同一次執行裡，看的人**自己還有這一筆樣本的作業沒提交**（還沒開始或只有草稿）時，這一筆的作答與統計不在回應裡：`answersWithheld` 是 `true`，每一份的 `answers` 是 `null`，`statistics` 是 `null`。樣本編號、摘要、狀態、提交時間、審核狀態與人都照常。他提交之後，下一次讀取就有。
+
+- 專案負責人與審核員都一樣；沒有兼任標記員的人永遠是 `false`
+- 自己的作業已被退回或已排除，就不算
+- 不影響篩選、排序、`total` 與標記進度的任何數字
+- `answersWithheld` 是 `false` 而 `statistics` 是 `null`，才是「還沒有人提交」
+- 這一條等維護者確認；不要時整條拿掉，連同 `answersWithheld`
 
 ## 端點總覽
 
@@ -115,7 +137,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `assignmentCount` | integer               | 否       | 標記作業：扣掉已排除的，提交進度的分母；可以是 0                            |
 | `submittedCount`  | integer               | 否       | 標記作業：已提交；也是審核單位的總數                                        |
 | `unassignedCount` | integer               | 否       | 標記作業                                                                    |
-| `excludedCount`   | integer               | 否       | 標記作業                                                                    |
+| `excludedCount`   | integer               | 否       | 標記作業；加上 `assignmentCount` 等於這個階段的全部作業                     |
 | `averageSpeed`    | number                | 是       | 件／時；#771 之前一律 `null`，畫面寫「未知」                                |
 | `remainingHours`  | number                | 是       | 小時；同上                                                                  |
 | `review`          | `TaskStageReviewData` | 是       | **一筆都還沒提交時 `null`**（「尚無審核資料」）；整個階段都被排除時是四個 0 |
@@ -136,7 +158,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `insufficientData` | boolean                                   | 是       | 已提交不到 10 筆；審核員 `null`               |
 | `riskLevel`        | `"normal"` \| `"watch"` \| `"high"`       | 是       | #785 之前一律 `null`，畫面寫 `—`              |
 
-- 標記員各列的 `submittedCount` 相加等於摘要的 `submittedCount`。
+- 標記員各列的 `submittedCount` 相加等於摘要的 `submittedCount`；`pendingCount` 相加再加 `unassignedCount`，等於 `assignmentCount` 減 `submittedCount`。
 - 排序：沒有值的排最後，同分依姓名、再依 `membershipId`。`speed_desc` 現在就是同分的順序。
 
 ```json
@@ -144,14 +166,29 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
   "stage": "r2",
   "cycleNo": 1,
   "stages": [
-    { "stage": "r1", "status": "completed", "iaaStatus": "failed", "agreement": null },
-    { "stage": "r2", "status": "in_progress", "iaaStatus": null, "agreement": null },
-    { "stage": "official", "status": "not_started", "iaaStatus": null, "agreement": null }
+    {
+      "stage": "r1",
+      "status": "completed",
+      "iaaStatus": "failed",
+      "agreement": null
+    },
+    {
+      "stage": "r2",
+      "status": "in_progress",
+      "iaaStatus": null,
+      "agreement": null
+    },
+    {
+      "stage": "official",
+      "status": "not_started",
+      "iaaStatus": null,
+      "agreement": null
+    }
   ],
   "summary": {
     "itemCount": 50,
-    "assignmentCount": 124,
-    "submittedCount": 84,
+    "assignmentCount": 99,
+    "submittedCount": 66,
     "unassignedCount": 3,
     "excludedCount": 1,
     "averageSpeed": null,
@@ -170,11 +207,39 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
       "deletedCode": null,
       "taskRole": "annotator",
       "status": "active",
-      "submittedCount": 84,
-      "pendingCount": 37,
-      "assignmentCount": 121,
+      "submittedCount": 34,
+      "pendingCount": 12,
+      "assignmentCount": 46,
       "averageSpeed": null,
       "lastSubmittedAt": "2026-12-23T02:10:00.000Z",
+      "insufficientData": false,
+      "riskLevel": null
+    },
+    {
+      "membershipId": "9e27d6b4-58f1-4d0a-b1c6-3a7f5e2c8d90",
+      "name": "張雅婷",
+      "deletedCode": null,
+      "taskRole": "annotator",
+      "status": "active",
+      "submittedCount": 22,
+      "pendingCount": 18,
+      "assignmentCount": 40,
+      "averageSpeed": null,
+      "lastSubmittedAt": "2026-12-23T01:35:00.000Z",
+      "insufficientData": false,
+      "riskLevel": null
+    },
+    {
+      "membershipId": "c1f4e0de-0a63-4a57-9c57-6c0b8a1b9e01",
+      "name": "林怡君",
+      "deletedCode": null,
+      "taskRole": "annotator",
+      "status": "disabled",
+      "submittedCount": 10,
+      "pendingCount": 0,
+      "assignmentCount": 10,
+      "averageSpeed": null,
+      "lastSubmittedAt": "2026-12-22T08:20:00.000Z",
       "insufficientData": false,
       "riskLevel": null
     }
@@ -230,13 +295,13 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 `items` 的一筆（`TaskUnassignedAnnotationData`）：
 
-| 欄位                       | 型別                        | nullable | 說明                                                                              |
-| :------------------------- | :-------------------------- | :------- | :-------------------------------------------------------------------------------- |
-| `assignmentId`             | string（UUID）              | 否       | 重新指派與排除用它                                                                |
-| `sampleId`                 | string                      | 否       | 顯示用的樣本編號：資料的 `id`，不能顯示時是清單裡的位置                           |
-| `sourceMember`             | `TaskMemberRefData`         | 是       | 退回時的受派者；`null` 寫「未知」                                                 |
-| `releaseReason`            | `"disabled"` \| `"removed"` | 是       | 和 `sourceMember` 同時有或同時沒有                                                |
-| `unavailableMembershipIds` | string[]                    | 是       | `assignableMembers` 裡，已經有這筆樣本、不能再派給他的人。不是專案負責人時 `null` |
+| 欄位                       | 型別                        | nullable | 說明                                                                                                            |
+| :------------------------- | :-------------------------- | :------- | :-------------------------------------------------------------------------------------------------------------- |
+| `assignmentId`             | string（UUID）              | 否       | 重新指派與排除用它                                                                                              |
+| `sampleId`                 | string                      | 否       | 顯示用的樣本編號，見 §樣本編號                                                                                  |
+| `sourceMember`             | `TaskMemberRefData`         | 是       | 退回時的受派者；`null` 寫「未知」                                                                               |
+| `releaseReason`            | `"disabled"` \| `"removed"` | 是       | 和 `sourceMember` 同時有或同時沒有                                                                              |
+| `unavailableMembershipIds` | string[]                    | 是       | `assignableMembers` 裡，這筆樣本已經有一份在他名下、不能再派給他的人；已排除的作業不算。不是專案負責人時 `null` |
 
 可以派的人是 `assignableMembers` 扣掉 `unavailableMembershipIds`。扣完是空的而 `assignableMembers` 不是空的，就是「都已經有這筆樣本」。
 
@@ -255,15 +320,20 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
       "unavailableMembershipIds": ["5b0c7a52-6c0e-4c39-9a4e-0c1d1b7f2a11"]
     }
   ],
-  "total": 1,
-  "limit": 20,
+  "total": 3,
+  "limit": 1,
   "offset": 0,
-  "hasMore": false,
-  "totalPages": 1,
-  "nextOffset": null,
+  "hasMore": true,
+  "totalPages": 3,
+  "nextOffset": 1,
   "stage": "r2",
   "cycleNo": 1,
   "assignableMembers": [
+    {
+      "membershipId": "9e27d6b4-58f1-4d0a-b1c6-3a7f5e2c8d90",
+      "name": "張雅婷",
+      "deletedCode": null
+    },
     {
       "membershipId": "5b0c7a52-6c0e-4c39-9a4e-0c1d1b7f2a11",
       "name": "王小明",
@@ -309,20 +379,22 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 分頁的七個欄位，加上 `stage`、`cycleNo`，與 `member`（`TaskMemberRefData`，nullable）。`items` 的一筆（`TaskMemberAnnotationData`）：
 
-| 欄位           | 型別                                         | nullable | 說明                                                                     |
-| :------------- | :------------------------------------------- | :------- | :----------------------------------------------------------------------- |
-| `assignmentId` | string（UUID）                               | 否       | 列的鍵                                                                   |
-| `sampleId`     | string                                       | 否       | 同上一個端點                                                             |
-| `summary`      | string                                       | 是       | 文本摘要，不截斷；只取用途是輸入或背景的欄位，取不到是 `null`            |
-| `submittedAt`  | string（date-time，UTC）                     | 否       | —                                                                        |
-| `reviewState`  | `"pending"` \| `"disputed"` \| `"finalized"` | 否       | #1229 之前一律 `pending`                                                 |
-| `answers`      | `TaskOutputAnswerData[]`                     | 是       | `null`：這個人不能看這一份。現在的規則不會發生，畫面照「沒有內容」畫 `—` |
+| 欄位              | 型別                                         | nullable | 說明                                                                                                                    |
+| :---------------- | :------------------------------------------- | :------- | :---------------------------------------------------------------------------------------------------------------------- |
+| `assignmentId`    | string（UUID）                               | 否       | 列的鍵                                                                                                                  |
+| `sampleId`        | string                                       | 否       | 同上一個端點                                                                                                            |
+| `summary`         | string                                       | 是       | 文本摘要；只取用途是輸入或背景的欄位，取不到是 `null`。**最多 1,000 個字元（Unicode 碼位），超過時截斷並在後面加「…」** |
+| `submittedAt`     | string（date-time，UTC）                     | 否       | —                                                                                                                       |
+| `reviewState`     | `"pending"` \| `"disputed"` \| `"finalized"` | 否       | #1229 之前一律 `pending`                                                                                                |
+| `answersWithheld` | boolean                                      | 否       | 這一筆樣本的作答先不顯示，見 §先不顯示的作答                                                                            |
+| `answers`         | `TaskOutputAnswerData[]`                     | 是       | 只有 `answersWithheld` 是 `true` 時是 `null`。不截斷                                                                    |
 
 ### 欄位遮蔽
 
-| 欄位 | 專案負責人 | 審核員 | 標記員                | 不是成員的人、沒有任務角色的系統管理員 |
-| :--- | :--------- | :----- | :-------------------- | :------------------------------------- |
-| 全部 | 看得到     | 看得到 | `403`，指名自己也一樣 | `404`                                  |
+| 欄位                             | 專案負責人 | 審核員     | 標記員                | 不是成員的人、沒有任務角色的系統管理員 |
+| :------------------------------- | :--------- | :--------- | :-------------------- | :------------------------------------- |
+| 自己還沒提交的那一筆的 `answers` | **`null`** | **`null`** | `403`                 | `404`                                  |
+| 其餘                             | 看得到     | 看得到     | `403`，指名自己也一樣 | `404`                                  |
 
 測試集答案隔離：`answers` 是標記員自己交的，不是標準答案；沒有標準答案、切分、測試集標記、受保護的欄位名稱與值、來源檔的行序、「無法判定」的理由、備註與作答時間。
 
@@ -368,29 +440,30 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 `items` 的一筆（`TaskAnnotationResultData`）：
 
-| 欄位            | 型別                                      | nullable | 說明                                                                      |
-| :-------------- | :---------------------------------------- | :------- | :------------------------------------------------------------------------ |
-| `datasetItemId` | string（UUID）                            | 否       | 列的鍵，不顯示；同一輪裡一筆樣本只在一個階段                              |
-| `sampleId`      | string                                    | 否       | 同上                                                                      |
-| `summary`       | string                                    | 是       | 同上                                                                      |
-| `stage`         | string                                    | 否       | `r1`、`official`…                                                         |
-| `status`        | `"submitted"` \| `"draft"` \| `"pending"` | 否       | 沒有排除的作業全部已提交；有草稿或交了一部分；其他。未指派的算還沒交      |
-| `completedAt`   | string（date-time，UTC）                  | 是       | `status` 是 `submitted` 才有，最後一份的提交時間                          |
-| `statistics`    | `TaskOutputStatisticsData[]`              | 是       | 每種輸出類型一筆，只算已提交的。一份都沒交、或有任何一份不能給看時 `null` |
-| `slots`         | `TaskAnnotationResultSlotData[]`          | 否       | 每一份作業一筆，依名額序號；未指派與已排除的不列，所以可能是空的          |
+| 欄位              | 型別                                      | nullable | 說明                                                                                 |
+| :---------------- | :---------------------------------------- | :------- | :----------------------------------------------------------------------------------- |
+| `datasetItemId`   | string（UUID）                            | 否       | 列的鍵，不顯示；同一輪裡一筆樣本只在一個階段                                         |
+| `sampleId`        | string                                    | 否       | 同上                                                                                 |
+| `summary`         | string                                    | 是       | 同上                                                                                 |
+| `stage`           | string                                    | 否       | `r1`、`official`…                                                                    |
+| `status`          | `"submitted"` \| `"draft"` \| `"pending"` | 否       | 沒有排除的作業全部已提交；有草稿或交了一部分；其他。未指派的算還沒交                 |
+| `completedAt`     | string（date-time，UTC）                  | 是       | `status` 是 `submitted` 才有，最後一份的提交時間                                     |
+| `answersWithheld` | boolean                                   | 否       | 這一筆樣本的作答先不顯示，見 §先不顯示的作答                                         |
+| `statistics`      | `TaskOutputStatisticsData[]`              | 是       | 每種輸出類型一筆，只算已提交的。一份都沒交，或 `answersWithheld` 是 `true` 時 `null` |
+| `slots`           | `TaskAnnotationResultSlotData[]`          | 否       | 每一份作業一筆，依名額序號；未指派與已排除的不列，所以可能是空的                     |
 
 - 作業**全部被排除**的樣本不列，`total` 也不算它。
 
 `TaskAnnotationResultSlotData`：
 
-| 欄位           | 型別                                         | nullable | 說明                                  |
-| :------------- | :------------------------------------------- | :------- | :------------------------------------ |
-| `assignmentId` | string（UUID）                               | 否       | —                                     |
-| `annotator`    | `TaskMemberRefData`                          | 否       | 目前的受派者；已提交的就是作者        |
-| `status`       | `"submitted"` \| `"draft"` \| `"pending"`    | 否       | `draft` 只說有草稿                    |
-| `submittedAt`  | string（date-time，UTC）                     | 是       | `submitted` 才有                      |
-| `reviewState`  | `"pending"` \| `"disputed"` \| `"finalized"` | 是       | 還沒提交是 `null`，**不是** `pending` |
-| `answers`      | `TaskOutputAnswerData[]`                     | 是       | `submitted` 才有；草稿一律 `null`     |
+| 欄位           | 型別                                         | nullable | 說明                                                                        |
+| :------------- | :------------------------------------------- | :------- | :-------------------------------------------------------------------------- |
+| `assignmentId` | string（UUID）                               | 否       | —                                                                           |
+| `annotator`    | `TaskMemberRefData`                          | 否       | 目前的受派者；已提交的就是作者                                              |
+| `status`       | `"submitted"` \| `"draft"` \| `"pending"`    | 否       | `draft` 只說有草稿                                                          |
+| `submittedAt`  | string（date-time，UTC）                     | 是       | `submitted` 才有                                                            |
+| `reviewState`  | `"pending"` \| `"disputed"` \| `"finalized"` | 是       | 還沒提交是 `null`，**不是** `pending`                                       |
+| `answers`      | `TaskOutputAnswerData[]`                     | 是       | `submitted` 而且 `answersWithheld` 是 `false` 才有；草稿一律 `null`。不截斷 |
 
 `TaskOutputStatisticsData`：
 
@@ -409,11 +482,12 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
   "items": [
     {
       "datasetItemId": "a6d3c1f2-7a0f-4b7a-8d53-2f6d8c0a9b10",
-      "sampleId": "ASP-041",
+      "sampleId": "ASP-012",
       "summary": "這台筆電的螢幕很漂亮，但電池撐不久。",
       "stage": "r2",
       "status": "draft",
       "completedAt": null,
+      "answersWithheld": false,
       "statistics": [
         {
           "outputType": "multi_dimension",
@@ -422,8 +496,20 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
           "bypassedCount": 0,
           "labels": null,
           "dimensions": [
-            { "dimension": "valence", "mean": 6, "std": 0, "lower": 6, "upper": 6 },
-            { "dimension": "arousal", "mean": 5.5, "std": 0, "lower": 5.5, "upper": 5.5 }
+            {
+              "dimension": "valence",
+              "mean": 6,
+              "std": 0,
+              "lower": 6,
+              "upper": 6
+            },
+            {
+              "dimension": "arousal",
+              "mean": 5.5,
+              "std": 0,
+              "lower": 5.5,
+              "upper": 5.5
+            }
           ],
           "relations": null
         }
@@ -447,8 +533,16 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
               "bypassed": false,
               "labels": null,
               "scores": [
-                { "dimension": "valence", "value": 6, "band": "within" },
-                { "dimension": "arousal", "value": 5.5, "band": "within" }
+                {
+                  "dimension": "valence",
+                  "value": 6,
+                  "band": "within"
+                },
+                {
+                  "dimension": "arousal",
+                  "value": 5.5,
+                  "band": "within"
+                }
               ],
               "spans": null,
               "relations": null,
@@ -459,8 +553,8 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
         {
           "assignmentId": "e3b1a8c4-1d1c-4d0c-8a55-8e0f3f1b6c44",
           "annotator": {
-            "membershipId": "c1f4e0de-0a63-4a57-9c57-6c0b8a1b9e01",
-            "name": "林怡君",
+            "membershipId": "9e27d6b4-58f1-4d0a-b1c6-3a7f5e2c8d90",
+            "name": "張雅婷",
             "deletedCode": null
           },
           "status": "draft",
@@ -471,20 +565,26 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
       ]
     }
   ],
-  "total": 1,
-  "limit": 20,
+  "total": 50,
+  "limit": 1,
   "offset": 0,
-  "hasMore": false,
-  "totalPages": 1,
-  "nextOffset": null,
+  "hasMore": true,
+  "totalPages": 50,
+  "nextOffset": 1,
   "cycleNo": 1,
   "hasSubmissions": true,
   "annotatorOptions": [
     {
+      "membershipId": "9e27d6b4-58f1-4d0a-b1c6-3a7f5e2c8d90",
+      "name": "張雅婷",
+      "deletedCode": null,
+      "status": "active"
+    },
+    {
       "membershipId": "c1f4e0de-0a63-4a57-9c57-6c0b8a1b9e01",
       "name": "林怡君",
       "deletedCode": null,
-      "status": "active"
+      "status": "disabled"
     },
     {
       "membershipId": "5b0c7a52-6c0e-4c39-9a4e-0c1d1b7f2a11",
@@ -500,12 +600,13 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 ### 欄位遮蔽
 
-| 欄位                 | 專案負責人、審核員              | 標記員 | 不是成員的人、沒有任務角色的系統管理員 |
-| :------------------- | :------------------------------ | :----- | :------------------------------------- |
-| 別人草稿的 `answers` | **`null`**，也不進 `statistics` | `403`  | `404`                                  |
-| 其餘                 | 看得到                          | `403`  | `404`                                  |
+| 欄位                                           | 專案負責人、審核員                      | 標記員 | 不是成員的人、沒有任務角色的系統管理員 |
+| :--------------------------------------------- | :-------------------------------------- | :----- | :------------------------------------- |
+| 別人草稿的 `answers`                           | **`null`**，也不進 `statistics`         | `403`  | `404`                                  |
+| 自己還沒提交的那一筆的 `answers`、`statistics` | **`null`**，`answersWithheld` 是 `true` | `403`  | `404`                                  |
+| 其餘                                           | 看得到                                  | `403`  | `404`                                  |
 
-測試集答案隔離：同 `listTaskMemberAnnotations`。兼任標記員的專案負責人與審核員看得到別人已提交的作答（決定 9），看不到標準答案與測試集標記。
+測試集答案隔離：同 `listTaskMemberAnnotations`。兼任標記員的專案負責人與審核員看得到別人已提交的作答，自己還沒提交的那一筆除外；看不到標準答案與測試集標記。
 
 ### 錯誤
 
@@ -527,12 +628,12 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | body | `assignmentId` | string（UUID） | 是   | 格式不對 `422`；這個任務沒有這一筆 `404`                           |
 | body | `membershipId` | string（UUID） | 是   | 格式不對 `422`；不是啟用中的標記員，或同一個人已經有這筆樣本 `409` |
 
-沒有重送鍵。這一筆已經在那個人名下時，再送一次回 `200` 和同樣的內容，不再寫入。
+沒有重送鍵。先看重送：這一筆已經在那個人名下時，再送一次回 `200` 和同樣的內容，不再寫入；**他已經提交了也一樣**。
 
 ```json
 {
   "assignmentId": "0f8e1f2c-93a4-4b69-8b0a-0d7b1f0c2d33",
-  "membershipId": "5b0c7a52-6c0e-4c39-9a4e-0c1d1b7f2a11"
+  "membershipId": "9e27d6b4-58f1-4d0a-b1c6-3a7f5e2c8d90"
 }
 ```
 
@@ -556,18 +657,18 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 ### 錯誤
 
-| HTTP | `code`                                 | 觸發條件                                     | 畫面           |
-| :--- | :------------------------------------- | :------------------------------------------- | :------------- |
-| 401  | `AUTH_REQUIRED`                        | 未登入或登入失效                             | 既有的登入流程 |
-| 403  | `PERMISSION_DENIED`                    | 有角色但不是專案負責人                       | 整頁換成無權限 |
-| 403  | `CSRF_FAILED`                          | CSRF 驗證沒過                                | 當成沒有回應   |
-| 404  | `NOT_FOUND`                            | 任務看不到，或這個任務沒有這一筆作業；不區分 | 整頁換成找不到 |
-| 409  | `TASK_ANNOTATION_SLOT_CHANGED`         | 這一筆已經指派給別人、已提交或已排除         | N10            |
-| 409  | `TASK_ANNOTATION_ASSIGNEE_UNAVAILABLE` | 那個人不是啟用中的標記員，或已經有這筆樣本   | N11            |
-| 409  | `TASK_ANNOTATION_RUN_CLOSED`           | 那個階段已經結束，或資料庫回報並行衝突       | N12            |
-| 413  | `TASK_SETTINGS_REQUEST_TOO_LARGE`      | body 超過 2 MiB                              | 正常走不到     |
-| 422  | `VALIDATION_FAILED`                    | body 的形狀不對                              | 正常走不到     |
-| 500  | `INTERNAL_ERROR`                       | 沒預期的錯誤；**結果不明**                   | 重讀再判斷     |
+| HTTP | `code`                                 | 觸發條件                                                                                   | 畫面           |
+| :--- | :------------------------------------- | :----------------------------------------------------------------------------------------- | :------------- |
+| 401  | `AUTH_REQUIRED`                        | 未登入或登入失效                                                                           | 既有的登入流程 |
+| 403  | `PERMISSION_DENIED`                    | 有角色但不是專案負責人                                                                     | 整頁換成無權限 |
+| 403  | `CSRF_FAILED`                          | CSRF 驗證沒過                                                                              | 當成沒有回應   |
+| 404  | `NOT_FOUND`                            | 任務看不到，或這個任務沒有這一筆作業；不區分                                               | 整頁換成找不到 |
+| 409  | `TASK_ANNOTATION_SLOT_CHANGED`         | 這一筆已經在別人名下（不論提交了沒），或已排除                                             | N10            |
+| 409  | `TASK_ANNOTATION_ASSIGNEE_UNAVAILABLE` | 那個人不是啟用中的標記員，或已經有這筆樣本                                                 | N11            |
+| 409  | `TASK_ANNOTATION_RUN_CLOSED`           | 那個階段已經結束，或資料庫回報並行衝突                                                     | N12            |
+| 413  | `TASK_SETTINGS_REQUEST_TOO_LARGE`      | body 超過 2 MiB。入口的 Nginx 對這兩條路徑（與發布）放寬到 3 MiB，所以回的是平台的錯誤外層 | 正常走不到     |
+| 422  | `VALIDATION_FAILED`                    | body 的形狀不對                                                                            | 正常走不到     |
+| 500  | `INTERNAL_ERROR`                       | 沒預期的錯誤；**結果不明**                                                                 | 重讀再判斷     |
 
 任何拒絕都什麼都沒寫入。先查重送，再依「階段 → 那個人 → 這一筆」的順序檢查，只回第一個不成立的。
 
@@ -590,7 +691,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 沒有重送鍵。同一個人以同樣的原因再送一次，回 `200` 和原本的內容；別人排除過，或原因不同，是 `409 TASK_ANNOTATION_SLOT_CHANGED`。
 
 ```json
-{ "assignmentId": "0f8e1f2c-93a4-4b69-8b0a-0d7b1f0c2d33", "reason": "原文有亂碼，無法標記。" }
+{ "assignmentId": "4d2f6a90-1c7e-4e35-9b8d-6f0a2c5e7b18", "reason": "原文有亂碼，無法標記。" }
 ```
 
 ### Response
@@ -605,9 +706,9 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 ```json
 {
-  "assignmentId": "0f8e1f2c-93a4-4b69-8b0a-0d7b1f0c2d33",
+  "assignmentId": "4d2f6a90-1c7e-4e35-9b8d-6f0a2c5e7b18",
   "excludedAt": "2026-12-23T02:10:00.000Z",
-  "taskStatus": "waiting_iaa_confirmation"
+  "taskStatus": "dry_run_in_progress"
 }
 ```
 

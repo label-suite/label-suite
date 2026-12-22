@@ -1257,7 +1257,7 @@ import PluginView from '@/components/PluginView.astro';
 | `outputs[].kind` | 哪一種輸出類型 | 設定裡 `outputs[]` 的鍵 |
 | `outputs[].value` | 作答值，五種形狀之一 | 勾了「無法判定」時是 `null`；草稿裡還沒作答也是 `null` |
 | `outputs[].bypassed` | 是否勾了「無法判定」 | **勾了之後其餘作答內容須為空** |
-| `outputs[].bypass_reason` | 「無法判定」的理由 | **整份規格裡唯一仍然必填的理由**；沒填擋下送出。沒勾時是空字串 |
+| `outputs[].bypass_reason` | 「無法判定」的理由 | 標記員提交時必填，是**整份規格裡唯一仍然必填的理由**；其他寫入可以是空字串，見下方「看誰寫入」。沒勾時是空字串 |
 
 每一筆的四個鍵都一定要有，不得多。
 
@@ -1268,7 +1268,7 @@ import PluginView from '@/components/PluginView.astro';
 | 形狀 | 現在的輸出類型 | `value` |
 | :--- | :--- | :--- |
 | 標籤 | `single_label`、`multi_label` | `{"paths": [["上層", "下層"]]}`：每個選到的標籤一條從根到節點的完整路徑；單一標籤恰好一條、只有一層 |
-| 評分 | `single_dimension`、`multi_dimension` | `{"scores": [{"dimension": "valence", "value": 6.5}]}`：每個維度一筆，依設定的順序；單維度也是一筆。值是有限的數字，原樣存，不吸附 |
+| 評分 | `single_dimension`、`multi_dimension` | `{"scores": [{"dimension": "valence", "value": 6.5}]}`：每個維度一筆，依設定的順序；單維度也是一筆；缺維度的情況見下方「維度齊不齊」。值是有限的數字，原樣存，不吸附 |
 | 範圍 | `sequence_tagging`、`entity_recognition` | `{"spans": [{"label": "ORG", "text": "台積電", "start": 0, "end": 3}]}` |
 | 關係 | `relation_identification` | `{"triples": [{"subject": {…}, "relation": {…}, "object": {…}, "type": "treats"}]}` |
 | 文字 | `free_text` | `{"text": "……"}`；草稿可以是空字串 |
@@ -1285,6 +1285,23 @@ import PluginView from '@/components/PluginView.astro';
 
 - 三元組的 `type` 是選填的關係類型，沒指定就不放
 - `utterance` 記這一則在那筆資料裡排第幾則，不記發言編號：發言編號是資料集給的，可能重複，兩則就分不開。畫面與匯出要發言編號時，由凍結的資料換回來
+
+**看誰寫入。** 形狀到處都一樣，只有兩條規則依寫入的動作而定：
+
+| 規則 | 標記員提交，與它的快照 | 草稿、仲裁定案、例外收尾，與其他動作的快照 | 規格 |
+| :--- | :--- | :--- | :--- |
+| 勾了「無法判定」時，理由是不是必填 | 必填，不得是空的 | 可以是空字串 | [04-02 §「無法判定」](../../specs/04-annotation/02-annotation-workspace.mdx#無法判定) 第 6 條 |
+| 清單（`paths`、`spans`、`triples`）可不可以是空的 | 不可以：沒勾「無法判定」的每一種輸出類型至少一筆 | 可以：逐項裁定之後可能一筆都不留 | [04-02 §序列標記](../../specs/04-annotation/02-annotation-workspace.mdx#序列標記) 第 15 條、[§作答完整性與提交阻擋](../../specs/04-annotation/02-annotation-workspace.mdx#作答完整性與提交阻擋) 第 1 條 |
+
+兩條各是檢查函式的一個參數，互不相干。以後要放寬「提交至少一筆」，只改提交時傳的那一個參數，形狀與存著的資料都不變。其餘規則不看誰寫入：四個鍵都要有、每一筆的鍵與位置、合併鍵不重複。
+
+**維度齊不齊。** 評分的維度名稱取自和那一輪一起凍結的設定，由呼叫端交給檢查函式；檢查函式自己不讀設定：
+
+| 內容 | `scores` 有哪些維度 | 給不給維度名稱 |
+| :--- | :--- | :--- |
+| 標記員提交、其他整份的作答，與**每一種動作的快照**（快照記的是那一筆樣本的完整作答） | 設定的每一個維度恰好一筆 | 給；缺一個或多一個都拒絕 |
+| 草稿 | 只有填了的維度。**還沒填的不放那一筆，不寫 `null`**；一個都沒填就是還沒作答，`value` 是 `null` | 給；可以缺，不可以有設定沒有的 |
+| 多維度裡單一爭議項的定案值 | **只有那一個維度** | 不給 |
 
 **`start` 與 `end` 的單位是 Unicode 碼位**（Python 的 `len` 與切片），不是 UTF-16 單位（JavaScript 的 `length`）。一個表情符號算 1。`end` 那個字元不算在範圍內。位置從它所在的那一段文字開頭算：項目對是那一段、對話串是那一則、其他是整個輸入欄位；那段文字原樣使用，不正規化、不改換行。資料集帶進來的位置也是這個單位。
 
@@ -1677,7 +1694,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-23 | `annotation_record.answer_payload` 的 `value` 定出五種形狀與每一個鍵（規劃，待第一個寫入作答的功能落地後校正）：使用者取的名字不得當鍵；沒有就不放鍵；位置的單位是 Unicode 碼位；所屬發言記第幾則；序列標註也存文字；寫明合併鍵怎麼組。快照、修正值與定案值用同一份；ER 的說明同步；表、欄、索引與限制都不變 | 只用文字說明形狀，沒有鍵名，也沒有位置的單位 | [#1258](https://github.com/label-suite/label-suite/issues/1258) |
+| 2026-12-23 | `annotation_record.answer_payload` 的 `value` 定出五種形狀與每一個鍵（規劃，待第一個寫入作答的功能落地後校正）：使用者取的名字不得當鍵；沒有就不放鍵；位置的單位是 Unicode 碼位；所屬發言記第幾則；序列標註也存文字；寫明合併鍵怎麼組；「無法判定」的理由必填與清單至少一筆只在標記員提交時成立；維度齊不齊以凍結的設定為準，草稿缺維度就不放那一筆，單一爭議項的定案值只有那一個維度。快照、修正值與定案值用同一份；ER 的說明同步；表、欄、索引與限制都不變 | 只用文字說明形狀，沒有鍵名，也沒有位置的單位 | [#1258](https://github.com/label-suite/label-suite/issues/1258) |
 | 2026-12-23 | 未指派的來源成員與原因（規劃，待 Alembic 落地後校正）：`task_annotation_assignment` 加 `released_from_membership_id`（單欄 FK）與 `release_reason`，停用或移除時和受派者改成空值同一句寫入，只留最後一次；舊資料兩欄是空值，不補；`annotation_record` 加部分索引 `ix_annotation_record_run_assignment_status_submitted`，讓一次執行的合計不必讀作答內容；ER 同步；表數不變 | 退回之後看不出名額原本是誰的；欄 410 → 412、單欄 FK 48 → 49、本專案新增欄位 12 → 14；落在 DB 的限制 32 → 33、應用層 26 → 27 | [#1258](https://github.com/label-suite/label-suite/issues/1258) |
 | 2026-12-23 | 例外池收尾（規劃，待 #781 以 Alembic 落地後校正）：`annotation_exception_resolution` 改成只新增的紀錄，加 `version_no`（唯一 `(run_id, assignment_id, output_key, item_key, version_no)`，擋兩個視窗對同一個狀態各收尾一次）、`resolution_batch_id` 與 `resolution_batch_digest`（按一次確認是一批，唯一 `(resolution_batch_id, run_id, assignment_id, output_key, item_key)`，重送找得到原本那一批）；`arbitration_vote_id` 不再唯一，三種裁定的票都可以；CHECK 改成只有排除沒有定案值；排除之後不得再收尾由應用層擋；ER 同步 | 一個子項最多收尾一次、一張「兩者皆非」票最多一筆收尾；欄 407 → 410、本專案新增欄位 9 → 12、單欄 FK 不變 47；落在 DB 的限制不變 32、應用層 24 → 26 | [#1236](https://github.com/label-suite/label-suite/issues/1236) |
 | 2026-12-23 | `annotation_record.answer_payload` 的三元組寫明關係觸發詞也記文字與位置，所屬發言有沒有位置都記，配對任務的段落跟著位置記；ER 的說明同步；表、欄、索引與限制都不變 | 只寫主體與客體各自記所屬發言，沒有提關係觸發詞與段落 | [#1231](https://github.com/label-suite/label-suite/issues/1231) |
