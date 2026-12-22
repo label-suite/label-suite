@@ -132,7 +132,7 @@
       },
       "dryRun": {
         "title": "Next step: finish this round",
-        "description": "Finish this round's annotation, required review and required arbitration before adding the next round"
+        "description": "Finish this round's annotation, required review, required arbitration and exceptions before adding the next round"
       },
       "waitingIaa": {
         "title": "Next step: start the official run, or add another trial round",
@@ -144,10 +144,7 @@
       },
       "completed": "Task completed; no pending action",
       "readOnly": "{{label}} (Read-only)",
-      "reviewerHint": "Only the project leader can do this",
-      "leaderHint": "Task progression isn't available yet",
-      "backToDraftHint": "Back to draft isn't available yet",
-      "conditionsUnavailable": "The conditions this action needs aren't available yet."
+      "reviewerHint": "Only the project leader can do this"
     },
     "actions": {
       "addRoundNumbered": "Add trial round R{{n}}",

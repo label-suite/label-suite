@@ -71,10 +71,11 @@ function OverviewContent({ overview, flow }: OverviewContentProps) {
       <NextStepCard
         nextStep={model.nextStep}
         conditions={nextStepConditions(overview, translate)}
-        publishing={flow.publishing}
+        sending={flow.publishing}
         onPublish={(option) => {
           flow.start(option);
         }}
+        onLifecycle={() => undefined}
       />
       <TrialRoundTable
         rounds={overview.rounds}

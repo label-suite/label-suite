@@ -78,15 +78,6 @@ const CASES = [
   rounds: string;
 }[];
 
-/** The visible sentence under a leader's buttons, by status. */
-const HINTS: Record<TaskDetailDataStatus, string | null> = {
-  draft: null,
-  dry_run_in_progress: null,
-  waiting_iaa_confirmation: "overview.nextStep.backToDraftHint",
-  official_run_in_progress: "overview.nextStep.leaderHint",
-  completed: null,
-};
-
 describe.each(CASES)("overviewModel for $status without round or dataset", (expected) => {
   it.each([
     ["someone who can publish", true],
@@ -128,11 +119,6 @@ describe.each(CASES)("overviewModel for $status without round or dataset", (expe
       titleKey: `${expected.nextStep}.title`,
       descriptionKey: `${expected.nextStep}.description`,
       readOnly: !leader,
-      hintKey: leader ? HINTS[expected.status] : "overview.nextStep.reviewerHint",
-      conditionsKey:
-        leader && !["draft", "waiting_iaa_confirmation"].includes(expected.status)
-          ? "overview.nextStep.conditionsUnavailable"
-          : null,
     });
     const actions = model.nextStep.kind === "actions" ? model.nextStep.actions : [];
     expect(actions.map((action) => [action.labelKey, action.variant])).toEqual(expected.actions);

@@ -4,25 +4,46 @@ import type { TaskPublicationOptionData } from "@/api/generated/label-suite.sche
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { ConditionList, type ConditionGroup } from "./condition-list";
+import { ConditionList, type ConditionGroup, type ConditionGroupKey } from "./condition-list";
 import {
   NEXT_STEP_DESCRIPTION_ID,
   NEXT_STEP_HINT_ID,
   NEXT_STEP_TITLE_ID,
   actionButtonId,
 } from "./next-step-ids";
-import type { OverviewAction, OverviewNextStep } from "./overview-model";
+import type { OverviewAction, OverviewNextStep, OverviewPress } from "./overview-model";
+import type { LifecycleAction, OverviewSend } from "./publish-store";
 
 /** Props of {@link NextStepCard}. */
 export interface NextStepCardProps {
   /** The card's state from the overview model. */
   nextStep: OverviewNextStep;
-  /** The conditions, in order; none for a reviewer and for a status that lists none yet. */
+  /** The conditions, in order; none for a reviewer. */
   conditions: readonly ConditionGroup[];
-  /** What is being sent, or null. */
-  publishing: TaskPublicationOptionData["kind"] | null;
+  /** What is being sent, or null; nothing else can be sent meanwhile. */
+  sending: OverviewSend | null;
   /** A publishing button was pressed. */
   onPublish: (option: TaskPublicationOptionData) => void;
+  /** 「退回草稿」, 「標記完成」 or 「重試計算」 was pressed. */
+  onLifecycle: (action: LifecycleAction) => void;
+}
+
+/** The rows of the groups a button needs that are not met: why it is disabled. */
+function unmetRowIds(
+  conditions: readonly ConditionGroup[],
+  needs: readonly ConditionGroupKey[],
+): string[] {
+  return conditions
+    .filter((group) => needs.includes(group.key))
+    .flatMap((group) => group.items)
+    .filter((item) => item.status === "unmet")
+    .map((item) => item.id);
+}
+
+/** What a press sends, or null. */
+function sendOf(press: OverviewPress | null): OverviewSend | null {
+  if (press === null) return null;
+  return press.kind === "publish" ? press.option.kind : press.action;
 }
 
 /** Props of {@link ActionButton}. */
@@ -31,14 +52,16 @@ interface ActionButtonProps {
   action: OverviewAction;
   /** Its name, already with 「（唯讀）」 when read-only. */
   label: string;
+  /** The ids of the visible reasons it is disabled. */
+  reasonIds: readonly string[];
   /** What is being sent, or null. */
-  publishing: TaskPublicationOptionData["kind"] | null;
+  sending: OverviewSend | null;
   /** Whether other buttons share its row. */
   shared: boolean;
   /** The reason as a hover title, for a reviewer (the prototype's `.btn-disabled-tip`). */
   hoverHint: string | undefined;
   /** It was pressed. */
-  onPublish: (option: TaskPublicationOptionData) => void;
+  onPress: (press: OverviewPress) => void;
 }
 
 /**
@@ -49,24 +72,26 @@ interface ActionButtonProps {
 function ActionButton({
   action,
   label,
-  publishing,
+  reasonIds,
+  sending,
   shared,
   hoverHint,
-  onPublish,
+  onPress,
 }: ActionButtonProps) {
-  const { option, reasonIds } = action;
-  const sending = option !== null && option.kind === publishing;
+  const { press } = action;
+  const own = sendOf(press);
+  const busy = own !== null && own === sending;
   return (
     <span title={hoverHint} className="inline-flex min-w-0 max-[640px]:flex-1">
       <Button
-        id={option === null ? undefined : actionButtonId(option.kind)}
+        id={own === null ? undefined : actionButtonId(own)}
         type="button"
         variant={action.variant}
-        loading={sending}
-        disabled={!sending && (action.disabled || publishing !== null)}
+        loading={busy}
+        disabled={!busy && (action.disabled || sending !== null)}
         aria-describedby={reasonIds.length === 0 ? undefined : reasonIds.join(" ")}
         onClick={() => {
-          if (option !== null) onPublish(option);
+          if (press !== null) onPress(press);
         }}
         className={cn(
           "max-[640px]:w-full max-[640px]:min-w-0",
@@ -81,15 +106,21 @@ function ActionButton({
 }
 
 /** Props of {@link ActionColumn}. */
-interface ActionColumnProps extends Omit<NextStepCardProps, "nextStep" | "conditions"> {
+interface ActionColumnProps extends Omit<NextStepCardProps, "nextStep"> {
   /** The card's state, with its buttons. */
   nextStep: Extract<OverviewNextStep, { kind: "actions" }>;
 }
 
-/** The buttons, and under them the sentences some of them are described by. */
-function ActionColumn({ nextStep, publishing, onPublish }: ActionColumnProps) {
+/** The buttons, and under a reviewer's the sentence they are described by. */
+function ActionColumn({
+  nextStep,
+  conditions,
+  sending,
+  onPublish,
+  onLifecycle,
+}: ActionColumnProps) {
   const { t } = useTranslation("taskDetail");
-  const hint = nextStep.hintKey === null ? null : t(nextStep.hintKey);
+  const hint = nextStep.readOnly ? t("overview.nextStep.reviewerHint") : undefined;
   return (
     <div
       className={cn(
@@ -100,20 +131,28 @@ function ActionColumn({ nextStep, publishing, onPublish }: ActionColumnProps) {
       <div className="flex flex-wrap justify-end gap-(--space-sm) max-[640px]:flex-nowrap">
         {nextStep.actions.map((action) => {
           const name = t(action.labelKey, { ...action.labelValues });
+          const { reasonId, needs } = action;
           return (
             <ActionButton
               key={action.labelKey}
               action={action}
               label={nextStep.readOnly ? t("overview.nextStep.readOnly", { label: name }) : name}
-              publishing={publishing}
+              reasonIds={[
+                ...(reasonId === null ? [] : [reasonId]),
+                ...unmetRowIds(conditions, needs),
+              ]}
+              sending={sending}
               shared={nextStep.actions.length > 1}
-              hoverHint={nextStep.readOnly && hint !== null ? hint : undefined}
-              onPublish={onPublish}
+              hoverHint={hint}
+              onPress={(press) => {
+                if (press.kind === "publish") onPublish(press.option);
+                else onLifecycle(press.action);
+              }}
             />
           );
         })}
       </div>
-      {hint === null ? null : (
+      {hint === undefined ? null : (
         <p
           id={NEXT_STEP_HINT_ID}
           className="text-right text-(length:--text-meta) text-muted-foreground"
@@ -125,16 +164,23 @@ function ActionColumn({ nextStep, publishing, onPublish }: ActionColumnProps) {
   );
 }
 
+/** Whether 「重試計算」 can be pressed, is being sent, or waits for another action. */
+function retryState(sending: OverviewSend | null): "ready" | "busy" | "disabled" {
+  if (sending === null) return "ready";
+  return sending === "iaa_retry" ? "busy" : "disabled";
+}
+
 /**
  * The next-step card (ui-design §元件樹 NextStepCard, §「下一步」卡片; spec
  * 03-03 §概覽 第 14–22 條): the status sentence and description on the left,
- * the state's buttons on the right in their place, and under them the
- * visible sentence some of them point at. A project leader also gets the
- * conditions, whose unmet rows say why a button is disabled; a reviewer gets
- * read-only names and no conditions. A completed task shows its one sentence
- * alone. The title can take focus, which goes there after a publication.
+ * the state's buttons on the right in their place. A project leader also gets
+ * the conditions, whose unmet rows say why a button is disabled; a reviewer
+ * gets read-only names, a sentence why, and no conditions. A completed task
+ * shows its one sentence alone. The title can take focus, which goes there
+ * after an action.
  */
-export function NextStepCard({ nextStep, conditions, publishing, onPublish }: NextStepCardProps) {
+export function NextStepCard({ nextStep, ...props }: NextStepCardProps) {
+  const { conditions, sending, onLifecycle } = props;
   const { t } = useTranslation("taskDetail");
 
   if (nextStep.kind === "completed") {
@@ -177,13 +223,16 @@ export function NextStepCard({ nextStep, conditions, publishing, onPublish }: Ne
             {t(nextStep.descriptionKey)}
           </p>
         </div>
-        <ActionColumn nextStep={nextStep} publishing={publishing} onPublish={onPublish} />
+        <ActionColumn nextStep={nextStep} {...props} />
       </div>
-      {conditions.length === 0 ? null : <ConditionList groups={conditions} />}
-      {nextStep.conditionsKey === null ? null : (
-        <p className="text-(length:--text-meta) text-muted-foreground">
-          {t(nextStep.conditionsKey)}
-        </p>
+      {conditions.length === 0 ? null : (
+        <ConditionList
+          groups={conditions}
+          actionState={retryState(sending)}
+          onAction={() => {
+            onLifecycle("iaa_retry");
+          }}
+        />
       )}
     </section>
   );

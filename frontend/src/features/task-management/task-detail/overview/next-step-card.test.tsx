@@ -1,6 +1,6 @@
 /**
  * The next-step card (spec task-overview 「下一步卡片依狀態給出狀態句與按鈕」,
- * 「專案負責人的推進按鈕依條件可用，不能用時在原位停用」, 「審核員的下一步卡片唯讀且
+ * 「推進按鈕只在需要的條件都滿足時可按」, 「審核員的下一步卡片唯讀且
  * 沒有條件清單」, 「草稿的條件清單逐列說明能不能發布」).
  */
 import { render, screen, within } from "@testing-library/react";
@@ -12,44 +12,46 @@ import type {
   TaskPublicationOptionData,
 } from "@/api/generated/label-suite.schemas";
 
-import { DecisionBox } from "./decision-box";
 import { NextStepCard, type NextStepCardProps } from "./next-step-card";
 import { nextStepConditions } from "./next-step-conditions";
 import {
   draftOption,
   draftOverview,
   nextRoundOption,
+  OUTPUTS,
+  computedRound,
   officialOption,
+  officialOverview,
+  officialProgress,
   roundData,
   runningOverview,
+  trialProgress,
   waitingOverview,
   zhText,
   type ConditionChanges,
 } from "./overview-fixtures.test-helper";
 import { overviewModel } from "./overview-model";
+import type { LifecycleAction } from "./publish-store";
 
-/** Draws the card under the decision box, which says some of the reasons. */
 function renderCard(overview: TaskOverviewData, props: Partial<NextStepCardProps> = {}) {
-  const model = overviewModel(overview);
   const onPublish = vi.fn<(option: TaskPublicationOptionData) => void>();
+  const onLifecycle = vi.fn<(action: LifecycleAction) => void>();
   render(
-    <>
-      <DecisionBox {...model.decision} />
-      <NextStepCard
-        nextStep={model.nextStep}
-        conditions={nextStepConditions(overview, zhText)}
-        publishing={null}
-        onPublish={onPublish}
-        {...props}
-      />
-    </>,
+    <NextStepCard
+      nextStep={overviewModel(overview).nextStep}
+      conditions={nextStepConditions(overview, zhText)}
+      sending={null}
+      onPublish={onPublish}
+      onLifecycle={onLifecycle}
+      {...props}
+    />,
   );
-  return onPublish;
+  return { onPublish, onLifecycle };
 }
 
 /** The same overview as a reviewer reads it. */
 function asReviewer(overview: TaskOverviewData): TaskOverviewData {
-  return { ...overview, publications: null };
+  return { ...overview, progress: null, publications: null };
 }
 
 function card() {
@@ -116,47 +118,78 @@ describe("NextStepCard for a project leader", () => {
     expect(buttonNames()).toEqual([]);
   });
 
-  it("專案負責人的推進按鈕停用並說明原因 while R1 runs", () => {
-    renderCard(runningOverview());
+  it.each([
+    ["every condition met", {}, []],
+    [
+      "two conditions left",
+      { submittedWork: 2, exceptionsResolved: 1 },
+      ["尚有 2 筆標註未送出", "最終例外池尚有 1 項待處置"],
+    ],
+  ])("試標中那顆按鈕停用且寫出原因: %s", async (_name, left, unmet) => {
+    const { onPublish } = renderCard(runningOverview({ progress: trialProgress(left) }));
+    const reason = "本回合的標註、必要審核、必要仲裁與例外處置全部完成後才能新增下一回合";
 
+    await userEvent.setup().click(button("新增試標回合 R2"));
+
+    expect(card().getByText(reason)).toBeVisible();
     expect(button("新增試標回合 R2")).toBeDisabled();
-    expect(button("新增試標回合 R2")).toHaveAccessibleDescription(
-      "本回合的標註、必要審核與必要仲裁全部完成後才能新增下一回合",
-    );
-    expect(card().getByText("這個動作需要的條件尚未開放。")).toBeInTheDocument();
-    expect(card().queryByText(/（唯讀）|只有專案負責人能操作/)).toBeNull();
+    const described = button("新增試標回合 R2");
+    expect(described).toHaveAccessibleDescription(expect.stringContaining(reason) as string);
+    for (const text of unmet) {
+      expect(described).toHaveAccessibleDescription(expect.stringContaining(text) as string);
+    }
+    expect(described).not.toHaveAccessibleDescription(/已滿足/);
+    expect(onPublish).not.toHaveBeenCalled();
+    expect(card().getAllByRole("listitem")).toHaveLength(5);
+    expect(card().queryByText(/尚未開放|（唯讀）|只有專案負責人能操作/)).toBeNull();
   });
 
-  it("專案負責人的推進按鈕停用並說明原因 in the official run", () => {
-    renderCard(waitingOverview({ status: "official_run_in_progress", publications: [] }));
+  it("[03-03-S61] 條件沒滿足時按鈕停用: described by every unmet row and no met one", () => {
+    renderCard(
+      officialOverview({
+        progress: officialProgress({ reviewsFinalized: 2, exceptionsResolved: 1 }),
+      }),
+    );
 
     expect(button("標記完成")).toBeDisabled();
-    expect(button("標記完成")).toHaveAccessibleDescription("推進操作尚未開放");
-    expect(card().getByText("這個動作需要的條件尚未開放。")).toBeInTheDocument();
+    expect(button("標記完成")).toHaveAccessibleDescription(
+      "未滿足 審核單位全部定稿 尚有 2 個審核單位未定稿 未滿足 最終例外池已處置 最終例外池尚有 1 項待處置",
+    );
+  });
+
+  it("標記完成 once every condition is met", async () => {
+    const { onLifecycle } = renderCard(officialOverview());
+
+    await userEvent.setup().click(button("標記完成"));
+
+    expect(button("標記完成")).not.toHaveAccessibleDescription();
+    expect(onLifecycle.mock.calls).toEqual([["completed"]]);
   });
 
   it("條件都成立時可以發布: R1 of a draft", async () => {
-    const onPublish = renderCard(draftOverview());
+    const { onPublish } = renderCard(draftOverview());
 
     await userEvent.setup().click(button("新增試標回合 R1"));
 
     expect(onPublish.mock.calls).toEqual([[draftOption()]]);
   });
 
-  it("條件都成立時可以發布: both while waiting, and 退回草稿 says it is not open", async () => {
+  it("條件都成立時可以發布: both while waiting, and 退回草稿", async () => {
     const user = userEvent.setup();
-    const onPublish = renderCard(waitingOverview());
+    const { onPublish, onLifecycle } = renderCard(waitingOverview());
 
     await user.click(button("開始正式標記"));
     await user.click(button("新增試標回合 R2"));
+    await user.click(button("退回草稿"));
 
     expect(onPublish.mock.calls.map(([option]) => option.kind)).toEqual([
       "official_run",
       "dry_run",
     ]);
-    expect(button("退回草稿")).toBeDisabled();
-    expect(button("退回草稿")).toHaveAccessibleDescription("退回草稿尚未開放");
-    expect(button("開始正式標記")).not.toHaveAccessibleDescription();
+    expect(onLifecycle.mock.calls).toEqual([["returned_to_draft"]]);
+    for (const each of card().getAllByRole("button")) {
+      expect(each).not.toHaveAccessibleDescription();
+    }
   });
 
   it("草稿就提前揭露池不足: disabled, described by every unmet row", () => {
@@ -177,7 +210,7 @@ describe("NextStepCard for a project leader", () => {
   });
 
   it("停用的按鈕按了沒有任何請求, and each pool explains its own button", async () => {
-    const onPublish = renderCard(
+    const { onPublish } = renderCard(
       waitingWith(
         { officialPool: { met: false, actual: 0 } },
         { officialPoolAfterSampling: { met: false, required: 1, actual: 0 } },
@@ -195,9 +228,9 @@ describe("NextStepCard for a project leader", () => {
   });
 
   it.each([
-    ["pending", "IAA 計算中"],
-    ["failed", "IAA 計算失敗"],
-  ] as const)("最新回合沒算完時兩顆都停用: %s points at the decision box", (iaa, reason) => {
+    ["計算中兩顆都停用", "pending", "未滿足 IAA 計算完成 IAA 計算中，完成後才能繼續"],
+    ["計算失敗兩顆都停用", "failed", "未滿足 IAA 計算完成 IAA 計算失敗，請重試計算"],
+  ] as const)("%s, and 退回草稿的入口不被那兩顆的條件停用", (_name, iaa, reason) => {
     const change = { iaaComputed: { met: false } };
     renderCard(waitingWith(change, change, iaa));
 
@@ -205,6 +238,28 @@ describe("NextStepCard for a project leader", () => {
       expect(button(name)).toBeDisabled();
       expect(button(name)).toHaveAccessibleDescription(reason);
     }
+    expect(card().getByText(reason.replace("未滿足 IAA 計算完成 ", ""))).toBeVisible();
+    expect(button("退回草稿")).toBeEnabled();
+    expect(button("退回草稿")).not.toHaveAccessibleDescription();
+  });
+
+  it("算失敗不等於未達標: 重試計算 beside the failed computation", async () => {
+    const change = { iaaComputed: { met: false } };
+    const { onLifecycle } = renderCard(waitingWith(change, change, "failed"));
+
+    await userEvent.setup().click(button("重試計算"));
+
+    expect(onLifecycle.mock.calls).toEqual([["iaa_retry"]]);
+  });
+
+  it.each([
+    ["running", runningOverview()],
+    ["computing", waitingWith({ iaaComputed: { met: false } }, {}, "pending")],
+    ["computed", waitingOverview()],
+  ])("不是計算失敗就沒有重試: %s", (_name, overview) => {
+    renderCard(overview);
+
+    expect(card().queryByRole("button", { name: "重試計算" })).toBeNull();
   });
 
   it("disables both while waiting when the dataset is not ready", () => {
@@ -215,25 +270,53 @@ describe("NextStepCard for a project leader", () => {
     expect(button("新增試標回合 R2")).toBeDisabled();
   });
 
-  it("等待確認時人數不足仍可按", async () => {
+  it("人數不足時兩顆都停用, each described by the people's row", async () => {
     const change = { annotators: { met: false, actual: 2 } };
-    const onPublish = renderCard(waitingWith(change, change));
+    const { onPublish } = renderCard(waitingWith(change, change));
 
     await userEvent.setup().click(button("開始正式標記"));
 
-    expect(onPublish).toHaveBeenCalledOnce();
+    expect(onPublish).not.toHaveBeenCalled();
+    for (const name of ["開始正式標記", "新增試標回合 R2"]) {
+      expect(button(name)).toBeDisabled();
+      expect(button(name)).toHaveAccessibleDescription("未滿足 啟用中標記者 ≥ 3 標記員還差 1 位");
+    }
   });
 
-  it("while sending, the pressed button is busy and the others cannot be pressed", async () => {
-    const onPublish = renderCard(waitingOverview(), {
-      publishing: "official_run",
-    });
+  it("提醒不會讓按鈕停用", () => {
+    renderCard(waitingOverview({ rounds: [computedRound([OUTPUTS.below])] }));
 
-    await userEvent.setup().click(button("開始正式標記"));
+    expect(button("開始正式標記")).toBeEnabled();
+    expect(button("新增試標回合 R2")).toBeEnabled();
+    expect(card().getByText(/只是提醒，不阻擋任何動作$/)).toBeVisible();
+  });
 
-    expect(button("開始正式標記")).toHaveAttribute("aria-busy", "true");
-    expect(button("新增試標回合 R2")).toBeDisabled();
-    expect(onPublish).not.toHaveBeenCalled();
+  it.each([
+    ["official_run", "開始正式標記", ["新增試標回合 R2", "退回草稿"]],
+    ["returned_to_draft", "退回草稿", ["開始正式標記", "新增試標回合 R2"]],
+  ] as const)(
+    "while %s is sent its button is busy and the others cannot be pressed",
+    async (sending, pressed, others) => {
+      const { onPublish, onLifecycle } = renderCard(waitingOverview(), { sending });
+
+      await userEvent.setup().click(button(pressed));
+
+      expect(button(pressed)).toHaveAttribute("aria-busy", "true");
+      for (const name of others) expect(button(name)).toBeDisabled();
+      expect(onPublish).not.toHaveBeenCalled();
+      expect(onLifecycle).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["iaa_retry", "true", true],
+    ["returned_to_draft", null, false],
+  ] as const)("重試計算 while %s is sent", (sending, busy, usable) => {
+    const change = { iaaComputed: { met: false } };
+    renderCard(waitingWith(change, change, "failed"), { sending });
+
+    expect(button("重試計算").getAttribute("aria-busy")).toBe(busy);
+    expect(button("重試計算").hasAttribute("disabled")).toBe(!usable);
   });
 });
 
@@ -245,8 +328,14 @@ describe("NextStepCard for a reviewer", () => {
     expect(button("新增試標回合 R1（唯讀）")).toHaveAccessibleDescription("只有專案負責人能操作");
   });
 
-  it("審核員的下一步卡片沒有條件清單", () => {
-    renderCard(asReviewer(waitingOverview()));
+  it.each([
+    ["審核員的下一步卡片沒有條件清單", waitingOverview()],
+    [
+      "審核員看不到重試計算",
+      waitingWith({ iaaComputed: { met: false } }, { iaaComputed: { met: false } }, "failed"),
+    ],
+  ])("%s", (_name, overview) => {
+    renderCard(asReviewer(overview));
 
     expect(buttonNames()).toEqual([
       "開始正式標記（唯讀）",
@@ -258,8 +347,17 @@ describe("NextStepCard for a reviewer", () => {
       expect(each).toHaveAccessibleDescription("只有專案負責人能操作");
     }
     expect(card().getByText("只有專案負責人能操作")).toBeVisible();
-    expect(card().queryByText(/尚未開放/)).toBeNull();
     expect(card().queryAllByRole("list")).toEqual([]);
+  });
+
+  it("審核員在正式標記中的卡片: the one button, off, and no count", () => {
+    renderCard(asReviewer(officialOverview()));
+
+    expect(buttonNames()).toEqual(["標記完成（唯讀）"]);
+    expect(button("標記完成（唯讀）")).toBeDisabled();
+    expect(button("標記完成（唯讀）")).toHaveAccessibleDescription("只有專案負責人能操作");
+    expect(card().queryAllByRole("list")).toEqual([]);
+    expect(screen.getByTestId("next-step-card").textContent).not.toMatch(/\d/);
   });
 
   it("leaves the round number out only when there is none to name", () => {

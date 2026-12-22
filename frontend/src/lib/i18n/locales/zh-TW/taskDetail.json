@@ -132,7 +132,7 @@
       },
       "dryRun": {
         "title": "下一步：完成本回合",
-        "description": "本回合的標註、必要審核與必要仲裁全部完成後才能新增下一回合"
+        "description": "本回合的標註、必要審核、必要仲裁與例外處置全部完成後才能新增下一回合"
       },
       "waitingIaa": {
         "title": "下一步：開始正式標記，或再試標一回合",
@@ -144,10 +144,7 @@
       },
       "completed": "任務已完成，無待執行動作",
       "readOnly": "{{label}}（唯讀）",
-      "reviewerHint": "只有專案負責人能操作",
-      "leaderHint": "推進操作尚未開放",
-      "backToDraftHint": "退回草稿尚未開放",
-      "conditionsUnavailable": "這個動作需要的條件尚未開放。"
+      "reviewerHint": "只有專案負責人能操作"
     },
     "actions": {
       "addRoundNumbered": "新增試標回合 R{{n}}",

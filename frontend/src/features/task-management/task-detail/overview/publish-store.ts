@@ -19,9 +19,11 @@ import { sameValue, workspaceTabOf } from "../settings/settings-edit-store";
 import type { ConfirmedPublication } from "./publish-confirm-dialog";
 import { EMPTY_REVISION, type RevisionDraft } from "./revision-notes";
 
-/** One of the card's actions as it is sent: two publications, two ways to close a cycle, a retry. */
-export type OverviewSend =
-  TaskPublicationOptionData["kind"] | TaskCycleClosureCreateKind | "iaa_retry";
+/** The two ways to close a cycle, and the retry of a failed computation. */
+export type LifecycleAction = TaskCycleClosureCreateKind | "iaa_retry";
+
+/** One of the next-step card's actions as it is sent. */
+export type OverviewSend = TaskPublicationOptionData["kind"] | LifecycleAction;
 
 /** One publication on its way through the dialogs, from the press on. */
 export interface PublishSteps extends ConfirmedPublication {

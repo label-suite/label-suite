@@ -22,11 +22,14 @@ import {
 } from "../task-detail-fixtures.test-helper";
 import { TASK_DETAIL_PANEL_ID } from "../visible-tabs";
 import {
+  OUTPUTS,
+  computedRound,
   draftOption,
   draftOverview,
   emptyOverview,
   nextRoundOption,
   officialOption,
+  outputData,
   overviewError,
   overviewHandler,
   publicationData,
@@ -244,6 +247,173 @@ describe("OverviewTab reading", () => {
     });
     expect(screen.queryByText("這個分頁載入失敗")).toBeNull();
     expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+  });
+});
+
+/** What the page says about the latest round's IAA, block by block. */
+function shownIaa() {
+  const cells = screen.getAllByTestId("trial-round-row").map((row) =>
+    within(row)
+      .getAllByRole("cell")
+      .slice(3, 6)
+      .map((cell) => {
+        const lines = within(cell).queryAllByTestId("round-output-line");
+        return lines.length === 0 ? cell.textContent : lines.map((line) => line.textContent);
+      }),
+  );
+  const reminders = within(screen.getByTestId("next-step-card"))
+    .queryAllByRole("listitem")
+    .filter((row) => row.dataset.status === "reminder")
+    .map((row) => row.textContent.trim());
+  return {
+    tile: screen.getAllByTestId("overview-metric")[1]?.textContent.replace("最新 IAA", ""),
+    decision: screen.getByTestId("overview-decision").querySelector("strong")?.textContent,
+    rounds: cells,
+    reminders,
+  };
+}
+
+/** Both publications are usable, whatever the IAA says. */
+function expectBothUsable() {
+  for (const name of ["開始正式標記", /^新增試標回合 R/]) {
+    expect(screen.getByRole("button", { name })).toBeEnabled();
+  }
+}
+
+const PASSED_TITLE = "R1 已達標，可啟動正式標記";
+const UNDECIDED_TITLE = "R1 尚無法判定是否達標";
+const UNDECIDED_REMINDER =
+  "提醒 IAA 無法判定 R1 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合";
+
+describe("OverviewTab with an IAA", () => {
+  it("[03-03-S376] 只有一種輸出類型時的 IAA", async () => {
+    const cases = [
+      [outputData(), "0.81", ["0.81", "—", "已通過"], PASSED_TITLE, []],
+      [
+        outputData({ value: 0.62, met: false }),
+        "0.62",
+        ["0.62", "—", "未通過"],
+        "R1 未達標，可開始正式標記或新增試標回合",
+        ["提醒 IAA 未達目標 IAA 0.62，低於目標 0.80；只是提醒，不阻擋任何動作"],
+      ],
+      [
+        OUTPUTS.uncomputable,
+        "無法計算",
+        ["無法計算", "無法計算", "無法判定"],
+        UNDECIDED_TITLE,
+        [UNDECIDED_REMINDER],
+      ],
+      [
+        OUTPUTS.noTarget,
+        "不適用",
+        ["0.66", "—", "無法判定"],
+        UNDECIDED_TITLE,
+        [UNDECIDED_REMINDER],
+      ],
+    ] as const;
+    for (const [output, tile, cells, decision, reminders] of cases) {
+      await renderOverview(waitingOverview({ rounds: [computedRound([output])] }));
+
+      expect(shownIaa()).toEqual({ tile, decision, rounds: [cells], reminders });
+      expectBothUsable();
+      cleanup();
+    }
+  });
+
+  it("[03-03-S371] 沒有一種低於門檻時的結果", async () => {
+    const cases = [
+      [
+        [
+          OUTPUTS.passed,
+          outputData({ outputType: "sample_type_2", name: "實體辨識", value: 0.86 }),
+        ],
+        "2/2 達標",
+        [["單一標籤 0.84", "實體辨識 0.86"], ["—", "—"], "已通過"],
+        PASSED_TITLE,
+        [],
+      ],
+      [
+        [OUTPUTS.passed, OUTPUTS.uncomputable],
+        "1/2 達標",
+        [["單一標籤 0.84", "關係識別 無法計算"], ["—", "無法計算"], "無法判定"],
+        UNDECIDED_TITLE,
+        [UNDECIDED_REMINDER],
+      ],
+      [
+        [OUTPUTS.noTarget, OUTPUTS.notMeasured],
+        "不適用",
+        [["序列標註 0.66", "自由文字 不適用—由審核員評估"], ["—", "—"], "無法判定"],
+        UNDECIDED_TITLE,
+        [UNDECIDED_REMINDER],
+      ],
+    ] as const;
+    for (const [outputs, tile, cells, decision, reminders] of cases) {
+      await renderOverview(waitingOverview({ rounds: [computedRound([...outputs])] }));
+
+      expect(shownIaa()).toEqual({ tile, decision, rounds: [cells], reminders });
+      expect(document.body).not.toHaveTextContent(/未達標，|未達目標|未通過/);
+      cleanup();
+    }
+  });
+
+  it("[03-03-S372] 只有兩位標記員時沒有標準差", async () => {
+    await renderOverview(
+      waitingOverview({
+        currentRoundNo: 3,
+        nextRoundNo: 4,
+        rounds: [
+          computedRound([outputData()], { annotatorsPerItem: 2 }),
+          computedRound([outputData({ std: 0.0432 })], { roundNo: 2 }),
+          computedRound([OUTPUTS.uncomputable], { roundNo: 3 }),
+        ],
+      }),
+    );
+
+    expect(shownIaa().rounds.map(([, std]) => std)).toEqual(["—", "0.04", "無法計算"]);
+    expect(screen.getByTestId("trial-round-table")).not.toHaveTextContent("0.00");
+  });
+
+  /** R1 passed; the latest R2 has `iaaStatus`, so neither publication is possible. */
+  function unfinishedR2(iaaStatus: "pending" | "failed") {
+    const change = { iaaComputed: { met: false } };
+    return waitingOverview({
+      currentRoundNo: 2,
+      nextRoundNo: 3,
+      rounds: [computedRound([OUTPUTS.passed]), roundData({ roundNo: 2, iaaStatus })],
+      publications: [officialOption(change), nextRoundOption(change)],
+    });
+  }
+
+  it("[03-03-S316] 計算中不顯示任何 IAA 數值", async () => {
+    await renderOverview(unfinishedR2("pending"));
+
+    expect(shownIaa()).toEqual({
+      tile: "—",
+      decision: "IAA 計算中",
+      rounds: [
+        ["0.84", "—", "已通過"],
+        ["—", "—", "計算中"],
+      ],
+      reminders: [],
+    });
+    expect(screen.getByTestId("next-step-card").textContent).not.toMatch(/0\.\d|達標|未達目標/);
+    expect(screen.getByTestId("overview-decision").textContent).not.toMatch(
+      /0\.\d|已達標|未達標|單一標籤/,
+    );
+  });
+
+  it("[03-03-S319] 算失敗不等於未達標", async () => {
+    const { container } = await renderOverview(unfinishedR2("failed"));
+
+    expect(shownIaa()).toMatchObject({
+      tile: "—",
+      decision: "IAA 計算失敗",
+      rounds: [expect.anything(), ["—", "—", "計算失敗"]],
+      reminders: [],
+    });
+    expect(container).not.toHaveTextContent(/未通過|未達目標|R2 未達標/);
+    expect(container.querySelector("[class*='text-error']")).toBeNull();
+    expect(screen.getByRole("button", { name: "重試計算" })).toBeEnabled();
   });
 });
 
@@ -478,26 +648,26 @@ describe("OverviewTab refused publications", () => {
     else expect(findings()).toBeNull();
   });
 
-  it("被拒絕的原因有不認得的代碼: only the known one, or that the task changed", async () => {
+  it.each([
+    [
+      "only the known one",
+      [refusal("from_the_future"), refusal("annotators_short")],
+      "啟用中成員人數不足，無法發布：標記員還差 1 位",
+    ],
+    ["that the task changed", [refusal("from_the_future")], CHANGED],
+  ])("被拒絕的原因有不認得的代碼: %s", async (_name, items, message) => {
     const short = waitingOverview({
       publications: [officialOption({ annotators: { met: false, actual: 2 } })],
     });
     await renderPublishing(
-      [short],
-      overviewError(400, "TASK_PUBLICATION_INVALID", [
-        refusal("from_the_future"),
-        refusal("annotators_short"),
-      ]),
-      overviewError(400, "TASK_PUBLICATION_INVALID", [refusal("from_the_future")]),
+      [waitingOverview(), short],
+      overviewError(400, "TASK_PUBLICATION_INVALID", items),
     );
 
     await press("開始正式標記");
+
     await waitFor(() => {
-      expect(lastNotice()?.message).toBe("啟用中成員人數不足，無法發布：標記員還差 1 位");
-    });
-    await press("開始正式標記");
-    await waitFor(() => {
-      expect(lastNotice()?.message).toBe(CHANGED);
+      expect(lastNotice()?.message).toBe(message);
     });
   });
 

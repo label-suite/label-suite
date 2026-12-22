@@ -15,12 +15,11 @@ import type {
 
 import { stageOf, type StageStep } from "../stage-label";
 import { latestIaaText, roundResult, type FigureText, type RoundResult } from "./agreement-text";
-import { annotatorGap, poolGap, publicationOption, reviewerGap } from "./next-step-conditions";
-import { NEXT_STEP_DESCRIPTION_ID, NEXT_STEP_HINT_ID, conditionRowId } from "./next-step-ids";
+import type { ConditionGroupKey } from "./condition-list";
+import { publicationOption } from "./next-step-conditions";
+import { NEXT_STEP_DESCRIPTION_ID, NEXT_STEP_HINT_ID } from "./next-step-ids";
+import type { LifecycleAction } from "./publish-store";
 import { latestRound, poolCounts, samplePoolOf, type SamplePool } from "./sample-pool";
-
-/** The decision box's sentence, why a button is off while the IAA is not done. */
-export const DECISION_TITLE_ID = "overview-decision-title";
 
 /** A number that belongs in a sentence and is not known; never a zero. */
 const NO_FIGURE = "—";
@@ -33,6 +32,11 @@ export interface OverviewText {
   values?: Record<string, string | number>;
 }
 
+/** What pressing a button does. */
+export type OverviewPress =
+  | { kind: "publish"; option: TaskPublicationOptionData }
+  | { kind: "lifecycle"; action: LifecycleAction };
+
 /** One of the next-step card's buttons. */
 export interface OverviewAction {
   /** The button's `taskDetail` key. */
@@ -43,10 +47,12 @@ export interface OverviewAction {
   variant: "cta" | "outline";
   /** Whether it is disabled. */
   disabled: boolean;
-  /** The ids of the visible reasons it is disabled; empty when it is not. */
-  reasonIds: string[];
-  /** What it publishes, or null for a button that does not publish. */
-  option: TaskPublicationOptionData | null;
+  /** The condition groups it needs; their rows that are not met say why it is disabled. */
+  needs: readonly ConditionGroupKey[];
+  /** The id of another visible sentence that says so, or null. */
+  reasonId: string | null;
+  /** What it does, or null for a button that never does anything here. */
+  press: OverviewPress | null;
 }
 
 /** The next-step card: the state's actions, or the completed sentence alone. */
@@ -60,12 +66,8 @@ export type OverviewNextStep =
       descriptionKey: string;
       /** The buttons, in their row order. */
       actions: OverviewAction[];
-      /** True for a caller without the project leader role: names get 「（唯讀）」. */
+      /** True for a caller without the project leader role: names get 「（唯讀）」, with a sentence why. */
       readOnly: boolean;
-      /** The visible sentence under the buttons, or null. */
-      hintKey: string | null;
-      /** The sentence for conditions still to come (#1147), or null when they are listed or not shown. */
-      conditionsKey: string | null;
     };
 
 /** One figure tile. */
@@ -211,45 +213,23 @@ function metricsOf(overview: TaskOverviewData): OverviewMetric[] {
   ];
 }
 
-/** Why `option` cannot be published now, as the ids of the visible reasons. */
-function reasonIdsOf(option: TaskPublicationOptionData, overview: TaskOverviewData): string[] {
-  if (overview.status === "draft") {
-    return [
-      ...(poolGap(option, true) === null ? [] : [conditionRowId("pool")]),
-      ...(annotatorGap(option) === null ? [] : [conditionRowId("annotators")]),
-      ...(reviewerGap(option) === null ? [] : [conditionRowId("reviewers")]),
-    ];
-  }
-  const row = option.kind === "official_run" ? "official-pool" : "round-pool";
-  const iaaDone = option.conditions.find((each) => each.key === "iaaComputed")?.met ?? true;
-  return [
-    ...(iaaDone ? [] : [DECISION_TITLE_ID]),
-    ...(poolGap(option, false) === null ? [] : [conditionRowId(row)]),
-  ];
-}
-
-/**
- * A publishing button. A draft follows `canPublish`. While waiting for the
- * IAA confirmation it looks at the dataset and the IAA only: missing people
- * have no row there before #1147, so the button stays usable and the backend
- * says who is missing, instead of a disabled button with no reason.
- */
+/** A publishing button: it follows `canPublish`, and the rows it needs say why not. */
 function publishAction(
   overview: TaskOverviewData,
   kind: TaskPublicationOptionData["kind"],
   variant: OverviewAction["variant"],
+  needs: readonly ConditionGroupKey[],
 ): OverviewAction {
   const option = publicationOption(overview, kind);
-  const reasonIds = option === null ? [] : reasonIdsOf(option, overview);
-  const blocked = overview.status === "draft" ? option?.canPublish !== true : reasonIds.length > 0;
   return {
     ...(kind === "official_run"
       ? { labelKey: "overview.actions.startOfficial" }
       : roundLabel(overview.nextRoundNo)),
     variant,
-    disabled: option === null || blocked,
-    reasonIds,
-    option,
+    disabled: option?.canPublish !== true,
+    needs,
+    reasonId: null,
+    press: option === null ? null : { kind: "publish", option },
   };
 }
 
@@ -260,45 +240,63 @@ function roundLabel(round: number | null): Pick<OverviewAction, "labelKey" | "la
     : { labelKey: "overview.actions.addRoundNumbered", labelValues: { n: String(round) } };
 }
 
-/** A button that is always disabled for the visible reason `reasonId`. */
-function closedAction(
-  label: Pick<OverviewAction, "labelKey" | "labelValues">,
-  variant: OverviewAction["variant"],
-  reasonId: string,
-): OverviewAction {
-  return { ...label, variant, disabled: true, reasonIds: [reasonId], option: null };
+/** 「退回草稿」, open whatever the IAA and the conditions say, as long as there is a round to close. */
+function backToDraft({ currentRoundNo }: TaskOverviewData): OverviewAction {
+  return {
+    labelKey: "overview.actions.backToDraft",
+    variant: "outline",
+    disabled: currentRoundNo === null,
+    needs: [],
+    reasonId: null,
+    press: { kind: "lifecycle", action: "returned_to_draft" },
+  };
 }
 
 /** The status's buttons, in their row order, as a project leader has them. */
 function leaderActions(overview: TaskOverviewData): OverviewAction[] {
   switch (overview.status) {
     case "draft":
-      return [publishAction(overview, "dry_run", "cta")];
+      return [publishAction(overview, "dry_run", "cta", ["thisAction"])];
     case "dry_run_in_progress":
-      return [closedAction(roundLabel(overview.nextRoundNo), "cta", NEXT_STEP_DESCRIPTION_ID)];
+      return [
+        {
+          ...roundLabel(overview.nextRoundNo),
+          variant: "cta",
+          disabled: true,
+          needs: ["thisAction"],
+          reasonId: NEXT_STEP_DESCRIPTION_ID,
+          press: null,
+        },
+      ];
     case "waiting_iaa_confirmation":
       return [
-        publishAction(overview, "official_run", "cta"),
-        publishAction(overview, "dry_run", "outline"),
-        closedAction({ labelKey: "overview.actions.backToDraft" }, "outline", NEXT_STEP_HINT_ID),
+        publishAction(overview, "official_run", "cta", ["both", "startOfficial"]),
+        publishAction(overview, "dry_run", "outline", ["both", "addRound"]),
+        backToDraft(overview),
       ];
     case "official_run_in_progress":
       return [
-        closedAction({ labelKey: "overview.actions.markComplete" }, "cta", NEXT_STEP_HINT_ID),
+        {
+          labelKey: "overview.actions.markComplete",
+          variant: "cta",
+          disabled: overview.progress?.canComplete !== true,
+          needs: ["thisAction"],
+          reasonId: null,
+          press: { kind: "lifecycle", action: "completed" },
+        },
       ];
     case "completed":
       return [];
   }
 }
 
-/** The sentence under a leader's buttons, by status. */
-const LEADER_HINTS: Partial<Record<TaskDetailDataStatus, string>> = {
-  waiting_iaa_confirmation: "overview.nextStep.backToDraftHint",
-  official_run_in_progress: "overview.nextStep.leaderHint",
-};
+/** The same button for someone who may only read. */
+function readOnlyAction(action: OverviewAction): OverviewAction {
+  return { ...action, disabled: true, needs: [], reasonId: NEXT_STEP_HINT_ID, press: null };
+}
 
 /**
- * The next-step card. Who may publish is the overview's own answer
+ * The next-step card. Who may act is the overview's own answer
  * (`publications` is null for everyone else), never the roles of the task
  * read, which can be older or newer; someone who may not gets the same
  * buttons, all closed.
@@ -307,19 +305,14 @@ function nextStepOf(overview: TaskOverviewData): OverviewNextStep {
   const { status } = overview;
   if (status === "completed") return { kind: "completed" };
   const group = `overview.nextStep.${STATE_KEY[status]}`;
-  const leader = overview.publications !== null;
+  const readOnly = overview.publications === null;
   const actions = leaderActions(overview);
-  const listed = status === "draft" || status === "waiting_iaa_confirmation";
   return {
     kind: "actions",
     titleKey: `${group}.title`,
     descriptionKey: `${group}.description`,
-    actions: leader
-      ? actions
-      : actions.map((action) => closedAction(action, action.variant, NEXT_STEP_HINT_ID)),
-    readOnly: !leader,
-    hintKey: leader ? (LEADER_HINTS[status] ?? null) : "overview.nextStep.reviewerHint",
-    conditionsKey: leader && !listed ? "overview.nextStep.conditionsUnavailable" : null,
+    actions: readOnly ? actions.map(readOnlyAction) : actions,
+    readOnly,
   };
 }
 
