@@ -188,7 +188,7 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
   });
 
   // A cancelled workflow never reaches coverage's first step. That is safe: the required backend
-  // checks then report cancelled, not success or skipped, so the ruleset still blocks the merge.
+  // checks then report failure or cancelled, not success or skipped, so the ruleset still blocks the merge.
   test("coverage does not start in a cancelled workflow, so it never reports a pass there", () => {
     assert.match(String(job("coverage").if), /^\$\{\{ !cancelled\(\)/);
     assert.doesNotMatch(String(job("coverage").if), /always\(\)/);

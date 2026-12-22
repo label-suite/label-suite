@@ -393,7 +393,7 @@ CI SHALL 在 `changes` 的 `e2e` 輸出為 `true`，或 `changes` 沒有成功�
 #### Scenario: 只改前端時 e2e 照樣執行
 
 - **WHEN** pull request 只修改 `frontend/src/` 下的檔案
-- **THEN** `changes` 的 `e2e` 輸出為 `true`，e2e job 執行，即使三個後端 job 被略過
+- **THEN** `changes` 的 `e2e` 輸出為 `true`，e2e job 執行，即使後端檢查都被略過
 
 #### Scenario: 只改文件時略過 e2e
 
@@ -563,7 +563,7 @@ CI SHALL 依 repo 根的關鍵路徑清單，分別計算「認證」與「授�
 
 ### Requirement: 後端測試不需要佇列服務
 
-CI 的兩個後端測試 job SHALL 不起 Redis 或 worker；寄信與背景工作的測試 MUST 在沒有佇列服務的情況下通過，寄信服務以對外 HTTP 客戶端那一層的替身取代。
+CI 的兩個資料庫輪 SHALL 不起 Redis 或 worker；寄信與背景工作的測試 MUST 在沒有佇列服務的情況下通過，寄信服務以對外 HTTP 客戶端那一層的替身取代。
 
 來源：testing-agent-rules T6；backend-agent-rules B7；email-celery-worker clarification 技術預設「本機、CI、e2e 的背景工作」。
 
@@ -681,50 +681,55 @@ CI SHALL 有一個獨立的 `backend-redis` job，只執行標了 `redis` 的後
 - **WHEN** 設了 `TEST_REDIS_URL` 但該位址沒有 Redis 在執行，執行 `redis` 標記的測試
 - **THEN** 這些測試失敗，不是被跳過
 
-#### Scenario: 兩個既有後端 job 排除 redis 測試
+#### Scenario: 兩個資料庫輪排除 redis 測試
 
-- **WHEN** 讀取 `backend-sqlite` 與 `backend-postgres` 執行 pytest 的步驟
-- **THEN** 兩者的指令都排除 `redis` 標記的測試，`services` 都沒有 Redis，且 `backend-postgres` 的「Fail on skipped tests」仍在，不因排除而出現被跳過的測試
+- **WHEN** 讀取 `backend-sqlite` 與 `backend-postgres` 各份執行 pytest 的步驟
+- **THEN** 它們的指令都排除 `redis` 標記的測試，`services` 都沒有 Redis，且 `backend-postgres` 各份的「Fail on skipped tests」仍在，不因排除而出現被跳過的測試
 
-### Requirement: backend-redis 與兩個既有後端 job 同條件執行並併入覆蓋率
+### Requirement: 後端測試 job 同條件執行並併入覆蓋率
 
-`backend-sqlite`、`backend-postgres`、`backend-redis` SHALL 使用相同的執行條件：`changes` 的 `backend` 輸出為 `true`，或 `changes` 沒有成功。`backend` 群組 MUST 涵蓋後端測試與其工具讀到的每個檔案。`backend-redis` 與兩個資料庫輪的每一份各自上傳覆蓋率資料。`coverage` job SHALL 在 `frontend` 成功後執行：三個後端檢查都成功時合併七個後端覆蓋率檔，缺任何一個 MUST 失敗；三個都因 `backend` 為 `false` 而被略過時，後端不重新量測、沿用基準值。`coverage` 的 job 層級條件 MUST NOT 依後端 job 的結果過濾，只在 workflow 被取消時不啟動；其他結果組合下 `coverage` MUST 失敗。
+兩個資料庫輪的六份與 `backend-redis` SHALL 使用相同的執行條件：workflow 沒有被取消，且 `changes` 的 `backend` 輸出為 `true` 或 `changes` 沒有成功。彙總的 `backend-sqlite` 與 `backend-postgres` SHALL 使用同樣的 `changes` 條件，但以 `always()` 取代「沒有被取消」：略過的檢查會被當成通過，所以任一份失敗或被取消、或整個 workflow 被取消時，彙總 MUST 照樣執行並失敗。`backend` 群組 MUST 涵蓋後端測試與其工具讀到的每個檔案。七個跑測試的 job 各自上傳覆蓋率資料。`coverage` job SHALL 在 `frontend` 成功後執行：三個後端檢查都成功時合併七個後端覆蓋率檔，缺任何一個 MUST 失敗；三個都因 `backend` 為 `false` 而被略過時，後端不重新量測、沿用基準值。`coverage` 的 job 層級條件 MUST NOT 依後端檢查的結果過濾，只在 workflow 被取消時不啟動；其他結果組合下 `coverage` MUST 失敗。
 
 來源：clarification Q12；testing-agent-rules T4、T10；agent-hook-contract §H7；ADR-003 D1；ADR-004 D7；Issue #1039 第 2 項。
 
-#### Scenario: 與兩個既有後端 job 同條件執行
+#### Scenario: 六份與 backend-redis 的條件相同
 
-- **WHEN** 讀取 `backend-redis` 的 job 層級條件
-- **THEN** 條件與 `backend-sqlite`、`backend-postgres` 相同：`changes` 的 `backend` 輸出為 `true`，或 `changes` 沒有成功
+- **WHEN** 讀取 `backend-redis`、`backend-sqlite` 各份與 `backend-postgres` 各份的 job 層級條件
+- **THEN** 條件都是 `!cancelled()`，且 `changes` 的 `backend` 輸出為 `true` 或 `changes` 沒有成功
+
+#### Scenario: 彙總 job 不因上游失敗或取消而略過
+
+- **WHEN** 讀取彙總的 `backend-sqlite` 與 `backend-postgres` 的 job 層級條件
+- **THEN** 條件是 `always()`，且 `changes` 的 `backend` 輸出為 `true` 或 `changes` 沒有成功；只有 `changes` 成功且 `backend` 為 `false` 時才會略過
 
 #### Scenario: 覆蓋率合併包含 backend-redis
 
-- **WHEN** pull request 修改 `backend/` 下的檔案，三個後端 job 都成功
+- **WHEN** pull request 修改 `backend/` 下的檔案，三個後端檢查都成功
 - **THEN** `coverage` 下載 `backend-redis` 的覆蓋率資料並與 SQLite、PostgreSQL 各三份一起合併；`backend-redis` 失敗時 `coverage` 也失敗
 
 #### Scenario: 只改前端時不跑後端測試
 
 - **WHEN** pull request 只修改 `frontend/src/` 下語系檔以外的檔案
-- **THEN** 三個後端 job 被略過，`frontend` 與 `e2e` 執行，`coverage` 以 `--skip-backend` 執行：輸出註明後端未重新量測並沿用基準值，前端與關鍵路徑的前端一層照常比對，PR 基準不得低於 base 分支基準的比較照常涵蓋全部欄位
+- **THEN** 後端的六份、`backend-redis` 與兩個彙總 job 都被略過，`frontend` 與 `e2e` 執行，`coverage` 以 `--skip-backend` 執行：輸出註明後端未重新量測並沿用基準值，前端與關鍵路徑的前端一層照常比對，PR 基準不得低於 base 分支基準的比較照常涵蓋全部欄位
 
 #### Scenario: 改語系檔時跑後端測試
 
 - **WHEN** pull request 只修改 `frontend/src/lib/i18n/locales/` 下的檔案
 - **THEN** `changes` 的 `backend` 輸出為 `true`，三個後端檢查都執行，`coverage` 合併七個後端覆蓋率檔
 
-#### Scenario: 後端 job 結果不一致時 coverage 不通過
+#### Scenario: 後端檢查結果不一致時 coverage 不通過
 
-- **WHEN** 三個後端 job 中只有一個被略過，或三個都被略過但 `changes` 的 `backend` 輸出不是 `false`
+- **WHEN** 三個後端檢查中只有一個被略過，或三個都被略過但 `changes` 的 `backend` 輸出不是 `false`
 - **THEN** `coverage` 執行並失敗，不會被標為 skipped
 
 #### Scenario: workflow 被取消時 coverage 不啟動
 
 - **WHEN** 同一張 PR 有新的 push，舊的 workflow 執行被取消
-- **THEN** `coverage` 不啟動；被取消的後端 job 回報 cancelled，不是成功也不是略過，合併仍被必要檢查擋下
+- **THEN** `coverage` 不啟動；三個後端檢查回報失敗或 cancelled，不是成功也不是略過，合併仍被必要檢查擋下
 
-#### Scenario: 單一後端 job 以 cancelled 結束而 workflow 繼續
+#### Scenario: 單一後端檢查以 cancelled 結束而 workflow 繼續
 
-- **WHEN** workflow 沒有被取消，三個後端 job 中有一個以 cancelled 結束
+- **WHEN** workflow 沒有被取消，三個後端檢查中有一個以 cancelled 結束
 - **THEN** `coverage` 執行並失敗，不會被標為 skipped
 
 ### Requirement: 前後端檢查依變更路徑決定是否執行
@@ -736,7 +741,7 @@ CI SHALL 在每一張 pull request 執行 `commit-messages`、`format`、`specs`
 #### Scenario: 只改文件的 PR 略過前後端檢查
 
 - **WHEN** 開一張只修改 `docs/` 下檔案的 pull request
-- **THEN** `changes` 的 `backend`、`frontend`、`e2e` 輸出都是 `false`，三個後端 job、`frontend`、`e2e` 與 `coverage` 被標為 skipped，每次都跑的 job 照常執行
+- **THEN** `changes` 的 `backend`、`frontend`、`e2e` 輸出都是 `false`，後端的六份、`backend-redis` 與兩個彙總 job、`frontend`、`e2e` 與 `coverage` 被標為 skipped，每次都跑的 job 照常執行
 
 #### Scenario: 改到全域觸發路徑時全部執行
 
@@ -762,12 +767,12 @@ CI SHALL 在每一張 pull request 執行 `commit-messages`、`format`、`specs`
 #### Scenario: 同樣輸入已通過時不重跑
 
 - **WHEN** 同一張同 repo 的 PR 再次執行，後端 job 的輸入雜湊與先前一次全部通過的執行相同
-- **THEN** 該 job 略過 lint、型別檢查、pytest 與 skipped 檢查，上傳紀錄裡的覆蓋率檔並以成功結束；`coverage` 仍合併七個實測的後端覆蓋率檔，不以 `--skip-backend` 執行
+- **THEN** 該 job 略過自己的檢查步驟，上傳紀錄裡的覆蓋率檔（資料庫輪另有 JUnit 報告）並以成功結束；`coverage` 仍合併七個實測的後端覆蓋率檔，不以 `--skip-backend` 執行
 
 #### Scenario: 沒有紀錄時照常全跑
 
 - **WHEN** 後端 job 的輸入雜湊沒有通過紀錄
-- **THEN** 該 job 執行全部檢查，`backend-postgres` 與 `backend-redis` 在有 skipped 的測試時失敗；只有全部通過時才寫入紀錄
+- **THEN** 該 job 執行自己的全部檢查，`backend-postgres` 的各份與 `backend-redis` 在有 skipped 的測試時失敗；只有全部通過時才寫入紀錄
 
 #### Scenario: 失敗的執行不留下紀錄
 
@@ -777,15 +782,15 @@ CI SHALL 在每一張 pull request 執行 `commit-messages`、`format`、`specs`
 #### Scenario: fork 的 PR 每次全跑
 
 - **WHEN** pull request 來自 fork
-- **THEN** 三個後端 job 不讀取也不寫入通過紀錄，每次執行全部檢查
+- **THEN** 兩個資料庫輪的六份與 `backend-redis` 都不讀取也不寫入通過紀錄，每次執行全部檢查
 
-### Requirement: 兩個資料庫 job 平行執行後端測試
+### Requirement: 兩個資料庫輪平行執行後端測試
 
-CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行後端測試，行程數 SHALL 依 runner 的 CPU 數決定；平行執行選到的測試 MUST 與單一行程執行相同（仍排除 `redis` 與 `lint` 標記的測試）。`backend-redis` SHALL 維持單一行程。本機 `check` 的 SQLite、PostgreSQL 兩輪 MUST 使用與這兩輪相同的指令，CI 只多一個指定該份測試檔的參數。
+CI 的 `backend-sqlite` 與 `backend-postgres` 的每一份 SHALL 以多個行程平行執行後端測試，行程數 SHALL 依 runner 的 CPU 數決定；平行執行選到的測試 MUST 與單一行程執行相同（仍排除 `redis` 與 `lint` 標記的測試）。`backend-redis` SHALL 維持單一行程。本機 `check` 的 SQLite、PostgreSQL 兩輪 MUST 使用與這兩輪相同的指令，CI 只多一個指定該份測試檔的參數。
 
 來源：issue #938 §任務項目第 1 條；#936 調查結論 §方案比較 A 與維護者裁定（2026-12-04）；testing-agent-rules T4、T9；backend-agent-rules B7；issue #1049 工作項 2（clarification Q2、Q3）；本 change design D2、Migration Plan 第 3 點。
 
-#### Scenario: 兩個資料庫 job 依 CPU 數決定行程數
+#### Scenario: 兩個資料庫輪依 CPU 數決定行程數
 
 - **WHEN** 讀取 `.github/workflows/ci.yml` 中 `backend-sqlite` 與 `backend-postgres` 執行 pytest 的步驟
 - **THEN** 兩者的指令都帶 `-n auto`，並仍帶 `-m "not redis and not lint"`、`--cov=app --cov-branch` 與各自的 `--junitxml` 路徑
@@ -894,7 +899,7 @@ CI 的 `backend-sqlite` 與 `backend-postgres` SHALL 以多個行程平行執行
 
 #### Scenario: 平行與單一行程的後端覆蓋率一致
 
-- **WHEN** 在同一個 commit 以平行與單一行程各跑一次兩個資料庫 job 與 `backend-redis`，各自合併後端覆蓋率
+- **WHEN** 在同一個 commit 以平行與單一行程各跑一次兩個資料庫輪與 `backend-redis`，各自合併後端覆蓋率
 - **THEN** 兩個合併後的後端百分比相差不超過 `coverage-baseline.json` 的容許誤差
 
 #### Scenario: 慢測試清單照常印出
