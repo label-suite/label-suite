@@ -150,9 +150,9 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 7. 來源批次在同一個版本裡有一個**來源順序**，而且在那個版本內**唯一**
 8. 來源紀錄的序號**從 1 起算**
 9. 第 5 條到第 8 條的實作細節（鍵的型態、索引、檢查約束，以及分類清單的位元組編碼）不在這一層，屬於後續的技術設計
-10. <mark>資料集沒有名稱；要認出它，看它綁定的任務</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>（[§已確認決議](#已確認決議) Q24）
-11. <mark>一個任務只有一個資料集，一個資料集也只給一個任務用。任務換上新的檔案，就是替同一個資料集建立後繼版本，不是另一個資料集</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>（同 Q24）
-12. <mark>一筆可接受的紀錄都沒有的檔案，仍然建立一筆空的來源批次。它沒有欄位可以分類，也不和其他檔案比欄位，但仍然要有個資審查</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>（[§已確認決議](#已確認決議) Q12、Q23）
+10. <mark>資料集沒有名稱；要認出它，看它綁定的任務（[§已確認決議](#已確認決議) Q24）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+11. <mark>一個任務只有一個資料集，一個資料集也只給一個任務用。任務換上新的檔案，就是替同一個資料集建立後繼版本，不是另一個資料集（同 Q24）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+12. <mark>一筆可接受的紀錄都沒有的檔案，仍然建立一筆空的來源批次。它沒有欄位可以分類，也不和其他檔案比欄位，但仍然要有個資審查（[§已確認決議](#已確認決議) Q12、Q23）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
 
 #### 每一筆資料都追溯得到來源
 
@@ -166,7 +166,7 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 3. 每一個來源檔**各自保存自己的欄位分類清單**——**各檔可以不一樣**
 4. **不可假設來源檔自己帶的識別碼是全域唯一的**
 5. **不得**從項目的內容反推它屬於哪一個批次或哪一版前處理——那是歸屬關係的責任
-6. <mark>來源行序照紀錄在檔案裡原本的位置算。不是物件的紀錄不可接受，略過、不建立項目，後面的行序不往前遞補</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>（[§已確認決議](#已確認決議) Q23）
+6. <mark>來源行序照紀錄在檔案裡原本的位置算。不是物件的紀錄不可接受，略過、不建立項目，後面的行序不往前遞補（[§已確認決議](#已確認決議) Q23）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
 
 #### 什麼算重複、什麼不算
 
@@ -267,10 +267,10 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 3. 標記員與審核員看不到受保護欄位的名稱，依據是[§公開的部分只放允許清單裡的欄位](#公開的部分只放允許清單裡的欄位)第 4 條：公開的部分恰好只有允許清單裡的欄位
 4. 計分程序那一列的上限在 [PRD §不是角色的讀取對象](../00-prd.mdx#不是角色的讀取對象)：它只讀標準答案與資料集裡其他受保護的內容
 5. 可公開但沒有用途的欄位不顯示給標記員與審核員；`id` 被選為清單標題時例外
-6. <mark>唯一的例外：發布試標因為測試集缺答案而被擋下時，平台告訴按下發布的專案負責人是哪幾筆</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>（[§已確認決議](#已確認決議) Q21）。這等於說出那幾筆是測試集，所以只說到這裡為止：
-   - 只說來源檔順序與來源行序，最多列 50 筆，另外說總共幾筆；不寫欄位名稱、內容與檔名
-   - 他在這個任務也是標記員時，只說總共幾筆
-   - 不寫進任何紀錄，包含系統紀錄檔、追蹤記錄與稽核紀錄
+6. <mark>唯一的例外：發布試標因為測試集缺答案而被擋下時，平台告訴按下發布的專案負責人是哪幾筆，但他在這個任務不能同時是標記員（[§已確認決議](#已確認決議) Q21）。這等於說出那幾筆是測試集，所以只說到這裡為止</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>：
+   - <mark>只說來源檔順序與來源行序，最多列 50 筆，另外說總共幾筆；不寫欄位名稱、內容與檔名</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+   - <mark>他在這個任務也是標記員時，只說總共幾筆</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+   - <mark>不寫進任何紀錄，包含系統紀錄檔、追蹤記錄與稽核紀錄</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
 
 #### 受保護紀錄：來源宣告的切分與答案
 
@@ -283,12 +283,12 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 4. 「來源宣告的切分」的值域**恰好三個**：`訓練`、`驗證`、`測試`。來源檔宣告其他字串時**不得**自動收下成第四個值，依[§卡控機制](#卡控機制)處理。見[§已確認決議](#已確認決議) Q6。來源檔寫 `train`、`validation`、`test` 時，分別視為 `訓練`、`驗證`、`測試`（[§已確認決議](#已確認決議) Q18）
 5. 沒有來源答案時那一格**可以是空的**，但**後續需要答案的測試集發布與計分不得默默接受空答案**
 6. 第 5 條那種情況**在發布那一刻擋下**：測試集項目沒有答案就**不得發布**試標，<mark>並告訴按下發布的專案負責人是哪幾筆，能說到什麼程度見[§誰讀得到什麼](#誰讀得到什麼) 第 6 條</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>。**不得**讓它發布出去、留到計分時才跳過（見[§已確認決議](#已確認決議) Q7）
-7. <mark>怎樣算「測試集項目沒有答案」</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>（[§已確認決議](#已確認決議) Q22）：
-   - 來源宣告的切分是 `測試`，才是測試集項目。沒有資料切分欄的檔案不算測試集，不檢查
-   - 有好幾個標準答案欄 → 全部都是缺值才算沒有答案；只缺一部分不算
-   - 有資料切分欄、但沒有標準答案欄 → 測試的每一筆都算沒有答案
-   - 什麼是缺值，同[規格 03-02](../03-task-management/02-task-new.mdx#欄位預覽與欄位的用途) §欄位預覽與欄位的用途 第 9 條
-8. <mark>檢查的是整個版本，不只這次抽到的那幾筆；否則擋不擋得下來，就會說出抽到了誰</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>（同 Q21）
+7. <mark>怎樣算「測試集項目沒有答案」（[§已確認決議](#已確認決議) Q22）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>：
+   - <mark>來源宣告的切分是 `測試`，才是測試集項目。沒有資料切分欄的檔案不算測試集，不檢查</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+   - <mark>有好幾個標準答案欄 → 全部都是缺值才算沒有答案；只缺一部分不算</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+   - <mark>有資料切分欄、但沒有標準答案欄 → 測試的每一筆都算沒有答案</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+   - <mark>什麼是缺值，同[規格 03-02](../03-task-management/02-task-new.mdx#欄位預覽與欄位的用途) §欄位預覽與欄位的用途 第 9 條</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+8. <mark>檢查的是整個版本，不只這次抽到的那幾筆；否則擋不擋得下來，就會說出抽到了誰（同 Q21）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
 
 #### 受保護但不是答案的值，另外授權
 
@@ -319,7 +319,7 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 8. 第 5 條那個對象不是一個人；**PRD 把它寫在 §使用者角色 › 不是角色的讀取對象**（見[§已確認決議](#已確認決議) Q3）
 9. **答案的摘要也受同一層保護**：任何為了驗證答案有沒有被動過而留下的摘要，**不得讓非計分對象推得出答案內容**（見[§已確認決議](#已確認決議) Q11）
    - 這一條只寫**業務規則**：摘要不得洩漏答案。怎麼做到屬技術設計，不寫在規格
-   - <mark>來源摘要碼與版本摘要也含有答案，所以同樣受保護：它們用平台保管的密鑰計算，不是檔案的一般摘要。拿自己手上的檔案算不出同一個值，也就不能一個一個試出答案</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>（[§已確認決議](#已確認決議) Q25）
+   - <mark>來源摘要碼與版本摘要也含有答案，所以同樣受保護：它們用平台保管的密鑰計算，不是檔案的一般摘要；而且同樣的內容放進兩個資料集，摘要也不同，只有重試同一個版本才會相同。所以自己算檔案的摘要，或用猜的答案另建一個任務來比對，都試不出答案（[§已確認決議](#已確認決議) Q25）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
 
 #### 匯入前的預覽只屬於匯入前
 
@@ -476,8 +476,8 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 - 同一個資料集**已經有一個草稿版本**而要再建一個 → **拒絕**；同一時間最多一個草稿（見[§已確認決議](#已確認決議) Q13）
 - 某個來源檔**零筆可接受的紀錄** → 仍建立一筆**空批次**，保留來源順序；不得讓後面的檔案遞補順序（見[§已確認決議](#已確認決議) Q12）
 - <mark>沒有任何可接受紀錄的檔案沒有個資審查 → 不得定版</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
-- <mark>缺答案的那幾筆的位置寫進任何紀錄，或說出欄位名稱、內容、檔名</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> → 違規
-- <mark>把一個資料集綁到第二個任務</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> → **拒絕**
+- <mark>缺答案的那幾筆的位置寫進任何紀錄，或說出欄位名稱、內容、檔名 → 違規</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+- <mark>把一個資料集綁到第二個任務 → **拒絕**</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
 - 答案的摘要<mark>、來源摘要碼或版本摘要</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>**讓非計分對象推得出答案內容** → 違規
 - 同一個來源批次裡**同一個來源行序**重複寫入 → **拒絕**第二筆
 - 同一個版本裡**同一個來源順序**重複出現 → **拒絕**
@@ -521,17 +521,17 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
   - 來源檔是**一行一筆**或**整檔一個陣列** → 紀錄路徑用根路徑表示
   - 來源紀錄在**巢狀**結構裡 → 紀錄路徑逐層指到位置
   - 某個來源檔**沒有任何可接受的紀錄** → **仍然建立一筆空的來源批次**，保留它的來源順序與摘要碼；**不得**讓後面的檔案遞補順序
-  - <mark>檔案裡有幾筆紀錄不是物件，例如單獨的數字或文字</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> → 略過那幾筆，其他筆照常匯入；行序照檔案裡原本的位置
+  - <mark>檔案裡有幾筆紀錄不是物件，例如單獨的數字或文字 → 略過那幾筆，其他筆照常匯入；行序照檔案裡原本的位置</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
   - 某一筆來源紀錄**沒有答案** → 受保護紀錄那一格可以是空的；但它若屬於測試集，**發布試標時會被擋下**
-  - <mark>有兩個標準答案欄，某一筆只填了一個</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> → 算有答案，不擋發布
-  - <mark>檔案有資料切分欄，但沒有標準答案欄</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> → 照常匯入；測試的每一筆都算沒有答案，發布試標時會被擋下
-  - <mark>檔案沒有資料切分欄</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> → 照常匯入；不算測試集，不會因為沒有答案被擋
+  - <mark>有兩個標準答案欄，某一筆只填了一個 → 算有答案，不擋發布</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+  - <mark>檔案有資料切分欄，但沒有標準答案欄 → 照常匯入；測試的每一筆都算沒有答案，發布試標時會被擋下</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+  - <mark>檔案沒有資料切分欄 → 照常匯入；不算測試集，不會因為沒有答案被擋</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
   - 某一筆的切分是空的 → 視為來源沒有宣告切分，照常匯入（[§已確認決議](#已確認決議) Q19）
 - **版本**
   - **第一個版本** → 沒有父版本
   - 建立**後繼版本** → 既有版本的項目集合**不變**
   - 後繼版本只改了**一個欄位的分類** → 仍然是**完整快照**，不是差異
-  - <mark>草稿任務換了檔案</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> → 同一個資料集多一個後繼版本，任務改綁新的版本；舊的版本不變
+  - <mark>草稿任務換了檔案 → 同一個資料集多一個後繼版本，任務改綁新的版本；舊的版本不變</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
   - 同一個資料集**同時**有兩個草稿 → **不允許**：同一個資料集同一時間最多一個草稿版本
   - 定版到一半**斷掉** → 完全回滾，版本留在草稿；發生在建立任務時就整個清掉
   - 兩個人**同時**定版同一個版本 → 只有一個成功，不得重複發布
@@ -571,7 +571,7 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 | 05-03-S17 | 切分只收三個值 | 來源檔宣告切分是 `holdout` | 匯入 | 拒絕那個值，不把它收成第四個值 |
 | 05-03-S18 | 第二個草稿被拒絕 | 某個資料集已經有一個草稿版本 | 再建一個草稿 | 被拒絕，仍然只有一個草稿 |
 | 05-03-S19 | 零筆可接受的檔案仍成一批 | 上傳三個檔，第二個一筆可接受的紀錄都沒有 | 匯入完成 | 有三筆來源批次，第二筆是空的且來源順序沒有被遞補 |
-| 05-03-S20 | 測試集沒答案就擋下發布 | <mark>資料集有 100 筆，只有一筆測試集項目沒有答案，每回合只抽 10 筆</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 嘗試發布試標 | <mark>擋下發布，並告訴按下發布的專案負責人是哪一筆</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>；不得發布出去留到計分時才跳過 |
+| 05-03-S20 | 測試集沒答案就擋下發布 | <mark>資料集有 100 筆，只有一筆測試集項目沒有答案，每回合只抽 10 筆；按下發布的專案負責人在這個任務不是標記員</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 嘗試發布試標 | <mark>擋下發布，並告訴按下發布的專案負責人是哪一筆</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>；不得發布出去留到計分時才跳過 |
 | 05-03-S21 | 受保護非答案的位置不得存答案 | 某個欄位被分類為受保護 | 寫入受保護紀錄 | 答案不在那個位置，它只放受保護但非答案的值 |
 | 05-03-S22 | 標記員讀不到答案 | 版本含隱藏答案與切分資訊 | 標記員讀任務、指派、項目、提交、排行榜與狀態 | 拿到的所有東西（含巢狀內容）都沒有答案、答案位置、切分資訊，也沒有可辨識測試集的資訊 |
 | 05-03-S23 | 答案也不得留在標記員看不到的地方 | 版本含隱藏答案與切分資訊 | 檢查系統紀錄檔、追蹤記錄、暫存的資料、畫面截圖與測試用資料 | 這五處都沒有答案、答案位置、切分資訊，也沒有可辨識測試集的資訊 |
@@ -605,7 +605,7 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 | 05-03-S51 | 建立任務時就定版 | 建立者完成分類與個資審查 | 建立任務成功 | 任務綁定的資料集版本是已定版 |
 | 05-03-S52 | 建立任務失敗時不留資料 | 建立任務的過程中，匯入或定版的其中一步失敗 | 查看平台上的資料 | 沒有任務，也沒有這次上傳的資料集、版本與來源檔 |
 | 05-03-S53 | 個資審查記下誰與什麼時候 | 兩個檔案各完成一份個資審查 | 建立任務成功 | 兩個檔案各有一份審查紀錄，含審查結果、依據、送出的人與時間 |
-| 05-03-S54 | 受保護的內容沒有角色讀得到 | 標準答案、資料切分、個資或其他各一欄都已匯入，個資審查附了證明文件 | 專案負責人、審核員、標記員與沒有任務角色的人從授權的建立流程以外的地方分別嘗試讀取受保護的內容、受保護欄位的名稱與個資審查 | 四個人都讀不到任何一樣，包含審查結果、審查依據與證明文件<mark>；發布因為缺答案被擋時告訴專案負責人的位置除外（05-03-S60）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
+| 05-03-S54 | 受保護的內容沒有角色讀得到 | 標準答案、資料切分、個資或其他各一欄都已匯入，個資審查附了證明文件 | 專案負責人、審核員、標記員與沒有任務角色的人從授權的建立流程以外的地方分別嘗試讀取受保護的內容、受保護欄位的名稱與個資審查 | 四個人都讀不到任何一樣，包含審查結果、審查依據與證明文件<mark>。例外只有一種：發布因為缺答案被擋時，在這個任務不是標記員的專案負責人看得到位置（05-03-S60）；他也是標記員時只看得到總數（05-03-S61）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
 | 05-03-S55 | 個資審查不寫進系統紀錄檔 | 某個檔案的個資審查有結果、依據與證明文件，任務已建立 | 檢查系統紀錄檔 | 沒有審查結果、審查依據，也沒有證明文件的內容 |
 | 05-03-S56 | 匯出檔不含受保護的資料 | 任務已完成，資料集有三種受保護各一欄，個資審查附了證明文件 | 專案負責人匯出標記結果 | 檔案與它的說明區都沒有受保護欄位的內容與名稱，也沒有個資審查與證明文件 |
 | 05-03-S57 | 紀錄與副本不含受保護的內容與名稱 | 標準答案、資料切分、個資或其他各一欄都已匯入 | 檢查系統紀錄檔、追蹤記錄、暫存的資料、畫面截圖與測試用資料 | 這五處都沒有這三欄的內容，也沒有這三欄的名稱 |
@@ -614,7 +614,7 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 | 05-03-S60 | 缺答案時告訴負責人是哪幾筆 | <mark>測試集有 60 筆沒有答案，專案負責人在這個任務不是標記員</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>他發布試標</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>擋下，說總共 60 筆，並列出前 50 筆的來源檔順序與來源行序；沒有欄位名稱、內容與檔名。系統紀錄檔、追蹤記錄與稽核紀錄都沒有這些位置</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
 | 05-03-S61 | 兼任標記員的負責人只看到總數 | <mark>同上，但專案負責人在這個任務也是標記員</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>他發布試標</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>擋下，只說總共 60 筆，沒有列出是哪幾筆</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
 | 05-03-S62 | 怎樣算沒有答案 | <mark>四種資料集，除了寫明的以外每一筆都有答案：(1) 有兩個標準答案欄，某一筆測試只填了一個；(2) 有兩個標準答案欄，某一筆測試兩個都是缺值；(3) 有資料切分欄且有測試的紀錄，但沒有標準答案欄；(4) 沒有資料切分欄，也沒有標準答案欄</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>發布試標</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>(1) 與 (4) 沒有因為缺答案被擋；(2) 與 (3) 被擋下，(3) 的總數是測試的全部筆數</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
-| 05-03-S63 | 來源摘要碼試不出答案 | <mark>答案只有三種可能；某個人有完整的公開內容，也看得到來源摘要碼與版本摘要</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>他把三種答案分別填進檔案，算出一般的檔案摘要來比對</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>沒有一個和來源摘要碼或版本摘要相同</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
+| 05-03-S63 | 來源摘要碼試不出答案 | <mark>答案只有三種可能；某個人有完整的公開內容，也看得到來源摘要碼與版本摘要</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>他把三種答案分別填進檔案，用兩種方法比對：(1) 算出一般的檔案摘要；(2) 用那些檔案各建立一個任務，看新任務的來源摘要碼與版本摘要</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>兩種方法都沒有一個相同，填對答案的那一個也不同</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
 | 05-03-S64 | 一個資料集只給一個任務用 | <mark>某個資料集已經綁定一個任務</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>把它綁到另一個任務</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>拒絕；原本的任務不變</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
 | 05-03-S65 | 空的檔案也要有個資審查 | <mark>上傳兩個檔案，第二個一筆可接受的紀錄都沒有，也沒有個資審查</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>送出建立任務</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>整次建立被拒絕，沒有留下任何資料</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
 | 05-03-S66 | 略過的紀錄不影響行序 | <mark>某個檔案有三筆紀錄，第二筆是單獨的文字，不是物件</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>匯入</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>建立兩筆項目，來源行序是 1 與 3</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
@@ -842,10 +842,10 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 
 ### Q25. 來源摘要碼與版本摘要會不會洩漏答案？（已定案，主 session 依授權裁定 2026-12-22）
 
-- [x] 用平台保管的密鑰計算，來源摘要碼也一樣
+- [x] 用平台保管的密鑰計算，來源摘要碼也一樣；同樣的內容在兩個資料集的摘要不同，只有重試同一個版本才相同
 - [ ] 用檔案的一般摘要
 
-> 理由：答案只有兩三種可能時，有公開內容又看得到一般摘要的人，可以把答案逐一填進去比對。這是 Q11 的延伸。Q11 說做法不寫在規格，這裡只多寫一句，因為使用者會碰到它的後果：不能拿自己檔案的一般摘要來核對。
+> 理由：答案只有兩三種可能時，有公開內容又看得到一般摘要的人，可以把答案逐一填進去比對。只加密鑰還不夠：把猜的答案建成新任務，就能請平台代算，所以同樣的內容在不同資料集也要不同。這是 Q11 的延伸。Q11 說做法不寫在規格，這裡只多寫一句，因為使用者會碰到它的後果：不能拿自己的檔案或另一個資料集的摘要來核對。
 > 依據：主 session 2026-12-22，依維護者授權；維護者可覆核
 > 來源：[Issue #1199 的決定留言](https://github.com/label-suite/label-suite/issues/1199#issuecomment-7949401634)第 7 題
 
@@ -853,7 +853,7 @@ import Spec0503IngestionLineageFlow from '@notes/components/spec-05-03-ingestion
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1205](https://github.com/label-suite/label-suite/issues/1205) | 2026-12-22 | 頁首、§規格（資料集、版本與來源批次的三層身分 第 10–12 條，每一筆資料都追溯得到來源 第 6 條，誰讀得到什麼 第 6 條，受保護紀錄 第 6–8 條，標記員碰不到答案 第 9 條）、§資料欄位（版本摘要、來源摘要碼與說明框）、§卡控機制、§邊界情況、§驗收標準（改寫 S20、S54，新增 S60–S67）、§待釐清、§已確認決議；清掉上一輪（#1144）的變更標示 | 測試集缺答案要說出是哪幾筆，但沒有角色讀得到資料切分；怎樣算沒有答案、不是物件的紀錄、資料集名稱與份數、來源摘要碼怎麼算都沒有寫；個資審查那一列寫成已列入總帳 | 只告訴按下發布的專案負責人位置，最多 50 筆，兼任標記員時只說總數；寫明怎樣算沒有答案；略過不是物件的紀錄、行序不遞補，空的檔案仍要審查；資料集沒有名稱、一個任務一個、換檔案是後繼版本；來源摘要碼與版本摘要用平台保管的密鑰計算；個資審查那一列只寫在字典 | **新增 Q21–Q25**（主 session 依授權裁定 2026-12-22） |
+| [#1205](https://github.com/label-suite/label-suite/issues/1205) | 2026-12-22 | 頁首、§規格（資料集、版本與來源批次的三層身分 第 10–12 條，每一筆資料都追溯得到來源 第 6 條，誰讀得到什麼 第 6 條，受保護紀錄 第 6–8 條，標記員碰不到答案 第 9 條）、§資料欄位（版本摘要、來源摘要碼與說明框）、§卡控機制、§邊界情況、§驗收標準（改寫 S20、S54，新增 S60–S67）、§待釐清、§已確認決議；清掉上一輪（#1144）的變更標示 | 測試集缺答案要說出是哪幾筆，但沒有角色讀得到資料切分；怎樣算沒有答案、不是物件的紀錄、資料集名稱與份數、來源摘要碼怎麼算都沒有寫；個資審查那一列寫成已列入總帳 | 只告訴按下發布的專案負責人位置，最多 50 筆，兼任標記員時只說總數；寫明怎樣算沒有答案；略過不是物件的紀錄、行序不遞補，空的檔案仍要審查；資料集沒有名稱、一個任務一個、換檔案是後繼版本；來源摘要碼與版本摘要用平台保管的密鑰計算，同樣的內容在兩個資料集也不同；個資審查那一列只寫在字典 | **新增 Q21–Q25**（主 session 依授權裁定 2026-12-22） |
 | [#1144](https://github.com/label-suite/label-suite/issues/1144) | 2026-12-22 | 頁首、§使用角色、§業務流程 › 匯入到定版、§規格（匯入前要把欄位分成可公開與受保護、個資審查由建立者聲明〔新增〕、誰讀得到什麼〔新增〕、公開的部分只放允許清單裡的欄位、草稿階段修正分類只允許一個方向、受保護紀錄、受保護但不是答案的值、定版）、§資料欄位、§卡控機制、§邊界情況、§驗收標準（改寫 S33，新增 S49–S59）、§待釐清、§已確認決議（Q2 的連帶）；清掉上一輪（#1026）的變更標示 | 分類只寫兩大類；個資審查的證據是什麼沒有寫；受保護但不是答案的值沒有指定誰能讀；建立任務時匯入失敗，版本留在草稿；切分只收三個中文字；操作的人寫成該任務的專案負責人，而任務還不存在 | 四個選項對到兩大類與存放的位置；誰讀得到什麼收進同一節，§資料欄位 不再各自寫；個資審查由建立者逐檔聲明，系統記下誰與什麼時候；受保護但不是答案的值只有另外授權的計分程序讀得到；建立任務時就定版，失敗就一起清掉；`train`、`validation`、`test` 視為同義；建立任務前操作的人是有權限的平台成員或系統管理員 | **新增 Q15–Q20**（Q15–Q19 維護者裁定 2026-12-22，Q20 主 session 依授權裁定；Q16 是 2026-11-11 的裁定補進本頁） |
 | [#1026](https://github.com/label-suite/label-suite/issues/1026) | 2026-12-21 | 頁首、§使用角色、§資料欄位（四列的「使用者看到」）、§待釐清、§已確認決議（新增 Q14，Q4 標註被取代，Q1 的「與 Q4 連動」那一則補一句） | 審核員 `R`，由分析頁滿足；四個追溯欄位專案負責人與審核員都看得到 | 審核員 `—`；四個追溯欄位只有專案負責人看得到 | **新增 Q14**（取代 Q4） |
 | [#820](https://github.com/label-suite/label-suite/issues/820) | 2026-11-30 | §驗收標準 | 表格四欄（Scenario／Given／When／Then），沒有編號 | 表格最前面加一欄 ID，48 列依現有列序從 1 起填號；只增不重排，之後新增列接在後面，刪除的 ID 記入本表。Scenario、Given、When、Then 的文字一字未改 | **無新決議，條文一字未改** |

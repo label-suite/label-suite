@@ -206,34 +206,35 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 5. 使用者點某一列或它的預覽按鈕 → 開啟一個接近滿視窗的視窗，顯示**那個檔案第一筆紀錄的原始內容**，唯讀；長字串在寬度內自動換行，不需要左右拉；內容太長就在視窗內上下捲
 6. 那個視窗可以用關閉按鈕或點視窗外面關掉
 7. 使用者移除其中一個檔案 → 系統重新偵測資料列來源、重建欄位剖析與預覽
-8. <mark>除了第 2 條的單檔上限，一個資料集還有五項上限</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>（[§已確認決議](#已確認決議) Q44）：
+8. <mark>除了第 2 條的單檔上限，一個資料集還有五項上限（[§已確認決議](#已確認決議) Q44）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>：
 
    | 項目 | 上限 |
    | :--- | :--- |
-   | 檔案數 | 10 個 |
-   | 所有檔案合計 | 400 MB |
-   | 資料列合計 | 200,000 筆 |
-   | 第一層欄位 | 1,000 個 |
-   | 單筆紀錄 | 1 MB |
+   | <mark>檔案數</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 10 個 |
+   | <mark>所有檔案合計</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 400 MB |
+   | <mark>資料列合計</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 200,000 筆 |
+   | <mark>第一層欄位</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 1,000 個 |
+   | <mark>單筆紀錄</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 1 MB |
 
-9. <mark>超過任何一項 → 擋下加上它就會超過的那一個檔案，並說明是哪一項、上限是多少</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>；已經通過的其他檔案不受影響。送出建立時，平台再檢查一次同樣的上限，超過就整次建立不成立
-10. <mark>下面三種紀錄在第一步看不出來，送出建立時平台才擋下，整次建立不成立</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>（[§已確認決議](#已確認決議) Q45）：
-    - 同一個物件裡有同名的欄位，裡面各層的物件也算
-    - 有存不下的數字，例如大到超出範圍，或不是數值的 `NaN`、`Infinity`
-    - 一層包一層超過 100 層
-11. 第 10 條的說明只寫是哪一個檔案的第幾筆、哪一種問題，**不寫出欄位名稱與內容**；建立者修正來源檔之後重新上傳
+9. <mark>超過任何一項 → 擋下加上它就會超過的那一個檔案，並說明是哪一項、上限是多少；已經通過的其他檔案不受影響。送出建立時，平台再檢查一次同樣的上限，超過就整次建立不成立</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+10. <mark>下面三種問題在第一步看不出來，送出建立時平台才擋下，整次建立不成立（[§已確認決議](#已確認決議) Q45）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>：
+    - <mark>同一個物件裡有同名的欄位；紀錄裡面各層的物件，以及包在資料列外面的物件都算</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+    - <mark>有存不下的數字，例如大到超出範圍，或不是數值的 `NaN`、`Infinity`</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+    - <mark>一層包一層超過 100 層</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+11. <mark>第 10 條的說明只寫是哪一個檔案的第幾筆、哪一種問題，**不寫出欄位名稱與內容**；同名的欄位在資料列外面時沒有第幾筆，只說是哪一個檔案；建立者修正來源檔之後重新上傳</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
 12. <mark>第 9 條與第 10 條的錯誤，畫面上這樣寫</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>：
 
     | 情況 | 文字 |
     | :--- | :--- |
-    | 資料集超過 10 個檔案 | 「{'{檔名}'}」：資料集超過 10 個檔案上限 |
-    | 所有檔案合計超過 400 MB | 「{'{檔名}'}」：所有檔案合計超過 400 MB 上限 |
-    | 資料列合計超過 200,000 筆 | 「{'{檔名}'}」：資料列合計 {'{n}'} 筆，超過 200,000 筆上限 |
-    | 欄位超過 1,000 個 | 「{'{檔名}'}」：欄位超過 1,000 個上限 |
-    | 單筆紀錄超過 1 MB | 「{'{檔名}'}」：第 {'{n}'} 筆超過 1 MB 上限 |
-    | 紀錄有同名的欄位 | 「{'{檔名}'}」：第 {'{n}'} 筆有同名的欄位，請修正來源檔後重新上傳 |
-    | 紀錄有存不下的數字 | 「{'{檔名}'}」：第 {'{n}'} 筆有平台存不下的數字，請修正來源檔後重新上傳 |
-    | 紀錄超過 100 層 | 「{'{檔名}'}」：第 {'{n}'} 筆的內容超過 100 層，請修正來源檔後重新上傳 |
+    | <mark>資料集超過 10 個檔案</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 「{'{檔名}'}」：資料集超過 10 個檔案上限 |
+    | <mark>所有檔案合計超過 400 MB</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 「{'{檔名}'}」：所有檔案合計超過 400 MB 上限 |
+    | <mark>資料列合計超過 200,000 筆</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 「{'{檔名}'}」：資料列合計 {'{n}'} 筆，超過 200,000 筆上限 |
+    | <mark>欄位超過 1,000 個</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 「{'{檔名}'}」：欄位超過 1,000 個上限 |
+    | <mark>單筆紀錄超過 1 MB</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 「{'{檔名}'}」：第 {'{n}'} 筆超過 1 MB 上限 |
+    | <mark>紀錄有同名的欄位</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 「{'{檔名}'}」：第 {'{n}'} 筆有同名的欄位，請修正來源檔後重新上傳 |
+    | <mark>資料列外面有同名的欄位</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 「{'{檔名}'}」有同名的欄位，請修正來源檔後重新上傳 |
+    | <mark>紀錄有存不下的數字</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 「{'{檔名}'}」：第 {'{n}'} 筆有平台存不下的數字，請修正來源檔後重新上傳 |
+    | <mark>紀錄超過 100 層</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 「{'{檔名}'}」：第 {'{n}'} 筆的內容超過 100 層，請修正來源檔後重新上傳 |
 
 - **所有上傳的檔案合起來算同一個資料集**；合起來的資料列**至少要 2 筆**，少於 2 筆在第一步就擋下（[§已確認決議](#已確認決議) Q9）
 - 非 JSON 的檔案 → 那一個檔案單獨被擋下並顯示錯誤，**已經通過的其他檔案不受影響**
@@ -251,9 +252,9 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 4. 完全找不到可用的紀錄清單 → 顯示錯誤並**擋下進入下一步**
 5. 使用者換了資料列來源之後，如果有任何已上傳的檔案在新來源下取不出紀錄 → 顯示**指名那個檔案**的不相容提示，而且那個檔案的紀錄**不算進**合併後的總筆數
 6. 換到一個所有檔案都取得出紀錄的來源 → 第 5 條的提示解除
-7. <mark>清單裡不是物件的紀錄（例如單獨的數字或文字）略過，不算進筆數</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>；平台說「第幾筆」時照檔案裡原本的位置數，見[規格 05-03](../05-dataset/03-ingestion-lineage.mdx#每一筆資料都追溯得到來源) §每一筆資料都追溯得到來源
+7. <mark>清單裡不是物件的紀錄（例如單獨的數字或文字）略過，不算進筆數，也不算進 200,000 筆的上限；平台說「第幾筆」時照檔案裡原本的位置數，見[規格 05-03](../05-dataset/03-ingestion-lineage.mdx#每一筆資料都追溯得到來源) §每一筆資料都追溯得到來源</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
 
-- <mark>在目前的資料列來源下一筆紀錄都沒有的檔案，算取不出紀錄，這一頁照上面的規則處理</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>；沒有經過這一頁的檢查就送到平台時怎麼收，見[規格 05-03](../05-dataset/03-ingestion-lineage.mdx#資料集版本與來源批次的三層身分) §資料集、版本與來源批次的三層身分 第 12 條
+- <mark>在目前的資料列來源下一筆紀錄都沒有的檔案，算取不出紀錄，這一頁照上面的規則處理；沒有經過這一頁的檢查就送到平台時怎麼收，見[規格 05-03](../05-dataset/03-ingestion-lineage.mdx#資料集版本與來源批次的三層身分) §資料集、版本與來源批次的三層身分 第 12 條</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
 
 #### 欄位預覽與欄位的用途
 
@@ -767,9 +768,9 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 6. 同一次建立換了內容再送 → **回報衝突**，不建立新任務，也不把原本那一個當成這次的結果
 7. **重送時權限要重新看一次**：建立者的建立任務權限在這之間被收回 → 即使是同一次重送也擋下，不回傳任務
 8. 建立出來的任務狀態是 :ref[任務]{id="term.task"} 五個狀態裡的**草稿**
-9. <mark>平台匯入時自己數一次總筆數。和這一頁算出來的不同 → 以平台數的為準</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>（[§已確認決議](#已確認決議) Q46）：
-   - 抽樣筆數仍然小於平台數的總筆數 → 任務照常建立，並告訴建立者「實際匯入 {'{n}'} 筆，和剛才顯示的 {'{m}'} 筆不同。」（前面是平台數的，後面是這一頁算的）
-   - 抽樣筆數沒有小於平台數的總筆數 → 整次建立不成立，處理同第 3 條
+9. <mark>平台匯入時自己數一次總筆數。和這一頁算出來的不同 → 以平台數的為準（[§已確認決議](#已確認決議) Q46）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>：
+   - <mark>抽樣筆數仍然小於平台數的總筆數 → 任務照常建立，並告訴建立者「實際匯入 {'{n}'} 筆，和剛才顯示的 {'{m}'} 筆不同。」（前面是平台數的，後面是這一頁算的）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
+   - <mark>抽樣筆數沒有小於平台數的總筆數 → 整次建立不成立，處理同第 3 條</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup>
 
 - 第三步的設定在建立時**存成一個不會被改動的版本**；之後在任務詳情改設定會**新增一個版本**，不覆蓋舊的，所以任何時候都查得到當初是怎麼設的
 - 第 5、6 條合起來的意思是：重送**內容一樣**才給原本那一個，**內容不一樣**就當成另一回事擋下來——否則使用者會以為自己改過的設定生效了，其實沒有
@@ -872,7 +873,7 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 | 檔案沒有「標準答案」欄位 | **不擋**，只提示<mark>；有測試的紀錄時，提示同時說明不能發布試標（[§逐欄選分類](#逐欄選分類) 第 11 條）</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
 | 繞過畫面，送出的分類或審查不完整、互相矛盾，或指到不存在的欄位、不認得的分類 | 平台拒絕整次建立，不留下資料；錯誤訊息不寫出欄位的值 |
 | <mark>繞過畫面，送出的資料集超過任何一項上限</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 平台拒絕整次建立，不留下資料，並說明是哪一項 |
-| <mark>有紀錄帶著同名的欄位、存不下的數字，或超過 100 層</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 平台拒絕整次建立，不留下資料；只說是哪一個檔案的第幾筆、哪一種問題，不寫出欄位名稱與內容；文字見[§上傳資料集](#上傳資料集) 第 12 條 |
+| <mark>有紀錄帶著同名的欄位、存不下的數字，或超過 100 層；或資料列外面有同名的欄位</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 平台拒絕整次建立，不留下資料；只說是哪一個檔案的第幾筆（在資料列外面時只說檔案）、哪一種問題，不寫出欄位名稱與內容；文字見[§上傳資料集](#上傳資料集) 第 12 條 |
 | <mark>平台數的總筆數和這一頁的不同，而抽樣筆數沒有小於平台數的</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | 平台拒絕整次建立，不留下資料 |
 | 任一已選輸出類型的必填設定欄位沒過 | 第三步的「下一步」不能點 |
 | 設定內容有格式或結構錯誤 | 第三步的「下一步」不能點 |
@@ -1251,10 +1252,10 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 | 03-02-S260 | 審查依據最多五百字 | 其餘條件都成立，審查依據分兩種：(1) 500 字；(2) 501 字 | 查看第二步 | (1) 「下一步」可以點；(2) 「下一步」不能點 |
 | 03-02-S261 | 證明文件不符格式或大小時擋下 | 使用者在欄位分類，要附的檔案分兩種：(1) 不是 PDF、圖片或 Markdown；(2) 格式正確但超過 20 MB | 選擇那個檔案當證明文件 | 那個檔案沒有加入並說明原因；已選的分類與審查內容不變 |
 | 03-02-S262 | 瀏覽器存不下資料集時重選並重新分類 | 使用者在欄位分類填到一半，瀏覽器存不下資料集檔案 | 按 F5 並在瀏覽器的確認視窗選繼續 | 停在欄位分類，要求重新選擇資料集檔案，「下一步」不能點；原本的分類與審查沒有回填，重選的檔案要重新分類 |
-| 03-02-S263 | 超過資料集上限時擋下那一個檔案 | <mark>使用者在第一步，要加的檔案分四種：(1) 是第 11 個；(2) 加上它合計超過 400 MB；(3) 加上它共 200,001 筆；(4) 裡面有一筆超過 1 MB</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>上傳那個檔案</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>那一個檔案沒有加入，畫面說明是哪一項、上限是多少；已經通過的檔案不變</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
-| 03-02-S264 | 繞過畫面也不能超過上限 | <mark>送出的資料集分六種：(1) 11 個檔案；(2) 合計超過 400 MB；(3) 200,001 筆；(4) 1,001 個欄位；(5) 有一筆超過 1 MB；(6) 剛好 200,000 筆，其他都沒有超過</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>不經畫面直接向平台送出建立</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>(1) 到 (5) 被拒絕並說明是哪一項，沒有留下任何資料；(6) 建立成功</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
-| 03-02-S265 | 讀不了的紀錄整次拒絕 | <mark>第二個檔案的第 7 筆分三種：(1) 裡面有兩個同名的欄位；(2) 有存不下的數字；(3) 超過 100 層</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>送出建立任務</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>沒有建立任務，也沒有留下任何資料；錯誤訊息說是第二個檔案的第 7 筆與哪一種問題，沒有欄位名稱與內容</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
-| 03-02-S266 | 讀不了的紀錄在畫面上說出第幾筆 | <mark>使用者在第五步，第二個檔案的第 7 筆有兩個同名的欄位</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>點「建立任務」</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>停在第五步，已填的內容都還在；畫面說出是哪一個檔案的第 7 筆與哪一種問題，沒有欄位名稱與內容</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
+| 03-02-S263 | 超過資料集上限時擋下那一個檔案 | <mark>使用者在第一步，要加的檔案分五種：(1) 是第 11 個；(2) 加上它合計超過 400 MB；(3) 加上它共 200,001 筆；(4) 裡面有一筆超過 1 MB；(5) 有 1,001 個欄位</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>上傳那個檔案</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>那一個檔案沒有加入，畫面說明是哪一項、上限是多少；已經通過的檔案不變</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
+| 03-02-S264 | 繞過畫面也不能超過上限 | <mark>送出的資料集分六種：(1) 11 個檔案；(2) 合計超過 400 MB；(3) 200,001 筆；(4) 1,001 個欄位；(5) 有一筆超過 1 MB；(6) 剛好 200,000 筆，另外夾著一筆不是物件的，其他都沒有超過</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>不經畫面直接向平台送出建立</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>(1) 到 (5) 被拒絕並說明是哪一項，沒有留下任何資料；(6) 建立成功</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
+| 03-02-S265 | 讀不了的紀錄整次拒絕 | <mark>第二個檔案有問題，分四種：(1) 第 7 筆裡面有兩個同名的欄位；(2) 第 7 筆有存不下的數字；(3) 第 7 筆超過 100 層；(4) 包在資料列外面的物件有兩個同名的欄位</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>送出建立任務</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>沒有建立任務，也沒有留下任何資料；(1) 到 (3) 的錯誤訊息說是第二個檔案的第 7 筆與哪一種問題，(4) 只說是第二個檔案與哪一種問題；都沒有欄位名稱與內容</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
+| 03-02-S266 | 讀不了的紀錄在畫面上說出第幾筆 | <mark>使用者在第五步，第二個檔案有兩個同名的欄位，分兩種：(1) 在第 7 筆裡；(2) 在資料列外面</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>點「建立任務」</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>停在第五步，已填的內容都還在；畫面顯示[§上傳資料集](#上傳資料集) 第 12 條的文字：(1) 有檔名與第 7 筆；(2) 只有檔名；都沒有欄位名稱與內容</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
 | 03-02-S267 | 總筆數以平台數的為準 | <mark>送出時寫的總筆數是 100，平台數出來是 50；抽樣筆數分兩種：(1) 20；(2) 50</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>送出建立任務</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>(1) 建立成功，任務的總筆數是 50；(2) 被拒絕，沒有留下任何資料</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
 | 03-02-S268 | 總筆數不同時告訴建立者 | <mark>這一頁算出來是 100 筆，平台數出來是 50 筆，抽樣筆數是 20</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>點「建立任務」</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>任務建立成功，畫面顯示「實際匯入 50 筆，和剛才顯示的 100 筆不同。」</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
 | 03-02-S269 | 有測試集而沒有標準答案時說出後果 | <mark>一個檔案有一欄是「資料切分」，沒有任何一欄是「標準答案」，其餘條件都成立；「資料切分」欄分兩種：(1) 沒有一筆是測試；(2) 至少一筆是測試</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>查看第二步</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> | <mark>(1) 顯示「這個檔案沒有標準答案欄位。」；(2) 顯示「這個檔案有測試集，但沒有標準答案欄位。可以建立任務，但不能發布試標。」；兩種的「下一步」都可以點</mark><sup>[#1205](https://github.com/label-suite/label-suite/issues/1205)</sup> |
@@ -1690,7 +1691,7 @@ import Spec0302TaskNewFlow from '@notes/components/spec-03-02-task-new-flow'
 
 ### Q45. 有同名的欄位、存不下的數字或太多層時怎麼辦？（已定案，主 session 依授權裁定 2026-12-22）
 
-- [x] 整次拒絕，只說是哪一個檔案的第幾筆、哪一種問題
+- [x] 整次拒絕，只說是哪一個檔案的第幾筆、哪一種問題；同名的欄位在資料列外面時，只說檔案
 - [ ] 照收：同名的取最後一個，數字取近似值
 
 > 理由：照收會無聲改掉資料，而消失的那個值可能就是答案。三種都是改好檔案就能解決的錯。不寫出欄位名稱與內容，因為它們可能受保護。
