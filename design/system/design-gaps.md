@@ -454,7 +454,7 @@
 
 | 欄 | 內容 |
 | :--- | :--- |
-| **重現方式** | 開 `pages/shared/input.css` 的 `.input` 樣本（`components-showcase#comp-inputs`）：提示文字是瀏覽器預設灰 `rgb(117 117 117)`，點進去後聚焦外圈是 3px、主色 12% 濃度。再開前端任何用 `frontend/src/components/ui/input.tsx` 的畫面：提示文字是 `--color-ink-muted`（`#5E6B7F`），聚焦外圈同為 3px、但主色 50% 濃度。 |
+| **重現方式** | 開 `pages/shared/input.css` 的 `.input` 樣本（`components-showcase#comp-inputs`）：提示文字是瀏覽器預設灰 `rgb(117 117 117)`，點進去後聚焦外圈是 3px、主色 12% 濃度。再開前端任何用 `frontend/src/components/ui/input.tsx` 的畫面：提示文字是 `--color-ink-muted`（淺色 `#5E6B7F`、深色 `#9CA3AF`），聚焦外圈同為 3px、但主色 50% 濃度。 |
 | **受影響範圍** | [Input](components/input.md)；全站用到 `frontend/src/components/ui/input.tsx` 的畫面 |
 | **依據** | 原型：`input.css` 沒有 `::placeholder` 規則（提示文字走瀏覽器預設），`input.css:21` 的聚焦外圈是 `color-mix(in srgb, var(--color-primary) 12%, transparent)`。前端：`input.tsx:18` 的 `placeholder:text-muted-foreground`（對照層把它指到 `--color-ink-muted`）與 `input.tsx:20` 的 `focus-visible:ring-[3px] focus-visible:ring-ring/50`。 |
 | **待決問題** | **已裁定（2026-12-22）**：共用輸入框維持現狀，兩處差異全站接受，登記一次，之後用到這個輸入框的畫面單不再重問；原型不改。 |
