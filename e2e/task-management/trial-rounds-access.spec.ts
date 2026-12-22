@@ -7,9 +7,10 @@
  */
 import { randomUUID } from "node:crypto";
 
-import type { BrowserContext, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import type { TestAccount } from "../shared/accounts.ts";
+import { followAnswers, followed, reachable } from "../shared/answer-log.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn, signedInDevice } from "../shared/fixtures/roles.ts";
 import {
@@ -36,9 +37,7 @@ import {
 /** Built from pieces, so no source file holds it whole. */
 const CANARY = ["CANARY", "note", "1146"].join("-");
 
-/** The other people's browsers of the journey running now, closed after it even when it fails. */
-const followed: BrowserContext[] = [];
-
+// The other people's browsers are closed even when the journey fails.
 test.afterEach(async () => {
   for (const context of followed.splice(0)) {
     await context.unrouteAll({ behavior: "wait" });
@@ -56,66 +55,6 @@ async function taskWithNotes(page: Page): Promise<TestTask> {
   await publishRound(page, task.id, CANARY);
   finishRound(task.id);
   return task;
-}
-
-/** Everything `page`'s person can read of the page now: its document, address and storage. */
-async function reachable(page: Page): Promise<string> {
-  const storage = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
-  return `${await page.content()}${page.url()}${storage}`;
-}
-
-/** The API answers a person's browser got. */
-interface AnswerLog {
-  /**
-   * Waits until every endpoint in `expected` (the end of its path) has
-   * answered and no API request is still out, then checks that no answer so
-   * far holds the canary.
-   */
-  expectClean: (...expected: string[]) => Promise<void>;
-}
-
-/**
- * Follows every API request of `context` from now on. Each answer is read here
- * before the page gets it, so none is lost when the page is left meanwhile, as
- * a body asked for afterwards can be.
- */
-async function followAnswers(context: BrowserContext): Promise<AnswerLog> {
-  followed.push(context);
-  const out = new Set<string>();
-  const answered: { path: string; body: string }[] = [];
-
-  await context.route(
-    (url) => url.pathname.startsWith("/api/v1/"),
-    async (route) => {
-      const { pathname } = new URL(route.request().url());
-      const id = `${pathname} ${randomUUID()}`;
-      out.add(id);
-      try {
-        const response = await route.fetch();
-        answered.push({ path: pathname, body: (await response.body()).toString("utf8") });
-        await route.fulfill({ response });
-      } catch {
-        // The page was left before the answer came: nothing reached it. An
-        // endpoint the journey counts on is then missing below.
-      } finally {
-        out.delete(id);
-      }
-    },
-  );
-
-  return {
-    expectClean: async (...expected) => {
-      await expect
-        .poll(() => ({
-          missing: expected.filter((end) => !answered.some(({ path }) => path.endsWith(end))),
-          out: [...out],
-        }))
-        .toEqual({ missing: [], out: [] });
-      for (const { path, body } of answered) {
-        expect(body.includes(CANARY), `the canary in an answer of ${path}`).toBe(false);
-      }
-    },
-  };
 }
 
 /** The status and code of both endpoints, called directly as `page`'s person. */
@@ -147,7 +86,7 @@ test("審核員: a read-only card without conditions, and no trace of the revisi
   // Also an annotator: the overview shows such a person no more than any reviewer.
   setTaskMember(task.id, reviewer, { role: "annotator", status: "active", keepOtherRoles: true });
   const { context, page: other } = await signedInDevice(browser, reviewer, { viewport: DESKTOP });
-  const answers = await followAnswers(context);
+  const answers = await followAnswers(context, CANARY);
 
   await openDetail(other, task.id, task.name);
 
@@ -189,7 +128,7 @@ test("標記員: sent back to the task list, refused by both endpoints, and noth
   const annotator: TestAccount = member("試標隔離標記員");
   setTaskMember(task.id, annotator, { role: "annotator", status: "active" });
   const { context, page: other } = await signedInDevice(browser, annotator, { viewport: DESKTOP });
-  const answers = await followAnswers(context);
+  const answers = await followAnswers(context, CANARY);
 
   await other.goto(detailHref(task.id));
 
@@ -215,7 +154,7 @@ test("沒有角色的人: the not-found screen, and the same 404 from both endpo
   const { context, page: other } = await signedInDevice(browser, member("路過的人"), {
     viewport: DESKTOP,
   });
-  const answers = await followAnswers(context);
+  const answers = await followAnswers(context, CANARY);
 
   await other.goto(detailHref(task.id));
 

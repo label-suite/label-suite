@@ -29,9 +29,9 @@ for them. Like the backend, it stores only each code's hash.
 
 ``--record-count`` declares how many records the dataset has, which is what gives a task
 the stand-in dataset; without it a task has none, as before. Trial rounds are published
-through the real API; ``finish-round``, ``close-cycle`` and ``set-pool`` write only what
-nothing can do yet (trial-rounds design D9): ending the latest round with its IAA status,
-going back to draft (both until #1147), and a pool the settings API refuses to leave empty.
+and closed through the real API; ``finish-round`` and ``set-pool`` write only what nothing
+can do yet (trial-rounds design D9): ending the latest round with its IAA status, until
+reviews can be finalized (#781), and a pool the settings API refuses to leave empty.
 The IAA values ``finish-round`` stores, one per output type of the cycle's configuration,
 are made-up numbers. ``submit-work`` and ``exclude-work`` write only slots of the run the
 task is on now (task-lifecycle system-design, test data): the first few as submitted with a
@@ -77,7 +77,7 @@ def _refuse_other_databases() -> None:
 # Before the imports below, so a refused run loads neither the backend nor a database driver.
 _refuse_other_databases()
 
-from sqlalchemy import ColumnElement, and_, delete, func, select, update
+from sqlalchemy import ColumnElement, and_, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.audit import AuditEvent
@@ -530,29 +530,6 @@ async def _exclude_work(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"id": args.task, "excluded": len(slots)}
 
 
-async def _close_cycle(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Close the current cycle; the task points at none and is a draft again."""
-    task = await _task(db, args.task)
-    if task.current_run_cycle_id is None:
-        raise SystemExit(f"no open cycle in task: {args.task}")
-    now = datetime.now(UTC)
-    await db.execute(
-        update(TaskRunCycle)
-        .where(TaskRunCycle.id == task.current_run_cycle_id)
-        .values(closed_at=now, close_reason="rejected")
-    )
-    task.current_run_cycle_id = None
-    task.status = "draft"
-    task.updated_at = now
-    await db.commit()
-    closed = await db.scalar(
-        select(func.count())
-        .select_from(TaskRunCycle)
-        .where(TaskRunCycle.task_id == task.id, TaskRunCycle.closed_at.is_not(None))
-    )
-    return {"id": args.task, "closedCycles": closed}
-
-
 async def _set_pool(db: AsyncSession, args: argparse.Namespace) -> object:
     """Store the sample count, the declared record count, or both, bypassing the save rules."""
     if args.sampling_value is None and args.record_count is None:
@@ -662,9 +639,6 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     )
     exclude.add_argument("--task", required=True, help="the task's id")
     exclude.set_defaults(run=_exclude_work)
-    close = commands.add_parser("close-cycle", help="close the current cycle, back to draft")
-    close.add_argument("--task", required=True, help="the task's id")
-    close.set_defaults(run=_close_cycle)
     pool = commands.add_parser("set-pool", help="store the sample count and the record count")
     pool.add_argument("--task", required=True, help="the task's id")
     pool.add_argument("--sampling-value", type=int)

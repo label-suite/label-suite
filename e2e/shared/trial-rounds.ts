@@ -1,10 +1,10 @@
 /**
  * Tasks with trial rounds (trial-rounds design D9). A round is always really
- * published, through the API with the project leader's session; the backend
- * runs with the stand-in dataset. Only what nothing can do yet is written into
- * the database by shared/task_db.py: ending a round with its IAA status and
- * going back to draft (both until #1147), and a pool the settings API would
- * refuse to leave empty. The revision notes are made up on purpose and hold no
+ * published and sent back to draft, through the API with the project leader's
+ * session; the backend runs with the stand-in dataset. Only what nothing can do
+ * yet is written into the database by shared/task_db.py: submitting and
+ * excluding work, ending a round with its IAA status (until #781), and a pool
+ * the settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
  * ground-truth answer (Hard Rule 6). The overview's type is the generated
  * contract's, imported as a type only, so nothing of the frontend is loaded.
  */
@@ -209,9 +209,19 @@ export function excludeWork(taskId: string): void {
   runHelper(["exclude-work", "--task", taskId]);
 }
 
-/** Closes the current cycle; the task is a draft again and keeps its rounds. */
-export function closeCycle(taskId: string): void {
-  runHelper(["close-cycle", "--task", taskId]);
+/**
+ * Sends the task back to draft through the API, for `reason` or for none; it has
+ * to wait for the IAA confirmation. Its rounds are kept.
+ */
+export async function closeCycle(page: Page, taskId: string, reason = ""): Promise<void> {
+  const { currentCycleNo, currentRoundNo } = await readOverview(page, taskId);
+  await write(
+    page,
+    "POST",
+    `/api/v1/tasks/${taskId}/task-cycle-closures`,
+    { kind: "returned_to_draft", cycleNo: currentCycleNo, roundNo: currentRoundNo, reason },
+    201,
+  );
 }
 
 /** Stores the sample count or the record count, even one that leaves no official pool. */
