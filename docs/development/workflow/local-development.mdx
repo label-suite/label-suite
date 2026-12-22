@@ -134,6 +134,8 @@ Lite 層不必做第 2、4 步。
 - 遷移認得出每一輪都是替身產生的才會清；有認不出來的回合，或正式層有任何回合時，升級會停下並說明原因，什麼都不改。
 - 在 [#1200](https://github.com/label-suite/label-suite/issues/1200) 之前從畫面建立的任務沒有資料集，不能發布。
 
+升級停下時，`up` 會失敗並說 `migrate` 容器以結束碼 1 結束，後端與前端不會啟動；原因在 `docker compose -f docker-compose.prod.yml logs migrate`，訊息開頭是 `there are N publication cycle(s), which cannot come from the stand-in dataset on PostgreSQL`（正式層），或 `N of M publication cycle(s) were not made by the stand-in dataset`（Lite 層）。遷移在動任何資料之前就停了，資料庫還在升級前的版本。照 [§回滾](#回滾還原升級前的備份) 還原備份，再回報維護者；不要自己刪回合。
+
 ### 備份指令
 
 在 `.env` 所在的目錄執行；`backup/` 換成你放備份的位置：
