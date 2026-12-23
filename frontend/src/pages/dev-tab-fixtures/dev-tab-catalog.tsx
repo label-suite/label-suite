@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+import { ITEM_LIST_HREF } from "./fixture-items";
 import {
   FIXTURE_TASKS,
   hideFixtureName,
@@ -135,6 +136,7 @@ export function DevTabCatalog() {
           ))}
           <Link to="/dev/tabs/task-new">{t("catalog.taskNew")}</Link>
           <Link to="/dev/tabs/analysis-list">{t("catalog.analysisList")}</Link>
+          <Link to={ITEM_LIST_HREF}>{t("pageName.itemList")}</Link>
         </div>
       </section>
       <section className="flex flex-col gap-(--space-sm)">

@@ -15,6 +15,7 @@ import {
 } from "@/components/app-shell/workspace-tab-ids";
 import {
   TAB_CAP,
+  clearFresh,
   commitWorkspaceTabs,
   getWorkspaceTabsSnapshot,
   rememberScroll,
@@ -62,7 +63,7 @@ export interface TabEffectsOptions {
 export interface TabEffects {
   /** The URL the tab layer itself navigated to last; consumed by the next judgement. */
   expectedUrl: { current: string | null };
-  /** Commits `next`, remembering the scroll of the tab being left. */
+  /** Commits `next`; a tab being left keeps its scroll and is no longer just opened. */
   commit: (next: WorkspaceTabsState) => void;
   /** Replace-navigates to `url` as the tab layer. */
   go: (url: string | null) => void;
@@ -111,11 +112,11 @@ export function useTabEffects({ closeOverlays, liveScrollY }: TabEffectsOptions)
     (next: WorkspaceTabsState) => {
       const { state } = getWorkspaceTabsSnapshot();
       const leaving = state.activeId;
-      const withScroll =
+      const left =
         leaving !== null && next.activeId !== leaving
-          ? rememberScroll(next, leaving, liveScrollY.current)
+          ? clearFresh(rememberScroll(next, leaving, liveScrollY.current), leaving)
           : next;
-      if (withScroll !== state) commitWorkspaceTabs(withScroll);
+      if (left !== state) commitWorkspaceTabs(left);
     },
     [liveScrollY],
   );

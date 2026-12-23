@@ -60,11 +60,29 @@ export interface ChipTitle {
 }
 
 /**
+ * A query parameter that tells two locations apart: a name alone compares the
+ * value as it is; with `values`, a value that is absent, empty or not listed
+ * counts as `default` (workspace-tab-content design D2). It decides which tab
+ * a location belongs to, never what the user may see.
+ */
+export type IdentityParam =
+  | string
+  | {
+      /** The query parameter's name. */
+      name: string;
+      /** The values it may have. */
+      values: readonly string[];
+      /** The one of `values` that any other value counts as. */
+      default: string;
+    };
+
+/**
  * How two locations are told apart: by the whole view state (path plus the
  * sorted, non-empty query), one per kind, or by the path plus the named
- * query parameters.
+ * query parameters. With `params`, every other parameter is the page's
+ * content: changing it keeps the tab and its page.
  */
-export type IdentityRule = "viewState" | "single" | { params: readonly string[] };
+export type IdentityRule = "viewState" | "single" | { params: readonly IdentityParam[] };
 
 /** Where the task id is: a route parameter (a string) or a query parameter. */
 export type TaskIdParam = string | { query: string };
@@ -157,12 +175,27 @@ function readTitle(value: unknown): string | ChipTitle | null {
   return chip === null ? null : { chip, kindNameKey: value.kindNameKey };
 }
 
+function readIdentityParam(value: unknown): IdentityParam | null {
+  if (isText(value)) return value;
+  if (!isRecord(value) || !isText(value.name) || !Array.isArray(value.values)) return null;
+  const listed: unknown[] = value.values;
+  const values = listed.filter(isText);
+  const fallback = values.find((each) => each === value.default);
+  if (values.length !== listed.length || fallback === undefined) return null;
+  return { name: value.name, values, default: fallback };
+}
+
 /** An identity rule read from untyped data, or null when it is not one. */
 export function readIdentity(value: unknown): IdentityRule | null {
   if (value === "viewState" || value === "single") return value;
   if (!isRecord(value) || !Array.isArray(value.params)) return null;
-  const params: unknown[] = value.params;
-  return params.every(isText) ? { params: params.filter(isText) } : null;
+  const params: IdentityParam[] = [];
+  for (const each of value.params) {
+    const param = readIdentityParam(each);
+    if (param === null) return null;
+    params.push(param);
+  }
+  return { params };
 }
 
 /** One handle's declaration, or null when it has none or it is not valid. */
