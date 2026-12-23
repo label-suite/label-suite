@@ -1262,7 +1262,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- |
 | 標記作業狀態 | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) | 明寫**推導值不另存**；由排除、紀錄與受派者依序判定 |
 | 審核單位的狀態 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位) | 明寫**推導而非寫入，判定式恰五句** |
-| 完成率、清單筆數、尚未提交的樣本數 | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) | 每次讀取重算；標記員的前兩個只算自己受派、沒有被排除的名額 |
+| 完成率、清單筆數、尚未提交的樣本數 | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) | 每次讀取重算；標記員的前兩個只算自己受派、沒有被排除的名額，完成率四捨五入到小數一位，還沒全部送出時最多 99.9 |
 | 最新 IAA、品質旗標 | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) | 擁有者是 05-02，這一頁唯讀 |
 
 ---
@@ -1629,7 +1629,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- |
 | 上線時長、工作時長 | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) | 見上方警示框 |
 | 標記／審核／仲裁筆數 | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) | 從紀錄數出來；**三欄分開**，角色用不到的顯示 `—` |
-| 今日完成筆數、平均速度 | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) | 每次讀取重算；**與儀表板同源**；「今日」從台北時間 00:00 起，看 `annotation_record.submitted_at` |
+| 今日完成筆數、平均速度 | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) | 每次讀取重算；**與儀表板同源**；「今日」從台北時間 00:00 起，看 `annotation_record.submitted_at`（第一次送出的時間） |
 | 日報投影 | — | 規格沒有定義日報；原始字典的 `WorkLogEntry` 是唯讀投影，**不另建表** |
 
 ---
