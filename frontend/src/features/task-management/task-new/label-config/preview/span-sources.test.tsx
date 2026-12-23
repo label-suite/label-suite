@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { plainClasses } from "@/test/plain-classes";
 
-import type { SpanRange } from "../span-rules";
+import type { SpanRange } from "@/components/answer-controls/span-rules";
 import type { SourceItem } from "./preview-source";
 import { dragAcross, dragSelect } from "./span-previews.test-helper";
 import { SpanSources } from "./span-sources";

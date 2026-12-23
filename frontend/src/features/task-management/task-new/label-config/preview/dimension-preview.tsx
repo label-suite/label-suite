@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ColorDot } from "@/components/ui/color-dot";
 import { EmptyCompact } from "@/components/ui/empty";
 
-import { regressionColor } from "../entity-palette";
+import { regressionColor } from "@/components/answer-controls/entity-palette";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { prefilledNumbers } from "./prefill-values";
 import { RegressionSlider } from "./regression-slider";

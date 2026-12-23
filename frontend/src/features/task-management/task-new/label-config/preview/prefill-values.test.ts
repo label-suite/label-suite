@@ -5,8 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PrefillSegment, PrefillValue } from "../../dataset/prefill-scan";
-import { prefilledSpans } from "./prefill-values";
-import { prefilledTriples } from "./relation-triples";
+import { prefilledSpans, prefilledTriples } from "./prefill-values";
 
 const position = (segment: PrefillSegment, start: number, end: number) => ({ segment, start, end });
 

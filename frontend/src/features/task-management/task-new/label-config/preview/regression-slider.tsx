@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 
 import { nearestStop, neighbourStop } from "../dimension-range";
-import { cssVar } from "./css-vars";
+import { cssVar } from "@/components/answer-controls/css-vars";
 
 /** Props of {@link RegressionSlider}. */
 export interface RegressionSliderProps {
@@ -99,7 +99,7 @@ export function RegressionSlider({
   color,
   initial = null,
 }: RegressionSliderProps) {
-  const { t } = useTranslation("taskNew");
+  const { t } = useTranslation("answerControls");
   const slider = useSliderValue(min, max, step, initial);
   const share = (slider.value - min) / (max - min);
 
@@ -135,7 +135,7 @@ export function RegressionSlider({
       </div>
       <Input
         type="number"
-        aria-label={t("labelConfig.preview.valueInput", { name })}
+        aria-label={t("valueInput", { name })}
         min={min}
         max={max}
         step="any"

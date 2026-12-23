@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ColorDot } from "@/components/ui/color-dot";
 import { Input } from "@/components/ui/input";
 
-import { paintColor, paletteColor } from "../entity-palette";
+import { paintColor, paletteColor } from "@/components/answer-controls/entity-palette";
 import {
   describedProps,
   errorIdOf,

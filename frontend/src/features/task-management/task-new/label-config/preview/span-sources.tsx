@@ -1,6 +1,6 @@
 import { SegmentBlock } from "@/components/sample-content/segment-block";
 
-import type { SpanRange } from "../span-rules";
+import type { SpanRange } from "@/components/answer-controls/span-rules";
 import type { SourceItem } from "./preview-source";
 import { OmittedSource } from "./span-parts";
 import { SpanText, type TextHighlight, type TextMark } from "./span-text";

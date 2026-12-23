@@ -3,8 +3,10 @@
  * spec task-label-config 「從資料集帶入預設值」), read by shape only (Hard
  * Rule 5). A value of another shape, or none, starts the preview empty.
  */
+import type { Triple } from "@/components/answer-controls/relation-triples";
+import type { SpanRange } from "@/components/answer-controls/span-rules";
+
 import type { PrefillPosition, PrefillValue } from "../../dataset/prefill-scan";
-import type { SpanRange } from "../span-rules";
 
 /** One prefilled span: a range and its label. */
 export interface PrefilledSpan extends SpanRange {
@@ -59,4 +61,18 @@ export function prefilledNumbers(value: PrefillValue | null | undefined): {
     single: value?.shape === "number" ? value.value : null,
     byName: new Map(value?.shape === "number_map" ? value.value : []),
   };
+}
+
+/** The triples a prefilled value brings; none for any other shape. */
+export function prefilledTriples(value: PrefillValue | null | undefined): Triple[] {
+  if (value?.shape !== "triples") return [];
+  return value.value.map((triple) => ({
+    e1: { ...prefilledRange(triple.e1), text: triple.e1.text },
+    rel: {
+      text: triple.rel.text,
+      position: triple.rel.position === null ? null : prefilledRange(triple.rel.position),
+    },
+    e2: { ...prefilledRange(triple.e2), text: triple.e2.text },
+    type: triple.relationType,
+  }));
 }

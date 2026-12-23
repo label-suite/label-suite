@@ -6,7 +6,7 @@
  * theme's lighter set applies; any other colour is painted as stored. The
  * light values are read from data-palette.css itself, its only home.
  */
-import palette from "../../../../../../design/system/tokens/data-palette.css?raw";
+import palette from "../../../../design/system/tokens/data-palette.css?raw";
 
 /** The light `--data-entity-N` values, in order. */
 function lightEntityColors(source: string): string[] {

@@ -15,8 +15,8 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
-import { cssVar } from "./css-vars";
-import { TaxonomySelectedTag } from "./taxonomy-selected-tag";
+import { cssVar } from "@/components/answer-controls/css-vars";
+import { TaxonomySelectedTag } from "@/components/answer-controls/taxonomy-selected-tag";
 
 /** At or below this width the panel is a sheet on the window's bottom (task-new.html:192). */
 const PHONE_QUERY = "(max-width: 480px)";
@@ -89,10 +89,10 @@ interface SelectorOptionsProps extends Pick<TaxonomySelectorProps, "selected" | 
 
 /** The flat list: one checkbox per node, indented by level, named by its full path. */
 function SelectorOptions({ nodes, selected, onToggle, full }: SelectorOptionsProps) {
-  const { t } = useTranslation("taskNew");
-  if (nodes.length === 0) return <EmptyCompact>{t("labelConfig.selector.noMatch")}</EmptyCompact>;
+  const { t } = useTranslation("answerControls");
+  if (nodes.length === 0) return <EmptyCompact>{t("selector.noMatch")}</EmptyCompact>;
   return (
-    <div role="group" aria-label={t("labelConfig.selector.options")} className="flex flex-col">
+    <div role="group" aria-label={t("selector.options")} className="flex flex-col">
       {nodes.map((node) => {
         const checked = selected.includes(node.id);
         const disabled = full && !checked;
@@ -137,7 +137,7 @@ interface SelectorPanelProps extends SelectorOptionsProps {
 
 /** The panel: a fixed title, close button and search over the list; a handle on a phone. */
 function SelectorPanel({ query, onQuery, sheet, ...options }: SelectorPanelProps) {
-  const { t } = useTranslation("taskNew");
+  const { t } = useTranslation("answerControls");
   return (
     <>
       <div className="flex flex-col gap-(--space-sm) border-b border-border p-(--space-sm)">
@@ -150,7 +150,7 @@ function SelectorPanel({ query, onQuery, sheet, ...options }: SelectorPanelProps
         ) : null}
         <div className="flex items-center justify-between">
           <span className="text-(length:--text-caption) font-bold text-foreground">
-            {t("labelConfig.selector.title")}
+            {t("selector.title")}
           </span>
           <PopoverClose asChild>
             <Button
@@ -158,7 +158,7 @@ function SelectorPanel({ query, onQuery, sheet, ...options }: SelectorPanelProps
               variant="neutral-outline"
               size="xs"
               className="size-7 p-0"
-              aria-label={t("labelConfig.selector.close")}
+              aria-label={t("selector.close")}
             >
               <X aria-hidden="true" />
             </Button>
@@ -167,8 +167,8 @@ function SelectorPanel({ query, onQuery, sheet, ...options }: SelectorPanelProps
         <Input
           type="search"
           value={query}
-          aria-label={t("labelConfig.selector.search")}
-          placeholder={t("labelConfig.selector.search")}
+          aria-label={t("selector.search")}
+          placeholder={t("selector.search")}
           className="h-8"
           onChange={(event) => {
             onQuery(event.target.value);
@@ -252,7 +252,7 @@ function SheetAnchor() {
  */
 export function TaxonomySelector(props: TaxonomySelectorProps) {
   const { nodes, selected, onToggle, limit, errors, label } = props;
-  const { t } = useTranslation("taskNew");
+  const { t } = useTranslation("answerControls");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [said, setSaid] = useState("");
@@ -264,9 +264,7 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
     const removing = chosen.includes(id);
     const count = chosen.length + (removing ? -1 : 1);
     const name = byId.get(id)?.name ?? id;
-    setSaid(
-      t(removing ? "labelConfig.selector.removed" : "labelConfig.selector.added", { name, count }),
-    );
+    setSaid(t(removing ? "selector.removed" : "selector.added", { name, count }));
     onToggle(id);
   };
   return (
@@ -294,15 +292,15 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
             className="flex h-9 w-full items-center justify-between rounded-(--radius-md) border border-input bg-card px-3 text-left text-(length:--text-meta) text-foreground outline-none hover:border-primary focus-visible:border-primary"
           >
             {chosen.length === 0
-              ? t("labelConfig.selector.trigger")
-              : t("labelConfig.selector.triggerCount", { count: chosen.length })}
+              ? t("selector.trigger")
+              : t("selector.triggerCount", { count: chosen.length })}
             <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />
           </button>
         </PopoverTrigger>
         {phone ? <SheetAnchor /> : null}
         <PopoverContent
           role="dialog"
-          aria-label={`${label} ${t("labelConfig.selector.title")}`}
+          aria-label={`${label} ${t("selector.title")}`}
           {...placement(phone)}
         >
           <SelectorPanel
@@ -323,7 +321,7 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
         errors={errors}
         hint={
           limit > 0 && limit > nodes.length
-            ? t("labelConfig.selector.overLimit", { max: limit, count: nodes.length })
+            ? t("selector.overLimit", { max: limit, count: nodes.length })
             : null
         }
       />

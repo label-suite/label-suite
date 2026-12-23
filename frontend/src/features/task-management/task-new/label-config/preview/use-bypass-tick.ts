@@ -1,16 +1,6 @@
 import { useId, useState } from "react";
 
-/** One 「無法判定」 tick's state (design D8): trial state, never written to the settings. */
-export interface BypassTickState {
-  /** The tick is on (and the switch too). */
-  on: boolean;
-  /** Grows at each press, so the area it disables starts over. */
-  version: number;
-  /** The id of the area it disables. */
-  id: string;
-  /** Press the tick. */
-  onToggle: () => void;
-}
+import type { BypassTickState } from "@/components/answer-controls/bypass-region";
 
 /**
  * A 「無法判定」 tick: pressing it starts its area over (cleared when on, as on

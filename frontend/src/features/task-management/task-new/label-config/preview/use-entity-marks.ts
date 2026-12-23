@@ -2,7 +2,7 @@
 import { useState } from "react";
 
 import { snapSelection } from "../snap-selection";
-import { sameRange, type SpanRange } from "../span-rules";
+import { sameRange, type SpanRange } from "@/components/answer-controls/span-rules";
 import { type SourceItem, textOf } from "./preview-source";
 
 /** One trial entity: a range and its type. */

@@ -18,7 +18,7 @@ import type {
   PrefillRange,
   PrefillTreeNode,
 } from "../../dataset/prefill-scan";
-import { paletteColor } from "../entity-palette";
+import { paletteColor } from "@/components/answer-controls/entity-palette";
 
 /** One seeded setting. */
 export interface Seed {

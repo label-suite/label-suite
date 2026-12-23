@@ -24,7 +24,7 @@ function limitOf(props: OutputPreviewProps): number {
  * the lines below the trigger (S158, S159, E4).
  */
 export function MultiLabelPreview(props: OutputPreviewProps) {
-  const { t } = useTranslation("taskNew");
+  const { t: tc } = useTranslation("answerControls");
   const message = useDataProblemMessage();
   const errors = (props.prefill?.problems ?? []).map(message);
   const [selected, setSelected] = useState<readonly string[]>(() =>
@@ -39,7 +39,7 @@ export function MultiLabelPreview(props: OutputPreviewProps) {
       selected={live}
       limit={limitOf(props)}
       errors={errors}
-      label={props.type.name || t("labelConfig.selector.title")}
+      label={props.type.name || tc("selector.title")}
       onToggle={(id) => {
         setSelected(live.includes(id) ? live.filter((item) => item !== id) : [...live, id]);
       }}

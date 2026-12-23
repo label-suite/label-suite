@@ -1,8 +1,5 @@
-/** The relation previews' triples and slots, and what they read from the settings and the prefill. */
-import type { PrefillValue } from "../../dataset/prefill-scan";
-import { sameRange, type SpanRange } from "../span-rules";
-import type { OutputPreviewProps } from "./output-preview-props";
-import { prefilledRange } from "./prefill-values";
+/** A relation control's triples and slots. */
+import { sameRange, type SpanRange } from "./span-rules";
 
 /** A piece of the text: what it says and where. */
 export interface TextSlot extends SpanRange {
@@ -28,20 +25,6 @@ export interface Triple {
   e2: TextSlot;
   /** Its semantic type; null when none is chosen. */
   type: string | null;
-}
-
-/** The triples a prefilled value brings; none for any other shape. */
-export function prefilledTriples(value: PrefillValue | null | undefined): Triple[] {
-  if (value?.shape !== "triples") return [];
-  return value.value.map((triple) => ({
-    e1: { ...prefilledRange(triple.e1), text: triple.e1.text },
-    rel: {
-      text: triple.rel.text,
-      position: triple.rel.position === null ? null : prefilledRange(triple.rel.position),
-    },
-    e2: { ...prefilledRange(triple.e2), text: triple.e2.text },
-    type: triple.relationType,
-  }));
 }
 
 /** A slot's text with its place apart. */
@@ -74,13 +57,6 @@ export function slotLabel(slot: TextSlot, itemNames: readonly (string | null)[])
 
 /** How an argument slot takes the selection: the entity it names, or null when it names none. */
 export type ResolveEntity = (selection: TextSlot) => TextSlot | null;
-
-/** The semantic types: the declaration's tag list field. */
-export function relationTypesOf(props: OutputPreviewProps): string[] {
-  const key = props.type.declaration.fields.find((field) => field.kind === "tag_list")?.key;
-  const value = key === undefined ? undefined : props.type.settings[key];
-  return Array.isArray(value) ? value.filter((tag): tag is string => typeof tag === "string") : [];
-}
 
 /**
  * The entity a selection names: the one at the same place, else the first

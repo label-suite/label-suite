@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { plainClasses } from "@/test/plain-classes";
 
 import { MarkedSpanList, type MarkedSpan } from "./marked-span-list";
-import { expectPreviewTitle, gapAround } from "./span-previews.test-helper";
+import { expectPreviewTitle, gapAround } from "./answer-controls.test-helper";
 
 const SPANS: MarkedSpan[] = [
   { label: "ORG", text: "台積電", start: 0, end: 3, color: "var(--data-entity-1)" },

@@ -15,7 +15,7 @@ export interface TaxonomySelectedTagProps {
 
 /** One selected label as a pill: the node's name and a remove button (ui-design §階層選擇器 第 1 條). */
 export function TaxonomySelectedTag({ name, path, onRemove }: TaxonomySelectedTagProps) {
-  const { t } = useTranslation("taskNew");
+  const { t } = useTranslation("answerControls");
   return (
     <span
       data-testid="taxonomy-selected-path"
@@ -27,7 +27,7 @@ export function TaxonomySelectedTag({ name, path, onRemove }: TaxonomySelectedTa
         variant="ghost"
         size="xs"
         className="size-5 rounded-full p-0"
-        aria-label={t("labelConfig.selector.remove", { path })}
+        aria-label={t("selector.remove", { path })}
         onClick={onRemove}
       >
         <X aria-hidden="true" className="size-3" />

@@ -61,7 +61,7 @@ function Position({ span }: { span: MarkedSpan }) {
  * name and position take a second line.
  */
 export function MarkedSpanList({ title, spans, onDelete }: MarkedSpanListProps) {
-  const { t } = useTranslation("taskNew");
+  const { t } = useTranslation("answerControls");
   if (spans.length === 0) return null;
   const named = spans.some((span) => (span.itemName ?? null) !== null);
   return (
@@ -101,7 +101,7 @@ export function MarkedSpanList({ title, spans, onDelete }: MarkedSpanListProps) 
                 onDelete(index);
               }}
             >
-              {t("labelConfig.preview.delete")}
+              {t("delete")}
             </Button>
           </li>
         ))}
