@@ -17,6 +17,8 @@
  */
 import { isApiError } from "./api-error";
 import { createSessionRefresh } from "./generated/label-suite";
+import { noteSessionEnd } from "./session-end";
+import { knownSession } from "./session-watch";
 
 /** How long to wait after a refresh conflict before resending (design D7: 300 ms). */
 export const REFRESH_CONFLICT_WAIT_MS = 300;
@@ -35,7 +37,7 @@ export function isAuthRequired(error: unknown): boolean {
 }
 
 /** True for the refresh's `409 ACCOUNT_REFRESH_CONFLICT`. */
-function isRefreshConflict(error: unknown): boolean {
+export function isRefreshConflict(error: unknown): boolean {
   return (
     isApiError(error) &&
     error.kind === "http" &&
@@ -46,16 +48,20 @@ function isRefreshConflict(error: unknown): boolean {
 
 /**
  * Starts the refresh, or joins the one already in flight. Resolves when the
- * backend has set new cookies; rejects with the refresh's ApiError. The
- * refresh request itself never starts another refresh.
+ * backend has set new cookies; rejects with the refresh's ApiError, once the
+ * reason it gives is kept for the sign-in page. The refresh request itself
+ * never starts another refresh.
  */
 export function refreshSession(): Promise<void> {
-  inFlight ??= createSessionRefresh({}, { skipSessionRefresh: true }).then(
+  if (inFlight !== null) return inFlight;
+  const asked = knownSession();
+  inFlight = createSessionRefresh({}, { skipSessionRefresh: true }).then(
     () => {
       inFlight = null;
     },
     (error: unknown) => {
       inFlight = null;
+      noteSessionEnd(asked, error);
       throw error;
     },
   );

@@ -11,13 +11,26 @@ import { server } from "@/test/msw-server";
 import { accountErrorResponse, sessionCreatedResponse } from "@/test/session-fixtures";
 
 import { apiFetch } from "./mutator";
-import { currentSessionValue, rememberSession, watchSessionWith } from "./session-watch";
+import {
+  ASK_LIMIT_MS,
+  currentSessionValue,
+  isLeaving,
+  isUnanswered,
+  knownSession,
+  leaveSession,
+  mayHandOver,
+  rememberSession,
+  sessionStands,
+  watchSessionWith,
+} from "./session-watch";
 
 const URL = "/api/v1/samples";
 
 let cookie = "";
 let stop: () => void = () => undefined;
 const ask = vi.fn<() => Promise<boolean>>();
+/** Resolves once the screen shows what the session is now. */
+const redrawn = vi.fn<() => Promise<void>>();
 /** The CSRF header of every request that reached the platform. */
 let sent: (string | null)[] = [];
 let answer: () => Response | Promise<Response>;
@@ -30,7 +43,8 @@ beforeEach(() => {
   vi.spyOn(document, "cookie", "get").mockImplementation(() => cookie);
   rememberSession(currentSessionValue());
   ask.mockReset().mockResolvedValue(true);
-  stop = watchSessionWith(ask);
+  redrawn.mockReset().mockResolvedValue(undefined);
+  stop = watchSessionWith(ask, redrawn);
   sent = [];
   answer = () => sessionCreatedResponse();
   server.use(
@@ -44,6 +58,7 @@ beforeEach(() => {
 afterEach(() => {
   stop();
   rememberSession(null);
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -127,5 +142,128 @@ describe("an answer after somebody signed in elsewhere", () => {
 
     await expect(request()).rejects.toMatchObject({ kind: "http", status: 403 });
     expect(ask).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the session a request was sent in", () => {
+  it("stands while it is the one known and nobody is leaving it", () => {
+    expect(knownSession()).toBe("one");
+    expect(sessionStands("one")).toBe(true);
+    expect(sessionStands(null)).toBe(false);
+    expect(sessionStands("earlier")).toBe(false);
+
+    rememberSession(null);
+    expect(sessionStands("one")).toBe(false);
+    expect(sessionStands(null)).toBe(false);
+  });
+
+  it("is being left from the press of the sign-out button on, also once it is over", () => {
+    rememberSession("leaving");
+    expect(isLeaving("leaving")).toBe(false);
+
+    leaveSession();
+    expect(sessionStands("leaving")).toBe(false);
+    rememberSession(null);
+    leaveSession();
+    expect(isLeaving("leaving")).toBe(true);
+
+    // The next sign-in has a value of its own.
+    rememberSession("next");
+    expect(isLeaving("next")).toBe(false);
+    expect(isLeaving(null)).toBe(false);
+    expect(sessionStands("next")).toBe(true);
+  });
+});
+
+describe("before a failure is handed over", () => {
+  /** Whether the promise has settled by now. */
+  async function settled(promise: Promise<unknown>): Promise<boolean> {
+    let done = false;
+    void promise.then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(0);
+    return done;
+  }
+
+  it("asks nothing for a request of nobody or of an earlier session", async () => {
+    await expect(mayHandOver(null)).resolves.toBe(true);
+    await expect(mayHandOver("earlier")).resolves.toBe(true);
+
+    expect(ask).not.toHaveBeenCalled();
+    expect(redrawn).not.toHaveBeenCalled();
+    expect(isUnanswered()).toBe(false);
+  });
+
+  it("hands it over while the same account is signed in", async () => {
+    ask.mockImplementation(() => {
+      rememberSession("one");
+      return Promise.resolve(true);
+    });
+
+    await expect(mayHandOver("one")).resolves.toBe(true);
+
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(redrawn).not.toHaveBeenCalled();
+    expect(isUnanswered()).toBe(false);
+  });
+
+  it("waits for the screen once the session is over, whoever found out", async () => {
+    vi.useFakeTimers();
+    let draw: () => void = () => undefined;
+    redrawn.mockImplementation(() => new Promise((resolve) => (draw = resolve)));
+    ask.mockImplementation(() => {
+      rememberSession(null);
+      return Promise.resolve(false);
+    });
+
+    const first = mayHandOver("one");
+    expect(await settled(first)).toBe(false);
+    draw();
+    await expect(first).resolves.toBe(true);
+
+    const second = mayHandOver("one");
+    expect(await settled(second)).toBe(false);
+    draw();
+    await expect(second).resolves.toBe(true);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not hand it over to another account", async () => {
+    ask.mockImplementation(() => {
+      rememberSession("two");
+      return Promise.resolve(false);
+    });
+
+    await expect(mayHandOver("one")).resolves.toBe(false);
+  });
+
+  it.each([
+    ["not answered", () => Promise.resolve(true)],
+    ["cancelled", () => Promise.resolve(false)],
+    ["failed", () => Promise.reject(new Error("offline"))],
+  ])("hands it over when the question was %s, and remembers that", async (_, reply) => {
+    ask.mockImplementation(reply);
+
+    await expect(mayHandOver("one")).resolves.toBe(true);
+
+    expect(knownSession()).toBe("one");
+    expect(isUnanswered()).toBe(true);
+    rememberSession("one");
+    expect(isUnanswered()).toBe(false);
+  });
+
+  it.each(["the question", "the screen"])("waits for %s 15 seconds at most", async (slow) => {
+    vi.useFakeTimers();
+    if (slow === "the question") ask.mockReturnValue(new Promise(() => undefined));
+    else {
+      rememberSession(null);
+      redrawn.mockReturnValue(new Promise(() => undefined));
+    }
+
+    const waiting = mayHandOver("one");
+    await vi.advanceTimersByTimeAsync(ASK_LIMIT_MS - 1);
+    expect(await settled(waiting)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(waiting).resolves.toBe(true);
+    expect(ASK_LIMIT_MS).toBe(15_000);
   });
 });
