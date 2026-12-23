@@ -276,6 +276,7 @@
     "help": "Help: {{field}}",
     "enabled": "Enabled",
     "disabled": "Disabled",
+    "bypassFixed": "Always allowed for this output type: a text may have nothing to mark, and annotators still need a way to submit.",
     "dimension": {
       "name": "Dimension name",
       "min": "Min value",

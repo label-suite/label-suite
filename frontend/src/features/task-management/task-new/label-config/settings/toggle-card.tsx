@@ -12,7 +12,13 @@ import { errorIdOf, FIELD_ERROR_TEST_ID, invalidProps, type FieldEditorProps } f
  * prototype's `.schema-toggle-card`): the whole card is the label, with the
  * name and its state word on the left and the switch on the right; when on,
  * the card turns the primary soft fill with a primary 38% border (the
- * primary border colour in dark), as `.schema-toggle-card.is-on` does. The state word describes the switch.
+ * primary border colour in dark), as `.schema-toggle-card.is-on` does. The
+ * state word describes the switch.
+ *
+ * A switch the platform keeps on (`alwaysOn`, spec 03-02 S273) is on and
+ * faded, and nothing the card takes changes it. It is `aria-disabled`, not
+ * `disabled`, so Tab still reaches it and the sentence below, outside the
+ * label so it stays out of the name, is read as the reason.
  */
 export function ToggleCard({
   field,
@@ -23,7 +29,8 @@ export function ToggleCard({
 }: FieldEditorProps<BooleanField>) {
   const { t } = useTranslation("taskNew");
   const id = `${outputType}-${field.key}`;
-  const on = settings[field.key] === true;
+  const fixed = field.alwaysOn;
+  const on = fixed || settings[field.key] === true;
   const message = messageAt([field.key]);
 
   return (
@@ -32,7 +39,8 @@ export function ToggleCard({
         htmlFor={id}
         data-state={on ? "on" : "off"}
         className={cn(
-          "flex cursor-pointer items-center justify-between gap-(--space-md) rounded-(--radius-md) border border-border px-(--space-md) py-3 transition-colors duration-(--dur-fast) motion-reduce:transition-none",
+          "flex items-center justify-between gap-(--space-md) rounded-(--radius-md) border border-border px-(--space-md) py-3 transition-colors duration-(--dur-fast) motion-reduce:transition-none",
+          fixed ? "cursor-not-allowed" : "cursor-pointer",
           on ? "border-ring/38 bg-accent dark:border-primary-border" : "bg-card",
         )}
       >
@@ -51,12 +59,19 @@ export function ToggleCard({
           id={id}
           checked={on}
           aria-labelledby={`${id}-name`}
+          aria-disabled={fixed ? true : undefined}
+          className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           onCheckedChange={(checked) => {
-            onChange(field.key, checked);
+            if (!fixed) onChange(field.key, checked);
           }}
-          {...invalidProps(id, message, `${id}-state`)}
+          {...invalidProps(id, message, fixed ? `${id}-state ${id}-fixed` : `${id}-state`)}
         />
       </label>
+      {fixed ? (
+        <p id={`${id}-fixed`} className="text-(length:--text-label) text-muted-foreground">
+          {t("labelConfig.bypassFixed")}
+        </p>
+      ) : null}
       <FieldError id={errorIdOf(id)} testId={FIELD_ERROR_TEST_ID} show={message !== null}>
         {message ?? ""}
       </FieldError>

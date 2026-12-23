@@ -1,15 +1,20 @@
 /** A settings panel that keeps its own edits, for the tests. */
 import { useState } from "react";
 
+import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+
 import type { OutputSettingsValue } from "./output-config";
 import { LabelSettingsPanel } from "./settings/label-settings-panel";
 import { chosenOutputTypes, stepTwoProblems } from "./step-two-state";
 import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
 import { defaultSettings } from "./output-config";
 
-function defaults(keys: readonly string[]): Record<string, OutputSettingsValue> {
+function defaults(
+  keys: readonly string[],
+  options: TaskCreationOptionsData,
+): Record<string, OutputSettingsValue> {
   const types = new Map(
-    OPTIONS_ZH.categories.flatMap((category) =>
+    options.categories.flatMap((category) =>
       category.outputTypes.map((type) => [type.key, type] as const),
     ),
   );
@@ -29,11 +34,18 @@ export interface StatefulSettingsProps {
   initial?: Record<string, OutputSettingsValue>;
   /** Called with the values after every change. */
   onValues?: (values: Record<string, OutputSettingsValue>) => void;
+  /** The creation options; the shipped ones in Chinese when absent. */
+  options?: TaskCreationOptionsData;
 }
 
-export function StatefulSettings({ keys, initial, onValues }: StatefulSettingsProps) {
-  const [values, setValues] = useState(initial ?? defaults(keys));
-  const chosen = chosenOutputTypes(keys, OPTIONS_ZH, values);
+export function StatefulSettings({
+  keys,
+  initial,
+  onValues,
+  options = OPTIONS_ZH,
+}: StatefulSettingsProps) {
+  const [values, setValues] = useState(initial ?? defaults(keys, options));
+  const chosen = chosenOutputTypes(keys, options, values);
   const all = stepTwoProblems(chosen);
   return (
     <LabelSettingsPanel

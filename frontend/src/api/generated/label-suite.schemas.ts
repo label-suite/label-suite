@@ -333,6 +333,7 @@ export interface AnnotationTaskOptionDataPageResponse {
  * A switch.
  */
 export interface BooleanField {
+  alwaysOn: boolean;
   default: boolean;
   hint: string | null;
   key: string;

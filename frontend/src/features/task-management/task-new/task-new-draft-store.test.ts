@@ -80,6 +80,7 @@ const SETTINGS: TaskOutputSettings = {
       required: false,
       hint: null,
       default: true,
+      alwaysOn: false,
     },
   ],
   rejectedKeys: [],
@@ -1091,6 +1092,7 @@ describe("the label settings' prefill, editor and item names (#761)", () => {
         },
       },
       problem: null,
+      problems: [],
     });
 
     setOutputSetting("multi_label", "max_selections", 3);

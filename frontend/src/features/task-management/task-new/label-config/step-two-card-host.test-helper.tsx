@@ -1,6 +1,8 @@
 /** Step two's card with its own settings state and a 「下一步」 that follows the conditions. */
 import { useState } from "react";
 
+import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+
 import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
 import { defaultSettings, type OutputSettingsValue } from "./output-config";
 import { StepTwoCard } from "./step-two-card";
@@ -11,20 +13,21 @@ import { stepTwoConditions } from "./step-two-conditions";
 import { chosenOutputTypes } from "./step-two-state";
 import { taskConfigCatalog, validateTaskConfig } from "./validate-task-config";
 
-const CATALOG = taskConfigCatalog(OPTIONS_ZH);
-
 /** Props of {@link StepTwoHost}. */
 export interface StepTwoHostProps {
   /** The chosen keys, in tick order. */
   keys: readonly string[];
   /** Changes to the defaults to start with. */
   patch?: Record<string, Record<string, unknown>>;
+  /** The creation options; the shipped ones in Chinese when absent. */
+  options?: TaskCreationOptionsData;
 }
 
 /** The card and a Next button, as the page wires them. */
-export function StepTwoHost({ keys, patch = {} }: StepTwoHostProps) {
+export function StepTwoHost({ keys, patch = {}, options = OPTIONS_ZH }: StepTwoHostProps) {
+  const catalog = taskConfigCatalog(options);
   const types = new Map(
-    OPTIONS_ZH.categories.flatMap((category) =>
+    options.categories.flatMap((category) =>
       category.outputTypes.map((type) => [type.key, type] as const),
     ),
   );
@@ -38,7 +41,7 @@ export function StepTwoHost({ keys, patch = {} }: StepTwoHostProps) {
       }),
     ),
   );
-  const chosen = chosenOutputTypes(keys, OPTIONS_ZH, values);
+  const chosen = chosenOutputTypes(keys, options, values);
   const draft = {
     inputTypeKey: "single_item",
     outputTypeKeys: keys,
@@ -48,9 +51,9 @@ export function StepTwoHost({ keys, patch = {} }: StepTwoHostProps) {
   const conditions = stepTwoConditions({
     prefillReading: IDLE_PREFILL.status === "reading",
     configProblems: validateTaskConfig(
-      toConfigDocument(draft, CATALOG),
+      toConfigDocument(draft, catalog),
       { inputType: "single_item", outputTypes: keys },
-      CATALOG,
+      catalog,
     ),
     dataProblems: [],
     editorStatus: BLANK_EDITOR.status,

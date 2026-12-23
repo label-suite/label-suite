@@ -767,6 +767,10 @@
         "additionalProperties": false,
         "description": "A switch.",
         "properties": {
+          "alwaysOn": {
+            "title": "Alwayson",
+            "type": "boolean"
+          },
           "default": {
             "title": "Default",
             "type": "boolean"
@@ -806,7 +810,8 @@
           "label",
           "required",
           "hint",
-          "default"
+          "default",
+          "alwaysOn"
         ],
         "title": "BooleanField",
         "type": "object"

@@ -4,8 +4,11 @@
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
+import { i18n } from "@/lib/i18n";
+
+import { OPTIONS_EN, OPTIONS_ZH } from "../task-new-fixtures.test-helper";
 import { StepTwoHost, type StepTwoHostProps } from "./step-two-card-host.test-helper";
 
 function renderCard(props: StepTwoHostProps) {
@@ -265,4 +268,73 @@ describe("StepTwoCard", () => {
 
     expect(blocker()).toHaveTextContent("1. 多標籤：請完成所有必填欄位");
   });
+});
+
+describe("the switch for 無法判定", () => {
+  const FIXED = {
+    "zh-TW": "這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。",
+    en: "Always allowed for this output type: a text may have nothing to mark, and annotators still need a way to submit.",
+  };
+  const NAMES = {
+    "zh-TW": { name: "允許無法判定 (Bypass)", on: "已啟用", off: "已停用", tick: /^無法判定/ },
+    en: {
+      name: 'Allow "Unable to determine (Bypass)"',
+      on: "Enabled",
+      off: "Disabled",
+      tick: /^Unable to determine/,
+    },
+  };
+
+  afterEach(async () => {
+    await i18n.changeLanguage("zh-TW");
+  });
+
+  it.each(
+    ["sequence_tagging", "entity_recognition", "relation_identification"].flatMap((key) => [
+      [key, "zh-TW"] as const,
+      [key, "en"] as const,
+    ]),
+  )("[03-02-S273] cannot be turned off for %s, and says why in %s", async (key, language) => {
+    await i18n.changeLanguage(language);
+    const { user, next } = renderCard({
+      keys: [key],
+      options: language === "en" ? OPTIONS_EN : OPTIONS_ZH,
+    });
+    const words = NAMES[language];
+    const toggle = screen.getByRole("switch", { name: words.name });
+    const expectOn = () => {
+      expect(toggle).toBeChecked();
+      expect(toggle).toHaveAttribute("aria-disabled", "true");
+      expect(toggle).toHaveAccessibleDescription(`${words.on} ${FIXED[language]}`);
+      expect(screen.getByRole("button", { name: words.tick })).toBeInTheDocument();
+    };
+
+    expectOn();
+    await user.click(toggle);
+    await user.click(screen.getByText(words.name));
+    expectOn();
+    toggle.focus();
+    expect(toggle).toHaveFocus();
+    await user.keyboard(" ");
+    await user.keyboard("{Enter}");
+    expectOn();
+    expect(screen.getByText(FIXED[language])).toBeInTheDocument();
+    expect(next()).toBeEnabled();
+  });
+
+  it.each(["single_label", "multi_label", "single_dimension", "multi_dimension", "free_text"])(
+    "其他五種照樣可以關掉: %s",
+    async (key) => {
+      const { user } = renderCard({ keys: [key] });
+      const toggle = screen.getByRole("switch", { name: NAMES["zh-TW"].name });
+      expect(toggle).not.toHaveAttribute("aria-disabled");
+      expect(screen.queryByText(FIXED["zh-TW"])).toBeNull();
+
+      await user.click(toggle);
+
+      expect(toggle).not.toBeChecked();
+      expect(toggle).toHaveAccessibleDescription("已停用");
+      expect(screen.queryByRole("button", { name: NAMES["zh-TW"].tick })).toBeNull();
+    },
+  );
 });
