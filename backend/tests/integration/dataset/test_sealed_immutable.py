@@ -93,6 +93,7 @@ CHANGES: dict[type[Base], dict[str, Any]] = {
         "reviewed_at": LATER,
         "missing_answer_count": 9,
         "missing_answer_rows": [9],
+        "public_column_facts": {},
         "created_at": LATER,
     },
     DatasetItem: {

@@ -46,10 +46,10 @@ def test_the_revision_sits_on_the_exclusion_revision() -> None:
 
 @pytest.fixture
 async def history_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
-    """Yield the test database at an empty head and leave it at an empty head."""
+    """Yield the test database empty at this revision and leave it at an empty head."""
     await empty_history(db_engine)
     await run_alembic(db_engine, "downgrade", "base")
-    await run_alembic(db_engine, "upgrade", "head")
+    await run_alembic(db_engine, "upgrade", HISTORY_REVISION)
     try:
         yield db_engine
     finally:

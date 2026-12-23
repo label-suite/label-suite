@@ -609,7 +609,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `dataset_import_batch` — 單一來源檔批次
 
-**已落地**：Alembic revision `a7c3e5190b42`
+**已落地**：Alembic revision `a7c3e5190b42`、Alembic revision `c6f2a9d41b73`（`public_column_facts`）
 
 一列是一個已接受的來源檔。[05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位) 的八個批次欄位全在這裡。
 
@@ -635,7 +635,7 @@ import PluginView from '@/components/PluginView.astro';
 | `reviewed_at` | 送出審查的時間 | `timestamptz` | NOT NULL | — | 同上，UTC |
 | `missing_answer_count` | 測試集缺答案的筆數 | `integer` | NOT NULL | CHECK `>= 0` | [05-03 §受保護紀錄](../../specs/05-dataset/03-ingestion-lineage.mdx#受保護紀錄來源宣告的切分與答案) 第 6 條：匯入時算好，發布時只問結論、不讀答案 |
 | `missing_answer_rows` | 缺答案的行序 | `json` | NOT NULL | — | 同上「指出是哪幾筆」：來源行序的清單，每批最多前 50 個 |
-| `public_column_facts` | 可公開欄位的整欄事實 | `json` | **可空** | 空值＝沒有算過，這個檔案的欄位都不能用來預填；**規劃中**，還沒有落地 | [04-02 §預填](../../specs/04-annotation/02-annotation-workspace.mdx#預填兩道方向相反的守門) 第 12 條：整份資料集每一筆都有值才預填。匯入讀檔時順便算好；**只有可公開的欄位、沒有任何值**，結構見下 |
+| `public_column_facts` | 可公開欄位的整欄事實 | `json` | **可空** | 空值＝沒有算過，這個檔案的欄位都不能用來預填 | [04-02 §預填](../../specs/04-annotation/02-annotation-workspace.mdx#預填兩道方向相反的守門) 第 12 條：整份資料集每一筆都有值才預填。匯入讀檔時順便算好；**只有可公開的欄位、沒有任何值**，結構見下 |
 | `created_at` | 建立時間 | `timestamptz` | 系統寫入 | — | UTC |
 
 **四個 JSON 欄位的結構**：
@@ -657,6 +657,8 @@ import PluginView from '@/components/PluginView.astro';
 | | `{欄位名}.complete` | 每一筆都有值；怎樣算有值照 [03-02 §欄位預覽與欄位的用途](../../specs/03-task-management/02-task-new.mdx#欄位預覽與欄位的用途) 第 9 條，但空清單 `[]` 算有值（只用來判斷預填，不影響輸入與背景參考的缺值） |
 | | `{欄位名}.sound` | 標籤清單與路徑裡沒有不是字串的段，也沒有空的路徑；其他形狀一律為真 |
 | | `{欄位名}.objects` | 有任何一筆的值是含物件的清單，用來認出「輸入是物件陣列」 |
+
+`public_column_facts` 由 Alembic revision `c6f2a9d41b73`（接在 `b4e8d1c60a27` 之後）以原生的 `ADD COLUMN` 加上，兩種資料庫都不重建這張表，觸發器因此都還在，也照樣擋這一欄。升版不補算：那之前匯入的檔案是空值，重新上傳才有。`downgrade` 只做 `DROP COLUMN`，算好的事實會遺失。
 
 **四類互斥在 DB 擋不住**，JSON 內的集合關係要在寫入前驗證——規格也明寫「**寫入前驗證過**」。
 
@@ -1780,6 +1782,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | `dataset_import_batch.public_column_facts` 已落地並依實作校正：Alembic revision `c6f2a9d41b73`（接在 `b4e8d1c60a27` 之後）只加這一個可空的欄位，不重建表、不補算；表、欄、索引與單欄 FK 的數目不變 | 同一欄的規劃標記 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-23 | 作答的預填（規劃，待 Alembic 落地後校正）：`dataset_import_batch` 加可空的 `public_column_facts`，記每個可公開欄位的整欄形狀與是不是每一筆都有值，因為資料集可到幾百 MB，不能每開一筆就掃描；`task_config_version.config_payload` 加 `prefill_fields{}`，不需要 migration；表、單欄 FK 與索引都不變 | 沒有地方記整份資料集有沒有缺值；宣告的預填欄位沒有存放的位置；欄 427 → 428、本專案新增欄位 26 → 27 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-23 | 標記歷程的寫入與讀取：`annotation_history_event` 以 Alembic revision `b4e8d1c60a27`（接在 `a7d3e5f1b208` 之後）拿掉「起算時間與耗時同時有或同時沒有」的 CHECK，改以組合分辨量到、量不到、沒有自己的耗時；加 `account_session_id` 的索引；兩層資料庫以觸發器擋修改與刪除；寫明唯一的寫入者與讀取者、改過答案的通過、無法裁決與例外收尾也要留快照；`task_trial_round.completed_at` 寫明就是揭露的依據；`answer_payload` 寫明標記員提交時只有空白的「無法判定」理由也算沒填；ER 同步 | CHECK `ck_annotation_history_event_lead_time_pair`；「歷程只能追加」由應用層擋；落在 DB 的限制維持 37 條、應用層維持 27 條，表、欄與單欄 FK 的數目不變 | [#774](https://github.com/label-suite/label-suite/issues/774) |
 | 2026-12-23 | `annotation_record.answer_payload` 的 `value` 定出五種形狀與每一個鍵（規劃，待第一個寫入作答的功能落地後校正）：使用者取的名字不得當鍵；沒有就不放鍵；位置的單位是 Unicode 碼位；所屬發言記第幾則；序列標註也存文字；寫明合併鍵怎麼組；「無法判定」的理由必填與清單至少一筆只在標記員提交時成立；維度齊不齊以凍結的設定為準，草稿缺維度就不放那一筆，單一爭議項的定案值只有那一個維度。快照、修正值與定案值用同一份；ER 的說明同步；表、欄、索引與限制都不變 | 只用文字說明形狀，沒有鍵名，也沒有位置的單位 | [#1258](https://github.com/label-suite/label-suite/issues/1258) |

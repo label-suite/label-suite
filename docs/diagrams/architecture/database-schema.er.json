@@ -1191,7 +1191,7 @@
      "name": "public_column_facts",
      "type": "json",
      "required": "nullable",
-     "note": "可公開欄位的整欄事實；空值＝沒有算過，這個檔案的欄位都不能用來預填；規劃中，還沒有落地。來源：04-02 §預填 第 12 條：整份資料集每一筆都有值才預填。匯入讀檔時順便算好；只有可公開的欄位、沒有任何值"
+     "note": "可公開欄位的整欄事實；空值＝沒有算過，這個檔案的欄位都不能用來預填。來源：04-02 §預填 第 12 條：整份資料集每一筆都有值才預填。匯入讀檔時順便算好；只有可公開的欄位、沒有任何值"
     },
     {
      "name": "created_at",
@@ -1200,7 +1200,7 @@
      "note": "建立時間。來源：UTC"
     }
    ],
-   "description": "**已落地**：Alembic revision `a7c3e5190b42`\n\n一列是一個已接受的來源檔。[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位) 的八個批次欄位全在這裡，包含逐檔的個資審查。\n\n**`classification_manifest` 的 JSON 結構要記下來，不能只寫「JSON」**——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**「兩類互斥」在 DB 擋不住**，JSON 內的集合關係要在寫入前驗證——規格也明寫「**寫入前驗證過**」。\n\n**規格來源**：[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)"
+   "description": "**已落地**：Alembic revision `a7c3e5190b42`、Alembic revision `c6f2a9d41b73`（`public_column_facts`）\n\n一列是一個已接受的來源檔。[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位) 的八個批次欄位全在這裡，包含逐檔的個資審查。\n\n**`classification_manifest` 的 JSON 結構要記下來，不能只寫「JSON」**——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**「兩類互斥」在 DB 擋不住**，JSON 內的集合關係要在寫入前驗證——規格也明寫「**寫入前驗證過**」。\n\n**規格來源**：[03-02](/notes/specs/03-task-management/02-task-new#資料欄位)、[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)"
   },
   {
    "name": "dataset_item",
