@@ -195,7 +195,8 @@
 主 session 2026-12-23 讓 10.1、10.2、10.4 先做，不等第 9 組：前端每一次建立都已經送出資料集。
 
 - [ ] 10.1 `TK/service/task_create.py`、`task_dataset_rules.py`：先找重送紀錄，再拒絕沒有資料集的建立；確認四個端點都沒有回 `500` 的殼。測試支援在 2.6 已經帶資料集，這裡只加負向測試、刪掉「舊表單照常建立」的測試。先寫失敗的：`BT/integration/task/test_task_create_dataset_form.py` 加 `[03-02-S253]`、只帶一半、更新前建好的任務重送仍認得；03-02-S268 的平台那一半放 `test_task_create_dataset.py`。驗證：`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪通過；`git grep -n "NotImplementedError" -- backend/app/modules/task backend/app/modules/dataset` 沒有本單的殼 [@backend-developer]
-- [ ] 10.2 「重新產生契約」；校正 `error-codes.mdx`、`endpoint-authorization.mdx` 的 `createTask`。驗證：`test_exported_document.py`、`pnpm check:specs`、「後端檢查」 [@backend-developer]
+- [x] 10.2 「重新產生契約」；校正 `error-codes.mdx`、`endpoint-authorization.mdx` 的 `createTask`。驗證：`test_exported_document.py`、`pnpm check:specs`、「後端檢查」 [@backend-developer]
+  - 證據：契約只有 `createTask` 四段說明文字改成「一定要帶資料集」，欄位與端點沒有差異；`test_exported_document.py` 與 `pnpm check:specs` 通過，「後端檢查」全過（`tests/lint` 134 則）。`endpoint-authorization.mdx` 的「規劃中」一節已清空移除
 - [ ] 10.3 E2E 確認入口真的關了：`task-settings.spec.ts` 的「舊草稿準備得出來」加上 API 那一半，不帶資料集建立是 `400`；`git grep -n "datasetRecordCount" -- e2e` 裡沒有不帶資料集的建立。驗證：`pnpm --filter e2e exec playwright test public-entry task-management` 通過 [@frontend-developer]
 - [ ] 10.4 核對範例任務：`scripts/tests/sample-tasks.test.mjs` 逐檔比對 `system-analysis.md` §Issue 列的實作事項 的答案欄位表，少標的在 `scripts/sample-tasks/transform.mjs` 補上；假伺服器 `scripts/tests/fixtures/sample-tasks/fake-app.mjs` 改成沒有資料集就拒絕。`docs/product/example-data/` 不改。先寫會失敗的比對。驗證：`pnpm test:scripts`；對本機 Lite 層跑 `pnpm sample-tasks`，每個任務都有總筆數，並以畫面打開 `[範例] nli` 的標記預覽，找不到 `Label` 與 `Evidence` 的內容 [@backend-developer]
 
