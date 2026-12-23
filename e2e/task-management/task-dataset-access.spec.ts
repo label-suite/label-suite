@@ -238,7 +238,6 @@ test("瀏覽器裡不留下答案、個資、切分與來源資訊: storage, add
   expect(all).toContain(`"datasetRecordCount":${String(records.length)}`);
   expect(all).toContain(`"totalItemCount":${String(records.length + 5)}`);
   expect(all).not.toMatch(/"(digest|recordPath|preprocessingVersion|sourceRef)"/);
-  expectNoneOf(said.join("\n"), marks);
   for (const tab of ALL_TABS) {
     await selectTab(page, tab);
     expectNoneOf(await page.locator("body").innerText(), marks);
@@ -246,5 +245,8 @@ test("瀏覽器裡不留下答案、個資、切分與來源資訊: storage, add
   }
   // After a reload the browser has nothing but its storage to draw from.
   await page.reload();
+  await expect(detailTab(page, "工時紀錄")).toBeVisible();
   expectNoneOf(await keptByBrowser(page), marks);
+  // Last, so that it covers every tab and the reload as well.
+  expectNoneOf(said.join("\n"), marks);
 });

@@ -246,12 +246,13 @@ test.describe("測試集有紀錄沒有標準答案", () => {
     const alert = nextStep(page).getByTestId("missing-answer-alert");
     await expect(alert).toContainText("測試集有 2 筆沒有標準答案，不能發布試標。");
     await expect(alert.getByRole("listitem")).toHaveText(["第 1 個檔案第 59、60 筆"]);
+    expect(await readOverview(page, missing.id)).toMatchObject({ status: "draft", rounds: [] });
 
     await setSampling(page, missing.id, { samplingValue: 10, minAnnotators: 3 });
     await openDetail(page, missing.id, missing.name);
     await expect(action(page, name)).toBeDisabled();
     await expect(nextStep(page)).not.toContainText("標準答案");
-    expect((await readOverview(page, missing.id)).rounds).toEqual([]);
+    expect(await readOverview(page, missing.id)).toMatchObject({ status: "draft", rounds: [] });
 
     const owner = member("沒有資料集的負責人");
     const old = createOldDraft(owner, `舊草稿 ${journeyTag()}`);
