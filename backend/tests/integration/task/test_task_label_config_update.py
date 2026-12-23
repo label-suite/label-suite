@@ -20,10 +20,12 @@ from tests.support.task_authz import assert_status
 from tests.support.task_create import config_for
 from tests.support.task_list import stored_task
 from tests.support.task_settings import (
+    category_of,
     create_task,
     label_config_path,
     read_detail,
     send,
+    set_status,
     version_count,
 )
 
@@ -122,6 +124,57 @@ async def test_a_config_missing_an_output_type_is_refused_and_nothing_is_written
     assert {(e["field"], e["code"]) for e in body["errors"]} == {
         ("config.outputs", "selection_mismatch")
     }
+    assert await read_detail(leader, task_id) == before
+    assert await version_count(account_db, task_id) == 1
+
+
+async def _with_dimension(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> tuple[Browser, uuid.UUID, dict[str, Any]]:
+    """Create a draft with one dimension from 1 to 6; also return it with a step of 7."""
+    chosen = ["single_dimension"]
+    config = config_for("single_item", chosen)
+    leader, task_id = await create_task(
+        client,
+        account_db,
+        categories=[category_of(chosen[0])],
+        outputTypes=chosen,
+        config=config,
+    )
+    too_large = copy.deepcopy(config)
+    too_large["outputs"][0]["config"]["step"] = 7
+    return leader, task_id, too_large
+
+
+async def test_a_step_larger_than_the_range_is_refused_and_nothing_is_written(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 儲存任務設定時間距過大回 400."""
+    leader, task_id, too_large = await _with_dimension(client, account_db)
+    before = await read_detail(leader, task_id)
+
+    response = await _save(leader, task_id, too_large, None)
+
+    body = assert_status(response, 400, "TASK_SETTINGS_INVALID")
+    assert [(e["location"], e["field"], e["code"]) for e in body["errors"]] == [
+        ("body", "config.outputs.0.config.step", "step_exceeds_range")
+    ]
+    assert await read_detail(leader, task_id) == before
+    assert await version_count(account_db, task_id) == 1
+
+
+async def test_a_task_past_draft_does_not_check_the_step_again(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 已離開草稿的任務儲存不重新檢查."""
+    leader, task_id, too_large = await _with_dimension(client, account_db)
+    await set_status(account_db, task_id, "official_run_in_progress")
+    before = await read_detail(leader, task_id)
+
+    response = await _save(leader, task_id, too_large, None)
+
+    assert_status(response, 409, "TASK_NOT_DRAFT")
+    assert "step_exceeds_range" not in response.text
     assert await read_detail(leader, task_id) == before
     assert await version_count(account_db, task_id) == 1
 

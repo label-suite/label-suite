@@ -87,6 +87,13 @@ _FRAGMENTS: dict[str, dict[str, Any]] = {
         "allow_bypass": True,
     },
     "relation_identification": {"relation_types": ["causes"], "allow_bypass": True},
+    "single_dimension": {
+        "dimension_name": "fluency",
+        "min": 1,
+        "max": 6,
+        "step": 1,
+        "allow_bypass": True,
+    },
     "free_text": {
         "input_instruction": "Read the following content",
         "output_instruction": "Enter your response",
