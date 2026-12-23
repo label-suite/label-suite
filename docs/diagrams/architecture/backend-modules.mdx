@@ -4021,6 +4021,76 @@ sequenceDiagram
   end
 ```
 
+### 04-02 作答的設定與預填（規劃中）
+
+標記員在工作區看到的控制項與預填，由標記工作區的兩個讀取多給，沒有新的端點。本節是規劃，還沒有程式。
+
+- **設定**：`getAnnotationWorkspace` 對每一種輸出類型給互動種類、清單登錄的欄位與它們的值，依凍結的設定的順序。清單沒有這一種、少了必填的設定，或設定用不了，整份就是空的，畫面顯示任務設定錯誤；log 只有設定版本的識別碼、輸出類型與原因代碼。
+- **哪一欄預填哪一種**：`prefill_sources` 照清單登錄的形狀對。一欄對到兩種、兩欄對到同一種，都不預填。設定宣告了預填欄位的那一種只看宣告的，用途要是輸入或背景參考。輸入是物件陣列時，實體與關係只看宣告的。規則和新增任務相同，兩邊跑同一份案例檔。
+- **整欄的事實**：形狀與「每一筆都有值」在匯入讀檔時算好，存在 `dataset_import_batch.public_column_facts`；開一筆時只讀這一欄，不掃描資料。沒有算過的檔案，它的欄位都不預填。
+- **只看可公開的部分**：整欄的事實只算可公開的欄位，預填的值只經 `dataset` 的公開欄位函式。切分與標準答案不參與，所以只差切分的兩份資料集，回應相同。
+- **值的合法與否由畫面判斷**：平台把值整理成固定的形狀照給，位置、標籤、上限對不對由畫面和新增任務共用的那一份規則判斷。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| 純函式 | `task/workspace_settings.py` | 凍結的設定變成畫面要的輸出類型清單；缺少必要內容的判斷 |
+| 純函式 | `task/prefill_sources.py` | 哪一種輸出類型由哪一欄預填 |
+| Service | `task/service/item_texts.py` | 題目與預填一次讀；仍是唯一向 `dataset` 要內容的地方 |
+| 純函式 | `dataset/column_facts.py` | 一個值的形狀、整欄的事實、多個檔案怎麼合 |
+| Service、Repository | `dataset/service/column_facts.py`、`dataset/repository/column_facts.py` | `version_column_facts`、`read_prefill`；只選整欄事實與筆數 |
+
+```mermaid
+classDiagram
+  direction LR
+  class AnnotationWorkspaceService {
+    <<service>>
+  }
+  class ItemTextReader {
+    <<service>>
+    +answering(config StoredSettings, version_id UUID, item_id UUID) AnsweringContent
+  }
+  class workspace_settings {
+    <<純函式>>
+    +workspace_outputs(config StoredSettings, catalog WorkspaceCatalog, locale str) WorkspaceOutputs
+  }
+  class prefill_sources {
+    <<純函式>>
+    +prefill_sources(config StoredSettings, facts Mapping~str, ColumnFacts~, declarations) Mapping~str, str~
+  }
+  class column_facts {
+    <<dataset service>>
+    +version_column_facts(db AsyncSession, version_id UUID) Mapping~str, ColumnFacts~
+    +read_prefill(value object) PrefillValue | None
+  }
+  AnnotationWorkspaceService ..> workspace_settings
+  AnnotationWorkspaceService --> ItemTextReader
+  ItemTextReader ..> prefill_sources
+  ItemTextReader --> column_facts
+```
+
+#### 讀一筆題目與它的預填
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant S as AnnotationWorkspaceService
+  participant T as ItemTextReader
+  participant P as prefill_sources
+  participant D as dataset service
+  participant DB
+  Client->>S: GET …/annotation-workspace-items/{datasetItemId}（授權已通過，那一筆是自己的）
+  S->>T: answering(凍結的設定, 凍結的資料集版本, 那一筆)
+  opt 設定有用途是輸出或宣告的預填欄位
+    T->>D: version_column_facts(版本)
+    D->>DB: 每個檔案的整欄事實，最多十列
+  end
+  T->>P: prefill_sources(設定, 事實, 清單)
+  P-->>T: 輸出類型對到的欄位，可能一個都沒有
+  T->>D: public_values([那一筆], 題目的欄位加預填的欄位)
+  D->>DB: dataset_item
+  S-->>Client: 200：題目；有預填的輸出類型
+```
+
 ## dataset
 
 `dataset` 模組收下來源檔，把可公開與受保護的內容分開存放，定版後給任務綁定。**它沒有自己的端點**：匯入經 `task` 的 `createTask`，來源與版本資訊經 `task` 的 `getTaskDatasetLineage`。05-01、05-02 的分析之後加進同一個模組。
@@ -4037,6 +4107,7 @@ sequenceDiagram
 - **後繼版本**：先鎖 `dataset` 那一列，再用 `INSERT … SELECT` 複製保留的批次，值不經過程式；每個項目有新的識別碼，來源摘要與隨機值跟著複製。改分類只收「可公開改成其他受保護」：讀出公開的部分、拿掉那一欄，再以一句 `UPDATE` 把它接在既有的受保護文字前面，既有的值不讀。丟棄草稿時回傳沒有其他版本用到的檔案，由呼叫端 commit 之後刪。
 - **零筆的檔案**：收成空批次，仍要有審查；沒有欄位可以核對，不查用途與分類是否涵蓋。筆數上限只數物件。
 - **不認得輸出類型**：只看欄位的分類與用途，不看任務要產出什麼。
+- **整欄的事實（規劃中）**：讀檔時順便記下每個可公開欄位的形狀與是不是每一筆都有值，存在批次的 `public_column_facts`；後繼版本保留的檔案一起複製，欄位改成受保護時拿掉那一項，定版時確認它和可公開的清單相同。用法見 [§04-02 作答的設定與預填（規劃中）](#04-02-作答的設定與預填規劃中)。
 - **檔案**：來源檔放 `dataset-source`、證明文件放 `dataset-review` 兩個命名空間，都以資料集為擁有者，和說明附件分開；沒有任何下載端點。沒有批次用到、超過 24 小時的整批由每日工作刪掉。
 
 | 層 | 檔案 | 做什麼 |
@@ -5215,6 +5286,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 作答的設定與預填（規劃，待實作後依程式校正）：整欄的事實在匯入時算好，哪一欄預填哪一種在讀取時由設定推得，因為設定可以改而資料集定版後不變（[§04-02 作答的設定與預填（規劃中）](#04-02-作答的設定與預填規劃中)、[§dataset](#dataset)） | 沒有地方知道整份資料集有沒有缺值 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：收尾動作的順序、五種數字的單一讀取與審核的接點都和規劃相同；原因與條件的檢查另成 `closure_checks.py`；還沒有人送出時概覽不把審核寫成做完；封存草稿先鎖住任務再封存；未實作的表數照字典重數（[§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)、[§03-01 任務列表](#03-01-任務列表)） | 2026-12-22 規劃列的「待實作後依程式校正」；封存以 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 建立任務的寫入包在 `core/db.py` 新增的 `bulk_write` 裡，資料集的列直接經連線寫入、不經 ORM；開發機上 20 萬筆的寫入由約 21 秒降到約 13 秒 | 每寫一列就寫一次暫存檔 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | Lite 層的資料庫檔改用 WAL，等鎖上限 60 秒，在每條連線建立時設定；大的匯入期間讀取照常有回應（[§資料庫雙層](#資料庫雙層)） | 不開 WAL、等鎖上限 30 秒，匯入期間讀取會失敗 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
