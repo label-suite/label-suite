@@ -5,9 +5,9 @@ left out, because every task created through the API has one. ``refusing_audit``
 log refuse every record while a request runs, under the real routes and database.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI
 from sqlalchemy import select
@@ -15,7 +15,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditEvent
 from app.core.db import get_db
-from app.modules.task.service import TaskArchiveService, TaskRoleReader, get_task_archive_service
+from app.modules.task.service import (
+    TaskArchiveService,
+    TaskMemberService,
+    TaskRoleReader,
+    get_task_archive_service,
+    get_task_member_service,
+)
 from tests.support.failing_writes import RefusingRecorder
 
 __all__ = ["audit_events", "refusing_audit"]
@@ -39,7 +45,14 @@ def _archive(db: Annotated[AsyncSession, Depends(get_db)]) -> TaskArchiveService
     return TaskArchiveService(db, roles=TaskRoleReader(), recorder=RefusingRecorder())
 
 
-_REFUSING = {get_task_archive_service: _archive}
+def _members(db: Annotated[AsyncSession, Depends(get_db)]) -> TaskMemberService:
+    return TaskMemberService(db, mail_configured=False, recorder=RefusingRecorder())
+
+
+_REFUSING: dict[Callable[..., Any], Callable[..., Any]] = {
+    get_task_archive_service: _archive,
+    get_task_member_service: _members,
+}
 
 
 @contextmanager
