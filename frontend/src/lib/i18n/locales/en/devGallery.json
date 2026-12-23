@@ -119,7 +119,8 @@
     "emptyDescription": "Explain why it is empty, and the next step",
     "emptyCompact": "One line saying there is nothing here",
     "emptyCellTitle": "Nothing matches the filters",
-    "emptyCellDescription": "Try other conditions, or clear the filters"
+    "emptyCellDescription": "Try other conditions, or clear the filters",
+    "emptyPageAction": "Clear filters"
   },
   "blocked": {
     "notFound": {

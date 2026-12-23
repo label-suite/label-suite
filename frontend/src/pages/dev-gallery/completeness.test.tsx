@@ -209,6 +209,12 @@ describe("variant catalog (layer 1)", () => {
   });
 });
 
+describe("DevGalleryPage Empty samples (component-gallery, Empty 區塊有整頁樣本)", () => {
+  it("declares the panel, compact, cell and page samples in this order", () => {
+    expect([...emptySampleValues]).toEqual(["panel", "compact", "cell", "page"]);
+  });
+});
+
 describe("DevGalleryPage completeness (layer 2)", () => {
   it("shows one item per declared value, named by the value", () => {
     const page = renderGallery().container;
