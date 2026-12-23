@@ -385,6 +385,8 @@ class AnnotationWriteService:
                 timing=work_timing(body.started_at, body.lead_time_ms, now),
                 items=(event,),
             ),
+            types=self._catalog.types,
+            settings=self._catalog.settings,
         )
 
     async def _outcome(

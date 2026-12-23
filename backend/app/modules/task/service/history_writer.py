@@ -26,7 +26,8 @@ from app.modules.task.history_types import (
     HistoryWrite,
     WorkTiming,
 )
-from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
+from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG, OutputSettingsCatalog
+from app.modules.task.output_types import OUTPUT_TYPE_CATALOG, OutputTypeCatalog
 from app.modules.task.repository.history import HistoryRepository
 from app.modules.task.work_states import ANSWER_CHANGING_ACTIONS, HistoryAction
 
@@ -67,7 +68,13 @@ _PROTECTED_KEYS: Mapping[str, str] = {
 """Key names of ground truth, test-set marks, source content and accounts, however spelt."""
 
 
-async def record_history(db: AsyncSession, write: HistoryWrite) -> tuple[uuid.UUID, ...]:
+async def record_history(
+    db: AsyncSession,
+    write: HistoryWrite,
+    *,
+    types: OutputTypeCatalog = OUTPUT_TYPE_CATALOG,
+    settings: OutputSettingsCatalog = OUTPUT_SETTINGS_CATALOG,
+) -> tuple[uuid.UUID, ...]:
     """Append the events of one action to the history.
 
     Call it last, after the action's own result is written and before the commit, on the same
@@ -78,6 +85,9 @@ async def record_history(db: AsyncSession, write: HistoryWrite) -> tuple[uuid.UU
     Args:
         db: The caller's session. It is flushed, never committed or rolled back.
         write: The action.
+        types: The output types an answer is judged by; a caller that is given a catalog of its
+            own passes it on, so that the answer is judged twice by the same one.
+        settings: What each of them declares.
 
     Returns:
         The identifiers of the events, in the order of ``write.items``.
@@ -87,7 +97,7 @@ async def record_history(db: AsyncSession, write: HistoryWrite) -> tuple[uuid.UU
             calling code; do not catch it and do not turn it into a ``4xx``. Nothing is written.
         sqlalchemy.exc.SQLAlchemyError: A statement failed; it is passed on unchanged.
     """
-    _check_write(write)
+    _check_write(write, types)
     repository = HistoryRepository(db)
     units = await repository.lock_units(write.task_id, {i.assignment_id for i in write.items})
     if any(item.assignment_id not in units for item in write.items):
@@ -96,11 +106,12 @@ async def record_history(db: AsyncSession, write: HistoryWrite) -> tuple[uuid.UU
     if role != write.actor_task_role:
         raise HistoryEntryError("actor_role")
     if any(item.snapshot is not None for item in write.items):
-        _check_shapes(write.items, units, await repository.frozen_configs(units))
+        configs = await repository.frozen_configs(units)
+        _check_shapes(write.items, units, configs, types, settings)
     return await repository.add_events(write, units, await repository.last_event_nos(units))
 
 
-def _check_write(write: HistoryWrite) -> None:
+def _check_write(write: HistoryWrite, types: OutputTypeCatalog) -> None:
     """Raise for everything that can be told without the database."""
     if not write.items:
         raise HistoryEntryError("empty_write")
@@ -112,7 +123,7 @@ def _check_write(write: HistoryWrite) -> None:
             raise HistoryEntryError("action_role")
         if write.actor_task_role not in allowed:
             raise HistoryEntryError("action_role", item.action)
-        _check_fields(item)
+        _check_fields(item, types)
         _check_snapshot(item)
 
 
@@ -124,13 +135,13 @@ def _is_timing(timing: WorkTiming) -> bool:
     return timing.lead_time_ms is None or 0 <= timing.lead_time_ms <= MAX_LEAD_TIME_MS
 
 
-def _check_fields(item: HistoryItem) -> None:
+def _check_fields(item: HistoryItem, types: OutputTypeCatalog) -> None:
     if item.action in _WHOLE_SLOT:
         if item.output_key is not None:
             raise HistoryEntryError("output_key", item.action)
         if item.reason:
             raise HistoryEntryError("reason_not_allowed", item.action)
-    elif item.output_key is None or not OUTPUT_TYPE_CATALOG.is_known(item.output_key):
+    elif item.output_key is None or not types.is_known(item.output_key):
         raise HistoryEntryError("output_key", item.action)
     if not _is_storable(item.reason):
         raise HistoryEntryError("nul_text", item.action)
@@ -175,6 +186,8 @@ def _check_shapes(
     items: tuple[HistoryItem, ...],
     units: Mapping[uuid.UUID, uuid.UUID],
     configs: Mapping[uuid.UUID, Mapping[str, Any]],
+    types: OutputTypeCatalog,
+    settings: OutputSettingsCatalog,
 ) -> None:
     """Raise when a snapshot is not a complete answer to its slot.
 
@@ -191,11 +204,11 @@ def _check_shapes(
         try:
             problems = check_answer_payload(
                 item.snapshot,
-                OUTPUT_TYPE_CATALOG,
+                types,
                 draft=False,
                 bypass_reason_required=submitted,
                 empty_lists_allowed=not submitted,
-                expected_dimensions=dimension_names(config),
+                expected_dimensions=dimension_names(config, settings),
                 expected_outputs=tuple(config["outputs"]),
             )
         except ValueError:
