@@ -285,7 +285,7 @@ async def test_kept_files_without_records_leave_the_order_to_the_new_ones(
 
 
 async def test_the_platforms_own_count_decides(leader: Browser) -> None:
-    """[03-03-S383] Scenario: 換檔案時筆數不同仍然照存 (the platform's half)."""
+    """Scenario: 換檔案時筆數不同仍然照存 (the platform's half of 03-03-S383)."""
     draft = await create_draft(leader, [plain_file(20)])
     promised = await draft.impact([], files=1, records=100)
 
