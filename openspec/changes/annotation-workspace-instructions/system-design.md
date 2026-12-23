@@ -1,6 +1,6 @@
 # System Design
 
-本文件是 change `annotation-workspace-instructions`（issue #1280）的後端設計，脈絡基準是同目錄的 `system-analysis.md`，接在 #1279（change `annotation-workspace-open`）之後：作用角色、看哪一次執行、自己那一份與三個讀取都沿用它，這裡只寫多出來的。規格以 `main` 加 #1294 的裁定為準（04-02 Q59 到 Q63、Q65）；「任務目標」已拿掉，所以 04-02-S38 整條在本單。欄位與錯誤的全文在 `api-contract.md`。
+本文件是 change `annotation-workspace-instructions`（issue #1280）的後端設計，脈絡基準是同目錄的 `system-analysis.md`，接在 #1279（change `annotation-workspace-open`）之後：作用角色、看哪一次執行、自己那一份與三個讀取都沿用它，這裡只寫多出來的。規格以 `main` 為準（04-02 Q59 到 Q63、Q65、Q72、Q73）；「任務目標」已拿掉，所以 04-02-S38 整條在本單。欄位與錯誤的全文在 `api-contract.md`。
 
 用詞沿用 `system-analysis.md`。**釘住的版本**是 `task_run.guideline_version_id` 指的那一列 `task_guideline_version`；**那一次執行**照 #1279，識別碼取自 `current_cycle` 的 `latest_round.run_id` 或 `official_run_id`。
 
@@ -455,9 +455,9 @@ sequenceDiagram
 
 ## 和其他單的關係
 
-- 只依賴 #1279。#1258、#774、#1200 先後都不影響
+- 只依賴 #1279。#774、#1200 先後都不影響；#1258 排在 #1317 之後
 - #1228 加審核員時：外框多審核員那一組的欄位，檔案端點多一種作用角色；審核員看兩組，那時要另外決定怎麼在請求裡分辨是哪一組，標記員的形狀不變
-- #779：送出不要求先確認（O2）
+- #1317：送出不要求先確認（O2）
 
 ## 技術待決問題
 

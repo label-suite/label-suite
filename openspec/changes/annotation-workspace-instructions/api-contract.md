@@ -1,6 +1,6 @@
 # API Contract
 
-兩個新的操作，加上 #1279 的外框多三個欄位。沒有 BREAKING。設計與理由見 `system-design.md`，畫面見 `ui-design.md`。規格以 `main` 加 #1294 的裁定為準。
+兩個新的操作，加上 #1279 的外框多三個欄位。沒有 BREAKING。設計與理由見 `system-design.md`，畫面見 `ui-design.md`。規格以 `main` 為準。
 
 接在 #1279（change `annotation-workspace-open`）的 `api-contract.md` 之後：路徑、`runType`、授權順序與外框的其他欄位都沿用它，這裡不重寫。**釘住的版本**是那一次執行在發布時記下的指引版本。
 

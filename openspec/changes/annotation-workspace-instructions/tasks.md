@@ -2,18 +2,18 @@
 
 依據：行為看 `specs/`，做法看 [design.md](./design.md)（下稱 D）與 [system-design.md](./system-design.md)（下稱 sd），欄位看 [api-contract.md](./api-contract.md)，畫面看 [ui-design.md](./ui-design.md)（下稱 ui），裁定看 [clarification.md](./clarification.md)。
 
-**1.1 不需要 #1279，可以提早試**：它不留下任何修改，而結果決定這個做法走不走得通。**其餘的 task 都等 #1279 與 #1307 合併**：每一組都改到 #1279 建立的檔案。
+**1.1 不需要 #1279，可以提早試**：它不留下任何修改，而結果決定這個做法走不走得通。**其餘的 task 都等 #1279 合併**（規格 #1307 已合併）：每一組都改到 #1279 建立的檔案。
 
 ## 怎麼分工
 
-| 線   | 群組    | 只改這些                                                                                                                      | 什麼時候開始                             |
-| :--- | :------ | :---------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------- |
-|      | 1       | 試驗與核對，不留產品程式                                                                                                      | 1.1 可以提早；1.2 起等 #1279、#1307 合併 |
-| 後端 | 2、3    | `backend/`、`docs/`（`frontend-routes.mdx` 除外）、`critical-coverage.json`、`frontend/src/api/generated/`                    | 1.1 到 1.3 通過之後，依序                |
-| 前端 | 4       | `frontend/`（`src/api/generated/` 除外）、`pnpm-lock.yaml`、`.github/workflows/ci.yml`、`e2e/public-entry/`、`scripts/tests/` | 1.1 到 1.3 通過之後，依序                |
-|      | 5       | 關卡，不改功能                                                                                                                | 2 到 4 都完成之後                        |
-| 前端 | 6、7、8 | `frontend/src/`、`e2e/`、`critical-coverage.json` 的前端清單、`frontend-routes.mdx`、本 change 的 `style-map.json`            | 關卡 5.1 通過之後，依序                  |
-|      | 9       | 不改功能，只檢查                                                                                                              | 全部完成後                               |
+| 線   | 群組    | 只改這些                                                                                                                      | 什麼時候開始                      |
+| :--- | :------ | :---------------------------------------------------------------------------------------------------------------------------- | :-------------------------------- |
+|      | 1       | 試驗與核對，不留產品程式                                                                                                      | 1.1 可以提早；1.2 起等 #1279 合併 |
+| 後端 | 2、3    | `backend/`、`docs/`（`frontend-routes.mdx` 除外）、`critical-coverage.json`、`frontend/src/api/generated/`                    | 1.1 到 1.3 通過之後，依序         |
+| 前端 | 4       | `frontend/`（`src/api/generated/` 除外）、`pnpm-lock.yaml`、`.github/workflows/ci.yml`、`e2e/public-entry/`、`scripts/tests/` | 1.1 到 1.3 通過之後，依序         |
+|      | 5       | 關卡，不改功能                                                                                                                | 2 到 4 都完成之後                 |
+| 前端 | 6、7、8 | `frontend/src/`、`e2e/`、`critical-coverage.json` 的前端清單、`frontend-routes.mdx`、本 change 的 `style-map.json`            | 關卡 5.1 通過之後，依序           |
+|      | 9       | 不改功能，只檢查                                                                                                              | 全部完成後                        |
 
 一個 worktree，同時最多一位後端與一位前端。可以同時做的只有：群組 2、3 和群組 4。同一組裡依序。各自以路徑 `git add`，不同時提交。
 
@@ -34,8 +34,8 @@
 ## 1. 試驗與核對（依序）
 
 - [ ] 1.1 **試一份真的 PDF。** 併入 `origin/main`，起 Lite 編排，用專案負責人的附件下載加一段**不提交**的修改改成 `inline`，在同源的頁面裡以內嵌框打開一份多頁、有文字的 PDF；整組安全標頭照 `frontend/nginx.conf`，不改值。分別在一般的 Chrome 與 Playwright 看：內容有沒有真的畫出來、有沒有 CSP 違規、`navigator.pdfViewerEnabled` 是什麼、自動測試要用哪一種瀏覽器模式才有檢視器、怎麼斷言看得到內容。**一般的 Chrome 畫不出來就停下回報，不放寬標頭、不改成下載。** 驗證：結果與截圖貼進 issue #1280；`git status --short` 沒有留下修改（D4） [@frontend-developer]
-- [ ] 1.2 核對後端：逐項把「相同／不同／沒有」寫進 issue #1280。**#1279**（`TK/router/common.py` 的 `WORKSPACE_GRANT`、`TK/service/annotation_workspace.py` 的 `open`、`TK/repository/annotation_workspace.py` 的 `annotator_guideline`、`BT/unit/task/test_annotation_workspace_schemas.py`、`BT/integration/task/test_annotation_workspace_isolation.py` 的比對工具、`critical-coverage.json` 的 `answer-isolation`）；既有的 `TK/router/settings_sections.py` 的 `_AttachmentResponse`、`TK/service/guideline_update.py` 的 `attachment`、`BT/support/leak_calls.py`。**#1307 與規格頁**：`specs/` 的 40 條 Scenario、規格 Q72、Q73，與 ui §字面的每一句，和合併後的 04-02 再逐字比一次；不同時以規格頁為準，由主 session 派 `planner` 改規劃。#1279 或 #1307 沒合併、名稱不同就停下回報。驗證：核對表在 #1280；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-workspace-instructions --strict` 通過，而且沒有「Archive would refuse」（等 1.1） [@backend-developer]
-- [ ] 1.3 核對前端：#1279 的 `AW/guideline-column.tsx`、`guideline-drawer.tsx`、`task-guide.tsx`、`use-annotation-workspace.ts`、`annotation-workspace-cache.ts`、`use-sample-shortcuts.ts` 與 `frontend/src/pages/annotation-annotation-workspace/`；ui §元件樹 每一個「沿用」。跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-instructions/style-map.json --prototype-only`；#1303、#1308 合併過就依量到的值校正 `style-map.json`，要改 `ui-design.md` 時回報。驗證：結束碼 0，結果補進同一則核對表（等 1.2） [@frontend-developer]
+- [ ] 1.2 核對後端：逐項把「相同／不同／沒有」寫進 issue #1280。**#1279**（`TK/router/common.py` 的 `WORKSPACE_GRANT`、`TK/service/annotation_tasks.py` 的 `find_granted_task` 與 `frozen_settings`、`TK/service/annotation_workspace.py` 的 `open`、`TK/repository/annotation_workspace.py` 的 `annotator_guideline`、`BT/unit/task/test_annotation_workspace_schemas.py`、`BT/integration/task/test_annotation_workspace_isolation.py` 的比對工具、`critical-coverage.json` 的 `answer-isolation`）；既有的 `TK/router/settings_sections.py` 的 `_AttachmentResponse`、`TK/service/guideline_update.py` 的 `attachment`、`BT/support/leak_calls.py`。**規格頁**：`specs/` 的 40 條 Scenario、規格 Q72、Q73，與 ui §字面的每一句，2026-12-23 已和 `main` 的 04-02 比過，這裡再逐字比一次；不同時以規格頁為準，由主 session 派 `planner` 改規劃。#1279 沒合併或名稱不同就停下回報。驗證：核對表在 #1280；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-workspace-instructions --strict` 通過，而且沒有「Archive would refuse」（等 1.1） [@backend-developer]
+- [ ] 1.3 核對前端：#1279 的 `AW/guideline-column.tsx`、`guideline-drawer.tsx`、`task-guide.tsx`、`use-annotation-workspace.ts`、`annotation-workspace-cache.ts`、`use-sample-shortcuts.ts` 與 `frontend/src/pages/annotation-annotation-workspace/`；ui §元件樹 每一個「沿用」。跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-instructions/style-map.json --prototype-only`；#1303 已合併，#1308 也合併過就依量到的值校正 `style-map.json`，要改 `ui-design.md` 時回報。驗證：結束碼 0，結果補進同一則核對表（等 1.2） [@frontend-developer]
 
 ## 2. 後端：資料表與任務詳情的修正
 
@@ -98,17 +98,17 @@
 | E2E              | 7.3  | S40、S59、S60、S61、S62、S63、S64、S65、S393      |    9 |
 | E2E，公開入口    | 7.4  | S50                                               |    1 |
 
-S315 剩下的「中欄照樣可以作答」由 #779 驗。S378 的文字那一半先在 #1279 驗過，在這裡整條結清。
+S315 剩下的「中欄照樣可以作答」由 #1317 驗。S378 的文字那一半先在 #1279 驗過，在這裡整條結清。
 
 ## Workflow follow-up
 
-- `acceptance-verifier` 覆蓋 40 條：39 條完整、S315「部分驗證 → #779」。1.1 的試驗結果、`coverage` 的實測值與 iPhone 有沒有看過寫進 `acceptance.md`。
-- `ops` 更新 `scenario-ledger.json`：39 條結清，S315 指向 #779。
+- `acceptance-verifier` 覆蓋 40 條：39 條完整、S315「部分驗證 → #1317」。1.1 的試驗結果、`coverage` 的實測值與 iPhone 有沒有看過寫進 `acceptance.md`。
+- `ops` 更新 `scenario-ledger.json`：39 條結清，S315 指向 #1317。
 - `ops` 在接手的 issue 加移交清單：
-  - #779：S315 的作答；彈窗要擋住操作列與兩個快捷鍵；沒有確認過也不擋送出
+  - #1317：S315 的作答；彈窗要擋住操作列與兩個快捷鍵；沒有確認過也不擋送出
   - #778：彈窗出現時作答控制項不能操作（S61 的「不能開始作答」與 S393 的「可以作答」再驗一次）
   - #1228：外框與檔案端點加審核員的兩組，要另外決定怎麼分辨是哪一組；審核員不出現彈窗（S379、S381）
   - #1229、#775：排版用 `MarkdownDocument`；引用只存 `MD/heading-anchors.ts` 推導、沒有前綴的錨點，規則不得改
   - #781：右欄換成兩個頁籤時，檔案清單留在第一個
 - `ops` 更新 `docs/specs/04-annotation/index.mdx` 裡 04-02 的實作進度。歸檔前從主規格重新複製本單改過的條文；#1279 要先歸檔。
-- PR 本文列出 ui §待維護者確認（W1 到 W3）、補寫的文字 N1、N2、N4 到 N6、兩個新套件，與 clarification 的決議。原型同步 #1303、#1308 不擋本單。
+- PR 本文列出 ui §待維護者確認（W1 到 W3）、補寫的文字 N1、N2、N4 到 N6、兩個新套件，與 clarification 的決議。原型同步 #1308 不擋本單。

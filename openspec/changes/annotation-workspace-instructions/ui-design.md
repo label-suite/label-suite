@@ -4,7 +4,7 @@ change `annotation-workspace-instructions`（issue #1280）的畫面設計：在
 
 依據：
 
-- 規格 04-02 §讀任務說明與說明檔案（本分支，已含 #1294 的裁定；「任務目標」已拿掉，Q65），下面只寫「§」的都是這一頁
+- 規格 04-02 §讀任務說明與說明檔案（以 `main` 為準，含 #1294、#1307；「任務目標」已拿掉，Q65），下面只寫「§」的都是這一頁
 - `system-analysis.md`；`system-design.md`（三個操作與欄位，2026-12-23 對過）；#1279 的 `ui-design.md`
 - [#777 規劃時的決定](https://github.com/label-suite/label-suite/issues/777#issuecomment-7965506736)
 - 長相：`design/prototype/pages/annotation/annotation-workspace.html`（已含 #1286），2026-12-23 以 390、768、1440 開過，淺色中文與深色英文；數值由 `compare-prototype-impl.mjs --prototype-only` 量到
@@ -350,7 +350,7 @@ AnnotationWorkspaceView（#1279）
 | 誰          | 要知道的事                                                                          |
 | :---------- | :---------------------------------------------------------------------------------- |
 | #775、#1229 | 排版用 `MarkdownDocument`，錨點只用 `MD/heading-anchors.ts`；引用存沒有前綴的那一個 |
-| #779        | 作答區照樣被彈窗擋住；操作列不蓋住通知                                              |
+| #1317       | 作答區照樣被彈窗擋住；操作列不蓋住通知                                              |
 | #781        | 右欄換成兩個頁籤時，檔案清單留在第一個                                              |
 | #1228       | 兩組說明各用一次 `TaskGuide` 加 `GuidelineFileList`；審核員不出現彈窗               |
 
