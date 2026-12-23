@@ -1,0 +1,146 @@
+/**
+ * Whether an output type is answered, and what is wrong with its answer
+ * (spec 04-02 §作答完整性與提交阻擋 第 1 條; annotation-answering ui-design
+ * §什麼時候檢查). Nothing is submitted yet; #1317 asks here before it does.
+ */
+import type { TFunction } from "i18next";
+
+import { positionProblem } from "@/components/answer-controls/prefill-position";
+import { textLength } from "@/components/answer-controls/text-positions";
+
+import type { AnswerSpan, AnswerValue } from "./answer-values";
+import type { OutputRules } from "./read-prefill";
+
+/** One thing that keeps the answer from being submitted. */
+export type AnswerProblem =
+  | {
+      /** Nothing is answered, or not all of it. */
+      kind: "unanswered";
+    }
+  | {
+      /** The prefilled score is out of the range and has not been given again. */
+      kind: "scoreRefused";
+      score: number;
+      min: number;
+      max: number;
+    }
+  | {
+      /** A range is not in the text. */
+      kind: "spanOutside";
+      /** Which one of the list, from 1. */
+      item: number;
+      label: string;
+      /** The text of a pair it is in; null when the item is not a pair. */
+      segment: number | null;
+    }
+  | {
+      /** A range is in a text the pair does not have. */
+      kind: "spanWithoutText";
+      item: number;
+      label: string;
+    };
+
+/** One output type's answer with what it is judged by. */
+export interface CheckedOutput extends Pick<OutputRules, "texts" | "isPair" | "dimensions"> {
+  /** The answer. */
+  value: AnswerValue;
+  /** 「無法判定」 is ticked. */
+  bypassed: boolean;
+  /** The prefilled scores that were out of range. */
+  refusedScores: readonly (number | null)[];
+}
+
+/** The state of one output type. */
+export interface OutputCheck {
+  /** Whether it is answered; a range that is wrong is an answer all the same. */
+  answered: boolean;
+  /** What is wrong, in order; empty when it can be submitted. */
+  problems: readonly AnswerProblem[];
+}
+
+function isAnswered(value: AnswerValue): boolean {
+  switch (value.kind) {
+    case "choice":
+      return value.label !== null;
+    case "tree":
+      return value.selected.length > 0;
+    case "scores":
+      return value.values.length > 0 && value.values.every((score) => score !== null);
+    case "spans":
+      return value.spans.length > 0;
+    case "triples":
+      return value.triples.length > 0;
+    case "text":
+      return value.text.trim() !== "";
+  }
+}
+
+function scoreProblems(values: readonly (number | null)[], output: CheckedOutput): AnswerProblem[] {
+  return output.dimensions.flatMap(({ min, max }, index): AnswerProblem[] => {
+    const score = output.refusedScores[index] ?? null;
+    if (score === null || (values[index] ?? null) !== null) return [];
+    return [{ kind: "scoreRefused", score, min, max }];
+  });
+}
+
+function spanProblems(
+  spans: readonly AnswerSpan[],
+  { texts, isPair }: CheckedOutput,
+): AnswerProblem[] {
+  const lengths = texts.map(textLength);
+  return spans.flatMap((span, index): AnswerProblem[] => {
+    const problem = positionProblem(span, lengths);
+    if (problem === null) return [];
+    const named = { item: index + 1, label: span.label };
+    return problem === "missingSegment" || problem === "unknownSegment"
+      ? [{ kind: "spanWithoutText", ...named }]
+      : [{ kind: "spanOutside", ...named, segment: isPair ? span.segment : null }];
+  });
+}
+
+/** Judges one output type's answer; one that is bypassed needs nothing more. */
+export function checkOutput(output: CheckedOutput): OutputCheck {
+  const { value, bypassed } = output;
+  if (bypassed) return { answered: true, problems: [] };
+  const answered = isAnswered(value);
+  const problems =
+    value.kind === "scores"
+      ? scoreProblems(value.values, output)
+      : value.kind === "spans"
+        ? spanProblems(value.spans, output)
+        : [];
+  if (!answered && problems.length === 0) problems.push({ kind: "unanswered" });
+  return { answered, problems };
+}
+
+/**
+ * The sentence for a problem.
+ *
+ * @param problem What is wrong.
+ * @param names The small titles of a pair's texts; empty when the item is not a pair.
+ * @param t The workspace's words.
+ */
+export function problemText(
+  problem: AnswerProblem,
+  names: readonly string[],
+  t: TFunction<"annotationWorkspace">,
+): string {
+  switch (problem.kind) {
+    case "unanswered":
+      return t("answer.unanswered");
+    case "scoreRefused": {
+      const { score, min, max } = problem;
+      return t("answer.scoreRefused", { score, min, max });
+    }
+    case "spanWithoutText": {
+      const { item, label } = problem;
+      return t("answer.spanWithoutText", { item, label });
+    }
+    case "spanOutside": {
+      const { item, label, segment } = problem;
+      return segment === null
+        ? t("answer.spanOutside", { item, label })
+        : t("answer.spanOutsideNamed", { item, label, segment: names[segment] ?? "" });
+    }
+  }
+}

@@ -21,6 +21,13 @@
     "collapseGuide": "收合說明區",
     "expandGuide": "展開說明區"
   },
+  "answer": {
+    "unanswered": "這一項還沒作答，完成後才能送出",
+    "scoreRefused": "預填的分數 {{score}} 不在 {{min}}–{{max}} 內，請重新評分",
+    "spanOutside": "第 {{item}} 筆〈{{label}}〉的位置超出原始文本，請刪除後重標",
+    "spanOutsideNamed": "第 {{item}} 筆〈{{label}}〉的位置超出〈{{segment}}〉的文字範圍，請刪除後重標",
+    "spanWithoutText": "第 {{item}} 筆〈{{label}}〉記的段落不存在，請刪除後重標"
+  },
   "question": {
     "input": "原始文本",
     "evidence": "背景參考 (Evidence)",

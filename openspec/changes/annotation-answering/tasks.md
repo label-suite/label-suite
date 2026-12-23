@@ -115,7 +115,7 @@
 
 - [x] 7.1 兩邊的對應相同：先寫 `frontend/src/features/task-management/task-new/dataset/prefill-source-cases.test.ts`（「和新增任務的對應相同」），以 `scanPrefill`、`dataset/field-profile.ts` 的 `completeColumns`（#1159）與 `LC/prefill/plan-prefill.ts` 的 `planPrefill` 走一遍，讀 `backend/tests/contracts/prefill_source_cases.json` 跑全部案例，照標明的例外比對。預期不改產品程式就通過；不通過時先判斷是案例寫錯還是兩邊真的不同，真的不同就停下回報。另做一次暫時改掉一邊的規則、確認測試會紅，不提交。驗證：該檔與「前端檢查」（D2） [@frontend-developer]
 - [x] 7.2 答案的形狀與預填：`AW/answering/answer-values.ts`（控制項的值與字典五種形狀互換）、`AW/answering/read-prefill.ts`（八種 `shape` 變成起始值，`empty` 是空白、個數不加，加沒帶入的清單與個數）。先寫失敗的同名測試：`[04-02-S112]`、`[04-02-S300]`、sd §畫面用這些資料時要守的 的每一列、「兩種輸出類型合成一句」的個數、「不認得的關係類型」「選得太多」「起訖顛倒與小於 0」、互換之後不變、沒有的位置不放鍵、位置照字元。型別先用 `AW/answering/answering-data.ts`。驗證：`cd frontend && pnpm exec vitest run src/features/annotation/annotation-workspace/answering` 與「前端檢查」（等 7.1） [@frontend-developer]
-- [ ] 7.3 狀態與整筆答案：`AW/answering/answer-check.ts`、`AW/answering/use-item-answer.ts`。先寫失敗的同名測試：`[04-02-S102]`（五種句子）、`[04-02-S103]`、「每一種怎樣算已作答」、「重新讀取不蓋掉已改的」、取消「無法判定」後照預填重新開始、一塊的改變不動到別塊、換掉一筆標記時位置不變而且不多一筆（手指再調整時用，D9）、答案完全由 `use-item-answer` 拿得到。驗證：同 7.2（D5；等 7.2） [@frontend-developer]
+- [x] 7.3 狀態與整筆答案：`AW/answering/answer-check.ts`、`AW/answering/use-item-answer.ts`。先寫失敗的同名測試：`[04-02-S102]`（五種句子）、`[04-02-S103]`、「每一種怎樣算已作答」、「重新讀取不蓋掉已改的」、取消「無法判定」後照預填重新開始、一塊的改變不動到別塊、換掉一筆標記時位置不變而且不多一筆（手指再調整時用，D9）、答案完全由 `use-item-answer` 拿得到。驗證：同 7.2（D5；等 7.2） [@frontend-developer]
 
 ## 8. 前端：共用控制項加上工作區的行為
 
