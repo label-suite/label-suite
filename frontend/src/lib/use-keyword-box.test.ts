@@ -96,10 +96,8 @@ describe("useKeywordBox", () => {
     type("ab");
     pause();
     arrive("ab");
-    type("abc");
-    pause();
-    arrive("abc");
-    type("abcd");
+    arrive("");
+    type("z");
     arrive("ab");
     expect(box().text).toBe("ab");
   });
@@ -111,10 +109,8 @@ describe("useKeywordBox", () => {
     arrive("ab");
     // A page change that carries the keyword the address has already.
     note();
-    type("abc");
-    pause();
-    arrive("abc");
-    type("abcd");
+    arrive("");
+    type("z");
     arrive("ab");
     expect(box().text).toBe("ab");
   });

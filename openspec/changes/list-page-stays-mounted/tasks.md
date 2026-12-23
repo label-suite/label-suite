@@ -62,7 +62,7 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 
 檔案：`TL/use-task-list-params.ts`、`TL/use-task-list-params.test.tsx`、`TL/task-list-view.tsx`、`frontend/src/components/ui/pagination.tsx`、`frontend/src/components/ui/pagination.test.tsx`、新檔 `TL/task-list-conditions.test.tsx`、`APP/list-pages-stay.test.tsx`。
 
-- [ ] 4.1 `use-task-list-params.ts` 換成 `useKeywordBox`（上限 200），刪掉自己那一份；篩選、換頁、每頁筆數、清除前呼叫 `noteWrite`，`correctOverflow` 不呼叫。測試：`use-task-list-params.test.tsx` 加「停頓之後接著打不掉字」；舊的案例照過 [@frontend-developer]
+- [x] 4.1 `use-task-list-params.ts` 換成 `useKeywordBox`（上限 200），刪掉自己那一份；篩選、換頁、每頁筆數、清除前呼叫 `noteWrite`，`correctOverflow` 不呼叫。測試：`use-task-list-params.test.tsx` 加「停頓之後接著打不掉字」；舊的案例照過 [@frontend-developer]
 - [ ] 4.2 共用的 `pagination.tsx`：按下的上一頁或下一頁在換頁後停用時，焦點給 `aria-current="page"`。測試 `pagination.test.tsx`：到底、到頂各一則；沒停用時留在原來那顆；焦點不在那顆時不搶 [@frontend-developer]
 - [ ] 4.3 `task-list-view.tsx` 清除篩選後焦點到表格框，工具列與空結果兩顆都是。測試 `task-list-conditions.test.tsx`「清除篩選後的焦點」 [@frontend-developer]
 - [ ] 4.4 真的外殼走一次：新檔 `APP/list-pages-stay.test.tsx`，任務列表打含空白的字，中途照共同約定停下來等網址變了再接著打，輸入框是同一個元素、字完整、沒有「載入中」、舊的列標示忙碌；回應很慢時只畫最後一組條件的結果；「用鍵盤換到最後一頁」 [@frontend-developer]
