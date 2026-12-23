@@ -165,29 +165,36 @@ class PublicContentRepository:
     ) -> AsyncGenerator[list[PublicRow]]:
         """Read the public part of a batch in row order, in pages of bounded size.
 
+        The lengths are read before the records, so that a page is known to fit before it is
+        fetched. No query returns more than ``max_rows`` rows, and no more lengths are held.
+
         Args:
             batch_id: The batch.
             max_rows: The most items of a page.
             max_length: The most characters of a page, unless one item alone has more.
         """
-        length = func.length(json_as_text(DatasetItem.public_payload))
-        sizes = (
-            await self._db.execute(
-                select(DatasetItem.source_row_no, length)
-                .where(DatasetItem.dataset_import_batch_id == batch_id)
-                .order_by(DatasetItem.source_row_no)
-            )
-        ).all()
-        start = 0
-        while start < len(sizes):
-            end, held = start, 0
-            while end < len(sizes) and end - start < max_rows:
+        sizes = await self._lengths(batch_id, 0, max_rows)
+        while sizes:
+            end, held = 0, 0
+            while end < len(sizes):
                 held += sizes[end][1]
-                if end > start and held > max_length:
+                if end > 0 and held > max_length:
                     break
                 end += 1
-            yield await self._public_page(batch_id, sizes[start][0], sizes[end - 1][0])
-            start = end
+            yield await self._public_page(batch_id, sizes[0][0], sizes[end - 1][0])
+            sizes = [*sizes[end:], *await self._lengths(batch_id, sizes[-1][0], end)]
+
+    async def _lengths(self, batch_id: uuid.UUID, after: int, limit: int) -> list[tuple[int, int]]:
+        """Return the row and the length of the next ``limit`` items after a row, in order."""
+        rows = await self._db.execute(
+            select(DatasetItem.source_row_no, func.length(json_as_text(DatasetItem.public_payload)))
+            .where(
+                DatasetItem.dataset_import_batch_id == batch_id, DatasetItem.source_row_no > after
+            )
+            .order_by(DatasetItem.source_row_no)
+            .limit(limit)
+        )
+        return [(row_no, length) for row_no, length in rows]
 
     async def _public_page(self, batch_id: uuid.UUID, first: int, last: int) -> list[PublicRow]:
         rows = await self._db.execute(

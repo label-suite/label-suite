@@ -7,10 +7,7 @@
  * through the real createTask API (shared/task-settings.ts).
  *
  * Partial scenarios carry their ID and check this change's half only, as the
- * title says: S92 (the type change; a dataset change waits for #737), S99 (no
- * stored mapping; detecting one in the data waits for #737) and S115 (the
- * sample text; comparing real input columns waits for #737). The moved S95,
- * S96, S114, S154 and S157 are not written here. Waits are web-first
+ * title says. Changing the source files is in task-dataset-replacement.spec.ts. Waits are web-first
  * assertions or expect.poll.
  */
 import type { Dialog, Page } from "@playwright/test";
@@ -77,6 +74,8 @@ import {
   configTools,
   countWrites,
   createConfiguredTask,
+  createDatasetTask,
+  createPreviewTask,
   csrfOf,
   dataOf,
   editButton,
@@ -111,6 +110,18 @@ async function editName(page: Page, task: TestTask, name = "改過的名稱"): P
   await openSettings(page, task);
   await startEdit(page, "基本資料");
   await nameField(page).fill(name);
+}
+
+/** The dialogue section's selects show the mapping of {@link DIALOGUE}. */
+async function expectStoredMapping(page: Page): Promise<void> {
+  const block = page.getByTestId("dialogue-fields-block");
+  for (const [label, value] of [
+    ["文字欄位", "text"],
+    ["發言者欄位", "who"],
+    ["發言編號欄位", "turn_no"],
+  ]) {
+    await expect(block.getByRole("combobox", { name: label })).toHaveValue(value ?? "");
+  }
 }
 
 /** The first label name box of the label settings on the left. */
@@ -345,7 +356,7 @@ test.describe("the basics editor", () => {
     await expect(card.getByRole("checkbox", { name: "自由文字", exact: true })).toBeChecked();
   });
 
-  test("[03-03-S98] 對話串任務帶出確認區: the switch on, the stored mapping as text", async ({
+  test("[03-03-S98] 對話串任務帶出確認區: the switch on, the stored mapping in the selects", async ({
     page,
   }) => {
     const task = await leaderWith(page, DIALOGUE);
@@ -353,23 +364,21 @@ test.describe("the basics editor", () => {
     await startEdit(page, "基本資料");
 
     await expect(page.getByTestId("dialogue-fields-toggle")).toBeChecked();
-    const mapping = page.getByTestId("dialogue-mapping-text");
-    await expect(mapping.locator("dd")).toHaveText(["text", "who", "turn_no"]);
-    await expect(mapping.locator("dt")).toHaveText(["文字欄位", "發言者欄位", "發言編號欄位"]);
+    await expectStoredMapping(page);
   });
 
-  test("[03-03-S99] 非對話串任務不顯示確認區 (this change's half: no stored mapping; detecting one in the data waits for #737)", async ({
+  test("非對話串任務不顯示確認區: no stored mapping, and none found in the imported records", async ({
     page,
   }) => {
     const task = await leaderWith(page);
     await openSettings(page, task);
     await startEdit(page, "基本資料");
 
-    await expect(nameField(page)).toBeVisible();
+    await expect(page.getByTestId("imported-file-row")).toHaveCount(1);
     await expect(page.getByTestId("dialogue-fields-block")).toHaveCount(0);
   });
 
-  test("[03-03-S100][03-03-S340] 取消提議後存成「沒有」: stored as null, and the next edit has no dialogue section", async ({
+  test("[03-03-S100] 取消提議後存成「沒有」: stored as null, and the next edit has no dialogue section", async ({
     page,
   }) => {
     const task = await leaderWith(page, DIALOGUE);
@@ -382,8 +391,8 @@ test.describe("the basics editor", () => {
     await expect(toast(page).filter({ hasText: SAVED_BASIC })).toHaveCount(1);
     expect((await readSettings(page, task.id)).threadFields).toBeNull();
     await startEdit(page, "基本資料");
+    await expect(page.getByTestId("imported-file-row")).toHaveCount(1);
     await expect(page.getByTestId("dialogue-fields-block")).toHaveCount(0);
-    await expect(page.getByTestId("dialogue-fields-toggle")).toHaveCount(0);
   });
 
   test("[03-03-S101] 取消編輯會還原對話串設定: after 放棄變更 the next edit has the switch on and the stored mapping", async ({
@@ -400,14 +409,10 @@ test.describe("the basics editor", () => {
     await startEdit(page, "基本資料");
 
     await expect(page.getByTestId("dialogue-fields-toggle")).toBeChecked();
-    await expect(page.getByTestId("dialogue-mapping-text").locator("dd")).toHaveText([
-      "text",
-      "who",
-      "turn_no",
-    ]);
+    await expectStoredMapping(page);
   });
 
-  test("[03-03-S92] 改任務類型後儲存要先確認影響 (this change's half: a type change resets the sample, read again as nothing left to reset; a dataset change waits for #737)", async ({
+  test("改任務類型後儲存要先確認影響: a type change resets the sample, read again as nothing left to reset", async ({
     page,
   }) => {
     const task = await leaderWith(page);
@@ -651,17 +656,28 @@ test.describe("the label settings editor", () => {
     await expect(card.getByRole("textbox", { name: "項目二名稱" })).toHaveValue("答句");
   });
 
-  test("[03-03-S115] 預覽不取 Output 欄位 (this change's half: the preview reads the sample text and never the output column; comparing real input columns waits for #737)", async ({
+  test("預覽不取 Output 欄位: the first record's input, and neither the output's name nor its value", async ({
     page,
   }) => {
-    const task = await leaderWith(page);
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, member("設定編輯旅程"));
+    const task = await createDatasetTask(
+      page,
+      SINGLE_OUTPUT,
+      Array.from({ length: 100 }, (_, index) => ({
+        message: `第 ${String(index + 1)} 筆的訊息`,
+        channel: "app",
+        [OUTPUT_COLUMN]: "CANARY-OUTPUT",
+      })),
+    );
     await openSettings(page, task, "標記設定");
     await startEdit(page, "標記設定");
 
     const preview = page.getByRole("region", { name: "標記預覽" });
-    await expect(preview).toContainText(SAMPLE_TEXT);
-    await expect(preview).toContainText("資料集內容不在平台上，預覽使用範例文本。");
+    await expect(preview).toContainText("第 1 筆的訊息");
+    await expect(preview).not.toContainText("範例文本");
     await expect(preview).not.toContainText(OUTPUT_COLUMN);
+    await expect(preview).not.toContainText("CANARY-OUTPUT");
   });
 });
 
@@ -669,8 +685,14 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
   const PER = { text: SPAN_SAMPLE_TEXT, type: "PER", color: "var(--data-entity-1)" };
 
   /** The label settings editor of a new task made from `payload`, its preview drawn. */
-  async function editPreview(page: Page, payload: TaskPayload): Promise<void> {
-    const task = await leaderWith(page, payload);
+  async function editPreview(
+    page: Page,
+    payload: TaskPayload,
+    text = SPAN_SAMPLE_TEXT,
+  ): Promise<void> {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, member("設定編輯旅程"));
+    const task = await createPreviewTask(page, payload, text);
     await openSettings(page, task, "標記設定");
     await startEdit(page, "標記設定");
     await expect(page.locator("[data-preview]")).toHaveCount(1);
@@ -703,7 +725,7 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
     ["關係識別", RELATION_PREVIEW, SAMPLE_TEXT],
   ] as const) {
     test(`四種預覽的原文塊都是淺灰底, 其他預覽沒有白底內框: ${name} alone`, async ({ page }) => {
-      await editPreview(page, payload);
+      await editPreview(page, payload, text);
 
       await checkUnframedSource(page, text);
     });

@@ -129,19 +129,15 @@ def build_config_payload(
 
 
 def config_payload_of(
-    fields: TaskCreateFields,
-    record_count: int | None = None,
-    field_order: Sequence[str] | None = None,
+    fields: TaskCreateFields, record_count: int, field_order: Sequence[str]
 ) -> dict[str, Any]:
     """Return the first configuration version of a request that passed the checks.
 
     Args:
         fields: The request; ``config`` already passed ``validate_task_config``, so it has
             an ``outputs`` list of ``{"type", "config"}`` objects.
-        record_count: The platform's own count of the dataset's records, or ``None`` to
-            store the declared one.
-        field_order: The public columns of the dataset in its files' order, or ``None`` without
-            a dataset: then the order in which the request names them is all there is.
+        record_count: The platform's own count of the dataset's records.
+        field_order: The public columns of the dataset in its files' order.
 
     Returns:
         What ``build_config_payload`` returns for the request, without a configuration
@@ -155,10 +151,8 @@ def config_payload_of(
         list_title=fields.list_title,
         thread_field_map=thread_field_map_of(fields.thread_fields),
         row_source=fields.row_source,
-        dataset_record_count=(
-            fields.dataset_record_count if record_count is None else record_count
-        ),
-        field_order=list(fields.field_roles) if field_order is None else field_order,
+        dataset_record_count=record_count,
+        field_order=field_order,
     )
 
 

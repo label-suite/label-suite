@@ -170,25 +170,17 @@ def test_only_the_thread_column_itself_must_be_a_column() -> None:
     ]
 
 
-def test_too_few_records() -> None:
-    assert _check(datasetRecordCount=1, samplingValue=1) == [
-        (("payload", "datasetRecordCount"), "too_few_records"),
-        (("payload", "samplingValue"), "out_of_range"),
-    ]
-    assert _check(datasetRecordCount=2, samplingValue=1) == []
+@pytest.mark.parametrize("count", [-1, 0, 1, 12])
+def test_the_declared_record_count_is_not_looked_at(count: int) -> None:
+    assert _check(datasetRecordCount=count, samplingValue=12) == []
 
 
-@pytest.mark.parametrize("value", [100, 0, -3, 101])
-def test_a_sample_outside_one_to_records_minus_one_is_out_of_range(value: int) -> None:
+@pytest.mark.parametrize("value", [0, -3])
+def test_a_sample_below_one_is_out_of_range(value: int) -> None:
     """[03-02-S185] (platform half) Scenario: 平台端擋下不在範圍內的抽樣筆數."""
     assert _check(datasetRecordCount=100, samplingValue=value) == [
         (("payload", "samplingValue"), "out_of_range")
     ]
-
-
-@pytest.mark.parametrize("value", [1, 99])
-def test_a_sample_from_one_to_records_minus_one_passes(value: int) -> None:
-    assert _check(datasetRecordCount=100, samplingValue=value) == []
 
 
 def test_guideline_texts_are_bounded_in_code_points() -> None:
@@ -235,7 +227,7 @@ def test_problems_follow_the_contract_order_and_echo_no_value() -> None:
 
     problems = check_task_create(
         TaskCreateFields.model_validate(
-            payload(name=name, datasetRecordCount=5000, samplingValue=73519)
+            payload(name=name, datasetRecordCount=5000, samplingValue=-73519)
         ),
         files,
         RULES,

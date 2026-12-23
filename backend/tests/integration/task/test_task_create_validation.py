@@ -33,6 +33,7 @@ from tests.support.task_create import (
     payload,
     row_counts,
     send_create,
+    with_dataset,
 )
 from tests.support.task_list import sign_in
 
@@ -115,7 +116,9 @@ async def test_a_payload_sent_as_a_json_file_part_is_accepted(
     member: Browser, account_db: AsyncSession
 ) -> None:
     """Scenario: the generated client sends payload as a Blob part named blob."""
-    response = await send_create(member, parts=_json_part(json.dumps(payload()).encode()))
+    body, files = with_dataset(payload())
+    parts = _json_part(json.dumps(body).encode()) + form_parts(None, files)[1:]
+    response = await send_create(member, parts=parts)
 
     assert response.status_code == 201, response.text
     assert (await row_counts(account_db))[Task.__tablename__] == 1

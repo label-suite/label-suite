@@ -149,8 +149,8 @@ OLD_DRAFT_CONFIG: dict[str, Any] = {
 async def add_draft_without_dataset(db: AsyncSession, leader_id: uuid.UUID) -> Task:
     """Insert and commit a draft from before a task had a dataset, led by its creator.
 
-    Only for the tests of such old drafts: every other task has a dataset, because the API is
-    going to refuse to create one without (#1200).
+    Only for the tests of such old drafts: every other task has a dataset, because the API
+    refuses to create one without.
     """
     task = await add_task(db, created_by=leader_id, config=OLD_DRAFT_CONFIG, sampling_value=12)
     await add_membership(db, task_id=task.id, user_id=leader_id, task_role="project_leader")

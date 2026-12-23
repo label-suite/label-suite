@@ -77,11 +77,23 @@ tells whether a new file has the same columns."""
 _SIZE = re.compile(r"dataset_import_batch\.source_byte_size\b")
 _NAME_AND_SIZE = re.compile(r"dataset_import_batch\.source_(?:name|byte_size)\b")
 
+_BOUND = r"(?:\?|\$\d+::[A-Z][A-Z ]*)"
+"""One bound value as SQLite and as PostgreSQL gets it; ``:v`` in the statements below."""
+
 _REPLACING = tuple(
-    re.compile(rf"^{statement}$")
+    re.compile(rf"^{statement.replace(':v', _BOUND)}$")
     for statement in (
-        # New files, and kept ones copied inside the database: no value reaches the program.
-        r"INSERT INTO dataset(?:_version|_import_batch|_item|_item_private)? .*",
+        # New files, and kept ones copied inside the database: no value comes back, so nothing
+        # may follow, a RETURNING least of all.
+        r"INSERT INTO dataset_(?:import_batch|item_private) \([\w, ]+\) VALUES \(:v(?:, :v)*\)",
+        r"INSERT INTO dataset_import_batch \([\w, ]+\) SELECT (?::v AS \w+, )+"
+        r"dataset_import_batch\.\w+(?:, dataset_import_batch\.\w+)* FROM dataset_import_batch"
+        r" WHERE dataset_import_batch\.id = :v",
+        r"INSERT INTO dataset_item_private \([\w, ]+\) SELECT (\w+)\.id, :v AS \w+"
+        r"(?:, dataset_item_private\.\w+)+ FROM dataset_item_private"
+        r" JOIN dataset_item AS (\w+) ON \2\.id = dataset_item_private\.dataset_item_id"
+        r" JOIN dataset_item AS \1 ON \1\.source_row_no = \2\.source_row_no"
+        r" WHERE \2\.dataset_import_batch_id = :v AND \1\.dataset_import_batch_id = :v",
         # Sealing counts the protected rows and reads what its digest covers, as for a new task.
         r"SELECT dataset_item\.dataset_import_batch_id,"
         r" count\(dataset_item_private\.dataset_item_id\) AS \w+ FROM .*",
@@ -105,7 +117,8 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "createTaskBasicInfoImpact": (_PUBLIC_LIST,),
     "updateTaskBasicInfo": (_PUBLIC_LIST,),
     "createTaskDatasetImpact": (_COLUMNS_DIGEST, _SIZE),
-    "updateTaskDataset": (_PUBLIC_LIST, _COLUMNS_DIGEST, _SIZE, *_REPLACING),
+    # The whole statements first: the others take a part out, after which they match no more.
+    "updateTaskDataset": (*_REPLACING, _PUBLIC_LIST, _COLUMNS_DIGEST, _SIZE),
 }
 """What single operations may select on top of the others: the columns a project leader may see
 or use while editing a draft and, only for ``getTaskDataset``, the name and size of its files

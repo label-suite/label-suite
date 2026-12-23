@@ -7,7 +7,7 @@ import { BasicInfoCard } from "./basic-info-card";
 import { ClassificationCard } from "./classification/classification-card";
 import type { DraftClassification } from "./classification/use-draft-classification";
 import { DatasetField } from "./dataset/dataset-field";
-import { FieldPreview } from "./field-preview/field-preview";
+import { DraftFieldPreview } from "./field-preview/draft-field-preview";
 import { StepFourCard } from "./guidelines/step-four-card";
 import { configToolsProps } from "./label-config/config-tools/config-tools-props";
 import { previewRecordOf, type StepTwoModel } from "./label-config/draft-preview";
@@ -65,7 +65,7 @@ export function WizardStep({
             onChange={setTaskName}
           />
           <DatasetField />
-          <FieldPreview options={options} />
+          <DraftFieldPreview options={options} />
           <OutputSelection options={options} inputTypeMessage={inputTypeMessage} />
         </BasicInfoCard>
       );

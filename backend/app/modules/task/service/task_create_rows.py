@@ -50,8 +50,8 @@ class NewTask:
         key: The ``Idempotency-Key``.
         digest: What recognises a replay.
         fields: The validated ``payload``.
-        record_count: The platform's own count, or ``None`` to keep the declared one.
-        field_order: The dataset's public columns in order, or ``None`` without a dataset.
+        record_count: The platform's own count.
+        field_order: The dataset's public columns in order.
         now: The one time of the whole creation.
         ids: The new identifiers.
     """
@@ -60,8 +60,8 @@ class NewTask:
     key: uuid.UUID
     digest: str = field(repr=False)
     fields: TaskCreateFields = field(repr=False)
-    record_count: int | None
-    field_order: tuple[str, ...] | None = field(repr=False)
+    record_count: int
+    field_order: tuple[str, ...] = field(repr=False)
     now: datetime
     ids: TaskIds = field(default_factory=TaskIds)
 

@@ -17,7 +17,7 @@ from app.modules.task.models import TaskConfigVersion
 from tests.factories.datasets import source_file
 from tests.factories.tasks import add_membership, add_task
 from tests.support.browser import Browser
-from tests.support.task_create import config_for, form_parts, payload, send_create
+from tests.support.task_create import config_for
 from tests.support.task_create_dataset import send_dataset
 from tests.support.task_list import Role, add_creator, sign_in, user_id_of
 from tests.support.task_settings import (
@@ -104,16 +104,6 @@ async def test_a_save_keeps_the_stored_order(leader: Browser, audit_db: AsyncSes
     saved = await send(leader, "PUT", label_config_path(task_id), label)
     assert saved.status_code == 200, saved.text
     assert saved.json()["data"]["fieldOrder"] == ["2", "1"]
-
-
-async def test_a_task_without_a_dataset_keeps_the_order_of_the_request(leader: Browser) -> None:
-    body = payload(fieldRoles={"hypothesis": "input", "text": "input"}, **PAIR)
-
-    created = await send_create(leader, parts=form_parts(body))
-
-    task_id = uuid.UUID(created.json()["data"]["taskId"])
-
-    assert (await read_detail(leader, task_id))["fieldOrder"] == ["hypothesis", "text"]
 
 
 async def test_settings_stored_before_there_was_an_order(

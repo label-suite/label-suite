@@ -4,8 +4,8 @@
  * real browser at 1470 and 390 pixels in both themes. The target values are in
  * shared/label-preview-styles.ts, and task-new-preview-look.spec.ts measures
  * New Task against the same ones; the last journey reads one configuration on
- * both pages. The task detail has no dataset, so a relation alone has no entity
- * to pick and no triple. Real backend and Vite dev server.
+ * both pages. The dataset holds the text the prototype draws and no entity, so a
+ * relation alone has none to pick and no triple. Real backend and Vite dev server.
  */
 import type { Page } from "@playwright/test";
 
@@ -40,6 +40,7 @@ import {
   FREE_TEXT_PREVIEW,
   RELATION_PREVIEW,
   SAMPLE_TEXT,
+  SPAN_SAMPLE_TEXT,
   SEQUENCE_PREVIEW,
   SINGLE_OUTPUT,
   TREE_PREVIEW,
@@ -47,6 +48,7 @@ import {
   UNIFIED_PREVIEW,
   cardButton,
   createConfiguredTask,
+  createPreviewTask,
   openSettings,
   pdfFile,
   sectionCard,
@@ -69,7 +71,8 @@ async function editPreview(page: Page, payload: TaskPayload): Promise<void> {
 
 /** The same for another task of the member already signed in. */
 async function reopenPreview(page: Page, payload: TaskPayload): Promise<void> {
-  const task = await createConfiguredTask(page, payload);
+  const text = payload.outputTypes.includes("single_label") ? SAMPLE_TEXT : SPAN_SAMPLE_TEXT;
+  const task = await createPreviewTask(page, payload, text);
   await openSettings(page, task, "標記設定");
   await startEdit(page, "標記設定");
   await expect(page.locator("[data-preview]").first()).toBeVisible();
@@ -89,7 +92,7 @@ test("序列標註與實體辨識：標題、間距與「無法判定」列", as
 test("多標籤加自由文字：面板、兩個標題、說明句與分隔線", async ({ page }) => {
   await editPreview(page, TWO_OUTPUTS);
 
-  await checkPreviewPanel(page, { note: true });
+  await checkPreviewPanel(page, { note: false });
 });
 
 test("單一標籤：標題、內容框與移除鈕", async ({ page }) => {

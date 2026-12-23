@@ -3472,12 +3472,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
 
 
 /**
- * Create a draft task from the four New Task steps, with its guideline attachments.
+ * Create a draft task from the New Task steps, with its dataset and guideline attachments.
  *
- * When ``payload.dataset`` and ``datasetFiles`` are sent, the task gets that dataset: the
- * platform reads and classifies the files, seals the version and binds it, all or nothing
- * with the task. The response then holds the platform's own record count and nothing else
- * about the dataset.
+ * ``payload.dataset`` and ``datasetFiles`` are both needed, one entry for each file; a new
+ * creation without them is refused. The platform reads and classifies the files, seals the
+ * version and binds it, all or nothing with the task. The response holds the platform's own
+ * record count and nothing else about the dataset.
  *
  * The caller becomes the task's project leader. Sending the same creation again within
  * 24 hours returns the task it created without writing anything; sending other content
@@ -3552,12 +3552,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateTaskMutationVariables = {data: BodyType<CreateTaskBody>;headers: CreateTaskHeaders}
 
     /**
- * Create a draft task from the four New Task steps, with its guideline attachments.
+ * Create a draft task from the New Task steps, with its dataset and guideline attachments.
  *
- * When ``payload.dataset`` and ``datasetFiles`` are sent, the task gets that dataset: the
- * platform reads and classifies the files, seals the version and binds it, all or nothing
- * with the task. The response then holds the platform's own record count and nothing else
- * about the dataset.
+ * ``payload.dataset`` and ``datasetFiles`` are both needed, one entry for each file; a new
+ * creation without them is refused. The platform reads and classifies the files, seals the
+ * version and binds it, all or nothing with the task. The response holds the platform's own
+ * record count and nothing else about the dataset.
  *
  * The caller becomes the task's project leader. Sending the same creation again within
  * 24 hours returns the task it created without writing anything; sending other content

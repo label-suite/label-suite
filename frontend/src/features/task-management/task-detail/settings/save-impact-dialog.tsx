@@ -49,7 +49,7 @@ const CELL = `${PADDING} border-b border-muted text-(length:--text-meta) [overfl
  * (ui-design §影響確認; approved screen 4; W11): with resets, 「儲存會重設抽樣
  * 設定」, its sentence, the table of only the values reset and 「儲存並重設」;
  * without, 「儲存會改變標記預覽」, its sentence and 「儲存」. Focus starts on
- * 「取消」, which returns it to the card's 「儲存」.
+ * 「取消」; either answer returns it to the card's 「儲存」, which then waits.
  */
 export function SaveImpactDialog({
   dialog,
@@ -59,27 +59,28 @@ export function SaveImpactDialog({
 }: SaveImpactDialogProps) {
   const { t, i18n } = useTranslation("taskDetail");
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const confirmed = useRef(false);
   const reset = dialog?.kind === "reset" ? dialog : null;
+  const cancel = () => {
+    requestSettingsFocus(SETTINGS_SAVE_ID);
+    onCancel();
+  };
   const copy = reset === null ? "settings.impact.noReset" : "settings.impact";
 
   return (
     <Dialog
       open={dialog !== null}
       onOpenChange={(next) => {
-        if (!next) onCancel();
+        if (!next) cancel();
       }}
     >
       <DialogContent
         role="alertdialog"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          confirmed.current = false;
           cancelRef.current?.focus();
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (!confirmed.current) requestSettingsFocus(SETTINGS_SAVE_ID);
           flushSettingsFocus();
         }}
       >
@@ -113,14 +114,14 @@ export function SaveImpactDialog({
           </DataTable>
         )}
         <DialogFooter>
-          <Button ref={cancelRef} type="button" variant="outline" onClick={onCancel}>
+          <Button ref={cancelRef} type="button" variant="outline" onClick={cancel}>
             {t("settings.impact.cancel")}
           </Button>
           <Button
             type="button"
             variant="cta"
             onClick={() => {
-              confirmed.current = true;
+              requestSettingsFocus(SETTINGS_SAVE_ID);
               onConfirm();
             }}
           >

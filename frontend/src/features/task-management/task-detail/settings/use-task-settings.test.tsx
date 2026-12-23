@@ -5,8 +5,8 @@
  */
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { http } from "msw";
 import type { ReactNode } from "react";
+import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -29,6 +29,7 @@ import { TASK_ID, getTaskHandler, taskData } from "../task-detail-fixtures.test-
 import {
   REVISION,
   basicInfoHandler,
+  datasetBody,
   datasetData,
   datasetHandler,
   detailHandler,
@@ -37,6 +38,7 @@ import {
   settingsData,
   settingsError,
   settingsOptionsHandler,
+  settingsUrl,
   type SettingsAnswer,
 } from "./settings-fixtures.test-helper";
 import {
@@ -241,6 +243,74 @@ describe("useTaskDataset", () => {
   });
 });
 
+/** Answers `answer` after `ms`; the fake timers of the test decide when that is. */
+function answersAfter(ms: number, answer: () => Response) {
+  return async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    return answer();
+  };
+}
+
+describe("how long a request is waited for", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  it("getTaskDataset waits 60 seconds: an answer after 20 shows, none after 60 is a failure", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const url = settingsUrl("task-dataset");
+    const answer = () => HttpResponse.json(datasetBody(datasetData()));
+    server.use(http.get(url, answersAfter(20_000, answer)));
+    const slow = renderHook(() => useTaskDataset(TASK_ID, true), {
+      wrapper: wrapper(createQueryClient()),
+    });
+    await advance(19_000);
+    expect(slow.result.current.status).toBe("loading");
+    await advance(2_000);
+    vi.useRealTimers();
+    await waitFor(() => {
+      expect(slow.result.current.status).toBe("ready");
+    });
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    server.use(http.get(url, answersAfter(90_000, answer)));
+    const lost = renderHook(() => useTaskDataset(TASK_ID, true), {
+      wrapper: wrapper(createQueryClient()),
+    });
+    await advance(59_000);
+    expect(lost.result.current.status).toBe("loading");
+    await advance(2_000);
+    vi.useRealTimers();
+    await waitFor(() => {
+      expect(lost.result.current.status).toBe("failed");
+    });
+  });
+
+  it("the other settings requests still wait 15 seconds", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const answer = () => settingsError(500, "INTERNAL_ERROR");
+    server.use(http.put(settingsUrl("task-label-config"), answersAfter(20_000, answer)));
+    const { result } = renderHook(() => useSaveTaskSettings(TASK_ID), {
+      wrapper: wrapper(createQueryClient()),
+    });
+
+    const saving = result.current.saveLabelConfig({
+      revision: REVISION,
+      config: { input_type: "single_item", outputs: [] },
+      configFileName: null,
+    });
+    await advance(16_000);
+    vi.useRealTimers();
+
+    expect(await saving).toMatchObject({ ok: false, failure: { lost: "none" } });
+  });
+});
+
 describe("useSaveTaskSettings", () => {
   it("writes the saved settings into the cache and invalidates the task and the overview", async () => {
     const saved = settingsData({ name: "新名稱", revision: "r2" });
@@ -439,6 +509,10 @@ describe("useSaveTaskSettings", () => {
   });
 
   it("classifies anything that is not an ApiError as a failure", () => {
-    expect(classifySaveError(new Error("boom"))).toEqual({ kind: "failed", errors: [] });
+    expect(classifySaveError(new Error("boom"))).toEqual({
+      kind: "failed",
+      errors: [],
+      lost: "none",
+    });
   });
 });

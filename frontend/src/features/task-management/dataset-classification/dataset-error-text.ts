@@ -48,6 +48,9 @@ export interface DatasetErrorContext {
   imported: readonly { ordinal: number; name: string }[];
 }
 
+/** One of the platform's problems: where and which, never its message. */
+export type DatasetProblem = Pick<ErrorDetail, "field" | "code">;
+
 /** What to show. */
 export interface DatasetErrorLines {
   /** The sentences, in the platform's order. */
@@ -236,7 +239,7 @@ function unusableColumn(field: string, { t, context: { sent } }: Words): string 
   return column == null ? null : t("dataset.platform.unusableColumn", { column });
 }
 
-function lineOf({ field, code }: ErrorDetail, words: Words): string | null {
+function lineOf({ field, code }: DatasetProblem, words: Words): string | null {
   const { fileNames, evidenceNames } = words.context;
   const [file, row] = positions(field, FILE) ?? positions(field, RECORD) ?? [];
   if (file !== undefined) {
@@ -259,8 +262,8 @@ function lineOf({ field, code }: ErrorDetail, words: Words): string | null {
  * platform names the column first and its records right after it.
  */
 function importedMissing(
-  error: ErrorDetail,
-  next: ErrorDetail | undefined,
+  error: DatasetProblem,
+  next: DatasetProblem | undefined,
   { t, context, number }: Words,
 ): string | null {
   const [role] = positions(error.field, ROLE) ?? [];
@@ -272,13 +275,13 @@ function importedMissing(
 }
 
 /** What one sentence stands for: a file's problem is said once, with its first record. */
-function problemKey({ field, code }: ErrorDetail): string {
+function problemKey({ field, code }: DatasetProblem): string {
   return `${field.replace(/\.records\.\d+$/, ".records")}|${code}`;
 }
 
 /** Writes `errors` in `language`, one sentence per file and problem, five at most. */
 export function datasetErrorLines(
-  errors: readonly ErrorDetail[],
+  errors: readonly DatasetProblem[],
   context: DatasetErrorContext,
   t: DatasetErrorT,
   language: string,

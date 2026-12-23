@@ -7,6 +7,7 @@
  * examples; no answers or test-set data (Hard Rule 6). Only tests import it.
  */
 import { http, HttpResponse, type HttpHandler } from "msw";
+import { vi } from "vitest";
 
 import type {
   ErrorDetail,
@@ -17,9 +18,12 @@ import type {
   TaskCreationOptionsData,
   TaskDatasetContentData,
   TaskDatasetDataResponse,
+  TaskLabelPreviewDataResponse,
+  TaskLabelPreviewRecordData,
   TaskSettingsDetailData,
   TaskSettingsDetailDataResponse,
 } from "@/api/generated/label-suite.schemas";
+import { sentForms } from "@/test/blob-stream";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 
 import { OPTIONS_EN, OPTIONS_ZH, optionsBody } from "../../task-new/task-new-fixtures.test-helper";
@@ -321,6 +325,79 @@ export function datasetHandler(
     const answer = list[Math.min(seen.length, list.length - 1)] ?? null;
     seen.push({ body: null });
     return answer instanceof Response ? answer.clone() : HttpResponse.json(datasetBody(answer));
+  });
+  return { handler, requests: () => seen };
+}
+
+/** What one save with files sent. */
+export interface RecordedDatasetSave {
+  /** The parsed `payload` part. */
+  payload: unknown;
+  /** The names of the source files, in order. */
+  files: string[];
+  /** The `X-Expected-Revision` header. */
+  revision: string | null;
+}
+
+/** Answers `updateTaskDataset` in turn and records what each request held. */
+export function datasetSaveHandler(...answers: SettingsAnswer[]): {
+  handler: HttpHandler;
+  requests: () => readonly RecordedDatasetSave[];
+} {
+  const seen: RecordedDatasetSave[] = [];
+  const url = settingsUrl("task-dataset");
+  // Read from the form the page handed to `fetch`, not the intercepted request (see `sentForms`).
+  const sending = vi.spyOn(globalThis, "fetch");
+  const before = sentForms(sending.mock.calls, url).length;
+  const handler = http.put(url, async ({ request }) => {
+    const form = sentForms(sending.mock.calls, url)[before + seen.length];
+    if (form === undefined) throw new Error("a save without its form");
+    const part = form.get("payload");
+    const text = part === null || typeof part === "string" ? (part ?? "null") : await part.text();
+    const payload: unknown = JSON.parse(text);
+    const answer = answers[Math.min(seen.length, answers.length - 1)] ?? settingsData();
+    seen.push({
+      payload,
+      files: form
+        .getAll("datasetFiles")
+        .map((file) => (typeof file === "string" ? file : file.name)),
+      revision: request.headers.get("X-Expected-Revision"),
+    });
+    return answerOf(answer);
+  });
+  return { handler, requests: () => seen };
+}
+
+/** Answers `createTaskDatasetImpact` with each `resets` (or response) in turn. */
+export function datasetImpactHandler(...answers: (ImpactResets | Response)[]): RecordingHandler {
+  const seen: Recorded[] = [];
+  const handler = http.post(settingsUrl("task-dataset-impacts"), async ({ request }) => {
+    const body: unknown = await request.json();
+    const answer = answers[Math.min(seen.length, answers.length - 1)] ?? [];
+    seen.push({ body });
+    return answer instanceof Response ? answer.clone() : HttpResponse.json(impactBody(answer));
+  });
+  return { handler, requests: () => seen };
+}
+
+/** Answers `getTaskLabelPreview` with each record (null for no dataset) or response in turn. */
+export function labelPreviewHandler(
+  ...answers: (TaskLabelPreviewRecordData | Response | null)[]
+): RecordingHandler {
+  const seen: Recorded[] = [];
+  const handler = http.get(settingsUrl("task-label-preview"), () => {
+    const answer = answers[Math.min(seen.length, answers.length - 1)] ?? null;
+    seen.push({ body: null });
+    if (answer instanceof Response) return answer.clone();
+    const body: TaskLabelPreviewDataResponse = {
+      success: true,
+      code: "OK",
+      message: "Success",
+      data: { record: answer },
+      timestamp: "2026-12-23T02:41:07.318Z",
+      traceId: "7d1c2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+    };
+    return HttpResponse.json(body);
   });
   return { handler, requests: () => seen };
 }

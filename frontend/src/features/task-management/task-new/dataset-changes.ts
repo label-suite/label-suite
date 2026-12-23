@@ -8,10 +8,10 @@ import { finishSplitCheck, type FileColumns } from "../dataset-classification/cl
 import type { FileSummary, PreviewPage } from "./dataset/analyze-dataset";
 import { overRecordLimit, type DatasetBlock } from "./dataset/dataset-limits";
 import type { TrackedJob } from "./dataset/dataset-worker-client";
-import { sourceKey } from "./dataset/record-source";
+import { sameKeySet, sourceKey } from "./dataset/record-source";
 import type { SplitCheckResult } from "./dataset/split-check";
-import { currentRoles, inputFieldCount, refreshDerived, type DatasetDraft } from "./dataset-draft";
-import { declineDialogue, detectDialogue, restartDialogue } from "./field-preview/dialogue-detect";
+import { dialogueOf, refreshDerived, type DatasetDraft } from "./dataset-draft";
+import { declineDialogue, restartDialogue } from "./field-preview/dialogue-detect";
 
 /** Each file's columns under the chosen source. */
 export function fileColumns(draft: DatasetDraft): FileColumns[] {
@@ -34,27 +34,51 @@ export function recordsBlock(
   if (sourcePath === null || source === null) return null;
   const key = sourceKey(sourcePath);
   const others = draft.files.filter((file) => file.id !== fileId);
-  const total = others.reduce((sum, file) => sum + (file.summaries.get(key)?.count ?? 0), 0);
+  const total = others.reduce(
+    (sum, file) => sum + (file.summaries.get(key)?.count ?? 0),
+    draft.imported?.summary.count ?? 0,
+  );
   return overRecordLimit(source.count, total, options?.limits ?? null);
 }
 
-/** Ticks or unticks the dialogue proposal; ticking detects and prefills afresh. */
+/**
+ * Beside imported files, whether a new file has the same columns as the other
+ * new ones. Without imported files the Worker compares them while reading;
+ * with the imported ones only the platform can, since not all are known here.
+ */
+export function columnsBlock(
+  draft: DatasetDraft,
+  fileId: string,
+  { sourcePath, source }: FileSummary,
+): DatasetBlock | null {
+  if (draft.imported == null || sourcePath === null || source === null) return null;
+  const key = sourceKey(sourcePath);
+  const [first] = draft.files.flatMap((file) => {
+    const summary = file.id === fileId ? null : file.summaries.get(key);
+    return summary == null ? [] : [summary];
+  });
+  return first === undefined || sameKeySet(source.columns, first.columns)
+    ? null
+    : { reason: "columns" };
+}
+
+/**
+ * Ticks or unticks the dialogue proposal; ticking detects and prefills afresh,
+ * or brings the stored mapping back while it is the one offered.
+ */
 export function toggleDialogue<D extends DatasetDraft>(
   draft: D,
   enabled: boolean,
   options: TaskCreationOptionsData | null,
 ): D {
   if (!enabled) return { ...draft, dialogue: declineDialogue(draft.dialogue) };
-  const detection = detectDialogue(
-    draft.dataset.views.shapeRows,
-    draft.dataset.profile?.columns ?? [],
-    currentRoles(draft).roles,
-    inputFieldCount(draft, options),
-  );
-  return refreshDerived(
-    { ...draft, dialogue: restartDialogue(draft.dialogue, detection) },
-    options,
-  );
+  const detection = dialogueOf(draft, options);
+  const stored = draft.storedDialogue;
+  const dialogue =
+    stored != null && detection === stored.detection
+      ? { column: detection.column, declined: false, mapping: stored.mapping }
+      : restartDialogue(draft.dialogue, detection);
+  return refreshDerived({ ...draft, dialogue }, options);
 }
 
 /** Takes a preview page; an answer for a preview closed or reopened since is stale. */

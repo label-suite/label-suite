@@ -39,7 +39,7 @@ def test_the_configuration_is_stored_in_the_dictionary_shape() -> None:
         rowSource=["data", 0],
     )
 
-    stored = config_payload_of(fields)
+    stored = config_payload_of(fields, 50, ("text", "label", "ctx"))
 
     assert stored == {
         "categories": ["classification"],
@@ -57,7 +57,7 @@ def test_the_configuration_is_stored_in_the_dictionary_shape() -> None:
         },
         "field_order": ["text", "label", "ctx"],
         "row_source": ["data", 0],
-        "dataset_record_count": 100,
+        "dataset_record_count": 50,
     }
 
 
@@ -67,9 +67,11 @@ def test_item_names_are_kept_only_when_the_configuration_has_them() -> None:
             inputType="item_pair",
             config=config_for("item_pair", ["single_label"]),
             fieldRoles={"a": "input", "b": "input"},
-        )
+        ),
+        100,
+        ("a", "b"),
     )
-    single = config_payload_of(_fields())
+    single = config_payload_of(_fields(), 100, ("text",))
 
     assert pair["item_names"] == ["Sentence A", "Sentence B"]
     assert "item_names" not in single
@@ -81,7 +83,9 @@ def test_outputs_keep_their_order_and_fragments_their_keys() -> None:
     stored = config_payload_of(
         _fields(
             categories=["sequence"], outputTypes=chosen, config=config_for("single_item", chosen)
-        )
+        ),
+        100,
+        ("text",),
     )
 
     assert stored["outputs"] == chosen
@@ -174,7 +178,7 @@ def _built(
 
 def test_the_shared_builder_writes_what_a_create_request_writes() -> None:
     """task-settings-edit design D6: one writer of ``config_payload``."""
-    assert _built(None) == config_payload_of(_fields())
+    assert _built(None) == config_payload_of(_fields(), 100, ("text", "label"))
     assert "config_file_name" not in _built(None)
 
 

@@ -180,22 +180,30 @@
 - [x] 8.2 `TD/settings/use-task-settings.ts` 加 `getTaskDataset` 的讀取：只在編輯時、離開就從快取移除。先改 `use-task-settings.test.tsx`：spec「離開編輯就丟掉」、檢視狀態沒有呼叫。驗證：該檔通過 [@frontend-developer]
   - 證據：`use-task-settings.test.tsx` 29 則通過（離開就從快取移除、檢視狀態不讀、`403`／`404`／`409`、重試）
 - [ ] 8.3 `TN/field-preview/` 改成由外面給資料與動作，兩頁共用；新增 `TD/settings/basic-info/dataset-edit-field.tsx`、`imported-file-row.tsx`，刪掉 `dataset-summary-field.tsx` 與它的測試；`basic-info-form.ts`、`settings-edit-store.ts` 放檔案清單、分類與審查。先改 `field-preview.test.tsx`、`dialogue-detect.test.ts`、`basic-info-editor.test.tsx`、`settings-edit-store.test.ts`，新增兩個元件的測試：`[03-03-S96]`、`[03-03-S99]`、`[03-03-S340]`、`[03-03-S369]`、`[03-03-S380]`、`[03-03-S381]`、欄位預覽、自動清單標題、移除與取消的還原、讀取中與讀取失敗。上限從 `getTaskSettingsOptions` 讀。`task-settings.spec.ts`、`task-settings-edit.spec.ts` 裡舊畫面的斷言（沒有檔案列、沒有上傳區、清單標題改成輸出就擋）在這裡一起改。驗證：以上與 `TN` 的 `dataset-field.test.tsx` 通過；`pnpm --filter e2e exec playwright test task-management/task-settings task-management/task-new` 通過 [@frontend-developer]
-- [ ] 8.4 `basic-info-editor.tsx` 接上 `DatasetClassification`；舊草稿、缺少權限的說明。先在 `basic-info-section.test.tsx` 寫失敗的：`[03-03-S95]`、`[03-03-S367]`、`[03-03-S368]` 的畫面那一半、「存過的用途保留新檔案有的」「已匯入的檔案不用重做」、spec「沒有匯入或檢視的權限時說明原因」三個 Scenario、任務詳情的用途衝突。驗證：該檔通過 [@frontend-developer]
+- [x] 8.4 `basic-info-editor.tsx` 接上 `DatasetClassification`；舊草稿、缺少權限的說明。先在 `basic-info-section.test.tsx` 寫失敗的：`[03-03-S95]`、`[03-03-S367]`、`[03-03-S368]` 的畫面那一半、「存過的用途保留新檔案有的」「已匯入的檔案不用重做」、spec「沒有匯入或檢視的權限時說明原因」三個 Scenario、任務詳情的用途衝突。驗證：該檔通過 [@frontend-developer]
+  - 證據：`settings/basic-info` 76 則通過；`datasetParts` 補上「新檔案自己的欄位也要分類」，否則已匯入的檔案沒有列出的欄位會漏送
 - [ ] 8.5 `use-basic-info-save.ts`、`impact-plan.ts`、`section-save-error.tsx`：有動檔案先試算、確認後上傳、等 15 分鐘；沒收到結果照 ui §儲存與建立 第 7 條的每一列判斷：還沒換好時分兩種，`save-outcome.test.ts` 各一則：平台自己回的 `5xx`（有外層）寫「變更都沒有生效」（03-03-S382）；沒有收到平台的回答（斷線、逾時、`502`、`503`、`504`、沒有外層）寫 ui 的 N36，不得寫「變更都沒有生效」。同一次編輯裡前一次沒有收到回答時，之後的 `5xx` 也寫 N36，另一則案例。再按「儲存」先重新讀取，已換好就不再上傳。沒動檔案的儲存也分這兩種。新增純函式 `TD/settings/basic-info/save-outcome.ts` 決定是哪一列。先寫失敗的 `save-outcome.test.ts`、改 `basic-info-section.test.tsx`、`save-impact-dialog.test.tsx`、`section-save-error.test.tsx`：`[03-03-S92]`、`[03-03-S382]`、`[03-03-S383]` 與 `[03-03-S384]` 的畫面那一半（MSW 換掉回應）、spec「沒收到結果時先重新讀取」每一個 Scenario、`409` 之後照同一張表；`classification.public` 與 `fieldRoles.<i>` 的規則同 7.1、7.2。驗證：以上與「前端檢查」通過；`pnpm --filter e2e exec playwright test task-management/task-settings` 通過 [@frontend-developer]
-- [ ] 8.6 瀏覽器的等待：`getTaskDataset` 與 `updateTaskBasicInfo` 等 60 秒，不用一般的 15 秒（api-contract §前端要配合的 第 8 件），改 `TD/settings/use-task-settings.ts` 與 `use-basic-info-save.ts`。先在 `use-task-settings.test.tsx`、`basic-info-section.test.tsx` 寫失敗的：回應在 20 秒後才到時兩者都照結果顯示，60 秒才算逾時；其他設定請求仍是 15 秒。驗證：兩個檔與「前端檢查」通過 [@frontend-developer]
+- [x] 8.6 瀏覽器的等待：`getTaskDataset` 與 `updateTaskBasicInfo` 等 60 秒，不用一般的 15 秒（api-contract §前端要配合的 第 8 件），改 `TD/settings/use-task-settings.ts` 與 `use-basic-info-save.ts`。先在 `use-task-settings.test.tsx`、`basic-info-section.test.tsx` 寫失敗的：回應在 20 秒後才到時兩者都照結果顯示，60 秒才算逾時；其他設定請求仍是 15 秒。驗證：兩個檔與「前端檢查」通過 [@frontend-developer]
+  - 證據：`use-publish-task`、`use-task-settings`、`basic-info-save` 80 則通過（先看到 6 則因為 15 秒而失敗）；另照 2026-12-23 的決定，三種發布等 300 秒、等待時按鈕維持忙碌、再按不送。完整的前端檢查由 #1344 的 CI 跑
 
 ## 9. 標記預覽與發布
 
 - [ ] 9.1 `TD/settings/label-settings/label-settings-editor.tsx` 的預覽改用 `getTaskLabelPreview`；沒有資料集、沒有權限或讀取失敗時用範例文本並說明。先改 `label-settings-editor.test.tsx`、`label-settings-section.test.tsx`：`[03-03-S114]`、`[03-03-S115]` 的畫面那一半、「沒有資料集時用範例文本」、離開編輯就從快取移除。`task-settings-edit.spec.ts` 裡預覽是範例文本的旅程改成真實資料，或改用沒有資料集的草稿。驗證：兩個檔通過；`pnpm --filter e2e exec playwright test task-management/task-settings` 通過 [@frontend-developer]
-- [ ] 9.2 新增 `TD/overview/missing-answer-alert.tsx`，接上 `next-step-card.tsx`、`publication-errors.ts`、`use-publish-flow.ts`。先寫失敗的 `missing-answer-alert.test.tsx`、改 `next-step-card.test.tsx`、`publication-errors.test.ts`：spec task-publication 四個 Scenario，以及還有其他沒過的條件時照舊通知。驗證：以上與「前端檢查」通過 [@frontend-developer]
+- [x] 9.2 新增 `TD/overview/missing-answer-alert.tsx`，接上 `next-step-card.tsx`、`publication-errors.ts`、`use-publish-flow.ts`。先寫失敗的 `missing-answer-alert.test.tsx`、改 `next-step-card.test.tsx`、`publication-errors.test.ts`：spec task-publication 四個 Scenario，以及還有其他沒過的條件時照舊通知。驗證：以上與「前端檢查」通過 [@frontend-developer]
+  - 證據：`missing-answer-alert`、`next-step-card`、`publication-errors`、`overview-tab` 的測試通過；修訂紀錄的視窗還開著時另外通知第一句，因為卡片被視窗蓋住
 - [ ] 9.3 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`：五步、`DC/`、拿掉 `DatasetSummaryField` 與兩項已知限制。驗證：`pnpm check:specs`；`pnpm exec notecraftapp build docs --rebuild` [@frontend-developer]
 
 ## 10. 關掉舊入口
 
+主 session 2026-12-23 讓 10.1、10.2、10.4 先做，不等第 9 組：前端每一次建立都已經送出資料集。
+
 - [ ] 10.1 `TK/service/task_create.py`、`task_dataset_rules.py`：先找重送紀錄，再拒絕沒有資料集的建立；確認四個端點都沒有回 `500` 的殼。測試支援在 2.6 已經帶資料集，這裡只加負向測試、刪掉「舊表單照常建立」的測試。先寫失敗的：`BT/integration/task/test_task_create_dataset_form.py` 加 `[03-02-S253]`、只帶一半、更新前建好的任務重送仍認得；03-02-S268 的平台那一半放 `test_task_create_dataset.py`。驗證：`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪通過；`git grep -n "NotImplementedError" -- backend/app/modules/task backend/app/modules/dataset` 沒有本單的殼 [@backend-developer]
-- [ ] 10.2 「重新產生契約」；校正 `error-codes.mdx`、`endpoint-authorization.mdx` 的 `createTask`。驗證：`test_exported_document.py`、`pnpm check:specs`、「後端檢查」 [@backend-developer]
+  - 證據：`[03-02-S253]`、只帶一半、完全沒帶、更新前的重送先紅後綠；03-02-S268 的平台那一半併在既有的 `[03-02-S267]` 測試；SQLite 1,099 則、PostgreSQL 1,055 則通過（改到的檔案與 `BT/unit/task`），「後端檢查」全過，`NotImplementedError` 沒有任何一處。整套兩輪改由 CI（PR #1344）跑，通過後才勾
+- [x] 10.2 「重新產生契約」；校正 `error-codes.mdx`、`endpoint-authorization.mdx` 的 `createTask`。驗證：`test_exported_document.py`、`pnpm check:specs`、「後端檢查」 [@backend-developer]
+  - 證據：契約只有 `createTask` 四段說明文字改成「一定要帶資料集」，欄位與端點沒有差異；`test_exported_document.py` 與 `pnpm check:specs` 通過，「後端檢查」全過（`tests/lint` 134 則）。`endpoint-authorization.mdx` 的「規劃中」一節已清空移除
 - [ ] 10.3 E2E 確認入口真的關了：`task-settings.spec.ts` 的「舊草稿準備得出來」加上 API 那一半，不帶資料集建立是 `400`；`git grep -n "datasetRecordCount" -- e2e` 裡沒有不帶資料集的建立。驗證：`pnpm --filter e2e exec playwright test public-entry task-management` 通過 [@frontend-developer]
 - [ ] 10.4 核對範例任務：`scripts/tests/sample-tasks.test.mjs` 逐檔比對 `system-analysis.md` §Issue 列的實作事項 的答案欄位表，少標的在 `scripts/sample-tasks/transform.mjs` 補上；假伺服器 `scripts/tests/fixtures/sample-tasks/fake-app.mjs` 改成沒有資料集就拒絕。`docs/product/example-data/` 不改。先寫會失敗的比對。驗證：`pnpm test:scripts`；對本機 Lite 層跑 `pnpm sample-tasks`，每個任務都有總筆數，並以畫面打開 `[範例] nli` 的標記預覽，找不到 `Label` 與 `Evidence` 的內容 [@backend-developer]
+  - 證據：答案欄位表和 `sample-tasks.test.mjs` 的 `ANSWERS` 逐檔相同，沒有少標的；照 05-03-S77 逐筆核對，每一筆都有答案，沒有範例帶切分欄。假伺服器對四種不完整的資料集回 `400 incomplete_dataset`。`sample-tasks-stack.e2e.mjs` 在本機 Lite 層建好 16 個、總筆數都相同，`getTaskDataset` 與 `getTaskLabelPreview` 沒有任何範例的答案欄名與內容，`nli` 的標記預覽畫面也沒有。那一次畫面的預覽還是範例文本，9.1 接上真實資料後要再跑一次才勾
 
 ## 11. E2E
 
@@ -210,9 +218,11 @@
 
 ## 12. 洩漏、部署與量測
 
-- [ ] 12.1 `BT/integration/test_dataset_leak_scan.py` 補齊每一種會失敗的換檔，並確認例外只有 3.2、3.3、4.2 到 4.4 寫出來的那幾種，每一種都有反例：影響試算與換檔只多讀檔案大小、不讀檔名，錯誤位置只放行 4.2 與 4.4 寫的形式（端點都已在各自的工作登記）：`[03-02-S254]` 的本單部分、「專案負責人也拿不到」「換檔的紀錄沒有內容」、不存在與受保護的欄位得到同一個答案。先讓一個端點回記號，測試要抓到。驗證：兩輪通過 [@backend-developer]
+- [x] 12.1 `BT/integration/test_dataset_leak_scan.py` 補齊每一種會失敗的換檔，並確認例外只有 3.2、3.3、4.2 到 4.4 寫出來的那幾種，每一種都有反例：影響試算與換檔只多讀檔案大小、不讀檔名，錯誤位置只放行 4.2 與 4.4 寫的形式（端點都已在各自的工作登記）：`[03-02-S254]` 的本單部分、「專案負責人也拿不到」「換檔的紀錄沒有內容」、不存在與受保護的欄位得到同一個答案。先讓一個端點回記號，測試要抓到。驗證：兩輪通過 [@backend-developer]
+  - 證據：新增 `BT/integration/task/test_task_dataset_update_leaks.py`（27 種被拒的換檔，兩種負責人的回答相同；每個寫入點失敗、提交結果不明；四個端點對不存在與受保護的欄位同一個答案；5 則反例先讓端點多說記號），`test_dataset_leak_scan.py` 加 `[03-02-S254]`，`test_task_editing_leaks.py` 逐一核對 `MAY_SELECT` 的六個操作只多讀寫出來的那幾樣。三個檔案加 `test_size_limits.py` 兩輪各 199 則通過、0 skipped。資料庫自己的紀錄由 `scripts/check-dataset-db-log.sh` 查
 - [ ] 12.2 用 4.8 的腳本在兩種編排再量一次，條件與停止條件相同；另量建立與換檔同時各送一個，先在 `measure-dataset-import.test.mjs` 加失敗的判斷。驗證：結束碼 0，數字留給 `acceptance.md` [@backend-developer]
-- [ ] 12.3 `docs/development/workflow/local-development.mdx` 與 `CHANGELOG.md`：三個 BREAKING 端點、前後端一起部署的順序、入口要放寬的路徑、每換一次檔多一份資料、舊草稿怎麼補、已存在的範例任務要先移除才會重建。驗證：`pnpm check:specs`、`pnpm format:check`；照文件在正式層的編排由 #1199 的映像升級並回滾一次，貼出輸出 [@technical-writer]
+- [x] 12.3 `docs/development/workflow/local-development.mdx` 與 `CHANGELOG.md`：三個 BREAKING 端點、前後端一起部署的順序、入口要放寬的路徑、每換一次檔多一份資料、舊草稿怎麼補、已存在的範例任務要先移除才會重建。驗證：`pnpm check:specs`、`pnpm format:check`；照文件在正式層的編排由 #1199 的映像升級並回滾一次，貼出輸出 [@technical-writer]
+  - 證據：`pnpm check:specs` 與 `prettier --check` 通過。正式層的編排由 #1199 的映像（`270ba3be8`）升級再換回映像：revision 前後都是 `a7c3e5190b42`；升級後不帶資料集的建立是 `400 incomplete_dataset`，升級前那一次重送是 `200` 與原本的任務；舊草稿補上 20 筆、另一個任務追加成 40 筆；換回舊映像後兩個任務都讀得到、筆數相同，也能再建立。發布的條件只差成員，沒有實際按發布。`main` 之後另有 migration，所以文件要求兩個映像的 `alembic heads` 相同才能只換映像
 
 ## 13. 畫面對照
 

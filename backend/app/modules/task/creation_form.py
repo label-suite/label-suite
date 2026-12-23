@@ -163,7 +163,7 @@ def task_create_multipart_schema() -> dict[str, object]:
     groups: dict[str, object] = {
         DATASET_FILES: file_part_schema(
             DATASET_FILES_MAX_COUNT,
-            "JSON source files in source order; sent together with payload.dataset or not at all.",
+            "JSON source files in source order, one for each entry of payload.dataset.files.",
         ),
         REVIEW_EVIDENCE: review_evidence_schema(),
         **{

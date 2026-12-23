@@ -3419,7 +3419,7 @@
       },
       "TaskCreateFields": {
         "additionalProperties": false,
-        "description": "The four New Task steps as one request; every field but ``dataset`` is required.\n\nAttributes:\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    config: The whole step-two configuration (``input_type``, ``item_names``,\n        ``outputs``), keys in snake_case.\n    field_roles: Each dataset column and what it is used for.\n    list_title: The column shown as each record's title, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None`` when there is no thread.\n    row_source: The path to the records inside the dataset file.\n    dataset_record_count: How many records the browser counted; neither checked nor\n        used when source files are sent, because the platform counts them.\n    sampling_value: Records sampled per round.\n    isolation_enabled: Whether data isolation is on.\n    annotator_guideline_text: The annotators' guideline text; may be empty.\n    reviewer_guideline_text: The reviewers' guideline text; may be empty.\n    force_guideline: Whether the guideline is shown before annotating starts.\n    dataset: The declarations of the source files; ``None`` or left out for a task\n        without a dataset.",
+        "description": "The New Task steps as one request.\n\nAttributes:\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    config: The whole label configuration (``input_type``, ``item_names``,\n        ``outputs``), keys in snake_case.\n    field_roles: Each dataset column and what it is used for.\n    list_title: The column shown as each record's title, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None`` when there is no thread.\n    row_source: The path to the records inside the dataset file.\n    dataset_record_count: How many records the browser counted; neither checked nor\n        used, because the platform counts them.\n    sampling_value: Records sampled per round.\n    isolation_enabled: Whether data isolation is on.\n    annotator_guideline_text: The annotators' guideline text; may be empty.\n    reviewer_guideline_text: The reviewers' guideline text; may be empty.\n    force_guideline: Whether the guideline is shown before annotating starts.\n    dataset: The declarations of the source files. A new creation without them is\n        refused; they may be left out only so that a creation made before they were\n        needed is recognised when it is sent again.",
         "properties": {
           "annotatorGuidelineText": {
             "title": "Annotatorguidelinetext",
@@ -3557,7 +3557,7 @@
       },
       "TaskCreatedData": {
         "additionalProperties": false,
-        "description": "The created task, or on a replay the task the first send created.\n\nAttributes:\n    task_id: The task ID.\n    dataset_record_count: How many records the platform counted, or ``None`` for a task\n        without a dataset.",
+        "description": "The created task, or on a replay the task the first send created.\n\nAttributes:\n    task_id: The task ID.\n    dataset_record_count: How many records the platform counted; ``None`` only on a\n        replay of a task that has no dataset.",
         "properties": {
           "datasetRecordCount": {
             "anyOf": [
@@ -12278,7 +12278,7 @@
         ]
       },
       "post": {
-        "description": "Create a draft task from the four New Task steps, with its guideline attachments.\n\nWhen ``payload.dataset`` and ``datasetFiles`` are sent, the task gets that dataset: the\nplatform reads and classifies the files, seals the version and binds it, all or nothing\nwith the task. The response then holds the platform's own record count and nothing else\nabout the dataset.\n\nThe caller becomes the task's project leader. Sending the same creation again within\n24 hours returns the task it created without writing anything; sending other content\nunder the same key is a conflict. The task's configuration, guideline and settings\nare checked again here, the same way the page checks them.",
+        "description": "Create a draft task from the New Task steps, with its dataset and guideline attachments.\n\n``payload.dataset`` and ``datasetFiles`` are both needed, one entry for each file; a new\ncreation without them is refused. The platform reads and classifies the files, seals the\nversion and binds it, all or nothing with the task. The response holds the platform's own\nrecord count and nothing else about the dataset.\n\nThe caller becomes the task's project leader. Sending the same creation again within\n24 hours returns the task it created without writing anything; sending other content\nunder the same key is a conflict. The task's configuration, guideline and settings\nare checked again here, the same way the page checks them.",
         "operationId": "createTask",
         "parameters": [
           {
@@ -12324,7 +12324,7 @@
                     "type": "array"
                   },
                   "datasetFiles": {
-                    "description": "JSON source files in source order; sent together with payload.dataset or not at all.",
+                    "description": "JSON source files in source order, one for each entry of payload.dataset.files.",
                     "items": {
                       "format": "binary",
                       "type": "string"
