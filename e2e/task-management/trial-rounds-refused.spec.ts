@@ -20,7 +20,7 @@ import {
   createDatasetTask,
   csrfOf,
 } from "../shared/task-settings.ts";
-import { setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { createOldDraft, journeyTag, setTaskMember, type TestTask } from "../shared/tasks.ts";
 import {
   addTeam,
   createReadyTask,
@@ -188,7 +188,10 @@ test.describe("測試集有紀錄沒有標準答案", () => {
       "CANARY-FILE.json",
     );
     await addTeam(device.page, task.id);
-    if (alsoAnnotates) setTaskMember(task.id, leader, { role: "annotator", status: "active" });
+    if (alsoAnnotates) {
+      const both = { role: "annotator", status: "active", keepOtherRoles: true } as const;
+      setTaskMember(task.id, leader, both);
+    }
     await openDetail(device.page, task.id, task.name);
     await action(device.page, "新增試標回合 R1").click();
     return { ...device, task };
@@ -212,6 +215,53 @@ test.describe("測試集有紀錄沒有標準答案", () => {
     await selectTab(own, "概覽");
     await expect(nextStep(own)).toBeVisible();
     await expect(alert).toHaveCount(0);
+    await context.close();
+  });
+
+  test("[03-03-S436] 只剩資料集沒滿足時仍可按發布: two answers missing, one annotator short as well, no dataset at all", async ({
+    page,
+    browser,
+  }) => {
+    const name = "新增試標回合 R1";
+    const row = (of: Page) => nextStep(of).getByTestId("condition-value").first();
+    const records = RECORDS.map((record, index) => ({
+      ...record,
+      gold: index < 58 ? "refund" : record.gold,
+    }));
+
+    const missing = await createDatasetTask(
+      page,
+      {
+        ...SINGLE_OUTPUT,
+        fieldRoles: { message: "input", channel: "evidence" },
+        samplingValue: 10,
+      },
+      records,
+      { answer: "gold", split: "split" },
+    );
+    await addTeam(page, missing.id);
+    await openDetail(page, missing.id, missing.name);
+    await expect(row(page)).toHaveText("資料集還沒有準備好，暫時不能發布");
+    await action(page, name).click();
+    const alert = nextStep(page).getByTestId("missing-answer-alert");
+    await expect(alert).toContainText("測試集有 2 筆沒有標準答案，不能發布試標。");
+    await expect(alert.getByRole("listitem")).toHaveText(["第 1 個檔案第 59、60 筆"]);
+
+    await setSampling(page, missing.id, { samplingValue: 10, minAnnotators: 3 });
+    await openDetail(page, missing.id, missing.name);
+    await expect(action(page, name)).toBeDisabled();
+    await expect(nextStep(page)).not.toContainText("標準答案");
+    expect((await readOverview(page, missing.id)).rounds).toEqual([]);
+
+    const owner = member("沒有資料集的負責人");
+    const old = createOldDraft(owner, `舊草稿 ${journeyTag()}`);
+    const { page: own, context } = await signedInDevice(browser, owner, { viewport: DESKTOP });
+    await addTeam(own, old.id);
+    await openDetail(own, old.id, old.name);
+    await expect(row(own)).toHaveText("這個任務還沒有資料集");
+    await action(own, name).click();
+    await expect(toast(own)).toContainText("這個任務還沒有資料集");
+    expect(await readOverview(own, old.id)).toMatchObject({ status: "draft", rounds: [] });
     await context.close();
   });
 

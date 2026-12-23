@@ -19,13 +19,7 @@ import {
 } from "../shared/task-dataset.ts";
 import { ALL_TABS, detailHref, detailTab, selectTab } from "../shared/task-detail-page.ts";
 import { DESKTOP, LIST_PATH, listHeading, member, toast } from "../shared/task-list-page.ts";
-import {
-  action,
-  completeClassification,
-  fillStepOne,
-  openNew,
-  roleOf,
-} from "../shared/task-new-page.ts";
+import { action, completeClassification, fillStepOne, openNew } from "../shared/task-new-page.ts";
 import {
   SAVED_BASIC,
   SECTIONS,
@@ -208,8 +202,9 @@ test("瀏覽器裡不留下答案、個資、切分與來源資訊: storage, add
 
   // While the page is being filled in, a reload has to bring it back: the marks are found.
   await openNew(page);
-  await fillStepOne(page, datasetFile(FILE, RECORDS), "留存旅程");
-  await roleOf(page, "message").selectOption("input");
+  // 「text」 is a name the page takes for the input by itself.
+  const records = RECORDS.map(({ message, ...record }) => ({ text: message, ...record }));
+  await fillStepOne(page, datasetFile(FILE, records), "留存旅程");
   await action(page, "下一步").click();
   await chooseKinds(page, KINDS);
   await completeClassification(page);
@@ -224,7 +219,7 @@ test("瀏覽器裡不留下答案、個資、切分與來源資訊: storage, add
 
   await selectTab(page, "設定");
   await startEdit(page, "基本資料");
-  await addProtectedFile(page, datasetFile(ADDED, RECORDS.slice(0, 5)), KINDS);
+  await addProtectedFile(page, datasetFile(ADDED, records.slice(0, 5)), KINDS);
   await saveDataset(page);
   await expect(toast(page).filter({ hasText: SAVED_BASIC })).toHaveCount(1);
 

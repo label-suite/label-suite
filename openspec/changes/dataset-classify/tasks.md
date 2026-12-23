@@ -189,8 +189,9 @@
 ## 9. 標記預覽與發布
 
 - [ ] 9.1 `TD/settings/label-settings/label-settings-editor.tsx` 的預覽改用 `getTaskLabelPreview`；沒有資料集、沒有權限或讀取失敗時用範例文本並說明。先改 `label-settings-editor.test.tsx`、`label-settings-section.test.tsx`：`[03-03-S114]`、`[03-03-S115]` 的畫面那一半、「沒有資料集時用範例文本」、離開編輯就從快取移除。`task-settings-edit.spec.ts` 裡預覽是範例文本的旅程改成真實資料，或改用沒有資料集的草稿。驗證：兩個檔通過；`pnpm --filter e2e exec playwright test task-management/task-settings` 通過 [@frontend-developer]
-- [x] 9.2 新增 `TD/overview/missing-answer-alert.tsx`，接上 `next-step-card.tsx`、`publication-errors.ts`、`use-publish-flow.ts`。先寫失敗的 `missing-answer-alert.test.tsx`、改 `next-step-card.test.tsx`、`publication-errors.test.ts`：spec task-publication 四個 Scenario，以及還有其他沒過的條件時照舊通知。驗證：以上與「前端檢查」通過 [@frontend-developer]
+- [ ] 9.2 新增 `TD/overview/missing-answer-alert.tsx`，接上 `next-step-card.tsx`、`publication-errors.ts`、`use-publish-flow.ts`。先寫失敗的 `missing-answer-alert.test.tsx`、改 `next-step-card.test.tsx`、`publication-errors.test.ts`：spec task-publication 四個 Scenario，以及還有其他沒過的條件時照舊通知。驗證：以上與「前端檢查」通過 [@frontend-developer]
   - 證據：`missing-answer-alert`、`next-step-card`、`publication-errors`、`overview-tab` 的測試通過；修訂紀錄的視窗還開著時另外通知第一句，因為卡片被視窗蓋住
+  - 2026-12-23 裁定（#1358，規格 03-03 §概覽 第 18 條的例外、Q123、03-03-S436）：只剩資料集那一項沒滿足時發布鈕仍可按。原本按鈕是停用的，說明不會出現，元件測試沒有抓到，由 CI 的旅程抓到；已改 `overview-model.ts` 並加 `task-overview` 的 delta。等 `trial-rounds-refused.spec.ts` 在 CI 通過才勾
 - [ ] 9.3 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`：五步、`DC/`、拿掉 `DatasetSummaryField` 與兩項已知限制。驗證：`pnpm check:specs`；`pnpm exec notecraftapp build docs --rebuild` [@frontend-developer]
 
 ## 10. 關掉舊入口

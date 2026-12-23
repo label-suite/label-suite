@@ -3,7 +3,7 @@
  * 「推進按鈕只在需要的條件都滿足時可按」, 「審核員的下一步卡片唯讀且
  * 沒有條件清單」, 「草稿的條件清單逐列說明能不能發布」).
  */
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -279,11 +279,58 @@ describe("NextStepCard for a project leader", () => {
     expect(card().queryByRole("button", { name: "重試計算" })).toBeNull();
   });
 
-  it("disables both while waiting when the dataset is not ready", () => {
+  it("只有資料集還沒準備好時可以按: a draft's button and both while waiting, the row still unmet", async () => {
     const change = { datasetReady: { met: false } };
-    renderCard(waitingWith(change, change));
+    const overviews: [TaskOverviewData, string[]][] = [
+      [draftOverview({ publications: [draftOption(change)] }), ["新增試標回合 R1"]],
+      [waitingWith(change, change), ["開始正式標記", "新增試標回合 R2"]],
+    ];
+    for (const [overview, names] of overviews) {
+      const { onPublish } = renderCard(overview);
+      expect(card().getAllByTestId("condition-status")[0]).toHaveTextContent("未滿足");
+      for (const name of names) {
+        expect(button(name)).toBeEnabled();
+        expect(button(name)).toHaveAccessibleDescription(/資料集還沒有準備好，暫時不能發布/);
+        await userEvent.setup().click(button(name));
+      }
+      expect(onPublish).toHaveBeenCalledTimes(names.length);
+      cleanup();
+    }
+  });
 
-    expect(button("開始正式標記")).toHaveAccessibleDescription(/資料集還沒有準備好/);
+  it("還沒有資料集時也可以按: the row says so, and the pool it cannot count is not another gap", async () => {
+    const change = { officialPoolAfterSampling: { met: false, actual: null } };
+    const { onPublish } = renderCard(draftOverview({ publications: [draftOption(change)] }));
+
+    expect(button("新增試標回合 R1")).toHaveAccessibleDescription(/這個任務還沒有資料集/);
+    await userEvent.setup().click(button("新增試標回合 R1"));
+    expect(onPublish).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, ConditionChanges]>([
+    ["an annotator", { annotators: { met: false, actual: 2 } }],
+    ["a reviewer", { reviewers: { met: false, actual: 0 } }],
+    ["a pool", { officialPoolAfterSampling: { met: false, actual: 0 } }],
+  ])("資料集沒準備好又缺%s時停用", (_, other) => {
+    renderCard(
+      draftOverview({ publications: [draftOption({ datasetReady: { met: false }, ...other })] }),
+    );
+
+    expect(button("新增試標回合 R1")).toBeDisabled();
+  });
+
+  it("disables a round while waiting when the pool is short as well", () => {
+    renderCard(
+      waitingWith(
+        { datasetReady: { met: false } },
+        {
+          datasetReady: { met: false },
+          officialPoolAfterSampling: { met: false, required: 20, actual: 0 },
+        },
+      ),
+    );
+
+    expect(button("開始正式標記")).toBeEnabled();
     expect(button("新增試標回合 R2")).toBeDisabled();
   });
 
