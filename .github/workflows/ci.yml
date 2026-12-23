@@ -976,7 +976,7 @@ jobs:
         run: pnpm --filter e2e test:static
 
       - name: Install Chromium
-        run: pnpm --filter e2e exec playwright install --with-deps chromium
+        run: node scripts/run-with-retry.mjs --tries 3 --timeout 180 -- pnpm --filter e2e exec playwright install --with-deps chromium
 
       # Needs the Chromium installed above; the scripts-tests jobs install no
       # browser. The script resolves Playwright from e2e/, so it runs from the
@@ -1057,7 +1057,7 @@ jobs:
         run: cd backend && uv sync --locked
 
       - name: Install Chromium
-        run: pnpm --filter e2e exec playwright install --with-deps chromium
+        run: node scripts/run-with-retry.mjs --tries 3 --timeout 180 -- pnpm --filter e2e exec playwright install --with-deps chromium
 
       - name: Run this part's e2e journeys
         env:
@@ -1585,7 +1585,7 @@ jobs:
         run: pnpm install --frozen-lockfile --filter e2e...
 
       - name: Install the Chromium browser
-        run: pnpm --filter e2e exec playwright install --with-deps chromium
+        run: node scripts/run-with-retry.mjs --tries 3 --timeout 180 -- pnpm --filter e2e exec playwright install --with-deps chromium
 
       - name: Start the Lite tier
         run: docker compose up --build --wait --wait-timeout 300

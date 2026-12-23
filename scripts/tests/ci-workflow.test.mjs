@@ -2288,6 +2288,28 @@ describe("C9: scripts-tests-windows", () => {
   });
 });
 
+// Issue #1353: one hung Chromium installation took 12.5 minutes and cut a job off at its limit.
+describe("every Chromium installation is limited and repeated", () => {
+  const INSTALL = /\bplaywright install --with-deps chromium\b/;
+
+  test("e2e-checks, e2e-parts and compose run it through run-with-retry.mjs, 3 tries of 180 s", () => {
+    const runs = [];
+    for (const [name, found] of Object.entries(workflow.jobs)) {
+      for (const step of found.steps ?? []) {
+        if (typeof step.run === "string" && INSTALL.test(step.run)) runs.push([name, step.run]);
+      }
+    }
+    assert.deepEqual(runs.map(([name]) => name).sort(), ["compose", "e2e-checks", "e2e-parts"]);
+    for (const [name, run] of runs) {
+      assert.match(
+        run,
+        /^node scripts\/run-with-retry\.mjs --tries 3 --timeout 180 -- pnpm --filter e2e exec playwright install --with-deps chromium$/,
+        name,
+      );
+    }
+  });
+});
+
 describe("hooks: three platforms, Windows under bash (#830)", () => {
   // The expression itself is evaluated in "hooks matrix keeps macOS for tool files" (issue #1353).
   test("the matrix lists ubuntu, macOS and Windows, macOS only behind hooks_macos", () => {
