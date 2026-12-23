@@ -51,7 +51,7 @@
 
 ## 7. 整體檢查
 
-- [ ] 7.1 併入最新的 `origin/main` 後依序執行並回報摘要：後端檢查與兩種資料庫的全部後端測試、在儲存庫根目錄跑 `git diff --exit-code backend/openapi.json docs/diagrams/architecture/api.openapi.json`、前端檢查、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 03-01,03-03`、`pnpm exec openspec validate membership-audit-events --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`、`backend/alembic/`。本機跑不動的，寫明由 PR 的哪個 CI job 證明 [@backend-developer]
+- [x] 7.1 併入最新的 `origin/main` 後依序執行並回報摘要：後端檢查與兩種資料庫的全部後端測試、在儲存庫根目錄跑 `git diff --exit-code backend/openapi.json docs/diagrams/architecture/api.openapi.json`、前端檢查、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 03-01,03-03`、`pnpm exec openspec validate membership-audit-events --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`、`backend/alembic/`。本機跑不動的，寫明由 PR 的哪個 CI job 證明 [@backend-developer] （完整的後端測試由 PR 的 `backend-sqlite`、`backend-postgres` 證明，前端由 `frontend` 證明；其餘在本機跑過）
 - [ ] 7.2 推上 PR，CI 每個 job 都是 `success`；偶發失敗要查出原因，不靠重跑過關。驗證：回報各 job 的結果 [@backend-developer]
 
 ## 驗收標準由哪個測試證明
