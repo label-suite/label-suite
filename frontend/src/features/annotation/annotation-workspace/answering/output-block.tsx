@@ -54,14 +54,22 @@ function SkippedNotes({ answers, item }: SkippedNotesProps) {
   return <PrefillErrorList sentences={skipped.map((each) => skippedText(each, item.names, t))} />;
 }
 
-/** The tick of one output type; the area it disables starts over at each press. */
-function tickOf(id: string, { key, bypassed }: OutputAnswer, answer: ItemAnswer): BypassTickState {
+/**
+ * The tick of one output type; the area it disables starts over at each press.
+ * `follower` is the output type that takes its entities and is emptied with it.
+ */
+function tickOf(
+  id: string,
+  { key, bypassed }: OutputAnswer,
+  answer: ItemAnswer,
+  follower?: string,
+): BypassTickState {
   return {
     on: bypassed,
     version: bypassed ? 1 : 0,
     id,
     onToggle: () => {
-      answer.bypass(key, !bypassed);
+      answer.bypass(key, !bypassed, follower);
     },
   };
 }
@@ -148,9 +156,9 @@ export function UnifiedBlock(props: UnifiedBlockProps) {
   const triples = answerOf(answer, relation);
   const marked = entities.value;
   if (marked.kind !== "spans" || triples.value.kind !== "triples") return null;
-  const part = (output: OutputType, own: OutputAnswer, name: string) => ({
+  const part = (output: OutputType, own: OutputAnswer, name: string, follower?: string) => ({
     name: output.name,
-    tick: tickOf(`${id}-${name}`, own, answer),
+    tick: tickOf(`${id}-${name}`, own, answer, follower),
     allowsBypass: output.allowsBypass,
   });
   return (
@@ -175,7 +183,7 @@ export function UnifiedBlock(props: UnifiedBlockProps) {
       locale={i18n.language}
       omitted={<MissingContent fields={item.missing} announced={announced} />}
       notes={<SkippedNotes answers={[entities, triples]} item={item} />}
-      entity={part(entity, entities, "entities")}
+      entity={part(entity, entities, "entities", relation.key)}
       relation={part(relation, triples, "relations")}
     />
   );

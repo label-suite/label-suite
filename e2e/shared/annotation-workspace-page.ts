@@ -299,12 +299,14 @@ export function selectedText(page: Page): Promise<string> {
  * @param start The first character.
  * @param end One past the last character.
  * @param adjust Keeps the selection there is, and moves only its end.
+ * @param held Waited for while the finger is still down on the finished selection.
  */
 export async function touchOver(
   text: Locator,
   start: number,
   end: number,
   adjust = false,
+  held?: () => Promise<void>,
 ): Promise<void> {
   await text.scrollIntoViewIfNeeded();
   const point = await pointOf(text, end - 1);
@@ -335,6 +337,7 @@ export async function touchOver(
     },
     { from: start, to: end, extend: adjust },
   );
+  await held?.();
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await session.detach();
 }
