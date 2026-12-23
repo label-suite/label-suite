@@ -48,7 +48,7 @@
   | `admin/audit-log/audit-log-sheet.tsx`                                            | 同目錄 `audit-log-read-failed.test.tsx`                                                                                             |
   | `admin/role-settings/use-role-matrix.ts`、`role-audit-log-sheet.tsx`             | 同目錄 `role-settings-read.test.tsx`（現有把 `401` 當成失去權限的那一則改成新行為）、`role-audit-log-sheet.test.tsx`                |
 
-- [ ] 3.3 `frontend/src/app/session-ended.test.tsx` 補齊其他頁面：儀表板、任務列表、新增任務的選項與建立、設定的儲存、側欄的任務角色、個人設定、使用者管理、角色設定、標記清單各一則；重新問時 `503` 的新增任務與使用者管理（頁籤與沒送出的內容還在）；問不到答案之後換頁仍是 `503`，人留在平台裡；login-session「另一個分頁不知道原因」「原因不留在瀏覽器裡」；重新登入再登出沒有句子。這些由 3.1、3.2 的程式滿足，暫時拿掉 `apiFetch` 的那一步確認會失敗，守著的除外。驗證：測試檔通過 [@frontend-developer]
+- [x] 3.3 `frontend/src/app/session-ended.test.tsx` 補齊其他頁面：儀表板、任務列表、新增任務的選項與建立、設定的儲存、側欄的任務角色、個人設定、使用者管理、角色設定、標記清單各一則；重新問時 `503` 的新增任務與使用者管理（頁籤與沒送出的內容還在）；問不到答案之後換頁仍是 `503`，人留在平台裡；login-session「另一個分頁不知道原因」「原因不留在瀏覽器裡」；重新登入再登出沒有句子。這些由 3.1、3.2 的程式滿足，暫時拿掉 `apiFetch` 的那一步確認會失敗，守著的除外。驗證：測試檔通過 [@frontend-developer]
 - [ ] 3.4 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉這次的「規劃，待實作後校正」，寫明沒有回應時，因失敗而重新問的那一次不動登入狀態，問不到答案之後、得到答案之前，換頁時的檢查也相同（D4），以及等候的上限（D8）。驗證：`pnpm check:specs` 與前端檢查通過 [@frontend-developer]
 
 ## 4. 旅程：登入狀態在真正的後端結束
