@@ -173,9 +173,9 @@ for (const [name, size, sampleWidth] of [
 }
 
 for (const [name, size, expected] of [
-  ["1440", DESKTOP, { side: 24, gap: 16, progress: null }],
-  ["768", TABLET, { side: 16, gap: 8, progress: 76 }],
-  ["390", { width: 390, height: 844 }, { side: 24, gap: 16, progress: 146 }],
+  ["1440", DESKTOP, { side: 24, gap: 16, fills: false }],
+  ["768", TABLET, { side: 16, gap: 8, fills: true }],
+  ["390", { width: 390, height: 844 }, { side: 24, gap: 16, fills: true }],
 ] as const) {
   test(`和原型相同的距離 at ${name}: the column's sides, between the buttons and the progress, and from the title to the text`, async ({
     browser,
@@ -195,17 +195,21 @@ for (const [name, size, expected] of [
     expect(card.x - column.x).toBeCloseTo(expected.side, 0);
     expect(column.x + column.width - (card.x + card.width)).toBeCloseTo(expected.side, 0);
 
+    // The words on the buttons are as wide as the font makes them, so the bar is held against
+    // the room the buttons really leave, not against a number.
     const back = await box(previousButton(shown));
-    const progress = await box(shown.getByTestId("ws-progress"));
+    const bar = await box(shown.getByRole("progressbar", { name: "送出進度" }));
     const next = await box(nextButton(shown));
-    if (expected.progress === null) {
-      // Wider than it may grow: it stands in the middle with more than the gap at both sides.
-      expect(progress.width).toBeCloseTo(260, 0);
-      expect(progress.x - (back.x + back.width)).toBeGreaterThanOrEqual(expected.gap);
+    const room = { from: back.x + back.width + expected.gap, to: next.x - expected.gap };
+    expect(back.x - column.x).toBeCloseTo(expected.side, 0);
+    if (expected.fills) {
+      expect(bar.x).toBeCloseTo(room.from, 0);
+      expect(bar.x + bar.width).toBeCloseTo(room.to, 0);
     } else {
-      expect(progress.width).toBeCloseTo(expected.progress, 0);
-      expect(progress.x - (back.x + back.width)).toBeCloseTo(expected.gap, 0);
-      expect(next.x - (progress.x + progress.width)).toBeCloseTo(expected.gap, 0);
+      // There is more room than the 260px it may grow to: it stands in the middle of it.
+      expect(room.to - room.from).toBeGreaterThan(260);
+      expect(bar.width).toBeCloseTo(260, 0);
+      expect(bar.x - room.from).toBeCloseTo(room.to - (bar.x + bar.width), 0);
     }
 
     const title = await box(shown.getByRole("heading", { level: 2, name: "原始文本" }));
@@ -236,8 +240,14 @@ test("桌面很窄時的長進度: 1,024 / 1,248 has a line of its own under the
   /** The text's box, its lines and whether it is cut, and the box of 「下一筆」. */
   const measured = async () => ({
     text: await progressText(shown).evaluate((element) => {
-      const { top, bottom, height } = element.getBoundingClientRect();
-      return { top, bottom, height, cut: element.scrollWidth > element.clientWidth + 1 };
+      const { top, height } = element.getBoundingClientRect();
+      // One line's height in whatever font is there.
+      const line = element.cloneNode(true) as HTMLElement;
+      line.style.whiteSpace = "nowrap";
+      element.after(line);
+      const lines = Math.round(height / line.getBoundingClientRect().height);
+      line.remove();
+      return { top, lines, cut: element.scrollWidth > element.clientWidth + 1 };
     }),
     button: (await nextButton(shown).boundingBox())!,
   });
@@ -246,7 +256,7 @@ test("桌面很窄時的長進度: 1,024 / 1,248 has a line of its own under the
   await expect(progressText(shown)).toHaveText("1,024 / 1,248 已送出");
   const long = await measured();
   expect(long.text.top).toBeGreaterThanOrEqual(long.button.y + long.button.height);
-  expect(long.text.height).toBeLessThan(24);
+  expect(long.text.lines).toBe(1);
   expect(long.text.cut).toBe(false);
   expect(await scrollsSideways(shown)).toBe(false);
 
@@ -255,7 +265,7 @@ test("桌面很窄時的長進度: 1,024 / 1,248 has a line of its own under the
   await expect(progressText(shown)).toHaveText("3 / 10 已送出");
   const short = await measured();
   expect(short.text.top).toBeLessThan(short.button.y + short.button.height);
-  expect(short.text.height).toBeLessThan(24);
+  expect(short.text.lines).toBe(1);
 });
 
 test("手機抽屜打開時按得到下一筆: at most half the screen, above the bottom navigation, and 「下一筆」 is not covered", async ({
