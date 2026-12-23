@@ -158,6 +158,19 @@ describe("judge", () => {
     }
   });
 
+  test("the largest question shows its triples and starts with them", () => {
+    const [question] = CASES["prefill-shown"]("worked");
+    const with_ = (change) =>
+      problems("lite", (measured) => Object.assign(measured["prefill-shown"][0], change));
+
+    assert.equal(question.total, 38_834);
+    assert.deepEqual(with_({ bytes: 10 * 1024 * 1024 }), []);
+    // A smaller answer has the triples only once.
+    assert.deepEqual(with_({ bytes: 5_204_117 }), [
+      `prefill-shown (worked), ${question.name}: 5204117 bytes, expected 7000000 to 10485760`,
+    ]);
+  });
+
   test("the frame has to count what the annotator submitted", () => {
     const frame = CASES["own-trial"]("worked").findIndex(({ name }) => name === "frame");
 
@@ -238,6 +251,11 @@ describe("the cases of the workspace", () => {
       assert.ok(large.endsWith("/annotation-workspace-items/A?runType=dry_run"), large);
       assert.ok(empty.endsWith("/annotation-workspace-items/B?runType=dry_run"), empty);
     }
+  });
+
+  test("the column of the largest question is shown and declared as its source", () => {
+    const amount = "Case(tasks=1, items=10, per_item=1, prefilled=True, shown=True)";
+    assert.ok(AMOUNTS.includes(`"prefill-shown": ${amount}`));
   });
 
   test("each of the three reads is asked for, at both ends of the left column", () => {

@@ -217,6 +217,7 @@ async def add_large_task(
     items: int,
     contents: Iterable[str] = (),
     prefilled: bool = False,
+    shown: bool = False,
 ) -> LargeTask:
     """Write and commit a task of ``items`` items that ``user_id`` annotates.
 
@@ -226,8 +227,9 @@ async def add_large_task(
         items: How many items it has.
         contents: The public halves of the first ones, as JSON; a short text for the others.
         prefilled: Whether every item has a list of triples its answers start with.
+        shown: Whether those are a reference in the question and a declared source.
     """
-    roles = {"text": "input"} | ({LINKS: "output"} if prefilled else {})
+    roles = {"text": "input"} | ({LINKS: "evidence" if shown else "output"} if prefilled else {})
     outputs = [RELATIONS] if prefilled else list(DEFAULT_CONFIG["outputs"])
     task = await add_task(
         db,
@@ -239,6 +241,7 @@ async def add_large_task(
             "outputs": outputs,
             "output_configs": default_fragments(*outputs),
             "field_role_map": roles,
+            **({"prefill_fields": {RELATIONS: LINKS}} if shown else {}),
         },
     )
     member = await add_membership(db, task_id=task.id, user_id=user_id)
@@ -395,7 +398,12 @@ async def _load(case: Case | None, email: str) -> list[str]:
                 if case.prefilled:
                     contents = (triples_content(),)
                 task = await add_large_task(
-                    db, user_id, items=case.items, contents=contents, prefilled=case.prefilled
+                    db,
+                    user_id,
+                    items=case.items,
+                    contents=contents,
+                    prefilled=case.prefilled,
+                    shown=case.shown,
                 )
                 await add_large_run(
                     db,

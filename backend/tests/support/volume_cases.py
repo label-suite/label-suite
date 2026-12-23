@@ -17,6 +17,7 @@ class Case:
         mine: How many of the items the measured annotator holds; ``None`` for all of them.
         large: Whether the items have the largest contents, see ``large_contents``.
         prefilled: Whether the first item has the largest prefill, see ``triples_content``.
+        shown: Whether the column that prefills is a reference in the question as well.
     """
 
     tasks: int
@@ -26,6 +27,7 @@ class Case:
     mine: int | None = None
     large: bool = False
     prefilled: bool = False
+    shown: bool = False
 
 
 CASES = {
@@ -37,5 +39,6 @@ CASES = {
     "content": Case(tasks=1, items=103, per_item=1, large=True),
     "prefill-small": Case(tasks=1, items=10, per_item=1, prefilled=True),
     "prefill": Case(tasks=1, items=200_000, per_item=1, prefilled=True),
+    "prefill-shown": Case(tasks=1, items=10, per_item=1, prefilled=True, shown=True),
 }
 """The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""

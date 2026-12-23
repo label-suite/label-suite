@@ -135,14 +135,17 @@ function readsOfLargeContents() {
  */
 const PREFILL = { least: 5_000_000, most: 10 * 1024 * 1024, total: 38_834 };
 
-function readsOfAPrefill() {
+function readsOfAPrefill(largest = PREFILL) {
   const question = (name, index, expected = {}) => ({
     name: `question, ${name}`,
     ...expected,
     url: ([task, ...items]) => `${workspace(task, `-items/${items[index]}`)}?runType=dry_run`,
   });
-  return [question("1 MiB of triples", 0, PREFILL), question("an empty list", 1, { total: 0 })];
+  return [question("1 MiB of triples", 0, largest), question("an empty list", 1, { total: 0 })];
 }
+
+/** The same triples as a reference in the question and, declared as the source, as its prefill. */
+const SHOWN = { ...PREFILL, least: 7_000_000 };
 
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
 export const CASES = {
@@ -159,6 +162,7 @@ export const CASES = {
   content: () => readsOfLargeContents(),
   "prefill-small": () => readsOfAPrefill(),
   prefill: () => readsOfAPrefill(),
+  "prefill-shown": () => readsOfAPrefill(SHOWN),
 };
 
 /**
