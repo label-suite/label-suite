@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 
-import { startTaskNewAutosave } from "./draft-autosave";
+import { clearContentOfOthers, startTaskNewAutosave } from "./draft-autosave";
 import { getDraftPersistence } from "./draft-persistence-browser";
 import { restoreTaskNew } from "./draft-restore";
 import {
@@ -18,9 +18,9 @@ import { clearTaskNewDraft, isTaskNewDirty } from "./task-new-draft-store";
  * page shows its skeleton instead of a blank first step (UXC-08).
  *
  * A restore belongs to its account: when another one signs in before it is
- * done, it is ended and the page starts over for the new account. Content that
- * was already shown stays (clarification Q6). A layout effect, so no restore
- * can end between the new account being drawn and this noticing it.
+ * done, it is ended and the page starts over for the new account, without what
+ * the earlier one had filled in (dataset-classify design D17). A layout effect,
+ * so no restore can end between the new account being drawn and this noticing it.
  *
  * @param accountId The signed-in account; nothing is read or saved without one.
  */
@@ -33,6 +33,7 @@ export function useDraftRestore(accountId: string | null): boolean {
     if (accountId === null) return;
     let live = true;
     endRestoreOfOthers(accountId);
+    clearContentOfOthers(accountId);
     // Before the restore, so what it puts back is this account's from the start.
     startTaskNewAutosave(accountId);
     if (!isRestoreUnderWay() && !isTaskNewDirty()) {

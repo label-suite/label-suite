@@ -105,7 +105,8 @@
   - 證據：新增的 `test_task_field_order.py` 先紅後綠；列出的檔案與 `test_dataset_leak_scan.py` 兩輪通過、0 skipped（PostgreSQL 那一輪連同第 3 組的檔案共 240 則）；三條路共用 `check_list_title`
 - [x] 2.4 「重新產生契約」。驗證：`cd backend && uv run pytest tests/integration/test_exported_document.py tests/unit/test_openapi.py tests/unit/test_openapi_tags.py`；四個 operationId 與 `getTaskSettingsDetail` 的 `fieldOrder` 和 `api-contract.md` 相同；「後端檢查」通過 [@backend-developer]
   - 證據：`pnpm api:sync` 只多 `listTitle`、`fieldOrder` 與兩個布林；四個 operationId、路徑與每個欄位和 `api-contract.md` 相同；三個檔共 108 則與「後端檢查」通過
-- [ ] 2.5 前端接上新的必填欄位：`TD/settings/basic-info/basic-info-form.ts` 先把讀到的 `listTitle` 原樣送回；`TD/settings/settings-fixtures.test-helper.ts`、`TD/task-detail-fixtures.test-helper.ts` 補兩個布林與 `fieldOrder`；`TD/settings/basic-info/field-role-list.tsx` 照 `fieldOrder` 列出，不照 `fieldRoles` 的鍵；`e2e/shared/task-settings.ts` 的儲存與試算補 `listTitle`。先改 `basic-info-form.test.ts`：送出的內容有 `listTitle`；`field-role-list.test.tsx`：欄位 `"2"`、`"1"` 依這個順序列出。驗證：「前端檢查」；`pnpm --filter e2e exec playwright test task-management/task-settings-edit public-entry/task-settings-request-size` 通過 [@frontend-developer]
+- [x] 2.5 前端接上新的必填欄位：`TD/settings/basic-info/basic-info-form.ts` 先把讀到的 `listTitle` 原樣送回；`TD/settings/settings-fixtures.test-helper.ts`、`TD/task-detail-fixtures.test-helper.ts` 補兩個布林與 `fieldOrder`；`TD/settings/basic-info/field-role-list.tsx` 照 `fieldOrder` 列出，不照 `fieldRoles` 的鍵；`e2e/shared/task-settings.ts` 的儲存與試算補 `listTitle`。先改 `basic-info-form.test.ts`：送出的內容有 `listTitle`；`field-role-list.test.tsx`：欄位 `"2"`、`"1"` 依這個順序列出。驗證：「前端檢查」；`pnpm --filter e2e exec playwright test task-management/task-settings-edit public-entry/task-settings-request-size` 通過 [@frontend-developer]
+  - 證據：`basic-info-form.test.ts` 送出有 `listTitle`；`field-role-list.test.tsx`「欄位的順序照來源檔」列出 `2`、`1`；`task-settings-edit` 43 條與 compose 的 `task-settings-request-size` 通過，見 CI 51306897243（`b3c9d8b08`，1,101 條旅程與 7,186 則元件測試全過）
   - 還沒勾：程式與「前端檢查」已完成，`task-management/task-settings-edit` 通過；`public-entry/task-settings-request-size` 要經公開入口，由 PR 的 compose 工作驗證，通過後再勾
 - [x] 2.6 後端測試的任務一律帶小的資料集（D11）：`BT/support/` 的 `task_settings.py`、`task_create.py`、`task_list.py` 改用 #1199 已有的 `BT/support/task_create_dataset.py` 的 `send_dataset` 與 `BT/factories/datasets.py`，不另寫一份；沒有資料集的草稿由 `BT/factories/tasks.py` 另外準備，只給驗舊草稿的測試用。驗「舊表單照常建立」的既有測試留著，改成在測試裡自己寫不帶資料集的請求，10.1 才刪。先寫失敗的 `BT/unit/task/test_task_support_defaults.py`：預設準備出來的任務有綁定的版本，另一個沒有。驗證：`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪通過 [@backend-developer]
   - 證據：全部測試：SQLite 7,476 則通過，另 7 則修正後重跑通過；PostgreSQL 7,482 則通過、0 skipped，另 14 則（13 則是 xdist 的 worker 資料庫還沒建好，1 則是時間裡剛好有 `1.5`）單獨重跑通過。預設值的測試要用資料庫，照 T1 放在 `BT/integration/task/test_task_support_defaults.py`
@@ -179,32 +180,40 @@
   - 證據：`basic-info-view.test.tsx` 7 則通過（`[03-03-S93]` 1,698 筆、英文、沒有資料集是 `—`）；「前端檢查」全過
 - [x] 8.2 `TD/settings/use-task-settings.ts` 加 `getTaskDataset` 的讀取：只在編輯時、離開就從快取移除。先改 `use-task-settings.test.tsx`：spec「離開編輯就丟掉」、檢視狀態沒有呼叫。驗證：該檔通過 [@frontend-developer]
   - 證據：`use-task-settings.test.tsx` 29 則通過（離開就從快取移除、檢視狀態不讀、`403`／`404`／`409`、重試）
-- [ ] 8.3 `TN/field-preview/` 改成由外面給資料與動作，兩頁共用；新增 `TD/settings/basic-info/dataset-edit-field.tsx`、`imported-file-row.tsx`，刪掉 `dataset-summary-field.tsx` 與它的測試；`basic-info-form.ts`、`settings-edit-store.ts` 放檔案清單、分類與審查。先改 `field-preview.test.tsx`、`dialogue-detect.test.ts`、`basic-info-editor.test.tsx`、`settings-edit-store.test.ts`，新增兩個元件的測試：`[03-03-S96]`、`[03-03-S99]`、`[03-03-S340]`、`[03-03-S369]`、`[03-03-S380]`、`[03-03-S381]`、欄位預覽、自動清單標題、移除與取消的還原、讀取中與讀取失敗。上限從 `getTaskSettingsOptions` 讀。`task-settings.spec.ts`、`task-settings-edit.spec.ts` 裡舊畫面的斷言（沒有檔案列、沒有上傳區、清單標題改成輸出就擋）在這裡一起改。驗證：以上與 `TN` 的 `dataset-field.test.tsx` 通過；`pnpm --filter e2e exec playwright test task-management/task-settings task-management/task-new` 通過 [@frontend-developer]
+- [x] 8.3 `TN/field-preview/` 改成由外面給資料與動作，兩頁共用；新增 `TD/settings/basic-info/dataset-edit-field.tsx`、`imported-file-row.tsx`，刪掉 `dataset-summary-field.tsx` 與它的測試；`basic-info-form.ts`、`settings-edit-store.ts` 放檔案清單、分類與審查。先改 `field-preview.test.tsx`、`dialogue-detect.test.ts`、`basic-info-editor.test.tsx`、`settings-edit-store.test.ts`，新增兩個元件的測試：`[03-03-S96]`、`[03-03-S99]`、`[03-03-S340]`、`[03-03-S369]`、`[03-03-S380]`、`[03-03-S381]`、欄位預覽、自動清單標題、移除與取消的還原、讀取中與讀取失敗。上限從 `getTaskSettingsOptions` 讀。`task-settings.spec.ts`、`task-settings-edit.spec.ts` 裡舊畫面的斷言（沒有檔案列、沒有上傳區、清單標題改成輸出就擋）在這裡一起改。驗證：以上與 `TN` 的 `dataset-field.test.tsx` 通過；`pnpm --filter e2e exec playwright test task-management/task-settings task-management/task-new` 通過 [@frontend-developer]
+  - 證據：`dataset-summary-field.tsx` 已刪；S96、S99、S340、S369、S380、S381 在 `basic-info-editor.test.tsx`；補上「取消」還原來源、自動清單標題與對話串、「不使用」改回輸入或背景的斷言，兩檔 50 則通過；`task-settings`、`task-new` 的旅程見同一次 CI
 - [x] 8.4 `basic-info-editor.tsx` 接上 `DatasetClassification`；舊草稿、缺少權限的說明。先在 `basic-info-section.test.tsx` 寫失敗的：`[03-03-S95]`、`[03-03-S367]`、`[03-03-S368]` 的畫面那一半、「存過的用途保留新檔案有的」「已匯入的檔案不用重做」、spec「沒有匯入或檢視的權限時說明原因」三個 Scenario、任務詳情的用途衝突。驗證：該檔通過 [@frontend-developer]
   - 證據：`settings/basic-info` 76 則通過；`datasetParts` 補上「新檔案自己的欄位也要分類」，否則已匯入的檔案沒有列出的欄位會漏送
-- [ ] 8.5 `use-basic-info-save.ts`、`impact-plan.ts`、`section-save-error.tsx`：有動檔案先試算、確認後上傳、等 15 分鐘；沒收到結果照 ui §儲存與建立 第 7 條的每一列判斷：還沒換好時分兩種，`save-outcome.test.ts` 各一則：平台自己回的 `5xx`（有外層）寫「變更都沒有生效」（03-03-S382）；沒有收到平台的回答（斷線、逾時、`502`、`503`、`504`、沒有外層）寫 ui 的 N36，不得寫「變更都沒有生效」。同一次編輯裡前一次沒有收到回答時，之後的 `5xx` 也寫 N36，另一則案例。再按「儲存」先重新讀取，已換好就不再上傳。沒動檔案的儲存也分這兩種。新增純函式 `TD/settings/basic-info/save-outcome.ts` 決定是哪一列。先寫失敗的 `save-outcome.test.ts`、改 `basic-info-section.test.tsx`、`save-impact-dialog.test.tsx`、`section-save-error.test.tsx`：`[03-03-S92]`、`[03-03-S382]`、`[03-03-S383]` 與 `[03-03-S384]` 的畫面那一半（MSW 換掉回應）、spec「沒收到結果時先重新讀取」每一個 Scenario、`409` 之後照同一張表；`classification.public` 與 `fieldRoles.<i>` 的規則同 7.1、7.2。驗證：以上與「前端檢查」通過；`pnpm --filter e2e exec playwright test task-management/task-settings` 通過 [@frontend-developer]
+- [x] 8.5 `use-basic-info-save.ts`、`impact-plan.ts`、`section-save-error.tsx`：有動檔案先試算、確認後上傳、等 15 分鐘；沒收到結果照 ui §儲存與建立 第 7 條的每一列判斷：還沒換好時分兩種，`save-outcome.test.ts` 各一則：平台自己回的 `5xx`（有外層）寫「變更都沒有生效」（03-03-S382）；沒有收到平台的回答（斷線、逾時、`502`、`503`、`504`、沒有外層）寫 ui 的 N36，不得寫「變更都沒有生效」。同一次編輯裡前一次沒有收到回答時，之後的 `5xx` 也寫 N36，另一則案例。再按「儲存」先重新讀取，已換好就不再上傳。沒動檔案的儲存也分這兩種。新增純函式 `TD/settings/basic-info/save-outcome.ts` 決定是哪一列。先寫失敗的 `save-outcome.test.ts`、改 `basic-info-section.test.tsx`、`save-impact-dialog.test.tsx`、`section-save-error.test.tsx`：`[03-03-S92]`、`[03-03-S382]`、`[03-03-S383]` 與 `[03-03-S384]` 的畫面那一半（MSW 換掉回應）、spec「沒收到結果時先重新讀取」每一個 Scenario、`409` 之後照同一張表；`classification.public` 與 `fieldRoles.<i>` 的規則同 7.1、7.2。驗證：以上與「前端檢查」通過；`pnpm --filter e2e exec playwright test task-management/task-settings` 通過 [@frontend-developer]
+  - 證據：S92、S382、S383、S384 與沒收到結果的每一列在 `basic-info-save.test.tsx`、`save-outcome.test.ts`；`task-dataset-replacement` 的斷線兩條、S382 一條見同一次 CI
 - [x] 8.6 瀏覽器的等待：`getTaskDataset` 與 `updateTaskBasicInfo` 等 60 秒，不用一般的 15 秒（api-contract §前端要配合的 第 8 件），改 `TD/settings/use-task-settings.ts` 與 `use-basic-info-save.ts`。先在 `use-task-settings.test.tsx`、`basic-info-section.test.tsx` 寫失敗的：回應在 20 秒後才到時兩者都照結果顯示，60 秒才算逾時；其他設定請求仍是 15 秒。驗證：兩個檔與「前端檢查」通過 [@frontend-developer]
   - 證據：`use-publish-task`、`use-task-settings`、`basic-info-save` 80 則通過（先看到 6 則因為 15 秒而失敗）；另照 2026-12-23 的決定，三種發布等 300 秒、等待時按鈕維持忙碌、再按不送。完整的前端檢查由 #1344 的 CI 跑
+- [x] 8.7 換了帳號就當作上一個帳號已經登出（D17；規格 #1379）：新增 `frontend/src/api/session-watch.ts`、`frontend/src/lib/account-change.ts`、`frontend/src/app/account-change.ts`、`account-boundary.tsx`、`frontend/src/lib/unsent-content.ts`，改 `mutator.ts`、`session-query.ts`、`app-root.tsx`、`TN/draft-autosave.ts`、`TN/create/use-create-task.ts`；拿掉「換了帳號時留在標記說明並說明」與它的句子。先寫失敗的 `frontend/src/app/account-change.test.tsx`：`[07-02-S87]`、`[07-02-S88]`、`[03-02-S279]`、`[03-03-S448]`，與 `session-watch.test.ts`。驗證：以上與「前端檢查」通過；`e2e/app-shell/account-change.spec.ts` 以兩個真的帳號走一次 [@frontend-developer]
+  - 證據：四個編號與兩個真的帳號的旅程都在驗收通過；[CI 51336645215](https://github.com/label-suite/label-suite/actions/runs/51336645215)（`764b0b0fe`）的 `frontend` 與 `e2e` 是 `success`
 
 ## 9. 標記預覽與發布
 
-- [ ] 9.1 `TD/settings/label-settings/label-settings-editor.tsx` 的預覽改用 `getTaskLabelPreview`；沒有資料集、沒有權限或讀取失敗時用範例文本並說明。先改 `label-settings-editor.test.tsx`、`label-settings-section.test.tsx`：`[03-03-S114]`、`[03-03-S115]` 的畫面那一半、「沒有資料集時用範例文本」、離開編輯就從快取移除。`task-settings-edit.spec.ts` 裡預覽是範例文本的旅程改成真實資料，或改用沒有資料集的草稿。驗證：兩個檔通過；`pnpm --filter e2e exec playwright test task-management/task-settings` 通過 [@frontend-developer]
-- [ ] 9.2 新增 `TD/overview/missing-answer-alert.tsx`，接上 `next-step-card.tsx`、`publication-errors.ts`、`use-publish-flow.ts`。先寫失敗的 `missing-answer-alert.test.tsx`、改 `next-step-card.test.tsx`、`publication-errors.test.ts`：spec task-publication 四個 Scenario，以及還有其他沒過的條件時照舊通知。驗證：以上與「前端檢查」通過 [@frontend-developer]
+- [x] 9.1 `TD/settings/label-settings/label-settings-editor.tsx` 的預覽改用 `getTaskLabelPreview`；沒有資料集、沒有權限或讀取失敗時用範例文本並說明。先改 `label-settings-editor.test.tsx`、`label-settings-section.test.tsx`：`[03-03-S114]`、`[03-03-S115]` 的畫面那一半、「沒有資料集時用範例文本」、離開編輯就從快取移除。`task-settings-edit.spec.ts` 裡預覽是範例文本的旅程改成真實資料，或改用沒有資料集的草稿。驗證：兩個檔通過；`pnpm --filter e2e exec playwright test task-management/task-settings` 通過 [@frontend-developer]
+  - 證據：S114、S115 與沒有權限、讀取失敗、離開就移除快取在 `label-settings-section.test.tsx`；「沒有資料集時用範例文本」在 `label-settings-editor.test.tsx`；`task-settings*` 旅程見同一次 CI
+- [x] 9.2 新增 `TD/overview/missing-answer-alert.tsx`，接上 `next-step-card.tsx`、`publication-errors.ts`、`use-publish-flow.ts`。先寫失敗的 `missing-answer-alert.test.tsx`、改 `next-step-card.test.tsx`、`publication-errors.test.ts`：spec task-publication 四個 Scenario，以及還有其他沒過的條件時照舊通知。驗證：以上與「前端檢查」通過 [@frontend-developer]
+  - 證據：`missing-answer-alert.test.tsx` 4 則、`next-step-card.test.tsx`、`publication-errors.test.ts`；`trial-rounds-refused` 的三條發布被擋（含 03-03-S436）見同一次 CI
   - 證據：`missing-answer-alert`、`next-step-card`、`publication-errors`、`overview-tab` 的測試通過；修訂紀錄的視窗還開著時另外通知第一句，因為卡片被視窗蓋住
   - 2026-12-23 裁定（#1358，規格 03-03 §概覽 第 18 條的例外、Q123、03-03-S436）：只剩資料集那一項沒滿足時發布鈕仍可按。原本按鈕是停用的，說明不會出現，元件測試沒有抓到，由 CI 的旅程抓到；已改 `overview-model.ts` 並加 `task-overview` 的 delta。等 `trial-rounds-refused.spec.ts` 在 CI 通過才勾
-- [ ] 9.3 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`：五步、`DC/`、拿掉 `DatasetSummaryField` 與兩項已知限制。驗證：`pnpm check:specs`；`pnpm exec notecraftapp build docs --rebuild` [@frontend-developer]
+- [x] 9.3 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`：五步、`DC/`、拿掉 `DatasetSummaryField` 與兩項已知限制。驗證：`pnpm check:specs`；`pnpm exec notecraftapp build docs --rebuild` [@frontend-developer]
+  - 證據：`frontend-routes.mdx` 有五步與 `dataset-classification/`，`DatasetSummaryField` 只留在決策紀錄；同一次 CI 的 `specs`（`docs OK`）與 `docs-site`（90 頁）通過
 
 ## 10. 關掉舊入口
 
 主 session 2026-12-23 讓 10.1、10.2、10.4 先做，不等第 9 組：前端每一次建立都已經送出資料集。
 
-- [ ] 10.1 `TK/service/task_create.py`、`task_dataset_rules.py`：先找重送紀錄，再拒絕沒有資料集的建立；確認四個端點都沒有回 `500` 的殼。測試支援在 2.6 已經帶資料集，這裡只加負向測試、刪掉「舊表單照常建立」的測試。先寫失敗的：`BT/integration/task/test_task_create_dataset_form.py` 加 `[03-02-S253]`、只帶一半、更新前建好的任務重送仍認得；03-02-S268 的平台那一半放 `test_task_create_dataset.py`。驗證：`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪通過；`git grep -n "NotImplementedError" -- backend/app/modules/task backend/app/modules/dataset` 沒有本單的殼 [@backend-developer]
-  - 證據：`[03-02-S253]`、只帶一半、完全沒帶、更新前的重送先紅後綠；03-02-S268 的平台那一半併在既有的 `[03-02-S267]` 測試；SQLite 1,099 則、PostgreSQL 1,055 則通過（改到的檔案與 `BT/unit/task`），「後端檢查」全過，`NotImplementedError` 沒有任何一處。整套兩輪改由 CI（PR #1344）跑，通過後才勾
+- [x] 10.1 `TK/service/task_create.py`、`task_dataset_rules.py`：先找重送紀錄，再拒絕沒有資料集的建立；確認四個端點都沒有回 `500` 的殼。測試支援在 2.6 已經帶資料集，這裡只加負向測試、刪掉「舊表單照常建立」的測試。先寫失敗的：`BT/integration/task/test_task_create_dataset_form.py` 加 `[03-02-S253]`、只帶一半、更新前建好的任務重送仍認得；03-02-S268 的平台那一半放 `test_task_create_dataset.py`。驗證：`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪通過；`git grep -n "NotImplementedError" -- backend/app/modules/task backend/app/modules/dataset` 沒有本單的殼 [@backend-developer]
+  - 證據：`[03-02-S253]`、只帶一半、完全沒帶、更新前的重送先紅後綠；03-02-S268 的平台那一半併在既有的 `[03-02-S267]` 測試；SQLite 1,099 則、PostgreSQL 1,055 則通過（改到的檔案與 `BT/unit/task`），「後端檢查」全過，`NotImplementedError` 沒有任何一處。整套兩輪由 CI 在 `b3c9d8b08`（PR #1344）跑過，`backend-sqlite` 與 `backend-postgres` 各四份全部通過
 - [x] 10.2 「重新產生契約」；校正 `error-codes.mdx`、`endpoint-authorization.mdx` 的 `createTask`。驗證：`test_exported_document.py`、`pnpm check:specs`、「後端檢查」 [@backend-developer]
   - 證據：契約只有 `createTask` 四段說明文字改成「一定要帶資料集」，欄位與端點沒有差異；`test_exported_document.py` 與 `pnpm check:specs` 通過，「後端檢查」全過（`tests/lint` 134 則）。`endpoint-authorization.mdx` 的「規劃中」一節已清空移除
-- [ ] 10.3 E2E 確認入口真的關了：`task-settings.spec.ts` 的「舊草稿準備得出來」加上 API 那一半，不帶資料集建立是 `400`；`git grep -n "datasetRecordCount" -- e2e` 裡沒有不帶資料集的建立。驗證：`pnpm --filter e2e exec playwright test public-entry task-management` 通過 [@frontend-developer]
-- [ ] 10.4 核對範例任務：`scripts/tests/sample-tasks.test.mjs` 逐檔比對 `system-analysis.md` §Issue 列的實作事項 的答案欄位表，少標的在 `scripts/sample-tasks/transform.mjs` 補上；假伺服器 `scripts/tests/fixtures/sample-tasks/fake-app.mjs` 改成沒有資料集就拒絕。`docs/product/example-data/` 不改。先寫會失敗的比對。驗證：`pnpm test:scripts`；對本機 Lite 層跑 `pnpm sample-tasks`，每個任務都有總筆數，並以畫面打開 `[範例] nli` 的標記預覽，找不到 `Label` 與 `Evidence` 的內容 [@backend-developer]
-  - 證據：答案欄位表和 `sample-tasks.test.mjs` 的 `ANSWERS` 逐檔相同，沒有少標的；照 05-03-S77 逐筆核對，每一筆都有答案，沒有範例帶切分欄。假伺服器對四種不完整的資料集回 `400 incomplete_dataset`。`sample-tasks-stack.e2e.mjs` 在本機 Lite 層建好 16 個、總筆數都相同，`getTaskDataset` 與 `getTaskLabelPreview` 沒有任何範例的答案欄名與內容，`nli` 的標記預覽畫面也沒有。那一次畫面的預覽還是範例文本，9.1 接上真實資料後要再跑一次才勾
+- [x] 10.3 E2E 確認入口真的關了：`task-settings.spec.ts` 的「舊草稿準備得出來」加上 API 那一半，不帶資料集建立是 `400`；`git grep -n "datasetRecordCount" -- e2e` 裡沒有不帶資料集的建立。驗證：`pnpm --filter e2e exec playwright test public-entry task-management` 通過 [@frontend-developer]
+  - 證據：`task-settings.spec.ts`「舊草稿準備得出來」含 `400` 與 `incomplete_dataset`；`e2e` 裡每個 `datasetRecordCount` 的建立都帶資料集；`task-management` 見同一次 CI，`public-entry` 8 條在它的 `compose`
+- [x] 10.4 核對範例任務：`scripts/tests/sample-tasks.test.mjs` 逐檔比對 `system-analysis.md` §Issue 列的實作事項 的答案欄位表，少標的在 `scripts/sample-tasks/transform.mjs` 補上；假伺服器 `scripts/tests/fixtures/sample-tasks/fake-app.mjs` 改成沒有資料集就拒絕。`docs/product/example-data/` 不改。先寫會失敗的比對。驗證：`pnpm test:scripts`；對本機 Lite 層跑 `pnpm sample-tasks`，每個任務都有總筆數，並以畫面打開 `[範例] nli` 的標記預覽，找不到 `Label` 與 `Evidence` 的內容 [@backend-developer]
+  - 證據：答案欄位表和 `sample-tasks.test.mjs` 的 `ANSWERS` 逐檔相同，沒有少標的；照 05-03-S77 逐筆核對，每一筆都有答案，沒有範例帶切分欄。假伺服器對四種不完整的資料集回 `400 incomplete_dataset`。`sample-tasks-stack.e2e.mjs` 在本機 Lite 層建好 16 個、總筆數都相同，`getTaskDataset` 與 `getTaskLabelPreview` 沒有任何範例的答案欄名與內容，`nli` 的標記預覽畫面也沒有。9.1 接上真實資料後在 `f20940cb4` 再跑一次，三則全過：畫面的預覽是第一筆的 `Premise`，整頁與這一頁收到的回應都沒有 `Label`、`Evidence` 兩欄與依據的文字（標籤值如 `contradiction` 本來就是選項，不列入）；另有一個任務發布了第 1 輪
 
 ## 11. E2E
 
@@ -214,10 +223,14 @@
   - 證據：4 則在 CI 通過，本機連跑 3 次通過；`test:static` 66 則通過
 - [x] 11.2 新增 `e2e/task-management/task-new-classification-restore.spec.ts`：`[03-02-S251]`、`[03-02-S262]`、只有證明文件存不下、還原更新前畫面留下的內容、登出或換人。驗證：同上，跑這一檔 [@frontend-developer]
   - 證據：8 則在 CI 通過，本機連跑 3 次通過；存不下的兩則以瀏覽器的儲存額度造成，另加「複製出來的分頁讀不到保存」；`test:static` 66 則通過
-- [ ] 11.3 新增 `e2e/task-management/task-new-classification-mobile.spec.ts`：`[03-02-S255]` 在 390 走完、768 側欄展開、只用鍵盤、深色。驗證：同上 [@frontend-developer]
-- [ ] 11.4 新增 `e2e/task-management/task-dataset-replacement.spec.ts`：換檔、追加、移除、補上舊草稿、換資料列來源、項目對名稱、影響確認；兩個人同時換檔用兩個登入的瀏覽器；斷線以中斷那一個請求做，平台其實成立與沒有成立各一次；換檔失敗（S382）在網路邊界回一次平台外層的 `500`，看到「變更都沒有生效」，再按一次成功。驗證：同上 [@frontend-developer]
-- [ ] 11.5 新增 `e2e/task-management/task-dataset-access.spec.ts`：`[05-03-S68]` 的畫面那一半四種人，收集瀏覽器收到的全部回應；05-03-S23、S57、S58 的瀏覽器那一半（標題寫「瀏覽器」，不標編號）：建立與換檔成功後，查儲存空間、網址、標題、主控台與每個分頁的截圖文字；S58 查檔名、來源摘要碼、紀錄路徑、前處理版本與受限來源參照，檔名只准在編輯基本資料時出現。驗證：同上；先讓一個記號留在儲存空間，測試要失敗 [@frontend-developer]
-- [ ] 11.6 `e2e/task-management/trial-rounds-refused.spec.ts` 加發布被擋的兩種人；新增 `e2e/public-entry/task-dataset-upload.spec.ts`：經公開入口換檔三次：很小的檔案；5 MB 的檔案（大於一般設定的 3 MB、小於這個路徑的上限），兩次都要成功；超過入口上限是 `413`。5 MB 那次失敗就表示路徑落到預設的上限。驗證：兩檔通過 [@frontend-developer]
+- [x] 11.3 新增 `e2e/task-management/task-new-classification-mobile.spec.ts`：`[03-02-S255]` 在 390 走完、768 側欄展開、只用鍵盤、深色。驗證：同上 [@frontend-developer]
+  - 證據：`task-new-classification-mobile.spec.ts` 5 條：390、768 側欄展開、只用鍵盤、深色兩個寬度；見同一次 CI
+- [x] 11.4 新增 `e2e/task-management/task-dataset-replacement.spec.ts`：換檔、追加、移除、補上舊草稿、換資料列來源、項目對名稱、影響確認；兩個人同時換檔用兩個登入的瀏覽器；斷線以中斷那一個請求做，平台其實成立與沒有成立各一次；換檔失敗（S382）在網路邊界回一次平台外層的 `500`，看到「變更都沒有生效」，再按一次成功。驗證：同上 [@frontend-developer]
+  - 證據：`task-dataset-replacement.spec.ts` 8 條涵蓋列出的每一種；見同一次 CI
+- [x] 11.5 新增 `e2e/task-management/task-dataset-access.spec.ts`：`[05-03-S68]` 的畫面那一半四種人，收集瀏覽器收到的全部回應；05-03-S23、S57、S58 的瀏覽器那一半（標題寫「瀏覽器」，不標編號）：建立與換檔成功後，查儲存空間、網址、標題、主控台與每個分頁的截圖文字；S58 查檔名、來源摘要碼、紀錄路徑、前處理版本與受限來源參照，檔名只准在編輯基本資料時出現。驗證：同上；先讓一個記號留在儲存空間，測試要失敗 [@frontend-developer]
+  - 證據：`task-dataset-access.spec.ts` 2 條見同一次 CI；同一個檢查函式在填寫中途先找得到檔名，建立後才要求找不到，證明記號留著時會被抓到
+- [x] 11.6 `e2e/task-management/trial-rounds-refused.spec.ts` 加發布被擋的兩種人；新增 `e2e/public-entry/task-dataset-upload.spec.ts`：經公開入口換檔三次：很小的檔案；5 MB 的檔案（大於一般設定的 3 MB、小於這個路徑的上限），兩次都要成功；超過入口上限是 `413`。5 MB 那次失敗就表示路徑落到預設的上限。驗證：兩檔通過 [@frontend-developer]
+  - 證據：`trial-rounds-refused.spec.ts` 有負責人與兼任標記員兩種；`task-dataset-upload.spec.ts`（小檔、5 MB、`413`）在同一次 CI 的 `compose` 通過
 
 ## 12. 洩漏、部署與量測
 
@@ -232,42 +245,47 @@
 
 ## 13. 畫面對照
 
-- [ ] 13.1 校正 `style-map.json` 的 `data-testid`，對照基本資料的編輯。驗證：`node scripts/compare-prototype-impl.mjs openspec/changes/dataset-classify/style-map.json` 結束碼不是 2，輸出的差異都登記在 ui 的兩張例外表；沒有登記的先修 [@frontend-developer]
-- [ ] 13.2 以瀏覽器逐列核對 ui §版面與控制項對照：第二步對[核可圖](https://claude.ai/artifact/MuKDcBvXmhYNnUxbt4xmVc)，任務詳情與發布對[補圖](https://claude.ai/artifact/WRAYTdH8zCGn3Fm1NMQUoo)，寬度 1440、768、390，再加深色。新增 `e2e/task-management/task-dataset-look.spec.ts` 量得到的預期（位置、token、不左右捲）。驗證：該檔通過；每一列寫出相符、已核可例外或待維護者確認 [@frontend-developer]
+- [x] 13.1 校正 `style-map.json` 的 `data-testid`，對照基本資料的編輯。驗證：`node scripts/compare-prototype-impl.mjs openspec/changes/dataset-classify/style-map.json` 結束碼不是 2，輸出的差異都登記在 ui 的兩張例外表；沒有登記的先修 [@frontend-developer]
+  - 證據：`compare-prototype-impl.mjs` 結束碼 0：9 個元素、0 處未登記差異、17 個已登記例外；先前量到欄位預覽表沒有外框，已修（`0ea5e0dbb`）
+- [x] 13.2 以瀏覽器逐列核對 ui §版面與控制項對照：第二步對[核可圖](https://claude.ai/artifact/MuKDcBvXmhYNnUxbt4xmVc)，任務詳情與發布對[補圖](https://claude.ai/artifact/WRAYTdH8zCGn3Fm1NMQUoo)，寬度 1440、768、390，再加深色。新增 `e2e/task-management/task-dataset-look.spec.ts` 量得到的預期（位置、token、不左右捲）。驗證：該檔通過；每一列寫出相符、已核可例外或待維護者確認 [@frontend-developer]
+  - 進度：每一列的結果在 `ui-design.md` §逐列核對結果；核對時修了分類表、審查表單、千分位與兩種說明的樣子（`279c39915`）、檔名（`31d6560df`）；改過的 `task-dataset-look.spec.ts` 在 [CI 51336645215](https://github.com/label-suite/label-suite/actions/runs/51336645215)（`764b0b0fe`）通過
 
 ## 14. 整體檢查
 
-- [ ] 14.1 併入最新的 `origin/main`，依 §別張單也會改的檔案 合起來，再依序執行並回報摘要：`uv run alembic heads` 只有一個而且本單沒有新的 revision；後端兩輪全部；「後端檢查」；「重新產生契約」零差異；`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm format:check`；`pnpm check:scenarios --page 03-02,03-03,05-03` 沒有重複的編號，66 條都有測試；`pnpm exec openspec validate dataset-classify --strict` [@backend-developer]
-- [ ] 14.2 「前端檢查」、`pnpm --filter e2e test:static`、`pnpm --filter e2e exec playwright test task-management public-entry app-shell`；`git grep -nE "第二步|第三步|第四步" -- frontend/src/lib/i18n` 只剩「第三步的設定沒有通過檢查」；`git grep -n "console\.log" -- frontend/src/features/task-management` 沒有輸出；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/` [@frontend-developer]
+- [x] 14.1 併入最新的 `origin/main`，依 §別張單也會改的檔案 合起來，再依序執行並回報摘要：`uv run alembic heads` 只有一個而且本單沒有新的 revision；後端兩輪全部；「後端檢查」；「重新產生契約」零差異；`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm format:check`；`pnpm check:scenarios --page 03-02,03-03,05-03` 沒有重複的編號，66 條都有測試；`pnpm exec openspec validate dataset-classify --strict` [@backend-developer]
+  - 證據：[CI 51336645215](https://github.com/label-suite/label-suite/actions/runs/51336645215)（`764b0b0fe`）的後端兩輪、`api-contract`、`specs`、`scripts-tests`、`format` 都是 `success`；歸檔前在本機併入最新的 `origin/main`，只有一個 head、本單沒有新的 revision，`check:er`、`check:scenarios` 與 `openspec validate --strict` 通過
+- [x] 14.2 「前端檢查」、`pnpm --filter e2e test:static`、`pnpm --filter e2e exec playwright test task-management public-entry app-shell`；`git grep -nE "第二步|第三步|第四步" -- frontend/src/lib/i18n` 只剩「第三步的設定沒有通過檢查」；`git grep -n "console\.log" -- frontend/src/features/task-management` 沒有輸出；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/` [@frontend-developer]
+  - [CI 51336645215](https://github.com/label-suite/label-suite/actions/runs/51336645215)（`764b0b0fe`）的 `frontend` 與 E2E 各段是 `success`，三個 `git` 檢查也相符；之後的兩處畫面修正已重驗，最後一版的 CI 由主 session 在合併前確認，連結在 PR 1344
 
 ## 編號對照
 
 主責測試在哪個 task；「加」是另一層的補充，不標編號。
 
-| 規格頁 | 編號                                                     | 主責          | 加                |
-| :----- | :------------------------------------------------------- | :------------ | :---------------- |
-| 03-02  | S01、S05、S230                                           | 11.1          | 6.2               |
-| 03-02  | S231、S235 到 S238、S243、S244、S247 到 S250、S256、S260 | 5.2           | 11.1              |
-| 03-02  | S234、S239、S240、S241、S246、S257、S258、S269           | 5.4           | 5.3、11.1         |
-| 03-02  | S242、S259、S261、S270                                   | 5.5           | —                 |
-| 03-02  | S232、S233、S245、S252                                   | 6.2           | —                 |
-| 03-02  | S251、S262；S255                                         | 11.2；11.3    | 6.1               |
-| 03-02  | S253；S254（部分）                                       | 10.1；12.1    | 11.5              |
-| 03-02  | S263；S266；S268                                         | 6.3；7.2；7.3 | S268 的平台：10.1 |
-| 03-03  | S92、S382、S383、S384                                    | 8.5           | 平台：4.4、4.5    |
-| 03-03  | S93                                                      | 8.1           | —                 |
-| 03-03  | S95、S367、S368                                          | 8.4           | 4.4、11.4         |
-| 03-03  | S96、S99、S340、S369、S380、S381                         | 8.3           | 11.4              |
-| 03-03  | S114、S115                                               | 9.1           | 3.3               |
-| 03-03  | S154；S365                                               | 4.4；4.3      | 11.4              |
-| 05-03  | S67；S69、S70、S71                                       | 4.4；4.5      | 11.4              |
-| 05-03  | S68；S23、S57、S58（瀏覽器那一半）                       | 11.5          | 3.4               |
-| 05-03  | S77                                                      | 4.9           | —                 |
+| 規格頁 | 編號                                               | 主責          | 加                |
+| :----- | :------------------------------------------------- | :------------ | :---------------- |
+| 03-02  | S01、S05、S230；S231                               | 11.1          | 6.2；5.2          |
+| 03-02  | S235 到 S238、S243、S244、S247 到 S250、S256、S260 | 5.2           | 11.1              |
+| 03-02  | S234、S239、S240、S241、S246、S257、S258、S269     | 5.4           | 5.3、11.1         |
+| 03-02  | S242、S259、S261、S270                             | 5.5           | —                 |
+| 03-02  | S232、S233、S245、S252                             | 6.2           | —                 |
+| 03-02  | S251、S262；S255                                   | 11.2；11.3    | 6.1               |
+| 03-02  | S253；S254（部分）                                 | 10.1；12.1    | 11.5              |
+| 03-02  | S263；S266；S268                                   | 6.3；7.2；7.3 | S268 的平台：10.1 |
+| 03-03  | S92、S382、S383、S384                              | 8.5           | 平台：4.4、4.5    |
+| 03-03  | S93                                                | 8.1           | —                 |
+| 03-03  | S368                                               | 11.4          | 4.4、8.4          |
+| 03-03  | S95、S367                                          | 8.4           | 4.4、11.4         |
+| 03-03  | S96、S99、S340、S369、S380、S381                   | 8.3           | 11.4              |
+| 03-03  | S114、S115                                         | 9.1           | 3.3               |
+| 03-03  | S154；S365                                         | 4.4；4.3      | 11.4              |
+| 05-03  | S67；S69、S70、S71                                 | 4.4；4.5      | 11.4              |
+| 05-03  | S68；S23、S57、S58（瀏覽器那一半）                 | 11.5          | 3.4               |
+| 05-03  | S77                                                | 4.9           | —                 |
 
 05-03-S23、S57、S58 的編號已標在 #1199 的測試；本單的測試標題寫「瀏覽器」並在 `scenario-ledger.json` 結清，不重複標編號。上表同一列兩半的，編號也只標在主責。
 
 ## Workflow follow-up
 
-- `acceptance-verifier` 寫 `acceptance.md`，03-02-S254 記「部分驗證」，交給 #775、#777、#770；#777 的移交另含「換檔後預標記和標記設定對不上時怎麼顯示」（clarification Q4）。
-- `ops` 歸檔時回寫 `docs/specs/03-task-management/index.mdx` 與 `docs/specs/05-dataset/index.mdx` 的實作進度、結清 `scenario-ledger.json`，並替「待維護者確認」的 W2 到 W4、W6、W9 到 W12、W14 開確認單。
+- `acceptance-verifier` 寫 `acceptance.md`，03-02-S254 記「部分驗證」，交給 #1338、#1279、#778、#1228、#1258；#778 的移交另含「換檔後預標記和標記設定對不上時怎麼顯示」（clarification Q4）。
+- `ops` 歸檔時回寫 `docs/specs/03-task-management/index.mdx` 與 `docs/specs/05-dataset/index.mdx` 的實作進度、結清 `scenario-ledger.json`，並替「待維護者確認」的 W2 到 W4、W6、W9 到 W12、W14、W16、W17 開確認單。
 - `acceptance.md` 的未決事項要列：平台以自己數的總筆數拒絕抽樣筆數（`samplingValue` 的 `out_of_range`）時，回應沒有那個筆數，畫面仍寫這一頁算的總筆數；要改得先改契約（主 session 2026-12-23：本單照現況）。

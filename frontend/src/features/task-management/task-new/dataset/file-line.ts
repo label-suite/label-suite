@@ -10,9 +10,14 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** The line with the name and what follows it: one row, or two on a phone. */
+/**
+ * The line with the name and what follows it: two rows, or one from 640px of
+ * the list's own width (its `@container`), where the classification table
+ * stops being one block per column too. The viewport would not do: at 768 the
+ * open sidebar and the settings navigation leave a name one letter wide.
+ */
 export const FILE_LINE =
-  "flex-col items-start gap-x-(--space-sm) gap-y-0 md:flex-row md:justify-between";
+  "flex-col items-start gap-x-(--space-sm) gap-y-0 @min-[640px]:flex-row @min-[640px]:justify-between";
 
-/** A name that is whole on a phone and cut with an ellipsis on a wider screen. */
-export const FULL_NAME_ON_PHONE = "[overflow-wrap:anywhere] md:truncate";
+/** A name that is whole on its own row and cut with an ellipsis beside the size. */
+export const FULL_NAME_WHEN_STACKED = "[overflow-wrap:anywhere] @min-[640px]:truncate";

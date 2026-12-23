@@ -21,7 +21,7 @@ import { useClassificationText, type ClassificationPlace } from "./use-classific
 
 const ACCEPT = ATTACHMENT_EXTENSIONS.map((extension) => `.${extension}`).join(",");
 const BYTES_PER_MB = 1_048_576;
-const FIELD_LABEL = "text-(length:--text-label) text-foreground";
+const FIELD_LABEL = "text-(length:--text-meta) font-semibold text-foreground";
 const HELP = "text-(length:--text-label) text-muted-foreground";
 
 /** Props of {@link PrivacyReviewForm}. */
@@ -48,6 +48,15 @@ export interface PrivacyReviewFormProps {
   onEvidenceChange: (evidence: GuidelineFile | null) => void;
 }
 
+/** The mark of a field that has to be filled in; hidden from screen readers. */
+function RequiredMark() {
+  return (
+    <span aria-hidden="true" className="ml-0.5 text-error">
+      *
+    </span>
+  );
+}
+
 /** The three results, one Tab stop; the group is described by what is wrong. */
 function OutcomeField({
   review,
@@ -61,8 +70,9 @@ function OutcomeField({
       aria-describedby={message === null ? undefined : `${id}-error`}
       className="flex min-w-0 flex-col gap-(--space-xs)"
     >
-      <legend className={`mb-(--space-xs) font-medium ${FIELD_LABEL}`}>
+      <legend className={`mb-(--space-xs) ${FIELD_LABEL}`}>
         {t("classification.review.outcome")}
+        <RequiredMark />
       </legend>
       {REVIEW_OUTCOMES.map((outcome) => (
         <label
@@ -77,7 +87,7 @@ function OutcomeField({
             onChange={() => {
               onOutcomeChange(outcome);
             }}
-            className="mt-1 shrink-0 accent-primary"
+            className="mt-1 shrink-0 accent-primary dark:scheme-dark"
           />
           <span>{t(`classification.review.outcomes.${outcome}`)}</span>
         </label>
@@ -103,11 +113,15 @@ function BasisField({
   return (
     <div className="flex flex-col gap-(--space-xs)">
       <Label htmlFor={id} className={FIELD_LABEL}>
-        {t("classification.review.basis")}
+        <span>
+          {t("classification.review.basis")}
+          <RequiredMark />
+        </span>
       </Label>
       <Textarea
         id={id}
         rows={3}
+        aria-required="true"
         value={review.basis}
         placeholder={t("classification.review.basisPlaceholder")}
         aria-invalid={message === null ? undefined : true}
@@ -189,7 +203,7 @@ function EvidenceField({
 
   return (
     <div className="flex flex-col items-start gap-(--space-xs)">
-      <span id={`${id}-label`} className={`font-medium ${FIELD_LABEL}`}>
+      <span id={`${id}-label`} className={FIELD_LABEL}>
         {t("classification.review.evidence")}
       </span>
       <Button
@@ -197,7 +211,6 @@ function EvidenceField({
         id={`${id}-choose`}
         type="button"
         variant="outline"
-        size="sm"
         aria-labelledby={`${id}-choose ${id}-label`}
         aria-describedby={`${id}-help`}
         onClick={() => input.current?.click()}
@@ -261,19 +274,18 @@ export function PrivacyReviewForm(props: PrivacyReviewFormProps) {
   const message = (problem: FileCheck["review"]["outcome"]) =>
     problem === null ? null : text.problem(problem, fileName);
   return (
-    <section
-      aria-labelledby={titleId}
-      className="flex flex-col gap-(--space-md) rounded-md border border-border bg-surface-subtle p-(--space-md)"
-    >
+    <section aria-labelledby={titleId} className="flex flex-col gap-(--space-sm)">
       <h3
         id={titleId}
         className="text-(length:--text-caption) font-semibold [overflow-wrap:anywhere] text-foreground"
       >
         {t("classification.review.title", { name: fileName })}
       </h3>
-      <OutcomeField {...props} message={message(problems.outcome)} />
-      <BasisField {...props} message={message(problems.basis)} />
-      <EvidenceField {...props} />
+      <div className="flex flex-col gap-(--space-md) rounded-md border border-border bg-surface-subtle p-(--space-md)">
+        <OutcomeField {...props} message={message(problems.outcome)} />
+        <BasisField {...props} message={message(problems.basis)} />
+        <EvidenceField {...props} />
+      </div>
     </section>
   );
 }

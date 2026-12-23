@@ -73,7 +73,7 @@ function pushedDetail(push: MockInstance<History["pushState"]>): boolean {
 }
 
 describe("TaskNewPage", () => {
-  it("[03-02-S01] 五個步驟依序顯示: step one, with 任務管理 as the sidebar's place", async () => {
+  it("五個步驟依序顯示: step one, with 任務管理 as the sidebar's place", async () => {
     openAt(NEW_PATH);
 
     await stepOne();

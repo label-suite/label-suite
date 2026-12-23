@@ -80,7 +80,7 @@ async def unchanged(draft: Draft, audit_db: AsyncSession, tmp_path: Path) -> Asy
 async def test_the_files_that_stay(
     draft: Draft, kept: Sequence[int], count: int, changes: dict[str, Any], problems: Found
 ) -> None:
-    """Scenarios: 資料集至少要留一個 (the platform's half of [03-03-S95]); 檔案清單沒有改變;
+    """Scenarios: 資料集至少要留一個 (the platform's half of 03-03-S95); 檔案清單沒有改變;
     繞過畫面換來源; 檔案數與合計大小."""
     response = await draft.replace(kept, [_guarded()] * count, **changes)
 
@@ -169,7 +169,7 @@ async def test_parts_that_do_not_belong_together(draft: Draft) -> None:
 async def test_too_few_records_are_left(
     leader: Browser, audit_db: AsyncSession, tmp_path: Path
 ) -> None:
-    """[03-03-S384] Scenario: 平台數出來少於兩筆時不能換檔案 (the platform's half)."""
+    """Scenario: 平台數出來少於兩筆時不能換檔案 (the platform's half of 03-03-S384)."""
     draft = await create_draft(leader, [plain_file(1), plain_file(3)])
     assert (await draft.impact([], files=1, records=3)).status_code == 200
     before = await state_of(audit_db, draft.id, tmp_path / "uploads")

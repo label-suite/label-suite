@@ -7,7 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
 import type { DraftFile } from "../draft-transitions";
-import { FILE_LINE, FULL_NAME_ON_PHONE, formatBytes } from "./file-line";
+import { FILE_LINE, FULL_NAME_WHEN_STACKED, formatBytes } from "./file-line";
 
 /** A file read within this time shows no progress at all (ui-design §Web Worker 的讀取狀態). */
 const PROGRESS_DELAY_MS = 300;
@@ -23,7 +23,7 @@ export interface DatasetFileRowProps {
   /**
    * Where the file comes from, for a list that also has imported files
    * (dataset-classify ui-design N10): it sits with the size before the
-   * buttons, and the whole name shows on a phone. None in New Task.
+   * buttons, and the whole name shows in a narrow list. None in New Task.
    */
   origin?: string;
 }
@@ -163,7 +163,7 @@ export function DatasetFileRow({ file, onPreview, onRemove, origin }: DatasetFil
             className={cn(
               "min-w-0 cursor-pointer rounded-(--radius-sm) text-left text-(length:--text-caption) font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid disabled:cursor-default",
               ready ? "text-success" : "text-foreground",
-              origin === undefined ? "truncate" : FULL_NAME_ON_PHONE,
+              origin === undefined ? "truncate" : FULL_NAME_WHEN_STACKED,
             )}
           >
             {file.name}

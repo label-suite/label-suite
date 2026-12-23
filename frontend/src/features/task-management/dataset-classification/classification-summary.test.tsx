@@ -44,6 +44,16 @@ describe("ClassificationSummary", () => {
     );
   });
 
+  it("writes every number bold, a zero of the unclassified ones too", () => {
+    setup(ALL);
+
+    const numbers = Array.from(
+      screen.getByTestId("classification-counts").querySelectorAll(".font-semibold"),
+      (each) => each.textContent,
+    );
+    expect(numbers).toEqual(["1", "2", "1", "1", "0"]);
+  });
+
   it("writes a thousand with a comma", () => {
     const wide = fileOf(
       "w",

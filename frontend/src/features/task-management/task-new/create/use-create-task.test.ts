@@ -39,8 +39,9 @@ describe("classifyCreateError", () => {
     new ApiError({ kind: "http", status, code, message: "m", fieldErrors });
 
   it("sorts by code, never by message", () => {
+    // Reached only when the account turned out to be the same after all.
     expect(classifyCreateError(http(403, "TASK_CREATE_ACCOUNT_MISMATCH"), [])).toEqual({
-      kind: "accountMismatch",
+      kind: "failed",
       problem: null,
       errors: [],
     });
@@ -278,11 +279,17 @@ describe("the creation belongs to its account and session", () => {
     return { host, seen, release };
   }
 
-  /** Lets an answer that must change nothing arrive and be dealt with. */
-  async function arrive(release: () => void): Promise<void> {
+  /** Lets an answer that must change nothing arrive, until the client has dealt with it. */
+  async function arrive({ host, release }: Awaited<ReturnType<typeof sendAndHold>>) {
+    const [mutation] = host.client.getMutationCache().getAll();
+    if (mutation === undefined) throw new Error("no request is out");
     await act(async () => {
       release();
-      await delay(50);
+      await vi.waitFor(() => {
+        expect(mutation.state.status).not.toBe("pending");
+      });
+      // The page's own reactions follow the mutation's in the same turn.
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
   }
 
@@ -290,7 +297,8 @@ describe("the creation belongs to its account and session", () => {
     ["created", () => createdResponse("T-1")],
     ["refused", () => createErrorResponse("PERMISSION_DENIED", 403)],
   ])("an answer after another account signed in changes nothing (%s)", async (_, answer) => {
-    const { host, release } = await sendAndHold(answer);
+    const held = await sendAndHold(answer);
+    const { host } = held;
     const invalidate = vi.spyOn(host.client, "invalidateQueries");
     const before = getTaskNewDraft();
 
@@ -298,7 +306,7 @@ describe("the creation belongs to its account and session", () => {
       endSession(host.client);
     });
     expect(getCreateAttempt()).toMatchObject({ phase: "idle", lastError: null });
-    await arrive(release);
+    await arrive(held);
 
     expect(getCreateAttempt()).toMatchObject({
       phase: "idle",
@@ -312,16 +320,17 @@ describe("the creation belongs to its account and session", () => {
   });
 
   it("the content still names the account it was made under, so the platform refuses it for another", async () => {
-    const { host, seen, release } = await sendAndHold(() => createdResponse("T-1"));
+    const held = await sendAndHold(() => createdResponse("T-1"));
+    const { host, seen } = held;
     act(() => {
       endSession(host.client);
     });
-    await arrive(release);
+    await arrive(held);
 
     await host.user.click(create());
 
     await waitFor(() => {
-      expect(getCreateAttempt().lastError).toBe("accountMismatch");
+      expect(getCreateAttempt().lastError).toBe("failed");
     });
     expect(seen.map(({ expected }) => expected)).toEqual([ACCOUNT, ACCOUNT]);
   });

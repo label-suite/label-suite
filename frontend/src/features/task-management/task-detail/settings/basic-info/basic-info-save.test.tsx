@@ -625,6 +625,34 @@ describe("how long a save is waited for", () => {
       await vi.advanceTimersByTimeAsync(ms);
     });
 
+  it("超過五分鐘仍然等: files answered after 6 minutes are a success, with no failure meanwhile", async () => {
+    server.use(
+      datasetImpactHandler([]).handler,
+      http.put(settingsUrl("task-dataset"), async () => {
+        await delay(360_000);
+        return HttpResponse.json(settingsBody(CHANGED));
+      }),
+      detailHandler().handler,
+    );
+    const { user, notify } = await withNewFile();
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "儲存會改變標記預覽" });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(within(dialog).getByRole("button", { name: "儲存" }));
+
+    await advance(359_000);
+    expect(status()).toHaveTextContent("正在上傳並匯入資料集");
+    expect(screen.getByRole("button", { name: "儲存中…" })).toBeInTheDocument();
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+    expect(screen.queryByText(FAILED)).toBeNull();
+    await advance(2_000);
+    vi.useRealTimers();
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: "success" }));
+    });
+  });
+
   it("updateTaskBasicInfo waits 60 seconds: an answer after 20 is a success", async () => {
     const { notify } = await saveAnsweredAfter(20_000);
     await advance(19_000);

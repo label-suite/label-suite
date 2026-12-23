@@ -129,7 +129,7 @@ test("換檔: every imported file replaced, another record source chosen, nothin
   expect(saves()).toBe(1);
 });
 
-test("補上舊草稿: the note, the files classified, and the first version bound", async ({
+test("[03-03-S368] 沒有資料集的草稿可以補上: the note, the files classified, and the first version bound", async ({
   page,
 }) => {
   const leader = member("補上資料集旅程");

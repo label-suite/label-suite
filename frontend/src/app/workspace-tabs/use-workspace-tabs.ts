@@ -22,6 +22,7 @@ import {
 } from "@/features/app-shell";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 
+import { hadUnsentTaskNew } from "../account-change";
 import { modelContext, usePendingFocus, useTabEffects, type TabEffects } from "./tab-effects";
 import { useTabActions, type TabActions } from "./use-tab-actions";
 import { useTabView } from "./tab-view";
@@ -66,7 +67,10 @@ function useReconcile(ownerId: string | null, effects: TabEffects): boolean {
     const judgement = `${ownerId} ${location.key}`;
     if (lastJudged.current === judgement) return;
     lastJudged.current = judgement;
-    if (getWorkspaceTabsSnapshot().ownerId !== ownerId) loadWorkspaceTabs(ownerId);
+    if (getWorkspaceTabsSnapshot().ownerId !== ownerId) {
+      const left = loadWorkspaceTabs(ownerId);
+      if (hadUnsentTaskNew(left)) effects.notify("accountChanged");
+    }
     const declaration = readWorkspaceTabDeclaration(matches.map((match) => match.handle));
     if (declaration !== null) {
       const { state, singleTab } = getWorkspaceTabsSnapshot();

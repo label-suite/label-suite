@@ -265,25 +265,21 @@ describe("the account changes while the restore is reading", () => {
 });
 
 describe("the account changes after the restore", () => {
-  it("keeps the content on the page and saves none of it for the new account", async () => {
+  it("clears the content from the page, the memory and the save", async () => {
     const { rerender } = render(<Page accountId={A} />);
     await settle();
 
     rerender(<Page accountId={B} />);
     purgeTaskNewSavedDrafts(B);
     await settle();
-    act(() => {
-      setTaskName(`${NAME}，改過`);
-    });
-    await act(async () => {
-      await saving.flush();
-    });
 
-    expect(screen.getByText(`名稱「${NAME}，改過」`)).toBeInTheDocument();
+    expect(screen.getByText("名稱「」")).toBeInTheDocument();
+    expect(isTaskNewDirty()).toBe(false);
+    expect(getTaskNewDraft()).toEqual(blank);
     expect(database.entries.size).toBe(0);
   });
 
-  it("content restored while New Task is not shown is not saved for the next account either", async () => {
+  it("clears content restored while New Task is not shown", async () => {
     render(<Page accountId={A} />).unmount();
     await settle();
     expect(isTaskNewDirty()).toBe(true);
@@ -291,13 +287,21 @@ describe("the account changes after the restore", () => {
     purgeTaskNewSavedDrafts(B);
     render(<Page accountId={B} />);
     await settle();
-    act(() => {
-      setTaskName(`${NAME}，改過`);
-    });
-    await act(async () => {
-      await saving.flush();
-    });
 
+    expect(screen.getByText("名稱「」")).toBeInTheDocument();
     expect(database.entries.size).toBe(0);
+  });
+
+  it("keeps it for the same account", async () => {
+    const { unmount } = render(<Page accountId={A} />);
+    await settle();
+    unmount();
+
+    purgeTaskNewSavedDrafts(A);
+    render(<Page accountId={A} />);
+    await settle();
+
+    expect(screen.getByText(`名稱「${NAME}」`)).toBeInTheDocument();
+    expect(database.entries.size).toBeGreaterThan(0);
   });
 });

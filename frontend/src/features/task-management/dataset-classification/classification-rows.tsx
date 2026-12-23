@@ -54,20 +54,20 @@ export function ClassificationRows({
           className="sr-only @min-[640px]:not-sr-only @min-[640px]:table-header-group @min-[640px]:bg-surface-subtle"
         >
           <tr role="row">
-            <th scope="col" role="columnheader" className={cn(HEAD, "w-1/4")}>
+            <th scope="col" role="columnheader" className={cn(HEAD, "w-[21%]")}>
               {t("classification.table.column")}
             </th>
             <th scope="col" role="columnheader" className={HEAD}>
               {t("classification.table.first")}
             </th>
-            <th scope="col" role="columnheader" className={cn(HEAD, "w-1/6")}>
+            <th scope="col" role="columnheader" className={cn(HEAD, "w-[17%]")}>
               {t(
                 place === "wizard"
                   ? "classification.table.roleFromBasics"
                   : "classification.table.role",
               )}
             </th>
-            <th scope="col" role="columnheader" className={cn(HEAD, "w-1/3")}>
+            <th scope="col" role="columnheader" className={cn(HEAD, "w-[28%]")}>
               {t("classification.table.kind")}
             </th>
           </tr>

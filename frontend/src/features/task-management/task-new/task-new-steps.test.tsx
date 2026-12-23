@@ -38,7 +38,7 @@ function NameHarness() {
 }
 
 describe("header and step progress", () => {
-  it("[03-02-S01] shows 新增任務 and the five steps in order, on step one", () => {
+  it("五個步驟依序顯示: shows 新增任務 and the five steps in order, on step one", () => {
     render(
       <>
         <TaskNewHeader />
@@ -124,7 +124,7 @@ describe("WizardActionBar", () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 
-  it("[03-02-S04][03-02-S05] has Cancel, Back and a disabled Next on the classification; Back goes back", async () => {
+  it("[03-02-S04] 填完第一步才能進第二步: has Cancel, Back and a disabled Next on the classification; Back goes back", async () => {
     const user = userEvent.setup();
     const onBack = vi.fn();
     render(
