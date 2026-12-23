@@ -179,6 +179,8 @@ export function useProfileInfoForm(
   const sending = useRef<AbortController | null>(null);
   const mutation = useMutation({
     mutationFn: saveProfile,
+    // Not kept once it is answered: the request holds the avatar's file.
+    gcTime: 0,
     onSuccess: async (result, write) => {
       if (!isCurrentProfileWrite(write, account)) return;
       const queryKey = profileQueryKey(write.owner);
@@ -231,6 +233,7 @@ export function useProfileInfoForm(
         },
         onSettled: () => {
           sending.current = null;
+          mutation.reset();
         },
       },
     );

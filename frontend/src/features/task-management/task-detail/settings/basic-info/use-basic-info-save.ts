@@ -8,12 +8,16 @@
  * A save whose result is lost is never sent again by itself: what is stored is
  * read and compared, and so it is before the next press sends anything
  * (save-outcome.ts). What is under way is kept with the edit, since a long
- * upload goes on while the page shows another workspace tab.
+ * upload goes on while the page shows another workspace tab. A save belongs to
+ * its account and session: once that is over nothing it learns is shown.
  */
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { TaskSettingsDetailData } from "@/api/generated/label-suite.schemas";
+
+import { sessionSignal } from "@/lib/session-signal";
 
 import type { RevealedFile } from "../../../dataset-classification/dataset-classification";
 import { impactDialog, needsImpactCheck, type ImpactDialog } from "../impact-plan";
@@ -111,10 +115,13 @@ function useLostSave() {
   const leave = useLeaveBasics();
   const patch = usePatch();
   const finish = useFinish();
+  const queryClient = useQueryClient();
 
   return async (edit: BasicEdit, sent: SentSave, answered: boolean): Promise<boolean> => {
+    const session = sessionSignal(queryClient);
     const unansweredBefore = wasUnanswered(getSettingsEdit(editKey));
     const { reread, detail } = await requests.reread(sent);
+    if (session.aborted) return false;
     const decision = decideLostSave({ answered, unansweredBefore }, reread);
     switch (decision) {
       case "saved":
@@ -175,10 +182,13 @@ function useFailure() {
   const patch = usePatch();
   const refuse = useRefusal();
   const findOut = useLostSave();
+  const queryClient = useQueryClient();
 
   /** A `403` or `404` on a request that needs the dataset's rights as well. */
   const denied = async (edit: BasicEdit) => {
+    const session = sessionSignal(queryClient);
     const access = await requests.readAccess();
+    if (session.aborted) return;
     if (access === "accessLoss") leave.accessLoss();
     else if (access === "unreadable") {
       patch(edit, { outcome: wasUnanswered(edit) ? "unreadable" : "failed" });

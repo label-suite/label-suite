@@ -96,8 +96,12 @@ export function useBasicInfoRequests(taskId: string): BasicInfoRequests {
   const queryClient = useQueryClient();
   const pathId = encodeURIComponent(taskId);
   const write = useSettingsWriter(taskId);
-  const impact = useCreateTaskDatasetImpact();
-  const update = useUpdateTaskDataset({ request: { timeoutMs: UPDATE_DATASET_TIMEOUT_MS } });
+  // Neither is kept once it is answered: they hold the files, or what is known of them.
+  const impact = useCreateTaskDatasetImpact({ mutation: { gcTime: 0 } });
+  const update = useUpdateTaskDataset({
+    mutation: { gcTime: 0 },
+    request: { timeoutMs: UPDATE_DATASET_TIMEOUT_MS },
+  });
 
   const readAccess = async (): Promise<DatasetAccess> => {
     const over = sessionOver(queryClient);
@@ -135,16 +139,18 @@ export function useBasicInfoRequests(taskId: string): BasicInfoRequests {
     checkDatasetImpact: (body) =>
       settleSettings(
         queryClient,
-        () => impact.mutateAsync({ taskId: pathId, data: body }),
+        () => impact.mutateAsync({ taskId: pathId, data: body }).finally(impact.reset),
         (answer) => answer.data.resets,
       ),
     saveDataset: (revision, fields, files) =>
       write((id) =>
-        update.mutateAsync({
-          taskId: id,
-          data: { payload: JSON.stringify(fields), ...files },
-          headers: { "X-Expected-Revision": revision },
-        }),
+        update
+          .mutateAsync({
+            taskId: id,
+            data: { payload: JSON.stringify(fields), ...files },
+            headers: { "X-Expected-Revision": revision },
+          })
+          .finally(update.reset),
       ),
     reread: async ({ revision, fields, sources }) => {
       const over = sessionOver(queryClient);

@@ -6,7 +6,8 @@
  * expected account. The outcome lands in the create-attempt store, not in
  * the component, so a send survives switching tabs: the success notice is
  * raised when the answer arrives, and the page goes on to the task once it is
- * shown. Answers are sorted by `code` only, never by `message`.
+ * shown. Answers are sorted by `code` only, never by `message`. A send belongs
+ * to its account and session: once that is over its answer changes nothing.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
@@ -20,6 +21,7 @@ import type {
   TaskCreationOptionsData,
 } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
+import { sessionSignal } from "@/lib/session-signal";
 
 import { getTaskNewSnapshot } from "../draft-later-steps";
 import { getDraftPersistence } from "../draft-persistence-browser";
@@ -36,11 +38,13 @@ import {
   beginCreateAttempt,
   failCreateAttempt,
   getCreateAttempt,
+  releaseCreateAttempt,
   succeedCreateAttempt,
+  type CreateAttemptHeaders,
   type CreateRefusal,
   type CreateTaskErrorKind,
 } from "./create-attempt-store";
-import { revertListTitle } from "../task-new-draft-store";
+import { clearTaskNewDraft, revertListTitle } from "../task-new-draft-store";
 import {
   buildTaskCreateFields,
   buildTaskCreateForm,
@@ -185,6 +189,30 @@ function successNotice(
     : { variant: "warning", message, description: lines.join("\n"), placement: "bottom-end" };
 }
 
+/** The request; it is not kept once it is answered, since it holds the files. */
+function useSendCreate() {
+  const { mutateAsync, reset } = useCreateTask({
+    mutation: { gcTime: 0 },
+    request: { timeoutMs: CREATE_TASK_TIMEOUT_MS },
+  });
+  return (data: Parameters<typeof mutateAsync>[0]["data"], headers: CreateAttemptHeaders) =>
+    mutateAsync({
+      data,
+      headers: {
+        "Idempotency-Key": headers.key,
+        ...(headers.expectedAccountId === null
+          ? {}
+          : { "X-Expected-Account-Id": headers.expectedAccountId }),
+      },
+    }).finally(reset);
+}
+
+/** The attempt's session is over: a created task's content goes, and any other attempt is idle again. */
+function endAttempt(): void {
+  if (getCreateAttempt().phase === "succeeded") clearTaskNewDraft();
+  else releaseCreateAttempt();
+}
+
 /** What the create button needs. */
 export interface CreateTaskSubmit {
   /** Presses 「建立任務」. */
@@ -198,7 +226,7 @@ export function useCreateTaskSubmit(
 ): CreateTaskSubmit {
   const { t, i18n } = useTranslation("taskNew");
   const queryClient = useQueryClient();
-  const { mutateAsync } = useCreateTask({ request: { timeoutMs: CREATE_TASK_TIMEOUT_MS } });
+  const send = useSendCreate();
 
   const submit = () => {
     if (getCreateAttempt().phase !== "idle") return;
@@ -216,6 +244,8 @@ export function useCreateTaskSubmit(
       failCreateAttempt("failed");
       return;
     }
+    const session = sessionSignal(queryClient);
+    session.addEventListener("abort", endAttempt, { once: true });
     const headers = beginCreateAttempt();
     const fields = buildTaskCreateFields(
       {
@@ -235,24 +265,19 @@ export function useCreateTaskSubmit(
       reviewer: guidelines.reviewer.files.map((entry) => entry.file),
     };
     const data = buildTaskCreateForm(fields, attachments, parts);
-    // An answer for a creation left or cleared meanwhile changes nothing.
+    // An answer for a creation left or cleared meanwhile, or for an earlier session, changes nothing.
     const current = () =>
-      getCreateAttempt().phase === "submitting" && getCreateAttempt().key === headers.key;
-    mutateAsync({
-      data,
-      headers: {
-        "Idempotency-Key": headers.key,
-        ...(headers.expectedAccountId === null
-          ? {}
-          : { "X-Expected-Account-Id": headers.expectedAccountId }),
-      },
-    }).then(
+      !session.aborted &&
+      getCreateAttempt().phase === "submitting" &&
+      getCreateAttempt().key === headers.key;
+    send(data, headers).then(
       (answer) => {
         if (!current()) return;
         const clearing = getDraftPersistence().clear();
         succeedCreateAttempt(answer.data.taskId);
         void queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() });
         void clearing.then((cleared) => {
+          if (session.aborted) return;
           const imported = answer.data.datasetRecordCount;
           notify(
             successNotice(t, i18n.language, {
