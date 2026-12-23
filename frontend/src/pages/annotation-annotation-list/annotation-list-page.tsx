@@ -2,7 +2,11 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AnnotationListView, useAnnotationList } from "@/features/annotation";
-import { useActiveTabBlocked, useActiveTabFresh } from "@/features/app-shell";
+import {
+  reportCurrentTaskRoles,
+  useActiveTabBlocked,
+  useActiveTabFresh,
+} from "@/features/app-shell";
 
 import { useAnnotationListTabMarks } from "./use-annotation-list-tab-marks";
 
@@ -22,6 +26,16 @@ export function AnnotationListPage() {
   const blocked = useActiveTabBlocked();
   useAnnotationListTabMarks(model, fresh, blocked);
   const documentTitle = t("documentTitle", { ns: "common", page: t("title") });
+
+  // The sidebar's current task role: the role in the address while the task can be read, none after.
+  const { actingRole } = model;
+  useEffect(() => {
+    if (actingRole === null) return;
+    reportCurrentTaskRoles([actingRole]);
+    return () => {
+      reportCurrentTaskRoles(null);
+    };
+  }, [actingRole]);
 
   useEffect(() => {
     document.title = documentTitle;
