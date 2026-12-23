@@ -348,8 +348,8 @@ def test_every_service_that_hands_the_history_on_is_a_door() -> None:
     assert not_a_door(_program()) == []
 
 
-def test_a_router_is_found_behind_a_service_that_is_a_door() -> None:
-    """Three layers: the service has to become a door, and then its callers are named."""
+def test_a_router_is_found_behind_two_services_in_a_row() -> None:
+    """Each service has to become a door, and only then whoever calls it is named."""
     wrapping = "backend/app/modules/task/service/wrapping.py"
     outer = "backend/app/modules/task/service/outer.py"
     router = "backend/app/modules/task/router/told.py"
@@ -362,8 +362,8 @@ class WrappingService:
     async def how_many(self):
         return 1
 """,
-        outer: "async def outer(service):\n    return await service.past_events()\n",
-        router: "async def told(service):\n    return await service.past_events()\n",
+        outer: "async def whole_story(service):\n    return await service.past_events()\n",
+        router: "async def told(service):\n    return await service.whole_story()\n",
     }
 
     [told] = not_a_door(files)
@@ -372,10 +372,17 @@ class WrappingService:
     doors = (*DOORS, wrapping)
     [next_one] = not_a_door(files, doors)
     assert next_one.startswith(f"{outer}: uses WrappingService.past_events; add it to DOORS")
-    named = [each.split(":")[0] for each in missing(files, _listed(), doors)]
-    assert named == [router, outer, wrapping]
-    counting = {**files, router: "async def told(service):\n    return await service.how_many()\n"}
-    assert router not in " ".join(missing(counting, _listed(), doors))
+    assert _named(files, doors) == [outer, wrapping]
+
+    doors = (*doors, outer)
+    assert not_a_door(files, doors) == []
+    assert _named(files, doors) == [router, outer, wrapping]
+    counting = "async def told(service):\n    return await service.how_many()\n"
+    assert _named({**files, router: counting}, doors) == [outer, wrapping]
+
+
+def _named(files: Mapping[str, str], doors: tuple[str, ...]) -> list[str]:
+    return [each.split(":")[0] for each in missing(files, _listed(), doors)]
 
 
 def test_a_listed_file_a_listed_directory_and_a_docstring_pass() -> None:
