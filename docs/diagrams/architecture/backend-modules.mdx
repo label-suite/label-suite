@@ -2939,7 +2939,7 @@ sequenceDiagram
 | Repository | `repository/settings.py` | `TaskSettingsRepository`：`find_settings(task_id)` 一個 `SELECT` 連當前設定版本與當前指引版本讀出 `TaskSettingsRow`（含 `min_annotators`、`isolation_enabled`、`force_guideline`、`reset_setting_keys` 與 `GuidelineRow`）；`update_current(...)` 以 `TaskCurrentValues`（名稱、當前設定版本、抽樣筆數、重設標記、目標門檻）做條件式 `UPDATE`，以影響列數回 `bool`；`add_config_version(...)` 讀這個任務最大的 `version_no` 再新增一列並 flush。不 commit |
 | Schemas | `schemas/settings.py` | `TaskSettingsDetailData`、`TaskCreatorData`、`TaskBasicInfoImpactData`、`TaskSettingResetData`、`TaskAgreementThresholdResetData`（回應；時間以共用的 `Timestamp` 輸出）；`TaskBasicInfoDraft`、`TaskBasicInfoUpdate`、`TaskLabelConfigUpdate`（請求，未宣告的欄位一律拒絕，`revision` 1 到 64 字）；常數 `TASK_SETTINGS_REQUEST_MAX_BYTES`；對話串對應沿用 `TaskThreadFields` |
 | Router 輔助 | `request_paths.py` | `declared_loc(model, loc)`：依請求模型宣告的欄位、巢狀模型與清單索引走 `loc`，停在第一個不是宣告名稱的位置（未宣告的欄位、`fieldRoles` 或 `config` 這類以鍵為名的物件），建立任務與設定分頁的 `422` 都用它，不回送呼叫端取的名字 |
-| 設定 | `task_settings_rules.py` | `StoredSettings`（以存著的 `config_payload` 為準，提供三組選擇、欄位用途、整份設定等唯讀檢視）、`SettingsSelection`；`check_basic_info`、`check_label_config`、`check_config`、`check_config_file_name`、`config_file_name_of`、`order_outputs`、`compose_config`、`revision_of`、`updated_at_of`，都是純函式 |
+| 設定 | `task_settings_rules.py` | `StoredSettings`（以存著的 `config_payload` 為準，提供三組選擇、欄位用途、整份設定等唯讀檢視）、`SettingsSelection`；`check_basic_info`、`check_label_config`、`check_config`、`check_composed_config`（改基本資料與換資料集用：輸出類型沒變時，原樣帶過去的設定本來就有的問題不擋）、`check_config_file_name`、`config_file_name_of`、`order_outputs`、`compose_config`、`revision_of`、`updated_at_of`，都是純函式 |
 | 設定 | `task_settings_resets.py` | `plan_resets`、`suggested_sampling` 與值物件 `ResetPlan`、`SettingReset`，都是純函式；門檻的重設取自 `agreement_targets.py` 的 `threshold_resets`。`suggested_sampling` 以 `Decimal` 對同一個浮點乘積做 0.5 進位，與前端 `prefillSampling` 的 `Math.round` 結果相同 |
 | 設定 | `service/task_create_payload.py` | `config_payload_of` 改由共用的 `build_config_payload` 組出，建立任務與設定分頁寫同一種 `config_payload` |
 | 錯誤 | `errors.py` | `TaskSettingsInvalidError`（`400 TASK_SETTINGS_INVALID`，帶 `errors`）、`TaskSettingsConflictError`（`409 TASK_SETTINGS_CONFLICT`）、`TaskSettingsResetUnconfirmedError`（`409 TASK_SETTINGS_RESET_UNCONFIRMED`）、`TaskSettingsRequestTooLargeError`（`413 TASK_SETTINGS_REQUEST_TOO_LARGE`）；沿用 `TaskNotDraftError`，訊息改成通用的「已不是草稿」 |
@@ -2986,6 +2986,7 @@ classDiagram
     +input_columns_changed(before Mapping, after Mapping) bool
     +check_label_config(document object, config_file_name str | None, stored StoredSettings, rules TaskCreateRules) list~CreateProblem~
     +check_config(document object, selection SettingsSelection, rules TaskCreateRules) list~CreateProblem~
+    +check_composed_config(document Mapping~str, Any~, selection SettingsSelection, stored StoredSettings, rules TaskCreateRules) list~CreateProblem~
     +compose_config(stored StoredSettings, selection SettingsSelection, catalog TaskConfigCatalog, locale str, reset_item_names bool) dict
     +revision_of(updated_at datetime) str
     +updated_at_of(revision str) datetime | None
@@ -3087,14 +3088,14 @@ sequenceDiagram
   Auth->>Router: AccessGrant（拒絕同上一張圖）
   Router->>Service: impact(grant, draft, locale)
   Service->>Repo: find_settings(task_id)
-  Service->>Rules: 比對 revision → check_basic_info → compose_config → check_config → plan_resets
+  Service->>Rules: 比對 revision → check_basic_info → compose_config → check_composed_config → plan_resets
   Service->>DB: ROLLBACK（只讀）
   Service-->>Client: 200 envelope（resets：目前值與儲存後的值；不寫入）
   Client->>Auth: PUT /api/v1/tasks/{taskId}/task-basic-info（acknowledgeResets）
   Auth->>Router: AccessGrant
   Router->>Service: update_basic_info(grant, update, locale)
   Service->>Repo: find_settings(task_id)
-  Service->>Rules: 比對 revision → check_basic_info → compose_config → check_config（validate_task_config）→ plan_resets
+  Service->>Rules: 比對 revision → check_basic_info → compose_config → check_composed_config（validate_task_config）→ plan_resets
   opt 有欄位剛變成輸入或背景，或對話串的對應改了
     Service->>DB: ROLLBACK；等掃描的名額；逐頁讀可公開的紀錄；ROLLBACK
   end
