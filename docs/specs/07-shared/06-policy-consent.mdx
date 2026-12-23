@@ -11,7 +11,7 @@ updatedAt: '2026-12-23'
 
 :badge[已定案]{variant="success"} :badge[共用介面]{variant="neutral"} :badge[變更 #1244]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1244"}
 
-> 來源：[#960](https://github.com/label-suite/label-suite/issues/960)。十二條規則由維護者 2026-12-07 問答裁定（[§已確認決議](#已確認決議) Q1～Q12）；Q13～Q22 由主 session 2026-12-22 依維護者授權裁定，維護者可覆核；Q23 由維護者 2026-12-23 裁定。**沒有舊來源**，不走搬移流程，所以沒有「附錄：舊編號對照」。
+> 來源：[#960](https://github.com/label-suite/label-suite/issues/960)。十二條規則由維護者 2026-12-07 問答裁定（[§已確認決議](#已確認決議) Q1～Q12）；Q13～Q22 由主 session 2026-12-22 依維護者授權裁定，維護者可覆核；Q23、Q24 由維護者 2026-12-23 裁定。**沒有舊來源**，不走搬移流程，所以沒有「附錄：舊編號對照」。
 > 參考畫面：無。勾選框、同意畫面、底部連結與個人設定的區塊都是原型還沒有的控制項，由 [#961](https://github.com/label-suite/label-suite/issues/961) 畫給維護者確認。
 > 相關規格：[規格 01-01 登入](../01-account/01-login.mdx)、[規格 01-02 註冊](../01-account/02-register.mdx)、[規格 01-03 用一次性連結設定密碼](../01-account/03-reset-password.mdx)、[規格 01-04 個人設定](../01-account/04-profile.mdx)、[規格 01-05 登入狀態與安全](../01-account/05-login-state.mdx)、[規格 06-01 使用者管理](../06-admin/01-user-management.mdx)、[規格 06-02 角色設定](../06-admin/02-role-settings.mdx)（稽核紀錄的保存）
 
@@ -235,7 +235,8 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 3. 功能開啟時他已經登入，還沒有任何同意紀錄 → 顯示「你還沒有同意紀錄，下次登入時會請你同意。」
 
 - 時間依瀏覽者裝置的時區顯示成 `YYYY-MM-DD HH:mm`
-- 這個區塊只能看，不能在這裡同意或撤回，也不列出更早的紀錄
+- 這個區塊只能看，不能在這裡同意，也不列出更早的紀錄
+- <mark>本期沒有自助撤回；撤回同意的方式是請系統管理員刪除帳號（[規格 06-01 §刪除帳號](../06-admin/01-user-management.mdx#刪除帳號)），區塊最下方有一句說明（[§已確認決議](#已確認決議) Q24）</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup>
 - 功能關閉時沒有這個區塊
 - [規格 01-04 §權限設定收窄這一頁時](../01-account/04-profile.mdx#權限設定收窄這一頁時)的「編輯個人資料與密碼」被關掉時，這個區塊照常顯示
 
@@ -262,6 +263,7 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 | <mark>瀏覽器分頁的名稱</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>Label Suite — 請先同意隱私政策與使用條款</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>`Label Suite — Please agree to the Privacy Policy and the Terms of Use`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
 | 個人設定：同意過 | 你在 \{時間\} 同意了版本 \{版本\}。 | `You agreed to version {version} on {time}.` |
 | 個人設定：還沒同意目前的版本 | 目前的版本是 \{版本\}，下次登入時會請你同意。 | `The current version is {version}. You will be asked to agree next time you sign in.` |
+| <mark>個人設定：撤回同意</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>要撤回同意，請聯絡系統管理員刪除你的帳號。</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>`To withdraw your consent, ask a system administrator to delete your account.`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
 | 個人設定：沒有紀錄 | 你還沒有同意紀錄，下次登入時會請你同意。 | `You have not agreed yet. You will be asked to agree next time you sign in.` |
 
 - <mark>只設定一份文件時，英文的說明改用單數：第一次同意是 `Before you start, please read the document below and tick the box to agree.`；改版後再同意是 `The document has been updated. Please read it again and tick the box to agree.`；送出前剛好改版是 `The document was just updated. Please read it again and tick the box to agree.`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup>
@@ -349,7 +351,7 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 | :--- | :--- | :--- | :--- | :--- |
 | 07-06-S01 | 沒有設定政策連結時註冊頁不變 | 兩個網址都沒有設定 | 開啟註冊頁 | 底部沒有政策連結，表單沒有勾選框 |
 | 07-06-S02 | 沒有設定政策連結時登入不攔人 | 兩個網址都沒有設定，使用者沒有任何同意紀錄 | 登入成功 | 直接進入儀表板 |
-| 07-06-S03 | 只設定一份文件 | 只設定其中一個網址：(1) 隱私政策 (2) 使用條款<mark>；介面是英文</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>(a) 開啟註冊頁 (b) 第一次登入，停在同意畫面 (c) 政策改版後登入，停在同意畫面 (d) 在同意畫面送出的那一刻剛好改版</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | (a) 底部只有那一個連結；勾選框的文字是 (1)「我已閱讀並同意隱私政策」(2)「我已閱讀並同意使用條款」<mark>，英文是 (1) `I have read and agree to the Privacy Policy` (2) `I have read and agree to the Terms of Use`；(b) 說明是 `Before you start, please read the document below and tick the box to agree.` (c) 說明是 `The document has been updated. Please read it again and tick the box to agree.` (d) 提示是 `The document was just updated. Please read it again and tick the box to agree.`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
+| 07-06-S03 | 只設定一份文件 | 只設定其中一個網址，介面語言：<mark>(1) 隱私政策、繁體中文 (2) 使用條款、繁體中文 (3) 隱私政策、英文 (4) 使用條款、英文 (5)(6)(7) 兩者都不限，介面是英文</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>(1)(2)(3)(4) 開啟註冊頁 (5) 第一次登入，停在同意畫面 (6) 政策改版後登入，停在同意畫面 (7) 在同意畫面送出的那一刻剛好改版</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>(1) 底部只有隱私政策連結，勾選框是「我已閱讀並同意隱私政策」(2) 底部只有使用條款連結，勾選框是「我已閱讀並同意使用條款」(3) 底部只有 `Privacy Policy` 連結，勾選框是 `I have read and agree to the Privacy Policy` (4) 底部只有 `Terms of Use` 連結，勾選框是 `I have read and agree to the Terms of Use` (5) 說明是 `Before you start, please read the document below and tick the box to agree.` (6) 說明是 `The document has been updated. Please read it again and tick the box to agree.` (7) 提示是 `The document was just updated. Please read it again and tick the box to agree.`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
 | 07-06-S04 | 有網址沒有版本時不啟動 | 設定了網址，沒有設定 `POLICY_VERSION` | 部署單位啟動平台 | 平台沒有啟動，訊息指出缺的是 `POLICY_VERSION` |
 | 07-06-S05 | 設定的格式不對時不啟動 | 其中一個值不合規則：(1) `POLICY_VERSION` 有空白字元 (2) `POLICY_VERSION` 有 33 個字 (3) `TERMS_URL` 不是以 `https://` 或 `http://` 開頭 | 部署單位啟動平台 | 平台沒有啟動，訊息指出是哪一個設定 |
 | 07-06-S06 | 只有版本沒有網址時功能關閉 | 設定了 `POLICY_VERSION`，兩個網址都沒有設定 | 部署單位啟動平台 | 平台照常啟動；登入頁底部沒有政策連結 |
@@ -409,7 +411,7 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 | 07-06-S60 | 稽核紀錄沒寫成就不算同意 | 使用者停在同意畫面，已勾選；這一次稽核紀錄寫不進去 | 按「同意並繼續」 | 停在同意畫面，顯示可以重試的說明；沒有同意紀錄，也沒有稽核紀錄 |
 | 07-06-S61 | 異動紀錄不顯示同意 | 某個帳號同意過 `v2` | 系統管理員在使用者管理打開這個帳號的異動紀錄 | 沒有同意的紀錄 |
 | 07-06-S62 | 同意紀錄只增不減，帳號刪除後仍保留 | <mark>某個已停用的帳號有一筆 `v2` 的同意紀錄</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | 系統管理員：<mark>(1) 繞過畫面要求刪除那一筆 (2) 刪除這個帳號 (3) 繞過畫面要求修改那一筆的帳號編號、版本或時間</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>(1) 被拒絕，紀錄不變 (2) 帳號刪除；那一筆紀錄仍在，內容只有帳號編號、版本與時間，沒有姓名與 Email (3) 被拒絕，三項內容都不變</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
-| 07-06-S63 | 個人設定顯示同意的版本與時間 | 使用者 2026-12-22 14:30 同意了 `v2`；<mark>介面是 (1) 繁體中文 (2) 英文</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | 開啟個人設定 | <mark>最後一個區塊：(1) 標題「隱私政策與使用條款」、副標「查看你同意過的版本與時間」、兩個連結與「你在 2026-12-22 14:30 同意了版本 v2。」(2) 標題 `Privacy Policy and Terms of Use`、副標 `See which version you agreed to and when`、兩個連結與 `You agreed to version v2 on 2026-12-22 14:30.`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
+| 07-06-S63 | 個人設定顯示同意的版本與時間 | 使用者 2026-12-22 14:30 同意了 `v2`；<mark>介面是 (1) 繁體中文 (2) 英文</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | 開啟個人設定 | <mark>最後一個區塊：(1) 標題「隱私政策與使用條款」、副標「查看你同意過的版本與時間」、兩個連結與「你在 2026-12-22 14:30 同意了版本 v2。」(2) 標題 `Privacy Policy and Terms of Use`、副標 `See which version you agreed to and when`、兩個連結與 `You agreed to version v2 on 2026-12-22 14:30.`；兩種語言的區塊最下方都另有撤回說明：(1)「要撤回同意，請聯絡系統管理員刪除你的帳號。」(2) `To withdraw your consent, ask a system administrator to delete your account.`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
 | 07-06-S64 | 個人設定提醒還沒同意新版本 | 使用者同意過 `v1`，登入期間版本換成 `v2` | 開啟個人設定 | 顯示同意 `v1` 的時間，以及「目前的版本是 v2，下次登入時會請你同意。」 |
 | 07-06-S65 | 個人設定還沒有同意紀錄 | 使用者在功能開啟之前就登入著，沒有同意紀錄 | 開啟個人設定 | 顯示「你還沒有同意紀錄，下次登入時會請你同意。」與兩個連結 |
 | 07-06-S66 | 功能關閉時個人設定沒有這個區塊 | 兩個網址都沒有設定 | 開啟個人設定 | 沒有「隱私政策與使用條款」區塊 |
@@ -602,11 +604,19 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 > 理由：帳號已匿名，紀錄裡沒有姓名與 Email，與[規格 06-01 §刪除帳號](../06-admin/01-user-management.mdx#刪除帳號)對其他紀錄的處理一致；留著才說得出這個帳號使用平台時同意過哪一版。
 > 來源：[Issue #1244](https://github.com/label-suite/label-suite/issues/1244)
 
+### Q24. 怎麼撤回同意？（已定案，維護者裁定 2026-12-23）
+
+- [x] 向系統管理員申請刪除帳號；本期沒有自助撤回
+- [ ] 在個人設定自助撤回
+
+> 理由：同意紀錄只增不減（Q9），撤回只能用刪除帳號表達；刪除帳號的規則見[規格 06-01 §刪除帳號](../06-admin/01-user-management.mdx#刪除帳號)，紀錄依 Q23 保留。
+> 來源：[Issue #1244](https://github.com/label-suite/label-suite/issues/1244)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1244](https://github.com/label-suite/label-suite/issues/1244) | 2026-12-23 | 頁首、§規格（同意紀錄與稽核第 3 條後的說明、常駐連結第 1、2 條、登入後的同意畫面第 5 條、個人設定的同意狀態、畫面文字、鍵盤與螢幕閱讀器第 1 條）、§邊界情況（帳號與登入）、§驗收標準（`07-06-S03`、`07-06-S11`～`07-06-S13`、`07-06-S45`、`07-06-S62`、`07-06-S63`、`07-06-S68`、`07-06-S71`）、§待釐清、§已確認決議 | Q23 待釐清；英文按鈕為 `Agree and continue`、`Decline and sign out`；瀏覽器分頁名稱是標題本身；「頁面底部」未說明位置；送出中沒有旋轉的載入指示；個人設定區塊沒有英文標題與副標；只設定一份文件時英文仍用複數 | Q23 定案：同意紀錄在帳號刪除後保留，只有帳號編號、版本與時間；英文按鈕改 Title Case；分頁名稱「Label Suite — 」加標題（`Label Suite — <標題>`）；頁面底部是整頁底部、卡片外置中；送出中以旋轉的載入指示取代按鈕文字；補個人設定區塊英文標題與副標；一份文件時英文用單數；驗收列補上完整位置、旋轉指示的朗讀名稱、兩種語言的完整字面與第三種「修改紀錄」被拒絕的情況 | Q23 |
+| [#1244](https://github.com/label-suite/label-suite/issues/1244) | 2026-12-23 | 頁首、§規格（同意紀錄與稽核第 3 條後的說明、常駐連結第 1、2 條、登入後的同意畫面第 5 條、個人設定的同意狀態、畫面文字、鍵盤與螢幕閱讀器第 1 條）、§邊界情況（帳號與登入）、§驗收標準（`07-06-S03`、`07-06-S11`～`07-06-S13`、`07-06-S45`、`07-06-S62`、`07-06-S63`、`07-06-S68`、`07-06-S71`）、§待釐清、§已確認決議（Q23、Q24） | Q23 待釐清；英文按鈕為 `Agree and continue`、`Decline and sign out`；瀏覽器分頁名稱是標題本身；「頁面底部」未說明位置；送出中沒有旋轉的載入指示；個人設定區塊沒有英文標題與副標；只設定一份文件時英文仍用複數；個人設定只寫「不能在這裡撤回」，沒有說怎麼撤回 | Q23 定案：同意紀錄在帳號刪除後保留，只有帳號編號、版本與時間；英文按鈕改 Title Case；分頁名稱「Label Suite — 」加標題（`Label Suite — <標題>`）；頁面底部是整頁底部、卡片外置中；送出中以旋轉的載入指示取代按鈕文字；補個人設定區塊英文標題與副標；一份文件時英文用單數；個人設定區塊加一句撤回同意的說明（Q24：請系統管理員刪除帳號，本期沒有自助撤回）；驗收列補上完整位置、旋轉指示的朗讀名稱、兩種語言的完整字面與第三種「修改紀錄」被拒絕的情況 | Q23、Q24 |
 | 初版（[#960](https://github.com/label-suite/label-suite/issues/960)） | 2026-12-22 | 全部 | — | — | Q1～Q22；待釐清 Q23 |
 
 ## Q&A
