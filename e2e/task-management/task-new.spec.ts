@@ -286,7 +286,7 @@ test.describe("large files", () => {
       await expect(fileRows(page).nth(1)).toHaveAttribute("data-status", "ready", {
         timeout: 180_000,
       });
-      await expect(page.getByText(/共 307202 筆資料/)).toBeVisible();
+      await expect(page.getByText(/共 155650 筆資料/)).toBeVisible();
 
       const longest = await page.evaluate(() =>
         "longTasks" in window && Array.isArray(window.longTasks)
@@ -317,7 +317,7 @@ test.describe("large files", () => {
 });
 
 test.describe("huge records", () => {
-  test("a first record with a 50-million-character field is not retained after the read", async ({
+  test("a first record with a 50-million-character field is kept out, and is not retained after the read", async ({
     page,
   }) => {
     test.slow();
@@ -326,10 +326,12 @@ test.describe("huge records", () => {
     try {
       await fileInput(page).setInputFiles(huge.path);
 
-      await expect(fileRows(page)).toHaveAttribute("data-status", "ready", { timeout: 180_000 });
-      await expect(page.getByText(/共 2 筆資料/)).toBeVisible();
-      // The table's cell shows the start of the text, cut by the page.
-      await expect(page.getByRole("cell", { name: /^字+/ }).first()).toBeVisible();
+      // A record may take 1 MB, so the file is refused once the Worker has read it.
+      await expect(page.getByTestId("dataset-rejection")).toHaveText(
+        "「huge.json」：第 1 筆超過 1 MB 上限",
+        { timeout: 180_000 },
+      );
+      await expect(fileRows(page)).toHaveCount(0);
       const heap = await page.evaluate(() => {
         const memory: unknown = Reflect.get(performance, "memory");
         return typeof memory === "object" && memory !== null
@@ -341,7 +343,7 @@ test.describe("huge records", () => {
         description: `main heap ${String(Math.round(heap / 1048576))} MB with a 100 MB first-record field`,
       });
       // The field alone is 100 MB as a string. One sample after the read shows
-      // the page does not retain it (only capped views), not that it never
+      // the page does not retain it, not that it never
       // passed through the main thread.
       expect(heap).toBeGreaterThan(0);
       expect(heap).toBeLessThan(100 * 1048576);
@@ -357,42 +359,47 @@ test.describe("single-file preview of a long record", () => {
   }) => {
     test.slow();
     await arrive(page);
-    const characters = 2_000_000;
-    const long = await createHugeRecordDataset("long.json", characters);
-    try {
-      await fileInput(page).setInputFiles(long.path);
-      await expect(fileRows(page)).toHaveAttribute("data-status", "ready", { timeout: 60_000 });
+    // Just under the 1 MB a record may take, and over the million characters of a page.
+    const text = "x".repeat(1_040_000);
+    await fileInput(page).setInputFiles({
+      name: "long.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify([
+          { id: "long", text },
+          { id: "b", text: "b" },
+        ]),
+      ),
+    });
+    await expect(fileRows(page)).toHaveAttribute("data-status", "ready", { timeout: 60_000 });
 
-      await page.getByRole("button", { name: "預覽資料集" }).click();
-      // Nearly the whole window, read-only.
-      const dialog = page.getByRole("dialog", { name: "資料集預覽" });
-      const frame = await boxOf(dialog);
-      expect(frame.width).toBeGreaterThan(DESKTOP.width * 0.85);
-      await expect(dialog.getByRole("textbox")).toHaveCount(0);
-      const json = page.getByTestId("dataset-preview-json");
-      // The record's JSON: the id line, then the text of two million characters.
-      const whole = `{\n  "id": "huge",\n  "text": "${"字".repeat(characters)}"\n}`;
-      await expect(page.getByRole("button", { name: "載入更多" })).toBeVisible();
-      const shown = () => json.evaluate((element) => element.textContent.length);
-      expect(await shown()).toBeLessThan(whole.length);
+    await page.getByRole("button", { name: "預覽資料集" }).click();
+    // Nearly the whole window, read-only.
+    const dialog = page.getByRole("dialog", { name: "資料集預覽" });
+    const frame = await boxOf(dialog);
+    expect(frame.width).toBeGreaterThan(DESKTOP.width * 0.85);
+    await expect(dialog.getByRole("textbox")).toHaveCount(0);
+    const json = page.getByTestId("dataset-preview-json");
+    // The record's JSON: the id line, then the long text.
+    const whole = `{\n  "id": "long",\n  "text": "${text}"\n}`;
+    await expect(page.getByRole("button", { name: "載入更多" })).toBeVisible();
+    const shown = () => json.evaluate((element) => element.textContent.length);
+    expect(await shown()).toBeLessThan(whole.length);
 
-      // Scrolling near the end asks for the next page until none is left.
-      await expect
-        .poll(
-          async () => {
-            await json.evaluate((element) => {
-              element.scrollTop = element.scrollHeight;
-            });
-            return shown();
-          },
-          { timeout: 60_000 },
-        )
-        .toBe(whole.length);
-      expect(await json.evaluate((element) => element.textContent.endsWith('字"\n}'))).toBe(true);
-      await expect(page.getByRole("button", { name: "載入更多" })).toHaveCount(0);
-    } finally {
-      await long.cleanup();
-    }
+    // Scrolling near the end asks for the next page until none is left.
+    await expect
+      .poll(
+        async () => {
+          await json.evaluate((element) => {
+            element.scrollTop = element.scrollHeight;
+          });
+          return shown();
+        },
+        { timeout: 60_000 },
+      )
+      .toBe(whole.length);
+    expect(await json.evaluate((element) => element.textContent.endsWith('x"\n}'))).toBe(true);
+    await expect(page.getByRole("button", { name: "載入更多" })).toHaveCount(0);
   });
 });
 

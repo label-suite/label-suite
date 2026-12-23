@@ -141,8 +141,8 @@ test("刪除標籤分支：520px；焦點在刪除，點遮罩不關，Esc 關�
 
 test("資料集預覽：1280px、最高 88vh，只有 JSON 在捲，標題與關閉鈕不動", async ({ page }) => {
   await arriveNew(page);
-  // One record longer than a preview page, so 「載入更多」 is on screen.
-  await upload(page, recordsUpload(1, { note: "長".repeat(PREVIEW_PAGE_CHARACTERS + 1000) }));
+  // One record longer than a preview page and under the 1 MB a record may take, so 「載入更多」 is on screen.
+  await upload(page, recordsUpload(1, { note: "x".repeat(PREVIEW_PAGE_CHARACTERS + 1000) }));
   await page.getByRole("button", { name: "預覽資料集" }).click();
   const { panel, title, description, close } = openDialog(page);
   await expect(panel).toHaveAccessibleName("資料集預覽");
