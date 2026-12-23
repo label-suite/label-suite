@@ -418,6 +418,26 @@ async def test_an_answer_to_an_output_type_the_run_does_not_have_is_refused(
     assert await _refusal(account_db, write) == "snapshot_shape"
 
 
+@pytest.mark.parametrize(
+    "order", [(0, 1), (0, 1, 2, 3), (1, 0, 2), ()], ids=["missing", "extra", "order", "empty"]
+)
+async def test_a_snapshot_has_exactly_the_outputs_frozen_with_its_run_in_their_order(
+    account_db: AsyncSession, scene: HistoryScene, order: tuple[int, ...]
+) -> None:
+    """快照的輸出類型和凍結的設定不同時拒絕."""
+    text = {"kind": "free_text", "value": {"text": "x"}, "bypassed": False, "bypass_reason": ""}
+    every = [*answer("positive")["outputs"], text]
+    snapshot = {"outputs": [every[number] for number in order]}
+    submitted = _item(scene.slots[0], "submitted", snapshot=snapshot)
+    settled = _item(scene.slots[0], "adjudicated", snapshot=snapshot)
+
+    for write in (
+        _write(scene, scene.annotators[0], submitted),
+        _write(scene, scene.arbiter, settled),
+    ):
+        assert await _refusal(account_db, write) == "snapshot_shape"
+
+
 async def test_a_refusal_tells_nothing_a_person_wrote(
     account_db: AsyncSession, scene: HistoryScene, caplog: pytest.LogCaptureFixture
 ) -> None:

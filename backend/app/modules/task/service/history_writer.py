@@ -171,14 +171,16 @@ def _check_shapes(
 ) -> None:
     """Raise when a snapshot is not a complete answer to its slot.
 
-    The dimensions come from the settings frozen with the slot's run, read here so that no
-    caller can leave them out. Only an annotator's submission needs a reason for a bypass and
-    at least one entry in every list: what was settled may have neither (R1).
+    The output types, their order and the dimensions come from the settings frozen with the
+    slot's run, read here so that no caller can leave them out. Only an annotator's submission
+    needs a reason for a bypass and at least one entry in every list: what was settled may have
+    neither (R1).
     """
     for item in items:
         if item.snapshot is None:
             continue
         submitted = item.action == "submitted"
+        config = configs[units[item.assignment_id]]
         try:
             problems = check_answer_payload(
                 item.snapshot,
@@ -186,7 +188,8 @@ def _check_shapes(
                 draft=False,
                 bypass_reason_required=submitted,
                 empty_lists_allowed=not submitted,
-                expected_dimensions=dimension_names(configs[units[item.assignment_id]]),
+                expected_dimensions=dimension_names(config),
+                expected_outputs=tuple(config["outputs"]),
             )
         except ValueError:
             raise HistoryEntryError("snapshot_shape", item.action) from None

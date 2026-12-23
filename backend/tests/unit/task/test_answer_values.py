@@ -54,6 +54,7 @@ def _check(payload: object, catalog: OutputTypeCatalog = OUTPUT_TYPE_CATALOG, **
         "bypass_reason_required": True,
         "empty_lists_allowed": False,
         "expected_dimensions": None,
+        "expected_outputs": None,
     }
     return check_answer_payload(payload, catalog, **(conditions | over))
 
@@ -65,7 +66,7 @@ def _output(kind: str, value: object, **over: Any) -> dict[str, Any]:
 @pytest.mark.parametrize("case", _named("payloads"))
 def test_every_answer_of_the_shared_list(case: dict[str, Any]) -> None:
     before = copy.deepcopy(case["payload"])
-    names = case["expectedDimensions"]
+    names, outputs = case["expectedDimensions"], case["expectedOutputs"]
 
     problems = _check(
         case["payload"],
@@ -73,6 +74,7 @@ def test_every_answer_of_the_shared_list(case: dict[str, Any]) -> None:
         bypass_reason_required=case["bypassReasonRequired"],
         empty_lists_allowed=case["emptyListsAllowed"],
         expected_dimensions=None if names is None else {k: tuple(v) for k, v in names.items()},
+        expected_outputs=None if outputs is None else tuple(outputs),
     )
 
     assert problems == tuple(AnswerProblem(**problem) for problem in case["problems"])
@@ -165,8 +167,8 @@ def test_a_scoring_output_without_expected_dimensions_is_the_callers_mistake() -
         _check(payload, expected_dimensions={"single_dimension": ("score",)})
 
 
-def test_none_of_the_four_conditions_has_a_default() -> None:
-    with pytest.raises(TypeError, match="4 required keyword-only arguments"):
+def test_none_of_the_five_conditions_has_a_default() -> None:
+    with pytest.raises(TypeError, match="5 required keyword-only arguments"):
         check_answer_payload({"outputs": []}, OUTPUT_TYPE_CATALOG)  # type: ignore[call-arg]
 
 

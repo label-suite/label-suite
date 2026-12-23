@@ -122,6 +122,78 @@ def test_bringing_review_standings_is_found(line: str) -> None:
     assert _rules(f"{imported}\n{line}\n") == [(2, "standings")]
 
 
+WRITER = "modules/task/service/history_writer.py"
+READER = "modules/task/service/history_reader.py"
+REFERENCES = "modules/task/service/history_session_references.py"
+_IMPORT = "from app.modules.task.repository.history import HistoryRepository\n"
+
+
+@pytest.mark.parametrize(
+    ("path", "line"),
+    [
+        (READER, "await HistoryRepository(db).append(write, units, numbers)"),
+        (READER, "await HistoryRepository(db).lock_units(task_id, slots)"),
+        (WRITER, "rows = await HistoryRepository(db).contents(event_ids)"),
+        (WRITER, "rows = await HistoryRepository(db).headers(units)"),
+        (REFERENCES, "rows = await HistoryRepository(db).headers(units)"),
+        (READER, "read = getattr(HistoryRepository(db), name)"),
+        (READER, "make = HistoryRepository"),
+    ],
+)
+def test_a_service_only_uses_its_own_part_of_the_repository(path: str, line: str) -> None:
+    """The reader cannot write, the writer cannot read what an event says."""
+    assert (2, "repository") in _rules(f"{_IMPORT}{line}\n", path)
+
+
+@pytest.mark.parametrize(
+    "use",
+    [
+        "await self._events.append(write, units, numbers)",
+        "other = self._events",
+        "helper(self._events)",
+    ],
+)
+def test_a_repository_that_is_kept_is_followed(use: str) -> None:
+    source = f"""{_IMPORT}
+class Reader:
+    def __init__(self, db: AsyncSession) -> None:
+        self._events = HistoryRepository(db)
+
+    async def read(self) -> None:
+        rows.append(await self._events.headers(units))
+        {use}
+"""
+
+    assert _rules(source, READER) == [(9, "repository")]
+
+
+def test_a_repository_that_is_handed_in_is_followed() -> None:
+    source = f"""{_IMPORT}
+async def told(events: HistoryRepository) -> None:
+    await events.contents(event_ids)
+"""
+
+    assert _rules(source, WRITER) == [(4, "repository")]
+
+
+def test_a_service_only_imports_its_own_part_of_the_repository() -> None:
+    line = "from app.modules.task.repository.history import referenced_sessions\n"
+
+    assert _rules(line, READER) == [(1, "repository")]
+    assert _rules(line, REFERENCES) == []
+
+
+def test_another_model_may_not_use_the_events() -> None:
+    source = """\
+from app.modules.task.models.history_events import AnnotationHistoryEvent
+
+latest = select(AnnotationHistoryEvent.reason)
+"""
+
+    assert _rules(source, "modules/task/models/runs.py") == [(1, "table"), (3, "table")]
+    assert _rules(source, "modules/task/models/__init__.py") == [(3, "table")]
+
+
 def test_a_violation_names_the_file_the_line_and_the_rule() -> None:
     """繞過出口的程式被擋下."""
     source = "import os\n\nviewer = HistoryViewer()\n"

@@ -76,6 +76,7 @@ def check_answer_payload(
     bypass_reason_required: bool,
     empty_lists_allowed: bool,
     expected_dimensions: Mapping[str, tuple[str, ...]] | None,
+    expected_outputs: tuple[str, ...] | None,
 ) -> tuple[AnswerProblem, ...]: ...
 
 def dimension_names(config: Mapping[str, Any]) -> Mapping[str, tuple[str, ...]]: ...
@@ -86,7 +87,7 @@ class AnswerProblem:
     position: str
 ```
 
-- `payload` 是整份作答 `{"outputs": [...]}`，型別還沒驗過；只有一個爭議項的定案值也包成一筆的 `outputs` 再給。四個參數都沒有預設值：
+- `payload` 是整份作答 `{"outputs": [...]}`，型別還沒驗過；只有一個爭議項的定案值也包成一筆的 `outputs` 再給。五個參數都沒有預設值。`expected_outputs` 是凍結設定的 `outputs`，依原順序；只有一個爭議項的定案值給 `None`，其他（含草稿）一定要給：
 
 | 誰在檢查                 | `draft` | `bypass_reason_required` | `empty_lists_allowed` | `expected_dimensions`     |
 | :----------------------- | :------ | :----------------------- | :-------------------- | :------------------------ |
@@ -102,12 +103,13 @@ class AnswerProblem:
 | :----------------------- | :-------------------------------------------------------------------------------------------------------------------------- | :-------------- |
 | `invalid_shape`          | 多或少一個鍵、型別不對、不認得的輸出類型、位置不成對或 `start >= end`、必填的位置沒有、超過 `max_paths`、空的 `scores`      | 出錯的那一層    |
 | `duplicate`              | 同一種輸出類型裡兩筆的合併鍵相同                                                                                            | 後面的那一筆    |
-| `unknown_option`         | 分數有設定沒有的維度                                                                                                        | 那一筆分數      |
+| `unknown_option`         | 設定沒有的輸出類型或維度                                                                                                    | 那一種或那一筆  |
 | `required`               | 還沒作答：`value` 是 `null` 又沒勾無法判定、缺維度、文字去掉前後空白後沒有字、`empty_lists_allowed` 是 `False` 時清單是空的 | 那一種輸出類型  |
 | `bypass_reason_required` | 勾了無法判定卻沒有理由；空字串與只有空白都算沒有                                                                            | 那一段理由      |
 
 - `required` 在 `draft` 是 `True` 時不會出現；`bypass_reason_required` 只在同名的參數是 `True` 時出現。
-- `catalog` 裡登錄成評分的輸出類型不在 `expected_dimensions` 的鍵裡，是呼叫端的程式錯誤，丟 `ValueError`。
+- 給了 `expected_outputs` 時，每一種恰好一筆而且順序相同，草稿也一樣：還沒作答的那一種照樣放一筆，`value` 是 `null`。少了是 `invalid_shape`，位置 `outputs`；設定沒有的是 `unknown_option`，位置 `outputs.1.kind`；順序不對是 `invalid_shape`，位置是排錯的那一筆。
+- 設定裡登錄成評分的輸出類型不在 `expected_dimensions` 的鍵裡，是呼叫端的程式錯誤，丟 `ValueError`。
 - 不丟使用者造成的例外。`record_history` 拿到任何一個錯誤就丟 `HistoryEntryError("snapshot_shape", …)`；端點把整份清單轉成自己的錯誤回應。
 - 這裡不查的（標籤在不在設定裡、分數範圍、字數、相交、位置有沒有超出原文、NUL）由呼叫端另外查，錯誤代碼也由它定。
 

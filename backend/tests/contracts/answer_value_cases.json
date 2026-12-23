@@ -2,7 +2,7 @@
   "about": [
     "One list of answers read by the platform and later by the browser (annotation-history D7).",
     "backend/tests/unit/task/test_answer_values.py runs every case.",
-    "payloads: a whole answer, the four conditions of check_answer_payload and every problem it has, in order; none means it can be stored. expectedDimensions null means the value of one point in dispute.",
+    "payloads: a whole answer, the five conditions of check_answer_payload and every problem it has, in order; none means it can be stored. expectedDimensions and expectedOutputs come from the settings; null means that they are not compared, as for the value of one point in dispute.",
     "sameEntry: two entries of one output type and whether they are the same one.",
     "offsets: a marked piece of a text, its place in Unicode code points as it is stored, and the same place in UTF-16 units as a browser counts.",
     "All content is made up."
@@ -17,6 +17,7 @@
         "multi_dimension": ["valence", "arousal"],
         "single_dimension": ["score"]
       },
+      "expectedOutputs": ["single_label"],
       "payload": {
         "outputs": [
           {
@@ -38,6 +39,7 @@
         "multi_dimension": ["valence", "arousal"],
         "single_dimension": ["score"]
       },
+      "expectedOutputs": ["multi_label"],
       "payload": {
         "outputs": [
           {
@@ -59,6 +61,7 @@
         "multi_dimension": ["valence", "arousal"],
         "single_dimension": ["score"]
       },
+      "expectedOutputs": ["single_dimension"],
       "payload": {
         "outputs": [
           {
@@ -80,6 +83,7 @@
         "multi_dimension": ["valence", "arousal"],
         "single_dimension": ["score"]
       },
+      "expectedOutputs": ["multi_dimension"],
       "payload": {
         "outputs": [
           {
@@ -106,6 +110,7 @@
         "multi_dimension": ["valence", "arousal"],
         "single_dimension": ["score"]
       },
+      "expectedOutputs": ["sequence_tagging"],
       "payload": {
         "outputs": [
           {
@@ -127,6 +132,7 @@
         "multi_dimension": ["valence", "arousal"],
         "single_dimension": ["score"]
       },
+      "expectedOutputs": ["entity_recognition"],
       "payload": {
         "outputs": [
           {
@@ -155,6 +161,7 @@
         "multi_dimension": ["valence", "arousal"],
         "single_dimension": ["score"]
       },
+      "expectedOutputs": ["relation_identification"],
       "payload": {
         "outputs": [
           {
@@ -190,6 +197,7 @@
         "multi_dimension": ["valence", "arousal"],
         "single_dimension": ["score"]
       },
+      "expectedOutputs": ["free_text"],
       "payload": {
         "outputs": [
           {
@@ -211,6 +219,16 @@
         "multi_dimension": ["valence", "arousal"],
         "single_dimension": ["score"]
       },
+      "expectedOutputs": [
+        "single_label",
+        "multi_label",
+        "single_dimension",
+        "multi_dimension",
+        "sequence_tagging",
+        "entity_recognition",
+        "relation_identification",
+        "free_text"
+      ],
       "payload": {
         "outputs": [
           {
@@ -297,6 +315,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": { "multi_dimension": ["split"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -315,6 +334,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -333,6 +353,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": [],
       "problems": [{ "code": "invalid_shape", "position": "outputs" }]
     },
@@ -342,6 +363,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {},
       "problems": [{ "code": "invalid_shape", "position": "outputs" }]
     },
@@ -351,6 +373,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -370,6 +393,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": { "outputs": [] },
       "problems": [{ "code": "required", "position": "outputs" }]
     },
@@ -379,6 +403,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": { "outputs": [] },
       "problems": []
     },
@@ -388,6 +413,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -407,6 +433,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": { "paths": [["positive"]] }, "bypassed": false }
@@ -420,6 +447,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": { "outputs": ["single_label"] },
       "problems": [{ "code": "invalid_shape", "position": "outputs.0" }]
     },
@@ -429,6 +457,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -447,6 +476,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -471,6 +501,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": null, "bypassed": "yes", "bypass_reason": "x" }
@@ -484,6 +515,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -502,6 +534,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -520,6 +553,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -538,6 +572,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -556,6 +591,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "free_text", "value": { "text": 1 }, "bypassed": false, "bypass_reason": "" }
@@ -569,6 +605,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -587,6 +624,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -608,6 +646,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -626,6 +665,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -644,6 +684,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -662,6 +703,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -680,6 +722,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -698,6 +741,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -716,6 +760,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -734,6 +779,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -752,6 +798,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -770,6 +817,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -788,6 +836,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -806,6 +855,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -824,6 +874,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -846,6 +897,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -864,6 +916,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -882,6 +935,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -900,6 +954,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -918,6 +973,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -941,6 +997,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -964,6 +1021,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -991,6 +1049,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1017,6 +1076,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1035,6 +1095,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1061,6 +1122,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1092,6 +1154,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1115,6 +1178,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1133,6 +1197,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1151,6 +1216,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1169,6 +1235,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": null,
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1187,6 +1254,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1211,6 +1279,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1229,6 +1298,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1253,6 +1323,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1271,6 +1342,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1294,6 +1366,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1312,6 +1385,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1335,6 +1409,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1353,6 +1428,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1376,6 +1452,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1399,6 +1476,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1422,6 +1500,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "multi_dimension", "value": null, "bypassed": false, "bypass_reason": "" }
@@ -1435,6 +1514,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": null, "bypassed": false, "bypass_reason": "" }
@@ -1448,6 +1528,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": null, "bypassed": false, "bypass_reason": "" }
@@ -1461,6 +1542,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "free_text", "value": { "text": "" }, "bypassed": false, "bypass_reason": "" }
@@ -1474,6 +1556,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1492,6 +1575,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "free_text", "value": { "text": " " }, "bypassed": false, "bypass_reason": "" }
@@ -1505,6 +1589,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "" }
@@ -1518,6 +1603,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "" }
@@ -1531,6 +1617,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "" }
@@ -1544,6 +1631,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": " \n　" }
@@ -1557,6 +1645,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": " \n　" }
@@ -1570,6 +1659,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": " \n　" }
@@ -1583,6 +1673,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "unclear" }
@@ -1596,6 +1687,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1614,6 +1706,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1632,6 +1725,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1650,6 +1744,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1668,6 +1763,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1686,6 +1782,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1704,6 +1801,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1722,6 +1820,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1740,6 +1839,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1758,6 +1858,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": true,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1777,6 +1878,7 @@
       "bypassReasonRequired": false,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           {
@@ -1796,6 +1898,7 @@
       "bypassReasonRequired": true,
       "emptyListsAllowed": false,
       "expectedDimensions": {},
+      "expectedOutputs": null,
       "payload": {
         "outputs": [
           { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "" },
@@ -1820,6 +1923,293 @@
         { "code": "duplicate", "position": "outputs.1.value.spans.2" },
         { "code": "required", "position": "outputs.2" }
       ]
+    },
+    {
+      "name": "every output type of the settings in their order, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          { "kind": "free_text", "value": { "text": "x" }, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "an output type of the settings is not there, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs" }]
+    },
+    {
+      "name": "no output type of the settings is there, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": { "outputs": [] },
+      "problems": [{ "code": "invalid_shape", "position": "outputs" }]
+    },
+    {
+      "name": "an output type the settings do not have, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label"],
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          { "kind": "free_text", "value": { "text": "x" }, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": [{ "code": "unknown_option", "position": "outputs.1.kind" }]
+    },
+    {
+      "name": "the output types in another order, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": {
+        "outputs": [
+          { "kind": "free_text", "value": { "text": "x" }, "bypassed": false, "bypass_reason": "" },
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.1" }]
+    },
+    {
+      "name": "every output type of the settings in their order, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          { "kind": "free_text", "value": { "text": "x" }, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "an output type of the settings is not there, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs" }]
+    },
+    {
+      "name": "no output type of the settings is there, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": { "outputs": [] },
+      "problems": [{ "code": "invalid_shape", "position": "outputs" }]
+    },
+    {
+      "name": "an output type the settings do not have, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label"],
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          { "kind": "free_text", "value": { "text": "x" }, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": [{ "code": "unknown_option", "position": "outputs.1.kind" }]
+    },
+    {
+      "name": "the output types in another order, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": {
+        "outputs": [
+          { "kind": "free_text", "value": { "text": "x" }, "bypassed": false, "bypass_reason": "" },
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.1" }]
+    },
+    {
+      "name": "every output type of the settings in their order, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          { "kind": "free_text", "value": { "text": "x" }, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "an output type of the settings is not there, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs" }]
+    },
+    {
+      "name": "no output type of the settings is there, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": { "outputs": [] },
+      "problems": [{ "code": "invalid_shape", "position": "outputs" }]
+    },
+    {
+      "name": "an output type the settings do not have, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label"],
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          { "kind": "free_text", "value": { "text": "x" }, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": [{ "code": "unknown_option", "position": "outputs.1.kind" }]
+    },
+    {
+      "name": "the output types in another order, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": {
+        "outputs": [
+          { "kind": "free_text", "value": { "text": "x" }, "bypassed": false, "bypass_reason": "" },
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.1" }]
+    },
+    {
+      "name": "an output type that is not begun is there without a value, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": ["single_label", "free_text"],
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          { "kind": "free_text", "value": null, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": []
     }
   ],
   "sameEntry": [

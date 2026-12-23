@@ -16,26 +16,15 @@ the source. Nothing here reads the database.
 import math
 from collections.abc import Callable, Hashable, Mapping
 from dataclasses import dataclass
-from typing import Any, Literal, NotRequired, TypedDict
+from typing import Any, Literal
 
 from app.modules.task.answer_formats import AnswerFormat, Presentation
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG, OutputSettingsCatalog
 from app.modules.task.output_types import OutputTypeCatalog
 
 __all__ = [
-    "AnswerOutput",
-    "AnswerPayload",
     "AnswerProblem",
     "AnswerProblemCode",
-    "LabelsValue",
-    "Relation",
-    "RelationsValue",
-    "Score",
-    "ScoresValue",
-    "Span",
-    "SpansValue",
-    "TextPart",
-    "TextValue",
     "check_answer_payload",
     "dimension_names",
     "merge_key",
@@ -60,93 +49,6 @@ class AnswerProblem:
 
     code: AnswerProblemCode
     position: str
-
-
-class LabelsValue(TypedDict):
-    """The labels chosen, each as its whole path from the root."""
-
-    paths: list[list[str]]
-
-
-class Score(TypedDict):
-    """The number given in one dimension."""
-
-    dimension: str
-    value: int | float
-
-
-class ScoresValue(TypedDict):
-    """The scores, one per dimension that is filled in."""
-
-    scores: list[Score]
-
-
-class TextPart(TypedDict):
-    """A piece of the source: its text and, when they are known, its place and label.
-
-    ``start`` and ``end`` are there together or not at all. ``segment`` counts from 0 and
-    ``utterance`` from 1.
-    """
-
-    text: str
-    label: NotRequired[str]
-    start: NotRequired[int]
-    end: NotRequired[int]
-    segment: NotRequired[int]
-    utterance: NotRequired[int]
-
-
-class Span(TypedDict):
-    """A marked piece of the source; the same as ``TextPart`` with a label."""
-
-    text: str
-    label: str
-    start: NotRequired[int]
-    end: NotRequired[int]
-    segment: NotRequired[int]
-    utterance: NotRequired[int]
-
-
-class SpansValue(TypedDict):
-    """The spans marked."""
-
-    spans: list[Span]
-
-
-class Relation(TypedDict):
-    """Two pieces of the source, the words that relate them and, if chosen, how."""
-
-    subject: TextPart
-    relation: TextPart
-    object: TextPart
-    type: NotRequired[str]
-
-
-class RelationsValue(TypedDict):
-    """The relations marked."""
-
-    triples: list[Relation]
-
-
-class TextValue(TypedDict):
-    """A free text."""
-
-    text: str
-
-
-class AnswerOutput(TypedDict):
-    """The answer to one output type; ``value`` is ``None`` when it is bypassed or not begun."""
-
-    kind: str
-    value: LabelsValue | ScoresValue | SpansValue | RelationsValue | TextValue | None
-    bypassed: bool
-    bypass_reason: str
-
-
-class AnswerPayload(TypedDict):
-    """A whole answer, as ``annotation_record.answer_payload`` and every snapshot store it."""
-
-    outputs: list[AnswerOutput]
 
 
 _OUTPUT_KEYS = frozenset({"kind", "value", "bypassed", "bypass_reason"})
@@ -401,10 +303,11 @@ def check_answer_payload(
     bypass_reason_required: bool,
     empty_lists_allowed: bool,
     expected_dimensions: Mapping[str, tuple[str, ...]] | None,
+    expected_outputs: tuple[str, ...] | None,
 ) -> tuple[AnswerProblem, ...]:
     """Return everything that is wrong with an answer, in its own order.
 
-    The shape is the same for whoever writes the answer; the four conditions are not, so none
+    The shape is the same for whoever writes the answer; the five conditions are not, so none
     of them has a default (``api-contract.md`` lists them by action).
 
     Args:
@@ -417,46 +320,77 @@ def check_answer_payload(
         expected_dimensions: The dimensions each scoring output type has in the settings of the
             run (``dimension_names``); ``None`` only for one point in dispute, whose value has
             the one dimension it is about.
+        expected_outputs: The output types in the settings of the run, in their order. A draft
+            has them all too: one that is not begun is there without a value. ``None`` only for
+            one point in dispute.
 
     Returns:
         One problem per fault; empty when the answer can be stored.
 
     Raises:
-        ValueError: The answer has a scoring output type ``expected_dimensions`` does not
-            name, or the catalog has no format for one. That is a mistake of the caller.
+        ValueError: The answer has a scoring output type of the settings that
+            ``expected_dimensions`` does not name. That is a mistake of the caller.
     """
     if not isinstance(payload, dict) or not isinstance(payload.get("outputs"), list):
         return (AnswerProblem("invalid_shape", "outputs"),)
     outputs = payload["outputs"]
+    kinds = tuple(_kind_of(output) for output in outputs)
     problems = [] if len(payload) == 1 else [AnswerProblem("invalid_shape", "outputs")]
-    _check_expected(outputs, catalog, expected_dimensions)
+    _check_expected(kinds, catalog, expected_dimensions, expected_outputs)
+    if expected_outputs is None:
+        if not outputs and not draft:
+            problems.append(AnswerProblem("required", "outputs"))
+    elif None not in kinds and not set(expected_outputs) <= set(kinds):
+        problems.append(AnswerProblem("invalid_shape", "outputs"))
     conditions = _Conditions(draft, bypass_reason_required, empty_lists_allowed)
-    if not outputs and not draft:
-        problems.append(AnswerProblem("required", "outputs"))
-    seen: set[str] = set()
     for index, output in enumerate(outputs):
         where = f"outputs.{index}"
-        kind = output.get("kind") if isinstance(output, dict) else None
-        if isinstance(kind, str) and kind in seen:
-            problems.append(AnswerProblem("duplicate", where))
-            continue
-        problems.extend(_check_output(where, output, catalog, expected_dimensions, conditions))
-        if isinstance(kind, str):
-            seen.add(kind)
+        problems.extend(
+            _check_kind(where, kinds, index, catalog, expected_outputs)
+            or _check_output(where, output, catalog, expected_dimensions, conditions)
+        )
     return tuple(problems)
 
 
+def _kind_of(output: Any) -> str | None:
+    kind = output.get("kind") if isinstance(output, dict) else None
+    return kind if isinstance(kind, str) else None
+
+
+def _check_kind(
+    where: str,
+    kinds: tuple[str | None, ...],
+    index: int,
+    catalog: OutputTypeCatalog,
+    expected_outputs: tuple[str, ...] | None,
+) -> list[AnswerProblem]:
+    """Return what is wrong with an output's place in the answer, whatever it holds."""
+    kind, before = kinds[index], kinds[:index]
+    if kind is None:
+        return []
+    if kind in before:
+        return [AnswerProblem("duplicate", where)]
+    if expected_outputs is None or not catalog.is_known(kind):
+        return []
+    if kind not in expected_outputs:
+        return [AnswerProblem("unknown_option", f"{where}.kind")]
+    later = expected_outputs[expected_outputs.index(kind) :]
+    return [AnswerProblem("invalid_shape", where)] if set(before) & set(later) else []
+
+
 def _check_expected(
-    outputs: list[Any],
+    kinds: tuple[str | None, ...],
     catalog: OutputTypeCatalog,
     expected_dimensions: Mapping[str, tuple[str, ...]] | None,
+    expected_outputs: tuple[str, ...] | None,
 ) -> None:
-    """Raise when the caller gave no dimensions for a scoring output type of the answer."""
+    """Raise when the caller gave no dimensions for a scoring output type of the settings."""
     if expected_dimensions is None:
         return
-    for output in outputs:
-        kind = output.get("kind") if isinstance(output, dict) else None
-        if not isinstance(kind, str) or not catalog.is_known(kind) or kind in expected_dimensions:
+    for kind in kinds:
+        if kind is None or not catalog.is_known(kind) or kind in expected_dimensions:
+            continue
+        if expected_outputs is not None and kind not in expected_outputs:
             continue
         if catalog.answer_format(kind).presentation == "scores":
             raise ValueError("a scoring output type of the answer has no expected dimensions")
