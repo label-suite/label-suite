@@ -57,7 +57,7 @@ const NOTES = {
 };
 
 /** Sends a write as `page`'s person and reads its `data`. */
-async function write(
+export async function write(
   page: Page,
   method: "POST" | "PUT",
   path: string,

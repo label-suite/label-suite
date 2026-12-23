@@ -18,7 +18,7 @@ import {
   type ProtectedColumns,
   type TaskPayload,
 } from "./task-settings.ts";
-import { runHelper } from "./tasks.ts";
+import { runHelper, type TestTask } from "./tasks.ts";
 import { addTeam, publishRound, type TeamOptions } from "./trial-rounds.ts";
 
 /** The question of a single item: a person, an organisation, a place and an emoji. */
@@ -175,6 +175,8 @@ export interface AnsweringTask {
   kept?: ProtectedColumns;
   /** The team; two annotators, a reviewer and an arbiter by default. */
   team?: TeamOptions;
+  /** Done once the team is there and before the round is published, such as adding one more annotator. */
+  beforeRound?: (task: TestTask) => Promise<void>;
 }
 
 /**
@@ -263,6 +265,7 @@ export async function answeringTask(leaderPage: Page, task: AnsweringTask): Prom
     declarePrefill(made.id, outputType, column);
   }
   const team = await addTeam(leaderPage, made.id, task.team);
+  await task.beforeRound?.(made);
   await publishRound(leaderPage, made.id);
   return { task: made, team };
 }
