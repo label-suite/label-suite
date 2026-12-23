@@ -10,6 +10,7 @@ import {
   updateCurrentProfileAvatar,
 } from "@/api/generated/label-suite";
 import type { ProfileData, ProfileUpdateRequest } from "@/api/generated/label-suite.schemas";
+import { sessionSignal } from "@/lib/session-signal";
 
 import { useReportAccessLoss } from "./access-loss-report";
 import type { AccountName, Notify } from "./notice";
@@ -156,6 +157,16 @@ function applyFieldErrors(error: unknown, fields: ReturnType<typeof useProfileFi
   return true;
 }
 
+/** One save, aborted with its session: the same account may sign in again before it is answered. */
+function operationOf(session: AbortSignal): AbortController {
+  const operation = new AbortController();
+  const abort = () => {
+    operation.abort();
+  };
+  session.addEventListener("abort", abort, { once: true });
+  return operation;
+}
+
 /**
  * Holds the section's fields and sends them.
  *
@@ -201,7 +212,7 @@ export function useProfileInfoForm(
     event.preventDefault();
     if (sending.current || draft.invalidAvatar || !account.isCurrent()) return;
     if (!fields.validate()) return;
-    const operation = new AbortController();
+    const operation = operationOf(sessionSignal(queryClient));
     sending.current = operation;
     setFailure(null);
     mutation.mutate(
