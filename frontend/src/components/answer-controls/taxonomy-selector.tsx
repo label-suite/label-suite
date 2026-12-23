@@ -1,10 +1,11 @@
 import { ChevronDown } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { type Ref, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { SelectorNode } from "./answer-settings";
 import { SelectorPanel } from "./taxonomy-options";
 import { TaxonomySelectedTag } from "./taxonomy-selected-tag";
+import { ROWS, useDeleteFocus } from "./use-delete-focus";
 import { FieldError } from "@/components/field-error";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -51,6 +52,8 @@ export interface TaxonomySelectorProps {
   limitMessage?: string;
   /** The panel is a sheet on the window's bottom on a phone; else it opens beside the trigger. */
   phoneSheet?: boolean;
+  /** Moves the focus to the next chosen label once one is removed, or to the trigger. */
+  keepsFocus?: boolean;
 }
 
 /** Props of {@link SelectorNotes}. */
@@ -132,22 +135,22 @@ function SheetAnchor() {
 interface SelectedTagsProps {
   /** The chosen nodes, in the order chosen. */
   nodes: readonly SelectorNode[];
-  /** The remove button of the node `id` was pressed. */
-  onRemove: (id: string) => void;
+  /** The remove button of the node `id`, at `index`, was pressed. */
+  onRemove: (id: string, button: HTMLElement, index: number) => void;
 }
 
 /** The chosen labels above the trigger; nothing without any. */
 function SelectedTags({ nodes, onRemove }: SelectedTagsProps) {
   if (nodes.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-(--space-xs)">
-      {nodes.map(({ id, name, path }) => (
+    <div {...ROWS} className="flex flex-wrap gap-(--space-xs)">
+      {nodes.map(({ id, name, path }, index) => (
         <TaxonomySelectedTag
           key={id}
           name={name}
           path={path}
-          onRemove={() => {
-            onRemove(id);
+          onRemove={(button) => {
+            onRemove(id, button, index);
           }}
         />
       ))}
@@ -155,11 +158,19 @@ function SelectedTags({ nodes, onRemove }: SelectedTagsProps) {
   );
 }
 
+/** Props of {@link SelectorTrigger}. */
+interface SelectorTriggerProps {
+  /** How many labels are chosen. */
+  count: number;
+  /** The button. */
+  ref: Ref<HTMLButtonElement>;
+}
+
 /** The trigger shaped like an input, with how many labels are chosen. */
-function SelectorTrigger({ count }: { count: number }) {
+function SelectorTrigger({ count, ref }: SelectorTriggerProps) {
   const { t } = useTranslation("answerControls");
   return (
-    <PopoverTrigger asChild>
+    <PopoverTrigger asChild ref={ref}>
       <button
         type="button"
         data-testid="taxonomy-selector-trigger"
@@ -195,12 +206,14 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
     phoneSheet = true,
   } = props;
   const { t } = useTranslation("answerControls");
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [said, setSaid] = useState("");
   const phone = usePhone() && phoneSheet;
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const chosen = selected.filter((id) => byId.has(id));
+  const leave = useDeleteFocus(chosen.length);
   const unlimited = limit <= 0 || limit > nodes.length;
   const full = !unlimited && chosen.length >= limit;
   const limitNote = full ? (limitMessage ?? null) : null;
@@ -215,10 +228,13 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
     <div className="flex flex-col gap-(--space-sm)">
       <SelectedTags
         nodes={chosen.map((id) => byId.get(id)).filter((node) => node !== undefined)}
-        onRemove={toggle}
+        onRemove={(id, button, index) => {
+          if (props.keepsFocus === true) leave(button, index, trigger.current);
+          toggle(id);
+        }}
       />
       <Popover open={open} onOpenChange={setOpen}>
-        <SelectorTrigger count={chosen.length} />
+        <SelectorTrigger ref={trigger} count={chosen.length} />
         {phone ? <SheetAnchor /> : null}
         <PopoverContent
           role="dialog"

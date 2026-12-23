@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 
 import { Separator } from "@/components/ui/separator";
 
+import type { Announce } from "./announcement";
 import type { ControlHeadingLevel } from "./control-heading";
+import { shortened } from "./overlap-refusal";
 import { RelationBuilder } from "./relation-builder";
 import { entityAt, type TextSlot, type Triple } from "./relation-triples";
 import { type SourceItem, textAt } from "./source-text";
@@ -38,6 +40,10 @@ export interface RelationControlProps {
   touchSettle?: boolean;
   /** Makes each text a tab stop the keyboard selects in, and says how; absent, only a drag selects. */
   keyboardSelect?: string;
+  /** Said when a triple is in the list already, which then stays as it is; absent, it is added. */
+  duplicateMessage?: string;
+  /** Hears what was selected, marked and deleted, and keeps the focus near a deleted row. */
+  onAnnounce?: Announce;
 }
 
 /**
@@ -59,6 +65,8 @@ export function RelationControl({
   ruled = true,
   touchSettle,
   keyboardSelect,
+  duplicateMessage,
+  onAnnounce,
 }: RelationControlProps) {
   const { t } = useTranslation("answerControls");
   const [selection, setSelection] = useState<TextSlot | null>(null);
@@ -72,7 +80,9 @@ export function RelationControl({
         marks={entities.map((entity) => ({ ...entity, color: "var(--ring)" }))}
         highlight={selection === null ? null : { ...selection, tone: "pending" }}
         onSelect={(range) => {
-          setSelection({ ...range, text: textAt(items, range) });
+          const text = textAt(items, range);
+          setSelection({ ...range, text });
+          onAnnounce?.({ kind: "selected", text: shortened(text) });
         }}
         omitted={omitted}
       />
@@ -87,6 +97,8 @@ export function RelationControl({
         selection={selection}
         resolve={(selected) => entityAt(entities, selected)}
         refusal={t("notEntity")}
+        duplicateMessage={duplicateMessage}
+        onAnnounce={onAnnounce}
         headingLevel={headingLevel}
       />
     </div>

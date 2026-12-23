@@ -1,9 +1,10 @@
 /** Marking entities, shared by entity recognition and the unified control. */
 import { useRef, useState } from "react";
 
-import { type Refusal, sameMark } from "./overlap-refusal";
+import { type Announce, markEvent } from "./announcement";
+import { type Refusal, sameMark, shortened } from "./overlap-refusal";
 import { snapSelection } from "./snap-selection";
-import { type SourceItem, textOf } from "./source-text";
+import { type SourceItem, textAt, textOf } from "./source-text";
 import { type LabelledSpan, rangesIntersect, sameRange, type SpanRange } from "./span-rules";
 
 /** The entities with `entity` last; unchanged when the same type already marks the same place. */
@@ -35,6 +36,8 @@ export interface EntityMarksInput {
   refuseOverlap?: boolean;
   /** A selection of exactly an entity only selects it, for a relation to use. */
   selectsMarked?: boolean;
+  /** Hears what was selected, marked and deleted. */
+  onAnnounce?: Announce;
 }
 
 /**
@@ -64,6 +67,7 @@ export function useEntityMarks(input: EntityMarksInput) {
   const put = (entity: LabelledSpan, own: LabelledSpan | null, others: readonly LabelledSpan[]) => {
     if (others.some((each) => sameMark(each, entity))) return;
     made.current = entity;
+    input.onAnnounce?.(markEvent("added", entity, items, others.length + 1));
     onChange(
       own === null
         ? [...others, entity]
@@ -85,7 +89,9 @@ export function useEntityMarks(input: EntityMarksInput) {
     }
     setRefusal(null);
     setPending(active === null || selects ? snapped : null);
-    if (active !== null && !selects) put({ ...snapped, label: active }, own ?? null, others);
+    if (active === null || selects)
+      input.onAnnounce?.({ kind: "selected", text: shortened(textAt(items, snapped)) });
+    else put({ ...snapped, label: active }, own ?? null, others);
     return snapped;
   };
   const onSelectionEnd = () => {
@@ -113,9 +119,13 @@ export function useEntityMarks(input: EntityMarksInput) {
     put({ ...pending, label }, null, entities);
     made.current = null;
   };
-  const onDelete = (index: number) => {
+  const onDelete = (index: number, triples = 0) => {
+    const entity = entities[index];
     onChange(entities.filter((_, i) => i !== index));
     setRefusal(null);
+    if (entity === undefined) return;
+    const event = markEvent("deleted", entity, items, entities.length - 1);
+    input.onAnnounce?.(triples > 0 ? { ...event, triples } : event);
   };
   return { active, pending, refusal, onSelect, onSelectionEnd, onType, onDelete };
 }

@@ -17,13 +17,29 @@ export interface EntityPartsProps {
   /** The entities, in the order added. */
   entities: readonly LabelledSpan[];
   /** The marking they belong to. */
-  marking: ReturnType<typeof useEntityMarks>;
+  marking: Pick<ReturnType<typeof useEntityMarks>, "active" | "onType">;
+  /** The entity at `index` was deleted. */
+  onDelete: (index: number) => void;
+  /** Keeps the focus near a deleted row. */
+  keepsFocus: boolean;
+  /** What is said under the list, such as what was deleted with an entity. */
+  note?: string | null;
   /** The level of its small headings; 5 when absent. */
   headingLevel?: ControlHeadingLevel;
 }
 
 /** 「實體類型」 with its chips and 「已標記實體」, the same for entities alone and with relations. */
-export function EntityParts({ items, labels, entities, marking, headingLevel }: EntityPartsProps) {
+export function EntityParts(props: EntityPartsProps) {
+  const {
+    items,
+    labels,
+    entities,
+    marking,
+    onDelete,
+    keepsFocus,
+    note = null,
+    headingLevel,
+  } = props;
   const { t } = useTranslation("answerControls");
   const texts = textsAt(items, entities);
   return (
@@ -44,8 +60,12 @@ export function EntityParts({ items, labels, entities, marking, headingLevel }: 
           itemName: nameOf(items, entity.segment),
           color: colorFor(labels, entity.label),
         }))}
-        onDelete={marking.onDelete}
+        onDelete={onDelete}
+        keepsFocus={keepsFocus}
       />
+      {note === null ? null : (
+        <p className="text-(length:--text-label) text-muted-foreground">{note}</p>
+      )}
     </>
   );
 }

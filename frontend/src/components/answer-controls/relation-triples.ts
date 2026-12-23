@@ -33,6 +33,22 @@ export function placed({ text, segment, start, end }: TextSlot): PlacedText {
 }
 
 /**
+ * What makes two triples the same one in an answer: the places of the three
+ * parts, a text where there is no place, and the type (the data dictionary's
+ * merge key of an answer).
+ */
+export function tripleKey({ e1, rel, e2, type }: Triple): string {
+  const part = ({ text, position }: PlacedText) =>
+    position === null ? [text] : [position.segment, position.start, position.end];
+  return JSON.stringify([part(e1), part(rel), part(e2), type]);
+}
+
+/** Whether an end of `triple` is that place; one without a place never is, whatever it says. */
+export function usesPlace({ e1, e2 }: Triple, place: SpanRange): boolean {
+  return [e1, e2].some(({ position }) => position !== null && sameRange(position, place));
+}
+
+/**
  * How a place is written after a text (clarification Q5, Q7): the name of the
  * item pair's text it is in, then `(0,3)`, without a space as the prototype
  * writes it here. Without a place there is neither, never empty brackets.

@@ -1,9 +1,10 @@
 /** Marking a sequence: ranges that never overlap, each selected before it gets its type. */
 import { useState } from "react";
 
-import type { Refusal } from "./overlap-refusal";
+import { type Announce, markEvent } from "./announcement";
+import { type Refusal, shortened } from "./overlap-refusal";
 import { snapSelection } from "./snap-selection";
-import { type SourceItem, textOf } from "./source-text";
+import { type SourceItem, textAt, textOf } from "./source-text";
 import { type LabelledSpan, rangesIntersect, type SpanRange } from "./span-rules";
 
 /** What {@link useSequenceMarks} works on. */
@@ -18,6 +19,8 @@ export interface SequenceMarksInput {
   snap: string;
   /** The interface language, for word snapping. */
   locale: string;
+  /** Hears what was selected, marked and deleted. */
+  onAnnounce?: Announce;
 }
 
 /**
@@ -26,7 +29,8 @@ export interface SequenceMarksInput {
  * adjusted: it takes the place of the one before, and when it is refused the
  * last allowed one stays (design D9).
  */
-export function useSequenceMarks({ items, marks, onChange, snap, locale }: SequenceMarksInput) {
+export function useSequenceMarks(input: SequenceMarksInput) {
+  const { items, marks, onChange, snap, locale, onAnnounce } = input;
   const [pending, setPending] = useState<SpanRange | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const onSelect = (range: SpanRange, again = false) => {
@@ -35,6 +39,7 @@ export function useSequenceMarks({ items, marks, onChange, snap, locale }: Seque
     if (blocking.length === 0) {
       setPending(snapped);
       setRefusal(null);
+      onAnnounce?.({ kind: "selected", text: shortened(textAt(items, snapped)) });
       return;
     }
     setRefusal({ range: snapped, blocking, stands: true });
@@ -50,11 +55,15 @@ export function useSequenceMarks({ items, marks, onChange, snap, locale }: Seque
   const onType = (label: string) => {
     if (pending === null || refusal?.stands === true) return;
     const { segment, start, end } = pending;
-    onChange([...marks, { segment, start, end, label }]);
+    const mark = { segment, start, end, label };
+    onChange([...marks, mark]);
+    onAnnounce?.(markEvent("added", mark, items, marks.length + 1));
     clear();
   };
   const onDelete = (index: number) => {
+    const mark = marks[index];
     onChange(marks.filter((_, i) => i !== index));
+    if (mark !== undefined) onAnnounce?.(markEvent("deleted", mark, items, marks.length - 1));
     clear();
   };
   return { pending, refusal, onSelect, onSelectionEnd, onType, onDelete };

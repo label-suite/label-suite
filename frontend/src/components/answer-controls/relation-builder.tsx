@@ -4,81 +4,24 @@
  * three slots, the step buttons, 「退回」 and 「新增」, and the triple list.
  * The selection comes from the text above, which the caller owns.
  */
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
-import {
-  placed,
-  type ResolveEntity,
-  slotLabel,
-  type TextSlot,
-  type Triple,
-} from "./relation-triples";
-import { TripleRow } from "./triple-row";
-import { TAKES_SELECTION } from "./finger-selection";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const SLOTS = ["e1", "rel", "e2"] as const;
-type SlotName = (typeof SLOTS)[number];
-type Draft = Record<SlotName, TextSlot | null>;
-const EMPTY: Draft = { e1: null, rel: null, e2: null };
+import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
+import { TAKES_SELECTION } from "./finger-selection";
+import { slotLabel, type TextSlot } from "./relation-triples";
+import { TripleRow } from "./triple-row";
+import { ROWS, useDeleteFocus } from "./use-delete-focus";
+import {
+  type RelationBuilderInput,
+  type RelationBuilderState,
+  SLOTS,
+  useRelationBuilder,
+} from "./use-relation-builder";
+
 const SLOT_KEY = { e1: "E1", rel: "Rel", e2: "E2" } as const;
-
-/** The builder's draft, over triples and a selection the caller owns. */
-function useRelationBuilder(
-  triples: readonly Triple[],
-  onTriples: (triples: Triple[]) => void,
-  selection: TextSlot | null,
-  resolve: ResolveEntity,
-  refusal: string,
-) {
-  const { t } = useTranslation("answerControls");
-  const [draft, setDraft] = useState<Draft>(EMPTY);
-  const [error, setError] = useState<{ message: string; at: TextSlot | null } | null>(null);
-  const next = SLOTS.find((slot) => draft[slot] === null) ?? null;
-  const filled = [...SLOTS].reverse().find((slot) => draft[slot] !== null) ?? null;
-
-  return {
-    selection,
-    draft,
-    triples,
-    error: error !== null && error.at === selection ? error.message : null,
-    next,
-    filled,
-    fill: (slot: SlotName) => {
-      if (selection === null) {
-        setError({ message: t("selectFirst"), at: selection });
-        return;
-      }
-      const value = slot === "rel" ? selection : resolve(selection);
-      if (value === null) {
-        setError({ message: refusal, at: selection });
-        return;
-      }
-      setError(null);
-      setDraft({ ...draft, [slot]: value });
-    },
-    undo: () => {
-      if (filled !== null) setDraft({ ...draft, [filled]: null });
-    },
-    add: () => {
-      const { e1, rel, e2 } = draft;
-      if (e1 === null || rel === null || e2 === null) return;
-      onTriples([...triples, { e1: placed(e1), rel: placed(rel), e2: placed(e2), type: null }]);
-      setDraft(EMPTY);
-    },
-    setType: (index: number, type: string) => {
-      onTriples(triples.map((entry, i) => (i === index ? { ...entry, type } : entry)));
-    },
-    remove: (index: number) => {
-      onTriples(triples.filter((_, i) => i !== index));
-    },
-  };
-}
-
-type RelationBuilderState = ReturnType<typeof useRelationBuilder>;
 
 /** Props of {@link RelationSteps}. */
 interface RelationStepsProps {
@@ -86,10 +29,40 @@ interface RelationStepsProps {
   builder: RelationBuilderState;
   /** The input texts' names in segment order; null for a single item's. */
   itemNames: readonly (string | null)[];
+  /** A step that cannot be pressed keeps the focus, for a page that says what happened. */
+  keepsFocus: boolean;
+}
+
+/** Props of {@link StepButton}. */
+interface StepButtonProps extends Pick<RelationStepsProps, "keepsFocus"> {
+  /** The step's words. */
+  children: string;
+  /** It cannot be pressed now. */
+  off: boolean;
+  /** Pressed. */
+  onPress: () => void;
+}
+
+/** One step: off, it is disabled, or only says so where the focus must stay on it. */
+function StepButton({ children, off, onPress, keepsFocus }: StepButtonProps) {
+  return (
+    <Button
+      type="button"
+      variant="primary-solid"
+      size="step"
+      disabled={off && !keepsFocus}
+      aria-disabled={off && keepsFocus ? true : undefined}
+      onClick={() => {
+        if (!off) onPress();
+      }}
+    >
+      {children}
+    </Button>
+  );
 }
 
 /** The three slots, the current selection and the step buttons. */
-function RelationSteps({ builder, itemNames }: RelationStepsProps) {
+function RelationSteps({ builder, itemNames, keepsFocus }: RelationStepsProps) {
   const { t } = useTranslation("answerControls");
   const label = (slot: TextSlot | null, none: string) =>
     slot === null ? none : slotLabel(slot, itemNames);
@@ -121,60 +94,36 @@ function RelationSteps({ builder, itemNames }: RelationStepsProps) {
       </div>
       <div {...TAKES_SELECTION} className="flex flex-wrap gap-(--space-sm)">
         {SLOTS.map((slot) => (
-          <Button
+          <StepButton
             key={slot}
-            type="button"
-            variant="primary-solid"
-            size="step"
-            disabled={builder.next !== slot}
-            onClick={() => {
+            keepsFocus={keepsFocus}
+            off={builder.next !== slot}
+            onPress={() => {
               builder.fill(slot);
             }}
           >
             {t(`step${SLOT_KEY[slot]}`)}
-          </Button>
+          </StepButton>
         ))}
-        <Button
-          type="button"
-          variant="primary-solid"
-          size="step"
-          disabled={builder.filled === null}
-          onClick={builder.undo}
-        >
+        <StepButton keepsFocus={keepsFocus} off={builder.filled === null} onPress={builder.undo}>
           {t("undo")}
-        </Button>
-        <Button
-          type="button"
-          variant="primary-solid"
-          size="step"
-          disabled={builder.next !== null}
-          onClick={builder.add}
-        >
+        </StepButton>
+        <StepButton keepsFocus={keepsFocus} off={builder.next !== null} onPress={builder.add}>
           {t("add")}
-        </Button>
+        </StepButton>
       </div>
     </>
   );
 }
 
 /** Props of {@link RelationBuilder}. */
-export interface RelationBuilderProps {
+export interface RelationBuilderProps extends RelationBuilderInput {
   /** The type's name, for the triple list's heading. */
   name: string;
   /** The current semantic types. */
   types: readonly string[];
-  /** The triples, in the order added. */
-  triples: readonly Triple[];
-  /** The triples changed: one added, given a type or deleted. */
-  onTriples: (triples: Triple[]) => void;
   /** The input texts' names in segment order; null for a single item's. */
   itemNames: readonly (string | null)[];
-  /** The selection on the text above; null before any drag. */
-  selection: TextSlot | null;
-  /** How E1 and E2 take the selection; the relation slot takes any text. */
-  resolve: ResolveEntity;
-  /** The refusal shown when E1 or E2 names no entity. */
-  refusal: string;
   /** The level of its small headings; 5 when absent. */
   headingLevel?: ControlHeadingLevel;
 }
@@ -186,19 +135,12 @@ export interface RelationBuilderProps {
  * semantic types a triple has no type badge or button (S101); with them its
  * menu lists exactly the current ones (S102).
  */
-export function RelationBuilder({
-  name,
-  types,
-  triples,
-  onTriples,
-  itemNames,
-  selection,
-  resolve,
-  refusal,
-  headingLevel = 5,
-}: RelationBuilderProps) {
+export function RelationBuilder(props: RelationBuilderProps) {
+  const { name, types, triples, itemNames, headingLevel = 5, onAnnounce } = props;
   const { t } = useTranslation("answerControls");
-  const builder = useRelationBuilder(triples, onTriples, selection, resolve, refusal);
+  const builder = useRelationBuilder(props);
+  const keepsFocus = onAnnounce !== undefined;
+  const leave = useDeleteFocus(triples.length);
   return (
     <div className="flex flex-col gap-(--space-sm)">
       <div className="flex flex-col gap-1.5">
@@ -207,20 +149,20 @@ export function RelationBuilder({
           {t("relationHelp")}
         </p>
       </div>
-      <RelationSteps builder={builder} itemNames={itemNames} />
+      <RelationSteps builder={builder} itemNames={itemNames} keepsFocus={keepsFocus} />
       {builder.error === null ? null : (
         <p role="alert" className="text-(length:--text-label) text-error">
           {builder.error}
         </p>
       )}
       <ControlHeading level={headingLevel}>{t("triples", { name })}</ControlHeading>
-      {builder.triples.length === 0 ? (
+      {triples.length === 0 ? (
         <p className="p-(--space-sm) text-(length:--text-meta) leading-(--leading-body-zh) text-muted-foreground">
           {t("noTriples")}
         </p>
       ) : (
-        <ul className="flex flex-col gap-1.5">
-          {builder.triples.map((triple, index) => (
+        <ul {...ROWS} className="flex flex-col gap-1.5">
+          {triples.map((triple, index) => (
             <TripleRow
               key={index}
               triple={triple}
@@ -229,7 +171,9 @@ export function RelationBuilder({
               onType={(type) => {
                 builder.setType(index, type);
               }}
-              onDelete={() => {
+              error={builder.rowError(index)}
+              onDelete={(button) => {
+                if (keepsFocus) leave(button, index);
                 builder.remove(index);
               }}
             />

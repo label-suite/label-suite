@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { cssVar } from "./css-vars";
 import { ItemName } from "./item-name";
+import { REMOVES, ROWS, useDeleteFocus } from "./use-delete-focus";
 
 /** One listed mark. */
 export interface MarkedSpan {
@@ -31,6 +32,8 @@ export interface MarkedSpanListProps {
   spans: readonly MarkedSpan[];
   /** Delete the mark at `index`. */
   onDelete: (index: number) => void;
+  /** Moves the focus to the next row once a mark is deleted. */
+  keepsFocus?: boolean;
   /** The level of its small headings; 5 when absent. */
   headingLevel?: ControlHeadingLevel;
 }
@@ -64,14 +67,22 @@ function Position({ span }: { span: MarkedSpan }) {
  * text before the position; where the list itself is narrower than 384px, the
  * name and position take a second line.
  */
-export function MarkedSpanList({ title, spans, onDelete, headingLevel = 5 }: MarkedSpanListProps) {
+export function MarkedSpanList({
+  title,
+  spans,
+  onDelete,
+  keepsFocus = false,
+  headingLevel = 5,
+}: MarkedSpanListProps) {
   const { t } = useTranslation("answerControls");
+  const leave = useDeleteFocus(spans.length);
   if (spans.length === 0) return null;
   const named = spans.some((span) => (span.itemName ?? null) !== null);
   return (
     <div className="flex flex-col gap-1.5">
       <ControlHeading level={headingLevel}>{title}</ControlHeading>
       <ul
+        {...ROWS}
         className={cn(
           "flex max-h-40 flex-col gap-(--space-xs) overflow-y-auto",
           named && "@container",
@@ -102,7 +113,9 @@ export function MarkedSpanList({ title, spans, onDelete, headingLevel = 5 }: Mar
               type="button"
               variant="error-outline"
               size="2xs"
-              onClick={() => {
+              {...REMOVES}
+              onClick={(event) => {
+                if (keepsFocus) leave(event.currentTarget, index);
                 onDelete(index);
               }}
             >

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { ControlHeadingLevel } from "./control-heading";
+import type { Announce } from "./announcement";
 import { EntityParts } from "./entity-parts";
 import { drawnEntities, type OverlapMessage } from "./overlap-refusal";
 import { SnapNote } from "./snap-note";
@@ -44,6 +45,8 @@ export interface EntityControlProps {
   touchSettle?: boolean;
   /** Makes each text a tab stop the keyboard selects in, and says how; absent, only a drag selects. */
   keyboardSelect?: string;
+  /** Hears what was selected, marked and deleted, and keeps the focus near a deleted row. */
+  onAnnounce?: Announce;
 }
 
 /**
@@ -81,6 +84,8 @@ export function EntityControl(props: EntityControlProps) {
         labels={labels}
         entities={entities}
         marking={marking}
+        onDelete={marking.onDelete}
+        keepsFocus={props.onAnnounce !== undefined}
         headingLevel={headingLevel}
       />
     </div>

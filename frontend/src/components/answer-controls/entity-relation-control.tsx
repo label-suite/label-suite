@@ -4,17 +4,18 @@ import { useTranslation } from "react-i18next";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
+import type { Announce } from "./announcement";
 import { BypassRegion, type BypassTickState } from "./bypass-region";
 import { BypassChip, BypassRow } from "./bypass-tick";
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { EntityParts } from "./entity-parts";
 import { drawnEntities, type OverlapMessage } from "./overlap-refusal";
 import { RelationBuilder } from "./relation-builder";
-import { entityAt, type TextSlot, type Triple } from "./relation-triples";
+import { entityAt, type TextSlot, type Triple, usesPlace } from "./relation-triples";
 import { SnapNote } from "./snap-note";
 import { type SourceItem, textAt } from "./source-text";
 import { SpanRejection } from "./span-rejection";
-import type { LabelledSpan, SpanRange } from "./span-rules";
+import { type LabelledSpan, sameRange, type SpanRange } from "./span-rules";
 import { SpanSources } from "./span-sources";
 import { useEntityMarks } from "./use-entity-marks";
 import { SPAN_CONTROL } from "./finger-selection";
@@ -74,6 +75,56 @@ export interface EntityRelationControlProps {
   touchSettle?: boolean;
   /** Makes each text a tab stop the keyboard selects in, and says how; absent, only a drag selects. */
   keyboardSelect?: string;
+  /** Said when a triple is in the list already, which then stays as it is; absent, it is added. */
+  duplicateMessage?: string;
+  /**
+   * Says how many triples were deleted because they used a deleted entity.
+   * Absent, they stay.
+   */
+  cascadeMessage?: (count: number) => string;
+  /** Hears what was selected, marked and deleted, and keeps the focus near a deleted row. */
+  onAnnounce?: Announce;
+}
+
+/**
+ * The entity marks of the block, the selection a slot can take, and what a
+ * deleted entity takes with it: with `cascadeMessage`, the triples that use
+ * its place, unless another entity is on the same one (04-02 §整合模式).
+ */
+function useUnifiedMarks(props: EntityRelationControlProps) {
+  const { items, entities, triples } = props;
+  const [selection, setSelection] = useState<TextSlot | null>(null);
+  /** How many triples the last deletion took; said until the next change of the entities. */
+  const [deleted, setDeleted] = useState(0);
+  const marking = useEntityMarks({
+    ...props,
+    onChange: (next) => {
+      setDeleted(0);
+      props.onEntities(next);
+    },
+    selectsMarked: true,
+  });
+  const onSelect = (range: SpanRange, again?: boolean) => {
+    const snapped = marking.onSelect(range, again);
+    if (snapped !== null) setSelection({ ...snapped, text: textAt(items, snapped) });
+    else if (again !== true) setSelection(null);
+  };
+  const onDelete = (index: number) => {
+    const entity = entities[index];
+    const shared = entities.some(
+      (each, i) => i !== index && entity !== undefined && sameRange(each, entity),
+    );
+    const left =
+      props.cascadeMessage === undefined || entity === undefined || shared
+        ? triples
+        : triples.filter((triple) => !usesPlace(triple, entity));
+    const taken = triples.length - left.length;
+    marking.onDelete(index, taken);
+    if (taken === 0) return;
+    props.onTriples([...left]);
+    setDeleted(taken);
+  };
+  return { marking, selection, onSelect, onDelete, deleted };
 }
 
 /**
@@ -84,16 +135,10 @@ export interface EntityRelationControlProps {
  * entities (S129).
  */
 function UnifiedBody(props: EntityRelationControlProps) {
-  const { items, labels, entities, onEntities, snap, locale, relation, headingLevel } = props;
+  const { items, labels, entities, snap, locale, relation, headingLevel, cascadeMessage } = props;
   const { t } = useTranslation("answerControls");
-  const marking = useEntityMarks({ ...props, onChange: onEntities, selectsMarked: true });
+  const { marking, selection, onSelect, onDelete, deleted } = useUnifiedMarks(props);
   const drawn = drawnEntities(entities, labels, marking, props.refuseOverlap);
-  const [selection, setSelection] = useState<TextSlot | null>(null);
-  const onSelect = (range: SpanRange, again?: boolean) => {
-    const snapped = marking.onSelect(range, again);
-    if (snapped !== null) setSelection({ ...snapped, text: textAt(items, snapped) });
-    else if (again !== true) setSelection(null);
-  };
   return (
     <div {...SPAN_CONTROL} className="flex flex-col gap-3">
       <SpanSources
@@ -117,6 +162,9 @@ function UnifiedBody(props: EntityRelationControlProps) {
         labels={labels}
         entities={entities}
         marking={marking}
+        onDelete={onDelete}
+        keepsFocus={props.onAnnounce !== undefined}
+        note={deleted > 0 ? cascadeMessage?.(deleted) : null}
         headingLevel={headingLevel}
       />
       {props.framed === false ? null : <Separator />}
@@ -135,6 +183,13 @@ function UnifiedBody(props: EntityRelationControlProps) {
             )
           }
           refusal={t("notMarked")}
+          exists={
+            cascadeMessage === undefined
+              ? undefined
+              : (end) => entities.some((item) => sameRange(item, end))
+          }
+          duplicateMessage={props.duplicateMessage}
+          onAnnounce={props.onAnnounce}
           headingLevel={headingLevel}
         />
       </BypassRegion>

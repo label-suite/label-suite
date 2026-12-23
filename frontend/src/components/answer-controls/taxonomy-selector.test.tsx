@@ -156,3 +156,14 @@ describe("on a phone", () => {
     );
   });
 });
+
+it("moves the focus to the next label's button when one is removed, then to the trigger", async () => {
+  const user = userEvent.setup();
+  render(<Choice start={["joy", "fear"]} keepsFocus />);
+  await user.click(screen.getByRole("button", { name: "移除 emotion › joy" }));
+  const last = screen.getByRole("button", { name: "移除 emotion › fear" });
+  expect(last).toHaveFocus();
+  await user.click(last);
+
+  expect(screen.getByTestId("taxonomy-selector-trigger")).toHaveFocus();
+});

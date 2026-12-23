@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { Announce } from "./announcement";
 import { colorFor } from "./answer-settings";
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { MarkedSpanList } from "./marked-span-list";
@@ -42,6 +43,8 @@ export interface SequenceControlProps {
   touchSettle?: boolean;
   /** Makes each text a tab stop the keyboard selects in, and says how; absent, only a drag selects. */
   keyboardSelect?: string;
+  /** Hears what was selected, marked and deleted, and keeps the focus near a deleted row. */
+  onAnnounce?: Announce;
 }
 
 /**
@@ -102,6 +105,7 @@ export function SequenceControl(props: SequenceControlProps) {
           color: colorFor(labels, mark.label),
         }))}
         onDelete={marking.onDelete}
+        keepsFocus={props.onAnnounce !== undefined}
       />
     </div>
   );

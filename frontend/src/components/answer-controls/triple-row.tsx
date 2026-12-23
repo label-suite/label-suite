@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 import type { PlacedText, Triple } from "./relation-triples";
 import { TripleEnd } from "./triple-end";
+import { REMOVES } from "./use-delete-focus";
 
 /** Props of {@link TripleRow}. */
 export interface TripleRowProps {
@@ -17,12 +18,14 @@ export interface TripleRowProps {
   itemNames: readonly (string | null)[];
   /** Chose a type. */
   onType: (type: string) => void;
-  /** Delete the triple. */
-  onDelete: () => void;
+  /** Delete the triple; given its button. */
+  onDelete: (button: HTMLElement) => void;
+  /** What is wrong with the type just chosen; null for nothing. */
+  error: string | null;
 }
 
 /** The 「類型」 menu of a triple: exactly the current semantic types (S102). */
-function TypeMenu({ triple, types, onType }: Omit<TripleRowProps, "onDelete" | "itemNames">) {
+function TypeMenu({ triple, types, onType }: Pick<TripleRowProps, "triple" | "types" | "onType">) {
   const { t } = useTranslation("answerControls");
   return (
     <Popover>
@@ -63,7 +66,7 @@ function offsetsOf({ position }: PlacedText): string | undefined {
 }
 
 /** One triple of the list: its three elements, its type, 「類型」 and 「刪除」. */
-export function TripleRow({ triple, types, itemNames, onType, onDelete }: TripleRowProps) {
+export function TripleRow({ triple, types, itemNames, onType, onDelete, error }: TripleRowProps) {
   const { t } = useTranslation("answerControls");
   return (
     <li
@@ -84,10 +87,23 @@ export function TripleRow({ triple, types, itemNames, onType, onDelete }: Triple
       ) : null}
       <span className="ml-auto flex items-center gap-2.5">
         {types.length > 0 ? <TypeMenu triple={triple} types={types} onType={onType} /> : null}
-        <Button type="button" variant="error-outline" size="2xs" onClick={onDelete}>
+        <Button
+          type="button"
+          variant="error-outline"
+          size="2xs"
+          {...REMOVES}
+          onClick={(event) => {
+            onDelete(event.currentTarget);
+          }}
+        >
           {t("delete")}
         </Button>
       </span>
+      {error === null ? null : (
+        <p role="alert" className="basis-full text-error">
+          {error}
+        </p>
+      )}
     </li>
   );
 }

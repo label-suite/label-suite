@@ -3,14 +3,16 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 
+import { REMOVES } from "./use-delete-focus";
+
 /** Props of {@link TaxonomySelectedTag}. */
 export interface TaxonomySelectedTagProps {
   /** The node's name, the only text shown (S108). */
   name: string;
   /** The full path, 「emotion › joy」, in the remove button's name. */
   path: string;
-  /** The remove button was pressed. */
-  onRemove: () => void;
+  /** The remove button, handed over, was pressed. */
+  onRemove: (button: HTMLElement) => void;
 }
 
 /** One selected label as a pill: the node's name and a remove button (ui-design §階層選擇器 第 1 條). */
@@ -28,7 +30,10 @@ export function TaxonomySelectedTag({ name, path, onRemove }: TaxonomySelectedTa
         size="xs"
         className="size-5 shrink-0 rounded-full p-0"
         aria-label={t("selector.remove", { path })}
-        onClick={onRemove}
+        {...REMOVES}
+        onClick={(event) => {
+          onRemove(event.currentTarget);
+        }}
       >
         <X aria-hidden="true" className="size-3" />
       </Button>
