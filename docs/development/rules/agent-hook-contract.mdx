@@ -191,7 +191,7 @@ updatedAt: '2026-11-28'
 
 - **分配**：每一份各自以 `scripts/backend-test-parts.mjs select` 從 `backend/tests/` 現有的測試檔算出同一個結果：由重到輕，依序放進目前最輕的一份。權重在 `backend/tests/part-weights.json`，只列耗時達平均三倍的檔，其餘共用一個預設值；權重只影響平衡，不影響跑哪些測試
 - **比對的清單**：彙總 job 自己以 `uv run pytest --collect-only` 收集全部測試，不經過分配腳本；PostgreSQL 輪的收集只讀 `TEST_DATABASE_URL` 的字串，不連資料庫
-- **更新權重**：彙總 job 的 log 印出每一份的測試秒數。最慢的一份明顯多於其他份時，把一次實跑的六份 `junit-backend-*` artifact 解壓縮到同一個目錄下的不同資料夾，執行 `node scripts/backend-test-parts.mjs weigh <目錄>`，以輸出取代 `backend/tests/part-weights.json`
+- **更新權重**：彙總 job 的 log 印出每一份的測試秒數。最慢的一份明顯多於其他份時，把一次實跑的八份 `junit-backend-*` artifact 解壓縮到同一個目錄下的不同資料夾，執行 `node scripts/backend-test-parts.mjs weigh <目錄>`，以輸出取代 `backend/tests/part-weights.json`
 - **改份數**：`ci.yml` 的 `matrix.part`、`select` 的總份數與 `coverage` 合併的檔名要一起改，漏改時 `scripts/tests/ci-workflow.test.mjs` 失敗
 
 :::
