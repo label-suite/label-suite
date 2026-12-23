@@ -34,12 +34,12 @@
         {
           "name": "最後動作",
           "prototype": ".history-action-badge >> nth=0",
-          "frontend": "[data-testid=last-action] >> nth=0"
+          "frontend": "[data-testid=list-summary-last-action] >> nth=0"
         },
         {
           "name": "最後活動時間",
           "prototype": "[data-testid=list-summary-last-activity] >> nth=0",
-          "frontend": "[data-testid=last-active-at] >> nth=0",
+          "frontend": "[data-testid=list-summary-last-activity] >> nth=0",
           "exceptions": [
             {
               "id": "E1",
@@ -94,12 +94,12 @@
         {
           "name": "最後動作（手機）",
           "prototype": ".history-action-badge >> nth=0",
-          "frontend": "[data-testid=last-action] >> nth=0"
+          "frontend": "[data-testid=list-summary-last-action] >> nth=0"
         },
         {
           "name": "最後活動時間（手機）",
           "prototype": "[data-testid=list-summary-last-activity] >> nth=0",
-          "frontend": "[data-testid=last-active-at] >> nth=0",
+          "frontend": "[data-testid=list-summary-last-activity] >> nth=0",
           "exceptions": [
             {
               "id": "E1",
@@ -139,7 +139,7 @@
         {
           "name": "展開全文",
           "prototype": ".text-snippet-toggle >> nth=0",
-          "frontend": "[data-testid=summary-toggle] >> nth=0"
+          "frontend": "[data-testid=list-text-toggle] >> nth=0"
         }
       ]
     }
