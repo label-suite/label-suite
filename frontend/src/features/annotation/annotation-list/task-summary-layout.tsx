@@ -24,8 +24,9 @@ export const TASK_SUMMARY_CARD = "@container min-w-0 gap-0 rounded-md p-(--space
  * (annotation-list-shell ui-design §元件樹 TaskSummaryLayout): the name with
  * its summary on one side, the tags, badges and action on the other, the bar
  * along the bottom. It sits inside a Card carrying {@link TASK_SUMMARY_CARD},
- * so it follows the card's width: side by side from 896px, stacked below (the
- * sidebar takes 240px of a window).
+ * so it follows the card's width: side by side from 896px; below that the tags
+ * are on the left and the badges on the right of one row that wraps, and the action
+ * stands alone on the next row, at the left (the sidebar takes 240px of a window).
  */
 export function TaskSummaryLayout({
   title,
@@ -42,13 +43,16 @@ export function TaskSummaryLayout({
           {title}
           {summary}
         </div>
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-(--space-sm) @4xl:flex-nowrap @4xl:justify-end">
+        <div className="flex min-w-0 flex-wrap items-center gap-(--space-sm) @4xl:flex-nowrap @4xl:justify-end">
           {tags}
-          {badges}
-          {action}
+          <div className="ml-auto @4xl:ml-0">{badges}</div>
+          <div className="basis-full @4xl:basis-auto">{action}</div>
         </div>
       </div>
       <div className="mt-2.5">{progress}</div>
     </>
   );
 }
+
+/** The least width of the card's one button, as in the prototype (`.btn-primary`, 138px). */
+export const TASK_ACTION_WIDTH = "min-w-34.5";

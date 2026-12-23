@@ -147,12 +147,12 @@ describe("標記員的清單", () => {
     vi.restoreAllMocks();
   });
 
-  it("a very long id breaks inside its cell, up to 240px wide, and is shown whole", () => {
+  it("a very long id breaks inside its column and is shown whole", () => {
     const long = `${"S".repeat(199)}…`;
     renderCard(rows([itemData({ sampleId: long })]));
 
     const cell = screen.getByText(long);
-    expect(cell).toHaveClass("max-w-60", "break-all");
+    expect(cell).toHaveClass("break-all");
     expect(cell).toHaveTextContent(long);
   });
 
@@ -318,5 +318,26 @@ describe("換頁後的焦點，沒有重新掛載頁面", () => {
     await user.click(screen.getByRole("button", { name: "上一頁" }));
     expect(screen.getByRole("button", { name: "上一頁" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "1" })).toHaveFocus();
+  });
+});
+
+describe("欄寬與骨架", () => {
+  it("lays the columns out by fixed widths, the same for the skeleton and the rows", () => {
+    const widths = (area: ListArea) => {
+      const { container, unmount } = renderCard(area);
+      const found = Array.from(container.querySelectorAll("th"), (head) =>
+        Array.from(head.classList).find((name) => name.startsWith("w-[")),
+      );
+      const fixed = container.querySelector("table")?.classList.contains("table-fixed");
+      unmount();
+      return { found, fixed };
+    };
+
+    const skeleton = widths({ kind: "skeleton" });
+    const filled = widths(rows([itemData()]));
+
+    expect(skeleton.fixed).toBe(true);
+    expect(skeleton).toEqual(filled);
+    expect(skeleton.found.every((width) => width !== undefined)).toBe(true);
   });
 });

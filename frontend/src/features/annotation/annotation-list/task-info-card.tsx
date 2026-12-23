@@ -20,7 +20,7 @@ import {
   RETRY_TITLE_TARGET,
   TITLE_TARGET,
 } from "./pagination-focus";
-import { TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
+import { TASK_ACTION_WIDTH, TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
 import { countText, joinSummary, workStatsText } from "./work-summary";
 
 /** Props of {@link TaskInfoCard}. */
@@ -63,6 +63,7 @@ function QuickEntry({
         type="button"
         variant="cta"
         size="md"
+        className={TASK_ACTION_WIDTH}
         onClick={() => {
           // Changing the address mounts the page again; focus is asked back to this button.
           requestListFocus(LIST_FOCUS_KEY, QUICK_REVIEW_TARGET);
@@ -80,6 +81,7 @@ function QuickEntry({
           type="button"
           variant="cta"
           size="md"
+          className={TASK_ACTION_WIDTH}
           aria-disabled="true"
           aria-describedby={reason}
           data-testid="list-quick-continue-btn"
@@ -93,7 +95,7 @@ function QuickEntry({
     );
   }
   return (
-    <Button asChild variant="cta" size="md">
+    <Button asChild variant="cta" size="md" className={TASK_ACTION_WIDTH}>
       <Link
         to={workspaceHref(address, task.resumeDatasetItemId)}
         data-testid="list-quick-continue-btn"

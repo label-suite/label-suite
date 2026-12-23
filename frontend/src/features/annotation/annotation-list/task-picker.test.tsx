@@ -162,4 +162,11 @@ describe("挑任務的分頁", () => {
     expect(screen.getAllByText(/完成率/)).toHaveLength(1);
     expect(screen.getAllByRole("progressbar")).toHaveLength(1);
   });
+
+  it("gives 「進入」 the prototype's 138px at least", async () => {
+    server.use(tasksHandler(() => HttpResponse.json(optionsBody({ items: [taskOption()] }))));
+    renderAnnotationList({ url: "/annotation/annotation-list?entry=nav" });
+
+    expect(await screen.findByRole("link", { name: /^進入 / })).toHaveClass("min-w-34.5");
+  });
 });
