@@ -3841,6 +3841,12 @@
       "note": "Rewritten by a spec change (#1294). The existing test verifies that a draft cannot be bound; #1295 adds the version whose content was deleted."
     },
     {
+      "id": "05-03-S78",
+      "status": "moved",
+      "issue": 1295,
+      "note": "Added by a spec change (#1389); no test yet. #1295 deletes a replaced version that no round has ever used."
+    },
+    {
       "id": "02-01-S46",
       "status": "moved",
       "issue": 736,
