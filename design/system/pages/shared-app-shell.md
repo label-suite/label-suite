@@ -17,18 +17,18 @@
 | 視圖 | 怎麼走到 |
 | :--- | :--- |
 | `#role-super-admin` | `localStorage` 的 `labelsuite.systemRole`（`sidebar.js:5`）設成 `super_admin` |
-| `#state-admin-submenu-open` | 系統管理員 ＋ 桌機 ＋ 側欄未收合，點「系統管理」（`System Administration` 子選單，`sidebar.js:668`–`:670`） |
-| `#state-sidebar-collapsed` | 桌機（`shouldEnableDesktopSidebarCollapse`，`sidebar.js:640`–`:642`）點收合鈕（`sidebar-collapsed`，`:653`） |
+| `#state-admin-submenu-open` | 系統管理員 ＋ 桌機 ＋ 側欄未收合，點「系統管理」（`System Administration` 子選單，`sidebar.js:671`–`:673`） |
+| `#state-sidebar-collapsed` | 桌機（`shouldEnableDesktopSidebarCollapse`，`sidebar.js:643`–`:645`）點收合鈕（`sidebar-collapsed`，`:656`） |
 | `#state-mobile` | 視窗 ≤ 767px（`max-width: 767px`，`sidebar.css:937`） |
-| `#state-theme-dark` | 點 `#sidebarThemeToggleBtn`（`sidebar.js:2288`）或 `#mobileThemeToggleBtn`（`:2250`） |
-| `#state-lang-en` | 點 `#langToggle`（`:2242`）或 `#mobileLangToggle`（`:2246`） |
-| `#state-user-chip` | `#userAvatar`（`:2305`）、`#userName`、`#roleIndicator`（`:2308`） |
-| `#state-active-task-type` | 改 `labelsuite.activeTaskType`（`:7`）。「標記作業」那一項的連結另帶 `entry=nav`（`:2152`–`:2154`，#610），標記清單據此分辨站內點進來與深連結，見 `annotation/annotation-list#param-entry-nav`；在標記清單或工作區點它，沿用當下的網址回到同一個任務，任務讀不到時只帶 `entry=nav`（`bindAnnotationNavContext`，`:2440`，規格 07-01 Q34）；視覺沒有變 |
-| `#state-workspace-tabs` | 開過兩個以上工作頁（`workspaceTabBar`，`:1706`） |
-| `#state-logout` | 點 `#logoutBtn`（`:2311`）或 `#mobileLogoutBtn`（`:2266`）：一次清掉 7 個 storage 鍵 |
-| `#param-ap-stage` | 任務詳情的網址加 `?ap_stage=r1`／`official`（`:870`，只在 `pageKind === 'task-detail'` 生效） |
-| `#modal-notification` | 點通知鈴 `notificationBellBtn` 開 `notificationDropdown`（`:2597`、`:2622`）。每一則是連結，三行：事件名稱、哪一筆、是誰做的與多久以前（`renderNotif`，`:2805`），規格 07-04；只列這個人收得到的（`visibleNotifs`，`:2757`，角色看 `task_roles`）；點了就算讀過（`markNotifsRead`）。未讀數量寫進入口的 `aria-label`（「通知，3 則未讀」），每一則的「未讀」是視覺隱藏的字，清單是 `ul`／`li`。`?sim_notifications=empty`／`error` 叫出空的與載入失敗（`:434`） |
-| `#modal-shortcut` | 開快捷鍵說明 `shortcutHelpModal`（`:2316`、`:2542`） |
+| `#state-theme-dark` | 點 `#sidebarThemeToggleBtn`（`sidebar.js:2291`）或 `#mobileThemeToggleBtn`（`:2253`） |
+| `#state-lang-en` | 點 `#langToggle`（`:2245`）或 `#mobileLangToggle`（`:2249`） |
+| `#state-user-chip` | `#userAvatar`（`:2308`）、`#userName`、`#roleIndicator`（`:2311`） |
+| `#state-active-task-type` | 改 `labelsuite.activeTaskType`（`:7`）。「標記作業」那一項的連結另帶 `entry=nav`（`:2155`–`:2157`，#610），標記清單據此分辨站內點進來與深連結，見 `annotation/annotation-list#param-entry-nav`；在標記清單或工作區點它，沿用當下的網址回到同一個任務，任務讀不到時只帶 `entry=nav`（`bindAnnotationNavContext`，`:2443`，規格 07-01 Q34）；視覺沒有變 |
+| `#state-workspace-tabs` | 開過兩個以上工作頁（`workspaceTabBar`，`:1709`） |
+| `#state-logout` | 點 `#logoutBtn`（`:2314`）或 `#mobileLogoutBtn`（`:2269`）：一次清掉 7 個 storage 鍵 |
+| `#param-ap-stage` | 任務詳情的網址加 `?ap_stage=r1`／`official`（`:873`，只在 `pageKind === 'task-detail'` 生效） |
+| `#modal-notification` | 點通知鈴 `notificationBellBtn` 開 `notificationDropdown`（`:2600`、`:2625`）。每一則是連結，三行：事件名稱、哪一筆、是誰做的與多久以前（`renderNotif`，`:2828`），規格 07-04；只列這個人收得到的（`visibleNotifs`，`:2778`，角色看 `task_roles`）；點了就算讀過（`markNotifsRead`）。未讀數量寫進入口的 `aria-label`（「通知，3 則未讀」），每一則的「未讀」是視覺隱藏的字，清單是 `ul`／`li`。打開時焦點移到「全部標為已讀」，按 `Esc` 關閉並回到打開它的那顆鈴鐺（桌機或手機，#1311）。清單只列最近 50 則、未讀數量算全部（`NOTIF_LIST_LIMIT`），操作者的帳號被刪除時寫「已刪除的使用者 #短碼」（#1311）。`?sim_notifications=empty`／`error`／`many`／`deleted` 叫出空的、載入失敗、超過 50 則與操作者已刪除（`:437`） |
+| `#modal-shortcut` | 開快捷鍵說明 `shortcutHelpModal`（`:2319`、`:2545`） |
 
 ## 這一頁專屬的
 
@@ -44,7 +44,7 @@
 
 連回規格 [`07-shared/01-sidebar.mdx`](../../../docs/specs/07-shared/01-sidebar.mdx)。
 
-`sidebar.css:1075` 與 `sidebar.js:865` 都引用「`MASTER.md` 的 terminology note」來區分「工作頁籤」與「Content Tabs」的命名——**本批次建立 `MASTER.md` 時要寫進那一節**，否則這兩處註解指向不存在的東西（G-25）。
+`sidebar.css:1075` 與 `sidebar.js:868` 都引用「`MASTER.md` 的 terminology note」來區分「工作頁籤」與「Content Tabs」的命名——**本批次建立 `MASTER.md` 時要寫進那一節**，否則這兩處註解指向不存在的東西（G-25）。
 
 ## 散佈範圍
 
