@@ -58,7 +58,7 @@
 
 移除、停用、啟用、重寄邀請或停用與移除前的試算收到那一列的 `404 NOT_FOUND` 時，畫面 SHALL 重讀成員清單，並以警告的通知顯示「這位成員的狀態已經改變，清單已更新。」（英文 `This member's status has changed. The list has been refreshed.`），MUST NOT 用錯誤的樣式。
 
-來源：規格 03-03 §邀請的期限與重寄 第 7 條；ui-design §按下「重寄邀請」；主 session 2026-12-24 的裁定（D-warn）。
+來源：規格 03-03 §邀請的期限與重寄 第 7 條；ui-design §按下「重寄邀請」；invitation-expiry clarification Q17。
 
 #### Scenario: 移除一筆剛被接受的邀請
 

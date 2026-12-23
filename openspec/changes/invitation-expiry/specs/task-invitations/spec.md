@@ -34,7 +34,7 @@
 
 專案負責人 SHALL 能以 `POST /api/v1/tasks/{taskId}/task-member-invitations/{invitationId}/task-member-invitation-mails`（沒有 body）重寄還沒接受的邀請，不論有沒有過期。信寄到同一個 Email，寄出之後才記下，回 `201` 與那一列：識別碼、角色與 `joinedAt` 不變，`status` 是 `invited`，從新的信寄出起重新算 7 天，先前每一封的連結 SHALL 當下失效。信沒有寄出、邀請已不在、任務已封存或呼叫者不再是專案負責人時，MUST NOT 改變邀請。
 
-來源：規格 03-03 §邀請的期限與重寄 第 3、4、6、7、9 條、Q104；Scenario 03-03-S401、S402、S406、S407、S408；api-contract §createTaskMemberInvitationMail；invitation-expiry clarification Q3、Q4、Q11、P4。
+來源：規格 03-03 §邀請的期限與重寄 第 3、4、6、7、9 條、Q104；Scenario 03-03-S401、S402、S406、S407、S408；api-contract §createTaskMemberInvitationMail；invitation-expiry clarification Q3、Q4、Q11、P4、R2。
 
 #### Scenario: 重寄邀請寄出新的信
 
@@ -56,6 +56,12 @@
 
 - **WHEN** 邀請在 3 天前寄出，重寄時寄信服務回失敗
 - **THEN** 回 `503 TASK_MEMBER_INVITATION_NOT_SENT`，那一列不變；之後以第一封的代碼接受回 `accepted: true`
+
+#### Scenario: 寄信逾時而信其實送到
+
+- **WHEN** 重寄時寄信服務逾時，但信還是送到了；受邀者以第一封的代碼加入之後，再以那封信的代碼接受邀請
+- **THEN** 重寄回 `503 TASK_MEMBER_INVITATION_NOT_SENT`，那一筆邀請與第一封的連結不變
+- **AND** 最後一次接受回 `{ "accepted": false, "linkInvalid": false }`；換成不在任務裡的人用同一個代碼，回 `{ "accepted": false, "linkInvalid": true }`
 
 #### Scenario: 重寄時對方已經接受
 
@@ -138,9 +144,9 @@
 
 ### Requirement: 沒有答案的邀請連結留到下次
 
-處理連結時 SHALL 最多等 5 秒（含更新登入狀態），這段時間只畫頁面底色；滿 5 秒、連不上、`5xx`、`401` 或 `403` 都算沒有答案：照常開頁面、不說話，連結不算用掉，這個分頁下次重新載入或登入狀態結束後再登入時再處理一次；同一次載入 MUST NOT 重試。得到 `200` 或 `422` 就用掉。使用者自己登出或換成別的帳號時，還沒有答案的連結 SHALL 丟掉。代碼只留在這個分頁，MUST NOT 進落點網址、記錄或通知。
+處理連結時 SHALL 最多等 5 秒（含更新登入狀態），這段時間只畫頁面底色；滿 5 秒、連不上、`5xx`、`401` 或 `403` 都算沒有答案：照常開頁面、不說話，連結不算用掉，這個分頁下次重新載入或登入狀態結束後再登入時再處理一次；同一次載入 MUST NOT 重試。得到 `200` 或 `422` 就用掉。使用者自己登出、換成別的帳號，或送出之後改由另一個帳號登入時，還沒有答案的連結 SHALL 丟掉。代碼只留在這個分頁，MUST NOT 進落點網址、記錄或通知。
 
-來源：規格 03-03 §成員管理 第 11 條；system-design §連結怎麼撐過登入；invitation-expiry clarification Q9、Q13、Q14、P1。
+來源：規格 03-03 §成員管理 第 11 條；system-design §連結怎麼撐過登入；invitation-expiry clarification Q9、Q13、Q14、P1、R3。
 
 #### Scenario: 平台沒有回答時先開頁面
 
@@ -151,6 +157,11 @@
 
 - **WHEN** 處理連結時收到 `401`、登入狀態已結束，畫面回到登入頁，他在同一個分頁再登入
 - **THEN** 再送出一次接受邀請，代碼相同
+
+#### Scenario: 登入狀態結束，另一個人登入
+
+- **WHEN** 甲的分頁送出接受邀請、沒有得到答案，之後甲的登入狀態結束，乙在同一個分頁登入
+- **THEN** 沒有以那個代碼再送出接受邀請，乙的儀表板沒有邀請的說明；之後甲在這個分頁登入也不再送出，要重新點信裡的連結
 
 #### Scenario: 下一個人在同一個分頁登入不會用到
 
