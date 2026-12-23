@@ -409,13 +409,6 @@
     .history-action-badge.adjudicated { background: var(--color-primary-soft-bg); color: var(--color-primary-strong); }
     .history-action-badge.exception-resolved { background: var(--color-accent-bg); color: var(--color-accent); }
     .history-action-badge.excluded { background: var(--color-border); color: var(--color-ink); }
-    /* 被別人鎖住的列（規格 04-01 §被鎖定的資料 第 60 條）。 */
-    .row-lock {
-      display: flex; align-items: center; gap: 4px;
-      margin-top: 4px; font-size: 12px; font-weight: 600;
-      white-space: nowrap; color: var(--color-warning);
-    }
-    .row-lock svg { width: 14px; height: 14px; flex-shrink: 0; }
     /* One review unit's answers: one tag per composed output type, wrapping
        rather than widening the cell on multi-output tasks. */
     .annotator-answer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -426,18 +419,70 @@
       padding: 3px 12px; font-family: monospace; min-width: 80px; text-align: center;
     }
     .annotator-row-actions { display: flex; gap: 6px; margin-left: auto; }
-    /* FR-096 試標歷史回饋 (issue singyichen/label-suite#596): kept visually close to
-       .annotator-answer's tag styling so "my answer -> finalized result"
-       reads as the same kind of value the review table already shows. */
-    .dry-run-feedback-row {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-      padding: 10px 0; border-top: 1px solid var(--color-border);
-      font-size: 13px;
+    /* 試標歷史回饋（規格 04-01 §試標歷史回饋）。回合與正式標記的整塊都用 §Accordion（components-showcase.html 的
+       .output-accordion），標頭是原生按鈕；答案的標籤沿用 .annotator-result-tag。 */
+    .output-accordion { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+    .output-accordion-header {
+      display: flex; align-items: center; gap: 4px var(--space-sm); width: 100%;
+      padding: 12px var(--space-md); border: none; background: var(--color-slate-50);
+      font: inherit; font-size: 14px; font-weight: 600; text-align: left; color: var(--color-ink);
+      cursor: pointer; transition: background var(--dur-fast);
     }
+    .output-accordion-header:hover { background: var(--color-primary-soft-bg); }
+    .output-accordion-header:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+    .output-accordion-title { display: flex; flex-wrap: wrap; gap: 4px var(--space-sm); min-width: 0; }
+    .output-accordion-chevron { width: 16px; height: 16px; flex-shrink: 0; margin-left: auto; color: var(--color-text-soft); transition: transform var(--dur-fast); }
+    .output-accordion.collapsed .output-accordion-chevron { transform: rotate(-90deg); }
+    .output-accordion-body { padding: var(--space-md); border-top: 1px solid var(--color-border); }
+    .output-accordion.collapsed .output-accordion-body { display: none; }
+    .dry-run-feedback-block { display: flex; flex-direction: column; gap: var(--space-sm); }
+    .dry-run-feedback-heading { margin: 0; font-size: inherit; }
+    .dry-run-feedback-note { margin: 0; font-size: 13px; color: var(--color-text-soft); }
+    .dry-run-feedback-row { padding: 12px 0; border-top: 1px solid var(--color-border); font-size: 13px; }
+    .dry-run-feedback-row:first-child { padding-top: 0; border-top: none; }
+    .dry-run-feedback-row:focus { outline: none; }
+    .dry-run-feedback-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+    .dry-run-feedback-id { font-weight: 600; color: var(--color-ink); overflow-wrap: anywhere; }
+    .dry-run-feedback-row .text-snippet { max-width: none; }
+    .dry-run-feedback-output { margin-top: var(--space-sm); display: flex; flex-direction: column; gap: 4px; }
+    .dry-run-feedback-output-name { font-size: 12px; font-weight: 600; color: var(--color-text-soft); }
+    .dry-run-feedback-compare { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .dry-run-feedback-compare .annotator-result-tag { min-width: 0; overflow-wrap: anywhere; }
     .dry-run-feedback-arrow { display: inline-flex; align-items: center; color: var(--color-text-soft); }
-    .dry-run-feedback-source { font-size: 12px; color: var(--color-text-soft); }
-    .dry-run-feedback-reason {
-      flex-basis: 100%; font-size: 12px; color: var(--color-text-soft);
+    .dry-run-feedback-source, .dry-run-feedback-reason { font-size: 12px; line-height: 1.6; color: var(--color-text-soft); overflow-wrap: anywhere; }
+    .dry-run-feedback-link {
+      padding: 0; border: none; background: none; font: inherit; font-weight: 600; text-align: left;
+      color: var(--color-primary-strong); cursor: pointer; align-self: flex-start;
+    }
+    .dry-run-feedback-link:hover { text-decoration: underline; }
+    .dry-run-feedback-more { margin-top: var(--space-sm); }
+    /* 指南視窗：和工作區的說明視窗同一組樣式（annotation-workspace.html 的 .guideline-md-preview、.md-modal）。 */
+    .md-modal { max-width: 720px; width: 92vw; }
+    .guideline-md-preview {
+      margin-top: var(--space-md); padding: var(--space-md); max-height: 70vh; overflow: auto;
+      border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface);
+      font-size: 13px; line-height: 1.7; color: var(--color-ink);
+    }
+    .guideline-md-preview h1, .guideline-md-preview h2, .guideline-md-preview h3 { font-weight: 600; margin: var(--space-md) 0 var(--space-sm); line-height: 1.4; }
+    .guideline-md-preview h1 { font-size: 16px; }
+    .guideline-md-preview h2 { font-size: 15px; }
+    .guideline-md-preview h3 { font-size: 14px; }
+    .guideline-md-preview p { margin: 0 0 var(--space-sm); font-size: inherit; color: inherit; line-height: inherit; }
+    .guideline-md-preview ul, .guideline-md-preview ol { margin: 0 0 var(--space-sm); padding-left: 20px; }
+    .guideline-md-preview li { margin-bottom: 4px; }
+    .guideline-md-preview code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 4px; border-radius: 4px; background: var(--color-border-muted); }
+    .guideline-md-preview [id]:focus { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+    .guideline-md-preview a { color: var(--color-primary-strong); text-decoration: underline; }
+    .guideline-md-preview pre { margin: 0 0 var(--space-sm); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-sm); background: var(--color-border-muted); overflow-x: auto; }
+    .guideline-md-preview pre code { padding: 0; background: transparent; white-space: pre; }
+    .guideline-md-preview table { border-collapse: collapse; margin: 0 0 var(--space-sm); width: 100%; }
+    .guideline-md-preview th, .guideline-md-preview td { border: 1px solid var(--color-border); padding: 4px 8px; text-align: left; vertical-align: top; }
+    .guideline-md-preview th { font-weight: 600; background: var(--color-border-muted); }
+    .guideline-md-preview img { max-width: 100%; height: auto; display: block; margin: 0 0 var(--space-sm); border-radius: var(--radius-sm); }
+    .guideline-md-file-name { margin: var(--space-md) 0 var(--space-sm); padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-border); font-size: 12px; font-weight: 700; color: var(--color-text-soft); }
+    .guideline-md-preview section:first-child .guideline-md-file-name { margin-top: 0; }
+    .guideline-md-preview .guideline-target, .guideline-md-preview .guideline-target:focus {
+      background: var(--color-warning-bg); outline: 2px solid var(--color-warning); outline-offset: 4px; border-radius: var(--radius-sm); scroll-margin-top: 24px;
     }
     .result-tag-green { color: var(--color-success) !important; background: var(--color-success-bg) !important; border-color: var(--color-success-border) !important; }
     .result-tag-blue  { color: var(--color-info) !important; background: var(--color-info-bg) !important; border-color: var(--color-info-border) !important; }
@@ -556,7 +601,8 @@
     </article>
   </section>
 
-  <!-- FR-096 試標歷史回饋 (issue singyichen/label-suite#596): annotator-only, dry_run-only. Filled
+  <!-- FR-096 試標歷史回饋 (issue singyichen/label-suite#596): annotator-only; an official run shows it only
+       when there is feedback, collapsed (規格 04-01 第 95 條). Filled
        entirely by renderDryRunFeedback() -- content is data-driven, so no
        static markup lives here. -->
   <section class="list hidden" id="dryRunFeedbackCard" aria-label="試標歷史回饋" data-testid="ws-dry-run-feedback-card"></section>
@@ -600,7 +646,7 @@
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
-        <input type="search" class="search-input" id="searchInput" placeholder="搜尋" aria-label="搜尋">
+        <input type="search" class="search-input" id="searchInput" maxlength="200" placeholder="搜尋" aria-label="搜尋">
       </div>
     </div>
   </div>
@@ -645,18 +691,18 @@
   </section>
 </main>
 
-<!-- 點被別人鎖住的列時擋下寫入模式（規格 04-01 §被鎖定的資料 第 61、62 條）。文字由 openLockDialog() 依語言填入。 -->
-<div class="modal-overlay" id="lockModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="lockModalTitle" aria-describedby="lockModalBody" data-testid="list-lock-modal">
-  <div class="modal">
-    <h2 id="lockModalTitle"></h2>
-    <p id="lockModalBody"></p>
-    <div class="modal-actions">
-      <button class="btn btn-secondary" type="button" id="lockRetryLaterBtn" data-testid="list-lock-retry-later"></button>
-      <button class="btn btn-primary" type="button" id="lockViewReadonlyBtn" data-testid="list-lock-view-readonly"></button>
+<!-- 指南視窗（規格 04-01 §試標歷史回饋 第 5、6、9 條）。內容由 guideline-window.js 填入，標題與捲動範圍同工作區的說明視窗。 -->
+<div class="modal-overlay" id="guidelineWindow" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="guidelineWindowTitle" data-testid="list-guideline-window">
+  <div class="modal md-modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="guidelineWindowTitle"></h2>
+      <button class="modal-close" type="button" id="guidelineWindowClose" data-testid="list-guideline-window-close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
     </div>
+    <div class="guideline-md-preview" id="guidelineWindowBody" role="region" aria-labelledby="guidelineWindowTitle" tabindex="0" data-testid="list-guideline-window-body"></div>
   </div>
 </div>
-
 <script src="../../assets/theme.js"></script>
 <script src="../../assets/analytics.js"></script>
 <script src="../task-management/task-list.data.js"></script>
@@ -669,6 +715,8 @@
 <script src="../shared/modal-focus.js"></script>
 <script src="annotation-workspace.data.js"></script>
 <script src="own-annotation.js"></script>
+<script src="trial-feedback.js"></script>
+<script src="guideline-window.js"></script>
 <script src="../dashboard/dashboard.assignments.js"></script>
 <script>
   /* ── i18n ─────────────────────────────────────────────────────── */
@@ -717,10 +765,6 @@
       trialCycleClosedTpl: '第 {cycle} 輪試標（已退回）',
       trialCyclePlainTpl: '第 {cycle} 輪試標',
       trialListCountTpl: '本回合清單 {total} 筆',
-      lockedRowLabel: '他人編輯中',
-      lockDialogMessage: '這筆資料正由其他人編輯，你可以先唯讀檢視，或稍後再試。',
-      lockViewReadonlyBtn: '唯讀檢視',
-      lockRetryLaterBtn: '稍後再試',
       notFoundTitle: '找不到這個任務',
       noTaskTitle: '尚未選擇任務',
       notFoundMessage: '任務代碼 {taskId} 不存在，請確認網址或回到儀表板重新選擇任務。',
@@ -761,6 +805,10 @@
       dryRunFeedbackSourceTpl: '{action}・{actor}',
       dryRunFeedbackGuidelineLink: '查看指南段落',
       dryRunFeedbackNoReason: '未填寫理由',
+      dryRunFeedbackReasonTpl: '{name}：',
+      dryRunFeedbackExcluded: '排除於資料集',
+      dryRunFeedbackLater: '這一筆這次也要標，之後再顯示',
+      dryRunFeedbackShowMore: '顯示更多',
     },
     en: {
       pageTitle: 'Annotation List',
@@ -805,10 +853,6 @@
       trialCycleClosedTpl: 'Trial cycle {cycle} (sent back)',
       trialCyclePlainTpl: 'Trial cycle {cycle}',
       trialListCountTpl: 'This round: {total} items',
-      lockedRowLabel: 'Being edited by someone else',
-      lockDialogMessage: 'Someone else is editing this item. You can view it read-only, or try again later.',
-      lockViewReadonlyBtn: 'View Read-only',
-      lockRetryLaterBtn: 'Try Again Later',
       notFoundTitle: 'Task not found',
       noTaskTitle: 'No task selected',
       notFoundMessage: 'Task {taskId} does not exist. Please check the URL or return to the dashboard to pick another task.',
@@ -849,6 +893,10 @@
       dryRunFeedbackSourceTpl: '{action}・{actor}',
       dryRunFeedbackGuidelineLink: 'View guideline section',
       dryRunFeedbackNoReason: 'No reason provided',
+      dryRunFeedbackReasonTpl: '{name}: ',
+      dryRunFeedbackExcluded: 'Excluded from the dataset',
+      dryRunFeedbackLater: 'You will annotate this item again this time. This will be shown later.',
+      dryRunFeedbackShowMore: 'Show more',
     }
   };
   function t(key, vars) {
@@ -938,23 +986,31 @@
      `item` is one entry of listRunItems(). No usable text and no usable `id` -> the
      row number, i.e. the item's place in this round's list, never its place in the
      source file (規格 04-01 §文本摘要怎麼來 第 31 條, Q35).
-     `displayId` is what the ID column shows and a search compares, under the same
-     rule; the internal key stays the item's sampleId.
-     `text` is what the row shows; `summarySearchText` is the same summary without
+     `displayId` is what the ID column shows (at most 200 characters) and `searchId` the
+     whole value a search compares, under the same rule; the internal key stays the
+     item's sampleId.
+     `text` is what the row shows, at most 1,000 characters (第 38 條); `summarySearchText` is the same summary without
      the shown colon; a search compares it and the text of every input field (第 17、21 條). */
   function describeItem(item, profile) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var args = [item.record, profile.fieldRoleMap, profile.listTitleField, CURRENT_LANG,
       profile.dialogueFields, profile.protectedFields];
     var rowNumber = String(item.position);
+    var id = data.getRecordDisplayId(item.record, profile.fieldRoleMap, profile.protectedFields) || rowNumber;
     return {
       position: item.position,
-      displayId: data.getRecordDisplayId(item.record, profile.fieldRoleMap, profile.protectedFields) || rowNumber,
-      text: data.getRecordSummaryText.apply(null, args) || rowNumber,
+      displayId: firstCharacters(id, 200),
+      searchId: id,
+      text: firstCharacters(data.getRecordSummaryText.apply(null, args) || rowNumber, 1000),
       summarySearchText: data.getRecordSummarySearchText.apply(null, args) || rowNumber,
       searchText: data.getRecordSearchText(
         item.record, profile.fieldRoleMap, CURRENT_LANG, profile.dialogueFields, profile.protectedFields)
     };
+  }
+
+  function firstCharacters(text, limit) {
+    var characters = Array.from(text);
+    return characters.length > limit ? characters.slice(0, limit).join('') + '…' : text;
   }
 
   function listProfileRunItems(profile, runType) {
@@ -1060,73 +1116,29 @@
       window.LabelSuiteOwnAnnotation.demoQuery();
   }
 
-  /* Issue singyichen/label-suite#620 / FR-096 point 4: annotation-list is a standalone prototype
-     page, so it mirrors the workspace renderer's heading allocation rules
-     when resolving [[heading text]] citations. The Set reserves generated
-     suffixes as well as natural slugs (Foo, Foo, Foo-2 stays collision-free).
-     Allocation resets for each Markdown file, matching renderMarkdown(). */
-  function slugifyGuidelineHeading(text) {
-    var slug = String(text)
-      .trim()
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, '-')
-      .replace(/^-+|-+$/g, '');
-    return slug || 'section';
-  }
-  function allocateGuidelineHeadingId(text, used) {
-    var base = slugifyGuidelineHeading(text);
-    var candidate = base;
-    var suffix = 2;
-    while (used.has(candidate)) {
-      candidate = base + '-' + suffix;
-      suffix += 1;
-    }
-    used.add(candidate);
-    return candidate;
-  }
-  function guidelineHeadingAnchors(profile) {
-    var anchors = new Map();
-    ((profile && profile.guidelineFiles) || []).forEach(function (file) {
-      if (file.type !== 'markdown') return;
-      var used = new Set();
-      String(file.content || '').replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
-        var heading = /^(#{1,3})\s+(.+)$/.exec(line);
-        if (!heading) return;
-        var title = heading[2].trim();
-        var anchorId = allocateGuidelineHeadingId(title, used);
-        if (!anchors.has(title)) anchors.set(title, anchorId);
-      });
+  /* 理由裡的 [[段落標題]]：指南裡有就是按得動的連結，在這一頁開啟指南視窗；沒有就是純文字，不說原因
+     （規格 04-01 §試標歷史回饋 第 5～7 條）。回傳這段理由有沒有引用寫法。 */
+  function renderGuidelineCitations(container, reason, profile) {
+    var parts = reason.split(/\[\[([^\]\r\n]+)\]\]/);
+    parts.forEach(function (part, i) {
+      var title = i % 2 ? part.trim() : '';
+      var section = title && window.LabelSuiteGuidelineWindow.findSection(profile.guidelineFiles, title);
+      container.appendChild(section ? buildGuidelineButton(title, profile, section) : document.createTextNode(title || part));
     });
-    return anchors;
+    return parts.length > 1;
   }
-  function renderGuidelineCitations(container, reason, profile, context, row) {
-    var anchors = guidelineHeadingAnchors(profile);
-    var citation = /\[\[([^\]\r\n]+)\]\]/g;
-    var cursor = 0;
-    var match = null;
-    var foundSyntax = false;
-    while ((match = citation.exec(reason)) !== null) {
-      foundSyntax = true;
-      if (match.index > cursor) {
-        container.appendChild(document.createTextNode(reason.slice(cursor, match.index)));
-      }
-      var title = match[1].trim();
-      var anchorId = anchors.get(title);
-      if (anchorId) {
-        var link = document.createElement('a');
-        link.setAttribute('data-testid', 'ws-dry-run-feedback-guideline-link');
-        link.textContent = title;
-        link.href = buildWorkspaceUrl(profile.id, row.sampleId, context) + '#' + encodeURIComponent(anchorId);
-        container.appendChild(link);
-      } else {
-        container.appendChild(document.createTextNode(title));
-      }
-      cursor = citation.lastIndex;
-    }
-    if (cursor < reason.length) {
-      container.appendChild(document.createTextNode(reason.slice(cursor)));
-    }
-    return foundSyntax;
+
+  function buildGuidelineButton(label, profile, section) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'dry-run-feedback-link';
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('data-testid', 'ws-dry-run-feedback-guideline-link');
+    button.textContent = label;
+    button.addEventListener('click', function () {
+      window.LabelSuiteGuidelineWindow.open(profile.guidelineFiles, { section: section, lang: CURRENT_LANG, trigger: button });
+    });
+    return button;
   }
 
   function getSampleStatus(profile, context, sampleId) {
@@ -1150,72 +1162,7 @@
     return lastPending || lastSaved || items[items.length - 1].sampleId;
   }
 
-  /* ── 被鎖定的資料（規格 04-01 §被鎖定的資料 第 60–62 條，標記員視圖） ─────── */
-  var LOCKED_SAMPLES = {};
-
-  /* 標記員進工作區的每個入口（整列、「編輯」、「快速繼續」）都先問這裡：這一筆現在
-     有沒有被鎖住，有就擋下並提示、回傳 true，連結不換頁。清單開著的期間才被鎖住的
-     （sim_lock=later）也是在點下去的這一刻查到，列上的標示同時補上。 */
-  function blockLockedSample(context, sampleId, event) {
-    if (context.demo.lock === 'later' && sampleId === demoLockedSampleId(context) && !LOCKED_SAMPLES[sampleId]) {
-      LOCKED_SAMPLES[sampleId] = true;
-      renderRows(context);
-    }
-    if (!LOCKED_SAMPLES[sampleId]) return false;
-    event.preventDefault();
-    openLockDialog(context, sampleId);
-    return true;
-  }
-
-  function openLockDialog(context, sampleId) {
-    var modal = document.getElementById('lockModal');
-    var retryLaterBtn = document.getElementById('lockRetryLaterBtn');
-    var viewReadonlyBtn = document.getElementById('lockViewReadonlyBtn');
-    document.getElementById('lockModalTitle').textContent = t('lockedRowLabel');
-    document.getElementById('lockModalBody').textContent = t('lockDialogMessage');
-    retryLaterBtn.textContent = t('lockRetryLaterBtn');
-    viewReadonlyBtn.textContent = t('lockViewReadonlyBtn');
-
-    function close() {
-      modal.classList.remove('show');
-      modal.setAttribute('aria-hidden', 'true');
-      window.LabelSuiteModalFocus.close(modal);
-    }
-    retryLaterBtn.onclick = close;
-    modal.onclick = function (event) { if (event.target === modal) close(); };
-    /* 工作區原型還沒有「因別人編輯而唯讀」的狀態，所以這裡只示範去處。 */
-    viewReadonlyBtn.onclick = function () {
-      window.location.href = buildWorkspaceUrl(context.profile.id, sampleId, context);
-    };
-
-    /* renderRows() 剛重畫過、或用滑鼠點列時沒有焦點元素，改還給那一列的「編輯」。 */
-    var trigger = document.activeElement;
-    if (!trigger || !trigger.matches('a, button')) {
-      var position = listRunItems(context).filter(function (item) { return item.sampleId === sampleId; })[0].position;
-      trigger = document.querySelector('#sampleRows tr[data-position="' + position + '"] a');
-    }
-    modal.classList.add('show');
-    modal.setAttribute('aria-hidden', 'false');
-    window.LabelSuiteModalFocus.open(modal, { trigger: trigger, onClose: close });
-  }
-
-  function buildRowLock(id) {
-    var el = document.createElement('span');
-    el.className = 'row-lock';
-    el.id = id;
-    el.setAttribute('data-testid', 'list-row-lock');
-    /* Lucide lock (assets/icons/lock.svg). */
-    el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
-    el.appendChild(document.createTextNode(t('lockedRowLabel')));
-    return el;
-  }
-
   /* ── PROTOTYPE-ONLY 示範開關（sim_*）：不帶參數時畫面不變 ───────────────── */
-  function demoLockedSampleId(context) {
-    var items = listRunItems(context);
-    return items.length ? items[Math.min(1, items.length - 1)].sampleId : '';
-  }
-
   /* 示範任務的狀態（#1273）：指派種子說這個任務已經在試標或正式標記，任務列表的種子卻還是草稿，
      而從沒發布過的草稿打不開。這一頁以指派種子的狀態為準，和儀表板同一個任務列一致；
      task-list.data.js 不改，因為任務詳情要靠那些草稿示範設定的編輯。 */
@@ -1251,6 +1198,7 @@
   function applyDemoSeeds(context) {
     applyAssignmentStatuses();
     applyDemoDraft(context);
+    window.LabelSuiteTrialFeedback.applyDemo(context.taskId, context.runType);
     var seed = window.LabelSuiteTaskDetailData.profiles[context.taskId];
     if (!seed) return;
     var records = seed.datasetRecords || [];
@@ -1275,6 +1223,12 @@
         });
         return copy;
       });
+    }
+    /* 第 2 筆的摘要有 1,200 個字元、最後三個字是「結尾語」；第 3 筆的 `id` 有 250 個字元、最後 5 個是 `zq-77`（04-01-S223）。 */
+    if (context.demo.longText && records.length >= 3) {
+      seed.datasetRecords = records.slice();
+      seed.datasetRecords[1] = Object.assign({}, records[1], { text: '這一段很長。'.repeat(200).slice(0, 1197) + '結尾語' });
+      seed.datasetRecords[2] = Object.assign({}, records[2], { id: 'long-id-'.repeat(31).slice(0, 245) + 'zq-77' });
     }
     /* 目前的回合已結束，回饋才會開放；理由在 renderDryRunFeedback() 清空。 */
     if (context.demo.feedbackNoReason) {
@@ -1388,11 +1342,11 @@
       demoFailure: ['error', 'list_error', 'denied'].indexOf(params.get('view')) !== -1 ? params.get('view') : '',
       /* PROTOTYPE-ONLY：其他正常走不到的狀態，說明在 docs/prototype/navigation.mdx §模擬旗標。 */
       demo: {
-        lock: params.get('sim_lock') || '',
         draft: params.get('sim_draft') || '',
         rounds: params.get('sim_rounds') === '1',
         rowNumber: params.get('sim_row_number') === '1',
         feedbackNoReason: params.get('sim_feedback_no_reason') === '1',
+        longText: params.get('sim_long_text') === '1',
         leadTimeUnknown: params.get('sim_lead_time') === 'unknown'
       }
     };
@@ -1414,7 +1368,9 @@
   function applyListStateFromUrl() {
     var params = new URLSearchParams(window.location.search);
     FILTER_STATE.status = params.get('status') || '';
-    FILTER_STATE.query = (params.get('q') || '').trim();
+    var query = (params.get('q') || '').trim();
+    /* 搜尋字串最多 200 個字，更長的當作沒有搜尋（規格 04-01 §篩選與搜尋 第 17 條）。 */
+    FILTER_STATE.query = query.length > document.getElementById('searchInput').maxLength ? '' : query;
     var limit = parseInt(params.get('limit') || '', 10);
     if ([20, 50, 100].indexOf(limit) !== -1) PAGINATION_STATE.pageSize = limit;
     var pageParam = params.get('page') || '';
@@ -1524,7 +1480,7 @@
 
       var query = FILTER_STATE.query.toLowerCase();
       return (
-        item.displayId.toLowerCase().indexOf(query) !== -1 ||
+        item.searchId.toLowerCase().indexOf(query) !== -1 ||
         item.statusLabel.toLowerCase().indexOf(query) !== -1 ||
         (item.annotator || '').toLowerCase().indexOf(query) !== -1 ||
         item.completedAt.toLowerCase().indexOf(query) !== -1 ||
@@ -1553,7 +1509,10 @@
      click-to-open-workspace behavior (FR-008). */
   var TEXT_SNIPPET_TOGGLE_THRESHOLD = 60;
   function buildTextCell(text) {
-    var td = document.createElement('td');
+    return fillTextSnippet(document.createElement('td'), text);
+  }
+
+  function fillTextSnippet(td, text) {
     td.className = 'text-snippet';
 
     var content = document.createElement('span');
@@ -1580,15 +1539,13 @@
     return td;
   }
 
-  /* 一列的動作是連結，才能開新的瀏覽器分頁；給讀螢幕的名稱接上那一列的 ID。
-     `block` 回傳 true 表示擋下（被鎖住的那一筆）。 */
-  function buildRowLink(label, displayId, url, block) {
+  /* 一列的動作是連結，才能開新的瀏覽器分頁；給讀螢幕的名稱接上那一列的 ID。 */
+  function buildRowLink(label, displayId, url) {
     var link = document.createElement('a');
     link.className = 'mini-btn mini-btn-primary';
     link.href = url;
     link.textContent = label;
     link.setAttribute('aria-label', label + ' ' + displayId);
-    if (block) link.addEventListener('click', block);
     return link;
   }
 
@@ -1619,11 +1576,10 @@
 
   /* 點整列等於點那一列的連結，只給滑鼠：列不進 Tab 順序，表格的列與欄才讀得出來（#1273）。
      點到列裡的連結或「展開全文」、或正在選取文字時不換頁。 */
-  function bindRowOpen(tr, url, block) {
+  function bindRowOpen(tr, url) {
     tr.addEventListener('click', function (event) {
       if (event.target.closest('a, button')) return;
       if (String(window.getSelection())) return;
-      if (block && block(event)) return;
       window.location.href = url;
     });
   }
@@ -2143,7 +2099,6 @@
 
     pagedRows.forEach(function (item) {
       var tr = document.createElement('tr');
-      var locked = !!LOCKED_SAMPLES[item.recordId];
       tr.setAttribute('data-testid', 'ws-sample-item');
       tr.setAttribute('data-position', String(item.position));
 
@@ -2153,13 +2108,7 @@
       statusSpan.className = 'status-badge ' + statusBadgeClass(item.status);
       statusSpan.textContent = statusText(item.status);
       var statusTd = makeTd(statusSpan);
-      function block(event) { return blockLockedSample(context, item.recordId, event); }
-      var editLink = buildRowLink(t('editBtnLabel'), item.displayId, url, block);
-      if (locked) {
-        var lockId = 'rowLock' + item.position;
-        statusTd.appendChild(buildRowLock(lockId));
-        editLink.setAttribute('aria-describedby', lockId);
-      }
+      var editLink = buildRowLink(t('editBtnLabel'), item.displayId, url);
 
       var textTd = buildTextCell(item.text);
 
@@ -2170,7 +2119,7 @@
       tr.appendChild(makeTd(buildSummaryCell(context, item.recordId, context.identity)));
       tr.appendChild(makeTd(editLink));
 
-      bindRowOpen(tr, url, block);
+      bindRowOpen(tr, url);
 
       tbodyEl.appendChild(tr);
     });
@@ -2437,7 +2386,7 @@
     if (sampleId) el.href = buildWorkspaceUrl(context.profile.id, sampleId, context);
     el.onclick = reviewer
       ? function () { openNextActionableUnit(context); }
-      : function (event) { if (sampleId) blockLockedSample(context, sampleId, event); };
+      : null;
 
     var disabled = !reviewer && !sampleId;
     var reason = document.getElementById('quickContinueReason');
@@ -2494,200 +2443,229 @@
     }, 100);
   }
 
-  /* My answer -> finalized result, one tag per composed output type.
-     Reuses convertSubmissionAnswer (previewState -> plain answer, per
-     OUTPUT_TYPE_REGISTRY key) and formatCompactAnswer -- the same pair
-     buildAnswerCell() already uses for the review table -- so a row's
-     values are formatted identically whether an annotator or a reviewer
-     is looking at them. */
-  function buildDryRunFeedbackAnswerTags(profile, submission) {
-    var frag = document.createDocumentFragment();
-    profile.outputTypes.forEach(function (outKey) {
-      var answer = window.LabelSuiteAnnotationWorkspaceData.convertSubmissionAnswer(outKey, submission);
-      var tag = document.createElement('span');
-      tag.className = 'annotator-result-tag';
-      tag.textContent = formatCompactAnswer(outKey, answer);
-      frag.appendChild(tag);
+  /* ── 試標歷史回饋（規格 04-01 §試標歷史回饋、§什麼時候才能揭露） ────────────
+     資料由 trial-feedback.js 整理：哪些回合可以揭露、每一種輸出類型的定案結果與定案的人。
+     打開了哪些、各列到第幾筆，切換語言重畫時不變。 */
+  var FEEDBACK_PAGE_SIZE = 20;
+  var FEEDBACK_VIEW = { open: {}, shown: {} };
+
+  function svgIcon(className, paths) {
+    var svgNs = 'http://www.w3.org/2000/svg';
+    var icon = document.createElementNS(svgNs, 'svg');
+    [['class', className], ['viewBox', '0 0 24 24'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '2'],
+      ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']]
+      .forEach(function (attr) { icon.setAttribute(attr[0], attr[1]); });
+    paths.forEach(function (d) {
+      var path = document.createElementNS(svgNs, 'path');
+      path.setAttribute('d', d);
+      icon.appendChild(path);
     });
-    return frag;
+    return icon;
   }
 
-  /* One FR-096 row. `row.modified === false` (审核員通過, unchanged) renders
-     the source line only -- no diff, matching the maintainer's ruling that
-     an approved-unchanged sample carries nothing to compare. Issue singyichen/label-suite#620
-     completes FR-096 point 4: [[heading text]] is resolved against the
-     task's Markdown guideline headings and links to that exact fragment. */
-  function buildDryRunFeedbackRowEl(context, profile, row) {
-    var history = window.LabelSuiteAnnotationHistory;
-    var rowEl = document.createElement('div');
-    rowEl.className = 'dry-run-feedback-row';
-    rowEl.setAttribute('data-testid', 'ws-dry-run-feedback-row');
-
-    if (row.modified) {
-      rowEl.appendChild(buildDryRunFeedbackAnswerTags(profile, row.myAnswer));
-      var arrow = document.createElement('span');
-      arrow.className = 'dry-run-feedback-arrow';
-      /* Lucide arrow-right (assets/icons/arrow-right.svg), built with DOM methods. */
-      var svgNs = 'http://www.w3.org/2000/svg';
-      var arrowIcon = document.createElementNS(svgNs, 'svg');
-      [['width', '12'], ['height', '12'], ['viewBox', '0 0 24 24'], ['fill', 'none'], ['stroke', 'currentColor'],
-       ['stroke-width', '2'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']]
-        .forEach(function (attr) { arrowIcon.setAttribute(attr[0], attr[1]); });
-      ['M5 12h14', 'm12 5 7 7-7 7'].forEach(function (d) {
-        var path = document.createElementNS(svgNs, 'path');
-        path.setAttribute('d', d);
-        arrowIcon.appendChild(path);
-      });
-      arrow.appendChild(arrowIcon);
-      rowEl.appendChild(arrow);
-      rowEl.appendChild(buildDryRunFeedbackAnswerTags(profile, row.finalizedAnswer));
-    }
-
-    var sourceEl = document.createElement('span');
-    sourceEl.className = 'dry-run-feedback-source';
-    sourceEl.setAttribute('data-testid', 'ws-dry-run-feedback-source');
-    sourceEl.textContent = t('dryRunFeedbackSourceTpl', {
-      action: history ? history.actionLabelFor(row.action) : row.action,
-      actor: row.actorId
-    });
-    rowEl.appendChild(sourceEl);
-
-    if (row.reason) {
-      var reasonEl = document.createElement('span');
-      reasonEl.className = 'dry-run-feedback-reason';
-      reasonEl.setAttribute('data-testid', 'ws-dry-run-feedback-reason');
-      var hasCitationSyntax = renderGuidelineCitations(reasonEl, row.reason, profile, context, row);
-      rowEl.appendChild(reasonEl);
-
-      /* Preserve the pre-singyichen/label-suite#620 whole-guideline affordance for legacy reasons
-         that carry no citation syntax. Once a reason opts into [[...]], an
-         unknown title must degrade to plain text and create no false link. */
-      if (!hasCitationSyntax) {
-        var link = document.createElement('a');
-        link.setAttribute('data-testid', 'ws-dry-run-feedback-guideline-link');
-        link.textContent = t('dryRunFeedbackGuidelineLink');
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.href = buildWorkspaceUrl(profile.id, row.sampleId, context);
-        rowEl.appendChild(link);
-      }
-    } else if (row.modified) {
-      /* 答案被修改而沒寫理由：對照照樣顯示，理由處是佔位文案，也沒有指南入口
-         （規格 04-01 §試標歷史回饋 第 9–12 條）。沒被修改的那一筆不出現理由。 */
-      var noReasonEl = document.createElement('span');
-      noReasonEl.className = 'dry-run-feedback-reason';
-      noReasonEl.setAttribute('data-testid', 'ws-dry-run-feedback-no-reason');
-      noReasonEl.textContent = t('dryRunFeedbackNoReason');
-      rowEl.appendChild(noReasonEl);
-    }
-
-    return rowEl;
+  function buildText(tag, className, text, testId) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (testId) el.setAttribute('data-testid', testId);
+    el.textContent = text;
+    return el;
   }
 
-  /* FR-096 試標歷史回饋 (issue singyichen/label-suite#834 design.md D2/D3): the disclosure gate is
-     judged per round inside getDryRunFeedback, so this renders whatever
-     ended rounds it returns, grouped by round with a per-round summary.
-     Annotator + dry_run only (falls on annotation-list.html, no separate
-     screen).
-     label-suite/label-suite#282：原本這裡有一張 DRY_RUN_FEEDBACK_ENDED_STATUSES
-     清單，用「不在清單裡」當成「有回合在進行中」。退回草稿之後的 `draft` 也不在
-     清單裡，卻沒有任何回合在跑，所以那句 pending 說明會說謊、而且「共 0 筆」的
-     空摘要不會出現。改成直接問狀態是不是 `dry_run_in_progress`，清單就不需要了。 */
+  /* 可以打開的一塊，預設收合。標頭是標題裡的按鈕，讀螢幕的人用標題或按鈕都走得到。 */
+  function buildFeedbackAccordion(key, headingTag, titleParts) {
+    var box = document.createElement('div');
+    var heading = document.createElement(headingTag);
+    heading.className = 'dry-run-feedback-heading';
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'output-accordion-header';
+    var title = document.createElement('span');
+    title.className = 'output-accordion-title';
+    titleParts.forEach(function (part) { title.appendChild(part); });
+    button.appendChild(title);
+    /* Lucide chevron-down (assets/icons/chevron-down.svg). */
+    button.appendChild(svgIcon('output-accordion-chevron', ['m6 9 6 6 6-6']));
+    heading.appendChild(button);
+    var body = document.createElement('div');
+    body.className = 'output-accordion-body';
+    body.id = 'dryRunFeedback-' + key.replace(':', '-');
+    button.setAttribute('aria-controls', body.id);
+
+    function apply() {
+      box.className = 'output-accordion' + (FEEDBACK_VIEW.open[key] ? '' : ' collapsed');
+      button.setAttribute('aria-expanded', FEEDBACK_VIEW.open[key] ? 'true' : 'false');
+    }
+    button.addEventListener('click', function () {
+      FEEDBACK_VIEW.open[key] = !FEEDBACK_VIEW.open[key];
+      apply();
+    });
+    apply();
+    box.appendChild(heading);
+    box.appendChild(body);
+    return { el: box, body: body };
+  }
+
+  /* 「我的答案 → 定案結果」。只在答案被修改，或有一項被排除時才有。 */
+  function buildFeedbackCompare(output) {
+    var wrap = document.createElement('div');
+    wrap.className = 'dry-run-feedback-compare';
+    wrap.setAttribute('data-testid', 'ws-dry-run-feedback-compare');
+    function addTag(text) { wrap.appendChild(buildText('span', 'annotator-result-tag', text)); }
+    addTag(formatCompactAnswer(output.outKey, output.myAnswer));
+    var arrow = document.createElement('span');
+    arrow.className = 'dry-run-feedback-arrow';
+    /* Lucide arrow-right (assets/icons/arrow-right.svg). */
+    var icon = svgIcon('', ['M5 12h14', 'm12 5 7 7-7 7']);
+    icon.setAttribute('width', '12');
+    icon.setAttribute('height', '12');
+    arrow.appendChild(icon);
+    wrap.appendChild(arrow);
+    if (!output.excludedWhole) {
+      addTag(output.undecidable ? t('reviewBypassPill') : formatCompactAnswer(output.outKey, output.finalizedAnswer));
+    }
+    if (output.excluded) addTag(t('dryRunFeedbackExcluded'));
+    return wrap;
+  }
+
+  function buildFeedbackOutput(profile, output) {
+    var feedback = window.LabelSuiteTrialFeedback;
+    var el = document.createElement('div');
+    el.className = 'dry-run-feedback-output';
+    el.setAttribute('data-output-key', output.outKey);
+    if (profile.outputTypes.length > 1) el.appendChild(buildText('span', 'dry-run-feedback-output-name', getOutputTypeLabel(output.outKey)));
+    if (output.modified || output.excluded) el.appendChild(buildFeedbackCompare(output));
+
+    output.deciders.forEach(function (decider) {
+      el.appendChild(buildText('span', 'dry-run-feedback-source', t('dryRunFeedbackSourceTpl', {
+        action: window.LabelSuiteAnnotationHistory.actionLabelFor(decider.action),
+        actor: feedback.personName(decider.actorId, CURRENT_LANG)
+      }), 'ws-dry-run-feedback-source'));
+    });
+
+    var cited = false;
+    output.reasons.forEach(function (entry) {
+      var reasonEl = buildText('span', 'dry-run-feedback-reason',
+        t('dryRunFeedbackReasonTpl', { name: feedback.personName(entry.actorId, CURRENT_LANG) }), 'ws-dry-run-feedback-reason');
+      if (renderGuidelineCitations(reasonEl, entry.reason, profile)) cited = true;
+      el.appendChild(reasonEl);
+    });
+    /* 沒有引用寫法時另給入口；沒寫理由就沒有入口，被修改的那一種顯示佔位文案（第 9、10 條）。 */
+    if (output.reasons.length && !cited) {
+      el.appendChild(buildGuidelineButton(t('dryRunFeedbackGuidelineLink'), profile, null));
+    } else if (!output.reasons.length && output.modified) {
+      el.appendChild(buildText('span', 'dry-run-feedback-reason', t('dryRunFeedbackNoReason'), 'ws-dry-run-feedback-no-reason'));
+    }
+    return el;
+  }
+
+  function buildFeedbackRow(profile, row) {
+    var description = describeItem(row, profile);
+    var el = document.createElement('div');
+    el.className = 'dry-run-feedback-row';
+    el.setAttribute('data-testid', 'ws-dry-run-feedback-row');
+    el.tabIndex = -1;
+    el.appendChild(buildText('span', 'dry-run-feedback-id', description.displayId, 'ws-dry-run-feedback-id'));
+    if (row.hidden) {
+      /* 這次又分給他的那一筆：樣本編號之後只有這一句（第 98 條，Q51）。 */
+      el.appendChild(buildText('p', 'dry-run-feedback-note', t('dryRunFeedbackLater'), 'ws-dry-run-feedback-later'));
+      return el;
+    }
+    el.appendChild(fillTextSnippet(document.createElement('div'), description.text));
+    row.outputs.forEach(function (output) { el.appendChild(buildFeedbackOutput(profile, output)); });
+    return el;
+  }
+
+  /* 一次 20 筆，按「顯示更多」再列 20 筆；焦點移到新列出的第一筆。 */
+  function renderFeedbackRows(body, profile, group, key) {
+    var shown = FEEDBACK_VIEW.shown[key] || FEEDBACK_PAGE_SIZE;
+    var more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'btn btn-secondary slim dry-run-feedback-more';
+    more.setAttribute('data-testid', 'ws-dry-run-feedback-more');
+    more.textContent = t('dryRunFeedbackShowMore');
+    function add(from) {
+      group.rows.slice(from, shown).forEach(function (row) { body.insertBefore(buildFeedbackRow(profile, row), more); });
+      more.classList.toggle('hidden', shown >= group.rows.length);
+    }
+    more.addEventListener('click', function () {
+      var from = shown;
+      shown += FEEDBACK_PAGE_SIZE;
+      FEEDBACK_VIEW.shown[key] = shown;
+      add(from);
+      body.children[from].focus();
+    });
+    body.appendChild(more);
+    add(0);
+  }
+
+  function feedbackSummaryText(total, modified) {
+    var pct = modified ? (modified / total * 100).toFixed(1) : '0';
+    return t('dryRunFeedbackSummaryTpl', { total: total, modified: modified, pct: pct });
+  }
+
   function renderDryRunFeedback(context, profile) {
     var card = document.getElementById('dryRunFeedbackCard');
-    if (!card) return;
     card.innerHTML = '';
     card.classList.add('hidden');
-    if (context.role !== 'annotator' || context.runType !== 'dry_run') return;
+    card.setAttribute('aria-label', t('dryRunFeedbackTitle'));
+    if (context.role !== 'annotator') return;
 
-    card.classList.remove('hidden');
-    var title = document.createElement('h2');
-    title.className = 'list-item-title';
-    title.textContent = t('dryRunFeedbackTitle');
-    card.appendChild(title);
-
-    /* label-suite/label-suite#282：這句說的是「本回合尚在進行中」，所以只有
-       真的有回合在進行中才顯示。原本的判準是「不在已結束狀態清單裡」，而
-       `draft`（退回草稿之後、新一輪還沒發佈）也落在那裡——那段視窗根本沒有
-       回合在跑，卻會對標記員說有。 */
-    var roundInProgress = profile.status === 'dry_run_in_progress';
-    if (roundInProgress) {
-      var pending = document.createElement('p');
-      pending.setAttribute('data-testid', 'ws-dry-run-feedback-pending');
-      pending.textContent = t('dryRunFeedbackPending');
-      card.appendChild(pending);
+    /* 理由的示範開關只清掉文字，其餘照原本的資料。 */
+    var rounds = window.LabelSuiteTrialFeedback.listRounds(profile, context.identity);
+    if (context.demo.feedbackNoReason) {
+      rounds.forEach(function (group) {
+        group.rows.forEach(function (row) { (row.outputs || []).forEach(function (output) { output.reasons = []; }); });
+      });
     }
 
-    /* label-suite/label-suite#282：分組鍵是「輪次 ＋ 回合」，不是回合號。
-       #170 之後兩輪都有 R1，只按回合號分組會把它們併成一組、共用一個分母
-       （規格 04-01 第 24 條禁止），而第 25 條要求每一筆說得出屬於哪一輪。
-       每一輪另外插一列分隔列，形狀比照試標回合表（#170 Q29）。 */
-    var rowsByRound = {};
-    window.LabelSuiteAnnotationWorkspaceData.getDryRunFeedback(
-      profile.id, context.runType, context.identity).forEach(function (row) {
-      if (context.demo.feedbackNoReason) row.reason = null;
-      var key = (row.cycle || 1) + ':' + row.round;
-      (rowsByRound[key] = rowsByRound[key] || []).push(row);
-    });
+    /* 正式標記的畫面有回饋才放，整塊預設收合；試標的畫面一律有（第 95 條）。 */
+    var official = context.runType === 'official_run';
+    if (official && !rounds.length) return;
+    card.classList.remove('hidden');
+    var title = buildText(official ? 'span' : 'h2', 'list-item-title', t('dryRunFeedbackTitle'));
+    var block;
+    if (official) {
+      var accordion = buildFeedbackAccordion('all', 'h2', [title]);
+      card.appendChild(accordion.el);
+      block = accordion.body;
+    } else {
+      card.appendChild(title);
+      block = card.appendChild(document.createElement('div'));
+    }
+    block.classList.add('dry-run-feedback-block');
 
+    /* label-suite/label-suite#282：這句說的是「本回合尚在進行中」，所以只有真的有回合在進行中才顯示；
+       退回草稿之後、新一輪還沒發布時沒有回合在跑。 */
+    var roundInProgress = !official && profile.status === 'dry_run_in_progress';
+    if (roundInProgress) block.appendChild(buildText('p', 'dry-run-feedback-note', t('dryRunFeedbackPending'), 'ws-dry-run-feedback-pending'));
+
+    /* 分組鍵是「輪次 ＋ 回合」：兩輪都有 R1，筆數與占比各算各的（第 24、25 條）。每一輪另外有一列分隔列。 */
     var currentCycle = window.LabelSuiteAnnotationWorkspaceData.getCurrentTrialCycle(profile.id);
     var lastCycle = null;
-    Object.keys(rowsByRound).sort(function (a, b) {
-      var pa = a.split(':').map(Number);
-      var pb = b.split(':').map(Number);
-      return pa[0] - pb[0] || pa[1] - pb[1];
-    }).forEach(function (key) {
-      var rows = rowsByRound[key];
-      var parts = key.split(':').map(Number);
-      var cycle = parts[0];
-      var round = parts[1];
-
-      if (cycle !== lastCycle) {
-        var separator = document.createElement('p');
-        separator.setAttribute('data-testid', 'ws-dry-run-feedback-cycle');
-        separator.setAttribute('data-cycle', String(cycle));
-        /* 三態：已關閉的輪次說「已退回」（和任務詳情的回合表同一個詞）；目前
-           這一輪只有真的有回合在跑才說「進行中」，否則中性寫法——單輪任務進到
-           正式標記或已完成時，寫「進行中」會和同一張卡片上的事實矛盾。 */
-        separator.textContent = cycle < currentCycle
-          ? t('trialCycleClosedTpl', { cycle: cycle })
-          : roundInProgress
-            ? t('trialCycleOpenTpl', { cycle: cycle })
-            : t('trialCyclePlainTpl', { cycle: cycle });
-        card.appendChild(separator);
-        lastCycle = cycle;
+    rounds.forEach(function (group) {
+      if (group.cycle !== lastCycle) {
+        /* 已關閉的輪次說「已退回」；目前這一輪真的有回合在跑才說「進行中」。 */
+        var tpl = group.cycle < currentCycle ? 'trialCycleClosedTpl' : roundInProgress ? 'trialCycleOpenTpl' : 'trialCyclePlainTpl';
+        var separator = buildText('p', 'dry-run-feedback-note', t(tpl, { cycle: group.cycle }), 'ws-dry-run-feedback-cycle');
+        separator.setAttribute('data-cycle', String(group.cycle));
+        block.appendChild(separator);
+        lastCycle = group.cycle;
       }
-
-      var group = document.createElement('section');
-      group.setAttribute('data-testid', 'ws-dry-run-feedback-round');
-      group.setAttribute('data-round', String(round));
-      group.setAttribute('data-cycle', String(cycle));
-
-      var groupTitle = document.createElement('h3');
-      groupTitle.setAttribute('data-testid', 'ws-dry-run-feedback-round-title');
-      groupTitle.textContent = t('trialCycleRoundTpl', { cycle: cycle, round: round });
-      group.appendChild(groupTitle);
-
-      var modifiedCount = rows.filter(function (row) { return row.modified; }).length;
-      var pct = Math.round((modifiedCount / rows.length) * 1000) / 10;
-      var summary = document.createElement('p');
-      summary.setAttribute('data-testid', 'ws-dry-run-feedback-summary');
-      summary.textContent = t('dryRunFeedbackSummaryTpl', { total: rows.length, modified: modifiedCount, pct: pct });
-      group.appendChild(summary);
-
-      rows.forEach(function (row) {
-        group.appendChild(buildDryRunFeedbackRowEl(context, profile, row));
-      });
-      card.appendChild(group);
+      var key = group.cycle + ':' + group.round;
+      var section = buildFeedbackAccordion(key, 'h3', [
+        buildText('span', '', t('trialCycleRoundTpl', { cycle: group.cycle, round: group.round }), 'ws-dry-run-feedback-round-title'),
+        buildText('span', 'dry-run-feedback-note', feedbackSummaryText(group.rows.length, group.modified), 'ws-dry-run-feedback-summary')
+      ]);
+      section.el.setAttribute('data-testid', 'ws-dry-run-feedback-round');
+      section.el.setAttribute('data-round', String(group.round));
+      section.el.setAttribute('data-cycle', String(group.cycle));
+      renderFeedbackRows(section.body, profile, group, key);
+      block.appendChild(section.el);
     });
 
-    // Maintainer ruling 2026-09-19: an ended trial with no feedback still
-    // states "共 0 筆" rather than showing only the card title.
-    if (!Object.keys(rowsByRound).length && !roundInProgress) {
-      var emptySummary = document.createElement('p');
-      emptySummary.setAttribute('data-testid', 'ws-dry-run-feedback-summary');
-      emptySummary.textContent = t('dryRunFeedbackSummaryTpl', { total: 0, modified: 0, pct: 0 });
-      card.appendChild(emptySummary);
+    /* 沒有回合在進行中、也沒有任何回饋：寫共 0 筆，不只留一個標題（維護者 2026-09-19）。 */
+    if (!rounds.length && !roundInProgress) {
+      block.appendChild(buildText('p', 'dry-run-feedback-note', feedbackSummaryText(0, 0), 'ws-dry-run-feedback-summary'));
     }
   }
 
@@ -3075,7 +3053,6 @@
     applyListStateFromUrl();
     /* notice 只認這兩個值，而且只對審核員有作用；其他情況從網址拿掉。 */
     if (['no_actionable_review', 'own_annotation_first'].indexOf(context.notice) < 0 || context.role !== 'reviewer') clearNotice(context);
-    if (context.profile && context.demo.lock === '1') LOCKED_SAMPLES[demoLockedSampleId(context)] = true;
 
     renderPage(context);
 

@@ -2969,6 +2969,7 @@
       memberActionDisableReviewerPendingTpl: '{n} 筆待審會退回，由系統重新分派。',
       memberActionDisableReviewerAfter: '停用期間會移出審核設定的名單，重新啟用時恢復。',
       memberActionDisableReviewerNoneLeft: '停用後沒有人能收新的審核工作，之後發布會被擋下。',
+      memberActionRemoveInviteTpl: '要移除寄給 {email} 的{role}邀請嗎？移除之後，信裡的連結就不能再用來加入這個任務。',
       memberActionRemoveAnnotatorKept: '已送出的標記會保留並計入統計。',
       memberActionRemoveAnnotatorPendingTpl: '{n} 筆還沒送出的作業會改為未指派，草稿一併作廢。',
       memberActionRemoveAnnotatorAfter: '其他任務角色不受影響。',
@@ -3717,6 +3718,7 @@
       memberActionDisableReviewerPendingTpl: '{n} pending reviews go back and are reassigned by the system. ',
       memberActionDisableReviewerAfter: 'While disabled they are taken off the review settings lists, and restored on re-enabling. ',
       memberActionDisableReviewerNoneLeft: 'After this, no one can receive new review work, and publishing will be blocked.',
+      memberActionRemoveInviteTpl: 'Remove the {role} invitation sent to {email}? The link in the email will no longer let them join this task.',
       memberActionRemoveAnnotatorKept: 'Submitted annotations are kept and still count toward statistics. ',
       memberActionRemoveAnnotatorPendingTpl: '{n} unsubmitted assignments become unassigned, and their drafts are voided. ',
       memberActionRemoveAnnotatorAfter: 'Their other task roles are not affected.',
@@ -10422,6 +10424,10 @@ function interpolate(template, payload) {
         return id !== member.id && arbiters.indexOf(id) < 0;
       });
       if (!remaining.length) parts.push(t('memberAction' + verb + 'ReviewerNoneLeft'));
+    }
+    /* §移除與停用的後果 第 9 條（Q111）：還沒接受邀請的人沒有作業，用自己的句子。 */
+    if (member.status === 'invited') {
+      parts = [interpolate(t('memberActionRemoveInviteTpl'), { email: member.email, role: state.lang === 'en' ? member.taskRole : roleLabel })];
     }
     return {
       type: type,
