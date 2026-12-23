@@ -37,9 +37,13 @@ export interface OutputAnswer {
 }
 
 /** The whole answer of an item, and the ways to change it. */
-export interface ItemAnswer {
+export interface ItemAnswer extends AnswerChanges {
   /** One entry per output type, in the settings' order. */
   outputs: readonly OutputAnswer[];
+}
+
+/** The ways to change an answer; the same functions whatever it holds. */
+export interface AnswerChanges {
   /** Puts a new value in the place of an output type's; does nothing to one that is bypassed. */
   change: (key: string, value: AnswerValue) => void;
   /**
@@ -108,9 +112,8 @@ export type UpdateAnswer = (
  * @param update Changes it; the same function while nothing changes.
  */
 export function useItemAnswer(outputs: readonly OutputAnswer[], update: UpdateAnswer): ItemAnswer {
-  return useMemo(
+  const changes = useMemo<AnswerChanges>(
     () => ({
-      outputs,
       change: (key, value) => {
         update((now) => changed(now, key, value));
       },
@@ -121,6 +124,7 @@ export function useItemAnswer(outputs: readonly OutputAnswer[], update: UpdateAn
         update((now) => explained(now, key, reason));
       },
     }),
-    [outputs, update],
+    [update],
   );
+  return useMemo(() => ({ outputs, ...changes }), [outputs, changes]);
 }

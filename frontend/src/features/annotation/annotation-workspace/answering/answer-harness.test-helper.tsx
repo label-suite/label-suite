@@ -35,8 +35,11 @@ export function renderCard(
 ) {
   const held: { answer: ItemAnswer | null } = { answer: null };
   const said: string[] = [];
+  const item = answerItem(fields, itemNames);
+  const announce = (sentence: string) => {
+    said.push(sentence);
+  };
   function Harness() {
-    const item = answerItem(fields, itemNames);
     const [outputsNow, setHeld] = useState<readonly OutputAnswer[]>(() =>
       stored === undefined
         ? prefilledAnswer(startsOf(outputs, item, prefills))
@@ -44,14 +47,7 @@ export function renderCard(
     );
     const answer = useItemAnswer(outputsNow, setHeld);
     held.answer = answer;
-    return (
-      <AnnotationCard
-        outputs={outputs}
-        item={item}
-        answer={answer}
-        announce={(sentence) => said.push(sentence)}
-      />
-    );
+    return <AnnotationCard outputs={outputs} item={item} answer={answer} announce={announce} />;
   }
   const view = render(<Harness />);
   return {

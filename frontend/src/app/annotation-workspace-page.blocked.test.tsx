@@ -300,6 +300,21 @@ describe("無法判定的理由", () => {
     });
   });
 
+  it("is not asked for in red as soon as 無法判定 is ticked in a block that was marked", async () => {
+    await open();
+    await heldBack();
+    expect(marked()).toEqual(["單一標籤"]);
+    expect(block("單一標籤")).toHaveClass("outline-2");
+    await userEvent.click(tick("單一標籤"));
+
+    expect(marked()).toEqual([]);
+    expect(screen.queryByText(REASON)).toBeNull();
+    await heldBack();
+    expect(screen.getByText(REASON)).toBeVisible();
+    // The field says it; the frame is for a block that is not answered.
+    expect(block("單一標籤")).not.toHaveClass("outline-2");
+  });
+
   it("[04-02-S142] 多個輸出類型各自判定: names the blank one only, and an unanswered one in the same notice", async () => {
     backend.outputTypes = [SINGLE, SCORE, FREE_TEXT];
     await open();

@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { memo, useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { snapSetting } from "@/components/answer-controls/answer-settings";
@@ -6,6 +6,7 @@ import { BypassRegion, type BypassTickState } from "@/components/answer-controls
 import { BypassTick } from "@/components/answer-controls/bypass-tick";
 import { EntityRelationControl } from "@/components/answer-controls/entity-relation-control";
 import { PrefillErrorList } from "@/components/answer-controls/prefill-error-list";
+import { sameValue } from "@/lib/same-value";
 import { cn } from "@/lib/utils";
 
 import { MissingContent } from "../missing-content";
@@ -69,6 +70,10 @@ function MarkedBlock({ name, faults, children }: MarkedBlockProps) {
   const { t } = useTranslation("annotationWorkspace");
   const id = useId();
   const isMarked = faults.length > 0;
+  // A missing reason is told at its own field.
+  const isFramed = faults.some(
+    ({ isUnanswered, sentences, said }) => isUnanswered || sentences.length > 0 || said !== null,
+  );
   const words = faults.flatMap((fault) =>
     fault.sentences.map((sentence) =>
       // Of two output types in one block it says which one.
@@ -86,7 +91,7 @@ function MarkedBlock({ name, faults, children }: MarkedBlockProps) {
       aria-describedby={words.length === 0 ? undefined : id}
       className={cn(
         "flex min-w-0 scroll-mt-[calc(var(--ws-head)+var(--space-2xl))] scroll-mb-40 flex-col gap-3",
-        isMarked && "rounded-(--radius-md) outline-2 outline-offset-8 outline-error",
+        isFramed && "rounded-(--radius-md) outline-2 outline-offset-8 outline-error",
       )}
     >
       {children}
@@ -162,6 +167,30 @@ function ReasonOf({ own, answer, fault, readOnly }: ReasonOfProps) {
   );
 }
 
+/**
+ * Whether a block would be drawn the same: its own output types' answers and
+ * what is wrong with them have not changed, nor has anything else. The whole
+ * answer changes with every move of a slider, and another block may hold tens
+ * of thousands of relations.
+ *
+ * @param own The block's own output types.
+ */
+function isDrawnTheSame<Props extends BlockProps>(own: (props: Props) => readonly OutputType[]) {
+  return (before: Props, after: Props): boolean => {
+    const { answer: old, faults: marked, ...others } = before;
+    const { answer, faults, ...rest } = after;
+    return (
+      old.change === answer.change &&
+      Object.entries(rest).every(([name, value]) => Object.is(Reflect.get(others, name), value)) &&
+      own(after).every(
+        (output) =>
+          answerOf(old, output) === answerOf(answer, output) &&
+          sameValue(marked?.get(output.key), faults?.get(output.key)),
+      )
+    );
+  };
+}
+
 /** Props of {@link OutputBlock}. */
 export interface OutputBlockProps extends BlockProps {
   /** The output type. */
@@ -175,60 +204,63 @@ export interface OutputBlockProps extends BlockProps {
  * catalog shows it, its control and 「無法判定」. The name is the block's own in
  * any case, for who cannot see it.
  */
-export function OutputBlock(props: OutputBlockProps) {
-  const { output, item, answer, announced, announce, questionShown, faults, readOnly } = props;
-  const fault = faults?.get(output.key);
-  const { t } = useTranslation(["annotationWorkspace", "answerControls"]);
-  const id = useId();
-  const { Control, disablesItself = false } = controlOf(output);
-  const own = answerOf(answer, output);
-  const open = isOpen(output, item);
-  const tick = tickOf(`${id}-area`, own, answer);
+export const OutputBlock = memo(
+  function OutputBlock(props: OutputBlockProps) {
+    const { output, item, answer, announced, announce, questionShown, faults, readOnly } = props;
+    const fault = faults?.get(output.key);
+    const { t } = useTranslation(["annotationWorkspace", "answerControls"]);
+    const id = useId();
+    const { Control, disablesItself = false } = controlOf(output);
+    const own = answerOf(answer, output);
+    const open = isOpen(output, item);
+    const tick = tickOf(`${id}-area`, own, answer);
 
-  let body: ReactNode = (
-    <p className="text-(length:--text-caption) text-muted-foreground">{t("answer.notInTalk")}</p>
-  );
-  if (open) {
-    body = (
-      <BypassRegion tick={tick} wrap={!disablesItself} readOnly={readOnly}>
-        <Control
-          output={output}
-          item={item}
-          answer={own}
-          onChange={(value) => {
-            answer.change(output.key, value);
-          }}
-          questionShown={questionShown}
-          announced={announced}
-          announce={announce}
-          notes={<SkippedNotes answers={[own]} item={item} />}
-          readOnly={readOnly}
-        />
-      </BypassRegion>
+    let body: ReactNode = (
+      <p className="text-(length:--text-caption) text-muted-foreground">{t("answer.notInTalk")}</p>
     );
-  }
-  return (
-    <MarkedBlock name={output.name} faults={fault === undefined ? [] : [fault]}>
-      {output.showsPreviewTitle ? (
-        <h2 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold [overflow-wrap:anywhere] text-foreground">
-          {output.name}
-        </h2>
-      ) : null}
-      {body}
-      {open && output.allowsBypass ? (
-        <BypassTick
-          ruled={false}
-          label={t("bypass.label", { ns: "answerControls" })}
-          pressed={tick.on}
-          controls={tick.id}
-          onToggle={tick.onToggle}
-          readOnly={readOnly}
-        />
-      ) : null}
-      <ReasonOf own={own} answer={answer} fault={fault} readOnly={readOnly} />
-    </MarkedBlock>
-  );
-}
+    if (open) {
+      body = (
+        <BypassRegion tick={tick} wrap={!disablesItself} readOnly={readOnly}>
+          <Control
+            output={output}
+            item={item}
+            answer={own}
+            onChange={(value) => {
+              answer.change(output.key, value);
+            }}
+            questionShown={questionShown}
+            announced={announced}
+            announce={announce}
+            notes={<SkippedNotes answers={[own]} item={item} />}
+            readOnly={readOnly}
+          />
+        </BypassRegion>
+      );
+    }
+    return (
+      <MarkedBlock name={output.name} faults={fault === undefined ? [] : [fault]}>
+        {output.showsPreviewTitle ? (
+          <h2 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold [overflow-wrap:anywhere] text-foreground">
+            {output.name}
+          </h2>
+        ) : null}
+        {body}
+        {open && output.allowsBypass ? (
+          <BypassTick
+            ruled={false}
+            label={t("bypass.label", { ns: "answerControls" })}
+            pressed={tick.on}
+            controls={tick.id}
+            onToggle={tick.onToggle}
+            readOnly={readOnly}
+          />
+        ) : null}
+        <ReasonOf own={own} answer={answer} fault={fault} readOnly={readOnly} />
+      </MarkedBlock>
+    );
+  },
+  isDrawnTheSame<OutputBlockProps>(({ output }) => [output]),
+);
 
 /** Props of {@link UnifiedBlock}. */
 export interface UnifiedBlockProps extends BlockProps {
@@ -239,66 +271,69 @@ export interface UnifiedBlockProps extends BlockProps {
 }
 
 /** 「整合預覽」: the entities and the relations between them, two answers in one block. */
-export function UnifiedBlock(props: UnifiedBlockProps) {
-  const { entity, relation, item, answer, announced, announce, faults, readOnly } = props;
-  const words = useControlWords(announce);
-  const { t, i18n } = useTranslation("annotationWorkspace");
-  const id = useId();
-  const entities = answerOf(answer, entity);
-  const triples = answerOf(answer, relation);
-  const marked = entities.value;
-  if (marked.kind !== "spans" || triples.value.kind !== "triples") return null;
-  const { withheld, cleared } = triples;
-  const names = { entity: entity.name, relation: relation.name };
-  const linked =
-    cleared === 0
-      ? t("bypassReason.linked", names)
-      : t("bypassReason.linkedCleared", { ...names, n: countText(cleared) });
-  const part = (output: OutputType, own: OutputAnswer, name: string, follower?: string) => ({
-    name: output.name,
-    tick: tickOf(`${id}-${name}`, own, answer, follower),
-    allowsBypass: output.allowsBypass,
-  });
-  return (
-    <MarkedBlock faults={[entity, relation].flatMap(({ key }) => faults?.get(key) ?? [])}>
-      <EntityRelationControl
-        {...words}
-        touchSettle
-        readOnly={readOnly}
-        refuseOverlap={!mayOverlap(entity)}
-        framed={false}
-        headingLevel={3}
-        items={sourcesOf(item)}
-        labels={labelsFor(entity)}
-        entities={placedSpans(marked)}
-        onEntities={(spans) => {
-          answer.change(entity.key, withPlaced(marked, spans));
-        }}
-        types={relationTypesFor(relation)}
-        triples={triples.value.triples}
-        onTriples={(next) => {
-          answer.change(relation.key, { kind: "triples", triples: next });
-        }}
-        snap={snapSetting(entity.fields, entity.settings)}
-        locale={i18n.language}
-        omitted={<MissingContent fields={item.missing} announced={announced} />}
-        notes={<SkippedNotes answers={[entities, triples]} item={item} />}
-        entity={part(entity, entities, "entities", relation.key)}
-        linkedNote={withheld ? linked : undefined}
-        relation={part(relation, triples, "relations")}
-      />
-      <ReasonOf
-        own={entities}
-        answer={answer}
-        fault={faults?.get(entity.key)}
-        readOnly={readOnly}
-      />
-      <ReasonOf
-        own={triples}
-        answer={answer}
-        fault={faults?.get(relation.key)}
-        readOnly={readOnly}
-      />
-    </MarkedBlock>
-  );
-}
+export const UnifiedBlock = memo(
+  function UnifiedBlock(props: UnifiedBlockProps) {
+    const { entity, relation, item, answer, announced, announce, faults, readOnly } = props;
+    const words = useControlWords(announce);
+    const { t, i18n } = useTranslation("annotationWorkspace");
+    const id = useId();
+    const entities = answerOf(answer, entity);
+    const triples = answerOf(answer, relation);
+    const marked = entities.value;
+    if (marked.kind !== "spans" || triples.value.kind !== "triples") return null;
+    const { withheld, cleared } = triples;
+    const names = { entity: entity.name, relation: relation.name };
+    const linked =
+      cleared === 0
+        ? t("bypassReason.linked", names)
+        : t("bypassReason.linkedCleared", { ...names, n: countText(cleared) });
+    const part = (output: OutputType, own: OutputAnswer, name: string, follower?: string) => ({
+      name: output.name,
+      tick: tickOf(`${id}-${name}`, own, answer, follower),
+      allowsBypass: output.allowsBypass,
+    });
+    return (
+      <MarkedBlock faults={[entity, relation].flatMap(({ key }) => faults?.get(key) ?? [])}>
+        <EntityRelationControl
+          {...words}
+          touchSettle
+          readOnly={readOnly}
+          refuseOverlap={!mayOverlap(entity)}
+          framed={false}
+          headingLevel={3}
+          items={sourcesOf(item)}
+          labels={labelsFor(entity)}
+          entities={placedSpans(marked)}
+          onEntities={(spans) => {
+            answer.change(entity.key, withPlaced(marked, spans));
+          }}
+          types={relationTypesFor(relation)}
+          triples={triples.value.triples}
+          onTriples={(next) => {
+            answer.change(relation.key, { kind: "triples", triples: next });
+          }}
+          snap={snapSetting(entity.fields, entity.settings)}
+          locale={i18n.language}
+          omitted={<MissingContent fields={item.missing} announced={announced} />}
+          notes={<SkippedNotes answers={[entities, triples]} item={item} />}
+          entity={part(entity, entities, "entities", relation.key)}
+          linkedNote={withheld ? linked : undefined}
+          relation={part(relation, triples, "relations")}
+        />
+        <ReasonOf
+          own={entities}
+          answer={answer}
+          fault={faults?.get(entity.key)}
+          readOnly={readOnly}
+        />
+        <ReasonOf
+          own={triples}
+          answer={answer}
+          fault={faults?.get(relation.key)}
+          readOnly={readOnly}
+        />
+      </MarkedBlock>
+    );
+  },
+  isDrawnTheSame<UnifiedBlockProps>(({ entity, relation }) => [entity, relation]),
+);

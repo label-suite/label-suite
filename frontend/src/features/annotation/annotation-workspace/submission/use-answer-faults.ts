@@ -19,8 +19,12 @@ import type { AnswerWrite } from "./unsaved-answers";
 /** What was wrong when a button was pressed. */
 interface Marked {
   action: AnswerWrite;
-  /** The output types that were wrong and have not been put right since. */
-  keys: ReadonlySet<string>;
+  /**
+   * What was wrong with which output type and has not been put right since. A
+   * reason that is missing only because 「無法判定」 was ticked afterwards is not
+   * among it: he has not had the time to write it.
+   */
+  faults: ReadonlySet<string>;
   /** What the platform refused, with the answer it refused; the browser finds nothing wrong with it. */
   refused: readonly { error: AnswerError; output: StoredOutput | undefined }[];
 }
@@ -58,6 +62,10 @@ interface FaultOptions {
   area: RefObject<HTMLElement | null>;
 }
 
+/** Names a fault of an output type, wherever in its value it is. */
+const nameOf = (error: AnswerError, outputs: readonly OutputType[]) =>
+  `${outputs[indexOf(error)]?.key ?? ""} ${error.code}`;
+
 const indexOf = ({ field }: AnswerError) => Number(/^outputs\.(\d+)/.exec(field)?.[1] ?? -1);
 
 /** The sentence that stands where a pair's texts would be, or in the place of all answers. */
@@ -88,12 +96,13 @@ export function useAnswerFaults(options: FaultOptions): AnswerFaults {
 
   const errors = useMemo(() => {
     if (marked === null) return [];
-    const isMarked = (error: AnswerError) => marked.keys.has(outputs[indexOf(error)]?.key ?? "");
     const refused = marked.refused.filter(({ error, output }) =>
       sameValue(content[indexOf(error)], output),
     );
     return [
-      ...checkSentAnswer(content, outputs, item, marked.action).filter(isMarked),
+      ...checkSentAnswer(content, outputs, item, marked.action).filter((error) =>
+        marked.faults.has(nameOf(error, outputs)),
+      ),
       ...refused.map(({ error }) => error),
     ];
   }, [marked, content, outputs, item]);
@@ -103,15 +112,19 @@ export function useAnswerFaults(options: FaultOptions): AnswerFaults {
   );
 
   // What was put right is not marked again before the next press.
-  if (marked !== null && [...marked.keys].some((key) => !faults.has(key))) {
+  const left = new Set(errors.map((error) => nameOf(error, outputs)));
+  if (marked !== null && [...marked.faults].some((fault) => !left.has(fault))) {
     const refused = marked.refused.filter(({ error }) => errors.includes(error));
-    setMarked({ ...marked, keys: new Set(faults.keys()), refused });
+    setMarked({ ...marked, faults: left, refused });
   }
 
   useLayoutEffect(() => {
     if (press.count > 0) focusFault(area.current, press.isWholeItem);
   }, [press, area]);
 
+  /** The faults of output types; one of the whole item is told by the page itself. */
+  const namesOf = (found: readonly AnswerError[]) =>
+    new Set(found.filter((error) => indexOf(error) >= 0).map((error) => nameOf(error, outputs)));
   const mark = (next: Marked, isWholeItem: boolean) => {
     setMarked(next);
     setPress(({ count }) => ({ count: count + 1, isWholeItem }));
@@ -126,13 +139,12 @@ export function useAnswerFaults(options: FaultOptions): AnswerFaults {
       }
       const words = faultsOf(found, outputs, answers, item, t);
       const isWholeItem = found.some(({ code }) => code === "input_missing");
-      mark({ action, keys: new Set(words.keys()), refused: [] }, isWholeItem);
+      mark({ action, faults: namesOf(found), refused: [] }, isWholeItem);
       return noticeOfFaults(found, words, item, t);
     },
     refuse: (action, sent, found) => {
       const refused = found.map((error) => ({ error, output: sent[indexOf(error)] }));
-      const keys = found.map((error) => outputs[indexOf(error)]?.key).filter((key) => key != null);
-      mark({ action, keys: new Set(keys), refused }, false);
+      mark({ action, faults: namesOf(found), refused }, false);
     },
   };
 }

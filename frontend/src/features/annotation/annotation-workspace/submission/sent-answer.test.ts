@@ -166,3 +166,44 @@ it("writes tens of thousands of relations at once", () => {
   expect(value).toMatchObject({ triples: { length: count } });
   expect(performance.now() - begun).toBeLessThan(2_000);
 });
+
+describe("一種改了，別種不重做", () => {
+  const outputs = [ENTITY, RELATION, FREE_TEXT];
+  const at = { segment: null, start: 0, end: 3 };
+  const place = { text: "台積電", position: at };
+
+  /** An answer with a relation of an entity, and what its text is by now. */
+  function answersWith(text: string, base: readonly OutputAnswer[], label = "ORG"): OutputAnswer[] {
+    return base.map((each): OutputAnswer => {
+      if (each.key === FREE_TEXT.key) return { ...each, value: { kind: "text", text } };
+      if (each.key !== ENTITY.key || label === "ORG") return each;
+      return { ...each, value: { kind: "spans", spans: [{ ...at, label }] } };
+    });
+  }
+  const base = blank(outputs).map((each): OutputAnswer => {
+    if (each.key === ENTITY.key)
+      return { ...each, value: { kind: "spans", spans: [{ ...at, label: "ORG" }] } };
+    if (each.key !== RELATION.key) return each;
+    return {
+      ...each,
+      value: { kind: "triples", triples: [{ e1: place, rel: place, e2: place, type: null }] },
+    };
+  });
+
+  it("gives back the very same part for what was not changed", () => {
+    const [entities, relations, text] = sentAnswer(answersWith("a", base), outputs, item);
+    const after = sentAnswer(answersWith("b", base), outputs, item);
+
+    expect(after[0]).toBe(entities);
+    expect(after[1]).toBe(relations);
+    expect(after[2]).not.toBe(text);
+    expect(after[2]?.value).toEqual({ text: "b" });
+  });
+
+  it("writes the relations again when the entities they speak of have changed", () => {
+    sentAnswer(answersWith("a", base), outputs, item);
+    const after = sentAnswer(answersWith("a", base, "PER"), outputs, item);
+
+    expect(after[1]?.value).toMatchObject({ triples: [{ subject: { label: "PER" } }] });
+  });
+});

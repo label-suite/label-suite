@@ -4,7 +4,12 @@
  * as well, so an answer that is opened and left alone is never a change.
  */
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
-import { placedSpans, toStored, type StoredValue } from "../answering/answer-values";
+import {
+  placedSpans,
+  toStored,
+  type AnswerValue,
+  type StoredValue,
+} from "../answering/answer-values";
 import { contextOf } from "../answering/output-rules";
 import type { OutputAnswer } from "../answering/use-item-answer";
 import type { StoredOutput } from "./stored-answer";
@@ -34,6 +39,44 @@ function filled(value: StoredValue | null): StoredValue | null {
   return Object.values(value).some((each: string | unknown[]) => each.length > 0) ? value : null;
 }
 
+/** An output as it was written last, and what it was written from. */
+interface Written {
+  output: OutputType;
+  item: AnswerItem;
+  /** The answer of the output type its entities come from. */
+  marked: AnswerValue | undefined;
+  sent: StoredOutput;
+}
+
+/**
+ * What was written of each answer. A change of one output type leaves the
+ * others the very same objects, and one of them may hold tens of thousands of
+ * relations: it is neither written nor compared again.
+ */
+const written = new WeakMap<OutputAnswer, Written>();
+
+function outputAsSent(
+  output: OutputType,
+  item: AnswerItem,
+  answer: OutputAnswer,
+  marked: AnswerValue | undefined,
+): StoredOutput {
+  const before = written.get(answer);
+  if (before?.output === output && before.item === item && before.marked === marked)
+    return before.sent;
+  const { value, bypassed, withheld, bypassReason } = answer;
+  const entities = marked?.kind === "spans" ? placedSpans(marked) : [];
+  const isEmpty = bypassed || withheld;
+  const sent = {
+    outputType: output.key,
+    value: isEmpty ? null : filled(toStored(value, contextOf(output, item, entities))),
+    bypassed,
+    bypassReason,
+  };
+  written.set(answer, { output, item, marked, sent });
+  return sent;
+}
+
 /**
  * The answer as it is sent: every output type in the settings' order, the ones
  * that are not answered with null.
@@ -51,16 +94,7 @@ export function sentAnswer(
   const sent = outputs.map((output): StoredOutput => {
     const answer = own.get(output.key);
     if (answer === undefined) throw new Error("an output type without an answer");
-    const { value, bypassed, withheld, bypassReason } = answer;
-    const marked = own.get(output.entitySource ?? "")?.value;
-    const entities = marked?.kind === "spans" ? placedSpans(marked) : [];
-    return {
-      outputType: output.key,
-      value:
-        bypassed || withheld ? null : filled(toStored(value, contextOf(output, item, entities))),
-      bypassed,
-      bypassReason,
-    };
+    return outputAsSent(output, item, answer, own.get(output.entitySource ?? "")?.value);
   });
   return linkedAnswer(sent, outputs);
 }

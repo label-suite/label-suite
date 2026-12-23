@@ -9,232 +9,19 @@
 import { textLength } from "@/components/answer-controls/text-positions";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
-import {
-  cutter,
-  type AnswerKind,
-  type StoredPart,
-  type StoredRelation,
-  type StoredValue,
-} from "../answering/answer-values";
 import { controlOf } from "../answering/output-controls";
 import { rulesOf } from "../answering/output-rules";
-import type { OutputRules } from "../answering/read-prefill";
+import { entriesOf, entryErrors, type AnswerError } from "./entry-faults";
 import { linkedAnswer } from "./sent-answer";
 import type { StoredOutput } from "./stored-answer";
+
+export type { AnswerError, AnswerErrorCode } from "./entry-faults";
 
 /** The most characters of the reason for 「無法判定」 (§「無法判定」 第 15 條). */
 export const BYPASS_REASON_MAX_LENGTH = 500;
 
-/** What can be wrong; the meaning of each is in the API contract. */
-export type AnswerErrorCode =
-  | "settings_incomplete"
-  | "invalid_shape"
-  | "duplicate"
-  | "required"
-  | "bypass_not_allowed"
-  | "bypass_reason_required"
-  | "unknown_option"
-  | "too_many"
-  | "out_of_range"
-  | "too_long"
-  | "segment_missing"
-  | "out_of_text"
-  | "text_mismatch"
-  | "overlap"
-  | "input_missing"
-  | "not_answerable_yet";
-
-/** One thing that is wrong. */
-export interface AnswerError {
-  /** Where, in the key names of the request and counting from 0, like `outputs.1.value.spans.0`. */
-  field: string;
-  /** What is wrong. */
-  code: AnswerErrorCode;
-}
-
 /** What is done with the answer; a draft may have parts that are not answered. */
 export type AnswerAction = "draft" | "submission";
-
-/** What is wrong with one entry of a value: its place in the list, and the code. */
-type Fault = readonly [index: number, code: AnswerErrorCode];
-
-/** A value's entries, each with how it is told from another and what is wrong with it alone. */
-interface Entries {
-  /** The key of the list in the value. */
-  name: string;
-  /** What makes each entry the same as another; null for one with a wrong shape. */
-  keys: readonly (string | null)[];
-  /** What is wrong with the entries that `sound` says yes to. */
-  faults: (sound: (index: number) => boolean) => Fault[];
-}
-
-/** Whether the keys of a place do not fit together, or it has no text, or not the place it needs. */
-function isMisshapen({ text, start, end }: StoredPart, needsPlace = false): boolean {
-  if (text === "" || (start === undefined) !== (end === undefined)) return true;
-  if (needsPlace && start === undefined) return true;
-  return start !== undefined && end !== undefined && (start < 0 || start >= end);
-}
-
-/** What tells where a piece is: its place, or its words when it has none. */
-function placeKey({ text, start, end, segment, utterance }: StoredPart): unknown[] {
-  const where = [segment ?? null, utterance ?? null];
-  return start === undefined ? [...where, text] : [...where, start, end];
-}
-
-/** Says what is wrong with a piece's place; each text is measured and taken apart once. */
-function placeChecker(rules: OutputRules): (part: StoredPart) => AnswerErrorCode | null {
-  const lengths = rules.texts.map(textLength);
-  const cut = cutter(rules);
-  return ({ text, start, end, segment, utterance }) => {
-    if (utterance !== undefined) return "segment_missing";
-    if (start === undefined || end === undefined) return null;
-    const length = lengths[segment ?? 0];
-    if ((segment !== undefined) !== rules.isPair || length === undefined) return "segment_missing";
-    if (end > length) return "out_of_text";
-    return cut({ segment: segment ?? null, start, end }) === text ? null : "text_mismatch";
-  };
-}
-
-/** Names every range that begins before an earlier one of its text has ended. */
-function overlaps(
-  spans: readonly (StoredPart & { label: string })[],
-  placed: readonly number[],
-): Fault[] {
-  const inOrder = placed
-    .flatMap((index) => {
-      const { segment = 0, start = 0, end = 0 } = spans[index] ?? {};
-      return [{ index, segment, start, end }];
-    })
-    .sort((a, b) => a.segment - b.segment || a.start - b.start || a.index - b.index);
-  const faults: Fault[] = [];
-  let [at, reach] = [-1, 0];
-  for (const { index, segment, start, end } of inOrder) {
-    if (segment !== at) [at, reach] = [segment, 0];
-    if (start < reach) faults.push([index, "overlap"]);
-    reach = Math.max(reach, end);
-  }
-  return faults;
-}
-
-function pathEntries(paths: readonly string[][], kind: AnswerKind, rules: OutputRules): Entries {
-  const options = new Set(
-    (kind === "tree"
-      ? rules.nodes.map(({ path }) => path)
-      : rules.labels.map((name) => [name])
-    ).map((path) => JSON.stringify(path)),
-  );
-  const keys = paths.map((path) => JSON.stringify(path));
-  return {
-    name: "paths",
-    keys,
-    faults: (sound) =>
-      keys.flatMap((key, index): Fault[] =>
-        sound(index) && !options.has(key) ? [[index, "unknown_option"]] : [],
-      ),
-  };
-}
-
-function scoreEntries(
-  scores: readonly { dimension: string; value: number }[],
-  { dimensions }: OutputRules,
-): Entries {
-  const ranges = new Map(dimensions.map((each) => [each.name, each]));
-  return {
-    name: "scores",
-    keys: scores.map(({ dimension }) => dimension),
-    faults: (sound) =>
-      scores.flatMap(({ dimension, value }, index): Fault[] => {
-        if (!sound(index)) return [];
-        const range = ranges.get(dimension);
-        if (range === undefined) return [[index, "unknown_option"]];
-        return range.min <= value && value <= range.max ? [] : [[index, "out_of_range"]];
-      }),
-  };
-}
-
-function spanEntries(
-  spans: readonly (StoredPart & { label: string })[],
-  rules: OutputRules,
-  needsPlace: boolean,
-): Entries {
-  const labels = new Set(rules.labels);
-  return {
-    name: "spans",
-    keys: spans.map((span) =>
-      isMisshapen(span, needsPlace) ? null : JSON.stringify([placeKey(span), span.label]),
-    ),
-    faults: (sound) => {
-      const wrongPlace = placeChecker(rules);
-      const faults: Fault[] = [];
-      const placed: number[] = [];
-      spans.forEach((span, index) => {
-        if (!sound(index)) return;
-        if (!labels.has(span.label)) faults.push([index, "unknown_option"]);
-        const wrong = wrongPlace(span);
-        if (wrong !== null) faults.push([index, wrong]);
-        else if (span.start !== undefined) placed.push(index);
-      });
-      return rules.allowsOverlap ? faults : [...faults, ...overlaps(spans, placed)];
-    },
-  };
-}
-
-/** The ends need not be entities of the answer; their labels are only shown. */
-function tripleEntries(triples: readonly StoredRelation[], rules: OutputRules): Entries {
-  const types = new Set(rules.relationTypes);
-  return {
-    name: "triples",
-    keys: triples.map(({ subject, relation, object, type }) =>
-      [subject, relation, object].some((part) => isMisshapen(part))
-        ? null
-        : JSON.stringify([placeKey(subject), placeKey(relation), type ?? null, placeKey(object)]),
-    ),
-    faults: (sound) => {
-      const wrongPlace = placeChecker(rules);
-      return triples.flatMap(({ subject, relation, object, type }, index): Fault[] => {
-        if (!sound(index)) return [];
-        const unknown: Fault[] =
-          type === undefined || types.has(type) ? [] : [[index, "unknown_option"]];
-        const wrong = [subject, relation, object].flatMap((part): Fault[] => {
-          const code = wrongPlace(part);
-          return code === null ? [] : [[index, code]];
-        });
-        return [...unknown, ...wrong];
-      });
-    },
-  };
-}
-
-/** The value's entries; null when it does not have the shape of its output type. */
-function entriesOf(
-  value: Exclude<StoredValue, { text: string }>,
-  kind: AnswerKind,
-  rules: OutputRules,
-  needsPlace: boolean,
-): Entries | null {
-  if ("paths" in value)
-    return kind === "choice" || kind === "tree" ? pathEntries(value.paths, kind, rules) : null;
-  if ("scores" in value) return kind === "scores" ? scoreEntries(value.scores, rules) : null;
-  if ("spans" in value)
-    return kind === "spans" ? spanEntries(value.spans, rules, needsPlace) : null;
-  return kind === "triples" ? tripleEntries(value.triples, rules) : null;
-}
-
-/** What is wrong with the entries: shapes and doubles first, and the rest of those that have none. */
-function entryErrors(where: string, { name, keys, faults }: Entries): AnswerError[] {
-  const at = (index: number) => `${where}.value.${name}.${String(index)}`;
-  const seen = new Set<string>();
-  const flawed = new Map<number, AnswerErrorCode>();
-  keys.forEach((key, index) => {
-    if (key === null) flawed.set(index, "invalid_shape");
-    else if (seen.has(key)) flawed.set(index, "duplicate");
-    else seen.add(key);
-  });
-  return [...flawed, ...faults((index) => !flawed.has(index))].map(([index, code]) => ({
-    field: at(index),
-    code,
-  }));
-}
 
 /** One output of the answer with what it is checked against. */
 interface Judged {
@@ -292,7 +79,25 @@ function bypassErrors({ where, sent, asked, action }: Judged): AnswerError[] {
   return errors;
 }
 
+/** What was found of an output, and what it was judged by. */
+const found = new WeakMap<StoredOutput, { judged: Judged; errors: AnswerError[] }>();
+
+/** Judges an output; one that is the very same object as before is not looked at again. */
 function outputErrors(judged: Judged): AnswerError[] {
+  const before = found.get(judged.sent);
+  if (
+    before?.judged.where === judged.where &&
+    before.judged.asked === judged.asked &&
+    before.judged.item === judged.item &&
+    before.judged.action === judged.action
+  )
+    return before.errors;
+  const errors = judgedAnew(judged);
+  found.set(judged.sent, { judged, errors });
+  return errors;
+}
+
+function judgedAnew(judged: Judged): AnswerError[] {
   const { where, sent, asked, item, action } = judged;
   const isBegun =
     sent.value !== null &&

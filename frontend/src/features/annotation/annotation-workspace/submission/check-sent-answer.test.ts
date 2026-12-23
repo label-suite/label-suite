@@ -155,3 +155,31 @@ it("a value of another output type's shape is not looked at any further", () => 
     expected,
   );
 });
+
+it("does not look again at a part that has not changed, wherever it is judged the same way", () => {
+  const item = answerItem([input("t", "字字字")], []);
+  let looked = 0;
+  const span = { label: "PER", text: "字", start: 0, end: 1 };
+  const spans = new Proxy([span], {
+    get: (target, key, receiver) => {
+      if (key === "0") looked += 1;
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  });
+  const kept = { outputType: SEQUENCE.key, value: { spans }, bypassed: false, bypassReason: "" };
+  const label = (name: string) => ({
+    outputType: SINGLE.key,
+    value: { paths: [[name]] },
+    bypassed: false,
+    bypassReason: "",
+  });
+  const outputs = [SEQUENCE, SINGLE];
+  expect(checkSentAnswer([kept, label("positive")], outputs, item, "submission")).toEqual([]);
+  const before = looked;
+
+  expect(checkSentAnswer([kept, label("CANARY-x")], outputs, item, "submission")).toEqual([
+    { field: "outputs.1.value.paths.0", code: "unknown_option" },
+  ]);
+  expect(before).toBeGreaterThan(0);
+  expect(looked).toBe(before);
+});

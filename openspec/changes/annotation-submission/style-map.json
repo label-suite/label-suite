@@ -10,10 +10,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('單選標籤') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤( [0-9a-f]+)?（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -27,7 +27,7 @@
         {
           "name": "儲存狀態",
           "prototype": "#wsAutosaveLabel",
-          "frontend": "[data-testid=ws-save-status]",
+          "frontend": "[data-testid=ws-autosave-status] > span >> nth=1",
           "exceptions": [
             {
               "id": "E1",
@@ -84,10 +84,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('單選標籤') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤( [0-9a-f]+)?（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -96,7 +96,7 @@
         {
           "name": "儲存狀態（手機）",
           "prototype": "#wsAutosaveLabel",
-          "frontend": "[data-testid=ws-save-status]",
+          "frontend": "[data-testid=ws-autosave-status] > span >> nth=1",
           "exceptions": [
             {
               "id": "E1",
@@ -161,10 +161,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('單選標籤') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤( [0-9a-f]+)?（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           },
           {
             "click": "[data-testid=bypass-toggle] >> nth=0"
@@ -208,6 +208,15 @@
                   "dark": "rgb(22 22 31)"
                 }
               }
+            },
+            {
+              "id": "W4",
+              "properties": {
+                "border-color": {
+                  "light": "rgb(185 28 28)",
+                  "dark": "rgb(248 113 113)"
+                }
+              }
             }
           ]
         },
@@ -249,10 +258,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('四種輸出類型') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 四種輸出類型( [0-9a-f]+)?（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           },
           {
             "click": "[data-testid=bypass-toggle] >> nth=1"
@@ -283,10 +292,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('四種輸出類型') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 四種輸出類型( [0-9a-f]+)?（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           },
           {
             "click": "[data-testid=ws-submit-btn]"
@@ -298,7 +307,7 @@
         {
           "name": "沒完成的區塊",
           "prototype": "[data-testid=ws-output-panel-single_label]",
-          "frontend": "[data-testid=ws-output-block][data-invalid] >> nth=0",
+          "frontend": "[data-testid=ws-output-block][data-fault] >> nth=0",
           "exceptions": [
             {
               "id": "W2",
