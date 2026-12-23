@@ -282,5 +282,5 @@
 ## Workflow follow-up
 
 - `acceptance-verifier` 寫 `acceptance.md`，03-02-S254 記「部分驗證」，交給 #1338、#1279、#778、#1228、#1258；#778 的移交另含「換檔後預標記和標記設定對不上時怎麼顯示」（clarification Q4）。
-- `ops` 歸檔時回寫 `docs/specs/03-task-management/index.mdx` 與 `docs/specs/05-dataset/index.mdx` 的實作進度、結清 `scenario-ledger.json`，並替「待維護者確認」的 W2 到 W4、W6、W9 到 W12、W14 開確認單。
+- `ops` 歸檔時回寫 `docs/specs/03-task-management/index.mdx` 與 `docs/specs/05-dataset/index.mdx` 的實作進度、結清 `scenario-ledger.json`，並替「待維護者確認」的 W2 到 W4、W6、W9 到 W12、W14、W16 開確認單。
 - `acceptance.md` 的未決事項要列：平台以自己數的總筆數拒絕抽樣筆數（`samplingValue` 的 `out_of_range`）時，回應沒有那個筆數，畫面仍寫這一頁算的總筆數；要改得先改契約（主 session 2026-12-23：本單照現況）。

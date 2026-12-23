@@ -28,7 +28,7 @@ const B = { id: "b", columns: ["text", "note", "label"] };
 const ALL = { text: "public", note: "other", label: "answer" } as const;
 
 describe("classifying columns", () => {
-  it("[03-02-S231] 新欄位都是未分類: a file nobody touched has no kind and no review", () => {
+  it("新欄位都是未分類: a file nobody touched has no kind and no review", () => {
     const file = fileClassification(BLANK_CLASSIFICATION, "a");
 
     expect(file.kinds.size).toBe(0);

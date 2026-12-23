@@ -5,7 +5,11 @@ import type { TaskDatasetFileData } from "@/api/generated/label-suite.schemas";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { FILE_LINE, FULL_NAME_ON_PHONE, formatBytes } from "../../../task-new/dataset/file-line";
+import {
+  FILE_LINE,
+  FULL_NAME_WHEN_STACKED,
+  formatBytes,
+} from "../../../task-new/dataset/file-line";
 
 /** Props of {@link ImportedFileRow}. */
 export interface ImportedFileRowProps {
@@ -36,7 +40,7 @@ export function ImportedFileRow({ file, onRemove }: ImportedFileRowProps) {
           title={file.name}
           className={cn(
             "min-w-0 text-(length:--text-caption) font-medium text-foreground",
-            FULL_NAME_ON_PHONE,
+            FULL_NAME_WHEN_STACKED,
           )}
         >
           {file.name}

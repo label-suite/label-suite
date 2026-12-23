@@ -43,6 +43,7 @@ test.describe.configure({ timeout: 120_000 });
 const DESKTOP = { width: 1440, height: 900 };
 const TABLET = { width: 768, height: 1024 };
 const PHONE = { width: 390, height: 844 };
+const ORDINARY = "feedback_2026-12-20.json";
 const LONG = `${"很長的檔名".repeat(12)}.json`;
 
 test.afterEach(async ({ page }) => {
@@ -76,12 +77,12 @@ async function leader(page: Page): Promise<TestTask> {
   return createDatasetTask(page, SINGLE_OUTPUT, messages(100, "原本"), {}, LONG);
 }
 
-test("資料集與欄位預覽（編輯）: the area above the rows, the imported row neutral, names whole on a phone", async ({
+test("資料集與欄位預覽（編輯）: the area above the rows, the imported row neutral, names whole at 768 and on a phone", async ({
   page,
 }) => {
   const task = await leader(page);
   await editDataset(page, task);
-  await addFiles(page, datasetFile("new.json", messages(20, "新")));
+  await addFiles(page, datasetFile(ORDINARY, messages(20, "新")));
   const zone = page.getByTestId("dataset-drop-zone");
   const imported = importedFile(page, LONG);
   const added = page.getByTestId("dataset-file-row");
@@ -104,7 +105,10 @@ test("資料集與欄位預覽（編輯）: the area above the rows, the importe
       await boxOf(imported),
     ];
     expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
-    if (viewport === PHONE) {
+    if (viewport !== DESKTOP) {
+      // Beside the size a name would keep one letter at 768 (ui-design W16).
+      const ordinary = added.getByText(ORDINARY, { exact: true });
+      expect(await ordinary.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       expect(sizeBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 0.5);
       expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     } else {

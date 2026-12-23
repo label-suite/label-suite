@@ -124,4 +124,4 @@
 ### 裁定與待決
 
 - [#1200 的十九題決定](https://github.com/label-suite/label-suite/issues/1200)（2026-12-23，主 session 依維護者 2026-12-22 的授權），回答 `system-analysis.md` 待決 1 到 18；第 19 題留給維護者，不擋本單。
-- `clarification.md` 的 Q1 到 Q9 與 P1 到 P11。畫面差異裡依授權採用的（W2 到 W4、W6、W9 到 W12、W14）列在 `ui-design.md` §待維護者確認，歸檔時開確認單。
+- `clarification.md` 的 Q1 到 Q9 與 P1 到 P11。畫面差異裡依授權採用的（W2 到 W4、W6、W9 到 W12、W14、W16）列在 `ui-design.md` §待維護者確認，歸檔時開確認單。
