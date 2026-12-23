@@ -137,16 +137,10 @@
       "note": "Both layers verify the Then on the plain line; e2e owns it because only a browser applies user-select, which the error toast root sets to none, so the selected text inside a toast can only be checked there (error-trace-id #941)."
     },
     {
-      "id": "07-02-S36",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. Taken over by #1279, the first part of #777."
-    },
-    {
       "id": "07-02-S64",
-      "status": "moved",
+      "status": "partial",
       "issue": 782,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. #1279 verifies the annotate label; the rest is settled by whichever of #1351 and #782 lands last, recorded against #782."
+      "note": "The annotation-workspace-open change (#1279) verifies the label Annotate on the real workspace (annotation-workspace-tabs.spec.ts); the other labels are settled by whichever of #1351 and #782 lands last, recorded against #782."
     },
     {
       "id": "01-05-S33",
@@ -891,12 +885,6 @@
       "status": "moved",
       "issue": 1229,
       "note": "Judging writes by the active role needs real workspace review writes; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
-    },
-    {
-      "id": "06-02-S46",
-      "status": "moved",
-      "issue": 1279,
-      "note": "URL parameters granting no identity needs the real annotation workspace; moved out of the role-settings change (#729), maintainer ruling 2026-12-08. Taken over by #1279, the first part of #777."
     },
     {
       "id": "06-02-S14",
@@ -2534,9 +2522,9 @@
     },
     {
       "id": "04-02-S313",
-      "status": "moved",
+      "status": "partial",
       "issue": 1350,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1279 verifies the annotator and #1228 the reviewer; #1350 completes it with the leader who settles an exception."
+      "note": "The annotation-workspace-open change (#1279) verifies (1) and (4) for the annotator, while (2) and (3) are not found on its endpoints (test_annotation_workspace_isolation.py); the reviewer goes to #1228 and the leader who settles an exception to #1350."
     },
     {
       "id": "04-02-S314",
@@ -2693,12 +2681,6 @@
       "status": "moved",
       "issue": 1229,
       "note": "Added by a spec change (#1231); no test yet. #1229 builds submitting a review and the finalized card."
-    },
-    {
-      "id": "07-01-S50",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Handed over by the sidebar change (#720); the previous and next shortcuts exist only once #1279 (first part of #777) builds the workspace."
     },
     {
       "id": "07-01-S51",
@@ -3109,16 +3091,10 @@
       "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its threshold row."
     },
     {
-      "id": "04-01-S213",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that Quick Resume aims at the last item of round 2, not of round 1 (test_annotator_work.py); arriving in the workspace goes to #1279."
-    },
-    {
       "id": "07-01-S104",
       "status": "partial",
       "issue": 1228,
-      "note": "The annotation-list-shell change (#773) verifies (1), (3) and (5) from the annotation list (sidebar-task-roles.spec.ts); (2) in the workspace goes to #1279 and (4), the reviewer in the workspace, to #1228."
+      "note": "The annotation-list-shell change (#773) verifies (1), (3) and (5) from the list, and the annotation-workspace-open change (#1279) verifies (2) from the workspace (annotation-workspace-tabs.spec.ts); (4), the reviewer in the workspace, goes to #1228."
     },
     {
       "id": "02-01-S111",
@@ -3337,30 +3313,6 @@
       "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
-      "id": "04-02-S08",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S11",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S16",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S27",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
       "id": "04-02-S39",
       "status": "moved",
       "issue": 1280,
@@ -3385,34 +3337,10 @@
       "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
     },
     {
-      "id": "04-02-S374",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S375",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S376",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S377",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
       "id": "04-02-S378",
-      "status": "moved",
+      "status": "partial",
       "issue": 1280,
-      "note": "Added by a spec change (#1281); no test yet. #1279 shows the text of the guidelines and #1280 their files; #1280 settles the row."
+      "note": "The annotation-workspace-open change (#1279) verifies the text of the guidelines (test_annotation_workspace_frame.py); #1280 adds their files and settles the row."
     },
     {
       "id": "04-02-S380",
@@ -3449,12 +3377,6 @@
       "status": "moved",
       "issue": 1228,
       "note": "Added by a spec change (#1281); no test yet. #1228 is the first change that opens a review unit."
-    },
-    {
-      "id": "07-02-S86",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
     },
     {
       "id": "04-02-S10",
@@ -3524,27 +3446,27 @@
     },
     {
       "id": "04-02-S05",
-      "status": "moved",
+      "status": "partial",
       "issue": 1317,
-      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the message and that no default control appears; the blocked submission waits for #1317."
+      "note": "The annotation-workspace-open change (#1279) verifies the message and that no default control appears (question-card.test.tsx); the blocked submission goes to #1317."
     },
     {
       "id": "04-02-S29",
-      "status": "moved",
+      "status": "partial",
       "issue": 1317,
-      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the previous and next shortcuts; saving and submitting wait for #1317."
+      "note": "The annotation-workspace-open change (#1279) verifies the previous and next shortcuts (use-sample-shortcuts.test.tsx, annotation-workspace-move.spec.ts); saving and submitting go to #1317."
     },
     {
       "id": "04-02-S45",
-      "status": "moved",
+      "status": "partial",
       "issue": 1228,
-      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the annotator; the reviewer waits for #1228."
+      "note": "The annotation-workspace-open change (#1279) verifies the annotator (annotation-workspace-page.test.tsx); the reviewer goes to #1228."
     },
     {
       "id": "05-03-S22",
       "status": "partial",
-      "issue": 1279,
-      "note": "The dataset-import change (#1199) verifies the platform half: the task, the lists, the settings, the source and the status hold no answer for an annotator. Assignments and items wait for #1279 (split off #777, #1281); the answer to a submission waits for #1317."
+      "issue": 1317,
+      "note": "The dataset-import change (#1199) verifies the platform half, and the annotation-workspace-open change (#1279) the assignments and items (test_annotation_workspace_isolation.py); the answer to a submission goes to #1317."
     },
     {
       "id": "07-03-S02",
@@ -3562,7 +3484,7 @@
       "id": "04-01-S22",
       "status": "partial",
       "issue": 1338,
-      "note": "The annotation-list-shell change (#773) verifies that both links to the workspace carry the four view values (annotation-address.test.ts); the filter and search controls go to #1338, and arriving in the one workspace tab goes to #1279."
+      "note": "The annotation-list-shell change (#773) verifies the links and the annotation-workspace-open change (#1279) the arrival with the four values in one tab (annotation-workspace-return.spec.ts); the filter and search controls go to #1338."
     },
     {
       "id": "04-02-S119",
@@ -4783,60 +4705,6 @@
       "note": "The annotation-list-shell change (#773) verifies that a holder of both roles gets the same annotator numbers in all three places and none as a reviewer (test_annotation_tasks.py); comparing the two pages goes to #736."
     },
     {
-      "id": "04-01-S04",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the link aims at the item the server names (annotation-list.spec.ts); arriving in the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S18",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the address back to the list carries the task, role and stage (annotation-address.test.ts); the click on the second breadcrumb in the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S23",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the returned address restores the page, page size and filter (annotation-list-page.test.tsx); returning from the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S24",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the three ways back share one address builder (annotation-address.test.ts); taking them from the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S37",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the priority picks the fourth item, as the page says (test_annotator_work.py); arriving in the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S38",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the target is the saved item when none is pending (test_annotator_work.py); arriving in the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S39",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the target is the annotator's own last item when all are submitted (test_annotator_work.py); arriving in the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S51",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the scroll position survives a change of tabs (annotation-list.spec.ts); returning from the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S52",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the address back keeps both identities (annotation-address.test.ts); returning from the workspace goes to #1279."
-    },
-    {
       "id": "04-01-S40",
       "status": "partial",
       "issue": 771,
@@ -4846,6 +4714,12 @@
       "id": "04-01-S14",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because a real server refuses the unknown task and the browser shows its code with the way back; the frontend test checks the same with MSW."
+    },
+    {
+      "id": "04-02-S01",
+      "status": "partial",
+      "issue": 778,
+      "note": "The annotation-workspace-open change (#1279) verifies the three columns side by side without a page header (annotation-workspace-open.spec.ts); the answer controls in the middle column go to #778."
     }
   ]
 }
