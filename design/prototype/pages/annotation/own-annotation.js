@@ -2,7 +2,7 @@
  * 審核員自己也被指派標記同一筆、還沒送出時，那一筆的審核單位先不能看、不能審
  * （規格 04-01 §自己還沒送出標記的那幾筆 第 89～94 條，04-02 §進不來的時候：導回清單 第 10、11 條）。
  *
- * 標記清單與標記工作區共用這一份判定與字面。annotation-workspace.data.js 也給凍結的新增任務頁用，
+ * 標記清單、標記工作區與任務詳情（規格 03-03 Q102、Q103）共用這一份判定與字面。annotation-workspace.data.js 也給凍結的新增任務頁用，
  * 所以規則不寫在那裡：這支檔案載入後，換掉它對外的兩個「可處理的單位」函式。
  * 必須在 annotation-workspace.data.js 之後載入。
  *
@@ -22,9 +22,11 @@
   };
   function labels(lang) { return LABELS[lang] || LABELS.zh; }
 
+  function isAssigned(sampleId) { return assignedToSelf.indexOf(String(sampleId)) >= 0; }
+
   /* 只存草稿也算還沒送出；送出之後就照常。 */
   function isPending(taskId, runType, sampleId, viewerId) {
-    return assignedToSelf.indexOf(String(sampleId)) >= 0 &&
+    return isAssigned(sampleId) &&
       !data.isSampleSubmitted(taskId, 'annotator', runType, sampleId, { annotatorId: viewerId });
   }
 
@@ -59,6 +61,7 @@
 
   global.LabelSuiteOwnAnnotation = {
     labels: labels,
+    isAssigned: isAssigned,
     isPending: isPending,
     noActionableLabels: noActionableLabels,
     demoQuery: demoQuery,
