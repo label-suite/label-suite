@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 
-import { isAccessLoss } from "@/api/api-error";
+import { classifyRejection } from "@/api/api-error";
 import type {
   TaskListItem,
   TaskListItemPage,
@@ -94,7 +94,7 @@ export interface ListAreaInputs {
 
 /** A read that failed for a reason other than access. */
 function failed(read: AreaRead<unknown>): boolean {
-  return read.isError && !isAccessLoss(read.error);
+  return read.isError && classifyRejection(read.error) !== "denied";
 }
 
 /** The answer is past the last page, or empty on a later page. */
