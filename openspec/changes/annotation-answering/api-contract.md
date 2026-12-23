@@ -105,14 +105,11 @@
   "itemCount": 10,
   "submittedCount": 4,
   "guidelineText": "先讀完整則評論，再判斷。",
-  "currentItem": { "datasetItemId": "e3f0c2a7-94d1-4b6e-a7f8-10c5d2b86f43", "position": 10 },
-  "guidelineId": "7a1d9e44-3c0b-4f7e-9d52-b8e6f1c02a93",
-  "guidelineFiles": [],
-  "guidelineConfirmationRequired": false
+  "currentItem": { "datasetItemId": "e3f0c2a7-94d1-4b6e-a7f8-10c5d2b86f43", "position": 10 }
 }
 ```
 
-最後三個欄位來自 #1280，本單不改。項目對時：`"itemNames": ["前提", ""]`，第二段的小標退回它的欄位名稱。設定不完整時：`"outputTypes": []`，其他欄位照常。
+項目對時：`"itemNames": ["前提", ""]`，第二段的小標退回它的欄位名稱。設定不完整時：`"outputTypes": []`，其他欄位照常。
 
 ### 欄位遮蔽
 
