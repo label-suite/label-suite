@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { CASES, LIMITS, judge, report } from "../measure-annotation-reads.mjs";
+import { CASES, LIMITS, ROUNDS, judge, report } from "../measure-annotation-reads.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../measure-annotation-reads.mjs", import.meta.url));
 
@@ -19,7 +19,9 @@ function problems(tier, change) {
   const measured = Object.fromEntries(
     Object.entries(CASES).map(([name, reads]) => [
       name,
-      reads.map((read) => ({ name: read.name, status: 200, seconds: 1, total: read.total })),
+      Array.from({ length: ROUNDS[tier] }).flatMap(() =>
+        reads.map((read) => ({ name: read.name, status: 200, seconds: 1, total: read.total })),
+      ),
     ]),
   );
   change?.(measured);
@@ -49,6 +51,20 @@ describe("judge", () => {
     );
   });
 
+  test("PostgreSQL is judged without statistics and with them", () => {
+    assert.equal(ROUNDS.production, 2);
+    const reads = CASES.tasks.length;
+
+    assert.deepEqual(
+      problems("production", (measured) => (measured.tasks[0].seconds = 60)),
+      ["tasks, limit 20: 60.00 s, limit 5 s"],
+    );
+    assert.deepEqual(
+      problems("production", (measured) => measured.tasks.splice(reads, 1)),
+      ["tasks, limit 20: measured 1 of 2 times"],
+    );
+  });
+
   test("the limit itself still passes", () => {
     assert.deepEqual(
       problems("production", (measured) => (measured.official[1].seconds = 5)),
@@ -59,7 +75,7 @@ describe("judge", () => {
   test("a number that is missing is a failure", () => {
     assert.deepEqual(
       problems("lite", (measured) => measured.official.splice(1, 1)),
-      ["official, card: not measured"],
+      ["official, card: measured 0 of 1 times"],
     );
     assert.deepEqual(
       problems("lite", (measured) => (measured.tasks[0].seconds = NaN)),

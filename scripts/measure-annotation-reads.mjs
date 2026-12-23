@@ -29,6 +29,11 @@ import { ROOT } from "./sample-tasks/transform.mjs";
 export const LIMITS = { lite: 10, production: 5 };
 
 const TIERS = { "docker-compose.yml": "lite", "docker-compose.prod.yml": "production" };
+/**
+ * How often every read is done. PostgreSQL has no statistics of rows that were just written, and
+ * may plan badly until it has: it is read once before it has any and once after.
+ */
+export const ROUNDS = { lite: 1, production: 2 };
 const PAGE = 100;
 const MINE = 200_000;
 /** Four of ten items are submitted and one of ten is a draft (annotation_volume.py). */
@@ -82,13 +87,19 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
   return cases.flatMap((name) =>
     CASES[name].flatMap((expected) => {
       const what = `${name}, ${expected.name}`;
-      const read = (measured[name] ?? []).find((one) => one.name === expected.name);
-      if (read === undefined || !Number.isFinite(read.seconds)) return [`${what}: not measured`];
-      if (read.status !== 200) return [`${what}: answered ${read.status}`];
-      if (read.total !== expected.total)
-        return [`${what}: ${read.total} rows, expected ${expected.total}`];
-      if (read.seconds > limit) return [`${what}: ${read.seconds.toFixed(2)} s, limit ${limit} s`];
-      return [];
+      const reads = (measured[name] ?? []).filter((one) => one.name === expected.name);
+      const found = reads.flatMap((read) => {
+        if (!Number.isFinite(read.seconds)) return [`${what}: not measured`];
+        if (read.status !== 200) return [`${what}: answered ${read.status}`];
+        if (read.total !== expected.total)
+          return [`${what}: ${read.total} rows, expected ${expected.total}`];
+        if (read.seconds > limit)
+          return [`${what}: ${read.seconds.toFixed(2)} s, limit ${limit} s`];
+        return [];
+      });
+      if (reads.length < ROUNDS[tier])
+        found.push(`${what}: measured ${reads.length} of ${ROUNDS[tier]} times`);
+      return found;
     }),
   );
 }
@@ -121,6 +132,12 @@ function load(stack, name, email) {
   return JSON.parse(output.trim().split("\n").at(-1));
 }
 
+/** Sends SQL to the database container as its owner. */
+function sql(stack, statements) {
+  const psql = 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"';
+  stack.compose(["exec", "-T", "db", "sh", "-c", psql], statements);
+}
+
 /** Starts the backend process anew and waits until it is healthy. */
 function restart(stack) {
   stack.compose(["restart", "backend"]);
@@ -129,7 +146,10 @@ function restart(stack) {
 
 async function readOnce(stack, headers, url) {
   const started = performance.now();
-  const response = await fetch(`${stack.base}${url}`, { headers });
+  // A kept connection would lead to the stack of the case before, which is gone.
+  const response = await fetch(`${stack.base}${url}`, {
+    headers: { ...headers, Connection: "close" },
+  });
   const body = await response.text();
   const seconds = (performance.now() - started) / 1_000;
   if (response.status !== 200) return { status: response.status, seconds };
@@ -139,17 +159,28 @@ async function readOnce(stack, headers, url) {
 
 async function measureCase(stack, name) {
   const headers = await stack.signIn();
+  const production = stack.tier === "production";
+  if (production) sql(stack, "ALTER SYSTEM SET autovacuum = off;\nSELECT pg_reload_conf();\n");
   const tasks = load(stack, name, stack.emailOf(stack.accounts));
   const reads = [];
+  await readAll(stack, name, headers, tasks, reads, production ? "none" : "-");
+  if (production) {
+    sql(stack, "ANALYZE;\n");
+    await readAll(stack, name, headers, tasks, reads, "yes");
+  }
+  return reads;
+}
+
+/** Does every read of a case once and adds the results to `reads`. */
+async function readAll(stack, name, headers, tasks, reads, statistics) {
   for (const { name: read, fresh, url } of CASES[name]) {
     if (fresh) restart(stack);
     const load1 = loadavg()[0];
     reads.push({ name: read, ...(await readOnce(stack, headers, url(tasks))) });
     const { status, seconds, total } = reads.at(-1);
-    const cells = [name, read, status, total ?? "-", seconds.toFixed(2), load1.toFixed(1)];
-    console.log(`| ${cells.join(" | ")} |`);
+    const cells = [name, statistics, read, status, total ?? "-", seconds.toFixed(2)];
+    console.log(`| ${[...cells, load1.toFixed(1)].join(" | ")} |`);
   }
-  return reads;
 }
 
 function usage(message) {
@@ -195,8 +226,8 @@ async function main(argv) {
   process.on("SIGINT", interrupted);
   process.on("SIGTERM", interrupted);
   console.log(`${tier}: ${values.compose}, backend with 2 CPUs and 1 GB, on ${cpus().length} CPUs`);
-  console.log("| case | read | status | rows | seconds | load average |");
-  console.log("| :-- | :-- | --: | --: | --: | --: |");
+  console.log("| case | statistics | read | status | rows | seconds | load average |");
+  console.log("| :-- | :-- | :-- | --: | --: | --: | --: |");
   try {
     for (const name of chosen) {
       stack.up();
