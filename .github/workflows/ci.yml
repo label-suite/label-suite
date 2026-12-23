@@ -1021,8 +1021,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-latest
-    # Four parts took 21, 25, 21 and about 30 min on 2026-12-24, and one machine
-    # was shut down midway (#1353), so the journeys run in six parts. Runner speed
+    # Four parts took 21, 25, 21 and about 30 min on 2026-12-24, and more
+    # journeys are coming (#1353), so the journeys run in six parts. Runner speed
     # varies up to 1.83x (#1122). Installing Chromium takes 20 to 30 s and took
     # 12.5 min on 2026-12-23.
     timeout-minutes: 40

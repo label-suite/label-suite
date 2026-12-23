@@ -422,7 +422,7 @@ Codex 的 `command` 欄位是**字串，不是陣列**——官方文件的範�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-24 | `chromium` 專案的 E2E 由四份改為六份（`e2e (1)`～`e2e (6)`），每份上限仍 40 分鐘（[§H7](#h7-ci重跑必要檢查)） | 四份：2026-12-24 實測各份 21、25、21 與約 30 分鐘，有一台機器中途被關機（`The runner has received a shutdown signal`） | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
+| 2026-12-24 | `chromium` 專案的 E2E 由四份改為六份（`e2e (1)`～`e2e (6)`），每份上限仍 40 分鐘（[§H7](#h7-ci重跑必要檢查)） | 四份：2026-12-24 實測各份 21、25、21 與約 30 分鐘，之後還會有更多旅程 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | `hooks` 的 macOS 只在改到工具檔或 `changes` 失敗時加入，其餘改動跑 ubuntu 與 Windows（[§H7](#h7-ci重跑必要檢查)） | `hooks` 每次都在三個平台各跑一次 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | `e2e-checks` 上限 10 分鐘改 25 分鐘、`e2e (1)`～`e2e (matrix)` 25 分鐘改 40 分鐘、`compose` 20 分鐘改 35 分鐘，因為安裝 Chromium 平常 20 到 30 秒、有一次花了 12.5 分鐘（[§H7](#h7-ci重跑必要檢查)） | 上限 10、25、20 分鐘 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | 兩個資料庫輪各改為四份平行，每份上限 40 分鐘，彙總 job 名稱不變（[§H7](#h7-ci重跑必要檢查)） | 各三份、上限 30 分鐘：同樣的程式在不同機器上每份跑 14 到 30 分鐘，有三份被切斷而沒有測試失敗 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
