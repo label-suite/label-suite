@@ -1,0 +1,247 @@
+"""Unit tests of an answer compared with the settings and the item (annotation-submission D7).
+
+``tests/contracts/answer_check_cases.json`` has the answers and what is wrong with each, and the
+browser's check is held to the same list. The settings of a case go through ``workspace_outputs``
+as those of a real task do.
+"""
+
+import copy
+import json
+import time
+from pathlib import Path
+from typing import Any, get_args
+
+import pytest
+
+from app.modules.task.answer_check import (
+    AnsweredItem,
+    AnswerError,
+    AnswerErrorCode,
+    CheckedAnswer,
+    SentOutput,
+    check_answer,
+)
+from app.modules.task.answer_settings import AnswerRules, answer_rules
+from app.modules.task.answer_values import AnswerProblemCode
+from app.modules.task.output_settings import (
+    OUTPUT_SETTINGS_CATALOG,
+    OUTPUT_SETTINGS_FILE,
+    OutputSettingsCatalog,
+)
+from app.modules.task.output_types import CATALOG_FILE, OUTPUT_TYPE_CATALOG, OutputTypeCatalog
+from app.modules.task.task_settings_rules import StoredSettings
+from app.modules.task.workspace_settings import WorkspaceCatalog, workspace_outputs
+
+CASES: dict[str, Any] = json.loads(
+    (Path(__file__).parents[2] / "contracts" / "answer_check_cases.json").read_text("utf-8")
+)
+SHIPPED = WorkspaceCatalog(OUTPUT_TYPE_CATALOG, OUTPUT_SETTINGS_CATALOG)
+MANY = 100_000
+
+
+def _rules(task: dict[str, Any], catalog: WorkspaceCatalog = SHIPPED) -> AnswerRules:
+    config = StoredSettings.from_payload(
+        name="Task",
+        sampling_value=1,
+        payload={"outputs": task["outputs"], "output_configs": task["settings"]},
+        agreement_overrides={},
+        reset_setting_keys=(),
+    )
+    outputs = workspace_outputs(config, catalog).outputs
+    return answer_rules(outputs, catalog.types, catalog.settings)
+
+
+def _item(item: dict[str, Any]) -> AnsweredItem:
+    return AnsweredItem(tuple(item["texts"]), item["isPair"], item["isConversation"])
+
+
+def _sent(outputs: list[dict[str, Any]]) -> list[SentOutput]:
+    return [
+        SentOutput(each["outputType"], each["value"], each["bypassed"], each["bypassReason"])
+        for each in outputs
+    ]
+
+
+def _stored(outputs: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "outputs": [
+            {
+                "kind": each["outputType"],
+                "value": each["value"],
+                "bypassed": each["bypassed"],
+                "bypass_reason": each["bypassReason"],
+            }
+            for each in outputs
+        ]
+    }
+
+
+def _check(task: str, item: str, outputs: list[dict[str, Any]], *, draft: bool) -> CheckedAnswer:
+    return check_answer(
+        _sent(outputs), _rules(CASES["tasks"][task]), _item(CASES["items"][item]), draft=draft
+    )
+
+
+def _faults(checked: CheckedAnswer) -> list[tuple[str, str]]:
+    return sorted((error.field, error.code) for error in checked.errors)
+
+
+@pytest.mark.parametrize("action", ["draft", "submission"])
+@pytest.mark.parametrize("case", [pytest.param(each, id=each["name"]) for each in CASES["cases"]])
+def test_every_answer_of_the_shared_list(case: dict[str, Any], action: str) -> None:
+    """Scenario: 對照設定與題目, and those the names of the cases tell."""
+    before = copy.deepcopy(case["outputs"])
+
+    checked = _check(case["task"], case["item"], case["outputs"], draft=action == "draft")
+
+    assert _faults(checked) == sorted((e["field"], e["code"]) for e in case["errors"][action])
+    assert case["outputs"] == before
+    if not checked.errors:
+        assert checked.payload == _stored(case.get("stored", case["outputs"]))
+
+
+def test_nothing_of_an_answer_is_in_an_error_or_its_text() -> None:
+    """Also not when the whole result ends up in a log."""
+    seen = 0
+    for case in CASES["cases"]:
+        for draft in (True, False):
+            checked = _check(case["task"], case["item"], case["outputs"], draft=draft)
+            seen += len(checked.errors)
+            assert "CANARY-" not in repr(checked)
+            assert "CANARY-" not in repr(_sent(case["outputs"]))
+
+    assert "CANARY-" in json.dumps(CASES["cases"])
+    assert seen > 0
+
+
+def test_the_shared_list_covers_every_code_and_every_output_type() -> None:
+    told = {
+        error["code"]
+        for case in CASES["cases"]
+        for each in case["errors"].values()
+        for error in each
+    }
+    complete = {
+        output["outputType"]
+        for case in CASES["cases"]
+        if not case["errors"]["submission"]
+        for output in case["outputs"]
+        if not output["bypassed"]
+    }
+
+    assert told == set(get_args(AnswerErrorCode.__value__))
+    assert told >= set(get_args(AnswerProblemCode.__value__))
+    assert complete == set(OUTPUT_TYPE_CATALOG.keys())
+
+
+def _invented() -> tuple[WorkspaceCatalog, dict[str, Any]]:
+    """Return a catalog with two output types nobody knows, one of which follows the other."""
+    names = {"entity_recognition": "invented_marks", "relation_identification": "invented_links"}
+    types = json.loads(CATALOG_FILE.read_text("utf-8"))
+    settings = json.loads(OUTPUT_SETTINGS_FILE.read_text("utf-8"))
+    for listed in (types, settings["outputTypes"]):
+        for entry in [each for each in listed if each["key"] in names]:
+            copied = copy.deepcopy(entry) | {"key": names[entry["key"]]}
+            if copied.get("entitySource"):
+                copied["entitySource"]["outputType"] = names["entity_recognition"]
+            if "previewOrder" in copied:
+                copied["previewOrder"] += 1
+            listed.append(copied)
+    known = OutputTypeCatalog.from_entries(types)
+    catalog = WorkspaceCatalog(known, OutputSettingsCatalog.from_data(settings, known))
+    task = CASES["tasks"]["entities and relations"]
+    return catalog, {
+        "outputs": [names[key] for key in task["outputs"]],
+        "settings": {names[key]: value for key, value in task["settings"].items()},
+    }
+
+
+def test_an_output_type_nobody_knows_is_judged_by_what_it_registers() -> None:
+    """Scenario: 虛構的輸出類型走完全程, as far as the check goes."""
+    catalog, task = _invented()
+    marks, links = task["outputs"]
+    item = _item(CASES["items"]["a text"])
+    begun = [
+        SentOutput(marks, {"spans": [{"label": "other", "text": "Ann"}]}, False, ""),
+        SentOutput(links, None, False, ""),
+    ]
+    bypassed = [SentOutput(marks, None, True, "None here"), begun[1]]
+
+    wrong = check_answer(begun, _rules(task, catalog), item, draft=False)
+    linked = check_answer(bypassed, _rules(task, catalog), item, draft=False)
+
+    assert _faults(wrong) == [
+        ("outputs.0.value.spans.0", "unknown_option"),
+        ("outputs.1", "required"),
+    ]
+    assert linked.errors == ()
+    assert linked.payload is not None
+    assert linked.payload["outputs"][1] == {
+        "kind": links,
+        "value": None,
+        "bypassed": True,
+        "bypass_reason": "None here",
+    }
+
+
+def test_what_is_no_label_in_old_settings_is_left_out() -> None:
+    """A task opens with one usable label, whatever else an old version holds."""
+    task = copy.deepcopy(CASES["tasks"]["a tree, any number"])
+    tree = task["settings"]["multi_label"]["label_options"]
+    tree[0]["children"] += [None, {"name": "no id"}, {"id": "bare"}]
+    tree.append("text")
+    sent = [
+        SentOutput("multi_label", {"paths": [["emotion", "bare"], ["emotion", "joy"]]}, False, "")
+    ]
+
+    checked = check_answer(sent, _rules(task), _item(CASES["items"]["a text"]), draft=False)
+
+    assert checked.errors == ()
+
+
+def _marks(places: list[tuple[int, int]], text: str) -> list[dict[str, Any]]:
+    value = [
+        {"label": "PER", "text": text[start:end], "start": start, "end": end}
+        for start, end in places
+    ]
+    return [
+        {
+            "outputType": "sequence_tagging",
+            "value": {"spans": value},
+            "bypassed": False,
+            "bypassReason": "",
+        }
+    ]
+
+
+@pytest.mark.parametrize("order", [1, -1], ids=["in order", "backwards"])
+def test_a_hundred_thousand_spans_are_not_compared_with_each_other(order: int) -> None:
+    """Comparing each with each would take hours, so the limit does not depend on the machine."""
+    text = "ab" * MANY
+    apart = [(2 * index, 2 * index + 1) for index in range(MANY)][::order]
+    rules = _rules(CASES["tasks"]["tagging"])
+    item = AnsweredItem((text,), is_pair=False, is_conversation=False)
+
+    started = time.perf_counter()
+    checked = check_answer(_sent(_marks(apart, text)), rules, item, draft=False)
+    one_more = check_answer(_sent(_marks([*apart, (0, len(text))], text)), rules, item, draft=False)
+    took = time.perf_counter() - started
+
+    assert checked.errors == ()
+    # It begins with the first and reaches over all others, so only the first one stays.
+    assert len(one_more.errors) == MANY
+    assert {error.code for error in one_more.errors} == {"overlap"}
+    assert took < 30
+
+
+def test_more_outputs_than_there_are_types_are_refused_at_once() -> None:
+    rules = _rules(CASES["tasks"]["one label"])
+    sent = [SentOutput(f"x{index}", None, False, "") for index in range(MANY)]
+
+    started = time.perf_counter()
+    checked = check_answer(sent, rules, _item(CASES["items"]["a text"]), draft=True)
+    took = time.perf_counter() - started
+
+    assert AnswerError("outputs.0.kind", "invalid_shape") in checked.errors
+    assert len(checked.errors) <= len(OUTPUT_TYPE_CATALOG.keys()) + 2
+    assert took < 5

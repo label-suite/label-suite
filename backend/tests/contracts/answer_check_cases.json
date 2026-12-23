@@ -2140,6 +2140,43 @@
       }
     },
     {
+      "name": "a place in an utterance where there is no conversation",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
       "name": "past the end of its own text of a pair, not of the other",
       "task": "tagging",
       "item": "a pair",
