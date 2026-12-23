@@ -42,7 +42,8 @@
 
 ## 4. 整體檢查
 
-- [ ] 4.1 既有的列沒有變差：以自己的埠跑 `task-management/task-list-tabs.spec.ts`（07-02-S03、S19、S21、S33）、`task-management/task-detail-tabs.spec.ts`（S25）、`task-management/task-new-tabs.spec.ts`、`task-management/task-members.spec.ts`、`task-management/task-settings-edit.spec.ts`、`app-shell/`（S84 的「沒寫進網址的狀態還原不回來」），斷言都沒改。再併入最新的 `origin/main`，跑「前端檢查」、`pnpm check:specs`、`pnpm check:scenarios --page 04-01,04-02,07-02`、`pnpm exec openspec validate workspace-tab-content --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`、`backend/`、`scenario-ledger.json` [@frontend-developer]
+- [x] 4.1 既有的列沒有變差：以自己的埠跑 `task-management/task-list-tabs.spec.ts`（07-02-S03、S19、S21、S33）、`task-management/task-detail-tabs.spec.ts`（S25）、`task-management/task-new-tabs.spec.ts`、`task-management/task-members.spec.ts`、`task-management/task-settings-edit.spec.ts`、`app-shell/`（S84 的「沒寫進網址的狀態還原不回來」），斷言都沒改。再併入最新的 `origin/main`，跑「前端檢查」、`pnpm check:specs`、`pnpm check:scenarios --page 04-01,04-02,07-02`、`pnpm exec openspec validate workspace-tab-content --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`、`backend/`、`scenario-ledger.json` [@frontend-developer]
+      證據：自己的埠、一個 worker：`app-shell/` 與五個 `task-management` 檔共 273 個全過，斷言沒改；併入最新 `origin/main`（新增的只有文件）後，前端 6,366 個測試、lint、typecheck、build 都過；`check:specs`、`check:scenarios`、`openspec validate --strict` 通過，沒有動到範圍外的路徑
 - [ ] 4.2 推上 PR，CI 每個 job 都是 `success`；偶發失敗要查出原因，不靠重跑過關。驗證：回報各 job 的結果 [@frontend-developer]
 
 ## Scenario 由哪個測試證明
