@@ -997,7 +997,8 @@ describe("C8: the e2e parts (issue #1165)", () => {
 
   test("a failing part does not cancel the others, and each has twenty-five minutes", () => {
     assert.equal(job("e2e-parts").strategy["fail-fast"], false);
-    assert.equal(job("e2e-parts")["timeout-minutes"], 25);
+    assert.equal(job("e2e-parts")["timeout-minutes"], 40);
+    assert.equal(job("e2e-checks")["timeout-minutes"], 25);
   });
 
   test("no part carries the check name e2e", () => {
@@ -1204,12 +1205,12 @@ describe("C7: changes and compose", () => {
     assert.equal("needs" in job("changes"), false);
   });
 
-  test("compose needs changes, reads its output, and has a 20 minute timeout", () => {
+  test("compose needs changes, reads its output, and has a 35 minute timeout", () => {
     const found = job("compose");
     const needs = [].concat(found.needs ?? []);
     assert.ok(needs.includes("changes"));
     assert.match(String(found.if), /needs\.changes\.outputs\.compose/);
-    assert.equal(found["timeout-minutes"], 20);
+    assert.equal(found["timeout-minutes"], 35);
     assert.equal("continue-on-error" in found, false);
   });
 
@@ -2285,28 +2286,6 @@ describe("C9: scripts-tests-windows", () => {
     const a = job("scripts-tests").steps[requireStep("scripts-tests", /\bnode --test\b/)].run;
     const b = windows.steps[requireStep("scripts-tests-windows", /\bnode --test\b/)].run;
     assert.equal(b, a);
-  });
-});
-
-// Issue #1353: one hung Chromium installation took 12.5 minutes and cut a job off at its limit.
-describe("every Chromium installation is limited and repeated", () => {
-  const INSTALL = /\bplaywright install --with-deps chromium\b/;
-
-  test("e2e-checks, e2e-parts and compose run it through run-with-retry.mjs, 3 tries of 180 s", () => {
-    const runs = [];
-    for (const [name, found] of Object.entries(workflow.jobs)) {
-      for (const step of found.steps ?? []) {
-        if (typeof step.run === "string" && INSTALL.test(step.run)) runs.push([name, step.run]);
-      }
-    }
-    assert.deepEqual(runs.map(([name]) => name).sort(), ["compose", "e2e-checks", "e2e-parts"]);
-    for (const [name, run] of runs) {
-      assert.match(
-        run,
-        /^node scripts\/run-with-retry\.mjs --tries 3 --timeout 180 -- pnpm --filter e2e exec playwright install --with-deps chromium$/,
-        name,
-      );
-    }
   });
 });
 

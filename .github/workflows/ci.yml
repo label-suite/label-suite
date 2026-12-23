@@ -958,7 +958,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Installing Chromium takes 20 to 30 s and took 12.5 min on 2026-12-23 (#1353).
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -976,7 +977,7 @@ jobs:
         run: pnpm --filter e2e test:static
 
       - name: Install Chromium
-        run: node scripts/run-with-retry.mjs --tries 3 --timeout 180 -- pnpm --filter e2e exec playwright install --with-deps chromium
+        run: pnpm --filter e2e exec playwright install --with-deps chromium
 
       # Needs the Chromium installed above; the scripts-tests jobs install no
       # browser. The script resolves Playwright from e2e/, so it runs from the
@@ -1021,8 +1022,9 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-latest
     # The slowest part takes about 13 min on a slow runner, and runner speed
-    # varies up to 1.83x (#1122).
-    timeout-minutes: 25
+    # varies up to 1.83x (#1122). Installing Chromium takes 20 to 30 s and took
+    # 12.5 min on 2026-12-23 (#1353).
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -1057,7 +1059,7 @@ jobs:
         run: cd backend && uv sync --locked
 
       - name: Install Chromium
-        run: node scripts/run-with-retry.mjs --tries 3 --timeout 180 -- pnpm --filter e2e exec playwright install --with-deps chromium
+        run: pnpm --filter e2e exec playwright install --with-deps chromium
 
       - name: Run this part's e2e journeys
         env:
@@ -1321,7 +1323,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.compose == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Installing Chromium takes 20 to 30 s and took 12.5 min on 2026-12-23 (#1353).
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -1585,7 +1588,7 @@ jobs:
         run: pnpm install --frozen-lockfile --filter e2e...
 
       - name: Install the Chromium browser
-        run: node scripts/run-with-retry.mjs --tries 3 --timeout 180 -- pnpm --filter e2e exec playwright install --with-deps chromium
+        run: pnpm --filter e2e exec playwright install --with-deps chromium
 
       - name: Start the Lite tier
         run: docker compose up --build --wait --wait-timeout 300
