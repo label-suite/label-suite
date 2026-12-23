@@ -30,21 +30,25 @@ export const LIMITS = { lite: 10, production: 5 };
 
 const TIERS = { "docker-compose.yml": "lite", "docker-compose.prod.yml": "production" };
 /**
- * How often every read is done. PostgreSQL has no statistics of rows that were just written, and
- * may plan badly until it has: it is read once before it has any and once after.
+ * The states a case is read in. PostgreSQL has no statistics of rows that were just written and
+ * plans badly until it has. That is what a run is like right after it was published, "new": nobody
+ * has worked on it. The records of "worked" arrive over days, so there are statistics by then.
  */
-export const ROUNDS = { lite: 1, production: 2 };
+export const STATES = { lite: ["worked"], production: ["new", "worked"] };
 const PAGE = 100;
 const MINE = 200_000;
-/** Four of ten items are submitted and one of ten is a draft (annotation_volume.py). */
-const TOTALS = { "": MINE, submitted: MINE * 0.4, saved: MINE * 0.1, pending: MINE * 0.5 };
+/** Of ten items worked on, four are submitted and one is a draft (annotation_volume.py). */
+const TOTALS = {
+  new: { "": MINE, submitted: 0, saved: 0, pending: MINE },
+  worked: { "": MINE, submitted: MINE * 0.4, saved: MINE * 0.1, pending: MINE * 0.5 },
+};
 
 /** The reads of one task: the first of a new process, the card, and the ends of each list. */
-function readsOfOneTask(runType) {
+function readsOfOneTask(runType, state) {
   const path = (task, part) => `/api/v1/tasks/${task}/acting-roles/annotator/${part}`;
   const list = (name, status, last, fresh = false) => {
-    const total = TOTALS[status];
-    const offset = last ? total - PAGE : 0;
+    const total = TOTALS[state][status];
+    const offset = last ? Math.max(total - PAGE, 0) : 0;
     const filter = status === "" ? "" : `&status=${status}`;
     const query = `runType=${runType}&limit=${PAGE}&offset=${offset}${filter}`;
     return { name, fresh, total, url: ([task]) => `${path(task, "annotation-items")}?${query}` };
@@ -54,7 +58,7 @@ function readsOfOneTask(runType) {
     list("first list of a new process", "", false, true),
     { name: "card", total: MINE, ...card },
     { name: "first card of a new process", fresh: true, total: MINE, ...card },
-    ...Object.keys(TOTALS).flatMap((status) =>
+    ...Object.keys(TOTALS[state]).flatMap((status) =>
       [false, true].map((last) =>
         list(`${last ? "last" : "first"} page, ${status || "no filter"}`, status, last),
       ),
@@ -62,22 +66,23 @@ function readsOfOneTask(runType) {
   ];
 }
 
-/** Every case with its reads; the amounts of data are in `CASES` of annotation_volume.py. */
+/** Every case with its reads in a state; the amounts of data are in `CASES` of annotation_volume.py. */
 export const CASES = {
-  official: readsOfOneTask("official_run"),
-  trial: readsOfOneTask("dry_run"),
-  tasks: [20, 100].map((limit) => ({
-    name: `limit ${limit}`,
-    total: 100,
-    url: () => `/api/v1/annotation-tasks?limit=${limit}`,
-  })),
+  official: (state) => readsOfOneTask("official_run", state),
+  trial: (state) => readsOfOneTask("dry_run", state),
+  tasks: () =>
+    [20, 100].map((limit) => ({
+      name: `limit ${limit}`,
+      total: 100,
+      url: () => `/api/v1/annotation-tasks?limit=${limit}`,
+    })),
 };
 
 /**
  * Every limit the measurements break; a read that is missing counts as broken.
  *
  * @param {"lite" | "production"} tier
- * @param {Record<string, {name: string, status: number, seconds: number, total: number}[]>} measured
+ * @param {Record<string, {state: string, name: string, status: number, seconds: number, total: number}[]>} measured
  *   what was read, by case
  * @param {string[]} [cases] the cases that had to be measured
  * @returns {string[]} one line per problem, naming the case and the read; empty when all is well
@@ -85,22 +90,21 @@ export const CASES = {
 export function judge(tier, measured, cases = Object.keys(CASES)) {
   const limit = LIMITS[tier];
   return cases.flatMap((name) =>
-    CASES[name].flatMap((expected) => {
-      const what = `${name}, ${expected.name}`;
-      const reads = (measured[name] ?? []).filter((one) => one.name === expected.name);
-      const found = reads.flatMap((read) => {
-        if (!Number.isFinite(read.seconds)) return [`${what}: not measured`];
+    STATES[tier].flatMap((state) =>
+      CASES[name](state).flatMap((expected) => {
+        const what = `${name} (${state}), ${expected.name}`;
+        const read = (measured[name] ?? []).find(
+          (one) => one.state === state && one.name === expected.name,
+        );
+        if (read === undefined || !Number.isFinite(read.seconds)) return [`${what}: not measured`];
         if (read.status !== 200) return [`${what}: answered ${read.status}`];
         if (read.total !== expected.total)
           return [`${what}: ${read.total} rows, expected ${expected.total}`];
         if (read.seconds > limit)
           return [`${what}: ${read.seconds.toFixed(2)} s, limit ${limit} s`];
         return [];
-      });
-      if (reads.length < ROUNDS[tier])
-        found.push(`${what}: measured ${reads.length} of ${ROUNDS[tier]} times`);
-      return found;
-    }),
+      }),
+    ),
   );
 }
 
@@ -111,7 +115,7 @@ export function report(problems, cases) {
   return problems.length === 0 ? 0 : 1;
 }
 
-/** Loads the case's rows for the account and returns the tasks. */
+/** Loads a case for the account, or with "records" the work on it; returns the tasks. */
 function load(stack, name, email) {
   const output = stack.compose([
     "run",
@@ -159,26 +163,26 @@ async function readOnce(stack, headers, url) {
 
 async function measureCase(stack, name) {
   const headers = await stack.signIn();
+  const email = stack.emailOf(stack.accounts);
   const production = stack.tier === "production";
   if (production) sql(stack, "ALTER SYSTEM SET autovacuum = off;\nSELECT pg_reload_conf();\n");
-  const tasks = load(stack, name, stack.emailOf(stack.accounts));
+  const tasks = load(stack, name, email);
   const reads = [];
-  await readAll(stack, name, headers, tasks, reads, production ? "none" : "-");
-  if (production) {
-    sql(stack, "ANALYZE;\n");
-    await readAll(stack, name, headers, tasks, reads, "yes");
-  }
+  if (production) await readAll(stack, name, headers, tasks, reads, "new");
+  load(stack, "records", email);
+  if (production) sql(stack, "ANALYZE;\n");
+  await readAll(stack, name, headers, tasks, reads, "worked");
   return reads;
 }
 
-/** Does every read of a case once and adds the results to `reads`. */
-async function readAll(stack, name, headers, tasks, reads, statistics) {
-  for (const { name: read, fresh, url } of CASES[name]) {
+/** Does every read of a case in one state and adds the results to `reads`. */
+async function readAll(stack, name, headers, tasks, reads, state) {
+  for (const { name: read, fresh, url } of CASES[name](state)) {
     if (fresh) restart(stack);
     const load1 = loadavg()[0];
-    reads.push({ name: read, ...(await readOnce(stack, headers, url(tasks))) });
+    reads.push({ state, name: read, ...(await readOnce(stack, headers, url(tasks))) });
     const { status, seconds, total } = reads.at(-1);
-    const cells = [name, statistics, read, status, total ?? "-", seconds.toFixed(2)];
+    const cells = [name, state, read, status, total ?? "-", seconds.toFixed(2)];
     console.log(`| ${[...cells, load1.toFixed(1)].join(" | ")} |`);
   }
 }
@@ -226,7 +230,7 @@ async function main(argv) {
   process.on("SIGINT", interrupted);
   process.on("SIGTERM", interrupted);
   console.log(`${tier}: ${values.compose}, backend with 2 CPUs and 1 GB, on ${cpus().length} CPUs`);
-  console.log("| case | statistics | read | status | rows | seconds | load average |");
+  console.log("| case | state | read | status | rows | seconds | load average |");
   console.log("| :-- | :-- | :-- | --: | --: | --: | --: |");
   try {
     for (const name of chosen) {

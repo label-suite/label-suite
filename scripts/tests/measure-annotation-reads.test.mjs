@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { CASES, LIMITS, ROUNDS, judge, report } from "../measure-annotation-reads.mjs";
+import { CASES, LIMITS, STATES, judge, report } from "../measure-annotation-reads.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../measure-annotation-reads.mjs", import.meta.url));
 
@@ -19,8 +19,14 @@ function problems(tier, change) {
   const measured = Object.fromEntries(
     Object.entries(CASES).map(([name, reads]) => [
       name,
-      Array.from({ length: ROUNDS[tier] }).flatMap(() =>
-        reads.map((read) => ({ name: read.name, status: 200, seconds: 1, total: read.total })),
+      STATES[tier].flatMap((state) =>
+        reads(state).map((read) => ({
+          state,
+          name: read.name,
+          status: 200,
+          seconds: 1,
+          total: read.total,
+        })),
       ),
     ]),
   );
@@ -42,27 +48,36 @@ describe("judge", () => {
     const slow = (measured) => (measured.trial[0].seconds = 5.01);
 
     assert.deepEqual(problems("production", slow), [
-      "trial, first list of a new process: 5.01 s, limit 5 s",
+      "trial (new), first list of a new process: 5.01 s, limit 5 s",
     ]);
     assert.deepEqual(problems("lite", slow), []);
     assert.deepEqual(
       problems("lite", (measured) => (measured.tasks[1].seconds = 10.5)),
-      ["tasks, limit 100: 10.50 s, limit 10 s"],
+      ["tasks (worked), limit 100: 10.50 s, limit 10 s"],
     );
   });
 
-  test("PostgreSQL is judged without statistics and with them", () => {
-    assert.equal(ROUNDS.production, 2);
-    const reads = CASES.tasks.length;
+  test("PostgreSQL is judged right after publishing and after the work", () => {
+    assert.deepEqual(STATES, { lite: ["worked"], production: ["new", "worked"] });
+    const reads = CASES.tasks("new").length;
 
     assert.deepEqual(
       problems("production", (measured) => (measured.tasks[0].seconds = 60)),
-      ["tasks, limit 20: 60.00 s, limit 5 s"],
+      ["tasks (new), limit 20: 60.00 s, limit 5 s"],
     );
     assert.deepEqual(
       problems("production", (measured) => measured.tasks.splice(reads, 1)),
-      ["tasks, limit 20: measured 1 of 2 times"],
+      ["tasks (worked), limit 20: not measured"],
     );
+  });
+
+  test("nobody has worked on a run that was just published", () => {
+    const totals = Object.fromEntries(CASES.trial("new").map(({ name, total }) => [name, total]));
+
+    assert.equal(totals["first page, no filter"], 200_000);
+    assert.equal(totals["first page, submitted"], 0);
+    assert.equal(totals["last page, saved"], 0);
+    assert.equal(totals["last page, pending"], 200_000);
   });
 
   test("the limit itself still passes", () => {
@@ -75,23 +90,26 @@ describe("judge", () => {
   test("a number that is missing is a failure", () => {
     assert.deepEqual(
       problems("lite", (measured) => measured.official.splice(1, 1)),
-      ["official, card: measured 0 of 1 times"],
+      ["official (worked), card: not measured"],
     );
     assert.deepEqual(
       problems("lite", (measured) => (measured.tasks[0].seconds = NaN)),
-      ["tasks, limit 20: not measured"],
+      ["tasks (worked), limit 20: not measured"],
     );
-    assert.equal(problems("lite", (measured) => delete measured.trial).length, CASES.trial.length);
+    assert.equal(
+      problems("lite", (measured) => delete measured.trial).length,
+      CASES.trial("worked").length,
+    );
   });
 
   test("an answer that is refused or about other data is a failure", () => {
     assert.deepEqual(
       problems("lite", (measured) => (measured.trial[1].status = 500)),
-      ["trial, card: answered 500"],
+      ["trial (worked), card: answered 500"],
     );
     assert.deepEqual(
       problems("lite", (measured) => (measured.tasks[0].total = 1)),
-      ["tasks, limit 20: 1 rows, expected 100"],
+      ["tasks (worked), limit 20: 1 rows, expected 100"],
     );
   });
 
@@ -103,7 +121,13 @@ describe("judge", () => {
   });
 
   test("only the chosen cases have to be measured", () => {
-    const read = CASES.tasks.map(({ name, total }) => ({ name, total, status: 200, seconds: 1 }));
+    const read = CASES.tasks("worked").map(({ name, total }) => ({
+      state: "worked",
+      name,
+      total,
+      status: 200,
+      seconds: 1,
+    }));
 
     assert.deepEqual(judge("lite", { tasks: read }, ["tasks"]), []);
   });
@@ -120,7 +144,7 @@ describe("the cases", () => {
   });
 
   test("both ends of the list are read, with and without a filter", () => {
-    const urls = CASES.trial.map(({ url }) => url(["T"]));
+    const urls = CASES.trial("worked").map(({ url }) => url(["T"]));
 
     for (const end of ["offset=0", "offset=199900", "offset=0&status=saved"])
       assert.ok(
