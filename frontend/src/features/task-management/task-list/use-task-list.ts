@@ -14,9 +14,13 @@
  *   recheck asks the session again and reads the same conditions once more,
  *   as the profile page does (design decision 9). A `401` is a failed read:
  *   the HTTP boundary has asked for the session before it gets here.
+ * - The page stays on screen while its conditions change, so what a recheck
+ *   found out (still allowed, or no answer) and "the tab came back blocked"
+ *   count for the conditions they were found at only (list-page-stays-mounted
+ *   specs/task-list). A language switch is not a change of conditions.
  */
 import { hashKey, keepPreviousData, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { classifyRejection } from "@/api/api-error";
@@ -29,7 +33,7 @@ import {
   useListTasks,
 } from "@/api/generated/label-suite";
 import type { OutputTypeOption } from "@/api/generated/label-suite.schemas";
-import { useAccessLoss } from "@/lib/use-access-loss";
+import { useAccessLoss, type AccessLoss, type AccessOutcome } from "@/lib/use-access-loss";
 
 import { useListArea, type ListArea } from "./task-list-area";
 import { useTaskListAccess } from "./use-task-list-access";
@@ -77,19 +81,16 @@ export function useTaskList({ owner, fresh, blocked }: TaskListOptions): TaskLis
   const queryClient = useQueryClient();
   const { i18n } = useTranslation("taskList");
   const language = i18n.language;
-  // Only the value at mount counts: the page itself flips the mark when it draws the blocked screen.
-  const [startedBlocked] = useState(blocked);
   const catalogKey = useMemo(
     () => [...getGetTaskOutputTypeCatalogQueryKey(), { language }],
     [language],
   );
   const loss = useListAccessLoss();
-  const reading = loss.outcome === "idle" || loss.outcome === "allowed";
 
   const catalog = useGetTaskOutputTypeCatalog({
     query: {
       queryKey: catalogKey,
-      enabled: reading,
+      enabled: mayRead(loss.outcome),
       placeholderData: keepPreviousData,
       gcTime: KEEP_UNTIL_TAB_CLOSES,
     },
@@ -103,6 +104,10 @@ export function useTaskList({ owner, fresh, blocked }: TaskListOptions): TaskLis
   const apiParams = toListTasksParams(params.params);
   const listKey: QueryKey = [...getListTasksQueryKey(apiParams), { language }];
   loss.track(listKey, apiParams);
+  const conditions = conditionsOf(apiParams);
+  const outcome = loss.outcomeAt(conditions);
+  const reading = mayRead(outcome);
+  const startedBlocked = useStartedBlocked(blocked, conditions);
 
   const list = useListTasks(apiParams, {
     query: {
@@ -111,7 +116,7 @@ export function useTaskList({ owner, fresh, blocked }: TaskListOptions): TaskLis
       placeholderData: keepPreviousData,
       gcTime: KEEP_UNTIL_TAB_CLOSES,
       // Right after a recheck the list was just read; reading it again would be a second request.
-      staleTime: loss.outcome === "allowed" && !fresh ? Number.POSITIVE_INFINITY : 0,
+      staleTime: outcome === "allowed" && !fresh ? Number.POSITIVE_INFINITY : 0,
     },
   });
   const access = useTaskListAccess(owner, reading);
@@ -119,10 +124,8 @@ export function useTaskList({ owner, fresh, blocked }: TaskListOptions): TaskLis
   const refused = [catalog.error, list.error, access.error].some(
     (error) => classifyRejection(error) === "denied",
   );
-  const { report, outcome } = loss;
-  useEffect(() => {
-    if (refused) report();
-  }, [refused, report]);
+  const { report } = loss;
+  useRefusalReports(loss, refused, outcome !== loss.outcome);
 
   const listHash = hashKey(listKey);
   useEffect(() => {
@@ -155,6 +158,50 @@ export function useTaskList({ owner, fresh, blocked }: TaskListOptions): TaskLis
   };
 }
 
+/** The conditions of a list read, whatever the language. */
+function conditionsOf(params: ReturnType<typeof toListTasksParams>): string {
+  return hashKey([params]);
+}
+
+/** Whether the list may be read at all while a recheck stands at `outcome`. */
+function mayRead(outcome: AccessOutcome): boolean {
+  return outcome === "idle" || outcome === "allowed";
+}
+
+/**
+ * Whether the page was drawn for these conditions while the tab was marked as
+ * stopped on the blocked screen. Only the value at that moment counts: the
+ * page itself flips the mark when it draws that screen.
+ */
+function useStartedBlocked(blocked: boolean, conditions: string): boolean {
+  const [started, setStarted] = useState({ conditions, blocked });
+  if (started.conditions === conditions) return started.blocked;
+  setStarted({ conditions, blocked });
+  return blocked;
+}
+
+/**
+ * Reports a refusal, and forgets the answer of a recheck once it is `outdated`:
+ * it was found at other conditions than the page is at now.
+ */
+function useRefusalReports(
+  { report, reset }: Pick<AccessLoss, "report" | "reset">,
+  refused: boolean,
+  outdated: boolean,
+): void {
+  useEffect(() => {
+    if (refused) report();
+  }, [refused, report]);
+  const startOver = useEffectEvent(() => {
+    reset();
+    // A refusal the catalog still holds from before was reported already; it needs a recheck here.
+    if (refused) report();
+  });
+  useEffect(() => {
+    if (outdated) startOver();
+  }, [outdated]);
+}
+
 /** The access recheck of design decision 9, plus where the current list read is. */
 function useListAccessLoss() {
   const queryClient = useQueryClient();
@@ -162,6 +209,7 @@ function useListAccessLoss() {
     key: QueryKey;
     params: ReturnType<typeof toListTasksParams>;
   } | null>(null);
+  const [recheckedAt, setRecheckedAt] = useState<string | null>(null);
   const currentHash = current === null ? null : hashKey(current.key);
 
   // Only this page's current list read is dropped; other tabs keep theirs (07-02-S28).
@@ -170,6 +218,7 @@ function useListAccessLoss() {
     [currentHash],
   );
   const recheck = useCallback(async () => {
+    if (current !== null) setRecheckedAt(conditionsOf(current.params));
     await queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
     // The list key is tracked from the first render, so this only guards the type.
     if (current === null) return true;
@@ -192,5 +241,11 @@ function useListAccessLoss() {
     if (current === null || hashKey(current.key) !== hashKey(key)) setCurrent({ key, params });
   };
 
-  return { ...loss, track };
+  /** The outcome as far as it counts for `conditions`: an answer found at others counts as none. */
+  const outcomeAt = (conditions: string): AccessOutcome => {
+    const answered = loss.outcome === "allowed" || loss.outcome === "failed";
+    return answered && recheckedAt !== conditions ? "idle" : loss.outcome;
+  };
+
+  return { ...loss, track, outcomeAt };
 }

@@ -25,21 +25,21 @@ export function visibleTabs(roles: readonly TaskViewerDataRolesItem[]): TaskDeta
 }
 
 /**
- * The address of the tab a switch asked to focus. The workspace shell remounts
- * the page on every in-tab address change, so the focus a click, an arrow key
- * or 「前往成員管理」 gave is lost; the tab row drawn for that address takes it
- * back once ({@link takeTabFocus}).
+ * The address of the tab a switch asked to focus. A click or an arrow key on
+ * the row leaves the focus there by itself; 「前往成員管理」 and a switch after
+ * 「放棄變更」 start elsewhere, on an element that goes away, so the tab row
+ * takes the focus once it shows that address ({@link takeTabFocus}).
  */
-let focusOnMount: string | null = null;
+let focusWhenShown: string | null = null;
 
-/** Asks the tab row drawn next for `href` to focus its selected tab. */
+/** Asks the tab row to focus its selected tab once it shows `href`. */
 export function requestTabFocus(href: string): void {
-  focusOnMount = href;
+  focusWhenShown = href;
 }
 
 /** The address a switch asked to focus, taken once. */
 export function takeTabFocus(): string | null {
-  const href = focusOnMount;
-  focusOnMount = null;
+  const href = focusWhenShown;
+  focusWhenShown = null;
   return href;
 }
