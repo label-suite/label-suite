@@ -88,6 +88,7 @@
         }
       ],
       "retiredKeys": [],
+      "alwaysOnKeys": ["allow_bypass"],
       "template": {
         "entities": [
           {
@@ -191,6 +192,7 @@
       ],
       "rejectedKeys": [],
       "retiredKeys": [],
+      "alwaysOnKeys": ["allow_bypass"],
       "template": {
         "entities": [
           {
@@ -243,6 +245,7 @@
       ],
       "rejectedKeys": [],
       "retiredKeys": [],
+      "alwaysOnKeys": ["allow_bypass"],
       "template": {
         "relation_types": ["has_aspect", "has_opinion", "sentiment_of"],
         "allow_bypass": true
@@ -295,6 +298,7 @@
       ],
       "rejectedKeys": [],
       "retiredKeys": [],
+      "alwaysOnKeys": [],
       "template": null,
       "prefill": {
         "shapes": ["label"],
@@ -356,6 +360,7 @@
       ],
       "rejectedKeys": [],
       "retiredKeys": [],
+      "alwaysOnKeys": [],
       "template": null,
       "prefill": {
         "shapes": ["label_list", "label_paths"],
@@ -396,6 +401,7 @@
       ],
       "rejectedKeys": [],
       "retiredKeys": [],
+      "alwaysOnKeys": [],
       "template": null,
       "prefill": {
         "shapes": ["number"],
@@ -439,6 +445,7 @@
       ],
       "rejectedKeys": [],
       "retiredKeys": [],
+      "alwaysOnKeys": [],
       "template": {
         "dimensions": [
           {
@@ -522,6 +529,7 @@
       ],
       "rejectedKeys": [],
       "retiredKeys": ["show_reference", "show_reference_to_annotator"],
+      "alwaysOnKeys": [],
       "template": {
         "input_instruction": {
           "zh-TW": "請閱讀以下內容",

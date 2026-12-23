@@ -2366,6 +2366,145 @@
     ]
   },
   {
+    "name": "boolean: turning off a switch that is always on has no problem",
+    "outputType": "entity_recognition",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "target",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_overlapping": false,
+      "allow_bypass": false
+    },
+    "expected": []
+  },
+  {
+    "name": "boolean: a switch that is always on is wrong_type when it is null",
+    "outputType": "entity_recognition",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "target",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_overlapping": false,
+      "allow_bypass": null
+    },
+    "expected": [
+      {
+        "path": ["allow_bypass"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "boolean: a switch that is always on is wrong_type when it is a string",
+    "outputType": "entity_recognition",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "target",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_overlapping": false,
+      "allow_bypass": "no"
+    },
+    "expected": [
+      {
+        "path": ["allow_bypass"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
     "name": "number: the minimum itself has no problem",
     "outputType": "multi_label",
     "declaration": {

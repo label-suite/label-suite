@@ -185,6 +185,7 @@ class OutputSettingsEntry:
         fields: Its own fields in panel order, without the shared ones.
         rejected_keys: Keys a fragment carrying them is wrong for.
         retired_keys: Old keys removed when settings are read in.
+        always_on_keys: Its boolean fields, shared ones included, that cannot be turned off.
         template: Its default template, or ``None`` when its defaults are the template.
         prefill: What it takes from a dataset, or ``None`` when it takes nothing.
         entity_source: Where its entities can come from, or ``None``.
@@ -199,6 +200,7 @@ class OutputSettingsEntry:
     fields: tuple[FieldEntry, ...]
     rejected_keys: tuple[RejectedKeyEntry, ...]
     retired_keys: tuple[str, ...]
+    always_on_keys: tuple[str, ...] = ()
     template: "TemplateEntry | None" = None
     prefill: "PrefillEntry | None" = None
     entity_source: "EntitySourceEntry | None" = None
