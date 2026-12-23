@@ -330,6 +330,163 @@ export interface AnnotationTaskOptionDataPageResponse {
 }
 
 /**
+ * The item to open.
+ *
+ * Attributes:
+ *     dataset_item_id: The item's ID.
+ *     position: Its place among the annotator's own items, from 1.
+ */
+export interface AnnotationWorkspaceCurrentItemData {
+  datasetItemId: string;
+  /** @minimum 1 */
+  position: number;
+}
+
+/**
+ * The frame of the workspace: the annotator's own part of one stage.
+ *
+ * Attributes:
+ *     task_name: The task name.
+ *     output_types: The output types frozen for the stage, in the task's order; empty when the
+ *         task's settings are incomplete.
+ *     item_count: How many items the annotator has.
+ *     submitted_count: How many of them are submitted.
+ *     guideline_text: The instructions for annotators frozen for the run, as plain text; empty
+ *         when there are none and when the annotator has no item.
+ *     current_item: The item asked for when it is the annotator's own, else their first one;
+ *         ``None`` without any item.
+ */
+export interface AnnotationWorkspaceData {
+  currentItem: AnnotationWorkspaceCurrentItemData | null;
+  guidelineText: string;
+  /** @minimum 0 */
+  itemCount: number;
+  outputTypes: OutputTypeOption[];
+  /** @minimum 0 */
+  submittedCount: number;
+  taskName: string;
+}
+
+export interface AnnotationWorkspaceDataResponse {
+  code: string;
+  data: AnnotationWorkspaceData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type ItemFieldDataFormat = typeof ItemFieldDataFormat[keyof typeof ItemFieldDataFormat];
+
+
+export const ItemFieldDataFormat = {
+  text: 'text',
+  json: 'json',
+} as const;
+
+export type ItemFieldDataRole = typeof ItemFieldDataRole[keyof typeof ItemFieldDataRole];
+
+
+export const ItemFieldDataRole = {
+  input: 'input',
+  evidence: 'evidence',
+} as const;
+
+/**
+ * One field of a question.
+ *
+ * Attributes:
+ *     name: The column of the dataset.
+ *     role: Whether it is the input or a reference.
+ *     format: ``json`` for a list or an object, else ``text``.
+ *     text: The whole value to show as plain text; empty without a value.
+ */
+export interface ItemFieldData {
+  format: ItemFieldDataFormat;
+  name: string;
+  role: ItemFieldDataRole;
+  text: string;
+}
+
+/**
+ * One question in full.
+ *
+ * Attributes:
+ *     dataset_item_id: The item's ID.
+ *     fields: The inputs and references, the same ones in the same order for every item of
+ *         the run.
+ */
+export interface AnnotationWorkspaceItemContentData {
+  datasetItemId: string;
+  fields: ItemFieldData[];
+}
+
+export interface AnnotationWorkspaceItemContentDataResponse {
+  code: string;
+  data: AnnotationWorkspaceItemContentData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type AnnotationWorkspaceItemDataStatus = typeof AnnotationWorkspaceItemDataStatus[keyof typeof AnnotationWorkspaceItemDataStatus];
+
+
+export const AnnotationWorkspaceItemDataStatus = {
+  submitted: 'submitted',
+  saved: 'saved',
+  pending: 'pending',
+} as const;
+
+/**
+ * One of the annotator's own items in the left column.
+ *
+ * Attributes:
+ *     dataset_item_id: The item's ID; identifies the row.
+ *     position: Its place among the annotator's own items, from 1.
+ *     status: What the annotator has done with it.
+ *     summary: What it is about, at most 1,000 characters and then "…"; ``None`` when there is
+ *         no text to show.
+ *     turn_count: How many turns the thread has the summary comes from, else ``None``.
+ *     speaker_count: How many people speak in that thread, else ``None``.
+ */
+export interface AnnotationWorkspaceItemData {
+  datasetItemId: string;
+  /** @minimum 1 */
+  position: number;
+  speakerCount: number | null;
+  status: AnnotationWorkspaceItemDataStatus;
+  summary: string | null;
+  turnCount: number | null;
+}
+
+export interface AnnotationWorkspaceItemDataPage {
+  /** Whether another page follows: ``offset + limit < total``. */
+  readonly hasMore: boolean;
+  items: AnnotationWorkspaceItemData[];
+  /** @minimum 1 */
+  limit: number;
+  /** ``offset + limit`` when ``has_more``, otherwise ``None``. */
+  readonly nextOffset: number | null;
+  /** @minimum 0 */
+  offset: number;
+  /** @minimum 0 */
+  total: number;
+  /** ``ceil(total / limit)``; ``0`` when ``total`` is ``0``. */
+  readonly totalPages: number;
+}
+
+export interface AnnotationWorkspaceItemDataPageResponse {
+  code: string;
+  data: AnnotationWorkspaceItemDataPage;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
  * A switch.
  */
 export interface BooleanField {
@@ -4059,6 +4216,58 @@ export type GetAnnotationTaskRunType = typeof GetAnnotationTaskRunType[keyof typ
 
 
 export const GetAnnotationTaskRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type GetAnnotationWorkspaceParams = {
+  /** The annotation stage. */
+  runType: GetAnnotationWorkspaceRunType;
+  /** The item to open; any value is accepted. */
+  datasetItemId?: string | null;
+};
+
+export type GetAnnotationWorkspaceRunType = typeof GetAnnotationWorkspaceRunType[keyof typeof GetAnnotationWorkspaceRunType];
+
+
+export const GetAnnotationWorkspaceRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type ListAnnotationWorkspaceItemsParams = {
+  /** The annotation stage. */
+  runType: ListAnnotationWorkspaceItemsRunType;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Rows to skip.
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type ListAnnotationWorkspaceItemsRunType = typeof ListAnnotationWorkspaceItemsRunType[keyof typeof ListAnnotationWorkspaceItemsRunType];
+
+
+export const ListAnnotationWorkspaceItemsRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type GetAnnotationWorkspaceItemParams = {
+  /** The annotation stage. */
+  runType: GetAnnotationWorkspaceItemRunType;
+};
+
+export type GetAnnotationWorkspaceItemRunType = typeof GetAnnotationWorkspaceItemRunType[keyof typeof GetAnnotationWorkspaceItemRunType];
+
+
+export const GetAnnotationWorkspaceItemRunType = {
   dry_run: 'dry_run',
   official_run: 'official_run',
 } as const;

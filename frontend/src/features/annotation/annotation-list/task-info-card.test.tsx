@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AnnotationTaskData } from "@/api/generated/label-suite.schemas";
 import { readTaskAddress } from "@/lib/annotation-address";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { taskData, workStats } from "./annotation-fixtures.test-helper";
 import { TaskInfoCard } from "./task-info-card";
@@ -60,6 +61,13 @@ describe("標記員的進度摘要", () => {
     renderCard(taskData({ cycleNo: 1, roundNo: 1, itemCount: 4 }));
 
     expect(screen.getByText(/第 1 輪 · 試標回合 R1/)).toBeVisible();
+  });
+
+  it("in English one item of a dry run is an item, not items", async () => {
+    await changeInterfaceLanguage("en");
+    renderCard(taskData({ cycleNo: 1, roundNo: 1, itemCount: 1 }));
+
+    expect(screen.getByText(/Cycle 1 · trial round R1 · This round: 1 item$/)).toBeVisible();
   });
 
   it("names the cycle that went back to draft, and an official run not begun with 0 items", () => {

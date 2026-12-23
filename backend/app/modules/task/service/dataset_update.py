@@ -291,7 +291,7 @@ class TaskDatasetUpdateService:
         await self._still_allowed(grant, row.id)
         await self._writer.add_version(row, values, payload, now)
         actor = AuditActor.user(principal.user_id, principal.role)
-        version = await self._datasets.replace(
+        version = await self._datasets.replace_files(
             self._db,
             change.kept,
             prepared,

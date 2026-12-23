@@ -1,16 +1,9 @@
 {
   "title": "標記清單",
-  "loading": "載入中",
   "guide": {
     "annotator": "請先選擇要處理的資料筆次，再進入標記作業頁。",
     "reviewer": "請先選擇要審查的資料筆次，再進入審核作業頁。",
     "picker": "選一個任務，查看它的資料清單。"
-  },
-  "breadcrumb": {
-    "label": "頁面路徑",
-    "annotator": "標記作業",
-    "reviewer": "審核作業",
-    "current": "{{task}}（{{stage}}）"
   },
   "status": {
     "completed": "已完成",
@@ -28,6 +21,7 @@
     "speed": "平均速度 {{value}} 分/筆",
     "speedUnknown": "平均速度 未知",
     "trial": "第 {{cycle}} 輪 · 試標回合 R{{round}} · 本回合清單 {{count}} 筆",
+    "trialOne": "第 {{cycle}} 輪 · 試標回合 R{{round}} · 本回合清單 {{count}} 筆",
     "official": "共 {{count}} 筆資料",
     "officialOne": "共 {{count}} 筆資料",
     "progressName": "{{task}} 的完成率",
@@ -53,11 +47,6 @@
     "description": "未指定任務，請回到儀表板重新選擇任務。",
     "back": "回儀表板"
   },
-  "notFound": {
-    "title": "找不到這個任務",
-    "description": "任務代碼 <identifier/> 不存在，請確認網址或回到儀表板重新選擇任務。",
-    "back": "回儀表板"
-  },
   "denied": {
     "title": "無法開啟標記清單",
     "description": "目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。",
@@ -65,8 +54,7 @@
   },
   "loadError": {
     "title": "標記清單載入失敗",
-    "description": "請重試，或稍後再回到這一頁。",
-    "retry": "重試"
+    "description": "請重試，或稍後再回到這一頁。"
   },
   "table": {
     "label": "標記清單",
@@ -77,8 +65,6 @@
       "actions": "操作"
     },
     "statuses": {
-      "submitted": "已送出",
-      "saved": "已儲存",
       "pending": "待處理"
     },
     "edit": "編輯",

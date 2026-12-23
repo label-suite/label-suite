@@ -27,7 +27,7 @@ class DatasetReplacementService:
         self._drafts = DatasetDraftService(imports, digest_key)
         self._sealing = DatasetSealingService(digest_key)
 
-    async def replace(
+    async def replace_files(
         self,
         db: AsyncSession,
         kept: KeptFiles,

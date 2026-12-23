@@ -4,18 +4,26 @@
 sends every operation of ``leak_calls.CALLS`` to it as one ``Person``.
 """
 
+import io
 import json
+import os
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import utc_now
 from app.core.permissions import TaskRole
+from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
+from app.modules.dataset.stored_files import SOURCE_NAMESPACE
+from app.modules.task.models import Task, TaskAnnotationAssignment, TaskMembership
 from tests.factories.accounts import add_user
-from tests.factories.datasets import CANARIES
+from tests.factories.datasets import CANARIES, stored_items
 from tests.support.browser import Browser
 from tests.support.leak_calls import CALLS, Target, operations
 from tests.support.leak_scan import Scan, marked_file
@@ -32,6 +40,7 @@ __all__ = [
     "Person",
     "Scene",
     "call_everything",
+    "leave_an_orphan",
     "marked_task",
     "shape_of",
     "target_of",
@@ -100,6 +109,22 @@ def shape_of(value: Any) -> Any:
     return [shape_of(child) for child in value[:1]] if isinstance(value, list) else None
 
 
+async def _an_item(db: AsyncSession, task_id: uuid.UUID, user_id: uuid.UUID) -> uuid.UUID:
+    """Return an item assigned to the caller, or else the first one of the task's dataset."""
+    slot, member = TaskAnnotationAssignment, TaskMembership
+    own = await db.scalar(
+        select(slot.dataset_item_id)
+        .join(member, member.id == slot.assignee_membership_id)
+        .where(member.task_id == task_id, member.user_id == user_id)
+        .limit(1)
+    )
+    if own is not None:
+        return own
+    version = (await db.get_one(Task, task_id, populate_existing=True)).dataset_version_id
+    assert version is not None
+    return (await stored_items(db, version))[0].item_id
+
+
 async def target_of(
     db: AsyncSession, task: ReadyTask, caller_email: str, owner_email: str = "owner@example.com"
 ) -> Target:
@@ -118,6 +143,7 @@ async def target_of(
         member=task.annotators[2],
         invitation=pending.id,
         spare=spare.id,
+        item=await _an_item(db, task.id, await user_id_of(db, caller_email)),
     )
 
 
@@ -151,3 +177,15 @@ async def call_everything(scan: Scan, ready: Target, short: Target) -> str:
     for operation in writes[last:]:
         await scan.call(operation, ready, await CALLS[operation.id](ready))
     return refused
+
+
+def leave_an_orphan(root: Path) -> None:
+    """Store a marked file no batch refers to, and age every stored file by a day and an hour."""
+    batch = UploadStorage(root).begin(UploadScope(SOURCE_NAMESPACE, uuid.uuid4().hex))
+    anything = UploadPolicy(4096, {".json": "application/json"}, lambda _stream, _type: True)
+    batch.stage(io.BytesIO(marked_file().content), marked_file().name, anything)
+    batch.publish()
+    moment = (utc_now() - timedelta(hours=25)).timestamp()
+    namespace = root / SOURCE_NAMESPACE
+    for path in (*sorted(namespace.rglob("*"), reverse=True), namespace):
+        os.utime(path, (moment, moment))

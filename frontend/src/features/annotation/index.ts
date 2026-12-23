@@ -1,6 +1,6 @@
 /**
  * The annotation feature's public boundary (frontend-agent-rules F1). It holds
- * the annotation list (spec 04-01); the workspace follows with #1279.
+ * the annotation list (spec 04-01) and the annotation workspace (spec 04-02).
  */
 export {
   AnnotationListView,
@@ -12,4 +12,13 @@ export {
   type AnnotationListScreen,
 } from "./annotation-list/use-annotation-list";
 export { releaseAnnotationListCaches } from "./annotation-list/annotation-list-cache";
+export {
+  AnnotationWorkspaceView,
+  type AnnotationWorkspaceViewProps,
+} from "./annotation-workspace/annotation-workspace-view";
+export {
+  useAnnotationWorkspace,
+  type AnnotationWorkspaceModel,
+} from "./annotation-workspace/use-annotation-workspace";
+export { releaseAnnotationWorkspaceCaches } from "./annotation-workspace/annotation-workspace-cache";
 export { NoActionableReview } from "./no-actionable-review";

@@ -18,6 +18,7 @@ import {
   isTaskNewSent,
   pruneUnsavedWork,
 } from "@/features/task-management";
+import { clearListFocus } from "@/lib/list-focus";
 import { hasUnsentContent } from "@/lib/unsent-content";
 
 /** Whether `tabs`, New Task or a form on the page hold something the previous account had not sent. */
@@ -35,6 +36,7 @@ export function dropPreviousAccount(): boolean {
   clearWorkspaceTabs();
   pruneUnsavedWork([]);
   clearTaskNewDraft();
+  clearListFocus();
   return dropped;
 }
 

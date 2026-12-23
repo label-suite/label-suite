@@ -1,16 +1,9 @@
 {
   "title": "Annotation List",
-  "loading": "Loading",
   "guide": {
     "annotator": "Select a sample to annotate, then open the annotation workspace.",
     "reviewer": "Select a sample to review, then open the review workspace.",
     "picker": "Pick a task to see its data list."
-  },
-  "breadcrumb": {
-    "label": "Breadcrumb",
-    "annotator": "Annotate",
-    "reviewer": "Review",
-    "current": "{{task}} ({{stage}})"
   },
   "status": {
     "completed": "Completed",
@@ -28,6 +21,7 @@
     "speed": "Avg speed {{value}} min/item",
     "speedUnknown": "Avg speed Unknown",
     "trial": "Cycle {{cycle}} · trial round R{{round}} · This round: {{count}} items",
+    "trialOne": "Cycle {{cycle}} · trial round R{{round}} · This round: {{count}} item",
     "official": "{{count}} items total",
     "officialOne": "{{count}} item total",
     "progressName": "Completion of {{task}}",
@@ -53,11 +47,6 @@
     "description": "No task specified. Please return to the dashboard to pick a task.",
     "back": "Back to dashboard"
   },
-  "notFound": {
-    "title": "Task not found",
-    "description": "Task <identifier/> does not exist. Please check the URL or return to the dashboard to pick another task.",
-    "back": "Back to dashboard"
-  },
   "denied": {
     "title": "Can't open the annotation list",
     "description": "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",
@@ -65,8 +54,7 @@
   },
   "loadError": {
     "title": "Couldn't load the annotation list",
-    "description": "Retry, or come back to this page later.",
-    "retry": "Retry"
+    "description": "Retry, or come back to this page later."
   },
   "table": {
     "label": "Annotation list",
@@ -77,8 +65,6 @@
       "actions": "Actions"
     },
     "statuses": {
-      "submitted": "Submitted",
-      "saved": "Saved",
       "pending": "Pending"
     },
     "edit": "Edit",

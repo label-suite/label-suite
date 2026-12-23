@@ -16,7 +16,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { classifyRejection, isApiError, isAuthError } from "@/api/api-error";
 import {
   getAnnotationTask,
   getGetAnnotationTaskQueryKey,
@@ -38,8 +37,9 @@ import {
 } from "@/lib/annotation-address";
 import { toApiRange } from "@/lib/use-page-params";
 
+import { guardedRead } from "../guarded-read";
+import { failureOf } from "../read-failure";
 import type { ListArea } from "./annotation-list-area";
-import { guardedRead } from "./guarded-read";
 import type { AnnotationListParams } from "./use-annotation-list-params";
 import { useAnnotationListParams } from "./use-annotation-list-params";
 
@@ -92,15 +92,6 @@ export interface AnnotationListModel {
   blocked: boolean;
   /** The acting role to tell the sidebar, once the task is readable. */
   actingRole: AnnotationRole | null;
-}
-
-type Failure = "pending" | "notFound" | "denied" | "failed";
-
-/** How a rejected read is told apart; an unrecovered `401` and a cancelled read wait. */
-function failureOf(error: unknown): Failure {
-  if (isAuthError(error) || (isApiError(error) && error.kind === "aborted")) return "pending";
-  const kind = classifyRejection(error);
-  return kind === "other" ? "failed" : kind;
 }
 
 /** The part of a query this module reads. */

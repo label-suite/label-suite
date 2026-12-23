@@ -214,7 +214,7 @@ async def check_kept(
     if kept.version_id is None or kept.columns is None:
         return KeptCheck(replace(kept, nested_found=known), (), ())
     batches = await PublicContentRepository(db).batches(kept.version_id, kept.ordinals)
-    return await _checked(db, kept, batches, needs, scan)
+    return await _look_for_problems(db, kept, batches, needs, scan)
 
 
 async def check_version(
@@ -229,10 +229,10 @@ async def check_version(
         sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
     """
     batches = await PublicContentRepository(db).batches(version_id)
-    return await _checked(db, KeptFiles(version_id=version_id), batches, needs, scan)
+    return await _look_for_problems(db, KeptFiles(version_id=version_id), batches, needs, scan)
 
 
-async def _checked(
+async def _look_for_problems(
     db: AsyncSession,
     kept: KeptFiles,
     batches: Sequence[PublicBatch],

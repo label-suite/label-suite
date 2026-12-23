@@ -203,7 +203,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 ### T9 開發前要落實的自動 gate
 
-正式開發前要落實下列七個自動 gate，本文件只定政策、不實作任何 gate。CI 上已建成六項，下表右欄寫 job 名稱；第 6 項（授權與答案隔離的回歸）還沒有建，本機 hook 也還沒有建。T10 的關鍵路徑 90% 分支覆蓋只建了「認證」「授權與權限檢查」兩項（見 [T10](#t10-覆蓋率)），答案隔離、評分、IAA 計算三項還沒有建。
+正式開發前要落實下列七個自動 gate，本文件只定政策、不實作任何 gate。CI 上已建成六項，下表右欄寫 job 名稱；第 6 項（授權與答案隔離的回歸）還沒有建，本機 hook 也還沒有建。T10 的關鍵路徑 90% 分支覆蓋建了「認證」「授權與權限檢查」「答案隔離」三項（見 [T10](#t10-覆蓋率)），評分、IAA 計算兩項還沒有建。
 
 | | |
 | :--- | :--- |
@@ -246,8 +246,9 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 - **後端測試的輸入已全綠時**：每個跑後端測試的 job（資料庫輪的每一份各算一個）在測試全部通過（含 PostgreSQL 與 Redis 輪的「不得有 skipped」檢查）後，以 `actions/cache` 存一筆通過紀錄，鍵是 job 名稱加上 `scripts/ci-backend-inputs.mjs` 算出的輸入雜湊，內容含該 job 的覆蓋率檔，資料庫輪另含 JUnit 報告，供彙總 job 核對每個測試都跑過。之後同樣輸入的執行還原這筆紀錄、略過檢查步驟、上傳還原的覆蓋率檔並以成功結束，所以 `coverage` 仍判定後端「都成功」、照常合併九個實測的檔，不走 `--skip-backend`。雜湊範圍與防偽造的理由見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)
 - **更新基準是選擇性的**：實測上升時不失敗，`coverage` job 印出完整的建議基準檔並上傳為 artifact `coverage-baseline-suggested`；想把基準往上收，就把這個 artifact 原樣提交成 `coverage-baseline.json`，不收也照樣通過。數字只以 CI 的為準：腳本沒有 `--update`、不寫回 repo，本機的 `check` 指令不產出並合併 CI 的七個後端覆蓋率檔，數字對不上
 - **分母**：後端只量 `app/`（Alembic 不在其中）；前端量 `src/**`，排除 `src/api/generated/`、測試與設定檔
-- **關鍵路徑 90% 分支覆蓋**：「認證」（`authentication`）與「授權與權限檢查」（`authorization`）兩項已建立。repo 根的 `critical-coverage.json` 列出每一項在後端與前端各算哪些檔案；同一個 `coverage` job 再執行 `node scripts/check-critical-coverage.mjs`，讀合併後的後端 `coverage.json` 與前端 `coverage-summary.json`，每項每層把分支數加總後算百分比，低於 90.0 就失敗；清單列到不存在的檔案也失敗。「不得下降」那一項檢查不受影響
-- **尚未檢查**：答案隔離、評分、IAA 計算三項的 90% 分支覆蓋還沒有建（這三項的程式還不存在），追蹤見 [#111](https://github.com/label-suite/label-suite/issues/111)
+- **關鍵路徑 90% 分支覆蓋**：「認證」（`authentication`）、「授權與權限檢查」（`authorization`）與「答案隔離」（`answer-isolation`）三項已建立。repo 根的 `critical-coverage.json` 列出每一項在後端與前端各算哪些檔案；同一個 `coverage` job 再執行 `node scripts/check-critical-coverage.mjs`，讀合併後的後端 `coverage.json` 與前端 `coverage-summary.json`，每項每層把分支數加總後算百分比，低於 90.0 就失敗；清單列到不存在的檔案也失敗。「不得下降」那一項檢查不受影響
+- **「答案隔離」漏列檔案時**：`backend/tests/lint/test_answer_isolation_paths.py` 從程式找出讀受保護內容、公開欄位內容或作答內容的後端檔案，沒有列在清單的「答案隔離」就失敗並點名；新增這種檔案的 PR 自己把它加進清單。這支測試讀 `critical-coverage.json`，所以該檔也算在後端測試的輸入雜湊裡
+- **尚未檢查**：評分、IAA 計算兩項的 90% 分支覆蓋還沒有建，追蹤見 [#111](https://github.com/label-suite/label-suite/issues/111)
 :::
 
 ### T11 evidence
@@ -380,6 +381,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 關鍵路徑 90% 分支覆蓋加第三項「答案隔離」，並由架構 lint 測試擋下漏列的後端檔案（[T9](#t9-開發前要落實的自動-gate)、[T10](#t10-覆蓋率)）；理由見 [ADR-006 的 D4](../adr/006-task-config-and-answer-isolation.mdx#d4-答案隔離涵蓋標記員能到達的每個出口) | 只有「認證」「授權與權限檢查」兩項，答案隔離標「尚未檢查」 | [#1279](https://github.com/label-suite/label-suite/issues/1279)、[#111](https://github.com/label-suite/label-suite/issues/111) |
 | 2026-12-23 | E2E 每份上限由 25 分鐘改為 40 分鐘（[T8](#t8-e2e-的選擇器設定與等待)） | 每份上限 25 分鐘 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | CI 的兩個資料庫輪各改為四份平行跑，覆蓋率合併九個後端檔（[T4](#t4-integration-的真實邊界)、[T10](#t10-覆蓋率)） | 各三份、合併七個後端檔 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-22 | CI 的兩個資料庫輪各拆成三份平行跑，覆蓋率合併七個後端檔（[T4](#t4-integration-的真實邊界)、[T10](#t10-覆蓋率)）；理由見 [ADR-003 的 D1](../adr/003-backend-architecture.mdx#d1-前後端放在同一個-repo) | 每輪單一 job，合併三個後端檔 | [#1168](https://github.com/label-suite/label-suite/issues/1168) |

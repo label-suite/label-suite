@@ -14,6 +14,7 @@ import { after, before, describe, test } from "node:test";
 
 import {
   BACKEND_GROUP,
+  BACKEND_RECORD_INPUTS,
   OUTPUTS,
   matchOutputs,
   touchesCompose,
@@ -270,6 +271,13 @@ describe("matchOutputs: one positive and one negative example per output", () =>
 
   test("the root .gitignore runs the backend jobs (ruff respects it)", () => {
     assert.equal(matchOutputs([".gitignore"]).backend, true);
+  });
+
+  // tests/lint/test_answer_isolation_paths.py reads it, so a pull request that only changes the
+  // list must not reuse the pass record of a run with another list (issue #1279).
+  test("the critical-path list is an input of the backend tests", () => {
+    assert.equal(BACKEND_RECORD_INPUTS.exact.includes("critical-coverage.json"), true);
+    assert.equal(matchOutputs(["critical-coverage.json"]).backend, true);
   });
 
   // None of these exist today. ruff, mypy, pytest and uv look for them in the parent
