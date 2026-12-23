@@ -140,6 +140,37 @@ describe("an open tab without the create cell", () => {
     expect(tabNames()).toEqual(["新增任務", "儀表板"]);
   });
 
+  it("還沒讀完就切走再切回: a tab left before its first result stays on the blocked screen", async () => {
+    const user = userEvent.setup();
+    let answer: () => void = () => undefined;
+    const reading = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get(OPTIONS_URL, async () => {
+        await reading;
+        return optionsErrorResponse("PERMISSION_DENIED", 403);
+      }),
+    );
+    const router = openAt(DASHBOARD_PATH);
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    await act(async () => {
+      await router.navigate(NEW_PATH);
+    });
+    await screen.findByRole("tab", { name: "新增任務", selected: true });
+    await user.click(screen.getByRole("tab", { name: "儀表板" }));
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    createClosed();
+    answer();
+
+    await user.click(screen.getByRole("tab", { name: "新增任務" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: BLOCKED_TITLE })).toBeVisible();
+    expect(currentPath()).toBe(NEW_PATH);
+    expect(tabNames()).toEqual(["儀表板", "新增任務"]);
+    expect(screen.queryByText(CREATE_NOTICE)).toBeNull();
+  });
+
   it("點回任務列表", async () => {
     const user = userEvent.setup();
     await fillThenLeave(user);

@@ -10,7 +10,8 @@
     "plainG": "Sample page G",
     "plainH": "Sample page H",
     "taskNew": "Sample new task",
-    "analysisList": "Sample analysis list"
+    "analysisList": "Sample analysis list",
+    "itemList": "Item list"
   },
   "catalog": {
     "description": "Development fixtures: open tabs of every page kind, and change the sample tasks' access, existence and names in the background. The data is sample text only.",
@@ -62,5 +63,20 @@
     "notFoundTitle": "This task was not found",
     "notFoundDescription": "Task <identifier/> does not exist. Check the URL or go back to the dashboard and pick a task again.",
     "back": "Back to dashboard"
+  },
+  "items": {
+    "open": "{{task}} item {{n}}",
+    "openWithoutRole": "T-1001 item 5, without a role",
+    "openUnknownRole": "T-1001 item 5, with an unknown role",
+    "openMissing": "Task T-9999, which does not exist",
+    "hold": "Hold the reads",
+    "release": "Let the reads go",
+    "current": "Item {{n}}",
+    "previous": "Previous item",
+    "next": "Next item",
+    "nextPushed": "Next item (kept in history)",
+    "unreadable": "Go to an item that cannot be read",
+    "otherTask": "T-1002 item 1",
+    "review": "T-1001 review item 1"
   }
 }
