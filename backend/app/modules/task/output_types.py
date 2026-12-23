@@ -11,6 +11,9 @@ stops the service from starting instead of failing on a request.
 (iaa-metric-registry design D1). The three ways to write it are the three states an output
 type can be in: ``null`` (never an automatic metric), an object with only ``name`` (a
 metric without a threshold yet), and an object with ``name`` and ``default_threshold``.
+
+``presentation`` and ``answer_rules`` register the shape of its answer (``answer_formats.py``).
+They are read by the code that checks answers and are in no response.
 """
 
 import json
@@ -21,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.i18n import SUPPORTED_LOCALES
+from app.modules.task.answer_formats import AnswerFormat, answer_format, answer_format_problems
 from app.modules.task.schemas import OutputTypeOption
 
 __all__ = [
@@ -64,6 +68,7 @@ class _OutputType:
     names: Mapping[str, str]
     iaa_calculator: str | None
     iaa_metric: IaaMetric | None
+    answer_format: AnswerFormat | None
 
 
 def _is_threshold(value: object) -> bool:
@@ -124,7 +129,8 @@ def _problems(index: int, entry: object) -> list[str]:
         calculator = entry["iaa_calculator"]
         if not isinstance(calculator, str) or not calculator:
             problems.append(f"entry {index} has an iaa_calculator that is not a name")
-    problems.extend(f"entry {index} ({key!r}) {problem}" for problem in _metric_problems(entry))
+    registered = [*_metric_problems(entry), *answer_format_problems(entry)]
+    problems.extend(f"entry {index} ({key!r}) {problem}" for problem in registered)
     names = entry.get("name")
     if not isinstance(names, Mapping):
         return [*problems, f"entry {index} has no names"]
@@ -150,8 +156,9 @@ class OutputTypeCatalog:
         """Build a catalog from raw entries shaped like ``output_types.json``.
 
         Each entry is ``{"key": ..., "group": ..., "name": {"zh-TW": ..., "en": ...},
-        "iaa_metric": ...}``, with an optional ``"iaa_calculator"`` name; further fields are
-        allowed and ignored here. ``iaa_metric`` is ``None`` or ``{"name": {"zh-TW": ...,
+        "iaa_metric": ...}``, with an optional ``"iaa_calculator"`` name and the
+        ``"presentation"`` and ``"answer_rules"`` of its answer; further fields are allowed
+        and ignored here. ``iaa_metric`` is ``None`` or ``{"name": {"zh-TW": ...,
         "en": ...}, "default_threshold": ...}`` with the threshold optional, and allows no
         further field.
 
@@ -164,8 +171,9 @@ class OutputTypeCatalog:
         Raises:
             OutputTypeCatalogError: The list is empty, a key is not lower-case letters and
                 underscores or repeats, a group is missing, a supported language has no
-                name, an ``iaa_calculator`` is not a non-empty string, or an ``iaa_metric``
-                is missing or breaks a rule above.
+                name, an ``iaa_calculator`` is not a non-empty string, an ``iaa_metric`` is
+                missing or breaks a rule above, or the answer is half registered or breaks a
+                rule of ``answer_formats``.
         """
         raw = list(entries)
         problems = [problem for i, entry in enumerate(raw) for problem in _problems(i, entry)]
@@ -186,6 +194,7 @@ class OutputTypeCatalog:
                     names={locale: entry["name"][locale] for locale in SUPPORTED_LOCALES},
                     iaa_calculator=entry.get("iaa_calculator"),
                     iaa_metric=_metric(entry["iaa_metric"]),
+                    answer_format=answer_format(entry),
                 )
                 for entry in raw
             )
@@ -245,6 +254,17 @@ class OutputTypeCatalog:
         """
         output_type = self._by_key.get(key)
         return None if output_type is None else output_type.iaa_metric
+
+    def answer_format(self, key: str) -> AnswerFormat:
+        """Return the shape and the rules of the answer to ``key``.
+
+        Raises:
+            ValueError: ``key`` is not in the catalog, or registers no answer format.
+        """
+        output_type = self._by_key.get(key)
+        if output_type is None or output_type.answer_format is None:
+            raise ValueError("the output type has no answer format")
+        return output_type.answer_format
 
     def option(self, key: str, locale: str) -> OutputTypeOption:
         """Return one output type named in ``locale``, for a task that uses it.

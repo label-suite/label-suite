@@ -1,0 +1,2020 @@
+{
+  "about": [
+    "One list of answers read by the platform and later by the browser (annotation-history D7).",
+    "backend/tests/unit/task/test_answer_values.py runs every case.",
+    "payloads: a whole answer, the four conditions of check_answer_payload and every problem it has, in order; none means it can be stored. expectedDimensions null means the value of one point in dispute.",
+    "sameEntry: two entries of one output type and whether they are the same one.",
+    "offsets: a marked piece of a text, its place in Unicode code points as it is stored, and the same place in UTF-16 units as a browser counts.",
+    "All content is made up."
+  ],
+  "payloads": [
+    {
+      "name": "single_label: a complete answer",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {
+        "multi_dimension": ["valence", "arousal"],
+        "single_dimension": ["score"]
+      },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "multi_label: a complete answer",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {
+        "multi_dimension": ["valence", "arousal"],
+        "single_dimension": ["score"]
+      },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_label",
+            "value": { "paths": [["emotion", "joy"], ["gold"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "single_dimension: a complete answer",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {
+        "multi_dimension": ["valence", "arousal"],
+        "single_dimension": ["score"]
+      },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_dimension",
+            "value": { "scores": [{ "dimension": "score", "value": 3 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "multi_dimension: a complete answer",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {
+        "multi_dimension": ["valence", "arousal"],
+        "single_dimension": ["score"]
+      },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": {
+              "scores": [
+                { "dimension": "valence", "value": 6.5 },
+                { "dimension": "arousal", "value": 1 }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "sequence_tagging: a complete answer",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {
+        "multi_dimension": ["valence", "arousal"],
+        "single_dimension": ["score"]
+      },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "sequence_tagging",
+            "value": { "spans": [{ "label": "ORG", "text": "台積電", "start": 0, "end": 3 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "entity_recognition: a complete answer",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {
+        "multi_dimension": ["valence", "arousal"],
+        "single_dimension": ["score"]
+      },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": {
+              "spans": [
+                { "label": "ORG", "text": "台積電", "start": 0, "end": 3 },
+                { "label": "aspect", "text": "screen" },
+                { "label": "aspect", "text": "screen", "utterance": 2 },
+                { "label": "aspect", "text": "screen", "start": 4, "end": 10, "segment": 1 }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "relation_identification: a complete answer",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {
+        "multi_dimension": ["valence", "arousal"],
+        "single_dimension": ["score"]
+      },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "relation_identification",
+            "value": {
+              "triples": [
+                {
+                  "subject": { "text": "aspirin", "label": "drug", "start": 0, "end": 7 },
+                  "relation": { "text": "treats" },
+                  "object": { "text": "headache", "start": 15, "end": 23 },
+                  "type": "treats"
+                },
+                {
+                  "subject": { "text": "aspirin", "utterance": 1 },
+                  "relation": { "text": "helps", "utterance": 1 },
+                  "object": { "text": "fever", "utterance": 2 }
+                }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "free_text: a complete answer",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {
+        "multi_dimension": ["valence", "arousal"],
+        "single_dimension": ["score"]
+      },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "free_text",
+            "value": { "text": "The expected result is good." },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "every output type in one answer",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {
+        "multi_dimension": ["valence", "arousal"],
+        "single_dimension": ["score"]
+      },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          {
+            "kind": "multi_label",
+            "value": { "paths": [["emotion", "joy"], ["gold"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          {
+            "kind": "single_dimension",
+            "value": { "scores": [{ "dimension": "score", "value": 3 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          {
+            "kind": "multi_dimension",
+            "value": {
+              "scores": [
+                { "dimension": "valence", "value": 6.5 },
+                { "dimension": "arousal", "value": 1 }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          {
+            "kind": "sequence_tagging",
+            "value": { "spans": [{ "label": "ORG", "text": "台積電", "start": 0, "end": 3 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          {
+            "kind": "entity_recognition",
+            "value": {
+              "spans": [
+                { "label": "ORG", "text": "台積電", "start": 0, "end": 3 },
+                { "label": "aspect", "text": "screen" },
+                { "label": "aspect", "text": "screen", "utterance": 2 },
+                { "label": "aspect", "text": "screen", "start": 4, "end": 10, "segment": 1 }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          {
+            "kind": "relation_identification",
+            "value": {
+              "triples": [
+                {
+                  "subject": { "text": "aspirin", "label": "drug", "start": 0, "end": 7 },
+                  "relation": { "text": "treats" },
+                  "object": { "text": "headache", "start": 15, "end": 23 },
+                  "type": "treats"
+                },
+                {
+                  "subject": { "text": "aspirin", "utterance": 1 },
+                  "relation": { "text": "helps", "utterance": 1 },
+                  "object": { "text": "fever", "utterance": 2 }
+                }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          {
+            "kind": "free_text",
+            "value": { "text": "The expected result is good." },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "a dimension called split",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": { "multi_dimension": ["split"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": { "scores": [{ "dimension": "split", "value": 1 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "labels called gold and expected",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_label",
+            "value": { "paths": [["gold"], ["expected"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "the answer is not an object",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": [],
+      "problems": [{ "code": "invalid_shape", "position": "outputs" }]
+    },
+    {
+      "name": "the answer has no outputs",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {},
+      "problems": [{ "code": "invalid_shape", "position": "outputs" }]
+    },
+    {
+      "name": "a second key at the top",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ],
+        "note": "x"
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs" }]
+    },
+    {
+      "name": "nothing answered at all, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": { "outputs": [] },
+      "problems": [{ "code": "required", "position": "outputs" }]
+    },
+    {
+      "name": "nothing answered at all, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": { "outputs": [] },
+      "problems": []
+    },
+    {
+      "name": "a key too many in an output",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": "",
+            "gold": "positive"
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0" }]
+    },
+    {
+      "name": "a key too few in an output",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": { "paths": [["positive"]] }, "bypassed": false }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0" }]
+    },
+    {
+      "name": "an output that is not an object",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": { "outputs": ["single_label"] },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0" }]
+    },
+    {
+      "name": "an output type nobody knows",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "not_in_catalog",
+            "value": { "text": "x" },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.kind" }]
+    },
+    {
+      "name": "the same output type twice",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "duplicate", "position": "outputs.1" }]
+    },
+    {
+      "name": "bypassed is not true or false",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": null, "bypassed": "yes", "bypass_reason": "x" }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.bypassed" }]
+    },
+    {
+      "name": "a bypass with an answer",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": true,
+            "bypass_reason": "unclear"
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value" }]
+    },
+    {
+      "name": "a reason without a bypass",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"]] },
+            "bypassed": false,
+            "bypass_reason": "unclear"
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.bypass_reason" }]
+    },
+    {
+      "name": "a value of another shape",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "text": "positive" },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value" }]
+    },
+    {
+      "name": "a key too many in a value",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "free_text",
+            "value": { "text": "x", "sourceText": "x" },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value" }]
+    },
+    {
+      "name": "a text that is not a text",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "free_text", "value": { "text": 1 }, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.text" }]
+    },
+    {
+      "name": "two paths for a single label",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["positive"], ["neutral"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.paths" }]
+    },
+    {
+      "name": "an empty path and an unnamed label",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_label",
+            "value": { "paths": [[], ["emotion", ""]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [
+        { "code": "invalid_shape", "position": "outputs.0.value.paths.0" },
+        { "code": "invalid_shape", "position": "outputs.0.value.paths.1" }
+      ]
+    },
+    {
+      "name": "the same path twice",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_label",
+            "value": { "paths": [["emotion", "joy"], ["emotion"], ["emotion", "joy"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "duplicate", "position": "outputs.0.value.paths.2" }]
+    },
+    {
+      "name": "a label given as a text instead of a path",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_label",
+            "value": { "paths": ["emotion"] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.paths.0" }]
+    },
+    {
+      "name": "a position written as null",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "x", "start": null, "end": null }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "only a start",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "x", "start": 0 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "only an end",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "x", "end": 1 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "end equals start",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "x", "start": 2, "end": 2 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "start after end",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "x", "start": 3, "end": 2 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "a negative start",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "x", "start": -1, "end": 2 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "a position that is not a whole number",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "x", "start": 0, "end": 1.5 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "true is not a position",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "x", "start": false, "end": true }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "a segment without a position",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "x", "segment": 0 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "utterances count from one",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "x", "utterance": 0 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "a segment and an utterance",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": {
+              "spans": [
+                { "label": "ORG", "text": "x", "start": 0, "end": 1, "segment": 0, "utterance": 1 }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "an empty marked text",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "", "start": 0, "end": 1 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "a span without a label",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "text": "x" }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "a tagged span without a position",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "sequence_tagging",
+            "value": { "spans": [{ "label": "ORG", "text": "x" }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.spans.0" }]
+    },
+    {
+      "name": "an entity without a position",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "x" }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "the same place and label twice",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": {
+              "spans": [
+                { "label": "ORG", "text": "台積電", "start": 0, "end": 3 },
+                { "label": "ORG", "text": "another text", "start": 0, "end": 3 }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "duplicate", "position": "outputs.0.value.spans.1" }]
+    },
+    {
+      "name": "the same place with another label",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "entity_recognition",
+            "value": {
+              "spans": [
+                { "label": "ORG", "text": "台積電", "start": 0, "end": 3 },
+                { "label": "LOC", "text": "台積電", "start": 0, "end": 3 }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "a relation with an empty type",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "relation_identification",
+            "value": {
+              "triples": [
+                {
+                  "subject": { "text": "a" },
+                  "relation": { "text": "b" },
+                  "object": { "text": "c" },
+                  "type": ""
+                }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.triples.0" }]
+    },
+    {
+      "name": "a relation trigger with a label",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "relation_identification",
+            "value": {
+              "triples": [
+                {
+                  "subject": { "text": "a" },
+                  "relation": { "text": "b", "label": "x" },
+                  "object": { "text": "c" }
+                }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.triples.0" }]
+    },
+    {
+      "name": "a relation without its object",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "relation_identification",
+            "value": { "triples": [{ "subject": { "text": "a" }, "relation": { "text": "b" } }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.triples.0" }]
+    },
+    {
+      "name": "a relation part with only a start",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "relation_identification",
+            "value": {
+              "triples": [
+                {
+                  "subject": { "text": "a" },
+                  "relation": { "text": "b" },
+                  "object": { "text": "c", "start": 1 }
+                }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.triples.0" }]
+    },
+    {
+      "name": "the same relation twice, with another entity type",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "relation_identification",
+            "value": {
+              "triples": [
+                {
+                  "subject": { "text": "a" },
+                  "relation": { "text": "b" },
+                  "object": { "text": "c" }
+                },
+                {
+                  "subject": { "text": "a", "label": "drug" },
+                  "relation": { "text": "b" },
+                  "object": { "text": "c" }
+                }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "duplicate", "position": "outputs.0.value.triples.1" }]
+    },
+    {
+      "name": "both dimensions in another order",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": {
+              "scores": [
+                { "dimension": "arousal", "value": 2 },
+                { "dimension": "valence", "value": 1 }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "one of two dimensions, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": { "scores": [{ "dimension": "valence", "value": 1 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "required", "position": "outputs.0" }]
+    },
+    {
+      "name": "one of two dimensions, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": { "scores": [{ "dimension": "valence", "value": 1 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "one of two dimensions, settled as a whole answer",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": { "scores": [{ "dimension": "valence", "value": 1 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "required", "position": "outputs.0" }]
+    },
+    {
+      "name": "one of two dimensions, settled as one point in dispute",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": null,
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": { "scores": [{ "dimension": "valence", "value": 1 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "a dimension the settings do not have, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": {
+              "scores": [
+                { "dimension": "valence", "value": 1 },
+                { "dimension": "arousal", "value": 2 },
+                { "dimension": "dominance", "value": 3 }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "unknown_option", "position": "outputs.0.value.scores.2" }]
+    },
+    {
+      "name": "a dimension the settings do not have, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": { "scores": [{ "dimension": "dominance", "value": 3 }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "unknown_option", "position": "outputs.0.value.scores.0" }]
+    },
+    {
+      "name": "the same dimension twice",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": {
+              "scores": [
+                { "dimension": "valence", "value": 1 },
+                { "dimension": "arousal", "value": 2 },
+                { "dimension": "valence", "value": 9 }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "duplicate", "position": "outputs.0.value.scores.2" }]
+    },
+    {
+      "name": "an empty list of scores, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": { "scores": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.scores" }]
+    },
+    {
+      "name": "a dimension without a number, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": {
+              "scores": [
+                { "dimension": "arousal", "value": 2 },
+                { "dimension": "valence", "value": null }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.scores.1" }]
+    },
+    {
+      "name": "an empty list of scores, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": { "scores": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.scores" }]
+    },
+    {
+      "name": "a dimension without a number, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": {
+              "scores": [
+                { "dimension": "arousal", "value": 2 },
+                { "dimension": "valence", "value": null }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.scores.1" }]
+    },
+    {
+      "name": "an empty list of scores, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": { "scores": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.scores" }]
+    },
+    {
+      "name": "a dimension without a number, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": {
+              "scores": [
+                { "dimension": "arousal", "value": 2 },
+                { "dimension": "valence", "value": null }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.scores.1" }]
+    },
+    {
+      "name": "a score that is a text",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": {
+              "scores": [
+                { "dimension": "arousal", "value": 2 },
+                { "dimension": "valence", "value": "6" }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.scores.1" }]
+    },
+    {
+      "name": "a score that is true",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_dimension",
+            "value": {
+              "scores": [
+                { "dimension": "arousal", "value": 2 },
+                { "dimension": "valence", "value": true }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "invalid_shape", "position": "outputs.0.value.scores.1" }]
+    },
+    {
+      "name": "not begun, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": { "multi_dimension": ["valence", "arousal"] },
+      "payload": {
+        "outputs": [
+          { "kind": "multi_dimension", "value": null, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "not begun, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": null, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": [{ "code": "required", "position": "outputs.0" }]
+    },
+    {
+      "name": "not begun, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": null, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": [{ "code": "required", "position": "outputs.0" }]
+    },
+    {
+      "name": "an empty text, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "free_text", "value": { "text": "" }, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "a text of blanks, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "free_text",
+            "value": { "text": " \n　" },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "required", "position": "outputs.0" }]
+    },
+    {
+      "name": "a text of blanks, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "free_text", "value": { "text": " " }, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": [{ "code": "required", "position": "outputs.0" }]
+    },
+    {
+      "name": "bypassed with an empty reason, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "" }
+        ]
+      },
+      "problems": [{ "code": "bypass_reason_required", "position": "outputs.0.bypass_reason" }]
+    },
+    {
+      "name": "bypassed with an empty reason, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "" }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "bypassed with an empty reason, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "" }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "bypassed with a reason of blanks, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": " \n　" }
+        ]
+      },
+      "problems": [{ "code": "bypass_reason_required", "position": "outputs.0.bypass_reason" }]
+    },
+    {
+      "name": "bypassed with a reason of blanks, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": " \n　" }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "bypassed with a reason of blanks, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": " \n　" }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "bypassed with a reason",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "unclear" }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "an empty list of paths, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_label",
+            "value": { "paths": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "required", "position": "outputs.0" }]
+    },
+    {
+      "name": "an empty list of paths, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_label",
+            "value": { "paths": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "an empty list of paths, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "multi_label",
+            "value": { "paths": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "an empty list of spans, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "sequence_tagging",
+            "value": { "spans": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "required", "position": "outputs.0" }]
+    },
+    {
+      "name": "an empty list of spans, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "sequence_tagging",
+            "value": { "spans": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "an empty list of spans, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "sequence_tagging",
+            "value": { "spans": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "an empty list of triples, submitted",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "relation_identification",
+            "value": { "triples": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": [{ "code": "required", "position": "outputs.0" }]
+    },
+    {
+      "name": "an empty list of triples, settled",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "relation_identification",
+            "value": { "triples": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "an empty list of triples, saved",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "relation_identification",
+            "value": { "triples": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "empty lists allowed while a reason is required",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "sequence_tagging",
+            "value": { "spans": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "" }
+        ]
+      },
+      "problems": [{ "code": "bypass_reason_required", "position": "outputs.1.bypass_reason" }]
+    },
+    {
+      "name": "a reason not required while empty lists are refused",
+      "draft": false,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          {
+            "kind": "sequence_tagging",
+            "value": { "spans": [] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "" }
+        ]
+      },
+      "problems": [{ "code": "required", "position": "outputs.0" }]
+    },
+    {
+      "name": "four faults in one answer",
+      "draft": false,
+      "bypassReasonRequired": true,
+      "emptyListsAllowed": false,
+      "expectedDimensions": {},
+      "payload": {
+        "outputs": [
+          { "kind": "single_label", "value": null, "bypassed": true, "bypass_reason": "" },
+          {
+            "kind": "entity_recognition",
+            "value": {
+              "spans": [
+                { "label": "ORG", "text": "x", "start": 2, "end": 2 },
+                { "label": "ORG", "text": "台積電", "start": 0, "end": 3 },
+                { "label": "ORG", "text": "台積電", "start": 0, "end": 3 }
+              ]
+            },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          { "kind": "free_text", "value": null, "bypassed": false, "bypass_reason": "" }
+        ]
+      },
+      "problems": [
+        { "code": "bypass_reason_required", "position": "outputs.0.bypass_reason" },
+        { "code": "invalid_shape", "position": "outputs.1.value.spans.0" },
+        { "code": "duplicate", "position": "outputs.1.value.spans.2" },
+        { "code": "required", "position": "outputs.2" }
+      ]
+    }
+  ],
+  "sameEntry": [
+    {
+      "name": "the same text in two utterances",
+      "presentation": "spans",
+      "first": { "label": "ORG", "text": "台積電", "utterance": 1 },
+      "second": { "label": "ORG", "text": "台積電", "utterance": 2 },
+      "same": false
+    },
+    {
+      "name": "the same place in the two texts of a pair",
+      "presentation": "spans",
+      "first": { "label": "ORG", "text": "x", "start": 0, "end": 1, "segment": 0 },
+      "second": { "label": "ORG", "text": "x", "start": 0, "end": 1, "segment": 1 },
+      "same": false
+    },
+    {
+      "name": "the same place and label, whatever the text",
+      "presentation": "spans",
+      "first": { "label": "ORG", "text": "a", "start": 0, "end": 3 },
+      "second": { "label": "ORG", "text": "b", "start": 0, "end": 3 },
+      "same": true
+    },
+    {
+      "name": "the same place with another label",
+      "presentation": "spans",
+      "first": { "label": "ORG", "text": "a", "start": 0, "end": 3 },
+      "second": { "label": "LOC", "text": "a", "start": 0, "end": 3 },
+      "same": false
+    },
+    {
+      "name": "a place and no place",
+      "presentation": "spans",
+      "first": { "label": "ORG", "text": "a", "start": 0, "end": 3 },
+      "second": { "label": "ORG", "text": "a" },
+      "same": false
+    },
+    {
+      "name": "the same text without a place",
+      "presentation": "spans",
+      "first": { "label": "ORG", "text": "a" },
+      "second": { "label": "ORG", "text": "a" },
+      "same": true
+    },
+    {
+      "name": "only the trigger has no place",
+      "presentation": "relations",
+      "first": {
+        "subject": { "text": "a", "start": 0, "end": 1 },
+        "relation": { "text": "treats" },
+        "object": { "text": "c", "start": 5, "end": 6 }
+      },
+      "second": {
+        "subject": { "text": "a", "start": 0, "end": 1 },
+        "relation": { "text": "treats" },
+        "object": { "text": "c", "start": 5, "end": 6 }
+      },
+      "same": true
+    },
+    {
+      "name": "another trigger",
+      "presentation": "relations",
+      "first": {
+        "subject": { "text": "a", "start": 0, "end": 1 },
+        "relation": { "text": "treats" },
+        "object": { "text": "c", "start": 5, "end": 6 }
+      },
+      "second": {
+        "subject": { "text": "a", "start": 0, "end": 1 },
+        "relation": { "text": "causes" },
+        "object": { "text": "c", "start": 5, "end": 6 }
+      },
+      "same": false
+    },
+    {
+      "name": "subject and object changed places",
+      "presentation": "relations",
+      "first": {
+        "subject": { "text": "a" },
+        "relation": { "text": "b" },
+        "object": { "text": "c" }
+      },
+      "second": {
+        "subject": { "text": "c" },
+        "relation": { "text": "b" },
+        "object": { "text": "a" }
+      },
+      "same": false
+    },
+    {
+      "name": "another relation type",
+      "presentation": "relations",
+      "first": {
+        "subject": { "text": "a" },
+        "relation": { "text": "b" },
+        "object": { "text": "c" },
+        "type": "treats"
+      },
+      "second": {
+        "subject": { "text": "a" },
+        "relation": { "text": "b" },
+        "object": { "text": "c" }
+      },
+      "same": false
+    },
+    {
+      "name": "the labels of subject and object do not count",
+      "presentation": "relations",
+      "first": {
+        "subject": { "text": "a", "label": "drug" },
+        "relation": { "text": "b" },
+        "object": { "text": "c" }
+      },
+      "second": {
+        "subject": { "text": "a" },
+        "relation": { "text": "b" },
+        "object": { "text": "c", "label": "illness" }
+      },
+      "same": true
+    },
+    {
+      "name": "the whole path counts",
+      "presentation": "labels",
+      "first": ["emotion", "joy"],
+      "second": ["emotion"],
+      "same": false
+    },
+    {
+      "name": "the same path",
+      "presentation": "labels",
+      "first": ["emotion", "joy"],
+      "second": ["emotion", "joy"],
+      "same": true
+    },
+    {
+      "name": "the same dimension with another number",
+      "presentation": "scores",
+      "first": { "dimension": "valence", "value": 1 },
+      "second": { "dimension": "valence", "value": 9 },
+      "same": true
+    },
+    {
+      "name": "another dimension",
+      "presentation": "scores",
+      "first": { "dimension": "valence", "value": 1 },
+      "second": { "dimension": "arousal", "value": 1 },
+      "same": false
+    }
+  ],
+  "offsets": [
+    {
+      "name": "after an emoji",
+      "text": "😀台積電",
+      "marked": "台積電",
+      "start": 1,
+      "end": 4,
+      "utf16Start": 2,
+      "utf16End": 5
+    },
+    {
+      "name": "plain text",
+      "text": "台積電今天",
+      "marked": "今天",
+      "start": 3,
+      "end": 5,
+      "utf16Start": 3,
+      "utf16End": 5
+    },
+    {
+      "name": "an emoji made of several",
+      "text": "👨‍👩‍👧 family",
+      "marked": "family",
+      "start": 6,
+      "end": 12,
+      "utf16Start": 9,
+      "utf16End": 15
+    },
+    {
+      "name": "the emoji itself",
+      "text": "ab😀cd",
+      "marked": "😀",
+      "start": 2,
+      "end": 3,
+      "utf16Start": 2,
+      "utf16End": 4
+    },
+    {
+      "name": "a combining accent",
+      "text": "café au lait",
+      "marked": "au",
+      "start": 6,
+      "end": 8,
+      "utf16Start": 6,
+      "utf16End": 8
+    }
+  ]
+}
