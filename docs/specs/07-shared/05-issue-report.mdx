@@ -174,7 +174,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 
 使用者在「新回報」選擇錄一段操作，讓處理的人看到問題怎麼發生。錄製可以不附（Q7）。
 
-1. 使用者按「錄製操作」 → 顯示錄製說明：「接下來的操作會被錄下來，最長 5 分鐘。任務資料的內容與你輸入的文字不會被錄。<mark>畫面上的任務名稱、姓名與 Email 可能會被錄下。</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup>」，下方有「開始錄製」與「取消」（Q6）
+1. 使用者按「錄製操作」 → 顯示錄製說明：「接下來的操作會被錄下來，最長 5 分鐘。任務資料的內容與你輸入的文字不會被錄。<mark>畫面上的任務名稱、姓名與電子郵件可能會被錄下。</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup>」，下方有「開始錄製」與「取消」（Q6）
 2. 使用者按「開始錄製」 → 回報視窗收起，畫面上出現錄製中標示：紅點、「錄製中」、已錄的時間（分:秒）、「停止」
 3. 使用者按「停止」 → 回報視窗重新打開，表單附上這段錄製，顯示長度
 4. 使用者按「回放」 → 在回報視窗裡播放這段錄製
@@ -295,7 +295,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 | 位置 | 中文 | 英文 |
 | :--- | :--- | :--- |
 | <mark>錄製按鈕與標示</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 錄製操作、開始錄製、錄製中、停止、回放、重新錄製、移除錄製 | `Record Steps`、`Start Recording`、`Recording`、`Stop`、`Replay`、`Record Again`、`Remove Recording` |
-| <mark>錄製說明</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 接下來的操作會被錄下來，最長 5 分鐘。任務資料的內容與你輸入的文字不會被錄。畫面上的任務名稱、姓名與 Email 可能會被錄下。 | `Your next steps will be recorded for up to 5 minutes. Task data and anything you type won't be recorded. Task names, people's names and email addresses on the screen may be recorded.` |
+| <mark>錄製說明</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 接下來的操作會被錄下來，最長 5 分鐘。任務資料的內容與你輸入的文字不會被錄。畫面上的任務名稱、姓名與電子郵件可能會被錄下。 | `Your next steps will be recorded for up to 5 minutes. Task data and anything you type won't be recorded. Task names, people's names and email addresses on the screen may be recorded.` |
 | <mark>錄滿時間</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 錄製已達 5 分鐘上限，已自動停止 | `Recording stopped automatically at the 5-minute limit` |
 | <mark>錄製中打開回報視窗</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 錄製中，按停止後才能送出 | `Recording in progress. Stop it before submitting` |
 | <mark>錄製不在了</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 錄製已超過保存期限；錄製已刪除 | `This recording is past its retention period`；`This recording was deleted` |
@@ -421,7 +421,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 | 07-05-S13 | 必填沒填 | 影響程度沒選，其他必填已填 | 按「送出」 | 不送出，影響程度下方顯示「請選擇一項」，焦點移到影響程度 |
 | 07-05-S14 | 摘要字數上限 | 摘要已輸入 80 字 | 再輸入一個字 | 摘要仍是 80 字，下方顯示「80/80」 |
 | 07-05-S15 | 帶入任務角色 | 審核員停在某個任務的標記工作區 | 打開「新回報」並展開「會一起送出的資訊」 | 角色同時列出系統角色「平台成員」與任務角色「審核員」 |
-| 07-05-S16 | 錄製前顯示說明 | 「新回報」已打開 | 按「錄製操作」 | <mark>顯示「接下來的操作會被錄下來，最長 5 分鐘。任務資料的內容與你輸入的文字不會被錄。畫面上的任務名稱、姓名與 Email 可能會被錄下。」與「開始錄製」「取消」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
+| 07-05-S16 | 錄製前顯示說明 | 「新回報」已打開 | 按「錄製操作」 | <mark>顯示「接下來的操作會被錄下來，最長 5 分鐘。任務資料的內容與你輸入的文字不會被錄。畫面上的任務名稱、姓名與電子郵件可能會被錄下。」與「開始錄製」「取消」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
 | 07-05-S17 | 取消錄製 | 錄製說明已顯示 | 按「取消」 | 回到表單，沒有錄製中標示 |
 | 07-05-S18 | 開始錄製 | 錄製說明已顯示 | 按「開始錄製」 | 回報視窗收起，右下角出現紅點、「錄製中」、已錄的時間與「停止」 |
 | 07-05-S19 | 停止錄製後附上錄製 | 已錄製 0:42，表單原本填了摘要 | 按「停止」 | 回報視窗打開，摘要保留，表單附上長度 0:42 的錄製 |
@@ -750,7 +750,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 - [ ] 任務名稱、姓名與 Email 不論在哪裡都遮掉
 
 > 理由：標記選項就是按鈕，留下文字與點擊位置，從回放就看得出標了什麼，和 Q8 牴觸。代價是回放看不出點了哪一個選項。
-> 表格、工作頁籤與側欄照錄，是為了讓處理的人從回放找得到問題。代價是其他人的姓名與 Email（例如成員清單）會留在錄製裡，直到 90 天後刪除，回報者與系統管理員看得到。所以錄製說明多一句「畫面上的任務名稱、姓名與 Email 可能會被錄下。」（英文 `Task names, people's names and email addresses on the screen may be recorded.`），維護者 2026-12-23 同意，讓他開始錄之前就知道。
+> 表格、工作頁籤與側欄照錄，是為了讓處理的人從回放找得到問題。代價是其他人的姓名與 Email（例如成員清單）會留在錄製裡，直到 90 天後刪除，回報者與系統管理員看得到。所以錄製說明多一句「畫面上的任務名稱、姓名與電子郵件可能會被錄下。」（英文 `Task names, people's names and email addresses on the screen may be recorded.`），維護者 2026-12-23 同意，讓他開始錄之前就知道；同意時寫的是「Email」，依[規格 03-03 §已確認決議](../03-task-management/03-task-detail.mdx#已確認決議) Q79 與 `design/system/brand.md`，中文畫面改寫「電子郵件」。
 > 落地位置：[§錄製操作](#錄製操作)、07-05-S16、S26、S88、S89、S92。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1356](https://github.com/label-suite/label-suite/issues/1356)
