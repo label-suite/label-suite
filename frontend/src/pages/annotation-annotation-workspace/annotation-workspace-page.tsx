@@ -1,8 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AnnotationWorkspaceView, useAnnotationWorkspace } from "@/features/annotation";
-import { reportCurrentTaskRoles } from "@/features/app-shell";
+import {
+  AnnotationWorkspaceView,
+  useAnnotationWorkspace,
+  workspaceNotify,
+} from "@/features/annotation";
+import { reportCurrentTaskRoles, showToast, useWorkspaceTabsSnapshot } from "@/features/app-shell";
 
 import { useWorkspaceTabMarks } from "./use-workspace-tab-marks";
 
@@ -14,7 +18,9 @@ import { useWorkspaceTabMarks } from "./use-workspace-tab-marks";
  */
 export function AnnotationWorkspacePage() {
   const { t } = useTranslation("annotationWorkspace");
-  const model = useAnnotationWorkspace();
+  const tabId = useWorkspaceTabsSnapshot().state.activeId ?? "";
+  const page = useMemo(() => ({ tabId, notify: workspaceNotify(showToast) }), [tabId]);
+  const model = useAnnotationWorkspace(page);
   const leaving = useWorkspaceTabMarks(model);
   const documentTitle = t("documentTitle", { ns: "common", page: t("pageName") });
 

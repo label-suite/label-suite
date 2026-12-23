@@ -68,9 +68,10 @@ interface Entries {
   faults: (sound: (index: number) => boolean) => Fault[];
 }
 
-/** Whether the keys of a place do not fit together, or it has no text. */
-function isMisshapen({ text, start, end }: StoredPart): boolean {
+/** Whether the keys of a place do not fit together, or it has no text, or not the place it needs. */
+function isMisshapen({ text, start, end }: StoredPart, needsPlace = false): boolean {
   if (text === "" || (start === undefined) !== (end === undefined)) return true;
+  if (needsPlace && start === undefined) return true;
   return start !== undefined && end !== undefined && (start < 0 || start >= end);
 }
 
@@ -154,12 +155,13 @@ function scoreEntries(
 function spanEntries(
   spans: readonly (StoredPart & { label: string })[],
   rules: OutputRules,
+  needsPlace: boolean,
 ): Entries {
   const labels = new Set(rules.labels);
   return {
     name: "spans",
     keys: spans.map((span) =>
-      isMisshapen(span) ? null : JSON.stringify([placeKey(span), span.label]),
+      isMisshapen(span, needsPlace) ? null : JSON.stringify([placeKey(span), span.label]),
     ),
     faults: (sound) => {
       const wrongPlace = placeChecker(rules);
@@ -183,7 +185,7 @@ function tripleEntries(triples: readonly StoredRelation[], rules: OutputRules): 
   return {
     name: "triples",
     keys: triples.map(({ subject, relation, object, type }) =>
-      [subject, relation, object].some(isMisshapen)
+      [subject, relation, object].some((part) => isMisshapen(part))
         ? null
         : JSON.stringify([placeKey(subject), placeKey(relation), type ?? null, placeKey(object)]),
     ),
@@ -208,11 +210,13 @@ function entriesOf(
   value: Exclude<StoredValue, { text: string }>,
   kind: AnswerKind,
   rules: OutputRules,
+  needsPlace: boolean,
 ): Entries | null {
   if ("paths" in value)
     return kind === "choice" || kind === "tree" ? pathEntries(value.paths, kind, rules) : null;
   if ("scores" in value) return kind === "scores" ? scoreEntries(value.scores, rules) : null;
-  if ("spans" in value) return kind === "spans" ? spanEntries(value.spans, rules) : null;
+  if ("spans" in value)
+    return kind === "spans" ? spanEntries(value.spans, rules, needsPlace) : null;
   return kind === "triples" ? tripleEntries(value.triples, rules) : null;
 }
 
@@ -257,9 +261,12 @@ function valueErrors({ where, sent, asked, item, action }: Judged): AnswerError[
       ? [...errors, { field: where, code: "too_long" }]
       : errors;
   }
-  const entries = entriesOf(value, kind, rules);
+  const { maxPaths, positionsRequired } = asked.answerRules;
+  const entries = entriesOf(value, kind, rules, positionsRequired);
   if (entries === null) return misshapen;
-  const { keys } = entries;
+  const { name: list, keys } = entries;
+  if (maxPaths !== null && keys.length > maxPaths)
+    return [{ field: `${where}.value.${list}`, code: "invalid_shape" }];
   const isComplete =
     kind === "scores" ? rules.dimensions.every(({ name }) => keys.includes(name)) : keys.length > 0;
   return [

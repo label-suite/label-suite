@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useMemo } from "react";
 
 import { emptyValue, type AnswerValue } from "./answer-values";
 import type { PrefillStart } from "./read-prefill";
@@ -69,42 +69,58 @@ function startedOver(
   return { ...rest, value: empty, refusedScores: refusedScores.map(() => null), prefilled };
 }
 
-/**
- * The whole answer of one item (annotation-answering design D5, ui-design
- * §答案放在哪裡). It is only here: not in the address, the browser's storage or
- * the query cache. What it begins with is read once, when the component that
- * calls this is mounted, so nothing that is read later changes what was answered; a
- * new item, or a task whose settings changed, mounts a new one.
- *
- * @param begin Gives the answer to begin with; called once.
- */
-export function useItemAnswer(begin: () => readonly OutputAnswer[]): ItemAnswer {
-  const [outputs, setOutputs] = useState(begin);
+/** Puts a new value in the place of an output type's. */
+function changed(outputs: readonly OutputAnswer[], key: string, value: AnswerValue) {
+  return outputs.map((output) =>
+    output.key === key && !output.bypassed && !output.withheld ? { ...output, value } : output,
+  );
+}
 
-  const change = useCallback((key: string, value: AnswerValue) => {
-    setOutputs((now) =>
-      now.map((output) =>
-        output.key === key && !output.bypassed && !output.withheld ? { ...output, value } : output,
-      ),
-    );
-  }, []);
-  const bypass = useCallback((key: string, on: boolean, follower?: string) => {
-    setOutputs((now) =>
-      now.map((output) => {
-        if (output.key === key && output.bypassed !== on && !output.withheld)
-          return startedOver(output, { bypassed: on, withheld: false });
-        if (output.key === follower && output.withheld !== on)
-          return startedOver(output, { bypassed: false, withheld: on });
-        return output;
-      }),
-    );
-  }, []);
-  const explain = useCallback((key: string, reason: string) => {
-    setOutputs((now) =>
-      now.map((output) =>
-        output.key === key && output.bypassed ? { ...output, bypassReason: reason } : output,
-      ),
-    );
-  }, []);
-  return { outputs, change, bypass, explain };
+/** Ticks or unticks 「無法判定」, together with what takes its entities. */
+function ticked(outputs: readonly OutputAnswer[], key: string, on: boolean, follower?: string) {
+  return outputs.map((output) => {
+    if (output.key === key && output.bypassed !== on && !output.withheld)
+      return startedOver(output, { bypassed: on, withheld: false });
+    if (output.key === follower && output.withheld !== on)
+      return startedOver(output, { bypassed: false, withheld: on });
+    return output;
+  });
+}
+
+/** Writes the reason of an output type that is bypassed. */
+function explained(outputs: readonly OutputAnswer[], key: string, reason: string) {
+  return outputs.map((output) =>
+    output.key === key && output.bypassed ? { ...output, bypassReason: reason } : output,
+  );
+}
+
+/** Changes the whole answer: it is given the one of now, whatever is drawn. */
+export type UpdateAnswer = (
+  change: (outputs: readonly OutputAnswer[]) => readonly OutputAnswer[],
+) => void;
+
+/**
+ * The whole answer of one item and the ways to change it (annotation-answering
+ * design D5). Where it is kept is the caller's: it outlives the page, but it is
+ * never in the address, the browser's storage or the query cache.
+ *
+ * @param outputs What the controls hold.
+ * @param update Changes it; the same function while nothing changes.
+ */
+export function useItemAnswer(outputs: readonly OutputAnswer[], update: UpdateAnswer): ItemAnswer {
+  return useMemo(
+    () => ({
+      outputs,
+      change: (key, value) => {
+        update((now) => changed(now, key, value));
+      },
+      bypass: (key, on, follower) => {
+        update((now) => ticked(now, key, on, follower));
+      },
+      explain: (key, reason) => {
+        update((now) => explained(now, key, reason));
+      },
+    }),
+    [outputs, update],
+  );
 }

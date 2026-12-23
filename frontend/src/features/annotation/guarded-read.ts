@@ -32,8 +32,11 @@ async function askForSession(client: QueryClient): Promise<void> {
   );
 }
 
+/** A signal that never ends: a write is not given up when its page goes. */
+export const NEVER_GIVEN_UP = new AbortController().signal;
+
 /**
- * Runs `read` with a signal that ends with the query or with the session.
+ * Runs `read`, which may also be a write, with a signal that ends with the query or with the session.
  *
  * A `401` is thrown on only when the session turned out to be good after all;
  * the read is then a failure like any other.

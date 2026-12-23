@@ -1,5 +1,6 @@
 /** Draws the annotation card with the whole answer of an item behind it, as the page does. */
 import { render } from "@testing-library/react";
+import { useState } from "react";
 
 import type {
   AnnotationWorkspacePrefillData,
@@ -11,7 +12,7 @@ import { AnnotationCard } from "./annotation-card";
 import { answerItem, type OutputType } from "./answer-blocks";
 import { input } from "./answering-fixtures.test-helper";
 import { prefilledAnswer, startsOf, storedAnswer } from "./output-starts";
-import { useItemAnswer, type ItemAnswer } from "./use-item-answer";
+import { useItemAnswer, type ItemAnswer, type OutputAnswer } from "./use-item-answer";
 
 export const SENTENCE = "台積電董事長魏哲家今天出席論壇";
 
@@ -36,11 +37,12 @@ export function renderCard(
   const said: string[] = [];
   function Harness() {
     const item = answerItem(fields, itemNames);
-    const answer = useItemAnswer(() =>
+    const [outputsNow, setHeld] = useState<readonly OutputAnswer[]>(() =>
       stored === undefined
         ? prefilledAnswer(startsOf(outputs, item, prefills))
         : storedAnswer(outputs, item, prefills, stored),
     );
+    const answer = useItemAnswer(outputsNow, setHeld);
     held.answer = answer;
     return (
       <AnnotationCard

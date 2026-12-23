@@ -20,5 +20,6 @@ export {
   useAnnotationWorkspace,
   type AnnotationWorkspaceModel,
 } from "./annotation-workspace/use-annotation-workspace";
+export { workspaceNotify } from "./annotation-workspace/workspace-notice";
 export { releaseAnnotationWorkspaceCaches } from "./annotation-workspace/annotation-workspace-cache";
 export { NoActionableReview } from "./no-actionable-review";

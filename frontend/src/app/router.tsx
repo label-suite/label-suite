@@ -69,13 +69,15 @@ import { AppShellLayout } from "./app-shell-layout";
 /** The router the app renders; RouterProvider takes it as is. */
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
 
-/** The keys of the annotation workspace in the shortcut overview; #1317 adds saving and submitting. */
+/** The keys of the annotation workspace in the shortcut overview. */
 const ANNOTATION_WORKSPACE_SHORTCUT_GROUP = {
   id: "annotationWorkspace",
   titleKey: "annotationWorkspace:shortcuts.group",
   shortcuts: [
     { keys: ["Alt", "←"], labelKey: "annotationWorkspace:shortcuts.previous" },
     { keys: ["Alt", "→"], labelKey: "annotationWorkspace:shortcuts.next" },
+    { keys: ["Ctrl/Cmd", "S"], labelKey: "annotationWorkspace:shortcuts.save" },
+    { keys: ["Ctrl/Cmd", "Enter"], labelKey: "annotationWorkspace:shortcuts.submit" },
   ],
 };
 

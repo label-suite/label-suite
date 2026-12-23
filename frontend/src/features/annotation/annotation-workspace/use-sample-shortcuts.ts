@@ -1,7 +1,7 @@
 /**
  * The workspace's four keys (spec 04-02 §鍵盤快捷鍵; annotation-workspace-open
  * ui-design §換一筆): Alt with ← or → is a press of 「上一筆」 or 「下一筆」, and
- * Ctrl or Cmd with S or Enter is kept for saving and submitting (#1317).
+ * Ctrl or Cmd with S or Enter is one of 「儲存草稿」 or 「送出標記」.
  *
  * The browser's own action is always stopped first: going back a page or its
  * save window would take the reader away from the item. Whether the button may
@@ -11,7 +11,7 @@
 import { useEffect, type RefObject } from "react";
 
 /** What a key press asks for. */
-type SampleShortcut = "previous" | "next" | "keep";
+export type SampleShortcut = "previous" | "next" | "save" | "submit";
 
 /** Something open on top of the page takes the keys for itself. */
 const OVERLAY = ["dialog", "alertdialog", "menu", "listbox"]
@@ -39,20 +39,20 @@ function readShortcut(event: KeyboardEvent): SampleShortcut | null {
     if (event.key === "ArrowLeft") return "previous";
     return event.key === "ArrowRight" ? "next" : null;
   }
-  return event.code === "KeyS" || event.key === "Enter" ? "keep" : null;
+  if (event.code === "KeyS") return "save";
+  return event.key === "Enter" ? "submit" : null;
 }
 
 /**
  * Registers the keys while the page is mounted, also while it is loading and
  * after a read has failed.
  *
- * @param previous The 「上一筆」 button.
- * @param next The 「下一筆」 button.
+ * @param buttons The button each key presses; one that is not on the page does nothing.
  */
 export function useSampleShortcuts(
-  previous: RefObject<HTMLButtonElement | null>,
-  next: RefObject<HTMLButtonElement | null>,
+  buttons: Readonly<Record<SampleShortcut, RefObject<HTMLButtonElement | null>>>,
 ): void {
+  const { previous, next, save, submit } = buttons;
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isComposing(event)) return;
@@ -60,13 +60,13 @@ export function useSampleShortcuts(
       if (shortcut === null) return;
       event.preventDefault();
       // Held down it would read item after item: one press is one item.
-      if (shortcut === "keep" || event.repeat) return;
+      if (event.repeat) return;
       if (document.querySelector(OVERLAY) !== null) return;
-      (shortcut === "previous" ? previous : next).current?.click();
+      ({ previous, next, save, submit })[shortcut].current?.click();
     };
     window.addEventListener("keydown", onKeyDown, { capture: true });
     return () => {
       window.removeEventListener("keydown", onKeyDown, { capture: true });
     };
-  }, [previous, next]);
+  }, [previous, next, save, submit]);
 }

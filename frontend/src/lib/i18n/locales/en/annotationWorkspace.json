@@ -30,6 +30,7 @@
     "both": "{{first}}. {{second}}"
   },
   "answer": {
+    "ofOutput": "{{name}}: {{sentence}}",
     "limit": "You have selected the maximum of {{n}}. Remove one before adding another.",
     "unscored": "Not scored yet",
     "noEntities": "This item has no entities to connect. Select \"Unable to determine (Bypass)\".",
@@ -52,7 +53,8 @@
     "label": "Reason for marking this undecidable",
     "help": "This reason is written into the history on submit, visible to the reviewer.",
     "linked": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}.",
-    "linkedCleared": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}. The {{n}} triples you built were cleared."
+    "linkedCleared": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}. Triples cleared: {{n}}.",
+    "missing": "Give a reason for marking this undecidable"
   },
   "prefill": {
     "mismatched": "Pre-annotations that do not match the task settings and were not loaded: {{n}}",
@@ -70,7 +72,6 @@
     "empty": "No content",
     "missingContent": "This item has no content in “{{field}}”, so it cannot be submitted. Tell the project leader.",
     "loadError": "Couldn't load this sample",
-    "notSaved": "You can try answering for now, but you can't save or submit yet. Moving to another sample, switching tabs or reloading the page clears it.",
     "readOnly": "For now you can only read the sample. You can't annotate it yet.",
     "incomplete": "The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader."
   },
@@ -91,6 +92,44 @@
   "shortcuts": {
     "group": "Annotation workspace",
     "previous": "Previous sample",
-    "next": "Next sample"
+    "next": "Next sample",
+    "save": "Save draft",
+    "submit": "Submit"
+  },
+  "actions": {
+    "region": "Save and submit",
+    "save": "Save draft",
+    "submit": "Submit"
+  },
+  "saveState": {
+    "never": "Not saved yet",
+    "changed": "Unsaved changes",
+    "saved": "Last saved at {{time}}"
+  },
+  "notice": {
+    "of": "Sample {{position}}: {{message}}",
+    "saved": "Saved",
+    "submitted": "Submitted",
+    "conflict": "This item has a newer save from another tab, so nothing was saved this time. Reload, compare, and merge your changes by hand.",
+    "notStored": "Your latest input was not saved.",
+    "alreadySubmitted": "This item has been submitted. To change it, edit your answer and press “Submit” again.",
+    "closed": "This round has ended. You can no longer change or submit this item.",
+    "unsure": "No response, so it may not have been saved. Your input is still here. Please try again.",
+    "invalid": "This answer does not match the task settings and was not saved.",
+    "tooLarge": "This item's answer is too large and was not saved. Shorten it and try again.",
+    "incomplete": "Please answer every output before submitting",
+    "reasonMissing": "Please give a reason for marking the following output types undecidable: {{list}}",
+    "finalAhead": "You also review or manage this task, so you can't change this item after you submit it.",
+    "final": "This item has been submitted and can't be changed, because you can see, or have seen, other people's answers in this task. Any mistake is corrected in review."
+  },
+  "unsaved": {
+    "title": "Discard unsaved annotations?",
+    "description": "Unsaved items: {{n}} ({{list}}). They will be lost if you close this tab.",
+    "descriptionOne": "Unsaved items: {{n}} ({{list}}). This will be lost if you close this tab.",
+    "item": "Sample {{position}}",
+    "separator": ", ",
+    "more": " and more",
+    "cancel": "Cancel",
+    "discard": "Discard changes"
   }
 }

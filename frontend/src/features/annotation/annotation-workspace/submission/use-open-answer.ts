@@ -1,0 +1,160 @@
+/**
+ * The answer of the item on the page (annotation-submission design D4, D5;
+ * ui-design §還沒存的內容). It starts from what was not saved, else from what is
+ * stored, else from the prefills; from then on it is kept outside the page, so
+ * a change is never lost with the page.
+ */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+
+import type { AnswerItem, OutputType } from "../answering/answer-blocks";
+import { answeringKey } from "../answering/answering-key";
+import { prefilledAnswer, startsOf, storedAnswer } from "../answering/output-starts";
+import { useItemAnswer, type ItemAnswer, type OutputAnswer } from "../answering/use-item-answer";
+import type { ItemReading } from "../annotation-workspace-cache";
+import { sentAnswer } from "./sent-answer";
+import type { StoredOutput } from "./stored-answer";
+import {
+  discardAnswer,
+  getAnswer,
+  isUnsaved,
+  keptAnswer,
+  placeAnswer,
+  refreshAnswer,
+  startAnswer,
+  subscribeUnsavedAnswers,
+  updateAnswer,
+  writeUnderWay,
+  type AnswerRead,
+  type AnswerWrite,
+} from "./unsaved-answers";
+import { leadClock, useLeadTime } from "./use-lead-time";
+
+/** What is open. */
+export interface OpenAnswerOptions {
+  /** The key of what is kept of the item. */
+  answerKey: string;
+  /** The item as it was read. */
+  reading: ItemReading;
+  /** Its own read has answered; false for a copy that stands in for it. */
+  confirmed: boolean;
+  /** The task's output types, in order. */
+  outputs: readonly OutputType[];
+  /** The names of a pair's texts. */
+  itemNames: readonly string[];
+  /** The item as the controls look at it. */
+  item: AnswerItem;
+  /** Its place in his own list; null while it is not known. */
+  position: number | null;
+  /** What he had filled in could not be kept: tells him. */
+  onLost: () => void;
+}
+
+/** The answer of the item on the page. */
+export interface OpenAnswer {
+  /** The whole answer, and the ways to change it. */
+  answer: ItemAnswer;
+  /** The same as it is sent, by now. */
+  contentNow: () => readonly StoredOutput[];
+  /** The same as it is sent, as it is drawn. */
+  content: readonly StoredOutput[];
+  /** It has changes that are not saved. */
+  unsaved: boolean;
+  /** What is being written of it. */
+  writing: AnswerWrite | null;
+  /** What the settings hold, as one string. */
+  settings: string;
+}
+
+/** Whether what he changed may no longer be saved: it was submitted, and he may not change it now. */
+function isFinal({ data: { answer } }: ItemReading): boolean {
+  return answer.status === "submitted" && !answer.changeableAfterSubmission;
+}
+
+/** What the reading alone gives the controls. */
+function useReadAnswer({ reading, outputs, item }: OpenAnswerOptions) {
+  const { prefills } = reading.data;
+  const stored = reading.data.answer.outputs;
+  return useMemo(() => {
+    const held =
+      stored === null
+        ? prefilledAnswer(startsOf(outputs, item, prefills))
+        : storedAnswer(outputs, item, prefills, stored);
+    return { outputs: held, content: sentAnswer(held, outputs, item) };
+  }, [stored, prefills, outputs, item]);
+}
+
+/** Opens the item, and takes what is read of it later. */
+function useOpening(
+  options: OpenAnswerOptions,
+  fresh: ReturnType<typeof useReadAnswer>,
+  settings: string,
+): void {
+  const { answerKey: key, reading, confirmed, position, onLost } = options;
+  const { status, revision } = reading.data.answer;
+  const read: AnswerRead = { status, revision, settings };
+
+  const start = () => {
+    const clock = leadClock({ timestamp: reading.meta.timestamp, receivedAt: reading.receivedAt });
+    startAnswer(key, { ...read, ...fresh, position, clock });
+  };
+  const startOver = () => {
+    discardAnswer(key);
+    onLost();
+    start();
+  };
+  // The page is mounted anew for another item and for other settings, so this is the opening.
+  useLayoutEffect(() => {
+    const found = keptAnswer(key, read);
+    if (found.kind === "outdated") startOver();
+    else if (found.kind === "none") start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for an opening; a later reading is the next effect's
+  }, [key]);
+
+  useEffect(() => {
+    if (!confirmed) return;
+    const found = keptAnswer(key, read);
+    if (found.kind === "outdated" || (found.kind === "kept" && isFinal(reading))) {
+      // A write under way finds that out for itself, and tells it once.
+      if (writeUnderWay(key) === null) startOver();
+    } else if (getAnswer(key) === null) start();
+    else refreshAnswer(key, { ...read, ...fresh, position });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for a reading
+  }, [key, confirmed, reading, settings]);
+
+  useEffect(() => {
+    placeAnswer(key, position);
+  }, [key, position]);
+}
+
+/** Opens the item's answer; the caller is mounted anew for another item and for other settings. */
+export function useOpenAnswer(options: OpenAnswerOptions): OpenAnswer {
+  const { answerKey: key, outputs, itemNames, item } = options;
+  const settings = useMemo(() => answeringKey("", outputs, itemNames), [outputs, itemNames]);
+  const fresh = useReadAnswer(options);
+  useOpening(options, fresh, settings);
+
+  const kept = useSyncExternalStore(subscribeUnsavedAnswers, () => getAnswer(key));
+  const unsaved = useSyncExternalStore(subscribeUnsavedAnswers, () => isUnsaved(key));
+  const writing = useSyncExternalStore(subscribeUnsavedAnswers, () => writeUnderWay(key));
+  useLeadTime(kept?.clock ?? null);
+
+  const contentOf = useCallback(
+    (held: readonly OutputAnswer[]) => sentAnswer(held, outputs, item),
+    [outputs, item],
+  );
+  const update = useCallback(
+    (change: (now: readonly OutputAnswer[]) => readonly OutputAnswer[]) => {
+      updateAnswer(key, change, contentOf);
+    },
+    [key, contentOf],
+  );
+  const shown = kept ?? fresh;
+  return {
+    answer: useItemAnswer(shown.outputs, update),
+    content: shown.content,
+    contentNow: () => getAnswer(key)?.content ?? shown.content,
+    unsaved,
+    writing,
+    settings,
+  };
+}

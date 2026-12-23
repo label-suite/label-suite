@@ -29,9 +29,19 @@ interface CaseList {
   tasks: Record<string, { outputs: string[]; settings: Record<string, OutputType["settings"]> }>;
   items: Record<string, { texts: string[]; isPair: boolean; isConversation: boolean }>;
   cases: readonly AnswerCase[];
+  /** Output types nobody ships: like a shipped one, but with several fields of the same kind. */
+  madeUpTypes: Record<
+    string,
+    {
+      like: string;
+      fields: { key: string; kind: string }[];
+      answerRules: OutputType["answerRules"];
+    }
+  >;
+  madeUpCases: readonly AnswerCase[];
 }
 
-const { tasks, items, cases }: CaseList = caseList;
+const { tasks, items, cases, madeUpTypes, madeUpCases }: CaseList = caseList;
 
 /** The platform gives no output types at all when the settings are incomplete. */
 const INCOMPLETE = "one label, without any label";
@@ -41,13 +51,27 @@ const INCOMPLETE = "one label, without any label";
  */
 const NOBODY_KNOWS = "an output type nobody knows";
 
+const shipped = (key: string) => EIGHT.find((each) => each.key === key);
+
+function madeUp(key: string): OutputType | undefined {
+  const made = madeUpTypes[key];
+  const like = shipped(made?.like ?? "");
+  if (made === undefined || like === undefined) return undefined;
+  const fields = made.fields.map((field) => ({
+    ...field,
+    kind: field.kind as OutputType["fields"][number]["kind"],
+    dimensionKeys: null,
+  }));
+  return { ...like, key, fields, answerRules: made.answerRules };
+}
+
 /** The task's output types as `getAnnotationWorkspace` gives them. */
 function outputsOf(name: string): OutputType[] {
   const task = tasks[name];
   if (task === undefined) throw new Error(`no task ${name}`);
   if (name === INCOMPLETE) return [];
   return task.outputs.map((key) => {
-    const output = EIGHT.find((each) => each.key === key);
+    const output = shipped(key) ?? madeUp(key);
     if (output === undefined) throw new Error(`no output type ${key}`);
     const settings = task.settings[key] ?? {};
     const marks = controlOf(output).marksText === true;
@@ -70,23 +94,25 @@ const inOrder = (errors: readonly { field: string; code: string }[]) =>
   errors.map(({ field, code }) => `${field} ${code}`).sort();
 
 describe("和平台同一份案例", () => {
-  it.each(cases.flatMap((each) => [["draft", each] as const, ["submission", each] as const]))(
-    "%s: $name",
-    (action, { name, task, item, outputs, errors, stored }) => {
-      const before = structuredClone(outputs);
-      const expected = errors[action].map((error) =>
-        name === NOBODY_KNOWS ? { ...error, code: "unknown_option" } : error,
-      );
+  it.each(
+    [...cases, ...madeUpCases].flatMap((each) => [
+      ["draft", each] as const,
+      ["submission", each] as const,
+    ]),
+  )("%s: $name", (action, { name, task, item, outputs, errors, stored }) => {
+    const before = structuredClone(outputs);
+    const expected = errors[action].map((error) =>
+      name === NOBODY_KNOWS ? { ...error, code: "unknown_option" } : error,
+    );
 
-      const found = checkSentAnswer(outputs, outputsOf(task), itemOf(item), action);
+    const found = checkSentAnswer(outputs, outputsOf(task), itemOf(item), action);
 
-      expect(inOrder(found)).toEqual(inOrder(expected));
-      expect(outputs).toEqual(before);
-      expect(JSON.stringify(found)).not.toContain("CANARY-");
-      if (found.length === 0)
-        expect(linkedAnswer(outputs, outputsOf(task))).toEqual(stored ?? outputs);
-    },
-  );
+    expect(inOrder(found)).toEqual(inOrder(expected));
+    expect(outputs).toEqual(before);
+    expect(JSON.stringify(found)).not.toContain("CANARY-");
+    if (found.length === 0)
+      expect(linkedAnswer(outputs, outputsOf(task))).toEqual(stored ?? outputs);
+  });
 
   it("has every code of the platform that a browser can come to", () => {
     const codes = new Set(cases.flatMap(({ errors }) => errors.submission.map(({ code }) => code)));
@@ -94,6 +120,15 @@ describe("和平台同一份案例", () => {
     expect(cases.length).toBeGreaterThanOrEqual(85);
     expect(codes.size).toBe(16);
   });
+});
+
+it("more paths than the output type's own most have a wrong shape", () => {
+  const value = { paths: [["positive"], ["negative"]] };
+  const sent = [{ outputType: SINGLE.key, value, bypassed: false, bypassReason: "" }];
+
+  expect(checkSentAnswer(sent, [SINGLE], answerItem([input("t", "x")], []), "draft")).toEqual([
+    { field: "outputs.0.value.paths", code: "invalid_shape" },
+  ]);
 });
 
 it("looks at a hundred thousand ranges one by one, not each with each", () => {

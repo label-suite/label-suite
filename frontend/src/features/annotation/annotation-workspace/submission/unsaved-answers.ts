@@ -77,6 +77,9 @@ export type Reopened =
   | { kind: "outdated" }
   | { kind: "none" };
 
+/** What is being written: a draft or a submission. */
+export type AnswerWrite = "draft" | "submission";
+
 /** One item in the question before a tab is closed. */
 export interface UnsavedItem {
   itemId: string;
@@ -87,11 +90,18 @@ export interface UnsavedItem {
 /** A tab's id and an item's id come from the platform or the browser, and none of them has this. */
 const SEPARATOR = "\u0000";
 let answers: ReadonlyMap<string, KeptAnswer> = new Map();
+let writes: ReadonlyMap<string, AnswerWrite> = new Map();
+/** Comparing two long answers takes a while, and every reader of the store asks. */
+const compared = new WeakMap<KeptAnswer, boolean>();
 const listeners = new Set<() => void>();
+
+function tell(): void {
+  for (const listener of listeners) listener();
+}
 
 function emit(next: ReadonlyMap<string, KeptAnswer>): void {
   answers = next;
-  for (const listener of listeners) listener();
+  tell();
 }
 
 function put(key: string, answer: KeptAnswer): void {
@@ -118,8 +128,13 @@ function isOfTab(key: string, tabId: string): boolean {
  * one that was sent arrived, it has to equal both of the two that may be
  * stored: taking a change back does not undo what the platform may have.
  */
-function differs({ content, base, sent }: KeptAnswer): boolean {
-  return !sameValue(content, base) || (sent !== null && !sameValue(content, sent.content));
+function differs(answer: KeptAnswer): boolean {
+  const known = compared.get(answer);
+  if (known !== undefined) return known;
+  const { content, base, sent } = answer;
+  const result = !sameValue(content, base) || (sent !== null && !sameValue(content, sent.content));
+  compared.set(answer, result);
+  return result;
 }
 
 /**
@@ -171,6 +186,22 @@ export function startAnswer(key: string, start: AnswerStart): void {
   emit(new Map(kept).set(key, opened));
 }
 
+/**
+ * Takes a later reading of the item that is on the page. What was changed and
+ * not saved stays, with the revision it was read with; the same content stays
+ * as the controls hold it. The clock goes on: it is the same opening.
+ */
+export function refreshAnswer(key: string, read: Omit<AnswerStart, "clock">): void {
+  const before = getAnswer(key);
+  if (before === null || differs(before)) return;
+  const { content, revision, settings, position } = read;
+  if (sameValue(before.content, content) && before.settings === settings) {
+    if (before.revision !== revision) put(key, { ...before, base: content, revision, position });
+    return;
+  }
+  startAnswer(key, { ...read, clock: before.clock });
+}
+
 /** Keeps every change of an open item; one that comes after it was cleared does not bring it back. */
 export function changeAnswer(key: string, change: AnswerChange): void {
   const answer = getAnswer(key);
@@ -179,15 +210,38 @@ export function changeAnswer(key: string, change: AnswerChange): void {
   put(key, { ...answer, outputs, content, position });
 }
 
+/** What he does to an open item: `change` takes what the controls hold by now. */
+export function updateAnswer(
+  key: string,
+  change: (outputs: readonly OutputAnswer[]) => readonly OutputAnswer[],
+  contentOf: (outputs: readonly OutputAnswer[]) => readonly StoredOutput[],
+): void {
+  const answer = getAnswer(key);
+  if (answer === null) return;
+  const outputs = change(answer.outputs);
+  if (outputs === answer.outputs) return;
+  changeAnswer(key, { outputs, content: contentOf(outputs), position: answer.position });
+}
+
+/** Its place in his own list has become known, or has changed. */
+export function placeAnswer(key: string, position: number | null): void {
+  const answer = getAnswer(key);
+  if (answer === null || position === null || answer.position === position) return;
+  put(key, { ...answer, position });
+}
+
 /**
  * Remembers what is sent now, before it is; until {@link answerSaved} or
  * {@link answerRefused} nobody knows whether it was stored. Null when the item
  * is not open.
+ *
+ * @param key The item.
+ * @param content What is sent; what the item holds now when it is left out.
  */
-export function rememberSent(key: string): SentAnswer | null {
+export function rememberSent(key: string, content?: readonly StoredOutput[]): SentAnswer | null {
   const answer = getAnswer(key);
   if (answer === null) return null;
-  const sent = { content: answer.content };
+  const sent = { content: content ?? answer.content };
   put(key, { ...answer, sent });
   return sent;
 }
@@ -238,6 +292,30 @@ export function unsavedAnswers(tabId: string): UnsavedItem[] {
     .filter(([key, answer]) => isOfTab(key, tabId) && differs(answer))
     .map(([key, { position }]) => ({ itemId: key.split(SEPARATOR)[3] ?? "", position }))
     .sort((a, b) => placeOf(a) - placeOf(b));
+}
+
+/** What is being written of an item; null while nothing is. */
+export function writeUnderWay(key: string): AnswerWrite | null {
+  return writes.get(key) ?? null;
+}
+
+/**
+ * Marks that an item is being written, at once and not with the next drawing,
+ * so that two presses never send two requests.
+ *
+ * @returns False when it is being written already.
+ */
+export function beginWrite(key: string, write: AnswerWrite): boolean {
+  if (writes.has(key)) return false;
+  writes = new Map(writes).set(key, write);
+  tell();
+  return true;
+}
+
+/** The write of an item is over, whatever came of it. */
+export function endWrite(key: string): void {
+  writes = new Map([...writes].filter(([other]) => other !== key));
+  tell();
 }
 
 /** Calls `listener` on every change; returns the unsubscribe. */

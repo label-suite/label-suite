@@ -1,0 +1,230 @@
+/**
+ * One write of an answer, from the request to what came of it
+ * (annotation-submission design D1; api-contract §錯誤; ui-design §寫入的結果).
+ * It settles what is kept of the item and what was read of it; what the
+ * annotator is told and where he goes is decided by who calls it.
+ */
+import type { QueryClient } from "@tanstack/react-query";
+
+import { isApiError, isAuthError, traceIdOf } from "@/api/api-error";
+import { updateAnnotationDraft, updateAnnotationSubmission } from "@/api/generated/label-suite";
+import { sameValue } from "@/lib/same-value";
+
+import { NEVER_GIVEN_UP, guardedRead } from "../../guarded-read";
+import { failureOf } from "../../read-failure";
+import {
+  putItem,
+  showWritten,
+  type ItemReading,
+  type WorkspaceScope,
+} from "../annotation-workspace-cache";
+import { readItem } from "../workspace-reads";
+import type { AnswerError, AnswerErrorCode } from "./check-sent-answer";
+import type { StoredOutput, StoredStatus } from "./stored-answer";
+import {
+  answerRefused,
+  answerSaved,
+  getAnswer,
+  keptAnswer,
+  rememberSent,
+  type AnswerWrite,
+} from "./unsaved-answers";
+
+/** A refusal that says what is wrong with one word. */
+export type WriteRefusal =
+  /** Another window saved a newer version. */
+  | "conflict"
+  /** The item is not his any more, or it was given out anew. */
+  | "taken"
+  /** The round has ended. */
+  | "closed"
+  /** A draft of an item that is submitted already. */
+  | "alreadySubmitted"
+  /** He also reviews or manages the task, so a submitted item stays as it is. */
+  | "final"
+  | "tooLarge"
+  /** The platform has closed the annotator's cell. */
+  | "denied";
+
+/** What came of a write. */
+export type WriteResult =
+  | { kind: "saved" }
+  | {
+      kind: "submitted";
+      /** The next item to go on with; null when all of his are submitted. */
+      next: string | null;
+    }
+  | { kind: WriteRefusal }
+  | {
+      /** The answer does not match the settings or the item; the browser had not seen it. */
+      kind: "invalid";
+      errors: readonly AnswerError[];
+    }
+  | {
+      /** No answer, or none that says whether it was stored. */
+      kind: "unsure";
+      traceId: string | null;
+    }
+  /** His session is over: nothing of him is to be told or shown any more. */
+  | { kind: "ended" };
+
+/** What is to be written. */
+export interface WriteOrder {
+  /** The task, the role and the stage. */
+  scope: WorkspaceScope;
+  /** The key of what is kept of the item. */
+  key: string;
+  /** The item as it was read last. */
+  reading: ItemReading;
+  /** A draft or a submission. */
+  action: AnswerWrite;
+  /** The whole answer as it was when he pressed. */
+  content: readonly StoredOutput[];
+  /** What the task's settings hold, as one string. */
+  settings: string;
+}
+
+const REFUSALS: Readonly<Record<string, WriteRefusal>> = {
+  ANNOTATION_VERSION_CONFLICT: "conflict",
+  ANNOTATION_ROUND_CLOSED: "closed",
+  ANNOTATION_ALREADY_SUBMITTED: "alreadySubmitted",
+  ANNOTATION_SUBMISSION_FINAL: "final",
+};
+
+function isTooLarge(error: unknown): boolean {
+  return isApiError(error) && error.status === 413;
+}
+
+/** What a failed request says. */
+export function resultOf(error: unknown): WriteResult {
+  const failure = failureOf(error);
+  if (failure === "pending") return { kind: "ended" };
+  if (failure === "notFound") return { kind: "taken" };
+  if (failure === "denied") return { kind: "denied" };
+  // The public entry has a limit of its own and answers without the platform's envelope.
+  if (isTooLarge(error)) return { kind: "tooLarge" };
+  if (isApiError(error) && error.kind === "http") {
+    if (error.code === "ANNOTATION_INVALID") {
+      const errors = (error.fieldErrors ?? []).map(({ field, code }) => ({
+        field,
+        code: code as AnswerErrorCode,
+      }));
+      return { kind: "invalid", errors };
+    }
+    const refusal = REFUSALS[error.code ?? ""];
+    if (refusal !== undefined) return { kind: refusal };
+  }
+  return { kind: "unsure", traceId: traceIdOf(error) };
+}
+
+/** Whether the platform has certainly stored nothing. */
+function isRefused(error: unknown): boolean {
+  if (isTooLarge(error)) return true;
+  if (!isApiError(error) || error.kind !== "http") return false;
+  return isAuthError(error) || (error.status !== null && error.status < 500);
+}
+
+/** What a reading says of an answer, for the item to be told from another round's. */
+function readOf({ data: { answer } }: ItemReading, settings: string) {
+  return { status: answer.status, revision: answer.revision, settings };
+}
+
+/**
+ * Finds out what became of the answer that was sent last and had no result:
+ * when it is what is stored now, the next write goes on from there and is not
+ * refused for his own.
+ *
+ * @returns The item as it is now; null when it is of another round, so what he holds is not wanted.
+ */
+async function lookFirst(client: QueryClient, order: WriteOrder): Promise<ItemReading | null> {
+  const { scope, key, reading, settings } = order;
+  const now = await readItem(client, scope, reading.data.datasetItemId, NEVER_GIVEN_UP);
+  if (keptAnswer(key, readOf(now, settings)).kind === "outdated") return null;
+  const sent = getAnswer(key)?.sent ?? null;
+  if (sent === null) return now;
+  const { outputs, revision } = now.data.answer;
+  await putItem(client, scope, now, () => {
+    if (outputs !== null && sameValue(outputs, sent.content)) answerSaved(key, sent, revision);
+    else answerRefused(key, sent);
+  });
+  return now;
+}
+
+/** Sends the answer and settles what is known of it. */
+async function put(
+  client: QueryClient,
+  order: WriteOrder,
+  before: ItemReading,
+): Promise<WriteResult> {
+  const { scope, key, action, content } = order;
+  const sent = rememberSent(key, content);
+  const kept = getAnswer(key);
+  if (sent === null || kept === null) return { kind: "taken" };
+  const { startedAt, leadTimeMs } = kept.clock.read();
+  const { datasetItemId } = before.data;
+  const body = { revision: kept.revision, startedAt, leadTimeMs, outputs: [...content] };
+  const params = { runType: scope.runType };
+  const settle = async (
+    status: StoredStatus,
+    { revision, savedAt }: { revision: string; savedAt: string },
+    meta: ItemReading["meta"],
+  ) => {
+    const answer = { ...before.data.answer, status, revision, savedAt, outputs: [...content] };
+    const item = { data: { ...before.data, answer }, meta, receivedAt: performance.now() };
+    await putItem(client, scope, item, () => {
+      answerSaved(key, sent, revision);
+      showWritten(client, scope, {
+        item,
+        isFirstSubmission: status === "submitted" && before.data.answer.status !== "submitted",
+      });
+    });
+  };
+  try {
+    if (action === "draft") {
+      const { data, meta } = await guardedRead(client, NEVER_GIVEN_UP, (signal) =>
+        updateAnnotationDraft(
+          scope.taskId,
+          "annotator",
+          datasetItemId,
+          body,
+          params,
+          undefined,
+          signal,
+        ),
+      );
+      await settle(data.status, data, meta);
+      return { kind: "saved" };
+    }
+    const { data, meta } = await guardedRead(client, NEVER_GIVEN_UP, (signal) =>
+      updateAnnotationSubmission(
+        scope.taskId,
+        "annotator",
+        datasetItemId,
+        body,
+        params,
+        undefined,
+        signal,
+      ),
+    );
+    await settle(data.status, data, meta);
+    return { kind: "submitted", next: data.nextItemId };
+  } catch (error: unknown) {
+    if (isRefused(error)) answerRefused(key, sent);
+    return resultOf(error);
+  }
+}
+
+/** Writes the answer; what is kept and what was read of the item is settled when it returns. */
+export async function sendAnswer(client: QueryClient, order: WriteOrder): Promise<WriteResult> {
+  let before = order.reading;
+  if (getAnswer(order.key)?.sent != null) {
+    try {
+      const now = await lookFirst(client, order);
+      if (now === null) return { kind: "taken" };
+      before = now;
+    } catch (error: unknown) {
+      return resultOf(error);
+    }
+  }
+  return put(client, order, before);
+}

@@ -1,0 +1,137 @@
+import type { ReactNode, Ref } from "react";
+import { useId } from "react";
+import { Save } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/ui/button";
+import { formatLocalMonthDayTime } from "@/lib/date";
+import { cn } from "@/lib/utils";
+
+import { ACTION_PLACE } from "../dimensions";
+import type { AnswerWrite } from "./unsaved-answers";
+
+/** What the row says of the item: nothing is stored, he changed something, or when it was stored. */
+export type SaveState = { kind: "never" } | { kind: "changed" } | { kind: "saved"; at: string };
+
+/** The two buttons, for the keys that press them. */
+export interface ActionButtons {
+  save?: Ref<HTMLButtonElement>;
+  submit?: Ref<HTMLButtonElement>;
+}
+
+/** Props of {@link ActionRow}. */
+export interface ActionRowProps {
+  /** The state of what he filled in; null for a reviewer, who has no drafts. */
+  state: SaveState | null;
+  /** What is being written. */
+  writing: AnswerWrite | null;
+  /** The one line above the buttons, which also says why one is off; null for none. */
+  note: string | null;
+  /** 「儲存草稿」 is off. */
+  saveOff?: boolean;
+  /** 「送出標記」 is off. */
+  submitOff?: boolean;
+  /** One of the two was pressed. */
+  onPress: (action: AnswerWrite) => void;
+  /** The two buttons. */
+  buttons?: ActionButtons;
+}
+
+const DOTS = {
+  never: "bg-border",
+  changed: "bg-warning",
+  saved: "bg-cta",
+} as const satisfies Record<SaveState["kind"], string>;
+
+/** One of three sentences, never one that something is being saved (§自動儲存狀態). */
+function SaveStatus({ state, id }: { state: SaveState; id: string }): ReactNode {
+  const { t } = useTranslation("annotationWorkspace");
+  return (
+    <span
+      id={id}
+      data-testid="ws-autosave-status"
+      data-state={state.kind}
+      className="mr-auto flex min-w-0 items-center gap-1.5 text-(length:--text-label) text-muted-foreground"
+    >
+      <span
+        aria-hidden="true"
+        data-testid="ws-autosave-dot"
+        className={cn("size-2 shrink-0 rounded-full", DOTS[state.kind])}
+      />
+      <span>
+        {state.kind === "saved"
+          ? t("saveState.saved", { time: formatLocalMonthDayTime(state.at) })
+          : t(`saveState.${state.kind}`)}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The row at the bottom of the middle column (annotation-submission ui-design
+ * §操作列): what is saved, and the two buttons. A button that is off keeps the
+ * focus and is described by the line above it, so that who cannot see the line
+ * hears why.
+ */
+export function ActionRow(props: ActionRowProps) {
+  const { state, writing, note, saveOff = false, submitOff = false, onPress, buttons } = props;
+  const { t } = useTranslation("annotationWorkspace");
+  const id = useId();
+  const noteId = note === null ? undefined : `${id}-note`;
+  const stateId = `${id}-state`;
+  const isBusy = writing !== null;
+  return (
+    <section
+      aria-label={t("actions.region")}
+      data-testid="ws-action-row"
+      className={cn(
+        "flex flex-col gap-(--space-xs) border-t border-border bg-card px-(--space-lg) py-(--space-md)",
+        ACTION_PLACE,
+      )}
+    >
+      {note === null ? null : (
+        <p
+          id={noteId}
+          data-testid="ws-action-note"
+          className="text-(length:--text-label) text-muted-foreground"
+        >
+          {note}
+        </p>
+      )}
+      <div className="flex items-center justify-end gap-(--space-sm)">
+        {state === null ? null : <SaveStatus state={state} id={stateId} />}
+        {state === null ? null : (
+          <Button
+            ref={buttons?.save}
+            type="button"
+            variant="neutral-outline"
+            data-testid="ws-save-btn"
+            aria-describedby={[stateId, noteId].filter((each) => each !== undefined).join(" ")}
+            aria-disabled={saveOff || isBusy}
+            loading={writing === "draft"}
+            onClick={() => {
+              onPress("draft");
+            }}
+          >
+            {writing === "draft" ? null : <Save aria-hidden="true" />}
+            {t("actions.save")}
+          </Button>
+        )}
+        <Button
+          ref={buttons?.submit}
+          type="button"
+          variant="cta"
+          data-testid="ws-submit-btn"
+          aria-describedby={noteId}
+          aria-disabled={submitOff || isBusy}
+          loading={writing === "submission"}
+          onClick={() => {
+            onPress("submission");
+          }}
+        >
+          {t("actions.submit")}
+        </Button>
+      </div>
+    </section>
+  );
+}

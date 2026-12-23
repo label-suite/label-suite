@@ -301,12 +301,12 @@ AnnotationWorkspaceView（#1279）
 | 理由的標籤                     | 無法判定的理由                                                                       | Reason for marking this undecidable                                                                                           | 原型                                                    |
 | 理由到上限                     | 已達字數上限 500 字                                                                  | You have reached the 500-character limit                                                                                      | 決定 8；§畫面上的字面                                   |
 | 連帶                           | 關係識別一併記為無法判定，共用實體辨識的理由。                                       | {relation} is marked undecidable too and shares the reason given for {entity}.                                                | §畫面上的字面；英文原型，兩個名稱照平台給的輸出類型名稱 |
-| 連帶，有清除                   | ……共用實體辨識的理由；已建立的 {n} 筆三元組已清除。                                  | ……for {entity}. The {n} triples you built were cleared.                                                                       | 同上                                                    |
+| 連帶，有清除                   | ……共用實體辨識的理由；已建立的 {n} 筆三元組已清除。                                  | ……for {entity}. Triples cleared: {n}.                                                                                         | 同上                                                    |
 | 版本衝突                       | 這一筆在其他分頁已有較新的儲存，這次沒有存入。請重新載入，比對後再手動合併你的修改。 | This item has a newer save from another tab, so nothing was saved this time. Reload, compare, and merge your changes by hand. | §版本衝突 第 2 條；英文原型                             |
 | 範圍、分數、缺一邊、設定不完整 | 同 #778、#1279 已列的句子                                                            | 同左                                                                                                                          | §畫面上的字面                                           |
 | 成功                           | 已儲存；標記已送出                                                                   | Saved；Submitted                                                                                                              | 原型                                                    |
 
-`{list}` 用「、」隔開，英文用逗號。英文的三元組只有一筆時寫 `The 1 triple you built was cleared.`
+`{list}` 用「、」隔開，英文用逗號。英文清除三元組的那一句寫成「名稱加冒號加數字」，一筆和多筆同一句。
 
 原型沒有的字。除了 N13 是補的（frontend-agent-rules F6），都已經逐字寫在規格 §畫面上的字面 與 §還沒儲存的內容：
 

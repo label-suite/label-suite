@@ -1,23 +1,21 @@
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  allowsOverlap,
-  labelSettings,
-  relationTypeSettings,
-  snapSetting,
-} from "@/components/answer-controls/answer-settings";
+import { snapSetting } from "@/components/answer-controls/answer-settings";
 import { BypassRegion, type BypassTickState } from "@/components/answer-controls/bypass-region";
 import { BypassTick } from "@/components/answer-controls/bypass-tick";
 import { EntityRelationControl } from "@/components/answer-controls/entity-relation-control";
 import { PrefillErrorList } from "@/components/answer-controls/prefill-error-list";
+import { cn } from "@/lib/utils";
 
 import { MissingContent } from "../missing-content";
 import { countText } from "../numbers";
+import type { OutputFault } from "../submission/answer-faults";
 import { BypassReason } from "../submission/bypass-reason";
 import { sourcesOf, type AnswerItem, type OutputType } from "./answer-blocks";
 import { placedSpans, withPlaced } from "./answer-values";
 import { controlOf, isOpen } from "./output-controls";
+import { labelsFor, mayOverlap, relationTypesFor } from "./output-rules";
 import { skippedText } from "./prefill-notes";
 import { useControlWords } from "./use-control-words";
 import type { ItemAnswer, OutputAnswer } from "./use-item-answer";
@@ -32,6 +30,10 @@ interface BlockProps {
   announced: boolean;
   /** Takes a sentence for the status line. */
   announce: (sentence: string) => void;
+  /** What is marked as wrong with each output type, by its key; nothing before a button is pressed. */
+  faults?: ReadonlyMap<string, OutputFault>;
+  /** Only to be looked at: it can be read and selected, and nothing can be changed. */
+  readOnly?: boolean;
 }
 
 /** An output type's own answer; every output type of the task has one. */
@@ -47,6 +49,62 @@ interface SkippedNotesProps {
   answers: readonly OutputAnswer[];
   /** The item. */
   item: AnswerItem;
+}
+
+/** Props of {@link MarkedBlock}. */
+interface MarkedBlockProps {
+  /** The output type's name; left out for a block that names itself. */
+  name?: string;
+  /** The block. */
+  children: ReactNode;
+  /** What is wrong with the block's output types. */
+  faults: readonly OutputFault[];
+}
+
+/**
+ * A block, with a red frame and what is wrong under it once a button was
+ * pressed. The frame is drawn outside, so nothing in the block moves.
+ */
+function MarkedBlock({ name, faults, children }: MarkedBlockProps) {
+  const { t } = useTranslation("annotationWorkspace");
+  const id = useId();
+  const isMarked = faults.length > 0;
+  const words = faults.flatMap((fault) =>
+    fault.sentences.map((sentence) =>
+      // Of two output types in one block it says which one.
+      name === undefined ? t("answer.ofOutput", { name: fault.name, sentence }) : sentence,
+    ),
+  );
+  const Tag = name === undefined ? "div" : "section";
+  return (
+    <Tag
+      role={name === undefined && isMarked ? "group" : undefined}
+      aria-label={name ?? (isMarked ? faults.map((fault) => fault.name).join() : undefined)}
+      tabIndex={isMarked ? -1 : undefined}
+      data-testid="ws-output-block"
+      data-fault={isMarked ? "" : undefined}
+      aria-describedby={words.length === 0 ? undefined : id}
+      className={cn(
+        "flex min-w-0 scroll-mt-[calc(var(--ws-head)+var(--space-2xl))] scroll-mb-40 flex-col gap-3",
+        isMarked && "rounded-(--radius-md) outline-2 outline-offset-8 outline-error",
+      )}
+    >
+      {children}
+      {words.length === 0 ? null : (
+        <div id={id} className="flex flex-col gap-(--space-xs)">
+          {words.map((sentence) => (
+            <p
+              key={sentence}
+              data-testid="ws-output-error"
+              className="text-(length:--text-label) text-error"
+            >
+              {sentence}
+            </p>
+          ))}
+        </div>
+      )}
+    </Tag>
+  );
 }
 
 /** The pre-annotations left out for their places, said once under the text. */
@@ -82,14 +140,21 @@ interface ReasonOfProps {
   own: OutputAnswer;
   /** The whole answer. */
   answer: ItemAnswer;
+  /** What is wrong with it. */
+  fault: OutputFault | undefined;
+  /** Only to be looked at. */
+  readOnly?: boolean;
 }
 
 /** The reason an output type asks for while its own 「無法判定」 is ticked. */
-function ReasonOf({ own, answer }: ReasonOfProps) {
+function ReasonOf({ own, answer, fault, readOnly }: ReasonOfProps) {
+  const { t } = useTranslation("annotationWorkspace");
   if (!own.bypassed) return null;
   return (
     <BypassReason
       value={own.bypassReason}
+      error={fault?.lacksReason === true ? t("bypassReason.missing") : null}
+      readOnly={readOnly}
       onChange={(reason) => {
         answer.explain(own.key, reason);
       }}
@@ -111,7 +176,8 @@ export interface OutputBlockProps extends BlockProps {
  * any case, for who cannot see it.
  */
 export function OutputBlock(props: OutputBlockProps) {
-  const { output, item, answer, announced, announce, questionShown } = props;
+  const { output, item, answer, announced, announce, questionShown, faults, readOnly } = props;
+  const fault = faults?.get(output.key);
   const { t } = useTranslation(["annotationWorkspace", "answerControls"]);
   const id = useId();
   const { Control, disablesItself = false } = controlOf(output);
@@ -124,7 +190,7 @@ export function OutputBlock(props: OutputBlockProps) {
   );
   if (open) {
     body = (
-      <BypassRegion tick={tick} wrap={!disablesItself}>
+      <BypassRegion tick={tick} wrap={!disablesItself} readOnly={readOnly}>
         <Control
           output={output}
           item={item}
@@ -136,12 +202,13 @@ export function OutputBlock(props: OutputBlockProps) {
           announced={announced}
           announce={announce}
           notes={<SkippedNotes answers={[own]} item={item} />}
+          readOnly={readOnly}
         />
       </BypassRegion>
     );
   }
   return (
-    <section aria-label={output.name} className="flex min-w-0 flex-col gap-3">
+    <MarkedBlock name={output.name} faults={fault === undefined ? [] : [fault]}>
       {output.showsPreviewTitle ? (
         <h2 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold [overflow-wrap:anywhere] text-foreground">
           {output.name}
@@ -155,10 +222,11 @@ export function OutputBlock(props: OutputBlockProps) {
           pressed={tick.on}
           controls={tick.id}
           onToggle={tick.onToggle}
+          readOnly={readOnly}
         />
       ) : null}
-      <ReasonOf own={own} answer={answer} />
-    </section>
+      <ReasonOf own={own} answer={answer} fault={fault} readOnly={readOnly} />
+    </MarkedBlock>
   );
 }
 
@@ -172,7 +240,7 @@ export interface UnifiedBlockProps extends BlockProps {
 
 /** 「整合預覽」: the entities and the relations between them, two answers in one block. */
 export function UnifiedBlock(props: UnifiedBlockProps) {
-  const { entity, relation, item, answer, announced, announce } = props;
+  const { entity, relation, item, answer, announced, announce, faults, readOnly } = props;
   const words = useControlWords(announce);
   const { t, i18n } = useTranslation("annotationWorkspace");
   const id = useId();
@@ -192,20 +260,21 @@ export function UnifiedBlock(props: UnifiedBlockProps) {
     allowsBypass: output.allowsBypass,
   });
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <MarkedBlock faults={[entity, relation].flatMap(({ key }) => faults?.get(key) ?? [])}>
       <EntityRelationControl
         {...words}
         touchSettle
-        refuseOverlap={!allowsOverlap(entity.fields, entity.settings)}
+        readOnly={readOnly}
+        refuseOverlap={!mayOverlap(entity)}
         framed={false}
         headingLevel={3}
         items={sourcesOf(item)}
-        labels={labelSettings(entity.fields, entity.settings)}
+        labels={labelsFor(entity)}
         entities={placedSpans(marked)}
         onEntities={(spans) => {
           answer.change(entity.key, withPlaced(marked, spans));
         }}
-        types={relationTypeSettings(relation.fields, relation.settings)}
+        types={relationTypesFor(relation)}
         triples={triples.value.triples}
         onTriples={(next) => {
           answer.change(relation.key, { kind: "triples", triples: next });
@@ -218,8 +287,18 @@ export function UnifiedBlock(props: UnifiedBlockProps) {
         linkedNote={withheld ? linked : undefined}
         relation={part(relation, triples, "relations")}
       />
-      <ReasonOf own={entities} answer={answer} />
-      <ReasonOf own={triples} answer={answer} />
-    </div>
+      <ReasonOf
+        own={entities}
+        answer={answer}
+        fault={faults?.get(entity.key)}
+        readOnly={readOnly}
+      />
+      <ReasonOf
+        own={triples}
+        answer={answer}
+        fault={faults?.get(relation.key)}
+        readOnly={readOnly}
+      />
+    </MarkedBlock>
   );
 }

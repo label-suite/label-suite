@@ -43,7 +43,7 @@ async function overview(title: string, name: string) {
 }
 
 describe("標記工作區的快捷鍵總覽", () => {
-  it("[07-01-S50] 快捷鍵總覽不合併動作: 「上一筆」 and 「下一筆」 have a row each, and there is no third", async () => {
+  it("[07-01-S50] 快捷鍵總覽不合併動作: every action has a row of its own", async () => {
     await userEvent.keyboard("?");
     const shown = await overview("目前頁面可用快捷鍵", "工作區");
 
@@ -51,8 +51,9 @@ describe("標記工作區的快捷鍵總覽", () => {
     expect(shown.rows).toEqual([
       ["上一筆", "Alt+←"],
       ["下一筆", "Alt+→"],
+      ["儲存草稿", "Ctrl/Cmd+S"],
+      ["送出標記", "Ctrl/Cmd+Enter"],
     ]);
-    expect(screen.queryByText(/儲存草稿|送出標記/)).toBeNull();
   });
 
   it("speaks English, too", async () => {
@@ -63,6 +64,8 @@ describe("標記工作區的快捷鍵總覽", () => {
 
     expect(group).toHaveTextContent("Previous sample");
     expect(group).toHaveTextContent("Next sample");
+    expect(group).toHaveTextContent("Save draft");
+    expect(group).toHaveTextContent("Submit");
   });
 
   it("does not move to another item while it is open, and does once it is closed", async () => {

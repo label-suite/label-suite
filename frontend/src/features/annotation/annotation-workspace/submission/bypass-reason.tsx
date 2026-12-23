@@ -15,6 +15,10 @@ export interface BypassReasonProps {
   value: string;
   /** The reason was written, with at most 500 characters. */
   onChange: (reason: string) => void;
+  /** What is wrong with it; null for nothing. */
+  error?: string | null;
+  /** Only to be looked at. */
+  readOnly?: boolean;
 }
 
 /**
@@ -22,7 +26,7 @@ export interface BypassReasonProps {
  * §「無法判定」), under its tick: the name, the box, and who reads it, which is
  * said all the time. At the limit nothing more goes in, and that is said too.
  */
-export function BypassReason({ value, onChange }: BypassReasonProps) {
+export function BypassReason({ value, onChange, error = null, readOnly }: BypassReasonProps) {
   const { t } = useTranslation("annotationWorkspace");
   const id = useId();
   const limited = useLimitedText(value, onChange, BYPASS_REASON_MAX_LENGTH);
@@ -38,11 +42,22 @@ export function BypassReason({ value, onChange }: BypassReasonProps) {
         id={id}
         rows={2}
         className="min-h-0 border-[1.5px] px-3 py-2.5"
-        aria-describedby={`${id}-help`}
+        aria-describedby={error === null ? `${id}-help` : `${id}-error ${id}-help`}
+        aria-invalid={error === null ? undefined : true}
+        readOnly={readOnly}
         value={limited.shown}
         {...limited.handlers}
       />
-      {textLength(value) >= BYPASS_REASON_MAX_LENGTH ? (
+      {error === null ? null : (
+        <p
+          id={`${id}-error`}
+          data-testid="bypass-reason-error"
+          className="text-(length:--text-label) text-error"
+        >
+          {error}
+        </p>
+      )}
+      {readOnly !== true && textLength(value) >= BYPASS_REASON_MAX_LENGTH ? (
         <p role="status" className="text-(length:--text-label) text-muted-foreground">
           {t("answer.textLimit", { max: countText(BYPASS_REASON_MAX_LENGTH) })}
         </p>

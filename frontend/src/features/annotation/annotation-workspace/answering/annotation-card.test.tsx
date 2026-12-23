@@ -467,7 +467,7 @@ describe("無法判定", () => {
       await act(() => changeInterfaceLanguage("en"));
       expect(
         screen.getByText(
-          "關係識別 is marked undecidable too and shares the reason given for 實體辨識. The 1 triples you built were cleared.",
+          "關係識別 is marked undecidable too and shares the reason given for 實體辨識. Triples cleared: 1.",
         ),
       ).toBeVisible();
       await act(() => changeInterfaceLanguage("zh-TW"));

@@ -17,7 +17,21 @@ import { useTranslation } from "react-i18next";
 
 import type { TaskAddress } from "@/lib/annotation-address";
 
-import { dropQueue, scopeOf, type WorkspaceScope } from "./annotation-workspace-cache";
+import {
+  dropQueue,
+  dropWorkspace,
+  frameKey,
+  scopeOf,
+  type WorkspaceScope,
+} from "./annotation-workspace-cache";
+import type { WritePorts } from "./submission/apply-result";
+import {
+  forgetTaken,
+  useAnswerWrites,
+  type AnswerWrites,
+  type WorkspacePage,
+} from "./submission/use-answer-writes";
+import { failureOf } from "../read-failure";
 import { useWorkspaceAddress } from "./use-workspace-address";
 import { useWorkspaceEvents } from "./use-workspace-events";
 import { failPart, useWorkspaceStage, type ChangeStage, type Stage } from "./use-workspace-stage";
@@ -52,6 +66,10 @@ export interface AnnotationWorkspaceModel {
   sample: string | null;
   /** What the page draws. */
   screen: WorkspaceScreen;
+  /** Saves and submits. */
+  writes: AnswerWrites;
+  /** The item the last submission led to; null for none. */
+  ledTo: string | null;
 }
 
 /** Stands in for a scope when the address names nothing to read. */
@@ -59,6 +77,63 @@ const NO_SCOPE: WorkspaceScope = { taskId: "", role: "annotator", runType: "dry_
 
 /** The parts Retry is under way for. */
 type RetryPart = "frame" | "item" | "queue";
+
+/** What a submission led to: another item, or the end of his share. */
+interface Led {
+  /** The stage it happened in. */
+  stage: string;
+  to: string | null;
+}
+
+/** All of his items are submitted: the page goes back to the list. */
+const DONE: WorkspaceScreen = { kind: "leave", isDone: true };
+
+function isDone(led: Led | null): boolean {
+  return led !== null && led.to === null;
+}
+
+/** What the result of a write may do with the workspace. */
+function useWritePorts(
+  scope: WorkspaceScope,
+  language: string,
+  stage: Stage,
+  change: ChangeStage,
+  askFrame: () => Promise<unknown>,
+  replace: (datasetItemId: string) => void,
+): { ports: WritePorts; led: Led | null } {
+  const client = useQueryClient();
+  const [led, setLed] = useState<Led | null>(null);
+  const { course, id } = stage;
+  const ports = useMemo<WritePorts>(
+    () => ({
+      sampleNow: () => course.sample,
+      goOn: (datasetItemId) => {
+        course.onMoved(datasetItemId, 1);
+        setLed({ stage: id, to: datasetItemId });
+        replace(datasetItemId);
+      },
+      finish: () => {
+        setLed({ stage: id, to: null });
+      },
+      refresh: () => void askFrame(),
+      askShare: async () => {
+        course.dropOnNextFrame();
+        await askFrame();
+        const state = client.getQueryState<FrameAnswer>(frameKey(scope, language));
+        const failure = state?.error == null ? null : failureOf(state.error);
+        if (failure === "notFound" || failure === "denied") return { isSeen: false, opened: null };
+        const opened = failure === null ? state?.data?.frame.currentItem : null;
+        return { isSeen: true, opened: opened?.datasetItemId ?? null };
+      },
+      deny: () => {
+        change(() => ({ refusal: "denied" }));
+        dropWorkspace(client, scope);
+      },
+    }),
+    [client, scope, language, course, id, change, askFrame, replace],
+  );
+  return { ports, led: led?.stage === id ? led : null };
+}
 
 /** What the course may ask for, wired to the reads, the address and the stage. */
 function usePorts(
@@ -68,6 +143,7 @@ function usePorts(
   askFrame: () => Promise<unknown>,
   readItem: () => Promise<unknown>,
   replace: (datasetItemId: string) => void,
+  onTaken: (datasetItemId: string) => void,
 ): CoursePorts {
   const client = useQueryClient();
   const { taskId, role, runType } = scope;
@@ -77,6 +153,7 @@ function usePorts(
       askFrame: () => void askFrame(),
       readItem: () => void readItem(),
       moveTo: (datasetItemId) => {
+        onTaken(course.sample);
         course.sample = datasetItemId;
         replace(datasetItemId);
       },
@@ -92,7 +169,7 @@ function usePorts(
         change(() => failPart(part, course.sample));
       },
     }),
-    [askFrame, readItem, client, taskId, role, runType, course, dropped, replace, change],
+    [askFrame, readItem, client, taskId, role, runType, course, dropped, replace, onTaken, change],
   );
 }
 
@@ -166,8 +243,15 @@ function useNearEnds(standing: Standing | null, reach: (edge: QueueEdge) => void
   }, [before, after, reach]);
 }
 
-/** Reads the workspace for the address and folds the reads into one screen. */
-export function useAnnotationWorkspace(): AnnotationWorkspaceModel {
+/** Stands in for a page that keeps no answers and shows no notices. */
+const NO_PAGE: WorkspacePage = { tabId: "", notify: () => undefined };
+
+/**
+ * Reads the workspace for the address and folds the reads into one screen.
+ *
+ * @param page The workspace tab and the way to show a notice.
+ */
+export function useAnnotationWorkspace(page: WorkspacePage = NO_PAGE): AnnotationWorkspaceModel {
   const { i18n } = useTranslation("annotationWorkspace");
   const { task, sample, replace } = useWorkspaceAddress();
   const scope = useMemo(() => (task === null ? NO_SCOPE : scopeOf(task)), [task]);
@@ -187,7 +271,23 @@ export function useAnnotationWorkspace(): AnnotationWorkspaceModel {
   const pages: PageRead[] = useQueueReads(options, pagesOf(stage.range));
 
   const refusal = readable ? refusalOf(stage, frame, [item, ...pages]) : null;
-  const ports = usePorts(scope, stage, change, frame.refetch, item.refetch, replace);
+  const { ports: writePorts, led } = useWritePorts(
+    scope,
+    i18n.language,
+    stage,
+    change,
+    frame.refetch,
+    replace,
+  );
+  const writes = useAnswerWrites(scope, page, writePorts);
+  const { keyOf, tellLost } = writes;
+  const onTaken = useCallback(
+    (datasetItemId: string) => {
+      forgetTaken(keyOf(datasetItemId), { tellLost });
+    },
+    [keyOf, tellLost],
+  );
+  const ports = usePorts(scope, stage, change, frame.refetch, item.refetch, replace, onTaken);
   const reach = useReach(frame.data, pages, change);
   const retries = useRetries(stage, change, { frame, item, pages });
   const queue = foldQueue({
@@ -217,5 +317,6 @@ export function useAnnotationWorkspace(): AnnotationWorkspaceModel {
       moves: movesOf(course, queue, replace),
     });
   const closed = named ? (readable ? refusal : "notFound") : "leave";
-  return { task, sample, screen: foldScreen({ closed, frame, retry: retries.frame, open }) };
+  const screen = isDone(led) ? DONE : foldScreen({ closed, frame, retry: retries.frame, open });
+  return { task, sample, screen, writes, ledTo: led?.to ?? null };
 }
