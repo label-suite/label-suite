@@ -25,6 +25,7 @@ import {
   type WorkspaceScope,
 } from "./annotation-workspace-cache";
 import type { WritePorts } from "./submission/apply-result";
+import { discardTabAnswers, hasUnsavedAnswers } from "./submission/unsaved-answers";
 import {
   forgetTaken,
   useAnswerWrites,
@@ -94,6 +95,7 @@ function isDone(led: Led | null): boolean {
 
 /** What the result of a write may do with the workspace. */
 function useWritePorts(
+  tabId: string,
   scope: WorkspaceScope,
   language: string,
   stage: Stage,
@@ -113,7 +115,9 @@ function useWritePorts(
         replace(datasetItemId);
       },
       finish: () => {
-        setLed({ stage: id, to: null });
+        // The tab goes with the page, and what he changed in another item would go with it.
+        if (hasUnsavedAnswers(tabId)) void askFrame();
+        else setLed({ stage: id, to: null });
       },
       refresh: () => void askFrame(),
       askShare: async () => {
@@ -130,7 +134,7 @@ function useWritePorts(
         dropWorkspace(client, scope);
       },
     }),
-    [client, scope, language, course, id, change, askFrame, replace],
+    [tabId, client, scope, language, course, id, change, askFrame, replace],
   );
   return { ports, led: led?.stage === id ? led : null };
 }
@@ -243,6 +247,19 @@ function useNearEnds(standing: Standing | null, reach: (edge: QueueEdge) => void
   }, [before, after, reach]);
 }
 
+/** The task may not be shown any more, or nothing of it is his: what he had not saved goes. */
+function useClosed(screen: WorkspaceScreen, tabId: string, tellLost: () => void): void {
+  const { kind } = screen;
+  const isDone = kind === "leave" && screen.isDone === true;
+  const closed = !isDone && (kind === "leave" || kind === "notFound" || kind === "denied");
+  useEffect(() => {
+    if (!closed || !hasUnsavedAnswers(tabId)) return;
+    discardTabAnswers(tabId);
+    // The other two say themselves that nothing can be done here.
+    if (kind === "leave") tellLost();
+  }, [closed, kind, tabId, tellLost]);
+}
+
 /** Stands in for a page that keeps no answers and shows no notices. */
 const NO_PAGE: WorkspacePage = { tabId: "", notify: () => undefined };
 
@@ -272,6 +289,7 @@ export function useAnnotationWorkspace(page: WorkspacePage = NO_PAGE): Annotatio
 
   const refusal = readable ? refusalOf(stage, frame, [item, ...pages]) : null;
   const { ports: writePorts, led } = useWritePorts(
+    page.tabId,
     scope,
     i18n.language,
     stage,
@@ -318,5 +336,6 @@ export function useAnnotationWorkspace(page: WorkspacePage = NO_PAGE): Annotatio
     });
   const closed = named ? (readable ? refusal : "notFound") : "leave";
   const screen = isDone(led) ? DONE : foldScreen({ closed, frame, retry: retries.frame, open });
+  useClosed(screen, page.tabId, tellLost);
   return { task, sample, screen, writes, ledTo: led?.to ?? null };
 }

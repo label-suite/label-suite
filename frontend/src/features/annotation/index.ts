@@ -20,6 +20,17 @@ export {
   useAnnotationWorkspace,
   type AnnotationWorkspaceModel,
 } from "./annotation-workspace/use-annotation-workspace";
+export {
+  UnsavedDialog,
+  type UnsavedDialogProps,
+} from "./annotation-workspace/submission/unsaved-dialog";
+export {
+  discardTabAnswers,
+  hasUnsavedAnswers,
+  pruneUnsavedAnswers,
+  subscribeUnsavedAnswers,
+  unsavedAnswers,
+} from "./annotation-workspace/submission/unsaved-answers";
 export { workspaceNotify } from "./annotation-workspace/workspace-notice";
 export { releaseAnnotationWorkspaceCaches } from "./annotation-workspace/annotation-workspace-cache";
 export { NoActionableReview } from "./no-actionable-review";

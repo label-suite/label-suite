@@ -201,7 +201,7 @@ function annotationListRoute(): RouteObject {
 /**
  * The annotation workspace (annotation-workspace-open ui-design §頁面與路由;
  * spec 07-02 Q23): one tab for a task and a role, whatever the stage and the
- * item; it has nothing unsaved yet (#1317).
+ * item. It is marked while an answer in it is not saved.
  */
 function annotationWorkspaceRoute(): RouteObject {
   return {
@@ -231,7 +231,7 @@ function annotationWorkspaceRoute(): RouteObject {
             { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
           ],
         },
-        reportsUnsaved: false,
+        reportsUnsaved: true,
       },
     },
   };

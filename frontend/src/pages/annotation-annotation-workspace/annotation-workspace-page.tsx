@@ -3,12 +3,14 @@ import { useTranslation } from "react-i18next";
 
 import {
   AnnotationWorkspaceView,
+  UnsavedDialog,
   useAnnotationWorkspace,
   workspaceNotify,
 } from "@/features/annotation";
 import { reportCurrentTaskRoles, showToast, useWorkspaceTabsSnapshot } from "@/features/app-shell";
 
 import { useWorkspaceTabMarks } from "./use-workspace-tab-marks";
+import { useWorkspaceUnsaved } from "./use-workspace-unsaved";
 
 /**
  * /annotation/annotation-workspace (spec 04-02; annotation-workspace-open
@@ -22,6 +24,7 @@ export function AnnotationWorkspacePage() {
   const page = useMemo(() => ({ tabId, notify: workspaceNotify(showToast) }), [tabId]);
   const model = useAnnotationWorkspace(page);
   const leaving = useWorkspaceTabMarks(model);
+  const unsaved = useWorkspaceUnsaved(tabId);
   const documentTitle = t("documentTitle", { ns: "common", page: t("pageName") });
 
   // The sidebar's current task role: the annotator's while the task is on the screen, none after.
@@ -38,5 +41,10 @@ export function AnnotationWorkspacePage() {
     document.title = documentTitle;
   }, [documentTitle]);
 
-  return <AnnotationWorkspaceView model={model} leaving={leaving} />;
+  return (
+    <>
+      <AnnotationWorkspaceView model={model} leaving={leaving} />
+      <UnsavedDialog {...unsaved} />
+    </>
+  );
 }
