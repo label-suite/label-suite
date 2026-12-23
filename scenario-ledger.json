@@ -146,7 +146,7 @@
       "id": "07-02-S64",
       "status": "moved",
       "issue": 782,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. #1279 verifies the annotate label; the rest is settled by whichever of #781 and #782 lands last, recorded against #782."
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. #1279 verifies the annotate label; the rest is settled by whichever of #1351 and #782 lands last, recorded against #782."
     },
     {
       "id": "01-05-S33",
@@ -161,8 +161,8 @@
     {
       "id": "01-05-S42",
       "status": "partial",
-      "issue": 781,
-      "note": "This change verifies the data side in test_account_retention.py: a scrubbed session keeps its start and logout times and gains no purged state. Showing the duration computed from them belongs to the 04-02 duration display, verified by #781."
+      "issue": 1351,
+      "note": "This change verifies the data side in test_account_retention.py: a scrubbed session keeps its start and logout times and gains no purged state. Showing the duration computed from them belongs to the 04-02 duration display, verified by #1351."
     },
     {
       "id": "01-04-S01",
@@ -883,7 +883,7 @@
     {
       "id": "06-02-S39",
       "status": "moved",
-      "issue": 781,
+      "issue": 1350,
       "note": "Pending keys guard real operations only once 04-02 arbitration and final-exception actions exist; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
     },
     {
@@ -1218,25 +1218,25 @@
       "id": "03-03-S197",
       "status": "partial",
       "issue": 740,
-      "note": "#1147 verifies that the round ends by itself once the five conditions are met; the reminder to the project leaders comes with #740. The reviews, arbitrations and exceptions were set by the tests: #1229 and #781 send their real actions through the same closing runner."
+      "note": "#1147 verifies that the round ends by itself once the five conditions are met; the reminder to the project leaders comes with #740. The reviews, arbitrations and exceptions were set by the tests: #1229 and #1350 send their real actions through the same closing runner."
     },
     {
       "id": "03-03-S199",
       "status": "partial",
-      "issue": 781,
-      "note": "#1147 verifies the two rows and their counts with prepared numbers; a real dispute comes with #781."
+      "issue": 1350,
+      "note": "#1147 verifies the two rows and their counts with prepared numbers; a real dispute comes with #1350."
     },
     {
       "id": "03-03-S202",
       "status": "partial",
-      "issue": 781,
-      "note": "#1147 verifies the completion with real slots and with review numbers set by the tests; real reviews come with #1229, real disputes and exceptions with #781, the last of the two."
+      "issue": 1350,
+      "note": "#1147 verifies the completion with real slots and with review numbers set by the tests; real reviews come with #1229, real disputes and exceptions with #1350, the last of the two."
     },
     {
       "id": "03-03-S205",
       "status": "partial",
-      "issue": 781,
-      "note": "#1147 verifies that every open condition is named at once with prepared numbers; real disputes and exceptions come with #781."
+      "issue": 1350,
+      "note": "#1147 verifies that every open condition is named at once with prepared numbers; real disputes and exceptions come with #1350."
     },
     {
       "id": "03-03-S50",
@@ -1388,7 +1388,7 @@
       "id": "03-03-S174",
       "status": "partial",
       "issue": 1229,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the review load field and the assigned = pending + completed shape with figures 0; the real figures wait for #1229."
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the review load field and the assigned = pending + completed shape with figures 0; the real figures wait for #1229. #1327 builds the assignment and proves the pending half; the completed reviews need #1229."
     },
     {
       "id": "03-03-S179",
@@ -1405,44 +1405,44 @@
     {
       "id": "03-03-S184",
       "status": "partial",
-      "issue": 1229,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the card is read-only with its three columns and position, figures 0; the real figures wait for #1229."
+      "issue": 1327,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the card is read-only with its three columns and position, figures 0; the real figures wait for #1327."
     },
     {
       "id": "03-03-S186",
       "status": "partial",
-      "issue": 1229,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies both places list the same reviewers from one source, figures 0; matching real figures waits for #1229."
+      "issue": 1327,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies both places list the same reviewers from one source, figures 0; matching real figures waits for #1327."
     },
     {
       "id": "03-03-S187",
       "status": "partial",
-      "issue": 1229,
-      "note": "The task-members-settings change (#766) only covers part: task-settings-sections.spec.ts verifies the arbiter label in review assignment follows a saved roster at once; the change in load distribution waits for #1229."
+      "issue": 1327,
+      "note": "The task-members-settings change (#766) only covers part: task-settings-sections.spec.ts verifies the arbiter label in review assignment follows a saved roster at once; the change in load distribution waits for #1327."
     },
     {
       "id": "03-03-S188",
       "status": "partial",
-      "issue": 781,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the two rows' position and wording with no button, figures 0; the real pool figures wait for #781."
+      "issue": 1350,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the two rows' position and wording with no button, figures 0; the real pool figures wait for #1350."
     },
     {
       "id": "03-03-S326",
       "status": "partial",
       "issue": 1229,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies a removed reviewer leaves the roster; handing back pending reviews and reassigning them wait for #1229."
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies a removed reviewer leaves the roster; handing back pending reviews and reassigning them wait for #1229. #1327 builds the assignment and proves the pending half; the completed reviews need #1229."
     },
     {
       "id": "03-03-S344",
       "status": "partial",
-      "issue": 1229,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the warning and that the disabled reviewer leaves the roster; handing back pending reviews waits for #1229."
+      "issue": 1327,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the warning and that the disabled reviewer leaves the roster; handing back pending reviews waits for #1327."
     },
     {
       "id": "03-03-S345",
       "status": "partial",
-      "issue": 1229,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once and restores the roster and arbiter ticks; that returned reviews do not come back waits for #1229."
+      "issue": 1327,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once and restores the roster and arbiter ticks; that returned reviews do not come back waits for #1327."
     },
     {
       "id": "03-03-S339",
@@ -1905,8 +1905,8 @@
     {
       "id": "04-01-S194",
       "status": "moved",
-      "issue": 775,
-      "note": "Added by a spec change (#1144); no test yet. #775 builds the annotation list, whose summary has to fall back to the row number when id is protected (#1214)."
+      "issue": 1338,
+      "note": "Added by a spec change (#1144); no test yet. #1338 builds the annotation list, whose summary has to fall back to the row number when id is protected (#1214)."
     },
     {
       "id": "05-03-S56",
@@ -2012,266 +2012,266 @@
     {
       "id": "07-05-S57",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S58",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S59",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S60",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S61",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S62",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S63",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S64",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S65",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S66",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S67",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S68",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S69",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S70",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S71",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S72",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S73",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S74",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S75",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1334,
+      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
     },
     {
       "id": "07-05-S76",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1333,
+      "note": "Added by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
     },
     {
       "id": "07-05-S77",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1333,
+      "note": "Added by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
     },
     {
       "id": "07-05-S78",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1333,
+      "note": "Added by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
     },
     {
       "id": "07-05-S79",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1333,
+      "note": "Added by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
     },
     {
       "id": "07-05-S80",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1333,
+      "note": "Added by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
     },
     {
       "id": "07-05-S81",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1333,
+      "note": "Added by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
     },
     {
       "id": "07-05-S82",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1333,
+      "note": "Added by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
     },
     {
       "id": "07-05-S36",
       "status": "moved",
-      "issue": 1071,
-      "note": "Rewritten by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1333,
+      "note": "Rewritten by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
     },
     {
       "id": "07-05-S39",
       "status": "moved",
-      "issue": 1071,
-      "note": "Rewritten by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1333,
+      "note": "Rewritten by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
     },
     {
       "id": "06-03-S52",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1160); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S53",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1160); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S54",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1160); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S55",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1160); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S56",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1160); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S57",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1160); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S58",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1160); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S59",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1160); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S60",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1160); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S61",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1160); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S62",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1300); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S63",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1300); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S64",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Added by a spec change (#1300); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S07",
       "status": "moved",
-      "issue": 1071,
-      "note": "Rewritten by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Rewritten by a spec change (#1300); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S15",
       "status": "moved",
-      "issue": 1071,
-      "note": "Rewritten by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Rewritten by a spec change (#1300); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S19",
       "status": "moved",
-      "issue": 1071,
-      "note": "Rewritten by a spec change (#1300); no test yet. #1071 builds the issue reports."
+      "issue": 1335,
+      "note": "Rewritten by a spec change (#1300); no test yet. #1335 builds the report management."
     },
     {
       "id": "07-06-S01",
@@ -2798,14 +2798,14 @@
     {
       "id": "04-01-S195",
       "status": "moved",
-      "issue": 773,
-      "note": "Rewritten by a spec change (#1294); no test yet. #773 builds opening the list and its role in use."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1294); no test yet. #773 verifies opening the list with each role; #1338 completes it with the search and the two columns it adds."
     },
     {
       "id": "04-02-S313",
       "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1279 verifies the annotator; the reviewer waits for #1228 and settling exceptions for #781."
+      "issue": 1350,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1279 verifies the annotator and #1228 the reviewer; #1350 completes it with the leader who settles an exception."
     },
     {
       "id": "04-02-S314",
@@ -2816,8 +2816,8 @@
     {
       "id": "04-02-S315",
       "status": "moved",
-      "issue": 1317,
-      "note": "Rewritten by a spec change (#1307); no test yet. #1280 verifies the message, its trace line and that the rest of the page keeps working; answering waits for #1317."
+      "issue": 1280,
+      "note": "Rewritten by a spec change (#1307); no test yet. #1280 now comes after #1317, so it verifies the whole row: the message, its trace line and that answering still works."
     },
     {
       "id": "04-02-S316",
@@ -2882,8 +2882,8 @@
     {
       "id": "04-02-S326",
       "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1231); no test yet. #1317 builds the combined answers, saving and submitting."
+      "issue": 1351,
+      "note": "Added by a spec change (#1231); no test yet. #1317 verifies the submitted answer; #1351 completes it with the reasons in the history tab."
     },
     {
       "id": "04-02-S327",
@@ -2901,7 +2901,7 @@
       "id": "04-02-S329",
       "status": "moved",
       "issue": 1319,
-      "note": "Added by a spec change (#1231); no test yet. #1319 locks an answer once its review has started."
+      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started, with prepared reviews."
     },
     {
       "id": "04-02-S330",
@@ -2913,13 +2913,13 @@
       "id": "04-02-S331",
       "status": "moved",
       "issue": 1228,
-      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S332",
       "status": "moved",
       "issue": 1228,
-      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S333",
@@ -2949,13 +2949,13 @@
       "id": "04-02-S337",
       "status": "moved",
       "issue": 1228,
-      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S338",
       "status": "moved",
-      "issue": 1229,
-      "note": "Added by a spec change (#1231); no test yet. #1229 builds submitting a review and the finalized card."
+      "issue": 1350,
+      "note": "Added by a spec change (#1231), moved from #1229 by a spec change (#1352); no test yet. It needs a real arbitration, which #1350 builds."
     },
     {
       "id": "04-02-S339",
@@ -2972,8 +2972,8 @@
     {
       "id": "07-01-S51",
       "status": "moved",
-      "issue": 1229,
-      "note": "Handed over by the sidebar change (#720); the review shortcuts are listed only once review can be submitted."
+      "issue": 1228,
+      "note": "Handed over by the sidebar change (#720), moved from #1229 by a spec change (#1326); the review shortcuts are listed once #1228 makes them work."
     },
     {
       "id": "04-02-S351",
@@ -3134,8 +3134,8 @@
     {
       "id": "03-02-S271",
       "status": "moved",
-      "issue": 775,
-      "note": "Added by a spec change (#1214); no test yet. #775 adds the speaker prefix to the title preview (maintainer ruling M6 of 2026-12-13)."
+      "issue": 1338,
+      "note": "Added by a spec change (#1214); no test yet. #1338 adds the speaker prefix to the title preview (maintainer ruling M6 of 2026-12-13)."
     },
     {
       "id": "04-01-S205",
@@ -3152,44 +3152,44 @@
     {
       "id": "04-02-S359",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S360",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S361",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S362",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S363",
       "status": "moved",
-      "issue": 781,
-      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1351,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1351 builds the history tab."
     },
     {
       "id": "04-02-S364",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1351,
+      "note": "Added by a spec change (#1236); no test yet. #1351 builds the history tab."
     },
     {
       "id": "04-02-S365",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S366",
@@ -3213,19 +3213,19 @@
       "id": "04-02-S367",
       "status": "moved",
       "issue": 1229,
-      "note": "Added by a spec change (#1236); no test yet. #1229 hands pending reviews back and reassigns them."
+      "note": "Added by a spec change (#1236); no test yet. #1327 builds handing pending reviews over and proves that half; the unit that keeps its reviewer needs a submitted review (#1229)."
     },
     {
       "id": "04-02-S368",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1259,
+      "note": "Rewritten by a spec change (#1352); no test yet. #1259 builds the leader's ruling and its finalization basis."
     },
     {
       "id": "04-02-S369",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "03-03-S385",
@@ -3236,32 +3236,32 @@
     {
       "id": "04-02-S354",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1259,
+      "note": "Added by a spec change (#1236); no test yet. #1259 builds the leader's ruling."
     },
     {
       "id": "04-02-S355",
       "status": "moved",
-      "issue": 1228,
-      "note": "Added by a spec change (#1236); no test yet. #1228 builds the review unit and its assignment."
+      "issue": 1327,
+      "note": "Moved from #1228 by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
     },
     {
       "id": "04-02-S356",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S357",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S358",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "03-03-S386",
@@ -3290,20 +3290,20 @@
     {
       "id": "04-02-S370",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S371",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S372",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "03-03-S261",
@@ -3698,26 +3698,26 @@
     {
       "id": "04-01-S78",
       "status": "moved",
-      "issue": 775,
-      "note": "Rewritten by a spec change (#1268); no test yet. #775 builds the annotator's list and its text summary."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1338 builds the annotator's list and its text summary."
     },
     {
       "id": "04-01-S79",
       "status": "moved",
-      "issue": 775,
-      "note": "Rewritten by a spec change (#1268); no test yet. #775 builds the annotator's list and its text summary."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1268); no test yet. #1338 builds the annotator's list and its text summary."
     },
     {
       "id": "04-02-S15",
       "status": "moved",
       "issue": 1228,
-      "note": "Rewritten by a spec change (#1268); no test yet. #1228 builds the reviewer's breadcrumb."
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S239",
       "status": "moved",
       "issue": 1228,
-      "note": "Rewritten by a spec change (#1268); no test yet. #1228 builds the grouped left column of the reviewer."
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S08",
@@ -3896,14 +3896,14 @@
     {
       "id": "04-02-S17",
       "status": "moved",
-      "issue": 781,
-      "note": "Handed over by the split of #777 (#1281); no test yet. #781 builds the screen that settles exceptions."
+      "issue": 1350,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1350 builds the screen that settles exceptions."
     },
     {
       "id": "04-02-S18",
       "status": "moved",
-      "issue": 781,
-      "note": "Handed over by the split of #777 (#1281); no test yet. #781 builds the screen that settles exceptions."
+      "issue": 1350,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1350 builds the screen that settles exceptions."
     },
     {
       "id": "04-02-S05",
@@ -3944,8 +3944,8 @@
     {
       "id": "04-01-S22",
       "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1279 verifies the four values carried in the address; #1338 completes it with the filter and the search of the list."
     },
     {
       "id": "04-02-S119",
@@ -4046,32 +4046,32 @@
     {
       "id": "04-01-S95",
       "status": "moved",
-      "issue": 775,
-      "note": "Rewritten by a spec change (#1294); no test yet. #775 builds the handling column of the annotator's list."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1338 builds the handling column of the annotator's list."
     },
     {
       "id": "04-01-S105",
       "status": "moved",
-      "issue": 775,
-      "note": "Rewritten by a spec change (#1294); no test yet. #775 builds the handling column of the annotator's list."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1338 builds the handling column of the annotator's list."
     },
     {
       "id": "04-01-S107",
       "status": "moved",
-      "issue": 775,
-      "note": "Rewritten by a spec change (#1294); no test yet. #775 builds the handling column of the annotator's list."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1338 builds the handling column of the annotator's list."
     },
     {
       "id": "04-01-S109",
       "status": "moved",
-      "issue": 775,
-      "note": "Rewritten by a spec change (#1294); no test yet. #775 verifies the annotator's own old draft action; the reviewer's half needs the list of #776."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1338 verifies the annotator's own old draft action; the reviewer's half needs the list of #776."
     },
     {
       "id": "04-01-S110",
       "status": "moved",
-      "issue": 775,
-      "note": "Rewritten by a spec change (#1294); no test yet. #775 builds the shared labels of the last action; the reviewer's list itself is #776."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1338 builds the shared labels of the last action; the reviewer's list itself is #776."
     },
     {
       "id": "03-03-S394",
@@ -4215,7 +4215,7 @@
       "id": "03-03-S400",
       "status": "moved",
       "issue": 1259,
-      "note": "Added by a spec change (#1294); no test yet. #1259 builds the leader's ruling and the list of the exception pool in the progress tab, after #781."
+      "note": "Added by a spec change (#1294); no test yet. #1259 builds the leader's ruling and the list of the exception pool in the progress tab, after #1350."
     },
     {
       "id": "05-03-S41",
@@ -4250,14 +4250,14 @@
     {
       "id": "04-02-S253",
       "status": "moved",
-      "issue": 781,
-      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S286",
       "status": "moved",
-      "issue": 781,
-      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1351,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1351 builds the history tab."
     },
     {
       "id": "03-03-S401",
@@ -4454,8 +4454,8 @@
     {
       "id": "07-04-S28",
       "status": "moved",
-      "issue": 1071,
-      "note": "Added by a spec change (#1299); no test yet. #1071 builds the issue reports and their notice."
+      "issue": 1335,
+      "note": "Added by a spec change (#1299); no test yet. #1335 builds the report management and its notice."
     },
     {
       "id": "06-01-S88",
@@ -4545,13 +4545,13 @@
       "id": "04-02-S150",
       "status": "moved",
       "issue": 1319,
-      "note": "Rewritten by a spec change (#1321); no test yet. #1319 builds the lock of an answer once its review has started."
+      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started."
     },
     {
       "id": "04-02-S396",
       "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+      "issue": 1351,
+      "note": "Added by a spec change (#1321); no test yet. #1317 verifies the answer, the time and the progress; #1351 completes it with the history tab."
     },
     {
       "id": "04-02-S397",
@@ -4635,13 +4635,13 @@
       "id": "04-02-S409",
       "status": "moved",
       "issue": 1229,
-      "note": "Added by a spec change (#1321); no test yet. #1229 builds submitting a review."
+      "note": "Rewritten by a spec change (#1340); no test yet. #1229 builds submitting a review."
     },
     {
       "id": "04-01-S92",
       "status": "moved",
-      "issue": 774,
-      "note": "Rewritten by a spec change (#1321); no test yet. #774 builds the handling column of the annotation list."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1321); no test yet. #1338 builds the handling column of the annotator's list."
     },
     {
       "id": "04-02-S411",
@@ -4678,6 +4678,390 @@
       "status": "moved",
       "issue": 1317,
       "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S204",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S240",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S308",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S309",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S311",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S416",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S417",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S418",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S419",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S420",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S421",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-02-S422",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-02-S423",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-02-S424",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-02-S207",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Moved from #1228 by a spec change (#1326); no test yet. It needs a submitted review, which #1229 builds."
+    },
+    {
+      "id": "04-02-S212",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Moved from #1228 by a spec change (#1326); no test yet. It needs a submitted review, which #1229 builds."
+    },
+    {
+      "id": "04-02-S216",
+      "status": "moved",
+      "issue": 1351,
+      "note": "Moved from #1228 by a spec change (#1326); no test yet. #1229 verifies that the three answers are kept; #1351 completes it with the history tab."
+    },
+    {
+      "id": "04-02-S221",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Moved from #1228 by a spec change (#1326); no test yet. It needs a submitted review, which #1229 builds."
+    },
+    {
+      "id": "04-02-S234",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1229 builds the card of a finalized unit."
+    },
+    {
+      "id": "04-02-S152",
+      "status": "moved",
+      "issue": 1319,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1319 locks an answer once its review has started."
+    },
+    {
+      "id": "03-03-S420",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "03-03-S421",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1326); no test yet. #1259 builds the review history and its filter in the result tab."
+    },
+    {
+      "id": "03-03-S422",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1326); no test yet. #1312 builds the expiry of invitations and their actions."
+    },
+    {
+      "id": "04-02-S425",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the choice of the reviewer; the item with two reviewers needs a submitted review (#1229)."
+    },
+    {
+      "id": "04-02-S426",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-02-S427",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-01-S177",
+      "status": "moved",
+      "issue": 776,
+      "note": "Rewritten by a spec change (#1326); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S70",
+      "status": "moved",
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1338 builds the annotator's list, its search and its summary."
+    },
+    {
+      "id": "04-01-S89",
+      "status": "moved",
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1338 builds the annotator's list, its search and its summary."
+    },
+    {
+      "id": "04-01-S104",
+      "status": "moved",
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1338 builds the annotator's list, its search and its summary."
+    },
+    {
+      "id": "04-01-S223",
+      "status": "moved",
+      "issue": 1338,
+      "note": "Added by a spec change (#1340); no test yet. #1338 builds the annotator's list, its search and its summary."
+    },
+    {
+      "id": "04-01-S224",
+      "status": "moved",
+      "issue": 1338,
+      "note": "Added by a spec change (#1340); no test yet. #1338 builds the annotator's list, its search and its summary."
+    },
+    {
+      "id": "04-01-S164",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-01-S171",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-01-S172",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-01-S186",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-01-S187",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-01-S188",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-01-S189",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-01-S218",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Added by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-01-S219",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Added by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-01-S220",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Added by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-01-S221",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Added by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-01-S222",
+      "status": "moved",
+      "issue": 1339,
+      "note": "Added by a spec change (#1340); no test yet. #1339 builds the feedback on past dry runs."
+    },
+    {
+      "id": "04-02-S200",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S211",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S428",
+      "status": "moved",
+      "issue": 1350,
+      "note": "Added by a spec change (#1340); no test yet. #1350 builds arbitration."
+    },
+    {
+      "id": "04-02-S429",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1340); no test yet. #1259 builds the ruling of the project leader and the exception pool."
+    },
+    {
+      "id": "03-03-S424",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1340); no test yet. #1259 builds the ruling of the project leader and the exception pool."
+    },
+    {
+      "id": "03-03-S423",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1340); no test yet. #1327 builds the condition for assigning a reviewer, which the publish check shares."
+    },
+    {
+      "id": "04-02-S203",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S202",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S213",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-01-S33",
+      "status": "moved",
+      "issue": 1338,
+      "note": "Handed over by the planning of #773; no test yet. #773 verifies its half with the shell of the list; #1338 completes it with the text summary and \"expand\"."
+    },
+    {
+      "id": "04-01-S101",
+      "status": "moved",
+      "issue": 1338,
+      "note": "Handed over by the planning of #773, which proves no part of it; no test yet. #1338 builds the shortened text summary and the layout of the row and verifies the whole row."
+    },
+    {
+      "id": "04-02-S236",
+      "status": "moved",
+      "issue": 1350,
+      "note": "Listed by the split of #781 (#1352); no test yet. #1228 verifies the branch; #1350 completes it with the arbitration view."
+    },
+    {
+      "id": "03-03-S253",
+      "status": "moved",
+      "issue": 1350,
+      "note": "Listed by the split of #781 (#1352); no test yet. #1258 verifies its half in the annotation progress; #1350 completes it with the number of dispute items."
+    },
+    {
+      "id": "04-02-S148",
+      "status": "moved",
+      "issue": 1319,
+      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started."
+    },
+    {
+      "id": "04-02-S175",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Rewritten by a spec change (#1352); no test yet. #1229 builds submitting a review."
+    },
+    {
+      "id": "04-02-S430",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1352); no test yet. #1229 builds submitting a review."
+    },
+    {
+      "id": "04-02-S431",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1352); no test yet. #1229 builds submitting a review."
+    },
+    {
+      "id": "04-02-S243",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Moved from #781 by its split (#1352); no test yet. #1229 builds changing one's own review."
+    },
+    {
+      "id": "04-02-S244",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Moved from #781 by its split (#1352); no test yet. #1229 builds changing one's own review."
+    },
+    {
+      "id": "04-02-S154",
+      "status": "moved",
+      "issue": 1319,
+      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started."
     }
   ]
 }

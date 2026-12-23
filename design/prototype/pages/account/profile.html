@@ -305,7 +305,7 @@
     /* ── 隱私政策與使用條款（label-suite/label-suite#1243） ───────── */
     .policy-section[hidden] { display: none; }
     .policy-section .policy-line { font-size: 14px; line-height: 1.6; }
-    .policy-section .policy-next { color: var(--color-ink-muted); }
+    .policy-section .policy-next { color: var(--color-ink-muted); } .policy-section .policy-withdraw { margin-top: 12px; }
     .policy-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; font-size: 14px; }
 
     .email-change-btn:focus {
@@ -1093,7 +1093,7 @@
         <!-- ──────────────────────────────────────────────────────── -->
         <!-- 隱私政策與使用條款（最後一個區塊）                       -->
         <!-- 規格 07-06 §個人設定的同意狀態：只能看，不能在這裡同意或 -->
-        <!-- 撤回。文字由 paintPolicySection() 填；功能關閉時不顯示。 -->
+        <!-- 撤回（Q24：最下方一句說明，Seeder 管理員不顯示）。文字由 paintPolicySection() 填；功能關閉時不顯示。 -->
         <!-- ──────────────────────────────────────────────────────── -->
         <section class="section-card policy-section" id="policy-section" data-testid="policy-section" aria-labelledby="policySectionTitle">
           <h2 class="section-title" id="policySectionTitle">隱私政策與使用條款</h2>
@@ -1101,6 +1101,7 @@
           <p class="policy-line" id="policyStatus" data-testid="policy-status"></p>
           <p class="policy-line policy-next" id="policyNext" data-testid="policy-next"></p>
           <div class="policy-links" id="policyLinks"></div>
+          <p class="policy-line policy-next policy-withdraw" id="policyWithdraw" data-testid="policy-withdraw"></p>
         </section>
 
       </div><!-- /liveState -->
@@ -1496,6 +1497,8 @@
       document.getElementById('policyNext').textContent = consent.text(lang, 'profileOutdated', { version: version.current });
       document.getElementById('policyNext').hidden = !outdated;
       document.getElementById('policyLinks').replaceChildren(...consent.docs.map((doc) => consent.link(doc, lang)));
+      document.getElementById('policyWithdraw').textContent = consent.text(lang, 'profileWithdraw');
+      document.getElementById('policyWithdraw').hidden = consent.isSeeder;
     }
 
     document.getElementById('langToggle').addEventListener('click', () => {
