@@ -429,10 +429,22 @@ export interface DatasetParts {
   datasetFiles: FilePart;
 }
 
+/** The columns a made-up dataset protects, by what each is; every other one is public. */
+export interface ProtectedColumns {
+  /** The ground truth. */
+  answer?: string;
+  /** The data split. */
+  split?: string;
+  /** Personal or other data. */
+  other?: string;
+}
+
 /** A dataset of `records` in one file, at `rowSource` inside it. */
-function partsOf(
+export function partsOf(
   records: readonly Record<string, unknown>[],
   rowSource: readonly string[],
+  { answer, split, other }: ProtectedColumns = {},
+  fileName = "made-up.json",
 ): DatasetParts {
   const columns = [...new Set(records.flatMap((record) => Object.keys(record)))];
   const content = rowSource.reduceRight<unknown>((inner, key) => ({ [key]: inner }), records);
@@ -440,9 +452,14 @@ function partsOf(
     dataset: {
       files: [
         {
-          classification: { public: columns, answer: [], split: [], other: [] },
+          classification: {
+            public: columns.filter((column) => ![answer, split, other].includes(column)),
+            answer: answer === undefined ? [] : [answer],
+            split: split === undefined ? [] : [split],
+            other: other === undefined ? [] : [other],
+          },
           review: {
-            outcome: "no_sensitive_content",
+            outcome: other === undefined ? "no_sensitive_content" : "sensitive_fields_protected",
             basis: "The records are made up.",
             evidenceIndex: null,
           },
@@ -450,7 +467,7 @@ function partsOf(
       ],
     },
     datasetFiles: {
-      name: "made-up.json",
+      name: fileName,
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(content)),
     },
@@ -537,14 +554,17 @@ export async function createConfiguredTask(
 
 /**
  * Creates a draft task as {@link createConfiguredTask} does, with `records` as
- * its dataset; the platform counts them, whatever the payload declares.
+ * its dataset; the platform counts them, whatever the payload declares. The
+ * columns in `kept` are imported as protected, from a file named `fileName`.
  */
 export async function createDatasetTask(
   page: Page,
   payload: TaskPayload,
   records: readonly Record<string, unknown>[],
+  kept: ProtectedColumns = {},
+  fileName?: string,
 ): Promise<TestTask> {
-  return sendTask(page, payload, partsOf(records, payload.rowSource));
+  return sendTask(page, payload, partsOf(records, payload.rowSource, kept, fileName));
 }
 
 /**
@@ -578,7 +598,10 @@ export function settingsApi(
     | "task-label-config"
     | "task-guideline"
     | "task-sampling"
-    | "task-review-roster",
+    | "task-review-roster"
+    | "task-dataset"
+    | "task-dataset-impacts"
+    | "task-label-preview",
 ): string {
   return `${TASKS_API}/${taskId}/${endpoint}`;
 }
@@ -749,7 +772,7 @@ export function countWrites(
   page: Page,
   taskId: string,
   method: "POST" | "PUT",
-  endpoint: "task-basic-info-impacts" | "task-basic-info" | "task-label-config",
+  endpoint: "task-basic-info-impacts" | "task-basic-info" | "task-label-config" | "task-dataset",
 ): () => number {
   let sent = 0;
   page.on("request", (request) => {

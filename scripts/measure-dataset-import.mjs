@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // measure-dataset-import.mjs — measures large dataset imports against design D9 of dataset-import,
-// and the editing of a draft with a large dataset against task 4.8 of dataset-classify.
+// and the editing of a draft with a large dataset against tasks 4.8 and 12.2 of dataset-classify.
 //
 //   node scripts/measure-dataset-import.mjs --compose docker-compose.yml
 //   node scripts/measure-dataset-import.mjs --compose docker-compose.prod.yml
@@ -49,6 +49,7 @@ export const CASES = [
   "editingRead",
   "editingSave",
   "readDuringImports",
+  "createAndChange",
 ];
 
 /** Design D9 (seconds and MB) and the spec's 300 s for any answer. Lower the design, not these. */
@@ -69,12 +70,16 @@ const POLLED = {
   records370: ["task list", "health check"],
   concurrent: ["health check"],
   append: ["task list", "health check"],
+  createAndChange: ["task list", "health check"],
 };
 /** The roles of the edited task: its input, and the public column that becomes the input. */
 export const EDITED = { input: "text", unused: "title" };
 const MIB = 1024 * 1024;
 
 const fixed = (seconds) => seconds.toFixed(1);
+
+/** What the requests of a case have to answer, when it is not `201`. */
+const STATUS = { nonObjects: 400, append: 200 };
 
 /** The most `[start, end]` spans that overlap at one moment; `NaN` when any is incomplete. */
 export function mostAtOnce(spans) {
@@ -90,9 +95,8 @@ export function slowestStep({ read, store, hold }) {
   return `${name} ${fixed(seconds)} s`;
 }
 
-function judgeSend(tier, name, send, over) {
+function judgeSend(tier, name, send, over, status = STATUS[name] ?? 201) {
   const found = [];
-  const status = { nonObjects: 400, append: 200 }[name] ?? 201;
   if (send.status !== status) {
     found.push(`${name}: answered ${send.status}, expected ${status}`);
     // How long it held the lock counts for everybody else, whatever it answered in the end.
@@ -104,7 +108,7 @@ function judgeSend(tier, name, send, over) {
     found.push(`${name}: refused with ${send.code}, expected too_few_records`);
   if (name in LIMITS.read) over(found, `${name}: reading`, send.read, LIMITS.read[name], "s");
   if (status !== 400) over(found, `${name}: writing`, send.hold, LIMITS.hold[tier], "s");
-  const alone = !["nonObjects", "concurrent", "append"].includes(name);
+  const alone = !["nonObjects", "concurrent", "append"].includes(name) && send.what === undefined;
   const limit = alone ? LIMITS.request : LIMITS.response;
   over(found, `${name}: the request`, send.total, limit, "s");
   if (found.length > 0) found[0] += `; slowest step: ${slowestStep(send)}`;
@@ -174,6 +178,21 @@ function judgeTwoImports(tier, one, over) {
   return { problems, known };
 }
 
+/**
+ * One creation while the files of another task are changed. Both have to succeed, on Lite too:
+ * the second writer waits, but not for longer than the platform lets it.
+ */
+function judgeCreateAndChange(tier, name, one, over) {
+  const { sends = [], readsAtOnce } = one;
+  if (sends.length !== 2) return [`${name}: ${sends.length} of 2 requests measured`];
+  const found = sends.flatMap((send) =>
+    judgeSend(tier, `${name}: the ${send.what}`, send, over, send.what === "change" ? 200 : 201),
+  );
+  if (readsAtOnce !== LIMITS.readsAtOnce)
+    found.push(`${name}: ${readsAtOnce} imports read at once, expected ${LIMITS.readsAtOnce}`);
+  return [...found, ...judgePolls(name, one.polls ?? [])];
+}
+
 /** The problems of the reads and saves of a person who edits a task, however many there were. */
 function judgeEditing(name, one, over) {
   const reads = one.reads ?? [];
@@ -219,6 +238,7 @@ export function judge(tier, measured, cases = CASES) {
       const imports = name === "readDuringImports" ? judgeTwoImports(tier, one, over).problems : [];
       return [...judgeEditing(name, one, over), ...imports];
     }
+    if (name === "createAndChange") return judgeCreateAndChange(tier, name, one, over);
     const found = one.sends.flatMap((send) => judgeSend(tier, name, send, over));
     const expected = name === "concurrent" ? 3 : 1;
     if (one.sends.length !== expected)
@@ -317,8 +337,8 @@ export function recordsDataset(megabytes) {
 }
 
 /**
- * The dataset of the task that is edited, and the 10 records added to it: together they are as
- * many records as a dataset may have.
+ * The dataset of the task that is edited, the 10 records added to it, which make it as many as a
+ * dataset may have, and another file for the place of one of its two.
  */
 export function editedDataset(megabytes) {
   const added = 10;
@@ -337,6 +357,11 @@ export function editedDataset(megabytes) {
       ...shared,
       files: [() => recordRows(records, records + added, added * recordBytes, true)],
       records: added,
+    },
+    half: {
+      ...shared,
+      files: [() => recordRows(records, records + half, bytes, true)],
+      records: half,
     },
   };
 }
@@ -672,27 +697,52 @@ async function storedSection(path, headers) {
   return { revision: data.revision, section };
 }
 
+/** Keeps the files `keptSources` of a task and adds the ones of `dataset`; says how it went. */
+async function changeFiles(path, headers, keptSources, dataset, blobs) {
+  const { revision, section } = await storedSection(path, headers);
+  const review = { outcome: "no_sensitive_content", basis: "編造的內容", evidenceIndex: null };
+  const files = blobs.map(() => ({ classification: dataset.classification, review }));
+  const payload = { ...section, rowSource: [], dataset: { keptSources, files } };
+  const form = new FormData();
+  form.append("payload", JSON.stringify({ ...payload, acknowledgeResets: true }));
+  for (const [at, blob] of blobs.entries()) form.append("datasetFiles", blob, `added-${at}.json`);
+  const key = randomUUID();
+  const { status, data, seconds } = await timed(`${path}/task-dataset`, {
+    method: "PUT",
+    headers: { ...headers, "X-Expected-Revision": revision, "X-Measure-Key": key },
+    body: form,
+  });
+  return { key, status, records: data?.totalItemCount ?? null, total: seconds };
+}
+
 /** Adds the small file to the kept large ones, polling meanwhile. */
 async function append(stack, dir, path, headers, added) {
   const reader = await stack.signIn();
-  const { revision, section } = await storedSection(path, headers);
   return withFiles(dir, "added", added, async (blobs) => {
-    const review = { outcome: "no_sensitive_content", basis: "編造的內容", evidenceIndex: null };
-    const files = [{ classification: added.classification, review }];
-    const payload = { ...section, rowSource: [], dataset: { keptSources: [1, 2], files } };
-    const form = new FormData();
-    form.append("payload", JSON.stringify({ ...payload, acknowledgeResets: true }));
-    form.append("datasetFiles", blobs[0], "made-up-added.json");
-    const key = randomUUID();
     const stopPolls = startPolls(stack.base, reader, POLLED.append);
-    const { status, data, seconds } = await timed(`${path}/task-dataset`, {
-      method: "PUT",
-      headers: { ...headers, "X-Expected-Revision": revision, "X-Measure-Key": key },
-      body: form,
-    });
+    const answer = await changeFiles(path, headers, [1, 2], added, blobs);
     const polls = await stopPolls();
-    const answer = { key, status, records: data?.totalItemCount ?? null, total: seconds };
     return { sends: withTimings(stack, [answer]), polls, megabytes: megabytesOf(blobs) };
+  });
+}
+
+/** Changes one of the task's two files while somebody else creates a task as large as it. */
+async function createAndChange(stack, dir, path, headers, { base, half }, baseBlobs) {
+  const [reader, creator] = [await stack.signIn(), await stack.signIn()];
+  return withFiles(dir, "half", half, async (blobs) => {
+    const stopPolls = startPolls(stack.base, reader, POLLED.createAndChange);
+    const [change, creation] = await Promise.all([
+      changeFiles(path, headers, [1], half, blobs),
+      create(stack, creator, "creation", base, baseBlobs, randomUUID()),
+    ]);
+    const polls = await stopPolls();
+    const answers = [
+      { what: "change", ...change },
+      { what: "creation", ...creation },
+    ];
+    const sends = withTimings(stack, answers);
+    const readsAtOnce = mostAtOnce(sends.map(({ readSpan }) => readSpan));
+    return { sends, polls, readsAtOnce };
   });
 }
 
@@ -739,7 +789,8 @@ async function readDuringImports(stack, path, headers, base, blobs) {
 
 /** Creates the task with the large dataset, then measures one thing its leader does with it. */
 async function measureEditing(stack, dir, name) {
-  const { base, added } = editedDataset(CONCURRENT_MB);
+  const edited = editedDataset(CONCURRENT_MB);
+  const { base, added } = edited;
   const headers = await stack.signIn();
   return withFiles(dir, "base", base, async (blobs) => {
     const { status, taskId } = await create(stack, headers, "base", base, blobs, randomUUID());
@@ -751,6 +802,7 @@ async function measureEditing(stack, dir, name) {
       editingRead: async () => ({ reads: [await timed(`${path}/task-dataset`, { headers })] }),
       editingSave: () => saveNewInput(path, headers),
       readDuringImports: () => readDuringImports(stack, path, headers, base, blobs),
+      createAndChange: () => createAndChange(stack, dir, path, headers, edited, blobs),
     }[name]();
     return { megabytes: megabytesOf(blobs), ...measured, memoryMb: stack.memoryMb() };
   });
@@ -765,7 +817,8 @@ function printCase(name, one) {
     console.log(`  ${name}: answered ${status} after ${cell(seconds)} s`);
   for (const send of one.sends ?? []) {
     const numbers = [send.read, send.store, send.hold, send.backend, send.total].map(cell);
-    const facts = [name, send.status, one.megabytes.toFixed(0), send.records ?? "-", ...numbers];
+    const label = send.what === undefined ? name : `${name}: ${send.what}`;
+    const facts = [label, send.status, one.megabytes.toFixed(0), send.records ?? "-", ...numbers];
     console.log(`| ${[...facts, one.memoryMb.toFixed(0)].join(" | ")} |`);
     if (send.code) console.log(`  refused with ${send.code}`);
   }
@@ -778,11 +831,13 @@ function printCase(name, one) {
     const slowest = Math.max(...mine.map((poll) => poll.seconds));
     console.log(`  ${what}: ${mine.length} reads, slowest ${cell(slowest)} s`);
   }
-  if (name === "concurrent") console.log(`  imports reading at once: ${one.readsAtOnce}`);
+  if (["concurrent", "createAndChange"].includes(name))
+    console.log(`  imports reading at once: ${one.readsAtOnce}`);
 }
 
 async function measureCase(stack, dir, name, concurrentMb) {
-  if (name === "append" || name in LIMITS.editing) return measureEditing(stack, dir, name);
+  if (["append", "createAndChange"].includes(name) || name in LIMITS.editing)
+    return measureEditing(stack, dir, name);
   if (name === "concurrent")
     return measure(stack, dir, name, {
       copies: 3,

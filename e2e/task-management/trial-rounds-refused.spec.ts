@@ -7,13 +7,19 @@
  */
 import { randomUUID } from "node:crypto";
 
-import type { Locator, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../shared/fixtures/index.ts";
-import { signIn } from "../shared/fixtures/roles.ts";
-import { nextStep, openDetail } from "../shared/task-detail-page.ts";
+import { signIn, signedInDevice } from "../shared/fixtures/roles.ts";
+import { nextStep, openDetail, selectTab } from "../shared/task-detail-page.ts";
 import { DESKTOP, member, toast } from "../shared/task-list-page.ts";
-import { SINGLE_OUTPUT, apiOrigin, createConfiguredTask, csrfOf } from "../shared/task-settings.ts";
+import {
+  SINGLE_OUTPUT,
+  apiOrigin,
+  createConfiguredTask,
+  createDatasetTask,
+  csrfOf,
+} from "../shared/task-settings.ts";
 import { setTaskMember, type TestTask } from "../shared/tasks.ts";
 import {
   addTeam,
@@ -155,6 +161,69 @@ test("[03-03-S220] 草稿就提前揭露池不足", async ({ page }) => {
     "已滿足",
     "提醒",
   ]);
+});
+
+test.describe("測試集有紀錄沒有標準答案", () => {
+  /** 60 of 100 records are the test set and none of them has an answer. */
+  const RECORDS = Array.from({ length: 100 }, (_, index) => ({
+    message: `第 ${String(index + 1)} 則範例訊息`,
+    channel: "chat",
+    gold: index < 60 ? "" : "refund",
+    split: index < 60 ? "test" : "train",
+  }));
+
+  /** A project leader of such a task with everyone a publication needs, on a device of their own. */
+  async function leaderOf(browser: Browser, alsoAnnotates: boolean) {
+    const leader = member("缺答案的負責人");
+    const device = await signedInDevice(browser, leader, { viewport: DESKTOP });
+    const task = await createDatasetTask(
+      device.page,
+      {
+        ...SINGLE_OUTPUT,
+        fieldRoles: { message: "input", channel: "evidence" },
+        samplingValue: 10,
+      },
+      RECORDS,
+      { answer: "gold", split: "split" },
+      "CANARY-FILE.json",
+    );
+    await addTeam(device.page, task.id);
+    if (alsoAnnotates) setTaskMember(task.id, leader, { role: "annotator", status: "active" });
+    await openDetail(device.page, task.id, task.name);
+    await action(device.page, "新增試標回合 R1").click();
+    return { ...device, task };
+  }
+
+  test("告訴負責人是哪幾筆: 60 of them, the first 50 by the file's order, without its name; leaving forgets them", async ({
+    browser,
+  }) => {
+    const { page: own, context, task } = await leaderOf(browser, false);
+
+    const alert = nextStep(own).getByTestId("missing-answer-alert");
+    await expect(alert).toContainText("測試集有 60 筆沒有標準答案，不能發布試標。");
+    await expect(alert).toContainText("以下是前 50 筆。");
+    await expect(alert.getByRole("listitem")).toHaveCount(1);
+    await expect(alert.getByRole("listitem")).toContainText(/^第 1 個檔案第 1、2、3、.*、50 筆$/);
+    await expect(alert).not.toContainText("CANARY");
+    await expect(action(own, "新增試標回合 R1")).toBeFocused();
+    expect((await readOverview(own, task.id)).rounds).toEqual([]);
+
+    await selectTab(own, "設定");
+    await selectTab(own, "概覽");
+    await expect(nextStep(own)).toBeVisible();
+    await expect(alert).toHaveCount(0);
+    await context.close();
+  });
+
+  test("兼任標記員的負責人只看到總數", async ({ browser }) => {
+    const { page: own, context } = await leaderOf(browser, true);
+
+    const alert = nextStep(own).getByTestId("missing-answer-alert");
+    await expect(alert).toContainText("測試集有 60 筆沒有標準答案，不能發布試標。");
+    await expect(alert).toContainText("你也是這個任務的標記員，所以不列出是哪幾筆。");
+    await expect(alert.getByRole("listitem")).toHaveCount(0);
+    await context.close();
+  });
 });
 
 test("[03-03-S311] 標記員人數不足擋下發布: in the list, in the draft and while waiting, and by the backend anyway", async ({

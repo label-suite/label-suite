@@ -2,8 +2,8 @@
 // Run: node --test scripts/tests/measure-dataset-import.test.mjs
 //
 // The measuring itself needs Docker and most of an hour, so it is run by hand. Here made-up
-// numbers show that every limit of dataset-import design D9 and of dataset-classify task 4.8 is
-// enforced, that a number which was never measured is a failure and not a pass, and that a limit
+// numbers show that every limit of dataset-import design D9 and of dataset-classify tasks 4.8 and
+// 12.2 is enforced, that a number which was never measured is a failure and not a pass, and that a limit
 // names what broke it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -90,6 +90,15 @@ function good() {
       memoryMb: 300,
       readsAtOnce: 2,
       leftover: { tasks: 0, versions: 0, files: 0 },
+    },
+    createAndChange: {
+      sends: [send({ what: "change", status: 200, hold: 20 }), send({ what: "creation" })],
+      memoryMb: 300,
+      readsAtOnce: 2,
+      polls: [
+        { what: "task list", status: 200, seconds: 0.1 },
+        { what: "health check", status: 200, seconds: 0.1 },
+      ],
     },
   };
 }
@@ -293,6 +302,39 @@ describe("judge", () => {
     assert.match(lost[0], /readDuringImports: an import answered 500/);
   });
 
+  test("a creation and a change at once both have to succeed within the limits, on both tiers", () => {
+    const name = "createAndChange";
+    for (const tier of ["lite", "production"]) {
+      const limit = LIMITS.hold[tier];
+      for (const [at, what, expected] of [
+        [0, "change", 200],
+        [1, "creation", 201],
+      ]) {
+        const said = (change) => problems(tier, (m) => Object.assign(m[name].sends[at], change));
+        assert.deepEqual(said({ hold: limit, total: 300 }), []);
+        assert.match(said({ hold: limit + 1 })[0], new RegExp(`${name}: the ${what}: writing`));
+        assert.match(said({ total: 300.1 })[0], new RegExp(`${name}: the ${what}: the request`));
+        assert.match(said({ hold: null })[0], /writing not measured/);
+        assert.deepEqual(said({ status: 500, hold: null }), [
+          `${name}: the ${what}: answered 500, expected ${expected}`,
+        ]);
+      }
+      const measured = good();
+      measured[name].sends[1].status = 500;
+      assert.deepEqual(knownLimits(tier, measured), []);
+      assert.deepEqual(
+        problems(tier, (m) => m[name].sends.pop()),
+        [`${name}: 1 of 2 requests measured`],
+      );
+      assert.deepEqual(
+        problems(tier, (m) => (m[name].readsAtOnce = 1)),
+        [`${name}: 1 imports read at once, expected 2`],
+      );
+      const poll = { what: "task list", status: 504, seconds: 60 };
+      assert.match(problems(tier, (m) => m[name].polls.push(poll))[0], /task list answered 504/);
+    }
+  });
+
   // What was measured on 2026-12-23: SQLite has one writer, so the second import gave up.
   const refused = { status: 500, read: 16, store: 1.4, hold: null, write: null, total: 93.2 };
   const twoOnLite = (m) => {
@@ -353,7 +395,8 @@ describe("judge", () => {
 
   test("the memory limit of one import is not one of the editing of a draft", () => {
     const more = (m) => {
-      for (const name of ["append", ...Object.keys(LIMITS.editing)]) m[name].memoryMb = 500;
+      for (const name of ["append", "createAndChange", ...Object.keys(LIMITS.editing)])
+        m[name].memoryMb = 500;
     };
     assert.deepEqual(problems("lite", more), []);
     assert.equal(problems("lite", (m) => (m.records370.memoryMb = 200.1)).length, 1);
@@ -457,6 +500,11 @@ test("the edited dataset has room for exactly the records that are added", () =>
   );
   assert.equal(new Set([...before, ...after].map(({ id }) => id)).size, before.length + 10);
   assert.equal(editedDataset(CONCURRENT_MB).base.records, 199_990);
+  const { half } = editedDataset(2);
+  const other = rows(half);
+  assert.equal(other.length, half.records);
+  assert.equal(other.length, before.length / 2, "it takes the place of one of the two files");
+  assert.equal(new Set([...before, ...other].map(({ id }) => id)).size, before.length * 1.5);
   // The column that becomes the input has no role before and a value in every record.
   assert.ok(base.classification.public.includes(EDITED.unused));
   assert.notEqual(base.input, EDITED.unused);
