@@ -110,7 +110,7 @@
 
 **狀態（#442）**：出貨頁面自己重寫的輸入框焦點環也改成同一個 `color-mix(in srgb, var(--color-primary) 12%, transparent)`（帳號四頁、`account/profile.html`、`user-management.html`、`dashboard.components.css`、`task-config.css`、`task-detail.html`、`task-new.html`，行號見 G-02 的 #442 段）。原型裡已沒有寫死的主色焦點環；第二題實際上已統一成 `color-mix`。第一題（正典多出的四條要不要搬進 `input.css`）仍待決。
 
-**b3 核對**：`annotation-workspace` 的「無法判定」理由與審核理由用正典 `.input`／`.input-textarea`；但專案負責人例外處置的理由輸入框是 inline 樣式（`annotation-workspace.config.js:5746`–`:5754`，`--color-border`、`--radius-sm`、`--color-surface`），沒有用 `.input`。
+**b3 核對**：`annotation-workspace` 的「無法判定」理由與審核理由用正典 `.input`／`.input-textarea`；但專案負責人例外處置的理由輸入框是 inline 樣式（`annotation-workspace.config.js:5748`–`:5756`，`--color-border`、`--radius-sm`、`--color-surface`），沒有用 `.input`。
 
 ### G-07 Alert Banner 只有 error，但出貨頁面需要更多
 
@@ -637,7 +637,7 @@
 
 **b2 核對**：Skeleton 的 `dashboard.components.css:340`–`:354`（shimmer）與 `task-detail.html:90`–`:112`（pulse）都是正典的逐字複製；Toast 的 b2 五份裡兩份（`admin/*`）照 UXC-07、三份（`task-management/*`）不照 → G-39。另找到：Toggle Switch 在 `task-detail` 被重新定義（G-42）、卡片四份（G-41）、異動紀錄抽屜兩份（G-38）、Badge 在 b2 六頁都各自重寫（`user-management.html:103`、`role-settings.html:366`、`task-list.html:96`、`task-detail.html:145`、`dashboard.layout.css:258`）。b3、b4 的部分待那兩批。
 
-**b3 核對**：Toast 的 b3 那一份（`annotation-workspace.html:1115`–`:1158`，`TOAST_DURATIONS` 在 `annotation-workspace.config.js:528`–`:550`）照 UXC-07。另找到：結果標籤的 hex 在 `annotation-list` 與 `annotation-workspace` 各寫一份（G-02）、卡片第五份（G-41）、`.mini-btn` 第三與第四份（G-37）、Progress Bar 兩頁各重寫一份（`annotation-list.html:219`–`:231` 的 `.progress`、`annotation-workspace.html:339`–`:350` 的 `.progress-track`）、Status Pill 換名複製（`annotation-list.html:336`–`:347`）。Skeleton 在 `shared/sidebar.js`、`shared/modal.css` 的那幾處只是字面上的「skeleton」，不是這個元件。b4 的部分待 b4。
+**b3 核對**：Toast 的 b3 那一份（`annotation-workspace.html:1117`–`:1161`，`TOAST_DURATIONS` 在 `annotation-workspace.config.js:528`–`:550`）照 UXC-07。另找到：結果標籤的 hex 在 `annotation-list` 與 `annotation-workspace` 各寫一份（G-02）、卡片第五份（G-41）、`.mini-btn` 第三與第四份（G-37）、Progress Bar 兩頁各重寫一份（`annotation-list.html:219`–`:231` 的 `.progress`、`annotation-workspace.html:340`–`:351` 的 `.progress-track`）、Status Pill 換名複製（`annotation-list.html:336`–`:347`）。Skeleton 在 `shared/sidebar.js`、`shared/modal.css` 的那幾處只是字面上的「skeleton」，不是這個元件。b4 的部分待 b4。
 
 **b4 核對**：Toast 的 b4 兩份——`dataset-analysis-list` 照 UXC-07（`TOAST_DURATIONS`，`dataset-analysis-list.js:25`）；`dataset-analysis-detail` 只有 markup 與關閉鈕，沒有任何程式顯示它 → G-55。另找到：卡片第六份（`dataset-analysis-detail.html:50` 的 `.panel`，G-41）、徽章 `.badge` 再重寫兩份（`dataset-analysis-list.html:123`–`:147`、`dataset-analysis-detail.html:58`–`:63`）、表格樣式 `.annotator-table`（`:139`–`:143`）、分隔線 `.panel-divider`（`:55`，G-18）、進度條兩份（`dataset-analysis-list.html:111`–`:120` 的 `.progress-track`、`dataset-analysis-detail.html:83`–`:86` 的 `.iaa-bar-*`）、圓點 `.t-dot`（`:89`–`:92`，G-14）。
 
