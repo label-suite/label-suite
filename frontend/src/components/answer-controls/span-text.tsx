@@ -1,8 +1,8 @@
 import { useRef } from "react";
 
-import { cssVar } from "@/components/answer-controls/css-vars";
-import type { TextRange } from "@/components/answer-controls/span-rules";
-import { positionToIndex, textLength } from "@/components/answer-controls/text-positions";
+import { cssVar } from "./css-vars";
+import type { TextRange } from "./span-rules";
+import { positionToIndex, textLength } from "./text-positions";
 import { cn } from "@/lib/utils";
 
 /** One marked range, painted in its type's colour. */

@@ -1,8 +1,8 @@
 import { useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { cssVar } from "@/components/answer-controls/css-vars";
-import { nearestStop, neighbourStop } from "@/components/answer-controls/dimension-range";
+import { cssVar } from "./css-vars";
+import { type DimensionRange, nearestStop, neighbourStop } from "./dimension-range";
 import { Input } from "@/components/ui/input";
 
 /** Props of {@link RegressionSlider}. */
@@ -17,8 +17,10 @@ export interface RegressionSliderProps {
   step: number;
   /** The dimension's data colour. */
   color: string;
-  /** Where it starts, the prefilled value (clamped); null starts in the middle. */
-  initial?: number | null;
+  /** The value; null, for none yet, draws the slider in the middle. */
+  value: number | null;
+  /** The value was changed, always to one in range. */
+  onChange: (value: number) => void;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -32,36 +34,45 @@ const MOVES: Readonly<Record<string, 1 | -1>> = {
   ArrowDown: -1,
 };
 
+/** What stands in the number box while it is typed, and the value it was typed at. */
+interface Typed {
+  /** The box's text. */
+  text: string;
+  /** The value it belongs to: another one from outside drops the text. */
+  at: number;
+}
+
 /**
- * One slider's trial value and the box's text, kept in step (S115). The box
+ * The slider's and the box's handlers over the value given (S115). The box
  * keeps any number in range (S116) and clamps one out of range on change or
  * Enter (S117). A drag lands on the nearest stop and an arrow key goes to the
  * next one (S228, S229); the native step is "any", because it would neither
  * reach a maximum the step does not divide nor show a typed fraction.
  */
-function useSliderValue(min: number, max: number, step: number, initial: number | null) {
-  const start = initial === null ? (min + max) / 2 : clamp(initial, min, max);
-  const [value, setValue] = useState(start);
-  const [typed, setTyped] = useState(String(start));
+function useSliderValue(range: DimensionRange, value: number, onChange: (value: number) => void) {
+  const { min, max } = range;
+  const [typed, setTyped] = useState<Typed | null>(null);
+  const text = typed !== null && typed.at === value ? typed.text : null;
   const show = (next: number) => {
-    setValue(next);
-    setTyped(String(next));
+    setTyped(null);
+    onChange(next);
   };
   const commit = () => {
-    const number = Number(typed);
-    show(typed.trim() === "" || !Number.isFinite(number) ? value : clamp(number, min, max));
+    if (text === null) return;
+    const number = Number(text);
+    if (text.trim() === "" || !Number.isFinite(number)) setTyped(null);
+    else show(clamp(number, min, max));
   };
   return {
-    value,
-    typed,
+    typed: text ?? String(value),
     commit,
     onSlider: (event: ChangeEvent<HTMLInputElement>) => {
-      show(nearestStop(event.target.valueAsNumber, { min, max, step }));
+      show(nearestStop(event.target.valueAsNumber, range));
     },
     onSliderKey: (event: KeyboardEvent<HTMLInputElement>) => {
       const move = MOVES[event.key];
       let next: number | null = null;
-      if (move !== undefined) next = neighbourStop(value, move, { min, max, step });
+      if (move !== undefined) next = neighbourStop(value, move, range);
       else if (event.key === "Home") next = min;
       else if (event.key === "End") next = max;
       if (next === null) return;
@@ -69,9 +80,10 @@ function useSliderValue(min: number, max: number, step: number, initial: number 
       show(next);
     },
     onBox: (event: ChangeEvent<HTMLInputElement>) => {
-      setTyped(event.target.value);
       const number = event.target.valueAsNumber;
-      if (Number.isFinite(number) && number >= min && number <= max) setValue(number);
+      const inRange = Number.isFinite(number) && number >= min && number <= max;
+      setTyped({ text: event.target.value, at: inRange ? number : value });
+      if (inRange) onChange(number);
     },
     onBoxKey: (event: KeyboardEvent<HTMLInputElement>) => {
       if (event.key === "Enter") commit();
@@ -88,7 +100,7 @@ const THUMB = 16;
 /**
  * One dimension's slider row (ui-design §八種預覽互動「單維度」): the minimum,
  * a native range slider with the current value above its thumb, and a number
- * box. It starts at the prefilled value, or in the middle without one.
+ * box. The value comes from outside and every change is reported.
  */
 export function RegressionSlider({
   name,
@@ -96,11 +108,13 @@ export function RegressionSlider({
   max,
   step,
   color,
-  initial = null,
+  value: given,
+  onChange,
 }: RegressionSliderProps) {
   const { t } = useTranslation("answerControls");
-  const slider = useSliderValue(min, max, step, initial);
-  const share = (slider.value - min) / (max - min);
+  const value = given ?? (min + max) / 2;
+  const slider = useSliderValue({ min, max, step }, value, onChange);
+  const share = (value - min) / (max - min);
 
   return (
     <div
@@ -118,7 +132,7 @@ export function RegressionSlider({
           }}
           className="absolute top-0 -translate-x-1/2 rounded-(--radius-sm) border border-(--dimension-color) bg-card min-w-7.5 px-1.75 py-0.5 text-center leading-(--leading-normal) font-bold text-(--dimension-color) after:absolute after:top-full after:left-1/2 after:size-1.5 after:-translate-x-1/2 after:-translate-y-0.75 after:rotate-45 after:border-r after:border-b after:border-(--dimension-color) after:bg-card"
         >
-          {slider.value}
+          {value}
         </output>
         <input
           type="range"
@@ -126,7 +140,7 @@ export function RegressionSlider({
           min={min}
           max={max}
           step="any"
-          value={slider.value}
+          value={value}
           className="block w-full accent-(--dimension-color)"
           onChange={slider.onSlider}
           onKeyDown={slider.onSliderKey}

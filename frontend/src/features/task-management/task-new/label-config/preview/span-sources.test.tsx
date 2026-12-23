@@ -10,7 +10,7 @@ import type { SpanRange } from "@/components/answer-controls/span-rules";
 import { plainClasses } from "@/test/plain-classes";
 
 import { dragAcross, dragSelect } from "./span-previews.test-helper";
-import { SpanSources } from "./span-sources";
+import { SpanSources } from "./trial-controls.test-helper";
 
 const PREMISE: SourceItem = {
   segment: 0,

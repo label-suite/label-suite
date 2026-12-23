@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TaxonomySelector } from "@/components/answer-controls/taxonomy-selector";
+
 import { useDataProblemMessage } from "../use-data-problem-message";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { prefilledSelection } from "./prefill-values";
 import { selectorNodes } from "./selector-nodes";
-import { TaxonomySelector } from "./taxonomy-selector";
 
 /** The limit the declaration's `prefill.selectionLimit` names (Q26); 0 (or none) is no limit. */
 function limitOf(props: OutputPreviewProps): number {

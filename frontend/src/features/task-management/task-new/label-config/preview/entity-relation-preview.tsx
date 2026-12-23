@@ -7,7 +7,9 @@ import { BypassChip, BypassRow } from "@/components/answer-controls/bypass-tick"
 import { MarkedSpanList } from "@/components/answer-controls/marked-span-list";
 import { entityAt, type TextSlot } from "@/components/answer-controls/relation-triples";
 import { nameOf, textAt } from "@/components/answer-controls/source-text";
+import { SpanSources } from "@/components/answer-controls/span-sources";
 import { TypeChips } from "@/components/answer-controls/type-chips";
+import { uniqueEntities, useEntityMarks } from "@/components/answer-controls/use-entity-marks";
 import { Separator } from "@/components/ui/separator";
 
 import { BYPASS_KEY } from "./output-preview-registry";
@@ -15,10 +17,9 @@ import { prefillWhile, type OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans, prefilledTriples } from "./prefill-values";
 import { relationTypesOf, snapUnitOf, sourceItems, spanFieldKeys } from "./preview-source";
-import { RelationBuilder } from "./relation-builder";
-import { SpanSources } from "./span-sources";
+import { OmittedSource } from "./span-parts";
+import { TrialRelations } from "./trial-relations";
 import { useBypassTick } from "./use-bypass-tick";
-import { useEntityMarks } from "./use-entity-marks";
 
 /** Props of {@link EntityRelationPreview}. */
 export interface EntityRelationPreviewProps {
@@ -50,20 +51,25 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
   const labels = labelsOf(entity.type.settings[spanFieldKeys(entity).labels]);
   const items = sourceItems(entity, t("labelConfig.preview.sequenceSample"), t);
   const itemNames = items.map((item) => item.name);
-  const marks = useEntityMarks(
-    items,
-    snapUnitOf(entity),
-    entity.locale,
-    prefilledSpans(entity.prefill?.value),
+  const [entities, setEntities] = useState(() =>
+    uniqueEntities(prefilledSpans(entity.prefill?.value)),
   );
+  const marks = useEntityMarks({
+    items,
+    snap: snapUnitOf(entity),
+    locale: entity.locale,
+    entities,
+    onChange: setEntities,
+  });
   const [selection, setSelection] = useState<TextSlot | null>(null);
   const relationPrefill = prefillWhile(relation.prefill, relationTick.on);
 
   return (
     <div className="flex flex-col gap-3">
       <SpanSources
+        omitted={<OmittedSource />}
         items={items}
-        marks={marks.entities.map((item) => ({ ...item, color: colorFor(labels, item.label) }))}
+        marks={entities.map((item) => ({ ...item, color: colorFor(labels, item.label) }))}
         highlight={marks.pending === null ? null : { ...marks.pending, tone: "pending" }}
         onSelect={(range) => {
           const snapped = marks.onSelect(range);
@@ -83,7 +89,7 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
       />
       <MarkedSpanList
         title={tc("entityList")}
-        spans={marks.entities.map((item) => ({
+        spans={entities.map((item) => ({
           ...item,
           text: textAt(items, item),
           itemName: nameOf(items, item.segment),
@@ -93,7 +99,7 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
       />
       <Separator />
       <BypassRegion tick={relationTick}>
-        <RelationBuilder
+        <TrialRelations
           name={relation.type.name}
           types={relationTypesOf(relation)}
           initialTriples={prefilledTriples(relationPrefill?.value)}
@@ -101,7 +107,7 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
           selection={selection}
           resolve={(selected) =>
             entityAt(
-              marks.entities.map((item) => ({ ...item, text: textAt(items, item) })),
+              entities.map((item) => ({ ...item, text: textAt(items, item) })),
               selected,
             )
           }

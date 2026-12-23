@@ -14,8 +14,8 @@ import {
   slotLabel,
   type TextSlot,
   type Triple,
-} from "@/components/answer-controls/relation-triples";
-import { TripleEnd } from "@/components/answer-controls/triple-end";
+} from "./relation-triples";
+import { TripleEnd } from "./triple-end";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -26,16 +26,16 @@ type Draft = Record<SlotName, TextSlot | null>;
 const EMPTY: Draft = { e1: null, rel: null, e2: null };
 const SLOT_KEY = { e1: "E1", rel: "Rel", e2: "E2" } as const;
 
-/** The builder's state over a selection the caller owns. */
+/** The builder's draft, over triples and a selection the caller owns. */
 function useRelationBuilder(
-  initial: readonly Triple[],
+  triples: readonly Triple[],
+  onTriples: (triples: Triple[]) => void,
   selection: TextSlot | null,
   resolve: ResolveEntity,
   refusal: string,
 ) {
   const { t } = useTranslation("answerControls");
   const [draft, setDraft] = useState<Draft>(EMPTY);
-  const [triples, setTriples] = useState<Triple[]>([...initial]);
   const [error, setError] = useState<{ message: string; at: TextSlot | null } | null>(null);
   const next = SLOTS.find((slot) => draft[slot] === null) ?? null;
   const filled = [...SLOTS].reverse().find((slot) => draft[slot] !== null) ?? null;
@@ -66,14 +66,14 @@ function useRelationBuilder(
     add: () => {
       const { e1, rel, e2 } = draft;
       if (e1 === null || rel === null || e2 === null) return;
-      setTriples([...triples, { e1, rel: placed(rel), e2, type: null }]);
+      onTriples([...triples, { e1, rel: placed(rel), e2, type: null }]);
       setDraft(EMPTY);
     },
     setType: (index: number, type: string) => {
-      setTriples(triples.map((entry, i) => (i === index ? { ...entry, type } : entry)));
+      onTriples(triples.map((entry, i) => (i === index ? { ...entry, type } : entry)));
     },
     remove: (index: number) => {
-      setTriples(triples.filter((_, i) => i !== index));
+      onTriples(triples.filter((_, i) => i !== index));
     },
   };
 }
@@ -240,8 +240,10 @@ export interface RelationBuilderProps {
   name: string;
   /** The current semantic types. */
   types: readonly string[];
-  /** The triples to start with: the prefilled ones. */
-  initialTriples: readonly Triple[];
+  /** The triples, in the order added. */
+  triples: readonly Triple[];
+  /** The triples changed: one added, given a type or deleted. */
+  onTriples: (triples: Triple[]) => void;
   /** The input texts' names in segment order; null for a single item's. */
   itemNames: readonly (string | null)[];
   /** The selection on the text above; null before any drag. */
@@ -262,14 +264,15 @@ export interface RelationBuilderProps {
 export function RelationBuilder({
   name,
   types,
-  initialTriples,
+  triples,
+  onTriples,
   itemNames,
   selection,
   resolve,
   refusal,
 }: RelationBuilderProps) {
   const { t } = useTranslation("answerControls");
-  const builder = useRelationBuilder(initialTriples, selection, resolve, refusal);
+  const builder = useRelationBuilder(triples, onTriples, selection, resolve, refusal);
   return (
     <div className="flex flex-col gap-(--space-sm)">
       <div className="flex flex-col gap-1.5">

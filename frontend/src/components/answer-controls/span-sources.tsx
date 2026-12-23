@@ -1,8 +1,9 @@
-import type { SourceItem } from "@/components/answer-controls/source-text";
-import type { SpanRange } from "@/components/answer-controls/span-rules";
+import type { ReactNode } from "react";
+
+import type { SourceItem } from "./source-text";
+import type { SpanRange } from "./span-rules";
 import { SegmentBlock } from "@/components/sample-content/segment-block";
 
-import { OmittedSource } from "./span-parts";
 import { SpanText, type TextHighlight, type TextMark } from "./span-text";
 
 /** One mark, in the text it is in. */
@@ -21,6 +22,8 @@ export interface SpanSourcesProps {
   highlight: SourceHighlight | null;
   /** A drag ended on a non-empty range inside one text. */
   onSelect: (range: SpanRange) => void;
+  /** What stands in the place of a text that could not be brought back, in the page's words. */
+  omitted?: ReactNode;
   /** Each selectable text's data-testid. */
   testId?: string;
 }
@@ -46,11 +49,18 @@ function dropCrossing(container: HTMLElement): void {
  * A drag that leaves its text adds nothing, says nothing and leaves no
  * selection behind.
  */
-export function SpanSources({ items, marks, highlight, onSelect, testId }: SpanSourcesProps) {
+export function SpanSources({
+  items,
+  marks,
+  highlight,
+  onSelect,
+  omitted = null,
+  testId,
+}: SpanSourcesProps) {
   const blocks = items.map(({ segment, name, source }) => (
     <SegmentBlock key={segment ?? 0} name={name}>
       {source.kind === "omitted" ? (
-        <OmittedSource />
+        omitted
       ) : (
         <SpanText
           text={source.text}

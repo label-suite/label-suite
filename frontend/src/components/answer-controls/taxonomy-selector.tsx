@@ -2,9 +2,9 @@ import { ChevronDown, X } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { SelectorNode } from "@/components/answer-controls/answer-settings";
-import { cssVar } from "@/components/answer-controls/css-vars";
-import { TaxonomySelectedTag } from "@/components/answer-controls/taxonomy-selected-tag";
+import type { SelectorNode } from "./answer-settings";
+import { cssVar } from "./css-vars";
+import { TaxonomySelectedTag } from "./taxonomy-selected-tag";
 import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { EmptyCompact } from "@/components/ui/empty";

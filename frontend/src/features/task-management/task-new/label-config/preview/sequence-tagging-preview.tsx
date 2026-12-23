@@ -8,13 +8,18 @@ import { snapSelection } from "@/components/answer-controls/snap-selection";
 import { nameOf, type SourceItem, textAt, textOf } from "@/components/answer-controls/source-text";
 import { SpanRejection } from "@/components/answer-controls/span-rejection";
 import { blockingSpans, type SpanRange } from "@/components/answer-controls/span-rules";
+import {
+  type SourceHighlight,
+  type SourceMark,
+  SpanSources,
+} from "@/components/answer-controls/span-sources";
 import { TypeChips } from "@/components/answer-controls/type-chips";
 
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans } from "./prefill-values";
 import { snapUnitOf, sourceItems, spanFieldKeys } from "./preview-source";
-import { SpanSources, type SourceHighlight, type SourceMark } from "./span-sources";
+import { OmittedSource } from "./span-parts";
 
 /** One trial mark: a range and its type. */
 interface Mark extends SpanRange {
@@ -130,6 +135,7 @@ export function SequenceTaggingPreview(props: OutputPreviewProps) {
           {tc("text")}
         </h5>
         <SpanSources
+          omitted={<OmittedSource />}
           items={items}
           marks={textMarks}
           highlight={highlight}
