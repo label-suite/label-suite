@@ -227,6 +227,8 @@ test("瀏覽器裡不留下答案、個資、切分與來源資訊: storage, add
 
   await selectTab(page, "設定");
   await startEdit(page, "基本資料");
+  // The upload area is off until the stored files are read; the hidden input behind it is not.
+  await expect(importedFile(page, FILE)).toBeVisible();
   await addProtectedFile(page, datasetFile(ADDED, records.slice(0, 5)), KINDS);
   await saveDataset(page);
   await expect(toast(page).filter({ hasText: SAVED_BASIC })).toHaveCount(1);
