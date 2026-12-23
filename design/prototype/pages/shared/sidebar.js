@@ -128,7 +128,7 @@
   /* 規格 07-01 §回報問題 第 1～3 條：入口的名稱（收合時也是圖示的無障礙名稱）。 */
   var issueReportEntryI18n = {
     zh: { label: '回報問題' },
-    en: { label: 'Report a problem' }
+    en: { label: 'Report a Problem' }
   };
 
   function updateIssueReportEntryLanguage(lang) {

@@ -500,11 +500,11 @@ describe("C4: the parts of the database rounds (issue #1168)", () => {
   for (const round of ["backend-sqlite", "backend-postgres"]) {
     const name = `${round}-parts`;
 
-    test(`${name}: three parts under their own names, and a failing one cancels no other`, () => {
+    test(`${name}: four parts under their own names, and a failing one cancels no other`, () => {
       const found = job(name);
       assert.equal(found.name, `${round} (\${{ matrix.part }})`);
-      assert.deepEqual(found.strategy, { "fail-fast": false, matrix: { part: [1, 2, 3] } });
-      assert.equal(found["timeout-minutes"], 30);
+      assert.deepEqual(found.strategy, { "fail-fast": false, matrix: { part: [1, 2, 3, 4] } });
+      assert.equal(found["timeout-minutes"], 40);
       assert.equal("continue-on-error" in found, false);
     });
 
@@ -867,7 +867,7 @@ describe("the backend pass record (issue #1039)", () => {
 
   test("the other SQLite parts run their tests on a miss, without the checks of part 1", () => {
     const { once, checks } = JOBS["backend-sqlite-parts"];
-    for (const part of [2, 3]) {
+    for (const part of [2, 3, 4]) {
       const steps = plan("backend-sqlite-parts", { hit: false, sameRepo: true, part });
       for (const pattern of once) assert.equal(runsCommand(steps, pattern), false);
       for (const pattern of checks) assert.ok(runsCommand(steps, pattern), String(pattern));
@@ -1950,9 +1950,9 @@ describe("C2: the workflow reruns when a label is added or removed", () => {
 });
 
 describe("C3: coverage", () => {
-  // Seven named files: coverage combine fails when one of them is missing.
+  // Nine named files: coverage combine fails when one of them is missing.
   const combine =
-    /^uv run coverage combine \.coverage\.sqlite\.1 \.coverage\.sqlite\.2 \.coverage\.sqlite\.3 \.coverage\.postgres\.1 \.coverage\.postgres\.2 \.coverage\.postgres\.3 \.coverage\.redis$/;
+    /^uv run coverage combine \.coverage\.sqlite\.1 \.coverage\.sqlite\.2 \.coverage\.sqlite\.3 \.coverage\.sqlite\.4 \.coverage\.postgres\.1 \.coverage\.postgres\.2 \.coverage\.postgres\.3 \.coverage\.postgres\.4 \.coverage\.redis$/;
 
   test("needs exactly changes and the four checks it judges", () => {
     assert.deepEqual([...job("coverage").needs].sort(), [
