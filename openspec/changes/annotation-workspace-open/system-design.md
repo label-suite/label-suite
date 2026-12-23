@@ -1,6 +1,6 @@
 # System Design
 
-本文件是 change `annotation-workspace-open`（issue #1279）的後端設計，脈絡基準是同目錄的 `system-analysis.md`。規格以 `origin/docs/spec-workspace-open`（#1281，`23ba928d`，還沒合併）的 04-02、04-01、07-02、07-03 為準，本單 52 條：分析列的 47 條，加上 04-02-S374 到 S377、07-02-S86，另有 S378 的文字那一半（檔案在 #1280）。這是預先規劃，還沒有程式；欄位與錯誤的全文在 `api-contract.md`。
+本文件是 change `annotation-workspace-open`（issue #1279）的後端設計，脈絡基準是同目錄的 `system-analysis.md`。規格以 `main` 加 #1294 的裁定（04-02 Q65 到 Q71）的 04-02、04-01、07-02、07-03 為準，本單 52 條：分析列的 47 條，加上 04-02-S374 到 S377、07-02-S86，另有 S378 的文字那一半（檔案在 #1280）。這是預先規劃，還沒有程式；欄位與錯誤的全文在 `api-contract.md`。
 
 用詞沿用 #773 的 `system-design.md`：**名額**是 `task_annotation_assignment` 的一列；**自己那一份**是登入者在一次執行裡受派、沒有被排除的名額；**執行**是一次發布（`task_run`）；**佇列位置**是那一筆在自己那一份裡排第幾，從 1 起算，和整張清單的列號（`list_position`）不同。
 
@@ -26,22 +26,22 @@
 
 除了標明的檔案，都在 `backend/app/modules/task/`。
 
-| 層         | 檔案                                                                                                     | 狀態         | 做什麼                                                                                                  |
-| :--------- | :------------------------------------------------------------------------------------------------------- | :----------- | :------------------------------------------------------------------------------------------------------ |
-| Router     | `router/annotation_workspace.py`                                                                         | 新增         | 三個端點                                                                                                |
-| Router     | `router/common.py`                                                                                       | 修改         | `WORKSPACE_GRANT`：只有標記員對 `annotation.annotate`。和 #773 的 `ACTING_GRANT` 分開，#1228 再加審核員 |
-| Schemas    | `schemas/annotation_workspace.py`                                                                        | 新增         | 明列欄位，見[§瀏覽器收到什麼](#瀏覽器收到什麼)                                                          |
-| Service    | `service/annotation_workspace.py`                                                                        | 新增         | `AnnotationWorkspaceService`：外框、左欄的一頁、一筆題目                                                |
-| Service    | `service/item_texts.py`（#1258）                                                                         | 修改         | `ItemTextReader` 加 `queue_summaries` 與 `content`；仍是唯一呼叫 `dataset` 讀內容的地方                 |
-| Service    | `service/annotator_work.py`（#773）                                                                      | 修改         | `AnnotatorWork` 加 `submitted_count`，取自同一組筆數                                                    |
-| 純函式     | `item_summary.py`（#1258）                                                                               | 修改         | 對話串的則數與發言者人數（規格 04-01 第 36 條）；`allow_id` 參數                                        |
-| 純函式     | `item_fields.py`                                                                                         | 新增         | 哪些欄位可以給、依什麼順序、值怎麼變成文字。不讀資料庫                                                  |
-| 純函式     | `task_settings_rules.py`                                                                                 | 修改         | `StoredSettings.field_roles` 依 `field_order[]` 排；#1200 已經做了就不改                                |
-| Repository | `repository/annotator_share.py`（#773）                                                                  | 修改         | 加 `position_of`、`first_item`、`holds`；都以自己的資格為條件                                           |
-| Repository | `repository/annotation_workspace.py`                                                                     | 新增         | 那一次執行釘住的版本裡，標記員那一組的文字。**只選那一欄**                                              |
-| 沿用 #773  | `core/authz_acting.py`、`TaskPublishedCondition`、`AnnotationTaskRepository.find`、`AnnotatorWorkReader` | 不改（除上） | 作用角色、從沒發布過、看哪一次執行與哪一份凍結的設定、自己的筆數                                        |
-| 沿用 #1258 | `dataset` 的 `service/public_values.py`；`repository/slot_states.py`                                     | 不改         | 只回點名的公開欄位；名額的狀態                                                                          |
-| 沿用       | `OutputTypeCatalog`、`read_snapshot`、`Clock`                                                            | 不改         | 輸出類型的名稱、一致的讀取、現在幾點                                                                    |
+| 層         | 檔案                                                                                                     | 狀態         | 做什麼                                                                                                                                                                        |
+| :--------- | :------------------------------------------------------------------------------------------------------- | :----------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Router     | `router/annotation_workspace.py`                                                                         | 新增         | 三個端點                                                                                                                                                                      |
+| Router     | `router/common.py`                                                                                       | 修改         | `WORKSPACE_GRANT`：只有標記員對 `annotation.annotate`。和 #773 的 `ACTING_GRANT` 分開，#1228 再加審核員                                                                       |
+| Schemas    | `schemas/annotation_workspace.py`                                                                        | 新增         | 明列欄位，見[§瀏覽器收到什麼](#瀏覽器收到什麼)                                                                                                                                |
+| Service    | `service/annotation_workspace.py`                                                                        | 新增         | `AnnotationWorkspaceService`：外框、左欄的一頁、一筆題目                                                                                                                      |
+| Service    | `service/item_texts.py`（#1258）                                                                         | 修改         | `ItemTextReader` 加 `queue_summaries` 與 `content`；仍是唯一呼叫 `dataset` 讀內容的地方                                                                                       |
+| Service    | `service/annotator_work.py`（#773）                                                                      | 修改         | `AnnotatorWork` 加 `submitted_count`，取自同一組筆數                                                                                                                          |
+| 純函式     | `item_summary.py`（#1258）                                                                               | 修改         | 對話串的則數與發言者人數（規格 04-01 第 36 條）；`allow_id` 參數                                                                                                              |
+| 純函式     | `item_fields.py`                                                                                         | 新增         | 哪些欄位可以給、依什麼順序、值怎麼變成文字。不讀資料庫                                                                                                                        |
+| 純函式     | `task_settings_rules.py`                                                                                 | 修改         | `StoredSettings.field_roles` 依 `field_order[]` 排；#1200 已經做了就不改                                                                                                      |
+| Repository | `repository/annotator_share.py`（#773）                                                                  | 修改         | 加 `position_of`、`first_item`、`holds`；都以自己的資格為條件                                                                                                                 |
+| Repository | `repository/annotation_workspace.py`                                                                     | 新增         | 那一次執行釘住的版本裡，標記員那一組的文字。**只選那一欄**                                                                                                                    |
+| 沿用 #773  | `core/authz_acting.py`、`TaskPublishedCondition`、`AnnotationTaskRepository.find`、`AnnotatorWorkReader` | 不改（除上） | 作用角色、從沒發布過、看哪一次執行（識別碼照 `TrialRoundRepository.current_cycle`：試標是 `latest_round.run_id`，正式標記是 `official_run_id`）與哪一份凍結的設定、自己的筆數 |
+| 沿用 #1258 | `dataset` 的 `service/public_values.py`；`repository/slot_states.py`                                     | 不改         | 只回點名的公開欄位；名額的狀態                                                                                                                                                |
+| 沿用       | `OutputTypeCatalog`、`read_snapshot`、`Clock`                                                            | 不改         | 輸出類型的名稱、一致的讀取、現在幾點                                                                                                                                          |
 
 **新增前搜過什麼**：`task` 現在讀標記說明的只有 `repository/sections.py` 與 `getTaskGuidelineAttachment`，前者把兩組與檔案清單一起讀出來，後者由網址指定版本與組別，都不能給標記員用；沒有把題目的值變成文字的函式（#1258 只產生摘要）。`app/core/` 不加東西。
 
@@ -285,7 +285,7 @@ classDiagram
 
 ### 查詢數與資料量
 
-授權之後的句數固定，和自己那一份多大無關，測試鎖住。每個端點都在一個 `read_snapshot` 裡；組文字在快照結束之後做，免得在 SQLite 上多擋住別人的寫入。
+授權之後的句數固定，和自己那一份多大無關，測試鎖住。每個端點都在一個 `read_snapshot` 裡；組文字在快照結束之後做：讀取不擋別人的寫入（SQLite 是 WAL 模式，等鎖的只有寫入，上限 60 秒），但快照開著時資料庫要留著被改掉的舊內容。
 
 | 端點     | 句數                                                                                    | 隨什麼變大                         |
 | :------- | :-------------------------------------------------------------------------------------- | :--------------------------------- |
@@ -468,7 +468,9 @@ sequenceDiagram
   S-->>Client: 200：每個欄位四項
 ```
 
-### Scenario: 同時是負責人與標記員時看不出測試集
+### Scenario: 哪一個角色都看不出測試集
+
+規格的四種使用者裡，本單有畫面的是標記員與兼任專案負責人的標記員；審核員由 #1228、處置例外的專案負責人由 #781 各自再驗。沒有任何角色讀得到哪幾筆是測試集（04-02 Q66），所以不是依作用角色遮蔽：這三個讀取根本不查。
 
 ```mermaid
 sequenceDiagram
@@ -514,7 +516,7 @@ sequenceDiagram
 | 比對真的抓得到             | 反例：把回應改成多一個只有測試集題目才有的鍵、改成依切分排序，上面兩項都必須失敗                                                                                                                                                                                                                                                                                      |
 | 位置與摘要                 | 04-02-S16、S377：清單裡排第 7、自己排第 3 的那一筆，回應是 3；`id` 的值帶記號，04-02-S377 的四種各一次：外框與左欄都找不到記號，也沒有 7；只有 `id` 的用途是輸入或背景參考時，題目的 `fields[]` 裡有它                                                                                                                                                                |
 | 筆數不混用                 | 04-02-S08、S11、S374：整個回合、資料集與自己的筆數三個都不同，回應只有自己的那個                                                                                                                                                                                                                                                                                      |
-| 兼任                       | 同一個人先只當標記員讀一次，再加上專案負責人讀一次，三個端點逐字相同（04-02-S313）                                                                                                                                                                                                                                                                                    |
+| 哪一個角色都看不出測試集   | 04-02-S313 的 (1) 標記員與 (4) 兼任專案負責人的標記員：上面兩項的逐字比對，另讓同一個人先只當標記員讀一次、再加上專案負責人讀一次，三個端點逐字相同。(2) 審核員與 (3) 處置例外的專案負責人在這三個端點是 `404`，由 #1228、#781 驗自己的畫面                                                                                                                           |
 | 掃描全部端點               | #1199 的 `tests/support/leak_calls.py`：三個 `operationId` 加進 `CALLS`，`Target.path` 加 `datasetItemId`（呼叫的人自己的一筆，沒有就取任何一筆）；`actingRole` #773 已經加了。照 #773 的做法，在 `test_dataset_leak_scan.py` 讓受派的標記員在發布之後讀這三個，都要是 `200` 而且有內容，不然掃到的只是 `404`。不進 `LEADER_DOES`，因為只當專案負責人的本來就是 `404` |
 | 數字                       | `public_values` 的單元與整合測試：`1.10`、`1e400`、5,000 位的整數、`-0`、巢狀裡的 `4.10`，讀出來和檔案的寫法一字不差；`sample_label` 與摘要顯示同樣的字；兩種資料庫相同                                                                                                                                                                                               |
 | 欄位名單                   | 單元測試鎖住三個回應的欄位；加一個就要改名單                                                                                                                                                                                                                                                                                                                          |
@@ -677,3 +679,18 @@ O1、O2 已由 #1281 寫進規格 04-02：O1 是 §左欄：標記清單 第 7 �
 | Requirement「切回時權限或資料失效顯示攔阻畫面且不自動關閉」；另一個 Requirement 的 Scenario「有未儲存變更的頁籤失去權限後仍關得掉」拿標記工作區當例子，也要跟著改字 | 沒有權限一律顯示無權限的畫面                       | 標記工作區失去網址上的那個角色時顯示「找不到這個任務」（07-02-S86）；平台關掉那一格仍是無權限。仍然不自動關閉              |
 
 - 測試：S1 到 S4 在既有的 `identity`、`open-tab`、`reconcile-location`、`store` 單元測試加案例，`viewState`、`single` 的案例一個都不用改。端對端由 #1287 用夾具頁驗；本單再用真的清單與工作區驗一次：停在第 2 筆，從清單點第 5 筆，看到的是第 5 筆，只有一個頁籤
+
+## 對 `main` 校正了什麼
+
+#1199 與 #1147 合併之後，逐一對過本文引用的名稱（2026-12-23）。沒有列的都和 `main` 相同。
+
+| 本文引用的                         | `main` 上                                                                                                                             | 影響                                                                                                   |
+| :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------- |
+| 看哪一次執行                       | `repository/rounds.py` 的 `current_cycle`，回 `latest_round.run_id` 與 `official_run_id`；退回草稿後是 `None`，完成的任務留著最後一輪 | 用它。`service/run_progress_reader.py` 的 `running_run` 只認進行中的執行，結束的回合會變成沒有，不能用 |
+| SQLite 的等待                      | WAL 模式，等鎖上限 60 秒（`SQLITE_BUSY_TIMEOUT_SECONDS`），讀取不擋寫入                                                               | 只改理由，做法不變                                                                                     |
+| `submit-work`                      | 只有 `--task`、`--count`，依清單順序提交進行中那一次執行的名額                                                                        | 指定成員、草稿與提交時間由 #773 加                                                                     |
+| 排除、移除角色                     | `exclude-work` 排除進行中那一次執行所有還沒提交的名額；`set-member` 設角色與狀態                                                      | 移除角色沿用 `set-member`。只有「改派一筆」與「排除一筆」沒有，由本單的 e2e 工作加                     |
+| 掃描全部端點                       | `CALLS`、`LEADER_DOES`、`Target.path`，和本文相同；`Target.path` 還沒有 `actingRole` 與 `datasetItemId`                               | 前者 #773 加，後者本單加                                                                               |
+| 一筆的大小與層數                   | `reading_rules.py` 的 `MAX_RECORD_BYTES` 1 MiB、`MAX_NESTING` 100                                                                     | 相同                                                                                                   |
+| 只讀公開欄位的函式、名額狀態、摘要 | 還沒有：`public_values`、`slot_states.py`、`item_summary.py`、`item_texts.py` 由 #1258 或 #773 建                                     | 見[§誰先合併](#誰先合併)                                                                               |
+| `field_order[]`                    | 還沒有                                                                                                                                | 見[§欄位順序](#欄位順序)                                                                               |

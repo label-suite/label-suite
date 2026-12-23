@@ -30,7 +30,7 @@
 
 ## 1. 認領時核對
 
-- [ ] 1.1 併入 `origin/main`，逐項核對並把「相同／不同／沒有」寫進 issue #1279：**#1281**（規格 04-01、04-02、07-02 對 `specs/` 的 52 列，與 Q56–Q64、07-02 Q23）；**#773**（`require_acting_permission`、`TaskPublishedCondition`、`AnnotationTaskRepository.find`、`AnnotatorWorkReader`、`TK/repository/annotator_share.py` 的 `page`、`BT/integration/task/test_annotation_list_isolation.py` 固定識別碼與種子的工具、`BT/lint/test_annotation_list_readers.py`、`BT/support/leak_calls.py` 的 `actingRole`）；**#1199**（真實匯入的測試工具、`MAX_RECORD_BYTES`、欄位分類）；**#1147**（排除、退回草稿、`submit-work`、`finish-round`）；**#1200**（`config_payload.field_order[]` 寫進去沒有、`StoredSettings.field_roles` 照它排了沒有）；**#1258**（`TK/item_summary.py` 的 `summarise`、`TK/service/item_texts.py` 的 `read`、`answer_access.py`、`scripts/measure-annotation-reads.mjs`）；`DS/service/public_values.py` 有沒有保留數字的寫法。#1281、#773、#1199、#1147 有一張沒合併或名稱不同就停下回報；#1200、#1258 沒有就照 D8。驗證：核對表在 #1279；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-workspace-open --strict` 通過，而且沒有「Archive would refuse」 [@backend-developer]
+- [ ] 1.1 併入 `origin/main`，逐項核對並把「相同／不同／沒有」寫進 issue #1279：**#1281、#1294**（規格 04-01、04-02、07-02 對 `specs/` 的 52 列，與 Q56–Q71、07-02 Q23）；**#773**（`require_acting_permission`、`TaskPublishedCondition`、`AnnotationTaskRepository.find`、`AnnotatorWorkReader`、`TK/repository/annotator_share.py` 的 `page`、`BT/integration/task/test_annotation_list_isolation.py` 固定識別碼與種子的工具、`BT/lint/test_annotation_list_readers.py`、`BT/support/leak_calls.py` 的 `actingRole`）；**#1199**（已合併：`BT/factories/datasets.py`、`BT/support/task_create_dataset.py` 的真實匯入，`MAX_RECORD_BYTES`、`MAX_NESTING`、`FileClassification`）；**#1147**（已合併：`TK/repository/rounds.py` 的 `current_cycle`，試標是 `latest_round.run_id`、正式標記是 `official_run_id`；不用只認進行中執行的 `running_run`。`TaskAnnotationExclusion`、退回草稿；`e2e/shared/task_db.py` 的 `submit-work`（只有 `--task`、`--count`）、`exclude-work`、`finish-round`、`set-member`、`add-dataset`）；**#1200**（`config_payload.field_order[]` 寫進去沒有、`StoredSettings.field_roles` 照它排了沒有）；**#1258**（`TK/item_summary.py` 的 `summarise`、`TK/service/item_texts.py` 的 `read`、`answer_access.py`、`scripts/measure-annotation-reads.mjs`）；`DS/service/public_values.py` 有沒有保留數字的寫法。#1281、#773、#1199、#1147 有一張沒合併或名稱不同就停下回報；#1200、#1258 沒有就照 D8。驗證：核對表在 #1279；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-workspace-open --strict` 通過，而且沒有「Archive would refuse」 [@backend-developer]
 - [ ] 1.2 核對前端並重量原型：**#1287**（換內容參數時頁面不重新掛載、已開著時改用剛到的網址、`identity` 的合法值與預設、導回時 `removeTab`、重新整理時「剛開啟」的記號、切走時清掉；主規格 `workspace-tabs` 的兩處已改）、**#1286**（原型的視圖與 selector）、#773 的 `frontend/src/lib/annotation-address.ts` 與「找不到這個任務」的字放在哪裡、ui §元件樹 每一個「沿用」的檔案。#1287、#1286 有一張沒合併或不同就停下回報。接著照 ui §實作前先做 跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-open/style-map.json --prototype-only`，`ui-design.md` 已對 #1286 的分支量過，量到不同時才校正它與 `style-map.json`。驗證：結束碼 0，輸出與核對結果補進同一則核對表 [@frontend-developer]
 
 ## 2. 題目與摘要的規則（2.4 可和 2.1 到 2.3 平行）
@@ -51,7 +51,7 @@
 - [ ] 4.1 外框：`TK/repository/annotator_share.py` 的 `position_of`、`first_item`，`TK/service/annotator_work.py` 的 `submitted_count`，`TK/repository/annotation_workspace.py` 的 `annotator_guideline`，`AnnotationWorkspaceService.open`。先寫失敗的 `BT/integration/task/test_annotation_workspace_frame.py`：「外框拿得到的」「外框裡完全沒有的」「帶來的那一筆不能用」「一筆都沒有」「標記員只看得到標記員那一組說明」「說明另存新版」、已完成的任務仍讀得到試標。驗證：兩輪與「後端檢查」通過（等 3.3） [@backend-developer]
 - [ ] 4.2 左欄：`TK/service/item_texts.py` 的 `queue_summaries`、`AnnotationWorkspaceService.items`。先寫失敗的 `BT/integration/task/test_annotation_workspace_items.py`：`[04-02-S70]`、「左欄一列拿得到的」「左欄裡完全沒有的」「摘要的長度」「形狀不對與超過最後一頁」、兩位標記員各算各的，`itemCount`、`total` 與 `getAnnotationTask.itemCount` 相等。驗證：兩輪與「後端檢查」通過（等 4.1） [@backend-developer]
 - [ ] 4.3 一筆題目：`TK/repository/annotator_share.py` 的 `holds`、`TK/service/item_texts.py` 的 `content`、`AnnotationWorkspaceService.item`。先寫失敗的 `BT/integration/task/test_annotation_workspace_item.py`：「題目拿得到的」「題目裡完全沒有的」（含 SQL 參數）「沒有值的欄位」「文字與數字照檔案的寫法」「欄位的順序」「不是自己的那一筆」「對話串只顯示指到的子欄位」（三個回應與紀錄檔）「對話串的欄位整欄就是文字」「層數很多的內容讀得到」的 100 層（經真的匯入與路由，斷言回應不超過 5 MiB）；`[04-02-S377]` 四種都比對外框、左欄與題目三個回應。驗證：群組 3、4 的測試檔兩輪通過；`grep -rn NotImplementedError backend/app/modules/task` 沒有本單留下的（等 4.2） [@backend-developer]
-- [ ] 4.4 隔離、一致與靜態檢查。先寫失敗的 `BT/integration/task/test_annotation_workspace_isolation.py`：`[04-02-S313]`（用 #773 的工具，在定版前固定識別碼、發布時固定種子；每一筆、每一頁、兩種語言，加 `404` 與 `422`；**比對前不得排序**）、「同一個任務裡只差受保護內容的兩筆」「比對真的抓得到差異」（常駐的反例，不改產品的查詢）、`[05-03-S22]`、`[06-02-S46]`；`BT/integration/task/test_annotation_workspace_snapshot.py`：「讀到一半有人動作」六種、「開著的時候變了」「讀取不留紀錄」「讀取的句數固定」；`BT/lint/` 裡 #773 的那一支加本單的檔案與「工作區的三種越界都被擋下」；`BT/integration/test_dataset_leak_scan.py`：「全部端點的掃描涵蓋這三個」。驗證：兩輪與「後端檢查」通過（等 4.3；D5） [@backend-developer]
+- [ ] 4.4 隔離、一致與靜態檢查。先寫失敗的 `BT/integration/task/test_annotation_workspace_isolation.py`：`[04-02-S313]` 的 (1) 與 (4)，含「有沒有測試集的兩個任務讀起來逐字相同」（用 #773 的工具，在定版前固定識別碼、發布時固定種子；每一筆、每一頁、兩種語言，加 `404` 與 `422`；**比對前不得排序**）、「同一個任務裡只差受保護內容的兩筆」「比對真的抓得到差異」（常駐的反例，不改產品的查詢）、`[05-03-S22]`、`[06-02-S46]`；`BT/integration/task/test_annotation_workspace_snapshot.py`：「讀到一半有人動作」六種、「開著的時候變了」「讀取不留紀錄」「讀取的句數固定」；`BT/lint/` 裡 #773 的那一支加本單的檔案與「工作區的三種越界都被擋下」；`BT/integration/test_dataset_leak_scan.py`：「全部端點的掃描涵蓋這三個」。驗證：兩輪與「後端檢查」通過（等 4.3；D5） [@backend-developer]
 - [ ] 4.5 依實作校正 `docs/diagrams/architecture/` 的 `backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」。重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致。驗證：`pnpm check:specs`；`pnpm api:sync` 後 `git status --porcelain -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 沒有輸出；「後端檢查」（等 4.4） [@backend-developer]
 - [ ] 4.6 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 的 `field_order[]`：寫入屬 #1200，讀的地方是標記工作區；#1200 還沒合併時維持「規劃中」。沒有表、欄或索引異動。驗證：`pnpm check:er && pnpm check:specs`（等 4.3） [@dba]
 - [ ] 4.7 量測：`scripts/measure-annotation-reads.mjs` 與 `BT/support/annotation_volume.py` 加三個端點，先在 `scripts/tests/measure-annotation-reads.test.mjs` 寫失敗的判斷。後端容器限 1 GB、2 顆 CPU，兩種資料庫。自己那一份 2,000 筆，名額 200,000 與 600,000 個，左欄量第一頁與最後一頁；另量上限 1 MB 的文字、1 MB 而 100 層的內容、縮排文字剛好 2,097,152 位元組的內容、一頁 50 筆都是 1 MB 的左欄，並記回應大小。驗證：`node --test scripts/tests/measure-annotation-reads.test.mjs`；主機閒置時「各種大小都在上限內」結束碼都是 0，數字貼進 PR，留給 `acceptance.md`。**任何一次超過 PostgreSQL 5 秒或 SQLite 10 秒，停下回報，不進關卡**（等 4.4；D9） [@backend-developer]
@@ -76,7 +76,7 @@
 
 ## 8. E2E（8.2 到 8.5 可平行）
 
-- [ ] 8.1 準備資料：新增 `e2e/shared/annotation-workspace-page.ts`；`e2e/shared/task_db.py` 沿用 #773 的 `submit-work` 選項，只在缺少時加改派、排除與移除角色，防護不變。本單不讀作答。驗證：每個動作各做一次並以 `getAnnotationWorkspace` 讀回；`pnpm --filter e2e test:static` [@frontend-developer]
+- [ ] 8.1 準備資料：新增 `e2e/shared/annotation-workspace-page.ts`；`e2e/shared/task_db.py` 沿用 `finish-round`、`add-dataset`、`set-member`（移除角色）與 #773 給 `submit-work` 加的選項；只加現在沒有的「改派一筆」與「排除一筆」（既有的 `exclude-work` 一次排除全部還沒提交的），防護不變。本單不讀作答。驗證：每個動作各做一次並以 `getAnnotationWorkspace` 讀回；`pnpm --filter e2e test:static` [@frontend-developer]
 - [ ] 8.2 新增 `e2e/annotation/annotation-workspace-open.spec.ts`：`[04-02-S01]`、`[04-02-S02]`、`[04-02-S03]`、`[04-02-S04]`、`[04-02-S08]`、`[04-02-S11]`、`[04-02-S16]`、`[04-02-S374]`、`[04-02-S375]`；帶記號的受保護欄位不在畫面、網址與瀏覽器儲存。驗證：以自己的埠、`--repeat-each=3` 通過（等 8.1） [@frontend-developer]
 - [ ] 8.3 新增 `e2e/annotation/annotation-workspace-move.spec.ts`：`[04-02-S23]`、`[04-02-S27]`、`[04-02-S43]`、`[04-02-S376]`；真的按 `Alt` 加方向鍵時瀏覽器沒有回上一頁。驗證：同 8.2（等 8.1） [@frontend-developer]
 - [ ] 8.4 新增 `e2e/annotation/annotation-workspace-return.spec.ts`：`[04-01-S04]`、`[04-01-S18]`、`[04-01-S22]`（標記的頁籤先開著、停在另一筆）、`[04-01-S23]`、`[04-01-S24]`、`[04-01-S37]`、`[04-01-S38]`、`[04-01-S39]`、`[04-01-S51]`、`[04-01-S52]`、`[04-01-S213]`；把這 11 個編號從 #773 的測試標題移過來，那些測試的斷言不改。驗證：同 8.2；`pnpm check:scenarios --page 04-01` 沒有新的問題（等 8.1） [@frontend-developer]
@@ -95,13 +95,13 @@
 
 ## 52 條的主責測試
 
-沒有寫規格編號的是 04-02；＊是只驗一部分的 8 條。
+沒有寫規格編號的是 04-02；＊是只驗一部分的 9 條。
 
 | 在哪裡驗         | task | 編號                                                              | 條數 |
 | :--------------- | :--- | :---------------------------------------------------------------- | ---: |
 | 後端 integration | 4.2  | S70                                                               |    1 |
 | 後端 integration | 4.3  | S377                                                              |    1 |
-| 後端 integration | 4.4  | S313、05-03-S22＊、06-02-S46                                      |    3 |
+| 後端 integration | 4.4  | S313＊、05-03-S22＊、06-02-S46                                    |    3 |
 | 前端 unit        | 5.2  | S20、S21、S22、S24、S28                                           |    5 |
 | 前端             | 7.2  | S07、S09                                                          |    2 |
 | 前端             | 7.3  | S13、S29＊、S30                                                   |    3 |
@@ -117,8 +117,8 @@
 
 ## Workflow follow-up
 
-- `acceptance-verifier` 覆蓋 52 條：44 條完整、8 條「部分驗證」，另記 04-02-S378 的文字那一半。量測的數字與 `coverage` 三項的實測值貼進 `acceptance.md`；寫明哪些列用準備的資料。
-- `ops` 更新 `scenario-ledger.json`：44 條結清；部分的 8 條指向上面的接手單。
+- `acceptance-verifier` 覆蓋 52 條：43 條完整、9 條「部分驗證」（S313 的審核員 → #1228、處置例外的專案負責人 → #781），另記 04-02-S378 的文字那一半。量測的數字與 `coverage` 三項的實測值貼進 `acceptance.md`；寫明哪些列用準備的資料。
+- `ops` 更新 `scenario-ledger.json`：43 條結清；部分的 9 條指向上面的接手單。
 - `ops` 在接手的 issue 加移交清單：
   - #1280：檔案接在 `TaskGuide` 下方，右欄與抽屜共用；結清 04-02-S378；進場先讀說明的時機在外框讀到之後
   - #778：S01 的作答；判斷設定缺少的必要內容；換上配對、對話串的版面，搬 `DialogueThread`；沒有設定對話串的陣列改成可摺疊，標題「原始 JSON（尚未設定對話串欄位）」；新的欄位逐項加進回應、名單與隔離測試，`fields[]` 的四項不改意思
